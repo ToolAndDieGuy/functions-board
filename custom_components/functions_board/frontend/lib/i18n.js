@@ -710,6 +710,8 @@ export const STR = {
     sbx_state_now: '{state} (now)',
     ver_active: 'active',
     ver_added_delete: 'Delete from Home Assistant',
+    ver_delete_needs_backup: 'Deleting can only be undone from a version of what\'s there now: tick the box to save one first, or choose another way for what you\'d delete.',
+    ver_added_yaml_off: '{name} is set up in YAML, which Home Assistant can\'t delete: it\'s turned off instead',
     ver_added_h: 'Added since this version was saved',
     ver_added_leave: 'Take it out of the function, and leave it on',
     ver_added_leave_other: 'Take it out of the function, and leave it as it is',

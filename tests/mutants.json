@@ -2724,5 +2724,14 @@
   "replace": "",
   "suite": "snapshot_yaml",
   "expect": "read as something else is quoted"
+ },
+ {
+  "name": "versions: deleting on restore needs no way back",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "if (!backup && !p.savedAs && [...choices.values()].includes('delete')) { val.textContent = T('ver_delete_needs_backup'); return; }",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.13.2 audit",
+  "expect": "deleting without saving what"
  }
 ]

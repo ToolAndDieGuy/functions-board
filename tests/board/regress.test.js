@@ -2357,6 +2357,7 @@ test('0.13.2 audit fixes: durations, drawer back/focus, check steps, s_missing, 
   check('0.13.3 deleting a function removes its decoupled checks and Undo restores them',
     delUndoChecks.afterDelLen === 0 && delUndoChecks.afterUndoLen === 1 && delUndoChecks.id === 'sep1', delUndoChecks);
 
+  const stOf0 = (pg, id) => pg.evaluate((k) => { const x = document.querySelector('home-assistant').hass.states[k]; return x ? x.state : null; }, id);
   // 0.14.0: per-item restore choices for items added since the saved version (turn off / leave on & unlabel / delete)
   const garageNow = await el(page, (b) => b._data.ui.current);
   const baseSnap = await el(page, (b, l) => b._verSnapshot(l), garageNow);
@@ -2383,7 +2384,12 @@ test('0.13.2 audit fixes: durations, drawer back/focus, check steps, s_missing, 
   await fbq(page, `.modal select.vextra[data-k="${A_LEAVE}"]`).selectOption('leave');
   await fbq(page, `.modal select.vextra[data-k="${A_DEL}"]`).selectOption('delete');
   await fbq(page, `.modal select.vextra[data-k="${S_LEAVE}"]`).selectOption('leave');
+  // 0.16.2: deleting needs a way back: without a version of what's there now it's refused, saying why
   await fbq(page, '.modal input[name="vbackup"]').uncheck();
+  await fbq(page, '.modal [data-act="ver-restore-go"]').click();
+  await until(async () => /can only be undone/.test(await fbq(page, '.modal .aval').innerText()) || null, 5000);
+  check('0.16.2 version restore: deleting without saving what\'s there now first is refused, saying why', (await stOf0(page, A_DEL)) === 'on' && /tick the box to save one first/.test(await fbq(page, '.modal .aval').innerText()));
+  await fbq(page, '.modal input[name="vbackup"]').check();
   await fbq(page, '.modal [data-act="ver-restore-go"]').click();
   await until(() => el(page, (b) => b._$.modal.hidden || null), 20000);
   await fake.idle(500);

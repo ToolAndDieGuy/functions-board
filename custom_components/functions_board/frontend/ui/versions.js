@@ -457,6 +457,8 @@ export const versionsPart = {
       if (!p) return;
       const choices = new Map([...m.querySelectorAll('select.vextra[data-k]')].map((s) => [s.dataset.k, s.value]));
       const backup = !!(m.querySelector('input[name="vbackup"]') || {}).checked;
+      // deleting can only be undone from a version of what's there now: one saved first, or one it already is
+      if (!backup && !p.savedAs && [...choices.values()].includes('delete')) { val.textContent = T('ver_delete_needs_backup'); return; }
       const { label, v, plan } = p, snap = v.snapshot, map = Object.fromEntries(Object.entries(p.devmap).filter(([, x]) => x)), errs = [], name = (k) => (snap.items[k] && snap.items[k].name) || this._boxName(k);
       btn.disabled = true;
       val.textContent = T('ver_restoring');
@@ -505,8 +507,12 @@ export const versionsPart = {
               await this._label(k, label, false, false);
             } else if (act === 'delete') {
               const r = await this._ws({ type: 'automation/config', entity_id: k }, { optional: 'an automation or script without an id has no stored config', fallback: null }), aid = r && r.config && r.config.id;
-              if (aid) await this._api('DELETE', `config/automation/config/${encodeURIComponent(aid)}`);
-              else await this._svc('automation', 'turn_off', { entity_id: k });
+              if (aid && (await this._api('GET', `config/automation/config/${encodeURIComponent(aid)}`, undefined, { optional: 'one set up in YAML has no stored config to read', fallback: null }))) await this._api('DELETE', `config/automation/config/${encodeURIComponent(aid)}`);
+              else {
+                // set up in YAML: Home Assistant can't delete it, so it's turned off, and the toast says so
+                await this._svc('automation', 'turn_off', { entity_id: k });
+                errs.push(T('ver_added_yaml_off', { name: this._boxName(k) }));
+              }
             } else {
               await this._svc('automation', 'turn_off', { entity_id: k });
             }

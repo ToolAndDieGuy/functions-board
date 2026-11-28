@@ -126,7 +126,7 @@ an issue with the seed, and its smallest form goes into the corpus with the fix.
 Playwright Test (`tests/playwright.config.js`), one at a time on one worker, because they share the Home
 Assistant. `tests/e2e/fixtures.js` takes a snapshot of everything a test may change before each test and puts it
 back afterwards, even when the test fails: UI automations and scripts and which are on, UI helpers and scenes,
-areas, the registries' labels, areas, names and icons of entities and devices, and the board's own data
+helpers set up through Settings (template helpers), areas, the registries' labels, areas, names and icons of entities and devices, and the board's own data
 (`snapshot()` and `restore()` in `tests/e2e/ha-api.js`;
 `isolation.test.js` plants a failing test half way through a change and proves nothing is left). So no test may
 count on what an earlier one left. Setup details, screenshots and the size test are in `tests/e2e/README.md`.
@@ -167,7 +167,7 @@ them all to pass:
 
 | Job | What | Time |
 |---|---|---|
-| Board script | self-test, rules, library units (`selftest\|static\|wiring\|import\|problems\|sandbox\|builder\|clock\|link\|store`) | about 1 min |
+| Board script | self-test, rules, library units (`selftest\|static\|wiring\|import\|problems\|sandbox\|builder\|studio\|ver_diff\|snapshot_yaml\|clock\|link\|store`) | about 1 min |
 | Backend unit tests | the Python side and the sandbox against Home Assistant's core (`selftest\|backend\|diff`), in `venvtest` | about 2 min |
 | The board on a fake Home Assistant | `selftest\|board-`, every core | about 3 min |
 | Browser suites on a real Home Assistant | apitest, isolation, contract, ui, regress, sync, one at a time | about 7 min |
