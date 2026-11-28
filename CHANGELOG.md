@@ -2,16 +2,11 @@
 
 ## Unreleased
 
-- **Share as a package, rebuilt.** The file now carries the helpers set up in YAML that the function's automations
-  use (0.16.0 left them out, so the package didn't work), scenes, and automations made from a blueprint (as the
-  automation the blueprint makes). Icons stay as they are. Sharing swaps what's personal (people, places, phones,
-  links and addresses) for stand-ins and keeps what isn't, such as `cover.garage_door`; the dialog lists every name
-  and id from your home the file holds, with what each becomes, and you can change any of them. It no longer says
-  the file is safe to share: it asks you to check it.
-- **A new function from a shared package** (Full manager): paste a package or pick its file, see everything it makes,
-  pick what in your home each thing it uses points at, and **Add to my home**. Helpers, template helpers, scripts,
-  scenes and automations are made through Home Assistant's own APIs, then a function with all of it; Undo takes it
-  all away. Home Assistant reads the package with its safe loader, so it can't read a file or a secret.
+- **Share as YAML package** has moved into **Diagnostics** (About → Diagnostics…): tick *As Home Assistant YAML
+  instead* for the open function's automations, scripts and helpers in one file, anonymised or with real names as
+  for any diagnostics file. It now includes the helpers set up in YAML that the automations use (0.16.0 left them out)
+  and keeps icons as they are, in the YAML and the JSON file alike. The function menu's Share item is gone: for
+  sharing automations to use in another home, Home Assistant's blueprints are the way.
 - **The left-open recipe** runs its "once it's closed" step when you've set it to remind again (it never ran then),
   and the **motion light** waits until every one of its sensors is clear before it turns off.
 - The automation recipes ask what fits: the states of what you picked, motion sensors for motion and light sensors

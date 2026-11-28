@@ -2182,7 +2182,6 @@ export class FunctionsBoard extends HTMLElement {
           'left-new': (el) => { this._leftNew(el.dataset.id); },
           'fn-menu': (el) => { this._fnMenu(el, el.dataset.label); },
           'fnm-edit': (el) => { this._closeMenu(); this._fnModal(el.dataset.label); },
-          'fnm-share': (el) => { this._closeMenu(); this._pkgShare(el.dataset.label); },
           'fnm-hide': (el) => { this._closeMenu(); this._hideFunction(el.dataset.label); },
           'fnm-del': (el) => { this._closeMenu(); this._deleteFnDialog(el.dataset.label, false); },
           'fnm-delall': (el) => { this._closeMenu(); this._deleteFnDialog(el.dataset.label, true); },
@@ -2196,17 +2195,6 @@ export class FunctionsBoard extends HTMLElement {
           'mk-scene': (el, { need }) => { if (need()) this._create('scene'); },
           'mk-more': () => { this._helperMoreMenu(); },
           'mk-back': () => { this._helperMenu(this._menuAnchor); },
-        },
-        // sharing a function as a Home Assistant package, and a new function from one (0.16.2)
-        packages: {
-          'pkg-copy': () => { this._pkgCopy(); },
-          'pkg-download': () => { this._pkgDownload(); },
-          'pkg-keep': (el) => { this._pkgKeep(el.dataset.key, el.dataset.from); },
-          'pkg-reset': () => { this._pkgReset(); },
-          'pkg-import': () => { this._pkgImport(); },
-          'pkg-read': () => { this._pkgRead(); },
-          'pkg-back': () => { this._pkgBack(); },
-          'pkg-make': () => { this._pkgMake(); },
         },
         // the builders & 12-Recipes Gallery (0.11.3 / 0.15.0)
         builders: {
@@ -2537,12 +2525,12 @@ export class FunctionsBoard extends HTMLElement {
     // a field changed: each part looks at it in turn, and the first that knows it handles it
     _onChange(e) {
       const t = e.target;
-      if (this._diagChange(t) || this._pkgChange(t) || this._verChange(t) || this._stuChange(t) || this._bldChange(t) || this._sbxChange(t) || this._nrChange(t) || this._testChange(t) || this._arwChange(t) || this._togChange(t) || this._fnChange(t) || this._mgrChange(t)) return;
+      if (this._diagChange(t) || this._verChange(t) || this._stuChange(t) || this._bldChange(t) || this._sbxChange(t) || this._nrChange(t) || this._testChange(t) || this._arwChange(t) || this._togChange(t) || this._fnChange(t) || this._mgrChange(t)) return;
     }
     // typed into: the same, for what each part reads as it's typed
     _onInput(e) {
       const t = e.target;
-      if (this._pkgInput(t) || this._stuInput(t) || this._bldInput(t) || this._testChange(t) || this._arwInput(t) || this._mgrInput(t) || this._findInput(t) || this._fnInput(t) || this._noteInput(t)) return;
+      if (this._stuInput(t) || this._bldInput(t) || this._testChange(t) || this._arwInput(t) || this._mgrInput(t) || this._findInput(t) || this._fnInput(t) || this._noteInput(t)) return;
     }
     // the Arrows menu's and the Key's switches (core: what the board shows)
     _togChange(t) {
@@ -3301,7 +3289,6 @@ export class FunctionsBoard extends HTMLElement {
         li.push(T('tests_full_manager_a_helper'));
         li.push(T('nb_promise'));
         li.push(T('ts_promise'));
-        li.push(T('pkg_promise'));
         li.push(T('ver_del_promise'));
       } else {
         li.push(T('this_install_is_set_to'));
@@ -3309,7 +3296,6 @@ export class FunctionsBoard extends HTMLElement {
       li.push(T('the_debugger_watch_triggers_monitor'));
       li.push(T('show_node_red_flows_in'));
       li.push(T('ver_promise'));
-      li.push(T('share_promise'));
       li.push(T('every_change_is_shown_before'));
       li.push(T('privacy_promise'));
       return li;

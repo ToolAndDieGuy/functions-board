@@ -100,31 +100,12 @@ test('a11y', async ({ browser }) => {
     await fbq(page, '.modal [data-act="nb-add-btn"]').click(); await fbq(page, '.modal input[name="nbq"]').check(); await page.waitForTimeout(300);
     await audit(page, 'notification builder', found);
     await fbq(page, '.modal [data-act="modal-cancel"]').click();
-    // 0.16.2: the automation recipes; sharing as a package (one row swapped); a new function from one (read, then
-    // what it makes and uses), in Full manager
+    // 0.16.2: the automation recipes
     for (const k of ['auto_left_open', 'auto_motion_light']) {
       await el(page, (b, kind) => b._arNew(kind), k); await fbq(page, '.modal .ardlg').waitFor({ timeout: 5000 });
       await audit(page, 'recipe ' + k, found);
       await fbq(page, '.modal [data-act="modal-cancel"]').click();
     }
-    await el(page, (b) => b._pkgShare(b._data.ui.current)); await fbq(page, '.modal .pkgdlg textarea.pkyaml').waitFor({ timeout: 8000 });
-    await fbq(page, '.modal input[name="pkto"][data-key="cover.garage_door"]').fill('cover.shed_door', { timeout: 5000 });
-    await fbq(page, '.modal input[name="pkto"][data-key="cover.garage_door"]').press('Tab', { timeout: 5000 });
-    await fbq(page, '.modal details[data-key="swapped"]').waitFor({ timeout: 5000 });
-    await audit(page, 'share', found);
-    const pkgText = await fbq(page, '.modal textarea.pkyaml').inputValue();
-    await fbq(page, '.modal [data-act="modal-cancel"]').click();
-    const entries = await ws(page, { type: 'config_entries/get', domain: 'functions_board' });
-    const flow = await api(page, 'POST', 'config/config_entries/options/flow', { handler: entries[0].entry_id });
-    await api(page, 'POST', 'config/config_entries/options/flow/' + flow.flow_id, { mode: 'full', card: false });
-    await until(() => el(page, (b) => b._fbMode === 'full' || null), 8000);
-    await el(page, (b) => b._pkgImport()); await fbq(page, '.modal textarea[name="pktext"]').waitFor({ timeout: 5000 });
-    await audit(page, 'a package to read', found);
-    await fbq(page, '.modal textarea[name="pktext"]').fill(pkgText, { timeout: 5000 });
-    await fbq(page, '.modal [data-act="pkg-read"]').click({ timeout: 5000 });
-    await fbq(page, '.modal input[name="pkname"]').waitFor({ timeout: 8000 });
-    await audit(page, 'a package: what it makes and uses', found);
-    await fbq(page, '.modal [data-act="modal-cancel"]').click();
     await fbq(page, '[data-act="about"]').first().click(); await page.waitForTimeout(500);
     await audit(page, 'about', found);
     await fbq(page, '.modal [data-act="diag"]').click(); await page.waitForTimeout(800);

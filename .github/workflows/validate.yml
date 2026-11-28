@@ -48,7 +48,7 @@ jobs:
       - name: Syntax
         run: find custom_components/functions_board/frontend -name '*.js' -print0 | xargs -0 -n1 node --check
       - name: Self-test, rules, library
-        run: sh tests/run.sh --only 'selftest|static|wiring|import|problems|sandbox|builder|studio|ver_diff|share|clock|link|store'
+        run: sh tests/run.sh --only 'selftest|static|wiring|import|problems|sandbox|builder|studio|ver_diff|snapshot_yaml|clock|link|store'
       - name: Test reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -202,7 +202,7 @@ jobs:
       - name: Start Home Assistant
         run: sh tests/start-ha.sh
       - name: Its half of the suites (the other half runs beside it)
-        run: sh tests/run.sh --ha --keep --only 'selftest|e2e-(tools|sandbox|versions|builder|packages|privacy)$'
+        run: sh tests/run.sh --ha --keep --only 'selftest|e2e-(tools|sandbox|versions|builder|privacy)$'
       - name: Home Assistant's errors
         if: failure()
         run: |

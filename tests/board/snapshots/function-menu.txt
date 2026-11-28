@@ -1,4 +1,4 @@
-style {84602 chars, #16e8cc1b}
+style {81462 chars, #7c58cc64}
 div.board.m-panel.pc
   aside.list
     div.lhead
@@ -464,9 +464,6 @@ Related, not in this function. Select it to add it."
     button.mi data-act="fnm-edit" data-label="garage"
       ha-icon icon="mdi:pencil-outline"
       span | Edit name, icon, colour
-    button.mi data-act="fnm-share" data-label="garage" title="This function's automations, scripts, scenes and helpers as one Home Assistant package (a YAML file), for a forum post or another home"
-      ha-icon icon="mdi:share-variant-outline"
-      span | Share as a package…
     button.mi data-act="fnm-hide" data-label="garage" title="The label, everything in it and the layout stay; you can bring it back"
       ha-icon icon="mdi:eye-off-outline"
       span | Hide from board

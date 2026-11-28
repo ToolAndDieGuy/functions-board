@@ -1,4 +1,4 @@
-style {84602 chars, #16e8cc1b}
+style {81462 chars, #7c58cc64}
 div.board.m-panel.pc
   aside.list
     div.lhead
@@ -440,9 +440,12 @@ Related, not in this function. Select it to add it."
         input name="dreal" type="checkbox" ·value="on" ·checked=false
       div.dwarn.hint hidden | Configs can hold addresses, phone names or keys typed into them. Look through the file before you post it anywhere public.
       h4 | What's in it
-      p.muted | Always: the board's settings, layouts, notes and tests, the list of saved versions, and the Node-RED flow summary.
-      label.chk | A snapshot of Garage as it is now: its automations' and scripts' configs, helpers and devices
+      p.dincl.muted | Always: the board's settings, layouts, notes and tests, the list of saved versions, and the Node-RED flow summary.
+      label.chk.dincl | A snapshot of Garage as it is now: its automations' and scripts' configs, helpers and devices
         input name="dsnap" type="checkbox" ·value="on" ·checked=false
+      label.chk | As Home Assistant YAML instead: Garage's automations, scripts and helpers in one file, to paste in a forum post
+        input name="dyaml" type="checkbox" ·value="on" ·checked=false
+      p.dyamlnote.hint hidden | Only the YAML of Garage as it is now: not the board's settings or its saved versions.
       div.dval
       div.btns
         button data-act="modal-cancel" | Cancel

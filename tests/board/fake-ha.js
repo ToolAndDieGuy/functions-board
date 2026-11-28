@@ -408,10 +408,8 @@ class FakeHA {
         await this.notifyStore({ what: 'versions', label: m.label, client: m.client || '' });
         return null;
       }
-      // a shared package read as Home Assistant's safe loader would (packages.py; mini-yaml.js, held to it by contract.test.js)
-      case 'functions_board/parse_package': this._admin(); return require('./mini-yaml').parsePackage(m.text);
-      case 'blueprint/list': return clone((this.blueprints || {})[m.domain] || {});
-      case 'functions_board/diagnostics': this._admin(); return { about: { integration: this.config.version, anonymised: !!m.anonymise, made_by: m.how || 'board' }, board: Object.assign({ functions: [], layouts: {} }, clone(this.store.data)), versions: {}, nodered: null };
+      // (the snapshot comes back as it went: the fake doesn't anonymise; tests/backend/test_privacy.py holds that)
+      case 'functions_board/diagnostics': this._admin(); return Object.assign({ about: { integration: this.config.version, anonymised: !!m.anonymise, made_by: m.how || 'board' }, board: Object.assign({ functions: [], layouts: {} }, clone(this.store.data)), versions: {}, nodered: null }, m.snapshot ? { snapshot_now: clone(m.snapshot) } : {});
       default: {
         const hc = /^(input_boolean|input_number|input_select|input_text|input_datetime|input_button|timer|counter|schedule)\/(create|update|delete)$/.exec(m.type);
         if (hc) return this._helper(hc[1], hc[2], m);
@@ -436,22 +434,7 @@ class FakeHA {
       if (method === 'DELETE') { if (!this.autos[id]) throw new HAError('not_found', 'Resource not found'); delete this.autos[id]; await this._automationGone(id); return { result: 'ok' }; }
     }
     // a scene made in the editor: what it sets (the sandbox applies it)
-    if ((m = p.match(/^config\/scene\/config\/(.+)$/))) {
-      const id = decodeURIComponent(m[1]), cfgs = this.sceneCfgs = this.sceneCfgs || {};
-      if (method === 'GET') { const c = cfgs[id]; if (!c) throw new HAError('not_found', 'Resource not found'); return clone(c); }
-      // saved: Home Assistant reloads its scenes; a new one's entity is named after it (scene.<its name>)
-      const old = [...this.states.values()].find((st) => st.entity_id.startsWith('scene.') && st.attributes.id === id);
-      if (method === 'POST') {
-        cfgs[id] = Object.assign({ id }, clone(body));
-        let eid = old && old.entity_id;
-        if (!eid) { const base = 'scene.' + (slug(body.name || id) || 'scene'); eid = base; for (let n = 2; this.states.has(eid); n++) eid = base + '_' + n; }
-        if (!this.entities.has(eid)) { this.entities.set(eid, { entity_id: eid, unique_id: id, platform: 'homeassistant', name: null, original_name: body.name || id, labels: [], categories: {}, area_id: null, device_id: null, disabled_by: null, hidden_by: null, entity_category: null, icon: null, id: crypto.randomBytes(16).toString('hex'), has_entity_name: false, options: {}, config_entry_id: null, translation_key: null, created_at: this._now() / 1000, modified_at: this._now() / 1000 }); await this.emit('entity_registry_updated', { action: 'create', entity_id: eid }); }
-        await this.setState(eid, 'unknown', { id, entity_id: Object.keys(body.entities || {}), friendly_name: body.name || id });
-        return { result: 'ok' };
-      }
-      if (method === 'DELETE') { if (!cfgs[id]) throw new HAError('not_found', 'Resource not found'); delete cfgs[id]; if (old) { this.entities.delete(old.entity_id); await this.removeState(old.entity_id); await this.emit('entity_registry_updated', { action: 'remove', entity_id: old.entity_id }); } return { result: 'ok' }; }
-    }
-    if ((m = p.match(/^config\/config_entries\/flow\/(tplflow_[a-f0-9]+)$/)) && method === 'DELETE') { delete (this._tplFlows || {})[m[1]]; return null; }
+    if ((m = p.match(/^config\/scene\/config\/(.+)$/)) && method === 'GET') { const c = (this.sceneCfgs || {})[decodeURIComponent(m[1])]; if (!c) throw new HAError('not_found', 'Resource not found'); return clone(c); }
     if ((m = p.match(/^config\/script\/config\/(.+)$/))) {
       const oid = decodeURIComponent(m[1]);
       if (method === 'GET') { if (!this.scripts[oid]) throw new HAError('not_found', 'Resource not found'); return clone(this.scripts[oid]); }

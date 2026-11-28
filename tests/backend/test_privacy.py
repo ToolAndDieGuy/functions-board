@@ -176,6 +176,20 @@ async def test_anonymised_diagnostics_keep_shape_not_names(hass: HomeAssistant, 
     assert step["topic"] == "home/topic_1/door" or step["topic"].split("/")[1].startswith("topic_"), step
 
 
+async def test_anonymised_icons_stay_as_they_are(hass: HomeAssistant, hass_ws_client) -> None:
+    """0.16.2: an icon names a picture: an area called Garage doesn't make mdi:garage-lock a stand-in."""
+    home = await _home(hass)
+    ar.async_get(hass).async_create("Garage")
+    ws = await hass_ws_client(hass)
+    snap = {"fmt": 1, "members": ["script.x"], "items": {"script.x": {"dom": "script", "id": "x", "name": "Garage", "cfg": {"alias": "Garage", "icon": "mdi:garage-lock", "sequence": []}}}, "devices": {}, "layout": None}
+    await ws.send_json_auto_id({"type": "functions_board/diagnostics", "anonymise": True, "label": home["label"], "snapshot": snap})
+    res = await ws.receive_json()
+    assert res["success"], res
+    cfg = res["result"]["snapshot_now"]["items"]
+    cfg = next(iter(cfg.values()))["cfg"]
+    assert cfg["icon"] == "mdi:garage-lock" and cfg["alias"] != "Garage", cfg
+
+
 async def test_anonymiser_case_insensitive_and_structural_label_safe(hass: HomeAssistant, hass_ws_client) -> None:
     """Phase 2: mixed-case names are redacted case-insensitively, and structural label IDs ('mode', 'on') don't corrupt keys."""
     home = await _home(hass)

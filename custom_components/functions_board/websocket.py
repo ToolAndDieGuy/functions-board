@@ -25,7 +25,6 @@ from .const import (
 )
 from .diagnostics import async_build as async_build_diagnostics
 from .nodered import clean_groups
-from .packages import PackageError, parse_package
 from .sources import async_sources
 from .versions import meta as version_meta
 from .zwave import zwave_values
@@ -62,7 +61,6 @@ def async_register(hass: HomeAssistant) -> None:
         ws_version_active,
         ws_version_delete,
         ws_diagnostics,
-        ws_parse_package,
     ):
         websocket_api.async_register_command(hass, handler)
 
@@ -603,24 +601,3 @@ async def ws_diagnostics(hass: HomeAssistant, connection: websocket_api.ActiveCo
             version_ids=msg.get("version_ids"),
         ),
     )
-
-
-@websocket_api.websocket_command(
-    {
-        vol.Required("type"): "functions_board/parse_package",
-        vol.Required("text"): str,
-    }
-)
-@websocket_api.require_admin
-@websocket_api.async_response
-async def ws_parse_package(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """A shared package's YAML, parsed for the board's import (0.16.2). Only parses: writes nothing, reads no file.
-
-    A text it can't read is an answer, not a failure: {"refused": {"why", "line", "detail"}}, which the board words.
-    """
-    try:
-        data = await hass.async_add_executor_job(parse_package, msg["text"])
-    except PackageError as err:
-        connection.send_result(msg["id"], {"refused": err.as_dict()})
-        return
-    connection.send_result(msg["id"], {"data": data})

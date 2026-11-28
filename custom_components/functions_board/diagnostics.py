@@ -40,6 +40,8 @@ from .const import DOMAIN
 RECIPE_KEEP = frozenset({"kind", "scope", "domain", "area", "format", "mode", "device_class", "state_class", "output", "op", "event", "dir",
                          "source", "transform", "preset", "join", "unit", "attr", "states", "state", "value", "targetState", "conditionState"})
 ENTITY_RE = re.compile(r"^[a-z_]+\.[a-z0-9_]+$")
+# an icon names a picture, not anything in a home (mdi:garage-lock must not become mdi:name_3-lock)
+ICON_RE = re.compile(r"^[a-z]+:[a-z0-9-]+$")
 TIMEISH_RE = re.compile(r"^(\d{1,2}:\d{2}(:\d{2})?|\d{4}-\d{2}-\d{2}|-?\d+(\.\d+)?)$")
 FREE_TEXT_KEYS = frozenset({"message", "title", "text", "desc", "description", "note", "notes", "body", "content", "comment", "subtitle", "caption", "tts", "speech", "payload", "say", "tag"})
 # values under these keys name something: a stand-in, the same one wherever that name appears
@@ -256,6 +258,8 @@ class Anonymiser:
         if isinstance(v, str):
             if key in ("function", "label", "label_id") and v:
                 return self._stand_in(v, "label")
+            if key == "icon" and ICON_RE.match(v):
+                return v
             if key == "topic" or v.startswith("mqtt:"):
                 return self.key(v) if v.startswith("mqtt:") else self.topic(v)
             if key in FREE_TEXT_KEYS and v:

@@ -368,8 +368,8 @@
  {
   "name": "rules: a quick node suite left out of CI",
   "file": ".github/workflows/validate.yml",
-  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|studio|ver_diff|share|clock|link|store'",
-  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|studio|ver_diff|share|clock|link|store'",
+  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|studio|ver_diff|snapshot_yaml|clock|link|store'",
+  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|studio|ver_diff|snapshot_yaml|clock|link|store'",
   "suite": "static",
   "expect": "every quick node suite runs in CI"
  },
@@ -458,8 +458,8 @@
  {
   "name": "board: a failed call isn't in the Diagnostics file",
   "file": "custom_components/functions_board/frontend/ui/diagnostics.js",
-  "find": "Object.assign(await this._ws(msg), { board_errors: this._ha.exportErrors(anonymise) })",
-  "replace": "Object.assign(await this._ws(msg), {})",
+  "find": "JSON.stringify(Object.assign(res, { board_errors: this._ha.exportErrors(anonymise) }), null, 2)",
+  "replace": "JSON.stringify(Object.assign(res, {}), null, 2)",
   "suite": "board-regress",
   "only": "0.10.0 a call that fails",
   "expect": "0.10.0 a failed call is in the Diagnostics file"
@@ -804,126 +804,6 @@
   "fresh": true
  },
  {
-  "name": "import: an automation that also does much else joins what it switches",
-  "file": "custom_components/functions_board/frontend/lib/wiring.js",
-  "find": "ts.forEach((t) => (ts.length * 2 >= does ? union(L, t) : tie(L, t, 'switches', L, t)));",
-  "replace": "ts.forEach((t) => union(L, t));",
-  "suite": "import",
-  "expect": "F4 one that also does much else"
- },
- {
-  "name": "import: a mode that switches eight joins them",
-  "file": "custom_components/functions_board/frontend/lib/wiring.js",
-  "find": "if (!ts.length || ts.length > 6) return;",
-  "replace": "if (!ts.length) return;",
-  "suite": "import",
-  "expect": "F4 one that switches eight is a mode"
- },
- {
-  "name": "import: any two first words fence a helper",
-  "file": "custom_components/functions_board/frontend/lib/wiring.js",
-  "find": "if (said) [...by.keys()]",
-  "replace": "if (false) [...by.keys()]",
-  "suite": "import",
-  "expect": "F3 two automations that turn on one scene"
- },
- {
-  "name": "import: no name fences",
-  "file": "custom_components/functions_board/frontend/lib/wiring.js",
-  "find": "    Ls = side(Ls, gl, fam, fam(gl), like, true);\n",
-  "replace": "",
-  "suite": "import",
-  "expect": "F2 the systems that set them are parts of their own"
- },
- {
-  "name": "import: a switch's taps pair up before the devices claim theirs",
-  "file": "custom_components/functions_board/frontend/lib/wiring.js",
-  "find": "const keys = [...srcs.keys()].sort((x, y) => x.startsWith('buttons:') - y.startsWith('buttons:'));",
-  "replace": "const keys = [...srcs.keys()];",
-  "suite": "import",
-  "expect": "F6 a switch's other taps pair up"
- },
- {
-  "name": "import: the taps go by what was grouped before the devices",
-  "file": "custom_components/functions_board/frontend/lib/wiring.js",
-  "find": "if (k.startsWith('buttons:') && (!ki || !keys[ki - 1].startsWith('buttons:'))) part0 = snapshot();",
-  "replace": "",
-  "suite": "import",
-  "expect": "F6 a switch's other taps pair up"
- },
- {
-  "name": "import: names that say two systems on one device are one part",
-  "file": "custom_components/functions_board/frontend/lib/wiring.js",
-  "find": "    let heads;\n    if (named.length >= 2) {",
-  "replace": "    let heads;\n    if (false) {",
-  "suite": "import",
-  "expect": "F7 names that say two systems on one device"
- },
- {
-  "name": "import: two parts meeting at a device become one",
-  "file": "custom_components/functions_board/frontend/lib/wiring.js",
-  "find": "      if (roots.length > 1) {",
-  "replace": "      if (false) {",
-  "suite": "import",
-  "expect": "F6 two parts that start from one device stay apart"
- },
- {
-  "name": "import: the piece that operates a device doesn't join",
-  "file": "custom_components/functions_board/frontend/lib/wiring.js",
-  "find": "    if (cs.length && cs.length <= 3) cs.filter((L) => !part0.has(L)).forEach((L) => union(Ls[0], L));",
-  "replace": "",
-  "suite": "import",
-  "expect": "F6 automations that start from one device are one part, with the tap"
- },
- {
-  "name": "import: no tie for checking another part's helper",
-  "file": "custom_components/functions_board/frontend/lib/wiring.js",
-  "find": "(reads.get(gl) || new Set()).forEach((L) => tie(L, gl, 'reads', L, gl));",
-  "replace": "",
-  "suite": "import",
-  "expect": "F5 a flow that checks another part|F8 a script one part runs"
- },
- {
-  "name": "import: no tie for changing what another part starts from",
-  "file": "custom_components/functions_board/frontend/lib/wiring.js",
-  "find": "cs.forEach((C) => Ls.forEach((L) => tie(C, L, 'starts', C, via.get(k))));",
-  "replace": "",
-  "suite": "import",
-  "expect": "F6 a script that changes what another part starts from"
- },
- {
-  "name": "import: a Node-RED tab's groups and tabs named alike stay apart",
-  "file": "custom_components/functions_board/frontend/lib/wiring.js",
-  "find": "if (tabs.has(t)) union(tabs.get(t), L); else tabs.set(t, L);",
-  "replace": "tabs.set(t, L);",
-  "suite": "import",
-  "expect": "F5 the scripts a flow runs are one part"
- },
- {
-  "name": "import: a flow with one piece it uses is a part",
-  "file": "custom_components/functions_board/frontend/lib/wiring.js",
-  "find": "ids.filter((id) => kind(id) !== 'nodered').length >= 2",
-  "replace": "ids.filter((id) => kind(id) !== 'nodered').length >= 1",
-  "suite": "import",
-  "expect": "F5 a flow with one piece it uses is no part"
- },
- {
-  "name": "import: a family the name says doesn't join",
-  "file": "custom_components/functions_board/frontend/lib/wiring.js",
-  "find": "byPre.forEach((s) => { const g = [...s]; g.forEach((id) => union(g[0], id)); });",
-  "replace": "",
-  "suite": "import",
-  "expect": "F7 a family the name says"
- },
- {
-  "name": "import: any number of automations starting alike pair up",
-  "file": "custom_components/functions_board/frontend/lib/wiring.js",
-  "find": "if (g.length >= 2 && g.length <= 8)",
-  "replace": "if (g.length >= 2)",
-  "suite": "import",
-  "expect": "F7 nine of them"
- },
- {
   "name": "nrGroups: a disabled tab isn't marked",
   "file": "custom_components/functions_board/frontend/lib/wiring.js",
   "find": "events: [...events], off: !!(tab && tab.disabled) });",
@@ -1009,14 +889,6 @@
   "replace": "        item[\"off\"] = False\n",
   "suite": "backend",
   "expect": "nodered"
- },
- {
-  "name": "import: a device a dozen automations start from joins them",
-  "file": "custom_components/functions_board/frontend/lib/wiring.js",
-  "find": "    if (Ls.length < 2 || Ls.length > 12) return;",
-  "replace": "    if (Ls.length < 2) return;",
-  "suite": "import",
-  "expect": "F11 thirteen automations"
  },
  {
   "name": "delete with items: a piece in another function goes",
@@ -2812,133 +2684,6 @@
   "expect": "a never-run automation is quiet only once"
  },
  {
-  "name": "share: a helper set up in YAML is left out again",
-  "file": "custom_components/functions_board/frontend/ui/packages.js",
-  "find": "const cfg = it ? Object.fromEntries(Object.entries(it).filter(([f]) => f !== 'id')) : helperFromState(dom, st);",
-  "replace": "const cfg = it ? Object.fromEntries(Object.entries(it).filter(([f]) => f !== 'id')) : null;",
-  "suite": "board-regress",
-  "only": "0.16.2 Share as",
-  "expect": "YAML helpers the automations use are in it"
- },
- {
-  "name": "share: a possessive name in an id is not swapped",
-  "file": "custom_components/functions_board/frontend/lib/share.js",
-  "find": "(j === want.length - 1 && toks[i + j] === t + 's')",
-  "replace": "false",
-  "suite": "share",
-  "expect": "nothing personal leaks"
- },
- {
-  "name": "share: places are not swapped",
-  "file": "custom_components/functions_board/frontend/lib/share.js",
-  "find": "    named(H.places, 'place');\n",
-  "replace": "",
-  "suite": "share",
-  "expect": "nothing personal leaks"
- },
- {
-  "name": "share: a phone number ending a sentence leaks",
-  "file": "custom_components/functions_board/frontend/lib/share.js",
-  "find": "(?![\\w:-]|\\.\\d)/g, '[phone]']",
-  "replace": "(?![\\w.:-])/g, '[phone]']",
-  "suite": "share",
-  "expect": "nothing personal leaks"
- },
- {
-  "name": "share: an id of another kind is taken as a stand-in",
-  "file": "custom_components/functions_board/frontend/lib/share.js",
-  "find": "return WHOLE_ID.test(t) && t.split('.')[0] === from.split('.')[0];",
-  "replace": "return WHOLE_ID.test(t);",
-  "suite": "share",
-  "expect": "isn't an id of the same kind is flagged"
- },
- {
-  "name": "share: the stand-in the person typed is ignored",
-  "file": "custom_components/functions_board/frontend/ui/packages.js",
-  "find": "if (r && t.value.trim() === r.auto) delete s.swaps[k]; else s.swaps[k] = t.value;",
-  "replace": "if (r) delete s.swaps[k];",
-  "suite": "board-regress",
-  "only": "0.16.2 Share as",
-  "expect": "an id the person types is used everywhere"
- },
- {
-  "name": "share: text that YAML reads as a time of day is written plain",
-  "file": "custom_components/functions_board/frontend/lib/wiring.js",
-  "find": "|[-+]?\\d[\\d_]*(?::[0-5]?\\d)+(?:\\.[\\d_]*)?",
-  "replace": "",
-  "suite": "share",
-  "expect": "is quoted, so it reads back as text"
- },
- {
-  "name": "import: a helper is sent fields its create doesn't take",
-  "file": "custom_components/functions_board/frontend/lib/share.js",
-  "find": "fields.forEach((f) => { if (c[f] !== undefined && c[f] !== null && c[f] !== '') msg[f] = c[f]; });",
-  "replace": "Object.keys(c).forEach((f) => { msg[f] = c[f]; });",
-  "suite": "share",
-  "expect": "create message has only its fields"
- },
- {
-  "name": "import: what an item uses is not placed",
-  "file": "custom_components/functions_board/frontend/lib/share.js",
-  "find": "return swapIds(JSON.parse(JSON.stringify(item.cfg)), m, null);",
-  "replace": "return JSON.parse(JSON.stringify(item.cfg));",
-  "suite": "share",
-  "expect": "placing an item swaps every id"
- },
- {
-  "name": "import: an id guessed otherwise is not saved again",
-  "file": "custom_components/functions_board/frontend/ui/packages.js",
-  "find": "if (JSON.stringify(now) === JSON.stringify(placeItem(d.item, guessed))) continue;",
-  "replace": "continue;",
-  "suite": "board-regress",
-  "only": "0.16.2 import: template",
-  "expect": "a script naming an automation made after it"
- },
- {
-  "name": "import: one that fails keeps what it made",
-  "file": "custom_components/functions_board/frontend/ui/packages.js",
-  "find": "err.left = await this._pkgUnmake(made, fn, plan.name);",
-  "replace": "err.left = [];",
-  "suite": "board-regress",
-  "only": "0.16.2 import: template",
-  "expect": "and nothing is"
- },
- {
-  "name": "import: Undo leaves what it made",
-  "file": "custom_components/functions_board/frontend/ui/packages.js",
-  "find": "undo: async () => { const left = await this._pkgUnmake(st.made, st.fn, plan.name);",
-  "replace": "undo: async () => { const left = [];",
-  "suite": "board-regress",
-  "only": "0.16.2 a new function",
-  "expect": "Undo takes away everything it made"
- },
- {
-  "name": "import: a template helper's availability is dropped",
-  "file": "custom_components/functions_board/frontend/ui/packages.js",
-  "find": "if (sec) body[sec.name] = { availability: cfg.availability }; else if (top.has('availability')) body.availability = cfg.availability;",
-  "replace": "if (sec) body[sec.name] = {};",
-  "suite": "board-regress",
-  "only": "0.16.2 import: template",
-  "expect": "with its template and availability"
- },
- {
-  "name": "import: what it uses is not picked from the same id",
-  "file": "custom_components/functions_board/frontend/ui/packages.js",
-  "find": "read.uses.forEach((u) => { if (this._hass.states[u.id]) s.map[u.id] = u.id; });",
-  "replace": "",
-  "suite": "board-regress",
-  "only": "0.16.2 a new function",
-  "expect": "by the same id, is picked to start with"
- },
- {
-  "name": "backend: a package is read with a loader that runs Python's tags",
-  "file": "custom_components/functions_board/packages.py",
-  "find": "Loader=getattr(yaml, \"CSafeLoader\", yaml.SafeLoader)",
-  "replace": "Loader=yaml.UnsafeLoader",
-  "suite": "backend",
-  "expect": "test_parse_package"
- },
- {
   "name": "isolation: template helpers a test made stay",
   "file": "tests/e2e/ha-api.js",
   "find": "if (!R.entries.includes(e.entry_id) && ENTRY_HELPERS.has(e.domain))",
@@ -2946,5 +2691,38 @@
   "suite": "e2e-isolation",
   "expect": "a template helper it made through its setup is gone",
   "fresh": true
+ },
+ {
+  "name": "diagnostics: an icon is anonymised",
+  "file": "custom_components/functions_board/diagnostics.py",
+  "find": "            if key == \"icon\" and ICON_RE.match(v):\n                return v\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_anonymised_icons"
+ },
+ {
+  "name": "diagnostics YAML: a helper set up in YAML is left out",
+  "file": "custom_components/functions_board/frontend/ui/diagnostics.js",
+  "find": "if (it.yaml && !it.cfg && it.dom !== 'automation' && it.dom !== 'script') { const cfg = helperFromState(it.dom, this._hass.states[k]); if (cfg) it.cfg = cfg; }",
+  "replace": "if (false) { }",
+  "suite": "board-regress",
+  "only": "0.16.2 Diagnostics as YAML",
+  "expect": "its helpers set up in YAML"
+ },
+ {
+  "name": "diagnostics YAML: a helper's icon is not read from its state",
+  "file": "custom_components/functions_board/frontend/lib/snapshot_yaml.js",
+  "find": "  if (a.icon) out.icon = String(a.icon);\n",
+  "replace": "",
+  "suite": "snapshot_yaml",
+  "expect": "read back from its state, its icon as it is"
+ },
+ {
+  "name": "YAML: text that YAML reads as a time of day is written plain",
+  "file": "custom_components/functions_board/frontend/lib/wiring.js",
+  "find": "|[-+]?\\d[\\d_]*(?::[0-5]?\\d)+(?:\\.[\\d_]*)?",
+  "replace": "",
+  "suite": "snapshot_yaml",
+  "expect": "read as something else is quoted"
  }
 ]

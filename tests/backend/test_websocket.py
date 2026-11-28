@@ -120,7 +120,6 @@ async def test_non_admin_refused(hass: HomeAssistant, hass_ws_client, hass_read_
         {"type": "functions_board/version_active", "label": "a", "version_id": "0" * 32},
         {"type": "functions_board/version_delete", "label": "a"},
         {"type": "functions_board/diagnostics", "anonymise": True},
-        {"type": "functions_board/parse_package", "text": "automation: []"},
     ):
         tried.add(msg["type"])
         await ws.send_json_auto_id(msg)
@@ -390,25 +389,3 @@ async def test_checks_store_and_layout_migration(hass: HomeAssistant, hass_ws_cl
     await ws.send_json_auto_id({"type": "functions_board/checks", "label": "garage"})
     assert (await ws.receive_json())["result"]["checks"] == [new_chk]
 
-
-async def test_parse_package(hass: HomeAssistant, hass_ws_client) -> None:
-    """A shared package is parsed by the safe loader (0.16.2): no tags that read files or secrets, a size limit."""
-    await _ready(hass)
-    ws = await hass_ws_client(hass)
-
-    async def ask(text: str) -> dict:
-        await ws.send_json_auto_id({"type": "functions_board/parse_package", "text": text})
-        return await ws.receive_json()
-
-    ok = await ask('automation:\n  - alias: "Hall"\n    triggers: []\ninput_boolean:\n  away:\n    name: Away\nwhen: 2026-11-28\n')
-    assert ok["success"] and ok["result"]["data"] == {
-        "automation": [{"alias": "Hall", "triggers": []}], "input_boolean": {"away": {"name": "Away"}}, "when": "2026-11-28"}
-    # (and Python's own tags, which a loader that isn't the safe one would run)
-    for text, word in (("b: 1\na: !include secrets.yaml\n", "!include"), ("b: 1\na: !secret code\n", "!secret"), ("b: 1\na: !env_var HOME\n", "!env_var"),
-                       ("b: 1\na: !!python/object/apply:os.getcwd []\n", "!!python/object/apply:os.getcwd")):
-        res = await ask(text)
-        assert res["success"] and res["result"]["refused"] == {"why": "tag", "line": 2, "detail": word}, res
-    bad = await ask("a: [1, 2\nb: c\n")
-    assert bad["success"] and bad["result"]["refused"]["why"] == "yaml" and bad["result"]["refused"]["line"] == 2, bad
-    big = await ask("a: '" + "x" * 600_000 + "'\n")
-    assert big["success"] and big["result"]["refused"] == {"why": "too_large", "line": None, "detail": ""}, big
