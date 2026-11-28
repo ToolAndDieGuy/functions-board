@@ -2768,5 +2768,38 @@
   "suite": "board-regress",
   "only": "0.16.1 Turn off",
   "expect": "its message has Undo"
+ },
+ {
+  "name": "recipes: left open waits out the repeat after it closes (0.15's delay)",
+  "file": "custom_components/functions_board/frontend/lib/builders.js",
+  "find": "sequence: s.then.concat([waitLeave(s.repeat)])",
+  "replace": "sequence: s.then.concat([{ delay: { minutes: s.repeat } }])",
+  "suite": "builder",
+  "expect": "alerts after 10 min and again every 15"
+ },
+ {
+  "name": "recipes: left open waits for a close that already happened",
+  "file": "custom_components/functions_board/frontend/lib/builders.js",
+  "find": "  const waitLeave = (minutes) => ({\n    if: [still],\n    then: [Object.assign(",
+  "replace": "  const waitLeave = (minutes) => ({\n    if: [],\n    then: [Object.assign(",
+  "suite": "builder",
+  "expect": "closed while the alert was still running"
+ },
+ {
+  "name": "recipes: a motion light goes off when one sensor is clear",
+  "file": "custom_components/functions_board/frontend/lib/builders.js",
+  "find": "  const clear = [{ condition: 'trigger', id: 'clear' }, { condition: 'state', entity_id: s.sensors.length === 1 ? s.sensors[0] : s.sensors, state: 'off' }];",
+  "replace": "  const clear = [{ condition: 'trigger', id: 'clear' }];",
+  "suite": "builder",
+  "expect": "0.16.2 motion light with two sensors"
+ },
+ {
+  "name": "recipes: a motion light offers every binary sensor as a motion sensor",
+  "file": "custom_components/functions_board/frontend/ui/builders.js",
+  "find": "let sens = listOf(/^binary_sensor\\./, (k) => MOVES.has(dc(k)), s.sensors), anySens = false;",
+  "replace": "let sens = listOf(/^binary_sensor\\./), anySens = false;",
+  "suite": "board-regress",
+  "only": "0.16.2 the automation recipes",
+  "expect": "only motion, occupancy and presence sensors"
  }
 ]

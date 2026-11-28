@@ -3,7 +3,7 @@
 // tests/e2e/builder.test.js has Home Assistant itself take the script and render them.
 
 const lib = require('./lib/board-lib');
-const { cleanNotify, notifyScript, nbSame, nbDesc, notifyTargets, slugify, cleanLayout, Sandbox, localAt, T } = lib;
+const { cleanNotify, notifyScript, nbSame, nbDesc, notifyTargets, slugify, cleanLayout, Sandbox, localAt, T, generateAutoRecipe, cleanAutoRecipe, autoSame, autoSameV015, leftOpenStates } = lib;
 const { check } = require('./lib/check');
 
 const TZ = 'America/New_York';
@@ -180,5 +180,60 @@ const home = { 'cover.garage': S('open'), 'light.porch': S('off'), 'person.ann':
     const lvl = (sb) => calls(sb).find((c) => c.svc === 'notify.mobile_app_ann_iphone').data.data.push['interruption-level'];
     check('0.11.3 builder sandbox: in quiet hours passive and not spoken; at eight in the evening time-sensitive and spoken',
       lvl(night) === 'passive' && !calls(night).some((c) => c.svc === 'tts.speak') && lvl(day) === 'time-sensitive' && calls(day).some((c) => c.svc === 'tts.speak'), { n: calls(night).map((c) => c.svc), d: calls(day).map((c) => c.svc), e: errs(night).concat(errs(day)) });
+  }
+
+  // ---- 0.16.2 the automation recipes, run: what they do, not only what they look like ----
+  const S0 = (state, attrs) => ({ state, attributes: attrs || {}, last_changed: new Date(0).toISOString() });
+  const run = async (kind, spec, states) => {
+    const cfg = generateAutoRecipe(kind, cleanAutoRecipe(kind, spec), { alias: 'r' });
+    let sb;
+    sb = new Sandbox({ states, items: [{ id: 'automation.r', cfg }], now: at('20:00'), tz: TZ, tpl: (t, v) => stub(sb)(t, v), ask: async () => true, name: (id) => id, condText: (c) => c.condition || 'condition' });
+    await sb.start();
+    return sb;
+  };
+  const svcs = (sb) => calls(sb).map((c) => c.svc);
+  {
+    const lo = (repeat) => ({ entity: 'cover.garage', state: 'open', minutes: 10, repeat, then: [{ action: 'script.alert' }], cleared: [{ action: 'script.all_clear' }] });
+    for (const repeat of [0, 15]) {
+      const sb = await run('auto_left_open', lo(repeat), { 'cover.garage': S0('closed') });
+      await sb.userSet('cover.garage', 'open');
+      await sb.advance(31 * 60000);
+      const before = svcs(sb).slice();
+      await sb.userSet('cover.garage', 'closed');
+      const want = repeat ? ['script.alert', 'script.alert'] : ['script.alert'];
+      check(`0.16.2 left open (repeat ${repeat}): alerts after 10 min${repeat ? ' and again every 15' : ''}, and "once it's closed" runs the moment it closes`,
+        JSON.stringify(before) === JSON.stringify(want) && JSON.stringify(svcs(sb)) === JSON.stringify(want.concat(['script.all_clear'])), svcs(sb));
+    }
+    // closed while the alert's own action is still running: "once it's closed" still runs
+    const sb = await run('auto_left_open', Object.assign(lo(0), { then: [{ action: 'script.alert' }, { delay: { seconds: 30 } }] }), { 'cover.garage': S0('closed') });
+    await sb.userSet('cover.garage', 'open');
+    await sb.advance(10 * 60000 + 5000);
+    await sb.userSet('cover.garage', 'closed');
+    await sb.advance(60000);
+    check('0.16.2 left open: closed while the alert was still running, "once it\'s closed" runs anyway', JSON.stringify(svcs(sb)) === '["script.alert","script.all_clear"]', svcs(sb));
+    const lock = leftOpenStates('lock.front', S0('locked')), door = leftOpenStates('binary_sensor.d', S0('off', { device_class: 'door' })), light = leftOpenStates('light.a', S0('off'));
+    check('0.16.2 left open offers the states that mean "left" for each kind: a lock unlocked, a door sensor on (open), a light on', lock[0][0] === 'unlocked' && door[0][0] === 'on' && door[0][1] === 'open' && light[0][0] === 'on', [lock, door, light]);
+  }
+  {
+    const ml = { sensors: ['binary_sensor.m1', 'binary_sensor.m2'], lights: ['light.hall'], timeout: 5 };
+    const sb = await run('auto_motion_light', ml, { 'binary_sensor.m1': S0('off'), 'binary_sensor.m2': S0('off'), 'light.hall': S0('off') });
+    await sb.userSet('binary_sensor.m1', 'on');
+    await sb.userSet('binary_sensor.m2', 'on');
+    await sb.userSet('binary_sensor.m1', 'off');
+    await sb.advance(6 * 60000);
+    const mid = (sb.get('light.hall') || {}).state;
+    await sb.userSet('binary_sensor.m2', 'off');
+    await sb.advance(6 * 60000);
+    check('0.16.2 motion light with two sensors: on while either sees someone, off once both have been clear for the time', mid === 'on' && (sb.get('light.hall') || {}).state === 'off', [mid, svcs(sb)]);
+  }
+  {
+    // what 0.15 made is still recognised as the recipe's, so Edit reopens it there and saving writes the fixed version
+    const spec = cleanAutoRecipe('auto_left_open', { entity: 'cover.g', state: 'open', minutes: 10, repeat: 15, then: [{ action: 'script.a' }], cleared: [{ action: 'script.b' }] });
+    const old = { mode: 'restart', triggers: [{ trigger: 'state', entity_id: 'cover.g', to: 'open', for: { minutes: 10 } }], conditions: [],
+      actions: [{ repeat: { while: [{ condition: 'state', entity_id: 'cover.g', state: 'open' }], sequence: [{ action: 'script.a' }, { delay: { minutes: 15 } }] } },
+        { wait_for_trigger: [{ trigger: 'state', entity_id: 'cover.g', from: 'open' }] }, { action: 'script.b' }] };
+    const nu = generateAutoRecipe('auto_left_open', spec, {});
+    check('0.16.2 a left-open alert 0.15 made is recognised (to reopen and fix), and the new one is the recipe\'s own',
+      autoSameV015(old, 'auto_left_open', spec) && !autoSame(old, 'auto_left_open', spec) && autoSame(nu, 'auto_left_open', spec) && !autoSameV015(nu, 'auto_left_open', spec));
   }
 })();

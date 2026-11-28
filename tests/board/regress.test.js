@@ -2631,3 +2631,30 @@ test('0.16.1 Turn off on a quiet automation can be undone: it turns it back on',
   check('0.16.1 quiet Undo: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
+
+test('0.16.2 the automation recipes ask what fits: states that mean "left" for the picked entity, motion and light sensors only', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  await setMode(page, 'full');
+  await openFn(page, /garage/i);
+  const open = async (kind) => { await el(page, (b, k) => b._arNew(k), kind); await fbq(page, '.modal .ardlg').waitFor({ timeout: 5000 }); };
+  const opts = (name) => el(page, (b, n) => [...b._$.modal.querySelectorAll(`[name="${n}"] option, input[name="${n}"]`)].map((o) => o.value), name);
+  await open('auto_left_open');
+  const pick = async (id) => { await fbq(page, '.modal select[name="ar_ent"]').selectOption(id, { timeout: 5000 }); await page.waitForTimeout(150); };
+  check('0.16.2 left open: nothing to pick a state for until an entity is picked', await el(page, (b) => b._$.modal.querySelector('select[name="ar_state"]').disabled));
+  await pick('lock.front_door');
+  const lockSt = await opts('ar_state');
+  await pick('cover.garage_door');
+  const coverSt = await opts('ar_state'), coverPicked = await el(page, (b) => b._$.modal.querySelector('select[name="ar_state"]').value);
+  check('0.16.2 left open: a lock is watched for unlocked, a cover for open, and the state follows the entity picked', lockSt[0] === 'unlocked' && coverSt.join() === 'open,closed' && coverPicked === 'open', [lockSt, coverSt, coverPicked]);
+  const conds = await opts('ar_cond');
+  check('0.16.2 left open: "only while this is on" offers things that are on or off, not people', !conds.some((k) => k.startsWith('person.')) && conds.includes('input_boolean.vacation_mode'), conds);
+  await fbq(page, '.modal [data-act="modal-cancel"]').click();
+  await open('auto_motion_light');
+  const sens = await opts('ar_sens'), lux = (await opts('ar_lux')).filter(Boolean);
+  check('0.16.2 motion light: only motion, occupancy and presence sensors are offered (no leak, mailbox, jam or battery sensors)',
+    sens.includes('binary_sensor.hall_hall_multisensor_motion_detection') && sens.includes('binary_sensor.workshop_workshop_climate_occupancy')
+    && !sens.some((k) => /floor_wet|mailbox|jammed|battery|tamper/.test(k)) && !sens.some((k) => !k.startsWith('binary_sensor.')), sens);
+  check('0.16.2 motion light: the light-level choices are light sensors (a multisensor\'s illuminance in %), not every sensor', lux.join() === 'sensor.hall_hall_multisensor_illuminance', lux);
+  check('0.16.2 recipes ask what fits: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});

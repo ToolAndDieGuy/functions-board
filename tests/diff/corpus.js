@@ -328,4 +328,14 @@ module.exports = [
   { name: '... after a delay, outside any handing out, at once', states: st(),
     automations: { c: { triggers: [{ trigger: 'event', event_type: 'go' }], actions: [{ delay: 1 }, on('input_boolean.x'), off('input_boolean.z')] }, a: { triggers: [S('input_boolean.x', { to: 'on' })], actions: [on('input_boolean.z')] } },
     steps: [{ event: 'go' }, { wait: 2 }] },
+
+  // ---- 0.16.2: the left-open recipe as it makes it (generateAutoRecipe), held to Home Assistant: an alert after the time,
+  // again every so often while still open, and "once it's closed" the moment it closes
+  ...[0, 5].map((repeat) => ({
+    name: `the left-open recipe (repeat ${repeat}) alerts, repeats and runs "once it's closed" as Home Assistant does`,
+    states: st({ 'binary_sensor.door': ['off'] }),
+    automations: { lo: require('../lib/board-lib').generateAutoRecipe('auto_left_open', require('../lib/board-lib').cleanAutoRecipe('auto_left_open', {
+      entity: 'binary_sensor.door', state: 'on', minutes: 2, repeat, then: [inc('counter.c')], cleared: [on('input_boolean.y')] }), { alias: 'lo' }) },
+    steps: [{ set: 'binary_sensor.door', to: 'on' }, { wait: 121 }, { wait: 300 }, { wait: 300 }, { set: 'binary_sensor.door', to: 'off' }, { wait: 5 }],
+  })),
 ];

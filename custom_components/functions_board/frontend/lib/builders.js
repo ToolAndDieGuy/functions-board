@@ -181,25 +181,39 @@ export function cleanLeftOpen(s) {
   };
 }
 
+// the states a left-open alert can watch an entity for, as [state, words]: the first is what "left" means for its
+// kind (0.16.2: it was a free text field that started as "open", even for a lock or a light)
+const OPENINGS = new Set(['door', 'window', 'garage_door', 'opening']);
+export function leftOpenStates(id, st) {
+  const dom = String(id || '').split('.')[0], dc = st && st.attributes && st.attributes.device_class;
+  if (dom === 'cover') return [['open', T('ar_st_open')], ['closed', T('ar_st_closed')]];
+  if (dom === 'lock') return [['unlocked', T('ar_st_unlocked')], ['open', T('ar_st_open')], ['locked', T('ar_st_locked')]];
+  if (dom === 'binary_sensor' && OPENINGS.has(dc)) return [['on', T('ar_st_open')], ['off', T('ar_st_closed')]];
+  return [['on', T('ar_st_on')], ['off', T('ar_st_off')]];
+}
+
+// the left-open alert (0.16.2): after the first alert it waits for the entity to leave the state, at most the repeat time,
+// then alerts again while it's still there, and runs "when it's closed" as soon as it leaves. The wait sits behind a check
+// that it's still in the state: Home Assistant runs the two back to back, so a change can't slip between them, and one
+// made while the alert's own actions ran is seen (0.15's wait came after the repeat loop, when the entity had already
+// left, so "when it's closed" never ran with a repeat). No templates, so tests/diff can hold it to Home Assistant.
 export function leftOpenAutomation(spec, meta) {
   const s = cleanLeftOpen(spec), M = meta || {};
   const triggers = [{ trigger: 'state', entity_id: s.entity, to: s.state, for: { minutes: s.minutes } }];
   const conditions = s.conditionEntity ? [{ condition: 'state', entity_id: s.conditionEntity, state: s.conditionState }] : [];
+  const still = { condition: 'state', entity_id: s.entity, state: s.state };
+  const waitLeave = (minutes) => ({
+    if: [still],
+    then: [Object.assign({ wait_for_trigger: [{ trigger: 'state', entity_id: s.entity, from: s.state }] },
+      minutes ? { timeout: { minutes }, continue_on_timeout: true } : {})],
+  });
   const actions = [];
-  if (s.repeat > 0) {
-    actions.push({
-      repeat: {
-        while: [{ condition: 'state', entity_id: s.entity, state: s.state }],
-        sequence: s.then.concat([{ delay: { minutes: s.repeat } }]),
-      },
-    });
-  } else {
+  if (s.repeat > 0) actions.push({ repeat: { while: [still], sequence: s.then.concat([waitLeave(s.repeat)]) } });
+  else {
     actions.push(...s.then);
+    if (s.cleared.length) actions.push(waitLeave(0));
   }
-  if (s.cleared.length) {
-    actions.push({ wait_for_trigger: [{ trigger: 'state', entity_id: s.entity, from: s.state }] });
-    actions.push(...s.cleared);
-  }
+  actions.push(...s.cleared);
   const desc = String(M.description || '').trim();
   return {
     alias: String(M.alias || ''),
@@ -244,10 +258,13 @@ export function motionLightAutomation(spec, meta) {
     ? Object.assign({ action: 'light.turn_on', target }, s.brightness > 0 ? { data: { brightness_pct: s.brightness } } : {})
     : { action: 'homeassistant.turn_on', target };
   const offAct = allLights ? { action: 'light.turn_off', target } : { action: 'homeassistant.turn_off', target };
+  // off only when every sensor has been clear (0.16.2: with two sensors, one quiet for the time turned the light off
+  // while the other still saw someone)
+  const clear = [{ condition: 'trigger', id: 'clear' }, { condition: 'state', entity_id: s.sensors.length === 1 ? s.sensors[0] : s.sensors, state: 'off' }];
   const actions = [{
     choose: [
       { conditions: onConds, sequence: [onAct] },
-      { conditions: [{ condition: 'trigger', id: 'clear' }], sequence: [offAct] },
+      { conditions: clear, sequence: [offAct] },
     ],
   }];
   const desc = String(M.description || '').trim();
@@ -273,11 +290,30 @@ export function generateAutoRecipe(kind, spec, meta) {
   return null;
 }
 
+const autoStrip = (c) => Object.fromEntries(Object.entries(c || {}).filter(([k]) => !['alias', 'icon', 'description', 'id'].includes(k)));
 export function autoSame(cfg, kind, spec) {
   const gen = generateAutoRecipe(kind, spec, {});
   if (!cfg || !gen) return false;
-  const strip = (c) => Object.fromEntries(Object.entries(c || {}).filter(([k]) => !['alias', 'icon', 'description', 'id'].includes(k)));
-  return canonJSON(strip(cfg)) === canonJSON(strip(gen));
+  return canonJSON(autoStrip(cfg)) === canonJSON(autoStrip(gen));
+}
+
+// what 0.15's recipes made (0.16.2): an automation saved then is still the recipe's, so Edit reopens it in the recipe,
+// and saving it again writes the fixed version. Kept only to recognise them.
+export function autoSameV015(cfg, kind, spec) {
+  if (!cfg) return false;
+  let gen = null;
+  if (kind === 'auto_left_open') {
+    const s = cleanLeftOpen(spec);
+    const actions = s.repeat > 0
+      ? [{ repeat: { while: [{ condition: 'state', entity_id: s.entity, state: s.state }], sequence: s.then.concat([{ delay: { minutes: s.repeat } }]) } }]
+      : s.then.slice();
+    if (s.cleared.length) actions.push({ wait_for_trigger: [{ trigger: 'state', entity_id: s.entity, from: s.state }] }, ...s.cleared);
+    gen = Object.assign({}, leftOpenAutomation(spec, {}), { actions });
+  } else if (kind === 'auto_motion_light') {
+    gen = JSON.parse(JSON.stringify(motionLightAutomation(spec, {})));
+    gen.actions[0].choose[1].conditions = [{ condition: 'trigger', id: 'clear' }];
+  }
+  return !!gen && canonJSON(autoStrip(cfg)) === canonJSON(autoStrip(gen));
 }
 
 export const autoDesc = (d) => String(d || '').replace(T('rcp_auto_mark'), '').trim();

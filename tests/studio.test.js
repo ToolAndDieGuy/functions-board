@@ -249,12 +249,13 @@ const {
     conditionEntity: 'input_boolean.alerts', then: [{ action: 'script.notify_garage' }], cleared: [{ action: 'script.notify_clear' }],
   });
   const loCfg = generateAutoRecipe('auto_left_open', loSpec, { alias: 'Garage left open' });
+  // what it does is held in tests/builder.test.js (run in the sandbox) and tests/diff (against Home Assistant)
   check('0.15.0 #11 Left-open recipe builds standard HA automation with for-trigger, repeat, and cleared wait',
     loCfg.mode === 'restart'
     && loCfg.triggers[0].entity_id === 'cover.garage_door' && loCfg.triggers[0].for.minutes === 15
     && loCfg.conditions.length === 1
     && !!loCfg.actions[0].repeat
-    && !!loCfg.actions[1].wait_for_trigger
+    && loCfg.actions[loCfg.actions.length - 1].action === 'script.notify_clear'
     && autoSame(loCfg, 'auto_left_open', loSpec)
     && !autoSame(Object.assign({}, loCfg, { mode: 'single' }), 'auto_left_open', loSpec), loCfg);
 
