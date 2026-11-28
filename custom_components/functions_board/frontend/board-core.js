@@ -808,8 +808,14 @@ export class FunctionsBoard extends HTMLElement {
       if (!this._hass.states[entityId]) return null;
       const d = entityId.split('.')[0];
       let cfg = null;
-      try { const r = await this._ws({ type: d + '/config', entity_id: entityId }); cfg = r && r.config ? r.config : null; }
-      catch (e) { return null; }
+      try { const r = await this._ws({ type: d + '/config', entity_id: entityId }, { optional: 'reported below unless it was deleted while it was read' }); cfg = r && r.config ? r.config : null; }
+      catch (e) {
+        // deleted while it was read (an Undo, another board, Home Assistant's editor): its state goes a moment after
+        // its config, and that's no failure; anything else is reported
+        if (e && e.code === 'not_found' && (await this._clock.sleep(1500)) !== false && !this._hass.states[entityId]) return null;
+        this._ha.report('ws', d + '/config', e);
+        return null;
+      }
       const bp = cfg && cfg.use_blueprint;
       if (bp && bp.path) {
         // a blueprint automation/script stores only its inputs: ask Home Assistant for the filled-in config to read the wiring

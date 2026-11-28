@@ -1,12 +1,12 @@
 import { canon, humanize, shorten, toList } from './constants.js';
-import { T } from './i18n.js';
+import { P, T } from './i18n.js';
 
-/* ---------- plain-English version diffs (0.16.0) ----------
-   Compares two saved configs (or a saved version vs live config) and turns raw JSON differences into
-   human-readable change sentences: "Waits 15 min instead of 10 min", "Added trigger: ...", "Run mode
-   changed from single to restart", etc. */
+/* ---------- what changed, in words (0.16.0; worded in 0.16.2) ----------
+   Two configs (a saved version's and another's, or the function as it is now) as sentences: "Waits 15 min instead
+   of 10 min", "Added trigger: Garage door turns open", "Run mode changed from single to restart". Every word comes
+   from the board's table (lib/i18n.js). */
 
-// Format a Home Assistant duration value ({hours, minutes, seconds}, "HH:MM:SS", or seconds number)
+// A Home Assistant duration ({hours, minutes, seconds}, "HH:MM:SS", or seconds) as words: "1 h 30 min"
 export function fmtDiffDur(v) {
   if (v == null || v === '') return null;
   let total = null;
@@ -26,47 +26,45 @@ export function fmtDiffDur(v) {
   const days = Math.floor(total / 86400); total %= 86400;
   const hrs = Math.floor(total / 3600); total %= 3600;
   const mins = Math.floor(total / 60); const secs = total % 60;
-  if (days) parts.push(`${days} d`);
-  if (hrs) parts.push(`${hrs} h`);
-  if (mins) parts.push(`${mins} min`);
-  if (secs || !parts.length) parts.push(`${secs} s`);
+  if (days) parts.push(T('vd_u_d', { n: days }));
+  if (hrs) parts.push(T('vd_u_h', { n: hrs }));
+  if (mins) parts.push(T('vd_u_min', { n: mins }));
+  if (secs || !parts.length) parts.push(T('vd_u_s', { n: secs }));
   return parts.join(' ');
 }
 
 function valText(v) {
-  if (v == null) return 'none';
+  if (v == null) return T('vd_none');
   if (Array.isArray(v)) return v.map(valText).join(', ');
   if (typeof v === 'object') return shorten(JSON.stringify(v), 60);
   return String(v);
 }
 
+// what a trigger is, in words ("Garage door turns open"); how long it must last is said apart, when it changes
 function trigSummary(t, nm) {
-  if (!t || typeof t !== 'object') return 'trigger';
+  if (!t || typeof t !== 'object') return T('vd_t_trigger');
   const kind = t.trigger || t.platform || 'trigger';
-  const ents = toList(t.entity_id).map(nm).join(', ');
+  const ents = toList(t.entity_id).map(nm).join(', ') || T('vd_t_something');
   if (kind === 'state') {
-    const parts = [ents || 'entity'];
-    if (t.from != null) parts.push(`from ${valText(t.from)}`);
-    if (t.to != null) parts.push(`to ${valText(t.to)}`);
-    if (t.for != null) parts.push(`for ${fmtDiffDur(t.for)}`);
-    return parts.join(' ');
+    if (t.from != null && t.to != null) return T('vd_t_from_to', { ents, from: valText(t.from), to: valText(t.to) });
+    if (t.to != null) return T('vd_t_to', { ents, to: valText(t.to) });
+    if (t.from != null) return T('vd_t_from', { ents, from: valText(t.from) });
+    return T('vd_t_changes', { ents });
   }
   if (kind === 'numeric_state') {
-    const parts = [ents || 'entity'];
-    if (t.above != null) parts.push(`above ${t.above}`);
-    if (t.below != null) parts.push(`below ${t.below}`);
-    if (t.for != null) parts.push(`for ${fmtDiffDur(t.for)}`);
-    return parts.join(' ');
+    if (t.above != null && t.below != null) return T('vd_t_between', { ents, above: t.above, below: t.below });
+    if (t.above != null) return T('vd_t_above', { ents, above: t.above });
+    return T('vd_t_below', { ents, below: valText(t.below) });
   }
-  if (kind === 'time') return `time at ${valText(t.at)}`;
-  if (kind === 'time_pattern') return `time pattern`;
-  if (kind === 'sun') return `${t.event || 'sun'}${t.offset ? ' ' + t.offset : ''}`;
-  if (kind === 'event') return `event ${valText(t.event_type)}`;
-  if (kind === 'mqtt') return `MQTT ${t.topic || ''}`.trim();
-  if (kind === 'template') return `template ${shorten(t.value_template || '', 45)}`;
-  if (kind === 'homeassistant') return `Home Assistant ${t.event || 'start'}`;
-  if (kind === 'device') return `device ${t.type || t.domain || 'event'}`;
-  return ents ? `${humanize(kind)} (${ents})` : humanize(kind);
+  if (kind === 'time') return T('vd_t_time', { at: valText(t.at) });
+  if (kind === 'time_pattern') return T('vd_t_pattern');
+  if (kind === 'sun') return t.offset ? T('vd_t_sun_off', { event: t.event || 'sunset', offset: t.offset }) : T('vd_t_sun', { event: t.event || 'sunset' });
+  if (kind === 'event') return T('vd_t_event', { type: valText(t.event_type) });
+  if (kind === 'mqtt') return T('vd_t_mqtt', { topic: t.topic || '' });
+  if (kind === 'template') return T('vd_t_template');
+  if (kind === 'homeassistant') return t.event === 'shutdown' ? T('vd_t_ha_stop') : T('vd_t_ha_start');
+  if (kind === 'device') return T('vd_t_device', { type: humanize(t.type || t.domain || 'event') });
+  return toList(t.entity_id).length ? T('vd_t_other_ents', { kind: humanize(kind), ents }) : humanize(kind);
 }
 
 function trigKey(t) {
@@ -77,22 +75,32 @@ function trigKey(t) {
   return [kind, ent, t.event_type || '', t.topic || '', t.event || '', t.device_id || ''].join('|');
 }
 
+// what a condition checks, in words ("Auto-close is on")
 function condSummary(c, nm) {
-  if (typeof c === 'string') return `template ${shorten(c, 45)}`;
-  if (!c || typeof c !== 'object') return 'condition';
+  if (typeof c === 'string') return T('vd_c_template');
+  if (!c || typeof c !== 'object') return T('vd_c_condition');
   const kind = c.condition || 'condition';
-  const ents = toList(c.entity_id).map(nm).join(', ');
-  if (kind === 'state') return `${ents || 'entity'} is ${valText(c.state)}`;
+  const ents = toList(c.entity_id).map(nm).join(', ') || T('vd_t_something');
+  if (kind === 'state') return T('vd_c_state', { ents, state: valText(c.state) });
   if (kind === 'numeric_state') {
-    return [ents || 'entity', c.above != null ? `above ${c.above}` : '', c.below != null ? `below ${c.below}` : ''].filter(Boolean).join(' ');
+    if (c.above != null && c.below != null) return T('vd_c_between', { ents, above: c.above, below: c.below });
+    if (c.above != null) return T('vd_c_above', { ents, above: c.above });
+    return T('vd_c_below', { ents, below: valText(c.below) });
   }
-  if (kind === 'time') {
-    return ['time', c.after ? `after ${c.after}` : '', c.before ? `before ${c.before}` : '', c.weekday ? `on ${valText(c.weekday)}` : ''].filter(Boolean).join(' ');
-  }
-  if (kind === 'template') return `template ${shorten(c.value_template || '', 45)}`;
-  if (kind === 'sun') return `sun (${[c.after ? 'after ' + c.after : '', c.before ? 'before ' + c.before : ''].filter(Boolean).join(', ') || 'check'})`;
-  if (kind === 'and' || kind === 'or' || kind === 'not') return `${kind} (${toList(c.conditions).length} checks)`;
-  return ents ? `${humanize(kind)} (${ents})` : humanize(kind);
+  if (kind === 'time') return T('vd_c_time', { when: timeWords(c) });
+  if (kind === 'template') return T('vd_c_template');
+  if (kind === 'sun') return T('vd_c_sun', { when: timeWords(c) });
+  if (kind === 'and') return P('vd_c_and', toList(c.conditions).length);
+  if (kind === 'or') return P('vd_c_or', toList(c.conditions).length);
+  if (kind === 'not') return P('vd_c_not', toList(c.conditions).length);
+  if (kind === 'trigger') return T('vd_c_trigger', { id: valText(c.id) });
+  return toList(c.entity_id).length ? T('vd_t_other_ents', { kind: humanize(kind), ents }) : humanize(kind);
+}
+// a time or sun condition's window: "after 22:00:00 and before 06:00:00, on mon, tue"
+function timeWords(c) {
+  const w = [c.after != null ? T('vd_w_after', { t: valText(c.after) }) : '', c.before != null ? T('vd_w_before', { t: valText(c.before) }) : ''].filter(Boolean).join(T('vd_w_and'));
+  const days = c.weekday != null ? T('vd_w_days', { days: valText(c.weekday) }) : '';
+  return [w || T('vd_w_any'), days].filter(Boolean).join(', ');
 }
 
 function condKey(c) {
@@ -101,29 +109,31 @@ function condKey(c) {
   return [c.condition || '', toList(c.entity_id).join(','), c.alias || ''].join('|');
 }
 
+// what an action does, in words ("light.turn_on on Garage light", "wait 10 min")
 function actSummary(a, nm) {
-  if (!a || typeof a !== 'object') return 'step';
+  if (!a || typeof a !== 'object') return T('vd_a_step');
   if (a.alias) return a.alias;
   const svc = a.action || a.service;
   if (typeof svc === 'string') {
     const tgt = a.target || {};
     const ents = toList(tgt.entity_id || a.entity_id || (a.data && a.data.entity_id)).map(nm).join(', ');
-    return ents ? `${svc} on ${ents}` : svc;
+    return ents ? T('vd_a_on', { svc, ents }) : svc;
   }
-  if (a.delay != null) return `wait ${fmtDiffDur(a.delay)}`;
-  if (a.wait_for_trigger != null) return 'wait for trigger';
-  if (a.wait_template != null) return `wait for template`;
-  if (a.condition != null) return `check ${condSummary(a, nm)}`;
-  if (a.if != null) return 'if / then branch';
-  if (a.choose != null) return `choose (${toList(a.choose).length} options)`;
-  if (a.repeat != null) return 'repeat block';
-  if (a.event != null) return `fire event ${a.event}`;
-  if (a.stop != null) return `stop (${shorten(a.stop, 30)})`;
-  if (a.variables != null) return 'set variables';
-  if (a.device_id != null && a.type) return `device ${a.type}`;
-  return 'step';
+  if (a.delay != null) return T('vd_a_wait', { dur: fmtDiffDur(a.delay) });
+  if (a.wait_for_trigger != null) return T('vd_a_wait_trig');
+  if (a.wait_template != null) return T('vd_a_wait_tpl');
+  if (a.condition != null) return T('vd_a_check', { what: condSummary(a, nm) });
+  if (a.if != null) return T('vd_a_if');
+  if (a.choose != null) return P('vd_a_choose', toList(a.choose).length);
+  if (a.repeat != null) return T('vd_a_repeat');
+  if (a.parallel != null) return T('vd_a_parallel');
+  if (a.sequence != null) return T('vd_a_sequence');
+  if (a.event != null) return T('vd_a_event', { type: a.event });
+  if (a.stop != null) return T('vd_a_stop');
+  if (a.variables != null) return T('vd_a_vars');
+  if (a.device_id != null && a.type) return T('vd_t_device', { type: humanize(a.type) });
+  return T('vd_a_step');
 }
-
 function actKey(a) {
   if (!a || typeof a !== 'object') return '';
   if (a.alias) return 'alias:' + a.alias;
@@ -169,47 +179,37 @@ function pairLists(listA, listB, keyFn) {
   return { pairs, removed, added };
 }
 
+// a trigger, condition or action that's still there, changed: what it was and what it is, how long it must last,
+// and its template
+// (a sentence that starts with what changed starts with a capital, unless that's an id)
+const cap = (x) => (/^[a-z_]+\.[a-z0-9_]/.test(String(x)) ? String(x) : String(x).replace(/^./, (c) => c.toUpperCase()));
+const durLines = (a, b, what, area, out, K) => {
+  if (canon(a.for) === canon(b.for)) return;
+  const da = fmtDiffDur(a.for), db = fmtDiffDur(b.for);
+  out.push({ kind: 'changed', area, text: da && db ? K.instead(cap(what), db, da) : db ? K.added(what, db) : K.removed(what, da) });
+};
 function diffTriggerPair(a, b, nm, out) {
-  const label = trigSummary(b, nm);
-  if (a.enabled !== b.enabled) {
-    out.push({ kind: 'changed', area: 'trigger', text: b.enabled === false ? T('vd_trig_disabled', { what: label }) : T('vd_trig_enabled', { what: label }) });
-  }
-  if (canon(a.for) !== canon(b.for)) {
-    const da = fmtDiffDur(a.for), db = fmtDiffDur(b.for);
-    if (da && db) out.push({ kind: 'changed', area: 'trigger', text: T('vd_waits_instead', { newDur: db, oldDur: da }) });
-    else if (db) out.push({ kind: 'changed', area: 'trigger', text: T('vd_trig_for_added', { what: label, dur: db }) });
-    else out.push({ kind: 'changed', area: 'trigger', text: T('vd_trig_for_removed', { what: label, dur: da }) });
-  }
-  if (canon(a.to) !== canon(b.to)) out.push({ kind: 'changed', area: 'trigger', text: T('vd_field_changed', { field: 'Trigger target state', old: valText(a.to), now: valText(b.to) }) });
-  if (canon(a.from) !== canon(b.from)) out.push({ kind: 'changed', area: 'trigger', text: T('vd_field_changed', { field: 'Trigger from state', old: valText(a.from), now: valText(b.from) }) });
-  if (a.above !== b.above) out.push({ kind: 'changed', area: 'trigger', text: T('vd_field_changed', { field: 'Trigger above threshold', old: valText(a.above), now: valText(b.above) }) });
-  if (a.below !== b.below) out.push({ kind: 'changed', area: 'trigger', text: T('vd_field_changed', { field: 'Trigger below threshold', old: valText(a.below), now: valText(b.below) }) });
-  if (canon(a.at) !== canon(b.at)) out.push({ kind: 'changed', area: 'trigger', text: T('vd_field_changed', { field: 'Trigger time', old: valText(a.at), now: valText(b.at) }) });
-  if (a.offset !== b.offset) out.push({ kind: 'changed', area: 'trigger', text: T('vd_field_changed', { field: 'Sun offset', old: valText(a.offset), now: valText(b.offset) }) });
-  if (a.value_template !== b.value_template) out.push({ kind: 'changed', area: 'template', text: T('vd_tpl_changed', { where: 'trigger' }) });
+  const was = trigSummary(a, nm), now = trigSummary(b, nm);
+  if (a.enabled !== b.enabled) out.push({ kind: 'changed', area: 'trigger', text: b.enabled === false ? T('vd_trig_disabled', { what: now }) : T('vd_trig_enabled', { what: now }) });
+  if (was !== now) out.push({ kind: 'changed', area: 'trigger', text: T('vd_trig_now', { now, was }) });
+  durLines(a, b, now, 'trigger', out, {
+    instead: (what, newDur, oldDur) => T('vd_trig_for_instead', { what, newDur, oldDur }),
+    added: (what, dur) => T('vd_trig_for_added', { what, dur }),
+    removed: (what, dur) => T('vd_trig_for_removed', { what, dur }),
+  });
+  if (a.value_template !== b.value_template) out.push({ kind: 'changed', area: 'template', text: T('vd_tpl_trig', { what: now }) });
 }
 
 function diffCondPair(a, b, nm, out) {
-  const label = condSummary(b, nm);
-  if (a.enabled !== b.enabled) {
-    out.push({ kind: 'changed', area: 'condition', text: b.enabled === false ? T('vd_cond_disabled', { what: label }) : T('vd_cond_enabled', { what: label }) });
-  }
-  if (canon(a.for) !== canon(b.for)) {
-    const da = fmtDiffDur(a.for), db = fmtDiffDur(b.for);
-    if (da && db) out.push({ kind: 'changed', area: 'condition', text: T('vd_waits_instead', { newDur: db, oldDur: da }) });
-    else if (db) out.push({ kind: 'changed', area: 'condition', text: T('vd_cond_for_added', { what: label, dur: db }) });
-    else out.push({ kind: 'changed', area: 'condition', text: T('vd_cond_for_removed', { what: label, dur: da }) });
-  }
-  if (canon(a.state) !== canon(b.state)) out.push({ kind: 'changed', area: 'condition', text: T('vd_field_changed', { field: 'Condition state', old: valText(a.state), now: valText(b.state) }) });
-  if (a.above !== b.above) out.push({ kind: 'changed', area: 'condition', text: T('vd_field_changed', { field: 'Condition above', old: valText(a.above), now: valText(b.above) }) });
-  if (a.below !== b.below) out.push({ kind: 'changed', area: 'condition', text: T('vd_field_changed', { field: 'Condition below', old: valText(a.below), now: valText(b.below) }) });
-  if (a.after !== b.after || a.before !== b.before) {
-    const oldW = [a.after ? `after ${a.after}` : '', a.before ? `before ${a.before}` : ''].filter(Boolean).join(' ') || 'any time';
-    const newW = [b.after ? `after ${b.after}` : '', b.before ? `before ${b.before}` : ''].filter(Boolean).join(' ') || 'any time';
-    out.push({ kind: 'changed', area: 'condition', text: T('vd_field_changed', { field: 'Time window', old: oldW, now: newW }) });
-  }
-  if (canon(a.weekday) !== canon(b.weekday)) out.push({ kind: 'changed', area: 'condition', text: T('vd_field_changed', { field: 'Weekdays', old: valText(a.weekday), now: valText(b.weekday) }) });
-  if (a.value_template !== b.value_template) out.push({ kind: 'changed', area: 'template', text: T('vd_tpl_changed', { where: 'condition' }) });
+  const was = condSummary(a, nm), now = condSummary(b, nm);
+  if (a.enabled !== b.enabled) out.push({ kind: 'changed', area: 'condition', text: b.enabled === false ? T('vd_cond_disabled', { what: now }) : T('vd_cond_enabled', { what: now }) });
+  if (was !== now) out.push({ kind: 'changed', area: 'condition', text: T('vd_cond_now', { now, was }) });
+  durLines(a, b, now, 'condition', out, {
+    instead: (what, newDur, oldDur) => T('vd_cond_for_instead', { what, newDur, oldDur }),
+    added: (what, dur) => T('vd_cond_for_added', { what, dur }),
+    removed: (what, dur) => T('vd_cond_for_removed', { what, dur }),
+  });
+  if (a.value_template !== b.value_template) out.push({ kind: 'changed', area: 'template', text: T('vd_tpl_cond', { what: now }) });
 }
 
 function diffActionPair(a, b, nm, out) {
@@ -222,26 +222,21 @@ function diffActionPair(a, b, nm, out) {
     out.push({ kind: 'changed', area: 'action', text: T('vd_waits_instead', { newDur: fmtDiffDur(b.delay), oldDur: fmtDiffDur(a.delay) }) });
     return;
   }
-  if (a.timeout != null || b.timeout != null) {
-    if (canon(a.timeout) !== canon(b.timeout)) {
-      const da = fmtDiffDur(a.timeout), db = fmtDiffDur(b.timeout);
-      if (da && db) out.push({ kind: 'changed', area: 'action', text: T('vd_timeout_instead', { newDur: db, oldDur: da }) });
-      else if (db) out.push({ kind: 'changed', area: 'action', text: T('vd_field_changed', { field: `${label} timeout`, old: 'none', now: db }) });
-      else out.push({ kind: 'changed', area: 'action', text: T('vd_field_changed', { field: `${label} timeout`, old: da, now: 'none' }) });
-    }
+  if ((a.timeout != null || b.timeout != null) && canon(a.timeout) !== canon(b.timeout)) {
+    const da = fmtDiffDur(a.timeout), db = fmtDiffDur(b.timeout);
+    if (da && db) out.push({ kind: 'changed', area: 'action', text: T('vd_timeout_instead', { what: cap(label), newDur: db, oldDur: da }) });
+    else if (db) out.push({ kind: 'changed', area: 'action', text: T('vd_timeout_added', { what: cap(label), dur: db }) });
+    else out.push({ kind: 'changed', area: 'action', text: T('vd_timeout_removed', { what: cap(label), dur: da }) });
   }
   const da = a.data || {}, db = b.data || {};
   const dataKeys = new Set([...Object.keys(da), ...Object.keys(db)]);
   for (const k of dataKeys) {
     if (canon(da[k]) === canon(db[k])) continue;
-    out.push({ kind: 'changed', area: 'action', text: T('vd_act_param', { what: label, key: k, old: shorten(valText(da[k]), 35), now: shorten(valText(db[k]), 35) }) });
+    out.push({ kind: 'changed', area: 'action', text: T('vd_act_param', { what: cap(label), key: k, old: shorten(valText(da[k]), 35), now: shorten(valText(db[k]), 35) }) });
   }
-  if (canon(a.target) !== canon(b.target)) {
-    out.push({ kind: 'changed', area: 'action', text: T('vd_act_target', { what: label }) });
-  }
-  if (out.length === n0) {
-    out.push({ kind: 'changed', area: 'action', text: T('vd_act_updated', { what: label }) });
-  }
+  if (canon(a.target) !== canon(b.target)) out.push({ kind: 'changed', area: 'action', text: T('vd_act_target', { what: cap(label) }) });
+  if (a.value_template !== b.value_template && (a.value_template || b.value_template)) out.push({ kind: 'changed', area: 'template', text: T('vd_tpl_act', { what: label }) });
+  if (out.length === n0) out.push({ kind: 'changed', area: 'action', text: T('vd_act_updated', { what: label }) });
 }
 
 export function diffConfigs(before, after, kind, opts = {}) {
@@ -253,7 +248,7 @@ export function diffConfigs(before, after, kind, opts = {}) {
 
   if (kind === 'automation' || kind === 'script') {
     if ((a.alias || '') !== (b.alias || '')) {
-      out.push({ kind: 'changed', area: 'alias', text: T('vd_renamed', { old: a.alias || 'unnamed', now: b.alias || 'unnamed' }) });
+      out.push({ kind: 'changed', area: 'alias', text: T('vd_renamed', { old: a.alias || T('vd_unnamed'), now: b.alias || T('vd_unnamed') }) });
     }
     if ((a.description || '') !== (b.description || '')) {
       out.push({ kind: 'changed', area: 'setting', text: T('vd_desc_changed') });
@@ -261,7 +256,7 @@ export function diffConfigs(before, after, kind, opts = {}) {
     const ma = a.mode || 'single', mb = b.mode || 'single';
     if (ma !== mb) out.push({ kind: 'changed', area: 'mode', text: T('vd_mode_changed', { old: ma, now: mb }) });
     if ((a.max || null) !== (b.max || null)) {
-      out.push({ kind: 'changed', area: 'mode', text: T('vd_field_changed', { field: 'Max runs', old: valText(a.max || 10), now: valText(b.max || 10) }) });
+      out.push({ kind: 'changed', area: 'mode', text: T('vd_max_changed', { old: valText(a.max || 10), now: valText(b.max || 10) }) });
     }
     if (kind === 'automation') {
       const tA = toList(a.triggers != null ? a.triggers : a.trigger);

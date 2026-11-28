@@ -316,4 +316,6 @@ export function autoSameV015(cfg, kind, spec) {
   return !!gen && canonJSON(autoStrip(cfg)) === canonJSON(autoStrip(gen));
 }
 
-export const autoDesc = (d) => String(d || '').replace(T('rcp_auto_mark'), '').trim();
+// (0.16.0 and 0.16.1 wrote this mark: what they made reads back without it too)
+const OLD_AUTO_MARKS = ['Made with Functions Board Recipes. Reopens in the recipe while unchanged.'];
+export const autoDesc = (d) => OLD_AUTO_MARKS.concat([T('rcp_auto_mark')]).reduce((s, m) => s.replace(m, ''), String(d || '')).trim();

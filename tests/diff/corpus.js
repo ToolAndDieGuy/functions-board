@@ -199,6 +199,12 @@ module.exports = [
     steps: [{ set: 'sensor.m', to: 'b' }, { set: 'sensor.m', to: 'c' }, { set: 'sensor.m', to: 'd' }, { set: 'sensor.m', to: 'c' }] },
   { name: 'several entities in one trigger', states: st({ 'binary_sensor.a': ['off'], 'binary_sensor.b': ['off'] }), automations: { a: { triggers: [S(['binary_sensor.a', 'binary_sensor.b'], { to: 'on', for: { seconds: 30 } })], actions: [inc('counter.c')] } },
     steps: [{ set: 'binary_sensor.a', to: 'on' }, { wait: 10 }, { set: 'binary_sensor.b', to: 'on' }, { wait: 25 }, { wait: 10 }] },
+  // 0.15.0's time triggers at an entity: a timestamp sensor, with an offset, moved when the sensor changes (the run
+  // starts at 2026-11-18T01:00:01Z: 20:00:01 in America/New_York, tests/diff/sandbox.js)
+  { name: 'time triggers at a timestamp sensor, one with an offset, follow the sensor when it changes',
+    states: st({ 'sensor.t': ['2026-11-18T01:10:00+00:00', { device_class: 'timestamp' }] }),
+    automations: { a: { triggers: [{ trigger: 'time', at: 'sensor.t' }], actions: [inc('counter.c')] }, b: { triggers: [{ trigger: 'time', at: { entity_id: 'sensor.t', offset: '-00:05:00' } }], actions: [tog('input_boolean.x')] } },
+    steps: [{ wait: 400 }, { wait: 300 }, { set: 'sensor.t', to: '2026-11-18T01:20:00+00:00' }, { wait: 600 }, { set: 'sensor.t', to: 'unknown' }, { wait: 1200 }] },
   { name: 'time with seconds', states: st(), automations: { a: { triggers: [{ trigger: 'time', at: '20:00:30' }], actions: [on('input_boolean.x')] } }, steps: [{ wait: 20 }, { wait: 20 }] },
   { name: 'time pattern every 30 seconds', states: st(), automations: { a: { triggers: [{ trigger: 'time_pattern', seconds: '/30' }], actions: [inc('counter.c')] } }, steps: [{ wait: 125 }] },
   { name: 'condition on an attribute and a list of states', states: st({ 'binary_sensor.a': ['off'], 'sensor.m': ['ok', { mode: 'away' }] }), automations: { a: { triggers: [S('binary_sensor.a')], conditions: [{ condition: 'state', entity_id: 'sensor.m', attribute: 'mode', state: ['away', 'vacation'] }], actions: [inc('counter.c')] } },
