@@ -318,7 +318,11 @@ export function findQuietAutomations(members, ctx, opts = {}) {
     const lt = st.attributes && st.attributes.last_triggered;
     let item = null;
     if (!lt) {
-      item = { id: k, never: true, daysAgo: Infinity, lastTriggered: null };
+      // one that has never run is quiet only once it has been there the whole window (at least 30 days when the list
+      // shows only those that never ran): one made yesterday isn't (0.16.2). The registry says when it was made, in
+      // seconds; without that, it counts.
+      const made = reg && typeof reg.created_at === 'number' ? reg.created_at * 1000 : 0;
+      if (now - made >= (days > 0 ? days : 30) * 86400000) item = { id: k, never: true, daysAgo: Infinity, lastTriggered: null };
     } else {
       const ts = Date.parse(lt);
       if (Number.isFinite(ts) && days > 0) {

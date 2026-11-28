@@ -2801,5 +2801,22 @@
   "suite": "board-regress",
   "only": "0.16.2 the automation recipes",
   "expect": "only motion, occupancy and presence sensors"
+ },
+ {
+  "name": "versions: Compare reads from now back to the version",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "      const diff = diffSnapshots(c.v.snapshot, otherSnap, { name: (k) => this._boxName(k) });",
+  "replace": "      const diff = diffSnapshots(otherSnap, c.v.snapshot, { name: (k) => this._boxName(k) });",
+  "suite": "board-regress",
+  "only": "0.16.0 Board Intelligence",
+  "expect": "Compare says what changed since the version"
+ },
+ {
+  "name": "problems: a never-run automation made yesterday is quiet",
+  "file": "custom_components/functions_board/frontend/lib/wiring.js",
+  "find": "      if (now - made >= (days > 0 ? days : 30) * 86400000) item =",
+  "replace": "      if (true) item =",
+  "suite": "problems",
+  "expect": "a never-run automation is quiet only once"
  }
 ]

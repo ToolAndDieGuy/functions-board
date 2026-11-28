@@ -2549,6 +2549,7 @@ test('0.16.0 Board Intelligence: Never-Fired Automations, Impact Inspector, Plai
 
   // 1. Never-Fired / Quiet Automations: set one automation never-triggered and verify quiet chip + Problems drawer section
   const autoKey = await el(page, (b) => [...b._model.nodes.keys()].find((k) => k.startsWith('automation.')));
+  await fake.age(autoKey, 120);
   await fake.setState(autoKey, 'on', { last_triggered: null });
   await el(page, (b) => b._open(b._data.ui.current, true));
   await fbq(page, '.pqchip').waitFor({ timeout: 8000 });
@@ -2594,6 +2595,11 @@ test('0.16.0 Board Intelligence: Never-Fired Automations, Impact Inspector, Plai
   check('0.16.0 Plain-English Version Diffs show human-readable mode & action changes in Compare dialog',
     /Run mode changed/i.test(cmpText) && /wait 15 min/i.test(cmpText),
     cmpText.slice(0, 260));
+  // 0.16.2: it reads from the version to now, so what was added since shows as added, and the mode as it went
+  const wasMode = liveCfg.mode || 'single';
+  check('0.16.2 Compare says what changed since the version: the wait added since is "Added", the mode from what it was to what it is',
+    /Added action:[^\n]*wait 15 min/i.test(cmpText) && !/Removed action/i.test(cmpText) && new RegExp(`Run mode changed from ${wasMode} to ${edited.mode}`, 'i').test(cmpText),
+    cmpText.slice(0, 300));
   await fbq(page, '.modal [data-act="modal-cancel"]').click();
   await el(page, (b) => b._closeDrawer());
 
@@ -2619,6 +2625,7 @@ test('0.16.1 Turn off on a quiet automation can be undone: it turns it back on',
   const { ctx, page } = await imported(browser);
   await openFn(page, /garage/i);
   const key = await el(page, (b) => [...b._model.nodes.keys()].find((k) => k.startsWith('automation.')));
+  await fake.age(key, 120);
   await fake.setState(key, 'on', { last_triggered: null });
   await el(page, (b) => b._open(b._data.ui.current, true));
   await fbq(page, '.pqchip').waitFor({ timeout: 8000 });

@@ -159,6 +159,14 @@ class FakeHA {
     await this._deliver((m) => m.type === 'subscribe_trigger' && m.trigger && m.trigger.trigger === 'event' && m.trigger.event_type === eventType
       && Object.entries(m.trigger.event_data || {}).every(([k, v]) => (data || {})[k] === v), { variables: { trigger: { platform: 'event', event: ev } } });
   }
+  // an entity made `days` ago, as the registry says it (0.16.2: the quiet list counts an automation that never ran only once
+  // it's been there the whole window), and the registry's event that it changed
+  async age(entityId, days) {
+    const e = this.entities.get(entityId);
+    if (!e) throw new Error('fake.age: no entity ' + entityId);
+    e.created_at = Date.now() / 1000 - days * 86400;
+    await this.emit('entity_registry_updated', { action: 'update', entity_id: entityId, changes: { created_at: e.created_at } });
+  }
   // as the integration does (__init__.py notify): to functions_board/subscribe only, no event on the bus
   async notifyStore(change) { await this._deliver((m) => m.type === 'functions_board/subscribe', change); }
 

@@ -400,7 +400,8 @@ export const versionsPart = {
         if (ov) otherSnap = await this._verSnapOf(c.label, ov);
       }
       if (this._verCmp !== c) return;
-      const diff = diffSnapshots(otherSnap, c.v.snapshot, { name: (k) => this._boxName(k) });
+      // what changed from this version to the other (0.16.2: it read the other way, so a wait added since showed as removed)
+      const diff = diffSnapshots(c.v.snapshot, otherSnap, { name: (k) => this._boxName(k) });
       const opts = `<option value=""${!c.otherId ? ' selected' : ''}>${T('ver_cmp_live')}</option>`
         + c.vs.slice().reverse().filter((x) => x.id !== c.v.id).map((x) => `<option value="${esc(x.id)}"${c.otherId === x.id ? ' selected' : ''}>${esc(x.name)} (${esc(this._verWhen(x.at))})</option>`).join('');
       m.hidden = false;
