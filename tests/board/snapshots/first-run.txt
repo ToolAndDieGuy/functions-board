@@ -1,4 +1,4 @@
-style {81880 chars, #3acd47d8}
+style {84602 chars, #16e8cc1b}
 div.board.firstrun.m-panel
   aside.list
     div.lhead
@@ -36,7 +36,7 @@ div.board.firstrun.m-panel
         button data-act="new-script" title="New script in this function"
           ha-icon icon="mdi:script-text-outline"
           span | Script
-        button aria-haspopup="menu" data-act="recipes" title="Ready-made scripts built from what you pick: a notification, and more to come"
+        button aria-haspopup="menu" data-act="recipes" title="Ready-made notifications, automations and template helpers, built from what you pick"
           ha-icon icon="mdi:chef-hat"
           span | Recipes
         button data-act="new-helper" title="New helper in this function"

@@ -26,7 +26,8 @@ change without touching your home, and keeps versions you can go back to.
   gets it, how urgent it is, quiet hours, and buttons that do things.
 
 There's more (a debugger with what caused each step, live checks on the arrows, tests, drawing an arrow to add a
-trigger or an action): [the guide](docs/guide.md) has all of it.
+trigger or an action, sharing a function as a package someone else can import): [the guide](docs/guide.md) has all
+of it.
 
 ## It's still Home Assistant
 
@@ -98,8 +99,8 @@ pieces with no category under one with the function's name); adding or removing 
 edits or deletes automations, scripts, helpers or devices.
 
 **Full manager**, an option in the integration's settings, also lets the board delete things, edit the wiring, run
-tests that change your home for real, make a saved version active, and save what the notification builder,
-Template Studio and the recipes make, always through Home Assistant's own APIs. Every change is shown before it happens, and **Undo** takes it back,
+tests that change your home for real, make a saved version active, make a function from a shared package, and save
+what the notification builder, Template Studio and the recipes make, always through Home Assistant's own APIs. Every change is shown before it happens, and **Undo** takes it back,
 except tests and deleting a helper that an integration set up.
 
 In either mode, the sandbox, the debugger and the problems check only read. The full list:

@@ -346,7 +346,7 @@ export function morph(target, html) {
    it. A static rule holds all this (tests/static.test.js). */
 export const PARTS = {
   list: { owns: ['_findQ'], table: 'list' },
-  functions: { owns: ['_watch', '_fnIcon', '_fnColor', '_shareData'], table: 'create' },
+  functions: { owns: ['_watch', '_fnIcon', '_fnColor'], table: 'create' },
   manager: { owns: ['_mgr', '_pick'], table: 'manager' },
   problems: { owns: ['_probs', '_checkRes', '_probScanning', '_chkEdit'], table: 'problems' },
   tools: { owns: ['_pendingTest', '_tw', '_monSubs', '_monData', '_monCount', '_monKind', '_testLog', '_testOk', '_msgs', '_impactTok'], table: 'tools' },
@@ -356,6 +356,7 @@ export const PARTS = {
   builders: { owns: ['_bld'], table: 'builders' },
   studio: { owns: ['_stu'], table: 'studio' },
   versions: { owns: ['_verPending', '_verUrlDone', '_verSnaps', '_verDelPlan', '_verCmp'], table: 'versions' },
+  packages: { owns: ['_pkg'], table: 'packages' },
   nodered: { owns: ['_nrCache', '_nrWait'] },
   diagnostics: { owns: [] },
 };

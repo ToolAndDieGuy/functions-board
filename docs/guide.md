@@ -151,7 +151,25 @@ Undo takes back what Template Studio or a recipe made. The automation recipes ar
 
 ## Sharing a function
 
-**Share as YAML package…** in a function's ⋮ menu makes one YAML file of the function: its automations, scripts, helpers and template helpers, as a [Home Assistant package](https://www.home-assistant.io/docs/configuration/packages/) someone else can read or use. It's made in your browser, and nothing is sent anywhere: **Copy** it or **Download** it. Names are swapped for stand-ins to start with (entity, device, area and label names, MQTT topics, addresses, e-mails, phone numbers and the words in your notifications), and the file's top lists the stand-ins to fill in. Untick that to share your own names; the dialog warns you first.
+**Share as a package…** in a function's ⋮ menu makes one YAML file of the function: its automations, scripts, scenes, helpers and template helpers, as a [Home Assistant package](https://www.home-assistant.io/docs/configuration/packages/) someone else can read, put in their packages folder, or import with the board. It's made in your browser and nothing is sent anywhere: **Copy** it or **Download** it.
+
+- **What's in it.** Helpers made in the UI go in as Home Assistant keeps them; helpers set up in YAML are read back from what Home Assistant shows of them (name, icon and settings), so the automations that use them still work. An automation made from a blueprint goes in as the automation the blueprint makes, so it works without the blueprint. Icons stay as they are.
+- **What isn't.** The dialog lists what couldn't go in, and why: a schedule or a scene set up in YAML (Home Assistant doesn't give the board what it holds), a template helper with triggers, a helper an integration's setup made (threshold, derivative and the like: the package points at it, and whoever imports it makes their own), Node-RED flows (export those from Node-RED).
+- **Names.** *Swap personal names for stand-ins* is ticked to start with: people (whole names and each part), places (zones and your home's name), phones (and their notify actions), links, e-mail and IP addresses, MAC addresses, phone numbers and long tokens become stand-ins like *Person 1*, `zone.place_1` and `[email]`, wherever they're written, ids and templates included. A device's id is always a stand-in (it means nothing in another home). What isn't personal, such as `cover.garage_door`, keeps its name.
+- **Every name and id from your home the file holds** is listed below, with what it becomes and what it is: the swapped ones first, then those kept as they are. Change any of them by typing a stand-in of your own (an id stays an id of the same kind, `cover.` for a cover), **Keep** one as it is, or **Put back the board's stand-ins**. The board swaps what it knows is personal, not everything that might be, so read the file before you share it. Unticked, the file is exactly as your home has it, and the dialog says so.
+- **The file's top** says, in comments, what it uses from the home it came from (each with what kind of thing it is, like *binary sensor, motion*) and what isn't in it, for whoever reads it. One comment line is for the board's import.
+
+## A new function from a shared package
+
+**New function → From a shared package…** (Full manager) makes a function from a package someone shared: paste it, or pick its file, and **Read it**. Home Assistant reads the YAML with its safe loader, so a package can't make it read a file or a secret: one with `!include`, `!secret`, `!env_var` or a Python tag is refused, naming the tag and its line.
+
+Before anything is made, the dialog shows:
+
+- **What it makes**: its automations, scripts, scenes, helpers and template helpers (template sensors and binary sensors).
+- **What it uses, each with a pick**: for every entity, notify action, device, area, floor and label it names, choose one of yours. One your home has by the same id is picked to start with; the entities offered are of the same kind, those with the device class the package names first. One left unpicked stays as the package has it, and shows as broken on the board until you pick it in Home Assistant's editor.
+- **What it won't make**, and why: a template helper with triggers, a kind of thing the board doesn't make (another integration's YAML), an automation from a blueprint your home doesn't have (import the blueprint first).
+
+**Add to my home** makes it all through Home Assistant's own APIs, the way its editors do: helpers as UI helpers, template helpers through their setup (**Settings → Devices & services → Helpers → Template**), scripts, scenes and automations through their config APIs (so `scripts.yaml`, `scenes.yaml` and `automations.yaml` are rewritten), then a function with everything in it. An id the package uses that your home already has gets the next free one (`script.close_garage_2`), and what names it is pointed at the new one. If Home Assistant refuses one piece, everything made so far is taken away again and the dialog says which piece and why. **Undo** takes away everything the import made, and its function; **Redo** makes it again. Device triggers and actions were made for one device: check them in Home Assistant's editor afterwards.
 
 ## Import, and on a phone
 

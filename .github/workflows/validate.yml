@@ -202,7 +202,7 @@ jobs:
       - name: Start Home Assistant
         run: sh tests/start-ha.sh
       - name: Its half of the suites (the other half runs beside it)
-        run: sh tests/run.sh --ha --keep --only 'selftest|e2e-(tools|sandbox|versions|builder|privacy)$'
+        run: sh tests/run.sh --ha --keep --only 'selftest|e2e-(tools|sandbox|versions|builder|packages|privacy)$'
       - name: Home Assistant's errors
         if: failure()
         run: |

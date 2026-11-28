@@ -408,6 +408,9 @@ class FakeHA {
         await this.notifyStore({ what: 'versions', label: m.label, client: m.client || '' });
         return null;
       }
+      // a shared package read as Home Assistant's safe loader would (packages.py; mini-yaml.js, held to it by contract.test.js)
+      case 'functions_board/parse_package': this._admin(); return require('./mini-yaml').parsePackage(m.text);
+      case 'blueprint/list': return clone((this.blueprints || {})[m.domain] || {});
       case 'functions_board/diagnostics': this._admin(); return { about: { integration: this.config.version, anonymised: !!m.anonymise, made_by: m.how || 'board' }, board: Object.assign({ functions: [], layouts: {} }, clone(this.store.data)), versions: {}, nodered: null };
       default: {
         const hc = /^(input_boolean|input_number|input_select|input_text|input_datetime|input_button|timer|counter|schedule)\/(create|update|delete)$/.exec(m.type);
@@ -433,7 +436,22 @@ class FakeHA {
       if (method === 'DELETE') { if (!this.autos[id]) throw new HAError('not_found', 'Resource not found'); delete this.autos[id]; await this._automationGone(id); return { result: 'ok' }; }
     }
     // a scene made in the editor: what it sets (the sandbox applies it)
-    if ((m = p.match(/^config\/scene\/config\/(.+)$/)) && method === 'GET') { const c = (this.sceneCfgs || {})[decodeURIComponent(m[1])]; if (!c) throw new HAError('not_found', 'Resource not found'); return clone(c); }
+    if ((m = p.match(/^config\/scene\/config\/(.+)$/))) {
+      const id = decodeURIComponent(m[1]), cfgs = this.sceneCfgs = this.sceneCfgs || {};
+      if (method === 'GET') { const c = cfgs[id]; if (!c) throw new HAError('not_found', 'Resource not found'); return clone(c); }
+      // saved: Home Assistant reloads its scenes; a new one's entity is named after it (scene.<its name>)
+      const old = [...this.states.values()].find((st) => st.entity_id.startsWith('scene.') && st.attributes.id === id);
+      if (method === 'POST') {
+        cfgs[id] = Object.assign({ id }, clone(body));
+        let eid = old && old.entity_id;
+        if (!eid) { const base = 'scene.' + (slug(body.name || id) || 'scene'); eid = base; for (let n = 2; this.states.has(eid); n++) eid = base + '_' + n; }
+        if (!this.entities.has(eid)) { this.entities.set(eid, { entity_id: eid, unique_id: id, platform: 'homeassistant', name: null, original_name: body.name || id, labels: [], categories: {}, area_id: null, device_id: null, disabled_by: null, hidden_by: null, entity_category: null, icon: null, id: crypto.randomBytes(16).toString('hex'), has_entity_name: false, options: {}, config_entry_id: null, translation_key: null, created_at: this._now() / 1000, modified_at: this._now() / 1000 }); await this.emit('entity_registry_updated', { action: 'create', entity_id: eid }); }
+        await this.setState(eid, 'unknown', { id, entity_id: Object.keys(body.entities || {}), friendly_name: body.name || id });
+        return { result: 'ok' };
+      }
+      if (method === 'DELETE') { if (!cfgs[id]) throw new HAError('not_found', 'Resource not found'); delete cfgs[id]; if (old) { this.entities.delete(old.entity_id); await this.removeState(old.entity_id); await this.emit('entity_registry_updated', { action: 'remove', entity_id: old.entity_id }); } return { result: 'ok' }; }
+    }
+    if ((m = p.match(/^config\/config_entries\/flow\/(tplflow_[a-f0-9]+)$/)) && method === 'DELETE') { delete (this._tplFlows || {})[m[1]]; return null; }
     if ((m = p.match(/^config\/script\/config\/(.+)$/))) {
       const oid = decodeURIComponent(m[1]);
       if (method === 'GET') { if (!this.scripts[oid]) throw new HAError('not_found', 'Resource not found'); return clone(this.scripts[oid]); }
@@ -459,8 +477,10 @@ class FakeHA {
       if (!fl) throw new HAError('unknown_flow', 'Flow not found');
       if (fl.step === 'menu' && body && body.next_step_id) {
         fl.step = 'form'; fl.domain = body.next_step_id;
-        const schema = [{ name: 'name' }, { name: 'state' }, { name: 'availability' }, { name: 'device_class' }]
-          .concat(fl.domain === 'sensor' ? [{ name: 'unit_of_measurement' }, { name: 'state_class' }] : []);
+        // as Home Assistant 2026.11 serialises it: availability is in the form's own section (additional_options)
+        const schema = [{ name: 'name' }, { name: 'state' }, { name: 'device_class' }]
+          .concat(fl.domain === 'sensor' ? [{ name: 'unit_of_measurement' }, { name: 'state_class' }] : [])
+          .concat([{ name: 'device_id' }, { name: 'additional_options', type: 'expandable', schema: [{ name: 'availability' }].concat(fl.domain === 'binary_sensor' ? [{ name: 'delay_on' }, { name: 'delay_off' }] : []) }]);
         return { flow_id: m[1], type: 'form', step_id: fl.domain, data_schema: schema };
       }
       const dom = fl.domain, name = (body && body.name) || 'Template helper';
@@ -470,7 +490,7 @@ class FakeHA {
       const entry = { entry_id: entryId, domain: 'template', title: name, options: Object.assign({ template_type: dom }, clone(body || {})) };
       this.helperEntries = (this.helperEntries || []).concat([entry]);
       this.entities.set(entId, { entity_id: entId, unique_id: entryId, platform: 'template', name: null, original_name: name, labels: [], categories: {}, area_id: null, device_id: null, disabled_by: null, hidden_by: null, entity_category: null, icon: null, id: crypto.randomBytes(16).toString('hex'), has_entity_name: false, options: {}, config_entry_id: entryId, translation_key: null, created_at: this._now() / 1000, modified_at: this._now() / 1000 });
-      const tplState = (body && body.state) || '', tplAvail = (body && body.availability) || '';
+      const tplState = (body && body.state) || '', tplAvail = (body && body.additional_options && body.additional_options.availability) || '';
       const tpls = Object.assign({ state: tplState, ui: true, entry_id: entryId }, tplAvail ? { availability: tplAvail } : {});
       this.sources[entId] = { entities: [], domains: [], all: false, how: 'template', rule: Object.assign({ kind: 'template', state: tplState }, tplAvail ? { availability: tplAvail } : {}), templates: tpls };
       await this.setState(entId, dom === 'binary_sensor' ? 'off' : '0', Object.assign({ friendly_name: name }, body && body.unit_of_measurement ? { unit_of_measurement: body.unit_of_measurement } : {}, body && body.device_class ? { device_class: body.device_class } : {}));
@@ -485,7 +505,7 @@ class FakeHA {
         this._tplOptFlows = this._tplOptFlows || {};
         const fid = 'tplopt_' + crypto.randomBytes(4).toString('hex');
         this._tplOptFlows[fid] = tplEntry;
-        return { flow_id: fid, type: 'form', step_id: 'init', data_schema: [{ name: 'state' }, { name: 'availability' }, { name: 'unit_of_measurement' }, { name: 'device_class' }, { name: 'state_class' }] };
+        return { flow_id: fid, type: 'form', step_id: tplEntry.options.template_type, data_schema: [{ name: 'state' }, { name: 'unit_of_measurement' }, { name: 'device_class' }, { name: 'state_class' }, { name: 'device_id' }, { name: 'additional_options', type: 'expandable', schema: [{ name: 'availability' }] }] };
       }
       return { flow_id: 'fakeflow', type: 'form', step_id: 'init' };
     }
@@ -497,7 +517,8 @@ class FakeHA {
       if (ent && this.sources[ent.entity_id]) {
         const s = this.sources[ent.entity_id];
         if (body && body.state != null) { s.rule.state = body.state; s.templates.state = body.state; }
-        if (body && body.availability != null) { s.rule.availability = body.availability; s.templates.availability = body.availability; }
+        const av = body && body.additional_options && body.additional_options.availability;
+        if (av != null) { s.rule.availability = av; s.templates.availability = av; }
       }
       delete this._tplOptFlows[m[1]];
       return { type: 'create_entry' };
@@ -532,7 +553,9 @@ class FakeHA {
   async _automationSaved(id) {
     const cfg = this.autos[id];
     let eid = [...this.states.values()].find((s) => s.entity_id.startsWith('automation.') && s.attributes.id === id);
-    eid = eid ? eid.entity_id : 'automation.' + slug(cfg.alias || id);
+    // a new one is named after its alias, as Home Assistant does: _2, _3 … when that's taken
+    if (eid) eid = eid.entity_id;
+    else { const base = 'automation.' + slug(cfg.alias || id); eid = base; for (let n = 2; this.states.has(eid) || this.entities.has(eid); n++) eid = base + '_' + n; }
     const old = this.states.get(eid);
     this.states.set(eid, { entity_id: eid, state: old ? old.state : 'on', attributes: { id, last_triggered: old ? old.attributes.last_triggered : null, mode: cfg.mode || 'single', current: 0, friendly_name: cfg.alias || id }, last_changed: this._iso(), last_reported: this._iso(), last_updated: this._iso(), context: { id: 'x', parent_id: null, user_id: null } });
     if (!this.entities.has(eid)) this.entities.set(eid, { entity_id: eid, unique_id: id, platform: 'automation', name: null, original_name: cfg.alias || id, labels: [], categories: {}, area_id: null, device_id: null, disabled_by: null, hidden_by: null, entity_category: null, icon: null, id: crypto.randomBytes(16).toString('hex'), has_entity_name: false, options: {}, config_entry_id: null, translation_key: null, created_at: this._now() / 1000, modified_at: this._now() / 1000 });
@@ -642,4 +665,4 @@ const PAGE_SIDE = `(() => {
   window.__fbDeliver = (id, m) => { const cb = subs.get(id); if (cb) cb(m); };
 })();`;
 
-module.exports = { FakeHA, snapshot, BOARD };
+module.exports = { FakeHA, HAError, snapshot, BOARD };

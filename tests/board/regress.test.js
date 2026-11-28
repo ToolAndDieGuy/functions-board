@@ -2603,18 +2603,13 @@ test('0.16.0 Board Intelligence: Never-Fired Automations, Impact Inspector, Plai
   await fbq(page, '.modal [data-act="modal-cancel"]').click();
   await el(page, (b) => b._closeDrawer());
 
-  // 4. Share a Function — Anonymized YAML Package Export
+  // 4. Share a function as a package (the dialog itself is 0.16.2's: see its own cases below)
   await fbq(page, '.bar [data-act="fn-menu"]').click();
   await fbq(page, '.menu [data-act="fnm-share"]').click();
-  await fbq(page, '.modal .shdlg textarea.shyaml').waitFor({ timeout: 8000 });
-  const anonYaml = await fbq(page, '.modal textarea.shyaml').inputValue();
-  await fbq(page, '.modal input[name="shanon"]').uncheck();
-  const realYaml = await fbq(page, '.modal textarea.shyaml').inputValue();
-  const warnVisible = await fbq(page, '.modal .dwarn').count();
-  check('0.16.0 Share YAML Package anonymizes entity IDs by default and shows real names + warning when unchecked',
-    anonYaml.includes('automation:') && !anonYaml.includes('cover.garage_door') && anonYaml.includes('cover.cover_')
-    && realYaml.includes('cover.garage_door') && warnVisible >= 1,
-    { anonHead: anonYaml.slice(0, 200), warnVisible });
+  await fbq(page, '.modal .pkgdlg textarea.pkyaml').waitFor({ timeout: 8000 });
+  const pkgYaml = await fbq(page, '.modal textarea.pkyaml').inputValue();
+  check('0.16.0 Share makes a Home Assistant package of the function: its automations and the script they run',
+    /^automation:$/m.test(pkgYaml) && /alias: "Garage: left open"/.test(pkgYaml) && /^script:\n {2}close_garage:/m.test(pkgYaml), pkgYaml.slice(0, 300));
   await fbq(page, '.modal [data-act="modal-cancel"]').click();
 
   check('0.16.0 Board Intelligence: no errors', page.logs.length === 0, page.logs);
@@ -2663,5 +2658,222 @@ test('0.16.2 the automation recipes ask what fits: states that mean "left" for t
     && !sens.some((k) => /floor_wet|mailbox|jammed|battery|tamper/.test(k)) && !sens.some((k) => !k.startsWith('binary_sensor.')), sens);
   check('0.16.2 motion light: the light-level choices are light sensors (a multisensor\'s illuminance in %), not every sensor', lux.join() === 'sensor.hall_hall_multisensor_illuminance', lux);
   check('0.16.2 recipes ask what fits: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+test('0.16.2 Share as a package: YAML helpers and icons kept, every name and id listed with what it becomes, the person\'s own stand-ins, names left as they are', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  await page.waitForTimeout(1500);
+  const mark = fake.calls.length;
+  await fbq(page, '.bar [data-act="fn-menu"]').click({ timeout: 5000 });
+  await fbq(page, '.menu [data-act="fnm-share"]').click({ timeout: 5000 });
+  await fbq(page, '.modal .pkgdlg textarea.pkyaml').waitFor({ timeout: 8000 });
+  const yaml = () => fbq(page, '.modal textarea.pkyaml').inputValue();
+  const y0 = await yaml();
+  check('0.16.2 Share: the YAML helpers the automations use are in it, read back from their state (0.16.0 left them out)',
+    /^input_boolean:\n {2}garage_auto_close:\n {4}name: Garage auto-close\n {4}icon: mdi:garage-lock$/m.test(y0) && /^timer:\n {2}garage_open:\n {4}name: Garage open timer\n {4}duration: "0:15:00"$/m.test(y0), y0.match(/^(input_boolean|timer):[\s\S]{0,90}/gm));
+  check('0.16.2 Share: icons are as they are', /icon: mdi:garage$/m.test(y0) && !/mdi:\w+_\d/.test(y0), y0.match(/icon: .*/g));
+  check('0.16.2 Share: the file\'s top says what it uses from a home, and never that it\'s safe', /^#\s+cover\.garage_door\s+\(cover, garage\)$/m.test(y0) && /^# functions-board: \{/m.test(y0) && !/safe/i.test(y0), y0.split('\n').slice(0, 10));
+  const rows = await el(page, (b) => [...b._$.modal.querySelectorAll('.pkrow[data-key]')].map((r) => r.dataset.key));
+  check('0.16.2 Share: every id from the home it holds is listed (here nothing is personal, so all are kept as they are)', rows.includes('cover.garage_door') && !(await fbq(page, '.modal details[data-key="swapped"]').count()), rows);
+  // the person's own stand-in: used everywhere in the file
+  check('0.16.2 Share: with nothing swapped, the kept ones are open', await el(page, (b) => b._$.modal.querySelector('details[data-key="kept"]').open));
+  const box = fbq(page, '.modal input[name="pkto"][data-key="cover.garage_door"]');
+  await box.fill('cover.shed_door', { timeout: 5000 });
+  await box.press('Tab', { timeout: 5000 });
+  await until(async () => /cover\.shed_door/.test(await yaml()) || null, 4000);
+  const y1 = await yaml();
+  check('0.16.2 Share: an id the person types is used everywhere in the file', !/cover\.garage_door/.test(y1) && (y1.match(/cover\.shed_door/g) || []).length >= 4, (y1.match(/cover\.\w+/g) || []));
+  const swappedNow = await fbq(page, '.modal details[data-key="swapped"] .pkrow[data-key="cover.garage_door"]').count();
+  check('0.16.2 Share: ... and it moves to the swapped ones, with Keep and "Put back the board\'s stand-ins"', swappedNow === 1 && (await fbq(page, '.modal [data-act="pkg-keep"][data-key="cover.garage_door"]').count()) === 1 && (await fbq(page, '.modal [data-act="pkg-reset"]').count()) === 1);
+  // one that can't be an id of that kind is flagged and not used
+  const bad = fbq(page, '.modal input[name="pkto"][data-key="cover.garage_door"]');
+  await bad.fill('light.nope', { timeout: 5000 });
+  await bad.press('Tab', { timeout: 5000 });
+  await fbq(page, '.modal .pkrow[data-key="cover.garage_door"] .pkbad').waitFor({ timeout: 4000 });
+  const y2 = await yaml();
+  check('0.16.2 Share: an id of another kind is flagged, and the file keeps the id as it was', !/light\.nope/.test(y2) && /cover\.garage_door/.test(y2) && (await fbq(page, '.modal input[name="pkto"][aria-invalid="true"]').count()) === 1, (y2.match(/(cover|light)\.\w+/g) || []));
+  await fbq(page, '.modal [data-act="pkg-reset"]').click({ timeout: 5000 });
+  await until(async () => (await fbq(page, '.modal [data-act="pkg-reset"]').count()) === 0 || null, 4000);
+  // left as in the home: a warning, and the same ids
+  await fbq(page, '.modal input[name="pkanon"]').uncheck({ timeout: 5000 });
+  await fbq(page, '.modal .dwarn').waitFor({ timeout: 4000 });
+  check('0.16.2 Share: unticked, it says everything is as in the home', /as it is in your home/.test(await fbq(page, '.modal .dwarn').innerText()));
+  // the file the person saves
+  await fbq(page, '.modal input[name="pkanon"]').check({ timeout: 5000 });
+  const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 5000 }), fbq(page, '.modal [data-act="pkg-download"]').click({ timeout: 5000 })]);
+  check('0.16.2 Share: Download saves the package named after the function', /^garage\.yaml$/i.test(dl.suggestedFilename()), dl.suggestedFilename());
+  const wrote = fake.calls.slice(mark).filter((c) => (c.kind === 'api' && c.method !== 'GET') || (c.kind === 'ws' && /\/(create|update|delete)$|^functions_board\/(set|version_)/.test(c.type)) || c.kind === 'svc');
+  check('0.16.2 Share: nothing is written to Home Assistant', wrote.length === 0, wrote.slice(0, 5));
+  check('0.16.2 Share: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+test('0.16.2 a new function from a shared package: read, pick what it uses, make it all, Undo takes it all away, Redo makes it again', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await setMode(page, 'full');
+  await openFn(page, /garage/i);
+  // the garage, shared
+  await el(page, (b) => b._pkgShare(b._data.ui.current));
+  await fbq(page, '.modal .pkgdlg textarea.pkyaml').waitFor({ timeout: 8000 });
+  const text = await fbq(page, '.modal textarea.pkyaml').inputValue();
+  await fbq(page, '.modal [data-act="modal-cancel"]').click({ timeout: 5000 });
+  const before = { autos: Object.keys(fake.autos).length, scripts: Object.keys(fake.scripts).length, labels: fake.labels.length }, mark = fake.calls.length;
+  // New function, From a shared package
+  await fbq(page, '[data-act="newfn"]').first().click({ timeout: 5000 });
+  await fbq(page, '.modal [data-act="pkg-import"]').click({ timeout: 5000 });
+  // a package that reads a secret is refused, naming the tag and its line
+  await fbq(page, '.modal textarea[name="pktext"]').fill('automation:\n  - alias: x\n    actions:\n      - action: light.turn_on\n        data:\n          token: !secret my_token\n', { timeout: 5000 });
+  await fbq(page, '.modal [data-act="pkg-read"]').click({ timeout: 5000 });
+  await until(async () => /!secret/.test(await fbq(page, '.modal .dval').innerText()) || null, 5000);
+  check('0.16.2 import: a package with !secret is refused, with the tag and its line', /uses !secret \(line 6\)/.test(await fbq(page, '.modal .dval').innerText()), await fbq(page, '.modal .dval').innerText());
+  await fbq(page, '.modal textarea[name="pktext"]').fill(text, { timeout: 5000 });
+  await fbq(page, '.modal [data-act="pkg-read"]').click({ timeout: 5000 });
+  await fbq(page, '.modal input[name="pkname"]').waitFor({ timeout: 5000 });
+  const made = await el(page, (b) => [...b._$.modal.querySelectorAll('.pkitem[data-key]')].map((x) => x.dataset.key).filter((k) => !k.startsWith('skip')));
+  check('0.16.2 import: it lists all it makes: the automations, the script and both helpers',
+    JSON.stringify(made.slice().sort()) === JSON.stringify(['automation.garage_closed_stop_timer', 'automation.garage_left_open', 'automation.garage_start_open_timer', 'input_boolean.garage_auto_close', 'script.close_garage', 'timer.garage_open']), made);
+  const pick = await el(page, () => document.querySelector('functions-board').shadowRoot.querySelector('.modal select[name="pkmap"][data-from="cover.garage_door"]').value);
+  check('0.16.2 import: what it uses that this home has, by the same id, is picked to start with', pick === 'cover.garage_door', pick);
+  // nothing is made until the person says so
+  check('0.16.2 import: reading and picking makes nothing', !fake.calls.slice(mark).some((c) => (c.kind === 'api' && c.method !== 'GET') || (c.kind === 'ws' && /\/(create|update|delete)$/.test(c.type)) || c.kind === 'svc'), fake.calls.slice(mark).filter((c) => c.kind === 'api' && c.method !== 'GET').slice(0, 3));
+  await fbq(page, '.modal select[name="pkmap"][data-from="cover.garage_door"]').selectOption('cover.coop_door', { timeout: 5000 });
+  // a name already taken is said, with the way out
+  await fbq(page, '.modal input[name="pkname"]').fill('Garage', { timeout: 5000 });
+  await fbq(page, '.modal [data-act="pkg-make"]').click({ timeout: 5000 });
+  await fbq(page, '.modal .clash').waitFor({ timeout: 4000 });
+  await fbq(page, '.modal input[name="pkname"]').fill('Coop door', { timeout: 5000 });
+  await fbq(page, '.modal [data-act="pkg-make"]').click({ timeout: 5000 });
+  const toast = fbq(page, '.toast:not([hidden])').filter({ hasText: 'Made "Coop door"' });
+  await toast.waitFor({ timeout: 20000 });
+  const lid = await until(() => el(page, () => { const b = document.querySelector('functions-board'); const l = b._labels.find((x) => x.name === 'Coop door'); return l ? l.label_id : null; }), 8000);
+  const after = { autos: Object.keys(fake.autos).length, scripts: Object.keys(fake.scripts).length };
+  const copy = Object.values(fake.autos).find((a) => a.alias === 'Garage: left open' && a.id !== '2002');
+  const scriptKey = Object.keys(fake.scripts).find((k) => k !== 'close_garage' && fake.scripts[k].alias === 'Close garage');
+  const helperIds = [...fake.entities.values()].filter((e) => (e.labels || []).includes(lid)).map((e) => e.entity_id).sort();
+  check('0.16.2 import: three automations, a script and two helpers are made', after.autos === before.autos + 3 && after.scripts === before.scripts + 1 && helperIds.filter((k) => /^(input_boolean|timer)\./.test(k)).length === 2, { before, after, helperIds });
+  check('0.16.2 import: what they use is what the person picked, and what they run and read is what was made (new ids where the package\'s were taken)',
+    !!copy && copy.conditions[0].entity_id === 'cover.coop_door' && copy.triggers[0].event_data.entity_id !== 'timer.garage_open' && helperIds.includes(copy.triggers[0].event_data.entity_id)
+    && copy.actions[1].then[0].action === 'script.' + scriptKey && scriptKey === 'close_garage_2' && helperIds.includes(copy.actions[1].if[0].entity_id) && copy.actions[1].if[0].entity_id !== 'input_boolean.garage_auto_close',
+    { copy, scriptKey, helperIds });
+  check('0.16.2 import: everything made is in the new function, which opens', helperIds.length === 6 && helperIds.filter((k) => k.startsWith('automation.')).length === 3 && helperIds.includes('script.close_garage_2')
+    && await el(page, (b, l) => b._data.ui.current === l && b._data.functions.includes(l), lid), helperIds);
+  check('0.16.2 import: the toast says what was made', /Made "Coop door": 3 automations, 1 script, 2 helpers/.test(await toast.innerText()), await toast.innerText());
+  // Undo: all of it gone, the function too
+  await toast.locator('[data-act="toast-act"]').click({ timeout: 5000 });
+  await until(() => (Object.keys(fake.autos).length === before.autos && !fake.labels.some((l) => l.label_id === lid)) || null, 10000);
+  check('0.16.2 import: Undo takes away everything it made, and its function',
+    Object.keys(fake.autos).length === before.autos && Object.keys(fake.scripts).length === before.scripts && !fake.labels.some((l) => l.label_id === lid)
+    && !(fake.helperLists.input_boolean || []).length && !(fake.helperLists.timer || []).length && !fake.labels.some((l) => l.name === 'Coop door'),
+    { autos: Object.keys(fake.autos), labels: fake.labels.map((l) => l.name), lists: fake.helperLists });
+  // Redo: made again
+  await el(page, (b) => b._redo());
+  await until(() => (Object.keys(fake.autos).length === before.autos + 3) || null, 15000);
+  const again = await until(() => el(page, () => { const b = document.querySelector('functions-board'); const l = b._labels.find((x) => x.name === 'Coop door'); return l ? l.label_id : null; }), 8000);
+  check('0.16.2 import: Redo makes it all again, in a function', !!again && Object.keys(fake.scripts).length === before.scripts + 1 && [...fake.entities.values()].filter((e) => (e.labels || []).includes(again)).length === 6);
+  check('0.16.2 import: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+test('0.16.2 import: template helpers through their setup, scenes, a schedule; a blueprint this home lacks isn\'t made; one that fails takes back what was made', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await setMode(page, 'full');
+  const pkgText = [
+    '# functions-board: {"v":1,"name":"Hall"}',
+    'input_number:',
+    '  hall_level:',
+    '    name: Hall level',
+    '    min: 0',
+    '    max: 10',
+    '    icon: mdi:gauge',
+    'schedule:',
+    '  hall_hours:',
+    '    name: Hall hours',
+    '    monday:',
+    '      - from: "07:00:00"',
+    '        to: "09:00:00"',
+    'template:',
+    '  - binary_sensor:',
+    '      - name: Hall busy',
+    '        default_entity_id: binary_sensor.hall_busy',
+    '        state: "{{ states(\'input_number.hall_level\') | float(0) > 5 }}"',
+    '        availability: "{{ has_value(\'input_number.hall_level\') }}"',
+    '        device_class: occupancy',
+    'script:',
+    '  hall_go:',
+    '    alias: Hall go',
+    '    sequence:',
+    '      - action: automation.trigger',
+    '        target:',
+    '          entity_id: automation.hall_busy_lights',
+    'scene:',
+    '  - name: Hall bright',
+    '    entities:',
+    '      light.kitchen_lights:',
+    '        state: "on"',
+    'automation:',
+    '  - alias: Hall from a blueprint',
+    '    use_blueprint:',
+    '      path: someone/hall.yaml',
+    '      input: {}',
+    '  - alias: Hall busy lights',
+    '    triggers:',
+    '      - trigger: state',
+    '        entity_id: binary_sensor.hall_busy',
+    '        to: "on"',
+    '    actions:',
+    '      - action: scene.turn_on',
+    '        target:',
+    '          entity_id: scene.hall_bright',
+    '',
+  ].join('\n');
+  // an id guessed before it's made that comes out otherwise (Home Assistant names an automation itself): what names it is saved again
+  await el(page, (b) => { const guess = b._pkgGuess; b._pkgGuess = function (dom, name, taken) { return dom === 'automation' ? 'automation.not_what_it_gets' : guess.call(this, dom, name, taken); }; });
+  await el(page, (b) => b._pkgImport());
+  await fbq(page, '.modal textarea[name="pktext"]').fill(pkgText, { timeout: 5000 });
+  await fbq(page, '.modal [data-act="pkg-read"]').click({ timeout: 5000 });
+  await fbq(page, '.modal input[name="pkname"]').waitFor({ timeout: 5000 });
+  const skipped = await fbq(page, '.modal .pkitem.pkno').allInnerTexts();
+  check('0.16.2 import: an automation made from a blueprint this home doesn\'t have is listed as not made, saying why', skipped.some((t) => /Hall from a blueprint/.test(t) && /someone\/hall\.yaml/.test(t)), skipped);
+  const tplNote = await fbq(page, '.modal .pkitem[data-key="binary_sensor.hall_busy"]').innerText();
+  check('0.16.2 import: the template helper is listed by the id its package gives it', /binary_sensor\.hall_busy/.test(tplNote), tplNote);
+  await fbq(page, '.modal [data-act="pkg-make"]').click({ timeout: 5000 });
+  await fbq(page, '.toast:not([hidden])').filter({ hasText: 'Made "Hall"' }).waitFor({ timeout: 20000 });
+  const entry = (fake.helperEntries || []).find((e) => e.title === 'Hall busy');
+  const tplEnt = entry && [...fake.entities.values()].find((e) => e.config_entry_id === entry.entry_id);
+  const auto = Object.values(fake.autos).find((a) => a.alias === 'Hall busy lights');
+  const scene = Object.values(fake.sceneCfgs || {}).find((c) => c.name === 'Hall bright');
+  check('0.16.2 import: the template helper is made through its setup, with its template and availability, its state reading the helper made',
+    !!entry && entry.options.template_type === 'binary_sensor' && /input_number\.hall_level/.test(entry.options.state) && /has_value/.test((entry.options.additional_options || {}).availability || ''), entry && entry.options);
+  check('0.16.2 import: the scene is made, and the automation turns on the scene and reads the template helper that were made',
+    !!scene && !!auto && auto.triggers[0].entity_id === (tplEnt && tplEnt.entity_id) && fake.states.has(auto.actions[0].target.entity_id) && auto.actions[0].target.entity_id.startsWith('scene.hall_bright'), { auto, scene, tpl: tplEnt && tplEnt.entity_id });
+  const goKey = Object.keys(fake.scripts).find((k) => fake.scripts[k].alias === 'Hall go');
+  const autoEnt = auto && [...fake.states.values()].find((st) => st.entity_id.startsWith('automation.') && st.attributes.id === auto.id);
+  check('0.16.2 import: a script naming an automation made after it names the id the automation got, though it was guessed otherwise',
+    !!goKey && !!autoEnt && fake.scripts[goKey].sequence[0].target.entity_id === autoEnt.entity_id && autoEnt.entity_id !== 'automation.not_what_it_gets', { go: goKey && fake.scripts[goKey], autoEnt: autoEnt && autoEnt.entity_id });
+  await el(page, (b) => { delete b._pkgGuess; });
+  const sched = fake.calls.find((c) => c.kind === 'ws' && c.type === 'schedule/create');
+  check('0.16.2 import: a schedule is made with its times', !!sched && JSON.stringify(sched.msg.monday) === JSON.stringify([{ from: '07:00:00', to: '09:00:00' }]), sched && sched.msg);
+  const num = fake.calls.find((c) => c.kind === 'ws' && c.type === 'input_number/create');
+  check('0.16.2 import: an input_number is made with only the fields it takes', !!num && num.msg.min === 0 && num.msg.max === 10 && num.msg.icon === 'mdi:gauge' && num.msg.name === 'Hall level', num && num.msg);
+  // one that fails half way: what was made is taken back, the function too
+  const count = () => ({ autos: Object.keys(fake.autos).length, entries: (fake.helperEntries || []).length, labels: fake.labels.length, nums: ((fake.helperLists || {}).input_number || []).length });
+  const c0 = count();
+  page.allowFail = [/config\/automation\/config/];
+  const realApi = fake.api.bind(fake);
+  fake.api = async (method, p, body) => { if (method === 'POST' && /^config\/automation\/config\//.test(p)) { const { HAError } = require('./fake-ha'); throw new HAError('invalid_format', 'Message malformed: extra keys not allowed'); } return realApi(method, p, body); };
+  await el(page, (b) => b._pkgImport());
+  await fbq(page, '.modal textarea[name="pktext"]').fill(pkgText, { timeout: 5000 });
+  await fbq(page, '.modal [data-act="pkg-read"]').click({ timeout: 5000 });
+  await fbq(page, '.modal input[name="pkname"]').waitFor({ timeout: 5000 });
+  await fbq(page, '.modal input[name="pkname"]').fill('Hall again', { timeout: 5000 });
+  await fbq(page, '.modal [data-act="pkg-make"]').click({ timeout: 5000 });
+  await until(async () => /Couldn't make/.test(await fbq(page, '.modal .dval').innerText()) || null, 15000);
+  const why = await fbq(page, '.modal .dval').innerText();
+  fake.api = realApi;
+  check('0.16.2 import: one that fails says what, and that nothing was kept', /Couldn't make Hall busy lights: .*Nothing was kept/.test(why), why);
+  check('0.16.2 import: ... and nothing is: what it had made and its function are gone', JSON.stringify(count()) === JSON.stringify(c0) && !fake.labels.some((l) => l.name === 'Hall again'), { c0, now: count() });
+  check('0.16.2 import of template helpers and scenes: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });

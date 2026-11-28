@@ -855,11 +855,13 @@ export function srcKey(src) {
   return m ? m[1] : null;
 }
 /* ---------- the arrow editor (7.5): YAML previews, and finding and removing what an arrow stands for ---------- */
+// a text that YAML would read as something else (a number, a yes or no, a date, a time of day, nothing) is quoted
+const Y_TYPED = /^(?:y|n|yes|no|true|false|on|off|null|~|[-+]?(?:\d[\d_]*)?(?:\.[\d_]*)?(?:e[-+]?\d+)?|[-+]?0x[\da-f_]+|[-+]?0o?[0-7_]+|[-+]?\.inf|\.nan|[-+]?\d[\d_]*(?::[0-5]?\d)+(?:\.[\d_]*)?|\d{4}-\d\d?-\d\d?(?:[t ].*)?)$/i;
 export function yScalar(v) {
   if (v === null || v === undefined) return 'null';
   if (typeof v === 'number' || typeof v === 'boolean') return String(v);
   const s = String(v);
-  const plain = s !== '' && !/^[\s\-?:,[\]{}#&*!|>'"%@`]|[\s]$|: | #|\n/.test(s) && !/^(true|false|yes|no|on|off|null|~|-?\d+(\.\d+)?(e[-+]?\d+)?)$/i.test(s);
+  const plain = s !== '' && !/^[\s\-?:,[\]{}#&*!|>'"%@`]|\s$|:$|: | #|[\n\r\t]|[\x00-\x1f\x7f]/.test(s) && !(/[\d.~]/.test(s) || s.length <= 5 ? Y_TYPED.test(s) : false);
   return plain ? s : JSON.stringify(s);
 }
 // plain data as YAML, the way Home Assistant's editor writes it (for previews only; the board saves JSON)

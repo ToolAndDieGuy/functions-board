@@ -2729,14 +2729,6 @@
   "expect": "Waits 15 min instead of 10 min"
  },
  {
-  "name": "share: anonymizer skips replacing entity IDs in strings and templates",
-  "file": "custom_components/functions_board/frontend/lib/share.js",
-  "find": "      return this.entity(dom, obj);",
-  "replace": "      return full;",
-  "suite": "share",
-  "expect": "zero privacy canaries leak"
- },
- {
   "name": "setup: 0.16.0's check Repairs are left behind",
   "file": "custom_components/functions_board/__init__.py",
   "find": "    _clear_old_repairs(hass)\n",
@@ -2818,5 +2810,141 @@
   "replace": "      if (true) item =",
   "suite": "problems",
   "expect": "a never-run automation is quiet only once"
+ },
+ {
+  "name": "share: a helper set up in YAML is left out again",
+  "file": "custom_components/functions_board/frontend/ui/packages.js",
+  "find": "const cfg = it ? Object.fromEntries(Object.entries(it).filter(([f]) => f !== 'id')) : helperFromState(dom, st);",
+  "replace": "const cfg = it ? Object.fromEntries(Object.entries(it).filter(([f]) => f !== 'id')) : null;",
+  "suite": "board-regress",
+  "only": "0.16.2 Share as",
+  "expect": "YAML helpers the automations use are in it"
+ },
+ {
+  "name": "share: a possessive name in an id is not swapped",
+  "file": "custom_components/functions_board/frontend/lib/share.js",
+  "find": "(j === want.length - 1 && toks[i + j] === t + 's')",
+  "replace": "false",
+  "suite": "share",
+  "expect": "nothing personal leaks"
+ },
+ {
+  "name": "share: places are not swapped",
+  "file": "custom_components/functions_board/frontend/lib/share.js",
+  "find": "    named(H.places, 'place');\n",
+  "replace": "",
+  "suite": "share",
+  "expect": "nothing personal leaks"
+ },
+ {
+  "name": "share: a phone number ending a sentence leaks",
+  "file": "custom_components/functions_board/frontend/lib/share.js",
+  "find": "(?![\\w:-]|\\.\\d)/g, '[phone]']",
+  "replace": "(?![\\w.:-])/g, '[phone]']",
+  "suite": "share",
+  "expect": "nothing personal leaks"
+ },
+ {
+  "name": "share: an id of another kind is taken as a stand-in",
+  "file": "custom_components/functions_board/frontend/lib/share.js",
+  "find": "return WHOLE_ID.test(t) && t.split('.')[0] === from.split('.')[0];",
+  "replace": "return WHOLE_ID.test(t);",
+  "suite": "share",
+  "expect": "isn't an id of the same kind is flagged"
+ },
+ {
+  "name": "share: the stand-in the person typed is ignored",
+  "file": "custom_components/functions_board/frontend/ui/packages.js",
+  "find": "if (r && t.value.trim() === r.auto) delete s.swaps[k]; else s.swaps[k] = t.value;",
+  "replace": "if (r) delete s.swaps[k];",
+  "suite": "board-regress",
+  "only": "0.16.2 Share as",
+  "expect": "an id the person types is used everywhere"
+ },
+ {
+  "name": "share: text that YAML reads as a time of day is written plain",
+  "file": "custom_components/functions_board/frontend/lib/wiring.js",
+  "find": "|[-+]?\\d[\\d_]*(?::[0-5]?\\d)+(?:\\.[\\d_]*)?",
+  "replace": "",
+  "suite": "share",
+  "expect": "is quoted, so it reads back as text"
+ },
+ {
+  "name": "import: a helper is sent fields its create doesn't take",
+  "file": "custom_components/functions_board/frontend/lib/share.js",
+  "find": "fields.forEach((f) => { if (c[f] !== undefined && c[f] !== null && c[f] !== '') msg[f] = c[f]; });",
+  "replace": "Object.keys(c).forEach((f) => { msg[f] = c[f]; });",
+  "suite": "share",
+  "expect": "create message has only its fields"
+ },
+ {
+  "name": "import: what an item uses is not placed",
+  "file": "custom_components/functions_board/frontend/lib/share.js",
+  "find": "return swapIds(JSON.parse(JSON.stringify(item.cfg)), m, null);",
+  "replace": "return JSON.parse(JSON.stringify(item.cfg));",
+  "suite": "share",
+  "expect": "placing an item swaps every id"
+ },
+ {
+  "name": "import: an id guessed otherwise is not saved again",
+  "file": "custom_components/functions_board/frontend/ui/packages.js",
+  "find": "if (JSON.stringify(now) === JSON.stringify(placeItem(d.item, guessed))) continue;",
+  "replace": "continue;",
+  "suite": "board-regress",
+  "only": "0.16.2 import: template",
+  "expect": "a script naming an automation made after it"
+ },
+ {
+  "name": "import: one that fails keeps what it made",
+  "file": "custom_components/functions_board/frontend/ui/packages.js",
+  "find": "err.left = await this._pkgUnmake(made, fn, plan.name);",
+  "replace": "err.left = [];",
+  "suite": "board-regress",
+  "only": "0.16.2 import: template",
+  "expect": "and nothing is"
+ },
+ {
+  "name": "import: Undo leaves what it made",
+  "file": "custom_components/functions_board/frontend/ui/packages.js",
+  "find": "undo: async () => { const left = await this._pkgUnmake(st.made, st.fn, plan.name);",
+  "replace": "undo: async () => { const left = [];",
+  "suite": "board-regress",
+  "only": "0.16.2 a new function",
+  "expect": "Undo takes away everything it made"
+ },
+ {
+  "name": "import: a template helper's availability is dropped",
+  "file": "custom_components/functions_board/frontend/ui/packages.js",
+  "find": "if (sec) body[sec.name] = { availability: cfg.availability }; else if (top.has('availability')) body.availability = cfg.availability;",
+  "replace": "if (sec) body[sec.name] = {};",
+  "suite": "board-regress",
+  "only": "0.16.2 import: template",
+  "expect": "with its template and availability"
+ },
+ {
+  "name": "import: what it uses is not picked from the same id",
+  "file": "custom_components/functions_board/frontend/ui/packages.js",
+  "find": "read.uses.forEach((u) => { if (this._hass.states[u.id]) s.map[u.id] = u.id; });",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.16.2 a new function",
+  "expect": "by the same id, is picked to start with"
+ },
+ {
+  "name": "backend: a package is read with a loader that runs Python's tags",
+  "file": "custom_components/functions_board/packages.py",
+  "find": "Loader=getattr(yaml, \"CSafeLoader\", yaml.SafeLoader)",
+  "replace": "Loader=yaml.UnsafeLoader",
+  "suite": "backend",
+  "expect": "test_parse_package"
+ },
+ {
+  "name": "isolation: template helpers a test made stay",
+  "file": "tests/e2e/ha-api.js",
+  "find": "if (!R.entries.includes(e.entry_id) && ENTRY_HELPERS.has(e.domain))",
+  "replace": "if (false)",
+  "suite": "e2e-isolation",
+  "expect": "a template helper it made through its setup is gone",
+  "fresh": true
  }
 ]

@@ -108,6 +108,27 @@ test('the fake answers like the real Home Assistant', async () => {
     check(`contract: ${name}: the same Z-Wave values`, !!zr && JSON.stringify(zn(zf)) === JSON.stringify(zn(zr)), { fake: zn(zf), real: zn(zr) });
   }
 
+  // a shared package (0.16.2): the fake's YAML reader (tests/board/mini-yaml.js) reads what Home Assistant's safe
+  // loader reads, the same way: what the board writes, scalars YAML types, tags it refuses, YAML it can't read
+  const L = require('../lib/board-lib');
+  const written = L.toYaml({ automation: [snap.autos['2002']], script: { close_garage: snap.scripts.close_garage }, timer: { t: { duration: '0:15:00' } },
+    texts: ['07:00:00', '7:30', '12:00', 'yes', 'On', 'n', '1e3', '0x1F', '017', '1_000', '.5', '+1', '2026-11-28', 'a:', '~', 'it\'s', '#x', 'mdi:garage', '{{ states("x") }}', ''] });
+  const pkgs = [
+    written,
+    'plain: [7:30, 12:00, 0:15:00, 07:00:00, 017, 0o17, 0b11, 1e3, 1.5e+3, .inf, -.Inf, .nan, yes, Off, y, ~, null, 2026-11-28]\nflow: {a: 1, b: [x, "y z"]}\n',
+    "block: |\n  line one\n  line two\nfolded: >-\n  one\n  two\nquoted: 'it''s'\nlist:\n  - - 1\n    - 2\n  - k: v\n    j: w\n",
+    'a: 1\nb: !secret code\n', 'a: 1\nb: !include other.yaml\n', 'a: !!python/object/apply:os.getcwd []\n',
+    'a: [1, 2\nb: c\n', 'a:\n  b: 1\n c: 2\n', '',
+  ];
+  for (const [i, text] of pkgs.entries()) {
+    const [f, r] = await both({ type: 'functions_board/parse_package', text });
+    // (YAML's own note on what's wrong is PyYAML's words: the reason and the line are what the board shows)
+    const comparable = (x) => (x && x.refused && x.refused.why === 'yaml' ? { refused: { why: 'yaml', line: x.refused.line } } : x);
+    check(`contract: parse_package ${i + 1}: the same answer`, JSON.stringify(comparable(f)) === JSON.stringify(comparable(r)), { fake: f, real: r });
+  }
+  const [bf, br] = await both({ type: 'blueprint/list', domain: 'automation' });
+  check('contract: blueprint/list answers in the same shape', typeof bf === 'object' && typeof br === 'object' && !Array.isArray(br), { fake: bf, real: Object.keys(br || {}) });
+
   // changes: the same results
   const [l1f, l1r] = await both({ type: 'config/label_registry/create', name: 'Contract label' });
   check('contract: creating a label answers in the same shape, with the same ID', !fits(shape(l1f), shape(l1r)).length && l1f.label_id === l1r.label_id, [l1f, l1r]);
@@ -136,5 +157,40 @@ test('the fake answers like the real Home Assistant', async () => {
   check('contract: ... and the same entity for it', !!er && ef === er.entity_id, { fake: ef, real: er && er.entity_id });
   const sf = fake.states.get(ef), sr = er;
   check('contract: ... whose state has the same shape', !fits(shape(sf), shape(sr)).length, fits(shape(sf), shape(sr)));
+  // what an import makes (0.16.2): a helper made in the UI, a scene saved through the REST API, a template helper
+  // made through its setup (the template config flow), each found as the board finds it, then taken away again
+  const [hf, hr] = await both({ type: 'input_boolean/create', name: 'Contract helper', icon: 'mdi:test-tube' });
+  check('contract: a helper made: the same answer', JSON.stringify(hf) === JSON.stringify(hr), [hf, hr]);
+  await new Promise((r) => setTimeout(r, 800));
+  const hrEnt = (await ha.ws({ type: 'config/entity_registry/list' })).find((e) => e.platform === 'input_boolean' && e.unique_id === hr.id);
+  const hfEnt = [...fake.entities.values()].find((e) => e.platform === 'input_boolean' && e.unique_id === hf.id);
+  check('contract: ... found in the entity registry by its id, with the same entity id', !!hrEnt && !!hfEnt && hrEnt.entity_id === hfEnt.entity_id, { fake: hfEnt && hfEnt.entity_id, real: hrEnt && hrEnt.entity_id });
+  const [sdf, sdr] = await both({ type: 'schedule/create', name: 'Contract hours', monday: [{ from: '07:00:00', to: '09:00:00' }] });
+  check('contract: a schedule made: the same shape', !fits(shape(sdf), shape(sdr)).length, fits(shape(sdf), shape(sdr)));
+  const [hdf, hdr] = await both({ type: 'input_boolean/delete', input_boolean_id: hr.id });
+  check('contract: ... and deleted: the same answer', JSON.stringify(hdf) === JSON.stringify(hdr), [hdf, hdr]);
+  await both({ type: 'schedule/delete', schedule_id: sdr.id });
+  const scene = { name: 'Contract scene', entities: { 'cover.garage_door': { state: 'closed' } } };
+  await fake.api('POST', 'config/scene/config/fbcontract2', scene); await ha.rest('POST', 'config/scene/config/fbcontract2', scene);
+  await new Promise((r) => setTimeout(r, 1500));
+  const scf = await fake.api('GET', 'config/scene/config/fbcontract2'), scr = await ha.rest('GET', 'config/scene/config/fbcontract2');
+  const sef = [...fake.states.keys()].find((k) => k.startsWith('scene.') && fake.states.get(k).attributes.id === 'fbcontract2'), ser = (await ha.rest('GET', 'states')).find((x) => x.entity_id.startsWith('scene.') && x.attributes.id === 'fbcontract2');
+  check('contract: a scene saved and read back: the same config, and the same entity for it', JSON.stringify(scf) === JSON.stringify(scr) && !!ser && sef === ser.entity_id, { fake: [scf, sef], real: [scr, ser && ser.entity_id] });
+  await fake.api('DELETE', 'config/scene/config/fbcontract2'); await ha.rest('DELETE', 'config/scene/config/fbcontract2');
+  const flow = async (x) => {
+    const call = (m, p, b) => (x === 'fake' ? fake.api(m, p, b) : ha.rest(m, p, b));
+    const f0 = await call('POST', 'config/config_entries/flow', { handler: 'template', show_advanced_options: true });
+    const f1 = await call('POST', `config/config_entries/flow/${f0.flow_id}`, { next_step_id: 'binary_sensor' });
+    const names = (sch) => (sch || []).map((y) => (y.schema ? `${y.name}{${names(y.schema)}}` : y.name)).filter((n) => !/^(device_id|device_class)$/.test(n)).sort().join(',');
+    const fin = await call('POST', `config/config_entries/flow/${f1.flow_id}`, { name: 'Contract busy', state: '{{ true }}', additional_options: { availability: '{{ true }}' } });
+    return { menu: f0.type, form: f1.type, fields: names(f1.data_schema), made: fin.type, entry: fin.result && fin.result.entry_id };
+  };
+  const [tf, tr] = [await flow('fake'), await flow('real')];
+  check('contract: a template helper\'s setup: a menu, then a form with the same fields (availability in its section), then made', tf.menu === tr.menu && tf.form === tr.form && tf.fields === tr.fields && tf.made === tr.made && tr.made === 'create_entry', { fake: tf, real: tr });
+  await new Promise((r) => setTimeout(r, 1000));
+  const te = (await ha.ws({ type: 'config/entity_registry/list' })).find((e) => e.config_entry_id === tr.entry);
+  const tfe = [...fake.entities.values()].find((e) => e.config_entry_id === tf.entry);
+  check('contract: ... and its entity, found by its entry, has the same id', !!te && !!tfe && te.entity_id === tfe.entity_id, { fake: tfe && tfe.entity_id, real: te && te.entity_id });
+  if (tr.entry) await ha.rest('DELETE', `config/config_entries/entry/${tr.entry}`);
 });
 test.afterAll(() => done());
