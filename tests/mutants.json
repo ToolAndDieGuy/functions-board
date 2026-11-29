@@ -368,8 +368,8 @@
  {
   "name": "rules: a quick node suite left out of CI",
   "file": ".github/workflows/validate.yml",
-  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|studio|ver_diff|snapshot_yaml|clock|link|store'",
-  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|studio|ver_diff|snapshot_yaml|clock|link|store'",
+  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|studio|tpl|ver_diff|snapshot_yaml|clock|link|store'",
+  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|studio|tpl|ver_diff|snapshot_yaml|clock|link|store'",
   "suite": "static",
   "expect": "every quick node suite runs in CI"
  },
