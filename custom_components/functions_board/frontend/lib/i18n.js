@@ -1471,6 +1471,7 @@ export const STR = {
     tpl_global: '{name}: {words}',
     tpl_part: 'a part of the kind {kind}',
     tpl_ref: 'the value [{i}] below',
+    tpl_ref_test: 'the test [{i}] below passes',
     tpl_state_obj: 'the state object of {name}',
     tpl_domain_states: 'the state objects of every {domain} entity',
     tpl_attr: 'the {attr} of {what}',

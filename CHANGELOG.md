@@ -1,5 +1,26 @@
 # Changelog
 
+## Unreleased
+
+- **Explain a template** (Recipes → Explain a template, or Explain on any box with templates): any template, step by
+  step, as Home Assistant itself reads it. Each step is in plain words, with its own text and its value in your home now,
+  worked out by Home Assistant. The view also gives the whole template's value, and says when it updates (what Home
+  Assistant listens to, and how often it may render it again). An automation's or script's templates each get a tab,
+  named by where they are.
+- **Traps, with fixes:** the explainer points out what usually goes wrong, and each fix changes only that part of
+  the template:
+  - a filter that goes with less than meant (`(a + b) / 2 | round(1)` rounds the 2)
+  - `float` with no default on something that can be unavailable
+  - a state compared with a number
+  - `states.sensor.x.state`
+  - counting what `select` gives before it's a list
+  - reading every state at once
+  - a function this Home Assistant hasn't
+  - changing a list in a loop
+  - an entity that isn't there
+
+  Every trap is checked against Home Assistant's own core.
+
 ## 0.16.2 (2026-11-29)
 
 A careful look through everything 0.14 to 0.16 added, with what it found fixed, and Repairs for what's gone.

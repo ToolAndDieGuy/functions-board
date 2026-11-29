@@ -703,3 +703,36 @@ test('0.9.0 saved checks: a sandbox run kept with what should come of it, replay
 
 
 pwTest.afterAll(() => done());
+
+// 0.17.0 Template Studio's explainer on the real Home Assistant: every step's value is Home Assistant's own, and so is
+// when the template updates; a trap's fix gives a template that renders
+test('0.17.0 Explain a template: each step\'s value and when it updates, from Home Assistant; a fixed trap renders', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const tpl = require('../tpl/corpus.json').home_filter_status;
+  await el(page, (b, t) => b._txOpen({ template: t }), tpl);
+  await until(() => el(page, (b) => (b._tx && b._tx.listeners && b._tx.now && Object.keys(b._tx.values).length >= 3) || null), 15000);
+  const got = await el(page, (b) => {
+    const s = b._tx;
+    const by = (code) => { const st = (function find(list) { for (const x of list) { if (x.code === code) return x; const y = find(x.children || []); if (y) return y; } return null; })(s.ex.steps); return st && s.values[st.id]; };
+    return { counter: by("states('counter.filter_countdown')"), due: by("is_state('input_boolean.filter_due', 'on')"), now: s.now, listeners: s.listeners, shown: [...b._$.modal.querySelectorAll('.txval')].map((x) => x.textContent) };
+  });
+  const st = await page.evaluate(() => document.querySelector('home-assistant').hass.states);
+  check('0.17.0 Explain on the real Home Assistant: a step\'s value is the state Home Assistant has, a test\'s is true or false',
+    got.counter && got.counter.type === 'str' && got.counter.text === st['counter.filter_countdown'].state && got.due && got.due.type === 'bool', got);
+  check('0.17.0 ... and it updates when the counter or the boolean changes (Home Assistant\'s own listeners)',
+    got.listeners && (got.listeners.entities || []).includes('counter.filter_countdown') && (got.listeners.entities || []).includes('input_boolean.filter_due') && !got.listeners.all, got.listeners);
+  check('0.17.0 ... the whole template\'s value is shown, and the values are on the screen', got.now && got.now.result != null && !got.now.error && got.shown.length >= 3, got);
+  // a trap on the real Home Assistant: as written it stops with an error; fixed, it renders
+  const bad = "{{ states('counter.filter_countdown') > 20 }}";
+  await fbq(page, '.modal textarea[name="txtpl"]').fill(bad);
+  await until(() => el(page, (b) => (b._tx && b._tx.traps.some((t) => t.id === 'text_vs_number') && b._tx.now) || null), 15000);
+  const before = await el(page, (b) => b._tx.now);
+  await fbq(page, '.modal .txtrap.error [data-act="tx-fix"]').first().click();
+  await until(() => el(page, (b) => (b._tx && b._tx.now && !b._tx.traps.some((t) => t.id === 'text_vs_number')) || null), 15000);
+  const after = await el(page, (b) => ({ now: b._tx.now, text: b._tx.text }));
+  check('0.17.0 Explain: a text compared with a number stops Home Assistant\'s render; fixed, it renders true or false',
+    !!before.error && after.text === "{{ states('counter.filter_countdown') | float(0) > 20 }}" && !after.now.error && typeof after.now.result === 'boolean', { before, after });
+  await el(page, (b) => b._closeModal());
+  await ctx.close();
+});

@@ -126,6 +126,20 @@ test('the fake answers like the real Home Assistant', async () => {
   await both({ type: 'functions_board/version_delete', label: 'contract_fn' });
   const [nf, nr] = await both({ type: 'functions_board/set_layout', label: 'contract_fn', layout: null });
   check('contract: deleting a layout: the same answer', JSON.stringify(nf) === JSON.stringify(nr), [nf, nr]);
+  // 0.17.0 Template Studio: every template of the corpus, read by the real Home Assistant, is the parse the fake answers
+  // with (tests/tpl/parsed.json), and what its templates have is the catalogue's
+  const corpus = require('../tpl/corpus.json');
+  const parseDiff = [];
+  const canon = (v) => (Array.isArray(v) ? v.map(canon) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, canon(v[k])])) : v);
+  for (const [k, t] of Object.entries(corpus)) {
+    const [pf, pr] = await both({ type: 'functions_board/template_parse', template: t });
+    if (JSON.stringify(canon(pf)) !== JSON.stringify(canon(pr))) parseDiff.push(k);
+  }
+  check('contract: Template Studio\'s parses: the real Home Assistant reads every corpus template as the fake answers', parseDiff.length === 0, parseDiff);
+  const [envf, envr] = await both({ type: 'functions_board/template_env' });
+  const names = (e) => ['globals', 'filters', 'tests'].map((k) => Object.entries(e[k] || {}).map(([n, x]) => `${k}:${n}:${x.limited}`).sort().join(' '));
+  check('contract: ... and its templates have what the catalogue has (or: venv314/bin/python scripts/gen_template_catalog.py)',
+    JSON.stringify(names(envf)) === JSON.stringify(names(envr)) || process.env.FB_HA === 'beta', { onlyReal: names(envr).map((x, i) => x.split(' ').filter((y) => !names(envf)[i].split(' ').includes(y))) });
   // an automation saved and read back through the REST API
   const cfg = { alias: 'Contract automation', triggers: [{ trigger: 'event', event_type: 'contract' }], actions: [] };
   await fake.api('POST', 'config/automation/config/fbcontract1', cfg); await ha.rest('POST', 'config/automation/config/fbcontract1', cfg);

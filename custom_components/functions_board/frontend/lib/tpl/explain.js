@@ -156,10 +156,13 @@ export function tplExplain(parsed, opts) {
       case 'Not': return T('tpl_not', { a: inline(n.node, cx) });
       case 'And': return T('tpl_and', { a: inline(n.left, cx), b: inline(n.right, cx) });
       case 'Or': return T('tpl_or', { a: inline(n.left, cx), b: inline(n.right, cx) });
-      case 'CondExpr':
+      case 'CondExpr': {
+        // the test gets a step of its own (when it's more than a name), so its value shows
+        const test = cx.sub && n.test && n.test.t !== 'Const' && n.test.t !== 'Name' ? T('tpl_ref_test', { i: ownStep(n.test, cx).mark }) : cond(n.test, cx);
         return n.expr2
-          ? T('tpl_cond', { a: inline(n.expr1, cx), test: cond(n.test, cx), b: inline(n.expr2, cx) })
-          : T('tpl_cond_none', { a: inline(n.expr1, cx), test: cond(n.test, cx) });
+          ? T('tpl_cond', { a: inline(n.expr1, cx), test, b: inline(n.expr2, cx) })
+          : T('tpl_cond_none', { a: inline(n.expr1, cx), test });
+      }
       case 'Neg': return T('tpl_neg', { a: inline(n.node, cx) });
       case 'Pos': return inline(n.node, cx);
       case 'Concat': return T('tpl_concat', { items: (n.nodes || []).map((x) => inline(x, cx)).join(', ') });
@@ -207,6 +210,13 @@ export function tplExplain(parsed, opts) {
       case 'Or': return T('tpl_or', { a: inline(n.left, cx, true), b: inline(n.right, cx, true) });
       default: return callPhrase(n, cx);
     }
+  }
+
+  // a step of its own for a part, under the step being made
+  function ownStep(n, cx) {
+    const st = makeStep(n, cx, cx.depth + 1);
+    cx.sub.push(st);
+    return st;
   }
 
   // a part's phrase in its holder's text, or a mark pointing to a step of its own under it when it's long
