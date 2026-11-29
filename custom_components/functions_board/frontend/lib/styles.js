@@ -723,6 +723,7 @@ button:focus-visible,.chip:focus-visible,.mi:focus-visible{outline:2px solid var
 .twdlg .twrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .twdlg .twinl{display:flex;gap:6px;align-items:center;font-size:13px}
 .twdlg .twnum-in{width:110px}
+.twdlg .twpair input:not(.twnum-in){flex:1;min-width:90px}
 .twdlg .twchoices{display:flex;flex-direction:column;gap:6px}
 .twdlg .twchoice{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:8px 10px;border:1px solid var(--divider-color);border-radius:10px;background:var(--card-background-color);color:var(--primary-text-color);cursor:pointer;font:inherit}
 .twdlg .twchoice small{color:var(--secondary-text-color);font-size:12px}

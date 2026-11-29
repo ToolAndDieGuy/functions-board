@@ -1,37 +1,550 @@
 {
-  "count_open_label": { "spec": { "src": { "by": "label", "id": "windows" }, "combine": "count", "state": ["on"] }, "state": "1" },
-  "any_open_dc": { "spec": { "src": { "by": "label", "id": "windows" }, "only": { "domain": "binary_sensor", "dc": "window" }, "combine": "any", "state": ["on"] }, "state": "True" },
-  "all_closed": { "spec": { "src": { "by": "label", "id": "windows" }, "combine": "all", "state": ["off"] }, "state": "False" },
-  "all_closed_two": { "spec": { "src": { "by": "entities", "ids": ["binary_sensor.w2", "binary_sensor.w3"] }, "combine": "all", "state": ["off"] }, "state": "True" },
-  "all_closed_told": { "spec": { "src": { "by": "entities", "ids": ["binary_sensor.w2", "binary_sensor.w3"] }, "combine": "all", "state": ["off"], "missing": "unavailable" }, "state": "True", "availability": "True" },
-  "none_open": { "spec": { "src": { "by": "label", "id": "windows" }, "combine": "none", "state": ["on"] }, "state": "False" },
-  "names_open": { "spec": { "src": { "by": "label", "id": "windows" }, "combine": "names", "state": ["on"] }, "state": "Kitchen window" },
-  "names_empty": { "spec": { "src": { "by": "label", "id": "windows" }, "combine": "names", "state": ["open"], "empty": "All closed" }, "state": "All closed" },
-  "names_sorted": { "spec": { "src": { "by": "entities", "ids": ["binary_sensor.w1", "binary_sensor.w2"] }, "combine": "names", "state": ["on", "off"] }, "state": "Hall window, Kitchen window" },
-  "names_door": { "spec": { "src": { "by": "label", "id": "windows" }, "only": { "dc": "door" }, "combine": "names", "state": ["off"] }, "state": "Back door" },
-  "names_long": { "spec": { "src": { "by": "label", "id": "many" }, "combine": "names", "state": ["on"] }, "long": true },
-  "average_area": { "spec": { "src": { "by": "area", "id": "hall" }, "combine": "average", "round": 1 }, "state": "21.5" },
-  "sum_skip": { "spec": { "src": { "by": "entities", "ids": ["sensor.t1", "sensor.t2", "sensor.t3"] }, "combine": "sum", "round": 2 }, "state": "42.96" },
-  "sum_zero": { "spec": { "src": { "by": "entities", "ids": ["sensor.t1", "sensor.t2", "sensor.t3"] }, "combine": "sum", "missing": "zero", "round": 2 }, "state": "42.96" },
-  "average_zero": { "spec": { "src": { "by": "entities", "ids": ["sensor.t1", "sensor.t2", "sensor.t3"] }, "combine": "average", "missing": "zero", "round": 2 }, "state": "14.32" },
-  "max": { "spec": { "src": { "by": "entities", "ids": ["sensor.t1", "sensor.t2", "sensor.t3"] }, "combine": "max" }, "state": "22.5" },
-  "min": { "spec": { "src": { "by": "entities", "ids": ["sensor.t1", "sensor.t2", "sensor.t3"] }, "combine": "min" }, "state": "20.46" },
-  "min_nothing": { "spec": { "src": { "by": "entities", "ids": ["sensor.t3", "sensor.t4"] }, "combine": "min" }, "state": "None" },
-  "max_nothing_round": { "spec": { "src": { "by": "entities", "ids": ["sensor.t3", "sensor.t4"] }, "combine": "max", "round": 1 }, "state": "None" },
-  "median": { "spec": { "src": { "by": "entities", "ids": ["sensor.t1", "sensor.t2", "sensor.t5"] }, "combine": "median" }, "state": "22.5" },
-  "average_nothing": { "spec": { "src": { "by": "entities", "ids": ["sensor.t3", "sensor.t4"] }, "combine": "average" }, "state": "None" },
-  "average_nothing_above": { "spec": { "src": { "by": "entities", "ids": ["sensor.t3", "sensor.t4"] }, "combine": "average", "cmp": { "op": "gt", "value": 1 } }, "state": "False" },
-  "average_unavailable": { "spec": { "src": { "by": "entities", "ids": ["sensor.t1", "sensor.t3"] }, "combine": "average", "missing": "unavailable" }, "state": "20.46", "availability": "False" },
-  "value_round": { "spec": { "src": { "by": "entity", "id": "sensor.t1" }, "round": 1 }, "state": "20.5", "availability": "True" },
-  "value_missing": { "spec": { "src": { "by": "entity", "id": "sensor.t3" } }, "state": "None", "availability": "False" },
-  "value_missing_round": { "spec": { "src": { "by": "entity", "id": "sensor.t3" }, "round": 0 }, "state": "None", "availability": "False" },
-  "value_zero": { "spec": { "src": { "by": "entity", "id": "sensor.t3" }, "missing": "zero" }, "state": "0" },
-  "compare_value": { "spec": { "src": { "by": "entity", "id": "sensor.t2" }, "cmp": { "op": "gt", "value": 22 } }, "state": "True", "availability": "True" },
-  "compare_value_missing": { "spec": { "src": { "by": "entity", "id": "sensor.t3" }, "cmp": { "op": "le", "value": -5.5 } }, "state": "False", "availability": "False" },
-  "compare_value_zero": { "spec": { "src": { "by": "entity", "id": "sensor.t3" }, "missing": "zero", "cmp": { "op": "lt", "value": 1 } }, "state": "True" },
-  "compare_count": { "spec": { "src": { "by": "label", "id": "windows" }, "combine": "count", "state": ["on"], "cmp": { "op": "ge", "value": 2 } }, "state": "False" },
-  "compare_sum": { "spec": { "src": { "by": "group", "id": "group.temps" }, "combine": "sum", "cmp": { "op": "ne", "value": 0 } }, "state": "True" },
-  "domain_lights_on": { "spec": { "src": { "by": "domain", "domain": "light" }, "combine": "count", "state": ["on"] }, "state": "1" },
-  "group_sum": { "spec": { "src": { "by": "group", "id": "group.temps" }, "combine": "sum", "round": 2 }, "state": "42.96" },
-  "quote_in_label": { "spec": { "src": { "by": "label", "id": "it's \\ here" }, "combine": "count", "state": ["on"] }, "state": "0" }
+ "count_open_label": {
+  "spec": {
+   "src": {
+    "by": "label",
+    "id": "windows"
+   },
+   "combine": "count",
+   "state": [
+    "on"
+   ]
+  },
+  "state": "1"
+ },
+ "any_open_dc": {
+  "spec": {
+   "src": {
+    "by": "label",
+    "id": "windows"
+   },
+   "only": {
+    "domain": "binary_sensor",
+    "dc": "window"
+   },
+   "combine": "any",
+   "state": [
+    "on"
+   ]
+  },
+  "state": "True"
+ },
+ "all_closed": {
+  "spec": {
+   "src": {
+    "by": "label",
+    "id": "windows"
+   },
+   "combine": "all",
+   "state": [
+    "off"
+   ]
+  },
+  "state": "False"
+ },
+ "all_closed_two": {
+  "spec": {
+   "src": {
+    "by": "entities",
+    "ids": [
+     "binary_sensor.w2",
+     "binary_sensor.w3"
+    ]
+   },
+   "combine": "all",
+   "state": [
+    "off"
+   ]
+  },
+  "state": "True"
+ },
+ "all_closed_told": {
+  "spec": {
+   "src": {
+    "by": "entities",
+    "ids": [
+     "binary_sensor.w2",
+     "binary_sensor.w3"
+    ]
+   },
+   "combine": "all",
+   "state": [
+    "off"
+   ],
+   "missing": "unavailable"
+  },
+  "state": "True",
+  "availability": "True"
+ },
+ "none_open": {
+  "spec": {
+   "src": {
+    "by": "label",
+    "id": "windows"
+   },
+   "combine": "none",
+   "state": [
+    "on"
+   ]
+  },
+  "state": "False"
+ },
+ "names_open": {
+  "spec": {
+   "src": {
+    "by": "label",
+    "id": "windows"
+   },
+   "combine": "names",
+   "state": [
+    "on"
+   ]
+  },
+  "state": "Kitchen window"
+ },
+ "names_empty": {
+  "spec": {
+   "src": {
+    "by": "label",
+    "id": "windows"
+   },
+   "combine": "names",
+   "state": [
+    "open"
+   ],
+   "empty": "All closed"
+  },
+  "state": "All closed"
+ },
+ "names_sorted": {
+  "spec": {
+   "src": {
+    "by": "entities",
+    "ids": [
+     "binary_sensor.w1",
+     "binary_sensor.w2"
+    ]
+   },
+   "combine": "names",
+   "state": [
+    "on",
+    "off"
+   ]
+  },
+  "state": "Hall window, Kitchen window"
+ },
+ "names_door": {
+  "spec": {
+   "src": {
+    "by": "label",
+    "id": "windows"
+   },
+   "only": {
+    "dc": "door"
+   },
+   "combine": "names",
+   "state": [
+    "off"
+   ]
+  },
+  "state": "Back door"
+ },
+ "names_long": {
+  "spec": {
+   "src": {
+    "by": "label",
+    "id": "many"
+   },
+   "combine": "names",
+   "state": [
+    "on"
+   ]
+  },
+  "long": true
+ },
+ "average_area": {
+  "spec": {
+   "src": {
+    "by": "area",
+    "id": "hall"
+   },
+   "combine": "average",
+   "round": 1
+  },
+  "state": "21.5"
+ },
+ "sum_skip": {
+  "spec": {
+   "src": {
+    "by": "entities",
+    "ids": [
+     "sensor.t1",
+     "sensor.t2",
+     "sensor.t3"
+    ]
+   },
+   "combine": "sum",
+   "round": 2
+  },
+  "state": "42.96"
+ },
+ "sum_zero": {
+  "spec": {
+   "src": {
+    "by": "entities",
+    "ids": [
+     "sensor.t1",
+     "sensor.t2",
+     "sensor.t3"
+    ]
+   },
+   "combine": "sum",
+   "missing": "zero",
+   "round": 2
+  },
+  "state": "42.96"
+ },
+ "average_zero": {
+  "spec": {
+   "src": {
+    "by": "entities",
+    "ids": [
+     "sensor.t1",
+     "sensor.t2",
+     "sensor.t3"
+    ]
+   },
+   "combine": "average",
+   "missing": "zero",
+   "round": 2
+  },
+  "state": "14.32"
+ },
+ "max": {
+  "spec": {
+   "src": {
+    "by": "entities",
+    "ids": [
+     "sensor.t1",
+     "sensor.t2",
+     "sensor.t3"
+    ]
+   },
+   "combine": "max"
+  },
+  "state": "22.5"
+ },
+ "min": {
+  "spec": {
+   "src": {
+    "by": "entities",
+    "ids": [
+     "sensor.t1",
+     "sensor.t2",
+     "sensor.t3"
+    ]
+   },
+   "combine": "min"
+  },
+  "state": "20.46"
+ },
+ "min_nothing": {
+  "spec": {
+   "src": {
+    "by": "entities",
+    "ids": [
+     "sensor.t3",
+     "sensor.t4"
+    ]
+   },
+   "combine": "min"
+  },
+  "state": "None"
+ },
+ "max_nothing_round": {
+  "spec": {
+   "src": {
+    "by": "entities",
+    "ids": [
+     "sensor.t3",
+     "sensor.t4"
+    ]
+   },
+   "combine": "max",
+   "round": 1
+  },
+  "state": "None"
+ },
+ "median": {
+  "spec": {
+   "src": {
+    "by": "entities",
+    "ids": [
+     "sensor.t1",
+     "sensor.t2",
+     "sensor.t5"
+    ]
+   },
+   "combine": "median"
+  },
+  "state": "22.5"
+ },
+ "average_nothing": {
+  "spec": {
+   "src": {
+    "by": "entities",
+    "ids": [
+     "sensor.t3",
+     "sensor.t4"
+    ]
+   },
+   "combine": "average"
+  },
+  "state": "None"
+ },
+ "average_nothing_above": {
+  "spec": {
+   "src": {
+    "by": "entities",
+    "ids": [
+     "sensor.t3",
+     "sensor.t4"
+    ]
+   },
+   "combine": "average",
+   "cmp": {
+    "op": "gt",
+    "value": 1
+   }
+  },
+  "state": "False"
+ },
+ "average_unavailable": {
+  "spec": {
+   "src": {
+    "by": "entities",
+    "ids": [
+     "sensor.t1",
+     "sensor.t3"
+    ]
+   },
+   "combine": "average",
+   "missing": "unavailable"
+  },
+  "state": "20.46",
+  "availability": "False"
+ },
+ "value_round": {
+  "spec": {
+   "src": {
+    "by": "entity",
+    "id": "sensor.t1"
+   },
+   "round": 1
+  },
+  "state": "20.5",
+  "availability": "True"
+ },
+ "value_missing": {
+  "spec": {
+   "src": {
+    "by": "entity",
+    "id": "sensor.t3"
+   }
+  },
+  "state": "None",
+  "availability": "False"
+ },
+ "value_missing_round": {
+  "spec": {
+   "src": {
+    "by": "entity",
+    "id": "sensor.t3"
+   },
+   "round": 0
+  },
+  "state": "None",
+  "availability": "False"
+ },
+ "value_zero": {
+  "spec": {
+   "src": {
+    "by": "entity",
+    "id": "sensor.t3"
+   },
+   "missing": "zero"
+  },
+  "state": "0"
+ },
+ "compare_value": {
+  "spec": {
+   "src": {
+    "by": "entity",
+    "id": "sensor.t2"
+   },
+   "cmp": {
+    "op": "gt",
+    "value": 22
+   }
+  },
+  "state": "True",
+  "availability": "True"
+ },
+ "compare_value_missing": {
+  "spec": {
+   "src": {
+    "by": "entity",
+    "id": "sensor.t3"
+   },
+   "cmp": {
+    "op": "le",
+    "value": -5.5
+   }
+  },
+  "state": "False",
+  "availability": "False"
+ },
+ "compare_value_zero": {
+  "spec": {
+   "src": {
+    "by": "entity",
+    "id": "sensor.t3"
+   },
+   "missing": "zero",
+   "cmp": {
+    "op": "lt",
+    "value": 1
+   }
+  },
+  "state": "True"
+ },
+ "compare_count": {
+  "spec": {
+   "src": {
+    "by": "label",
+    "id": "windows"
+   },
+   "combine": "count",
+   "state": [
+    "on"
+   ],
+   "cmp": {
+    "op": "ge",
+    "value": 2
+   }
+  },
+  "state": "False"
+ },
+ "compare_sum": {
+  "spec": {
+   "src": {
+    "by": "group",
+    "id": "group.temps"
+   },
+   "combine": "sum",
+   "cmp": {
+    "op": "ne",
+    "value": 0
+   }
+  },
+  "state": "True"
+ },
+ "domain_lights_on": {
+  "spec": {
+   "src": {
+    "by": "domain",
+    "domain": "light"
+   },
+   "combine": "count",
+   "state": [
+    "on"
+   ]
+  },
+  "state": "1"
+ },
+ "group_sum": {
+  "spec": {
+   "src": {
+    "by": "group",
+    "id": "group.temps"
+   },
+   "combine": "sum",
+   "round": 2
+  },
+  "state": "42.96"
+ },
+ "quote_in_label": {
+  "spec": {
+   "src": {
+    "by": "label",
+    "id": "it's \\ here"
+   },
+   "combine": "count",
+   "state": [
+    "on"
+   ]
+  },
+  "state": "0"
+ },
+ "words_door": {
+  "spec": {
+   "src": {
+    "by": "entity",
+    "id": "binary_sensor.w1"
+   },
+   "combine": "words",
+   "words": [
+    [
+     "on",
+     "Open"
+    ],
+    [
+     "off",
+     "Closed"
+    ]
+   ]
+  },
+  "state": "Open"
+ },
+ "words_bands": {
+  "spec": {
+   "src": {
+    "by": "entity",
+    "id": "sensor.t1"
+   },
+   "combine": "words",
+   "bands": [
+    [
+     22,
+     "OK"
+    ],
+    [
+     20,
+     "Cold"
+    ]
+   ],
+   "top": "Warm"
+  },
+  "state": "OK"
+ },
+ "words_bands_missing": {
+  "spec": {
+   "src": {
+    "by": "entity",
+    "id": "sensor.t3"
+   },
+   "combine": "words",
+   "bands": [
+    [
+     20,
+     "Cold"
+    ]
+   ],
+   "top": "Warm",
+   "other": "No reading",
+   "missing": "unavailable"
+  },
+  "state": "No reading",
+  "availability": "False"
+ }
 }

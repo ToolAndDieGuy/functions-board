@@ -11,6 +11,8 @@
   list of names is cut to the 255 characters a state can hold. **Save helper** makes it through Home Assistant's own
   template helper setup, availability included, into the open function; **Copy YAML** gives it for
   `configuration.yaml`. On a phone the questions are one outline, with the value kept at the top.
+- **Put it into words:** one entity's state said your way (Open and Closed for on and off), or a number said by where
+  it falls (Low below 20, OK below 80, High above), with the text for anything else.
 - A yes or no can go **straight into an automation** instead of a helper: as a condition (it runs only while it's
   true) or a trigger (it starts when it becomes true), named, at the end of the automation's own, through Home
   Assistant's config API. Undo takes it out.

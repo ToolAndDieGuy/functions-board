@@ -7930,6 +7930,699 @@
    "t": "Template"
   }
  },
+ "block_words_bands": {
+  "ok": true,
+  "source": "{% set value = states('sensor.t1') | float(none) %}{{ 'Unknown' if value is none else 'Cold' if value < 20 else 'OK' if value < 22 else 'Warm' }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    51,
+    "stmt"
+   ],
+   [
+    51,
+    145,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "node": {
+      "args": [
+       {
+        "l": 1,
+        "s": [
+         43,
+         47
+        ],
+        "t": "Const",
+        "value": null
+       }
+      ],
+      "dyn_args": null,
+      "dyn_kwargs": null,
+      "kwargs": [],
+      "l": 1,
+      "name": "float",
+      "node": {
+       "args": [
+        {
+         "l": 1,
+         "s": [
+          22,
+          33
+         ],
+         "t": "Const",
+         "value": "sensor.t1"
+        }
+       ],
+       "dyn_args": null,
+       "dyn_kwargs": null,
+       "kwargs": [],
+       "l": 1,
+       "node": {
+        "ctx": "load",
+        "l": 1,
+        "name": "states",
+        "s": [
+         15,
+         21
+        ],
+        "t": "Name"
+       },
+       "s": [
+        15,
+        34
+       ],
+       "t": "Call"
+      },
+      "s": [
+       15,
+       48
+      ],
+      "t": "Filter"
+     },
+     "s": [
+      3,
+      48
+     ],
+     "t": "Assign",
+     "target": {
+      "ctx": "store",
+      "l": 1,
+      "name": "value",
+      "s": [
+       7,
+       12
+      ],
+      "t": "Name"
+     }
+    },
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "expr1": {
+        "l": 1,
+        "s": [
+         54,
+         63
+        ],
+        "t": "Const",
+        "value": "Unknown"
+       },
+       "expr2": {
+        "expr1": {
+         "l": 1,
+         "s": [
+          86,
+          92
+         ],
+         "t": "Const",
+         "value": "Cold"
+        },
+        "expr2": {
+         "expr1": {
+          "l": 1,
+          "s": [
+           112,
+           116
+          ],
+          "t": "Const",
+          "value": "OK"
+         },
+         "expr2": {
+          "l": 1,
+          "s": [
+           136,
+           142
+          ],
+          "t": "Const",
+          "value": "Warm"
+         },
+         "l": 1,
+         "s": [
+          112,
+          142
+         ],
+         "t": "CondExpr",
+         "test": {
+          "expr": {
+           "ctx": "load",
+           "l": 1,
+           "name": "value",
+           "s": [
+            120,
+            125
+           ],
+           "t": "Name"
+          },
+          "l": 1,
+          "ops": [
+           {
+            "expr": {
+             "l": 1,
+             "s": [
+              128,
+              130
+             ],
+             "t": "Const",
+             "value": 22
+            },
+            "l": null,
+            "op": "lt",
+            "t": "Operand"
+           }
+          ],
+          "s": [
+           120,
+           130
+          ],
+          "t": "Compare"
+         }
+        },
+        "l": 1,
+        "s": [
+         86,
+         142
+        ],
+        "t": "CondExpr",
+        "test": {
+         "expr": {
+          "ctx": "load",
+          "l": 1,
+          "name": "value",
+          "s": [
+           96,
+           101
+          ],
+          "t": "Name"
+         },
+         "l": 1,
+         "ops": [
+          {
+           "expr": {
+            "l": 1,
+            "s": [
+             104,
+             106
+            ],
+            "t": "Const",
+            "value": 20
+           },
+           "l": null,
+           "op": "lt",
+           "t": "Operand"
+          }
+         ],
+         "s": [
+          96,
+          106
+         ],
+         "t": "Compare"
+        }
+       },
+       "l": 1,
+       "s": [
+        54,
+        142
+       ],
+       "t": "CondExpr",
+       "test": {
+        "args": [],
+        "dyn_args": null,
+        "dyn_kwargs": null,
+        "kwargs": [],
+        "l": 1,
+        "name": "none",
+        "node": {
+         "ctx": "load",
+         "l": 1,
+         "name": "value",
+         "s": [
+          67,
+          72
+         ],
+         "t": "Name"
+        },
+        "s": [
+         67,
+         80
+        ],
+        "t": "Test"
+       }
+      }
+     ],
+     "s": [
+      54,
+      142
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    145
+   ],
+   "t": "Template"
+  }
+ },
+ "block_words_bands_missing": {
+  "ok": true,
+  "source": "{% set value = states('sensor.t3') | float(none) %}{{ 'No reading' if value is none else 'Cold' if value < 20 else 'Warm' }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    51,
+    "stmt"
+   ],
+   [
+    51,
+    124,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "node": {
+      "args": [
+       {
+        "l": 1,
+        "s": [
+         43,
+         47
+        ],
+        "t": "Const",
+        "value": null
+       }
+      ],
+      "dyn_args": null,
+      "dyn_kwargs": null,
+      "kwargs": [],
+      "l": 1,
+      "name": "float",
+      "node": {
+       "args": [
+        {
+         "l": 1,
+         "s": [
+          22,
+          33
+         ],
+         "t": "Const",
+         "value": "sensor.t3"
+        }
+       ],
+       "dyn_args": null,
+       "dyn_kwargs": null,
+       "kwargs": [],
+       "l": 1,
+       "node": {
+        "ctx": "load",
+        "l": 1,
+        "name": "states",
+        "s": [
+         15,
+         21
+        ],
+        "t": "Name"
+       },
+       "s": [
+        15,
+        34
+       ],
+       "t": "Call"
+      },
+      "s": [
+       15,
+       48
+      ],
+      "t": "Filter"
+     },
+     "s": [
+      3,
+      48
+     ],
+     "t": "Assign",
+     "target": {
+      "ctx": "store",
+      "l": 1,
+      "name": "value",
+      "s": [
+       7,
+       12
+      ],
+      "t": "Name"
+     }
+    },
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "expr1": {
+        "l": 1,
+        "s": [
+         54,
+         66
+        ],
+        "t": "Const",
+        "value": "No reading"
+       },
+       "expr2": {
+        "expr1": {
+         "l": 1,
+         "s": [
+          89,
+          95
+         ],
+         "t": "Const",
+         "value": "Cold"
+        },
+        "expr2": {
+         "l": 1,
+         "s": [
+          115,
+          121
+         ],
+         "t": "Const",
+         "value": "Warm"
+        },
+        "l": 1,
+        "s": [
+         89,
+         121
+        ],
+        "t": "CondExpr",
+        "test": {
+         "expr": {
+          "ctx": "load",
+          "l": 1,
+          "name": "value",
+          "s": [
+           99,
+           104
+          ],
+          "t": "Name"
+         },
+         "l": 1,
+         "ops": [
+          {
+           "expr": {
+            "l": 1,
+            "s": [
+             107,
+             109
+            ],
+            "t": "Const",
+            "value": 20
+           },
+           "l": null,
+           "op": "lt",
+           "t": "Operand"
+          }
+         ],
+         "s": [
+          99,
+          109
+         ],
+         "t": "Compare"
+        }
+       },
+       "l": 1,
+       "s": [
+        54,
+        121
+       ],
+       "t": "CondExpr",
+       "test": {
+        "args": [],
+        "dyn_args": null,
+        "dyn_kwargs": null,
+        "kwargs": [],
+        "l": 1,
+        "name": "none",
+        "node": {
+         "ctx": "load",
+         "l": 1,
+         "name": "value",
+         "s": [
+          70,
+          75
+         ],
+         "t": "Name"
+        },
+        "s": [
+         70,
+         83
+        ],
+        "t": "Test"
+       }
+      }
+     ],
+     "s": [
+      54,
+      121
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    124
+   ],
+   "t": "Template"
+  }
+ },
+ "block_words_bands_missing_avail": {
+  "ok": true,
+  "source": "{{ has_value('sensor.t3') }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    28,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "args": [
+        {
+         "l": 1,
+         "s": [
+          13,
+          24
+         ],
+         "t": "Const",
+         "value": "sensor.t3"
+        }
+       ],
+       "dyn_args": null,
+       "dyn_kwargs": null,
+       "kwargs": [],
+       "l": 1,
+       "node": {
+        "ctx": "load",
+        "l": 1,
+        "name": "has_value",
+        "s": [
+         3,
+         12
+        ],
+        "t": "Name"
+       },
+       "s": [
+        3,
+        25
+       ],
+       "t": "Call"
+      }
+     ],
+     "s": [
+      3,
+      25
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    28
+   ],
+   "t": "Template"
+  }
+ },
+ "block_words_door": {
+  "ok": true,
+  "source": "{{ {'on': 'Open', 'off': 'Closed'}.get(states('binary_sensor.w1'), 'Unknown') }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    80,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "args": [
+        {
+         "args": [
+          {
+           "l": 1,
+           "s": [
+            46,
+            64
+           ],
+           "t": "Const",
+           "value": "binary_sensor.w1"
+          }
+         ],
+         "dyn_args": null,
+         "dyn_kwargs": null,
+         "kwargs": [],
+         "l": 1,
+         "node": {
+          "ctx": "load",
+          "l": 1,
+          "name": "states",
+          "s": [
+           39,
+           45
+          ],
+          "t": "Name"
+         },
+         "s": [
+          39,
+          65
+         ],
+         "t": "Call"
+        },
+        {
+         "l": 1,
+         "s": [
+          67,
+          76
+         ],
+         "t": "Const",
+         "value": "Unknown"
+        }
+       ],
+       "dyn_args": null,
+       "dyn_kwargs": null,
+       "kwargs": [],
+       "l": 1,
+       "node": {
+        "attr": "get",
+        "ctx": "load",
+        "l": 1,
+        "node": {
+         "items": [
+          {
+           "key": {
+            "l": 1,
+            "s": [
+             4,
+             8
+            ],
+            "t": "Const",
+            "value": "on"
+           },
+           "l": 1,
+           "s": [
+            4,
+            16
+           ],
+           "t": "Pair",
+           "value": {
+            "l": 1,
+            "s": [
+             10,
+             16
+            ],
+            "t": "Const",
+            "value": "Open"
+           }
+          },
+          {
+           "key": {
+            "l": 1,
+            "s": [
+             18,
+             23
+            ],
+            "t": "Const",
+            "value": "off"
+           },
+           "l": 1,
+           "s": [
+            18,
+            33
+           ],
+           "t": "Pair",
+           "value": {
+            "l": 1,
+            "s": [
+             25,
+             33
+            ],
+            "t": "Const",
+            "value": "Closed"
+           }
+          }
+         ],
+         "l": 1,
+         "s": [
+          3,
+          34
+         ],
+         "t": "Dict"
+        },
+        "s": [
+         3,
+         38
+        ],
+        "t": "Getattr"
+       },
+       "s": [
+        3,
+        77
+       ],
+       "t": "Call"
+      }
+     ],
+     "s": [
+      3,
+      77
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    80
+   ],
+   "t": "Template"
+  }
+ },
  "compare_chain": {
   "ok": true,
   "source": "{{ 18 <= states('sensor.t') | float(0) < 25 and not is_state('input_boolean.away', 'on') }}",

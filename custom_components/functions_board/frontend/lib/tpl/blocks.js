@@ -13,6 +13,10 @@
 //   cmp:     { op: 'gt'|'ge'|'lt'|'le'|'eq'|'ne', value }   a number made yes or no
 //   missing: 'skip' | 'unavailable' | 'zero'      what to do with what can't be told (unavailable, unknown)
 //   empty:   text                                 names, when there are none
+//   words:   [[state, text], …]                   words: one entity's state said in words
+//   bands:   [[below, text], …]                   words: a number said in words, by where it falls (ascending)
+//   top:     text                                 words: above the last band
+//   other:   text                                 words: any other state, or a number that can't be told
 // }
 // tplCompile(spec) → { state, availability, type: 'number' | 'bool' | 'text', spec }
 //
@@ -24,7 +28,7 @@ const ID_RE = /^[a-z_]+\.[a-z0-9_]+$/;
 const KEY_RE = /^[a-z0-9_]+$/i;
 const DOMAIN_RE = /^[a-z_]+$/;
 const BY = new Set(['entities', 'entity', 'area', 'floor', 'label', 'device', 'integration', 'domain', 'group']);
-const COMBINE = new Set(['count', 'any', 'all', 'none', 'names', 'sum', 'average', 'median', 'min', 'max', 'value']);
+const COMBINE = new Set(['count', 'any', 'all', 'none', 'names', 'sum', 'average', 'median', 'min', 'max', 'value', 'words']);
 const NUMBERS = new Set(['sum', 'average', 'median', 'min', 'max', 'value']);
 const STATES = new Set(['count', 'any', 'all', 'none', 'names']);
 const OPS = { gt: '>', ge: '>=', lt: '<', le: '<=', eq: '==', ne: '!=' };
@@ -53,8 +57,8 @@ export function tplCleanSpec(raw) {
   else if (by === 'domain') src.domain = DOMAIN_RE.test(String(src0.domain || '')) ? String(src0.domain) : 'light';
   else src.id = String(src0.id == null ? '' : src0.id).slice(0, 120);
   let combine = COMBINE.has(s.combine) ? s.combine : 'count';
-  if (by === 'entity') combine = 'value';
-  else if (combine === 'value') combine = 'count';
+  if (by === 'entity') combine = combine === 'words' ? 'words' : 'value';
+  else if (combine === 'value' || combine === 'words') combine = 'count';
   const out = { src, combine };
   if (by !== 'entity') {
     const only = s.only && typeof s.only === 'object' ? s.only : {};
@@ -81,6 +85,20 @@ export function tplCleanSpec(raw) {
   if (!NUMBERS.has(combine) && missing === 'zero') missing = 'skip';
   out.missing = missing;
   if (combine === 'names' && typeof s.empty === 'string' && s.empty.trim()) out.empty = s.empty.trim().slice(0, 120);
+  if (combine === 'words') {
+    const txt = (x, d) => (typeof x === 'string' && x.trim() ? x.trim().slice(0, 120) : d);
+    const seen = new Set();
+    const bands = (Array.isArray(s.bands) ? s.bands : []).filter((b) => Array.isArray(b) && b[0] !== '' && b[0] !== null && Number.isFinite(+b[0]))
+      .map((b) => [+b[0], txt(b[1], String(+b[0]))]).sort((a, b) => a[0] - b[0]).filter((b) => !seen.has(b[0]) && seen.add(b[0])).slice(0, 10);
+    if (bands.length) { out.bands = bands; out.top = txt(s.top, 'High'); }
+    else {
+      const ws = new Set();
+      const words = (Array.isArray(s.words) ? s.words : []).filter((w) => Array.isArray(w) && String(w[0] == null ? '' : w[0]).trim())
+        .map((w) => [String(w[0]).trim().slice(0, 60), txt(w[1], String(w[0]).trim())]).filter((w) => !ws.has(w[0]) && ws.add(w[0])).slice(0, 20);
+      out.words = words.length ? words : [['on', 'On'], ['off', 'Off']];
+    }
+    out.other = txt(s.other, 'Unknown');
+  }
   return out;
 }
 
@@ -124,6 +142,17 @@ export function tplCompile(raw) {
       break;
     }
     case 'value': state = `states(${q(s.src.id)}) | float(${zero ? '0' : 'none'})`; type = 'number'; break;
+    case 'words': {
+      // a state: Home Assistant's dict lookup; a number: which band it falls in, said as text
+      type = 'text';
+      if (s.words) state = `{${s.words.map(([k, v]) => `${q(k)}: ${q(v)}`).join(', ')}}.get(states(${q(s.src.id)}), ${q(s.other)})`;
+      else {
+        const chain = s.bands.map(([lim, t]) => `${q(t)} if ${VAR} < ${num(lim)} else `).join('');
+        const availability = s.missing === 'unavailable' ? `{{ has_value(${q(s.src.id)}) }}` : null;
+        return { state: `{% set ${VAR} = states(${q(s.src.id)}) | float(none) %}{{ ${q(s.other)} if ${VAR} is none else ${chain}${q(s.top)} }}`, availability, type, spec: s };
+      }
+      break;
+    }
     default: {
       // a number from every member; those that aren't one are left out (or count as 0)
       const vals = zero ? `${set} | map(attribute='state') | map('float', 0)` : `${set} | map(attribute='state') | map('float', none) | reject('none')`;
@@ -298,6 +327,8 @@ function readState(parsed) {
   const b = bodyOf(parsed);
   if (!b) return null;
   if (b.set) {
+    const bands = readBands(b);
+    if (bands) return bands;
     // {% set value = <number> %}{{ value is not none and value > 1 }}
     const e = b.expr;
     if (b.set !== VAR || e.t !== 'And' || !e.left || e.left.t !== 'Not' || !e.left.node || e.left.node.t !== 'Test') return null;
@@ -310,6 +341,8 @@ function readState(parsed) {
     return { ...s, cmp: { op: c.op, value: c.value } };
   }
   const e = b.expr;
+  const words = readWords(e);
+  if (words) return words;
   // names, and the text for none
   let namesExpr = e;
   let empty;
@@ -359,6 +392,42 @@ function readState(parsed) {
   return readNumber(e);
 }
 
+// {'on': 'Open', …}.get(states('x'), 'Unknown')
+function readWords(e) {
+  if (!e || e.t !== 'Call' || !e.node || e.node.t !== 'Getattr' || e.node.attr !== 'get' || !e.node.node || e.node.node.t !== 'Dict') return null;
+  if ((e.args || []).length !== 2 || (e.kwargs || []).length || e.dyn_args || e.dyn_kwargs) return null;
+  const st = globalCall(e.args[0]), other = lit(e.args[1]);
+  if (!st || st.name !== 'states' || st.args.length !== 1 || typeof st.args[0] !== 'string' || Object.keys(st.kw).length || typeof other !== 'string') return null;
+  const words = [];
+  for (const p of e.node.node.items || []) {
+    const k = lit(p.key), v = lit(p.value);
+    if (typeof k !== 'string' || typeof v !== 'string') return null;
+    words.push([k, v]);
+  }
+  return { src: { by: 'entity', id: st.args[0] }, combine: 'words', missing: 'skip', words, other };
+}
+// {% set value = states('x') | float(none) %}{{ 'Unknown' if value is none else 'Low' if value < 20 else 'High' }}
+function readBands(b) {
+  if (b.set !== VAR) return null;
+  const ch = chainOf(b.value), st = ch && globalCall(ch.base);
+  if (!st || st.name !== 'states' || st.args.length !== 1 || typeof st.args[0] !== 'string' || ch.fs.length !== 1 || !isF(ch.fs[0], 'float', [null])) return null;
+  let e = b.expr;
+  if (!e || e.t !== 'CondExpr' || !e.test || e.test.t !== 'Test' || e.test.name !== 'none' || !e.test.node || e.test.node.name !== VAR || (e.test.args || []).length) return null;
+  const other = lit(e.expr1);
+  if (typeof other !== 'string') return null;
+  e = e.expr2;
+  const bands = [];
+  while (e && e.t === 'CondExpr') {
+    const c = cmpOf(e.test), t = lit(e.expr1);
+    if (!c || c.op !== 'lt' || !c.expr || c.expr.t !== 'Name' || c.expr.name !== VAR || typeof t !== 'string') return null;
+    bands.push([c.value, t]);
+    e = e.expr2;
+  }
+  const top = lit(e);
+  if (!bands.length || typeof top !== 'string') return null;
+  return { src: { by: 'entity', id: st.args[0] }, combine: 'words', missing: 'skip', bands, top, other };
+}
+
 // the spec a template was made from (its state, and its availability or null), or null when the blocks don't make it:
 // the spec compiles to the same template, so editing it in the blocks changes only what the person changes
 export function tplDecompile(stateParsed, availParsed) {
@@ -372,6 +441,7 @@ export function tplDecompile(stateParsed, availParsed) {
     if (s.missing === 'zero') return null;
     s.missing = 'unavailable';
   } else if (s.missing === 'unavailable' && (s.combine === 'value' || s.combine === 'all')) return null;
+  if (s.combine === 'words' && s.missing === 'unavailable' && !availParsed) return null;
   const clean = tplCleanSpec(s);
   return canon(clean) === canon(s) ? clean : null;
 }
@@ -402,6 +472,7 @@ export function tplSetOf(raw, narrowed = true) {
 export function tplGoalOf(raw) {
   const s = tplCleanSpec(raw);
   if (s.combine === 'names') return 'names';
+  if (s.combine === 'words') return 'words';
   if (['any', 'all', 'none'].includes(s.combine)) return 'yesno';
   if (s.combine === 'count') return 'count';
   if (s.cmp) return 'above';
