@@ -26,6 +26,10 @@
 //   from, to, days                               window: between two times of day, on those weekdays (0 = Monday)
 //   op:      'and' | 'or'                         logic: src { by: 'conds', conds: [[entity, state], …] }
 //   (message: src { by: 'message', parts: [{ text } | { id, attr }] })
+//   sun:     { event, offset }                    the next sunrise, sunset… moved by minutes: a time (timestamp)
+//   remember: src entity, to (a state, or any change), keep 'time' | 'value' (of: another entity): a helper that
+//            keeps what it saw when that happened. Home Assistant makes that only from YAML (a trigger-based
+//            template): the compile gives the trigger too, and yaml: true.
 // More goals: since (how long it's been in a state), until (a date's countdown), window (a time of day), text (a state
 // or attribute as it is), diff (one sensor less another), logic (several states at once), message (a sentence).
 // tplCompile(spec) → { state, availability, type: 'number' | 'bool' | 'text', spec }
@@ -37,10 +41,11 @@
 const ID_RE = /^[a-z_]+\.[a-z0-9_]+$/;
 const KEY_RE = /^[a-z0-9_]+$/i;
 const DOMAIN_RE = /^[a-z_]+$/;
-const BY = new Set(['entities', 'entity', 'area', 'floor', 'label', 'device', 'integration', 'domain', 'group', 'clock', 'conds', 'message']);
-const COMBINE = new Set(['count', 'any', 'all', 'none', 'names', 'sum', 'average', 'median', 'min', 'max', 'value', 'words', 'since', 'until', 'window', 'text', 'diff', 'logic', 'message']);
+const BY = new Set(['entities', 'entity', 'area', 'floor', 'label', 'device', 'integration', 'domain', 'group', 'clock', 'conds', 'message', 'sun']);
+const COMBINE = new Set(['count', 'any', 'all', 'none', 'names', 'sum', 'average', 'median', 'min', 'max', 'value', 'words', 'since', 'until', 'window', 'text', 'diff', 'logic', 'message', 'sun', 'remember']);
 // what each source can be made into, the first being what it starts as
-const FOR_SRC = { entity: ['value', 'words', 'since', 'until', 'text'], clock: ['window'], conds: ['logic'], message: ['message'] };
+const FOR_SRC = { entity: ['value', 'words', 'since', 'until', 'text', 'remember'], clock: ['window'], conds: ['logic'], message: ['message'], sun: ['sun'] };
+const SUN_EVENTS = ['next_rising', 'next_setting', 'next_dawn', 'next_dusk', 'next_noon', 'next_midnight'];
 const ATTR_RE = /^[A-Za-z0-9_]+$/;
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 const UNIT_S = { min: 60, h: 3600, d: 86400 };
@@ -124,6 +129,17 @@ export function tplCleanSpec(raw) {
     if (days.length && days.length < 7) out.days = days;
   }
   if (combine === 'logic') out.op = s.op === 'or' ? 'or' : 'and';
+  if (combine === 'sun') {
+    out.event = SUN_EVENTS.includes(s.event) ? s.event : 'next_setting';
+    const off = Math.round(+s.offset);
+    if (Number.isFinite(off) && off && Math.abs(off) <= 720) out.offset = off;
+  }
+  if (combine === 'remember') {
+    const to = String(s.to == null ? '' : s.to).trim().slice(0, 60);
+    if (to) out.to = to;
+    out.keep = s.keep === 'value' && ID_RE.test(String(s.of || '')) ? 'value' : 'time';
+    if (out.keep === 'value') out.of = String(s.of);
+  }
   if ((NUMBERS.has(combine) || combine === 'count') && !out.scale && s.cmp && OPS[s.cmp.op] && s.cmp.value !== null && s.cmp.value !== '' && Number.isFinite(+s.cmp.value)) {
     out.cmp = { op: s.cmp.op, value: +s.cmp.value };
     // a count over 0 is "any", a count of 0 is "none": one spec for one template
@@ -133,7 +149,7 @@ export function tplCleanSpec(raw) {
     }
   }
   let missing = MISSING.includes(s.missing) ? s.missing : (combine === 'value' ? 'unavailable' : 'skip');
-  if (['window', 'logic', 'message'].includes(combine)) missing = 'skip';
+  if (['window', 'logic', 'message', 'sun', 'remember'].includes(combine)) missing = 'skip';
   if (['since', 'until', 'text', 'diff'].includes(combine) && missing === 'zero') missing = 'skip';
   if (combine === 'value' && missing === 'skip') missing = 'unavailable';
   if (!NUMBERS.has(combine) && missing === 'zero') missing = 'skip';
@@ -211,7 +227,7 @@ export function tplCompile(raw) {
       }
       break;
     }
-    case 'since': case 'until': case 'window': case 'text': case 'diff': case 'logic': case 'message': return compileMore(s);
+    case 'since': case 'until': case 'window': case 'text': case 'diff': case 'logic': case 'message': case 'sun': case 'remember': return compileMore(s);
     default: {
       // a number from every member; those that aren't one are left out (or count as 0)
       const vals = zero ? `${set} | map(attribute='state') | map('float', 0)` : `${set} | map(attribute='state') | map('float', none) | reject('none')`;
@@ -297,6 +313,17 @@ function compileMore(s) {
     case 'logic': {
       const parts = s.src.conds.map(([id, st]) => `is_state(${q(id)}, ${q(st)})`);
       return { state: `{{ ${parts.length ? parts.join(` ${s.op} `) : 'false'} }}`, availability: null, type: 'bool', spec: s };
+    }
+    case 'sun': {
+      // a time, as Home Assistant's timestamp sensors give it (ISO, in its own time zone)
+      const at = s.offset ? `((${VAR} | as_local) + timedelta(minutes=${s.offset}))` : `(${VAR} | as_local)`;
+      return { state: `{% set ${VAR} = as_datetime(state_attr('sun.sun', ${q(s.event)}), none) %}{{ ${at}.isoformat() if ${VAR} is not none else none }}`, availability: null, type: 'timestamp', spec: s };
+    }
+    case 'remember': {
+      // a trigger-based template: the state is worked out only when the trigger fires
+      const trigger = Object.assign({ trigger: 'state', entity_id: s.src.id }, s.to ? { to: s.to } : {});
+      const state = s.keep === 'value' ? `{{ states(${q(s.of)}) }}` : '{{ now().isoformat() }}';
+      return { state, availability: null, type: s.keep === 'value' ? 'text' : 'timestamp', trigger, yaml: true, spec: s };
     }
     case 'message': {
       const parts = s.src.parts.map((p) => (p.text !== undefined ? q(p.text) : entBase(p)));
@@ -647,6 +674,12 @@ function moreCandidates(parsed) {
       pushAll({ src: entOf(a.node.args[0]), combine: 'until' }, [['dir', ['until', 'since']], ['unit', ['d', 'h', 'min']], ['round', ROUNDS], ['missing', ['skip', 'unavailable']]]);
     }
   });
+  // a sun time
+  const sunAttr = nodes.map(entOf).find((e) => e && e.id === 'sun.sun' && e.attr);
+  if (sunAttr) {
+    const off = [0, ...allNums.filter((v) => Number.isInteger(v))];
+    off.forEach((offset) => out.push({ src: { by: 'sun' }, combine: 'sun', event: sunAttr.attr, offset }));
+  }
   // one less another
   const two = nodes.filter((n) => n.t === 'Assign' && n.target && (n.target.name === 'a' || n.target.name === 'b')).map((n) => chainOf(n.node)).map((ch) => ch && entOf(ch.base)).filter(Boolean);
   if (two.length === 2) pushAll({ src: { by: 'entities', ids: two.map((x) => x.id) }, combine: 'diff' }, [['round', ROUNDS], ['missing', ['skip', 'unavailable']]]);
@@ -695,7 +728,7 @@ export function tplGoalOf(raw) {
   const s = tplCleanSpec(raw);
   if (s.combine === 'names') return 'names';
   if (s.combine === 'words' || s.combine === 'text') return 'words';
-  if (['since', 'until', 'window', 'logic', 'message'].includes(s.combine)) return s.combine;
+  if (['since', 'until', 'window', 'logic', 'message', 'sun', 'remember'].includes(s.combine)) return s.combine;
   if (s.combine === 'diff') return 'number';
   if (['any', 'all', 'none'].includes(s.combine)) return 'yesno';
   if (s.combine === 'count') return 'count';

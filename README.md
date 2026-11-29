@@ -21,9 +21,14 @@ change without touching your home, and keeps versions you can go back to.
 - **Keep it working.** Save a sandbox run as a check: it's replayed after every change to the function, and turns
   red if it stops passing. Save versions of a function, open one beside what's there now, and make an old one
   active again.
-- **Build from recipes.** Template Studio writes template helpers from what you want them to say, no Jinja
-  needed, and explains the ones you have. The notification builder writes an ordinary Home Assistant script: who
-  gets it, how urgent it is, quiet hours, and buttons that do things.
+- **Templates without Jinja.** Template Studio starts from what you want to know (how many windows are open,
+  the average temperature, how long the door has been open, days until bin day, a sentence with values in it) and
+  writes the template as Home Assistant's own idioms, with Home Assistant showing what it gives in your home as you
+  build it. It saves a template helper (a sensor, or a switch, light, lock, cover, fan or number you control), puts
+  the template straight into an automation, or writes the YAML for what only YAML can make. **Explain** walks through
+  any template you have, step by step, with each step's value now and fixes for the usual traps.
+- **Build from recipes.** The notification builder writes an ordinary Home Assistant script: who gets it, how urgent
+  it is, quiet hours, and buttons that do things. Two automation recipes cover a door left open and a motion light.
 
 There's more (a debugger with what caused each step, live checks on the arrows, tests, drawing an arrow to add a
 trigger or an action): [the guide](docs/guide.md) has all of it.
@@ -130,7 +135,7 @@ asks Home Assistant to render templates. It never calls a service, fires an even
 
 ## Feedback
 
-This is an early release (v0.16.2), and what would help most is hearing how it does in a real home:
+This is an early release (v0.17.0), and what would help most is hearing how it does in a real home:
 
 - What did **Import** get right or wrong about your setup?
 - Did the board show something you didn't know about your own automations (a problem, a loop, a reason one didn't

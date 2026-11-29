@@ -76,6 +76,10 @@ def _home(hass: HomeAssistant, kind: str) -> None:
     add("sensor.when", later.isoformat(), {"device_class": "timestamp"})
     add("calendar.bins", "off", {"start_time": (dt_util.now() + timedelta(hours=5)).strftime("%Y-%m-%d %H:%M:%S")})
     hass.states.async_set("group.temps", "unknown", {"entity_id": ["sensor.t1", "sensor.t2"]})
+    soon = dt_util.utcnow()
+    hass.states.async_set("sun.sun", "above_horizon" if kind == "some" else "unavailable", {
+        "next_rising": (soon + timedelta(hours=14)).isoformat(), "next_setting": (soon + timedelta(hours=3)).isoformat(),
+    } if kind == "some" else {})
 
 
 def _render(hass: HomeAssistant, text: str, parse: bool):
@@ -93,7 +97,9 @@ async def test_every_block_renders_in_any_home(hass: HomeAssistant, compiled: di
         value = _render(hass, made["state"], True)
         text = _render(hass, made["state"], False)
         kind_of = made["type"]
-        if kind_of == "bool":
+        if kind_of == "timestamp":
+            assert value is None or dt_util.parse_datetime(str(value)) is not None, (key, value)
+        elif kind_of == "bool":
             assert isinstance(value, bool), (key, value)
         elif kind_of == "number":
             assert value is None or (isinstance(value, (int, float)) and not isinstance(value, bool)), (key, value)
@@ -105,6 +111,8 @@ async def test_every_block_renders_in_any_home(hass: HomeAssistant, compiled: di
             continue
         if "state" in want:
             assert text == want["state"], (key, text, made["state"])
+        if want.get("timestamp"):
+            assert dt_util.parse_datetime(str(value)) is not None, (key, value)
         if want.get("number"):
             assert isinstance(value, (int, float)) and not isinstance(value, bool), (key, value)
         if "availability" in want:
@@ -125,3 +133,7 @@ async def test_a_countdown_counts_and_how_long_reads_the_clock(hass: HomeAssista
     assert _render(hass, compiled["since_on"]["state"], True) == 0  # it just turned on
     info = template.Template(compiled["since_on"]["state"], hass).async_render_to_info()
     assert info.has_time, "how long it's been updates with the clock"
+    # half an hour before the next sunset: in Home Assistant's own time zone
+    at = dt_util.parse_datetime(_render(hass, compiled["sun_setting_before"]["state"], False))
+    want = dt_util.as_local(dt_util.utcnow() + timedelta(hours=3) - timedelta(minutes=30))
+    assert abs((at - want).total_seconds()) < 5 and at.utcoffset() == want.utcoffset(), (at, want)

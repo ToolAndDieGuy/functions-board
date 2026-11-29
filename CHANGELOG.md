@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.17.0 (2026-11-29)
 
 - **Template Studio, rebuilt goals first** (Recipes → Template Studio, or a goal in the Recipes gallery). Say what you
   want to know, then answer a few questions in your own terms. The goals:
@@ -16,6 +16,8 @@
   - a time of day, on chosen weekdays (overnight windows too)
   - several things at once (all of them, or any)
   - a sentence with values in it
+  - around sunrise or sunset: the time of the next one, moved by minutes, for a time trigger
+  - remember when it happens: the time something last changed (to a state), or another value as it was then
 - **What it reads:** a label, an area, a floor, all of a kind, a group, or picked entities, narrowed by kind or device
   class; and what to do when one can't be told: leave it out, make the helper unavailable, or count it as 0.
 - **Home Assistant answers as you build:** its own preview of the helper it would make, the value in your home now,
@@ -24,7 +26,12 @@
   is a number; a list of names is cut to the 255 characters a state can hold; a date with no time zone is read in
   Home Assistant's own.
 - **Save helper** makes it through Home Assistant's own template helper setup, availability included, into the open
-  function; **Copy YAML** gives it for `configuration.yaml`. On a phone the questions are one outline, with the value
+  function; **Copy YAML** gives it for `configuration.yaml`. A yes or no can be a switch, light, fan, lock or cover
+  you control, and a number a number you set: say what turning it on, locking it, opening it or setting it does
+  (an entity and its action), and Home Assistant's own template helper does it. Reopened, it keeps its actions.
+- **What only YAML can make** (remembering what happened is a trigger-based template): the studio writes the YAML
+  with an id to find it by; paste it, press **Reload and find it**, and Home Assistant reloads its templates and the
+  studio adds the new helper to the function. On a phone the questions are one outline, with the value
   kept at the top.
 - **Straight into an automation** instead of a helper, through Home Assistant's config API: a yes or no as a
   condition, a trigger, or a wait before its actions; anything as a variable its actions read, or in place of a

@@ -725,6 +725,7 @@ button:focus-visible,.chip:focus-visible,.mi:focus-visible{outline:2px solid var
 .twdlg .twnum-in{width:110px}
 .twdlg .twpair input:not(.twnum-in){flex:1;min-width:90px}
 .twdlg .twprev{font-size:13px}
+.twdlg .twyamlsteps{margin:4px 0;padding-left:20px;font-size:13px}
 .twdlg .twtag{font-size:12px;color:var(--secondary-text-color);min-width:42px}
 .twdlg .twchoices{display:flex;flex-direction:column;gap:6px}
 .twdlg .twchoice{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:8px 10px;border:1px solid var(--divider-color);border-radius:10px;background:var(--card-background-color);color:var(--primary-text-color);cursor:pointer;font:inherit}

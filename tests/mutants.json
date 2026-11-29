@@ -3020,5 +3020,29 @@
   "replace": "      if (f && false) await this._api('DELETE', `config/config_entries/${f.options ? 'options/' : ''}flow/${encodeURIComponent(f.id)}`",
   "suite": "board-regress",
   "expect": "the preview's template helper flow is given up"
+ },
+ {
+  "name": "helper: a switch's state in the form's state field, which its form hasn't",
+  "file": "custom_components/functions_board/frontend/lib/tpl/helper.js",
+  "find": "  switch: { types: ['bool'], form: 'value_template', yaml: 'state',",
+  "replace": "  switch: { types: ['bool'], form: 'state', yaml: 'state',",
+  "suite": "tpl",
+  "expect": "a switch: its state is the form's value_template"
+ },
+ {
+  "name": "helper: YAML without the unique_id the studio finds it by",
+  "file": "custom_components/functions_board/frontend/lib/tpl/helper.js",
+  "find": "Object.assign({ name }, o.uid ? { unique_id: o.uid } : {}, fields,",
+  "replace": "Object.assign({ name }, fields,",
+  "suite": "tpl",
+  "expect": "a switch: its state is the form's value_template"
+ },
+ {
+  "name": "helper: a number's set_value without the value it's given",
+  "file": "custom_components/functions_board/frontend/lib/tpl/helper.js",
+  "find": "  if (forValue) a.data = { value: '{{ value }}' };",
+  "replace": "  if (forValue) a.data = {};",
+  "suite": "tpl",
+  "expect": "a number you can set"
  }
 ]

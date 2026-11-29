@@ -131,7 +131,8 @@ const { tplCompile, tplCleanSpec, tplDecompile } = lib;
     one.combine === 'value' && one.missing === 'unavailable' && JSON.stringify(dom.only) === '{"dc":"outlet"}', [one, dom]);
 }
 {
-  const back = Object.entries(PRESETS).map(([k, p]) => {
+  // (a trigger-based helper is YAML: it isn't read back from a helper's templates)
+  const back = Object.entries(PRESETS).filter(([, p]) => !p.yaml).map(([k, p]) => {
     const got = tplDecompile(PARSED['block_' + k], PARSED['block_' + k + '_avail'] || null);
     return [k, JSON.stringify(got) === JSON.stringify(tplCompile(p.spec).spec), got];
   }).filter((x) => !x[1]);
@@ -174,4 +175,26 @@ const { tplCompile, tplCleanSpec, tplDecompile } = lib;
   let threw = 0;
   for (const w of [{ as: 'variable', name: 'Bad name' }, { as: 'replace', path: ['actions', 5, 'x'] }, { as: 'replace', path: ['alias'] }]) { try { tplPut(cfg, w, t); } catch (e) { threw++; } }
   check('0.17.0 ... and refuses a bad variable name, a place that\'s gone, and a place that has no template', threw === 3);
+}
+
+// ---- the helper a template is saved as (tplHelper): its form for Home Assistant's flow, and the same as YAML
+{
+  const { tplHelper, tplAction, tplActionRead, tplKindsFor } = lib;
+  const yes = tplCompile({ src: { by: 'entity', id: 'input_boolean.filter_due' }, combine: 'logic' });
+  const made = tplCompile({ src: { by: 'conds', conds: [['input_boolean.filter_due', 'on']] }, combine: 'logic' });
+  const on = tplAction('input_boolean.filter_due', 'turn_on'), off = tplAction('input_boolean.filter_due', 'turn_off');
+  const sw = tplHelper(made, { kind: 'switch', name: 'Filter', acts: { turn_on: on, turn_off: off }, uid: 'fb_1' });
+  check('0.17.0 a switch: its state is the form\'s value_template and YAML\'s state, its actions Home Assistant\'s own lists',
+    sw.domain === 'switch' && sw.flow.value_template === made.state && sw.flow.turn_on[0].action === 'input_boolean.turn_on' && !sw.missing.length
+    && /- switch:\n {6}- name: Filter\n {8}unique_id: fb_1\n {8}state: "\{\{ is_state\('input_boolean\.filter_due', 'on'\) \}\}"\n {8}turn_on:\n {10}- action: input_boolean\.turn_on\n {12}target:\n {14}entity_id: input_boolean\.filter_due/.test(sw.yaml), sw.yaml);
+  check('0.17.0 ... a switch with no actions says what it lacks; a yes or no can be any of six kinds, a number two', tplHelper(made, { kind: 'switch' }).missing.length === 2
+    && tplKindsFor('bool').length === 6 && JSON.stringify(tplKindsFor('number')) === '["sensor","number"]' && !!yes);
+  const n = tplHelper(tplCompile({ src: { by: 'entity', id: 'counter.c' } }), { kind: 'number', min: 0, max: 30, step: 1, acts: { set_value: tplAction('counter.c', 'set_value', true) } });
+  check('0.17.0 ... a number you can set: its range, and set_value passes the value it\'s given',
+    n.flow.min === 0 && n.flow.max === 30 && n.flow.set_value[0].data.value === '{{ value }}' && /set_value:\n {10}- action: counter\.set_value/.test(n.yaml), n.yaml);
+  const rem = tplHelper(tplCompile({ src: { by: 'entity', id: 'binary_sensor.door' }, combine: 'remember', to: 'on' }), { name: 'Door last opened', uid: 'fb_2' });
+  check('0.17.0 ... remembering is a trigger-based template, as YAML: its trigger, then a timestamp sensor',
+    /^template:\n {2}- triggers:\n {6}- trigger: state\n {8}entity_id: binary_sensor\.door\n {8}to: "on"\n {4}sensor:\n {6}- name: "Door last opened"\n {8}unique_id: fb_2\n {8}device_class: timestamp\n {8}state: "\{\{ now\(\)\.isoformat\(\) \}\}"/.test(rem.yaml), rem.yaml);
+  check('0.17.0 ... an action list reads back as its entity and service when it is one step, else it\'s kept as it is',
+    JSON.stringify(tplActionRead(on)) === '{"id":"input_boolean.filter_due","service":"turn_on"}' && tplActionRead([on[0], off[0]]) === null && tplActionRead([{ action: 'light.turn_on', target: { entity_id: 'light.x' }, data: { brightness: 3 } }]) === null);
 }

@@ -1,4 +1,4 @@
-import { P, T, esc, slugify, tplCleanSpec, tplCompile, tplDecompile, tplFields, tplGoalOf, tplPut, tplSetOf } from '../lib/index.js';
+import { P, T, TPL_KINDS, esc, slugify, tplAction, tplActionRead, tplCleanSpec, tplCompile, tplDecompile, tplFields, tplGoalOf, tplHelper, tplKindsFor, tplPut, tplSetOf } from '../lib/index.js';
 
 // what the person wants the template for, first; each goal starts from a spec the blocks compile
 const GOALS = [
@@ -14,7 +14,10 @@ const GOALS = [
   { id: 'window', icon: 'mdi:clock-time-four-outline', spec: { src: { by: 'clock' }, combine: 'window', from: '22:00', to: '06:00' } },
   { id: 'logic', icon: 'mdi:set-center', spec: { src: { by: 'conds', conds: [] }, combine: 'logic' } },
   { id: 'message', icon: 'mdi:text-box-edit-outline', spec: { src: { by: 'message', parts: [] }, combine: 'message' } },
+  { id: 'sun', icon: 'mdi:weather-sunset', spec: { src: { by: 'sun' }, combine: 'sun', event: 'next_setting' } },
+  { id: 'remember', icon: 'mdi:history', spec: { src: { by: 'entity', id: '' }, combine: 'remember' } },
 ];
+const SUN_EVENTS = ['next_rising', 'next_setting', 'next_dawn', 'next_dusk', 'next_noon'];
 const WEEK = [0, 1, 2, 3, 4, 5, 6];
 const SKIP_ATTRS = new Set(['friendly_name', 'icon', 'entity_picture', 'supported_features', 'device_class', 'unit_of_measurement', 'state_class', 'attribution', 'restored', 'editable', 'id', 'entity_id', 'assumed_state']);
 const pretty = (st) => { const x = String(st).replace(/_/g, ' '); return x.charAt(0).toUpperCase() + x.slice(1); };
@@ -23,7 +26,7 @@ const NUM_COMBINE = ['average', 'sum', 'median', 'min', 'max'];
 const OP_LIST = ['gt', 'ge', 'lt', 'le', 'eq', 'ne'];
 const DC_BINARY = ['', 'window', 'door', 'opening', 'garage_door', 'motion', 'occupancy', 'presence', 'moisture', 'smoke', 'gas', 'safety', 'problem', 'power', 'plug', 'light', 'lock', 'connectivity', 'battery', 'heat', 'cold', 'running', 'update'];
 const DC_SENSOR = ['', 'temperature', 'humidity', 'power', 'energy', 'illuminance', 'battery', 'pressure', 'voltage', 'current', 'carbon_dioxide', 'pm25', 'moisture', 'distance', 'duration', 'speed', 'volume', 'water', 'gas', 'monetary'];
-const COMMON_STATES = { binary_sensor: ['on', 'off'], cover: ['open', 'closed', 'opening', 'closing'], lock: ['locked', 'unlocked'], person: ['home', 'not_home'], device_tracker: ['home', 'not_home'], light: ['on', 'off'], switch: ['on', 'off'], fan: ['on', 'off'], media_player: ['playing', 'paused', 'idle', 'off'], climate: ['heat', 'cool', 'off'] };
+const COMMON_STATES = { binary_sensor: ['on', 'off'], input_boolean: ['on', 'off'], automation: ['on', 'off'], alarm_control_panel: ['disarmed', 'armed_home', 'armed_away', 'triggered'], vacuum: ['cleaning', 'docked', 'returning'], sun: ['above_horizon', 'below_horizon'], cover: ['open', 'closed', 'opening', 'closing'], lock: ['locked', 'unlocked'], person: ['home', 'not_home'], device_tracker: ['home', 'not_home'], light: ['on', 'off'], switch: ['on', 'off'], fan: ['on', 'off'], media_player: ['playing', 'paused', 'idle', 'off'], climate: ['heat', 'cool', 'off'] };
 const isNum = (v) => v !== '' && v != null && Number.isFinite(+v);
 // the words for each choice (keys written out, for the static check)
 const goalWords = (id) => ({
@@ -32,7 +35,17 @@ const goalWords = (id) => ({
   words: [T('tw_goal_words'), T('tw_goal_words_d')],
   since: [T('tw_goal_since'), T('tw_goal_since_d')], until: [T('tw_goal_until'), T('tw_goal_until_d')],
   window: [T('tw_goal_window'), T('tw_goal_window_d')], logic: [T('tw_goal_logic'), T('tw_goal_logic_d')], message: [T('tw_goal_message'), T('tw_goal_message_d')],
+  sun: [T('tw_goal_sun'), T('tw_goal_sun_d')], remember: [T('tw_goal_remember'), T('tw_goal_remember_d')],
 }[id]);
+const sunWords = (e) => ({ next_rising: T('tw_sun_rising'), next_setting: T('tw_sun_setting'), next_dawn: T('tw_sun_dawn'), next_dusk: T('tw_sun_dusk'), next_noon: T('tw_sun_noon') }[e]);
+const kindWords = (k) => ({
+  binary_sensor: [T('tw_k_binary'), T('tw_k_binary_d')], sensor: [T('tw_k_sensor'), T('tw_k_sensor_d')], switch: [T('tw_k_switch'), T('tw_k_switch_d')],
+  light: [T('tw_k_light'), T('tw_k_light_d')], fan: [T('tw_k_fan'), T('tw_k_fan_d')], lock: [T('tw_k_lock'), T('tw_k_lock_d')],
+  cover: [T('tw_k_cover'), T('tw_k_cover_d')], number: [T('tw_k_number'), T('tw_k_number_d')],
+}[k]);
+const actWords = (k) => ({ turn_on: T('tw_a_turn_on'), turn_off: T('tw_a_turn_off'), lock: T('tw_a_lock'), unlock: T('tw_a_unlock'), open_cover: T('tw_a_open'), close_cover: T('tw_a_close'), stop_cover: T('tw_a_stop'), set_value: T('tw_a_set_value') }[k]);
+// the service an action most likely calls, by what the entity offers
+const SVC_GUESS = { turn_on: ['turn_on', 'open_cover', 'lock'], turn_off: ['turn_off', 'close_cover', 'unlock'], lock: ['lock', 'turn_on'], unlock: ['unlock', 'turn_off'], open_cover: ['open_cover', 'turn_on'], close_cover: ['close_cover', 'turn_off'], stop_cover: ['stop_cover'], set_value: ['set_value'] };
 const unitWords = (u) => ({ min: T('tw_u_min'), h: T('tw_u_h'), d: T('tw_u_d') }[u]);
 const dayWords = (d) => [T('tw_day_0'), T('tw_day_1'), T('tw_day_2'), T('tw_day_3'), T('tw_day_4'), T('tw_day_5'), T('tw_day_6')][d];
 const byWords = (b) => ({ label: T('tw_by_label'), area: T('tw_by_area'), floor: T('tw_by_floor'), domain: T('tw_by_domain'), group: T('tw_by_group'), entities: T('tw_by_entities'), device: T('tw_by_device'), integration: T('tw_by_integration') }[b]);
@@ -48,6 +61,7 @@ const nameGuess = (goal, what, state) => ({
   count: T('tw_name_count', { what, state }), yesno: T('tw_name_yesno', { what, state }), names: T('tw_name_names', { what, state }),
   number: T('tw_name_number', { what }), value: T('tw_name_value', { what }), above: T('tw_name_above', { what }), words: T('tw_name_words', { what }),
   since: T('tw_name_since', { what, state }), until: T('tw_name_until', { what }), window: T('tw_name_window'), logic: T('tw_name_logic'), message: T('tw_name_message'),
+  sun: T('tw_name_sun'), remember: T('tw_name_remember', { what }),
 }[goal]);
 
 export const wizardPart = {
@@ -84,6 +98,10 @@ export const wizardPart = {
         punsub: null,
         preview: null,
         dest: 'helper',
+        kind: opt.kind || null,
+        acts: opt.acts || {},
+        nmin: opt.nmin ?? '', nmax: opt.nmax ?? '', nstep: opt.nstep ?? '',
+        uid: 'fb_' + Math.random().toString(16).slice(2, 10),
         wmode: spec && spec.bands ? 'bands' : spec && spec.combine === 'text' ? 'text' : 'words',
         crows: spec && spec.src.conds ? spec.src.conds.map((c) => [...c]) : [['', 'on']],
         mrows: spec && spec.src.parts ? spec.src.parts.map((p) => (p.text !== undefined ? { kind: 'text', text: p.text } : { kind: 'value', id: p.id, attr: p.attr || '' })) : [{ kind: 'text', text: '' }, { kind: 'value', id: '', attr: '' }],
@@ -110,7 +128,18 @@ export const wizardPart = {
       const spec = state ? await this._twRead(state, avail) : null;
       if (!spec) return false;
       const st = this._hass.states[n.key], a = (st && st.attributes) || {}, e = this._entMap.get(n.key);
-      this._twOpen({ spec, key: n.key, entryId: (e && e.config_entry_id) || null, name: a.friendly_name || n.name, unit: a.unit_of_measurement || '', dc: a.device_class || '', sc: a.state_class || '' });
+      const kind = n.key.split('.')[0], more = {};
+      if (TPL_KINDS[kind] && TPL_KINDS[kind].acts.length && e && e.config_entry_id) {
+        const f = await this._api('POST', 'config/config_entries/options/flow', { handler: e.config_entry_id }, { optional: 'a helper whose form can\'t be read opens without its actions', fallback: null });
+        if (f && f.flow_id) {
+          const had = Object.fromEntries((f.data_schema || []).filter((x) => x && x.description).map((x) => [x.name, x.description.suggested_value]));
+          more.acts = {};
+          TPL_KINDS[kind].acts.forEach((k) => { if (had[k]) { const r = tplActionRead(had[k]); more.acts[k] = r || { raw: had[k] }; } });
+          if (kind === 'number') Object.assign(more, { nmin: had.min ?? '', nmax: had.max ?? '', nstep: had.step ?? '' });
+          await this._api('DELETE', `config/config_entries/options/flow/${encodeURIComponent(f.flow_id)}`, undefined, { optional: 'a form only read', fallback: null });
+        }
+      }
+      this._twOpen(Object.assign({ spec, key: n.key, entryId: (e && e.config_entry_id) || null, kind, name: a.friendly_name || n.name, unit: a.unit_of_measurement || '', dc: a.device_class || '', sc: a.state_class || '' }, more));
       return true;
     },
     // a state and availability template read back as a spec, from Home Assistant's trees of them
@@ -197,9 +226,11 @@ export const wizardPart = {
       const ready = !!this._twMade();
       if (ex) ex.disabled = !ready;
       if (y) y.disabled = !ready;
-      const toAuto = tw.dest === 'automation' && ready;
-      if (save) save.textContent = toAuto ? T('tw_add_auto') : tw.entryId ? T('tw_update') : T('tw_save');
-      if (save && this._full()) save.disabled = !ready || tw.busy || (toAuto && (!tw.auto || (this._twAs() === 'replace' && !(tw.place >= 0))));
+      const toAuto = tw.dest === 'automation' && ready && !this._twMade().yaml;
+      const yamlOnly = ready && !!this._twMade().yaml;
+      if (save) save.textContent = yamlOnly ? T('tw_reload_find') : toAuto ? T('tw_add_auto') : tw.entryId ? T('tw_update') : T('tw_save');
+      const lacks = ready && !toAuto && !yamlOnly && this._twHelper().missing.length > 0;
+      if (save && this._full()) save.disabled = !ready || tw.busy || lacks || (toAuto && (!tw.auto || (this._twAs() === 'replace' && !(tw.place >= 0))));
       const v = m.querySelector('.aval');
       if (v) v.textContent = tw.err || '';
     },
@@ -232,10 +263,12 @@ export const wizardPart = {
       if (!s) return html;
       let i = 2;
       if (tw.goal === 'window') html += this._twStep(i++, T('tw_q_window'), this._twWindowHtml(), true);
+      else if (tw.goal === 'sun') html += this._twStep(i++, T('tw_q_sun'), this._twSunHtml(), true);
       else if (tw.goal === 'logic') html += this._twStep(i++, T('tw_q_logic'), this._twLogicHtml(), !!this._twMade());
       else if (tw.goal === 'message') html += this._twStep(i++, T('tw_q_message'), this._twMessageHtml(), !!this._twMade());
       else html += this._twStep(i++, s.src.by === 'entity' || tw.goal === 'value' ? T('tw_q_which_one') : T('tw_q_which'), this._twSourceHtml() + this._twAttrHtml(), !!this._twMade());
       if (tw.goal === 'since') html += this._twStep(i++, T('tw_q_since'), this._twSinceHtml(), true);
+      if (tw.goal === 'remember') html += this._twStep(i++, T('tw_q_remember'), this._twRememberHtml(), true);
       if (tw.goal === 'until') html += this._twStep(i++, T('tw_q_until'), this._twUntilHtml(), true);
       if (tw.goal === 'value') html += this._twStep(i++, T('tw_q_scale'), this._twScaleHtml(), true);
       if (tw.goal === 'words') html += this._twStep(i++, T('tw_q_words'), this._twWordsHtml(), true);
@@ -244,10 +277,10 @@ export const wizardPart = {
       if (tw.goal === 'above' || tw.goal === 'count') html += this._twStep(i++, tw.goal === 'count' ? T('tw_q_count_cmp') : T('tw_q_cmp'), this._twCmpHtml(), true);
       if (['number', 'value', 'above', 'since', 'until'].includes(tw.goal) && !s.cmp) html += this._twStep(i++, T('tw_q_round'), this._twRoundHtml(), true);
       if (tw.goal === 'names') html += this._twStep(i++, T('tw_q_empty'), `<input name="tw_empty" value="${esc(s.empty || '')}" placeholder="${esc(T('tw_empty_ph'))}" aria-label="${esc(T('tw_q_empty'))}">`, true);
-      if (!['window', 'logic', 'message'].includes(tw.goal)) html += this._twStep(i++, T('tw_q_missing'), this._twMissingHtml(), true);
+      if (!['window', 'logic', 'message', 'sun', 'remember'].includes(tw.goal)) html += this._twStep(i++, T('tw_q_missing'), this._twMissingHtml(), true);
       const made = this._twMade();
-      if (made && !tw.key) html += this._twStep(i++, T('tw_q_dest'), this._twDestHtml(), true);
-      const toAuto = tw.dest === 'automation' && made;
+      if (made && !tw.key && !made.yaml) html += this._twStep(i++, T('tw_q_dest'), this._twDestHtml(), true);
+      const toAuto = tw.dest === 'automation' && made && !made.yaml;
       html += this._twStep(i++, toAuto ? T('tw_q_auto') : T('tw_q_result'), toAuto ? this._twAutoHtml() : this._twResultHtml(), toAuto ? !!tw.auto : !!tw.name.trim());
       return html;
     },
@@ -378,6 +411,21 @@ export const wizardPart = {
       return `<div class="twchips"><button class="chip${cur.size ? '' : ' on'}" data-act="tw-since-any">${T('tw_any_state')}</button>${states.map((x) => `<button class="chip${cur.has(x) ? ' on' : ''}" aria-pressed="${cur.has(x) ? 'true' : 'false'}" data-act="tw-since-state" data-st="${esc(x)}">${esc(x)}</button>`).join('')}</div>
         <div class="hint">${T('tw_since_note')}</div>${this._twUnitHtml()}`;
     },
+    _twSunHtml() {
+      const s = this._tsw.spec, off = s.offset || 0;
+      return `<div class="twchips">${SUN_EVENTS.map((e) => `<button class="chip${s.event === e ? ' on' : ''}" aria-pressed="${s.event === e ? 'true' : 'false'}" data-act="tw-sun" data-v="${e}">${sunWords(e)}</button>`).join('')}</div>
+        <div class="twrow"><input name="tw_sun_min" type="number" step="1" min="0" class="twnum-in" value="${Math.abs(off)}" aria-label="${esc(T('tw_sun_min'))}"><span>${T('tw_sun_min')}</span>
+        <select name="tw_sun_dir" aria-label="${esc(T('tw_sun_dir'))}"><option value="before"${off < 0 ? ' selected' : ''}>${T('tw_sun_before')}</option><option value="after"${off >= 0 ? ' selected' : ''}>${T('tw_sun_after')}</option></select></div>
+        <div class="hint">${T('tw_sun_note')}</div>`;
+    },
+    _twRememberHtml() {
+      const tw = this._tsw, s = tw.spec, id = s.src.id, st = id && this._hass.states[id];
+      const states = [...new Set([...(COMMON_STATES[(id || '').split('.')[0]] || []), ...(st && !['unavailable', 'unknown'].includes(st.state) ? [st.state] : []), ...(s.to ? [s.to] : [])])];
+      const keep = tw.remKeep || s.keep;
+      return `<div class="twchips"><button class="chip${s.to ? '' : ' on'}" data-act="tw-rem-to" data-v="">${T('tw_rem_any')}</button>${states.map((x) => `<button class="chip${s.to === x ? ' on' : ''}" aria-pressed="${s.to === x ? 'true' : 'false'}" data-act="tw-rem-to" data-v="${esc(x)}">${T('tw_rem_to', { state: x })}</button>`).join('')}</div>
+        <div class="twchoices" role="radiogroup" aria-label="${esc(T('tw_q_remember'))}">${[['time', T('tw_rem_time'), T('tw_rem_time_d')], ['value', T('tw_rem_value'), T('tw_rem_value_d')]].map(([v, l, d]) => `<button class="twchoice${keep === v ? ' on' : ''}" role="radio" aria-checked="${keep === v ? 'true' : 'false'}" data-act="tw-rem-keep" data-v="${v}"><b>${l}</b><small>${d}</small></button>`).join('')}</div>
+        ${keep === 'value' ? `<input name="tw_rem_of" list="tw_ids" value="${esc(s.of || '')}" placeholder="${esc(T('tw_entity_ph'))}" aria-label="${esc(T('tw_rem_value'))}">${this._twIdList()}` : ''}`;
+    },
     _twUnitHtml() {
       const s = this._tsw.spec;
       return `<div class="twchips">${['min', 'h', 'd'].map((u) => `<button class="chip${s.unit === u ? ' on' : ''}" aria-pressed="${s.unit === u ? 'true' : 'false'}" data-act="tw-unit" data-v="${u}">${unitWords(u)}</button>`).join('')}</div>`;
@@ -473,14 +521,52 @@ export const wizardPart = {
     _twResultHtml() {
       const tw = this._tsw, made = this._twMade(), type = made ? made.type : 'number';
       const unit = this._twUnit();
+      const name = `<label>${T('tw_name')}<input name="tw_name" value="${esc(tw.name)}" placeholder="${esc(this._twNameGuess())}"></label>`;
+      if (made && made.yaml) {
+        return `<div class="twform">${name}<div class="hint">${T('tw_yaml_only')}</div>
+          <ol class="twyamlsteps"><li>${T('tw_yaml_1')}</li><li>${T('tw_yaml_2')}</li><li>${T('tw_yaml_3')}</li></ol></div>`;
+      }
+      const kinds = made ? tplKindsFor(type) : [];
+      const kind = this._twKind();
+      const kindHtml = kinds.length > 1 ? `<div class="twchoices" role="radiogroup" aria-label="${esc(T('tw_q_kind'))}">${kinds.map((k) => `<button class="twchoice${kind === k ? ' on' : ''}" role="radio" aria-checked="${kind === k ? 'true' : 'false'}" data-act="tw-kind" data-v="${k}"><b>${kindWords(k)[0]}</b><small>${kindWords(k)[1]}</small></button>`).join('')}</div>` : '';
+      const K = TPL_KINDS[kind] || { acts: [] };
+      const acts = K.acts.map((k) => this._twActHtml(k, kind)).join('');
       const dcs = type === 'bool' ? DC_BINARY : DC_SENSOR;
-      return `<div class="twform">
-        <label>${T('tw_name')}<input name="tw_name" value="${esc(tw.name)}" placeholder="${esc(this._twNameGuess())}"></label>
+      const showDc = ['sensor', 'binary_sensor'].includes(kind) && !['text', 'timestamp'].includes(type);
+      const num = kind === 'number' ? `<div class="twrow"><label class="twinl">${T('tw_n_min')} <input name="tw_nmin" type="number" step="any" class="twnum-in" value="${esc(String(tw.nmin))}" placeholder="0"></label><label class="twinl">${T('tw_n_max')} <input name="tw_nmax" type="number" step="any" class="twnum-in" value="${esc(String(tw.nmax))}" placeholder="100"></label><label class="twinl">${T('tw_n_step')} <input name="tw_nstep" type="number" step="any" class="twnum-in" value="${esc(String(tw.nstep))}" placeholder="1"></label></div>` : '';
+      return `<div class="twform">${kindHtml}${name}
         ${type === 'number' ? `<label>${T('tw_unit')}<input name="tw_unit" value="${esc(tw.unit)}" placeholder="${esc(unit)}"></label>` : ''}
-        ${type !== 'text' ? `<label>${T('tw_dc')}<select name="tw_devcls">${dcs.map((d) => `<option value="${d}"${tw.dc === d ? ' selected' : ''}>${d ? esc(d) : T('tw_dc_none')}</option>`).join('')}</select></label>` : ''}
-        ${type === 'number' ? `<label class="twinl"><input type="checkbox" name="tw_meas"${tw.sc === 'measurement' ? ' checked' : ''}> ${T('tw_measurement')}</label>` : ''}
-        <div class="hint">${type === 'bool' ? T('tw_makes_binary') : T('tw_makes_sensor')}</div>
+        ${showDc ? `<label>${T('tw_dc')}<select name="tw_devcls">${dcs.map((d) => `<option value="${d}"${tw.dc === d ? ' selected' : ''}>${d ? esc(d) : T('tw_dc_none')}</option>`).join('')}</select></label>` : ''}
+        ${type === 'number' && kind === 'sensor' ? `<label class="twinl"><input type="checkbox" name="tw_meas"${tw.sc === 'measurement' ? ' checked' : ''}> ${T('tw_measurement')}</label>` : ''}
+        ${num}${acts ? `<div class="twq">${T('tw_q_acts')}</div>${acts}${this._twIdList()}` : ''}
+        <div class="hint">${type === 'timestamp' ? T('tw_makes_time') : kind === 'binary_sensor' ? T('tw_makes_binary') : kind === 'sensor' ? T('tw_makes_sensor') : T('tw_makes_control')}</div>
       </div>`;
+    },
+    // what one action of a helper you control does: an entity and its service (or the actions it has, kept)
+    _twActHtml(k, kind) {
+      const tw = this._tsw, a = tw.acts[k] || {};
+      if (a.raw) return `<div class="twrow twpair" data-key="act-${k}"><span class="twtag">${actWords(k)}</span><span class="muted">${T('tw_a_kept')}</span><button class="chip" data-act="tw-act-clear" data-v="${k}">${T('tw_change')}</button></div>`;
+      const dom = (a.id || '').split('.')[0], svcs = dom ? Object.keys((this._hass.services || {})[dom] || {}).sort() : [];
+      const opt = TPL_KINDS[kind].need !== undefined && TPL_KINDS[kind].acts.indexOf(k) >= TPL_KINDS[kind].need;
+      return `<div class="twrow twpair" data-key="act-${k}"><span class="twtag">${actWords(k)}${opt ? ` <small>${T('tw_optional')}</small>` : ''}</span><input name="tw_aid_${k}" list="tw_ids" value="${esc(a.id || '')}" placeholder="${esc(T('tw_entity_ph'))}" aria-label="${esc(actWords(k))}"><select name="tw_asvc_${k}" aria-label="${esc(T('tw_a_service'))}"><option value="">${T('tw_a_service')}</option>${svcs.map((x) => `<option value="${esc(x)}"${a.service === x ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></div>`;
+    },
+    // the helper's kind: the one chosen, if a template of this type can be it
+    _twKind() {
+      const tw = this._tsw, made = this._twMade();
+      if (!made) return null;
+      const kinds = tplKindsFor(made.type);
+      return kinds.includes(tw.kind) ? tw.kind : kinds[0];
+    },
+    // the helper as Home Assistant's flow and YAML take it
+    _twHelper() {
+      const tw = this._tsw, made = this._twMade(), kind = this._twKind();
+      const acts = {};
+      (TPL_KINDS[kind] ? TPL_KINDS[kind].acts : []).forEach((k) => {
+        const a = tw.acts[k];
+        if (a && a.raw) acts[k] = a.raw;
+        else if (a) { const l = tplAction(a.id, a.service, k === 'set_value'); if (l) acts[k] = l; }
+      });
+      return tplHelper(made, { kind, name: tw.name.trim() || this._twNameGuess(), unit: tw.unit.trim() || (made.type === 'number' ? this._twUnit() : ''), dc: tw.dc, sc: tw.sc, acts, min: tw.nmin, max: tw.nmax, step: tw.nstep, uid: tw.uid });
     },
     // the unit its members have, when they agree
     _twUnit() {
@@ -528,11 +614,13 @@ export const wizardPart = {
       const st = pv.state;
       if (st === 'unavailable') return T('tw_unavailable');
       if (st === 'unknown' || st == null) return T('tw_unknown');
-      if (type === 'bool') return st === 'on' ? T('tw_on') : T('tw_off');
+      if (type === 'bool') return st === 'on' || st === 'locked' || st === 'open' ? T('tw_on') : T('tw_off');
+      if (type === 'timestamp') { const d = new Date(st); return Number.isNaN(+d) ? st : d.toLocaleString(); }
       const u = pv.attributes && pv.attributes.unit_of_measurement;
       return u ? `${st} ${u}` : st;
     },
     _twShown(r, type) {
+      if (type === 'timestamp' && r) { const d = new Date(r); return Number.isNaN(+d) ? String(r) : d.toLocaleString(); }
       if (type === 'yesno') return r === true || r === 'True' ? T('tw_yes') : T('tw_no');
       if (r == null || r === 'None') return T('tw_unknown');
       if (type === 'bool' || typeof r === 'boolean') return r === true || r === 'True' ? T('tw_on') : T('tw_off');
@@ -560,13 +648,13 @@ export const wizardPart = {
       tw.members = members || (made && tw.spec.src.by === 'entity' ? [tw.spec.src.id] : null);
       tw.all = all || tw.members;
       this._twDraw();
-      if (made && this._full()) this._twPreview(made);
+      if (made && this._full() && !made.yaml) this._twPreview(made);
     },
 
     // Home Assistant's own preview of the helper (template/start_preview): the entity it would make, state and all,
     // on a template helper flow kept open for it (given up when the studio closes)
     async _twPreview(made) {
-      const tw = this._tsw, domain = made.type === 'bool' ? 'binary_sensor' : 'sensor';
+      const tw = this._tsw, helper = this._twHelper(), domain = helper.domain;
       const live = () => this._tsw === tw && !!this._$.modal.querySelector('.twdlg');
       // one preview at a time: a second change waits for the first's flow, so no flow is started twice
       const prev = tw.plock || Promise.resolve();
@@ -586,11 +674,7 @@ export const wizardPart = {
           tw.pflow = { id: f.flow_id, domain, options: !!tw.entryId, schema: f.data_schema };
           if (!live()) { await this._twPreviewStop(true); return; }
         }
-        const unit = tw.unit.trim() || (made.type === 'number' ? this._twUnit() : '');
-        const wanted = { name: tw.name.trim() || this._twNameGuess(), state: made.state };
-        if (domain === 'sensor' && made.type === 'number' && unit) wanted.unit_of_measurement = unit;
-        if (tw.dc && made.type !== 'text') wanted.device_class = tw.dc;
-        const input = this._twBody(tw.pflow.schema, wanted, made.availability);
+        const input = this._twBody(tw.pflow.schema, helper.flow, made.availability, tw.pflow.options);
         if (tw.pflow.options) delete input.name;
         if (tw.punsub) { const u = tw.punsub; tw.punsub = null; this._ha.drop(u); }
         const seq = tw.seq;
@@ -679,6 +763,27 @@ export const wizardPart = {
       else if (a === 'mrow-add') { tw.mrows.push(v === 'text' ? { kind: 'text', text: '' } : { kind: 'value', id: '', attr: '' }); this._twMrows(); }
       else if (a === 'mrow-del') { tw.mrows.splice(+el.dataset.i, 1); this._twMrows(); }
     },
+    _twAct2(a, el) {
+      const tw = this._tsw;
+      if (!tw || !tw.spec) return;
+      const v = el.dataset.v;
+      if (a === 'kind') { tw.kind = v; this._twChanged(true); }
+      else if (a === 'act-clear') { delete tw.acts[v]; this._twDraw(); }
+      else if (a === 'sun') this._twSet((s) => { s.event = v; });
+      else if (a === 'rem-to') this._twSet((s) => { s.to = v || undefined; });
+      else if (a === 'rem-keep') { tw.remKeep = v; this._twSet((s) => { s.keep = v; }); }
+    },
+    // an action's entity typed: its service guessed from what that entity offers
+    _twActSet(k, part, v) {
+      const tw = this._tsw, a = Object.assign({}, tw.acts[k] || {});
+      if (part === 'id') {
+        a.id = v.trim();
+        const svcs = Object.keys((this._hass.services || {})[a.id.split('.')[0]] || {});
+        if (!a.service || !svcs.includes(a.service)) a.service = (SVC_GUESS[k] || []).find((x) => svcs.includes(x)) || '';
+      } else a.service = v;
+      tw.acts[k] = a;
+      this._twChanged(false);
+    },
     _twRowAdd() {
       const tw = this._tsw;
       if (tw.wmode === 'words') tw.wrows.push(['', '']);
@@ -716,6 +821,8 @@ export const wizardPart = {
       } else if (t.name === 'tw_place') { tw.place = v === '' ? -1 : +v; this._twDraw(); }
       else if (t.name === 'tw_attr') this._twSet((s) => { s.src = Object.assign({}, s.src, { attr: v || undefined }); });
       else if (t.name === 'tw_num_op') this._twSet((s) => { s.num = { op: v, value: s.num ? s.num.value : 20 }; });
+      else if (/^tw_asvc_[a-z_]+$/.test(t.name)) this._twActSet(t.name.slice(8), 'service', v);
+      else if (t.name === 'tw_sun_dir') this._twSet((s) => { s.offset = Math.abs(s.offset || 0) * (v === 'before' ? -1 : 1); });
       else if (t.name === 'tw_from' || t.name === 'tw_to') this._twSet((s) => { s[t.name === 'tw_from' ? 'from' : 'to'] = v; });
       else return this._twInput(t);
       return true;
@@ -727,6 +834,10 @@ export const wizardPart = {
       if (t.name === 'tw_eflt') { tw.filter = v; this._twDraw(); }
       else if (t.name === 'tw_name') tw.name = v;
       else if (t.name === 'tw_var') { tw.varName = v; this._twDraw(); }
+      else if (/^tw_aid_[a-z_]+$/.test(t.name)) this._twActSet(t.name.slice(7), 'id', v);
+      else if (t.name === 'tw_nmin' || t.name === 'tw_nmax' || t.name === 'tw_nstep') { tw[t.name.slice(3)] = v; this._twChanged(false); }
+      else if (t.name === 'tw_sun_min') { if (isNum(v)) this._twSet((s) => { const before = (s.offset || 0) < 0 || this._$.modal.querySelector('select[name="tw_sun_dir"]').value === 'before'; s.offset = Math.abs(Math.round(+v)) * (before ? -1 : 1); }); }
+      else if (t.name === 'tw_rem_of') this._twSet((s) => { s.of = v.trim(); s.keep = 'value'; });
       else if (t.name === 'tw_unit') { tw.unit = v; this._clock.after('tw-draw', 300, () => this._twDraw()); }
       else if (t.name === 'tw_empty') this._twSet((s) => { s.empty = v; });
       else if (t.name === 'tw_other') this._twSet((s) => { s.other = v; });
@@ -756,19 +867,7 @@ export const wizardPart = {
       this._txOpen({ name: this._tsw.name.trim() || this._twNameGuess(), sources });
       this._toast(T('tw_explaining'), [{ text: T('nb_back'), fn: () => this._twShow() }]);
     },
-    _twYamlText() {
-      const tw = this._tsw, made = this._twMade();
-      const name = tw.name.trim() || this._twNameGuess();
-      const q = (s) => '"' + String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
-      const lines = ['template:', `  - ${made.type === 'bool' ? 'binary_sensor' : 'sensor'}:`, `      - name: ${q(name)}`];
-      const unit = tw.unit.trim() || (made.type === 'number' ? this._twUnit() : '');
-      if (made.type === 'number' && unit) lines.push(`        unit_of_measurement: ${q(unit)}`);
-      if (tw.dc && made.type !== 'text') lines.push(`        device_class: ${tw.dc}`);
-      if (tw.sc && made.type === 'number') lines.push(`        state_class: ${tw.sc}`);
-      lines.push('        state: >', '          ' + made.state);
-      if (made.availability) lines.push('        availability: >', '          ' + made.availability);
-      return lines.join('\n') + '\n';
-    },
+    _twYamlText() { return this._twHelper().yaml; },
     async _twYaml() {
       if (!this._twMade()) return;
       try { await navigator.clipboard.writeText(this._twYamlText()); this._toast(T('tw_yaml_copied')); } catch (e) { this._toast(T('tx_copy_failed')); }
@@ -779,14 +878,10 @@ export const wizardPart = {
       const tw = this._tsw, made = this._twMade(), m = this._$.modal;
       if (!tw || !made || !this._full() || tw.busy) return;
       await this._twPreviewStop();
+      if (made.yaml) { await this._twReloadFind(); return; }
       if (tw.dest === 'automation') { await this._twToAuto(); return; }
-      const name = tw.name.trim() || this._twNameGuess();
-      const domain = made.type === 'bool' ? 'binary_sensor' : 'sensor';
-      const unit = tw.unit.trim() || (made.type === 'number' ? this._twUnit() : '');
-      const wanted = { name, state: made.state };
-      if (domain === 'sensor' && made.type === 'number' && unit) wanted.unit_of_measurement = unit;
-      if (tw.dc && made.type !== 'text') wanted.device_class = tw.dc;
-      if (domain === 'sensor' && made.type === 'number' && tw.sc) wanted.state_class = tw.sc;
+      const helper = this._twHelper();
+      const name = helper.flow.name, domain = helper.domain, wanted = helper.flow;
       tw.busy = true;
       this._twDraw();
       const label = this._model ? this._model.label : null;
@@ -795,7 +890,7 @@ export const wizardPart = {
         if (entryId) {
           const f0 = await this._api('POST', 'config/config_entries/options/flow', { handler: entryId });
           if (!f0 || !f0.flow_id) throw new Error('options flow did not start');
-          const body = this._twBody(f0.data_schema, wanted, made.availability);
+          const body = this._twBody(f0.data_schema, wanted, made.availability, true);
           delete body.name;
           const f1 = await this._api('POST', `config/config_entries/options/flow/${encodeURIComponent(f0.flow_id)}`, body);
           if (f1 && f1.errors && Object.keys(f1.errors).length) throw new Error(Object.values(f1.errors).join(', '));
@@ -846,6 +941,37 @@ export const wizardPart = {
         if (m.querySelector('.twdlg')) this._twDraw();
       }
     },
+    // a helper only YAML makes (remember what happened): once pasted, Home Assistant reloads its templates and the
+    // studio looks for it by the unique_id its YAML gave it
+    async _twReloadFind() {
+      const tw = this._tsw, m = this._$.modal;
+      tw.busy = true;
+      tw.err = '';
+      this._twDraw();
+      const label = this._model ? this._model.label : null;
+      try {
+        await this._svc('template', 'reload', {});
+        let found = null;
+        for (let i = 0; i < 20 && !found; i++) {
+          this._store.changed('reg');
+          await this._regNow();
+          found = this._ents.find((e) => e.platform === 'template' && e.unique_id === tw.uid) || null;
+          if (!found) await this._clock.pause(300);
+        }
+        tw.busy = false;
+        if (!found) { tw.err = T('tw_not_found'); if (m.querySelector('.twdlg')) this._twDraw(); return; }
+        if (label) await this._bldLabel(found.entity_id, label);
+        this._closeModal();
+        this._tsw = null;
+        if (label) this._open(label, true);
+        this._toast(T('tw_found', { id: found.entity_id }));
+      } catch (e) {
+        tw.busy = false;
+        tw.err = T('ts_not_saved', { e: (e && (e.message || e.code)) || e });
+        if (m.querySelector('.twdlg')) this._twDraw();
+      }
+    },
+
     // into an automation, through Home Assistant's own config API: a template condition or trigger, at the end
     async _twToAuto() {
       const tw = this._tsw, made = this._twMade(), m = this._$.modal;
@@ -887,13 +1013,21 @@ export const wizardPart = {
       return ok.includes(tw.as) ? tw.as : ok[0];
     },
     // the flow's form filled: only the fields it has, the availability in its section (Advanced options) when it has one
-    _twBody(schema, wanted, availability) {
+    _twBody(schema, wanted, availability, keep) {
       const fields = Array.isArray(schema) ? schema : [];
       const names = new Set(fields.map((f) => f && f.name).filter(Boolean));
       const out = {};
+      // what an options form already has (its actions…) is kept where the studio doesn't set it
+      const had = (f) => (f && f.description ? f.description.suggested_value : undefined);
+      if (keep) fields.forEach((f) => { if (f && f.type !== 'expandable' && had(f) !== undefined && !(f.name in wanted)) out[f.name] = had(f); });
       Object.entries(wanted).forEach(([k, v]) => { if ((!names.size || names.has(k)) && v !== '' && v != null) out[k] = v; });
       const sec = fields.find((f) => f && f.type === 'expandable' && Array.isArray(f.schema) && f.schema.some((x) => x && x.name === 'availability'));
-      if (sec) out[sec.name] = availability ? { availability } : {};
+      if (sec) {
+        const inner = {};
+        if (keep) sec.schema.forEach((f) => { if (f && f.name !== 'availability' && had(f) !== undefined) inner[f.name] = had(f); });
+        if (availability) inner.availability = availability;
+        out[sec.name] = inner;
+      }
       else if (availability && (!names.size || names.has('availability'))) out.availability = availability;
       return out;
     },

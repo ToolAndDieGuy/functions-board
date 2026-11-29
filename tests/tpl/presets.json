@@ -907,5 +907,51 @@
   },
   "state": "False",
   "availability": "True"
+ },
+ "sun_setting_before": {
+  "spec": {
+   "src": {
+    "by": "sun"
+   },
+   "combine": "sun",
+   "event": "next_setting",
+   "offset": -30
+  },
+  "timestamp": true
+ },
+ "sun_rising": {
+  "spec": {
+   "src": {
+    "by": "sun"
+   },
+   "combine": "sun",
+   "event": "next_rising"
+  },
+  "timestamp": true
+ },
+ "remember_time": {
+  "spec": {
+   "src": {
+    "by": "entity",
+    "id": "binary_sensor.w1"
+   },
+   "combine": "remember",
+   "to": "on"
+  },
+  "timestamp": true,
+  "yaml": true
+ },
+ "remember_value": {
+  "spec": {
+   "src": {
+    "by": "entity",
+    "id": "binary_sensor.w1"
+   },
+   "combine": "remember",
+   "keep": "value",
+   "of": "sensor.t1"
+  },
+  "state": "20.46",
+  "yaml": true
  }
 }

@@ -1,4 +1,4 @@
-style {78252 chars, #721f482}
+style {78319 chars, #3d7071d}
 div.board.m-panel.pc
   aside.list
     div.lhead
