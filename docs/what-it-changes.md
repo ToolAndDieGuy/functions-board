@@ -10,6 +10,7 @@ Read this before installing. The integration starts in **Organise only** mode:
 - Adding or removing a piece adds or removes that label. Items keep their other labels and stay where they are.
 - **Pause** and **Resume** turn the function's automations off and on, and **Turn off** on a quiet automation in the problems list turns that one off (Undo turns it back on).
 - It **never edits or deletes** automations, scripts, helpers or devices. All editing happens in Home Assistant's own editors.
+- It raises a **Repair** (Settings → Repairs) for a function whose automations or scripts use an entity, device, area, floor or label Home Assistant no longer has, and takes it away once nothing is missing. Automations that are turned off, and problems you dismissed on the board, are left out.
 
 **Full manager**, an option in the integration's settings, also lets the board:
 
@@ -29,10 +30,9 @@ In either mode:
 - The sandbox only reads: your states once when it opens, and templates it asks Home Assistant to render. It never calls a service, fires an event or sets a state. Saved checks run in the board, in the sandbox, whenever the function changes while it's open.
 - **Template Studio** only reads until you save: the templates it explains and the values you try are rendered by Home Assistant, pointed at a copy of your states as in the sandbox.
 - **Where used**, **Compare** and the quiet automations list only read.
-- **Share as YAML package** makes its file in your browser; nothing is sent anywhere. Names are swapped for stand-ins unless you untick that.
 - **Versions:** saving one reads the function through Home Assistant's own APIs (configs, helper settings, members, the devices its steps use, its layout) and keeps the metadata in `.storage/functions_board.versions` with snapshots in `.storage/functions_board.versions.<hash>` (at most 50 per function, 1 MB each). Saving, renaming, deleting, opening a version in a tab and trying it in the sandbox change nothing in Home Assistant.
 - **Show Node-RED flows** reads your Node-RED app's flows in your browser, through the app's page in Home Assistant, only while it's switched on. That page opens to the board once you've opened Node-RED from the sidebar (or with the board's **Open Node-RED** button); until then the board shows the flows last read on any device, marked with when. The integration keeps that summary (group and tab names and the entity IDs they use, no flow code) so every board shares it. The board never signs itself in to the app.
-- The board's own data (which labels are functions, box positions, frames, notes and test buttons) is kept in `.storage/functions_board` and shared between administrators. Saved sandbox checks are kept in `.storage/functions_board.checks`, the Node-RED flow summary (when you use Node-RED flows) in `.storage/functions_board.nodered`, and saved versions in `.storage/functions_board.versions` (and `.storage/functions_board.versions.<hash>`). Your view (zoom, whether the list is open) is kept per user.
+- The board's own data (which labels are functions, box positions, frames, notes and test buttons) is kept in `.storage/functions_board` and shared between administrators. Saved sandbox checks are kept in `.storage/functions_board.checks`, the Node-RED flow summary (when you use Node-RED flows) in `.storage/functions_board.nodered`, and saved versions in `.storage/functions_board.versions` (and `.storage/functions_board.versions.<hash>`). Your view (zoom, whether the list is open) is kept per user. A copy of the board's own page files is kept in Home Assistant's cache folder (`.cache/functions_board`, not in backups), so an update installed before the restart never mixes old and new files in an open page.
 - Nothing leaves your Home Assistant: no network calls, no external libraries, no telemetry. See [Privacy](#privacy) for how that's tested.
 
 Removing the integration takes the page out of the sidebar. Labels and categories stay; they are ordinary Home Assistant labels you can delete under **Settings → Areas, labels & zones → Labels**.
@@ -46,7 +46,7 @@ The board talks to your Home Assistant and nothing else, and what it keeps stays
 - **Anonymised:** names, IDs, addresses, keys and free text are replaced with stand-ins, the same one wherever a thing appears (`light.kitchen` is `light.e3` in the layout, the triggers and the templates alike), so the shape of the problem is still there.
 - **With real names and IDs**, as they are in Home Assistant, with a reminder to look through the file before posting it anywhere public.
 
-You can add a snapshot of the open function as it is now and any of its saved versions (each version in the Versions drawer has its own download button). Home Assistant's own **Download diagnostics** (Settings → Devices & services) can't ask, so it's always anonymised.
+You can add a snapshot of the open function as it is now and any of its saved versions (each version in the Versions drawer has its own download button), or have the open function as Home Assistant YAML instead, anonymised or not in the same way. Home Assistant's own **Download diagnostics** (Settings → Devices & services) can't ask, so it's always anonymised.
 
 **How it's held to this.** Every push runs these checks, and each one has been shown to fail when its rule is broken:
 

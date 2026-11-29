@@ -1,4 +1,4 @@
-import { AUTO_RECIPE_KINDS, P, T, TPL_RECIPE_KINDS, autoDesc, autoSame, cleanAutoRecipe, cleanNotify, esc, generateAutoRecipe, nbDesc, nbSame, notifyPhones, notifyScript, notifyTargets, slugify, toList } from '../lib/index.js';
+import { AUTO_RECIPE_KINDS, P, T, TPL_RECIPE_KINDS, autoDesc, autoSame, autoSameV015, leftOpenStates, cleanAutoRecipe, cleanNotify, esc, generateAutoRecipe, nbDesc, nbSame, notifyPhones, notifyScript, notifyTargets, slugify, toList } from '../lib/index.js';
 
 const galleryItems = () => [
   { cat: 'notify', act: 'nb-new', kind: 'notify', icon: 'mdi:bell-ring-outline', title: T('nb_button'), desc: T('rcp_d_notify'), badge: 'script' },
@@ -25,9 +25,9 @@ const galleryItems = () => [
 
 export const buildersPart = {
     /* ======================================================================================================
-       part: builders: the builders & 12-Recipes Gallery (0.11.3 / 0.15.0): notification scripts, automation
-       recipes (left-open alert, motion light), and gallery launch into Template Studio for 9 template helper
-       recipes. Owns _bld (PARTS): only its own methods use it; the other parts ask its methods.
+       part: builders: the Recipes menu and gallery (0.11.3, 0.15.0): the notification builder, the automation
+       recipes (left open or on, motion light), and Template Studio's template helper recipes, which the gallery
+       opens in the studio. Owns _bld (PARTS): only its own methods use it; the other parts ask its methods.
        ====================================================================================================== */
     // the builder record ({ kind, spec }) for a script, automation, or template helper in the open function
     _bldEntry(key) {
@@ -47,27 +47,29 @@ export const buildersPart = {
       if (TPL_RECIPE_KINDS.has(entry.kind)) { await this._tsEditRecipe(n, entry); return; }
       if (AUTO_RECIPE_KINDS.has(entry.kind)) {
         const cfg = await this._fetchConfig(n.key);
-        if (!autoSame(cfg, entry.kind, entry.spec)) { this._toast(T('nb_by_hand')); this._openItem(n, true); return; }
-        this._arOpen({ kind: entry.kind, key: n.key, oid: this._itemId(n), spec: JSON.parse(JSON.stringify(entry.spec)), name: cfg.alias || n.name, desc: autoDesc(cfg.description) });
+        // 0.15's recipes had bugs (0.16.2): what they made still reopens here, and saving it again writes the fixed version
+        const old = !autoSame(cfg, entry.kind, entry.spec) && autoSameV015(cfg, entry.kind, entry.spec);
+        if (!old && !autoSame(cfg, entry.kind, entry.spec)) { this._toast(T('nb_by_hand')); this._openItem(n, true); return; }
+        this._arOpen({ kind: entry.kind, key: n.key, oid: this._itemId(n), spec: JSON.parse(JSON.stringify(entry.spec)), name: cfg.alias || n.name, desc: autoDesc(cfg.description), old });
         return;
       }
       const spec = entry.kind === 'notify' ? entry.spec : null, cfg = spec ? await this._fetchConfig(n.key) : null;
       if (!spec || !nbSame(cfg, spec)) { if (spec) this._toast(T('nb_by_hand')); this._openItem(n, true); return; }
       this._bldOpen({ key: n.key, oid: this._itemId(n), spec: JSON.parse(JSON.stringify(spec)), name: cfg.alias || n.name, icon: cfg.icon || null, desc: nbDesc(cfg.description) });
     },
-    // Recipes menu: Template Studio, All 12 Recipes Gallery, plus direct shortcuts (keeps [data-act="nb-new"] for E2E)
+    // the Recipes menu: what it can build, then the gallery of every recipe
     _bldMenu(btn) {
       const fullHint = this._full() ? '' : ' ' + T('full_manager_only_switch_it');
       this._menu(btn, [
-        { act: 'ts-open', icon: 'mdi:code-braces-box', text: T('ts_menu_btn'), title: T('ts_menu_t') },
-        { act: 'rcp-gallery', icon: 'mdi:book-open-variant', text: T('rcp_gallery_btn'), title: T('rcp_gallery_t') },
-        { sep: true },
         { act: 'nb-new', icon: 'mdi:bell-plus-outline', text: T('nb_button'), title: T('nb_new_t') + fullHint },
         { act: 'ar-new', data: { kind: 'auto_left_open' }, icon: 'mdi:door-open', text: T('ar_left_open'), title: T('ar_left_open_d') + fullHint },
         { act: 'ar-new', data: { kind: 'auto_motion_light' }, icon: 'mdi:motion-sensor', text: T('ar_motion_light'), title: T('ar_motion_light_d') + fullHint },
+        { act: 'ts-open', icon: 'mdi:code-braces-box', text: T('ts_menu_btn'), title: T('ts_menu_t') },
+        { sep: true },
+        { act: 'rcp-gallery', icon: 'mdi:book-open-variant', text: T('rcp_gallery_btn'), title: T('rcp_gallery_t') },
       ], T('rcp_h'));
     },
-    // Categorized searchable gallery of all 12 recipes
+    // the gallery: every recipe, by what it makes, with a search
     _rcpGallery(cat, q) {
       this._closeMenu();
       this._bld = { mode: 'gallery', cat: cat || 'all', q: q || '' };
@@ -218,6 +220,16 @@ export const buildersPart = {
       if (!this._bld || !t.closest || !t.closest('.nbdlg, .ardlg')) return false;
       const m = this._$.modal;
       if (t.name === 'nbq') { const r = m.querySelector('.nbqh'); if (r) r.hidden = !t.checked; }
+      // a left-open alert's entity picked: the states offered are its kind's, starting from what "left" means for it
+      if (t.name === 'ar_ent' && this._bld.mode === 'auto') {
+        this._arRead();
+        const sts = leftOpenStates(t.value, this._hass.states[t.value]);
+        if (!sts.some(([v]) => v === this._bld.spec.state)) this._bld.spec.state = sts[0][0];
+        this._arShow();
+        const e = this._$.modal.querySelector('select[name="ar_ent"]');
+        if (e) e.focus();
+        return true;
+      }
       if (t.name === 'nbaway' && t.checked) { const p = m.querySelector(`input[name="nbp"][value="${CSS.escape(t.value)}"]`); if (p && !p.disabled) p.checked = true; }
       return true;
     },
@@ -312,7 +324,7 @@ export const buildersPart = {
       if (n) this._openItem(n, true);
     },
 
-    // ---- Automation Recipes (#11 Left-open / Left-on alert, #12 Motion-activated light) ----
+    // ---- the automation recipes: left open or on, and motion light ----
     _arNew(kind) {
       const k = AUTO_RECIPE_KINDS.has(kind) ? kind : 'auto_left_open';
       this._arOpen({ kind: k, key: null, oid: null, name: '', desc: '', spec: cleanAutoRecipe(k, {}) });
@@ -328,34 +340,48 @@ export const buildersPart = {
       const s = b.spec, m = this._$.modal, full = this._full();
       b.sel = {}; b.kept = {};
       const mine = new Set(this._model ? this._model.nodes.keys() : []);
-      const listOf = (re) => Object.keys(this._hass.states).filter((k) => !re || re.test(k)).sort((a, c) => (mine.has(c) - mine.has(a)) || this._boxName(a).localeCompare(this._boxName(c)));
+      const dc = (k) => { const st = this._hass.states[k]; return (st && st.attributes && st.attributes.device_class) || ''; };
+      // the entities that fit a question, the function's own first; a picked one always stays in the list
+      const listOf = (re, fits, picked) => Object.keys(this._hass.states).filter((k) => (!re || re.test(k)) && (!fits || fits(k) || toList(picked).includes(k)))
+        .sort((a, c) => (mine.has(c) - mine.has(a)) || this._boxName(a).localeCompare(this._boxName(c)));
       const opt = (v, l, on) => `<option value="${esc(v)}"${on ? ' selected' : ''}>${esc(l)}</option>`;
       const ck = (name, value, on, text) => `<label class="chk"><input type="checkbox" name="${name}" value="${esc(value)}"${on ? ' checked' : ''}>${text}</label>`;
       let body = '';
       if (b.kind === 'auto_left_open') {
         const ents = listOf(/^(cover|binary_sensor|lock|light|switch|fan|input_boolean)\./);
-        const conds = listOf(/^(input_boolean|binary_sensor|person|switch)\./);
+        const conds = listOf(/^(input_boolean|binary_sensor|switch)\./);
+        const sts = leftOpenStates(s.entity, this._hass.states[s.entity]);
+        if (s.state && !sts.some(([v]) => v === s.state)) sts.push([s.state, s.state]);
         body = `<label>${T('ar_watch_ent')}<select name="ar_ent">${opt('', T('ts_pick_entity'), !s.entity)}${ents.map((k) => opt(k, `${this._boxName(k)} (${k})`, s.entity === k)).join('')}</select></label>
-          <div class="tsrow2"><label>${T('ar_watch_state')}<input name="ar_state" value="${esc(s.state)}" placeholder="open"></label><label>${T('ar_for_min')}<input type="number" name="ar_min" min="1" max="1440" value="${esc(s.minutes)}"></label></div>
+          <div class="tsrow2"><label>${T('ar_watch_state')}<select name="ar_state"${s.entity ? '' : ' disabled'}>${sts.map(([v, w]) => opt(v, w, s.state === v)).join('')}</select></label><label>${T('ar_for_min')}<input type="number" name="ar_min" min="1" max="1440" value="${esc(s.minutes)}"></label></div>
           <div class="selbox" data-nbsel="then">${this._bldActSel('then', s.then, T('ar_then_act'))}</div>
           <div class="tsrow2"><label>${T('ar_repeat_min')}<input type="number" name="ar_rep" min="0" max="1440" value="${esc(s.repeat)}"></label>
           <label>${T('ar_only_if')}<select name="ar_cond">${opt('', T('ar_always'), !s.conditionEntity)}${conds.map((k) => opt(k, this._boxName(k), s.conditionEntity === k)).join('')}</select></label></div>
           <div class="selbox" data-nbsel="cleared">${this._bldActSel('cleared', s.cleared, T('ar_cleared_act'))}</div>`;
       } else {
-        const sens = listOf(/^(binary_sensor|input_boolean)\./), lights = listOf(/^(light|switch)\./), lux = listOf(/^sensor\./), ovr = listOf(/^input_boolean\./);
+        // motion sensors are the binary sensors that say they detect motion, occupancy or presence; a home with none of
+        // those gets them all, and is told why (0.16.2: a leak sensor, a lock's jam sensor and a mailbox were offered)
+        const MOVES = new Set(['motion', 'occupancy', 'presence']);
+        let sens = listOf(/^binary_sensor\./, (k) => MOVES.has(dc(k)), s.sensors), anySens = false;
+        if (!sens.some((k) => MOVES.has(dc(k)))) { sens = listOf(/^binary_sensor\./); anySens = true; }
+        const lights = listOf(/^(light|switch)\./);
+        // light sensors: illuminance by device class, unit or name (a Z-Wave multisensor often reports it in % with no class)
+        const luxy = (k) => { const a = this._hass.states[k].attributes || {}; return dc(k) === 'illuminance' || /^l(u)?x$/i.test(String(a.unit_of_measurement || '')) || /illuminan|\blux\b|light.?level/i.test(k + ' ' + (a.friendly_name || '')); };
+        const lux = listOf(/^sensor\./, luxy, s.luxEntity);
+        const ovr = listOf(/^input_boolean\./);
         const sSet = new Set(s.sensors), lSet = new Set(s.lights);
-        body = `<fieldset><legend>${T('ar_motion_sens')}</legend><div class="nblist">${sens.slice(0, 60).map((k) => ck('ar_sens', k, sSet.has(k), esc(this._boxName(k)))).join('') || `<span class="muted">${T('ts_ents_none')}</span>`}</div></fieldset>
-          <fieldset><legend>${T('ar_target_lights')}</legend><div class="nblist">${lights.slice(0, 60).map((k) => ck('ar_lights', k, lSet.has(k), esc(this._boxName(k)))).join('') || `<span class="muted">${T('ts_ents_none')}</span>`}</div></fieldset>
-          <div class="tsrow2"><label>${T('ar_off_after')}<input type="number" name="ar_to" min="1" max="240" value="${esc(s.timeout)}"></label><label>${T('ar_brightness')}<input type="number" name="ar_bri" min="0" max="100" value="${esc(s.brightness)}" placeholder="0 = default"></label></div>
+        body = `<fieldset><legend>${T('ar_motion_sens')}</legend>${anySens ? `<div class="hint">${T('ar_no_motion_dc')}</div>` : ''}<div class="nblist">${sens.map((k) => ck('ar_sens', k, sSet.has(k), esc(this._boxName(k)))).join('') || `<span class="muted">${T('ts_ents_none')}</span>`}</div></fieldset>
+          <fieldset><legend>${T('ar_target_lights')}</legend><div class="nblist">${lights.map((k) => ck('ar_lights', k, lSet.has(k), esc(this._boxName(k)))).join('') || `<span class="muted">${T('ts_ents_none')}</span>`}</div></fieldset>
+          <div class="tsrow2"><label>${T('ar_off_after')}<input type="number" name="ar_to" min="1" max="240" value="${esc(s.timeout)}"></label><label>${T('ar_brightness')}<input type="number" name="ar_bri" min="0" max="100" value="${esc(s.brightness)}"></label></div>
           ${ck('ar_dark', '1', s.onlyDark, T('ar_only_dark'))}
-          <div class="tsrow2"><label>${T('ar_lux_ent')}<select name="ar_lux">${opt('', T('ts_none'), !s.luxEntity)}${lux.slice(0, 80).map((k) => opt(k, this._boxName(k), s.luxEntity === k)).join('')}</select></label><label>${T('ar_lux_below')}<input type="number" name="ar_luxv" min="0" max="100000" value="${esc(s.luxBelow)}"></label></div>
+          <div class="tsrow2"><label>${T('ar_lux_ent')}<select name="ar_lux">${opt('', T('ts_none'), !s.luxEntity)}${lux.map((k) => opt(k, this._boxName(k), s.luxEntity === k)).join('')}</select></label><label>${T('ar_lux_below')}<input type="number" name="ar_luxv" min="0" max="100000" value="${esc(s.luxBelow)}"></label></div>
           <label>${T('ar_override')}<select name="ar_ovr">${opt('', T('ts_none'), !s.overrideEntity)}${ovr.map((k) => opt(k, this._boxName(k), s.overrideEntity === k)).join('')}</select></label>`;
       }
       const title = b.kind === 'auto_left_open' ? T('ar_left_open') : T('ar_motion_light');
       const desc = b.kind === 'auto_left_open' ? T('ar_left_open_d') : T('ar_motion_light_d');
       m.hidden = false;
       m.innerHTML = `<div class="dlg nbdlg ardlg"><h3>${b.oid ? T('nb_h_edit', { name: esc(b.name) }) : title}</h3><div class="nbbody">
-        <div class="hint">${desc}</div>
+        <div class="hint">${desc}</div>${b.old ? `<div class="hint warn" role="note">${T('ar_v015')}</div>` : ''}
         <label>${T('name')}<input name="arname" value="${esc(b.name)}" placeholder="${esc(title)}"></label>
         <label>${T('description')}<input name="ardesc" value="${esc(b.desc)}"></label>
         ${body}
@@ -370,7 +396,7 @@ export const buildersPart = {
       const val = (n) => { const e = q(`[name="${n}"]`); return e ? e.value : ''; };
       b.name = val('arname').trim(); b.desc = val('ardesc').trim();
       if (b.kind === 'auto_left_open') {
-        s.entity = val('ar_ent'); s.state = val('ar_state').trim() || 'open';
+        s.entity = val('ar_ent'); s.state = val('ar_state') || s.state;
         s.minutes = +val('ar_min') || 10; s.repeat = +val('ar_rep') || 0;
         s.conditionEntity = val('ar_cond');
         s.then = this._bldActs('then'); s.cleared = this._bldActs('cleared');
@@ -405,22 +431,19 @@ export const buildersPart = {
       const before = b.oid && b.key ? await this._fetchConfig(b.key) : null;
       const L = this._layout(label), had = b.key && L.builders && L.builders[b.key] ? L.builders[b.key] : null;
       btn.disabled = true;
-      let key = b.key;
+      let key = b.key, labelled = null;
       try {
         await this._saveCfg('automation', oid, Object.assign({ id: oid }, cfg));
         if (!key) {
-          for (let i = 0; i < 30 && !key; i++) {
-            const match = Object.entries(this._hass.states).find(([k, st]) => k.startsWith('automation.') && st && st.attributes && String(st.attributes.id) === String(oid));
-            if (match) key = match[0];
-            else await this._clock.pause(200);
-          }
-          if (!key) key = 'automation.' + slugify(b.name);
-          await this._bldLabel(key, label);
+          key = await this._arFind(oid);
+          labelled = key ? await this._bldLabel(key, label) : false;
         }
-        const LL = this._layout(label);
-        LL.builders = Object.assign({}, LL.builders || {});
-        LL.builders[key] = { kind: b.kind, spec };
-        this._save();
+        if (key) {
+          const LL = this._layout(label);
+          LL.builders = Object.assign({}, LL.builders || {});
+          LL.builders[key] = { kind: b.kind, spec };
+          this._save();
+        }
       } catch (e) { val.textContent = T('nb_not_saved', { e: (e && (e.message || e.code)) || e }); btn.disabled = false; return; }
       this._closeModal();
       this._bld = null;
@@ -431,24 +454,46 @@ export const buildersPart = {
           if (before) await this._saveCfg('automation', oid, before);
           else await this._api('DELETE', `config/automation/config/${encodeURIComponent(oid)}`);
           this._store.changed('cfg:');
+          if (!finalKey) return;
           const LL = this._layout(label); LL.builders = Object.assign({}, LL.builders || {});
           if (had) LL.builders[finalKey] = had; else delete LL.builders[finalKey];
           this._save();
         },
         redo: async () => {
           await this._saveCfg('automation', oid, Object.assign({ id: oid }, cfg));
+          if (!finalKey) return;
           if (!before) await this._bldLabel(finalKey, label);
           const LL = this._layout(label); LL.builders = Object.assign({}, LL.builders || {}); LL.builders[finalKey] = { kind: b.kind, spec }; this._save();
         },
       });
-      this._toast(b.oid ? T('nb_saved', { name: b.name }) : T('nb_made', { name: b.name, fnName: this._fnName(label) }), [{ text: T('undo'), fn: () => this._undo() }]);
+      this._toast(b.oid ? T('nb_saved', { name: b.name }) : labelled === false ? T('nb_made_unlabelled', { name: b.name }) : T('nb_made', { name: b.name, fnName: this._fnName(label) }), [{ text: T('undo'), fn: () => this._undo() }]);
+    },
+    // the automation a recipe just wrote, by its id: its state once Home Assistant has it, else its registry entry; never a
+    // guess from its name, which can be another automation's (0.16.2: that one was labelled and taken for the recipe's)
+    async _arFind(oid) {
+      for (let i = 0; i < 30; i++) {
+        const hit = Object.entries(this._hass.states).find(([k, st]) => k.startsWith('automation.') && st && st.attributes && String(st.attributes.id) === String(oid));
+        if (hit) return hit[0];
+        await this._clock.pause(200);
+      }
+      const reg = await this._ws({ type: 'config/entity_registry/list' }, { fallback: [] });
+      const e = (reg || []).find((x) => x.platform === 'automation' && String(x.unique_id) === String(oid));
+      return e ? e.entity_id : null;
+    },
+    // an entity id no automation has, for a recipe tried before it's saved (0.16.2: tried under a name that was taken,
+    // it stood in for that automation in the sandbox)
+    _arNewKey(name) {
+      const base = 'automation.' + (slugify(name) || 'recipe');
+      let k = base, n = 2;
+      while (this._hass.states[k] || this._entMap.has(k)) k = base + '_' + n++;
+      return k;
     },
     async _arTry() {
       this._arRead();
       const b = this._bld, name = b.name || (b.kind === 'auto_left_open' ? T('ar_left_open') : T('ar_motion_light'));
       const spec = cleanAutoRecipe(b.kind, b.spec), why = this._arWhy(b.kind, spec, name);
       if (why) { this._$.modal.querySelector('.aval').textContent = why; return; }
-      const key = b.key || 'automation.' + slugify(name);
+      const key = b.key || this._arNewKey(name);
       const cfg = generateAutoRecipe(b.kind, spec, { alias: name, description: b.desc });
       this._closeModal();
       await this._openSandbox({ extra: { id: key, cfg } });

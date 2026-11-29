@@ -103,9 +103,13 @@ async def test_mqtt_sensor_whose_unit_is_converted(hass: HomeAssistant, mock_has
     assert res["sensor.bare"] == {"entities": [], "domains": [], "all": False, "how": "mqtt", "topics": ["h/b"]}
 
 
-def test_mqtt_switch_falsy_state_on_off() -> None:
-    """_mqtt_map keeps falsy state_on / state_off values instead of falling back to payload_on/off (0.13.2)."""
+def test_mqtt_switch_empty_state_on_off() -> None:
+    """0.16.2 an MQTT switch's empty state_on / state_off falls back to payload_on / payload_off, as Home Assistant's
+    mqtt/switch.py reads it (state_on or payload_on): 0.14 kept the empty one, so "ON" meant nothing."""
     from custom_components.functions_board.sources import _mqtt_map
 
-    rule = _mqtt_map("switch", "homeassistant.components.mqtt.switch", {"state_on": "", "payload_on": "ON", "state_off": 0, "payload_off": "OFF"})
-    assert rule is not None and rule["map"][""] == "on" and rule["map"][0] == "off", rule
+    rule = _mqtt_map("switch", "homeassistant.components.mqtt.switch", {"state_on": "", "payload_on": "ON", "state_off": "", "payload_off": "OFF"})
+    assert rule is not None and rule["map"] == {"ON": "on", "OFF": "off", "None": "unknown"}, rule
+    # a state_on that's set wins over the payload, as before
+    rule = _mqtt_map("switch", "homeassistant.components.mqtt.switch", {"state_on": "1", "payload_on": "ON", "payload_off": "OFF"})
+    assert rule is not None and rule["map"] == {"1": "on", "OFF": "off", "None": "unknown"}, rule

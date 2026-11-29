@@ -59,6 +59,9 @@ const fields = (x, keys) => Object.fromEntries(keys.map((k) => [k, Array.isArray
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 // a helper domain this Home Assistant hasn't loaded has no list: none of it
 const helperIds = async () => Object.fromEntries(await Promise.all(HELPERS.map(async (d) => [d, ((await ws({ type: d + '/list' }).catch(() => [])) || []).map((h) => h.id)])));
+// the helper integrations a test may set up through Settings (the board's HELPER_PLATFORMS)
+const ENTRY_HELPERS = new Set(['template', 'group', 'utility_meter', 'derivative', 'integration', 'min_max', 'threshold', 'statistics', 'trend', 'filter', 'random',
+  'switch_as_x', 'tod', 'history_stats', 'generic_thermostat', 'generic_hygrostat', 'mold_indicator', 'combine']);
 async function snapshot() {
   const states = await rest('GET', 'states');
   const [ents, devs, areas] = await ws({ type: 'config/entity_registry/list' }, { type: 'config/device_registry/list' }, { type: 'config/area_registry/list' });
@@ -68,6 +71,8 @@ async function snapshot() {
     areas: areas.map((a) => a.area_id),
     helpers: await helperIds(),
     scenes: states.filter((x) => x.entity_id.startsWith('scene.') && x.attributes.id).map((x) => x.attributes.id),
+    // helpers made through their setup in Settings (template helpers from Template Studio or an import) are config entries
+    entries: (await ws({ type: 'config_entries/get' })).map((e) => e.entry_id),
   };
   const autos = {}, scripts = {}, on = {};
   for (const s of states) {
@@ -115,6 +120,7 @@ async function restore(snap) {
     const nowHelpers = await helperIds();
     for (const d of HELPERS) for (const id of nowHelpers[d]) if (!R.helpers[d].includes(id)) { await ws({ type: d + '/delete', [d + '_id']: id }).catch(() => {}); done.push(`deleted ${d} ${id}`); }
     for (const x of states) if (x.entity_id.startsWith('scene.') && x.attributes.id && !R.scenes.includes(x.attributes.id)) { await rest('DELETE', 'config/scene/config/' + encodeURIComponent(x.attributes.id)).catch(() => {}); done.push('deleted scene ' + x.attributes.id); }
+    if (R.entries) for (const e of await ws({ type: 'config_entries/get' })) if (!R.entries.includes(e.entry_id) && ENTRY_HELPERS.has(e.domain)) { await rest('DELETE', 'config/config_entries/entry/' + encodeURIComponent(e.entry_id)).catch(() => {}); done.push(`deleted ${e.domain} helper ${e.title}`); }
     const [ents, devs] = await ws({ type: 'config/entity_registry/list' }, { type: 'config/device_registry/list' });
     for (const e of ents) {
       const was = R.ents[e.entity_id];

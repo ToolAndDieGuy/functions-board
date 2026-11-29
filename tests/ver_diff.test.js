@@ -40,8 +40,13 @@ const texts = lines.map((l) => l.text);
 check('reports run mode change in plain English', texts.some((t) => /Run mode changed from single to restart/i.test(t)), texts);
 check('reports wait duration change ("Waits 15 min instead of 10 min")', texts.some((t) => /Waits 15 min instead of 10 min/i.test(t)), texts);
 check('reports added time trigger', lines.some((l) => l.kind === 'added' && l.area === 'trigger' && /07:00:00/.test(l.text)), lines);
-check('reports time window condition change', texts.some((t) => /Time window.*after 22:00:00.*after 21:00:00/i.test(t)), texts);
-check('reports action parameter change (brightness 120 -> 220)', texts.some((t) => /brightness.*120.*220/i.test(t)), texts);
+check('reports time window condition change: what it is now, and what it was', texts.some((t) => /^A condition is now: the time is after 21:00:00 and before 06:00:00 \(it was: the time is after 22:00:00 and before 06:00:00\)$/.test(t)), texts);
+check('reports action parameter change (brightness 120 -> 220), the new value first', texts.some((t) => /^light\.turn_on on light\.garage: brightness is 220 instead of 120$/.test(t)), texts);
+check('0.16.2 a trigger\'s "for" changed says which trigger, and its new and old lengths', texts.includes('binary_sensor.motion turns on: now needs it to last 15 min instead of 10 min'), texts);
+const named = diffConfigs(baseAuto, Object.assign({}, baseAuto, { triggers: [{ trigger: 'state', entity_id: 'binary_sensor.motion', to: 'off', for: '00:10:00' }] }), 'automation', { name: (k) => (k === 'binary_sensor.motion' ? 'Garage motion' : k) }).map((l) => l.text);
+check('0.16.2 a changed trigger says what it is now and what it was, by name', JSON.stringify(named) === JSON.stringify(['A trigger is now: Garage motion turns off (it was: Garage motion turns on)']), named);
+const step = diffConfigs({ alias: 'S', sequence: [{ wait_for_trigger: [], timeout: '00:05:00' }, { choose: [{ conditions: [] }, { conditions: [] }] }] }, { alias: 'S', sequence: [{ wait_for_trigger: [], timeout: '00:10:00' }, { choose: [{ conditions: [] }, { conditions: [1] }] }] }, 'script').map((l) => l.text);
+check('0.16.2 a step\'s words start with a capital, and a choice counts its options', JSON.stringify(step) === JSON.stringify(['Wait for a trigger: gives up after 10 min instead of 5 min', 'Changed action: a choice of 2 options']), step);
 check('reports added action', lines.some((l) => l.kind === 'added' && l.area === 'action' && /notify\.mobile_app/.test(l.text)), lines);
 
 // 4. Helper diffs (input_select options, timer duration, input_number range)
@@ -78,3 +83,13 @@ check('diffSnapshots detects added, removed, changed items and layout change',
   && sd.items.some((x) => x.key === 'automation.a' && x.status === 'changed' && x.lines.length >= 4)
   && sd.layoutChanged === true,
   sd);
+
+// 0.16.2 a sun trigger's offset written as a mapping or in seconds reads as a duration, not "[object Object]"
+{
+  const sunA = { alias: 'Porch', triggers: [{ trigger: 'sun', event: 'sunset', offset: { minutes: -30 } }], actions: [] };
+  const sunB = { alias: 'Porch', triggers: [{ trigger: 'sun', event: 'sunset', offset: { minutes: -45 } }], actions: [] };
+  const sunC = { alias: 'Porch', triggers: [{ trigger: 'sun', event: 'sunrise', offset: 900 }], actions: [] };
+  const t1 = diffConfigs(sunA, sunB, 'automation').map((l) => l.text).join(' | ');
+  const t2 = diffConfigs(sunA, sunC, 'automation').map((l) => l.text).join(' | ');
+  check('0.16.2 a sun offset as a mapping or seconds reads as a duration', /-45 min/.test(t1) && /-30 min/.test(t1) && /\+15 min/.test(t2) && !/object/.test(t1 + t2), [t1, t2]);
+}

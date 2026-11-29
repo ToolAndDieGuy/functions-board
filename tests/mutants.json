@@ -368,8 +368,8 @@
  {
   "name": "rules: a quick node suite left out of CI",
   "file": ".github/workflows/validate.yml",
-  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|studio|ver_diff|share|clock|link|store'",
-  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|studio|ver_diff|share|clock|link|store'",
+  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|studio|ver_diff|snapshot_yaml|clock|link|store'",
+  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|studio|ver_diff|snapshot_yaml|clock|link|store'",
   "suite": "static",
   "expect": "every quick node suite runs in CI"
  },
@@ -458,8 +458,8 @@
  {
   "name": "board: a failed call isn't in the Diagnostics file",
   "file": "custom_components/functions_board/frontend/ui/diagnostics.js",
-  "find": "Object.assign(await this._ws(msg), { board_errors: this._ha.exportErrors(anonymise) })",
-  "replace": "Object.assign(await this._ws(msg), {})",
+  "find": "JSON.stringify(Object.assign(res, { board_errors: this._ha.exportErrors(anonymise) }), null, 2)",
+  "replace": "JSON.stringify(Object.assign(res, {}), null, 2)",
   "suite": "board-regress",
   "only": "0.10.0 a call that fails",
   "expect": "0.10.0 a failed call is in the Diagnostics file"
@@ -804,126 +804,6 @@
   "fresh": true
  },
  {
-  "name": "import: an automation that also does much else joins what it switches",
-  "file": "custom_components/functions_board/frontend/lib/wiring.js",
-  "find": "ts.forEach((t) => (ts.length * 2 >= does ? union(L, t) : tie(L, t, 'switches', L, t)));",
-  "replace": "ts.forEach((t) => union(L, t));",
-  "suite": "import",
-  "expect": "F4 one that also does much else"
- },
- {
-  "name": "import: a mode that switches eight joins them",
-  "file": "custom_components/functions_board/frontend/lib/wiring.js",
-  "find": "if (!ts.length || ts.length > 6) return;",
-  "replace": "if (!ts.length) return;",
-  "suite": "import",
-  "expect": "F4 one that switches eight is a mode"
- },
- {
-  "name": "import: any two first words fence a helper",
-  "file": "custom_components/functions_board/frontend/lib/wiring.js",
-  "find": "if (said) [...by.keys()]",
-  "replace": "if (false) [...by.keys()]",
-  "suite": "import",
-  "expect": "F3 two automations that turn on one scene"
- },
- {
-  "name": "import: no name fences",
-  "file": "custom_components/functions_board/frontend/lib/wiring.js",
-  "find": "    Ls = side(Ls, gl, fam, fam(gl), like, true);\n",
-  "replace": "",
-  "suite": "import",
-  "expect": "F2 the systems that set them are parts of their own"
- },
- {
-  "name": "import: a switch's taps pair up before the devices claim theirs",
-  "file": "custom_components/functions_board/frontend/lib/wiring.js",
-  "find": "const keys = [...srcs.keys()].sort((x, y) => x.startsWith('buttons:') - y.startsWith('buttons:'));",
-  "replace": "const keys = [...srcs.keys()];",
-  "suite": "import",
-  "expect": "F6 a switch's other taps pair up"
- },
- {
-  "name": "import: the taps go by what was grouped before the devices",
-  "file": "custom_components/functions_board/frontend/lib/wiring.js",
-  "find": "if (k.startsWith('buttons:') && (!ki || !keys[ki - 1].startsWith('buttons:'))) part0 = snapshot();",
-  "replace": "",
-  "suite": "import",
-  "expect": "F6 a switch's other taps pair up"
- },
- {
-  "name": "import: names that say two systems on one device are one part",
-  "file": "custom_components/functions_board/frontend/lib/wiring.js",
-  "find": "    let heads;\n    if (named.length >= 2) {",
-  "replace": "    let heads;\n    if (false) {",
-  "suite": "import",
-  "expect": "F7 names that say two systems on one device"
- },
- {
-  "name": "import: two parts meeting at a device become one",
-  "file": "custom_components/functions_board/frontend/lib/wiring.js",
-  "find": "      if (roots.length > 1) {",
-  "replace": "      if (false) {",
-  "suite": "import",
-  "expect": "F6 two parts that start from one device stay apart"
- },
- {
-  "name": "import: the piece that operates a device doesn't join",
-  "file": "custom_components/functions_board/frontend/lib/wiring.js",
-  "find": "    if (cs.length && cs.length <= 3) cs.filter((L) => !part0.has(L)).forEach((L) => union(Ls[0], L));",
-  "replace": "",
-  "suite": "import",
-  "expect": "F6 automations that start from one device are one part, with the tap"
- },
- {
-  "name": "import: no tie for checking another part's helper",
-  "file": "custom_components/functions_board/frontend/lib/wiring.js",
-  "find": "(reads.get(gl) || new Set()).forEach((L) => tie(L, gl, 'reads', L, gl));",
-  "replace": "",
-  "suite": "import",
-  "expect": "F5 a flow that checks another part|F8 a script one part runs"
- },
- {
-  "name": "import: no tie for changing what another part starts from",
-  "file": "custom_components/functions_board/frontend/lib/wiring.js",
-  "find": "cs.forEach((C) => Ls.forEach((L) => tie(C, L, 'starts', C, via.get(k))));",
-  "replace": "",
-  "suite": "import",
-  "expect": "F6 a script that changes what another part starts from"
- },
- {
-  "name": "import: a Node-RED tab's groups and tabs named alike stay apart",
-  "file": "custom_components/functions_board/frontend/lib/wiring.js",
-  "find": "if (tabs.has(t)) union(tabs.get(t), L); else tabs.set(t, L);",
-  "replace": "tabs.set(t, L);",
-  "suite": "import",
-  "expect": "F5 the scripts a flow runs are one part"
- },
- {
-  "name": "import: a flow with one piece it uses is a part",
-  "file": "custom_components/functions_board/frontend/lib/wiring.js",
-  "find": "ids.filter((id) => kind(id) !== 'nodered').length >= 2",
-  "replace": "ids.filter((id) => kind(id) !== 'nodered').length >= 1",
-  "suite": "import",
-  "expect": "F5 a flow with one piece it uses is no part"
- },
- {
-  "name": "import: a family the name says doesn't join",
-  "file": "custom_components/functions_board/frontend/lib/wiring.js",
-  "find": "byPre.forEach((s) => { const g = [...s]; g.forEach((id) => union(g[0], id)); });",
-  "replace": "",
-  "suite": "import",
-  "expect": "F7 a family the name says"
- },
- {
-  "name": "import: any number of automations starting alike pair up",
-  "file": "custom_components/functions_board/frontend/lib/wiring.js",
-  "find": "if (g.length >= 2 && g.length <= 8)",
-  "replace": "if (g.length >= 2)",
-  "suite": "import",
-  "expect": "F7 nine of them"
- },
- {
   "name": "nrGroups: a disabled tab isn't marked",
   "file": "custom_components/functions_board/frontend/lib/wiring.js",
   "find": "events: [...events], off: !!(tab && tab.disabled) });",
@@ -1009,14 +889,6 @@
   "replace": "        item[\"off\"] = False\n",
   "suite": "backend",
   "expect": "nodered"
- },
- {
-  "name": "import: a device a dozen automations start from joins them",
-  "file": "custom_components/functions_board/frontend/lib/wiring.js",
-  "find": "    if (Ls.length < 2 || Ls.length > 12) return;",
-  "replace": "    if (Ls.length < 2) return;",
-  "suite": "import",
-  "expect": "F11 thirteen automations"
  },
  {
   "name": "delete with items: a piece in another function goes",
@@ -1890,8 +1762,8 @@
  {
   "name": "board: a replay starts now, not at the period's start",
   "file": "custom_components/functions_board/frontend/ui/sandbox.js",
-  "find": "      await this._sbxNew(g.label, { at: from, start: h.start, answers: [], items: g.opts.items.map((x) => x.id) }, g.extra);",
-  "replace": "      await this._sbxNew(g.label, { at: Date.now(), start: h.start, answers: [], items: g.opts.items.map((x) => x.id) }, g.extra);",
+  "find": "      await this._sbxNew(g.label, { at: from, start: h.start, answers: [], items: g.opts.items.map((x) => x.id) }, g.extra, dw);",
+  "replace": "      await this._sbxNew(g.label, { at: Date.now(), start: h.start, answers: [], items: g.opts.items.map((x) => x.id) }, g.extra, dw);",
   "suite": "board-regress",
   "expect": "starts from the home six hours ago",
   "only": "0.11.2 the sandbox: replay a period from history"
@@ -2598,7 +2470,7 @@
  {
   "name": "zwave: multi-endpoint child devices ignored again",
   "file": "custom_components/functions_board/zwave.py",
-  "find": "if endpoint is not None and (v.endpoint or 0) != endpoint:",
+  "find": "if eps is not None and (v.endpoint or 0) not in eps:",
   "replace": "if False:",
   "suite": "backend",
   "expect": "test_zwave_values_multi_endpoint_child"
@@ -2729,14 +2601,6 @@
   "expect": "Waits 15 min instead of 10 min"
  },
  {
-  "name": "share: anonymizer skips replacing entity IDs in strings and templates",
-  "file": "custom_components/functions_board/frontend/lib/share.js",
-  "find": "      return this.entity(dom, obj);",
-  "replace": "      return full;",
-  "suite": "share",
-  "expect": "zero privacy canaries leak"
- },
- {
   "name": "setup: 0.16.0's check Repairs are left behind",
   "file": "custom_components/functions_board/__init__.py",
   "find": "    _clear_old_repairs(hass)\n",
@@ -2768,5 +2632,306 @@
   "suite": "board-regress",
   "only": "0.16.1 Turn off",
   "expect": "its message has Undo"
+ },
+ {
+  "name": "recipes: left open waits out the repeat after it closes (0.15's delay)",
+  "file": "custom_components/functions_board/frontend/lib/builders.js",
+  "find": "sequence: s.then.concat([waitLeave(s.repeat)])",
+  "replace": "sequence: s.then.concat([{ delay: { minutes: s.repeat } }])",
+  "suite": "builder",
+  "expect": "alerts after 10 min and again every 15"
+ },
+ {
+  "name": "recipes: left open waits for a close that already happened",
+  "file": "custom_components/functions_board/frontend/lib/builders.js",
+  "find": "  const waitLeave = (minutes) => ({\n    if: [still],\n    then: [Object.assign(",
+  "replace": "  const waitLeave = (minutes) => ({\n    if: [],\n    then: [Object.assign(",
+  "suite": "builder",
+  "expect": "closed while the alert was still running"
+ },
+ {
+  "name": "recipes: a motion light goes off when one sensor is clear",
+  "file": "custom_components/functions_board/frontend/lib/builders.js",
+  "find": "      { wait_template: `{{ not (${s.sensors.map((e) => `is_state(${q(e)}, 'on')`).join(' or ')}) }}` },\n",
+  "replace": "",
+  "suite": "builder",
+  "expect": "0.16.2 motion light with two sensors"
+ },
+ {
+  "name": "recipes: a motion light offers every binary sensor as a motion sensor",
+  "file": "custom_components/functions_board/frontend/ui/builders.js",
+  "find": "let sens = listOf(/^binary_sensor\\./, (k) => MOVES.has(dc(k)), s.sensors), anySens = false;",
+  "replace": "let sens = listOf(/^binary_sensor\\./), anySens = false;",
+  "suite": "board-regress",
+  "only": "0.16.2 the automation recipes",
+  "expect": "only motion, occupancy and presence sensors"
+ },
+ {
+  "name": "versions: Compare reads from now back to the version",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "      const diff = diffSnapshots(c.v.snapshot, otherSnap, { name: (k) => this._boxName(k) });",
+  "replace": "      const diff = diffSnapshots(otherSnap, c.v.snapshot, { name: (k) => this._boxName(k) });",
+  "suite": "board-regress",
+  "only": "0.16.0 Board Intelligence",
+  "expect": "Compare says what changed since the version"
+ },
+ {
+  "name": "problems: a never-run automation made yesterday is quiet",
+  "file": "custom_components/functions_board/frontend/lib/wiring.js",
+  "find": "      if (now - made >= (days > 0 ? days : 30) * 86400000) item =",
+  "replace": "      if (true) item =",
+  "suite": "problems",
+  "expect": "a never-run automation is quiet only once"
+ },
+ {
+  "name": "isolation: template helpers a test made stay",
+  "file": "tests/e2e/ha-api.js",
+  "find": "if (!R.entries.includes(e.entry_id) && ENTRY_HELPERS.has(e.domain))",
+  "replace": "if (false)",
+  "suite": "e2e-isolation",
+  "expect": "a template helper it made through its setup is gone",
+  "fresh": true
+ },
+ {
+  "name": "diagnostics: an icon is anonymised",
+  "file": "custom_components/functions_board/diagnostics.py",
+  "find": "            if key == \"icon\" and ICON_RE.match(v):\n                return v\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_anonymised_icons"
+ },
+ {
+  "name": "diagnostics YAML: a helper set up in YAML is left out",
+  "file": "custom_components/functions_board/frontend/ui/diagnostics.js",
+  "find": "if (it.yaml && !it.cfg && it.dom !== 'automation' && it.dom !== 'script') { const cfg = helperFromState(it.dom, this._hass.states[k]); if (cfg) it.cfg = cfg; }",
+  "replace": "if (false) { }",
+  "suite": "board-regress",
+  "only": "0.16.2 Diagnostics as YAML",
+  "expect": "its helpers set up in YAML"
+ },
+ {
+  "name": "diagnostics YAML: a helper's icon is not read from its state",
+  "file": "custom_components/functions_board/frontend/lib/snapshot_yaml.js",
+  "find": "  if (a.icon) out.icon = String(a.icon);\n",
+  "replace": "",
+  "suite": "snapshot_yaml",
+  "expect": "read back from its state, its icon as it is"
+ },
+ {
+  "name": "YAML: text that YAML reads as a time of day is written plain",
+  "file": "custom_components/functions_board/frontend/lib/wiring.js",
+  "find": "|[-+]?\\d[\\d_]*(?::[0-5]?\\d)+(?:\\.[\\d_]*)?",
+  "replace": "",
+  "suite": "snapshot_yaml",
+  "expect": "read as something else is quoted"
+ },
+ {
+  "name": "versions: deleting on restore needs no way back",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "if (!backup && !p.savedAs && [...choices.values()].includes('delete')) { val.textContent = T('ver_delete_needs_backup'); return; }",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.13.2 audit",
+  "expect": "deleting without saving what"
+ },
+ {
+  "name": "zwave: a child device for a group of endpoints lists every value of the node",
+  "file": "custom_components/functions_board/zwave.py",
+  "find": "                eps = {int(i) for i in getattr(grp, \"endpoint_indices\", None) or ()}\n",
+  "replace": "                eps = None\n",
+  "suite": "backend",
+  "expect": "test_zwave_values_endpoint_group_child"
+ },
+ {
+  "name": "backend: an MQTT switch keeps an empty state_on instead of its payload",
+  "file": "custom_components/functions_board/sources.py",
+  "find": "get(\"state_on\") or get(\"payload_on\", \"ON\"): \"on\"",
+  "replace": "(get(\"state_on\") if get(\"state_on\") is not None else get(\"payload_on\", \"ON\")): \"on\"",
+  "suite": "backend",
+  "expect": "test_mqtt_switch_empty_state_on_off"
+ },
+ {
+  "name": "versions: a second read of the snapshots at the same time replaces the first",
+  "file": "custom_components/functions_board/versions.py",
+  "find": "        if (snaps := self._blobs.get(label)) is not None:\n            return snaps\n        snaps = {}\n",
+  "replace": "        snaps = {}\n",
+  "suite": "backend",
+  "expect": "test_versions_two_saves_at_once_keep_both"
+ },
+ {
+  "name": "diagnostics: a name found in any case replaces Home Assistant's own words",
+  "file": "custom_components/functions_board/diagnostics.py",
+  "find": "        if kind == \"name\" and found != text and found in self._words:\n            return found\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_anonymiser_keeps_home_assistants_own_words"
+ },
+ {
+  "name": "sandbox: an MQTT cover position is rounded instead of divided as Home Assistant does",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "Math.max(0, Math.floor(((n - closed) * 100) / (open - closed)))",
+  "replace": "Math.max(0, Math.round(((n - closed) * 100) / (open - closed)))",
+  "suite": "sandbox",
+  "expect": "0.16.2 MQTT cover position divides as Home Assistant does"
+ },
+ {
+  "name": "sandbox: a time pattern reads the clock at a fixed offset, so the hour the clocks repeat goes by",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "      const p = tzParts(u, this.tz);\n      if (!H(p.h))",
+  "replace": "      const p = tzParts(u, 'Etc/GMT+4');\n      if (!H(p.h))",
+  "suite": "sandbox",
+  "expect": "0.16.2 _patternNext matches the hour the clocks repeat twice"
+ },
+ {
+  "name": "sandbox: followAll asks a min/max with nothing moved after the first pass",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "        if (pass && f.rule.kind === 'min_max') {",
+  "replace": "        if (false) {",
+  "suite": "sandbox",
+  "expect": "0.16.2 followAll: a min/max fed by another helper"
+ },
+ {
+  "name": "versions: a sun offset written as a mapping is put in the sentence as it is",
+  "file": "custom_components/functions_board/frontend/lib/ver_diff.js",
+  "find": "offset: offText(t.offset) })",
+  "replace": "offset: t.offset })",
+  "suite": "ver_diff",
+  "expect": "0.16.2 a sun offset as a mapping"
+ },
+ {
+  "name": "sandbox: closed while it still reads, the board keeps the sandbox's mark",
+  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "find": "      if (!g) { this._$.board.classList.remove('sbx'); this._$.sbxpill.hidden = true; return; }",
+  "replace": "      if (!g) return;",
+  "suite": "board-regress",
+  "only": "0.16.2 the sandbox closed while it still reads",
+  "expect": "no sandbox mark is left on the board"
+ },
+ {
+  "name": "sandbox: a load for a drawer since closed makes its engine the sandbox",
+  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "find": "      if (!dw || this._drawer !== dw || dw.mode !== 'sandbox') return;",
+  "replace": "      if (!this._drawer || this._drawer.mode !== 'sandbox') return;",
+  "suite": "board-regress",
+  "only": "0.16.2 the sandbox closed while it still reads",
+  "expect": "the second is the sandbox that opens"
+ },
+ {
+  "name": "tools: Where used looks only for what names the item",
+  "file": "custom_components/functions_board/frontend/ui/tools.js",
+  "find": "            if (!reaches(r)) return;",
+  "replace": "            return;",
+  "suite": "board-regress",
+  "only": "0.16.2 Where used lists",
+  "expect": "through that area"
+ },
+ {
+  "name": "builders: a recipe tried takes the id its name makes, taken or not",
+  "file": "custom_components/functions_board/frontend/ui/builders.js",
+  "find": "      const key = b.key || this._arNewKey(name);",
+  "replace": "      const key = b.key || 'automation.' + slugify(name);",
+  "suite": "board-regress",
+  "only": "0.16.2 a recipe tried",
+  "expect": "runs beside that automation"
+ },
+ {
+  "name": "builders: a saved recipe not seen yet is looked for nowhere else",
+  "file": "custom_components/functions_board/frontend/ui/builders.js",
+  "find": "      const reg = await this._ws({ type: 'config/entity_registry/list' }, { fallback: [] });\n      const e = (reg || []).find((x) => x.platform === 'automation' && String(x.unique_id) === String(oid));\n      return e ? e.entity_id : null;",
+  "replace": "      return null;",
+  "suite": "board-regress",
+  "only": "0.16.2 a recipe tried",
+  "expect": "a saved recipe is found by its id"
+ },
+ {
+  "name": "versions: Delete on restore is sent for a script set up in YAML",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "if (await this._api('GET', `config/script/config/${encodeURIComponent(sid)}`, undefined, { optional: 'one set up in YAML has no stored config to read', fallback: null })) await this._api('DELETE'",
+  "replace": "if (true) await this._api('DELETE'",
+  "suite": "board-regress",
+  "only": "0.13.2 audit",
+  "expect": "set up in YAML leaves it as it is"
+ },
+ {
+  "name": "board: a rebuild of a function the person has left opens it again",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      if (keep && this._data.ui.current && this._data.ui.current !== label) return;\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.16.2 a rebuild asked",
+  "expect": "the function the person went to stays open"
+ },
+ {
+  "name": "recipe: the motion light counts a light changed by hand long after its own turn_on as its own",
+  "file": "custom_components/functions_board/frontend/lib/builders.js",
+  "find": "const ML_GRACE = 30;",
+  "replace": "const ML_GRACE = 3000;",
+  "suite": "builder",
+  "expect": "turned off and on again by hand"
+ },
+ {
+  "name": "recipe: the motion light turns on every light, also one already on (and then owns it)",
+  "file": "custom_components/functions_board/frontend/lib/builders.js",
+  "find": "...s.lights.map((e) => ({ if: [tpl(`${q(e)} in fb_mine`)], then: [onAct(e)] })),",
+  "replace": "...s.lights.map((e) => onAct(e)),",
+  "suite": "builder",
+  "expect": "already on is left on"
+ },
+ {
+  "name": "board: deleting a function ignores uses through an area, label or device",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "(want.has(r.ref) ? [r.ref] : this._reached(r).filter((x) => want.has(x)))",
+  "replace": "(want.has(r.ref) ? [r.ref] : [])",
+  "suite": "board-regress",
+  "only": "0.16.2 Where used",
+  "expect": "deleting a function"
+ },
+ {
+  "name": "sandbox: a number set out of range is clamped (the differential test sees it)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "    if ((lo != null && v < lo) || (hi != null && v > hi)) return { text: T('sbx_refused_number', { name, v, lo, hi }) };",
+  "replace": "",
+  "suite": "diff",
+  "expect": "number_set_past"
+ },
+ {
+  "name": "backend: the versioned files are served from frontend/ itself, not their copy",
+  "file": "custom_components/functions_board/__init__.py",
+  "find": "StaticPathConfig(f\"{STATIC_V_URL}/{digest}\", str(copy), True)",
+  "replace": "StaticPathConfig(f\"{STATIC_V_URL}/{digest}\", str(FRONTEND_DIR), True)",
+  "suite": "backend",
+  "expect": "test_static_served_from_its_snapshot"
+ },
+ {
+  "name": "backend: Repairs check automations that are turned off",
+  "file": "custom_components/functions_board/missing.py",
+  "find": "            if st is None or (entry.domain == \"automation\" and st.state == STATE_OFF):",
+  "replace": "            if st is None:",
+  "suite": "backend",
+  "expect": "test_missing_refs_repair"
+ },
+ {
+  "name": "backend: Repairs count a disabled entity as missing",
+  "file": "custom_components/functions_board/missing.py",
+  "find": "return eid is not None and (hass.states.get(eid) is not None or ents.async_get(eid) is not None)",
+  "replace": "return eid is not None and hass.states.get(eid) is not None",
+  "suite": "backend",
+  "expect": "test_missing_refs_repair"
+ },
+ {
+  "name": "backend: Repairs ignore what the board dismissed",
+  "file": "custom_components/functions_board/missing.py",
+  "find": "and _board_key(kind, x) not in dismissed]",
+  "replace": "]",
+  "suite": "backend",
+  "expect": "test_missing_refs_repair"
+ },
+ {
+  "name": "backend: a Repair stays after nothing is missing",
+  "file": "custom_components/functions_board/missing.py",
+  "find": "            if domain == DOMAIN and issue_id.startswith(ISSUE_PREFIX) and issue_id[len(ISSUE_PREFIX):] not in found:",
+  "replace": "            if False:",
+  "suite": "backend",
+  "expect": "test_missing_refs_repair"
  }
 ]

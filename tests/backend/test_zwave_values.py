@@ -119,3 +119,26 @@ async def test_zwave_values_multi_endpoint_child(hass: HomeAssistant, hass_ws_cl
     assert res is not None and res["node_id"] == 2
     assert [v["id"] for v in res["values"]] == ["2-37-2-currentValue"]
     assert res["values"][0]["endpoint"] == 2
+
+
+async def test_zwave_values_endpoint_group_child(hass: HomeAssistant, hass_ws_client) -> None:
+    """0.16.2 a child device Home Assistant makes for a group of endpoints (<home>-<node>-g<group>, a meter clamp's import
+    and export) lists the values of every endpoint in the group, and none of the others."""
+    ep2 = _value(2, 50, "Meter", "value", 65537, label="Clamp 1 import", value=1.5)
+    ep2.endpoint, ep2.value_id = 2, "2-50-2-value-65537"
+    ep3 = _value(2, 50, "Meter", "value", 65537, label="Clamp 1 export", value=0.5)
+    ep3.endpoint, ep3.value_id = 3, "2-50-3-value-65537"
+    ep4 = _value(2, 50, "Meter", "value", 65537, label="Clamp 2 import", value=2.5)
+    ep4.endpoint, ep4.value_id = 4, "2-50-4-value-65537"
+    entry, _dev, _plain, _missing = await _setup(hass, extra=(ep2, ep3, ep4))
+    node = entry.runtime_data.client.driver.controller.nodes[2]
+    node.endpoint_groups = {1: SimpleNamespace(id=1, label="Clamp 1", is_main_device=False, endpoint_indices=(2, 3))}
+    child = dr.async_get(hass).async_get_or_create(config_entry_id=entry.entry_id, identifiers={("zwave_js", f"{HOME}-2-g1")}, name="Clamp 1")
+    ws = await hass_ws_client(hass)
+    res = (await _ask(ws, child.id))["result"]
+    assert res is not None and res["node_id"] == 2, res
+    assert [v["id"] for v in res["values"]] == ["2-50-2-value-65537", "2-50-3-value-65537"], res["values"]
+    # a group the node doesn't have lists nothing rather than every value
+    lost = dr.async_get(hass).async_get_or_create(config_entry_id=entry.entry_id, identifiers={("zwave_js", f"{HOME}-2-g7")}, name="Gone clamp")
+    res = (await _ask(ws, lost.id))["result"]
+    assert res is not None and res["values"] == [], res

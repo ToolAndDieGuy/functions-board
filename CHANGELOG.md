@@ -1,5 +1,66 @@
 # Changelog
 
+## 0.16.2 (2026-11-29)
+
+A careful look through everything 0.14 to 0.16 added, with what it found fixed, and Repairs for what's gone.
+
+**New**
+
+- **Repairs for what's gone.** A function whose automations or scripts use an entity, device, area, floor or label
+  Home Assistant no longer has gets a Repair (Settings → Repairs) saying what and where, even with no board open.
+  It's worked out from what Home Assistant itself says each one uses, leaves out automations that are turned off
+  (they may be off on purpose) and what you've dismissed on the board, and goes away once nothing is missing.
+- **The motion light turns off only what it turned on.** A light that was already on when someone came in, or that
+  someone turned on by hand while it waited, stays on. With several sensors it waits until every one is clear, and
+  motion while it waits starts the time over. Motion lights made with an earlier version still open in the recipe:
+  save one there to get this.
+- **Where used** also lists the automations and scripts that reach the item through its area, floor, label or device
+  (an automation closing every cover in the garage, say), and says through what.
+
+**Changed**
+
+- **Share as YAML package** has moved into **Diagnostics** (About → Diagnostics…): tick *As Home Assistant YAML
+  instead* for the open function's automations, scripts and helpers in one file, anonymised or with real names as
+  for any diagnostics file. It now includes the helpers set up in YAML that the automations use, and keeps icons as
+  they are. The function menu's Share item is gone: for sharing automations to use in another home, Home Assistant's
+  blueprints are the way.
+- **The automation recipes ask what fits:** the states of what you picked, motion sensors for motion and light
+  sensors for light.
+- **Where used** no longer says something is safe to change or remove when nothing uses it: it says what it looked
+  through (automations, scripts, helpers, groups, scenes and Node-RED flows; not dashboards or other integrations).
+- The version, Compare and Where used dialogs say what they mean in plain words.
+
+**Fixed**
+
+- **The left-open recipe** runs its "once it's closed" step when you've set it to remind again (it never ran then).
+- **Compare** reads from the saved version to now ("What changed since …"): it had the two the wrong way round. It
+  writes a sun trigger's offset as a time ("-30 min"), not "[object Object]".
+- **Quiet automations** leave out ones made since the window began, so a new automation isn't "never run".
+- **Deleting a function** keeps a piece that something outside it reaches through an area, floor, label or device,
+  as it already did for one that names it.
+- **Making a version active** with *Delete from Home Assistant* on a script or helper set up in YAML leaves it as it
+  is and says so (Home Assistant can't delete those), as it already did for automations.
+- **Two versions saved at the same moment** both keep what they saved.
+- **Going to another function** right after an Undo (or anything else that changed a box's problems) no longer
+  jumps back to the first one a moment later, where its menu would act on the wrong function.
+- **After an update, before the restart**, an open board or one opened again keeps loading the files it started
+  with, never some old and some new ones.
+- **Anonymised diagnostics** keep Home Assistant's own words: with an entity named "Temperature" or "Motion", an
+  `attribute: temperature` or a device trigger's `type: motion` was replaced too.
+- **A Z-Wave device that Home Assistant splits into a group of endpoints** (a meter's clamp, say) lists its values on
+  the sandbox's Z-Wave row. It listed none.
+- **The sandbox** now matches Home Assistant in more places, each checked against Home Assistant's own code:
+  - Time patterns run through the hour the clocks repeat when they go back (an every-15-minutes automation skipped
+    that hour).
+  - MQTT covers work out a position the same way (127 of 255 is 49 %, not 50 %), and a switch whose `state_on` or
+    `state_off` is empty falls back to its payload.
+  - A number set outside its range is refused (it set the nearest end instead): the run stops there unless the
+    action has *continue on error*.
+- **Closing the sandbox while it's still starting** no longer leaves the board marked as the sandbox, and opening it
+  again then opens the new one.
+- **Trying a recipe in the sandbox** under a name an automation already has runs it beside that automation instead
+  of in its place. Saving one finds what it made by its ID, never by its name.
+
 ## 0.16.1 (2026-11-27)
 
 - **Saved checks no longer raise false Repairs.** 0.16.0 re-ran saved checks inside Home Assistant with a simulator of
@@ -16,78 +77,52 @@
 - The guide, "What it changes" and the About dialog now describe Template Studio, the recipes, quiet automations,
   Where used, Compare and Share as YAML package.
 
-## 0.16.0 (2026-11-28)
+## 0.16.0 (2026-11-27)
 
-### Board Intelligence & Safety Net
-- **Never-Fired / Quiet Automations (`Problems` drawer & calm header chip):**
-  - Surfaces enabled, healthy automations whose `last_triggered` is empty or older than a configurable window (`30d` / `90d` / `365d` / `Never`), kept strictly separate from broken-wiring red/amber error badges.
-  - Supports jumping straight to the box on the board, turning off an automation directly, or dismissing / ignoring for good.
-- **Impact / "Where is this used?" Inspector (`Where used` on any entity, helper, automation, script, or device):**
-  - Read-only cross-function dependency drawer listing every function, automation, script (with `trigger` / `condition` / `action` / `calls` / `template` role pills), derived helper, group/scene, and Node-RED flow referencing that item — with clickable jump links or HA editor shortcuts.
-- **Plain-English Version Diffs (`lib/ver_diff.js` + `Versions → Compare` & `Make active`):**
-  - Translates raw config differences between any two saved versions (or a saved version vs. live Home Assistant) into readable sentences (`"Waits 15 min instead of 10 min"`, `"Run mode changed from single to restart"`, added/removed triggers, conditions, actions, and helper settings).
-  - Shown in both the new **Compare** dialog and the **Make active (restore)** confirmation dialog.
-- **Share a Function — Anonymized YAML Package Export (`⋮ → Share as YAML package…`):**
-  - Exports a function's automations, scripts, UI helpers, and template helpers into a single Home Assistant YAML package ready to copy or download as `<slug>.yaml`.
-  - **Anonymize entity, device, area, and personal names** is enabled by default, consistently replacing personal identifiers, URLs, emails, IPs, MACs, phone numbers, tokens, and notification copy with clean placeholders and a header checklist.
-- **Self-Running Checks + Home Assistant Repairs (`check_runner.py`):**
-  - Hybrid Python runner automatically re-runs supported saved checks on Home Assistant startup and automation/script reloads using Home Assistant's own Jinja renderer on isolated virtual state.
-  - Raises native Home Assistant Repair issues (`Settings → System → Repairs`) when a check fails and auto-clears them once fixed; checks that rely on browser-only simulation steps (device triggers, Z-Wave values, slow/failing devices, Assist sentences, calendars) are honestly marked **"Run in board"** rather than false-failing.
-  - Exposes admin-only `functions_board/check_results` and `functions_board/run_checks` WebSocket commands.
+- **Quiet automations.** The problems list has a second part, apart from what's broken: automations that are on
+  but haven't run in 30 days, 90 days or a year (or have never run). Each one can be shown on the board, turned
+  off, or dismissed.
+- **Where used**, on any box's bar: every function, automation, script, helper, group, scene and Node-RED flow that
+  uses it, and how (sets it off, checks it, changes it, runs it, reads it in a template), each a link.
+- **Compare** a saved version with another or with the function as it is now, in plain words ("Waits 15 min instead
+  of 10 min", "Run mode changed from single to restart"). Making a version active lists the same changes first.
+- **Share as YAML package** makes a function's automations, scripts and helpers one Home Assistant package to copy or
+  download, with names swapped for stand-ins unless you untick that.
+- Saved checks were also re-run inside Home Assistant, raising a Repair for each one that failed. 0.16.1 took that
+  out: it wasn't the sandbox and got common automations wrong.
 
 ## 0.15.0 (2026-11-27)
 
-### Template Studio & 20 Guided Recipes
-- **Full Template Studio (`Recipes → Template Studio…` or `Explain template` on any template helper / templated automation or script):**
-  - **Big-picture to small-picture Goal Wizard (`Guide me`):** Starts by asking what you are trying to capture in plain English (**Yes or No**, **A Number**, **A Time, Schedule, or Countdown**, **Readable Text or Status Label**, or **Understand / Fix an Existing Template**), narrows down to matching goals with live output examples, infers domain-appropriate state chips and live entity attributes, and generates safe Jinja automatically.
-  - **Interactive Jinja Helper Guide & searchable 32-concept dictionary:** Replaces cryptic helper chips with plain-English building blocks grouped by task (**Read sensors**, **Numbers & math**, **Lists & filtering**, **Logic & fallbacks**, **Time & dates** — including `as_datetime`, `as_local`, `timedelta`, `strftime`, `relative_time`, `abs`, `average`, `bool`, `replace`, `float`, `expand`, `selectattr`, `has_value`). Selecting any function or filter explains what it does, why you need it, shows an example, lets you pick one of your real entities, and inserts it cleanly. Clicking `? concept` pills on any walkthrough line opens its explanation inline.
-  - **Plain-English walkthrough with live values:** Breaks any existing or pasted Jinja template into readable clauses (variables, conditions, filter pipelines, entity lookups, sun/date offsets, fallbacks), evaluating both the final output and each sub-expression live against your Home Assistant in a single `render_template` call.
-  - **Unavailable-trap linter & 1-click fixes:** Flags common Jinja pitfalls — bare `| float` / `| int` without defaults, `states.domain.entity.state` crashes, unguarded string comparisons, missing `has_value()` / `availability` guards, and unbalanced blocks — with one-click fixes.
-  - **Inline state & time simulator + full Sandbox testing:** Override any referenced entity state or virtual clock right inside Template Studio using `sbxRewrite`, or click **Try in sandbox** to inject the unsaved virtual Template helper into the board Sandbox before creating it.
-  - **Native Home Assistant Template helper creation:** Saves directly as an ordinary Home Assistant UI Template `sensor` (with `device_class` including `timestamp`, `unit_of_measurement`, and `state_class`) or `binary_sensor` via Home Assistant's standard Template helper config flow (and updates via options flow), attaches the function's label, copies ready-to-paste `template:` YAML on demand, and reopens in its recipe while unchanged (falling back to Explain & Inspect if edited by hand).
-  - **Backend `functions_board/sources` (`include_templates`):** Optionally exposes `state`, `availability`, `icon`, and `attributes` templates (including time-only template entities) for Template Studio inspection while keeping default `sources` responses unchanged.
-- **20 Guided Recipes Gallery (`Recipes → All 20 Recipes…`):**
-  - Categorized, searchable gallery covering **17 Template Helper recipes** (**Count matching** including by label/Function, **Any or all**, **Combine conditions (AND / OR)**, **Number check / Compare sensors**, **Before / after sunrise or sunset**, **Countdown / Time until or since**, **How long in state**, **Time window**, **Extract an entity attribute** with live attribute picker, **Rename / translate states**, **Convert, scale, or calculate cost**, **List names**, **Fallback value**, **Low batteries**, **Comfort / Numeric band**, **Combine & math**, **Custom text summary**), **1 Notification recipe** (existing Notification Builder), and **2 Automation recipes** (**Left-open / Left-on alert**, **Motion-activated light**).
+- **Template Studio** builds a template helper from what you want it to say, without writing Jinja: pick a goal (a
+  yes or no, a number, a time or countdown, a piece of text), then a recipe, and answer its questions. It shows the
+  template beside your answers, says what each line does, warns about the usual traps (a sensor that's unavailable
+  breaking a number), lets you try values, and runs it in the sandbox before it exists. Saving makes an ordinary
+  template helper through Home Assistant's own helper setup. A box with a template has **Template Studio** on its
+  bar, to explain what it does.
+- **Recipes**: the toolbar's Recipes menu has the notification builder, two automation recipes (an alert when
+  something's left open or on, and a motion light) and Template Studio's recipes, with a gallery of them all.
 
 ## 0.14.0 (2026-11-27)
 
-Functions Board **v0.14.0** brings a native zero-build ES module frontend, faster and lighter storage for saved versions and checks, security hardening from the HACS review, Home Assistant 2026.11 `target.exclude` support, and a full round of bug fixes across the sandbox, wiring analyzer, debugger, versions, and notification builder.
+The board's code is now split into modules, served so an update always loads as one piece, and saved versions and
+checks have stores of their own. On first start, saved versions and saved checks move to their new stores by
+themselves; going back to 0.13.1 afterwards won't find them.
 
-> **Upgrade note:** On first startup, `v0.14.0` automatically migrates existing saved versions into a lightweight metadata index (`.storage/functions_board.versions`) with on-demand per-function snapshot files (`.storage/functions_board.versions.<hash>`), and moves saved sandbox checks out of layouts into `.storage/functions_board.checks`. This migration is automatic and preserves all existing data, though downgrading back to `v0.13.1` afterwards will not read the new split files.
-
-### Architecture, Storage & Performance
-- **Native ES module frontend:** Split the single ~10,000-line script into 24 zero-build ES modules (`frontend/lib/*`, `frontend/ui/*`, `board-core.js`, and a thin `functions-board.js` entrypoint) served under a disjoint content-hashed path (`/functions_board_static_v/<digest>/`) for atomic cache invalidation across updates and integration reloads, while keeping `/functions_board_static/functions-board.js` working for manual dashboard resources.
-- **Lazy dashboard card loader:** When the **Dashboard card** option is enabled, dashboards now load a tiny (~3 KB) admin-gated `card-loader.js` instead of downloading and parsing the full board for non-admin users or views without the card.
-- **Split version storage:** Version metadata and active pointers live in `.storage/functions_board.versions` while snapshot payloads load lazily from per-function files, so renaming a version or switching active pointers never rewrites large snapshots.
-- **Dedicated saved-checks store:** Saved sandbox checks now live in `.storage/functions_board.checks` (`functions_board/checks`, `functions_board/set_checks`) instead of inside the 200 KB layout store, keeping box drags lightweight and freeing layout space. Checks also sync cleanly on reconnect and restore on Undo after deleting a function.
-- **UI polish:** Dropped the `· prototype` suffix from the version label in the sidebar footer and About dialog, and fixed tall read-only dialogs (such as **About** and **Sandbox** intro) scrolling past their title heading on open.
-- **Per-item version restore options:** When making an older version active that has fewer components than the current function, each added automation, script, or helper now has its own selector: **Turn off** (automations), **Do not include in function (leave on / leave as is)** (removes the function label while leaving the item untouched and running), or **Delete from Home Assistant**.
-
-### Security & Privacy Hardening
-- **Version restore domain allowlist:** Enforced an explicit allowlist of Home Assistant domains (`automation`, `script`, and UI helper domains) on both backend (`version_save`, `version_overwrite`) and frontend (`_verDiff`, `_verPlan`, `_verRestoreGo`, delete Undo) so stored snapshots can never dispatch WebSocket commands for arbitrary domains.
-- **Diagnostics anonymisation:** Offloaded regex compilation and tree anonymisation off Home Assistant's asyncio event loop, made known-name redaction case-insensitive, and prevented short or structural-word label IDs (e.g. `mode`, `on`) from corrupting structural JSON keys/values while still anonymising them in label positions.
-
-### Sandbox & Saved Checks Fixes
-- Fixed duration formatting in saved-check steps, the sandbox clock tooltip, and **Jump to** so offsets always format as durations (`M:SS` / `H:MM:SS` / `Nd H:MM:SS`) instead of local wall-clock times (which showed AM/PM timestamps outside UTC).
-- Fixed `sbxRewrite()` to tokenize Jinja comments (`{# ... #}`), expression/statement tags (`{{ ... }}`, `{% ... %}`), and quoted string literals so plain text words like `states`, `closest`, or `distance` are never rewritten or misreported as location reads.
-- Added explicit saved-check step descriptions for Z-Wave value reports (`zwave`) and device behaviors (`behave`) instead of falling back to "Clock to what's due".
-- Fixed MQTT cover position handling for JSON `0`, non-zero `position_closed` offsets, and inverted covers (`position_closed > position_open`).
-- Derived helpers now converge across multi-hop helper chains, `script.toggle` cancels an already running script, `time_pattern` scheduling handles DST transitions without skipping or repeating an hour, and manual steps or rewinds clear a previous history-replay banner.
-- Fixed a race under slow/jittered connections where sandbox rendering could access the engine before async initialization finished.
-
-### Wiring, Debugger, Problems, Versions & Notification Builder Fixes
-- Added Home Assistant 2026.11 `target.exclude` support across the wiring analyzer, board model, and sandbox target resolution.
-- Missing targetless services (`s_missing`) now mark the service box and incoming arrow on the board, and their **Show** button in the Problems drawer navigates directly to the service box.
-- Fixed a property collision between Trace **Back** navigation and drawer focus restoration so returning from a trace goes back to the Debug or Runs drawer and closing the drawer restores focus cleanly.
-- Fixed Z-Wave JS value discovery for multi-endpoint child devices whose registry identifier uses the `home-node-endpoint` format.
-- Fixed wiring analysis edge cases for `wait_for_trigger` (`wait` mode), templated action targets, `climate`/`water_heater`/`media_player` `turn_on` actions, Node-RED `target` blocks, and `input_number` float formatting (`pyFloat`).
-- Live debugger now captures calls targeting `floor_id` or `label_id` and preserves rapid same-second repeated calls.
-- Version snapshots and restores now resolve renamed scripts via their registry `unique_id` and restore customized entity IDs when recreating deleted helpers.
-- Notification Builder now matches `mobile_app` devices renamed via `name_by_user` (or unmatched devices via entity slugs), skips disabled script IDs when choosing a new script ID, and rejects blank button titles.
-- Backend cleanup: deleting the last version removes empty label buckets, MQTT switch discovery checks explicit `None` for falsy payloads (`""`, `0`), and `functions_board/set` validates layouts via `_layout_problem`.
-
-### Testing & CI
-- Fixed all weekly CI regressions (`mutants`, `jitter`, and `diff` random write-write races), added `include-hidden-files: true` to artifact uploads, expanded unit/board/backend/E2E coverage (including `card-loader.js` and `CHECK_OPS` invariants), and remapped all 319 mutants to the modular frontend.
+- **Dashboard card:** with the card option on, dashboards load a small loader that brings in the board only for
+  administrators, where a card is.
+- **Making an older version active** asks, for each automation, script and helper added since, whether to turn it off,
+  take it out of the function and leave it, or delete it.
+- **Restoring a version** only ever touches automations, scripts and helpers, whatever a saved version holds.
+- **Diagnostics** anonymise names whatever their case, without touching words like "on" or "mode".
+- **Sandbox and checks:** times in saved checks and the sandbox show as how long, not as a time of day; words like
+  "states" in a template's text are no longer read as Jinja; Z-Wave and device steps of a saved check are described;
+  an MQTT cover's position is right for 0 and for covers that close at the top; helpers that follow other helpers
+  settle; `script.toggle` stops a running script; a time pattern keeps time over a DST change.
+- **The board:** Home Assistant 2026.11's `exclude` in a target is read as what's left out; an action that doesn't
+  exist is marked on its box and arrow; Back from a trace goes back to the drawer it came from; Z-Wave devices with
+  several endpoints show their values; the debugger sees calls aimed at a floor or label.
+- **Versions** find a renamed script and give a helper made again its own entity id.
+- **The notification builder** finds a phone renamed in Home Assistant, and asks for a label on every button.
 
 ## 0.13.1 (2026-11-23)
 

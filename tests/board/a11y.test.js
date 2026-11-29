@@ -100,6 +100,12 @@ test('a11y', async ({ browser }) => {
     await fbq(page, '.modal [data-act="nb-add-btn"]').click(); await fbq(page, '.modal input[name="nbq"]').check(); await page.waitForTimeout(300);
     await audit(page, 'notification builder', found);
     await fbq(page, '.modal [data-act="modal-cancel"]').click();
+    // 0.16.2: the automation recipes
+    for (const k of ['auto_left_open', 'auto_motion_light']) {
+      await el(page, (b, kind) => b._arNew(kind), k); await fbq(page, '.modal .ardlg').waitFor({ timeout: 5000 });
+      await audit(page, 'recipe ' + k, found);
+      await fbq(page, '.modal [data-act="modal-cancel"]').click();
+    }
     await fbq(page, '[data-act="about"]').first().click(); await page.waitForTimeout(500);
     await audit(page, 'about', found);
     await fbq(page, '.modal [data-act="diag"]').click(); await page.waitForTimeout(800);

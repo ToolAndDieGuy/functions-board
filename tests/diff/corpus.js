@@ -24,7 +24,7 @@ const N = (entity_id, more) => Object.assign({ trigger: 'numeric_state', entity_
 
 const { mq } = require('./mqtt');
 // the states an MQTT scenario starts from: its entities as Home Assistant has them before any message
-const mqSt = (ents, more) => Object.assign(st(more), Object.fromEntries(Object.entries(ents).map(([id, x]) => [id, [x.state]])));
+const mqSt = (ents, more, over) => Object.assign(st(more), Object.fromEntries(Object.entries(ents).map(([id, x]) => [id, [x.state]])), over || {});
 const pub = (topic, payload) => ({ mqtt: topic, payload });
 const mqT = (topic, more) => Object.assign({ trigger: 'mqtt', topic }, more);
 const publish = (topic, payload) => ({ action: 'mqtt.publish', data: { topic, payload } });
@@ -41,6 +41,7 @@ const M14 = mq('binary_sensor.mb', { state_topic: 'h/mb' });
 const M8 = mq('number.n', { state_topic: 'h/num', min: 1, max: 5 });
 const M9 = mq('sensor.a', { state_topic: 'h/a', json_attributes_topic: 'h/a/attr' });
 const M10 = mq('event.btn', { state_topic: 'h/btn', event_types: ['press', 'hold'] });
+const M13 = mq('number.m', { state_topic: 'h/m', command_topic: 'h/m', min: 1, max: 5 });
 const M11 = Object.assign(mq('device_tracker.ph', { state_topic: 'h/ph' }), mq('light.l', { schema: 'json', state_topic: 'h/light', command_topic: 'h/light/set' }));
 const M12 = mq('binary_sensor.occ', { state_topic: 'h/climate', value_template: '{{ value_json.occ }}' });
 
@@ -99,6 +100,15 @@ const MQTT = [
     )),
     automations: { a: { triggers: [S('cover.std', { to: 'closed' }), S('cover.inv', { to: 'closed' })], actions: [inc('counter.c')] } },
     steps: [pub('h/cov/std', '{"position": 50}'), pub('h/cov/std', '{"position": 0}'), pub('h/cov/off', '10'), pub('h/cov/off', '50'), pub('h/cov/inv', '25'), pub('h/cov/inv', '100')] },
+  // 0.16.2: a position is divided as Home Assistant divides it (floor division, not rounding), and a switch's empty
+  // state_on falls back to its payload_on
+  { name: 'MQTT cover positions over 0 to 255 and halves; a switch with an empty state_on',
+    mqtt: Object.assign(mq('cover.wide', { position_topic: 'h/cov/wide', position_closed: 0, position_open: 255 }), mq('cover.half', { position_topic: 'h/cov/half' }),
+      mq('switch.e', { state_topic: 'h/sw/e', state_on: '', state_off: '', payload_on: '1', payload_off: '0' })),
+    states: mqSt(Object.assign(mq('cover.wide', { position_topic: 'h/cov/wide', position_closed: 0, position_open: 255 }), mq('cover.half', { position_topic: 'h/cov/half' }),
+      mq('switch.e', { state_topic: 'h/sw/e', state_on: '', state_off: '', payload_on: '1', payload_off: '0' }))),
+    automations: { a: { triggers: [S('switch.e', { to: 'on' }), S('cover.wide', { to: 'open' })], actions: [inc('counter.c')] } },
+    steps: [pub('h/cov/wide', '127'), pub('h/cov/wide', '2'), pub('h/cov/half', '49.5'), pub('h/cov/half', '0.5'), pub('h/sw/e', '1'), pub('h/sw/e', '0'), pub('h/sw/e', '1')] },
 ];
 
 module.exports = [
@@ -199,6 +209,12 @@ module.exports = [
     steps: [{ set: 'sensor.m', to: 'b' }, { set: 'sensor.m', to: 'c' }, { set: 'sensor.m', to: 'd' }, { set: 'sensor.m', to: 'c' }] },
   { name: 'several entities in one trigger', states: st({ 'binary_sensor.a': ['off'], 'binary_sensor.b': ['off'] }), automations: { a: { triggers: [S(['binary_sensor.a', 'binary_sensor.b'], { to: 'on', for: { seconds: 30 } })], actions: [inc('counter.c')] } },
     steps: [{ set: 'binary_sensor.a', to: 'on' }, { wait: 10 }, { set: 'binary_sensor.b', to: 'on' }, { wait: 25 }, { wait: 10 }] },
+  // 0.15.0's time triggers at an entity: a timestamp sensor, with an offset, moved when the sensor changes (the run
+  // starts at 2026-11-18T01:00:01Z: 20:00:01 in America/New_York, tests/diff/sandbox.js)
+  { name: 'time triggers at a timestamp sensor, one with an offset, follow the sensor when it changes',
+    states: st({ 'sensor.t': ['2026-11-18T01:10:00+00:00', { device_class: 'timestamp' }] }),
+    automations: { a: { triggers: [{ trigger: 'time', at: 'sensor.t' }], actions: [inc('counter.c')] }, b: { triggers: [{ trigger: 'time', at: { entity_id: 'sensor.t', offset: '-00:05:00' } }], actions: [tog('input_boolean.x')] } },
+    steps: [{ wait: 400 }, { wait: 300 }, { set: 'sensor.t', to: '2026-11-18T01:20:00+00:00' }, { wait: 600 }, { set: 'sensor.t', to: 'unknown' }, { wait: 1200 }] },
   { name: 'time with seconds', states: st(), automations: { a: { triggers: [{ trigger: 'time', at: '20:00:30' }], actions: [on('input_boolean.x')] } }, steps: [{ wait: 20 }, { wait: 20 }] },
   { name: 'time pattern every 30 seconds', states: st(), automations: { a: { triggers: [{ trigger: 'time_pattern', seconds: '/30' }], actions: [inc('counter.c')] } }, steps: [{ wait: 125 }] },
   { name: 'condition on an attribute and a list of states', states: st({ 'binary_sensor.a': ['off'], 'sensor.m': ['ok', { mode: 'away' }] }), automations: { a: { triggers: [S('binary_sensor.a')], conditions: [{ condition: 'state', entity_id: 'sensor.m', attribute: 'mode', state: ['away', 'vacation'] }], actions: [inc('counter.c')] } },
@@ -240,6 +256,12 @@ module.exports = [
     steps: [{ set: 'binary_sensor.a', to: 'on' }] },
   { name: 'an option a select does not have stops the run', states: st({ 'binary_sensor.a': ['off'], 'input_select.s': ['low', { options: ['low', 'high'] }] }), automations: { a: { triggers: [S('binary_sensor.a', { to: 'on' })], actions: [{ action: 'input_select.select_option', target: { entity_id: 'input_select.s' }, data: { option: 'medium' } }, on('input_boolean.x')] } },
     steps: [{ set: 'binary_sensor.a', to: 'on' }] },
+  // 0.16.2: a number set outside its min and max is refused (the sandbox clamped it); continue_on_error carries on
+  ...[false, true].map((coe) => ({ name: `a number set past its maximum is refused${coe ? ', and continue_on_error carries on' : ' and stops the run'}`,
+    mqtt: M13, states: mqSt(M13, { 'binary_sensor.a': ['off'] }, { 'number.m': ['unknown', { min: 1, max: 5, step: 1, mode: 'auto' }] }),
+    automations: { a: { triggers: [S('binary_sensor.a', { to: 'on' })], actions: [Object.assign({ action: 'number.set_value', target: { entity_id: 'number.m' }, data: { value: 9 } }, coe ? { continue_on_error: true } : {}), on('input_boolean.x'),
+      { action: 'number.set_value', target: { entity_id: 'number.m' }, data: { value: 4 } }] } },
+    steps: [{ set: 'binary_sensor.a', to: 'on' }, { wait: 1 }] })),
   { name: 'continue on error', states: st({ 'binary_sensor.a': ['off'], 'input_number.n': ['10', { min: 0, max: 100, step: 1 }] }), automations: { a: { triggers: [S('binary_sensor.a', { to: 'on' })], actions: [{ action: 'input_number.set_value', target: { entity_id: 'input_number.n' }, data: { value: 150 }, continue_on_error: true }, on('input_boolean.x')] } },
     steps: [{ set: 'binary_sensor.a', to: 'on' }] },
   { name: 'a timer started again while running', states: st({ 'binary_sensor.a': ['off'], 'timer.tm': ['idle'] }), automations: { a: { triggers: [S('binary_sensor.a')], actions: [{ action: 'timer.start', target: { entity_id: 'timer.tm' }, data: { duration: '00:01:00' } }] }, b: { triggers: [{ trigger: 'event', event_type: 'timer.finished' }], actions: [inc('counter.c')] } },
@@ -328,4 +350,14 @@ module.exports = [
   { name: '... after a delay, outside any handing out, at once', states: st(),
     automations: { c: { triggers: [{ trigger: 'event', event_type: 'go' }], actions: [{ delay: 1 }, on('input_boolean.x'), off('input_boolean.z')] }, a: { triggers: [S('input_boolean.x', { to: 'on' })], actions: [on('input_boolean.z')] } },
     steps: [{ event: 'go' }, { wait: 2 }] },
+
+  // ---- 0.16.2: the left-open recipe as it makes it (generateAutoRecipe), held to Home Assistant: an alert after the time,
+  // again every so often while still open, and "once it's closed" the moment it closes
+  ...[0, 5].map((repeat) => ({
+    name: `the left-open recipe (repeat ${repeat}) alerts, repeats and runs "once it's closed" as Home Assistant does`,
+    states: st({ 'binary_sensor.door': ['off'] }),
+    automations: { lo: require('../lib/board-lib').generateAutoRecipe('auto_left_open', require('../lib/board-lib').cleanAutoRecipe('auto_left_open', {
+      entity: 'binary_sensor.door', state: 'on', minutes: 2, repeat, then: [inc('counter.c')], cleared: [on('input_boolean.y')] }), { alias: 'lo' }) },
+    steps: [{ set: 'binary_sensor.door', to: 'on' }, { wait: 121 }, { wait: 300 }, { wait: 300 }, { set: 'binary_sensor.door', to: 'off' }, { wait: 5 }],
+  })),
 ];

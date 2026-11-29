@@ -11,7 +11,7 @@ module.exports = defineConfig({
   globalSetup: require.resolve('./lib/pw-setup'),
   globalTeardown: require.resolve('./lib/pw-teardown'),
   testDir: path.join(__dirname, 'e2e'),
-  testMatch: process.env.FB_SUITE ? new RegExp(`(^|/)${process.env.FB_SUITE}\\.test\\.js$`) : /(^|\/)(isolation|contract|ui|regress|tools|sync|sandbox|versions|privacy)\.test\.js$/,
+  testMatch: process.env.FB_SUITE ? new RegExp(`(^|/)${process.env.FB_SUITE}\\.test\\.js$`) : /(^|\/)(isolation|contract|ui|regress|tools|sync|sandbox|versions|builder|privacy)\.test\.js$/,
   workers: 1,
   fullyParallel: false,
   // a test that fails is run once more in CI, and one that passes then is reported as flaky (tests/lib/checks.js)

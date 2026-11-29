@@ -181,25 +181,39 @@ export function cleanLeftOpen(s) {
   };
 }
 
+// the states a left-open alert can watch an entity for, as [state, words]: the first is what "left" means for its
+// kind (0.16.2: it was a free text field that started as "open", even for a lock or a light)
+const OPENINGS = new Set(['door', 'window', 'garage_door', 'opening']);
+export function leftOpenStates(id, st) {
+  const dom = String(id || '').split('.')[0], dc = st && st.attributes && st.attributes.device_class;
+  if (dom === 'cover') return [['open', T('ar_st_open')], ['closed', T('ar_st_closed')]];
+  if (dom === 'lock') return [['unlocked', T('ar_st_unlocked')], ['open', T('ar_st_open')], ['locked', T('ar_st_locked')]];
+  if (dom === 'binary_sensor' && OPENINGS.has(dc)) return [['on', T('ar_st_open')], ['off', T('ar_st_closed')]];
+  return [['on', T('ar_st_on')], ['off', T('ar_st_off')]];
+}
+
+// the left-open alert (0.16.2): after the first alert it waits for the entity to leave the state, at most the repeat time,
+// then alerts again while it's still there, and runs "when it's closed" as soon as it leaves. The wait sits behind a check
+// that it's still in the state: Home Assistant runs the two back to back, so a change can't slip between them, and one
+// made while the alert's own actions ran is seen (0.15's wait came after the repeat loop, when the entity had already
+// left, so "when it's closed" never ran with a repeat). No templates, so tests/diff can hold it to Home Assistant.
 export function leftOpenAutomation(spec, meta) {
   const s = cleanLeftOpen(spec), M = meta || {};
   const triggers = [{ trigger: 'state', entity_id: s.entity, to: s.state, for: { minutes: s.minutes } }];
   const conditions = s.conditionEntity ? [{ condition: 'state', entity_id: s.conditionEntity, state: s.conditionState }] : [];
+  const still = { condition: 'state', entity_id: s.entity, state: s.state };
+  const waitLeave = (minutes) => ({
+    if: [still],
+    then: [Object.assign({ wait_for_trigger: [{ trigger: 'state', entity_id: s.entity, from: s.state }] },
+      minutes ? { timeout: { minutes }, continue_on_timeout: true } : {})],
+  });
   const actions = [];
-  if (s.repeat > 0) {
-    actions.push({
-      repeat: {
-        while: [{ condition: 'state', entity_id: s.entity, state: s.state }],
-        sequence: s.then.concat([{ delay: { minutes: s.repeat } }]),
-      },
-    });
-  } else {
+  if (s.repeat > 0) actions.push({ repeat: { while: [still], sequence: s.then.concat([waitLeave(s.repeat)]) } });
+  else {
     actions.push(...s.then);
+    if (s.cleared.length) actions.push(waitLeave(0));
   }
-  if (s.cleared.length) {
-    actions.push({ wait_for_trigger: [{ trigger: 'state', entity_id: s.entity, from: s.state }] });
-    actions.push(...s.cleared);
-  }
+  actions.push(...s.cleared);
   const desc = String(M.description || '').trim();
   return {
     alias: String(M.alias || ''),
@@ -227,12 +241,58 @@ export function cleanMotionLight(s) {
   };
 }
 
+// The motion light turns off only what it turned on (0.16.2). A light that was already on when someone came in, or
+// that a person turned on by hand while it waited (off and on again: its last change is later than the run's own),
+// is theirs and stays on. One run at a time: motion while it waits only makes the wait start over.
+// Each light keeps its own action (not a templated list), so the board still sees what the automation turns on and off.
+const ML_GRACE = 30; // seconds after its own turn_on that a light's change still counts as the run's (a slow light)
 export function motionLightAutomation(spec, meta) {
   const s = cleanMotionLight(spec), M = meta || {};
-  const triggers = [
-    { trigger: 'state', entity_id: s.sensors.length === 1 ? s.sensors[0] : s.sensors, to: 'on', id: 'motion' },
-    { trigger: 'state', entity_id: s.sensors.length === 1 ? s.sensors[0] : s.sensors, to: 'off', for: { minutes: s.timeout }, id: 'clear' },
+  const sens = s.sensors.length === 1 ? s.sensors[0] : s.sensors;
+  const q = (e) => `'${e}'`;
+  const conditions = [];
+  if (s.overrideEntity) conditions.push({ condition: 'state', entity_id: s.overrideEntity, state: 'off' });
+  if (s.onlyDark) conditions.push({ condition: 'sun', after: 'sunset', before: 'sunrise' });
+  if (s.luxEntity) conditions.push({ condition: 'numeric_state', entity_id: s.luxEntity, below: s.luxBelow });
+  const allLights = s.lights.every((x) => x.startsWith('light.'));
+  const onAct = (e) => (allLights
+    ? Object.assign({ action: 'light.turn_on', target: { entity_id: e } }, s.brightness > 0 ? { data: { brightness_pct: s.brightness } } : {})
+    : { action: 'homeassistant.turn_on', target: { entity_id: e } });
+  const offAct = (e) => ({ action: allLights ? 'light.turn_off' : 'homeassistant.turn_off', target: { entity_id: e } });
+  const tpl = (t) => ({ condition: 'template', value_template: `{{ ${t} }}` });
+  const actions = [
+    // the lights that are off now: the ones this run turns on, and the only ones it may turn off
+    { variables: { fb_mine: `{{ [] ${s.lights.map((e) => `+ ([${q(e)}] if is_state(${q(e)}, 'off') else [])`).join(' ')} }}` } },
+    tpl('fb_mine | count > 0'),
+    ...s.lights.map((e) => ({ if: [tpl(`${q(e)} in fb_mine`)], then: [onAct(e)] })),
+    { variables: { fb_at: `{{ as_timestamp(now()) + ${ML_GRACE} }}` } },
+    // until every sensor is clear, then no motion for the time; motion again starts the wait over
+    { repeat: { sequence: [
+      { wait_template: `{{ not (${s.sensors.map((e) => `is_state(${q(e)}, 'on')`).join(' or ')}) }}` },
+      { wait_for_trigger: [{ trigger: 'state', entity_id: sens, to: 'on' }], timeout: { minutes: s.timeout } },
+    ], until: [tpl('wait.trigger is none')] } },
   ];
+  if (s.overrideEntity) actions.push({ condition: 'state', entity_id: s.overrideEntity, state: 'off' });
+  actions.push(...s.lights.map((e) => ({
+    if: [tpl(`${q(e)} in fb_mine and is_state(${q(e)}, 'on') and as_timestamp(states[${q(e)}].last_changed) <= fb_at`)],
+    then: [offAct(e)],
+  })));
+  const desc = String(M.description || '').trim();
+  return {
+    alias: String(M.alias || ''),
+    description: desc ? desc + '\n\n' + T('rcp_auto_mark') : T('rcp_auto_mark'),
+    mode: 'single',
+    max_exceeded: 'silent',
+    triggers: [{ trigger: 'state', entity_id: sens, to: 'on' }],
+    conditions,
+    actions,
+  };
+}
+
+// what 0.15 to 0.16.1 made (one run, restarted by motion; off on a "clear for the time" trigger), kept only to recognise it
+function motionLightOld(spec, sensorsOff) {
+  const s = cleanMotionLight(spec);
+  const sens = s.sensors.length === 1 ? s.sensors[0] : s.sensors;
   const conditions = [];
   if (s.overrideEntity) conditions.push({ condition: 'state', entity_id: s.overrideEntity, state: 'off' });
   const onConds = [{ condition: 'trigger', id: 'motion' }];
@@ -244,20 +304,15 @@ export function motionLightAutomation(spec, meta) {
     ? Object.assign({ action: 'light.turn_on', target }, s.brightness > 0 ? { data: { brightness_pct: s.brightness } } : {})
     : { action: 'homeassistant.turn_on', target };
   const offAct = allLights ? { action: 'light.turn_off', target } : { action: 'homeassistant.turn_off', target };
-  const actions = [{
-    choose: [
-      { conditions: onConds, sequence: [onAct] },
-      { conditions: [{ condition: 'trigger', id: 'clear' }], sequence: [offAct] },
-    ],
-  }];
-  const desc = String(M.description || '').trim();
+  const clear = [{ condition: 'trigger', id: 'clear' }].concat(sensorsOff ? [{ condition: 'state', entity_id: sens, state: 'off' }] : []);
   return {
-    alias: String(M.alias || ''),
-    description: desc ? desc + '\n\n' + T('rcp_auto_mark') : T('rcp_auto_mark'),
     mode: 'restart',
-    triggers,
+    triggers: [
+      { trigger: 'state', entity_id: sens, to: 'on', id: 'motion' },
+      { trigger: 'state', entity_id: sens, to: 'off', for: { minutes: s.timeout }, id: 'clear' },
+    ],
     conditions,
-    actions,
+    actions: [{ choose: [{ conditions: onConds, sequence: [onAct] }, { conditions: clear, sequence: [offAct] }] }],
   };
 }
 
@@ -273,11 +328,33 @@ export function generateAutoRecipe(kind, spec, meta) {
   return null;
 }
 
+const autoStrip = (c) => Object.fromEntries(Object.entries(c || {}).filter(([k]) => !['alias', 'icon', 'description', 'id'].includes(k)));
 export function autoSame(cfg, kind, spec) {
   const gen = generateAutoRecipe(kind, spec, {});
   if (!cfg || !gen) return false;
-  const strip = (c) => Object.fromEntries(Object.entries(c || {}).filter(([k]) => !['alias', 'icon', 'description', 'id'].includes(k)));
-  return canonJSON(strip(cfg)) === canonJSON(strip(gen));
+  return canonJSON(autoStrip(cfg)) === canonJSON(autoStrip(gen));
 }
 
-export const autoDesc = (d) => String(d || '').replace(T('rcp_auto_mark'), '').trim();
+// what 0.15's recipes made (0.16.2): an automation saved then is still the recipe's, so Edit reopens it in the recipe,
+// and saving it again writes the fixed version. Kept only to recognise them.
+export function autoSameV015(cfg, kind, spec) {
+  if (!cfg) return false;
+  let gen = null;
+  if (kind === 'auto_left_open') {
+    const s = cleanLeftOpen(spec);
+    const actions = s.repeat > 0
+      ? [{ repeat: { while: [{ condition: 'state', entity_id: s.entity, state: s.state }], sequence: s.then.concat([{ delay: { minutes: s.repeat } }]) } }]
+      : s.then.slice();
+    if (s.cleared.length) actions.push({ wait_for_trigger: [{ trigger: 'state', entity_id: s.entity, from: s.state }] }, ...s.cleared);
+    gen = Object.assign({}, leftOpenAutomation(spec, {}), { actions });
+  } else if (kind === 'auto_motion_light') {
+    // 0.15 to 0.16.1, and this release's first fix (every sensor clear) before it learned to leave a person's lights on
+    const c = canonJSON(autoStrip(cfg));
+    return [false, true].some((off) => c === canonJSON(motionLightOld(spec, off)));
+  }
+  return !!gen && canonJSON(autoStrip(cfg)) === canonJSON(autoStrip(gen));
+}
+
+// (0.16.0 and 0.16.1 wrote this mark: what they made reads back without it too)
+const OLD_AUTO_MARKS = ['Made with Functions Board Recipes. Reopens in the recipe while unchanged.'];
+export const autoDesc = (d) => OLD_AUTO_MARKS.concat([T('rcp_auto_mark')]).reduce((s, m) => s.replace(m, ''), String(d || '')).trim();

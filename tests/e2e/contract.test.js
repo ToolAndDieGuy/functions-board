@@ -136,5 +136,33 @@ test('the fake answers like the real Home Assistant', async () => {
   check('contract: ... and the same entity for it', !!er && ef === er.entity_id, { fake: ef, real: er && er.entity_id });
   const sf = fake.states.get(ef), sr = er;
   check('contract: ... whose state has the same shape', !fits(shape(sf), shape(sr)).length, fits(shape(sf), shape(sr)));
+  // a helper made in the UI and a template helper made through its setup (the template config flow), each found as
+  // the board finds it, then taken away again (0.16.2)
+  const [hf, hr] = await both({ type: 'input_boolean/create', name: 'Contract helper', icon: 'mdi:test-tube' });
+  check('contract: a helper made: the same answer', JSON.stringify(hf) === JSON.stringify(hr), [hf, hr]);
+  await new Promise((r) => setTimeout(r, 800));
+  const hrEnt = (await ha.ws({ type: 'config/entity_registry/list' })).find((e) => e.platform === 'input_boolean' && e.unique_id === hr.id);
+  const hfEnt = [...fake.entities.values()].find((e) => e.platform === 'input_boolean' && e.unique_id === hf.id);
+  check('contract: ... found in the entity registry by its id, with the same entity id', !!hrEnt && !!hfEnt && hrEnt.entity_id === hfEnt.entity_id, { fake: hfEnt && hfEnt.entity_id, real: hrEnt && hrEnt.entity_id });
+  const [sdf, sdr] = await both({ type: 'schedule/create', name: 'Contract hours', monday: [{ from: '07:00:00', to: '09:00:00' }] });
+  check('contract: a schedule made: the same shape', !fits(shape(sdf), shape(sdr)).length, fits(shape(sdf), shape(sdr)));
+  const [hdf, hdr] = await both({ type: 'input_boolean/delete', input_boolean_id: hr.id });
+  check('contract: ... and deleted: the same answer', JSON.stringify(hdf) === JSON.stringify(hdr), [hdf, hdr]);
+  await both({ type: 'schedule/delete', schedule_id: sdr.id });
+  const flow = async (x) => {
+    const call = (m, p, b) => (x === 'fake' ? fake.api(m, p, b) : ha.rest(m, p, b));
+    const f0 = await call('POST', 'config/config_entries/flow', { handler: 'template', show_advanced_options: true });
+    const f1 = await call('POST', `config/config_entries/flow/${f0.flow_id}`, { next_step_id: 'binary_sensor' });
+    const names = (sch) => (sch || []).map((y) => (y.schema ? `${y.name}{${names(y.schema)}}` : y.name)).filter((n) => !/^(device_id|device_class)$/.test(n)).sort().join(',');
+    const fin = await call('POST', `config/config_entries/flow/${f1.flow_id}`, { name: 'Contract busy', state: '{{ true }}', additional_options: { availability: '{{ true }}' } });
+    return { menu: f0.type, form: f1.type, fields: names(f1.data_schema), made: fin.type, entry: fin.result && fin.result.entry_id };
+  };
+  const [tf, tr] = [await flow('fake'), await flow('real')];
+  check('contract: a template helper\'s setup: a menu, then a form with the same fields (availability in its section), then made', tf.menu === tr.menu && tf.form === tr.form && tf.fields === tr.fields && tf.made === tr.made && tr.made === 'create_entry', { fake: tf, real: tr });
+  await new Promise((r) => setTimeout(r, 1000));
+  const te = (await ha.ws({ type: 'config/entity_registry/list' })).find((e) => e.config_entry_id === tr.entry);
+  const tfe = [...fake.entities.values()].find((e) => e.config_entry_id === tf.entry);
+  check('contract: ... and its entity, found by its entry, has the same id', !!te && !!tfe && te.entity_id === tfe.entity_id, { fake: tfe && tfe.entity_id, real: te && te.entity_id });
+  if (tr.entry) await ha.rest('DELETE', `config/config_entries/entry/${tr.entry}`);
 });
 test.afterAll(() => done());

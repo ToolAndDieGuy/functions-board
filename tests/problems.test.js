@@ -157,5 +157,15 @@ check('events, MQTT topics and unknown names inside templates aren\'t judged', f
   check('0.16.0 dismissed quiet automation moves to hidden',
     rDis.shown.length === 2 && rDis.hidden.length === 1 && rDis.hidden[0].id === 'automation.old_60d',
     rDis);
+  // 0.16.2: one that has never run counts only once it has been there the whole window (30 days for "only never run")
+  const made = (d) => ({ created_at: (now - d * 86400000) / 1000 });
+  const nStates = { 'automation.new_2d': { state: 'on', attributes: { last_triggered: null } }, 'automation.made_45d': { state: 'on', attributes: { last_triggered: null } }, 'automation.made_100d': { state: 'on', attributes: { last_triggered: null } } };
+  const nReg = { 'automation.new_2d': made(2), 'automation.made_45d': made(45), 'automation.made_100d': made(100) };
+  const nCtx = { state: (id) => nStates[id], ent: (id) => nReg[id] };
+  const ids = (r) => r.shown.map((x) => x.id).sort().join();
+  check('0.16.2 a never-run automation is quiet only once it has been there the whole window: none made 2 days ago, 45 days ago only for 30',
+    ids(findQuietAutomations(Object.keys(nStates), nCtx, { days: 30, now })) === 'automation.made_100d,automation.made_45d'
+    && ids(findQuietAutomations(Object.keys(nStates), nCtx, { days: 90, now })) === 'automation.made_100d'
+    && ids(findQuietAutomations(Object.keys(nStates), nCtx, { days: 0, now })) === 'automation.made_100d,automation.made_45d');
 }
 

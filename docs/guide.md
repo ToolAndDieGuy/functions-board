@@ -81,6 +81,8 @@ The screenshots come from the demo setup the tests run on: a garage door that st
 
 Rename or remove an entity, and Home Assistant leaves every automation that used it pointing at nothing. Nothing warns you; the automation just stops doing its job. The board checks what each function's automations and scripts point at:
 
+While no board is open, Home Assistant's **Repairs** carry the worst of it: a function whose automations or scripts use an entity, device, area, floor or label that's gone gets a Repair listing what and where. It's made from what Home Assistant itself says each automation and script uses, leaves out automations that are turned off (they may be off on purpose) and what you've dismissed on the board, and goes away by itself once nothing is missing.
+
 - **Red** stops something working: an entity that doesn't exist (renamed or removed?), one no integration provides any more, a device, area, floor or label that's gone, an action whose integration isn't set up, an automation that couldn't be set up.
 - **Amber** may be on purpose: something unavailable or disabled, an automation that's turned off (not while the function is paused), a state trigger that starts both ways (From lists two or more states and there's no To, so `from: [off, on]` starts on the stove turning on and again on it turning off).
 
@@ -94,7 +96,7 @@ An automation that hasn't run in a long time is often one nobody needs any more,
 
 ## Where it's used
 
-**Where used** on a box's bar lists everything in your Home Assistant that uses that entity, helper, automation, script, scene or device: the functions it's in, every automation and script that triggers on it, checks it, changes it, calls it or reads it in a template (a device counts for its entities too), groups and scenes that hold it, helpers that follow it (template, min/max and the like), and Node-RED flows that use it, when Node-RED is shown. Each line jumps to that function, or opens the automation in Home Assistant. It only reads. Look here before you remove or replace something.
+**Where used** on a box's bar lists everything in your Home Assistant that uses that entity, helper, automation, script, scene or device: the functions it's in, every automation and script that triggers on it, checks it, changes it, calls it or reads it in a template, by name or through its area, floor, label or device (it says through which; a device counts for its entities too), groups and scenes that hold it, helpers that follow it (template, min/max and the like), and Node-RED flows that use it, when Node-RED is shown. Each line jumps to that function, or opens the automation in Home Assistant. It only reads. Look here before you remove or replace something.
 
 ## Testing
 
@@ -141,7 +143,7 @@ Saving needs Full manager.
 
 ## Template Studio and recipes
 
-**Recipes** in the function's toolbar lists everything the board can build for you, by what it's for: the notification builder, two automations (**Left open or left on**: a reminder when something stays open or on too long; **Motion light**: a light that turns on with motion and off after it stops), and **Template Studio**.
+**Recipes** in the function's toolbar lists everything the board can build for you, by what it's for: the notification builder, two automations (**Left open or left on**: a reminder when something stays open or on too long; **Motion light**: lights that turn on with motion and off after it stops; only the ones it turned on, so a light someone had on stays on), and **Template Studio**.
 
 **Template Studio** builds a template helper from what you want it to say, without writing Jinja: pick a goal (a yes or no, a number, a time or countdown, a piece of text), then a recipe (how many lights are on, whether any door is open, the low batteries, a fallback when a sensor is unavailable, a state put into words, and more), and answer its questions. It shows the template it makes beside your answers, says what each line does in plain words, warns about the usual traps (a sensor that's `unavailable` breaking a number, a comparison that's never true), and lets you try values to see what it would say. **Try in sandbox** runs it with the function before it exists.
 
@@ -151,7 +153,14 @@ Undo takes back what Template Studio or a recipe made. The automation recipes ar
 
 ## Sharing a function
 
-**Share as YAML package…** in a function's ⋮ menu makes one YAML file of the function: its automations, scripts, helpers and template helpers, as a [Home Assistant package](https://www.home-assistant.io/docs/configuration/packages/) someone else can read or use. It's made in your browser, and nothing is sent anywhere: **Copy** it or **Download** it. Names are swapped for stand-ins to start with (entity, device, area and label names, MQTT topics, addresses, e-mails, phone numbers and the words in your notifications), and the file's top lists the stand-ins to fill in. Untick that to share your own names; the dialog warns you first.
+To show a function to someone (a forum post asking for help, say), open it, then **About → Diagnostics…** and tick
+**As Home Assistant YAML instead**. You get one YAML file of its automations, scripts and helpers, in Home
+Assistant's package layout: helpers made in the UI as Home Assistant keeps them, helpers set up in YAML read back
+from what Home Assistant shows of them, an automation made from a blueprint as the automation it makes. Choose
+anonymised or real names, as for any diagnostics file: anonymised, names and ids are stand-ins and what someone wrote
+is replaced by its length. It's for reading: what the function uses is your home's. To share an automation for others
+to use in their own homes, Home Assistant's [blueprints](https://www.home-assistant.io/docs/automation/using_blueprints/)
+are the way.
 
 ## Import, and on a phone
 

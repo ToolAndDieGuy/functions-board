@@ -148,6 +148,12 @@ test('versions', async ({ browser }) => {
   // what's there now (edited again) isn't saved anywhere, so saving it first is ticked; unticked, nothing is saved
   await fbq(page, '.modal input[name="vbackup"]').uncheck();
   const n0 = (await vlist(page)).length;
+  // 0.16.2: deleting with nothing to undo to is refused, saying why; turned off instead, it goes ahead
+  await fbq(page, '.modal [data-act="ver-restore-go"]').click();
+  await until(async () => /can only be undone/.test(await el(page, (b) => (b._$.modal.querySelector('.aval') || {}).textContent || '')) || null, 8000).catch(() => null);
+  const stillThere = await api(page, 'GET', 'config/automation/config/fbver1').then(() => true, () => false);
+  check('0.16.2 deleting what was added since, with nothing saved to undo to, is refused and deletes nothing', stillThere);
+  await fbq(page, '.modal select.vextra[data-k="automation.garage_added_later"]').selectOption('off');
   await fbq(page, '.modal [data-act="ver-restore-go"]').click();
   await until(() => el(page, (b) => b._$.modal.hidden || null), 30000);
   await el(page, (b) => b._renderVersions());
@@ -155,8 +161,8 @@ test('versions', async ({ browser }) => {
   check('0.8.1 with the box unticked, making a version active saves no extra copy', (await vlist(page)).length === n0, await vlist(page));
   const after2 = await api(page, 'GET', `config/automation/config/${LEFT_ID}`);
   check('the replaced device\'s step now names the device picked', JSON.stringify(after2.actions).includes(realDev.id) && !JSON.stringify(after2.actions).includes(ghostDev), after2.actions);
-  const gone = await api(page, 'GET', 'config/automation/config/fbver1').then(() => false, () => true);
-  check('... and what was added since is deleted, when that\'s chosen', gone);
+  const kept = await api(page, 'GET', 'config/automation/config/fbver1').then(() => true, () => false);
+  check('... and what was added since is only turned off, as chosen then', kept);
 
   // toggling back: restoring "Original" again makes the function exactly that version, and it's marked active
   await el(page, (b) => b._renderVersions());

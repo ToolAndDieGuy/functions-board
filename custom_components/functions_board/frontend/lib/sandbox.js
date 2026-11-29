@@ -245,6 +245,12 @@ export function sbxRefuse(dom, svc, cur, d, name) {
     const lo = num(A.min), hi = num(A.max);
     if ((lo != null && v < lo) || (hi != null && v > hi)) return { text: T('sbx_refused_range', { name, v, lo, hi }), cfg: true };
   }
+  // a number entity (0.16.2): Home Assistant's number service refuses a value outside the entity's min and max with
+  // a validation error, a Home Assistant error that continue_on_error does carry on from (the sandbox clamped it)
+  if (dom === 'number' && svc === 'set_value' && v != null) {
+    const lo = num(A.min), hi = num(A.max);
+    if ((lo != null && v < lo) || (hi != null && v > hi)) return { text: T('sbx_refused_number', { name, v, lo, hi }) };
+  }
   if ((dom === 'input_select' || dom === 'select') && svc === 'select_option' && d && d.option != null) {
     const opts = toList(A.options).map(String);
     if (opts.length && !opts.includes(String(d.option))) return { text: T('sbx_refused_option', { name, v: d.option, list: opts.join(', ') }) };
@@ -1333,7 +1339,9 @@ export class Sandbox {
         if (pos === '' || pos == null || n == null) continue;
         const closed = r.position.closed, open = r.position.open;
         if (open === closed) continue;
-        const pct = Math.min(100, Math.max(0, Math.round(((n - closed) * 100) / (open - closed))));
+        // as ranged_value_to_percentage((closed + 1, open), n): floor division, then 0 to 100 (0.16.2: 0.14 rounded,
+        // so 127 of 255 was 50 % here and 49 % in Home Assistant)
+        const pct = Math.min(100, Math.max(0, Math.floor(((n - closed) * 100) / (open - closed))));
         m.attrs = Object.assign({}, m.attrs, { current_position: pct });
         if (!r.position.state) m.st = pct === 0 ? 'closed' : 'open';
         want(id, f);
@@ -1441,17 +1449,24 @@ export class Sandbox {
   async followAll() {
     for (const [, f] of this.follow) f.mem = {};
     const limit = this.follow.size + 1;
+    let moved = [];
     for (let pass = 0; pass < limit; pass++) {
-      let moved = false;
+      const now = [];
       for (const [id, f] of this.follow) {
-        const out = await this._followed(id, f, null);
+        // after the first pass a min/max helper hears what moved, as its state listener would: it keeps what it read
+        // (0.16.2: asked with nothing moved, it answered from the first pass, so one fed by another helper never caught up)
+        let out = null;
+        if (pass && f.rule.kind === 'min_max') {
+          for (const x of moved) if (toList(f.rule.entities).map(String).includes(x)) out = (await this._followed(id, f, x)) || out;
+        } else out = await this._followed(id, f, null);
         if (!out) continue;
         const old = this.get(id), A = Object.assign({}, old ? old.attributes : {}, out[1]);
         if (old && old.state === out[0] && canon(A) === canon(old.attributes || {})) continue;
         this.changed.set(id, { state: out[0], attributes: A, last_changed: this.iso(), last_updated: this.iso() });
-        moved = true;
+        now.push(id);
       }
-      if (!moved) break;
+      if (!now.length) break;
+      moved = now;
     }
   }
   // the waits listening now; later, those of them still waiting
@@ -1714,19 +1729,16 @@ export class Sandbox {
     let { hours: h, minutes: mi, seconds: s } = t;
     if (mi == null && h != null) mi = 0;
     if (s == null && mi != null) s = 0;
-    const H = f(h, '*'), M = f(mi, '*'), S = f(s, '*'), off0 = tzOffset(from, this.tz);
-    let w = Math.floor((from + off0) / 1000) * 1000 + 1000;
-    for (let i = 0; i < 200000; i++, w += 1000) {
-      const d = new Date(w);
-      if (!H(d.getUTCHours())) { w += (3599 - d.getUTCMinutes() * 60 - d.getUTCSeconds()) * 1000; continue; }
-      if (!M(d.getUTCMinutes())) { w += (59 - d.getUTCSeconds()) * 1000; continue; }
-      if (!S(d.getUTCSeconds())) continue;
-      // convert local wall-clock w back to UTC, recalculating tzOffset across DST boundaries
-      let cand = w - tzOffset(w - off0, this.tz);
-      cand = w - tzOffset(cand, this.tz);
-      if (cand <= from) continue;
-      const p = tzParts(cand, this.tz);
-      if (p.h === d.getUTCHours() && p.mi === d.getUTCMinutes() && p.s === d.getUTCSeconds()) return cand;
+    const H = f(h, '*'), M = f(mi, '*'), S = f(s, '*');
+    // second by second as time passes, each read on the home's clock, as Home Assistant's time pattern matches it: a time
+    // of day the clocks skip when they go forward never comes, and one they repeat when they go back comes twice
+    // (0.16.2: 0.14 counted on the clock's face, so the hour that repeats in autumn went by without a run)
+    let u = Math.floor(from / 1000) * 1000 + 1000;
+    for (let i = 0; i < 200000; i++, u += 1000) {
+      const p = tzParts(u, this.tz);
+      if (!H(p.h)) { u += (3599 - p.mi * 60 - p.s) * 1000; continue; }
+      if (!M(p.mi)) { u += (59 - p.s) * 1000; continue; }
+      if (S(p.s)) return u;
     }
     return null;
   }

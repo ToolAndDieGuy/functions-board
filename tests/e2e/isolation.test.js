@@ -28,6 +28,10 @@ test('a test that changes things and fails half way', async () => {
   const area = await ha.ws({ type: 'config/area_registry/create', name: 'Leak room' });
   if (before.reg.dev) await ha.ws({ type: 'config/device_registry/update', device_id: before.reg.dev, area_id: area.area_id, name_by_user: 'Leak lamp' });
   await ha.ws({ type: 'config/entity_registry/update', entity_id: LAMP, name: 'Leak light', icon: 'mdi:flask' });
+  // a template helper made through its setup in Settings (a config entry, as Template Studio and an import make one)
+  const f0 = await ha.rest('POST', 'config/config_entries/flow', { handler: 'template' });
+  const f1 = await ha.rest('POST', `config/config_entries/flow/${f0.flow_id}`, { next_step_id: 'binary_sensor' });
+  await ha.rest('POST', `config/config_entries/flow/${f1.flow_id}`, { name: 'Leak busy', state: '{{ true }}' });
   await new Promise((r) => setTimeout(r, 1500));
   throw new Error('planted failure, after changing Home Assistant');
 });
@@ -44,6 +48,7 @@ test('the next test finds everything as it was', async () => {
   check('isolation: the board\'s data it wrote is cleared', !((store.data || {}).functions || []).includes('leak'), store.data);
   check('isolation: a helper it made is gone', !(await ha.ws({ type: 'input_boolean/list' })).some((h) => h.name === 'Leak switch'));
   check('isolation: a scene it made is gone', !states.some((s) => s.attributes && s.attributes.id === 'fbleakscene'));
+  check('isolation: a template helper it made through its setup is gone', !(await ha.ws({ type: 'config_entries/get', domain: 'template' })).some((e) => e.title === 'Leak busy'));
   const reg = await regOf();
   check('isolation: an entity it renamed has its name and icon back', reg.name === before.reg.name && reg.icon === before.reg.icon, { was: before.reg, now: reg });
   check('isolation: a device it moved and renamed is back in its area, with its name', !!before.reg.dev && reg.devArea === before.reg.devArea && reg.devName === before.reg.devName, { was: before.reg, now: reg });

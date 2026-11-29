@@ -400,7 +400,8 @@ export const versionsPart = {
         if (ov) otherSnap = await this._verSnapOf(c.label, ov);
       }
       if (this._verCmp !== c) return;
-      const diff = diffSnapshots(otherSnap, c.v.snapshot, { name: (k) => this._boxName(k) });
+      // what changed from this version to the other (0.16.2: it read the other way, so a wait added since showed as removed)
+      const diff = diffSnapshots(c.v.snapshot, otherSnap, { name: (k) => this._boxName(k) });
       const opts = `<option value=""${!c.otherId ? ' selected' : ''}>${T('ver_cmp_live')}</option>`
         + c.vs.slice().reverse().filter((x) => x.id !== c.v.id).map((x) => `<option value="${esc(x.id)}"${c.otherId === x.id ? ' selected' : ''}>${esc(x.name)} (${esc(this._verWhen(x.at))})</option>`).join('');
       m.hidden = false;
@@ -456,6 +457,8 @@ export const versionsPart = {
       if (!p) return;
       const choices = new Map([...m.querySelectorAll('select.vextra[data-k]')].map((s) => [s.dataset.k, s.value]));
       const backup = !!(m.querySelector('input[name="vbackup"]') || {}).checked;
+      // deleting can only be undone from a version of what's there now: one saved first, or one it already is
+      if (!backup && !p.savedAs && [...choices.values()].includes('delete')) { val.textContent = T('ver_delete_needs_backup'); return; }
       const { label, v, plan } = p, snap = v.snapshot, map = Object.fromEntries(Object.entries(p.devmap).filter(([, x]) => x)), errs = [], name = (k) => (snap.items[k] && snap.items[k].name) || this._boxName(k);
       btn.disabled = true;
       val.textContent = T('ver_restoring');
@@ -504,22 +507,32 @@ export const versionsPart = {
               await this._label(k, label, false, false);
             } else if (act === 'delete') {
               const r = await this._ws({ type: 'automation/config', entity_id: k }, { optional: 'an automation or script without an id has no stored config', fallback: null }), aid = r && r.config && r.config.id;
-              if (aid) await this._api('DELETE', `config/automation/config/${encodeURIComponent(aid)}`);
-              else await this._svc('automation', 'turn_off', { entity_id: k });
+              if (aid && (await this._api('GET', `config/automation/config/${encodeURIComponent(aid)}`, undefined, { optional: 'one set up in YAML has no stored config to read', fallback: null }))) await this._api('DELETE', `config/automation/config/${encodeURIComponent(aid)}`);
+              else {
+                // set up in YAML: Home Assistant can't delete it, so it's turned off, and the toast says so
+                await this._svc('automation', 'turn_off', { entity_id: k });
+                errs.push(T('ver_added_yaml_off', { name: this._boxName(k) }));
+              }
             } else {
               await this._svc('automation', 'turn_off', { entity_id: k });
             }
           } else if (dom === 'script') {
             if (act === 'delete') {
               const e = this._entMap.get(k), sid = (e && e.unique_id) || k.slice(7);
-              await this._api('DELETE', `config/script/config/${encodeURIComponent(sid)}`);
+              // set up in YAML (a package): Home Assistant can't delete it, so it's left as it is, and the toast says so
+              // (0.16.2: the delete was sent anyway and failed with Home Assistant's own words)
+              if (await this._api('GET', `config/script/config/${encodeURIComponent(sid)}`, undefined, { optional: 'one set up in YAML has no stored config to read', fallback: null })) await this._api('DELETE', `config/script/config/${encodeURIComponent(sid)}`);
+              else errs.push(T('ver_added_yaml_kept', { name: this._boxName(k) }));
             } else {
               await this._label(k, label, false, false);
             }
           } else if (VER_HELPERS.has(dom)) {
             if (act === 'delete') {
-              const e = this._entMap.get(k);
-              if (e && e.unique_id) await this._ws({ type: dom + '/delete', [dom + '_id']: e.unique_id });
+              // only a helper made in the UI can be deleted; one set up in YAML is left as it is, and the toast says so
+              // (0.16.2: nothing happened and nothing was said)
+              const e = this._entMap.get(k), made = e && e.unique_id ? await this._ws({ type: dom + '/list' }, { optional: 'a helper domain not set up has no list of helpers', fallback: [] }) : [];
+              if (e && e.unique_id && (made || []).some((x) => x.id === e.unique_id)) await this._ws({ type: dom + '/delete', [dom + '_id']: e.unique_id });
+              else errs.push(T('ver_added_yaml_kept', { name: this._boxName(k) }));
             } else {
               await this._label(k, label, false, false);
             }

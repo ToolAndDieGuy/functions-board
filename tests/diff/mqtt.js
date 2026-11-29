@@ -7,7 +7,7 @@ function mq(id, cfg) {
   const how = {
     sensor: () => ({ how: 'sensor', numeric: !!(cfg.unit_of_measurement || cfg.state_class || (cfg.device_class && !['enum', 'timestamp', 'date'].includes(cfg.device_class))), options: [] }),
     binary_sensor: () => map({ [get('payload_on', 'ON')]: 'on', [get('payload_off', 'OFF')]: 'off', None: 'unknown' }, { blank: 'skip' }),
-    switch: () => map({ [get('state_on', get('payload_on', 'ON'))]: 'on', [get('state_off', get('payload_off', 'OFF'))]: 'off', None: 'unknown' }),
+    switch: () => map({ [cfg.state_on || get('payload_on', 'ON')]: 'on', [cfg.state_off || get('payload_off', 'OFF')]: 'off', None: 'unknown' }),
     lock: () => map({ [get('state_locked', 'LOCKED')]: 'locked', [get('state_locking', 'LOCKING')]: 'locking', [get('state_unlocked', 'UNLOCKED')]: 'unlocked', [get('state_unlocking', 'UNLOCKING')]: 'unlocking', [get('state_open', 'OPEN')]: 'open', [get('state_opening', 'OPENING')]: 'opening', [get('state_jammed', 'JAMMED')]: 'jammed', [get('payload_reset', 'None')]: 'unknown' }, { blank: 'skip' }),
     cover: () => ({ how: 'cover', map: { [get('state_opening', 'opening')]: 'opening', [get('state_closing', 'closing')]: 'closing', [get('state_open', 'open')]: 'open', [get('state_closed', 'closed')]: 'closed', None: 'unknown' }, stopped: get('state_stopped', 'stopped'), position: cfg.position_topic != null }),
     select: () => ({ how: 'select', options: cfg.options || [] }),

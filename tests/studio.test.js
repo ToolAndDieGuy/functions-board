@@ -249,12 +249,13 @@ const {
     conditionEntity: 'input_boolean.alerts', then: [{ action: 'script.notify_garage' }], cleared: [{ action: 'script.notify_clear' }],
   });
   const loCfg = generateAutoRecipe('auto_left_open', loSpec, { alias: 'Garage left open' });
+  // what it does is held in tests/builder.test.js (run in the sandbox) and tests/diff (against Home Assistant)
   check('0.15.0 #11 Left-open recipe builds standard HA automation with for-trigger, repeat, and cleared wait',
     loCfg.mode === 'restart'
     && loCfg.triggers[0].entity_id === 'cover.garage_door' && loCfg.triggers[0].for.minutes === 15
     && loCfg.conditions.length === 1
     && !!loCfg.actions[0].repeat
-    && !!loCfg.actions[1].wait_for_trigger
+    && loCfg.actions[loCfg.actions.length - 1].action === 'script.notify_clear'
     && autoSame(loCfg, 'auto_left_open', loSpec)
     && !autoSame(Object.assign({}, loCfg, { mode: 'single' }), 'auto_left_open', loSpec), loCfg);
 
@@ -263,10 +264,12 @@ const {
     onlyDark: true, luxEntity: 'sensor.hall_lux', luxBelow: 30, brightness: 80, overrideEntity: 'input_boolean.hall_hold',
   });
   const mlCfg = generateAutoRecipe('auto_motion_light', mlSpec, { alias: 'Hall motion light' });
+  // (0.16.2: one run that waits for no motion and turns off only what it turned on)
+  const mlOn = mlCfg.actions.find((a) => a.if && a.then[0].action === 'light.turn_on'), mlWait = mlCfg.actions.find((a) => a.repeat);
   check('0.15.0 #12 Motion light recipe builds standard HA automation with dark/lux/override guards and idle off',
-    mlCfg.triggers.length === 2 && mlCfg.triggers[1].for.minutes === 5
-    && mlCfg.conditions[0].entity_id === 'input_boolean.hall_hold'
-    && mlCfg.actions[0].choose[0].sequence[0].data.brightness_pct === 80
+    mlCfg.triggers.length === 1 && mlWait.repeat.sequence[1].timeout.minutes === 5 && mlCfg.mode === 'single'
+    && mlCfg.conditions.map((c) => c.condition).join() === 'state,sun,numeric_state' && mlCfg.conditions[0].entity_id === 'input_boolean.hall_hold'
+    && mlOn.then[0].data.brightness_pct === 80
     && autoSame(mlCfg, 'auto_motion_light', mlSpec), mlCfg);
 
   // cleanLayout retains notify, template helper, and automation recipe builder specs and drops invalid entries
