@@ -737,6 +737,33 @@ test('0.17.0 Explain a template: each step\'s value and when it updates, from Ho
   await ctx.close();
 });
 
+test('0.17.0 Template Studio: a yes or no goes straight into an automation as a condition, through Home Assistant\'s config API, and undo takes it out', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  await setMode(page, 'full');
+  await openFn(page, /garage/i);
+  const auto = await el(page, (b) => [...b._model.nodes.keys()].find((k) => k.startsWith('automation.')));
+  const before = (await ws(page, { type: 'automation/config', entity_id: auto })).config;
+  await el(page, (b) => b._twOpen({}));
+  await fbq(page, '.twdlg [data-act="tw-goal"][data-goal="yesno"]').click();
+  await fbq(page, '.twdlg [data-act="tw-by"][data-by="domain"]').click();
+  await fbq(page, '.twdlg select[name="tw_src_id"]').selectOption('light');
+  await fbq(page, '.twdlg [data-act="tw-dest"][data-v="automation"]').click();
+  await fbq(page, '.twdlg select[name="tw_auto"]').selectOption(auto);
+  await fbq(page, '.twdlg input[name="tw_name"]').fill('Any light on');
+  const made = await el(page, (b) => b._twMade().state);
+  await fbq(page, '.twdlg [data-act="tw-save"]').click();
+  await until(async () => (await ws(page, { type: 'automation/config', entity_id: auto })).config.conditions !== undefined || null, 15000);
+  const after = (await ws(page, { type: 'automation/config', entity_id: auto })).config;
+  const conds = after.conditions || after.condition;
+  const last = Array.isArray(conds) ? conds[conds.length - 1] : conds;
+  check('0.17.0 Template Studio into an automation: the template is its last condition, named, the rest as it was',
+    last && last.condition === 'template' && last.value_template === made && last.alias === 'Any light on' && JSON.stringify(after.triggers || after.trigger) === JSON.stringify(before.triggers || before.trigger), after);
+  await el(page, (b) => b._undo());
+  await until(async () => JSON.stringify(((await ws(page, { type: 'automation/config', entity_id: auto })).config.conditions || []).slice(-1)[0] || null) !== JSON.stringify(last) || null, 15000);
+  check('0.17.0 ... and undo puts the automation back as it was', JSON.stringify((await ws(page, { type: 'automation/config', entity_id: auto })).config) === JSON.stringify(before));
+  await ctx.close();
+});
+
 test('0.17.0 Template Studio: goals first, Home Assistant\'s value as it\'s built, saved through its own helper flow and reopened in the studio', async ({ browser }) => {
   const { ctx, page } = await imported(browser);
   await setMode(page, 'full');

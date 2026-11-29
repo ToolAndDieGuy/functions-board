@@ -65,6 +65,9 @@ export const wizardPart = {
         all: null,
         busy: false,
         err: '',
+        dest: opt.key ? 'helper' : 'helper',
+        auto: '',
+        as: 'condition',
       };
       this._twShow();
       this._twRun();
@@ -159,7 +162,9 @@ export const wizardPart = {
       const ready = !!this._twMade();
       if (ex) ex.disabled = !ready;
       if (y) y.disabled = !ready;
-      if (save && this._full()) save.disabled = !ready || tw.busy;
+      const toAuto = tw.dest === 'automation' && ready && this._twMade().type === 'bool';
+      if (save) save.textContent = toAuto ? T('tw_add_auto') : tw.entryId ? T('tw_update') : T('tw_save');
+      if (save && this._full()) save.disabled = !ready || tw.busy || (toAuto && !tw.auto);
       const v = m.querySelector('.aval');
       if (v) v.textContent = tw.err || '';
     },
@@ -196,7 +201,9 @@ export const wizardPart = {
       if (['number', 'value', 'above'].includes(tw.goal) && !s.cmp) html += this._twStep(i++, T('tw_q_round'), this._twRoundHtml(), true);
       if (tw.goal === 'names') html += this._twStep(i++, T('tw_q_empty'), `<input name="tw_empty" value="${esc(s.empty || '')}" placeholder="${esc(T('tw_empty_ph'))}" aria-label="${esc(T('tw_q_empty'))}">`, true);
       html += this._twStep(i++, T('tw_q_missing'), this._twMissingHtml(), true);
-      html += this._twStep(i++, T('tw_q_result'), this._twResultHtml(), !!tw.name.trim());
+      const made = this._twMade();
+      if (made && made.type === 'bool' && !tw.key) html += this._twStep(i++, T('tw_q_dest'), this._twDestHtml(), true);
+      html += this._twStep(i++, tw.dest === 'automation' && made && made.type === 'bool' ? T('tw_q_auto') : T('tw_q_result'), tw.dest === 'automation' && made && made.type === 'bool' ? this._twAutoHtml() : this._twResultHtml(), tw.dest === 'automation' ? !!tw.auto : !!tw.name.trim());
       return html;
     },
 
@@ -282,6 +289,23 @@ export const wizardPart = {
       const opts = s.combine === 'value' ? ['unavailable', 'zero'] : ['sum', 'average', 'median', 'min', 'max'].includes(s.combine) ? ['skip', 'unavailable', 'zero'] : ['skip', 'unavailable'];
       return `<div class="twchoices" role="radiogroup" aria-label="${esc(T('tw_q_missing'))}">${opts.map((o) => `<button class="twchoice${s.missing === o ? ' on' : ''}" role="radio" aria-checked="${s.missing === o ? 'true' : 'false'}" data-act="tw-missing" data-m="${o}"><b>${missingWords(o, s.src.by === 'entity')[0]}</b><small>${missingWords(o, s.src.by === 'entity')[1]}</small></button>`).join('')}</div>`;
     },
+    // a yes or no can go straight into an automation: as a condition, or as a trigger
+    _twDestHtml() {
+      const tw = this._tsw;
+      const opts = [['helper', T('tw_dest_helper'), T('tw_dest_helper_d')], ['automation', T('tw_dest_auto'), T('tw_dest_auto_d')]];
+      return `<div class="twchoices" role="radiogroup" aria-label="${esc(T('tw_q_dest'))}">${opts.map(([v, l, d]) => `<button class="twchoice${tw.dest === v ? ' on' : ''}" role="radio" aria-checked="${tw.dest === v ? 'true' : 'false'}" data-act="tw-dest" data-v="${v}"><b>${l}</b><small>${d}</small></button>`).join('')}</div>`;
+    },
+    _twAutoHtml() {
+      const tw = this._tsw, mine = new Set(this._model ? [...this._model.nodes.keys()] : []);
+      const autos = this._ents.filter((e) => e.entity_id.startsWith('automation.'))
+        .map((e) => ({ id: e.entity_id, name: this._nameOf(e.entity_id), mine: mine.has(e.entity_id) }))
+        .sort((a, b) => (b.mine - a.mine) || a.name.localeCompare(b.name));
+      const as = [['condition', T('tw_as_condition'), T('tw_as_condition_d')], ['trigger', T('tw_as_trigger'), T('tw_as_trigger_d')]];
+      return `<select name="tw_auto" aria-label="${esc(T('tw_q_auto'))}"><option value="">${T('tw_pick')}</option>${autos.map((a) => `<option value="${esc(a.id)}"${tw.auto === a.id ? ' selected' : ''}>${esc(a.name)}${a.mine ? ' ★' : ''}</option>`).join('')}</select>
+        <div class="twchoices" role="radiogroup" aria-label="${esc(T('tw_q_as'))}">${as.map(([v, l, d]) => `<button class="twchoice${tw.as === v ? ' on' : ''}" role="radio" aria-checked="${tw.as === v ? 'true' : 'false'}" data-act="tw-as" data-v="${v}"><b>${l}</b><small>${d}</small></button>`).join('')}</div>
+        <label class="twform">${T('tw_alias')}<input name="tw_name" value="${esc(tw.name)}" placeholder="${esc(this._twNameGuess())}"></label>`;
+    },
+
     _twResultHtml() {
       const tw = this._tsw, made = this._twMade(), type = made ? made.type : 'number';
       const unit = this._twUnit();
@@ -404,6 +428,7 @@ export const wizardPart = {
       else if (t.name === 'tw_state_add') { const x = v.trim(); t.value = ''; if (x) this._twSet((s) => { s.state = [...new Set([...(s.state || []), x])]; }); }
       else if (t.name === 'tw_devcls') { tw.dc = v; this._twDraw(); }
       else if (t.name === 'tw_meas') { tw.sc = t.checked ? 'measurement' : ''; }
+      else if (t.name === 'tw_auto') { tw.auto = v; this._twDraw(); }
       else return this._twInput(t);
       return true;
     },
@@ -451,6 +476,7 @@ export const wizardPart = {
     async _twSave() {
       const tw = this._tsw, made = this._twMade(), m = this._$.modal;
       if (!tw || !made || !this._full() || tw.busy) return;
+      if (tw.dest === 'automation' && made.type === 'bool') { await this._twToAuto(); return; }
       const name = tw.name.trim() || this._twNameGuess();
       const domain = made.type === 'bool' ? 'binary_sensor' : 'sensor';
       const unit = tw.unit.trim() || (made.type === 'number' ? this._twUnit() : '');
@@ -517,6 +543,41 @@ export const wizardPart = {
         if (m.querySelector('.twdlg')) this._twDraw();
       }
     },
+    // into an automation, through Home Assistant's own config API: a template condition or trigger, at the end
+    async _twToAuto() {
+      const tw = this._tsw, made = this._twMade(), m = this._$.modal;
+      if (!tw.auto) return;
+      tw.busy = true;
+      this._twDraw();
+      const label = this._model ? this._model.label : null, name = tw.name.trim() || this._twNameGuess(), key = tw.auto;
+      try {
+        const before = await this._fetchConfig(key);
+        if (!before || !before.id) throw new Error(T('tw_auto_not_ui'));
+        const cfg = JSON.parse(JSON.stringify(before));
+        const one = tw.as === 'trigger' ? { trigger: 'template', value_template: made.state, alias: name } : { condition: 'template', value_template: made.state, alias: name };
+        const k = tw.as === 'trigger' ? (cfg.trigger && !cfg.triggers ? 'trigger' : 'triggers') : (cfg.condition && !cfg.conditions ? 'condition' : 'conditions');
+        if (k === 'trigger' && one.trigger) { one.platform = 'template'; delete one.trigger; }
+        cfg[k] = [...(Array.isArray(cfg[k]) ? cfg[k] : cfg[k] ? [cfg[k]] : []), one];
+        await this._saveCfg('automation', before.id, cfg);
+        this._store.changed('cfg:');
+        this._closeModal();
+        this._tsw = null;
+        const autoName = this._nameOf(key);
+        this._history({
+          label,
+          text: T('tw_step_auto', { name: autoName }),
+          undo: async () => { await this._saveCfg('automation', before.id, before); this._store.changed('cfg:'); },
+          redo: async () => { await this._saveCfg('automation', before.id, cfg); this._store.changed('cfg:'); },
+        });
+        if (label) this._open(label, true);
+        this._toast(tw.as === 'trigger' ? T('tw_added_trigger', { name: autoName }) : T('tw_added_condition', { name: autoName }), [{ text: T('undo'), fn: () => this._undo() }]);
+      } catch (e) {
+        tw.busy = false;
+        tw.err = T('ts_not_saved', { e: (e && (e.message || e.code)) || e });
+        if (m.querySelector('.twdlg')) this._twDraw();
+      }
+    },
+
     // the flow's form filled: only the fields it has, the availability in its section (Advanced options) when it has one
     _twBody(schema, wanted, availability) {
       const fields = Array.isArray(schema) ? schema : [];

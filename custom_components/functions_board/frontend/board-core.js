@@ -2234,6 +2234,8 @@ export class FunctionsBoard extends HTMLElement {
           'tw-combine': (el) => { this._twCombine(el.dataset.c); },
           'tw-missing': (el) => { this._twMissing(el.dataset.m); },
           'tw-cmp-off': () => { this._twCmpOff(); },
+          'tw-dest': (el) => { if (this._tsw) { this._tsw.dest = el.dataset.v; this._twDraw(); } },
+          'tw-as': (el) => { if (this._tsw) { this._tsw.as = el.dataset.v; this._twDraw(); } },
           'tw-explain': () => { this._twExplain(); },
           'tw-yaml': () => { this._twYaml(); },
           'tw-save': () => { this._twSave(); },

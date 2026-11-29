@@ -11,6 +11,9 @@
   list of names is cut to the 255 characters a state can hold. **Save helper** makes it through Home Assistant's own
   template helper setup, availability included, into the open function; **Copy YAML** gives it for
   `configuration.yaml`. On a phone the questions are one outline, with the value kept at the top.
+- A yes or no can go **straight into an automation** instead of a helper: as a condition (it runs only while it's
+  true) or a trigger (it starts when it becomes true), named, at the end of the automation's own, through Home
+  Assistant's config API. Undo takes it out.
 - A template helper the studio made opens in the studio again from its box's **Edit**, read back from Home Assistant's
   own reading of its templates; one written the same way by hand gets **Edit in Template Studio** in Explain.
 - **Explain a template** (Recipes → Explain a template, or Explain on any box with templates): any template, step by
