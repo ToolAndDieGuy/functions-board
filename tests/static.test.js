@@ -221,8 +221,8 @@ const WS_OK = new Set(('automation/config blueprint/substitute config/area_regis
   + 'frontend/set_user_data functions_board/checks functions_board/diagnostics functions_board/get functions_board/nodered functions_board/nodered_keep '
   + 'functions_board/set functions_board/set_checks functions_board/set_functions functions_board/set_layout functions_board/sources functions_board/subscribe '
   + 'functions_board/version_active functions_board/version_delete functions_board/version_edit functions_board/version_get functions_board/version_overwrite functions_board/version_save '
-  + 'functions_board/versions functions_board/zwave_values history/history_during_period logbook/event_stream logbook/get_action_calls manifest/list mqtt/device/debug_info mqtt/subscribe render_template '
-  + 'subscribe_events subscribe_trigger supervisor/api test_condition trace/get trace/list validate_config').split(' '));
+  + 'functions_board/template_env functions_board/template_parse functions_board/versions functions_board/zwave_values history/history_during_period logbook/event_stream logbook/get_action_calls manifest/list mqtt/device/debug_info mqtt/subscribe render_template '
+  + 'subscribe_events subscribe_trigger supervisor/api template/start_preview test_condition trace/get trace/list validate_config').split(' '));
 // Home Assistant's websocket commands without a slash, so a new one is noticed even though it looks like a word
 const WS_PLAIN = /^(render_template|subscribe_trigger|fire_event|call_service|test_condition|validate_config|extract_from_target|execute_script|subscribe_events|get_states|get_config|get_services|get_panels|subscribe_entities|ping)$/;
 const types = [...code.matchAll(/(?<![\w])type:\s*'([^']+)'/g)].map((m) => m[1]).filter((t) => t.includes('/') && !/^(application|text|image)\//.test(t) || WS_PLAIN.test(t));
@@ -232,7 +232,8 @@ check('A4 every message the board sends Home Assistant is on the list', unlisted
 // place, the link's wiring, which passes on what it's given)
 const svcCalls = code.match(/this\._svc\(\s*[^,]+/g) || [];
 const hassSvc = code.match(/callService\([^)]*\)/g) || [];
-check('A4 services: pausing automations, a logbook note, and the person\'s own test steps only', svcCalls.length > 0 && svcCalls.every((c) => /_svc\(\s*('automation'|'logbook'|svc\.slice\(0)/.test(c)) && hassSvc.length === 1 && /service: \(domain, service, data, target\) => this\._hass\.callService\(domain, service, data, target\)/.test(code), { svcCalls, hassSvc });
+// (0.17.0: and reloading templates, when the person asks Template Studio to find a helper they pasted as YAML)
+check('A4 services: pausing automations, a logbook note, reloading templates, and the person\'s own test steps only', svcCalls.length > 0 && svcCalls.every((c) => /_svc\(\s*('automation'|'logbook'|'template'|svc\.slice\(0)/.test(c)) && hassSvc.length === 1 && /service: \(domain, service, data, target\) => this\._hass\.callService\(domain, service, data, target\)/.test(code), { svcCalls, hassSvc });
 const testCall = code.match(/const call = \(svc, data, target\) => \{[^\n]*_svc\(svc\.slice\(0, i\)/g) || [];
 const toolsCode = readFront('ui/tools.js').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/[^\n]*/g, '$1');
 check('A4 ... a test step\'s service is called in one place: running the person\'s test', testCall.length === 1 && toolsCode.indexOf(testCall[0]) > toolsCode.indexOf('async _execTest(t) {') && toolsCode.indexOf(testCall[0]) - toolsCode.indexOf('async _execTest(t) {') < 200, null);

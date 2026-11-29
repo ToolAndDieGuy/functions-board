@@ -2429,125 +2429,59 @@ test('0.13.2 audit fixes: durations, drawer back/focus, check steps, s_missing, 
   await ctx.close();
 });
 
-test('0.15.0 Template Studio, 12-Recipes Gallery, Template helper config flow, and Automation recipes', async ({ browser, fake }) => {
+test('0.17.0 Recipes gallery: Template Studio\'s goals and the automation recipes; the studio saves through HA\'s flow and reopens its helper', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
   const garage = await openFn(page, /garage/i);
-
-  // 1. Organise only mode: Recipes Gallery lists all 12 recipes, Template Studio Save is disabled
   await fbq(page, '.tools [data-act="recipes"]').click();
   await fbq(page, '.menu [data-act="rcp-gallery"]').click();
   await fbq(page, '.modal .rcpdlg').waitFor({ timeout: 8000 });
   const totalCards = await fbq(page, '.modal .rcpcard').count();
   await fbq(page, '.modal [data-act="rcp-cat"][data-cat="template"]').click();
   const tplCards = await fbq(page, '.modal .rcpcard').count();
-  await fbq(page, '.modal [data-act="rcp-cat"][data-cat="automation"]').click();
-  const autoCards = await fbq(page, '.modal .rcpcard').count();
-  check('0.15.0 Recipes Gallery lists all 20 recipes (17 templates, 1 notification, 2 automations)',
-    totalCards === 20 && tplCards === 17 && autoCards === 2, { totalCards, tplCards, autoCards });
-
-  // Open Template Studio via toolbar -> opens 5-goal Big-Picture -> Small-Picture Goal Wizard first!
-  await fbq(page, '.modal [data-act="modal-cancel"]').click();
-  await fbq(page, '.tools [data-act="recipes"]').click();
-  await fbq(page, '.menu [data-act="ts-open"]').click();
-  await fbq(page, '.modal .tsdlg .tswiz').waitFor({ timeout: 8000 });
-  const goalCount = await fbq(page, '.modal .tsgoalcard').count();
-  await fbq(page, '.modal .tsgoalcard[data-goal="time"]').click();
-  const timeCards = await fbq(page, '.modal .tsgoalcard').count();
-  await fbq(page, '.modal .tsgoalcard[data-kind="tpl_sun_offset"]').click();
-  const sunTpl = await fbq(page, '.modal textarea[name="tstpl"]').inputValue();
-  const sunDc = await fbq(page, '.modal select[name="tsdclass"]').inputValue();
-  await fbq(page, '.modal .tsconcept[data-key="timedelta"]').first().click();
-  const tdPop = await fbq(page, '.modal .tsconceptpop').innerText();
-  await fbq(page, '.modal select[name="ts_sun_out"]').selectOption('clock12');
-  const sun12Tpl = await fbq(page, '.modal textarea[name="tstpl"]').inputValue();
-  const sun12Dc = await fbq(page, '.modal select[name="tsdclass"]').inputValue();
-  const sunAttrSim = await fbq(page, '.modal .tssim [data-act="ts-sim-attr"][data-a="next_setting"]').count();
-  const sunClockInput = await fbq(page, '.modal .tssim input[name="tssimtime"]').count();
-  check('0.15.0 Template Studio 5-goal wizard walks Time -> Before/after sunset (16h default, timestamp device_class, ? timedelta pill, clock12 toggle, attribute simulator)',
-    goalCount === 5 && timeCards === 4 && sunTpl.includes('timedelta(hours=16)') && sunTpl.includes('target.isoformat()') && sunDc === 'timestamp'
-    && /16 hours before sunset/i.test(tdPop) && sun12Tpl.includes("strftime('%I:%M %p')") && sun12Dc === ''
-    && sunAttrSim >= 3 && sunClockInput === 0,
-    { goalCount, timeCards, sunDc, sun12Dc, sunAttrSim, sunClockInput, tdPop: tdPop.slice(0, 120) });
-
-  // Verify live attribute picker on tpl_attribute reads real entity attributes
-  await fbq(page, '.modal [data-act="ts-goal"][data-goal=""]').click();
-  await fbq(page, '.modal .tsgoalcard[data-goal="text"]').click();
-  await fbq(page, '.modal .tsgoalcard[data-kind="tpl_attribute"]').click();
-  await fbq(page, '.modal select[name="ts_ent_one"]').selectOption('cover.garage_door');
-  const attrOpts = await fbq(page, '.modal select[name="ts_attr_pick"] option').count();
-  check('0.15.0 Extract Attribute recipe populates live attributes from the chosen entity', attrOpts >= 2, { attrOpts });
-
-  // Verify interactive Jinja helper guide explains what float & expand do before inserting
-  await fbq(page, '.modal [data-act="ts-mode"][data-mode="custom"]').click();
-  await fbq(page, '.modal [data-act="ts-help-pick"][data-key="expand"]').click();
-  const expandCard = await fbq(page, '.modal .tsleft .tshicard').innerText();
-  await fbq(page, '.modal [data-act="ts-help-pick"][data-key="float"]').click();
-  const floatCard = await fbq(page, '.modal .tsleft .tshicard').innerText();
-  check('0.15.0 Interactive helper cards explain what expand and float do and why you need them before inserting',
-    /full state object/i.test(expandCard) && /decimal number/i.test(floatCard) && /always stores entity states as text/i.test(floatCard),
-    { expandCard: expandCard.slice(0, 120), floatCard: floatCard.slice(0, 120) });
-
-  // Organise only mode -> Save disabled
-  const disInOrg = await fbq(page, '.modal [data-act="ts-save"]').isDisabled();
-  check('0.15.0 Template Studio disables Save Template helper in Organise only mode', disInOrg);
-
-  // Test linter + 1-click auto-fix + clickable concept learning pill in Custom Jinja mode
-  await fbq(page, '.modal textarea[name="tstpl"]').fill("{{ states('sensor.room_temp') | float > 22 }}");
-  await fbq(page, '.modal [data-act="ts-fix"]').first().waitFor({ timeout: 5000 });
-  const warnBefore = await fbq(page, '.modal .tswarn').allInnerTexts();
-  await fbq(page, '.modal [data-act="ts-fix"]').first().click();
-  const fixedVal = await fbq(page, '.modal textarea[name="tstpl"]').inputValue();
-  const clausesN = await fbq(page, '.modal .tscl').count();
-  await fbq(page, '.modal .tsconcept[data-key="float"]').first().click();
-  const popTxt = await fbq(page, '.modal .tsconceptpop').innerText();
-  check('0.15.0 Template Studio linter flags unavailable trap, 1-click auto-fixes, and clause concept pill explains float',
-    warnBefore.some((w) => /Unavailable trap/i.test(w)) && fixedVal === "{{ states('sensor.room_temp') | float(0) > 22 }}" && clausesN >= 1 && /decimal number/i.test(popTxt),
-    { warnBefore, fixedVal, clausesN, popTxt: popTxt.slice(0, 120) });
+  check('0.17.0 Recipes gallery: the studio\'s 12 goals, the notification builder and 2 automations', totalCards === 15 && tplCards === 12, { totalCards, tplCards });
+  // a goal card opens the studio on that goal
+  await fbq(page, '.modal .rcpcard[data-kind="yesno"]').click();
+  await fbq(page, '.modal .twdlg').waitFor({ timeout: 8000 });
+  check('0.17.0 a goal card opens the studio on its goal; in Organise only, Save is off', (await el(page, (b) => b._tsw.goal)) === 'yesno' && (await fbq(page, '.twdlg [data-act="tw-save"]').isDisabled()));
   await fbq(page, '.modal [data-act="modal-cancel"]').click();
 
-  // 2. Switch to Full manager mode and create a real Template helper via HA's config flow
   fake.store.mode = 'full';
   await fake.notifyStore({ what: 'mode', mode: 'full', client: '' });
   await until(() => el(page, (b) => b._fbMode === 'full' || null), 5000);
-
-  await fbq(page, '.tools [data-act="recipes"]').click();
-  await fbq(page, '.menu [data-act="rcp-gallery"]').click();
-  await fbq(page, '.modal .rcpcard[data-kind="tpl_any_all"]').click();
-  await fbq(page, '.modal .tsdlg').waitFor({ timeout: 8000 });
-  await fbq(page, '.modal input[name="tsname"]').fill('Garage anything open');
-  await fbq(page, '.modal .tsep [data-act="ts-ent-toggle"][data-k="cover.garage_door"]').click();
-  const genJinja = await fbq(page, '.modal textarea[name="tstpl"]').inputValue();
-  const genAvail = await fbq(page, '.modal textarea[name="tsavail"]').inputValue();
-  check('0.15.0 Guided Template recipe generates live Jinja and has_value() availability guard',
-    genJinja.includes("expand(['cover.garage_door'])") && genAvail.includes("has_value('cover.garage_door')"), { genJinja, genAvail });
-
-  await fbq(page, '.modal [data-act="ts-save"]').click();
+  await el(page, (b) => b._twOpen({ goal: 'yesno' }));
+  await fbq(page, '.twdlg [data-act="tw-by"][data-by="entities"]').click();
+  await fbq(page, '.twdlg input[name="tw_eflt"]').fill('cover.garage_door');
+  await fbq(page, '.twdlg [data-act="tw-ent"][data-k="cover.garage_door"]').click();
+  await fbq(page, '.twdlg input[name="tw_state_add"]').fill('open');
+  await fbq(page, '.twdlg input[name="tw_state_add"]').press('Enter');
+  await fbq(page, '.twdlg [data-act="tw-state"][data-st="on"]').click();
+  await fbq(page, '.twdlg [data-act="tw-missing"][data-m="unavailable"]').click();
+  await fbq(page, '.twdlg input[name="tw_name"]').fill('Garage anything open');
+  const made = await el(page, (b) => b._twMade());
+  check('0.17.0 the studio writes the blocks\' template as it\'s answered (any of them open, unavailable when it can\'t be told)',
+    made.state === "{{ expand(['cover.garage_door']) | selectattr('state', 'eq', 'open') | list | count > 0 }}" && /has_value|selectattr\('state', 'in'/.test(made.availability), made);
+  await fbq(page, '.twdlg [data-act="tw-save"]').click();
   await until(() => el(page, (b) => b._$.modal.hidden || null), 15000);
   const createdId = 'binary_sensor.garage_anything_open';
   await until(() => el(page, (b, k) => (b._model && b._model.nodes.has(k)) || null, createdId), 15000);
-  const savedSpec = await el(page, (b, [l, k]) => (b._data.layouts[l].builders || {})[k], [garage, createdId]);
-  check('0.15.0 Saving Template helper creates standard HA template entity, labels it into function, and records recipe spec',
-    !!savedSpec && savedSpec.kind === 'tpl_any_all' && fake.entities.has(createdId), savedSpec);
-
-  // Clicking Edit on the recipe-built Template helper reopens directly in its Recipe
+  const saved = await el(page, (b, [l, k]) => (b._data.layouts[l].builders || {})[k], [garage, createdId]);
+  check('0.17.0 the preview\'s template helper flow is given up once it saves (none left open)', Object.keys(fake._tplFlows || {}).length === 0, Object.keys(fake._tplFlows || {}));
+  check('0.17.0 saved through the template helper flow (availability in its section), into the function, its spec kept',
+    !!saved && saved.kind === 'blocks' && fake.sources[createdId].templates.availability === made.availability, { saved, src: fake.sources[createdId] });
+  // Edit reopens it in the studio, read back from Home Assistant's parse of its templates
   await el(page, (b, k) => b._openItem(b._model.nodes.get(k)), createdId);
-  await fbq(page, '.modal .tsdlg').waitFor({ timeout: 8000 });
-  const reopenedMode = await el(page, (b) => b._stu && { mode: b._stu.mode, kind: b._stu.kind, entryId: b._stu.entryId });
-  check('0.15.0 Unchanged recipe Template helper reopens in Guided Recipe mode with entryId for updates',
-    !!reopenedMode && reopenedMode.mode === 'recipe' && reopenedMode.kind === 'tpl_any_all' && !!reopenedMode.entryId, reopenedMode);
+  await until(() => el(page, (b) => (b._tsw && b._tsw.key && b._tsw) || null), 8000);
+  const back = await el(page, (b) => ({ key: b._tsw.key, entryId: b._tsw.entryId, spec: b._tsw.spec, save: b._$.modal.querySelector('[data-act="tw-save"]').textContent }));
+  check('0.17.0 Edit reopens the helper in the studio, as the same spec, to update it', back.key === createdId && !!back.entryId && back.spec.combine === 'any' && back.spec.missing === 'unavailable' && /Update/.test(back.save), back);
   await fbq(page, '.modal [data-act="modal-cancel"]').click();
+  // edited by hand: Edit opens Home Assistant's own editor, not the studio
+  fake.sources[createdId].templates.state = require('../tpl/corpus.json').hand_garage;
+  fake.sources[createdId].rule.state = require('../tpl/corpus.json').hand_garage;
+  await el(page, (b, k) => { b._tsw = null; return b._openItem(b._model.nodes.get(k)); }, createdId);
+  await page.waitForTimeout(800);
+  check('0.17.0 edited by hand, it isn\'t opened in the studio (its own editor instead)', (await el(page, (b) => !b._tsw)) === true);
 
-  // Hand-edit the template in HA -> reopening falls back to Explain & Inspect mode (not overwriting user edits)
-  fake.sources[createdId].templates.state = "{{ is_state('cover.garage_door', 'open') }}";
-  fake.sources[createdId].rule.state = "{{ is_state('cover.garage_door', 'open') }}";
-  await el(page, (b, k) => b._openItem(b._model.nodes.get(k)), createdId);
-  await fbq(page, '.modal .tsdlg').waitFor({ timeout: 8000 });
-  const handMode = await el(page, (b) => b._stu && { mode: b._stu.mode, tpl: b._stu.template });
-  check('0.15.0 Hand-edited Template helper opens in Explain & Inspect mode instead of overwriting user Jinja',
-    !!handMode && handMode.mode === 'explain' && handMode.tpl.includes("is_state('cover.garage_door'"), handMode);
-  await fbq(page, '.modal [data-act="modal-cancel"]').click();
-
-  // 3. Automation Recipe (#12 Motion-activated light): creates real HA automation and labels into function
+  // the automation recipe still makes an automation
   await fbq(page, '.tools [data-act="recipes"]').click();
   await fbq(page, '.menu [data-act="ar-new"][data-kind="auto_motion_light"]').click();
   await fbq(page, '.modal .ardlg').waitFor({ timeout: 8000 });
@@ -2558,8 +2492,6 @@ test('0.15.0 Template Studio, 12-Recipes Gallery, Template helper config flow, a
   await until(() => el(page, (b) => b._$.modal.hidden || null), 15000);
   const madeAuto = await until(() => el(page, (b, l) => Object.keys(b._data.layouts[l].builders || {}).find((k) => k.startsWith('automation.')) || null, garage), 10000);
   check('0.15.0 Automation Recipe creates standard HA automation and records builder spec', !!madeAuto, madeAuto);
-
-  check('0.15.0 Template Studio & Recipes: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
 
@@ -2806,5 +2738,48 @@ test('0.16.2 a rebuild asked for just before the person goes to another function
   const at = await el(page, (b) => ({ cur: b._data.ui.current, model: b._model && b._model.label, menu: (b._$.title.querySelector('[data-act="fn-menu"]') || {}).dataset }));
   check('0.16.2 the function the person went to stays open, and its title\'s menu is for it', at.cur === other && at.model === other && at.menu && at.menu.label === other, { other, at });
   check('0.16.2 rebuilds and moving on: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+// ---- 0.17.0 Template Studio: any template explained, as Home Assistant's own Jinja reads it (the fake answers its
+// parses as Home Assistant made them for tests/tpl/corpus.json; it renders no template, so the values here are
+// the real Home Assistant's to show: tests/e2e)
+test('0.17.0 Explain a template: pasted or from a box, step by step as Home Assistant reads it, with its traps and their fixes', async ({ browser, fake }) => {
+  const C = require('../tpl/corpus.json');
+  const { ctx, page } = await imported(browser);
+  const lid = await openFn(page, /garage/i);
+  await el(page, (b) => b._txOpen({}));
+  await fbq(page, '.modal .txdlg').waitFor({ timeout: 5000 });
+  check('0.17.0 Explain: opened empty, it asks for a template (and reads nothing yet)', /Paste a template/.test(await fbq(page, '.modal .txright').innerText()));
+  await fbq(page, '.modal textarea[name="txtpl"]').fill(C.count_on);
+  await until(() => el(page, (b) => (b._tx && b._tx.ex && b._tx.ex.ok) || null), 8000);
+  const view = await el(page, (b) => ({ sum: (b._$.modal.querySelector('.txsum') || {}).textContent, steps: [...b._$.modal.querySelectorAll('.txstep .txtext')].map((x) => x.textContent), marks: b._$.modal.querySelectorAll('.txstep .txmark').length }));
+  check('0.17.0 Explain: pasted, it says what the template gives, and every step in Home Assistant\'s reading of it',
+    view.sum === 'Writes text made of 4 parts.' && view.steps.includes('then keeping each one that has the state “on”') && view.steps.includes('Writes n (set above)') && view.marks >= 6, view);
+  // a trap, and its fix: the template changes where the trap is, and it's read again
+  await fbq(page, '.modal textarea[name="txtpl"]').fill(C.trap_not_a_list);
+  await until(() => el(page, (b) => (b._tx && b._tx.traps.some((t) => t.id === 'not_a_list')) || null), 8000);
+  const trap = await fbq(page, '.modal .txtrap.error').first().innerText();
+  await fbq(page, '.modal .txtrap.error [data-act="tx-fix"]').first().click();
+  const fixed = await fbq(page, '.modal textarea[name="txtpl"]').inputValue();
+  await until(() => el(page, (b, f) => (b._tx && b._tx.parsed && b._tx.parsed.source === f) || null, fixed), 8000);
+  const after = await el(page, (b) => b._tx.traps.map((t) => t.id));
+  check('0.17.0 Explain: a trap says what happens, and its fix changes only that part of the template',
+    /needs a list/.test(trap) && fixed === C.fixed_not_a_list && !after.includes('not_a_list'), { trap, fixed, after });
+  // from a box: an automation's templates, one tab each, named by where they are
+  await addPiece(page, fake, 'automation.fb_tpl_auto', { alias: 'Template auto', triggers: [{ trigger: 'template', value_template: C.compare_chain }], conditions: [],
+    actions: [{ action: 'persistent_notification.create', data: { message: C.home_filter_status } }] }, [lid]);
+  await el(page, (b) => { b._store.changed('cfg:'); return b._reload(); });
+  await until(() => el(page, (b) => (b._model && b._model.nodes.has('automation.fb_tpl_auto')) || null), 8000);
+  await el(page, (b) => b._closeModal());
+  await el(page, (b) => b._txFromBox('automation.fb_tpl_auto'));
+  await fbq(page, '.modal .txdlg .txsrc').waitFor({ timeout: 8000 });
+  const tabs = await el(page, (b) => [...b._$.modal.querySelectorAll('.txsrc [data-act="tx-src"]')].map((x) => x.textContent));
+  check('0.17.0 Explain on a box: each of an automation\'s templates is a tab, named by where it is', JSON.stringify(tabs) === JSON.stringify(['Trigger 1 › value_template', 'Action 1 › data › message']), tabs);
+  await fbq(page, '.modal [data-act="tx-src"][data-i="1"]').click();
+  await until(() => el(page, (b) => (b._tx && b._tx.idx === 1 && b._tx.ex && b._tx.ex.ok) || null), 8000);
+  const sum = await fbq(page, '.modal .txsum').innerText();
+  check('0.17.0 Explain on a box: the other tab explains that template', /Writes text made of/.test(sum), sum);
+  check('0.17.0 Explain: nothing asked that Home Assistant\'s parse of the corpus doesn\'t answer, and no errors', fake.unknown.length === 0 && page.logs.length === 0, { unknown: fake.unknown, logs: page.logs });
   await ctx.close();
 });

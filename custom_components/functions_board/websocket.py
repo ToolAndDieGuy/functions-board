@@ -26,6 +26,7 @@ from .const import (
 from .diagnostics import async_build as async_build_diagnostics
 from .nodered import clean_groups
 from .sources import async_sources
+from . import tplparse
 from .versions import meta as version_meta
 from .zwave import zwave_values
 
@@ -61,6 +62,8 @@ def async_register(hass: HomeAssistant) -> None:
         ws_version_active,
         ws_version_delete,
         ws_diagnostics,
+        ws_template_parse,
+        ws_template_env,
     ):
         websocket_api.async_register_command(hass, handler)
 
@@ -601,3 +604,28 @@ async def ws_diagnostics(hass: HomeAssistant, connection: websocket_api.ActiveCo
             version_ids=msg.get("version_ids"),
         ),
     )
+
+
+# Template Studio (0.17.0): a template read by Home Assistant's own Jinja (the studio never parses Jinja itself),
+# and what this Home Assistant's templates have. Read only: nothing is rendered or changed.
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "functions_board/template_parse",
+        vol.Required("template"): vol.All(str, vol.Length(max=tplparse.MAX_SOURCE)),
+    }
+)
+@websocket_api.require_admin
+@callback
+def ws_template_parse(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """The template's tree, each part with the place of its text, or the error Home Assistant reports."""
+    env, _ = tplparse.environments(hass, _board(hass).tpl_envs)
+    connection.send_result(msg["id"], tplparse.parse(env, msg["template"]))
+
+
+@websocket_api.websocket_command({vol.Required("type"): "functions_board/template_env"})
+@websocket_api.require_admin
+@callback
+def ws_template_env(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Every global, filter and test this Home Assistant's templates have, and which a limited template may use."""
+    env, limited = tplparse.environments(hass, _board(hass).tpl_envs)
+    connection.send_result(msg["id"], tplparse.environment(hass, env, limited))

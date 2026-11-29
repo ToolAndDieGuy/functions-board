@@ -50,7 +50,7 @@ export class FunctionsBoard extends HTMLElement {
       // developer tools (Phase 9): simulated states, trigger watches, check results, monitors, the debugger
       this._sim = new Map(); this._simAt = new Map(); this._tw = new Map(); this._cond = new Map(); this._liveE = new Map();
       this._monSubs = new Map(); this._monData = new Map(); this._monCount = new Map();
-      this._testLog = []; this._testOk = false; this._bld = null; this._stu = null; this._dbg = null; this._dbgSeq = 0; this._lit = null;
+      this._testLog = []; this._testOk = false; this._bld = null; this._tx = null; this._tsw = null; this._dbg = null; this._dbgSeq = 0; this._lit = null;
     }
     // the user picked another language (4.9): stop what runs, save what is pending, and build the page again
     // as on a fresh visit. What Home Assistant set and Undo's steps stay; everything else starts over.
@@ -2216,44 +2216,50 @@ export class FunctionsBoard extends HTMLElement {
           'ar-try': () => { this._arTry(); },
           'ar-ha': () => { this._arHA(); },
         },
-        // Template Studio (0.15.0)
-        studio: {
-          'ts-open': (el, { need }) => { if (need() && !this._ver) this._tsOpen({ mode: 'wizard' }); },
-          'ts-inspect': () => { if (this._sel) this._tsInspect(this._sel); },
-          'ts-mode': (el) => { this._tsSetMode(el.dataset.mode); },
-          'ts-goal': (el) => { this._tsPickGoal(el.dataset.goal); },
-          'ts-pick-recipe': (el) => {
-            if (this._stu && this._$.modal.querySelector('.tsdlg')) this._tsPickRecipe(el.dataset.kind);
-            else this._tsOpen({ mode: 'recipe', kind: el.dataset.kind });
-          },
-          'ts-pick-src': (el) => { this._tsPickSrc(+el.dataset.i); },
-          'ts-ent-toggle': (el) => { this._tsEntToggle(el.dataset.k); },
-          'ts-state-chip': (el) => { this._tsStateChip(el.dataset.st, !!el.dataset.single); },
-          'ts-band-add': () => { this._tsBandEdit(true); },
-          'ts-band-del': (el) => { this._tsBandEdit(false, +el.dataset.i); },
-          'ts-msg-add': () => { this._tsMsgEdit(true); },
-          'ts-msg-del': (el) => { this._tsMsgEdit(false, +el.dataset.i); },
-          'ts-rule-add': () => { this._tsRuleEdit(true); },
-          'ts-rule-del': (el) => { this._tsRuleEdit(false, +el.dataset.i); },
-          'ts-map-add': () => { this._tsMapEdit(true); },
-          'ts-map-del': (el) => { this._tsMapEdit(false, +el.dataset.i); },
-          'ts-day': (el) => { this._tsToggleDay(+el.dataset.d); },
-          'ts-help-cat': (el) => { this._tsHelpCat(el.dataset.cat); },
-          'ts-help-pick': (el) => { this._tsHelpPick(el.dataset.key); },
-          'ts-concept': (el) => { this._tsConceptToggle(el.dataset.key); },
-          'ts-snippet': (el) => { this._tsInsertSnippet(el.dataset.snip); },
-          'ts-fix': (el) => { this._tsApplyFix(+el.dataset.i, false); },
-          'ts-use-avail': (el) => { this._tsApplyFix(+el.dataset.i, true); },
-          'ts-eval': () => { this._tsEvalNow(); },
-          'ts-sim-preset': (el) => { this._tsSimPreset(el.dataset.k, el.dataset.v); },
-          'ts-sim-attr': (el) => { this._tsSimAttrPreset(el.dataset.k, el.dataset.a, el.dataset.v); },
-          'ts-sim-time': (el) => { this._tsSimTimePreset(el.dataset.v); },
-          'ts-sim-day': (el) => { this._tsSimDay(+el.dataset.d); },
-          'ts-sim-clear': () => { this._tsSimClear(); },
-          'ts-copy-yaml': () => { this._tsCopyYaml(); },
-          'ts-try-sbx': () => { this._tsTrySandbox(); },
-          'ts-save': () => { this._tsSave(); },
-          'ts-ha': () => { this._tsHA(); },
+        // Template Studio (0.17.0): Explain
+        explain: {
+          'tx-open': () => { this._txOpen({}); },
+          'ts-inspect': () => { if (this._sel) this._txFromBox(this._sel); },
+          'tx-src': (el) => { this._txPick(+el.dataset.i); },
+          'tx-fix': (el) => { this._txFix(+el.dataset.i); },
+          'tx-copy': () => { this._txCopy(); },
+          'tx-studio': () => { const tx = this._tx; if (tx && tx.key) this._twFromHelper({ key: tx.key, name: tx.name }); },
+        },
+        wizard: {
+          'tw-open': (el, { need }) => { if (need() && !this._ver) this._twOpen({ goal: el.dataset.kind || null }); },
+          'tw-goal': (el) => { this._twGoal(el.dataset.goal); },
+          'tw-goal-change': () => { if (this._tsw) { this._tsw.goalOpen = true; this._twDraw(); } },
+          'tw-by': (el) => { this._twBy(el.dataset.by); },
+          'tw-ent': (el) => { this._twEnt(el.dataset.k, el.dataset.one === '1'); },
+          'tw-state': (el) => { this._twState(el.dataset.st); },
+          'tw-combine': (el) => { this._twCombine(el.dataset.c); },
+          'tw-missing': (el) => { this._twMissing(el.dataset.m); },
+          'tw-cmp-off': () => { this._twCmpOff(); },
+          'tw-row-add': () => { this._twRowAdd(); },
+          'tw-kind': (el) => { this._twAct2('kind', el); },
+          'tw-act-clear': (el) => { this._twAct2('act-clear', el); },
+          'tw-sun': (el) => { this._twAct2('sun', el); },
+          'tw-rem-to': (el) => { this._twAct2('rem-to', el); },
+          'tw-rem-keep': (el) => { this._twAct2('rem-keep', el); },
+          'tw-num': (el) => { this._twAct('num', el); },
+          'tw-unit': (el) => { this._twAct('unit', el); },
+          'tw-dir': (el) => { this._twAct('dir', el); },
+          'tw-since-any': (el) => { this._twAct('since-any', el); },
+          'tw-since-state': (el) => { this._twAct('since-state', el); },
+          'tw-scale': (el) => { this._twAct('scale', el); },
+          'tw-day': (el) => { this._twAct('day', el); },
+          'tw-op': (el) => { this._twAct('op', el); },
+          'tw-crow-add': (el) => { this._twAct('crow-add', el); },
+          'tw-crow-del': (el) => { this._twAct('crow-del', el); },
+          'tw-mrow-add': (el) => { this._twAct('mrow-add', el); },
+          'tw-mrow-del': (el) => { this._twAct('mrow-del', el); },
+          'tw-row-del': (el) => { this._twRowDel(+el.dataset.i); },
+          'tw-wmode': (el) => { this._twWmode(el.dataset.v); },
+          'tw-dest': (el) => { if (this._tsw) { this._tsw.dest = el.dataset.v; this._twDraw(); } },
+          'tw-as': (el) => { if (this._tsw) { this._tsw.as = el.dataset.v; this._twDraw(); } },
+          'tw-explain': () => { this._twExplain(); },
+          'tw-yaml': () => { this._twYaml(); },
+          'tw-save': () => { this._twSave(); },
         },
         // the import manager
         manager: {
@@ -2529,12 +2535,12 @@ export class FunctionsBoard extends HTMLElement {
     // a field changed: each part looks at it in turn, and the first that knows it handles it
     _onChange(e) {
       const t = e.target;
-      if (this._diagChange(t) || this._verChange(t) || this._stuChange(t) || this._bldChange(t) || this._sbxChange(t) || this._nrChange(t) || this._testChange(t) || this._arwChange(t) || this._togChange(t) || this._fnChange(t) || this._mgrChange(t)) return;
+      if (this._diagChange(t) || this._verChange(t) || this._twChange(t) || this._bldChange(t) || this._sbxChange(t) || this._nrChange(t) || this._testChange(t) || this._arwChange(t) || this._togChange(t) || this._fnChange(t) || this._mgrChange(t)) return;
     }
     // typed into: the same, for what each part reads as it's typed
     _onInput(e) {
       const t = e.target;
-      if (this._stuInput(t) || this._bldInput(t) || this._testChange(t) || this._arwInput(t) || this._mgrInput(t) || this._findInput(t) || this._fnInput(t) || this._noteInput(t)) return;
+      if (this._twInput(t) || this._txInput(t) || this._bldInput(t) || this._testChange(t) || this._arwInput(t) || this._mgrInput(t) || this._findInput(t) || this._fnInput(t) || this._noteInput(t)) return;
     }
     // the Arrows menu's and the Key's switches (core: what the board shows)
     _togChange(t) {
@@ -3275,7 +3281,7 @@ export class FunctionsBoard extends HTMLElement {
       }
       return { ids, made };
     }
-    _closeModal() { this._$.modal.hidden = true; this._$.modal.innerHTML = ''; this._editing = null; this._arwDone(); this._tst = null; }
+    _closeModal() { this._twClosed(); this._$.modal.hidden = true; this._$.modal.innerHTML = ''; this._editing = null; this._arwDone(); this._tst = null; }
     // what the board changes in Home Assistant, in this install's mode (also in strings.json and the README)
     _promise() {
       const full = this._full();

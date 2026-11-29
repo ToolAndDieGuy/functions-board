@@ -703,3 +703,199 @@ test('0.9.0 saved checks: a sandbox run kept with what should come of it, replay
 
 
 pwTest.afterAll(() => done());
+
+// 0.17.0 Template Studio's explainer on the real Home Assistant: every step's value is Home Assistant's own, and so is
+// when the template updates; a trap's fix gives a template that renders
+test('0.17.0 Explain a template: each step\'s value and when it updates, from Home Assistant; a fixed trap renders', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const tpl = require('../tpl/corpus.json').home_filter_status;
+  await el(page, (b, t) => b._txOpen({ template: t }), tpl);
+  await until(() => el(page, (b) => (b._tx && b._tx.listeners && b._tx.now && Object.keys(b._tx.values).length >= 3) || null), 15000);
+  const got = await el(page, (b) => {
+    const s = b._tx;
+    const by = (code) => { const st = (function find(list) { for (const x of list) { if (x.code === code) return x; const y = find(x.children || []); if (y) return y; } return null; })(s.ex.steps); return st && s.values[st.id]; };
+    return { counter: by("states('counter.filter_countdown')"), due: by("is_state('input_boolean.filter_due', 'on')"), now: s.now, listeners: s.listeners, shown: [...b._$.modal.querySelectorAll('.txval')].map((x) => x.textContent) };
+  });
+  const st = await page.evaluate(() => document.querySelector('home-assistant').hass.states);
+  check('0.17.0 Explain on the real Home Assistant: a step\'s value is the state Home Assistant has, a test\'s is true or false',
+    got.counter && got.counter.type === 'str' && got.counter.text === st['counter.filter_countdown'].state && got.due && got.due.type === 'bool', got);
+  check('0.17.0 ... and it updates when the counter or the boolean changes (Home Assistant\'s own listeners)',
+    got.listeners && (got.listeners.entities || []).includes('counter.filter_countdown') && (got.listeners.entities || []).includes('input_boolean.filter_due') && !got.listeners.all, got.listeners);
+  check('0.17.0 ... the whole template\'s value is shown, and the values are on the screen', got.now && got.now.result != null && !got.now.error && got.shown.length >= 3, got);
+  // a trap on the real Home Assistant: as written it stops with an error; fixed, it renders
+  const bad = "{{ states('counter.filter_countdown') > 20 }}";
+  await fbq(page, '.modal textarea[name="txtpl"]').fill(bad);
+  await until(() => el(page, (b) => (b._tx && b._tx.traps.some((t) => t.id === 'text_vs_number') && b._tx.now) || null), 15000);
+  const before = await el(page, (b) => b._tx.now);
+  await fbq(page, '.modal .txtrap.error [data-act="tx-fix"]').first().click();
+  await until(() => el(page, (b) => (b._tx && b._tx.now && !b._tx.traps.some((t) => t.id === 'text_vs_number')) || null), 15000);
+  const after = await el(page, (b) => ({ now: b._tx.now, text: b._tx.text }));
+  check('0.17.0 Explain: a text compared with a number stops Home Assistant\'s render; fixed, it renders true or false',
+    !!before.error && after.text === "{{ states('counter.filter_countdown') | float(0) > 20 }}" && !after.now.error && typeof after.now.result === 'boolean', { before, after });
+  await el(page, (b) => b._closeModal());
+  await ctx.close();
+});
+
+test('0.17.0 Template Studio: a switch you control and a number you set, through Home Assistant\'s flow, doing what they were told', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  await setMode(page, 'full');
+  await openFn(page, /garage/i);
+  await svc(page, 'input_boolean', 'turn_off', { entity_id: 'input_boolean.filter_due' });
+  // a switch: on while the filter is due; switching it turns the flag on or off
+  await el(page, (b) => b._twOpen({ goal: 'logic' }));
+  await fbq(page, '.twdlg input[name="tw_cid_0"]').fill('input_boolean.filter_due');
+  await fbq(page, '.twdlg input[name="tw_cst_0"]').fill('on');
+  await fbq(page, '.twdlg [data-act="tw-kind"][data-v="switch"]').click();
+  await fbq(page, '.twdlg input[name="tw_name"]').fill('Studio filter switch');
+  await fbq(page, '.twdlg input[name="tw_aid_turn_on"]').fill('input_boolean.filter_due');
+  await fbq(page, '.twdlg input[name="tw_aid_turn_off"]').fill('input_boolean.filter_due');
+  const acts = await el(page, (b) => b._tsw.acts);
+  check('0.17.0 Template Studio controls: an action\'s service is guessed from what its entity offers (turn_on, turn_off)', acts.turn_on.service === 'turn_on' && acts.turn_off.service === 'turn_off', acts);
+  await until(() => el(page, (b) => (b._tsw.preview && b._tsw.preview) || null), 15000);
+  await fbq(page, '.twdlg [data-act="tw-save"]').click();
+  const sid = await until(() => page.evaluate(() => Object.keys(document.querySelector('home-assistant').hass.states).find((k) => /^switch\.studio_filter_switch/.test(k)) || null), 20000);
+  await svc(page, 'switch', 'turn_on', { entity_id: sid });
+  await until(async () => (await states(page, ['input_boolean.filter_due']))['input_boolean.filter_due'] === 'on' || null, 10000);
+  await until(async () => (await states(page, [sid]))[sid] === 'on' || null, 10000);
+  check('0.17.0 ... Home Assistant makes the switch through its flow; switching it on does what it was told, and its state follows', true);
+  const back = await el(page, async (b, i) => (await b._twFromHelper({ key: i, name: 'x' })) && { kind: b._tsw.kind, acts: b._tsw.acts }, sid);
+  check('0.17.0 ... reopened in the studio as a switch, its actions read back from its own form', back && back.kind === 'switch' && back.acts.turn_off && back.acts.turn_off.id === 'input_boolean.filter_due', back);
+  await el(page, (b) => b._closeModal());
+  // a number you can set: the counter's value; setting it sets the counter
+  await el(page, (b) => b._twOpen({ goal: 'value' }));
+  await fbq(page, '.twdlg input[name="tw_eflt"]').fill('counter.filter_countdown');
+  await fbq(page, '.twdlg [data-act="tw-ent"][data-k="counter.filter_countdown"]').click();
+  await fbq(page, '.twdlg [data-act="tw-kind"][data-v="number"]').click();
+  await fbq(page, '.twdlg input[name="tw_name"]').fill('Studio filter days');
+  await fbq(page, '.twdlg input[name="tw_nmax"]').fill('90');
+  await fbq(page, '.twdlg input[name="tw_aid_set_value"]').fill('counter.filter_countdown');
+  await page.waitForTimeout(400);
+  await fbq(page, '.twdlg [data-act="tw-save"]').click();
+  const nid = await until(() => page.evaluate(() => Object.keys(document.querySelector('home-assistant').hass.states).find((k) => /^number\.studio_filter_days/.test(k)) || null), 20000);
+  await svc(page, 'number', 'set_value', { entity_id: nid, value: 42 });
+  await until(async () => (await states(page, ['counter.filter_countdown']))['counter.filter_countdown'] === '42' || null, 10000);
+  const attrs = await page.evaluate((i) => document.querySelector('home-assistant').hass.states[i].attributes, nid);
+  check('0.17.0 ... a number you set: setting it to 42 sets the counter to 42, within the range it was given', attrs.max === 90 && attrs.min === 0, attrs);
+  await ctx.close();
+});
+
+test('0.17.0 Template Studio: a helper only YAML makes is pasted, reloaded and found, and remembers what happened', async ({ browser }) => {
+  const fs = require('fs');
+  const file = path.join(process.env.FB_HA_CONFIG, 'packages', 'fb_studio.yaml');
+  const { ctx, page } = await imported(browser);
+  await setMode(page, 'full');
+  const label = await openFn(page, /garage/i);
+  try {
+    await svc(page, 'input_boolean', 'turn_off', { entity_id: 'input_boolean.filter_due' });
+    await el(page, (b) => b._twOpen({ goal: 'remember' }));
+    await fbq(page, '.twdlg input[name="tw_eflt"]').fill('input_boolean.filter_due');
+    await fbq(page, '.twdlg [data-act="tw-ent"][data-k="input_boolean.filter_due"]').click();
+    await fbq(page, '.twdlg [data-act="tw-rem-to"][data-v="on"]').click();
+    await fbq(page, '.twdlg input[name="tw_name"]').fill('Studio filter last due');
+    const yaml = await el(page, (b) => b._twYamlText());
+    check('0.17.0 Template Studio YAML-only: no helper flow for it, only YAML and Reload and find it', /triggers:/.test(yaml) && /Reload/.test(await fbq(page, '.twdlg [data-act="tw-save"]').textContent()), yaml);
+    // before it's pasted: not found, and it says so
+    await fbq(page, '.twdlg [data-act="tw-save"]').click();
+    await until(() => el(page, (b) => (b._tsw && !b._tsw.busy && b._tsw.err) || null), 20000);
+    check('0.17.0 ... not pasted yet: Home Assistant reloads, nothing has its unique_id, and the studio says so', /Not there yet/.test(await el(page, (b) => b._tsw.err)));
+    fs.writeFileSync(file, yaml);
+    await fbq(page, '.twdlg [data-act="tw-save"]').click();
+    await until(() => el(page, (b) => !b._tsw || null), 20000);
+    const ents = await ws(page, { type: 'config/entity_registry/list' });
+    const made = ents.find((e) => e.platform === 'template' && /^fb_/.test(e.unique_id || '') && /studio_filter_last_due/.test(e.entity_id));
+    check('0.17.0 ... pasted: found by its unique_id after the reload, and added to the function', !!made && (made.labels || []).includes(label), made);
+    await svc(page, 'input_boolean', 'turn_on', { entity_id: 'input_boolean.filter_due' });
+    const when = await until(async () => { const v = (await states(page, [made.entity_id]))[made.entity_id]; return v && !['unknown', 'unavailable'].includes(v) ? v : null; }, 10000);
+    check('0.17.0 ... and it remembers: when the filter came due, as a time', !Number.isNaN(Date.parse(when)) && Math.abs(Date.now() - Date.parse(when)) < 60000, when);
+  } finally {
+    if (fs.existsSync(file)) fs.unlinkSync(file);
+    await svc(page, 'template', 'reload', {}).catch(() => {});
+    await ctx.close();
+  }
+});
+
+test('0.17.0 Template Studio: a yes or no goes straight into an automation as a condition, through Home Assistant\'s config API, and undo takes it out', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  await setMode(page, 'full');
+  await openFn(page, /garage/i);
+  const auto = await el(page, (b) => [...b._model.nodes.keys()].find((k) => k.startsWith('automation.')));
+  const before = (await ws(page, { type: 'automation/config', entity_id: auto })).config;
+  await el(page, (b) => b._twOpen({}));
+  await fbq(page, '.twdlg [data-act="tw-goal"][data-goal="yesno"]').click();
+  await fbq(page, '.twdlg [data-act="tw-by"][data-by="domain"]').click();
+  await fbq(page, '.twdlg select[name="tw_src_id"]').selectOption('light');
+  await fbq(page, '.twdlg [data-act="tw-dest"][data-v="automation"]').click();
+  await fbq(page, '.twdlg select[name="tw_auto"]').selectOption(auto);
+  await fbq(page, '.twdlg input[name="tw_name"]').fill('Any light on');
+  const made = await el(page, (b) => b._twMade().state);
+  await fbq(page, '.twdlg [data-act="tw-save"]').click();
+  await until(async () => (await ws(page, { type: 'automation/config', entity_id: auto })).config.conditions !== undefined || null, 15000);
+  const after = (await ws(page, { type: 'automation/config', entity_id: auto })).config;
+  const conds = after.conditions || after.condition;
+  const last = Array.isArray(conds) ? conds[conds.length - 1] : conds;
+  check('0.17.0 Template Studio into an automation: the template is its last condition, named, the rest as it was',
+    last && last.condition === 'template' && last.value_template === made && last.alias === 'Any light on' && JSON.stringify(after.triggers || after.trigger) === JSON.stringify(before.triggers || before.trigger), after);
+  await el(page, (b) => b._undo());
+  await until(async () => JSON.stringify(((await ws(page, { type: 'automation/config', entity_id: auto })).config.conditions || []).slice(-1)[0] || null) !== JSON.stringify(last) || null, 15000);
+  check('0.17.0 ... and undo puts the automation back as it was', JSON.stringify((await ws(page, { type: 'automation/config', entity_id: auto })).config) === JSON.stringify(before));
+  // a number goes in as a variable its actions read
+  await el(page, (b) => b._twOpen({ goal: 'count' }));
+  await fbq(page, '.twdlg [data-act="tw-by"][data-by="domain"]').click();
+  await fbq(page, '.twdlg select[name="tw_src_id"]').selectOption('light');
+  await fbq(page, '.twdlg [data-act="tw-dest"][data-v="automation"]').click();
+  await fbq(page, '.twdlg select[name="tw_auto"]').selectOption(auto);
+  await fbq(page, '.twdlg [data-act="tw-as"][data-v="variable"]').click();
+  await fbq(page, '.twdlg input[name="tw_var"]').fill('lights_on');
+  const made2 = await el(page, (b) => b._twMade().state);
+  await fbq(page, '.twdlg [data-act="tw-save"]').click();
+  await until(async () => ((await ws(page, { type: 'automation/config', entity_id: auto })).config.variables || {}).lights_on || null, 15000);
+  const withVar = (await ws(page, { type: 'automation/config', entity_id: auto })).config;
+  check('0.17.0 Template Studio into an automation: a number as a variable its actions read, the rest as it was',
+    withVar.variables.lights_on === made2 && JSON.stringify(withVar.actions || withVar.action) === JSON.stringify(before.actions || before.action), withVar);
+  await el(page, (b) => b._undo());
+  await until(async () => !((await ws(page, { type: 'automation/config', entity_id: auto })).config.variables || {}).lights_on || null, 15000);
+  await ctx.close();
+});
+
+test('0.17.0 Template Studio: goals first, Home Assistant\'s value as it\'s built, saved through its own helper flow and reopened in the studio', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  await setMode(page, 'full');
+  const label = await openFn(page, /garage/i);
+  const st = await page.evaluate(() => document.querySelector('home-assistant').hass.states);
+  const num = Object.values(st).find((x) => x.entity_id.startsWith('sensor.') && Number.isFinite(+x.state) && x.attributes.unit_of_measurement);
+  await el(page, (b) => b._twOpen({}));
+  await fbq(page, '.twdlg [data-act="tw-goal"][data-goal="above"]').click();
+  await fbq(page, '.twdlg input[name="tw_eflt"]').fill(num.entity_id);
+  await fbq(page, `.twdlg [data-act="tw-ent"][data-k="${num.entity_id}"]`).click();
+  await fbq(page, '.twdlg input[name="tw_val"]').fill(String(+num.state - 1));
+  await fbq(page, '.twdlg input[name="tw_name"]').fill('Studio regress above');
+  await until(() => el(page, (b) => (b._tsw && b._tsw.live && b._tsw.live.state && b._tsw.live.avail && b._tsw.live) || null), 15000);
+  const live = await el(page, (b) => b._tsw.live);
+  check('0.17.0 Template Studio: Home Assistant renders what the studio writes as it\'s built: above the line (its value now less 1), and available',
+    live.state.result === true && live.avail.result === true, live);
+  await until(() => el(page, (b) => (b._tsw && b._tsw.preview && b._tsw.preview) || null), 15000);
+  const preview = await el(page, (b) => b._tsw.preview);
+  // the preview's flow (a user's flow isn't in Home Assistant's progress list: ask for it by its id)
+  const pflow = await el(page, (b) => b._tsw.pflow && b._tsw.pflow.id);
+  const flowOpen = async () => api(page, 'GET', 'config/config_entries/flow/' + pflow).then(() => true, () => false);
+  check('0.17.0 ... and Home Assistant previews the helper it would make (template/start_preview): on, on a flow of its own', preview.state === 'on' && !!pflow && (await flowOpen()), preview);
+  await fbq(page, '.twdlg [data-act="tw-save"]').click();
+  await until(async () => (await page.evaluate(() => Object.keys(document.querySelector('home-assistant').hass.states).find((k) => /studio_regress_above/.test(k)))) || null, 20000);
+  const entries = await ws(page, { type: 'config_entries/get', domain: 'template' });
+  const entry = entries.find((x) => x.title === 'Studio regress above');
+  const opt = await api(page, 'POST', 'config/config_entries/options/flow', { handler: entry.entry_id });
+  const field = (n) => opt.data_schema.find((f) => f.name === n);
+  const adv = field('additional_options');
+  const avail = adv && adv.schema.find((f) => f.name === 'availability');
+  check('0.17.0 ... saved through Home Assistant\'s template helper flow, the availability in its own section',
+    /value is not none and value > /.test(field('state').description.suggested_value) && avail && avail.description.suggested_value === `{{ has_value('${num.entity_id}') }}`, opt.data_schema);
+  const id = await page.evaluate(() => Object.keys(document.querySelector('home-assistant').hass.states).find((k) => /studio_regress_above/.test(k)));
+  const ents = await ws(page, { type: 'config/entity_registry/get', entity_id: id });
+  check('0.17.0 ... into the open function, its spec kept to reopen it', (ents.labels || []).includes(label) && (await el(page, (b, [l, i]) => (b._layout(l).builders || {})[i] && b._layout(l).builders[i].kind, [label, id])) === 'blocks', ents.labels);
+  const back = await el(page, async (b, i) => (await b._twFromHelper({ key: i, name: 'x' })) && b._tsw.spec, id);
+  check('0.17.0 ... and reopened in the studio from Home Assistant\'s tree of its templates', back && back.src.id === num.entity_id && back.cmp && back.cmp.op === 'gt' && back.missing === 'unavailable', back);
+  await el(page, (b) => b._closeModal());
+  check('0.17.0 ... the preview\'s flow is given up when the studio saves', !(await flowOpen()));
+  await ctx.close();
+});

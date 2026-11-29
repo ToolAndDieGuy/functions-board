@@ -7,6 +7,12 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { TPL_CATALOG, TPL_HA_VERSION } = require('../lib/board-lib');
+const TPL_CORPUS = require('../tpl/corpus.json');
+const TPL_PARSE = require('../tpl/parsed.json');
+// the corpus's templates and the blocks' presets as compiled (block_*), by their text
+const TPL_PARSED = new Map(Object.entries(TPL_PARSE).map(([k, p]) => [p.source, p]));
+void TPL_CORPUS;
 
 const FRONTEND_DIR = path.join(__dirname, '..', '..', 'custom_components', 'functions_board', 'frontend');
 const BOARD = path.join(FRONTEND_DIR, 'functions-board.js');
@@ -200,6 +206,7 @@ class FakeHA {
     if (msg.type === 'trigger_platforms/subscribe') return s.triggerPlatforms || {};
     if (msg.type === 'condition_platforms/subscribe') return s.conditionPlatforms || {};
     if (msg.type === 'render_template') return { error: 'templates are rendered by the real Home Assistant (tests/e2e)', level: 'ERROR' };
+    if (msg.type === 'template/start_preview') return { error: 'the template preview is the real Home Assistant\'s (tests/e2e)' };
     return undefined;
   }
   async _handle(page, req) {
@@ -228,6 +235,13 @@ class FakeHA {
       case 'subscribe_events': case 'subscribe_trigger': case 'logbook/event_stream': case 'mqtt/subscribe': return null;
       case 'functions_board/subscribe': this._admin(); return null;
       case 'render_template': return null;
+      // Home Assistant's preview of a template helper: only on a flow it has, at a template step
+      case 'template/start_preview': {
+        this._admin();
+        const fl = msg.flow_type === 'options_flow' ? (this._tplOptFlows || {})[msg.flow_id] : (this._tplFlows || {})[msg.flow_id];
+        if (!fl || (msg.flow_type === 'config_flow' && fl.step !== 'form')) throw new HAError('unknown_flow', 'Flow not found');
+        return null;
+      }
       // purpose-specific triggers and conditions: Home Assistant's own descriptions, recorded, sent at once
       case 'trigger_platforms/subscribe': case 'condition_platforms/subscribe': return null;
       default: return this._unknown(msg.type);
@@ -340,6 +354,18 @@ class FakeHA {
       }
       case 'functions_board/sources': this._admin(); return { sources: Object.fromEntries((m.entity_ids || []).filter((k) => this.sources[k]).map((k) => [k, clone(this.sources[k])])) };
       case 'functions_board/zwave_values': this._admin(); return clone(this.zwave[m.device_id] || null);
+      // Template Studio (0.17.0): Home Assistant's own parse of a template, as tests/tpl/make_parsed.py recorded it for
+      // the corpus (tests/tpl/corpus.json); what this Home Assistant's templates have, from the catalogue made from it
+      case 'functions_board/template_parse': {
+        this._admin();
+        const got = TPL_PARSED.get(m.template);
+        return got ? clone(got) : this._unknown('functions_board/template_parse of a template not in tests/tpl/corpus.json: ' + String(m.template).slice(0, 60));
+      }
+      case 'functions_board/template_env': {
+        this._admin();
+        const kind = (k) => Object.fromEntries(Object.entries(TPL_CATALOG[k]).map(([n, e]) => [n, { limited: e.limited }]));
+        return { version: this.ha && this.ha.version ? this.ha.version : TPL_HA_VERSION, globals: kind('globals'), filters: kind('filters'), tests: kind('tests') };
+      }
       case 'functions_board/nodered': this._admin(); return { kept: clone(this.nodered) };
       case 'functions_board/nodered_keep': this._admin(); this.nodered = { at: this._now(), slug: m.slug, groups: clone(m.groups) }; await this.notifyStore({ what: 'nodered', client: m.client || '' }); return null;
       case 'functions_board/checks': this._admin(); return { checks: m.label != null ? clone(this.checks[m.label] || []) : clone(this.checks) };
@@ -456,6 +482,13 @@ class FakeHA {
       const fid = 'tplflow_' + crypto.randomBytes(4).toString('hex');
       this._tplFlows[fid] = { step: 'menu', domain: 'sensor' };
       return { flow_id: fid, type: 'menu', step_id: 'user', menu_options: ['binary_sensor', 'sensor'] };
+    }
+    // a flow given up (the studio's preview closing): Home Assistant forgets it
+    if ((m = p.match(/^config\/config_entries\/(options\/)?flow\/(tpl(?:flow|opt)_[a-f0-9]+)$/)) && method === 'DELETE') {
+      const flows = m[1] ? (this._tplOptFlows || {}) : (this._tplFlows || {});
+      if (!flows[m[2]]) throw new HAError('unknown_flow', 'Flow not found');
+      delete flows[m[2]];
+      return { message: null };
     }
     if ((m = p.match(/^config\/config_entries\/flow\/(tplflow_[a-f0-9]+)$/)) && method === 'POST') {
       const fl = (this._tplFlows || {})[m[1]];

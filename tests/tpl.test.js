@@ -1,0 +1,200 @@
+// Template Studio (0.17.0): the catalogue of what Home Assistant's templates have, and the words for every entry.
+// Run: node --test tests/tpl.test.js. The catalogue is generated from Home Assistant (scripts/gen_template_catalog.py);
+// this holds the words to it, so the studio never meets a function it can't explain.
+const lib = require('./lib/board-lib');
+const { TPL_CATALOG, TPL_WORDS, tplWord } = lib;
+const { check } = require('./lib/check');
+
+{
+  const kinds = ['globals', 'filters', 'tests'];
+  check('the catalogue has Home Assistant\'s globals, filters and tests (hundreds of them)', kinds.every((k) => Object.keys(TPL_CATALOG[k]).length > 40),
+    kinds.map((k) => Object.keys(TPL_CATALOG[k]).length));
+  const missing = kinds.flatMap((k) => Object.keys(TPL_CATALOG[k]).filter((n) => !tplWord(k, n)).map((n) => k + ':' + n));
+  check('every global, filter and test in the catalogue has words', missing.length === 0, missing);
+  const have = new Set([...Object.keys(TPL_CATALOG.globals), ...Object.keys(TPL_CATALOG.filters)]);
+  const stray = Object.keys(TPL_WORDS.en).filter((k) => (k.startsWith('test:') ? !TPL_CATALOG.tests[k.slice(5)] : !have.has(k)));
+  check('every entry of the words is something the catalogue has', stray.length === 0, stray);
+  check('a test has its own words: float as a test is "is a number with decimals", as a filter the number itself',
+    tplWord('tests', 'float') === 'is a number with decimals' && /^the value as a number/.test(tplWord('filters', 'float')));
+  check('the catalogue knows what a limited template may use: states is out, float is in',
+    TPL_CATALOG.globals.states.limited === false && TPL_CATALOG.filters.float.limited === true && TPL_CATALOG.filters.float.ha === true && TPL_CATALOG.filters.join.ha === false);
+}
+
+// ---- the explainer, on trees Home Assistant's own Jinja made (tests/tpl/parsed.json, from tests/tpl/corpus.json;
+// tests/tpl/test_probes.py checks they're what the parser makes now)
+const PARSED = require('./tpl/parsed.json');
+const { tplExplain, tplSteps, tplProbes, tplProbeRead, tplProbeOne, TPL_MARK_A, TPL_MARK_B } = lib;
+const NAMES = { 'sensor.kitchen_temp': 'Kitchen temperature', 'binary_sensor.door': 'Front door' };
+const ex = (k) => tplExplain(PARSED[k], { nameOf: (id) => NAMES[id] });
+const flat = (k) => tplSteps(ex(k).steps);
+{
+  const bad = [];
+  for (const k of Object.keys(PARSED)) {
+    let e;
+    try { e = ex(k); } catch (err) { bad.push([k, String(err)]); continue; }
+    const steps = tplSteps(e.steps);
+    if (!e.ok || !e.summary || !steps.length) bad.push([k, 'empty']);
+    steps.forEach((s) => {
+      if (!s.text || /\{[a-z]+\}|undefined|\[object/.test(s.text)) bad.push([k, s.text]);
+      if (s.probe && !(s.span && PARSED[k].source.slice(s.span[0], s.span[1]).trim())) bad.push([k, 'probe without text', s.id]);
+    });
+  }
+  check('0.17.0 every template of the corpus is explained: every step has words, none with a hole, every value to show has its text', bad.length === 0, bad);
+
+  const num = ex('number');
+  check('0.17.0 a value with filters is explained from the inside out, each filter a step of its own with a value to show',
+    num.summary === 'Gives the state of Kitchen temperature (sensor.kitchen_temp), then as a number (0 when it can\'t be read as one), then rounded to one decimal place.'
+    && JSON.stringify(flat('number').filter((s) => s.probe).map((s) => s.code)) === JSON.stringify(["states('sensor.kitchen_temp') | float(0) | round(1)", "states('sensor.kitchen_temp')", '| float(0)', '| round(1)']), [num.summary, flat('number').map((s) => s.code)]);
+  check('0.17.0 a filter in a sum shows what it applies to: (a + b) / 2 | round(1) rounds only the 2',
+    /divided by \(2, then rounded to one decimal place\)/.test(ex('precedence').summary), ex('precedence').summary);
+  const co = flat('count_on');
+  check('0.17.0 a name set before is known, so its value shows; the test inside select is said in words',
+    co.some((s) => s.text === 'then keeping each one that has the state “on”') && co.some((s) => s.text === 'Writes n (set above)' && s.probe), co.map((s) => s.text));
+  check('0.17.0 an if reads as a clause, with the entity\'s name: "If Front door (binary_sensor.door) is “on”:"',
+    flat('if_elif')[0].text === 'If Front door (binary_sensor.door) is “on”:' && flat('if_elif').some((s) => s.kind === 'elif') && flat('if_elif').some((s) => s.kind === 'else'), flat('if_elif').map((s) => s.text));
+  const tr = flat('trigger');
+  check('0.17.0 what\'s known only when it runs (trigger) is said, and not rendered now', tr.every((s) => !s.probe) && tr.some((s) => s.run) && /the new state/.test(tr[0].text), tr.map((s) => [s.text, s.probe, s.run]));
+  const nl = flat('names_loop');
+  check('0.17.0 inside a loop nothing is rendered on its own (the loop\'s names have no value outside it); the list it goes through is',
+    nl[0].kind === 'for' && nl[0].probe && nl.filter((s) => s.depth > 0).every((s) => !s.probe), nl.map((s) => [s.text, s.probe]));
+  check('0.17.0 inside a macro nothing is rendered on its own', flat('macro').filter((s) => s.depth > 0).every((s) => !s.probe));
+  check('0.17.0 plain text is said as text, with nothing to render', flat('plain').length === 1 && flat('plain')[0].kind === 'text' && !tplProbes(PARSED.plain, ex('plain').steps).length);
+  check('0.17.0 a state object is named by its entity: "when the state of sensor.t last changed"', flat('time').some((s) => /when the state of sensor\.t last changed/.test(s.text)));
+
+  // the values: one render per place in the template, each after the statements before it
+  const pr = tplProbes(PARSED.set_after, ex('set_after').steps);
+  const src = PARSED.set_after.source;
+  check('0.17.0 values are taken after the statements before them: the first render starts the template, the next after "set t"',
+    pr.length === 4 && pr[0].template.startsWith(TPL_MARK_A) && pr[1].template.startsWith("{% set t = states('sensor.t') | float(0) %}" + TPL_MARK_A)
+    && pr[0].template.includes("{% set fb__v0 = (states('sensor.t') | float(0)) %}") && pr.every((p) => p.template.endsWith(TPL_MARK_B)), pr.map((p) => p.template.slice(0, 80)));
+  const one = tplProbeOne(PARSED.set_after, pr[0], pr[0].ids[1]);
+  check('0.17.0 one value alone, when a render fails', one && one.startsWith(TPL_MARK_A) && (one.match(/fb__v/g) || []).length > 0 && !one.includes(pr[0].items[0].code + ') %}{% set'), one);
+  const back = tplProbeRead('whatever came before' + TPL_MARK_A + '{"s1": ["float", "21.5"], "s2": ["str", "on"]}' + TPL_MARK_B);
+  check('0.17.0 what comes back is read between the marks, whatever came before', back && back.s1.type === 'float' && back.s1.text === '21.5' && back.s2.text === 'on' && tplProbeRead('no marks') === null, back);
+  check('0.17.0 parts the corpus has are where the parser put them', src.slice(pr[0].anchor).startsWith('{% set t'));
+}
+
+// ---- the traps (each held to Home Assistant's core in tests/tpl/test_traps.py)
+{
+  const { tplTraps, tplFix } = lib;
+  const opts = (k) => ({ limited: k === 'trap_limited', exists: (id) => id !== 'sensor.nope' });
+  const want = {
+    trap_filter_binds: 'filter_binds', trap_no_default: 'no_default', trap_no_default_fn: 'no_default', trap_text_vs_number: 'text_vs_number',
+    trap_text_eq_number: 'text_eq_number', trap_states_dot: 'states_dot', trap_states_dot_attr: 'states_dot', trap_not_a_list: 'not_a_list',
+    trap_not_a_list_item: 'not_a_list', trap_all_states: 'all_states', trap_unknown: 'unknown', trap_immutable: 'immutable', trap_limited: 'limited', trap_no_entity: 'no_entity',
+  };
+  const missed = Object.entries(want).filter(([k, id]) => !tplTraps(PARSED[k], opts(k)).some((t) => t.id === id));
+  check('0.17.0 each trap is found in the template made to show it', missed.length === 0, missed);
+  const fixed = (k, id) => { const t = tplTraps(PARSED[k], opts(k)).find((x) => x.id === id); return t && t.fix ? tplFix(PARSED[k].source, t.fix.edits) : null; };
+  check('0.17.0 a fix changes only its own text: the sum is put in brackets, nothing else moves',
+    fixed('trap_filter_binds', 'filter_binds') === "{{ ((states('sensor.a') | float(0) + states('sensor.b') | float(0)) / 2) | round(1) }}", fixed('trap_filter_binds', 'filter_binds'));
+  check('0.17.0 fixes: a default for float, | list before count, states() for states.x.y.state, set ns.c for ns.update',
+    fixed('trap_no_default', 'no_default') === "{{ states('sensor.u') | float(0) + 1 }}" && fixed('trap_not_a_list', 'not_a_list') === "{{ states.light | selectattr('state', 'eq', 'on') | list | count }}"
+    && fixed('trap_states_dot', 'states_dot') === "{{ states('sensor.gone') }}"
+    && fixed('trap_immutable', 'immutable') === '{% set ns = namespace(c=0) %}{% for s in states.light %}{% set ns.c = ns.c + 1 %}{% endfor %}{{ ns.c }}');
+  const stray = Object.keys(PARSED).filter((k) => !k.startsWith('trap_')).map((k) => [k, tplTraps(PARSED[k], opts(k)).map((t) => t.id)])
+    .filter(([k, ids]) => JSON.stringify(ids) !== JSON.stringify({ precedence: ['filter_binds'], attrs: ['states_dot'] }[k] || []));
+  check('0.17.0 no trap where there is none (the corpus\'s other templates)', stray.length === 0, stray);
+  const sev = tplTraps(PARSED.trap_text_vs_number, {});
+  check('0.17.0 errors come first, with their place and words', sev[0].sev === 'error' && sev[0].span && /can\'t be compared with a number/.test(sev[0].text), sev);
+}
+
+// ---- the blocks (lib/tpl/blocks.js): a spec in the person's terms, compiled as Home Assistant's own idioms, and read
+// back from the tree Home Assistant's Jinja makes (tests/tpl/presets.json; tests/tpl/test_blocks.py renders them)
+const PRESETS = require('./tpl/presets.json');
+const { tplCompile, tplCleanSpec, tplDecompile } = lib;
+{
+  const c = (spec) => tplCompile(spec);
+  check('0.17.0 blocks: a count of the label\'s that are on is Home Assistant\'s idiom, a number',
+    c(PRESETS.count_open_label.spec).state === "{{ expand(label_entities('windows')) | selectattr('state', 'eq', 'on') | list | count }}" && c(PRESETS.count_open_label.spec).type === 'number');
+  const cv = c(PRESETS.compare_value.spec);
+  check('0.17.0 blocks: a value that can be none is compared only when it\'s there, and is unavailable when it can\'t be told',
+    cv.state === "{% set value = states('sensor.t2') | float(none) %}{{ value is not none and value > 22 }}" && cv.availability === "{{ has_value('sensor.t2') }}" && cv.type === 'bool', cv);
+  const cz = c(PRESETS.compare_value_zero.spec);
+  check('0.17.0 blocks: counted as 0 when it can\'t be told, it is compared at once, with no availability',
+    cz.state === "{{ states('sensor.t3') | float(0) < 1 }}" && cz.availability === null, cz);
+  const av = c(PRESETS.average_area.spec).state;
+  check('0.17.0 blocks: an average leaves out what isn\'t a number, is none of nothing, and rounds none to none',
+    av.includes("map('float', none) | reject('none') | list | average(default=none) | round(1, default=none)"), av);
+  check('0.17.0 blocks: a sum is 0 of nothing, so it rounds without a default; the lowest of nothing is none',
+    c(PRESETS.sum_skip.spec).state.endsWith('| sum | round(2) }}') && c(PRESETS.min.spec).state.endsWith('| min | default(none) }}'));
+  const nm = c(PRESETS.names_empty.spec).state;
+  check('0.17.0 blocks: names are sorted, cut to the 255 characters a state can hold, and say the text for none',
+    nm.includes("| map(attribute='name') | sort | join(', ') | truncate(255, true, '…', 0)) or 'All closed' }}"), nm);
+  check('0.17.0 blocks: a quote or a backslash in a name is written as Jinja reads it', c(PRESETS.quote_in_label.spec).state.includes("label_entities('it\\'s \\\\ here')"));
+  const cl = tplCleanSpec({ src: { by: 'entities', ids: ['light.a', 'bad id', 'light.a', 7] }, combine: 'count', state: 'on', cmp: { op: 'gt', value: '0' }, missing: 'zero', round: 2 });
+  check('0.17.0 blocks: a spec is cleaned: bad and repeated ids out, a count over 0 is "any", 0 only for numbers, no rounding a yes or no',
+    JSON.stringify(cl) === JSON.stringify({ src: { by: 'entities', ids: ['light.a'] }, combine: 'any', state: ['on'], missing: 'skip' }), cl);
+  const one = tplCleanSpec({ src: { by: 'entity', id: 'sensor.x' }, combine: 'sum' });
+  const dom = tplCleanSpec({ src: { by: 'domain', domain: 'light' }, only: { domain: 'switch', dc: 'outlet' } });
+  check('0.17.0 blocks: one entity is its value, unavailable when it can\'t be told; a domain is narrowed only by device class',
+    one.combine === 'value' && one.missing === 'unavailable' && JSON.stringify(dom.only) === '{"dc":"outlet"}', [one, dom]);
+}
+{
+  // (a trigger-based helper is YAML: it isn't read back from a helper's templates)
+  const back = Object.entries(PRESETS).filter(([, p]) => !p.yaml).map(([k, p]) => {
+    const got = tplDecompile(PARSED['block_' + k], PARSED['block_' + k + '_avail'] || null);
+    return [k, JSON.stringify(got) === JSON.stringify(tplCompile(p.spec).spec), got];
+  }).filter((x) => !x[1]);
+  check('0.17.0 blocks: every preset is read back from Home Assistant\'s tree of what it compiles to, as the same spec', back.length === 0, back);
+  const own = Object.keys(PARSED).filter((k) => !k.startsWith('block_') && !['number', 'fixed_not_a_list'].includes(k) && (tplDecompile(PARSED[k], null) || {}).combine && tplDecompile(PARSED[k], null).combine !== 'message');
+  // {{ states('x') }} alone is a sentence of one value, and reads as one
+  check('0.17.0 blocks: no other template of the corpus is read as blocks (names unsorted and uncut, a count with words around it)', own.length === 0, own);
+  const num = tplDecompile(PARSED.number, null);
+  check('0.17.0 blocks: a value written by hand as the blocks write it is read as blocks: float(0) | round(1) is the value, 0 when it can\'t be told, rounded',
+    JSON.stringify(num) === JSON.stringify({ src: { by: 'entity', id: 'sensor.kitchen_temp' }, combine: 'value', round: 1, missing: 'zero' }), num);
+  const fx = tplDecompile(PARSED.fixed_not_a_list, null);
+  check('0.17.0 blocks: so is the lights that are on, counted (the trap\'s fix)', fx && fx.combine === 'count' && fx.src.domain === 'light' && fx.state[0] === 'on', fx);
+  const wrong = [
+    tplDecompile(PARSED.block_average_unavailable, PARSED.block_value_round_avail), // another entity's availability
+    tplDecompile(PARSED.block_all_closed_told, null), // all, told, without its availability
+    tplDecompile(PARSED.block_value_round, null), // a value that can be none, without its availability
+    tplDecompile(PARSED.block_sum_zero, PARSED.block_average_unavailable_avail), // 0 for what can't be told, and an availability
+    tplDecompile(PARSED.block_compare_value_avail, null), // has_value alone
+  ];
+  check('0.17.0 blocks: a template with an availability the spec wouldn\'t make, or without the one it would, isn\'t read as blocks',
+    wrong.every((x) => x === null), wrong);
+}
+
+// ---- a template put into an automation (tplPut): the keys the config already uses, a copy, the rest left as it was
+{
+  const { tplPut } = lib;
+  const cfg = { id: '1', alias: 'A', triggers: [{ trigger: 'state', entity_id: 'x' }], conditions: [], actions: [{ action: 'light.turn_on', data: { brightness: "{{ 1 }}" } }] };
+  const t = '{{ is_state(\'a\', \'on\') }}';
+  const c1 = tplPut(cfg, { as: 'condition' }, t, 'Named');
+  const old = { id: '2', trigger: { platform: 'state', entity_id: 'x' }, condition: [], action: [{ service: 'x.y' }] };
+  const c2 = tplPut(old, { as: 'trigger' }, t);
+  const c3 = tplPut(cfg, { as: 'wait' }, t);
+  const c4 = tplPut(cfg, { as: 'variable', name: 'level' }, '{{ 5 }}');
+  const c5 = tplPut(cfg, { as: 'replace', path: ['actions', 0, 'data', 'brightness'] }, '{{ 7 }}');
+  check('0.17.0 into an automation: a named condition after its own; its old keys kept (trigger, platform); a wait first; a variable; a template replaced in place',
+    c1.conditions[0].alias === 'Named' && c1.conditions[0].value_template === t && cfg.conditions.length === 0
+    && Array.isArray(c2.trigger) && c2.trigger[1].platform === 'template' && !c2.triggers
+    && c3.actions[0].wait_template === t && c3.actions[1].action === 'light.turn_on'
+    && c4.variables.level === '{{ 5 }}' && c5.actions[0].data.brightness === '{{ 7 }}' && cfg.actions[0].data.brightness === '{{ 1 }}', [c1, c2, c3, c4, c5]);
+  let threw = 0;
+  for (const w of [{ as: 'variable', name: 'Bad name' }, { as: 'replace', path: ['actions', 5, 'x'] }, { as: 'replace', path: ['alias'] }]) { try { tplPut(cfg, w, t); } catch (e) { threw++; } }
+  check('0.17.0 ... and refuses a bad variable name, a place that\'s gone, and a place that has no template', threw === 3);
+}
+
+// ---- the helper a template is saved as (tplHelper): its form for Home Assistant's flow, and the same as YAML
+{
+  const { tplHelper, tplAction, tplActionRead, tplKindsFor } = lib;
+  const yes = tplCompile({ src: { by: 'entity', id: 'input_boolean.filter_due' }, combine: 'logic' });
+  const made = tplCompile({ src: { by: 'conds', conds: [['input_boolean.filter_due', 'on']] }, combine: 'logic' });
+  const on = tplAction('input_boolean.filter_due', 'turn_on'), off = tplAction('input_boolean.filter_due', 'turn_off');
+  const sw = tplHelper(made, { kind: 'switch', name: 'Filter', acts: { turn_on: on, turn_off: off }, uid: 'fb_1' });
+  check('0.17.0 a switch: its state is the form\'s value_template and YAML\'s state, its actions Home Assistant\'s own lists',
+    sw.domain === 'switch' && sw.flow.value_template === made.state && sw.flow.turn_on[0].action === 'input_boolean.turn_on' && !sw.missing.length
+    && /- switch:\n {6}- name: Filter\n {8}unique_id: fb_1\n {8}state: "\{\{ is_state\('input_boolean\.filter_due', 'on'\) \}\}"\n {8}turn_on:\n {10}- action: input_boolean\.turn_on\n {12}target:\n {14}entity_id: input_boolean\.filter_due/.test(sw.yaml), sw.yaml);
+  check('0.17.0 ... a switch with no actions says what it lacks; a yes or no can be any of six kinds, a number two', tplHelper(made, { kind: 'switch' }).missing.length === 2
+    && tplKindsFor('bool').length === 6 && JSON.stringify(tplKindsFor('number')) === '["sensor","number"]' && !!yes);
+  const n = tplHelper(tplCompile({ src: { by: 'entity', id: 'counter.c' } }), { kind: 'number', min: 0, max: 30, step: 1, acts: { set_value: tplAction('counter.c', 'set_value', true) } });
+  check('0.17.0 ... a number you can set: its range, and set_value passes the value it\'s given',
+    n.flow.min === 0 && n.flow.max === 30 && n.flow.set_value[0].data.value === '{{ value }}' && /set_value:\n {10}- action: counter\.set_value/.test(n.yaml), n.yaml);
+  const rem = tplHelper(tplCompile({ src: { by: 'entity', id: 'binary_sensor.door' }, combine: 'remember', to: 'on' }), { name: 'Door last opened', uid: 'fb_2' });
+  check('0.17.0 ... remembering is a trigger-based template, as YAML: its trigger, then a timestamp sensor',
+    /^template:\n {2}- triggers:\n {6}- trigger: state\n {8}entity_id: binary_sensor\.door\n {8}to: "on"\n {4}sensor:\n {6}- name: "Door last opened"\n {8}unique_id: fb_2\n {8}device_class: timestamp\n {8}state: "\{\{ now\(\)\.isoformat\(\) \}\}"/.test(rem.yaml), rem.yaml);
+  check('0.17.0 ... an action list reads back as its entity and service when it is one step, else it\'s kept as it is',
+    JSON.stringify(tplActionRead(on)) === '{"id":"input_boolean.filter_due","service":"turn_on"}' && tplActionRead([on[0], off[0]]) === null && tplActionRead([{ action: 'light.turn_on', target: { entity_id: 'light.x' }, data: { brightness: 3 } }]) === null);
+}

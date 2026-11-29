@@ -143,11 +143,30 @@ Saving needs Full manager.
 
 ## Template Studio and recipes
 
-**Recipes** in the function's toolbar lists everything the board can build for you, by what it's for: the notification builder, two automations (**Left open or left on**: a reminder when something stays open or on too long; **Motion light**: lights that turn on with motion and off after it stops; only the ones it turned on, so a light someone had on stays on), and **Template Studio**.
+**Recipes** in the function's toolbar lists everything the board can build for you, by what it's for: Template Studio's goals, the notification builder, two automations (**Left open or left on**: a reminder when something stays open or on too long; **Motion light**: lights that turn on with motion and off after it stops; only the ones it turned on, so a light someone had on stays on), and **Template Studio**.
 
-**Template Studio** builds a template helper from what you want it to say, without writing Jinja: pick a goal (a yes or no, a number, a time or countdown, a piece of text), then a recipe (how many lights are on, whether any door is open, the low batteries, a fallback when a sensor is unavailable, a state put into words, and more), and answer its questions. It shows the template it makes beside your answers, says what each line does in plain words, warns about the usual traps (a sensor that's `unavailable` breaking a number, a comparison that's never true), and lets you try values to see what it would say. **Try in sandbox** runs it with the function before it exists.
+**Explain a template** (in the Recipes menu, or **Explain** on any box that has templates) shows any template step by step, as Home Assistant itself reads it: what it gives in one sentence, then each step in plain words with its own text and its value in your home now, worked out by Home Assistant. It also says when the template updates: the entities Home Assistant listens to, and how often it renders it again when the template reads a whole domain or every state. Beside the steps, **Things to look at** lists the usual traps, each with what happens and, where there is one, a fix that changes only that part of the template. An automation's or script's templates each get a tab, named by where they are (Trigger 1, Action 2 › data › message). Changes made there are to try things out: nothing is saved, and **Copy the template** takes it with you.
 
-**Save** (Full manager) makes an ordinary template sensor or binary sensor through Home Assistant's own helper setup (the same as **Settings → Devices & services → Helpers → Template**) and adds it to the function. Its box's **Edit** opens it in its recipe again while it's what the recipe made; once it's been edited by hand, Edit opens Template Studio to explain it instead. A box with a template (a template helper, or an automation or script that uses one) has **Template Studio** on its bar, to explain what it does.
+**Template Studio** builds a template from what you want to know, without writing Jinja. Pick a goal (from the Recipes menu, or a goal card in the gallery):
+
+- **How many** are on, open or home (or how many are below or above a line, such as batteries under 20)
+- **Whether any, all or none** are in a state
+- **Which ones** are in a state, or below or above a line, by name
+- **A number from several** sensors: average, total, middle value, lowest, highest, or one less another
+- **One sensor, cleaned up**: rounded, converted (°C to °F, W to kW, or your own × and +), or one of its attributes
+- **Above or below a line**: yes or no
+- **Put it into words**: a state said your way (Open and Closed for on and off), a number by bands (Low, OK, High), or a state or attribute as it is
+- **How long** it's been in a state
+- **Time until a date** (or since it): a timestamp sensor, a date-time helper, or a calendar's next event
+- **A time of day**, on the weekdays you choose (overnight too)
+- **Several things at once**: all of them, or any
+- **A sentence with values** in it
+- **Around sunrise or sunset**: the time of the next sunrise, sunset, dawn, dusk or solar noon, moved by minutes, to use in a time trigger
+- **Remember when it happens**: the time something last changed (or changed to a state), or what another entity was at that moment
+
+Then answer the questions it asks: what it reads (a label, an area, a floor, all of a kind, a group, or the entities you pick, narrowed to one kind or device class if you like), which states count, and what to do when one can't be told: leave it out, make the helper unavailable, or count it as 0. Beside the questions, Home Assistant answers as you build: its own preview of the helper it would make, the value in your home now, whether it's available, and which entities it found; below that, the template it writes, in Home Assistant's own idioms. **Explain** shows that template step by step, and **Copy YAML** gives the helper for `configuration.yaml`.
+
+Where it goes (Full manager): **Save helper** makes it through Home Assistant's own template helper setup, availability included, and adds it to the function. A yes or no can be a plain on/off sensor, or a switch, light, fan, lock or cover you control, and a number a sensor or a number you set: for those, say what each action does (an entity and its action, such as `input_boolean.turn_on`; a number passes the value it's set to). Reopened, it keeps its actions; one with several steps is kept as it is and edited in Home Assistant. Remembering what happened is something Home Assistant makes only from YAML (a trigger-based template): the studio writes that YAML with an id to find it by, you paste it into `configuration.yaml` (or a package), and **Reload and find it** reloads Home Assistant's templates and adds the new helper to the function. Or it goes **straight into an automation**: a yes or no as a condition (the automation runs only while it's true), a trigger (it starts when it becomes true) or a wait before its actions; anything as a variable its actions read by name, or in place of a template the automation already has. The function's own automations come first in the list, and Undo takes it out. A helper's box **Edit** opens it in the studio again; a template helper written the same way by hand gets **Edit in Template Studio** in Explain. On a phone, the questions are one outline, top to bottom, with the value kept at the top.
 
 Undo takes back what Template Studio or a recipe made. The automation recipes are saved like the notification builder: an ordinary automation, written through Home Assistant's own config API.
 

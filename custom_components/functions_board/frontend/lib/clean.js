@@ -2,7 +2,7 @@ import { EXACT_RE, SAFE_ID, cleanTest } from './constants.js';
 import { T } from './i18n.js';
 import { cleanCheck } from './sandbox.js';
 import { AUTO_RECIPE_KINDS, cleanAutoRecipe, cleanNotify } from './builders.js';
-import { TPL_RECIPE_KINDS, cleanTplRecipe } from './template_studio.js';
+import { tplCleanSpec } from './tpl/blocks.js';
 
 // drawn to numbers, short strings and safe ids, and leave keys this version doesn't know alone
 export function cleanLayout(L) {
@@ -55,7 +55,7 @@ export function cleanLayout(L) {
     Object.entries(src.builders && typeof src.builders === 'object' && !Array.isArray(src.builders) ? src.builders : {}).slice(0, 200).forEach(([k, b]) => {
       if (!EXACT_RE.test(k) || !b || typeof b !== 'object') return;
       if (k.startsWith('script.') && b.kind === 'notify') out.builders[k] = { kind: 'notify', spec: cleanNotify(b.spec) };
-      else if (/^(sensor|binary_sensor)\./.test(k) && TPL_RECIPE_KINDS.has(b.kind)) out.builders[k] = { kind: b.kind, spec: cleanTplRecipe(b.kind, b.spec) };
+      else if (/^(sensor|binary_sensor)\./.test(k) && b.kind === 'blocks') out.builders[k] = { kind: 'blocks', spec: tplCleanSpec(b.spec) };
       else if (k.startsWith('automation.') && AUTO_RECIPE_KINDS.has(b.kind)) out.builders[k] = { kind: b.kind, spec: cleanAutoRecipe(b.kind, b.spec) };
     });
   }
