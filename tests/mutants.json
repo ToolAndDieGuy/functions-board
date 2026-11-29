@@ -3014,11 +3014,11 @@
   "expect": "test_parsed_fixtures_are_home_assistants"
  },
  {
-  "name": "studio: the preview's flow left open when the studio saves",
+  "name": "studio: the preview's flow never given up",
   "file": "custom_components/functions_board/frontend/ui/wizard.js",
-  "find": "      if (!tw || !made || !this._full() || tw.busy) return;\n      await this._twPreviewStop();",
-  "replace": "      if (!tw || !made || !this._full() || tw.busy) return;",
-  "suite": "e2e-regress",
-  "expect": "the preview's flow is given up when the studio saves"
+  "find": "      if (f) await this._api('DELETE', `config/config_entries/${f.options ? 'options/' : ''}flow/${encodeURIComponent(f.id)}`",
+  "replace": "      if (f && false) await this._api('DELETE', `config/config_entries/${f.options ? 'options/' : ''}flow/${encodeURIComponent(f.id)}`",
+  "suite": "board-regress",
+  "expect": "the preview's template helper flow is given up"
  }
 ]

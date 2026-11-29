@@ -111,6 +111,18 @@ test('a11y', async ({ browser }) => {
     await fbq(page, '.modal .txdlg .txtrap').first().waitFor({ timeout: 8000 });
     await audit(page, 'explain a template', found);
     await fbq(page, '.modal [data-act="modal-cancel"]').click();
+    // 0.17.0: Template Studio, goals first: the goal cards, then a goal's questions (chips, rows, radio choices)
+    await el(page, (b) => b._twOpen({}));
+    await fbq(page, '.modal .twdlg .twgoal').first().waitFor({ timeout: 8000 });
+    await audit(page, 'template studio goals', found);
+    await el(page, (b) => b._twGoal('words'));
+    await el(page, (b) => b._twEnt('cover.garage_door', true));
+    await fbq(page, '.modal .twdlg input[name="tw_wt_0"]').waitFor({ timeout: 8000 });
+    await audit(page, 'template studio words', found);
+    await el(page, (b) => b._twGoal('message'));
+    await fbq(page, '.modal .twdlg input[name="tw_mt_0"]').waitFor({ timeout: 8000 });
+    await audit(page, 'template studio sentence', found);
+    await fbq(page, '.modal [data-act="modal-cancel"]').click();
     await fbq(page, '[data-act="about"]').first().click(); await page.waitForTimeout(500);
     await audit(page, 'about', found);
     await fbq(page, '.modal [data-act="diag"]').click(); await page.waitForTimeout(800);

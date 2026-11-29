@@ -2465,6 +2465,7 @@ test('0.17.0 Recipes gallery: Template Studio\'s goals and the automation recipe
   const createdId = 'binary_sensor.garage_anything_open';
   await until(() => el(page, (b, k) => (b._model && b._model.nodes.has(k)) || null, createdId), 15000);
   const saved = await el(page, (b, [l, k]) => (b._data.layouts[l].builders || {})[k], [garage, createdId]);
+  check('0.17.0 the preview\'s template helper flow is given up once it saves (none left open)', Object.keys(fake._tplFlows || {}).length === 0, Object.keys(fake._tplFlows || {}));
   check('0.17.0 saved through the template helper flow (availability in its section), into the function, its spec kept',
     !!saved && saved.kind === 'blocks' && fake.sources[createdId].templates.availability === made.availability, { saved, src: fake.sources[createdId] });
   // Edit reopens it in the studio, read back from Home Assistant's parse of its templates
