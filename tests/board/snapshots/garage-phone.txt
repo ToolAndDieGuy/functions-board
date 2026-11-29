@@ -1,11 +1,9 @@
-style {78319 chars, #3d7071d}
+style {79730 chars, #6dba9618}
 div.board.compact.m-panel.nolist.pc
   aside.list
     div.lhead
       span | Functions
       span
-        button data-act="import" title="Import: find the functions already in your setup, or add labels and items"
-          ha-icon icon="mdi:import"
         button data-act="newfn" title="New empty function"
           ha-icon icon="mdi:plus"
     div.lfind
@@ -36,13 +34,20 @@ div.board.compact.m-panel.nolist.pc
             span.fnc | 2 automations · 1 script · 2 helpers
         button.fnmore.ib data-act="fn-menu" data-label="morning" title="Edit, hide or delete Morning"
           ha-icon icon="mdi:dots-vertical"
-    div.lfoot
-      button.lbtn data-act="import" | Import manager
-        ha-icon icon="mdi:import"
+    div.lfoot aria-label="Tools" role="group"
+      div.lfh | Tools
+      div.ltools
+        button.lbtn data-act="tw-open" title="Make a template helper by saying what you want to know: how many, whether any or all, which ones, a number from several sensors, or whether one is above a line." | Template Studio
+          ha-icon icon="mdi:code-braces-box"
+        button.lbtn data-act="tx-open" title="Paste any template: see it step by step, each step's value now, when it updates, and the traps in it." | Explain a template
+          ha-icon icon="mdi:text-box-search-outline"
+        button.lbtn data-act="import" title="Import: find the functions already in your setup, or add labels and items" | Import manager
+          ha-icon icon="mdi:import"
+        button.lbtn data-act="about" title="About, and what the board changes" | Help and diagnostics
+          ha-icon icon="mdi:lifebuoy"
       div.ver
         span | Functions board v<version>
-        button.ib data-act="about" title="About, and what the board changes"
-          ha-icon icon="mdi:help-circle-outline"
+        button.lnk data-act="mode-info" | Organise only: change
   div.scrim data-act="togglelist"
   section.main
     header.bar
@@ -54,43 +59,22 @@ div.board.compact.m-panel.nolist.pc
         ha-icon icon="mdi:garage-lock" style="color:var(--indigo-color, indigo)"
         div.tt
           div.ttl | Garage
-        button.ib data-act="fn-edit" title="Edit name, icon, colour and description"
-          ha-icon icon="mdi:pencil-outline"
+        button.modechip data-act="mode-info" title="This board organises only: it doesn't edit, delete or test. What that means, and how to change it" | Organise only
+          ha-icon icon="mdi:shield-lock-outline"
         button.ib data-act="fn-menu" data-label="garage" title="Hide or delete this function"
           ha-icon icon="mdi:dots-vertical"
       div.tools aria-label="Function tools" role="toolbar"
-        button data-act="new-automation" title="New automation in this function"
-          ha-icon icon="mdi:robot-outline"
-          span | Automation
-        button data-act="new-script" title="New script in this function"
-          ha-icon icon="mdi:script-text-outline"
-          span | Script
-        button aria-haspopup="menu" data-act="recipes" title="Ready-made notifications, automations and template helpers, built from what you pick"
-          ha-icon icon="mdi:chef-hat"
-          span | Recipes
-        button data-act="new-helper" title="New helper in this function"
-          ha-icon icon="mdi:tune-variant"
-          span | Helper
-        button data-act="add-existing" title="Bring automations, scripts, helpers or entities you already have into this function"
-          ha-icon icon="mdi:link-variant-plus"
-          span | Existing
+        button.addbtn aria-haspopup="menu" data-act="add-menu" title="Add an automation, script, helper or template helper, bring in what you have, or build from a recipe"
+          ha-icon icon="mdi:plus"
+          span | Add
         span.sep
         button.ib data-act="undo" title="Undo: Import Morning (Ctrl+Z)"
           ha-icon icon="mdi:undo"
         button.ib data-act="redo" disabled title="Nothing to redo"
           ha-icon icon="mdi:redo"
-        button.sec data-act="frame" title="Draw a frame to group part of the system"
-          ha-icon icon="mdi:selection"
-          span | Frame
-        button.sec data-act="note" title="Add a note"
-          ha-icon icon="mdi:note-plus-outline"
-          span | Note
-        button.sec data-act="arrange" title="Lay this function out automatically, boxes you moved too. Boxes you keep in place (in their bar) stay where they are. Undo puts your own arrangement back."
-          ha-icon icon="mdi:auto-fix"
-          span | Auto-arrange
-        button.sec data-act="hl" title="Arrows: what lights up around a selected box, and which arrows show"
-          ha-icon icon="mdi:vector-polyline"
-          span | Arrows
+        button.sec aria-haspopup="menu" data-act="layout-menu" title="Frames and notes, auto-arrange, which way it flows, and what the arrows light up"
+          ha-icon icon="mdi:view-dashboard-edit-outline"
+          span | Layout
         span.sep
         button.sec data-act="runs" title="Every run of every automation and script in this function, newest first"
           ha-icon icon="mdi:timeline-clock-outline"

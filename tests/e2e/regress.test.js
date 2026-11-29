@@ -105,7 +105,7 @@ test('1.8 Existing adds to the function on screen', async ({ browser }) => {
   await page.waitForTimeout(800);
   await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
   const b = await openFn(page, /garage/i);                           // ...then the user moves to B
-  await fbq(page, '[data-act="add-existing"]').click();
+  await fbq(page, '.tools [data-act="add-menu"]').click(); await fbq(page, '.menu [data-act="add-existing"]').click();
   await fbq(page, '.modal .search').fill('vacation');
   await page.waitForTimeout(400);
   await fbq(page, '.modal [data-pick="input_boolean.vacation_mode"]').check();
@@ -200,7 +200,7 @@ test('1.11 hiding is not deleting, and the name check brings it back', async ({ 
 test('8.1 Helper offers the types and opens the create dialog directly', async ({ browser }) => {
   const { ctx, page } = await imported(browser);
   await openFn(page, /garage/i);
-  await fbq(page, '[data-act="new-helper"]').click();
+  await fbq(page, '.tools [data-act="add-menu"]').click(); await fbq(page, '.menu [data-act="new-helper"]').click();
   const items = await page.locator('functions-board .menu .mi').allInnerTexts();
   check('8.1 menu lists the helper types and Scene', ['Toggle', 'Number', 'Counter', 'Timer', 'Schedule', 'Scene'].every((t) => items.includes(t)), items);
   await fbq(page, '.menu [data-act="mk-more"]').click();
@@ -462,13 +462,14 @@ test('4.9 the board follows the user\'s language, English where a text is missin
   // a partial Dutch table, added the way a translator tries one from the browser console
   await page.evaluate(() => {
     customElements.get('functions-board').STR.nl = {
-      automation: 'Automatisering', undo: 'Ongedaan maken', n_automations: { one: '{n} automatisering', other: '{n} automatiseringen' },
+      add_menu: 'Toevoegen', undo: 'Ongedaan maken', n_automations: { one: '{n} automatisering', other: '{n} automatiseringen' },
     };
   });
   await pick('nl');
-  await until(async () => (await tool('new-automation')) === 'Automatisering', 8000);
-  check('4.9 the toolbar is in the new language', (await tool('new-automation')) === 'Automatisering', await tool('new-automation'));
-  check('4.9 a text the language leaves out stays English', (await tool('new-script')) === 'Script', await tool('new-script'));
+  // (0.18.0: Add and Layout are the toolbar's words)
+  await until(async () => (await tool('add-menu')) === 'Toevoegen', 8000);
+  check('4.9 the toolbar is in the new language', (await tool('add-menu')) === 'Toevoegen', await tool('add-menu'));
+  check('4.9 a text the language leaves out stays English', (await tool('layout-menu')) === 'Layout', await tool('layout-menu'));
   check('4.9 tooltips too', (await fbq(page, '[data-act="undo"]').getAttribute('title')) === 'Ongedaan maken');
   const row = await fbq(page, `.fn[data-fn="${g}"]`).innerText();
   check('4.9 counts take the language\'s plural forms', /\d+ automatisering(en)?\b/.test(row), row);
@@ -476,8 +477,8 @@ test('4.9 the board follows the user\'s language, English where a text is missin
   check('4.9 the same function opens again, with every box', (await el(page, (b) => b._data.ui.current)) === g && (await fbq(page, '.node').count()) === boxes,
     [await el(page, (b) => b._data.ui.current), boxes, await fbq(page, '.node').count()]);
   await pick('en');
-  await until(async () => (await tool('new-automation')) === 'Automation', 8000);
-  check('4.9 and back to English', (await tool('new-automation')) === 'Automation');
+  await until(async () => (await tool('add-menu')) === 'Add', 8000);
+  check('4.9 and back to English', (await tool('add-menu')) === 'Add');
   check('4.9 no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });

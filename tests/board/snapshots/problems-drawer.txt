@@ -1,11 +1,9 @@
-style {78319 chars, #3d7071d}
+style {79730 chars, #6dba9618}
 div.board.m-panel.pc
   aside.list
     div.lhead
       span | Functions
       span
-        button data-act="import" title="Import: find the functions already in your setup, or add labels and items"
-          ha-icon icon="mdi:import"
         button data-act="newfn" title="New empty function"
           ha-icon icon="mdi:plus"
     div.lfind
@@ -39,13 +37,20 @@ div.board.m-panel.pc
             span.fnc | 2 automations · 1 script · 2 helpers
         button.fnmore.ib data-act="fn-menu" data-label="morning" title="Edit, hide or delete Morning"
           ha-icon icon="mdi:dots-vertical"
-    div.lfoot
-      button.lbtn data-act="import" | Import manager
-        ha-icon icon="mdi:import"
+    div.lfoot aria-label="Tools" role="group"
+      div.lfh | Tools
+      div.ltools
+        button.lbtn data-act="tw-open" title="Make a template helper by saying what you want to know: how many, whether any or all, which ones, a number from several sensors, or whether one is above a line." | Template Studio
+          ha-icon icon="mdi:code-braces-box"
+        button.lbtn data-act="tx-open" title="Paste any template: see it step by step, each step's value now, when it updates, and the traps in it." | Explain a template
+          ha-icon icon="mdi:text-box-search-outline"
+        button.lbtn data-act="import" title="Import: find the functions already in your setup, or add labels and items" | Import manager
+          ha-icon icon="mdi:import"
+        button.lbtn data-act="about" title="About, and what the board changes" | Help and diagnostics
+          ha-icon icon="mdi:lifebuoy"
       div.ver
         span | Functions board v<version>
-        button.ib data-act="about" title="About, and what the board changes"
-          ha-icon icon="mdi:help-circle-outline"
+        button.lnk data-act="mode-info" | Organise only: change
   div.scrim data-act="togglelist"
   section.main
     header.bar
@@ -57,45 +62,24 @@ div.board.m-panel.pc
         ha-icon icon="mdi:garage-lock" style="color:var(--indigo-color, indigo)"
         div.tt
           div.ttl | Garage
-        button.ib data-act="fn-edit" title="Edit name, icon, colour and description"
-          ha-icon icon="mdi:pencil-outline"
+        button.modechip data-act="mode-info" title="This board organises only: it doesn't edit, delete or test. What that means, and how to change it" | Organise only
+          ha-icon icon="mdi:shield-lock-outline"
         button.ib data-act="fn-menu" data-label="garage" title="Hide or delete this function"
           ha-icon icon="mdi:dots-vertical"
         button.p-error.pchip data-act="problems" title="What this function's automations and scripts point at that isn't there or can't work" | 1 problem
           ha-icon icon="mdi:alert-circle"
       div.tools aria-label="Function tools" role="toolbar"
-        button data-act="new-automation" title="New automation in this function"
-          ha-icon icon="mdi:robot-outline"
-          span | Automation
-        button data-act="new-script" title="New script in this function"
-          ha-icon icon="mdi:script-text-outline"
-          span | Script
-        button aria-haspopup="menu" data-act="recipes" title="Ready-made notifications, automations and template helpers, built from what you pick"
-          ha-icon icon="mdi:chef-hat"
-          span | Recipes
-        button data-act="new-helper" title="New helper in this function"
-          ha-icon icon="mdi:tune-variant"
-          span | Helper
-        button data-act="add-existing" title="Bring automations, scripts, helpers or entities you already have into this function"
-          ha-icon icon="mdi:link-variant-plus"
-          span | Existing
+        button.addbtn aria-haspopup="menu" data-act="add-menu" title="Add an automation, script, helper or template helper, bring in what you have, or build from a recipe"
+          ha-icon icon="mdi:plus"
+          span | Add
         span.sep
         button.ib data-act="undo" title="Undo: Import Morning (Ctrl+Z)"
           ha-icon icon="mdi:undo"
         button.ib data-act="redo" disabled title="Nothing to redo"
           ha-icon icon="mdi:redo"
-        button.sec data-act="frame" title="Draw a frame to group part of the system"
-          ha-icon icon="mdi:selection"
-          span | Frame
-        button.sec data-act="note" title="Add a note"
-          ha-icon icon="mdi:note-plus-outline"
-          span | Note
-        button.sec data-act="arrange" title="Lay this function out automatically, boxes you moved too. Boxes you keep in place (in their bar) stay where they are. Undo puts your own arrangement back."
-          ha-icon icon="mdi:auto-fix"
-          span | Auto-arrange
-        button.sec data-act="hl" title="Arrows: what lights up around a selected box, and which arrows show"
-          ha-icon icon="mdi:vector-polyline"
-          span | Arrows
+        button.sec aria-haspopup="menu" data-act="layout-menu" title="Frames and notes, auto-arrange, which way it flows, and what the arrows light up"
+          ha-icon icon="mdi:view-dashboard-edit-outline"
+          span | Layout
         span.sep
         button.sec data-act="runs" title="Every run of every automation and script in this function, newest first"
           ha-icon icon="mdi:timeline-clock-outline"
@@ -401,70 +385,8 @@ Related, not in this function. Select it to add it."
             ha-icon icon="mdi:fit-to-screen-outline"
           button data-act="zoomin" title="Zoom in" | +
         div.legend
-          button.lgt data-act="legend" | Hide key
+          button.lgt data-act="legend" | Key
             ha-icon icon="mdi:map-legend"
-          div.lg
-            svg height="10" width="38"
-              path.role-trigger d="M4,5 L30,5"
-              path.ah.role-trigger d="M30,1 L37,5 L30,9 z"
-              circle.ah.trig cx="4" cy="5" r="3.5"
-            span | triggers
-            svg height="10" width="38"
-              path.role-condition d="M4,5 L30,5"
-              path.ah.role-condition d="M30,1 L37,5 L30,9 z"
-            span | is checked or read by
-            svg height="10" width="38"
-              path.role-action d="M4,5 L30,5"
-              path.ah.role-action d="M30,1 L37,5 L30,9 z"
-            span | changes
-            svg height="10" width="38"
-              path.role-call d="M4,5 L30,5"
-              path.ah.role-call d="M30,1 L37,5 L30,9 z"
-            span | runs (script call)
-            svg height="10" width="38"
-              path.role-source d="M4,5 L30,5"
-              path.ah.role-source d="M30,1 L37,5 L30,9 z"
-            span | is read by (a helper's inputs)
-            svg height="10" width="38"
-              path.loop d="M4,5 L30,5"
-              path.ah.loop d="M30,1 L37,5 L30,9 z"
-            span | loop: can retrigger itself
-            svg height="10" width="38"
-              path.role-tool d="M4,5 L30,5"
-              path.ah.role-tool d="M30,1 L37,5 L30,9 z"
-            span | a test button or a monitor
-            svg height="14" width="38"
-              path d="M4,3 L16,3 L16,11 L30,11"
-              path d="M16,3 L30,3"
-              circle cx="16" cy="3" r="2.6" style="fill:var(--fb-edge)"
-            span | a shared line: a dot where an arrow branches off; point at a box, or select it, to trace its arrows
-            svg height="14" width="38"
-              path d="M19,1 L19,13"
-              path d="M4,8 L15,8 A4,4 0 0 1 23,8 L34,8"
-            span | crosses another without meeting it
-            svg height="14" width="38"
-              path d="M4,7 L34,7"
-              path.ah d="M15,7 L23,2.5 L23,11.5 z"
-            span | an arrow running back, right to left
-          div.lgn | related, not in this functionoutside item it touchesunavailable last run failed running a check passes or fails right nowsimulated state
-            span.dashed.sw
-            br
-            span.pill.sw
-            br
-            span.amber.st.sw
-            span.red.st.sw
-            span.blue.st.sw
-            br
-            span.cres-k.ok | ✓
-            span.bad.cres-k | ✕
-            br
-            span.dashed2.sw
-          label.tg | Show outside items
-            input checked data-tog="outside" type="checkbox" ·value="on" ·checked=true
-          label.tg | Show related suggestions
-            input checked data-tog="suggest" type="checkbox" ·value="on" ·checked=true
-          label.tg title="Reads your Node-RED app's flows in your browser, through the Node-RED page Home Assistant opens for you, to draw what they trigger on, read and change. The flows last read are kept by the integration, so every board shows them until the next read." | Show Node-RED flows
-            input data-nr type="checkbox" ·value="on" ·checked=false
         div.loading hidden | Reading configs…
         div.vtabs hidden style="right: #;"
         div.sbxpill hidden | Sandbox: nothing here changes your home

@@ -23,7 +23,7 @@ test('sync', async ({ browser }) => {
   check('an idle board writes nothing', writes(A.page) === 0 && writes(B.page) === 0, [writes(A.page), writes(B.page)]);
 
   const b0 = await fbq(B.page, '.notes .note').count();
-  await fbq(A.page, '[data-act="note"]').click();
+  await fbq(A.page, '[data-act="layout-menu"]').click(); await fbq(A.page, '.menu [data-act="note"]').click();
   await fbq(A.page, '.notes textarea').last().fill('hello from A');
   await fbq(A.page, '.vp').click({ position: { x: 50, y: 50 } });
   const ok = await until(async () => (await fbq(B.page, '.notes .note').count()) === b0 + 1, 6000);

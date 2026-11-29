@@ -92,7 +92,7 @@ test('8.3 undo and redo for moves and frames', async ({ browser }) => {
   await page.waitForTimeout(500);
   const x3 = await el(page, (b, k) => b._model.nodes.get(k).x, key);
   check('8.3 move, undo, redo', x1 > x0 && x2 === x0 && x3 === x1, [x0, x1, x2, x3]);
-  await fbq(page, '[data-act="frame"]').click();
+  await fbq(page, '[data-act="layout-menu"]').click(); await fbq(page, '.menu [data-act="frame"]').click();
   await page.waitForTimeout(200);
   await fbq(page, '[data-act="undo"]').click();
   await page.waitForTimeout(500);
@@ -148,7 +148,7 @@ test('Phase 7: highlight modes, filters, nearest sides, new boxes by their neigh
   const lit = () => el(page, (b) => [...b._els.keys()].filter((k) => !b._els.get(k).classList.contains('dim')).sort());
   await el(page, (b) => b._select('automation.garage_left_open'));
   const chain = await lit();
-  await fbq(page, '[data-act="hl"]').click();
+  await fbq(page, '[data-act="layout-menu"]').click(); await fbq(page, '.menu [data-act="hl"]').click();
   await fbq(page, '.menu [data-act="hl-mode"][data-mode="off"]').click();
   const off = await lit();
   check('7.1 Off lights only the selected box', off.length === 1 && off[0] === 'automation.garage_left_open', off);
@@ -163,7 +163,7 @@ test('Phase 7: highlight modes, filters, nearest sides, new boxes by their neigh
   check('7.1 number keys set the reach', hl.depth === 2 && hl.mode === 'down', hl);
   await el(page, (b) => b._setHl({ mode: 'chain', depth: 0 }));
   // 7.2 filters
-  await fbq(page, '[data-act="hl"]').click();
+  await fbq(page, '[data-act="layout-menu"]').click(); await fbq(page, '.menu [data-act="hl"]').click();
   await fbq(page, '.menu [data-act="hl-flt"][data-key="trigger"]').click();
   await fbq(page, '.menu [data-act="hl-flt"][data-key="condition"]').click();
   const noTrig = await el(page, (b) => ({ drawn: [...b.shadowRoot.querySelectorAll('.edges path.e')].map((p) => p.getAttribute('class')), hid: [...b.shadowRoot.querySelectorAll('.node .hid')].map((x) => x.closest('.node').dataset.key) }));
@@ -198,7 +198,7 @@ test('Phase 7: highlight modes, filters, nearest sides, new boxes by their neigh
   check('7.3 after the swap the arrow still leaves the right side and goes round', geo.left && Math.abs(geo.startX - geo.srcR) < 4 && geo.endX < geo.dstX + 2, geo);
   check('7.3 no part of it runs through either box', geo.crosses === 0, geo);
   // curved arrows (the Arrows menu's style) take the facing sides
-  await fbq(page, '[data-act="hl"]').click();
+  await fbq(page, '[data-act="layout-menu"]').click(); await fbq(page, '.menu [data-act="hl"]').click();
   await fbq(page, '.menu [data-act="hl-curved"]').click();
   await page.keyboard.press('Escape');
   await page.waitForTimeout(300);
@@ -206,14 +206,14 @@ test('Phase 7: highlight modes, filters, nearest sides, new boxes by their neigh
   // (the boxes not moved by hand are laid out again for the other style, so which side faces the other may change)
   check('7.3 curved, the arrow leaves the side facing its target', Math.abs(geo.startX - (geo.left ? geo.srcX : geo.srcR)) < 4, geo);
   check('7.3 curved, no part of it runs through either box', geo.crosses === 0, geo);
-  await fbq(page, '[data-act="hl"]').click();
+  await fbq(page, '[data-act="layout-menu"]').click(); await fbq(page, '.menu [data-act="hl"]').click();
   await fbq(page, '.menu [data-act="hl-curved"]').click();
   await page.keyboard.press('Escape');
   await page.waitForTimeout(300);
   await page.keyboard.press('Control+z');
   // 7.4 a box new to an arranged function goes next to its neighbour
   // Auto-arrange is one click (it can be undone)
-  await fbq(page, '[data-act="arrange"]').click();
+  await fbq(page, '[data-act="layout-menu"]').click();
   await fbq(page, '.menu [data-act="arr-go"]').click();
   await page.waitForTimeout(500);
   await el(page, (b) => { const L = b._layout(b._model.label); b._model.nodes.forEach((n, k) => { if (n.kind === 'member') L.nodes[k] = { x: n.x, y: n.y }; }); b._save(); });
@@ -299,12 +299,12 @@ test('0.6.0 square-cornered arrows: never alongside each other, colours by meani
   await page.mouse.move(box.x + 30, box.y + 260, { steps: 8 }); await page.mouse.up();
   await page.waitForTimeout(400);
   const moved = await el(page, (b, k) => ({ x: b._model.nodes.get(k).x, y: b._model.nodes.get(k).y }), key);
-  await fbq(page, '[data-act="arrange"]').click();
+  await fbq(page, '[data-act="layout-menu"]').click();
   await fbq(page, '.menu [data-act="arr-go"]').click();
   await page.waitForTimeout(500);
   const after = await el(page, (b, k) => ({ x: b._model.nodes.get(k).x, y: b._model.nodes.get(k).y, saved: Object.keys(b._layout(b._model.label).nodes || {}).length }), key);
   check('0.6.0 Auto-arrange (from its menu) lays the moved box out again', (after.x !== moved.x || after.y !== moved.y) && after.saved === 0, { moved, after });
-  check('0.6.0 Auto-arrange asks nothing', !(await fbq(page, '[data-act="arrange"][data-confirm]').count()));
+  check('0.6.0 Auto-arrange asks nothing', !(await fbq(page, '[data-act="layout-menu"][data-confirm]').count()));
   await page.keyboard.press('Control+z');
   await page.waitForTimeout(500);
   const back = await el(page, (b, k) => ({ x: b._model.nodes.get(k).x, y: b._model.nodes.get(k).y }), key);
@@ -321,7 +321,7 @@ test('0.6.0 square-cornered arrows: never alongside each other, colours by meani
   await page.mouse.move(kb.x + 30, kb.y - 220, { steps: 8 }); await page.mouse.up();
   await page.waitForTimeout(400);
   const kept = await el(page, (b, k) => ({ x: b._model.nodes.get(k).x, y: b._model.nodes.get(k).y }), kk);
-  await fbq(page, '[data-act="arrange"]').click();
+  await fbq(page, '[data-act="layout-menu"]').click();
   await fbq(page, '.menu [data-act="arr-go"]').click();
   await page.waitForTimeout(600);
   const ka = await el(page, (b, k) => {
@@ -419,7 +419,7 @@ test('0.7.0 top to bottom: every function laid out turned, arrows still apart an
   await fbq(page, '.nodebar [data-act="keep"]').click();
   await page.waitForTimeout(200);
   const keptBefore = await el(page, (b) => (b._layout(b._model.label).keep || []).length);
-  await fbq(page, '[data-act="arrange"]').click();
+  await fbq(page, '[data-act="layout-menu"]').click();
   const items = await fbq(page, '.menu .mi').allTextContents();
   check('0.7.0 the Auto-arrange button offers Auto-arrange and the two directions', items.join('|').includes('Auto-arrange') && items.some((t) => /top to bottom/.test(t)) && items.some((t) => /left to right/.test(t)), items);
   await fbq(page, '.menu [data-act="arr-dir"][data-dir="down"]').click();
@@ -439,7 +439,7 @@ test('0.7.0 top to bottom: every function laid out turned, arrows still apart an
   const rc = await board(page).evaluate(routeCheck, { min: 16 });
   check('0.7.0 the garage, top to bottom: arrows apart, none through a box', !rc.close && !rc.through, rc);
   // a box dragged and Auto-arrange again keep the direction
-  await fbq(page, '[data-act="arrange"]').click();
+  await fbq(page, '[data-act="layout-menu"]').click();
   await fbq(page, '.menu [data-act="arr-go"]').click();
   await page.waitForTimeout(400);
   check('0.7.0 Auto-arrange keeps the direction', await el(page, (b) => b._vert()));
@@ -1830,8 +1830,10 @@ test('0.11.3 the notification builder: a script made from what\'s picked, opened
   const garage = await openFn(page, /garage/i);
   const KEY = 'script.garage_left_open_2', OID = 'garage_left_open_2';
   fake.states.delete(KEY);
-  const rcp = fbq(page, '.tools [data-act="recipes"]');
-  const hasRcp = (await rcp.isVisible()) && /Recipes/.test(await rcp.innerText());
+  // (0.18.0: the recipes are in the toolbar's Add menu)
+  await fbq(page, '.tools [data-act="add-menu"]').click();
+  const rcp = fbq(page, '.menu [data-act="recipes"]');
+  const hasRcp = (await rcp.count()) > 0 && /recipe/i.test(await rcp.innerText());
   check('0.11.3 the toolbar has a Recipes menu', hasRcp);
   if (!hasRcp) return;
   await rcp.click();
@@ -2432,7 +2434,7 @@ test('0.13.2 audit fixes: durations, drawer back/focus, check steps, s_missing, 
 test('0.17.0 Recipes gallery: Template Studio\'s goals and the automation recipes; the studio saves through HA\'s flow and reopens its helper', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
   const garage = await openFn(page, /garage/i);
-  await fbq(page, '.tools [data-act="recipes"]').click();
+  await fbq(page, '.tools [data-act="add-menu"]').click(); await fbq(page, '.menu [data-act="recipes"]').click();
   await fbq(page, '.menu [data-act="rcp-gallery"]').click();
   await fbq(page, '.modal .rcpdlg').waitFor({ timeout: 8000 });
   const totalCards = await fbq(page, '.modal .rcpcard').count();
@@ -2482,7 +2484,7 @@ test('0.17.0 Recipes gallery: Template Studio\'s goals and the automation recipe
   check('0.17.0 edited by hand, it isn\'t opened in the studio (its own editor instead)', (await el(page, (b) => !b._tsw)) === true);
 
   // the automation recipe still makes an automation
-  await fbq(page, '.tools [data-act="recipes"]').click();
+  await fbq(page, '.tools [data-act="add-menu"]').click(); await fbq(page, '.menu [data-act="recipes"]').click();
   await fbq(page, '.menu [data-act="ar-new"][data-kind="auto_motion_light"]').click();
   await fbq(page, '.modal .ardlg').waitFor({ timeout: 8000 });
   await fbq(page, '.modal input[name="arname"]').fill('Garage motion light');
@@ -2781,5 +2783,64 @@ test('0.17.0 Explain a template: pasted or from a box, step by step as Home Assi
   const sum = await fbq(page, '.modal .txsum').innerText();
   check('0.17.0 Explain on a box: the other tab explains that template', /Writes text made of/.test(sum), sum);
   check('0.17.0 Explain: nothing asked that Home Assistant\'s parse of the corpus doesn\'t answer, and no errors', fake.unknown.length === 0 && page.logs.length === 0, { unknown: fake.unknown, logs: page.logs });
+  await ctx.close();
+});
+
+test('0.18.0 layout: one toolbar row (Add, Undo, Redo, Layout, the inspect tools, Pause), Tools in the list, the mode shown, the Key closed and left out of the fit, a narrow board', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await page.setViewportSize({ width: 1400, height: 900 });
+  // before any function is open: the studio and Explain are in the list's Tools
+  await el(page, (b) => { b._data.ui.current = null; b._renderList(); });
+  const tools = await fbq(page, '.lfoot .ltools').innerText();
+  check('0.18.0 Tools at the foot of the list: Template Studio, Explain a template, Import manager, Help and diagnostics', /Template Studio/.test(tools) && /Explain a template/.test(tools) && /Import manager/.test(tools) && /Help and diagnostics/.test(tools), tools);
+  check('0.18.0 ... and the list\'s header has only New (Import is in Tools)', (await fbq(page, '.lhead [data-act="import"]').count()) === 0 && (await fbq(page, '.lhead [data-act="newfn"]').count()) === 1);
+  await fbq(page, '.lfoot [data-act="tw-open"]').click();
+  await fbq(page, '.modal .twdlg').waitFor({ timeout: 8000 });
+  check('0.18.0 the studio opens with no function open, its helper going into none until one is chosen', (await el(page, (b) => b._tsw && b._tsw.fn)) === '');
+  await fbq(page, '.modal [data-act="modal-cancel"]').click();
+  const garage = await openFn(page, /garage/i);
+  await page.waitForTimeout(600);
+  // the toolbar
+  const acts = await fbq(page, '.tools').evaluate((t) => [...t.querySelectorAll('button')].filter((b) => !b.hidden).map((b) => b.dataset.act));
+  const bar = await fbq(page, '.bar').evaluate((b) => b.getBoundingClientRect().height);
+  check('0.18.0 the toolbar: Add, Undo, Redo, Layout, Runs, Debug, Sandbox, Versions, Pause, on one row at 1400 px',
+    JSON.stringify(acts) === JSON.stringify(['add-menu', 'undo', 'redo', 'layout-menu', 'runs', 'debug', 'sandbox', 'versions', 'pause']) && bar < 64, { acts, bar });
+  await fbq(page, '.tools [data-act="add-menu"]').click();
+  const add = await fbq(page, '.menu').evaluate((m) => [...m.querySelectorAll('[data-act]')].map((b) => b.dataset.act));
+  check('0.18.0 Add: automation, script, helper, template helper, what you have, a recipe', JSON.stringify(add) === JSON.stringify(['new-automation', 'new-script', 'new-helper', 'tw-open', 'add-existing', 'recipes']), add);
+  await fbq(page, '.menu [data-act="new-helper"]').click();
+  check('0.18.0 ... Helper… opens its own menu from the Add button', (await fbq(page, '.menu').count()) === 1 && (await el(page, (b) => b._menuAnchor && b._menuAnchor.dataset.act)) === 'add-menu');
+  await page.keyboard.press('Escape');
+  await fbq(page, '.tools [data-act="layout-menu"]').click();
+  const lay = await fbq(page, '.menu').evaluate((m) => [...m.querySelectorAll('[data-act]')].map((b) => b.dataset.act));
+  check('0.18.0 Layout: frame, note, auto-arrange, which way it flows, arrows', JSON.stringify(lay) === JSON.stringify(['frame', 'note', 'arr-go', 'arr-dir', 'arr-dir', 'hl']), lay);
+  await page.keyboard.press('Escape');
+  // the mode
+  check('0.18.0 Organise only is shown beside the title', /Organise only/.test(await fbq(page, '.title .modechip').innerText()));
+  await fbq(page, '.title [data-act="mode-info"]').click();
+  await fbq(page, '.modal [data-act="mode-go"]').click();
+  check('0.18.0 ... and leads to the integration\'s options, where Full manager is chosen', await page.evaluate(() => location.pathname) === '/config/integrations/integration/functions_board');
+  await page.evaluate((l) => { history.pushState(null, '', '/functions/' + l); }, garage);
+  // the Key: closed on a new board; open, the function is fitted beside it
+  check('0.18.0 the Key starts closed', (await fbq(page, '.legend .lg').count()) === 0);
+  await fbq(page, '[data-act="legend"]').click();
+  await el(page, (b) => b._fit());
+  await page.waitForTimeout(300);
+  const under = await page.evaluate(() => {
+    const r = document.querySelector('functions-board').shadowRoot, lg = r.querySelector('.legend').getBoundingClientRect();
+    return [...r.querySelectorAll('.nodes .node')].filter((n) => { const b = n.getBoundingClientRect(); return b.left < lg.right && b.right > lg.left && b.top < lg.bottom && b.bottom > lg.top; }).length;
+  });
+  check('0.18.0 ... and with it open, Fit leaves the function beside it, no box under it', under === 0, under);
+  await fbq(page, '[data-act="legend"]').click();
+  // a narrow board: the list is a drawer that closes on a pick, the toolbar a bar along the bottom
+  await page.setViewportSize({ width: 900, height: 800 });
+  await page.waitForTimeout(800);
+  await fbq(page, '.list [data-fn]').last().dispatchEvent('click');
+  await page.waitForTimeout(500);
+  const narrow = await page.evaluate(() => {
+    const r = document.querySelector('functions-board').shadowRoot, t = r.querySelector('.tools').getBoundingClientRect(), bd = r.querySelector('.board').getBoundingClientRect();
+    return { nolist: r.querySelector('.board').classList.contains('nolist'), bottom: Math.round(bd.bottom - t.bottom), h: Math.round(t.height) };
+  });
+  check('0.18.0 below 1000 px of board: picking a function closes the list, and the toolbar sits along the bottom on one row', narrow.nolist && narrow.bottom <= 1 && narrow.h < 60, narrow);
   await ctx.close();
 });

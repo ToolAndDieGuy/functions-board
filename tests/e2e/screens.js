@@ -140,7 +140,7 @@ const drawerWidth = (page, w) => el(page, (b, w) => { b._$.drawer.style.width = 
 
   // the Arrows menu: how far a selection lights, which arrows show, the live checks
   await el(page, (b) => b._select(null));
-  await fbq(page, '[data-act="hl"]').first().click();
+  await fbq(page, '[data-act="layout-menu"]').click(); await fbq(page, '.menu [data-act="hl"]').click();
   await page.waitForTimeout(400);
   await shot(page, 'arrows', await rect(page, '.main'));
   await page.keyboard.press('Escape');

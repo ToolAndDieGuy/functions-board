@@ -45,7 +45,23 @@ button{font:inherit;color:inherit}
 .fnn{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fnc{font-size:12px;color:var(--secondary-text-color)}
 .dot{width:8px;height:8px;border-radius:50%;flex:none}.dot.warn{background:var(--fb-amber)}
-.lfoot{padding:10px 12px;border-top:1px solid var(--divider-color);display:flex;flex-direction:column;gap:8px}
+.lfoot{padding:10px 12px;border-top:1px solid var(--divider-color);display:flex;flex-direction:column;gap:6px}
+.lfh{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--secondary-text-color)}
+.ltools{display:flex;flex-direction:column;gap:4px}
+.ltools .lbtn{padding:6px 10px}
+.modetxt{font-size:11px}
+.ver .lnk{background:none;border:none;padding:0;color:var(--fb-primary-ink,var(--primary-color));cursor:pointer;font:inherit;font-size:11px;text-decoration:underline}
+.tools .addbtn{background:color-mix(in srgb,var(--primary-color) 70%,#000);color:#fff;border-color:transparent}
+.tools .addbtn:hover{background:color-mix(in srgb,var(--primary-color) 60%,#000)}
+.modechip{display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border:1px solid var(--divider-color);border-radius:999px;background:none;color:var(--secondary-text-color);font:inherit;font-size:12px;cursor:pointer;white-space:nowrap}
+.modechip ha-icon{--mdc-icon-size:15px}
+.sbxs{margin:8px 0;padding-left:20px}
+.sbxs li{margin:4px 0}
+.sbxmore summary{cursor:pointer;font-weight:600;margin:6px 0}
+.board.compact .bar .tools{position:absolute;left:0;right:0;bottom:0;z-index:6;flex-wrap:nowrap;overflow-x:auto;justify-content:space-around;gap:2px;padding:4px 6px calc(4px + env(safe-area-inset-bottom,0px));background:var(--card-background-color);border-top:1px solid var(--divider-color)}
+.board.compact .bar .tools .sep{display:none}
+.board.compact .stage{margin-bottom:50px}
+.board.compact .bar{flex-wrap:nowrap}
 .lfoot select{width:100%;padding:7px;border-radius:8px;border:1px solid var(--divider-color);background:var(--card-background-color);color:inherit;font:inherit;font-size:13px}
 .ver{font-size:11px;color:var(--secondary-text-color)}
 .main{position:relative;flex:1;display:flex;flex-direction:column;min-width:0;container-type:inline-size}
@@ -685,8 +701,8 @@ button:focus-visible,.chip:focus-visible,.mi:focus-visible{outline:2px solid var
 .noadmin b{color:var(--primary-text-color);font-size:16px;font-weight:500}
 .noadmin ha-icon{--mdc-icon-size:40px}
 /* toolbar follows the board's own width (HA's sidebar, dashboard columns), not the window */
-@container (max-width:1120px){.tools button.sec span{display:none}.tools button.sec{padding:6px 7px}}
-@container (max-width:880px){.tools button span{display:none}.tools button{padding:6px 7px}}
+@container (max-width:900px){.tools button.sec span{display:none}.tools button.sec{padding:6px 7px}}
+@container (max-width:640px){.tools button span{display:none}.tools button{padding:6px 7px}}
 .scrim{display:none}
 .board.compact .list{position:absolute;z-index:8;top:0;bottom:0;left:0;width:min(300px,86%);box-shadow:6px 0 18px rgba(0,0,0,.3)}
 .board.compact:not(.nolist)>.scrim{display:block;position:absolute;inset:0;z-index:7;background:rgba(0,0,0,.35)}

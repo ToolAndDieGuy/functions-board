@@ -456,18 +456,11 @@ export class FunctionsBoard extends HTMLElement {
       <button class="ib" data-act="togglelist" title="${T('show_or_hide_the_list')}"><ha-icon icon="mdi:format-list-bulleted"></ha-icon></button>
       <div class="title"></div>
       <div class="tools" role="toolbar" aria-label="${T('function_tools')}">
-        <button data-act="new-automation" title="${T('new_automation_in_this_function')}"><ha-icon icon="mdi:robot-outline"></ha-icon><span>${T('automation')}</span></button>
-        <button data-act="new-script" title="${T('new_script_in_this_function')}"><ha-icon icon="mdi:script-text-outline"></ha-icon><span>${T('script')}</span></button>
-        <button data-act="recipes" title="${T('rcp_t')}" aria-haspopup="menu"><ha-icon icon="mdi:chef-hat"></ha-icon><span>${T('rcp_button')}</span></button>
-        <button data-act="new-helper" title="${T('new_helper_in_this_function')}"><ha-icon icon="mdi:tune-variant"></ha-icon><span>${T('helper')}</span></button>
-        <button data-act="add-existing" title="${T('bring_automations_scripts_helpers_or')}"><ha-icon icon="mdi:link-variant-plus"></ha-icon><span>${T('existing')}</span></button>
+        <button class="addbtn" data-act="add-menu" title="${T('add_menu_t')}" aria-haspopup="menu"><ha-icon icon="mdi:plus"></ha-icon><span>${T('add_menu')}</span></button>
         <span class="sep"></span>
         <button class="ib" data-act="undo" title="${T('undo')}" disabled><ha-icon icon="mdi:undo"></ha-icon></button>
         <button class="ib" data-act="redo" title="${T('redo')}" disabled><ha-icon icon="mdi:redo"></ha-icon></button>
-        <button class="sec" data-act="frame" title="${T('draw_a_frame_to_group')}"><ha-icon icon="mdi:selection"></ha-icon><span>${T('frame')}</span></button>
-        <button class="sec" data-act="note" title="${T('add_a_note')}"><ha-icon icon="mdi:note-plus-outline"></ha-icon><span>${T('note')}</span></button>
-        <button class="sec" data-act="arrange" title="${T('auto_arrange_resets_positions_you')}"><ha-icon icon="mdi:auto-fix"></ha-icon><span>${T('arrange')}</span></button>
-        <button class="sec" data-act="hl" title="${T('arrows_what_lights_up_around')}"><ha-icon icon="mdi:vector-polyline"></ha-icon><span>${T('arrows')}</span></button>
+        <button class="sec" data-act="layout-menu" title="${T('layout_menu_t')}" aria-haspopup="menu"><ha-icon icon="mdi:view-dashboard-edit-outline"></ha-icon><span>${T('layout_menu')}</span></button>
         <span class="sep"></span>
         <button class="sec" data-act="runs" title="${T('every_run_of_every_automation')}"><ha-icon icon="mdi:timeline-clock-outline"></ha-icon><span>${T('runs')}</span></button>
         <button class="sec" data-act="debug" title="${T('debugger_what_happens_in_this')}"><ha-icon icon="mdi:bug-outline"></ha-icon><span>${T('debug_2')}</span></button>
@@ -552,7 +545,7 @@ export class FunctionsBoard extends HTMLElement {
           functions: Array.isArray(d.functions) ? d.functions.filter((f) => typeof f === 'string') : [],
           layouts: this._cleanLayouts(d.layouts),
           checks: d.checks && typeof d.checks === 'object' ? d.checks : {},
-          ui: Object.assign({ current: null, list: true, outside: true, suggest: true, legend: true }, d.ui || {}),
+          ui: Object.assign({ current: null, list: true, outside: true, suggest: true, legend: false }, d.ui || {}),
         };
         this._markSaved();
         await Promise.all([this._loadRegistries('warm'), this._loadDescriptions()]);
@@ -1779,7 +1772,7 @@ export class FunctionsBoard extends HTMLElement {
       const t = this._$.title;
       if (!l) { this._put(t, `<span class="muted">${T('functions')}</span>`); this._$.tools.hidden = true; return; }
       this._$.tools.hidden = false;
-      this._put(t, `<ha-icon icon="${esc(l.icon || 'mdi:puzzle-outline')}" style="color:${cssColor(l.color)}"></ha-icon><div class="tt"><div class="ttl">${esc(l.name)}</div>${l.description ? `<div class="desc">${esc(l.description)}</div>` : ''}</div><button class="ib" data-act="fn-edit" title="${T('edit_name_icon_colour_and')}"><ha-icon icon="mdi:pencil-outline"></ha-icon></button><button class="ib" data-act="fn-menu" data-label="${esc(l.label_id)}" title="${T('hide_or_delete_this_function')}"><ha-icon icon="mdi:dots-vertical"></ha-icon></button>${this._probChip()}`);
+      this._put(t, `<ha-icon icon="${esc(l.icon || 'mdi:puzzle-outline')}" style="color:${cssColor(l.color)}"></ha-icon><div class="tt"><div class="ttl">${esc(l.name)}</div>${l.description ? `<div class="desc">${esc(l.description)}</div>` : ''}</div>${this._full() ? '' : `<button class="modechip" data-act="mode-info" title="${T('mode_chip_t')}"><ha-icon icon="mdi:shield-lock-outline"></ha-icon>${T('mode_organise')}</button>`}<button class="ib" data-act="fn-menu" data-label="${esc(l.label_id)}" title="${T('hide_or_delete_this_function')}"><ha-icon icon="mdi:dots-vertical"></ha-icon></button>${this._probChip()}`);
       this._renderPause();
     }
 
@@ -1845,7 +1838,7 @@ export class FunctionsBoard extends HTMLElement {
     }
 
     _renderLegend() {
-      const u0 = (this._data && this._data.ui) || { legend: true, outside: true, suggest: true };
+      const u0 = (this._data && this._data.ui) || { legend: false, outside: true, suggest: true };
       const u = this._model ? Object.assign({}, u0, this._flt(this._model.label)) : u0;
       const open = this._compact ? !!this._legendOpen : u.legend;
       const line = (cls) => `<svg width="38" height="10"><path class="${cls}" d="M4,5 L30,5"></path><path class="ah ${cls}" d="M30,1 L37,5 L30,9 z"></path>${cls === 'role-trigger' ? '<circle class="ah trig" cx="4" cy="5" r="3.5"></circle>' : ''}</svg>`;
@@ -1898,22 +1891,26 @@ export class FunctionsBoard extends HTMLElement {
         .concat(L.notes.map((n) => [n.x, n.y, n.x + (n.w || 240), n.y + 120]));
       if (!boxes.length) { this._view = { x: 40, y: 40, k: 1 }; this._applyView(); return; }
       const pad = 60, MIN = opt.all ? 0.25 : 0.6;
+      // the open Key covers the board's left side: the function is fitted in what's left
+      const lg = this._$.legend.querySelector('.lg') ? this._$.legend.getBoundingClientRect() : null;
+      const lw = lg && !this._compact ? Math.max(0, lg.right - r.left) : 0;
+      const W = r.width - lw;
       const bbox = (bs) => [Math.min(...bs.map((b) => b[0])), Math.min(...bs.map((b) => b[1])), Math.max(...bs.map((b) => b[2])), Math.max(...bs.map((b) => b[3]))];
       let [x0, y0, x1, y1] = bbox(boxes);
-      const tooBig = (b) => (b[2] - b[0]) * 0.6 > r.width - pad * 2 || (b[3] - b[1]) * 0.6 > r.height - pad * 2;
+      const tooBig = (b) => (b[2] - b[0]) * 0.6 > W - pad * 2 || (b[3] - b[1]) * 0.6 > r.height - pad * 2;
       const whole = [x0, y0, x1, y1];
       if (!opt.all && vis.size && tooBig(whole)) {
         // too big to show whole at a readable zoom: frame the boxes themselves rather than far-off frames and notes
         [x0, y0, x1, y1] = bbox(boxes.slice(0, vis.size));
       }
-      const kf = Math.min((r.width - pad * 2) / Math.max(1, x1 - x0), (r.height - pad * 2) / Math.max(1, y1 - y0));
+      const kf = Math.min((W - pad * 2) / Math.max(1, x1 - x0), (r.height - pad * 2) / Math.max(1, y1 - y0));
       const k = Math.min(1.2, Math.max(MIN, kf));
       // what the next press does: show everything when this fit cut something off, else the readable fit again
       this._fitNext = !opt.all && tooBig(whole) ? 'all' : null;
       const fb = this._$.vp.querySelector('[data-act="fit"]');
       if (fb) fb.title = this._fitNext === 'all' ? T('zoom_out_to_show_everything') : opt.all ? T('back_to_a_readable_size') : T('fit_everything');
       if (opt.all) this._fitNext = 'readable';
-      const x = (x1 - x0) * k <= r.width - pad * 2 ? (r.width - (x1 - x0) * k) / 2 - x0 * k : pad - x0 * k;
+      const x = lw + ((x1 - x0) * k <= W - pad * 2 ? (W - (x1 - x0) * k) / 2 - x0 * k : pad - x0 * k);
       const y = (y1 - y0) * k <= r.height - pad * 2 ? (r.height - (y1 - y0) * k) / 2 - y0 * k : pad - y0 * k;
       this._view = { k, x, y };
       this._applyView();
@@ -1932,15 +1929,48 @@ export class FunctionsBoard extends HTMLElement {
       this._place(); this._render(); this._fit(); this._save();
       this._layoutStep(label, before, T('arrange'));
     }
-    // Auto-arrange, and which way the function flows
-    _arrangeMenu(btn) {
+    // Layout: frames and notes, auto-arrange and which way the function flows, what the arrows light up
+    _layoutMenu(btn) {
       const V = this._vert(), chk = (on) => (on ? 'mdi:check' : 'mdi:blank');
       this._menu(btn, [
-        { act: 'arr-go', icon: 'mdi:auto-fix', text: T('auto_arrange_now') },
+        { act: 'frame', icon: 'mdi:selection', text: T('frame'), title: T('draw_a_frame_to_group') },
+        { act: 'note', icon: 'mdi:note-plus-outline', text: T('note'), title: T('add_a_note') },
         { sep: true },
+        { act: 'arr-go', icon: 'mdi:auto-fix', text: T('auto_arrange_now'), title: T('auto_arrange_resets_positions_you') },
         { act: 'arr-dir', data: { dir: 'right' }, icon: chk(!V), text: T('flow_left_to_right'), title: T('flow_switch_t') },
         { act: 'arr-dir', data: { dir: 'down' }, icon: chk(V), text: T('flow_top_to_bottom'), title: T('flow_switch_t') },
-      ], T('arrange'));
+        { sep: true },
+        { act: 'hl', icon: 'mdi:vector-polyline', text: T('arrows') + '…', title: T('arrows_what_lights_up_around') },
+      ], T('layout_menu'));
+    }
+    // Add: something new in this function, something already in Home Assistant, a template, a recipe
+    _addMenu(btn) {
+      this._menu(btn, [
+        { act: 'new-automation', icon: 'mdi:robot-outline', text: T('automation'), title: T('new_automation_in_this_function') },
+        { act: 'new-script', icon: 'mdi:script-text-outline', text: T('script'), title: T('new_script_in_this_function') },
+        { act: 'new-helper', icon: 'mdi:tune-variant', text: T('helper') + '…', title: T('new_helper_in_this_function') },
+        { act: 'tw-open', icon: 'mdi:code-braces-box', text: T('add_tpl_helper'), title: T('tw_menu_t') },
+        { sep: true },
+        { act: 'add-existing', icon: 'mdi:link-variant-plus', text: T('add_existing'), title: T('bring_automations_scripts_helpers_or') },
+        { act: 'recipes', icon: 'mdi:chef-hat', text: T('add_recipe'), title: T('rcp_t') },
+      ], T('add_menu_h'));
+    }
+    // a menu item that opens a menu of its own opens it from the button its first menu came from
+    _menuAt(el, act) {
+      if (!el.closest('.menu')) return el;
+      return this._$.tools.querySelector(`[data-act="${act}"]`) || el;
+    }
+    // Organise only: what it means, and the way to Full manager (the integration's own options)
+    _modeModal() {
+      const m = this._$.modal;
+      m.hidden = false;
+      m.innerHTML = `<div class="dlg" role="dialog" aria-modal="true" aria-label="${esc(T('mode_organise'))}"><h3><ha-icon icon="mdi:shield-lock-outline"></ha-icon> ${T('mode_organise')}</h3><p>${T('mode_explain')}</p><p>${T('mode_how')}</p><div class="btns"><button data-act="modal-cancel">${T('close')}</button><button class="primary" data-act="mode-go">${T('mode_go')}</button></div></div>`;
+      const b = m.querySelector('[data-act="mode-go"]');
+      if (b) b.focus();
+    }
+    _goOptions() {
+      history.pushState(null, '', '/config/integrations/integration/functions_board');
+      window.dispatchEvent(new CustomEvent('location-changed', { detail: { replace: false } }));
     }
     // a new direction lays the whole function out again: boxes kept in place are let go too, since where they were
     // kept makes no sense turned a quarter turn. Undo puts the direction, the places and what was kept back
@@ -2172,7 +2202,6 @@ export class FunctionsBoard extends HTMLElement {
             this._renderList();
           },
           'newfn': () => { this._fnModal(null); },
-          'fn-edit': (el, { label, need }) => { if (need()) this._fnModal(label); },
           'fn-goto': (el) => { this._closeModal(); this._open(el.dataset.label); },
           'fn-restore': (el) => { this._restoreFn(el.dataset.label); },
           'hamenu': () => { this.dispatchEvent(new Event('hass-toggle-menu', { bubbles: true, composed: true })); },
@@ -2194,7 +2223,11 @@ export class FunctionsBoard extends HTMLElement {
         create: {
           'new-automation': (el, { need }) => { if (need()) this._create('automation'); },
           'new-script': (el, { need }) => { if (need()) this._create('script'); },
-          'new-helper': (el, { need }) => { if (need()) { if (this._menuEl && this._menuAnchor === el) this._closeMenu(); else this._helperMenu(el); } },
+          'new-helper': (el, { need }) => { if (need()) { const at = this._menuAt(el, 'add-menu'); if (this._menuEl && this._menuAnchor === at && at === el) this._closeMenu(); else this._helperMenu(at); } },
+          'add-menu': (el, { need }) => { if (need()) { if (this._menuEl && this._menuAnchor === el) this._closeMenu(); else this._addMenu(el); } },
+          'layout-menu': (el, { need }) => { if (need() && this._model) { if (this._menuEl && this._menuAnchor === el) this._closeMenu(); else this._layoutMenu(el); } },
+          'mode-info': () => { this._modeModal(); },
+          'mode-go': () => { this._closeModal(); this._goOptions(); },
           'mk-helper': (el, { need }) => { if (need()) this._create('helper', el.dataset.domain, el.dataset.name); },
           'mk-scene': (el, { need }) => { if (need()) this._create('scene'); },
           'mk-more': () => { this._helperMoreMenu(); },
@@ -2202,7 +2235,7 @@ export class FunctionsBoard extends HTMLElement {
         },
         // the builders & 12-Recipes Gallery (0.11.3 / 0.15.0)
         builders: {
-          'recipes': (el, { need }) => { if (need()) { if (this._menuEl && this._menuAnchor === el) this._closeMenu(); else this._bldMenu(el); } },
+          'recipes': (el, { need }) => { if (need()) { const at = this._menuAt(el, 'add-menu'); if (this._menuEl && this._menuAnchor === at && at === el) this._closeMenu(); else this._bldMenu(at); } },
           'rcp-gallery': (el, { need }) => { if (need() && !this._ver) this._rcpGallery(); },
           'rcp-cat': (el) => { if (this._bld && this._bld.mode === 'gallery') { this._bld.cat = el.dataset.cat; this._rcpGalleryShow(); } },
           'nb-new': (el, { need }) => { if (need() && !this._ver) this._bldNew(); },
@@ -2226,7 +2259,7 @@ export class FunctionsBoard extends HTMLElement {
           'tx-studio': () => { const tx = this._tx; if (tx && tx.key) this._twFromHelper({ key: tx.key, name: tx.name }); },
         },
         wizard: {
-          'tw-open': (el, { need }) => { if (need() && !this._ver) this._twOpen({ goal: el.dataset.kind || null }); },
+          'tw-open': (el) => { if (!this._ver) this._twOpen({ goal: el.dataset.kind || null }); },
           'tw-goal': (el) => { this._twGoal(el.dataset.goal); },
           'tw-goal-change': () => { if (this._tsw) { this._tsw.goalOpen = true; this._twDraw(); } },
           'tw-by': (el) => { this._twBy(el.dataset.by); },
@@ -2296,7 +2329,6 @@ export class FunctionsBoard extends HTMLElement {
           'frame': (el, { need }) => { if (need() && this._model) this._addFrame(); },
           'note': (el, { need }) => { if (need() && this._model) this._addNote(); },
           // undoable, so no second click to confirm it
-          'arrange': (el) => { if (this._model) this._arrangeMenu(el); },
           'arr-go': () => { this._closeMenu(); if (this._model) this._arrange(); },
           'arr-dir': (el) => { this._closeMenu(); if (this._model) this._setDir(el.dataset.dir); },
           'pause': (el) => { this._pause(el); },
@@ -2315,7 +2347,7 @@ export class FunctionsBoard extends HTMLElement {
           'remove': (el, { a }) => { this._nodeAction(a, el); },
           'add': (el, { a }) => { this._nodeAction(a, el); },
           'delete': (el, { a }) => { this._nodeAction(a, el); },
-          'hl': (el) => { if (this._menuEl && this._menuAnchor === el) this._closeMenu(); else this._hlMenu(el); },
+          'hl': (el) => { const at = this._menuAt(el, 'layout-menu'); if (this._menuEl && this._menuAnchor === at && at === el) this._closeMenu(); else this._hlMenu(at); },
           'hl-mode': (el) => { this._setHl({ mode: el.dataset.mode }); },
           'hl-depth': (el) => { this._setHl({ depth: +el.dataset.depth, mode: ['chain', 'off'].includes((this._data.ui.hl || {}).mode || 'chain') ? 'both' : this._data.ui.hl.mode }); },
           'hl-flt': (el) => { if (this._model) { const f = this._flt(this._model.label), k = el.dataset.key; this._setFlt(this._model.label, k, !f[k]); if (k === 'suggest') this._open(this._model.label, true); else { this._place(); this._render(); } this._renderLegend(); this._refreshHl(); } },
