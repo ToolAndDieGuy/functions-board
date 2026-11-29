@@ -1,54 +1,65 @@
 # Changelog
 
-## Unreleased
+## 0.16.2 (2026-11-29)
+
+A careful look through everything 0.14 to 0.16 added, with what it found fixed, and Repairs for what's gone.
+
+**New**
+
+- **Repairs for what's gone.** A function whose automations or scripts use an entity, device, area, floor or label
+  Home Assistant no longer has gets a Repair (Settings → Repairs) saying what and where, even with no board open.
+  It's worked out from what Home Assistant itself says each one uses, leaves out automations that are turned off
+  (they may be off on purpose) and what you've dismissed on the board, and goes away once nothing is missing.
+- **The motion light turns off only what it turned on.** A light that was already on when someone came in, or that
+  someone turned on by hand while it waited, stays on. With several sensors it waits until every one is clear, and
+  motion while it waits starts the time over. Motion lights made with an earlier version still open in the recipe:
+  save one there to get this.
+- **Where used** also lists the automations and scripts that reach the item through its area, floor, label or device
+  (an automation closing every cover in the garage, say), and says through what.
+
+**Changed**
 
 - **Share as YAML package** has moved into **Diagnostics** (About → Diagnostics…): tick *As Home Assistant YAML
   instead* for the open function's automations, scripts and helpers in one file, anonymised or with real names as
-  for any diagnostics file. It now includes the helpers set up in YAML that the automations use (0.16.0 left them out)
-  and keeps icons as they are, in the YAML and the JSON file alike. The function menu's Share item is gone: for
-  sharing automations to use in another home, Home Assistant's blueprints are the way.
-- **The left-open recipe** runs its "once it's closed" step when you've set it to remind again (it never ran then),
-  and the **motion light** waits until every one of its sensors is clear before it turns off.
-- The automation recipes ask what fits: the states of what you picked, motion sensors for motion and light sensors
-  for light.
-- **Compare** reads from the saved version to now ("What changed since …"): it had the two the wrong way round.
-- **Quiet automations** leave out ones made since the window began, so a new automation isn't "never run".
+  for any diagnostics file. It now includes the helpers set up in YAML that the automations use, and keeps icons as
+  they are. The function menu's Share item is gone: for sharing automations to use in another home, Home Assistant's
+  blueprints are the way.
+- **The automation recipes ask what fits:** the states of what you picked, motion sensors for motion and light
+  sensors for light.
 - **Where used** no longer says something is safe to change or remove when nothing uses it: it says what it looked
   through (automations, scripts, helpers, groups, scenes and Node-RED flows; not dashboards or other integrations).
-- Words: the version, Compare and Where used dialogs say what they mean in plain words.
-- **Where used** also lists the automations and scripts that reach the item through its area, floor, label or device
-  (an automation closing every cover in the garage, say), and says through what. It only listed those that name it.
-- **The sandbox's time patterns** run through the hour the clocks repeat when they go back, as Home Assistant does: an
-  every-15-minutes automation skipped that hour. (Going forward was already right.)
-- **The sandbox reads MQTT covers and switches as Home Assistant does:** a position is worked out the same way (127 of
-  255 is 49 %, not 50 %), and a switch whose `state_on` or `state_off` is empty falls back to its payload.
+- The version, Compare and Where used dialogs say what they mean in plain words.
+
+**Fixed**
+
+- **The left-open recipe** runs its "once it's closed" step when you've set it to remind again (it never ran then).
+- **Compare** reads from the saved version to now ("What changed since …"): it had the two the wrong way round. It
+  writes a sun trigger's offset as a time ("-30 min"), not "[object Object]".
+- **Quiet automations** leave out ones made since the window began, so a new automation isn't "never run".
+- **Deleting a function** keeps a piece that something outside it reaches through an area, floor, label or device,
+  as it already did for one that names it.
+- **Making a version active** with *Delete from Home Assistant* on a script or helper set up in YAML leaves it as it
+  is and says so (Home Assistant can't delete those), as it already did for automations.
+- **Two versions saved at the same moment** both keep what they saved.
+- **Going to another function** right after an Undo (or anything else that changed a box's problems) no longer
+  jumps back to the first one a moment later, where its menu would act on the wrong function.
+- **After an update, before the restart**, an open board or one opened again keeps loading the files it started
+  with, never some old and some new ones.
+- **Anonymised diagnostics** keep Home Assistant's own words: with an entity named "Temperature" or "Motion", an
+  `attribute: temperature` or a device trigger's `type: motion` was replaced too.
+- **A Z-Wave device that Home Assistant splits into a group of endpoints** (a meter's clamp, say) lists its values on
+  the sandbox's Z-Wave row. It listed none.
+- **The sandbox** now matches Home Assistant in more places, each checked against Home Assistant's own code:
+  - Time patterns run through the hour the clocks repeat when they go back (an every-15-minutes automation skipped
+    that hour).
+  - MQTT covers work out a position the same way (127 of 255 is 49 %, not 50 %), and a switch whose `state_on` or
+    `state_off` is empty falls back to its payload.
+  - A number set outside its range is refused (it set the nearest end instead): the run stops there unless the
+    action has *continue on error*.
 - **Closing the sandbox while it's still starting** no longer leaves the board marked as the sandbox, and opening it
   again then opens the new one.
 - **Trying a recipe in the sandbox** under a name an automation already has runs it beside that automation instead
   of in its place. Saving one finds what it made by its ID, never by its name.
-- **The motion light turns off only what it turned on.** A light that was already on when someone came in, or that
-  someone turned on by hand while it waited, stays on. Motion while it waits starts the time over. Motion lights made
-  with an earlier version still open in the recipe; save one there to get this.
-- **Deleting a function** keeps a piece that something outside it reaches through an area, floor, label or device
-  (an automation turning off the whole garage, say), as it already did for one that names it.
-- **The sandbox refuses a number set outside its range**, as Home Assistant does (it set the nearest end instead):
-  the run stops there unless the action has *continue on error*.
-- **Repairs for what's gone:** a function whose automations or scripts use an entity, device, area, floor or label
-  Home Assistant no longer has gets a Repair (Settings → Repairs) saying what and where, even with no board open.
-  It's worked out from what Home Assistant itself says each one uses, leaves out automations that are turned off and
-  what you've dismissed on the board, and goes away once nothing is missing.
-- **After an update, before the restart**, an open board or one opened again keeps loading the files it started
-  with, never some old and some new ones.
-- **Making a version active** with *Delete from Home Assistant* on a script or helper set up in YAML leaves it as it
-  is and says so (Home Assistant can't delete those), as it already did for automations.
-- **Two versions saved at the same moment** both keep what they saved.
-- **A Z-Wave device that Home Assistant splits into a group of endpoints** (a meter's clamp, say) lists its values on
-  the sandbox's Z-Wave row. It listed none.
-- **Anonymised diagnostics** keep Home Assistant's own words: with an entity named "Temperature" or "Motion", an
-  `attribute: temperature` or a device trigger's `type: motion` was replaced too.
-- **Going to another function** right after an Undo (or anything else that changed a box's problems) no longer
-  jumps back to the first one a moment later, where its menu would act on the wrong function.
-- **Compare** writes a sun trigger's offset as a time ("-30 min"), not "[object Object]".
 
 ## 0.16.1 (2026-11-27)
 
