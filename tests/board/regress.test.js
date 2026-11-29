@@ -2387,10 +2387,13 @@ test('0.13.2 audit fixes: durations, drawer back/focus, check steps, s_missing, 
   // 0.16.2: deleting needs a way back: without a version of what's there now it's refused, saying why
   await fbq(page, '.modal input[name="vbackup"]').uncheck();
   await fbq(page, '.modal [data-act="ver-restore-go"]').click();
-  await until(async () => /can only be undone/.test(await fbq(page, '.modal .aval').innerText()) || null, 5000);
-  check('0.16.2 version restore: deleting without saving what\'s there now first is refused, saying why', (await stOf0(page, A_DEL)) === 'on' && /tick the box to save one first/.test(await fbq(page, '.modal .aval').innerText()));
-  await fbq(page, '.modal input[name="vbackup"]').check();
-  await fbq(page, '.modal [data-act="ver-restore-go"]').click();
+  await until(async () => /can only be undone/.test(await el(page, (b) => (b._$.modal.querySelector('.aval') || {}).textContent || '')) || null, 5000).catch(() => null);
+  check('0.16.2 version restore: deleting without saving what\'s there now first is refused, saying why', (await stOf0(page, A_DEL)) === 'on' && /tick the box to save one first/.test(await el(page, (b) => (b._$.modal.querySelector('.aval') || {}).textContent || '')));
+  // (with the guard broken the first Go went ahead: there's no dialog left to go on with)
+  if (await fbq(page, '.modal .vrdlg').count()) {
+    await fbq(page, '.modal input[name="vbackup"]').check({ timeout: 5000 });
+    await fbq(page, '.modal [data-act="ver-restore-go"]').click({ timeout: 5000 });
+  }
   await until(() => el(page, (b) => b._$.modal.hidden || null), 20000);
   await fake.idle(500);
   const stOf = (id) => page.evaluate((k) => { const s = document.querySelector('home-assistant').hass.states[k]; return s ? s.state : null; }, id);

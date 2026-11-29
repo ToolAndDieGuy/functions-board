@@ -26,7 +26,7 @@ check('0.16.2 diagnostics YAML: the top says what it is and that it\'s for readi
 check('0.16.2 diagnostics YAML: what it uses but doesn\'t make (cover.door) isn\'t written as its own', !/^cover:/m.test(y));
 check('0.16.2 diagnostics YAML: a helper\'s state gives only its settings', JSON.stringify(helperFromState('timer', { attributes: { friendly_name: 'T', duration: '0:05:00', remaining: '0:01:00', restore: true } })) === '{"name":"T","duration":"0:05:00","restore":true}');
 // what PyYAML (Home Assistant's loader) reads as a number, a yes or no, a date or a time of day is quoted
-const typed = ['07:00:00', '7:30', '12:00', '0:15:00', 'yes', 'On', 'n', '1e3', '0x1F', '017', '1_000', '.5', '+1', '2026-11-28', '~', 'null', 'a:'];
+const typed = ['07:00:00', '7:30', '12:00', '0:15:00', 'yes', 'On', '1e3', '0x1F', '017', '1_000', '.5', '+1', '2026-11-28', '~', 'null', 'a:'];
 const plain = typed.filter((t) => !/^"/.test(yScalar(t)));
 check('0.16.2 YAML: text Home Assistant would read as something else is quoted', plain.length === 0, plain);
 check('0.16.2 YAML: ordinary text stays plain', ['open', 'mdi:garage', 'light.kitchen', 'Left open'].every((t) => yScalar(t) === t), ['open', 'mdi:garage'].map(yScalar));

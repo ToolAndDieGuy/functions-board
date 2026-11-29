@@ -855,8 +855,9 @@ export function srcKey(src) {
   return m ? m[1] : null;
 }
 /* ---------- the arrow editor (7.5): YAML previews, and finding and removing what an arrow stands for ---------- */
-// a text that YAML would read as something else (a number, a yes or no, a date, a time of day, nothing) is quoted
-const Y_TYPED = /^(?:y|n|yes|no|true|false|on|off|null|~|[-+]?(?:\d[\d_]*)?(?:\.[\d_]*)?(?:e[-+]?\d+)?|[-+]?0x[\da-f_]+|[-+]?0o?[0-7_]+|[-+]?\.inf|\.nan|[-+]?\d[\d_]*(?::[0-5]?\d)+(?:\.[\d_]*)?|\d{4}-\d\d?-\d\d?(?:[t ].*)?)$/i;
+// a text that YAML (PyYAML, as Home Assistant reads it) would read as something else (a number, a yes or no, a date,
+// a time of day, nothing) is quoted; y and n stay plain, as PyYAML reads them as text
+const Y_TYPED = /^(?:yes|no|true|false|on|off|null|~|[-+]?(?:\d[\d_]*)?(?:\.[\d_]*)?(?:e[-+]?\d+)?|[-+]?0x[\da-f_]+|[-+]?0o?[0-7_]+|[-+]?\.inf|\.nan|[-+]?\d[\d_]*(?::[0-5]?\d)+(?:\.[\d_]*)?|\d{4}-\d\d?-\d\d?(?:[t ].*)?)$/i;
 export function yScalar(v) {
   if (v === null || v === undefined) return 'null';
   if (typeof v === 'number' || typeof v === 'boolean') return String(v);
