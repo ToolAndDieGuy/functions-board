@@ -28,5 +28,7 @@
   "trap_unknown": "{{ states('sensor.a') | flot(0) }}",
   "trap_immutable": "{% set ns = namespace(c=0) %}{% for s in states.light %}{% do ns.update(c=ns.c + 1) %}{% endfor %}{{ ns.c }}",
   "trap_limited": "{{ states('sensor.a') }}",
-  "trap_no_entity": "{{ states('sensor.nope') }}"
+  "trap_no_entity": "{{ states('sensor.nope') }}",
+  "home_filter_status": "{{ states('counter.filter_countdown') }} days{{ ' (due)' if is_state('input_boolean.filter_due', 'on') else '' }}",
+  "fixed_not_a_list": "{{ states.light | selectattr('state', 'eq', 'on') | list | count }}"
 }

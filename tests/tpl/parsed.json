@@ -620,6 +620,270 @@
    "t": "Template"
   }
  },
+ "fixed_not_a_list": {
+  "ok": true,
+  "source": "{{ states.light | selectattr('state', 'eq', 'on') | list | count }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    67,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "args": [],
+       "dyn_args": null,
+       "dyn_kwargs": null,
+       "kwargs": [],
+       "l": 1,
+       "name": "count",
+       "node": {
+        "args": [],
+        "dyn_args": null,
+        "dyn_kwargs": null,
+        "kwargs": [],
+        "l": 1,
+        "name": "list",
+        "node": {
+         "args": [
+          {
+           "l": 1,
+           "s": [
+            29,
+            36
+           ],
+           "t": "Const",
+           "value": "state"
+          },
+          {
+           "l": 1,
+           "s": [
+            38,
+            42
+           ],
+           "t": "Const",
+           "value": "eq"
+          },
+          {
+           "l": 1,
+           "s": [
+            44,
+            48
+           ],
+           "t": "Const",
+           "value": "on"
+          }
+         ],
+         "dyn_args": null,
+         "dyn_kwargs": null,
+         "kwargs": [],
+         "l": 1,
+         "name": "selectattr",
+         "node": {
+          "attr": "light",
+          "ctx": "load",
+          "l": 1,
+          "node": {
+           "ctx": "load",
+           "l": 1,
+           "name": "states",
+           "s": [
+            3,
+            9
+           ],
+           "t": "Name"
+          },
+          "s": [
+           3,
+           15
+          ],
+          "t": "Getattr"
+         },
+         "s": [
+          3,
+          49
+         ],
+         "t": "Filter"
+        },
+        "s": [
+         3,
+         56
+        ],
+        "t": "Filter"
+       },
+       "s": [
+        3,
+        64
+       ],
+       "t": "Filter"
+      }
+     ],
+     "s": [
+      3,
+      64
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    67
+   ],
+   "t": "Template"
+  }
+ },
+ "home_filter_status": {
+  "ok": true,
+  "source": "{{ states('counter.filter_countdown') }} days{{ ' (due)' if is_state('input_boolean.filter_due', 'on') else '' }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    40,
+    "out"
+   ],
+   [
+    45,
+    113,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "args": [
+        {
+         "l": 1,
+         "s": [
+          10,
+          36
+         ],
+         "t": "Const",
+         "value": "counter.filter_countdown"
+        }
+       ],
+       "dyn_args": null,
+       "dyn_kwargs": null,
+       "kwargs": [],
+       "l": 1,
+       "node": {
+        "ctx": "load",
+        "l": 1,
+        "name": "states",
+        "s": [
+         3,
+         9
+        ],
+        "t": "Name"
+       },
+       "s": [
+        3,
+        37
+       ],
+       "t": "Call"
+      },
+      {
+       "data": " days",
+       "l": 1,
+       "s": [
+        40,
+        45
+       ],
+       "t": "TemplateData"
+      },
+      {
+       "expr1": {
+        "l": 1,
+        "s": [
+         48,
+         56
+        ],
+        "t": "Const",
+        "value": " (due)"
+       },
+       "expr2": {
+        "l": 1,
+        "s": [
+         108,
+         110
+        ],
+        "t": "Const",
+        "value": ""
+       },
+       "l": 1,
+       "s": [
+        48,
+        110
+       ],
+       "t": "CondExpr",
+       "test": {
+        "args": [
+         {
+          "l": 1,
+          "s": [
+           69,
+           95
+          ],
+          "t": "Const",
+          "value": "input_boolean.filter_due"
+         },
+         {
+          "l": 1,
+          "s": [
+           97,
+           101
+          ],
+          "t": "Const",
+          "value": "on"
+         }
+        ],
+        "dyn_args": null,
+        "dyn_kwargs": null,
+        "kwargs": [],
+        "l": 1,
+        "node": {
+         "ctx": "load",
+         "l": 1,
+         "name": "is_state",
+         "s": [
+          60,
+          68
+         ],
+         "t": "Name"
+        },
+        "s": [
+         60,
+         102
+        ],
+        "t": "Call"
+       }
+      }
+     ],
+     "s": [
+      3,
+      110
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    113
+   ],
+   "t": "Template"
+  }
+ },
  "if_elif": {
   "ok": true,
   "source": "{% if is_state('binary_sensor.door', 'on') %}open{% elif states('sensor.t') | float(0) > 25 %}warm{% else %}fine{% endif %}",

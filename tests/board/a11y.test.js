@@ -106,6 +106,11 @@ test('a11y', async ({ browser }) => {
       await audit(page, 'recipe ' + k, found);
       await fbq(page, '.modal [data-act="modal-cancel"]').click();
     }
+    // 0.17.0: Template Studio's explainer, with steps and traps (one with a fix)
+    await el(page, (b, t) => b._txOpen({ template: t }), require('../tpl/corpus.json').trap_not_a_list);
+    await fbq(page, '.modal .txdlg .txtrap').first().waitFor({ timeout: 8000 });
+    await audit(page, 'explain a template', found);
+    await fbq(page, '.modal [data-act="modal-cancel"]').click();
     await fbq(page, '[data-act="about"]').first().click(); await page.waitForTimeout(500);
     await audit(page, 'about', found);
     await fbq(page, '.modal [data-act="diag"]').click(); await page.waitForTimeout(800);

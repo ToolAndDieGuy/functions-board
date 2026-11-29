@@ -694,6 +694,32 @@ button:focus-visible,.chip:focus-visible,.mi:focus-visible{outline:2px solid var
 .board.compact .legend{max-width:240px}
 .board.firstrun .legend,.board.firstrun .zoom{display:none}
 /* v0.15.0: Template Studio & 12-Recipes Gallery */
+.dlg.txdlg{width:min(1120px,96vw);max-height:92vh;display:flex;flex-direction:column;gap:10px}
+.txdlg .txhead h3{margin:0 0 2px}
+.txdlg .txsrc{display:flex;gap:6px;flex-wrap:wrap}
+.txdlg .txgrid{display:grid;grid-template-columns:minmax(300px,1fr) minmax(360px,1.3fr);gap:12px;overflow:auto;min-height:0;flex:1}
+@media (max-width:860px){.txdlg .txgrid{grid-template-columns:1fr}}
+.txdlg .txleft,.txdlg .txright{display:flex;flex-direction:column;gap:8px;min-width:0}
+.txdlg .txlab,.txdlg .txk{font-size:12.5px;font-weight:600}
+.txdlg .txed{width:100%;box-sizing:border-box;font-family:var(--ha-font-family-code,monospace);font-size:12.5px;line-height:1.45;padding:8px;border:1px solid var(--divider-color);border-radius:8px;background:var(--card-background-color);color:var(--primary-text-color);resize:vertical}
+.txdlg .txnote{font-size:11.5px;color:var(--secondary-text-color)}
+.txdlg .txsum{font-size:14px;font-weight:600;line-height:1.4}
+.txdlg .txnow code,.txdlg .txcode{font-family:var(--ha-font-family-code,monospace);font-size:12px;word-break:break-word}
+.txdlg .txupd ul{margin:2px 0 0;padding-left:18px;font-size:12.5px}
+.txdlg .txsteps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.txdlg .txstep{display:flex;gap:8px;align-items:flex-start;margin-left:calc(var(--d,0) * 16px);padding:6px 8px;border:1px solid var(--divider-color);border-radius:8px;background:var(--card-background-color)}
+.txdlg .txmark{flex:none;min-width:18px;text-align:center;font-size:11px;font-weight:600;border-radius:99px;padding:1px 5px;background:var(--secondary-background-color);color:var(--primary-text-color)}
+.txdlg .txbody{display:flex;flex-direction:column;gap:3px;min-width:0}
+.txdlg .txtext{font-size:13px;line-height:1.4}
+.txdlg .txcode{color:var(--secondary-text-color)}
+.txdlg .txval{font-family:var(--ha-font-family-code,monospace);font-size:12px;font-weight:600;word-break:break-word}
+.txdlg .txbadv,.txdlg .txerr{color:var(--fb-red-ink)}
+.txdlg .txtraps{display:flex;flex-direction:column;gap:6px}
+.txdlg .txtrap{display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;padding:7px 9px;border-radius:8px;font-size:12.5px;line-height:1.4;border:1px solid var(--divider-color)}
+.txdlg .txtrap.error .txsev{color:var(--fb-red-ink)}
+.txdlg .txtrap.warn .txsev{color:var(--fb-amber-ink)}
+.txdlg .txtrap.note .txsev{color:var(--fb-blue-ink)}
+.txdlg .txsev{font-weight:700}
 .dlg.tsdlg{width:min(1120px,96vw);max-height:92vh;display:flex;flex-direction:column;gap:10px}
 .tsdlg .tshead{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-bottom:8px;border-bottom:1px solid var(--divider-color)}
 .tsdlg .tstitle{display:flex;align-items:flex-start;gap:10px;min-width:0;flex:1}

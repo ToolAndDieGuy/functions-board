@@ -7,6 +7,10 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { TPL_CATALOG, TPL_HA_VERSION } = require('../lib/board-lib');
+const TPL_CORPUS = require('../tpl/corpus.json');
+const TPL_PARSE = require('../tpl/parsed.json');
+const TPL_PARSED = new Map(Object.entries(TPL_CORPUS).map(([k, t]) => [t, TPL_PARSE[k]]));
 
 const FRONTEND_DIR = path.join(__dirname, '..', '..', 'custom_components', 'functions_board', 'frontend');
 const BOARD = path.join(FRONTEND_DIR, 'functions-board.js');
@@ -340,6 +344,18 @@ class FakeHA {
       }
       case 'functions_board/sources': this._admin(); return { sources: Object.fromEntries((m.entity_ids || []).filter((k) => this.sources[k]).map((k) => [k, clone(this.sources[k])])) };
       case 'functions_board/zwave_values': this._admin(); return clone(this.zwave[m.device_id] || null);
+      // Template Studio (0.17.0): Home Assistant's own parse of a template, as tests/tpl/make_parsed.py recorded it for
+      // the corpus (tests/tpl/corpus.json); what this Home Assistant's templates have, from the catalogue made from it
+      case 'functions_board/template_parse': {
+        this._admin();
+        const got = TPL_PARSED.get(m.template);
+        return got ? clone(got) : this._unknown('functions_board/template_parse of a template not in tests/tpl/corpus.json: ' + String(m.template).slice(0, 60));
+      }
+      case 'functions_board/template_env': {
+        this._admin();
+        const kind = (k) => Object.fromEntries(Object.entries(TPL_CATALOG[k]).map(([n, e]) => [n, { limited: e.limited }]));
+        return { version: this.ha && this.ha.version ? this.ha.version : TPL_HA_VERSION, globals: kind('globals'), filters: kind('filters'), tests: kind('tests') };
+      }
       case 'functions_board/nodered': this._admin(); return { kept: clone(this.nodered) };
       case 'functions_board/nodered_keep': this._admin(); this.nodered = { at: this._now(), slug: m.slug, groups: clone(m.groups) }; await this.notifyStore({ what: 'nodered', client: m.client || '' }); return null;
       case 'functions_board/checks': this._admin(); return { checks: m.label != null ? clone(this.checks[m.label] || []) : clone(this.checks) };

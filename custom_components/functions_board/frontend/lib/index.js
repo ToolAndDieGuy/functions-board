@@ -15,5 +15,6 @@ export * from './tpl/words.js';
 export * from './tpl/explain.js';
 export * from './tpl/probe.js';
 export * from './tpl/lint.js';
+export * from './tpl/fields.js';
 import { setLang } from './i18n.js';
 setLang('en');

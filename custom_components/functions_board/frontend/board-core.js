@@ -50,7 +50,7 @@ export class FunctionsBoard extends HTMLElement {
       // developer tools (Phase 9): simulated states, trigger watches, check results, monitors, the debugger
       this._sim = new Map(); this._simAt = new Map(); this._tw = new Map(); this._cond = new Map(); this._liveE = new Map();
       this._monSubs = new Map(); this._monData = new Map(); this._monCount = new Map();
-      this._testLog = []; this._testOk = false; this._bld = null; this._stu = null; this._dbg = null; this._dbgSeq = 0; this._lit = null;
+      this._testLog = []; this._testOk = false; this._bld = null; this._stu = null; this._tx = null; this._dbg = null; this._dbgSeq = 0; this._lit = null;
     }
     // the user picked another language (4.9): stop what runs, save what is pending, and build the page again
     // as on a fresh visit. What Home Assistant set and Undo's steps stay; everything else starts over.
@@ -2217,9 +2217,15 @@ export class FunctionsBoard extends HTMLElement {
           'ar-ha': () => { this._arHA(); },
         },
         // Template Studio (0.15.0)
+        explain: {
+          'tx-open': () => { this._txOpen({}); },
+          'tx-src': (el) => { this._txPick(+el.dataset.i); },
+          'tx-fix': (el) => { this._txFix(+el.dataset.i); },
+          'tx-copy': () => { this._txCopy(); },
+        },
         studio: {
           'ts-open': (el, { need }) => { if (need() && !this._ver) this._tsOpen({ mode: 'wizard' }); },
-          'ts-inspect': () => { if (this._sel) this._tsInspect(this._sel); },
+          'ts-inspect': () => { if (this._sel) this._txFromBox(this._sel); },
           'ts-mode': (el) => { this._tsSetMode(el.dataset.mode); },
           'ts-goal': (el) => { this._tsPickGoal(el.dataset.goal); },
           'ts-pick-recipe': (el) => {
@@ -2534,7 +2540,7 @@ export class FunctionsBoard extends HTMLElement {
     // typed into: the same, for what each part reads as it's typed
     _onInput(e) {
       const t = e.target;
-      if (this._stuInput(t) || this._bldInput(t) || this._testChange(t) || this._arwInput(t) || this._mgrInput(t) || this._findInput(t) || this._fnInput(t) || this._noteInput(t)) return;
+      if (this._stuInput(t) || this._txInput(t) || this._bldInput(t) || this._testChange(t) || this._arwInput(t) || this._mgrInput(t) || this._findInput(t) || this._fnInput(t) || this._noteInput(t)) return;
     }
     // the Arrows menu's and the Key's switches (core: what the board shows)
     _togChange(t) {

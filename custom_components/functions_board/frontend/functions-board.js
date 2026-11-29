@@ -24,6 +24,7 @@ import { arrowsPart } from './ui/arrows.js';
 import { sandboxPart } from './ui/sandbox.js';
 import { buildersPart } from './ui/builders.js';
 import { studioPart } from './ui/studio.js';
+import { explainPart } from './ui/explain.js';
 import { versionsPart } from './ui/versions.js';
 import { noderedPart } from './ui/nodered.js';
 import { diagnosticsPart } from './ui/diagnostics.js';
@@ -46,6 +47,7 @@ if (loaded && !loaded.__fbLoader) {
     ['sandbox', sandboxPart],
     ['builders', buildersPart],
     ['studio', studioPart],
+    ['explain', explainPart],
     ['versions', versionsPart],
     ['nodered', noderedPart],
     ['diagnostics', diagnosticsPart],

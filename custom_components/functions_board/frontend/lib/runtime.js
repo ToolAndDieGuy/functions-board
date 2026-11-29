@@ -355,6 +355,7 @@ export const PARTS = {
   sandbox: { owns: [], table: 'sandbox' },
   builders: { owns: ['_bld'], table: 'builders' },
   studio: { owns: ['_stu'], table: 'studio' },
+  explain: { owns: ['_tx'], table: 'explain' },
   versions: { owns: ['_verPending', '_verUrlDone', '_verSnaps', '_verDelPlan', '_verCmp'], table: 'versions' },
   nodered: { owns: ['_nrCache', '_nrWait'] },
   diagnostics: { owns: [] },

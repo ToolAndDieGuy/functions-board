@@ -2808,3 +2808,46 @@ test('0.16.2 a rebuild asked for just before the person goes to another function
   check('0.16.2 rebuilds and moving on: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
+
+// ---- 0.17.0 Template Studio: any template explained, as Home Assistant's own Jinja reads it (the fake answers its
+// parses as Home Assistant made them for tests/tpl/corpus.json; it renders no template, so the values here are
+// the real Home Assistant's to show: tests/e2e)
+test('0.17.0 Explain a template: pasted or from a box, step by step as Home Assistant reads it, with its traps and their fixes', async ({ browser, fake }) => {
+  const C = require('../tpl/corpus.json');
+  const { ctx, page } = await imported(browser);
+  const lid = await openFn(page, /garage/i);
+  await el(page, (b) => b._txOpen({}));
+  await fbq(page, '.modal .txdlg').waitFor({ timeout: 5000 });
+  check('0.17.0 Explain: opened empty, it asks for a template (and reads nothing yet)', /Paste a template/.test(await fbq(page, '.modal .txright').innerText()));
+  await fbq(page, '.modal textarea[name="txtpl"]').fill(C.count_on);
+  await until(() => el(page, (b) => (b._tx && b._tx.ex && b._tx.ex.ok) || null), 8000);
+  const view = await el(page, (b) => ({ sum: (b._$.modal.querySelector('.txsum') || {}).textContent, steps: [...b._$.modal.querySelectorAll('.txstep .txtext')].map((x) => x.textContent), marks: b._$.modal.querySelectorAll('.txstep .txmark').length }));
+  check('0.17.0 Explain: pasted, it says what the template gives, and every step in Home Assistant\'s reading of it',
+    view.sum === 'Writes text made of 4 parts.' && view.steps.includes('then keeping each one that has the state “on”') && view.steps.includes('Writes n (set above)') && view.marks >= 6, view);
+  // a trap, and its fix: the template changes where the trap is, and it's read again
+  await fbq(page, '.modal textarea[name="txtpl"]').fill(C.trap_not_a_list);
+  await until(() => el(page, (b) => (b._tx && b._tx.traps.some((t) => t.id === 'not_a_list')) || null), 8000);
+  const trap = await fbq(page, '.modal .txtrap.error').first().innerText();
+  await fbq(page, '.modal .txtrap.error [data-act="tx-fix"]').first().click();
+  const fixed = await fbq(page, '.modal textarea[name="txtpl"]').inputValue();
+  await until(() => el(page, (b, f) => (b._tx && b._tx.parsed && b._tx.parsed.source === f) || null, fixed), 8000);
+  const after = await el(page, (b) => b._tx.traps.map((t) => t.id));
+  check('0.17.0 Explain: a trap says what happens, and its fix changes only that part of the template',
+    /needs a list/.test(trap) && fixed === C.fixed_not_a_list && !after.includes('not_a_list'), { trap, fixed, after });
+  // from a box: an automation's templates, one tab each, named by where they are
+  await addPiece(page, fake, 'automation.fb_tpl_auto', { alias: 'Template auto', triggers: [{ trigger: 'template', value_template: C.compare_chain }], conditions: [],
+    actions: [{ action: 'persistent_notification.create', data: { message: C.home_filter_status } }] }, [lid]);
+  await el(page, (b) => { b._store.changed('cfg:'); return b._reload(); });
+  await until(() => el(page, (b) => (b._model && b._model.nodes.has('automation.fb_tpl_auto')) || null), 8000);
+  await el(page, (b) => b._closeModal());
+  await el(page, (b) => b._txFromBox('automation.fb_tpl_auto'));
+  await fbq(page, '.modal .txdlg .txsrc').waitFor({ timeout: 8000 });
+  const tabs = await el(page, (b) => [...b._$.modal.querySelectorAll('.txsrc [data-act="tx-src"]')].map((x) => x.textContent));
+  check('0.17.0 Explain on a box: each of an automation\'s templates is a tab, named by where it is', JSON.stringify(tabs) === JSON.stringify(['Trigger 1 › value_template', 'Action 1 › data › message']), tabs);
+  await fbq(page, '.modal [data-act="tx-src"][data-i="1"]').click();
+  await until(() => el(page, (b) => (b._tx && b._tx.idx === 1 && b._tx.ex && b._tx.ex.ok) || null), 8000);
+  const sum = await fbq(page, '.modal .txsum').innerText();
+  check('0.17.0 Explain on a box: the other tab explains that template', /Writes text made of/.test(sum), sum);
+  check('0.17.0 Explain: nothing asked that Home Assistant\'s parse of the corpus doesn\'t answer, and no errors', fake.unknown.length === 0 && page.logs.length === 0, { unknown: fake.unknown, logs: page.logs });
+  await ctx.close();
+});

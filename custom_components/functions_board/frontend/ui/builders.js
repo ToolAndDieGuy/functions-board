@@ -65,6 +65,7 @@ export const buildersPart = {
         { act: 'ar-new', data: { kind: 'auto_left_open' }, icon: 'mdi:door-open', text: T('ar_left_open'), title: T('ar_left_open_d') + fullHint },
         { act: 'ar-new', data: { kind: 'auto_motion_light' }, icon: 'mdi:motion-sensor', text: T('ar_motion_light'), title: T('ar_motion_light_d') + fullHint },
         { act: 'ts-open', icon: 'mdi:code-braces-box', text: T('ts_menu_btn'), title: T('ts_menu_t') },
+        { act: 'tx-open', icon: 'mdi:text-box-search-outline', text: T('tx_menu_btn'), title: T('tx_menu_t') },
         { sep: true },
         { act: 'rcp-gallery', icon: 'mdi:book-open-variant', text: T('rcp_gallery_btn'), title: T('rcp_gallery_t') },
       ], T('rcp_h'));
