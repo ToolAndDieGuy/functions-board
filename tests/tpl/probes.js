@@ -3,6 +3,7 @@ const lib = require('../lib/board-lib');
 const parsed = require('./parsed.json');
 const out = {};
 for (const [k, p] of Object.entries(parsed)) {
+  if (k.startsWith('trap_')) continue; // made to fail: tests/tpl/test_traps.py
   const ex = lib.tplExplain(p, {});
   out[k] = { source: p.source, probes: lib.tplProbes(p, ex.steps), alone: {} };
   out[k].probes.forEach((pr) => pr.ids.forEach((id) => { out[k].alone[id] = lib.tplProbeOne(p, pr, id); }));

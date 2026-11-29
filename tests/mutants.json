@@ -2933,5 +2933,69 @@
   "replace": "            if False:",
   "suite": "backend",
   "expect": "test_missing_refs_repair"
+ },
+ {
+  "name": "template parse: a filter or call starts at its own token, not where what it applies to starts",
+  "file": "custom_components/functions_board/tplparse.py",
+  "find": "            if a and left:\n                a = (min(a[0], left[0]), a[1])\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_tree_and_places_are_home_assistants"
+ },
+ {
+  "name": "template parse: a | f | g gives the inner filters no place",
+  "file": "custom_components/functions_board/tplparse.py",
+  "find": "        elif isinstance(n, nodes.Filter) and n.node is not None and id(n.node) in spans:",
+  "replace": "        elif False:",
+  "suite": "backend",
+  "expect": "test_tree_and_places_are_home_assistants"
+ },
+ {
+  "name": "template studio: a loop's insides are rendered on their own",
+  "file": "custom_components/functions_board/frontend/lib/tpl/explain.js",
+  "find": "const inner = Object.assign({}, cx, { top: false, local: true, locals, anchor: c.anchor });",
+  "replace": "const inner = Object.assign({}, cx, { top: false, local: false, locals, anchor: c.anchor });",
+  "suite": "tpl",
+  "expect": "inside a loop nothing is rendered"
+ },
+ {
+  "name": "template studio: values are taken from the start, before the names set ahead of them",
+  "file": "custom_components/functions_board/frontend/lib/tpl/probe.js",
+  "find": "    const a = s.anchor || 0;",
+  "replace": "    const a = 0;",
+  "suite": "tpl",
+  "expect": "values are taken after the statements before them"
+ },
+ {
+  "name": "template studio: the sum-in-brackets fix forgets the closing bracket",
+  "file": "custom_components/functions_board/frontend/lib/tpl/lint.js",
+  "find": "{ from: base.s[1], to: base.s[1], text: ')' }",
+  "replace": "{ from: base.s[1], to: base.s[1], text: '' }",
+  "suite": "tpl",
+  "expect": "a fix changes only its own text"
+ },
+ {
+  "name": "template studio: float with a default is still a trap",
+  "file": "custom_components/functions_board/frontend/lib/tpl/lint.js",
+  "find": "if (n.t === 'Filter' && (n.name === 'float' || n.name === 'int') && !(n.args || []).length &&",
+  "replace": "if (n.t === 'Filter' && (n.name === 'float' || n.name === 'int') &&",
+  "suite": "tpl",
+  "expect": "no trap where there is none"
+ },
+ {
+  "name": "template studio: a function in the catalogue without words",
+  "file": "custom_components/functions_board/frontend/lib/tpl/words.js",
+  "find": "    clamp: 'the number kept between a lowest and a highest value',\n",
+  "replace": "",
+  "suite": "tpl",
+  "expect": "every global, filter and test in the catalogue has words"
+ },
+ {
+  "name": "template studio: the no-default fix gives a filter with nothing in its brackets",
+  "file": "custom_components/functions_board/frontend/lib/tpl/lint.js",
+  "find": "        : [{ from: n.s[1], to: n.s[1], text: '(0)' }];",
+  "replace": "        : [{ from: n.s[1], to: n.s[1], text: '()' }];",
+  "suite": "tplha",
+  "expect": "test_each_trap_is_what_home_assistant_does"
  }
 ]

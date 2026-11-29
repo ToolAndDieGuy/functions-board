@@ -2758,6 +2758,1531 @@
    "t": "Template"
   }
  },
+ "trap_all_states": {
+  "ok": true,
+  "source": "{{ states | selectattr('state', 'eq', 'on') | list | count }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    61,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "args": [],
+       "dyn_args": null,
+       "dyn_kwargs": null,
+       "kwargs": [],
+       "l": 1,
+       "name": "count",
+       "node": {
+        "args": [],
+        "dyn_args": null,
+        "dyn_kwargs": null,
+        "kwargs": [],
+        "l": 1,
+        "name": "list",
+        "node": {
+         "args": [
+          {
+           "l": 1,
+           "s": [
+            23,
+            30
+           ],
+           "t": "Const",
+           "value": "state"
+          },
+          {
+           "l": 1,
+           "s": [
+            32,
+            36
+           ],
+           "t": "Const",
+           "value": "eq"
+          },
+          {
+           "l": 1,
+           "s": [
+            38,
+            42
+           ],
+           "t": "Const",
+           "value": "on"
+          }
+         ],
+         "dyn_args": null,
+         "dyn_kwargs": null,
+         "kwargs": [],
+         "l": 1,
+         "name": "selectattr",
+         "node": {
+          "ctx": "load",
+          "l": 1,
+          "name": "states",
+          "s": [
+           3,
+           9
+          ],
+          "t": "Name"
+         },
+         "s": [
+          3,
+          43
+         ],
+         "t": "Filter"
+        },
+        "s": [
+         3,
+         50
+        ],
+        "t": "Filter"
+       },
+       "s": [
+        3,
+        58
+       ],
+       "t": "Filter"
+      }
+     ],
+     "s": [
+      3,
+      58
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    61
+   ],
+   "t": "Template"
+  }
+ },
+ "trap_filter_binds": {
+  "ok": true,
+  "source": "{{ (states('sensor.a') | float(0) + states('sensor.b') | float(0)) / 2 | round(1) }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    84,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "l": 1,
+       "left": {
+        "l": 1,
+        "left": {
+         "args": [
+          {
+           "l": 1,
+           "s": [
+            31,
+            32
+           ],
+           "t": "Const",
+           "value": 0
+          }
+         ],
+         "dyn_args": null,
+         "dyn_kwargs": null,
+         "kwargs": [],
+         "l": 1,
+         "name": "float",
+         "node": {
+          "args": [
+           {
+            "l": 1,
+            "s": [
+             11,
+             21
+            ],
+            "t": "Const",
+            "value": "sensor.a"
+           }
+          ],
+          "dyn_args": null,
+          "dyn_kwargs": null,
+          "kwargs": [],
+          "l": 1,
+          "node": {
+           "ctx": "load",
+           "l": 1,
+           "name": "states",
+           "s": [
+            4,
+            10
+           ],
+           "t": "Name"
+          },
+          "s": [
+           4,
+           22
+          ],
+          "t": "Call"
+         },
+         "s": [
+          4,
+          33
+         ],
+         "t": "Filter"
+        },
+        "right": {
+         "args": [
+          {
+           "l": 1,
+           "s": [
+            63,
+            64
+           ],
+           "t": "Const",
+           "value": 0
+          }
+         ],
+         "dyn_args": null,
+         "dyn_kwargs": null,
+         "kwargs": [],
+         "l": 1,
+         "name": "float",
+         "node": {
+          "args": [
+           {
+            "l": 1,
+            "s": [
+             43,
+             53
+            ],
+            "t": "Const",
+            "value": "sensor.b"
+           }
+          ],
+          "dyn_args": null,
+          "dyn_kwargs": null,
+          "kwargs": [],
+          "l": 1,
+          "node": {
+           "ctx": "load",
+           "l": 1,
+           "name": "states",
+           "s": [
+            36,
+            42
+           ],
+           "t": "Name"
+          },
+          "s": [
+           36,
+           54
+          ],
+          "t": "Call"
+         },
+         "s": [
+          36,
+          65
+         ],
+         "t": "Filter"
+        },
+        "s": [
+         4,
+         65
+        ],
+        "t": "Add"
+       },
+       "right": {
+        "args": [
+         {
+          "l": 1,
+          "s": [
+           79,
+           80
+          ],
+          "t": "Const",
+          "value": 1
+         }
+        ],
+        "dyn_args": null,
+        "dyn_kwargs": null,
+        "kwargs": [],
+        "l": 1,
+        "name": "round",
+        "node": {
+         "l": 1,
+         "s": [
+          69,
+          70
+         ],
+         "t": "Const",
+         "value": 2
+        },
+        "s": [
+         69,
+         81
+        ],
+        "t": "Filter"
+       },
+       "s": [
+        3,
+        81
+       ],
+       "t": "Div"
+      }
+     ],
+     "s": [
+      3,
+      81
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    84
+   ],
+   "t": "Template"
+  }
+ },
+ "trap_immutable": {
+  "ok": true,
+  "source": "{% set ns = namespace(c=0) %}{% for s in states.light %}{% do ns.update(c=ns.c + 1) %}{% endfor %}{{ ns.c }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    29,
+    "stmt"
+   ],
+   [
+    29,
+    56,
+    "stmt"
+   ],
+   [
+    56,
+    86,
+    "stmt"
+   ],
+   [
+    86,
+    98,
+    "stmt"
+   ],
+   [
+    98,
+    108,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "node": {
+      "args": [],
+      "dyn_args": null,
+      "dyn_kwargs": null,
+      "kwargs": [
+       {
+        "key": "c",
+        "l": 1,
+        "t": "Keyword",
+        "value": {
+         "l": 1,
+         "s": [
+          24,
+          25
+         ],
+         "t": "Const",
+         "value": 0
+        }
+       }
+      ],
+      "l": 1,
+      "node": {
+       "ctx": "load",
+       "l": 1,
+       "name": "namespace",
+       "s": [
+        12,
+        21
+       ],
+       "t": "Name"
+      },
+      "s": [
+       12,
+       26
+      ],
+      "t": "Call"
+     },
+     "s": [
+      3,
+      26
+     ],
+     "t": "Assign",
+     "target": {
+      "ctx": "store",
+      "l": 1,
+      "name": "ns",
+      "s": [
+       7,
+       9
+      ],
+      "t": "Name"
+     }
+    },
+    {
+     "body": [
+      {
+       "l": 1,
+       "node": {
+        "args": [],
+        "dyn_args": null,
+        "dyn_kwargs": null,
+        "kwargs": [
+         {
+          "key": "c",
+          "l": 1,
+          "t": "Keyword",
+          "value": {
+           "l": 1,
+           "left": {
+            "attr": "c",
+            "ctx": "load",
+            "l": 1,
+            "node": {
+             "ctx": "load",
+             "l": 1,
+             "name": "ns",
+             "s": [
+              74,
+              76
+             ],
+             "t": "Name"
+            },
+            "s": [
+             74,
+             78
+            ],
+            "t": "Getattr"
+           },
+           "right": {
+            "l": 1,
+            "s": [
+             81,
+             82
+            ],
+            "t": "Const",
+            "value": 1
+           },
+           "s": [
+            74,
+            82
+           ],
+           "t": "Add"
+          }
+         }
+        ],
+        "l": 1,
+        "node": {
+         "attr": "update",
+         "ctx": "load",
+         "l": 1,
+         "node": {
+          "ctx": "load",
+          "l": 1,
+          "name": "ns",
+          "s": [
+           62,
+           64
+          ],
+          "t": "Name"
+         },
+         "s": [
+          62,
+          71
+         ],
+         "t": "Getattr"
+        },
+        "s": [
+         62,
+         83
+        ],
+        "t": "Call"
+       },
+       "s": [
+        59,
+        83
+       ],
+       "t": "ExprStmt"
+      }
+     ],
+     "else_": [],
+     "iter": {
+      "attr": "light",
+      "ctx": "load",
+      "l": 1,
+      "node": {
+       "ctx": "load",
+       "l": 1,
+       "name": "states",
+       "s": [
+        41,
+        47
+       ],
+       "t": "Name"
+      },
+      "s": [
+       41,
+       53
+      ],
+      "t": "Getattr"
+     },
+     "l": 1,
+     "recursive": false,
+     "s": [
+      32,
+      95
+     ],
+     "t": "For",
+     "target": {
+      "ctx": "store",
+      "l": 1,
+      "name": "s",
+      "s": [
+       36,
+       37
+      ],
+      "t": "Name"
+     },
+     "test": null
+    },
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "attr": "c",
+       "ctx": "load",
+       "l": 1,
+       "node": {
+        "ctx": "load",
+        "l": 1,
+        "name": "ns",
+        "s": [
+         101,
+         103
+        ],
+        "t": "Name"
+       },
+       "s": [
+        101,
+        105
+       ],
+       "t": "Getattr"
+      }
+     ],
+     "s": [
+      101,
+      105
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    108
+   ],
+   "t": "Template"
+  }
+ },
+ "trap_limited": {
+  "ok": true,
+  "source": "{{ states('sensor.a') }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    24,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "args": [
+        {
+         "l": 1,
+         "s": [
+          10,
+          20
+         ],
+         "t": "Const",
+         "value": "sensor.a"
+        }
+       ],
+       "dyn_args": null,
+       "dyn_kwargs": null,
+       "kwargs": [],
+       "l": 1,
+       "node": {
+        "ctx": "load",
+        "l": 1,
+        "name": "states",
+        "s": [
+         3,
+         9
+        ],
+        "t": "Name"
+       },
+       "s": [
+        3,
+        21
+       ],
+       "t": "Call"
+      }
+     ],
+     "s": [
+      3,
+      21
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    24
+   ],
+   "t": "Template"
+  }
+ },
+ "trap_no_default": {
+  "ok": true,
+  "source": "{{ states('sensor.u') | float + 1 }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    36,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "l": 1,
+       "left": {
+        "args": [],
+        "dyn_args": null,
+        "dyn_kwargs": null,
+        "kwargs": [],
+        "l": 1,
+        "name": "float",
+        "node": {
+         "args": [
+          {
+           "l": 1,
+           "s": [
+            10,
+            20
+           ],
+           "t": "Const",
+           "value": "sensor.u"
+          }
+         ],
+         "dyn_args": null,
+         "dyn_kwargs": null,
+         "kwargs": [],
+         "l": 1,
+         "node": {
+          "ctx": "load",
+          "l": 1,
+          "name": "states",
+          "s": [
+           3,
+           9
+          ],
+          "t": "Name"
+         },
+         "s": [
+          3,
+          21
+         ],
+         "t": "Call"
+        },
+        "s": [
+         3,
+         29
+        ],
+        "t": "Filter"
+       },
+       "right": {
+        "l": 1,
+        "s": [
+         32,
+         33
+        ],
+        "t": "Const",
+        "value": 1
+       },
+       "s": [
+        3,
+        33
+       ],
+       "t": "Add"
+      }
+     ],
+     "s": [
+      3,
+      33
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    36
+   ],
+   "t": "Template"
+  }
+ },
+ "trap_no_default_fn": {
+  "ok": true,
+  "source": "{{ float(states('sensor.u')) * 2 }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    35,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "l": 1,
+       "left": {
+        "args": [
+         {
+          "args": [
+           {
+            "l": 1,
+            "s": [
+             16,
+             26
+            ],
+            "t": "Const",
+            "value": "sensor.u"
+           }
+          ],
+          "dyn_args": null,
+          "dyn_kwargs": null,
+          "kwargs": [],
+          "l": 1,
+          "node": {
+           "ctx": "load",
+           "l": 1,
+           "name": "states",
+           "s": [
+            9,
+            15
+           ],
+           "t": "Name"
+          },
+          "s": [
+           9,
+           27
+          ],
+          "t": "Call"
+         }
+        ],
+        "dyn_args": null,
+        "dyn_kwargs": null,
+        "kwargs": [],
+        "l": 1,
+        "node": {
+         "ctx": "load",
+         "l": 1,
+         "name": "float",
+         "s": [
+          3,
+          8
+         ],
+         "t": "Name"
+        },
+        "s": [
+         3,
+         28
+        ],
+        "t": "Call"
+       },
+       "right": {
+        "l": 1,
+        "s": [
+         31,
+         32
+        ],
+        "t": "Const",
+        "value": 2
+       },
+       "s": [
+        3,
+        32
+       ],
+       "t": "Mul"
+      }
+     ],
+     "s": [
+      3,
+      32
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    35
+   ],
+   "t": "Template"
+  }
+ },
+ "trap_no_entity": {
+  "ok": true,
+  "source": "{{ states('sensor.nope') }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    27,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "args": [
+        {
+         "l": 1,
+         "s": [
+          10,
+          23
+         ],
+         "t": "Const",
+         "value": "sensor.nope"
+        }
+       ],
+       "dyn_args": null,
+       "dyn_kwargs": null,
+       "kwargs": [],
+       "l": 1,
+       "node": {
+        "ctx": "load",
+        "l": 1,
+        "name": "states",
+        "s": [
+         3,
+         9
+        ],
+        "t": "Name"
+       },
+       "s": [
+        3,
+        24
+       ],
+       "t": "Call"
+      }
+     ],
+     "s": [
+      3,
+      24
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    27
+   ],
+   "t": "Template"
+  }
+ },
+ "trap_not_a_list": {
+  "ok": true,
+  "source": "{{ states.light | selectattr('state', 'eq', 'on') | count }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    60,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "args": [],
+       "dyn_args": null,
+       "dyn_kwargs": null,
+       "kwargs": [],
+       "l": 1,
+       "name": "count",
+       "node": {
+        "args": [
+         {
+          "l": 1,
+          "s": [
+           29,
+           36
+          ],
+          "t": "Const",
+          "value": "state"
+         },
+         {
+          "l": 1,
+          "s": [
+           38,
+           42
+          ],
+          "t": "Const",
+          "value": "eq"
+         },
+         {
+          "l": 1,
+          "s": [
+           44,
+           48
+          ],
+          "t": "Const",
+          "value": "on"
+         }
+        ],
+        "dyn_args": null,
+        "dyn_kwargs": null,
+        "kwargs": [],
+        "l": 1,
+        "name": "selectattr",
+        "node": {
+         "attr": "light",
+         "ctx": "load",
+         "l": 1,
+         "node": {
+          "ctx": "load",
+          "l": 1,
+          "name": "states",
+          "s": [
+           3,
+           9
+          ],
+          "t": "Name"
+         },
+         "s": [
+          3,
+          15
+         ],
+         "t": "Getattr"
+        },
+        "s": [
+         3,
+         49
+        ],
+        "t": "Filter"
+       },
+       "s": [
+        3,
+        57
+       ],
+       "t": "Filter"
+      }
+     ],
+     "s": [
+      3,
+      57
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    60
+   ],
+   "t": "Template"
+  }
+ },
+ "trap_not_a_list_item": {
+  "ok": true,
+  "source": "{{ (states.light | map(attribute='name'))[0] }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    47,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "arg": {
+        "l": 1,
+        "s": [
+         42,
+         43
+        ],
+        "t": "Const",
+        "value": 0
+       },
+       "ctx": "load",
+       "l": 1,
+       "node": {
+        "args": [],
+        "dyn_args": null,
+        "dyn_kwargs": null,
+        "kwargs": [
+         {
+          "key": "attribute",
+          "l": 1,
+          "t": "Keyword",
+          "value": {
+           "l": 1,
+           "s": [
+            33,
+            39
+           ],
+           "t": "Const",
+           "value": "name"
+          }
+         }
+        ],
+        "l": 1,
+        "name": "map",
+        "node": {
+         "attr": "light",
+         "ctx": "load",
+         "l": 1,
+         "node": {
+          "ctx": "load",
+          "l": 1,
+          "name": "states",
+          "s": [
+           4,
+           10
+          ],
+          "t": "Name"
+         },
+         "s": [
+          4,
+          16
+         ],
+         "t": "Getattr"
+        },
+        "s": [
+         4,
+         40
+        ],
+        "t": "Filter"
+       },
+       "s": [
+        4,
+        44
+       ],
+       "t": "Getitem"
+      }
+     ],
+     "s": [
+      4,
+      44
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    47
+   ],
+   "t": "Template"
+  }
+ },
+ "trap_states_dot": {
+  "ok": true,
+  "source": "{{ states.sensor.gone.state }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    30,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "attr": "state",
+       "ctx": "load",
+       "l": 1,
+       "node": {
+        "attr": "gone",
+        "ctx": "load",
+        "l": 1,
+        "node": {
+         "attr": "sensor",
+         "ctx": "load",
+         "l": 1,
+         "node": {
+          "ctx": "load",
+          "l": 1,
+          "name": "states",
+          "s": [
+           3,
+           9
+          ],
+          "t": "Name"
+         },
+         "s": [
+          3,
+          16
+         ],
+         "t": "Getattr"
+        },
+        "s": [
+         3,
+         21
+        ],
+        "t": "Getattr"
+       },
+       "s": [
+        3,
+        27
+       ],
+       "t": "Getattr"
+      }
+     ],
+     "s": [
+      3,
+      27
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    30
+   ],
+   "t": "Template"
+  }
+ },
+ "trap_states_dot_attr": {
+  "ok": true,
+  "source": "{{ states.light.gone.attributes.brightness }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    45,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "attr": "brightness",
+       "ctx": "load",
+       "l": 1,
+       "node": {
+        "attr": "attributes",
+        "ctx": "load",
+        "l": 1,
+        "node": {
+         "attr": "gone",
+         "ctx": "load",
+         "l": 1,
+         "node": {
+          "attr": "light",
+          "ctx": "load",
+          "l": 1,
+          "node": {
+           "ctx": "load",
+           "l": 1,
+           "name": "states",
+           "s": [
+            3,
+            9
+           ],
+           "t": "Name"
+          },
+          "s": [
+           3,
+           15
+          ],
+          "t": "Getattr"
+         },
+         "s": [
+          3,
+          20
+         ],
+         "t": "Getattr"
+        },
+        "s": [
+         3,
+         31
+        ],
+        "t": "Getattr"
+       },
+       "s": [
+        3,
+        42
+       ],
+       "t": "Getattr"
+      }
+     ],
+     "s": [
+      3,
+      42
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    45
+   ],
+   "t": "Template"
+  }
+ },
+ "trap_text_eq_number": {
+  "ok": true,
+  "source": "{{ 'yes' if states('sensor.n') == 3 else 'no' }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    48,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "expr1": {
+        "l": 1,
+        "s": [
+         3,
+         8
+        ],
+        "t": "Const",
+        "value": "yes"
+       },
+       "expr2": {
+        "l": 1,
+        "s": [
+         41,
+         45
+        ],
+        "t": "Const",
+        "value": "no"
+       },
+       "l": 1,
+       "s": [
+        3,
+        45
+       ],
+       "t": "CondExpr",
+       "test": {
+        "expr": {
+         "args": [
+          {
+           "l": 1,
+           "s": [
+            19,
+            29
+           ],
+           "t": "Const",
+           "value": "sensor.n"
+          }
+         ],
+         "dyn_args": null,
+         "dyn_kwargs": null,
+         "kwargs": [],
+         "l": 1,
+         "node": {
+          "ctx": "load",
+          "l": 1,
+          "name": "states",
+          "s": [
+           12,
+           18
+          ],
+          "t": "Name"
+         },
+         "s": [
+          12,
+          30
+         ],
+         "t": "Call"
+        },
+        "l": 1,
+        "ops": [
+         {
+          "expr": {
+           "l": 1,
+           "s": [
+            34,
+            35
+           ],
+           "t": "Const",
+           "value": 3
+          },
+          "l": null,
+          "op": "eq",
+          "t": "Operand"
+         }
+        ],
+        "s": [
+         12,
+         35
+        ],
+        "t": "Compare"
+       }
+      }
+     ],
+     "s": [
+      3,
+      45
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    48
+   ],
+   "t": "Template"
+  }
+ },
+ "trap_text_vs_number": {
+  "ok": true,
+  "source": "{{ states('sensor.t') > 20 }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    29,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "expr": {
+        "args": [
+         {
+          "l": 1,
+          "s": [
+           10,
+           20
+          ],
+          "t": "Const",
+          "value": "sensor.t"
+         }
+        ],
+        "dyn_args": null,
+        "dyn_kwargs": null,
+        "kwargs": [],
+        "l": 1,
+        "node": {
+         "ctx": "load",
+         "l": 1,
+         "name": "states",
+         "s": [
+          3,
+          9
+         ],
+         "t": "Name"
+        },
+        "s": [
+         3,
+         21
+        ],
+        "t": "Call"
+       },
+       "l": 1,
+       "ops": [
+        {
+         "expr": {
+          "l": 1,
+          "s": [
+           24,
+           26
+          ],
+          "t": "Const",
+          "value": 20
+         },
+         "l": null,
+         "op": "gt",
+         "t": "Operand"
+        }
+       ],
+       "s": [
+        3,
+        26
+       ],
+       "t": "Compare"
+      }
+     ],
+     "s": [
+      3,
+      26
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    29
+   ],
+   "t": "Template"
+  }
+ },
+ "trap_unknown": {
+  "ok": true,
+  "source": "{{ states('sensor.a') | flot(0) }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    34,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "args": [
+        {
+         "l": 1,
+         "s": [
+          29,
+          30
+         ],
+         "t": "Const",
+         "value": 0
+        }
+       ],
+       "dyn_args": null,
+       "dyn_kwargs": null,
+       "kwargs": [],
+       "l": 1,
+       "name": "flot",
+       "node": {
+        "args": [
+         {
+          "l": 1,
+          "s": [
+           10,
+           20
+          ],
+          "t": "Const",
+          "value": "sensor.a"
+         }
+        ],
+        "dyn_args": null,
+        "dyn_kwargs": null,
+        "kwargs": [],
+        "l": 1,
+        "node": {
+         "ctx": "load",
+         "l": 1,
+         "name": "states",
+         "s": [
+          3,
+          9
+         ],
+         "t": "Name"
+        },
+        "s": [
+         3,
+         21
+        ],
+        "t": "Call"
+       },
+       "s": [
+        3,
+        31
+       ],
+       "t": "Filter"
+      }
+     ],
+     "s": [
+      3,
+      31
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    34
+   ],
+   "t": "Template"
+  }
+ },
  "trigger": {
   "ok": true,
   "source": "{{ trigger.to_state.state if trigger.to_state is not none else 'gone' }}",

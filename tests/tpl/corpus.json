@@ -14,5 +14,19 @@
   "compare_chain": "{{ 18 <= states('sensor.t') | float(0) < 25 and not is_state('input_boolean.away', 'on') }}",
   "set_after": "{% set t = states('sensor.t') | float(0) %}{% set warm = t > 25 %}{{ 'warm' if warm else 'cool' }}: {{ t }}",
   "plain": "Just text, no template",
-  "list_dict": "{{ {'on': 'Open', 'off': 'Closed'}.get(states('binary_sensor.door'), 'Unknown') }} {{ [1, 2, 3] | sum }} {{ x[1:3] }}"
+  "list_dict": "{{ {'on': 'Open', 'off': 'Closed'}.get(states('binary_sensor.door'), 'Unknown') }} {{ [1, 2, 3] | sum }} {{ x[1:3] }}",
+  "trap_filter_binds": "{{ (states('sensor.a') | float(0) + states('sensor.b') | float(0)) / 2 | round(1) }}",
+  "trap_no_default": "{{ states('sensor.u') | float + 1 }}",
+  "trap_no_default_fn": "{{ float(states('sensor.u')) * 2 }}",
+  "trap_text_vs_number": "{{ states('sensor.t') > 20 }}",
+  "trap_text_eq_number": "{{ 'yes' if states('sensor.n') == 3 else 'no' }}",
+  "trap_states_dot": "{{ states.sensor.gone.state }}",
+  "trap_states_dot_attr": "{{ states.light.gone.attributes.brightness }}",
+  "trap_not_a_list": "{{ states.light | selectattr('state', 'eq', 'on') | count }}",
+  "trap_not_a_list_item": "{{ (states.light | map(attribute='name'))[0] }}",
+  "trap_all_states": "{{ states | selectattr('state', 'eq', 'on') | list | count }}",
+  "trap_unknown": "{{ states('sensor.a') | flot(0) }}",
+  "trap_immutable": "{% set ns = namespace(c=0) %}{% for s in states.light %}{% do ns.update(c=ns.c + 1) %}{% endfor %}{{ ns.c }}",
+  "trap_limited": "{{ states('sensor.a') }}",
+  "trap_no_entity": "{{ states('sensor.nope') }}"
 }
