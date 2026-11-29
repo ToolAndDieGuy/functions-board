@@ -32,5 +32,11 @@
         "full": "Full manager"
       }
     }
+  },
+  "issues": {
+    "missing_refs": {
+      "title": "{function}: an automation or script uses something that's gone",
+      "description": "These automations and scripts in the **{function}** function use something Home Assistant no longer has:\n\n{items}\n\nIt was deleted or renamed, or what made it isn't set up. Change the automation or script to use what's there now, or open the Functions page to see it on the board. Automations that are turned off aren't checked, since they may be off on purpose. This goes away by itself once nothing is missing."
+    }
   }
 }

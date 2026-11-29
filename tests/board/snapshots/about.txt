@@ -439,6 +439,7 @@ Related, not in this function. Select it to add it."
         li | Adding or removing a piece adds or removes that label. Items keep their other labels and stay where they are; a category is only set on items that don't have one.
         li | Pause and Resume turn the function's automations off and on. Resume turns on only the ones Pause turned off.
         li | Turn off, on a quiet automation in the problems list, turns that automation off; Undo turns it back on.
+        li | The integration raises a Repair (Settings → Repairs) for a function whose automations or scripts use an entity, device, area, floor or label that's gone, and takes it away once nothing is missing. Automations that are turned off, and problems dismissed here, are left out.
         li | New automations, scripts, helpers and scenes are made in Home Assistant's own editors, in the drawer; the board labels what they create.
         li | Hide from board leaves the label, everything in it and the layout alone.
         li | This install is set to Organise only: the board doesn't edit or delete automations, scripts, helpers or devices, and doesn't run tests. Full manager, which adds deleting and tests, is in the Functions Board integration's options.

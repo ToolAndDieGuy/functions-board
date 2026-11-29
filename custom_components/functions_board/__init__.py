@@ -33,6 +33,7 @@ from homeassistant.util.hass_dict import HassKey
 
 from . import websocket
 from .checks import Checks
+from .missing import MissingRefs
 from .nodered import NodeRedKept
 from .versions import Versions
 from .const import (
@@ -97,6 +98,7 @@ class BoardData:
     card_loader_url: str | None = None
     extra_js: str | None = None
     nodered: NodeRedKept | None = None
+    missing: MissingRefs | None = None
     versions: Versions | None = None
     checks: Checks | None = None
 
@@ -214,6 +216,9 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     )
     _apply_card(hass, board, bool(entry.options.get(CONF_CARD)))
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
+    # a Repair for a function whose automations or scripts use something that's gone (0.16.2)
+    board.missing = MissingRefs(hass, lambda: board.data)
+    board.missing.start()
     return True
 
 
@@ -252,4 +257,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     board = hass.data[DATA_KEY]
     frontend.async_remove_panel(hass, PANEL_URL, warn_if_unknown=False)
     _apply_card(hass, board, False)
+    if board.missing:
+        board.missing.stop()
+        board.missing = None
     return True

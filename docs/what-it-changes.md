@@ -10,6 +10,7 @@ Read this before installing. The integration starts in **Organise only** mode:
 - Adding or removing a piece adds or removes that label. Items keep their other labels and stay where they are.
 - **Pause** and **Resume** turn the function's automations off and on, and **Turn off** on a quiet automation in the problems list turns that one off (Undo turns it back on).
 - It **never edits or deletes** automations, scripts, helpers or devices. All editing happens in Home Assistant's own editors.
+- It raises a **Repair** (Settings → Repairs) for a function whose automations or scripts use an entity, device, area, floor or label Home Assistant no longer has, and takes it away once nothing is missing. Automations that are turned off, and problems you dismissed on the board, are left out.
 
 **Full manager**, an option in the integration's settings, also lets the board:
 

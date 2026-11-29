@@ -3284,6 +3284,7 @@ export class FunctionsBoard extends HTMLElement {
         T('adding_or_removing_a_piece'),
         T('pause_and_resume_turn_the'),
         T('pq_promise'),
+        T('missing_promise'),
         T('new_automations_scripts_helpers_and'),
         T('hide_from_board_leaves_the'),
       ];

@@ -33,6 +33,10 @@
   (an automation turning off the whole garage, say), as it already did for one that names it.
 - **The sandbox refuses a number set outside its range**, as Home Assistant does (it set the nearest end instead):
   the run stops there unless the action has *continue on error*.
+- **Repairs for what's gone:** a function whose automations or scripts use an entity, device, area, floor or label
+  Home Assistant no longer has gets a Repair (Settings → Repairs) saying what and where, even with no board open.
+  It's worked out from what Home Assistant itself says each one uses, leaves out automations that are turned off and
+  what you've dismissed on the board, and goes away once nothing is missing.
 - **After an update, before the restart**, an open board or one opened again keeps loading the files it started
   with, never some old and some new ones.
 - **Making a version active** with *Delete from Home Assistant* on a script or helper set up in YAML leaves it as it

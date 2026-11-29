@@ -81,6 +81,8 @@ The screenshots come from the demo setup the tests run on: a garage door that st
 
 Rename or remove an entity, and Home Assistant leaves every automation that used it pointing at nothing. Nothing warns you; the automation just stops doing its job. The board checks what each function's automations and scripts point at:
 
+While no board is open, Home Assistant's **Repairs** carry the worst of it: a function whose automations or scripts use an entity, device, area, floor or label that's gone gets a Repair listing what and where. It's made from what Home Assistant itself says each automation and script uses, leaves out automations that are turned off (they may be off on purpose) and what you've dismissed on the board, and goes away by itself once nothing is missing.
+
 - **Red** stops something working: an entity that doesn't exist (renamed or removed?), one no integration provides any more, a device, area, floor or label that's gone, an action whose integration isn't set up, an automation that couldn't be set up.
 - **Amber** may be on purpose: something unavailable or disabled, an automation that's turned off (not while the function is paused), a state trigger that starts both ways (From lists two or more states and there's no To, so `from: [off, on]` starts on the stove turning on and again on it turning off).
 

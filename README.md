@@ -95,7 +95,8 @@ dashboard card.
 The integration starts in **Organise only** mode. Creating a function creates a label (and, when importing, files
 pieces with no category under one with the function's name); adding or removing a piece adds or removes that label;
 **Pause** turns the function's automations off and on (and **Turn off** does it for one quiet automation). It never
-edits or deletes automations, scripts, helpers or devices.
+edits or deletes automations, scripts, helpers or devices. It raises a Repair when a function's automations or scripts use something
+that's gone.
 
 **Full manager**, an option in the integration's settings, also lets the board delete things, edit the wiring, run
 tests that change your home for real, make a saved version active, and save what the notification builder,

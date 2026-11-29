@@ -1391,6 +1391,7 @@ export const STR = {
     functions_board: 'Functions board',
     project_page_and_issues: 'Project page and issues',
     v_short: 'v{version}',
+    missing_promise: 'The integration raises a Repair (Settings → Repairs) for a function whose automations or scripts use an entity, device, area, floor or label that\'s gone, and takes it away once nothing is missing. Automations that are turned off, and problems dismissed here, are left out.',
     what_it_changes: 'What it changes{extra}',
     where_things_are_kept: 'Where things are kept',
     frames_notes_and_positions_are: 'Frames, notes and positions are {store}. Nothing leaves your Home Assistant.',

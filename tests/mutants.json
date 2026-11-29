@@ -2901,5 +2901,37 @@
   "replace": "StaticPathConfig(f\"{STATIC_V_URL}/{digest}\", str(FRONTEND_DIR), True)",
   "suite": "backend",
   "expect": "test_static_served_from_its_snapshot"
+ },
+ {
+  "name": "backend: Repairs check automations that are turned off",
+  "file": "custom_components/functions_board/missing.py",
+  "find": "            if st is None or (entry.domain == \"automation\" and st.state == STATE_OFF):",
+  "replace": "            if st is None:",
+  "suite": "backend",
+  "expect": "test_missing_refs_repair"
+ },
+ {
+  "name": "backend: Repairs count a disabled entity as missing",
+  "file": "custom_components/functions_board/missing.py",
+  "find": "return eid is not None and (hass.states.get(eid) is not None or ents.async_get(eid) is not None)",
+  "replace": "return eid is not None and hass.states.get(eid) is not None",
+  "suite": "backend",
+  "expect": "test_missing_refs_repair"
+ },
+ {
+  "name": "backend: Repairs ignore what the board dismissed",
+  "file": "custom_components/functions_board/missing.py",
+  "find": "and _board_key(kind, x) not in dismissed]",
+  "replace": "]",
+  "suite": "backend",
+  "expect": "test_missing_refs_repair"
+ },
+ {
+  "name": "backend: a Repair stays after nothing is missing",
+  "file": "custom_components/functions_board/missing.py",
+  "find": "            if domain == DOMAIN and issue_id.startswith(ISSUE_PREFIX) and issue_id[len(ISSUE_PREFIX):] not in found:",
+  "replace": "            if False:",
+  "suite": "backend",
+  "expect": "test_missing_refs_repair"
  }
 ]
