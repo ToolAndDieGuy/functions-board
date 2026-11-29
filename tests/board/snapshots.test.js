@@ -151,8 +151,10 @@ test('the garage, a box, the key and the menus', async ({ browser }) => {
   await fbq(page, '[data-act="legend"]').first().click(); await page.waitForTimeout(300);
   await snap(page, 'key');
   await fbq(page, '[data-act="legend"]').first().click();
+  // (0.18.0: Arrows is in the Layout menu)
   for (const act of ['hl', 'fn-menu']) {
-    const b = fbq(page, `[data-act="${act}"]`).first();
+    if (act === 'hl') { await fbq(page, '[data-act="layout-menu"]').click(); await page.waitForTimeout(200); }
+    const b = fbq(page, act === 'hl' ? '.menu [data-act="hl"]' : `[data-act="${act}"]`).first();
     if (!(await b.count())) { check(`S ${act}: the button is there`, false); continue; }
     await b.click(); await page.waitForTimeout(300);
     await snap(page, act === 'hl' ? 'arrows menu' : 'function menu');
@@ -213,7 +215,7 @@ test('dialogs', async ({ browser }) => {
   await snap(page, 'diagnostics');
   await closeAll(page); await page.waitForTimeout(200);
   await fbq(page, '[data-act="fn-menu"]').first().click(); await page.waitForTimeout(200);
-  await fbq(page, '[data-act="fn-edit"]').first().click(); await page.waitForTimeout(400);
+  await fbq(page, '.menu [data-act="fnm-edit"]').click(); await page.waitForTimeout(400);
   await snap(page, 'edit function'); await closeAll(page);
   check('S no errors (dialogs)', page.logs.length === 0, page.logs);
   await ctx.close();

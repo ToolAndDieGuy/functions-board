@@ -105,7 +105,7 @@ test('1.8 Existing adds to the function on screen', async ({ browser }) => {
   await page.waitForTimeout(800);
   await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
   const b = await openFn(page, /garage/i);                           // ...then the user moves to B
-  await fbq(page, '[data-act="add-existing"]').click();
+  await fbq(page, '.tools [data-act="add-menu"]').click(); await fbq(page, '.menu [data-act="add-existing"]').click();
   await fbq(page, '.modal .search').fill('vacation');
   await page.waitForTimeout(400);
   await fbq(page, '.modal [data-pick="input_boolean.vacation_mode"]').check();
@@ -200,7 +200,7 @@ test('1.11 hiding is not deleting, and the name check brings it back', async ({ 
 test('8.1 Helper offers the types and opens the create dialog directly', async ({ browser }) => {
   const { ctx, page } = await imported(browser);
   await openFn(page, /garage/i);
-  await fbq(page, '[data-act="new-helper"]').click();
+  await fbq(page, '.tools [data-act="add-menu"]').click(); await fbq(page, '.menu [data-act="new-helper"]').click();
   const items = await page.locator('functions-board .menu .mi').allInnerTexts();
   check('8.1 menu lists the helper types and Scene', ['Toggle', 'Number', 'Counter', 'Timer', 'Schedule', 'Scene'].every((t) => items.includes(t)), items);
   await fbq(page, '.menu [data-act="mk-more"]').click();

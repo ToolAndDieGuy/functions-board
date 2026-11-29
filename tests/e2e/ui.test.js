@@ -86,7 +86,7 @@ test('ui', async ({ browser }) => {
     await fbq(a.page, '.nodes .node').first().waitFor({ timeout: 20000 });
     await fbq(b.page, '.nodes .node').first().waitFor({ timeout: 20000 });
     const before = await fbq(b.page, '.notes .note').count();
-    await fbq(a.page, '[data-act="note"]').click();
+    await fbq(a.page, '[data-act="layout-menu"]').click(); await fbq(a.page, '.menu [data-act="note"]').click();
     await fbq(a.page, '.notes textarea').last().fill('synced note');
     await fbq(a.page, '.vp').click({ position: { x: 40, y: 40 } });
     const after = await until(async () => { const n = await fbq(b.page, '.notes .note').count(); return n === before + 1 ? n : 0; }, 6000) || await fbq(b.page, '.notes .note').count();

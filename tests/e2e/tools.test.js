@@ -227,11 +227,11 @@ test('9.3 each check arrow shows whether it passes right now', async ({ browser 
   check('9.3 the mark says what it checks', /Condition 1: fails right now/.test(await el(page, (b, id) => b.shadowRoot.querySelector(`.edges g.cres[data-edge="${id}"] title`).textContent, eid)));
   await svc(page, 'cover', 'open_cover', {}, { entity_id: DOOR });
   check('9.3 the door opens: it turns into a tick by itself', await until(async () => /\bok\b/.test((await mark()) || ''), 15000), await mark());
-  await fbq(page, '[data-act="hl"]').click();
+  await fbq(page, '[data-act="layout-menu"]').click(); await fbq(page, '.menu [data-act="hl"]').click();
   await fbq(page, '.menu [data-act="hl-cond"]').click();
   await page.keyboard.press('Escape');
   check('9.3 the Arrows menu switches them off', await until(async () => (await mark()) === null, 3000));
-  await fbq(page, '[data-act="hl"]').click();
+  await fbq(page, '[data-act="layout-menu"]').click(); await fbq(page, '.menu [data-act="hl"]').click();
   await fbq(page, '.menu [data-act="hl-cond"]').click();
   await page.keyboard.press('Escape');
   check('9.3 and on again', await until(async () => !!(await mark()), 3000));

@@ -98,6 +98,7 @@ export const wizardPart = {
         punsub: null,
         preview: null,
         dest: 'helper',
+        fn: opt.fn !== undefined ? opt.fn : ((this._data && this._data.ui.current) || ''),
         kind: opt.kind || null,
         acts: opt.acts || {},
         nmin: opt.nmin ?? '', nmax: opt.nmax ?? '', nstep: opt.nstep ?? '',
@@ -495,7 +496,7 @@ export const wizardPart = {
       return `<div class="twchoices" role="radiogroup" aria-label="${esc(T('tw_q_dest'))}">${opts.map(([v, l, d]) => `<button class="twchoice${tw.dest === v ? ' on' : ''}" role="radio" aria-checked="${tw.dest === v ? 'true' : 'false'}" data-act="tw-dest" data-v="${v}"><b>${l}</b><small>${d}</small></button>`).join('')}</div>`;
     },
     _twAutoHtml() {
-      const tw = this._tsw, mine = new Set(this._model ? [...this._model.nodes.keys()] : []);
+      const tw = this._tsw, mine = new Set(this._model && this._model.label === tw.fn ? [...this._model.nodes.keys()] : []);
       const autos = this._ents.filter((e) => e.entity_id.startsWith('automation.'))
         .map((e) => ({ id: e.entity_id, name: this._nameOf(e.entity_id), mine: mine.has(e.entity_id) }))
         .sort((a, b) => (b.mine - a.mine) || a.name.localeCompare(b.name));
@@ -523,7 +524,7 @@ export const wizardPart = {
       const unit = this._twUnit();
       const name = `<label>${T('tw_name')}<input name="tw_name" value="${esc(tw.name)}" placeholder="${esc(this._twNameGuess())}"></label>`;
       if (made && made.yaml) {
-        return `<div class="twform">${name}<div class="hint">${T('tw_yaml_only')}</div>
+        return `<div class="twform">${name}${this._twFnHtml()}<div class="hint">${T('tw_yaml_only')}</div>
           <ol class="twyamlsteps"><li>${T('tw_yaml_1')}</li><li>${T('tw_yaml_2')}</li><li>${T('tw_yaml_3')}</li></ol></div>`;
       }
       const kinds = made ? tplKindsFor(type) : [];
@@ -534,13 +535,20 @@ export const wizardPart = {
       const dcs = type === 'bool' ? DC_BINARY : DC_SENSOR;
       const showDc = ['sensor', 'binary_sensor'].includes(kind) && !['text', 'timestamp'].includes(type);
       const num = kind === 'number' ? `<div class="twrow"><label class="twinl">${T('tw_n_min')} <input name="tw_nmin" type="number" step="any" class="twnum-in" value="${esc(String(tw.nmin))}" placeholder="0"></label><label class="twinl">${T('tw_n_max')} <input name="tw_nmax" type="number" step="any" class="twnum-in" value="${esc(String(tw.nmax))}" placeholder="100"></label><label class="twinl">${T('tw_n_step')} <input name="tw_nstep" type="number" step="any" class="twnum-in" value="${esc(String(tw.nstep))}" placeholder="1"></label></div>` : '';
-      return `<div class="twform">${kindHtml}${name}
+      return `<div class="twform">${kindHtml}${name}${this._twFnHtml()}
         ${type === 'number' ? `<label>${T('tw_unit')}<input name="tw_unit" value="${esc(tw.unit)}" placeholder="${esc(unit)}"></label>` : ''}
         ${showDc ? `<label>${T('tw_dc')}<select name="tw_devcls">${dcs.map((d) => `<option value="${d}"${tw.dc === d ? ' selected' : ''}>${d ? esc(d) : T('tw_dc_none')}</option>`).join('')}</select></label>` : ''}
         ${type === 'number' && kind === 'sensor' ? `<label class="twinl"><input type="checkbox" name="tw_meas"${tw.sc === 'measurement' ? ' checked' : ''}> ${T('tw_measurement')}</label>` : ''}
         ${num}${acts ? `<div class="twq">${T('tw_q_acts')}</div>${acts}${this._twIdList()}` : ''}
         <div class="hint">${type === 'timestamp' ? T('tw_makes_time') : kind === 'binary_sensor' ? T('tw_makes_binary') : kind === 'sensor' ? T('tw_makes_sensor') : T('tw_makes_control')}</div>
       </div>`;
+    },
+    // which function the helper is added to: the open one at first, any other, or none
+    _twFnHtml() {
+      const tw = this._tsw;
+      if (tw.key) return '';
+      const fns = (this._data.functions || []).map((l) => [l, this._fnName(l)]);
+      return `<label>${T('tw_fn_label')}<select name="tw_fn"><option value=""${tw.fn ? '' : ' selected'}>${T('tw_fn_none')}</option>${fns.map(([l, n]) => `<option value="${esc(l)}"${tw.fn === l ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select></label>`;
     },
     // what one action of a helper you control does: an entity and its service (or the actions it has, kept)
     _twActHtml(k, kind) {
@@ -815,6 +823,7 @@ export const wizardPart = {
       else if (t.name === 'tw_state_add') { const x = v.trim(); t.value = ''; if (x) this._twSet((s) => { s.state = [...new Set([...(s.state || []), x])]; }); }
       else if (t.name === 'tw_devcls') { tw.dc = v; this._twDraw(); }
       else if (t.name === 'tw_meas') { tw.sc = t.checked ? 'measurement' : ''; }
+      else if (t.name === 'tw_fn') { tw.fn = v; this._twDraw(); }
       else if (t.name === 'tw_auto') {
         tw.auto = v; tw.autoCfg = null; tw.place = -1; this._twDraw();
         if (v) this._fetchConfig(v).then((c) => { if (this._tsw === tw && tw.auto === v) { tw.autoCfg = c; this._twDraw(); } });
@@ -884,7 +893,7 @@ export const wizardPart = {
       const name = helper.flow.name, domain = helper.domain, wanted = helper.flow;
       tw.busy = true;
       this._twDraw();
-      const label = this._model ? this._model.label : null;
+      const label = tw.fn || null;
       try {
         let entityId = tw.key, entryId = tw.entryId;
         if (entryId) {
@@ -948,7 +957,7 @@ export const wizardPart = {
       tw.busy = true;
       tw.err = '';
       this._twDraw();
-      const label = this._model ? this._model.label : null;
+      const label = tw.fn || null;
       try {
         await this._svc('template', 'reload', {});
         let found = null;
@@ -978,7 +987,7 @@ export const wizardPart = {
       if (!tw.auto) return;
       tw.busy = true;
       this._twDraw();
-      const label = this._model ? this._model.label : null, name = tw.name.trim() || this._twNameGuess(), key = tw.auto, as = this._twAs();
+      const label = tw.fn || (this._model ? this._model.label : null), name = tw.name.trim() || this._twNameGuess(), key = tw.auto, as = this._twAs();
       try {
         const before = await this._fetchConfig(key);
         if (!before || !before.id) throw new Error(T('tw_auto_not_ui'));

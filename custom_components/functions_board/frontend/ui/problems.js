@@ -10,7 +10,7 @@ export const problemsPart = {
       // A detached or hidden board reports width 0: that says nothing about its size, so keep the mode.
       const w = this._$.board.clientWidth;
       if (!w || !this.isConnected) return;
-      const c = w < 760;
+      const c = w < 1000;
       if (c === !!this._compact) return;
       this._compact = c; this._listOpen = false; this._legendOpen = false;
       this._$.board.classList.toggle('compact', c);

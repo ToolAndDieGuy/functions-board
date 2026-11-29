@@ -2,6 +2,17 @@
 
 Everything the board does, feature by feature. The [README](../README.md) has the short version and how to install it; the [sandbox](sandbox.md) has a page of its own, and so does [what it changes in your Home Assistant, and privacy](what-it-changes.md).
 
+## Where things are
+
+- **The function list** (left): your functions, a search for anything in them, **+** for a new function. At its foot, **Tools**: Template Studio, Explain a template, the Import manager, and Help and diagnostics (what the board changes, and the diagnostics file), with the board's mode (Organise only or Full manager) and a link to change it.
+- **A function's header**: its name, the mode when it's Organise only, and **⋮** (edit its name, icon and colour, hide it, delete it). Then the toolbar:
+  - **Add**: an automation, a script, a helper, a template helper (Template Studio), existing automations, scripts and helpers, or something from a recipe.
+  - **Undo** and **Redo**.
+  - **Layout**: a frame, a note, auto-arrange, which way the function flows, and what the arrows light up.
+  - **Runs**, **Debug**, **Sandbox** and **Versions**, and **Pause** (turn the function's automations off until you resume them).
+- **On a narrow screen** (a phone, a tablet, a small dashboard column) the list opens from the list button and closes when you pick a function, and the toolbar is a bar along the bottom.
+- **The Key** (bottom left) explains the arrows and marks; it starts closed and remembers what you chose.
+
 ## Contents
 
 - [Everything it does](#everything-it-does)
@@ -28,7 +39,7 @@ Everything the board does, feature by feature. The [README](../README.md) has th
 - **One board per function.** A function is a Home Assistant label. Everything carrying it is on the board, and still lives in its usual place under Settings.
 - **Arrows read from your configs:** what triggers each automation, what it checks, what it changes and which scripts it runs, including area, floor and label targets, purpose-specific triggers (a light turning on, a door opening), what template and other derived helpers read, scenes and groups (the box says how many things a scene sets or a group holds, without an arrow to each), and the buttons on a notification with the automations that answer them. Blueprint automations are read as Home Assistant fills them in. Real loops (an automation whose own effects can set it off again) are marked.
 - **Laid out for you:** arrows are coloured by what they do (orange sets something off, blue changes it, aqua runs a script) and run square-cornered from left to right in their own lanes, never alongside each other, from three points on each side of a box. Lines that share a point branch off it at a dot; point at a box (or select it) and its arrows are traced end to end through the shared line while the others fade; lines that cross without meeting hop over each other; arrows running back carry arrowheads along the way. A function flows left to right, or top to bottom if you choose. Boxes line up with what they connect to, separate chains are packed together, and **Auto-arrange** lays out a function again at any time, and runs on every import; **Keep in place** in a box's bar leaves that box where you put it, and Undo puts your own arrangement back. **Arrows → Style → Curved arrows** brings back curved arrows.
-- **Click a box** to light up its chain; the **Arrows** menu chooses how far (upstream, downstream, both) and which kinds of arrow show. **Edit** in a box's bar, or a double-click, opens it in Home Assistant's own editor without leaving the board: an automation's or script's editor, a helper's settings, a scene's editor.
+- **Click a box** to light up its chain; **Layout → Arrows…** chooses how far (upstream, downstream, both) and which kinds of arrow show. **Edit** in a box's bar, or a double-click, opens it in Home Assistant's own editor without leaving the board: an automation's or script's editor, a helper's settings, a scene's editor.
 - **Live:** states on every box, runs pulse as they happen, last-run failures and unavailable entities are flagged, and **Runs** lists every run in the function; picking one lights the arrows it actually used.
 - **Import** finds the functions already in your setup. It traces every automation and script (and your Node-RED flows, while the board reads them) and groups the ones that trigger, change or call each other, start from the same device, or are named as one system, with the categories you already use, and shows what is left over. Where two groups may be one system it offers to merge them and says why; a merged group shows what it's made from and can be separated again, so you decide where one system ends. Import them all or one at a time, start from labels you already have, or pick items by hand.
 - **Build from the board:** new automations, scripts and helpers open in Home Assistant's editors and land in the function by themselves.
@@ -113,7 +124,7 @@ An automation that hasn't run in a long time is often one nobody needs any more,
 
 ## Top to bottom
 
-The **Auto-arrange** button's menu sets which way a function flows: **left to right** (the default) or **top to bottom**, like a sequential function chart: what sets things off at the top, arrows leaving each box by its bottom edge and entering the next by its top. Each function keeps its own direction. Switching lays the whole function out again and lets go of boxes kept in place (Undo puts it all back). A row that would get too wide wraps: inputs move up a row and end points down a row, so a script that drives thirty things doesn't make one row thirty boxes wide. The arrows follow the same rules both ways: never closer than 16 px, never through a box, a hop at every crossing.
+The **Layout** menu (in the toolbar) sets which way a function flows: **left to right** (the default) or **top to bottom**, like a sequential function chart: what sets things off at the top, arrows leaving each box by its bottom edge and entering the next by its top. Each function keeps its own direction. Switching lays the whole function out again and lets go of boxes kept in place (Undo puts it all back). A row that would get too wide wraps: inputs move up a row and end points down a row, so a script that drives thirty things doesn't make one row thirty boxes wide. The arrows follow the same rules both ways: never closer than 16 px, never through a box, a hop at every crossing.
 
 ![The Garage function flowing top to bottom: the garage door at the top, the automations it sets off below it, then the timer, "Garage: left open" and the "Close garage" script, with arrows leaving each box by its bottom edge](images/down.png)
 
@@ -130,7 +141,7 @@ The **Auto-arrange** button's menu sets which way a function flows: **left to ri
 
 ## Notifications
 
-**Recipes → Notification** in the function's toolbar opens the notification builder. Recipes is the home for purpose-built scripts made from what you pick; the notification builder is the first. It writes an ordinary Home Assistant script that you run from any automation or script; nothing of the board runs it. Its description says the builder made it, and **Edit** on its box opens it in the builder again while it's what the builder made. Once it's edited by hand in Home Assistant's editor, it opens there instead.
+**Add → From a recipe… → Notification** in the function's toolbar opens the notification builder. Recipes is the home for purpose-built scripts made from what you pick; the notification builder is the first. It writes an ordinary Home Assistant script that you run from any automation or script; nothing of the board runs it. Its description says the builder made it, and **Edit** on its box opens it in the builder again while it's what the builder made. Once it's edited by hand in Home Assistant's editor, it opens there instead.
 
 - **Who gets it:** people (their phones with the Home Assistant app, optionally only when they're away), phones themselves, and speakers through text-to-speech (only when someone's home, unless you say otherwise).
 - **How urgent:** normal, time-sensitive (high priority on Android, the time-sensitive level on iOS) or critical (Android's alarm stream, an iOS critical alert). The builder sends each phone what its app understands.
@@ -143,11 +154,11 @@ Saving needs Full manager.
 
 ## Template Studio and recipes
 
-**Recipes** in the function's toolbar lists everything the board can build for you, by what it's for: Template Studio's goals, the notification builder, two automations (**Left open or left on**: a reminder when something stays open or on too long; **Motion light**: lights that turn on with motion and off after it stops; only the ones it turned on, so a light someone had on stays on), and **Template Studio**.
+**Add → From a recipe…** in the function's toolbar lists everything the board can build for you, by what it's for: Template Studio's goals, the notification builder, two automations (**Left open or left on**: a reminder when something stays open or on too long; **Motion light**: lights that turn on with motion and off after it stops; only the ones it turned on, so a light someone had on stays on), and **Template Studio**.
 
-**Explain a template** (in the Recipes menu, or **Explain** on any box that has templates) shows any template step by step, as Home Assistant itself reads it: what it gives in one sentence, then each step in plain words with its own text and its value in your home now, worked out by Home Assistant. It also says when the template updates: the entities Home Assistant listens to, and how often it renders it again when the template reads a whole domain or every state. Beside the steps, **Things to look at** lists the usual traps, each with what happens and, where there is one, a fix that changes only that part of the template. An automation's or script's templates each get a tab, named by where they are (Trigger 1, Action 2 › data › message). Changes made there are to try things out: nothing is saved, and **Copy the template** takes it with you.
+**Explain a template** (in **Tools** at the foot of the function list, or **Explain** on any box that has templates) shows any template step by step, as Home Assistant itself reads it: what it gives in one sentence, then each step in plain words with its own text and its value in your home now, worked out by Home Assistant. It also says when the template updates: the entities Home Assistant listens to, and how often it renders it again when the template reads a whole domain or every state. Beside the steps, **Things to look at** lists the usual traps, each with what happens and, where there is one, a fix that changes only that part of the template. An automation's or script's templates each get a tab, named by where they are (Trigger 1, Action 2 › data › message). Changes made there are to try things out: nothing is saved, and **Copy the template** takes it with you.
 
-**Template Studio** builds a template from what you want to know, without writing Jinja. Pick a goal (from the Recipes menu, or a goal card in the gallery):
+**Template Studio** builds a template from what you want to know, without writing Jinja. Open it from **Tools** at the foot of the function list (no function needed), from **Add → Template helper** in a function's toolbar, or from a goal card in the recipe gallery, and pick a goal:
 
 - **How many** are on, open or home (or how many are below or above a line, such as batteries under 20)
 - **Whether any, all or none** are in a state

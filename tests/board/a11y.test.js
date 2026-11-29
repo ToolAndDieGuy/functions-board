@@ -128,7 +128,7 @@ test('a11y', async ({ browser }) => {
     await fbq(page, '.modal [data-act="diag"]').click(); await page.waitForTimeout(800);
     await audit(page, 'diagnostics', found);
     await fbq(page, '.modal [data-act="modal-cancel"]').click();
-    await fbq(page, '.lhead [data-act="import"]').click(); await page.waitForTimeout(1500);
+    await fbq(page, '.lfoot [data-act="import"]').click(); await page.waitForTimeout(1500);
     await audit(page, 'import', found);
     await fbq(page, '.modal [data-act="modal-cancel"]').first().click().catch(() => {});
     // 0.11.0: a group the import offers to merge with the garage, then merged (what it's made from, Separate)
@@ -136,7 +136,7 @@ test('a11y', async ({ browser }) => {
       ['fba11ybed2', 'Bedtime: bedside glow', [{ action: 'light.turn_on', target: { entity_id: 'light.ceiling_lights' } }]]];
     for (const [id, alias, actions] of BED) await api(page, 'POST', `config/automation/config/${id}`, { alias, triggers: [{ trigger: 'time', at: '22:30:00' }], actions });
     await until(() => page.evaluate(() => !!document.querySelector('home-assistant').hass.states['automation.bedtime_bedside_glow']), 10000);
-    await fbq(page, '.lhead [data-act="import"]').click();
+    await fbq(page, '.lfoot [data-act="import"]').click();
     await fbq(page, '.modal [data-act="mgr-rescan"]').click();
     await fbq(page, '.modal [data-act="mgr-merge"]').first().waitFor({ timeout: 20000 });
     await audit(page, 'import, a merge offered', found);

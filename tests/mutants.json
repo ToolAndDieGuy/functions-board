@@ -2103,10 +2103,10 @@
   "expect": "with Save and Save as copy on it"
  },
  {
-  "name": "toolbar: no Recipes menu",
+  "name": "toolbar: no recipes in the Add menu",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "        <button data-act=\"recipes\" title=\"${T('rcp_t')}\"",
-  "replace": "        <button hidden data-act=\"recipes\" title=\"${T('rcp_t')}\"",
+  "find": "        { act: 'recipes', icon: 'mdi:chef-hat', text: T('add_recipe'), title: T('rcp_t') },",
+  "replace": "",
   "suite": "board-regress",
   "only": "notification builder",
   "expect": "Recipes menu"
@@ -3044,5 +3044,32 @@
   "replace": "  if (forValue) a.data = {};",
   "suite": "tpl",
   "expect": "a number you can set"
+ },
+ {
+  "name": "layout: Fit puts the function under the open Key",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      const lw = lg && !this._compact ? Math.max(0, lg.right - r.left) : 0;",
+  "replace": "      const lw = 0;",
+  "suite": "board-regress",
+  "only": "0.18.0",
+  "expect": "no box under it"
+ },
+ {
+  "name": "layout: the list a column, not a drawer, on a board under 1000 px",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "      const c = w < 1000;",
+  "replace": "      const c = w < 760;",
+  "suite": "board-regress",
+  "only": "0.18.0",
+  "expect": "picking a function closes the list"
+ },
+ {
+  "name": "layout: the studio from Tools takes a function that isn't open",
+  "file": "custom_components/functions_board/frontend/ui/wizard.js",
+  "find": "        fn: opt.fn !== undefined ? opt.fn : ((this._data && this._data.ui.current) || ''),",
+  "replace": "        fn: opt.fn !== undefined ? opt.fn : (this._model ? this._model.label : ''),",
+  "suite": "board-regress",
+  "only": "0.18.0",
+  "expect": "the studio opens with no function open"
  }
 ]

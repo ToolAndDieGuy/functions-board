@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.18.0 (2026-11-29)
+
+- **A tidier layout.**
+  - The toolbar is one row with words:
+    - **Add** (an automation, a script, a helper, a template helper, existing ones, or a recipe)
+    - **Undo** and **Redo**
+    - **Layout** (frame, note, auto-arrange, which way it flows, arrows)
+    - **Runs**, **Debug**, **Sandbox**, **Versions** and **Pause**
+  - On a narrow screen the toolbar is a bar along the bottom, and the function list closes itself when you pick a function.
+- **Tools** at the foot of the function list: Template Studio, Explain a template, the Import manager, and Help and diagnostics.
+  - Template Studio and Explain open without a function. The studio asks which function its helper goes into, or none.
+- **The board's mode is shown.** With **Organise only**, a chip beside the function's name says so and leads to where Full manager is turned on (the integration's options).
+- **The Key starts closed** on a new board, and when it's open, Fit leaves the function beside it instead of under it.
+- **The sandbox's first dialog is short:** its warning and three lines, with what it can't show folded underneath.
+- The list's header keeps only **+**: Import is in Tools. The pencil beside a function's name is gone: **⋮** edits it.
+
 ## 0.17.0 (2026-11-29)
 
 - **Template Studio, rebuilt goals first** (Recipes → Template Studio, or a goal in the Recipes gallery). Say what you
