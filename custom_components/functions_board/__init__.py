@@ -99,6 +99,8 @@ class BoardData:
     extra_js: str | None = None
     nodered: NodeRedKept | None = None
     missing: MissingRefs | None = None
+    # Home Assistant's own template environments, normal and limited, for Template Studio (tplparse.environments)
+    tpl_envs: dict[str, Any] = field(default_factory=dict)
     versions: Versions | None = None
     checks: Checks | None = None
 

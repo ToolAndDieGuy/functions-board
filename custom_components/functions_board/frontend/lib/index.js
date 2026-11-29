@@ -10,5 +10,7 @@ export * from './ver_diff.js';
 export * from './snapshot_yaml.js';
 export * from './sandbox.js';
 export * from './clean.js';
+export * from './tpl/catalog.js';
+export * from './tpl/words.js';
 import { setLang } from './i18n.js';
 setLang('en');
