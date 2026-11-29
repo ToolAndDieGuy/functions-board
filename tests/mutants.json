@@ -2851,5 +2851,14 @@
   "suite": "board-regress",
   "only": "0.13.2 audit",
   "expect": "set up in YAML leaves it as it is"
+ },
+ {
+  "name": "board: a rebuild of a function the person has left opens it again",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      if (keep && this._data.ui.current && this._data.ui.current !== label) return;\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.16.2 a rebuild asked",
+  "expect": "the function the person went to stays open"
  }
 ]

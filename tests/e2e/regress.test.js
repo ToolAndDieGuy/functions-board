@@ -295,6 +295,9 @@ test('8.2 delete an item, a function, and a function with its items; undo each',
   await fbq(page, '.modal [data-act="del-go"]').waitFor({ timeout: 10000 });
   const t2 = await fbq(page, '.modal').innerText();
   check('8.2 Delete function says the items stay', /items themselves stay/.test(t2), t2);
+  // 0.16.2: and it's Morning it would delete (a rebuild of Garage asked for during the Undo above opened Garage again)
+  const delWhat = await el(page, (b) => b._pendingDelete && b._pendingDelete.label);
+  check('8.2 the delete is for the function that was opened (Morning), not the one before it', delWhat === morning, { delWhat, morning });
   await fbq(page, '.modal [data-act="del-go"]').click();
   await until(async () => !(await ws(page, { type: 'config/label_registry/list' })).some((l) => l.label_id === morning), 6000);
   await until(() => el(page, (b, l) => !b._data.functions.includes(l), morning), 4000);

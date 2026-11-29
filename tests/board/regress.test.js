@@ -2787,3 +2787,16 @@ test('0.16.2 a recipe tried in the sandbox never stands in for an automation of 
   check('0.16.2 recipes and names: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
+
+test('0.16.2 a rebuild asked for just before the person goes to another function never brings the first one back', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  const garage = await openFn(page, /garage/i);
+  const other = await el(page, (b, g) => b._data.functions.find((l) => l !== g), garage);
+  // a box's problems changed: the board asks to build the function again in a moment; the person goes elsewhere first
+  await el(page, (b, o) => { b._model.probSig = 'changed'; b._refreshStates(); b._open(o); }, other);
+  await page.waitForTimeout(1500);
+  const at = await el(page, (b) => ({ cur: b._data.ui.current, model: b._model && b._model.label, menu: (b._$.title.querySelector('[data-act="fn-menu"]') || {}).dataset }));
+  check('0.16.2 the function the person went to stays open, and its title\'s menu is for it', at.cur === other && at.model === other && at.menu && at.menu.label === other, { other, at });
+  check('0.16.2 rebuilds and moving on: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});

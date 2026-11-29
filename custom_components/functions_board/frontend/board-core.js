@@ -711,6 +711,10 @@ export class FunctionsBoard extends HTMLElement {
 
     async _open(label, keep, opt = {}) {
       if (!label) return;
+      // keep is building the open function again: one the person has moved off meanwhile stays shut (0.16.2: a rebuild
+      // asked for a moment earlier, when a box's problems changed, opened it again over the one they'd gone to, so the
+      // title's menu deleted the wrong function)
+      if (keep && this._data.ui.current && this._data.ui.current !== label) return;
       if (this._ver && this._ver.label !== label) { this._ver = null; this._$.board.classList.remove('vview'); }
       if (this._sbx && this._sbx.label !== label) this._closeDrawer();
       if (this._capture && this._capture.label !== label) this._capture = null;

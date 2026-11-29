@@ -33,6 +33,8 @@
   the sandbox's Z-Wave row. It listed none.
 - **Anonymised diagnostics** keep Home Assistant's own words: with an entity named "Temperature" or "Motion", an
   `attribute: temperature` or a device trigger's `type: motion` was replaced too.
+- **Going to another function** right after an Undo (or anything else that changed a box's problems) no longer
+  jumps back to the first one a moment later, where its menu would act on the wrong function.
 - **Compare** writes a sun trigger's offset as a time ("-30 min"), not "[object Object]".
 
 ## 0.16.1 (2026-11-27)
