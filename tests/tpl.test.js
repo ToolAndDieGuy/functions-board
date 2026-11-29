@@ -98,3 +98,58 @@ const flat = (k) => tplSteps(ex(k).steps);
   const sev = tplTraps(PARSED.trap_text_vs_number, {});
   check('0.17.0 errors come first, with their place and words', sev[0].sev === 'error' && sev[0].span && /can\'t be compared with a number/.test(sev[0].text), sev);
 }
+
+// ---- the blocks (lib/tpl/blocks.js): a spec in the person's terms, compiled as Home Assistant's own idioms, and read
+// back from the tree Home Assistant's Jinja makes (tests/tpl/presets.json; tests/tpl/test_blocks.py renders them)
+const PRESETS = require('./tpl/presets.json');
+const { tplCompile, tplCleanSpec, tplDecompile } = lib;
+{
+  const c = (spec) => tplCompile(spec);
+  check('0.17.0 blocks: a count of the label\'s that are on is Home Assistant\'s idiom, a number',
+    c(PRESETS.count_open_label.spec).state === "{{ expand(label_entities('windows')) | selectattr('state', 'eq', 'on') | list | count }}" && c(PRESETS.count_open_label.spec).type === 'number');
+  const cv = c(PRESETS.compare_value.spec);
+  check('0.17.0 blocks: a value that can be none is compared only when it\'s there, and is unavailable when it can\'t be told',
+    cv.state === "{% set value = states('sensor.t2') | float(none) %}{{ value is not none and value > 22 }}" && cv.availability === "{{ has_value('sensor.t2') }}" && cv.type === 'bool', cv);
+  const cz = c(PRESETS.compare_value_zero.spec);
+  check('0.17.0 blocks: counted as 0 when it can\'t be told, it is compared at once, with no availability',
+    cz.state === "{{ states('sensor.t3') | float(0) < 1 }}" && cz.availability === null, cz);
+  const av = c(PRESETS.average_area.spec).state;
+  check('0.17.0 blocks: an average leaves out what isn\'t a number, is none of nothing, and rounds none to none',
+    av.includes("map('float', none) | reject('none') | list | average(default=none) | round(1, default=none)"), av);
+  check('0.17.0 blocks: a sum is 0 of nothing, so it rounds without a default; the lowest of nothing is none',
+    c(PRESETS.sum_skip.spec).state.endsWith('| sum | round(2) }}') && c(PRESETS.min.spec).state.endsWith('| min | default(none) }}'));
+  const nm = c(PRESETS.names_empty.spec).state;
+  check('0.17.0 blocks: names are sorted, cut to the 255 characters a state can hold, and say the text for none',
+    nm.includes("| map(attribute='name') | sort | join(', ') | truncate(255, true, '…', 0)) or 'All closed' }}"), nm);
+  check('0.17.0 blocks: a quote or a backslash in a name is written as Jinja reads it', c(PRESETS.quote_in_label.spec).state.includes("label_entities('it\\'s \\\\ here')"));
+  const cl = tplCleanSpec({ src: { by: 'entities', ids: ['light.a', 'bad id', 'light.a', 7] }, combine: 'count', state: 'on', cmp: { op: 'gt', value: '0' }, missing: 'zero', round: 2 });
+  check('0.17.0 blocks: a spec is cleaned: bad and repeated ids out, a count over 0 is "any", 0 only for numbers, no rounding a yes or no',
+    JSON.stringify(cl) === JSON.stringify({ src: { by: 'entities', ids: ['light.a'] }, combine: 'any', state: ['on'], missing: 'skip' }), cl);
+  const one = tplCleanSpec({ src: { by: 'entity', id: 'sensor.x' }, combine: 'sum' });
+  const dom = tplCleanSpec({ src: { by: 'domain', domain: 'light' }, only: { domain: 'switch', dc: 'outlet' } });
+  check('0.17.0 blocks: one entity is its value, unavailable when it can\'t be told; a domain is narrowed only by device class',
+    one.combine === 'value' && one.missing === 'unavailable' && JSON.stringify(dom.only) === '{"dc":"outlet"}', [one, dom]);
+}
+{
+  const back = Object.entries(PRESETS).map(([k, p]) => {
+    const got = tplDecompile(PARSED['block_' + k], PARSED['block_' + k + '_avail'] || null);
+    return [k, JSON.stringify(got) === JSON.stringify(tplCompile(p.spec).spec), got];
+  }).filter((x) => !x[1]);
+  check('0.17.0 blocks: every preset is read back from Home Assistant\'s tree of what it compiles to, as the same spec', back.length === 0, back);
+  const own = Object.keys(PARSED).filter((k) => !k.startsWith('block_') && !['number', 'fixed_not_a_list'].includes(k) && tplDecompile(PARSED[k], null));
+  check('0.17.0 blocks: no other template of the corpus is read as blocks (names unsorted and uncut, a count with words around it)', own.length === 0, own);
+  const num = tplDecompile(PARSED.number, null);
+  check('0.17.0 blocks: a value written by hand as the blocks write it is read as blocks: float(0) | round(1) is the value, 0 when it can\'t be told, rounded',
+    JSON.stringify(num) === JSON.stringify({ src: { by: 'entity', id: 'sensor.kitchen_temp' }, combine: 'value', round: 1, missing: 'zero' }), num);
+  const fx = tplDecompile(PARSED.fixed_not_a_list, null);
+  check('0.17.0 blocks: so is the lights that are on, counted (the trap\'s fix)', fx && fx.combine === 'count' && fx.src.domain === 'light' && fx.state[0] === 'on', fx);
+  const wrong = [
+    tplDecompile(PARSED.block_average_unavailable, PARSED.block_value_round_avail), // another entity's availability
+    tplDecompile(PARSED.block_all_closed_told, null), // all, told, without its availability
+    tplDecompile(PARSED.block_value_round, null), // a value that can be none, without its availability
+    tplDecompile(PARSED.block_sum_zero, PARSED.block_average_unavailable_avail), // 0 for what can't be told, and an availability
+    tplDecompile(PARSED.block_compare_value_avail, null), // has_value alone
+  ];
+  check('0.17.0 blocks: a template with an availability the spec wouldn\'t make, or without the one it would, isn\'t read as blocks',
+    wrong.every((x) => x === null), wrong);
+}

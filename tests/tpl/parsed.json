@@ -208,6 +208,7728 @@
    "t": "Template"
   }
  },
+ "block_all_closed": {
+  "ok": true,
+  "source": "{{ expand(label_entities('windows')) | rejectattr('state', 'in', ['unavailable', 'unknown']) | rejectattr('state', 'eq', 'off') | list | count == 0 }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    150,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "expr": {
+        "args": [],
+        "dyn_args": null,
+        "dyn_kwargs": null,
+        "kwargs": [],
+        "l": 1,
+        "name": "count",
+        "node": {
+         "args": [],
+         "dyn_args": null,
+         "dyn_kwargs": null,
+         "kwargs": [],
+         "l": 1,
+         "name": "list",
+         "node": {
+          "args": [
+           {
+            "l": 1,
+            "s": [
+             106,
+             113
+            ],
+            "t": "Const",
+            "value": "state"
+           },
+           {
+            "l": 1,
+            "s": [
+             115,
+             119
+            ],
+            "t": "Const",
+            "value": "eq"
+           },
+           {
+            "l": 1,
+            "s": [
+             121,
+             126
+            ],
+            "t": "Const",
+            "value": "off"
+           }
+          ],
+          "dyn_args": null,
+          "dyn_kwargs": null,
+          "kwargs": [],
+          "l": 1,
+          "name": "rejectattr",
+          "node": {
+           "args": [
+            {
+             "l": 1,
+             "s": [
+              50,
+              57
+             ],
+             "t": "Const",
+             "value": "state"
+            },
+            {
+             "l": 1,
+             "s": [
+              59,
+              63
+             ],
+             "t": "Const",
+             "value": "in"
+            },
+            {
+             "items": [
+              {
+               "l": 1,
+               "s": [
+                66,
+                79
+               ],
+               "t": "Const",
+               "value": "unavailable"
+              },
+              {
+               "l": 1,
+               "s": [
+                81,
+                90
+               ],
+               "t": "Const",
+               "value": "unknown"
+              }
+             ],
+             "l": 1,
+             "s": [
+              65,
+              91
+             ],
+             "t": "List"
+            }
+           ],
+           "dyn_args": null,
+           "dyn_kwargs": null,
+           "kwargs": [],
+           "l": 1,
+           "name": "rejectattr",
+           "node": {
+            "args": [
+             {
+              "args": [
+               {
+                "l": 1,
+                "s": [
+                 25,
+                 34
+                ],
+                "t": "Const",
+                "value": "windows"
+               }
+              ],
+              "dyn_args": null,
+              "dyn_kwargs": null,
+              "kwargs": [],
+              "l": 1,
+              "node": {
+               "ctx": "load",
+               "l": 1,
+               "name": "label_entities",
+               "s": [
+                10,
+                24
+               ],
+               "t": "Name"
+              },
+              "s": [
+               10,
+               35
+              ],
+              "t": "Call"
+             }
+            ],
+            "dyn_args": null,
+            "dyn_kwargs": null,
+            "kwargs": [],
+            "l": 1,
+            "node": {
+             "ctx": "load",
+             "l": 1,
+             "name": "expand",
+             "s": [
+              3,
+              9
+             ],
+             "t": "Name"
+            },
+            "s": [
+             3,
+             36
+            ],
+            "t": "Call"
+           },
+           "s": [
+            3,
+            92
+           ],
+           "t": "Filter"
+          },
+          "s": [
+           3,
+           127
+          ],
+          "t": "Filter"
+         },
+         "s": [
+          3,
+          134
+         ],
+         "t": "Filter"
+        },
+        "s": [
+         3,
+         142
+        ],
+        "t": "Filter"
+       },
+       "l": 1,
+       "ops": [
+        {
+         "expr": {
+          "l": 1,
+          "s": [
+           146,
+           147
+          ],
+          "t": "Const",
+          "value": 0
+         },
+         "l": null,
+         "op": "eq",
+         "t": "Operand"
+        }
+       ],
+       "s": [
+        3,
+        147
+       ],
+       "t": "Compare"
+      }
+     ],
+     "s": [
+      3,
+      147
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    150
+   ],
+   "t": "Template"
+  }
+ },
+ "block_all_closed_told": {
+  "ok": true,
+  "source": "{{ expand(['binary_sensor.w2', 'binary_sensor.w3']) | rejectattr('state', 'eq', 'off') | list | count == 0 }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    109,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "expr": {
+        "args": [],
+        "dyn_args": null,
+        "dyn_kwargs": null,
+        "kwargs": [],
+        "l": 1,
+        "name": "count",
+        "node": {
+         "args": [],
+         "dyn_args": null,
+         "dyn_kwargs": null,
+         "kwargs": [],
+         "l": 1,
+         "name": "list",
+         "node": {
+          "args": [
+           {
+            "l": 1,
+            "s": [
+             65,
+             72
+            ],
+            "t": "Const",
+            "value": "state"
+           },
+           {
+            "l": 1,
+            "s": [
+             74,
+             78
+            ],
+            "t": "Const",
+            "value": "eq"
+           },
+           {
+            "l": 1,
+            "s": [
+             80,
+             85
+            ],
+            "t": "Const",
+            "value": "off"
+           }
+          ],
+          "dyn_args": null,
+          "dyn_kwargs": null,
+          "kwargs": [],
+          "l": 1,
+          "name": "rejectattr",
+          "node": {
+           "args": [
+            {
+             "items": [
+              {
+               "l": 1,
+               "s": [
+                11,
+                29
+               ],
+               "t": "Const",
+               "value": "binary_sensor.w2"
+              },
+              {
+               "l": 1,
+               "s": [
+                31,
+                49
+               ],
+               "t": "Const",
+               "value": "binary_sensor.w3"
+              }
+             ],
+             "l": 1,
+             "s": [
+              10,
+              50
+             ],
+             "t": "List"
+            }
+           ],
+           "dyn_args": null,
+           "dyn_kwargs": null,
+           "kwargs": [],
+           "l": 1,
+           "node": {
+            "ctx": "load",
+            "l": 1,
+            "name": "expand",
+            "s": [
+             3,
+             9
+            ],
+            "t": "Name"
+           },
+           "s": [
+            3,
+            51
+           ],
+           "t": "Call"
+          },
+          "s": [
+           3,
+           86
+          ],
+          "t": "Filter"
+         },
+         "s": [
+          3,
+          93
+         ],
+         "t": "Filter"
+        },
+        "s": [
+         3,
+         101
+        ],
+        "t": "Filter"
+       },
+       "l": 1,
+       "ops": [
+        {
+         "expr": {
+          "l": 1,
+          "s": [
+           105,
+           106
+          ],
+          "t": "Const",
+          "value": 0
+         },
+         "l": null,
+         "op": "eq",
+         "t": "Operand"
+        }
+       ],
+       "s": [
+        3,
+        106
+       ],
+       "t": "Compare"
+      }
+     ],
+     "s": [
+      3,
+      106
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    109
+   ],
+   "t": "Template"
+  }
+ },
+ "block_all_closed_told_avail": {
+  "ok": true,
+  "source": "{{ expand(['binary_sensor.w2', 'binary_sensor.w3']) | selectattr('state', 'in', ['unavailable', 'unknown']) | list | count == 0 }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    130,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "expr": {
+        "args": [],
+        "dyn_args": null,
+        "dyn_kwargs": null,
+        "kwargs": [],
+        "l": 1,
+        "name": "count",
+        "node": {
+         "args": [],
+         "dyn_args": null,
+         "dyn_kwargs": null,
+         "kwargs": [],
+         "l": 1,
+         "name": "list",
+         "node": {
+          "args": [
+           {
+            "l": 1,
+            "s": [
+             65,
+             72
+            ],
+            "t": "Const",
+            "value": "state"
+           },
+           {
+            "l": 1,
+            "s": [
+             74,
+             78
+            ],
+            "t": "Const",
+            "value": "in"
+           },
+           {
+            "items": [
+             {
+              "l": 1,
+              "s": [
+               81,
+               94
+              ],
+              "t": "Const",
+              "value": "unavailable"
+             },
+             {
+              "l": 1,
+              "s": [
+               96,
+               105
+              ],
+              "t": "Const",
+              "value": "unknown"
+             }
+            ],
+            "l": 1,
+            "s": [
+             80,
+             106
+            ],
+            "t": "List"
+           }
+          ],
+          "dyn_args": null,
+          "dyn_kwargs": null,
+          "kwargs": [],
+          "l": 1,
+          "name": "selectattr",
+          "node": {
+           "args": [
+            {
+             "items": [
+              {
+               "l": 1,
+               "s": [
+                11,
+                29
+               ],
+               "t": "Const",
+               "value": "binary_sensor.w2"
+              },
+              {
+               "l": 1,
+               "s": [
+                31,
+                49
+               ],
+               "t": "Const",
+               "value": "binary_sensor.w3"
+              }
+             ],
+             "l": 1,
+             "s": [
+              10,
+              50
+             ],
+             "t": "List"
+            }
+           ],
+           "dyn_args": null,
+           "dyn_kwargs": null,
+           "kwargs": [],
+           "l": 1,
+           "node": {
+            "ctx": "load",
+            "l": 1,
+            "name": "expand",
+            "s": [
+             3,
+             9
+            ],
+            "t": "Name"
+           },
+           "s": [
+            3,
+            51
+           ],
+           "t": "Call"
+          },
+          "s": [
+           3,
+           107
+          ],
+          "t": "Filter"
+         },
+         "s": [
+          3,
+          114
+         ],
+         "t": "Filter"
+        },
+        "s": [
+         3,
+         122
+        ],
+        "t": "Filter"
+       },
+       "l": 1,
+       "ops": [
+        {
+         "expr": {
+          "l": 1,
+          "s": [
+           126,
+           127
+          ],
+          "t": "Const",
+          "value": 0
+         },
+         "l": null,
+         "op": "eq",
+         "t": "Operand"
+        }
+       ],
+       "s": [
+        3,
+        127
+       ],
+       "t": "Compare"
+      }
+     ],
+     "s": [
+      3,
+      127
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    130
+   ],
+   "t": "Template"
+  }
+ },
+ "block_all_closed_two": {
+  "ok": true,
+  "source": "{{ expand(['binary_sensor.w2', 'binary_sensor.w3']) | rejectattr('state', 'in', ['unavailable', 'unknown']) | rejectattr('state', 'eq', 'off') | list | count == 0 }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    165,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "expr": {
+        "args": [],
+        "dyn_args": null,
+        "dyn_kwargs": null,
+        "kwargs": [],
+        "l": 1,
+        "name": "count",
+        "node": {
+         "args": [],
+         "dyn_args": null,
+         "dyn_kwargs": null,
+         "kwargs": [],
+         "l": 1,
+         "name": "list",
+         "node": {
+          "args": [
+           {
+            "l": 1,
+            "s": [
+             121,
+             128
+            ],
+            "t": "Const",
+            "value": "state"
+           },
+           {
+            "l": 1,
+            "s": [
+             130,
+             134
+            ],
+            "t": "Const",
+            "value": "eq"
+           },
+           {
+            "l": 1,
+            "s": [
+             136,
+             141
+            ],
+            "t": "Const",
+            "value": "off"
+           }
+          ],
+          "dyn_args": null,
+          "dyn_kwargs": null,
+          "kwargs": [],
+          "l": 1,
+          "name": "rejectattr",
+          "node": {
+           "args": [
+            {
+             "l": 1,
+             "s": [
+              65,
+              72
+             ],
+             "t": "Const",
+             "value": "state"
+            },
+            {
+             "l": 1,
+             "s": [
+              74,
+              78
+             ],
+             "t": "Const",
+             "value": "in"
+            },
+            {
+             "items": [
+              {
+               "l": 1,
+               "s": [
+                81,
+                94
+               ],
+               "t": "Const",
+               "value": "unavailable"
+              },
+              {
+               "l": 1,
+               "s": [
+                96,
+                105
+               ],
+               "t": "Const",
+               "value": "unknown"
+              }
+             ],
+             "l": 1,
+             "s": [
+              80,
+              106
+             ],
+             "t": "List"
+            }
+           ],
+           "dyn_args": null,
+           "dyn_kwargs": null,
+           "kwargs": [],
+           "l": 1,
+           "name": "rejectattr",
+           "node": {
+            "args": [
+             {
+              "items": [
+               {
+                "l": 1,
+                "s": [
+                 11,
+                 29
+                ],
+                "t": "Const",
+                "value": "binary_sensor.w2"
+               },
+               {
+                "l": 1,
+                "s": [
+                 31,
+                 49
+                ],
+                "t": "Const",
+                "value": "binary_sensor.w3"
+               }
+              ],
+              "l": 1,
+              "s": [
+               10,
+               50
+              ],
+              "t": "List"
+             }
+            ],
+            "dyn_args": null,
+            "dyn_kwargs": null,
+            "kwargs": [],
+            "l": 1,
+            "node": {
+             "ctx": "load",
+             "l": 1,
+             "name": "expand",
+             "s": [
+              3,
+              9
+             ],
+             "t": "Name"
+            },
+            "s": [
+             3,
+             51
+            ],
+            "t": "Call"
+           },
+           "s": [
+            3,
+            107
+           ],
+           "t": "Filter"
+          },
+          "s": [
+           3,
+           142
+          ],
+          "t": "Filter"
+         },
+         "s": [
+          3,
+          149
+         ],
+         "t": "Filter"
+        },
+        "s": [
+         3,
+         157
+        ],
+        "t": "Filter"
+       },
+       "l": 1,
+       "ops": [
+        {
+         "expr": {
+          "l": 1,
+          "s": [
+           161,
+           162
+          ],
+          "t": "Const",
+          "value": 0
+         },
+         "l": null,
+         "op": "eq",
+         "t": "Operand"
+        }
+       ],
+       "s": [
+        3,
+        162
+       ],
+       "t": "Compare"
+      }
+     ],
+     "s": [
+      3,
+      162
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    165
+   ],
+   "t": "Template"
+  }
+ },
+ "block_any_open_dc": {
+  "ok": true,
+  "source": "{{ expand(label_entities('windows')) | selectattr('domain', 'eq', 'binary_sensor') | selectattr('attributes.device_class', 'eq', 'window') | selectattr('state', 'eq', 'on') | list | count > 0 }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    194,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "expr": {
+        "args": [],
+        "dyn_args": null,
+        "dyn_kwargs": null,
+        "kwargs": [],
+        "l": 1,
+        "name": "count",
+        "node": {
+         "args": [],
+         "dyn_args": null,
+         "dyn_kwargs": null,
+         "kwargs": [],
+         "l": 1,
+         "name": "list",
+         "node": {
+          "args": [
+           {
+            "l": 1,
+            "s": [
+             152,
+             159
+            ],
+            "t": "Const",
+            "value": "state"
+           },
+           {
+            "l": 1,
+            "s": [
+             161,
+             165
+            ],
+            "t": "Const",
+            "value": "eq"
+           },
+           {
+            "l": 1,
+            "s": [
+             167,
+             171
+            ],
+            "t": "Const",
+            "value": "on"
+           }
+          ],
+          "dyn_args": null,
+          "dyn_kwargs": null,
+          "kwargs": [],
+          "l": 1,
+          "name": "selectattr",
+          "node": {
+           "args": [
+            {
+             "l": 1,
+             "s": [
+              96,
+              121
+             ],
+             "t": "Const",
+             "value": "attributes.device_class"
+            },
+            {
+             "l": 1,
+             "s": [
+              123,
+              127
+             ],
+             "t": "Const",
+             "value": "eq"
+            },
+            {
+             "l": 1,
+             "s": [
+              129,
+              137
+             ],
+             "t": "Const",
+             "value": "window"
+            }
+           ],
+           "dyn_args": null,
+           "dyn_kwargs": null,
+           "kwargs": [],
+           "l": 1,
+           "name": "selectattr",
+           "node": {
+            "args": [
+             {
+              "l": 1,
+              "s": [
+               50,
+               58
+              ],
+              "t": "Const",
+              "value": "domain"
+             },
+             {
+              "l": 1,
+              "s": [
+               60,
+               64
+              ],
+              "t": "Const",
+              "value": "eq"
+             },
+             {
+              "l": 1,
+              "s": [
+               66,
+               81
+              ],
+              "t": "Const",
+              "value": "binary_sensor"
+             }
+            ],
+            "dyn_args": null,
+            "dyn_kwargs": null,
+            "kwargs": [],
+            "l": 1,
+            "name": "selectattr",
+            "node": {
+             "args": [
+              {
+               "args": [
+                {
+                 "l": 1,
+                 "s": [
+                  25,
+                  34
+                 ],
+                 "t": "Const",
+                 "value": "windows"
+                }
+               ],
+               "dyn_args": null,
+               "dyn_kwargs": null,
+               "kwargs": [],
+               "l": 1,
+               "node": {
+                "ctx": "load",
+                "l": 1,
+                "name": "label_entities",
+                "s": [
+                 10,
+                 24
+                ],
+                "t": "Name"
+               },
+               "s": [
+                10,
+                35
+               ],
+               "t": "Call"
+              }
+             ],
+             "dyn_args": null,
+             "dyn_kwargs": null,
+             "kwargs": [],
+             "l": 1,
+             "node": {
+              "ctx": "load",
+              "l": 1,
+              "name": "expand",
+              "s": [
+               3,
+               9
+              ],
+              "t": "Name"
+             },
+             "s": [
+              3,
+              36
+             ],
+             "t": "Call"
+            },
+            "s": [
+             3,
+             82
+            ],
+            "t": "Filter"
+           },
+           "s": [
+            3,
+            138
+           ],
+           "t": "Filter"
+          },
+          "s": [
+           3,
+           172
+          ],
+          "t": "Filter"
+         },
+         "s": [
+          3,
+          179
+         ],
+         "t": "Filter"
+        },
+        "s": [
+         3,
+         187
+        ],
+        "t": "Filter"
+       },
+       "l": 1,
+       "ops": [
+        {
+         "expr": {
+          "l": 1,
+          "s": [
+           190,
+           191
+          ],
+          "t": "Const",
+          "value": 0
+         },
+         "l": null,
+         "op": "gt",
+         "t": "Operand"
+        }
+       ],
+       "s": [
+        3,
+        191
+       ],
+       "t": "Compare"
+      }
+     ],
+     "s": [
+      3,
+      191
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    194
+   ],
+   "t": "Template"
+  }
+ },
+ "block_average_area": {
+  "ok": true,
+  "source": "{{ expand(area_entities('hall')) | map(attribute='state') | map('float', none) | reject('none') | list | average(default=none) | round(1, default=none) }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    154,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "args": [
+        {
+         "l": 1,
+         "s": [
+          135,
+          136
+         ],
+         "t": "Const",
+         "value": 1
+        }
+       ],
+       "dyn_args": null,
+       "dyn_kwargs": null,
+       "kwargs": [
+        {
+         "key": "default",
+         "l": 1,
+         "t": "Keyword",
+         "value": {
+          "l": 1,
+          "s": [
+           146,
+           150
+          ],
+          "t": "Const",
+          "value": null
+         }
+        }
+       ],
+       "l": 1,
+       "name": "round",
+       "node": {
+        "args": [],
+        "dyn_args": null,
+        "dyn_kwargs": null,
+        "kwargs": [
+         {
+          "key": "default",
+          "l": 1,
+          "t": "Keyword",
+          "value": {
+           "l": 1,
+           "s": [
+            121,
+            125
+           ],
+           "t": "Const",
+           "value": null
+          }
+         }
+        ],
+        "l": 1,
+        "name": "average",
+        "node": {
+         "args": [],
+         "dyn_args": null,
+         "dyn_kwargs": null,
+         "kwargs": [],
+         "l": 1,
+         "name": "list",
+         "node": {
+          "args": [
+           {
+            "l": 1,
+            "s": [
+             88,
+             94
+            ],
+            "t": "Const",
+            "value": "none"
+           }
+          ],
+          "dyn_args": null,
+          "dyn_kwargs": null,
+          "kwargs": [],
+          "l": 1,
+          "name": "reject",
+          "node": {
+           "args": [
+            {
+             "l": 1,
+             "s": [
+              64,
+              71
+             ],
+             "t": "Const",
+             "value": "float"
+            },
+            {
+             "l": 1,
+             "s": [
+              73,
+              77
+             ],
+             "t": "Const",
+             "value": null
+            }
+           ],
+           "dyn_args": null,
+           "dyn_kwargs": null,
+           "kwargs": [],
+           "l": 1,
+           "name": "map",
+           "node": {
+            "args": [],
+            "dyn_args": null,
+            "dyn_kwargs": null,
+            "kwargs": [
+             {
+              "key": "attribute",
+              "l": 1,
+              "t": "Keyword",
+              "value": {
+               "l": 1,
+               "s": [
+                49,
+                56
+               ],
+               "t": "Const",
+               "value": "state"
+              }
+             }
+            ],
+            "l": 1,
+            "name": "map",
+            "node": {
+             "args": [
+              {
+               "args": [
+                {
+                 "l": 1,
+                 "s": [
+                  24,
+                  30
+                 ],
+                 "t": "Const",
+                 "value": "hall"
+                }
+               ],
+               "dyn_args": null,
+               "dyn_kwargs": null,
+               "kwargs": [],
+               "l": 1,
+               "node": {
+                "ctx": "load",
+                "l": 1,
+                "name": "area_entities",
+                "s": [
+                 10,
+                 23
+                ],
+                "t": "Name"
+               },
+               "s": [
+                10,
+                31
+               ],
+               "t": "Call"
+              }
+             ],
+             "dyn_args": null,
+             "dyn_kwargs": null,
+             "kwargs": [],
+             "l": 1,
+             "node": {
+              "ctx": "load",
+              "l": 1,
+              "name": "expand",
+              "s": [
+               3,
+               9
+              ],
+              "t": "Name"
+             },
+             "s": [
+              3,
+              32
+             ],
+             "t": "Call"
+            },
+            "s": [
+             3,
+             57
+            ],
+            "t": "Filter"
+           },
+           "s": [
+            3,
+            78
+           ],
+           "t": "Filter"
+          },
+          "s": [
+           3,
+           95
+          ],
+          "t": "Filter"
+         },
+         "s": [
+          3,
+          102
+         ],
+         "t": "Filter"
+        },
+        "s": [
+         3,
+         126
+        ],
+        "t": "Filter"
+       },
+       "s": [
+        3,
+        151
+       ],
+       "t": "Filter"
+      }
+     ],
+     "s": [
+      3,
+      151
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    154
+   ],
+   "t": "Template"
+  }
+ },
+ "block_average_nothing": {
+  "ok": true,
+  "source": "{{ expand(['sensor.t3', 'sensor.t4']) | map(attribute='state') | map('float', none) | reject('none') | list | average(default=none) }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    134,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "args": [],
+       "dyn_args": null,
+       "dyn_kwargs": null,
+       "kwargs": [
+        {
+         "key": "default",
+         "l": 1,
+         "t": "Keyword",
+         "value": {
+          "l": 1,
+          "s": [
+           126,
+           130
+          ],
+          "t": "Const",
+          "value": null
+         }
+        }
+       ],
+       "l": 1,
+       "name": "average",
+       "node": {
+        "args": [],
+        "dyn_args": null,
+        "dyn_kwargs": null,
+        "kwargs": [],
+        "l": 1,
+        "name": "list",
+        "node": {
+         "args": [
+          {
+           "l": 1,
+           "s": [
+            93,
+            99
+           ],
+           "t": "Const",
+           "value": "none"
+          }
+         ],
+         "dyn_args": null,
+         "dyn_kwargs": null,
+         "kwargs": [],
+         "l": 1,
+         "name": "reject",
+         "node": {
+          "args": [
+           {
+            "l": 1,
+            "s": [
+             69,
+             76
+            ],
+            "t": "Const",
+            "value": "float"
+           },
+           {
+            "l": 1,
+            "s": [
+             78,
+             82
+            ],
+            "t": "Const",
+            "value": null
+           }
+          ],
+          "dyn_args": null,
+          "dyn_kwargs": null,
+          "kwargs": [],
+          "l": 1,
+          "name": "map",
+          "node": {
+           "args": [],
+           "dyn_args": null,
+           "dyn_kwargs": null,
+           "kwargs": [
+            {
+             "key": "attribute",
+             "l": 1,
+             "t": "Keyword",
+             "value": {
+              "l": 1,
+              "s": [
+               54,
+               61
+              ],
+              "t": "Const",
+              "value": "state"
+             }
+            }
+           ],
+           "l": 1,
+           "name": "map",
+           "node": {
+            "args": [
+             {
+              "items": [
+               {
+                "l": 1,
+                "s": [
+                 11,
+                 22
+                ],
+                "t": "Const",
+                "value": "sensor.t3"
+               },
+               {
+                "l": 1,
+                "s": [
+                 24,
+                 35
+                ],
+                "t": "Const",
+                "value": "sensor.t4"
+               }
+              ],
+              "l": 1,
+              "s": [
+               10,
+               36
+              ],
+              "t": "List"
+             }
+            ],
+            "dyn_args": null,
+            "dyn_kwargs": null,
+            "kwargs": [],
+            "l": 1,
+            "node": {
+             "ctx": "load",
+             "l": 1,
+             "name": "expand",
+             "s": [
+              3,
+              9
+             ],
+             "t": "Name"
+            },
+            "s": [
+             3,
+             37
+            ],
+            "t": "Call"
+           },
+           "s": [
+            3,
+            62
+           ],
+           "t": "Filter"
+          },
+          "s": [
+           3,
+           83
+          ],
+          "t": "Filter"
+         },
+         "s": [
+          3,
+          100
+         ],
+         "t": "Filter"
+        },
+        "s": [
+         3,
+         107
+        ],
+        "t": "Filter"
+       },
+       "s": [
+        3,
+        131
+       ],
+       "t": "Filter"
+      }
+     ],
+     "s": [
+      3,
+      131
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    134
+   ],
+   "t": "Template"
+  }
+ },
+ "block_average_nothing_above": {
+  "ok": true,
+  "source": "{% set value = expand(['sensor.t3', 'sensor.t4']) | map(attribute='state') | map('float', none) | reject('none') | list | average(default=none) %}{{ value is not none and value > 1 }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    146,
+    "stmt"
+   ],
+   [
+    146,
+    183,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "node": {
+      "args": [],
+      "dyn_args": null,
+      "dyn_kwargs": null,
+      "kwargs": [
+       {
+        "key": "default",
+        "l": 1,
+        "t": "Keyword",
+        "value": {
+         "l": 1,
+         "s": [
+          138,
+          142
+         ],
+         "t": "Const",
+         "value": null
+        }
+       }
+      ],
+      "l": 1,
+      "name": "average",
+      "node": {
+       "args": [],
+       "dyn_args": null,
+       "dyn_kwargs": null,
+       "kwargs": [],
+       "l": 1,
+       "name": "list",
+       "node": {
+        "args": [
+         {
+          "l": 1,
+          "s": [
+           105,
+           111
+          ],
+          "t": "Const",
+          "value": "none"
+         }
+        ],
+        "dyn_args": null,
+        "dyn_kwargs": null,
+        "kwargs": [],
+        "l": 1,
+        "name": "reject",
+        "node": {
+         "args": [
+          {
+           "l": 1,
+           "s": [
+            81,
+            88
+           ],
+           "t": "Const",
+           "value": "float"
+          },
+          {
+           "l": 1,
+           "s": [
+            90,
+            94
+           ],
+           "t": "Const",
+           "value": null
+          }
+         ],
+         "dyn_args": null,
+         "dyn_kwargs": null,
+         "kwargs": [],
+         "l": 1,
+         "name": "map",
+         "node": {
+          "args": [],
+          "dyn_args": null,
+          "dyn_kwargs": null,
+          "kwargs": [
+           {
+            "key": "attribute",
+            "l": 1,
+            "t": "Keyword",
+            "value": {
+             "l": 1,
+             "s": [
+              66,
+              73
+             ],
+             "t": "Const",
+             "value": "state"
+            }
+           }
+          ],
+          "l": 1,
+          "name": "map",
+          "node": {
+           "args": [
+            {
+             "items": [
+              {
+               "l": 1,
+               "s": [
+                23,
+                34
+               ],
+               "t": "Const",
+               "value": "sensor.t3"
+              },
+              {
+               "l": 1,
+               "s": [
+                36,
+                47
+               ],
+               "t": "Const",
+               "value": "sensor.t4"
+              }
+             ],
+             "l": 1,
+             "s": [
+              22,
+              48
+             ],
+             "t": "List"
+            }
+           ],
+           "dyn_args": null,
+           "dyn_kwargs": null,
+           "kwargs": [],
+           "l": 1,
+           "node": {
+            "ctx": "load",
+            "l": 1,
+            "name": "expand",
+            "s": [
+             15,
+             21
+            ],
+            "t": "Name"
+           },
+           "s": [
+            15,
+            49
+           ],
+           "t": "Call"
+          },
+          "s": [
+           15,
+           74
+          ],
+          "t": "Filter"
+         },
+         "s": [
+          15,
+          95
+         ],
+         "t": "Filter"
+        },
+        "s": [
+         15,
+         112
+        ],
+        "t": "Filter"
+       },
+       "s": [
+        15,
+        119
+       ],
+       "t": "Filter"
+      },
+      "s": [
+       15,
+       143
+      ],
+      "t": "Filter"
+     },
+     "s": [
+      3,
+      143
+     ],
+     "t": "Assign",
+     "target": {
+      "ctx": "store",
+      "l": 1,
+      "name": "value",
+      "s": [
+       7,
+       12
+      ],
+      "t": "Name"
+     }
+    },
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "l": 1,
+       "left": {
+        "l": 1,
+        "node": {
+         "args": [],
+         "dyn_args": null,
+         "dyn_kwargs": null,
+         "kwargs": [],
+         "l": 1,
+         "name": "none",
+         "node": {
+          "ctx": "load",
+          "l": 1,
+          "name": "value",
+          "s": [
+           149,
+           154
+          ],
+          "t": "Name"
+         },
+         "t": "Test"
+        },
+        "s": [
+         149,
+         166
+        ],
+        "t": "Not"
+       },
+       "right": {
+        "expr": {
+         "ctx": "load",
+         "l": 1,
+         "name": "value",
+         "s": [
+          171,
+          176
+         ],
+         "t": "Name"
+        },
+        "l": 1,
+        "ops": [
+         {
+          "expr": {
+           "l": 1,
+           "s": [
+            179,
+            180
+           ],
+           "t": "Const",
+           "value": 1
+          },
+          "l": null,
+          "op": "gt",
+          "t": "Operand"
+         }
+        ],
+        "s": [
+         171,
+         180
+        ],
+        "t": "Compare"
+       },
+       "s": [
+        149,
+        180
+       ],
+       "t": "And"
+      }
+     ],
+     "s": [
+      149,
+      180
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    183
+   ],
+   "t": "Template"
+  }
+ },
+ "block_average_unavailable": {
+  "ok": true,
+  "source": "{{ expand(['sensor.t1', 'sensor.t3']) | map(attribute='state') | map('float', none) | reject('none') | list | average(default=none) }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    134,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "args": [],
+       "dyn_args": null,
+       "dyn_kwargs": null,
+       "kwargs": [
+        {
+         "key": "default",
+         "l": 1,
+         "t": "Keyword",
+         "value": {
+          "l": 1,
+          "s": [
+           126,
+           130
+          ],
+          "t": "Const",
+          "value": null
+         }
+        }
+       ],
+       "l": 1,
+       "name": "average",
+       "node": {
+        "args": [],
+        "dyn_args": null,
+        "dyn_kwargs": null,
+        "kwargs": [],
+        "l": 1,
+        "name": "list",
+        "node": {
+         "args": [
+          {
+           "l": 1,
+           "s": [
+            93,
+            99
+           ],
+           "t": "Const",
+           "value": "none"
+          }
+         ],
+         "dyn_args": null,
+         "dyn_kwargs": null,
+         "kwargs": [],
+         "l": 1,
+         "name": "reject",
+         "node": {
+          "args": [
+           {
+            "l": 1,
+            "s": [
+             69,
+             76
+            ],
+            "t": "Const",
+            "value": "float"
+           },
+           {
+            "l": 1,
+            "s": [
+             78,
+             82
+            ],
+            "t": "Const",
+            "value": null
+           }
+          ],
+          "dyn_args": null,
+          "dyn_kwargs": null,
+          "kwargs": [],
+          "l": 1,
+          "name": "map",
+          "node": {
+           "args": [],
+           "dyn_args": null,
+           "dyn_kwargs": null,
+           "kwargs": [
+            {
+             "key": "attribute",
+             "l": 1,
+             "t": "Keyword",
+             "value": {
+              "l": 1,
+              "s": [
+               54,
+               61
+              ],
+              "t": "Const",
+              "value": "state"
+             }
+            }
+           ],
+           "l": 1,
+           "name": "map",
+           "node": {
+            "args": [
+             {
+              "items": [
+               {
+                "l": 1,
+                "s": [
+                 11,
+                 22
+                ],
+                "t": "Const",
+                "value": "sensor.t1"
+               },
+               {
+                "l": 1,
+                "s": [
+                 24,
+                 35
+                ],
+                "t": "Const",
+                "value": "sensor.t3"
+               }
+              ],
+              "l": 1,
+              "s": [
+               10,
+               36
+              ],
+              "t": "List"
+             }
+            ],
+            "dyn_args": null,
+            "dyn_kwargs": null,
+            "kwargs": [],
+            "l": 1,
+            "node": {
+             "ctx": "load",
+             "l": 1,
+             "name": "expand",
+             "s": [
+              3,
+              9
+             ],
+             "t": "Name"
+            },
+            "s": [
+             3,
+             37
+            ],
+            "t": "Call"
+           },
+           "s": [
+            3,
+            62
+           ],
+           "t": "Filter"
+          },
+          "s": [
+           3,
+           83
+          ],
+          "t": "Filter"
+         },
+         "s": [
+          3,
+          100
+         ],
+         "t": "Filter"
+        },
+        "s": [
+         3,
+         107
+        ],
+        "t": "Filter"
+       },
+       "s": [
+        3,
+        131
+       ],
+       "t": "Filter"
+      }
+     ],
+     "s": [
+      3,
+      131
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    134
+   ],
+   "t": "Template"
+  }
+ },
+ "block_average_unavailable_avail": {
+  "ok": true,
+  "source": "{{ expand(['sensor.t1', 'sensor.t3']) | selectattr('state', 'in', ['unavailable', 'unknown']) | list | count == 0 }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    116,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "expr": {
+        "args": [],
+        "dyn_args": null,
+        "dyn_kwargs": null,
+        "kwargs": [],
+        "l": 1,
+        "name": "count",
+        "node": {
+         "args": [],
+         "dyn_args": null,
+         "dyn_kwargs": null,
+         "kwargs": [],
+         "l": 1,
+         "name": "list",
+         "node": {
+          "args": [
+           {
+            "l": 1,
+            "s": [
+             51,
+             58
+            ],
+            "t": "Const",
+            "value": "state"
+           },
+           {
+            "l": 1,
+            "s": [
+             60,
+             64
+            ],
+            "t": "Const",
+            "value": "in"
+           },
+           {
+            "items": [
+             {
+              "l": 1,
+              "s": [
+               67,
+               80
+              ],
+              "t": "Const",
+              "value": "unavailable"
+             },
+             {
+              "l": 1,
+              "s": [
+               82,
+               91
+              ],
+              "t": "Const",
+              "value": "unknown"
+             }
+            ],
+            "l": 1,
+            "s": [
+             66,
+             92
+            ],
+            "t": "List"
+           }
+          ],
+          "dyn_args": null,
+          "dyn_kwargs": null,
+          "kwargs": [],
+          "l": 1,
+          "name": "selectattr",
+          "node": {
+           "args": [
+            {
+             "items": [
+              {
+               "l": 1,
+               "s": [
+                11,
+                22
+               ],
+               "t": "Const",
+               "value": "sensor.t1"
+              },
+              {
+               "l": 1,
+               "s": [
+                24,
+                35
+               ],
+               "t": "Const",
+               "value": "sensor.t3"
+              }
+             ],
+             "l": 1,
+             "s": [
+              10,
+              36
+             ],
+             "t": "List"
+            }
+           ],
+           "dyn_args": null,
+           "dyn_kwargs": null,
+           "kwargs": [],
+           "l": 1,
+           "node": {
+            "ctx": "load",
+            "l": 1,
+            "name": "expand",
+            "s": [
+             3,
+             9
+            ],
+            "t": "Name"
+           },
+           "s": [
+            3,
+            37
+           ],
+           "t": "Call"
+          },
+          "s": [
+           3,
+           93
+          ],
+          "t": "Filter"
+         },
+         "s": [
+          3,
+          100
+         ],
+         "t": "Filter"
+        },
+        "s": [
+         3,
+         108
+        ],
+        "t": "Filter"
+       },
+       "l": 1,
+       "ops": [
+        {
+         "expr": {
+          "l": 1,
+          "s": [
+           112,
+           113
+          ],
+          "t": "Const",
+          "value": 0
+         },
+         "l": null,
+         "op": "eq",
+         "t": "Operand"
+        }
+       ],
+       "s": [
+        3,
+        113
+       ],
+       "t": "Compare"
+      }
+     ],
+     "s": [
+      3,
+      113
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    116
+   ],
+   "t": "Template"
+  }
+ },
+ "block_average_zero": {
+  "ok": true,
+  "source": "{{ expand(['sensor.t1', 'sensor.t2', 'sensor.t3']) | map(attribute='state') | map('float', 0) | list | average(default=none) | round(2, default=none) }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    152,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "args": [
+        {
+         "l": 1,
+         "s": [
+          133,
+          134
+         ],
+         "t": "Const",
+         "value": 2
+        }
+       ],
+       "dyn_args": null,
+       "dyn_kwargs": null,
+       "kwargs": [
+        {
+         "key": "default",
+         "l": 1,
+         "t": "Keyword",
+         "value": {
+          "l": 1,
+          "s": [
+           144,
+           148
+          ],
+          "t": "Const",
+          "value": null
+         }
+        }
+       ],
+       "l": 1,
+       "name": "round",
+       "node": {
+        "args": [],
+        "dyn_args": null,
+        "dyn_kwargs": null,
+        "kwargs": [
+         {
+          "key": "default",
+          "l": 1,
+          "t": "Keyword",
+          "value": {
+           "l": 1,
+           "s": [
+            119,
+            123
+           ],
+           "t": "Const",
+           "value": null
+          }
+         }
+        ],
+        "l": 1,
+        "name": "average",
+        "node": {
+         "args": [],
+         "dyn_args": null,
+         "dyn_kwargs": null,
+         "kwargs": [],
+         "l": 1,
+         "name": "list",
+         "node": {
+          "args": [
+           {
+            "l": 1,
+            "s": [
+             82,
+             89
+            ],
+            "t": "Const",
+            "value": "float"
+           },
+           {
+            "l": 1,
+            "s": [
+             91,
+             92
+            ],
+            "t": "Const",
+            "value": 0
+           }
+          ],
+          "dyn_args": null,
+          "dyn_kwargs": null,
+          "kwargs": [],
+          "l": 1,
+          "name": "map",
+          "node": {
+           "args": [],
+           "dyn_args": null,
+           "dyn_kwargs": null,
+           "kwargs": [
+            {
+             "key": "attribute",
+             "l": 1,
+             "t": "Keyword",
+             "value": {
+              "l": 1,
+              "s": [
+               67,
+               74
+              ],
+              "t": "Const",
+              "value": "state"
+             }
+            }
+           ],
+           "l": 1,
+           "name": "map",
+           "node": {
+            "args": [
+             {
+              "items": [
+               {
+                "l": 1,
+                "s": [
+                 11,
+                 22
+                ],
+                "t": "Const",
+                "value": "sensor.t1"
+               },
+               {
+                "l": 1,
+                "s": [
+                 24,
+                 35
+                ],
+                "t": "Const",
+                "value": "sensor.t2"
+               },
+               {
+                "l": 1,
+                "s": [
+                 37,
+                 48
+                ],
+                "t": "Const",
+                "value": "sensor.t3"
+               }
+              ],
+              "l": 1,
+              "s": [
+               10,
+               49
+              ],
+              "t": "List"
+             }
+            ],
+            "dyn_args": null,
+            "dyn_kwargs": null,
+            "kwargs": [],
+            "l": 1,
+            "node": {
+             "ctx": "load",
+             "l": 1,
+             "name": "expand",
+             "s": [
+              3,
+              9
+             ],
+             "t": "Name"
+            },
+            "s": [
+             3,
+             50
+            ],
+            "t": "Call"
+           },
+           "s": [
+            3,
+            75
+           ],
+           "t": "Filter"
+          },
+          "s": [
+           3,
+           93
+          ],
+          "t": "Filter"
+         },
+         "s": [
+          3,
+          100
+         ],
+         "t": "Filter"
+        },
+        "s": [
+         3,
+         124
+        ],
+        "t": "Filter"
+       },
+       "s": [
+        3,
+        149
+       ],
+       "t": "Filter"
+      }
+     ],
+     "s": [
+      3,
+      149
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    152
+   ],
+   "t": "Template"
+  }
+ },
+ "block_compare_count": {
+  "ok": true,
+  "source": "{{ expand(label_entities('windows')) | selectattr('state', 'eq', 'on') | list | count >= 2 }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    93,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "expr": {
+        "args": [],
+        "dyn_args": null,
+        "dyn_kwargs": null,
+        "kwargs": [],
+        "l": 1,
+        "name": "count",
+        "node": {
+         "args": [],
+         "dyn_args": null,
+         "dyn_kwargs": null,
+         "kwargs": [],
+         "l": 1,
+         "name": "list",
+         "node": {
+          "args": [
+           {
+            "l": 1,
+            "s": [
+             50,
+             57
+            ],
+            "t": "Const",
+            "value": "state"
+           },
+           {
+            "l": 1,
+            "s": [
+             59,
+             63
+            ],
+            "t": "Const",
+            "value": "eq"
+           },
+           {
+            "l": 1,
+            "s": [
+             65,
+             69
+            ],
+            "t": "Const",
+            "value": "on"
+           }
+          ],
+          "dyn_args": null,
+          "dyn_kwargs": null,
+          "kwargs": [],
+          "l": 1,
+          "name": "selectattr",
+          "node": {
+           "args": [
+            {
+             "args": [
+              {
+               "l": 1,
+               "s": [
+                25,
+                34
+               ],
+               "t": "Const",
+               "value": "windows"
+              }
+             ],
+             "dyn_args": null,
+             "dyn_kwargs": null,
+             "kwargs": [],
+             "l": 1,
+             "node": {
+              "ctx": "load",
+              "l": 1,
+              "name": "label_entities",
+              "s": [
+               10,
+               24
+              ],
+              "t": "Name"
+             },
+             "s": [
+              10,
+              35
+             ],
+             "t": "Call"
+            }
+           ],
+           "dyn_args": null,
+           "dyn_kwargs": null,
+           "kwargs": [],
+           "l": 1,
+           "node": {
+            "ctx": "load",
+            "l": 1,
+            "name": "expand",
+            "s": [
+             3,
+             9
+            ],
+            "t": "Name"
+           },
+           "s": [
+            3,
+            36
+           ],
+           "t": "Call"
+          },
+          "s": [
+           3,
+           70
+          ],
+          "t": "Filter"
+         },
+         "s": [
+          3,
+          77
+         ],
+         "t": "Filter"
+        },
+        "s": [
+         3,
+         85
+        ],
+        "t": "Filter"
+       },
+       "l": 1,
+       "ops": [
+        {
+         "expr": {
+          "l": 1,
+          "s": [
+           89,
+           90
+          ],
+          "t": "Const",
+          "value": 2
+         },
+         "l": null,
+         "op": "gteq",
+         "t": "Operand"
+        }
+       ],
+       "s": [
+        3,
+        90
+       ],
+       "t": "Compare"
+      }
+     ],
+     "s": [
+      3,
+      90
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    93
+   ],
+   "t": "Template"
+  }
+ },
+ "block_compare_sum": {
+  "ok": true,
+  "source": "{{ expand('group.temps') | map(attribute='state') | map('float', none) | reject('none') | list | sum != 0 }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    108,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "expr": {
+        "args": [],
+        "dyn_args": null,
+        "dyn_kwargs": null,
+        "kwargs": [],
+        "l": 1,
+        "name": "sum",
+        "node": {
+         "args": [],
+         "dyn_args": null,
+         "dyn_kwargs": null,
+         "kwargs": [],
+         "l": 1,
+         "name": "list",
+         "node": {
+          "args": [
+           {
+            "l": 1,
+            "s": [
+             80,
+             86
+            ],
+            "t": "Const",
+            "value": "none"
+           }
+          ],
+          "dyn_args": null,
+          "dyn_kwargs": null,
+          "kwargs": [],
+          "l": 1,
+          "name": "reject",
+          "node": {
+           "args": [
+            {
+             "l": 1,
+             "s": [
+              56,
+              63
+             ],
+             "t": "Const",
+             "value": "float"
+            },
+            {
+             "l": 1,
+             "s": [
+              65,
+              69
+             ],
+             "t": "Const",
+             "value": null
+            }
+           ],
+           "dyn_args": null,
+           "dyn_kwargs": null,
+           "kwargs": [],
+           "l": 1,
+           "name": "map",
+           "node": {
+            "args": [],
+            "dyn_args": null,
+            "dyn_kwargs": null,
+            "kwargs": [
+             {
+              "key": "attribute",
+              "l": 1,
+              "t": "Keyword",
+              "value": {
+               "l": 1,
+               "s": [
+                41,
+                48
+               ],
+               "t": "Const",
+               "value": "state"
+              }
+             }
+            ],
+            "l": 1,
+            "name": "map",
+            "node": {
+             "args": [
+              {
+               "l": 1,
+               "s": [
+                10,
+                23
+               ],
+               "t": "Const",
+               "value": "group.temps"
+              }
+             ],
+             "dyn_args": null,
+             "dyn_kwargs": null,
+             "kwargs": [],
+             "l": 1,
+             "node": {
+              "ctx": "load",
+              "l": 1,
+              "name": "expand",
+              "s": [
+               3,
+               9
+              ],
+              "t": "Name"
+             },
+             "s": [
+              3,
+              24
+             ],
+             "t": "Call"
+            },
+            "s": [
+             3,
+             49
+            ],
+            "t": "Filter"
+           },
+           "s": [
+            3,
+            70
+           ],
+           "t": "Filter"
+          },
+          "s": [
+           3,
+           87
+          ],
+          "t": "Filter"
+         },
+         "s": [
+          3,
+          94
+         ],
+         "t": "Filter"
+        },
+        "s": [
+         3,
+         100
+        ],
+        "t": "Filter"
+       },
+       "l": 1,
+       "ops": [
+        {
+         "expr": {
+          "l": 1,
+          "s": [
+           104,
+           105
+          ],
+          "t": "Const",
+          "value": 0
+         },
+         "l": null,
+         "op": "ne",
+         "t": "Operand"
+        }
+       ],
+       "s": [
+        3,
+        105
+       ],
+       "t": "Compare"
+      }
+     ],
+     "s": [
+      3,
+      105
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    108
+   ],
+   "t": "Template"
+  }
+ },
+ "block_compare_value": {
+  "ok": true,
+  "source": "{% set value = states('sensor.t2') | float(none) %}{{ value is not none and value > 22 }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    51,
+    "stmt"
+   ],
+   [
+    51,
+    89,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "node": {
+      "args": [
+       {
+        "l": 1,
+        "s": [
+         43,
+         47
+        ],
+        "t": "Const",
+        "value": null
+       }
+      ],
+      "dyn_args": null,
+      "dyn_kwargs": null,
+      "kwargs": [],
+      "l": 1,
+      "name": "float",
+      "node": {
+       "args": [
+        {
+         "l": 1,
+         "s": [
+          22,
+          33
+         ],
+         "t": "Const",
+         "value": "sensor.t2"
+        }
+       ],
+       "dyn_args": null,
+       "dyn_kwargs": null,
+       "kwargs": [],
+       "l": 1,
+       "node": {
+        "ctx": "load",
+        "l": 1,
+        "name": "states",
+        "s": [
+         15,
+         21
+        ],
+        "t": "Name"
+       },
+       "s": [
+        15,
+        34
+       ],
+       "t": "Call"
+      },
+      "s": [
+       15,
+       48
+      ],
+      "t": "Filter"
+     },
+     "s": [
+      3,
+      48
+     ],
+     "t": "Assign",
+     "target": {
+      "ctx": "store",
+      "l": 1,
+      "name": "value",
+      "s": [
+       7,
+       12
+      ],
+      "t": "Name"
+     }
+    },
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "l": 1,
+       "left": {
+        "l": 1,
+        "node": {
+         "args": [],
+         "dyn_args": null,
+         "dyn_kwargs": null,
+         "kwargs": [],
+         "l": 1,
+         "name": "none",
+         "node": {
+          "ctx": "load",
+          "l": 1,
+          "name": "value",
+          "s": [
+           54,
+           59
+          ],
+          "t": "Name"
+         },
+         "t": "Test"
+        },
+        "s": [
+         54,
+         71
+        ],
+        "t": "Not"
+       },
+       "right": {
+        "expr": {
+         "ctx": "load",
+         "l": 1,
+         "name": "value",
+         "s": [
+          76,
+          81
+         ],
+         "t": "Name"
+        },
+        "l": 1,
+        "ops": [
+         {
+          "expr": {
+           "l": 1,
+           "s": [
+            84,
+            86
+           ],
+           "t": "Const",
+           "value": 22
+          },
+          "l": null,
+          "op": "gt",
+          "t": "Operand"
+         }
+        ],
+        "s": [
+         76,
+         86
+        ],
+        "t": "Compare"
+       },
+       "s": [
+        54,
+        86
+       ],
+       "t": "And"
+      }
+     ],
+     "s": [
+      54,
+      86
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    89
+   ],
+   "t": "Template"
+  }
+ },
+ "block_compare_value_avail": {
+  "ok": true,
+  "source": "{{ has_value('sensor.t2') }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    28,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "args": [
+        {
+         "l": 1,
+         "s": [
+          13,
+          24
+         ],
+         "t": "Const",
+         "value": "sensor.t2"
+        }
+       ],
+       "dyn_args": null,
+       "dyn_kwargs": null,
+       "kwargs": [],
+       "l": 1,
+       "node": {
+        "ctx": "load",
+        "l": 1,
+        "name": "has_value",
+        "s": [
+         3,
+         12
+        ],
+        "t": "Name"
+       },
+       "s": [
+        3,
+        25
+       ],
+       "t": "Call"
+      }
+     ],
+     "s": [
+      3,
+      25
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    28
+   ],
+   "t": "Template"
+  }
+ },
+ "block_compare_value_missing": {
+  "ok": true,
+  "source": "{% set value = states('sensor.t3') | float(none) %}{{ value is not none and value <= -5.5 }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    51,
+    "stmt"
+   ],
+   [
+    51,
+    92,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "node": {
+      "args": [
+       {
+        "l": 1,
+        "s": [
+         43,
+         47
+        ],
+        "t": "Const",
+        "value": null
+       }
+      ],
+      "dyn_args": null,
+      "dyn_kwargs": null,
+      "kwargs": [],
+      "l": 1,
+      "name": "float",
+      "node": {
+       "args": [
+        {
+         "l": 1,
+         "s": [
+          22,
+          33
+         ],
+         "t": "Const",
+         "value": "sensor.t3"
+        }
+       ],
+       "dyn_args": null,
+       "dyn_kwargs": null,
+       "kwargs": [],
+       "l": 1,
+       "node": {
+        "ctx": "load",
+        "l": 1,
+        "name": "states",
+        "s": [
+         15,
+         21
+        ],
+        "t": "Name"
+       },
+       "s": [
+        15,
+        34
+       ],
+       "t": "Call"
+      },
+      "s": [
+       15,
+       48
+      ],
+      "t": "Filter"
+     },
+     "s": [
+      3,
+      48
+     ],
+     "t": "Assign",
+     "target": {
+      "ctx": "store",
+      "l": 1,
+      "name": "value",
+      "s": [
+       7,
+       12
+      ],
+      "t": "Name"
+     }
+    },
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "l": 1,
+       "left": {
+        "l": 1,
+        "node": {
+         "args": [],
+         "dyn_args": null,
+         "dyn_kwargs": null,
+         "kwargs": [],
+         "l": 1,
+         "name": "none",
+         "node": {
+          "ctx": "load",
+          "l": 1,
+          "name": "value",
+          "s": [
+           54,
+           59
+          ],
+          "t": "Name"
+         },
+         "t": "Test"
+        },
+        "s": [
+         54,
+         71
+        ],
+        "t": "Not"
+       },
+       "right": {
+        "expr": {
+         "ctx": "load",
+         "l": 1,
+         "name": "value",
+         "s": [
+          76,
+          81
+         ],
+         "t": "Name"
+        },
+        "l": 1,
+        "ops": [
+         {
+          "expr": {
+           "l": 1,
+           "node": {
+            "l": 1,
+            "s": [
+             86,
+             89
+            ],
+            "t": "Const",
+            "value": 5.5
+           },
+           "s": [
+            85,
+            89
+           ],
+           "t": "Neg"
+          },
+          "l": null,
+          "op": "lteq",
+          "t": "Operand"
+         }
+        ],
+        "s": [
+         76,
+         89
+        ],
+        "t": "Compare"
+       },
+       "s": [
+        54,
+        89
+       ],
+       "t": "And"
+      }
+     ],
+     "s": [
+      54,
+      89
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    92
+   ],
+   "t": "Template"
+  }
+ },
+ "block_compare_value_missing_avail": {
+  "ok": true,
+  "source": "{{ has_value('sensor.t3') }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    28,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "args": [
+        {
+         "l": 1,
+         "s": [
+          13,
+          24
+         ],
+         "t": "Const",
+         "value": "sensor.t3"
+        }
+       ],
+       "dyn_args": null,
+       "dyn_kwargs": null,
+       "kwargs": [],
+       "l": 1,
+       "node": {
+        "ctx": "load",
+        "l": 1,
+        "name": "has_value",
+        "s": [
+         3,
+         12
+        ],
+        "t": "Name"
+       },
+       "s": [
+        3,
+        25
+       ],
+       "t": "Call"
+      }
+     ],
+     "s": [
+      3,
+      25
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    28
+   ],
+   "t": "Template"
+  }
+ },
+ "block_compare_value_zero": {
+  "ok": true,
+  "source": "{{ states('sensor.t3') | float(0) < 1 }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    40,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "expr": {
+        "args": [
+         {
+          "l": 1,
+          "s": [
+           31,
+           32
+          ],
+          "t": "Const",
+          "value": 0
+         }
+        ],
+        "dyn_args": null,
+        "dyn_kwargs": null,
+        "kwargs": [],
+        "l": 1,
+        "name": "float",
+        "node": {
+         "args": [
+          {
+           "l": 1,
+           "s": [
+            10,
+            21
+           ],
+           "t": "Const",
+           "value": "sensor.t3"
+          }
+         ],
+         "dyn_args": null,
+         "dyn_kwargs": null,
+         "kwargs": [],
+         "l": 1,
+         "node": {
+          "ctx": "load",
+          "l": 1,
+          "name": "states",
+          "s": [
+           3,
+           9
+          ],
+          "t": "Name"
+         },
+         "s": [
+          3,
+          22
+         ],
+         "t": "Call"
+        },
+        "s": [
+         3,
+         33
+        ],
+        "t": "Filter"
+       },
+       "l": 1,
+       "ops": [
+        {
+         "expr": {
+          "l": 1,
+          "s": [
+           36,
+           37
+          ],
+          "t": "Const",
+          "value": 1
+         },
+         "l": null,
+         "op": "lt",
+         "t": "Operand"
+        }
+       ],
+       "s": [
+        3,
+        37
+       ],
+       "t": "Compare"
+      }
+     ],
+     "s": [
+      3,
+      37
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    40
+   ],
+   "t": "Template"
+  }
+ },
+ "block_count_open_label": {
+  "ok": true,
+  "source": "{{ expand(label_entities('windows')) | selectattr('state', 'eq', 'on') | list | count }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    88,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "args": [],
+       "dyn_args": null,
+       "dyn_kwargs": null,
+       "kwargs": [],
+       "l": 1,
+       "name": "count",
+       "node": {
+        "args": [],
+        "dyn_args": null,
+        "dyn_kwargs": null,
+        "kwargs": [],
+        "l": 1,
+        "name": "list",
+        "node": {
+         "args": [
+          {
+           "l": 1,
+           "s": [
+            50,
+            57
+           ],
+           "t": "Const",
+           "value": "state"
+          },
+          {
+           "l": 1,
+           "s": [
+            59,
+            63
+           ],
+           "t": "Const",
+           "value": "eq"
+          },
+          {
+           "l": 1,
+           "s": [
+            65,
+            69
+           ],
+           "t": "Const",
+           "value": "on"
+          }
+         ],
+         "dyn_args": null,
+         "dyn_kwargs": null,
+         "kwargs": [],
+         "l": 1,
+         "name": "selectattr",
+         "node": {
+          "args": [
+           {
+            "args": [
+             {
+              "l": 1,
+              "s": [
+               25,
+               34
+              ],
+              "t": "Const",
+              "value": "windows"
+             }
+            ],
+            "dyn_args": null,
+            "dyn_kwargs": null,
+            "kwargs": [],
+            "l": 1,
+            "node": {
+             "ctx": "load",
+             "l": 1,
+             "name": "label_entities",
+             "s": [
+              10,
+              24
+             ],
+             "t": "Name"
+            },
+            "s": [
+             10,
+             35
+            ],
+            "t": "Call"
+           }
+          ],
+          "dyn_args": null,
+          "dyn_kwargs": null,
+          "kwargs": [],
+          "l": 1,
+          "node": {
+           "ctx": "load",
+           "l": 1,
+           "name": "expand",
+           "s": [
+            3,
+            9
+           ],
+           "t": "Name"
+          },
+          "s": [
+           3,
+           36
+          ],
+          "t": "Call"
+         },
+         "s": [
+          3,
+          70
+         ],
+         "t": "Filter"
+        },
+        "s": [
+         3,
+         77
+        ],
+        "t": "Filter"
+       },
+       "s": [
+        3,
+        85
+       ],
+       "t": "Filter"
+      }
+     ],
+     "s": [
+      3,
+      85
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    88
+   ],
+   "t": "Template"
+  }
+ },
+ "block_domain_lights_on": {
+  "ok": true,
+  "source": "{{ states.light | selectattr('state', 'eq', 'on') | list | count }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    67,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "args": [],
+       "dyn_args": null,
+       "dyn_kwargs": null,
+       "kwargs": [],
+       "l": 1,
+       "name": "count",
+       "node": {
+        "args": [],
+        "dyn_args": null,
+        "dyn_kwargs": null,
+        "kwargs": [],
+        "l": 1,
+        "name": "list",
+        "node": {
+         "args": [
+          {
+           "l": 1,
+           "s": [
+            29,
+            36
+           ],
+           "t": "Const",
+           "value": "state"
+          },
+          {
+           "l": 1,
+           "s": [
+            38,
+            42
+           ],
+           "t": "Const",
+           "value": "eq"
+          },
+          {
+           "l": 1,
+           "s": [
+            44,
+            48
+           ],
+           "t": "Const",
+           "value": "on"
+          }
+         ],
+         "dyn_args": null,
+         "dyn_kwargs": null,
+         "kwargs": [],
+         "l": 1,
+         "name": "selectattr",
+         "node": {
+          "attr": "light",
+          "ctx": "load",
+          "l": 1,
+          "node": {
+           "ctx": "load",
+           "l": 1,
+           "name": "states",
+           "s": [
+            3,
+            9
+           ],
+           "t": "Name"
+          },
+          "s": [
+           3,
+           15
+          ],
+          "t": "Getattr"
+         },
+         "s": [
+          3,
+          49
+         ],
+         "t": "Filter"
+        },
+        "s": [
+         3,
+         56
+        ],
+        "t": "Filter"
+       },
+       "s": [
+        3,
+        64
+       ],
+       "t": "Filter"
+      }
+     ],
+     "s": [
+      3,
+      64
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    67
+   ],
+   "t": "Template"
+  }
+ },
+ "block_group_sum": {
+  "ok": true,
+  "source": "{{ expand('group.temps') | map(attribute='state') | map('float', none) | reject('none') | list | sum | round(2) }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    114,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "args": [
+        {
+         "l": 1,
+         "s": [
+          109,
+          110
+         ],
+         "t": "Const",
+         "value": 2
+        }
+       ],
+       "dyn_args": null,
+       "dyn_kwargs": null,
+       "kwargs": [],
+       "l": 1,
+       "name": "round",
+       "node": {
+        "args": [],
+        "dyn_args": null,
+        "dyn_kwargs": null,
+        "kwargs": [],
+        "l": 1,
+        "name": "sum",
+        "node": {
+         "args": [],
+         "dyn_args": null,
+         "dyn_kwargs": null,
+         "kwargs": [],
+         "l": 1,
+         "name": "list",
+         "node": {
+          "args": [
+           {
+            "l": 1,
+            "s": [
+             80,
+             86
+            ],
+            "t": "Const",
+            "value": "none"
+           }
+          ],
+          "dyn_args": null,
+          "dyn_kwargs": null,
+          "kwargs": [],
+          "l": 1,
+          "name": "reject",
+          "node": {
+           "args": [
+            {
+             "l": 1,
+             "s": [
+              56,
+              63
+             ],
+             "t": "Const",
+             "value": "float"
+            },
+            {
+             "l": 1,
+             "s": [
+              65,
+              69
+             ],
+             "t": "Const",
+             "value": null
+            }
+           ],
+           "dyn_args": null,
+           "dyn_kwargs": null,
+           "kwargs": [],
+           "l": 1,
+           "name": "map",
+           "node": {
+            "args": [],
+            "dyn_args": null,
+            "dyn_kwargs": null,
+            "kwargs": [
+             {
+              "key": "attribute",
+              "l": 1,
+              "t": "Keyword",
+              "value": {
+               "l": 1,
+               "s": [
+                41,
+                48
+               ],
+               "t": "Const",
+               "value": "state"
+              }
+             }
+            ],
+            "l": 1,
+            "name": "map",
+            "node": {
+             "args": [
+              {
+               "l": 1,
+               "s": [
+                10,
+                23
+               ],
+               "t": "Const",
+               "value": "group.temps"
+              }
+             ],
+             "dyn_args": null,
+             "dyn_kwargs": null,
+             "kwargs": [],
+             "l": 1,
+             "node": {
+              "ctx": "load",
+              "l": 1,
+              "name": "expand",
+              "s": [
+               3,
+               9
+              ],
+              "t": "Name"
+             },
+             "s": [
+              3,
+              24
+             ],
+             "t": "Call"
+            },
+            "s": [
+             3,
+             49
+            ],
+            "t": "Filter"
+           },
+           "s": [
+            3,
+            70
+           ],
+           "t": "Filter"
+          },
+          "s": [
+           3,
+           87
+          ],
+          "t": "Filter"
+         },
+         "s": [
+          3,
+          94
+         ],
+         "t": "Filter"
+        },
+        "s": [
+         3,
+         100
+        ],
+        "t": "Filter"
+       },
+       "s": [
+        3,
+        111
+       ],
+       "t": "Filter"
+      }
+     ],
+     "s": [
+      3,
+      111
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    114
+   ],
+   "t": "Template"
+  }
+ },
+ "block_max": {
+  "ok": true,
+  "source": "{{ expand(['sensor.t1', 'sensor.t2', 'sensor.t3']) | map(attribute='state') | map('float', none) | reject('none') | list | max | default(none) }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    145,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "args": [
+        {
+         "l": 1,
+         "s": [
+          137,
+          141
+         ],
+         "t": "Const",
+         "value": null
+        }
+       ],
+       "dyn_args": null,
+       "dyn_kwargs": null,
+       "kwargs": [],
+       "l": 1,
+       "name": "default",
+       "node": {
+        "args": [],
+        "dyn_args": null,
+        "dyn_kwargs": null,
+        "kwargs": [],
+        "l": 1,
+        "name": "max",
+        "node": {
+         "args": [],
+         "dyn_args": null,
+         "dyn_kwargs": null,
+         "kwargs": [],
+         "l": 1,
+         "name": "list",
+         "node": {
+          "args": [
+           {
+            "l": 1,
+            "s": [
+             106,
+             112
+            ],
+            "t": "Const",
+            "value": "none"
+           }
+          ],
+          "dyn_args": null,
+          "dyn_kwargs": null,
+          "kwargs": [],
+          "l": 1,
+          "name": "reject",
+          "node": {
+           "args": [
+            {
+             "l": 1,
+             "s": [
+              82,
+              89
+             ],
+             "t": "Const",
+             "value": "float"
+            },
+            {
+             "l": 1,
+             "s": [
+              91,
+              95
+             ],
+             "t": "Const",
+             "value": null
+            }
+           ],
+           "dyn_args": null,
+           "dyn_kwargs": null,
+           "kwargs": [],
+           "l": 1,
+           "name": "map",
+           "node": {
+            "args": [],
+            "dyn_args": null,
+            "dyn_kwargs": null,
+            "kwargs": [
+             {
+              "key": "attribute",
+              "l": 1,
+              "t": "Keyword",
+              "value": {
+               "l": 1,
+               "s": [
+                67,
+                74
+               ],
+               "t": "Const",
+               "value": "state"
+              }
+             }
+            ],
+            "l": 1,
+            "name": "map",
+            "node": {
+             "args": [
+              {
+               "items": [
+                {
+                 "l": 1,
+                 "s": [
+                  11,
+                  22
+                 ],
+                 "t": "Const",
+                 "value": "sensor.t1"
+                },
+                {
+                 "l": 1,
+                 "s": [
+                  24,
+                  35
+                 ],
+                 "t": "Const",
+                 "value": "sensor.t2"
+                },
+                {
+                 "l": 1,
+                 "s": [
+                  37,
+                  48
+                 ],
+                 "t": "Const",
+                 "value": "sensor.t3"
+                }
+               ],
+               "l": 1,
+               "s": [
+                10,
+                49
+               ],
+               "t": "List"
+              }
+             ],
+             "dyn_args": null,
+             "dyn_kwargs": null,
+             "kwargs": [],
+             "l": 1,
+             "node": {
+              "ctx": "load",
+              "l": 1,
+              "name": "expand",
+              "s": [
+               3,
+               9
+              ],
+              "t": "Name"
+             },
+             "s": [
+              3,
+              50
+             ],
+             "t": "Call"
+            },
+            "s": [
+             3,
+             75
+            ],
+            "t": "Filter"
+           },
+           "s": [
+            3,
+            96
+           ],
+           "t": "Filter"
+          },
+          "s": [
+           3,
+           113
+          ],
+          "t": "Filter"
+         },
+         "s": [
+          3,
+          120
+         ],
+         "t": "Filter"
+        },
+        "s": [
+         3,
+         126
+        ],
+        "t": "Filter"
+       },
+       "s": [
+        3,
+        142
+       ],
+       "t": "Filter"
+      }
+     ],
+     "s": [
+      3,
+      142
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    145
+   ],
+   "t": "Template"
+  }
+ },
+ "block_max_nothing_round": {
+  "ok": true,
+  "source": "{{ expand(['sensor.t3', 'sensor.t4']) | map(attribute='state') | map('float', none) | reject('none') | list | max | default(none) | round(1, default=none) }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    157,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "args": [
+        {
+         "l": 1,
+         "s": [
+          138,
+          139
+         ],
+         "t": "Const",
+         "value": 1
+        }
+       ],
+       "dyn_args": null,
+       "dyn_kwargs": null,
+       "kwargs": [
+        {
+         "key": "default",
+         "l": 1,
+         "t": "Keyword",
+         "value": {
+          "l": 1,
+          "s": [
+           149,
+           153
+          ],
+          "t": "Const",
+          "value": null
+         }
+        }
+       ],
+       "l": 1,
+       "name": "round",
+       "node": {
+        "args": [
+         {
+          "l": 1,
+          "s": [
+           124,
+           128
+          ],
+          "t": "Const",
+          "value": null
+         }
+        ],
+        "dyn_args": null,
+        "dyn_kwargs": null,
+        "kwargs": [],
+        "l": 1,
+        "name": "default",
+        "node": {
+         "args": [],
+         "dyn_args": null,
+         "dyn_kwargs": null,
+         "kwargs": [],
+         "l": 1,
+         "name": "max",
+         "node": {
+          "args": [],
+          "dyn_args": null,
+          "dyn_kwargs": null,
+          "kwargs": [],
+          "l": 1,
+          "name": "list",
+          "node": {
+           "args": [
+            {
+             "l": 1,
+             "s": [
+              93,
+              99
+             ],
+             "t": "Const",
+             "value": "none"
+            }
+           ],
+           "dyn_args": null,
+           "dyn_kwargs": null,
+           "kwargs": [],
+           "l": 1,
+           "name": "reject",
+           "node": {
+            "args": [
+             {
+              "l": 1,
+              "s": [
+               69,
+               76
+              ],
+              "t": "Const",
+              "value": "float"
+             },
+             {
+              "l": 1,
+              "s": [
+               78,
+               82
+              ],
+              "t": "Const",
+              "value": null
+             }
+            ],
+            "dyn_args": null,
+            "dyn_kwargs": null,
+            "kwargs": [],
+            "l": 1,
+            "name": "map",
+            "node": {
+             "args": [],
+             "dyn_args": null,
+             "dyn_kwargs": null,
+             "kwargs": [
+              {
+               "key": "attribute",
+               "l": 1,
+               "t": "Keyword",
+               "value": {
+                "l": 1,
+                "s": [
+                 54,
+                 61
+                ],
+                "t": "Const",
+                "value": "state"
+               }
+              }
+             ],
+             "l": 1,
+             "name": "map",
+             "node": {
+              "args": [
+               {
+                "items": [
+                 {
+                  "l": 1,
+                  "s": [
+                   11,
+                   22
+                  ],
+                  "t": "Const",
+                  "value": "sensor.t3"
+                 },
+                 {
+                  "l": 1,
+                  "s": [
+                   24,
+                   35
+                  ],
+                  "t": "Const",
+                  "value": "sensor.t4"
+                 }
+                ],
+                "l": 1,
+                "s": [
+                 10,
+                 36
+                ],
+                "t": "List"
+               }
+              ],
+              "dyn_args": null,
+              "dyn_kwargs": null,
+              "kwargs": [],
+              "l": 1,
+              "node": {
+               "ctx": "load",
+               "l": 1,
+               "name": "expand",
+               "s": [
+                3,
+                9
+               ],
+               "t": "Name"
+              },
+              "s": [
+               3,
+               37
+              ],
+              "t": "Call"
+             },
+             "s": [
+              3,
+              62
+             ],
+             "t": "Filter"
+            },
+            "s": [
+             3,
+             83
+            ],
+            "t": "Filter"
+           },
+           "s": [
+            3,
+            100
+           ],
+           "t": "Filter"
+          },
+          "s": [
+           3,
+           107
+          ],
+          "t": "Filter"
+         },
+         "s": [
+          3,
+          113
+         ],
+         "t": "Filter"
+        },
+        "s": [
+         3,
+         129
+        ],
+        "t": "Filter"
+       },
+       "s": [
+        3,
+        154
+       ],
+       "t": "Filter"
+      }
+     ],
+     "s": [
+      3,
+      154
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    157
+   ],
+   "t": "Template"
+  }
+ },
+ "block_median": {
+  "ok": true,
+  "source": "{{ expand(['sensor.t1', 'sensor.t2', 'sensor.t5']) | map(attribute='state') | map('float', none) | reject('none') | list | median(default=none) }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    146,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "args": [],
+       "dyn_args": null,
+       "dyn_kwargs": null,
+       "kwargs": [
+        {
+         "key": "default",
+         "l": 1,
+         "t": "Keyword",
+         "value": {
+          "l": 1,
+          "s": [
+           138,
+           142
+          ],
+          "t": "Const",
+          "value": null
+         }
+        }
+       ],
+       "l": 1,
+       "name": "median",
+       "node": {
+        "args": [],
+        "dyn_args": null,
+        "dyn_kwargs": null,
+        "kwargs": [],
+        "l": 1,
+        "name": "list",
+        "node": {
+         "args": [
+          {
+           "l": 1,
+           "s": [
+            106,
+            112
+           ],
+           "t": "Const",
+           "value": "none"
+          }
+         ],
+         "dyn_args": null,
+         "dyn_kwargs": null,
+         "kwargs": [],
+         "l": 1,
+         "name": "reject",
+         "node": {
+          "args": [
+           {
+            "l": 1,
+            "s": [
+             82,
+             89
+            ],
+            "t": "Const",
+            "value": "float"
+           },
+           {
+            "l": 1,
+            "s": [
+             91,
+             95
+            ],
+            "t": "Const",
+            "value": null
+           }
+          ],
+          "dyn_args": null,
+          "dyn_kwargs": null,
+          "kwargs": [],
+          "l": 1,
+          "name": "map",
+          "node": {
+           "args": [],
+           "dyn_args": null,
+           "dyn_kwargs": null,
+           "kwargs": [
+            {
+             "key": "attribute",
+             "l": 1,
+             "t": "Keyword",
+             "value": {
+              "l": 1,
+              "s": [
+               67,
+               74
+              ],
+              "t": "Const",
+              "value": "state"
+             }
+            }
+           ],
+           "l": 1,
+           "name": "map",
+           "node": {
+            "args": [
+             {
+              "items": [
+               {
+                "l": 1,
+                "s": [
+                 11,
+                 22
+                ],
+                "t": "Const",
+                "value": "sensor.t1"
+               },
+               {
+                "l": 1,
+                "s": [
+                 24,
+                 35
+                ],
+                "t": "Const",
+                "value": "sensor.t2"
+               },
+               {
+                "l": 1,
+                "s": [
+                 37,
+                 48
+                ],
+                "t": "Const",
+                "value": "sensor.t5"
+               }
+              ],
+              "l": 1,
+              "s": [
+               10,
+               49
+              ],
+              "t": "List"
+             }
+            ],
+            "dyn_args": null,
+            "dyn_kwargs": null,
+            "kwargs": [],
+            "l": 1,
+            "node": {
+             "ctx": "load",
+             "l": 1,
+             "name": "expand",
+             "s": [
+              3,
+              9
+             ],
+             "t": "Name"
+            },
+            "s": [
+             3,
+             50
+            ],
+            "t": "Call"
+           },
+           "s": [
+            3,
+            75
+           ],
+           "t": "Filter"
+          },
+          "s": [
+           3,
+           96
+          ],
+          "t": "Filter"
+         },
+         "s": [
+          3,
+          113
+         ],
+         "t": "Filter"
+        },
+        "s": [
+         3,
+         120
+        ],
+        "t": "Filter"
+       },
+       "s": [
+        3,
+        143
+       ],
+       "t": "Filter"
+      }
+     ],
+     "s": [
+      3,
+      143
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    146
+   ],
+   "t": "Template"
+  }
+ },
+ "block_min": {
+  "ok": true,
+  "source": "{{ expand(['sensor.t1', 'sensor.t2', 'sensor.t3']) | map(attribute='state') | map('float', none) | reject('none') | list | min | default(none) }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    145,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "args": [
+        {
+         "l": 1,
+         "s": [
+          137,
+          141
+         ],
+         "t": "Const",
+         "value": null
+        }
+       ],
+       "dyn_args": null,
+       "dyn_kwargs": null,
+       "kwargs": [],
+       "l": 1,
+       "name": "default",
+       "node": {
+        "args": [],
+        "dyn_args": null,
+        "dyn_kwargs": null,
+        "kwargs": [],
+        "l": 1,
+        "name": "min",
+        "node": {
+         "args": [],
+         "dyn_args": null,
+         "dyn_kwargs": null,
+         "kwargs": [],
+         "l": 1,
+         "name": "list",
+         "node": {
+          "args": [
+           {
+            "l": 1,
+            "s": [
+             106,
+             112
+            ],
+            "t": "Const",
+            "value": "none"
+           }
+          ],
+          "dyn_args": null,
+          "dyn_kwargs": null,
+          "kwargs": [],
+          "l": 1,
+          "name": "reject",
+          "node": {
+           "args": [
+            {
+             "l": 1,
+             "s": [
+              82,
+              89
+             ],
+             "t": "Const",
+             "value": "float"
+            },
+            {
+             "l": 1,
+             "s": [
+              91,
+              95
+             ],
+             "t": "Const",
+             "value": null
+            }
+           ],
+           "dyn_args": null,
+           "dyn_kwargs": null,
+           "kwargs": [],
+           "l": 1,
+           "name": "map",
+           "node": {
+            "args": [],
+            "dyn_args": null,
+            "dyn_kwargs": null,
+            "kwargs": [
+             {
+              "key": "attribute",
+              "l": 1,
+              "t": "Keyword",
+              "value": {
+               "l": 1,
+               "s": [
+                67,
+                74
+               ],
+               "t": "Const",
+               "value": "state"
+              }
+             }
+            ],
+            "l": 1,
+            "name": "map",
+            "node": {
+             "args": [
+              {
+               "items": [
+                {
+                 "l": 1,
+                 "s": [
+                  11,
+                  22
+                 ],
+                 "t": "Const",
+                 "value": "sensor.t1"
+                },
+                {
+                 "l": 1,
+                 "s": [
+                  24,
+                  35
+                 ],
+                 "t": "Const",
+                 "value": "sensor.t2"
+                },
+                {
+                 "l": 1,
+                 "s": [
+                  37,
+                  48
+                 ],
+                 "t": "Const",
+                 "value": "sensor.t3"
+                }
+               ],
+               "l": 1,
+               "s": [
+                10,
+                49
+               ],
+               "t": "List"
+              }
+             ],
+             "dyn_args": null,
+             "dyn_kwargs": null,
+             "kwargs": [],
+             "l": 1,
+             "node": {
+              "ctx": "load",
+              "l": 1,
+              "name": "expand",
+              "s": [
+               3,
+               9
+              ],
+              "t": "Name"
+             },
+             "s": [
+              3,
+              50
+             ],
+             "t": "Call"
+            },
+            "s": [
+             3,
+             75
+            ],
+            "t": "Filter"
+           },
+           "s": [
+            3,
+            96
+           ],
+           "t": "Filter"
+          },
+          "s": [
+           3,
+           113
+          ],
+          "t": "Filter"
+         },
+         "s": [
+          3,
+          120
+         ],
+         "t": "Filter"
+        },
+        "s": [
+         3,
+         126
+        ],
+        "t": "Filter"
+       },
+       "s": [
+        3,
+        142
+       ],
+       "t": "Filter"
+      }
+     ],
+     "s": [
+      3,
+      142
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    145
+   ],
+   "t": "Template"
+  }
+ },
+ "block_min_nothing": {
+  "ok": true,
+  "source": "{{ expand(['sensor.t3', 'sensor.t4']) | map(attribute='state') | map('float', none) | reject('none') | list | min | default(none) }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    132,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "args": [
+        {
+         "l": 1,
+         "s": [
+          124,
+          128
+         ],
+         "t": "Const",
+         "value": null
+        }
+       ],
+       "dyn_args": null,
+       "dyn_kwargs": null,
+       "kwargs": [],
+       "l": 1,
+       "name": "default",
+       "node": {
+        "args": [],
+        "dyn_args": null,
+        "dyn_kwargs": null,
+        "kwargs": [],
+        "l": 1,
+        "name": "min",
+        "node": {
+         "args": [],
+         "dyn_args": null,
+         "dyn_kwargs": null,
+         "kwargs": [],
+         "l": 1,
+         "name": "list",
+         "node": {
+          "args": [
+           {
+            "l": 1,
+            "s": [
+             93,
+             99
+            ],
+            "t": "Const",
+            "value": "none"
+           }
+          ],
+          "dyn_args": null,
+          "dyn_kwargs": null,
+          "kwargs": [],
+          "l": 1,
+          "name": "reject",
+          "node": {
+           "args": [
+            {
+             "l": 1,
+             "s": [
+              69,
+              76
+             ],
+             "t": "Const",
+             "value": "float"
+            },
+            {
+             "l": 1,
+             "s": [
+              78,
+              82
+             ],
+             "t": "Const",
+             "value": null
+            }
+           ],
+           "dyn_args": null,
+           "dyn_kwargs": null,
+           "kwargs": [],
+           "l": 1,
+           "name": "map",
+           "node": {
+            "args": [],
+            "dyn_args": null,
+            "dyn_kwargs": null,
+            "kwargs": [
+             {
+              "key": "attribute",
+              "l": 1,
+              "t": "Keyword",
+              "value": {
+               "l": 1,
+               "s": [
+                54,
+                61
+               ],
+               "t": "Const",
+               "value": "state"
+              }
+             }
+            ],
+            "l": 1,
+            "name": "map",
+            "node": {
+             "args": [
+              {
+               "items": [
+                {
+                 "l": 1,
+                 "s": [
+                  11,
+                  22
+                 ],
+                 "t": "Const",
+                 "value": "sensor.t3"
+                },
+                {
+                 "l": 1,
+                 "s": [
+                  24,
+                  35
+                 ],
+                 "t": "Const",
+                 "value": "sensor.t4"
+                }
+               ],
+               "l": 1,
+               "s": [
+                10,
+                36
+               ],
+               "t": "List"
+              }
+             ],
+             "dyn_args": null,
+             "dyn_kwargs": null,
+             "kwargs": [],
+             "l": 1,
+             "node": {
+              "ctx": "load",
+              "l": 1,
+              "name": "expand",
+              "s": [
+               3,
+               9
+              ],
+              "t": "Name"
+             },
+             "s": [
+              3,
+              37
+             ],
+             "t": "Call"
+            },
+            "s": [
+             3,
+             62
+            ],
+            "t": "Filter"
+           },
+           "s": [
+            3,
+            83
+           ],
+           "t": "Filter"
+          },
+          "s": [
+           3,
+           100
+          ],
+          "t": "Filter"
+         },
+         "s": [
+          3,
+          107
+         ],
+         "t": "Filter"
+        },
+        "s": [
+         3,
+         113
+        ],
+        "t": "Filter"
+       },
+       "s": [
+        3,
+        129
+       ],
+       "t": "Filter"
+      }
+     ],
+     "s": [
+      3,
+      129
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    132
+   ],
+   "t": "Template"
+  }
+ },
+ "block_names_door": {
+  "ok": true,
+  "source": "{{ expand(label_entities('windows')) | selectattr('attributes.device_class', 'eq', 'door') | selectattr('state', 'eq', 'off') | map(attribute='name') | sort | join(', ') | truncate(255, true, '\u2026', 0) }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    202,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "args": [
+        {
+         "l": 1,
+         "s": [
+          181,
+          184
+         ],
+         "t": "Const",
+         "value": 255
+        },
+        {
+         "l": 1,
+         "s": [
+          186,
+          190
+         ],
+         "t": "Const",
+         "value": true
+        },
+        {
+         "l": 1,
+         "s": [
+          192,
+          195
+         ],
+         "t": "Const",
+         "value": "\u2026"
+        },
+        {
+         "l": 1,
+         "s": [
+          197,
+          198
+         ],
+         "t": "Const",
+         "value": 0
+        }
+       ],
+       "dyn_args": null,
+       "dyn_kwargs": null,
+       "kwargs": [],
+       "l": 1,
+       "name": "truncate",
+       "node": {
+        "args": [
+         {
+          "l": 1,
+          "s": [
+           164,
+           168
+          ],
+          "t": "Const",
+          "value": ", "
+         }
+        ],
+        "dyn_args": null,
+        "dyn_kwargs": null,
+        "kwargs": [],
+        "l": 1,
+        "name": "join",
+        "node": {
+         "args": [],
+         "dyn_args": null,
+         "dyn_kwargs": null,
+         "kwargs": [],
+         "l": 1,
+         "name": "sort",
+         "node": {
+          "args": [],
+          "dyn_args": null,
+          "dyn_kwargs": null,
+          "kwargs": [
+           {
+            "key": "attribute",
+            "l": 1,
+            "t": "Keyword",
+            "value": {
+             "l": 1,
+             "s": [
+              142,
+              148
+             ],
+             "t": "Const",
+             "value": "name"
+            }
+           }
+          ],
+          "l": 1,
+          "name": "map",
+          "node": {
+           "args": [
+            {
+             "l": 1,
+             "s": [
+              104,
+              111
+             ],
+             "t": "Const",
+             "value": "state"
+            },
+            {
+             "l": 1,
+             "s": [
+              113,
+              117
+             ],
+             "t": "Const",
+             "value": "eq"
+            },
+            {
+             "l": 1,
+             "s": [
+              119,
+              124
+             ],
+             "t": "Const",
+             "value": "off"
+            }
+           ],
+           "dyn_args": null,
+           "dyn_kwargs": null,
+           "kwargs": [],
+           "l": 1,
+           "name": "selectattr",
+           "node": {
+            "args": [
+             {
+              "l": 1,
+              "s": [
+               50,
+               75
+              ],
+              "t": "Const",
+              "value": "attributes.device_class"
+             },
+             {
+              "l": 1,
+              "s": [
+               77,
+               81
+              ],
+              "t": "Const",
+              "value": "eq"
+             },
+             {
+              "l": 1,
+              "s": [
+               83,
+               89
+              ],
+              "t": "Const",
+              "value": "door"
+             }
+            ],
+            "dyn_args": null,
+            "dyn_kwargs": null,
+            "kwargs": [],
+            "l": 1,
+            "name": "selectattr",
+            "node": {
+             "args": [
+              {
+               "args": [
+                {
+                 "l": 1,
+                 "s": [
+                  25,
+                  34
+                 ],
+                 "t": "Const",
+                 "value": "windows"
+                }
+               ],
+               "dyn_args": null,
+               "dyn_kwargs": null,
+               "kwargs": [],
+               "l": 1,
+               "node": {
+                "ctx": "load",
+                "l": 1,
+                "name": "label_entities",
+                "s": [
+                 10,
+                 24
+                ],
+                "t": "Name"
+               },
+               "s": [
+                10,
+                35
+               ],
+               "t": "Call"
+              }
+             ],
+             "dyn_args": null,
+             "dyn_kwargs": null,
+             "kwargs": [],
+             "l": 1,
+             "node": {
+              "ctx": "load",
+              "l": 1,
+              "name": "expand",
+              "s": [
+               3,
+               9
+              ],
+              "t": "Name"
+             },
+             "s": [
+              3,
+              36
+             ],
+             "t": "Call"
+            },
+            "s": [
+             3,
+             90
+            ],
+            "t": "Filter"
+           },
+           "s": [
+            3,
+            125
+           ],
+           "t": "Filter"
+          },
+          "s": [
+           3,
+           149
+          ],
+          "t": "Filter"
+         },
+         "s": [
+          3,
+          156
+         ],
+         "t": "Filter"
+        },
+        "s": [
+         3,
+         169
+        ],
+        "t": "Filter"
+       },
+       "s": [
+        3,
+        199
+       ],
+       "t": "Filter"
+      }
+     ],
+     "s": [
+      3,
+      199
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    202
+   ],
+   "t": "Template"
+  }
+ },
+ "block_names_empty": {
+  "ok": true,
+  "source": "{{ (expand(label_entities('windows')) | selectattr('state', 'eq', 'open') | map(attribute='name') | sort | join(', ') | truncate(255, true, '\u2026', 0)) or 'All closed' }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    167,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "l": 1,
+       "left": {
+        "args": [
+         {
+          "l": 1,
+          "s": [
+           129,
+           132
+          ],
+          "t": "Const",
+          "value": 255
+         },
+         {
+          "l": 1,
+          "s": [
+           134,
+           138
+          ],
+          "t": "Const",
+          "value": true
+         },
+         {
+          "l": 1,
+          "s": [
+           140,
+           143
+          ],
+          "t": "Const",
+          "value": "\u2026"
+         },
+         {
+          "l": 1,
+          "s": [
+           145,
+           146
+          ],
+          "t": "Const",
+          "value": 0
+         }
+        ],
+        "dyn_args": null,
+        "dyn_kwargs": null,
+        "kwargs": [],
+        "l": 1,
+        "name": "truncate",
+        "node": {
+         "args": [
+          {
+           "l": 1,
+           "s": [
+            112,
+            116
+           ],
+           "t": "Const",
+           "value": ", "
+          }
+         ],
+         "dyn_args": null,
+         "dyn_kwargs": null,
+         "kwargs": [],
+         "l": 1,
+         "name": "join",
+         "node": {
+          "args": [],
+          "dyn_args": null,
+          "dyn_kwargs": null,
+          "kwargs": [],
+          "l": 1,
+          "name": "sort",
+          "node": {
+           "args": [],
+           "dyn_args": null,
+           "dyn_kwargs": null,
+           "kwargs": [
+            {
+             "key": "attribute",
+             "l": 1,
+             "t": "Keyword",
+             "value": {
+              "l": 1,
+              "s": [
+               90,
+               96
+              ],
+              "t": "Const",
+              "value": "name"
+             }
+            }
+           ],
+           "l": 1,
+           "name": "map",
+           "node": {
+            "args": [
+             {
+              "l": 1,
+              "s": [
+               51,
+               58
+              ],
+              "t": "Const",
+              "value": "state"
+             },
+             {
+              "l": 1,
+              "s": [
+               60,
+               64
+              ],
+              "t": "Const",
+              "value": "eq"
+             },
+             {
+              "l": 1,
+              "s": [
+               66,
+               72
+              ],
+              "t": "Const",
+              "value": "open"
+             }
+            ],
+            "dyn_args": null,
+            "dyn_kwargs": null,
+            "kwargs": [],
+            "l": 1,
+            "name": "selectattr",
+            "node": {
+             "args": [
+              {
+               "args": [
+                {
+                 "l": 1,
+                 "s": [
+                  26,
+                  35
+                 ],
+                 "t": "Const",
+                 "value": "windows"
+                }
+               ],
+               "dyn_args": null,
+               "dyn_kwargs": null,
+               "kwargs": [],
+               "l": 1,
+               "node": {
+                "ctx": "load",
+                "l": 1,
+                "name": "label_entities",
+                "s": [
+                 11,
+                 25
+                ],
+                "t": "Name"
+               },
+               "s": [
+                11,
+                36
+               ],
+               "t": "Call"
+              }
+             ],
+             "dyn_args": null,
+             "dyn_kwargs": null,
+             "kwargs": [],
+             "l": 1,
+             "node": {
+              "ctx": "load",
+              "l": 1,
+              "name": "expand",
+              "s": [
+               4,
+               10
+              ],
+              "t": "Name"
+             },
+             "s": [
+              4,
+              37
+             ],
+             "t": "Call"
+            },
+            "s": [
+             4,
+             73
+            ],
+            "t": "Filter"
+           },
+           "s": [
+            4,
+            97
+           ],
+           "t": "Filter"
+          },
+          "s": [
+           4,
+           104
+          ],
+          "t": "Filter"
+         },
+         "s": [
+          4,
+          117
+         ],
+         "t": "Filter"
+        },
+        "s": [
+         4,
+         147
+        ],
+        "t": "Filter"
+       },
+       "right": {
+        "l": 1,
+        "s": [
+         152,
+         164
+        ],
+        "t": "Const",
+        "value": "All closed"
+       },
+       "s": [
+        3,
+        164
+       ],
+       "t": "Or"
+      }
+     ],
+     "s": [
+      3,
+      164
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    167
+   ],
+   "t": "Template"
+  }
+ },
+ "block_names_long": {
+  "ok": true,
+  "source": "{{ expand(label_entities('many')) | selectattr('state', 'eq', 'on') | map(attribute='name') | sort | join(', ') | truncate(255, true, '\u2026', 0) }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    144,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "args": [
+        {
+         "l": 1,
+         "s": [
+          123,
+          126
+         ],
+         "t": "Const",
+         "value": 255
+        },
+        {
+         "l": 1,
+         "s": [
+          128,
+          132
+         ],
+         "t": "Const",
+         "value": true
+        },
+        {
+         "l": 1,
+         "s": [
+          134,
+          137
+         ],
+         "t": "Const",
+         "value": "\u2026"
+        },
+        {
+         "l": 1,
+         "s": [
+          139,
+          140
+         ],
+         "t": "Const",
+         "value": 0
+        }
+       ],
+       "dyn_args": null,
+       "dyn_kwargs": null,
+       "kwargs": [],
+       "l": 1,
+       "name": "truncate",
+       "node": {
+        "args": [
+         {
+          "l": 1,
+          "s": [
+           106,
+           110
+          ],
+          "t": "Const",
+          "value": ", "
+         }
+        ],
+        "dyn_args": null,
+        "dyn_kwargs": null,
+        "kwargs": [],
+        "l": 1,
+        "name": "join",
+        "node": {
+         "args": [],
+         "dyn_args": null,
+         "dyn_kwargs": null,
+         "kwargs": [],
+         "l": 1,
+         "name": "sort",
+         "node": {
+          "args": [],
+          "dyn_args": null,
+          "dyn_kwargs": null,
+          "kwargs": [
+           {
+            "key": "attribute",
+            "l": 1,
+            "t": "Keyword",
+            "value": {
+             "l": 1,
+             "s": [
+              84,
+              90
+             ],
+             "t": "Const",
+             "value": "name"
+            }
+           }
+          ],
+          "l": 1,
+          "name": "map",
+          "node": {
+           "args": [
+            {
+             "l": 1,
+             "s": [
+              47,
+              54
+             ],
+             "t": "Const",
+             "value": "state"
+            },
+            {
+             "l": 1,
+             "s": [
+              56,
+              60
+             ],
+             "t": "Const",
+             "value": "eq"
+            },
+            {
+             "l": 1,
+             "s": [
+              62,
+              66
+             ],
+             "t": "Const",
+             "value": "on"
+            }
+           ],
+           "dyn_args": null,
+           "dyn_kwargs": null,
+           "kwargs": [],
+           "l": 1,
+           "name": "selectattr",
+           "node": {
+            "args": [
+             {
+              "args": [
+               {
+                "l": 1,
+                "s": [
+                 25,
+                 31
+                ],
+                "t": "Const",
+                "value": "many"
+               }
+              ],
+              "dyn_args": null,
+              "dyn_kwargs": null,
+              "kwargs": [],
+              "l": 1,
+              "node": {
+               "ctx": "load",
+               "l": 1,
+               "name": "label_entities",
+               "s": [
+                10,
+                24
+               ],
+               "t": "Name"
+              },
+              "s": [
+               10,
+               32
+              ],
+              "t": "Call"
+             }
+            ],
+            "dyn_args": null,
+            "dyn_kwargs": null,
+            "kwargs": [],
+            "l": 1,
+            "node": {
+             "ctx": "load",
+             "l": 1,
+             "name": "expand",
+             "s": [
+              3,
+              9
+             ],
+             "t": "Name"
+            },
+            "s": [
+             3,
+             33
+            ],
+            "t": "Call"
+           },
+           "s": [
+            3,
+            67
+           ],
+           "t": "Filter"
+          },
+          "s": [
+           3,
+           91
+          ],
+          "t": "Filter"
+         },
+         "s": [
+          3,
+          98
+         ],
+         "t": "Filter"
+        },
+        "s": [
+         3,
+         111
+        ],
+        "t": "Filter"
+       },
+       "s": [
+        3,
+        141
+       ],
+       "t": "Filter"
+      }
+     ],
+     "s": [
+      3,
+      141
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    144
+   ],
+   "t": "Template"
+  }
+ },
+ "block_names_open": {
+  "ok": true,
+  "source": "{{ expand(label_entities('windows')) | selectattr('state', 'eq', 'on') | map(attribute='name') | sort | join(', ') | truncate(255, true, '\u2026', 0) }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    147,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "args": [
+        {
+         "l": 1,
+         "s": [
+          126,
+          129
+         ],
+         "t": "Const",
+         "value": 255
+        },
+        {
+         "l": 1,
+         "s": [
+          131,
+          135
+         ],
+         "t": "Const",
+         "value": true
+        },
+        {
+         "l": 1,
+         "s": [
+          137,
+          140
+         ],
+         "t": "Const",
+         "value": "\u2026"
+        },
+        {
+         "l": 1,
+         "s": [
+          142,
+          143
+         ],
+         "t": "Const",
+         "value": 0
+        }
+       ],
+       "dyn_args": null,
+       "dyn_kwargs": null,
+       "kwargs": [],
+       "l": 1,
+       "name": "truncate",
+       "node": {
+        "args": [
+         {
+          "l": 1,
+          "s": [
+           109,
+           113
+          ],
+          "t": "Const",
+          "value": ", "
+         }
+        ],
+        "dyn_args": null,
+        "dyn_kwargs": null,
+        "kwargs": [],
+        "l": 1,
+        "name": "join",
+        "node": {
+         "args": [],
+         "dyn_args": null,
+         "dyn_kwargs": null,
+         "kwargs": [],
+         "l": 1,
+         "name": "sort",
+         "node": {
+          "args": [],
+          "dyn_args": null,
+          "dyn_kwargs": null,
+          "kwargs": [
+           {
+            "key": "attribute",
+            "l": 1,
+            "t": "Keyword",
+            "value": {
+             "l": 1,
+             "s": [
+              87,
+              93
+             ],
+             "t": "Const",
+             "value": "name"
+            }
+           }
+          ],
+          "l": 1,
+          "name": "map",
+          "node": {
+           "args": [
+            {
+             "l": 1,
+             "s": [
+              50,
+              57
+             ],
+             "t": "Const",
+             "value": "state"
+            },
+            {
+             "l": 1,
+             "s": [
+              59,
+              63
+             ],
+             "t": "Const",
+             "value": "eq"
+            },
+            {
+             "l": 1,
+             "s": [
+              65,
+              69
+             ],
+             "t": "Const",
+             "value": "on"
+            }
+           ],
+           "dyn_args": null,
+           "dyn_kwargs": null,
+           "kwargs": [],
+           "l": 1,
+           "name": "selectattr",
+           "node": {
+            "args": [
+             {
+              "args": [
+               {
+                "l": 1,
+                "s": [
+                 25,
+                 34
+                ],
+                "t": "Const",
+                "value": "windows"
+               }
+              ],
+              "dyn_args": null,
+              "dyn_kwargs": null,
+              "kwargs": [],
+              "l": 1,
+              "node": {
+               "ctx": "load",
+               "l": 1,
+               "name": "label_entities",
+               "s": [
+                10,
+                24
+               ],
+               "t": "Name"
+              },
+              "s": [
+               10,
+               35
+              ],
+              "t": "Call"
+             }
+            ],
+            "dyn_args": null,
+            "dyn_kwargs": null,
+            "kwargs": [],
+            "l": 1,
+            "node": {
+             "ctx": "load",
+             "l": 1,
+             "name": "expand",
+             "s": [
+              3,
+              9
+             ],
+             "t": "Name"
+            },
+            "s": [
+             3,
+             36
+            ],
+            "t": "Call"
+           },
+           "s": [
+            3,
+            70
+           ],
+           "t": "Filter"
+          },
+          "s": [
+           3,
+           94
+          ],
+          "t": "Filter"
+         },
+         "s": [
+          3,
+          101
+         ],
+         "t": "Filter"
+        },
+        "s": [
+         3,
+         114
+        ],
+        "t": "Filter"
+       },
+       "s": [
+        3,
+        144
+       ],
+       "t": "Filter"
+      }
+     ],
+     "s": [
+      3,
+      144
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    147
+   ],
+   "t": "Template"
+  }
+ },
+ "block_names_sorted": {
+  "ok": true,
+  "source": "{{ expand(['binary_sensor.w1', 'binary_sensor.w2']) | selectattr('state', 'in', ['on', 'off']) | map(attribute='name') | sort | join(', ') | truncate(255, true, '\u2026', 0) }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    171,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "args": [
+        {
+         "l": 1,
+         "s": [
+          150,
+          153
+         ],
+         "t": "Const",
+         "value": 255
+        },
+        {
+         "l": 1,
+         "s": [
+          155,
+          159
+         ],
+         "t": "Const",
+         "value": true
+        },
+        {
+         "l": 1,
+         "s": [
+          161,
+          164
+         ],
+         "t": "Const",
+         "value": "\u2026"
+        },
+        {
+         "l": 1,
+         "s": [
+          166,
+          167
+         ],
+         "t": "Const",
+         "value": 0
+        }
+       ],
+       "dyn_args": null,
+       "dyn_kwargs": null,
+       "kwargs": [],
+       "l": 1,
+       "name": "truncate",
+       "node": {
+        "args": [
+         {
+          "l": 1,
+          "s": [
+           133,
+           137
+          ],
+          "t": "Const",
+          "value": ", "
+         }
+        ],
+        "dyn_args": null,
+        "dyn_kwargs": null,
+        "kwargs": [],
+        "l": 1,
+        "name": "join",
+        "node": {
+         "args": [],
+         "dyn_args": null,
+         "dyn_kwargs": null,
+         "kwargs": [],
+         "l": 1,
+         "name": "sort",
+         "node": {
+          "args": [],
+          "dyn_args": null,
+          "dyn_kwargs": null,
+          "kwargs": [
+           {
+            "key": "attribute",
+            "l": 1,
+            "t": "Keyword",
+            "value": {
+             "l": 1,
+             "s": [
+              111,
+              117
+             ],
+             "t": "Const",
+             "value": "name"
+            }
+           }
+          ],
+          "l": 1,
+          "name": "map",
+          "node": {
+           "args": [
+            {
+             "l": 1,
+             "s": [
+              65,
+              72
+             ],
+             "t": "Const",
+             "value": "state"
+            },
+            {
+             "l": 1,
+             "s": [
+              74,
+              78
+             ],
+             "t": "Const",
+             "value": "in"
+            },
+            {
+             "items": [
+              {
+               "l": 1,
+               "s": [
+                81,
+                85
+               ],
+               "t": "Const",
+               "value": "on"
+              },
+              {
+               "l": 1,
+               "s": [
+                87,
+                92
+               ],
+               "t": "Const",
+               "value": "off"
+              }
+             ],
+             "l": 1,
+             "s": [
+              80,
+              93
+             ],
+             "t": "List"
+            }
+           ],
+           "dyn_args": null,
+           "dyn_kwargs": null,
+           "kwargs": [],
+           "l": 1,
+           "name": "selectattr",
+           "node": {
+            "args": [
+             {
+              "items": [
+               {
+                "l": 1,
+                "s": [
+                 11,
+                 29
+                ],
+                "t": "Const",
+                "value": "binary_sensor.w1"
+               },
+               {
+                "l": 1,
+                "s": [
+                 31,
+                 49
+                ],
+                "t": "Const",
+                "value": "binary_sensor.w2"
+               }
+              ],
+              "l": 1,
+              "s": [
+               10,
+               50
+              ],
+              "t": "List"
+             }
+            ],
+            "dyn_args": null,
+            "dyn_kwargs": null,
+            "kwargs": [],
+            "l": 1,
+            "node": {
+             "ctx": "load",
+             "l": 1,
+             "name": "expand",
+             "s": [
+              3,
+              9
+             ],
+             "t": "Name"
+            },
+            "s": [
+             3,
+             51
+            ],
+            "t": "Call"
+           },
+           "s": [
+            3,
+            94
+           ],
+           "t": "Filter"
+          },
+          "s": [
+           3,
+           118
+          ],
+          "t": "Filter"
+         },
+         "s": [
+          3,
+          125
+         ],
+         "t": "Filter"
+        },
+        "s": [
+         3,
+         138
+        ],
+        "t": "Filter"
+       },
+       "s": [
+        3,
+        168
+       ],
+       "t": "Filter"
+      }
+     ],
+     "s": [
+      3,
+      168
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    171
+   ],
+   "t": "Template"
+  }
+ },
+ "block_none_open": {
+  "ok": true,
+  "source": "{{ expand(label_entities('windows')) | selectattr('state', 'eq', 'on') | list | count == 0 }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    93,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "expr": {
+        "args": [],
+        "dyn_args": null,
+        "dyn_kwargs": null,
+        "kwargs": [],
+        "l": 1,
+        "name": "count",
+        "node": {
+         "args": [],
+         "dyn_args": null,
+         "dyn_kwargs": null,
+         "kwargs": [],
+         "l": 1,
+         "name": "list",
+         "node": {
+          "args": [
+           {
+            "l": 1,
+            "s": [
+             50,
+             57
+            ],
+            "t": "Const",
+            "value": "state"
+           },
+           {
+            "l": 1,
+            "s": [
+             59,
+             63
+            ],
+            "t": "Const",
+            "value": "eq"
+           },
+           {
+            "l": 1,
+            "s": [
+             65,
+             69
+            ],
+            "t": "Const",
+            "value": "on"
+           }
+          ],
+          "dyn_args": null,
+          "dyn_kwargs": null,
+          "kwargs": [],
+          "l": 1,
+          "name": "selectattr",
+          "node": {
+           "args": [
+            {
+             "args": [
+              {
+               "l": 1,
+               "s": [
+                25,
+                34
+               ],
+               "t": "Const",
+               "value": "windows"
+              }
+             ],
+             "dyn_args": null,
+             "dyn_kwargs": null,
+             "kwargs": [],
+             "l": 1,
+             "node": {
+              "ctx": "load",
+              "l": 1,
+              "name": "label_entities",
+              "s": [
+               10,
+               24
+              ],
+              "t": "Name"
+             },
+             "s": [
+              10,
+              35
+             ],
+             "t": "Call"
+            }
+           ],
+           "dyn_args": null,
+           "dyn_kwargs": null,
+           "kwargs": [],
+           "l": 1,
+           "node": {
+            "ctx": "load",
+            "l": 1,
+            "name": "expand",
+            "s": [
+             3,
+             9
+            ],
+            "t": "Name"
+           },
+           "s": [
+            3,
+            36
+           ],
+           "t": "Call"
+          },
+          "s": [
+           3,
+           70
+          ],
+          "t": "Filter"
+         },
+         "s": [
+          3,
+          77
+         ],
+         "t": "Filter"
+        },
+        "s": [
+         3,
+         85
+        ],
+        "t": "Filter"
+       },
+       "l": 1,
+       "ops": [
+        {
+         "expr": {
+          "l": 1,
+          "s": [
+           89,
+           90
+          ],
+          "t": "Const",
+          "value": 0
+         },
+         "l": null,
+         "op": "eq",
+         "t": "Operand"
+        }
+       ],
+       "s": [
+        3,
+        90
+       ],
+       "t": "Compare"
+      }
+     ],
+     "s": [
+      3,
+      90
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    93
+   ],
+   "t": "Template"
+  }
+ },
+ "block_quote_in_label": {
+  "ok": true,
+  "source": "{{ expand(label_entities('it\\'s \\\\ here')) | selectattr('state', 'eq', 'on') | list | count }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    94,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "args": [],
+       "dyn_args": null,
+       "dyn_kwargs": null,
+       "kwargs": [],
+       "l": 1,
+       "name": "count",
+       "node": {
+        "args": [],
+        "dyn_args": null,
+        "dyn_kwargs": null,
+        "kwargs": [],
+        "l": 1,
+        "name": "list",
+        "node": {
+         "args": [
+          {
+           "l": 1,
+           "s": [
+            56,
+            63
+           ],
+           "t": "Const",
+           "value": "state"
+          },
+          {
+           "l": 1,
+           "s": [
+            65,
+            69
+           ],
+           "t": "Const",
+           "value": "eq"
+          },
+          {
+           "l": 1,
+           "s": [
+            71,
+            75
+           ],
+           "t": "Const",
+           "value": "on"
+          }
+         ],
+         "dyn_args": null,
+         "dyn_kwargs": null,
+         "kwargs": [],
+         "l": 1,
+         "name": "selectattr",
+         "node": {
+          "args": [
+           {
+            "args": [
+             {
+              "l": 1,
+              "s": [
+               25,
+               40
+              ],
+              "t": "Const",
+              "value": "it's \\ here"
+             }
+            ],
+            "dyn_args": null,
+            "dyn_kwargs": null,
+            "kwargs": [],
+            "l": 1,
+            "node": {
+             "ctx": "load",
+             "l": 1,
+             "name": "label_entities",
+             "s": [
+              10,
+              24
+             ],
+             "t": "Name"
+            },
+            "s": [
+             10,
+             41
+            ],
+            "t": "Call"
+           }
+          ],
+          "dyn_args": null,
+          "dyn_kwargs": null,
+          "kwargs": [],
+          "l": 1,
+          "node": {
+           "ctx": "load",
+           "l": 1,
+           "name": "expand",
+           "s": [
+            3,
+            9
+           ],
+           "t": "Name"
+          },
+          "s": [
+           3,
+           42
+          ],
+          "t": "Call"
+         },
+         "s": [
+          3,
+          76
+         ],
+         "t": "Filter"
+        },
+        "s": [
+         3,
+         83
+        ],
+        "t": "Filter"
+       },
+       "s": [
+        3,
+        91
+       ],
+       "t": "Filter"
+      }
+     ],
+     "s": [
+      3,
+      91
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    94
+   ],
+   "t": "Template"
+  }
+ },
+ "block_sum_skip": {
+  "ok": true,
+  "source": "{{ expand(['sensor.t1', 'sensor.t2', 'sensor.t3']) | map(attribute='state') | map('float', none) | reject('none') | list | sum | round(2) }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    140,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "args": [
+        {
+         "l": 1,
+         "s": [
+          135,
+          136
+         ],
+         "t": "Const",
+         "value": 2
+        }
+       ],
+       "dyn_args": null,
+       "dyn_kwargs": null,
+       "kwargs": [],
+       "l": 1,
+       "name": "round",
+       "node": {
+        "args": [],
+        "dyn_args": null,
+        "dyn_kwargs": null,
+        "kwargs": [],
+        "l": 1,
+        "name": "sum",
+        "node": {
+         "args": [],
+         "dyn_args": null,
+         "dyn_kwargs": null,
+         "kwargs": [],
+         "l": 1,
+         "name": "list",
+         "node": {
+          "args": [
+           {
+            "l": 1,
+            "s": [
+             106,
+             112
+            ],
+            "t": "Const",
+            "value": "none"
+           }
+          ],
+          "dyn_args": null,
+          "dyn_kwargs": null,
+          "kwargs": [],
+          "l": 1,
+          "name": "reject",
+          "node": {
+           "args": [
+            {
+             "l": 1,
+             "s": [
+              82,
+              89
+             ],
+             "t": "Const",
+             "value": "float"
+            },
+            {
+             "l": 1,
+             "s": [
+              91,
+              95
+             ],
+             "t": "Const",
+             "value": null
+            }
+           ],
+           "dyn_args": null,
+           "dyn_kwargs": null,
+           "kwargs": [],
+           "l": 1,
+           "name": "map",
+           "node": {
+            "args": [],
+            "dyn_args": null,
+            "dyn_kwargs": null,
+            "kwargs": [
+             {
+              "key": "attribute",
+              "l": 1,
+              "t": "Keyword",
+              "value": {
+               "l": 1,
+               "s": [
+                67,
+                74
+               ],
+               "t": "Const",
+               "value": "state"
+              }
+             }
+            ],
+            "l": 1,
+            "name": "map",
+            "node": {
+             "args": [
+              {
+               "items": [
+                {
+                 "l": 1,
+                 "s": [
+                  11,
+                  22
+                 ],
+                 "t": "Const",
+                 "value": "sensor.t1"
+                },
+                {
+                 "l": 1,
+                 "s": [
+                  24,
+                  35
+                 ],
+                 "t": "Const",
+                 "value": "sensor.t2"
+                },
+                {
+                 "l": 1,
+                 "s": [
+                  37,
+                  48
+                 ],
+                 "t": "Const",
+                 "value": "sensor.t3"
+                }
+               ],
+               "l": 1,
+               "s": [
+                10,
+                49
+               ],
+               "t": "List"
+              }
+             ],
+             "dyn_args": null,
+             "dyn_kwargs": null,
+             "kwargs": [],
+             "l": 1,
+             "node": {
+              "ctx": "load",
+              "l": 1,
+              "name": "expand",
+              "s": [
+               3,
+               9
+              ],
+              "t": "Name"
+             },
+             "s": [
+              3,
+              50
+             ],
+             "t": "Call"
+            },
+            "s": [
+             3,
+             75
+            ],
+            "t": "Filter"
+           },
+           "s": [
+            3,
+            96
+           ],
+           "t": "Filter"
+          },
+          "s": [
+           3,
+           113
+          ],
+          "t": "Filter"
+         },
+         "s": [
+          3,
+          120
+         ],
+         "t": "Filter"
+        },
+        "s": [
+         3,
+         126
+        ],
+        "t": "Filter"
+       },
+       "s": [
+        3,
+        137
+       ],
+       "t": "Filter"
+      }
+     ],
+     "s": [
+      3,
+      137
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    140
+   ],
+   "t": "Template"
+  }
+ },
+ "block_sum_zero": {
+  "ok": true,
+  "source": "{{ expand(['sensor.t1', 'sensor.t2', 'sensor.t3']) | map(attribute='state') | map('float', 0) | list | sum | round(2) }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    120,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "args": [
+        {
+         "l": 1,
+         "s": [
+          115,
+          116
+         ],
+         "t": "Const",
+         "value": 2
+        }
+       ],
+       "dyn_args": null,
+       "dyn_kwargs": null,
+       "kwargs": [],
+       "l": 1,
+       "name": "round",
+       "node": {
+        "args": [],
+        "dyn_args": null,
+        "dyn_kwargs": null,
+        "kwargs": [],
+        "l": 1,
+        "name": "sum",
+        "node": {
+         "args": [],
+         "dyn_args": null,
+         "dyn_kwargs": null,
+         "kwargs": [],
+         "l": 1,
+         "name": "list",
+         "node": {
+          "args": [
+           {
+            "l": 1,
+            "s": [
+             82,
+             89
+            ],
+            "t": "Const",
+            "value": "float"
+           },
+           {
+            "l": 1,
+            "s": [
+             91,
+             92
+            ],
+            "t": "Const",
+            "value": 0
+           }
+          ],
+          "dyn_args": null,
+          "dyn_kwargs": null,
+          "kwargs": [],
+          "l": 1,
+          "name": "map",
+          "node": {
+           "args": [],
+           "dyn_args": null,
+           "dyn_kwargs": null,
+           "kwargs": [
+            {
+             "key": "attribute",
+             "l": 1,
+             "t": "Keyword",
+             "value": {
+              "l": 1,
+              "s": [
+               67,
+               74
+              ],
+              "t": "Const",
+              "value": "state"
+             }
+            }
+           ],
+           "l": 1,
+           "name": "map",
+           "node": {
+            "args": [
+             {
+              "items": [
+               {
+                "l": 1,
+                "s": [
+                 11,
+                 22
+                ],
+                "t": "Const",
+                "value": "sensor.t1"
+               },
+               {
+                "l": 1,
+                "s": [
+                 24,
+                 35
+                ],
+                "t": "Const",
+                "value": "sensor.t2"
+               },
+               {
+                "l": 1,
+                "s": [
+                 37,
+                 48
+                ],
+                "t": "Const",
+                "value": "sensor.t3"
+               }
+              ],
+              "l": 1,
+              "s": [
+               10,
+               49
+              ],
+              "t": "List"
+             }
+            ],
+            "dyn_args": null,
+            "dyn_kwargs": null,
+            "kwargs": [],
+            "l": 1,
+            "node": {
+             "ctx": "load",
+             "l": 1,
+             "name": "expand",
+             "s": [
+              3,
+              9
+             ],
+             "t": "Name"
+            },
+            "s": [
+             3,
+             50
+            ],
+            "t": "Call"
+           },
+           "s": [
+            3,
+            75
+           ],
+           "t": "Filter"
+          },
+          "s": [
+           3,
+           93
+          ],
+          "t": "Filter"
+         },
+         "s": [
+          3,
+          100
+         ],
+         "t": "Filter"
+        },
+        "s": [
+         3,
+         106
+        ],
+        "t": "Filter"
+       },
+       "s": [
+        3,
+        117
+       ],
+       "t": "Filter"
+      }
+     ],
+     "s": [
+      3,
+      117
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    120
+   ],
+   "t": "Template"
+  }
+ },
+ "block_value_missing": {
+  "ok": true,
+  "source": "{{ states('sensor.t3') | float(none) }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    39,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "args": [
+        {
+         "l": 1,
+         "s": [
+          31,
+          35
+         ],
+         "t": "Const",
+         "value": null
+        }
+       ],
+       "dyn_args": null,
+       "dyn_kwargs": null,
+       "kwargs": [],
+       "l": 1,
+       "name": "float",
+       "node": {
+        "args": [
+         {
+          "l": 1,
+          "s": [
+           10,
+           21
+          ],
+          "t": "Const",
+          "value": "sensor.t3"
+         }
+        ],
+        "dyn_args": null,
+        "dyn_kwargs": null,
+        "kwargs": [],
+        "l": 1,
+        "node": {
+         "ctx": "load",
+         "l": 1,
+         "name": "states",
+         "s": [
+          3,
+          9
+         ],
+         "t": "Name"
+        },
+        "s": [
+         3,
+         22
+        ],
+        "t": "Call"
+       },
+       "s": [
+        3,
+        36
+       ],
+       "t": "Filter"
+      }
+     ],
+     "s": [
+      3,
+      36
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    39
+   ],
+   "t": "Template"
+  }
+ },
+ "block_value_missing_avail": {
+  "ok": true,
+  "source": "{{ has_value('sensor.t3') }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    28,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "args": [
+        {
+         "l": 1,
+         "s": [
+          13,
+          24
+         ],
+         "t": "Const",
+         "value": "sensor.t3"
+        }
+       ],
+       "dyn_args": null,
+       "dyn_kwargs": null,
+       "kwargs": [],
+       "l": 1,
+       "node": {
+        "ctx": "load",
+        "l": 1,
+        "name": "has_value",
+        "s": [
+         3,
+         12
+        ],
+        "t": "Name"
+       },
+       "s": [
+        3,
+        25
+       ],
+       "t": "Call"
+      }
+     ],
+     "s": [
+      3,
+      25
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    28
+   ],
+   "t": "Template"
+  }
+ },
+ "block_value_missing_round": {
+  "ok": true,
+  "source": "{{ states('sensor.t3') | float(none) | round(0, default=none) }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    64,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "args": [
+        {
+         "l": 1,
+         "s": [
+          45,
+          46
+         ],
+         "t": "Const",
+         "value": 0
+        }
+       ],
+       "dyn_args": null,
+       "dyn_kwargs": null,
+       "kwargs": [
+        {
+         "key": "default",
+         "l": 1,
+         "t": "Keyword",
+         "value": {
+          "l": 1,
+          "s": [
+           56,
+           60
+          ],
+          "t": "Const",
+          "value": null
+         }
+        }
+       ],
+       "l": 1,
+       "name": "round",
+       "node": {
+        "args": [
+         {
+          "l": 1,
+          "s": [
+           31,
+           35
+          ],
+          "t": "Const",
+          "value": null
+         }
+        ],
+        "dyn_args": null,
+        "dyn_kwargs": null,
+        "kwargs": [],
+        "l": 1,
+        "name": "float",
+        "node": {
+         "args": [
+          {
+           "l": 1,
+           "s": [
+            10,
+            21
+           ],
+           "t": "Const",
+           "value": "sensor.t3"
+          }
+         ],
+         "dyn_args": null,
+         "dyn_kwargs": null,
+         "kwargs": [],
+         "l": 1,
+         "node": {
+          "ctx": "load",
+          "l": 1,
+          "name": "states",
+          "s": [
+           3,
+           9
+          ],
+          "t": "Name"
+         },
+         "s": [
+          3,
+          22
+         ],
+         "t": "Call"
+        },
+        "s": [
+         3,
+         36
+        ],
+        "t": "Filter"
+       },
+       "s": [
+        3,
+        61
+       ],
+       "t": "Filter"
+      }
+     ],
+     "s": [
+      3,
+      61
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    64
+   ],
+   "t": "Template"
+  }
+ },
+ "block_value_missing_round_avail": {
+  "ok": true,
+  "source": "{{ has_value('sensor.t3') }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    28,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "args": [
+        {
+         "l": 1,
+         "s": [
+          13,
+          24
+         ],
+         "t": "Const",
+         "value": "sensor.t3"
+        }
+       ],
+       "dyn_args": null,
+       "dyn_kwargs": null,
+       "kwargs": [],
+       "l": 1,
+       "node": {
+        "ctx": "load",
+        "l": 1,
+        "name": "has_value",
+        "s": [
+         3,
+         12
+        ],
+        "t": "Name"
+       },
+       "s": [
+        3,
+        25
+       ],
+       "t": "Call"
+      }
+     ],
+     "s": [
+      3,
+      25
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    28
+   ],
+   "t": "Template"
+  }
+ },
+ "block_value_round": {
+  "ok": true,
+  "source": "{{ states('sensor.t1') | float(none) | round(1, default=none) }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    64,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "args": [
+        {
+         "l": 1,
+         "s": [
+          45,
+          46
+         ],
+         "t": "Const",
+         "value": 1
+        }
+       ],
+       "dyn_args": null,
+       "dyn_kwargs": null,
+       "kwargs": [
+        {
+         "key": "default",
+         "l": 1,
+         "t": "Keyword",
+         "value": {
+          "l": 1,
+          "s": [
+           56,
+           60
+          ],
+          "t": "Const",
+          "value": null
+         }
+        }
+       ],
+       "l": 1,
+       "name": "round",
+       "node": {
+        "args": [
+         {
+          "l": 1,
+          "s": [
+           31,
+           35
+          ],
+          "t": "Const",
+          "value": null
+         }
+        ],
+        "dyn_args": null,
+        "dyn_kwargs": null,
+        "kwargs": [],
+        "l": 1,
+        "name": "float",
+        "node": {
+         "args": [
+          {
+           "l": 1,
+           "s": [
+            10,
+            21
+           ],
+           "t": "Const",
+           "value": "sensor.t1"
+          }
+         ],
+         "dyn_args": null,
+         "dyn_kwargs": null,
+         "kwargs": [],
+         "l": 1,
+         "node": {
+          "ctx": "load",
+          "l": 1,
+          "name": "states",
+          "s": [
+           3,
+           9
+          ],
+          "t": "Name"
+         },
+         "s": [
+          3,
+          22
+         ],
+         "t": "Call"
+        },
+        "s": [
+         3,
+         36
+        ],
+        "t": "Filter"
+       },
+       "s": [
+        3,
+        61
+       ],
+       "t": "Filter"
+      }
+     ],
+     "s": [
+      3,
+      61
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    64
+   ],
+   "t": "Template"
+  }
+ },
+ "block_value_round_avail": {
+  "ok": true,
+  "source": "{{ has_value('sensor.t1') }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    28,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "args": [
+        {
+         "l": 1,
+         "s": [
+          13,
+          24
+         ],
+         "t": "Const",
+         "value": "sensor.t1"
+        }
+       ],
+       "dyn_args": null,
+       "dyn_kwargs": null,
+       "kwargs": [],
+       "l": 1,
+       "node": {
+        "ctx": "load",
+        "l": 1,
+        "name": "has_value",
+        "s": [
+         3,
+         12
+        ],
+        "t": "Name"
+       },
+       "s": [
+        3,
+        25
+       ],
+       "t": "Call"
+      }
+     ],
+     "s": [
+      3,
+      25
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    28
+   ],
+   "t": "Template"
+  }
+ },
+ "block_value_zero": {
+  "ok": true,
+  "source": "{{ states('sensor.t3') | float(0) }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    36,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "args": [
+        {
+         "l": 1,
+         "s": [
+          31,
+          32
+         ],
+         "t": "Const",
+         "value": 0
+        }
+       ],
+       "dyn_args": null,
+       "dyn_kwargs": null,
+       "kwargs": [],
+       "l": 1,
+       "name": "float",
+       "node": {
+        "args": [
+         {
+          "l": 1,
+          "s": [
+           10,
+           21
+          ],
+          "t": "Const",
+          "value": "sensor.t3"
+         }
+        ],
+        "dyn_args": null,
+        "dyn_kwargs": null,
+        "kwargs": [],
+        "l": 1,
+        "node": {
+         "ctx": "load",
+         "l": 1,
+         "name": "states",
+         "s": [
+          3,
+          9
+         ],
+         "t": "Name"
+        },
+        "s": [
+         3,
+         22
+        ],
+        "t": "Call"
+       },
+       "s": [
+        3,
+        33
+       ],
+       "t": "Filter"
+      }
+     ],
+     "s": [
+      3,
+      33
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    36
+   ],
+   "t": "Template"
+  }
+ },
  "compare_chain": {
   "ok": true,
   "source": "{{ 18 <= states('sensor.t') | float(0) < 25 and not is_state('input_boolean.away', 'on') }}",
