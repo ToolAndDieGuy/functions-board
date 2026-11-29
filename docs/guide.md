@@ -141,7 +141,7 @@ Saving needs Full manager.
 
 ## Template Studio and recipes
 
-**Recipes** in the function's toolbar lists everything the board can build for you, by what it's for: the notification builder, two automations (**Left open or left on**: a reminder when something stays open or on too long; **Motion light**: a light that turns on with motion and off after it stops), and **Template Studio**.
+**Recipes** in the function's toolbar lists everything the board can build for you, by what it's for: the notification builder, two automations (**Left open or left on**: a reminder when something stays open or on too long; **Motion light**: lights that turn on with motion and off after it stops; only the ones it turned on, so a light someone had on stays on), and **Template Studio**.
 
 **Template Studio** builds a template helper from what you want it to say, without writing Jinja: pick a goal (a yes or no, a number, a time or countdown, a piece of text), then a recipe (how many lights are on, whether any door is open, the low batteries, a fallback when a sensor is unavailable, a state put into words, and more), and answer its questions. It shows the template it makes beside your answers, says what each line does in plain words, warns about the usual traps (a sensor that's `unavailable` breaking a number, a comparison that's never true), and lets you try values to see what it would say. **Try in sandbox** runs it with the function before it exists.
 

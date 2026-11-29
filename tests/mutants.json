@@ -2652,8 +2652,8 @@
  {
   "name": "recipes: a motion light goes off when one sensor is clear",
   "file": "custom_components/functions_board/frontend/lib/builders.js",
-  "find": "  const clear = [{ condition: 'trigger', id: 'clear' }, { condition: 'state', entity_id: s.sensors.length === 1 ? s.sensors[0] : s.sensors, state: 'off' }];",
-  "replace": "  const clear = [{ condition: 'trigger', id: 'clear' }];",
+  "find": "      { wait_template: `{{ not (${s.sensors.map((e) => `is_state(${q(e)}, 'on')`).join(' or ')}) }}` },\n",
+  "replace": "",
   "suite": "builder",
   "expect": "0.16.2 motion light with two sensors"
  },
@@ -2860,5 +2860,46 @@
   "suite": "board-regress",
   "only": "0.16.2 a rebuild asked",
   "expect": "the function the person went to stays open"
+ },
+ {
+  "name": "recipe: the motion light counts a light changed by hand long after its own turn_on as its own",
+  "file": "custom_components/functions_board/frontend/lib/builders.js",
+  "find": "const ML_GRACE = 30;",
+  "replace": "const ML_GRACE = 3000;",
+  "suite": "builder",
+  "expect": "turned off and on again by hand"
+ },
+ {
+  "name": "recipe: the motion light turns on every light, also one already on (and then owns it)",
+  "file": "custom_components/functions_board/frontend/lib/builders.js",
+  "find": "...s.lights.map((e) => ({ if: [tpl(`${q(e)} in fb_mine`)], then: [onAct(e)] })),",
+  "replace": "...s.lights.map((e) => onAct(e)),",
+  "suite": "builder",
+  "expect": "already on is left on"
+ },
+ {
+  "name": "board: deleting a function ignores uses through an area, label or device",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "(want.has(r.ref) ? [r.ref] : this._reached(r).filter((x) => want.has(x)))",
+  "replace": "(want.has(r.ref) ? [r.ref] : [])",
+  "suite": "board-regress",
+  "only": "0.16.2 Where used",
+  "expect": "deleting a function"
+ },
+ {
+  "name": "sandbox: a number set out of range is clamped (the differential test sees it)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "    if ((lo != null && v < lo) || (hi != null && v > hi)) return { text: T('sbx_refused_number', { name, v, lo, hi }) };",
+  "replace": "",
+  "suite": "diff",
+  "expect": "number_set_past"
+ },
+ {
+  "name": "backend: the versioned files are served from frontend/ itself, not their copy",
+  "file": "custom_components/functions_board/__init__.py",
+  "find": "StaticPathConfig(f\"{STATIC_V_URL}/{digest}\", str(copy), True)",
+  "replace": "StaticPathConfig(f\"{STATIC_V_URL}/{digest}\", str(FRONTEND_DIR), True)",
+  "suite": "backend",
+  "expect": "test_static_served_from_its_snapshot"
  }
 ]

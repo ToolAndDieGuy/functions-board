@@ -3343,18 +3343,35 @@ export class FunctionsBoard extends HTMLElement {
       }
       return Object.assign(base, { why: T('not_an_automation_script_or') });
     }
-    // automations and scripts (outside `skip`) whose configs refer to any of these items
+    // what a reference reaches past its own name (0.16.2): an area, floor or label target, its entities (filtered as the
+    // trigger or condition reads them); an action on a device, that device's entities of the action's domain. Where used
+    // and the delete dialogs both ask; _reachPrep(refs) first, so the area, floor and label targets are resolved.
+    async _reachPrep(refs) {
+      const exKeys = (r) => (r.ex && typeof r.ex === 'object' ? Object.entries(TARGET_KEYS).flatMap(([k, pre]) => toList(r.ex[k]).filter((x) => typeof x === 'string' && x && !TPL_RE.test(x)).map((x) => pre + ':' + x)) : []);
+      await this._resolveTargets(refs.flatMap((r) => (TGT_RE.test(r.ref) ? [r.ref].concat(exKeys(r)) : [])));
+    }
+    _reached(r) {
+      if (TGT_RE.test(r.ref)) return this._targetEntities(r.ref, r);
+      if (r.role === 'action' && r.ref.startsWith('device:')) {
+        const d = r.ref.slice(7);
+        return this._ents.filter((x) => x.device_id === d && (!r.sdom || r.sdom === 'homeassistant' || x.entity_id.startsWith(r.sdom + '.'))).map((x) => x.entity_id);
+      }
+      return [];
+    }
+    // automations and scripts (outside `skip`) whose configs refer to any of these items: by name, or through an area,
+    // floor or label target or a device (0.16.2: an automation turning off the whole floor didn't count as a use)
     async _usedBy(ids, skip) {
       const want = new Set(ids), out = new Map();
       const all = this._logicIds().filter((e) => !skip.has(e));
       const cfgs = await Promise.all(all.map((e) => this._fetchConfig(e)));
-      all.forEach((e, i) => {
-        if (!cfgs[i]) return;
-        analyze(cfgs[i], e.startsWith('script.'), (x) => this._known(x)).refs.forEach((r) => {
-          if (!want.has(r.ref)) return;
-          if (!out.has(r.ref)) out.set(r.ref, new Set());
-          out.get(r.ref).add(e);
-        });
+      const ans = all.map((e, i) => (cfgs[i] ? analyze(cfgs[i], e.startsWith('script.'), (x) => this._known(x)) : null));
+      await this._reachPrep(ans.flatMap((an) => (an ? an.refs : [])));
+      ans.forEach((an, i) => {
+        if (!an) return;
+        an.refs.forEach((r) => (want.has(r.ref) ? [r.ref] : this._reached(r).filter((x) => want.has(x))).forEach((x) => {
+          if (!out.has(x)) out.set(x, new Set());
+          out.get(x).add(all[i]);
+        }));
       });
       return out;
     }

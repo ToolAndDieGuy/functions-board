@@ -8,7 +8,7 @@ const path = require('path');
 const { BASE, session, ws, svc, fbq, board, ready, until, suite, openFn, reset, importAll, sleep } = require('./lib');
 const { test } = require('./fixtures');
 const { check, done } = suite('builder');
-const { nbSame } = require('../lib/board-lib');
+const { nbSame, generateAutoRecipe, cleanAutoRecipe } = require('../lib/board-lib');
 const el = (page, fn, arg) => board(page).evaluate(fn, arg);
 const api = (page, method, p, body) => page.evaluate(([m, p, b]) => document.querySelector('home-assistant').hass.callApi(m, p, b), [method, p, body]);
 const OID = 'garage_open_notify', KEY = 'script.' + OID, CLOSE = 'script.close_garage';
@@ -120,5 +120,41 @@ test('builder', async ({ browser }) => {
   check('edited by hand, it opens in Home Assistant\'s editor', /\/config\/script\/edit\//.test(url || '') && await el(page, (b) => b._$.modal.hidden), url);
   await el(page, (b) => b._closeDrawer());
   await setMode(page, 'organise');
+});
+// 0.16.2 the motion light recipe, run by Home Assistant itself: it turns on the lights that were off, and later turns
+// off only those: a light a person had on, or turned off and on again by hand while it waited, stays on
+test('motion light', async ({ browser }) => {
+  test.setTimeout(240000);
+  const { page } = await session(browser, 'owner', { viewport: { width: 1200, height: 800 } });
+  await page.goto(BASE + '/');
+  await ready(page);
+  const MOT = 'binary_sensor.movement_backyard', MINE = 'light.bed_light', HAD = 'light.kitchen_lights', HAND = 'light.ceiling_lights';
+  const st = (e) => page.evaluate((k) => (document.querySelector('home-assistant').hass.states[k] || {}).state, e);
+  const motion = (v) => api(page, 'POST', 'states/' + MOT, { state: v, attributes: { device_class: 'motion', friendly_name: 'Movement backyard' } });
+  const light = (e, on) => svc(page, 'light', on ? 'turn_on' : 'turn_off', {}, { entity_id: e });
+  const is = (e, v, ms) => until(async () => ((await st(e)) === v) || null, ms || 10000);
+  await motion('off');
+  await light(MINE, false); await light(HAND, false); await light(HAD, true);
+  const cfg = generateAutoRecipe('auto_motion_light', cleanAutoRecipe('auto_motion_light', { sensors: [MOT], lights: [MINE, HAD, HAND], timeout: 1 }), { alias: 'FB test motion light' });
+  await api(page, 'POST', 'config/automation/config/fb_test_motion_light', cfg);
+  const AUTO = 'automation.fb_test_motion_light';
+  await is(AUTO, 'on', 15000);
+  try {
+    await motion('on');
+    check('Home Assistant runs it: on motion, the lights that were off go on', !!(await is(MINE, 'on')) && !!(await is(HAND, 'on')));
+    await sleep(32000);
+    await light(HAND, false); await is(HAND, 'off');
+    await light(HAND, true); await is(HAND, 'on');
+    await motion('off');
+    const off = await is(MINE, 'off', 90000);
+    await sleep(1500);
+    check('... a minute after the motion stops, it turns off the light it turned on', !!off);
+    check('... and leaves on the light that was already on, and the one turned on again by hand', (await st(HAD)) === 'on' && (await st(HAND)) === 'on', [await st(HAD), await st(HAND)]);
+    const traces = await ws(page, { type: 'trace/list', domain: 'automation', item_id: 'fb_test_motion_light' });
+    check('... in one run that finished without an error', traces.length === 1 && traces[0].state === 'stopped' && !traces[0].error, traces);
+  } finally {
+    await api(page, 'DELETE', 'config/automation/config/fb_test_motion_light').catch(() => {});
+    await motion('off');
+  }
 });
 test.afterAll(() => done());

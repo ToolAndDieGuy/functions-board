@@ -241,12 +241,58 @@ export function cleanMotionLight(s) {
   };
 }
 
+// The motion light turns off only what it turned on (0.16.2). A light that was already on when someone came in, or
+// that a person turned on by hand while it waited (off and on again: its last change is later than the run's own),
+// is theirs and stays on. One run at a time: motion while it waits only makes the wait start over.
+// Each light keeps its own action (not a templated list), so the board still sees what the automation turns on and off.
+const ML_GRACE = 30; // seconds after its own turn_on that a light's change still counts as the run's (a slow light)
 export function motionLightAutomation(spec, meta) {
   const s = cleanMotionLight(spec), M = meta || {};
-  const triggers = [
-    { trigger: 'state', entity_id: s.sensors.length === 1 ? s.sensors[0] : s.sensors, to: 'on', id: 'motion' },
-    { trigger: 'state', entity_id: s.sensors.length === 1 ? s.sensors[0] : s.sensors, to: 'off', for: { minutes: s.timeout }, id: 'clear' },
+  const sens = s.sensors.length === 1 ? s.sensors[0] : s.sensors;
+  const q = (e) => `'${e}'`;
+  const conditions = [];
+  if (s.overrideEntity) conditions.push({ condition: 'state', entity_id: s.overrideEntity, state: 'off' });
+  if (s.onlyDark) conditions.push({ condition: 'sun', after: 'sunset', before: 'sunrise' });
+  if (s.luxEntity) conditions.push({ condition: 'numeric_state', entity_id: s.luxEntity, below: s.luxBelow });
+  const allLights = s.lights.every((x) => x.startsWith('light.'));
+  const onAct = (e) => (allLights
+    ? Object.assign({ action: 'light.turn_on', target: { entity_id: e } }, s.brightness > 0 ? { data: { brightness_pct: s.brightness } } : {})
+    : { action: 'homeassistant.turn_on', target: { entity_id: e } });
+  const offAct = (e) => ({ action: allLights ? 'light.turn_off' : 'homeassistant.turn_off', target: { entity_id: e } });
+  const tpl = (t) => ({ condition: 'template', value_template: `{{ ${t} }}` });
+  const actions = [
+    // the lights that are off now: the ones this run turns on, and the only ones it may turn off
+    { variables: { fb_mine: `{{ [] ${s.lights.map((e) => `+ ([${q(e)}] if is_state(${q(e)}, 'off') else [])`).join(' ')} }}` } },
+    tpl('fb_mine | count > 0'),
+    ...s.lights.map((e) => ({ if: [tpl(`${q(e)} in fb_mine`)], then: [onAct(e)] })),
+    { variables: { fb_at: `{{ as_timestamp(now()) + ${ML_GRACE} }}` } },
+    // until every sensor is clear, then no motion for the time; motion again starts the wait over
+    { repeat: { sequence: [
+      { wait_template: `{{ not (${s.sensors.map((e) => `is_state(${q(e)}, 'on')`).join(' or ')}) }}` },
+      { wait_for_trigger: [{ trigger: 'state', entity_id: sens, to: 'on' }], timeout: { minutes: s.timeout } },
+    ], until: [tpl('wait.trigger is none')] } },
   ];
+  if (s.overrideEntity) actions.push({ condition: 'state', entity_id: s.overrideEntity, state: 'off' });
+  actions.push(...s.lights.map((e) => ({
+    if: [tpl(`${q(e)} in fb_mine and is_state(${q(e)}, 'on') and as_timestamp(states[${q(e)}].last_changed) <= fb_at`)],
+    then: [offAct(e)],
+  })));
+  const desc = String(M.description || '').trim();
+  return {
+    alias: String(M.alias || ''),
+    description: desc ? desc + '\n\n' + T('rcp_auto_mark') : T('rcp_auto_mark'),
+    mode: 'single',
+    max_exceeded: 'silent',
+    triggers: [{ trigger: 'state', entity_id: sens, to: 'on' }],
+    conditions,
+    actions,
+  };
+}
+
+// what 0.15 to 0.16.1 made (one run, restarted by motion; off on a "clear for the time" trigger), kept only to recognise it
+function motionLightOld(spec, sensorsOff) {
+  const s = cleanMotionLight(spec);
+  const sens = s.sensors.length === 1 ? s.sensors[0] : s.sensors;
   const conditions = [];
   if (s.overrideEntity) conditions.push({ condition: 'state', entity_id: s.overrideEntity, state: 'off' });
   const onConds = [{ condition: 'trigger', id: 'motion' }];
@@ -258,23 +304,15 @@ export function motionLightAutomation(spec, meta) {
     ? Object.assign({ action: 'light.turn_on', target }, s.brightness > 0 ? { data: { brightness_pct: s.brightness } } : {})
     : { action: 'homeassistant.turn_on', target };
   const offAct = allLights ? { action: 'light.turn_off', target } : { action: 'homeassistant.turn_off', target };
-  // off only when every sensor has been clear (0.16.2: with two sensors, one quiet for the time turned the light off
-  // while the other still saw someone)
-  const clear = [{ condition: 'trigger', id: 'clear' }, { condition: 'state', entity_id: s.sensors.length === 1 ? s.sensors[0] : s.sensors, state: 'off' }];
-  const actions = [{
-    choose: [
-      { conditions: onConds, sequence: [onAct] },
-      { conditions: clear, sequence: [offAct] },
-    ],
-  }];
-  const desc = String(M.description || '').trim();
+  const clear = [{ condition: 'trigger', id: 'clear' }].concat(sensorsOff ? [{ condition: 'state', entity_id: sens, state: 'off' }] : []);
   return {
-    alias: String(M.alias || ''),
-    description: desc ? desc + '\n\n' + T('rcp_auto_mark') : T('rcp_auto_mark'),
     mode: 'restart',
-    triggers,
+    triggers: [
+      { trigger: 'state', entity_id: sens, to: 'on', id: 'motion' },
+      { trigger: 'state', entity_id: sens, to: 'off', for: { minutes: s.timeout }, id: 'clear' },
+    ],
     conditions,
-    actions,
+    actions: [{ choose: [{ conditions: onConds, sequence: [onAct] }, { conditions: clear, sequence: [offAct] }] }],
   };
 }
 
@@ -310,8 +348,9 @@ export function autoSameV015(cfg, kind, spec) {
     if (s.cleared.length) actions.push({ wait_for_trigger: [{ trigger: 'state', entity_id: s.entity, from: s.state }] }, ...s.cleared);
     gen = Object.assign({}, leftOpenAutomation(spec, {}), { actions });
   } else if (kind === 'auto_motion_light') {
-    gen = JSON.parse(JSON.stringify(motionLightAutomation(spec, {})));
-    gen.actions[0].choose[1].conditions = [{ condition: 'trigger', id: 'clear' }];
+    // 0.15 to 0.16.1, and this release's first fix (every sensor clear) before it learned to leave a person's lights on
+    const c = canonJSON(autoStrip(cfg));
+    return [false, true].some((off) => c === canonJSON(motionLightOld(spec, off)));
   }
   return !!gen && canonJSON(autoStrip(cfg)) === canonJSON(autoStrip(gen));
 }

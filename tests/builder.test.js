@@ -24,6 +24,16 @@ function stub(sb) {
     if ((m = /^\{\{ today_at\('(\d\d:\d\d)'\) <= now\(\) < today_at\('(\d\d:\d\d)'\) \}\}$/.exec(t))) return { ok: true, value: m[1] <= hm() && hm() < m[2] };
     if (t === '{{ not fb_quiet }}') return { ok: true, value: !v.fb_quiet };
     if ((m = /^\{\{ '([^']*)' if fb_quiet else '([^']*)' \}\}$/.exec(t))) return { ok: true, value: v.fb_quiet ? m[1] : m[2] };
+    // the motion light's (0.16.2): which lights are off, the run's own time, every sensor clear, a light still its own
+    const on = (e) => ((sb.get(e) || {}).state) === 'on', E = "'([a-z_]+\\.[a-z0-9_]+)'";
+    if (/^\{\{ \[\] (\+ \(\['[^']+'\] if is_state\('[^']+', 'off'\) else \[\]\) ?)+\}\}$/.test(t)) return { ok: true, value: [...t.matchAll(/is_state\('([^']+)', 'off'\)/g)].map((x) => x[1]).filter((e) => ((sb.get(e) || {}).state) === 'off') };
+    if (t === '{{ fb_mine | count > 0 }}') return { ok: true, value: (v.fb_mine || []).length > 0 };
+    if ((m = new RegExp('^\\{\\{ ' + E + ' in fb_mine \\}\\}$').exec(t))) return { ok: true, value: (v.fb_mine || []).includes(m[1]) };
+    if ((m = /^\{\{ as_timestamp\(now\(\)\) \+ (\d+) \}\}$/.exec(t))) return { ok: true, value: sb.now / 1000 + +m[1] };
+    if ((m = /^\{\{ not \((.*)\) \}\}$/.exec(t))) return { ok: true, value: ![...m[1].matchAll(/is_state\('([^']+)', 'on'\)/g)].some((x) => on(x[1])) };
+    if (t === '{{ wait.trigger is none }}') return { ok: true, value: !(v.wait && v.wait.trigger) };
+    if ((m = new RegExp('^\\{\\{ ' + E + ' in fb_mine and is_state\\(\'\\1\', \'on\'\\) and as_timestamp\\(states\\[\'\\1\'\\]\\.last_changed\\) <= fb_at \\}\\}$').exec(t)))
+      return { ok: true, value: (v.fb_mine || []).includes(m[1]) && on(m[1]) && Date.parse(sb.get(m[1]).last_changed) / 1000 <= v.fb_at };
     return { ok: false, err: 'unknown to the stub: ' + t };
   };
 }
@@ -225,6 +235,49 @@ const home = { 'cover.garage': S('open'), 'light.porch': S('off'), 'person.ann':
     await sb.userSet('binary_sensor.m2', 'off');
     await sb.advance(6 * 60000);
     check('0.16.2 motion light with two sensors: on while either sees someone, off once both have been clear for the time', mid === 'on' && (sb.get('light.hall') || {}).state === 'off', [mid, svcs(sb)]);
+  }
+  {
+    // 0.16.2 it turns off only what it turned on: a light a person had on, or turned on again by hand, stays on
+    const ml = { sensors: ['binary_sensor.m1'], lights: ['light.hall', 'light.lamp'], timeout: 5 };
+    const st = (sb, e) => (sb.get(e) || {}).state;
+    let sb = await run('auto_motion_light', ml, { 'binary_sensor.m1': S0('off'), 'light.hall': S0('off'), 'light.lamp': S0('on') });
+    await sb.userSet('binary_sensor.m1', 'on');
+    await sb.userSet('binary_sensor.m1', 'off');
+    await sb.advance(6 * 60000);
+    check('0.16.2 motion light: a light that was already on is left on; the one it turned on goes off', st(sb, 'light.lamp') === 'on' && st(sb, 'light.hall') === 'off'
+      && JSON.stringify(calls(sb).map((c) => [c.svc, c.ents])) === '[["light.turn_on",["light.hall"]],["light.turn_off",["light.hall"]]]', calls(sb));
+    sb = await run('auto_motion_light', ml, { 'binary_sensor.m1': S0('off'), 'light.hall': S0('off'), 'light.lamp': S0('off') });
+    await sb.userSet('binary_sensor.m1', 'on');
+    await sb.advance(60000);
+    await sb.userSet('light.lamp', 'off');
+    await sb.userSet('light.lamp', 'on');
+    await sb.userSet('binary_sensor.m1', 'off');
+    await sb.advance(6 * 60000);
+    check('0.16.2 motion light: a light turned off and on again by hand while it waited is the person\'s, and stays on', st(sb, 'light.lamp') === 'on' && st(sb, 'light.hall') === 'off', calls(sb));
+    sb = await run('auto_motion_light', ml, { 'binary_sensor.m1': S0('off'), 'light.hall': S0('on'), 'light.lamp': S0('on') });
+    await sb.userSet('binary_sensor.m1', 'on');
+    await sb.userSet('binary_sensor.m1', 'off');
+    await sb.advance(6 * 60000);
+    check('0.16.2 motion light: with every light already on it does nothing at all', !calls(sb).length && st(sb, 'light.hall') === 'on', calls(sb));
+    sb = await run('auto_motion_light', ml, { 'binary_sensor.m1': S0('off'), 'light.hall': S0('off'), 'light.lamp': S0('off') });
+    await sb.userSet('binary_sensor.m1', 'on');
+    await sb.userSet('binary_sensor.m1', 'off');
+    await sb.advance(4 * 60000);
+    await sb.userSet('binary_sensor.m1', 'on');
+    await sb.userSet('binary_sensor.m1', 'off');
+    await sb.advance(4 * 60000);
+    const mid = st(sb, 'light.hall');
+    await sb.advance(2 * 60000);
+    check('0.16.2 motion light: motion again while it waits starts the time over (one run, not a second one)', mid === 'on' && st(sb, 'light.hall') === 'off' && st(sb, 'light.lamp') === 'off'
+      && calls(sb).filter((c) => c.svc === 'light.turn_on').length === 2, calls(sb));
+    // what 0.15 to 0.16.1 made is still the recipe's (Edit reopens it there and saving writes this one)
+    const spec = cleanAutoRecipe('auto_motion_light', ml);
+    const old = { mode: 'restart', triggers: [{ trigger: 'state', entity_id: 'binary_sensor.m1', to: 'on', id: 'motion' }, { trigger: 'state', entity_id: 'binary_sensor.m1', to: 'off', for: { minutes: 5 }, id: 'clear' }],
+      conditions: [], actions: [{ choose: [{ conditions: [{ condition: 'trigger', id: 'motion' }], sequence: [{ action: 'light.turn_on', target: { entity_id: ['light.hall', 'light.lamp'] } }] },
+        { conditions: [{ condition: 'trigger', id: 'clear' }], sequence: [{ action: 'light.turn_off', target: { entity_id: ['light.hall', 'light.lamp'] } }] }] }] };
+    const nu = generateAutoRecipe('auto_motion_light', spec, {});
+    check('0.16.2 a motion light 0.16.1 made is recognised (to reopen and fix), and the new one is the recipe\'s own',
+      autoSameV015(old, 'auto_motion_light', spec) && !autoSame(old, 'auto_motion_light', spec) && autoSame(nu, 'auto_motion_light', spec) && !autoSameV015(nu, 'auto_motion_light', spec));
   }
   {
     // what 0.15 made is still recognised as the recipe's, so Edit reopens it there and saving writes the fixed version

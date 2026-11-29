@@ -26,6 +26,15 @@
   again then opens the new one.
 - **Trying a recipe in the sandbox** under a name an automation already has runs it beside that automation instead
   of in its place. Saving one finds what it made by its ID, never by its name.
+- **The motion light turns off only what it turned on.** A light that was already on when someone came in, or that
+  someone turned on by hand while it waited, stays on. Motion while it waits starts the time over. Motion lights made
+  with an earlier version still open in the recipe; save one there to get this.
+- **Deleting a function** keeps a piece that something outside it reaches through an area, floor, label or device
+  (an automation turning off the whole garage, say), as it already did for one that names it.
+- **The sandbox refuses a number set outside its range**, as Home Assistant does (it set the nearest end instead):
+  the run stops there unless the action has *continue on error*.
+- **After an update, before the restart**, an open board or one opened again keeps loading the files it started
+  with, never some old and some new ones.
 - **Making a version active** with *Delete from Home Assistant* on a script or helper set up in YAML leaves it as it
   is and says so (Home Assistant can't delete those), as it already did for automations.
 - **Two versions saved at the same moment** both keep what they saved.

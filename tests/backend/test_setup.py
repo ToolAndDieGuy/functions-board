@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
@@ -94,6 +96,44 @@ async def test_static_file_served(hass: HomeAssistant, hass_client) -> None:
     assert "javascript" in loader_resp.headers["Content-Type"]
     loader_text = await loader_resp.text()
     assert len(loader_text.encode("utf-8")) < 4096 and "is_admin" in loader_text
+
+
+async def test_static_served_from_its_snapshot_until_restart(hass: HomeAssistant, hass_client, tmp_path, monkeypatch) -> None:
+    """0.16.2: files replaced on disk (a HACS update before the restart) don't change what the old address serves.
+
+    A page holding the old digest gets every module as it was, never new ones beside its cached old ones; a reload
+    of the integration serves the new files under a new digest, and the old one still answers.
+    """
+    import shutil  # noqa: PLC0415
+
+    import custom_components.functions_board as fb  # noqa: PLC0415
+
+    src = tmp_path / "frontend"
+    shutil.copytree(fb.FRONTEND_DIR, src)
+    monkeypatch.setattr(fb, "FRONTEND_DIR", src)
+    entry = await _setup(hass)
+    # as Home Assistant's own server does (http/server.py start): its router stays open to integrations set up later
+    hass.http.app._router.freeze = lambda: None  # noqa: SLF001
+    client = await hass_client()
+    old = hass.data[fb.DATA_KEY].module_url
+    base = old.rsplit("/", 1)[0]
+    lib0 = await (await client.get(base + "/lib/i18n.js")).read()
+    (src / "lib" / "i18n.js").write_text("// replaced by an update\n")
+    (src / "functions-board.js").write_text("// replaced by an update\n")
+    resp = await client.get(old)
+    assert resp.status == 200 and "customElements.define" in await resp.text()
+    assert "max-age" in resp.headers.get("Cache-Control", "")
+    assert await (await client.get(base + "/lib/i18n.js")).read() == lib0
+    assert (await client.get(base + "/lib/nothing.js")).status == 404
+    assert (await client.get(base + "/../__init__.py")).status == 404
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    new = hass.data[fb.DATA_KEY].module_url
+    assert new != old
+    assert (await (await client.get(new)).text()) == "// replaced by an update\n"
+    assert "customElements.define" in await (await client.get(old)).text()
+    # the copies live in Home Assistant's cache folder (not in backups), one per digest this run serves
+    assert sorted(x.name for x in (Path(hass.config.cache_path(DOMAIN))).iterdir()) == sorted([old.split("/")[2], new.split("/")[2]])
 
 
 async def test_old_check_repairs_cleared_on_start(hass: HomeAssistant) -> None:

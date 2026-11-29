@@ -245,6 +245,12 @@ export function sbxRefuse(dom, svc, cur, d, name) {
     const lo = num(A.min), hi = num(A.max);
     if ((lo != null && v < lo) || (hi != null && v > hi)) return { text: T('sbx_refused_range', { name, v, lo, hi }), cfg: true };
   }
+  // a number entity (0.16.2): Home Assistant's number service refuses a value outside the entity's min and max with
+  // a validation error, a Home Assistant error that continue_on_error does carry on from (the sandbox clamped it)
+  if (dom === 'number' && svc === 'set_value' && v != null) {
+    const lo = num(A.min), hi = num(A.max);
+    if ((lo != null && v < lo) || (hi != null && v > hi)) return { text: T('sbx_refused_number', { name, v, lo, hi }) };
+  }
   if ((dom === 'input_select' || dom === 'select') && svc === 'select_option' && d && d.option != null) {
     const opts = toList(A.options).map(String);
     if (opts.length && !opts.includes(String(d.option))) return { text: T('sbx_refused_option', { name, v: d.option, list: opts.join(', ') }) };

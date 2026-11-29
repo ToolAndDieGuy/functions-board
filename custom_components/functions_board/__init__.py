@@ -17,6 +17,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 import hashlib
 from pathlib import Path
+import shutil
 from typing import Any
 
 from homeassistant.components import frontend, panel_custom
@@ -90,6 +91,8 @@ class BoardData:
     mode: str = MODE_ORGANISE
     static: bool = False
     static_digest: str | None = None
+    # the digests this run serves, each from its own copy of the frontend (0.16.2): see _frontend_snapshot
+    static_digests: set[str] = field(default_factory=set)
     module_url: str | None = None
     card_loader_url: str | None = None
     extra_js: str | None = None
@@ -144,21 +147,39 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     return True
 
 
-def _frontend_hash() -> str:
-    """First 8 hex digits of the combined SHA-256 of every .js file under frontend/.
+def _frontend_snapshot(cache: Path, keep: set[str]) -> tuple[str, Path]:
+    """Copy every file under frontend/ to Home Assistant's cache folder, under the first 8 hex digits of their SHA-256.
 
-    Serving all ES modules under /functions_board_static_v/<digest>/ (disjoint from the unversioned
-    /functions_board_static fallback so aiohttp route order never shadows a reloaded digest) ensures
-    every relative import resolves under the same versioned prefix for atomic cache invalidation.
+    The modules are served under /functions_board_static_v/<digest>/ (disjoint from the unversioned
+    /functions_board_static fallback so aiohttp route order never shadows it), so every relative import resolves
+    under the same versioned prefix and a browser may cache them for good. They're served from this copy, not from
+    frontend/ (0.16.2): after HACS replaces the files and before the restart, a page still asking for the old digest
+    gets the old files, all of them, never old ones it cached beside new ones read under the old address.
+    The cache folder isn't in backups and can be rebuilt; copies this run doesn't serve are removed.
     """
     h = hashlib.sha256()
-    for path in sorted(FRONTEND_DIR.rglob("*.js")):
+    files: dict[str, bytes] = {}
+    for path in sorted(p for p in FRONTEND_DIR.rglob("*") if p.is_file() and "__pycache__" not in p.parts):
         rel = path.relative_to(FRONTEND_DIR).as_posix()
+        files[rel] = path.read_bytes()
         h.update(rel.encode("utf-8"))
         h.update(b"\0")
-        h.update(path.read_bytes())
+        h.update(files[rel])
         h.update(b"\0")
-    return h.hexdigest()[:8]
+    digest = h.hexdigest()[:8]
+    dest = cache / digest
+    if not dest.is_dir():
+        # written beside it and renamed: a copy under its digest is always whole
+        part = cache / f"{digest}.part"
+        shutil.rmtree(part, ignore_errors=True)
+        for rel, body in files.items():
+            (part / rel).parent.mkdir(parents=True, exist_ok=True)
+            (part / rel).write_bytes(body)
+        part.replace(dest)
+    for old in cache.iterdir():
+        if old.name not in keep | {digest}:
+            shutil.rmtree(old, ignore_errors=True)
+    return digest, dest
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -166,13 +187,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     board = hass.data[DATA_KEY]
     board.mode = entry.options.get(CONF_MODE, MODE_ORGANISE)
     version = str((await async_get_integration(hass, DOMAIN)).version)
-    digest = await hass.async_add_executor_job(_frontend_hash)
-    if board.static_digest != digest:
+    cache = Path(hass.config.cache_path(DOMAIN))
+    digest, copy = await hass.async_add_executor_job(_frontend_snapshot, cache, set(board.static_digests))
+    if digest not in board.static_digests:
         # versioned prefix carries the combined content hash: browsers may cache every module indefinitely
-        await hass.http.async_register_static_paths(
-            [StaticPathConfig(f"{STATIC_V_URL}/{digest}", str(FRONTEND_DIR), True)]
-        )
-        board.static_digest = digest
+        await hass.http.async_register_static_paths([StaticPathConfig(f"{STATIC_V_URL}/{digest}", str(copy), True)])
+        board.static_digests.add(digest)
+    board.static_digest = digest
     if not board.static:
         # backwards-compatible unversioned path for manual dashboard resources (no immutable caching)
         await hass.http.async_register_static_paths(

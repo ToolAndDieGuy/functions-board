@@ -2752,6 +2752,14 @@ test('0.16.2 Where used lists what uses an item through its area, floor, label o
     /action/.test(row('Close the workshop')) && /through the fb_workshop area/.test(row('Close the workshop')), rows);
   check('0.16.2 Where used: ... and one through a label, and one through its device', /through the fb_night label/.test(row('Night: everything off')) && /through its device, Garage Door/.test(row('Close by the device')), rows);
   check('0.16.2 Where used: ... but not one whose area target can\'t reach a cover (light.turn_off)', !row('Workshop lights off'), rows);
+  // deleting the function: the door stays, used by what reaches it through its area, label or device
+  const why = await el(page, async (b, d) => {
+    const mine = [...b._model.nodes.keys()].filter((k) => !k.startsWith('device:'));
+    const uses = await b._outsideUses([d], mine);
+    return { who: [...(uses.get(d) || [])].sort(), why: b._sharedWhy({ id: d }, b._data.ui.current, mine, uses) };
+  }, DOOR);
+  check('0.16.2 deleting a function: what uses an item through its area, label or device counts, and it stays (not the light-only one)',
+    JSON.stringify(why.who) === '["automation.fb_close_device","automation.fb_close_workshop","automation.fb_night_off"]' && /Close/.test(why.why || ''), why);
   fake.answers = null;
   await el(page, (b) => b._closeDrawer());
   check('0.16.2 Where used through areas: no errors', page.logs.length === 0, page.logs);
@@ -2770,7 +2778,7 @@ test('0.16.2 a recipe tried in the sandbox never stands in for an automation of 
   await fbq(page, '.modal .ardlg input[name="ar_lights"]').first().check();
   await fbq(page, '.modal [data-act="ar-try"]').click();
   await until(() => el(page, (b) => (b._sbxOn() ? true : null)), 10000);
-  const items = await el(page, (b) => b._sbx.opts.items.filter((x) => x.id.startsWith('automation.motion_light')).map((x) => ({ id: x.id, alias: x.cfg && x.cfg.alias, recipe: !!(x.cfg && x.cfg.actions && x.cfg.actions[0] && x.cfg.actions[0].choose) })));
+  const items = await el(page, (b) => b._sbx.opts.items.filter((x) => x.id.startsWith('automation.motion_light')).map((x) => ({ id: x.id, alias: x.cfg && x.cfg.alias, recipe: !!(x.cfg && x.cfg.actions && x.cfg.actions[0] && x.cfg.actions[0].variables && x.cfg.actions[0].variables.fb_mine) })));
   const mine = items.find((x) => x.id === 'automation.motion_light'), tried = items.find((x) => x.id !== 'automation.motion_light');
   check('0.16.2 a recipe tried under a name that\'s taken runs beside that automation in the sandbox, not in its place',
     items.length === 2 && mine && !mine.recipe && tried && tried.recipe && tried.id === 'automation.motion_light_2', items);

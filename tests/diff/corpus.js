@@ -24,7 +24,7 @@ const N = (entity_id, more) => Object.assign({ trigger: 'numeric_state', entity_
 
 const { mq } = require('./mqtt');
 // the states an MQTT scenario starts from: its entities as Home Assistant has them before any message
-const mqSt = (ents, more) => Object.assign(st(more), Object.fromEntries(Object.entries(ents).map(([id, x]) => [id, [x.state]])));
+const mqSt = (ents, more, over) => Object.assign(st(more), Object.fromEntries(Object.entries(ents).map(([id, x]) => [id, [x.state]])), over || {});
 const pub = (topic, payload) => ({ mqtt: topic, payload });
 const mqT = (topic, more) => Object.assign({ trigger: 'mqtt', topic }, more);
 const publish = (topic, payload) => ({ action: 'mqtt.publish', data: { topic, payload } });
@@ -41,6 +41,7 @@ const M14 = mq('binary_sensor.mb', { state_topic: 'h/mb' });
 const M8 = mq('number.n', { state_topic: 'h/num', min: 1, max: 5 });
 const M9 = mq('sensor.a', { state_topic: 'h/a', json_attributes_topic: 'h/a/attr' });
 const M10 = mq('event.btn', { state_topic: 'h/btn', event_types: ['press', 'hold'] });
+const M13 = mq('number.m', { state_topic: 'h/m', command_topic: 'h/m', min: 1, max: 5 });
 const M11 = Object.assign(mq('device_tracker.ph', { state_topic: 'h/ph' }), mq('light.l', { schema: 'json', state_topic: 'h/light', command_topic: 'h/light/set' }));
 const M12 = mq('binary_sensor.occ', { state_topic: 'h/climate', value_template: '{{ value_json.occ }}' });
 
@@ -255,6 +256,12 @@ module.exports = [
     steps: [{ set: 'binary_sensor.a', to: 'on' }] },
   { name: 'an option a select does not have stops the run', states: st({ 'binary_sensor.a': ['off'], 'input_select.s': ['low', { options: ['low', 'high'] }] }), automations: { a: { triggers: [S('binary_sensor.a', { to: 'on' })], actions: [{ action: 'input_select.select_option', target: { entity_id: 'input_select.s' }, data: { option: 'medium' } }, on('input_boolean.x')] } },
     steps: [{ set: 'binary_sensor.a', to: 'on' }] },
+  // 0.16.2: a number set outside its min and max is refused (the sandbox clamped it); continue_on_error carries on
+  ...[false, true].map((coe) => ({ name: `a number set past its maximum is refused${coe ? ', and continue_on_error carries on' : ' and stops the run'}`,
+    mqtt: M13, states: mqSt(M13, { 'binary_sensor.a': ['off'] }, { 'number.m': ['unknown', { min: 1, max: 5, step: 1, mode: 'auto' }] }),
+    automations: { a: { triggers: [S('binary_sensor.a', { to: 'on' })], actions: [Object.assign({ action: 'number.set_value', target: { entity_id: 'number.m' }, data: { value: 9 } }, coe ? { continue_on_error: true } : {}), on('input_boolean.x'),
+      { action: 'number.set_value', target: { entity_id: 'number.m' }, data: { value: 4 } }] } },
+    steps: [{ set: 'binary_sensor.a', to: 'on' }, { wait: 1 }] })),
   { name: 'continue on error', states: st({ 'binary_sensor.a': ['off'], 'input_number.n': ['10', { min: 0, max: 100, step: 1 }] }), automations: { a: { triggers: [S('binary_sensor.a', { to: 'on' })], actions: [{ action: 'input_number.set_value', target: { entity_id: 'input_number.n' }, data: { value: 150 }, continue_on_error: true }, on('input_boolean.x')] } },
     steps: [{ set: 'binary_sensor.a', to: 'on' }] },
   { name: 'a timer started again while running', states: st({ 'binary_sensor.a': ['off'], 'timer.tm': ['idle'] }), automations: { a: { triggers: [S('binary_sensor.a')], actions: [{ action: 'timer.start', target: { entity_id: 'timer.tm' }, data: { duration: '00:01:00' } }] }, b: { triggers: [{ trigger: 'event', event_type: 'timer.finished' }], actions: [inc('counter.c')] } },

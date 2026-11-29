@@ -546,16 +546,9 @@ export const toolsPart = {
       const cfgs = await Promise.all(allLogic.map((e) => this._fetchConfig(e)));
       if (tok !== this._impactTok || !this._drawer || this._drawer.mode !== 'impact' || this._drawer.key !== key) return;
       const ans = allLogic.map((e, i) => (cfgs[i] ? analyze(cfgs[i], e.startsWith('script.'), (x) => this._known(x)) : null));
-      const exKeys = (r) => (r.ex && typeof r.ex === 'object' ? Object.entries(TARGET_KEYS).flatMap(([k, pre]) => toList(r.ex[k]).filter((x) => typeof x === 'string' && x && !TPL_RE.test(x)).map((x) => pre + ':' + x)) : []);
-      await this._resolveTargets(ans.flatMap((an) => (an ? an.refs.flatMap((r) => (TGT_RE.test(r.ref) ? [r.ref].concat(exKeys(r)) : [])) : [])));
+      await this._reachPrep(ans.flatMap((an) => (an ? an.refs : [])));
       if (tok !== this._impactTok || !this._drawer || this._drawer.mode !== 'impact' || this._drawer.key !== key) return;
-      const devEnts = (d) => this._ents.filter((x) => x.device_id === d).map((x) => x.entity_id);
-      const reaches = (r) => {
-        if (TGT_RE.test(r.ref)) return this._targetEntities(r.ref, r).some((x) => targets.has(x));
-        // an action on a device acts on its entities of the action's domain
-        if (r.role === 'action' && r.ref.startsWith('device:')) return devEnts(r.ref.slice(7)).some((x) => targets.has(x) && (!r.sdom || r.sdom === 'homeassistant' || x.startsWith(r.sdom + '.')));
-        return false;
-      };
+      const reaches = (r) => this._reached(r).some((x) => targets.has(x));
       const logicHits = [];
       allLogic.forEach((e, i) => {
         const an = ans[i];
