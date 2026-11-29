@@ -1,24 +1,19 @@
-import { AUTO_RECIPE_KINDS, P, T, TPL_RECIPE_KINDS, autoDesc, autoSame, autoSameV015, leftOpenStates, cleanAutoRecipe, cleanNotify, esc, generateAutoRecipe, nbDesc, nbSame, notifyPhones, notifyScript, notifyTargets, slugify, toList } from '../lib/index.js';
+import { AUTO_RECIPE_KINDS, P, T, autoDesc, autoSame, autoSameV015, leftOpenStates, cleanAutoRecipe, cleanNotify, esc, generateAutoRecipe, nbDesc, nbSame, notifyPhones, notifyScript, notifyTargets, slugify, toList } from '../lib/index.js';
 
 const galleryItems = () => [
   { cat: 'notify', act: 'nb-new', kind: 'notify', icon: 'mdi:bell-ring-outline', title: T('nb_button'), desc: T('rcp_d_notify'), badge: 'script' },
-  { cat: 'template', act: 'ts-pick-recipe', kind: 'tpl_count', icon: 'mdi:counter', title: T('ts_r_count'), desc: T('ts_r_count_d'), badge: 'sensor' },
-  { cat: 'template', act: 'ts-pick-recipe', kind: 'tpl_any_all', icon: 'mdi:checkbox-multiple-marked-outline', title: T('ts_r_any_all'), desc: T('ts_r_any_all_d'), badge: 'binary_sensor' },
-  { cat: 'template', act: 'ts-pick-recipe', kind: 'tpl_logic', icon: 'mdi:source-branch', title: T('ts_r_logic'), desc: T('ts_r_logic_d'), badge: 'binary_sensor' },
-  { cat: 'template', act: 'ts-pick-recipe', kind: 'tpl_compare', icon: 'mdi:scale-balance', title: T('ts_r_compare'), desc: T('ts_r_compare_d'), badge: 'binary_sensor' },
-  { cat: 'template', act: 'ts-pick-recipe', kind: 'tpl_sun_offset', icon: 'mdi:weather-sunset', title: T('ts_r_sun_offset'), desc: T('ts_r_sun_offset_d'), badge: 'sensor' },
-  { cat: 'template', act: 'ts-pick-recipe', kind: 'tpl_countdown', icon: 'mdi:calendar-clock', title: T('ts_r_countdown'), desc: T('ts_r_countdown_d'), badge: 'sensor' },
-  { cat: 'template', act: 'ts-pick-recipe', kind: 'tpl_duration', icon: 'mdi:timer-sand', title: T('ts_r_duration'), desc: T('ts_r_duration_d'), badge: 'sensor' },
-  { cat: 'template', act: 'ts-pick-recipe', kind: 'tpl_time_window', icon: 'mdi:clock-check-outline', title: T('ts_r_time_window'), desc: T('ts_r_time_window_d'), badge: 'binary_sensor' },
-  { cat: 'template', act: 'ts-pick-recipe', kind: 'tpl_attribute', icon: 'mdi:tag-text-outline', title: T('ts_r_attribute'), desc: T('ts_r_attribute_d'), badge: 'sensor' },
-  { cat: 'template', act: 'ts-pick-recipe', kind: 'tpl_map_state', icon: 'mdi:translate', title: T('ts_r_map_state'), desc: T('ts_r_map_state_d'), badge: 'sensor' },
-  { cat: 'template', act: 'ts-pick-recipe', kind: 'tpl_scale', icon: 'mdi:tune-vertical', title: T('ts_r_scale'), desc: T('ts_r_scale_d'), badge: 'sensor' },
-  { cat: 'template', act: 'ts-pick-recipe', kind: 'tpl_list_names', icon: 'mdi:format-list-text', title: T('ts_r_list_names'), desc: T('ts_r_list_names_d'), badge: 'sensor' },
-  { cat: 'template', act: 'ts-pick-recipe', kind: 'tpl_fallback', icon: 'mdi:backup-restore', title: T('ts_r_fallback'), desc: T('ts_r_fallback_d'), badge: 'sensor' },
-  { cat: 'template', act: 'ts-pick-recipe', kind: 'tpl_low_battery', icon: 'mdi:battery-alert-variant-outline', title: T('ts_r_low_battery'), desc: T('ts_r_low_battery_d'), badge: 'sensor' },
-  { cat: 'template', act: 'ts-pick-recipe', kind: 'tpl_band', icon: 'mdi:gauge', title: T('ts_r_band'), desc: T('ts_r_band_d'), badge: 'sensor' },
-  { cat: 'template', act: 'ts-pick-recipe', kind: 'tpl_math', icon: 'mdi:calculator-variant-outline', title: T('ts_r_math'), desc: T('ts_r_math_d'), badge: 'sensor' },
-  { cat: 'template', act: 'ts-pick-recipe', kind: 'tpl_message', icon: 'mdi:text-box-outline', title: T('ts_r_message'), desc: T('ts_r_message_d'), badge: 'sensor' },
+  { cat: 'template', act: 'tw-open', kind: 'count', icon: 'mdi:counter', title: T('tw_goal_count'), desc: T('tw_goal_count_d'), badge: 'sensor' },
+  { cat: 'template', act: 'tw-open', kind: 'yesno', icon: 'mdi:check-decagram-outline', title: T('tw_goal_yesno'), desc: T('tw_goal_yesno_d'), badge: 'binary_sensor' },
+  { cat: 'template', act: 'tw-open', kind: 'names', icon: 'mdi:format-list-bulleted', title: T('tw_goal_names'), desc: T('tw_goal_names_d'), badge: 'sensor' },
+  { cat: 'template', act: 'tw-open', kind: 'number', icon: 'mdi:sigma', title: T('tw_goal_number'), desc: T('tw_goal_number_d'), badge: 'sensor' },
+  { cat: 'template', act: 'tw-open', kind: 'value', icon: 'mdi:numeric', title: T('tw_goal_value'), desc: T('tw_goal_value_d'), badge: 'sensor' },
+  { cat: 'template', act: 'tw-open', kind: 'above', icon: 'mdi:arrow-collapse-up', title: T('tw_goal_above'), desc: T('tw_goal_above_d'), badge: 'binary_sensor' },
+  { cat: 'template', act: 'tw-open', kind: 'words', icon: 'mdi:message-text-outline', title: T('tw_goal_words'), desc: T('tw_goal_words_d'), badge: 'sensor' },
+  { cat: 'template', act: 'tw-open', kind: 'since', icon: 'mdi:timer-sand', title: T('tw_goal_since'), desc: T('tw_goal_since_d'), badge: 'sensor' },
+  { cat: 'template', act: 'tw-open', kind: 'until', icon: 'mdi:calendar-clock', title: T('tw_goal_until'), desc: T('tw_goal_until_d'), badge: 'sensor' },
+  { cat: 'template', act: 'tw-open', kind: 'window', icon: 'mdi:clock-time-four-outline', title: T('tw_goal_window'), desc: T('tw_goal_window_d'), badge: 'binary_sensor' },
+  { cat: 'template', act: 'tw-open', kind: 'logic', icon: 'mdi:set-center', title: T('tw_goal_logic'), desc: T('tw_goal_logic_d'), badge: 'binary_sensor' },
+  { cat: 'template', act: 'tw-open', kind: 'message', icon: 'mdi:text-box-edit-outline', title: T('tw_goal_message'), desc: T('tw_goal_message_d'), badge: 'sensor' },
   { cat: 'automation', act: 'ar-new', kind: 'auto_left_open', icon: 'mdi:door-open', title: T('ar_left_open'), desc: T('ar_left_open_d'), badge: 'automation' },
   { cat: 'automation', act: 'ar-new', kind: 'auto_motion_light', icon: 'mdi:motion-sensor', title: T('ar_motion_light'), desc: T('ar_motion_light_d'), badge: 'automation' },
 ];
@@ -26,8 +21,8 @@ const galleryItems = () => [
 export const buildersPart = {
     /* ======================================================================================================
        part: builders: the Recipes menu and gallery (0.11.3, 0.15.0): the notification builder, the automation
-       recipes (left open or on, motion light), and Template Studio's template helper recipes, which the gallery
-       opens in the studio. Owns _bld (PARTS): only its own methods use it; the other parts ask its methods.
+       recipes (left open or on, motion light), and Template Studio's goals, which the gallery opens in the studio
+       (ui/wizard.js). Owns _bld (PARTS): only its own methods use it; the other parts ask its methods.
        ====================================================================================================== */
     // the builder record ({ kind, spec }) for a script, automation, or template helper in the open function
     _bldEntry(key) {
@@ -45,7 +40,6 @@ export const buildersPart = {
       const entry = this._bldEntry(n.key);
       if (!entry) { this._openItem(n, true); return; }
       if (entry.kind === 'blocks') { if (!(await this._twFromHelper(n))) { this._toast(T('nb_by_hand')); this._openItem(n, true); } return; }
-      if (TPL_RECIPE_KINDS.has(entry.kind)) { await this._tsEditRecipe(n, entry); return; }
       if (AUTO_RECIPE_KINDS.has(entry.kind)) {
         const cfg = await this._fetchConfig(n.key);
         // 0.15's recipes had bugs (0.16.2): what they made still reopens here, and saving it again writes the fixed version
@@ -66,7 +60,6 @@ export const buildersPart = {
         { act: 'ar-new', data: { kind: 'auto_left_open' }, icon: 'mdi:door-open', text: T('ar_left_open'), title: T('ar_left_open_d') + fullHint },
         { act: 'ar-new', data: { kind: 'auto_motion_light' }, icon: 'mdi:motion-sensor', text: T('ar_motion_light'), title: T('ar_motion_light_d') + fullHint },
         { act: 'tw-open', icon: 'mdi:code-braces-box', text: T('tw_menu_btn'), title: T('tw_menu_t') },
-        { act: 'ts-open', icon: 'mdi:code-braces', text: T('ts_menu_btn'), title: T('ts_menu_t') },
         { act: 'tx-open', icon: 'mdi:text-box-search-outline', text: T('tx_menu_btn'), title: T('tx_menu_t') },
         { sep: true },
         { act: 'rcp-gallery', icon: 'mdi:book-open-variant', text: T('rcp_gallery_btn'), title: T('rcp_gallery_t') },
@@ -94,7 +87,7 @@ export const buildersPart = {
       m.innerHTML = `<div class="dlg rcpdlg">
         <div class="rcphead">
           <div><h3><ha-icon icon="mdi:book-open-variant"></ha-icon> ${T('rcp_gallery_h')}</h3><div class="hint">${T('rcp_gallery_lead')}</div></div>
-          <button class="chip" data-act="ts-open"><ha-icon icon="mdi:code-braces-box"></ha-icon>${T('ts_from_scratch')}</button>
+          <button class="chip" data-act="tw-open"><ha-icon icon="mdi:code-braces-box"></ha-icon>${T('tw_menu_btn')}</button>
         </div>
         <div class="rcpbar">
           <div class="rcpcats">${cats.map(([id, lbl]) => `<button class="chip${b.cat === id ? ' on' : ''}" data-act="rcp-cat" data-cat="${id}">${lbl}</button>`).join('')}</div>

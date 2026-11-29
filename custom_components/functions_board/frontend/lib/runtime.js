@@ -354,7 +354,6 @@ export const PARTS = {
   arrows: { owns: ['_arw', '_tt'], table: 'arrows' },
   sandbox: { owns: [], table: 'sandbox' },
   builders: { owns: ['_bld'], table: 'builders' },
-  studio: { owns: ['_stu'], table: 'studio' },
   explain: { owns: ['_tx'], table: 'explain' },
   wizard: { owns: ['_tsw'], table: 'wizard' },
   versions: { owns: ['_verPending', '_verUrlDone', '_verSnaps', '_verDelPlan', '_verCmp'], table: 'versions' },

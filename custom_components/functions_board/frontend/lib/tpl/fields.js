@@ -31,3 +31,42 @@ export function tplFields(cfg) {
   })(cfg || {}, []);
   return out;
 }
+
+// an automation's config with a template put in it (a copy; the config given is left as it is):
+//   condition  a template condition, after its own            trigger   a template trigger, after its own
+//   wait       its actions first wait until it's true         variable  a variable its actions can read
+//   replace    in place of the template at that path
+// The keys follow the config's own (conditions or condition, triggers or trigger, actions, action or sequence).
+export function tplPut(cfg, where, template, alias) {
+  const out = JSON.parse(JSON.stringify(cfg || {}));
+  const list = (k1, k2) => {
+    const k = out[k2] !== undefined && out[k1] === undefined ? k2 : k1;
+    out[k] = Array.isArray(out[k]) ? out[k] : out[k] ? [out[k]] : [];
+    return out[k];
+  };
+  const named = (o) => (alias ? Object.assign(o, { alias }) : o);
+  if (where.as === 'condition') list('conditions', 'condition').push(named({ condition: 'template', value_template: template }));
+  else if (where.as === 'trigger') {
+    const k = out.trigger !== undefined && out.triggers === undefined;
+    list('triggers', 'trigger').push(named(k ? { platform: 'template', value_template: template } : { trigger: 'template', value_template: template }));
+  } else if (where.as === 'wait') {
+    const k = out.actions !== undefined ? 'actions' : out.action !== undefined ? 'action' : out.sequence !== undefined ? 'sequence' : 'actions';
+    out[k] = [named({ wait_template: template }), ...(Array.isArray(out[k]) ? out[k] : out[k] ? [out[k]] : [])];
+  } else if (where.as === 'variable') {
+    const name = String(where.name || '').trim();
+    if (!/^[a-z_][a-z0-9_]*$/.test(name)) throw new Error('a variable needs a name of letters, digits and _');
+    out.variables = Object.assign({}, out.variables || {}, { [name]: template });
+  } else if (where.as === 'replace') {
+    const path = where.path || [];
+    if (!path.length) throw new Error('no place to put it');
+    let o = out;
+    for (let i = 0; i < path.length - 1; i++) {
+      o = o == null ? undefined : o[path[i]];
+      if (o == null || typeof o !== 'object') throw new Error('that place is gone');
+    }
+    const was = o[path[path.length - 1]];
+    if (typeof was !== 'string' || !TPL.test(was)) throw new Error('that place has no template');
+    o[path[path.length - 1]] = template;
+  } else throw new Error('nowhere to put it');
+  return out;
+}

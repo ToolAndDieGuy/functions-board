@@ -368,8 +368,8 @@
  {
   "name": "rules: a quick node suite left out of CI",
   "file": ".github/workflows/validate.yml",
-  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|studio|tpl|ver_diff|snapshot_yaml|clock|link|store'",
-  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|studio|tpl|ver_diff|snapshot_yaml|clock|link|store'",
+  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|tpl|ver_diff|snapshot_yaml|clock|link|store'",
+  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|tpl|ver_diff|snapshot_yaml|clock|link|store'",
   "suite": "static",
   "expect": "every quick node suite runs in CI"
  },
@@ -637,8 +637,8 @@
  {
   "name": "parts: one part reads another's state",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "    _closeModal() { this._$.modal.hidden = true;",
-  "replace": "    _closeModal() { if (this._mgr) this._mgr.closed = true; this._$.modal.hidden = true;",
+  "find": "    _closeModal() { this._twClosed(); this._$.modal.hidden = true;",
+  "replace": "    _closeModal() { this._twClosed(); if (this._mgr) this._mgr.closed = true; this._$.modal.hidden = true;",
   "suite": "static",
   "expect": "a part's own state is used only by its own methods"
  },
@@ -2544,47 +2544,6 @@
   "expect": "0.14.0 version restore applies per-item choices"
  },
  {
-  "name": "studio: linter misses bare | float without default (unavailable trap)",
-  "file": "custom_components/functions_board/frontend/lib/template_studio.js",
-  "find": "  if (/\\|\\s*(?:float|int)(?!\\s*\\()/.test(codeOnly)) {",
-  "replace": "  if (false && /\\|\\s*(?:float|int)(?!\\s*\\()/.test(codeOnly)) {",
-  "suite": "studio",
-  "expect": "linter catches bare \\| float"
- },
- {
-  "name": "studio: splitPipes splits inside quoted string literals",
-  "file": "custom_components/functions_board/frontend/lib/template_studio.js",
-  "find": "    if (c === \"'\" || c === '\"') { i = skipQuoted(expr, i); continue; }",
-  "replace": "    if (false && (c === \"'\" || c === '\"')) { i = skipQuoted(expr, i); continue; }",
-  "suite": "studio",
-  "expect": "splitPipes ignores pipes inside quoted"
- },
- {
-  "name": "studio: Low batteries recipe omits float(100) unavailable guard",
-  "file": "custom_components/functions_board/frontend/lib/template_studio.js",
-  "find": "`  {% if e.state | float(100) < ${s.threshold} %}`",
-  "replace": "`  {% if e.state | float < ${s.threshold} %}`",
-  "suite": "studio",
-  "expect": "Low batteries recipe scans battery"
- },
- {
-  "name": "studio: tplSame accepts hand-edited template as still recipe-owned",
-  "file": "custom_components/functions_board/frontend/lib/template_studio.js",
-  "find": "return !!gen && !!liveStateTpl && normTpl(liveStateTpl) === normTpl(gen.state);",
-  "replace": "return !!gen && !!liveStateTpl;",
-  "suite": "studio",
-  "expect": "tplSame matches generated template"
- },
- {
-  "name": "studio: Template Studio saves helper in Organise only mode",
-  "file": "custom_components/functions_board/frontend/ui/studio.js",
-  "find": "const canSaveHelper = full && (!g.entityId || !!g.entryId);",
-  "replace": "const canSaveHelper = true;",
-  "suite": "board-regress",
-  "only": "0.15.0 Template Studio",
-  "expect": "Organise only"
- },
- {
   "name": "quiet: disabled/off automations are reported as quiet instead of skipped",
   "file": "custom_components/functions_board/frontend/lib/wiring.js",
   "find": "    if (st.state !== 'on') continue; // disabled/off/unavailable automations are already surfaced in Problems",
@@ -2997,5 +2956,69 @@
   "replace": "        : [{ from: n.s[1], to: n.s[1], text: '()' }];",
   "suite": "tplha",
   "expect": "test_each_trap_is_what_home_assistant_does"
+ },
+ {
+  "name": "blocks: a number that can be none is rounded with no default",
+  "file": "custom_components/functions_board/frontend/lib/tpl/blocks.js",
+  "find": "state += none ? ` | round(${s.round}, default=none)` : ` | round(${s.round})`;",
+  "replace": "state += ` | round(${s.round})`;",
+  "suite": "tplha",
+  "expect": "test_every_block_renders_in_any_home"
+ },
+ {
+  "name": "blocks: a date with no zone read in the process's zone, not Home Assistant's",
+  "file": "custom_components/functions_board/frontend/lib/tpl/blocks.js",
+  "find": "const diff = s.dir === 'since' ? `now() - (${VAR} | as_local)` : `(${VAR} | as_local) - now()`;",
+  "replace": "const diff = s.dir === 'since' ? `as_timestamp(now()) - as_timestamp(${VAR})` : `as_timestamp(${VAR}) - as_timestamp(now())`;",
+  "suite": "tplha",
+  "expect": "test_a_countdown_counts_and_how_long_reads_the_clock"
+ },
+ {
+  "name": "blocks: names not cut to what a state holds",
+  "file": "custom_components/functions_board/frontend/lib/tpl/blocks.js",
+  "find": "const NAMES_CUT = \"truncate(255, true, '…', 0)\";",
+  "replace": "const NAMES_CUT = \"truncate(255)\";",
+  "suite": "tplha",
+  "expect": "test_every_block_renders_in_any_home"
+ },
+ {
+  "name": "blocks: a template read back without checking it compiles to the same text",
+  "file": "custom_components/functions_board/frontend/lib/tpl/blocks.js",
+  "find": "    if (norm(made.state) === want && (made.availability ? norm(made.availability) : null) === wantA) return clean;",
+  "replace": "    if (made) return clean;",
+  "suite": "tpl",
+  "expect": "isn't read as blocks"
+ },
+ {
+  "name": "into an automation: replacing a place that holds no template",
+  "file": "custom_components/functions_board/frontend/lib/tpl/fields.js",
+  "find": "    if (typeof was !== 'string' || !TPL.test(was)) throw new Error('that place has no template');",
+  "replace": "    void was;",
+  "suite": "tpl",
+  "expect": "refuses a bad variable name"
+ },
+ {
+  "name": "explain: a branch's steps rendered whether it's taken or not",
+  "file": "custom_components/functions_board/frontend/lib/tpl/probe.js",
+  "find": "by.get(a).push(s.guard ? { id: s.id, code, guard: s.guard } : { id: s.id, code });",
+  "replace": "by.get(a).push({ id: s.id, code });",
+  "suite": "tplha",
+  "expect": "test_every_value_comes_back_and_is_the_templates_own"
+ },
+ {
+  "name": "template parse: a step on a bracketed part starts inside the brackets",
+  "file": "custom_components/functions_board/tplparse.py",
+  "find": "                left = self.outer.get(id(args[0])) or self.spans.get(id(args[0]))",
+  "replace": "                left = self.spans.get(id(args[0]))",
+  "suite": "tplha",
+  "expect": "test_parsed_fixtures_are_home_assistants"
+ },
+ {
+  "name": "studio: the preview's flow left open when the studio saves",
+  "file": "custom_components/functions_board/frontend/ui/wizard.js",
+  "find": "      if (!tw || !made || !this._full() || tw.busy) return;\n      await this._twPreviewStop();",
+  "replace": "      if (!tw || !made || !this._full() || tw.busy) return;",
+  "suite": "e2e-regress",
+  "expect": "the preview's flow is given up when the studio saves"
  }
 ]

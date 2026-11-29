@@ -136,7 +136,8 @@ const { tplCompile, tplCleanSpec, tplDecompile } = lib;
     return [k, JSON.stringify(got) === JSON.stringify(tplCompile(p.spec).spec), got];
   }).filter((x) => !x[1]);
   check('0.17.0 blocks: every preset is read back from Home Assistant\'s tree of what it compiles to, as the same spec', back.length === 0, back);
-  const own = Object.keys(PARSED).filter((k) => !k.startsWith('block_') && !['number', 'fixed_not_a_list'].includes(k) && tplDecompile(PARSED[k], null));
+  const own = Object.keys(PARSED).filter((k) => !k.startsWith('block_') && !['number', 'fixed_not_a_list'].includes(k) && (tplDecompile(PARSED[k], null) || {}).combine && tplDecompile(PARSED[k], null).combine !== 'message');
+  // {{ states('x') }} alone is a sentence of one value, and reads as one
   check('0.17.0 blocks: no other template of the corpus is read as blocks (names unsorted and uncut, a count with words around it)', own.length === 0, own);
   const num = tplDecompile(PARSED.number, null);
   check('0.17.0 blocks: a value written by hand as the blocks write it is read as blocks: float(0) | round(1) is the value, 0 when it can\'t be told, rounded',
@@ -152,4 +153,25 @@ const { tplCompile, tplCleanSpec, tplDecompile } = lib;
   ];
   check('0.17.0 blocks: a template with an availability the spec wouldn\'t make, or without the one it would, isn\'t read as blocks',
     wrong.every((x) => x === null), wrong);
+}
+
+// ---- a template put into an automation (tplPut): the keys the config already uses, a copy, the rest left as it was
+{
+  const { tplPut } = lib;
+  const cfg = { id: '1', alias: 'A', triggers: [{ trigger: 'state', entity_id: 'x' }], conditions: [], actions: [{ action: 'light.turn_on', data: { brightness: "{{ 1 }}" } }] };
+  const t = '{{ is_state(\'a\', \'on\') }}';
+  const c1 = tplPut(cfg, { as: 'condition' }, t, 'Named');
+  const old = { id: '2', trigger: { platform: 'state', entity_id: 'x' }, condition: [], action: [{ service: 'x.y' }] };
+  const c2 = tplPut(old, { as: 'trigger' }, t);
+  const c3 = tplPut(cfg, { as: 'wait' }, t);
+  const c4 = tplPut(cfg, { as: 'variable', name: 'level' }, '{{ 5 }}');
+  const c5 = tplPut(cfg, { as: 'replace', path: ['actions', 0, 'data', 'brightness'] }, '{{ 7 }}');
+  check('0.17.0 into an automation: a named condition after its own; its old keys kept (trigger, platform); a wait first; a variable; a template replaced in place',
+    c1.conditions[0].alias === 'Named' && c1.conditions[0].value_template === t && cfg.conditions.length === 0
+    && Array.isArray(c2.trigger) && c2.trigger[1].platform === 'template' && !c2.triggers
+    && c3.actions[0].wait_template === t && c3.actions[1].action === 'light.turn_on'
+    && c4.variables.level === '{{ 5 }}' && c5.actions[0].data.brightness === '{{ 7 }}' && cfg.actions[0].data.brightness === '{{ 1 }}', [c1, c2, c3, c4, c5]);
+  let threw = 0;
+  for (const w of [{ as: 'variable', name: 'Bad name' }, { as: 'replace', path: ['actions', 5, 'x'] }, { as: 'replace', path: ['alias'] }]) { try { tplPut(cfg, w, t); } catch (e) { threw++; } }
+  check('0.17.0 ... and refuses a bad variable name, a place that\'s gone, and a place that has no template', threw === 3);
 }

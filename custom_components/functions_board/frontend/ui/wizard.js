@@ -1,4 +1,4 @@
-import { P, T, esc, slugify, tplCleanSpec, tplCompile, tplDecompile, tplGoalOf, tplSetOf } from '../lib/index.js';
+import { P, T, esc, slugify, tplCleanSpec, tplCompile, tplDecompile, tplFields, tplGoalOf, tplPut, tplSetOf } from '../lib/index.js';
 
 // what the person wants the template for, first; each goal starts from a spec the blocks compile
 const GOALS = [
@@ -9,7 +9,14 @@ const GOALS = [
   { id: 'value', icon: 'mdi:numeric', spec: { src: { by: 'entity', id: '' } } },
   { id: 'above', icon: 'mdi:arrow-collapse-up', spec: { src: { by: 'entity', id: '' }, cmp: { op: 'gt', value: 0 } } },
   { id: 'words', icon: 'mdi:message-text-outline', spec: { src: { by: 'entity', id: '' }, combine: 'words' } },
+  { id: 'since', icon: 'mdi:timer-sand', spec: { src: { by: 'entity', id: '' }, combine: 'since', state: ['on'] } },
+  { id: 'until', icon: 'mdi:calendar-clock', spec: { src: { by: 'entity', id: '' }, combine: 'until' } },
+  { id: 'window', icon: 'mdi:clock-time-four-outline', spec: { src: { by: 'clock' }, combine: 'window', from: '22:00', to: '06:00' } },
+  { id: 'logic', icon: 'mdi:set-center', spec: { src: { by: 'conds', conds: [] }, combine: 'logic' } },
+  { id: 'message', icon: 'mdi:text-box-edit-outline', spec: { src: { by: 'message', parts: [] }, combine: 'message' } },
 ];
+const WEEK = [0, 1, 2, 3, 4, 5, 6];
+const SKIP_ATTRS = new Set(['friendly_name', 'icon', 'entity_picture', 'supported_features', 'device_class', 'unit_of_measurement', 'state_class', 'attribution', 'restored', 'editable', 'id', 'entity_id', 'assumed_state']);
 const pretty = (st) => { const x = String(st).replace(/_/g, ' '); return x.charAt(0).toUpperCase() + x.slice(1); };
 const SET_BY = ['label', 'area', 'floor', 'domain', 'group', 'entities'];
 const NUM_COMBINE = ['average', 'sum', 'median', 'min', 'max'];
@@ -23,9 +30,13 @@ const goalWords = (id) => ({
   count: [T('tw_goal_count'), T('tw_goal_count_d')], yesno: [T('tw_goal_yesno'), T('tw_goal_yesno_d')], names: [T('tw_goal_names'), T('tw_goal_names_d')],
   number: [T('tw_goal_number'), T('tw_goal_number_d')], value: [T('tw_goal_value'), T('tw_goal_value_d')], above: [T('tw_goal_above'), T('tw_goal_above_d')],
   words: [T('tw_goal_words'), T('tw_goal_words_d')],
+  since: [T('tw_goal_since'), T('tw_goal_since_d')], until: [T('tw_goal_until'), T('tw_goal_until_d')],
+  window: [T('tw_goal_window'), T('tw_goal_window_d')], logic: [T('tw_goal_logic'), T('tw_goal_logic_d')], message: [T('tw_goal_message'), T('tw_goal_message_d')],
 }[id]);
+const unitWords = (u) => ({ min: T('tw_u_min'), h: T('tw_u_h'), d: T('tw_u_d') }[u]);
+const dayWords = (d) => [T('tw_day_0'), T('tw_day_1'), T('tw_day_2'), T('tw_day_3'), T('tw_day_4'), T('tw_day_5'), T('tw_day_6')][d];
 const byWords = (b) => ({ label: T('tw_by_label'), area: T('tw_by_area'), floor: T('tw_by_floor'), domain: T('tw_by_domain'), group: T('tw_by_group'), entities: T('tw_by_entities'), device: T('tw_by_device'), integration: T('tw_by_integration') }[b]);
-const combineWords = (c) => ({ any: T('tw_c_any'), all: T('tw_c_all'), none: T('tw_c_none'), average: T('tw_c_average'), sum: T('tw_c_sum'), median: T('tw_c_median'), min: T('tw_c_min'), max: T('tw_c_max') }[c]);
+const combineWords = (c) => ({ any: T('tw_c_any'), all: T('tw_c_all'), none: T('tw_c_none'), average: T('tw_c_average'), sum: T('tw_c_sum'), median: T('tw_c_median'), min: T('tw_c_min'), max: T('tw_c_max'), diff: T('tw_c_diff') }[c]);
 const opWords = (o) => ({ gt: T('tw_op_gt'), ge: T('tw_op_ge'), lt: T('tw_op_lt'), le: T('tw_op_le'), eq: T('tw_op_eq'), ne: T('tw_op_ne') }[o]);
 const missingWords = (o, one) => ({
   skip: [T('tw_m_skip'), T('tw_m_skip_d')],
@@ -36,6 +47,7 @@ const typeWords = (t) => ({ number: T('tw_type_number'), bool: T('tw_type_bool')
 const nameGuess = (goal, what, state) => ({
   count: T('tw_name_count', { what, state }), yesno: T('tw_name_yesno', { what, state }), names: T('tw_name_names', { what, state }),
   number: T('tw_name_number', { what }), value: T('tw_name_value', { what }), above: T('tw_name_above', { what }), words: T('tw_name_words', { what }),
+  since: T('tw_name_since', { what, state }), until: T('tw_name_until', { what }), window: T('tw_name_window'), logic: T('tw_name_logic'), message: T('tw_name_message'),
 }[goal]);
 
 export const wizardPart = {
@@ -68,14 +80,23 @@ export const wizardPart = {
         all: null,
         busy: false,
         err: '',
+        pflow: null,
+        punsub: null,
+        preview: null,
         dest: 'helper',
-        wmode: spec && spec.bands ? 'bands' : 'words',
+        wmode: spec && spec.bands ? 'bands' : spec && spec.combine === 'text' ? 'text' : 'words',
+        crows: spec && spec.src.conds ? spec.src.conds.map((c) => [...c]) : [['', 'on']],
+        mrows: spec && spec.src.parts ? spec.src.parts.map((p) => (p.text !== undefined ? { kind: 'text', text: p.text } : { kind: 'value', id: p.id, attr: p.attr || '' })) : [{ kind: 'text', text: '' }, { kind: 'value', id: '', attr: '' }],
         wrows: spec && spec.words ? spec.words.map((w) => [...w]) : [],
         brows: spec && spec.bands ? spec.bands.map((b) => [String(b[0]), b[1]]) : [],
         auto: '',
         as: 'condition',
+        varName: '',
+        autoCfg: null,
+        place: -1,
       };
       this._twShow();
+      if (opt.goal && GOALS.some((g) => g.id === opt.goal)) { this._twGoal(opt.goal); return; }
       this._twRun();
     },
 
@@ -106,13 +127,17 @@ export const wizardPart = {
       const keep = tw.spec && tw.spec.src;
       const base = JSON.parse(JSON.stringify(g.spec));
       // keep what it reads when the new goal reads the same kind of thing
-      if (keep && !(base.src && base.src.by === 'entity') && keep.by !== 'entity') base.src = keep;
+      const fixed = (b) => ['entity', 'clock', 'conds', 'message'].includes(b);
+      if (keep && base.src && !fixed(base.src.by) && !fixed(keep.by)) base.src = keep;
+      if (keep && !base.src && !fixed(keep.by)) base.src = keep;
       if (keep && base.src && base.src.by === 'entity' && keep.by === 'entity') base.src = keep;
       if (!base.src) base.src = { by: 'label', id: (this._labels[0] && this._labels[0].label_id) || '' };
       tw.goal = id;
       tw.goalOpen = false;
       tw.spec = tplCleanSpec(base);
       if (id === 'above' && tw.spec.cmp) tw.spec.cmp = { op: 'gt', value: 0 };
+      if (id === 'logic') { tw.crows = [['', 'on']]; }
+      if (id === 'message') { tw.mrows = [{ kind: 'text', text: '' }, { kind: 'value', id: '', attr: '' }]; }
       if (id === 'words') {
         tw.wmode = 'words'; tw.wrows = (tw.spec.words || []).map((w) => [...w]); tw.brows = [];
         if (tw.spec.src.id) { this._twRowsFor(tw.spec.src.id); this._twRows(); return; }
@@ -172,9 +197,9 @@ export const wizardPart = {
       const ready = !!this._twMade();
       if (ex) ex.disabled = !ready;
       if (y) y.disabled = !ready;
-      const toAuto = tw.dest === 'automation' && ready && this._twMade().type === 'bool';
+      const toAuto = tw.dest === 'automation' && ready;
       if (save) save.textContent = toAuto ? T('tw_add_auto') : tw.entryId ? T('tw_update') : T('tw_save');
-      if (save && this._full()) save.disabled = !ready || tw.busy || (toAuto && !tw.auto);
+      if (save && this._full()) save.disabled = !ready || tw.busy || (toAuto && (!tw.auto || (this._twAs() === 'replace' && !(tw.place >= 0))));
       const v = m.querySelector('.aval');
       if (v) v.textContent = tw.err || '';
     },
@@ -185,6 +210,8 @@ export const wizardPart = {
       if (!s) return null;
       const src = s.src;
       if ((src.by === 'entity' || src.by === 'group') && !src.id) return null;
+      if (src.by === 'conds' && !src.conds.length) return null;
+      if (src.by === 'message' && !src.parts.length) return null;
       if (src.by === 'entities' && !src.ids.length) return null;
       if (['label', 'area', 'floor', 'device', 'integration'].includes(src.by) && !src.id) return null;
       return tplCompile(s);
@@ -204,17 +231,24 @@ export const wizardPart = {
       let html = this._twStep(1, T('tw_q_goal'), goalBody, !!tw.goal);
       if (!s) return html;
       let i = 2;
-      html += this._twStep(i++, s.src.by === 'entity' || tw.goal === 'value' ? T('tw_q_which_one') : T('tw_q_which'), this._twSourceHtml(), !!this._twMade());
+      if (tw.goal === 'window') html += this._twStep(i++, T('tw_q_window'), this._twWindowHtml(), true);
+      else if (tw.goal === 'logic') html += this._twStep(i++, T('tw_q_logic'), this._twLogicHtml(), !!this._twMade());
+      else if (tw.goal === 'message') html += this._twStep(i++, T('tw_q_message'), this._twMessageHtml(), !!this._twMade());
+      else html += this._twStep(i++, s.src.by === 'entity' || tw.goal === 'value' ? T('tw_q_which_one') : T('tw_q_which'), this._twSourceHtml() + this._twAttrHtml(), !!this._twMade());
+      if (tw.goal === 'since') html += this._twStep(i++, T('tw_q_since'), this._twSinceHtml(), true);
+      if (tw.goal === 'until') html += this._twStep(i++, T('tw_q_until'), this._twUntilHtml(), true);
+      if (tw.goal === 'value') html += this._twStep(i++, T('tw_q_scale'), this._twScaleHtml(), true);
       if (tw.goal === 'words') html += this._twStep(i++, T('tw_q_words'), this._twWordsHtml(), true);
       if (['count', 'yesno', 'names'].includes(tw.goal)) html += this._twStep(i++, tw.goal === 'yesno' ? T('tw_q_yesno') : T('tw_q_states'), this._twStatesHtml(), true);
       if (tw.goal === 'number' || (tw.goal === 'above' && s.src.by !== 'entity')) html += this._twStep(i++, T('tw_q_combine'), this._twCombineHtml(), true);
       if (tw.goal === 'above' || tw.goal === 'count') html += this._twStep(i++, tw.goal === 'count' ? T('tw_q_count_cmp') : T('tw_q_cmp'), this._twCmpHtml(), true);
-      if (['number', 'value', 'above'].includes(tw.goal) && !s.cmp) html += this._twStep(i++, T('tw_q_round'), this._twRoundHtml(), true);
+      if (['number', 'value', 'above', 'since', 'until'].includes(tw.goal) && !s.cmp) html += this._twStep(i++, T('tw_q_round'), this._twRoundHtml(), true);
       if (tw.goal === 'names') html += this._twStep(i++, T('tw_q_empty'), `<input name="tw_empty" value="${esc(s.empty || '')}" placeholder="${esc(T('tw_empty_ph'))}" aria-label="${esc(T('tw_q_empty'))}">`, true);
-      html += this._twStep(i++, T('tw_q_missing'), this._twMissingHtml(), true);
+      if (!['window', 'logic', 'message'].includes(tw.goal)) html += this._twStep(i++, T('tw_q_missing'), this._twMissingHtml(), true);
       const made = this._twMade();
-      if (made && made.type === 'bool' && !tw.key) html += this._twStep(i++, T('tw_q_dest'), this._twDestHtml(), true);
-      html += this._twStep(i++, tw.dest === 'automation' && made && made.type === 'bool' ? T('tw_q_auto') : T('tw_q_result'), tw.dest === 'automation' && made && made.type === 'bool' ? this._twAutoHtml() : this._twResultHtml(), tw.dest === 'automation' ? !!tw.auto : !!tw.name.trim());
+      if (made && !tw.key) html += this._twStep(i++, T('tw_q_dest'), this._twDestHtml(), true);
+      const toAuto = tw.dest === 'automation' && made;
+      html += this._twStep(i++, toAuto ? T('tw_q_auto') : T('tw_q_result'), toAuto ? this._twAutoHtml() : this._twResultHtml(), toAuto ? !!tw.auto : !!tw.name.trim());
       return html;
     },
 
@@ -277,14 +311,24 @@ export const wizardPart = {
       if (tw.goal === 'yesno') {
         lead = `<div class="twchips">${['any', 'all', 'none'].map((c) => `<button class="chip${s.combine === c ? ' on' : ''}" aria-pressed="${s.combine === c ? 'true' : 'false'}" data-act="tw-combine" data-c="${c}">${combineWords(c)}</button>`).join('')}</div>`;
       }
+      if (tw.goal !== 'yesno') {
+        const byNum = !!s.num;
+        lead += `<div class="twchips"><button class="chip${byNum ? '' : ' on'}" aria-pressed="${byNum ? 'false' : 'true'}" data-act="tw-num" data-v="">${T('tw_by_state')}</button><button class="chip${byNum ? ' on' : ''}" aria-pressed="${byNum ? 'true' : 'false'}" data-act="tw-num" data-v="1">${T('tw_by_number')}</button></div>`;
+        if (byNum) {
+          return `${lead}<div class="twrow"><select name="tw_num_op" aria-label="${esc(T('tw_by_number'))}">${OP_LIST.map((o) => `<option value="${o}"${s.num.op === o ? ' selected' : ''}>${opWords(o)}</option>`).join('')}</select><input name="tw_num_val" type="number" step="any" value="${esc(String(s.num.value))}" class="twnum-in" aria-label="${esc(T('tw_cmp_value'))}"></div>`;
+        }
+      }
       return `${lead}<div class="twchips">${[...seen].map((x) => `<button class="chip${cur.has(x) ? ' on' : ''}" aria-pressed="${cur.has(x) ? 'true' : 'false'}" data-act="tw-state" data-st="${esc(x)}">${esc(x)}</button>`).join('')}</div>
         <input name="tw_state_add" placeholder="${esc(T('tw_state_ph'))}" aria-label="${esc(T('tw_state_ph'))}">`;
     },
     // a state said in words (a row per state), or a number by bands (below this, say that)
     _twWordsHtml() {
       const tw = this._tsw, s = tw.spec;
-      const modes = [['words', T('tw_wmode_words')], ['bands', T('tw_wmode_bands')]].map(([v, l]) => `<button class="chip${tw.wmode === v ? ' on' : ''}" aria-pressed="${tw.wmode === v ? 'true' : 'false'}" data-act="tw-wmode" data-v="${v}">${l}</button>`).join('');
+      const modes = [['words', T('tw_wmode_words')], ['bands', T('tw_wmode_bands')], ['text', T('tw_wmode_text')]].map(([v, l]) => `<button class="chip${tw.wmode === v ? ' on' : ''}" aria-pressed="${tw.wmode === v ? 'true' : 'false'}" data-act="tw-wmode" data-v="${v}">${l}</button>`).join('');
       let rows;
+      if (tw.wmode === 'text') {
+        return `<div class="twchips">${modes}</div><label class="twform">${T('tw_w_other')}<input name="tw_other" value="${esc(s.other || '')}" placeholder="Unknown"></label>`;
+      }
       if (tw.wmode === 'words') {
         rows = tw.wrows.map(([k, v], i) => `<div class="twrow twpair" data-key="w${i}"><input name="tw_ws_${i}" value="${esc(k)}" placeholder="${esc(T('tw_w_state'))}" aria-label="${esc(T('tw_w_state'))}"><span aria-hidden="true">→</span><input name="tw_wt_${i}" value="${esc(v)}" placeholder="${esc(T('tw_w_text'))}" aria-label="${esc(T('tw_w_text'))}"><button class="chip" data-act="tw-row-del" data-i="${i}" aria-label="${esc(T('tw_row_del'))}"><ha-icon icon="mdi:close"></ha-icon></button></div>`).join('');
       } else {
@@ -298,6 +342,8 @@ export const wizardPart = {
     _twRows() {
       const tw = this._tsw;
       this._twSet((s) => {
+        if (tw.wmode === 'text') { s.combine = 'text'; delete s.words; delete s.bands; delete s.top; return; }
+        s.combine = 'words';
         if (tw.wmode === 'words') { s.words = tw.wrows.filter((r) => String(r[0]).trim()); delete s.bands; delete s.top; }
         else { s.bands = tw.brows.filter((r) => isNum(r[0])).map((r) => [+r[0], r[1]]); delete s.words; if (!s.bands.length) s.bands = [[0, '']]; }
       });
@@ -317,9 +363,62 @@ export const wizardPart = {
       }
     },
 
+    // an entity's attribute instead of its state, where the goal reads one value
+    _twAttrHtml() {
+      const tw = this._tsw, src = tw.spec.src;
+      if (src.by !== 'entity' || !src.id || ['since'].includes(tw.goal)) return '';
+      const st = this._hass.states[src.id], keys = st ? Object.keys(st.attributes).filter((k) => !SKIP_ATTRS.has(k)) : [];
+      if (!keys.length && !src.attr) return '';
+      return `<div class="twrow"><label class="twinl">${T('tw_read')} <select name="tw_attr"><option value="">${T('tw_its_state')}</option>${keys.map((k) => `<option value="${esc(k)}"${src.attr === k ? ' selected' : ''}>${esc(k)}${st && st.attributes[k] != null && typeof st.attributes[k] !== 'object' ? ' (' + esc(String(st.attributes[k]).slice(0, 24)) + ')' : ''}</option>`).join('')}</select></label></div>`;
+    },
+    _twSinceHtml() {
+      const tw = this._tsw, s = tw.spec, cur = new Set(s.state || []);
+      const id = s.src.id, st = id && this._hass.states[id];
+      const states = [...new Set([...(COMMON_STATES[(id || '').split('.')[0]] || []), ...(st && !['unavailable', 'unknown'].includes(st.state) ? [st.state] : []), ...(s.state || [])])];
+      return `<div class="twchips"><button class="chip${cur.size ? '' : ' on'}" data-act="tw-since-any">${T('tw_any_state')}</button>${states.map((x) => `<button class="chip${cur.has(x) ? ' on' : ''}" aria-pressed="${cur.has(x) ? 'true' : 'false'}" data-act="tw-since-state" data-st="${esc(x)}">${esc(x)}</button>`).join('')}</div>
+        <div class="hint">${T('tw_since_note')}</div>${this._twUnitHtml()}`;
+    },
+    _twUnitHtml() {
+      const s = this._tsw.spec;
+      return `<div class="twchips">${['min', 'h', 'd'].map((u) => `<button class="chip${s.unit === u ? ' on' : ''}" aria-pressed="${s.unit === u ? 'true' : 'false'}" data-act="tw-unit" data-v="${u}">${unitWords(u)}</button>`).join('')}</div>`;
+    },
+    _twUntilHtml() {
+      const s = this._tsw.spec;
+      return `<div class="twchips">${['until', 'since'].map((d) => `<button class="chip${s.dir === d ? ' on' : ''}" aria-pressed="${s.dir === d ? 'true' : 'false'}" data-act="tw-dir" data-v="${d}">${d === 'until' ? T('tw_dir_until') : T('tw_dir_since')}</button>`).join('')}</div>${this._twUnitHtml()}<div class="hint">${T('tw_until_note')}</div>`;
+    },
+    _twScaleHtml() {
+      const s = this._tsw.spec, sc = s.scale || { mul: 1, add: 0 };
+      const presets = [['c_f', 1.8, 32, T('tw_sc_c_f')], ['f_c', 0.5556, -17.7778, T('tw_sc_f_c')], ['w_kw', 0.001, 0, T('tw_sc_w_kw')], ['kw_w', 1000, 0, T('tw_sc_kw_w')]];
+      return `<div class="twchips"><button class="chip${s.scale ? '' : ' on'}" data-act="tw-scale" data-mul="1" data-add="0">${T('tw_sc_none')}</button>${presets.map(([k, m, a, l]) => `<button class="chip${s.scale && s.scale.mul === m && s.scale.add === a ? ' on' : ''}" data-act="tw-scale" data-mul="${m}" data-add="${a}" data-key="${k}">${l}</button>`).join('')}</div>
+        <div class="twrow"><label class="twinl">× <input name="tw_mul" type="number" step="any" class="twnum-in" value="${esc(String(sc.mul))}" aria-label="${esc(T('tw_sc_mul'))}"></label><label class="twinl">+ <input name="tw_add" type="number" step="any" class="twnum-in" value="${esc(String(sc.add))}" aria-label="${esc(T('tw_sc_add'))}"></label></div>`;
+    },
+    _twWindowHtml() {
+      const s = this._tsw.spec, days = new Set(s.days || WEEK);
+      return `<div class="twrow"><label class="twinl">${T('tw_from')} <input type="time" name="tw_from" value="${esc(s.from)}"></label><label class="twinl">${T('tw_to')} <input type="time" name="tw_to" value="${esc(s.to)}"></label></div>
+        <div class="twchips">${WEEK.map((d) => `<button class="chip${days.has(d) ? ' on' : ''}" aria-pressed="${days.has(d) ? 'true' : 'false'}" data-act="tw-day" data-v="${d}">${dayWords(d)}</button>`).join('')}</div>
+        ${s.from > s.to ? `<div class="hint">${T('tw_overnight')}</div>` : ''}`;
+    },
+    // entity ids to type from (the browser's own suggestions)
+    _twIdList() {
+      return `<datalist id="tw_ids">${Object.keys(this._hass.states).sort().map((id) => `<option value="${esc(id)}">`).join('')}</datalist>`;
+    },
+    _twLogicHtml() {
+      const tw = this._tsw, s = tw.spec;
+      const rows = tw.crows.map(([id, st], i) => `<div class="twrow twpair" data-key="c${i}"><input name="tw_cid_${i}" list="tw_ids" value="${esc(id)}" placeholder="${esc(T('tw_entity_ph'))}" aria-label="${esc(T('tw_entity_ph'))}"><span>${T('tw_is')}</span><input name="tw_cst_${i}" value="${esc(st)}" placeholder="on" aria-label="${esc(T('tw_w_state'))}" class="twnum-in"><button class="chip" data-act="tw-crow-del" data-i="${i}" aria-label="${esc(T('tw_row_del'))}"><ha-icon icon="mdi:close"></ha-icon></button></div>`).join('');
+      return `<div class="twchips">${['and', 'or'].map((o) => `<button class="chip${s.op === o ? ' on' : ''}" aria-pressed="${s.op === o ? 'true' : 'false'}" data-act="tw-op" data-v="${o}">${o === 'and' ? T('tw_op_and') : T('tw_op_or')}</button>`).join('')}</div>${rows}
+        <div class="twrow"><button class="chip" data-act="tw-crow-add"><ha-icon icon="mdi:plus"></ha-icon>${T('tw_row_add')}</button></div>${this._twIdList()}`;
+    },
+    _twMessageHtml() {
+      const tw = this._tsw;
+      const rows = tw.mrows.map((p, i) => (p.kind === 'text'
+        ? `<div class="twrow twpair" data-key="m${i}"><span class="twtag">${T('tw_m_text')}</span><input name="tw_mt_${i}" value="${esc(p.text)}" aria-label="${esc(T('tw_m_text'))}"><button class="chip" data-act="tw-mrow-del" data-i="${i}" aria-label="${esc(T('tw_row_del'))}"><ha-icon icon="mdi:close"></ha-icon></button></div>`
+        : `<div class="twrow twpair" data-key="m${i}"><span class="twtag">${T('tw_m_value')}</span><input name="tw_mid_${i}" list="tw_ids" value="${esc(p.id)}" placeholder="${esc(T('tw_entity_ph'))}" aria-label="${esc(T('tw_entity_ph'))}"><input name="tw_mat_${i}" value="${esc(p.attr || '')}" placeholder="${esc(T('tw_its_state'))}" aria-label="${esc(T('tw_read'))}" class="twnum-in"><button class="chip" data-act="tw-mrow-del" data-i="${i}" aria-label="${esc(T('tw_row_del'))}"><ha-icon icon="mdi:close"></ha-icon></button></div>`)).join('');
+      return `${rows}<div class="twrow"><button class="chip" data-act="tw-mrow-add" data-v="text"><ha-icon icon="mdi:format-text"></ha-icon>${T('tw_add_text')}</button><button class="chip" data-act="tw-mrow-add" data-v="value"><ha-icon icon="mdi:variable"></ha-icon>${T('tw_add_value')}</button></div>${this._twIdList()}`;
+    },
     _twCombineHtml() {
       const s = this._tsw.spec;
-      return `<div class="twchips">${NUM_COMBINE.map((c) => `<button class="chip${s.combine === c ? ' on' : ''}" aria-pressed="${s.combine === c ? 'true' : 'false'}" data-act="tw-combine" data-c="${c}">${combineWords(c)}</button>`).join('')}</div>`;
+      const list = s.src.by === 'entities' && s.src.ids.length === 2 ? [...NUM_COMBINE, 'diff'] : NUM_COMBINE;
+      return `<div class="twchips">${list.map((c) => `<button class="chip${s.combine === c ? ' on' : ''}" aria-pressed="${s.combine === c ? 'true' : 'false'}" data-act="tw-combine" data-c="${c}">${combineWords(c)}</button>`).join('')}</div>`;
     },
     _twCmpHtml() {
       const s = this._tsw.spec, c = s.cmp || { op: 'gt', value: '' }, on = !!s.cmp;
@@ -343,8 +442,8 @@ export const wizardPart = {
     },
     // a yes or no can go straight into an automation: as a condition, or as a trigger
     _twDestHtml() {
-      const tw = this._tsw;
-      const opts = [['helper', T('tw_dest_helper'), T('tw_dest_helper_d')], ['automation', T('tw_dest_auto'), T('tw_dest_auto_d')]];
+      const tw = this._tsw, bool = this._twMade() && this._twMade().type === 'bool';
+      const opts = [['helper', T('tw_dest_helper'), bool ? T('tw_dest_helper_d') : T('tw_dest_helper_d2')], ['automation', T('tw_dest_auto'), bool ? T('tw_dest_auto_d') : T('tw_dest_auto_d2')]];
       return `<div class="twchoices" role="radiogroup" aria-label="${esc(T('tw_q_dest'))}">${opts.map(([v, l, d]) => `<button class="twchoice${tw.dest === v ? ' on' : ''}" role="radio" aria-checked="${tw.dest === v ? 'true' : 'false'}" data-act="tw-dest" data-v="${v}"><b>${l}</b><small>${d}</small></button>`).join('')}</div>`;
     },
     _twAutoHtml() {
@@ -352,10 +451,23 @@ export const wizardPart = {
       const autos = this._ents.filter((e) => e.entity_id.startsWith('automation.'))
         .map((e) => ({ id: e.entity_id, name: this._nameOf(e.entity_id), mine: mine.has(e.entity_id) }))
         .sort((a, b) => (b.mine - a.mine) || a.name.localeCompare(b.name));
-      const as = [['condition', T('tw_as_condition'), T('tw_as_condition_d')], ['trigger', T('tw_as_trigger'), T('tw_as_trigger_d')]];
+      const bool = this._twMade().type === 'bool';
+      const as = [
+        ...(bool ? [['condition', T('tw_as_condition'), T('tw_as_condition_d')], ['trigger', T('tw_as_trigger'), T('tw_as_trigger_d')], ['wait', T('tw_as_wait'), T('tw_as_wait_d')]] : []),
+        ['variable', T('tw_as_variable'), T('tw_as_variable_d')],
+        ['replace', T('tw_as_replace'), T('tw_as_replace_d')],
+      ];
+      const as0 = as.some((x) => x[0] === tw.as) ? tw.as : as[0][0];
+      let extra = '';
+      if (as0 === 'variable') extra = `<label class="twform">${T('tw_var_name')}<input name="tw_var" value="${esc(tw.varName)}" placeholder="${esc(slugify(tw.name || this._twNameGuess()) || 'value')}"></label><div class="hint">${T('tw_var_note')}</div>`;
+      else if (as0 === 'replace') {
+        const fields = tw.autoCfg ? tplFields(tw.autoCfg) : [];
+        extra = !tw.auto ? '' : !tw.autoCfg ? `<div class="muted">${T('tx_reading')}</div>` : fields.length
+          ? `<label class="twform">${T('tw_replace_which')}<select name="tw_place"><option value="">${T('tw_pick')}</option>${fields.map((f, i) => `<option value="${i}"${tw.place === i ? ' selected' : ''}>${esc(f.place)}: ${esc(f.template.length > 60 ? f.template.slice(0, 57) + '…' : f.template)}</option>`).join('')}</select></label>`
+          : `<div class="muted">${T('tw_replace_none')}</div>`;
+      } else extra = `<label class="twform">${T('tw_alias')}<input name="tw_name" value="${esc(tw.name)}" placeholder="${esc(this._twNameGuess())}"></label>`;
       return `<select name="tw_auto" aria-label="${esc(T('tw_q_auto'))}"><option value="">${T('tw_pick')}</option>${autos.map((a) => `<option value="${esc(a.id)}"${tw.auto === a.id ? ' selected' : ''}>${esc(a.name)}${a.mine ? ' ★' : ''}</option>`).join('')}</select>
-        <div class="twchoices" role="radiogroup" aria-label="${esc(T('tw_q_as'))}">${as.map(([v, l, d]) => `<button class="twchoice${tw.as === v ? ' on' : ''}" role="radio" aria-checked="${tw.as === v ? 'true' : 'false'}" data-act="tw-as" data-v="${v}"><b>${l}</b><small>${d}</small></button>`).join('')}</div>
-        <label class="twform">${T('tw_alias')}<input name="tw_name" value="${esc(tw.name)}" placeholder="${esc(this._twNameGuess())}"></label>`;
+        <div class="twchoices" role="radiogroup" aria-label="${esc(T('tw_q_as'))}">${as.map(([v, l, d]) => `<button class="twchoice${as0 === v ? ' on' : ''}" role="radio" aria-checked="${as0 === v ? 'true' : 'false'}" data-act="tw-as" data-v="${v}"><b>${l}</b><small>${d}</small></button>`).join('')}</div>${extra}`;
     },
 
     _twResultHtml() {
@@ -394,9 +506,15 @@ export const wizardPart = {
       const l = tw.live;
       const val = (r, type) => (!r ? `<span class="muted">${T('tx_reading')}</span>` : r.error ? `<span class="txbadv">${esc(T('tx_cant', { error: r.error }))}</span>` : `<code class="twval">${esc(this._twShown(r.result, type))}</code>`);
       const unit = made.type === 'number' ? (this._tsw.unit || this._twUnit()) : '';
+      const pv = tw.preview;
+      // Home Assistant's own preview of the entity, when it has one; else the template's value as rendered
+      const big = pv && !pv.error
+        ? `<code class="twval">${esc(this._twPreviewText(pv, made.type))}</code>`
+        : `${val(l && l.state, made.type)}${unit && l && l.state && !l.state.error && l.state.result != null ? ` <span class="muted">${esc(unit)}</span>` : ''}`;
+      const pvHtml = !pv ? '' : pv.error ? `<div class="hint txbadv">${T('tw_preview_cant')} ${esc(pv.error)}</div>` : `<div class="hint">${T('tw_preview_h')}</div>`;
       return [`<div class="tspane">
           <div class="tsphead"><span>${T('tw_now_h')}</span></div>
-          <div class="twbig">${val(l && l.state, made.type)}${unit && l && l.state && !l.state.error && l.state.result != null ? ` <span class="muted">${esc(unit)}</span>` : ''}</div>
+          <div class="twbig">${big}</div>${pvHtml}
           ${made.availability ? `<div class="hint">${T('tw_avail_now')} ${val(l && l.avail, 'yesno')}</div>` : ''}
           <div class="hint">${typeWords(made.type)}</div>
         </div>`, `<div class="tspane">
@@ -405,6 +523,14 @@ export const wizardPart = {
           ${made.availability ? `<label class="txlab">${T('ts_src_avail')}</label><pre class="twcode">${esc(made.availability)}</pre>` : ''}
           <div class="hint">${T('tw_tpl_note')}</div>
         </div>`];
+    },
+    _twPreviewText(pv, type) {
+      const st = pv.state;
+      if (st === 'unavailable') return T('tw_unavailable');
+      if (st === 'unknown' || st == null) return T('tw_unknown');
+      if (type === 'bool') return st === 'on' ? T('tw_on') : T('tw_off');
+      const u = pv.attributes && pv.attributes.unit_of_measurement;
+      return u ? `${st} ${u}` : st;
     },
     _twShown(r, type) {
       if (type === 'yesno') return r === true || r === 'True' ? T('tw_yes') : T('tw_no');
@@ -434,7 +560,64 @@ export const wizardPart = {
       tw.members = members || (made && tw.spec.src.by === 'entity' ? [tw.spec.src.id] : null);
       tw.all = all || tw.members;
       this._twDraw();
+      if (made && this._full()) this._twPreview(made);
     },
+
+    // Home Assistant's own preview of the helper (template/start_preview): the entity it would make, state and all,
+    // on a template helper flow kept open for it (given up when the studio closes)
+    async _twPreview(made) {
+      const tw = this._tsw, domain = made.type === 'bool' ? 'binary_sensor' : 'sensor';
+      const live = () => this._tsw === tw && !!this._$.modal.querySelector('.twdlg');
+      // one preview at a time: a second change waits for the first's flow, so no flow is started twice
+      const prev = tw.plock || Promise.resolve();
+      let done;
+      tw.plock = new Promise((r) => { done = r; });
+      await prev;
+      try {
+        if (!tw.pflow || tw.pflow.domain !== domain) {
+          await this._twPreviewStop(true);
+          let f;
+          if (tw.entryId) f = await this._api('POST', 'config/config_entries/options/flow', { handler: tw.entryId }, { optional: 'the preview is a help, not needed to build', fallback: null });
+          else {
+            f = await this._api('POST', 'config/config_entries/flow', { handler: 'template', show_advanced_options: true }, { optional: 'the preview is a help, not needed to build', fallback: null });
+            if (f && f.type === 'menu') f = await this._api('POST', `config/config_entries/flow/${encodeURIComponent(f.flow_id)}`, { next_step_id: domain }, { optional: 'the preview is a help, not needed to build', fallback: null });
+          }
+          if (!f || !f.flow_id) return;
+          tw.pflow = { id: f.flow_id, domain, options: !!tw.entryId, schema: f.data_schema };
+          if (!live()) { await this._twPreviewStop(true); return; }
+        }
+        const unit = tw.unit.trim() || (made.type === 'number' ? this._twUnit() : '');
+        const wanted = { name: tw.name.trim() || this._twNameGuess(), state: made.state };
+        if (domain === 'sensor' && made.type === 'number' && unit) wanted.unit_of_measurement = unit;
+        if (tw.dc && made.type !== 'text') wanted.device_class = tw.dc;
+        const input = this._twBody(tw.pflow.schema, wanted, made.availability);
+        if (tw.pflow.options) delete input.name;
+        if (tw.punsub) { const u = tw.punsub; tw.punsub = null; this._ha.drop(u); }
+        const seq = tw.seq;
+        tw.punsub = this._haConn.subscribeMessage((m) => {
+          if (this._tsw !== tw || seq !== tw.seq) return;
+          tw.preview = m && m.error ? { error: String(m.error) } : { state: m.state, attributes: m.attributes || {} };
+          this._twDraw();
+        }, { type: 'template/start_preview', flow_id: tw.pflow.id, flow_type: tw.pflow.options ? 'options_flow' : 'config_flow', user_input: input }, { optional: 'a preview Home Assistant can\'t make is shown as its error', fallback: null })
+          .then((u) => u, (e) => { tw.preview = { error: String((e && (e.message || e.code)) || e) }; this._twDraw(); return null; });
+      } catch (e) {
+        tw.preview = { error: String((e && e.message) || e) };
+      } finally {
+        done();
+      }
+    },
+    async _twPreviewStop(locked) {
+      const tw = this._tsw;
+      if (!tw) return;
+      if (!locked && tw.plock) await tw.plock;
+      if (tw.punsub) { const u = tw.punsub; tw.punsub = null; this._ha.drop(u); }
+      const f = tw.pflow;
+      tw.pflow = null;
+      tw.preview = null;
+      if (f) await this._api('DELETE', `config/config_entries/${f.options ? 'options/' : ''}flow/${encodeURIComponent(f.id)}`, undefined, { optional: 'a flow Home Assistant already let go of', fallback: null });
+    },
+    // the studio closed: its preview and the flow behind it go
+    _twClosed() { if (this._tsw && (this._tsw.pflow || this._tsw.punsub)) this._twPreviewStop(); },
 
     // ---- the person's answers
     _twBy(by) {
@@ -474,6 +657,28 @@ export const wizardPart = {
     _twCombine(c) { this._twSet((s) => { s.combine = c; }); },
     _twMissing(mm) { this._twSet((s) => { s.missing = mm; }); },
     _twCmpOff() { this._twSet((s) => { delete s.cmp; }); },
+    _twCrows() { const tw = this._tsw; this._twSet((s) => { s.src = { by: 'conds', conds: tw.crows.filter((c) => c[0].trim()) }; }); },
+    _twMrows() {
+      const tw = this._tsw;
+      this._twSet((s) => { s.src = { by: 'message', parts: tw.mrows.map((p) => (p.kind === 'text' ? (p.text ? { text: p.text } : null) : (p.id ? { id: p.id.trim(), attr: (p.attr || '').trim() || undefined } : null))).filter(Boolean) }; });
+    },
+    _twAct(a, el) {
+      const tw = this._tsw;
+      if (!tw || !tw.spec) return;
+      const v = el.dataset.v;
+      if (a === 'num') this._twSet((s) => { if (v) { s.num = { op: 'lt', value: 20 }; } else delete s.num; });
+      else if (a === 'unit') this._twSet((s) => { s.unit = v; });
+      else if (a === 'dir') this._twSet((s) => { s.dir = v; });
+      else if (a === 'since-any') this._twSet((s) => { s.state = []; });
+      else if (a === 'since-state') this._twSet((s) => { const c = new Set(s.state || []); if (c.has(el.dataset.st)) c.delete(el.dataset.st); else c.add(el.dataset.st); s.state = [...c]; });
+      else if (a === 'scale') this._twSet((s) => { s.scale = { mul: +el.dataset.mul, add: +el.dataset.add }; if (s.round === undefined) s.round = 1; });
+      else if (a === 'day') this._twSet((s) => { const d = new Set(s.days && s.days.length ? s.days : WEEK); const n = +v; if (d.has(n) && d.size > 1) d.delete(n); else d.add(n); s.days = [...d]; });
+      else if (a === 'op') this._twSet((s) => { s.op = v; });
+      else if (a === 'crow-add') { tw.crows.push(['', 'on']); this._twCrows(); }
+      else if (a === 'crow-del') { tw.crows.splice(+el.dataset.i, 1); if (!tw.crows.length) tw.crows.push(['', 'on']); this._twCrows(); }
+      else if (a === 'mrow-add') { tw.mrows.push(v === 'text' ? { kind: 'text', text: '' } : { kind: 'value', id: '', attr: '' }); this._twMrows(); }
+      else if (a === 'mrow-del') { tw.mrows.splice(+el.dataset.i, 1); this._twMrows(); }
+    },
     _twRowAdd() {
       const tw = this._tsw;
       if (tw.wmode === 'words') tw.wrows.push(['', '']);
@@ -505,7 +710,13 @@ export const wizardPart = {
       else if (t.name === 'tw_state_add') { const x = v.trim(); t.value = ''; if (x) this._twSet((s) => { s.state = [...new Set([...(s.state || []), x])]; }); }
       else if (t.name === 'tw_devcls') { tw.dc = v; this._twDraw(); }
       else if (t.name === 'tw_meas') { tw.sc = t.checked ? 'measurement' : ''; }
-      else if (t.name === 'tw_auto') { tw.auto = v; this._twDraw(); }
+      else if (t.name === 'tw_auto') {
+        tw.auto = v; tw.autoCfg = null; tw.place = -1; this._twDraw();
+        if (v) this._fetchConfig(v).then((c) => { if (this._tsw === tw && tw.auto === v) { tw.autoCfg = c; this._twDraw(); } });
+      } else if (t.name === 'tw_place') { tw.place = v === '' ? -1 : +v; this._twDraw(); }
+      else if (t.name === 'tw_attr') this._twSet((s) => { s.src = Object.assign({}, s.src, { attr: v || undefined }); });
+      else if (t.name === 'tw_num_op') this._twSet((s) => { s.num = { op: v, value: s.num ? s.num.value : 20 }; });
+      else if (t.name === 'tw_from' || t.name === 'tw_to') this._twSet((s) => { s[t.name === 'tw_from' ? 'from' : 'to'] = v; });
       else return this._twInput(t);
       return true;
     },
@@ -515,9 +726,14 @@ export const wizardPart = {
       const v = t.value;
       if (t.name === 'tw_eflt') { tw.filter = v; this._twDraw(); }
       else if (t.name === 'tw_name') tw.name = v;
+      else if (t.name === 'tw_var') { tw.varName = v; this._twDraw(); }
       else if (t.name === 'tw_unit') { tw.unit = v; this._clock.after('tw-draw', 300, () => this._twDraw()); }
       else if (t.name === 'tw_empty') this._twSet((s) => { s.empty = v; });
       else if (t.name === 'tw_other') this._twSet((s) => { s.other = v; });
+      else if (t.name === 'tw_num_val') { if (isNum(v)) this._twSet((s) => { s.num = { op: s.num ? s.num.op : 'lt', value: +v }; }); }
+      else if (t.name === 'tw_mul' || t.name === 'tw_add') { if (isNum(v)) this._twSet((s) => { const sc = Object.assign({ mul: 1, add: 0 }, s.scale); sc[t.name === 'tw_mul' ? 'mul' : 'add'] = +v; s.scale = sc; }); }
+      else if (/^tw_(cid|cst)_\d+$/.test(t.name)) { const [, k, i] = t.name.match(/^tw_(cid|cst)_(\d+)$/); if (tw.crows[+i]) { tw.crows[+i][k === 'cid' ? 0 : 1] = v; this._twCrows(); } }
+      else if (/^tw_(mt|mid|mat)_\d+$/.test(t.name)) { const [, k, i] = t.name.match(/^tw_(mt|mid|mat)_(\d+)$/); const p = tw.mrows[+i]; if (p) { p[k === 'mt' ? 'text' : k === 'mid' ? 'id' : 'attr'] = v; this._twMrows(); } }
       else if (t.name === 'tw_top') this._twSet((s) => { s.top = v; });
       else if (/^tw_(ws|wt|bn|bt)_\d+$/.test(t.name)) {
         const [, kind, i] = t.name.match(/^tw_(ws|wt|bn|bt)_(\d+)$/);
@@ -562,7 +778,8 @@ export const wizardPart = {
     async _twSave() {
       const tw = this._tsw, made = this._twMade(), m = this._$.modal;
       if (!tw || !made || !this._full() || tw.busy) return;
-      if (tw.dest === 'automation' && made.type === 'bool') { await this._twToAuto(); return; }
+      await this._twPreviewStop();
+      if (tw.dest === 'automation') { await this._twToAuto(); return; }
       const name = tw.name.trim() || this._twNameGuess();
       const domain = made.type === 'bool' ? 'binary_sensor' : 'sensor';
       const unit = tw.unit.trim() || (made.type === 'number' ? this._twUnit() : '');
@@ -635,15 +852,13 @@ export const wizardPart = {
       if (!tw.auto) return;
       tw.busy = true;
       this._twDraw();
-      const label = this._model ? this._model.label : null, name = tw.name.trim() || this._twNameGuess(), key = tw.auto;
+      const label = this._model ? this._model.label : null, name = tw.name.trim() || this._twNameGuess(), key = tw.auto, as = this._twAs();
       try {
         const before = await this._fetchConfig(key);
         if (!before || !before.id) throw new Error(T('tw_auto_not_ui'));
-        const cfg = JSON.parse(JSON.stringify(before));
-        const one = tw.as === 'trigger' ? { trigger: 'template', value_template: made.state, alias: name } : { condition: 'template', value_template: made.state, alias: name };
-        const k = tw.as === 'trigger' ? (cfg.trigger && !cfg.triggers ? 'trigger' : 'triggers') : (cfg.condition && !cfg.conditions ? 'condition' : 'conditions');
-        if (k === 'trigger' && one.trigger) { one.platform = 'template'; delete one.trigger; }
-        cfg[k] = [...(Array.isArray(cfg[k]) ? cfg[k] : cfg[k] ? [cfg[k]] : []), one];
+        const fields = as === 'replace' ? tplFields(tw.autoCfg || before) : [];
+        const where = { as, name: tw.varName.trim() || slugify(name) || 'value', path: as === 'replace' && fields[tw.place] ? fields[tw.place].path : null };
+        const cfg = tplPut(before, where, made.state, as === 'variable' || as === 'replace' ? null : name);
         await this._saveCfg('automation', before.id, cfg);
         this._store.changed('cfg:');
         this._closeModal();
@@ -656,7 +871,8 @@ export const wizardPart = {
           redo: async () => { await this._saveCfg('automation', before.id, cfg); this._store.changed('cfg:'); },
         });
         if (label) this._open(label, true);
-        this._toast(tw.as === 'trigger' ? T('tw_added_trigger', { name: autoName }) : T('tw_added_condition', { name: autoName }), [{ text: T('undo'), fn: () => this._undo() }]);
+        const said = { condition: T('tw_added_condition', { name: autoName }), trigger: T('tw_added_trigger', { name: autoName }), wait: T('tw_added_wait', { name: autoName }), variable: T('tw_added_variable', { name: autoName, v: where.name }), replace: T('tw_added_replace', { name: autoName }) }[as];
+        this._toast(said, [{ text: T('undo'), fn: () => this._undo() }]);
       } catch (e) {
         tw.busy = false;
         tw.err = T('ts_not_saved', { e: (e && (e.message || e.code)) || e });
@@ -664,6 +880,12 @@ export const wizardPart = {
       }
     },
 
+    // how it goes into the automation: what the person chose, if its type allows it
+    _twAs() {
+      const tw = this._tsw, bool = this._twMade() && this._twMade().type === 'bool';
+      const ok = bool ? ['condition', 'trigger', 'wait', 'variable', 'replace'] : ['variable', 'replace'];
+      return ok.includes(tw.as) ? tw.as : ok[0];
+    },
     // the flow's form filled: only the fields it has, the availability in its section (Advanced options) when it has one
     _twBody(schema, wanted, availability) {
       const fields = Array.isArray(schema) ? schema : [];

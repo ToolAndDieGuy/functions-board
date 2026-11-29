@@ -42,10 +42,18 @@ def _spanning(orig: Any) -> Any:
     def method(self: _SpanParser, *args: Any, **kwargs: Any) -> Any:
         start = self.stream.current
         rv = orig(self, *args, **kwargs)
-        if isinstance(rv, nodes.Node) and id(rv) not in self.spans:
+        if isinstance(rv, nodes.Node) and id(rv) in self.spans:
+            # the same node, read again in brackets: (a - b) in "(a - b).x" keeps its own place, and its place with
+            # the brackets is what a step on it starts from
+            a, b = self.places.get(id(start)), self.places.get(id(self.stream.prev))
+            if a and b and getattr(start, "type", None) == "lparen" and getattr(self.stream.prev, "type", None) == "rparen" and a[0] < self.spans[id(rv)][0]:
+                self.outer[id(rv)] = (a[0], b[1])
+        elif isinstance(rv, nodes.Node):
             a, b = self.places.get(id(start)), self.places.get(id(self.stream.prev))
             # a step given what's on its left (a filter, a call, an attribute, a test) starts where that starts
-            left = self.spans.get(id(args[0])) if args and isinstance(args[0], nodes.Node) else None
+            left = None
+            if args and isinstance(args[0], nodes.Node):
+                left = self.outer.get(id(args[0])) or self.spans.get(id(args[0]))
             if a and left:
                 a = (min(a[0], left[0]), a[1])
             if a and b and b[1] >= a[0]:
@@ -64,6 +72,7 @@ class _SpanParser(Parser):
         self.stream = stream
         self.places = places
         self.spans: dict[int, tuple[int, int]] = {}
+        self.outer: dict[int, tuple[int, int]] = {}
         self.keep: list[nodes.Node] = []  # so no id is reused while the spans are read
 
 

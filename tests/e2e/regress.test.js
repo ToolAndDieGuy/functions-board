@@ -761,6 +761,22 @@ test('0.17.0 Template Studio: a yes or no goes straight into an automation as a 
   await el(page, (b) => b._undo());
   await until(async () => JSON.stringify(((await ws(page, { type: 'automation/config', entity_id: auto })).config.conditions || []).slice(-1)[0] || null) !== JSON.stringify(last) || null, 15000);
   check('0.17.0 ... and undo puts the automation back as it was', JSON.stringify((await ws(page, { type: 'automation/config', entity_id: auto })).config) === JSON.stringify(before));
+  // a number goes in as a variable its actions read
+  await el(page, (b) => b._twOpen({ goal: 'count' }));
+  await fbq(page, '.twdlg [data-act="tw-by"][data-by="domain"]').click();
+  await fbq(page, '.twdlg select[name="tw_src_id"]').selectOption('light');
+  await fbq(page, '.twdlg [data-act="tw-dest"][data-v="automation"]').click();
+  await fbq(page, '.twdlg select[name="tw_auto"]').selectOption(auto);
+  await fbq(page, '.twdlg [data-act="tw-as"][data-v="variable"]').click();
+  await fbq(page, '.twdlg input[name="tw_var"]').fill('lights_on');
+  const made2 = await el(page, (b) => b._twMade().state);
+  await fbq(page, '.twdlg [data-act="tw-save"]').click();
+  await until(async () => ((await ws(page, { type: 'automation/config', entity_id: auto })).config.variables || {}).lights_on || null, 15000);
+  const withVar = (await ws(page, { type: 'automation/config', entity_id: auto })).config;
+  check('0.17.0 Template Studio into an automation: a number as a variable its actions read, the rest as it was',
+    withVar.variables.lights_on === made2 && JSON.stringify(withVar.actions || withVar.action) === JSON.stringify(before.actions || before.action), withVar);
+  await el(page, (b) => b._undo());
+  await until(async () => !((await ws(page, { type: 'automation/config', entity_id: auto })).config.variables || {}).lights_on || null, 15000);
   await ctx.close();
 });
 
@@ -780,6 +796,12 @@ test('0.17.0 Template Studio: goals first, Home Assistant\'s value as it\'s buil
   const live = await el(page, (b) => b._tsw.live);
   check('0.17.0 Template Studio: Home Assistant renders what the studio writes as it\'s built: above the line (its value now less 1), and available',
     live.state.result === true && live.avail.result === true, live);
+  await until(() => el(page, (b) => (b._tsw && b._tsw.preview && b._tsw.preview) || null), 15000);
+  const preview = await el(page, (b) => b._tsw.preview);
+  // the preview's flow (a user's flow isn't in Home Assistant's progress list: ask for it by its id)
+  const pflow = await el(page, (b) => b._tsw.pflow && b._tsw.pflow.id);
+  const flowOpen = async () => api(page, 'GET', 'config/config_entries/flow/' + pflow).then(() => true, () => false);
+  check('0.17.0 ... and Home Assistant previews the helper it would make (template/start_preview): on, on a flow of its own', preview.state === 'on' && !!pflow && (await flowOpen()), preview);
   await fbq(page, '.twdlg [data-act="tw-save"]').click();
   await until(async () => (await page.evaluate(() => Object.keys(document.querySelector('home-assistant').hass.states).find((k) => /studio_regress_above/.test(k)))) || null, 20000);
   const entries = await ws(page, { type: 'config_entries/get', domain: 'template' });
@@ -795,5 +817,7 @@ test('0.17.0 Template Studio: goals first, Home Assistant\'s value as it\'s buil
   check('0.17.0 ... into the open function, its spec kept to reopen it', (ents.labels || []).includes(label) && (await el(page, (b, [l, i]) => (b._layout(l).builders || {})[i] && b._layout(l).builders[i].kind, [label, id])) === 'blocks', ents.labels);
   const back = await el(page, async (b, i) => (await b._twFromHelper({ key: i, name: 'x' })) && b._tsw.spec, id);
   check('0.17.0 ... and reopened in the studio from Home Assistant\'s tree of its templates', back && back.src.id === num.entity_id && back.cmp && back.cmp.op === 'gt' && back.missing === 'unavailable', back);
+  await el(page, (b) => b._closeModal());
+  check('0.17.0 ... the preview\'s flow is given up when the studio saves', !(await flowOpen()));
   await ctx.close();
 });

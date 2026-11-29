@@ -64,7 +64,11 @@ async def test_every_value_comes_back_and_is_the_templates_own(hass: HomeAssista
             assert set(together) == set(pr["ids"]), (key, together)
             for id_ in pr["ids"]:
                 alone = _read(_render(hass, c["alone"][id_]), marks)
-                assert alone[id_] == together[id_], (key, id_)
+                # a value read from the clock moves between two renders: then only its kind must agree
+                if "now()" in c["source"]:
+                    assert alone[id_][0] == together[id_][0], (key, id_)
+                else:
+                    assert alone[id_] == together[id_], (key, id_)
             got.update(together)
         # every step the studio says it can show, it shows
         assert {s["id"] for s in c["steps"] if s["probe"]} == set(got), key

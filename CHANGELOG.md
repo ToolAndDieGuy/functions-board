@@ -2,29 +2,45 @@
 
 ## Unreleased
 
-- **Template Studio, rebuilt goals first** (Recipes → Template Studio): say what you want to know (how many are on or
-  open, whether any, all or none are, which ones, a number from several sensors, one sensor cleaned up, or whether a
-  number is above or below a line), then choose what it reads (a label, an area, a floor, all of a kind, a group, or
-  picked entities) and answer a few questions in your own terms. Home Assistant shows what it gives in your home as you
-  build it, whether it's available, and which entities it finds. The template it writes is Home Assistant's own idioms:
-  a sensor that can't be told is unknown or unavailable (your choice), never a made-up 0 unless you ask for 0, and a
-  list of names is cut to the 255 characters a state can hold. **Save helper** makes it through Home Assistant's own
-  template helper setup, availability included, into the open function; **Copy YAML** gives it for
-  `configuration.yaml`. On a phone the questions are one outline, with the value kept at the top.
-- **Put it into words:** one entity's state said your way (Open and Closed for on and off), or a number said by where
-  it falls (Low below 20, OK below 80, High above), with the text for anything else.
-- A yes or no can go **straight into an automation** instead of a helper: as a condition (it runs only while it's
-  true) or a trigger (it starts when it becomes true), named, at the end of the automation's own, through Home
-  Assistant's config API. Undo takes it out.
-- A template helper the studio made opens in the studio again from its box's **Edit**, read back from Home Assistant's
-  own reading of its templates; one written the same way by hand gets **Edit in Template Studio** in Explain.
+- **Template Studio, rebuilt goals first** (Recipes → Template Studio, or a goal in the Recipes gallery). Say what you
+  want to know, then answer a few questions in your own terms. The goals:
+  - how many are on or open (or how many are below or above a line, such as batteries under 20)
+  - whether any, all or none are
+  - which ones (by state, or those below or above a line)
+  - a number from several sensors: average, total, middle value, lowest, highest, or one less another
+  - one sensor cleaned up: rounded, converted (°C to °F, W to kW, or your own × and +), from an attribute
+  - whether a number is above or below a line
+  - one entity put into words: a state said your way (Open and Closed), a number by bands (Low, OK, High), or as it is
+  - how long it's been in a state
+  - time until (or since) a date: a timestamp sensor, a date-time helper, a calendar's next event
+  - a time of day, on chosen weekdays (overnight windows too)
+  - several things at once (all of them, or any)
+  - a sentence with values in it
+- **What it reads:** a label, an area, a floor, all of a kind, a group, or picked entities, narrowed by kind or device
+  class; and what to do when one can't be told: leave it out, make the helper unavailable, or count it as 0.
+- **Home Assistant answers as you build:** its own preview of the helper it would make, the value in your home now,
+  whether it's available, and which entities it finds. The template it writes is Home Assistant's own idioms: a sensor
+  that can't be told is unknown or unavailable, never a made-up 0 unless you ask for 0; a comparison waits until there
+  is a number; a list of names is cut to the 255 characters a state can hold; a date with no time zone is read in
+  Home Assistant's own.
+- **Save helper** makes it through Home Assistant's own template helper setup, availability included, into the open
+  function; **Copy YAML** gives it for `configuration.yaml`. On a phone the questions are one outline, with the value
+  kept at the top.
+- **Straight into an automation** instead of a helper, through Home Assistant's config API: a yes or no as a
+  condition, a trigger, or a wait before its actions; anything as a variable its actions read, or in place of a
+  template it already has. Undo takes it out.
+- A template helper the studio made opens in it again from its box's **Edit**, read back from Home Assistant's own
+  reading of its templates; one written the same way by hand gets **Edit in Template Studio** in Explain.
+- The 0.15 Template Studio and its 17 recipes are gone: the new studio's goals cover them. Helpers they made stay as
+  they are; their box's Edit opens Home Assistant's own editor, and Explain explains them.
 - **Explain a template** (Recipes → Explain a template, or Explain on any box with templates): any template, step by
   step, as Home Assistant itself reads it. Each step is in plain words, with its own text and its value in your home now,
   worked out by Home Assistant. The view also gives the whole template's value, and says when it updates (what Home
   Assistant listens to, and how often it may render it again). An automation's or script's templates each get a tab,
   named by where they are.
 - In Explain, a step inside an `a if test else b` is worked out only when its branch is taken; otherwise it says it
-  isn't reached now, rather than showing an error the template itself never meets.
+  isn't reached now, rather than showing an error the template itself never meets. A step on something in brackets,
+  such as `(now() - x).total_seconds()`, takes its brackets with it.
 - **Traps, with fixes:** the explainer points out what usually goes wrong, and each fix changes only that part of
   the template:
   - a filter that goes with less than meant (`(a + b) / 2 | round(1)` rounds the 2)
