@@ -12,13 +12,15 @@ import { tplSteps } from './explain.js';
 export const TPL_MARK_A = '⟪fbv⟫';
 export const TPL_MARK_B = '⟪/fbv⟫';
 const MAX = 400; // characters of a value shown
+export const NOT_REACHED = 'not_reached';
 
 // a value as text the view can show: what kind it is, and the value (a state object as its entity and state)
 const read = (v) => `[(${v} | typeof), (((${v} | list | string) if (${v} | typeof) == 'generator' else ((${v}.entity_id ~ ' = ' ~ ${v}.state) if 'TemplateState' in (${v} | typeof) else (${v} | string)))[:${MAX}])]`;
 
+// a step inside a branch (a if t else b) is rendered only when its branch is taken; otherwise it says it isn't reached
 function probeText(src, anchor, items) {
-  const sets = items.map((it, i) => `{% set fb__v${i} = (${it.code}) %}`).join('');
-  const out = '{{ {' + items.map((it, i) => `${JSON.stringify(it.id)}: ${read('fb__v' + i)}`).join(', ') + '} | tojson }}';
+  const sets = items.map((it, i) => (it.guard ? `{% set fb__g${i} = (${it.guard}) %}{% set fb__v${i} = (${it.code}) if fb__g${i} else none %}` : `{% set fb__v${i} = (${it.code}) %}`)).join('');
+  const out = '{{ {' + items.map((it, i) => `${JSON.stringify(it.id)}: ${it.guard ? `(${read('fb__v' + i)} if fb__g${i} else ['${NOT_REACHED}', ''])` : read('fb__v' + i)}`).join(', ') + '} | tojson }}';
   return src.slice(0, anchor) + TPL_MARK_A + sets + out + TPL_MARK_B;
 }
 
@@ -32,7 +34,7 @@ export function tplProbes(parsed, steps) {
     if (!code.trim()) return;
     const a = s.anchor || 0;
     if (!by.has(a)) by.set(a, []);
-    by.get(a).push({ id: s.id, code });
+    by.get(a).push(s.guard ? { id: s.id, code, guard: s.guard } : { id: s.id, code });
   });
   return [...by.entries()].map(([anchor, items]) => ({ template: probeText(src, anchor, items), ids: items.map((x) => x.id), anchor, items }));
 }

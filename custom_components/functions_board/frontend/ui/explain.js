@@ -130,6 +130,7 @@ export const explainPart = {
       if (t === 'str') return '“' + v.text + '”';
       if (t === 'bool') return v.text === 'True' ? T('tpl_true') : T('tpl_false');
       if (t === 'NoneType') return T('tpl_none');
+      if (t === 'not_reached') return T('tx_not_reached');
       if (/Undefined$/.test(t)) return T('tx_undefined');
       return v.text;
     },

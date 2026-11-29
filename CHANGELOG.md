@@ -23,6 +23,8 @@
   worked out by Home Assistant. The view also gives the whole template's value, and says when it updates (what Home
   Assistant listens to, and how often it may render it again). An automation's or script's templates each get a tab,
   named by where they are.
+- In Explain, a step inside an `a if test else b` is worked out only when its branch is taken; otherwise it says it
+  isn't reached now, rather than showing an error the template itself never meets.
 - **Traps, with fixes:** the explainer points out what usually goes wrong, and each fix changes only that part of
   the template:
   - a filter that goes with less than meant (`(a + b) / 2 | round(1)` rounds the 2)

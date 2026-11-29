@@ -159,9 +159,12 @@ export function tplExplain(parsed, opts) {
       case 'CondExpr': {
         // the test gets a step of its own (when it's more than a name), so its value shows
         const test = cx.sub && n.test && n.test.t !== 'Const' && n.test.t !== 'Name' ? T('tpl_ref_test', { i: ownStep(n.test, cx).mark }) : cond(n.test, cx);
+        // a branch's steps are reached only when the test says so: their values are rendered only then
+        const t = text(n.test), and = (g) => (cx.guard ? `(${cx.guard}) and (${g})` : g);
+        const yes = t ? Object.assign({}, cx, { guard: and(`(${t})`) }) : cx, no = t ? Object.assign({}, cx, { guard: and(`not (${t})`) }) : cx;
         return n.expr2
-          ? T('tpl_cond', { a: inline(n.expr1, cx), test, b: inline(n.expr2, cx) })
-          : T('tpl_cond_none', { a: inline(n.expr1, cx), test });
+          ? T('tpl_cond', { a: inline(n.expr1, yes), test, b: inline(n.expr2, no) })
+          : T('tpl_cond_none', { a: inline(n.expr1, yes), test });
       }
       case 'Neg': return T('tpl_neg', { a: inline(n.node, cx) });
       case 'Pos': return inline(n.node, cx);
@@ -427,7 +430,7 @@ export function tplExplain(parsed, opts) {
   }
 
   function makeStep(n, cx, depth) {
-    const st = { id: 's' + (++count), mark: count, kind: 'expr', depth, text: '', code: text(n), span: n.s || null, anchor: cx.anchor, children: [] };
+    const st = { id: 's' + (++count), mark: count, kind: 'expr', depth, text: '', code: text(n), span: n.s || null, anchor: cx.anchor, guard: cx.guard || null, children: [] };
     const p = probeable(n, cx);
     st.probe = p.probe;
     st.run = p.run;
@@ -451,7 +454,7 @@ export function tplExplain(parsed, opts) {
   }
   // a step of its own for a part, without looking into it again (its insides are said in its text)
   function makeLeaf(n, cx, depth) {
-    return { id: 's' + (++count), mark: count, kind: 'expr', depth, text: '', code: text(n), span: n.s || null, anchor: cx.anchor, children: [] };
+    return { id: 's' + (++count), mark: count, kind: 'expr', depth, text: '', code: text(n), span: n.s || null, anchor: cx.anchor, guard: cx.guard || null, children: [] };
   }
 
   function stmt(n, cx, depth) {

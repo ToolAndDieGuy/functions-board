@@ -1740,6 +1740,7 @@ export const STR = {
     tw_update: 'Update helper',
     // Template Studio: the explainer's view (ui/explain.js) and the places of templates (lib/tpl/fields.js)
     tx_menu_btn: 'Explain a template',
+    tx_not_reached: 'not reached now (the test before it says otherwise)',
     tx_menu_t: 'Paste any template: see it step by step, each step\'s value now, when it updates, and the traps in it.',
     tx_h: 'Explain a template',
     tx_h_of: 'The templates of {name}',
