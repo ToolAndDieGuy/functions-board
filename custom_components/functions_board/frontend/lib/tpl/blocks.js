@@ -391,3 +391,19 @@ function sameTree(parsed, _text, s) {
   const rest = ch.fs.slice(set.i);
   return rest.length === 3 && isF(rest[0], 'selectattr', ['state', 'in', NO_VALUE]) && isF(rest[1], 'list') && isF(rest[2], 'count');
 }
+
+// the set a spec reads (its state objects, narrowed as it says, or not), as Jinja; null for one entity
+export function tplSetOf(raw, narrowed = true) {
+  const s = tplCleanSpec(raw);
+  if (s.src.by === 'entity') return null;
+  return setExpr(narrowed ? s : { ...s, only: undefined });
+}
+// what a spec is for, in the studio's goals
+export function tplGoalOf(raw) {
+  const s = tplCleanSpec(raw);
+  if (s.combine === 'names') return 'names';
+  if (['any', 'all', 'none'].includes(s.combine)) return 'yesno';
+  if (s.combine === 'count') return 'count';
+  if (s.cmp) return 'above';
+  return s.combine === 'value' ? 'value' : 'number';
+}

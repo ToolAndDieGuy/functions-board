@@ -44,6 +44,7 @@ export const buildersPart = {
     async _bldEdit(n) {
       const entry = this._bldEntry(n.key);
       if (!entry) { this._openItem(n, true); return; }
+      if (entry.kind === 'blocks') { if (!(await this._twFromHelper(n))) { this._toast(T('nb_by_hand')); this._openItem(n, true); } return; }
       if (TPL_RECIPE_KINDS.has(entry.kind)) { await this._tsEditRecipe(n, entry); return; }
       if (AUTO_RECIPE_KINDS.has(entry.kind)) {
         const cfg = await this._fetchConfig(n.key);
@@ -64,7 +65,8 @@ export const buildersPart = {
         { act: 'nb-new', icon: 'mdi:bell-plus-outline', text: T('nb_button'), title: T('nb_new_t') + fullHint },
         { act: 'ar-new', data: { kind: 'auto_left_open' }, icon: 'mdi:door-open', text: T('ar_left_open'), title: T('ar_left_open_d') + fullHint },
         { act: 'ar-new', data: { kind: 'auto_motion_light' }, icon: 'mdi:motion-sensor', text: T('ar_motion_light'), title: T('ar_motion_light_d') + fullHint },
-        { act: 'ts-open', icon: 'mdi:code-braces-box', text: T('ts_menu_btn'), title: T('ts_menu_t') },
+        { act: 'tw-open', icon: 'mdi:code-braces-box', text: T('tw_menu_btn'), title: T('tw_menu_t') },
+        { act: 'ts-open', icon: 'mdi:code-braces', text: T('ts_menu_btn'), title: T('ts_menu_t') },
         { act: 'tx-open', icon: 'mdi:text-box-search-outline', text: T('tx_menu_btn'), title: T('tx_menu_t') },
         { sep: true },
         { act: 'rcp-gallery', icon: 'mdi:book-open-variant', text: T('rcp_gallery_btn'), title: T('rcp_gallery_t') },

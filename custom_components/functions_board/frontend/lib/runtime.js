@@ -356,6 +356,7 @@ export const PARTS = {
   builders: { owns: ['_bld'], table: 'builders' },
   studio: { owns: ['_stu'], table: 'studio' },
   explain: { owns: ['_tx'], table: 'explain' },
+  wizard: { owns: ['_tsw'], table: 'wizard' },
   versions: { owns: ['_verPending', '_verUrlDone', '_verSnaps', '_verDelPlan', '_verCmp'], table: 'versions' },
   nodered: { owns: ['_nrCache', '_nrWait'] },
   diagnostics: { owns: [] },

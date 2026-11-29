@@ -25,6 +25,7 @@ import { sandboxPart } from './ui/sandbox.js';
 import { buildersPart } from './ui/builders.js';
 import { studioPart } from './ui/studio.js';
 import { explainPart } from './ui/explain.js';
+import { wizardPart } from './ui/wizard.js';
 import { versionsPart } from './ui/versions.js';
 import { noderedPart } from './ui/nodered.js';
 import { diagnosticsPart } from './ui/diagnostics.js';
@@ -48,6 +49,7 @@ if (loaded && !loaded.__fbLoader) {
     ['builders', buildersPart],
     ['studio', studioPart],
     ['explain', explainPart],
+    ['wizard', wizardPart],
     ['versions', versionsPart],
     ['nodered', noderedPart],
     ['diagnostics', diagnosticsPart],

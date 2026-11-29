@@ -50,7 +50,7 @@ export class FunctionsBoard extends HTMLElement {
       // developer tools (Phase 9): simulated states, trigger watches, check results, monitors, the debugger
       this._sim = new Map(); this._simAt = new Map(); this._tw = new Map(); this._cond = new Map(); this._liveE = new Map();
       this._monSubs = new Map(); this._monData = new Map(); this._monCount = new Map();
-      this._testLog = []; this._testOk = false; this._bld = null; this._stu = null; this._tx = null; this._dbg = null; this._dbgSeq = 0; this._lit = null;
+      this._testLog = []; this._testOk = false; this._bld = null; this._stu = null; this._tx = null; this._tsw = null; this._dbg = null; this._dbgSeq = 0; this._lit = null;
     }
     // the user picked another language (4.9): stop what runs, save what is pending, and build the page again
     // as on a fresh visit. What Home Assistant set and Undo's steps stay; everything else starts over.
@@ -2222,6 +2222,21 @@ export class FunctionsBoard extends HTMLElement {
           'tx-src': (el) => { this._txPick(+el.dataset.i); },
           'tx-fix': (el) => { this._txFix(+el.dataset.i); },
           'tx-copy': () => { this._txCopy(); },
+          'tx-studio': () => { const tx = this._tx; if (tx && tx.key) this._twFromHelper({ key: tx.key, name: tx.name }); },
+        },
+        wizard: {
+          'tw-open': (el, { need }) => { if (need() && !this._ver) this._twOpen({}); },
+          'tw-goal': (el) => { this._twGoal(el.dataset.goal); },
+          'tw-goal-change': () => { if (this._tsw) { this._tsw.goalOpen = true; this._twDraw(); } },
+          'tw-by': (el) => { this._twBy(el.dataset.by); },
+          'tw-ent': (el) => { this._twEnt(el.dataset.k, el.dataset.one === '1'); },
+          'tw-state': (el) => { this._twState(el.dataset.st); },
+          'tw-combine': (el) => { this._twCombine(el.dataset.c); },
+          'tw-missing': (el) => { this._twMissing(el.dataset.m); },
+          'tw-cmp-off': () => { this._twCmpOff(); },
+          'tw-explain': () => { this._twExplain(); },
+          'tw-yaml': () => { this._twYaml(); },
+          'tw-save': () => { this._twSave(); },
         },
         studio: {
           'ts-open': (el, { need }) => { if (need() && !this._ver) this._tsOpen({ mode: 'wizard' }); },
@@ -2535,12 +2550,12 @@ export class FunctionsBoard extends HTMLElement {
     // a field changed: each part looks at it in turn, and the first that knows it handles it
     _onChange(e) {
       const t = e.target;
-      if (this._diagChange(t) || this._verChange(t) || this._stuChange(t) || this._bldChange(t) || this._sbxChange(t) || this._nrChange(t) || this._testChange(t) || this._arwChange(t) || this._togChange(t) || this._fnChange(t) || this._mgrChange(t)) return;
+      if (this._diagChange(t) || this._verChange(t) || this._twChange(t) || this._stuChange(t) || this._bldChange(t) || this._sbxChange(t) || this._nrChange(t) || this._testChange(t) || this._arwChange(t) || this._togChange(t) || this._fnChange(t) || this._mgrChange(t)) return;
     }
     // typed into: the same, for what each part reads as it's typed
     _onInput(e) {
       const t = e.target;
-      if (this._stuInput(t) || this._txInput(t) || this._bldInput(t) || this._testChange(t) || this._arwInput(t) || this._mgrInput(t) || this._findInput(t) || this._fnInput(t) || this._noteInput(t)) return;
+      if (this._twInput(t) || this._stuInput(t) || this._txInput(t) || this._bldInput(t) || this._testChange(t) || this._arwInput(t) || this._mgrInput(t) || this._findInput(t) || this._fnInput(t) || this._noteInput(t)) return;
     }
     // the Arrows menu's and the Key's switches (core: what the board shows)
     _togChange(t) {

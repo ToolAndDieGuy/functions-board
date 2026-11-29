@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- **Template Studio, rebuilt goals first** (Recipes → Template Studio): say what you want to know (how many are on or
+  open, whether any, all or none are, which ones, a number from several sensors, one sensor cleaned up, or whether a
+  number is above or below a line), then choose what it reads (a label, an area, a floor, all of a kind, a group, or
+  picked entities) and answer a few questions in your own terms. Home Assistant shows what it gives in your home as you
+  build it, whether it's available, and which entities it finds. The template it writes is Home Assistant's own idioms:
+  a sensor that can't be told is unknown or unavailable (your choice), never a made-up 0 unless you ask for 0, and a
+  list of names is cut to the 255 characters a state can hold. **Save helper** makes it through Home Assistant's own
+  template helper setup, availability included, into the open function; **Copy YAML** gives it for
+  `configuration.yaml`. On a phone the questions are one outline, with the value kept at the top.
+- A template helper the studio made opens in the studio again from its box's **Edit**, read back from Home Assistant's
+  own reading of its templates; one written the same way by hand gets **Edit in Template Studio** in Explain.
 - **Explain a template** (Recipes → Explain a template, or Explain on any box with templates): any template, step by
   step, as Home Assistant itself reads it. Each step is in plain words, with its own text and its value in your home now,
   worked out by Home Assistant. The view also gives the whole template's value, and says when it updates (what Home

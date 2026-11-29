@@ -736,3 +736,37 @@ test('0.17.0 Explain a template: each step\'s value and when it updates, from Ho
   await el(page, (b) => b._closeModal());
   await ctx.close();
 });
+
+test('0.17.0 Template Studio: goals first, Home Assistant\'s value as it\'s built, saved through its own helper flow and reopened in the studio', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  await setMode(page, 'full');
+  const label = await openFn(page, /garage/i);
+  const st = await page.evaluate(() => document.querySelector('home-assistant').hass.states);
+  const num = Object.values(st).find((x) => x.entity_id.startsWith('sensor.') && Number.isFinite(+x.state) && x.attributes.unit_of_measurement);
+  await el(page, (b) => b._twOpen({}));
+  await fbq(page, '.twdlg [data-act="tw-goal"][data-goal="above"]').click();
+  await fbq(page, '.twdlg input[name="tw_eflt"]').fill(num.entity_id);
+  await fbq(page, `.twdlg [data-act="tw-ent"][data-k="${num.entity_id}"]`).click();
+  await fbq(page, '.twdlg input[name="tw_val"]').fill(String(+num.state - 1));
+  await fbq(page, '.twdlg input[name="tw_name"]').fill('Studio regress above');
+  await until(() => el(page, (b) => (b._tsw && b._tsw.live && b._tsw.live.state && b._tsw.live.avail && b._tsw.live) || null), 15000);
+  const live = await el(page, (b) => b._tsw.live);
+  check('0.17.0 Template Studio: Home Assistant renders what the studio writes as it\'s built: above the line (its value now less 1), and available',
+    live.state.result === true && live.avail.result === true, live);
+  await fbq(page, '.twdlg [data-act="tw-save"]').click();
+  await until(async () => (await page.evaluate(() => Object.keys(document.querySelector('home-assistant').hass.states).find((k) => /studio_regress_above/.test(k)))) || null, 20000);
+  const entries = await ws(page, { type: 'config_entries/get', domain: 'template' });
+  const entry = entries.find((x) => x.title === 'Studio regress above');
+  const opt = await api(page, 'POST', 'config/config_entries/options/flow', { handler: entry.entry_id });
+  const field = (n) => opt.data_schema.find((f) => f.name === n);
+  const adv = field('additional_options');
+  const avail = adv && adv.schema.find((f) => f.name === 'availability');
+  check('0.17.0 ... saved through Home Assistant\'s template helper flow, the availability in its own section',
+    /value is not none and value > /.test(field('state').description.suggested_value) && avail && avail.description.suggested_value === `{{ has_value('${num.entity_id}') }}`, opt.data_schema);
+  const id = await page.evaluate(() => Object.keys(document.querySelector('home-assistant').hass.states).find((k) => /studio_regress_above/.test(k)));
+  const ents = await ws(page, { type: 'config/entity_registry/get', entity_id: id });
+  check('0.17.0 ... into the open function, its spec kept to reopen it', (ents.labels || []).includes(label) && (await el(page, (b, [l, i]) => (b._layout(l).builders || {})[i] && b._layout(l).builders[i].kind, [label, id])) === 'blocks', ents.labels);
+  const back = await el(page, async (b, i) => (await b._twFromHelper({ key: i, name: 'x' })) && b._tsw.spec, id);
+  check('0.17.0 ... and reopened in the studio from Home Assistant\'s tree of its templates', back && back.src.id === num.entity_id && back.cmp && back.cmp.op === 'gt' && back.missing === 'unavailable', back);
+  await ctx.close();
+});

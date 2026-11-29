@@ -28,6 +28,7 @@ export const explainPart = {
         now: null,
         listeners: null,
         busy: false,
+        studio: false,
       };
       this._tx.text = this._tx.sources[0].template;
       this._txShow();
@@ -58,6 +59,10 @@ export const explainPart = {
       Object.entries(t.attributes || {}).forEach(([a, v]) => sources.push({ place: T('ts_src_attr', { attr: a }), template: v }));
       if (!sources.length) { this._toast(T('ts_no_tpl_found', { name: n.name })); return; }
       this._txOpen({ key, name: n.name, sources });
+      // written as the studio writes it: it can be edited there, in the person's terms
+      if (state && this._full() && (await this._twRead(state, avail || ''))) {
+        if (this._tx && this._tx.key === key) { this._tx.studio = true; this._txShow(); }
+      }
     },
 
     _txShow() {
@@ -78,7 +83,7 @@ export const explainPart = {
           </div>
           <div class="txright" aria-live="polite"></div>
         </div>
-        <div class="btns"><button data-act="tx-copy"><ha-icon icon="mdi:content-copy"></ha-icon>${T('tx_copy')}</button><button data-act="modal-cancel">${T('close')}</button></div>
+        <div class="btns">${tx.studio ? `<button data-act="tx-studio"><ha-icon icon="mdi:code-braces-box"></ha-icon>${T('tw_open_studio')}</button>` : ''}<button data-act="tx-copy"><ha-icon icon="mdi:content-copy"></ha-icon>${T('tx_copy')}</button><button data-act="modal-cancel">${T('close')}</button></div>
       </div>`;
       this._txDraw();
     },
