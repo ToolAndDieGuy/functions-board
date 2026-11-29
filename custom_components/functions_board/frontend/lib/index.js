@@ -12,5 +12,7 @@ export * from './sandbox.js';
 export * from './clean.js';
 export * from './tpl/catalog.js';
 export * from './tpl/words.js';
+export * from './tpl/explain.js';
+export * from './tpl/probe.js';
 import { setLang } from './i18n.js';
 setLang('en');

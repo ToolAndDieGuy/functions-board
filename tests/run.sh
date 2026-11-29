@@ -7,7 +7,7 @@
 #   --keep                           with --ha: use the test Home Assistant as it is (started if it isn't running)
 #   sh tests/run.sh --only PATTERN   only the suites whose names match (a grep -E pattern), e.g. 'static|e2e-ui'
 #   --size                           also the size test (1,000 automations; slow)
-# Suites: selftest static wiring import problems sandbox builder studio tpl ver_diff snapshot_yaml clock link store backend diff | board-smoke board-a11y board-layout board-regress
+# Suites: selftest static wiring import problems sandbox builder studio tpl ver_diff snapshot_yaml clock link store backend diff tplha | board-smoke board-a11y board-layout board-regress
 # board-snapshots board-leak board-draw
 # (the board on the fake Home Assistant) | with --ha: apitest e2e-isolation e2e-contract e2e-ui e2e-regress
 # e2e-tools e2e-sync e2e-sandbox e2e-versions e2e-builder e2e-privacy (e2e-size). Exits 1 if anything failed.
@@ -51,6 +51,13 @@ fi
 if want diff; then
   if [ -x venvtest/bin/python ]; then run diff venvtest/bin/python -m pytest tests/diff -q -p no:cacheprovider -c tests/diff/pytest.ini --rootdir tests/diff --junitxml="$R/diff.xml"
   else WANT="$WANT diff"; echo "venvtest is missing: sh tests/setup.sh backend" > "$R/diff.log"; fi
+fi
+
+# Template Studio held to Home Assistant's core (tests/tpl): the parse fixtures are its parser's, every value shown
+# comes back from its renderer and is the template's own
+if want tplha; then
+  if [ -x venvtest/bin/python ]; then run tplha venvtest/bin/python -m pytest tests/tpl -q -p no:cacheprovider -c tests/tpl/pytest.ini --rootdir tests/tpl --junitxml="$R/tplha.xml"
+  else WANT="$WANT tplha"; echo "venvtest is missing: sh tests/setup.sh backend" > "$R/tplha.log"; fi
 fi
 
 # the board on the fake Home Assistant (layer 3): every suite at once, one test per core

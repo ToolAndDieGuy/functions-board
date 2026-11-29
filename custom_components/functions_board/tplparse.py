@@ -72,8 +72,13 @@ for _name in dir(Parser):
         setattr(_SpanParser, _name, _spanning(getattr(Parser, _name)))
 
 
-def _tokens(env: TemplateEnvironment, source: str) -> tuple[list[Any], dict[int, tuple[int, int]], list[tuple[int, int, str]]]:
-    """The tokens the parser reads, where each one is, and where each piece of plain text is."""
+_OPEN = {"variable_begin": "out", "block_begin": "stmt", "comment_begin": "note"}
+_CLOSE = {"variable_end", "block_end", "comment_end"}
+
+
+def _tokens(env: TemplateEnvironment, source: str, tags: list[list[Any]] | None = None) -> tuple[list[Any], dict[int, tuple[int, int]], list[tuple[int, int, str]]]:
+    """The tokens the parser reads, where each one is, and where each piece of plain text is. With tags, also where
+    each {{ }}, {% %} and {# #} is, whitespace control included ([start, end, kind])."""
     lexer = env.lexer
     out: list[Any] = []
     places: dict[int, tuple[int, int]] = {}
@@ -95,6 +100,13 @@ def _tokens(env: TemplateEnvironment, source: str) -> tuple[list[Any], dict[int,
             raise ValueError("token not found")
         end = start + len(value)
         pos = end
+        if tags is not None:
+            if kind in _OPEN:
+                tags.append([start, None, _OPEN[kind]])
+            elif kind in _CLOSE and tags and tags[-1][1] is None:
+                # the closing token's text may carry the whitespace a "-" strips after it: the tag ends at its brace
+                close = value.rstrip() if kind != "comment_end" else value
+                tags[-1][1] = start + len(close)
         for tok in lexer.wrap(iter([(lineno, kind, value)])):
             out.append(tok)
             places[id(tok)] = (start, end)
@@ -221,10 +233,11 @@ def parse(env: TemplateEnvironment, source: str) -> dict[str, Any]:
     plain = any(type(e).filter_stream is not Extension.filter_stream for e in env.iter_extensions())
     places: dict[int, tuple[int, int]] = {}
     data: list[tuple[int, int, str]] = []
+    tags: list[list[Any]] = []
     try:
         if plain:
             raise ValueError("tokens rewritten")
-        toks, places, data = _tokens(env, src)
+        toks, places, data = _tokens(env, src, tags)
         parser = _SpanParser(env, src, _Stream(iter(toks), None, None), places)
     except TemplateSyntaxError as err:
         return {"ok": False, "source": src, "error": {"message": err.message, "line": err.lineno, "at": getattr(err, "fb_at", None)}}
@@ -244,7 +257,7 @@ def parse(env: TemplateEnvironment, source: str) -> dict[str, Any]:
         tree = _tree(root, spans)
     except OverflowError:
         return {"ok": False, "source": src, "error": {"message": f"more than {MAX_NODES} parts", "line": None, "at": None}}
-    return {"ok": True, "source": src, "tree": tree, "spans": parser is not None}
+    return {"ok": True, "source": src, "tree": tree, "spans": parser is not None, "tags": [t for t in tags if t[1] is not None] if parser else []}
 
 
 def _kind_names(env: TemplateEnvironment, limited: TemplateEnvironment, kind: str) -> dict[str, dict[str, bool]]:
