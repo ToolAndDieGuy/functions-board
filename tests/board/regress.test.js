@@ -2367,6 +2367,14 @@ test('0.13.2 audit fixes: durations, drawer back/focus, check steps, s_missing, 
   await addPiece(page, fake, A_LEAVE, { alias: 'Added: leave on', triggers: [{ trigger: 'time', at: '02:00:00' }], conditions: [], actions: [] }, [garageNow]);
   await addPiece(page, fake, A_DEL, { alias: 'Added: delete me', triggers: [{ trigger: 'time', at: '03:00:00' }], conditions: [], actions: [] }, [garageNow]);
   await addPiece(page, fake, S_LEAVE, { alias: 'Added script: leave', sequence: [] }, [garageNow]);
+  // 0.16.2: a script and a helper set up in YAML, added since: Delete leaves them, saying why
+  const S_YAML = 'script.fb_peritem_yaml', H_YAML = 'input_boolean.fb_peritem_yaml';
+  for (const [id, name] of [[S_YAML, 'Added YAML script'], [H_YAML, 'Added YAML toggle']]) {
+    const [dom, oid] = id.split('.');
+    fake.entities.set(id, { entity_id: id, id: 'fbid' + oid + dom, platform: dom, unique_id: oid, labels: [garageNow], area_id: null, device_id: null, disabled_by: null, hidden_by: null, name: null, original_name: name, icon: null, categories: {}, config_entry_id: null, has_entity_name: false, entity_category: null, options: {} });
+    await fake.setState(id, 'off', { friendly_name: name });
+  }
+  fake.scriptByEntity = { [S_YAML]: { alias: 'Added YAML script', sequence: [] } };
   await el(page, (b) => { b._fbMode = 'full'; b._store.changed('reg'); b._store.changed('cfg:'); });
   await fake.idle(400);
   await el(page, (b, id) => b._verRestore(id), baseVer.id);
@@ -2384,6 +2392,9 @@ test('0.13.2 audit fixes: durations, drawer back/focus, check steps, s_missing, 
   await fbq(page, `.modal select.vextra[data-k="${A_LEAVE}"]`).selectOption('leave');
   await fbq(page, `.modal select.vextra[data-k="${A_DEL}"]`).selectOption('delete');
   await fbq(page, `.modal select.vextra[data-k="${S_LEAVE}"]`).selectOption('leave');
+  await fbq(page, `.modal select.vextra[data-k="${S_YAML}"]`).selectOption('delete');
+  await fbq(page, `.modal select.vextra[data-k="${H_YAML}"]`).selectOption('delete');
+  await el(page, (b) => { const t = b._toast.bind(b); window.__fbToasts = []; b._toast = (x, a) => { window.__fbToasts.push(x); return t(x, a); }; });
   // 0.16.2: deleting needs a way back: without a version of what's there now it's refused, saying why
   await fbq(page, '.modal input[name="vbackup"]').uncheck();
   await fbq(page, '.modal [data-act="ver-restore-go"]').click();
@@ -2396,6 +2407,7 @@ test('0.13.2 audit fixes: durations, drawer back/focus, check steps, s_missing, 
   }
   await until(() => el(page, (b) => b._$.modal.hidden || null), 20000);
   await fake.idle(500);
+  const restoredToast = (await page.evaluate(() => window.__fbToasts || [])).join(' | ');
   const stOf = (id) => page.evaluate((k) => { const s = document.querySelector('home-assistant').hass.states[k]; return s ? s.state : null; }, id);
   const perRes = {
     offState: await stOf(A_OFF),
@@ -2410,6 +2422,8 @@ test('0.13.2 audit fixes: durations, drawer back/focus, check steps, s_missing, 
     && perRes.leaveState === 'on' && !perRes.leaveLabeled
     && perRes.delState === null
     && perRes.scriptState !== null && !perRes.scriptLabeled, perRes);
+  check('0.16.2 version restore: Delete on a script or helper set up in YAML leaves it as it is, and says so',
+    (await stOf(S_YAML)) !== null && (await stOf(H_YAML)) !== null && /Added YAML script is set up in YAML[^;]*left as it is/.test(restoredToast) && /Added YAML toggle is set up in YAML[^;]*left as it is/.test(restoredToast), restoredToast);
 
   check('0.13.2 audit fixes: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
@@ -2681,5 +2695,95 @@ test('0.16.2 Diagnostics as YAML: the function\'s automations, scripts and helpe
     /^input_boolean:\n {2}garage_auto_close:\n {4}name: Garage auto-close\n {4}icon: mdi:garage-lock$/m.test(y) && /^timer:\n {2}garage_open:\n {4}name: Garage open timer\n {4}duration: "0:15:00"$/m.test(y), y.match(/^(input_boolean|timer):[\s\S]{0,90}/gm));
   check('0.16.2 Diagnostics YAML: none of the JSON file\'s parts', !/board_errors|layouts|"about"/.test(y) && /^# Function: Garage$/m.test(y), y.split('\n').slice(0, 4));
   check('0.16.2 Diagnostics as YAML: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+test('0.16.2 the sandbox closed while it still reads leaves no mark on the board; opened again, the new one is the one that opens', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  // what the sandbox reads (its devices' triggers) answers when the test says, as on a slow home
+  await el(page, (b) => { const o = b._devTrigs.bind(b); window.__fbHold = []; window.__fbDevTrigs = b._devTrigs; b._devTrigs = (ids) => new Promise((r) => window.__fbHold.push(r)).then(() => o(ids)); });
+  await el(page, (b) => { b._openSandbox(); });
+  await until(() => page.evaluate(() => window.__fbHold.length === 1 || null), 8000);
+  await el(page, (b) => b._closeDrawer());
+  await page.evaluate(() => window.__fbHold.shift()());
+  await page.waitForTimeout(500);
+  const left = await el(page, (b) => ({ cls: b._$.board.classList.contains('sbx'), pill: !b._$.sbxpill.hidden, sbx: !!b._sbx }));
+  check('0.16.2 the sandbox closed while it still reads: no sandbox mark is left on the board', !left.cls && !left.pill && !left.sbx, left);
+  // opened, closed and opened again while the first still reads; the second answers first
+  await el(page, (b) => { b._openSandbox(); });
+  await until(() => page.evaluate(() => window.__fbHold.length === 1 || null), 8000);
+  await el(page, (b) => { b._closeDrawer(); b._openSandbox(); });
+  await until(() => page.evaluate(() => window.__fbHold.length === 2 || null), 8000);
+  await page.evaluate(() => window.__fbHold.pop()());
+  await until(() => el(page, (b) => (b._sbxOn() ? true : null)), 8000);
+  await el(page, (b) => { window.__fbSecond = b._sbx; });
+  await page.evaluate(() => window.__fbHold.shift()());
+  await page.waitForTimeout(500);
+  const now = await el(page, (b) => ({ same: b._sbx === window.__fbSecond, on: b._sbxOn(), pill: !b._$.sbxpill.hidden }));
+  check('0.16.2 ... opened again while the first still reads: the second is the sandbox that opens, and it stays', now.same && now.on && now.pill, now);
+  await el(page, (b) => { b._devTrigs = window.__fbDevTrigs; b._closeDrawer(); });
+  check('0.16.2 the sandbox closed while it reads: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+test('0.16.2 Where used lists what uses an item through its area, floor, label or device, and says through what', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const DOOR = 'cover.garage_door', DEV = (fake.entities.get(DOOR) || {}).device_id;
+  // three automations outside the function that never name the door: one closes every cover in an area, one turns off
+  // what has a label, one closes its device's cover; and one on another device that it doesn't reach
+  fake.answers = { extract_from_target: (m) => {
+    const t = m.target || {};
+    const ents = (t.area_id || []).includes('fb_workshop') ? [DOOR, 'light.bed_light'] : (t.label_id || []).includes('fb_night') ? [DOOR] : [];
+    return { referenced_entities: ents, referenced_devices: [], referenced_areas: [], missing_devices: [], missing_areas: [], missing_floors: [], missing_labels: [] };
+  } };
+  await addPiece(page, fake, 'automation.fb_close_workshop', { alias: 'Close the workshop', triggers: [{ trigger: 'time', at: '22:00:00' }], conditions: [], actions: [{ action: 'cover.close_cover', target: { area_id: 'fb_workshop' } }] });
+  await addPiece(page, fake, 'automation.fb_night_off', { alias: 'Night: everything off', triggers: [{ trigger: 'time', at: '23:00:00' }], conditions: [], actions: [{ action: 'homeassistant.turn_off', target: { label_id: 'fb_night' } }] });
+  await addPiece(page, fake, 'automation.fb_close_device', { alias: 'Close by the device', triggers: [{ trigger: 'time', at: '23:30:00' }], conditions: [], actions: [{ action: 'cover.close_cover', target: { device_id: DEV } }] });
+  await addPiece(page, fake, 'automation.fb_lights_in_workshop', { alias: 'Workshop lights off', triggers: [{ trigger: 'time', at: '23:45:00' }], conditions: [], actions: [{ action: 'light.turn_off', target: { area_id: 'fb_workshop' } }] });
+  await el(page, (b) => b._store.changed('cfg:'));
+  await until(() => el(page, (b) => ['automation.fb_close_workshop', 'automation.fb_night_off', 'automation.fb_close_device', 'automation.fb_lights_in_workshop'].every((k) => b._hass.states[k]) || null), 8000);
+  await el(page, (b, k) => b._openImpact(k), DOOR);
+  await fbq(page, '.drawer .impact .imp-row').first().waitFor({ timeout: 8000 });
+  const rows = await el(page, (b) => [...b.shadowRoot.querySelectorAll('.drawer .impact .imp-row')].map((r) => r.innerText.replace(/\s+/g, ' ')));
+  const row = (name) => rows.find((r) => r.includes(name)) || '';
+  check('0.16.2 Where used: an automation acting on the area the door is in is listed, through that area',
+    /action/.test(row('Close the workshop')) && /through the fb_workshop area/.test(row('Close the workshop')), rows);
+  check('0.16.2 Where used: ... and one through a label, and one through its device', /through the fb_night label/.test(row('Night: everything off')) && /through its device, Garage Door/.test(row('Close by the device')), rows);
+  check('0.16.2 Where used: ... but not one whose area target can\'t reach a cover (light.turn_off)', !row('Workshop lights off'), rows);
+  fake.answers = null;
+  await el(page, (b) => b._closeDrawer());
+  check('0.16.2 Where used through areas: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+test('0.16.2 a recipe tried in the sandbox never stands in for an automation of the same name; a saved one is found by its id, never its name', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  const lid = await openFn(page, /garage/i);
+  // an automation already called "Motion light", in the function
+  await addPiece(page, fake, 'automation.motion_light', { alias: 'Motion light', triggers: [{ trigger: 'time', at: '05:00:00' }], conditions: [], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.bed_light' } }] }, [lid]);
+  await el(page, (b) => { b._store.changed('cfg:'); return b._reload(); });
+  await until(() => el(page, (b) => (b._model && b._model.nodes.has('automation.motion_light')) || null), 8000);
+  await el(page, (b) => b._arNew('auto_motion_light'));
+  await fbq(page, '.modal .ardlg input[name="ar_sens"]').first().check();
+  await fbq(page, '.modal .ardlg input[name="ar_lights"]').first().check();
+  await fbq(page, '.modal [data-act="ar-try"]').click();
+  await until(() => el(page, (b) => (b._sbxOn() ? true : null)), 10000);
+  const items = await el(page, (b) => b._sbx.opts.items.filter((x) => x.id.startsWith('automation.motion_light')).map((x) => ({ id: x.id, alias: x.cfg && x.cfg.alias, recipe: !!(x.cfg && x.cfg.actions && x.cfg.actions[0] && x.cfg.actions[0].choose) })));
+  const mine = items.find((x) => x.id === 'automation.motion_light'), tried = items.find((x) => x.id !== 'automation.motion_light');
+  check('0.16.2 a recipe tried under a name that\'s taken runs beside that automation in the sandbox, not in its place',
+    items.length === 2 && mine && !mine.recipe && tried && tried.recipe && tried.id === 'automation.motion_light_2', items);
+  await el(page, (b) => b._closeDrawer());
+  // the automation a recipe saved, known to the registry by its id before Home Assistant has its state
+  fake.entities.set('automation.fb_recipe_saved', { entity_id: 'automation.fb_recipe_saved', id: 'fbidrcp', platform: 'automation', unique_id: 'fb-rcp-oid', labels: [], area_id: null, device_id: null, disabled_by: null, hidden_by: null, name: null, original_name: 'Motion light', icon: null, categories: {}, config_entry_id: null, has_entity_name: false, entity_category: null, options: {} });
+  const found = await el(page, async (b) => {
+    const p = b._clock.pause;
+    b._clock.pause = () => Promise.resolve();
+    try { return [await b._arFind('fb-rcp-oid'), await b._arFind('fb-rcp-nothing')]; } finally { b._clock.pause = p; }
+  });
+  check('0.16.2 a saved recipe is found by its id (the registry, before its state), and nothing is found for an id no automation has',
+    found[0] === 'automation.fb_recipe_saved' && found[1] === null, found);
+  check('0.16.2 recipes and names: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });

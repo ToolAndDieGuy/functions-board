@@ -1112,6 +1112,16 @@ const st = (sb, id) => (sb.get(id) || {}).state;
       && st(mqCov, 'cover.off') === 'open' && mqCov.get('cover.off').attributes.current_position === 50
       && st(mqCov, 'cover.inv') === 'open' && mqCov.get('cover.inv').attributes.current_position === 75,
       { std: mqCov.get('cover.std'), off: mqCov.get('cover.off'), inv: mqCov.get('cover.inv') });
+    // ... and divides as Home Assistant does (ranged_value_to_percentage: floor division), not rounding: 127 of 255 is 49 %
+    const covRule = (closed, open) => ({ reads: [], rule: { kind: 'mqtt', domain: 'cover', position: { topic: 'c/' + closed + '_' + open, tpl: null, closed, open, state: false } } });
+    const mqFl = make({ 'cover.a': S('open', { current_position: 1 }), 'cover.b': S('open', { current_position: 1 }), 'cover.c': S('open', { current_position: 1 }) }, {},
+      { o: { derived: { 'cover.a': covRule(0, 255), 'cover.b': covRule(0, 100), 'cover.c': covRule(100, 0) } } });
+    await mqFl.start();
+    await mqFl.userMqtt('c/0_255', '127');
+    await mqFl.userMqtt('c/0_100', '49.5');
+    await mqFl.userMqtt('c/100_0', '33.5');
+    const pcts = ['cover.a', 'cover.b', 'cover.c'].map((k) => mqFl.get(k).attributes.current_position);
+    check('0.16.2 MQTT cover position divides as Home Assistant does: 127 of 255 is 49, 49.5 of 100 is 49, 33.5 of 100 to 0 is 66', JSON.stringify(pcts) === '[49,49,66]', pcts);
 
     // target.exclude in Sandbox._targets() and _etargets()
     const resolve = (ref) => (ref === 'area:down' ? ['light.a', 'light.b', 'light.c'] : ref === 'label:night' ? ['light.c'] : []);
@@ -1136,6 +1146,14 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     check('0.13.2 followAll converges for chained derived helpers regardless of order',
       st(chSb, 'binary_sensor.a') === 'on' && st(chSb, 'binary_sensor.b') === 'on',
       { a: st(chSb, 'binary_sensor.a'), b: st(chSb, 'binary_sensor.b') });
+    // 0.16.2 ... a min/max helper too: it keeps what it read, so after the first pass it hears what moved, as it would
+    const mmSb = make({ 'sensor.raw': S('12'), 'sensor.max': S('unknown'), 'sensor.copy': S('unknown'), 'sensor.other': S('5') }, {}, { o: { derived: {
+      'sensor.max': { reads: ['sensor.copy', 'sensor.other'], rule: { kind: 'min_max', type: 'max', entities: ['sensor.copy', 'sensor.other'], round: 2 } },
+      'sensor.copy': { reads: ['sensor.raw'], rule: { kind: 'min_max', type: 'max', entities: ['sensor.raw'], round: 2 } },
+    } } });
+    await mmSb.followAll();
+    check('0.16.2 followAll: a min/max fed by another helper catches up with it', st(mmSb, 'sensor.copy') === '12.0' && st(mmSb, 'sensor.max') === '12.0',
+      { copy: st(mmSb, 'sensor.copy'), max: st(mmSb, 'sensor.max') });
 
     // script.toggle cancels an active script instead of starting another run
     const tgSb = make({ 'binary_sensor.btn': S('off'), 'light.done': S('off'), 'script.slow': S('off') }, {
@@ -1157,6 +1175,24 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     const next3Local = new Intl.DateTimeFormat('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(next3));
     check('0.13.2 _patternNext lands on exact local wall time across DST spring-forward',
       next3 === Date.parse('2026-03-08T07:00:00Z') && next3Local === '03:00', { next3: new Date(next3).toISOString(), next3Local });
+    // 0.16.2 when the clocks go back (2026-11-01 02:00 EDT -> 01:00 EST) the hour that repeats is matched twice, as Home
+    // Assistant's time pattern does: every 15 minutes runs through both, an hourly one at both 01:00s, "1:30" at both
+    const iso = (t) => (t == null ? null : new Date(t).toISOString());
+    const fallSb = make({}, {}, { now: Date.parse('2026-11-01T05:45:00Z'), o: {} });
+    const fall = [
+      iso(fallSb._patternNext({ minutes: '/15' }, Date.parse('2026-11-01T05:45:00Z'))),  // 01:45 EDT -> 01:00 EST
+      iso(fallSb._patternNext({ hours: '/1', minutes: '0' }, Date.parse('2026-11-01T05:15:00Z'))),  // 01:15 EDT -> 01:00 EST
+      iso(fallSb._patternNext({ hours: '1', minutes: '30' }, Date.parse('2026-11-01T05:30:00Z'))),  // 01:30 EDT -> 01:30 EST
+      iso(fallSb._patternNext({ hours: '2', minutes: '30' }, Date.parse('2026-03-08T06:30:00Z'))),  // 01:30 EST, 2:30 skipped -> tomorrow
+    ];
+    check('0.16.2 _patternNext matches the hour the clocks repeat twice, and skips the one they jump over, as Home Assistant does',
+      JSON.stringify(fall) === JSON.stringify(['2026-11-01T06:00:00.000Z', '2026-11-01T06:00:00.000Z', '2026-11-01T06:30:00.000Z', '2026-03-09T06:30:00.000Z']), fall);
+    const tick = make({ 'counter.n': S('0') }, {
+      'automation.tick': { triggers: [{ trigger: 'time_pattern', minutes: '/15' }], actions: [{ action: 'counter.increment', target: { entity_id: 'counter.n' } }] },
+    }, { now: Date.parse('2026-11-01T04:00:00Z') });
+    await tick.start();
+    await tick.advance(3 * 60 * MIN);
+    check('0.16.2 a 15-minute pattern runs 12 times in the 3 hours from midnight to 02:00 the night the clocks go back', st(tick, 'counter.n') === '12', st(tick, 'counter.n'));
 
     // 0.15.0 time trigger using a timestamp sensor sets src to that sensor for both clock fires and manual "as if trigger" runs
     const t0 = at('01:00'), fireAt = at('02:00');

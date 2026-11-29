@@ -83,3 +83,13 @@ check('diffSnapshots detects added, removed, changed items and layout change',
   && sd.items.some((x) => x.key === 'automation.a' && x.status === 'changed' && x.lines.length >= 4)
   && sd.layoutChanged === true,
   sd);
+
+// 0.16.2 a sun trigger's offset written as a mapping or in seconds reads as a duration, not "[object Object]"
+{
+  const sunA = { alias: 'Porch', triggers: [{ trigger: 'sun', event: 'sunset', offset: { minutes: -30 } }], actions: [] };
+  const sunB = { alias: 'Porch', triggers: [{ trigger: 'sun', event: 'sunset', offset: { minutes: -45 } }], actions: [] };
+  const sunC = { alias: 'Porch', triggers: [{ trigger: 'sun', event: 'sunrise', offset: 900 }], actions: [] };
+  const t1 = diffConfigs(sunA, sunB, 'automation').map((l) => l.text).join(' | ');
+  const t2 = diffConfigs(sunA, sunC, 'automation').map((l) => l.text).join(' | ');
+  check('0.16.2 a sun offset as a mapping or seconds reads as a duration', /-45 min/.test(t1) && /-30 min/.test(t1) && /\+15 min/.test(t2) && !/object/.test(t1 + t2), [t1, t2]);
+}

@@ -1762,8 +1762,8 @@
  {
   "name": "board: a replay starts now, not at the period's start",
   "file": "custom_components/functions_board/frontend/ui/sandbox.js",
-  "find": "      await this._sbxNew(g.label, { at: from, start: h.start, answers: [], items: g.opts.items.map((x) => x.id) }, g.extra);",
-  "replace": "      await this._sbxNew(g.label, { at: Date.now(), start: h.start, answers: [], items: g.opts.items.map((x) => x.id) }, g.extra);",
+  "find": "      await this._sbxNew(g.label, { at: from, start: h.start, answers: [], items: g.opts.items.map((x) => x.id) }, g.extra, dw);",
+  "replace": "      await this._sbxNew(g.label, { at: Date.now(), start: h.start, answers: [], items: g.opts.items.map((x) => x.id) }, g.extra, dw);",
   "suite": "board-regress",
   "expect": "starts from the home six hours ago",
   "only": "0.11.2 the sandbox: replay a period from history"
@@ -2470,7 +2470,7 @@
  {
   "name": "zwave: multi-endpoint child devices ignored again",
   "file": "custom_components/functions_board/zwave.py",
-  "find": "if endpoint is not None and (v.endpoint or 0) != endpoint:",
+  "find": "if eps is not None and (v.endpoint or 0) not in eps:",
   "replace": "if False:",
   "suite": "backend",
   "expect": "test_zwave_values_multi_endpoint_child"
@@ -2733,5 +2733,123 @@
   "suite": "board-regress",
   "only": "0.13.2 audit",
   "expect": "deleting without saving what"
+ },
+ {
+  "name": "zwave: a child device for a group of endpoints lists every value of the node",
+  "file": "custom_components/functions_board/zwave.py",
+  "find": "                eps = {int(i) for i in getattr(grp, \"endpoint_indices\", None) or ()}\n",
+  "replace": "                eps = None\n",
+  "suite": "backend",
+  "expect": "test_zwave_values_endpoint_group_child"
+ },
+ {
+  "name": "backend: an MQTT switch keeps an empty state_on instead of its payload",
+  "file": "custom_components/functions_board/sources.py",
+  "find": "get(\"state_on\") or get(\"payload_on\", \"ON\"): \"on\"",
+  "replace": "(get(\"state_on\") if get(\"state_on\") is not None else get(\"payload_on\", \"ON\")): \"on\"",
+  "suite": "backend",
+  "expect": "test_mqtt_switch_empty_state_on_off"
+ },
+ {
+  "name": "versions: a second read of the snapshots at the same time replaces the first",
+  "file": "custom_components/functions_board/versions.py",
+  "find": "        if (snaps := self._blobs.get(label)) is not None:\n            return snaps\n        snaps = {}\n",
+  "replace": "        snaps = {}\n",
+  "suite": "backend",
+  "expect": "test_versions_two_saves_at_once_keep_both"
+ },
+ {
+  "name": "diagnostics: a name found in any case replaces Home Assistant's own words",
+  "file": "custom_components/functions_board/diagnostics.py",
+  "find": "        if kind == \"name\" and found != text and found in self._words:\n            return found\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_anonymiser_keeps_home_assistants_own_words"
+ },
+ {
+  "name": "sandbox: an MQTT cover position is rounded instead of divided as Home Assistant does",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "Math.max(0, Math.floor(((n - closed) * 100) / (open - closed)))",
+  "replace": "Math.max(0, Math.round(((n - closed) * 100) / (open - closed)))",
+  "suite": "sandbox",
+  "expect": "0.16.2 MQTT cover position divides as Home Assistant does"
+ },
+ {
+  "name": "sandbox: a time pattern reads the clock at a fixed offset, so the hour the clocks repeat goes by",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "      const p = tzParts(u, this.tz);\n      if (!H(p.h))",
+  "replace": "      const p = tzParts(u, 'Etc/GMT+4');\n      if (!H(p.h))",
+  "suite": "sandbox",
+  "expect": "0.16.2 _patternNext matches the hour the clocks repeat twice"
+ },
+ {
+  "name": "sandbox: followAll asks a min/max with nothing moved after the first pass",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "        if (pass && f.rule.kind === 'min_max') {",
+  "replace": "        if (false) {",
+  "suite": "sandbox",
+  "expect": "0.16.2 followAll: a min/max fed by another helper"
+ },
+ {
+  "name": "versions: a sun offset written as a mapping is put in the sentence as it is",
+  "file": "custom_components/functions_board/frontend/lib/ver_diff.js",
+  "find": "offset: offText(t.offset) })",
+  "replace": "offset: t.offset })",
+  "suite": "ver_diff",
+  "expect": "0.16.2 a sun offset as a mapping"
+ },
+ {
+  "name": "sandbox: closed while it still reads, the board keeps the sandbox's mark",
+  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "find": "      if (!g) { this._$.board.classList.remove('sbx'); this._$.sbxpill.hidden = true; return; }",
+  "replace": "      if (!g) return;",
+  "suite": "board-regress",
+  "only": "0.16.2 the sandbox closed while it still reads",
+  "expect": "no sandbox mark is left on the board"
+ },
+ {
+  "name": "sandbox: a load for a drawer since closed makes its engine the sandbox",
+  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "find": "      if (!dw || this._drawer !== dw || dw.mode !== 'sandbox') return;",
+  "replace": "      if (!this._drawer || this._drawer.mode !== 'sandbox') return;",
+  "suite": "board-regress",
+  "only": "0.16.2 the sandbox closed while it still reads",
+  "expect": "the second is the sandbox that opens"
+ },
+ {
+  "name": "tools: Where used looks only for what names the item",
+  "file": "custom_components/functions_board/frontend/ui/tools.js",
+  "find": "            if (!reaches(r)) return;",
+  "replace": "            return;",
+  "suite": "board-regress",
+  "only": "0.16.2 Where used lists",
+  "expect": "through that area"
+ },
+ {
+  "name": "builders: a recipe tried takes the id its name makes, taken or not",
+  "file": "custom_components/functions_board/frontend/ui/builders.js",
+  "find": "      const key = b.key || this._arNewKey(name);",
+  "replace": "      const key = b.key || 'automation.' + slugify(name);",
+  "suite": "board-regress",
+  "only": "0.16.2 a recipe tried",
+  "expect": "runs beside that automation"
+ },
+ {
+  "name": "builders: a saved recipe not seen yet is looked for nowhere else",
+  "file": "custom_components/functions_board/frontend/ui/builders.js",
+  "find": "      const reg = await this._ws({ type: 'config/entity_registry/list' }, { fallback: [] });\n      const e = (reg || []).find((x) => x.platform === 'automation' && String(x.unique_id) === String(oid));\n      return e ? e.entity_id : null;",
+  "replace": "      return null;",
+  "suite": "board-regress",
+  "only": "0.16.2 a recipe tried",
+  "expect": "a saved recipe is found by its id"
+ },
+ {
+  "name": "versions: Delete on restore is sent for a script set up in YAML",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "if (await this._api('GET', `config/script/config/${encodeURIComponent(sid)}`, undefined, { optional: 'one set up in YAML has no stored config to read', fallback: null })) await this._api('DELETE'",
+  "replace": "if (true) await this._api('DELETE'",
+  "suite": "board-regress",
+  "only": "0.13.2 audit",
+  "expect": "set up in YAML leaves it as it is"
  }
 ]

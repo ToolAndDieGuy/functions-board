@@ -431,22 +431,19 @@ export const buildersPart = {
       const before = b.oid && b.key ? await this._fetchConfig(b.key) : null;
       const L = this._layout(label), had = b.key && L.builders && L.builders[b.key] ? L.builders[b.key] : null;
       btn.disabled = true;
-      let key = b.key;
+      let key = b.key, labelled = null;
       try {
         await this._saveCfg('automation', oid, Object.assign({ id: oid }, cfg));
         if (!key) {
-          for (let i = 0; i < 30 && !key; i++) {
-            const match = Object.entries(this._hass.states).find(([k, st]) => k.startsWith('automation.') && st && st.attributes && String(st.attributes.id) === String(oid));
-            if (match) key = match[0];
-            else await this._clock.pause(200);
-          }
-          if (!key) key = 'automation.' + slugify(b.name);
-          await this._bldLabel(key, label);
+          key = await this._arFind(oid);
+          labelled = key ? await this._bldLabel(key, label) : false;
         }
-        const LL = this._layout(label);
-        LL.builders = Object.assign({}, LL.builders || {});
-        LL.builders[key] = { kind: b.kind, spec };
-        this._save();
+        if (key) {
+          const LL = this._layout(label);
+          LL.builders = Object.assign({}, LL.builders || {});
+          LL.builders[key] = { kind: b.kind, spec };
+          this._save();
+        }
       } catch (e) { val.textContent = T('nb_not_saved', { e: (e && (e.message || e.code)) || e }); btn.disabled = false; return; }
       this._closeModal();
       this._bld = null;
@@ -457,24 +454,46 @@ export const buildersPart = {
           if (before) await this._saveCfg('automation', oid, before);
           else await this._api('DELETE', `config/automation/config/${encodeURIComponent(oid)}`);
           this._store.changed('cfg:');
+          if (!finalKey) return;
           const LL = this._layout(label); LL.builders = Object.assign({}, LL.builders || {});
           if (had) LL.builders[finalKey] = had; else delete LL.builders[finalKey];
           this._save();
         },
         redo: async () => {
           await this._saveCfg('automation', oid, Object.assign({ id: oid }, cfg));
+          if (!finalKey) return;
           if (!before) await this._bldLabel(finalKey, label);
           const LL = this._layout(label); LL.builders = Object.assign({}, LL.builders || {}); LL.builders[finalKey] = { kind: b.kind, spec }; this._save();
         },
       });
-      this._toast(b.oid ? T('nb_saved', { name: b.name }) : T('nb_made', { name: b.name, fnName: this._fnName(label) }), [{ text: T('undo'), fn: () => this._undo() }]);
+      this._toast(b.oid ? T('nb_saved', { name: b.name }) : labelled === false ? T('nb_made_unlabelled', { name: b.name }) : T('nb_made', { name: b.name, fnName: this._fnName(label) }), [{ text: T('undo'), fn: () => this._undo() }]);
+    },
+    // the automation a recipe just wrote, by its id: its state once Home Assistant has it, else its registry entry; never a
+    // guess from its name, which can be another automation's (0.16.2: that one was labelled and taken for the recipe's)
+    async _arFind(oid) {
+      for (let i = 0; i < 30; i++) {
+        const hit = Object.entries(this._hass.states).find(([k, st]) => k.startsWith('automation.') && st && st.attributes && String(st.attributes.id) === String(oid));
+        if (hit) return hit[0];
+        await this._clock.pause(200);
+      }
+      const reg = await this._ws({ type: 'config/entity_registry/list' }, { fallback: [] });
+      const e = (reg || []).find((x) => x.platform === 'automation' && String(x.unique_id) === String(oid));
+      return e ? e.entity_id : null;
+    },
+    // an entity id no automation has, for a recipe tried before it's saved (0.16.2: tried under a name that was taken,
+    // it stood in for that automation in the sandbox)
+    _arNewKey(name) {
+      const base = 'automation.' + (slugify(name) || 'recipe');
+      let k = base, n = 2;
+      while (this._hass.states[k] || this._entMap.has(k)) k = base + '_' + n++;
+      return k;
     },
     async _arTry() {
       this._arRead();
       const b = this._bld, name = b.name || (b.kind === 'auto_left_open' ? T('ar_left_open') : T('ar_motion_light'));
       const spec = cleanAutoRecipe(b.kind, b.spec), why = this._arWhy(b.kind, spec, name);
       if (why) { this._$.modal.querySelector('.aval').textContent = why; return; }
-      const key = b.key || 'automation.' + slugify(name);
+      const key = b.key || this._arNewKey(name);
       const cfg = generateAutoRecipe(b.kind, spec, { alias: name, description: b.desc });
       this._closeModal();
       await this._openSandbox({ extra: { id: key, cfg } });

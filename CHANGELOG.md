@@ -16,6 +16,24 @@
 - **Where used** no longer says something is safe to change or remove when nothing uses it: it says what it looked
   through (automations, scripts, helpers, groups, scenes and Node-RED flows; not dashboards or other integrations).
 - Words: the version, Compare and Where used dialogs say what they mean in plain words.
+- **Where used** also lists the automations and scripts that reach the item through its area, floor, label or device
+  (an automation closing every cover in the garage, say), and says through what. It only listed those that name it.
+- **The sandbox's time patterns** run through the hour the clocks repeat when they go back, as Home Assistant does: an
+  every-15-minutes automation skipped that hour. (Going forward was already right.)
+- **The sandbox reads MQTT covers and switches as Home Assistant does:** a position is worked out the same way (127 of
+  255 is 49 %, not 50 %), and a switch whose `state_on` or `state_off` is empty falls back to its payload.
+- **Closing the sandbox while it's still starting** no longer leaves the board marked as the sandbox, and opening it
+  again then opens the new one.
+- **Trying a recipe in the sandbox** under a name an automation already has runs it beside that automation instead
+  of in its place. Saving one finds what it made by its ID, never by its name.
+- **Making a version active** with *Delete from Home Assistant* on a script or helper set up in YAML leaves it as it
+  is and says so (Home Assistant can't delete those), as it already did for automations.
+- **Two versions saved at the same moment** both keep what they saved.
+- **A Z-Wave device that Home Assistant splits into a group of endpoints** (a meter's clamp, say) lists its values on
+  the sandbox's Z-Wave row. It listed none.
+- **Anonymised diagnostics** keep Home Assistant's own words: with an entity named "Temperature" or "Motion", an
+  `attribute: temperature` or a device trigger's `type: motion` was replaced too.
+- **Compare** writes a sun trigger's offset as a time ("-30 min"), not "[object Object]".
 
 ## 0.16.1 (2026-11-27)
 

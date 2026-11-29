@@ -28,15 +28,15 @@ export const sandboxPart = {
       this._leaveDrawerMode();
       this._capture = null;
       this._clearLit(true);
-      this._drawer = { mode: 'sandbox' };
+      const dw = this._drawer = { mode: 'sandbox' };
       const d = this._$.drawer;
       d.hidden = false;
       this._put(d, `<div class="dhead"><span class="dtitle">${T('sbx_title', { fnName: esc(this._fnName(label) + (this._ver ? ' · ' + this._ver.name : '')) })}</span><span class="sbclock"></span><button data-act="sbx-about" title="${T('sbx_about_t')}"><ha-icon icon="mdi:information-outline"></ha-icon></button><button data-act="sbx-reset" title="${T('sbx_reset_t')}"><ha-icon icon="mdi:restore"></ha-icon></button><button data-act="close" title="${T('sbx_close_t')}"><ha-icon icon="mdi:close"></ha-icon></button></div><div class="dbg sbx"><div class="sbnote">${T('sbx_note')}</div><div class="sbask"></div><div class="sbctl"></div><div class="sbrec"></div><div class="sbchk"></div><div class="sbdue"></div><div class="sbtabs" role="tablist" aria-label="${T('sbx_tabs')}"><button role="tab" data-act="sbx-tab" data-tab="tl" aria-selected="true">${T('sbx_tab_tl')}</button><button role="tab" data-act="sbx-tab" data-tab="st" aria-selected="false">${T('sbx_tab_st')}</button><button role="tab" data-act="sbx-tab" data-tab="ex" aria-selected="false">${T('sbx_tab_ex')}</button><button role="tab" data-act="sbx-tab" data-tab="cov" aria-selected="false">${T('sbx_tab_cov')}</button></div><div class="sbhp" hidden></div><div class="dtl sbtl" role="tabpanel"><div class="muted pad">${T('reading_configs')}</div></div><div class="sbvp" hidden></div><div class="dtl sbpane sbst" role="tabpanel" hidden></div><div class="dtl sbpane sbex" role="tabpanel" hidden></div><div class="dtl sbpane sbcov" role="tabpanel" hidden></div></div>`);
       this._$.board.classList.add('sbx');
       this._$.sbxpill.hidden = false;
       this._fitLitbar();
-      await this._sbxNew(label, opt.check, opt.extra);
-      if (!this._sbxOn()) return;
+      await this._sbxNew(label, opt.check, opt.extra, dw);
+      if (this._drawer !== dw || !this._sbxOn()) return;
       this._renderSbxCtl();
       this._renderChecks();
       this._renderSbx();
@@ -44,8 +44,10 @@ export const sandboxPart = {
       this._renderNodebar();
       this._renderLegend();
     },
-    // extra (0.11.3): a script not saved yet (a builder's, tried), or one in place of its saved config
-    async _sbxNew(label, check, extra) {
+    // extra (0.11.3): a script not saved yet (a builder's, tried), or one in place of its saved config. dw: the drawer it's
+    // for; closed (or opened again) while it reads, it makes nothing (0.16.2: one opened again before the first had read
+    // everything could end up with the first one's engine)
+    async _sbxNew(label, check, extra, dw = this._drawer) {
       const m = this._model;
       const ids = [...m.nodes.keys()].filter((k) => /^(automation|script)\./.test(k));
       const cfgs = await Promise.all(ids.map((k) => this._fetchConfig(k)));
@@ -77,7 +79,7 @@ export const sandboxPart = {
       g.devPress = dt.press;
       // and the values of its Z-Wave devices (0.13.0)
       const zw = await this._zwFor(this._zwDevIds(cfgs, this._sbxDevIds(cfgs)));
-      if (!this._drawer || this._drawer.mode !== 'sandbox') return;
+      if (!dw || this._drawer !== dw || dw.mode !== 'sandbox') return;
       const wholeNote = outside.size ? [P('sbx_whole_n', outside.size, { list: [...outside].map((k) => this._boxName(k)).join(', ') })] : [];
       g.opts = {
         states, items: ids.map((id, i) => ({ id, cfg: cfgs[i], outside: outside.has(id) })), now, tz: this._hass.config && this._hass.config.time_zone, notes: wholeNote,
@@ -123,7 +125,8 @@ export const sandboxPart = {
     },
     _sbxEnd() {
       const g = this._sbx;
-      if (!g) return;
+      // closed while it was still reading: nothing ran yet, but the board wears the sandbox's mark (0.16.2: it stayed)
+      if (!g) { this._$.board.classList.remove('sbx'); this._$.sbxpill.hidden = true; return; }
       g.ended = true;
       g.asks.forEach((a) => a.res(false));
       g.asks = [];
@@ -350,9 +353,10 @@ export const sandboxPart = {
       if (this._sbx !== g) return;
       const h = sbxHistory(hist, { inputs, outputs, autos, from, to });
       // from the home as it was then, the same automations (and outside ones, whole home), the real changes in order
-      await this._sbxNew(g.label, { at: from, start: h.start, answers: [], items: g.opts.items.map((x) => x.id) }, g.extra);
+      const dw = this._drawer;
+      await this._sbxNew(g.label, { at: from, start: h.start, answers: [], items: g.opts.items.map((x) => x.id) }, g.extra, dw);
       const g2 = this._sbx;
-      if (!g2) return;
+      if (!g2 || g2 === g || this._drawer !== dw) return;
       this._renderSbxCtl();
       await this._sbxDo(async (e) => { for (const st of h.steps) { this._sbxRec(st); await sbxDoStep(e, st); } }, true);
       if (this._sbx !== g2) return;
@@ -385,7 +389,9 @@ export const sandboxPart = {
       this._sbx.speed = 0; this._sbx.exStop = true;
       this._clock.cancel('sbxplay');
       this._clearLit(true);
-      await this._sbxNew(label, null, this._sbx.extra);
+      const dw = this._drawer;
+      await this._sbxNew(label, null, this._sbx.extra, dw);
+      if (this._drawer !== dw || !this._sbxOn()) return;
       this._renderSbxCtl();
       this._renderChecks();
       this._renderSbx();

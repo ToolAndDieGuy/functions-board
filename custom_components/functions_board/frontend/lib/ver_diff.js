@@ -40,6 +40,14 @@ function valText(v) {
   return String(v);
 }
 
+// a sun trigger's offset as Home Assistant takes it ("-00:30:00", seconds or { minutes: -30 }) in words: "-30 min"
+// (0.16.2: one written as a mapping read "[object Object]")
+function offText(o) {
+  if (typeof o === 'string') return o;
+  const secs = typeof o === 'number' ? o : o && typeof o === 'object' && !Array.isArray(o) ? (+o.days || 0) * 86400 + (+o.hours || 0) * 3600 + (+o.minutes || 0) * 60 + (+o.seconds || 0) : NaN;
+  return Number.isFinite(secs) ? (secs < 0 ? '-' : '+') + fmtDiffDur(Math.abs(secs)) : valText(o);
+}
+
 // what a trigger is, in words ("Garage door turns open"); how long it must last is said apart, when it changes
 function trigSummary(t, nm) {
   if (!t || typeof t !== 'object') return T('vd_t_trigger');
@@ -58,7 +66,7 @@ function trigSummary(t, nm) {
   }
   if (kind === 'time') return T('vd_t_time', { at: valText(t.at) });
   if (kind === 'time_pattern') return T('vd_t_pattern');
-  if (kind === 'sun') return t.offset ? T('vd_t_sun_off', { event: t.event || 'sunset', offset: t.offset }) : T('vd_t_sun', { event: t.event || 'sunset' });
+  if (kind === 'sun') return t.offset ? T('vd_t_sun_off', { event: t.event || 'sunset', offset: offText(t.offset) }) : T('vd_t_sun', { event: t.event || 'sunset' });
   if (kind === 'event') return T('vd_t_event', { type: valText(t.event_type) });
   if (kind === 'mqtt') return T('vd_t_mqtt', { topic: t.topic || '' });
   if (kind === 'template') return T('vd_t_template');

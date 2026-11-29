@@ -225,6 +225,36 @@ async def test_anonymiser_case_insensitive_and_structural_label_safe(hass: HomeA
     assert cfg["mode"] == "single"
 
 
+async def test_anonymiser_keeps_home_assistants_own_words(hass: HomeAssistant, hass_ws_client) -> None:
+    """0.16.2 an entity Home Assistant named "Temperature", "Motion" or "Battery" (its device class's name) doesn't turn
+    attribute: temperature, a device trigger's type: motion or a template's 'battery' into stand-ins: the shape stays.
+    A name that isn't one of Home Assistant's words is still found whatever its case."""
+    home = await _home(hass)
+    reg = er.async_get(hass)
+    for dom, uid, obj, name, dc in (("sensor", "t1", "porch_temperature", "Temperature", "temperature"), ("binary_sensor", "m1", "porch_motion", "Motion", "motion"),
+                                    ("sensor", "b1", "porch_battery", "Battery", "battery"), ("sensor", "e1", "porch_elderflower", "Elderflower", None)):
+        e = reg.async_get_or_create(dom, "demo", uid, suggested_object_id=obj, original_name=name, device_id=home["device"])
+        hass.states.async_set(e.entity_id, "1", {"device_class": dc} if dc else {})
+    await hass.async_block_till_done()
+    ws = await hass_ws_client(hass)
+    snap = {"members": [], "items": {"automation.porch": {"dom": "automation", "id": "1", "name": "Porch", "cfg": {
+        "id": "1", "alias": "Temperature watch", "mode": "single",
+        "triggers": [{"trigger": "device", "domain": "binary_sensor", "type": "motion", "device_id": home["device"]},
+                     {"trigger": "numeric_state", "entity_id": "climate.porch", "attribute": "temperature", "above": 20}],
+        "conditions": [{"condition": "template", "value_template": "{{ states.sensor | selectattr('attributes.device_class', 'eq', 'battery') | list | count > 0 and 'elderflower' != 'x' }}"}],
+        "actions": [{"action": "climate.set_temperature", "data": {"temperature": 21}}]}}}}
+    await ws.send_json_auto_id({"type": "functions_board/diagnostics", "anonymise": True, "label": home["label"], "snapshot": snap})
+    res = await ws.receive_json()
+    assert res["success"], res
+    cfg = next(iter(res["result"]["snapshot_now"]["items"].values()))["cfg"]
+    assert cfg["triggers"][0]["type"] == "motion" and cfg["triggers"][1]["attribute"] == "temperature", cfg["triggers"]
+    assert "temperature" in cfg["actions"][0]["data"], cfg["actions"]
+    tpl = cfg["conditions"][0]["value_template"]
+    assert "'battery'" in tpl and "'attributes.device_class'" in tpl, tpl
+    # the names themselves still go: written as named, and a word of no one else's in any case
+    assert "Temperature" not in cfg["alias"] and "elderflower" not in tpl.lower(), (cfg["alias"], tpl)
+
+
 async def test_home_assistants_own_download_is_anonymised(hass: HomeAssistant, hass_ws_client) -> None:
     """B1: Home Assistant's own Download diagnostics can't ask, so it's always anonymised, and says where the choice is."""
     home = await _home(hass)

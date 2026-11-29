@@ -389,3 +389,38 @@ async def test_checks_store_and_layout_migration(hass: HomeAssistant, hass_ws_cl
     await ws.send_json_auto_id({"type": "functions_board/checks", "label": "garage"})
     assert (await ws.receive_json())["result"]["checks"] == [new_chk]
 
+
+
+async def test_versions_two_saves_at_once_keep_both(hass: HomeAssistant, hass_storage) -> None:
+    """0.16.2 two versions saved at once for a function whose snapshots aren't read yet both keep their snapshots: the
+    second read of the blob store no longer replaces what the first save put in it."""
+    import asyncio  # noqa: PLC0415
+
+    from custom_components.functions_board import versions as vmod  # noqa: PLC0415
+
+    key = f"{vmod.STORAGE_KEY}.{vmod._blob_key('f')}"  # noqa: SLF001
+    hass_storage[vmod.STORAGE_KEY] = {"version": 1, "minor_version": 1, "key": vmod.STORAGE_KEY, "data": {"functions": {"f": [{"id": "old", "name": "Old", "desc": "", "at": 1, "by": "", "size": 2, "auto": False, "print": ""}]}, "active": {}}}
+    hass_storage[key] = {"version": 1, "minor_version": 1, "key": key, "data": {"snapshots": {"old": {"items": {}}}}}
+    store = vmod.Versions(hass)
+    await store.async_load()
+    # reading a store takes a moment on a real disk (an executor job), and a second read asked meanwhile is handed the
+    # first one's answer (Store.async_load): both saves wait on the same read
+    blobs = store._blob_store("f")  # noqa: SLF001
+    read = blobs._async_load  # noqa: SLF001
+
+    async def slow_read():
+        await asyncio.sleep(0.01)
+        return await read()
+
+    blobs._async_load = slow_read  # noqa: SLF001
+
+    async def save(name: str) -> str:
+        await store.async_ensure_blobs("f")
+        v, problem = store.add("f", name, "", "", {"items": {}, "n": name})
+        assert problem is None, problem
+        return v["id"]
+
+    a, b = await asyncio.gather(save("a"), save("b"))
+    for vid in ("old", a, b):
+        got = await store.async_get("f", vid)
+        assert got is not None and got["snapshot"] is not None, (vid, sorted(store._blobs["f"]))  # noqa: SLF001

@@ -21,6 +21,7 @@ import re
 from datetime import UTC, datetime
 from typing import Any
 
+from homeassistant import const as ha_const
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform, __version__ as HA_VERSION
 from homeassistant.core import HomeAssistant
@@ -94,6 +95,14 @@ STRUCTURE = frozenset(
     "name revs versions snapshot items helpers devices members cfg yaml dom kind auto print size open closed home away "
     "true false none unknown unavailable idle active paused above below value".split()
 )
+# Home Assistant's own words, as its configs and states write them (attribute and option names, states, device classes,
+# trigger types): an entity Home Assistant named "Temperature" or "Motion" is not what attribute: temperature or a device
+# trigger's type: motion mean (0.16.2: 0.14's case-blind names turned them into stand-ins). From its constants here,
+# and the device classes and attribute names of this home's states in the Anonymiser
+HA_WORDS = frozenset(
+    {v for k, v in vars(ha_const).items() if k.isupper() and isinstance(v, str) and re.fullmatch(r"[a-z][a-z0-9_]*", v)}
+    | {p.value for p in Platform}
+)
 
 
 class Anonymiser:
@@ -114,6 +123,12 @@ class Anonymiser:
             | CORE_DOMAINS
             | OTHER_DOMAINS
         )
+        # (and the words this home's states are written in: their attribute names and device classes)
+        self._words: set[str] = set(HA_WORDS) | self._domains
+        for st in hass.states.async_all():
+            self._words.update(k for k in st.attributes if isinstance(k, str))
+            if isinstance(dc := st.attributes.get("device_class"), str):
+                self._words.add(dc)
         services = hass.services.async_services()
         shared: dict[str, int] = {}
         for svcs in services.values():
@@ -215,8 +230,17 @@ class Anonymiser:
         s = TOKEN.sub(token, s)
         s = REF.sub(lambda m: f"{m.group(1)}:{self._stand_in(m.group(2), m.group(1))}", s)
         if self._known_re is not None:
-            s = self._known_re.sub(lambda m: self._stand_in(*self._known_ci[m.group(0).lower()]), s)
+            s = self._known_re.sub(self._known_sub, s)
         return SECRET.sub(lambda m: self._stand_in(m.group(0), "id"), s)
+
+    def _known_sub(self, m: re.Match[str]) -> str:
+        """A name found in text, whatever its case: its stand-in, unless it's one of Home Assistant's own words written
+        as Home Assistant writes them (temperature, motion) and the name is written otherwise (Temperature)."""
+        found = m.group(0)
+        text, kind = self._known_ci[found.lower()]
+        if kind == "name" and found != text and found in self._words:
+            return found
+        return self._stand_in(text, kind)
 
     def topic(self, t: str) -> str:
         """An MQTT topic: its shape and protocol words kept, the names in it replaced (the same one everywhere)."""

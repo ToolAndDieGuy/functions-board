@@ -117,6 +117,11 @@ class Versions:
         if (snaps := self._blobs.get(label)) is not None:
             return snaps
         raw = await self._blob_store(label).async_load()
+        # a call that asked at the same time got the same answer and may already have kept a version in what it made
+        # of it (0.16.2: making another from the answer here replaced that, so one of two versions saved at once lost
+        # its snapshot)
+        if (snaps := self._blobs.get(label)) is not None:
+            return snaps
         snaps = {}
         if isinstance(raw, dict) and isinstance(raw.get("snapshots"), dict):
             snaps = {k: v for k, v in raw["snapshots"].items() if isinstance(k, str) and isinstance(v, dict)}

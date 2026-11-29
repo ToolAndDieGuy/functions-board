@@ -260,7 +260,8 @@ returns everything the library section defines.
 - **Quiet automations, Where used, Compare** (0.16.0; worded in 0.16.2): quiet and never-run automations
   (`findQuietAutomations` in `lib/wiring.js`, counted only once older than the window by the entity registry's
   `created_at`; `.pqchip`/`.pqrow` in `ui/problems.js`, apart from the `.prow` errors); Where used (`_openImpact` in
-  `ui/tools.js`, which says what it looked through, never that something is safe to remove); what changed between
+  `ui/tools.js`: what names the item, and what reaches it through an area, floor, label or device, resolved as the board
+  resolves targets; it says what it looked through, never that something is safe to remove); what changed between
   two versions or a version and now, in sentences from the word table (`lib/ver_diff.js`, from the version to the
   other; the Compare dialog and Make active in `ui/versions.js`). 0.16.0's Share as YAML package is the Diagnostics
   dialog's YAML choice now (`snapshotYaml`, through the integration's anonymiser); a package import was built and

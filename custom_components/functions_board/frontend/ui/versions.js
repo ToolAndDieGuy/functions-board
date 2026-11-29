@@ -519,14 +519,20 @@ export const versionsPart = {
           } else if (dom === 'script') {
             if (act === 'delete') {
               const e = this._entMap.get(k), sid = (e && e.unique_id) || k.slice(7);
-              await this._api('DELETE', `config/script/config/${encodeURIComponent(sid)}`);
+              // set up in YAML (a package): Home Assistant can't delete it, so it's left as it is, and the toast says so
+              // (0.16.2: the delete was sent anyway and failed with Home Assistant's own words)
+              if (await this._api('GET', `config/script/config/${encodeURIComponent(sid)}`, undefined, { optional: 'one set up in YAML has no stored config to read', fallback: null })) await this._api('DELETE', `config/script/config/${encodeURIComponent(sid)}`);
+              else errs.push(T('ver_added_yaml_kept', { name: this._boxName(k) }));
             } else {
               await this._label(k, label, false, false);
             }
           } else if (VER_HELPERS.has(dom)) {
             if (act === 'delete') {
-              const e = this._entMap.get(k);
-              if (e && e.unique_id) await this._ws({ type: dom + '/delete', [dom + '_id']: e.unique_id });
+              // only a helper made in the UI can be deleted; one set up in YAML is left as it is, and the toast says so
+              // (0.16.2: nothing happened and nothing was said)
+              const e = this._entMap.get(k), made = e && e.unique_id ? await this._ws({ type: dom + '/list' }, { optional: 'a helper domain not set up has no list of helpers', fallback: [] }) : [];
+              if (e && e.unique_id && (made || []).some((x) => x.id === e.unique_id)) await this._ws({ type: dom + '/delete', [dom + '_id']: e.unique_id });
+              else errs.push(T('ver_added_yaml_kept', { name: this._boxName(k) }));
             } else {
               await this._label(k, label, false, false);
             }

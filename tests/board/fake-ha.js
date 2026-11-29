@@ -291,6 +291,8 @@ class FakeHA {
       case 'script/config': {
         const oid = String(m.entity_id || '').replace(/^script\./, '');
         if (this.scripts[oid]) return { config: clone(this.scripts[oid]) };
+        // one set up in YAML (a test's): Home Assistant hands its config back here, though config/script/config has none
+        if (this.scriptByEntity && this.scriptByEntity[m.entity_id]) return { config: clone(this.scriptByEntity[m.entity_id]) };
         throw new HAError('not_found', 'Entity not found');
       }
       case 'device_automation/trigger/list': return clone((this.devTrig[m.device_id] || {}).list || []);

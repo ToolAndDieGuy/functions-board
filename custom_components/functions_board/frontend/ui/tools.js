@@ -1,4 +1,4 @@
-import { FULL_ONLY_TEST, HELPER_PLATFORMS, NO_MONITOR, OUTCOME, P, T, TEST_WARN, XW, analyze, clock, clockShort, esc, parseLoose, scalar, shorten, toList, whyStopped } from '../lib/index.js';
+import { FULL_ONLY_TEST, HELPER_PLATFORMS, NO_MONITOR, OUTCOME, P, T, TARGET_KEYS, TEST_WARN, TGT_RE, TPL_RE, XW, analyze, clock, clockShort, esc, parseLoose, scalar, shorten, toList, whyStopped } from '../lib/index.js';
 
 export const toolsPart = {
     /* ======================================================================================================
@@ -540,21 +540,36 @@ export const toolsPart = {
       };
       // 1. Functions holding this item
       const ownFns = [...new Set([...targets].flatMap(fnsOf))];
-      // 2. Automations & scripts referencing it anywhere in HA
+      // 2. Automations & scripts referencing it anywhere in HA: by name, or through an area, floor or label it's in, or
+      // its device (0.16.2: those weren't looked at, so an automation turning off a whole floor wasn't listed)
       const allLogic = this._logicIds().filter((e) => e !== key);
       const cfgs = await Promise.all(allLogic.map((e) => this._fetchConfig(e)));
       if (tok !== this._impactTok || !this._drawer || this._drawer.mode !== 'impact' || this._drawer.key !== key) return;
+      const ans = allLogic.map((e, i) => (cfgs[i] ? analyze(cfgs[i], e.startsWith('script.'), (x) => this._known(x)) : null));
+      const exKeys = (r) => (r.ex && typeof r.ex === 'object' ? Object.entries(TARGET_KEYS).flatMap(([k, pre]) => toList(r.ex[k]).filter((x) => typeof x === 'string' && x && !TPL_RE.test(x)).map((x) => pre + ':' + x)) : []);
+      await this._resolveTargets(ans.flatMap((an) => (an ? an.refs.flatMap((r) => (TGT_RE.test(r.ref) ? [r.ref].concat(exKeys(r)) : [])) : [])));
+      if (tok !== this._impactTok || !this._drawer || this._drawer.mode !== 'impact' || this._drawer.key !== key) return;
+      const devEnts = (d) => this._ents.filter((x) => x.device_id === d).map((x) => x.entity_id);
+      const reaches = (r) => {
+        if (TGT_RE.test(r.ref)) return this._targetEntities(r.ref, r).some((x) => targets.has(x));
+        // an action on a device acts on its entities of the action's domain
+        if (r.role === 'action' && r.ref.startsWith('device:')) return devEnts(r.ref.slice(7)).some((x) => targets.has(x) && (!r.sdom || r.sdom === 'homeassistant' || x.startsWith(r.sdom + '.')));
+        return false;
+      };
       const logicHits = [];
       allLogic.forEach((e, i) => {
-        if (!cfgs[i]) return;
-        const an = analyze(cfgs[i], e.startsWith('script.'), (x) => this._known(x));
-        const roles = new Set();
+        const an = ans[i];
+        if (!an) return;
+        const roles = new Set(), via = new Set();
         an.refs.forEach((r) => {
-          if (!targets.has(r.ref)) return;
+          if (!targets.has(r.ref)) {
+            if (!reaches(r)) return;
+            via.add(r.ref);
+          }
           roles.add(r.role);
           if (r.tpl) roles.add('template');
         });
-        if (roles.size) logicHits.push({ id: e, name: this._nameOf(e), roles: [...roles], fns: fnsOf(e) });
+        if (roles.size) logicHits.push({ id: e, name: this._nameOf(e), roles: [...roles], via: [...via], fns: fnsOf(e) });
       });
       // 3. Groups & scenes containing it
       const groupHits = [];
@@ -601,13 +616,13 @@ export const toolsPart = {
       if (ownFns.length) summaryParts.push(P('n_functions', ownFns.length));
       if (logicHits.length) summaryParts.push(P('n_automations_and_scripts', logicHits.length));
       if (groupHits.length + helperHits.length) summaryParts.push(P('n_helpers', groupHits.length + helperHits.length));
-      if (nrHits.length) summaryParts.push(`${nrHits.length} Node-RED`);
+      if (nrHits.length) summaryParts.push(P('imp_n_nr', nrHits.length));
       const sumText = summaryParts.length ? T('imp_summary', { parts: summaryParts.join(' · ') }) : T('imp_safe');
 
       const secFns = ownFns.length
         ? `<div class="imp-sec"><h4>${T('imp_sec_fns')} (${ownFns.length})</h4><div class="imp-acts">${ownFns.map((l) => `<button class="chip" data-act="impact-go" data-label="${esc(l)}" data-key="${esc(key)}"><ha-icon icon="mdi:sitemap-outline"></ha-icon>${esc(this._fnName(l))}</button>`).join('')}</div></div>` : '';
       const secLogic = logicHits.length
-        ? `<div class="imp-sec"><h4>${T('imp_sec_logic')} (${logicHits.length})</h4>${logicHits.map((x) => `<div class="imp-row"><div class="imp-top"><span class="tag">${esc(this._tagOf(x.id))}</span><b>${esc(x.name)}</b><small>${esc(x.id)}</small></div><div class="imp-roles">${x.roles.map((r) => `<span class="imp-role">${esc(roleLbl(r))}</span>`).join('')}</div><div class="imp-acts">${fnChips(x.id, x.fns)}</div></div>`).join('')}</div>` : '';
+        ? `<div class="imp-sec"><h4>${T('imp_sec_logic')} (${logicHits.length})</h4>${logicHits.map((x) => `<div class="imp-row"><div class="imp-top"><span class="tag">${esc(this._tagOf(x.id))}</span><b>${esc(x.name)}</b><small>${esc(x.id)}</small></div><div class="imp-roles">${x.roles.map((r) => `<span class="imp-role">${esc(roleLbl(r))}</span>`).join('')}${x.via.length ? `<span class="imp-via">${esc(T('imp_via', { what: x.via.map((v) => this._impactVia(v)).join(', ') }))}</span>` : ''}</div><div class="imp-acts">${fnChips(x.id, x.fns)}</div></div>`).join('')}</div>` : '';
       const secGroups = groupHits.length
         ? `<div class="imp-sec"><h4>${T('imp_sec_groups')} (${groupHits.length})</h4>${groupHits.map((x) => `<div class="imp-row"><div class="imp-top"><span class="tag">${esc(this._tagOf(x.id))}</span><b>${esc(x.name)}</b><small>${esc(x.id)}</small></div><div class="imp-acts">${fnChips(x.id, x.fns)}</div></div>`).join('')}</div>` : '';
       const secHelpers = helperHits.length
@@ -617,6 +632,15 @@ export const toolsPart = {
 
       this._put(d, `<div class="dhead"><span class="dtitle">${title}</span><button data-act="close" title="${T('close')}"><ha-icon icon="mdi:close"></ha-icon></button></div>`
         + `<div class="impact"><div class="imp-sum">${esc(sumText)}</div>${secFns}${secLogic}${secHelpers}${secGroups}${secNr}</div>`);
+    },
+    // what an automation reaches the item through: "the Garage area", "the Downstairs floor", "the Night label", "its device"
+    _impactVia(ref) {
+      const i = ref.indexOf(':'), kind = ref.slice(0, i), id = ref.slice(i + 1);
+      if (kind === 'area') { const a = this._areaMap && this._areaMap.get(id); return T('imp_via_area', { name: (a && a.name) || id }); }
+      if (kind === 'floor') { const f = this._floorMap && this._floorMap.get(id); return T('imp_via_floor', { name: (f && f.name) || id }); }
+      if (kind === 'label') { const l = this._labelMap.get(id); return T('imp_via_label', { name: (l && l.name) || id }); }
+      const d = this._devMap.get(id);
+      return T('imp_via_device', { name: (d && (d.name_by_user || d.name)) || id });
     },
     _impactOpenHA(key) {
       const n = (this._model && this._model.nodes.get(key)) || this._mkNode(key, 'outside');

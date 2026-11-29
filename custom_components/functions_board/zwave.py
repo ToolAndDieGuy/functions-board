@@ -15,9 +15,11 @@ from typing import Any
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 
-# a node's device identifier is "<home id>-<node id>" (an endpoint's child device is "<home id>-<node id>-<endpoint>")
+# a node's device identifier is "<home id>-<node id>"; a child device Home Assistant makes for one of its endpoints is
+# "<home id>-<node id>-<endpoint>", and one for a group of endpoints its device config names "<home id>-<node id>-g<group>"
+# (zwave_js/helpers.py, get_endpoint_device_id)
 NODE_IDENT = re.compile(r"^(\d+)-(\d+)$")
-ENDPOINT_IDENT = re.compile(r"^(\d+)-(\d+)-(\d+)$")
+ENDPOINT_IDENT = re.compile(r"^(\d+)-(\d+)-(g?)(\d+)$")
 # what no automation listens for: who made it, its name and location, its firmware versions
 SKIP_CC = {114, 119, 134}
 # a device's settings (Configuration): listed after every other value, so a device with hundreds of them still lists
@@ -46,10 +48,15 @@ def zwave_values(hass: HomeAssistant, device_id: str) -> dict[str, Any] | None:
         return None
     node_id = next((int(m.group(2)) for dom, ident in dev.identifiers if dom == "zwave_js" and (m := NODE_IDENT.match(str(ident)))), None)
     endpoint: int | None = None
+    group: int | None = None
     if node_id is None:
         match = next((m for dom, ident in dev.identifiers if dom == "zwave_js" and (m := ENDPOINT_IDENT.match(str(ident)))), None)
         if match is not None:
-            node_id, endpoint = int(match.group(2)), int(match.group(3))
+            node_id = int(match.group(2))
+            if match.group(3):
+                group = int(match.group(4))
+            else:
+                endpoint = int(match.group(4))
     if node_id is None:
         return None
     try:
@@ -62,6 +69,12 @@ def zwave_values(hass: HomeAssistant, device_id: str) -> dict[str, Any] | None:
             if node is None:
                 continue
             home = driver.controller.home_id
+            # a child device's values are those of its endpoint, or of every endpoint in its group (0.16.2: a group's
+            # device, a meter clamp's, had none)
+            eps: set[int] | None = {endpoint} if endpoint is not None else None
+            if group is not None:
+                grp = (getattr(node, "endpoint_groups", None) or {}).get(group)
+                eps = {int(i) for i in getattr(grp, "endpoint_indices", None) or ()}
             # the entities that show a value: their unique id is "<home id>.<value id>", and a state key after it for
             # one that is on at that state only (a Notification value's binary sensors)
             ents: dict[str, list[list[Any]]] = {}
@@ -74,7 +87,7 @@ def zwave_values(hass: HomeAssistant, device_id: str) -> dict[str, Any] | None:
             for v in sorted(node.values.values(), key=lambda v: v.command_class == CONFIG_CC):
                 if v.command_class in SKIP_CC:
                     continue
-                if endpoint is not None and (v.endpoint or 0) != endpoint:
+                if eps is not None and (v.endpoint or 0) not in eps:
                     continue
                 md = v.metadata
                 spec = getattr(md, "cc_specific", None) or {}

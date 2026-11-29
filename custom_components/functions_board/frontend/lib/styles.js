@@ -832,6 +832,7 @@ button:focus-visible,.chip:focus-visible,.mi:focus-visible{outline:2px solid var
 .imp-top small{font-size:11px;color:var(--secondary-text-color)}
 .imp-roles{display:flex;gap:4px;flex-wrap:wrap}
 .imp-role{font-size:10.5px;padding:1px 6px;border-radius:6px;background:color-mix(in srgb,var(--primary-color) 14%,transparent);color:var(--primary-text-color)}
+.imp-via{font-size:10.5px;color:var(--secondary-text-color)}
 .imp-acts{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:2px}
 .imp-acts .chip{padding:2px 8px;font-size:11.5px}
 .vcdlg{width:min(680px,94vw);max-height:86vh;display:flex;flex-direction:column;gap:10px}

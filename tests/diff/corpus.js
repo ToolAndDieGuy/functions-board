@@ -99,6 +99,15 @@ const MQTT = [
     )),
     automations: { a: { triggers: [S('cover.std', { to: 'closed' }), S('cover.inv', { to: 'closed' })], actions: [inc('counter.c')] } },
     steps: [pub('h/cov/std', '{"position": 50}'), pub('h/cov/std', '{"position": 0}'), pub('h/cov/off', '10'), pub('h/cov/off', '50'), pub('h/cov/inv', '25'), pub('h/cov/inv', '100')] },
+  // 0.16.2: a position is divided as Home Assistant divides it (floor division, not rounding), and a switch's empty
+  // state_on falls back to its payload_on
+  { name: 'MQTT cover positions over 0 to 255 and halves; a switch with an empty state_on',
+    mqtt: Object.assign(mq('cover.wide', { position_topic: 'h/cov/wide', position_closed: 0, position_open: 255 }), mq('cover.half', { position_topic: 'h/cov/half' }),
+      mq('switch.e', { state_topic: 'h/sw/e', state_on: '', state_off: '', payload_on: '1', payload_off: '0' })),
+    states: mqSt(Object.assign(mq('cover.wide', { position_topic: 'h/cov/wide', position_closed: 0, position_open: 255 }), mq('cover.half', { position_topic: 'h/cov/half' }),
+      mq('switch.e', { state_topic: 'h/sw/e', state_on: '', state_off: '', payload_on: '1', payload_off: '0' }))),
+    automations: { a: { triggers: [S('switch.e', { to: 'on' }), S('cover.wide', { to: 'open' })], actions: [inc('counter.c')] } },
+    steps: [pub('h/cov/wide', '127'), pub('h/cov/wide', '2'), pub('h/cov/half', '49.5'), pub('h/cov/half', '0.5'), pub('h/sw/e', '1'), pub('h/sw/e', '0'), pub('h/sw/e', '1')] },
 ];
 
 module.exports = [
