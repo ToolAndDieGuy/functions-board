@@ -478,9 +478,12 @@ class FakeHA {
       return { require_restart: false };
     }
     if (p === 'config/config_entries/flow' && method === 'POST' && body && body.handler === 'template') {
+      // a test can hold the flow's start (tplFlowGate: a promise), as a slow Home Assistant would
+      if (this.tplFlowGate) await this.tplFlowGate;
       this._tplFlows = this._tplFlows || {};
       const fid = 'tplflow_' + crypto.randomBytes(4).toString('hex');
       this._tplFlows[fid] = { step: 'menu', domain: 'sensor' };
+      this.tplFlowsMade = (this.tplFlowsMade || 0) + 1;
       return { flow_id: fid, type: 'menu', step_id: 'user', menu_options: ['binary_sensor', 'sensor'] };
     }
     // a flow given up (the studio's preview closing): Home Assistant forgets it

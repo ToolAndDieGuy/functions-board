@@ -2467,6 +2467,8 @@ test('0.17.0 Recipes gallery: Template Studio\'s goals and the automation recipe
   const createdId = 'binary_sensor.garage_anything_open';
   await until(() => el(page, (b, k) => (b._model && b._model.nodes.has(k)) || null, createdId), 15000);
   const saved = await el(page, (b, [l, k]) => (b._data.layouts[l].builders || {})[k], [garage, createdId]);
+  // given up as the studio closes, which can land a moment after the helper shows on a busy machine: a leak never clears
+  await until(() => Object.keys(fake._tplFlows || {}).length === 0 || null, 5000);
   check('0.17.0 the preview\'s template helper flow is given up once it saves (none left open)', Object.keys(fake._tplFlows || {}).length === 0, Object.keys(fake._tplFlows || {}));
   check('0.17.0 saved through the template helper flow (availability in its section), into the function, its spec kept',
     !!saved && saved.kind === 'blocks' && fake.sources[createdId].templates.availability === made.availability, { saved, src: fake.sources[createdId] });
@@ -2867,5 +2869,65 @@ test('0.18.1 phone: the bottom bar\'s menus open above it, and a panel ends abov
   await fbq(page, '.drawer').waitFor({ timeout: 8000 });
   const [d, t] = [await box('.drawer'), await box('.tools')];
   check('0.18.1 a panel (Runs) ends above the bottom bar, however tall the phone makes it, so its last lines can be read', d.bottom <= t.top + 1, { d, t });
+  await ctx.close();
+});
+
+test('0.18.2 Template Studio: a time offset typed as hours:minutes:seconds (16 hours), given as a time, a time of day or a count', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  await el(page, (b) => b._twOpen({ goal: 'sun' }));
+  await fbq(page, '.modal .twdlg').waitFor({ timeout: 8000 });
+  const tpl = () => el(page, (b) => b._twMade().state);
+  const off = fbq(page, '.twdlg input[name="tw_off"]');
+  check('0.18.2 the sun goal starts half an hour before sunset, shown as hours:minutes:seconds', (await off.inputValue()) === '0:30:00' && /- timedelta\(minutes=30\)/.test(await tpl()), await off.inputValue());
+  await fbq(page, '.twdlg select[name="tw_off_dir"]').selectOption('after');
+  await off.fill('16:00:00');
+  check('0.18.2 ... 16:00:00 after sunset: sixteen hours, kept as typed', /\+ timedelta\(hours=16\)\)\.isoformat\(\)/.test(await tpl()) && (await off.inputValue()) === '16:00:00', await tpl());
+  await off.fill('960');
+  check('0.18.2 ... 960 (minutes alone) is the same sixteen hours (it used to be dropped past 720)', /\+ timedelta\(hours=16\)/.test(await tpl()) && (await el(page, (b) => b._tsw.spec.offset)) === 57600);
+  await off.fill('16:xx');
+  check('0.18.2 ... what can\'t be read says so, and the template keeps the last time that could', /isn't a time to move by/.test(await fbq(page, '.twdlg').innerText())
+    && (await off.getAttribute('aria-invalid')) === 'true' && (await off.inputValue()) === '16:xx' && /timedelta\(hours=16\)/.test(await tpl()));
+  await off.fill('1:30:15');
+  await fbq(page, '.twdlg [data-act="tw-out"][data-v="clock"]').click();
+  check('0.18.2 ... given as a time of day (text)', /\+ timedelta\(hours=1, minutes=30, seconds=15\)\)\.strftime\('%H:%M'\)/.test(await tpl()) && (await el(page, (b) => b._twMade().type)) === 'text', await tpl());
+  await fbq(page, '.twdlg [data-act="tw-out"][data-v="count"]').click();
+  check('0.18.2 ... or how long until it, a number with a unit and rounding', (await el(page, (b) => b._twMade().type)) === 'number' && /total_seconds\(\) \/ 60\)/.test(await tpl())
+    && (await fbq(page, '.twdlg [data-act="tw-unit"]').count()) === 3 && (await fbq(page, '.twdlg select[name="tw_round"]').count()) === 1, await tpl());
+  await fbq(page, '.twdlg [data-act="tw-out"][data-v="time"]').click();
+  check('0.18.2 ... and back to a time (ISO), saved as a timestamp sensor, the offset still there', (await el(page, (b) => b._twMade().type)) === 'timestamp' && /timedelta\(hours=1, minutes=30, seconds=15\)\)\.isoformat\(\)/.test(await tpl())
+    && (await el(page, (b) => b._twHelper().flow.device_class)) === 'timestamp' && /ISO timestamp/.test(await fbq(page, '.twdlg').innerText()));
+  // how long since a door opened, given as a time 16 hours later: for a time trigger
+  await el(page, (b) => b._twGoal('since'));
+  await el(page, (b) => b._twEnt('cover.garage_door', true));
+  check('0.18.2 how long: a count by default, with no offset to type', (await el(page, (b) => b._twMade().type)) === 'number' && (await fbq(page, '.twdlg input[name="tw_off"]').count()) === 0);
+  await fbq(page, '.twdlg [data-act="tw-out"][data-v="time"]').click();
+  await fbq(page, '.twdlg select[name="tw_off_dir"]').selectOption('after');
+  await fbq(page, '.twdlg input[name="tw_off"]').fill('16:00:00');
+  check('0.18.2 ... given as the time it changed, 16 hours on', /\| as_local\) \+ timedelta\(hours=16\)\)\.isoformat\(\)/.test(await tpl()), await tpl());
+  await ctx.close();
+});
+
+test('0.18.2 Template Studio closed (as a save closes it) while its preview\'s flow is still being started: that flow is given up once it\'s made', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  fake.store.mode = 'full';
+  await fake.notifyStore({ what: 'mode', mode: 'full', client: '' });
+  await until(() => el(page, (b) => b._fbMode === 'full' || null), 5000);
+  let release;
+  fake.tplFlowGate = new Promise((r) => { release = r; });
+  await el(page, (b) => b._twOpen({ goal: 'yesno' }));
+  await fbq(page, '.modal .twdlg').waitFor({ timeout: 8000 });
+  await fbq(page, '.twdlg [data-act="tw-by"][data-by="entities"]').click();
+  await fbq(page, '.twdlg input[name="tw_eflt"]').fill('cover.garage_door');
+  await fbq(page, '.twdlg [data-act="tw-ent"][data-k="cover.garage_door"]').click();
+  // the preview is asking Home Assistant for a flow, and waiting
+  const asking = await until(() => el(page, (b) => (b._tsw && b._tsw.plock && !b._tsw.pflow) || null), 5000);
+  // the studio closes as a save closes it: the dialog goes, then the studio's state
+  await el(page, (b) => { b._closeModal(); b._tsw = null; });
+  release();
+  await until(() => (fake.tplFlowsMade && !Object.keys(fake._tplFlows || {}).length) || null, 15000);
+  check('0.18.2 a preview flow still being started when the studio closes is given up once Home Assistant makes it (none left open)',
+    !!asking && fake.tplFlowsMade === 1 && Object.keys(fake._tplFlows || {}).length === 0, [fake.tplFlowsMade, Object.keys(fake._tplFlows || {})]);
   await ctx.close();
 });

@@ -2276,6 +2276,7 @@ export class FunctionsBoard extends HTMLElement {
           'tw-num': (el) => { this._twAct('num', el); },
           'tw-unit': (el) => { this._twAct('unit', el); },
           'tw-dir': (el) => { this._twAct('dir', el); },
+          'tw-out': (el) => { this._twAct('out', el); },
           'tw-since-any': (el) => { this._twAct('since-any', el); },
           'tw-since-state': (el) => { this._twAct('since-state', el); },
           'tw-scale': (el) => { this._twAct('scale', el); },

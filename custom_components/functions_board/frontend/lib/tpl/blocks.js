@@ -26,7 +26,10 @@
 //   from, to, days                               window: between two times of day, on those weekdays (0 = Monday)
 //   op:      'and' | 'or'                         logic: src { by: 'conds', conds: [[entity, state], …] }
 //   (message: src { by: 'message', parts: [{ text } | { id, attr }] })
-//   sun:     { event, offset }                    the next sunrise, sunset… moved by minutes: a time (timestamp)
+//   sun:     { event }                            the next sunrise, sunset…
+//   offset:  seconds, + after, - before          sun, until, since (as a time), remember (the time): the time moved
+//   out:     'time' | 'clock' | 'count'          sun, until, since: a time (ISO timestamp), a time of day (16:45),
+//            or how long until (since) it, a number in unit (sun counts in minutes unless told)
 //   remember: src entity, to (a state, or any change), keep 'time' | 'value' (of: another entity): a helper that
 //            keeps what it saw when that happened. Home Assistant makes that only from YAML (a trigger-based
 //            template): the compile gives the trigger too, and yaml: true.
@@ -49,6 +52,22 @@ const SUN_EVENTS = ['next_rising', 'next_setting', 'next_dawn', 'next_dusk', 'ne
 const ATTR_RE = /^[A-Za-z0-9_]+$/;
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 const UNIT_S = { min: 60, h: 3600, d: 86400 };
+// how far a time can be moved: a year, in seconds
+export const OFFSET_MAX = 366 * 86400;
+const OUTS = ['time', 'clock', 'count'];
+// an offset as it's typed: hours:minutes:seconds, hours:minutes, or minutes alone; seconds, or null when it can't be read
+export function tplReadOffset(t) {
+  const x = String(t == null ? '' : t).trim();
+  if (!x) return 0;
+  const m = x.match(/^(\d{1,4}):([0-5]?\d)(?::([0-5]?\d))?$/);
+  const sec = m ? +m[1] * 3600 + +m[2] * 60 + +(m[3] || 0) : /^\d+(\.\d+)?$/.test(x) ? Math.round(+x * 60) : null;
+  return sec !== null && sec <= OFFSET_MAX ? sec : null;
+}
+// seconds as hours:minutes:seconds (no sign)
+export function tplOffsetText(sec) {
+  const a = Math.abs(Math.round(+sec || 0)), p = (n) => String(n).padStart(2, '0');
+  return `${Math.floor(a / 3600)}:${p(Math.floor((a % 3600) / 60))}:${p(a % 60)}`;
+}
 const NUMBERS = new Set(['sum', 'average', 'median', 'min', 'max', 'value']);
 const STATES = new Set(['count', 'any', 'all', 'none', 'names']);
 const OPS = { gt: '>', ge: '>=', lt: '<', le: '<=', eq: '==', ne: '!=' };
@@ -117,11 +136,13 @@ export function tplCleanSpec(raw) {
     const add = Number.isFinite(+s.scale.add) && s.scale.add !== '' && s.scale.add !== null ? +s.scale.add : 0;
     if (mul !== 1 || add !== 0) out.scale = { mul, add };
   }
-  if ((NUMBERS.has(combine) || ['since', 'until', 'diff'].includes(combine)) && s.round !== null && s.round !== '' && Number.isInteger(+s.round) && +s.round >= 0 && +s.round <= 6) out.round = +s.round;
-  if (combine === 'since' && out.round === undefined) out.round = 0;
-  if (combine === 'until' && out.round === undefined) out.round = 1;
-  if (combine === 'since' || combine === 'until') out.unit = UNIT_S[s.unit] ? s.unit : (combine === 'since' ? 'min' : 'd');
-  if (combine === 'until') out.dir = s.dir === 'since' ? 'since' : 'until';
+  if (['sun', 'until', 'since'].includes(combine)) out.out = OUTS.includes(s.out) ? s.out : (combine === 'sun' ? 'time' : 'count');
+  const counts = out.out === undefined || out.out === 'count';
+  if ((NUMBERS.has(combine) || ['since', 'until', 'diff', 'sun'].includes(combine)) && counts && s.round !== null && s.round !== '' && Number.isInteger(+s.round) && +s.round >= 0 && +s.round <= 6) out.round = +s.round;
+  if (counts && (combine === 'since' || combine === 'sun') && out.round === undefined) out.round = 0;
+  if (counts && combine === 'until' && out.round === undefined) out.round = 1;
+  if (counts && ['since', 'until', 'sun'].includes(combine)) out.unit = UNIT_S[s.unit] ? s.unit : (combine === 'until' ? 'd' : 'min');
+  if (counts && combine === 'until') out.dir = s.dir === 'since' ? 'since' : 'until';
   if (combine === 'window') {
     out.from = HHMM.test(String(s.from)) ? String(s.from) : '22:00';
     out.to = HHMM.test(String(s.to)) ? String(s.to) : '06:00';
@@ -131,14 +152,17 @@ export function tplCleanSpec(raw) {
   if (combine === 'logic') out.op = s.op === 'or' ? 'or' : 'and';
   if (combine === 'sun') {
     out.event = SUN_EVENTS.includes(s.event) ? s.event : 'next_setting';
-    const off = Math.round(+s.offset);
-    if (Number.isFinite(off) && off && Math.abs(off) <= 720) out.offset = off;
   }
   if (combine === 'remember') {
     const to = String(s.to == null ? '' : s.to).trim().slice(0, 60);
     if (to) out.to = to;
     out.keep = s.keep === 'value' && ID_RE.test(String(s.of || '')) ? 'value' : 'time';
     if (out.keep === 'value') out.of = String(s.of);
+  }
+  // a time moved: the sun's, a date's, when it changed (given as a time), when it happened
+  if (['sun', 'until'].includes(combine) || (combine === 'since' && !counts) || (combine === 'remember' && out.keep === 'time')) {
+    const off = Math.round(+s.offset);
+    if (Number.isFinite(off) && off && Math.abs(off) <= OFFSET_MAX) out.offset = off;
   }
   if ((NUMBERS.has(combine) || combine === 'count') && !out.scale && s.cmp && OPS[s.cmp.op] && s.cmp.value !== null && s.cmp.value !== '' && Number.isFinite(+s.cmp.value)) {
     out.cmp = { op: s.cmp.op, value: +s.cmp.value };
@@ -280,19 +304,35 @@ function compileNamesNum(s, set) {
     spec: s,
   };
 }
+// a time moved by an offset, as a person writes it: + timedelta(hours=16), - timedelta(minutes=30)
+function shift(t, off) {
+  if (!off) return t;
+  const a = Math.abs(off), h = Math.floor(a / 3600), m = Math.floor((a % 3600) / 60), sec = a % 60;
+  const kw = [h && `hours=${h}`, m && `minutes=${m}`, sec && `seconds=${sec}`].filter(Boolean).join(', ');
+  return `(${t} ${off < 0 ? '-' : '+'} timedelta(${kw}))`;
+}
+// a time (in value) given out as a timestamp (ISO, in Home Assistant's own zone) or a time of day
+function timeOut(s, at, set, availability) {
+  const shown = s.out === 'clock' ? `${at}.strftime('%H:%M')` : `${at}.isoformat()`;
+  return { state: `${set}{{ ${shown} if ${VAR} is not none else none }}`, availability, type: s.out === 'clock' ? 'text' : 'timestamp', spec: s };
+}
 function compileMore(s) {
   const r = (n) => (n !== undefined ? ` | round(${n})` : '');
   switch (s.combine) {
     case 'since': {
       // the time it changed to what it is now (when it's in one of those states), until now
       const st = s.state ? ` | ${stateTest(s.state, true)}` : '';
-      const state = `{% set ${VAR} = expand(${q(s.src.id)})${st} | map(attribute='last_changed') | first | default(none) %}{{ ((now() - ${VAR}).total_seconds() / ${UNIT_S[s.unit]})${r(s.round)} if ${VAR} is not none else 0 }}`;
+      const set = `{% set ${VAR} = expand(${q(s.src.id)})${st} | map(attribute='last_changed') | first | default(none) %}`;
+      if (s.out !== 'count') return timeOut(s, shift(`(${VAR} | as_local)`, s.offset), set, entAvail(s));
+      const state = `${set}{{ ((now() - ${VAR}).total_seconds() / ${UNIT_S[s.unit]})${r(s.round)} if ${VAR} is not none else 0 }}`;
       return { state, availability: entAvail(s), type: 'number', spec: s };
     }
     case 'until': {
       // as_local reads a time with no zone in Home Assistant's own (a calendar's start_time has none)
-      const diff = s.dir === 'since' ? `now() - (${VAR} | as_local)` : `(${VAR} | as_local) - now()`;
-      const state = `{% set ${VAR} = as_datetime(${entBase(s.src)}, none) %}{{ ((${diff}).total_seconds() / ${UNIT_S[s.unit]})${r(s.round)} if ${VAR} is not none else none }}`;
+      const at = shift(`(${VAR} | as_local)`, s.offset), set = `{% set ${VAR} = as_datetime(${entBase(s.src)}, none) %}`;
+      if (s.out !== 'count') return timeOut(s, at, set, entAvail(s));
+      const diff = s.dir === 'since' ? `now() - ${at}` : `${at} - now()`;
+      const state = `${set}{{ ((${diff}).total_seconds() / ${UNIT_S[s.unit]})${r(s.round)} if ${VAR} is not none else none }}`;
       return { state, availability: entAvail(s), type: 'number', spec: s };
     }
     case 'window': {
@@ -315,14 +355,15 @@ function compileMore(s) {
       return { state: `{{ ${parts.length ? parts.join(` ${s.op} `) : 'false'} }}`, availability: null, type: 'bool', spec: s };
     }
     case 'sun': {
-      // a time, as Home Assistant's timestamp sensors give it (ISO, in its own time zone)
-      const at = s.offset ? `((${VAR} | as_local) + timedelta(minutes=${s.offset}))` : `(${VAR} | as_local)`;
-      return { state: `{% set ${VAR} = as_datetime(state_attr('sun.sun', ${q(s.event)}), none) %}{{ ${at}.isoformat() if ${VAR} is not none else none }}`, availability: null, type: 'timestamp', spec: s };
+      // a time, as Home Assistant's timestamp sensors give it (ISO, in its own time zone), a time of day, or how long until it
+      const at = shift(`(${VAR} | as_local)`, s.offset), set = `{% set ${VAR} = as_datetime(state_attr('sun.sun', ${q(s.event)}), none) %}`;
+      if (s.out !== 'count') return timeOut(s, at, set, null);
+      return { state: `${set}{{ ((${at} - now()).total_seconds() / ${UNIT_S[s.unit]})${r(s.round)} if ${VAR} is not none else none }}`, availability: null, type: 'number', spec: s };
     }
     case 'remember': {
       // a trigger-based template: the state is worked out only when the trigger fires
       const trigger = Object.assign({ trigger: 'state', entity_id: s.src.id }, s.to ? { to: s.to } : {});
-      const state = s.keep === 'value' ? `{{ states(${q(s.of)}) }}` : '{{ now().isoformat() }}';
+      const state = s.keep === 'value' ? `{{ states(${q(s.of)}) }}` : `{{ ${shift('now()', s.offset)}.isoformat() }}`;
       return { state, availability: null, type: s.keep === 'value' ? 'text' : 'timestamp', trigger, yaml: true, spec: s };
     }
     case 'message': {
@@ -648,6 +689,18 @@ function moreCandidates(parsed) {
     go(0, {});
   };
   const pushAll = (base, keys) => each(base, keys, (c) => out.push(c));
+  // a time moved: timedelta(hours=…, minutes=…, seconds=…), either way
+  const offs = [undefined, ...nodes.map(globalCall).filter((c) => c && c.name === 'timedelta' && !c.args.length).flatMap((c) => {
+    const v = ['days', 'hours', 'minutes', 'seconds'].reduce((a, k, i) => a + (+c.kw[k] || 0) * [86400, 3600, 60, 1][i], 0);
+    return Number.isInteger(v) && v ? [v, -v] : [];
+  })];
+  const asTime = [['out', ['time', 'clock']], ['offset', offs]];
+  // a sun time (first: it reads as one of sun.sun's attributes too)
+  const sunAttr = nodes.map(entOf).find((e) => e && e.id === 'sun.sun' && e.attr);
+  if (sunAttr) {
+    pushAll({ src: { by: 'sun' }, combine: 'sun', event: sunAttr.attr }, asTime);
+    pushAll({ src: { by: 'sun' }, combine: 'sun', event: sunAttr.attr, out: 'count' }, [['unit', ['min', 'h', 'd']], ['round', ROUNDS], ['offset', offs]]);
+  }
   // an entity's value, with its attribute: value (scaled or compared), words, text, until
   ents.forEach((src) => {
     pushAll({ src, combine: 'value' }, [['missing', ['unavailable', 'zero']], ['round', ROUNDS]]);
@@ -658,7 +711,8 @@ function moreCandidates(parsed) {
       pushAll({ src, combine: 'value', scale }, [['missing', ['unavailable', 'zero', 'skip']], ['round', ROUNDS]]);
     }
     strs.forEach((other) => pushAll({ src, combine: 'text', other }, [['missing', ['skip', 'unavailable']]]));
-    pushAll({ src, combine: 'until' }, [['dir', ['until', 'since']], ['unit', ['d', 'h', 'min']], ['round', ROUNDS], ['missing', ['skip', 'unavailable']]]);
+    pushAll({ src, combine: 'until' }, [['dir', ['until', 'since']], ['unit', ['d', 'h', 'min']], ['round', ROUNDS], ['missing', ['skip', 'unavailable']], ['offset', offs]]);
+    pushAll({ src, combine: 'until' }, [...asTime, ['missing', ['skip', 'unavailable']]]);
     const w = nodes.find((n) => n.t === 'Dict') ? readWords(nodes.find((n) => n.t === 'Call' && n.node && n.node.t === 'Getattr' && n.node.attr === 'get')) : null;
     if (w) pushAll({ ...w, src }, [['missing', ['skip', 'unavailable']]]);
   });
@@ -668,18 +722,14 @@ function moreCandidates(parsed) {
     if (ex && ex.name === 'expand' && typeof ex.args[0] === 'string') {
       const st = readStates(ch.fs[0], 'selectattr');
       pushAll({ src: { by: 'entity', id: ex.args[0] }, combine: 'since', state: st || [] }, [['unit', ['min', 'h', 'd']], ['round', ROUNDS], ['missing', ['skip', 'unavailable']]]);
+      pushAll({ src: { by: 'entity', id: ex.args[0] }, combine: 'since', state: st || [] }, [...asTime, ['missing', ['skip', 'unavailable']]]);
     }
     const ts = globalCall(a.node);
     if (ts && ts.name === 'as_datetime' && a.node.args && entOf(a.node.args[0])) {
-      pushAll({ src: entOf(a.node.args[0]), combine: 'until' }, [['dir', ['until', 'since']], ['unit', ['d', 'h', 'min']], ['round', ROUNDS], ['missing', ['skip', 'unavailable']]]);
+      pushAll({ src: entOf(a.node.args[0]), combine: 'until' }, [['dir', ['until', 'since']], ['unit', ['d', 'h', 'min']], ['round', ROUNDS], ['missing', ['skip', 'unavailable']], ['offset', offs]]);
+      pushAll({ src: entOf(a.node.args[0]), combine: 'until' }, [...asTime, ['missing', ['skip', 'unavailable']]]);
     }
   });
-  // a sun time
-  const sunAttr = nodes.map(entOf).find((e) => e && e.id === 'sun.sun' && e.attr);
-  if (sunAttr) {
-    const off = [0, ...allNums.filter((v) => Number.isInteger(v))];
-    off.forEach((offset) => out.push({ src: { by: 'sun' }, combine: 'sun', event: sunAttr.attr, offset }));
-  }
   // one less another
   const two = nodes.filter((n) => n.t === 'Assign' && n.target && (n.target.name === 'a' || n.target.name === 'b')).map((n) => chainOf(n.node)).map((ch) => ch && entOf(ch.base)).filter(Boolean);
   if (two.length === 2) pushAll({ src: { by: 'entities', ids: two.map((x) => x.id) }, combine: 'diff' }, [['round', ROUNDS], ['missing', ['skip', 'unavailable']]]);

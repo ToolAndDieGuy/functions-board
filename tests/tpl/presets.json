@@ -915,7 +915,7 @@
    },
    "combine": "sun",
    "event": "next_setting",
-   "offset": -30
+   "offset": -1800
   },
   "timestamp": true
  },
@@ -952,6 +952,103 @@
    "of": "sensor.t1"
   },
   "state": "20.46",
+  "yaml": true
+ },
+ "sun_after_16h": {
+  "spec": {
+   "src": {
+    "by": "sun"
+   },
+   "combine": "sun",
+   "event": "next_setting",
+   "offset": 57600
+  },
+  "timestamp": true
+ },
+ "sun_clock": {
+  "spec": {
+   "src": {
+    "by": "sun"
+   },
+   "combine": "sun",
+   "event": "next_rising",
+   "offset": -5430,
+   "out": "clock"
+  }
+ },
+ "sun_count": {
+  "spec": {
+   "src": {
+    "by": "sun"
+   },
+   "combine": "sun",
+   "event": "next_setting",
+   "offset": -1800,
+   "out": "count"
+  },
+  "number": true
+ },
+ "since_time": {
+  "spec": {
+   "src": {
+    "by": "entity",
+    "id": "binary_sensor.w1"
+   },
+   "combine": "since",
+   "state": [
+    "on"
+   ],
+   "out": "time",
+   "offset": 57600
+  }
+ },
+ "until_time": {
+  "spec": {
+   "src": {
+    "by": "entity",
+    "id": "sensor.when"
+   },
+   "combine": "until",
+   "out": "time",
+   "offset": -86400
+  },
+  "timestamp": true
+ },
+ "until_attr_time": {
+  "spec": {
+   "src": {
+    "by": "entity",
+    "id": "calendar.bins",
+    "attr": "start_time"
+   },
+   "combine": "until",
+   "out": "time"
+  },
+  "timestamp": true
+ },
+ "until_before": {
+  "spec": {
+   "src": {
+    "by": "entity",
+    "id": "sensor.when"
+   },
+   "combine": "until",
+   "unit": "h",
+   "offset": -3600
+  },
+  "number": true
+ },
+ "remember_after": {
+  "spec": {
+   "src": {
+    "by": "entity",
+    "id": "binary_sensor.w1"
+   },
+   "combine": "remember",
+   "to": "on",
+   "offset": 57600
+  },
+  "timestamp": true,
   "yaml": true
  }
 }

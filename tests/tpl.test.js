@@ -198,3 +198,18 @@ const { tplCompile, tplCleanSpec, tplDecompile } = lib;
   check('0.17.0 ... an action list reads back as its entity and service when it is one step, else it\'s kept as it is',
     JSON.stringify(tplActionRead(on)) === '{"id":"input_boolean.filter_due","service":"turn_on"}' && tplActionRead([on[0], off[0]]) === null && tplActionRead([{ action: 'light.turn_on', target: { entity_id: 'light.x' }, data: { brightness: 3 } }]) === null);
 }
+
+// ---- 0.18.2: a time moved by hours:minutes:seconds (past the old 12-hour cap), given as a time, a time of day or a count
+{
+  const { tplReadOffset, tplOffsetText, tplCleanSpec, tplCompile } = lib;
+  const read = ['16:00:00', '16:00', '960', '0:30', '1:05:07', '', 'abc', '16h', '99999:00:00'].map(tplReadOffset);
+  check('0.18.2 an offset reads as hours:minutes:seconds, hours:minutes, or minutes alone; anything else is null',
+    JSON.stringify(read) === JSON.stringify([57600, 57600, 57600, 1800, 3907, 0, null, null, null]) && tplOffsetText(-57600) === '16:00:00' && tplOffsetText(3907) === '1:05:07', read);
+  const sun = tplCleanSpec({ src: { by: 'sun' }, combine: 'sun', event: 'next_setting', offset: 57600 });
+  check('0.18.2 ... sixteen hours after sunset stays sixteen hours (the spec used to drop anything past 12)',
+    sun.offset === 57600 && sun.out === 'time' && /\+ timedelta\(hours=16\)\)\.isoformat\(\)/.test(tplCompile(sun).state), sun);
+  const since = tplCleanSpec({ src: { by: 'entity', id: 'binary_sensor.door' }, combine: 'since', state: ['on'], offset: 600 });
+  const sinceAt = tplCleanSpec(Object.assign({}, since, { out: 'clock', offset: 600 }));
+  check('0.18.2 ... how long has no offset (a time moved has no use there); given as a time of day it has, and no unit or rounding',
+    since.offset === undefined && since.unit === 'min' && sinceAt.offset === 600 && sinceAt.unit === undefined && sinceAt.round === undefined && tplCompile(sinceAt).type === 'text', [since, sinceAt]);
+}

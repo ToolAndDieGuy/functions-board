@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.18.2 (2026-11-30)
+
+- **Template Studio: offsets in hours, minutes and seconds.** Typed as `16:00:00` (or `0:30:00`, or minutes alone),
+  before or after, up to a year. Sixteen hours after sunset works now: an offset over 12 hours was dropped without a
+  word. One that can't be read says so, and the template keeps the last one that could.
+  - **Offset from sunrise or sunset** (it was "Around sunrise or sunset").
+  - **Time until a date** can move the date (a day before bin day), **How long** can give the time it changed moved
+    by an offset, and **Remember when it happens** can keep the time moved (16 hours after the door opened).
+- **What a time is given as:** a time (ISO timestamp), saved as a timestamp sensor for a time trigger or an
+  automation; a time of day (16:45); or how long until (since) it, a number. The sun, a date and How long all offer it.
+  A time's value shows as Home Assistant keeps it (ISO) under the same time in your words, and its kind says
+  "a date and time (ISO timestamp)" (it said nothing).
+- A studio closed while its preview was still being set up left that preview's helper setup open in Home Assistant
+  (until it restarted); it's given up now.
+
 ## 0.18.1 (2026-11-30)
 
 - **Phones and narrow screens:** a menu from the toolbar along the bottom (Add, Layout, Arrows…) opens above it; it

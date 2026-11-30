@@ -740,6 +740,8 @@ button:focus-visible,.chip:focus-visible,.mi:focus-visible{outline:2px solid var
 .twdlg .twrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .twdlg .twinl{display:flex;gap:6px;align-items:center;font-size:13px}
 .twdlg .twnum-in{width:110px}
+.twdlg .twoff-in{width:110px;font-variant-numeric:tabular-nums}
+.twdlg .twiso{font-size:12px;word-break:break-all}
 .twdlg .twpair input:not(.twnum-in){flex:1;min-width:90px}
 .twdlg .twprev{font-size:13px}
 .twdlg .twyamlsteps{margin:4px 0;padding-left:20px;font-size:13px}
