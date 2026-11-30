@@ -12616,7 +12616,7 @@
  },
  "block_sun_after_16h": {
   "ok": true,
-  "source": "{% set value = as_datetime(state_attr('sun.sun', 'next_setting'), none) %}{{ ((value | as_local) + timedelta(hours=16)).isoformat() if value is not none else none }}",
+  "source": "{% set value = as_datetime(state_attr('sun.sun', 'next_setting'), none) %}{% set prev = (value | as_local) - timedelta(days=1) + timedelta(hours=16) if value is not none else none %}{{ (prev if now() <= prev + timedelta(minutes=1) else (value | as_local) + timedelta(hours=16)).isoformat() if value is not none else none }}",
   "spans": true,
   "tags": [
    [
@@ -12626,7 +12626,12 @@
    ],
    [
     74,
-    165,
+    182,
+    "stmt"
+   ],
+   [
+    182,
+    323,
     "out"
    ]
   ],
@@ -12725,6 +12730,181 @@
     },
     {
      "l": 1,
+     "node": {
+      "expr1": {
+       "l": 1,
+       "left": {
+        "l": 1,
+        "left": {
+         "args": [],
+         "dyn_args": null,
+         "dyn_kwargs": null,
+         "kwargs": [],
+         "l": 1,
+         "name": "as_local",
+         "node": {
+          "ctx": "load",
+          "l": 1,
+          "name": "value",
+          "s": [
+           89,
+           94
+          ],
+          "t": "Name"
+         },
+         "s": [
+          89,
+          105
+         ],
+         "t": "Filter"
+        },
+        "right": {
+         "args": [],
+         "dyn_args": null,
+         "dyn_kwargs": null,
+         "kwargs": [
+          {
+           "key": "days",
+           "l": 1,
+           "t": "Keyword",
+           "value": {
+            "l": 1,
+            "s": [
+             124,
+             125
+            ],
+            "t": "Const",
+            "value": 1
+           }
+          }
+         ],
+         "l": 1,
+         "node": {
+          "ctx": "load",
+          "l": 1,
+          "name": "timedelta",
+          "s": [
+           109,
+           118
+          ],
+          "t": "Name"
+         },
+         "s": [
+          109,
+          126
+         ],
+         "t": "Call"
+        },
+        "s": [
+         88,
+         126
+        ],
+        "t": "Sub"
+       },
+       "right": {
+        "args": [],
+        "dyn_args": null,
+        "dyn_kwargs": null,
+        "kwargs": [
+         {
+          "key": "hours",
+          "l": 1,
+          "t": "Keyword",
+          "value": {
+           "l": 1,
+           "s": [
+            145,
+            147
+           ],
+           "t": "Const",
+           "value": 16
+          }
+         }
+        ],
+        "l": 1,
+        "node": {
+         "ctx": "load",
+         "l": 1,
+         "name": "timedelta",
+         "s": [
+          129,
+          138
+         ],
+         "t": "Name"
+        },
+        "s": [
+         129,
+         148
+        ],
+        "t": "Call"
+       },
+       "s": [
+        88,
+        148
+       ],
+       "t": "Add"
+      },
+      "expr2": {
+       "l": 1,
+       "s": [
+        175,
+        179
+       ],
+       "t": "Const",
+       "value": null
+      },
+      "l": 1,
+      "s": [
+       88,
+       179
+      ],
+      "t": "CondExpr",
+      "test": {
+       "l": 1,
+       "node": {
+        "args": [],
+        "dyn_args": null,
+        "dyn_kwargs": null,
+        "kwargs": [],
+        "l": 1,
+        "name": "none",
+        "node": {
+         "ctx": "load",
+         "l": 1,
+         "name": "value",
+         "s": [
+          152,
+          157
+         ],
+         "t": "Name"
+        },
+        "t": "Test"
+       },
+       "s": [
+        152,
+        169
+       ],
+       "t": "Not"
+      }
+     },
+     "s": [
+      77,
+      179
+     ],
+     "t": "Assign",
+     "target": {
+      "ctx": "store",
+      "l": 1,
+      "name": "prev",
+      "s": [
+       81,
+       85
+      ],
+      "t": "Name"
+     }
+    },
+    {
+     "l": 1,
      "nodes": [
       {
        "expr1": {
@@ -12738,98 +12918,208 @@
          "ctx": "load",
          "l": 1,
          "node": {
-          "l": 1,
-          "left": {
-           "args": [],
-           "dyn_args": null,
-           "dyn_kwargs": null,
-           "kwargs": [],
+          "expr1": {
+           "ctx": "load",
            "l": 1,
-           "name": "as_local",
-           "node": {
-            "ctx": "load",
+           "name": "prev",
+           "s": [
+            186,
+            190
+           ],
+           "t": "Name"
+          },
+          "expr2": {
+           "l": 1,
+           "left": {
+            "args": [],
+            "dyn_args": null,
+            "dyn_kwargs": null,
+            "kwargs": [],
             "l": 1,
-            "name": "value",
+            "name": "as_local",
+            "node": {
+             "ctx": "load",
+             "l": 1,
+             "name": "value",
+             "s": [
+              237,
+              242
+             ],
+             "t": "Name"
+            },
             "s": [
-             79,
-             84
+             237,
+             253
             ],
-            "t": "Name"
+            "t": "Filter"
+           },
+           "right": {
+            "args": [],
+            "dyn_args": null,
+            "dyn_kwargs": null,
+            "kwargs": [
+             {
+              "key": "hours",
+              "l": 1,
+              "t": "Keyword",
+              "value": {
+               "l": 1,
+               "s": [
+                273,
+                275
+               ],
+               "t": "Const",
+               "value": 16
+              }
+             }
+            ],
+            "l": 1,
+            "node": {
+             "ctx": "load",
+             "l": 1,
+             "name": "timedelta",
+             "s": [
+              257,
+              266
+             ],
+             "t": "Name"
+            },
+            "s": [
+             257,
+             276
+            ],
+            "t": "Call"
            },
            "s": [
-            79,
-            95
+            236,
+            276
            ],
-           "t": "Filter"
+           "t": "Add"
           },
-          "right": {
-           "args": [],
-           "dyn_args": null,
-           "dyn_kwargs": null,
-           "kwargs": [
-            {
-             "key": "hours",
+          "l": 1,
+          "s": [
+           186,
+           276
+          ],
+          "t": "CondExpr",
+          "test": {
+           "expr": {
+            "args": [],
+            "dyn_args": null,
+            "dyn_kwargs": null,
+            "kwargs": [],
+            "l": 1,
+            "node": {
+             "ctx": "load",
              "l": 1,
-             "t": "Keyword",
-             "value": {
+             "name": "now",
+             "s": [
+              194,
+              197
+             ],
+             "t": "Name"
+            },
+            "s": [
+             194,
+             199
+            ],
+            "t": "Call"
+           },
+           "l": 1,
+           "ops": [
+            {
+             "expr": {
               "l": 1,
+              "left": {
+               "ctx": "load",
+               "l": 1,
+               "name": "prev",
+               "s": [
+                203,
+                207
+               ],
+               "t": "Name"
+              },
+              "right": {
+               "args": [],
+               "dyn_args": null,
+               "dyn_kwargs": null,
+               "kwargs": [
+                {
+                 "key": "minutes",
+                 "l": 1,
+                 "t": "Keyword",
+                 "value": {
+                  "l": 1,
+                  "s": [
+                   228,
+                   229
+                  ],
+                  "t": "Const",
+                  "value": 1
+                 }
+                }
+               ],
+               "l": 1,
+               "node": {
+                "ctx": "load",
+                "l": 1,
+                "name": "timedelta",
+                "s": [
+                 210,
+                 219
+                ],
+                "t": "Name"
+               },
+               "s": [
+                210,
+                230
+               ],
+               "t": "Call"
+              },
               "s": [
-               115,
-               117
+               203,
+               230
               ],
-              "t": "Const",
-              "value": 16
-             }
+              "t": "Add"
+             },
+             "l": null,
+             "op": "lteq",
+             "t": "Operand"
             }
            ],
-           "l": 1,
-           "node": {
-            "ctx": "load",
-            "l": 1,
-            "name": "timedelta",
-            "s": [
-             99,
-             108
-            ],
-            "t": "Name"
-           },
            "s": [
-            99,
-            118
+            194,
+            230
            ],
-           "t": "Call"
-          },
-          "s": [
-           78,
-           118
-          ],
-          "t": "Add"
+           "t": "Compare"
+          }
          },
          "s": [
-          77,
-          129
+          185,
+          287
          ],
          "t": "Getattr"
         },
         "s": [
-         77,
-         131
+         185,
+         289
         ],
         "t": "Call"
        },
        "expr2": {
         "l": 1,
         "s": [
-         158,
-         162
+         316,
+         320
         ],
         "t": "Const",
         "value": null
        },
        "l": 1,
        "s": [
-        77,
-        162
+        185,
+        320
        ],
        "t": "CondExpr",
        "test": {
@@ -12846,24 +13136,24 @@
           "l": 1,
           "name": "value",
           "s": [
-           135,
-           140
+           293,
+           298
           ],
           "t": "Name"
          },
          "t": "Test"
         },
         "s": [
-         135,
-         152
+         293,
+         310
         ],
         "t": "Not"
        }
       }
      ],
      "s": [
-      77,
-      162
+      185,
+      320
      ],
      "t": "Output"
     }
@@ -12871,7 +13161,7 @@
    "l": 1,
    "s": [
     0,
-    165
+    323
    ],
    "t": "Template"
   }
@@ -16843,12 +17133,12 @@
  },
  "block_window_night_weekdays": {
   "ok": true,
-  "source": "{{ (now() >= today_at('22:00') or now() < today_at('06:00')) and now().weekday() in [0, 1, 2, 3, 4] }}",
+  "source": "{{ (now() >= today_at('22:00') and now().weekday() in [0, 1, 2, 3, 4]) or (now() < today_at('06:00') and (now().weekday() - 1) % 7 in [0, 1, 2, 3, 4]) }}",
   "spans": true,
   "tags": [
    [
     0,
-    102,
+    153,
     "out"
    ]
   ],
@@ -16938,18 +17228,140 @@
           "kwargs": [],
           "l": 1,
           "node": {
+           "attr": "weekday",
+           "ctx": "load",
+           "l": 1,
+           "node": {
+            "args": [],
+            "dyn_args": null,
+            "dyn_kwargs": null,
+            "kwargs": [],
+            "l": 1,
+            "node": {
+             "ctx": "load",
+             "l": 1,
+             "name": "now",
+             "s": [
+              35,
+              38
+             ],
+             "t": "Name"
+            },
+            "s": [
+             35,
+             40
+            ],
+            "t": "Call"
+           },
+           "s": [
+            35,
+            48
+           ],
+           "t": "Getattr"
+          },
+          "s": [
+           35,
+           50
+          ],
+          "t": "Call"
+         },
+         "l": 1,
+         "ops": [
+          {
+           "expr": {
+            "items": [
+             {
+              "l": 1,
+              "s": [
+               55,
+               56
+              ],
+              "t": "Const",
+              "value": 0
+             },
+             {
+              "l": 1,
+              "s": [
+               58,
+               59
+              ],
+              "t": "Const",
+              "value": 1
+             },
+             {
+              "l": 1,
+              "s": [
+               61,
+               62
+              ],
+              "t": "Const",
+              "value": 2
+             },
+             {
+              "l": 1,
+              "s": [
+               64,
+               65
+              ],
+              "t": "Const",
+              "value": 3
+             },
+             {
+              "l": 1,
+              "s": [
+               67,
+               68
+              ],
+              "t": "Const",
+              "value": 4
+             }
+            ],
+            "l": 1,
+            "s": [
+             54,
+             69
+            ],
+            "t": "List"
+           },
+           "l": null,
+           "op": "in",
+           "t": "Operand"
+          }
+         ],
+         "s": [
+          35,
+          69
+         ],
+         "t": "Compare"
+        },
+        "s": [
+         4,
+         69
+        ],
+        "t": "And"
+       },
+       "right": {
+        "l": 1,
+        "left": {
+         "expr": {
+          "args": [],
+          "dyn_args": null,
+          "dyn_kwargs": null,
+          "kwargs": [],
+          "l": 1,
+          "node": {
            "ctx": "load",
            "l": 1,
            "name": "now",
            "s": [
-            34,
-            37
+            75,
+            78
            ],
            "t": "Name"
           },
           "s": [
-           34,
-           39
+           75,
+           80
           ],
           "t": "Call"
          },
@@ -16961,8 +17373,8 @@
              {
               "l": 1,
               "s": [
-               51,
-               58
+               92,
+               99
               ],
               "t": "Const",
               "value": "06:00"
@@ -16977,14 +17389,14 @@
              "l": 1,
              "name": "today_at",
              "s": [
-              42,
-              50
+              83,
+              91
              ],
              "t": "Name"
             },
             "s": [
-             42,
-             59
+             83,
+             100
             ],
             "t": "Call"
            },
@@ -16994,141 +17406,175 @@
           }
          ],
          "s": [
-          34,
-          59
+          75,
+          100
+         ],
+         "t": "Compare"
+        },
+        "right": {
+         "expr": {
+          "l": 1,
+          "left": {
+           "l": 1,
+           "left": {
+            "args": [],
+            "dyn_args": null,
+            "dyn_kwargs": null,
+            "kwargs": [],
+            "l": 1,
+            "node": {
+             "attr": "weekday",
+             "ctx": "load",
+             "l": 1,
+             "node": {
+              "args": [],
+              "dyn_args": null,
+              "dyn_kwargs": null,
+              "kwargs": [],
+              "l": 1,
+              "node": {
+               "ctx": "load",
+               "l": 1,
+               "name": "now",
+               "s": [
+                106,
+                109
+               ],
+               "t": "Name"
+              },
+              "s": [
+               106,
+               111
+              ],
+              "t": "Call"
+             },
+             "s": [
+              106,
+              119
+             ],
+             "t": "Getattr"
+            },
+            "s": [
+             106,
+             121
+            ],
+            "t": "Call"
+           },
+           "right": {
+            "l": 1,
+            "s": [
+             124,
+             125
+            ],
+            "t": "Const",
+            "value": 1
+           },
+           "s": [
+            106,
+            125
+           ],
+           "t": "Sub"
+          },
+          "right": {
+           "l": 1,
+           "s": [
+            129,
+            130
+           ],
+           "t": "Const",
+           "value": 7
+          },
+          "s": [
+           105,
+           130
+          ],
+          "t": "Mod"
+         },
+         "l": 1,
+         "ops": [
+          {
+           "expr": {
+            "items": [
+             {
+              "l": 1,
+              "s": [
+               135,
+               136
+              ],
+              "t": "Const",
+              "value": 0
+             },
+             {
+              "l": 1,
+              "s": [
+               138,
+               139
+              ],
+              "t": "Const",
+              "value": 1
+             },
+             {
+              "l": 1,
+              "s": [
+               141,
+               142
+              ],
+              "t": "Const",
+              "value": 2
+             },
+             {
+              "l": 1,
+              "s": [
+               144,
+               145
+              ],
+              "t": "Const",
+              "value": 3
+             },
+             {
+              "l": 1,
+              "s": [
+               147,
+               148
+              ],
+              "t": "Const",
+              "value": 4
+             }
+            ],
+            "l": 1,
+            "s": [
+             134,
+             149
+            ],
+            "t": "List"
+           },
+           "l": null,
+           "op": "in",
+           "t": "Operand"
+          }
+         ],
+         "s": [
+          105,
+          149
          ],
          "t": "Compare"
         },
         "s": [
-         4,
-         59
+         75,
+         149
         ],
-        "t": "Or"
-       },
-       "right": {
-        "expr": {
-         "args": [],
-         "dyn_args": null,
-         "dyn_kwargs": null,
-         "kwargs": [],
-         "l": 1,
-         "node": {
-          "attr": "weekday",
-          "ctx": "load",
-          "l": 1,
-          "node": {
-           "args": [],
-           "dyn_args": null,
-           "dyn_kwargs": null,
-           "kwargs": [],
-           "l": 1,
-           "node": {
-            "ctx": "load",
-            "l": 1,
-            "name": "now",
-            "s": [
-             65,
-             68
-            ],
-            "t": "Name"
-           },
-           "s": [
-            65,
-            70
-           ],
-           "t": "Call"
-          },
-          "s": [
-           65,
-           78
-          ],
-          "t": "Getattr"
-         },
-         "s": [
-          65,
-          80
-         ],
-         "t": "Call"
-        },
-        "l": 1,
-        "ops": [
-         {
-          "expr": {
-           "items": [
-            {
-             "l": 1,
-             "s": [
-              85,
-              86
-             ],
-             "t": "Const",
-             "value": 0
-            },
-            {
-             "l": 1,
-             "s": [
-              88,
-              89
-             ],
-             "t": "Const",
-             "value": 1
-            },
-            {
-             "l": 1,
-             "s": [
-              91,
-              92
-             ],
-             "t": "Const",
-             "value": 2
-            },
-            {
-             "l": 1,
-             "s": [
-              94,
-              95
-             ],
-             "t": "Const",
-             "value": 3
-            },
-            {
-             "l": 1,
-             "s": [
-              97,
-              98
-             ],
-             "t": "Const",
-             "value": 4
-            }
-           ],
-           "l": 1,
-           "s": [
-            84,
-            99
-           ],
-           "t": "List"
-          },
-          "l": null,
-          "op": "in",
-          "t": "Operand"
-         }
-        ],
-        "s": [
-         65,
-         99
-        ],
-        "t": "Compare"
+        "t": "And"
        },
        "s": [
         3,
-        99
+        150
        ],
-       "t": "And"
+       "t": "Or"
       }
      ],
      "s": [
       3,
-      99
+      150
      ],
      "t": "Output"
     }
@@ -17136,7 +17582,7 @@
    "l": 1,
    "s": [
     0,
-    102
+    153
    ],
    "t": "Template"
   }

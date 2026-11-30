@@ -14,7 +14,7 @@ import { TPL_CATALOG } from './catalog.js';
 
 const ENTITY_RE = /^[a-z_]+\.[a-z0-9_]+$/;
 const GENERATORS = new Set(['select', 'reject', 'selectattr', 'rejectattr', 'map']);
-const ROUNDISH = new Set(['round', 'int', 'float', 'abs']);
+const ROUNDISH = new Set(['round']);
 const ARITH = new Set(['Add', 'Sub', 'Mul', 'Div', 'FloorDiv', 'Mod', 'Pow']);
 const ORDER_OPS = new Set(['gt', 'gteq', 'lt', 'lteq']);
 const MUTATORS = new Set(['update', 'append', 'extend', 'pop', 'insert', 'remove', 'clear', 'setdefault']);
@@ -103,8 +103,9 @@ export function tplTraps(parsed, opts) {
     if (n.t === 'Filter' && (n.name === 'float' || n.name === 'int') && !(n.args || []).length && !(n.kwargs || []).some((k) => k.key === 'default') && readsAny(n.node) && n.s) {
       const own = src.slice(n.node.s ? n.node.s[1] : n.s[0], n.s[1]);
       const paren = own.lastIndexOf('(');
+      const hasKw = (n.kwargs || []).length > 0;
       const edits = paren >= 0 && own.trimEnd().endsWith(')')
-        ? [{ from: (n.node.s ? n.node.s[1] : n.s[0]) + paren + 1, to: (n.node.s ? n.node.s[1] : n.s[0]) + paren + 1, text: '0' }]
+        ? [{ from: (n.node.s ? n.node.s[1] : n.s[0]) + paren + 1, to: (n.node.s ? n.node.s[1] : n.s[0]) + paren + 1, text: hasKw ? '0, ' : '0' }]
         : [{ from: n.s[1], to: n.s[1], text: '(0)' }];
       add({ id: 'no_default', sev: 'warn', span: n.s, text: T('tpl_trap_no_default', { f: n.name }), fix: { label: T('tpl_fix_no_default', { f: n.name }), edits } });
     }

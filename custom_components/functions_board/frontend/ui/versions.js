@@ -295,9 +295,12 @@ export const versionsPart = {
     async _verDiff(label, snap) {
       const cur = new Set(this._verMembers(label)), ver = new Set(snap.members), changed = new Set(), only = new Set(), lists = new Map();
       for (const k of ver) {
-        if (!cur.has(k)) { only.add(k); continue; }
+        const inCur = cur.has(k);
+        if (!inCur) only.add(k);
         const it = snap.items[k];
         if (!it || !it.cfg) continue;
+        // an item removed from the function may still exist in HA with edits: compare it so restore writes back its saved config
+        if (!inCur && !(this._hass.states[k] || this._entMap.has(k))) continue;
         let now = null;
         if (it.dom === 'automation' || it.dom === 'script') { const r = await this._ws({ type: it.dom + '/config', entity_id: k }, { optional: 'an automation or script without an id has no stored config', fallback: null }); now = r && r.config; }
         else if (VER_HELPERS.has(it.dom)) {
@@ -467,7 +470,7 @@ export const versionsPart = {
       if (backup) {
         try {
           const now = await this._verSnapshot(label);
-          back = await this._ws({ type: 'functions_board/version_save', label, name: T('ver_before_name', { name: v.name }), desc: '', snapshot: now, print: verPrint(now), client: this._client() });
+          back = await this._ws({ type: 'functions_board/version_save', label, name: T('ver_before_name', { name: v.name }), desc: '', snapshot: now, print: verPrint(now), auto: true, client: this._client() });
         } catch (e) { val.textContent = T('ver_not_saved', { e: (e && (e.message || e.code)) || e }); btn.disabled = false; return; }
       }
       const exists = (k) => !!(this._hass.states[k] || this._entMap.has(k));

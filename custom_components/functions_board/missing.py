@@ -11,9 +11,10 @@ away once nothing is missing.
 from __future__ import annotations
 
 from collections.abc import Callable
+import time
 from typing import Any
 
-from homeassistant.const import EVENT_HOMEASSISTANT_STARTED, EVENT_STATE_CHANGED, STATE_OFF
+from homeassistant.const import EVENT_CALL_SERVICE, EVENT_HOMEASSISTANT_STARTED, EVENT_STATE_CHANGED, STATE_OFF
 from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
 from homeassistant.helpers import (
     area_registry as ar,
@@ -31,6 +32,7 @@ from .const import DOMAIN, SIGNAL_UPDATED
 ISSUE_PREFIX = "missing_refs_"
 DELAY = 10.0  # seconds: changes come in bursts (a reload, an integration starting); look once they settle
 MAX_LINES = 20
+DISMISS_TTL_MS = 86_400_000  # 24 h: matches DISMISS_TTL in frontend/lib/wiring.js
 
 # what a change has to be to matter here
 _REGISTRY_EVENTS = (
@@ -40,7 +42,6 @@ _REGISTRY_EVENTS = (
     fr.EVENT_FLOOR_REGISTRY_UPDATED,
     lr.EVENT_LABEL_REGISTRY_UPDATED,
     "automation_reloaded",
-    "script_reloaded",
 )
 
 
@@ -94,10 +95,16 @@ def missing_by_function(
         "floor": lambda x: floors.async_get_floor(x) is not None,
         "label": lambda x: labels.async_get_label(x) is not None,
     }
+    now_ms = time.time() * 1000
     out: dict[str, list[tuple[str, str, str]]] = {}
     for label in functions:
         lay = (layouts or {}).get(label)
-        dismissed = {d.get("k") for d in (lay.get("dismissed") or []) if isinstance(d, dict)} if isinstance(lay, dict) else set()
+        dismissed = {
+            d.get("k")
+            for d in (lay.get("dismissed") or [])
+            if isinstance(d, dict)
+            and (d.get("ever") or not isinstance(d.get("gone"), (int, float)) or (now_ms - d["gone"]) < DISMISS_TTL_MS)
+        } if isinstance(lay, dict) else set()
         rows = []
         for entry in sorted(er.async_entries_for_label(ents, label), key=lambda e: e.entity_id):
             if entry.domain not in ("automation", "script"):
@@ -132,6 +139,7 @@ class MissingRefs:
         self.hass = hass
         self._data = data
         self._unsubs: list[CALLBACK_TYPE] = []
+        self._start_unsub: CALLBACK_TYPE | None = None
         self._later: CALLBACK_TYPE | None = None
 
     @callback
@@ -139,24 +147,38 @@ class MissingRefs:
         hass = self.hass
         for ev in _REGISTRY_EVENTS:
             self._unsubs.append(hass.bus.async_listen(ev, self._soon))
+        self._unsubs.append(hass.bus.async_listen(EVENT_CALL_SERVICE, self._soon, event_filter=self._service_matters))
         self._unsubs.append(hass.bus.async_listen(EVENT_STATE_CHANGED, self._soon, event_filter=self._state_matters))
         self._unsubs.append(async_dispatcher_connect(hass, SIGNAL_UPDATED, self._board_changed))
         if hass.is_running:
             self._soon()
         else:
-            self._unsubs.append(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, self._soon))
+            @callback
+            def _on_started(_ev: Event) -> None:
+                self._start_unsub = None
+                self._soon()
+
+            self._start_unsub = hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, _on_started)
 
     @callback
     def stop(self) -> None:
         for u in self._unsubs:
             u()
         self._unsubs.clear()
+        if self._start_unsub:
+            self._start_unsub()
+            self._start_unsub = None
         if self._later:
             self._later()
             self._later = None
         for domain, issue_id in list(ir.async_get(self.hass).issues):
             if domain == DOMAIN and issue_id.startswith(ISSUE_PREFIX):
                 ir.async_delete_issue(self.hass, DOMAIN, issue_id)
+
+    @staticmethod
+    @callback
+    def _service_matters(data: Any) -> bool:
+        return data.get("domain") == "script" and data.get("service") == "reload"
 
     @staticmethod
     @callback

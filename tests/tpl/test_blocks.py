@@ -162,3 +162,19 @@ async def test_a_time_moved_by_an_offset_and_given_as_a_timestamp_a_time_of_day_
     assert clock in {want.strftime("%H:%M"), (want - timedelta(seconds=5)).strftime("%H:%M"), (want + timedelta(seconds=5)).strftime("%H:%M")}, (clock, want)
     assert 149 <= _render(hass, compiled["sun_count"]["state"], True) <= 150
     assert 46.9 <= _render(hass, compiled["until_before"]["state"], True) <= 47.0
+
+    # 0.18.3: once sunset passes, next_setting jumps ~24 h ahead; +16 h targets yesterday's sunset + 16 h (12 h from now)
+    hass.states.async_set("sun.sun", "below_horizon", {
+        "next_rising": (now + timedelta(hours=8)).isoformat(),
+        "next_setting": (now + timedelta(hours=20)).isoformat(),
+    })
+    await hass.async_block_till_done()
+    near(at("sun_after_16h"), now + timedelta(hours=12), "sun_after_16h_prev")
+
+    # ... and holds that target through its 1-minute firing window before rolling to tomorrow's
+    hass.states.async_set("sun.sun", "above_horizon", {
+        "next_rising": (now + timedelta(hours=20)).isoformat(),
+        "next_setting": (now + timedelta(hours=8) - timedelta(seconds=30)).isoformat(),
+    })
+    await hass.async_block_till_done()
+    near(at("sun_after_16h"), now - timedelta(seconds=30), "sun_after_16h_grace")

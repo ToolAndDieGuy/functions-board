@@ -338,16 +338,6 @@ export function tplExplain(parsed, opts) {
     return args ? `${w} ${args}` : w;
   }
   const testPhrase = (n, cx) => T('tpl_test', { what: inline(n.node, cx), test: testWords(n, cx) });
-  const condStep = (n, c, depth) => {
-    // the test of an if, as a clause, with its parts' own steps
-    const st = makeStep(n, c, depth);
-    if (st.kind !== 'chain' && isClause(n)) {
-      const sub = [];
-      st.text = phrase(n, Object.assign({}, c, { sub, depth }), true);
-      st.children = sub;
-    }
-    return st;
-  };
 
   // a filter in words, given what it's applied to: the common ones in their own words, the rest from the catalogue
   function filterWords(f, cx) {
@@ -402,23 +392,32 @@ export function tplExplain(parsed, opts) {
   }
 
   // a | f | g, from the inside out: what it starts with, then each filter, each with its own value
-  function filterChain(n, cx) {
+  function unwindFilter(n) {
     const chain = [];
     let x = n;
     while (x && x.t === 'Filter' && x.node) { chain.unshift(x); x = x.node; }
-    const out = [{ node: x, text: phrase(x, cx), code: text(x), own: x }];
+    const out = [{ node: x, own: x, code: text(x), isFilter: false }];
     let prevEnd = x && x.s ? x.s[1] : null;
     chain.forEach((f) => {
-      const code = f.s && prevEnd !== null ? src.slice(prevEnd, f.s[1]).trim() : '| ' + f.name;
-      out.push({ node: f, text: filterWords(f, cx), code, own: f });
+      const raw = f.s && prevEnd !== null ? src.slice(prevEnd, f.s[1]).trim() : '| ' + f.name;
+      const pipe = raw.indexOf('|');
+      const code = pipe >= 0 ? raw.slice(pipe) : raw;
+      out.push({ node: f, own: f, code, isFilter: true });
       prevEnd = f.s ? f.s[1] : prevEnd;
     });
     return out;
+  }
+  function filterChain(n, cx) {
+    return unwindFilter(n).map((it) => Object.assign(it, { text: it.isFilter ? filterWords(it.own, cx) : phrase(it.own, cx) }));
   }
 
   // ---- steps
   function probeable(n, cx) {
     if (!n || !n.s || cx.local) return { probe: false, run: false };
+    if (cx.branchVars && cx.branchVars.size) {
+      const used = free(n, null);
+      for (const name of cx.branchVars) if (used.has(name)) return { probe: false, run: false };
+    }
     const names = free(n, cx.locals);
     let run = false, unknown = false;
     names.forEach((name) => {
@@ -429,27 +428,35 @@ export function tplExplain(parsed, opts) {
     return { probe: !run && !unknown, run };
   }
 
-  function makeStep(n, cx, depth) {
-    const st = { id: 's' + (++count), mark: count, kind: 'expr', depth, text: '', code: text(n), span: n.s || null, anchor: cx.anchor, guard: cx.guard || null, children: [] };
+  function fillExpr(st, n, cx, asClause) {
     const p = probeable(n, cx);
     st.probe = p.probe;
     st.run = p.run;
     if (n.t === 'Filter') {
       st.kind = 'chain';
-      const chain = filterChain(n, cx);
-      st.text = P('tpl_chain', chain.length - 1);
-      chain.forEach((c, i) => {
+      const items = unwindFilter(n);
+      st.text = P('tpl_chain', items.length - 1);
+      items.forEach((c, i) => {
         const q = probeable(c.node, cx);
-        const sub = Object.assign(makeLeaf(c.node, cx, depth + 1), {
-          kind: i ? 'then' : 'start', what: c.text, text: i ? T('tpl_then', { what: c.text }) : T('tpl_start', { what: c.text }), code: c.code, probe: q.probe, run: q.run,
+        const sub = Object.assign(makeLeaf(c.node, cx, st.depth + 1), {
+          kind: i ? 'then' : 'start', code: c.code, probe: q.probe, run: q.run,
         });
+        const childCx = Object.assign({}, cx, { sub: sub.children, depth: st.depth + 1 });
+        const what = c.isFilter ? filterWords(c.own, childCx) : phrase(c.own, childCx);
+        sub.what = what;
+        sub.text = i ? T('tpl_then', { what }) : T('tpl_start', { what });
         st.children.push(sub);
       });
-      return st;
+      return { chain: true, text: st.text };
     }
     const sub = [];
-    st.text = phrase(n, Object.assign({}, cx, { sub, depth }));
+    st.text = phrase(n, Object.assign({}, cx, { sub, depth: st.depth }), asClause);
     st.children = sub;
+    return { chain: false, text: st.text };
+  }
+  function makeStep(n, cx, depth, asClause) {
+    const st = { id: 's' + (++count), mark: count, kind: 'expr', depth, text: '', code: text(n), span: n.s || null, anchor: cx.anchor, guard: cx.guard || null, children: [] };
+    fillExpr(st, n, cx, asClause);
     return st;
   }
   // a step of its own for a part, without looking into it again (its insides are said in its text)
@@ -484,38 +491,56 @@ export function tplExplain(parsed, opts) {
         const name = n.target && n.target.t === 'Name' ? n.target.name : text(n.target);
         st.text = T('tpl_set', { name, what: st.kind === 'chain' ? T('tpl_this_value') : st.text });
         st.kind = st.kind === 'chain' ? 'chain' : 'set';
-        if (!cx.local && n.target && n.target.t === 'Name') known.set(n.target.name, !probeable(n.node, c).run);
-        else if (n.target && n.target.t === 'Name') cx.locals.add(n.target.name);
+        if (!cx.local && !cx.inBranch && n.target && n.target.t === 'Name') known.set(n.target.name, !probeable(n.node, c).run);
+        else if (n.target && n.target.t === 'Name') { cx.locals.add(n.target.name); if (cx.branchVars) cx.branchVars.add(n.target.name); }
         return [st];
       }
       case 'If': {
         const c = Object.assign({}, cx, { anchor: at(n) });
-        const head = condStep(n.test, c, depth);
-        const st = { id: 's' + (++count), mark: count, kind: 'if', depth, text: T('tpl_if', { what: head.kind === 'chain' ? T('tpl_this_value') : head.text }), code: text(n.test), span: n.test && n.test.s, anchor: c.anchor, probe: head.probe, run: head.run, children: head.kind === 'chain' ? head.children : head.children };
-        const inner = Object.assign({}, cx, { top: false, anchor: c.anchor });
-        const body = (n.body || []).flatMap((x) => stmt(x, inner, depth + 1));
-        st.children = st.children.concat(body);
+        const andG = (base, g) => (base ? `(${base}) and (${g})` : g);
+        const st = { id: 's' + (++count), mark: count, kind: 'if', depth, text: '', code: text(n.test), span: n.test && n.test.s, anchor: c.anchor, guard: cx.guard || null, probe: false, run: false, children: [] };
+        const head = fillExpr(st, n.test, c, isClause(n.test));
+        st.kind = 'if';
+        st.text = T('tpl_if', { what: head.chain ? T('tpl_this_value') : head.text });
+        const t0 = text(n.test);
+        const bodyG = t0 ? andG(cx.guard, `(${t0})`) : cx.guard;
+        let neg = t0 ? andG(cx.guard, `not (${t0})`) : cx.guard;
+        const bodyInner = Object.assign({}, cx, { top: false, anchor: c.anchor, guard: bodyG, locals: new Set(cx.locals), branchVars: new Set(cx.branchVars || []), inBranch: true });
+        st.children = st.children.concat((n.body || []).flatMap((x) => stmt(x, bodyInner, depth + 1)));
         const out = [st];
         (n.elif_ || []).forEach((e) => {
-          const h = condStep(e.test, c, depth);
-          out.push({ id: 's' + (++count), mark: count, kind: 'elif', depth, text: T('tpl_elif', { what: h.kind === 'chain' ? T('tpl_this_value') : h.text }), code: text(e.test), span: e.test && e.test.s, anchor: c.anchor, probe: h.probe, run: h.run,
-            children: h.children.concat((e.body || []).flatMap((x) => stmt(x, inner, depth + 1))) });
+          const ec = Object.assign({}, c, { guard: neg || null });
+          const es = { id: 's' + (++count), mark: count, kind: 'elif', depth, text: '', code: text(e.test), span: e.test && e.test.s, anchor: c.anchor, guard: neg || null, probe: false, run: false, children: [] };
+          const eh = fillExpr(es, e.test, ec, isClause(e.test));
+          es.kind = 'elif';
+          es.text = T('tpl_elif', { what: eh.chain ? T('tpl_this_value') : eh.text });
+          const te = text(e.test);
+          const eg = te ? andG(neg, `(${te})`) : neg;
+          if (te) neg = andG(neg, `not (${te})`);
+          const eInner = Object.assign({}, cx, { top: false, anchor: c.anchor, guard: eg, locals: new Set(cx.locals), branchVars: new Set(cx.branchVars || []), inBranch: true });
+          es.children = es.children.concat((e.body || []).flatMap((x) => stmt(x, eInner, depth + 1)));
+          out.push(es);
         });
-        if ((n.else_ || []).length) out.push({ id: 's' + (++count), mark: count, kind: 'else', depth, text: T('tpl_else'), code: '', span: null, children: n.else_.flatMap((x) => stmt(x, inner, depth + 1)) });
+        if ((n.else_ || []).length) {
+          const elInner = Object.assign({}, cx, { top: false, anchor: c.anchor, guard: neg, locals: new Set(cx.locals), branchVars: new Set(cx.branchVars || []), inBranch: true });
+          out.push({ id: 's' + (++count), mark: count, kind: 'else', depth, text: T('tpl_else'), code: '', span: null, children: n.else_.flatMap((x) => stmt(x, elInner, depth + 1)) });
+        }
         return out;
       }
       case 'For': {
         const c = Object.assign({}, cx, { anchor: at(n) });
-        const head = makeStep(n.iter, c, depth);
         const names = n.target && n.target.t === 'Name' ? [n.target.name] : (n.target && n.target.items || []).filter((x) => x.t === 'Name').map((x) => x.name);
         const locals = new Set([...cx.locals, ...names, 'loop']);
         const inner = Object.assign({}, cx, { top: false, local: true, locals, anchor: c.anchor });
-        const what = head.kind === 'chain' ? T('tpl_this_value') : head.text;
+        const st = { id: 's' + (++count), mark: count, kind: 'for', depth, text: '', code: text(n.iter), span: n.iter && n.iter.s, anchor: c.anchor, guard: cx.guard || null, probe: false, run: false, children: [] };
+        const head = fillExpr(st, n.iter, c, false);
+        st.kind = 'for';
+        const what = head.chain ? T('tpl_this_value') : head.text;
         const test = n.test ? phrase(n.test, Object.assign({}, inner, { sub: null }), true) : null;
-        const st = { id: 's' + (++count), mark: count, kind: 'for', depth, text: test ? T('tpl_for_if', { name: names.join(', '), what, test }) : T('tpl_for', { name: names.join(', '), what }), code: text(n.iter), span: n.iter && n.iter.s, anchor: c.anchor, probe: head.probe, run: head.run, children: head.children };
+        st.text = test ? T('tpl_for_if', { name: names.join(', '), what, test }) : T('tpl_for', { name: names.join(', '), what });
         st.children = st.children.concat((n.body || []).flatMap((x) => stmt(x, inner, depth + 1)));
         const out = [st];
-        if ((n.else_ || []).length) out.push({ id: 's' + (++count), mark: count, kind: 'else', depth, text: T('tpl_for_else'), code: '', span: null, children: n.else_.flatMap((x) => stmt(x, Object.assign({}, cx, { top: false }), depth + 1)) });
+        if ((n.else_ || []).length) out.push({ id: 's' + (++count), mark: count, kind: 'else', depth, text: T('tpl_for_else'), code: '', span: null, children: n.else_.flatMap((x) => stmt(x, Object.assign({}, cx, { top: false, anchor: c.anchor }), depth + 1)) });
         return out;
       }
       case 'ExprStmt': {

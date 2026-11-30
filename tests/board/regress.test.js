@@ -2440,7 +2440,7 @@ test('0.17.0 Recipes gallery: Template Studio\'s goals and the automation recipe
   const totalCards = await fbq(page, '.modal .rcpcard').count();
   await fbq(page, '.modal [data-act="rcp-cat"][data-cat="template"]').click();
   const tplCards = await fbq(page, '.modal .rcpcard').count();
-  check('0.17.0 Recipes gallery: the studio\'s 12 goals, the notification builder and 2 automations', totalCards === 15 && tplCards === 12, { totalCards, tplCards });
+  check('0.17.0 Recipes gallery: the studio\'s 14 goals, the notification builder and 2 automations', totalCards === 17 && tplCards === 14, { totalCards, tplCards });
   // a goal card opens the studio on that goal
   await fbq(page, '.modal .rcpcard[data-kind="yesno"]').click();
   await fbq(page, '.modal .twdlg').waitFor({ timeout: 8000 });
@@ -2929,5 +2929,160 @@ test('0.18.2 Template Studio closed (as a save closes it) while its preview\'s f
   await until(() => (fake.tplFlowsMade && !Object.keys(fake._tplFlows || {}).length) || null, 15000);
   check('0.18.2 a preview flow still being started when the studio closes is given up once Home Assistant makes it (none left open)',
     !!asking && fake.tplFlowsMade === 1 && Object.keys(fake._tplFlows || {}).length === 0, [fake.tplFlowsMade, Object.keys(fake._tplFlows || {})]);
+  await ctx.close();
+});
+
+test('0.18.3 phone Pause confirm stays visible; saved version allows Layout (Arrows) and HA menu', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openFn(page, /garage/i);
+  await fbq(page, '.tools [data-act="pause"]').waitFor({ timeout: 8000 });
+  await fbq(page, '.tools [data-act="pause"]').click();
+  const confirmVis = await el(page, (b) => {
+    const btn = b._$.tools.querySelector('[data-act="pause"]');
+    const sp = btn && btn.querySelector('span');
+    return { confirm: !!(btn && btn.dataset.confirm), text: sp ? sp.textContent : '', disp: sp ? getComputedStyle(sp).display : '' };
+  });
+  check('0.18.3 Pause confirmation text stays visible at phone width (not hidden by .sec span rule)',
+    confirmVis.confirm && confirmVis.text.length > 0 && confirmVis.disp !== 'none', confirmVis);
+
+  // Save a version, open it, and verify Layout (Arrows) + phone HA menu work without the read-only toast
+  await el(page, (b) => b._openVersions());
+  await fbq(page, '.drawer [data-act="ver-new"]').first().click();
+  await fbq(page, '.modal input[name="vname"]').fill('Phone v1');
+  await fbq(page, '.modal [data-act="ver-save"]').click();
+  await fbq(page, '.drawer [data-act="ver-open"]').first().waitFor({ timeout: 8000 });
+  await fbq(page, '.drawer [data-act="ver-open"]').first().click();
+  await fbq(page, '.vtabs .vban').waitFor({ timeout: 8000 });
+  await fbq(page, '.tools [data-act="layout-menu"]').click();
+  await fbq(page, '.menu [data-act="hl"]').waitFor({ timeout: 2000 }).catch(() => {});
+  const layItems = await el(page, (b) => b._menuEl ? [...b._menuEl.querySelectorAll('[data-act]')].map((x) => x.dataset.act) : []);
+  check('0.18.3 saved version allows Layout menu (showing Arrows only, read-only)', JSON.stringify(layItems) === JSON.stringify(['hl']), layItems);
+  if (layItems.includes('hl')) {
+    await fbq(page, '.menu [data-act="hl"]').click();
+    await fbq(page, '.menu [data-act^="hl-"]').first().waitFor({ timeout: 5000 });
+  }
+  const hamFired = await el(page, (b) => {
+    let seen = false;
+    b.addEventListener('hass-toggle-menu', () => { seen = true; }, { once: true });
+    b.shadowRoot.querySelector('[data-act="hamenu"]').click();
+    return seen;
+  });
+  check('0.18.3 saved version allows phone HA hamburger menu (hamenu)', hamFired);
+  check('0.18.3 phone & version actions: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+test('0.18.3 quiet automation dismissals show under Dismissed, restore cleanly, and do not expire on reopen', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  const garage = await openFn(page, /garage/i);
+  const key = await el(page, (b) => [...b._model.nodes.keys()].find((k) => k.startsWith('automation.')));
+  await fake.age(key, 120);
+  await fake.setState(key, 'on', { last_triggered: null });
+  await el(page, (b, l) => b._open(l, true), garage);
+  await fbq(page, '.pqchip').waitFor({ timeout: 8000 });
+  await fbq(page, '.pqchip').click();
+  await fbq(page, `.drawer .pquiet [data-act="pdis"][data-k="q|${key}"]`).click();
+  // Reopen the function and confirm board-core _buildModel did not stamp `gone` onto q| dismissal
+  await el(page, (b, l) => b._open(l, true), garage);
+  const disEntry = await el(page, (b, [l, k]) => (b._data.layouts[l].dismissed || []).find((d) => d.k === 'q|' + k), [garage, key]);
+  check('0.18.3 quiet dismissal is not stamped gone on reopen', !!disEntry && !disEntry.gone, disEntry);
+  // Dismissed chip shows it and opens it under Dismissed with Bring back
+  await fbq(page, '.pdchip').waitFor({ timeout: 5000 });
+  await fbq(page, '.pdchip').click();
+  await fbq(page, `.drawer .pquiet [data-act="pdis-back"][data-k="q|${key}"]`).waitFor({ timeout: 5000 });
+  await fbq(page, `.drawer .pquiet [data-act="pdis-back"][data-k="q|${key}"]`).click();
+  await fbq(page, '.pqchip').waitFor({ timeout: 5000 });
+  check('0.18.3 quiet dismissal restored via Dismissed view', await fbq(page, '.pqchip').isVisible());
+  check('0.18.3 quiet dismissals: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+test('0.18.3 version restore writes back removed-and-edited automation and marks pre-restore backup auto: true', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await setMode(page, 'full');
+  const garage = await openFn(page, /garage/i);
+  const autoKey = await el(page, (b) => [...b._model.nodes.keys()].find((k) => k.startsWith('automation.')));
+  await el(page, (b) => b._openVersions());
+  await fbq(page, '.drawer [data-act="ver-new"]').first().click();
+  await fbq(page, '.modal input[name="vname"]').fill('Before removal');
+  await fbq(page, '.modal [data-act="ver-save"]').click();
+  await fbq(page, '.drawer [data-act="ver-open"]').first().waitFor({ timeout: 8000 });
+
+  // Remove the automation from the function AND edit its live config in HA
+  const origCfg = JSON.parse(JSON.stringify(fake.autoByEntity[autoKey]));
+  const edited = JSON.parse(JSON.stringify(origCfg));
+  edited.mode = origCfg.mode === 'restart' ? 'single' : 'restart';
+  fake.autoByEntity[autoKey] = edited;
+  const ent = fake.entities.get(autoKey);
+  ent.labels = (ent.labels || []).filter((l) => l !== garage);
+  await el(page, (b) => { b._store.changed('reg'); b._store.changed('cfg:'); });
+  await el(page, (b, l) => b._open(l, true), garage);
+
+  await el(page, (b) => b._openVersions());
+  await fbq(page, '.drawer [data-act="ver-restore"]').first().click();
+  await fbq(page, '.modal [data-act="ver-restore-go"]').waitFor({ timeout: 8000 });
+  const plan = await el(page, (b) => b._verPending && b._verPending.plan);
+  check('0.18.3 removed-and-edited automation lands in plan.write (and plan.rejoin), not plan.same',
+    plan && plan.write.includes(autoKey) && plan.rejoin.includes(autoKey) && !plan.same.includes(autoKey), plan);
+  fake.calls.length = 0;
+  await fbq(page, '.modal [data-act="ver-restore-go"]').click();
+  await until(() => el(page, (b) => b._$.modal.hidden || null), 10000);
+  const saveCall = fake.calls.find((c) => c.kind === 'ws' && c.type === 'functions_board/version_save');
+  check('0.18.3 pre-restore backup sends auto: true', !!saveCall && saveCall.msg.auto === true, saveCall && saveCall.msg);
+  const putCall = fake.calls.find((c) => c.kind === 'api' && c.method === 'POST' && /config\/automation\/config\//.test(c.path));
+  check('0.18.3 removed-and-edited automation config is written back to v1 mode', !!putCall && putCall.body && putCall.body.mode === origCfg.mode, putCall);
+  check('0.18.3 version restore: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+test('0.18.3 Template Studio edge cases: next_midnight, goal reset of dc, remember clears preview, window from==to, closed Explain stays closed', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await setMode(page, 'full');
+  await openFn(page, /garage/i);
+
+  // 1. Reopening sun helper with next_midnight does not crash; >= 24h sun offset shows inline alert
+  await el(page, (b) => b._twOpen({ spec: { src: { by: 'sun' }, combine: 'sun', event: 'next_midnight', offset: -600 } }));
+  await fbq(page, '.modal .twdlg').waitFor({ timeout: 5000 });
+  check('0.18.3 next_midnight renders without crashing', /Solar midnight/i.test(await fbq(page, '.twdlg').innerText()));
+  await fbq(page, '.modal .twdlg input[name="tw_off"]').fill('24:00:00');
+  await fbq(page, '.modal .twdlg input[name="tw_off"]').blur();
+  const sunOverMsg = await fbq(page, '.modal .twdlg .txbadv[role="alert"]').innerText();
+  check('0.18.3 sun offset >= 24 h shows inline alert explaining the 24-hour cap', /under 24 hours/i.test(sunOverMsg), sunOverMsg);
+
+  // 2. Switching goal resets incompatible device_class (tw.dc)
+  await el(page, (b) => { b._twGoal('yesno'); b._tsw.dc = 'door'; b._twGoal('number'); });
+  check('0.18.3 changing goal resets tw.dc so binary device_class does not leak to sensor', (await el(page, (b) => b._tsw.dc)) === '');
+
+  // 3. Switching to remember clears stale preview from previous goal
+  await el(page, (b) => { b._tsw.preview = { state: '3', attributes: {} }; b._twGoal('remember'); b._twEnt('cover.garage_door', true); });
+  await until(() => el(page, (b) => (b._tsw && b._tsw.preview === null) || null), 5000);
+  check('0.18.3 switching to YAML-only remember clears stale live preview', (await el(page, (b) => b._tsw.preview)) === null);
+
+  // 4. Window with from === to disables Save and shows validation alert
+  await el(page, (b) => { b._twGoal('window'); b._twSet((s) => { s.from = '22:00'; s.to = '22:00'; }); });
+  check('0.18.3 window from === to disables Save and shows error',
+    (await fbq(page, '.twdlg [data-act="tw-save"]').isDisabled()) && /must be different/i.test(await fbq(page, '.twdlg').innerText()));
+  await fbq(page, '.modal [data-act="modal-cancel"]').click();
+
+  // 5. Closing Explain modal while _twRead is in flight does NOT reopen the modal
+  const res = await el(page, async (b) => {
+    let release;
+    const orig = b._twRead;
+    b._twRead = () => new Promise((r) => { release = () => r({ src: { by: 'sun' }, combine: 'sun' }); });
+    const k = 'sensor.test_tpl';
+    b._model.nodes.set(k, { key: k, name: 'Test Tpl', domain: 'sensor' });
+    const origWs = b._ws;
+    b._ws = async (msg, opt) => (msg.type === 'functions_board/sources' ? { sources: { [k]: { templates: { state: "{{ states('sensor.kitchen_temp') | float(0) | round(1) }}" } } } } : origWs.call(b, msg, opt));
+    const p = b._txFromBox(k);
+    await new Promise((r) => setTimeout(r, 20));
+    b._closeModal();
+    release();
+    await p;
+    b._twRead = orig; b._ws = origWs;
+    return { hidden: b._$.modal.hidden, tx: b._tx };
+  });
+  check('0.18.3 closing Explain while _twRead is in flight keeps modal closed', res.hidden === true && res.tx === null, res);
+  check('0.18.3 Template Studio edge cases: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });

@@ -61,9 +61,16 @@ export const explainPart = {
       this._txOpen({ key, name: n.name, sources });
       // written as the studio writes it: it can be edited there, in the person's terms
       if (state && this._full() && (await this._twRead(state, avail || ''))) {
-        if (this._tx && this._tx.key === key) { this._tx.studio = true; this._txShow(); }
+        if (this._tx && this._tx.key === key && this._$.modal.querySelector('.txdlg')) {
+          this._tx.studio = true;
+          const btns = this._$.modal.querySelector('.txdlg .btns');
+          if (btns && !btns.querySelector('[data-act="tx-studio"]')) {
+            btns.insertAdjacentHTML('afterbegin', `<button data-act="tx-studio"><ha-icon icon="mdi:code-braces-box"></ha-icon>${T('tw_open_studio')}</button>`);
+          }
+        }
       }
     },
+    _txClosed() { this._tx = null; this._clock.cancel('tx-run'); },
 
     _txShow() {
       const tx = this._tx, m = this._$.modal;

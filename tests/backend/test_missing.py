@@ -99,6 +99,23 @@ async def test_missing_refs_repair(hass: HomeAssistant) -> None:
     hass.data[DATA_KEY].notify(hass, {"what": "functions"})
     await _settle(hass)
     assert _issue(hass, label) is not None
+
+    # 0.18.3: an expired dismissal (gone > 24h ago, not ignored for good) no longer suppresses the Repair
+    hass.data[DATA_KEY].data["layouts"] = {label: {"dismissed": [{"k": "d_missing|device:no_such_device", "at": 1, "gone": 2}]}}
+    hass.data[DATA_KEY].notify(hass, {"what": "layout", "label": label})
+    await _settle(hass)
+    assert "device `no_such_device`" in _issue(hass, label).translation_placeholders["items"]
+
+    # 0.18.3: script.reload service call triggers a re-check (HA doesn't fire a script_reloaded event)
+    hass.data[DATA_KEY].data["layouts"] = {label: {"dismissed": [{"k": "d_missing|device:no_such_device", "ever": True}, {"k": "t_missing|area:no_such_area", "ever": True}]}}
+    hass.bus.async_fire("call_service", {"domain": "script", "service": "reload", "service_data": {}})
+    await _settle(hass)
+    assert _issue(hass, label) is None
+
+    hass.data[DATA_KEY].data["layouts"] = {}
+    hass.data[DATA_KEY].notify(hass, {"what": "layout", "label": label})
+    await _settle(hass)
+    assert _issue(hass, label) is not None
     assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
     assert _issue(hass, label) is None

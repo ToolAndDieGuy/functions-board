@@ -14,6 +14,8 @@ const galleryItems = () => [
   { cat: 'template', act: 'tw-open', kind: 'window', icon: 'mdi:clock-time-four-outline', title: T('tw_goal_window'), desc: T('tw_goal_window_d'), badge: 'binary_sensor' },
   { cat: 'template', act: 'tw-open', kind: 'logic', icon: 'mdi:set-center', title: T('tw_goal_logic'), desc: T('tw_goal_logic_d'), badge: 'binary_sensor' },
   { cat: 'template', act: 'tw-open', kind: 'message', icon: 'mdi:text-box-edit-outline', title: T('tw_goal_message'), desc: T('tw_goal_message_d'), badge: 'sensor' },
+  { cat: 'template', act: 'tw-open', kind: 'sun', icon: 'mdi:weather-sunset', title: T('tw_goal_sun'), desc: T('tw_goal_sun_d'), badge: 'sensor' },
+  { cat: 'template', act: 'tw-open', kind: 'remember', icon: 'mdi:history', title: T('tw_goal_remember'), desc: T('tw_goal_remember_d'), badge: 'sensor' },
   { cat: 'automation', act: 'ar-new', kind: 'auto_left_open', icon: 'mdi:door-open', title: T('ar_left_open'), desc: T('ar_left_open_d'), badge: 'automation' },
   { cat: 'automation', act: 'ar-new', kind: 'auto_motion_light', icon: 'mdi:motion-sensor', title: T('ar_motion_light'), desc: T('ar_motion_light_d'), badge: 'automation' },
 ];

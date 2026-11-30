@@ -159,11 +159,21 @@ def _tree(root: nodes.Node, spans: dict[int, tuple[int, int]]) -> Any:
 _BOTH_SIDES = (nodes.BinExpr, nodes.And, nodes.Or, nodes.Pair)
 
 
-def _fill(root: nodes.Node, toks: list[Any], places: dict[int, tuple[int, int]], spans: dict[int, tuple[int, int]]) -> None:
+def _fill(
+    root: nodes.Node,
+    toks: list[Any],
+    places: dict[int, tuple[int, int]],
+    spans: dict[int, tuple[int, int]],
+    outer: dict[int, tuple[int, int]] | None = None,
+) -> None:
     """The places of nodes Jinja makes inside one of its steps (a + b + c, a | f | g, -x | abs), from their parts and
     the tokens around them: what each covers is exact, or it gets no place."""
     pos = [(places[id(t)][0], places[id(t)][1], t.type) for t in toks if id(t) in places]
     starts = [p[0] for p in pos]
+    outer_map = outer or {}
+
+    def span_of(node: nodes.Node) -> tuple[int, int] | None:
+        return outer_map.get(id(node)) or spans.get(id(node))
 
     def after(offset: int) -> int:
         lo, hi = 0, len(starts)
@@ -198,23 +208,30 @@ def _fill(root: nodes.Node, toks: list[Any], places: dict[int, tuple[int, int]],
         for child in n.iter_child_nodes():
             walk(child)
         left = getattr(n, "node", None) if isinstance(n, (nodes.Filter, nodes.Test, nodes.Getattr, nodes.Getitem, nodes.Call)) else None
-        if id(n) in spans and isinstance(left, nodes.Node) and id(left) in spans and spans[id(left)][0] < spans[id(n)][0]:
-            # a step on a part whose own place was only found here (-x | abs) starts where that part starts
-            spans[id(n)] = (spans[id(left)][0], spans[id(n)][1])
+        if id(n) in spans and isinstance(left, nodes.Node):
+            ls = span_of(left)
+            if ls and ls[0] < spans[id(n)][0]:
+                # a step on a part whose own place was only found here (-x | abs) starts where that part starts
+                spans[id(n)] = (ls[0], spans[id(n)][1])
         if id(n) in spans:
             return
         if isinstance(n, _BOTH_SIDES):
-            a, b = spans.get(id(n.left if not isinstance(n, nodes.Pair) else n.key)), spans.get(id(n.right if not isinstance(n, nodes.Pair) else n.value))
+            a = span_of(n.left if not isinstance(n, nodes.Pair) else n.key)
+            b = span_of(n.right if not isinstance(n, nodes.Pair) else n.value)
             if a and b:
                 spans[id(n)] = (a[0], b[1])
-        elif isinstance(n, nodes.Filter) and n.node is not None and id(n.node) in spans:
-            end = filter_end(spans[id(n.node)][1])
-            if end is not None:
-                spans[id(n)] = (spans[id(n.node)][0], end)
-        elif isinstance(n, (nodes.Neg, nodes.Pos)) and id(n.node) in spans:
-            i = after(spans[id(n.node)][0]) - 1
-            if i >= 0 and pos[i][2] == ("sub" if isinstance(n, nodes.Neg) else "add"):
-                spans[id(n)] = (pos[i][0], spans[id(n.node)][1])
+        elif isinstance(n, nodes.Filter) and n.node is not None:
+            ls = span_of(n.node)
+            if ls:
+                end = filter_end(ls[1])
+                if end is not None:
+                    spans[id(n)] = (ls[0], end)
+        elif isinstance(n, (nodes.Neg, nodes.Pos)):
+            ls = span_of(n.node)
+            if ls:
+                i = after(ls[0]) - 1
+                if i >= 0 and pos[i][2] == ("sub" if isinstance(n, nodes.Neg) else "add"):
+                    spans[id(n)] = (pos[i][0], ls[1])
 
     walk(root)
 
@@ -257,15 +274,19 @@ def parse(env: TemplateEnvironment, source: str) -> dict[str, Any]:
             root, spans = env.parse(src), {}
         else:
             root, spans = parser.parse(), parser.spans
-            _fill(root, toks, places, spans)
+            _fill(root, toks, places, spans, parser.outer)
     except TemplateSyntaxError as err:
         at = places.get(id(parser.stream.current)) if parser else None
         return {"ok": False, "source": src, "error": {"message": err.message, "line": err.lineno, "at": at[0] if at else None}}
+    except RecursionError:
+        return {"ok": False, "source": src, "error": {"message": "too deeply nested", "line": None, "at": None}}
     _place_text(root, data, spans)
     try:
         tree = _tree(root, spans)
     except OverflowError:
         return {"ok": False, "source": src, "error": {"message": f"more than {MAX_NODES} parts", "line": None, "at": None}}
+    except RecursionError:
+        return {"ok": False, "source": src, "error": {"message": "too deeply nested", "line": None, "at": None}}
     return {"ok": True, "source": src, "tree": tree, "spans": parser is not None, "tags": [t for t in tags if t[1] is not None] if parser else []}
 
 
