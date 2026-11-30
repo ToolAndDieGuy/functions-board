@@ -78,7 +78,7 @@ test('versions', async ({ browser }) => {
   check('the version opens in a tab beside "Now" (active), with a banner saying it\'s not active', tab.tabs.length === 2 && /Now/.test(tab.tabs[0]) && /active/.test(tab.tabs[0]) && /Original/.test(tab.tabs[1]) && /not active/.test(tab.banner), tab);
   check('... the boxes changed since are marked, and what was added since isn\'t on it', tab.chg.includes(LEFT) && tab.chg.includes(hEnt) && !tab.added && /Added since: 1/.test(tab.banner), tab);
   check('... its board is drawn from the saved configs', (await el(page, (b, k) => b._fetchConfig(k).then((c) => c.alias), LEFT)) === original.alias);
-  await fbq(page, '[data-act="layout-menu"]').click();
+  await fbq(page, '[data-act="add-menu"]').click();
   check('... and it can\'t be changed: anything that would change something says so', /saved version/.test(await fbq(page, '.toast').textContent()));
   const live = await el(page, (b, l) => JSON.stringify(b._data.layouts[l] || null), label);
   await el(page, (b, k) => { const L = b._layout(b._model.label); L.nodes[k] = { x: 9999, y: 9999 }; b._save(); }, LEFT);

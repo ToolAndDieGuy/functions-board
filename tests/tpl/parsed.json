@@ -6667,7 +6667,7 @@
  },
  "block_message": {
   "ok": true,
-  "source": "{{ 'Kitchen is ' ~ states('sensor.t1') ~ '° and the porch light is ' ~ state_attr('light.porch', 'color_mode') }}",
+  "source": "{{ 'Kitchen is ' ~ states('sensor.t1') ~ '\u00b0 and the porch light is ' ~ state_attr('light.porch', 'color_mode') }}",
   "spans": true,
   "tags": [
    [
@@ -6732,7 +6732,7 @@
           68
          ],
          "t": "Const",
-         "value": "° and the porch light is "
+         "value": "\u00b0 and the porch light is "
         },
         {
          "args": [
@@ -7239,7 +7239,7 @@
  },
  "block_names_below": {
   "ok": true,
-  "source": "{% set found = namespace(names=[]) %}{% for e in expand(['sensor.t1', 'sensor.t2', 'sensor.t3', 'sensor.t5']) if e.state | float(none) is not none and e.state | float(none) < 22.5 %}{% set found.names = found.names + [e.name] %}{% endfor %}{{ (found.names | sort | join(', ') | truncate(255, true, '…', 0)) or 'All fine' }}",
+  "source": "{% set found = namespace(names=[]) %}{% for e in expand(['sensor.t1', 'sensor.t2', 'sensor.t3', 'sensor.t5']) if e.state | float(none) is not none and e.state | float(none) < 22.5 %}{% set found.names = found.names + [e.name] %}{% endfor %}{{ (found.names | sort | join(', ') | truncate(255, true, '\u2026', 0)) or 'All fine' }}",
   "spans": true,
   "tags": [
    [
@@ -7659,7 +7659,7 @@
            301
           ],
           "t": "Const",
-          "value": "…"
+          "value": "\u2026"
          },
          {
           "l": 1,
@@ -7771,7 +7771,7 @@
  },
  "block_names_below_none": {
   "ok": true,
-  "source": "{% set found = namespace(names=[]) %}{% for e in expand(['sensor.t2', 'sensor.t5']) if e.state | float(none) is not none and e.state | float(none) < 10 %}{% set found.names = found.names + [e.name] %}{% endfor %}{{ (found.names | sort | join(', ') | truncate(255, true, '…', 0)) or 'All fine' }}",
+  "source": "{% set found = namespace(names=[]) %}{% for e in expand(['sensor.t2', 'sensor.t5']) if e.state | float(none) is not none and e.state | float(none) < 10 %}{% set found.names = found.names + [e.name] %}{% endfor %}{{ (found.names | sort | join(', ') | truncate(255, true, '\u2026', 0)) or 'All fine' }}",
   "spans": true,
   "tags": [
    [
@@ -8173,7 +8173,7 @@
            273
           ],
           "t": "Const",
-          "value": "…"
+          "value": "\u2026"
          },
          {
           "l": 1,
@@ -8285,7 +8285,7 @@
  },
  "block_names_door": {
   "ok": true,
-  "source": "{{ expand(label_entities('windows')) | selectattr('attributes.device_class', 'eq', 'door') | selectattr('state', 'eq', 'off') | map(attribute='name') | sort | join(', ') | truncate(255, true, '…', 0) }}",
+  "source": "{{ expand(label_entities('windows')) | selectattr('attributes.device_class', 'eq', 'door') | selectattr('state', 'eq', 'off') | map(attribute='name') | sort | join(', ') | truncate(255, true, '\u2026', 0) }}",
   "spans": true,
   "tags": [
    [
@@ -8326,7 +8326,7 @@
           195
          ],
          "t": "Const",
-         "value": "…"
+         "value": "\u2026"
         },
         {
          "l": 1,
@@ -8568,7 +8568,7 @@
  },
  "block_names_empty": {
   "ok": true,
-  "source": "{{ (expand(label_entities('windows')) | selectattr('state', 'eq', 'open') | map(attribute='name') | sort | join(', ') | truncate(255, true, '…', 0)) or 'All closed' }}",
+  "source": "{{ (expand(label_entities('windows')) | selectattr('state', 'eq', 'open') | map(attribute='name') | sort | join(', ') | truncate(255, true, '\u2026', 0)) or 'All closed' }}",
   "spans": true,
   "tags": [
    [
@@ -8611,7 +8611,7 @@
            143
           ],
           "t": "Const",
-          "value": "…"
+          "value": "\u2026"
          },
          {
           "l": 1,
@@ -8827,7 +8827,7 @@
  },
  "block_names_long": {
   "ok": true,
-  "source": "{{ expand(label_entities('many')) | selectattr('state', 'eq', 'on') | map(attribute='name') | sort | join(', ') | truncate(255, true, '…', 0) }}",
+  "source": "{{ expand(label_entities('many')) | selectattr('state', 'eq', 'on') | map(attribute='name') | sort | join(', ') | truncate(255, true, '\u2026', 0) }}",
   "spans": true,
   "tags": [
    [
@@ -8868,7 +8868,7 @@
           137
          ],
          "t": "Const",
-         "value": "…"
+         "value": "\u2026"
         },
         {
          "l": 1,
@@ -9069,7 +9069,7 @@
  },
  "block_names_open": {
   "ok": true,
-  "source": "{{ expand(label_entities('windows')) | selectattr('state', 'eq', 'on') | map(attribute='name') | sort | join(', ') | truncate(255, true, '…', 0) }}",
+  "source": "{{ expand(label_entities('windows')) | selectattr('state', 'eq', 'on') | map(attribute='name') | sort | join(', ') | truncate(255, true, '\u2026', 0) }}",
   "spans": true,
   "tags": [
    [
@@ -9110,7 +9110,7 @@
           140
          ],
          "t": "Const",
-         "value": "…"
+         "value": "\u2026"
         },
         {
          "l": 1,
@@ -9311,7 +9311,7 @@
  },
  "block_names_sorted": {
   "ok": true,
-  "source": "{{ expand(['binary_sensor.w1', 'binary_sensor.w2']) | selectattr('state', 'in', ['on', 'off']) | map(attribute='name') | sort | join(', ') | truncate(255, true, '…', 0) }}",
+  "source": "{{ expand(['binary_sensor.w1', 'binary_sensor.w2']) | selectattr('state', 'in', ['on', 'off']) | map(attribute='name') | sort | join(', ') | truncate(255, true, '\u2026', 0) }}",
   "spans": true,
   "tags": [
    [
@@ -9352,7 +9352,7 @@
           164
          ],
          "t": "Const",
-         "value": "…"
+         "value": "\u2026"
         },
         {
          "l": 1,
