@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.18.3 (2026-11-30)
+
+- **Template Studio & Explainer fixes:**
+  - **Sun offsets after sunrise/sunset:** checks the previous occurrence (`next - 1 day + offset`) with a 1-minute window before rolling over to tomorrow, so positive offsets (such as 16 hours after sunset) fire as triggers instead of jumping forward at sunset; notes the ~1–2 minute seasonal drift and Home Assistant's native Sun trigger.
+  - **Safer YAML paste guidance:** clarifies not to add a second top-level `template:` key in `configuration.yaml`, which would overwrite the first.
+  - **Crash & logic fixes:** fixed uncaught crashes on *How many → by a number's line → above/exactly 0* and reopening `next_midnight` sun helpers; *First less second* (`diff`) now keeps its comparison under *Above or below a line*; overnight time windows with weekdays now match the evening of each picked day through the next morning and disallow equal start/end times; *Remember on any change* emits `to: null` so attribute updates don't overwrite the remembered value; switching goals resets incompatible `device_class` and clears stale previews when switching to YAML-only *Remember*; added *Offset from sunrise or sunset* and *Remember when it happens* to the Recipes gallery.
+  - **Lint autofixes:** `filter_binds` no longer flags `float`, `int`, or `abs` (only `round`), and `no_default` with keyword arguments (e.g. `int(base=16)`) inserts `0, ` instead of invalid syntax.
+  - **Parser & Explainer:** fixed out-of-order/inverted step numbers and stray `) |` in filter code snippets, added branch guards and branch-local variable handling on `{% if %}`/`{% elif %}`/`{% else %}`, passed parenthesized outer spans to `_fill()`, caught `RecursionError` on deeply nested templates, and prevented a closed Explain modal from reopening when `_twRead` resolves.
+- **Board, Mobile, Versions, Diagnostics & Repairs:**
+  - **Phones & narrow boards:** Pause/Resume confirmation text stays visible at `<= 900 px` instead of turning blank.
+  - **Saved version tabs:** `Layout` (showing read-only `Arrows…`), the phone Home Assistant menu (`hamenu`), search navigation, Explain, and toast actions now work in version view.
+  - **Version restore:** automations, scripts, and helpers removed from a function and edited in Home Assistant are now detected and written back on restore; pre-restore backups are marked `auto: true` so 50-version eviction works.
+  - **Quiet automations:** dismissed quiet automations now appear under **Dismissed** (where they can be restored) and no longer expire after 24 hours on reopen.
+  - **Anonymised diagnostics:** redacts sensitive keys (`latitude`, `longitude`, `gps_accuracy`, `code`, `pin`, `password`, `token`, `webhook_id`, `ssid`, `bssid`, etc.) even when stored as numbers.
+  - **Missing-reference Repairs:** listens for `script.reload` service calls (Home Assistant does not fire `script_reloaded`) and no longer lets expired 24-hour dismissals suppress Repairs.
+
 ## 0.18.2 (2026-11-30)
 
 - **Template Studio: offsets in hours, minutes and seconds.** Typed as `16:00:00` (or `0:30:00`, or minutes alone),

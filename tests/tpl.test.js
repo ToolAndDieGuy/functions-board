@@ -213,3 +213,68 @@ const { tplCompile, tplCleanSpec, tplDecompile } = lib;
   check('0.18.2 ... how long has no offset (a time moved has no use there); given as a time of day it has, and no unit or rounding',
     since.offset === undefined && since.unit === 'min' && sinceAt.offset === 600 && sinceAt.unit === undefined && sinceAt.round === undefined && tplCompile(sinceAt).type === 'text', [since, sinceAt]);
 }
+
+// ---- 0.18.3: audit bug-fix regressions (blocks, lint, explainer)
+{
+  const { tplCompile, tplCleanSpec, tplGoalOf, tplHelper, tplTraps, tplFix } = lib;
+  // 1. Sun after-offset rollover (uses prev occurrence so triggers fire instead of jumping to tomorrow at sunset)
+  const sunAfter = tplCompile({ src: { by: 'sun' }, combine: 'sun', event: 'next_setting', offset: 57600 });
+  check('0.18.3 sun after-offset checks previous occurrence (next - 1 day + offset) before rolling to tomorrow',
+    sunAfter.type === 'timestamp' && sunAfter.state.includes('- timedelta(days=1) + timedelta(hours=16)') && sunAfter.state.includes('now() <= prev + timedelta(minutes=1)'), sunAfter.state);
+
+  // 2. count + numeric threshold + > 0 / == 0 no longer crashes (keeps combine: 'count', does not turn into 'any'/'none' with undefined state)
+  let cNumGt0 = null, cNumEq0 = null, cNumErr = null;
+  try {
+    cNumGt0 = tplCompile({ src: { by: 'domain', domain: 'sensor' }, combine: 'count', num: { op: 'lt', value: 20 }, cmp: { op: 'gt', value: 0 } });
+    cNumEq0 = tplCompile({ src: { by: 'domain', domain: 'sensor' }, combine: 'count', num: { op: 'lt', value: 20 }, cmp: { op: 'eq', value: 0 } });
+  } catch (e) { cNumErr = String(e); }
+  check('0.18.3 count + numeric line + > 0 / == 0 compiles cleanly without crashing',
+    !cNumErr && cNumGt0 && cNumGt0.type === 'bool' && cNumGt0.spec.combine === 'count' && cNumGt0.state.endsWith("select('lt', 20) | list | count > 0 }}")
+    && cNumEq0 && cNumEq0.type === 'bool' && cNumEq0.state.endsWith("select('lt', 20) | list | count == 0 }}"), [cNumErr, cNumGt0, cNumEq0]);
+
+  // 3. diff under "Above or below a line" keeps cmp and produces a bool
+  const diffCmp = tplCompile({ src: { by: 'entities', ids: ['sensor.t1', 'sensor.t2'] }, combine: 'diff', cmp: { op: 'gt', value: 2 } });
+  check('0.18.3 diff with comparison keeps cmp, returns bool, and maps to goal "above"',
+    diffCmp.type === 'bool' && diffCmp.spec.cmp && diffCmp.spec.cmp.value === 2 && diffCmp.state.includes('(a - b) > 2') && tplGoalOf(diffCmp.spec) === 'above', diffCmp);
+
+  // 4. Overnight window with weekdays uses Friday-night semantics, and from === to is false (not always true)
+  const winFri = tplCompile({ src: { by: 'clock' }, combine: 'window', from: '22:00', to: '06:00', days: [4, 5] });
+  const winSame = tplCompile({ src: { by: 'clock' }, combine: 'window', from: '22:00', to: '22:00' });
+  check('0.18.3 overnight window with weekdays checks (weekday - 1) % 7 after midnight; equal start/end is false',
+    winFri.state.includes("(now() >= today_at('22:00') and now().weekday() in [4, 5]) or (now() < today_at('06:00') and (now().weekday() - 1) % 7 in [4, 5])")
+    && winSame.state === '{{ false }}', [winFri.state, winSame.state]);
+
+  // 5. Remember on "Any change" emits to: null in YAML so attribute updates don't fire it
+  const remAny = tplHelper(tplCompile({ src: { by: 'entity', id: 'binary_sensor.door' }, combine: 'remember' }), { name: 'Door changed', uid: 'fb_3' });
+  check('0.18.3 remember on any change writes to: null in trigger YAML', /\n {8}entity_id: binary_sensor\.door\n {8}to: null\n/.test(remAny.yaml), remAny.yaml);
+
+  // 6. Lint: filter_binds does not flag float/int/abs; no_default autofix on int(base=16) inserts "0, "
+  const fakeAddFloat = {
+    ok: true, source: "{{ 10 + states('sensor.a') | float(0) }}", spans: true, tags: [[0, 40, 'out']],
+    tree: { t: 'Template', l: 1, s: [0, 40], body: [{ t: 'Output', l: 1, s: [3, 37], nodes: [{ t: 'Add', l: 1, s: [3, 37], left: { t: 'Const', l: 1, s: [3, 5], value: 10 }, right: { t: 'Filter', l: 1, s: [8, 37], name: 'float', args: [{ t: 'Const', l: 1, s: [35, 36], value: 0 }], kwargs: [], node: { t: 'Name', l: 1, s: [8, 11], name: 'raw', ctx: 'load' } } }] }] },
+  };
+  check('0.18.3 lint filter_binds ignores float/int/abs (only warns on round)', !tplTraps(fakeAddFloat, {}).some((t) => t.id === 'filter_binds'), tplTraps(fakeAddFloat, {}));
+  const hexSrc = "{{ states('sensor.hex') | int(base=16) }}";
+  const fakeHex = {
+    ok: true, source: hexSrc, spans: true, tags: [[0, hexSrc.length, 'out']],
+    tree: { t: 'Template', l: 1, s: [0, hexSrc.length], body: [{ t: 'Output', l: 1, s: [3, 38], nodes: [{ t: 'Filter', l: 1, s: [3, 38], name: 'int', args: [], kwargs: [{ t: 'Keyword', l: 1, key: 'base', value: { t: 'Const', l: 1, s: [35, 37], value: 16 } }], node: { t: 'Call', l: 1, s: [3, 23], node: { t: 'Name', l: 1, s: [3, 9], name: 'states', ctx: 'load' }, args: [{ t: 'Const', l: 1, s: [10, 22], value: 'sensor.hex' }], kwargs: [] } }] }] },
+  };
+  const hexTrap = tplTraps(fakeHex, {}).find((t) => t.id === 'no_default');
+  check('0.18.3 lint no_default autofix with kwargs produces int(0, base=16)', !!hexTrap && tplFix(hexSrc, hexTrap.fix.edits) === "{{ states('sensor.hex') | int(0, base=16) }}", hexTrap && tplFix(hexSrc, hexTrap.fix.edits));
+
+  // 7. Explainer: strictly sequential marks (1..N), every [i] below satisfies i > mark, no stray ") |", and {% if %} branch guards
+  const orderBad = [];
+  for (const [k, p] of Object.entries(PARSED)) {
+    const steps = tplSteps(tplExplain(p).steps);
+    steps.forEach((s, i) => {
+      if (s.mark !== i + 1) orderBad.push([k, 'mark', i + 1, s.mark]);
+      for (const m of s.text.matchAll(/\[(\d+)\] below/g)) { if (+m[1] <= s.mark) orderBad.push([k, 'ref', s.mark, +m[1]]); }
+      if (/^\)\s*\|/.test(s.code || '')) orderBad.push([k, 'rparen', s.code]);
+    });
+  }
+  const ifProbes = tplProbes(PARSED.if_elif, tplExplain(PARSED.if_elif).steps);
+  const elifItem = ifProbes.flatMap((pr) => pr.items).find((it) => it.code.includes('sensor.t'));
+  check('0.18.3 explainer: step marks strictly sequential, no inverted [i] below, no stray ") |", and elif guarded by not(if)',
+    orderBad.length === 0 && !!elifItem && elifItem.guard === "not ((is_state('binary_sensor.door', 'on')))" || (orderBad.length === 0 && !!elifItem && /not \(is_state\('binary_sensor\.door', 'on'\)\)/.test(elifItem.guard)),
+    { orderBad: orderBad.slice(0, 5), elifItem });
+}

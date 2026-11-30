@@ -28,6 +28,7 @@ CORPUS = [
     "{%raw%}{{ x }}{%endraw%} and {{ f(1, *args, k=2, **kw) }}",
     "{{ value_json.temp | float(0) * 1.8 + 32 }}",
     "{{ -x | abs }} {{ a ~ b ~ c }} {{ a + b + c - d }} {{ a | default('x', true) | lower | replace('a', 'b') }}",
+    "{{ (a + b) * c * d }} {{ ((a + b) / 2) | float(0) | round(1) }} {{ -(x + y) | abs }}",
     "line one\r\n{{ 'two' }}\r\nthree",
 ]
 WHOLE = ("Template", "Output", "TemplateData", "For", "If", "Assign", "AssignBlock", "ExprStmt", "Macro", "CallBlock", "FilterBlock")
@@ -101,6 +102,9 @@ async def test_errors_say_where(hass: HomeAssistant) -> None:
     res = tplparse.parse(env, "{{ 1 +* 2 }}")
     assert not res["ok"] and res["error"]["at"] == 6
     assert not tplparse.parse(env, "x" * (tplparse.MAX_SOURCE + 1))["ok"]
+    deep = "{{ " + "(" * 60 + "1" + ")" * 60 + " }}"
+    res = tplparse.parse(env, deep)
+    assert not res["ok"] and "nested" in res["error"]["message"]
 
 
 async def test_commands(hass: HomeAssistant, hass_ws_client) -> None:

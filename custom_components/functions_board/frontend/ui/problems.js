@@ -379,7 +379,8 @@ export const problemsPart = {
       this._renderHeader();
       this._render();
       this._drawEdges();
-      if (this._drawer && this._drawer.mode === 'problems') this._openProblems(this._drawer.dismissed && m.dismissed.length > 0);
+      const qh = this._quietOf(label).hidden;
+      if (this._drawer && this._drawer.mode === 'problems') this._openProblems(this._drawer.dismissed && (m.dismissed.length + qh.length) > 0);
       if (this._sbxOn()) this._renderSbx();
       const undo = [{ text: T('undo'), fn: () => this._probDismiss(k, was ? (was.ever ? 'ever' : 'off') : 'back') }];
       if (how === 'off' && (p || String(k || '').startsWith('q|'))) this._toast(T('prob_dismissed_toast'), undo);
@@ -461,10 +462,11 @@ export const problemsPart = {
       const label = this._data && this._data.ui.current;
       const m = this._model && this._model.label === label ? this._model : null, ps = (m && m.problems) || [], ds = (m && m.dismissed) || [];
       const e = ps.filter((p) => p.sev === 'error').length;
-      const q = m && !this._ver ? this._quietOf(label).shown.length : 0;
+      const q = m && !this._ver ? this._quietOf(label) : { shown: [], hidden: [] };
+      const qn = q.shown.length, dn = ds.length + q.hidden.length;
       return (ps.length ? `<button class="pchip p-${e ? 'error' : 'warn'}" data-act="problems" title="${T('prob_chip_t')}"><ha-icon icon="${e ? 'mdi:alert-circle' : 'mdi:alert'}"></ha-icon>${P('prob_n', ps.length)}</button>` : '')
-        + (q ? `<button class="pqchip" data-act="problems" title="${T('pq_chip_t')}"><ha-icon icon="mdi:sleep"></ha-icon>${P('pq_chip', q)}</button>` : '')
-        + (ds.length ? `<button class="pdchip" data-act="pdis-list" title="${T('prob_dismissed_t')}"><ha-icon icon="mdi:eye-off-outline"></ha-icon>${P('prob_dismissed_n', ds.length)}</button>` : '');
+        + (qn ? `<button class="pqchip" data-act="problems" title="${T('pq_chip_t')}"><ha-icon icon="mdi:sleep"></ha-icon>${P('pq_chip', qn)}</button>` : '')
+        + (dn ? `<button class="pdchip" data-act="pdis-list" title="${T('prob_dismissed_t')}"><ha-icon icon="mdi:eye-off-outline"></ha-icon>${P('prob_dismissed_n', dn)}</button>` : '');
     },
     _probWhat(ref) {
       if (ref.startsWith('device:')) { const d = this._devMap.get(ref.slice(7)); return d ? d.name_by_user || d.name || ref.slice(7) : ref.slice(7); }
@@ -519,27 +521,34 @@ export const problemsPart = {
         + `</div></div></div>`;
       };
       const nev = this._ver ? 0 : (this._layout(label).dismissed || []).filter((x) => x.ever).length;
-      const other = (dismissed ? `<button class="lnk" data-act="problems">${T('prob_back')}</button>`
-        : ds.length ? `<button class="lnk" data-act="pdis-list">${P('prob_dismissed_n', ds.length)}</button>` : '')
-        + (nev ? `<span class="pever">${P('prob_ignored_n', nev)} · <button class="lnk" data-act="pdis-unever" title="${T('prob_unignore_t')}">${T('prob_unignore')}</button></span>` : '');
       const qDays = this._quietDays();
-      const qList = !dismissed && !this._ver ? this._quietOf(label).shown : [];
+      const qState = !this._ver ? this._quietOf(label) : { shown: [], hidden: [], ignored: [] };
+      const disCount = ds.length + qState.hidden.length;
+      const other = (dismissed ? `<button class="lnk" data-act="problems">${T('prob_back')}</button>`
+        : disCount ? `<button class="lnk" data-act="pdis-list">${P('prob_dismissed_n', disCount)}</button>` : '')
+        + (nev ? `<span class="pever">${P('prob_ignored_n', nev)} · <button class="lnk" data-act="pdis-unever" title="${T('prob_unignore_t')}">${T('prob_unignore')}</button></span>` : '');
+      const qList = !dismissed && !this._ver ? qState.shown : [];
       const qOpts = [[30, T('pq_d30')], [90, T('pq_d90')], [365, T('pq_d365')], [0, T('pq_never_opt')]];
-      const qRow = (q) => {
+      const qRow = (q, isDis) => {
         const qk = 'q|' + q.id, when = q.never ? T('pq_never') : P('pq_days_ago', q.daysAgo);
         return `<div class="pqrow"><ha-icon icon="mdi:sleep"></ha-icon><div class="pbody"><div class="ptxt"><b>${nm(q.id)}</b> · ${esc(when)}</div>`
           + `<div class="pact"><button data-act="prob-go" data-key="${esc(q.id)}"><ha-icon icon="mdi:crosshairs-gps"></ha-icon>${T('prob_show')}</button>`
-          + `<button data-act="pquiet-off" data-key="${esc(q.id)}"><ha-icon icon="mdi:pause-circle-outline"></ha-icon>${T('pq_off_btn')}</button>`
-          + `<button data-act="pdis" data-k="${esc(qk)}" title="${T('prob_dismiss_t')}" aria-label="${esc(T('prob_dismiss_a', { what: this._nameOf(q.id) }))}"><ha-icon icon="mdi:eye-off-outline"></ha-icon>${T('prob_dismiss')}</button>`
+          + (isDis ? '' : `<button data-act="pquiet-off" data-key="${esc(q.id)}"><ha-icon icon="mdi:pause-circle-outline"></ha-icon>${T('pq_off_btn')}</button>`)
+          + (isDis
+            ? `<button data-act="pdis-back" data-k="${esc(qk)}" aria-label="${esc(T('prob_undismiss_a', { what: this._nameOf(q.id) }))}"><ha-icon icon="mdi:eye-outline"></ha-icon>${T('prob_undismiss')}</button>`
+            : `<button data-act="pdis" data-k="${esc(qk)}" title="${T('prob_dismiss_t')}" aria-label="${esc(T('prob_dismiss_a', { what: this._nameOf(q.id) }))}"><ha-icon icon="mdi:eye-off-outline"></ha-icon>${T('prob_dismiss')}</button>`)
           + `<button data-act="pdis-ever" data-k="${esc(qk)}" title="${T('prob_ignore_t')}" aria-label="${esc(T('prob_ignore_a', { what: this._nameOf(q.id) }))}"><ha-icon icon="mdi:cancel"></ha-icon>${T('prob_ignore')}</button>`
           + `</div></div></div>`;
       };
       const hasAutos = [...this._model.nodes.values()].some((n) => n.kind === 'member' && n.domain === 'automation');
       const quietSec = !dismissed && !this._ver && hasAutos
-        ? `<div class="pquiet"><div class="pqhead"><b><ha-icon icon="mdi:sleep"></ha-icon>${T('pq_head')}</b><div class="pqtabs">${qOpts.map(([dVal, lbl]) => `<button class="chip${qDays === dVal ? ' on' : ''}" data-act="pquiet-days" data-days="${dVal}">${esc(lbl)}</button>`).join('')}</div></div><div class="vnote">${T('pq_note')}</div>${qList.length ? qList.map(qRow).join('') : `<div class="muted pad">${T('pq_none')}</div>`}</div>`
-        : '';
+        ? `<div class="pquiet"><div class="pqhead"><b><ha-icon icon="mdi:sleep"></ha-icon>${T('pq_head')}</b><div class="pqtabs">${qOpts.map(([dVal, lbl]) => `<button class="chip${qDays === dVal ? ' on' : ''}" data-act="pquiet-days" data-days="${dVal}">${esc(lbl)}</button>`).join('')}</div></div><div class="vnote">${T('pq_note')}</div>${qList.length ? qList.map((q) => qRow(q, false)).join('') : `<div class="muted pad">${T('pq_none')}</div>`}</div>`
+        : dismissed && !this._ver && qState.hidden.length
+          ? `<div class="pquiet"><div class="pqhead"><b><ha-icon icon="mdi:sleep"></ha-icon>${T('pq_head')}</b></div>${qState.hidden.map((q) => qRow(q, true)).join('')}</div>`
+          : '';
+      const emptyMsg = dismissed ? (qState.hidden.length ? '' : `<div class="muted pad">${T('prob_none_dismissed')}</div>`) : `<div class="muted pad">${T('prob_none')}</div>`;
       this._put(d, `<div class="dhead"><span class="dtitle">${dismissed ? T('prob_dismissed_title', { fnName: esc(this._fnName(label)) }) : T('prob_title', { fnName: esc(this._fnName(label)) })}</span><button data-act="close" title="${T('close')}"><ha-icon icon="mdi:close"></ha-icon></button></div>`
-        + `<div class="probs"><div class="vnote">${dismissed ? T('prob_dismissed_note') : T('prob_note')}</div>${ps.length ? ps.map(row).join('') : `<div class="muted pad">${dismissed ? T('prob_none_dismissed') : T('prob_none')}</div>`}${other ? `<div class="pother">${other}</div>` : ''}${quietSec}</div>`);
+        + `<div class="probs"><div class="vnote">${dismissed ? T('prob_dismissed_note') : T('prob_note')}</div>${ps.length ? ps.map(row).join('') : emptyMsg}${other ? `<div class="pother">${other}</div>` : ''}${quietSec}</div>`);
       this._fitLitbar && this._fitLitbar();
     },
 

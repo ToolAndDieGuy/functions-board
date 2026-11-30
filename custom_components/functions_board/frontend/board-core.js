@@ -918,7 +918,7 @@ export class FunctionsBoard extends HTMLElement {
       // judged against today's home too, since that's where it would be restored
       const found = findProblems(logic.map((e, i) => ({ key: e, refs: an[i] ? an[i].refs : [], both: bothWays(cfgs[i]) })), members.concat(devs), this._probCtx(label));
       // what was dismissed counts nowhere: not on the board, not in the list (a version shows everything)
-      const sp = V ? { shown: found, hidden: [] } : this._splitProbs(label, found, (k) => !k.startsWith('c_'));
+      const sp = V ? { shown: found, hidden: [] } : this._splitProbs(label, found, (k) => !k.startsWith('q|') && !k.startsWith('c_'));
       markProblems(nodes, list, sp.shown);
       if (!V) this._noteProblems(label, sp.shown);
       return { label, nodes, edges: list, problems: sp.shown, dismissed: sp.hidden, ignored: sp.ignored || [] };
@@ -1930,6 +1930,8 @@ export class FunctionsBoard extends HTMLElement {
     }
     // Layout: frames and notes, auto-arrange and which way the function flows, what the arrows light up
     _layoutMenu(btn) {
+      const arrows = { act: 'hl', icon: 'mdi:vector-polyline', text: T('arrows') + '…', title: T('arrows_what_lights_up_around') };
+      if (this._ver) { this._menu(btn, [arrows], T('layout_menu')); return; }
       const V = this._vert(), chk = (on) => (on ? 'mdi:check' : 'mdi:blank');
       this._menu(btn, [
         { act: 'frame', icon: 'mdi:selection', text: T('frame'), title: T('draw_a_frame_to_group') },
@@ -1939,7 +1941,7 @@ export class FunctionsBoard extends HTMLElement {
         { act: 'arr-dir', data: { dir: 'right' }, icon: chk(!V), text: T('flow_left_to_right'), title: T('flow_switch_t') },
         { act: 'arr-dir', data: { dir: 'down' }, icon: chk(V), text: T('flow_top_to_bottom'), title: T('flow_switch_t') },
         { sep: true },
-        { act: 'hl', icon: 'mdi:vector-polyline', text: T('arrows') + '…', title: T('arrows_what_lights_up_around') },
+        arrows,
       ], T('layout_menu'));
     }
     // Add: something new in this function, something already in Home Assistant, a template, a recipe
@@ -3324,7 +3326,7 @@ export class FunctionsBoard extends HTMLElement {
       }
       return { ids, made };
     }
-    _closeModal() { this._twClosed(); this._$.modal.hidden = true; this._$.modal.innerHTML = ''; this._editing = null; this._arwDone(); this._tst = null; }
+    _closeModal() { this._twClosed(); this._txClosed(); this._$.modal.hidden = true; this._$.modal.innerHTML = ''; this._editing = null; this._arwDone(); this._tst = null; }
     // what the board changes in Home Assistant, in this install's mode (also in strings.json and the README)
     _promise() {
       const full = this._full();

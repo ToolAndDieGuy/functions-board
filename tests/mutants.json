@@ -637,8 +637,8 @@
  {
   "name": "parts: one part reads another's state",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "    _closeModal() { this._twClosed(); this._$.modal.hidden = true;",
-  "replace": "    _closeModal() { this._twClosed(); if (this._mgr) this._mgr.closed = true; this._$.modal.hidden = true;",
+  "find": "    _closeModal() { this._twClosed(); this._txClosed(); this._$.modal.hidden = true;",
+  "replace": "    _closeModal() { this._twClosed(); this._txClosed(); if (this._mgr) this._mgr.closed = true; this._$.modal.hidden = true;",
   "suite": "static",
   "expect": "a part's own state is used only by its own methods"
  },
@@ -2904,7 +2904,7 @@
  {
   "name": "template parse: a | f | g gives the inner filters no place",
   "file": "custom_components/functions_board/tplparse.py",
-  "find": "        elif isinstance(n, nodes.Filter) and n.node is not None and id(n.node) in spans:",
+  "find": "        elif isinstance(n, nodes.Filter) and n.node is not None:",
   "replace": "        elif False:",
   "suite": "backend",
   "expect": "test_tree_and_places_are_home_assistants"
@@ -3115,5 +3115,121 @@
   "suite": "board-regress",
   "only": "0.18.2",
   "expect": "given up once Home Assistant makes it"
+ },
+ {
+  "name": "blocks: sun after-offset skips previous-occurrence rollover (0.18.3)",
+  "file": "custom_components/functions_board/frontend/lib/tpl/blocks.js",
+  "find": "      if (s.offset > 0) {\n        // after an event: sun.sun jumps to tomorrow's the moment today's passes, so check yesterday's + offset first",
+  "replace": "      if (false && s.offset > 0) {\n        // after an event: sun.sun jumps to tomorrow's the moment today's passes, so check yesterday's + offset first",
+  "suite": "tpl",
+  "expect": "sun after-offset checks previous occurrence"
+ },
+ {
+  "name": "blocks: count + numeric line + > 0 turns into any without state (0.18.3)",
+  "file": "custom_components/functions_board/frontend/lib/tpl/blocks.js",
+  "find": "    if (combine === 'count' && !out.num && out.cmp.value === 0 && (out.cmp.op === 'gt' || out.cmp.op === 'eq')) {",
+  "replace": "    if (combine === 'count' && out.cmp.value === 0 && (out.cmp.op === 'gt' || out.cmp.op === 'eq')) {",
+  "suite": "tpl",
+  "expect": "count + numeric line + > 0"
+ },
+ {
+  "name": "blocks: diff omitted from NUMBERS drops its comparison (0.18.3)",
+  "file": "custom_components/functions_board/frontend/lib/tpl/blocks.js",
+  "find": "const NUMBERS = new Set(['sum', 'average', 'median', 'min', 'max', 'value', 'diff']);",
+  "replace": "const NUMBERS = new Set(['sum', 'average', 'median', 'min', 'max', 'value']);",
+  "suite": "tpl",
+  "expect": "diff with comparison keeps cmp"
+ },
+ {
+  "name": "blocks: overnight window with weekdays checks clock's day instead of previous evening (0.18.3)",
+  "file": "custom_components/functions_board/frontend/lib/tpl/blocks.js",
+  "find": "          ? `{{ (now() >= ${a} and now().weekday() in ${ds}) or (now() < ${b} and (now().weekday() - 1) % 7 in ${ds}) }}`",
+  "replace": "          ? `{{ (now() >= ${a} or now() < ${b}) and now().weekday() in ${ds} }}`",
+  "suite": "tpl",
+  "expect": "overnight window with weekdays"
+ },
+ {
+  "name": "lint: filter_binds flags float/int/abs (0.18.3)",
+  "file": "custom_components/functions_board/frontend/lib/tpl/lint.js",
+  "find": "const ROUNDISH = new Set(['round']);",
+  "replace": "const ROUNDISH = new Set(['round', 'int', 'float', 'abs']);",
+  "suite": "tpl",
+  "expect": "filter_binds ignores float/int/abs"
+ },
+ {
+  "name": "lint: no_default autofix with kwargs drops comma (0.18.3)",
+  "file": "custom_components/functions_board/frontend/lib/tpl/lint.js",
+  "find": "      const hasKw = (n.kwargs || []).length > 0;",
+  "replace": "      const hasKw = false;",
+  "suite": "tpl",
+  "expect": "no_default autofix with kwargs"
+ },
+ {
+  "name": "explain: filter code slice keeps stray closing paren before pipe (0.18.3)",
+  "file": "custom_components/functions_board/frontend/lib/tpl/explain.js",
+  "find": "      const code = pipe >= 0 ? raw.slice(pipe) : raw;",
+  "replace": "      const code = raw;",
+  "suite": "tpl",
+  "expect": "no stray"
+ },
+ {
+  "name": "phone: Pause confirmation span hidden at <= 900 px (0.18.3)",
+  "file": "custom_components/functions_board/frontend/lib/styles.js",
+  "find": "@container (max-width:640px){.tools button:not([data-confirm]) span{display:none}.tools button:not([data-confirm]){padding:6px 7px}}",
+  "replace": "@container (max-width:640px){.tools button span{display:none}.tools button{padding:6px 7px}}",
+  "suite": "board-regress",
+  "only": "0.18.3",
+  "expect": "Pause confirmation text stays visible"
+ },
+ {
+  "name": "versions: saved version blocks Layout menu and phone HA menu (0.18.3)",
+  "file": "custom_components/functions_board/frontend/lib/constants.js",
+  "find": "export const VER_OK_ACTS = /^(zoomin|zoomout|fit|togglelist|hamenu|mode-info|legend|layout-menu|",
+  "replace": "export const VER_OK_ACTS = /^(zoomin|zoomout|fit|togglelist|legend|",
+  "suite": "board-regress",
+  "only": "0.18.3",
+  "expect": "saved version allows Layout menu"
+ },
+ {
+  "name": "versions: restore skips comparing removed-and-edited items (0.18.3)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "        if (!inCur && !(this._hass.states[k] || this._entMap.has(k))) continue;",
+  "replace": "        if (!inCur) continue;",
+  "suite": "board-regress",
+  "only": "0.18.3",
+  "expect": "removed-and-edited automation lands in plan.write"
+ },
+ {
+  "name": "versions: pre-restore backup omits auto: true (0.18.3)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "print: verPrint(now), auto: true, client: this._client() });",
+  "replace": "print: verPrint(now), client: this._client() });",
+  "suite": "board-regress",
+  "only": "0.18.3",
+  "expect": "pre-restore backup sends auto: true"
+ },
+ {
+  "name": "diagnostics: numeric PII keys passed through verbatim (0.18.3)",
+  "file": "custom_components/functions_board/diagnostics.py",
+  "find": "        if key and key.lower() in REDACTED_KEYS and not isinstance(v, (dict, list)):",
+  "replace": "        if False and key and key.lower() in REDACTED_KEYS and not isinstance(v, (dict, list)):",
+  "suite": "backend",
+  "expect": "test_anonymised_redacts_numeric_pii_and_codes"
+ },
+ {
+  "name": "missing: script.reload service listener ignored (0.18.3)",
+  "file": "custom_components/functions_board/missing.py",
+  "find": "        return data.get(\"domain\") == \"script\" and data.get(\"service\") == \"reload\"",
+  "replace": "        return False",
+  "suite": "backend",
+  "expect": "test_missing_refs_repair"
+ },
+ {
+  "name": "template parse: RecursionError uncaught on deep nesting (0.18.3)",
+  "file": "custom_components/functions_board/tplparse.py",
+  "find": "    except RecursionError:\n        return {\"ok\": False, \"source\": src, \"error\": {\"message\": \"too deeply nested\", \"line\": None, \"at\": None}}\n    _place_text",
+  "replace": "    except MemoryError:\n        return {\"ok\": False, \"source\": src, \"error\": {\"message\": \"too deeply nested\", \"line\": None, \"at\": None}}\n    _place_text",
+  "suite": "backend",
+  "expect": "test_errors_say_where"
  }
 ]

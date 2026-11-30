@@ -17,7 +17,7 @@ const GOALS = [
   { id: 'sun', icon: 'mdi:weather-sunset', spec: { src: { by: 'sun' }, combine: 'sun', event: 'next_setting', offset: -1800 } },
   { id: 'remember', icon: 'mdi:history', spec: { src: { by: 'entity', id: '' }, combine: 'remember' } },
 ];
-const SUN_EVENTS = ['next_rising', 'next_setting', 'next_dawn', 'next_dusk', 'next_noon'];
+const SUN_EVENTS = ['next_rising', 'next_setting', 'next_dawn', 'next_dusk', 'next_noon', 'next_midnight'];
 const WEEK = [0, 1, 2, 3, 4, 5, 6];
 const SKIP_ATTRS = new Set(['friendly_name', 'icon', 'entity_picture', 'supported_features', 'device_class', 'unit_of_measurement', 'state_class', 'attribution', 'restored', 'editable', 'id', 'entity_id', 'assumed_state']);
 const pretty = (st) => { const x = String(st).replace(/_/g, ' '); return x.charAt(0).toUpperCase() + x.slice(1); };
@@ -37,7 +37,7 @@ const goalWords = (id) => ({
   window: [T('tw_goal_window'), T('tw_goal_window_d')], logic: [T('tw_goal_logic'), T('tw_goal_logic_d')], message: [T('tw_goal_message'), T('tw_goal_message_d')],
   sun: [T('tw_goal_sun'), T('tw_goal_sun_d')], remember: [T('tw_goal_remember'), T('tw_goal_remember_d')],
 }[id]);
-const sunWords = (e) => ({ next_rising: T('tw_sun_rising'), next_setting: T('tw_sun_setting'), next_dawn: T('tw_sun_dawn'), next_dusk: T('tw_sun_dusk'), next_noon: T('tw_sun_noon') }[e]);
+const sunWords = (e) => ({ next_rising: T('tw_sun_rising'), next_setting: T('tw_sun_setting'), next_dawn: T('tw_sun_dawn'), next_dusk: T('tw_sun_dusk'), next_noon: T('tw_sun_noon'), next_midnight: T('tw_sun_midnight') }[e]);
 const kindWords = (k) => ({
   binary_sensor: [T('tw_k_binary'), T('tw_k_binary_d')], sensor: [T('tw_k_sensor'), T('tw_k_sensor_d')], switch: [T('tw_k_switch'), T('tw_k_switch_d')],
   light: [T('tw_k_light'), T('tw_k_light_d')], fan: [T('tw_k_fan'), T('tw_k_fan_d')], lock: [T('tw_k_lock'), T('tw_k_lock_d')],
@@ -157,7 +157,7 @@ export const wizardPart = {
       const keep = tw.spec && tw.spec.src;
       const base = JSON.parse(JSON.stringify(g.spec));
       // keep what it reads when the new goal reads the same kind of thing
-      const fixed = (b) => ['entity', 'clock', 'conds', 'message'].includes(b);
+      const fixed = (b) => ['entity', 'clock', 'conds', 'message', 'sun'].includes(b);
       if (keep && base.src && !fixed(base.src.by) && !fixed(keep.by)) base.src = keep;
       if (keep && !base.src && !fixed(keep.by)) base.src = keep;
       if (keep && base.src && base.src.by === 'entity' && keep.by === 'entity') base.src = keep;
@@ -166,6 +166,8 @@ export const wizardPart = {
       tw.goalOpen = false;
       tw.offText = null;
       tw.offDir = null;
+      tw.remKeep = null;
+      if (!tw.entryId) { tw.dc = ''; tw.unit = ''; tw.sc = ''; tw.kind = null; tw.acts = {}; tw.nmin = ''; tw.nmax = ''; tw.nstep = ''; }
       tw.spec = tplCleanSpec(base);
       if (id === 'above' && tw.spec.cmp) tw.spec.cmp = { op: 'gt', value: 0 };
       if (id === 'logic') { tw.crows = [['', 'on']]; }
@@ -248,6 +250,7 @@ export const wizardPart = {
       if (src.by === 'message' && !src.parts.length) return null;
       if (src.by === 'entities' && !src.ids.length) return null;
       if (['label', 'area', 'floor', 'device', 'integration'].includes(src.by) && !src.id) return null;
+      if (s.combine === 'window' && s.from === s.to) return null;
       return tplCompile(s);
     },
 
@@ -265,7 +268,7 @@ export const wizardPart = {
       let html = this._twStep(1, T('tw_q_goal'), goalBody, !!tw.goal);
       if (!s) return html;
       let i = 2;
-      if (tw.goal === 'window') html += this._twStep(i++, T('tw_q_window'), this._twWindowHtml(), true);
+      if (tw.goal === 'window') html += this._twStep(i++, T('tw_q_window'), this._twWindowHtml(), s.from !== s.to);
       else if (tw.goal === 'sun') html += this._twStep(i++, T('tw_q_sun'), this._twSunHtml(), true);
       else if (tw.goal === 'logic') html += this._twStep(i++, T('tw_q_logic'), this._twLogicHtml(), !!this._twMade());
       else if (tw.goal === 'message') html += this._twStep(i++, T('tw_q_message'), this._twMessageHtml(), !!this._twMade());
@@ -402,7 +405,7 @@ export const wizardPart = {
     // an entity's attribute instead of its state, where the goal reads one value
     _twAttrHtml() {
       const tw = this._tsw, src = tw.spec.src;
-      if (src.by !== 'entity' || !src.id || ['since'].includes(tw.goal)) return '';
+      if (src.by !== 'entity' || !src.id || ['since', 'remember'].includes(tw.goal)) return '';
       const st = this._hass.states[src.id], keys = st ? Object.keys(st.attributes).filter((k) => !SKIP_ATTRS.has(k)) : [];
       if (!keys.length && !src.attr) return '';
       return `<div class="twrow"><label class="twinl">${T('tw_read')} <select name="tw_attr"><option value="">${T('tw_its_state')}</option>${keys.map((k) => `<option value="${esc(k)}"${src.attr === k ? ' selected' : ''}>${esc(k)}${st && st.attributes[k] != null && typeof st.attributes[k] !== 'object' ? ' (' + esc(String(st.attributes[k]).slice(0, 24)) + ')' : ''}</option>`).join('')}</select></label></div>`;
@@ -418,7 +421,7 @@ export const wizardPart = {
       const s = this._tsw.spec;
       return `<div class="twchips">${SUN_EVENTS.map((e) => `<button class="chip${s.event === e ? ' on' : ''}" aria-pressed="${s.event === e ? 'true' : 'false'}" data-act="tw-sun" data-v="${e}">${sunWords(e)}</button>`).join('')}</div>
         ${this._twOffHtml(sunWords(s.event).toLowerCase())}${this._twOutHtml()}${s.out === 'count' ? this._twUnitHtml() : ''}
-        <div class="hint">${s.out === 'count' ? T('tw_sun_note_count') : T('tw_sun_note')}</div>`;
+        <div class="hint">${s.offset > 0 ? T('tw_sun_note_after') : s.out === 'count' ? T('tw_sun_note_count') : T('tw_sun_note')}</div>`;
     },
     // how far a time is moved: hours:minutes:seconds, before or after it (what as typed, kept while it can't be read)
     _twOffHtml(from) {
@@ -471,7 +474,7 @@ export const wizardPart = {
       const s = this._tsw.spec, days = new Set(s.days || WEEK);
       return `<div class="twrow"><label class="twinl">${T('tw_from')} <input type="time" name="tw_from" value="${esc(s.from)}"></label><label class="twinl">${T('tw_to')} <input type="time" name="tw_to" value="${esc(s.to)}"></label></div>
         <div class="twchips">${WEEK.map((d) => `<button class="chip${days.has(d) ? ' on' : ''}" aria-pressed="${days.has(d) ? 'true' : 'false'}" data-act="tw-day" data-v="${d}">${dayWords(d)}</button>`).join('')}</div>
-        ${s.from > s.to ? `<div class="hint">${T('tw_overnight')}</div>` : ''}`;
+        ${s.from === s.to ? `<div class="hint txbadv" role="alert">${T('tw_window_same')}</div>` : s.from > s.to ? `<div class="hint">${T('tw_overnight')}</div>` : ''}`;
     },
     // entity ids to type from (the browser's own suggestions)
     _twIdList() {
@@ -592,8 +595,10 @@ export const wizardPart = {
       return kinds.includes(tw.kind) ? tw.kind : kinds[0];
     },
     // the helper as Home Assistant's flow and YAML take it
-    _twHelper() {
-      const tw = this._tsw, made = this._twMade(), kind = this._twKind();
+    _twHelper(made = this._twMade()) {
+      const tw = this._tsw;
+      if (!made) return null;
+      const kinds = tplKindsFor(made.type), kind = kinds.includes(tw.kind) ? tw.kind : kinds[0];
       const acts = {};
       (TPL_KINDS[kind] ? TPL_KINDS[kind].acts : []).forEach((k) => {
         const a = tw.acts[k];
@@ -689,12 +694,14 @@ export const wizardPart = {
       tw.all = all || tw.members;
       this._twDraw();
       if (made && this._full() && !made.yaml) this._twPreview(made);
+      else if (tw.pflow || tw.punsub || tw.preview) { tw.preview = null; this._twDraw(); this._twPreviewStop(false, tw); }
     },
 
     // Home Assistant's own preview of the helper (template/start_preview): the entity it would make, state and all,
     // on a template helper flow kept open for it (given up when the studio closes)
     async _twPreview(made) {
-      const tw = this._tsw, helper = this._twHelper(), domain = helper.domain;
+      const tw = this._tsw, helper = this._twHelper(made), domain = helper && helper.domain;
+      if (!tw || !helper) return;
       // (not while it saves: the save has given up the preview's flow, and a new one would be left open)
       const live = () => this._tsw === tw && !tw.busy && !!this._$.modal.querySelector('.twdlg');
       // one preview at a time: a second change waits for the first's flow, so no flow is started twice

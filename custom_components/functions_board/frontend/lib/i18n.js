@@ -1,4 +1,4 @@
-export const VERSION = '0.18.2';
+export const VERSION = '0.18.3';
 export const REPO_URL = 'https://github.com/ToolAndDieGuy/functions-board';
 
 /* ---------- the board's words (4.9) ---------- */
@@ -1720,6 +1720,7 @@ export const STR = {
     tw_sun_dawn: 'Dawn',
     tw_sun_dusk: 'Dusk',
     tw_sun_noon: 'Solar noon',
+    tw_sun_midnight: 'Solar midnight',
     tw_offset: 'Offset',
     tw_off_ph: 'HH:MM:SS',
     tw_off_dir: 'Before or after',
@@ -1742,6 +1743,8 @@ export const STR = {
     tw_type_time: 'A date and time (ISO timestamp)',
     tw_sun_note_count: 'Counted to the next one, moved by the offset; below 0 once the moved time has passed.',
     tw_sun_note: 'Always from the next one: once tonight\'s sunset has passed, it\'s from tomorrow\'s.',
+    tw_sun_note_after: 'After an event, this estimates the last one from tomorrow\'s (which can drift by a minute or two as day length changes). For exact trigger timing, Home Assistant\'s Sun trigger supports after offsets directly.',
+    tw_window_same: 'Start and end times must be different.',
     tw_iso_now: 'As Home Assistant keeps it:',
     tw_q_remember: 'When it changes how, keep what?',
     tw_rem_any: 'Any change',
@@ -1752,7 +1755,7 @@ export const STR = {
     tw_rem_value_d: 'What another entity was at that moment.',
     tw_yaml_only: 'Home Assistant makes a helper that remembers only from YAML (a trigger-based template). The studio writes it; you paste it.',
     tw_yaml_1: 'Copy YAML, below.',
-    tw_yaml_2: 'Paste it into configuration.yaml (or a package): after any template: section you have, or as a new one.',
+    tw_yaml_2: 'Paste it into a YAML package file, or into configuration.yaml. If configuration.yaml already has a template: section, omit the first template: line and paste the rest under it (a second template: key overwrites the first).',
     tw_yaml_3: 'Come back and press Reload and find it: Home Assistant reloads its templates, and the studio adds the new helper to this function.',
     tw_reload_find: 'Reload and find it',
     tw_not_found: 'Not there yet: paste the YAML into configuration.yaml first, check Home Assistant\'s log if it says the YAML is wrong, then try again.',

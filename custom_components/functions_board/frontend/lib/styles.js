@@ -702,8 +702,8 @@ button:focus-visible,.chip:focus-visible,.mi:focus-visible{outline:2px solid var
 .noadmin b{color:var(--primary-text-color);font-size:16px;font-weight:500}
 .noadmin ha-icon{--mdc-icon-size:40px}
 /* toolbar follows the board's own width (HA's sidebar, dashboard columns), not the window */
-@container (max-width:900px){.tools button.sec span{display:none}.tools button.sec{padding:6px 7px}}
-@container (max-width:640px){.tools button span{display:none}.tools button{padding:6px 7px}}
+@container (max-width:900px){.tools button.sec:not([data-confirm]) span{display:none}.tools button.sec:not([data-confirm]){padding:6px 7px}}
+@container (max-width:640px){.tools button:not([data-confirm]) span{display:none}.tools button:not([data-confirm]){padding:6px 7px}}
 .scrim{display:none}
 .board.compact .list{position:absolute;z-index:8;top:0;bottom:0;left:0;width:min(300px,86%);box-shadow:6px 0 18px rgba(0,0,0,.3)}
 .board.compact:not(.nolist)>.scrim{display:block;position:absolute;inset:0;z-index:7;background:rgba(0,0,0,.35)}

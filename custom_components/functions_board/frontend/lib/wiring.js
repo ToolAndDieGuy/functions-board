@@ -308,8 +308,9 @@ export function findQuietAutomations(members, ctx, opts = {}) {
   const days = opts.days == null ? 30 : +opts.days;
   const now = opts.now == null ? Date.now() : opts.now;
   const dismissed = Array.isArray(opts.dismissed) ? opts.dismissed : [];
-  const offSet = new Set(dismissed.filter((d) => d && typeof d.k === 'string').map((d) => d.k));
-  const shown = [], hidden = [];
+  const disSet = new Set(dismissed.filter((d) => d && typeof d.k === 'string' && !d.ever).map((d) => d.k));
+  const ignSet = new Set(dismissed.filter((d) => d && typeof d.k === 'string' && d.ever).map((d) => d.k));
+  const shown = [], hidden = [], ignored = [];
   for (const k of members || []) {
     if (typeof k !== 'string' || !k.startsWith('automation.')) continue;
     const st = ctx.state(k), reg = ctx.ent(k);
@@ -331,11 +332,14 @@ export function findQuietAutomations(members, ctx, opts = {}) {
       }
     }
     if (!item) continue;
-    if (offSet.has('q|' + k)) hidden.push(item); else shown.push(item);
+    const qk = 'q|' + k;
+    if (ignSet.has(qk)) ignored.push(item);
+    else if (disSet.has(qk)) hidden.push(item);
+    else shown.push(item);
   }
   const cmp = (a, b) => (a.never !== b.never ? (a.never ? -1 : 1) : b.daysAgo - a.daysAgo || a.id.localeCompare(b.id));
-  shown.sort(cmp); hidden.sort(cmp);
-  return { shown, hidden };
+  shown.sort(cmp); hidden.sort(cmp); ignored.sort(cmp);
+  return { shown, hidden, ignored };
 }
 
 /* ---------- layered layout (left to right): inputs -> logic -> outputs ---------- */

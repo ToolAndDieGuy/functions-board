@@ -45,6 +45,14 @@ ENTITY_RE = re.compile(r"^[a-z_]+\.[a-z0-9_]+$")
 ICON_RE = re.compile(r"^[a-z]+:[a-z0-9-]+$")
 TIMEISH_RE = re.compile(r"^(\d{1,2}:\d{2}(:\d{2})?|\d{4}-\d{2}-\d{2}|-?\d+(\.\d+)?)$")
 FREE_TEXT_KEYS = frozenset({"message", "title", "text", "desc", "description", "note", "notes", "body", "content", "comment", "subtitle", "caption", "tts", "speech", "payload", "say", "tag"})
+# keys whose values may hold a location, credential or network address, even when stored as a number (0.18.3)
+REDACTED_KEYS = frozenset({
+    "latitude", "longitude", "lat", "lon", "lng", "elevation", "altitude", "gps_accuracy",
+    "code", "pin", "passcode", "password", "passwd", "secret", "token", "api_key", "apikey",
+    "access_token", "refresh_token", "webhook_id", "ssid", "bssid", "mac", "mac_address",
+    "ip_address", "local_ip", "external_ip", "public_ip", "postal_code", "postcode", "zip",
+    "address", "street", "phone", "phone_number", "email",
+})
 # values under these keys name something: a stand-in, the same one wherever that name appears
 # "svc": a phone's mobile app action, kept by the notification builder (0.11.3: named after the phone)
 NAME_KEYS = frozenset({"alias", "name", "friendly_name", "name_by_user", "original_name", "by", "user", "tab", "tabLabel", "svc"})
@@ -279,6 +287,10 @@ class Anonymiser:
                 return [self._stand_in(x, "label") if isinstance(x, str) and x else self.value(x, key) for x in v]
             child_key = None if key in ("layouts", "revs", "versions", "checks") else key
             return [self.value(x, child_key) for x in v]
+        if key and key.lower() in REDACTED_KEYS and not isinstance(v, (dict, list)):
+            if v is None or isinstance(v, bool):
+                return v
+            return "[redacted]"
         if isinstance(v, str):
             if key in ("function", "label", "label_id") and v:
                 return self._stand_in(v, "label")

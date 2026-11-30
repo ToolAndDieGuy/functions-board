@@ -190,6 +190,34 @@ async def test_anonymised_icons_stay_as_they_are(hass: HomeAssistant, hass_ws_cl
     assert cfg["icon"] == "mdi:garage-lock" and cfg["alias"] != "Garage", cfg
 
 
+async def test_anonymised_redacts_numeric_pii_and_codes(hass: HomeAssistant, hass_ws_client) -> None:
+    """0.18.3: anonymised diagnostics redact sensitive keys even when their values are numbers (GPS lat/lon, numeric PIN/code)."""
+    home = await _home(hass)
+    ws = await hass_ws_client(hass)
+    await ws.send_json_auto_id({
+        "type": "functions_board/set_checks",
+        "label": home["label"],
+        "checks": [{
+            "id": "k_gps", "name": "Location check", "at": 0,
+            "start": {"person.bramblewood_sam": {"state": "home", "attributes": {"latitude": 42.9634, "longitude": -85.6681, "gps_accuracy": 15, "battery_level": 88}}},
+            "items": [], "steps": [], "answers": [], "expect": [],
+        }],
+    })
+    assert (await ws.receive_json())["success"]
+    snap = _snapshot(home)
+    snap["items"]["automation.bramblewood_left_open"]["cfg"]["actions"].append(
+        {"action": "alarm_control_panel.alarm_disarm", "data": {"code": 9876, "pin": "5432", "brightness": 180}}
+    )
+    await ws.send_json_auto_id({"type": "functions_board/diagnostics", "anonymise": True, "label": home["label"], "snapshot": snap})
+    res = await ws.receive_json()
+    assert res["success"], res
+    dump = json.dumps(res["result"])
+    for leaked in ("42.9634", "-85.6681", "9876", "5432"):
+        assert leaked not in dump, (leaked, dump[:600])
+    # non-sensitive numbers stay intact
+    assert "180" in dump and "88" in dump
+
+
 async def test_anonymiser_case_insensitive_and_structural_label_safe(hass: HomeAssistant, hass_ws_client) -> None:
     """Phase 2: mixed-case names are redacted case-insensitively, and structural label IDs ('mode', 'on') don't corrupt keys."""
     home = await _home(hass)

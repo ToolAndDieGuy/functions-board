@@ -53,7 +53,7 @@ function yaml(v, ind) {
       return `${pad}- ${ys(x)}`;
     }).join('\n');
   }
-  return Object.entries(v).filter(([, x]) => x !== undefined && x !== null && x !== '').map(([k, x]) => {
+  return Object.entries(v).filter(([, x]) => x !== undefined && x !== '').map(([k, x]) => {
     if (x && typeof x === 'object') return `${pad}${k}:\n${yaml(x, ind + 2)}`;
     return `${pad}${k}: ${ys(x)}`;
   }).join('\n');
