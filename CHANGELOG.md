@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.19.0 (2026-11-30)
+
+- **Template Studio — full template capabilities & Custom Jinja mode:**
+  - **Custom Jinja ("Edit & Save"):** new mode tab inside Template Studio (plus one-click *Customize Jinja* from any guided goal and *Edit & Save in Studio* from Explain) to author, lint, live-preview, and save any arbitrary Jinja template with `catalog.js` snippet insertion, optional availability/icon templates, trigger-based YAML, extra YAML attributes, and full Helper / YAML / Automation / Script destinations.
+  - **Multi-condition logic (`logic`):** supports nested `AND`/`OR` sub-groups, negated checks (`is not`), numeric thresholds, attribute checks (`is_state_attr`), entity-to-entity comparisons, and embedded time windows.
+  - **Two-entity math & chained comparisons:** adds `|A − B|`, `A + B`, `A × B`, `A ÷ B` (with divide-by-zero guard), and `A ÷ B (%)` with explicit First (A) / Second (B) slots and *Swap A / B*; allows scaling on aggregates alongside threshold comparisons, plus threshold comparisons on *How long* and *Time until* durations.
+  - **Sets, attributes, exclusions & ranking:** combine multiple areas/labels/floors/domains/groups, exclude specific entities, filter or aggregate sets by attribute (`current_temperature`, `hvac_action`, `brightness`, etc.), invert state matches, extract nested/JSON paths (`from_json` + dot/index path), sort listed names by numeric value, and pick the single lowest/highest entity (*"coldest room"* / *"lowest battery"*).
+  - **Time, schedules & sun:** dynamic time-window bounds (entities or sunrise/sunset), separate weekend schedules, month filters, 12-hour clock (`%I:%M %p`), custom `strftime`, readable relative durations (`time_since` / `time_until`), and time-only `input_datetime` / `time.*` support (`today_at`).
+  - **Trigger-based templates (YAML):** adds *Daily minimum*, *Daily maximum*, and *Running counter* (with optional midnight reset), `from:`/`for:` options, multiple triggers (`state`, `numeric_state`, `time`, `time_pattern`, `event`, `webhook`), `binary_sensor` output, and custom YAML `attributes:`.
+  - **Helper metadata, controls & Scripts:** adds `state_class` (`measurement`, `total`, `total_increasing` for Energy Dashboard), full human-labeled device classes, dynamic `icon` & custom `availability` overrides, `select` and `button` helper kinds, optional `light` brightness / `cover` position templates, and inserting templates into **Scripts** alongside Automations.
+  - **Try in Sandbox:** tests unsaved draft templates live inside the current function's existing Sandbox (injecting the draft as a derived template rule).
+- **Human-readable Explainer & span highlighting:**
+  - Replaced inline glossary walls with natural English phrasing (e.g. *"all entities in area “hall”"*, *"today is a weekday (Mon–Fri)"*, *"1 hour, 30 minutes, 30 seconds"*) with collapsible `?` concept tooltips per step.
+  - Fixed dropped arguments (`default(boolean=true)`, `round(..., 'ceil'/'floor')`, `map('float', none)`, `timestamp_custom(..., false)`, `iif` 3rd arg, dynamic `join`, reversed/stepped slices) and improved summaries for `{% set %}` and `namespace` loops.
+  - Clicking a step or trap highlights its exact span in the template editor; opening Explain from Studio now shows a persistent *Back to builder* button.
+- **Studio & Board UX polish:**
+  - Independent desktop scroll panes for Template Studio and Explain, *Show all* toggle on the entity picker, accurate operator/direction-aware auto-names, direct *Share / Export YAML…* in the function `⋮` menu, ARIA `menu`/`menuitem` roles, and cleaner compact phone headers.
+
 ## 0.18.3 (2026-11-30)
 
 - **Template Studio & Explainer fixes:**

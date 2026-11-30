@@ -3086,3 +3086,77 @@ test('0.18.3 Template Studio edge cases: next_midnight, goal reset of dc, rememb
   check('0.18.3 Template Studio edge cases: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
+
+test('0.19.0 Template Studio: Custom Jinja mode, Guided->Custom->Explain->Back round-trip, Scripts, Try in Sandbox, and UX polish', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await setMode(page, 'full');
+  await openFn(page, /garage/i);
+
+  // 1. Custom Jinja mode: switch tab, edit state/avail/icon (using a corpus template FakeHA knows), check YAML
+  const sampleTpl = "{{ states('sensor.kitchen_temp') | float(0) | round(1) }}";
+  await el(page, (b) => b._twOpen({}));
+  await fbq(page, '.twdlg [data-act="tw-mode"][data-v="custom"]').click();
+  await fbq(page, '.twdlg textarea[name="tw_cstate"]').waitFor({ timeout: 5000 });
+  await fbq(page, '.twdlg textarea[name="tw_cstate"]').fill(sampleTpl);
+  await fbq(page, '.twdlg input[name="tw_cavail"]').fill("{{ has_value('sensor.kitchen_temp') }}");
+  await fbq(page, '.twdlg input[name="tw_cicon"]').fill('mdi:thermometer');
+  const custYaml = await el(page, (b) => b._twYamlText());
+  check('0.19.0 Custom Jinja mode compiles state, availability, and icon into helper YAML',
+    custYaml.includes("states('sensor.kitchen_temp')") && custYaml.includes("has_value('sensor.kitchen_temp')") && custYaml.includes('icon: "mdi:thermometer"'), custYaml);
+
+  // 2. Explain from Studio has persistent Back-to-builder button & step span highlighting (tx-hi)
+  await fbq(page, '.twdlg [data-act="tw-explain"]').click();
+  await fbq(page, '.txdlg [data-act="tx-hi"]').first().waitFor({ timeout: 5000 });
+  await fbq(page, '.txdlg [data-act="tx-hi"]').first().click();
+  const selLen = await el(page, (b) => { const ed = b._$.modal.querySelector('textarea[name="txtpl"]'); return ed ? ed.selectionEnd - ed.selectionStart : 0; });
+  check('0.19.0 Explain highlights clicked step span in template editor', selLen > 0, selLen);
+  const hasBack = await fbq(page, '.txdlg [data-act="tx-back"]').isVisible();
+  if (hasBack) {
+    await fbq(page, '.txdlg [data-act="tx-back"]').click();
+    await fbq(page, '.twdlg textarea[name="tw_cstate"]').waitFor({ timeout: 5000 });
+  }
+  const backVal = hasBack ? await fbq(page, '.twdlg textarea[name="tw_cstate"]').inputValue() : '';
+  check('0.19.0 Back to builder returns directly to Studio with Custom Jinja state preserved',
+    hasBack && backVal.includes('sensor.kitchen_temp'));
+  if (!hasBack) await el(page, (b) => b._twOpen({}));
+
+  // 3. Guided Builder new paths: logic sub-group, two-entity math + swap, names min winner, script destination, Try in Sandbox
+  await fbq(page, '.twdlg [data-act="tw-mode"][data-v="guided"]').click();
+  await el(page, (b) => b._twGoal('logic'));
+  await fbq(page, '.twdlg [data-act="tw-grp-add"]').click();
+  check('0.19.0 logic builder renders nested sub-group UI', await fbq(page, '.twdlg .twgrp').isVisible());
+
+  await el(page, (b) => {
+    b._twGoal('number');
+    b._twSet((s) => { s.src = { by: 'entities', ids: ['sensor.a', 'sensor.b'] }; s.combine = 'diff'; s.mathOp = 'pct'; });
+  });
+  await fbq(page, '.twdlg [data-act="tw-swap"]').waitFor({ timeout: 5000 });
+  await fbq(page, '.twdlg [data-act="tw-swap"]').click();
+  const swapped = await el(page, (b) => b._tsw.spec.src.ids);
+  check('0.19.0 two-entity math shows Swap A/B and swaps entity order', JSON.stringify(swapped) === JSON.stringify(['sensor.b', 'sensor.a']), swapped);
+
+  // Destination lists scripts alongside automations
+  await el(page, (b) => { b._twSet((s) => { s.src = { by: 'entity', id: 'cover.garage_door' }; s.combine = 'text'; }); b._tsw.dest = 'automation'; b._twDraw(); });
+  const hasScript = await el(page, (b) => [...b._$.modal.querySelectorAll('select[name="tw_auto"] option')].some((o) => o.value.startsWith('script.')));
+  check('0.19.0 automation/script destination lists scripts alongside automations', hasScript);
+
+  // Try in Sandbox injects draft template into existing Sandbox (single simulation engine)
+  await el(page, (b) => { b._tsw.dest = 'helper'; b._tsw.name = 'Draft Door Check'; b._twDraw(); });
+  await fbq(page, '.twdlg [data-act="tw-sandbox"]').click();
+  await until(() => el(page, (b) => (b._sbxOn() && b._sbx.eng && b._sbx.opts.derived['sensor.draft_door_check']) || null), 10000);
+  check('0.19.0 Try in Sandbox launches existing Sandbox with draft template helper injected as derived rule',
+    await el(page, (b) => !!(b._sbx.opts.derived['sensor.draft_door_check'] && b._sbx.opts.derived['sensor.draft_door_check'].rule.kind === 'template')));
+  await fbq(page, '.drawer [data-act="close"]').click();
+
+  // 4. Function menu has Share / Export YAML and role="menu" / role="menuitem"
+  await fbq(page, '.title [data-act="fn-menu"]').click();
+  const menuMeta = await el(page, (b) => ({
+    role: b._menuEl && b._menuEl.getAttribute('role'),
+    share: !!(b._menuEl && b._menuEl.querySelector('[data-act="fnm-share"]')),
+    itemRole: b._menuEl && b._menuEl.querySelector('.mi') && b._menuEl.querySelector('.mi').getAttribute('role'),
+  }));
+  check('0.19.0 function menu exposes Share / Export YAML and menu ARIA roles',
+    menuMeta.role === 'menu' && menuMeta.itemRole === 'menuitem' && menuMeta.share, menuMeta);
+  check('0.19.0 Template Studio & UX polish: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});

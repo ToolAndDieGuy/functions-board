@@ -1,4 +1,4 @@
-style {80006 chars, #2511efc6}
+style {81318 chars, #9638de97}
 div.board.m-panel.pc
   aside.list
     div.lhead
@@ -381,18 +381,21 @@ Related, not in this function. Select it to add it."
           button data-act="toast-act" data-i="0" | Undo
       div.drawer hidden role="complementary"
   div.modal hidden
-  div.menu style="max-height: #; top: #; left: #;"
+  div.menu role="menu" style="max-height: #; top: #; left: #;"
     div.mtitle | Garage
-    button.mi data-act="fnm-edit" data-label="garage"
+    button.mi data-act="fnm-edit" data-label="garage" role="menuitem"
       ha-icon icon="mdi:pencil-outline"
       span | Edit name, icon, colour
-    button.mi data-act="fnm-hide" data-label="garage" title="The label, everything in it and the layout stay; you can bring it back"
+    button.mi data-act="fnm-share" data-label="garage" role="menuitem"
+      ha-icon icon="mdi:share-variant-outline"
+      span | Share / Export YAML…
+    button.mi data-act="fnm-hide" data-label="garage" role="menuitem" title="The label, everything in it and the layout stay; you can bring it back"
       ha-icon icon="mdi:eye-off-outline"
       span | Hide from board
-    div.msep
-    button.mi data-act="fnm-del" data-label="garage" disabled title="Full manager only: switch it on in the Functions Board integration's options"
+    div.msep role="separator"
+    button.mi data-act="fnm-del" data-label="garage" disabled role="menuitem" title="Full manager only: switch it on in the Functions Board integration's options"
       ha-icon icon="mdi:label-off-outline"
       span | Delete function…
-    button.mi data-act="fnm-delall" data-label="garage" disabled title="Full manager only: switch it on in the Functions Board integration's options"
+    button.mi data-act="fnm-delall" data-label="garage" disabled role="menuitem" title="Full manager only: switch it on in the Functions Board integration's options"
       ha-icon icon="mdi:delete-outline"
       span | Delete function and its items…

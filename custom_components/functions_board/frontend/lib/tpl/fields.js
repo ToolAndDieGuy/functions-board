@@ -45,8 +45,12 @@ export function tplPut(cfg, where, template, alias) {
     return out[k];
   };
   const named = (o) => (alias ? Object.assign(o, { alias }) : o);
-  if (where.as === 'condition') list('conditions', 'condition').push(named({ condition: 'template', value_template: template }));
-  else if (where.as === 'trigger') {
+  if (where.as === 'condition') {
+    // scripts have a sequence (no top-level conditions key): prepend a condition step in sequence
+    if (out.sequence !== undefined && out.conditions === undefined && out.condition === undefined) {
+      out.sequence = [named({ condition: 'template', value_template: template }), ...(Array.isArray(out.sequence) ? out.sequence : out.sequence ? [out.sequence] : [])];
+    } else list('conditions', 'condition').push(named({ condition: 'template', value_template: template }));
+  } else if (where.as === 'trigger') {
     const k = out.trigger !== undefined && out.triggers === undefined;
     list('triggers', 'trigger').push(named(k ? { platform: 'template', value_template: template } : { trigger: 'template', value_template: template }));
   } else if (where.as === 'wait') {

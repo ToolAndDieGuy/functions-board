@@ -2216,6 +2216,7 @@ export class FunctionsBoard extends HTMLElement {
           'left-new': (el) => { this._leftNew(el.dataset.id); },
           'fn-menu': (el) => { this._fnMenu(el, el.dataset.label); },
           'fnm-edit': (el) => { this._closeMenu(); this._fnModal(el.dataset.label); },
+          'fnm-share': () => { this._closeMenu(); this._diagModal(null); },
           'fnm-hide': (el) => { this._closeMenu(); this._hideFunction(el.dataset.label); },
           'fnm-del': (el) => { this._closeMenu(); this._deleteFnDialog(el.dataset.label, false); },
           'fnm-delall': (el) => { this._closeMenu(); this._deleteFnDialog(el.dataset.label, true); },
@@ -2257,16 +2258,29 @@ export class FunctionsBoard extends HTMLElement {
           'tx-src': (el) => { this._txPick(+el.dataset.i); },
           'tx-fix': (el) => { this._txFix(+el.dataset.i); },
           'tx-copy': () => { this._txCopy(); },
+          'tx-hi': (el) => { this._txHi(el.dataset.span); },
+          'tx-back': () => { this._txBack(); },
+          'tx-custom': () => { this._txToCustom(); },
           'tx-studio': () => { const tx = this._tx; if (tx && tx.key) this._twFromHelper({ key: tx.key, name: tx.name }); },
         },
         wizard: {
           'tw-open': (el) => { if (!this._ver) this._twOpen({ goal: el.dataset.kind || null }); },
+          'tw-mode': (el) => { this._twMode(el.dataset.v); },
+          'tw-ctype': (el) => { this._twAct('ctype', el); },
           'tw-goal': (el) => { this._twGoal(el.dataset.goal); },
           'tw-goal-change': () => { if (this._tsw) { this._tsw.goalOpen = true; this._twDraw(); } },
           'tw-by': (el) => { this._twBy(el.dataset.by); },
           'tw-ent': (el) => { this._twEnt(el.dataset.k, el.dataset.one === '1'); },
+          'tw-showall': (el) => { this._twAct('showall', el); },
+          'tw-src-tog': (el) => { this._twAct('src-tog', el); },
+          'tw-ex-del': (el) => { this._twAct('ex-del', el); },
           'tw-state': (el) => { this._twState(el.dataset.st); },
+          'tw-neg': (el) => { this._twAct('neg', el); },
+          'tw-pick': (el) => { this._twAct('pick', el); },
+          'tw-sort': (el) => { this._twAct('sort', el); },
           'tw-combine': (el) => { this._twCombine(el.dataset.c); },
+          'tw-math': (el) => { this._twAct('math', el); },
+          'tw-swap': (el) => { this._twAct('swap', el); },
           'tw-missing': (el) => { this._twMissing(el.dataset.m); },
           'tw-cmp-off': () => { this._twCmpOff(); },
           'tw-row-add': () => { this._twRowAdd(); },
@@ -2275,6 +2289,8 @@ export class FunctionsBoard extends HTMLElement {
           'tw-sun': (el) => { this._twAct2('sun', el); },
           'tw-rem-to': (el) => { this._twAct2('rem-to', el); },
           'tw-rem-keep': (el) => { this._twAct2('rem-keep', el); },
+          'tw-rm-mode': (el) => { this._twAct2('rm-mode', el); },
+          'tw-rm-kind': (el) => { this._twAct2('rm-kind', el); },
           'tw-num': (el) => { this._twAct('num', el); },
           'tw-unit': (el) => { this._twAct('unit', el); },
           'tw-dir': (el) => { this._twAct('dir', el); },
@@ -2283,16 +2299,24 @@ export class FunctionsBoard extends HTMLElement {
           'tw-since-state': (el) => { this._twAct('since-state', el); },
           'tw-scale': (el) => { this._twAct('scale', el); },
           'tw-day': (el) => { this._twAct('day', el); },
+          'tw-month': (el) => { this._twAct('month', el); },
+          'tw-weekend': (el) => { this._twAct('weekend', el); },
           'tw-op': (el) => { this._twAct('op', el); },
           'tw-crow-add': (el) => { this._twAct('crow-add', el); },
+          'tw-grp-add': (el) => { this._twAct('grp-add', el); },
           'tw-crow-del': (el) => { this._twAct('crow-del', el); },
           'tw-mrow-add': (el) => { this._twAct('mrow-add', el); },
           'tw-mrow-del': (el) => { this._twAct('mrow-del', el); },
+          'tw-attr-add': (el) => { this._twAct('attr-add', el); },
+          'tw-attr-del': (el) => { this._twAct('attr-del', el); },
+          'tw-trig-add': (el) => { this._twAct('trig-add', el); },
+          'tw-trig-del': (el) => { this._twAct('trig-del', el); },
           'tw-row-del': (el) => { this._twRowDel(+el.dataset.i); },
           'tw-wmode': (el) => { this._twWmode(el.dataset.v); },
           'tw-dest': (el) => { if (this._tsw) { this._tsw.dest = el.dataset.v; this._twDraw(); } },
           'tw-as': (el) => { if (this._tsw) { this._tsw.as = el.dataset.v; this._twDraw(); } },
           'tw-explain': () => { this._twExplain(); },
+          'tw-sandbox': () => { this._twSandbox(); },
           'tw-yaml': () => { this._twYaml(); },
           'tw-save': () => { this._twSave(); },
         },
@@ -2778,8 +2802,9 @@ export class FunctionsBoard extends HTMLElement {
       this._menuAnchor = anchor;
       const m = document.createElement('div');
       m.className = 'menu';
-      m.innerHTML = (title ? `<div class="mtitle">${esc(title)}</div>` : '') + items.map((it) => it.sep ? '<div class="msep"></div>'
-        : `<button class="mi" ${it.act ? `data-act="${it.act}"` : ''} ${Object.entries(it.data || {}).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ')} ${it.disabled ? 'disabled' : ''} ${it.title ? `title="${esc(it.title)}"` : ''}>`
+      m.setAttribute('role', 'menu');
+      m.innerHTML = (title ? `<div class="mtitle">${esc(title)}</div>` : '') + items.map((it) => it.sep ? '<div class="msep" role="separator"></div>'
+        : `<button class="mi" role="menuitem" ${it.act ? `data-act="${it.act}"` : ''} ${Object.entries(it.data || {}).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ')} ${it.disabled ? 'disabled' : ''} ${it.title ? `title="${esc(it.title)}"` : ''}>`
           + (it.icon ? `<ha-icon icon="${esc(it.icon)}"></ha-icon>` : '') + `<span>${esc(it.text)}</span></button>`).join('');
       this._$.board.appendChild(m);
       this._menuEl = m;

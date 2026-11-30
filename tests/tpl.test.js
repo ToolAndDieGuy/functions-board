@@ -289,3 +289,153 @@ const { tplCompile, tplCleanSpec, tplDecompile } = lib;
     orderBad.length === 0 && !!elifItem && elifItem.guard === "not ((is_state('binary_sensor.door', 'on')))" || (orderBad.length === 0 && !!elifItem && /not \(is_state\('binary_sensor\.door', 'on'\)\)/.test(elifItem.guard)),
     { orderBad: orderBad.slice(0, 5), elifItem });
 }
+
+// ---- 0.19.0: full Template Studio capabilities (all 8 categories) + human-readable Explainer
+{
+  const { tplCompile, tplHelper, tplAction, tplPut, tplKindsFor, tplExplain, tplSteps } = lib;
+
+  // 1. Rich multi-condition logic: nested group, NOT state, numeric threshold, attribute check, compare 2, window
+  const richLogic = tplCompile({
+    src: {
+      by: 'conds',
+      conds: [
+        { kind: 'state', id: 'person.home_user', state: 'home', not: true },
+        { kind: 'num', id: 'sensor.t1', op: 'gt', value: 25 },
+        { kind: 'attr', id: 'climate.hall', attr: 'hvac_action', value: 'heating' },
+        { kind: 'cmp2', a: 'sensor.t1', op: 'gt', b: 'sensor.t2' },
+        { kind: 'window', from: '22:00', to: '06:00' },
+        { kind: 'group', op: 'or', items: [['binary_sensor.w1', 'on'], ['binary_sensor.d1', 'on']] },
+      ],
+    },
+    combine: 'logic',
+    op: 'and',
+  });
+  check('0.19.0 logic supports NOT, numeric thresholds, attributes, entity-vs-entity, time window, and nested AND/OR groups',
+    richLogic.type === 'bool'
+    && richLogic.state.includes("not is_state('person.home_user', 'home')")
+    && richLogic.state.includes("states('sensor.t1') | float(none) > 25")
+    && richLogic.state.includes("is_state_attr('climate.hall', 'hvac_action', 'heating')")
+    && richLogic.state.includes("(states('sensor.t1') | float(none)) > (states('sensor.t2') | float(none))")
+    && richLogic.state.includes("today_at('22:00')")
+    && richLogic.state.includes("(is_state('binary_sensor.w1', 'on') or is_state('binary_sensor.d1', 'on'))"),
+    richLogic.state);
+
+  // 2. Two-entity math (+, *, /, abs diff, ratio %) with divide-by-zero guard; scale on aggregates + cmp; since/until + cmp
+  const pct = tplCompile({ src: { by: 'entities', ids: ['sensor.a', 'sensor.b'] }, combine: 'diff', mathOp: 'pct', round: 1 });
+  const absD = tplCompile({ src: { by: 'entities', ids: ['sensor.a', 'sensor.b'] }, combine: 'diff', mathOp: 'abs_diff' });
+  const aggScaleCmp = tplCompile({ src: { by: 'area', id: 'hall' }, combine: 'average', scale: { mul: 1.8, add: 32 }, cmp: { op: 'gt', value: 72 } });
+  const sinceCmp = tplCompile({ src: { by: 'entity', id: 'binary_sensor.door' }, combine: 'since', state: ['on'], unit: 'min', cmp: { op: 'gt', value: 15 } });
+  check('0.19.0 two-entity math (pct with b!=0 guard, abs_diff), scaled aggregate with threshold, and since with threshold',
+    pct.type === 'number' && pct.state.includes('and b != 0') && pct.state.includes('((a / b) * 100) | round(1)')
+    && absD.state.includes('(a - b) | abs')
+    && aggScaleCmp.type === 'bool' && aggScaleCmp.state.includes('(value * 1.8 + 32)') && aggScaleCmp.state.includes('> 72')
+    && sinceCmp.type === 'bool' && sinceCmp.state.includes('> 15'),
+    [pct.state, absD.state, aggScaleCmp.state, sinceCmp.state]);
+
+  // 3. Multi-source sets, exclude list, attribute on sets, inverted state match, nested JSON path, min/max winner & sort by value
+  const multiEx = tplCompile({
+    src: { by: 'domain', domains: ['light', 'switch'] },
+    exclude: ['light.nightlight'],
+    combine: 'count',
+    state: ['on'],
+    neg: true,
+  });
+  const setAttr = tplCompile({ src: { by: 'domain', domain: 'climate' }, attr: 'current_temperature', combine: 'average', round: 1 });
+  const coldest = tplCompile({ src: { by: 'area', ids: ['hall', 'kitchen'] }, combine: 'names', pick: 'min', empty: 'None' });
+  const jsonPath = tplCompile({ src: { by: 'entity', id: 'sensor.weather_raw', attr: 'payload', path: 'forecast[0].temperature', json: true }, combine: 'value' });
+  check('0.19.0 multi-source sets, exclude, set attributes, inverted match, min winner, and nested JSON path',
+    multiEx.state.includes('(states.light | list + states.switch | list)')
+    && multiEx.state.includes("rejectattr('entity_id', 'eq', 'light.nightlight')")
+    && multiEx.state.includes("rejectattr('state', 'eq', 'on')")
+    && setAttr.state.includes("selectattr('attributes.current_temperature', 'defined')")
+    && setAttr.state.includes("map(attribute='attributes.current_temperature')")
+    && coldest.state.includes("area_entities('hall') + area_entities('kitchen')")
+    && coldest.state.includes('sort(attribute=0)') && coldest.state.includes("| first | default('None')")
+    && jsonPath.state.includes('from_json(none)') && jsonPath.state.includes(".get('forecast')") && jsonPath.state.includes('_src[0]') && jsonPath.state.includes(".get('temperature')"),
+    [multiEx.state, setAttr.state, coldest.state, jsonPath.state]);
+
+  // 4. Time, schedules & sun: dynamic bounds (entity/sun), weekend schedule, months, clock12/custom/relative, timeOnly until
+  const dynWin = tplCompile({
+    src: { by: 'clock' }, combine: 'window',
+    from: { by: 'sun', event: 'next_setting' }, to: { by: 'entity', id: 'input_datetime.bedtime' },
+    weekend: { from: '23:00', to: '08:00' }, months: [11, 12, 1, 2],
+  });
+  const c12 = tplCompile({ src: { by: 'sun' }, combine: 'sun', event: 'next_rising', out: 'clock12' });
+  const rel = tplCompile({ src: { by: 'entity', id: 'binary_sensor.door' }, combine: 'since', out: 'relative' });
+  const tOnly = tplCompile({ src: { by: 'entity', id: 'input_datetime.alarm_time' }, combine: 'until', timeOnly: true, unit: 'min' });
+  check('0.19.0 dynamic sun/entity window, weekend schedule, months, 12h/relative formats, and time-only until',
+    dynWin.state.includes("state_attr('sun.sun', 'next_setting')") && dynWin.state.includes("today_at(states('input_datetime.bedtime'))")
+    && dynWin.state.includes("today_at('23:00')") && dynWin.state.includes('now().month in [1, 2, 11, 12]')
+    && c12.state.includes("strftime('%I:%M %p')") && c12.type === 'text'
+    && rel.state.includes('time_since(') && rel.type === 'text'
+    && tOnly.state.includes("today_at(states('input_datetime.alarm_time'))"),
+    [dynWin.state, c12.state, rel.state, tOnly.state]);
+
+  // 5. Trigger-based templates: daily_max, counter with midnight reset, from/for, extra triggers & attributes, binary_sensor
+  const dMax = tplCompile({ src: { by: 'entity', id: 'sensor.t1' }, combine: 'remember', mode: 'daily_max' });
+  const cntMid = tplCompile({ src: { by: 'entity', id: 'binary_sensor.door' }, combine: 'remember', mode: 'counter', to: 'on', from: 'off', for: '00:00:10', reset: 'midnight' });
+  const remYaml = tplHelper(dMax, { name: 'Daily Peak', unit: '°C', sc: 'measurement', uid: 'fb_peak' });
+  check('0.19.0 trigger-based daily_max and midnight-reset counter with multiple triggers and YAML metadata',
+    dMax.yaml && dMax.triggers.length === 2 && dMax.state.includes('this.state | float(none)') && dMax.state.includes("trigger.id == 'reset'")
+    && cntMid.triggers.length === 2 && cntMid.triggers[1].from === 'off' && cntMid.triggers[1].for === '00:00:10' && cntMid.state.includes('(this.state | int(0)) + 1')
+    && remYaml.yaml.includes('triggers:') && remYaml.yaml.includes('at: "00:00:00"') && remYaml.yaml.includes('state_class: measurement'),
+    [dMax, cntMid, remYaml.yaml]);
+
+  // 6. Helper metadata & controls: select, button, icon, custom avail, total_increasing, light/cover extras, YAML attributes
+  const selH = tplHelper({ state: "{{ states('input_select.mode') }}", type: 'text' }, {
+    kind: 'select', name: 'Room Mode', icon: 'mdi:tune', avail: "{{ has_value('input_select.mode') }}",
+    extra: { options: "{{ ['Home', 'Away'] }}" },
+    acts: { select_option: tplAction('input_select.mode', 'select_option', 'option') },
+    attrs: [['source', "{{ 'board' }}"]],
+  });
+  const btnH = tplHelper({ state: '', type: 'action' }, { kind: 'button', name: 'Ping', acts: { press: tplAction('script.ping', 'turn_on') } });
+  const engH = tplHelper({ state: "{{ states('sensor.kwh') | float(0) }}", type: 'number' }, { kind: 'sensor', name: 'Grid Energy', unit: 'kWh', dc: 'energy', sc: 'total_increasing' });
+  check('0.19.0 helper supports select, button, icon, custom availability, total_increasing, and YAML attributes',
+    tplKindsFor('text').includes('select') && tplKindsFor('action').includes('button')
+    && selH.domain === 'select' && selH.missing.length === 0 && selH.yaml.includes('options:') && selH.yaml.includes('icon: "mdi:tune"') && selH.yaml.includes('availability:') && selH.yaml.includes('attributes:')
+    && btnH.domain === 'button' && btnH.missing.length === 0 && btnH.yaml.includes('press:')
+    && engH.flow.state_class === 'total_increasing',
+    [selH, btnH, engH]);
+
+  // 7. Insert into a Script (condition into sequence, wait into sequence, variable, replace)
+  const scCfg = { alias: 'My script', sequence: [{ action: 'light.turn_on', target: { entity_id: 'light.a' }, data: { message: '{{ 1 }}' } }] };
+  const scCond = tplPut(scCfg, { as: 'condition' }, "{{ is_state('binary_sensor.door', 'on') }}", 'Door open');
+  check('0.19.0 tplPut inserts template conditions into a script sequence',
+    Array.isArray(scCond.sequence) && scCond.sequence.length === 2 && scCond.sequence[0].condition === 'template' && scCond.sequence[0].alias === 'Door open',
+    scCond);
+
+  // 8. Human-readable Explainer: natural phrasing, no dictionary dumps, fixed dropped args & summaries, step hints
+  const exWin = tplExplain(PARSED.block_window_night_weekdays);
+  const exArea = tplExplain(PARSED.block_average_area);
+  const exNames = tplExplain(PARSED.block_names_below);
+  const fakeArgs = {
+    ok: true, source: "{{ x | default('n/a', boolean=true) | round(1, 'ceil') | timestamp_custom('%H:%M', false) }}", spans: true, tags: [[0, 80, 'out']],
+    tree: {
+      t: 'Template', l: 1, s: [0, 80], body: [{
+        t: 'Output', l: 1, s: [3, 77], nodes: [{
+          t: 'Filter', l: 1, s: [3, 77], name: 'timestamp_custom', args: [{ t: 'Const', l: 1, value: '%H:%M' }, { t: 'Const', l: 1, value: false }], kwargs: [],
+          node: {
+            t: 'Filter', l: 1, s: [3, 45], name: 'round', args: [{ t: 'Const', l: 1, value: 1 }, { t: 'Const', l: 1, value: 'ceil' }], kwargs: [],
+            node: {
+              t: 'Filter', l: 1, s: [3, 30], name: 'default', args: [{ t: 'Const', l: 1, value: 'n/a' }], kwargs: [{ t: 'Keyword', key: 'boolean', value: { t: 'Const', value: true } }],
+              node: { t: 'Name', l: 1, s: [3, 4], name: 'x', ctx: 'load' },
+            },
+          },
+        }],
+      }],
+    },
+  };
+  const exArgsText = tplSteps(tplExplain(fakeArgs).steps).map((s) => s.text).join(' | ');
+  const fakeSlice = {
+    ok: true, source: '{{ xs[::-1] }}', spans: true, tags: [[0, 14, 'out']],
+    tree: { t: 'Template', l: 1, s: [0, 14], body: [{ t: 'Output', l: 1, s: [3, 11], nodes: [{ t: 'Getitem', l: 1, s: [3, 11], node: { t: 'Name', name: 'xs', ctx: 'load' }, arg: { t: 'Slice', start: null, stop: null, step: { t: 'Neg', node: { t: 'Const', value: 1 } } } }] }] },
+  };
+  check('0.19.0 explainer produces natural English (weekday, area, namespace summary, hints, and no dropped filter/slice args)',
+    /today is a weekday \(Mon–Fri\)/.test(exWin.summary) && !/updates every minute/.test(exWin.summary)
+    && tplSteps(exArea.steps).some((s) => /all entities in area “hall”/.test(s.text) && !!s.hint)
+    && tplSteps(exArea.steps).some((s) => /each as a number \(none when not a number\)/.test(s.text))
+    && /Collects matching items in a loop/.test(exNames.summary)
+    && /is empty or is false/.test(exArgsText) && /rounded up/.test(exArgsText) && /\(in UTC\)/.test(exArgsText)
+    && /reversed/.test(tplExplain(fakeSlice).summary),
+    { win: exWin.summary, names: exNames.summary, args: exArgsText, slice: tplExplain(fakeSlice).summary });
+}

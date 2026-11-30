@@ -13,7 +13,35 @@ import { TPL_CATALOG } from './catalog.js';
 import { tplWord } from './words.js';
 
 const ENTITY_RE = /^[a-z_]+\.[a-z0-9_]+$/;
-const SHORT = 72;
+const SHORT = 115;
+const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const EXPAND_BY = {
+  area_entities: (name) => T('tpl_expand_area', { name }),
+  floor_entities: (name) => T('tpl_expand_floor', { name }),
+  label_entities: (name) => T('tpl_expand_label', { name }),
+  device_entities: (name) => T('tpl_expand_device', { name }),
+  integration_entities: (name) => T('tpl_expand_integration', { name }),
+};
+function fmtDays(xs) {
+  const s = [...new Set(xs)].sort((a, b) => a - b);
+  if (s.join(',') === '0,1,2,3,4') return T('tpl_days_weekdays');
+  if (s.join(',') === '5,6') return T('tpl_days_weekend');
+  return s.map((d) => DAY_SHORT[d] || String(d)).join(', ');
+}
+function fmtMonths(xs) {
+  return [...new Set(xs)].sort((a, b) => a - b).map((m) => MONTH_SHORT[m - 1] || String(m)).join(', ');
+}
+function fmtTimedelta(n) {
+  const parts = [];
+  const units = [['days', 'day', 'days'], ['hours', 'hour', 'hours'], ['minutes', 'minute', 'minutes'], ['seconds', 'second', 'seconds']];
+  const kw = Object.fromEntries((n.kwargs || []).map((k) => [k.key, k.value]));
+  for (const [k, s1, s2] of units) {
+    const v = kw[k];
+    if (v && v.t === 'Const' && typeof v.value === 'number' && v.value) parts.push(`${v.value} ${Math.abs(v.value) === 1 ? s1 : s2}`);
+  }
+  return parts.length ? parts.join(', ') : null;
+}
 // what's known only when the template runs, by where it's used
 const RUN_VAR = {
   trigger: () => T('tpl_v_trigger'),
@@ -200,6 +228,22 @@ export function tplExplain(parsed, opts) {
         if (n.node && n.node.t === 'Test') return T('tpl_test_not', { what: inline(n.node.node, cx), test: testWords(n.node, cx) });
         return T('tpl_not_so', { a: inline(n.node, cx, true) });
       case 'Compare': {
+        // idiomatic weekday / yesterday / month list checks
+        if ((n.ops || []).length === 1 && n.ops[0].op === 'in' && n.ops[0].expr && n.ops[0].expr.t === 'List') {
+          const vals = (n.ops[0].expr.items || []).map((x) => (x.t === 'Const' && typeof x.value === 'number' ? x.value : null));
+          if (vals.length && vals.every((v) => v !== null)) {
+            const le = n.expr;
+            const isNowCall = (x) => x && x.t === 'Call' && x.node && x.node.t === 'Name' && x.node.name === 'now' && !(x.args || []).length;
+            const isWeekdayCall = (x) => x && x.t === 'Call' && x.node && x.node.t === 'Getattr' && x.node.attr === 'weekday' && isNowCall(x.node.node);
+            if (isWeekdayCall(le) && vals.every((v) => v >= 0 && v <= 6)) return T('tpl_weekday_in', { days: fmtDays(vals) });
+            if (le && le.t === 'Mod' && le.right && le.right.t === 'Const' && le.right.value === 7 && le.left && le.left.t === 'Sub' && isWeekdayCall(le.left.left) && le.left.right && le.left.right.t === 'Const' && le.left.right.value === 1 && vals.every((v) => v >= 0 && v <= 6)) {
+              return T('tpl_yday_in', { days: fmtDays(vals) });
+            }
+            if (le && le.t === 'Getattr' && le.attr === 'month' && isNowCall(le.node) && vals.every((v) => v >= 1 && v <= 12)) {
+              return T('tpl_month_in', { months: fmtMonths(vals) });
+            }
+          }
+        }
         let left = inline(n.expr, cx);
         const parts = [];
         for (const op of n.ops || []) {
@@ -258,7 +302,14 @@ export function tplExplain(parsed, opts) {
     const arg = n.arg;
     const what = inline(n.node, cx);
     if (arg && arg.t === 'Slice') {
-      return T('tpl_slice', { a: arg.start ? inline(arg.start, cx) : T('tpl_slice_start'), b: arg.stop ? inline(arg.stop, cx) : T('tpl_slice_end'), what });
+      const step = arg.step;
+      if (!arg.start && !arg.stop && ((step && step.t === 'Neg' && step.node && step.node.t === 'Const' && step.node.value === 1) || (step && step.t === 'Const' && step.value === -1))) {
+        return T('tpl_slice_rev', { what });
+      }
+      const a = arg.start ? inline(arg.start, cx) : T('tpl_slice_start');
+      const b = arg.stop ? inline(arg.stop, cx) : T('tpl_slice_end');
+      if (step) return T('tpl_slice_step', { a, b, step: inline(step, cx), what });
+      return T('tpl_slice', { a, b, what });
     }
     if (isConst(arg, 'number')) {
       if (arg.value === 0) return T('tpl_item_first', { what });
@@ -288,6 +339,31 @@ export function tplExplain(parsed, opts) {
         case 'now': if (!a.length) return T('tpl_now'); break;
         case 'utcnow': if (!a.length) return T('tpl_utcnow'); break;
         case 'today_at': return T('tpl_today_at', { time: a[0] ? inline(a[0], cx) : '00:00' });
+        case 'expand': {
+          if (a.length === 1 && a[0] && a[0].t === 'Call' && a[0].node && a[0].node.t === 'Name' && EXPAND_BY[a[0].node.name]) {
+            const inner = a[0].args && a[0].args[0];
+            if (inner) return EXPAND_BY[a[0].node.name](inline(inner, cx));
+          }
+          if (a.length === 1) return T('tpl_expand_of', { what: inline(a[0], cx) });
+          break;
+        }
+        case 'area_entities': case 'floor_entities': case 'label_entities': case 'device_entities': case 'integration_entities':
+          if (a[0]) return EXPAND_BY[fn.name](inline(a[0], cx));
+          break;
+        case 'as_datetime':
+          if (a[0]) return a[1] ? T('tpl_as_datetime_or', { what: inline(a[0], cx), d: inline(a[1], cx) }) : T('tpl_as_datetime', { what: inline(a[0], cx) });
+          break;
+        case 'as_local':
+          if (a[0]) return T('tpl_as_local_fn', { what: inline(a[0], cx) });
+          break;
+        case 'timedelta': {
+          const dur = fmtTimedelta(n);
+          if (dur) return T('tpl_timedelta', { dur });
+          break;
+        }
+        case 'time_since': if (a[0]) return T('tpl_time_since_fn', { what: inline(a[0], cx) }); break;
+        case 'time_until': if (a[0]) return T('tpl_time_until_fn', { what: inline(a[0], cx) }); break;
+        case 'relative_time': if (a[0]) return T('tpl_relative_time_fn', { what: inline(a[0], cx) }); break;
         case 'namespace': return T('tpl_namespace', { items: argsOf(n, cx) || T('tpl_nothing') });
         case 'range': return T('tpl_range', { args: argsOf(n, cx) });
         default: break;
@@ -300,6 +376,9 @@ export function tplExplain(parsed, opts) {
     }
     // a method of what's before the dot: now().strftime('%H:%M'), ns.update(c=1), 'a,b'.split(',')
     if (fn && fn.t === 'Getattr') {
+      if (fn.attr === 'weekday' && fn.node && fn.node.t === 'Call' && fn.node.node && fn.node.node.t === 'Name' && fn.node.node.name === 'now' && !a.length) {
+        return T('tpl_weekday');
+      }
       const what = inline(fn.node, cx);
       const s0 = strArg(a[0]);
       switch (fn.attr) {
@@ -352,12 +431,20 @@ export function tplExplain(parsed, opts) {
       }
       case 'round': {
         const p = a[0] || kw.precision;
+        const m = strArg(a[1] || kw.method);
+        const dir = m === 'ceil' ? T('tpl_round_up') : m === 'floor' ? T('tpl_round_down') : null;
+        if (dir) {
+          if (!p || (isConst(p, 'number') && p.value === 0)) return T('tpl_f_round_dir0', { dir });
+          return T('tpl_f_round_dir', { dir, n: inline(p, cx) });
+        }
         if (!p || (isConst(p, 'number') && p.value === 0)) return T('tpl_f_round0');
         if (isConst(p, 'number')) return P('tpl_f_round_n', p.value);
         return T('tpl_f_round', { n: inline(p, cx) });
       }
-      case 'default': case 'd':
-        return a[1] && a[1].t === 'Const' && a[1].value === true ? T('tpl_f_default_empty', { x: inline(a[0], cx) }) : T('tpl_f_default', { x: a[0] ? inline(a[0], cx) : quote('') });
+      case 'default': case 'd': {
+        const empty = (a[1] && a[1].t === 'Const' && a[1].value === true) || (kw.boolean && kw.boolean.t === 'Const' && kw.boolean.value === true);
+        return empty ? T('tpl_f_default_empty', { x: a[0] ? inline(a[0], cx) : quote('') }) : T('tpl_f_default', { x: a[0] ? inline(a[0], cx) : quote('') });
+      }
       case 'select': case 'reject': {
         if (s0 === null) return f.name === 'select' ? T('tpl_f_select_true') : T('tpl_f_reject_true');
         const test = tplWord('tests', s0) || s0;
@@ -375,14 +462,57 @@ export function tplExplain(parsed, opts) {
       }
       case 'map':
         if (kw.attribute && isConst(kw.attribute, 'string')) return T('tpl_f_map_attr', { attr: kw.attribute.value });
-        if (s0 !== null) return T('tpl_f_map', { f: s0, words: tplWord('filters', s0) || tplWord('globals', s0) });
+        if ((s0 === 'float' || s0 === 'int') && (a[1] || kw.default)) {
+          const kind = s0 === 'int' ? T('tpl_whole_number') : T('tpl_a_number');
+          return T('tpl_f_map_num', { kind, d: inline(a[1] || kw.default, cx) });
+        }
+        if (s0 !== null) return T('tpl_f_map', { f: s0 });
         break;
-      case 'join': return T('tpl_f_join', { sep: quote(s0 !== null ? s0 : '') });
+      case 'join': return T('tpl_f_join', { sep: a[0] ? (s0 !== null ? quote(s0) : inline(a[0], cx)) : quote('') });
       case 'count': case 'length': return T('tpl_f_count');
       case 'list': return T('tpl_f_list');
+      case 'as_local': return T('tpl_f_as_local');
+      case 'as_datetime': return T('tpl_f_as_datetime');
+      case 'average': {
+        const d = a[1] || kw.default;
+        return d ? T('tpl_f_average_d', { d: inline(d, cx) }) : T('tpl_f_average');
+      }
+      case 'median': return T('tpl_f_median');
+      case 'min': return T('tpl_f_min');
+      case 'max': return T('tpl_f_max');
+      case 'sum': return T('tpl_f_sum');
+      case 'sort': {
+        const rev = (kw.reverse && kw.reverse.t === 'Const' && kw.reverse.value === true) || (a[0] && a[0].t === 'Const' && a[0].value === true);
+        const att = kw.attribute && isConst(kw.attribute, 'string') ? kw.attribute.value : null;
+        if (att) return rev ? T('tpl_f_sort_attr_rev', { attr: att }) : T('tpl_f_sort_attr', { attr: att });
+        return rev ? T('tpl_f_sort_rev') : T('tpl_f_sort');
+      }
+      case 'first': return T('tpl_f_first');
+      case 'last': return T('tpl_f_last');
+      case 'abs': return T('tpl_f_abs');
+      case 'truncate': return T('tpl_f_truncate', { n: a[0] ? inline(a[0], cx) : '255' });
+      case 'from_json': return T('tpl_f_from_json');
+      case 'to_json': case 'tojson': return T('tpl_f_to_json');
+      case 'bool': return T('tpl_f_bool');
+      case 'string': return T('tpl_f_string');
+      case 'lower': return T('tpl_f_lower');
+      case 'upper': return T('tpl_f_upper');
+      case 'title': return T('tpl_f_title');
+      case 'trim': return T('tpl_f_trim');
       case 'replace': if (s0 !== null && strArg(a[1]) !== null) return T('tpl_f_replace', { a: quote(s0), b: quote(strArg(a[1])) }); break;
-      case 'timestamp_custom': if (s0 !== null) return T('tpl_f_timestamp_custom', { fmt: s0 }); break;
-      case 'iif': return T('tpl_f_iif', { a: a[0] ? inline(a[0], cx) : T('tpl_true'), b: a[1] ? inline(a[1], cx) : T('tpl_false') });
+      case 'timestamp_custom': {
+        if (s0 !== null) {
+          const loc = a[1] || kw.local;
+          const isUtc = loc && loc.t === 'Const' && loc.value === false;
+          return isUtc ? T('tpl_f_timestamp_custom_utc', { fmt: s0 }) : T('tpl_f_timestamp_custom', { fmt: s0 });
+        }
+        break;
+      }
+      case 'iif': {
+        const c3 = a[2] || kw.if_none;
+        if (c3) return T('tpl_f_iif3', { a: a[0] ? inline(a[0], cx) : T('tpl_true'), b: a[1] ? inline(a[1], cx) : T('tpl_false'), c: inline(c3, cx) });
+        return T('tpl_f_iif', { a: a[0] ? inline(a[0], cx) : T('tpl_true'), b: a[1] ? inline(a[1], cx) : T('tpl_false') });
+      }
       default: break;
     }
     const words = tplWord('filters', f.name);
@@ -445,6 +575,13 @@ export function tplExplain(parsed, opts) {
         const what = c.isFilter ? filterWords(c.own, childCx) : phrase(c.own, childCx);
         sub.what = what;
         sub.text = i ? T('tpl_then', { what }) : T('tpl_start', { what });
+        if (c.isFilter) {
+          const w = tplWord('filters', c.own.name);
+          if (w) sub.hint = `${c.own.name}: ${w}`;
+        } else if (c.own && c.own.t === 'Call' && c.own.node && c.own.node.t === 'Name') {
+          const w = tplWord('globals', c.own.node.name);
+          if (w) sub.hint = `${c.own.node.name}(): ${w}`;
+        }
         st.children.push(sub);
       });
       return { chain: true, text: st.text };
@@ -589,8 +726,18 @@ function summarize(root, steps) {
     return what.length <= 220 ? T('tpl_sum_one', { what }) : T('tpl_sum_long');
   }
   if (top.includes('If')) return T('tpl_sum_choice');
-  if (top.includes('For')) return T('tpl_sum_loop');
+  if (top.includes('For')) {
+    const hasNs = top.includes('Assign') && steps.some((s) => s.writes);
+    return hasNs ? T('tpl_sum_ns_loop') : T('tpl_sum_loop');
+  }
   if (!writes.length) return T('tpl_sum_nothing');
+  // assignments followed by a single output: summarize what the output produces
+  const topWrites = steps.filter((s) => s.writes);
+  if (topWrites.length === 1 && top.every((t) => t === 'Assign' || t === 'Output')) {
+    const what = topWrites[0].whole || topWrites[0].what;
+    if (what && what.length <= 220) return T('tpl_sum_one', { what });
+    return T('tpl_sum_long');
+  }
   return P('tpl_sum_mixed', steps.filter((s) => s.writes || s.kind === 'text').length);
 }
 
