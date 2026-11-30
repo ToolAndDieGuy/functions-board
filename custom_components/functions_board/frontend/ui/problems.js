@@ -11,15 +11,23 @@ export const problemsPart = {
       const w = this._$.board.clientWidth;
       if (!w || !this.isConnected) return;
       const c = w < 1000;
-      if (c === !!this._compact) return;
+      if (c === !!this._compact) { this._barRoom(); return; }
       this._compact = c; this._listOpen = false; this._legendOpen = false;
       this._$.board.classList.toggle('compact', c);
+      this._barRoom();
       this._renderList(); this._renderLegend();
       if (this._model && this._data) {
         // the board changed size class (window resized, phone rotated): use that size's own view
         const v = this._viewFor(this._model.label);
         if (v) { this._view = Object.assign({ x: 40, y: 40, k: 1 }, v); this._applyView(); } else this._fit();
       }
+    },
+    // on a narrow board the toolbar is a bar along the bottom: the board and its panels end above it, whatever its
+    // height (a phone's gesture bar adds to it: the safe area)
+    _barRoom() {
+      const h = this._compact ? this._$.tools.offsetHeight : 0;
+      if (this._compact && h) this._$.board.style.setProperty('--fb-barh', h + 'px');
+      else this._$.board.style.removeProperty('--fb-barh');
     },
     /* ---------- saved checks (0.9.0): keep a sandbox run with what should come of it; replayed on the current
        configs after every change, a failing one is a problem ---------- */

@@ -1,5 +1,5 @@
-style {79730 chars, #6dba9618}
-div.board.compact.m-panel.nolist.pc
+style {79811 chars, #c245ef8d}
+div.board.compact.m-panel.nolist.pc style="--fb-barh: #;"
   aside.list
     div.lhead
       span | Functions

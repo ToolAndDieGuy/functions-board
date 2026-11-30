@@ -2844,3 +2844,28 @@ test('0.18.0 layout: one toolbar row (Add, Undo, Redo, Layout, the inspect tools
   check('0.18.0 below 1000 px of board: picking a function closes the list, and the toolbar sits along the bottom on one row', narrow.nolist && narrow.bottom <= 1 && narrow.h < 60, narrow);
   await ctx.close();
 });
+
+test('0.18.1 phone: the bottom bar\'s menus open above it, and a panel ends above the bar instead of under it', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(800);
+  const box = (sel) => page.evaluate((s) => { const e = document.querySelector('functions-board').shadowRoot.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), right: Math.round(r.right) }; }, sel);
+  for (const act of ['layout-menu', 'add-menu']) {
+    await fbq(page, `.tools [data-act="${act}"]`).click();
+    const [m, t, b] = [await box('.menu'), await box('.tools'), await box('.board')];
+    check(`0.18.1 ${act}: its menu opens above the bottom bar, all of it on the board`, !!m && m.bottom <= t.top && m.top >= b.top && m.right <= b.right, { m, t, b });
+    await page.keyboard.press('Escape');
+  }
+  await fbq(page, '.tools [data-act="layout-menu"]').click();
+  await fbq(page, '.menu [data-act="hl"]').click();
+  check('0.18.1 ... and so does a menu it opens (Arrows…)', !!(await box('.menu')) && (await box('.menu')).bottom <= (await box('.tools')).top);
+  await page.keyboard.press('Escape');
+  // a phone's gesture bar makes the bar taller (its safe area): the board makes room for all of it
+  await el(page, (b) => { b._$.tools.style.paddingBottom = '40px'; b._barRoom(); });
+  await fbq(page, '.tools [data-act="runs"]').click();
+  await fbq(page, '.drawer').waitFor({ timeout: 8000 });
+  const [d, t] = [await box('.drawer'), await box('.tools')];
+  check('0.18.1 a panel (Runs) ends above the bottom bar, however tall the phone makes it, so its last lines can be read', d.bottom <= t.top + 1, { d, t });
+  await ctx.close();
+});

@@ -60,7 +60,8 @@ button{font:inherit;color:inherit}
 .sbxmore summary{cursor:pointer;font-weight:600;margin:6px 0}
 .board.compact .bar .tools{position:absolute;left:0;right:0;bottom:0;z-index:6;flex-wrap:nowrap;overflow-x:auto;justify-content:space-around;gap:2px;padding:4px 6px calc(4px + env(safe-area-inset-bottom,0px));background:var(--card-background-color);border-top:1px solid var(--divider-color)}
 .board.compact .bar .tools .sep{display:none}
-.board.compact .stage{margin-bottom:50px}
+.board.compact{--fb-barh:calc(47px + env(safe-area-inset-bottom,0px))}
+.board.compact .stage{margin-bottom:var(--fb-barh)}
 .board.compact .bar{flex-wrap:nowrap}
 .lfoot select{width:100%;padding:7px;border-radius:8px;border:1px solid var(--divider-color);background:var(--card-background-color);color:inherit;font:inherit;font-size:13px}
 .ver{font-size:11px;color:var(--secondary-text-color)}

@@ -1604,8 +1604,7 @@ export class FunctionsBoard extends HTMLElement {
       this._menu(btn, [], null);
       this._menuEl.classList.add('hlm');
       this._menuEl.innerHTML = html;
-      const br = this._$.board.getBoundingClientRect(), ar = btn.getBoundingClientRect();
-      this._menuEl.style.left = Math.round(Math.max(6, Math.min(ar.left - br.left, br.width - this._menuEl.offsetWidth - 6))) + 'px';
+      this._placeMenu(this._menuEl, btn);
     }
 
     /* ---------- focus: causal chain through the selected item ---------- */
@@ -2780,10 +2779,21 @@ export class FunctionsBoard extends HTMLElement {
         : `<button class="mi" ${it.act ? `data-act="${it.act}"` : ''} ${Object.entries(it.data || {}).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ')} ${it.disabled ? 'disabled' : ''} ${it.title ? `title="${esc(it.title)}"` : ''}>`
           + (it.icon ? `<ha-icon icon="${esc(it.icon)}"></ha-icon>` : '') + `<span>${esc(it.text)}</span></button>`).join('');
       this._$.board.appendChild(m);
-      const br = this._$.board.getBoundingClientRect(), ar = anchor.getBoundingClientRect();
-      m.style.top = Math.round(ar.bottom - br.top + 4) + 'px';
-      m.style.left = Math.round(Math.max(6, Math.min(ar.left - br.left, br.width - m.offsetWidth - 6))) + 'px';
       this._menuEl = m;
+      this._placeMenu(m, anchor);
+    }
+    _placeMenu(m, anchor) {
+      const br = this._$.board.getBoundingClientRect(), ar = anchor.getBoundingClientRect();
+      m.style.maxHeight = '';
+      // below it, or above it when there's more room there (the toolbar along the bottom of a narrow board);
+      // never past the board's edge: a long menu scrolls
+      // (above a bar along the bottom, above the whole bar, not only its button)
+      const bar = anchor.closest('.tools'), at = bar && this._compact ? bar.getBoundingClientRect() : ar;
+      const below = br.bottom - ar.bottom - 10, above = at.top - br.top - 10;
+      const up = m.offsetHeight > below && above > below;
+      m.style.maxHeight = Math.max(120, Math.round(up ? above : below)) + 'px';
+      m.style.top = Math.round(up ? Math.max(6, at.top - br.top - 4 - Math.min(m.offsetHeight, above)) : ar.bottom - br.top + 4) + 'px';
+      m.style.left = Math.round(Math.max(6, Math.min(ar.left - br.left, br.width - m.offsetWidth - 6))) + 'px';
     }
     _closeMenu(keepAnchor) {
       if (this._menuEl) {
