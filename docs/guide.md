@@ -167,13 +167,15 @@ Saving needs Full manager.
 - **One sensor, cleaned up**: rounded, converted (°C to °F, W to kW, or your own × and +), or one of its attributes
 - **Above or below a line**: yes or no
 - **Put it into words**: a state said your way (Open and Closed for on and off), a number by bands (Low, OK, High), or a state or attribute as it is
-- **How long** it's been in a state
-- **Time until a date** (or since it): a timestamp sensor, a date-time helper, or a calendar's next event
+- **How long** it's been in a state, or the time it changed (moved by an offset), as a time
+- **Time until a date** (or since it): a timestamp sensor, a date-time helper, or a calendar's next event; or the date itself, moved by an offset (a day before bin day), as a time
 - **A time of day**, on the weekdays you choose (overnight too)
 - **Several things at once**: all of them, or any
 - **A sentence with values** in it
-- **Around sunrise or sunset**: the time of the next sunrise, sunset, dawn, dusk or solar noon, moved by minutes, to use in a time trigger
-- **Remember when it happens**: the time something last changed (or changed to a state), or what another entity was at that moment
+- **Offset from sunrise or sunset**: the next sunrise, sunset, dawn, dusk or solar noon, moved by an offset (30 minutes before it, 16 hours after it)
+- **Remember when it happens**: the time something last changed (or changed to a state), moved by an offset if you like, or what another entity was at that moment
+
+An offset is typed as hours:minutes:seconds (`16:00:00`, `0:30:00`; minutes alone, such as `90`, work too), before or after, up to a year; the studio says what it reads it as, or why it can't. A time is given as you choose: **a time (ISO timestamp)**, saved as a timestamp sensor that a time trigger ("at" the helper) or an automation can use; **a time of day** (`16:45`) to show; or **how long until it** (or since it), a number in minutes, hours or days. Under the value, a time also shows as Home Assistant keeps it (ISO).
 
 Then answer the questions it asks: what it reads (a label, an area, a floor, all of a kind, a group, or the entities you pick, narrowed to one kind or device class if you like), which states count, and what to do when one can't be told: leave it out, make the helper unavailable, or count it as 0. Beside the questions, Home Assistant answers as you build: its own preview of the helper it would make, the value in your home now, whether it's available, and which entities it found; below that, the template it writes, in Home Assistant's own idioms. **Explain** shows that template step by step, and **Copy YAML** gives the helper for `configuration.yaml`.
 

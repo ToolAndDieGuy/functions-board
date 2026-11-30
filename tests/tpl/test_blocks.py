@@ -137,3 +137,28 @@ async def test_a_countdown_counts_and_how_long_reads_the_clock(hass: HomeAssista
     at = dt_util.parse_datetime(_render(hass, compiled["sun_setting_before"]["state"], False))
     want = dt_util.as_local(dt_util.utcnow() + timedelta(hours=3) - timedelta(minutes=30))
     assert abs((at - want).total_seconds()) < 5 and at.utcoffset() == want.utcoffset(), (at, want)
+
+
+async def test_a_time_moved_by_an_offset_and_given_as_a_timestamp_a_time_of_day_or_a_count(hass: HomeAssistant, compiled: dict) -> None:
+    # 0.18.2: offsets in hours, minutes and seconds (16 hours, past the old 12-hour cap); a time, a time of day or a count
+    _home(hass, "some")
+    await hass.async_block_till_done()
+    now = dt_util.utcnow()
+
+    def at(key: str):
+        return dt_util.parse_datetime(_render(hass, compiled[key]["state"], False))
+
+    def near(got, want, key: str) -> None:
+        want = dt_util.as_local(want)
+        assert got is not None and abs((got - want).total_seconds()) < 5 and got.utcoffset() == want.utcoffset(), (key, got, want)
+
+    near(at("sun_after_16h"), now + timedelta(hours=3, minutes=0) + timedelta(hours=16), "sun_after_16h")
+    near(at("since_time"), now + timedelta(hours=16), "since_time")  # it just turned on
+    near(at("until_time"), now + timedelta(days=1), "until_time")  # two days away, a day before
+    near(at("until_attr_time"), now + timedelta(hours=5), "until_attr_time")  # no zone: read in Home Assistant's
+    near(at("remember_after"), now + timedelta(hours=16), "remember_after")
+    clock = _render(hass, compiled["sun_clock"]["state"], False)
+    want = dt_util.as_local(now + timedelta(hours=14) - timedelta(hours=1, minutes=30, seconds=30))
+    assert clock in {want.strftime("%H:%M"), (want - timedelta(seconds=5)).strftime("%H:%M"), (want + timedelta(seconds=5)).strftime("%H:%M")}, (clock, want)
+    assert 149 <= _render(hass, compiled["sun_count"]["state"], True) <= 150
+    assert 46.9 <= _render(hass, compiled["until_before"]["state"], True) <= 47.0

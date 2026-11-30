@@ -2968,8 +2968,8 @@
  {
   "name": "blocks: a date with no zone read in the process's zone, not Home Assistant's",
   "file": "custom_components/functions_board/frontend/lib/tpl/blocks.js",
-  "find": "const diff = s.dir === 'since' ? `now() - (${VAR} | as_local)` : `(${VAR} | as_local) - now()`;",
-  "replace": "const diff = s.dir === 'since' ? `as_timestamp(now()) - as_timestamp(${VAR})` : `as_timestamp(${VAR}) - as_timestamp(now())`;",
+  "find": "const at = shift(`(${VAR} | as_local)`, s.offset), set = `{% set ${VAR} = as_datetime(${entBase(s.src)}, none) %}`;",
+  "replace": "const at = shift(VAR, s.offset), set = `{% set ${VAR} = as_datetime(${entBase(s.src)}, none) %}`;",
   "suite": "tplha",
   "expect": "test_a_countdown_counts_and_how_long_reads_the_clock"
  },
@@ -3089,5 +3089,31 @@
   "suite": "board-regress",
   "only": "0.18.1",
   "expect": "ends above the bottom bar"
+ },
+ {
+  "name": "blocks: a time moved past 12 hours is dropped (0.18.2)",
+  "file": "custom_components/functions_board/frontend/lib/tpl/blocks.js",
+  "find": "if (Number.isFinite(off) && off && Math.abs(off) <= OFFSET_MAX) out.offset = off;",
+  "replace": "if (Number.isFinite(off) && off && Math.abs(off) <= 720 * 60) out.offset = off;",
+  "suite": "tpl",
+  "expect": "sixteen hours after sunset stays sixteen hours"
+ },
+ {
+  "name": "studio: an offset that can't be read moves the time anyway (0.18.2)",
+  "file": "custom_components/functions_board/frontend/ui/wizard.js",
+  "find": "        if (sec === null) this._twDraw();\n",
+  "replace": "        if (sec === null) this._twSet((s) => { s.offset = 0; });\n",
+  "suite": "board-regress",
+  "only": "0.18.2",
+  "expect": "what can't be read says so"
+ },
+ {
+  "name": "studio: a preview still starting when a save closes the studio is left open, as in 0.18.1 (0.18.2)",
+  "file": "custom_components/functions_board/frontend/ui/wizard.js",
+  "find": "    async _twPreviewStop(locked, tw = this._tsw) {\n      if (!tw) return;\n      if (!locked && tw.plock) await tw.plock;\n      if (tw.punsub) { const u = tw.punsub; tw.punsub = null; this._ha.drop(u); }\n      const f = tw.pflow;\n      tw.pflow = null;\n      tw.preview = null;\n      if (f) await this._api('DELETE', `config/config_entries/${f.options ? 'options/' : ''}flow/${encodeURIComponent(f.id)}`, undefined, { optional: 'a flow Home Assistant already let go of', fallback: null });\n    },\n    // the studio closed: its preview and the flow behind it go\n    // (a preview still starting counts: its flow is given up once it's made)\n    _twClosed() { const tw = this._tsw; if (tw && (tw.pflow || tw.punsub || tw.plock)) this._twPreviewStop(false, tw); },\n",
+  "replace": "    async _twPreviewStop(locked) {\n      const tw = this._tsw;\n      if (!tw) return;\n      if (!locked && tw.plock) await tw.plock;\n      if (tw.punsub) { const u = tw.punsub; tw.punsub = null; this._ha.drop(u); }\n      const f = tw.pflow;\n      tw.pflow = null;\n      tw.preview = null;\n      if (f) await this._api('DELETE', `config/config_entries/${f.options ? 'options/' : ''}flow/${encodeURIComponent(f.id)}`, undefined, { optional: 'a flow Home Assistant already let go of', fallback: null });\n    },\n    // the studio closed: its preview and the flow behind it go\n    // (a preview still starting counts: its flow is given up once it's made)\n    _twClosed() { const tw = this._tsw; if (tw && (tw.pflow || tw.punsub)) this._twPreviewStop(false, tw); },\n",
+  "suite": "board-regress",
+  "only": "0.18.2",
+  "expect": "given up once Home Assistant makes it"
  }
 ]

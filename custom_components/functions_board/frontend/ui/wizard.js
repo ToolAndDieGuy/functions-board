@@ -1,4 +1,4 @@
-import { P, T, TPL_KINDS, esc, slugify, tplAction, tplActionRead, tplCleanSpec, tplCompile, tplDecompile, tplFields, tplGoalOf, tplHelper, tplKindsFor, tplPut, tplSetOf } from '../lib/index.js';
+import { OFFSET_MAX, P, T, TPL_KINDS, esc, slugify, tplAction, tplActionRead, tplCleanSpec, tplCompile, tplDecompile, tplFields, tplGoalOf, tplHelper, tplKindsFor, tplOffsetText, tplPut, tplReadOffset, tplSetOf } from '../lib/index.js';
 
 // what the person wants the template for, first; each goal starts from a spec the blocks compile
 const GOALS = [
@@ -14,7 +14,7 @@ const GOALS = [
   { id: 'window', icon: 'mdi:clock-time-four-outline', spec: { src: { by: 'clock' }, combine: 'window', from: '22:00', to: '06:00' } },
   { id: 'logic', icon: 'mdi:set-center', spec: { src: { by: 'conds', conds: [] }, combine: 'logic' } },
   { id: 'message', icon: 'mdi:text-box-edit-outline', spec: { src: { by: 'message', parts: [] }, combine: 'message' } },
-  { id: 'sun', icon: 'mdi:weather-sunset', spec: { src: { by: 'sun' }, combine: 'sun', event: 'next_setting' } },
+  { id: 'sun', icon: 'mdi:weather-sunset', spec: { src: { by: 'sun' }, combine: 'sun', event: 'next_setting', offset: -1800 } },
   { id: 'remember', icon: 'mdi:history', spec: { src: { by: 'entity', id: '' }, combine: 'remember' } },
 ];
 const SUN_EVENTS = ['next_rising', 'next_setting', 'next_dawn', 'next_dusk', 'next_noon'];
@@ -56,7 +56,7 @@ const missingWords = (o, one) => ({
   unavailable: [T('tw_m_unavailable'), one ? T('tw_m_unavailable_one') : T('tw_m_unavailable_d')],
   zero: [T('tw_m_zero'), one ? T('tw_m_zero_one') : T('tw_m_zero_d')],
 }[o]);
-const typeWords = (t) => ({ number: T('tw_type_number'), bool: T('tw_type_bool'), text: T('tw_type_text') }[t]);
+const typeWords = (t) => ({ number: T('tw_type_number'), bool: T('tw_type_bool'), text: T('tw_type_text'), timestamp: T('tw_type_time') }[t]);
 const nameGuess = (goal, what, state) => ({
   count: T('tw_name_count', { what, state }), yesno: T('tw_name_yesno', { what, state }), names: T('tw_name_names', { what, state }),
   number: T('tw_name_number', { what }), value: T('tw_name_value', { what }), above: T('tw_name_above', { what }), words: T('tw_name_words', { what }),
@@ -164,6 +164,8 @@ export const wizardPart = {
       if (!base.src) base.src = { by: 'label', id: (this._labels[0] && this._labels[0].label_id) || '' };
       tw.goal = id;
       tw.goalOpen = false;
+      tw.offText = null;
+      tw.offDir = null;
       tw.spec = tplCleanSpec(base);
       if (id === 'above' && tw.spec.cmp) tw.spec.cmp = { op: 'gt', value: 0 };
       if (id === 'logic') { tw.crows = [['', 'on']]; }
@@ -276,7 +278,7 @@ export const wizardPart = {
       if (['count', 'yesno', 'names'].includes(tw.goal)) html += this._twStep(i++, tw.goal === 'yesno' ? T('tw_q_yesno') : T('tw_q_states'), this._twStatesHtml(), true);
       if (tw.goal === 'number' || (tw.goal === 'above' && s.src.by !== 'entity')) html += this._twStep(i++, T('tw_q_combine'), this._twCombineHtml(), true);
       if (tw.goal === 'above' || tw.goal === 'count') html += this._twStep(i++, tw.goal === 'count' ? T('tw_q_count_cmp') : T('tw_q_cmp'), this._twCmpHtml(), true);
-      if (['number', 'value', 'above', 'since', 'until'].includes(tw.goal) && !s.cmp) html += this._twStep(i++, T('tw_q_round'), this._twRoundHtml(), true);
+      if ((['number', 'value', 'above'].includes(tw.goal) || (['since', 'until', 'sun'].includes(tw.goal) && s.out === 'count')) && !s.cmp) html += this._twStep(i++, T('tw_q_round'), this._twRoundHtml(), true);
       if (tw.goal === 'names') html += this._twStep(i++, T('tw_q_empty'), `<input name="tw_empty" value="${esc(s.empty || '')}" placeholder="${esc(T('tw_empty_ph'))}" aria-label="${esc(T('tw_q_empty'))}">`, true);
       if (!['window', 'logic', 'message', 'sun', 'remember'].includes(tw.goal)) html += this._twStep(i++, T('tw_q_missing'), this._twMissingHtml(), true);
       const made = this._twMade();
@@ -410,14 +412,37 @@ export const wizardPart = {
       const id = s.src.id, st = id && this._hass.states[id];
       const states = [...new Set([...(COMMON_STATES[(id || '').split('.')[0]] || []), ...(st && !['unavailable', 'unknown'].includes(st.state) ? [st.state] : []), ...(s.state || [])])];
       return `<div class="twchips"><button class="chip${cur.size ? '' : ' on'}" data-act="tw-since-any">${T('tw_any_state')}</button>${states.map((x) => `<button class="chip${cur.has(x) ? ' on' : ''}" aria-pressed="${cur.has(x) ? 'true' : 'false'}" data-act="tw-since-state" data-st="${esc(x)}">${esc(x)}</button>`).join('')}</div>
-        <div class="hint">${T('tw_since_note')}</div>${this._twUnitHtml()}`;
+        ${this._twOutHtml()}${s.out === 'count' ? `<div class="hint">${T('tw_since_note')}</div>${this._twUnitHtml()}` : this._twOffHtml(T('tw_off_changed'))}`;
     },
     _twSunHtml() {
-      const s = this._tsw.spec, off = s.offset || 0;
+      const s = this._tsw.spec;
       return `<div class="twchips">${SUN_EVENTS.map((e) => `<button class="chip${s.event === e ? ' on' : ''}" aria-pressed="${s.event === e ? 'true' : 'false'}" data-act="tw-sun" data-v="${e}">${sunWords(e)}</button>`).join('')}</div>
-        <div class="twrow"><input name="tw_sun_min" type="number" step="1" min="0" class="twnum-in" value="${Math.abs(off)}" aria-label="${esc(T('tw_sun_min'))}"><span>${T('tw_sun_min')}</span>
-        <select name="tw_sun_dir" aria-label="${esc(T('tw_sun_dir'))}"><option value="before"${off < 0 ? ' selected' : ''}>${T('tw_sun_before')}</option><option value="after"${off >= 0 ? ' selected' : ''}>${T('tw_sun_after')}</option></select></div>
-        <div class="hint">${T('tw_sun_note')}</div>`;
+        ${this._twOffHtml(sunWords(s.event).toLowerCase())}${this._twOutHtml()}${s.out === 'count' ? this._twUnitHtml() : ''}
+        <div class="hint">${s.out === 'count' ? T('tw_sun_note_count') : T('tw_sun_note')}</div>`;
+    },
+    // how far a time is moved: hours:minutes:seconds, before or after it (what as typed, kept while it can't be read)
+    _twOffHtml(from) {
+      const tw = this._tsw, off = tw.spec.offset || 0;
+      const dir = tw.offDir || (off < 0 ? 'before' : 'after');
+      const text = tw.offText != null ? tw.offText : off ? tplOffsetText(off) : '';
+      const read = tplReadOffset(text);
+      const told = read === null ? `<div class="hint txbadv" role="alert">${T('tw_off_bad', { max: OFFSET_MAX / 3600 })}</div>`
+        : `<div class="hint">${read ? T('tw_off_read', { time: tplOffsetText(read), dir: dir === 'before' ? T('tw_off_before') : T('tw_off_after'), from }) : T('tw_off_none', { from })}</div>`;
+      return `<div class="twrow"><span>${T('tw_offset')}</span><input name="tw_off" class="twoff-in" value="${esc(text)}" placeholder="${esc(T('tw_off_ph'))}" autocomplete="off" aria-label="${esc(T('tw_offset'))}" aria-invalid="${read === null ? 'true' : 'false'}">
+        <select name="tw_off_dir" aria-label="${esc(T('tw_off_dir'))}"><option value="before"${dir === 'before' ? ' selected' : ''}>${T('tw_off_before')}</option><option value="after"${dir === 'after' ? ' selected' : ''}>${T('tw_off_after')}</option></select>
+        <span>${esc(from)}</span></div>${told}`;
+    },
+    // an offset typed before, back in the spec when the time is shown again (the spec drops it where it has no use)
+    _twOffKeep(s) {
+      const tw = this._tsw, sec = tw.offText != null ? tplReadOffset(tw.offText) : null;
+      if (sec !== null) s.offset = sec * ((tw.offDir || ((s.offset || 0) < 0 ? 'before' : 'after')) === 'before' ? -1 : 1);
+    },
+    // what a time is given out as: a timestamp (ISO), a time of day, or how long until (since) it
+    _twOutHtml() {
+      const tw = this._tsw, s = tw.spec;
+      const count = tw.goal === 'since' ? [T('tw_out_count_since'), T('tw_out_count_d')] : [T('tw_out_count_until'), T('tw_out_count_d')];
+      const outs = [['time', T('tw_out_time'), T('tw_out_time_d')], ['clock', T('tw_out_clock'), T('tw_out_clock_d')], ['count', ...count]];
+      return `<div class="twq">${T('tw_q_out')}</div><div class="twchoices" role="radiogroup" aria-label="${esc(T('tw_q_out'))}">${outs.map(([v, l, d]) => `<button class="twchoice${s.out === v ? ' on' : ''}" role="radio" aria-checked="${s.out === v ? 'true' : 'false'}" data-act="tw-out" data-v="${v}"><b>${l}</b><small>${d}</small></button>`).join('')}</div>`;
     },
     _twRememberHtml() {
       const tw = this._tsw, s = tw.spec, id = s.src.id, st = id && this._hass.states[id];
@@ -425,7 +450,7 @@ export const wizardPart = {
       const keep = tw.remKeep || s.keep;
       return `<div class="twchips"><button class="chip${s.to ? '' : ' on'}" data-act="tw-rem-to" data-v="">${T('tw_rem_any')}</button>${states.map((x) => `<button class="chip${s.to === x ? ' on' : ''}" aria-pressed="${s.to === x ? 'true' : 'false'}" data-act="tw-rem-to" data-v="${esc(x)}">${T('tw_rem_to', { state: x })}</button>`).join('')}</div>
         <div class="twchoices" role="radiogroup" aria-label="${esc(T('tw_q_remember'))}">${[['time', T('tw_rem_time'), T('tw_rem_time_d')], ['value', T('tw_rem_value'), T('tw_rem_value_d')]].map(([v, l, d]) => `<button class="twchoice${keep === v ? ' on' : ''}" role="radio" aria-checked="${keep === v ? 'true' : 'false'}" data-act="tw-rem-keep" data-v="${v}"><b>${l}</b><small>${d}</small></button>`).join('')}</div>
-        ${keep === 'value' ? `<input name="tw_rem_of" list="tw_ids" value="${esc(s.of || '')}" placeholder="${esc(T('tw_entity_ph'))}" aria-label="${esc(T('tw_rem_value'))}">${this._twIdList()}` : ''}`;
+        ${keep === 'value' ? `<input name="tw_rem_of" list="tw_ids" value="${esc(s.of || '')}" placeholder="${esc(T('tw_entity_ph'))}" aria-label="${esc(T('tw_rem_value'))}">${this._twIdList()}` : this._twOffHtml(T('tw_off_happened'))}`;
     },
     _twUnitHtml() {
       const s = this._tsw.spec;
@@ -433,7 +458,8 @@ export const wizardPart = {
     },
     _twUntilHtml() {
       const s = this._tsw.spec;
-      return `<div class="twchips">${['until', 'since'].map((d) => `<button class="chip${s.dir === d ? ' on' : ''}" aria-pressed="${s.dir === d ? 'true' : 'false'}" data-act="tw-dir" data-v="${d}">${d === 'until' ? T('tw_dir_until') : T('tw_dir_since')}</button>`).join('')}</div>${this._twUnitHtml()}<div class="hint">${T('tw_until_note')}</div>`;
+      const dirs = s.out === 'count' ? `<div class="twchips">${['until', 'since'].map((d) => `<button class="chip${s.dir === d ? ' on' : ''}" aria-pressed="${s.dir === d ? 'true' : 'false'}" data-act="tw-dir" data-v="${d}">${d === 'until' ? T('tw_dir_until') : T('tw_dir_since')}</button>`).join('')}</div>${this._twUnitHtml()}` : '';
+      return `${this._twOutHtml()}${dirs}${this._twOffHtml(T('tw_off_date'))}<div class="hint">${T('tw_until_note')}</div>`;
     },
     _twScaleHtml() {
       const s = this._tsw.spec, sc = s.scale || { mul: 1, add: 0 };
@@ -610,13 +636,19 @@ export const wizardPart = {
           <div class="tsphead"><span>${T('tw_now_h')}</span></div>
           <div class="twbig">${big}</div>${pvHtml}
           ${made.availability ? `<div class="hint">${T('tw_avail_now')} ${val(l && l.avail, 'yesno')}</div>` : ''}
-          <div class="hint">${typeWords(made.type)}</div>
+          <div class="hint">${typeWords(made.type)}</div>${this._twIsoHtml(made.type, pv, l)}
         </div>`, `<div class="tspane">
           <div class="tsphead"><span>${T('tw_tpl_h')}</span></div>
           <label class="txlab">${T('ts_src_state')}</label><pre class="twcode">${esc(made.state)}</pre>
           ${made.availability ? `<label class="txlab">${T('ts_src_avail')}</label><pre class="twcode">${esc(made.availability)}</pre>` : ''}
           <div class="hint">${T('tw_tpl_note')}</div>
         </div>`];
+    },
+    // a time as it's kept (ISO), under the same time in the person's words
+    _twIsoHtml(type, pv, l) {
+      if (type !== 'timestamp') return '';
+      const raw = pv && !pv.error ? pv.state : l && l.state && !l.state.error ? l.state.result : null;
+      return raw && !Number.isNaN(+new Date(raw)) ? `<div class="hint">${T('tw_iso_now')} <code class="twiso">${esc(String(raw))}</code></div>` : '';
     },
     _twPreviewText(pv, type) {
       const st = pv.state;
@@ -663,15 +695,18 @@ export const wizardPart = {
     // on a template helper flow kept open for it (given up when the studio closes)
     async _twPreview(made) {
       const tw = this._tsw, helper = this._twHelper(), domain = helper.domain;
-      const live = () => this._tsw === tw && !!this._$.modal.querySelector('.twdlg');
+      // (not while it saves: the save has given up the preview's flow, and a new one would be left open)
+      const live = () => this._tsw === tw && !tw.busy && !!this._$.modal.querySelector('.twdlg');
       // one preview at a time: a second change waits for the first's flow, so no flow is started twice
       const prev = tw.plock || Promise.resolve();
       let done;
       tw.plock = new Promise((r) => { done = r; });
       await prev;
       try {
+        // closed while it waited: nothing to start (and what it had goes)
+        if (!live()) { await this._twPreviewStop(true, tw); return; }
         if (!tw.pflow || tw.pflow.domain !== domain) {
-          await this._twPreviewStop(true);
+          await this._twPreviewStop(true, tw);
           let f;
           if (tw.entryId) f = await this._api('POST', 'config/config_entries/options/flow', { handler: tw.entryId }, { optional: 'the preview is a help, not needed to build', fallback: null });
           else {
@@ -680,7 +715,7 @@ export const wizardPart = {
           }
           if (!f || !f.flow_id) return;
           tw.pflow = { id: f.flow_id, domain, options: !!tw.entryId, schema: f.data_schema };
-          if (!live()) { await this._twPreviewStop(true); return; }
+          if (!live()) { await this._twPreviewStop(true, tw); return; }
         }
         const input = this._twBody(tw.pflow.schema, helper.flow, made.availability, tw.pflow.options);
         if (tw.pflow.options) delete input.name;
@@ -698,8 +733,8 @@ export const wizardPart = {
         done();
       }
     },
-    async _twPreviewStop(locked) {
-      const tw = this._tsw;
+    // the studio's own state is passed in: a preview that finishes after a save has already let go of _tsw
+    async _twPreviewStop(locked, tw = this._tsw) {
       if (!tw) return;
       if (!locked && tw.plock) await tw.plock;
       if (tw.punsub) { const u = tw.punsub; tw.punsub = null; this._ha.drop(u); }
@@ -709,7 +744,8 @@ export const wizardPart = {
       if (f) await this._api('DELETE', `config/config_entries/${f.options ? 'options/' : ''}flow/${encodeURIComponent(f.id)}`, undefined, { optional: 'a flow Home Assistant already let go of', fallback: null });
     },
     // the studio closed: its preview and the flow behind it go
-    _twClosed() { if (this._tsw && (this._tsw.pflow || this._tsw.punsub)) this._twPreviewStop(); },
+    // (a preview still starting counts: its flow is given up once it's made)
+    _twClosed() { const tw = this._tsw; if (tw && (tw.pflow || tw.punsub || tw.plock)) this._twPreviewStop(false, tw); },
 
     // ---- the person's answers
     _twBy(by) {
@@ -761,6 +797,7 @@ export const wizardPart = {
       if (a === 'num') this._twSet((s) => { if (v) { s.num = { op: 'lt', value: 20 }; } else delete s.num; });
       else if (a === 'unit') this._twSet((s) => { s.unit = v; });
       else if (a === 'dir') this._twSet((s) => { s.dir = v; });
+      else if (a === 'out') this._twSet((s) => { s.out = v; this._twOffKeep(s); });
       else if (a === 'since-any') this._twSet((s) => { s.state = []; });
       else if (a === 'since-state') this._twSet((s) => { const c = new Set(s.state || []); if (c.has(el.dataset.st)) c.delete(el.dataset.st); else c.add(el.dataset.st); s.state = [...c]; });
       else if (a === 'scale') this._twSet((s) => { s.scale = { mul: +el.dataset.mul, add: +el.dataset.add }; if (s.round === undefined) s.round = 1; });
@@ -779,7 +816,7 @@ export const wizardPart = {
       else if (a === 'act-clear') { delete tw.acts[v]; this._twDraw(); }
       else if (a === 'sun') this._twSet((s) => { s.event = v; });
       else if (a === 'rem-to') this._twSet((s) => { s.to = v || undefined; });
-      else if (a === 'rem-keep') { tw.remKeep = v; this._twSet((s) => { s.keep = v; }); }
+      else if (a === 'rem-keep') { tw.remKeep = v; this._twSet((s) => { s.keep = v; this._twOffKeep(s); }); }
     },
     // an action's entity typed: its service guessed from what that entity offers
     _twActSet(k, part, v) {
@@ -831,7 +868,7 @@ export const wizardPart = {
       else if (t.name === 'tw_attr') this._twSet((s) => { s.src = Object.assign({}, s.src, { attr: v || undefined }); });
       else if (t.name === 'tw_num_op') this._twSet((s) => { s.num = { op: v, value: s.num ? s.num.value : 20 }; });
       else if (/^tw_asvc_[a-z_]+$/.test(t.name)) this._twActSet(t.name.slice(8), 'service', v);
-      else if (t.name === 'tw_sun_dir') this._twSet((s) => { s.offset = Math.abs(s.offset || 0) * (v === 'before' ? -1 : 1); });
+      else if (t.name === 'tw_off_dir') { tw.offDir = v; this._twSet((s) => { s.offset = Math.abs(s.offset || 0) * (v === 'before' ? -1 : 1); }); }
       else if (t.name === 'tw_from' || t.name === 'tw_to') this._twSet((s) => { s[t.name === 'tw_from' ? 'from' : 'to'] = v; });
       else return this._twInput(t);
       return true;
@@ -845,7 +882,13 @@ export const wizardPart = {
       else if (t.name === 'tw_var') { tw.varName = v; this._twDraw(); }
       else if (/^tw_aid_[a-z_]+$/.test(t.name)) this._twActSet(t.name.slice(7), 'id', v);
       else if (t.name === 'tw_nmin' || t.name === 'tw_nmax' || t.name === 'tw_nstep') { tw[t.name.slice(3)] = v; this._twChanged(false); }
-      else if (t.name === 'tw_sun_min') { if (isNum(v)) this._twSet((s) => { const before = (s.offset || 0) < 0 || this._$.modal.querySelector('select[name="tw_sun_dir"]').value === 'before'; s.offset = Math.abs(Math.round(+v)) * (before ? -1 : 1); }); }
+      else if (t.name === 'tw_off') {
+        // kept as typed; the spec moves only when it reads as a time (else the step says why)
+        tw.offText = v;
+        const sec = tplReadOffset(v);
+        if (sec === null) this._twDraw();
+        else this._twSet((s) => { const before = (tw.offDir || ((s.offset || 0) < 0 ? 'before' : 'after')) === 'before'; s.offset = sec * (before ? -1 : 1); });
+      }
       else if (t.name === 'tw_rem_of') this._twSet((s) => { s.of = v.trim(); s.keep = 'value'; });
       else if (t.name === 'tw_unit') { tw.unit = v; this._clock.after('tw-draw', 300, () => this._twDraw()); }
       else if (t.name === 'tw_empty') this._twSet((s) => { s.empty = v; });
