@@ -3071,5 +3071,23 @@
   "suite": "board-regress",
   "only": "0.18.0",
   "expect": "the studio opens with no function open"
+ },
+ {
+  "name": "phone: a bottom-bar menu opens below its button, off the screen",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      const up = m.offsetHeight > below && above > below;",
+  "replace": "      const up = false;",
+  "suite": "board-regress",
+  "only": "0.18.1",
+  "expect": "its menu opens above the bottom bar"
+ },
+ {
+  "name": "phone: the room left for the bottom bar is a guess, not its height",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "      if (this._compact && h) this._$.board.style.setProperty('--fb-barh', h + 'px');",
+  "replace": "      if (this._compact && h) void h;",
+  "suite": "board-regress",
+  "only": "0.18.1",
+  "expect": "ends above the bottom bar"
  }
 ]

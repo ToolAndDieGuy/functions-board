@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.18.1 (2026-11-30)
+
+- **Phones and narrow screens:** a menu from the toolbar along the bottom (Add, Layout, Arrows…) opens above it; it
+  opened below the screen, so Layout seemed to do nothing. A panel (the sandbox, Runs, Debug, Versions) ends above the
+  bar now instead of running under it, so its last lines (saved checks, what's coming up) can be read.
+
 ## 0.18.0 (2026-11-29)
 
 - **A tidier layout.**
