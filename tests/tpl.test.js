@@ -222,6 +222,17 @@ const { tplCompile, tplCleanSpec, tplDecompile } = lib;
   check('0.18.3 sun after-offset checks previous occurrence (next - 1 day + offset) before rolling to tomorrow',
     sunAfter.type === 'timestamp' && sunAfter.state.includes('- timedelta(days=1) + timedelta(hours=16)') && sunAfter.state.includes('now() <= prev + timedelta(minutes=1)'), sunAfter.state);
 
+  // 1b. Sun offsets are capped under 24 hours (< 86400 s) in both directions; Dates/How long/Remember keep 1-year limit
+  const { SUN_OFFSET_MAX, tplReadOffset } = lib;
+  const sun23 = tplCleanSpec({ src: { by: 'sun' }, combine: 'sun', event: 'next_setting', offset: 86399 });
+  const sun24 = tplCleanSpec({ src: { by: 'sun' }, combine: 'sun', event: 'next_setting', offset: 86400 });
+  const sunNeg24 = tplCleanSpec({ src: { by: 'sun' }, combine: 'sun', event: 'next_setting', offset: -86400 });
+  const until30 = tplCleanSpec({ src: { by: 'entity', id: 'sensor.when' }, combine: 'until', out: 'time', offset: -108000 });
+  check('0.18.3 sun offset capped under 24 hours; dates/remember keep longer offsets',
+    SUN_OFFSET_MAX === 86399 && tplReadOffset('23:59:59', { max: SUN_OFFSET_MAX }) === 86399 && tplReadOffset('24:00:00', { max: SUN_OFFSET_MAX }) === null
+    && sun23.offset === 86399 && sun24.offset === undefined && sunNeg24.offset === undefined && until30.offset === -108000,
+    [sun23.offset, sun24.offset, sunNeg24.offset, until30.offset]);
+
   // 2. count + numeric threshold + > 0 / == 0 no longer crashes (keeps combine: 'count', does not turn into 'any'/'none' with undefined state)
   let cNumGt0 = null, cNumEq0 = null, cNumErr = null;
   try {

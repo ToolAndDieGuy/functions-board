@@ -3093,7 +3093,7 @@
  {
   "name": "blocks: a time moved past 12 hours is dropped (0.18.2)",
   "file": "custom_components/functions_board/frontend/lib/tpl/blocks.js",
-  "find": "if (Number.isFinite(off) && off && Math.abs(off) <= OFFSET_MAX) out.offset = off;",
+  "find": "if (Number.isFinite(off) && off && Math.abs(off) <= max) out.offset = off;",
   "replace": "if (Number.isFinite(off) && off && Math.abs(off) <= 720 * 60) out.offset = off;",
   "suite": "tpl",
   "expect": "sixteen hours after sunset stays sixteen hours"
@@ -3125,12 +3125,20 @@
   "expect": "sun after-offset checks previous occurrence"
  },
  {
+  "name": "blocks: sun offset allows 24 hours or more (0.18.3)",
+  "file": "custom_components/functions_board/frontend/lib/tpl/blocks.js",
+  "find": "    const off = Math.round(+s.offset), max = combine === 'sun' ? SUN_OFFSET_MAX : OFFSET_MAX;",
+  "replace": "    const off = Math.round(+s.offset), max = OFFSET_MAX;",
+  "suite": "tpl",
+  "expect": "sun offset capped under 24 hours"
+ },
+ {
   "name": "blocks: count + numeric line + > 0 turns into any without state (0.18.3)",
   "file": "custom_components/functions_board/frontend/lib/tpl/blocks.js",
   "find": "    if (combine === 'count' && !out.num && out.cmp.value === 0 && (out.cmp.op === 'gt' || out.cmp.op === 'eq')) {",
   "replace": "    if (combine === 'count' && out.cmp.value === 0 && (out.cmp.op === 'gt' || out.cmp.op === 'eq')) {",
   "suite": "tpl",
-  "expect": "count + numeric line + > 0"
+  "expect": "count \\+ numeric line \\+ > 0"
  },
  {
   "name": "blocks: diff omitted from NUMBERS drops its comparison (0.18.3)",

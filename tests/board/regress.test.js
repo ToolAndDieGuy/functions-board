@@ -2955,11 +2955,13 @@ test('0.18.3 phone Pause confirm stays visible; saved version allows Layout (Arr
   await fbq(page, '.drawer [data-act="ver-open"]').first().click();
   await fbq(page, '.vtabs .vban').waitFor({ timeout: 8000 });
   await fbq(page, '.tools [data-act="layout-menu"]').click();
-  await fbq(page, '.menu [data-act="hl"]').waitFor({ timeout: 5000 });
-  const layItems = await el(page, (b) => [...b._menuEl.querySelectorAll('[data-act]')].map((x) => x.dataset.act));
+  await fbq(page, '.menu [data-act="hl"]').waitFor({ timeout: 2000 }).catch(() => {});
+  const layItems = await el(page, (b) => b._menuEl ? [...b._menuEl.querySelectorAll('[data-act]')].map((x) => x.dataset.act) : []);
   check('0.18.3 saved version allows Layout menu (showing Arrows only, read-only)', JSON.stringify(layItems) === JSON.stringify(['hl']), layItems);
-  await fbq(page, '.menu [data-act="hl"]').click();
-  await fbq(page, '.menu [data-act^="hl-"]').first().waitFor({ timeout: 5000 });
+  if (layItems.includes('hl')) {
+    await fbq(page, '.menu [data-act="hl"]').click();
+    await fbq(page, '.menu [data-act^="hl-"]').first().waitFor({ timeout: 5000 });
+  }
   const hamFired = await el(page, (b) => {
     let seen = false;
     b.addEventListener('hass-toggle-menu', () => { seen = true; }, { once: true });
@@ -3039,10 +3041,14 @@ test('0.18.3 Template Studio edge cases: next_midnight, goal reset of dc, rememb
   await setMode(page, 'full');
   await openFn(page, /garage/i);
 
-  // 1. Reopening sun helper with next_midnight does not crash
+  // 1. Reopening sun helper with next_midnight does not crash; >= 24h sun offset shows inline alert
   await el(page, (b) => b._twOpen({ spec: { src: { by: 'sun' }, combine: 'sun', event: 'next_midnight', offset: -600 } }));
   await fbq(page, '.modal .twdlg').waitFor({ timeout: 5000 });
   check('0.18.3 next_midnight renders without crashing', /Solar midnight/i.test(await fbq(page, '.twdlg').innerText()));
+  await fbq(page, '.modal .twdlg input[name="tw_off"]').fill('24:00:00');
+  await fbq(page, '.modal .twdlg input[name="tw_off"]').blur();
+  const sunOverMsg = await fbq(page, '.modal .twdlg .txbadv[role="alert"]').innerText();
+  check('0.18.3 sun offset >= 24 h shows inline alert explaining the 24-hour cap', /under 24 hours/i.test(sunOverMsg), sunOverMsg);
 
   // 2. Switching goal resets incompatible device_class (tw.dc)
   await el(page, (b) => { b._twGoal('yesno'); b._tsw.dc = 'door'; b._twGoal('number'); });

@@ -1,4 +1,4 @@
-import { OFFSET_MAX, P, T, TPL_KINDS, esc, slugify, tplAction, tplActionRead, tplCleanSpec, tplCompile, tplDecompile, tplFields, tplGoalOf, tplHelper, tplKindsFor, tplOffsetText, tplPut, tplReadOffset, tplSetOf } from '../lib/index.js';
+import { OFFSET_MAX, P, SUN_OFFSET_MAX, T, TPL_KINDS, esc, slugify, tplAction, tplActionRead, tplCleanSpec, tplCompile, tplDecompile, tplFields, tplGoalOf, tplHelper, tplKindsFor, tplOffsetText, tplPut, tplReadOffset, tplSetOf } from '../lib/index.js';
 
 // what the person wants the template for, first; each goal starts from a spec the blocks compile
 const GOALS = [
@@ -425,11 +425,13 @@ export const wizardPart = {
     },
     // how far a time is moved: hours:minutes:seconds, before or after it (what as typed, kept while it can't be read)
     _twOffHtml(from) {
-      const tw = this._tsw, off = tw.spec.offset || 0;
+      const tw = this._tsw, off = tw.spec.offset || 0, sun = tw.spec.combine === 'sun';
+      const max = sun ? SUN_OFFSET_MAX : OFFSET_MAX;
       const dir = tw.offDir || (off < 0 ? 'before' : 'after');
       const text = tw.offText != null ? tw.offText : off ? tplOffsetText(off) : '';
-      const read = tplReadOffset(text);
-      const told = read === null ? `<div class="hint txbadv" role="alert">${T('tw_off_bad', { max: OFFSET_MAX / 3600 })}</div>`
+      const read = tplReadOffset(text, { max });
+      const overSun = sun && read === null && tplReadOffset(text) !== null;
+      const told = read === null ? `<div class="hint txbadv" role="alert">${overSun ? T('tw_off_bad_sun') : T('tw_off_bad', { max: sun ? 24 : OFFSET_MAX / 3600 })}</div>`
         : `<div class="hint">${read ? T('tw_off_read', { time: tplOffsetText(read), dir: dir === 'before' ? T('tw_off_before') : T('tw_off_after'), from }) : T('tw_off_none', { from })}</div>`;
       return `<div class="twrow"><span>${T('tw_offset')}</span><input name="tw_off" class="twoff-in" value="${esc(text)}" placeholder="${esc(T('tw_off_ph'))}" autocomplete="off" aria-label="${esc(T('tw_offset'))}" aria-invalid="${read === null ? 'true' : 'false'}">
         <select name="tw_off_dir" aria-label="${esc(T('tw_off_dir'))}"><option value="before"${dir === 'before' ? ' selected' : ''}>${T('tw_off_before')}</option><option value="after"${dir === 'after' ? ' selected' : ''}>${T('tw_off_after')}</option></select>
@@ -437,7 +439,8 @@ export const wizardPart = {
     },
     // an offset typed before, back in the spec when the time is shown again (the spec drops it where it has no use)
     _twOffKeep(s) {
-      const tw = this._tsw, sec = tw.offText != null ? tplReadOffset(tw.offText) : null;
+      const tw = this._tsw, max = s.combine === 'sun' ? SUN_OFFSET_MAX : OFFSET_MAX;
+      const sec = tw.offText != null ? tplReadOffset(tw.offText, { max }) : null;
       if (sec !== null) s.offset = sec * ((tw.offDir || ((s.offset || 0) < 0 ? 'before' : 'after')) === 'before' ? -1 : 1);
     },
     // what a time is given out as: a timestamp (ISO), a time of day, or how long until (since) it
@@ -892,7 +895,7 @@ export const wizardPart = {
       else if (t.name === 'tw_off') {
         // kept as typed; the spec moves only when it reads as a time (else the step says why)
         tw.offText = v;
-        const sec = tplReadOffset(v);
+        const sec = tplReadOffset(v, { max: tw.spec.combine === 'sun' ? SUN_OFFSET_MAX : OFFSET_MAX });
         if (sec === null) this._twDraw();
         else this._twSet((s) => { const before = (tw.offDir || ((s.offset || 0) < 0 ? 'before' : 'after')) === 'before'; s.offset = sec * (before ? -1 : 1); });
       }

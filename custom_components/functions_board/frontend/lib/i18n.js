@@ -1729,6 +1729,7 @@ export const STR = {
     tw_off_read: '{time} (hours:minutes:seconds) {dir} {from}.',
     tw_off_none: 'No offset: {from} itself. Type hours:minutes:seconds, like 16:00:00 or 0:30:00 (minutes alone work too).',
     tw_off_bad: 'That isn\'t a time to move by. Type hours:minutes:seconds, like 16:00:00 or 0:30:00, or minutes alone, like 90; up to {max} hours.',
+    tw_off_bad_sun: 'Sun offsets must be under 24 hours (up to 23:59:59) — longer offsets can\'t fire because Home Assistant only tracks the next event.',
     tw_off_changed: 'it changed',
     tw_off_date: 'the date',
     tw_off_happened: 'it happens',

@@ -52,16 +52,18 @@ const SUN_EVENTS = ['next_rising', 'next_setting', 'next_dawn', 'next_dusk', 'ne
 const ATTR_RE = /^[A-Za-z0-9_]+$/;
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 const UNIT_S = { min: 60, h: 3600, d: 86400 };
-// how far a time can be moved: a year, in seconds
+// how far a time can be moved: a year, in seconds (sun events repeat daily, so sun offsets must stay under 24 hours)
 export const OFFSET_MAX = 366 * 86400;
+export const SUN_OFFSET_MAX = 86400 - 1;
 const OUTS = ['time', 'clock', 'count'];
 // an offset as it's typed: hours:minutes:seconds, hours:minutes, or minutes alone; seconds, or null when it can't be read
-export function tplReadOffset(t) {
+export function tplReadOffset(t, opt) {
+  const max = opt && typeof opt === 'object' && opt.max != null ? opt.max : OFFSET_MAX;
   const x = String(t == null ? '' : t).trim();
   if (!x) return 0;
   const m = x.match(/^(\d{1,4}):([0-5]?\d)(?::([0-5]?\d))?$/);
   const sec = m ? +m[1] * 3600 + +m[2] * 60 + +(m[3] || 0) : /^\d+(\.\d+)?$/.test(x) ? Math.round(+x * 60) : null;
-  return sec !== null && sec <= OFFSET_MAX ? sec : null;
+  return sec !== null && sec <= max ? sec : null;
 }
 // seconds as hours:minutes:seconds (no sign)
 export function tplOffsetText(sec) {
@@ -161,8 +163,8 @@ export function tplCleanSpec(raw) {
   }
   // a time moved: the sun's, a date's, when it changed (given as a time), when it happened
   if (['sun', 'until'].includes(combine) || (combine === 'since' && !counts) || (combine === 'remember' && out.keep === 'time')) {
-    const off = Math.round(+s.offset);
-    if (Number.isFinite(off) && off && Math.abs(off) <= OFFSET_MAX) out.offset = off;
+    const off = Math.round(+s.offset), max = combine === 'sun' ? SUN_OFFSET_MAX : OFFSET_MAX;
+    if (Number.isFinite(off) && off && Math.abs(off) <= max) out.offset = off;
   }
   if ((NUMBERS.has(combine) || combine === 'count') && !out.scale && s.cmp && OPS[s.cmp.op] && s.cmp.value !== null && s.cmp.value !== '' && Number.isFinite(+s.cmp.value)) {
     out.cmp = { op: s.cmp.op, value: +s.cmp.value };
