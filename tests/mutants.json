@@ -3364,5 +3364,14 @@
   "suite": "board-regress",
   "only": "YAML helper reopen",
   "expect": "Studio details panels stay open across live preview redraws"
+ },
+ {
+  "name": "styles: phone Template Studio shrinks .twout over .twtplbox (0.19.1)",
+  "file": "custom_components/functions_board/frontend/lib/styles.js",
+  "find": "@media (max-width:860px){.twdlg .twgrid{grid-template-columns:1fr;grid-template-areas:\"now\" \"out\" \"tpl\";grid-template-rows:max-content max-content max-content;overflow-y:auto}.twdlg .twout,.twdlg .twtplbox{overflow:visible;min-height:auto}",
+  "replace": "@media (max-width:860px){.twdlg .twgrid{grid-template-columns:1fr;grid-template-areas:\"now\" \"out\" \"tpl\";grid-template-rows:auto;overflow:auto}.twdlg .twout,.twdlg .twtplbox{overflow:visible}",
+  "suite": "board-regress",
+  "only": "0.19.1 phone",
+  "expect": "phone Template Studio: steps end strictly above the template preview box"
  }
 ]
