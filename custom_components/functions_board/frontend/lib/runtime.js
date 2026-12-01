@@ -286,7 +286,7 @@ export function morphId(n) {
   return n.tagName + (ids.length ? '|' + MORPH_IDS.map((a) => n.getAttribute(a) || '').join('|') : '');
 }
 export function morphAttrs(old, nu) {
-  for (const a of [...old.attributes]) if (!nu.hasAttribute(a.name)) old.removeAttribute(a.name);
+  for (const a of [...old.attributes]) if (!nu.hasAttribute(a.name) && !(old.tagName === 'DETAILS' && a.name === 'open')) old.removeAttribute(a.name);
   for (const a of [...nu.attributes]) if (old.getAttribute(a.name) !== a.value) old.setAttribute(a.name, a.value);
 }
 export function morphField(old, focused) {

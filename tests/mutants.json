@@ -621,7 +621,7 @@
  {
   "name": "draw: an attribute no longer in the HTML stays",
   "file": "custom_components/functions_board/frontend/lib/runtime.js",
-  "find": "  for (const a of [...old.attributes]) if (!nu.hasAttribute(a.name)) old.removeAttribute(a.name);\n",
+  "find": "  for (const a of [...old.attributes]) if (!nu.hasAttribute(a.name) && !(old.tagName === 'DETAILS' && a.name === 'open')) old.removeAttribute(a.name);\n",
   "replace": "",
   "suite": "board-draw",
   "expect": "D1 morph makes what innerHTML would"
@@ -2968,8 +2968,8 @@
  {
   "name": "blocks: a date with no zone read in the process's zone, not Home Assistant's",
   "file": "custom_components/functions_board/frontend/lib/tpl/blocks.js",
-  "find": "const at = shift(`(${VAR} | as_local)`, s.offset), set = `{% set ${VAR} = as_datetime(${entBase(s.src)}, none) %}`;",
-  "replace": "const at = shift(VAR, s.offset), set = `{% set ${VAR} = as_datetime(${entBase(s.src)}, none) %}`;",
+  "find": "const at = shift(s.timeOnly ? VAR : `(${VAR} | as_local)`, s.offset);",
+  "replace": "const at = shift(VAR, s.offset);",
   "suite": "tplha",
   "expect": "test_a_countdown_counts_and_how_long_reads_the_clock"
  },
@@ -3032,16 +3032,16 @@
  {
   "name": "helper: YAML without the unique_id the studio finds it by",
   "file": "custom_components/functions_board/frontend/lib/tpl/helper.js",
-  "find": "Object.assign({ name }, o.uid ? { unique_id: o.uid } : {}, fields,",
-  "replace": "Object.assign({ name }, fields,",
+  "find": "    o.uid ? { unique_id: o.uid } : {},",
+  "replace": "    {},",
   "suite": "tpl",
   "expect": "a switch: its state is the form's value_template"
  },
  {
   "name": "helper: a number's set_value without the value it's given",
   "file": "custom_components/functions_board/frontend/lib/tpl/helper.js",
-  "find": "  if (forValue) a.data = { value: '{{ value }}' };",
-  "replace": "  if (forValue) a.data = {};",
+  "find": "  if (forValue === true || forValue === 'value') a.data = { value: '{{ value }}' };",
+  "replace": "  if (forValue === true || forValue === 'value') a.data = {};",
   "suite": "tpl",
   "expect": "a number you can set"
  },
@@ -3135,7 +3135,7 @@
  {
   "name": "blocks: count + numeric line + > 0 turns into any without state (0.18.3)",
   "file": "custom_components/functions_board/frontend/lib/tpl/blocks.js",
-  "find": "    if (combine === 'count' && !out.num && out.cmp.value === 0 && (out.cmp.op === 'gt' || out.cmp.op === 'eq')) {",
+  "find": "    if (combine === 'count' && !out.num && !out.neg && !out.attr && out.cmp.value === 0 && (out.cmp.op === 'gt' || out.cmp.op === 'eq')) {",
   "replace": "    if (combine === 'count' && out.cmp.value === 0 && (out.cmp.op === 'gt' || out.cmp.op === 'eq')) {",
   "suite": "tpl",
   "expect": "count \\+ numeric line \\+ > 0"
@@ -3151,8 +3151,8 @@
  {
   "name": "blocks: overnight window with weekdays checks clock's day instead of previous evening (0.18.3)",
   "file": "custom_components/functions_board/frontend/lib/tpl/blocks.js",
-  "find": "          ? `{{ (now() >= ${a} and now().weekday() in ${ds}) or (now() < ${b} and (now().weekday() - 1) % 7 in ${ds}) }}`",
-  "replace": "          ? `{{ (now() >= ${a} or now() < ${b}) and now().weekday() in ${ds} }}`",
+  "find": "        ? `(now() >= ${a} and now().weekday() in ${ds}) or (now() < ${b} and (now().weekday() - 1) % 7 in ${ds})`",
+  "replace": "        ? `(now() >= ${a} or now() < ${b}) and now().weekday() in ${ds}`",
   "suite": "tpl",
   "expect": "overnight window with weekdays"
  },
@@ -3239,5 +3239,130 @@
   "replace": "    except MemoryError:\n        return {\"ok\": False, \"source\": src, \"error\": {\"message\": \"too deeply nested\", \"line\": None, \"at\": None}}\n    _place_text",
   "suite": "backend",
   "expect": "test_errors_say_where"
+ },
+ {
+  "name": "blocks: two-entity div/pct omits divide-by-zero guard (0.19.0)",
+  "file": "custom_components/functions_board/frontend/lib/tpl/blocks.js",
+  "find": "      const nz = op === 'div' || op === 'pct' ? ' and b != 0' : '';",
+  "replace": "      const nz = '';",
+  "suite": "tpl",
+  "expect": "two-entity math"
+ },
+ {
+  "name": "blocks: set exclusion list dropped in setExpr (0.19.0)",
+  "file": "custom_components/functions_board/frontend/lib/tpl/blocks.js",
+  "find": "  if (s.exclude && s.exclude.length) {",
+  "replace": "  if (false && s.exclude && s.exclude.length) {",
+  "suite": "tpl",
+  "expect": "multi-source sets, exclude"
+ },
+ {
+  "name": "blocks: time-only until ignores today_at (0.19.0)",
+  "file": "custom_components/functions_board/frontend/lib/tpl/blocks.js",
+  "find": "      const set = s.timeOnly\n        ? `${ep.pre}{% set ${VAR} = today_at(${ep.expr}) if has_value(${q(s.src.id)}) else none %}`",
+  "replace": "      const set = false && s.timeOnly\n        ? `${ep.pre}{% set ${VAR} = today_at(${ep.expr}) if has_value(${q(s.src.id)}) else none %}`",
+  "suite": "tpl",
+  "expect": "time-only until"
+ },
+ {
+  "name": "helper: total_increasing state_class dropped (0.19.0)",
+  "file": "custom_components/functions_board/frontend/lib/tpl/helper.js",
+  "find": "const VALID_SC = new Set(['measurement', 'total', 'total_increasing']);",
+  "replace": "const VALID_SC = new Set(['measurement']);",
+  "suite": "tpl",
+  "expect": "total_increasing"
+ },
+ {
+  "name": "fields: tplPut skips script sequence for condition (0.19.0)",
+  "file": "custom_components/functions_board/frontend/lib/tpl/fields.js",
+  "find": "    if (out.sequence !== undefined && out.conditions === undefined && out.condition === undefined) {",
+  "replace": "    if (false && out.sequence !== undefined && out.conditions === undefined && out.condition === undefined) {",
+  "suite": "tpl",
+  "expect": "inserts template conditions into a script sequence"
+ },
+ {
+  "name": "explain: weekday check falls back to numeric list (0.19.0)",
+  "file": "custom_components/functions_board/frontend/lib/tpl/explain.js",
+  "find": "            if (isWeekdayCall(le) && vals.every((v) => v >= 0 && v <= 6)) return T('tpl_weekday_in', { days: fmtDays(vals) });",
+  "replace": "            if (false && isWeekdayCall(le) && vals.every((v) => v >= 0 && v <= 6)) return T('tpl_weekday_in', { days: fmtDays(vals) });",
+  "suite": "tpl",
+  "expect": "explainer produces natural English"
+ },
+ {
+  "name": "wizard: Try in Sandbox omits derived template rule (0.19.0)",
+  "file": "custom_components/functions_board/frontend/ui/wizard.js",
+  "find": "        derived: { rule: { kind: 'template', state: made.state, availability: avail }, reads },",
+  "replace": "        derived: null,",
+  "suite": "board-regress",
+  "only": "0.19.0",
+  "expect": "Try in Sandbox launches existing Sandbox"
+ },
+ {
+  "name": "explain ui: Back to builder button omitted when opened from Studio (0.19.0)",
+  "file": "custom_components/functions_board/frontend/ui/explain.js",
+  "find": "${tx.fromWizard ? `<button data-act=\"tx-back\"><ha-icon icon=\"mdi:arrow-left\"></ha-icon>${T('tx_back_builder')}</button>` : ''}",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.19.0",
+  "expect": "Back to builder returns directly to Studio"
+ },
+ {
+  "name": "helper: light uses legacy level_template instead of level (0.19.0)",
+  "file": "custom_components/functions_board/frontend/lib/tpl/helper.js",
+  "find": "light: { types: ['bool'], form: 'state', yaml: 'state', acts: ['turn_on', 'turn_off', 'set_level'], need: 2, extras: ['level'] },",
+  "replace": "light: { types: ['bool'], form: 'state', yaml: 'state', acts: ['turn_on', 'turn_off', 'set_level'], need: 2, extras: ['level_template'] },",
+  "suite": "tpl",
+  "expect": "light level, cover position"
+ },
+ {
+  "name": "helper: UI helper flow includes icon field dropped by HA (0.19.0)",
+  "file": "custom_components/functions_board/frontend/lib/tpl/helper.js",
+  "find": "const flow = Object.assign({ name }, K.form ? { [K.form]: made.state } : {}, fields, extraFields, acts);",
+  "replace": "const flow = Object.assign({ name }, K.form ? { [K.form]: made.state } : {}, fields, extraFields, icon ? { icon } : {}, acts);",
+  "suite": "tpl",
+  "expect": "YAML-only icon"
+ },
+ {
+  "name": "styles: Sandbox controls (.sbctl) don't scroll on phone (0.19.0)",
+  "file": "custom_components/functions_board/frontend/lib/styles.js",
+  "find": ".sbctl{flex:0 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:2px;padding:6px 10px;border-bottom:1px solid var(--divider-color)}",
+  "replace": ".sbctl{display:flex;flex-direction:column;gap:2px;padding:6px 10px;border-bottom:1px solid var(--divider-color)}",
+  "suite": "board-regress",
+  "only": "0.19.0 phone",
+  "expect": "phone Sandbox: with every section expanded"
+ },
+ {
+  "name": "helper: binary_sensor omits delay_on from UI flow (0.19.0)",
+  "file": "custom_components/functions_board/frontend/lib/tpl/helper.js",
+  "find": "    if (dOnObj) flow.delay_on = dOnObj;",
+  "replace": "    if (false && dOnObj) flow.delay_on = dOnObj;",
+  "suite": "tpl",
+  "expect": "binary_sensor delay_on/delay_off/auto_off"
+ },
+ {
+  "name": "wizard: reopening a YAML helper drops yamlEdit and creates a duplicate UI helper (0.19.0)",
+  "file": "custom_components/functions_board/frontend/ui/wizard.js",
+  "find": "        useYaml: isYaml,\n        yamlEdit: isYaml,",
+  "replace": "        useYaml: false,\n        yamlEdit: false,",
+  "suite": "board-regress",
+  "only": "YAML helper reopen",
+  "expect": "reopening a YAML helper preserves unique_id"
+ },
+ {
+  "name": "helper: binary_sensor emits auto_off on state-based template without triggers (0.19.0)",
+  "file": "custom_components/functions_board/frontend/lib/tpl/helper.js",
+  "find": "    if (aOffStr && hasTrigs) yamlTiming.auto_off = aOffStr;",
+  "replace": "    if (aOffStr) yamlTiming.auto_off = aOffStr;",
+  "suite": "tpl",
+  "expect": "binary_sensor delay_on/delay_off/auto_off"
+ },
+ {
+  "name": "runtime: morphAttrs slams open <details> shut on redraw (0.19.0)",
+  "file": "custom_components/functions_board/frontend/lib/runtime.js",
+  "find": "  for (const a of [...old.attributes]) if (!nu.hasAttribute(a.name) && !(old.tagName === 'DETAILS' && a.name === 'open')) old.removeAttribute(a.name);",
+  "replace": "  for (const a of [...old.attributes]) if (!nu.hasAttribute(a.name)) old.removeAttribute(a.name);",
+  "suite": "board-regress",
+  "only": "YAML helper reopen",
+  "expect": "Studio details panels stay open across live preview redraws"
  }
 ]

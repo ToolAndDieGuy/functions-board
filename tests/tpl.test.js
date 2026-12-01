@@ -289,3 +289,216 @@ const { tplCompile, tplCleanSpec, tplDecompile } = lib;
     orderBad.length === 0 && !!elifItem && elifItem.guard === "not ((is_state('binary_sensor.door', 'on')))" || (orderBad.length === 0 && !!elifItem && /not \(is_state\('binary_sensor\.door', 'on'\)\)/.test(elifItem.guard)),
     { orderBad: orderBad.slice(0, 5), elifItem });
 }
+
+// ---- 0.19.0: full Template Studio capabilities (all 8 categories) + human-readable Explainer
+{
+  const { tplCompile, tplHelper, tplAction, tplActionRead, tplPut, tplKindsFor, TPL_OTHER_KINDS, tplDurObj, tplDurStr, tplExplain, tplSteps } = lib;
+
+  // 1. Rich multi-condition logic: nested group, NOT state, numeric threshold, attribute check, compare 2, window
+  const richLogic = tplCompile({
+    src: {
+      by: 'conds',
+      conds: [
+        { kind: 'state', id: 'person.home_user', state: 'home', not: true },
+        { kind: 'num', id: 'sensor.t1', op: 'gt', value: 25 },
+        { kind: 'attr', id: 'climate.hall', attr: 'hvac_action', value: 'heating' },
+        { kind: 'cmp2', a: 'sensor.t1', op: 'gt', b: 'sensor.t2' },
+        { kind: 'window', from: '22:00', to: '06:00' },
+        { kind: 'group', op: 'or', items: [['binary_sensor.w1', 'on'], ['binary_sensor.d1', 'on']] },
+      ],
+    },
+    combine: 'logic',
+    op: 'and',
+  });
+  check('0.19.0 logic supports NOT, numeric thresholds, attributes, entity-vs-entity, time window, and nested AND/OR groups',
+    richLogic.type === 'bool'
+    && richLogic.state.includes("not is_state('person.home_user', 'home')")
+    && richLogic.state.includes("states('sensor.t1') | float(none) > 25")
+    && richLogic.state.includes("is_state_attr('climate.hall', 'hvac_action', 'heating')")
+    && richLogic.state.includes("(states('sensor.t1') | float(none)) > (states('sensor.t2') | float(none))")
+    && richLogic.state.includes("today_at('22:00')")
+    && richLogic.state.includes("(is_state('binary_sensor.w1', 'on') or is_state('binary_sensor.d1', 'on'))"),
+    richLogic.state);
+
+  // 2. Two-entity math (+, *, /, abs diff, ratio %) with divide-by-zero guard; scale on aggregates + cmp; since/until + cmp
+  const pct = tplCompile({ src: { by: 'entities', ids: ['sensor.a', 'sensor.b'] }, combine: 'diff', mathOp: 'pct', round: 1 });
+  const absD = tplCompile({ src: { by: 'entities', ids: ['sensor.a', 'sensor.b'] }, combine: 'diff', mathOp: 'abs_diff' });
+  const aggScaleCmp = tplCompile({ src: { by: 'area', id: 'hall' }, combine: 'average', scale: { mul: 1.8, add: 32 }, cmp: { op: 'gt', value: 72 } });
+  const sinceCmp = tplCompile({ src: { by: 'entity', id: 'binary_sensor.door' }, combine: 'since', state: ['on'], unit: 'min', cmp: { op: 'gt', value: 15 } });
+  check('0.19.0 two-entity math (pct with b!=0 guard, abs_diff), scaled aggregate with threshold, and since with threshold',
+    pct.type === 'number' && pct.state.includes('and b != 0') && pct.state.includes('((a / b) * 100) | round(1)')
+    && absD.state.includes('(a - b) | abs')
+    && aggScaleCmp.type === 'bool' && aggScaleCmp.state.includes('(value * 1.8 + 32)') && aggScaleCmp.state.includes('> 72')
+    && sinceCmp.type === 'bool' && sinceCmp.state.includes('> 15'),
+    [pct.state, absD.state, aggScaleCmp.state, sinceCmp.state]);
+
+  // 3. Multi-source sets, exclude list, attribute on sets, inverted state match, nested JSON path, min/max winner & sort by value
+  const multiEx = tplCompile({
+    src: { by: 'domain', domains: ['light', 'switch'] },
+    exclude: ['light.nightlight'],
+    combine: 'count',
+    state: ['on'],
+    neg: true,
+  });
+  const setAttr = tplCompile({ src: { by: 'domain', domain: 'climate' }, attr: 'current_temperature', combine: 'average', round: 1 });
+  const coldest = tplCompile({ src: { by: 'area', ids: ['hall', 'kitchen'] }, combine: 'names', pick: 'min', empty: 'None' });
+  const jsonPath = tplCompile({ src: { by: 'entity', id: 'sensor.weather_raw', attr: 'payload', path: 'forecast[0].temperature', json: true }, combine: 'value' });
+  check('0.19.0 multi-source sets, exclude, set attributes, inverted match, min winner, and nested JSON path',
+    multiEx.state.includes('(states.light | list + states.switch | list)')
+    && multiEx.state.includes("rejectattr('entity_id', 'eq', 'light.nightlight')")
+    && multiEx.state.includes("rejectattr('state', 'eq', 'on')")
+    && setAttr.state.includes("selectattr('attributes.current_temperature', 'defined')")
+    && setAttr.state.includes("map(attribute='attributes.current_temperature')")
+    && coldest.state.includes("area_entities('hall') + area_entities('kitchen')")
+    && coldest.state.includes('sort(attribute=0)') && coldest.state.includes("| first | default('None')")
+    && jsonPath.state.includes('from_json(none)') && jsonPath.state.includes(".get('forecast')") && jsonPath.state.includes('_src[0]') && jsonPath.state.includes(".get('temperature')"),
+    [multiEx.state, setAttr.state, coldest.state, jsonPath.state]);
+
+  // 4. Time, schedules & sun: dynamic bounds (entity/sun), weekend schedule, months, clock12/custom/relative, timeOnly until
+  const dynWin = tplCompile({
+    src: { by: 'clock' }, combine: 'window',
+    from: { by: 'sun', event: 'next_setting' }, to: { by: 'entity', id: 'input_datetime.bedtime' },
+    weekend: { from: '23:00', to: '08:00' }, months: [11, 12, 1, 2],
+  });
+  const c12 = tplCompile({ src: { by: 'sun' }, combine: 'sun', event: 'next_rising', out: 'clock12' });
+  const rel = tplCompile({ src: { by: 'entity', id: 'binary_sensor.door' }, combine: 'since', out: 'relative' });
+  const tOnly = tplCompile({ src: { by: 'entity', id: 'input_datetime.alarm_time' }, combine: 'until', timeOnly: true, unit: 'min' });
+  check('0.19.0 dynamic sun/entity window, weekend schedule, months, 12h/relative formats, and time-only until',
+    dynWin.state.includes("state_attr('sun.sun', 'next_setting')") && dynWin.state.includes("today_at(states('input_datetime.bedtime'))")
+    && dynWin.state.includes("today_at('23:00')") && dynWin.state.includes('now().month in [1, 2, 11, 12]')
+    && c12.state.includes("strftime('%I:%M %p')") && c12.type === 'text'
+    && rel.state.includes('time_since(') && rel.type === 'text'
+    && tOnly.state.includes("today_at(states('input_datetime.alarm_time'))"),
+    [dynWin.state, c12.state, rel.state, tOnly.state]);
+
+  // 5. Trigger-based templates: daily_max, counter with midnight reset, from/for, extra triggers & attributes, binary_sensor
+  const dMax = tplCompile({ src: { by: 'entity', id: 'sensor.t1' }, combine: 'remember', mode: 'daily_max' });
+  const cntMid = tplCompile({ src: { by: 'entity', id: 'binary_sensor.door' }, combine: 'remember', mode: 'counter', to: 'on', from: 'off', for: '00:00:10', reset: 'midnight' });
+  const remYaml = tplHelper(dMax, { name: 'Daily Peak', unit: '°C', sc: 'measurement', uid: 'fb_peak' });
+  check('0.19.0 trigger-based daily_max and midnight-reset counter with multiple triggers and YAML metadata',
+    dMax.yaml && dMax.triggers.length === 2 && dMax.state.includes('this.state | float(none)') && dMax.state.includes("trigger.id == 'reset'")
+    && cntMid.triggers.length === 2 && cntMid.triggers[1].from === 'off' && cntMid.triggers[1].for === '00:00:10' && cntMid.state.includes('(this.state | int(0)) + 1')
+    && remYaml.yaml.includes('triggers:') && remYaml.yaml.includes('at: "00:00:00"') && remYaml.yaml.includes('state_class: measurement'),
+    [dMax, cntMid, remYaml.yaml]);
+
+  // 6. Helper metadata & controls: select, button, icon (YAML-only), custom avail, total_increasing, light/cover level/position, YAML attributes
+  const selMissing = tplHelper({ state: "{{ states('input_select.mode') }}", type: 'text' }, {
+    kind: 'select', name: 'Room Mode', acts: { select_option: tplAction('input_select.mode', 'select_option', 'option') },
+  });
+  const selH = tplHelper({ state: "{{ states('input_select.mode') }}", type: 'text' }, {
+    kind: 'select', name: 'Room Mode', icon: 'mdi:tune', avail: "{{ has_value('input_select.mode') }}",
+    extra: { options: "{{ ['Home', 'Away'] }}" },
+    acts: { select_option: tplAction('input_select.mode', 'select_option', 'option') },
+    attrs: [['source', "{{ 'board' }}"]],
+  });
+  const lightH = tplHelper({ state: "{{ is_state('light.a', 'on') }}", type: 'bool' }, {
+    kind: 'light', name: 'Dim Lamp',
+    extra: { level: "{{ state_attr('light.a', 'brightness') | int(0) }}" },
+    acts: { turn_on: tplAction('light.a', 'turn_on'), turn_off: tplAction('light.a', 'turn_off'), set_level: tplAction('light.a', 'turn_on', 'brightness') },
+  });
+  const covH = tplHelper({ state: "{{ is_state('cover.a', 'open') }}", type: 'bool' }, {
+    kind: 'cover', name: 'Shade',
+    extra: { position: "{{ state_attr('cover.a', 'current_position') | int(0) }}" },
+    acts: { open_cover: tplAction('cover.a', 'open_cover'), close_cover: tplAction('cover.a', 'close_cover'), set_cover_position: tplAction('cover.a', 'set_cover_position', 'position') },
+  });
+  const btnH = tplHelper({ state: '', type: 'action' }, { kind: 'button', name: 'Ping', acts: { press: tplAction('script.ping', 'turn_on') } });
+  const engH = tplHelper({ state: "{{ states('sensor.kwh') | float(0) }}", type: 'number' }, { kind: 'sensor', name: 'Grid Energy', unit: 'kWh', dc: 'energy', sc: 'total_increasing' });
+  const remTimeBin = tplCompile({ src: { by: 'entity', id: 'binary_sensor.door' }, combine: 'remember', keep: 'time', outKind: 'binary_sensor' });
+  check('0.19.0 helper supports select, button, light level, cover position, YAML-only icon, custom availability, total_increasing, and YAML attributes',
+    tplKindsFor('text').includes('select') && tplKindsFor('action').includes('button')
+    && selMissing.missing.includes('options')
+    && selH.domain === 'select' && selH.missing.length === 0 && !('icon' in selH.flow)
+    && selH.yaml.includes('options:') && selH.yaml.includes('icon: "mdi:tune"') && selH.yaml.includes('availability:') && selH.yaml.includes('attributes:')
+    && lightH.flow.level && !('level_template' in lightH.flow) && lightH.yaml.includes('level:') && !lightH.yaml.includes('level_template:')
+    && covH.flow.position && !('position_template' in covH.flow) && covH.yaml.includes('position:') && !covH.yaml.includes('position_template:')
+    && tplActionRead(lightH.flow.set_level)?.id === 'light.a' && tplActionRead(selH.flow.select_option)?.id === 'input_select.mode'
+    && btnH.domain === 'button' && btnH.missing.length === 0 && btnH.yaml.includes('press:')
+    && engH.flow.state_class === 'total_increasing'
+    && remTimeBin.outKind === 'sensor' && remTimeBin.type === 'timestamp',
+    [selMissing, selH, lightH, covH, btnH, engH, remTimeBin]);
+
+  // 7. Insert into a Script (condition into sequence, wait into sequence, variable, replace)
+  const scCfg = { alias: 'My script', sequence: [{ action: 'light.turn_on', target: { entity_id: 'light.a' }, data: { message: '{{ 1 }}' } }] };
+  const scCond = tplPut(scCfg, { as: 'condition' }, "{{ is_state('binary_sensor.door', 'on') }}", 'Door open');
+  check('0.19.0 tplPut inserts template conditions into a script sequence',
+    Array.isArray(scCond.sequence) && scCond.sequence.length === 2 && scCond.sequence[0].condition === 'template' && scCond.sequence[0].alias === 'Door open',
+    scCond);
+
+  // 8. Human-readable Explainer: natural phrasing, no dictionary dumps, fixed dropped args & summaries, step hints
+  const exWin = tplExplain(PARSED.block_window_night_weekdays);
+  const exArea = tplExplain(PARSED.block_average_area);
+  const exNames = tplExplain(PARSED.block_names_below);
+  const fakeArgs = {
+    ok: true, source: "{{ x | default('n/a', boolean=true) | round(1, 'ceil') | timestamp_custom('%H:%M', false) }}", spans: true, tags: [[0, 80, 'out']],
+    tree: {
+      t: 'Template', l: 1, s: [0, 80], body: [{
+        t: 'Output', l: 1, s: [3, 77], nodes: [{
+          t: 'Filter', l: 1, s: [3, 77], name: 'timestamp_custom', args: [{ t: 'Const', l: 1, value: '%H:%M' }, { t: 'Const', l: 1, value: false }], kwargs: [],
+          node: {
+            t: 'Filter', l: 1, s: [3, 45], name: 'round', args: [{ t: 'Const', l: 1, value: 1 }, { t: 'Const', l: 1, value: 'ceil' }], kwargs: [],
+            node: {
+              t: 'Filter', l: 1, s: [3, 30], name: 'default', args: [{ t: 'Const', l: 1, value: 'n/a' }], kwargs: [{ t: 'Keyword', key: 'boolean', value: { t: 'Const', value: true } }],
+              node: { t: 'Name', l: 1, s: [3, 4], name: 'x', ctx: 'load' },
+            },
+          },
+        }],
+      }],
+    },
+  };
+  const exArgsText = tplSteps(tplExplain(fakeArgs).steps).map((s) => s.text).join(' | ');
+  const fakeSlice = {
+    ok: true, source: '{{ xs[::-1] }}', spans: true, tags: [[0, 14, 'out']],
+    tree: { t: 'Template', l: 1, s: [0, 14], body: [{ t: 'Output', l: 1, s: [3, 11], nodes: [{ t: 'Getitem', l: 1, s: [3, 11], node: { t: 'Name', name: 'xs', ctx: 'load' }, arg: { t: 'Slice', start: null, stop: null, step: { t: 'Neg', node: { t: 'Const', value: 1 } } } }] }] },
+  };
+  check('0.19.0 explainer produces natural English (weekday, area, namespace summary, hints, and no dropped filter/slice args)',
+    /today is a weekday \(Mon–Fri\)/.test(exWin.summary) && !/updates every minute/.test(exWin.summary)
+    && tplSteps(exArea.steps).some((s) => /all entities in area “hall”/.test(s.text) && !!s.hint)
+    && tplSteps(exArea.steps).some((s) => /each as a number \(none when not a number\)/.test(s.text))
+    && /Collects matching items in a loop/.test(exNames.summary)
+    && /is empty or is false/.test(exArgsText) && /rounded up/.test(exArgsText) && /\(in UTC\)/.test(exArgsText)
+    && /reversed/.test(tplExplain(fakeSlice).summary),
+    { win: exWin.summary, names: exNames.summary, args: exArgsText, slice: tplExplain(fakeSlice).summary });
+
+  // 9. Binary sensor delay_on / delay_off / auto_off + 5 "Other" entity kinds (alarm, vacuum, weather, image, event)
+  const bsTiming = tplHelper({ state: "{{ is_state('binary_sensor.motion', 'on') }}", type: 'bool' }, {
+    kind: 'binary_sensor', name: 'Steady Motion', delayOn: '15', delayOff: '00:02:00', autoOff: '00:10:00', uid: 'fb_steady',
+  });
+  const bsTrigAutoOff = tplHelper({ state: '{{ true }}', type: 'bool', yaml: true, outKind: 'binary_sensor', triggers: [{ trigger: 'state', entity_id: 'binary_sensor.motion', to: 'on' }] }, {
+    kind: 'binary_sensor', name: 'Motion Pulse', autoOff: '00:10:00', uid: 'fb_pulse',
+  });
+  const alarmH = tplHelper({ state: "{{ states('sensor.alarm_raw') }}", type: 'text' }, {
+    kind: 'alarm_control_panel', name: 'House Alarm',
+    extra: { code_format: 'number', code_arm_required: true },
+    acts: { disarm: tplAction('script.disarm', 'turn_on', 'code'), arm_away: tplAction('script.arm', 'turn_on', 'code') },
+  });
+  const vacH = tplHelper({ state: "{{ states('sensor.vac_st') }}", type: 'text' }, {
+    kind: 'vacuum', name: 'Bot',
+    extra: { fan_speed: "{{ states('sensor.vac_fan') }}", fan_speeds: 'low, high' },
+    acts: { start: tplAction('script.vac_go', 'turn_on'), set_fan_speed: tplAction('script.vac_fan', 'turn_on', 'fan_speed') },
+  });
+  const vacBad = tplHelper({ state: "{{ states('sensor.vac_st') }}", type: 'text' }, {
+    kind: 'vacuum', name: 'Bot', extra: { fan_speeds: 'low, high' }, acts: { start: tplAction('script.vac_go', 'turn_on') },
+  });
+  const wxH = tplHelper({ state: "{{ states('weather.home') }}", type: 'text' }, {
+    kind: 'weather', name: 'Yard Weather',
+    extra: { temperature: "{{ states('sensor.t1') | float(0) }}", humidity: "{{ states('sensor.h1') | float(0) }}", temperature_unit: '°C' },
+  });
+  const imgH = tplHelper({ state: "{{ state_attr('camera.front', 'entity_picture') }}", type: 'text' }, {
+    kind: 'image', name: 'Front Snap', extra: { verify_ssl: false },
+  });
+  const evH = tplHelper({ state: "{{ states('sensor.btn') }}", type: 'text' }, {
+    kind: 'event', name: 'Doorbell Press', dc: 'doorbell', extra: { event_types: "{{ ['single', 'double'] }}" },
+  });
+  check('0.19.0 binary_sensor delay_on/delay_off/auto_off and 5 Other entity kinds (alarm, vacuum, weather, image, event)',
+    tplDurStr({ hours: 0, minutes: 1, seconds: 30 }) === '00:01:30' && tplDurObj('90').minutes === 1 && tplDurObj('90').seconds === 30
+    && bsTiming.flow.delay_on?.seconds === 15 && bsTiming.flow.delay_off?.minutes === 2 && !('auto_off' in bsTiming.flow)
+    && bsTiming.yaml.includes('delay_on: "00:00:15"') && bsTiming.yaml.includes('delay_off: "00:02:00"') && !bsTiming.yaml.includes('auto_off:')
+    && bsTrigAutoOff.yaml.includes('auto_off: "00:10:00"') && bsTrigAutoOff.yaml.includes('triggers:')
+    && TPL_OTHER_KINDS.length === 5 && tplKindsFor('bool').length === 6
+    && alarmH.domain === 'alarm_control_panel' && alarmH.flow.value_template === "{{ states('sensor.alarm_raw') }}" && alarmH.yaml.includes('state: "{{ states') && alarmH.missing.length === 0
+    && vacH.domain === 'vacuum' && Array.isArray(vacH.flow.fan_speeds) && vacH.flow.fan_speeds.length === 2 && vacH.missing.length === 0 && vacBad.missing.includes('set_fan_speed')
+    && wxH.domain === 'weather' && wxH.flow.condition && wxH.flow.temperature && wxH.flow.humidity && wxH.missing.length === 0
+    && imgH.domain === 'image' && imgH.flow.url && imgH.flow.verify_ssl === false && imgH.missing.length === 0
+    && evH.domain === 'event' && evH.flow.event_type && evH.flow.event_types && evH.flow.device_class === 'doorbell' && evH.missing.length === 0,
+    { bsTiming, alarmH, vacH, vacBad, wxH, imgH, evH });
+}

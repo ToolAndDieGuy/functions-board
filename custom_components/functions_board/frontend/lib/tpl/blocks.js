@@ -4,13 +4,20 @@
 // the blocks don't make is explained as Jinja (explain.js): the blocks needn't cover every template for the studio to.
 //
 // spec = {
-//   src:     { by: 'entities', ids: [..] } | { by: 'entity', id } | { by: 'area'|'floor'|'label'|'device'|'integration', id }
-//            | { by: 'domain', domain } | { by: 'group', id }
-//   only:    { domain, dc }                       narrowing a set: one domain, one device class (either or both)
+//   src:     { by: 'entities', ids: [..] } | { by: 'entity', id, attr?, path?, json? }
+//            | { by: 'area'|'floor'|'label'|'device'|'integration', id | ids: [..] }
+//            | { by: 'domain', domain | domains: [..] } | { by: 'group', id | ids: [..] }
+//   only:    { domain?, domains?, dc?, dcs? }     narrowing a set by domain(s) and/or device class(es)
+//   exclude: [entity_id, …]                       entities to omit from a set
+//   attr:    string                               attribute to filter or aggregate across a set
+//   neg:     boolean                              invert state match on sets (entities NOT in state)
 //   state:   ['on', …]                            which of them count (count, any, all, none, names)
 //   combine: 'count' | 'any' | 'all' | 'none' | 'names' | 'sum' | 'average' | 'median' | 'min' | 'max' | 'value'
+//   pick:    'min' | 'max'                        names: return the single entity with the lowest/highest numeric value
+//   sortBy:  'asc' | 'desc'                       names: sort listed names by numeric value instead of name
 //   round:   n                                    decimals, for numbers
-//   cmp:     { op: 'gt'|'ge'|'lt'|'le'|'eq'|'ne', value }   a number made yes or no
+//   cmp:     { op: 'gt'|'ge'|'lt'|'le'|'eq'|'ne', value }   a number (or duration) made yes or no
+//   mathOp:  'sub' | 'abs_diff' | 'add' | 'mul' | 'div' | 'pct'   diff: two-entity arithmetic (div/pct guard b != 0)
 //   missing: 'skip' | 'unavailable' | 'zero'      what to do with what can't be told (unavailable, unknown)
 //   empty:   text                                 names, when there are none
 //   words:   [[state, text], …]                   words: one entity's state said in words
@@ -18,24 +25,25 @@
 //   top:     text                                 words: above the last band
 //   other:   text                                 words: any other state, or a number that can't be told
 // }
-//   attr:    (src.attr) one entity's attribute instead of its state (value, above, words, text, until)
-//   scale:   { mul, add }                         value: converted (°C to °F is ×1.8 +32)
+//   attr:    (src.attr) one entity's attribute instead of its state; src.path/src.json traverse nested/JSON data
+//   scale:   { mul, add }                         value & numeric aggregates: converted (°C to °F is ×1.8 +32)
 //   num:     { op, value }                        count, names: those whose number is below (or above…) a line
 //   unit:    'min' | 'h' | 'd'                    since, until
-//   dir:     'until' | 'since'                    until: time to a date, or time since it
-//   from, to, days                               window: between two times of day, on those weekdays (0 = Monday)
-//   op:      'and' | 'or'                         logic: src { by: 'conds', conds: [[entity, state], …] }
-//   (message: src { by: 'message', parts: [{ text } | { id, attr }] })
+//   dir:     'until' | 'since'                    until: time to a date, or time since it (timeOnly: today_at)
+//   from, to, days, months, weekend               window: fixed 'HH:MM' or dynamic { by: 'entity'|'sun' } bounds,
+//            weekdays (0 = Monday), optional months [1..12], optional separate weekend { from, to } schedule
+//   op:      'and' | 'or'                         logic: src { by: 'conds', conds: [([entity, state] | { kind:
+//            'state'|'num'|'attr'|'cmp2'|'window'|'group', … }), …] }
+//   (message: src { by: 'message', parts: [{ text } | { id, attr?, path?, json? }] })
 //   sun:     { event }                            the next sunrise, sunset…
-//   offset:  seconds, + after, - before          sun, until, since (as a time), remember (the time): the time moved
-//   out:     'time' | 'clock' | 'count'          sun, until, since: a time (ISO timestamp), a time of day (16:45),
-//            or how long until (since) it, a number in unit (sun counts in minutes unless told)
-//   remember: src entity, to (a state, or any change), keep 'time' | 'value' (of: another entity): a helper that
-//            keeps what it saw when that happened. Home Assistant makes that only from YAML (a trigger-based
-//            template): the compile gives the trigger too, and yaml: true.
+//   offset:  seconds, + after, - before           sun, until, since (as a time), remember (the time): the time moved
+//   out:     'time' | 'clock' | 'clock12' | 'custom' | 'relative' | 'count'   (fmt: custom strftime string)
+//   remember: src entity, mode ('remember'|'daily_min'|'daily_max'|'counter'), to, from, for, reset ('midnight'),
+//            keep 'time' | 'value' (of: another entity), triggers: […], outKind ('sensor'|'binary_sensor'),
+//            extraAttrs: [[k, tpl], …]. Home Assistant makes trigger-based helpers only from YAML (yaml: true).
 // More goals: since (how long it's been in a state), until (a date's countdown), window (a time of day), text (a state
-// or attribute as it is), diff (one sensor less another), logic (several states at once), message (a sentence).
-// tplCompile(spec) → { state, availability, type: 'number' | 'bool' | 'text', spec }
+// or attribute as it is), diff (two-entity math), logic (multi-condition), message (a sentence).
+// tplCompile(spec) → { state, availability, type: 'number' | 'bool' | 'text' | 'timestamp', spec }
 //
 // Every template it makes renders in any home without an error or a warning, of its type (tests/tpl/test_blocks.py
 // holds that to Home Assistant's core): a number that can't be told is none (the entity's unknown), never a made-up
@@ -50,12 +58,16 @@ const COMBINE = new Set(['count', 'any', 'all', 'none', 'names', 'sum', 'average
 const FOR_SRC = { entity: ['value', 'words', 'since', 'until', 'text', 'remember'], clock: ['window'], conds: ['logic'], message: ['message'], sun: ['sun'] };
 const SUN_EVENTS = ['next_rising', 'next_setting', 'next_dawn', 'next_dusk', 'next_noon', 'next_midnight'];
 const ATTR_RE = /^[A-Za-z0-9_]+$/;
+const PATH_RE = /^[A-Za-z0-9_.\[\]]+$/;
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+const HMS_RE = /^\d{1,3}:[0-5]\d:[0-5]\d$/;
 const UNIT_S = { min: 60, h: 3600, d: 86400 };
 // how far a time can be moved: a year, in seconds (sun events repeat daily, so sun offsets must stay under 24 hours)
 export const OFFSET_MAX = 366 * 86400;
 export const SUN_OFFSET_MAX = 86400 - 1;
-const OUTS = ['time', 'clock', 'count'];
+const OUTS = ['time', 'clock', 'clock12', 'custom', 'relative', 'count'];
+const MATH_OPS = ['sub', 'abs_diff', 'add', 'mul', 'div', 'pct'];
+const REM_MODES = ['remember', 'daily_min', 'daily_max', 'counter', 'custom'];
 // an offset as it's typed: hours:minutes:seconds, hours:minutes, or minutes alone; seconds, or null when it can't be read
 export function tplReadOffset(t, opt) {
   const max = opt && typeof opt === 'object' && opt.max != null ? opt.max : OFFSET_MAX;
@@ -87,30 +99,165 @@ const q = (s) => "'" + String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "
 const qList = (xs) => '[' + xs.map(q).join(', ') + ']';
 const num = (v) => String(+v);
 
+// clean one condition item (flat [id, state] tuple, rich condition object, or nested group)
+function cleanCond(c, depth = 0) {
+  if (Array.isArray(c)) {
+    const id = String(c[0] || ''), st = String(c[1] == null ? '' : c[1]).trim().slice(0, 60);
+    return ID_RE.test(id) && st ? [id, st] : null;
+  }
+  if (!c || typeof c !== 'object') return null;
+  const k = c.kind || 'state';
+  if (k === 'group' && depth < 2) {
+    const items = (Array.isArray(c.items) ? c.items : []).map((x) => cleanCond(x, depth + 1)).filter(Boolean).slice(0, 10);
+    return items.length ? { kind: 'group', op: c.op === 'or' ? 'or' : 'and', items } : null;
+  }
+  if (k === 'state') {
+    const id = String(c.id || ''), st = String(c.state == null ? '' : c.state).trim().slice(0, 60);
+    if (!ID_RE.test(id) || !st) return null;
+    return c.not ? { kind: 'state', id, state: st, not: true } : [id, st];
+  }
+  if (k === 'num') {
+    const id = String(c.id || '');
+    if (!ID_RE.test(id) || !OPS[c.op] || c.value === '' || c.value === null || !Number.isFinite(+c.value)) return null;
+    const out = { kind: 'num', id, op: c.op, value: +c.value };
+    if (ATTR_RE.test(String(c.attr || ''))) out.attr = String(c.attr);
+    return out;
+  }
+  if (k === 'attr') {
+    const id = String(c.id || ''), attr = String(c.attr || ''), val = String(c.value == null ? '' : c.value).trim().slice(0, 60);
+    if (!ID_RE.test(id) || !ATTR_RE.test(attr) || !val) return null;
+    const out = { kind: 'attr', id, attr, value: val };
+    if (c.not) out.not = true;
+    return out;
+  }
+  if (k === 'cmp2') {
+    const a = String(c.a || ''), b = String(c.b || '');
+    if (!ID_RE.test(a) || !ID_RE.test(b) || !OPS[c.op]) return null;
+    const out = { kind: 'cmp2', a, op: c.op, b };
+    if (ATTR_RE.test(String(c.aAttr || ''))) out.aAttr = String(c.aAttr);
+    if (ATTR_RE.test(String(c.bAttr || ''))) out.bAttr = String(c.bAttr);
+    return out;
+  }
+  if (k === 'window') {
+    const from = HHMM.test(String(c.from)) ? String(c.from) : '22:00';
+    const to = HHMM.test(String(c.to)) ? String(c.to) : '06:00';
+    const out = { kind: 'window', from, to };
+    const days = [...new Set((Array.isArray(c.days) ? c.days : []).map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))].sort();
+    if (days.length && days.length < 7) out.days = days;
+    return out;
+  }
+  return null;
+}
+
+// clean a time window bound: fixed 'HH:MM', entity id, or sun event
+function cleanBound(v, fallback) {
+  if (typeof v === 'string' && HHMM.test(v)) return v;
+  if (v && typeof v === 'object') {
+    if (v.by === 'entity' && ID_RE.test(String(v.id || ''))) return { by: 'entity', id: String(v.id) };
+    if (v.by === 'sun' && SUN_EVENTS.includes(v.event)) return { by: 'sun', event: v.event };
+  }
+  return fallback;
+}
+
+// clean a custom trigger for YAML trigger-based templates
+function cleanTrigger(t) {
+  if (!t || typeof t !== 'object') return null;
+  const kind = t.trigger || 'state';
+  if (kind === 'state' && ID_RE.test(String(t.entity_id || ''))) {
+    const out = { trigger: 'state', entity_id: String(t.entity_id) };
+    if (typeof t.to === 'string' && t.to.trim()) out.to = t.to.trim().slice(0, 60);
+    else if (t.to === null) out.to = null;
+    if (typeof t.from === 'string' && t.from.trim()) out.from = t.from.trim().slice(0, 60);
+    if (typeof t.for === 'string' && HMS_RE.test(t.for.trim())) out.for = t.for.trim();
+    if (typeof t.id === 'string' && KEY_RE.test(t.id)) out.id = t.id.slice(0, 40);
+    return out;
+  }
+  if (kind === 'numeric_state' && ID_RE.test(String(t.entity_id || ''))) {
+    const out = { trigger: 'numeric_state', entity_id: String(t.entity_id) };
+    if (t.above !== '' && t.above != null && Number.isFinite(+t.above)) out.above = +t.above;
+    if (t.below !== '' && t.below != null && Number.isFinite(+t.below)) out.below = +t.below;
+    if (out.above === undefined && out.below === undefined) return null;
+    if (typeof t.for === 'string' && HMS_RE.test(t.for.trim())) out.for = t.for.trim();
+    if (typeof t.id === 'string' && KEY_RE.test(t.id)) out.id = t.id.slice(0, 40);
+    return out;
+  }
+  if (kind === 'time' && (HHMM.test(String(t.at || '')) || HMS_RE.test(String(t.at || '')) || ID_RE.test(String(t.at || '')))) {
+    const at = HHMM.test(String(t.at)) ? String(t.at) + ':00' : String(t.at);
+    const out = { trigger: 'time', at };
+    if (typeof t.id === 'string' && KEY_RE.test(t.id)) out.id = t.id.slice(0, 40);
+    return out;
+  }
+  if (kind === 'time_pattern') {
+    const out = { trigger: 'time_pattern' };
+    ['hours', 'minutes', 'seconds'].forEach((k) => { if (typeof t[k] === 'string' && /^\/?\d{1,2}$|\*/.test(t[k].trim())) out[k] = t[k].trim(); });
+    if (Object.keys(out).length === 1) return null;
+    if (typeof t.id === 'string' && KEY_RE.test(t.id)) out.id = t.id.slice(0, 40);
+    return out;
+  }
+  if (kind === 'event' && typeof t.event_type === 'string' && /^[a-z0-9_.-]+$/i.test(t.event_type.trim())) {
+    const out = { trigger: 'event', event_type: t.event_type.trim().slice(0, 80) };
+    if (typeof t.id === 'string' && KEY_RE.test(t.id)) out.id = t.id.slice(0, 40);
+    return out;
+  }
+  if (kind === 'webhook' && typeof t.webhook_id === 'string' && /^[a-zA-Z0-9_-]{4,80}$/.test(t.webhook_id.trim())) {
+    const out = { trigger: 'webhook', webhook_id: t.webhook_id.trim() };
+    if (typeof t.id === 'string' && KEY_RE.test(t.id)) out.id = t.id.slice(0, 40);
+    return out;
+  }
+  return null;
+}
+
 // what a spec may hold, cleaned: anything else is dropped, so a stored spec can't make a broken template
 export function tplCleanSpec(raw) {
   const s = raw && typeof raw === 'object' ? raw : {};
   const src0 = s.src && typeof s.src === 'object' ? s.src : {};
   const by = BY.has(src0.by) ? src0.by : 'entities';
   const src = { by };
-  if (by === 'entities') src.ids = [...new Set((Array.isArray(src0.ids) ? src0.ids : []).map(String).filter((x) => ID_RE.test(x)))].slice(0, 100);
-  else if (by === 'entity' || by === 'group') {
-    src.id = ID_RE.test(String(src0.id || '')) ? String(src0.id) : '';
-    if (by === 'entity' && ATTR_RE.test(String(src0.attr || ''))) src.attr = String(src0.attr);
+  if (by === 'entities') {
+    src.ids = [...new Set((Array.isArray(src0.ids) ? src0.ids : []).map(String).filter((x) => ID_RE.test(x)))].slice(0, 100);
+    if (Array.isArray(src0.attrs) && src0.attrs.length === 2) {
+      const attrs = src0.attrs.map((a) => (ATTR_RE.test(String(a || '')) ? String(a) : ''));
+      if (attrs.some(Boolean)) src.attrs = attrs;
+    }
+  } else if (by === 'entity' || by === 'group') {
+    if (by === 'group' && Array.isArray(src0.ids) && src0.ids.length > 1) {
+      const gids = [...new Set(src0.ids.map(String).filter((x) => ID_RE.test(x)))].slice(0, 20);
+      if (gids.length > 1) src.ids = gids;
+      else src.id = gids[0] || '';
+    } else {
+      src.id = ID_RE.test(String(src0.id || '')) ? String(src0.id) : '';
+    }
+    if (by === 'entity') {
+      if (ATTR_RE.test(String(src0.attr || ''))) src.attr = String(src0.attr);
+      if (typeof src0.path === 'string' && PATH_RE.test(src0.path.trim())) src.path = src0.path.trim().slice(0, 120);
+      if (src0.json) src.json = true;
+    }
   } else if (by === 'clock') { /* the time of day */ }
   else if (by === 'conds') {
     const seen = new Set();
-    src.conds = (Array.isArray(src0.conds) ? src0.conds : []).filter((c) => Array.isArray(c) && ID_RE.test(String(c[0])) && String(c[1] == null ? '' : c[1]).trim())
-      .map((c) => [String(c[0]), String(c[1]).trim().slice(0, 60)]).filter((c) => !seen.has(c.join('=')) && seen.add(c.join('='))).slice(0, 10);
+    src.conds = (Array.isArray(src0.conds) ? src0.conds : []).map((c) => cleanCond(c)).filter(Boolean)
+      .filter((c) => { const k = JSON.stringify(c); return !seen.has(k) && seen.add(k); }).slice(0, 12);
   } else if (by === 'message') {
     src.parts = (Array.isArray(src0.parts) ? src0.parts : []).map((p) => {
       if (p && typeof p.text === 'string' && p.text) return { text: p.text.slice(0, 200) };
-      if (p && ID_RE.test(String(p.id || ''))) return ATTR_RE.test(String(p.attr || '')) ? { id: String(p.id), attr: String(p.attr) } : { id: String(p.id) };
+      if (p && ID_RE.test(String(p.id || ''))) {
+        const part = { id: String(p.id) };
+        if (ATTR_RE.test(String(p.attr || ''))) part.attr = String(p.attr);
+        if (typeof p.path === 'string' && PATH_RE.test(p.path.trim())) part.path = p.path.trim().slice(0, 120);
+        if (p.json) part.json = true;
+        return part;
+      }
       return null;
     }).filter(Boolean).slice(0, 20);
+  } else if (by === 'domain') {
+    const doms = Array.isArray(src0.domains) ? [...new Set(src0.domains.map(String).filter((d) => DOMAIN_RE.test(d)))].slice(0, 10) : [];
+    if (doms.length > 1) src.domains = doms;
+    else src.domain = DOMAIN_RE.test(String(doms[0] || src0.domain || '')) ? String(doms[0] || src0.domain) : 'light';
+  } else {
+    const mids = Array.isArray(src0.ids) ? [...new Set(src0.ids.map((x) => String(x == null ? '' : x).slice(0, 120)).filter(Boolean))].slice(0, 10) : [];
+    if (mids.length > 1) src.ids = mids;
+    else src.id = String(mids[0] || (src0.id == null ? '' : src0.id)).slice(0, 120);
   }
-  else if (by === 'domain') src.domain = DOMAIN_RE.test(String(src0.domain || '')) ? String(src0.domain) : 'light';
-  else src.id = String(src0.id == null ? '' : src0.id).slice(0, 120);
   let combine = COMBINE.has(s.combine) ? s.combine : 'count';
   if (FOR_SRC[by]) { if (!FOR_SRC[by].includes(combine)) combine = FOR_SRC[by][0]; }
   else if (combine === 'diff') { if (by !== 'entities' || src.ids.length !== 2) combine = 'average'; }
@@ -119,26 +266,51 @@ export function tplCleanSpec(raw) {
   if (!FOR_SRC[by]) {
     const only = s.only && typeof s.only === 'object' ? s.only : {};
     const o = {};
-    if (by !== 'domain' && DOMAIN_RE.test(String(only.domain || ''))) o.domain = String(only.domain);
-    if (KEY_RE.test(String(only.dc || ''))) o.dc = String(only.dc);
+    if (by !== 'domain') {
+      const doms = Array.isArray(only.domains) ? [...new Set(only.domains.map(String).filter((d) => DOMAIN_RE.test(d)))].slice(0, 10) : [];
+      if (doms.length > 1) o.domains = doms;
+      else if (DOMAIN_RE.test(String(doms[0] || only.domain || ''))) o.domain = String(doms[0] || only.domain);
+    }
+    const dcs = Array.isArray(only.dcs) ? [...new Set(only.dcs.map(String).filter((d) => KEY_RE.test(d)))].slice(0, 10) : [];
+    if (dcs.length > 1) o.dcs = dcs;
+    else if (KEY_RE.test(String(dcs[0] || only.dc || ''))) o.dc = String(dcs[0] || only.dc);
     if (Object.keys(o).length) out.only = o;
+    if (Array.isArray(s.exclude)) {
+      const ex = [...new Set(s.exclude.map(String).filter((x) => ID_RE.test(x)))].slice(0, 50);
+      if (ex.length) out.exclude = ex;
+    }
+    if (combine !== 'diff' && ATTR_RE.test(String(s.attr || ''))) out.attr = String(s.attr);
   }
+  if (combine === 'diff' && MATH_OPS.includes(s.mathOp) && s.mathOp !== 'sub') out.mathOp = s.mathOp;
   const okNum = (c) => c && OPS[c.op] && c.value !== null && c.value !== '' && Number.isFinite(+c.value);
   if ((combine === 'count' || combine === 'names') && okNum(s.num)) out.num = { op: s.num.op, value: +s.num.value };
   if (STATES.has(combine) && !out.num) {
     const st = [...new Set((Array.isArray(s.state) ? s.state : [s.state]).map((x) => String(x == null ? '' : x).trim()).filter(Boolean))].slice(0, 10);
     out.state = st.length ? st : ['on'];
+    if (s.neg && combine !== 'all') out.neg = true;
+  }
+  if (combine === 'names') {
+    if (s.sortBy === 'asc' || s.sortBy === 'desc') out.sortBy = s.sortBy;
+    if (s.pick === 'min' || s.pick === 'max') {
+      out.pick = s.pick;
+      delete out.state;
+      delete out.neg;
+    }
   }
   if (combine === 'since') {
     const st = [...new Set((Array.isArray(s.state) ? s.state : s.state ? [s.state] : []).map((x) => String(x == null ? '' : x).trim()).filter(Boolean))].slice(0, 10);
     if (st.length) out.state = st;
   }
-  if (combine === 'value' && s.scale && (Number.isFinite(+s.scale.mul) || Number.isFinite(+s.scale.add))) {
+  if (NUMBERS.has(combine) && s.scale && (Number.isFinite(+s.scale.mul) || Number.isFinite(+s.scale.add))) {
     const mul = Number.isFinite(+s.scale.mul) && s.scale.mul !== '' && s.scale.mul !== null ? +s.scale.mul : 1;
     const add = Number.isFinite(+s.scale.add) && s.scale.add !== '' && s.scale.add !== null ? +s.scale.add : 0;
     if (mul !== 1 || add !== 0) out.scale = { mul, add };
   }
-  if (['sun', 'until', 'since'].includes(combine)) out.out = OUTS.includes(s.out) ? s.out : (combine === 'sun' ? 'time' : 'count');
+  if (['sun', 'until', 'since'].includes(combine)) {
+    out.out = OUTS.includes(s.out) ? s.out : (combine === 'sun' ? 'time' : 'count');
+    if (out.out === 'custom') out.fmt = typeof s.fmt === 'string' && s.fmt.trim() ? s.fmt.trim().slice(0, 40) : '%Y-%m-%d %H:%M';
+  }
+  if (combine === 'until' && s.timeOnly) out.timeOnly = true;
   const counts = out.out === undefined || out.out === 'count';
   if ((NUMBERS.has(combine) || ['since', 'until', 'diff', 'sun'].includes(combine)) && counts && s.round !== null && s.round !== '' && Number.isInteger(+s.round) && +s.round >= 0 && +s.round <= 6) out.round = +s.round;
   if (counts && (combine === 'since' || combine === 'sun') && out.round === undefined) out.round = 0;
@@ -146,30 +318,53 @@ export function tplCleanSpec(raw) {
   if (counts && ['since', 'until', 'sun'].includes(combine)) out.unit = UNIT_S[s.unit] ? s.unit : (combine === 'until' ? 'd' : 'min');
   if (counts && combine === 'until') out.dir = s.dir === 'since' ? 'since' : 'until';
   if (combine === 'window') {
-    out.from = HHMM.test(String(s.from)) ? String(s.from) : '22:00';
-    out.to = HHMM.test(String(s.to)) ? String(s.to) : '06:00';
+    out.from = cleanBound(s.from, '22:00');
+    out.to = cleanBound(s.to, '06:00');
     const days = [...new Set((Array.isArray(s.days) ? s.days : []).map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))].sort();
     if (days.length && days.length < 7) out.days = days;
+    if (s.weekend && typeof s.weekend === 'object') {
+      out.weekend = { from: cleanBound(s.weekend.from, '23:00'), to: cleanBound(s.weekend.to, '08:00') };
+      delete out.days;
+    }
+    const months = [...new Set((Array.isArray(s.months) ? s.months : []).map(Number).filter((m) => Number.isInteger(m) && m >= 1 && m <= 12))].sort((a, b) => a - b);
+    if (months.length && months.length < 12) out.months = months;
   }
   if (combine === 'logic') out.op = s.op === 'or' ? 'or' : 'and';
   if (combine === 'sun') {
     out.event = SUN_EVENTS.includes(s.event) ? s.event : 'next_setting';
   }
   if (combine === 'remember') {
+    const mode = REM_MODES.includes(s.mode) ? s.mode : 'remember';
+    if (mode !== 'remember') out.mode = mode;
     const to = String(s.to == null ? '' : s.to).trim().slice(0, 60);
     if (to) out.to = to;
+    const from = String(s.from == null ? '' : s.from).trim().slice(0, 60);
+    if (from) out.from = from;
+    if (typeof s.for === 'string' && HMS_RE.test(s.for.trim())) out.for = s.for.trim();
+    if (s.reset === 'midnight') out.reset = 'midnight';
+    if (s.outKind === 'binary_sensor') out.outKind = 'binary_sensor';
+    if (Array.isArray(s.triggers)) {
+      const trs = s.triggers.map(cleanTrigger).filter(Boolean).slice(0, 10);
+      if (trs.length) out.triggers = trs;
+    }
+    if (Array.isArray(s.extraAttrs)) {
+      const ea = s.extraAttrs.filter((x) => Array.isArray(x) && ATTR_RE.test(String(x[0] || '')) && typeof x[1] === 'string' && x[1].trim())
+        .map(([k, v]) => [String(k), v.trim().slice(0, 400)]).slice(0, 10);
+      if (ea.length) out.extraAttrs = ea;
+    }
     out.keep = s.keep === 'value' && ID_RE.test(String(s.of || '')) ? 'value' : 'time';
     if (out.keep === 'value') out.of = String(s.of);
   }
   // a time moved: the sun's, a date's, when it changed (given as a time), when it happened
-  if (['sun', 'until'].includes(combine) || (combine === 'since' && !counts) || (combine === 'remember' && out.keep === 'time')) {
+  if (['sun', 'until'].includes(combine) || (combine === 'since' && !counts) || (combine === 'remember' && !out.mode && out.keep === 'time')) {
     const off = Math.round(+s.offset), max = combine === 'sun' ? SUN_OFFSET_MAX : OFFSET_MAX;
     if (Number.isFinite(off) && off && Math.abs(off) <= max) out.offset = off;
   }
-  if ((NUMBERS.has(combine) || combine === 'count') && !out.scale && s.cmp && OPS[s.cmp.op] && s.cmp.value !== null && s.cmp.value !== '' && Number.isFinite(+s.cmp.value)) {
+  const canCmp = NUMBERS.has(combine) || combine === 'count' || ((combine === 'since' || combine === 'until') && counts);
+  if (canCmp && s.cmp && OPS[s.cmp.op] && s.cmp.value !== null && s.cmp.value !== '' && Number.isFinite(+s.cmp.value)) {
     out.cmp = { op: s.cmp.op, value: +s.cmp.value };
-    // a count over 0 is "any", a count of 0 is "none": one spec for one template (state counts only, not numeric thresholds)
-    if (combine === 'count' && !out.num && out.cmp.value === 0 && (out.cmp.op === 'gt' || out.cmp.op === 'eq')) {
+    // a count over 0 is "any", a count of 0 is "none": one spec for one template (state counts only, not numeric thresholds or negated/attribute counts)
+    if (combine === 'count' && !out.num && !out.neg && !out.attr && out.cmp.value === 0 && (out.cmp.op === 'gt' || out.cmp.op === 'eq')) {
       out.combine = out.cmp.op === 'gt' ? 'any' : 'none';
       delete out.cmp;
     }
@@ -204,16 +399,47 @@ function setExpr(s) {
   const { src } = s;
   let e;
   if (src.by === 'entities') e = `expand(${qList(src.ids)})`;
-  else if (src.by === 'group') e = `expand(${q(src.id)})`;
-  else if (src.by === 'domain') e = `states.${src.domain}`;
-  else e = `expand(${BY_FN[src.by]}(${q(src.id)}))`;
-  if (s.only && s.only.domain) e += ` | selectattr('domain', 'eq', ${q(s.only.domain)})`;
-  if (s.only && s.only.dc) e += ` | selectattr('attributes.device_class', 'eq', ${q(s.only.dc)})`;
+  else if (src.by === 'group') e = src.ids ? `expand(${qList(src.ids)})` : `expand(${q(src.id)})`;
+  else if (src.by === 'domain') e = src.domains ? `(${src.domains.map((d) => `states.${d} | list`).join(' + ')})` : `states.${src.domain}`;
+  else e = src.ids ? `expand(${src.ids.map((id) => `${BY_FN[src.by]}(${q(id)})`).join(' + ')})` : `expand(${BY_FN[src.by]}(${q(src.id)}))`;
+  if (s.only && s.only.domains) e += ` | selectattr('domain', 'in', ${qList(s.only.domains)})`;
+  else if (s.only && s.only.domain) e += ` | selectattr('domain', 'eq', ${q(s.only.domain)})`;
+  if (s.only && s.only.dcs) e += ` | selectattr('attributes.device_class', 'in', ${qList(s.only.dcs)})`;
+  else if (s.only && s.only.dc) e += ` | selectattr('attributes.device_class', 'eq', ${q(s.only.dc)})`;
+  if (s.exclude && s.exclude.length) {
+    e += s.exclude.length === 1
+      ? ` | rejectattr('entity_id', 'eq', ${q(s.exclude[0])})`
+      : ` | rejectattr('entity_id', 'in', ${qList(s.exclude)})`;
+  }
   return e;
 }
-const stateTest = (st, keep) => (st.length === 1
-  ? `${keep ? 'selectattr' : 'rejectattr'}('state', 'eq', ${q(st[0])})`
-  : `${keep ? 'selectattr' : 'rejectattr'}('state', 'in', ${qList(st)})`);
+const attrKey = (s) => (s.attr ? `attributes.${s.attr}` : 'state');
+const stateTest = (st, keep, field = 'state') => (st.length === 1
+  ? `${keep ? 'selectattr' : 'rejectattr'}(${q(field)}, 'eq', ${q(st[0])})`
+  : `${keep ? 'selectattr' : 'rejectattr'}(${q(field)}, 'in', ${qList(st)})`);
+// safe path traversal preamble for nested/JSON single-entity reads
+function parsePathSegs(path) {
+  const segs = [];
+  for (const m of String(path || '').matchAll(/([A-Za-z0-9_]+)|\[(\d+)\]/g)) {
+    if (m[2] !== undefined) segs.push(+m[2]);
+    else if (/^\d+$/.test(m[1])) segs.push(+m[1]);
+    else segs.push(m[1]);
+  }
+  return segs;
+}
+function entPreamble(src, varName = '_src') {
+  if (!src || (!src.path && !src.json)) return { pre: '', expr: entBase(src) };
+  let base = src.attr ? `state_attr(${q(src.id)}, ${q(src.attr)})` : `states(${q(src.id)})`;
+  let pre = `{% set ${varName} = ${src.json ? `(${base}) | from_json(none)` : base} %}`;
+  for (const seg of parsePathSegs(src.path)) {
+    if (typeof seg === 'number') {
+      pre += `{% set ${varName} = ${varName}[${seg}] if ${varName} is sequence and ${varName} is not string and (${varName} | length) > ${seg} else none %}`;
+    } else {
+      pre += `{% set ${varName} = ${varName}.get(${q(seg)}) if ${varName} is mapping else none %}`;
+    }
+  }
+  return { pre, expr: varName };
+}
 // whether the number can be none: a value that can't be told, or an average, median, lowest or highest of nothing
 const maybeNone = (s) => (s.combine === 'value' ? s.missing !== 'zero' : s.combine !== 'sum');
 
@@ -221,69 +447,98 @@ export function tplCompile(raw) {
   const s = tplCleanSpec(raw);
   const set = s.src.by === 'entity' ? null : setExpr(s);
   const zero = s.missing === 'zero';
+  const field = attrKey(s);
+  const definedGuard = s.attr ? ` | selectattr(${q(field)}, 'defined')` : '';
+  const ep = s.src.by === 'entity' ? entPreamble(s.src) : { pre: '', expr: '' };
   let state, type;
   switch (s.combine) {
     case 'count':
-      state = s.num ? `${set} | map(attribute='state') | map('float', none) | reject('none') | select(${q(NUM_TEST[s.num.op])}, ${num(s.num.value)}) | list | count` : `${set} | ${stateTest(s.state, true)} | list | count`;
+      if (s.num) state = `${set}${definedGuard} | map(attribute=${q(field)}) | map('float', none) | reject('none') | select(${q(NUM_TEST[s.num.op])}, ${num(s.num.value)}) | list | count`;
+      else {
+        const skipBad = s.neg && !s.attr && s.missing === 'skip' ? ` | rejectattr('state', 'in', ${qList(NO_VALUE)})` : '';
+        state = `${set}${definedGuard}${skipBad} | ${stateTest(s.state, !s.neg, field)} | list | count`;
+      }
       type = 'number';
       break;
-    case 'any': state = `${set} | ${stateTest(s.state, true)} | list | count > 0`; type = 'bool'; break;
-    case 'none': state = `${set} | ${stateTest(s.state, true)} | list | count == 0`; type = 'bool'; break;
+    case 'any': {
+      const skipBad = s.neg && !s.attr && s.missing === 'skip' ? ` | rejectattr('state', 'in', ${qList(NO_VALUE)})` : '';
+      state = `${set}${definedGuard}${skipBad} | ${stateTest(s.state, !s.neg, field)} | list | count > 0`;
+      type = 'bool';
+      break;
+    }
+    case 'none': {
+      const skipBad = s.neg && !s.attr && s.missing === 'skip' ? ` | rejectattr('state', 'in', ${qList(NO_VALUE)})` : '';
+      state = `${set}${definedGuard}${skipBad} | ${stateTest(s.state, !s.neg, field)} | list | count == 0`;
+      type = 'bool';
+      break;
+    }
     case 'all': {
-      const skip = s.missing === 'skip' ? ` | rejectattr('state', 'in', ${qList(NO_VALUE)})` : '';
-      state = `${set}${skip} | ${stateTest(s.state, false)} | list | count == 0`;
+      const skip = !s.attr && s.missing === 'skip' ? ` | rejectattr('state', 'in', ${qList(NO_VALUE)})` : '';
+      state = `${set}${definedGuard}${skip} | ${stateTest(s.state, false, field)} | list | count == 0`;
       type = 'bool';
       break;
     }
     case 'names': {
+      if (s.pick || s.sortBy) return compileNamesRanked(s, set);
       if (s.num) return compileNamesNum(s, set);
-      const names = `${set} | ${stateTest(s.state, true)} | map(attribute='name') | sort | join(', ') | ${NAMES_CUT}`;
+      const skipBad = s.neg && !s.attr && s.missing === 'skip' ? ` | rejectattr('state', 'in', ${qList(NO_VALUE)})` : '';
+      const names = `${set}${definedGuard}${skipBad} | ${stateTest(s.state, !s.neg, field)} | map(attribute='name') | sort | join(', ') | ${NAMES_CUT}`;
       state = s.empty ? `(${names}) or ${q(s.empty)}` : names;
       type = 'text';
       break;
     }
-    case 'value': state = `${entBase(s.src)} | float(${zero ? '0' : 'none'})`; type = 'number'; break;
+    case 'value': state = `${ep.expr} | float(${zero ? '0' : 'none'})`; type = 'number'; break;
     case 'words': {
       // a state: Home Assistant's dict lookup; a number: which band it falls in, said as text
       type = 'text';
-      if (s.words) state = `{${s.words.map(([k, v]) => `${q(k)}: ${q(v)}`).join(', ')}}.get(${entBase(s.src)}, ${q(s.other)})`;
-      else {
+      if (s.words) {
+        state = `{${s.words.map(([k, v]) => `${q(k)}: ${q(v)}`).join(', ')}}.get(${ep.expr}, ${q(s.other)})`;
+        if (ep.pre) return { state: `${ep.pre}{{ ${state} }}`, availability: entAvail(s), type, spec: s };
+      } else {
         const chain = s.bands.map(([lim, t]) => `${q(t)} if ${VAR} < ${num(lim)} else `).join('');
-        return { state: `{% set ${VAR} = ${entBase(s.src)} | float(none) %}{{ ${q(s.other)} if ${VAR} is none else ${chain}${q(s.top)} }}`, availability: entAvail(s), type, spec: s };
+        return { state: `${ep.pre}{% set ${VAR} = ${ep.expr} | float(none) %}{{ ${q(s.other)} if ${VAR} is none else ${chain}${q(s.top)} }}`, availability: entAvail(s), type, spec: s };
       }
       break;
     }
     case 'since': case 'until': case 'window': case 'text': case 'diff': case 'logic': case 'message': case 'sun': case 'remember': return compileMore(s);
     default: {
       // a number from every member; those that aren't one are left out (or count as 0)
-      const vals = zero ? `${set} | map(attribute='state') | map('float', 0)` : `${set} | map(attribute='state') | map('float', none) | reject('none')`;
+      const vals = zero ? `${set}${definedGuard} | map(attribute=${q(field)}) | map('float', 0)` : `${set}${definedGuard} | map(attribute=${q(field)}) | map('float', none) | reject('none')`;
       state = `${vals} | list | ${AGG[s.combine]}`;
       type = 'number';
     }
   }
+  const avail = s.missing === 'unavailable'
+    ? (s.src.by === 'entity' ? entAvail(s) : `{{ ${set} | selectattr('state', 'in', ${qList(NO_VALUE)}) | list | count == 0 }}`)
+    : null;
   if (s.scale) {
-    // converted: done to the number when there is one
+    // converted: done to the number when there is one (and optionally compared to a threshold)
     const r = s.round !== undefined ? ` | round(${s.round})` : '';
     const ex = `${VAR}${s.scale.mul !== 1 ? ` * ${num(s.scale.mul)}` : ''}${s.scale.add ? ` ${s.scale.add < 0 ? '-' : '+'} ${num(Math.abs(s.scale.add))}` : ''}`;
-    const st2 = zero ? `{% set ${VAR} = ${state} %}{{ (${ex})${r} }}` : `{% set ${VAR} = ${state} %}{{ (${ex})${r} if ${VAR} is not none else none }}`;
-    return { state: st2, availability: s.missing === 'unavailable' ? entAvail(s) : null, type, spec: s };
+    const scaled = `(${ex})${r}`;
+    const canBeNone = maybeNone(s);
+    if (s.cmp) {
+      const c = `${OPS[s.cmp.op]} ${num(s.cmp.value)}`;
+      const st2 = canBeNone
+        ? `${ep.pre}{% set ${VAR} = ${state} %}{{ ${VAR} is not none and (${scaled}) ${c} }}`
+        : `${ep.pre}{% set ${VAR} = ${state} %}{{ (${scaled}) ${c} }}`;
+      return { state: st2, availability: avail, type: 'bool', spec: s };
+    }
+    const st2 = !canBeNone
+      ? `${ep.pre}{% set ${VAR} = ${state} %}{{ ${scaled} }}`
+      : `${ep.pre}{% set ${VAR} = ${state} %}{{ ${scaled} if ${VAR} is not none else none }}`;
+    return { state: st2, availability: avail, type, spec: s };
   }
   const none = type === 'number' && s.combine !== 'count' && maybeNone(s);
   if (type === 'number' && s.round !== undefined) state += none ? ` | round(${s.round}, default=none)` : ` | round(${s.round})`;
-  let text = `{{ ${state} }}`;
+  let text = `${ep.pre}{{ ${state} }}`;
   if (s.cmp) {
     const c = `${OPS[s.cmp.op]} ${num(s.cmp.value)}`;
     // a number that can be none is compared only when it's there (none > 1 is an error)
-    text = none ? `{% set ${VAR} = ${state} %}{{ ${VAR} is not none and ${VAR} ${c} }}` : `{{ ${state} ${c} }}`;
+    text = none ? `${ep.pre}{% set ${VAR} = ${state} %}{{ ${VAR} is not none and ${VAR} ${c} }}` : `${ep.pre}{{ ${state} ${c} }}`;
     type = 'bool';
   }
-  let availability = null;
-  if (s.missing === 'unavailable') {
-    availability = s.src.by === 'entity'
-      ? entAvail(s)
-      : `{{ ${set} | selectattr('state', 'in', ${qList(NO_VALUE)}) | list | count == 0 }}`;
-  }
-  return { state: text, availability, type, spec: s };
+  return { state: text, availability: avail, type, spec: s };
 }
 
 // one entity's value: its state, or an attribute; and whether it can be told
@@ -297,10 +552,27 @@ const NAMES_VAR = 'found';
 // the names of those whose number is below (or above…) a line: a loop, as Home Assistant's templates do it
 function compileNamesNum(s, set) {
   const c = `${OPS[s.num.op]} ${num(s.num.value)}`;
+  const rawVal = s.attr ? `e.attributes.get(${q(s.attr)})` : 'e.state';
   const names = `${NAMES_VAR}.names | sort | join(', ') | ${NAMES_CUT}`;
   const out = s.empty ? `(${names}) or ${q(s.empty)}` : names;
   return {
-    state: `{% set ${NAMES_VAR} = namespace(names=[]) %}{% for e in ${set} if e.state | float(none) is not none and e.state | float(none) ${c} %}{% set ${NAMES_VAR}.names = ${NAMES_VAR}.names + [e.name] %}{% endfor %}{{ ${out} }}`,
+    state: `{% set ${NAMES_VAR} = namespace(names=[]) %}{% for e in ${set} if ${rawVal} | float(none) is not none and ${rawVal} | float(none) ${c} %}{% set ${NAMES_VAR}.names = ${NAMES_VAR}.names + [e.name] %}{% endfor %}{{ ${out} }}`,
+    availability: s.missing === 'unavailable' ? `{{ ${set} | selectattr('state', 'in', ${qList(NO_VALUE)}) | list | count == 0 }}` : null,
+    type: 'text',
+    spec: s,
+  };
+}
+// names ranked by numeric value (sort lowest/highest first, or pick the single min/max winner)
+function compileNamesRanked(s, set) {
+  const rawVal = s.attr ? `e.attributes.get(${q(s.attr)})` : 'e.state';
+  const guard = s.num ? `${rawVal} | float(none) is not none and ${rawVal} | float(none) ${OPS[s.num.op]} ${num(s.num.value)}` : `${rawVal} | float(none) is not none`;
+  const rev = s.pick === 'max' || (!s.pick && s.sortBy === 'desc');
+  const sorted = `${NAMES_VAR}.items | sort(attribute=0${rev ? ', reverse=true' : ''}) | map(attribute=1)`;
+  const expr = s.pick
+    ? `${sorted} | first | default(${q(s.empty || '')})`
+    : (s.empty ? `(${sorted} | join(', ') | ${NAMES_CUT}) or ${q(s.empty)}` : `${sorted} | join(', ') | ${NAMES_CUT}`);
+  return {
+    state: `{% set ${NAMES_VAR} = namespace(items=[]) %}{% for e in ${set} if ${guard} %}{% set ${NAMES_VAR}.items = ${NAMES_VAR}.items + [[${rawVal} | float(0), e.name]] %}{% endfor %}{{ ${expr} }}`,
     availability: s.missing === 'unavailable' ? `{{ ${set} | selectattr('state', 'in', ${qList(NO_VALUE)}) | list | count == 0 }}` : null,
     type: 'text',
     spec: s,
@@ -317,62 +589,155 @@ function shift(t, off) {
   if (!off) return t;
   return `(${t} ${off < 0 ? '-' : '+'} ${td(off)})`;
 }
-// a time (in value) given out as a timestamp (ISO, in Home Assistant's own zone) or a time of day
-function timeOut(s, at, set, availability) {
-  const shown = s.out === 'clock' ? `${at}.strftime('%H:%M')` : `${at}.isoformat()`;
-  return { state: `${set}{{ ${shown} if ${VAR} is not none else none }}`, availability, type: s.out === 'clock' ? 'text' : 'timestamp', spec: s };
+// a time (in value) given out as a timestamp (ISO, in Home Assistant's own zone), clock, custom format, or relative duration
+function timeOut(s, at, set, availability, relFn = 'time_until') {
+  let shown, type = 'text';
+  if (s.out === 'clock') shown = `${at}.strftime('%H:%M')`;
+  else if (s.out === 'clock12') shown = `${at}.strftime('%I:%M %p')`;
+  else if (s.out === 'custom') shown = `${at}.strftime(${q(s.fmt || '%Y-%m-%d %H:%M')})`;
+  else if (s.out === 'relative') shown = `${relFn}(${at}, 1)`;
+  else { shown = `${at}.isoformat()`; type = 'timestamp'; }
+  return { state: `${set}{{ ${shown} if ${VAR} is not none else none }}`, availability, type, spec: s };
+}
+// compile a single window (fixed HH:MM, entity time, or sun event) with optional weekday list
+function windowPart(from, to, days) {
+  const isFixed = typeof from === 'string' && typeof to === 'string';
+  if (isFixed && from === to) return { pre: '', expr: 'false' };
+  const ds = days && days.length && days.length < 7 ? `[${days.join(', ')}]` : null;
+  if (isFixed) {
+    const a = `today_at(${q(from)})`, b = `today_at(${q(to)})`;
+    if (from < to) {
+      const time = `${a} <= now() < ${b}`;
+      return { pre: '', expr: ds ? `${time} and now().weekday() in ${ds}` : time };
+    }
+    return {
+      pre: '',
+      expr: ds
+        ? `(now() >= ${a} and now().weekday() in ${ds}) or (now() < ${b} and (now().weekday() - 1) % 7 in ${ds})`
+        : `(now() >= ${a} or now() < ${b})`,
+    };
+  }
+  const boundExpr = (b, v) => {
+    if (typeof b === 'string') return `{% set ${v} = today_at(${q(b)}) %}`;
+    if (b.by === 'sun') return `{% set ${v}_d = as_datetime(state_attr('sun.sun', ${q(b.event)}), none) %}{% set ${v} = today_at((${v}_d | as_local).strftime('%H:%M')) if ${v}_d is not none else none %}`;
+    return `{% set ${v} = today_at(states(${q(b.id)})) if has_value(${q(b.id)}) else none %}`;
+  };
+  const pre = boundExpr(from, '_wf') + boundExpr(to, '_wt');
+  const daySame = ds ? ` and now().weekday() in ${ds}` : '';
+  const overExpr = ds
+    ? `((now() >= _wf and now().weekday() in ${ds}) or (now() < _wt and (now().weekday() - 1) % 7 in ${ds}))`
+    : `(now() >= _wf or now() < _wt)`;
+  const expr = `_wf is not none and _wt is not none and _wf != _wt and ((_wf <= now() < _wt${daySame}) if _wf < _wt else ${overExpr})`;
+  return { pre, expr };
+}
+// compile a condition item (tuple, rich condition object, or nested group)
+function compileCondItem(c) {
+  if (Array.isArray(c)) return `is_state(${q(c[0])}, ${q(c[1])})`;
+  if (c.kind === 'group') {
+    const parts = c.items.map(compileCondItem);
+    return parts.length ? `(${parts.join(` ${c.op} `)})` : 'false';
+  }
+  if (c.kind === 'state') return `${c.not ? 'not ' : ''}is_state(${q(c.id)}, ${q(c.state)})`;
+  if (c.kind === 'num') {
+    const base = c.attr ? `state_attr(${q(c.id)}, ${q(c.attr)})` : `states(${q(c.id)})`;
+    return `(${base} | float(none) is not none and ${base} | float(none) ${OPS[c.op]} ${num(c.value)})`;
+  }
+  if (c.kind === 'attr') {
+    const raw = c.value;
+    const val = raw === 'true' ? 'true' : raw === 'false' ? 'false' : /^-?\d+(\.\d+)?$/.test(raw) ? raw : q(raw);
+    return `${c.not ? 'not ' : ''}is_state_attr(${q(c.id)}, ${q(c.attr)}, ${val})`;
+  }
+  if (c.kind === 'cmp2') {
+    const a = c.aAttr ? `state_attr(${q(c.a)}, ${q(c.aAttr)})` : `states(${q(c.a)})`;
+    const b = c.bAttr ? `state_attr(${q(c.b)}, ${q(c.bAttr)})` : `states(${q(c.b)})`;
+    return `(${a} | float(none) is not none and ${b} | float(none) is not none and (${a} | float(none)) ${OPS[c.op]} (${b} | float(none)))`;
+  }
+  if (c.kind === 'window') {
+    const w = windowPart(c.from, c.to, c.days);
+    return `(${w.expr})`;
+  }
+  return 'false';
 }
 function compileMore(s) {
   const r = (n) => (n !== undefined ? ` | round(${n})` : '');
+  const ep = s.src.by === 'entity' ? entPreamble(s.src) : { pre: '', expr: '' };
   switch (s.combine) {
     case 'since': {
       // the time it changed to what it is now (when it's in one of those states), until now
       const st = s.state ? ` | ${stateTest(s.state, true)}` : '';
       const set = `{% set ${VAR} = expand(${q(s.src.id)})${st} | map(attribute='last_changed') | first | default(none) %}`;
-      if (s.out !== 'count') return timeOut(s, shift(`(${VAR} | as_local)`, s.offset), set, entAvail(s));
-      const state = `${set}{{ ((now() - ${VAR}).total_seconds() / ${UNIT_S[s.unit]})${r(s.round)} if ${VAR} is not none else 0 }}`;
+      if (s.out !== 'count') return timeOut(s, shift(`(${VAR} | as_local)`, s.offset), set, entAvail(s), 'time_since');
+      const dur = `((now() - ${VAR}).total_seconds() / ${UNIT_S[s.unit]})${r(s.round)}`;
+      if (s.cmp) {
+        const state = `${set}{{ ${VAR} is not none and (${dur}) ${OPS[s.cmp.op]} ${num(s.cmp.value)} }}`;
+        return { state, availability: entAvail(s), type: 'bool', spec: s };
+      }
+      const state = `${set}{{ ${dur} if ${VAR} is not none else 0 }}`;
       return { state, availability: entAvail(s), type: 'number', spec: s };
     }
     case 'until': {
-      // as_local reads a time with no zone in Home Assistant's own (a calendar's start_time has none)
-      const at = shift(`(${VAR} | as_local)`, s.offset), set = `{% set ${VAR} = as_datetime(${entBase(s.src)}, none) %}`;
-      if (s.out !== 'count') return timeOut(s, at, set, entAvail(s));
+      // time-only helpers (time.* or time-only input_datetime) use today_at(); timestamps use as_datetime()
+      const set = s.timeOnly
+        ? `${ep.pre}{% set ${VAR} = today_at(${ep.expr}) if has_value(${q(s.src.id)}) else none %}`
+        : `${ep.pre}{% set ${VAR} = as_datetime(${ep.expr}, none) %}`;
+      const at = shift(s.timeOnly ? VAR : `(${VAR} | as_local)`, s.offset);
+      if (s.out !== 'count') return timeOut(s, at, set, entAvail(s), s.dir === 'since' ? 'time_since' : 'time_until');
       const diff = s.dir === 'since' ? `now() - ${at}` : `${at} - now()`;
-      const state = `${set}{{ ((${diff}).total_seconds() / ${UNIT_S[s.unit]})${r(s.round)} if ${VAR} is not none else none }}`;
+      const dur = `((${diff}).total_seconds() / ${UNIT_S[s.unit]})${r(s.round)}`;
+      if (s.cmp) {
+        const state = `${set}{{ ${VAR} is not none and (${dur}) ${OPS[s.cmp.op]} ${num(s.cmp.value)} }}`;
+        return { state, availability: entAvail(s), type: 'bool', spec: s };
+      }
+      const state = `${set}{{ ${dur} if ${VAR} is not none else none }}`;
       return { state, availability: entAvail(s), type: 'number', spec: s };
     }
     case 'window': {
-      if (s.from === s.to) return { state: '{{ false }}', availability: null, type: 'bool', spec: s };
-      const a = `today_at(${q(s.from)})`, b = `today_at(${q(s.to)})`;
-      const ds = s.days ? `[${s.days.join(', ')}]` : null;
-      let state;
-      if (s.from < s.to) {
-        const time = `${a} <= now() < ${b}`;
-        state = ds ? `{{ ${time} and now().weekday() in ${ds} }}` : `{{ ${time} }}`;
-      } else {
-        // overnight with weekdays: after start on a picked day, or before end the morning after a picked day
-        state = ds
-          ? `{{ (now() >= ${a} and now().weekday() in ${ds}) or (now() < ${b} and (now().weekday() - 1) % 7 in ${ds}) }}`
-          : `{{ (now() >= ${a} or now() < ${b}) }}`;
+      const mGuard = s.months ? ` and now().month in [${s.months.join(', ')}]` : '';
+      if (s.weekend) {
+        const wd = windowPart(s.from, s.to, [0, 1, 2, 3, 4]);
+        const we = windowPart(s.weekend.from, s.weekend.to, [5, 6]);
+        // rename _wf/_wt in weekend preamble to avoid colliding with weekday bounds
+        const wePre = we.pre.replace(/_wf/g, '_ef').replace(/_wt/g, '_et');
+        const weExpr = we.expr.replace(/_wf/g, '_ef').replace(/_wt/g, '_et');
+        const body = `((${wd.expr}) or (${weExpr}))${mGuard}`;
+        return { state: `${wd.pre}${wePre}{{ ${body} }}`, availability: null, type: 'bool', spec: s };
       }
-      return { state, availability: null, type: 'bool', spec: s };
+      const w = windowPart(s.from, s.to, s.days);
+      const expr = mGuard ? `(${w.expr})${mGuard}` : w.expr;
+      return { state: `${w.pre}{{ ${expr} }}`, availability: null, type: 'bool', spec: s };
     }
     case 'text': {
-      const told = s.src.attr ? `${entBase(s.src)} is not none` : `has_value(${q(s.src.id)})`;
-      return { state: `{{ ${entBase(s.src)} if ${told} else ${q(s.other)} }}`, availability: entAvail(s), type: 'text', spec: s };
+      const told = s.src.path || s.src.json ? `${ep.expr} is not none` : (s.src.attr ? `${entBase(s.src)} is not none` : `has_value(${q(s.src.id)})`);
+      return { state: `${ep.pre}{{ ${ep.expr} if ${told} else ${q(s.other)} }}`, availability: entAvail(s), type: 'text', spec: s };
     }
     case 'diff': {
-      const [a, b] = s.src.ids;
-      const avail = s.missing === 'unavailable' ? `{{ has_value(${q(a)}) and has_value(${q(b)}) }}` : null;
+      const [a, b] = s.src.ids, attrs = s.src.attrs || ['', ''];
+      const aRead = attrs[0] ? `state_attr(${q(a)}, ${q(attrs[0])})` : `states(${q(a)})`;
+      const bRead = attrs[1] ? `state_attr(${q(b)}, ${q(attrs[1])})` : `states(${q(b)})`;
+      const aAv = attrs[0] ? `state_attr(${q(a)}, ${q(attrs[0])}) is not none` : `has_value(${q(a)})`;
+      const bAv = attrs[1] ? `state_attr(${q(b)}, ${q(attrs[1])}) is not none` : `has_value(${q(b)})`;
+      const avail = s.missing === 'unavailable' ? `{{ ${aAv} and ${bAv} }}` : null;
+      const op = s.mathOp || 'sub';
+      const nz = op === 'div' || op === 'pct' ? ' and b != 0' : '';
+      const rawExpr = op === 'abs_diff' ? '(a - b) | abs'
+        : op === 'add' ? '(a + b)'
+        : op === 'mul' ? '(a * b)'
+        : op === 'div' ? '(a / b)'
+        : op === 'pct' ? '((a / b) * 100)'
+        : '(a - b)';
+      const ex = s.scale
+        ? `((${rawExpr})${s.scale.mul !== 1 ? ` * ${num(s.scale.mul)}` : ''}${s.scale.add ? ` ${s.scale.add < 0 ? '-' : '+'} ${num(Math.abs(s.scale.add))}` : ''})`
+        : rawExpr;
+      const pre = `{% set a = ${aRead} | float(none) %}{% set b = ${bRead} | float(none) %}`;
       if (s.cmp) {
-        const state = `{% set a = states(${q(a)}) | float(none) %}{% set b = states(${q(b)}) | float(none) %}{{ a is not none and b is not none and (a - b) ${OPS[s.cmp.op]} ${num(s.cmp.value)} }}`;
+        const state = `${pre}{{ a is not none and b is not none${nz} and ${ex} ${OPS[s.cmp.op]} ${num(s.cmp.value)} }}`;
         return { state, availability: avail, type: 'bool', spec: s };
       }
-      const state = `{% set a = states(${q(a)}) | float(none) %}{% set b = states(${q(b)}) | float(none) %}{{ (a - b)${r(s.round)} if a is not none and b is not none else none }}`;
+      const state = `${pre}{{ ${ex}${r(s.round)} if a is not none and b is not none${nz} else none }}`;
       return { state, availability: avail, type: 'number', spec: s };
     }
     case 'logic': {
-      const parts = s.src.conds.map(([id, st]) => `is_state(${q(id)}, ${q(st)})`);
+      const parts = s.src.conds.map(compileCondItem);
       return { state: `{{ ${parts.length ? parts.join(` ${s.op} `) : 'false'} }}`, availability: null, type: 'bool', spec: s };
     }
     case 'sun': {
@@ -383,22 +748,50 @@ function compileMore(s) {
         const d = td(s.offset);
         const set2 = `${set}{% set prev = (${VAR} | as_local) - timedelta(days=1) + ${d} if ${VAR} is not none else none %}`;
         const at = `(prev if now() <= prev + timedelta(minutes=1) else (${VAR} | as_local) + ${d})`;
-        if (s.out !== 'count') return timeOut(s, at, set2, null);
+        if (s.out !== 'count') return timeOut(s, at, set2, null, 'time_until');
         return { state: `${set2}{{ ((${at} - now()).total_seconds() / ${UNIT_S[s.unit]})${r(s.round)} if ${VAR} is not none else none }}`, availability: null, type: 'number', spec: s };
       }
       const at = shift(`(${VAR} | as_local)`, s.offset);
-      if (s.out !== 'count') return timeOut(s, at, set, null);
+      if (s.out !== 'count') return timeOut(s, at, set, null, 'time_until');
       return { state: `${set}{{ ((${at} - now()).total_seconds() / ${UNIT_S[s.unit]})${r(s.round)} if ${VAR} is not none else none }}`, availability: null, type: 'number', spec: s };
     }
     case 'remember': {
-      // a trigger-based template: the state is worked out only when the trigger fires (to: null watches state changes only)
-      const trigger = { trigger: 'state', entity_id: s.src.id, to: s.to || null };
+      // trigger-based template: remember time/value, daily min/max, running counter, or custom triggers
+      const mode = s.mode || 'remember';
+      const baseTrig = { trigger: 'state', entity_id: s.src.id, to: s.to || null };
+      if (s.from) baseTrig.from = s.from;
+      if (s.for) baseTrig.for = s.for;
+      if (mode === 'daily_min' || mode === 'daily_max') {
+        const cmp = mode === 'daily_min' ? '<' : '>';
+        const triggers = [{ trigger: 'time', at: '00:00:00', id: 'reset' }, { trigger: 'state', entity_id: s.src.id }];
+        const state = `{% set v = states(${q(s.src.id)}) | float(none) %}{% set cur = this.state | float(none) %}{{ v if trigger.id == 'reset' or cur is none else (v if v is not none and v ${cmp} cur else cur) }}`;
+        return { state, availability: null, type: 'number', triggers, trigger: triggers[0], yaml: true, outKind: 'sensor', extraAttrs: s.extraAttrs, spec: s };
+      }
+      if (mode === 'counter') {
+        const triggers = s.reset === 'midnight' ? [{ trigger: 'time', at: '00:00:00', id: 'reset' }, baseTrig] : [baseTrig];
+        const state = s.reset === 'midnight'
+          ? `{{ 0 if trigger.id == 'reset' else (this.state | int(0)) + 1 }}`
+          : `{{ (this.state | int(0)) + 1 }}`;
+        return { state, availability: null, type: 'number', triggers, trigger: triggers[0], yaml: true, outKind: 'sensor', extraAttrs: s.extraAttrs, spec: s };
+      }
+      const triggers = s.triggers && s.triggers.length ? s.triggers : [baseTrig];
       const state = s.keep === 'value' ? `{{ states(${q(s.of)}) }}` : `{{ ${shift('now()', s.offset)}.isoformat() }}`;
-      return { state, availability: null, type: s.keep === 'value' ? 'text' : 'timestamp', trigger, yaml: true, spec: s };
+      const outKind = s.keep === 'value' && s.outKind === 'binary_sensor' ? 'binary_sensor' : 'sensor';
+      const type = outKind === 'binary_sensor' ? 'bool' : (s.keep === 'value' ? 'text' : 'timestamp');
+      return { state, availability: null, type, trigger: triggers[0], triggers: triggers.length > 1 ? triggers : undefined, yaml: true, outKind, extraAttrs: s.extraAttrs, spec: s };
     }
     case 'message': {
-      const parts = s.src.parts.map((p) => (p.text !== undefined ? q(p.text) : entBase(p)));
-      return { state: `{{ ${parts.length ? parts.join(' ~ ') : "''"} }}`, availability: null, type: 'text', spec: s };
+      let pre = '';
+      const parts = s.src.parts.map((p, idx) => {
+        if (p.text !== undefined) return q(p.text);
+        if (p.path || p.json) {
+          const ep2 = entPreamble(p, `_m${idx}`);
+          pre += ep2.pre;
+          return ep2.expr;
+        }
+        return entBase(p);
+      });
+      return { state: `${pre}{{ ${parts.length ? parts.join(' ~ ') : "''"} }}`, availability: null, type: 'text', spec: s };
     }
     default: return null;
   }

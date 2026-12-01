@@ -165,3 +165,71 @@ async def test_template_sources_with_availability_and_time_only(hass: HomeAssist
             if comp is not None and (ent := comp.get_entity(eid)) is not None:
                 await ent.async_remove()
         await hass.async_block_till_done()
+
+
+async def test_template_sources_yaml_edit_metadata(hass: HomeAssistant, hass_ws_client) -> None:
+    """0.19.0: include_templates exposes unique_id, delay_on/delay_off/auto_off, icon, and triggers for YAML round-trip editing."""
+    hass.states.async_set("binary_sensor.motion_hall", "off")
+    assert await async_setup_component(
+        hass,
+        "template",
+        {
+            "template": [
+                {
+                    "binary_sensor": [
+                        {
+                            "name": "Steady Motion",
+                            "unique_id": "fb_steady_motion",
+                            "state": "{{ is_state('binary_sensor.motion_hall', 'on') }}",
+                            "icon": "mdi:motion-sensor",
+                            "delay_on": "00:00:15",
+                            "delay_off": "00:02:00",
+                        }
+                    ]
+                },
+                {
+                    "triggers": [{"trigger": "state", "entity_id": "binary_sensor.motion_hall", "to": "on"}],
+                    "binary_sensor": [
+                        {
+                            "name": "Motion Pulse",
+                            "unique_id": "fb_motion_pulse",
+                            "state": "{{ true }}",
+                            "auto_off": "00:10:00",
+                        }
+                    ],
+                },
+            ]
+        },
+    )
+    assert await async_setup_component(hass, "http", {})
+    assert await async_setup_component(hass, "functions_board", {})
+    await hass.async_block_till_done()
+    try:
+        ws = await hass_ws_client(hass)
+        await ws.send_json_auto_id(
+            {
+                "type": "functions_board/sources",
+                "entity_ids": ["binary_sensor.steady_motion", "binary_sensor.motion_pulse"],
+                "include_templates": True,
+            }
+        )
+        res = (await ws.receive_json())["result"]["sources"]
+        bs = res["binary_sensor.steady_motion"]["templates"]
+        assert bs["unique_id"] == "fb_steady_motion"
+        assert bs["icon"] == "mdi:motion-sensor"
+        assert bs["delay_on"] == "00:00:15"
+        assert bs["delay_off"] == "00:02:00"
+        assert not bs.get("ui")
+        tr = res["binary_sensor.motion_pulse"]["templates"]
+        assert tr["unique_id"] == "fb_motion_pulse"
+        assert tr["auto_off"] == "00:10:00"
+        assert tr["triggered"] is True
+        assert isinstance(tr.get("triggers"), list) and len(tr["triggers"]) == 1
+    finally:
+        # delay_off schedules a call_later timer on StateBinarySensorEntity; remove entities so teardown has no lingering timer.
+        comps = hass.data.get(DATA_INSTANCES, {})
+        for eid in ("binary_sensor.steady_motion", "binary_sensor.motion_pulse"):
+            comp = comps.get(eid.split(".", 1)[0])
+            if comp is not None and (ent := comp.get_entity(eid)) is not None:
+                await ent.async_remove()
+        await hass.async_block_till_done()

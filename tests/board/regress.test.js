@@ -3086,3 +3086,229 @@ test('0.18.3 Template Studio edge cases: next_midnight, goal reset of dc, rememb
   check('0.18.3 Template Studio edge cases: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
+
+test('0.19.0 Template Studio: Custom Jinja mode, Guided->Custom->Explain->Back round-trip, Scripts, Try in Sandbox, and UX polish', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await setMode(page, 'full');
+  await openFn(page, /garage/i);
+
+  // 1. Custom Jinja mode: switch tab, edit state/avail; icon field appears only for YAML helpers (not UI helpers)
+  const sampleTpl = "{{ states('sensor.kitchen_temp') | float(0) | round(1) }}";
+  await el(page, (b) => b._twOpen({}));
+  await fbq(page, '.twdlg [data-act="tw-mode"][data-v="custom"]').click();
+  await fbq(page, '.twdlg textarea[name="tw_cstate"]').waitFor({ timeout: 5000 });
+  await fbq(page, '.twdlg textarea[name="tw_cstate"]').fill(sampleTpl);
+  await fbq(page, '.twdlg input[name="tw_cavail"]').fill("{{ has_value('sensor.kitchen_temp') }}");
+  const iconHiddenForUi = (await fbq(page, '.twdlg input[name="tw_cicon"]').count()) === 0;
+  await fbq(page, '.twdlg input[name="tw_cyaml"]').check();
+  await fbq(page, '.twdlg input[name="tw_cicon"]').waitFor({ timeout: 5000 });
+  await fbq(page, '.twdlg input[name="tw_cicon"]').fill('mdi:thermometer');
+  const custYaml = await el(page, (b) => b._twYamlText());
+  check('0.19.0 Custom Jinja mode hides icon for UI helpers and compiles state, availability, and icon into YAML',
+    iconHiddenForUi && custYaml.includes("states('sensor.kitchen_temp')") && custYaml.includes("has_value('sensor.kitchen_temp')") && custYaml.includes('icon: "mdi:thermometer"'), { iconHiddenForUi, custYaml });
+  await fbq(page, '.twdlg input[name="tw_cyaml"]').uncheck();
+
+  // 2. Explain from Studio has persistent Back-to-builder button & step span highlighting (tx-hi)
+  await fbq(page, '.twdlg [data-act="tw-explain"]').click();
+  await fbq(page, '.txdlg [data-act="tx-hi"]').first().waitFor({ timeout: 5000 });
+  await fbq(page, '.txdlg [data-act="tx-hi"]').first().click();
+  const selLen = await el(page, (b) => { const ed = b._$.modal.querySelector('textarea[name="txtpl"]'); return ed ? ed.selectionEnd - ed.selectionStart : 0; });
+  check('0.19.0 Explain highlights clicked step span in template editor', selLen > 0, selLen);
+  const hasBack = await fbq(page, '.txdlg [data-act="tx-back"]').isVisible();
+  if (hasBack) {
+    await fbq(page, '.txdlg [data-act="tx-back"]').click();
+    await fbq(page, '.twdlg textarea[name="tw_cstate"]').waitFor({ timeout: 5000 });
+  }
+  const backVal = hasBack ? await fbq(page, '.twdlg textarea[name="tw_cstate"]').inputValue() : '';
+  check('0.19.0 Back to builder returns directly to Studio with Custom Jinja state preserved',
+    hasBack && backVal.includes('sensor.kitchen_temp'));
+  if (!hasBack) await el(page, (b) => b._twOpen({}));
+
+  // 3. Guided Builder new paths: logic sub-group, two-entity math + swap, names min winner, script destination, Try in Sandbox
+  await fbq(page, '.twdlg [data-act="tw-mode"][data-v="guided"]').click();
+  await el(page, (b) => b._twGoal('logic'));
+  await fbq(page, '.twdlg [data-act="tw-grp-add"]').click();
+  check('0.19.0 logic builder renders nested sub-group UI', await fbq(page, '.twdlg .twgrp').isVisible());
+
+  await el(page, (b) => {
+    b._twGoal('number');
+    b._twSet((s) => { s.src = { by: 'entities', ids: ['sensor.a', 'sensor.b'] }; s.combine = 'diff'; s.mathOp = 'pct'; });
+  });
+  await fbq(page, '.twdlg [data-act="tw-swap"]').waitFor({ timeout: 5000 });
+  await fbq(page, '.twdlg [data-act="tw-swap"]').click();
+  const swapped = await el(page, (b) => b._tsw.spec.src.ids);
+  check('0.19.0 two-entity math shows Swap A/B and swaps entity order', JSON.stringify(swapped) === JSON.stringify(['sensor.b', 'sensor.a']), swapped);
+
+  // Destination lists scripts alongside automations
+  await el(page, (b) => { b._twSet((s) => { s.src = { by: 'entity', id: 'cover.garage_door' }; s.combine = 'text'; }); b._tsw.dest = 'automation'; b._twDraw(); });
+  const hasScript = await el(page, (b) => [...b._$.modal.querySelectorAll('select[name="tw_auto"] option')].some((o) => o.value.startsWith('script.')));
+  check('0.19.0 automation/script destination lists scripts alongside automations', hasScript);
+
+  // Try in Sandbox injects draft template into existing Sandbox (single simulation engine)
+  await el(page, (b) => { b._tsw.dest = 'helper'; b._tsw.name = 'Draft Door Check'; b._twDraw(); });
+  await fbq(page, '.twdlg [data-act="tw-sandbox"]').click();
+  await until(() => el(page, (b) => (b._sbxOn() && b._sbx.eng && b._sbx.opts.derived['sensor.draft_door_check']) || null), 10000);
+  check('0.19.0 Try in Sandbox launches existing Sandbox with draft template helper injected as derived rule',
+    await el(page, (b) => !!(b._sbx.opts.derived['sensor.draft_door_check'] && b._sbx.opts.derived['sensor.draft_door_check'].rule.kind === 'template')));
+  await fbq(page, '.drawer [data-act="close"]').click();
+
+  // 4. Function menu has role="menu" / role="menuitem"
+  await fbq(page, '.title [data-act="fn-menu"]').click();
+  const menuMeta = await el(page, (b) => ({
+    role: b._menuEl && b._menuEl.getAttribute('role'),
+    itemRole: b._menuEl && b._menuEl.querySelector('.mi') && b._menuEl.querySelector('.mi').getAttribute('role'),
+  }));
+  check('0.19.0 function menu exposes menu ARIA roles',
+    menuMeta.role === 'menu' && menuMeta.itemRole === 'menuitem', menuMeta);
+  check('0.19.0 Template Studio & UX polish: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+test('0.19.0 phone: Sandbox with every section expanded and overflowing panels (Runs, Debug, Versions, Problems) scroll above the bottom bar', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  await page.setViewportSize({ width: 412, height: 860 });
+  await page.waitForTimeout(800);
+
+  // 1. Sandbox: open and expand every control section
+  await fbq(page, '.tools [data-act="sandbox"]').click();
+  await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
+  await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });
+  await el(page, (b) => {
+    b._$.drawer.querySelectorAll('.sbsech button[aria-expanded="false"]').forEach((btn) => btn.click());
+  });
+  await page.waitForTimeout(200);
+  const sbxInfo = await el(page, (b) => {
+    const d = b._$.drawer, t = b._$.tools, ctl = d.querySelector('.sbctl'), dbg = d.querySelector('.dbg');
+    const dr = d.getBoundingClientRect(), tr = t.getBoundingClientRect();
+    const visibleChildren = [...dbg.children].filter((c) => !c.hidden && c.getBoundingClientRect().height > 0);
+    const lastBottom = visibleChildren.length ? Math.max(...visibleChildren.map((c) => c.getBoundingClientRect().bottom)) : 0;
+    const beforeScroll = ctl.scrollTop;
+    ctl.scrollTop = 120;
+    const afterScroll = ctl.scrollTop;
+    ctl.scrollTop = 0;
+    return {
+      drawerBottom: Math.round(dr.bottom), toolsTop: Math.round(tr.top), lastBottom: Math.round(lastBottom),
+      scrollH: ctl.scrollHeight, clientH: ctl.clientHeight, beforeScroll, afterScroll,
+      overflowY: getComputedStyle(ctl).overflowY, drawerOverflow: getComputedStyle(d).overflow,
+    };
+  });
+  check('0.19.0 phone Sandbox: with every section expanded, controls scroll and the last element stays above the bottom bar',
+    sbxInfo.drawerBottom <= sbxInfo.toolsTop + 1 && sbxInfo.lastBottom <= sbxInfo.toolsTop + 1
+    && sbxInfo.scrollH > sbxInfo.clientH && sbxInfo.afterScroll > sbxInfo.beforeScroll
+    && sbxInfo.drawerOverflow === 'hidden', sbxInfo);
+  await fbq(page, '.drawer [data-act="close"]').click();
+
+  // 2. Runs, Debug, Versions, Problems with overflowing content all scroll inside the drawer above the bottom bar
+  const checkPanel = async (openFnCall, scrollerSel) => el(page, (b, [sel]) => {
+    const d = b._$.drawer, t = b._$.tools, sc = d.querySelector(sel);
+    if (!sc) return { missing: sel };
+    const filler = document.createElement('div');
+    filler.style.cssText = 'height:1800px;flex:none';
+    filler.className = 'fb-test-filler';
+    sc.appendChild(filler);
+    const dr = d.getBoundingClientRect(), tr = t.getBoundingClientRect(), sr = sc.getBoundingClientRect();
+    sc.scrollTop = 120;
+    const moved = sc.scrollTop;
+    filler.remove();
+    return { drawerBottom: Math.round(dr.bottom), toolsTop: Math.round(tr.top), scBottom: Math.round(sr.bottom), moved };
+  }, [scrollerSel]);
+
+  await fbq(page, '.tools [data-act="runs"]').click();
+  await fbq(page, '.drawer .runs').waitFor({ timeout: 5000 });
+  const runsInfo = await checkPanel(null, '.runs');
+  check('0.19.0 phone Runs panel scrolls above the bottom bar when overflowing',
+    runsInfo.drawerBottom <= runsInfo.toolsTop + 1 && runsInfo.scBottom <= runsInfo.toolsTop + 1 && runsInfo.moved > 0, runsInfo);
+
+  await fbq(page, '.tools [data-act="debug"]').click();
+  await fbq(page, '.drawer .dtl').waitFor({ timeout: 5000 });
+  const dbgInfo = await checkPanel(null, '.dtl');
+  check('0.19.0 phone Debug panel scrolls above the bottom bar when overflowing',
+    dbgInfo.drawerBottom <= dbgInfo.toolsTop + 1 && dbgInfo.scBottom <= dbgInfo.toolsTop + 1 && dbgInfo.moved > 0, dbgInfo);
+
+  await fbq(page, '.tools [data-act="versions"]').click();
+  await fbq(page, '.drawer .vers').waitFor({ timeout: 5000 });
+  const verInfo = await checkPanel(null, '.vers');
+  check('0.19.0 phone Versions panel scrolls above the bottom bar when overflowing',
+    verInfo.drawerBottom <= verInfo.toolsTop + 1 && verInfo.scBottom <= verInfo.toolsTop + 1 && verInfo.moved > 0, verInfo);
+
+  await el(page, (b) => b._openProblems(b._data.ui.current));
+  await fbq(page, '.drawer .probs').waitFor({ timeout: 5000 });
+  const probInfo = await checkPanel(null, '.probs');
+  check('0.19.0 phone Problems panel scrolls above the bottom bar when overflowing',
+    probInfo.drawerBottom <= probInfo.toolsTop + 1 && probInfo.scBottom <= probInfo.toolsTop + 1 && probInfo.moved > 0, probInfo);
+
+  check('0.19.0 phone panels: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+test('0.19.0 Template Studio: binary sensor debounce, Save-as-YAML toggle, YAML helper reopen preserving unique_id, and Other entity types', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  await setMode(page, 'full');
+  await openFn(page, /garage/i);
+
+  // 1. Guided binary_sensor: delay_on / delay_off, Save as YAML toggle unlocks auto_off + icon + attributes
+  await el(page, (b) => b._twOpen({ goal: 'yesno' }));
+  await fbq(page, '.twdlg [data-act="tw-by"][data-by="domain"]').click();
+  await fbq(page, '.twdlg select[name="tw_src_id"]').selectOption('light');
+  await fbq(page, '.twdlg [data-key="tw-bs-timing"] > summary').click();
+  await el(page, (b) => b._twDraw());
+  const stayedOpen = await el(page, (b) => !!b._$.modal.querySelector('[data-key="tw-bs-timing"]').open);
+  check('0.19.0 Studio details panels stay open across live preview redraws', stayedOpen, stayedOpen);
+  await fbq(page, '.twdlg input[name="tw_delay_on"]').fill('15');
+  await fbq(page, '.twdlg input[name="tw_delay_off"]').fill('00:01:00');
+  const beforeYaml = await el(page, (b) => ({ autoOffInputs: b._$.modal.querySelectorAll('input[name="tw_auto_off"]').length, flow: b._twHelper().flow }));
+  await fbq(page, '.twdlg input[name="tw_use_yaml"]').check();
+  await fbq(page, '.twdlg input[name="tw_icon"]').fill('mdi:lightbulb-group');
+  const afterYaml = await el(page, (b) => ({
+    autoOffOnStateYaml: b._$.modal.querySelectorAll('input[name="tw_auto_off"]').length,
+    yaml: b._twYamlText(),
+    saveText: b._$.modal.querySelector('[data-act="tw-save"]').textContent,
+  }));
+  check('0.19.0 binary_sensor delay_on/delay_off flow + Save-as-YAML unlocks icon (and keeps auto_off trigger-only)',
+    beforeYaml.autoOffInputs === 0 && afterYaml.autoOffOnStateYaml === 0
+    && beforeYaml.flow.delay_on && beforeYaml.flow.delay_on.seconds === 15 && beforeYaml.flow.delay_off.minutes === 1
+    && afterYaml.yaml.includes('delay_on: "00:00:15"') && afterYaml.yaml.includes('icon: "mdi:lightbulb-group"')
+    && /Reload/.test(afterYaml.saveText), { beforeYaml, afterYaml });
+  await fbq(page, '.twdlg input[name="tw_use_yaml"]').uncheck();
+
+  // 2. "Other entity types" menu exposes alarm, vacuum, weather, image, event with dedicated forms
+  await fbq(page, '.twdlg [data-key="tw-other"] > summary').click();
+  await fbq(page, '.twdlg [data-act="tw-kind"][data-v="weather"]').click();
+  await fbq(page, '.twdlg input[name="tw_ex_temperature"]').fill("{{ states('sensor.t') | float(0) }}");
+  await fbq(page, '.twdlg input[name="tw_ex_humidity"]').fill("{{ states('sensor.h') | float(0) }}");
+  const wxHelper = await el(page, (b) => b._twHelper());
+  check('0.19.0 Other entity types menu builds Weather helper with dedicated temperature & humidity fields',
+    wxHelper && wxHelper.domain === 'weather' && wxHelper.missing.length === 0 && wxHelper.yaml.includes('temperature:') && wxHelper.yaml.includes('humidity:'), wxHelper);
+  await el(page, (b) => b._closeModal());
+
+  // 3. Reopening a YAML template helper via _twFromHelper preserves unique_id and opens in YAML edit mode (no duplicate UI helper)
+  const corpusTpl = require('../tpl/corpus.json').home_filter_status;
+  const yamlEdit = await el(page, async (b, tpl) => {
+    const k = 'binary_sensor.yaml_motion_guard';
+    b._hass.states[k] = { entity_id: k, state: 'off', attributes: { friendly_name: 'YAML Motion Guard' } };
+    b._entMap.set(k, { entity_id: k, platform: 'template', unique_id: 'fb_existing_yaml_uid', config_entry_id: null });
+    const origWs = b._ws;
+    b._ws = async (msg, opt) => (msg.type === 'functions_board/sources'
+      ? { sources: { [k]: { templates: { state: tpl, icon: 'mdi:motion-sensor', unique_id: 'fb_existing_yaml_uid', delay_on: '00:00:10', auto_off: '00:03:00', attributes: { note: "{{ 'hi' }}" } } } } }
+      : origWs.call(b, msg, opt));
+    const ok = await b._twFromHelper({ key: k, name: 'YAML Motion Guard' });
+    b._ws = origWs;
+    return ok && {
+      yamlEdit: b._tsw.yamlEdit,
+      uid: b._tsw.uid,
+      delayOn: b._tsw.delayOn,
+      autoOff: b._tsw.autoOff,
+      yaml: b._twYamlText(),
+      saveBtn: b._$.modal.querySelector('[data-act="tw-save"]').textContent,
+    };
+  }, corpusTpl);
+  check('0.19.0 reopening a YAML helper preserves unique_id, timing, icon, attributes and uses Reload & verify (no duplicate UI helper)',
+    yamlEdit && yamlEdit.yamlEdit === true && yamlEdit.uid === 'fb_existing_yaml_uid'
+    && yamlEdit.delayOn === '00:00:10' && yamlEdit.autoOff === '00:03:00'
+    && yamlEdit.yaml.includes('unique_id: fb_existing_yaml_uid') && yamlEdit.yaml.includes('icon: "mdi:motion-sensor"')
+    && /Reload/.test(yamlEdit.saveBtn), yamlEdit);
+  await el(page, (b) => b._closeModal());
+  check('0.19.0 timing, YAML edit and Other types: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});

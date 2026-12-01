@@ -29,6 +29,8 @@ export const explainPart = {
         listeners: null,
         busy: false,
         studio: false,
+        fromWizard: opt.fromWizard || null,
+        meta: opt.meta || null,
       };
       this._tx.text = this._tx.sources[0].template;
       this._txShow();
@@ -58,7 +60,7 @@ export const explainPart = {
       if (t.icon) sources.push({ place: T('ts_src_icon'), template: t.icon });
       Object.entries(t.attributes || {}).forEach(([a, v]) => sources.push({ place: T('ts_src_attr', { attr: a }), template: v }));
       if (!sources.length) { this._toast(T('ts_no_tpl_found', { name: n.name })); return; }
-      this._txOpen({ key, name: n.name, sources });
+      this._txOpen({ key, name: n.name, sources, meta: t });
       // written as the studio writes it: it can be edited there, in the person's terms
       if (state && this._full() && (await this._twRead(state, avail || ''))) {
         if (this._tx && this._tx.key === key && this._$.modal.querySelector('.txdlg')) {
@@ -90,7 +92,7 @@ export const explainPart = {
           </div>
           <div class="txright" aria-live="polite"></div>
         </div>
-        <div class="btns">${tx.studio ? `<button data-act="tx-studio"><ha-icon icon="mdi:code-braces-box"></ha-icon>${T('tw_open_studio')}</button>` : ''}<button data-act="tx-copy"><ha-icon icon="mdi:content-copy"></ha-icon>${T('tx_copy')}</button><button data-act="modal-cancel">${T('close')}</button></div>
+        <div class="btns">${tx.fromWizard ? `<button data-act="tx-back"><ha-icon icon="mdi:arrow-left"></ha-icon>${T('tx_back_builder')}</button>` : ''}${tx.studio ? `<button data-act="tx-studio"><ha-icon icon="mdi:code-braces-box"></ha-icon>${T('tw_open_studio')}</button>` : ''}${this._full() ? `<button data-act="tx-custom"><ha-icon icon="mdi:pencil-box-outline"></ha-icon>${T('tx_edit_save')}</button>` : ''}<button data-act="tx-copy"><ha-icon icon="mdi:content-copy"></ha-icon>${T('tx_copy')}</button><button data-act="modal-cancel">${T('close')}</button></div>
       </div>`;
       this._txDraw();
     },
@@ -117,7 +119,7 @@ export const explainPart = {
       }
       this._put(right, html);
       this._put(traps, tx.traps.length
-        ? `<div class="txk">${T('tx_traps_h')}</div>` + tx.traps.map((t, i) => `<div class="txtrap ${t.sev}" data-key="trap${i}"><span class="txsev">${esc(t.sev === 'error' ? T('tx_sev_error') : t.sev === 'warn' ? T('tx_sev_warn') : T('tx_sev_note'))}</span><span>${esc(t.text)}</span>${t.fix ? `<button class="chip" data-act="tx-fix" data-i="${i}" title="${esc(t.fix.label)}"><ha-icon icon="mdi:auto-fix"></ha-icon>${esc(t.fix.label)}</button>` : ''}</div>`).join('')
+        ? `<div class="txk">${T('tx_traps_h')}</div>` + tx.traps.map((t, i) => `<div class="txtrap ${t.sev}" data-key="trap${i}"${t.span ? ` data-act="tx-hi" data-span="${t.span[0]},${t.span[1]}"` : ''}><span class="txsev">${esc(t.sev === 'error' ? T('tx_sev_error') : t.sev === 'warn' ? T('tx_sev_warn') : T('tx_sev_note'))}</span><span>${esc(t.text)}</span>${t.fix ? `<button class="chip" data-act="tx-fix" data-i="${i}" title="${esc(t.fix.label)}"><ha-icon icon="mdi:auto-fix"></ha-icon>${esc(t.fix.label)}</button>` : ''}</div>`).join('')
         : (tx.parsed && tx.parsed.ok ? `<div class="txk">${T('tx_traps_h')}</div><div class="muted">${T('tx_no_traps')}</div>` : ''));
     },
 
@@ -128,7 +130,9 @@ export const explainPart = {
       else if (err) val = `<span class="txval txbadv">${esc(T('tx_cant', { error: err }))}</span>`;
       else if (s.run) val = `<span class="txval muted">${T('tx_run_only')}</span>`;
       const mark = s.kind === 'text' ? '' : `<span class="txmark">${s.mark}</span>`;
-      return `<li class="txstep k-${s.kind}" data-key="${s.id}" style="--d:${s.depth}">${mark}<div class="txbody"><div class="txtext">${esc(s.text)}</div>${s.code && s.kind !== 'text' ? `<code class="txcode">${esc(s.code.length > 140 ? s.code.slice(0, 137) + '…' : s.code)}</code>` : ''}${val}</div></li>`;
+      const hint = s.hint ? `<span class="txhint" title="${esc(s.hint)}" aria-label="${esc(T('tx_hint_t'))}">?</span>` : '';
+      const spanAttr = s.span ? ` data-act="tx-hi" data-span="${s.span[0]},${s.span[1]}"` : '';
+      return `<li class="txstep k-${s.kind}" data-key="${s.id}" style="--d:${s.depth}"${spanAttr}>${mark}<div class="txbody"><div class="txtext">${esc(s.text)}</div>${s.code && s.kind !== 'text' ? `<code class="txcode">${esc(s.code.length > 140 ? s.code.slice(0, 137) + '…' : s.code)}</code>` : ''}${val}</div>${hint}</li>`;
     },
 
     // a value as Home Assistant gave it: text in quotes, the rest as it reads
@@ -241,6 +245,65 @@ export const explainPart = {
       if (!tx) return;
       const done = () => this._toast(T('tx_copied'));
       try { navigator.clipboard.writeText(tx.text).then(done, () => this._toast(T('tx_copy_failed'))); } catch (e) { this._toast(T('tx_copy_failed')); }
+    },
+    _txHi(spanStr) {
+      const ed = this._$.modal.querySelector('textarea[name="txtpl"]');
+      if (!ed || !spanStr) return;
+      const [a, b] = String(spanStr).split(',').map(Number);
+      if (!Number.isFinite(a) || !Number.isFinite(b) || b <= a) return;
+      ed.focus({ preventScroll: false });
+      ed.setSelectionRange(a, b);
+    },
+    _txBack() {
+      const fw = this._tx && this._tx.fromWizard;
+      if (fw) this._twOpen(fw);
+    },
+    _txToCustom() {
+      const tx = this._tx;
+      if (!tx) return;
+      const src = tx.sources[tx.idx] || {};
+      const stateSrc = tx.sources.find((s) => s.place === T('ts_src_state'));
+      const availSrc = tx.sources.find((s) => s.place === T('ts_src_avail'));
+      const iconSrc = tx.sources.find((s) => s.place === T('ts_src_icon'));
+      const state = (stateSrc ? (tx.idx === tx.sources.indexOf(stateSrc) ? tx.text : stateSrc.template) : tx.text) || '';
+      const avail = availSrc ? (tx.idx === tx.sources.indexOf(availSrc) ? tx.text : availSrc.template) : '';
+      const icon = iconSrc ? (tx.idx === tx.sources.indexOf(iconSrc) ? tx.text : iconSrc.template) : '';
+      const e = tx.key && this._entMap.get(tx.key);
+      const st = tx.key && this._hass.states[tx.key];
+      const a = (st && st.attributes) || {};
+      const meta = tx.meta || {};
+      const isAuto = !!(tx.key && /^(automation|script)\./.test(tx.key));
+      const entryId = (e && e.config_entry_id) || meta.entry_id || null;
+      const isYamlHelper = !!(tx.key && !isAuto && !entryId);
+      const extra = Object.assign({}, meta.extras || {});
+      if (Array.isArray(extra.fan_speeds)) extra.fan_speeds = extra.fan_speeds.join(', ');
+      this._twOpen({
+        custom: true,
+        customState: state,
+        customAvail: avail,
+        customIcon: icon || meta.icon || '',
+        customType: tx.key && tx.key.startsWith('binary_sensor.') ? 'bool' : 'text',
+        customYaml: !!meta.triggered,
+        useYaml: isYamlHelper,
+        yamlEdit: isYamlHelper,
+        uid: meta.unique_id || (e && e.unique_id) || undefined,
+        attrs: Object.entries(meta.attributes || {}),
+        trigs: Array.isArray(meta.triggers) ? meta.triggers : [],
+        delayOn: meta.delay_on || '',
+        delayOff: meta.delay_off || '',
+        autoOff: meta.auto_off || '',
+        extra,
+        key: tx.key || null,
+        entryId,
+        kind: tx.key && !isAuto ? tx.key.split('.')[0] : null,
+        name: tx.name || a.friendly_name || '',
+        unit: a.unit_of_measurement || '',
+        dc: a.device_class || '',
+        sc: a.state_class || '',
+        dest: isAuto ? 'automation' : 'helper',
+        auto: isAuto ? tx.key : '',
+        as: isAuto && src.place ? 'replace' : 'condition',
+      });
     },
     _txInput(t) {
       if (!this._tx || !t || t.name !== 'txtpl') return false;

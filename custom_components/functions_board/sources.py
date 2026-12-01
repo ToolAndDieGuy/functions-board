@@ -24,6 +24,8 @@ changes the entity, as Home Assistant's MQTT platforms do it (`_mqtt_rule`), so 
 from __future__ import annotations
 
 from collections.abc import Iterable
+from datetime import timedelta
+from enum import Enum
 import re
 from typing import Any
 
@@ -44,8 +46,11 @@ async def async_sources(
     comps = hass.data.get(DATA_INSTANCES, {})
     ids = list(entity_ids)
     entries = {}
+    reg_entries = {}
     for entity_id in ids:
         entry = reg.async_get(entity_id)
+        if entry:
+            reg_entries[entity_id] = entry
         if entry and entry.config_entry_id:
             if config_entry := hass.config_entries.async_get_entry(entry.config_entry_id):
                 entries[entity_id] = config_entry
@@ -60,7 +65,7 @@ async def async_sources(
             found = _trigger_template(hass, reg, comps, entity_id)
         if found is None and entity_id in entries and entries[entity_id].domain in helper_domains:
             found = _options_entities(hass, reg, entity_id, entries[entity_id].options)
-        tpls = _template_sources(comps, entity_id, entries.get(entity_id)) if include_templates else None
+        tpls = _template_sources(comps, entity_id, entries.get(entity_id), reg_entries.get(entity_id)) if include_templates else None
         rule = _rule(comps, entity_id) if (found is not None or tpls is not None) else None
         if found and (found["entities"] or found["domains"] or found["all"] or (rule and rule.get("kind") == "template") or tpls):
             if rule:
@@ -76,10 +81,54 @@ async def async_sources(
     return out
 
 
+_EXTRA_KEYS = (
+    "options", "level", "position",
+    "temperature", "humidity", "temperature_unit", "forecast_daily", "forecast_hourly",
+    "verify_ssl", "event_types", "code_format", "code_arm_required", "fan_speed", "fan_speeds",
+)
+
+
+def _dur_str(value: Any) -> str | None:
+    if value is None:
+        return None
+    if hasattr(value, "template") and isinstance(getattr(value, "template", None), str):
+        return value.template
+    if isinstance(value, timedelta):
+        total = max(0, int(value.total_seconds()))
+        return f"{total // 3600:02d}:{(total % 3600) // 60:02d}:{total % 60:02d}"
+    if isinstance(value, dict):
+        total = max(0, int(value.get("hours", 0)) * 3600 + int(value.get("minutes", 0)) * 60 + int(value.get("seconds", 0)))
+        return f"{total // 3600:02d}:{(total % 3600) // 60:02d}:{total % 60:02d}"
+    if isinstance(value, (int, float)) and not isinstance(value, bool):
+        total = max(0, int(value))
+        return f"{total // 3600:02d}:{(total % 3600) // 60:02d}:{total % 60:02d}"
+    if isinstance(value, str) and value.strip():
+        return value.strip()
+    return None
+
+
+def _json_safe(value: Any, depth: int = 0) -> Any:
+    if depth > 8:
+        return None
+    if hasattr(value, "template") and isinstance(getattr(value, "template", None), str):
+        return value.template
+    if isinstance(value, timedelta):
+        return _dur_str(value)
+    if isinstance(value, Enum):
+        return value.name if value.value is None else value.value
+    if value is None or isinstance(value, (str, int, float, bool)):
+        return value
+    if isinstance(value, dict):
+        return {str(k): _json_safe(v, depth + 1) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_safe(v, depth + 1) for v in value]
+    return str(value)
+
+
 def _template_sources(
-    comps: dict[str, Any], entity_id: str, config_entry: Any | None = None
+    comps: dict[str, Any], entity_id: str, config_entry: Any | None = None, reg_entry: Any | None = None
 ) -> dict[str, Any] | None:
-    """Source Jinja templates on a template entity (for Template Studio inspection), read defensively."""
+    """Source Jinja templates and metadata on a template entity (for Template Studio inspection), read defensively."""
     domain = split_entity_id(entity_id)[0]
     comp = comps.get(domain)
     if comp is None:
@@ -96,7 +145,11 @@ def _template_sources(
         if not isinstance(config, dict):
             return None
         tpls: dict[str, Any] = {}
-        if option and (st_tpl := _tpl(config.get(option))):
+        state_key = option if option and config.get(option) is not None else next(
+            (k for k in ("state", "value_template", "url", "condition", "event_type") if config.get(k) is not None),
+            None,
+        )
+        if state_key and (st_tpl := _tpl(config.get(state_key))):
             tpls["state"] = st_tpl
         if avail_tpl := _tpl(config.get("availability")):
             tpls["availability"] = avail_tpl
@@ -107,10 +160,34 @@ def _template_sources(
             attrs = {str(k): t for k, v in attrs_raw.items() if (t := _tpl(v))}
             if attrs:
                 tpls["attributes"] = attrs
+        for dk in ("delay_on", "delay_off", "auto_off"):
+            if (dval := _dur_str(config.get(dk))) is not None:
+                tpls[dk] = dval
+        extras: dict[str, Any] = {}
+        for ek in _EXTRA_KEYS:
+            if ek in config and config[ek] is not None:
+                raw_val = config[ek]
+                if ek == "code_format" and isinstance(raw_val, Enum):
+                    extras[ek] = raw_val.name
+                elif (tval := _tpl(raw_val)) is not None:
+                    extras[ek] = tval
+                else:
+                    extras[ek] = _json_safe(raw_val)
+        if extras:
+            tpls["extras"] = extras
+        if config.get("press") is not None and not tpls.get("state"):
+            tpls["action_only"] = True
         if not tpls:
             return None
-        if getattr(entity, "coordinator", None) is not None:
+        uid = (getattr(reg_entry, "unique_id", None) if reg_entry is not None else None) or getattr(entity, "unique_id", None)
+        if isinstance(uid, str) and uid:
+            tpls["unique_id"] = uid
+        coordinator = getattr(entity, "coordinator", None)
+        if coordinator is not None:
             tpls["triggered"] = True
+            ccfg = getattr(coordinator, "config", None)
+            if isinstance(ccfg, dict) and (raw_trigs := ccfg.get("triggers") or ccfg.get("trigger")):
+                tpls["triggers"] = _json_safe(raw_trigs if isinstance(raw_trigs, list) else [raw_trigs])
         if config_entry is not None and getattr(config_entry, "domain", None) == "template":
             tpls["ui"] = True
             tpls["entry_id"] = config_entry.entry_id

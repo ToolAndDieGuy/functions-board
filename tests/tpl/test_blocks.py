@@ -178,3 +178,66 @@ async def test_a_time_moved_by_an_offset_and_given_as_a_timestamp_a_time_of_day_
     })
     await hass.async_block_till_done()
     near(at("sun_after_16h"), now - timedelta(seconds=30), "sun_after_16h_grace")
+
+
+@pytest.mark.parametrize("kind", ["some", "none", "empty"])
+async def test_019_capabilities_render_in_home_assistant(hass: HomeAssistant, caplog: pytest.LogCaptureFixture, kind: str) -> None:
+    """Every 0.19.0 expanded block capability compiles and renders cleanly in Home Assistant in any home."""
+    _home(hass, kind)
+    if kind == "some":
+        hass.states.async_set("climate.hall", "heat", {"current_temperature": 20.5, "hvac_action": "heating"})
+        hass.states.async_set("climate.bed", "idle", {"current_temperature": 18.5, "hvac_action": "idle"})
+        hass.states.async_set("sensor.json_src", '{"forecast": [{"temperature": 17.2}]}')
+        hass.states.async_set("input_datetime.bedtime", "23:00:00")
+    await hass.async_block_till_done()
+    specs = {
+        "rich_logic": {
+            "src": {
+                "by": "conds",
+                "conds": [
+                    {"kind": "state", "id": "light.hall", "state": "on", "not": True},
+                    {"kind": "num", "id": "sensor.t2", "op": "gt", "value": 20},
+                    {"kind": "attr", "id": "climate.hall", "attr": "hvac_action", "value": "heating"},
+                    {"kind": "cmp2", "a": "sensor.t5", "op": "gt", "b": "sensor.t1"},
+                    {"kind": "group", "op": "or", "items": [["binary_sensor.w1", "on"], ["binary_sensor.d1", "on"]]},
+                ],
+            },
+            "combine": "logic", "op": "and",
+        },
+        "math_pct": {"src": {"by": "entities", "ids": ["sensor.h1", "sensor.h2"]}, "combine": "diff", "mathOp": "pct", "round": 1},
+        "math_abs": {"src": {"by": "entities", "ids": ["sensor.t1", "sensor.t2"]}, "combine": "diff", "mathOp": "abs_diff", "round": 2},
+        "agg_scale_cmp": {"src": {"by": "area", "id": "hall"}, "combine": "average", "scale": {"mul": 1.8, "add": 32}, "cmp": {"op": "gt", "value": 70}},
+        "multi_exclude_neg": {"src": {"by": "domain", "domains": ["light"]}, "exclude": ["light.hall"], "combine": "count", "state": ["off"], "neg": True},
+        "attr_avg": {"src": {"by": "domain", "domain": "climate"}, "attr": "current_temperature", "combine": "average", "round": 1},
+        "coldest_winner": {"src": {"by": "entities", "ids": ["sensor.t1", "sensor.t2", "sensor.t5"]}, "combine": "names", "pick": "min", "empty": "None"},
+        "json_nested": {"src": {"by": "entity", "id": "sensor.json_src", "path": "forecast[0].temperature", "json": True}, "combine": "value"},
+        "dyn_window": {"src": {"by": "clock"}, "combine": "window", "from": {"by": "sun", "event": "next_setting"}, "to": {"by": "entity", "id": "input_datetime.bedtime"}, "weekend": {"from": "23:00", "to": "08:00"}, "months": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]},
+        "sun_clock12": {"src": {"by": "sun"}, "combine": "sun", "event": "next_rising", "out": "clock12"},
+        "since_rel": {"src": {"by": "entity", "id": "binary_sensor.w1"}, "combine": "since", "out": "relative"},
+        "until_timeonly": {"src": {"by": "entity", "id": "input_datetime.bedtime"}, "combine": "until", "timeOnly": True, "unit": "min"},
+    }
+    script = "const { tplCompile } = require('./tests/lib/board-lib'); const s = JSON.parse(process.argv[1]); console.log(JSON.stringify(Object.fromEntries(Object.entries(s).map(([k, v]) => [k, tplCompile(v)]))));"
+    out = subprocess.run(["node", "-e", script, json.dumps(specs)], cwd=ROOT, capture_output=True, text=True, check=True)
+    built = json.loads(out.stdout)
+    caplog.clear()
+    caplog.set_level(logging.WARNING)
+    results = {}
+    for k, made in built.items():
+        results[k] = _render(hass, made["state"], True)
+        if made["availability"]:
+            assert isinstance(_render(hass, made["availability"], True), bool), k
+    bad = [r.getMessage() for r in caplog.records if r.levelno >= logging.WARNING and r.name.startswith("homeassistant.helpers.template")]
+    assert not bad, bad
+    if kind == "some":
+        assert results["rich_logic"] is True
+        assert results["math_pct"] == 95.5
+        assert results["math_abs"] == 2.04
+        assert results["agg_scale_cmp"] is True
+        assert results["multi_exclude_neg"] == 1
+        assert results["attr_avg"] == 19.5
+        assert results["coldest_winner"] == "Kitchen temperature"
+        assert results["json_nested"] == 17.2
+        assert isinstance(results["dyn_window"], bool)
+        assert isinstance(results["sun_clock12"], str) and ("AM" in results["sun_clock12"] or "PM" in results["sun_clock12"])
+        assert isinstance(results["since_rel"], str) and len(results["since_rel"]) > 0
+        assert isinstance(results["until_timeonly"], (int, float))
