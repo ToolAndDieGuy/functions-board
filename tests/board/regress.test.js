@@ -3418,3 +3418,53 @@ test('0.19.1 phone (412x860): Template Studio and Explain stack cleanly without 
   check('0.19.1 phone Studio and Explain: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
+
+test('0.19.2 Studio polish: How long defaults to entity state, Explain formats TemplateState, and entity pickers mount ha-selector without datalist', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+
+  // 1. How long (since): picking a cover defaults state to its current state (e.g. open/closed), never "on"
+  await fake.setState('cover.garage_door', 'open', { friendly_name: 'Garage Door' });
+  await el(page, (b) => b._twOpen({ goal: 'since' }));
+  await fbq(page, '.twdlg input[name="tw_eflt"]').fill('cover.garage_door');
+  await fbq(page, '.twdlg [data-act="tw-ent"][data-k="cover.garage_door"]').click();
+  const sinceState = await el(page, (b) => ({ state: b._tsw.spec.state, tpl: b._twMade().state }));
+  check('0.19.2 How long defaults to the picked entity\'s current state instead of "on"',
+    JSON.stringify(sinceState.state) === '["open"]' && sinceState.tpl.includes("selectattr('state', 'eq', 'open')"), sinceState);
+  await el(page, (b) => b._closeModal());
+
+  // 2. Explain formats raw TemplateState values into short "Friendly Name (state)" text
+  const txVals = await el(page, (b) => ({
+    single: b._txValue({ type: 'TemplateState', text: 'cover.garage_door = open' }),
+    rawList: b._txValue({ type: 'list', text: '[<template TemplateState(<state cover.garage_door=open; current_position=100, friendly_name=Garage Door @ 2026-12-01T10:00:00+00:00>)>]' }),
+    multi: b._txValue({ type: 'list', text: '[<template TemplateState(<state cover.garage_door=open; friendly_name=Garage Door>)>, <template TemplateState(<state light.bed_light=off; friendly_name=Bed Light>)>]' }),
+  }));
+  check('0.19.2 Explain formats TemplateState values cleanly as "Name (state)" instead of raw repr',
+    txVals.single === 'Garage Door (open)' && txVals.rawList === 'Garage Door (open)'
+    && /Garage Door \(open\), .* \(off\)/.test(txVals.multi) && !/TemplateState/.test(txVals.rawList), txVals);
+
+  // 3. Entity pickers in Studio never use broken <datalist id="tw_ids"> and mount ha-selector when defined (surviving redraws)
+  await el(page, (b) => b._twOpen({ goal: 'logic' }));
+  const noDatalist = await el(page, (b) => ({
+    datalists: b._$.modal.querySelectorAll('datalist').length,
+    listAttrs: b._$.modal.querySelectorAll('[list]').length,
+    slots: b._$.modal.querySelectorAll('.selbox.twesel[data-tw-ent]').length,
+  }));
+  check('0.19.2 Template Studio uses .twesel selector slots with no broken datalist inputs',
+    noDatalist.datalists === 0 && noDatalist.listAttrs === 0 && noDatalist.slots >= 1, noDatalist);
+  const selMounted = await el(page, (b) => {
+    if (!customElements.get('ha-selector')) customElements.define('ha-selector', class extends HTMLElement {});
+    b._twDraw();
+    const s1 = b._$.modal.querySelector('.twdlg .twesel[data-tw-ent="tw_cid_0"] ha-selector');
+    if (!s1) return { mounted: false };
+    s1.dispatchEvent(new CustomEvent('value-changed', { detail: { value: 'cover.garage_door' }, bubbles: true, composed: true }));
+    b._twDraw();
+    const s2 = b._$.modal.querySelector('.twdlg .twesel[data-tw-ent="tw_cid_0"] ha-selector');
+    return { mounted: true, isEntity: !!(s1.selector && 'entity' in s1.selector), keptAcrossDraw: s1 === s2, val: b._tsw.crows[0].id };
+  });
+  check('0.19.2 Studio mounts ha-selector ({ entity: {} }), handles value-changed, and preserves it across redraws',
+    selMounted.mounted && selMounted.isEntity && selMounted.keptAcrossDraw && selMounted.val === 'cover.garage_door', selMounted);
+  await el(page, (b) => b._closeModal());
+  check('0.19.2 Studio polish: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});

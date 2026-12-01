@@ -738,6 +738,18 @@ test('0.17.0 Explain a template: each step\'s value and when it updates, from Ho
   await ctx.close();
 });
 
+async function pickEnt(page, name, val) {
+  await until(() => el(page, (b, n) => !!b._$.modal.querySelector(`.twdlg .twesel[data-tw-ent="${n}"] ha-selector, .twdlg input[name="${n}"]`) || null, name), 10000);
+  const usedSel = await el(page, (b, [n, v]) => {
+    const s = b._$.modal.querySelector(`.twdlg .twesel[data-tw-ent="${n}"] ha-selector`);
+    if (!s) return false;
+    s.dispatchEvent(new CustomEvent('value-changed', { detail: { value: v }, bubbles: true, composed: true }));
+    return true;
+  }, [name, val]);
+  if (!usedSel) await fbq(page, `.twdlg input[name="${name}"]`).fill(val);
+  return usedSel;
+}
+
 test('0.17.0 Template Studio: a switch you control and a number you set, through Home Assistant\'s flow, doing what they were told', async ({ browser }) => {
   const { ctx, page } = await imported(browser);
   await setMode(page, 'full');
@@ -745,12 +757,17 @@ test('0.17.0 Template Studio: a switch you control and a number you set, through
   await svc(page, 'input_boolean', 'turn_off', { entity_id: 'input_boolean.filter_due' });
   // a switch: on while the filter is due; switching it turns the flag on or off
   await el(page, (b) => b._twOpen({ goal: 'logic' }));
-  await fbq(page, '.twdlg input[name="tw_cid_0"]').fill('input_boolean.filter_due');
+  const mountedSel = await until(() => el(page, (b) => {
+    const s = b._$.modal.querySelector('.twdlg .twesel[data-tw-ent="tw_cid_0"] ha-selector');
+    return s && s.selector && 'entity' in s.selector ? true : null;
+  }), 10000);
+  check('0.19.2 Template Studio entity fields mount Home Assistant\'s built-in ha-selector entity picker', mountedSel === true, mountedSel);
+  await pickEnt(page, 'tw_cid_0', 'input_boolean.filter_due');
   await fbq(page, '.twdlg input[name="tw_cst_0"]').fill('on');
   await fbq(page, '.twdlg [data-act="tw-kind"][data-v="switch"]').click();
   await fbq(page, '.twdlg input[name="tw_name"]').fill('Studio filter switch');
-  await fbq(page, '.twdlg input[name="tw_aid_turn_on"]').fill('input_boolean.filter_due');
-  await fbq(page, '.twdlg input[name="tw_aid_turn_off"]').fill('input_boolean.filter_due');
+  await pickEnt(page, 'tw_aid_turn_on', 'input_boolean.filter_due');
+  await pickEnt(page, 'tw_aid_turn_off', 'input_boolean.filter_due');
   const acts = await el(page, (b) => b._tsw.acts);
   check('0.17.0 Template Studio controls: an action\'s service is guessed from what its entity offers (turn_on, turn_off)', acts.turn_on.service === 'turn_on' && acts.turn_off.service === 'turn_off', acts);
   await until(() => el(page, (b) => (b._tsw.preview && b._tsw.preview) || null), 15000);
@@ -770,7 +787,7 @@ test('0.17.0 Template Studio: a switch you control and a number you set, through
   await fbq(page, '.twdlg [data-act="tw-kind"][data-v="number"]').click();
   await fbq(page, '.twdlg input[name="tw_name"]').fill('Studio filter days');
   await fbq(page, '.twdlg input[name="tw_nmax"]').fill('90');
-  await fbq(page, '.twdlg input[name="tw_aid_set_value"]').fill('counter.filter_countdown');
+  await pickEnt(page, 'tw_aid_set_value', 'counter.filter_countdown');
   await page.waitForTimeout(400);
   await fbq(page, '.twdlg [data-act="tw-save"]').click();
   const nid = await until(() => page.evaluate(() => Object.keys(document.querySelector('home-assistant').hass.states).find((k) => /^number\.studio_filter_days/.test(k)) || null), 20000);
@@ -917,7 +934,7 @@ test('0.19.0 Template Studio: select, button, light brightness and cover positio
     await fbq(page, '.twdlg [data-act="tw-kind"][data-v="select"]').click();
     await fbq(page, '.twdlg input[name="tw_name"]').fill('Studio house mode');
     await fbq(page, '.twdlg input[name="tw_ex_options"]').fill("{{ ['Home', 'Away', 'Night'] }}");
-    await fbq(page, '.twdlg input[name="tw_aid_select_option"]').fill(targetSel);
+    await pickEnt(page, 'tw_aid_select_option', targetSel);
     await page.waitForTimeout(300);
     await fbq(page, '.twdlg [data-act="tw-save"]').click();
     const selId = await until(() => page.evaluate(() => Object.keys(document.querySelector('home-assistant').hass.states).find((k) => /^select\.studio_house_mode/.test(k)) || null), 20000);
@@ -936,14 +953,14 @@ test('0.19.0 Template Studio: select, button, light brightness and cover positio
     await svc(page, 'light', 'turn_on', { entity_id: 'light.bed_light', brightness: 120 });
     await until(() => page.evaluate(() => (document.querySelector('home-assistant').hass.states['light.bed_light']?.attributes.brightness) === 120 || null), 10000);
     await el(page, (b) => b._twOpen({ goal: 'logic' }));
-    await fbq(page, '.twdlg input[name="tw_cid_0"]').fill('light.bed_light');
+    await pickEnt(page, 'tw_cid_0', 'light.bed_light');
     await fbq(page, '.twdlg input[name="tw_cst_0"]').fill('on');
     await fbq(page, '.twdlg [data-act="tw-kind"][data-v="light"]').click();
     await fbq(page, '.twdlg input[name="tw_name"]').fill('Studio dim lamp');
     await fbq(page, '.twdlg input[name="tw_ex_level"]').fill("{{ state_attr('light.bed_light', 'brightness') | int(0) }}");
-    await fbq(page, '.twdlg input[name="tw_aid_turn_on"]').fill('light.bed_light');
-    await fbq(page, '.twdlg input[name="tw_aid_turn_off"]').fill('light.bed_light');
-    await fbq(page, '.twdlg input[name="tw_aid_set_level"]').fill('light.bed_light');
+    await pickEnt(page, 'tw_aid_turn_on', 'light.bed_light');
+    await pickEnt(page, 'tw_aid_turn_off', 'light.bed_light');
+    await pickEnt(page, 'tw_aid_set_level', 'light.bed_light');
     await page.waitForTimeout(300);
     await fbq(page, '.twdlg [data-act="tw-save"]').click();
     const lightId = await until(() => page.evaluate(() => Object.keys(document.querySelector('home-assistant').hass.states).find((k) => /^light\.studio_dim_lamp/.test(k)) || null), 20000);
@@ -964,14 +981,14 @@ test('0.19.0 Template Studio: select, button, light brightness and cover positio
     if (covTarget) {
       const p0 = await page.evaluate((k) => document.querySelector('home-assistant').hass.states[k].attributes.current_position, covTarget);
       await el(page, (b) => b._twOpen({ goal: 'logic' }));
-      await fbq(page, '.twdlg input[name="tw_cid_0"]').fill(covTarget);
+      await pickEnt(page, 'tw_cid_0', covTarget);
       await fbq(page, '.twdlg input[name="tw_cst_0"]').fill('open');
       await fbq(page, '.twdlg [data-act="tw-kind"][data-v="cover"]').click();
       await fbq(page, '.twdlg input[name="tw_name"]').fill('Studio shade');
       await fbq(page, '.twdlg input[name="tw_ex_position"]').fill(`{{ state_attr('${covTarget}', 'current_position') | int(0) }}`);
-      await fbq(page, '.twdlg input[name="tw_aid_open_cover"]').fill(covTarget);
-      await fbq(page, '.twdlg input[name="tw_aid_close_cover"]').fill(covTarget);
-      await fbq(page, '.twdlg input[name="tw_aid_set_cover_position"]').fill(covTarget);
+      await pickEnt(page, 'tw_aid_open_cover', covTarget);
+      await pickEnt(page, 'tw_aid_close_cover', covTarget);
+      await pickEnt(page, 'tw_aid_set_cover_position', covTarget);
       await page.waitForTimeout(300);
       await fbq(page, '.twdlg [data-act="tw-save"]').click();
       const covId = await until(() => page.evaluate(() => Object.keys(document.querySelector('home-assistant').hass.states).find((k) => /^cover\.studio_shade/.test(k)) || null), 20000);
@@ -991,7 +1008,7 @@ test('0.19.0 Template Studio: select, button, light brightness and cover positio
     await el(page, (b) => b._twOpen({ custom: true }));
     await fbq(page, '.twdlg [data-act="tw-ctype"][data-v="action"]').click();
     await fbq(page, '.twdlg input[name="tw_name"]').fill('Studio ping button');
-    await fbq(page, '.twdlg input[name="tw_aid_press"]').fill('input_boolean.filter_due');
+    await pickEnt(page, 'tw_aid_press', 'input_boolean.filter_due');
     await page.waitForTimeout(300);
     await fbq(page, '.twdlg [data-act="tw-save"]').click();
     const btnId = await until(() => page.evaluate(() => Object.keys(document.querySelector('home-assistant').hass.states).find((k) => /^button\.studio_ping_button/.test(k)) || null), 20000);
@@ -1001,7 +1018,7 @@ test('0.19.0 Template Studio: select, button, light brightness and cover positio
 
     // 5. Binary sensor with delay_on & delay_off saved through HA's template config flow and read back
     await el(page, (b) => b._twOpen({ goal: 'logic' }));
-    await fbq(page, '.twdlg input[name="tw_cid_0"]').fill('input_boolean.filter_due');
+    await pickEnt(page, 'tw_cid_0', 'input_boolean.filter_due');
     await fbq(page, '.twdlg input[name="tw_cst_0"]').fill('on');
     await fbq(page, '.twdlg input[name="tw_name"]').fill('Studio steady filter');
     await fbq(page, '.twdlg [data-key="tw-bs-timing"] > summary').click();

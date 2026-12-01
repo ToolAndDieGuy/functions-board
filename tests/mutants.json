@@ -3373,5 +3373,31 @@
   "suite": "board-regress",
   "only": "0.19.1 phone",
   "expect": "phone Template Studio: steps end strictly above the template preview box"
+ },
+ {
+  "name": "wizard: How long ignores entity current state and leaves 'on' (0.19.2)",
+  "file": "custom_components/functions_board/frontend/ui/wizard.js",
+  "find": "          if (tw.goal === 'since' && picked) s.state = this._twSinceDefault(picked);",
+  "replace": "          if (false && tw.goal === 'since' && picked) s.state = this._twSinceDefault(picked);",
+  "suite": "board-regress",
+  "only": "0.19.2 Studio polish",
+  "expect": "How long defaults to the picked entity's current state"
+ },
+ {
+  "name": "explain: expand('entity') still says 'all entities in' (0.19.2)",
+  "file": "custom_components/functions_board/frontend/lib/tpl/explain.js",
+  "find": "          if (oneId && /^[a-z_]+\\.[a-z0-9_]+$/.test(oneId) && !oneId.startsWith('group.')) {\n            return T('tpl_expand_one', { name: ent(oneId) });\n          }",
+  "replace": "          if (false && oneId) {\n            return T('tpl_expand_one', { name: ent(oneId) });\n          }",
+  "suite": "tpl",
+  "expect": "explainer describes expand on a single entity"
+ },
+ {
+  "name": "explain ui: prints raw TemplateState repr instead of friendly name and state (0.19.2)",
+  "file": "custom_components/functions_board/frontend/ui/explain.js",
+  "find": "      if (/<state\\s+[a-z_]+\\.[a-z0-9_]+=/.test(v.text)) {",
+  "replace": "      if (false && /<state\\s+[a-z_]+\\.[a-z0-9_]+=/.test(v.text)) {",
+  "suite": "board-regress",
+  "only": "0.19.2 Studio polish",
+  "expect": "Explain formats TemplateState values cleanly"
  }
 ]
