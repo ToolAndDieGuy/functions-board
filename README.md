@@ -140,8 +140,8 @@ administrators, because reading automation configs and changing labels needs adm
 
 Or step by step:
 
-1. Go to **Settings → Marketplace**, open **Add from link**, paste `https://github.com/ToolAndDieGuy/functions-board` and choose **Integration** as the type. Adding a link uses the Marketplace's GitHub connection; it asks you to connect if you haven't.
-2. Open **Functions Board**, select **Install**, then restart Home Assistant when it asks.
+1. Go to **Settings → Marketplace** and search for **Functions Board**.
+2. Open it, select **Install**, then restart Home Assistant when it asks.
 3. Select **Set up**, or go to **Settings → Devices & services → Add integration → Functions Board**.
 
 **Functions** now shows in the sidebar.
