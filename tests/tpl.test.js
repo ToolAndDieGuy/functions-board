@@ -501,4 +501,18 @@ const { tplCompile, tplCleanSpec, tplDecompile } = lib;
     && imgH.domain === 'image' && imgH.flow.url && imgH.flow.verify_ssl === false && imgH.missing.length === 0
     && evH.domain === 'event' && evH.flow.event_type && evH.flow.event_types && evH.flow.device_class === 'doorbell' && evH.missing.length === 0,
     { bsTiming, alarmH, vacH, vacBad, wxH, imgH, evH });
+
+  // 10. 0.19.2: expand() on a single non-group entity says "the entity ..." instead of "all entities in ..."
+  const mkExpand = (argNode, src) => ({
+    ok: true, source: src, spans: true, tags: [[0, src.length, 'out']],
+    tree: { t: 'Template', l: 1, s: [0, src.length], body: [{ t: 'Output', l: 1, s: [3, src.length - 3], nodes: [{ t: 'Call', l: 1, s: [3, src.length - 3], node: { t: 'Name', name: 'expand', ctx: 'load' }, args: [argNode], kwargs: [] }] }] },
+  });
+  const exOne = tplExplain(mkExpand({ t: 'Const', value: 'cover.garage_door' }, "{{ expand('cover.garage_door') }}"));
+  const exOneList = tplExplain(mkExpand({ t: 'List', items: [{ t: 'Const', value: 'cover.garage_door' }] }, "{{ expand(['cover.garage_door']) }}"));
+  const exGrp = tplExplain(mkExpand({ t: 'Const', value: 'group.doors' }, "{{ expand('group.doors') }}"));
+  check('0.19.2 explainer describes expand on a single entity as "the entity ..." and keeps "all entities in ..." for groups',
+    /the entity cover\.garage_door/.test(exOne.summary) && !/all entities in/.test(exOne.summary)
+    && /the entity cover\.garage_door/.test(exOneList.summary)
+    && /all entities in/.test(exGrp.summary),
+    { exOne: exOne.summary, exOneList: exOneList.summary, exGrp: exGrp.summary });
 }

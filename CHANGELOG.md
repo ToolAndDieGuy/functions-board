@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.19.2 (2026-12-01)
+
+- **Template Studio & Explain fixes:**
+  - **Home Assistant entity pickers:** replaced all 11 broken `<input list="tw_ids">` datalist fields across Template Studio (*Several things at once*, *Message*, *Exclude an entity*, *Remember*, trigger entities, dynamic time-window bounds, and helper control actions) with Home Assistant's built-in `ha-selector` (`{ entity: {} }`) picker (with plain-input fallback and subtree preservation across `morph` redraws).
+  - **How long (`since`) default state:** picking an entity (such as a cover) now defaults to the entity's current state (or its domain's primary state when unavailable) instead of always defaulting to `"on"`.
+  - **Explain readability:** `expand('cover.garage_door')` / `expand(['cover.garage_door'])` now reads as *"the entity …"* instead of *"all entities in …"* (while keeping *"all entities in …"* for groups), and step values containing `TemplateState(<state …>)` objects now display cleanly as *"Friendly Name (state)"* instead of raw Python repr strings.
+
 ## 0.19.1 (2026-12-01)
 
 - **Template Studio & Explain on mobile (`<= 860 px`):**

@@ -1,4 +1,4 @@
-export const VERSION = '0.19.1';
+export const VERSION = '0.19.2';
 export const REPO_URL = 'https://github.com/ToolAndDieGuy/functions-board';
 
 /* ---------- the board's words (4.9) ---------- */
@@ -1493,6 +1493,7 @@ export const STR = {
     tpl_expand_label: 'all entities with label {name}',
     tpl_expand_device: 'all entities of device {name}',
     tpl_expand_integration: 'all entities from integration {name}',
+    tpl_expand_one: 'the entity {name}',
     tpl_expand_of: 'all entities in {what}',
     tpl_as_datetime: 'the date/time of {what}',
     tpl_as_datetime_or: 'the date/time of {what} (or {d})',

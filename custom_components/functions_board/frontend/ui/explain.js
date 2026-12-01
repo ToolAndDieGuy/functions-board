@@ -135,7 +135,7 @@ export const explainPart = {
       return `<li class="txstep k-${s.kind}" data-key="${s.id}" style="--d:${s.depth}"${spanAttr}>${mark}<div class="txbody"><div class="txtext">${esc(s.text)}</div>${s.code && s.kind !== 'text' ? `<code class="txcode">${esc(s.code.length > 140 ? s.code.slice(0, 137) + '…' : s.code)}</code>` : ''}${val}</div>${hint}</li>`;
     },
 
-    // a value as Home Assistant gave it: text in quotes, the rest as it reads
+    // a value as Home Assistant gave it: text in quotes, state objects short, the rest as it reads
     _txValue(v) {
       const t = v.type;
       if (t === 'str') return '“' + v.text + '”';
@@ -143,6 +143,18 @@ export const explainPart = {
       if (t === 'NoneType') return T('tpl_none');
       if (t === 'not_reached') return T('tx_not_reached');
       if (/Undefined$/.test(t)) return T('tx_undefined');
+      if (/TemplateState/.test(t)) {
+        const eq = v.text.match(/^([a-z_]+\.[a-z0-9_]+)\s*=\s*(.+)$/);
+        if (eq) return `${this._nameOf(eq[1])} (${eq[2].trim()})`;
+      }
+      if (/<state\s+[a-z_]+\.[a-z0-9_]+=/.test(v.text)) {
+        const items = [...v.text.matchAll(/<state\s+([a-z_]+\.[a-z0-9_]+)=([^;>]+)/g)]
+          .map(([, id, st]) => `${this._nameOf(id)} (${st.trim()})`);
+        if (items.length) {
+          const cut = v.text.length >= 395 && !v.text.trim().endsWith(']');
+          return items.join(', ') + (cut ? ', …' : '');
+        }
+      }
       return v.text;
     },
     _txKind(t) {

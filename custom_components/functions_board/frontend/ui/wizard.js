@@ -296,6 +296,7 @@ export const wizardPart = {
       if (!tw.entryId) { tw.dc = ''; tw.unit = ''; tw.sc = ''; tw.kind = null; tw.acts = {}; tw.nmin = ''; tw.nmax = ''; tw.nstep = ''; }
       tw.spec = tplCleanSpec(base);
       if (id === 'above' && tw.spec.cmp) tw.spec.cmp = { op: 'gt', value: 0 };
+      if (id === 'since' && tw.spec.src && tw.spec.src.id) tw.spec.state = this._twSinceDefault(tw.spec.src.id);
       if (id === 'logic') { tw.crows = [{ kind: 'state', id: '', state: 'on', not: false }]; }
       if (id === 'message') { tw.mrows = [{ kind: 'text', text: '' }, { kind: 'value', id: '', attr: '' }]; }
       if (id === 'words') {
@@ -358,6 +359,7 @@ export const wizardPart = {
         b.setAttribute('aria-selected', on ? 'true' : 'false');
       });
       this._put(m.querySelector('.twout'), tw.mode === 'custom' ? this._twCustomOutline() : this._twOutline());
+      this._twMountSelectors();
       const [now, tpl] = this._twRight();
       this._put(m.querySelector('.twnowbox'), now);
       this._put(m.querySelector('.twtplbox'), tpl);
@@ -513,7 +515,7 @@ export const wizardPart = {
       const setAttrHtml = s.combine !== 'diff' && (memAttrs.length || s.attr)
         ? `<label class="twinl">${T('tw_set_attr')} <select name="tw_set_attr"><option value="">${T('tw_its_state')}</option>${memAttrs.map((k) => `<option value="${esc(k)}"${s.attr === k ? ' selected' : ''}>${esc(k)}</option>`).join('')}</select></label>` : '';
       const exChips = (s.exclude || []).map((id) => `<button class="chip on" data-act="tw-ex-del" data-v="${esc(id)}">${esc(this._nameOf(id))} ×</button>`).join('');
-      const exHtml = `<div class="twrow"><label class="twinl">${T('tw_exclude')} <input name="tw_ex_add" list="tw_ids" placeholder="${esc(T('tw_exclude_ph'))}" aria-label="${esc(T('tw_exclude'))}"></label></div>${exChips ? `<div class="twchips">${exChips}</div>` : ''}${this._twIdList()}`;
+      const exHtml = `<div class="twrow"><span class="twtag">${T('tw_exclude')}</span>${this._twEntBox('tw_ex_add', '', T('tw_exclude_ph'), T('tw_exclude'))}</div>${exChips ? `<div class="twchips">${exChips}</div>` : ''}`;
       const moreOpen = !!(s.attr || (s.exclude && s.exclude.length));
       const moreHtml = `<details class="twmore" data-key="tw-set-more"${moreOpen ? ' open' : ''}><summary>${T('tw_more_opts')}</summary><div class="twform">${setAttrHtml}${exHtml}</div></details>`;
       const count = tw.members ? `<div class="hint">${P('tw_members_n', tw.members.length)}${tw.members.length ? ': ' + esc(tw.members.slice(0, 8).map((id) => this._nameOf(id)).join(', ')) + (tw.members.length > 8 ? T('and_more', { n: tw.members.length - 8 }) : '') : ''}</div>` : '';
@@ -689,7 +691,7 @@ export const wizardPart = {
       const counterOpts = mode === 'counter' ? `<label class="twinl"><input type="checkbox" name="tw_rm_reset"${s.reset === 'midnight' ? ' checked' : ''}> ${T('tw_rm_reset_mid')}</label>` : '';
       const remBody = mode === 'remember'
         ? `<div class="twchoices" role="radiogroup" aria-label="${esc(T('tw_q_remember'))}">${[['time', T('tw_rem_time'), T('tw_rem_time_d')], ['value', T('tw_rem_value'), T('tw_rem_value_d')]].map(([v, l, d]) => `<button class="twchoice${keep === v ? ' on' : ''}" role="radio" aria-checked="${keep === v ? 'true' : 'false'}" data-act="tw-rem-keep" data-v="${v}"><b>${l}</b><small>${d}</small></button>`).join('')}</div>
-          ${keep === 'value' ? `<input name="tw_rem_of" list="tw_ids" value="${esc(s.of || '')}" placeholder="${esc(T('tw_entity_ph'))}" aria-label="${esc(T('tw_rem_value'))}">${this._twIdList()}` : this._twOffHtml(T('tw_off_happened'))}` : '';
+          ${keep === 'value' ? this._twEntBox('tw_rem_of', s.of || '', T('tw_entity_ph'), T('tw_rem_value')) : this._twOffHtml(T('tw_off_happened'))}` : '';
       const outKind = mode === 'remember' && keep === 'value' ? `<div class="twchips">${[['sensor', T('tw_rm_kind_sensor')], ['binary_sensor', T('tw_rm_kind_binary')]].map(([v, l]) => `<button class="chip${(s.outKind || 'sensor') === v ? ' on' : ''}" data-act="tw-rm-kind" data-v="${v}">${l}</button>`).join('')}</div>` : '';
       const extra = `<details class="twmore" data-key="tw-rem-more"${tw.trigs.length || tw.attrs.length ? ' open' : ''}><summary>${T('tw_more_opts')}</summary><div class="twform">${outKind}${mode === 'remember' ? this._twTrigsHtml() : ''}${this._twExtraAttrsHtml()}</div></details>`;
       return `${modeChips}${toChips}${fromFor}${counterOpts}${remBody}${extra}`;
@@ -700,15 +702,15 @@ export const wizardPart = {
       const rows = tw.trigs.map((tr, i) => {
         const k = tr.trigger || 'state';
         let f = '';
-        if (k === 'state') f = `<input name="tw_tr_ent_${i}" list="tw_ids" value="${esc(tr.entity_id || '')}" placeholder="${esc(T('tw_entity_ph'))}"><input name="tw_tr_to_${i}" value="${esc(tr.to || '')}" placeholder="to" class="twnum-in">`;
-        else if (k === 'numeric_state') f = `<input name="tw_tr_ent_${i}" list="tw_ids" value="${esc(tr.entity_id || '')}" placeholder="${esc(T('tw_entity_ph'))}"><input name="tw_tr_abv_${i}" type="number" step="any" value="${esc(tr.above ?? '')}" placeholder=">" class="twnum-in">`;
+        if (k === 'state') f = `${this._twEntBox(`tw_tr_ent_${i}`, tr.entity_id || '', T('tw_entity_ph'))}<input name="tw_tr_to_${i}" value="${esc(tr.to || '')}" placeholder="to" class="twnum-in">`;
+        else if (k === 'numeric_state') f = `${this._twEntBox(`tw_tr_ent_${i}`, tr.entity_id || '', T('tw_entity_ph'))}<input name="tw_tr_abv_${i}" type="number" step="any" value="${esc(tr.above ?? '')}" placeholder=">" class="twnum-in">`;
         else if (k === 'time') f = `<input name="tw_tr_at_${i}" value="${esc(tr.at || '00:00:00')}" placeholder="00:00:00" class="twoff-in">`;
         else if (k === 'time_pattern') f = `<input name="tw_tr_min_${i}" value="${esc(tr.minutes || '/5')}" placeholder="/5" class="twnum-in">`;
         else if (k === 'event') f = `<input name="tw_tr_ev_${i}" value="${esc(tr.event_type || '')}" placeholder="event_type">`;
         else if (k === 'webhook') f = `<input name="tw_tr_wh_${i}" value="${esc(tr.webhook_id || '')}" placeholder="webhook_id">`;
         return `<div class="twrow twpair" data-key="tr${i}"><select name="tw_tr_k_${i}">${kinds.map(([v, l]) => `<option value="${v}"${k === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>${f}<button class="chip" data-act="tw-trig-del" data-i="${i}" aria-label="${esc(T('tw_row_del'))}"><ha-icon icon="mdi:close"></ha-icon></button></div>`;
       }).join('');
-      return `<div class="twq">${T('tw_rm_extra_trigs')}</div>${rows}<div class="twrow"><button class="chip" data-act="tw-trig-add"><ha-icon icon="mdi:plus"></ha-icon>${T('tw_rm_add_trig')}</button></div>${this._twIdList()}`;
+      return `<div class="twq">${T('tw_rm_extra_trigs')}</div>${rows}<div class="twrow"><button class="chip" data-act="tw-trig-add"><ha-icon icon="mdi:plus"></ha-icon>${T('tw_rm_add_trig')}</button></div>`;
     },
     _twExtraAttrsHtml() {
       const tw = this._tsw;
@@ -737,8 +739,8 @@ export const wizardPart = {
       let ctrl = '';
       if (kind === 'fixed') ctrl = `<input type="time" name="${name}" value="${esc(val)}">`;
       else if (kind === 'sun') ctrl = `<select name="${name}_sun">${SUN_EVENTS.map((e) => `<option value="${e}"${val.event === e ? ' selected' : ''}>${esc(sunWords(e))}</option>`).join('')}</select>`;
-      else ctrl = `<input name="${name}_ent" list="tw_ids" value="${esc(val.id || '')}" placeholder="input_datetime.start">`;
-      return `<div class="twrow"><label class="twinl">${label} <select name="${name}_k"><option value="fixed"${kind === 'fixed' ? ' selected' : ''}>${T('tw_bound_fixed')}</option><option value="entity"${kind === 'entity' ? ' selected' : ''}>${T('tw_bound_ent')}</option><option value="sun"${kind === 'sun' ? ' selected' : ''}>${T('tw_bound_sun')}</option></select> ${ctrl}</label></div>`;
+      else ctrl = this._twEntBox(`${name}_ent`, val.id || '', 'input_datetime.start', label);
+      return `<div class="twrow"><span class="twtag">${label}</span><select name="${name}_k" aria-label="${esc(label)}"><option value="fixed"${kind === 'fixed' ? ' selected' : ''}>${T('tw_bound_fixed')}</option><option value="entity"${kind === 'entity' ? ' selected' : ''}>${T('tw_bound_ent')}</option><option value="sun"${kind === 'sun' ? ' selected' : ''}>${T('tw_bound_sun')}</option></select>${ctrl}</div>`;
     },
     _twWindowHtml() {
       const s = this._tsw.spec, days = new Set(s.days || WEEK), months = new Set(s.months || []);
@@ -749,12 +751,49 @@ export const wizardPart = {
       const monthChips = `<details class="twmore" data-key="tw-months"${months.size ? ' open' : ''}><summary>${T('tw_months')}</summary><div class="twchips">${MONTHS.map(([m, l]) => `<button class="chip${months.has(m) ? ' on' : ''}" aria-pressed="${months.has(m) ? 'true' : 'false'}" data-act="tw-month" data-v="${m}">${l}</button>`).join('')}</div></details>`;
       return `${this._twBoundHtml('tw_from', s.from, T('tw_from'))}${this._twBoundHtml('tw_to', s.to, T('tw_to'))}
         <div class="twrow"><button class="chip${s.weekend ? ' on' : ''}" aria-pressed="${s.weekend ? 'true' : 'false'}" data-act="tw-weekend">${T('tw_weekend_diff')}</button></div>
-        ${weHtml}${dayChips}${monthChips}${this._twIdList()}
+        ${weHtml}${dayChips}${monthChips}
         ${same ? `<div class="hint txbadv" role="alert">${T('tw_window_same')}</div>` : over ? `<div class="hint">${T('tw_overnight')}</div>` : ''}`;
     },
-    // entity ids to type from (the browser's own suggestions)
-    _twIdList() {
-      return `<datalist id="tw_ids">${Object.keys(this._hass.states).sort().map((id) => `<option value="${esc(id)}">`).join('')}</datalist>`;
+    // entity picker slot: mounts Home Assistant's built-in ha-selector ({ entity: {} }) when available, with a plain input fallback
+    _twEntBox(name, value, ph, aria) {
+      const label = ph || T('tw_entity_ph');
+      return `<span class="selbox twesel" data-key="es-${esc(name)}" data-tw-ent="${esc(name)}" data-val="${esc(value || '')}" data-ph="${esc(label)}"><input name="${esc(name)}" value="${esc(value || '')}" placeholder="${esc(label)}" aria-label="${esc(aria || label)}"></span>`;
+    },
+    _twMountSelectors() {
+      const tw = this._tsw, m = this._$.modal;
+      if (!tw || !m.querySelector('.twdlg')) return;
+      if (!m.querySelector('.twdlg .selbox.twesel[data-tw-ent]')) return;
+      const sync = () => {
+        if (this._tsw !== tw || !m.querySelector('.twdlg')) return;
+        m.querySelectorAll('.twdlg .selbox.twesel[data-tw-ent]').forEach((box) => {
+          const val = box.dataset.val || '', ph = box.dataset.ph || T('tw_entity_ph');
+          let sel = box.firstElementChild && box.firstElementChild.tagName === 'HA-SELECTOR' ? box.firstElementChild : null;
+          if (!sel) {
+            sel = document.createElement('ha-selector');
+            sel.hass = this._hass;
+            sel.selector = { entity: {} };
+            sel.label = ph;
+            sel.required = false;
+            if (val) sel.value = val;
+            sel.addEventListener('value-changed', (e) => {
+              e.stopPropagation();
+              const next = (e.detail && typeof e.detail.value === 'string') ? e.detail.value : '';
+              sel.value = next || undefined;
+              this._twChange({ name: box.dataset.twEnt, value: next });
+            });
+            box.innerHTML = '';
+            box.appendChild(sel);
+          } else {
+            sel.hass = this._hass;
+            const cur = sel.value || '';
+            if (cur !== val) sel.value = val || undefined;
+          }
+        });
+      };
+      if (customElements.get('ha-selector')) { sync(); return; }
+      if (tw._selLoading) return;
+      tw._selLoading = true;
+      this._ensureSelector().then((ok) => { tw._selLoading = false; if (ok) sync(); });
     },
     _twCondRowHtml(r, i, pfx = '') {
       const k = r.kind || 'state', key = pfx ? `${pfx}_${i}` : String(i);
@@ -766,13 +805,13 @@ export const wizardPart = {
       const kSel = `<select name="tw_ck_${key}">${kinds.map(([v, l]) => `<option value="${v}"${k === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
       let body = '';
       if (k === 'state') {
-        body = `<input name="tw_cid_${key}" list="tw_ids" value="${esc(r.id || '')}" placeholder="${esc(T('tw_entity_ph'))}" aria-label="${esc(T('tw_entity_ph'))}"><select name="tw_cnot_${key}"><option value=""${!r.not ? ' selected' : ''}>${T('tw_is')}</option><option value="1"${r.not ? ' selected' : ''}>${T('tw_is_not')}</option></select><input name="tw_cst_${key}" value="${esc(r.state || '')}" placeholder="on" aria-label="${esc(T('tw_w_state'))}" class="twnum-in">`;
+        body = `${this._twEntBox(`tw_cid_${key}`, r.id || '', T('tw_entity_ph'))}<select name="tw_cnot_${key}"><option value=""${!r.not ? ' selected' : ''}>${T('tw_is')}</option><option value="1"${r.not ? ' selected' : ''}>${T('tw_is_not')}</option></select><input name="tw_cst_${key}" value="${esc(r.state || '')}" placeholder="on" aria-label="${esc(T('tw_w_state'))}" class="twnum-in">`;
       } else if (k === 'num') {
-        body = `<input name="tw_cid_${key}" list="tw_ids" value="${esc(r.id || '')}" placeholder="${esc(T('tw_entity_ph'))}"><select name="tw_cop_${key}">${OP_LIST.map((o) => `<option value="${o}"${(r.op || 'gt') === o ? ' selected' : ''}>${opWords(o)}</option>`).join('')}</select><input name="tw_cval_${key}" type="number" step="any" value="${esc(String(r.value ?? ''))}" placeholder="0" class="twnum-in">`;
+        body = `${this._twEntBox(`tw_cid_${key}`, r.id || '', T('tw_entity_ph'))}<select name="tw_cop_${key}">${OP_LIST.map((o) => `<option value="${o}"${(r.op || 'gt') === o ? ' selected' : ''}>${opWords(o)}</option>`).join('')}</select><input name="tw_cval_${key}" type="number" step="any" value="${esc(String(r.value ?? ''))}" placeholder="0" class="twnum-in">`;
       } else if (k === 'attr') {
-        body = `<input name="tw_cid_${key}" list="tw_ids" value="${esc(r.id || '')}" placeholder="${esc(T('tw_entity_ph'))}"><input name="tw_cat_${key}" value="${esc(r.attr || '')}" placeholder="attr" class="twnum-in"><select name="tw_cnot_${key}"><option value=""${!r.not ? ' selected' : ''}>${T('tw_is')}</option><option value="1"${r.not ? ' selected' : ''}>${T('tw_is_not')}</option></select><input name="tw_cval_${key}" value="${esc(String(r.value ?? ''))}" placeholder="val" class="twnum-in">`;
+        body = `${this._twEntBox(`tw_cid_${key}`, r.id || '', T('tw_entity_ph'))}<input name="tw_cat_${key}" value="${esc(r.attr || '')}" placeholder="attr" class="twnum-in"><select name="tw_cnot_${key}"><option value=""${!r.not ? ' selected' : ''}>${T('tw_is')}</option><option value="1"${r.not ? ' selected' : ''}>${T('tw_is_not')}</option></select><input name="tw_cval_${key}" value="${esc(String(r.value ?? ''))}" placeholder="val" class="twnum-in">`;
       } else if (k === 'cmp2') {
-        body = `<input name="tw_ca_${key}" list="tw_ids" value="${esc(r.a || '')}" placeholder="${esc(T('tw_slot_a'))}"><select name="tw_cop_${key}">${OP_LIST.map((o) => `<option value="${o}"${(r.op || 'gt') === o ? ' selected' : ''}>${opWords(o)}</option>`).join('')}</select><input name="tw_cb_${key}" list="tw_ids" value="${esc(r.b || '')}" placeholder="${esc(T('tw_slot_b'))}">`;
+        body = `${this._twEntBox(`tw_ca_${key}`, r.a || '', T('tw_slot_a'))}<select name="tw_cop_${key}">${OP_LIST.map((o) => `<option value="${o}"${(r.op || 'gt') === o ? ' selected' : ''}>${opWords(o)}</option>`).join('')}</select>${this._twEntBox(`tw_cb_${key}`, r.b || '', T('tw_slot_b'))}`;
       } else if (k === 'window') {
         body = `<input type="time" name="tw_cf_${key}" value="${esc(r.from || '22:00')}"><span>${T('tw_to')}</span><input type="time" name="tw_ct_${key}" value="${esc(r.to || '06:00')}">`;
       }
@@ -783,14 +822,14 @@ export const wizardPart = {
       const tw = this._tsw, s = tw.spec;
       const rows = tw.crows.map((r, i) => this._twCondRowHtml(r, i)).join('');
       return `<div class="twchips">${['and', 'or'].map((o) => `<button class="chip${s.op === o ? ' on' : ''}" aria-pressed="${s.op === o ? 'true' : 'false'}" data-act="tw-op" data-v="${o}">${o === 'and' ? T('tw_op_and') : T('tw_op_or')}</button>`).join('')}</div>${rows}
-        <div class="twrow"><button class="chip" data-act="tw-crow-add"><ha-icon icon="mdi:plus"></ha-icon>${T('tw_row_add')}</button><button class="chip" data-act="tw-grp-add"><ha-icon icon="mdi:code-parentheses"></ha-icon>${T('tw_add_group')}</button></div>${this._twIdList()}`;
+        <div class="twrow"><button class="chip" data-act="tw-crow-add"><ha-icon icon="mdi:plus"></ha-icon>${T('tw_row_add')}</button><button class="chip" data-act="tw-grp-add"><ha-icon icon="mdi:code-parentheses"></ha-icon>${T('tw_add_group')}</button></div>`;
     },
     _twMessageHtml() {
       const tw = this._tsw;
       const rows = tw.mrows.map((p, i) => (p.kind === 'text'
         ? `<div class="twrow twpair" data-key="m${i}"><span class="twtag">${T('tw_m_text')}</span><input name="tw_mt_${i}" value="${esc(p.text)}" aria-label="${esc(T('tw_m_text'))}"><button class="chip" data-act="tw-mrow-del" data-i="${i}" aria-label="${esc(T('tw_row_del'))}"><ha-icon icon="mdi:close"></ha-icon></button></div>`
-        : `<div class="twrow twpair" data-key="m${i}"><span class="twtag">${T('tw_m_value')}</span><input name="tw_mid_${i}" list="tw_ids" value="${esc(p.id)}" placeholder="${esc(T('tw_entity_ph'))}" aria-label="${esc(T('tw_entity_ph'))}"><input name="tw_mat_${i}" value="${esc(p.attr || '')}" placeholder="${esc(T('tw_its_state'))}" aria-label="${esc(T('tw_read'))}" class="twnum-in"><button class="chip" data-act="tw-mrow-del" data-i="${i}" aria-label="${esc(T('tw_row_del'))}"><ha-icon icon="mdi:close"></ha-icon></button></div>`)).join('');
-      return `${rows}<div class="twrow"><button class="chip" data-act="tw-mrow-add" data-v="text"><ha-icon icon="mdi:format-text"></ha-icon>${T('tw_add_text')}</button><button class="chip" data-act="tw-mrow-add" data-v="value"><ha-icon icon="mdi:variable"></ha-icon>${T('tw_add_value')}</button></div>${this._twIdList()}`;
+        : `<div class="twrow twpair" data-key="m${i}"><span class="twtag">${T('tw_m_value')}</span>${this._twEntBox(`tw_mid_${i}`, p.id, T('tw_entity_ph'))}<input name="tw_mat_${i}" value="${esc(p.attr || '')}" placeholder="${esc(T('tw_its_state'))}" aria-label="${esc(T('tw_read'))}" class="twnum-in"><button class="chip" data-act="tw-mrow-del" data-i="${i}" aria-label="${esc(T('tw_row_del'))}"><ha-icon icon="mdi:close"></ha-icon></button></div>`)).join('');
+      return `${rows}<div class="twrow"><button class="chip" data-act="tw-mrow-add" data-v="text"><ha-icon icon="mdi:format-text"></ha-icon>${T('tw_add_text')}</button><button class="chip" data-act="tw-mrow-add" data-v="value"><ha-icon icon="mdi:variable"></ha-icon>${T('tw_add_value')}</button></div>`;
     },
     _twCombineHtml() {
       const s = this._tsw.spec;
@@ -904,7 +943,7 @@ export const wizardPart = {
       return `<div class="twform">${kindHtml}${otherHtml}${name}${this._twFnHtml()}
         ${type === 'number' && !TPL_OTHER_KINDS.includes(kind) ? `<label>${T('tw_unit')}<input name="tw_unit" value="${esc(tw.unit)}" placeholder="${esc(unit)}"></label>` : ''}
         ${showDc ? `<label>${T('tw_dc')}<select name="tw_devcls">${dcs.map((d) => `<option value="${d}"${tw.dc === d ? ' selected' : ''}>${d ? esc(pretty(d)) : T('tw_dc_none')}</option>`).join('')}</select></label>` : ''}
-        ${scSel}${num}${bsTiming}${extras}${acts ? `<div class="twq">${T('tw_q_acts')}</div>${acts}${this._twIdList()}` : ''}${yamlToggle}${yamlFields}
+        ${scSel}${num}${bsTiming}${extras}${acts ? `<div class="twq">${T('tw_q_acts')}</div>${acts}` : ''}${yamlToggle}${yamlFields}
       </div>`;
     },
     // which function the helper is added to: the open one at first, any other, or none
@@ -920,7 +959,7 @@ export const wizardPart = {
       if (a.raw) return `<div class="twrow twpair" data-key="act-${k}"><span class="twtag">${actWords(k)}</span><span class="muted">${T('tw_a_kept')}</span><button class="chip" data-act="tw-act-clear" data-v="${k}">${T('tw_change')}</button></div>`;
       const dom = (a.id || '').split('.')[0], svcs = dom ? Object.keys((this._hass.services || {})[dom] || {}).sort() : [];
       const opt = TPL_KINDS[kind].need !== undefined && TPL_KINDS[kind].acts.indexOf(k) >= TPL_KINDS[kind].need;
-      return `<div class="twrow twpair" data-key="act-${k}"><span class="twtag">${actWords(k)}${opt ? ` <small>${T('tw_optional')}</small>` : ''}</span><input name="tw_aid_${k}" list="tw_ids" value="${esc(a.id || '')}" placeholder="${esc(T('tw_entity_ph'))}" aria-label="${esc(actWords(k))}"><select name="tw_asvc_${k}" aria-label="${esc(T('tw_a_service'))}"><option value="">${T('tw_a_service')}</option>${svcs.map((x) => `<option value="${esc(x)}"${a.service === x ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></div>`;
+      return `<div class="twrow twpair" data-key="act-${k}"><span class="twtag">${actWords(k)}${opt ? ` <small>${T('tw_optional')}</small>` : ''}</span>${this._twEntBox(`tw_aid_${k}`, a.id || '', T('tw_entity_ph'), actWords(k))}<select name="tw_asvc_${k}" aria-label="${esc(T('tw_a_service'))}"><option value="">${T('tw_a_service')}</option>${svcs.map((x) => `<option value="${esc(x)}"${a.service === x ? ' selected' : ''}>${esc(x)}</option>`).join('')}</select></div>`;
     },
     // the helper's kind: the one chosen, if a template of this type (or an Other kind) can be it
     _twKind() {
@@ -1136,6 +1175,12 @@ export const wizardPart = {
         delete s.only;
       });
     },
+    _twSinceDefault(id) {
+      const st = id && this._hass.states[id];
+      const cur = st && !['unavailable', 'unknown', ''].includes(String(st.state)) ? String(st.state) : '';
+      const def = cur || (COMMON_STATES[(id || '').split('.')[0]] || [])[0] || '';
+      return def ? [def] : [];
+    },
     _twEnt(id, one) {
       const tw = this._tsw;
       if (tw.goal === 'words' && one && tw.spec.src.id !== id) {
@@ -1145,8 +1190,11 @@ export const wizardPart = {
         return;
       }
       this._twSet((s) => {
-        if (one) s.src = { by: 'entity', id: s.src.id === id ? '' : id };
-        else {
+        if (one) {
+          const picked = s.src.id === id ? '' : id;
+          s.src = { by: 'entity', id: picked };
+          if (tw.goal === 'since' && picked) s.state = this._twSinceDefault(picked);
+        } else {
           const ids = new Set(s.src.ids || []);
           if (ids.has(id)) ids.delete(id); else ids.add(id);
           s.src = { by: 'entities', ids: [...ids] };

@@ -750,6 +750,8 @@ button:focus-visible,.chip:focus-visible,.mi:focus-visible{outline:2px solid var
 .twdlg .twoff-in{width:110px;font-variant-numeric:tabular-nums}
 .twdlg .twiso{font-size:12px;word-break:break-all}
 .twdlg .twpair input:not(.twnum-in){flex:1;min-width:90px}
+.twdlg .twesel{flex:1 1 200px;min-width:180px;display:block}
+.twdlg .twesel input{width:100%;box-sizing:border-box}
 .twdlg .twprev{font-size:13px}
 .twdlg .twyamlsteps{margin:4px 0;padding-left:20px;font-size:13px}
 .twdlg .twtag{font-size:12px;color:var(--secondary-text-color);min-width:42px}

@@ -344,6 +344,12 @@ export function tplExplain(parsed, opts) {
             const inner = a[0].args && a[0].args[0];
             if (inner) return EXPAND_BY[a[0].node.name](inline(inner, cx));
           }
+          const oneId = a.length === 1
+            ? (s0 || (a[0] && a[0].t === 'List' && (a[0].items || []).length === 1 ? strArg(a[0].items[0]) : null))
+            : null;
+          if (oneId && /^[a-z_]+\.[a-z0-9_]+$/.test(oneId) && !oneId.startsWith('group.')) {
+            return T('tpl_expand_one', { name: ent(oneId) });
+          }
           if (a.length === 1) return T('tpl_expand_of', { what: inline(a[0], cx) });
           break;
         }

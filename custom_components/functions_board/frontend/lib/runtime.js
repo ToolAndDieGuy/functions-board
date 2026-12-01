@@ -319,6 +319,7 @@ export function morphChildren(old, nu, focused) {
         morphAttrs(o, n);
         // an <svg>'s content, and an element of another namespace, put whole
         if (o.namespaceURI !== n.namespaceURI || /\/svg$/.test(o.namespaceURI || '')) { if (o.innerHTML !== n.innerHTML) o.innerHTML = n.innerHTML; }
+        else if (o.classList.contains('selbox') && o.firstElementChild && o.firstElementChild.tagName === 'HA-SELECTOR') { /* keep mounted HA selector across redraws */ }
         else morphChildren(o, n, focused);
         morphField(o, focused);
       } else if (o.nodeValue !== n.nodeValue) o.nodeValue = n.nodeValue;
