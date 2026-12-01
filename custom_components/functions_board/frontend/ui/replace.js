@@ -398,6 +398,7 @@ export const replacePart = {
     async _repScan() {
       const r = this._rep;
       if (!r || !this._repReady()) return;
+      this._clock.cancel('rep-scan');
       const seq = ++r.seq;
       const live = () => this._rep === r && seq === r.seq;
       r.scanning = true;

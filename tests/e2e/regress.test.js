@@ -1065,13 +1065,14 @@ test('0.20.0 Replace entity / device: native ha-selector mounts, rewrites a real
   const garage = await openFn(page, /garage/i);
   const madeBool = await ws(page, { type: 'input_boolean/create', name: 'Replace Target Flag' });
   const newEnt = 'input_boolean.' + madeBool.id;
+  await until(() => page.evaluate((k) => !!document.querySelector('home-assistant').hass.states[k], newEnt), 6000);
   try {
     // Pick a UI automation in Garage and note an entity it references (input_boolean.auto_close)
     const auto = await el(page, (b) => [...b._model.nodes.keys()].find((k) => k.startsWith('automation.')));
     const before = (await ws(page, { type: 'automation/config', entity_id: auto })).config;
     const oldEnt = 'cover.garage_door';
 
-    await el(page, (b) => b._repOpen({ from: oldEnt, scope: 'fn' }));
+    await el(page, (b, o) => b._repOpen({ from: o, scope: 'fn' }), oldEnt);
     const mountedEnt = await until(() => el(page, (b) => {
       const s = b._$.modal.querySelector('.repdlg .repesel[data-rep-sel="rep_to_ent"] ha-selector');
       return s && s.selector && 'entity' in s.selector ? true : null;
