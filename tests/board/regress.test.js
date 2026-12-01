@@ -3552,14 +3552,37 @@ test('0.20.0 Replace entity: scope toggle, dry-run preview, YAML notice, Organis
     const s1 = b._$.modal.querySelector('.repdlg .repesel[data-rep-sel="rep_from_ent"] ha-selector');
     const s2 = b._$.modal.querySelector('.repdlg .repesel[data-rep-sel="rep_to_ent"] ha-selector');
     if (!s1 || !s2) return { ok: false };
+    const initFromInc = s1.selector && s1.selector.entity && s1.selector.entity.include_entities;
+    const initToInc = s2.selector && s2.selector.entity && s2.selector.entity.include_entities;
+    const chk = b._$.modal.querySelector('.repdlg label.chk');
+    const chkIn = chk && chk.querySelector('input');
+    const chkSp = chk && chk.querySelector('span');
+    const chkRow = chk && getComputedStyle(chk).flexDirection === 'row'
+      && chkIn && chkSp && chkIn.getBoundingClientRect().right <= chkSp.getBoundingClientRect().left + 2;
     s1.dispatchEvent(new CustomEvent('value-changed', { detail: { value: 'cover.garage_door' }, bubbles: true, composed: true }));
     s2.dispatchEvent(new CustomEvent('value-changed', { detail: { value: 'cover.garage_door_new' }, bubbles: true, composed: true }));
     b._repDraw();
     const s1After = b._$.modal.querySelector('.repdlg .repesel[data-rep-sel="rep_from_ent"] ha-selector');
-    return { ok: true, entitySel: !!(s1.selector && 'entity' in s1.selector), kept: s1 === s1After, from: b._rep.fromEnt, to: b._rep.toEnt };
+    return {
+      ok: true,
+      entitySel: !!(s1.selector && 'entity' in s1.selector),
+      fnDefault: Array.isArray(initFromInc) && initFromInc.includes('cover.garage_door') && !initToInc,
+      chkRow,
+      kept: s1 === s1After,
+      from: b._rep.fromEnt,
+      to: b._rep.toEnt,
+    };
   });
-  check('0.20.0 Replace dialog mounts ha-selector ({ entity: {} }) and preserves it across redraws',
-    selCheck.ok && selCheck.entitySel && selCheck.kept && selCheck.from === 'cover.garage_door' && selCheck.to === 'cover.garage_door_new', selCheck);
+  check('0.20.0 Replace dialog mounts ha-selector, defaults Old entity to function entities, aligns checkboxes inline, and preserves pickers across redraws',
+    selCheck.ok && selCheck.entitySel && selCheck.fnDefault && selCheck.chkRow && selCheck.kept && selCheck.from === 'cover.garage_door' && selCheck.to === 'cover.garage_door_new', selCheck);
+
+  // Toggle Old entity pool to All entities and verify include_entities clears on the live selector
+  await fbq(page, '.repdlg [data-act="rep-pool"][data-which="from"][data-v="all"]').click();
+  const afterAll = await el(page, (b) => {
+    const s1 = b._$.modal.querySelector('.repdlg .repesel[data-rep-sel="rep_from_ent"] ha-selector');
+    return s1 && s1.selector && s1.selector.entity ? !('include_entities' in s1.selector.entity) : false;
+  });
+  check('0.20.0 Toggling Old entity pool to All entities removes include_entities filter from ha-selector', afterAll === true, afterAll);
 
   // Scan in Current function scope: finds Garage items + YAML warning, excludes outside automation
   await fbq(page, '.repdlg [data-act="rep-scan"]').click();

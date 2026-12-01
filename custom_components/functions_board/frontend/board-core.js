@@ -2578,6 +2578,7 @@ export class FunctionsBoard extends HTMLElement {
           'rep-box': () => { if (this._sel) this._repOpen({ from: this._sel }); },
           'rep-mode': (el) => { this._repAct('mode', el); },
           'rep-scope': (el) => { this._repAct('scope', el); },
+          'rep-pool': (el) => { this._repAct('pool', el); },
           'rep-scan': () => { this._repScan(); },
           'rep-apply': () => { this._repApply(); },
           'prob-replace': (el) => { this._repOpen({ from: el.dataset.ref }); },

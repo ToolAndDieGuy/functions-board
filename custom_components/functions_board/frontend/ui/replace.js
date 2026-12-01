@@ -8,6 +8,21 @@ export const replacePart = {
        dry-run preview, YAML/Node-RED flagging, and single-click Undo. Owns _rep (PARTS).
        ====================================================================================================== */
 
+    _repFnEntities(fn) {
+      const lid = fn != null ? fn : (this._rep && this._rep.fn);
+      if (!lid) return [];
+      const set = new Set();
+      (this._ents || []).forEach((e) => {
+        if (EXACT_RE.test(e.entity_id) && (e.labels || []).includes(lid)) set.add(e.entity_id);
+      });
+      if (this._model && this._model.label === lid && this._model.nodes) {
+        this._model.nodes.forEach((_n, k) => {
+          if (EXACT_RE.test(k) && ((this._hass && this._hass.states[k]) || this._entMap.has(k))) set.add(k);
+        });
+      }
+      return [...set].sort();
+    },
+
     _repOpen(opt = {}) {
       this._closeMenu();
       const curFn = this._model && this._data && this._data.ui.current ? this._data.ui.current : '';
@@ -17,12 +32,15 @@ export const replacePart = {
       const fromEnt = !isDev ? rawFrom : '';
       const entExists = fromEnt && (!!(this._hass && this._hass.states[fromEnt]) || this._entMap.has(fromEnt));
       const devExists = fromDev && this._devMap.has(fromDev);
+      const fnEnts = curFn ? this._repFnEntities(curFn) : [];
       this._rep = {
         mode: isDev ? 'device' : 'entity',
         scope: opt.scope === 'home' || !curFn ? 'home' : 'fn',
         fn: curFn,
         fromEnt,
         toEnt: '',
+        fromPool: fnEnts.length && (!fromEnt || fnEnts.includes(fromEnt)) ? 'fn' : 'all',
+        toPool: 'all',
         manualFrom: !!(fromEnt && !entExists),
         fromDev,
         toDev: '',
@@ -110,15 +128,20 @@ export const replacePart = {
       if (!m.querySelector('.repdlg .selbox.repesel[data-rep-sel]')) return;
       const sync = () => {
         if (this._rep !== r || !m.querySelector('.repdlg')) return;
+        const fnEnts = r.fn ? this._repFnEntities(r.fn) : [];
         m.querySelectorAll('.repdlg .selbox.repesel[data-rep-sel]').forEach((box) => {
           const name = box.dataset.repSel, kind = box.dataset.kind, val = box.dataset.val || '', lbl = box.dataset.lbl || '';
+          const useFn = kind === 'entity' && fnEnts.length > 0 && ((name === 'rep_from_ent' && r.fromPool === 'fn') || (name === 'rep_to_ent' && r.toPool === 'fn'));
+          const selector = kind === 'device' ? { device: {} } : (useFn ? { entity: { include_entities: fnEnts } } : { entity: {} });
+          const sig = kind + ':' + (useFn ? fnEnts.join(',') : '*');
           let sel = box.firstElementChild && box.firstElementChild.tagName === 'HA-SELECTOR' ? box.firstElementChild : null;
           if (!sel || sel._repKind !== kind) {
             sel = document.createElement('ha-selector');
             sel._repKind = kind;
+            sel._repSig = sig;
             sel.hass = this._hass;
-            sel.selector = kind === 'device' ? { device: {} } : { entity: {} };
-            sel.label = lbl;
+            sel.selector = selector;
+            sel.setAttribute('aria-label', lbl);
             sel.required = false;
             if (val) sel.value = val;
             sel.addEventListener('value-changed', (e) => {
@@ -131,6 +154,7 @@ export const replacePart = {
             box.appendChild(sel);
           } else {
             sel.hass = this._hass;
+            if (sel._repSig !== sig) { sel._repSig = sig; sel.selector = selector; }
             if ((sel.value || '') !== val) sel.value = val || undefined;
           }
         });
@@ -206,6 +230,13 @@ export const replacePart = {
         const sc = el.dataset.v === 'home' ? 'home' : 'fn';
         if (sc === 'fn' && !r.fn) return;
         if (r.scope !== sc) { r.scope = sc; r.plan = null; r.skip.clear(); r.err = ''; this._repDraw(); if (this._repReady()) this._repScan(); }
+        return;
+      }
+      if (a === 'pool') {
+        const which = el.dataset.which === 'to' ? 'toPool' : 'fromPool';
+        const v = el.dataset.v === 'fn' ? 'fn' : 'all';
+        if (v === 'fn' && !this._repFnEntities(r.fn).length) return;
+        if (r[which] !== v) { r[which] = v; this._repDraw(); }
       }
     },
 
@@ -225,16 +256,21 @@ export const replacePart = {
 
       let pickHtml = '';
       if (r.mode === 'entity') {
+        const hasFnPool = r.fn && this._repFnEntities(r.fn).length > 0;
+        const poolHtml = (which, cur) => (hasFnPool ? `<span class="reppool" role="radiogroup" aria-label="${esc(T('rep_pool_a'))}">
+            <button class="chip sm${cur === 'fn' ? ' on' : ''}" role="radio" aria-checked="${cur === 'fn' ? 'true' : 'false'}" data-act="rep-pool" data-which="${which}" data-v="fn">${T('rep_pool_fn')}</button>
+            <button class="chip sm${cur === 'all' ? ' on' : ''}" role="radio" aria-checked="${cur === 'all' ? 'true' : 'false'}" data-act="rep-pool" data-which="${which}" data-v="all">${T('rep_pool_all')}</button>
+          </span>` : '');
         const fromBox = r.manualFrom
           ? `<input name="rep_from_ent" value="${esc(r.fromEnt)}" placeholder="sensor.old_entity" aria-label="${esc(T('rep_from_ent'))}" spellcheck="false">`
           : this._repSlot('rep_from_ent', 'entity', r.fromEnt, T('rep_from_ent'));
         const toBox = this._repSlot('rep_to_ent', 'entity', r.toEnt, T('rep_to_ent'));
         const diffDom = EXACT_RE.test(r.fromEnt) && EXACT_RE.test(r.toEnt) && r.fromEnt.split('.')[0] !== r.toEnt.split('.')[0];
         pickHtml = `<div class="repgrid">
-            <div class="repcol"><div class="replab">${T('rep_from_ent')}</div>${fromBox}
-              <label class="twinl repchk"><input type="checkbox" name="rep_manual_from"${r.manualFrom ? ' checked' : ''}> ${T('rep_manual_id')}</label>
+            <div class="repcol"><div class="repcolh"><span class="replab">${T('rep_from_ent')}</span>${r.manualFrom ? '' : poolHtml('from', r.fromPool)}</div>${fromBox}
+              <label class="chk repchk"><input type="checkbox" name="rep_manual_from"${r.manualFrom ? ' checked' : ''}><span>${T('rep_manual_id')}</span></label>
             </div>
-            <div class="repcol"><div class="replab">${T('rep_to_ent')}</div>${toBox}</div>
+            <div class="repcol"><div class="repcolh"><span class="replab">${T('rep_to_ent')}</span>${poolHtml('to', r.toPool)}</div>${toBox}</div>
           </div>
           ${diffDom ? `<div class="warnbox"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${T('rep_diff_dom', { from: esc(r.fromEnt.split('.')[0]), to: esc(r.toEnt.split('.')[0]) })}</span></div>` : ''}`;
       } else {
@@ -262,8 +298,8 @@ export const replacePart = {
       }
 
       const optsHtml = `<div class="repopts">
-        <label class="twinl"><input type="checkbox" name="rep_inc_labels"${r.includeLabels ? ' checked' : ''}> ${T('rep_opt_label')}</label>
-        <label class="twinl"><input type="checkbox" name="rep_unlabel_old"${r.unlabelOld ? ' checked' : ''}${r.includeLabels ? '' : ' disabled'}> ${T('rep_opt_unlabel')}</label>
+        <label class="chk"><input type="checkbox" name="rep_inc_labels"${r.includeLabels ? ' checked' : ''}><span>${T('rep_opt_label')}</span></label>
+        <label class="chk"><input type="checkbox" name="rep_unlabel_old"${r.unlabelOld ? ' checked' : ''}${r.includeLabels ? '' : ' disabled'}><span>${T('rep_opt_unlabel')}</span></label>
       </div>`;
 
       const prevHtml = this._repPlanHtml();
