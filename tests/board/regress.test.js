@@ -3251,7 +3251,10 @@ test('0.19.0 Template Studio: binary sensor debounce, Save-as-YAML toggle, YAML 
   await el(page, (b) => b._twOpen({ goal: 'yesno' }));
   await fbq(page, '.twdlg [data-act="tw-by"][data-by="domain"]').click();
   await fbq(page, '.twdlg select[name="tw_src_id"]').selectOption('light');
-  await el(page, (b) => { b._$.modal.querySelectorAll('details.twmore').forEach((d) => { d.open = true; }); });
+  await fbq(page, '.twdlg [data-key="tw-bs-timing"] > summary').click();
+  await el(page, (b) => b._twDraw());
+  const stayedOpen = await el(page, (b) => !!b._$.modal.querySelector('[data-key="tw-bs-timing"]').open);
+  check('0.19.0 Studio details panels stay open across live preview redraws', stayedOpen, stayedOpen);
   await fbq(page, '.twdlg input[name="tw_delay_on"]').fill('15');
   await fbq(page, '.twdlg input[name="tw_delay_off"]').fill('00:01:00');
   const beforeYaml = await el(page, (b) => ({ autoOffInputs: b._$.modal.querySelectorAll('input[name="tw_auto_off"]').length, flow: b._twHelper().flow }));
@@ -3270,7 +3273,7 @@ test('0.19.0 Template Studio: binary sensor debounce, Save-as-YAML toggle, YAML 
   await fbq(page, '.twdlg input[name="tw_use_yaml"]').uncheck();
 
   // 2. "Other entity types" menu exposes alarm, vacuum, weather, image, event with dedicated forms
-  await el(page, (b) => { b._$.modal.querySelectorAll('details.twmore').forEach((d) => { d.open = true; }); });
+  await fbq(page, '.twdlg [data-key="tw-other"] > summary').click();
   await fbq(page, '.twdlg [data-act="tw-kind"][data-v="weather"]').click();
   await fbq(page, '.twdlg input[name="tw_ex_temperature"]').fill("{{ states('sensor.t') | float(0) }}");
   await fbq(page, '.twdlg input[name="tw_ex_humidity"]').fill("{{ states('sensor.h') | float(0) }}");

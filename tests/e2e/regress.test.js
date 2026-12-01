@@ -1004,7 +1004,7 @@ test('0.19.0 Template Studio: select, button, light brightness and cover positio
     await fbq(page, '.twdlg input[name="tw_cid_0"]').fill('input_boolean.filter_due');
     await fbq(page, '.twdlg input[name="tw_cst_0"]').fill('on');
     await fbq(page, '.twdlg input[name="tw_name"]').fill('Studio steady filter');
-    await el(page, (b) => { b._$.modal.querySelectorAll('details.twmore').forEach((d) => { d.open = true; }); });
+    await fbq(page, '.twdlg [data-key="tw-bs-timing"] > summary').click();
     await fbq(page, '.twdlg input[name="tw_delay_on"]').fill('00:00:15');
     await fbq(page, '.twdlg input[name="tw_delay_off"]').fill('00:01:00');
     await page.waitForTimeout(300);
@@ -1018,7 +1018,7 @@ test('0.19.0 Template Studio: select, button, light brightness and cover positio
     // 6. "Other" entity type (event) saved through HA's template config flow and read back
     await el(page, (b) => b._twOpen({ custom: true }));
     await fbq(page, '.twdlg textarea[name="tw_cstate"]').fill("{{ 'single' if is_state('input_boolean.filter_due', 'on') else 'double' }}");
-    await el(page, (b) => { b._$.modal.querySelectorAll('details.twmore').forEach((d) => { d.open = true; }); });
+    await fbq(page, '.twdlg [data-key="tw-other"] > summary').click();
     await fbq(page, '.twdlg [data-act="tw-kind"][data-v="event"]').click();
     await fbq(page, '.twdlg input[name="tw_name"]').fill('Studio ring event');
     await fbq(page, '.twdlg input[name="tw_ex_event_types"]').fill("{{ ['single', 'double'] }}");

@@ -621,7 +621,7 @@
  {
   "name": "draw: an attribute no longer in the HTML stays",
   "file": "custom_components/functions_board/frontend/lib/runtime.js",
-  "find": "  for (const a of [...old.attributes]) if (!nu.hasAttribute(a.name)) old.removeAttribute(a.name);\n",
+  "find": "  for (const a of [...old.attributes]) if (!nu.hasAttribute(a.name) && !(old.tagName === 'DETAILS' && a.name === 'open')) old.removeAttribute(a.name);\n",
   "replace": "",
   "suite": "board-draw",
   "expect": "D1 morph makes what innerHTML would"
@@ -3355,5 +3355,14 @@
   "replace": "    if (aOffStr) yamlTiming.auto_off = aOffStr;",
   "suite": "tpl",
   "expect": "binary_sensor delay_on/delay_off/auto_off"
+ },
+ {
+  "name": "runtime: morphAttrs slams open <details> shut on redraw (0.19.0)",
+  "file": "custom_components/functions_board/frontend/lib/runtime.js",
+  "find": "  for (const a of [...old.attributes]) if (!nu.hasAttribute(a.name) && !(old.tagName === 'DETAILS' && a.name === 'open')) old.removeAttribute(a.name);",
+  "replace": "  for (const a of [...old.attributes]) if (!nu.hasAttribute(a.name)) old.removeAttribute(a.name);",
+  "suite": "board-regress",
+  "only": "YAML helper reopen",
+  "expect": "Studio details panels stay open across live preview redraws"
  }
 ]

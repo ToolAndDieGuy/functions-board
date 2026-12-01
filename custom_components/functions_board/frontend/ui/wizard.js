@@ -515,7 +515,7 @@ export const wizardPart = {
       const exChips = (s.exclude || []).map((id) => `<button class="chip on" data-act="tw-ex-del" data-v="${esc(id)}">${esc(this._nameOf(id))} ×</button>`).join('');
       const exHtml = `<div class="twrow"><label class="twinl">${T('tw_exclude')} <input name="tw_ex_add" list="tw_ids" placeholder="${esc(T('tw_exclude_ph'))}" aria-label="${esc(T('tw_exclude'))}"></label></div>${exChips ? `<div class="twchips">${exChips}</div>` : ''}${this._twIdList()}`;
       const moreOpen = !!(s.attr || (s.exclude && s.exclude.length));
-      const moreHtml = `<details class="twmore"${moreOpen ? ' open' : ''}><summary>${T('tw_more_opts')}</summary><div class="twform">${setAttrHtml}${exHtml}</div></details>`;
+      const moreHtml = `<details class="twmore" data-key="tw-set-more"${moreOpen ? ' open' : ''}><summary>${T('tw_more_opts')}</summary><div class="twform">${setAttrHtml}${exHtml}</div></details>`;
       const count = tw.members ? `<div class="hint">${P('tw_members_n', tw.members.length)}${tw.members.length ? ': ' + esc(tw.members.slice(0, 8).map((id) => this._nameOf(id)).join(', ')) + (tw.members.length > 8 ? T('and_more', { n: tw.members.length - 8 }) : '') : ''}</div>` : '';
       return `<div class="twchips">${kinds}</div>${pick}${narrow ? `<div class="twrow">${narrow}</div>` : ''}${moreHtml}${count}`;
     },
@@ -625,14 +625,14 @@ export const wizardPart = {
       const attrSel = keys.length || src.attr
         ? `<div class="twrow"><label class="twinl">${T('tw_read')} <select name="tw_attr"><option value="">${T('tw_its_state')}</option>${keys.map((k) => `<option value="${esc(k)}"${src.attr === k ? ' selected' : ''}>${esc(k)}${st && st.attributes[k] != null && typeof st.attributes[k] !== 'object' ? ' (' + esc(String(st.attributes[k]).slice(0, 24)) + ')' : ''}</option>`).join('')}</select></label></div>` : '';
       const hasMore = !!(src.path || src.json);
-      const more = `<details class="twmore"${hasMore ? ' open' : ''}><summary>${T('tw_more_opts')}</summary><div class="twform"><label>${T('tw_json_path')}<input name="tw_path" value="${esc(src.path || '')}" placeholder="forecast[0].temperature"></label><label class="twinl"><input type="checkbox" name="tw_json"${src.json ? ' checked' : ''}> ${T('tw_parse_json')}</label></div></details>`;
+      const more = `<details class="twmore" data-key="tw-attr-more"${hasMore ? ' open' : ''}><summary>${T('tw_more_opts')}</summary><div class="twform"><label>${T('tw_json_path')}<input name="tw_path" value="${esc(src.path || '')}" placeholder="forecast[0].temperature"></label><label class="twinl"><input type="checkbox" name="tw_json"${src.json ? ' checked' : ''}> ${T('tw_parse_json')}</label></div></details>`;
       return `${attrSel}${more}`;
     },
     _twSinceHtml() {
       const tw = this._tsw, s = tw.spec, cur = new Set(s.state || []);
       const id = s.src.id, st = id && this._hass.states[id];
       const states = [...new Set([...(COMMON_STATES[(id || '').split('.')[0]] || []), ...(st && !['unavailable', 'unknown'].includes(st.state) ? [st.state] : []), ...(s.state || [])])];
-      const cmp = s.out === 'count' ? `<details class="twmore"${s.cmp ? ' open' : ''}><summary>${T('tw_q_cmp')}</summary>${this._twCmpHtml(true)}</details>` : '';
+      const cmp = s.out === 'count' ? `<details class="twmore" data-key="tw-since-cmp"${s.cmp ? ' open' : ''}><summary>${T('tw_q_cmp')}</summary>${this._twCmpHtml(true)}</details>` : '';
       return `<div class="twchips"><button class="chip${cur.size ? '' : ' on'}" data-act="tw-since-any">${T('tw_any_state')}</button>${states.map((x) => `<button class="chip${cur.has(x) ? ' on' : ''}" aria-pressed="${cur.has(x) ? 'true' : 'false'}" data-act="tw-since-state" data-st="${esc(x)}">${esc(x)}</button>`).join('')}</div>
         ${this._twOutHtml()}${s.out === 'count' ? `<div class="hint">${T('tw_since_note')}</div>${this._twUnitHtml()}${cmp}` : this._twOffHtml(T('tw_off_changed'))}`;
     },
@@ -691,7 +691,7 @@ export const wizardPart = {
         ? `<div class="twchoices" role="radiogroup" aria-label="${esc(T('tw_q_remember'))}">${[['time', T('tw_rem_time'), T('tw_rem_time_d')], ['value', T('tw_rem_value'), T('tw_rem_value_d')]].map(([v, l, d]) => `<button class="twchoice${keep === v ? ' on' : ''}" role="radio" aria-checked="${keep === v ? 'true' : 'false'}" data-act="tw-rem-keep" data-v="${v}"><b>${l}</b><small>${d}</small></button>`).join('')}</div>
           ${keep === 'value' ? `<input name="tw_rem_of" list="tw_ids" value="${esc(s.of || '')}" placeholder="${esc(T('tw_entity_ph'))}" aria-label="${esc(T('tw_rem_value'))}">${this._twIdList()}` : this._twOffHtml(T('tw_off_happened'))}` : '';
       const outKind = mode === 'remember' && keep === 'value' ? `<div class="twchips">${[['sensor', T('tw_rm_kind_sensor')], ['binary_sensor', T('tw_rm_kind_binary')]].map(([v, l]) => `<button class="chip${(s.outKind || 'sensor') === v ? ' on' : ''}" data-act="tw-rm-kind" data-v="${v}">${l}</button>`).join('')}</div>` : '';
-      const extra = `<details class="twmore"${tw.trigs.length || tw.attrs.length ? ' open' : ''}><summary>${T('tw_more_opts')}</summary><div class="twform">${outKind}${mode === 'remember' ? this._twTrigsHtml() : ''}${this._twExtraAttrsHtml()}</div></details>`;
+      const extra = `<details class="twmore" data-key="tw-rem-more"${tw.trigs.length || tw.attrs.length ? ' open' : ''}><summary>${T('tw_more_opts')}</summary><div class="twform">${outKind}${mode === 'remember' ? this._twTrigsHtml() : ''}${this._twExtraAttrsHtml()}</div></details>`;
       return `${modeChips}${toChips}${fromFor}${counterOpts}${remBody}${extra}`;
     },
     _twTrigsHtml() {
@@ -722,7 +722,7 @@ export const wizardPart = {
     _twUntilHtml() {
       const s = this._tsw.spec;
       const dirs = s.out === 'count' ? `<div class="twchips">${['until', 'since'].map((d) => `<button class="chip${s.dir === d ? ' on' : ''}" aria-pressed="${s.dir === d ? 'true' : 'false'}" data-act="tw-dir" data-v="${d}">${d === 'until' ? T('tw_dir_until') : T('tw_dir_since')}</button>`).join('')}</div>${this._twUnitHtml()}` : '';
-      const cmp = s.out === 'count' ? `<details class="twmore"${s.cmp ? ' open' : ''}><summary>${T('tw_q_cmp')}</summary>${this._twCmpHtml(true)}</details>` : '';
+      const cmp = s.out === 'count' ? `<details class="twmore" data-key="tw-until-cmp"${s.cmp ? ' open' : ''}><summary>${T('tw_q_cmp')}</summary>${this._twCmpHtml(true)}</details>` : '';
       const timeOnly = `<label class="twinl"><input type="checkbox" name="tw_time_only"${s.timeOnly ? ' checked' : ''}> ${T('tw_time_only')}</label>`;
       return `${this._twOutHtml()}${dirs}${this._twOffHtml(T('tw_off_date'))}${timeOnly}${cmp}<div class="hint">${T('tw_until_note')}</div>`;
     },
@@ -746,7 +746,7 @@ export const wizardPart = {
       const over = typeof s.from === 'string' && typeof s.to === 'string' && s.from > s.to;
       const weHtml = s.weekend ? `<div class="twrow"><span class="twtag">${T('tw_weekend_lbl')}</span><label class="twinl">${T('tw_from')} <input type="time" name="tw_we_from" value="${esc(typeof s.weekend.from === 'string' ? s.weekend.from : '23:00')}"></label><label class="twinl">${T('tw_to')} <input type="time" name="tw_we_to" value="${esc(typeof s.weekend.to === 'string' ? s.weekend.to : '08:00')}"></label></div>` : '';
       const dayChips = s.weekend ? '' : `<div class="twchips">${WEEK.map((d) => `<button class="chip${days.has(d) ? ' on' : ''}" aria-pressed="${days.has(d) ? 'true' : 'false'}" data-act="tw-day" data-v="${d}">${dayWords(d)}</button>`).join('')}</div>`;
-      const monthChips = `<details class="twmore"${months.size ? ' open' : ''}><summary>${T('tw_months')}</summary><div class="twchips">${MONTHS.map(([m, l]) => `<button class="chip${months.has(m) ? ' on' : ''}" aria-pressed="${months.has(m) ? 'true' : 'false'}" data-act="tw-month" data-v="${m}">${l}</button>`).join('')}</div></details>`;
+      const monthChips = `<details class="twmore" data-key="tw-months"${months.size ? ' open' : ''}><summary>${T('tw_months')}</summary><div class="twchips">${MONTHS.map(([m, l]) => `<button class="chip${months.has(m) ? ' on' : ''}" aria-pressed="${months.has(m) ? 'true' : 'false'}" data-act="tw-month" data-v="${m}">${l}</button>`).join('')}</div></details>`;
       return `${this._twBoundHtml('tw_from', s.from, T('tw_from'))}${this._twBoundHtml('tw_to', s.to, T('tw_to'))}
         <div class="twrow"><button class="chip${s.weekend ? ' on' : ''}" aria-pressed="${s.weekend ? 'true' : 'false'}" data-act="tw-weekend">${T('tw_weekend_diff')}</button></div>
         ${weHtml}${dayChips}${monthChips}${this._twIdList()}
@@ -802,7 +802,7 @@ export const wizardPart = {
         mathHtml = `<div class="twrow"><span class="hint">${T('tw_slot_a')}: <b>${esc(this._nameOf(s.src.ids[0]))}</b> · ${T('tw_slot_b')}: <b>${esc(this._nameOf(s.src.ids[1]))}</b></span><button class="chip" data-act="tw-swap">${T('tw_swap_ab')}</button></div>
           <div class="twchips">${MATH_OPS.map((m) => `<button class="chip${op === m ? ' on' : ''}" aria-pressed="${op === m ? 'true' : 'false'}" data-act="tw-math" data-v="${m}">${mathWords(m)}</button>`).join('')}</div>`;
       }
-      const scaleHtml = `<details class="twmore"${s.scale ? ' open' : ''}><summary>${T('tw_q_scale')}</summary>${this._twScaleHtml()}</details>`;
+      const scaleHtml = `<details class="twmore" data-key="tw-scale"${s.scale ? ' open' : ''}><summary>${T('tw_q_scale')}</summary>${this._twScaleHtml()}</details>`;
       return `<div class="twchips">${list.map((c) => `<button class="chip${s.combine === c ? ' on' : ''}" aria-pressed="${s.combine === c ? 'true' : 'false'}" data-act="tw-combine" data-c="${c}">${combineWords(c)}</button>`).join('')}</div>${mathHtml}${scaleHtml}`;
     },
     _twCmpHtml(optional = false) {
@@ -883,7 +883,7 @@ export const wizardPart = {
       const kindHtml = !guidedTrig && kinds.length > 1
         ? `<div class="twchoices" role="radiogroup" aria-label="${esc(T('tw_q_kind'))}">${kinds.map((k) => `<button class="twchoice${kind === k ? ' on' : ''}" role="radio" aria-checked="${kind === k ? 'true' : 'false'}" data-act="tw-kind" data-v="${k}"><b>${kindWords(k)[0]}</b><small>${kindWords(k)[1]}</small></button>`).join('')}</div>` : '';
       const otherHtml = !guidedTrig
-        ? `<details class="twmore"${TPL_OTHER_KINDS.includes(kind) ? ' open' : ''}><summary>${T('tw_other_kinds_h')}</summary><div class="twchoices" role="radiogroup" aria-label="${esc(T('tw_other_kinds_h'))}">${TPL_OTHER_KINDS.map((k) => `<button class="twchoice${kind === k ? ' on' : ''}" role="radio" aria-checked="${kind === k ? 'true' : 'false'}" data-act="tw-kind" data-v="${k}"><b>${kindWords(k)[0]}</b><small>${kindWords(k)[1]}</small></button>`).join('')}</div></details>` : '';
+        ? `<details class="twmore" data-key="tw-other"${TPL_OTHER_KINDS.includes(kind) ? ' open' : ''}><summary>${T('tw_other_kinds_h')}</summary><div class="twchoices" role="radiogroup" aria-label="${esc(T('tw_other_kinds_h'))}">${TPL_OTHER_KINDS.map((k) => `<button class="twchoice${kind === k ? ' on' : ''}" role="radio" aria-checked="${kind === k ? 'true' : 'false'}" data-act="tw-kind" data-v="${k}"><b>${kindWords(k)[0]}</b><small>${kindWords(k)[1]}</small></button>`).join('')}</div></details>` : '';
       const K = TPL_KINDS[kind] || { acts: [] };
       const acts = !guidedTrig ? K.acts.map((k) => this._twActHtml(k, kind)).join('') : '';
       const extras = !guidedTrig ? (K.extras || []).map((ek) => this._twExtraFieldHtml(ek)).join('') : '';
@@ -893,13 +893,13 @@ export const wizardPart = {
       const scSel = type === 'number' && kind === 'sensor'
         ? `<label>${T('tw_sc_label')}<select name="tw_sc"><option value=""${!tw.sc ? ' selected' : ''}>${T('tw_sc_none_opt')}</option><option value="measurement"${tw.sc === 'measurement' ? ' selected' : ''}>${T('tw_measurement')}</option><option value="total"${tw.sc === 'total' ? ' selected' : ''}>${T('tw_sc_total')}</option><option value="total_increasing"${tw.sc === 'total_increasing' ? ' selected' : ''}>${T('tw_sc_total_inc')}</option></select></label>` : '';
       const bsTiming = kind === 'binary_sensor'
-        ? `<details class="twmore"${tw.delayOn || tw.delayOff || (made && made.yaml && tw.autoOff) ? ' open' : ''}><summary>${T('tw_bs_timing_h')}</summary><div class="twform"><label>${T('tw_delay_on')}<input name="tw_delay_on" value="${esc(tw.delayOn)}" placeholder="${esc(T('tw_delay_ph'))}" spellcheck="false"></label><label>${T('tw_delay_off')}<input name="tw_delay_off" value="${esc(tw.delayOff)}" placeholder="${esc(T('tw_delay_ph'))}" spellcheck="false"></label>${made && made.yaml ? `<label>${T('tw_auto_off')}<input name="tw_auto_off" value="${esc(tw.autoOff)}" placeholder="${esc(T('tw_delay_ph'))}" spellcheck="false"></label>` : ''}</div></details>` : '';
+        ? `<details class="twmore" data-key="tw-bs-timing"${tw.delayOn || tw.delayOff || (made && made.yaml && tw.autoOff) ? ' open' : ''}><summary>${T('tw_bs_timing_h')}</summary><div class="twform"><label>${T('tw_delay_on')}<input name="tw_delay_on" value="${esc(tw.delayOn)}" placeholder="${esc(T('tw_delay_ph'))}" spellcheck="false"></label><label>${T('tw_delay_off')}<input name="tw_delay_off" value="${esc(tw.delayOff)}" placeholder="${esc(T('tw_delay_ph'))}" spellcheck="false"></label>${made && made.yaml ? `<label>${T('tw_auto_off')}<input name="tw_auto_off" value="${esc(tw.autoOff)}" placeholder="${esc(T('tw_delay_ph'))}" spellcheck="false"></label>` : ''}</div></details>` : '';
       const yamlToggle = !(made && made.yaml) && !tw.entryId && !tw.yamlEdit
         ? `<label class="twinl"><input type="checkbox" name="tw_use_yaml"${tw.useYaml ? ' checked' : ''}> ${T('tw_use_yaml')}</label>` : '';
       const yamlFields = isYaml
         ? `${tw.mode === 'guided' ? `<label>${T('tw_custom_icon')}<input name="tw_icon" value="${esc(tw.icon)}" placeholder="mdi:home or {{ ... }}" spellcheck="false"></label>${!guidedTrig ? this._twExtraAttrsHtml() : ''}` : ''}
           ${tw.yamlEdit ? `<div class="hint">${T('tw_yaml_edit_note', { uid: esc(tw.uid) })}</div>` : `<div class="hint">${T('tw_yaml_only')}</div><ol class="twyamlsteps"><li>${T('tw_yaml_1')}</li><li>${T('tw_yaml_2')}</li><li>${T('tw_yaml_3')}</li></ol>`}`
-        : `${tw.mode === 'guided' ? `<details class="twmore"${tw.availOverride ? ' open' : ''}><summary>${T('tw_icon_avail_h')}</summary><div class="twform"><label>${T('tw_custom_avail')}<input name="tw_avail_ov" value="${esc(tw.availOverride)}" placeholder="{{ has_value('sensor.example') }}" spellcheck="false"></label><div class="hint">${T('tw_icon_yaml_note')}</div></div></details>` : ''}
+        : `${tw.mode === 'guided' ? `<details class="twmore" data-key="tw-avail"${tw.availOverride ? ' open' : ''}><summary>${T('tw_icon_avail_h')}</summary><div class="twform"><label>${T('tw_custom_avail')}<input name="tw_avail_ov" value="${esc(tw.availOverride)}" placeholder="{{ has_value('sensor.example') }}" spellcheck="false"></label><div class="hint">${T('tw_icon_yaml_note')}</div></div></details>` : ''}
           <div class="hint">${type === 'timestamp' ? T('tw_makes_time') : kind === 'binary_sensor' ? T('tw_makes_binary') : kind === 'sensor' ? T('tw_makes_sensor') : T('tw_makes_control')}</div>`;
       return `<div class="twform">${kindHtml}${otherHtml}${name}${this._twFnHtml()}
         ${type === 'number' && !TPL_OTHER_KINDS.includes(kind) ? `<label>${T('tw_unit')}<input name="tw_unit" value="${esc(tw.unit)}" placeholder="${esc(unit)}"></label>` : ''}
