@@ -142,6 +142,8 @@ export function tplHelper(made, o = {}) {
     if (extraFields.fan_speeds && !acts.set_fan_speed) missing.push('set_fan_speed');
   }
   const flow = Object.assign({ name }, K.form ? { [K.form]: made.state } : {}, fields, extraFields, acts);
+  const trigs = made.triggers && made.triggers.length ? made.triggers : (made.trigger ? [made.trigger] : null);
+  const hasTrigs = !!(made.yaml && trigs);
   const yamlTiming = {};
   if (kind === 'binary_sensor') {
     const dOnObj = tplDurObj(o.delayOn), dOffObj = tplDurObj(o.delayOff);
@@ -150,7 +152,7 @@ export function tplHelper(made, o = {}) {
     if (dOffObj) flow.delay_off = dOffObj;
     if (dOnStr) yamlTiming.delay_on = dOnStr;
     if (dOffStr) yamlTiming.delay_off = dOffStr;
-    if (aOffStr) yamlTiming.auto_off = aOffStr;
+    if (aOffStr && hasTrigs) yamlTiming.auto_off = aOffStr;
   }
   // YAML: Home Assistant's template: section, its keys (state, not value_template), a unique_id to find it by
   const attrsRaw = (Array.isArray(o.attrs) && o.attrs.length ? o.attrs : made.extraAttrs) || [];
@@ -168,8 +170,7 @@ export function tplHelper(made, o = {}) {
     Object.keys(attrs).length ? { attributes: attrs } : {},
     acts,
   );
-  const trigs = made.triggers && made.triggers.length ? made.triggers : (made.trigger ? [made.trigger] : null);
-  const block = made.yaml && trigs ? { triggers: trigs, [kind]: [one] } : { [kind]: [one] };
+  const block = hasTrigs ? { triggers: trigs, [kind]: [one] } : { [kind]: [one] };
   const text = 'template:\n' + yaml([block], 2) + '\n';
   return { domain: kind, kinds, flow, availability, yaml: text, missing };
 }

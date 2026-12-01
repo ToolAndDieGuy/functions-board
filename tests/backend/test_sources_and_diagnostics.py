@@ -184,17 +184,17 @@ async def test_template_sources_yaml_edit_metadata(hass: HomeAssistant, hass_ws_
                             "icon": "mdi:motion-sensor",
                             "delay_on": "00:00:15",
                             "delay_off": "00:02:00",
-                            "auto_off": "00:10:00",
                         }
                     ]
                 },
                 {
                     "triggers": [{"trigger": "state", "entity_id": "binary_sensor.motion_hall", "to": "on"}],
-                    "sensor": [
+                    "binary_sensor": [
                         {
-                            "name": "Motion Last Seen",
-                            "unique_id": "fb_motion_last_seen",
-                            "state": "{{ now().isoformat() }}",
+                            "name": "Motion Pulse",
+                            "unique_id": "fb_motion_pulse",
+                            "state": "{{ true }}",
+                            "auto_off": "00:10:00",
                         }
                     ],
                 },
@@ -208,7 +208,7 @@ async def test_template_sources_yaml_edit_metadata(hass: HomeAssistant, hass_ws_
     await ws.send_json_auto_id(
         {
             "type": "functions_board/sources",
-            "entity_ids": ["binary_sensor.steady_motion", "sensor.motion_last_seen"],
+            "entity_ids": ["binary_sensor.steady_motion", "binary_sensor.motion_pulse"],
             "include_templates": True,
         }
     )
@@ -218,9 +218,9 @@ async def test_template_sources_yaml_edit_metadata(hass: HomeAssistant, hass_ws_
     assert bs["icon"] == "mdi:motion-sensor"
     assert bs["delay_on"] == "00:00:15"
     assert bs["delay_off"] == "00:02:00"
-    assert bs["auto_off"] == "00:10:00"
     assert not bs.get("ui")
-    tr = res["sensor.motion_last_seen"]["templates"]
-    assert tr["unique_id"] == "fb_motion_last_seen"
+    tr = res["binary_sensor.motion_pulse"]["templates"]
+    assert tr["unique_id"] == "fb_motion_pulse"
+    assert tr["auto_off"] == "00:10:00"
     assert tr["triggered"] is True
     assert isinstance(tr.get("triggers"), list) and len(tr["triggers"]) == 1

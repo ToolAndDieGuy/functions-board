@@ -3256,13 +3256,16 @@ test('0.19.0 Template Studio: binary sensor debounce, Save-as-YAML toggle, YAML 
   await fbq(page, '.twdlg input[name="tw_delay_off"]').fill('00:01:00');
   const beforeYaml = await el(page, (b) => ({ autoOffInputs: b._$.modal.querySelectorAll('input[name="tw_auto_off"]').length, flow: b._twHelper().flow }));
   await fbq(page, '.twdlg input[name="tw_use_yaml"]').check();
-  await el(page, (b) => { b._$.modal.querySelectorAll('details.twmore').forEach((d) => { d.open = true; }); });
-  await fbq(page, '.twdlg input[name="tw_auto_off"]').fill('00:05:00');
   await fbq(page, '.twdlg input[name="tw_icon"]').fill('mdi:lightbulb-group');
-  const afterYaml = await el(page, (b) => ({ yaml: b._twYamlText(), saveText: b._$.modal.querySelector('[data-act="tw-save"]').textContent }));
-  check('0.19.0 binary_sensor delay_on/delay_off flow + Save-as-YAML unlocks auto_off and icon',
-    beforeYaml.autoOffInputs === 0 && beforeYaml.flow.delay_on && beforeYaml.flow.delay_on.seconds === 15 && beforeYaml.flow.delay_off.minutes === 1
-    && afterYaml.yaml.includes('delay_on: "00:00:15"') && afterYaml.yaml.includes('auto_off: "00:05:00"') && afterYaml.yaml.includes('icon: "mdi:lightbulb-group"')
+  const afterYaml = await el(page, (b) => ({
+    autoOffOnStateYaml: b._$.modal.querySelectorAll('input[name="tw_auto_off"]').length,
+    yaml: b._twYamlText(),
+    saveText: b._$.modal.querySelector('[data-act="tw-save"]').textContent,
+  }));
+  check('0.19.0 binary_sensor delay_on/delay_off flow + Save-as-YAML unlocks icon (and keeps auto_off trigger-only)',
+    beforeYaml.autoOffInputs === 0 && afterYaml.autoOffOnStateYaml === 0
+    && beforeYaml.flow.delay_on && beforeYaml.flow.delay_on.seconds === 15 && beforeYaml.flow.delay_off.minutes === 1
+    && afterYaml.yaml.includes('delay_on: "00:00:15"') && afterYaml.yaml.includes('icon: "mdi:lightbulb-group"')
     && /Reload/.test(afterYaml.saveText), { beforeYaml, afterYaml });
   await fbq(page, '.twdlg input[name="tw_use_yaml"]').uncheck();
 

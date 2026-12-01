@@ -3347,5 +3347,13 @@
   "suite": "board-regress",
   "only": "YAML helper reopen",
   "expect": "reopening a YAML helper preserves unique_id"
+ },
+ {
+  "name": "helper: binary_sensor emits auto_off on state-based template without triggers (0.19.0)",
+  "file": "custom_components/functions_board/frontend/lib/tpl/helper.js",
+  "find": "    if (aOffStr && hasTrigs) yamlTiming.auto_off = aOffStr;",
+  "replace": "    if (aOffStr) yamlTiming.auto_off = aOffStr;",
+  "suite": "tpl",
+  "expect": "binary_sensor delay_on/delay_off/auto_off"
  }
 ]

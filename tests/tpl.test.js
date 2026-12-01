@@ -463,6 +463,9 @@ const { tplCompile, tplCleanSpec, tplDecompile } = lib;
   const bsTiming = tplHelper({ state: "{{ is_state('binary_sensor.motion', 'on') }}", type: 'bool' }, {
     kind: 'binary_sensor', name: 'Steady Motion', delayOn: '15', delayOff: '00:02:00', autoOff: '00:10:00', uid: 'fb_steady',
   });
+  const bsTrigAutoOff = tplHelper({ state: '{{ true }}', type: 'bool', yaml: true, outKind: 'binary_sensor', triggers: [{ trigger: 'state', entity_id: 'binary_sensor.motion', to: 'on' }] }, {
+    kind: 'binary_sensor', name: 'Motion Pulse', autoOff: '00:10:00', uid: 'fb_pulse',
+  });
   const alarmH = tplHelper({ state: "{{ states('sensor.alarm_raw') }}", type: 'text' }, {
     kind: 'alarm_control_panel', name: 'House Alarm',
     extra: { code_format: 'number', code_arm_required: true },
@@ -489,7 +492,8 @@ const { tplCompile, tplCleanSpec, tplDecompile } = lib;
   check('0.19.0 binary_sensor delay_on/delay_off/auto_off and 5 Other entity kinds (alarm, vacuum, weather, image, event)',
     tplDurStr({ hours: 0, minutes: 1, seconds: 30 }) === '00:01:30' && tplDurObj('90').minutes === 1 && tplDurObj('90').seconds === 30
     && bsTiming.flow.delay_on?.seconds === 15 && bsTiming.flow.delay_off?.minutes === 2 && !('auto_off' in bsTiming.flow)
-    && bsTiming.yaml.includes('delay_on: "00:00:15"') && bsTiming.yaml.includes('delay_off: "00:02:00"') && bsTiming.yaml.includes('auto_off: "00:10:00"')
+    && bsTiming.yaml.includes('delay_on: "00:00:15"') && bsTiming.yaml.includes('delay_off: "00:02:00"') && !bsTiming.yaml.includes('auto_off:')
+    && bsTrigAutoOff.yaml.includes('auto_off: "00:10:00"') && bsTrigAutoOff.yaml.includes('triggers:')
     && TPL_OTHER_KINDS.length === 5 && tplKindsFor('bool').length === 6
     && alarmH.domain === 'alarm_control_panel' && alarmH.flow.value_template === "{{ states('sensor.alarm_raw') }}" && alarmH.yaml.includes('state: "{{ states') && alarmH.missing.length === 0
     && vacH.domain === 'vacuum' && Array.isArray(vacH.flow.fan_speeds) && vacH.flow.fan_speeds.length === 2 && vacH.missing.length === 0 && vacBad.missing.includes('set_fan_speed')
