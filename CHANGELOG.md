@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.19.1 (2026-12-01)
+
+- **Template Studio & Explain on mobile (`<= 860 px`):**
+  - Fixed the template preview pane (`"The template it writes"`) getting stuck behind the steps list on phones (for example in *Offset from sunrise or sunset*): mobile `.twgrid` now sizes all three stacked rows to `max-content` with `min-height: auto` on `.twout` / `.twtplbox` (and the same `max-content` + `min-height: auto` fix on Explain's `.txgrid`), gives sticky `.twnowbox` an opaque backdrop, and sets `box-sizing: border-box` on full-bleed mobile dialogs.
+
 ## 0.19.0 (2026-11-30)
 
 - **Template Studio — full template capabilities & Custom Jinja mode:**

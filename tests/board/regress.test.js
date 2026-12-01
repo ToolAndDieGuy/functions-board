@@ -3312,3 +3312,109 @@ test('0.19.0 Template Studio: binary sensor debounce, Save-as-YAML toggle, YAML 
   check('0.19.0 timing, YAML edit and Other types: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
+
+test('0.19.1 phone (412x860): Template Studio and Explain stack cleanly without steps overlapping the template preview', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  await page.setViewportSize({ width: 412, height: 860 });
+  await openFn(page, /garage/i);
+
+  // 1. Template Studio across all 14 guided goals + Custom Jinja on 412x860 phone
+  const goalIds = ['count', 'yesno', 'names', 'number', 'value', 'above', 'words', 'since', 'until', 'window', 'logic', 'message', 'sun', 'remember'];
+  const badGoals = [];
+  for (const g of goalIds) {
+    await el(page, (b, id) => b._twOpen({ goal: id }), g);
+    await fbq(page, '.twdlg .twgrid').waitFor({ timeout: 5000 });
+    const info = await el(page, (b) => {
+      const dlg = b._$.modal.querySelector('.twdlg');
+      const grid = dlg.querySelector('.twgrid');
+      const out = dlg.querySelector('.twout');
+      const tpl = dlg.querySelector('.twtplbox');
+      const last = out.lastElementChild;
+      const outR = out.getBoundingClientRect(), lastR = last ? last.getBoundingClientRect() : outR, tplR = tpl.getBoundingClientRect();
+      return {
+        outBottom: Math.round(outR.bottom),
+        lastStepBottom: Math.round(lastR.bottom),
+        tplTop: Math.round(tplR.top),
+        hasTpl: !!tpl.firstElementChild,
+        horizOverflow: Math.round(grid.scrollWidth - grid.clientWidth),
+        dlgW: Math.round(dlg.getBoundingClientRect().width),
+      };
+    });
+    if ((info.hasTpl && (info.lastStepBottom > info.tplTop + 1 || info.outBottom > info.tplTop + 1)) || info.horizOverflow > 2 || info.dlgW > 414) {
+      badGoals.push({ goal: g, info });
+    }
+    await el(page, (b) => b._closeModal());
+  }
+  // Custom Jinja mode with template filled
+  const C = require('../tpl/corpus.json');
+  await el(page, (b, tpl) => b._twOpen({ custom: true, customState: tpl }), C.count_on);
+  await fbq(page, '.twdlg .twtplbox .tspane').waitFor({ timeout: 5000 });
+  const custInfo = await el(page, (b) => {
+    const dlg = b._$.modal.querySelector('.twdlg');
+    const grid = dlg.querySelector('.twgrid');
+    const out = dlg.querySelector('.twout');
+    const tpl = dlg.querySelector('.twtplbox');
+    const last = out.lastElementChild;
+    const outR = out.getBoundingClientRect(), lastR = last.getBoundingClientRect(), tplR = tpl.getBoundingClientRect();
+    const before = grid.scrollTop;
+    grid.scrollTop = 400;
+    return {
+      outBottom: Math.round(outR.bottom),
+      lastStepBottom: Math.round(lastR.bottom),
+      tplTop: Math.round(tplR.top),
+      horizOverflow: Math.round(grid.scrollWidth - grid.clientWidth),
+      dlgW: Math.round(dlg.getBoundingClientRect().width),
+      moved: grid.scrollTop - before,
+    };
+  });
+  if (custInfo.lastStepBottom > custInfo.tplTop + 1 || custInfo.outBottom > custInfo.tplTop + 1 || custInfo.horizOverflow > 2 || custInfo.dlgW > 414 || custInfo.moved <= 0) {
+    badGoals.push({ goal: 'custom', info: custInfo });
+  }
+  await el(page, (b) => b._closeModal());
+  check('0.19.1 phone Template Studio: all 14 guided goals and Custom Jinja stack without overlap or horizontal overflow',
+    badGoals.length === 0, badGoals);
+
+  // Also explicitly verify scrolling on Offset from sunrise or sunset (matches mobile viewport report)
+  await el(page, (b) => b._twOpen({ goal: 'sun' }));
+  await fbq(page, '.twdlg .twtplbox .tspane').waitFor({ timeout: 5000 });
+  const tw = await el(page, (b) => {
+    const grid = b._$.modal.querySelector('.twgrid');
+    const now = b._$.modal.querySelector('.twnowbox');
+    const out = b._$.modal.querySelector('.twout');
+    const tpl = b._$.modal.querySelector('.twtplbox');
+    const lastStep = out.lastElementChild;
+    const outR = out.getBoundingClientRect(), lastR = lastStep.getBoundingClientRect(), tplR = tpl.getBoundingClientRect();
+    const before = grid.scrollTop;
+    grid.scrollTop = 400;
+    const moved = grid.scrollTop - before;
+    return {
+      outBottom: Math.round(outR.bottom),
+      lastStepBottom: Math.round(lastR.bottom),
+      tplTop: Math.round(tplR.top),
+      nowBg: getComputedStyle(now).backgroundColor,
+      overflows: grid.scrollHeight > grid.clientHeight,
+      moved,
+    };
+  });
+  check('0.19.1 phone Template Studio: steps end strictly above the template preview box (no overlap) and the dialog scrolls',
+    tw.lastStepBottom <= tw.tplTop + 1 && tw.outBottom <= tw.tplTop + 1 && tw.overflows && tw.moved > 0, tw);
+  await el(page, (b) => b._closeModal());
+
+  // 2. Explain a template on phone with a multi-step template
+  await el(page, (b) => b._txOpen({}));
+  await fbq(page, '.modal textarea[name="txtpl"]').fill(C.count_on);
+  await until(() => el(page, (b) => (b._tx && b._tx.ex && b._tx.ex.ok) || null), 8000);
+  const tx = await el(page, (b) => {
+    const grid = b._$.modal.querySelector('.txgrid');
+    const left = b._$.modal.querySelector('.txleft');
+    const right = b._$.modal.querySelector('.txright');
+    const lLast = left.lastElementChild;
+    const lR = left.getBoundingClientRect(), lLastR = lLast.getBoundingClientRect(), rR = right.getBoundingClientRect();
+    return { leftBottom: Math.round(lR.bottom), lLastBottom: Math.round(lLastR.bottom), rightTop: Math.round(rR.top), scrollH: grid.scrollHeight, clientH: grid.clientHeight };
+  });
+  check('0.19.1 phone Explain: editor pane ends strictly above the explanation pane (no overlap)',
+    tx.lLastBottom <= tx.rightTop + 1 && tx.leftBottom <= tx.rightTop + 1, tx);
+  await el(page, (b) => b._closeModal());
+  check('0.19.1 phone Studio and Explain: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
