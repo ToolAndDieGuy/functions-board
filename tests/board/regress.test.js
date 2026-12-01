@@ -3318,7 +3318,63 @@ test('0.19.1 phone (412x860): Template Studio and Explain stack cleanly without 
   await page.setViewportSize({ width: 412, height: 860 });
   await openFn(page, /garage/i);
 
-  // 1. Template Studio on Offset from sunrise or sunset (matches mobile viewport report)
+  // 1. Template Studio across all 14 guided goals + Custom Jinja on 412x860 phone
+  const goalIds = ['count', 'yesno', 'names', 'number', 'value', 'above', 'words', 'since', 'until', 'window', 'logic', 'message', 'sun', 'remember'];
+  const badGoals = [];
+  for (const g of goalIds) {
+    await el(page, (b, id) => b._twOpen({ goal: id }), g);
+    await fbq(page, '.twdlg .twgrid').waitFor({ timeout: 5000 });
+    const info = await el(page, (b) => {
+      const dlg = b._$.modal.querySelector('.twdlg');
+      const grid = dlg.querySelector('.twgrid');
+      const out = dlg.querySelector('.twout');
+      const tpl = dlg.querySelector('.twtplbox');
+      const last = out.lastElementChild;
+      const outR = out.getBoundingClientRect(), lastR = last ? last.getBoundingClientRect() : outR, tplR = tpl.getBoundingClientRect();
+      return {
+        outBottom: Math.round(outR.bottom),
+        lastStepBottom: Math.round(lastR.bottom),
+        tplTop: Math.round(tplR.top),
+        hasTpl: !!tpl.firstElementChild,
+        horizOverflow: Math.round(grid.scrollWidth - grid.clientWidth),
+        dlgW: Math.round(dlg.getBoundingClientRect().width),
+      };
+    });
+    if ((info.hasTpl && (info.lastStepBottom > info.tplTop + 1 || info.outBottom > info.tplTop + 1)) || info.horizOverflow > 2 || info.dlgW > 414) {
+      badGoals.push({ goal: g, info });
+    }
+    await el(page, (b) => b._closeModal());
+  }
+  // Custom Jinja mode with template filled
+  const C = require('../tpl/corpus.json');
+  await el(page, (b, tpl) => b._twOpen({ custom: true, customState: tpl }), C.count_on);
+  await fbq(page, '.twdlg .twtplbox .tspane').waitFor({ timeout: 5000 });
+  const custInfo = await el(page, (b) => {
+    const dlg = b._$.modal.querySelector('.twdlg');
+    const grid = dlg.querySelector('.twgrid');
+    const out = dlg.querySelector('.twout');
+    const tpl = dlg.querySelector('.twtplbox');
+    const last = out.lastElementChild;
+    const outR = out.getBoundingClientRect(), lastR = last.getBoundingClientRect(), tplR = tpl.getBoundingClientRect();
+    const before = grid.scrollTop;
+    grid.scrollTop = 400;
+    return {
+      outBottom: Math.round(outR.bottom),
+      lastStepBottom: Math.round(lastR.bottom),
+      tplTop: Math.round(tplR.top),
+      horizOverflow: Math.round(grid.scrollWidth - grid.clientWidth),
+      dlgW: Math.round(dlg.getBoundingClientRect().width),
+      moved: grid.scrollTop - before,
+    };
+  });
+  if (custInfo.lastStepBottom > custInfo.tplTop + 1 || custInfo.outBottom > custInfo.tplTop + 1 || custInfo.horizOverflow > 2 || custInfo.dlgW > 414 || custInfo.moved <= 0) {
+    badGoals.push({ goal: 'custom', info: custInfo });
+  }
+  await el(page, (b) => b._closeModal());
+  check('0.19.1 phone Template Studio: all 14 guided goals and Custom Jinja stack without overlap or horizontal overflow',
+    badGoals.length === 0, badGoals);
+
+  // Also explicitly verify scrolling on Offset from sunrise or sunset (matches mobile viewport report)
   await el(page, (b) => b._twOpen({ goal: 'sun' }));
   await fbq(page, '.twdlg .twtplbox .tspane').waitFor({ timeout: 5000 });
   const tw = await el(page, (b) => {
@@ -3345,7 +3401,6 @@ test('0.19.1 phone (412x860): Template Studio and Explain stack cleanly without 
   await el(page, (b) => b._closeModal());
 
   // 2. Explain a template on phone with a multi-step template
-  const C = require('../tpl/corpus.json');
   await el(page, (b) => b._txOpen({}));
   await fbq(page, '.modal textarea[name="txtpl"]').fill(C.count_on);
   await until(() => el(page, (b) => (b._tx && b._tx.ex && b._tx.ex.ok) || null), 8000);
