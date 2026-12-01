@@ -360,6 +360,7 @@ export const PARTS = {
   versions: { owns: ['_verPending', '_verUrlDone', '_verSnaps', '_verDelPlan', '_verCmp'], table: 'versions' },
   nodered: { owns: ['_nrCache', '_nrWait'] },
   diagnostics: { owns: [] },
+  replace: { owns: ['_rep'], table: 'replace' },
 };
 
 // the board's action tables (one per view) as one map from a data-act name to its handler; a name in two tables

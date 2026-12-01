@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.20.0 (2026-12-01)
+
+- **Replace Entity / Device tool:**
+  - **Entity mode & Device mode:** replace every occurrence of one entity ID with another using Home Assistant's built-in `ha-selector` (`{ entity: {} }`), with a *"Type a missing / deleted entity ID"* fallback for removed or renamed entities; or switch to **Device** mode (`{ device: {} }`) to swap a whole device's `device_id` references while auto-mapping its entities onto the replacement device's entities (by domain + `device_class`, sole domain match, or name/suffix similarity, with per-row manual dropdown overrides).
+  - **Current function vs. Whole home scope:** toggle whether to scan and update only the active function or every automation, script, template helper, layout, label, and saved check across Home Assistant.
+  - **Dry-run preview, atomic apply & Undo:** previews exact hit counts, sections (`triggers`, `conditions`, `actions`, templates), and per-item opt-out checkboxes before writing; updates UI automations, UI scripts, UI template helpers (via Home Assistant's options flow), function labels (with optional unlabel of the old ref), board layouts (node positions, builder specs, saved test tools, and stale problem dismissals), and saved Sandbox checks — all reversible in a single **Undo** step. YAML-only automations/scripts/template helpers and Node-RED flows are clearly flagged under *Manual edit needed*.
+  - **Broken-entity flagging & entry points:** available from sidebar **Tools → Replace entity / device**, any box's action bar (**Replace…**), the **Impact ("Where is this used?")** drawer, and directly on broken/missing/disabled/unavailable entities and devices in the **Problems** drawer (pre-filled with the broken reference).
+
 ## 0.19.2 (2026-12-01)
 
 - **Template Studio & Explain fixes:**

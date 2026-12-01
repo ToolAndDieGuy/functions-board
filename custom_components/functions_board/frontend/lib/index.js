@@ -9,6 +9,7 @@ export * from './ver_diff.js';
 export * from './snapshot_yaml.js';
 export * from './sandbox.js';
 export * from './clean.js';
+export * from './replace.js';
 export * from './tpl/catalog.js';
 export * from './tpl/words.js';
 export * from './tpl/explain.js';

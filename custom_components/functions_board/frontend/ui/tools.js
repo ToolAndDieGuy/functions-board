@@ -624,7 +624,7 @@ export const toolsPart = {
         ? `<div class="imp-sec"><h4>${T('imp_sec_nr')} (${nrHits.length})</h4>${nrHits.map((x) => `<div class="imp-row"><div class="imp-top"><span class="tag">${T('node_red')}</span><b>${esc(x.name)}</b>${x.tab ? `<small>${esc(x.tab)}</small>` : ''}</div><div class="imp-roles">${x.roles.map((r) => `<span class="imp-role">${esc(roleLbl(r))}</span>`).join('')}</div></div>`).join('')}</div>` : '';
 
       this._put(d, `<div class="dhead"><span class="dtitle">${title}</span><button data-act="close" title="${T('close')}"><ha-icon icon="mdi:close"></ha-icon></button></div>`
-        + `<div class="impact"><div class="imp-sum">${esc(sumText)}</div>${secFns}${secLogic}${secHelpers}${secGroups}${secNr}</div>`);
+        + `<div class="impact"><div class="imp-sum"><span>${esc(sumText)}</span><button class="chip" data-act="imp-replace" data-ref="${esc(key)}"><ha-icon icon="mdi:swap-horizontal-bold"></ha-icon>${T('rep_btn')}</button></div>${secFns}${secLogic}${secHelpers}${secGroups}${secNr}</div>`);
     },
     // what an automation reaches the item through: "the Garage area", "the Downstairs floor", "the Night label", "its device"
     _impactVia(ref) {

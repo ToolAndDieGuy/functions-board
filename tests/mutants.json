@@ -368,8 +368,8 @@
  {
   "name": "rules: a quick node suite left out of CI",
   "file": ".github/workflows/validate.yml",
-  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|tpl$|ver_diff|snapshot_yaml|clock|link|store'",
-  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|tpl$|ver_diff|snapshot_yaml|clock|link|store'",
+  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|tpl$|replace|ver_diff|snapshot_yaml|clock|link|store'",
+  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|tpl$|replace|ver_diff|snapshot_yaml|clock|link|store'",
   "suite": "static",
   "expect": "every quick node suite runs in CI"
  },
@@ -637,8 +637,8 @@
  {
   "name": "parts: one part reads another's state",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "    _closeModal() { this._twClosed(); this._txClosed(); this._$.modal.hidden = true;",
-  "replace": "    _closeModal() { this._twClosed(); this._txClosed(); if (this._mgr) this._mgr.closed = true; this._$.modal.hidden = true;",
+  "find": "    _closeModal() { this._twClosed(); this._txClosed(); this._repClosed(); this._$.modal.hidden = true;",
+  "replace": "    _closeModal() { this._twClosed(); this._txClosed(); this._repClosed(); if (this._mgr) this._mgr.closed = true; this._$.modal.hidden = true;",
   "suite": "static",
   "expect": "a part's own state is used only by its own methods"
  },
@@ -3399,5 +3399,39 @@
   "suite": "board-regress",
   "only": "0.19.2 Studio polish",
   "expect": "Explain formats TemplateState values cleanly"
+ },
+ {
+  "name": "replace: entity regex drops trailing boundary and corrupts sensor.temp_2 (0.20.0)",
+  "file": "custom_components/functions_board/frontend/lib/replace.js",
+  "find": "  const re = new RegExp(`(^|[^a-z0-9_.]|\\\\bstates\\\\.)(${keys.map(escRe).join('|')})(?![a-z0-9_])`, 'g');",
+  "replace": "  const re = new RegExp(`(^|[^a-z0-9_.]|\\\\bstates\\\\.)(${keys.map(escRe).join('|')})`, 'g');",
+  "suite": "replace",
+  "expect": "prefix/suffix neighbours are not corrupted"
+ },
+ {
+  "name": "replace: suggestDeviceMapping skips domain + device_class matching (0.20.0)",
+  "file": "custom_components/functions_board/frontend/lib/replace.js",
+  "find": "    const sameNew = news.filter((x) => !used.has(x.entity_id) && x.domain === o.domain && x.dc === o.dc);\n    if (sameOld.length === 1 && sameNew.length === 1) {",
+  "replace": "    const sameNew = news.filter((x) => !used.has(x.entity_id) && x.domain === o.domain && x.dc === o.dc);\n    if (false && sameOld.length === 1 && sameNew.length === 1) {",
+  "suite": "replace",
+  "expect": "pass 1 matches unique domain + device_class"
+ },
+ {
+  "name": "problems: broken entity no longer offers Replace… button (0.20.0)",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "        + (!this._ver && canReplace(p) ? `<button data-act=\"prob-replace\"",
+  "replace": "        + (false && !this._ver && canReplace(p) ? `<button data-act=\"prob-replace\"",
+  "suite": "board-regress",
+  "only": "0.20.0 Replace device",
+  "expect": "Problems drawer shows Replace… on missing entity"
+ },
+ {
+  "name": "replace ui: Current function scope ignores function filter and scans whole home (0.20.0)",
+  "file": "custom_components/functions_board/frontend/ui/replace.js",
+  "find": "        const logicIds = r.scope === 'fn' && r.fn",
+  "replace": "        const logicIds = false && r.scope === 'fn' && r.fn",
+  "suite": "board-regress",
+  "only": "0.20.0 Replace entity",
+  "expect": "Current function scope finds UI automations"
  }
 ]

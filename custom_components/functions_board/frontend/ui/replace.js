@@ -1,0 +1,580 @@
+import { EXACT_RE, P, T, esc, replaceInConfig, replaceInLayout, replaceInChecks, suggestDeviceMapping } from '../lib/index.js';
+
+export const replacePart = {
+    /* ======================================================================================================
+       part: replace: Replace Entity / Device tool (0.20.0): swaps every occurrence of an entity ID (or a
+       whole device's device_id and mapped entities) across UI automations, scripts, UI template helpers,
+       function labels, board layouts, and saved checks, with Current-function vs Whole-home scope, live
+       dry-run preview, YAML/Node-RED flagging, and single-click Undo. Owns _rep (PARTS).
+       ====================================================================================================== */
+
+    _repOpen(opt = {}) {
+      this._closeMenu();
+      const curFn = this._model && this._data && this._data.ui.current ? this._data.ui.current : '';
+      const rawFrom = String(opt.from || '').trim();
+      const isDev = opt.mode === 'device' || rawFrom.startsWith('device:');
+      const fromDev = isDev ? (rawFrom.startsWith('device:') ? rawFrom.slice(7) : rawFrom) : '';
+      const fromEnt = !isDev ? rawFrom : '';
+      const entExists = fromEnt && (!!(this._hass && this._hass.states[fromEnt]) || this._entMap.has(fromEnt));
+      const devExists = fromDev && this._devMap.has(fromDev);
+      this._rep = {
+        mode: isDev ? 'device' : 'entity',
+        scope: opt.scope === 'home' || !curFn ? 'home' : 'fn',
+        fn: curFn,
+        fromEnt,
+        toEnt: '',
+        manualFrom: !!(fromEnt && !entExists),
+        fromDev,
+        toDev: '',
+        missingDev: !!(fromDev && !devExists),
+        devRows: [],
+        includeLabels: true,
+        unlabelOld: false,
+        plan: null,
+        skip: new Set(),
+        scanning: false,
+        busy: false,
+        err: '',
+        seq: 0,
+        _selLoading: false,
+      };
+      this._repShow();
+    },
+
+    _repClosed() {
+      this._rep = null;
+      this._clock.cancel('rep-scan');
+    },
+
+    _repMaps() {
+      const r = this._rep;
+      if (!r) return { entityMap: {}, deviceMap: {} };
+      if (r.mode === 'entity') {
+        const a = r.fromEnt.trim(), b = r.toEnt.trim();
+        const entityMap = EXACT_RE.test(a) && EXACT_RE.test(b) && a !== b ? { [a]: b } : {};
+        return { entityMap, deviceMap: {} };
+      }
+      const a = r.fromDev.trim(), b = r.toDev.trim();
+      const deviceMap = a && b && a !== b ? { [a]: b } : {};
+      const entityMap = {};
+      (r.devRows || []).forEach((row) => {
+        if (row.oldId && row.newId && row.oldId !== row.newId) entityMap[row.oldId] = row.newId;
+      });
+      return { entityMap, deviceMap };
+    },
+
+    _repReady() {
+      const { entityMap, deviceMap } = this._repMaps();
+      return Object.keys(entityMap).length > 0 || Object.keys(deviceMap).length > 0;
+    },
+
+    _repSyncDevRows() {
+      const r = this._rep;
+      if (!r || r.mode !== 'device') return;
+      if (!r.fromDev || !r.toDev || r.fromDev === r.toDev) { r.devRows = []; return; }
+      const oldEnts = this._ents.filter((e) => e.device_id === r.fromDev);
+      const newEnts = this._ents.filter((e) => e.device_id === r.toDev);
+      r.devRows = suggestDeviceMapping(oldEnts, newEnts);
+    },
+
+    _repShow() {
+      const r = this._rep, m = this._$.modal;
+      if (!r) return;
+      m.hidden = false;
+      m.innerHTML = `<div class="dlg repdlg" role="dialog" aria-modal="true" aria-label="${esc(T('rep_h'))}">
+        <div class="rephead"><ha-icon icon="mdi:swap-horizontal-bold"></ha-icon><div class="repheadm"><h3>${T('rep_h')}</h3><div class="hint">${T('rep_lead')}</div></div>
+          <div class="reptabs" role="tablist">
+            <button role="tab" class="chip${r.mode === 'entity' ? ' on' : ''}" aria-selected="${r.mode === 'entity' ? 'true' : 'false'}" data-act="rep-mode" data-v="entity">${T('rep_mode_entity')}</button>
+            <button role="tab" class="chip${r.mode === 'device' ? ' on' : ''}" aria-selected="${r.mode === 'device' ? 'true' : 'false'}" data-act="rep-mode" data-v="device">${T('rep_mode_device')}</button>
+          </div>
+        </div>
+        <div class="repbody"></div>
+        <div class="aval" role="alert"></div>
+        <div class="btns repfoot">
+          <button data-act="rep-scan" title="${esc(T('rep_scan_t'))}"><ha-icon icon="mdi:magnify"></ha-icon>${T('rep_scan')}</button>
+          <span class="tsgrow"></span>
+          <button data-act="modal-cancel">${T('close')}</button>
+          <button class="primary" data-act="rep-apply"${this._full() ? '' : ` disabled title="${esc(T('full_manager_only_switch_it'))}"`}>${T('rep_apply')}</button>
+        </div>
+      </div>`;
+      this._repDraw();
+    },
+
+    _repSlot(name, kind, val, label) {
+      return `<div class="selbox repesel" data-key="rs-${esc(name)}" data-rep-sel="${esc(name)}" data-kind="${esc(kind)}" data-val="${esc(val || '')}" data-lbl="${esc(label)}"><input name="${esc(name)}" value="${esc(val || '')}" placeholder="${esc(label)}" aria-label="${esc(label)}"></div>`;
+    },
+
+    _repMountSelectors() {
+      const r = this._rep, m = this._$.modal;
+      if (!r || !m.querySelector('.repdlg')) return;
+      if (!m.querySelector('.repdlg .selbox.repesel[data-rep-sel]')) return;
+      const sync = () => {
+        if (this._rep !== r || !m.querySelector('.repdlg')) return;
+        m.querySelectorAll('.repdlg .selbox.repesel[data-rep-sel]').forEach((box) => {
+          const name = box.dataset.repSel, kind = box.dataset.kind, val = box.dataset.val || '', lbl = box.dataset.lbl || '';
+          let sel = box.firstElementChild && box.firstElementChild.tagName === 'HA-SELECTOR' ? box.firstElementChild : null;
+          if (!sel || sel._repKind !== kind) {
+            sel = document.createElement('ha-selector');
+            sel._repKind = kind;
+            sel.hass = this._hass;
+            sel.selector = kind === 'device' ? { device: {} } : { entity: {} };
+            sel.label = lbl;
+            sel.required = false;
+            if (val) sel.value = val;
+            sel.addEventListener('value-changed', (e) => {
+              e.stopPropagation();
+              const next = (e.detail && typeof e.detail.value === 'string') ? e.detail.value : '';
+              sel.value = next || undefined;
+              this._repPick(name, next);
+            });
+            box.innerHTML = '';
+            box.appendChild(sel);
+          } else {
+            sel.hass = this._hass;
+            if ((sel.value || '') !== val) sel.value = val || undefined;
+          }
+        });
+      };
+      if (customElements.get('ha-selector')) { sync(); return; }
+      if (r._selLoading) return;
+      r._selLoading = true;
+      this._ensureSelector().then((ok) => { r._selLoading = false; if (ok) sync(); });
+    },
+
+    _repPick(name, val) {
+      const r = this._rep;
+      if (!r) return;
+      const v = String(val || '').trim();
+      if (name === 'rep_from_ent') r.fromEnt = v;
+      else if (name === 'rep_to_ent') r.toEnt = v;
+      else if (name === 'rep_from_dev') { r.fromDev = v; r.missingDev = !!(v && !this._devMap.has(v)); this._repSyncDevRows(); }
+      else if (name === 'rep_to_dev') { r.toDev = v; this._repSyncDevRows(); }
+      else return;
+      r.plan = null;
+      r.skip.clear();
+      r.err = '';
+      this._repDraw();
+      if (this._repReady()) this._clock.after('rep-scan', 250, () => this._repScan());
+    },
+
+    _repInput(t) {
+      const r = this._rep;
+      if (!r || !t || !t.name || !t.name.startsWith('rep_')) return false;
+      if (['rep_from_ent', 'rep_to_ent', 'rep_from_dev', 'rep_to_dev'].includes(t.name)) {
+        this._repPick(t.name, t.value);
+        return true;
+      }
+      return false;
+    },
+
+    _repChange(t) {
+      const r = this._rep;
+      if (!r || !t || !t.name || !t.name.startsWith('rep_')) return false;
+      if (t.name === 'rep_inc_labels') { r.includeLabels = t.checked; this._repDraw(); return true; }
+      if (t.name === 'rep_unlabel_old') { r.unlabelOld = t.checked; this._repDraw(); return true; }
+      if (t.name === 'rep_manual_from') { r.manualFrom = t.checked; this._repDraw(); return true; }
+      if (/^rep_map_\d+$/.test(t.name)) {
+        const idx = +t.name.slice(8);
+        if (r.devRows[idx]) {
+          r.devRows[idx].newId = t.value;
+          r.devRows[idx].auto = false;
+          r.plan = null;
+          r.skip.clear();
+          this._repDraw();
+          if (this._repReady()) this._clock.after('rep-scan', 200, () => this._repScan());
+        }
+        return true;
+      }
+      if (t.name === 'rep_item_chk') {
+        const key = t.value;
+        if (t.checked) r.skip.delete(key); else r.skip.add(key);
+        this._repDraw();
+        return true;
+      }
+      return this._repInput(t);
+    },
+
+    _repAct(a, el) {
+      const r = this._rep;
+      if (!r) return;
+      if (a === 'mode') {
+        const m = el.dataset.v === 'device' ? 'device' : 'entity';
+        if (r.mode !== m) { r.mode = m; r.plan = null; r.skip.clear(); r.err = ''; this._repSyncDevRows(); this._repDraw(); }
+        return;
+      }
+      if (a === 'scope') {
+        const sc = el.dataset.v === 'home' ? 'home' : 'fn';
+        if (sc === 'fn' && !r.fn) return;
+        if (r.scope !== sc) { r.scope = sc; r.plan = null; r.skip.clear(); r.err = ''; this._repDraw(); if (this._repReady()) this._repScan(); }
+      }
+    },
+
+    _repDraw() {
+      const r = this._rep, m = this._$.modal;
+      if (!r || !m.querySelector('.repdlg')) return;
+      m.querySelectorAll('[data-act="rep-mode"]').forEach((b) => {
+        const on = b.dataset.v === r.mode;
+        b.classList.toggle('on', on);
+        b.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+
+      const scopeHtml = `<div class="reprow"><span class="twtag">${T('rep_scope')}</span><div class="twchips" role="radiogroup" aria-label="${esc(T('rep_scope'))}">
+        ${r.fn ? `<button class="chip${r.scope === 'fn' ? ' on' : ''}" role="radio" aria-checked="${r.scope === 'fn' ? 'true' : 'false'}" data-act="rep-scope" data-v="fn">${T('rep_scope_fn', { fn: esc(this._fnName(r.fn)) })}</button>` : ''}
+        <button class="chip${r.scope === 'home' ? ' on' : ''}" role="radio" aria-checked="${r.scope === 'home' ? 'true' : 'false'}" data-act="rep-scope" data-v="home">${T('rep_scope_home')}</button>
+      </div></div>`;
+
+      let pickHtml = '';
+      if (r.mode === 'entity') {
+        const fromBox = r.manualFrom
+          ? `<input name="rep_from_ent" value="${esc(r.fromEnt)}" placeholder="sensor.old_entity" aria-label="${esc(T('rep_from_ent'))}" spellcheck="false">`
+          : this._repSlot('rep_from_ent', 'entity', r.fromEnt, T('rep_from_ent'));
+        const toBox = this._repSlot('rep_to_ent', 'entity', r.toEnt, T('rep_to_ent'));
+        const diffDom = EXACT_RE.test(r.fromEnt) && EXACT_RE.test(r.toEnt) && r.fromEnt.split('.')[0] !== r.toEnt.split('.')[0];
+        pickHtml = `<div class="repgrid">
+            <div class="repcol"><div class="replab">${T('rep_from_ent')}</div>${fromBox}
+              <label class="twinl repchk"><input type="checkbox" name="rep_manual_from"${r.manualFrom ? ' checked' : ''}> ${T('rep_manual_id')}</label>
+            </div>
+            <div class="repcol"><div class="replab">${T('rep_to_ent')}</div>${toBox}</div>
+          </div>
+          ${diffDom ? `<div class="warnbox"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${T('rep_diff_dom', { from: esc(r.fromEnt.split('.')[0]), to: esc(r.toEnt.split('.')[0]) })}</span></div>` : ''}`;
+      } else {
+        const fromBox = r.missingDev
+          ? `<input name="rep_from_dev" value="${esc(r.fromDev)}" placeholder="device_id" aria-label="${esc(T('rep_from_dev'))}" spellcheck="false"><div class="hint">${T('rep_dev_missing_note')}</div>`
+          : this._repSlot('rep_from_dev', 'device', r.fromDev, T('rep_from_dev'));
+        const toBox = this._repSlot('rep_to_dev', 'device', r.toDev, T('rep_to_dev'));
+        let mapHtml = '';
+        if (r.fromDev && r.toDev && r.fromDev !== r.toDev) {
+          if (r.devRows.length) {
+            const rows = r.devRows.map((row, i) => `<div class="repmaprow" data-key="dm${i}">
+              <div class="repmapold"><b>${esc(row.oldName)}</b><small>${esc(row.oldId)}</small></div>
+              <ha-icon icon="mdi:arrow-right"></ha-icon>
+              <select name="rep_map_${i}" aria-label="${esc(row.oldId)}"><option value="">${T('rep_map_skip')}</option>${row.candidates.map((c) => `<option value="${esc(c.id)}"${row.newId === c.id ? ' selected' : ''}>${esc(c.name)} (${esc(c.id)})</option>`).join('')}</select>
+            </div>`).join('');
+            mapHtml = `<div class="repmap"><div class="replab">${T('rep_dev_map_h')}</div>${rows}</div>`;
+          } else {
+            mapHtml = `<div class="hint">${T('rep_dev_only_id')}</div>`;
+          }
+        }
+        pickHtml = `<div class="repgrid">
+            <div class="repcol"><div class="replab">${T('rep_from_dev')}</div>${fromBox}</div>
+            <div class="repcol"><div class="replab">${T('rep_to_dev')}</div>${toBox}</div>
+          </div>${mapHtml}`;
+      }
+
+      const optsHtml = `<div class="repopts">
+        <label class="twinl"><input type="checkbox" name="rep_inc_labels"${r.includeLabels ? ' checked' : ''}> ${T('rep_opt_label')}</label>
+        <label class="twinl"><input type="checkbox" name="rep_unlabel_old"${r.unlabelOld ? ' checked' : ''}${r.includeLabels ? '' : ' disabled'}> ${T('rep_opt_unlabel')}</label>
+      </div>`;
+
+      const prevHtml = this._repPlanHtml();
+      this._put(m.querySelector('.repbody'), `${scopeHtml}${pickHtml}${optsHtml}${prevHtml}`);
+      this._repMountSelectors();
+
+      const ready = this._repReady();
+      const scanBtn = m.querySelector('[data-act="rep-scan"]');
+      if (scanBtn) scanBtn.disabled = !ready || r.scanning || r.busy;
+      const applyBtn = m.querySelector('[data-act="rep-apply"]');
+      const count = this._repSelectedCount();
+      if (applyBtn) {
+        applyBtn.textContent = count ? T('rep_apply_n', { n: count }) : T('rep_apply');
+        if (this._full()) applyBtn.disabled = !r.plan || !count || r.scanning || r.busy;
+      }
+      const errEl = m.querySelector('.aval');
+      if (errEl) errEl.textContent = r.err || '';
+    },
+
+    _repSelectedCount() {
+      const r = this._rep, p = r && r.plan;
+      if (!p) return 0;
+      const items = p.items.filter((x) => !r.skip.has(x.id)).length;
+      const extra = p.layouts.length + p.checks.length + (r.includeLabels ? p.labels.length : 0);
+      return items + extra;
+    },
+
+    _repPlanHtml() {
+      const r = this._rep;
+      if (r.scanning) return `<div class="repprev"><div class="muted pad">${T('rep_scanning')}</div></div>`;
+      if (!r.plan) return `<div class="repprev"><div class="muted">${this._repReady() ? T('rep_click_scan') : T('rep_pick_both')}</div></div>`;
+      const p = r.plan;
+      const autoN = p.items.length, boardN = p.layouts.length + p.checks.length + (r.includeLabels ? p.labels.length : 0);
+      if (!autoN && !boardN && !p.manual.length) {
+        return `<div class="repprev"><div class="muted pad">${T('rep_none_found')}</div></div>`;
+      }
+      const kindLbl = (k) => ({ automation: T('automation'), script: T('script'), template_helper: T('rep_k_tpl'), nodered: T('node_red') }[k] || k);
+      const itemRows = p.items.map((it) => {
+        const checked = !r.skip.has(it.id);
+        const hits = it.entityHits + it.deviceHits;
+        const fns = it.fns.length ? it.fns.map((l) => this._fnName(l)).join(', ') : T('rep_unlabelled');
+        return `<label class="repitem" data-key="ri-${esc(it.id)}"><input type="checkbox" name="rep_item_chk" value="${esc(it.id)}"${checked ? ' checked' : ''}>
+          <span class="tag">${esc(kindLbl(it.kind))}</span>
+          <span class="repitemm"><b>${esc(it.name)}</b><small>${esc(it.id)} · ${esc(P('rep_hits_n', hits))}${it.places.length ? ' (' + esc(it.places.join(', ')) + ')' : ''} · ${esc(fns)}</small></span>
+        </label>`;
+      }).join('');
+
+      const boardNotes = [];
+      if (r.includeLabels && p.labels.length) boardNotes.push(P('rep_board_labels', p.labels.length));
+      if (p.layouts.length) boardNotes.push(P('rep_board_layouts', p.layouts.length));
+      if (p.checks.length) boardNotes.push(P('rep_board_checks', p.checks.length));
+
+      const manualRows = p.manual.map((it) => `<div class="repman" data-key="rm-${esc(it.id)}">
+        <span class="tag">${esc(kindLbl(it.kind))}</span>
+        <span class="repitemm"><b>${esc(it.name)}</b><small>${esc(it.id)}${it.hits ? ' · ' + esc(P('rep_hits_n', it.hits)) : ''} · ${esc(it.reason === 'nodered' ? T('rep_man_nr') : T('rep_man_yaml'))}</small></span>
+      </div>`).join('');
+
+      return `<div class="repprev">
+        <div class="repsum">${T('rep_summary', { auto: autoN + boardN, manual: p.manual.length })}</div>
+        ${itemRows ? `<div class="repsec"><div class="replab">${T('rep_sec_auto')} (${p.items.length})</div>${itemRows}</div>` : ''}
+        ${boardNotes.length ? `<div class="repsec"><div class="replab">${T('rep_sec_board')}</div><div class="hint">${esc(boardNotes.join(' · '))}</div></div>` : ''}
+        ${manualRows ? `<div class="repsec"><div class="replab">${T('rep_sec_manual')} (${p.manual.length})</div><div class="hint">${T('rep_manual_note')}</div>${manualRows}</div>` : ''}
+      </div>`;
+    },
+
+    async _repReadTplOptions(entryId) {
+      const f = await this._api('POST', 'config/config_entries/options/flow', { handler: entryId }, { optional: 'a template helper whose options flow cannot be read is flagged as manual', fallback: null });
+      if (!f || !f.flow_id) return null;
+      const flat = {};
+      (f.data_schema || []).forEach((fld) => {
+        if (!fld) return;
+        if (fld.type === 'expandable' && Array.isArray(fld.schema)) {
+          const inner = {};
+          fld.schema.forEach((s) => { if (s && s.description && s.description.suggested_value !== undefined) inner[s.name] = s.description.suggested_value; });
+          if (Object.keys(inner).length) flat[fld.name] = inner;
+        } else if (fld.description && fld.description.suggested_value !== undefined) {
+          flat[fld.name] = fld.description.suggested_value;
+        }
+      });
+      await this._api('DELETE', `config/config_entries/options/flow/${encodeURIComponent(f.flow_id)}`, undefined, { optional: 'closing previewed options flow', fallback: null });
+      return { schema: f.data_schema || [], values: flat };
+    },
+
+    async _repWriteTplOptions(entryId, values) {
+      const f = await this._api('POST', 'config/config_entries/options/flow', { handler: entryId });
+      if (!f || !f.flow_id) throw new Error('options flow did not start');
+      const body = Object.assign({}, values);
+      delete body.name;
+      const res = await this._api('POST', `config/config_entries/options/flow/${encodeURIComponent(f.flow_id)}`, body);
+      if (res && res.errors && Object.keys(res.errors).length) {
+        await this._api('DELETE', `config/config_entries/options/flow/${encodeURIComponent(f.flow_id)}`, undefined, { optional: 'closing rejected options flow', fallback: null });
+        throw new Error(Object.values(res.errors).join(', '));
+      }
+    },
+
+    async _repScan() {
+      const r = this._rep;
+      if (!r || !this._repReady()) return;
+      const seq = ++r.seq;
+      const live = () => this._rep === r && seq === r.seq;
+      r.scanning = true;
+      r.err = '';
+      this._repDraw();
+      try {
+        const { entityMap, deviceMap } = this._repMaps();
+        const fnLabels = r.scope === 'fn' && r.fn ? [r.fn] : (this._data.functions || []).slice();
+        const fnSet = new Set(this._data.functions || []);
+        const fnsOf = (k) => {
+          const e = this._entMap.get(k);
+          return ((e && e.labels) || []).filter((l) => fnSet.has(l));
+        };
+
+        // 1. Automations & scripts in scope
+        const logicIds = r.scope === 'fn' && r.fn
+          ? this._ents.filter((e) => (e.labels || []).includes(r.fn) && /^(automation|script)\./.test(e.entity_id)).map((e) => e.entity_id)
+          : this._logicIds();
+        const cfgs = await Promise.all(logicIds.map((id) => this._fetchConfig(id)));
+        if (!live()) return;
+
+        const items = [], manual = [];
+        for (let i = 0; i < logicIds.length; i++) {
+          const id = logicIds[i], cfg = cfgs[i];
+          if (!cfg) continue;
+          const res = replaceInConfig(cfg, entityMap, deviceMap);
+          if (!res.changed) continue;
+          const dom = id.startsWith('script.') ? 'script' : 'automation';
+          const ent = this._entMap.get(id);
+          const cfgId = dom === 'script' ? ((ent && ent.unique_id) || id.slice(7)) : cfg.id;
+          let writable = false;
+          if (cfgId) {
+            const probe = await this._api('GET', `config/${dom}/config/${encodeURIComponent(cfgId)}`, undefined, { optional: 'checking whether this item is stored in the UI or in YAML', fallback: null });
+            writable = !!probe;
+          }
+          if (!live()) return;
+          if (writable) {
+            items.push({ kind: dom, id, cfgId, name: this._nameOf(id), before: cfg, after: res.config, entityHits: res.entityHits, deviceHits: res.deviceHits, places: res.places, fns: fnsOf(id) });
+          } else {
+            manual.push({ kind: dom, id, name: this._nameOf(id), hits: res.entityHits + res.deviceHits, places: res.places, reason: 'yaml' });
+          }
+        }
+
+        // 2. Template helpers in scope (UI helpers via options flow; YAML helpers flagged as manual)
+        const tplEnts = this._ents.filter((e) => e.platform === 'template' && (r.scope === 'home' || (r.fn && (e.labels || []).includes(r.fn))));
+        if (tplEnts.length && (Object.keys(entityMap).length || Object.keys(deviceMap).length)) {
+          const srcRes = this._storeMode === 'shared'
+            ? await this._ws({ type: 'functions_board/sources', entity_ids: tplEnts.map((e) => e.entity_id).slice(0, 500), include_templates: true }, { optional: 'reading template helper sources for replacement preview', fallback: null })
+            : null;
+          if (!live()) return;
+          const sources = (srcRes && srcRes.sources) || {};
+          for (const ent of tplEnts) {
+            const id = ent.entity_id, info = sources[id], tpls = info && info.templates;
+            const probe = tpls ? replaceInConfig(tpls, entityMap, deviceMap) : null;
+            if (ent.config_entry_id) {
+              // If sources already told us it doesn't match and has templates, skip opening options flow unless needed
+              if (tpls && !probe.changed) continue;
+              const opts = await this._repReadTplOptions(ent.config_entry_id);
+              if (!live()) return;
+              if (!opts) {
+                if (probe && probe.changed) manual.push({ kind: 'template_helper', id, name: this._nameOf(id), hits: probe.entityHits + probe.deviceHits, places: probe.places, reason: 'yaml' });
+                continue;
+              }
+              const res = replaceInConfig(opts.values, entityMap, deviceMap);
+              if (res.changed) {
+                items.push({ kind: 'template_helper', id, entryId: ent.config_entry_id, name: this._nameOf(id), before: opts.values, after: res.config, entityHits: res.entityHits, deviceHits: res.deviceHits, places: res.places, fns: fnsOf(id) });
+              }
+            } else if (probe && probe.changed) {
+              manual.push({ kind: 'template_helper', id, name: this._nameOf(id), hits: probe.entityHits + probe.deviceHits, places: probe.places, reason: 'yaml' });
+            }
+          }
+        }
+
+        // 3. Node-RED flows (read-only notice when loaded)
+        const nr = this._nrState();
+        const oldSet = new Set(Object.keys(entityMap));
+        ((nr && nr.groups) || []).forEach((g) => {
+          const allRefs = [].concat(g.trig || [], g.read || [], g.change || [], g.calls || []);
+          const hits = allRefs.filter((x) => oldSet.has(x)).length;
+          if (hits) manual.push({ kind: 'nodered', id: g.name, name: g.name + (g.tabLabel ? ' (' + g.tabLabel + ')' : ''), hits, places: [], reason: 'nodered' });
+        });
+
+        // 4. Function labels, board layouts & saved checks
+        const layouts = [], checks = [], labels = [];
+        const pairKeys = Object.entries(entityMap).concat(Object.entries(deviceMap).map(([o, n]) => ['device:' + o, 'device:' + n]));
+        fnLabels.forEach((lid) => {
+          const layBefore = this._liveLayout(lid);
+          const layRes = replaceInLayout(layBefore, entityMap, deviceMap);
+          if (layRes.changed) layouts.push({ label: lid, before: JSON.parse(JSON.stringify(layBefore)), after: layRes.layout });
+
+          const chkBefore = this._checksOf(lid);
+          const chkRes = replaceInChecks(chkBefore, entityMap, deviceMap);
+          if (chkRes.changed) checks.push({ label: lid, before: JSON.parse(JSON.stringify(chkBefore)), after: chkRes.checks });
+
+          pairKeys.forEach(([oldKey, newKey]) => {
+            const hasOld = oldKey.startsWith('device:')
+              ? ((this._devMap.get(oldKey.slice(7)) || {}).labels || []).includes(lid)
+              : ((this._entMap.get(oldKey) || {}).labels || []).includes(lid);
+            const hasNew = newKey.startsWith('device:')
+              ? ((this._devMap.get(newKey.slice(7)) || {}).labels || []).includes(lid)
+              : ((this._entMap.get(newKey) || {}).labels || []).includes(lid);
+            if (hasOld && !hasNew) labels.push({ label: lid, oldKey, newKey });
+          });
+        });
+
+        r.plan = { items, manual, layouts, checks, labels };
+      } catch (e) {
+        if (live()) r.err = T('rep_scan_err', { e: (e && (e.message || e.code)) || e });
+      } finally {
+        if (live()) { r.scanning = false; this._repDraw(); }
+      }
+    },
+
+    async _repApply() {
+      const r = this._rep;
+      if (!r || !r.plan || !this._full() || r.busy) return;
+      const p = r.plan;
+      const chosen = p.items.filter((x) => !r.skip.has(x.id));
+      const doLabels = r.includeLabels ? p.labels : [];
+      const unlabelOld = r.includeLabels && r.unlabelOld;
+      if (!chosen.length && !p.layouts.length && !p.checks.length && !doLabels.length) return;
+
+      r.busy = true;
+      r.err = '';
+      this._repDraw();
+
+      const doneItems = [], doneLabels = [], errs = [];
+      for (const it of chosen) {
+        try {
+          if (it.kind === 'automation' || it.kind === 'script') {
+            await this._saveCfg(it.kind, it.cfgId, it.after);
+          } else if (it.kind === 'template_helper') {
+            await this._repWriteTplOptions(it.entryId, it.after);
+          }
+          doneItems.push(it);
+        } catch (e) {
+          errs.push(`${it.name}: ${(e && (e.message || e.code)) || e}`);
+        }
+      }
+
+      for (const lb of doLabels) {
+        try {
+          const recAdd = await this._label(lb.newKey, lb.label, true, false);
+          let recDel = null;
+          if (unlabelOld) {
+            const exists = lb.oldKey.startsWith('device:') ? this._devMap.has(lb.oldKey.slice(7)) : this._entMap.has(lb.oldKey);
+            if (exists) recDel = await this._label(lb.oldKey, lb.label, false, false);
+          }
+          doneLabels.push({ lb, recAdd, recDel });
+        } catch (e) {
+          errs.push(`${lb.newKey}: ${(e && (e.message || e.code)) || e}`);
+        }
+      }
+
+      const doneLayouts = p.layouts.slice();
+      doneLayouts.forEach((x) => { this._data.layouts[x.label] = x.after; });
+      const doneChecks = p.checks.slice();
+      doneChecks.forEach((x) => { this._setChecks(x.label, x.after); });
+      if (doneLayouts.length || doneChecks.length) this._save();
+
+      const total = doneItems.length + doneLabels.length + doneLayouts.length + doneChecks.length;
+      if (total) {
+        const curLabel = r.fn || (this._data.ui && this._data.ui.current) || null;
+        const desc = r.mode === 'device' ? T('rep_step_dev') : T('rep_step_ent', { from: r.fromEnt, to: r.toEnt });
+        this._history({
+          label: curLabel,
+          text: desc,
+          undo: async () => {
+            for (const it of doneItems) {
+              if (it.kind === 'automation' || it.kind === 'script') await this._saveCfg(it.kind, it.cfgId, it.before);
+              else if (it.kind === 'template_helper') await this._repWriteTplOptions(it.entryId, it.before);
+            }
+            for (const { recAdd, recDel } of doneLabels) {
+              if (recAdd) await this._unlabel(recAdd);
+              if (recDel) await this._unlabel(recDel);
+            }
+            doneLayouts.forEach((x) => { this._data.layouts[x.label] = x.before; });
+            doneChecks.forEach((x) => { this._setChecks(x.label, x.before); });
+            if (doneLayouts.length || doneChecks.length) this._save();
+            this._store.changed('cfg:');
+            this._store.changed('reg');
+            await this._ha.quiet(this._loadRegistries(), 'reloading registries after replace undo');
+            if (this._data.ui.current) await this._open(this._data.ui.current, true);
+          },
+          redo: async () => {
+            for (const it of doneItems) {
+              if (it.kind === 'automation' || it.kind === 'script') await this._saveCfg(it.kind, it.cfgId, it.after);
+              else if (it.kind === 'template_helper') await this._repWriteTplOptions(it.entryId, it.after);
+            }
+            for (const { lb, recDel } of doneLabels) {
+              await this._label(lb.newKey, lb.label, true, false);
+              if (recDel) await this._label(lb.oldKey, lb.label, false, false);
+            }
+            doneLayouts.forEach((x) => { this._data.layouts[x.label] = x.after; });
+            doneChecks.forEach((x) => { this._setChecks(x.label, x.after); });
+            if (doneLayouts.length || doneChecks.length) this._save();
+            this._store.changed('cfg:');
+            this._store.changed('reg');
+            await this._ha.quiet(this._loadRegistries(), 'reloading registries after replace redo');
+            if (this._data.ui.current) await this._open(this._data.ui.current, true);
+          },
+        });
+      }
+
+      this._closeModal();
+      this._store.changed('cfg:');
+      this._store.changed('reg');
+      await this._ha.quiet(this._loadRegistries(), 'reloading registries after replace');
+      if (this._data.ui.current) await this._open(this._data.ui.current, true);
+      this._clock.once('probscan', 200, () => this._scanProblems());
+
+      const undoBtn = total ? [{ text: T('undo'), fn: () => this._undo() }] : [];
+      if (errs.length) this._toast(T('rep_done_errs', { n: total, errs: errs.length, list: errs.slice(0, 2).join('; ') }), undoBtn);
+      else this._toast(P('rep_done_ok', total), undoBtn);
+    },
+};
