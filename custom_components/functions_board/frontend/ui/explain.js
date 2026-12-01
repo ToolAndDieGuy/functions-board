@@ -30,6 +30,7 @@ export const explainPart = {
         busy: false,
         studio: false,
         fromWizard: opt.fromWizard || null,
+        meta: opt.meta || null,
       };
       this._tx.text = this._tx.sources[0].template;
       this._txShow();
@@ -59,7 +60,7 @@ export const explainPart = {
       if (t.icon) sources.push({ place: T('ts_src_icon'), template: t.icon });
       Object.entries(t.attributes || {}).forEach(([a, v]) => sources.push({ place: T('ts_src_attr', { attr: a }), template: v }));
       if (!sources.length) { this._toast(T('ts_no_tpl_found', { name: n.name })); return; }
-      this._txOpen({ key, name: n.name, sources });
+      this._txOpen({ key, name: n.name, sources, meta: t });
       // written as the studio writes it: it can be edited there, in the person's terms
       if (state && this._full() && (await this._twRead(state, avail || ''))) {
         if (this._tx && this._tx.key === key && this._$.modal.querySelector('.txdlg')) {
@@ -270,22 +271,38 @@ export const explainPart = {
       const e = tx.key && this._entMap.get(tx.key);
       const st = tx.key && this._hass.states[tx.key];
       const a = (st && st.attributes) || {};
+      const meta = tx.meta || {};
+      const isAuto = !!(tx.key && /^(automation|script)\./.test(tx.key));
+      const entryId = (e && e.config_entry_id) || meta.entry_id || null;
+      const isYamlHelper = !!(tx.key && !isAuto && !entryId);
+      const extra = Object.assign({}, meta.extras || {});
+      if (Array.isArray(extra.fan_speeds)) extra.fan_speeds = extra.fan_speeds.join(', ');
       this._twOpen({
         custom: true,
         customState: state,
         customAvail: avail,
-        customIcon: icon,
+        customIcon: icon || meta.icon || '',
         customType: tx.key && tx.key.startsWith('binary_sensor.') ? 'bool' : 'text',
+        customYaml: !!meta.triggered,
+        useYaml: isYamlHelper,
+        yamlEdit: isYamlHelper,
+        uid: meta.unique_id || (e && e.unique_id) || undefined,
+        attrs: Object.entries(meta.attributes || {}),
+        trigs: Array.isArray(meta.triggers) ? meta.triggers : [],
+        delayOn: meta.delay_on || '',
+        delayOff: meta.delay_off || '',
+        autoOff: meta.auto_off || '',
+        extra,
         key: tx.key || null,
-        entryId: (e && e.config_entry_id) || null,
-        kind: tx.key && !/^(automation|script)\./.test(tx.key) ? tx.key.split('.')[0] : null,
+        entryId,
+        kind: tx.key && !isAuto ? tx.key.split('.')[0] : null,
         name: tx.name || a.friendly_name || '',
         unit: a.unit_of_measurement || '',
         dc: a.device_class || '',
         sc: a.state_class || '',
-        dest: tx.key && /^(automation|script)\./.test(tx.key) ? 'automation' : 'helper',
-        auto: tx.key && /^(automation|script)\./.test(tx.key) ? tx.key : '',
-        as: tx.key && /^(automation|script)\./.test(tx.key) && src.place ? 'replace' : 'condition',
+        dest: isAuto ? 'automation' : 'helper',
+        auto: isAuto ? tx.key : '',
+        as: isAuto && src.place ? 'replace' : 'condition',
       });
     },
     _txInput(t) {

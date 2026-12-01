@@ -998,6 +998,44 @@ test('0.19.0 Template Studio: select, button, light brightness and cover positio
     await svc(page, 'button', 'press', { entity_id: btnId });
     const btnRan = await until(async () => (await states(page, ['input_boolean.filter_due']))['input_boolean.filter_due'] === 'on' || null, 10000);
     check('0.19.0 button helper saves press action to HA and pressing it runs the target action', !!btnId && btnRan === true, { btnId, btnRan });
+
+    // 5. Binary sensor with delay_on & delay_off saved through HA's template config flow and read back
+    await el(page, (b) => b._twOpen({ goal: 'logic' }));
+    await fbq(page, '.twdlg input[name="tw_cid_0"]').fill('input_boolean.filter_due');
+    await fbq(page, '.twdlg input[name="tw_cst_0"]').fill('on');
+    await fbq(page, '.twdlg input[name="tw_name"]').fill('Studio steady filter');
+    await el(page, (b) => { b._$.modal.querySelectorAll('details.twmore').forEach((d) => { d.open = true; }); });
+    await fbq(page, '.twdlg input[name="tw_delay_on"]').fill('00:00:15');
+    await fbq(page, '.twdlg input[name="tw_delay_off"]').fill('00:01:00');
+    await page.waitForTimeout(300);
+    await fbq(page, '.twdlg [data-act="tw-save"]').click();
+    const bsId = await until(() => page.evaluate(() => Object.keys(document.querySelector('home-assistant').hass.states).find((k) => /^binary_sensor\.studio_steady_filter/.test(k)) || null), 20000);
+    const bsBack = bsId && await el(page, async (b, i) => (await b._twFromHelper({ key: i, name: 'x' })) && { delayOn: b._tsw.delayOn, delayOff: b._tsw.delayOff }, bsId);
+    check('0.19.0 binary_sensor saves delay_on and delay_off to HA additional_options and reads them back',
+      !!bsId && bsBack && bsBack.delayOn === '00:00:15' && bsBack.delayOff === '00:01:00', { bsId, bsBack });
+    await el(page, (b) => b._closeModal());
+
+    // 6. "Other" entity type (event) saved through HA's template config flow and read back
+    await el(page, (b) => b._twOpen({ custom: true }));
+    await fbq(page, '.twdlg textarea[name="tw_cstate"]').fill("{{ 'single' if is_state('input_boolean.filter_due', 'on') else 'double' }}");
+    await el(page, (b) => { b._$.modal.querySelectorAll('details.twmore').forEach((d) => { d.open = true; }); });
+    await fbq(page, '.twdlg [data-act="tw-kind"][data-v="event"]').click();
+    await fbq(page, '.twdlg input[name="tw_name"]').fill('Studio ring event');
+    await fbq(page, '.twdlg input[name="tw_ex_event_types"]').fill("{{ ['single', 'double'] }}");
+    await page.waitForTimeout(300);
+    await fbq(page, '.twdlg [data-act="tw-save"]').click();
+    const evId = await until(() => page.evaluate(() => Object.keys(document.querySelector('home-assistant').hass.states).find((k) => /^event\.studio_ring_event/.test(k)) || null), 20000);
+    const evAttrs = evId && await page.evaluate((i) => document.querySelector('home-assistant').hass.states[i].attributes, evId);
+    check('0.19.0 Other entity type (event) saves through HA template flow with event_types',
+      !!evId && evAttrs && Array.isArray(evAttrs.event_types) && evAttrs.event_types.includes('single'), { evId, evAttrs });
+
+    // 7. Existing YAML template helper (sensor.furnace_filter_status) reopens in YAML edit mode with its exact unique_id
+    const yamlBack = await el(page, async (b) => (await b._twFromHelper({ key: 'sensor.furnace_filter_status', name: 'Furnace filter status' })) && {
+      yamlEdit: b._tsw.yamlEdit, uid: b._tsw.uid, yaml: b._twYamlText(),
+    });
+    check('0.19.0 existing YAML template helper reopens in Studio in YAML edit mode preserving its unique_id',
+      yamlBack && yamlBack.yamlEdit === true && yamlBack.uid === 'furnace_filter_status' && yamlBack.yaml.includes('unique_id: furnace_filter_status'), yamlBack);
+    await el(page, (b) => b._closeModal());
   } finally {
     await ws(page, { type: 'input_select/delete', input_select_id: madeSel.id }).catch(() => {});
     await ctx.close();

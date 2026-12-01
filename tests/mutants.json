@@ -3330,5 +3330,22 @@
   "suite": "board-regress",
   "only": "0.19.0 phone",
   "expect": "phone Sandbox: with every section expanded"
+ },
+ {
+  "name": "helper: binary_sensor omits delay_on from UI flow (0.19.0)",
+  "file": "custom_components/functions_board/frontend/lib/tpl/helper.js",
+  "find": "    if (dOnObj) flow.delay_on = dOnObj;",
+  "replace": "    if (false && dOnObj) flow.delay_on = dOnObj;",
+  "suite": "tpl",
+  "expect": "binary_sensor delay_on/delay_off/auto_off"
+ },
+ {
+  "name": "wizard: reopening a YAML helper drops yamlEdit and creates a duplicate UI helper (0.19.0)",
+  "file": "custom_components/functions_board/frontend/ui/wizard.js",
+  "find": "        useYaml: isYaml,\n        yamlEdit: isYaml,",
+  "replace": "        useYaml: false,\n        yamlEdit: false,",
+  "suite": "board-regress",
+  "only": "YAML helper reopen",
+  "expect": "reopening a YAML helper preserves unique_id"
  }
 ]

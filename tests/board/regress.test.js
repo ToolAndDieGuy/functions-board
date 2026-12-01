@@ -3241,3 +3241,68 @@ test('0.19.0 phone: Sandbox with every section expanded and overflowing panels (
   check('0.19.0 phone panels: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
+
+test('0.19.0 Template Studio: binary sensor debounce, Save-as-YAML toggle, YAML helper reopen preserving unique_id, and Other entity types', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  await setMode(page, 'full');
+  await openFn(page, /garage/i);
+
+  // 1. Guided binary_sensor: delay_on / delay_off, Save as YAML toggle unlocks auto_off + icon + attributes
+  await el(page, (b) => b._twOpen({ goal: 'yesno' }));
+  await fbq(page, '.twdlg [data-act="tw-by"][data-by="domain"]').click();
+  await fbq(page, '.twdlg select[name="tw_src_id"]').selectOption('light');
+  await el(page, (b) => { b._$.modal.querySelectorAll('details.twmore').forEach((d) => { d.open = true; }); });
+  await fbq(page, '.twdlg input[name="tw_delay_on"]').fill('15');
+  await fbq(page, '.twdlg input[name="tw_delay_off"]').fill('00:01:00');
+  const beforeYaml = await el(page, (b) => ({ autoOffInputs: b._$.modal.querySelectorAll('input[name="tw_auto_off"]').length, flow: b._twHelper().flow }));
+  await fbq(page, '.twdlg input[name="tw_use_yaml"]').check();
+  await el(page, (b) => { b._$.modal.querySelectorAll('details.twmore').forEach((d) => { d.open = true; }); });
+  await fbq(page, '.twdlg input[name="tw_auto_off"]').fill('00:05:00');
+  await fbq(page, '.twdlg input[name="tw_icon"]').fill('mdi:lightbulb-group');
+  const afterYaml = await el(page, (b) => ({ yaml: b._twYamlText(), saveText: b._$.modal.querySelector('[data-act="tw-save"]').textContent }));
+  check('0.19.0 binary_sensor delay_on/delay_off flow + Save-as-YAML unlocks auto_off and icon',
+    beforeYaml.autoOffInputs === 0 && beforeYaml.flow.delay_on && beforeYaml.flow.delay_on.seconds === 15 && beforeYaml.flow.delay_off.minutes === 1
+    && afterYaml.yaml.includes('delay_on: "00:00:15"') && afterYaml.yaml.includes('auto_off: "00:05:00"') && afterYaml.yaml.includes('icon: "mdi:lightbulb-group"')
+    && /Reload/.test(afterYaml.saveText), { beforeYaml, afterYaml });
+  await fbq(page, '.twdlg input[name="tw_use_yaml"]').uncheck();
+
+  // 2. "Other entity types" menu exposes alarm, vacuum, weather, image, event with dedicated forms
+  await el(page, (b) => { b._$.modal.querySelectorAll('details.twmore').forEach((d) => { d.open = true; }); });
+  await fbq(page, '.twdlg [data-act="tw-kind"][data-v="weather"]').click();
+  await fbq(page, '.twdlg input[name="tw_ex_temperature"]').fill("{{ states('sensor.t') | float(0) }}");
+  await fbq(page, '.twdlg input[name="tw_ex_humidity"]').fill("{{ states('sensor.h') | float(0) }}");
+  const wxHelper = await el(page, (b) => b._twHelper());
+  check('0.19.0 Other entity types menu builds Weather helper with dedicated temperature & humidity fields',
+    wxHelper && wxHelper.domain === 'weather' && wxHelper.missing.length === 0 && wxHelper.yaml.includes('temperature:') && wxHelper.yaml.includes('humidity:'), wxHelper);
+  await el(page, (b) => b._closeModal());
+
+  // 3. Reopening a YAML template helper via _twFromHelper preserves unique_id and opens in YAML edit mode (no duplicate UI helper)
+  const corpusTpl = require('../tpl/corpus.json').home_filter_status;
+  const yamlEdit = await el(page, async (b, tpl) => {
+    const k = 'binary_sensor.yaml_motion_guard';
+    b._hass.states[k] = { entity_id: k, state: 'off', attributes: { friendly_name: 'YAML Motion Guard' } };
+    b._entMap.set(k, { entity_id: k, platform: 'template', unique_id: 'fb_existing_yaml_uid', config_entry_id: null });
+    const origWs = b._ws;
+    b._ws = async (msg, opt) => (msg.type === 'functions_board/sources'
+      ? { sources: { [k]: { templates: { state: tpl, icon: 'mdi:motion-sensor', unique_id: 'fb_existing_yaml_uid', delay_on: '00:00:10', auto_off: '00:03:00', attributes: { note: "{{ 'hi' }}" } } } } }
+      : origWs.call(b, msg, opt));
+    const ok = await b._twFromHelper({ key: k, name: 'YAML Motion Guard' });
+    b._ws = origWs;
+    return ok && {
+      yamlEdit: b._tsw.yamlEdit,
+      uid: b._tsw.uid,
+      delayOn: b._tsw.delayOn,
+      autoOff: b._tsw.autoOff,
+      yaml: b._twYamlText(),
+      saveBtn: b._$.modal.querySelector('[data-act="tw-save"]').textContent,
+    };
+  }, corpusTpl);
+  check('0.19.0 reopening a YAML helper preserves unique_id, timing, icon, attributes and uses Reload & verify (no duplicate UI helper)',
+    yamlEdit && yamlEdit.yamlEdit === true && yamlEdit.uid === 'fb_existing_yaml_uid'
+    && yamlEdit.delayOn === '00:00:10' && yamlEdit.autoOff === '00:03:00'
+    && yamlEdit.yaml.includes('unique_id: fb_existing_yaml_uid') && yamlEdit.yaml.includes('icon: "mdi:motion-sensor"')
+    && /Reload/.test(yamlEdit.saveBtn), yamlEdit);
+  await el(page, (b) => b._closeModal());
+  check('0.19.0 timing, YAML edit and Other types: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});

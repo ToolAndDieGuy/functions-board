@@ -292,7 +292,7 @@ const { tplCompile, tplCleanSpec, tplDecompile } = lib;
 
 // ---- 0.19.0: full Template Studio capabilities (all 8 categories) + human-readable Explainer
 {
-  const { tplCompile, tplHelper, tplAction, tplActionRead, tplPut, tplKindsFor, tplExplain, tplSteps } = lib;
+  const { tplCompile, tplHelper, tplAction, tplActionRead, tplPut, tplKindsFor, TPL_OTHER_KINDS, tplDurObj, tplDurStr, tplExplain, tplSteps } = lib;
 
   // 1. Rich multi-condition logic: nested group, NOT state, numeric threshold, attribute check, compare 2, window
   const richLogic = tplCompile({
@@ -458,4 +458,43 @@ const { tplCompile, tplCleanSpec, tplDecompile } = lib;
     && /is empty or is false/.test(exArgsText) && /rounded up/.test(exArgsText) && /\(in UTC\)/.test(exArgsText)
     && /reversed/.test(tplExplain(fakeSlice).summary),
     { win: exWin.summary, names: exNames.summary, args: exArgsText, slice: tplExplain(fakeSlice).summary });
+
+  // 9. Binary sensor delay_on / delay_off / auto_off + 5 "Other" entity kinds (alarm, vacuum, weather, image, event)
+  const bsTiming = tplHelper({ state: "{{ is_state('binary_sensor.motion', 'on') }}", type: 'bool' }, {
+    kind: 'binary_sensor', name: 'Steady Motion', delayOn: '15', delayOff: '00:02:00', autoOff: '00:10:00', uid: 'fb_steady',
+  });
+  const alarmH = tplHelper({ state: "{{ states('sensor.alarm_raw') }}", type: 'text' }, {
+    kind: 'alarm_control_panel', name: 'House Alarm',
+    extra: { code_format: 'number', code_arm_required: true },
+    acts: { disarm: tplAction('script.disarm', 'turn_on', 'code'), arm_away: tplAction('script.arm', 'turn_on', 'code') },
+  });
+  const vacH = tplHelper({ state: "{{ states('sensor.vac_st') }}", type: 'text' }, {
+    kind: 'vacuum', name: 'Bot',
+    extra: { fan_speed: "{{ states('sensor.vac_fan') }}", fan_speeds: 'low, high' },
+    acts: { start: tplAction('script.vac_go', 'turn_on'), set_fan_speed: tplAction('script.vac_fan', 'turn_on', 'fan_speed') },
+  });
+  const vacBad = tplHelper({ state: "{{ states('sensor.vac_st') }}", type: 'text' }, {
+    kind: 'vacuum', name: 'Bot', extra: { fan_speeds: 'low, high' }, acts: { start: tplAction('script.vac_go', 'turn_on') },
+  });
+  const wxH = tplHelper({ state: "{{ states('weather.home') }}", type: 'text' }, {
+    kind: 'weather', name: 'Yard Weather',
+    extra: { temperature: "{{ states('sensor.t1') | float(0) }}", humidity: "{{ states('sensor.h1') | float(0) }}", temperature_unit: '°C' },
+  });
+  const imgH = tplHelper({ state: "{{ state_attr('camera.front', 'entity_picture') }}", type: 'text' }, {
+    kind: 'image', name: 'Front Snap', extra: { verify_ssl: false },
+  });
+  const evH = tplHelper({ state: "{{ states('sensor.btn') }}", type: 'text' }, {
+    kind: 'event', name: 'Doorbell Press', dc: 'doorbell', extra: { event_types: "{{ ['single', 'double'] }}" },
+  });
+  check('0.19.0 binary_sensor delay_on/delay_off/auto_off and 5 Other entity kinds (alarm, vacuum, weather, image, event)',
+    tplDurStr({ hours: 0, minutes: 1, seconds: 30 }) === '00:01:30' && tplDurObj('90').minutes === 1 && tplDurObj('90').seconds === 30
+    && bsTiming.flow.delay_on?.seconds === 15 && bsTiming.flow.delay_off?.minutes === 2 && !('auto_off' in bsTiming.flow)
+    && bsTiming.yaml.includes('delay_on: "00:00:15"') && bsTiming.yaml.includes('delay_off: "00:02:00"') && bsTiming.yaml.includes('auto_off: "00:10:00"')
+    && TPL_OTHER_KINDS.length === 5 && tplKindsFor('bool').length === 6
+    && alarmH.domain === 'alarm_control_panel' && alarmH.flow.value_template === "{{ states('sensor.alarm_raw') }}" && alarmH.yaml.includes('state: "{{ states') && alarmH.missing.length === 0
+    && vacH.domain === 'vacuum' && Array.isArray(vacH.flow.fan_speeds) && vacH.flow.fan_speeds.length === 2 && vacH.missing.length === 0 && vacBad.missing.includes('set_fan_speed')
+    && wxH.domain === 'weather' && wxH.flow.condition && wxH.flow.temperature && wxH.flow.humidity && wxH.missing.length === 0
+    && imgH.domain === 'image' && imgH.flow.url && imgH.flow.verify_ssl === false && imgH.missing.length === 0
+    && evH.domain === 'event' && evH.flow.event_type && evH.flow.event_types && evH.flow.device_class === 'doorbell' && evH.missing.length === 0,
+    { bsTiming, alarmH, vacH, vacBad, wxH, imgH, evH });
 }
