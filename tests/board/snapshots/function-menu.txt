@@ -386,9 +386,6 @@ Related, not in this function. Select it to add it."
     button.mi data-act="fnm-edit" data-label="garage" role="menuitem"
       ha-icon icon="mdi:pencil-outline"
       span | Edit name, icon, colour
-    button.mi data-act="fnm-share" data-label="garage" role="menuitem"
-      ha-icon icon="mdi:share-variant-outline"
-      span | Share / Export YAML…
     button.mi data-act="fnm-hide" data-label="garage" role="menuitem" title="The label, everything in it and the layout stay; you can bring it back"
       ha-icon icon="mdi:eye-off-outline"
       span | Hide from board

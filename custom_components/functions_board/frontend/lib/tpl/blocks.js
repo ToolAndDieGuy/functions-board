@@ -4,13 +4,20 @@
 // the blocks don't make is explained as Jinja (explain.js): the blocks needn't cover every template for the studio to.
 //
 // spec = {
-//   src:     { by: 'entities', ids: [..] } | { by: 'entity', id } | { by: 'area'|'floor'|'label'|'device'|'integration', id }
-//            | { by: 'domain', domain } | { by: 'group', id }
-//   only:    { domain, dc }                       narrowing a set: one domain, one device class (either or both)
+//   src:     { by: 'entities', ids: [..] } | { by: 'entity', id, attr?, path?, json? }
+//            | { by: 'area'|'floor'|'label'|'device'|'integration', id | ids: [..] }
+//            | { by: 'domain', domain | domains: [..] } | { by: 'group', id | ids: [..] }
+//   only:    { domain?, domains?, dc?, dcs? }     narrowing a set by domain(s) and/or device class(es)
+//   exclude: [entity_id, …]                       entities to omit from a set
+//   attr:    string                               attribute to filter or aggregate across a set
+//   neg:     boolean                              invert state match on sets (entities NOT in state)
 //   state:   ['on', …]                            which of them count (count, any, all, none, names)
 //   combine: 'count' | 'any' | 'all' | 'none' | 'names' | 'sum' | 'average' | 'median' | 'min' | 'max' | 'value'
+//   pick:    'min' | 'max'                        names: return the single entity with the lowest/highest numeric value
+//   sortBy:  'asc' | 'desc'                       names: sort listed names by numeric value instead of name
 //   round:   n                                    decimals, for numbers
-//   cmp:     { op: 'gt'|'ge'|'lt'|'le'|'eq'|'ne', value }   a number made yes or no
+//   cmp:     { op: 'gt'|'ge'|'lt'|'le'|'eq'|'ne', value }   a number (or duration) made yes or no
+//   mathOp:  'sub' | 'abs_diff' | 'add' | 'mul' | 'div' | 'pct'   diff: two-entity arithmetic (div/pct guard b != 0)
 //   missing: 'skip' | 'unavailable' | 'zero'      what to do with what can't be told (unavailable, unknown)
 //   empty:   text                                 names, when there are none
 //   words:   [[state, text], …]                   words: one entity's state said in words
@@ -18,24 +25,25 @@
 //   top:     text                                 words: above the last band
 //   other:   text                                 words: any other state, or a number that can't be told
 // }
-//   attr:    (src.attr) one entity's attribute instead of its state (value, above, words, text, until)
-//   scale:   { mul, add }                         value: converted (°C to °F is ×1.8 +32)
+//   attr:    (src.attr) one entity's attribute instead of its state; src.path/src.json traverse nested/JSON data
+//   scale:   { mul, add }                         value & numeric aggregates: converted (°C to °F is ×1.8 +32)
 //   num:     { op, value }                        count, names: those whose number is below (or above…) a line
 //   unit:    'min' | 'h' | 'd'                    since, until
-//   dir:     'until' | 'since'                    until: time to a date, or time since it
-//   from, to, days                               window: between two times of day, on those weekdays (0 = Monday)
-//   op:      'and' | 'or'                         logic: src { by: 'conds', conds: [[entity, state], …] }
-//   (message: src { by: 'message', parts: [{ text } | { id, attr }] })
+//   dir:     'until' | 'since'                    until: time to a date, or time since it (timeOnly: today_at)
+//   from, to, days, months, weekend               window: fixed 'HH:MM' or dynamic { by: 'entity'|'sun' } bounds,
+//            weekdays (0 = Monday), optional months [1..12], optional separate weekend { from, to } schedule
+//   op:      'and' | 'or'                         logic: src { by: 'conds', conds: [([entity, state] | { kind:
+//            'state'|'num'|'attr'|'cmp2'|'window'|'group', … }), …] }
+//   (message: src { by: 'message', parts: [{ text } | { id, attr?, path?, json? }] })
 //   sun:     { event }                            the next sunrise, sunset…
-//   offset:  seconds, + after, - before          sun, until, since (as a time), remember (the time): the time moved
-//   out:     'time' | 'clock' | 'count'          sun, until, since: a time (ISO timestamp), a time of day (16:45),
-//            or how long until (since) it, a number in unit (sun counts in minutes unless told)
-//   remember: src entity, to (a state, or any change), keep 'time' | 'value' (of: another entity): a helper that
-//            keeps what it saw when that happened. Home Assistant makes that only from YAML (a trigger-based
-//            template): the compile gives the trigger too, and yaml: true.
+//   offset:  seconds, + after, - before           sun, until, since (as a time), remember (the time): the time moved
+//   out:     'time' | 'clock' | 'clock12' | 'custom' | 'relative' | 'count'   (fmt: custom strftime string)
+//   remember: src entity, mode ('remember'|'daily_min'|'daily_max'|'counter'), to, from, for, reset ('midnight'),
+//            keep 'time' | 'value' (of: another entity), triggers: […], outKind ('sensor'|'binary_sensor'),
+//            extraAttrs: [[k, tpl], …]. Home Assistant makes trigger-based helpers only from YAML (yaml: true).
 // More goals: since (how long it's been in a state), until (a date's countdown), window (a time of day), text (a state
-// or attribute as it is), diff (one sensor less another), logic (several states at once), message (a sentence).
-// tplCompile(spec) → { state, availability, type: 'number' | 'bool' | 'text', spec }
+// or attribute as it is), diff (two-entity math), logic (multi-condition), message (a sentence).
+// tplCompile(spec) → { state, availability, type: 'number' | 'bool' | 'text' | 'timestamp', spec }
 //
 // Every template it makes renders in any home without an error or a warning, of its type (tests/tpl/test_blocks.py
 // holds that to Home Assistant's core): a number that can't be told is none (the entity's unknown), never a made-up
@@ -768,8 +776,9 @@ function compileMore(s) {
       }
       const triggers = s.triggers && s.triggers.length ? s.triggers : [baseTrig];
       const state = s.keep === 'value' ? `{{ states(${q(s.of)}) }}` : `{{ ${shift('now()', s.offset)}.isoformat() }}`;
-      const type = s.outKind === 'binary_sensor' ? 'bool' : (s.keep === 'value' ? 'text' : 'timestamp');
-      return { state, availability: null, type, trigger: triggers[0], triggers: triggers.length > 1 ? triggers : undefined, yaml: true, outKind: s.outKind || 'sensor', extraAttrs: s.extraAttrs, spec: s };
+      const outKind = s.keep === 'value' && s.outKind === 'binary_sensor' ? 'binary_sensor' : 'sensor';
+      const type = outKind === 'binary_sensor' ? 'bool' : (s.keep === 'value' ? 'text' : 'timestamp');
+      return { state, availability: null, type, trigger: triggers[0], triggers: triggers.length > 1 ? triggers : undefined, yaml: true, outKind, extraAttrs: s.extraAttrs, spec: s };
     }
     case 'message': {
       let pre = '';

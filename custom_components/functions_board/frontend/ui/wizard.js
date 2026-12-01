@@ -60,7 +60,7 @@ const kindWords = (k) => ({
   select: [T('tw_k_select'), T('tw_k_select_d')], button: [T('tw_k_button'), T('tw_k_button_d')],
 }[k]);
 const actWords = (k) => ({ turn_on: T('tw_a_turn_on'), turn_off: T('tw_a_turn_off'), lock: T('tw_a_lock'), unlock: T('tw_a_unlock'), open_cover: T('tw_a_open'), close_cover: T('tw_a_close'), stop_cover: T('tw_a_stop'), set_value: T('tw_a_set_value'), set_level: T('tw_a_set_level'), set_cover_position: T('tw_a_set_pos'), select_option: T('tw_a_select_opt'), press: T('tw_a_press') }[k]);
-const extraWords = (k) => ({ options: T('tw_ex_options'), level_template: T('tw_ex_level'), position_template: T('tw_ex_pos') }[k]);
+const extraWords = (k) => ({ options: T('tw_ex_options'), level: T('tw_ex_level'), position: T('tw_ex_pos') }[k]);
 const mathWords = (m) => ({ sub: T('tw_c_diff'), abs_diff: T('tw_c_abs_diff'), add: T('tw_c_add'), mul: T('tw_c_mul'), div: T('tw_c_div'), pct: T('tw_c_pct') }[m]);
 // the service an action most likely calls, by what the entity offers
 const SVC_GUESS = { turn_on: ['turn_on', 'open_cover', 'lock'], turn_off: ['turn_off', 'close_cover', 'unlock'], lock: ['lock', 'turn_on'], unlock: ['unlock', 'turn_off'], open_cover: ['open_cover', 'turn_on'], close_cover: ['close_cover', 'turn_off'], stop_cover: ['stop_cover'], set_value: ['set_value'], set_level: ['turn_on'], set_cover_position: ['set_cover_position'], select_option: ['select_option'], press: ['press', 'turn_on'] };
@@ -184,12 +184,17 @@ export const wizardPart = {
       if (!spec) return false;
       const st = this._hass.states[n.key], a = (st && st.attributes) || {}, e = this._entMap.get(n.key);
       const kind = n.key.split('.')[0], more = {};
-      if (TPL_KINDS[kind] && TPL_KINDS[kind].acts.length && e && e.config_entry_id) {
+      if (TPL_KINDS[kind] && (TPL_KINDS[kind].acts.length || (TPL_KINDS[kind].extras && TPL_KINDS[kind].extras.length)) && e && e.config_entry_id) {
         const f = await this._api('POST', 'config/config_entries/options/flow', { handler: e.config_entry_id }, { optional: 'a helper whose form can\'t be read opens without its actions', fallback: null });
         if (f && f.flow_id) {
-          const had = Object.fromEntries((f.data_schema || []).filter((x) => x && x.description).map((x) => [x.name, x.description.suggested_value]));
+          const flat = (f.data_schema || []).flatMap((x) => (x && x.type === 'expandable' && Array.isArray(x.schema) ? x.schema : [x]));
+          const had = Object.fromEntries(flat.filter((x) => x && x.description).map((x) => [x.name, x.description.suggested_value]));
           more.acts = {};
           TPL_KINDS[kind].acts.forEach((k) => { if (had[k]) { const r = tplActionRead(had[k]); more.acts[k] = r || { raw: had[k] }; } });
+          if (TPL_KINDS[kind].extras) {
+            more.extra = {};
+            TPL_KINDS[kind].extras.forEach((ek) => { if (had[ek] != null && had[ek] !== '') more.extra[ek] = String(had[ek]); });
+          }
           if (kind === 'number') Object.assign(more, { nmin: had.min ?? '', nmax: had.max ?? '', nstep: had.step ?? '' });
           await this._api('DELETE', `config/config_entries/options/flow/${encodeURIComponent(f.flow_id)}`, undefined, { optional: 'a form only read', fallback: null });
         }
@@ -355,10 +360,8 @@ export const wizardPart = {
         <div class="twq">${T('tw_custom_type')}</div>${typeChips}
         ${isBtn ? '' : `${snips}<label>${T('tw_custom_state')}<textarea name="tw_cstate" class="txed" rows="4" spellcheck="false">${esc(tw.customState)}</textarea></label>${trapsHtml}
         <label>${T('tw_custom_avail')}<input name="tw_cavail" value="${esc(tw.customAvail)}" placeholder="{{ has_value('sensor.example') }}" spellcheck="false"></label>`}
-        <label>${T('tw_custom_icon')}<input name="tw_cicon" value="${esc(tw.customIcon)}" placeholder="mdi:home or {{ ... }}" spellcheck="false"></label>
         <label class="twinl"><input type="checkbox" name="tw_cyaml"${tw.customYaml ? ' checked' : ''}> ${T('tw_custom_yaml')}</label>
-        ${tw.customYaml ? this._twTrigsHtml() : ''}
-        ${this._twExtraAttrsHtml()}
+        ${tw.customYaml ? `<label>${T('tw_custom_icon')}<input name="tw_cicon" value="${esc(tw.customIcon)}" placeholder="mdi:home or {{ ... }}" spellcheck="false"></label>${this._twTrigsHtml()}${this._twExtraAttrsHtml()}` : `<div class="hint">${T('tw_icon_yaml_note')}</div>`}
       </div>`;
       let html = this._twStep(1, T('tw_custom_h'), editors, !!made);
       let i = 2;
@@ -615,7 +618,7 @@ export const wizardPart = {
       const remBody = mode === 'remember'
         ? `<div class="twchoices" role="radiogroup" aria-label="${esc(T('tw_q_remember'))}">${[['time', T('tw_rem_time'), T('tw_rem_time_d')], ['value', T('tw_rem_value'), T('tw_rem_value_d')]].map(([v, l, d]) => `<button class="twchoice${keep === v ? ' on' : ''}" role="radio" aria-checked="${keep === v ? 'true' : 'false'}" data-act="tw-rem-keep" data-v="${v}"><b>${l}</b><small>${d}</small></button>`).join('')}</div>
           ${keep === 'value' ? `<input name="tw_rem_of" list="tw_ids" value="${esc(s.of || '')}" placeholder="${esc(T('tw_entity_ph'))}" aria-label="${esc(T('tw_rem_value'))}">${this._twIdList()}` : this._twOffHtml(T('tw_off_happened'))}` : '';
-      const outKind = mode === 'remember' ? `<div class="twchips">${[['sensor', T('tw_rm_kind_sensor')], ['binary_sensor', T('tw_rm_kind_binary')]].map(([v, l]) => `<button class="chip${(s.outKind || 'sensor') === v ? ' on' : ''}" data-act="tw-rm-kind" data-v="${v}">${l}</button>`).join('')}</div>` : '';
+      const outKind = mode === 'remember' && keep === 'value' ? `<div class="twchips">${[['sensor', T('tw_rm_kind_sensor')], ['binary_sensor', T('tw_rm_kind_binary')]].map(([v, l]) => `<button class="chip${(s.outKind || 'sensor') === v ? ' on' : ''}" data-act="tw-rm-kind" data-v="${v}">${l}</button>`).join('')}</div>` : '';
       const extra = `<details class="twmore"${tw.trigs.length || tw.attrs.length ? ' open' : ''}><summary>${T('tw_more_opts')}</summary><div class="twform">${outKind}${mode === 'remember' ? this._twTrigsHtml() : ''}${this._twExtraAttrsHtml()}</div></details>`;
       return `${modeChips}${toChips}${fromFor}${counterOpts}${remBody}${extra}`;
     },
@@ -787,7 +790,8 @@ export const wizardPart = {
       const name = `<label>${T('tw_name')}<input name="tw_name" value="${esc(tw.name)}" placeholder="${esc(this._twNameGuess())}"></label>`;
       if (made && made.yaml) {
         const scHtml = type === 'number' ? `<label>${T('tw_sc_label')}<select name="tw_sc"><option value=""${!tw.sc ? ' selected' : ''}>${T('tw_sc_none_opt')}</option><option value="measurement"${tw.sc === 'measurement' ? ' selected' : ''}>${T('tw_measurement')}</option><option value="total"${tw.sc === 'total' ? ' selected' : ''}>${T('tw_sc_total')}</option><option value="total_increasing"${tw.sc === 'total_increasing' ? ' selected' : ''}>${T('tw_sc_total_inc')}</option></select></label>` : '';
-        return `<div class="twform">${name}${this._twFnHtml()}${type === 'number' ? `<label>${T('tw_unit')}<input name="tw_unit" value="${esc(tw.unit)}" placeholder="${esc(unit)}"></label>` : ''}${scHtml}<div class="hint">${T('tw_yaml_only')}</div>
+        const iconHtml = tw.mode === 'guided' ? `<label>${T('tw_custom_icon')}<input name="tw_icon" value="${esc(tw.icon)}" placeholder="mdi:home or {{ ... }}" spellcheck="false"></label>` : '';
+        return `<div class="twform">${name}${this._twFnHtml()}${type === 'number' ? `<label>${T('tw_unit')}<input name="tw_unit" value="${esc(tw.unit)}" placeholder="${esc(unit)}"></label>` : ''}${scHtml}${iconHtml}<div class="hint">${T('tw_yaml_only')}</div>
           <ol class="twyamlsteps"><li>${T('tw_yaml_1')}</li><li>${T('tw_yaml_2')}</li><li>${T('tw_yaml_3')}</li></ol></div>`;
       }
       const kinds = made ? tplKindsFor(type) : [];
@@ -802,7 +806,7 @@ export const wizardPart = {
       const scSel = type === 'number' && kind === 'sensor'
         ? `<label>${T('tw_sc_label')}<select name="tw_sc"><option value=""${!tw.sc ? ' selected' : ''}>${T('tw_sc_none_opt')}</option><option value="measurement"${tw.sc === 'measurement' ? ' selected' : ''}>${T('tw_measurement')}</option><option value="total"${tw.sc === 'total' ? ' selected' : ''}>${T('tw_sc_total')}</option><option value="total_increasing"${tw.sc === 'total_increasing' ? ' selected' : ''}>${T('tw_sc_total_inc')}</option></select></label>` : '';
       const metaMore = tw.mode === 'guided'
-        ? `<details class="twmore"${tw.icon || tw.availOverride || tw.attrs.length ? ' open' : ''}><summary>${T('tw_icon_avail_h')}</summary><div class="twform"><label>${T('tw_custom_icon')}<input name="tw_icon" value="${esc(tw.icon)}" placeholder="mdi:home or {{ ... }}" spellcheck="false"></label><label>${T('tw_custom_avail')}<input name="tw_avail_ov" value="${esc(tw.availOverride)}" placeholder="{{ has_value('sensor.example') }}" spellcheck="false"></label>${this._twExtraAttrsHtml()}</div></details>` : '';
+        ? `<details class="twmore"${tw.availOverride ? ' open' : ''}><summary>${T('tw_icon_avail_h')}</summary><div class="twform"><label>${T('tw_custom_avail')}<input name="tw_avail_ov" value="${esc(tw.availOverride)}" placeholder="{{ has_value('sensor.example') }}" spellcheck="false"></label><div class="hint">${T('tw_icon_yaml_note')}</div></div></details>` : '';
       return `<div class="twform">${kindHtml}${name}${this._twFnHtml()}
         ${type === 'number' ? `<label>${T('tw_unit')}<input name="tw_unit" value="${esc(tw.unit)}" placeholder="${esc(unit)}"></label>` : ''}
         ${showDc ? `<label>${T('tw_dc')}<select name="tw_devcls">${dcs.map((d) => `<option value="${d}"${tw.dc === d ? ' selected' : ''}>${d ? esc(pretty(d)) : T('tw_dc_none')}</option>`).join('')}</select></label>` : ''}
@@ -1521,23 +1525,31 @@ export const wizardPart = {
       const ok = bool ? (isScript ? ['condition', 'wait', 'variable', 'replace'] : ['condition', 'trigger', 'wait', 'variable', 'replace']) : ['variable', 'replace'];
       return ok.includes(tw.as) ? tw.as : ok[0];
     },
-    // the flow's form filled: only the fields it has, the availability in its section (Advanced options) when it has one
+    // the flow's form filled: only the fields it has, placing fields into top-level or expandable sections (e.g. availability)
     _twBody(schema, wanted, availability, keep) {
       const fields = Array.isArray(schema) ? schema : [];
-      const names = new Set(fields.map((f) => f && f.name).filter(Boolean));
+      const names = new Set(fields.filter((f) => f && f.type !== 'expandable').map((f) => f.name).filter(Boolean));
       const out = {};
       // what an options form already has (its actions…) is kept where the studio doesn't set it
       const had = (f) => (f && f.description ? f.description.suggested_value : undefined);
       if (keep) fields.forEach((f) => { if (f && f.type !== 'expandable' && had(f) !== undefined && !(f.name in wanted)) out[f.name] = had(f); });
       Object.entries(wanted).forEach(([k, v]) => { if ((!names.size || names.has(k)) && v !== '' && v != null) out[k] = v; });
-      const sec = fields.find((f) => f && f.type === 'expandable' && Array.isArray(f.schema) && f.schema.some((x) => x && x.name === 'availability'));
-      if (sec) {
+      const secs = fields.filter((f) => f && f.type === 'expandable' && Array.isArray(f.schema));
+      let availPlaced = false;
+      secs.forEach((sec) => {
         const inner = {};
-        if (keep) sec.schema.forEach((f) => { if (f && f.name !== 'availability' && had(f) !== undefined) inner[f.name] = had(f); });
-        if (availability) inner.availability = availability;
-        out[sec.name] = inner;
-      }
-      else if (availability && (!names.size || names.has('availability'))) out.availability = availability;
+        const secNames = new Set(sec.schema.map((x) => x && x.name).filter(Boolean));
+        if (keep) sec.schema.forEach((f) => { if (f && f.name !== 'availability' && !(f.name in wanted) && had(f) !== undefined) inner[f.name] = had(f); });
+        Object.entries(wanted).forEach(([k, v]) => { if (secNames.has(k) && v !== '' && v != null) inner[k] = v; });
+        if (secNames.has('availability')) {
+          availPlaced = true;
+          if (availability) inner.availability = availability;
+          out[sec.name] = inner;
+        } else if (Object.keys(inner).length) {
+          out[sec.name] = inner;
+        }
+      });
+      if (!availPlaced && availability && (!names.size || names.has('availability'))) out.availability = availability;
       return out;
     },
 };

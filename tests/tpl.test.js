@@ -292,7 +292,7 @@ const { tplCompile, tplCleanSpec, tplDecompile } = lib;
 
 // ---- 0.19.0: full Template Studio capabilities (all 8 categories) + human-readable Explainer
 {
-  const { tplCompile, tplHelper, tplAction, tplPut, tplKindsFor, tplExplain, tplSteps } = lib;
+  const { tplCompile, tplHelper, tplAction, tplActionRead, tplPut, tplKindsFor, tplExplain, tplSteps } = lib;
 
   // 1. Rich multi-condition logic: nested group, NOT state, numeric threshold, attribute check, compare 2, window
   const richLogic = tplCompile({
@@ -381,21 +381,41 @@ const { tplCompile, tplCleanSpec, tplDecompile } = lib;
     && remYaml.yaml.includes('triggers:') && remYaml.yaml.includes('at: "00:00:00"') && remYaml.yaml.includes('state_class: measurement'),
     [dMax, cntMid, remYaml.yaml]);
 
-  // 6. Helper metadata & controls: select, button, icon, custom avail, total_increasing, light/cover extras, YAML attributes
+  // 6. Helper metadata & controls: select, button, icon (YAML-only), custom avail, total_increasing, light/cover level/position, YAML attributes
+  const selMissing = tplHelper({ state: "{{ states('input_select.mode') }}", type: 'text' }, {
+    kind: 'select', name: 'Room Mode', acts: { select_option: tplAction('input_select.mode', 'select_option', 'option') },
+  });
   const selH = tplHelper({ state: "{{ states('input_select.mode') }}", type: 'text' }, {
     kind: 'select', name: 'Room Mode', icon: 'mdi:tune', avail: "{{ has_value('input_select.mode') }}",
     extra: { options: "{{ ['Home', 'Away'] }}" },
     acts: { select_option: tplAction('input_select.mode', 'select_option', 'option') },
     attrs: [['source', "{{ 'board' }}"]],
   });
+  const lightH = tplHelper({ state: "{{ is_state('light.a', 'on') }}", type: 'bool' }, {
+    kind: 'light', name: 'Dim Lamp',
+    extra: { level: "{{ state_attr('light.a', 'brightness') | int(0) }}" },
+    acts: { turn_on: tplAction('light.a', 'turn_on'), turn_off: tplAction('light.a', 'turn_off'), set_level: tplAction('light.a', 'turn_on', 'brightness') },
+  });
+  const covH = tplHelper({ state: "{{ is_state('cover.a', 'open') }}", type: 'bool' }, {
+    kind: 'cover', name: 'Shade',
+    extra: { position: "{{ state_attr('cover.a', 'current_position') | int(0) }}" },
+    acts: { open_cover: tplAction('cover.a', 'open_cover'), close_cover: tplAction('cover.a', 'close_cover'), set_cover_position: tplAction('cover.a', 'set_cover_position', 'position') },
+  });
   const btnH = tplHelper({ state: '', type: 'action' }, { kind: 'button', name: 'Ping', acts: { press: tplAction('script.ping', 'turn_on') } });
   const engH = tplHelper({ state: "{{ states('sensor.kwh') | float(0) }}", type: 'number' }, { kind: 'sensor', name: 'Grid Energy', unit: 'kWh', dc: 'energy', sc: 'total_increasing' });
-  check('0.19.0 helper supports select, button, icon, custom availability, total_increasing, and YAML attributes',
+  const remTimeBin = tplCompile({ src: { by: 'entity', id: 'binary_sensor.door' }, combine: 'remember', keep: 'time', outKind: 'binary_sensor' });
+  check('0.19.0 helper supports select, button, light level, cover position, YAML-only icon, custom availability, total_increasing, and YAML attributes',
     tplKindsFor('text').includes('select') && tplKindsFor('action').includes('button')
-    && selH.domain === 'select' && selH.missing.length === 0 && selH.yaml.includes('options:') && selH.yaml.includes('icon: "mdi:tune"') && selH.yaml.includes('availability:') && selH.yaml.includes('attributes:')
+    && selMissing.missing.includes('options')
+    && selH.domain === 'select' && selH.missing.length === 0 && !('icon' in selH.flow)
+    && selH.yaml.includes('options:') && selH.yaml.includes('icon: "mdi:tune"') && selH.yaml.includes('availability:') && selH.yaml.includes('attributes:')
+    && lightH.flow.level && !('level_template' in lightH.flow) && lightH.yaml.includes('level:') && !lightH.yaml.includes('level_template:')
+    && covH.flow.position && !('position_template' in covH.flow) && covH.yaml.includes('position:') && !covH.yaml.includes('position_template:')
+    && tplActionRead(lightH.flow.set_level)?.id === 'light.a' && tplActionRead(selH.flow.select_option)?.id === 'input_select.mode'
     && btnH.domain === 'button' && btnH.missing.length === 0 && btnH.yaml.includes('press:')
-    && engH.flow.state_class === 'total_increasing',
-    [selH, btnH, engH]);
+    && engH.flow.state_class === 'total_increasing'
+    && remTimeBin.outKind === 'sensor' && remTimeBin.type === 'timestamp',
+    [selMissing, selH, lightH, covH, btnH, engH, remTimeBin]);
 
   // 7. Insert into a Script (condition into sequence, wait into sequence, variable, replace)
   const scCfg = { alias: 'My script', sequence: [{ action: 'light.turn_on', target: { entity_id: 'light.a' }, data: { message: '{{ 1 }}' } }] };

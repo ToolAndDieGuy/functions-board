@@ -12,12 +12,12 @@ export const TPL_KINDS = {
   binary_sensor: { types: ['bool'], form: 'state', yaml: 'state', acts: [] },
   sensor: { types: ['number', 'text', 'timestamp'], form: 'state', yaml: 'state', acts: [] },
   switch: { types: ['bool'], form: 'value_template', yaml: 'state', acts: ['turn_on', 'turn_off'], need: 2 },
-  light: { types: ['bool'], form: 'state', yaml: 'state', acts: ['turn_on', 'turn_off', 'set_level'], need: 2, extras: ['level_template'] },
+  light: { types: ['bool'], form: 'state', yaml: 'state', acts: ['turn_on', 'turn_off', 'set_level'], need: 2, extras: ['level'] },
   fan: { types: ['bool'], form: 'state', yaml: 'state', acts: ['turn_on', 'turn_off'], need: 2 },
   lock: { types: ['bool'], form: 'state', yaml: 'state', acts: ['lock', 'unlock'], need: 2 },
-  cover: { types: ['bool'], form: 'state', yaml: 'state', acts: ['open_cover', 'close_cover', 'stop_cover', 'set_cover_position'], need: 2, extras: ['position_template'] },
+  cover: { types: ['bool'], form: 'state', yaml: 'state', acts: ['open_cover', 'close_cover', 'stop_cover', 'set_cover_position'], need: 2, extras: ['position'] },
   number: { types: ['number'], form: 'state', yaml: 'state', acts: ['set_value'], need: 1 },
-  select: { types: ['text'], form: 'state', yaml: 'state', acts: ['select_option'], need: 1, extras: ['options'] },
+  select: { types: ['text'], form: 'state', yaml: 'state', acts: ['select_option'], need: 1, extras: ['options'], needExtras: ['options'] },
   button: { types: ['action'], form: null, yaml: null, acts: ['press'], need: 1 },
 };
 // the kinds a template of this type can be
@@ -39,7 +39,7 @@ export function tplActionRead(list) {
   const a = list[0] || {};
   const act = a.action || a.service, t = a.target && a.target.entity_id;
   if (typeof act !== 'string' || typeof t !== 'string' || !act.includes('.') || Object.keys(a).some((k) => !['action', 'service', 'target', 'data'].includes(k))) return null;
-  const extra = a.data && Object.keys(a.data).some((k) => k !== 'value');
+  const extra = a.data && Object.entries(a.data).some(([k, v]) => !['value', 'option', 'position', 'brightness'].includes(k) || String(v).trim() !== `{{ ${k} }}`);
   if (extra || act.split('.')[0] !== t.split('.')[0]) return null;
   return { id: t, service: act.split('.')[1] };
 }
@@ -89,8 +89,8 @@ export function tplHelper(made, o = {}) {
   });
   const acts = {};
   K.acts.forEach((k) => { if (o.acts && Array.isArray(o.acts[k]) && o.acts[k].length) acts[k] = o.acts[k]; });
-  const missing = K.acts.slice(0, K.need || 0).filter((k) => !acts[k]);
-  const flow = Object.assign({ name }, K.form ? { [K.form]: made.state } : {}, fields, extraFields, icon ? { icon } : {}, acts);
+  const missing = K.acts.slice(0, K.need || 0).filter((k) => !acts[k]).concat((K.needExtras || []).filter((k) => !extraFields[k]));
+  const flow = Object.assign({ name }, K.form ? { [K.form]: made.state } : {}, fields, extraFields, acts);
   // YAML: Home Assistant's template: section, its keys (state, not value_template), a unique_id to find it by
   const attrsRaw = (Array.isArray(o.attrs) && o.attrs.length ? o.attrs : made.extraAttrs) || [];
   const attrs = {};

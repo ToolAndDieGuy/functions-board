@@ -900,3 +900,103 @@ test('0.17.0 Template Studio: goals first, Home Assistant\'s value as it\'s buil
   check('0.17.0 ... the preview\'s flow is given up when the studio saves', !(await flowOpen()));
   await ctx.close();
 });
+
+test('0.19.0 Template Studio: select, button, light brightness and cover position saved through Home Assistant\'s flow and read back', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  await setMode(page, 'full');
+  await openFn(page, /garage/i);
+  const madeSel = await ws(page, { type: 'input_select/create', name: 'Studio mode target', options: ['Home', 'Away', 'Night'] });
+  const targetSel = 'input_select.' + madeSel.id;
+  try {
+    await until(() => page.evaluate((k) => !!document.querySelector('home-assistant').hass.states[k], targetSel), 10000);
+    // 1. Select template helper with options + select_option
+    await el(page, (b) => b._twOpen({ goal: 'words' }));
+    await fbq(page, '.twdlg input[name="tw_eflt"]').fill(targetSel);
+    await fbq(page, `.twdlg [data-act="tw-ent"][data-k="${targetSel}"]`).click();
+    await fbq(page, '.twdlg [data-act="tw-wmode"][data-v="text"]').click();
+    await fbq(page, '.twdlg [data-act="tw-kind"][data-v="select"]').click();
+    await fbq(page, '.twdlg input[name="tw_name"]').fill('Studio house mode');
+    await fbq(page, '.twdlg input[name="tw_ex_options"]').fill("{{ ['Home', 'Away', 'Night'] }}");
+    await fbq(page, '.twdlg input[name="tw_aid_select_option"]').fill(targetSel);
+    await page.waitForTimeout(300);
+    await fbq(page, '.twdlg [data-act="tw-save"]').click();
+    const selId = await until(() => page.evaluate(() => Object.keys(document.querySelector('home-assistant').hass.states).find((k) => /^select\.studio_house_mode/.test(k)) || null), 20000);
+    await svc(page, 'select', 'select_option', { entity_id: selId, option: 'Away' });
+    await until(async () => (await states(page, [targetSel]))[targetSel] === 'Away' || null, 10000);
+    await until(async () => (await states(page, [selId]))[selId] === 'Away' || null, 10000);
+    const selAttrs = await page.evaluate((i) => document.querySelector('home-assistant').hass.states[i].attributes, selId);
+    const selBack = await el(page, async (b, i) => (await b._twFromHelper({ key: i, name: 'x' })) && { kind: b._tsw.kind, extra: b._tsw.extra, acts: b._tsw.acts }, selId);
+    check('0.19.0 select helper saves options & select_option, runs in HA, and reopens with them read back',
+      Array.isArray(selAttrs.options) && selAttrs.options.includes('Away')
+      && selBack && selBack.kind === 'select' && /Home/.test(selBack.extra.options || '') && selBack.acts.select_option && selBack.acts.select_option.id === targetSel,
+      { selAttrs, selBack });
+    await el(page, (b) => b._closeModal());
+
+    // 2. Light template helper with level (brightness) + set_level
+    await svc(page, 'light', 'turn_on', { entity_id: 'light.bed_light', brightness: 120 });
+    await until(() => page.evaluate(() => (document.querySelector('home-assistant').hass.states['light.bed_light']?.attributes.brightness) === 120 || null), 10000);
+    await el(page, (b) => b._twOpen({ goal: 'logic' }));
+    await fbq(page, '.twdlg input[name="tw_cid_0"]').fill('light.bed_light');
+    await fbq(page, '.twdlg input[name="tw_cst_0"]').fill('on');
+    await fbq(page, '.twdlg [data-act="tw-kind"][data-v="light"]').click();
+    await fbq(page, '.twdlg input[name="tw_name"]').fill('Studio dim lamp');
+    await fbq(page, '.twdlg input[name="tw_ex_level"]').fill("{{ state_attr('light.bed_light', 'brightness') | int(0) }}");
+    await fbq(page, '.twdlg input[name="tw_aid_turn_on"]').fill('light.bed_light');
+    await fbq(page, '.twdlg input[name="tw_aid_turn_off"]').fill('light.bed_light');
+    await fbq(page, '.twdlg input[name="tw_aid_set_level"]').fill('light.bed_light');
+    await page.waitForTimeout(300);
+    await fbq(page, '.twdlg [data-act="tw-save"]').click();
+    const lightId = await until(() => page.evaluate(() => Object.keys(document.querySelector('home-assistant').hass.states).find((k) => /^light\.studio_dim_lamp/.test(k)) || null), 20000);
+    await until(() => page.evaluate((i) => document.querySelector('home-assistant').hass.states[i]?.attributes.brightness === 120 || null, lightId), 10000);
+    await svc(page, 'light', 'turn_on', { entity_id: lightId, brightness: 200 });
+    await until(() => page.evaluate(() => document.querySelector('home-assistant').hass.states['light.bed_light']?.attributes.brightness === 200 || null), 10000);
+    await until(() => page.evaluate((i) => document.querySelector('home-assistant').hass.states[i]?.attributes.brightness === 200 || null, lightId), 10000);
+    const lightBack = await el(page, async (b, i) => (await b._twFromHelper({ key: i, name: 'x' })) && { kind: b._tsw.kind, extra: b._tsw.extra, acts: b._tsw.acts }, lightId);
+    check('0.19.0 light helper saves level & set_level to HA, reflects and changes brightness, and reopens with level read back',
+      lightBack && lightBack.kind === 'light' && /brightness/.test(lightBack.extra.level || '') && lightBack.acts.set_level && lightBack.acts.set_level.id === 'light.bed_light',
+      lightBack);
+    await el(page, (b) => b._closeModal());
+
+    // 3. Cover template helper with position + set_cover_position
+    const covTarget = await page.evaluate(() => Object.keys(document.querySelector('home-assistant').hass.states).find((k) => k.startsWith('cover.') && document.querySelector('home-assistant').hass.states[k].attributes.current_position != null) || null);
+    if (covTarget) {
+      const p0 = await page.evaluate((k) => document.querySelector('home-assistant').hass.states[k].attributes.current_position, covTarget);
+      await el(page, (b) => b._twOpen({ goal: 'logic' }));
+      await fbq(page, '.twdlg input[name="tw_cid_0"]').fill(covTarget);
+      await fbq(page, '.twdlg input[name="tw_cst_0"]').fill('open');
+      await fbq(page, '.twdlg [data-act="tw-kind"][data-v="cover"]').click();
+      await fbq(page, '.twdlg input[name="tw_name"]').fill('Studio shade');
+      await fbq(page, '.twdlg input[name="tw_ex_position"]').fill(`{{ state_attr('${covTarget}', 'current_position') | int(0) }}`);
+      await fbq(page, '.twdlg input[name="tw_aid_open_cover"]').fill(covTarget);
+      await fbq(page, '.twdlg input[name="tw_aid_close_cover"]').fill(covTarget);
+      await fbq(page, '.twdlg input[name="tw_aid_set_cover_position"]').fill(covTarget);
+      await page.waitForTimeout(300);
+      await fbq(page, '.twdlg [data-act="tw-save"]').click();
+      const covId = await until(() => page.evaluate(() => Object.keys(document.querySelector('home-assistant').hass.states).find((k) => /^cover\.studio_shade/.test(k)) || null), 20000);
+      await until(() => page.evaluate(([i, p]) => document.querySelector('home-assistant').hass.states[i]?.attributes.current_position === p || null, [covId, p0]), 10000);
+      const wantPos = p0 === 50 ? 25 : 50;
+      await svc(page, 'cover', 'set_cover_position', { entity_id: covId, position: wantPos });
+      await until(() => page.evaluate(([k, p]) => document.querySelector('home-assistant').hass.states[k]?.attributes.current_position !== p || null, [covTarget, p0]), 10000);
+      const covBack = await el(page, async (b, i) => (await b._twFromHelper({ key: i, name: 'x' })) && { kind: b._tsw.kind, extra: b._tsw.extra }, covId);
+      check('0.19.0 cover helper saves position & set_cover_position to HA, reports current_position, and reopens with position read back',
+        covBack && covBack.kind === 'cover' && /current_position/.test(covBack.extra.position || ''), covBack);
+      await el(page, (b) => b._closeModal());
+    }
+
+    // 4. Button template helper with press action
+    await svc(page, 'input_boolean', 'turn_off', { entity_id: 'input_boolean.filter_due' });
+    await el(page, (b) => b._twOpen({ custom: true }));
+    await fbq(page, '.twdlg [data-act="tw-ctype"][data-v="action"]').click();
+    await fbq(page, '.twdlg input[name="tw_name"]').fill('Studio ping button');
+    await fbq(page, '.twdlg input[name="tw_aid_press"]').fill('input_boolean.filter_due');
+    await page.waitForTimeout(300);
+    await fbq(page, '.twdlg [data-act="tw-save"]').click();
+    const btnId = await until(() => page.evaluate(() => Object.keys(document.querySelector('home-assistant').hass.states).find((k) => /^button\.studio_ping_button/.test(k)) || null), 20000);
+    await svc(page, 'button', 'press', { entity_id: btnId });
+    await until(async () => (await states(page, ['input_boolean.filter_due']))['input_boolean.filter_due'] === 'on' || null, 10000);
+    check('0.19.0 button helper saves press action to HA and pressing it runs the target action', true);
+  } finally {
+    await ws(page, { type: 'input_select/delete', input_select_id: madeSel.id }).catch(() => {});
+    await ctx.close();
+  }
+});

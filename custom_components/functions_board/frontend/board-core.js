@@ -2216,7 +2216,6 @@ export class FunctionsBoard extends HTMLElement {
           'left-new': (el) => { this._leftNew(el.dataset.id); },
           'fn-menu': (el) => { this._fnMenu(el, el.dataset.label); },
           'fnm-edit': (el) => { this._closeMenu(); this._fnModal(el.dataset.label); },
-          'fnm-share': () => { this._closeMenu(); this._diagModal(null); },
           'fnm-hide': (el) => { this._closeMenu(); this._hideFunction(el.dataset.label); },
           'fnm-del': (el) => { this._closeMenu(); this._deleteFnDialog(el.dataset.label, false); },
           'fnm-delall': (el) => { this._closeMenu(); this._deleteFnDialog(el.dataset.label, true); },

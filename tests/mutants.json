@@ -3305,5 +3305,21 @@
   "suite": "board-regress",
   "only": "0.19.0",
   "expect": "Back to builder returns directly to Studio"
+ },
+ {
+  "name": "helper: light uses legacy level_template instead of level (0.19.0)",
+  "file": "custom_components/functions_board/frontend/lib/tpl/helper.js",
+  "find": "light: { types: ['bool'], form: 'state', yaml: 'state', acts: ['turn_on', 'turn_off', 'set_level'], need: 2, extras: ['level'] },",
+  "replace": "light: { types: ['bool'], form: 'state', yaml: 'state', acts: ['turn_on', 'turn_off', 'set_level'], need: 2, extras: ['level_template'] },",
+  "suite": "tpl",
+  "expect": "light level, cover position"
+ },
+ {
+  "name": "helper: UI helper flow includes icon field dropped by HA (0.19.0)",
+  "file": "custom_components/functions_board/frontend/lib/tpl/helper.js",
+  "find": "const flow = Object.assign({ name }, K.form ? { [K.form]: made.state } : {}, fields, extraFields, acts);",
+  "replace": "const flow = Object.assign({ name }, K.form ? { [K.form]: made.state } : {}, fields, extraFields, icon ? { icon } : {}, acts);",
+  "suite": "tpl",
+  "expect": "YAML-only icon"
  }
 ]

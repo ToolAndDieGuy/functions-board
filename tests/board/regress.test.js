@@ -3092,17 +3092,21 @@ test('0.19.0 Template Studio: Custom Jinja mode, Guided->Custom->Explain->Back r
   await setMode(page, 'full');
   await openFn(page, /garage/i);
 
-  // 1. Custom Jinja mode: switch tab, edit state/avail/icon (using a corpus template FakeHA knows), check YAML
+  // 1. Custom Jinja mode: switch tab, edit state/avail; icon field appears only for YAML helpers (not UI helpers)
   const sampleTpl = "{{ states('sensor.kitchen_temp') | float(0) | round(1) }}";
   await el(page, (b) => b._twOpen({}));
   await fbq(page, '.twdlg [data-act="tw-mode"][data-v="custom"]').click();
   await fbq(page, '.twdlg textarea[name="tw_cstate"]').waitFor({ timeout: 5000 });
   await fbq(page, '.twdlg textarea[name="tw_cstate"]').fill(sampleTpl);
   await fbq(page, '.twdlg input[name="tw_cavail"]').fill("{{ has_value('sensor.kitchen_temp') }}");
+  const iconHiddenForUi = (await fbq(page, '.twdlg input[name="tw_cicon"]').count()) === 0;
+  await fbq(page, '.twdlg input[name="tw_cyaml"]').check();
+  await fbq(page, '.twdlg input[name="tw_cicon"]').waitFor({ timeout: 5000 });
   await fbq(page, '.twdlg input[name="tw_cicon"]').fill('mdi:thermometer');
   const custYaml = await el(page, (b) => b._twYamlText());
-  check('0.19.0 Custom Jinja mode compiles state, availability, and icon into helper YAML',
-    custYaml.includes("states('sensor.kitchen_temp')") && custYaml.includes("has_value('sensor.kitchen_temp')") && custYaml.includes('icon: "mdi:thermometer"'), custYaml);
+  check('0.19.0 Custom Jinja mode hides icon for UI helpers and compiles state, availability, and icon into YAML',
+    iconHiddenForUi && custYaml.includes("states('sensor.kitchen_temp')") && custYaml.includes("has_value('sensor.kitchen_temp')") && custYaml.includes('icon: "mdi:thermometer"'), { iconHiddenForUi, custYaml });
+  await fbq(page, '.twdlg input[name="tw_cyaml"]').uncheck();
 
   // 2. Explain from Studio has persistent Back-to-builder button & step span highlighting (tx-hi)
   await fbq(page, '.twdlg [data-act="tw-explain"]').click();
@@ -3148,15 +3152,14 @@ test('0.19.0 Template Studio: Custom Jinja mode, Guided->Custom->Explain->Back r
     await el(page, (b) => !!(b._sbx.opts.derived['sensor.draft_door_check'] && b._sbx.opts.derived['sensor.draft_door_check'].rule.kind === 'template')));
   await fbq(page, '.drawer [data-act="close"]').click();
 
-  // 4. Function menu has Share / Export YAML and role="menu" / role="menuitem"
+  // 4. Function menu has role="menu" / role="menuitem"
   await fbq(page, '.title [data-act="fn-menu"]').click();
   const menuMeta = await el(page, (b) => ({
     role: b._menuEl && b._menuEl.getAttribute('role'),
-    share: !!(b._menuEl && b._menuEl.querySelector('[data-act="fnm-share"]')),
     itemRole: b._menuEl && b._menuEl.querySelector('.mi') && b._menuEl.querySelector('.mi').getAttribute('role'),
   }));
-  check('0.19.0 function menu exposes Share / Export YAML and menu ARIA roles',
-    menuMeta.role === 'menu' && menuMeta.itemRole === 'menuitem' && menuMeta.share, menuMeta);
+  check('0.19.0 function menu exposes menu ARIA roles',
+    menuMeta.role === 'menu' && menuMeta.itemRole === 'menuitem', menuMeta);
   check('0.19.0 Template Studio & UX polish: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
