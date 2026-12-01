@@ -3163,3 +3163,81 @@ test('0.19.0 Template Studio: Custom Jinja mode, Guided->Custom->Explain->Back r
   check('0.19.0 Template Studio & UX polish: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
+
+test('0.19.0 phone: Sandbox with every section expanded and overflowing panels (Runs, Debug, Versions, Problems) scroll above the bottom bar', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  await page.setViewportSize({ width: 412, height: 860 });
+  await page.waitForTimeout(800);
+
+  // 1. Sandbox: open and expand every control section
+  await fbq(page, '.tools [data-act="sandbox"]').click();
+  await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
+  await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });
+  await el(page, (b) => {
+    b._$.drawer.querySelectorAll('.sbsech button[aria-expanded="false"]').forEach((btn) => btn.click());
+  });
+  await page.waitForTimeout(200);
+  const sbxInfo = await el(page, (b) => {
+    const d = b._$.drawer, t = b._$.tools, ctl = d.querySelector('.sbctl'), dbg = d.querySelector('.dbg');
+    const dr = d.getBoundingClientRect(), tr = t.getBoundingClientRect();
+    const visibleChildren = [...dbg.children].filter((c) => !c.hidden && c.getBoundingClientRect().height > 0);
+    const lastBottom = visibleChildren.length ? Math.max(...visibleChildren.map((c) => c.getBoundingClientRect().bottom)) : 0;
+    const beforeScroll = ctl.scrollTop;
+    ctl.scrollTop = 120;
+    const afterScroll = ctl.scrollTop;
+    ctl.scrollTop = 0;
+    return {
+      drawerBottom: Math.round(dr.bottom), toolsTop: Math.round(tr.top), lastBottom: Math.round(lastBottom),
+      scrollH: ctl.scrollHeight, clientH: ctl.clientHeight, beforeScroll, afterScroll,
+      overflowY: getComputedStyle(ctl).overflowY, drawerOverflow: getComputedStyle(d).overflow,
+    };
+  });
+  check('0.19.0 phone Sandbox: with every section expanded, controls scroll and the last element stays above the bottom bar',
+    sbxInfo.drawerBottom <= sbxInfo.toolsTop + 1 && sbxInfo.lastBottom <= sbxInfo.toolsTop + 1
+    && sbxInfo.scrollH > sbxInfo.clientH && sbxInfo.afterScroll > sbxInfo.beforeScroll
+    && sbxInfo.drawerOverflow === 'hidden', sbxInfo);
+  await fbq(page, '.drawer [data-act="close"]').click();
+
+  // 2. Runs, Debug, Versions, Problems with overflowing content all scroll inside the drawer above the bottom bar
+  const checkPanel = async (openFnCall, scrollerSel) => el(page, (b, [sel]) => {
+    const d = b._$.drawer, t = b._$.tools, sc = d.querySelector(sel);
+    if (!sc) return { missing: sel };
+    const filler = document.createElement('div');
+    filler.style.cssText = 'height:1800px;flex:none';
+    filler.className = 'fb-test-filler';
+    sc.appendChild(filler);
+    const dr = d.getBoundingClientRect(), tr = t.getBoundingClientRect(), sr = sc.getBoundingClientRect();
+    sc.scrollTop = 120;
+    const moved = sc.scrollTop;
+    filler.remove();
+    return { drawerBottom: Math.round(dr.bottom), toolsTop: Math.round(tr.top), scBottom: Math.round(sr.bottom), moved };
+  }, [scrollerSel]);
+
+  await fbq(page, '.tools [data-act="runs"]').click();
+  await fbq(page, '.drawer .runs').waitFor({ timeout: 5000 });
+  const runsInfo = await checkPanel(null, '.runs');
+  check('0.19.0 phone Runs panel scrolls above the bottom bar when overflowing',
+    runsInfo.drawerBottom <= runsInfo.toolsTop + 1 && runsInfo.scBottom <= runsInfo.toolsTop + 1 && runsInfo.moved > 0, runsInfo);
+
+  await fbq(page, '.tools [data-act="debug"]').click();
+  await fbq(page, '.drawer .dtl').waitFor({ timeout: 5000 });
+  const dbgInfo = await checkPanel(null, '.dtl');
+  check('0.19.0 phone Debug panel scrolls above the bottom bar when overflowing',
+    dbgInfo.drawerBottom <= dbgInfo.toolsTop + 1 && dbgInfo.scBottom <= dbgInfo.toolsTop + 1 && dbgInfo.moved > 0, dbgInfo);
+
+  await fbq(page, '.tools [data-act="versions"]').click();
+  await fbq(page, '.drawer .vers').waitFor({ timeout: 5000 });
+  const verInfo = await checkPanel(null, '.vers');
+  check('0.19.0 phone Versions panel scrolls above the bottom bar when overflowing',
+    verInfo.drawerBottom <= verInfo.toolsTop + 1 && verInfo.scBottom <= verInfo.toolsTop + 1 && verInfo.moved > 0, verInfo);
+
+  await el(page, (b) => b._openProblems(b._data.ui.current));
+  await fbq(page, '.drawer .probs').waitFor({ timeout: 5000 });
+  const probInfo = await checkPanel(null, '.probs');
+  check('0.19.0 phone Problems panel scrolls above the bottom bar when overflowing',
+    probInfo.drawerBottom <= probInfo.toolsTop + 1 && probInfo.scBottom <= probInfo.toolsTop + 1 && probInfo.moved > 0, probInfo);
+
+  check('0.19.0 phone panels: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});

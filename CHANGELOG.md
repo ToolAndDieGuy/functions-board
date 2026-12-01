@@ -17,6 +17,7 @@
   - Clicking a step or trap highlights its exact span in the template editor; opening Explain from Studio now shows a persistent *Back to builder* button.
 - **Studio & Board UX polish:**
   - Independent desktop scroll panes for Template Studio and Explain, *Show all* toggle on the entity picker, accurate operator/direction-aware auto-names, ARIA `menu`/`menuitem` roles, and cleaner compact phone headers.
+  - **Phones & narrow screens:** Sandbox controls (`.sbctl`) now scroll cleanly inside the panel so Saved checks and *Coming up* stay pinned above the bottom toolbar instead of spilling over it; `.drawer` clips overflow and `.runs`/`.dtl`/`.probs` enforce `min-height: 0` scrolling.
 
 ## 0.18.3 (2026-11-30)
 

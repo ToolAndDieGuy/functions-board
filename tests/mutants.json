@@ -3321,5 +3321,14 @@
   "replace": "const flow = Object.assign({ name }, K.form ? { [K.form]: made.state } : {}, fields, extraFields, icon ? { icon } : {}, acts);",
   "suite": "tpl",
   "expect": "YAML-only icon"
+ },
+ {
+  "name": "styles: Sandbox controls (.sbctl) don't scroll on phone (0.19.0)",
+  "file": "custom_components/functions_board/frontend/lib/styles.js",
+  "find": ".sbctl{flex:0 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:2px;padding:6px 10px;border-bottom:1px solid var(--divider-color)}",
+  "replace": ".sbctl{display:flex;flex-direction:column;gap:2px;padding:6px 10px;border-bottom:1px solid var(--divider-color)}",
+  "suite": "board-regress",
+  "only": "0.19.0 phone",
+  "expect": "phone Sandbox: with every section expanded"
  }
 ]
