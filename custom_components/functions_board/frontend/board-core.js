@@ -3087,13 +3087,15 @@ export class FunctionsBoard extends HTMLElement {
     _renderRaw(template, variables) {
       if (!this._clock.running || !this.isConnected) return Promise.reject(new Error('stopped'));
       return new Promise((res, rej) => {
-        let done = false, un = null;
-        const fin = (f, v) => { if (done) return; done = true; this._clock.cancel(to); f(v); if (un) this._ha.drop(un); };
+        let done = false, un = null, dropped = false;
+        const dropOnce = (p) => { if (dropped || !p) return; dropped = true; this._ha.drop(p); };
+        const fin = (f, v) => { if (done) return; done = true; this._clock.cancel(to); f(v); dropOnce(un); };
         const to = this._clock.deadline(8000, () => fin(rej, new Error('timeout')));
         un = this._haConn.subscribeMessage((m) => {
+          if (!this._clock.running || !this.isConnected) { fin(rej, new Error('stopped')); return; }
           if (m && m.error) { if (m.level !== 'WARNING') fin(rej, new Error(String(m.error))); return; }
           fin(res, m ? m.result : null);
-        }, { type: 'render_template', template, variables, strict: false, report_errors: true }).then((u) => { if (done && u) this._ha.drop(u); return u; }).catch((e) => { fin(rej, new Error((e && (e.message || e.code)) || 'error')); return null; });
+        }, { type: 'render_template', template, variables, strict: false, report_errors: true }).then((u) => { if (done || !this._clock.running || !this.isConnected) dropOnce(u); return u; }).catch((e) => { fin(rej, new Error((e && (e.message || e.code)) || 'error')); return null; });
       });
     }
     _fitK(R) { const a = this._flowArea(); return Math.min((a.W - 2 * a.pad) / Math.max(1, R.x1 - R.x0), (a.H - 2 * a.pad) / Math.max(1, R.y1 - R.y0)); }

@@ -3734,6 +3734,25 @@ test('0.20.0 Replace device & broken-entity suggestions: Problems drawer, Impact
   });
   check('0.20.0 phone viewport: Replace dialog fits cleanly with no horizontal overflow', mob.overflow <= 2 && mob.w <= 412, mob);
   await el(page, (b) => b._closeModal());
+  // 5. _renderRaw drops its subscription only once when an error event arrives before subscribeMessage resolves
+  const unsubOnce = await el(page, async (b) => {
+    let unsubs = 0;
+    const orig = b._haConn.subscribeMessage;
+    b._haConn.subscribeMessage = (cb) => new Promise((resolve) => {
+      Promise.resolve().then(() => {
+        cb({ error: 'TemplateSyntaxError', level: 'ERROR' });
+        setTimeout(() => resolve(() => { unsubs++; }), 10);
+      });
+    });
+    try {
+      await b._renderRaw('{{ bad', {}).catch(() => null);
+      await new Promise((r) => setTimeout(r, 40));
+      return unsubs;
+    } finally {
+      b._haConn.subscribeMessage = orig;
+    }
+  });
+  check('0.20.0 _renderRaw unsubscribes at most once when error event precedes subscribe result', unsubOnce === 1, unsubOnce);
   check('0.20.0 Replace device & suggestions: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
