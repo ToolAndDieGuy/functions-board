@@ -58,7 +58,7 @@ export function analyze(cfg, isScript, known) {
     if (TPL_RE.test(x)) { scan(x, role === 'action' || role === 'call' ? 'condition' : role); return; }
     x.split(',').map((s) => s.trim()).forEach((s) => {
       if (EXACT_RE.test(s)) add(s, role, svc);
-      else if (REGID_RE.test(s)) { const e = known(s); if (e) add(e, role, svc); }
+      else if (REGID_RE.test(s)) add(known(s) || s, role, svc);
     });
   });
   // inList: the node is one entry of a list of conditions, where a bare template is a condition of its own
@@ -150,7 +150,12 @@ export function analyze(cfg, isScript, known) {
       if (typeof node.event === 'string' && node.trigger == null && node.platform == null) add('event:' + node.event, 'action', 'fire');
       if (typeof node.scene === 'string') add(node.scene, 'action', 'activate');
       if (typeof node.device_id === 'string' && node.domain && node.type && node.condition == null) {
+        const outerDom = sdom, outerAct = act;
+        sdom = String(node.domain); act = node;
+        if (node.entity_id != null) ids(node.entity_id, 'action', String(node.type));
         add('device:' + node.device_id, 'action', String(node.type));
+        sdom = outerDom; act = outerAct;
+        tf = outerTf; kind = outerKind; cond = outerCond; trig = outerTrig;
         return;
       }
     }
@@ -165,9 +170,10 @@ export function analyze(cfg, isScript, known) {
       }
       if (SKIP_KEYS.has(k) && typeof v === 'string') continue;
       let m = mode;
-      if (k === 'wait_for_trigger') m = 'wait';
+      if (k === 'variables') m = 'condition';
+      else if (k === 'wait_for_trigger') m = 'wait';
       else if (mode !== 'trigger' && mode !== 'wait' && COND_KEYS.has(k)) m = 'condition';
-      if (mode !== 'trigger' && mode !== 'wait' && (ACTION_KEYS.has(k) || (k === 'action' && typeof v !== 'string'))) m = 'action';
+      if (mode !== 'trigger' && mode !== 'wait' && k !== 'variables' && (ACTION_KEYS.has(k) || (k === 'action' && typeof v !== 'string'))) m = 'action';
       walk(v, m, m === 'condition' && CLIST_KEYS.has(k));
     }
     tf = outerTf; kind = outerKind; cond = outerCond; trig = outerTrig;
@@ -180,6 +186,7 @@ export function analyze(cfg, isScript, known) {
     cidx = -1;
     walk(cfg.actions != null ? cfg.actions : cfg.action, 'action');
     walk(cfg.variables, 'condition');
+    walk(cfg.trigger_variables, 'condition');
   }
   return { refs, badges };
 }
@@ -275,7 +282,7 @@ export function findProblems(items, members, ctx) {
       } else if (ref.startsWith('svc:')) {
         const svc = ref.slice(4), i = svc.indexOf('.');
         if (i > 0 && !ctx.service(svc.slice(0, i), svc.slice(i + 1))) add('error', 's_missing', svc, it.key);
-      } else if (EXACT_RE.test(ref)) {
+      } else if (EXACT_RE.test(ref) || REGID_RE.test(ref)) {
         entity(ref, it.key);
       }
       // the service an action calls (targets checked above): it must exist for the step to run
@@ -647,7 +654,7 @@ export function alignY(layers, ins, outs, hOf, y) {
 /* ---------- loops: an automation or script whose own effects can set it off again ---------- */
 // what a service leaves its entity in, for the common ones; anything else counts as "could be anything"
 export const RESULT = { turn_on: ['on'], turn_off: ['off'], open_cover: ['open', 'opening'], close_cover: ['closed', 'closing'],
-  lock: ['locked', 'locking'], unlock: ['unlocked', 'unlocking'], open: ['open', 'opening'],
+  lock: ['locked', 'locking'], unlock: ['unlocked', 'unlocking'], open: ['open', 'opening'], close: ['closed', 'closing'],
   start: ['active'], pause: ['paused'], cancel: ['idle'], finish: ['idle'] };
 export const TIMER_EVENTS = { 'timer.finished': ['start', 'change', 'finish'], 'timer.cancelled': ['cancel'],
   'timer.started': ['start'], 'timer.restarted': ['start'], 'timer.paused': ['pause'] };
@@ -688,15 +695,20 @@ export function loopEdges(keys, edges) {
     if (logic(x)) return;
     ins.forEach((a) => {
       if (a.role !== 'action' || !logic(a.from)) return;
-      const seen = new Map([[x, [a.id]]]), q = [x];
+      const seen = new Map([[x, { path: [a.id], sameSvc: true }]]), q = [x];
       while (q.length) {
-        const u = q.shift();
-        (spread.get(u) || []).forEach((sp) => { if (!seen.has(sp.to) && !logic(sp.to)) { seen.set(sp.to, seen.get(u).concat([sp.id])); q.push(sp.to); } });
+        const u = q.shift(), cur = seen.get(u);
+        (spread.get(u) || []).forEach((sp) => {
+          if (logic(sp.to)) return;
+          const sameSvc = cur.sameSvc && sp.role === 'action' && !u.startsWith('scene.');
+          const old = seen.get(sp.to);
+          if (!old) { seen.set(sp.to, { path: cur.path.concat([sp.id]), sameSvc }); q.push(sp.to); }
+          else if (old.sameSvc && !sameSvc) { old.sameSvc = false; q.push(sp.to); }
+        });
       }
-      seen.forEach((path, y) => (from.get(y) || []).forEach((t) => {
-        const direct = y === x;
-        if (direct && !canSetOff(a.svcs, x, t)) return;
-        if (direct && t.to === a.from && sameState(a.svcs, t)) return;
+      seen.forEach(({ path, sameSvc }, y) => (from.get(y) || []).forEach((t) => {
+        if (sameSvc && !canSetOff(a.svcs, y, t)) return;
+        if (sameSvc && t.to === a.from && sameState(a.svcs, t)) return;
         hops.push({ a: a.from, b: t.to, ids: path.concat([t.id]) });
       }));
     });

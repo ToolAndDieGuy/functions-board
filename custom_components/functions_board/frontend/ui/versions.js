@@ -120,7 +120,7 @@ export const versionsPart = {
         + `<button class="ib" data-act="diag" data-ver="${esc(v.id)}" title="${T('diag_ver_t')}"><ha-icon icon="mdi:file-download-outline"></ha-icon></button><button class="ib" data-act="ver-edit" data-id="${esc(v.id)}" title="${T('ver_edit_t')}"><ha-icon icon="mdi:pencil-outline"></ha-icon></button><button class="ib" data-act="ver-del" data-id="${esc(v.id)}" title="${T('ver_del_t')}"><ha-icon icon="mdi:delete-outline"></ha-icon></button></div></div>`;
       // Save (over the active version, or the one unsaved changes came from: what's there now, its layout too) and
       // Save as copy; on the active version's row they stand in for Make active
-      const saveOver = base ? `<button class="primary" data-act="ver-over" title="${T('ver_over_t', { name: esc(base.name) })}"><ha-icon icon="mdi:content-save-outline"></ha-icon>${T('ver_over_b')}</button>` : '';
+      const saveOver = base ? `<button class="primary" data-act="ver-over" title="${esc(T('ver_over_t', { name: base.name }))}"><ha-icon icon="mdi:content-save-outline"></ha-icon>${T('ver_over_b')}</button>` : '';
       const copy = `<button${saveOver || !vs.length ? ' class="' + (saveOver ? '' : 'primary') + '"' : ''} data-act="ver-new"><ha-icon icon="mdi:content-copy"></ha-icon>${vs.length ? T('ver_copy_b') : T('ver_save_b')}</button>`;
       const head = active
         ? row(active, true, saveOver + copy)
@@ -291,26 +291,41 @@ export const versionsPart = {
       await this._open(label, false, { fromRoute: true });
       if (this._drawer && this._drawer.mode === 'versions') this._renderVersions();
     },
+    // resolve a snapshot item key to its live entity_id (even if renamed since, matched by unique_id)
+    _verLiveKey(k, it) {
+      if (this._hass.states[k] || this._entMap.has(k)) return k;
+      if (it && it.id && !it.yaml && it.dom) {
+        const e = (this._ents || []).find((x) => x.entity_id.startsWith(it.dom + '.') && x.unique_id === it.id);
+        if (e) return e.entity_id;
+      }
+      return null;
+    },
     // what differs between a version and what's there now: boxes changed since, only in the version, added since
     async _verDiff(label, snap) {
-      const cur = new Set(this._verMembers(label)), ver = new Set(snap.members), changed = new Set(), only = new Set(), lists = new Map();
+      const cur = new Set(this._verMembers(label)), ver = new Set(snap.members || []), items = snap.items || {}, changed = new Set(), only = new Set(), matchedLive = new Set(), lists = new Map();
+      for (const k of new Set([...ver, ...Object.keys(items)])) {
+        const live = this._verLiveKey(k, items[k]);
+        if (live) matchedLive.add(live);
+      }
       for (const k of ver) {
-        const inCur = cur.has(k);
+        const it = items[k], live = this._verLiveKey(k, it);
+        const inCur = cur.has(k) || !!(live && cur.has(live));
         if (!inCur) only.add(k);
-        const it = snap.items[k];
-        if (!it || !it.cfg) continue;
-        // an item removed from the function may still exist in HA with edits: compare it so restore writes back its saved config
-        if (!inCur && !(this._hass.states[k] || this._entMap.has(k))) continue;
+        if (!it || !it.cfg || !live) continue;
+        if (live !== k) changed.add(k);
         let now = null;
-        if (it.dom === 'automation' || it.dom === 'script') { const r = await this._ws({ type: it.dom + '/config', entity_id: k }, { optional: 'an automation or script without an id has no stored config', fallback: null }); now = r && r.config; }
-        else if (VER_HELPERS.has(it.dom)) {
+        if (it.dom === 'automation' || it.dom === 'script') {
+          const r = await this._ws({ type: it.dom + '/config', entity_id: live }, { optional: 'an automation or script without an id has no stored config', fallback: null });
+          now = r && r.config;
+        } else if (VER_HELPERS.has(it.dom)) {
           if (!lists.has(it.dom)) lists.set(it.dom, await this._ws({ type: it.dom + '/list' }, { optional: 'a helper domain not set up has no list of helpers', fallback: null }));
-          const x = (lists.get(it.dom) || []).find((y) => y.id === it.id);
+          const liveUid = (this._entMap.get(live) && this._entMap.get(live).unique_id) || it.id;
+          const x = (lists.get(it.dom) || []).find((y) => y.id === liveUid);
           if (x) { now = Object.assign({}, x); delete now.id; }
         }
         if (now && canon(now) !== canon(it.cfg)) changed.add(k);
       }
-      return { changed, only, added: [...cur].filter((k) => !ver.has(k)) };
+      return { changed, only, added: [...cur].filter((k) => !ver.has(k) && !matchedLive.has(k)) };
     },
     _renderVtabs() {
       const el = this._$.vtabs, label = this._data && this._data.ui.current, tabs = (label && this._vtabs && this._vtabs.get(label)) || [];
@@ -348,13 +363,18 @@ export const versionsPart = {
       await this._regNow();
       const diff = await this._verDiff(label, snap), cur = new Set(this._verMembers(label));
       const plan = { write: [], recreate: [], same: [], yaml: [], rejoin: [], added: [], missing: [] };
-      Object.entries(snap.items).forEach(([k, it]) => {
+      Object.entries(snap.items || {}).forEach(([k, it]) => {
         if (!it || !VER_DOMAINS.has(it.dom)) return;
-        if (it.yaml || !it.cfg || !it.id && (it.dom === 'automation' || it.dom === 'script')) { plan.yaml.push(k); return; }
-        const there = !!(this._hass.states[k] || this._entMap.has(k));
-        if (!there) plan.recreate.push(k); else if (diff.changed.has(k)) plan.write.push(k); else plan.same.push(k);
+        if (it.yaml || !it.cfg || (!it.id && (it.dom === 'automation' || it.dom === 'script'))) { plan.yaml.push(k); return; }
+        const live = this._verLiveKey(k, it);
+        if (!live) plan.recreate.push(k); else if (live !== k || diff.changed.has(k)) plan.write.push(k); else plan.same.push(k);
       });
-      snap.members.forEach((k) => { if (!cur.has(k) && !plan.recreate.includes(k) && (k.startsWith('device:') ? this._devMap.has(k.slice(7)) : this._entMap.has(k))) plan.rejoin.push(k); });
+      (snap.members || []).forEach((k) => {
+        if (plan.recreate.includes(k)) return;
+        if (k.startsWith('device:')) { if (!cur.has(k) && this._devMap.has(k.slice(7))) plan.rejoin.push(k); return; }
+        const live = this._verLiveKey(k, snap.items && snap.items[k]);
+        if (live && (!cur.has(live) || live !== k)) plan.rejoin.push(k);
+      });
       plan.added = diff.added;
       plan.missing = Object.keys(snap.devices || {}).filter((d) => !this._devMap.has(d));
       // what's shared (0.11.0): an automation, script or helper added since that's also in another function, or that
@@ -473,28 +493,46 @@ export const versionsPart = {
           back = await this._ws({ type: 'functions_board/version_save', label, name: T('ver_before_name', { name: v.name }), desc: '', snapshot: now, print: verPrint(now), auto: true, client: this._client() });
         } catch (e) { val.textContent = T('ver_not_saved', { e: (e && (e.message || e.code)) || e }); btn.disabled = false; return; }
       }
-      const exists = (k) => !!(this._hass.states[k] || this._entMap.has(k));
+      const newIds = new Map(), hLists = new Map();
       for (const k of plan.write.concat(plan.recreate)) {
-        const it = snap.items[k], cfg = swapDevs(it.cfg, map);
+        const it = snap.items[k], cfg = swapDevs(it.cfg, map), live = this._verLiveKey(k, it);
         try {
-          if (it.dom === 'automation' || it.dom === 'script') await this._saveCfg(it.dom, it.id, cfg);
-          else if (VER_HELPERS.has(it.dom)) {
-            if (exists(k)) await this._ws(Object.assign({}, cfg, { type: it.dom + '/update', [it.dom + '_id']: it.id }));
-            else { const made = await this._ws(Object.assign({}, cfg, { type: it.dom + '/create' })); it.newId = made && made.id; }
+          if (it.dom === 'automation' || it.dom === 'script') {
+            const liveReg = live && this._entMap.get(live);
+            await this._saveCfg(it.dom, (liveReg && liveReg.unique_id) || it.id, cfg);
+          } else if (VER_HELPERS.has(it.dom)) {
+            if (!hLists.has(it.dom)) hLists.set(it.dom, await this._ws({ type: it.dom + '/list' }, { optional: 'a helper domain not set up has no list of helpers', fallback: [] }));
+            const liveUid = (live && this._entMap.get(live) && this._entMap.get(live).unique_id) || it.id;
+            if (live && (hLists.get(it.dom) || []).some((x) => x.id === liveUid)) {
+              await this._ws(Object.assign({}, cfg, { type: it.dom + '/update', [it.dom + '_id']: liveUid }));
+            } else {
+              const made = await this._ws(Object.assign({}, cfg, { type: it.dom + '/create' }));
+              if (made && made.id) newIds.set(k, made.id);
+            }
           } else throw new Error('unsupported domain: ' + it.dom);
         } catch (e) { errs.push(name(k) + ': ' + ((e && (e.message || e.body || e.code)) || e)); }
       }
-      // what came back, and what had left the function, wear its label again
+      // what came back, what was renamed, and what had left the function wear its original id and label again
       await this._clock.pause(plan.recreate.length ? 1500 : 200);
       const reg = await this._ws({ type: 'config/entity_registry/list' }, { fallback: [] });
-      const findNew = (k) => { const it = snap.items[k], uid = it.newId || it.id; const e = reg.find((x) => x.platform === it.dom && x.unique_id === uid); return e ? e.entity_id : null; };
-      for (const k of plan.rejoin.concat(plan.recreate)) {
-        let id = plan.recreate.includes(k) ? findNew(k) : k;
-        if (id && plan.recreate.includes(k) && id !== k) {
+      const findLive = (k) => {
+        const it = snap.items && snap.items[k];
+        if (!newIds.has(k) && reg.some((x) => x.entity_id === k)) return k;
+        if (!it) return reg.some((x) => x.entity_id === k) ? k : (k.startsWith('device:') ? k : null);
+        const uid = newIds.get(k) || it.id;
+        const e = uid ? reg.find((x) => x.entity_id.startsWith(it.dom + '.') && x.unique_id === uid) : null;
+        return e ? e.entity_id : (reg.some((x) => x.entity_id === k) ? k : null);
+      };
+      const needSync = [...new Set(plan.rejoin.concat(plan.recreate, plan.write.filter((k) => (snap.members || []).includes(k))))];
+      for (const k of needSync) {
+        let id = k.startsWith('device:') ? k : findLive(k);
+        if (id && !k.startsWith('device:') && id !== k) {
           const renamed = await this._ws({ type: 'config/entity_registry/update', entity_id: id, new_entity_id: k }, { optional: 'Home Assistant refuses an entity id already taken', fallback: false });
           if (renamed !== false) id = k;
         }
-        if (id) { try { await this._label(id, label, true, false); } catch (e) { errs.push(name(k) + ': ' + ((e && e.message) || e)); } }
+        if (id && (plan.rejoin.includes(k) || plan.recreate.includes(k) || id !== k || !((reg.find((x) => x.entity_id === id) || {}).labels || []).includes(label))) {
+          try { await this._label(id, label, true, false); } catch (e) { errs.push(name(k) + ': ' + ((e && e.message) || e)); }
+        }
       }
       // what was added since and is shared only leaves the function (0.11.0)
       for (const x of plan.shared || []) {

@@ -307,6 +307,13 @@ async def test_ws_set_validates_layouts(hass: HomeAssistant, hass_ws_client) -> 
     })
     msg = await ws.receive_json()
     assert not msg["success"] and msg["error"]["code"] == "invalid_format", msg
+    await ws.send_json_auto_id({
+        "type": "functions_board/set_layout",
+        "label": "garage",
+        "layout": {"frames": [{"id": None}]},
+    })
+    msg2 = await ws.receive_json()
+    assert not msg2["success"] and msg2["error"]["code"] == "invalid_format", msg2
 
 
 async def test_versions_domain_allowlist(hass: HomeAssistant, hass_ws_client) -> None:
@@ -317,6 +324,8 @@ async def test_versions_domain_allowlist(hass: HomeAssistant, hass_ws_client) ->
         {"items": {"cloud.evil": {"dom": "cloud", "id": "1", "cfg": {}}}},
         {"items": {"config/auth.evil": {"dom": "config/auth", "id": "1", "cfg": {}}}},
         {"items": {"light.kitchen": {"dom": "automation", "id": "1", "cfg": {}}}},
+        {"items": {"cloud.evil": {"id": "1", "cfg": {}}}},
+        {"items": {"evil": {"dom": "automation", "id": "1", "cfg": {}}}},
     ]
     for snap in bad_snaps:
         await ws.send_json_auto_id({"type": "functions_board/version_save", "label": "garage", "name": "Bad", "snapshot": snap})

@@ -462,5 +462,41 @@ for (const [name, cfgs, want] of phase2) { const got = loops(cfgs); check(name, 
   ], (x) => x);
   check('0.13.2 nrGroups reads newer Node-RED api-call-service n.target',
     nr.length === 1 && nr[0].change.includes('light.hall') && nr[0].calls.includes('script.alert'), nr);
+
+  // 0.20.0: UI device actions extract entity_id + sdom/act; per-trigger variables & trigger_variables are conditions
+  const devActAn = analyze({
+    trigger_variables: { base_t: "{{ states('sensor.outdoor') }}" },
+    triggers: [{
+      trigger: 'state', entity_id: 'binary_sensor.motion', to: 'on',
+      variables: { snap: "{{ states('light.hall') }}" },
+    }],
+    actions: [{ device_id: 'dev_shade', domain: 'cover', type: 'close', entity_id: '0123456789abcdef0123456789abcdef' }],
+  }, false, (x) => (x === '0123456789abcdef0123456789abcdef' ? 'cover.shade' : x));
+  check('0.20.0 UI device actions emit entity_id + sdom/act, and trigger variables emit condition role',
+    devActAn.refs.some((r) => r.ref === 'cover.shade' && r.role === 'action' && r.svc === 'close' && r.sdom === 'cover' && r.act)
+    && devActAn.refs.some((r) => r.ref === 'device:dev_shade' && r.role === 'action' && r.sdom === 'cover')
+    && devActAn.refs.some((r) => r.ref === 'light.hall' && r.role === 'condition')
+    && !devActAn.refs.some((r) => r.ref === 'light.hall' && r.role === 'trigger')
+    && devActAn.refs.some((r) => r.ref === 'sensor.outdoor' && r.role === 'condition'),
+    devActAn.refs);
+
+  // 0.20.0: deleted 32-hex entity registry UUIDs stay in analyze() refs so findProblems can flag e_missing
+  const goneUuid = 'deadbeefdeadbeefdeadbeefdeadbeef';
+  const uuidRefs = analyze({
+    triggers: [{ trigger: 'device', device_id: 'dev_1', domain: 'sensor', type: 'bat', entity_id: goneUuid }],
+    actions: [],
+  }, false, () => null).refs;
+  check('0.20.0 analyze keeps unresolved 32-hex entity registry UUIDs',
+    uuidRefs.some((r) => r.ref === goneUuid && r.role === 'trigger'), uuidRefs);
+
+  // 0.20.0: loopEdges preserves service compatibility across entity groups (no false loop when group turn_on hits to: off)
+  const grpNoLoop = loopEdges(['automation.on', 'automation.off', 'light.grp', 'light.member'], [
+    { id: 't_off', from: 'light.member', to: 'automation.on', role: 'trigger', svcs: new Set(), tfs: [{ to: ['off'] }], anyTrig: false },
+    { id: 'a_on', from: 'automation.on', to: 'light.grp', role: 'action', svcs: new Set(['turn_on']), tfs: [], anyTrig: false },
+    { id: 'g_hold', from: 'light.grp', to: 'light.member', role: 'action', svcs: new Set(), tfs: [], anyTrig: false },
+  ]);
+  check('0.20.0 loopEdges does not flag false self-loop across light group when turn_on cannot fire to: off',
+    grpNoLoop.size === 0, [...grpNoLoop]);
 }
+
 

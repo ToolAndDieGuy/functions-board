@@ -114,7 +114,7 @@ def _tokens(env: TemplateEnvironment, source: str, tags: list[list[Any]] | None 
                 tags.append([start, None, _OPEN[kind]])
             elif kind in _CLOSE and tags and tags[-1][1] is None:
                 # the closing token's text may carry the whitespace a "-" strips after it: the tag ends at its brace
-                close = value.rstrip() if kind != "comment_end" else value
+                close = value.rstrip()
                 tags[-1][1] = start + len(close)
         for tok in lexer.wrap(iter([(lineno, kind, value)])):
             out.append(tok)

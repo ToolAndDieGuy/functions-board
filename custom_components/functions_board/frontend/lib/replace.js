@@ -1,7 +1,8 @@
 // Replace Entity / Device (0.20.0): pure, boundary-safe replacement engine for Home Assistant configs,
 // Jinja templates, board layouts, and saved sandbox checks, plus smart device entity mapping.
 
-const ENT_ID_RE = /^[a-z_]+\.[a-z0-9_]+$/;
+const ENT_ID_RE = /^[a-z_][a-z0-9_]*\.[a-z0-9_]+$/;
+const REGID_RE = /^[0-9a-f]{32}$/;
 const ROOT_SKIP_KEYS = new Set(['id', 'alias', 'description']);
 
 const escRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -10,7 +11,7 @@ function cleanEntityMap(entityMap) {
   const out = {};
   Object.entries(entityMap || {}).forEach(([k, v]) => {
     const a = String(k || '').trim(), b = String(v || '').trim();
-    if (ENT_ID_RE.test(a) && ENT_ID_RE.test(b) && a !== b) out[a] = b;
+    if ((ENT_ID_RE.test(a) || REGID_RE.test(a)) && (ENT_ID_RE.test(b) || REGID_RE.test(b)) && a !== b) out[a] = b;
   });
   return out;
 }
@@ -25,34 +26,37 @@ function cleanDeviceMap(deviceMap) {
 }
 
 // Single-pass, token-boundary-safe replacement of entity IDs inside any string (bare ID, comma list, or Jinja template).
-// Matches exact tokens and `states.<domain>.<object_id>` while never corrupting prefix/suffix matches (e.g. sensor.t vs sensor.t_2).
+// Matches exact tokens and `states.<domain>.<object_id>` while never corrupting prefix/suffix, uppercase, path, or host matches.
 export function replaceInText(text, entityMap) {
   if (typeof text !== 'string' || !text) return { value: text, count: 0 };
   const map = cleanEntityMap(entityMap);
   const keys = Object.keys(map);
   if (!keys.length) return { value: text, count: 0 };
   keys.sort((a, b) => b.length - a.length);
-  const re = new RegExp(`(^|[^a-z0-9_.]|\\bstates\\.)(${keys.map(escRe).join('|')})(?![a-z0-9_])`, 'g');
+  const idPat = keys.map(escRe).join('|');
+  const re = new RegExp(`(^|[^a-zA-Z0-9_.])(?:states\\.(${idPat})(?![a-zA-Z0-9_])|(${idPat})(?![a-zA-Z0-9_]|\\.[a-zA-Z0-9_]))`, 'g');
   let count = 0;
-  const value = text.replace(re, (m, pfx, id) => {
+  const value = text.replace(re, (m, pfx, sId, bareId) => {
     count += 1;
-    return pfx + map[id];
+    return sId ? `${pfx}states.${map[sId]}` : pfx + map[bareId];
   });
   return { value, count };
 }
 
 // Deep-clone and rewrite an automation, script, or helper config object, counting entity and device hits and noting top-level sections.
-export function replaceInConfig(cfg, entityMap, deviceMap) {
-  const em = cleanEntityMap(entityMap), dm = cleanDeviceMap(deviceMap);
+export function replaceInConfig(cfg, entityMap, deviceMap, opts) {
+  const mergedEm = opts && opts.regMap ? Object.assign({}, entityMap, opts.regMap) : entityMap;
+  const em = cleanEntityMap(mergedEm), dm = cleanDeviceMap(deviceMap);
+  const unmapped = opts && opts.unmappedEntities ? new Set(opts.unmappedEntities) : null;
   let entityHits = 0, deviceHits = 0;
   const places = new Set();
   const hasEm = Object.keys(em).length > 0, hasDm = Object.keys(dm).length > 0;
   if (!cfg || typeof cfg !== 'object' || (!hasEm && !hasDm)) {
     return { config: cfg, changed: false, entityHits: 0, deviceHits: 0, places: [] };
   }
-  const walk = (v, depth, topKey) => {
+  const walk = (v, depth, topKey, propKey) => {
     if (typeof v === 'string') {
-      if (hasDm && dm[v]) {
+      if (hasDm && propKey === 'device_id' && dm[v]) {
         deviceHits += 1;
         if (topKey) places.add(topKey);
         return dm[v];
@@ -67,23 +71,32 @@ export function replaceInConfig(cfg, entityMap, deviceMap) {
       }
       return v;
     }
-    if (Array.isArray(v)) return v.map((x) => walk(x, depth + 1, topKey));
+    if (Array.isArray(v)) return v.map((x) => walk(x, depth + 1, topKey, propKey === 'device_id' ? 'device_id' : null));
     if (v && typeof v === 'object') {
       const out = {};
+      const skipDev = !!(unmapped && unmapped.size && v.device_id && dm[v.device_id] && typeof v.entity_id === 'string' && unmapped.has(v.entity_id.trim()));
       Object.entries(v).forEach(([k, val]) => {
         if (depth === 0 && ROOT_SKIP_KEYS.has(k)) { out[k] = val; return; }
+        if (propKey === 'use_blueprint' && k === 'path') { out[k] = val; return; }
+        if (k === 'device_id' && skipDev) { out[k] = val; return; }
         const tk = depth === 0 ? k : topKey;
-        out[k] = walk(val, depth + 1, tk);
+        const nk = depth > 0 && hasEm && ENT_ID_RE.test(k) && em[k] ? em[k] : k;
+        if (nk !== k) {
+          entityHits += 1;
+          if (tk) places.add(tk);
+        }
+        const nextVal = walk(val, depth + 1, tk, k);
+        if (!(nk in out) || nk === k) out[nk] = nextVal;
       });
       return out;
     }
     return v;
   };
-  const config = walk(cfg, 0, null);
+  const config = walk(cfg, 0, null, null);
   return { config, changed: entityHits > 0 || deviceHits > 0, entityHits, deviceHits, places: [...places] };
 }
 
-// Remap a function's layout (node positions, builder specs, saved test tools, and stale problem dismissals).
+// Remap a function's layout (node positions, keep/paused lists, builder specs, saved test tools, and stale problem dismissals).
 export function replaceInLayout(layout, entityMap, deviceMap) {
   if (!layout || typeof layout !== 'object') return { layout, changed: false };
   const em = cleanEntityMap(entityMap), dm = cleanDeviceMap(deviceMap);
@@ -104,6 +117,28 @@ export function replaceInLayout(layout, entityMap, deviceMap) {
     out.nodes = nextNodes;
   }
 
+  if (Array.isArray(out.keep)) {
+    const nextKeep = [], seenKeep = new Set();
+    out.keep.forEach((k) => {
+      const nk = keyMap[k] || k;
+      if (nk !== k) changed = true;
+      if (!seenKeep.has(nk)) { seenKeep.add(nk); nextKeep.push(nk); }
+      else changed = true;
+    });
+    out.keep = nextKeep;
+  }
+
+  if (Array.isArray(out.paused)) {
+    const nextPaused = [], seenPaused = new Set();
+    out.paused.forEach((k) => {
+      const nk = em[k] || k;
+      if (nk !== k) changed = true;
+      if (!seenPaused.has(nk)) { seenPaused.add(nk); nextPaused.push(nk); }
+      else changed = true;
+    });
+    out.paused = nextPaused;
+  }
+
   if (out.builders && typeof out.builders === 'object') {
     const nextBuilders = {};
     Object.entries(out.builders).forEach(([k, spec]) => {
@@ -111,7 +146,7 @@ export function replaceInLayout(layout, entityMap, deviceMap) {
       if (nk !== k) changed = true;
       const r = replaceInConfig(spec, em, dm);
       if (r.changed) changed = true;
-      nextBuilders[nk] = r.config;
+      if (!(nk in nextBuilders) || nk === k) nextBuilders[nk] = r.config;
     });
     out.builders = nextBuilders;
   }
@@ -138,6 +173,16 @@ export function replaceInLayout(layout, entityMap, deviceMap) {
   return { layout: out, changed };
 }
 
+function sortDeep(x) {
+  if (Array.isArray(x)) return x.map(sortDeep);
+  if (x && typeof x === 'object') {
+    const out = {};
+    Object.keys(x).sort().forEach((k) => { out[k] = sortDeep(x[k]); });
+    return out;
+  }
+  return x;
+}
+
 // Remap saved sandbox checks (start states, items, steps, and expectations).
 export function replaceInChecks(checks, entityMap, deviceMap) {
   if (!Array.isArray(checks) || !checks.length) return { checks, changed: false };
@@ -152,18 +197,50 @@ export function replaceInChecks(checks, entityMap, deviceMap) {
       Object.entries(copy.start).forEach(([k, v]) => {
         const nk = em[k] || k;
         if (nk !== k) changed = true;
-        ns[nk] = v;
+        let nv = v;
+        if (v && typeof v === 'object' && v.attributes && typeof v.attributes === 'object') {
+          const ar = replaceInConfig({ _: v.attributes }, em, dm);
+          if (ar.changed) { changed = true; nv = Object.assign({}, v, { attributes: ar.config._ }); }
+        }
+        if (!(nk in ns) || nk === k) ns[nk] = nv;
       });
       copy.start = ns;
     }
     if (Array.isArray(copy.items)) {
-      copy.items = copy.items.map((k) => { const nk = em[k] || k; if (nk !== k) changed = true; return nk; });
+      const nextItems = [], seenItems = new Set();
+      copy.items.forEach((k) => {
+        const nk = em[k] || k;
+        if (nk !== k) changed = true;
+        if (!seenItems.has(nk)) { seenItems.add(nk); nextItems.push(nk); }
+        else changed = true;
+      });
+      copy.items = nextItems;
     }
     if (Array.isArray(copy.steps)) {
       copy.steps = copy.steps.map((s) => {
         if (!s || typeof s !== 'object') return s;
         if (s.id && em[s.id]) { s.id = em[s.id]; changed = true; }
         if (s.dev && dm[s.dev]) { s.dev = dm[s.dev]; changed = true; }
+        if (s.op === 'press' && typeof s.key === 'string' && s.key) {
+          try {
+            const po = JSON.parse(s.key);
+            if (po && typeof po === 'object' && !Array.isArray(po)) {
+              const pr = replaceInConfig({ _: po }, em, dm);
+              if (pr.changed) {
+                s.key = JSON.stringify(sortDeep(pr.config._));
+                changed = true;
+              }
+            }
+          } catch (e) { /* leave malformed press key untouched */ }
+        }
+        if ((s.op === 'event' || s.op === 'webhook' || s.data) && s.data && typeof s.data === 'object') {
+          const dr = replaceInConfig({ _: s.data }, em, dm);
+          if (dr.changed) { s.data = dr.config._; changed = true; }
+        }
+        if (s.vars && typeof s.vars === 'object') {
+          const vr = replaceInConfig({ _: s.vars }, em, dm);
+          if (vr.changed) { s.vars = vr.config._; changed = true; }
+        }
         return s;
       });
     }
@@ -220,12 +297,13 @@ export function suggestDeviceMapping(oldEnts, newEnts) {
     }
   });
 
+  const dcConflict = (a, b) => !!(a.dc && b.dc && a.dc !== b.dc);
+
   // Pass 2: sole entity in domain on both sides
   olds.forEach((o) => {
     if (picked.has(o.entity_id)) return;
-    const sameOld = olds.filter((x) => !picked.has(x.entity_id) && x.domain === o.domain);
     const sameNew = news.filter((x) => !used.has(x.entity_id) && x.domain === o.domain);
-    if (sameOld.length === 1 && sameNew.length === 1) {
+    if (olds.filter((x) => x.domain === o.domain).length === 1 && news.filter((x) => x.domain === o.domain).length === 1 && sameNew.length === 1 && !dcConflict(o, sameNew[0])) {
       picked.set(o.entity_id, sameNew[0].entity_id);
       used.add(sameNew[0].entity_id);
     }
@@ -237,6 +315,7 @@ export function suggestDeviceMapping(oldEnts, newEnts) {
     const cands = news.filter((x) => !used.has(x.entity_id) && x.domain === o.domain);
     let best = null, bestScore = 0;
     cands.forEach((n) => {
+      if (dcConflict(o, n)) return;
       let score = 0;
       if (o.dc && n.dc && o.dc === n.dc) score += 3;
       o.tokens.forEach((w) => { if (n.tokens.has(w)) score += 1; });

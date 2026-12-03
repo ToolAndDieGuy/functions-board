@@ -1,4 +1,4 @@
-import { EXACT_RE, P, T, esc, replaceInConfig, replaceInLayout, replaceInChecks, suggestDeviceMapping } from '../lib/index.js';
+import { EXACT_RE, P, REGID_RE, T, esc, replaceInConfig, replaceInLayout, replaceInChecks, suggestDeviceMapping } from '../lib/index.js';
 
 export const replacePart = {
     /* ======================================================================================================
@@ -44,7 +44,7 @@ export const replacePart = {
         manualFrom: !!(fromEnt && !entExists),
         fromDev,
         toDev: '',
-        missingDev: !!(fromDev && !devExists),
+        manualDev: !!(fromDev && !devExists),
         devRows: [],
         includeLabels: true,
         unlabelOld: false,
@@ -66,24 +66,50 @@ export const replacePart = {
 
     _repMaps() {
       const r = this._rep;
-      if (!r) return { entityMap: {}, deviceMap: {} };
+      if (!r) return { entityMap: {}, regMap: {}, deviceMap: {}, unmappedEntities: new Set() };
+      const entityMap = {}, regMap = {};
+      const addRegPair = (oldId, newId) => {
+        const oldReg = this._entMap && this._entMap.get(oldId), newReg = this._entMap && this._entMap.get(newId);
+        if (oldReg && REGID_RE.test(oldReg.id) && newReg && REGID_RE.test(newReg.id) && oldReg.id !== newReg.id) {
+          regMap[oldReg.id] = newReg.id;
+        }
+      };
       if (r.mode === 'entity') {
         const a = r.fromEnt.trim(), b = r.toEnt.trim();
-        const entityMap = EXACT_RE.test(a) && EXACT_RE.test(b) && a !== b ? { [a]: b } : {};
-        return { entityMap, deviceMap: {} };
+        if (EXACT_RE.test(a) && EXACT_RE.test(b) && a !== b) {
+          entityMap[a] = b;
+          addRegPair(a, b);
+        } else if (REGID_RE.test(a) && (EXACT_RE.test(b) || REGID_RE.test(b))) {
+          const newReg = this._entMap && this._entMap.get(b);
+          const target = (newReg && REGID_RE.test(newReg.id) && newReg.id) || b;
+          if (a !== target) regMap[a] = target;
+        }
+        return { entityMap, regMap, deviceMap: {}, unmappedEntities: new Set() };
       }
       const a = r.fromDev.trim(), b = r.toDev.trim();
       const deviceMap = a && b && a !== b ? { [a]: b } : {};
-      const entityMap = {};
       (r.devRows || []).forEach((row) => {
-        if (row.oldId && row.newId && row.oldId !== row.newId) entityMap[row.oldId] = row.newId;
+        const oa = String(row.oldId || '').trim(), nb = String(row.newId || '').trim();
+        if (EXACT_RE.test(oa) && EXACT_RE.test(nb) && oa !== nb) {
+          entityMap[oa] = nb;
+          addRegPair(oa, nb);
+        }
       });
-      return { entityMap, deviceMap };
+      const unmappedEntities = new Set();
+      if (a && b && a !== b) {
+        (this._ents || []).forEach((e) => {
+          if (e.device_id === a && e.entity_id && !entityMap[e.entity_id]) {
+            unmappedEntities.add(e.entity_id);
+            if (REGID_RE.test(e.id)) unmappedEntities.add(e.id);
+          }
+        });
+      }
+      return { entityMap, regMap, deviceMap, unmappedEntities };
     },
 
     _repReady() {
-      const { entityMap, deviceMap } = this._repMaps();
-      return Object.keys(entityMap).length > 0 || Object.keys(deviceMap).length > 0;
+      const { entityMap, regMap, deviceMap } = this._repMaps();
+      return Object.keys(entityMap).length > 0 || Object.keys(regMap).length > 0 || Object.keys(deviceMap).length > 0;
     },
 
     _repSyncDevRows() {
@@ -171,7 +197,7 @@ export const replacePart = {
       const v = String(val || '').trim();
       if (name === 'rep_from_ent') r.fromEnt = v;
       else if (name === 'rep_to_ent') r.toEnt = v;
-      else if (name === 'rep_from_dev') { r.fromDev = v; r.missingDev = !!(v && !this._devMap.has(v)); this._repSyncDevRows(); }
+      else if (name === 'rep_from_dev') { r.fromDev = v; this._repSyncDevRows(); }
       else if (name === 'rep_to_dev') { r.toDev = v; this._repSyncDevRows(); }
       else return;
       r.plan = null;
@@ -197,6 +223,7 @@ export const replacePart = {
       if (t.name === 'rep_inc_labels') { r.includeLabels = t.checked; this._repDraw(); return true; }
       if (t.name === 'rep_unlabel_old') { r.unlabelOld = t.checked; this._repDraw(); return true; }
       if (t.name === 'rep_manual_from') { r.manualFrom = t.checked; this._repDraw(); return true; }
+      if (t.name === 'rep_manual_dev') { r.manualDev = t.checked; this._repDraw(); return true; }
       if (/^rep_map_\d+$/.test(t.name)) {
         const idx = +t.name.slice(8);
         if (r.devRows[idx]) {
@@ -274,8 +301,8 @@ export const replacePart = {
           </div>
           ${diffDom ? `<div class="warnbox"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${T('rep_diff_dom', { from: esc(r.fromEnt.split('.')[0]), to: esc(r.toEnt.split('.')[0]) })}</span></div>` : ''}`;
       } else {
-        const fromBox = r.missingDev
-          ? `<input name="rep_from_dev" value="${esc(r.fromDev)}" placeholder="device_id" aria-label="${esc(T('rep_from_dev'))}" spellcheck="false"><div class="hint">${T('rep_dev_missing_note')}</div>`
+        const fromBox = r.manualDev
+          ? `<input name="rep_from_dev" value="${esc(r.fromDev)}" placeholder="device_id" aria-label="${esc(T('rep_from_dev'))}" spellcheck="false">${r.fromDev && !this._devMap.has(r.fromDev) ? `<div class="hint">${T('rep_dev_missing_note')}</div>` : ''}`
           : this._repSlot('rep_from_dev', 'device', r.fromDev, T('rep_from_dev'));
         const toBox = this._repSlot('rep_to_dev', 'device', r.toDev, T('rep_to_dev'));
         let mapHtml = '';
@@ -292,7 +319,9 @@ export const replacePart = {
           }
         }
         pickHtml = `<div class="repgrid">
-            <div class="repcol"><div class="replab">${T('rep_from_dev')}</div>${fromBox}</div>
+            <div class="repcol"><div class="replab">${T('rep_from_dev')}</div>${fromBox}
+              <label class="chk repchk"><input type="checkbox" name="rep_manual_dev"${r.manualDev ? ' checked' : ''}><span>${T('rep_manual_dev')}</span></label>
+            </div>
             <div class="repcol"><div class="replab">${T('rep_to_dev')}</div>${toBox}</div>
           </div>${mapHtml}`;
       }
@@ -323,7 +352,8 @@ export const replacePart = {
       const r = this._rep, p = r && r.plan;
       if (!p) return 0;
       const items = p.items.filter((x) => !r.skip.has(x.id)).length;
-      const extra = p.layouts.length + p.checks.length + (r.includeLabels ? p.labels.length : 0);
+      const labelN = r.includeLabels ? p.labels.filter((x) => x.addNew || (r.unlabelOld && x.delOld)).length : 0;
+      const extra = p.layouts.length + p.checks.length + labelN;
       return items + extra;
     },
 
@@ -332,7 +362,8 @@ export const replacePart = {
       if (r.scanning) return `<div class="repprev"><div class="muted pad">${T('rep_scanning')}</div></div>`;
       if (!r.plan) return `<div class="repprev"><div class="muted">${this._repReady() ? T('rep_click_scan') : T('rep_pick_both')}</div></div>`;
       const p = r.plan;
-      const autoN = p.items.length, boardN = p.layouts.length + p.checks.length + (r.includeLabels ? p.labels.length : 0);
+      const labelN = r.includeLabels ? p.labels.filter((x) => x.addNew || (r.unlabelOld && x.delOld)).length : 0;
+      const autoN = p.items.length, boardN = p.layouts.length + p.checks.length + labelN;
       if (!autoN && !boardN && !p.manual.length) {
         return `<div class="repprev"><div class="muted pad">${T('rep_none_found')}</div></div>`;
       }
@@ -348,7 +379,7 @@ export const replacePart = {
       }).join('');
 
       const boardNotes = [];
-      if (r.includeLabels && p.labels.length) boardNotes.push(P('rep_board_labels', p.labels.length));
+      if (labelN) boardNotes.push(P('rep_board_labels', labelN));
       if (p.layouts.length) boardNotes.push(P('rep_board_layouts', p.layouts.length));
       if (p.checks.length) boardNotes.push(P('rep_board_checks', p.checks.length));
 
@@ -373,10 +404,14 @@ export const replacePart = {
         if (!fld) return;
         if (fld.type === 'expandable' && Array.isArray(fld.schema)) {
           const inner = {};
-          fld.schema.forEach((s) => { if (s && s.description && s.description.suggested_value !== undefined) inner[s.name] = s.description.suggested_value; });
+          fld.schema.forEach((s) => {
+            const sv = s && s.description && s.description.suggested_value;
+            if (sv !== undefined && sv !== null) inner[s.name] = sv;
+          });
           if (Object.keys(inner).length) flat[fld.name] = inner;
-        } else if (fld.description && fld.description.suggested_value !== undefined) {
-          flat[fld.name] = fld.description.suggested_value;
+        } else {
+          const sv = fld.description && fld.description.suggested_value;
+          if (sv !== undefined && sv !== null) flat[fld.name] = sv;
         }
       });
       await this._api('DELETE', `config/config_entries/options/flow/${encodeURIComponent(f.flow_id)}`, undefined, { optional: 'closing previewed options flow', fallback: null });
@@ -388,10 +423,17 @@ export const replacePart = {
       if (!f || !f.flow_id) throw new Error('options flow did not start');
       const body = Object.assign({}, values);
       delete body.name;
-      const res = await this._api('POST', `config/config_entries/options/flow/${encodeURIComponent(f.flow_id)}`, body);
-      if (res && res.errors && Object.keys(res.errors).length) {
+      let res;
+      try {
+        res = await this._api('POST', `config/config_entries/options/flow/${encodeURIComponent(f.flow_id)}`, body);
+      } catch (e) {
+        await this._api('DELETE', `config/config_entries/options/flow/${encodeURIComponent(f.flow_id)}`, undefined, { optional: 'closing failed options flow', fallback: null });
+        throw e;
+      }
+      if (!res || (res.errors && Object.keys(res.errors).length) || res.type !== 'create_entry') {
         await this._api('DELETE', `config/config_entries/options/flow/${encodeURIComponent(f.flow_id)}`, undefined, { optional: 'closing rejected options flow', fallback: null });
-        throw new Error(Object.values(res.errors).join(', '));
+        const msg = res && res.errors && Object.keys(res.errors).length ? Object.values(res.errors).join(', ') : `unexpected flow result: ${(res && res.type) || 'empty'}`;
+        throw new Error(msg);
       }
     },
 
@@ -405,7 +447,9 @@ export const replacePart = {
       r.err = '';
       this._repDraw();
       try {
-        const { entityMap, deviceMap } = this._repMaps();
+        const { entityMap, regMap, deviceMap, unmappedEntities } = this._repMaps();
+        const cfgEntityMap = Object.assign({}, entityMap, regMap);
+        const cfgOpts = { unmappedEntities };
         const fnLabels = r.scope === 'fn' && r.fn ? [r.fn] : (this._data.functions || []).slice();
         const fnSet = new Set(this._data.functions || []);
         const fnsOf = (k) => {
@@ -424,19 +468,22 @@ export const replacePart = {
         for (let i = 0; i < logicIds.length; i++) {
           const id = logicIds[i], cfg = cfgs[i];
           if (!cfg) continue;
-          const res = replaceInConfig(cfg, entityMap, deviceMap);
+          const res = replaceInConfig(cfg, cfgEntityMap, deviceMap, cfgOpts);
           if (!res.changed) continue;
           const dom = id.startsWith('script.') ? 'script' : 'automation';
           const ent = this._entMap.get(id);
           const cfgId = dom === 'script' ? ((ent && ent.unique_id) || id.slice(7)) : cfg.id;
-          let writable = false;
-          if (cfgId) {
-            const probe = await this._api('GET', `config/${dom}/config/${encodeURIComponent(cfgId)}`, undefined, { optional: 'checking whether this item is stored in the UI or in YAML', fallback: null });
-            writable = !!probe;
-          }
+          const probe = cfgId
+            ? await this._api('GET', `config/${dom}/config/${encodeURIComponent(cfgId)}`, undefined, { optional: 'checking whether this item is stored in the UI or in YAML', fallback: null })
+            : null;
           if (!live()) return;
-          if (writable) {
-            items.push({ kind: dom, id, cfgId, name: this._nameOf(id), before: cfg, after: res.config, entityHits: res.entityHits, deviceHits: res.deviceHits, places: res.places, fns: fnsOf(id) });
+          if (probe && typeof probe === 'object') {
+            const pRes = replaceInConfig(probe, cfgEntityMap, deviceMap, cfgOpts);
+            if (pRes.changed) {
+              items.push({ kind: dom, id, cfgId, name: this._nameOf(id), before: probe, after: pRes.config, entityHits: pRes.entityHits, deviceHits: pRes.deviceHits, places: pRes.places, fns: fnsOf(id) });
+            } else {
+              manual.push({ kind: dom, id, name: this._nameOf(id), hits: res.entityHits + res.deviceHits, places: res.places, reason: 'yaml' });
+            }
           } else {
             manual.push({ kind: dom, id, name: this._nameOf(id), hits: res.entityHits + res.deviceHits, places: res.places, reason: 'yaml' });
           }
@@ -444,7 +491,7 @@ export const replacePart = {
 
         // 2. Template helpers in scope (UI helpers via options flow; YAML helpers flagged as manual)
         const tplEnts = this._ents.filter((e) => e.platform === 'template' && (r.scope === 'home' || (r.fn && (e.labels || []).includes(r.fn))));
-        if (tplEnts.length && (Object.keys(entityMap).length || Object.keys(deviceMap).length)) {
+        if (tplEnts.length && (Object.keys(cfgEntityMap).length || Object.keys(deviceMap).length)) {
           const srcRes = this._storeMode === 'shared'
             ? await this._ws({ type: 'functions_board/sources', entity_ids: tplEnts.map((e) => e.entity_id).slice(0, 500), include_templates: true }, { optional: 'reading template helper sources for replacement preview', fallback: null })
             : null;
@@ -452,22 +499,27 @@ export const replacePart = {
           const sources = (srcRes && srcRes.sources) || {};
           for (const ent of tplEnts) {
             const id = ent.entity_id, info = sources[id], tpls = info && info.templates;
-            const probe = tpls ? replaceInConfig(tpls, entityMap, deviceMap) : null;
+            const probe = tpls ? replaceInConfig(tpls, cfgEntityMap, deviceMap, cfgOpts) : null;
             if (ent.config_entry_id) {
-              // If sources already told us it doesn't match and has templates, skip opening options flow unless needed
-              if (tpls && !probe.changed) continue;
+              // Fast-skip only pure state/attribute template domains when no deviceMap is active (never action-bearing domains!)
+              if (tpls && !probe.changed && !Object.keys(deviceMap).length && /^(sensor|binary_sensor|weather|image|event)\./.test(id)) continue;
               const opts = await this._repReadTplOptions(ent.config_entry_id);
               if (!live()) return;
               if (!opts) {
                 if (probe && probe.changed) manual.push({ kind: 'template_helper', id, name: this._nameOf(id), hits: probe.entityHits + probe.deviceHits, places: probe.places, reason: 'yaml' });
                 continue;
               }
-              const res = replaceInConfig(opts.values, entityMap, deviceMap);
+              const res = replaceInConfig(opts.values, cfgEntityMap, deviceMap, cfgOpts);
               if (res.changed) {
                 items.push({ kind: 'template_helper', id, entryId: ent.config_entry_id, name: this._nameOf(id), before: opts.values, after: res.config, entityHits: res.entityHits, deviceHits: res.deviceHits, places: res.places, fns: fnsOf(id) });
               }
-            } else if (probe && probe.changed) {
-              manual.push({ kind: 'template_helper', id, name: this._nameOf(id), hits: probe.entityHits + probe.deviceHits, places: probe.places, reason: 'yaml' });
+            } else {
+              const entHits = ((info && info.entities) || []).filter((x) => entityMap[x] || cfgEntityMap[x]);
+              if ((probe && probe.changed) || entHits.length) {
+                const hits = probe && probe.changed ? probe.entityHits + probe.deviceHits : entHits.length;
+                const places = probe && probe.changed ? probe.places : [];
+                manual.push({ kind: 'template_helper', id, name: this._nameOf(id), hits, places, reason: 'yaml' });
+              }
             }
           }
         }
@@ -475,10 +527,14 @@ export const replacePart = {
         // 3. Node-RED flows (read-only notice when loaded)
         const nr = this._nrState();
         const oldSet = new Set(Object.keys(entityMap));
+        const fnMembers = r.scope === 'fn' && r.fn
+          ? new Set((this._ents || []).filter((e) => (e.labels || []).includes(r.fn) || (e.device_id && ((this._devMap.get(e.device_id) || {}).labels || []).includes(r.fn))).map((e) => e.entity_id))
+          : null;
         ((nr && nr.groups) || []).forEach((g) => {
           const allRefs = [].concat(g.trig || [], g.read || [], g.change || [], g.calls || []);
+          if (fnMembers && !allRefs.some((x) => fnMembers.has(x))) return;
           const hits = allRefs.filter((x) => oldSet.has(x)).length;
-          if (hits) manual.push({ kind: 'nodered', id: g.name, name: g.name + (g.tabLabel ? ' (' + g.tabLabel + ')' : ''), hits, places: [], reason: 'nodered' });
+          if (hits) manual.push({ kind: 'nodered', id: 'nr:' + (g.id || g.name), name: g.name + (g.tabLabel ? ' (' + g.tabLabel + ')' : ''), hits, places: [], reason: 'nodered' });
         });
 
         // 4. Function labels, board layouts & saved checks
@@ -500,7 +556,11 @@ export const replacePart = {
             const hasNew = newKey.startsWith('device:')
               ? ((this._devMap.get(newKey.slice(7)) || {}).labels || []).includes(lid)
               : ((this._entMap.get(newKey) || {}).labels || []).includes(lid);
-            if (hasOld && !hasNew) labels.push({ label: lid, oldKey, newKey });
+            const canAdd = newKey.startsWith('device:') ? this._devMap.has(newKey.slice(7)) : this._entMap.has(newKey);
+            const canDel = oldKey.startsWith('device:') ? this._devMap.has(oldKey.slice(7)) : this._entMap.has(oldKey);
+            if (hasOld && ((canAdd && !hasNew) || canDel)) {
+              labels.push({ label: lid, oldKey, newKey, addNew: canAdd && !hasNew, delOld: canDel });
+            }
           });
         });
 
@@ -517,8 +577,7 @@ export const replacePart = {
       if (!r || !r.plan || !this._full() || r.busy) return;
       const p = r.plan;
       const chosen = p.items.filter((x) => !r.skip.has(x.id));
-      const doLabels = r.includeLabels ? p.labels : [];
-      const unlabelOld = r.includeLabels && r.unlabelOld;
+      const doLabels = r.includeLabels ? p.labels.filter((x) => x.addNew || (r.unlabelOld && x.delOld)) : [];
       if (!chosen.length && !p.layouts.length && !p.checks.length && !doLabels.length) return;
 
       r.busy = true;
@@ -539,23 +598,33 @@ export const replacePart = {
         }
       }
 
+      const unlabelOld = r.includeLabels && r.unlabelOld && !(chosen.length > 0 && errs.length > 0);
       for (const lb of doLabels) {
-        try {
-          const recAdd = await this._label(lb.newKey, lb.label, true, false);
-          let recDel = null;
-          if (unlabelOld) {
-            const exists = lb.oldKey.startsWith('device:') ? this._devMap.has(lb.oldKey.slice(7)) : this._entMap.has(lb.oldKey);
-            if (exists) recDel = await this._label(lb.oldKey, lb.label, false, false);
+        const entry = { lb, recAdd: null, recDel: null };
+        if (lb.addNew) {
+          try {
+            entry.recAdd = await this._label(lb.newKey, lb.label, true, false);
+          } catch (e) {
+            errs.push(`${lb.newKey}: ${(e && (e.message || e.code)) || e}`);
           }
-          doneLabels.push({ lb, recAdd, recDel });
-        } catch (e) {
-          errs.push(`${lb.newKey}: ${(e && (e.message || e.code)) || e}`);
         }
+        if (unlabelOld && lb.delOld) {
+          const exists = lb.oldKey.startsWith('device:') ? this._devMap.has(lb.oldKey.slice(7)) : this._entMap.has(lb.oldKey);
+          if (exists) {
+            try {
+              entry.recDel = await this._label(lb.oldKey, lb.label, false, false);
+            } catch (e) {
+              errs.push(`${lb.oldKey}: ${(e && (e.message || e.code)) || e}`);
+            }
+          }
+        }
+        if (entry.recAdd || entry.recDel) doneLabels.push(entry);
       }
 
-      const doneLayouts = p.layouts.slice();
+      const skipBoard = chosen.length > 0 && doneItems.length === 0;
+      const doneLayouts = skipBoard ? [] : p.layouts.slice();
       doneLayouts.forEach((x) => { this._data.layouts[x.label] = x.after; });
-      const doneChecks = p.checks.slice();
+      const doneChecks = skipBoard ? [] : p.checks.slice();
       doneChecks.forEach((x) => { this._setChecks(x.label, x.after); });
       if (doneLayouts.length || doneChecks.length) this._save();
 
@@ -580,25 +649,33 @@ export const replacePart = {
             if (doneLayouts.length || doneChecks.length) this._save();
             this._store.changed('cfg:');
             this._store.changed('reg');
+            this._grefs = null;
+            this._cfgGen = (this._cfgGen || 0) + 1;
+            doneChecks.forEach((x) => { if (this._clearCheckRes) this._clearCheckRes(x.label); });
             await this._ha.quiet(this._loadRegistries(), 'reloading registries after replace undo');
             if (this._data.ui.current) await this._open(this._data.ui.current, true);
+            this._clock.once('probscan', 200, () => this._scanProblems());
           },
           redo: async () => {
             for (const it of doneItems) {
               if (it.kind === 'automation' || it.kind === 'script') await this._saveCfg(it.kind, it.cfgId, it.after);
               else if (it.kind === 'template_helper') await this._repWriteTplOptions(it.entryId, it.after);
             }
-            for (const { lb, recDel } of doneLabels) {
-              await this._label(lb.newKey, lb.label, true, false);
-              if (recDel) await this._label(lb.oldKey, lb.label, false, false);
+            for (const { recAdd, recDel } of doneLabels) {
+              if (recAdd) await this._label(recAdd.id, recAdd.label, true, false);
+              if (recDel) await this._label(recDel.id, recDel.label, false, false);
             }
             doneLayouts.forEach((x) => { this._data.layouts[x.label] = x.after; });
             doneChecks.forEach((x) => { this._setChecks(x.label, x.after); });
             if (doneLayouts.length || doneChecks.length) this._save();
             this._store.changed('cfg:');
             this._store.changed('reg');
+            this._grefs = null;
+            this._cfgGen = (this._cfgGen || 0) + 1;
+            doneChecks.forEach((x) => { if (this._clearCheckRes) this._clearCheckRes(x.label); });
             await this._ha.quiet(this._loadRegistries(), 'reloading registries after replace redo');
             if (this._data.ui.current) await this._open(this._data.ui.current, true);
+            this._clock.once('probscan', 200, () => this._scanProblems());
           },
         });
       }
@@ -606,6 +683,9 @@ export const replacePart = {
       this._closeModal();
       this._store.changed('cfg:');
       this._store.changed('reg');
+      this._grefs = null;
+      this._cfgGen = (this._cfgGen || 0) + 1;
+      doneChecks.forEach((x) => { if (this._clearCheckRes) this._clearCheckRes(x.label); });
       await this._ha.quiet(this._loadRegistries(), 'reloading registries after replace');
       if (this._data.ui.current) await this._open(this._data.ui.current, true);
       this._clock.once('probscan', 200, () => this._scanProblems());

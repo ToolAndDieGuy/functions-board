@@ -49,8 +49,20 @@ export function durMs(v) {
     return m[1] ? -ms : ms;
   }
   if (typeof v === 'object' && !Array.isArray(v)) {
-    const n = (k) => { const x = v[k]; return x == null ? 0 : parseFloat(x) || 0; };
-    return (((n('days') * 24 + n('hours')) * 60 + n('minutes')) * 60 + n('seconds')) * 1000 + n('milliseconds');
+    const DUR_KEYS = ['days', 'hours', 'minutes', 'seconds', 'milliseconds'];
+    const ks = Object.keys(v);
+    if (!ks.length || !ks.every((k) => DUR_KEYS.includes(k))) return null;
+    const mult = { days: 86400000, hours: 3600000, minutes: 60000, seconds: 1000, milliseconds: 1 };
+    let total = 0;
+    for (const k of ks) {
+      const x = v[k];
+      if (x == null || x === '') continue;
+      if (typeof x === 'boolean' || (typeof x !== 'number' && !/^\s*-?\d+(\.\d+)?\s*$/.test(String(x)))) return null;
+      const num = Number(x);
+      if (!isFinite(num)) return null;
+      total += num * mult[k];
+    }
+    return total;
   }
   return null;
 }
@@ -870,8 +882,19 @@ export class Sandbox {
     throw SBX_CANCEL;
   }
   stopAll() {
+    this.pend.forEach((p) => this._drop(p.timer));
+    this.pend.clear();
     this.runs.forEach((list) => list.slice().forEach((r) => this._cancel(r)));
     this.queue.clear();
+  }
+  _offAuto(id, stopActions = true) {
+    for (const [k, p] of [...this.pend]) {
+      if (k.startsWith(id + '#') || k.startsWith('tpl:' + id + '#')) { this._drop(p.timer); this.pend.delete(k); }
+    }
+    if (stopActions !== false) {
+      this.queue.delete(id);
+      this._active(id).forEach((r) => this._cancel(r));
+    }
   }
   // ---- start: arm the time and template triggers
   async start() {
@@ -1169,6 +1192,7 @@ export class Sandbox {
     }
     const nu = { state, attributes: A, last_changed: was === state && old ? old.last_changed : this.iso(), last_updated: this.iso() };
     this.changed.set(id, nu);
+    if (id.startsWith('automation.') && state === 'off') this._offAuto(id, this._keepRun !== id);
     const lid = this._log({ kind: 'state', key: id, from: was, to: state, cause, by: byYou ? 'you' : null, follows: follows || null });
     // handed out at once, inside the handing out in progress: an MQTT entity's write (how.now), and any change made
     // while an event is handed out (0.16.1: Home Assistant doesn't hold those back as it does a change made while a
@@ -1365,7 +1389,7 @@ export class Sandbox {
   async _numVal(t, id, s, run) {
     if (!s) return null;
     if (t.value_template) {
-      const r = await this.o.tpl(String(t.value_template), Object.assign(this._vars(run), { state: this.obj(id) }), this);
+      const r = await this.o.tpl(String(t.value_template), Object.assign(this._vars(run), { state: this.obj0(id, s) }), this, { override: { [id]: s } });
       const v = r.ok ? parseFloat(r.value) : NaN;
       return isFinite(v) ? v : null;
     }
@@ -1633,17 +1657,22 @@ export class Sandbox {
   obj0(id, s) { return { entity_id: id, state: s.state, attributes: s.attributes, last_changed: s.last_changed, last_updated: s.last_updated }; }
   // does a template read this entity (or read states broadly, so it might)
   _reads(tpl, id) { const s = String(tpl || ''); return s.includes(id) || /\bexpand\b|states\s*[|[]|states\.[a-z_]+\s*[|)]|\bstates\.[a-z_]+\s*$/.test(s); }
+  async _forMs(f, run) {
+    if (f == null) return null;
+    let ms = durMs(f);
+    if (ms == null && typeof f === 'string' && TPL_RE.test(f)) { const r = await this.o.tpl(f, this._vars(run), this); ms = r.ok ? durMs(r.value) : null; }
+    if (ms == null && typeof f === 'object') ms = durMs(await this._render(f, run));
+    return ms;
+  }
   async _fireFor(it, i, t, vars, lid, id, still) {
     const key = it.id + '#' + i + '#' + id;
     const old = this.pend.get(key);
     if (old) { this._drop(old.timer); this.pend.delete(key); }
     if (t.for == null) { await this._fire(it, i, vars, lid); return; }
-    let ms = durMs(t.for);
-    if (ms == null && TPL_RE.test(String(t.for))) { const r = await this.o.tpl(String(t.for), this._vars(null), this); ms = r.ok ? durMs(r.value) : null; }
-    if (ms == null && typeof t.for === 'object') { const r = await this._render(t.for, null); ms = durMs(r); }
+    let ms = await this._forMs(t.for, null);
     if (ms == null) ms = 0;
     vars.for = fmtDur(ms);
-    const timer = this._at(this.now + ms, () => { this.pend.delete(key); this._task(() => this._fire(it, i, vars, lid)); }, null, T('sbx_for_label', { name: this._name(it.id), d: fmtDur(ms) }), it.id);
+    const timer = this._at(this.now + ms, () => { this.pend.delete(key); if (!this._on(it)) return; this._task(() => this._fire(it, i, vars, lid)); }, null, T('sbx_for_label', { name: this._name(it.id), d: fmtDur(ms) }), it.id);
     this.pend.set(key, { id, timer, still });
   }
   async _tplTrig(it, i, t, lid) {
@@ -1654,10 +1683,10 @@ export class Sandbox {
     if (v !== true) { const p = this.pend.get(pk); if (p) { this._drop(p.timer); this.pend.delete(pk); } return; }
     if (was !== false) return;
     const vars = { platform: 'template', entity_id: null };
-    let ms = t.for != null ? durMs(typeof t.for === 'object' ? t.for : TPL_RE.test(String(t.for)) ? (await this.o.tpl(String(t.for), {}, this)).value : t.for) : null;
+    const ms = t.for != null ? await this._forMs(t.for, null) : null;
     if (ms == null || ms <= 0) { await this._fire(it, i, vars, lid, r.partly); return; }
     vars.for = fmtDur(ms);
-    const timer = this._at(this.now + ms, () => { this.pend.delete(pk); this._task(() => this._fire(it, i, vars, lid, r.partly)); }, null, T('sbx_for_label', { name: this._name(it.id), d: fmtDur(ms) }), it.id);
+    const timer = this._at(this.now + ms, () => { this.pend.delete(pk); if (!this._on(it)) return; this._task(() => this._fire(it, i, vars, lid, r.partly)); }, null, T('sbx_for_label', { name: this._name(it.id), d: fmtDur(ms) }), it.id);
     this.pend.set(pk, { id: null, timer, still: async () => true });
   }
   async _timeTemplates() {
@@ -1868,6 +1897,7 @@ export class Sandbox {
   _cancel(run) {
     if (run.done) return;
     run.cancelled = true;
+    if (run.kids) [...run.kids].forEach((k) => this._cancel(k));
     [...run.timers].forEach((t) => { this._drop(t); if (t.rej) t.rej(SBX_CANCEL); });
     [...this.waiters].forEach((w) => { if (w.run === run) { this.waiters.delete(w); w.rej(SBX_CANCEL); } });
     [...this.paused].forEach(([lid, p]) => { if (p.run === run) this.resume(lid); });
@@ -1970,13 +2000,13 @@ export class Sandbox {
       case 'not': { const x = await all(true); return x.hit ? { ok: false, why: T('sbx_not_true'), partly: x.partly } : { ok: true, partly: x.partly }; }
       case 'state': {
         const ents = toList(c.entity_id), any = c.match === 'any', want = toList(c.state);
+        const f = c.for != null ? await this._forMs(c.for, run) : null;
         const one = (id) => {
           const s = this.get(id);
           if (!s) return false;
           const v = c.attribute != null ? s.attributes[c.attribute] : s.state;
           const ok = want.some((w) => { const ws = String(w); const ref = EXACT_RE.test(ws) && this.get(ws); return String(v) === (ref ? ref.state : ws) || canon(v) === canon(w); });
           if (!ok) return false;
-          const f = c.for != null ? durMs(c.for) : null;
           return f == null || this.now - Date.parse(s.last_changed) >= f;
         };
         const res = ents.map(one), ok = ents.length ? (any ? res.some(Boolean) : res.every(Boolean)) : false;
@@ -2102,7 +2132,25 @@ export class Sandbox {
     if (a.sequence !== undefined) { try { await this._seq(a.sequence, run); } catch (e) { if (e !== SBX_COND_FAIL) throw e; } return; }
     if (a.parallel !== undefined) {
       const branches = toList(a.parallel);
-      const out = await Promise.allSettled(branches.map((b) => this._seq(b && b.sequence !== undefined ? b.sequence : b, run).catch((e) => { if (e !== SBX_COND_FAIL) throw e; })));
+      if (!branches.length) return;
+      if (!run.kids) run.kids = new Set();
+      this._parked(run);
+      this.busy--;
+      let out;
+      try {
+        out = await Promise.allSettled(branches.map((b) => {
+          const kRun = { item: run.item, vars: Object.assign({}, run.vars), cause: run.cause, timers: new Set(), done: false, cancelled: !!run.cancelled, t0: run.t0 };
+          run.kids.add(kRun);
+          this._moving(kRun);
+          this.busy++;
+          return Promise.resolve().then(() => this._seq(b && b.sequence !== undefined ? b.sequence : b, kRun))
+            .catch((e) => { if (e !== SBX_COND_FAIL) throw e; })
+            .finally(() => { kRun.done = true; this._parked(kRun); run.kids.delete(kRun); this.busy--; });
+        }));
+      } finally {
+        this.busy++;
+        this._moving(run);
+      }
       const bad = out.find((x) => x.status === 'rejected');
       if (bad) throw bad.reason;
       return;
@@ -2223,7 +2271,12 @@ export class Sandbox {
       if (no) throw Object.assign(new Error(no.text), { cfg: !!no.cfg });
       const eff = sbxEffect(ed, sv, this.get(id), data, this.iso());
       if (!eff) { known = false; continue; }
-      await this._answer(id, eff[0] == null ? (this.get(id) || {}).state : eff[0], eff[1], cid);
+      const keepRun = ed === 'automation' && sv === 'turn_off' && data.stop_actions === false;
+      if (keepRun) this._keepRun = id;
+      try {
+        await this._answer(id, eff[0] == null ? (this.get(id) || {}).state : eff[0], eff[1], cid);
+        if (ed === 'automation' && sv === 'turn_off') this._offAuto(id, !keepRun);
+      } finally { if (keepRun) this._keepRun = null; }
     }
     if (!known) entry.unknown = true;
     if (this.o.onLog && entry.unknown) this.o.onLog(entry, true);
@@ -2273,46 +2326,113 @@ export class Sandbox {
     for (let i = 0; i < ts.length; i++) {
       if (this._plat(ts[i]) === 'template') { const r = await this._tpl(ts[i].value_template, run); tplWas.set(i, r.ok ? asBool(r.value) : null); }
     }
-    const done = await this._waitFor(run, ms, (w) => ({
-      onState: async (id, old, nu) => {
-        this.busy++;
-        try {
-          for (let i = 0; i < ts.length && !w.fin; i++) {
-            const t = ts[i], p = this._plat(t), spec = this._espec(p), base = { platform: p, idx: String(i), id: tid(t, i), entity_id: id, from_state: old ? this.obj0(id, old) : null, to_state: this.obj0(id, nu) };
-            if (p === 'state' && this._stateMatch(t, id, old, nu)) w.res(base);
-            else if (p === 'numeric_state' && toList(t.entity_id).includes(id) && !this._inRange(t, await this._numVal(t, id, old, run)) && this._inRange(t, await this._numVal(t, id, nu, run))) w.res(base);
-            else if (spec && this._eFires(spec, t, id, old, nu)) w.res(base);
-            else if (p === 'zone' && this._zoneHit(t, id, old, nu)) w.res(Object.assign(base, { zone: this.obj(String(t.zone)), event: t.event || 'enter' }));
-            else if (p === 'template' && this._reads(t.value_template, id)) {
-              const r = await this._tpl(t.value_template, run), v = r.ok ? asBool(r.value) : null;
-              if (v === true && tplWas.get(i) === false) w.res({ platform: 'template', idx: String(i), id: tid(t, i), entity_id: null });
-              tplWas.set(i, v);
+    const done = await this._waitFor(run, ms, (w) => {
+      const wPend = new Map(), wTimers = new Map();
+      const dropW = (k) => { const p = wPend.get(k); if (p) { this._drop(p.timer); wPend.delete(k); } };
+      const dropT = (i) => { const t0 = wTimers.get(i); if (t0) { this._drop(t0); wTimers.delete(i); } };
+      const armFor = async (i, id, rawFor, payload, still) => {
+        const key = i + '#' + (id || '');
+        dropW(key);
+        const fms = await this._forMs(rawFor, run);
+        if (w.fin) return;
+        if (fms == null || fms <= 0) { w.res(payload); return; }
+        payload.for = fmtDur(fms);
+        const timer = this._at(this.now + fms, () => { wPend.delete(key); w.res(payload); }, null, T('sbx_for_label', { name: this._name(run.item.id), d: fmtDur(fms) }), run.item.id);
+        wPend.set(key, { id, timer, still });
+      };
+      const armClock = (t, i) => {
+        dropT(i);
+        if (w.fin) return;
+        const p = this._plat(t);
+        if (p === 'time' || p === 'time_pattern') {
+          let at = null;
+          if (p === 'time') toList(t.at).forEach((x) => { const y = this._timeAt(x, this.now); if (y != null && (at == null || y < at)) at = y; });
+          else at = this._patternNext(t, this.now);
+          if (at == null) return;
+          const lbl = p === 'time' ? T('sbx_time_label', { name: this._name(run.item.id) }) : T('sbx_pattern_label', { name: this._name(run.item.id) });
+          wTimers.set(i, this._at(at, () => {
+            wTimers.delete(i);
+            const wd = t.weekday ? toList(t.weekday) : null, ok = !wd || wd.includes(WD[tzParts(this.now, this.tz).wd]);
+            if (ok) w.res({ platform: p, idx: String(i), id: tid(t, i), now: this.iso() });
+            else armClock(t, i);
+          }, null, lbl, run.item.id));
+        } else if (p === 'sun') {
+          const ev = t.event === 'sunset' ? 'sunset' : 'sunrise', off = durMs(t.offset) || 0, base = this._sunAt(ev, this.now - off);
+          if (base == null) return;
+          wTimers.set(i, this._at(base + off, () => {
+            wTimers.delete(i);
+            w.res({ platform: 'sun', idx: String(i), id: tid(t, i), event: ev, offset: t.offset != null ? t.offset : 0 });
+          }, null, T('sbx_sun_label', { name: this._name(run.item.id), ev: (ev === 'sunset' ? T('sbx_sunset') : T('sbx_sunrise')) }), run.item.id));
+        }
+      };
+      ts.forEach((t, i) => armClock(t, i));
+      return {
+        cleanup: () => {
+          wPend.forEach((p) => this._drop(p.timer)); wPend.clear();
+          wTimers.forEach((tm) => this._drop(tm)); wTimers.clear();
+        },
+        onState: async (id, old, nu) => {
+          this.busy++;
+          try {
+            for (const [k, p] of [...wPend]) {
+              if (p.id == null || p.id !== id) continue;
+              if (!(await p.still(nu))) dropW(k);
             }
-          }
-        } finally { this.busy--; }
-      },
-      onOther: (hit, tv) => { ts.forEach((t, i) => { if (w.fin) return; const v = hit(t); if (v) w.res(Object.assign({ platform: this._plat(t), idx: String(i), id: tid(t, i) }, typeof v === 'object' ? v : {}, tv ? tv(t) : {})); }); },
-      onEvent: (ev) => { ts.forEach((t, i) => { if (this._plat(t) === 'event' && toList(t.event_type).includes(ev.event_type) && subsetOf(t.event_data, ev.data)) w.res({ platform: 'event', idx: String(i), id: tid(t, i), event: ev }); }); },
-      onMqtt: async (msg) => {
-        this.busy++;
-        try { for (let i = 0; i < ts.length && !w.fin; i++) if (this._plat(ts[i]) === 'mqtt' && await this._mqttMatch(ts[i], msg)) w.res(Object.assign({ platform: 'mqtt', idx: String(i), id: tid(ts[i], i) }, msg)); } finally { this.busy--; }
-      },
-    }), T('sbx_wait_label', { name: this._name(run.item.id) }));
+            for (let i = 0; i < ts.length && !w.fin; i++) {
+              const t = ts[i], p = this._plat(t), spec = this._espec(p), base = { platform: p, idx: String(i), id: tid(t, i), entity_id: id, from_state: old ? this.obj0(id, old) : null, to_state: this.obj0(id, nu) };
+              if (p === 'state' && this._stateMatch(t, id, old, nu)) {
+                const nv = this._sval(t, nu);
+                if (t.for != null) await armFor(i, id, t.for, base, async (s) => canon(this._sval(t, s)) === canon(nv));
+                else w.res(base);
+              } else if (p === 'numeric_state' && toList(t.entity_id).includes(id) && !this._inRange(t, await this._numVal(t, id, old, run)) && this._inRange(t, await this._numVal(t, id, nu, run))) {
+                const payload = Object.assign(base, { above: t.above, below: t.below });
+                if (t.for != null) await armFor(i, id, t.for, payload, async (s) => this._inRange(t, await this._numVal(t, id, s, run)));
+                else w.res(payload);
+              } else if (spec && this._eFires(spec, t, id, old, nu)) {
+                const ef = (t.options || {}).for;
+                if (ef != null) await armFor(i, id, ef, base, async (st) => this._eValid(spec, t, id, st));
+                else w.res(base);
+              } else if (p === 'zone' && this._zoneHit(t, id, old, nu)) {
+                w.res(Object.assign(base, { zone: this.obj(String(t.zone)), event: t.event || 'enter' }));
+              } else if (p === 'time' && toList(t.at).some((x) => (typeof x === 'object' && x ? x.entity_id : x) === id)) {
+                armClock(t, i);
+              } else if (p === 'template' && this._reads(t.value_template, id)) {
+                const r = await this._tpl(t.value_template, run), v = r.ok ? asBool(r.value) : null, was = tplWas.get(i);
+                tplWas.set(i, v);
+                if (v !== true) dropW(i + '#');
+                else if (was === false) {
+                  const payload = { platform: 'template', idx: String(i), id: tid(t, i), entity_id: null };
+                  if (t.for != null) await armFor(i, null, t.for, payload, async () => true);
+                  else w.res(payload);
+                }
+              }
+            }
+          } finally { this.busy--; }
+        },
+        onOther: (hit, tv) => { ts.forEach((t, i) => { if (w.fin) return; const v = hit(t); if (v) w.res(Object.assign({ platform: this._plat(t), idx: String(i), id: tid(t, i) }, typeof v === 'object' ? v : {}, tv ? tv(t) : {})); }); },
+        onEvent: (ev) => { ts.forEach((t, i) => { if (this._plat(t) === 'event' && toList(t.event_type).includes(ev.event_type) && subsetOf(t.event_data, ev.data)) w.res({ platform: 'event', idx: String(i), id: tid(t, i), event: ev }); }); },
+        onMqtt: async (msg) => {
+          this.busy++;
+          try { for (let i = 0; i < ts.length && !w.fin; i++) if (this._plat(ts[i]) === 'mqtt' && await this._mqttMatch(ts[i], msg)) w.res(Object.assign({ platform: 'mqtt', idx: String(i), id: tid(ts[i], i) }, msg)); } finally { this.busy--; }
+        },
+      };
+    }, T('sbx_wait_label', { name: this._name(run.item.id) }));
     run.vars.wait = { trigger: done || null, remaining: 0, completed: !!done };
     if (!done && a.continue_on_timeout === false) throw Object.assign({}, SBX_STOP, { text: T('sbx_timed_out') });
   }
   _waitFor(run, ms, mk, label) {
     return new Promise((res, rej) => {
-      const w = { run, rej: (e) => { this.busy++; rej(e); } };
+      const clean = () => { if (w.cleanup) w.cleanup(); };
+      const w = { run, rej: (e) => { w.fin = true; clean(); if (t) this._drop(t); this.busy++; rej(e); } };
       let t = null;
       w.res = (v) => {
         if (w.fin) return;
-        w.fin = true; this.waiters.delete(w); if (t) this._drop(t);
+        w.fin = true; clean(); this.waiters.delete(w); if (t) this._drop(t);
         this._later(() => { this.busy++; this._moving(run); res(v); });
       };
       Object.assign(w, mk(w));
       this.waiters.add(w);
-      if (ms != null) t = this._at(this.now + ms, () => { if (!w.fin) { w.fin = true; this.waiters.delete(w); this._later(() => { this.busy++; this._moving(run); res(false); }); } }, run, label);
+      if (ms != null) t = this._at(this.now + ms, () => { if (!w.fin) { w.fin = true; clean(); this.waiters.delete(w); this._later(() => { this.busy++; this._moving(run); res(false); }); } }, run, label);
       this._parked(run);
       this.busy--;
     });

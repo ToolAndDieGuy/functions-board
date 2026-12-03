@@ -12,7 +12,7 @@
 import { T } from '../i18n.js';
 import { TPL_CATALOG } from './catalog.js';
 
-const ENTITY_RE = /^[a-z_]+\.[a-z0-9_]+$/;
+const ENTITY_RE = /^[a-z_][a-z0-9_]*\.[a-z0-9_]+$/;
 const GENERATORS = new Set(['select', 'reject', 'selectattr', 'rejectattr', 'map']);
 const ROUNDISH = new Set(['round']);
 const ARITH = new Set(['Add', 'Sub', 'Mul', 'Div', 'FloorDiv', 'Mod', 'Pow']);
@@ -50,11 +50,15 @@ export function tplTraps(parsed, opts) {
   const text = (n) => (n && n.s ? src.slice(n.s[0], n.s[1]) : '');
   const add = (t) => { if (!out.some((x) => x.id === t.id && x.span && t.span && x.span[0] === t.span[0])) out.push(t); };
   const defined = new Set(); // names the template sets, loops over or takes as a macro's arguments
+  const addTarget = (t) => {
+    if (!t || typeof t !== 'object') return;
+    if (t.t === 'Name') defined.add(t.name);
+    else if (Array.isArray(t.items)) t.items.forEach(addTarget);
+  };
   (function names(n) {
     if (!n || typeof n !== 'object') return;
-    if ((n.t === 'Assign' || n.t === 'AssignBlock' || n.t === 'For') && n.target) {
-      [n.target].concat(n.target.items || []).forEach((x) => { if (x && x.t === 'Name') defined.add(x.name); });
-    }
+    if ((n.t === 'Assign' || n.t === 'AssignBlock' || n.t === 'For') && n.target) addTarget(n.target);
+    if (n.t === 'With') (n.targets || []).forEach(addTarget);
     if (n.t === 'Macro') { defined.add(n.name); (n.args || []).forEach((a) => defined.add(a.name)); }
     if (n.t === 'FromImport') (n.names || []).forEach((x) => defined.add(Array.isArray(x) ? x[1] || x[0] : x));
     if (n.t === 'Import' && n.target) defined.add(n.target);
@@ -101,26 +105,31 @@ export function tplTraps(parsed, opts) {
 
     // 2. float or int with no default, on something that can be unavailable
     if (n.t === 'Filter' && (n.name === 'float' || n.name === 'int') && !(n.args || []).length && !(n.kwargs || []).some((k) => k.key === 'default') && readsAny(n.node) && n.s) {
-      const own = src.slice(n.node.s ? n.node.s[1] : n.s[0], n.s[1]);
-      const paren = own.lastIndexOf('(');
+      const start = n.node && n.node.s ? n.node.s[1] : n.s[0];
+      const own = src.slice(start, n.s[1]);
+      const pipe = own.indexOf('|');
+      const paren = pipe >= 0 ? own.indexOf('(', pipe) : own.indexOf('(');
       const hasKw = (n.kwargs || []).length > 0;
       const edits = paren >= 0 && own.trimEnd().endsWith(')')
-        ? [{ from: (n.node.s ? n.node.s[1] : n.s[0]) + paren + 1, to: (n.node.s ? n.node.s[1] : n.s[0]) + paren + 1, text: hasKw ? '0, ' : '0' }]
+        ? [{ from: start + paren + 1, to: start + paren + 1, text: hasKw ? '0, ' : '0' }]
         : [{ from: n.s[1], to: n.s[1], text: '(0)' }];
       add({ id: 'no_default', sev: 'warn', span: n.s, text: T('tpl_trap_no_default', { f: n.name }), fix: { label: T('tpl_fix_no_default', { f: n.name }), edits } });
     }
     if (n.t === 'Call' && n.node && n.node.t === 'Name' && (n.node.name === 'float' || n.node.name === 'int') && !defined.has(n.node.name)
       && (n.args || []).length === 1 && !(n.kwargs || []).length && readsAny(n.args[0]) && n.s && n.args[0].s) {
-      add({ id: 'no_default', sev: 'warn', span: n.s, text: T('tpl_trap_no_default', { f: n.node.name }), fix: { label: T('tpl_fix_no_default', { f: n.node.name }), edits: [{ from: n.args[0].s[1], to: n.args[0].s[1], text: ', 0' }] } });
+      const close = src.lastIndexOf(')', n.s[1] - 1);
+      const pos = close >= n.args[0].s[1] ? close : n.args[0].s[1];
+      add({ id: 'no_default', sev: 'warn', span: n.s, text: T('tpl_trap_no_default', { f: n.node.name }), fix: { label: T('tpl_fix_no_default', { f: n.node.name }), edits: [{ from: pos, to: pos, text: ', 0' }] } });
     }
 
     // 3. a state (text) compared with a number: an error for more or less, never true for equal
+    const isNumLit = (x) => isConst(x, 'number') || (x && (x.t === 'Neg' || x.t === 'Pos') && isConst(x.node, 'number'));
     if (n.t === 'Compare' && n.expr) {
       let left = n.expr;
       (n.ops || []).forEach((op) => {
         const right = op.expr;
         [[left, right], [right, left]].forEach(([st, num]) => {
-          if (!readsText(st) || !isConst(num, 'number') || !st.s) return;
+          if (!readsText(st) || !isNumLit(num) || !st.s) return;
           const order = ORDER_OPS.has(op.op);
           if (!order && op.op !== 'eq' && op.op !== 'ne') return;
           add({

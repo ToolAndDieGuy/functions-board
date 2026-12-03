@@ -1,4 +1,4 @@
-import { EXACT_RE, P, QUIET_DAYS, T, TGT_RE, analyze, bothWays, cleanCheck, condText, esc, findProblems, findQuietAutomations, fmtDurLong, markProblems, probKey, runCheck, sbxDoStep, sbxZwLabel, shorten, splitDismissed, uid } from '../lib/index.js';
+import { EXACT_RE, P, QUIET_DAYS, T, TGT_RE, analyze, bothWays, cleanCheck, condText, esc, findProblems, findQuietAutomations, fmtDurLong, markProblems, probKey, runCheck, sbxDoStep, sbxZwLabel, shorten, splitDismissed, uid, unhtml } from '../lib/index.js';
 
 export const problemsPart = {
     /* ======================================================================================================
@@ -91,7 +91,7 @@ export const problemsPart = {
         }
         return `<span class="ckst muted" title="${T('chk_not_run')}">·</span>`;
       };
-      const row = (c) => `<div class="ckrow" data-id="${esc(c.id)}">${mark(c)}<span class="ckname" title="${esc(c.steps.map((x) => this._chkStepText(x).replace(/<[^>]+>/g, '')).join(' → '))}">${esc(c.name)}</span><button class="ib" data-act="chk-run" data-id="${esc(c.id)}" title="${T('chk_run_t')}"><ha-icon icon="mdi:play-circle-outline"></ha-icon></button><button class="ib" data-act="chk-replay" data-id="${esc(c.id)}" title="${T('chk_replay_t')}"><ha-icon icon="mdi:movie-open-play-outline"></ha-icon></button><button class="ib" data-act="chk-edit" data-id="${esc(c.id)}" title="${T('chk_edit_t')}"><ha-icon icon="mdi:pencil-outline"></ha-icon></button><button class="ib" data-act="chk-export" data-id="${esc(c.id)}" title="${T('chk_export_t')}"><ha-icon icon="mdi:export-variant"></ha-icon></button><button class="ib" data-act="chk-del" data-id="${esc(c.id)}" title="${T('chk_del_t')}"><ha-icon icon="mdi:delete-outline"></ha-icon></button></div>`;
+      const row = (c) => `<div class="ckrow" data-id="${esc(c.id)}">${mark(c)}<span class="ckname" title="${esc(c.steps.map((x) => unhtml(this._chkStepText(x))).join(' → '))}">${esc(c.name)}</span><button class="ib" data-act="chk-run" data-id="${esc(c.id)}" title="${T('chk_run_t')}"><ha-icon icon="mdi:play-circle-outline"></ha-icon></button><button class="ib" data-act="chk-replay" data-id="${esc(c.id)}" title="${T('chk_replay_t')}"><ha-icon icon="mdi:movie-open-play-outline"></ha-icon></button><button class="ib" data-act="chk-edit" data-id="${esc(c.id)}" title="${T('chk_edit_t')}"><ha-icon icon="mdi:pencil-outline"></ha-icon></button><button class="ib" data-act="chk-export" data-id="${esc(c.id)}" title="${T('chk_export_t')}"><ha-icon icon="mdi:export-variant"></ha-icon></button><button class="ib" data-act="chk-del" data-id="${esc(c.id)}" title="${T('chk_del_t')}"><ha-icon icon="mdi:delete-outline"></ha-icon></button></div>`;
       this._put(box, this._ver ? '' : `<div class="ckhead"><span>${P('chk_n', list.length)}</span>${list.length ? `<button class="ib" data-act="chk-run" title="${T('chk_run_all_t')}"><ha-icon icon="mdi:play-box-multiple-outline"></ha-icon></button>` : ''}<button class="chip" data-act="chk-save"${can ? '' : ' disabled'} title="${can ? T('chk_save_t') : T('chk_save_none')}"><ha-icon icon="mdi:content-save-check-outline"></ha-icon>${T('chk_save')}</button><button class="ib" data-act="chk-import" title="${T('chk_import_t')}"><ha-icon icon="mdi:import"></ha-icon></button></div>${list.map(row).join('')}`);
     },
     _checkSaveDlg() {
@@ -101,7 +101,7 @@ export const problemsPart = {
       this._chkDraft = { sug };
       m.hidden = false;
       m.innerHTML = `<div class="dlg ckdlg"><h3>${T('chk_save_h')}</h3><p class="dtext">${T('chk_save_lead')}</p>`
-        + `<label>${T('chk_name')}<input name="ckname" maxlength="160" value="${esc(this._chkStepText(g.rec.steps[0]).replace(/<[^>]+>/g, ''))}"></label>`
+        + `<label>${T('chk_name')}<input name="ckname" maxlength="160" value="${esc(unhtml(this._chkStepText(g.rec.steps[0])))}"></label>`
         + `<h4>${T('chk_steps_h')}</h4><ol class="cksteps">${g.rec.steps.map((x) => `<li>${this._chkStepText(x)}</li>`).join('')}</ol>`
         + `<h4>${T('chk_expect_h')}</h4>${sug.length ? sug.map((s, i) => `<label class="chk"><input type="checkbox" name="ckx" value="${i}"${s.on ? ' checked' : ''}>${this._expText(s.x)}</label>`).join('') : `<p class="muted">${T('chk_expect_none')}</p>`}`
         + `<div class="dval"></div><div class="btns"><button data-act="modal-cancel">${T('cancel')}</button><button class="primary" data-act="chk-save-go">${T('chk_save_b')}</button></div></div>`;
@@ -133,6 +133,14 @@ export const problemsPart = {
       this._toast(T('chk_deleted', { name: c.name }));
     },
     _checksSoon(label) { this._clock.after('checks', 400, () => this._runChecks(label)); },
+    _clearCheckRes(label) { this._checkRes.delete(label); },
+    _checkCovered(label, k) {
+      if (!k.startsWith('c_')) return true;
+      const ci = k.indexOf('|check:'), cid = ci > 0 ? k.slice(ci + 7) : '';
+      if (!cid || !this._checksOf(label).some((c) => c.id === cid)) return true;
+      const rec = this._checkRes.get(label);
+      return !!(rec && rec.res.has(cid));
+    },
     // ---- editing a saved check (0.11.2): its name, its steps (order, values, taking one out) and what it expects
     // (each one's state, taking one out, adding one); saved through cleanCheck as a new one is
     _checkEditDlg(id) {
@@ -150,7 +158,7 @@ export const problemsPart = {
       m.querySelectorAll('input[data-ckst]').forEach((x) => {
         const s = d.c.steps[+x.dataset.ckst];
         if (!s) return;
-        if (s.op === 'set') s.state = x.value;
+        if (s.op === 'set' && !(s.attrs && s.state == null)) s.state = x.value;
         else if (s.op === 'advance') { const v = parseFloat(x.value); if (isFinite(v) && v >= 0) s.ms = Math.round(v * 1000); }
         else if (s.op === 'event') s.type = x.value;
       });
@@ -158,7 +166,7 @@ export const problemsPart = {
     },
     _checkEditDraw() {
       const d = this._chkEdit, m = this._$.modal, c = d.c;
-      const field = (i, s) => (s.op === 'set' ? `<input data-ckst="${i}" aria-label="${esc(T('chk_e_value', { name: this._checkName(s.id) }))}" value="${esc(s.state == null ? '' : s.state)}">`
+      const field = (i, s) => (s.op === 'set' && !(s.attrs && s.state == null) ? `<input data-ckst="${i}" aria-label="${esc(T('chk_e_value', { name: this._checkName(s.id) }))}" value="${esc(s.state == null ? '' : s.state)}">`
         : s.op === 'advance' ? `<input data-ckst="${i}" type="number" min="0" step="1" aria-label="${esc(T('chk_e_seconds'))}" value="${Math.round((s.ms || 0) / 1000)}"><span class="muted">${T('chk_e_s')}</span>`
           : s.op === 'event' ? `<input data-ckst="${i}" aria-label="${esc(T('sbx_event_type'))}" value="${esc(s.type || '')}">` : '');
       const off = (x) => (x ? ' disabled' : '');
@@ -281,15 +289,26 @@ export const problemsPart = {
         const cfgs = await Promise.all(ids.map((e) => (cfgOf.has(e) ? cfgOf.get(e) : this._fetchConfig(e))));
         return ids.map((e, i) => ({ id: e, cfg: cfgs[i] })).filter((x) => x.cfg);
       };
+      const itemsList = await Promise.all(list.map((c) => itemsFor(c)));
+      const seenItems = new Map();
+      itemsList.forEach((items) => items.forEach((x) => { if (!seenItems.has(x.id)) seenItems.set(x.id, x.cfg); }));
+      const known = (x) => this._known(x);
+      const allRefs = [...seenItems.entries()].flatMap(([id, cfg]) => analyze(cfg, id.startsWith('script.'), known).refs);
+      await this._reachPrep(allRefs);
       const resolve = (ref) => { if (ref.startsWith('device:')) return this._ents.filter((e) => e.device_id === ref.slice(7)).map((e) => e.entity_id); const t = this._tgt.get(ref); return t ? t.entities : []; };
-      const own = this._ents.filter((e) => (e.labels || []).includes(label)).map((e) => [e.entity_id, { kind: 'member' }]);
+      const candIds = new Set(this._ents.filter((e) => (e.labels || []).includes(label)).map((e) => e.entity_id));
+      allRefs.forEach((r) => { if (EXACT_RE.test(r.ref)) candIds.add(r.ref); this._reached(r).forEach((x) => candIds.add(x)); });
+      list.forEach((c) => {
+        Object.keys(c.start || {}).forEach((k) => { if (EXACT_RE.test(k)) candIds.add(k); });
+        (c.expect || []).forEach((x) => { if (x && EXACT_RE.test(x.id || '')) candIds.add(x.id); });
+      });
       const o = { states: this._hass.states, tz: this._hass.config && this._hass.config.time_zone, tpl: (t, v, e, o) => this._sbxTpl(t, v, e, o), resolve,
         fetch: (id) => this._fetchConfig(id), name: (id) => this._boxName(id), condText: (c) => condText(c, (x) => this._boxName(x)),
-        entityOf: (x) => this._entOfReg(x), scene: (id) => this._sceneCfg(id), derived: await this._followRules(own, this._hass.states) };
+        entityOf: (x) => this._entOfReg(x), scene: (id) => this._sceneCfg(id), derived: await this._followRules([...candIds].map((k) => [k, { kind: 'member' }]), this._hass.states) };
       const rec = have && have.gen === gen ? have : { gen, res: new Map() };
-      for (const c of list) {
+      for (let idx = 0; idx < list.length; idx++) {
+        const c = list[idx], items = itemsList[idx];
         try {
-          const items = await itemsFor(c);
           const cfgs = items.map((x) => x.cfg);
           const r = await runCheck(c, Object.assign({ items, devMqtt: (await this._devTrigs(this._devIdsIn(cfgs, true), true)).mqtt, zwave: await this._zwFor(this._zwDevIds(cfgs)), devOf: (e) => this._devOfEnt(e) }, o));
           rec.res.set(c.id, { ok: r.ok, unsure: r.unsure, res: r.res });
@@ -309,7 +328,7 @@ export const problemsPart = {
         if (!x || x.ok) return;
         if (x.unsure) { out.push({ sev: 'warn', kind: 'c_unsure', ref: 'check:' + c.id, by: [], name: c.name, detail: x.unsure }); return; }
         const i = x.res.findIndex((y) => !y.ok);
-        out.push({ sev: 'error', kind: 'c_failed', ref: 'check:' + c.id, by: [], name: c.name, detail: i >= 0 ? this._expText(c.expect[i], x.res[i].got).replace(/<[^>]+>/g, '') : '' });
+        out.push({ sev: 'error', kind: 'c_failed', ref: 'check:' + c.id, by: [], name: c.name, detail: i >= 0 ? unhtml(this._expText(c.expect[i], x.res[i].got)) : '' });
       });
       return out;
     },
@@ -319,11 +338,11 @@ export const problemsPart = {
       const all = (m.problems || []).concat(m.dismissed || [], m.ignored || []).filter((p) => !/^c_/.test(p.kind)).concat(this._checkProblems(label))
         .sort((x, y) => (x.sev === y.sev ? 0 : x.sev === 'error' ? -1 : 1));
       // checks' results are only known once they've run; quiet-automation dismissals (q|) stay until undone
-      const sp = this._splitProbs(label, all, (k) => !k.startsWith('q|') && (!k.startsWith('c_') || this._checkRes.has(label)));
+      const sp = this._splitProbs(label, all, (k) => !k.startsWith('q|') && this._checkCovered(label, k));
       m.problems = sp.shown; m.dismissed = sp.hidden; m.ignored = sp.ignored || [];
       this._noteProblems(label, m.problems);
       this._renderHeader();
-      if (this._drawer && this._drawer.mode === 'problems') this._openProblems();
+      if (this._drawer && this._drawer.mode === 'problems') this._openProblems(!!this._drawer.dismissed);
     },
     // a check played in the sandbox, step by step on the board: its states, its clock, its steps, its answers
     async _checkReplay(id) {
@@ -415,7 +434,7 @@ export const problemsPart = {
           const items = logic.map((e, i) => ({ key: e, refs: cfgs[i] ? analyze(cfgs[i], e.startsWith('script.'), known).refs : [], both: bothWays(cfgs[i]) }));
           const base = findProblems(items, members.concat(devs), this._probCtx(label));
           if (this._checksOf(label).length) await this._runChecks(label, null, false, logic.map((e, i) => ({ id: e, cfg: cfgs[i] })).filter((x) => x.cfg));
-          this._noteProblems(label, this._splitProbs(label, base.concat(this._checkProblems(label)), (k) => !k.startsWith('q|') && (!k.startsWith('c_') || this._checkRes.has(label))).shown);
+          this._noteProblems(label, this._splitProbs(label, base.concat(this._checkProblems(label)), (k) => !k.startsWith('q|') && this._checkCovered(label, k)).shown);
           // (a turn for the page between functions; a board taken off the page stops counting)
           if (!(await this._clock.sleep(0))) return;
         }
@@ -494,7 +513,7 @@ export const problemsPart = {
     },
     _probTitle(key) {
       const ps = ((this._model && this._model.problems) || []).filter((p) => p.ref === key || p.by.includes(key));
-      return ps.map((p) => this._probText(p).replace(/<[^>]+>/g, '')).join('\n');
+      return ps.map((p) => unhtml(this._probText(p))).join('\n');
     },
     // the problems drawer; dismissed: the ones dismissed instead
     _openProblems(dismissed) {
@@ -517,9 +536,9 @@ export const problemsPart = {
         + (/^c_/.test(p.kind) ? `<button data-act="chk-replay" data-id="${esc(p.ref.slice(6))}"><ha-icon icon="mdi:flask-outline"></ha-icon>${T('chk_replay')}</button>` : '')
         + (!p.by.length && /^(automation|script)\./.test(p.ref) ? `<button data-act="prob-open" data-key="${esc(p.ref)}"><ha-icon icon="mdi:pencil-outline"></ha-icon>${T('prob_edit', { name: nm(p.ref) })}</button>` : '')
         + (this._ver ? '' : dismissed
-          ? `<button data-act="pdis-back" data-k="${esc(probKey(p))}" aria-label="${esc(T('prob_undismiss_a', { what: this._probText(p).replace(/<[^>]+>/g, '') }))}"><ha-icon icon="mdi:eye-outline"></ha-icon>${T('prob_undismiss')}</button>`
-          : `<button data-act="pdis" data-k="${esc(probKey(p))}" title="${T('prob_dismiss_t')}" aria-label="${esc(T('prob_dismiss_a', { what: this._probText(p).replace(/<[^>]+>/g, '') }))}"><ha-icon icon="mdi:eye-off-outline"></ha-icon>${T('prob_dismiss')}</button>`)
-        + (this._ver ? '' : `<button data-act="pdis-ever" data-k="${esc(probKey(p))}" title="${T('prob_ignore_t')}" aria-label="${esc(T('prob_ignore_a', { what: this._probText(p).replace(/<[^>]+>/g, '') }))}"><ha-icon icon="mdi:cancel"></ha-icon>${T('prob_ignore')}</button>`)
+          ? `<button data-act="pdis-back" data-k="${esc(probKey(p))}" aria-label="${esc(T('prob_undismiss_a', { what: unhtml(this._probText(p)) }))}"><ha-icon icon="mdi:eye-outline"></ha-icon>${T('prob_undismiss')}</button>`
+          : `<button data-act="pdis" data-k="${esc(probKey(p))}" title="${T('prob_dismiss_t')}" aria-label="${esc(T('prob_dismiss_a', { what: unhtml(this._probText(p)) }))}"><ha-icon icon="mdi:eye-off-outline"></ha-icon>${T('prob_dismiss')}</button>`)
+        + (this._ver ? '' : `<button data-act="pdis-ever" data-k="${esc(probKey(p))}" title="${T('prob_ignore_t')}" aria-label="${esc(T('prob_ignore_a', { what: unhtml(this._probText(p)) }))}"><ha-icon icon="mdi:cancel"></ha-icon>${T('prob_ignore')}</button>`)
         + `</div></div></div>`;
       };
       const nev = this._ver ? 0 : (this._layout(label).dismissed || []).filter((x) => x.ever).length;

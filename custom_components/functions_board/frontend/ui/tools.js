@@ -298,6 +298,7 @@ export const toolsPart = {
         const b = this._buttonEvent(n);
         spec = { what: 'event', topic: b.event_type, title: T('button_presses', { event_type: b.event_type }) };
       } else spec = { what: 'event', topic: key.slice(6), title: T('events_2', { key: key.slice(6) }) };
+      if (spec.what === 'event' && NO_MONITOR.has(spec.topic)) { this._toast(T('fires_too_often_for_a', { topic: spec.topic })); return; }
       this._addMonitor(Object.assign(spec, { target: key }));
     },
     async _monitorDlg() {
@@ -543,7 +544,7 @@ export const toolsPart = {
       // 2. Automations & scripts referencing it anywhere in HA: by name, or through an area, floor or label it's in, or
       // its device (0.16.2: those weren't looked at, so an automation turning off a whole floor wasn't listed)
       const allLogic = this._logicIds().filter((e) => e !== key);
-      const cfgs = await Promise.all(allLogic.map((e) => this._fetchConfig(e)));
+      const cfgs = await Promise.all(allLogic.map((e) => (this._ver ? this._store.asOfNow('cfg:' + e, 60000) : this._fetchConfig(e))));
       if (tok !== this._impactTok || !this._drawer || this._drawer.mode !== 'impact' || this._drawer.key !== key) return;
       const ans = allLogic.map((e, i) => (cfgs[i] ? analyze(cfgs[i], e.startsWith('script.'), (x) => this._known(x)) : null));
       await this._reachPrep(ans.flatMap((an) => (an ? an.refs : [])));
@@ -565,18 +566,21 @@ export const toolsPart = {
         if (roles.size) logicHits.push({ id: e, name: this._nameOf(e), roles: [...roles], via: [...via], fns: fnsOf(e) });
       });
       // 3. Groups & scenes containing it
-      const groupHits = [];
+      const groupHits = [], groupSet = new Set();
       Object.values(this._hass.states).forEach((st) => {
         if (st.entity_id === key) return;
+        const dom = st.entity_id.split('.')[0], reg = this._entMap.get(st.entity_id);
+        if (dom !== 'scene' && dom !== 'group' && !(reg && reg.platform === 'group')) return;
         const list = toList(st.attributes && st.attributes.entity_id);
         if (list.some((x) => typeof x === 'string' && targets.has(x))) {
+          groupSet.add(st.entity_id);
           groupHits.push({ id: st.entity_id, name: this._nameOf(st.entity_id), fns: fnsOf(st.entity_id) });
         }
       });
-      // 4. Derived helpers reading it (templates, min_max, threshold, statistics, groups...)
+      // 4. Derived helpers reading it (templates, min_max, threshold, statistics, switch_as_x...)
       const helperHits = [];
       if (this._storeMode === 'shared') {
-        const ask = this._ents.filter((e) => e.entity_id !== key && HELPER_PLATFORMS.has(e.platform)).map((e) => e.entity_id).slice(0, 500);
+        const ask = this._ents.filter((e) => e.entity_id !== key && !groupSet.has(e.entity_id) && HELPER_PLATFORMS.has(e.platform)).map((e) => e.entity_id).slice(0, 500);
         const r = ask.length ? await this._ws({ type: 'functions_board/sources', entity_ids: ask }, { fallback: null }) : null;
         if (tok !== this._impactTok || !this._drawer || this._drawer.mode !== 'impact' || this._drawer.key !== key) return;
         Object.entries((r && r.sources) || {}).forEach(([hid, src]) => {
@@ -624,7 +628,7 @@ export const toolsPart = {
         ? `<div class="imp-sec"><h4>${T('imp_sec_nr')} (${nrHits.length})</h4>${nrHits.map((x) => `<div class="imp-row"><div class="imp-top"><span class="tag">${T('node_red')}</span><b>${esc(x.name)}</b>${x.tab ? `<small>${esc(x.tab)}</small>` : ''}</div><div class="imp-roles">${x.roles.map((r) => `<span class="imp-role">${esc(roleLbl(r))}</span>`).join('')}</div></div>`).join('')}</div>` : '';
 
       this._put(d, `<div class="dhead"><span class="dtitle">${title}</span><button data-act="close" title="${T('close')}"><ha-icon icon="mdi:close"></ha-icon></button></div>`
-        + `<div class="impact"><div class="imp-sum"><span>${esc(sumText)}</span><button class="chip" data-act="imp-replace" data-ref="${esc(key)}"><ha-icon icon="mdi:swap-horizontal-bold"></ha-icon>${T('rep_btn')}</button></div>${secFns}${secLogic}${secHelpers}${secGroups}${secNr}</div>`);
+        + `<div class="impact"><div class="imp-sum"><span>${esc(sumText)}</span>${this._ver ? '' : `<button class="chip" data-act="imp-replace" data-ref="${esc(key)}"><ha-icon icon="mdi:swap-horizontal-bold"></ha-icon>${T('rep_btn')}</button>`}</div>${secFns}${secLogic}${secHelpers}${secGroups}${secNr}</div>`);
     },
     // what an automation reaches the item through: "the Garage area", "the Downstairs floor", "the Night label", "its device"
     _impactVia(ref) {

@@ -142,3 +142,17 @@ async def test_zwave_values_endpoint_group_child(hass: HomeAssistant, hass_ws_cl
     lost = dr.async_get(hass).async_get_or_create(config_entry_id=entry.entry_id, identifiers={("zwave_js", f"{HOME}-2-g7")}, name="Gone clamp")
     res = (await _ask(ws, lost.id))["result"]
     assert res is not None and res["values"] == [], res
+
+
+async def test_zwave_values_dotted_property_name_maps_entity(hass: HomeAssistant, hass_ws_client) -> None:
+    """0.20.0 a Z-Wave value whose value_id contains a dot (e.g. Particulate Matter 2.5) maps its entity cleanly."""
+    pm25 = _value(2, 49, "Multilevel Sensor", "Particulate Matter 2.5", label="PM 2.5", value=8.4)
+    pm25.value_id = "2-49-0-Particulate Matter 2.5"
+    entry, dev, _plain, _missing = await _setup(hass, extra=(pm25,))
+    ent = er.async_get(hass).async_get_or_create(
+        "sensor", "zwave_js", f"{HOME}.{pm25.value_id}", config_entry=entry, device_id=dev.id, suggested_object_id="air_pm25",
+    )
+    ws = await hass_ws_client(hass)
+    res = (await _ask(ws, dev.id))["result"]
+    found = next(v for v in res["values"] if v["id"] == pm25.value_id)
+    assert found["entities"] == [[ent.entity_id, None]], found

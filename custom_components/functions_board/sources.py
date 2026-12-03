@@ -63,20 +63,30 @@ async def async_sources(
         found = _template_listeners(comps, entity_id)
         if found is None:
             found = _trigger_template(hass, reg, comps, entity_id)
-        if found is None and entity_id in entries and entries[entity_id].domain in helper_domains:
-            found = _options_entities(hass, reg, entity_id, entries[entity_id].options)
+        if (
+            found is None
+            and entity_id in entries
+            and entries[entity_id].domain in helper_domains
+            and not (entries[entity_id].domain == "utility_meter" and entity_id.startswith("select."))
+        ):
+            cfg_entry = entries[entity_id]
+            found = _options_entities(hass, reg, entity_id, {**cfg_entry.data, **cfg_entry.options})
         tpls = _template_sources(comps, entity_id, entries.get(entity_id), reg_entries.get(entity_id)) if include_templates else None
-        rule = _rule(comps, entity_id) if (found is not None or tpls is not None) else None
+        rule = _rule(comps, entity_id)
+        if found is None:
+            found = _live_entities(hass, reg, comps, entity_id, rule)
         if found and (found["entities"] or found["domains"] or found["all"] or (rule and rule.get("kind") == "template") or tpls):
             if rule:
                 found["rule"] = rule
             if tpls:
                 found["templates"] = tpls
             out[entity_id] = found
-        elif tpls:
-            item: dict[str, Any] = {"entities": [], "domains": [], "all": False, "how": "template", "templates": tpls}
+        elif tpls or (rule and rule.get("kind") == "template"):
+            item: dict[str, Any] = {"entities": [], "domains": [], "all": False, "how": "template"}
             if rule:
                 item["rule"] = rule
+            if tpls:
+                item["templates"] = tpls
             out[entity_id] = item
     return out
 
@@ -243,6 +253,15 @@ def _rule(comps: dict[str, Any], entity_id: str) -> dict[str, Any] | None:
     return None
 
 
+def _smap(d: dict[Any, str]) -> dict[str, str]:
+    return {k: v for k, v in d.items() if isinstance(k, str)}
+
+
+def _opt_str(c: dict[str, Any], key: str, default: str) -> str | None:
+    val = c.get(key, default)
+    return val if isinstance(val, str) else None
+
+
 # what an MQTT entity's state message means, per platform: payload (after its value template) → state. A payload not
 # here is ignored, as Home Assistant ignores it; "None" resets the state to unknown where the platform says so
 def _mqtt_map(domain: str, module: str, c: dict[str, Any]) -> dict[str, Any] | None:
@@ -250,31 +269,49 @@ def _mqtt_map(domain: str, module: str, c: dict[str, Any]) -> dict[str, Any] | N
     if domain == "sensor":
         return {"how": "sensor"}
     if domain == "binary_sensor":
-        return {"how": "map", "map": {get("payload_on", "ON"): "on", get("payload_off", "OFF"): "off", "None": "unknown"}, "blank": "skip"}
+        return {"how": "map", "map": _smap({get("payload_on", "ON"): "on", get("payload_off", "OFF"): "off", "None": "unknown"}), "blank": "skip"}
     if domain == "switch":
         # as mqtt/switch.py reads them: an empty state_on or state_off falls back to the payload (0.16.2: 0.14 kept
         # the empty one, so a message Home Assistant reads as on was ignored)
-        return {"how": "map", "map": {get("state_on") or get("payload_on", "ON"): "on", get("state_off") or get("payload_off", "OFF"): "off", "None": "unknown"}}
+        return {"how": "map", "map": _smap({get("state_on") or get("payload_on", "ON"): "on", get("state_off") or get("payload_off", "OFF"): "off", "None": "unknown"})}
     if domain == "fan":
-        return {"how": "map", "map": {get("payload_on", "ON"): "on", get("payload_off", "OFF"): "off", "None": "unknown"}, "blank": "skip", "tpl": "state_value_template"}
+        return {"how": "map", "map": _smap({get("payload_on", "ON"): "on", get("payload_off", "OFF"): "off", "None": "unknown"}), "blank": "skip", "tpl": "state_value_template"}
     if domain == "lock":
-        states = {get("state_locked", "LOCKED"): "locked", get("state_locking", "LOCKING"): "locking", get("state_unlocked", "UNLOCKED"): "unlocked", get("state_unlocking", "UNLOCKING"): "unlocking", get("state_open", "OPEN"): "open", get("state_opening", "OPENING"): "opening", get("state_jammed", "JAMMED"): "jammed"}
-        states[get("payload_reset", "None")] = "unknown"
+        states = _smap({
+            get("state_locked", "LOCKED"): "locked",
+            get("state_locking", "LOCKING"): "locking",
+            get("state_unlocked", "UNLOCKED"): "unlocked",
+            get("state_unlocking", "UNLOCKING"): "unlocking",
+            get("state_open", "OPEN"): "open",
+            get("state_opening", "OPENING"): "opening",
+            get("state_jammed", "JAMMED"): "jammed",
+            get("payload_reset", "None"): "unknown",
+        })
         return {"how": "map", "map": states, "blank": "skip"}
     if domain == "cover":
-        return {"how": "cover", "map": {get("state_opening", "opening"): "opening", get("state_closing", "closing"): "closing", get("state_open", "open"): "open", get("state_closed", "closed"): "closed", "None": "unknown"}, "stopped": get("state_stopped", "stopped"), "position": get("position_topic") is not None}
+        return {
+            "how": "cover",
+            "map": _smap({get("state_opening", "opening"): "opening", get("state_closing", "closing"): "closing", get("state_open", "open"): "open", get("state_closed", "closed"): "closed", "None": "unknown"}),
+            "stopped": _opt_str(c, "state_stopped", "stopped"),
+            "position": get("position_topic") is not None,
+        }
     if domain == "select":
         return {"how": "select", "options": list(get("options") or [])}
     if domain == "number":
-        return {"how": "number", "min": float(get("min", 1)), "max": float(get("max", 100)), "reset": get("payload_reset", "None")}
+        return {
+            "how": "number",
+            "min": float(1 if get("min") is None else get("min")),
+            "max": float(100 if get("max") is None else get("max")),
+            "reset": _opt_str(c, "payload_reset", "None"),
+        }
     if domain == "text":
-        return {"how": "text", "min": int(get("min", 0)), "max": int(get("max", 255))}
+        return {"how": "text", "min": int(0 if get("min") is None else get("min")), "max": int(255 if get("max") is None else get("max"))}
     if domain == "device_tracker":
-        return {"how": "tracker", "map": {get("payload_home", "home"): "home", get("payload_not_home", "not_home"): "not_home", get("payload_reset", "None"): "unknown"}}
+        return {"how": "tracker", "map": _smap({get("payload_home", "home"): "home", get("payload_not_home", "not_home"): "not_home", get("payload_reset", "None"): "unknown"})}
     if domain == "event":
         return {"how": "event", "types": list(get("event_types") or [])}
     if domain == "light" and module.endswith(".schema_basic"):
-        return {"how": "map", "map": {get("payload_on", "ON"): "on", get("payload_off", "OFF"): "off", "None": "unknown"}, "blank": "skip", "tpl": "state_value_template"}
+        return {"how": "map", "map": _smap({get("payload_on", "ON"): "on", get("payload_off", "OFF"): "off", "None": "unknown"}), "blank": "skip", "tpl": "state_value_template"}
     if domain == "light" and module.endswith(".schema_json"):
         return {"how": "json_light"}
     return None
@@ -372,23 +409,28 @@ def _template_listeners(comps: dict[str, Any], entity_id: str) -> dict[str, Any]
         return None
 
 
-_ENTITY_IN_TEXT = re.compile(r"\b[a-z_][a-z0-9_]*\.[a-z0-9_]+\b")
+_ENTITY_IN_TEXT = re.compile(r"\b[a-z0-9_]*[a-z][a-z0-9_]*\.[a-z0-9_]+\b")
+_STATES_IN_TEXT = re.compile(r"\bstates\.([a-z0-9_]*[a-z][a-z0-9_]*\.[a-z0-9_]+)\b")
 
 
 def _named_entities(
     hass: HomeAssistant, reg: er.EntityRegistry, entity_id: str, value: Any, scan_text: bool
 ) -> set[str]:
-    """Existing entity IDs in a config: plain strings, comma lists, and (scan_text) inside templates."""
+    """Existing entity IDs in a config: plain strings, registry UUIDs, comma lists, and (scan_text) inside templates."""
     found: set[str] = set()
 
     def keep(part: str) -> None:
         part = part.strip()
+        if not part:
+            return
+        resolved = er.async_resolve_entity_id(reg, part) or (part if valid_entity_id(part) else None)
         if (
-            part != entity_id
-            and valid_entity_id(part)
-            and (hass.states.get(part) is not None or reg.async_get(part) is not None)
+            resolved is not None
+            and resolved != entity_id
+            and valid_entity_id(resolved)
+            and (hass.states.get(resolved) is not None or reg.async_get(resolved) is not None)
         ):
-            found.add(part)
+            found.add(resolved)
 
     def walk(item: Any, depth: int = 0) -> None:
         if depth > 12:
@@ -399,6 +441,8 @@ def _named_entities(
             for part in (item, *item.split(",")):
                 keep(part)
             if scan_text:
+                for match in _STATES_IN_TEXT.findall(item):
+                    keep(match)
                 for match in _ENTITY_IN_TEXT.findall(item):
                     keep(match)
         elif isinstance(item, dict):
@@ -417,6 +461,37 @@ def _options_entities(
 ) -> dict[str, Any]:
     found = _named_entities(hass, reg, entity_id, dict(options), False)
     return {"entities": sorted(found), "domains": [], "all": False, "how": "options"}
+
+
+def _live_entities(
+    hass: HomeAssistant, reg: er.EntityRegistry, comps: dict[str, Any], entity_id: str, rule: dict[str, Any] | None
+) -> dict[str, Any] | None:
+    """Sources read from the live entity when there is no config entry (YAML helpers)."""
+    raw: list[Any] = []
+    if rule:
+        if "entities" in rule:
+            raw.append(rule["entities"])
+        if "entity" in rule:
+            raw.append(rule["entity"])
+    comp = comps.get(split_entity_id(entity_id)[0])
+    if comp is not None:
+        try:
+            entity = comp.get_entity(entity_id)
+            if entity is not None:
+                if isinstance(src_id := getattr(entity, "_sensor_source_id", None), str):
+                    raw.append(src_id)
+                elif type(entity).__module__.startswith("homeassistant.components.group.") and (
+                    member_ids := getattr(entity, "_entity_ids", None)
+                ):
+                    raw.append(member_ids)
+        except Exception:  # noqa: BLE001 - private attributes: empty beats a failed request
+            pass
+    if not raw:
+        return None
+    ents = _named_entities(hass, reg, entity_id, raw, False)
+    if not ents:
+        return None
+    return {"entities": sorted(ents), "domains": [], "all": False, "how": "helper"}
 
 
 def _trigger_template(

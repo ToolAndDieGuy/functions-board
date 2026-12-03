@@ -71,7 +71,7 @@ export function setDomains(extra) {
   const all = new Set(DOMAINS.split('|').concat([...extra].filter((d) => /^[a-z0-9_]+$/.test(d))));
   ENTITY_RE = new RegExp('\\b(?:' + [...all].sort((x, y) => y.length - x.length).join('|') + ')\\.[a-z0-9_]+\\b', 'g');
 }
-export const EXACT_RE = /^[a-z_]+\.[a-z0-9_]+$/;
+export const EXACT_RE = /^[a-z_][a-z0-9_]*\.[a-z0-9_]+$/;
 export const REGID_RE = /^[0-9a-f]{32}$/;
 export const TPL_RE = /\{\{|\{%/;
 export const ACTION_KEYS = new Set(['then', 'else', 'sequence', 'default', 'parallel', 'actions']);
@@ -85,6 +85,8 @@ export const ROLE_RANK = { source: 0, condition: 1, action: 2, trigger: 3, call:
 
 export const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+export const unhtml = (s) => String(s == null ? '' : s).replace(/<[^>]+>/g, '').replace(/&(?:quot|#39|lt|gt|amp);/g, (m) => ({
+  '&quot;': '"', '&#39;': "'", '&lt;': '<', '&gt;': '>', '&amp;': '&' })[m]);
 export const toList = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);
 export const uid = () => Math.random().toString(36).slice(2, 10);
 // a label colour goes into a style attribute: only a hex colour or a theme colour name gets through

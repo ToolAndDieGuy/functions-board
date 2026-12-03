@@ -50,12 +50,13 @@ export class FunctionsBoard extends HTMLElement {
       // developer tools (Phase 9): simulated states, trigger watches, check results, monitors, the debugger
       this._sim = new Map(); this._simAt = new Map(); this._tw = new Map(); this._cond = new Map(); this._liveE = new Map();
       this._monSubs = new Map(); this._monData = new Map(); this._monCount = new Map();
-      this._testLog = []; this._testOk = false; this._bld = null; this._tx = null; this._tsw = null; this._rep = null; this._dbg = null; this._dbgSeq = 0; this._lit = null;
+      this._testLog = []; this._testOk = false; this._bld = null; this._tx = null; this._tsw = null; this._rep = null; this._dbg = null; this._dbgSeq = 0; this._lit = null; this._navGen = 0;
     }
     // the user picked another language (4.9): stop what runs, save what is pending, and build the page again
     // as on a fresh visit. What Home Assistant set and Undo's steps stay; everything else starts over.
     _relang() {
       this._flushSave(); this._unsubscribe(); this._listen(false);
+      if (this._twClosed) this._twClosed();
       if (this._ro) this._ro.disconnect();
       this._clock.stop();
       const keep = new Set(['_hass', '_config', '_panelObj', '_route', '_narrow', '_isPanel', '_layoutMode',
@@ -135,6 +136,7 @@ export class FunctionsBoard extends HTMLElement {
       window.removeEventListener('pagehide', this._flushNow);
       document.removeEventListener('visibilitychange', this._flushNow);
       this._flushSave();
+      if (this._twClosed) this._twClosed();
       // and nothing it set runs while it's away (0.10.0): the clock starts again when it's back
       this._clock.stop();
     }
@@ -708,6 +710,7 @@ export class FunctionsBoard extends HTMLElement {
       // asked for a moment earlier, when a box's problems changed, opened it again over the one they'd gone to, so the
       // title's menu deleted the wrong function)
       if (keep && this._data.ui.current && this._data.ui.current !== label) return;
+      const navGen = keep ? (this._navGen || 0) : (this._navGen = (this._navGen || 0) + 1);
       if (this._ver && this._ver.label !== label) { this._ver = null; this._$.board.classList.remove('vview'); }
       if (this._sbx && this._sbx.label !== label) this._closeDrawer();
       if (this._capture && this._capture.label !== label) this._capture = null;
@@ -732,13 +735,13 @@ export class FunctionsBoard extends HTMLElement {
       const st0 = this._hass.states;
       try { model = await this._buildModel(label); } catch (e) { this._toast(T('could_not_read_this_function', { message: e.message || e })); }
       this._$.loading.hidden = true;
-      if (!model || this._data.ui.current !== label) return;
+      if (!model || this._data.ui.current !== label || (this._navGen || 0) !== navGen) return;
       model.probSig = this._probSig(model, st0);
       this._model = model;
       this._applyCheckProblems(label);
       this._renderHeader();
       this._checksSoon(label);
-      if (this._drawer && this._drawer.mode === 'problems') this._openProblems();
+      if (this._drawer && this._drawer.mode === 'problems') this._openProblems(!!this._drawer.dismissed);
       this._place();
       this._render();
       if (!keep && !this._viewFor(label)) this._fit();
@@ -1805,7 +1808,7 @@ export class FunctionsBoard extends HTMLElement {
       const p = this._pauseState(), label = this._data.ui.current;
       if (!p) return;
       if (this._sbxOn()) { this._toast(T('sbx_no_pause')); return; }
-      const L = this._layout(label), name = this._fnName(label);
+      const name = this._fnName(label);
       const call = (service, ids) => this._svc('automation', service, {}, { entity_id: ids });
       const done = () => { delete b.dataset.sig; this._renderPause(); };
       if (p.paused) {
@@ -1813,8 +1816,8 @@ export class FunctionsBoard extends HTMLElement {
         this._twoStep(b, T('turn_on_2', { count: P('n_automations', ids.length) }), async () => {
           try {
             if (ids.length) await call('turn_on', ids);
-            delete L.paused; this._save();
-            this._history({ label, text: T('resume', { name }), undo: async () => { L.paused = ids; this._save(); if (ids.length) await call('turn_off', ids); }, redo: async () => { delete L.paused; this._save(); if (ids.length) await call('turn_on', ids); } });
+            delete this._liveLayout(label).paused; this._save();
+            this._history({ label, text: T('resume', { name }), undo: async () => { this._liveLayout(label).paused = ids; this._save(); if (ids.length) await call('turn_off', ids); }, redo: async () => { delete this._liveLayout(label).paused; this._save(); if (ids.length) await call('turn_on', ids); } });
             this._toast(T('resumed_back_on', { count: P('n_automations', ids.length) }));
           } catch (e) { this._toast(T('failed_3', { message: e.message || e.code })); }
           done();
@@ -1822,12 +1825,12 @@ export class FunctionsBoard extends HTMLElement {
       } else if (p.on > 0) {
         const ids = p.ids.filter((id) => this._isOn(id));
         this._twoStep(b, T('turn_off_and_stop_runs', { count: P('n_automations', ids.length) }), async () => {
-          L.paused = ids; this._save();
+          this._liveLayout(label).paused = ids; this._save();
           try {
             await call('turn_off', ids);
-            this._history({ label, text: T('pause_2', { name }), undo: async () => { delete L.paused; this._save(); await call('turn_on', ids); }, redo: async () => { L.paused = ids; this._save(); await call('turn_off', ids); } });
+            this._history({ label, text: T('pause_2', { name }), undo: async () => { delete this._liveLayout(label).paused; this._save(); await call('turn_on', ids); }, redo: async () => { this._liveLayout(label).paused = ids; this._save(); await call('turn_off', ids); } });
             this._toast(T('paused_off_until_you_resume', { count: P('n_automations', ids.length) }));
-          } catch (e) { delete L.paused; this._save(); this._toast(T('failed_3', { message: e.message || e.code })); }
+          } catch (e) { delete this._liveLayout(label).paused; this._save(); this._toast(T('failed_3', { message: e.message || e.code })); }
           done();
         });
       } else {
@@ -2737,7 +2740,7 @@ export class FunctionsBoard extends HTMLElement {
     // ha: Home Assistant's own editor, also for an item a recipe made (which otherwise opens in its recipe)
     _openItem(n, ha) {
       if (n.kind === 'nodered') { this._openNodeRed(n.nr.sub, T('node_red_2', { tabLabel: n.nr.tabLabel })); return; }
-      if (!ha && (n.domain === 'script' || n.domain === 'automation' || n.domain === 'sensor' || n.domain === 'binary_sensor') && this._bldHas(n.key)) { this._bldEdit(n); return; }
+      if (!ha && this._bldHas(n.key)) { this._bldEdit(n); return; }
       if (n.domain === 'automation' || n.domain === 'script') {
         const id = this._itemId(n);
         if (id) { this._openDrawer(`/config/${n.domain}/edit/${encodeURIComponent(id)}`, n.name); return; }
@@ -3082,6 +3085,7 @@ export class FunctionsBoard extends HTMLElement {
       return s ? { entity_id: k, state: String(s.state), attributes: s.attributes || {}, last_changed: s.last_changed, last_updated: s.last_updated, context: {} } : undefined;
     }
     _renderRaw(template, variables) {
+      if (!this._clock.running || !this.isConnected) return Promise.reject(new Error('stopped'));
       return new Promise((res, rej) => {
         let done = false, un = null;
         const fin = (f, v) => { if (done) return; done = true; this._clock.cancel(to); f(v); if (un) this._ha.drop(un); };
@@ -3089,7 +3093,7 @@ export class FunctionsBoard extends HTMLElement {
         un = this._haConn.subscribeMessage((m) => {
           if (m && m.error) { if (m.level !== 'WARNING') fin(rej, new Error(String(m.error))); return; }
           fin(res, m ? m.result : null);
-        }, { type: 'render_template', template, variables, strict: false, report_errors: true }).catch((e) => { fin(rej, new Error((e && (e.message || e.code)) || 'error')); return null; });
+        }, { type: 'render_template', template, variables, strict: false, report_errors: true }).then((u) => { if (done && u) this._ha.drop(u); return u; }).catch((e) => { fin(rej, new Error((e && (e.message || e.code)) || 'error')); return null; });
       });
     }
     _fitK(R) { const a = this._flowArea(); return Math.min((a.W - 2 * a.pad) / Math.max(1, R.x1 - R.x0), (a.H - 2 * a.pad) / Math.max(1, R.y1 - R.y0)); }
@@ -3265,7 +3269,7 @@ export class FunctionsBoard extends HTMLElement {
         }
       }
       from.pop();
-      const startedOn = this._data.ui.current;
+      const navBefore = this._navGen || 0;
       this._undoBusy = true; this._renderUndo();
       try {
         await st[dir]();
@@ -3275,10 +3279,17 @@ export class FunctionsBoard extends HTMLElement {
         this._toast(T('could_not', { dir, text: st.text, message: e.message || e.code || e }));
       }
       this._undoBusy = false; this._renderUndo();
-      // show the function the step changed, unless the user has moved on to another one meanwhile
-      const moved = this._data.ui.current !== startedOn;
-      if (!moved && st.label && st.label !== this._data.ui.current && this._data.functions.includes(st.label)) this._open(st.label);
-      else if (this._model) { this._place(); this._render(); }
+      this._renderList();
+      // show the function the step changed (or what remains), unless the user navigated elsewhere while it ran
+      if ((this._navGen || 0) === navBefore) {
+        const target = (st.label && this._data.functions.includes(st.label)) ? st.label
+          : (this._data.ui.current && this._data.functions.includes(this._data.ui.current)) ? this._data.ui.current
+          : (this._data.functions[0] || null);
+        this._data.ui.current = target;
+        if (!target) { this._model = null; this._clearWorld(); this._renderHeader(); this._setEmpty(); }
+        else if (!this._model || this._model.label !== target) await this._open(target, false);
+        else { this._renderHeader(); this._place(); this._render(); }
+      } else if (this._model) { this._place(); this._render(); }
     }
     // layout steps: moving boxes, Arrange, frames and notes restore the function's previous layout
     _snap(label) { const L = this._layout(label); return JSON.stringify({ nodes: L.nodes, frames: L.frames, notes: L.notes, tools: L.tools || [], keep: L.keep || [], dir: L.dir || 'right' }); }
@@ -3444,6 +3455,7 @@ export class FunctionsBoard extends HTMLElement {
     _reached(r) {
       if (TGT_RE.test(r.ref)) return this._targetEntities(r.ref, r);
       if (r.role === 'action' && r.ref.startsWith('device:')) {
+        if (r.act && (r.act.entity_id != null || (r.act.target && r.act.target.entity_id != null))) return [];
         const d = r.ref.slice(7);
         return this._ents.filter((x) => x.device_id === d && (!r.sdom || r.sdom === 'homeassistant' || x.entity_id.startsWith(r.sdom + '.'))).map((x) => x.entity_id);
       }
@@ -3604,7 +3616,7 @@ export class FunctionsBoard extends HTMLElement {
       this._setChecks(label, []);
       this._save();
       this._history({
-        label: null, text: T('delete', { name }),
+        get label() { return st.label; }, text: T('delete', { name }),
         check: async (dir) => dir !== 'undo' || !(await this._ws({ type: 'config/label_registry/list' })).some((l) => String(l.name).toLowerCase() === name.toLowerCase()),
         undo: async () => {
           const msg = { type: 'config/label_registry/create', name: keep.name, icon: keep.icon || 'mdi:puzzle-outline' };
@@ -3627,9 +3639,9 @@ export class FunctionsBoard extends HTMLElement {
             const r = await this._ws({ type: 'config/entity_registry/get', entity_id: id }, { optional: 'an entity set up in YAML has no registry entry', fallback: null });
             if (r) await this._ws({ type: 'config/entity_registry/update', entity_id: id, labels: [...new Set((r.labels || []).concat([newId]))] }, { fallback: null });
           }
-          await this._loadRegistries();
+          const devs = st.devs.length ? await this._ws({ type: 'config/device_registry/list' }, { fallback: [] }) : [];
           for (const did of st.devs) {
-            const dev = this._devMap.get(did.slice(7));
+            const dev = (devs || []).find((x) => x.id === did.slice(7));
             if (dev) await this._ws({ type: 'config/device_registry/update', device_id: dev.id, labels: [...new Set((dev.labels || []).concat([newId]))] }, { fallback: null });
           }
           for (const aid of st.areas) {
@@ -3642,12 +3654,14 @@ export class FunctionsBoard extends HTMLElement {
           this._data.ui.current = newId;
           st.label = newId;
           this._save();
+          await this._loadRegistries();
         },
         redo: async () => {
           await this._loadRegistries();
           const items = st.items.length ? await Promise.all(st.items.map((p) => this._howDelete(p.id))) : [];
           const cats = st.cats.length ? await this._fnCategories(st.label, []) : [];
           await this._runFnDeleteQuiet(st.label, items.filter((p) => p.can), cats);
+          await this._loadRegistries();
         },
       });
       await this._loadRegistries();
@@ -3923,7 +3937,7 @@ export class FunctionsBoard extends HTMLElement {
       const st = { lid, made, madeCats, recs, wasOn, layout: null };
       if (!opt.quiet) {
         this._history({
-          label: lid, text: T('import', { name }),
+          get label() { return st.lid; }, text: T('import', { name }),
           check: async (dir) => dir !== 'undo' || !st.made || (await this._labelCount(st.lid)) <= st.recs.filter((u) => !u.had).length,
           undo: async () => {
             for (const u of st.recs) await this._ha.quiet(this._unlabel(u), 'its calls to Home Assistant report their own failures');
@@ -3935,11 +3949,14 @@ export class FunctionsBoard extends HTMLElement {
               await this._ws({ type: 'config/label_registry/delete', label_id: st.lid });
             }
             this._save();
+            await this._loadRegistries();
           },
           redo: async () => {
             await this._loadRegistries();
             const r = await this._importGroup(name, icon, color, ids, withCats, catName, { quiet: true, layout: st.layout });
             Object.assign(st, r.state);
+            if (!this._data.ui.current) this._data.ui.current = st.lid;
+            await this._loadRegistries();
           },
         });
       }

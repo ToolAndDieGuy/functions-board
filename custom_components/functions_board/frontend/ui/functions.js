@@ -202,10 +202,10 @@ export const functionsPart = {
         }
         const st = await this._createFn({ name, icon, color, desc, cats: !!(v('cats') && v('cats').checked) });
         this._history({
-          label: st.lid, text: T('create', { name }),
+          get label() { return st.lid; }, text: T('create', { name }),
           check: async (dir) => dir !== 'undo' || (await this._labelCount(st.lid)) === 0,
-          undo: async () => { st.layout = this._data.layouts[st.lid] || null; this._takeOff(st.lid); delete this._data.layouts[st.lid]; await this._dropCategories(st.made); await this._ws({ type: 'config/label_registry/delete', label_id: st.lid }); this._save(); },
-          redo: async () => { await this._loadRegistries(); Object.assign(st, await this._createFn({ name, icon, color, desc, cats: st.cats, layout: st.layout })); },
+          undo: async () => { st.layout = this._data.layouts[st.lid] || null; this._takeOff(st.lid); delete this._data.layouts[st.lid]; await this._dropCategories(st.made); await this._ws({ type: 'config/label_registry/delete', label_id: st.lid }); this._save(); await this._loadRegistries(); },
+          redo: async () => { await this._loadRegistries(); Object.assign(st, await this._createFn({ name, icon, color, desc, cats: st.cats, layout: st.layout })); if (!this._data.ui.current) this._data.ui.current = st.lid; await this._loadRegistries(); },
         });
         this._closeModal();
         await this._loadRegistries();

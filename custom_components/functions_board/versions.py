@@ -39,6 +39,10 @@ def snapshot_problem(snapshot: Any) -> str | None:
     """Validate that every item in a snapshot uses an allowlisted domain, or return why not."""
     if not isinstance(snapshot, dict):
         return "snapshot must be an object"
+    try:
+        json_bytes(snapshot)
+    except (TypeError, ValueError, RecursionError):
+        return "unserialisable snapshot"
     items = snapshot.get("items")
     if items is None:
         return None
@@ -48,11 +52,10 @@ def snapshot_problem(snapshot: Any) -> str | None:
         if not isinstance(key, str) or not isinstance(item, dict):
             return "bad snapshot item"
         dom = item.get("dom")
-        if dom is not None:
-            if not isinstance(dom, str) or dom not in VERSION_DOMAINS:
-                return f"unsupported domain: {dom}"
-            if "." in key and key.split(".", 1)[0] != dom:
-                return f"mismatched domain for {key}"
+        if not isinstance(dom, str) or dom not in VERSION_DOMAINS:
+            return f"unsupported domain: {dom}"
+        if "." not in key or key.split(".", 1)[0] != dom:
+            return f"mismatched domain for {key}"
     return None
 
 
@@ -132,13 +135,13 @@ class Versions:
         self.store.async_delay_save(lambda: {"functions": self.by_label, "active": self.active}, 1)
 
     def _save_blobs(self, label: str) -> None:
+        st = self._blob_store(label)
         snaps = self._blobs.get(label) or {}
         if snaps:
-            self._blob_store(label).async_delay_save(lambda lab=label: {"snapshots": self._blobs.get(lab, {})}, 1)
+            st.async_delay_save(lambda lab=label: {"snapshots": self._blobs.get(lab, {})}, 1)
         else:
-            self._blobs.pop(label, None)
-            if (st := self._blob_stores.pop(label, None)) is not None:
-                self.hass.async_create_task(st.async_remove())
+            self._blobs[label] = {}
+            self.hass.async_create_task(st.async_remove())
 
     def _total(self) -> int:
         return sum(v.get("size", 0) for vs in self.by_label.values() for v in vs)
@@ -192,8 +195,11 @@ class Versions:
         vs.append(version)
         self.by_label[label] = vs
         snaps = self._blobs.setdefault(label, {})
+        active_id = (self.active.get(label) or {}).get("id")
         for old_id in evicted:
             snaps.pop(old_id, None)
+            if old_id == active_id:
+                self.active.pop(label, None)
         snaps[vid] = snapshot
         self._save()
         self._save_blobs(label)
@@ -248,7 +254,7 @@ class Versions:
         if vid is None:
             del self.by_label[label]
             self.active.pop(label, None)
-            self._blobs.pop(label, None)
+            self._blobs[label] = {}
         else:
             keep = [v for v in vs if v["id"] != vid]
             if len(keep) == len(vs):

@@ -113,3 +113,15 @@ def test_mqtt_switch_empty_state_on_off() -> None:
     # a state_on that's set wins over the payload, as before
     rule = _mqtt_map("switch", "homeassistant.components.mqtt.switch", {"state_on": "1", "payload_on": "ON", "payload_off": "OFF"})
     assert rule is not None and rule["map"] == {"1": "on", "OFF": "off", "None": "unknown"}, rule
+
+
+def test_mqtt_null_payload_options_never_produce_none_dict_keys() -> None:
+    """0.20.0 MQTT options explicitly set to None (e.g. Zigbee2MQTT state_opening: null or payload_off: null) omit that key instead of crashing JSON serialization."""
+    from custom_components.functions_board.sources import _mqtt_map
+
+    cov = _mqtt_map("cover", "homeassistant.components.mqtt.cover", {"state_opening": None, "state_closing": None, "state_stopped": None})
+    assert cov is not None and None not in cov["map"] and cov["stopped"] is None, cov
+    bs = _mqtt_map("binary_sensor", "homeassistant.components.mqtt.binary_sensor", {"payload_on": "ON", "payload_off": None})
+    assert bs is not None and bs["map"] == {"ON": "on", "None": "unknown"}, bs
+    lk = _mqtt_map("lock", "homeassistant.components.mqtt.lock", {"payload_reset": None})
+    assert lk is not None and None not in lk["map"], lk

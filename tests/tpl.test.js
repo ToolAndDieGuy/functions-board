@@ -364,11 +364,11 @@ const { tplCompile, tplCleanSpec, tplDecompile } = lib;
   const rel = tplCompile({ src: { by: 'entity', id: 'binary_sensor.door' }, combine: 'since', out: 'relative' });
   const tOnly = tplCompile({ src: { by: 'entity', id: 'input_datetime.alarm_time' }, combine: 'until', timeOnly: true, unit: 'min' });
   check('0.19.0 dynamic sun/entity window, weekend schedule, months, 12h/relative formats, and time-only until',
-    dynWin.state.includes("state_attr('sun.sun', 'next_setting')") && dynWin.state.includes("today_at(states('input_datetime.bedtime'))")
+    dynWin.state.includes("state_attr('sun.sun', 'next_setting')") && dynWin.state.includes("states('input_datetime.bedtime')") && dynWin.state.includes('today_at(_wt_s)')
     && dynWin.state.includes("today_at('23:00')") && dynWin.state.includes('now().month in [1, 2, 11, 12]')
     && c12.state.includes("strftime('%I:%M %p')") && c12.type === 'text'
     && rel.state.includes('time_since(') && rel.type === 'text'
-    && tOnly.state.includes("today_at(states('input_datetime.alarm_time'))"),
+    && tOnly.state.includes("states('input_datetime.alarm_time')") && tOnly.state.includes('today_at(_ts)'),
     [dynWin.state, c12.state, rel.state, tOnly.state]);
 
   // 5. Trigger-based templates: daily_max, counter with midnight reset, from/for, extra triggers & attributes, binary_sensor
@@ -515,4 +515,136 @@ const { tplCompile, tplCleanSpec, tplDecompile } = lib;
     && /the entity cover\.garage_door/.test(exOneList.summary)
     && /all entities in/.test(exGrp.summary),
     { exOne: exOne.summary, exOneList: exOneList.summary, exGrp: exGrp.summary });
+
+  // 11. 0.20.0 Studio, Helper, Lint & Explainer hardening
+  const { tplCompile: cpl, tplCleanSpec: cln, tplHelper: hlp, tplAction: act, tplActionRead: actR, tplPut: put, tplTraps: traps, tplFix: fix, tplExplain: exp, tplSteps: stp, norm } = lib;
+  // C8: from_json(none) guarded with `is string`
+  const jsonGuard = cpl({ src: { by: 'entity', id: 'sensor.wx', attr: 'raw', json: true, path: 'temp' }, combine: 'value' });
+  check('0.20.0 from_json(none) is guarded with is string so None/dict attributes never raise TypeError',
+    jsonGuard.state.includes('if _src is string else _src'), jsonGuard.state);
+
+  // H11 & H12 & H13: leading-zero logic attr quoted, incomplete entity window bound preserved, weekend entity ID with _wf uncorrupted
+  const leadZero = cpl({
+    src: { by: 'conds', conds: [{ kind: 'attr', id: 'sensor.zone', attr: 'code', value: '01' }, { kind: 'attr', id: 'sensor.zone', attr: 'num', value: '12' }] },
+    combine: 'logic',
+  });
+  const emptyBound = cln({ src: { by: 'clock' }, combine: 'window', from: { by: 'entity', id: '' }, to: '06:00' });
+  const wfWeekend = cpl({
+    src: { by: 'clock' }, combine: 'window',
+    from: '22:00', to: '06:00',
+    weekend: { from: { by: 'entity', id: 'input_datetime.alarm_wf' }, to: '08:00' },
+  });
+  check('0.20.0 leading-zero logic attr stays quoted, empty entity window bound is kept, and weekend _wf entity IDs are uncorrupted',
+    leadZero.state.includes("is_state_attr('sensor.zone', 'code', '01')")
+    && leadZero.state.includes("is_state_attr('sensor.zone', 'num', 12)")
+    && emptyBound.from && emptyBound.from.by === 'entity' && emptyBound.from.id === ''
+    && wfWeekend.state.includes("states('input_datetime.alarm_wf')"),
+    { leadZero: leadZero.state, emptyBound, wfWeekend: wfWeekend.state });
+
+  // H14: cleanTrigger rejects */5, accepts platform: key, and Guided remember merges baseTrig + extra triggers
+  const remExtra = cpl({
+    src: { by: 'entity', id: 'alert2.door' }, combine: 'remember', to: 'on',
+    triggers: [
+      { platform: 'time_pattern', minutes: '/5' },
+      { trigger: 'time_pattern', minutes: '*/5' },
+    ],
+  });
+  check('0.20.0 Guided remember keeps baseTrig alongside extra triggers, supports platform:, rejects */5, and accepts digit domains',
+    Array.isArray(remExtra.triggers) && remExtra.triggers.length === 2
+    && remExtra.triggers[0].entity_id === 'alert2.door'
+    && remExtra.triggers[1].trigger === 'time_pattern' && remExtra.triggers[1].minutes === '/5',
+    remExtra);
+
+  // C9 & H15 & L3: yaml() empty maps/lists + quoted YAML boolean keys + signed scalars; light level missing set_level; tplActionRead metadata; tplPut isScript
+  const actMeta = [{ action: 'light.turn_on', target: { entity_id: 'light.a' }, metadata: {} }];
+  const lightNoLvlAct = hlp({ state: '{{ true }}', type: 'bool' }, {
+    kind: 'light', name: 'Lamp', extra: { level: '{{ 128 }}' },
+    acts: { turn_on: actMeta, turn_off: act('light.a', 'turn_off') },
+  });
+  const numWs = hlp({ state: '{{ 5 }}', type: 'number' }, { kind: 'number', min: '   ', max: '   ', step: '   ', acts: { set_value: act('input_number.x', 'set_value', true) } });
+  const scEmpty = put({ alias: 'Empty script' }, { as: 'wait' }, '{{ true }}', 'Wait ready', true);
+  check('0.20.0 helper yaml serializes empty maps, light level requires set_level, tplActionRead allows metadata, whitespace min/max fall back, and tplPut honors isScript',
+    actR(actMeta)?.id === 'light.a'
+    && lightNoLvlAct.missing.includes('set_level')
+    && lightNoLvlAct.yaml.includes('metadata: {}')
+    && numWs.flow.min === 0 && numWs.flow.max === 100 && numWs.flow.step === 1
+    && Array.isArray(scEmpty.sequence) && scEmpty.sequence[0].wait_template === '{{ true }}' && !('actions' in scEmpty),
+    { lightNoLvlAct, numWs, scEmpty });
+
+  // H18 & L6: lint autofixes on float((x)), int(base=(8+8)), negative numbers (< -5), and With bindings
+  const srcCall = "{{ float((states('sensor.a'))) }}";
+  const pCall = {
+    ok: true, source: srcCall, spans: true, tags: [[0, srcCall.length, 'out']],
+    tree: {
+      t: 'Template', body: [{
+        t: 'Output', nodes: [{
+          t: 'Call', s: [3, 30], node: { t: 'Name', name: 'float', s: [3, 8] },
+          args: [{ t: 'Call', s: [10, 28], node: { t: 'Name', name: 'states' }, args: [{ t: 'Const', value: 'sensor.a' }], kwargs: [] }],
+          kwargs: [],
+        }],
+      }],
+    },
+  };
+  const fixCall = fix(srcCall, traps(pCall)[0].fix.edits);
+  const srcFlt = "{{ states('sensor.a') | int(base=(8+8)) }}";
+  const pFlt = {
+    ok: true, source: srcFlt, spans: true, tags: [[0, srcFlt.length, 'out']],
+    tree: {
+      t: 'Template', body: [{
+        t: 'Output', nodes: [{
+          t: 'Filter', s: [3, 39], name: 'int', args: [],
+          kwargs: [{ t: 'Keyword', key: 'base', value: { t: 'Add', s: [34, 37], left: { t: 'Const', value: 8 }, right: { t: 'Const', value: 8 } } }],
+          node: { t: 'Call', s: [3, 21], node: { t: 'Name', name: 'states' }, args: [{ t: 'Const', value: 'sensor.a' }], kwargs: [] },
+        }],
+      }],
+    },
+  };
+  const fixFlt = fix(srcFlt, traps(pFlt)[0].fix.edits);
+  const srcNeg = "{{ states('sensor.a') < -5 }}";
+  const pNeg = {
+    ok: true, source: srcNeg, spans: true, tags: [[0, srcNeg.length, 'out']],
+    tree: {
+      t: 'Template', body: [{
+        t: 'Output', nodes: [{
+          t: 'Compare', s: [3, 26],
+          expr: { t: 'Call', s: [3, 21], node: { t: 'Name', name: 'states' }, args: [{ t: 'Const', value: 'sensor.a' }], kwargs: [] },
+          ops: [{ t: 'Operand', op: 'lt', expr: { t: 'Neg', node: { t: 'Const', value: 5 } } }],
+        }],
+      }],
+    },
+  };
+  const trapsNeg = traps(pNeg);
+  const pWith = {
+    ok: true, source: '{% with fn = my_macro %}{{ fn() }}{% endwith %}', spans: true, tags: [],
+    tree: {
+      t: 'Template', body: [{
+        t: 'With', targets: [{ t: 'Name', name: 'fn' }], values: [{ t: 'Name', name: 'now' }],
+        body: [{ t: 'Output', nodes: [{ t: 'Call', s: [27, 31], node: { t: 'Name', name: 'fn', s: [27, 29] }, args: [], kwargs: [] }] }],
+      }],
+    },
+  };
+  check('0.20.0 lint fixes parenthesized float((x)), parenthesized kwargs int(base=(8+8)), negative compares, and With bindings',
+    fixCall === "{{ float((states('sensor.a')), 0) }}"
+    && fixFlt === "{{ states('sensor.a') | int(0, base=(8+8)) }}"
+    && trapsNeg.some((t) => t.id === 'text_vs_number')
+    && !traps(pWith).some((t) => t.id === 'unknown'),
+    { fixCall, fixFlt, trapsNeg, withTraps: traps(pWith) });
+
+  // H19 & M16: norm(null), average(0) filter arg index, For.else_ guard, NSRef branchVars
+  const pAvg = {
+    ok: true, source: '{{ [1, 2] | average(0) }}', spans: true, tags: [[0, 25, 'out']],
+    tree: {
+      t: 'Template', body: [{
+        t: 'Output', nodes: [{
+          t: 'Filter', s: [3, 22], name: 'average', args: [{ t: 'Const', value: 0 }], kwargs: [],
+          node: { t: 'List', s: [3, 9], items: [{ t: 'Const', value: 1 }, { t: 'Const', value: 2 }] },
+        }],
+      }],
+    },
+  };
+  const exAvg = exp(pAvg);
+  check('0.20.0 norm(null) is empty string and average(0) explains its fallback argument',
+    norm(null) === '' && stp(exAvg.steps).some((s) => /average/.test(s.text) && /0/.test(s.text)),
+    { avg: stp(exAvg.steps) });
 }
+

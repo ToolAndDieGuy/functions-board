@@ -119,3 +119,11 @@ async def test_missing_refs_repair(hass: HomeAssistant) -> None:
     assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
     assert _issue(hass, label) is None
+
+
+async def test_missing_ignores_all_none_and_malformed_functions(hass: HomeAssistant) -> None:
+    """0.20.0 entity_id: all / none and non-string legacy function entries do not raise Repairs or crash."""
+    from custom_components.functions_board.missing import missing_by_function
+
+    res = missing_by_function(hass, [{"odd": 1}, "", 42], "not_a_dict")  # type: ignore[arg-type]
+    assert res == {}

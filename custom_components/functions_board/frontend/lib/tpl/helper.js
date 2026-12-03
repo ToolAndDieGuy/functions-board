@@ -60,7 +60,7 @@ export function tplDurStr(v) {
 
 // an action list for "do this to that entity" ({ id, service }), with the value/option/position/brightness/code/fan_speed for setter actions
 export function tplAction(id, service, forValue) {
-  if (!/^[a-z_]+\.[a-z0-9_]+$/.test(String(id || '')) || !/^[a-z_]+$/.test(String(service || ''))) return null;
+  if (!/^[a-z_][a-z0-9_]*\.[a-z0-9_]+$/.test(String(id || '')) || !/^[a-z_][a-z0-9_]*$/.test(String(service || ''))) return null;
   const a = { action: `${id.split('.')[0]}.${service}`, target: { entity_id: id } };
   if (forValue === true || forValue === 'value') a.data = { value: '{{ value }}' };
   else if (forValue === 'option') a.data = { option: '{{ option }}' };
@@ -75,33 +75,43 @@ export function tplActionRead(list) {
   if (!Array.isArray(list) || list.length !== 1) return null;
   const a = list[0] || {};
   const act = a.action || a.service, t = a.target && a.target.entity_id;
-  if (typeof act !== 'string' || typeof t !== 'string' || !act.includes('.') || Object.keys(a).some((k) => !['action', 'service', 'target', 'data'].includes(k))) return null;
+  if (typeof act !== 'string' || typeof t !== 'string' || !act.includes('.') || Object.keys(a).some((k) => !['action', 'service', 'target', 'data', 'metadata'].includes(k))) return null;
   const extra = a.data && Object.entries(a.data).some(([k, v]) => !['value', 'option', 'position', 'brightness', 'code', 'fan_speed'].includes(k) || String(v).trim() !== `{{ ${k} }}`);
   if (extra || act.split('.')[0] !== t.split('.')[0]) return null;
   return { id: t, service: act.split('.')[1] };
 }
 
 // YAML for the helper: a small writer for the shapes it has (maps, lists, text, numbers, yes or no)
-const plain = /^[A-Za-z0-9_.\-/]+$/;
-const ys = (v) => (typeof v === 'string' ? (plain.test(v) && !/^(on|off|yes|no|true|false|null|~|\d[\d.e+-]*)$/i.test(v) ? v : JSON.stringify(v)) : JSON.stringify(v));
+const plain = /^[A-Za-z0-9_/][A-Za-z0-9_.\-/]*$/;
+const YAML_SPEC = /^(?:on|off|yes|no|y|n|true|false|null|~|\d[\d.e+-]*)$/i;
+const ys = (v) => (typeof v === 'string' ? (plain.test(v) && !YAML_SPEC.test(v) ? v : JSON.stringify(v)) : JSON.stringify(v));
+const yk = (k) => (/^[A-Za-z_][A-Za-z0-9_]*$/.test(k) && !YAML_SPEC.test(k) ? k : JSON.stringify(k));
 function yaml(v, ind) {
   const pad = ' '.repeat(ind);
   if (Array.isArray(v)) {
+    if (!v.length) return `${pad}[]`;
     return v.map((x) => {
       if (x && typeof x === 'object' && !Array.isArray(x)) {
         const inner = yaml(x, ind + 2).replace(/^ +/, '');
-        return `${pad}- ${inner}`;
+        return inner ? `${pad}- ${inner}` : `${pad}- {}`;
       }
+      if (Array.isArray(x)) return x.length ? `${pad}-\n${yaml(x, ind + 2)}` : `${pad}- []`;
       return `${pad}- ${ys(x)}`;
     }).join('\n');
   }
   return Object.entries(v).filter(([, x]) => x !== undefined && x !== '').map(([k, x]) => {
-    if (x && typeof x === 'object') return `${pad}${k}:\n${yaml(x, ind + 2)}`;
-    return `${pad}${k}: ${ys(x)}`;
+    const key = yk(k);
+    if (x && typeof x === 'object') {
+      if (Array.isArray(x)) return x.length ? `${pad}${key}:\n${yaml(x, ind + 2)}` : `${pad}${key}: []`;
+      const sub = yaml(x, ind + 2);
+      return sub ? `${pad}${key}:\n${sub}` : `${pad}${key}: {}`;
+    }
+    return `${pad}${key}: ${ys(x)}`;
   }).join('\n');
 }
 
 const VALID_SC = new Set(['measurement', 'total', 'total_increasing']);
+const hasNum = (v) => v !== null && v !== undefined && String(v).trim() !== '' && Number.isFinite(+v);
 export function tplHelper(made, o = {}) {
   const kinds = tplKindsFor(made.type);
   const pickedOther = o.kind && TPL_KINDS[o.kind] && TPL_KINDS[o.kind].other;
@@ -115,9 +125,9 @@ export function tplHelper(made, o = {}) {
   if (dc) fields.device_class = dc;
   if (kind === 'sensor' && made.type === 'number' && VALID_SC.has(o.sc)) fields.state_class = o.sc;
   if (kind === 'number') {
-    fields.min = Number.isFinite(+o.min) && o.min !== '' && o.min !== null ? +o.min : 0;
-    fields.max = Number.isFinite(+o.max) && o.max !== '' && o.max !== null ? +o.max : 100;
-    fields.step = Number.isFinite(+o.step) && +o.step > 0 ? +o.step : 1;
+    fields.min = hasNum(o.min) ? +o.min : 0;
+    fields.max = hasNum(o.max) ? +o.max : 100;
+    fields.step = hasNum(o.step) && +o.step > 0 ? +o.step : 1;
   }
   const icon = typeof o.icon === 'string' && o.icon.trim() ? o.icon.trim() : '';
   const availability = typeof o.avail === 'string' && o.avail.trim() ? o.avail.trim() : (made.availability || null);
@@ -137,6 +147,7 @@ export function tplHelper(made, o = {}) {
   const acts = {};
   K.acts.forEach((k) => { if (o.acts && Array.isArray(o.acts[k]) && o.acts[k].length) acts[k] = o.acts[k]; });
   const missing = K.acts.slice(0, K.need || 0).filter((k) => !acts[k]).concat((K.needExtras || []).filter((k) => !extraFields[k]));
+  if (kind === 'light' && extraFields.level && !acts.set_level) missing.push('set_level');
   if (kind === 'vacuum') {
     if ((extraFields.fan_speed || acts.set_fan_speed) && !extraFields.fan_speeds) missing.push('fan_speeds');
     if (extraFields.fan_speeds && !acts.set_fan_speed) missing.push('set_fan_speed');

@@ -141,3 +141,88 @@ const { check } = require('./lib/check');
     byOld['binary_sensor.old_tamper'] === '' && m.find((x) => x.oldId === 'binary_sensor.old_tamper').auto === false
     && m.find((x) => x.oldId === 'switch.old_plug').candidates[0].domain === 'switch', m);
 }
+
+// 6. Hardened boundaries, 32-hex UUIDs, blueprints, scene keys, keep/paused, press checks, and device_class guards
+{
+  // Uppercase, foo.states.*, trailing .yaml, and digit-containing domains (alert2.*)
+  const bt = replaceInText(
+    'FOOsensor.tempBAR foo.states.sensor.temp.state pack/sensor.temp.yaml alert2.boiler states.sensor.temp.state',
+    { 'sensor.temp': 'sensor.new_temp', 'alert2.boiler': 'alert2.main_boiler' }
+  );
+  check('boundary guards skip uppercase, foo.states.*, and .yaml paths while matching alert2.* and states.*',
+    bt.count === 2
+    && bt.value === 'FOOsensor.tempBAR foo.states.sensor.temp.state pack/sensor.temp.yaml alert2.main_boiler states.sensor.new_temp.state',
+    bt);
+
+  // 32-hex UUIDs, scene.apply entity keys, use_blueprint.path skip, device_id-only dm, and unmappedEntities guard
+  const uOld = '0123456789abcdef0123456789abcdef', uNew = 'fedcba9876543210fedcba9876543210';
+  const uSkip = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
+  const cfg = {
+    use_blueprint: { path: 'pack/light.old.yaml', input: { tgt: 'light.old' } },
+    triggers: [
+      { trigger: 'device', device_id: 'on', domain: 'switch', type: 'turned_on', entity_id: uOld },
+      { trigger: 'device', device_id: 'dev_old', domain: 'sensor', type: 'bat', entity_id: uSkip },
+    ],
+    actions: [
+      { action: 'scene.apply', data: { state: 'on', entities: { 'light.old': { state: 'on' } } } },
+    ],
+  };
+  const rc = replaceInConfig(
+    cfg,
+    { 'light.old': 'light.new' },
+    { on: 'dev_two', dev_old: 'dev_new' },
+    { regMap: { [uOld]: uNew }, unmappedEntities: [uSkip] }
+  );
+  check('replaceInConfig remaps 32-hex UUIDs and scene keys, skips blueprint path & non-device_id strings & unmapped device triggers',
+    rc.config.use_blueprint.path === 'pack/light.old.yaml'
+    && rc.config.use_blueprint.input.tgt === 'light.new'
+    && rc.config.triggers[0].device_id === 'dev_two'
+    && rc.config.triggers[0].entity_id === uNew
+    && rc.config.triggers[1].device_id === 'dev_old'
+    && rc.config.actions[0].data.state === 'on'
+    && !!rc.config.actions[0].data.entities['light.new']
+    && !rc.config.actions[0].data.entities['light.old'],
+    rc);
+
+  // replaceInLayout keep & paused
+  const rl = replaceInLayout(
+    { keep: ['sensor.old', 'device:d1'], paused: ['automation.old'] },
+    { 'sensor.old': 'sensor.new', 'automation.old': 'automation.new' },
+    { d1: 'd2' }
+  );
+  check('replaceInLayout remaps keep and paused lists',
+    rl.changed && rl.layout.keep[0] === 'sensor.new' && rl.layout.keep[1] === 'device:d2'
+    && rl.layout.paused[0] === 'automation.new', rl);
+
+  // replaceInChecks press JSON key, event data, run vars, and start collision
+  const rck = replaceInChecks([
+    {
+      id: 'c2', name: 'Press & data',
+      start: { 'sensor.old': { state: '1', attributes: { entity_id: ['light.old'] } }, 'sensor.new': { state: '2', attributes: {} } },
+      items: ['automation.old', 'automation.new'],
+      steps: [
+        { op: 'press', key: JSON.stringify({ device_id: 'd1', domain: 'zha', type: 'press' }) },
+        { op: 'event', type: 'my_ev', data: { entity_id: 'light.old' } },
+        { op: 'run', id: 'script.a', vars: { target: 'light.old' } },
+      ],
+      expect: [],
+    },
+  ], { 'sensor.old': 'sensor.new', 'light.old': 'light.new', 'automation.old': 'automation.new' }, { d1: 'd2' });
+  check('replaceInChecks updates press JSON key, event data, run vars, and deduplicates items/start',
+    rck.changed
+    && JSON.parse(rck.checks[0].steps[0].key).device_id === 'd2'
+    && rck.checks[0].steps[1].data.entity_id === 'light.new'
+    && rck.checks[0].steps[2].vars.target === 'light.new'
+    && rck.checks[0].start['sensor.new'].state === '2'
+    && rck.checks[0].items.length === 1,
+    rck.checks[0]);
+
+  // suggestDeviceMapping rejects conflicting device_class in Pass 2 & Pass 3
+  const dmConflict = suggestDeviceMapping(
+    [{ entity_id: 'sensor.room_voltage', device_class: 'voltage', name: 'Room Sensor' }],
+    [{ entity_id: 'sensor.room_energy', device_class: 'energy', name: 'Room Sensor' }]
+  );
+  check('suggestDeviceMapping refuses to auto-map conflicting device_classes',
+    dmConflict[0].newId === '' && dmConflict[0].auto === false, dmConflict);
+}
+

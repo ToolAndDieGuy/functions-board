@@ -46,12 +46,18 @@ def zwave_values(hass: HomeAssistant, device_id: str) -> dict[str, Any] | None:
     dev = dr.async_get(hass).async_get(device_id)
     if dev is None:
         return None
-    node_id = next((int(m.group(2)) for dom, ident in dev.identifiers if dom == "zwave_js" and (m := NODE_IDENT.match(str(ident)))), None)
+    expected_home: int | None = None
+    node_id: int | None = None
+    for dom, ident in dev.identifiers:
+        if dom == "zwave_js" and (m := NODE_IDENT.match(str(ident))):
+            expected_home, node_id = int(m.group(1)), int(m.group(2))
+            break
     endpoint: int | None = None
     group: int | None = None
     if node_id is None:
         match = next((m for dom, ident in dev.identifiers if dom == "zwave_js" and (m := ENDPOINT_IDENT.match(str(ident)))), None)
         if match is not None:
+            expected_home = int(match.group(1))
             node_id = int(match.group(2))
             if match.group(3):
                 group = int(match.group(4))
@@ -69,6 +75,8 @@ def zwave_values(hass: HomeAssistant, device_id: str) -> dict[str, Any] | None:
             if node is None:
                 continue
             home = driver.controller.home_id
+            if expected_home is not None and home != expected_home:
+                continue
             # a child device's values are those of its endpoint, or of every endpoint in its group (0.16.2: a group's
             # device, a meter clamp's, had none)
             eps: set[int] | None = {endpoint} if endpoint is not None else None
@@ -78,11 +86,19 @@ def zwave_values(hass: HomeAssistant, device_id: str) -> dict[str, Any] | None:
             # the entities that show a value: their unique id is "<home id>.<value id>", and a state key after it for
             # one that is on at that state only (a Notification value's binary sensors)
             ents: dict[str, list[list[Any]]] = {}
+            home_pfx = f"{home}."
             prefix = f"{home}.{node_id}-"
             for e in er.async_get(hass).entities.values():
-                if e.platform == "zwave_js" and e.disabled_by is None and str(e.unique_id).startswith(prefix):
-                    parts = str(e.unique_id).split(".")
-                    ents.setdefault(parts[1], []).append([e.entity_id, _key(parts[2]) if len(parts) > 2 else None])
+                uid = str(e.unique_id)
+                if e.platform == "zwave_js" and e.disabled_by is None and uid.startswith(prefix):
+                    rest = uid[len(home_pfx):]
+                    if rest in node.values:
+                        ents.setdefault(rest, []).append([e.entity_id, None])
+                    elif "." in rest:
+                        vid, skey = rest.rsplit(".", 1)
+                        ents.setdefault(vid, []).append([e.entity_id, _key(skey)])
+                    else:
+                        ents.setdefault(rest, []).append([e.entity_id, None])
             values = []
             for v in sorted(node.values.values(), key=lambda v: v.command_class == CONFIG_CC):
                 if v.command_class in SKIP_CC:
