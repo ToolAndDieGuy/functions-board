@@ -82,7 +82,10 @@ class Checks:
                 del self.by_label[label]
                 self._save()
             return None
-        size = len(json_bytes(cleaned))
+        try:
+            size = len(json_bytes(cleaned))
+        except (TypeError, ValueError, RecursionError):
+            return "invalid_format"
         if size > MAX_CHECKS_FN_BYTES:
             return "too_large"
         old_size = len(json_bytes(self.by_label[label])) if label in self.by_label else 0

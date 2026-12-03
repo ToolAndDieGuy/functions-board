@@ -254,11 +254,10 @@ export function motionLightAutomation(spec, meta) {
   if (s.overrideEntity) conditions.push({ condition: 'state', entity_id: s.overrideEntity, state: 'off' });
   if (s.onlyDark) conditions.push({ condition: 'sun', after: 'sunset', before: 'sunrise' });
   if (s.luxEntity) conditions.push({ condition: 'numeric_state', entity_id: s.luxEntity, below: s.luxBelow });
-  const allLights = s.lights.every((x) => x.startsWith('light.'));
-  const onAct = (e) => (allLights
+  const onAct = (e) => (e.startsWith('light.')
     ? Object.assign({ action: 'light.turn_on', target: { entity_id: e } }, s.brightness > 0 ? { data: { brightness_pct: s.brightness } } : {})
     : { action: 'homeassistant.turn_on', target: { entity_id: e } });
-  const offAct = (e) => ({ action: allLights ? 'light.turn_off' : 'homeassistant.turn_off', target: { entity_id: e } });
+  const offAct = (e) => ({ action: e.startsWith('light.') ? 'light.turn_off' : 'homeassistant.turn_off', target: { entity_id: e } });
   const tpl = (t) => ({ condition: 'template', value_template: `{{ ${t} }}` });
   const actions = [
     // the lights that are off now: the ones this run turns on, and the only ones it may turn off
@@ -348,9 +347,22 @@ export function autoSameV015(cfg, kind, spec) {
     if (s.cleared.length) actions.push({ wait_for_trigger: [{ trigger: 'state', entity_id: s.entity, from: s.state }] }, ...s.cleared);
     gen = Object.assign({}, leftOpenAutomation(spec, {}), { actions });
   } else if (kind === 'auto_motion_light') {
-    // 0.15 to 0.16.1, and this release's first fix (every sensor clear) before it learned to leave a person's lights on
+    // 0.15 to 0.16.1, 0.16.2's first fix, and 0.16.2–0.19.x mixed light/switch recipes (which used homeassistant.turn_on for all targets)
     const c = canonJSON(autoStrip(cfg));
-    return [false, true].some((off) => c === canonJSON(motionLightOld(spec, off)));
+    if ([false, true].some((off) => c === canonJSON(motionLightOld(spec, off)))) return true;
+    const s = cleanMotionLight(spec);
+    if (!s.lights.every((x) => x.startsWith('light.')) && s.lights.some((x) => x.startsWith('light.'))) {
+      const legacy = motionLightAutomation(spec, {});
+      legacy.actions = legacy.actions.map((a) => {
+        if (!a || !Array.isArray(a.then) || !a.then[0]) return a;
+        const act = a.then[0];
+        if (act.action === 'light.turn_on') return Object.assign({}, a, { then: [{ action: 'homeassistant.turn_on', target: act.target }] });
+        if (act.action === 'light.turn_off') return Object.assign({}, a, { then: [{ action: 'homeassistant.turn_off', target: act.target }] });
+        return a;
+      });
+      if (c === canonJSON(autoStrip(legacy))) return true;
+    }
+    return false;
   }
   return !!gen && canonJSON(autoStrip(cfg)) === canonJSON(autoStrip(gen));
 }

@@ -173,7 +173,7 @@ export const arrowsPart = {
         } else if (kind === 'action') {
           ((await get('get_services_for_target')) || []).filter((s) => !s.startsWith('homeassistant.')).sort().forEach((s) => {
             const [d, sv] = s.split('.'), desc = ((this._hass.services || {})[d] || {})[sv] || {};
-            const fields = Object.entries(desc.fields || {}).filter(([, f]) => f && f.required).map(([name, f]) => ({ name, type: 'selector', label: f.name || name, selector: f.selector || { text: {} }, required: true }));
+            const fields = Object.entries(desc.fields || {}).filter(([, f]) => f && f.required).map(([name, f]) => ({ name, type: 'selector', label: f.name || name, selector: f.selector || { text: {} }, value: f.default !== undefined ? f.default : undefined, required: true }));
             out.push({ kind, text: desc.name || humanize(s), item: Object.assign({ action: s, target }), fields });
           });
         }
@@ -208,7 +208,7 @@ export const arrowsPart = {
       if (c.state) { const v = st ? st.value.trim() : ''; if (v) item[c.state] = v; else delete item[c.state]; }
       (c.fields || []).forEach((f, i) => {
         const el = md.querySelector(`[name="tf${i}"]`), box = md.querySelector(`.selbox[data-f="${i}"]`);
-        const v = box && box.dataset.mounted ? w.vals[f.name] : el ? scalar(el.value) : undefined;
+        const v = box && box.dataset.mounted ? (f.name in w.vals ? w.vals[f.name] : f.value) : el ? scalar(el.value) : undefined;
         if (v !== undefined && v !== '' && v !== null) (item.data || (item.data = {}))[f.name] = v;
       });
       return item;

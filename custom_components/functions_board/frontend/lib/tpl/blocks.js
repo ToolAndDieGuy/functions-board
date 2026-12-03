@@ -49,9 +49,9 @@
 // holds that to Home Assistant's core): a number that can't be told is none (the entity's unknown), never a made-up
 // 0, unless the spec says 0; a list of names is cut to the 255 characters a state can hold.
 
-const ID_RE = /^[a-z_]+\.[a-z0-9_]+$/;
+const ID_RE = /^[a-z_][a-z0-9_]*\.[a-z0-9_]+$/;
 const KEY_RE = /^[a-z0-9_]+$/i;
-const DOMAIN_RE = /^[a-z_]+$/;
+const DOMAIN_RE = /^[a-z_][a-z0-9_]*$/;
 const BY = new Set(['entities', 'entity', 'area', 'floor', 'label', 'device', 'integration', 'domain', 'group', 'clock', 'conds', 'message', 'sun']);
 const COMBINE = new Set(['count', 'any', 'all', 'none', 'names', 'sum', 'average', 'median', 'min', 'max', 'value', 'words', 'since', 'until', 'window', 'text', 'diff', 'logic', 'message', 'sun', 'remember']);
 // what each source can be made into, the first being what it starts as
@@ -153,16 +153,19 @@ function cleanCond(c, depth = 0) {
 function cleanBound(v, fallback) {
   if (typeof v === 'string' && HHMM.test(v)) return v;
   if (v && typeof v === 'object') {
-    if (v.by === 'entity' && ID_RE.test(String(v.id || ''))) return { by: 'entity', id: String(v.id) };
+    if (v.by === 'entity') return { by: 'entity', id: ID_RE.test(String(v.id || '')) ? String(v.id) : '' };
     if (v.by === 'sun' && SUN_EVENTS.includes(v.event)) return { by: 'sun', event: v.event };
   }
   return fallback;
 }
 
+const TP_HOUR_RE = /^(?:\*|\/(?:[1-9]|1\d|2[0-3])|(?:[01]?\d|2[0-3]))$/;
+const TP_MIN_RE = /^(?:\*|\/(?:[1-9]|[1-5]\d)|[0-5]?\d)$/;
+
 // clean a custom trigger for YAML trigger-based templates
-function cleanTrigger(t) {
+export function tplCleanTrigger(t) {
   if (!t || typeof t !== 'object') return null;
-  const kind = t.trigger || 'state';
+  const kind = t.trigger || t.platform || 'state';
   if (kind === 'state' && ID_RE.test(String(t.entity_id || ''))) {
     const out = { trigger: 'state', entity_id: String(t.entity_id) };
     if (typeof t.to === 'string' && t.to.trim()) out.to = t.to.trim().slice(0, 60);
@@ -189,7 +192,11 @@ function cleanTrigger(t) {
   }
   if (kind === 'time_pattern') {
     const out = { trigger: 'time_pattern' };
-    ['hours', 'minutes', 'seconds'].forEach((k) => { if (typeof t[k] === 'string' && /^\/?\d{1,2}$|\*/.test(t[k].trim())) out[k] = t[k].trim(); });
+    ['hours', 'minutes', 'seconds'].forEach((k) => {
+      if (typeof t[k] !== 'string') return;
+      const v = t[k].trim();
+      if ((k === 'hours' ? TP_HOUR_RE : TP_MIN_RE).test(v)) out[k] = v;
+    });
     if (Object.keys(out).length === 1) return null;
     if (typeof t.id === 'string' && KEY_RE.test(t.id)) out.id = t.id.slice(0, 40);
     return out;
@@ -290,7 +297,11 @@ export function tplCleanSpec(raw) {
     if (s.neg && combine !== 'all') out.neg = true;
   }
   if (combine === 'names') {
-    if (s.sortBy === 'asc' || s.sortBy === 'desc') out.sortBy = s.sortBy;
+    if (s.sortBy === 'asc' || s.sortBy === 'desc') {
+      out.sortBy = s.sortBy;
+      delete out.state;
+      delete out.neg;
+    }
     if (s.pick === 'min' || s.pick === 'max') {
       out.pick = s.pick;
       delete out.state;
@@ -344,7 +355,7 @@ export function tplCleanSpec(raw) {
     if (s.reset === 'midnight') out.reset = 'midnight';
     if (s.outKind === 'binary_sensor') out.outKind = 'binary_sensor';
     if (Array.isArray(s.triggers)) {
-      const trs = s.triggers.map(cleanTrigger).filter(Boolean).slice(0, 10);
+      const trs = s.triggers.map(tplCleanTrigger).filter(Boolean).slice(0, 10);
       if (trs.length) out.triggers = trs;
     }
     if (Array.isArray(s.extraAttrs)) {
@@ -429,8 +440,9 @@ function parsePathSegs(path) {
 }
 function entPreamble(src, varName = '_src') {
   if (!src || (!src.path && !src.json)) return { pre: '', expr: entBase(src) };
-  let base = src.attr ? `state_attr(${q(src.id)}, ${q(src.attr)})` : `states(${q(src.id)})`;
-  let pre = `{% set ${varName} = ${src.json ? `(${base}) | from_json(none)` : base} %}`;
+  const base = src.attr ? `state_attr(${q(src.id)}, ${q(src.attr)})` : `states(${q(src.id)})`;
+  let pre = `{% set ${varName} = ${base} %}`;
+  if (src.json) pre += `{% set ${varName} = (${varName} | from_json(none)) if ${varName} is string else ${varName} %}`;
   for (const seg of parsePathSegs(src.path)) {
     if (typeof seg === 'number') {
       pre += `{% set ${varName} = ${varName}[${seg}] if ${varName} is sequence and ${varName} is not string and (${varName} | length) > ${seg} else none %}`;
@@ -569,7 +581,7 @@ function compileNamesRanked(s, set) {
   const rev = s.pick === 'max' || (!s.pick && s.sortBy === 'desc');
   const sorted = `${NAMES_VAR}.items | sort(attribute=0${rev ? ', reverse=true' : ''}) | map(attribute=1)`;
   const expr = s.pick
-    ? `${sorted} | first | default(${q(s.empty || '')})`
+    ? `${sorted} | first | default(${q(s.empty || '')}) | ${NAMES_CUT}`
     : (s.empty ? `(${sorted} | join(', ') | ${NAMES_CUT}) or ${q(s.empty)}` : `${sorted} | join(', ') | ${NAMES_CUT}`);
   return {
     state: `{% set ${NAMES_VAR} = namespace(items=[]) %}{% for e in ${set} if ${guard} %}{% set ${NAMES_VAR}.items = ${NAMES_VAR}.items + [[${rawVal} | float(0), e.name]] %}{% endfor %}{{ ${expr} }}`,
@@ -599,8 +611,9 @@ function timeOut(s, at, set, availability, relFn = 'time_until') {
   else { shown = `${at}.isoformat()`; type = 'timestamp'; }
   return { state: `${set}{{ ${shown} if ${VAR} is not none else none }}`, availability, type, spec: s };
 }
+const TIME_STR_RE = q('^(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?$');
 // compile a single window (fixed HH:MM, entity time, or sun event) with optional weekday list
-function windowPart(from, to, days) {
+function windowPart(from, to, days, pfx = '_w') {
   const isFixed = typeof from === 'string' && typeof to === 'string';
   if (isFixed && from === to) return { pre: '', expr: 'false' };
   const ds = days && days.length && days.length < 7 ? `[${days.join(', ')}]` : null;
@@ -617,17 +630,19 @@ function windowPart(from, to, days) {
         : `(now() >= ${a} or now() < ${b})`,
     };
   }
+  const fv = pfx + 'f', tv = pfx + 't';
   const boundExpr = (b, v) => {
     if (typeof b === 'string') return `{% set ${v} = today_at(${q(b)}) %}`;
     if (b.by === 'sun') return `{% set ${v}_d = as_datetime(state_attr('sun.sun', ${q(b.event)}), none) %}{% set ${v} = today_at((${v}_d | as_local).strftime('%H:%M')) if ${v}_d is not none else none %}`;
-    return `{% set ${v} = today_at(states(${q(b.id)})) if has_value(${q(b.id)}) else none %}`;
+    if (!b.id) return `{% set ${v} = none %}`;
+    return `{% set ${v}_s = states(${q(b.id)}) %}{% set ${v}_d = as_datetime(${v}_s, none) %}{% set ${v} = today_at((${v}_d | as_local).strftime('%H:%M:%S')) if ${v}_d is not none else (today_at(${v}_s) if ${v}_s is match(${TIME_STR_RE}) else none) %}`;
   };
-  const pre = boundExpr(from, '_wf') + boundExpr(to, '_wt');
+  const pre = boundExpr(from, fv) + boundExpr(to, tv);
   const daySame = ds ? ` and now().weekday() in ${ds}` : '';
   const overExpr = ds
-    ? `((now() >= _wf and now().weekday() in ${ds}) or (now() < _wt and (now().weekday() - 1) % 7 in ${ds}))`
-    : `(now() >= _wf or now() < _wt)`;
-  const expr = `_wf is not none and _wt is not none and _wf != _wt and ((_wf <= now() < _wt${daySame}) if _wf < _wt else ${overExpr})`;
+    ? `((now() >= ${fv} and now().weekday() in ${ds}) or (now() < ${tv} and (now().weekday() - 1) % 7 in ${ds}))`
+    : `(now() >= ${fv} or now() < ${tv})`;
+  const expr = `${fv} is not none and ${tv} is not none and ${fv} != ${tv} and ((${fv} <= now() < ${tv}${daySame}) if ${fv} < ${tv} else ${overExpr})`;
   return { pre, expr };
 }
 // compile a condition item (tuple, rich condition object, or nested group)
@@ -644,7 +659,7 @@ function compileCondItem(c) {
   }
   if (c.kind === 'attr') {
     const raw = c.value;
-    const val = raw === 'true' ? 'true' : raw === 'false' ? 'false' : /^-?\d+(\.\d+)?$/.test(raw) ? raw : q(raw);
+    const val = raw === 'true' ? 'true' : raw === 'false' ? 'false' : /^-?(?:0|[1-9]\d*)(?:\.\d+)?$/.test(raw) ? raw : q(raw);
     return `${c.not ? 'not ' : ''}is_state_attr(${q(c.id)}, ${q(c.attr)}, ${val})`;
   }
   if (c.kind === 'cmp2') {
@@ -678,7 +693,7 @@ function compileMore(s) {
     case 'until': {
       // time-only helpers (time.* or time-only input_datetime) use today_at(); timestamps use as_datetime()
       const set = s.timeOnly
-        ? `${ep.pre}{% set ${VAR} = today_at(${ep.expr}) if has_value(${q(s.src.id)}) else none %}`
+        ? `${ep.pre}{% set _ts = ${ep.expr} %}{% set _td = as_datetime(_ts, none) if _ts is string else none %}{% set ${VAR} = today_at((_td | as_local).strftime('%H:%M:%S')) if _td is not none else (today_at(_ts) if _ts is string and _ts is match(${TIME_STR_RE}) else none) %}`
         : `${ep.pre}{% set ${VAR} = as_datetime(${ep.expr}, none) %}`;
       const at = shift(s.timeOnly ? VAR : `(${VAR} | as_local)`, s.offset);
       if (s.out !== 'count') return timeOut(s, at, set, entAvail(s), s.dir === 'since' ? 'time_since' : 'time_until');
@@ -694,13 +709,10 @@ function compileMore(s) {
     case 'window': {
       const mGuard = s.months ? ` and now().month in [${s.months.join(', ')}]` : '';
       if (s.weekend) {
-        const wd = windowPart(s.from, s.to, [0, 1, 2, 3, 4]);
-        const we = windowPart(s.weekend.from, s.weekend.to, [5, 6]);
-        // rename _wf/_wt in weekend preamble to avoid colliding with weekday bounds
-        const wePre = we.pre.replace(/_wf/g, '_ef').replace(/_wt/g, '_et');
-        const weExpr = we.expr.replace(/_wf/g, '_ef').replace(/_wt/g, '_et');
-        const body = `((${wd.expr}) or (${weExpr}))${mGuard}`;
-        return { state: `${wd.pre}${wePre}{{ ${body} }}`, availability: null, type: 'bool', spec: s };
+        const wd = windowPart(s.from, s.to, [0, 1, 2, 3, 4], '_w');
+        const we = windowPart(s.weekend.from, s.weekend.to, [5, 6], '_e');
+        const body = `((${wd.expr}) or (${we.expr}))${mGuard}`;
+        return { state: `${wd.pre}${we.pre}{{ ${body} }}`, availability: null, type: 'bool', spec: s };
       }
       const w = windowPart(s.from, s.to, s.days);
       const expr = mGuard ? `(${w.expr})${mGuard}` : w.expr;
@@ -774,7 +786,9 @@ function compileMore(s) {
           : `{{ (this.state | int(0)) + 1 }}`;
         return { state, availability: null, type: 'number', triggers, trigger: triggers[0], yaml: true, outKind: 'sensor', extraAttrs: s.extraAttrs, spec: s };
       }
-      const triggers = s.triggers && s.triggers.length ? s.triggers : [baseTrig];
+      const triggers = mode === 'custom'
+        ? (s.triggers && s.triggers.length ? s.triggers : (s.src.id ? [baseTrig] : []))
+        : (s.src.id ? [baseTrig, ...(s.triggers || [])] : (s.triggers || []));
       const state = s.keep === 'value' ? `{{ states(${q(s.of)}) }}` : `{{ ${shift('now()', s.offset)}.isoformat() }}`;
       const outKind = s.keep === 'value' && s.outKind === 'binary_sensor' ? 'binary_sensor' : 'sensor';
       const type = outKind === 'binary_sensor' ? 'bool' : (s.keep === 'value' ? 'text' : 'timestamp');
@@ -1067,10 +1081,11 @@ export function tplDecompile(stateParsed, availParsed) {
 }
 // a template's text with its spaces made one (outside quotes), for comparing what the blocks write with what's there
 export function norm(t) {
+  const s = String(t == null ? '' : t);
   let out = '', quote = null, sp = false;
-  for (let i = 0; i < String(t).length; i++) {
-    const ch = t[i];
-    if (quote) { out += ch; if (ch === '\\') { out += t[++i] || ''; } else if (ch === quote) quote = null; continue; }
+  for (let i = 0; i < s.length; i++) {
+    const ch = s[i];
+    if (quote) { out += ch; if (ch === '\\') { out += s[++i] || ''; } else if (ch === quote) quote = null; continue; }
     if (/\s/.test(ch)) { sp = true; continue; }
     if (sp && out && !/[([{]$/.test(out) && !/[)\]},]/.test(ch)) out += ' ';
     sp = false;

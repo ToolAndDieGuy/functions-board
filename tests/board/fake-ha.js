@@ -526,7 +526,10 @@ class FakeHA {
         this._tplOptFlows = this._tplOptFlows || {};
         const fid = 'tplopt_' + crypto.randomBytes(4).toString('hex');
         this._tplOptFlows[fid] = tplEntry;
-        return { flow_id: fid, type: 'form', step_id: tplEntry.options.template_type, data_schema: [{ name: 'state' }, { name: 'unit_of_measurement' }, { name: 'device_class' }, { name: 'state_class' }, { name: 'device_id' }, { name: 'additional_options', type: 'expandable', schema: [{ name: 'availability' }] }] };
+        const opt = tplEntry.options || {};
+        const fld = (name, val) => (val !== undefined ? { name, description: { suggested_value: val } } : { name });
+        const avail = (opt.additional_options && opt.additional_options.availability !== undefined) ? opt.additional_options.availability : opt.availability;
+        return { flow_id: fid, type: 'form', step_id: opt.template_type, data_schema: [fld('state', opt.state), fld('unit_of_measurement', opt.unit_of_measurement), fld('device_class', opt.device_class), fld('state_class', opt.state_class), fld('device_id', opt.device_id), { name: 'additional_options', type: 'expandable', schema: [fld('availability', avail)] }] };
       }
       return { flow_id: 'fakeflow', type: 'form', step_id: 'init' };
     }

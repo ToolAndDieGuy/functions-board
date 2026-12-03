@@ -1,5 +1,5 @@
 /*!
- * Functions board v0.19.2 for Home Assistant
+ * Functions board v0.20.0 for Home Assistant
  *
  * One page per "function": every automation, script, helper and device that makes one job work,
  * grouped by a Home Assistant label and wired together from their own configs.
@@ -28,6 +28,7 @@ import { wizardPart } from './ui/wizard.js';
 import { versionsPart } from './ui/versions.js';
 import { noderedPart } from './ui/nodered.js';
 import { diagnosticsPart } from './ui/diagnostics.js';
+import { replacePart } from './ui/replace.js';
 
 const loaded = customElements.get('functions-board');
 if (loaded && !loaded.__fbLoader) {
@@ -51,6 +52,7 @@ if (loaded && !loaded.__fbLoader) {
     ['versions', versionsPart],
     ['nodered', noderedPart],
     ['diagnostics', diagnosticsPart],
+    ['replace', replacePart],
   ]);
   FunctionsBoard.VERSION = VERSION;
   // (for the drawing test, tests/board/draw.test.js)

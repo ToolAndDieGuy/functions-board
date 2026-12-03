@@ -3468,3 +3468,291 @@ test('0.19.2 Studio polish: How long defaults to entity state, Explain formats T
   check('0.19.2 Studio polish: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
+
+test('0.20.0 Replace entity: scope toggle, dry-run preview, YAML notice, Organise-only guard, apply across HA/layout/checks/labels, Undo, and ha-selector', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  const garage = await openFn(page, /garage/i);
+
+  // Add a target replacement entity, a second function with an automation also referencing cover.garage_door,
+  // a YAML-only automation referencing cover.garage_door, and a UI template helper referencing cover.garage_door
+  await fake.setState('cover.garage_door_new', 'closed', { friendly_name: 'Garage Door New' });
+  fake.entities.set('cover.garage_door_new', {
+    entity_id: 'cover.garage_door_new', unique_id: 'garage_door_new', platform: 'demo', name: null, original_name: 'Garage Door New',
+    labels: [], categories: {}, area_id: null, device_id: null, disabled_by: null, hidden_by: null, entity_category: null, icon: null,
+    id: 'ent_garage_new', has_entity_name: false, options: {}, config_entry_id: null, translation_key: null, created_at: Date.now() / 1000, modified_at: Date.now() / 1000,
+  });
+
+  // Second UI automation outside the Garage function
+  fake.autos.other_auto = {
+    id: 'other_auto', alias: 'Outside Garage Watch',
+    triggers: [{ trigger: 'state', entity_id: 'cover.garage_door', to: 'open' }],
+    conditions: [], actions: [],
+  };
+  await fake._automationSaved('other_auto');
+
+  // YAML-only automation inside Garage (autoByEntity present, NOT in fake.autos)
+  fake.autoByEntity['automation.garage_yaml_watch'] = {
+    alias: 'Garage YAML Watch',
+    triggers: [{ trigger: 'state', entity_id: 'cover.garage_door', to: 'open' }],
+    conditions: [], actions: [],
+  };
+  fake.entities.set('automation.garage_yaml_watch', {
+    entity_id: 'automation.garage_yaml_watch', unique_id: 'garage_yaml_watch', platform: 'automation', name: null, original_name: 'Garage YAML Watch',
+    labels: [garage], categories: {}, area_id: null, device_id: null, disabled_by: null, hidden_by: null, entity_category: null, icon: null,
+    id: 'ent_yaml_watch', has_entity_name: false, options: {}, config_entry_id: null, translation_key: null, created_at: Date.now() / 1000, modified_at: Date.now() / 1000,
+  });
+  await fake.setState('automation.garage_yaml_watch', 'on', { friendly_name: 'Garage YAML Watch' });
+
+  // UI template helper inside Garage referencing cover.garage_door
+  const tplEntryId = 'tplentry_garage_status';
+  fake.helperEntries.push({
+    entry_id: tplEntryId, domain: 'template', title: 'Garage Status Helper',
+    options: { template_type: 'binary_sensor', state: "{{ is_state('cover.garage_door', 'open') }}" },
+  });
+  fake.entities.set('binary_sensor.garage_status_helper', {
+    entity_id: 'binary_sensor.garage_status_helper', unique_id: tplEntryId, platform: 'template', name: null, original_name: 'Garage Status Helper',
+    labels: [garage], categories: {}, area_id: null, device_id: null, disabled_by: null, hidden_by: null, entity_category: null, icon: null,
+    id: 'ent_tpl_status', has_entity_name: false, options: {}, config_entry_id: tplEntryId, translation_key: null, created_at: Date.now() / 1000, modified_at: Date.now() / 1000,
+  });
+  fake.sources['binary_sensor.garage_status_helper'] = {
+    entities: ['cover.garage_door'], domains: [], all: false, how: 'template',
+    rule: { kind: 'template', state: "{{ is_state('cover.garage_door', 'open') }}" },
+    templates: { state: "{{ is_state('cover.garage_door', 'open') }}", ui: true, entry_id: tplEntryId },
+  };
+  await fake.setState('binary_sensor.garage_status_helper', 'off', { friendly_name: 'Garage Status Helper' });
+
+  // Label cover.garage_door with garage so label migration is exercised too
+  const oldDoor = fake.entities.get('cover.garage_door');
+  if (oldDoor && !(oldDoor.labels || []).includes(garage)) oldDoor.labels = (oldDoor.labels || []).concat([garage]);
+
+  // Give Garage a saved check and a layout node position for cover.garage_door
+  const chkSpec = [{
+    id: 'chk_rep_1', name: 'Door opens',
+    start: { 'cover.garage_door': 'closed' },
+    items: ['automation.garage_left_open'],
+    steps: [{ op: 'set', id: 'cover.garage_door', state: 'open' }],
+    expect: [{ id: 'cover.garage_door', state: 'open' }],
+  }];
+  fake.checks[garage] = JSON.parse(JSON.stringify(chkSpec));
+  await el(page, async (b, [l, c]) => {
+    b._store.changed('reg');
+    b._store.changed('cfg:');
+    await b._loadRegistries();
+    await b._open(l, true);
+    b._layout(l).nodes['cover.garage_door'] = { x: 123, y: 456 };
+    b._setChecks(l, c);
+  }, [garage, chkSpec]);
+
+  // 1. Open from sidebar Tools in Organise-only mode: ha-selector mounts, Apply is disabled
+  await fbq(page, '.lfoot [data-act="rep-open"]').click();
+  await fbq(page, '.modal .repdlg').waitFor({ timeout: 5000 });
+  const selCheck = await el(page, (b) => {
+    if (!customElements.get('ha-selector')) customElements.define('ha-selector', class extends HTMLElement {});
+    b._repDraw();
+    const s1 = b._$.modal.querySelector('.repdlg .repesel[data-rep-sel="rep_from_ent"] ha-selector');
+    const s2 = b._$.modal.querySelector('.repdlg .repesel[data-rep-sel="rep_to_ent"] ha-selector');
+    if (!s1 || !s2) return { ok: false };
+    const initFromInc = s1.selector && s1.selector.entity && s1.selector.entity.include_entities;
+    const initToInc = s2.selector && s2.selector.entity && s2.selector.entity.include_entities;
+    const chk = b._$.modal.querySelector('.repdlg label.chk');
+    const chkIn = chk && chk.querySelector('input');
+    const chkSp = chk && chk.querySelector('span');
+    const chkRow = chk && getComputedStyle(chk).flexDirection === 'row'
+      && chkIn && chkSp && chkIn.getBoundingClientRect().right <= chkSp.getBoundingClientRect().left + 2;
+    s1.dispatchEvent(new CustomEvent('value-changed', { detail: { value: 'cover.garage_door' }, bubbles: true, composed: true }));
+    s2.dispatchEvent(new CustomEvent('value-changed', { detail: { value: 'cover.garage_door_new' }, bubbles: true, composed: true }));
+    b._repDraw();
+    const s1After = b._$.modal.querySelector('.repdlg .repesel[data-rep-sel="rep_from_ent"] ha-selector');
+    return {
+      ok: true,
+      entitySel: !!(s1.selector && 'entity' in s1.selector),
+      fnDefault: Array.isArray(initFromInc) && initFromInc.includes('cover.garage_door') && !initToInc,
+      chkRow,
+      kept: s1 === s1After,
+      from: b._rep.fromEnt,
+      to: b._rep.toEnt,
+    };
+  });
+  check('0.20.0 Replace dialog mounts ha-selector, defaults Old entity to function entities, aligns checkboxes inline, and preserves pickers across redraws',
+    selCheck.ok && selCheck.entitySel && selCheck.fnDefault && selCheck.chkRow && selCheck.kept && selCheck.from === 'cover.garage_door' && selCheck.to === 'cover.garage_door_new', selCheck);
+
+  // Toggle Old entity pool to All entities and verify include_entities clears on the live selector
+  await fbq(page, '.repdlg [data-act="rep-pool"][data-which="from"][data-v="all"]').click();
+  const afterAll = await el(page, (b) => {
+    const s1 = b._$.modal.querySelector('.repdlg .repesel[data-rep-sel="rep_from_ent"] ha-selector');
+    return s1 && s1.selector && s1.selector.entity ? !('include_entities' in s1.selector.entity) : false;
+  });
+  check('0.20.0 Toggling Old entity pool to All entities removes include_entities filter from ha-selector', afterAll === true, afterAll);
+
+  // Scan in Current function scope: finds Garage items + YAML warning, excludes outside automation
+  await fbq(page, '.repdlg [data-act="rep-scan"]').click();
+  await until(() => el(page, (b) => (b._rep && !b._rep.scanning && b._rep.plan) || null), 8000);
+  const fnPlan = await el(page, (b) => ({
+    items: b._rep.plan.items.map((x) => x.id),
+    manual: b._rep.plan.manual.map((x) => x.id),
+    layouts: b._rep.plan.layouts.length,
+    checks: b._rep.plan.checks.length,
+    labels: b._rep.plan.labels.length,
+    applyDisabled: b._$.modal.querySelector('[data-act="rep-apply"]').disabled,
+  }));
+  check('0.20.0 Current function scope finds UI automations + template helper + layout + check + label, flags YAML, excludes outside automation, and disables Apply in Organise-only mode',
+    fnPlan.items.includes('binary_sensor.garage_status_helper') && fnPlan.items.some((id) => id.startsWith('automation.'))
+    && !fnPlan.items.includes('automation.outside_garage_watch') && fnPlan.manual.includes('automation.garage_yaml_watch')
+    && fnPlan.layouts === 1 && fnPlan.checks === 1 && fnPlan.labels === 1 && fnPlan.applyDisabled === true, fnPlan);
+
+  // Switch to Whole home scope: outside automation is now included
+  await fbq(page, '.repdlg [data-act="rep-scope"][data-v="home"]').click();
+  await fbq(page, '.repdlg [data-act="rep-scan"]').click();
+  await until(() => el(page, (b) => (b._rep && !b._rep.scanning && b._rep.plan) || null), 8000);
+  const homeIds = await el(page, (b) => b._rep.plan.items.map((x) => x.id));
+  check('0.20.0 Whole home scope includes automations outside the current function', homeIds.includes('automation.outside_garage_watch'), homeIds);
+
+  // Switch back to Current function and enable Full manager mode, then Apply
+  await fbq(page, '.modal [data-act="modal-cancel"]').click();
+  await setMode(page, 'full');
+  await el(page, (b) => b._repOpen({ from: 'cover.garage_door', scope: 'fn' }));
+  await fbq(page, '.modal .repdlg').waitFor({ timeout: 5000 });
+  await el(page, (b) => { b._repPick('rep_to_ent', 'cover.garage_door_new'); });
+  await fbq(page, '.repdlg [data-act="rep-scan"]').click();
+  await until(() => el(page, (b) => (b._rep && !b._rep.scanning && b._rep.plan) || null), 8000);
+  const firstAutoId = await el(page, (b) => b._rep.plan.items.find((x) => x.kind === 'automation').cfgId);
+  await fbq(page, '.repdlg [data-act="rep-apply"]').click();
+  await until(() => el(page, (b) => b._$.modal.hidden || null), 10000);
+
+  const afterApply = await el(page, (b, l) => ({
+    nodeMoved: !!(b._layout(l).nodes['cover.garage_door_new'] && !b._layout(l).nodes['cover.garage_door']),
+    checkMoved: (b._checksOf(l)[0] && b._checksOf(l)[0].steps[0].id) === 'cover.garage_door_new',
+    newHasLabel: ((b._entMap.get('cover.garage_door_new') || {}).labels || []).includes(l),
+  }), garage);
+  const autoHasNew = JSON.stringify(fake.autos[firstAutoId]).includes('cover.garage_door_new') && !JSON.stringify(fake.autos[firstAutoId]).includes('"cover.garage_door"');
+  const outsideUntouched = JSON.stringify(fake.autos.other_auto).includes('cover.garage_door') && !JSON.stringify(fake.autos.other_auto).includes('cover.garage_door_new');
+  const tplHasNew = fake.helperEntries.find((e) => e.entry_id === tplEntryId).options.state.includes('cover.garage_door_new');
+  check('0.20.0 Apply rewrites UI automation, UI template helper, layout, saved check, and function label without touching outside scope',
+    afterApply.nodeMoved && afterApply.checkMoved && afterApply.newHasLabel && autoHasNew && outsideUntouched && tplHasNew,
+    { afterApply, autoHasNew, outsideUntouched, tplHasNew });
+
+  // Undo reverses every single change atomically
+  await el(page, (b) => b._undo());
+  await until(() => JSON.stringify(fake.autos[firstAutoId]).includes('"cover.garage_door"') || null, 10000);
+  const afterUndo = await el(page, (b, l) => ({
+    nodeRestored: !!(b._layout(l).nodes['cover.garage_door'] && !b._layout(l).nodes['cover.garage_door_new']),
+    checkRestored: (b._checksOf(l)[0] && b._checksOf(l)[0].steps[0].id) === 'cover.garage_door',
+    newUnlabelled: !((b._entMap.get('cover.garage_door_new') || {}).labels || []).includes(l),
+  }), garage);
+  const tplRestored = fake.helperEntries.find((e) => e.entry_id === tplEntryId).options.state.includes('cover.garage_door');
+  check('0.20.0 Undo reverses automation, template helper, layout, saved check, and label changes',
+    afterUndo.nodeRestored && afterUndo.checkRestored && afterUndo.newUnlabelled && tplRestored, { afterUndo, tplRestored });
+
+  check('0.20.0 Replace entity: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+test('0.20.0 Replace device & broken-entity suggestions: Problems drawer, Impact drawer, Device auto-mapping, and mobile layout', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await setMode(page, 'full');
+  const garage = await openFn(page, /garage/i);
+
+  // 1. Create a broken (missing) entity reference inside a Garage automation so Problems drawer flags e_missing with Replace…
+  const autoKey = await el(page, (b) => [...b._model.nodes.keys()].find((k) => k.startsWith('automation.')));
+  const cfgId = fake.states.get(autoKey).attributes.id;
+  fake.autos[cfgId].triggers.push({ trigger: 'state', entity_id: 'sensor.dead_old_sensor', to: 'on' });
+  delete fake.autoByEntity[autoKey];
+  await el(page, async (b, l) => { b._store.changed('cfg:'); await b._open(l, true); }, garage);
+
+  await fbq(page, '.pchip').waitFor({ timeout: 8000 });
+  await fbq(page, '.pchip').click();
+  await fbq(page, '.drawer [data-act="prob-replace"][data-ref="sensor.dead_old_sensor"]').waitFor({ timeout: 8000 });
+  await fbq(page, '.drawer [data-act="prob-replace"][data-ref="sensor.dead_old_sensor"]').click();
+  await fbq(page, '.modal .repdlg').waitFor({ timeout: 5000 });
+  const fromMissing = await el(page, (b) => ({ fromEnt: b._rep.fromEnt, manualFrom: b._rep.manualFrom, mode: b._rep.mode }));
+  check('0.20.0 Problems drawer shows Replace… on missing entity and pre-fills manual-ID mode with that missing ID',
+    fromMissing.mode === 'entity' && fromMissing.fromEnt === 'sensor.dead_old_sensor' && fromMissing.manualFrom === true, fromMissing);
+  await fbq(page, '.modal [data-act="modal-cancel"]').click();
+
+  // 2. Impact drawer exposes Replace… chip pre-filled with the inspected entity
+  await el(page, (b) => b._openImpact('cover.garage_door'));
+  await fbq(page, '.drawer [data-act="imp-replace"][data-ref="cover.garage_door"]').waitFor({ timeout: 8000 });
+  await fbq(page, '.drawer [data-act="imp-replace"][data-ref="cover.garage_door"]').click();
+  await fbq(page, '.modal .repdlg').waitFor({ timeout: 5000 });
+  check('0.20.0 Impact drawer Replace… pre-fills the inspected entity', (await el(page, (b) => b._rep && b._rep.fromEnt)) === 'cover.garage_door');
+  await fbq(page, '.modal [data-act="modal-cancel"]').click();
+
+  // 3. Device mode: two devices with matching entities + automation referencing device_id & entity_id
+  fake.devices.push(
+    { id: 'dev_plug_old', name: 'Old Smart Plug', name_by_user: null, labels: [garage], area_id: null, disabled_by: null },
+    { id: 'dev_plug_new', name: 'New Smart Plug', name_by_user: null, labels: [], area_id: null, disabled_by: null },
+  );
+  const addEnt = (entity_id, device_id, name, device_class) => {
+    fake.entities.set(entity_id, {
+      entity_id, unique_id: entity_id, platform: 'demo', name: null, original_name: name, device_class,
+      labels: device_id === 'dev_plug_old' ? [garage] : [], categories: {}, area_id: null, device_id, disabled_by: null, hidden_by: null,
+      entity_category: null, icon: null, id: 'id_' + entity_id, has_entity_name: false, options: {}, config_entry_id: null, translation_key: null,
+      created_at: Date.now() / 1000, modified_at: Date.now() / 1000,
+    });
+  };
+  addEnt('switch.old_plug', 'dev_plug_old', 'Old Plug', 'outlet');
+  addEnt('sensor.old_plug_power', 'dev_plug_old', 'Old Plug Power', 'power');
+  addEnt('switch.new_plug', 'dev_plug_new', 'New Plug', 'outlet');
+  addEnt('sensor.new_plug_power', 'dev_plug_new', 'New Plug Power', 'power');
+  await fake.setState('switch.old_plug', 'off', { friendly_name: 'Old Plug' });
+  await fake.setState('sensor.old_plug_power', '12', { friendly_name: 'Old Plug Power', device_class: 'power' });
+  await fake.setState('switch.new_plug', 'off', { friendly_name: 'New Plug' });
+  await fake.setState('sensor.new_plug_power', '0', { friendly_name: 'New Plug Power', device_class: 'power' });
+
+  fake.autos[cfgId].actions.push({ action: 'switch.turn_on', target: { device_id: 'dev_plug_old', entity_id: 'switch.old_plug' } });
+  await el(page, async (b, l) => { b._store.changed('reg'); b._store.changed('cfg:'); await b._loadRegistries(); await b._open(l, true); }, garage);
+
+  await el(page, (b) => b._repOpen({ mode: 'device', from: 'dev_plug_old' }));
+  await fbq(page, '.modal .repdlg').waitFor({ timeout: 5000 });
+  const devMount = await el(page, (b) => {
+    if (!customElements.get('ha-selector')) customElements.define('ha-selector', class extends HTMLElement {});
+    b._repDraw();
+    const s = b._$.modal.querySelector('.repdlg .repesel[data-rep-sel="rep_to_dev"] ha-selector');
+    if (s) s.dispatchEvent(new CustomEvent('value-changed', { detail: { value: 'dev_plug_new' }, bubbles: true, composed: true }));
+    else b._repPick('rep_to_dev', 'dev_plug_new');
+    return { isDevSel: !!(s && s.selector && 'device' in s.selector), rows: b._rep.devRows.map((x) => [x.oldId, x.newId]) };
+  });
+  check('0.20.0 Device mode mounts ha-selector ({ device: {} }) and auto-maps both switch and power sensor',
+    devMount.isDevSel && devMount.rows.some(([o, n]) => o === 'switch.old_plug' && n === 'switch.new_plug')
+    && devMount.rows.some(([o, n]) => o === 'sensor.old_plug_power' && n === 'sensor.new_plug_power'), devMount);
+
+  await fbq(page, '.repdlg [data-act="rep-scan"]').click();
+  await until(() => el(page, (b) => (b._rep && !b._rep.scanning && b._rep.plan) || null), 8000);
+  await fbq(page, '.repdlg [data-act="rep-apply"]').click();
+  await until(() => el(page, (b) => b._$.modal.hidden || null), 10000);
+  const autoAfterDev = JSON.stringify(fake.autos[cfgId]);
+  check('0.20.0 Device replace swaps both device_id and mapped entity_id in automation config',
+    autoAfterDev.includes('dev_plug_new') && !autoAfterDev.includes('dev_plug_old') && autoAfterDev.includes('switch.new_plug'), autoAfterDev);
+
+  // 4. Phone viewport (412x860): Replace dialog stacks cleanly with no horizontal overflow
+  await page.setViewportSize({ width: 412, height: 860 });
+  await el(page, (b) => b._repOpen({ mode: 'device', from: 'dev_plug_new' }));
+  await fbq(page, '.modal .repdlg').waitFor({ timeout: 5000 });
+  const mob = await el(page, (b) => {
+    const dlg = b._$.modal.querySelector('.repdlg');
+    return { overflow: dlg.scrollWidth - dlg.clientWidth, w: Math.round(dlg.getBoundingClientRect().width) };
+  });
+  check('0.20.0 phone viewport: Replace dialog fits cleanly with no horizontal overflow', mob.overflow <= 2 && mob.w <= 412, mob);
+  await el(page, (b) => b._closeModal());
+  // 5. _renderRaw drops its subscription only once when an error event arrives before subscribeMessage resolves
+  const unsubOnce = await el(page, async (b) => {
+    let unsubs = 0;
+    const orig = b._haConn.subscribeMessage;
+    b._haConn.subscribeMessage = (cb) => new Promise((resolve) => {
+      Promise.resolve().then(() => {
+        cb({ error: 'TemplateSyntaxError', level: 'ERROR' });
+        setTimeout(() => resolve(() => { unsubs++; }), 10);
+      });
+    });
+    try {
+      await b._renderRaw('{{ bad', {}).catch(() => null);
+      await new Promise((r) => setTimeout(r, 40));
+      return unsubs;
+    } finally {
+      b._haConn.subscribeMessage = orig;
+    }
+  });
+  check('0.20.0 _renderRaw unsubscribes at most once when error event precedes subscribe result', unsubOnce === 1, unsubOnce);
+  check('0.20.0 Replace device & suggestions: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});

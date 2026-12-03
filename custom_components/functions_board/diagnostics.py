@@ -37,9 +37,13 @@ from homeassistant.loader import async_get_integration
 from .const import DOMAIN
 
 # values under these keys are someone's words: anonymised, only their length is kept
-# a recipe's spec (0.16.1): the keys whose strings are a choice the recipe offers, an entity or a state, not words
-RECIPE_KEEP = frozenset({"kind", "scope", "domain", "area", "format", "mode", "device_class", "state_class", "output", "op", "event", "dir",
-                         "source", "transform", "preset", "join", "unit", "attr", "states", "state", "value", "targetState", "conditionState"})
+# a recipe's spec (0.16.1): the keys whose strings are a choice the recipe offers, not words
+RECIPE_KEEP = frozenset({
+    "kind", "scope", "domain", "domains", "format", "mode", "device_class", "dc", "dcs", "state_class",
+    "output", "out", "outKind", "op", "mathOp", "event", "dir", "source", "by", "combine", "missing",
+    "pick", "sortBy", "keep", "reset", "trigger", "transform", "preset", "join", "unit", "attr", "aAttr", "bAttr",
+})
+RECIPE_STATE_KEYS = frozenset({"states", "state", "value", "targetState", "conditionState"})
 ENTITY_RE = re.compile(r"^[a-z_]+\.[a-z0-9_]+$")
 # an icon names a picture, not anything in a home (mdi:garage-lock must not become mdi:name_3-lock)
 ICON_RE = re.compile(r"^[a-z]+:[a-z0-9-]+$")
@@ -47,11 +51,11 @@ TIMEISH_RE = re.compile(r"^(\d{1,2}:\d{2}(:\d{2})?|\d{4}-\d{2}-\d{2}|-?\d+(\.\d+
 FREE_TEXT_KEYS = frozenset({"message", "title", "text", "desc", "description", "note", "notes", "body", "content", "comment", "subtitle", "caption", "tts", "speech", "payload", "say", "tag"})
 # keys whose values may hold a location, credential or network address, even when stored as a number (0.18.3)
 REDACTED_KEYS = frozenset({
-    "latitude", "longitude", "lat", "lon", "lng", "elevation", "altitude", "gps_accuracy",
-    "code", "pin", "passcode", "password", "passwd", "secret", "token", "api_key", "apikey",
-    "access_token", "refresh_token", "webhook_id", "ssid", "bssid", "mac", "mac_address",
-    "ip_address", "local_ip", "external_ip", "public_ip", "postal_code", "postcode", "zip",
-    "address", "street", "phone", "phone_number", "email",
+    "latitude", "longitude", "lat", "lon", "lng", "elevation", "altitude", "gps_accuracy", "gps", "coordinates",
+    "code", "pin", "passcode", "password", "passwd", "secret", "client_secret", "private_key", "token", "bearer",
+    "authorization", "api_key", "apikey", "access_token", "refresh_token", "webhook_id", "chat_id",
+    "ssid", "bssid", "mac", "mac_address", "ip_address", "local_ip", "external_ip", "public_ip",
+    "postal_code", "postcode", "zip", "address", "street", "phone", "phone_number", "email",
 })
 # values under these keys name something: a stand-in, the same one wherever that name appears
 # "svc": a phone's mobile app action, kept by the notification builder (0.11.3: named after the phone)
@@ -82,19 +86,30 @@ TOPIC_WORDS = frozenset(
 KNOWN_EVENTS = frozenset({"timer.started", "timer.finished", "timer.cancelled", "timer.paused", "timer.restarted", "timer.changed"})
 
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")
-URL = re.compile(r"\b(?:https?|wss?|ftp|rtsp|mqtts?)://[^\s'\"<>]+", re.IGNORECASE)
+URL = re.compile(r"\b(?:https?|wss?|ftp|rtsps?|mqtts?)://[^\s'\"<>]+", re.IGNORECASE)
 IPV4 = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
-IPV6 = re.compile(r"\b(?:[0-9a-f]{1,4}:){3,7}[0-9a-f]{1,4}\b", re.IGNORECASE)
+IPV6 = re.compile(
+    r"(?<![\w:])(?:"
+    r"(?:[0-9a-f]{1,4}:){7}[0-9a-f]{1,4}"
+    r"|(?:(?:[0-9a-f]{1,4}:){1,5}|:):(?:[0-9a-f]{1,4}:){0,4}(?:\d{1,3}\.){3}\d{1,3}"
+    r"|(?:[0-9a-f]{1,4}:){1,6}:[0-9a-f]{1,4}(?::[0-9a-f]{1,4}){0,5}"
+    r"|::(?:[0-9a-f]{1,4}:){0,6}[0-9a-f]{1,4}"
+    r"|(?:[0-9a-f]{1,4}:){1,7}:"
+    r")(?:%[0-9a-z_]+)?(?![\w:])",
+    re.IGNORECASE,
+)
 MAC = re.compile(r"\b(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}\b", re.IGNORECASE)
 # +44 20 7946 0958, (616) 555-0123, 616-555-0123; not dates (2026-11-18) or times
 PHONE = re.compile(r"(?<![\w.:+-])(?:\+\d[\d .-]{7,}\d|\(?\d{3}\)?[ .-]\d{3}[ .-]\d{4})(?![\w.:-])")
 # long runs of letters and digits look like keys, tokens or hardware IDs
 SECRET = re.compile(r"\b(?=[A-Za-z0-9_\-]*\d)(?=[A-Za-z0-9_\-]*[A-Za-z])[A-Za-z0-9_\-]{24,}\b")
+STATES_DOT = re.compile(r"\bstates\.([a-z_][a-z0-9_]*)\.([a-z0-9_]+)\b")
+STATES_BRACKET = re.compile(r"\bstates\.([a-z_][a-z0-9_]*)\[(['\"])([a-z0-9_]+)\2\]")
 TOKEN = re.compile(r"\b([a-z_]+)\.([a-z0-9_]+)\b")
 # the board's names for an area, floor, label or device ("area:garden_shed"), and the config keys that hold their
 # IDs: replaced even when Home Assistant no longer knows them (a problem is often about one that's gone)
 REF = re.compile(r"\b(area|floor|label|device):([A-Za-z0-9_\-]+)")
-ID_KEYS = {"area_id": "area", "floor_id": "floor", "label_id": "label", "device_id": "device"}
+ID_KEYS = {"area_id": "area", "floor_id": "floor", "label_id": "label", "device_id": "device", "tag_id": "tag"}
 # words the board's and Home Assistant's own structures use: never taken for someone's name, even if something is called that
 STRUCTURE = frozenset(
     "mode state states trigger triggers condition conditions action actions sequence single restart queued parallel on off "
@@ -119,6 +134,7 @@ class Anonymiser:
     def __init__(self, hass: HomeAssistant, users: list[Any] | None = None, labels: set[str] | None = None) -> None:
         """Learn the names and IDs this Home Assistant has, so they can be found wherever they appear."""
         self._map: dict[str, str] = {}
+        self._out: set[str] = set()
         self._count: dict[str, int] = {}
         self._known_ci: dict[str, tuple[str, str]] = {}  # lowercase text → (canonical text, kind of stand-in)
         self._known_re: re.Pattern[str] | None = None
@@ -200,8 +216,8 @@ class Anonymiser:
             self._known_ci[text.lower()] = (text, "label")
 
     def _learn_name(self, text: str | None) -> None:
-        if text and isinstance(text, str) and len(text.strip()) >= 3 and text.strip().lower() not in STRUCTURE:
-            self._known_ci.setdefault(text.lower(), (text, "name"))
+        if text and isinstance(text, str) and len(t := text.strip()) >= 3 and t.lower() not in STRUCTURE:
+            self._known_ci.setdefault(t.lower(), (t, "name"))
 
     def _stand_in(self, text: str, kind: str) -> str:
         if (found := self._map.get(text)) is not None:
@@ -213,10 +229,13 @@ class Anonymiser:
     def entity(self, domain: str, obj: str) -> str:
         """An entity ID's stand-in: its domain kept, the rest numbered."""
         key = f"{domain}.{obj}"
+        if key in self._out:
+            return key
         if (found := self._map.get(key)) is not None:
             return found
         n = self._count["e." + domain] = self._count.get("e." + domain, 0) + 1
         self._map[key] = found = f"{domain}.e{n}"
+        self._out.add(found)
         return found
 
     def text(self, s: str) -> str:
@@ -228,6 +247,16 @@ class Anonymiser:
         s = IPV6.sub("[ip]", s)
         s = IPV4.sub("[ip]", s)
         s = PHONE.sub("[phone]", s)
+
+        s = STATES_DOT.sub(
+            lambda m: f"states.{self.entity(m.group(1), m.group(2))}" if m.group(1) in self._domains else m.group(0),
+            s,
+        )
+        s = STATES_BRACKET.sub(
+            lambda m: f"states.{m.group(1)}[{m.group(2)}{self.entity(m.group(1), m.group(3)).split('.', 1)[1]}{m.group(2)}]"
+            if m.group(1) in self._domains else m.group(0),
+            s,
+        )
 
         def token(m: re.Match[str]) -> str:
             dom, obj = m.group(1), m.group(2)
@@ -258,35 +287,51 @@ class Anonymiser:
         """A dict key: a board key for an MQTT topic (mqtt:…) is a topic; anything else is text."""
         return "mqtt:" + self.topic(k[5:]) if k.startswith("mqtt:") else self.text(k)
 
-    def recipe(self, v: Any, key: str | None = None) -> Any:
+    def recipe(self, v: Any, key: str | None = None, depth: int = 0) -> Any:
         """A recipe's spec (Template Studio's and the automation recipes', 0.16.1): what someone wrote is under keys of
         the recipe's own (a label, a fallback, a map's `to`) that mean other things elsewhere, so here every string is
         their words, but an entity, a choice the recipe offers, a state, a clock time, a date or a number."""
+        if depth > 64:
+            return None
+        if key and key.lower() in REDACTED_KEYS:
+            return v if v is None or isinstance(v, bool) else "[redacted]"
+        if key in ("then", "cleared"):
+            return self.value(v, key, depth + 1)
         if isinstance(v, dict):
-            return {k: self.recipe(x, k if isinstance(k, str) else None) for k, x in v.items()}
+            return {self.key(k) if isinstance(k, str) else k: self.recipe(x, k if isinstance(k, str) else None, depth + 1) for k, x in v.items()}
         if isinstance(v, list):
-            return [self.recipe(x, key) for x in v]
+            return [self.recipe(x, key, depth + 1) for x in v]
         if isinstance(v, str) and v:
-            if ENTITY_RE.match(v) or key in RECIPE_KEEP or TIMEISH_RE.match(v):
+            if key == "topic" or v.startswith("mqtt:"):
+                return self.key(v) if v.startswith("mqtt:") else self.topic(v)
+            if key in ID_KEYS:
+                return self._stand_in(v, ID_KEYS[key])
+            if key in RECIPE_STATE_KEYS:
+                return self.text(v) if v in self._words or v.lower() in STRUCTURE else f"[text, {len(v)} characters]"
+            if (ENTITY_RE.match(v) and v.split(".", 1)[0] in self._domains) or REF.fullmatch(v) or key in RECIPE_KEEP or TIMEISH_RE.match(v):
                 return self.text(v)
             return f"[text, {len(v)} characters]"
         return v
 
-    def value(self, v: Any, key: str | None = None) -> Any:
+    def value(self, v: Any, key: str | None = None, depth: int = 0) -> Any:
         """A value with everything personal in it replaced; its shape stays."""
+        if depth > 64:
+            return None
         if isinstance(v, dict) and key == "builders":
             return {self.key(k) if isinstance(k, str) else k: (
-                {"kind": b.get("kind"), "spec": self.recipe(b.get("spec"))} if isinstance(b, dict) and b.get("kind") != "notify" else self.value(b, None)
+                {"kind": self.text(bk) if isinstance(bk := b.get("kind"), str) else bk, "spec": self.recipe(b.get("spec"), None, depth + 2)}
+                if isinstance(b, dict) and b.get("kind") != "notify"
+                else self.value(b, None, depth + 1)
             ) for k, b in v.items()}
         if isinstance(v, dict):
             if key in ("layouts", "revs", "versions", "checks"):
-                return {self._stand_in(k, "label") if isinstance(k, str) and k else k: self.value(x, None) for k, x in v.items()}
-            return {self.key(k) if isinstance(k, str) else k: self.value(x, k if isinstance(k, str) else None) for k, x in v.items()}
+                return {self._stand_in(k, "label") if isinstance(k, str) and k else k: self.value(x, None, depth + 1) for k, x in v.items()}
+            return {self.key(k) if isinstance(k, str) else k: self.value(x, k if isinstance(k, str) else None, depth + 1) for k, x in v.items()}
         if isinstance(v, list):
             if key in ("functions", "labels"):
-                return [self._stand_in(x, "label") if isinstance(x, str) and x else self.value(x, key) for x in v]
+                return [self._stand_in(x, "label") if isinstance(x, str) and x else self.value(x, key, depth + 1) for x in v]
             child_key = None if key in ("layouts", "revs", "versions", "checks") else key
-            return [self.value(x, child_key) for x in v]
+            return [self.value(x, child_key, depth + 1) for x in v]
         if key and key.lower() in REDACTED_KEYS and not isinstance(v, (dict, list)):
             if v is None or isinstance(v, bool):
                 return v
@@ -364,9 +409,11 @@ async def async_build(
         )
     if anonymise:
         about = out.pop("about")
-        data = board.data
+        data = board.data if isinstance(board.data, dict) else {}
+        raw_fns = data.get("functions")
+        raw_lays = data.get("layouts")
         # (whatever the store holds: functions_board/set takes any data, so only strings are labels)
-        found: list[Any] = [*(data.get("layouts") or {}), *(data.get("functions") or []), *board.revs, *(versions.by_label if versions else ()), *(checks.by_label if checks else ()), label]
+        found: list[Any] = [*(raw_lays if isinstance(raw_lays, dict) else ()), *(raw_fns if isinstance(raw_fns, list) else ()), *board.revs, *(versions.by_label if versions else ()), *(checks.by_label if checks else ()), label]
         labels = {x for x in found if isinstance(x, str) and x}
         anonymiser = Anonymiser(hass, await hass.auth.async_get_users(), labels)
         out = await hass.async_add_executor_job(anonymiser.anonymise, out)

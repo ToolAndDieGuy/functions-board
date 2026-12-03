@@ -1058,3 +1058,64 @@ test('0.19.0 Template Studio: select, button, light brightness and cover positio
     await ctx.close();
   }
 });
+
+test('0.20.0 Replace entity / device: native ha-selector mounts, rewrites a real automation in Home Assistant, and Undo puts it back', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  await setMode(page, 'full');
+  const garage = await openFn(page, /garage/i);
+  const madeBool = await ws(page, { type: 'input_boolean/create', name: 'Replace Target Flag' });
+  const newEnt = 'input_boolean.' + madeBool.id;
+  await until(() => page.evaluate((k) => !!document.querySelector('home-assistant').hass.states[k], newEnt), 6000);
+  try {
+    // Pick a UI automation in Garage and note an entity it references (input_boolean.auto_close)
+    const auto = await el(page, (b) => [...b._model.nodes.keys()].find((k) => k.startsWith('automation.')));
+    const before = (await ws(page, { type: 'automation/config', entity_id: auto })).config;
+    const oldEnt = 'cover.garage_door';
+
+    await el(page, (b, o) => b._repOpen({ from: o, scope: 'fn' }), oldEnt);
+    const mountedEnt = await until(() => el(page, (b) => {
+      const s = b._$.modal.querySelector('.repdlg .repesel[data-rep-sel="rep_to_ent"] ha-selector');
+      return s && s.selector && 'entity' in s.selector ? true : null;
+    }), 10000);
+    check('0.20.0 Replace dialog mounts Home Assistant\'s native ha-selector entity picker', mountedEnt === true, mountedEnt);
+
+    // Switch briefly to Device mode to verify ha-selector device picker also mounts
+    await fbq(page, '.repdlg [data-act="rep-mode"][data-v="device"]').click();
+    const mountedDev = await until(() => el(page, (b) => {
+      const s = b._$.modal.querySelector('.repdlg .repesel[data-rep-sel="rep_from_dev"] ha-selector');
+      return s && s.selector && 'device' in s.selector ? true : null;
+    }), 10000);
+    check('0.20.0 Device mode mounts Home Assistant\'s native ha-selector device picker', mountedDev === true, mountedDev);
+
+    // Back to Entity mode, pick target via ha-selector value-changed, scan, apply, and verify live HA config + Undo
+    await fbq(page, '.repdlg [data-act="rep-mode"][data-v="entity"]').click();
+    await el(page, (b, [o, n]) => {
+      const s1 = b._$.modal.querySelector('.repdlg .repesel[data-rep-sel="rep_from_ent"] ha-selector');
+      const s2 = b._$.modal.querySelector('.repdlg .repesel[data-rep-sel="rep_to_ent"] ha-selector');
+      if (s1) s1.dispatchEvent(new CustomEvent('value-changed', { detail: { value: o }, bubbles: true, composed: true }));
+      if (s2) s2.dispatchEvent(new CustomEvent('value-changed', { detail: { value: n }, bubbles: true, composed: true }));
+    }, [oldEnt, newEnt]);
+    await fbq(page, '.repdlg [data-act="rep-scan"]').click();
+    await until(() => el(page, (b) => (b._rep && !b._rep.scanning && b._rep.plan) || null), 15000);
+    const hitAuto = await el(page, (b, a) => b._rep.plan.items.some((x) => x.id === a), auto);
+    check('0.20.0 Dry-run scan finds the live automation referencing cover.garage_door', hitAuto === true, hitAuto);
+
+    await fbq(page, '.repdlg [data-act="rep-apply"]').click();
+    await until(() => el(page, (b) => b._$.modal.hidden || null), 15000);
+    const updated = await until(async () => {
+      const c = (await ws(page, { type: 'automation/config', entity_id: auto })).config;
+      return JSON.stringify(c).includes(newEnt) ? c : null;
+    }, 15000);
+    check('0.20.0 Apply rewrites the live automation in Home Assistant with the replacement entity ID', !!updated && !JSON.stringify(updated).includes(`"${oldEnt}"`), updated);
+
+    await el(page, (b) => b._undo());
+    const restored = await until(async () => {
+      const c = (await ws(page, { type: 'automation/config', entity_id: auto })).config;
+      return JSON.stringify(c) === JSON.stringify(before) ? c : null;
+    }, 15000);
+    check('0.20.0 Undo restores the live automation in Home Assistant to its exact prior config', !!restored, restored);
+  } finally {
+    await ws(page, { type: 'input_boolean/delete', input_boolean_id: madeBool.id }).catch(() => {});
+    await ctx.close();
+  }
+});

@@ -152,10 +152,18 @@ export class Link {
     const e = this._last.get(key) || { n: 0, p: null, open: 0 };
     e.n = n; e.p = p; e.open++;
     this._last.set(key, e);
-    const newer = () => (e.n !== n ? e.p : null);
-    const out = p.then(
-      async (v) => { const l = newer(); if (l) { try { return await l; } catch (x) { return v; } } return v; },
-      async (x) => { const l = newer(); if (l) return l; throw x; });
+    const follow = async (ok, val) => {
+      let cur = n, res = val, isOk = ok;
+      while (e.n !== cur) {
+        const nextN = e.n, nextP = e.p;
+        cur = nextN;
+        try { res = await nextP; isOk = true; }
+        catch (err) { if (!isOk) { res = err; } }
+      }
+      if (isOk) return res;
+      throw res;
+    };
+    const out = p.then((v) => follow(true, v), (x) => follow(false, x));
     // the entry is kept while any call for the question is open (an older one may still need the newest answer)
     out.then(() => {}, () => {}).then(() => { if (--e.open === 0 && this._last.get(key) === e) this._last.delete(key); });
     return out;
@@ -360,6 +368,7 @@ export const PARTS = {
   versions: { owns: ['_verPending', '_verUrlDone', '_verSnaps', '_verDelPlan', '_verCmp'], table: 'versions' },
   nodered: { owns: ['_nrCache', '_nrWait'] },
   diagnostics: { owns: [] },
+  replace: { owns: ['_rep'], table: 'replace' },
 };
 
 // the board's action tables (one per view) as one map from a data-act name to its handler; a name in two tables

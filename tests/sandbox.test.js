@@ -13,13 +13,16 @@ const MIN = 60000;
 
 // a few template forms, read from the sandbox (the real renderer is tested end to end)
 function stubTpl(sb) {
-  return async (t) => {
+  return async (t, v, eng, opt) => {
+    const getS = (id) => (opt && opt.override && opt.override[id]) || sb.get(id);
     let m = /^\{\{\s*is_state\('([^']+)',\s*'([^']+)'\)\s*\}\}$/.exec(t);
-    if (m) return { ok: true, value: (sb.get(m[1]) || {}).state === m[2], partly: [] };
+    if (m) return { ok: true, value: (getS(m[1]) || {}).state === m[2], partly: [] };
     m = /^\{\{\s*states\('([^']+)'\)\s*\|\s*float\s*>\s*([\d.]+)\s*\}\}$/.exec(t);
-    if (m) return { ok: true, value: parseFloat((sb.get(m[1]) || {}).state) > +m[2], partly: [] };
+    if (m) return { ok: true, value: parseFloat((getS(m[1]) || {}).state) > +m[2], partly: [] };
     m = /^\{\{\s*states\('([^']+)'\)\s*\}\}$/.exec(t);
-    if (m) return { ok: true, value: (sb.get(m[1]) || {}).state, partly: [] };
+    if (m) return { ok: true, value: (getS(m[1]) || {}).state, partly: [] };
+    m = /^\{\{\s*state\.state\s*\|\s*float\s*\*\s*([\d.]+)\s*\}\}$/.exec(t);
+    if (m && v && v.state) return { ok: true, value: parseFloat(v.state.state) * +m[1], partly: [] };
     m = /^\{\{\s*(\d+)\s*\}\}$/.exec(t);
     if (m) return { ok: true, value: +m[1], partly: [] };
     m = /^\{\{\s*trigger\.to_state\.state\s*\}\}$/.exec(t);
@@ -31,7 +34,7 @@ function make(states, items, opt = {}) {
   const asks = [];
   sb = new Sandbox(Object.assign({
     states, items: Object.entries(items).map(([id, cfg]) => ({ id, cfg })), now: opt.now || at('20:00'), tz: TZ,
-    tpl: (t, v) => stubTpl(sb)(t, v), ask: async (q) => { asks.push(q.text); return opt.answer !== undefined ? opt.answer : true; },
+    tpl: (t, v, eng, o) => stubTpl(sb)(t, v, eng, o), ask: async (q) => { asks.push(q.text); return opt.answer !== undefined ? opt.answer : true; },
     name: (id) => id, condText: (c) => (typeof c === 'string' ? c : c.condition || 'condition'),
   }, opt.o || {}));
   sb.asks = asks;
@@ -1227,6 +1230,109 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     await sb.start();
     await sb.userEvent('go');
     check('0.16.1 a run an outside event started changes something: what that starts runs at once, and the first run then goes on (z off last)', st(sb, 'input_boolean.z') === 'off', sb.log.filter((e) => e.kind === 'state').map((e) => `${e.key} ${e.to}`));
+  }
+
+  // ---- 0.20.0 audit fixes: templated object durations, numeric_state value_template, parallel delays, wait_for_trigger for:/time, automation.turn_off
+  {
+    check('0.20.0 durMs returns null for templated duration object so delay renders it', durMs({ minutes: "{{ states('input_number.m') }}" }) === null && durMs({ minutes: 3 }) === 3 * MIN);
+    const sb = make({ 'input_boolean.go': S('off'), 'light.a': S('off') }, {
+      'automation.tpl_delay': {
+        triggers: [{ trigger: 'state', entity_id: 'input_boolean.go', to: 'on' }],
+        actions: [{ delay: { minutes: '{{ 3 }}' } }, { action: 'light.turn_on', target: { entity_id: 'light.a' } }],
+      },
+    });
+    await sb.start();
+    await sb.userSet('input_boolean.go', 'on');
+    await sb.advance(2 * MIN);
+    const mid = st(sb, 'light.a');
+    await sb.advance(1 * MIN);
+    check('0.20.0 templated object delay waits the rendered duration', mid === 'off' && st(sb, 'light.a') === 'on', { mid, after: st(sb, 'light.a') });
+  }
+  {
+    const sb = make({ 'sensor.power': S('4'), 'light.a': S('off') }, {
+      'automation.num_tpl': {
+        triggers: [{ trigger: 'numeric_state', entity_id: 'sensor.power', above: 10, value_template: '{{ state.state | float * 2 }}' }],
+        actions: [{ action: 'light.turn_on', target: { entity_id: 'light.a' } }],
+      },
+    });
+    await sb.start();
+    await sb.userSet('sensor.power', '6');
+    check('0.20.0 numeric_state trigger with value_template evaluates old vs new state accurately', st(sb, 'light.a') === 'on' && kinds(sb, 'trigger').length === 1);
+  }
+  {
+    const sb = make({ 'input_boolean.go': S('off'), 'light.a': S('off'), 'light.b': S('off'), 'light.c': S('off') }, {
+      'automation.par': {
+        triggers: [{ trigger: 'state', entity_id: 'input_boolean.go', to: 'on' }],
+        actions: [
+          { parallel: [
+            { sequence: [{ delay: '00:01:00' }, { action: 'light.turn_on', target: { entity_id: 'light.a' } }] },
+            { sequence: [{ delay: '00:02:00' }, { action: 'light.turn_on', target: { entity_id: 'light.b' } }] },
+          ] },
+          { action: 'light.turn_on', target: { entity_id: 'light.c' } },
+        ],
+      },
+    });
+    await sb.start();
+    await sb.userSet('input_boolean.go', 'on');
+    const busyWhile = sb.busy;
+    await sb.advance(1 * MIN);
+    const at1 = [st(sb, 'light.a'), st(sb, 'light.b'), st(sb, 'light.c')];
+    await sb.advance(1 * MIN);
+    check('0.20.0 parallel with multiple delay branches keeps busy === 0 and finishes parent after all branches',
+      busyWhile === 0 && sb.busy === 0 && at1.join(',') === 'on,off,off' && st(sb, 'light.b') === 'on' && st(sb, 'light.c') === 'on',
+      { busyWhile, busyAfter: sb.busy, at1, b: st(sb, 'light.b'), c: st(sb, 'light.c') });
+  }
+  {
+    const sb = make({ 'input_boolean.go': S('off'), 'binary_sensor.door': S('off'), 'light.a': S('off'), 'light.b': S('off') }, {
+      'automation.wait_for': {
+        triggers: [{ trigger: 'state', entity_id: 'input_boolean.go', to: 'on' }],
+        actions: [
+          { wait_for_trigger: [{ trigger: 'state', entity_id: 'binary_sensor.door', to: 'on', for: '00:02:00' }] },
+          { action: 'light.turn_on', target: { entity_id: 'light.a' } },
+          { wait_for_trigger: [{ trigger: 'time', at: '20:06:00' }] },
+          { action: 'light.turn_on', target: { entity_id: 'light.b' } },
+        ],
+      },
+    });
+    await sb.start();
+    await sb.userSet('input_boolean.go', 'on');
+    await sb.userSet('binary_sensor.door', 'on');
+    await sb.advance(1 * MIN);
+    const early = st(sb, 'light.a');
+    await sb.userSet('binary_sensor.door', 'off');
+    await sb.advance(2 * MIN);
+    const cancelled = st(sb, 'light.a');
+    await sb.userSet('binary_sensor.door', 'on');
+    await sb.advance(2 * MIN);
+    const gotFor = st(sb, 'light.a');
+    const beforeTime = st(sb, 'light.b');
+    await sb.advance(1 * MIN);
+    check('0.20.0 wait_for_trigger honors for: duration and time trigger',
+      early === 'off' && cancelled === 'off' && gotFor === 'on' && beforeTime === 'off' && st(sb, 'light.b') === 'on',
+      { early, cancelled, gotFor, beforeTime, b: st(sb, 'light.b') });
+  }
+  {
+    const sb = make({ 'automation.a': S('on'), 'binary_sensor.m': S('off'), 'input_boolean.go': S('off'), 'light.a': S('off'), 'light.b': S('off') }, {
+      'automation.a': {
+        triggers: [
+          { trigger: 'state', entity_id: 'binary_sensor.m', to: 'on', for: '00:05:00' },
+          { trigger: 'state', entity_id: 'input_boolean.go', to: 'on' },
+        ],
+        actions: [{ delay: '00:03:00' }, { action: 'light.turn_on', target: { entity_id: 'light.a' } }],
+      },
+      'automation.stopper': {
+        triggers: [{ trigger: 'event', event_type: 'stop_a' }],
+        actions: [{ action: 'automation.turn_off', target: { entity_id: 'automation.a' } }],
+      },
+    });
+    await sb.start();
+    await sb.userSet('binary_sensor.m', 'on');
+    await sb.userSet('input_boolean.go', 'on');
+    await sb.userEvent('stop_a');
+    await sb.advance(10 * MIN);
+    check('0.20.0 automation.turn_off cancels both active runs and pending for: trigger timers',
+      st(sb, 'automation.a') === 'off' && st(sb, 'light.a') === 'off' && sb.pend.size === 0 && kinds(sb, 'run').some((r) => r.key === 'automation.a' && r.outcome === 'cancelled'),
+      { state: st(sb, 'automation.a'), light: st(sb, 'light.a'), pend: sb.pend.size, runs: kinds(sb, 'run') });
   }
 
 })().catch((e) => check('the sandbox tests ran to the end', false, String(e && e.stack || e)));

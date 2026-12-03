@@ -289,4 +289,28 @@ const home = { 'cover.garage': S('open'), 'light.porch': S('off'), 'person.ann':
     check('0.16.2 a left-open alert 0.15 made is recognised (to reopen and fix), and the new one is the recipe\'s own',
       autoSameV015(old, 'auto_left_open', spec) && !autoSame(old, 'auto_left_open', spec) && autoSame(nu, 'auto_left_open', spec) && !autoSameV015(nu, 'auto_left_open', spec));
   }
+  {
+    // 0.20.0 mixed light.* + switch.* motion light preserves brightness_pct on lights while legacy mixed shape still reopens
+    const spec = cleanAutoRecipe('auto_motion_light', { sensors: ['binary_sensor.m1'], lights: ['light.hall', 'switch.fan'], brightness: 60, timeout: 5 });
+    const cfg = generateAutoRecipe('auto_motion_light', spec, { alias: 'Hall' });
+    const acts = cfg.actions.filter((a) => a && Array.isArray(a.then)).map((a) => a.then[0]);
+    const lightOn = acts.find((a) => a.target && a.target.entity_id === 'light.hall' && a.action.endsWith('turn_on'));
+    const switchOn = acts.find((a) => a.target && a.target.entity_id === 'switch.fan' && a.action.endsWith('turn_on'));
+    const lightOff = acts.find((a) => a.target && a.target.entity_id === 'light.hall' && a.action.endsWith('turn_off'));
+    const switchOff = acts.find((a) => a.target && a.target.entity_id === 'switch.fan' && a.action.endsWith('turn_off'));
+    const legacy = JSON.parse(JSON.stringify(cfg));
+    legacy.actions = legacy.actions.map((a) => {
+      if (!a || !Array.isArray(a.then) || !a.then[0]) return a;
+      if (a.then[0].action === 'light.turn_on') return Object.assign({}, a, { then: [{ action: 'homeassistant.turn_on', target: a.then[0].target }] });
+      if (a.then[0].action === 'light.turn_off') return Object.assign({}, a, { then: [{ action: 'homeassistant.turn_off', target: a.then[0].target }] });
+      return a;
+    });
+    check('0.20.0 mixed motion light preserves light.turn_on + brightness_pct on light.* and homeassistant.turn_on on switch.*, and legacy shape still reopens',
+      lightOn && lightOn.action === 'light.turn_on' && lightOn.data && lightOn.data.brightness_pct === 60
+      && switchOn && switchOn.action === 'homeassistant.turn_on' && !switchOn.data
+      && lightOff && lightOff.action === 'light.turn_off'
+      && switchOff && switchOff.action === 'homeassistant.turn_off'
+      && autoSame(cfg, 'auto_motion_light', spec) && autoSameV015(legacy, 'auto_motion_light', spec),
+      { lightOn, switchOn, lightOff, switchOff });
+  }
 })();

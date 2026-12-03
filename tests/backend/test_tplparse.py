@@ -84,8 +84,8 @@ async def test_tree_and_places_are_home_assistants(hass: HomeAssistant) -> None:
         walk(res["tree"])
         assert seen > 0, src
     # where each tag is, braces and dashes included
-    res = tplparse.parse(env, "a {{- x -}}\n b {%- if y %}c{% endif %}{# n #}")
-    assert [res["source"][a:b] for a, b, _ in res["tags"]] == ["{{- x -}}", "{%- if y %}", "{% endif %}", "{# n #}"]
+    res = tplparse.parse(env, "a {{- x -}}\n b {%- if y %}c{% endif %}{# n -#}   ")
+    assert [res["source"][a:b] for a, b, _ in res["tags"]] == ["{{- x -}}", "{%- if y %}", "{% endif %}", "{# n -#}"]
     assert [k for _, _, k in res["tags"]] == ["out", "stmt", "stmt", "note"]
     # plain text keeps its place too
     res = tplparse.parse(env, "ab {{ 1 }} cd")

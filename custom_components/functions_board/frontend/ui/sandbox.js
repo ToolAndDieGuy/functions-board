@@ -1,4 +1,4 @@
-import { ENTITY_RE, EXACT_RE, OUTCOME, P, SBX_OTHER, SBX_PRELUDE, SBX_PRESS, SBX_RAW, SVC_RE, Sandbox, T, WD, analyze, anchor, clock, condText, esc, fill, flowCrossings, flowPath, fmtDur, fmtDurLong, lessMotion, localAt, parseHMS, parseLoose, runCheck, sbxCompare, sbxCoverage, sbxDevFields, sbxDevPressable, sbxDoStep, sbxExplore, sbxHistory, sbxKnownPayloads, sbxNum, sbxPayloadFor, sbxPressHits, sbxPressKey, sbxPyEq, sbxRewrite, sbxTopic, sbxZwCoerce, shorten, toList, tzParts } from '../lib/index.js';
+import { ENTITY_RE, EXACT_RE, OUTCOME, P, SBX_OTHER, SBX_PRELUDE, SBX_PRESS, SBX_RAW, SVC_RE, Sandbox, T, WD, analyze, anchor, clock, condText, esc, fill, flowCrossings, flowPath, fmtDur, fmtDurLong, lessMotion, localAt, parseHMS, parseLoose, runCheck, sbxCompare, sbxCoverage, sbxDevFields, sbxDevPressable, sbxDoStep, sbxExplore, sbxHistory, sbxKnownPayloads, sbxNum, sbxPayloadFor, sbxPressHits, sbxPressKey, sbxPyEq, sbxRewrite, sbxTopic, sbxZwCoerce, shorten, toList, tzParts, unhtml } from '../lib/index.js';
 
 export const sandboxPart = {
     /* ======================================================================================================
@@ -55,7 +55,7 @@ export const sandboxPart = {
       if (extra && extra.cfg) { const i = ids.indexOf(extra.id); if (i < 0) { ids.push(extra.id); cfgs.push(extra.cfg); } else cfgs[i] = extra.cfg; }
       // whole home: the automations outside the function that its changes reach run too (a check that had some
       // replays them as well)
-      const outside = new Set(check ? (check.items || []).filter((k) => k.startsWith('automation.') && !ids.includes(k)) : []);
+      const outside = new Set(check ? (check.items || []).filter((k) => /^(automation|script)\./.test(k) && !ids.includes(k)) : []);
       if (this._data.ui.sbxWhole && !check) (await this._sbxReach(ids, cfgs)).forEach((k) => outside.add(k));
       const more = [...outside], moreCfgs = await Promise.all(more.map((k) => this._fetchConfig(k)));
       more.forEach((k, i) => { if (moreCfgs[i]) { ids.push(k); cfgs.push(moreCfgs[i]); } });
@@ -411,6 +411,7 @@ export const sandboxPart = {
       const add = (id) => { const s = eng.get(id); if (s) fb_s[id] = { state: String(s.state), attributes: s.attributes || {}, last_changed: s.last_changed, last_updated: s.last_updated }; };
       eng.changed.forEach((v, id) => add(id));
       for (const x of String(t).matchAll(ENTITY_RE)) add(x[0]);
+      if (opt && opt.override) Object.entries(opt.override).forEach(([id, s]) => { if (s) fb_s[id] = { state: String(s.state), attributes: s.attributes || {}, last_changed: s.last_changed, last_updated: s.last_updated }; });
       let variables = {};
       try { variables = JSON.parse(JSON.stringify(vars || {})); } catch (e) { /* only what can be sent */ }
       Object.assign(variables, { fb_s, fb_t: new Date(eng.now).toISOString() });
@@ -1289,7 +1290,7 @@ export const sandboxPart = {
       const rec = d.querySelector('.sbrec');
       if (rec) {
         const seen = new Set(), last = [];
-        for (let i = g.rec.steps.length - 1; i >= 0 && last.length < 5; i--) { const st = g.rec.steps[i], t = this._chkStepText(st).replace(/<[^>]+>/g, ''); if (st.op === 'behave' || seen.has(t)) continue; seen.add(t); last.push([i, t]); }
+        for (let i = g.rec.steps.length - 1; i >= 0 && last.length < 5; i--) { const st = g.rec.steps[i], t = unhtml(this._chkStepText(st)); if (st.op === 'behave' || seen.has(t)) continue; seen.add(t); last.push([i, t]); }
         this._put(rec, g.rec.steps.length ? `<span class="muted">${T('sbx_again')}</span>` + last.map(([i, t]) => `<button class="chip" data-act="sbx-again" data-i="${i}" data-key="again-${esc(t)}" title="${esc(T('sbx_again_t', { what: t }))}">${esc(shorten(t, 36))}</button>`).join('') + `<button class="chip" data-act="sbx-undo" title="${T('sbx_undo_t')}"><ha-icon icon="mdi:undo"></ha-icon>${T('sbx_undo')}</button>` : '');
         rec.querySelectorAll('button').forEach((b) => { b.disabled = !!g.busy; });
       }

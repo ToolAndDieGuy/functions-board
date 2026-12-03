@@ -12,7 +12,7 @@ import { P, T } from '../i18n.js';
 import { TPL_CATALOG } from './catalog.js';
 import { tplWord } from './words.js';
 
-const ENTITY_RE = /^[a-z_]+\.[a-z0-9_]+$/;
+const ENTITY_RE = /^[a-z_][a-z0-9_]*\.[a-z0-9_]+$/;
 const SHORT = 115;
 const DAY_SHORT = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -151,7 +151,7 @@ export function tplExplain(parsed, opts) {
     if (n.t === 'Getattr' && (n.attr === 'first' || n.attr === 'last') && n.node && n.node.t === 'Name' && n.node.name === 'loop') return true;
     if (n.t === 'Not') return isClause(n.node) || n.node.t === 'Test';
     if (n.t === 'And' || n.t === 'Or') return isClause(n.left) && isClause(n.right);
-    if (n.t === 'Call' && n.node && n.node.t === 'Name' && CLAUSE_FN.has(n.node.name) && strArg((n.args || [])[0])) return true;
+    if (n.t === 'Call' && n.node && n.node.t === 'Name' && CLAUSE_FN.has(n.node.name) && strArg((n.args || [])[0]) && (n.node.name !== 'is_state_attr' || strArg((n.args || [])[1]) !== null)) return true;
     if (n.t === 'Call' && n.node && n.node.t === 'Getattr' && (n.node.attr === 'startswith' || n.node.attr === 'endswith') && strArg((n.args || [])[0]) !== null) return true;
     return false;
   }
@@ -347,7 +347,7 @@ export function tplExplain(parsed, opts) {
           const oneId = a.length === 1
             ? (s0 || (a[0] && a[0].t === 'List' && (a[0].items || []).length === 1 ? strArg(a[0].items[0]) : null))
             : null;
-          if (oneId && /^[a-z_]+\.[a-z0-9_]+$/.test(oneId) && !oneId.startsWith('group.')) {
+          if (oneId && ENTITY_RE.test(oneId) && !oneId.startsWith('group.')) {
             return T('tpl_expand_one', { name: ent(oneId) });
           }
           if (a.length === 1) return T('tpl_expand_of', { what: inline(a[0], cx) });
@@ -480,7 +480,7 @@ export function tplExplain(parsed, opts) {
       case 'as_local': return T('tpl_f_as_local');
       case 'as_datetime': return T('tpl_f_as_datetime');
       case 'average': {
-        const d = a[1] || kw.default;
+        const d = a[0] || kw.default;
         return d ? T('tpl_f_average_d', { d: inline(d, cx) }) : T('tpl_f_average');
       }
       case 'median': return T('tpl_f_median');
@@ -532,7 +532,8 @@ export function tplExplain(parsed, opts) {
     const chain = [];
     let x = n;
     while (x && x.t === 'Filter' && x.node) { chain.unshift(x); x = x.node; }
-    const out = [{ node: x, own: x, code: text(x), isFilter: false }];
+    const orphan = !!(x && x.t === 'Filter' && !x.node);
+    const out = [{ node: x, own: x, code: text(x) || (orphan ? '| ' + x.name : ''), isFilter: orphan }];
     let prevEnd = x && x.s ? x.s[1] : null;
     chain.forEach((f) => {
       const raw = f.s && prevEnd !== null ? src.slice(prevEnd, f.s[1]).trim() : '| ' + f.name;
@@ -607,6 +608,20 @@ export function tplExplain(parsed, opts) {
     return { id: 's' + (++count), mark: count, kind: 'expr', depth, text: '', code: text(n), span: n.s || null, anchor: cx.anchor, guard: cx.guard || null, children: [] };
   }
 
+  const targetNames = (t) => {
+    if (!t || typeof t !== 'object') return [];
+    if (t.t === 'Name') return [t.name];
+    if (Array.isArray(t.items)) return t.items.flatMap(targetNames);
+    return [];
+  };
+  const targetLabel = (t) => {
+    if (!t) return '';
+    if (t.t === 'Name') return t.name;
+    if (t.t === 'NSRef') return `${t.name}.${t.attr}`;
+    const s = text(t);
+    return s || targetNames(t).join(', ');
+  };
+
   function stmt(n, cx, depth) {
     const at = (x) => (cx.top ? tagAt(x && x.s ? x.s[0] : (n.s ? n.s[0] : 0)) : cx.anchor);
     switch (n.t) {
@@ -631,11 +646,19 @@ export function tplExplain(parsed, opts) {
       case 'Assign': {
         const c = Object.assign({}, cx, { anchor: at(n) });
         const st = makeStep(n.node, c, depth);
-        const name = n.target && n.target.t === 'Name' ? n.target.name : text(n.target);
+        const name = targetLabel(n.target);
         st.text = T('tpl_set', { name, what: st.kind === 'chain' ? T('tpl_this_value') : st.text });
         st.kind = st.kind === 'chain' ? 'chain' : 'set';
-        if (!cx.local && !cx.inBranch && n.target && n.target.t === 'Name') known.set(n.target.name, !probeable(n.node, c).run);
-        else if (n.target && n.target.t === 'Name') { cx.locals.add(n.target.name); if (cx.branchVars) cx.branchVars.add(n.target.name); }
+        const tNames = targetNames(n.target);
+        if (tNames.length) {
+          const ok = !probeable(n.node, c).run;
+          tNames.forEach((nm) => {
+            if (!cx.local && !cx.inBranch) known.set(nm, ok);
+            else { cx.locals.add(nm); if (cx.branchVars) cx.branchVars.add(nm); }
+          });
+        } else if (n.target && n.target.t === 'NSRef' && n.target.name && cx.branchVars) {
+          cx.branchVars.add(n.target.name);
+        }
         return [st];
       }
       case 'If': {
@@ -672,9 +695,9 @@ export function tplExplain(parsed, opts) {
       }
       case 'For': {
         const c = Object.assign({}, cx, { anchor: at(n) });
-        const names = n.target && n.target.t === 'Name' ? [n.target.name] : (n.target && n.target.items || []).filter((x) => x.t === 'Name').map((x) => x.name);
+        const names = targetNames(n.target);
         const locals = new Set([...cx.locals, ...names, 'loop']);
-        const inner = Object.assign({}, cx, { top: false, local: true, locals, anchor: c.anchor });
+        const inner = Object.assign({}, cx, { top: false, local: true, locals, branchVars: new Set(cx.branchVars || []), inBranch: true, anchor: c.anchor });
         const st = { id: 's' + (++count), mark: count, kind: 'for', depth, text: '', code: text(n.iter), span: n.iter && n.iter.s, anchor: c.anchor, guard: cx.guard || null, probe: false, run: false, children: [] };
         const head = fillExpr(st, n.iter, c, false);
         st.kind = 'for';
@@ -683,7 +706,15 @@ export function tplExplain(parsed, opts) {
         st.text = test ? T('tpl_for_if', { name: names.join(', '), what, test }) : T('tpl_for', { name: names.join(', '), what });
         st.children = st.children.concat((n.body || []).flatMap((x) => stmt(x, inner, depth + 1)));
         const out = [st];
-        if ((n.else_ || []).length) out.push({ id: 's' + (++count), mark: count, kind: 'else', depth, text: T('tpl_for_else'), code: '', span: null, children: n.else_.flatMap((x) => stmt(x, Object.assign({}, cx, { top: false, anchor: c.anchor }), depth + 1)) });
+        if ((n.else_ || []).length) {
+          const iterTxt = !n.test ? text(n.iter) : '';
+          const elseG = iterTxt ? ((cx.guard ? `(${cx.guard}) and ` : '') + `((${iterTxt}) | list | count == 0)`) : cx.guard;
+          const elInner = Object.assign({}, cx, {
+            top: false, anchor: c.anchor, local: cx.local || !!n.test || !iterTxt, guard: elseG,
+            locals: new Set(cx.locals), branchVars: new Set(cx.branchVars || []), inBranch: true,
+          });
+          out.push({ id: 's' + (++count), mark: count, kind: 'else', depth, text: T('tpl_for_else'), code: '', span: null, children: n.else_.flatMap((x) => stmt(x, elInner, depth + 1)) });
+        }
         return out;
       }
       case 'ExprStmt': {
@@ -699,14 +730,24 @@ export function tplExplain(parsed, opts) {
         return [{ id: 's' + (++count), mark: count, kind: 'macro', depth, text: T('tpl_macro', { name: n.name, args: args.join(', ') }), code: '', span: null, children: (n.body || []).flatMap((x) => stmt(x, inner, depth + 1)) }];
       }
       case 'AssignBlock': {
-        const name = n.target && n.target.t === 'Name' ? n.target.name : text(n.target);
-        if (!cx.local && n.target && n.target.t === 'Name') known.set(name, false);
+        const name = targetLabel(n.target);
+        targetNames(n.target).forEach((nm) => {
+          if (!cx.local && !cx.inBranch) known.set(nm, false);
+          else { cx.locals.add(nm); if (cx.branchVars) cx.branchVars.add(nm); }
+        });
         const inner = Object.assign({}, cx, { top: false, local: true });
         return [{ id: 's' + (++count), mark: count, kind: 'set', depth, text: T('tpl_set_block', { name }), code: '', span: null, children: (n.body || []).flatMap((x) => stmt(x, inner, depth + 1)) }];
       }
       case 'Continue': return [{ id: 's' + (++count), mark: count, kind: 'flow', depth, text: T('tpl_continue'), code: '', span: null, children: [] }];
       case 'Break': return [{ id: 's' + (++count), mark: count, kind: 'flow', depth, text: T('tpl_break'), code: '', span: null, children: [] }];
-      case 'FromImport': case 'Import':
+      case 'FromImport':
+        (n.names || []).forEach((x) => {
+          const nm = Array.isArray(x) ? x[1] || x[0] : x;
+          if (nm) { if (!cx.local && !cx.inBranch) known.set(nm, false); else cx.locals.add(nm); }
+        });
+        return [{ id: 's' + (++count), mark: count, kind: 'import', depth, text: T('tpl_import', { file: text(n.template) || (n.template && n.template.value) || '' }), code: '', span: null, children: [] }];
+      case 'Import':
+        if (n.target) { if (!cx.local && !cx.inBranch) known.set(n.target, false); else cx.locals.add(n.target); }
         return [{ id: 's' + (++count), mark: count, kind: 'import', depth, text: T('tpl_import', { file: text(n.template) || (n.template && n.template.value) || '' }), code: '', span: null, children: [] }];
       default: {
         const inner = Object.assign({}, cx, { top: false, local: SCOPES.has(n.t) || cx.local });

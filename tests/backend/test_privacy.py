@@ -283,6 +283,48 @@ async def test_anonymiser_keeps_home_assistants_own_words(hass: HomeAssistant, h
     assert "Temperature" not in cfg["alias"] and "elderflower" not in tpl.lower(), (cfg["alias"], tpl)
 
 
+async def test_anonymiser_covers_states_dot_compressed_ipv6_rtsps_and_recipe_secrets(hass: HomeAssistant, hass_ws_client) -> None:
+    """0.20.0 anonymise=True replaces states.<dom>.<obj>, compressed :: IPv6, rtsps:// URLs, and secrets/SSIDs inside builder recipes."""
+    home = await _home(hass)
+    reg = er.async_get(hass)
+    p = reg.async_get_or_create("person", "demo", "p_short", suggested_object_id="elspeth", original_name="Resident")
+    hass.states.async_set(p.entity_id, "home")
+    await hass.async_block_till_done()
+    ws = await hass_ws_client(hass)
+    await ws.send_json_auto_id({
+        "type": "functions_board/set_layout",
+        "label": home["label"],
+        "layout": {
+            "builders": {
+                "automation.a": {
+                    "kind": "auto_left_open",
+                    "spec": {
+                        "then": [{"action": "alarm_control_panel.alarm_disarm", "data": {"code": "9876"}}],
+                        "conds": [{"kind": "attr", "id": "sensor.wifi", "attr": "ssid", "value": "SecretHomeWiFi"}],
+                    },
+                },
+            },
+        },
+    })
+    assert (await ws.receive_json())["success"]
+    snap = {"members": [], "items": {"automation.a": {"dom": "automation", "id": "1", "name": "A", "cfg": {
+        "alias": "Check",
+        "conditions": [
+            {"condition": "template", "value_template": "{{ states.person.elspeth.state == 'home' and states.person['elspeth'].state == 'home' }}"},
+            {"condition": "template", "value_template": "{{ 'Cam rtsps://cam.local:7441/abc on fe80::1a2b:3c4d at 12:30:00' }}"},
+        ],
+        "actions": [],
+    }}}}
+    await ws.send_json_auto_id({"type": "functions_board/diagnostics", "anonymise": True, "label": home["label"], "snapshot": snap})
+    res = await ws.receive_json()
+    assert res["success"], res
+    dump = json.dumps(res["result"])
+    assert "elspeth" not in dump.lower(), dump
+    assert "9876" not in dump and "secrethomewifi" not in dump.lower(), dump
+    assert "rtsps://" not in dump and "fe80::" not in dump, dump
+    assert "12:30:00" in dump, dump
+
+
 async def test_home_assistants_own_download_is_anonymised(hass: HomeAssistant, hass_ws_client) -> None:
     """B1: Home Assistant's own Download diagnostics can't ask, so it's always anonymised, and says where the choice is."""
     home = await _home(hass)

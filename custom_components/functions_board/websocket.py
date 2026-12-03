@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import re
 from typing import TYPE_CHECKING, Any
 
@@ -74,19 +75,30 @@ def _board(hass: HomeAssistant) -> BoardData:
     return hass.data[DATA_KEY]
 
 
+def _json_len(obj: Any) -> int | None:
+    """Serialized UTF-8 byte length, or None when unserialisable (e.g. >128-deep nesting)."""
+    try:
+        return len(json_bytes(obj))
+    except (TypeError, ValueError, RecursionError):
+        return None
+
+
 def _layout_problem(layout: dict[str, Any]) -> str | None:
     """Why a layout can't be stored, or None. Positions must be numbers, ids short and plain."""
-    if len(json_bytes(layout)) > MAX_LAYOUT_BYTES:
+    size = _json_len(layout)
+    if size is None:
+        return "unserialisable layout"
+    if size > MAX_LAYOUT_BYTES:
         return "too_large"
     nodes = layout.get("nodes", {})
     if not isinstance(nodes, dict):
         return "nodes must be an object"
     for key, pos in nodes.items():
-        if len(key) > 300 or not isinstance(pos, dict):
+        if not isinstance(key, str) or len(key) > 300 or not isinstance(pos, dict):
             return "bad node"
         for axis in ("x", "y"):
             val = pos.get(axis)
-            if isinstance(val, bool) or not isinstance(val, int | float):
+            if isinstance(val, bool) or not isinstance(val, int | float) or not math.isfinite(val):
                 return f"node position {axis} must be a number"
     # frames, notes, and the test buttons and monitor boxes of v0.5 (tools)
     for kind in ("frames", "notes", "tools"):
@@ -94,7 +106,8 @@ def _layout_problem(layout: dict[str, Any]) -> str | None:
         if not isinstance(items, list):
             return f"{kind} must be a list"
         for item in items:
-            if not isinstance(item, dict) or not ITEM_ID.match(str(item.get("id", ""))):
+            iid = item.get("id") if isinstance(item, dict) else None
+            if not isinstance(iid, str) or not ITEM_ID.match(iid):
                 return f"bad {kind[:-1]} id"
     return None
 
@@ -131,7 +144,11 @@ def ws_set(
     """Replace the whole store. Used once, to move per-user data from the dashboard-card version."""
     data = dict(msg["data"])
     data.pop("revs", None)
-    if len(json_bytes(data)) > MAX_DATA_BYTES:
+    size = _json_len(data)
+    if size is None:
+        connection.send_error(msg["id"], "invalid_format", "Board data is not valid JSON")
+        return
+    if size > MAX_DATA_BYTES:
         connection.send_error(msg["id"], "too_large", "Board data is larger than 2 MB")
         return
     raw_layouts = data.get("layouts")
@@ -176,8 +193,9 @@ def ws_set_functions(
     board = _board(hass)
     functions = list(dict.fromkeys(msg["functions"]))
     trial = {**board.data, "functions": functions}
-    if len(json_bytes(trial)) > MAX_DATA_BYTES:
-        connection.send_error(msg["id"], "too_large", "Board data is larger than 2 MB")
+    tsize = _json_len(trial)
+    if tsize is None or tsize > MAX_DATA_BYTES:
+        connection.send_error(msg["id"], "too_large" if tsize is not None else "invalid_format", "Board data is larger than 2 MB")
         return
     board.data = trial
     board.save()
@@ -227,8 +245,9 @@ def ws_set_layout(
     else:
         layouts = {k: v for k, v in layouts.items() if k != label}
     trial = {**board.data, "layouts": layouts}
-    if len(json_bytes(trial)) > MAX_DATA_BYTES:
-        connection.send_error(msg["id"], "too_large", "Board data is larger than 2 MB")
+    tsize = _json_len(trial)
+    if tsize is None or tsize > MAX_DATA_BYTES:
+        connection.send_error(msg["id"], "too_large" if tsize is not None else "invalid_format", "Board data is larger than 2 MB")
         return
     board.data = trial
     board.revs = {**board.revs, label: current + 1}
@@ -591,9 +610,14 @@ async def ws_diagnostics(hass: HomeAssistant, connection: websocket_api.ActiveCo
     if ("snapshot" in msg or "version_ids" in msg) and "label" not in msg:
         connection.send_error(msg["id"], "invalid_format", "A snapshot or versions need the function's label")
         return
-    if "snapshot" in msg and len(json_bytes(msg["snapshot"])) > MAX_VERSION_BYTES:
-        connection.send_error(msg["id"], "too_large", "A snapshot can be at most 1 MB")
-        return
+    if "snapshot" in msg:
+        ssize = _json_len(msg["snapshot"])
+        if ssize is None:
+            connection.send_error(msg["id"], "invalid_format", "Snapshot is not valid JSON")
+            return
+        if ssize > MAX_VERSION_BYTES:
+            connection.send_error(msg["id"], "too_large", "A snapshot can be at most 1 MB")
+            return
     connection.send_result(
         msg["id"],
         await async_build_diagnostics(

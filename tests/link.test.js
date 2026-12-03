@@ -162,4 +162,21 @@ const make = (o = {}) => { const env = pretendTimers(), ha = pretendHA(), told =
     const none = new Link({}).ready(() => {});
     check('L6 ready() on a link with no connection news: a function that stops nothing', typeof none === 'function');
   }
+
+  // L7 3-hop _latest race: call 1 settles while call 2 rejects and call 3 succeeds
+  {
+    const { ha, link } = make();
+    const p1 = link.ask({ type: 'config/label_registry/list' });
+    const p2 = link.ask({ type: 'config/label_registry/list' });
+    const p3 = link.ask({ type: 'config/label_registry/list' });
+    ha.calls[0].resolve([{ label_id: 'stale' }]);
+    await settle();
+    ha.calls[1].reject({ code: 'err', message: 'mid failed' });
+    await settle();
+    ha.calls[2].resolve([{ label_id: 'fresh' }]);
+    const [r1, r2, r3] = await Promise.all([p1, p2, p3]);
+    check('L7 3-hop _latest race: older call follows through failed call 2 to final call 3 answer',
+      r1[0].label_id === 'fresh' && r2[0].label_id === 'fresh' && r3[0].label_id === 'fresh' && link._last.size === 0,
+      { r1, r2, r3, left: link._last.size });
+  }
 })();

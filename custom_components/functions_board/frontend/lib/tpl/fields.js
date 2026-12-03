@@ -37,8 +37,9 @@ export function tplFields(cfg) {
 //   wait       its actions first wait until it's true         variable  a variable its actions can read
 //   replace    in place of the template at that path
 // The keys follow the config's own (conditions or condition, triggers or trigger, actions, action or sequence).
-export function tplPut(cfg, where, template, alias) {
+export function tplPut(cfg, where, template, alias, isScript = false) {
   const out = JSON.parse(JSON.stringify(cfg || {}));
+  const script = !!(isScript || (out.sequence !== undefined && out.actions === undefined && out.action === undefined));
   const list = (k1, k2) => {
     const k = out[k2] !== undefined && out[k1] === undefined ? k2 : k1;
     out[k] = Array.isArray(out[k]) ? out[k] : out[k] ? [out[k]] : [];
@@ -47,14 +48,15 @@ export function tplPut(cfg, where, template, alias) {
   const named = (o) => (alias ? Object.assign(o, { alias }) : o);
   if (where.as === 'condition') {
     // scripts have a sequence (no top-level conditions key): prepend a condition step in sequence
-    if (out.sequence !== undefined && out.conditions === undefined && out.condition === undefined) {
+    if (script && out.conditions === undefined && out.condition === undefined) {
       out.sequence = [named({ condition: 'template', value_template: template }), ...(Array.isArray(out.sequence) ? out.sequence : out.sequence ? [out.sequence] : [])];
     } else list('conditions', 'condition').push(named({ condition: 'template', value_template: template }));
   } else if (where.as === 'trigger') {
+    if (script) throw new Error('scripts have no triggers');
     const k = out.trigger !== undefined && out.triggers === undefined;
     list('triggers', 'trigger').push(named(k ? { platform: 'template', value_template: template } : { trigger: 'template', value_template: template }));
   } else if (where.as === 'wait') {
-    const k = out.actions !== undefined ? 'actions' : out.action !== undefined ? 'action' : out.sequence !== undefined ? 'sequence' : 'actions';
+    const k = script ? 'sequence' : (out.actions !== undefined ? 'actions' : out.action !== undefined ? 'action' : out.sequence !== undefined ? 'sequence' : 'actions');
     out[k] = [named({ wait_template: template }), ...(Array.isArray(out[k]) ? out[k] : out[k] ? [out[k]] : [])];
   } else if (where.as === 'variable') {
     const name = String(where.name || '').trim();

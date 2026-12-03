@@ -1,4 +1,4 @@
-import { P, T, esc, tplExplain, tplFields, tplFix, tplProbeOne, tplProbeRead, tplProbes, tplSteps, tplTraps } from '../lib/index.js';
+import { P, T, TPL_KINDS, esc, tplExplain, tplFields, tplFix, tplProbeOne, tplProbeRead, tplProbes, tplSteps, tplTraps } from '../lib/index.js';
 
 export const explainPart = {
     /* ======================================================================================================
@@ -144,14 +144,14 @@ export const explainPart = {
       if (t === 'not_reached') return T('tx_not_reached');
       if (/Undefined$/.test(t)) return T('tx_undefined');
       if (/TemplateState/.test(t)) {
-        const eq = v.text.match(/^([a-z_]+\.[a-z0-9_]+)\s*=\s*(.+)$/);
+        const eq = v.text.match(/^([a-z_][a-z0-9_]*\.[a-z0-9_]+)\s*=\s*([\s\S]*)$/);
         if (eq) return `${this._nameOf(eq[1])} (${eq[2].trim()})`;
       }
-      if (/<state\s+[a-z_]+\.[a-z0-9_]+=/.test(v.text)) {
-        const items = [...v.text.matchAll(/<state\s+([a-z_]+\.[a-z0-9_]+)=([^;>]+)/g)]
+      if (/<state\s+[a-z_][a-z0-9_]*\.[a-z0-9_]+=/.test(v.text)) {
+        const items = [...v.text.matchAll(/<state\s+([a-z_][a-z0-9_]*\.[a-z0-9_]+)=([^;>]*)/g)]
           .map(([, id, st]) => `${this._nameOf(id)} (${st.trim()})`);
         if (items.length) {
-          const cut = v.text.length >= 395 && !v.text.trim().endsWith(']');
+          const cut = v.text.endsWith('…') || (v.text.length >= 400 && !/[\])>]$/.test(v.text.trim()));
           return items.join(', ') + (cut ? ', …' : '');
         }
       }
@@ -270,7 +270,7 @@ export const explainPart = {
       const fw = this._tx && this._tx.fromWizard;
       if (fw) this._twOpen(fw);
     },
-    _txToCustom() {
+    async _txToCustom() {
       const tx = this._tx;
       if (!tx) return;
       const src = tx.sources[tx.idx] || {};
@@ -286,7 +286,18 @@ export const explainPart = {
       const meta = tx.meta || {};
       const isAuto = !!(tx.key && /^(automation|script)\./.test(tx.key));
       const entryId = (e && e.config_entry_id) || meta.entry_id || null;
+      if (tx.key && !isAuto && entryId && this._twFromHelper) {
+        const ok = await this._twFromHelper({ key: tx.key, name: tx.name || a.friendly_name || tx.key }, { state, avail, icon: icon || meta.icon || '' });
+        if (ok) return;
+      }
       const isYamlHelper = !!(tx.key && !isAuto && !entryId);
+      const kind = tx.key && !isAuto ? tx.key.split('.')[0] : null;
+      const kSpec = kind && TPL_KINDS[kind];
+      const ctype = kind === 'button' ? 'action'
+        : (kSpec && kSpec.types.length === 1) ? kSpec.types[0]
+        : a.device_class === 'timestamp' ? 'timestamp'
+        : (a.unit_of_measurement || a.state_class) ? 'number'
+        : 'text';
       const extra = Object.assign({}, meta.extras || {});
       if (Array.isArray(extra.fan_speeds)) extra.fan_speeds = extra.fan_speeds.join(', ');
       this._twOpen({
@@ -294,7 +305,7 @@ export const explainPart = {
         customState: state,
         customAvail: avail,
         customIcon: icon || meta.icon || '',
-        customType: tx.key && tx.key.startsWith('binary_sensor.') ? 'bool' : 'text',
+        customType: ctype,
         customYaml: !!meta.triggered,
         useYaml: isYamlHelper,
         yamlEdit: isYamlHelper,
@@ -305,16 +316,17 @@ export const explainPart = {
         delayOff: meta.delay_off || '',
         autoOff: meta.auto_off || '',
         extra,
-        key: tx.key || null,
-        entryId,
-        kind: tx.key && !isAuto ? tx.key.split('.')[0] : null,
-        name: tx.name || a.friendly_name || '',
-        unit: a.unit_of_measurement || '',
-        dc: a.device_class || '',
-        sc: a.state_class || '',
+        key: isAuto ? null : (tx.key || null),
+        entryId: isAuto ? null : entryId,
+        kind,
+        name: isAuto ? '' : (tx.name || a.friendly_name || ''),
+        unit: isAuto ? '' : (a.unit_of_measurement || ''),
+        dc: isAuto ? '' : (a.device_class || ''),
+        sc: isAuto ? '' : (a.state_class || ''),
         dest: isAuto ? 'automation' : 'helper',
         auto: isAuto ? tx.key : '',
         as: isAuto && src.place ? 'replace' : 'condition',
+        place: isAuto && src.place ? tx.idx : -1,
       });
     },
     _txInput(t) {

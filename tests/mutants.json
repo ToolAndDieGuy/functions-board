@@ -368,8 +368,8 @@
  {
   "name": "rules: a quick node suite left out of CI",
   "file": ".github/workflows/validate.yml",
-  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|tpl$|ver_diff|snapshot_yaml|clock|link|store'",
-  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|tpl$|ver_diff|snapshot_yaml|clock|link|store'",
+  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|tpl$|replace|ver_diff|snapshot_yaml|clock|link|store'",
+  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|tpl$|replace|ver_diff|snapshot_yaml|clock|link|store'",
   "suite": "static",
   "expect": "every quick node suite runs in CI"
  },
@@ -410,8 +410,8 @@
  {
   "name": "link: an older answer can land last",
   "file": "custom_components/functions_board/frontend/lib/runtime.js",
-  "find": "    const newer = () => (e.n !== n ? e.p : null);",
-  "replace": "    const newer = () => null;",
+  "find": "      while (e.n !== cur) {",
+  "replace": "      while (false && e.n !== cur) {",
   "suite": "link",
   "expect": "L1 an older answer arriving last"
  },
@@ -637,8 +637,8 @@
  {
   "name": "parts: one part reads another's state",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "    _closeModal() { this._twClosed(); this._txClosed(); this._$.modal.hidden = true;",
-  "replace": "    _closeModal() { this._twClosed(); this._txClosed(); if (this._mgr) this._mgr.closed = true; this._$.modal.hidden = true;",
+  "find": "    _closeModal() { this._twClosed(); this._txClosed(); this._repClosed(); this._$.modal.hidden = true;",
+  "replace": "    _closeModal() { this._twClosed(); this._txClosed(); this._repClosed(); if (this._mgr) this._mgr.closed = true; this._$.modal.hidden = true;",
   "suite": "static",
   "expect": "a part's own state is used only by its own methods"
  },
@@ -1631,7 +1631,7 @@
  {
   "name": "board: saved checks replay without the helpers' rules",
   "file": "custom_components/functions_board/frontend/ui/problems.js",
-  "find": ", scene: (id) => this._sceneCfg(id), derived: await this._followRules(own, this._hass.states) };",
+  "find": ", scene: (id) => this._sceneCfg(id), derived: await this._followRules([...candIds].map((k) => [k, { kind: 'member' }]), this._hass.states) };",
   "replace": ", scene: (id) => this._sceneCfg(id) };",
   "suite": "board-regress",
   "expect": "a saved check replays a threshold helper",
@@ -2036,7 +2036,7 @@
  {
   "name": "builder: Edit on its box opens Home Assistant's editor",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "if (!ha && (n.domain === 'script' || n.domain === 'automation' || n.domain === 'sensor' || n.domain === 'binary_sensor') && this._bldHas(n.key)) { this._bldEdit(n); return; }",
+  "find": "if (!ha && this._bldHas(n.key)) { this._bldEdit(n); return; }",
   "replace": "",
   "suite": "board-regress",
   "only": "notification builder",
@@ -2486,8 +2486,8 @@
  {
   "name": "versions: restore sends WS commands for non-allowlisted domains",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
-  "find": "          else if (VER_HELPERS.has(it.dom)) {\n            if (exists(k)) await this._ws(Object.assign({}, cfg, { type: it.dom + '/update', [it.dom + '_id']: it.id }));",
-  "replace": "          else if (true) {\n            if (exists(k)) await this._ws(Object.assign({}, cfg, { type: it.dom + '/update', [it.dom + '_id']: it.id }));",
+  "find": "          } else if (VER_HELPERS.has(it.dom)) {\n            if (!hLists.has(it.dom)) hLists.set(it.dom, await this._ws({ type: it.dom + '/list' }, { optional: 'a helper domain not set up has no list of helpers', fallback: [] }));",
+  "replace": "          } else if (true) {\n            if (!hLists.has(it.dom)) hLists.set(it.dom, await this._ws({ type: it.dom + '/list' }, { optional: 'a helper domain not set up has no list of helpers', fallback: [] }));",
   "suite": "board-regress",
   "only": "0.13.2",
   "expect": "version restore domain allowlist blocks"
@@ -2912,8 +2912,8 @@
  {
   "name": "template studio: a loop's insides are rendered on their own",
   "file": "custom_components/functions_board/frontend/lib/tpl/explain.js",
-  "find": "const inner = Object.assign({}, cx, { top: false, local: true, locals, anchor: c.anchor });",
-  "replace": "const inner = Object.assign({}, cx, { top: false, local: false, locals, anchor: c.anchor });",
+  "find": "const inner = Object.assign({}, cx, { top: false, local: true, locals, branchVars: new Set(cx.branchVars || []), inBranch: true, anchor: c.anchor });",
+  "replace": "const inner = Object.assign({}, cx, { top: false, local: false, locals, branchVars: new Set(cx.branchVars || []), inBranch: true, anchor: c.anchor });",
   "suite": "tpl",
   "expect": "inside a loop nothing is rendered"
  },
@@ -3110,8 +3110,8 @@
  {
   "name": "studio: a preview still starting when a save closes the studio is left open, as in 0.18.1 (0.18.2)",
   "file": "custom_components/functions_board/frontend/ui/wizard.js",
-  "find": "    async _twPreviewStop(locked, tw = this._tsw) {\n      if (!tw) return;\n      if (!locked && tw.plock) await tw.plock;\n      if (tw.punsub) { const u = tw.punsub; tw.punsub = null; this._ha.drop(u); }\n      const f = tw.pflow;\n      tw.pflow = null;\n      tw.preview = null;\n      if (f) await this._api('DELETE', `config/config_entries/${f.options ? 'options/' : ''}flow/${encodeURIComponent(f.id)}`, undefined, { optional: 'a flow Home Assistant already let go of', fallback: null });\n    },\n    // the studio closed: its preview and the flow behind it go\n    // (a preview still starting counts: its flow is given up once it's made)\n    _twClosed() { const tw = this._tsw; if (tw && (tw.pflow || tw.punsub || tw.plock)) this._twPreviewStop(false, tw); },\n",
-  "replace": "    async _twPreviewStop(locked) {\n      const tw = this._tsw;\n      if (!tw) return;\n      if (!locked && tw.plock) await tw.plock;\n      if (tw.punsub) { const u = tw.punsub; tw.punsub = null; this._ha.drop(u); }\n      const f = tw.pflow;\n      tw.pflow = null;\n      tw.preview = null;\n      if (f) await this._api('DELETE', `config/config_entries/${f.options ? 'options/' : ''}flow/${encodeURIComponent(f.id)}`, undefined, { optional: 'a flow Home Assistant already let go of', fallback: null });\n    },\n    // the studio closed: its preview and the flow behind it go\n    // (a preview still starting counts: its flow is given up once it's made)\n    _twClosed() { const tw = this._tsw; if (tw && (tw.pflow || tw.punsub)) this._twPreviewStop(false, tw); },\n",
+  "find": "    async _twPreviewStop(locked, tw = this._tsw) {\n      if (!tw) return;\n      if (!locked && tw.plock) await tw.plock;\n      if (tw.punsub) { const u = tw.punsub; tw.punsub = null; this._ha.drop(u); }\n      const f = tw.pflow;\n      tw.pflow = null;\n      tw.preview = null;\n      if (f) await this._api('DELETE', `config/config_entries/${f.options ? 'options/' : ''}flow/${encodeURIComponent(f.id)}`, undefined, { optional: 'a flow Home Assistant already let go of', fallback: null });\n    },\n    // the studio closed: its preview and the flow behind it go\n    // (a preview still starting counts: its flow is given up once it's made)\n    _twClosed() {\n      this._clock.cancel('tw-run');\n      this._clock.cancel('tw-draw');\n      const tw = this._tsw;\n      this._tsw = null;\n      if (tw && (tw.pflow || tw.punsub || tw.plock)) this._twPreviewStop(false, tw);\n    },\n",
+  "replace": "    async _twPreviewStop(locked) {\n      const tw = this._tsw;\n      if (!tw) return;\n      if (!locked && tw.plock) await tw.plock;\n      if (tw.punsub) { const u = tw.punsub; tw.punsub = null; this._ha.drop(u); }\n      const f = tw.pflow;\n      tw.pflow = null;\n      tw.preview = null;\n      if (f) await this._api('DELETE', `config/config_entries/${f.options ? 'options/' : ''}flow/${encodeURIComponent(f.id)}`, undefined, { optional: 'a flow Home Assistant already let go of', fallback: null });\n    },\n    // the studio closed: its preview and the flow behind it go\n    // (a preview still starting counts: its flow is given up once it's made)\n    _twClosed() {\n      this._clock.cancel('tw-run');\n      this._clock.cancel('tw-draw');\n      const tw = this._tsw;\n      this._tsw = null;\n      if (tw && (tw.pflow || tw.punsub)) this._twPreviewStop(false, tw);\n    },\n",
   "suite": "board-regress",
   "only": "0.18.2",
   "expect": "given up once Home Assistant makes it"
@@ -3201,8 +3201,8 @@
  {
   "name": "versions: restore skips comparing removed-and-edited items (0.18.3)",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
-  "find": "        if (!inCur && !(this._hass.states[k] || this._entMap.has(k))) continue;",
-  "replace": "        if (!inCur) continue;",
+  "find": "        if (!it || !it.cfg || !live) continue;",
+  "replace": "        if (!inCur || !it || !it.cfg || !live) continue;",
   "suite": "board-regress",
   "only": "0.18.3",
   "expect": "removed-and-edited automation lands in plan.write"
@@ -3259,8 +3259,8 @@
  {
   "name": "blocks: time-only until ignores today_at (0.19.0)",
   "file": "custom_components/functions_board/frontend/lib/tpl/blocks.js",
-  "find": "      const set = s.timeOnly\n        ? `${ep.pre}{% set ${VAR} = today_at(${ep.expr}) if has_value(${q(s.src.id)}) else none %}`",
-  "replace": "      const set = false && s.timeOnly\n        ? `${ep.pre}{% set ${VAR} = today_at(${ep.expr}) if has_value(${q(s.src.id)}) else none %}`",
+  "find": "      const set = s.timeOnly\n        ? `${ep.pre}{% set _ts = ${ep.expr} %}{% set _td = as_datetime(_ts, none) if _ts is string else none %}{% set ${VAR} = today_at((_td | as_local).strftime('%H:%M:%S')) if _td is not none else (today_at(_ts) if _ts is string and _ts is match(${TIME_STR_RE}) else none) %}`",
+  "replace": "      const set = false && s.timeOnly\n        ? `${ep.pre}{% set _ts = ${ep.expr} %}{% set _td = as_datetime(_ts, none) if _ts is string else none %}{% set ${VAR} = today_at((_td | as_local).strftime('%H:%M:%S')) if _td is not none else (today_at(_ts) if _ts is string and _ts is match(${TIME_STR_RE}) else none) %}`",
   "suite": "tpl",
   "expect": "time-only until"
  },
@@ -3275,8 +3275,8 @@
  {
   "name": "fields: tplPut skips script sequence for condition (0.19.0)",
   "file": "custom_components/functions_board/frontend/lib/tpl/fields.js",
-  "find": "    if (out.sequence !== undefined && out.conditions === undefined && out.condition === undefined) {",
-  "replace": "    if (false && out.sequence !== undefined && out.conditions === undefined && out.condition === undefined) {",
+  "find": "    if (script && out.conditions === undefined && out.condition === undefined) {",
+  "replace": "    if (false && script && out.conditions === undefined && out.condition === undefined) {",
   "suite": "tpl",
   "expect": "inserts template conditions into a script sequence"
  },
@@ -3386,7 +3386,7 @@
  {
   "name": "explain: expand('entity') still says 'all entities in' (0.19.2)",
   "file": "custom_components/functions_board/frontend/lib/tpl/explain.js",
-  "find": "          if (oneId && /^[a-z_]+\\.[a-z0-9_]+$/.test(oneId) && !oneId.startsWith('group.')) {\n            return T('tpl_expand_one', { name: ent(oneId) });\n          }",
+  "find": "          if (oneId && ENTITY_RE.test(oneId) && !oneId.startsWith('group.')) {\n            return T('tpl_expand_one', { name: ent(oneId) });\n          }",
   "replace": "          if (false && oneId) {\n            return T('tpl_expand_one', { name: ent(oneId) });\n          }",
   "suite": "tpl",
   "expect": "explainer describes expand on a single entity"
@@ -3394,10 +3394,44 @@
  {
   "name": "explain ui: prints raw TemplateState repr instead of friendly name and state (0.19.2)",
   "file": "custom_components/functions_board/frontend/ui/explain.js",
-  "find": "      if (/<state\\s+[a-z_]+\\.[a-z0-9_]+=/.test(v.text)) {",
-  "replace": "      if (false && /<state\\s+[a-z_]+\\.[a-z0-9_]+=/.test(v.text)) {",
+  "find": "      if (/<state\\s+[a-z_][a-z0-9_]*\\.[a-z0-9_]+=/.test(v.text)) {",
+  "replace": "      if (false && /<state\\s+[a-z_][a-z0-9_]*\\.[a-z0-9_]+=/.test(v.text)) {",
   "suite": "board-regress",
   "only": "0.19.2 Studio polish",
   "expect": "Explain formats TemplateState values cleanly"
+ },
+ {
+  "name": "replace: entity regex drops trailing boundary and corrupts sensor.temp_2 (0.20.0)",
+  "file": "custom_components/functions_board/frontend/lib/replace.js",
+  "find": "  const re = new RegExp(`(^|[^a-zA-Z0-9_.])(?:states\\\\.(${idPat})(?![a-zA-Z0-9_])|(${idPat})(?![a-zA-Z0-9_]|\\\\.[a-zA-Z0-9_]))`, 'g');",
+  "replace": "  const re = new RegExp(`(^|[^a-zA-Z0-9_.])(?:states\\\\.(${idPat})|(${idPat}))`, 'g');",
+  "suite": "replace",
+  "expect": "prefix/suffix neighbours are not corrupted"
+ },
+ {
+  "name": "replace: suggestDeviceMapping skips domain + device_class matching (0.20.0)",
+  "file": "custom_components/functions_board/frontend/lib/replace.js",
+  "find": "    const sameNew = news.filter((x) => !used.has(x.entity_id) && x.domain === o.domain && x.dc === o.dc);\n    if (sameOld.length === 1 && sameNew.length === 1) {",
+  "replace": "    const sameNew = news.filter((x) => !used.has(x.entity_id) && x.domain === o.domain && x.dc === o.dc);\n    if (false && sameOld.length === 1 && sameNew.length === 1) {",
+  "suite": "replace",
+  "expect": "pass 1 matches unique domain + device_class"
+ },
+ {
+  "name": "problems: broken entity no longer offers Replace… button (0.20.0)",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "        + (!this._ver && canReplace(p) ? `<button data-act=\"prob-replace\"",
+  "replace": "        + (false && !this._ver && canReplace(p) ? `<button data-act=\"prob-replace\"",
+  "suite": "board-regress",
+  "only": "0.20.0 Replace device",
+  "expect": "Problems drawer shows Replace… on missing entity"
+ },
+ {
+  "name": "replace ui: Current function scope ignores function filter and scans whole home (0.20.0)",
+  "file": "custom_components/functions_board/frontend/ui/replace.js",
+  "find": "        const logicIds = r.scope === 'fn' && r.fn",
+  "replace": "        const logicIds = false && r.scope === 'fn' && r.fn",
+  "suite": "board-regress",
+  "only": "0.20.0 Replace entity",
+  "expect": "Current function scope finds UI automations"
  }
 ]

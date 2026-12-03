@@ -171,5 +171,16 @@ check('events, MQTT topics and unknown names inside templates aren\'t judged', f
     ids(findQuietAutomations(Object.keys(nStates), nCtx, { days: 30, now })) === 'automation.made_100d,automation.made_45d'
     && ids(findQuietAutomations(Object.keys(nStates), nCtx, { days: 90, now })) === 'automation.made_100d'
     && ids(findQuietAutomations(Object.keys(nStates), nCtx, { days: 0, now })) === 'automation.made_100d,automation.made_45d');
+
+  // 0.20.0: deleted 32-hex entity UUIDs are reported as e_missing, and unhtml decodes escaped entities without double-escaping
+  const goneUuid = 'deadbeefdeadbeefdeadbeefdeadbeef';
+  const uuidProbs = findProblems(
+    [{ key: 'automation.a', refs: [{ ref: goneUuid, role: 'trigger' }] }],
+    ['automation.a'],
+    { state: () => null, ent: () => null, dev: () => ({}), area: () => ({}), floor: () => ({}), label: () => ({}), service: () => true }
+  );
+  check('0.20.0 findProblems reports deleted 32-hex entity UUIDs as e_missing',
+    uuidProbs.some((p) => p.kind === 'e_missing' && p.ref === goneUuid), uuidProbs);
 }
+
 

@@ -206,6 +206,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         board.static = True
     board.module_url = f"{STATIC_V_URL}/{digest}/{BOARD_FILE}"
     board.card_loader_url = f"{STATIC_V_URL}/{digest}/{CARD_LOADER_FILE}"
+    frontend.async_remove_panel(hass, PANEL_URL, warn_if_unknown=False)
     await panel_custom.async_register_panel(
         hass,
         frontend_url_path=PANEL_URL,
@@ -219,6 +220,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     _apply_card(hass, board, bool(entry.options.get(CONF_CARD)))
     entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     # a Repair for a function whose automations or scripts use something that's gone (0.16.2)
+    if board.missing:
+        board.missing.stop()
     board.missing = MissingRefs(hass, lambda: board.data)
     board.missing.start()
     return True
@@ -259,6 +262,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     board = hass.data[DATA_KEY]
     frontend.async_remove_panel(hass, PANEL_URL, warn_if_unknown=False)
     _apply_card(hass, board, False)
+    if board.mode != MODE_ORGANISE:
+        board.mode = MODE_ORGANISE
+        board.notify(hass, {"what": "mode", "mode": board.mode, "client": ""})
     if board.missing:
         board.missing.stop()
         board.missing = None

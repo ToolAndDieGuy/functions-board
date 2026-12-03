@@ -1,4 +1,4 @@
-style {81927 chars, #f9a970e2}
+style {85479 chars, #886ca213}
 div.board.light.m-panel.pc
   aside.list
     div.lhead
@@ -41,6 +41,8 @@ div.board.light.m-panel.pc
           ha-icon icon="mdi:code-braces-box"
         button.lbtn data-act="tx-open" title="Paste any template: see it step by step, each step's value now, when it updates, and the traps in it." | Explain a template
           ha-icon icon="mdi:text-box-search-outline"
+        button.lbtn data-act="rep-open" title="Swap every occurrence of an entity ID or replaced device across a function or your whole home." | Replace entity / device
+          ha-icon icon="mdi:swap-horizontal-bold"
         button.lbtn data-act="import" title="Import: find the functions already in your setup, or add labels and items" | Import manager
           ha-icon icon="mdi:import"
         button.lbtn data-act="about" title="About, and what the board changes" | Help and diagnostics

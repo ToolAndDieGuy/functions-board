@@ -14,7 +14,14 @@ from collections.abc import Callable
 import time
 from typing import Any
 
-from homeassistant.const import EVENT_CALL_SERVICE, EVENT_HOMEASSISTANT_STARTED, EVENT_STATE_CHANGED, STATE_OFF
+from homeassistant.const import (
+    ENTITY_MATCH_ALL,
+    ENTITY_MATCH_NONE,
+    EVENT_CALL_SERVICE,
+    EVENT_HOMEASSISTANT_STARTED,
+    EVENT_STATE_CHANGED,
+    STATE_OFF,
+)
 from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
 from homeassistant.helpers import (
     area_registry as ar,
@@ -84,6 +91,10 @@ def missing_by_function(
     ents, devs = er.async_get(hass), dr.async_get(hass)
     areas, floors, labels = ar.async_get(hass), fr.async_get(hass), lr.async_get(hass)
     def entity_there(x: str) -> bool:
+        if x in (ENTITY_MATCH_ALL, ENTITY_MATCH_NONE):
+            return True
+        if "," in x:
+            return all(entity_there(p.strip()) for p in x.split(",") if p.strip())
         # an entity id or a registry id (UUID), as state triggers take both
         eid = er.async_resolve_entity_id(ents, x)
         return eid is not None and (hass.states.get(eid) is not None or ents.async_get(eid) is not None)
@@ -95,16 +106,24 @@ def missing_by_function(
         "floor": lambda x: floors.async_get_floor(x) is not None,
         "label": lambda x: labels.async_get_label(x) is not None,
     }
+    layouts_map = layouts if isinstance(layouts, dict) else {}
     now_ms = time.time() * 1000
     out: dict[str, list[tuple[str, str, str]]] = {}
-    for label in functions:
-        lay = (layouts or {}).get(label)
+    for label in (functions if isinstance(functions, list) else ()):
+        if not isinstance(label, str) or not label:
+            continue
+        lay = layouts_map.get(label)
+        raw_dis = lay.get("dismissed") if isinstance(lay, dict) else None
         dismissed = {
             d.get("k")
-            for d in (lay.get("dismissed") or [])
+            for d in (raw_dis if isinstance(raw_dis, list) else ())
             if isinstance(d, dict)
-            and (d.get("ever") or not isinstance(d.get("gone"), (int, float)) or (now_ms - d["gone"]) < DISMISS_TTL_MS)
-        } if isinstance(lay, dict) else set()
+            and (
+                d.get("ever")
+                or not (not isinstance(gone := d.get("gone"), bool) and isinstance(gone, (int, float)) and gone > 0)
+                or (now_ms - gone) < DISMISS_TTL_MS
+            )
+        }
         rows = []
         for entry in sorted(er.async_entries_for_label(ents, label), key=lambda e: e.entity_id):
             if entry.domain not in ("automation", "script"):
@@ -114,6 +133,8 @@ def missing_by_function(
             if st is None or (entry.domain == "automation" and st.state == STATE_OFF):
                 continue
             for kind, refs in _uses(hass, entry.entity_id).items():
+                if kind == "entity":
+                    refs = sorted({p for r in refs if isinstance(r, str) for p in (s.strip() for s in r.split(",")) if p})
                 rows += [(entry.entity_id, kind, x) for x in refs
                          if x != entry.entity_id and not there[kind](x) and _board_key(kind, x) not in dismissed]
         if rows:
@@ -205,7 +226,11 @@ class MissingRefs:
         self._later = None
         hass = self.hass
         data = self._data()
-        found = missing_by_function(hass, list(data.get("functions") or []), data.get("layouts"))
+        raw_fns = data.get("functions") if isinstance(data, dict) else None
+        fns = [x for x in raw_fns if isinstance(x, str) and x] if isinstance(raw_fns, list) else []
+        raw_layouts = data.get("layouts") if isinstance(data, dict) else None
+        layouts = raw_layouts if isinstance(raw_layouts, dict) else {}
+        found = missing_by_function(hass, fns, layouts)
         labels = lr.async_get(hass)
         for label, rows in found.items():
             lab = labels.async_get_label(label)
