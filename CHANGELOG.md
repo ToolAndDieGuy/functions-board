@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **The toolbar keeps its words.** Every button shows its name beside its icon, so the board is easier to learn; Undo and Redo have theirs too, and shorten to their icons first when the board is narrow. On a phone the names sit under the icons in the bottom bar, and every button fits without scrolling. Pause's "are you sure?" now covers the bottom bar on a phone instead of running off its edge.
+- **American English throughout**, as Home Assistant's own interface is: *Organize only*, color, canceled, labeled, anonymized. The anonymized Diagnostics file is now named `…_anonymized.json`.
+- For contributors: the board has a written design language (`docs/design.md`): a scale of sizes, spaces, corners and shadows on the board's styles, one pattern for each kind of control, and the words. A test holds new styles to the scale while the views move onto it.
+
 ## 0.20.1 (2026-12-05)
 
 - **Home Assistant 2026.12's button triggers in the sandbox.** *Button pressed* now also works on event buttons (wall switches and remotes that report presses), including *pressed twice* and more. The new *Button held* (which can repeat every so often while the button is held, for up to 30 seconds) and *Button let go* triggers run in the sandbox as they do in Home Assistant. On Home Assistant 2026.11 the sandbox keeps 2026.11's rules.

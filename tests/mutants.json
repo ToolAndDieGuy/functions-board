@@ -3181,13 +3181,22 @@
   "expect": "no stray"
  },
  {
-  "name": "phone: Pause confirmation span hidden at <= 900 px (0.18.3)",
+  "name": "phone: Pause confirmation span hidden in the bottom bar (0.18.3)",
   "file": "custom_components/functions_board/frontend/lib/styles.js",
-  "find": "@container (max-width:640px){.tools button:not([data-confirm]) span{display:none}.tools button:not([data-confirm]){padding:6px 7px}}",
-  "replace": "@container (max-width:640px){.tools button span{display:none}.tools button{padding:6px 7px}}",
+  "find": ".board.compact .bar .tools button:not([data-act=\"undo\"]):not([data-act=\"redo\"]) span{display:block}",
+  "replace": ".board.compact .bar .tools button span{display:none}",
   "suite": "board-regress",
   "only": "0.18.3",
   "expect": "Pause confirmation text stays visible"
+ },
+ {
+  "name": "phone: the toolbar's words hidden in the bottom bar (0.21.0)",
+  "file": "custom_components/functions_board/frontend/lib/styles.js",
+  "find": ".board.compact .bar .tools button:not([data-act=\"undo\"]):not([data-act=\"redo\"]) span{display:block}",
+  "replace": ".board.compact .bar .tools button:not([data-confirm]) span{display:none}",
+  "suite": "board-regress",
+  "only": "0.21.0",
+  "expect": "phone .412 px.: the words sit under the icons"
  },
  {
   "name": "versions: saved version blocks Layout menu and phone HA menu (0.18.3)",

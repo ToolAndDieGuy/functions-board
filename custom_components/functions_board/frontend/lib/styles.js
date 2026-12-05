@@ -13,7 +13,15 @@ export const STYLE = `
   /* white text on these passes 4.5:1 whatever the theme's own primary and success colours */
   --fb-primary-fill:color-mix(in srgb,var(--primary-color) 72%,#000);--fb-success-fill:color-mix(in srgb,var(--success-color,#43a047) 70%,#000);
   --fb-edge:color-mix(in srgb,var(--secondary-text-color) 75%,transparent);
-  --fb-dot:color-mix(in srgb,var(--secondary-text-color) 22%,transparent)}
+  --fb-dot:color-mix(in srgb,var(--secondary-text-color) 22%,transparent);
+  /* the design scale (docs/design.md, 0.21.0): every size, space, corner and shadow comes from here. Type: badges and
+     tags, secondary text, body and controls, section titles, dialog titles. Weights: 400, and 500 for titles, labels
+     and buttons */
+  --fb-t-xs:11px;--fb-t-sm:12px;--fb-t-md:13px;--fb-t-lg:15px;--fb-t-xl:18px;--fb-w-strong:500;--fb-lh:1.45;
+  --fb-s1:4px;--fb-s2:8px;--fb-s3:12px;--fb-s4:16px;--fb-s5:24px;
+  --fb-r1:6px;--fb-r2:12px;--fb-r-pill:999px;
+  --fb-h-dense:32px;--fb-h-form:36px;
+  --fb-e1:0 2px 8px rgba(0,0,0,.24);--fb-e2:0 8px 28px rgba(0,0,0,.34)}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 button{font:inherit;color:inherit}
@@ -58,9 +66,9 @@ button{font:inherit;color:inherit}
 .sbxs{margin:8px 0;padding-left:20px}
 .sbxs li{margin:4px 0}
 .sbxmore summary{cursor:pointer;font-weight:600;margin:6px 0}
-.board.compact .bar .tools{position:absolute;left:0;right:0;bottom:0;z-index:6;flex-wrap:nowrap;overflow-x:auto;justify-content:space-around;gap:2px;padding:4px 6px calc(4px + env(safe-area-inset-bottom,0px));background:var(--card-background-color);border-top:1px solid var(--divider-color)}
+.board.compact .bar .tools{position:absolute;left:0;right:0;bottom:0;z-index:6;flex-wrap:nowrap;overflow-x:auto;justify-content:space-around;gap:0;padding:4px 4px calc(4px + env(safe-area-inset-bottom,0px));background:var(--card-background-color);border-top:1px solid var(--divider-color)}
 .board.compact .bar .tools .sep{display:none}
-.board.compact{--fb-barh:calc(47px + env(safe-area-inset-bottom,0px))}
+.board.compact{--fb-barh:calc(52px + env(safe-area-inset-bottom,0px))}
 .board.compact .stage{margin-bottom:var(--fb-barh)}
 .board.compact .bar{flex-wrap:nowrap}
 .lfoot select{width:100%;padding:7px;border-radius:8px;border:1px solid var(--divider-color);background:var(--card-background-color);color:inherit;font:inherit;font-size:13px}
@@ -68,10 +76,10 @@ button{font:inherit;color:inherit}
 .main{position:relative;flex:1;display:flex;flex-direction:column;min-width:0;container-type:inline-size}
 .stage{position:relative;flex:1;display:flex;min-height:0}
 .bar{display:flex;align-items:center;gap:6px;padding:6px 10px;border-bottom:1px solid var(--divider-color);background:var(--card-background-color);min-height:52px;flex-wrap:wrap}
-.title{display:flex;align-items:center;gap:8px;min-width:0;flex:1 1 220px}
+.title{display:flex;align-items:center;gap:8px;min-width:min-content;flex:1 1 140px}
 .title .ib{flex:none}
 .title>ha-icon{--mdc-icon-size:24px;flex:none}
-.tt{min-width:0;flex:0 1 auto}
+.tt{min-width:4em;width:0;flex:0 1 max-content}
 .ttl{font-size:16px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .desc{font-size:12px;color:var(--secondary-text-color);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:44vw}
 .tools{display:flex;align-items:center;gap:2px;flex-wrap:wrap}
@@ -702,9 +710,16 @@ button:focus-visible,.chip:focus-visible,.mi:focus-visible{outline:2px solid var
 .noadmin{margin:auto;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;max-width:460px;padding:24px;color:var(--secondary-text-color);font-size:14px;line-height:1.5}
 .noadmin b{color:var(--primary-text-color);font-size:16px;font-weight:500}
 .noadmin ha-icon{--mdc-icon-size:40px}
-/* toolbar follows the board's own width (HA's sidebar, dashboard columns), not the window */
-@container (max-width:900px){.tools button.sec:not([data-confirm]) span{display:none}.tools button.sec:not([data-confirm]){padding:6px 7px}}
-@container (max-width:640px){.tools button:not([data-confirm]) span{display:none}.tools button:not([data-confirm]){padding:6px 7px}}
+/* toolbar follows the board's own width (HA's sidebar, dashboard columns), not the window. Its buttons keep their
+   words (people learn the board by them, 0.21.0): when it's short of room the mode chip and the separators go first,
+   then Undo and Redo shorten to their icons; on a phone (compact) the words sit under the icons, as in a tab bar */
+@container (max-width:1100px){.tools [data-act="undo"] span,.tools [data-act="redo"] span{display:none}}
+@container (max-width:900px){.bar .title .modechip,.bar .tools .sep{display:none}.tools button{padding:6px;gap:var(--fb-s1)}}
+.board.compact .bar .tools button{flex:1 0 auto;flex-direction:column;justify-content:center;gap:2px;min-width:var(--fb-h-dense);padding:var(--fb-s1) 2px 3px;font-size:var(--fb-t-xs);line-height:1.2}
+.board.compact .bar .tools button:not([data-act="undo"]):not([data-act="redo"]) span{display:block}
+.board.compact .bar .tools ha-icon{--mdc-icon-size:20px}
+/* a button asking "are you sure?" (Pause) covers the bottom bar with its question until it's answered or let go */
+.board.compact .bar .tools button[data-confirm]{position:absolute;inset:var(--fb-s1);z-index:1;flex-direction:row;font-size:var(--fb-t-md);white-space:normal;text-align:center;background:var(--card-background-color)}
 .scrim{display:none}
 .board.compact .list{position:absolute;z-index:8;top:0;bottom:0;left:0;width:min(300px,86%);box-shadow:6px 0 18px rgba(0,0,0,.3)}
 .board.compact:not(.nolist)>.scrim{display:block;position:absolute;inset:0;z-index:7;background:rgba(0,0,0,.35)}

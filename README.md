@@ -18,7 +18,7 @@ right where it was (more in [It's still Home Assistant](#its-still-home-assistan
 checks, changes and runs what: orange arrows set things off, blue ones change things, aqua ones run a script, and a
 cross on an arrow is a check that fails right now.
 
-![The Garage function: the garage door starts a timer, the timer finishing runs "Garage: left open", which checks auto-close and calls the "Close garage" script, which closes the door. Arrows are coloured by what they do; crosses on them show checks that fail right now.](https://raw.githubusercontent.com/ToolAndDieGuy/functions-board/main/docs/images/board.png)
+![The Garage function: the garage door starts a timer, the timer finishing runs "Garage: left open", which checks auto-close and calls the "Close garage" script, which closes the door. Arrows are colored by what they do; crosses on them show checks that fail right now.](https://raw.githubusercontent.com/ToolAndDieGuy/functions-board/main/docs/images/board.png)
 
 **Click a box to follow its chain.** Everything it depends on and everything it sets off lights up, and its bar holds
 what you can do with it, starting with **Edit** in Home Assistant's own editor.
@@ -116,7 +116,7 @@ with another (it offers where two may be one system, and says why) or separate i
    ordinary script, plus door-left-open and motion-light automations.
 4. **Pause** all of a function's automations, and turn them back on, from the board.
 5. **Node-RED:** your flows beside the rest of a function, read only.
-6. **Diagnostics** you choose to anonymise, every time, for bug reports.
+6. **Diagnostics** you choose to anonymize, every time, for bug reports.
 
 ![The Garage board on a phone, with its toolbar along the bottom](https://raw.githubusercontent.com/ToolAndDieGuy/functions-board/main/docs/images/phone.png)
 
@@ -152,7 +152,7 @@ Copy `custom_components/functions_board` into the `custom_components` folder of 
 
 ### Options
 
-**Settings → Devices & services → Functions Board → Configure** chooses what the board may change (**Organise only** or **Full manager**) and whether the board is available as a dashboard card.
+**Settings → Devices & services → Functions Board → Configure** chooses what the board may change (**Organize only** or **Full manager**) and whether the board is available as a dashboard card.
 
 ### First run
 
@@ -160,7 +160,7 @@ The page opens on a short welcome. **Import from my setup** lists the systems it
 
 ## What it changes in your Home Assistant
 
-The integration starts in **Organise only** mode. Creating a function creates a label (and, when importing, files
+The integration starts in **Organize only** mode. Creating a function creates a label (and, when importing, files
 pieces with no category under one with the function's name); adding or removing a piece adds or removes that label;
 **Pause** turns the function's automations off and on (and **Turn off** does it for one quiet automation). It never
 edits or deletes automations, scripts, helpers or devices. It raises a Repair when a function's automations or scripts use something
@@ -209,7 +209,7 @@ This is an early release (v0.20.1), and what would help most is hearing how it d
 minute and needs nothing from your setup. For questions and chat, there are
 [Discussions](https://github.com/ToolAndDieGuy/functions-board/discussions). For bugs and wrong or missing arrows,
 open an [issue](https://github.com/ToolAndDieGuy/functions-board/issues/new/choose): a screenshot and the
-automation's YAML help a lot, and so does a diagnostics file (anonymised is fine).
+automation's YAML help a lot, and so does a diagnostics file (anonymized is fine).
 
 ## Credits
 

@@ -4,8 +4,8 @@ Everything the board does, feature by feature. The [README](../README.md) has th
 
 ## Where things are
 
-- **The function list** (left): your functions, a search for anything in them, **+** for a new function. At its foot, **Tools**: Template Studio, Replace entity / device, the Import manager, and Help and diagnostics (what the board changes, and the diagnostics file), with the board's mode (Organise only or Full manager) and a link to change it.
-- **A function's header**: its name, the mode when it's Organise only, and **⋮** (edit its name, icon and colour, hide it, delete it). Then the toolbar:
+- **The function list** (left): your functions, a search for anything in them, **+** for a new function. At its foot, **Tools**: Template Studio, Replace entity / device, the Import manager, and Help and diagnostics (what the board changes, and the diagnostics file), with the board's mode (Organize only or Full manager) and a link to change it.
+- **A function's header**: its name, the mode when it's Organize only, and **⋮** (edit its name, icon and color, hide it, delete it). Then the toolbar:
   - **Add**: an automation, a script, a helper, a template helper (Template Studio), existing automations, scripts and helpers, or something from a recipe.
   - **Undo** and **Redo**.
   - **Layout**: a frame, a note, auto-arrange, which way the function flows, and what the arrows light up.
@@ -38,7 +38,7 @@ Everything the board does, feature by feature. The [README](../README.md) has th
 
 - **One board per function.** A function is a Home Assistant label. Everything carrying it is on the board, and still lives in its usual place under Settings.
 - **Arrows read from your configs:** what triggers each automation, what it checks, what it changes and which scripts it runs, including area, floor and label targets, purpose-specific triggers (a light turning on, a door opening), what template and other derived helpers read, scenes and groups (the box says how many things a scene sets or a group holds, without an arrow to each), and the buttons on a notification with the automations that answer them. Blueprint automations are read as Home Assistant fills them in. Real loops (an automation whose own effects can set it off again) are marked.
-- **Laid out for you:** arrows are coloured by what they do (orange sets something off, blue changes it, aqua runs a script) and run square-cornered from left to right in their own lanes, never alongside each other, from three points on each side of a box. Lines that share a point branch off it at a dot; point at a box (or select it) and its arrows are traced end to end through the shared line while the others fade; lines that cross without meeting hop over each other; arrows running back carry arrowheads along the way. A function flows left to right, or top to bottom if you choose. Boxes line up with what they connect to, separate chains are packed together, and **Auto-arrange** lays out a function again at any time, and runs on every import; **Keep in place** in a box's bar leaves that box where you put it, and Undo puts your own arrangement back. **Arrows → Style → Curved arrows** brings back curved arrows.
+- **Laid out for you:** arrows are colored by what they do (orange sets something off, blue changes it, aqua runs a script) and run square-cornered from left to right in their own lanes, never alongside each other, from three points on each side of a box. Lines that share a point branch off it at a dot; point at a box (or select it) and its arrows are traced end to end through the shared line while the others fade; lines that cross without meeting hop over each other; arrows running back carry arrowheads along the way. A function flows left to right, or top to bottom if you choose. Boxes line up with what they connect to, separate chains are packed together, and **Auto-arrange** lays out a function again at any time, and runs on every import; **Keep in place** in a box's bar leaves that box where you put it, and Undo puts your own arrangement back. **Arrows → Style → Curved arrows** brings back curved arrows.
 - **Click a box** to light up its chain; **Layout → Arrows…** chooses how far (upstream, downstream, both) and which kinds of arrow show. **Edit** in a box's bar, or a double-click, opens it in Home Assistant's own editor without leaving the board: an automation's or script's editor, a helper's settings, a scene's editor.
 - **Live:** states on every box, runs pulse as they happen, last-run failures and unavailable entities are flagged, and **Runs** lists every run in the function; picking one lights the arrows it actually used.
 - **Import** finds the functions already in your setup. It traces every automation and script (and your Node-RED flows, while the board reads them) and groups the ones that trigger, change or call each other, start from the same device, or are named as one system, with the categories you already use, and shows what is left over. Where two groups may be one system it offers to merge them and says why; a merged group shows what it's made from and can be separated again, so you decide where one system ends. Import them all or one at a time, start from labels you already have, or pick items by hand.
@@ -73,8 +73,8 @@ The screenshots come from the demo setup the tests run on: a garage door that st
 
 <table>
 <tr>
-<td width="44%" valign="top"><b>The Key</b> says what each colour, line, dot, outline and mark means, and switches outside items, suggestions and Node-RED flows on and off.<br><br><img src="images/key.png" alt="The Key: arrow colours and styles for triggers, checks, changes, script calls, helper inputs, loops and test buttons, then outlines and state marks"></td>
-<td width="56%" valign="top"><b>A function's menu</b> renames it, hides it from the board, or deletes it, with or without its automations, scripts and helpers (Full manager).<br><br><img src="images/menu.png" alt="The menu of the Garage function: Edit name, icon, colour; Hide from board; Delete function; Delete function and its items"></td>
+<td width="44%" valign="top"><b>The Key</b> says what each color, line, dot, outline and mark means, and switches outside items, suggestions and Node-RED flows on and off.<br><br><img src="images/key.png" alt="The Key: arrow colors and styles for triggers, checks, changes, script calls, helper inputs, loops and test buttons, then outlines and state marks"></td>
+<td width="56%" valign="top"><b>A function's menu</b> renames it, hides it from the board, or deletes it, with or without its automations, scripts and helpers (Full manager).<br><br><img src="images/menu.png" alt="The menu of the Garage function: Edit name, icon, color; Hide from board; Delete function; Delete function and its items"></td>
 </tr>
 </table>
 
@@ -189,7 +189,7 @@ To show a function to someone (a forum post asking for help, say), open it, then
 **As Home Assistant YAML instead**. You get one YAML file of its automations, scripts and helpers, in Home
 Assistant's package layout: helpers made in the UI as Home Assistant keeps them, helpers set up in YAML read back
 from what Home Assistant shows of them, an automation made from a blueprint as the automation it makes. Choose
-anonymised or real names, as for any diagnostics file: anonymised, names and ids are stand-ins and what someone wrote
+anonymized or real names, as for any diagnostics file: anonymized, names and ids are stand-ins and what someone wrote
 is replaced by its length. It's for reading: what the function uses is your home's. To share an automation for others
 to use in their own homes, Home Assistant's [blueprints](https://www.home-assistant.io/docs/automation/using_blueprints/)
 are the way.
@@ -219,7 +219,7 @@ It needs room: a **panel** view gives it the whole page, or in a **sections** vi
 
 Each automation and script config is read for:
 
-| Arrow | Colour | Comes from |
+| Arrow | Color | Comes from |
 | --- | --- | --- |
 | triggers | orange | state, numeric state, event, MQTT, device and purpose-specific triggers (`light.turned_on`, `door.opened`...) |
 | is checked or read by | grey, dashed | conditions, and entities named in templates |
@@ -259,7 +259,7 @@ The two get along. If you use Node-RED as well, the board can show your flows ne
 The board works with the keyboard alone: **Tab** reaches the board, the arrow keys move from box to box, **Space**
 selects, **Enter** opens, **Escape** goes back a step. Each box has a spoken name with what it shows, what it's
 connected to and any problems. Dialogs and the side drawer take focus when they open and give it back when they
-close. Colours pass WCAG AA contrast in dark and light mode, and if your system asks for less motion the board's
+close. Colors pass WCAG AA contrast in dark and light mode, and if your system asks for less motion the board's
 animations stop. A test suite (axe-core plus keyboard checks) holds it to that on every change; if something
 doesn't work with your screen reader or setup, please open an issue.
 
