@@ -2258,7 +2258,6 @@ export class FunctionsBoard extends HTMLElement {
         },
         // Template Studio (0.17.0): Explain
         explain: {
-          'tx-open': () => { this._txOpen({}); },
           'ts-inspect': () => { if (this._sel) this._txFromBox(this._sel); },
           'tx-src': (el) => { this._txPick(+el.dataset.i); },
           'tx-fix': (el) => { this._txFix(+el.dataset.i); },
@@ -2271,6 +2270,8 @@ export class FunctionsBoard extends HTMLElement {
         wizard: {
           'tw-open': (el) => { if (!this._ver) this._twOpen({ goal: el.dataset.kind || null }); },
           'tw-mode': (el) => { this._twMode(el.dataset.v); },
+          // 0.20.1: Explain a template you have, from the studio (it left the sidebar's Tools)
+          'tw-explain-any': () => { this._twClosed(); this._txOpen({}); },
           'tw-ctype': (el) => { this._twAct('ctype', el); },
           'tw-goal': (el) => { this._twGoal(el.dataset.goal); },
           'tw-goal-change': () => { if (this._tsw) { this._tsw.goalOpen = true; this._twDraw(); } },

@@ -3490,5 +3490,14 @@
   "suite": "board-regress",
   "only": "0.17.0 Explain a template",
   "expect": "never shows the other tab"
+ },
+ {
+  "name": "styles: Pick items rows spill over the hint again (0.20.1)",
+  "file": "custom_components/functions_board/frontend/lib/styles.js",
+  "find": ".mbody .picks{flex:1 1 auto;min-height:240px;max-height:none;overflow:auto}",
+  "replace": ".mbody .picks{max-height:none;min-height:0;overflow:visible}",
+  "suite": "board-regress",
+  "only": "0.20.1 Import",
+  "expect": "Pick items \\(desktop\\)"
  }
 ]
