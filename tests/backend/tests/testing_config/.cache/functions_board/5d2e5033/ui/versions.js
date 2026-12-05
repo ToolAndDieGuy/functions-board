@@ -526,7 +526,9 @@ export const versionsPart = {
       const needSync = [...new Set(plan.rejoin.concat(plan.recreate, plan.write.filter((k) => (snap.members || []).includes(k))))];
       for (const k of needSync) {
         let id = k.startsWith('device:') ? k : findLive(k);
-        if (id && !k.startsWith('device:') && id !== k) {
+        // (0.20.1: only a recreated item gets its old entity ID back: one renamed in Home Assistant since keeps its new
+        // ID, which other automations and dashboards may use by now)
+        if (id && !k.startsWith('device:') && id !== k && plan.recreate.includes(k)) {
           const renamed = await this._ws({ type: 'config/entity_registry/update', entity_id: id, new_entity_id: k }, { optional: 'Home Assistant refuses an entity id already taken', fallback: false });
           if (renamed !== false) id = k;
         }
