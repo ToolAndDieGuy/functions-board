@@ -197,6 +197,7 @@ export const TPL_WORDS = {
     'test:is_hidden_entity': 'is a hidden entity',
     'test:is_number': 'is a number, or text that reads as one',
     'test:datetime': 'is a date and time',
+    'test:timedelta': 'is a length of time',
     'test:list': 'is a list',
     'test:set': 'is a set',
     'test:tuple': 'is a tuple',

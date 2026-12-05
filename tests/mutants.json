@@ -3433,5 +3433,45 @@
   "suite": "board-regress",
   "only": "0.20.0 Replace entity",
   "expect": "Current function scope finds UI automations"
+ },
+ {
+  "name": "sandbox: button.pressed takes any declared press type, not the first (0.20.1)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "const want = first(pc === 1 ? ['single_press', 'press_end', 'press_start'] : ['multi_press']);",
+  "replace": "const want = pc === 1 && ['single_press', 'press_end', 'press_start'].includes(A.event_type) ? A.event_type : first(pc === 1 ? ['single_press', 'press_end', 'press_start'] : ['multi_press']);",
+  "suite": "sandbox",
+  "expect": "a type after the first it declares"
+ },
+ {
+  "name": "sandbox: button.pressed ignores press_count (0.20.1)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "(pc === 1 || Number(A.press_count) === pc)",
+  "replace": "true",
+  "suite": "sandbox",
+  "expect": "three presses do not fire it"
+ },
+ {
+  "name": "sandbox: button.held repeats past 30 s (0.20.1)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "export const SBX_HOLD_MS = 30000;",
+  "replace": "export const SBX_HOLD_MS = 300000;",
+  "suite": "sandbox",
+  "expect": "no repeat that would come at or after 30 s"
+ },
+ {
+  "name": "sandbox: button.held repeats go on after the next event (0.20.1)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "if (p === 'button.held') this._heldStop(it, i, id, old, nu);",
+  "replace": "",
+  "suite": "sandbox",
+  "expect": "the next event ends the repeats"
+ },
+ {
+  "name": "sandbox: 2026.12 button rules on an older Home Assistant (0.20.1)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "return spec && spec.since && !haAtLeast(this.o.haVersion, spec.since) ? null : spec;",
+  "replace": "return spec;",
+  "suite": "sandbox",
+  "expect": "on Home Assistant 2026.11"
  }
 ]

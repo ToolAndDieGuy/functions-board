@@ -20,6 +20,7 @@ import asyncio
 import inspect
 import json
 from pathlib import Path
+import re
 import sys
 import tempfile
 
@@ -49,7 +50,8 @@ def _params(func: object) -> list[str] | None:
         elif p.default is not p.empty:
             d = repr(p.default)
             # Home Assistant's "no default given" marker: optional, with nothing to show
-            out.append(p.name + "=?" if " at 0x" in d else f"{p.name}={d}"[:60])
+            # (an object without a repr, or since 2026.12 a named sentinel such as _SENTINEL)
+            out.append(p.name + "=?" if " at 0x" in d or re.fullmatch(r"_?[A-Z][A-Z_]*", d) else f"{p.name}={d}"[:60])
         else:
             out.append(p.name)
     return out

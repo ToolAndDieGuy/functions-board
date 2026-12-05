@@ -1,7 +1,7 @@
 # Tests
 
 ```sh
-sh tests/setup.sh all        # once: Home Assistant 2026.11.1 (venv314), test and demo configs, Playwright, backend venv
+sh tests/setup.sh all        # once: Home Assistant's newest release (venv314; FB_HA=min: the oldest supported), test and demo configs, Playwright, backend venv
 sh tests/run.sh              # rules, library, Python units, and the board on the fake Home Assistant (about 2 min)
 sh tests/run.sh --ha         # also everything on a fresh real test Home Assistant (results: tests/.results/)
 sh tests/run.sh --ha --keep --only e2e-ui      # one suite, on the Home Assistant as it is
@@ -21,7 +21,7 @@ The tests are layers. Each one tests what the layer below can't, and is as fast 
 | 2. Units | `wiring`, `import`, `problems`, `sandbox`, `builder`, `clock`, `link`, `store` `.test.js`; `backend/`; `diff/` | Node; pytest | the board's library (pure functions) and the Python side, case by case; the sandbox against Home Assistant's own core |
 | 3. The board | `board/` | Chromium, a fake Home Assistant | everything the board draws and does, in parallel, in seconds per test |
 | 4. Home Assistant | `e2e/` | Chromium, a real Home Assistant | what only the real thing can show: its API, its frontend, templates, isolation, privacy |
-| 5. Weekly | `.github/workflows/weekly.yml` | a real Home Assistant (pinned, and the newest beta) | Home Assistant changing under us; checks that went blind (mutants); flaky tests; the size budget; README pictures out of date |
+| 5. Weekly | `.github/workflows/weekly.yml` | a real Home Assistant (the newest release, the newest beta, and the oldest supported) | Home Assistant changing under us; checks that went blind (mutants); flaky tests; the size budget; README pictures out of date |
 
 A check belongs in the lowest layer that can make it fail. A layout rule is a board test, not a Home Assistant
 test; how `analyze()` reads one automation shape is a unit test, not a board test.

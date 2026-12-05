@@ -5,8 +5,10 @@ name: Weekly
 #  - beta: against Home Assistant's newest release, betas included: the quick tests, whether its per-entity
 #    triggers changed (the sandbox copies them), and every suite on a real Home Assistant, so a breaking change
 #    is found before release day (issues labelled ha-beta).
+#  - minimum: the same suites on the oldest Home Assistant the board supports (FB_HA=min in tests/setup.sh), since
+#    every other job follows the newest release (issues labelled ha-minimum).
 #  - mutants: every break in tests/mutants.json, each caught by the check it names (issues labelled test-gap).
-#  - strict: everything on the pinned Home Assistant with FB_STRICT=1: no flaky test, and nothing quarantined for
+#  - strict: everything on Home Assistant's newest release with FB_STRICT=1: no flaky test, and nothing quarantined for
 #    more than 30 days; with the size test (1,000 automations: import and open within their time budgets)
 #    (issues labelled test-gap).
 #  - jitter: the board suites on fakes that answer late and out of turn (FB_JITTER, tests/board/fake-ha.js), with a
@@ -25,7 +27,7 @@ on:
       only:
         description: "Which job to run by hand"
         type: choice
-        options: [all, beta, mutants, strict, jitter, diff, pictures]
+        options: [all, beta, minimum, mutants, strict, jitter, diff, pictures]
         default: all
 
 permissions:
@@ -95,6 +97,53 @@ jobs:
           else
             gh issue create --title "Home Assistant ${HA_VERSION:-beta} breaks something" --label ha-beta --body "$body"
           fi
+
+  minimum:
+    if: github.event_name == 'schedule' || inputs.only == 'all' || inputs.only == 'minimum'
+    name: On the oldest Home Assistant it supports
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      FB_HA: min
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: tests/setup.sh
+      - name: System libraries
+        run: sudo apt-get update && sudo apt-get install -y libturbojpeg0 || sudo apt-get install -y libturbojpeg
+      - name: Set up the oldest supported Home Assistant and Playwright
+        run: |
+          sh tests/setup.sh && sh tests/setup.sh backend
+          npx playwright install --with-deps chromium
+          echo "HA_VERSION=$(venv314/bin/python -c 'from homeassistant.const import __version__ as v; print(v)')" >> "$GITHUB_ENV"
+      - name: Quick tests
+        run: sh tests/run.sh
+      - name: Start Home Assistant
+        if: success() || failure()
+        run: sh tests/start-ha.sh
+      - name: Every browser suite
+        if: success() || failure()
+        run: sh tests/run.sh --ha
+      - name: Home Assistant log and screenshots
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: minimum-failure
+          path: |
+            ha/hass.log
+            tests/e2e/.state/shots/
+      - name: Open an issue, or add to the open one
+        if: failure() && github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          run="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          sh .github/issue.sh ha-minimum "The board breaks on Home Assistant ${HA_VERSION}, the oldest it supports" "The weekly run on the oldest supported Home Assistant (${HA_VERSION}) failed: $run. Either fix it, or raise the minimum (hacs.json, FB_HA_MIN in tests/setup.sh, the README)."
 
   mutants:
     if: github.event_name == 'schedule' || inputs.only == 'all' || inputs.only == 'mutants'
