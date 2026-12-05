@@ -23,6 +23,35 @@ const regWhenThere = async (page, id) => ((await page.evaluate((k) => !!document
 const hasLabel = async (page, id, label) => { const r = await regWhenThere(page, id); return !!r && (r.labels || []).includes(label); };
 const api = (page, method, p, body) => page.evaluate(([m, p, b]) => document.querySelector('home-assistant').hass.callApi(m, p, b).catch((e) => { throw new Error(m + ' ' + p + ': ' + JSON.stringify(e)); }), [method, p, body]);
 
+test('0.20.1 Import → Pick items: the list scrolls inside its box, and the hint below it is never covered', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  await fbq(page, '.lfoot [data-act="import"]').click();
+  await fbq(page, '.modal [data-act="mgr-tab"][data-tab="pick"]').click();
+  await until(() => el(page, (b) => b._$.modal.querySelectorAll('.picks label.pick').length > 20 || null), 10000);
+  for (const [w, h, what] of [[1400, 860, 'desktop'], [412, 860, 'phone']]) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.waitForTimeout(300);
+    const g = await el(page, (b) => {
+      const p = b._$.modal.querySelector('.picks'), hint = b._$.modal.querySelector('.mbody .hint'), r = p.getBoundingClientRect();
+      return { overflow: getComputedStyle(p).overflowY, scrolls: p.scrollHeight > p.clientHeight + 1, boxBottom: Math.round(r.bottom), hintTop: Math.round(hint.getBoundingClientRect().top), h: Math.round(r.height) };
+    });
+    check(`0.20.1 Pick items (${what}): the list is its own scroller, at least 200 px tall, ending above the hint`,
+      g.overflow === 'auto' && g.scrolls && g.h >= 200 && g.hintTop >= g.boxBottom, g);
+  }
+  await ctx.close();
+});
+
+test('0.20.1 Explain a template: from Template Studio (it left the sidebar\'s Tools)', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  check('0.20.1 the sidebar\'s Tools no longer list Explain a template', (await fbq(page, '.lfoot [data-act="tx-open"]').count()) === 0);
+  await fbq(page, '.lfoot [data-act="tw-open"]').click();
+  await fbq(page, '.modal .twdlg [data-act="tw-explain-any"]').click();
+  await fbq(page, '.modal .txdlg textarea[name="txtpl"]').waitFor({ timeout: 8000 });
+  check('0.20.1 Template Studio\'s Explain a template opens Explain, empty, asking for a template', (await el(page, (b) => !!b._tx && b._tx.text === '' && !b._tsw && !b._$.modal.querySelector('.twdlg'))), await el(page, (b) => ({ tx: !!b._tx, tsw: !!b._tsw })));
+  check('0.20.1 Explain from the studio: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
 test('1.1 Resume leaves off what was off before Pause', async ({ browser }) => {
   const { ctx, page } = await imported(browser);
   const lid = await openFn(page, /garage/i);

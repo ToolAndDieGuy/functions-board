@@ -372,7 +372,7 @@ export const wizardPart = {
       m.hidden = false;
       m.innerHTML = `<div class="dlg twdlg" role="dialog" aria-modal="true" aria-label="${esc(T('tw_h'))}">
         <div class="twhead"><ha-icon icon="mdi:code-braces-box"></ha-icon><div class="twheadm"><h3>${tw.key ? T('tw_h_of', { name: esc(tw.name) }) : T('tw_h')}</h3><div class="hint">${T('tw_lead')}</div></div>
-          <div class="twtabs" role="tablist"><button role="tab" class="chip${tw.mode === 'guided' ? ' on' : ''}" aria-selected="${tw.mode === 'guided' ? 'true' : 'false'}" data-act="tw-mode" data-v="guided">${T('tw_mode_guided')}</button><button role="tab" class="chip${tw.mode === 'custom' ? ' on' : ''}" aria-selected="${tw.mode === 'custom' ? 'true' : 'false'}" data-act="tw-mode" data-v="custom">${T('tw_mode_custom')}</button></div>
+          <div class="twtabs" role="tablist"><button role="tab" class="chip${tw.mode === 'guided' ? ' on' : ''}" aria-selected="${tw.mode === 'guided' ? 'true' : 'false'}" data-act="tw-mode" data-v="guided">${T('tw_mode_guided')}</button><button role="tab" class="chip${tw.mode === 'custom' ? ' on' : ''}" aria-selected="${tw.mode === 'custom' ? 'true' : 'false'}" data-act="tw-mode" data-v="custom">${T('tw_mode_custom')}</button><button class="chip" data-act="tw-explain-any" title="${T('tw_explain_any_t')}"><ha-icon icon="mdi:text-box-search-outline"></ha-icon>${T('tw_explain_any')}</button></div>
         </div>
         <div class="twgrid">
           <div class="twnowbox" aria-live="polite"></div>

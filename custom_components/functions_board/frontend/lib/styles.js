@@ -395,7 +395,8 @@ svg path.e.prob{stroke:var(--error-color,#db4437);stroke-dasharray:5 4}
 .chip span{color:var(--secondary-text-color);font-variant-numeric:tabular-nums}
 .chip.on{background:color-mix(in srgb,var(--primary-color) 18%,transparent);border-color:var(--primary-color)}
 .dlg label.tg2{flex-direction:row;align-items:center;gap:6px;font-size:12px;margin-left:auto;color:var(--secondary-text-color)}
-.mbody .picks{max-height:none;min-height:0;overflow:visible}
+.mbody .picks{flex:1 1 auto;min-height:240px;max-height:none;overflow:auto}
+.mbody .picks~.hint{flex:none}
 .dlg label.pick.infn{opacity:.6}
 .dlg label.mrow.nolab{opacity:.6;cursor:default}
 .menu{position:absolute;z-index:25;min-width:200px;max-height:70%;overflow:auto;padding:4px;border-radius:12px;background:var(--card-background-color);border:1px solid var(--divider-color);box-shadow:0 8px 24px rgba(0,0,0,.3)}
