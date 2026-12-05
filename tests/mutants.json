@@ -3499,5 +3499,58 @@
   "suite": "board-regress",
   "only": "0.20.1 Import",
   "expect": "Pick items \\(desktop\\)"
+ },
+ {
+  "name": "versions: restore renames an entity renamed since back to its old ID (0.20.1)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": " && id !== k && plan.recreate.includes(k)) {",
+  "replace": " && id !== k) {",
+  "suite": "e2e-regress",
+  "only": "0.20.1 Restoring",
+  "expect": "still in the function"
+ },
+ {
+  "name": "replace: deleted entities (registry IDs only) aren't listed as broken (0.20.1)",
+  "file": "custom_components/functions_board/frontend/ui/replace.js",
+  "find": "if (!regIds.has(ref)) kind = 'deleted';",
+  "replace": "if (false) kind = 'deleted';",
+  "suite": "board-regress",
+  "only": "0.20.1 Replace as a person",
+  "expect": "lists what's broken first"
+ },
+ {
+  "name": "replace: scenes made in the editor aren't scanned (0.20.1)",
+  "file": "custom_components/functions_board/frontend/ui/replace.js",
+  "find": "if (res.changed) items.push({ kind: 'scene',",
+  "replace": "if (false) items.push({ kind: 'scene',",
+  "suite": "board-regress",
+  "only": "0.20.1 Replace as a person",
+  "expect": "editor's scene and the group helper"
+ },
+ {
+  "name": "replace: a removed device gets no rows from its configs (0.20.1)",
+  "file": "custom_components/functions_board/frontend/ui/replace.js",
+  "find": "      if (!oldEnts.length) this._repGhostRows();\n",
+  "replace": "\n",
+  "suite": "board-regress",
+  "only": "0.20.1 Replace as a person",
+  "expect": "Device mode on a removed device"
+ },
+ {
+  "name": "replace: a deleted entity's registry ID in a device row isn't mapped (0.20.1)",
+  "file": "custom_components/functions_board/frontend/ui/replace.js",
+  "find": "          if (oa !== target) regMap[oa] = target;",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.20.1 Replace as a person",
+  "expect": "names the new device and the new sensor"
+ },
+ {
+  "name": "replace: states.sensor['x'] isn't replaced (0.20.1)",
+  "file": "custom_components/functions_board/frontend/lib/replace.js",
+  "find": "      if (!to || !ENT_ID_RE.test(to)) return m;",
+  "replace": "      return m;",
+  "suite": "replace",
+  "expect": "either quotes"
  }
 ]

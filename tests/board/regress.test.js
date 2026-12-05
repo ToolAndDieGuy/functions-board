@@ -52,6 +52,78 @@ test('0.20.1 Explain a template: from Template Studio (it left the sidebar\'s To
   await ctx.close();
 });
 
+test('0.20.1 Replace as a person would: broken entities first, likely replacements, scenes, helpers, a removed device, dashboards listed', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await setMode(page, 'full');
+  const garage = await openFn(page, /garage/i);
+  const autoKey = await el(page, (b) => [...b._model.nodes.keys()].find((k) => k.startsWith('automation.')));
+  const cfgId = fake.states.get(autoKey).attributes.id;
+  const DEL = 'aaaabbbbccccddddeeeeffff00001111';
+  const reg = (entity_id, more) => fake.entities.set(entity_id, Object.assign({ entity_id, unique_id: entity_id, platform: 'demo', name: null, original_name: entity_id, labels: [], categories: {}, area_id: null,
+    device_id: null, disabled_by: null, hidden_by: null, entity_category: null, icon: null, id: 'r_' + entity_id.replace(/\W/g, '_'), has_entity_name: false, options: {}, config_entry_id: null,
+    translation_key: null, created_at: Date.now() / 1000, modified_at: Date.now() / 1000 }, more || {}));
+  // a renamed sensor (the old ID used, gone), its new ID; a deleted entity known only by its registry ID, on a removed device
+  reg('sensor.kitchen_temperature', { id: 'bbbbccccddddeeeeffff000011112222', device_id: 'dev_new_motion' });
+  await fake.setState('sensor.kitchen_temperature', '21', { friendly_name: 'Kitchen temperature' });
+  reg('binary_sensor.hall_motion_2', { id: 'ccccddddeeeeffff0000111122223333', device_id: 'dev_new_motion' });
+  await fake.setState('binary_sensor.hall_motion_2', 'off', { friendly_name: 'Hall motion 2', device_class: 'motion' });
+  fake.devices.push({ id: 'dev_new_motion', name: 'New hall sensor', name_by_user: null, labels: [], area_id: null, disabled_by: null });
+  fake.autos[cfgId].triggers.push({ trigger: 'numeric_state', entity_id: 'sensor.kitchen_temp', above: 25 });
+  fake.autos[cfgId].triggers.push({ trigger: 'device', device_id: 'dev_dead_motion', domain: 'binary_sensor', entity_id: DEL, type: 'motion' });
+  delete fake.autoByEntity[autoKey];
+  // a scene made in the editor, and one in YAML, both setting the old sensor's light... and a group helper set up in Settings
+  reg('scene.evening', { labels: [garage], platform: 'homeassistant' });
+  fake.sceneCfgs = { sc1: { id: 'sc1', name: 'Evening', entities: { 'sensor.kitchen_temp': { state: '20' }, 'light.bed_light': { state: 'on' } } } };
+  await fake.setState('scene.evening', 'unknown', { friendly_name: 'Evening', id: 'sc1', entity_id: ['sensor.kitchen_temp', 'light.bed_light'] });
+  reg('scene.yaml_night', { labels: [garage], platform: 'homeassistant' });
+  await fake.setState('scene.yaml_night', 'unknown', { friendly_name: 'YAML night', entity_id: ['sensor.kitchen_temp'] });
+  fake.helperEntries.push({ entry_id: 'grp1', domain: 'group', title: 'Warm rooms', options: { group_type: 'sensor', entities: ['sensor.kitchen_temp', 'sensor.outside_temperature'], type: 'max' } });
+  reg('sensor.warm_rooms', { platform: 'group', config_entry_id: 'grp1', labels: [garage] });
+  await fake.setState('sensor.warm_rooms', '21', { friendly_name: 'Warm rooms' });
+  // a dashboard with a card on the old sensor
+  fake.dashboards = [{ url_path: 'dashboard-kitchen', title: 'Kitchen', mode: 'storage' }];
+  fake.dashCfgs = { 'dashboard-kitchen': { views: [{ cards: [{ type: 'entity', entity: 'sensor.kitchen_temp' }] }] } };
+  await el(page, async (b, l) => { b._store.changed('reg'); b._store.changed('cfg:'); await b._loadRegistries(); await b._open(l, true); }, garage);
+
+  // 1. broken first: the missing sensor and the deleted entity, each with where it's used, at the top of the Old pick
+  await el(page, (b) => b._repOpen({}));
+  await until(() => el(page, (b) => (b._rep && b._rep.broken && b._rep.broken.length) || null), 8000);
+  const broken = await el(page, (b) => b._rep.broken.map((x) => [x.ref, x.kind]));
+  const rows = await el(page, (b) => [...b._$.modal.querySelectorAll('.repbroken [data-act="rep-broken"]')].map((x) => x.dataset.v));
+  check('0.20.1 Replace lists what\'s broken first: the missing sensor and the deleted entity (by its registry ID), with buttons to pick them',
+    broken.some(([r, k]) => r === 'sensor.kitchen_temp' && k === 'missing') && broken.some(([r, k]) => r === DEL && k === 'deleted') && rows.includes('sensor.kitchen_temp') && rows.includes(DEL), { broken, rows });
+  // 2. picking the missing one: the rename it most likely was is offered
+  await fbq(page, '.repbroken [data-act="rep-broken"][data-v="sensor.kitchen_temp"]').click();
+  const sugg = await el(page, (b) => [...b._$.modal.querySelectorAll('[data-act="rep-sugg"]')].map((x) => x.dataset.v));
+  check('0.20.1 ... picking the missing sensor offers its likely rename to replace it with', sugg[0] === 'sensor.kitchen_temperature', sugg);
+  await fbq(page, '[data-act="rep-sugg"][data-v="sensor.kitchen_temperature"]').click();
+  await fbq(page, '.repdlg [data-act="rep-scope"][data-v="home"]').click();
+  await until(() => el(page, (b) => (b._rep && !b._rep.scanning && b._rep.plan) || null), 10000);
+  const plan = await el(page, (b) => ({ items: b._rep.plan.items.map((x) => [x.kind, x.id]), manual: b._rep.plan.manual.map((x) => [x.kind, x.id, x.reason]) }));
+  check('0.20.1 Replace finds the automation, the editor\'s scene and the group helper to update; the YAML scene and the dashboard card to change by hand',
+    plan.items.some(([k, id]) => k === 'automation' && id === autoKey) && plan.items.some(([k, id]) => k === 'scene' && id === 'scene.evening') && plan.items.some(([k, id]) => k === 'helper' && id === 'sensor.warm_rooms')
+    && plan.manual.some(([k, id]) => k === 'scene' && id === 'scene.yaml_night') && plan.manual.some(([k, id, why]) => k === 'dashboard' && why === 'dashboard'), plan);
+  await fbq(page, '.repdlg [data-act="rep-apply"]').click();
+  await until(() => el(page, (b) => b._$.modal.hidden || null), 10000);
+  check('0.20.1 ... applied: the scene and the group now use the new sensor', JSON.stringify(fake.sceneCfgs.sc1).includes('sensor.kitchen_temperature') && !JSON.stringify(fake.sceneCfgs.sc1).includes('kitchen_temp"')
+    && fake.helperEntries.find((e) => e.entry_id === 'grp1').options.entities.includes('sensor.kitchen_temperature'), { scene: fake.sceneCfgs.sc1, grp: fake.helperEntries.find((e) => e.entry_id === 'grp1').options });
+  check('0.20.1 ... and the dashboard is left as it was (the board never writes dashboards)', JSON.stringify(fake.dashCfgs).includes('sensor.kitchen_temp"'));
+
+  // 3. a dead device removed, a new one paired: the rows come from what the automation holds next to the old device
+  await el(page, (b) => b._repOpen({ mode: 'device', from: 'dev_dead_motion' }));
+  await el(page, (b) => b._repPick('rep_to_dev', 'dev_new_motion'));
+  await until(() => el(page, (b) => (b._rep && b._rep.devRows.length) || null), 8000);
+  const ghost = await el(page, (b) => b._rep.devRows.map((x) => [x.oldId, x.newId]));
+  check('0.20.1 Device mode on a removed device: the deleted entity\'s registry ID becomes a row, mapped to the new device\'s motion sensor', JSON.stringify(ghost) === JSON.stringify([[DEL, 'binary_sensor.hall_motion_2']]), ghost);
+  await until(() => el(page, (b) => (b._rep && !b._rep.scanning && b._rep.plan && b._rep.plan.items.length) || null), 10000);
+  await fbq(page, '.repdlg [data-act="rep-apply"]').click();
+  await until(() => el(page, (b) => b._$.modal.hidden || null), 10000);
+  const dt = fake.autos[cfgId].triggers.find((t) => t.trigger === 'device');
+  check('0.20.1 ... applied: the device trigger names the new device and the new sensor\'s registry ID, as Home Assistant\'s editor would', dt.device_id === 'dev_new_motion' && dt.entity_id === 'ccccddddeeeeffff0000111122223333', dt);
+  check('0.20.1 Replace as a person would: no errors, nothing unknown asked', page.logs.length === 0 && fake.unknown.length === 0, { logs: page.logs, unknown: fake.unknown });
+  await ctx.close();
+});
+
 test('1.1 Resume leaves off what was off before Pause', async ({ browser }) => {
   const { ctx, page } = await imported(browser);
   const lid = await openFn(page, /garage/i);

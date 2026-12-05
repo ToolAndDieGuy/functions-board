@@ -36,10 +36,22 @@ export function replaceInText(text, entityMap) {
   const idPat = keys.map(escRe).join('|');
   const re = new RegExp(`(^|[^a-zA-Z0-9_.])(?:states\\.(${idPat})(?![a-zA-Z0-9_])|(${idPat})(?![a-zA-Z0-9_]|\\.[a-zA-Z0-9_]))`, 'g');
   let count = 0;
-  const value = text.replace(re, (m, pfx, sId, bareId) => {
+  let value = text.replace(re, (m, pfx, sId, bareId) => {
     count += 1;
     return sId ? `${pfx}states.${map[sId]}` : pfx + map[bareId];
   });
+  // 0.20.1: the subscript form, states.sensor['kitchen'] (or "kitchen"), as Home Assistant's templates allow
+  const ents = keys.filter((k) => ENT_ID_RE.test(k));
+  if (ents.length) {
+    const sub = new RegExp(`(^|[^a-zA-Z0-9_.])states\\.([a-z_][a-z0-9_]*)\\[\\s*(['"])([a-z0-9_]+)\\3\\s*\\]`, 'g');
+    value = value.replace(sub, (m, pfx, dom, q, obj) => {
+      const to = map[dom + '.' + obj];
+      if (!to || !ENT_ID_RE.test(to)) return m;
+      count += 1;
+      const [nd, no] = to.split('.');
+      return `${pfx}states.${nd}[${q}${no}${q}]`;
+    });
+  }
   return { value, count };
 }
 
@@ -340,4 +352,42 @@ export function suggestDeviceMapping(oldEnts, newEnts) {
         .concat(news.filter((n) => n.domain !== o.domain))
         .map((n) => ({ id: n.entity_id, name: n.name, domain: n.domain })),
     }));
+}
+
+// 0.20.1: what configs hold next to a device that's gone from the registry (a dead device removed): each entity
+// reference (an entity ID, or the registry ID Home Assistant's editor writes) beside its device_id, with the domain the
+// device trigger, condition or action names. The rows to map when the old device's entities can't be listed.
+export function ghostDeviceRefs(configs, deviceId) {
+  const out = new Map();
+  const walk = (v) => {
+    if (Array.isArray(v)) { v.forEach(walk); return; }
+    if (!v || typeof v !== 'object') return;
+    if (v.device_id === deviceId && typeof v.entity_id === 'string') {
+      const ref = v.entity_id.trim();
+      if ((ENT_ID_RE.test(ref) || REGID_RE.test(ref)) && !out.has(ref)) {
+        out.set(ref, { ref, domain: typeof v.domain === 'string' ? v.domain : ENT_ID_RE.test(ref) ? ref.split('.')[0] : '', n: 0 });
+      }
+      if (out.has(ref)) out.get(ref).n += 1;
+    }
+    Object.values(v).forEach(walk);
+  };
+  (configs || []).forEach(walk);
+  return [...out.values()];
+}
+
+// 0.20.1: likely replacements for an entity that's gone (renamed, or replaced by a new one): same domain, ranked by the
+// words of its object ID they share (sensor.kitchen_temp → sensor.kitchen_temperature), then by device class
+export function suggestReplacements(oldId, ents, max = 4) {
+  if (!ENT_ID_RE.test(oldId || '')) return [];
+  const [dom, obj] = oldId.split('.');
+  const words = (s) => String(s || '').toLowerCase().split(/[^a-z0-9]+/).filter((w) => w.length > 1);
+  const ow = new Set(words(obj));
+  const scored = (ents || []).filter((e) => e && e.entity_id !== oldId && e.entity_id.startsWith(dom + '.')).map((e) => {
+    const nw = words(e.entity_id.split('.')[1]).concat(words(e.name || e.original_name));
+    let score = 0;
+    ow.forEach((w) => { if (nw.includes(w)) score += 2; else if (nw.some((x) => x.startsWith(w) || w.startsWith(x))) score += 1; });
+    return { id: e.entity_id, score };
+  }).filter((x) => x.score >= 2);
+  scored.sort((a, b) => b.score - a.score || a.id.localeCompare(b.id));
+  return scored.slice(0, max).map((x) => x.id);
 }

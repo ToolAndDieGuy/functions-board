@@ -1119,3 +1119,27 @@ test('0.20.0 Replace entity / device: native ha-selector mounts, rewrites a real
     await ctx.close();
   }
 });
+
+test('0.20.1 Restoring a version keeps an automation renamed since under its new entity ID (other things may use it by now)', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  await setMode(page, 'full');
+  const label = await openFn(page, /garage/i);
+  const OLD = GARAGE[1], NEW = 'automation.garage_left_open_renamed';
+  const before = (await ws(page, { type: 'automation/config', entity_id: OLD })).config;
+  // a version saved now, then the automation renamed in Home Assistant and its alias changed
+  const vid = await el(page, async (b, l) => { const snap = await b._verSnapshot(l); const r = await b._ws({ type: 'functions_board/version_save', label: l, name: 'Before rename', desc: '', snapshot: snap, print: '', client: b._client() }); return r && r.id; }, label);
+  await ws(page, { type: 'config/entity_registry/update', entity_id: OLD, new_entity_id: NEW });
+  await until(() => page.evaluate((k) => !!document.querySelector('home-assistant').hass.states[k] || null, NEW), 10000);
+  await api(page, 'POST', `config/automation/config/${before.id}`, Object.assign({}, before, { alias: 'Renamed and edited' }));
+  await el(page, async (b, l) => { b._store.changed('reg'); b._store.changed('cfg:'); await b._loadRegistries(); await b._open(l, true); }, label);
+  // restore it
+  await el(page, (b, id) => { b._verRestore(id); return true; }, vid);
+  await fbq(page, '.modal [data-act="ver-restore-go"]').waitFor({ timeout: 15000 });
+  await fbq(page, '.modal [data-act="ver-restore-go"]').click();
+  await until(() => el(page, (b) => b._$.modal.hidden || null), 30000);
+  const after = await api(page, 'GET', `config/automation/config/${before.id}`);
+  const ids = await page.evaluate(([a, b]) => { const s = document.querySelector('home-assistant').hass.states; return { old: !!s[a], new: !!s[b] }; }, [OLD, NEW]);
+  check('0.20.1 restored: the saved config is back, and the automation keeps the entity ID it was renamed to', after.alias === before.alias && ids.new && !ids.old, { alias: after.alias, ids });
+  check('0.20.1 ... and it is still in the function', await hasLabel(page, NEW, label));
+  await ctx.close();
+});

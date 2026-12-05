@@ -1,11 +1,19 @@
 # Changelog
 
-## Unreleased
+## 0.20.1 (2026-12-05)
 
 - **Home Assistant 2026.12's button triggers in the sandbox.** *Button pressed* now also works on event buttons (wall switches and remotes that report presses), including *pressed twice* and more. The new *Button held* (which can repeat every so often while the button is held, for up to 30 seconds) and *Button let go* triggers run in the sandbox as they do in Home Assistant. On Home Assistant 2026.11 the sandbox keeps 2026.11's rules.
 - **The sandbox gives every new-style trigger (Light turned on, Door opened and the rest) a `trigger.for`, empty unless the trigger has one, as Home Assistant does.**
 - Template Studio knows Home Assistant 2026.12's new `timedelta` test.
 - For contributors: the tests now follow each new Home Assistant release on their own, and a weekly run keeps the oldest supported version (2026.11) working.
+- **Replace entity / device, as you'd expect it to work:**
+  - What's broken comes first: entities that are missing (renamed or deleted), deleted ones only known by the hidden ID Home Assistant's editor wrote, and ones not loaded, disabled or unavailable, each with how many places use it. Home Assistant's own picker can't list entities that are gone.
+  - Pick a missing entity and its likely new name is offered (`sensor.kitchen_temp` → `sensor.kitchen_temperature`).
+  - Scenes made in the editor are updated too, and so are helpers set up in Settings (groups, min/max, threshold, utility meter and the rest), through their own settings. One that can only be changed by setting it up again is listed to do by hand.
+  - A dead device that was removed and replaced: its device triggers, conditions and actions move to the new device and its matching entities, even though the old one's entities are gone.
+  - Templates written as `states.sensor['kitchen']` are updated as well.
+  - Dashboard cards that use it are listed to change by hand (the board never changes dashboards).
+- **Restoring a version no longer renames an automation, script or helper back to an old entity ID** when it was renamed in Home Assistant since: it keeps its new ID, which other automations or dashboards may use by now. Only one that's recreated gets its old ID back.
 - Import manager → Pick items: the list now scrolls inside its box; long lists no longer spill over the note below it.
 - **Explain a template** moved from the sidebar's Tools into Template Studio, beside Guided builder and Custom Jinja. Explain on a box is where it was.
 - Explain: picking another of a box's templates no longer shows the previous one's explanation for a moment while Home Assistant reads the new one.

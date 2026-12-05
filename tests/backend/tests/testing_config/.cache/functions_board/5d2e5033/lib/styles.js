@@ -395,7 +395,8 @@ svg path.e.prob{stroke:var(--error-color,#db4437);stroke-dasharray:5 4}
 .chip span{color:var(--secondary-text-color);font-variant-numeric:tabular-nums}
 .chip.on{background:color-mix(in srgb,var(--primary-color) 18%,transparent);border-color:var(--primary-color)}
 .dlg label.tg2{flex-direction:row;align-items:center;gap:6px;font-size:12px;margin-left:auto;color:var(--secondary-text-color)}
-.mbody .picks{max-height:none;min-height:0;overflow:visible}
+.mbody .picks{flex:1 1 auto;min-height:240px;max-height:none;overflow:auto}
+.mbody .picks~.hint{flex:none}
 .dlg label.pick.infn{opacity:.6}
 .dlg label.mrow.nolab{opacity:.6;cursor:default}
 .menu{position:absolute;z-index:25;min-width:200px;max-height:70%;overflow:auto;padding:4px;border-radius:12px;background:var(--card-background-color);border:1px solid var(--divider-color);box-shadow:0 8px 24px rgba(0,0,0,.3)}
@@ -885,6 +886,17 @@ button:focus-visible,.chip:focus-visible,.mi:focus-visible{outline:2px solid var
 .repdlg .repsec{display:flex;flex-direction:column;gap:5px}
 .repdlg label.repitem,.repdlg .repman{display:flex;flex-direction:row;align-items:flex-start;gap:8px;padding:7px 9px;border-radius:8px;border:1px solid var(--divider-color);background:var(--card-background-color);font-size:12.5px;color:var(--primary-text-color)}
 .repdlg label.repitem{cursor:pointer}
+/* 0.20.1: what's broken, first; likely replacements; Apply that can't be pressed looks it */
+.repdlg .repbroken{display:flex;flex-direction:column;gap:4px}
+.repdlg .repbrow{display:flex;align-items:center;gap:8px;padding:6px 9px;border-radius:8px;border:1px solid var(--divider-color);background:var(--card-background-color);color:var(--primary-text-color);font:inherit;font-size:12.5px;text-align:left;cursor:pointer;width:100%}
+.repdlg .repbrow:hover{background:var(--secondary-background-color)}
+.repdlg .repbrow.on{border-color:var(--primary-color);background:color-mix(in srgb,var(--primary-color) 12%,transparent)}
+.repdlg .repbrow .repitemm{flex:1;min-width:0}
+.repdlg .repuse{font-size:12px;color:var(--secondary-text-color);white-space:nowrap}
+.repdlg .tag.terr{color:var(--fb-red-ink);border-color:color-mix(in srgb,var(--fb-red-ink) 45%,transparent)}
+.repdlg .tag.twarn{color:var(--fb-amber-ink);border-color:color-mix(in srgb,var(--fb-amber-ink) 45%,transparent)}
+.repdlg .repsugg{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px}
+.repdlg .repfoot button[disabled]{opacity:.45;cursor:default}
 .repdlg label.repitem input{margin:3px 0 0;flex:none;width:auto}
 .repdlg .repitemm{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
 .repdlg .repitemm b{font-weight:500}

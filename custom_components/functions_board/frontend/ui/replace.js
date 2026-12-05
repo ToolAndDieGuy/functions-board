@@ -1,4 +1,7 @@
-import { EXACT_RE, P, REGID_RE, T, esc, replaceInConfig, replaceInLayout, replaceInChecks, suggestDeviceMapping } from '../lib/index.js';
+import { EXACT_RE, P, REGID_RE, T, analyze, esc, ghostDeviceRefs, replaceInConfig, replaceInLayout, replaceInChecks, replaceInText, suggestDeviceMapping, suggestReplacements } from '../lib/index.js';
+
+// 0.20.1: helpers set up in Settings whose options name entities (read and written through their options flow)
+const REP_HELPERS = new Set(['template', 'group', 'min_max', 'threshold', 'derivative', 'utility_meter', 'integration', 'statistics', 'switch_as_x', 'trend', 'filter', 'history_stats', 'mold_indicator', 'generic_thermostat', 'generic_hygrostat']);
 
 export const replacePart = {
     /* ======================================================================================================
@@ -46,6 +49,8 @@ export const replacePart = {
         toDev: '',
         manualDev: !!(fromDev && !devExists),
         devRows: [],
+        broken: null,
+        brokenKey: '',
         includeLabels: true,
         unlabelOld: false,
         plan: null,
@@ -57,6 +62,72 @@ export const replacePart = {
         _selLoading: false,
       };
       this._repShow();
+      this._repBrokenScan();
+    },
+
+    // 0.20.1: what's broken in the scope, listed first for the Old pick (Home Assistant's own picker can't list
+    // entities that are gone): missing, deleted (known only by the registry ID an editor wrote), not loaded,
+    // disabled, unavailable; in device mode, devices that are gone or disabled. Each with how often it's used, by what
+    async _repBrokenScan() {
+      const r = this._rep;
+      if (!r) return;
+      const key = r.scope + ':' + r.mode;
+      if (r.brokenKey === key && r.broken) return;
+      r.brokenKey = key;
+      r.broken = null;
+      const ids = r.scope === 'fn' && r.fn
+        ? this._ents.filter((e) => (e.labels || []).includes(r.fn) && /^(automation|script)\./.test(e.entity_id)).map((e) => e.entity_id)
+        : this._logicIds();
+      const cfgs = await Promise.all(ids.map((id) => this._fetchConfig(id)));
+      if (this._rep !== r || r.brokenKey !== key) return;
+      const known = (x) => this._known(x), out = new Map(), regIds = new Set((this._ents || []).map((e) => e.id));
+      ids.forEach((id, i) => {
+        if (!cfgs[i]) return;
+        analyze(cfgs[i], id.startsWith('script.'), known).refs.forEach((x) => {
+          const ref = String(x.ref || '');
+          let kind = null, k = ref;
+          if (r.mode === 'device') {
+            if (!ref.startsWith('device:')) return;
+            k = ref.slice(7);
+            const d = this._devMap.get(k);
+            if (!d) kind = 'missing'; else if (d.disabled_by) kind = 'disabled';
+          } else if (REGID_RE.test(ref)) {
+            if (!regIds.has(ref)) kind = 'deleted';
+          } else if (EXACT_RE.test(ref)) {
+            const st = this._hass.states[ref], reg = this._entMap.get(ref);
+            if (reg && reg.disabled_by) kind = 'disabled';
+            else if (!st && !reg) kind = 'missing';
+            else if (!st) kind = 'notloaded';
+            else if (st.state === 'unavailable') kind = 'unavail';
+          }
+          if (!kind) return;
+          const o = out.get(k) || { ref: k, kind, n: 0, by: [] };
+          o.n += 1;
+          const by = this._nameOf(id);
+          if (!o.by.includes(by)) o.by.push(by);
+          out.set(k, o);
+        });
+      });
+      const rank = { missing: 0, deleted: 1, notloaded: 2, disabled: 3, unavail: 4 };
+      r.broken = [...out.values()].sort((a, b) => rank[a.kind] - rank[b.kind] || b.n - a.n || a.ref.localeCompare(b.ref));
+      this._repDraw();
+    },
+
+    _repBrokenHtml() {
+      const r = this._rep, list = r.broken || [];
+      if (!list.length) return '';
+      const words = { missing: T('rep_b_missing'), deleted: T('rep_b_deleted'), notloaded: T('rep_b_notloaded'), disabled: T('rep_b_disabled'), unavail: T('rep_b_unavail') };
+      const cur = r.mode === 'device' ? r.fromDev : r.fromEnt;
+      const name = (b) => {
+        if (r.mode === 'device') { const d = this._devMap.get(b.ref); return d ? d.name_by_user || d.name || b.ref : T('rep_b_gone_dev'); }
+        if (b.kind === 'deleted') return T('rep_b_deleted_name', { by: b.by[0] || '' });
+        return this._entMap.has(b.ref) || this._hass.states[b.ref] ? this._nameOf(b.ref) : b.ref;
+      };
+      const rows = list.slice(0, 8).map((b) => `<button class="repbrow${cur === b.ref ? ' on' : ''}" data-key="rb-${esc(b.ref)}" data-act="rep-broken" data-v="${esc(b.ref)}" aria-pressed="${cur === b.ref ? 'true' : 'false'}">
+          <span class="tag ${b.kind === 'unavail' || b.kind === 'disabled' ? 'twarn' : 'terr'}">${words[b.kind]}</span>
+          <span class="repitemm"><b>${esc(name(b))}</b><small>${esc(b.kind === 'deleted' || r.mode === 'device' ? T('rep_b_used_by', { by: b.by.slice(0, 2).join(', ') }) : b.ref + ' · ' + b.by.slice(0, 2).join(', '))}${b.by.length > 2 ? ' …' : ''}</small></span>
+          <span class="repuse">${esc(P('rep_b_places', b.n))}</span></button>`).join('');
+      return `<div class="repbroken"><div class="replab">${T('rep_b_h')}</div>${rows}${list.length > 8 ? `<div class="hint">${esc(P('rep_b_more', list.length - 8))}</div>` : ''}</div>`;
     },
 
     _repClosed() {
@@ -93,6 +164,11 @@ export const replacePart = {
         if (EXACT_RE.test(oa) && EXACT_RE.test(nb) && oa !== nb) {
           entityMap[oa] = nb;
           addRegPair(oa, nb);
+        } else if (REGID_RE.test(oa) && EXACT_RE.test(nb)) {
+          // a deleted entity known only by its registry ID (0.20.1): its replacement's registry ID, as the editor writes
+          const newReg = this._entMap && this._entMap.get(nb);
+          const target = (newReg && REGID_RE.test(newReg.id) && newReg.id) || nb;
+          if (oa !== target) regMap[oa] = target;
         }
       });
       const unmappedEntities = new Set();
@@ -119,6 +195,23 @@ export const replacePart = {
       const oldEnts = this._ents.filter((e) => e.device_id === r.fromDev);
       const newEnts = this._ents.filter((e) => e.device_id === r.toDev);
       r.devRows = suggestDeviceMapping(oldEnts, newEnts);
+      if (!oldEnts.length) this._repGhostRows();
+    },
+    // 0.20.1: a device that's gone from Home Assistant (a dead one removed) has no entities to list, so the rows come
+    // from what the configs hold next to its device_id (entity IDs, or registry IDs of deleted entities)
+    async _repGhostRows() {
+      const r = this._rep, from = r && r.fromDev, to = r && r.toDev;
+      if (!r || !from || !to) return;
+      const ids = this._logicIds(), cfgs = await Promise.all(ids.map((id) => this._fetchConfig(id)));
+      if (this._rep !== r || r.fromDev !== from || r.toDev !== to) return;
+      const newEnts = this._ents.filter((e) => e.device_id === to);
+      r.devRows = ghostDeviceRefs(cfgs.filter(Boolean), from).map((g) => {
+        const candidates = newEnts.filter((e) => !g.domain || e.entity_id.startsWith(g.domain + '.')).map((e) => ({ id: e.entity_id, name: this._nameOf(e.entity_id) }));
+        return { oldId: g.ref, oldName: EXACT_RE.test(g.ref) ? g.ref : T('rep_ghost_ent', { dom: g.domain || '?' }), candidates, newId: candidates.length === 1 ? candidates[0].id : '', auto: true };
+      });
+      r.plan = null;
+      this._repDraw();
+      if (this._repReady()) this._clock.after('rep-scan', 150, () => this._repScan());
     },
 
     _repShow() {
@@ -250,13 +343,23 @@ export const replacePart = {
       if (!r) return;
       if (a === 'mode') {
         const m = el.dataset.v === 'device' ? 'device' : 'entity';
-        if (r.mode !== m) { r.mode = m; r.plan = null; r.skip.clear(); r.err = ''; this._repSyncDevRows(); this._repDraw(); }
+        if (r.mode !== m) { r.mode = m; r.plan = null; r.skip.clear(); r.err = ''; this._repSyncDevRows(); this._repDraw(); this._repBrokenScan(); }
         return;
       }
       if (a === 'scope') {
         const sc = el.dataset.v === 'home' ? 'home' : 'fn';
         if (sc === 'fn' && !r.fn) return;
-        if (r.scope !== sc) { r.scope = sc; r.plan = null; r.skip.clear(); r.err = ''; this._repDraw(); if (this._repReady()) this._repScan(); }
+        if (r.scope !== sc) { r.scope = sc; r.plan = null; r.skip.clear(); r.err = ''; this._repDraw(); this._repBrokenScan(); if (this._repReady()) this._repScan(); }
+        return;
+      }
+      if (a === 'broken' || a === 'sugg') {
+        const v = String(el.dataset.v || '');
+        if (a === 'sugg') { r.toEnt = v; }
+        else if (r.mode === 'device') { r.fromDev = v; r.manualDev = !this._devMap.has(v); r.devRows = []; this._repSyncDevRows(); }
+        else { r.fromEnt = v; r.manualFrom = !(this._hass.states[v] || this._entMap.has(v)); }
+        r.plan = null; r.skip.clear(); r.err = '';
+        this._repDraw();
+        if (this._repReady()) this._clock.after('rep-scan', 150, () => this._repScan());
         return;
       }
       if (a === 'pool') {
@@ -293,11 +396,15 @@ export const replacePart = {
           : this._repSlot('rep_from_ent', 'entity', r.fromEnt, T('rep_from_ent'));
         const toBox = this._repSlot('rep_to_ent', 'entity', r.toEnt, T('rep_to_ent'));
         const diffDom = EXACT_RE.test(r.fromEnt) && EXACT_RE.test(r.toEnt) && r.fromEnt.split('.')[0] !== r.toEnt.split('.')[0];
-        pickHtml = `<div class="repgrid">
+        // likely replacements for one that's gone or broken (a rename, or a new one in its place)
+        const gone = r.fromEnt && (!(this._hass.states[r.fromEnt] || this._entMap.has(r.fromEnt)) || (r.broken || []).some((b) => b.ref === r.fromEnt));
+        const sugg = gone && !r.toEnt ? suggestReplacements(r.fromEnt, this._ents.filter((e) => !e.disabled_by && this._hass.states[e.entity_id])) : [];
+        const suggHtml = sugg.length ? `<div class="repsugg"><span class="replab">${T('rep_sugg')}</span>${sugg.map((id) => `<button class="chip sm" data-act="rep-sugg" data-v="${esc(id)}" title="${esc(id)}">${esc(this._nameOf(id))}</button>`).join('')}</div>` : '';
+        pickHtml = `${this._repBrokenHtml()}<div class="repgrid">
             <div class="repcol"><div class="repcolh"><span class="replab">${T('rep_from_ent')}</span>${r.manualFrom ? '' : poolHtml('from', r.fromPool)}</div>${fromBox}
               <label class="chk repchk"><input type="checkbox" name="rep_manual_from"${r.manualFrom ? ' checked' : ''}><span>${T('rep_manual_id')}</span></label>
             </div>
-            <div class="repcol"><div class="repcolh"><span class="replab">${T('rep_to_ent')}</span>${poolHtml('to', r.toPool)}</div>${toBox}</div>
+            <div class="repcol"><div class="repcolh"><span class="replab">${T('rep_to_ent')}</span>${poolHtml('to', r.toPool)}</div>${toBox}${suggHtml}</div>
           </div>
           ${diffDom ? `<div class="warnbox"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${T('rep_diff_dom', { from: esc(r.fromEnt.split('.')[0]), to: esc(r.toEnt.split('.')[0]) })}</span></div>` : ''}`;
       } else {
@@ -318,7 +425,7 @@ export const replacePart = {
             mapHtml = `<div class="hint">${T('rep_dev_only_id')}</div>`;
           }
         }
-        pickHtml = `<div class="repgrid">
+        pickHtml = `${this._repBrokenHtml()}<div class="repgrid">
             <div class="repcol"><div class="replab">${T('rep_from_dev')}</div>${fromBox}
               <label class="chk repchk"><input type="checkbox" name="rep_manual_dev"${r.manualDev ? ' checked' : ''}><span>${T('rep_manual_dev')}</span></label>
             </div>
@@ -367,7 +474,7 @@ export const replacePart = {
       if (!autoN && !boardN && !p.manual.length) {
         return `<div class="repprev"><div class="muted pad">${T('rep_none_found')}</div></div>`;
       }
-      const kindLbl = (k) => ({ automation: T('automation'), script: T('script'), template_helper: T('rep_k_tpl'), nodered: T('node_red') }[k] || k);
+      const kindLbl = (k) => ({ automation: T('automation'), script: T('script'), scene: T('rep_k_scene'), template_helper: T('rep_k_tpl'), helper: T('rep_k_helper'), dashboard: T('rep_k_dash'), nodered: T('node_red') }[k] || k);
       const itemRows = p.items.map((it) => {
         const checked = !r.skip.has(it.id);
         const hits = it.entityHits + it.deviceHits;
@@ -385,15 +492,21 @@ export const replacePart = {
 
       const manualRows = p.manual.map((it) => `<div class="repman" data-key="rm-${esc(it.id)}">
         <span class="tag">${esc(kindLbl(it.kind))}</span>
-        <span class="repitemm"><b>${esc(it.name)}</b><small>${esc(it.id)}${it.hits ? ' · ' + esc(P('rep_hits_n', it.hits)) : ''} · ${esc(it.reason === 'nodered' ? T('rep_man_nr') : T('rep_man_yaml'))}</small></span>
+        <span class="repitemm"><b>${esc(it.name)}</b><small>${esc(it.id)}${it.hits ? ' · ' + esc(P('rep_hits_n', it.hits)) : ''} · ${esc({ nodered: T('rep_man_nr'), dashboard: T('rep_man_dash'), setting: T('rep_man_setting') }[it.reason] || T('rep_man_yaml'))}</small></span>
       </div>`).join('');
 
       return `<div class="repprev">
-        <div class="repsum">${T('rep_summary', { auto: autoN + boardN, manual: p.manual.length })}</div>
+        <div class="repsum">${esc(P('rep_sum_auto', autoN + boardN))}${p.manual.length ? ' · ' + esc(P('rep_sum_manual', p.manual.length)) : ''}</div>
         ${itemRows ? `<div class="repsec"><div class="replab">${T('rep_sec_auto')} (${p.items.length})</div>${itemRows}</div>` : ''}
         ${boardNotes.length ? `<div class="repsec"><div class="replab">${T('rep_sec_board')}</div><div class="hint">${esc(boardNotes.join(' · '))}</div></div>` : ''}
         ${manualRows ? `<div class="repsec"><div class="replab">${T('rep_sec_manual')} (${p.manual.length})</div><div class="hint">${T('rep_manual_note')}</div>${manualRows}</div>` : ''}
       </div>`;
+    },
+
+    // one item written: a UI automation, script or scene through its config, a helper through its options flow
+    _repWrite(it, cfg) {
+      if (it.kind === 'automation' || it.kind === 'script' || it.kind === 'scene') return this._saveCfg(it.kind, it.cfgId, cfg);
+      return this._repWriteTplOptions(it.entryId, cfg);
     },
 
     async _repReadTplOptions(entryId) {
@@ -489,37 +602,51 @@ export const replacePart = {
           }
         }
 
-        // 2. Template helpers in scope (UI helpers via options flow; YAML helpers flagged as manual)
-        const tplEnts = this._ents.filter((e) => e.platform === 'template' && (r.scope === 'home' || (r.fn && (e.labels || []).includes(r.fn))));
-        if (tplEnts.length && (Object.keys(cfgEntityMap).length || Object.keys(deviceMap).length)) {
+        // 1b. 0.20.1: scenes made in the editor (their config, as automations'); YAML scenes by what they set
+        const sceneIds = Object.keys(this._hass.states).filter((k) => k.startsWith('scene.') && (r.scope === 'home' || (r.fn && ((this._entMap.get(k) || {}).labels || []).includes(r.fn))));
+        for (const id of sceneIds) {
+          const st = this._hass.states[id], sid = st && st.attributes && st.attributes.id;
+          const probe = sid != null ? await this._api('GET', `config/scene/config/${encodeURIComponent(sid)}`, undefined, { optional: 'a scene set up in YAML has no stored config to read', fallback: null }) : null;
+          if (!live()) return;
+          if (probe && typeof probe === 'object') {
+            const res = replaceInConfig(probe, cfgEntityMap, deviceMap, cfgOpts);
+            if (res.changed) items.push({ kind: 'scene', id, cfgId: String(sid), name: this._nameOf(id), before: probe, after: res.config, entityHits: res.entityHits, deviceHits: res.deviceHits, places: res.places, fns: fnsOf(id) });
+          } else {
+            const hits = ((st && st.attributes && st.attributes.entity_id) || []).filter((x) => entityMap[x]).length;
+            if (hits) manual.push({ kind: 'scene', id, name: this._nameOf(id), hits, places: [], reason: 'yaml' });
+          }
+        }
+
+        // 2. Helpers in scope set up in Settings (template, group, min/max, threshold, utility meter, ...: through
+        // their options flow, 0.20.1 for all but template), YAML ones flagged by what they read
+        const hlpEnts = this._ents.filter((e) => REP_HELPERS.has(e.platform) && (r.scope === 'home' || (r.fn && (e.labels || []).includes(r.fn))));
+        if (hlpEnts.length && (Object.keys(cfgEntityMap).length || Object.keys(deviceMap).length)) {
           const srcRes = this._storeMode === 'shared'
-            ? await this._ws({ type: 'functions_board/sources', entity_ids: tplEnts.map((e) => e.entity_id).slice(0, 500), include_templates: true }, { optional: 'reading template helper sources for replacement preview', fallback: null })
+            ? await this._ws({ type: 'functions_board/sources', entity_ids: hlpEnts.map((e) => e.entity_id).slice(0, 500), include_templates: true }, { optional: 'reading helper sources for replacement preview', fallback: null })
             : null;
           if (!live()) return;
-          const sources = (srcRes && srcRes.sources) || {};
-          for (const ent of tplEnts) {
-            const id = ent.entity_id, info = sources[id], tpls = info && info.templates;
+          const sources = (srcRes && srcRes.sources) || {}, seenEntry = new Set();
+          for (const ent of hlpEnts) {
+            const id = ent.entity_id, info = sources[id], tpls = info && info.templates, isTpl = ent.platform === 'template';
             const probe = tpls ? replaceInConfig(tpls, cfgEntityMap, deviceMap, cfgOpts) : null;
+            const reads = ((info && info.entities) || []).filter((x) => entityMap[x] || cfgEntityMap[x]);
+            const kind = isTpl ? 'template_helper' : 'helper';
             if (ent.config_entry_id) {
+              if (seenEntry.has(ent.config_entry_id)) continue;  // (one entry, several entities: a utility meter)
+              seenEntry.add(ent.config_entry_id);
               // Fast-skip only pure state/attribute template domains when no deviceMap is active (never action-bearing domains!)
-              if (tpls && !probe.changed && !Object.keys(deviceMap).length && /^(sensor|binary_sensor|weather|image|event)\./.test(id)) continue;
+              if (isTpl && tpls && !probe.changed && !Object.keys(deviceMap).length && /^(sensor|binary_sensor|weather|image|event)\./.test(id)) continue;
               const opts = await this._repReadTplOptions(ent.config_entry_id);
               if (!live()) return;
-              if (!opts) {
-                if (probe && probe.changed) manual.push({ kind: 'template_helper', id, name: this._nameOf(id), hits: probe.entityHits + probe.deviceHits, places: probe.places, reason: 'yaml' });
-                continue;
+              const res = opts ? replaceInConfig(opts.values, cfgEntityMap, deviceMap, cfgOpts) : null;
+              if (res && res.changed) {
+                items.push({ kind, id, entryId: ent.config_entry_id, name: this._nameOf(id), before: opts.values, after: res.config, entityHits: res.entityHits, deviceHits: res.deviceHits, places: res.places, fns: fnsOf(id) });
+              } else if ((probe && probe.changed) || reads.length) {
+                // read from a setting its options don't offer (Home Assistant only lets it be set up anew)
+                manual.push({ kind, id, name: this._nameOf(id), hits: probe && probe.changed ? probe.entityHits + probe.deviceHits : reads.length, places: probe && probe.changed ? probe.places : [], reason: opts ? 'setting' : 'yaml' });
               }
-              const res = replaceInConfig(opts.values, cfgEntityMap, deviceMap, cfgOpts);
-              if (res.changed) {
-                items.push({ kind: 'template_helper', id, entryId: ent.config_entry_id, name: this._nameOf(id), before: opts.values, after: res.config, entityHits: res.entityHits, deviceHits: res.deviceHits, places: res.places, fns: fnsOf(id) });
-              }
-            } else {
-              const entHits = ((info && info.entities) || []).filter((x) => entityMap[x] || cfgEntityMap[x]);
-              if ((probe && probe.changed) || entHits.length) {
-                const hits = probe && probe.changed ? probe.entityHits + probe.deviceHits : entHits.length;
-                const places = probe && probe.changed ? probe.places : [];
-                manual.push({ kind: 'template_helper', id, name: this._nameOf(id), hits, places, reason: 'yaml' });
-              }
+            } else if ((probe && probe.changed) || reads.length) {
+              manual.push({ kind, id, name: this._nameOf(id), hits: probe && probe.changed ? probe.entityHits + probe.deviceHits : reads.length, places: probe && probe.changed ? probe.places : [], reason: 'yaml' });
             }
           }
         }
@@ -536,6 +663,18 @@ export const replacePart = {
           const hits = allRefs.filter((x) => oldSet.has(x)).length;
           if (hits) manual.push({ kind: 'nodered', id: 'nr:' + (g.id || g.name), name: g.name + (g.tabLabel ? ' (' + g.tabLabel + ')' : ''), hits, places: [], reason: 'nodered' });
         });
+
+        // 3b. 0.20.1: dashboards, read only: cards that name it are listed to change by hand (the board never writes them)
+        const dashes = await this._ws({ type: 'lovelace/dashboards/list' }, { optional: 'dashboards are only listed, never needed', fallback: [] });
+        if (!live()) return;
+        const devIds = Object.keys(deviceMap);
+        for (const d of [{ url_path: null, title: T('rep_dash_default') }].concat(Array.isArray(dashes) ? dashes : [])) {
+          const cfg = await this._ws({ type: 'lovelace/config', url_path: d.url_path }, { optional: 'a dashboard Home Assistant makes by itself has no config to read', fallback: null });
+          if (!live()) return;
+          if (!cfg || typeof cfg !== 'object') continue;
+          const txt = JSON.stringify(cfg), n = replaceInText(txt, entityMap).count + devIds.reduce((t, x) => t + txt.split(x).length - 1, 0);
+          if (n) manual.push({ kind: 'dashboard', id: 'dash:' + (d.url_path || 'default'), name: d.title || d.url_path || T('rep_dash_default'), hits: n, places: [], reason: 'dashboard' });
+        }
 
         // 4. Function labels, board layouts & saved checks
         const layouts = [], checks = [], labels = [];
@@ -587,11 +726,7 @@ export const replacePart = {
       const doneItems = [], doneLabels = [], errs = [];
       for (const it of chosen) {
         try {
-          if (it.kind === 'automation' || it.kind === 'script') {
-            await this._saveCfg(it.kind, it.cfgId, it.after);
-          } else if (it.kind === 'template_helper') {
-            await this._repWriteTplOptions(it.entryId, it.after);
-          }
+          await this._repWrite(it, it.after);
           doneItems.push(it);
         } catch (e) {
           errs.push(`${it.name}: ${(e && (e.message || e.code)) || e}`);
@@ -637,8 +772,7 @@ export const replacePart = {
           text: desc,
           undo: async () => {
             for (const it of doneItems) {
-              if (it.kind === 'automation' || it.kind === 'script') await this._saveCfg(it.kind, it.cfgId, it.before);
-              else if (it.kind === 'template_helper') await this._repWriteTplOptions(it.entryId, it.before);
+              await this._repWrite(it, it.before);
             }
             for (const { recAdd, recDel } of doneLabels) {
               if (recAdd) await this._unlabel(recAdd);
@@ -658,8 +792,7 @@ export const replacePart = {
           },
           redo: async () => {
             for (const it of doneItems) {
-              if (it.kind === 'automation' || it.kind === 'script') await this._saveCfg(it.kind, it.cfgId, it.after);
-              else if (it.kind === 'template_helper') await this._repWriteTplOptions(it.entryId, it.after);
+              await this._repWrite(it, it.after);
             }
             for (const { recAdd, recDel } of doneLabels) {
               if (recAdd) await this._label(recAdd.id, recAdd.label, true, false);
@@ -691,7 +824,7 @@ export const replacePart = {
       this._clock.once('probscan', 200, () => this._scanProblems());
 
       const undoBtn = total ? [{ text: T('undo'), fn: () => this._undo() }] : [];
-      if (errs.length) this._toast(T('rep_done_errs', { n: total, errs: errs.length, list: errs.slice(0, 2).join('; ') }), undoBtn);
+      if (errs.length) this._toast(P('rep_done_errs', errs.length, { total, list: errs.slice(0, 2).join('; ') }), undoBtn);
       else this._toast(P('rep_done_ok', total), undoBtn);
     },
 };
