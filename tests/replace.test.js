@@ -1,5 +1,5 @@
 // Pure replacement engine (0.20.0): lib/replace.js. Run: node --test tests/replace.test.js
-const { replaceInText, replaceInConfig, replaceInLayout, replaceInChecks, suggestDeviceMapping } = require('./lib/board-lib');
+const { replaceInText, replaceInConfig, replaceInLayout, replaceInChecks, suggestDeviceMapping, ghostDeviceRefs, suggestReplacements } = require('./lib/board-lib');
 const { check } = require('./lib/check');
 
 // 1. replaceInText: boundary safety, templates, comma lists, simultaneous swaps
@@ -226,3 +226,22 @@ const { check } = require('./lib/check');
     dmConflict[0].newId === '' && dmConflict[0].auto === false, dmConflict);
 }
 
+
+// 0.20.1: the subscript form, a deleted device's references, likely replacements
+{
+  const t = replaceInText(`{{ states.sensor['temp'].state }} {{ states.sensor["temp"] }} {{ states.sensor['temp_2'] }}`, { 'sensor.temp': 'sensor.temp_new' });
+  check('0.20.1 states.sensor[\'temp\'] (either quotes) is replaced, its neighbour left alone',
+    t.value === `{{ states.sensor['temp_new'].state }} {{ states.sensor["temp_new"] }} {{ states.sensor['temp_2'] }}` && t.count === 2, t);
+  const t2 = replaceInText(`{{ states.sensor['door'] }}`, { 'sensor.door': 'binary_sensor.door' });
+  check('0.20.1 ... and across domains it names the new domain', t2.value === `{{ states.binary_sensor['door'] }}`, t2);
+  const uuid = '0123456789abcdef0123456789abcdef';
+  const g = ghostDeviceRefs([{ triggers: [{ trigger: 'device', device_id: 'D1', domain: 'binary_sensor', entity_id: uuid, type: 'opened' }, { trigger: 'device', device_id: 'D1', domain: 'binary_sensor', entity_id: uuid, type: 'closed' }],
+    actions: [{ device_id: 'D1', domain: 'light', entity_id: 'light.x', type: 'turn_on' }, { device_id: 'D2', domain: 'light', entity_id: 'light.y', type: 'turn_on' }] }], 'D1');
+  check('0.20.1 ghostDeviceRefs: what configs hold next to a gone device, registry IDs too, with their domain and how often',
+    JSON.stringify(g) === JSON.stringify([{ ref: uuid, domain: 'binary_sensor', n: 2 }, { ref: 'light.x', domain: 'light', n: 1 }]), g);
+  const s1 = suggestReplacements('sensor.kitchen_temp', [{ entity_id: 'sensor.kitchen_temperature' }, { entity_id: 'binary_sensor.kitchen_temp' }, { entity_id: 'sensor.garage_door' }]);
+  check('0.20.1 suggestReplacements: same domain, shared words first (a rename), nothing unrelated', JSON.stringify(s1) === JSON.stringify(['sensor.kitchen_temperature']), s1);
+  const cfg = replaceInConfig({ triggers: [{ trigger: 'device', device_id: 'D1', domain: 'binary_sensor', entity_id: uuid, type: 'opened' }] }, { [uuid]: 'fedcba9876543210fedcba9876543210' }, { D1: 'D9' });
+  check('0.20.1 a deleted entity\'s registry ID and its gone device both move to the new ones',
+    cfg.config.triggers[0].entity_id === 'fedcba9876543210fedcba9876543210' && cfg.config.triggers[0].device_id === 'D9', cfg.config);
+}

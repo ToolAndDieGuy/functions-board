@@ -290,6 +290,10 @@ class FakeHA {
       case 'config/category_registry/create': { const c = { category_id: crypto.randomBytes(13).toString('hex').toUpperCase(), name: m.name, icon: m.icon || null, created_at: this._now() / 1000, modified_at: this._now() / 1000 }; (this.categories[m.scope] = this.categories[m.scope] || []).push(c); return c; }
       case 'config/category_registry/delete': this.categories[m.scope] = (this.categories[m.scope] || []).filter((c) => c.category_id !== m.category_id); return null;
       case 'config/auth/list': return this.users;
+      // dashboards (0.20.1: Replace lists cards that use what it replaces): the test config has only the one Home
+      // Assistant makes by itself, which has no stored config
+      case 'lovelace/dashboards/list': return clone(this.dashboards || []);
+      case 'lovelace/config': { const c = (this.dashCfgs || {})[m.url_path || '']; if (!c) throw new HAError('config_not_found', 'No config found.'); return clone(c); }
       case 'config_entries/get': return m.domain === 'functions_board' ? this.entries : (this.helperEntries || []).filter((e) => e.domain === m.domain);
       case 'manifest/list': return this.manifests;
       case 'frontend/get_translations': return { resources: {} };
@@ -463,6 +467,7 @@ class FakeHA {
     }
     // a scene made in the editor: what it sets (the sandbox applies it)
     if ((m = p.match(/^config\/scene\/config\/(.+)$/)) && method === 'GET') { const c = (this.sceneCfgs || {})[decodeURIComponent(m[1])]; if (!c) throw new HAError('not_found', 'Resource not found'); return clone(c); }
+    if ((m = p.match(/^config\/scene\/config\/(.+)$/)) && method === 'POST') { this.sceneCfgs = this.sceneCfgs || {}; this.sceneCfgs[decodeURIComponent(m[1])] = clone(body); return { result: 'ok' }; }
     if ((m = p.match(/^config\/script\/config\/(.+)$/))) {
       const oid = decodeURIComponent(m[1]);
       if (method === 'GET') { if (!this.scripts[oid]) throw new HAError('not_found', 'Resource not found'); return clone(this.scripts[oid]); }
@@ -531,7 +536,23 @@ class FakeHA {
         const avail = (opt.additional_options && opt.additional_options.availability !== undefined) ? opt.additional_options.availability : opt.availability;
         return { flow_id: fid, type: 'form', step_id: opt.template_type, data_schema: [fld('state', opt.state), fld('unit_of_measurement', opt.unit_of_measurement), fld('device_class', opt.device_class), fld('state_class', opt.state_class), fld('device_id', opt.device_id), { name: 'additional_options', type: 'expandable', schema: [fld('availability', avail)] }] };
       }
+      // another helper set up in Settings (a group, min/max ...): one form, its options as the suggested values
+      const hlp = (this.helperEntries || []).find((e) => e.entry_id === h);
+      if (hlp) {
+        this._hlpFlows = this._hlpFlows || {};
+        const fid = 'hlpopt_' + crypto.randomBytes(4).toString('hex');
+        this._hlpFlows[fid] = hlp;
+        return { flow_id: fid, type: 'form', step_id: 'init', data_schema: Object.entries(hlp.options || {}).map(([name, v]) => ({ name, description: { suggested_value: clone(v) } })) };
+      }
       return { flow_id: 'fakeflow', type: 'form', step_id: 'init' };
+    }
+    if ((m = p.match(/^config\/config_entries\/options\/flow\/(hlpopt_[a-f0-9]+)$/))) {
+      const entry = (this._hlpFlows || {})[m[1]];
+      if (!entry) throw new HAError('unknown_flow', 'Flow not found');
+      delete this._hlpFlows[m[1]];
+      if (method === 'DELETE') return { message: null };
+      entry.options = Object.assign({}, entry.options, clone(body || {}));
+      return { type: 'create_entry' };
     }
     if ((m = p.match(/^config\/config_entries\/options\/flow\/(tplopt_[a-f0-9]+)$/)) && method === 'POST') {
       const entry = (this._tplOptFlows || {})[m[1]];
@@ -548,6 +569,7 @@ class FakeHA {
       return { type: 'create_entry' };
     }
     // new options apply in place and open boards are told the mode (__init__.py, the options update listener)
+    if (p === 'config/config_entries/options/flow/fakeflow' && method === 'DELETE') return { message: null };
     if (p === 'config/config_entries/options/flow/fakeflow' && method === 'POST') { if (body && body.mode) { this.store.mode = body.mode; await this.notifyStore({ what: 'mode', mode: this.store.mode, client: '' }); } return { type: 'create_entry' }; }
     return this._unknown(`${method} ${p}`);
   }

@@ -1,4 +1,4 @@
-export const VERSION = '0.20.0';
+export const VERSION = '0.20.1';
 export const REPO_URL = 'https://github.com/ToolAndDieGuy/functions-board';
 
 /* ---------- the board's words (4.9) ---------- */
@@ -2166,7 +2166,8 @@ export const STR = {
     rep_click_scan: 'Click “Preview changes” to inspect everything that will be updated.',
     rep_pick_both: 'Pick both the old and replacement entity (or device) to preview changes.',
     rep_none_found: 'No occurrences found in this scope.',
-    rep_summary: 'Ready to update {auto} item(s) automatically ({manual} flagged for manual edit).',
+    rep_sum_auto: { one: 'Ready to update 1 place', other: 'Ready to update {n} places' },
+    rep_sum_manual: { one: '1 to change by hand', other: '{n} to change by hand' },
     rep_sec_auto: 'Will update automatically',
     rep_sec_board: 'Board & functions',
     rep_sec_manual: 'Manual edit needed',
@@ -2179,11 +2180,30 @@ export const STR = {
     rep_board_checks: { one: '1 function’s saved checks to remap', other: '{n} functions’ saved checks to remap' },
     rep_man_yaml: 'defined in YAML',
     rep_man_nr: 'in Node-RED',
+    rep_man_dash: 'a dashboard card (the board doesn’t change dashboards)',
+    rep_man_setting: 'set when it was made: Home Assistant only lets this be changed by setting it up again',
+    rep_k_scene: 'Scene',
+    rep_k_helper: 'Helper',
+    rep_k_dash: 'Dashboard',
+    rep_dash_default: 'Overview',
+    rep_b_h: 'Broken now',
+    rep_b_missing: 'Missing',
+    rep_b_deleted: 'Deleted',
+    rep_b_notloaded: 'Not loaded',
+    rep_b_disabled: 'Disabled',
+    rep_b_unavail: 'Unavailable',
+    rep_b_gone_dev: 'A device that’s gone',
+    rep_b_deleted_name: 'A deleted entity used by {by}',
+    rep_b_used_by: 'used by {by}',
+    rep_b_places: { one: '1 place', other: '{n} places' },
+    rep_b_more: { one: '1 more broken: pick it below', other: '{n} more broken: pick them below' },
+    rep_sugg: 'Likely:',
+    rep_ghost_ent: 'A deleted {dom} entity on the old device',
     rep_scan_err: 'Could not scan: {e}',
     rep_step_ent: 'Replace {from} → {to}',
     rep_step_dev: 'Replace device',
     rep_done_ok: { one: 'Updated 1 item', other: 'Updated {n} items' },
-    rep_done_errs: 'Updated {n} item(s), {errs} failed: {list}',
+    rep_done_errs: { one: 'Updated {total} items; 1 failed: {list}', other: 'Updated {total} items; {n} failed: {list}' },
     // Template Studio: the explainer's view (ui/explain.js) and the places of templates (lib/tpl/fields.js)
     tx_not_reached: 'not reached now (the test before it says otherwise)',
     tx_h: 'Explain a template',
