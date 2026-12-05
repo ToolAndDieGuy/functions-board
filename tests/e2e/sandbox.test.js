@@ -431,4 +431,84 @@ test('0.13.0 the sandbox\'s Z-Wave: what Home Assistant fires when a node really
   check('0.13.0 Z-Wave: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
+test('0.20.1 the sandbox\'s 2026.12 button triggers: what Home Assistant gives an event button\'s press and hold, the sandbox gives', async ({ browser }) => {
+  const { ctx, page } = await session(browser, 'owner', { viewport: { width: 1500, height: 900 } });
+  await page.goto(BASE + '/');
+  await ready(page);
+  const haV = await page.evaluate(() => document.querySelector('home-assistant').hass.config.version);
+  const at = (v) => v.split('.').map((x) => parseInt(x, 10) || 0), newer = at(haV)[0] > 2026 || (at(haV)[0] === 2026 && at(haV)[1] >= 12);
+  if (!newer) { check('0.20.1 button triggers: Home Assistant before 2026.12 has none to compare (skipped)', true); await ctx.close(); return; }
+  await reset(page);
+  await importAll(page);
+  await page.goto(BASE + '/functions');
+  await fbq(page, '.nodes .node').first().waitFor({ timeout: 20000 });
+  const garage = await openFn(page, /garage/i);
+  const svc = (d, s, data) => page.evaluate(([d, s, data]) => document.querySelector('home-assistant').hass.callService(d, s, data), [d, s, data]);
+  const api = (m, p, b) => page.evaluate(([m, p, b]) => document.querySelector('home-assistant').hass.callApi(m, p, b), [m, p, b]);
+  // an MQTT event button, set up through discovery for this test and taken away after it
+  const CFG = 'homeassistant/event/fbtest_btn/press/config', TOPIC = 'fbtest/btn/press', BTN = 'event.wall_button';
+  await svc('mqtt', 'publish', { topic: CFG, retain: true, payload: JSON.stringify({ name: 'Wall button', unique_id: 'fbtest_wall_button', state_topic: TOPIC, device_class: 'button',
+    event_types: ['single_press', 'multi_press', 'long_press_start', 'long_press_end'] }) });
+  try {
+    await until(() => page.evaluate((k) => !!document.querySelector('home-assistant').hass.states[k] || null, BTN), 15000);
+    await api('POST', 'config/automation/config/fbbtn_press', { alias: 'Garage: wall button pressed', triggers: [{ trigger: 'button.pressed', target: { entity_id: BTN }, options: {} }], actions: [{ variables: { seen: true } }] });
+    await api('POST', 'config/automation/config/fbbtn_double', { alias: 'Garage: wall button pressed twice', triggers: [{ trigger: 'button.pressed', target: { entity_id: BTN }, options: { press_count: '2' } }], actions: [{ variables: { seen: true } }] });
+    await api('POST', 'config/automation/config/fbbtn_held', { alias: 'Garage: wall button held', mode: 'parallel', triggers: [{ trigger: 'button.held', target: { entity_id: BTN }, options: { interval: { seconds: 1 } } }], actions: [{ variables: { seen: true } }] });
+    await api('POST', 'config/automation/config/fbbtn_end', { alias: 'Garage: wall button let go', triggers: [{ trigger: 'button.hold_ended', target: { entity_id: BTN } }], actions: [{ variables: { seen: true } }] });
+    const ents = ['automation.garage_wall_button_pressed', 'automation.garage_wall_button_pressed_twice', 'automation.garage_wall_button_held', 'automation.garage_wall_button_let_go'];
+    await until(() => page.evaluate((ids) => ids.every((k) => !!document.querySelector('home-assistant').hass.states[k]) || null, ents), 10000);
+    for (const id of ents.concat([BTN])) await ws(page, { type: 'config/entity_registry/update', entity_id: id, labels: [garage] });
+    // the real thing: the button reports, and each automation's trace says what Home Assistant gave it
+    const runs = async (id) => {
+      const tid = await page.evaluate((k) => document.querySelector('home-assistant').hass.states[k].attributes.id, id);
+      const out = [];
+      for (const x of await ws(page, { type: 'trace/list', domain: 'automation', item_id: tid })) {
+        if (Date.parse(x.timestamp.start) < t0) continue;  // (a run of an earlier test's automation of the same id)
+        const t = await ws(page, { type: 'trace/get', domain: 'automation', item_id: tid, run_id: x.run_id });
+        const v = ((((t.trace || {})['trigger/0'] || [])[0] || {}).changed_variables || {}).trigger;
+        if (v) out.push(v);
+      }
+      return out;
+    };
+    const t0 = Date.now() - 2000;
+    const send = async (o) => { await svc('mqtt', 'publish', { topic: TOPIC, payload: JSON.stringify(o) }); await page.waitForTimeout(400); };
+    await send({ event_type: 'single_press' });
+    await send({ event_type: 'multi_press', press_count: 2 });
+    await send({ event_type: 'long_press_start' });
+    await page.waitForTimeout(2600);
+    await send({ event_type: 'long_press_end' });
+    await page.waitForTimeout(1500);
+    const real = {};
+    for (const id of ents) real[id] = await runs(id);
+    const reps = real[ents[2]].map((v) => v.repeat_count).sort();
+    check('0.20.1 the real button: pressed once, pressed twice, held (0, then repeats while held), let go: each started its own automation',
+      real[ents[0]].length === 1 && real[ents[1]].length === 1 && reps[0] === 0 && reps.length >= 2 && real[ents[3]].length === 1, Object.fromEntries(Object.entries(real).map(([k, v]) => [k, v.length])));
+    await until(() => el(page, (b, a) => { if (b._model && a.every((k) => b._model.nodes.has(k))) return true; b._store.changed('reg'); b._open(b._data.ui.current, true); return null; }, ents), 20000, 1500);
+    // the sandbox: the same presses, nothing sent
+    page.sent.length = 0;
+    await fbq(page, '.tools [data-act="sandbox"]').click();
+    await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
+    await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });
+    const press = (attrs, ms) => el(page, async (b, a) => { const e = b._sbx.eng, s = e.get(a.k); await e.userSet(a.k, e.iso(), Object.assign({}, s.attributes, a.attrs)); if (a.ms) await e.advance(a.ms); }, { k: BTN, attrs, ms });
+    await press({ event_type: 'single_press' }, 400);
+    await press({ event_type: 'multi_press', press_count: 2 }, 400);
+    await press({ event_type: 'long_press_start' }, 2600);
+    await press({ event_type: 'long_press_end' }, 1500);
+    const here = await el(page, (b, ids) => Object.fromEntries(ids.map((k) => [k, b._sbx.eng.log.filter((x) => x.kind === 'trigger' && x.key === k).map((x) => x.vars.trigger)])), ents);
+    const strip = (t) => { const o = Object.assign({}, t); ['id', 'idx', 'alias', 'description', 'from_state', 'to_state'].forEach((k) => delete o[k]); return JSON.parse(JSON.stringify(o)); };
+    const key = (t) => JSON.stringify(Object.keys(t).sort().map((k) => [k, t[k]]));
+    // (how many repeats a real hold gets depends on real time: the first two are compared)
+    const two = (xs) => xs.filter((t) => !(t.repeat_count > 1));
+    for (const id of ents) {
+      const a = two(here[id]).map(strip).map(key).sort(), b = two(real[id]).map(strip).map(key).sort();
+      check(`0.20.1 ${id}: the sandbox's runs and trigger variables are Home Assistant's`, JSON.stringify(a) === JSON.stringify(b), { here: a, real: b });
+    }
+    check('0.20.1 the button sandbox: nothing sent to Home Assistant that changes anything', page.sent.filter((m) => /^(call_service|fire_event|execute_script)$/.test(m.type)).length === 0, page.sent.map((m) => m.type));
+    check('0.20.1 the button sandbox: no errors', page.logs.length === 0, page.logs);
+  } finally {
+    await svc('mqtt', 'publish', { topic: CFG, retain: true, payload: '' });
+    await until(() => page.evaluate((k) => !document.querySelector('home-assistant').hass.states[k] || null, BTN), 10000).catch(() => {});
+    await ctx.close();
+  }
+});
 test.afterAll(() => done());

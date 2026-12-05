@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Home Assistant 2026.12's button triggers in the sandbox.** *Button pressed* now also works on event buttons (wall switches and remotes that report presses), including *pressed twice* and more. The new *Button held* (which can repeat every so often while the button is held, for up to 30 seconds) and *Button let go* triggers run in the sandbox as they do in Home Assistant. On Home Assistant 2026.11 the sandbox keeps 2026.11's rules.
+- **The sandbox gives every new-style trigger (Light turned on, Door opened and the rest) a `trigger.for`, empty unless the trigger has one, as Home Assistant does.**
+- Template Studio knows Home Assistant 2026.12's new `timedelta` test.
+- For contributors: the tests now follow each new Home Assistant release on their own, and a weekly run keeps the oldest supported version (2026.11) working.
+
 ## 0.20.0 (2026-12-03)
 
 - **Replace Entity / Device tool:**

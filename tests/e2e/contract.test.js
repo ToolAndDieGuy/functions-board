@@ -62,11 +62,15 @@ test('the fake answers like the real Home Assistant', async () => {
   const real = await ha.rest('GET', 'states');
   const snap = snapshot();
   const ids = (xs) => xs.map((s) => s.entity_id).filter((id) => !/^(sun|update|weather|geo_location|sensor\.(date|time)|automation\.bulk_|event)\b/.test(id)).sort();
-  const missing = ids(real).filter((x) => !ids(snap.states).includes(x)), extra = ids(snap.states).filter((x) => !ids(real).includes(x));
+  // on an older Home Assistant than the snapshot's (the weekly minimum run), its demo may have fewer entities
+  const verN = (v) => String(v).split('.').map((x) => parseInt(x, 10) || 0), older = (a, b) => { const x = verN(a), y = verN(b); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] < y[i]; return false; };
+  const realHa = (await ha.ws({ type: 'get_config' })).version;
+  const missing = ids(real).filter((x) => !ids(snap.states).includes(x)), extra = older(realHa, snap.ha) ? [] : ids(snap.states).filter((x) => !ids(real).includes(x));
   check('contract: the fake\'s snapshot has this test config\'s entities (else: node tests/board/capture.js)', !missing.length && !extra.length, { missing, extra });
-  // (the weekly beta run, FB_HA=beta, is on a newer one by design: there the answers' shapes are what count)
-  const haNow = (await ha.ws({ type: 'get_config' })).version;
-  check('contract: ... and is of this Home Assistant version (any, on the weekly beta run)', snap.ha === haNow || process.env.FB_HA === 'beta', { snapshot: snap.ha, running: haNow });
+  // (0.20.1: the tests follow Home Assistant's newest release, so a new release alone isn't drift: the entities above,
+  // the shapes and the catalogue below are what count. Only a version pinned with FB_HA=<version> must match)
+  const haNow = (await ha.ws({ type: 'get_config' })).version, pinned = /^\d/.test(process.env.FB_HA || '');
+  check('contract: ... and is of this Home Assistant version (when one is pinned with FB_HA)', snap.ha === haNow || !pinned, { snapshot: snap.ha, running: haNow });
 
   // reads: the same shapes
   for (const msg of [

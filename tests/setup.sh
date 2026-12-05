@@ -8,8 +8,9 @@
 #   sh tests/setup.sh all        all of it
 #
 # FB_FRESH=1 rebuilds the Home Assistant config folders (their stored data and onboarding go with them).
-# FB_HA=beta installs Home Assistant's newest release, betas included, instead of the pinned one (the weekly
-# beta run in .github/workflows/weekly.yml); FB_HA=2026.12.0 installs that version.
+# Home Assistant is its newest release (a venv314 already there is kept: delete it to move on). FB_HA=beta installs
+# the newest, betas included (the weekly beta run in .github/workflows/weekly.yml); FB_HA=min the oldest the board
+# supports (the weekly minimum run); FB_HA=2026.12.0 that version.
 # Needs: uv (https://docs.astral.sh/uv/; installed with pip if missing), Node 22, and the system TurboJPEG library
 # (libturbojpeg on Debian and Ubuntu) for the demo integration's camera entities. What the test Home Assistant talks
 # to (an MQTT broker, Z-Wave JS on a mock controller, Node-RED: tests/home) is installed from tests/home/package.json.
@@ -18,7 +19,11 @@ cd "$(dirname "$0")/.."
 
 # keep these in step with .github/workflows/validate.yml
 PY=3.14
-HA=${FB_HA:-2026.11.1}
+# Home Assistant: its newest release unless FB_HA says otherwise (0.20.1: the tests follow each release as it comes out;
+# FB_HA=min is the oldest the board supports, which the weekly run keeps green)
+FB_HA_MIN=2026.11.1
+HA=${FB_HA:-latest}
+[ "$HA" = "min" ] && HA=$FB_HA_MIN
 PHCC=0.13.375
 
 want() { [ "$1" = "all" ] || [ "$1" = "$2" ]; }
@@ -33,6 +38,8 @@ if [ ! -x venv314/bin/hass ]; then
   uv venv --python "$PY" venv314
   if [ "$HA" = "beta" ]; then
     uv pip install --python venv314/bin/python --prerelease allow homeassistant
+  elif [ "$HA" = "latest" ]; then
+    uv pip install --python venv314/bin/python homeassistant
   else
     uv pip install --python venv314/bin/python "homeassistant==$HA"
   fi

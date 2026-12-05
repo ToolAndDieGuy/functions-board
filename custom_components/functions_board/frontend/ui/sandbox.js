@@ -1,4 +1,4 @@
-import { ENTITY_RE, EXACT_RE, OUTCOME, P, SBX_OTHER, SBX_PRELUDE, SBX_PRESS, SBX_RAW, SVC_RE, Sandbox, T, WD, analyze, anchor, clock, condText, esc, fill, flowCrossings, flowPath, fmtDur, fmtDurLong, lessMotion, localAt, parseHMS, parseLoose, runCheck, sbxCompare, sbxCoverage, sbxDevFields, sbxDevPressable, sbxDoStep, sbxExplore, sbxHistory, sbxKnownPayloads, sbxNum, sbxPayloadFor, sbxPressHits, sbxPressKey, sbxPyEq, sbxRewrite, sbxTopic, sbxZwCoerce, shorten, toList, tzParts, unhtml } from '../lib/index.js';
+import { ENTITY_RE, EXACT_RE, OUTCOME, P, SBX_OTHER, SBX_PRELUDE, SBX_PRESS, SBX_RAW, SVC_RE, Sandbox, T, WD, analyze, anchor, clock, condText, esc, fill, flowCrossings, flowPath, fmtDur, fmtDurLong, lessMotion, localAt, parseHMS, parseLoose, runCheck, sbxCompare, sbxCoverage, sbxDevFields, sbxDevPressable, sbxDoStep, sbxExplore, sbxHistory, sbxKnownPayloads, sbxNum, sbxPayloadFor, sbxPressHits, sbxPressAttrs, sbxPressKey, sbxPyEq, sbxRewrite, sbxTopic, sbxZwCoerce, shorten, toList, tzParts, unhtml } from '../lib/index.js';
 
 export const sandboxPart = {
     /* ======================================================================================================
@@ -83,7 +83,7 @@ export const sandboxPart = {
       if (!dw || this._drawer !== dw || dw.mode !== 'sandbox') return;
       const wholeNote = outside.size ? [P('sbx_whole_n', outside.size, { list: [...outside].map((k) => this._boxName(k)).join(', ') })] : [];
       g.opts = {
-        states, items: ids.map((id, i) => ({ id, cfg: cfgs[i], outside: outside.has(id) })), now, tz: this._hass.config && this._hass.config.time_zone, notes: wholeNote,
+        states, items: ids.map((id, i) => ({ id, cfg: cfgs[i], outside: outside.has(id) })), now, tz: this._hass.config && this._hass.config.time_zone, haVersion: this._hass.config && this._hass.config.version, notes: wholeNote,
         tpl: (t, v, e, o) => this._sbxTpl(t, v, e, o), ask: (q) => this._sbxAsk(q), resolve, fetch: (id) => this._fetchConfig(id),
         name: (id) => this._boxName(id), condText: (c) => condText(c, (x) => this._boxName(x)), onLog: () => this._sbxLogged(),
         entityOf: (x) => this._entOfReg(x), scene: (id) => this._sceneCfg(id), actText: (a) => this._actText(a),
@@ -795,7 +795,7 @@ export const sandboxPart = {
       if (act === 'sbx-setv') {
         const id = el.dataset.k, v = el.dataset.v;
         this._sbxPick(id);
-        const step = v.startsWith(SBX_PRESS) ? { op: 'set', id, state: this._sbx.eng.iso(), attrs: v.length > SBX_PRESS.length ? { event_type: v.slice(SBX_PRESS.length) } : undefined, press: true } : { op: 'set', id, state: v };
+        const step = v.startsWith(SBX_PRESS) ? { op: 'set', id, state: this._sbx.eng.iso(), attrs: sbxPressAttrs(v), press: true } : { op: 'set', id, state: v };
         this._sbxStep(step).then(() => this._renderNodebar());
         return;
       }
@@ -842,7 +842,7 @@ export const sandboxPart = {
           // a press: its state becomes the time (an event entity's with its event type); an attribute: as a number,
           // true or false when it reads as one
           const asVal = (x) => (/^-?\d+(\.\d+)?$/.test(x) ? parseFloat(x) : x === 'true' ? true : x === 'false' ? false : x === 'null' ? null : x);
-          const step = v.startsWith(SBX_PRESS) ? { op: 'set', id, state: this._sbx.eng.iso(), attrs: v.length > SBX_PRESS.length ? { event_type: v.slice(SBX_PRESS.length) } : undefined, press: true }
+          const step = v.startsWith(SBX_PRESS) ? { op: 'set', id, state: this._sbx.eng.iso(), attrs: sbxPressAttrs(v), press: true }
             : attr ? { op: 'set', id, state: null, attrs: { [attr]: asVal(v) } } : { op: 'set', id, state: v };
           this._sbxDo((e) => { this._sbxRec(step); return sbxDoStep(e, step); }).then(() => this._sbxPick(id, true));
           break;
