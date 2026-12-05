@@ -105,7 +105,7 @@ parallel (`tests/board.config.js`, one worker per CPU).
 `tests/diff/` holds the sandbox to what Home Assistant really does. Every scenario in `corpus.js` (a few helpers
 and input sensors, one or more automations, a list of steps: set a state, let seconds pass, fire an event) runs
 twice: in the sandbox engine (`sandbox.js`, through node) and in Home Assistant's core (`test_diff.py`, through
-pytest-homeassistant-custom-component in `venvtest`), with its real helpers and automations and a frozen clock moved
+Home Assistant's own pytest-homeassistant in `venv314`), with its real helpers and automations and a frozen clock moved
 a second at a time. After every step the two must agree on the service calls made and the state of every entity
 in the scenario; a test fails at the first step where they don't, and says which.
 
@@ -168,7 +168,7 @@ them all to pass:
 | Job | What | Time |
 |---|---|---|
 | Board script | self-test, rules, library units (`selftest\|static\|wiring\|import\|problems\|sandbox\|builder\|studio\|ver_diff\|snapshot_yaml\|clock\|link\|store`) | about 1 min |
-| Backend unit tests | the Python side and the sandbox against Home Assistant's core (`selftest\|backend\|diff`), in `venvtest` | about 2 min |
+| Backend unit tests | the Python side and the sandbox against Home Assistant's core (`selftest\|backend\|diff\|tplha`), in `venv314` with pytest-homeassistant | about 2 min |
 | The board on a fake Home Assistant | `selftest\|board-`, every core | about 3 min |
 | Browser suites on a real Home Assistant | apitest, isolation, contract, ui, regress, sync, one at a time | about 7 min |
 | Browser suites on a real Home Assistant, part 2 | tools, sandbox, versions, builder, privacy, on a Home Assistant of its own | about 7 min |

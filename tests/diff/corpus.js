@@ -351,6 +351,17 @@ module.exports = [
     automations: { c: { triggers: [{ trigger: 'event', event_type: 'go' }], actions: [{ delay: 1 }, on('input_boolean.x'), off('input_boolean.z')] }, a: { triggers: [S('input_boolean.x', { to: 'on' })], actions: [on('input_boolean.z')] } },
     steps: [{ event: 'go' }, { wait: 2 }] },
 
+  // ---- 0.20.1 (#89): two timers of the same length set one after the other run in the order they were set, as in a home,
+  // where the steps take time: a `for:` set first, then an MQTT off_delay restarted later, both due at the same moment
+  { name: 'two waits of the same length run in the order they were set (a for:, then an off_delay)', mqtt: mq('binary_sensor.mo', { state_topic: 'h/mo', off_delay: 15 }),
+    states: mqSt(mq('binary_sensor.mo', { state_topic: 'h/mo', off_delay: 15 }), { 'binary_sensor.a': ['off'] }),
+    automations: { f: { triggers: [S('binary_sensor.a', { to: 'on', for: 15 })], actions: [on('input_boolean.z')] }, d: { triggers: [S('binary_sensor.mo', { to: 'off' })], actions: [tog('input_boolean.z')] } },
+    steps: [{ set: 'binary_sensor.a', to: 'on' }, pub('h/mo', 'ON'), pub('h/mo', 'ON'), { wait: 20 }] },
+  { name: '... and the other way round', mqtt: mq('binary_sensor.mo', { state_topic: 'h/mo', off_delay: 15 }),
+    states: mqSt(mq('binary_sensor.mo', { state_topic: 'h/mo', off_delay: 15 }), { 'binary_sensor.a': ['off'] }),
+    automations: { f: { triggers: [S('binary_sensor.a', { to: 'on', for: 15 })], actions: [on('input_boolean.z')] }, d: { triggers: [S('binary_sensor.mo', { to: 'off' })], actions: [tog('input_boolean.z')] } },
+    steps: [pub('h/mo', 'ON'), { set: 'binary_sensor.a', to: 'on' }, { wait: 20 }] },
+
   // ---- 0.16.2: the left-open recipe as it makes it (generateAutoRecipe), held to Home Assistant: an alert after the time,
   // again every so often while still open, and "once it's closed" the moment it closes
   ...[0, 5].map((repeat) => ({

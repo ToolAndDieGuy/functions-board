@@ -117,9 +117,13 @@ returns everything the library section defines.
   once).
 - `tools.test.js` 9.2 is timing-sensitive and fails now and then; CI's retry shows it as flaky. If it starts
   failing for real, quarantine it rather than letting the run go red for a reason everyone ignores.
-- One real-HA suite at a time: they share the Home Assistant. The board suites run in parallel, a fake each. The backend unit tests use their own venv
-  (`venvtest`): `pytest-homeassistant-custom-component` doesn't have a release for Home Assistant 2026.11 yet (its
-  newest pins 2026.10.4); move them into `venv314` once it does.
+- One real-HA suite at a time: they share the Home Assistant. The board suites run in parallel, a fake each. The Python suites (backend, diff,
+  tplha) run in `venv314` on Home Assistant's own `pytest-homeassistant` of the same version (published from 2026.12,
+  0.20.1; `sh tests/setup.sh backend`, or `python` for that alone). On the oldest supported version (`FB_HA=min`) it
+  doesn't exist, so they're skipped there.
+- The diff harness hands Home Assistant's timers to the test helper in the order a home would run them: by when
+  they're due, then by when they were set (`_in_order` in `tests/diff/test_diff.py`). The helper's own order for two
+  due at the same moment is arbitrary (issue #89).
 
 ## Conventions
 

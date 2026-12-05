@@ -1,7 +1,5 @@
-"""Fixtures for the backend tests (pytest-homeassistant-custom-component). Run from the repo root:
-
-    pip install pytest-homeassistant-custom-component home-assistant-frontend
-    pytest tests/backend
+"""Fixtures for the backend tests (Home Assistant's own pytest-homeassistant, which loads itself). Run from the repo
+root: sh tests/run.sh --only backend
 """
 
 from __future__ import annotations
@@ -10,8 +8,6 @@ import pytest
 
 # import this repo's custom_components first, before the plugin's own testing_config shadows it
 import custom_components  # noqa: F401
-
-pytest_plugins = ["pytest_homeassistant_custom_component"]
 
 
 @pytest.fixture(autouse=True)

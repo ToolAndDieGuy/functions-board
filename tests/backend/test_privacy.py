@@ -22,7 +22,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import area_registry as ar, device_registry as dr, entity_registry as er, label_registry as lr
 from homeassistant.setup import async_setup_component
 
-from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry
 
 MARK = "bramblewood"
 SECRET_BITS = ["192.0.2.47", "616-555-0123", "sam@example.com", "https://bramble.example.org/hook", "Zx9Kq2LmP4vR7tY1wE5uI8oA3sD6fG0h", "AA:BB:CC:11:22:33", "4321-alarm"]

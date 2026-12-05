@@ -9,7 +9,7 @@ MQTT entities (0.11.3) are set up here by MQTT discovery on pytest-homeassistant
 published straight back; before the steps, the rule functions_board/sources gives for each must be the one the
 sandbox was given.
 
-    venvtest/bin/python -m pytest tests/diff -q            # the corpus
+    sh tests/run.sh --only '^diff$'                         # the corpus
     FB_DIFF_RANDOM=200 FB_DIFF_SEED=7 ... pytest tests/diff  # plus 200 random scenarios (weekly)
 """
 
@@ -27,7 +27,8 @@ from homeassistant.const import EVENT_CALL_SERVICE
 from homeassistant.util import dt as dt_util
 from homeassistant.core import HomeAssistant
 from homeassistant.setup import async_setup_component
-from pytest_homeassistant_custom_component.common import async_fire_mqtt_message, async_fire_time_changed
+from pytest_homeassistant import common as pytest_homeassistant_common
+from pytest_homeassistant.common import async_fire_mqtt_message, async_fire_time_changed
 
 from custom_components.functions_board.sources import async_sources
 
@@ -194,11 +195,22 @@ async def _run_core(hass: HomeAssistant, freezer, mqtt_mock_entry, sc: dict, sta
 
 
 def _count_threads(hass: HomeAssistant) -> None:
-    """Count the jobs Home Assistant hands to its threads (a first import, a file read), so _done waits for them."""
+    """Count the jobs Home Assistant hands to its threads (a first import, a file read), so _done waits for them.
+    Also number every timer as it's set (0.20.1), so timers due at the same moment run in the order they were set:
+    see _in_order."""
     loop = hass.loop
     if getattr(loop, "fb_inflight", None) is not None:
         return
     loop.fb_inflight = 0
+    loop.fb_seq = {}  # id of a timer handle → (its number, the handle: kept, so the id isn't reused)
+    call_at = loop.call_at
+
+    def numbered(when, callback, *args, **kw):
+        h = call_at(when, callback, *args, **kw)
+        loop.fb_seq[id(h)] = (len(loop.fb_seq) + 1, h)
+        return h
+
+    loop.call_at = numbered
     run = loop.run_in_executor
 
     def counted(executor, func, *args):
@@ -230,6 +242,21 @@ async def _done(hass: HomeAssistant) -> None:
         if not loop._ready and not getattr(loop, "fb_inflight", 0):  # noqa: SLF001
             return
     raise AssertionError("Home Assistant never came to rest (a loop?)")
+
+
+# 0.20.1: the test helper fires the timers due when the clock moves in the order its loop's heap happens to hold them,
+# which for two due at the same moment is any order (and changed with what an earlier scenario left: issue #89). In
+# a real home the steps take time, so of two timers of the same length the one set first runs first; the sandbox
+# does the same. So they're handed to the helper in that order: by when they're due, then by when they were set.
+_heap = pytest_homeassistant_common.get_scheduled_timer_handles
+
+
+def _in_order(loop):
+    seq = getattr(loop, "fb_seq", {})
+    return sorted(_heap(loop), key=lambda h: (h.when(), seq.get(id(h), (0, None))[0]))
+
+
+pytest_homeassistant_common.get_scheduled_timer_handles = _in_order
 
 
 def _say(step: dict) -> str:

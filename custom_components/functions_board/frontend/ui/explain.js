@@ -240,6 +240,8 @@ export const explainPart = {
       if (!tx || !tx.sources[i]) return;
       tx.idx = i;
       tx.text = tx.sources[i].template;
+      // 0.20.1: the other tab's explanation goes at once, so it never shows under this tab while this one is read
+      tx.parsed = null; tx.ex = null; tx.traps = []; tx.values = {}; tx.errors = {}; tx.now = null; tx.listeners = null;
       this._txShow();
       this._txRun();
     },

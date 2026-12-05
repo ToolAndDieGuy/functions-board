@@ -28,7 +28,7 @@ async def test_revisions_saved_inside_the_data(hass: HomeAssistant, hass_storage
     await ws.send_json_auto_id({"type": "functions_board/set_layout", "label": "garage", "layout": {"nodes": {}}})
     await ws.receive_json()
     freezer.tick(5)
-    from pytest_homeassistant_custom_component.common import async_fire_time_changed  # noqa: PLC0415
+    from pytest_homeassistant.common import async_fire_time_changed  # noqa: PLC0415
 
     async_fire_time_changed(hass)
     await hass.async_block_till_done()
