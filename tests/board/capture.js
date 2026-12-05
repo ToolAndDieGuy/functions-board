@@ -15,7 +15,11 @@ const trigKey = (t) => JSON.stringify(t, (k, v) => (v && typeof v === 'object' &
 async function theme() {
   const { chromium } = require('playwright');
   const { session, ready, BASE } = require('../e2e/lib');
-  const src = fs.readFileSync(require('./fake-ha').BOARD, 'utf8');
+  // every module of the board (0.20.1: the entry file alone has no styles since the board was split into modules)
+  const dir = path.dirname(require('./fake-ha').BOARD), files = [];
+  const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).forEach((f) => (f.isDirectory() ? walk(path.join(d, f.name)) : f.name.endsWith('.js') && files.push(path.join(d, f.name))));
+  walk(dir);
+  const src = files.map((f) => fs.readFileSync(f, 'utf8')).join('\n');
   const names = [...new Set([...src.matchAll(/var\((--[a-z0-9-]+)/g)].map((m) => m[1]).filter((n) => !n.startsWith('--fb-')))];
   const browser = await chromium.launch(), out = {};
   try {

@@ -30,7 +30,8 @@ function out in a sandbox. Published through HACS. Read this before changing any
 
 ## Testing (do this for every change)
 
-Set up once: `sh tests/setup.sh all` (Home Assistant 2026.11.1 in `venv314`, configs in `ha/config` and
+Set up once: `sh tests/setup.sh all` (Home Assistant's newest release in `venv314`, or `FB_HA=min` for the oldest the board
+supports, configs in `ha/config` and
 `ha-demo/config`, Playwright, the backend venv). Then:
 
 ```sh
@@ -190,7 +191,10 @@ returns everything the library section defines.
   clock. Templates go to Home Assistant's `render_template` with `sbxRewrite()` renaming the state functions to
   `as_function` stand-ins (`SBX_PRELUDE`) that read the sandbox's states (`fb_s`) and clock (`fb_t`).
   `SBX_ETRIG` is generated from Home Assistant's own per-entity trigger classes: rerun
-  `venv314/bin/python scripts/gen_sandbox_triggers.py` after moving to a newer Home Assistant.
+  `venv314/bin/python scripts/gen_sandbox_triggers.py` after moving to a newer Home Assistant. Triggers with rules of
+  their own are written by hand in `SBX_ETRIG_OWN` (0.20.1: 2026.12's `button.pressed` on event buttons with
+  `press_count`, `button.held` repeating on the sandbox clock, `button.hold_ended`); `since` keeps them off on an older
+  Home Assistant (`haAtLeast`, from the board's `hass.config.version` as `o.haVersion`).
   The order things happen in (0.11.2) is Home Assistant's: `_dispatch()` is its event bus, so a state change or
   event made while another is being handed out waits in a queue until that one is done, except a state change made while an
   event is handed out, which Home Assistant hands out at once (`evOut`, 0.16.1). Handing one out fires its

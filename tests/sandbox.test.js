@@ -1335,4 +1335,63 @@ const st = (sb, id) => (sb.get(id) || {}).state;
       { state: st(sb, 'automation.a'), light: st(sb, 'light.a'), pend: sb.pend.size, runs: kinds(sb, 'run') });
   }
 
+  // ---- 0.20.1, Home Assistant 2026.12's button triggers: event buttons in button.pressed (first declared type,
+  // press_count), button.held (repeats every interval while held, up to 30 s), button.hold_ended
+  {
+    const ev = (types) => ({ device_class: 'button', event_types: types, event_type: null });
+    const inc = (c) => [{ action: 'counter.increment', target: { entity_id: c } }];
+    const mk = (o) => make({
+      'event.sw': S('2026-11-17T10:00:00Z', ev(['single_press', 'press_end', 'multi_press', 'long_press_start', 'long_press_end'])),
+      'event.pe': S('2026-11-17T10:00:00Z', ev(['press_start', 'press_end'])),
+      'event.only_end': S('2026-11-17T10:00:00Z', ev(['long_press_end'])),
+      'event.notbtn': S('2026-11-17T10:00:00Z', { event_types: ['single_press'], event_type: null }),
+      'button.b': S('2026-11-17T10:00:00Z'), 'counter.p': S('0'), 'counter.d': S('0'), 'counter.h': S('0'), 'counter.e': S('0'), 'counter.b2': S('0'),
+    }, {
+      'automation.p': { triggers: [{ trigger: 'button.pressed', target: { entity_id: ['event.sw', 'event.pe', 'event.notbtn'] }, options: {} }], actions: inc('counter.p') },
+      'automation.d': { triggers: [{ trigger: 'button.pressed', target: { entity_id: 'event.sw' }, options: { press_count: '2' } }], actions: inc('counter.d') },
+      'automation.b2': { triggers: [{ trigger: 'button.pressed', target: { entity_id: 'button.b' }, options: { press_count: 2 } }], actions: inc('counter.b2') },
+      'automation.h': { triggers: [{ trigger: 'button.held', target: { entity_id: ['event.sw', 'event.only_end'] }, options: { interval: { seconds: 10 } } }], actions: inc('counter.h') },
+      'automation.e': { triggers: [{ trigger: 'button.hold_ended', target: { entity_id: ['event.sw', 'event.only_end'] } }], actions: inc('counter.e') },
+    }, o);
+    const sb = mk();
+    await sb.start();
+    const n = (c) => +st(sb, c);
+    const press = (id, at, attrs) => sb.userSet(id, at, Object.assign({}, sb.get(id).attributes, attrs));
+    const reps = () => kinds(sb, 'trigger').filter((e) => e.key === 'automation.h').map((e) => e.vars.trigger.repeat_count);
+    await press('event.sw', '2026-11-17T20:00:01Z', { event_type: 'press_end' });
+    check('0.20.1 button.pressed on an event button: a type after the first it declares (press_end after single_press) does not fire it', n('counter.p') === 0, n('counter.p'));
+    await press('event.sw', '2026-11-17T20:00:02Z', { event_type: 'single_press' });
+    check('0.20.1 button.pressed: single_press, the first it declares, does', n('counter.p') === 1, n('counter.p'));
+    await press('event.pe', '2026-11-17T20:00:03Z', { event_type: 'press_end' });
+    check('0.20.1 button.pressed: press_end on one declaring no single_press does', n('counter.p') === 2, n('counter.p'));
+    await press('event.sw', '2026-11-17T20:00:05Z', { event_type: 'multi_press', press_count: 3 });
+    check('0.20.1 button.pressed press_count 2: three presses do not fire it', n('counter.d') === 0, n('counter.d'));
+    await press('event.sw', '2026-11-17T20:00:06Z', { event_type: 'multi_press', press_count: 2 });
+    check('0.20.1 button.pressed press_count 2: multi_press with press_count 2 does', n('counter.d') === 1, n('counter.d'));
+    await sb.userSet('button.b', '2026-11-17T20:00:07Z');
+    check('0.20.1 button.pressed press_count 2 on a plain button never fires', n('counter.b2') === 0, n('counter.b2'));
+    await press('event.sw', '2026-11-17T20:00:10Z', { event_type: 'long_press_start' });
+    check('0.20.1 button.held: long_press_start fires it at once, repeat_count 0', n('counter.h') === 1 && JSON.stringify(reps()) === '[0]', [n('counter.h'), reps()]);
+    await sb.advance(25000);
+    check('0.20.1 button.held with interval 10 s: again at 10 s and 20 s, repeat_count 1 then 2', n('counter.h') === 3 && JSON.stringify(reps()) === '[0,1,2]', [n('counter.h'), reps()]);
+    await sb.advance(30000);
+    check('0.20.1 button.held: no repeat that would come at or after 30 s held', n('counter.h') === 3, n('counter.h'));
+    await press('event.sw', '2026-11-17T20:01:00Z', { event_type: 'long_press_start' });
+    await sb.advance(5000);
+    await press('event.sw', '2026-11-17T20:01:05Z', { event_type: 'long_press_end' });
+    check('0.20.1 button.hold_ended: long_press_end fires it when the entity declares both', n('counter.e') === 1, n('counter.e'));
+    await sb.advance(20000);
+    check('0.20.1 button.held: the next event ends the repeats', n('counter.h') === 4, n('counter.h'));
+    await press('event.only_end', '2026-11-17T20:02:00Z', { event_type: 'long_press_end' });
+    check('0.20.1 button.held fires on long_press_end for one with no long_press_start; hold_ended does not', n('counter.h') === 5 && n('counter.e') === 1, [n('counter.h'), n('counter.e')]);
+    await sb.advance(30000);
+    check('0.20.1 button.held: no repeats without both long-press types', n('counter.h') === 5, n('counter.h'));
+    // Home Assistant 2026.11: event buttons aren't buttons, and held / hold ended don't exist
+    const old = mk({ o: { haVersion: '2026.11.1' } });
+    await old.start();
+    await old.userSet('event.sw', '2026-11-17T20:00:02Z', Object.assign({}, old.get('event.sw').attributes, { event_type: 'single_press' }));
+    check('0.20.1 on Home Assistant 2026.11 button.pressed leaves event entities out, and button.held is a trigger it can\'t follow',
+      +st(old, 'counter.p') === 0 && old._espec('button.held') === null && !!old._espec('button.pressed'), [st(old, 'counter.p')]);
+  }
+
 })().catch((e) => check('the sandbox tests ran to the end', false, String(e && e.stack || e)));
