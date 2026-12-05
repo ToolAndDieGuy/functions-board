@@ -1983,6 +1983,8 @@ export const STR = {
     // 0.19.0 Template Studio full capabilities & Custom Jinja mode
     tw_mode_guided: 'Guided builder',
     tw_mode_custom: 'Custom Jinja',
+    tw_explain_any: 'Explain a template',
+    tw_explain_any_t: 'Paste any template: see it step by step, each step\'s value now, when it updates, and the traps in it.',
     tw_customize: 'Customize Jinja',
     tw_custom_h: 'Write or paste any Jinja template',
     tw_custom_type: 'Result type',
@@ -2183,9 +2185,7 @@ export const STR = {
     rep_done_ok: { one: 'Updated 1 item', other: 'Updated {n} items' },
     rep_done_errs: 'Updated {n} item(s), {errs} failed: {list}',
     // Template Studio: the explainer's view (ui/explain.js) and the places of templates (lib/tpl/fields.js)
-    tx_menu_btn: 'Explain a template',
     tx_not_reached: 'not reached now (the test before it says otherwise)',
-    tx_menu_t: 'Paste any template: see it step by step, each step\'s value now, when it updates, and the traps in it.',
     tx_h: 'Explain a template',
     tx_h_of: 'The templates of {name}',
     tx_lead: 'Step by step, as Home Assistant reads it, with each step\'s value in your home now.',
