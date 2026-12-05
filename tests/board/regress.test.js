@@ -2825,7 +2825,8 @@ test('0.18.0 layout: one toolbar row (Add, Undo, Redo, Layout, the inspect tools
   // before any function is open: the studio and Explain are in the list's Tools
   await el(page, (b) => { b._data.ui.current = null; b._renderList(); });
   const tools = await fbq(page, '.lfoot .ltools').innerText();
-  check('0.18.0 Tools at the foot of the list: Template Studio, Explain a template, Import manager, Help and diagnostics', /Template Studio/.test(tools) && /Explain a template/.test(tools) && /Import manager/.test(tools) && /Help and diagnostics/.test(tools), tools);
+  // (0.20.1: Explain a template moved into Template Studio, Replace entity / device joined in 0.20.0)
+  check('0.18.0 Tools at the foot of the list: Template Studio, Replace entity / device, Import manager, Help and diagnostics', /Template Studio/.test(tools) && /Replace entity/.test(tools) && !/Explain a template/.test(tools) && /Import manager/.test(tools) && /Help and diagnostics/.test(tools), tools);
   check('0.18.0 ... and the list\'s header has only New (Import is in Tools)', (await fbq(page, '.lhead [data-act="import"]').count()) === 0 && (await fbq(page, '.lhead [data-act="newfn"]').count()) === 1);
   await fbq(page, '.lfoot [data-act="tw-open"]').click();
   await fbq(page, '.modal .twdlg').waitFor({ timeout: 8000 });
