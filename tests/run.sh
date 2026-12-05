@@ -42,23 +42,25 @@ nodetest() { run "$1" node --test --test-reporter=junit --test-reporter-destinat
 
 want selftest && run selftest node tests/selftest/run.js "$R"
 for s in static wiring import problems sandbox builder tpl replace ver_diff snapshot_yaml clock link store; do want "$s" && nodetest "$s"; done
-if want backend; then
-  if [ -x venvtest/bin/python ]; then run backend venvtest/bin/python -m pytest tests/backend -q -p no:cacheprovider --junitxml="$R/backend.xml"
-  else WANT="$WANT backend"; echo "venvtest is missing: sh tests/setup.sh backend" > "$R/backend.log"; fi
-fi
+# The suites on Home Assistant's own core (backend, diff, tplha) need its pytest-homeassistant, in venv314 with the
+# Home Assistant the browser suites use (0.20.1: Home Assistant publishes it from 2026.12; before that it doesn't
+# exist, so on the oldest supported version, FB_HA=min, they're skipped and say so)
+PYT=""
+venv314/bin/python -c 'import pytest_homeassistant' 2>/dev/null && PYT=venv314/bin/python
+pysuite() {
+  name="$1"; shift
+  if [ -n "$PYT" ]; then run "$name" "$PYT" -m pytest -p no:cacheprovider -p no:respx "$@" --junitxml="$R/$name.xml"
+  elif [ "$FB_HA" = "min" ]; then echo "$name: skipped (no pytest-homeassistant for this Home Assistant)"
+  else WANT="$WANT $name"; echo "pytest-homeassistant is missing: sh tests/setup.sh backend" > "$R/$name.log"; fi
+}
+want backend && pysuite backend tests/backend -q
 # the sandbox against Home Assistant's own core, scenario by scenario (tests/diff; FB_DIFF_RANDOM=<n> FB_DIFF_SEED=<s>
 # adds random ones)
-if want diff; then
-  if [ -x venvtest/bin/python ]; then run diff venvtest/bin/python -m pytest tests/diff -q -p no:cacheprovider -c tests/diff/pytest.ini --rootdir tests/diff --junitxml="$R/diff.xml"
-  else WANT="$WANT diff"; echo "venvtest is missing: sh tests/setup.sh backend" > "$R/diff.log"; fi
-fi
+want diff && pysuite diff tests/diff -q -c tests/diff/pytest.ini --rootdir tests/diff
 
 # Template Studio held to Home Assistant's core (tests/tpl): the parse fixtures are its parser's, every value shown
 # comes back from its renderer and is the template's own
-if want tplha; then
-  if [ -x venvtest/bin/python ]; then run tplha venvtest/bin/python -m pytest tests/tpl -q -p no:cacheprovider -c tests/tpl/pytest.ini --rootdir tests/tpl --junitxml="$R/tplha.xml"
-  else WANT="$WANT tplha"; echo "venvtest is missing: sh tests/setup.sh backend" > "$R/tplha.log"; fi
-fi
+want tplha && pysuite tplha tests/tpl -q -c tests/tpl/pytest.ini --rootdir tests/tpl
 
 # the board on the fake Home Assistant (layer 3): every suite at once, one test per core
 BOARD="smoke a11y layout regress snapshots leak draw"

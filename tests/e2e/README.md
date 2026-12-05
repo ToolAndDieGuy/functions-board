@@ -69,5 +69,5 @@ then removes them and their registry entries.
 
 ## Backend unit tests
 
-`sh tests/run.sh --only backend`. They run in their own venv (`venvtest`, made by `tests/setup.sh`):
-`pytest-homeassistant-custom-component` pins its own Home Assistant version, and has no release for 2026.11 yet.
+`sh tests/run.sh --only backend`. They run in `venv314` on Home Assistant's own
+`pytest-homeassistant` of the same version (`sh tests/setup.sh backend`; published from Home Assistant 2026.12).

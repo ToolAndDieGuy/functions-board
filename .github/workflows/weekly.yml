@@ -273,10 +273,8 @@ jobs:
         with:
           enable-cache: true
           cache-dependency-glob: tests/setup.sh
-      - name: The backend venv (versions as in tests/setup.sh)
-        run: |
-          uv venv --python 3.14 venvtest
-          uv pip install --python venvtest/bin/python pytest-homeassistant-custom-component==0.13.375 home-assistant-frontend
+      - name: Home Assistant's newest release and its pytest-homeassistant (tests/setup.sh python)
+        run: sh tests/setup.sh python
       - name: The corpus and 1,000 random scenarios (seed ${{ github.run_id }})
         run: sh tests/run.sh --only '^diff$'
       - name: Reports

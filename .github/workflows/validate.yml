@@ -69,10 +69,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Set up (versions as in tests/setup.sh)
-        run: |
-          uv venv --python 3.14 venvtest
-          uv pip install --python venvtest/bin/python pytest-homeassistant-custom-component==0.13.375 home-assistant-frontend
+      - name: Set up Home Assistant's newest release and its pytest-homeassistant (tests/setup.sh python)
+        run: sh tests/setup.sh python
       - name: Self-test, the Python units, and the sandbox against Home Assistant's core
         run: sh tests/run.sh --only 'selftest|backend|diff|tplha'
       - name: Test reports

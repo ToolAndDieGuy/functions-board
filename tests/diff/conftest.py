@@ -1,6 +1,4 @@
-"""Fixtures for the differential test: Home Assistant's own core, from pytest-homeassistant-custom-component."""
-
-pytest_plugins = ["pytest_homeassistant_custom_component"]
+"""Fixtures for the differential test: Home Assistant's own core, from its own pytest-homeassistant (0.20.1)."""
 
 import pytest
 

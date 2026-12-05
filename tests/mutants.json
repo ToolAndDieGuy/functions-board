@@ -3473,5 +3473,22 @@
   "replace": "return spec;",
   "suite": "sandbox",
   "expect": "on Home Assistant 2026.11"
+ },
+ {
+  "name": "diff harness: timers due at the same moment run in the heap's order, not the order they were set (0.20.1, #89)",
+  "file": "tests/diff/test_diff.py",
+  "find": "pytest_homeassistant_common.get_scheduled_timer_handles = _in_order\n",
+  "replace": "\n",
+  "suite": "diff",
+  "expect": "two_waits_of_the_same_length"
+ },
+ {
+  "name": "explain: a picked tab shows the other tab's explanation while it's read (0.20.1)",
+  "file": "custom_components/functions_board/frontend/ui/explain.js",
+  "find": "      tx.parsed = null; tx.ex = null; tx.traps = []; tx.values = {}; tx.errors = {}; tx.now = null; tx.listeners = null;\n      this._txShow();",
+  "replace": "      this._txShow();",
+  "suite": "board-regress",
+  "only": "0.17.0 Explain a template",
+  "expect": "never shows the other tab"
  }
 ]
