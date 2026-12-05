@@ -18,7 +18,7 @@ const run = (name, cmd, args, env) => {
 };
 const planted = [];
 planted.push('self-node'); run('self-node', process.execPath, ['--test', '--test-reporter=junit', '--test-reporter-destination=' + path.join(self, 'self-node.xml'), 'tests/selftest/planted.test.js']);
-const py = path.join(root, 'venvtest', 'bin', 'python');
+const py = path.join(root, 'venv314', 'bin', 'python');
 if (fs.existsSync(py)) { planted.push('self-pytest'); run('self-pytest', py, ['-m', 'pytest', '-q', '-p', 'no:cacheprovider', 'tests/selftest/test_planted.py', '--junitxml=' + path.join(self, 'self-pytest.xml')]); }
 let pw = true;
 try { require.resolve('playwright', { paths: [root] }); } catch (e) { pw = false; }

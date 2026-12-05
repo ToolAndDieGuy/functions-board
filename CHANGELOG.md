@@ -6,6 +6,8 @@
 - **The sandbox gives every new-style trigger (Light turned on, Door opened and the rest) a `trigger.for`, empty unless the trigger has one, as Home Assistant does.**
 - Template Studio knows Home Assistant 2026.12's new `timedelta` test.
 - For contributors: the tests now follow each new Home Assistant release on their own, and a weekly run keeps the oldest supported version (2026.11) working.
+- Explain: picking another of a box's templates no longer shows the previous one's explanation for a moment while Home Assistant reads the new one.
+- For contributors: the sandbox-against-Home-Assistant tests run on Home Assistant's own new test package, on its newest release, and fire timers due at the same moment in the order they were set, as a home does (their order had been arbitrary).
 
 ## 0.20.0 (2026-12-03)
 

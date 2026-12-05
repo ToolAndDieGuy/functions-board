@@ -4,7 +4,8 @@
 #   sh tests/setup.sh            Home Assistant for the browser tests (venv314, ha/config), Playwright and Chromium
 #   sh tests/setup.sh demo       also the demo Home Assistant (ha-demo/config: the test config plus "Away mode"),
 #                                which the README screenshots and the demo video are taken from
-#   sh tests/setup.sh backend    also the venv for the backend unit tests (venvtest)
+#   sh tests/setup.sh backend    also Home Assistant's pytest-homeassistant (into venv314), for the Python suites
+#   sh tests/setup.sh python     only Home Assistant and pytest-homeassistant (CI's Python-only jobs)
 #   sh tests/setup.sh all        all of it
 #
 # FB_FRESH=1 rebuilds the Home Assistant config folders (their stored data and onboarding go with them).
@@ -24,7 +25,6 @@ PY=3.14
 FB_HA_MIN=2026.11.1
 HA=${FB_HA:-latest}
 [ "$HA" = "min" ] && HA=$FB_HA_MIN
-PHCC=0.13.375
 
 want() { [ "$1" = "all" ] || [ "$1" = "$2" ]; }
 MODE="${1:-test}"
@@ -53,6 +53,19 @@ if ! venv314/bin/python -c 'import numpy, turbojpeg, paho.mqtt, zwave_js_server,
   venv314/bin/python scripts/demo_requirements.py > venv314/demo-requirements.txt
   uv pip install --python venv314/bin/python -r venv314/demo-requirements.txt -c "$(venv314/bin/python -c 'import homeassistant, os; print(os.path.join(os.path.dirname(homeassistant.__file__), "package_constraints.txt"))')"
 fi
+
+# Home Assistant's own pytest package, of the same version (published from 2026.12; on an older one, nothing): the
+# backend, diff and tplha suites run on it
+pytest_ha() {
+  venv314/bin/python -c 'import pytest_homeassistant' 2>/dev/null && return
+  V=$(venv314/bin/python -c 'from homeassistant.const import __version__ as v; print(v)')
+  echo "== the Python suites: pytest-homeassistant $V in venv314"
+  uv pip install --python venv314/bin/python "pytest-homeassistant==$V" home-assistant-frontend -c "$(venv314/bin/python -c 'import homeassistant, os; print(os.path.join(os.path.dirname(homeassistant.__file__), "package_constraints.txt"))')" \
+    || echo "== no pytest-homeassistant for Home Assistant $V: the backend, diff and tplha suites are skipped"
+}
+# python: only that, for CI's Python-only jobs (no configs, no test home, no browser)
+if [ "$MODE" = "python" ]; then pytest_ha; exit 0; fi
+want "$MODE" backend && pytest_ha
 
 # a config folder: the test config, the integration linked in (so edits show on reload), Home Assistant's own
 # blueprints (the demo config uses one), and for the demo instance the Away mode function on top
@@ -83,11 +96,6 @@ if [ ! -d tests/home/node_modules/aedes ] || [ ! -d tests/home/node_modules/node
 if [ ! -d node_modules/playwright ] || [ ! -d node_modules/axe-core ]; then echo "== Playwright"; npm install --no-audit --no-fund; fi
 node -e "require('fs').accessSync(require('playwright').chromium.executablePath())" 2>/dev/null || npx playwright install chromium
 
-# the backend unit tests pin their own Home Assistant, so they get their own venv
-if want "$MODE" backend && [ ! -x venvtest/bin/pytest ]; then
-  echo "== backend tests (pytest-homeassistant-custom-component $PHCC) in venvtest"
-  uv venv --python "$PY" venvtest
-  uv pip install --python venvtest/bin/python "pytest-homeassistant-custom-component==$PHCC" home-assistant-frontend
-fi
+# the Python suites run on the same Home Assistant, with its own test package
 
 echo "== ready. Run the tests with: sh tests/run.sh   (and everything, on a fresh Home Assistant: sh tests/run.sh --ha)"

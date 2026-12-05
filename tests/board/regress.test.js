@@ -2776,12 +2776,14 @@ test('0.17.0 Explain a template: pasted or from a box, step by step as Home Assi
   await el(page, (b) => { b._store.changed('cfg:'); return b._reload(); });
   await until(() => el(page, (b) => (b._model && b._model.nodes.has('automation.fb_tpl_auto')) || null), 8000);
   await el(page, (b) => b._closeModal());
-  await el(page, (b) => b._txFromBox('automation.fb_tpl_auto'));
-  await fbq(page, '.modal .txdlg .txsrc').waitFor({ timeout: 8000 });
+  // (under jitter the box's config can come late: ask again until the dialog is up, as a person would click again)
+  await until(() => el(page, (b) => { if (b._$.modal.querySelectorAll('.txdlg .txsrc [data-act="tx-src"]').length === 2) return true; if (!b._$.modal.querySelector('.txdlg')) b._txFromBox('automation.fb_tpl_auto'); return null; }), 20000, 1000);
   const tabs = await el(page, (b) => [...b._$.modal.querySelectorAll('.txsrc [data-act="tx-src"]')].map((x) => x.textContent));
   check('0.17.0 Explain on a box: each of an automation\'s templates is a tab, named by where it is', JSON.stringify(tabs) === JSON.stringify(['Trigger 1 › value_template', 'Action 1 › data › message']), tabs);
-  await fbq(page, '.modal [data-act="tx-src"][data-i="1"]').click();
-  await until(() => el(page, (b) => (b._tx && b._tx.idx === 1 && b._tx.ex && b._tx.ex.ok) || null), 8000);
+  // (looked at in the same turn as the click, before Home Assistant could answer for the new tab)
+  const stale = await el(page, (b) => { b._$.modal.querySelector('[data-act="tx-src"][data-i="1"]').click(); const tx = b._tx; return !!(tx && tx.ex && tx.parsed && tx.parsed.source !== tx.text); });
+  check('0.20.1 Explain on a box: the tab picked never shows the other tab\'s explanation while it\'s read', !stale);
+  await until(() => el(page, (b) => (b._tx && b._tx.idx === 1 && b._tx.ex && b._tx.ex.ok) || null), 15000);
   const sum = await fbq(page, '.modal .txsum').innerText();
   check('0.17.0 Explain on a box: the other tab explains that template', /Writes text made of/.test(sum), sum);
   check('0.17.0 Explain: nothing asked that Home Assistant\'s parse of the corpus doesn\'t answer, and no errors', fake.unknown.length === 0 && page.logs.length === 0, { unknown: fake.unknown, logs: page.logs });
@@ -3425,6 +3427,8 @@ test('0.19.2 Studio polish: How long defaults to entity state, Explain formats T
 
   // 1. How long (since): picking a cover defaults state to its current state (e.g. open/closed), never "on"
   await fake.setState('cover.garage_door', 'open', { friendly_name: 'Garage Door' });
+  // (under jitter the change reaches the board late: pick once it has, as a person would see it)
+  await until(() => el(page, (b) => (b._hass.states['cover.garage_door'] || {}).state === 'open' || null), 10000);
   await el(page, (b) => b._twOpen({ goal: 'since' }));
   await fbq(page, '.twdlg input[name="tw_eflt"]').fill('cover.garage_door');
   await fbq(page, '.twdlg [data-act="tw-ent"][data-k="cover.garage_door"]').click();
