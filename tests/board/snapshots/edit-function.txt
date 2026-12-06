@@ -1,4 +1,4 @@
-style {86652 chars, #c8c235e6}
+style {88168 chars, #36e76592}
 div.board.m-panel.pc
   aside.list
     div.lhead
@@ -47,7 +47,7 @@ div.board.m-panel.pc
           ha-icon icon="mdi:lifebuoy"
       div.ver
         span | Functions board v<version>
-        button.lnk data-act="mode-info" | Organise only: change
+        button.lnk data-act="mode-info" | Organize only: change
   div.scrim data-act="togglelist"
   section.main
     header.bar
@@ -59,7 +59,7 @@ div.board.m-panel.pc
         ha-icon icon="mdi:garage-lock" style="color:var(--indigo-color, indigo)"
         div.tt
           div.ttl | Garage
-        button.modechip data-act="mode-info" title="This board organises only: it doesn't edit, delete or test. What that means, and how to change it" | Organise only
+        button.modechip data-act="mode-info" title="This board organizes only: it doesn't edit, delete or test. What that means, and how to change it" | Organize only
           ha-icon icon="mdi:shield-lock-outline"
         button.ib data-act="fn-menu" data-label="garage" title="Hide or delete this function"
           ha-icon icon="mdi:dots-vertical"
@@ -70,8 +70,10 @@ div.board.m-panel.pc
         span.sep
         button.ib data-act="undo" title="Undo: Import Morning (Ctrl+Z)"
           ha-icon icon="mdi:undo"
+          span | Undo
         button.ib data-act="redo" disabled title="Nothing to redo"
           ha-icon icon="mdi:redo"
+          span | Redo
         button.sec aria-haspopup="menu" data-act="layout-menu" title="Frames and notes, auto-arrange, which way it flows, and what the arrows light up"
           ha-icon icon="mdi:view-dashboard-edit-outline"
           span | Layout
@@ -363,7 +365,7 @@ Related, not in this function. Select it to add it."
           label | Icon
             input name="icon" value="mdi:garage-lock" ·value="mdi:garage-lock"
         div.selbox data-sel="color"
-          label | Colour
+          label | Color
             select name="color" ·value="indigo"
               option value="red" | red
               option value="pink" | pink

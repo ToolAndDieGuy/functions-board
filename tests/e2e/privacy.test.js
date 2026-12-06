@@ -112,7 +112,7 @@ test('privacy', async ({ browser }) => {
     return { name: dl.suggestedFilename(), text, json: JSON.parse(text) };
   };
   const anon = await fetchFile(true);
-  check('anonymised file: saved here, named so', /^functions_board_diagnostics_\d{4}-\d\d-\d\d_anonymised\.json$/.test(anon.name), anon.name);
+  check('anonymised file: saved here, named so', /^functions_board_diagnostics_\d{4}-\d\d-\d\d_anonymized\.json$/.test(anon.name), anon.name);
   check('... nothing of the marker, the note, the version\'s name or the garage\'s entity IDs in it', !/bramblewood|4321-alarm|garage_door|garage_left_open/i.test(anon.text), (anon.text.match(/.{0,40}(bramblewood|4321-alarm|garage_door).{0,20}/i) || [''])[0]);
   check('... but the shape is: the layout, the snapshot with its triggers and the version', anon.json.about.anonymised === true && Object.keys(anon.json.board.layouts).length > 0 && /"trigger": "state"/.test(anon.text) && Object.keys(anon.json.version_snapshots || {}).length === 1 && !!anon.json.snapshot_now, Object.keys(anon.json));
   await fbq(page, '[data-act="about"]').first().click();

@@ -417,3 +417,29 @@ check('A4 MQTT: the board listens; a message is published only by the person\'s 
     && ctorBody.length > 0 && !/\bthis\.(style|setAttribute|classList|className|id)\b/.test(ctorBody),
     { bytes: Buffer.byteLength(loader, 'utf8'), loaderUrls, loaderNet, loaderImports, ctorBody });
 }
+
+// 0.21.0 the design scale (docs/design.md): sizes, spaces, corners, shadows and colors in the board's styles come
+// from the tokens on :host. The values written out by hand before the scale are counted and may only go down (a
+// ratchet: the views move onto the tokens one by one); a new rule written with its own numbers fails here.
+{
+  const strip = (v) => { let out = '', i = 0; while (i < v.length) { const k = v.indexOf('var(', i); if (k < 0) { out += v.slice(i); break; } out += v.slice(i, k); let d = 0, j = k + 3; for (; j < v.length; j++) { if (v[j] === '(') d++; else if (v[j] === ')' && --d === 0) break; } i = j + 1; } return out; };
+  const KINDS = {
+    type: /^font-size$/, weight: /^font-weight$/, space: /^(padding|margin|gap|row-gap|column-gap)(-(top|right|bottom|left|inline|block)(-(start|end))?)?$/,
+    radius: /^border(-(top|bottom)-(left|right))?-radius$/, shadow: /^box-shadow$/,
+  };
+  const count = Object.fromEntries(Object.keys(KINDS).concat('color').map((k) => [k, 0]));
+  const host = css.indexOf(':host{'), hostEnd = balanced(css, css.indexOf('{', host)).length + css.indexOf('{', host);
+  for (const m of css.matchAll(/(?<=[{;]\s*)([a-z-]+)\s*:\s*([^;{}]+)/g)) {
+    if (m.index > host && m.index < hostEnd) continue;
+    const [, prop, val] = m, v = strip(val);
+    const kind = Object.keys(KINDS).find((k) => KINDS[k].test(prop));
+    if (kind === 'weight' ? /\b(\d{3}|bold)\b/.test(v) : kind && /(^|[^\w.-])\d*\.?\d*[1-9]\d*(px|em|rem)?\b/.test(v)) count[kind]++;
+    if (/#[0-9a-f]{3,8}\b|\brgba?\(/i.test(v)) count.color++;
+  }
+  const basePath = path.join(__dirname, 'design-baseline.json'), base = JSON.parse(fs.readFileSync(basePath, 'utf8'));
+  const over = Object.keys(count).filter((k) => count[k] > base[k]);
+  check('the board\'s styles use the design tokens: no more values written by hand than before (tests/design-baseline.json)', over.length === 0,
+    over.map((k) => `${k}: ${count[k]} > ${base[k]}`));
+  const under = Object.keys(count).filter((k) => count[k] < base[k]);
+  if (under.length) console.log(`  design scale: fewer values by hand now; lower tests/design-baseline.json to ${JSON.stringify(count)}`);
+}

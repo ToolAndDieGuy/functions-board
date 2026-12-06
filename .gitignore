@@ -8,3 +8,5 @@ ha-demo/
 venv314/
 venvtest/
 tests/.results/
+# what pytest-homeassistant writes as it runs the backend tests (the board copies its files there)
+tests/backend/tests/

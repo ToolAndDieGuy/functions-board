@@ -1,4 +1,4 @@
-style {86652 chars, #c8c235e6}
+style {88168 chars, #36e76592}
 div.board.firstrun.m-panel
   aside.list
     div.lhead
@@ -24,7 +24,7 @@ div.board.firstrun.m-panel
           ha-icon icon="mdi:lifebuoy"
       div.ver
         span | Functions board v<version>
-        button.lnk data-act="mode-info" | Organise only: change
+        button.lnk data-act="mode-info" | Organize only: change
   div.scrim data-act="togglelist"
   section.main
     header.bar
@@ -41,8 +41,10 @@ div.board.firstrun.m-panel
         span.sep
         button.ib data-act="undo" disabled title="Undo"
           ha-icon icon="mdi:undo"
+          span | Undo
         button.ib data-act="redo" disabled title="Redo"
           ha-icon icon="mdi:redo"
+          span | Redo
         button.sec aria-haspopup="menu" data-act="layout-menu" title="Frames and notes, auto-arrange, which way it flows, and what the arrows light up"
           ha-icon icon="mdi:view-dashboard-edit-outline"
           span | Layout

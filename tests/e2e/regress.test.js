@@ -221,7 +221,7 @@ test('8.1 Helper offers the types and opens the create dialog directly', async (
 });
 
 
-// switch the integration between Organise only and Full manager through its options flow
+// switch the integration between Organize only and Full manager through its options flow
 async function setMode(page, mode) {
   const entries = await ws(page, { type: 'config_entries/get', domain: 'functions_board' });
   const flow = await api(page, 'POST', 'config/config_entries/options/flow', { handler: entries[0].entry_id });
@@ -229,15 +229,15 @@ async function setMode(page, mode) {
   await until(() => el(page, (b, m) => b._fbMode === m, mode), 8000);
 }
 
-test('8.4 Organise only hides delete; Full manager shows it', async ({ browser }) => {
+test('8.4 Organize only hides delete; Full manager shows it', async ({ browser }) => {
   const { ctx, page } = await imported(browser);
   await setMode(page, 'organise');
   await openFn(page, /garage/i);
   await fbq(page, '.title [data-act="fn-menu"]').click();
-  check('8.4 Organise only: delete entries shown but disabled', await fbq(page, '.menu [data-act="fnm-del"]').isDisabled() && await fbq(page, '.menu [data-act="fnm-delall"]').isDisabled());
+  check('8.4 Organize only: delete entries shown but disabled', await fbq(page, '.menu [data-act="fnm-del"]').isDisabled() && await fbq(page, '.menu [data-act="fnm-delall"]').isDisabled());
   await page.keyboard.press('Escape');
   await el(page, (b) => b._select('automation.garage_left_open'));
-  check('8.4 Organise only: no Delete on a box', (await fbq(page, '.nodebar [data-act="delete"]').count()) === 0);
+  check('8.4 Organize only: no Delete on a box', (await fbq(page, '.nodebar [data-act="delete"]').count()) === 0);
   await setMode(page, 'full');
   await el(page, (b) => b._select('automation.garage_left_open'));
   check('8.4 Full manager reaches an open board without a reload', (await fbq(page, '.nodebar [data-act="delete"]').count()) === 1);

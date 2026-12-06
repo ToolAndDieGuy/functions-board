@@ -205,7 +205,7 @@ test('8.3 undo and redo for moves and frames', async ({ browser }) => {
   await ctx.close();
 });
 
-// switch the integration between Organise only and Full manager through its options flow
+// switch the integration between Organize only and Full manager through its options flow
 async function setMode(page, mode) {
   const entries = await ws(page, { type: 'config_entries/get', domain: 'functions_board' });
   const flow = await api(page, 'POST', 'config/config_entries/options/flow', { handler: entries[0].entry_id });
@@ -2001,12 +2001,12 @@ test('0.11.3 the notification builder: a script made from what\'s picked, opened
   await el(page, (b, k) => b._openItem(b._model.nodes.get(k)), KEY);
   await until(() => el(page, (b) => (b._drawer && b._drawer.mode === 'frame' && b._drawer.url) || null), 8000);
   check('0.11.3 edited by hand, it opens in Home Assistant\'s editor and says why', await el(page, (b) => b._$.modal.hidden && /\/config\/script\/edit\//.test(b._drawer.url)) && /Edited by hand/.test(await fbq(page, '.toast').innerText()));
-  // Organise only: the builder opens, Save doesn't
+  // Organize only: the builder opens, Save doesn't
   fake.store.mode = 'organise';
   await fake.notifyStore({ what: 'mode', mode: 'organise', client: '' });
   await until(() => el(page, (b) => !b._full() || null), 5000);
   await el(page, (b) => b._bldNew());
-  check('0.11.3 in Organise only mode the builder can\'t save', await fbq(page, '.modal [data-act="nb-save"]').isDisabled());
+  check('0.11.3 in Organize only mode the builder can\'t save', await fbq(page, '.modal [data-act="nb-save"]').isDisabled());
 });
 
 test('0.11.3 versions: Save is there when no version is noted as the one made (saved before the board noted it), and the open drawer follows a change', async ({ browser, fake }) => {
@@ -2545,7 +2545,7 @@ test('0.17.0 Recipes gallery: Template Studio\'s goals and the automation recipe
   // a goal card opens the studio on that goal
   await fbq(page, '.modal .rcpcard[data-kind="yesno"]').click();
   await fbq(page, '.modal .twdlg').waitFor({ timeout: 8000 });
-  check('0.17.0 a goal card opens the studio on its goal; in Organise only, Save is off', (await el(page, (b) => b._tsw.goal)) === 'yesno' && (await fbq(page, '.twdlg [data-act="tw-save"]').isDisabled()));
+  check('0.17.0 a goal card opens the studio on its goal; in Organize only, Save is off', (await el(page, (b) => b._tsw.goal)) === 'yesno' && (await fbq(page, '.twdlg [data-act="tw-save"]').isDisabled()));
   await fbq(page, '.modal [data-act="modal-cancel"]').click();
 
   fake.store.mode = 'full';
@@ -2922,7 +2922,7 @@ test('0.18.0 layout: one toolbar row (Add, Undo, Redo, Layout, the inspect tools
   check('0.18.0 Layout: frame, note, auto-arrange, which way it flows, arrows', JSON.stringify(lay) === JSON.stringify(['frame', 'note', 'arr-go', 'arr-dir', 'arr-dir', 'hl']), lay);
   await page.keyboard.press('Escape');
   // the mode
-  check('0.18.0 Organise only is shown beside the title', /Organise only/.test(await fbq(page, '.title .modechip').innerText()));
+  check('0.18.0 Organize only is shown beside the title', /Organize only/.test(await fbq(page, '.title .modechip').innerText()));
   await fbq(page, '.title [data-act="mode-info"]').click();
   await fbq(page, '.modal [data-act="mode-go"]').click();
   check('0.18.0 ... and leads to the integration\'s options, where Full manager is chosen', await page.evaluate(() => location.pathname) === '/config/integrations/integration/functions_board');
@@ -3575,7 +3575,7 @@ test('0.19.2 Studio polish: How long defaults to entity state, Explain formats T
   await ctx.close();
 });
 
-test('0.20.0 Replace entity: scope toggle, dry-run preview, YAML notice, Organise-only guard, apply across HA/layout/checks/labels, Undo, and ha-selector', async ({ browser, fake }) => {
+test('0.20.0 Replace entity: scope toggle, dry-run preview, YAML notice, Organize-only guard, apply across HA/layout/checks/labels, Undo, and ha-selector', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
   const garage = await openFn(page, /garage/i);
 
@@ -3649,7 +3649,7 @@ test('0.20.0 Replace entity: scope toggle, dry-run preview, YAML notice, Organis
     b._setChecks(l, c);
   }, [garage, chkSpec]);
 
-  // 1. Open from sidebar Tools in Organise-only mode: ha-selector mounts, Apply is disabled
+  // 1. Open from sidebar Tools in Organize-only mode: ha-selector mounts, Apply is disabled
   await fbq(page, '.lfoot [data-act="rep-open"]').click();
   await fbq(page, '.modal .repdlg').waitFor({ timeout: 5000 });
   const selCheck = await el(page, (b) => {
@@ -3701,7 +3701,7 @@ test('0.20.0 Replace entity: scope toggle, dry-run preview, YAML notice, Organis
     labels: b._rep.plan.labels.length,
     applyDisabled: b._$.modal.querySelector('[data-act="rep-apply"]').disabled,
   }));
-  check('0.20.0 Current function scope finds UI automations + template helper + layout + check + label, flags YAML, excludes outside automation, and disables Apply in Organise-only mode',
+  check('0.20.0 Current function scope finds UI automations + template helper + layout + check + label, flags YAML, excludes outside automation, and disables Apply in Organize-only mode',
     fnPlan.items.includes('binary_sensor.garage_status_helper') && fnPlan.items.some((id) => id.startsWith('automation.'))
     && !fnPlan.items.includes('automation.outside_garage_watch') && fnPlan.manual.includes('automation.garage_yaml_watch')
     && fnPlan.layouts === 1 && fnPlan.checks === 1 && fnPlan.labels === 1 && fnPlan.applyDisabled === true, fnPlan);
@@ -3860,5 +3860,38 @@ test('0.20.0 Replace device & broken-entity suggestions: Problems drawer, Impact
   });
   check('0.20.0 _renderRaw unsubscribes at most once when error event precedes subscribe result', unsubOnce === 1, unsubOnce);
   check('0.20.0 Replace device & suggestions: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+// 0.21.0 the toolbar keeps its words: people learn the board by them. Wide, every button has its word beside the
+// icon; when the board is narrower Undo and Redo shorten to their icons first; on a phone the words sit under the
+// icons, as in a tab bar, and every button fits without scrolling.
+test('0.21.0 the toolbar keeps its words at every width', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const look = () => el(page, (b) => {
+    const t = b._$.tools, shown = (a) => { const s = t.querySelector(`[data-act="${a}"] span`); return !!s && getComputedStyle(s).display !== 'none' && s.getBoundingClientRect().width > 0; };
+    return { acts: Object.fromEntries(['add-menu', 'undo', 'redo', 'layout-menu', 'runs', 'debug', 'sandbox', 'versions'].map((a) => [a, shown(a)])), over: t.scrollWidth - t.clientWidth, compact: b._$.board.classList.contains('compact') };
+  });
+  const all = (l, but = []) => Object.entries(l.acts).every(([a, v]) => v === !but.includes(a));
+  await page.setViewportSize({ width: 1600, height: 860 });
+  await page.waitForTimeout(300);
+  const wide = await look();
+  check('0.21.0 wide: every toolbar button shows its word, Undo and Redo too', !wide.compact && all(wide), wide);
+  await page.setViewportSize({ width: 1150, height: 860 });
+  await page.waitForTimeout(300);
+  const mid = await look();
+  check('0.21.0 narrower: only Undo and Redo shorten to their icons', !mid.compact && all(mid, ['undo', 'redo']), mid);
+  for (const w of [412, 360]) {
+    await page.setViewportSize({ width: w, height: 800 });
+    await page.waitForTimeout(300);
+    const ph = await look();
+    check(`0.21.0 phone (${w} px): the words sit under the icons, Undo and Redo as icons, nothing scrolled out of sight`, ph.compact && all(ph, ['undo', 'redo']) && ph.over <= 0, ph);
+  }
+  await fbq(page, '.tools [data-act="pause"]').click();
+  const ask = await el(page, (b) => { const t = b._$.tools, p = t.querySelector('[data-act="pause"]'), r = p.getBoundingClientRect(), tr = t.getBoundingClientRect();
+    return { confirm: !!p.dataset.confirm, over: t.scrollWidth - t.clientWidth, inside: r.left >= tr.left && r.right <= tr.right, wide: r.width / tr.width }; });
+  check('0.21.0 phone: Pause\'s question covers the bottom bar, all of it in sight', ask.confirm && ask.over <= 0 && ask.inside && ask.wide > 0.9, ask);
+  check('0.21.0 toolbar words: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });

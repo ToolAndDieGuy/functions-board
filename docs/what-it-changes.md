@@ -4,7 +4,7 @@ Back to the [README](../README.md) or the [guide](guide.md).
 
 ## What it changes
 
-Read this before installing. The integration starts in **Organise only** mode:
+Read this before installing. The integration starts in **Organize only** mode:
 
 - Creating a function creates a **label**. When importing, it also files pieces that don't have a category under a **category** with the function's name (you can untick this).
 - Adding or removing a piece adds or removes that label. Items keep their other labels and stay where they are.
@@ -45,14 +45,14 @@ The board talks to your Home Assistant and nothing else, and what it keeps stays
 
 **Diagnostics** are a file you download and decide what to do with. In **Tools → Help and diagnostics**, **Diagnostics…** makes you choose every time, with nothing ticked to start with:
 
-- **Anonymised:** names, IDs, addresses, keys and free text are replaced with stand-ins, the same one wherever a thing appears (`light.kitchen` is `light.e3` in the layout, the triggers and the templates alike), so the shape of the problem is still there.
+- **Anonymized:** names, IDs, addresses, keys and free text are replaced with stand-ins, the same one wherever a thing appears (`light.kitchen` is `light.e3` in the layout, the triggers and the templates alike), so the shape of the problem is still there.
 - **With real names and IDs**, as they are in Home Assistant, with a reminder to look through the file before posting it anywhere public.
 
-You can add a snapshot of the open function as it is now and any of its saved versions (each version in the Versions drawer has its own download button), or have the open function as Home Assistant YAML instead, anonymised or not in the same way. Home Assistant's own **Download diagnostics** (Settings → Devices & services) can't ask, so it's always anonymised.
+You can add a snapshot of the open function as it is now and any of its saved versions (each version in the Versions drawer has its own download button), or have the open function as Home Assistant YAML instead, anonymized or not in the same way. Home Assistant's own **Download diagnostics** (Settings → Devices & services) can't ask, so it's always anonymized.
 
 **How it's held to this.** Every push runs these checks, and each one has been shown to fail when its rule is broken:
 
 - *The board's code:* no way to reach another computer (no WebSocket, XHR, beacons, workers or outside images, fonts or scripts); its one `fetch` (Node-RED's flows) must be a path on your Home Assistant; the only outside address is the project page, as a plain link; every message it sends Home Assistant is on a list, and the ones that act (pausing automations, a logbook note, your own test steps, the Supervisor only asked) are tied to their places.
 - *The integration's Python:* no HTTP client, socket, mail, DNS or cloud module, and none of Home Assistant's web sessions; no packages to install.
-- *With marker data* in every field: anonymised diagnostics hold none of it; the log never holds the board's notes, layouts or snapshots; the backend tests run with the network blocked.
+- *With marker data* in every field: anonymized diagnostics hold none of it; the log never holds the board's notes, layouts or snapshots; the backend tests run with the network blocked.
 - *On a real Home Assistant:* every request the board's page makes during a tour of everything it does goes to that Home Assistant; no connection or name lookup comes from the integration (each one is logged with the code behind it); the marker data is stored only in the integration's own files, never in `www/` (served without a login), the database or the log; nothing of it can be read without logging in, or by someone who isn't an administrator.

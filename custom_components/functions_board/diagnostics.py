@@ -404,7 +404,7 @@ async def async_build(
             out["version_snapshots"] = snaps
     if how == "home_assistant":
         out["about"]["note"] = (
-            "Home Assistant's own download is always anonymised. For real names, or to add a snapshot of a "
+            "Home Assistant's own download is always anonymized. For real names, or to add a snapshot of a "
             "function or its saved versions, use Diagnostics in the board's About dialog."
         )
     if anonymise:

@@ -72,7 +72,7 @@ export const diagnosticsPart = {
           // saved on this device by the browser: a link to the file made here, clicked, then let go
           const day = new Date().toISOString().slice(0, 10), a = document.createElement('a');
           a.href = URL.createObjectURL(new Blob([text], { type: yaml ? 'text/yaml' : 'application/json' }));
-          a.download = yaml ? `functions_board_function_${day}${anonymise ? '_anonymised' : ''}.yaml` : `functions_board_diagnostics_${day}${anonymise ? '_anonymised' : ''}.json`;
+          a.download = yaml ? `functions_board_function_${day}${anonymise ? '_anonymized' : ''}.yaml` : `functions_board_diagnostics_${day}${anonymise ? '_anonymized' : ''}.json`;
           document.body.appendChild(a); a.click(); a.remove();
           this._clock.deadline(5000, () => URL.revokeObjectURL(a.href));
           this._toast(T('diag_saved'));
