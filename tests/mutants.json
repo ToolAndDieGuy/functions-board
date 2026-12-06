@@ -3805,5 +3805,22 @@
   "replace": "            ir.async_create_issue(hass, DOMAIN, issue_id)",
   "suite": "static",
   "expect": "Python: Repairs are raised and cleared only"
+ },
+ {
+  "name": "versions: an error shown through a call to nothing, as 0.22.0's first change did",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "catch (e) { this._put(box, `<div class=\"lgerr\">${esc(errText(e))}</div>`); return; }",
+  "replace": "catch (e) { this._put(box, `<div class=\"lgerr\">${escerrText(e)}</div>`); return; }",
+  "suite": "static",
+  "expect": "every name the board and its parts call is defined"
+ },
+ {
+  "name": "versions: an error reading the list not shown (0.22.0)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "catch (e) { this._put(box, `<div class=\"lgerr\">${esc(errText(e))}</div>`); return; }",
+  "replace": "catch (e) { return; }",
+  "suite": "board-regress",
+  "only": "0.22.0 Versions",
+  "expect": "the list shows the error's own words"
  }
 ]

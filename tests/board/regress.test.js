@@ -4145,3 +4145,18 @@ check('0.22.0 ... the import before it went through the gateway too, as Organize
   check('0.22.0 ... nothing refused reached Home Assistant', !fake.calls.some((c) => (c.kind === 'api' && c.method === 'POST') || (c.type === 'config/entity_registry/update')), fake.calls.map((c) => c.type || c.path));
   await ctx.close();
 });
+
+// 0.22.0 an error shown in words: when Versions can't read a function's versions, its list says why (0.22.0's first
+// change turned esc((…) || e) into a call to nothing, so the error threw instead of showing)
+test('0.22.0 Versions: an error reading the list is shown in words', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const shown = await el(page, async (b) => {
+    b._verResolve = async () => { throw new Error('the versions could not be read'); };
+    await b._openVersions();
+    const x = b._$.drawer.querySelector('.vlist .lgerr');
+    return x ? x.textContent : null;
+  });
+  check('0.22.0 Versions: the list shows the error\'s own words', shown === 'the versions could not be read', shown);
+  await ctx.close();
+});
