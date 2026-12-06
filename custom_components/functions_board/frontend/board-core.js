@@ -1,4 +1,4 @@
-import { BADGES, CAPTURE_KEY, Clock, DEFS, EXACT_RE, FULL_ONLY_TEST, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HOP, ICONS, LANG, Link, NH, NOTIFY_EVENTS, NW, P, PROTO, ROLE_RANK, SAME_ORIGIN, SBX_PRESS, STORE, STYLE, Store, T, TARGET_KEYS, TGT_RE, TPL_RE, TYPE, VER_HELPERS, VER_OK_ACTS, WARM_MS, XH, XW, actionMap, ago, analyze, anchor, arrowGeo, bothWays, btn, clash, cleanCheck, cleanLayout, clock, cssColor, dialog, dialogFoot, edgeGeom, esc, fill, findFunctions, findProblems, focusSet, inside, layered, lessMotion, loopEdges, markProblems, morph, orthoAll, orthoSides, portYs, regSig, roundPath, setCurved, setDomains, setLang, shorten, sides, toList, toLoose, uid } from './lib/index.js';
+import { BADGES, CAPTURE_KEY, Clock, DEFS, EXACT_RE, FULL_ONLY_TEST, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HOP, ICONS, LANG, Link, NH, NOTIFY_EVENTS, NW, P, PROTO, ROLE_RANK, SAME_ORIGIN, SBX_PRESS, STORE, STYLE, Store, T, TARGET_KEYS, TGT_RE, TPL_RE, TYPE, VER_HELPERS, VER_OK_ACTS, WARM_MS, Writer, XH, XW, actionMap, ago, analyze, anchor, arrowGeo, bothWays, btn, clash, cleanCheck, cleanLayout, clock, cssColor, dialog, dialogFoot, edgeGeom, errText, esc, fill, findFunctions, findProblems, focusSet, inside, isWrite, layered, lessMotion, loopEdges, markProblems, morph, orthoAll, orthoSides, portYs, regSig, roundPath, setCurved, setDomains, setLang, shorten, sides, toList, toLoose, uid } from './lib/index.js';
 
 let REG = null, DESC = null;
 
@@ -36,6 +36,9 @@ export class FunctionsBoard extends HTMLElement {
         sub: (m, cb) => this._hass.connection.subscribeMessage(cb, m),
         ready: (cb) => { const c = this._hass.connection, f = () => cb(); c.addEventListener('ready', f); return () => c.removeEventListener('ready', f); },
       }, { clock: this._clock, report: (e) => console.warn(`Functions Board: ${e.kind} ${e.what} failed (${e.code}): ${e.message}`) });
+      // every change to Home Assistant (0.22.0): through the write gateway, which checks the mode, runs what runs
+      // before a write and marks what the board holds stale (_ws, _api and _svc refuse a write)
+      this._w = new Writer(this._ha, { clock: this._clock, can: (level) => level === 'organise' || this._full(), changed: (keys) => keys.forEach((k) => this._store && this._store.changed(k)) });
       this._haConn = {
         subscribeMessage: (cb, m, o) => this._ha.sub(m, cb, o),
         subscribeEvents: (cb, type, o) => this._ha.sub({ type: 'subscribe_events', event_type: type }, cb, o),
@@ -149,12 +152,18 @@ export class FunctionsBoard extends HTMLElement {
     /* ---------- small utilities ---------- */
     // to Home Assistant, through the link: a websocket message, a REST call, a service (o: { optional: '<why its
     // failure is expected>', fallback, timeout })
-    _ws(msg, o) { return this._ha.ask(msg, o); }
+    _ws(msg, o) { this._readOnly({ ws: msg }); return this._ha.ask(msg, o); }
     // a view's HTML put on the page by updating what's there (0.10.0, morph() in the library section): what has
     // focus, a scrolled place and the elements still there stay
     _put(el, html) { morph(el, html); }
-    _api(method, path, body, o) { return this._ha.api(method, path, body, o); }
-    _svc(domain, service, data, target, o) { return this._ha.service(domain, service, data, target, o); }
+    _api(method, path, body, o) { this._readOnly({ api: [method, path, body] }); return this._ha.api(method, path, body, o); }
+    // (0.22.0: _ws, _api and _svc only ask; a change goes through the write gateway, this._w)
+    _readOnly(call) {
+      if (!isWrite(call)) return;
+      const e = Object.assign(new Error('a change to Home Assistant made past the write gateway: ' + JSON.stringify(call).slice(0, 120)), { code: 'not_through_gateway' });
+      this._ha.report('write', 'gateway', e);
+      throw e;
+    }
     async _loadData() {
       // The integration stores functions and layouts for everyone; without it they live in this user's data.
       let r = null;
@@ -235,7 +244,7 @@ export class FunctionsBoard extends HTMLElement {
         this._lastShared = this._lastUi = this._lastUser = this._lastFns = null;
         this._lastLayouts = new Map();  // retry everything on the next save
         this._lastChecks = new Map();
-        this._toast(T('could_not_save_the_layout', { message: e.message || e.code }));
+        this._toast(T('could_not_save_the_layout', { message: errText(e) }));
       });
       return this._saveChain;
     }
@@ -441,7 +450,7 @@ export class FunctionsBoard extends HTMLElement {
     _fatal(e) {
       console.error('functions-board', e);
       this._$.empty.hidden = false;
-      this._$.empty.innerHTML = `<div><b>${T('the_functions_board_couldn_t')}</b><br>${esc((e && (e.message || e.code)) || e)}</div>`;
+      this._$.empty.innerHTML = `<div><b>${T('the_functions_board_couldn_t')}</b><br>${escerrText(e)}</div>`;
     }
     _twoStep(el, text, fn) {
       if (el.dataset.confirm) { delete el.dataset.confirm; el.innerHTML = el._orig; fn(); return; }
@@ -1814,7 +1823,7 @@ export class FunctionsBoard extends HTMLElement {
       if (!p) return;
       if (this._sbxOn()) { this._toast(T('sbx_no_pause')); return; }
       const name = this._fnName(label);
-      const call = (service, ids) => this._svc('automation', service, {}, { entity_id: ids });
+      const call = (service, ids) => this._w.service('automation', service, {}, { entity_id: ids });
       const done = () => { delete b.dataset.sig; this._renderPause(); };
       if (p.paused) {
         const ids = p.paused.filter((id) => this._hass.states[id]);
@@ -1824,7 +1833,7 @@ export class FunctionsBoard extends HTMLElement {
             delete this._liveLayout(label).paused; this._save();
             this._history({ label, text: T('resume', { name }), undo: async () => { this._liveLayout(label).paused = ids; this._save(); if (ids.length) await call('turn_off', ids); }, redo: async () => { delete this._liveLayout(label).paused; this._save(); if (ids.length) await call('turn_on', ids); } });
             this._toast(T('resumed_back_on', { count: P('n_automations', ids.length) }));
-          } catch (e) { this._toast(T('failed_3', { message: e.message || e.code })); }
+          } catch (e) { this._toast(T('failed_3', { message: errText(e) })); }
           done();
         });
       } else if (p.on > 0) {
@@ -1835,13 +1844,13 @@ export class FunctionsBoard extends HTMLElement {
             await call('turn_off', ids);
             this._history({ label, text: T('pause_2', { name }), undo: async () => { delete this._liveLayout(label).paused; this._save(); await call('turn_on', ids); }, redo: async () => { this._liveLayout(label).paused = ids; this._save(); await call('turn_off', ids); } });
             this._toast(T('paused_off_until_you_resume', { count: P('n_automations', ids.length) }));
-          } catch (e) { delete this._liveLayout(label).paused; this._save(); this._toast(T('failed_3', { message: e.message || e.code })); }
+          } catch (e) { delete this._liveLayout(label).paused; this._save(); this._toast(T('failed_3', { message: errText(e) })); }
           done();
         });
       } else {
         // paused before v0.3.1 (no saved list) or switched off by hand: the only choice is all of them
         this._twoStep(b, T('turn_on_all', { total: P('n_automations', p.total) }), async () => {
-          try { await call('turn_on', p.ids); this._toast(T('turned_on', { total: P('n_automations', p.total) })); } catch (e) { this._toast(T('failed_3', { message: e.message || e.code })); }
+          try { await call('turn_on', p.ids); this._toast(T('turned_on', { total: P('n_automations', p.total) })); } catch (e) { this._toast(T('failed_3', { message: errText(e) })); }
           done();
         });
       }
@@ -2814,7 +2823,7 @@ export class FunctionsBoard extends HTMLElement {
       if (a === 'delete') { this._deleteItemDialog(n.key); return; }
       if (a === 'toggle') {
         const st = this._hass.states[n.key];
-        if (st) this._svc('automation', st.state === 'on' ? 'turn_off' : 'turn_on', {}, { entity_id: n.key });
+        if (st) this._w.service('automation', st.state === 'on' ? 'turn_off' : 'turn_on', {}, { entity_id: n.key });
         return;
       }
       if (a === 'remove') {
@@ -2824,7 +2833,7 @@ export class FunctionsBoard extends HTMLElement {
             this._labelStep(T('remove_from_2', { name: n.name, fnName: this._fnName(label) }), label, [u]);
             this._toast(T('removed_from_it_still_exists', { name: n.name, fnName: this._fnName(label) }), [{ text: T('undo'), fn: () => this._undo() }]);
             this._select(null);
-          } catch (e) { this._toast(T('could_not_remove', { message: e.message || e.code })); }
+          } catch (e) { this._toast(T('could_not_remove', { message: errText(e) })); }
         });
         return;
       }
@@ -3161,7 +3170,7 @@ export class FunctionsBoard extends HTMLElement {
       try { cfg = await this._api('GET', `config/${dom}/config/${encodeURIComponent(id)}`); }
       catch (e) {
         const nf = e && (e.status_code === 404 || /404|not.found/i.test(String(e.message || e.body || e.error || '')));
-        return { err: nf ? T('is_set_up_in_yaml', { name: n.name, dom }) : T('could_not_read_its_config', { e: (e && (e.message || e.body)) || e }), n };
+        return { err: nf ? T('is_set_up_in_yaml', { name: n.name, dom }) : T('could_not_read_its_config', { e: errText(e) }), n };
       }
       if (cfg && cfg.use_blueprint) return { err: T('comes_from_a_blueprint_its', { name: n.name }), n };
       return { cfg, id, dom, n, isScript: dom === 'script' };
@@ -3190,7 +3199,7 @@ export class FunctionsBoard extends HTMLElement {
       return cfg[plural] == null && cfg[single] != null ? single : plural;
     }
     _saveCfg(dom, id, cfg) {
-      return this._api('POST', `config/${dom}/config/${encodeURIComponent(id)}`, cfg).then((r) => { this._store.changed('cfg:'); return r; });
+      return this._w.saveConfig(dom, id, cfg);
     }
 
     /* ---------- keyboard and screen readers (4.8) ---------- */
@@ -3301,7 +3310,7 @@ export class FunctionsBoard extends HTMLElement {
         to.push(st);
         this._toast((dir === 'undo' ? T('undone') : T('redone')) + st.text);
       } catch (e) {
-        this._toast(T('could_not', { dir, text: st.text, message: e.message || e.code || e }));
+        this._toast(T('could_not', { dir, text: st.text, message: errText(e) }));
       }
       this._undoBusy = false; this._renderUndo();
       this._renderList();
@@ -3398,7 +3407,7 @@ export class FunctionsBoard extends HTMLElement {
           const list = await this._ws({ type: 'config/category_registry/list', scope });
           const f = (list || []).find((c) => String(c.name).toLowerCase() === name.toLowerCase());
           if (f) ids[scope] = f.category_id;
-          else { ids[scope] = (await this._ws({ type: 'config/category_registry/create', scope, name, icon })).category_id; made.push([scope, ids[scope]]); }
+          else { ids[scope] = (await this._w.registry('category', 'create', { scope, name, icon })).category_id; made.push([scope, ids[scope]]); }
         } catch (e) { /* leave this scope without a category */ }
       }
       return { ids, made };
@@ -3568,16 +3577,6 @@ export class FunctionsBoard extends HTMLElement {
       return out;
     }
     // wait until an entity's registry entry exists (Home Assistant creates it shortly after the config)
-    async _waitEntity(test, ms = 8000) {
-      const end = Date.now() + ms;
-      while (Date.now() < end) {
-        const ents = await this._ws({ type: 'config/entity_registry/list' }, { fallback: [] });
-        const e = ents.find(test);
-        if (e) return e;
-        await this._clock.pause(300);
-      }
-      return null;
-    }
     // put deleted items back, with their registry settings (name, icon, labels, area, categories, entity id)
     async _restoreItems(done) {
       const back = [];
@@ -3585,20 +3584,20 @@ export class FunctionsBoard extends HTMLElement {
         if (!p.undo) continue;
         let e = null;
         if (p.how === 'config') {
-          await this._api('POST', `config/${p.dom}/config/${encodeURIComponent(p.cid)}`, p.cfg);
-          e = await this._waitEntity((x) => x.platform === p.dom && x.unique_id === p.cid);
+          await this._w.saveConfig(p.dom, p.cid, p.cfg);
+          e = await this._w.find((x) => x.platform === p.dom && x.unique_id === p.cid);
         } else if (p.how === 'collection' && VER_HELPERS.has(p.dom)) {
           const settings = Object.assign({}, p.item);
           delete settings.id;
-          const made = await this._ws(Object.assign({ type: p.dom + '/create' }, settings));
-          e = await this._waitEntity((x) => x.platform === p.dom && x.unique_id === made.id);
+          const made = await this._w.helper(p.dom, 'create', settings);
+          e = await this._w.find((x) => x.platform === p.dom && x.unique_id === made.id);
           p.item = made;
         }
         if (!e) continue;
-        const r = p.reg || {}, msg = { type: 'config/entity_registry/update', entity_id: e.entity_id, name: r.name || null, icon: r.icon || null, area_id: r.area_id || null, labels: r.labels || [], categories: r.categories || {} };
+        const r = p.reg || {}, msg = { entity_id: e.entity_id, name: r.name || null, icon: r.icon || null, area_id: r.area_id || null, labels: r.labels || [], categories: r.categories || {} };
         if (e.entity_id !== p.id) msg.new_entity_id = p.id;
         // (an entity whose id can't be changed back is put back under the id it has now)
-        if (msg.new_entity_id) { if ((await this._ws(msg, { optional: 'Home Assistant refuses an entity id already taken', fallback: false })) === false) await this._ws(Object.assign(msg, { new_entity_id: undefined }), { fallback: null }); } else await this._ws(msg, { fallback: null });
+        if (msg.new_entity_id) { if ((await this._w.registry('entity', 'update', msg, { optional: 'Home Assistant refuses an entity id already taken', fallback: false })) === false) { delete msg.new_entity_id; await this._w.registry('entity', 'update', msg, { fallback: null }); } } else await this._w.registry('entity', 'update', msg, { fallback: null });
         back.push(p);
       }
       return back;
@@ -3634,10 +3633,10 @@ export class FunctionsBoard extends HTMLElement {
         if (r.failed.length) this._toast(T('some_items_could_not_be', { failed: r.failed.join('; ') }));
       }
       // 2. the categories (Home Assistant un-files whatever is still in them)
-      for (const c of st.cats) await this._ws({ type: 'config/category_registry/delete', scope: c.scope, category_id: c.id }, { fallback: null });
+      for (const c of st.cats) await this._w.registry('category', 'delete', { scope: c.scope, category_id: c.id }, { fallback: null });
       // 3. the label (Home Assistant takes it off every entity, device and area), the layout, and saved checks
       const savedChecks = this._checksOf(label).map((c) => JSON.parse(JSON.stringify(c)));
-      await this._ws({ type: 'config/label_registry/delete', label_id: label });
+      await this._w.registry('label', 'delete', { label_id: label });
       this._takeOff(label);
       delete this._data.layouts[label];
       this._setChecks(label, []);
@@ -3646,34 +3645,34 @@ export class FunctionsBoard extends HTMLElement {
         get label() { return st.label; }, text: T('delete', { name }),
         check: async (dir) => dir !== 'undo' || !(await this._ws({ type: 'config/label_registry/list' })).some((l) => String(l.name).toLowerCase() === name.toLowerCase()),
         undo: async () => {
-          const msg = { type: 'config/label_registry/create', name: keep.name, icon: keep.icon || 'mdi:puzzle-outline' };
+          const msg = { name: keep.name, icon: keep.icon || 'mdi:puzzle-outline' };
           if (keep.color) msg.color = keep.color;
           if (keep.description) msg.description = keep.description;
-          const nl = await this._ws(msg);
+          const nl = await this._w.registry('label', 'create', msg);
           const newId = nl.label_id;
           const back = await this._restoreItems(st.items);
           // categories come back with the same names; whatever was filed there is filed again
           const catIds = {};
           for (const c of st.cats) {
-            const made = await this._ws({ type: 'config/category_registry/create', scope: c.scope, name: c.name, icon: c.icon || undefined }, { fallback: null });
+            const made = await this._w.registry('category', 'create', { scope: c.scope, name: c.name, icon: c.icon || undefined }, { fallback: null });
             if (!made) continue;
             catIds[c.scope] = made.category_id;
-            for (const id of c.members) await this._ws({ type: 'config/entity_registry/update', entity_id: id, categories: { [c.scope]: made.category_id } }, { fallback: null });
+            for (const id of c.members) await this._w.registry('entity', 'update', { entity_id: id, categories: { [c.scope]: made.category_id } }, { fallback: null });
           }
           const deleted = new Set(st.items.map((p) => p.id).filter((id) => !back.some((p) => p.id === id)));
           for (const id of st.ents) {
             if (deleted.has(id)) continue;
             const r = await this._ws({ type: 'config/entity_registry/get', entity_id: id }, { optional: 'an entity set up in YAML has no registry entry', fallback: null });
-            if (r) await this._ws({ type: 'config/entity_registry/update', entity_id: id, labels: [...new Set((r.labels || []).concat([newId]))] }, { fallback: null });
+            if (r) await this._w.registry('entity', 'update', { entity_id: id, labels: [...new Set((r.labels || []).concat([newId]))] }, { fallback: null });
           }
           const devs = st.devs.length ? await this._ws({ type: 'config/device_registry/list' }, { fallback: [] }) : [];
           for (const did of st.devs) {
             const dev = (devs || []).find((x) => x.id === did.slice(7));
-            if (dev) await this._ws({ type: 'config/device_registry/update', device_id: dev.id, labels: [...new Set((dev.labels || []).concat([newId]))] }, { fallback: null });
+            if (dev) await this._w.registry('device', 'update', { device_id: dev.id, labels: [...new Set((dev.labels || []).concat([newId]))] }, { fallback: null });
           }
           for (const aid of st.areas) {
             const a = (await this._ws({ type: 'config/area_registry/list' })).find((x) => x.area_id === aid);
-            if (a) await this._ws({ type: 'config/area_registry/update', area_id: aid, labels: [...new Set((a.labels || []).concat([newId]))] }, { fallback: null });
+            if (a) await this._w.registry('area', 'update', { area_id: aid, labels: [...new Set((a.labels || []).concat([newId]))] }, { fallback: null });
           }
           if (layout) { const L = cleanLayout(layout); if (Object.keys(catIds).length) L.categories = Object.assign({}, L.categories || {}, catIds); this._data.layouts[newId] = L; }
           if (savedChecks.length) this._setChecks(newId, savedChecks);
@@ -3698,8 +3697,8 @@ export class FunctionsBoard extends HTMLElement {
     }
     async _runFnDeleteQuiet(label, items, cats) {
       if (items.length) await this._deleteItems(items);
-      for (const c of cats) await this._ws({ type: 'config/category_registry/delete', scope: c.scope, category_id: c.id }, { fallback: null });
-      await this._ws({ type: 'config/label_registry/delete', label_id: label }, { fallback: null });
+      for (const c of cats) await this._w.registry('category', 'delete', { scope: c.scope, category_id: c.id }, { fallback: null });
+      await this._w.registry('label', 'delete', { label_id: label }, { fallback: null });
       this._takeOff(label);
       delete this._data.layouts[label];
       this._setChecks(label, []);
@@ -3938,9 +3937,9 @@ export class FunctionsBoard extends HTMLElement {
     async _importGroup(name, icon, color, ids, withCats, catName, opt = {}) {
       let label = this._labels.find((l) => String(l.name).toLowerCase() === name.toLowerCase()), made = false;
       if (!label) {
-        const msg = { type: 'config/label_registry/create', name, icon: icon || 'mdi:puzzle-outline' };
+        const msg = { name, icon: icon || 'mdi:puzzle-outline' };
         if (color) msg.color = color;
-        label = await this._ws(msg);
+        label = await this._w.registry('label', 'create', msg);
         this._labels.push(label); this._labelMap.set(label.label_id, label);
         made = true;
       }
@@ -3973,7 +3972,7 @@ export class FunctionsBoard extends HTMLElement {
             if (st.made) {
               st.layout = this._data.layouts[st.lid] || null;
               delete this._data.layouts[st.lid];
-              await this._ws({ type: 'config/label_registry/delete', label_id: st.lid });
+              await this._w.registry('label', 'delete', { label_id: st.lid });
             }
             this._save();
             await this._loadRegistries();

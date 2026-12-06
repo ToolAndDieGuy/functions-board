@@ -1,4 +1,4 @@
-import { EXACT_RE, P, REGID_RE, T, analyze, btn, dialog, dialogFoot, esc, field, ghostDeviceRefs, replaceInConfig, replaceInLayout, replaceInChecks, replaceInText, row, section, seg, suggestDeviceMapping, suggestReplacements, tag } from '../lib/index.js';
+import { EXACT_RE, P, REGID_RE, T, analyze, btn, dialog, dialogFoot, errText, esc, field, ghostDeviceRefs, replaceInChecks, replaceInConfig, replaceInLayout, replaceInText, row, section, seg, suggestDeviceMapping, suggestReplacements, tag } from '../lib/index.js';
 
 // 0.20.1: helpers set up in Settings whose options name entities (read and written through their options flow)
 const REP_HELPERS = new Set(['template', 'group', 'min_max', 'threshold', 'derivative', 'utility_meter', 'integration', 'statistics', 'switch_as_x', 'trend', 'filter', 'history_stats', 'mold_indicator', 'generic_thermostat', 'generic_hygrostat']);
@@ -474,46 +474,13 @@ export const replacePart = {
       return this._repWriteTplOptions(it.entryId, cfg);
     },
 
+    // (0.22.0: through the write gateway's flow driver, as Template Studio's)
     async _repReadTplOptions(entryId) {
-      const f = await this._api('POST', 'config/config_entries/options/flow', { handler: entryId }, { optional: 'a template helper whose options flow cannot be read is flagged as manual', fallback: null });
-      if (!f || !f.flow_id) return null;
-      const flat = {};
-      (f.data_schema || []).forEach((fld) => {
-        if (!fld) return;
-        if (fld.type === 'expandable' && Array.isArray(fld.schema)) {
-          const inner = {};
-          fld.schema.forEach((s) => {
-            const sv = s && s.description && s.description.suggested_value;
-            if (sv !== undefined && sv !== null) inner[s.name] = sv;
-          });
-          if (Object.keys(inner).length) flat[fld.name] = inner;
-        } else {
-          const sv = fld.description && fld.description.suggested_value;
-          if (sv !== undefined && sv !== null) flat[fld.name] = sv;
-        }
-      });
-      await this._api('DELETE', `config/config_entries/options/flow/${encodeURIComponent(f.flow_id)}`, undefined, { optional: 'closing previewed options flow', fallback: null });
-      return { schema: f.data_schema || [], values: flat };
+      const r = await this._w.flowRead(entryId, { optional: 'a template helper whose options flow cannot be read is flagged as manual', fallback: null });
+      return r ? { schema: r.schema, values: r.values } : null;
     },
 
-    async _repWriteTplOptions(entryId, values) {
-      const f = await this._api('POST', 'config/config_entries/options/flow', { handler: entryId });
-      if (!f || !f.flow_id) throw new Error('options flow did not start');
-      const body = Object.assign({}, values);
-      delete body.name;
-      let res;
-      try {
-        res = await this._api('POST', `config/config_entries/options/flow/${encodeURIComponent(f.flow_id)}`, body);
-      } catch (e) {
-        await this._api('DELETE', `config/config_entries/options/flow/${encodeURIComponent(f.flow_id)}`, undefined, { optional: 'closing failed options flow', fallback: null });
-        throw e;
-      }
-      if (!res || (res.errors && Object.keys(res.errors).length) || res.type !== 'create_entry') {
-        await this._api('DELETE', `config/config_entries/options/flow/${encodeURIComponent(f.flow_id)}`, undefined, { optional: 'closing rejected options flow', fallback: null });
-        const msg = res && res.errors && Object.keys(res.errors).length ? Object.values(res.errors).join(', ') : `unexpected flow result: ${(res && res.type) || 'empty'}`;
-        throw new Error(msg);
-      }
-    },
+    _repWriteTplOptions(entryId, values) { return this._w.flowWrite(entryId, values); },
 
     async _repScan() {
       const r = this._rep;
@@ -670,7 +637,7 @@ export const replacePart = {
 
         r.plan = { items, manual, layouts, checks, labels };
       } catch (e) {
-        if (live()) r.err = T('rep_scan_err', { e: (e && (e.message || e.code)) || e });
+        if (live()) r.err = T('rep_scan_err', { e: errText(e) });
       } finally {
         if (live()) { r.scanning = false; this._repDraw(); }
       }
@@ -694,7 +661,7 @@ export const replacePart = {
           await this._repWrite(it, it.after);
           doneItems.push(it);
         } catch (e) {
-          errs.push(`${it.name}: ${(e && (e.message || e.code)) || e}`);
+          errs.push(`${it.name}: ${errText(e)}`);
         }
       }
 
@@ -705,7 +672,7 @@ export const replacePart = {
           try {
             entry.recAdd = await this._label(lb.newKey, lb.label, true, false);
           } catch (e) {
-            errs.push(`${lb.newKey}: ${(e && (e.message || e.code)) || e}`);
+            errs.push(`${lb.newKey}: ${errText(e)}`);
           }
         }
         if (unlabelOld && lb.delOld) {
@@ -714,7 +681,7 @@ export const replacePart = {
             try {
               entry.recDel = await this._label(lb.oldKey, lb.label, false, false);
             } catch (e) {
-              errs.push(`${lb.oldKey}: ${(e && (e.message || e.code)) || e}`);
+              errs.push(`${lb.oldKey}: ${errText(e)}`);
             }
           }
         }

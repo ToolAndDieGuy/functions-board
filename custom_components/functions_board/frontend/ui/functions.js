@@ -1,4 +1,4 @@
-import { CAPTURE_KEY, COLORS, HELPER_DOMAINS, HELPER_PLATFORMS, HELPER_TYPES, P, T, anchor, clash, dialog, dialogFoot, esc, field } from '../lib/index.js';
+import { CAPTURE_KEY, COLORS, HELPER_DOMAINS, HELPER_PLATFORMS, HELPER_TYPES, P, T, anchor, clash, dialog, dialogFoot, errText, esc, field } from '../lib/index.js';
 
 export const functionsPart = {
     /* ======================================================================================================
@@ -28,10 +28,10 @@ export const functionsPart = {
       const reg = await this._ws({ type: 'config/entity_registry/get', entity_id: id }, { optional: 'an entity set up in YAML has no registry entry', fallback: null });
       if (!reg) return;
       const labels = reg.labels || [], cats = reg.categories || {};
-      const msg = { type: 'config/entity_registry/update', entity_id: id };
+      const msg = { entity_id: id };
       if (!labels.includes(w.label)) msg.labels = labels.concat([w.label]);
       if (w.cat && !cats[w.cat[0]]) msg.categories = { [w.cat[0]]: w.cat[1] };
-      if (msg.labels || msg.categories) await this._ws(msg, { fallback: null });
+      if (msg.labels || msg.categories) await this._w.registry('entity', 'update', msg, { fallback: null });
     },
     // Add or remove a function's label on one item. Returns what changed, so it can be undone:
     // { id, label, add, had, cat: [scope, category_id] when it also filed the item under the function's category }
@@ -40,14 +40,14 @@ export const functionsPart = {
         const did = id.slice(7), dev = this._devMap.get(did);
         const labels = new Set((dev && dev.labels) || []), had = labels.has(label);
         if (add) labels.add(label); else labels.delete(label);
-        const r = await this._ws({ type: 'config/device_registry/update', device_id: did, labels: [...labels] });
+        const r = await this._w.registry('device', 'update', { device_id: did, labels: [...labels] });
         if (r && r.id) this._devMap.set(r.id, r);  // a second quick change starts from this one, not the cached list
         return { id, label, add, had };
       }
       const reg = await this._ws({ type: 'config/entity_registry/get', entity_id: id });
       const labels = new Set(reg.labels || []), had = labels.has(label);
       if (add) labels.add(label); else labels.delete(label);
-      const msg = { type: 'config/entity_registry/update', entity_id: id, labels: [...labels] };
+      const msg = { entity_id: id, labels: [...labels] };
       const cats = this._layout(label).categories;
       let cat = null;
       if (add && withCat && cats) {
@@ -55,7 +55,7 @@ export const functionsPart = {
         const cur = reg.categories || {};
         if (scope && cats[scope] && !cur[scope]) { msg.categories = { [scope]: cats[scope] }; cat = [scope, cats[scope]]; }
       }
-      const r = await this._ws(msg);
+      const r = await this._w.registry('entity', 'update', msg);
       const e = r && (r.entity_entry || r);
       if (e && e.entity_id) this._entMap.set(e.entity_id, Object.assign({}, this._entMap.get(e.entity_id) || {}, e));
       return { id, label, add, had, cat };
@@ -67,9 +67,9 @@ export const functionsPart = {
       const reg = await this._ws({ type: 'config/entity_registry/get', entity_id: u.id });
       const labels = new Set(reg.labels || []);
       if (u.add) labels.delete(u.label); else labels.add(u.label);
-      const msg = { type: 'config/entity_registry/update', entity_id: u.id, labels: [...labels] };
+      const msg = { entity_id: u.id, labels: [...labels] };
       if (u.cat && (reg.categories || {})[u.cat[0]] === u.cat[1]) msg.categories = { [u.cat[0]]: null };
-      await this._ws(msg);
+      await this._w.registry('entity', 'update', msg);
     },
     // undo step for one or more _label() changes, with a check that the items still carry what the step left
     _labelStep(text, label, recs) {
@@ -201,8 +201,8 @@ export const functionsPart = {
           const old = this._labelMap.get(this._editing), lid = this._editing;
           const before = { name: old.name, icon: old.icon, color: old.color, description: old.description || '' };
           const after = { name, icon, color, description: desc };
-          await this._ws(Object.assign({ type: 'config/label_registry/update', label_id: lid }, after));
-          this._history({ label: lid, text: T('edit', { name: before.name }), undo: () => this._ws(Object.assign({ type: 'config/label_registry/update', label_id: lid }, before)), redo: () => this._ws(Object.assign({ type: 'config/label_registry/update', label_id: lid }, after)) });
+          await this._w.registry('label', 'update', Object.assign({ label_id: lid }, after));
+          this._history({ label: lid, text: T('edit', { name: before.name }), undo: () => this._w.registry('label', 'update', Object.assign({ label_id: lid }, before)), redo: () => this._w.registry('label', 'update', Object.assign({ label_id: lid }, after)) });
           this._closeModal();
           await this._loadRegistries(); this._renderList(); this._renderHeader();
           return;
@@ -211,19 +211,19 @@ export const functionsPart = {
         this._history({
           get label() { return st.lid; }, text: T('create', { name }),
           check: async (dir) => dir !== 'undo' || (await this._labelCount(st.lid)) === 0,
-          undo: async () => { st.layout = this._data.layouts[st.lid] || null; this._takeOff(st.lid); delete this._data.layouts[st.lid]; await this._dropCategories(st.made); await this._ws({ type: 'config/label_registry/delete', label_id: st.lid }); this._save(); await this._loadRegistries(); },
+          undo: async () => { st.layout = this._data.layouts[st.lid] || null; this._takeOff(st.lid); delete this._data.layouts[st.lid]; await this._dropCategories(st.made); await this._w.registry('label', 'delete', { label_id: st.lid }); this._save(); await this._loadRegistries(); },
           redo: async () => { await this._loadRegistries(); Object.assign(st, await this._createFn({ name, icon, color, desc, cats: st.cats, layout: st.layout })); if (!this._data.ui.current) this._data.ui.current = st.lid; await this._loadRegistries(); },
         });
         this._closeModal();
         await this._loadRegistries();
         this._open(st.lid);
-      } catch (e) { this._toast(T('could_not_save', { message: e.message || e.code || e })); }
+      } catch (e) { this._toast(T('could_not_save', { message: errText(e) })); }
     },
     async _createFn(o) {
-      const msg = { type: 'config/label_registry/create', name: o.name, icon: o.icon };
+      const msg = { name: o.name, icon: o.icon };
       if (o.color) msg.color = o.color;
       if (o.desc) msg.description = o.desc;
-      const lbl = await this._ws(msg);
+      const lbl = await this._w.registry('label', 'create', msg);
       if (o.layout) this._data.layouts[lbl.label_id] = o.layout;
       const L = this._layout(lbl.label_id);
       let made = [];
@@ -238,7 +238,7 @@ export const functionsPart = {
       const ents = await this._ws({ type: 'config/entity_registry/list' }, { fallback: null });
       for (const [scope, cid] of made) {
         if (!ents || ents.some((e) => (e.categories || {})[scope] === cid)) continue;
-        await this._ws({ type: 'config/category_registry/delete', scope, category_id: cid }, { fallback: null });
+        await this._w.registry('category', 'delete', { scope, category_id: cid }, { fallback: null });
       }
     },
     // how many items carry a label right now (fresh from Home Assistant)
@@ -318,7 +318,7 @@ export const functionsPart = {
       try {
         if (d.kind === 'item') await this._runItemDelete(d);
         else await this._runFnDelete(d);
-      } catch (e) { this._toast(T('could_not_delete_2', { message: e.message || e.code || e })); }
+      } catch (e) { this._toast(T('could_not_delete_2', { message: errText(e) })); }
       this._closeModal();
     },
     async _deleteItems(plan) {
@@ -326,11 +326,11 @@ export const functionsPart = {
       for (const p of plan) {
         if (!p.can) continue;
         try {
-          if (p.how === 'config') await this._api('DELETE', `config/${p.dom}/config/${encodeURIComponent(p.cid)}`);
-          else if (p.how === 'collection') await this._ws({ type: p.dom + '/delete', [p.dom + '_id']: p.item.id });
-          else if (p.how === 'entry') await this._api('DELETE', `config/config_entries/entry/${p.entryId}`);
+          if (p.how === 'config') await this._w.deleteConfig(p.dom, p.cid);
+          else if (p.how === 'collection') await this._w.helper(p.dom, 'delete', { [p.dom + '_id']: p.item.id });
+          else if (p.how === 'entry') await this._w.deleteEntry(p.entryId);
           done.push(p);
-        } catch (e) { failed.push(p.name + ': ' + (e.message || e.code || e)); }
+        } catch (e) { failed.push(p.name + ': ' + (errText(e))); }
       }
       return { done, failed };
     },

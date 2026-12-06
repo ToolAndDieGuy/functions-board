@@ -1,4 +1,4 @@
-import { P, T, TGT_RE, VERB, analyze, btn, canon, dialogOpen, dropRefs, esc, fill, fmtValue, getPath, humanize, refPlace, refsTo, scalar, shorten, toList, toYaml } from '../lib/index.js';
+import { P, T, TGT_RE, VERB, analyze, btn, canon, dialogOpen, dropRefs, errText, esc, fill, fmtValue, getPath, humanize, refPlace, refsTo, scalar, shorten, toList, toYaml } from '../lib/index.js';
 
 export const arrowsPart = {
     /* ======================================================================================================
@@ -260,7 +260,7 @@ export const arrowsPart = {
       const { dom, id, n } = w.o, before = w.o.cfg, label = this._model && this._model.label;
       const text = w.mode === 'add' ? T('connect_and', { boxName: this._boxName(w.other), name: n.name }) : T('remove_from', { boxName: this._boxName(w.other), name: n.name });
       try { await this._saveCfg(dom, id, after); } catch (e) {
-        if (val) val.textContent = T('could_not_save_2', { e: (e && (e.message || e.body)) || e });
+        if (val) val.textContent = T('could_not_save_2', { e: errText(e) });
         if (goBtn) goBtn.disabled = false;
         return;
       }

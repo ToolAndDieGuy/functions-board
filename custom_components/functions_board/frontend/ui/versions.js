@@ -1,4 +1,4 @@
-import { P, T, VER_DOMAINS, VER_HELPERS, btn, canon, cleanLayout, devIdsIn, dialog, dialogFoot, dialogOpen, diffSnapshots, esc, field, swapDevs, uid, verLayoutKey, verPrint } from '../lib/index.js';
+import { P, T, VER_DOMAINS, VER_HELPERS, btn, canon, cleanLayout, devIdsIn, dialog, dialogFoot, dialogOpen, diffSnapshots, errText, esc, field, swapDevs, uid, verLayoutKey, verPrint } from '../lib/index.js';
 
 export const versionsPart = {
     /* ======================================================================================================
@@ -110,7 +110,7 @@ export const versionsPart = {
       const label = this._data.ui.current, box = this._$.drawer.querySelector('.vlist');
       if (!box || !this._drawer || this._drawer.mode !== 'versions') return;
       let r;
-      try { r = await this._verResolve(label); } catch (e) { this._put(box, `<div class="lgerr">${esc((e && (e.message || e.code)) || e)}</div>`); return; }
+      try { r = await this._verResolve(label); } catch (e) { this._put(box, `<div class="lgerr">${escerrText(e)}</div>`); return; }
       if (!this._drawer || this._drawer.mode !== 'versions' || label !== this._data.ui.current) return;
       const { vs, print, active, base, guess, layoutOnly } = r, full = this._full(), viewing = this._ver && this._ver.label === label ? this._ver.id : null;
       this._verCache = { label, vs, active: active ? active.id : null, base: base ? base.id : null, print };
@@ -148,7 +148,7 @@ export const versionsPart = {
         const snap = await this._verSnapshot(label);
         await this._ws({ type: 'functions_board/version_overwrite', label, version_id: v.id, snapshot: snap, print: verPrint(snap), client: this._client() });
         if (desc !== (v.desc || '')) await this._ws({ type: 'functions_board/version_edit', label, version_id: v.id, desc, client: this._client() });
-      } catch (e) { val.textContent = T('ver_not_saved', { e: (e && (e.message || e.code)) || e }); goBtn.disabled = false; return; }
+      } catch (e) { val.textContent = T('ver_not_saved', { e: errText(e) }); goBtn.disabled = false; return; }
       this._closeModal();
       this._toast(T('ver_saved', { name: v.name }));
       this._renderVersions();
@@ -172,7 +172,7 @@ export const versionsPart = {
       try {
         const snap = await this._verSnapshot(label);
         await this._ws({ type: 'functions_board/version_save', label, name, desc, snapshot: snap, print: verPrint(snap), client: this._client() });
-      } catch (e) { val.textContent = T('ver_not_saved', { e: (e && (e.message || e.code)) || e }); goBtn.disabled = false; return; }
+      } catch (e) { val.textContent = T('ver_not_saved', { e: errText(e) }); goBtn.disabled = false; return; }
       this._closeModal();
       this._toast(T('ver_saved', { name }));
       if (!this._drawer || this._drawer.mode !== 'versions') this._openVersions(); else this._renderVersions();
@@ -194,7 +194,7 @@ export const versionsPart = {
       const m = this._$.modal, name = (m.querySelector('input[name="vname"]').value || '').trim(), desc = (m.querySelector('textarea[name="vdesc"]').value || '').trim();
       if (!name) { m.querySelector('.aval').textContent = T('ver_name_needed'); return; }
       try { await this._ws({ type: 'functions_board/version_edit', label: this._data.ui.current, version_id: this._verEditing, name, desc, client: this._client() }); }
-      catch (e) { m.querySelector('.aval').textContent = T('ver_not_saved', { e: (e && (e.message || e.code)) || e }); return; }
+      catch (e) { m.querySelector('.aval').textContent = T('ver_not_saved', { e: errText(e) }); return; }
       const tabs = this._vtabs && this._vtabs.get(this._data.ui.current), t = tabs && tabs.find((x) => x.id === this._verEditing);
       if (t) t.name = name;
       if (this._ver && this._ver.id === this._verEditing) this._ver.name = name;
@@ -210,7 +210,7 @@ export const versionsPart = {
       m.innerHTML = dialog({ icon: 'mdi:delete-outline', title: T('ver_del_h', { name: esc(v.name) }), lead: T('ver_del_text'), body: `<div class="muted">${T('ver_del_checking')}</div>`, foot: dialogFoot({ cancel: 'cancel' }) });
       let only = [];
       if (this._full()) {
-        try { only = await this._verOnlyHere(label, id); } catch (e) { only = []; this._toast(T('ver_del_not_checked', { e: (e && (e.message || e.code)) || e })); }
+        try { only = await this._verOnlyHere(label, id); } catch (e) { only = []; this._toast(T('ver_del_not_checked', { e: errText(e) })); }
       }
       if (this._verEditing !== id || m.hidden) return;
       this._verDelPlan = only;
@@ -220,7 +220,7 @@ export const versionsPart = {
     async _verDel() {
       const id = this._verEditing, label = this._data.ui.current, m = this._$.modal;
       const picks = new Set([...m.querySelectorAll('[data-vdel]:checked')].map((x) => +x.dataset.vdel)), also = (this._verDelPlan || []).filter((p, i) => picks.has(i));
-      try { await this._ws({ type: 'functions_board/version_delete', label, version_id: id, client: this._client() }); } catch (e) { this._toast(T('ver_not_saved', { e: (e && (e.message || e.code)) || e })); return; }
+      try { await this._ws({ type: 'functions_board/version_delete', label, version_id: id, client: this._client() }); } catch (e) { this._toast(T('ver_not_saved', { e: errText(e) })); return; }
       this._closeModal();
       this._verDelPlan = [];
       // what only this version had, ticked: deleted from Home Assistant too (Full manager)
@@ -367,7 +367,7 @@ export const versionsPart = {
         // is what's there now already one of the saved versions? (then a backup would only be another copy)
         const act = (await this._verResolve(label)).active;
         savedAs = act && act.id !== id ? act : null;
-      } catch (e) { m.innerHTML = `${dialogOpen({ title: `${T('ver_restore_h0')}` })}<p class="dtext">${esc((e && (e.message || e.code)) || e)}</p></div><footer class="dft"><div class="dftr"><button type="button" class="fbb fbb-secondary" data-act="modal-cancel"><span>${T('close')}</span></button></div></footer></div>`; return; }
+      } catch (e) { m.innerHTML = `${dialogOpen({ title: `${T('ver_restore_h0')}` })}<p class="dtext">${escerrText(e)}</p></div><footer class="dft"><div class="dftr"><button type="button" class="fbb fbb-secondary" data-act="modal-cancel"><span>${T('close')}</span></button></div></footer></div>`; return; }
       this._verPending = { label, v, plan, devmap: {}, savedAs };
       this._verRestoreDlg();
     },
@@ -425,7 +425,7 @@ export const versionsPart = {
         this._verCmp = { label, v, vs: vs || [], live, otherId: '' };
         await this._verCompareRender();
       } catch (e) {
-        m.innerHTML = `${dialogOpen({ title: `${T('ver_cmp_btn')}` })}<p class="dtext">${esc((e && (e.message || e.code)) || e)}</p></div><footer class="dft"><div class="dftr"><button type="button" class="fbb fbb-secondary" data-act="modal-cancel"><span>${T('close')}</span></button></div></footer></div>`;
+        m.innerHTML = `${dialogOpen({ title: `${T('ver_cmp_btn')}` })}<p class="dtext">${escerrText(e)}</p></div><footer class="dft"><div class="dftr"><button type="button" class="fbb fbb-secondary" data-act="modal-cancel"><span>${T('close')}</span></button></div></footer></div>`;
       }
     },
     async _verCompareRender() {
@@ -505,7 +505,7 @@ export const versionsPart = {
         try {
           const now = await this._verSnapshot(label);
           back = await this._ws({ type: 'functions_board/version_save', label, name: T('ver_before_name', { name: v.name }), desc: '', snapshot: now, print: verPrint(now), auto: true, client: this._client() });
-        } catch (e) { val.textContent = T('ver_not_saved', { e: (e && (e.message || e.code)) || e }); goBtn.disabled = false; return; }
+        } catch (e) { val.textContent = T('ver_not_saved', { e: errText(e) }); goBtn.disabled = false; return; }
       }
       const newIds = new Map(), hLists = new Map();
       for (const k of plan.write.concat(plan.recreate)) {
@@ -518,13 +518,13 @@ export const versionsPart = {
             if (!hLists.has(it.dom)) hLists.set(it.dom, await this._ws({ type: it.dom + '/list' }, { optional: 'a helper domain not set up has no list of helpers', fallback: [] }));
             const liveUid = (live && this._entMap.get(live) && this._entMap.get(live).unique_id) || it.id;
             if (live && (hLists.get(it.dom) || []).some((x) => x.id === liveUid)) {
-              await this._ws(Object.assign({}, cfg, { type: it.dom + '/update', [it.dom + '_id']: liveUid }));
+              await this._w.helper(it.dom, 'update', Object.assign({}, cfg, { [it.dom + '_id']: liveUid }));
             } else {
-              const made = await this._ws(Object.assign({}, cfg, { type: it.dom + '/create' }));
+              const made = await this._w.helper(it.dom, 'create', cfg);
               if (made && made.id) newIds.set(k, made.id);
             }
           } else throw new Error('unsupported domain: ' + it.dom);
-        } catch (e) { errs.push(name(k) + ': ' + ((e && (e.message || e.body || e.code)) || e)); }
+        } catch (e) { errs.push(name(k) + ': ' + errText(e)); }
       }
       // what came back, what was renamed, and what had left the function wear its original id and label again
       await this._clock.pause(plan.recreate.length ? 1500 : 200);
@@ -543,16 +543,16 @@ export const versionsPart = {
         // (0.20.1: only a recreated item gets its old entity ID back: one renamed in Home Assistant since keeps its new
         // ID, which other automations and dashboards may use by now)
         if (id && !k.startsWith('device:') && id !== k && plan.recreate.includes(k)) {
-          const renamed = await this._ws({ type: 'config/entity_registry/update', entity_id: id, new_entity_id: k }, { optional: 'Home Assistant refuses an entity id already taken', fallback: false });
+          const renamed = await this._w.registry('entity', 'update', { entity_id: id, new_entity_id: k }, { optional: 'Home Assistant refuses an entity id already taken', fallback: false });
           if (renamed !== false) id = k;
         }
         if (id && (plan.rejoin.includes(k) || plan.recreate.includes(k) || id !== k || !((reg.find((x) => x.entity_id === id) || {}).labels || []).includes(label))) {
-          try { await this._label(id, label, true, false); } catch (e) { errs.push(name(k) + ': ' + ((e && e.message) || e)); }
+          try { await this._label(id, label, true, false); } catch (e) { errs.push(name(k) + ': ' + (errText(e))); }
         }
       }
       // what was added since and is shared only leaves the function (0.11.0)
       for (const x of plan.shared || []) {
-        try { await this._label(x.k, label, false, false); } catch (e) { errs.push(this._boxName(x.k) + ': ' + ((e && (e.message || e.body || e.code)) || e)); }
+        try { await this._label(x.k, label, false, false); } catch (e) { errs.push(this._boxName(x.k) + ': ' + errText(e)); }
       }
       // what was added since: per-item choice (turn off, remove from function leaving on/as is, or delete)
       for (const k of plan.added) {
@@ -564,21 +564,21 @@ export const versionsPart = {
               await this._label(k, label, false, false);
             } else if (act === 'delete') {
               const r = await this._ws({ type: 'automation/config', entity_id: k }, { optional: 'an automation or script without an id has no stored config', fallback: null }), aid = r && r.config && r.config.id;
-              if (aid && (await this._api('GET', `config/automation/config/${encodeURIComponent(aid)}`, undefined, { optional: 'one set up in YAML has no stored config to read', fallback: null }))) await this._api('DELETE', `config/automation/config/${encodeURIComponent(aid)}`);
+              if (aid && (await this._api('GET', `config/automation/config/${encodeURIComponent(aid)}`, undefined, { optional: 'one set up in YAML has no stored config to read', fallback: null }))) await this._w.deleteConfig('automation', aid);
               else {
                 // set up in YAML: Home Assistant can't delete it, so it's turned off, and the toast says so
-                await this._svc('automation', 'turn_off', { entity_id: k });
+                await this._w.service('automation', 'turn_off', { entity_id: k });
                 errs.push(T('ver_added_yaml_off', { name: this._boxName(k) }));
               }
             } else {
-              await this._svc('automation', 'turn_off', { entity_id: k });
+              await this._w.service('automation', 'turn_off', { entity_id: k });
             }
           } else if (dom === 'script') {
             if (act === 'delete') {
               const e = this._entMap.get(k), sid = (e && e.unique_id) || k.slice(7);
               // set up in YAML (a package): Home Assistant can't delete it, so it's left as it is, and the toast says so
               // (0.16.2: the delete was sent anyway and failed with Home Assistant's own words)
-              if (await this._api('GET', `config/script/config/${encodeURIComponent(sid)}`, undefined, { optional: 'one set up in YAML has no stored config to read', fallback: null })) await this._api('DELETE', `config/script/config/${encodeURIComponent(sid)}`);
+              if (await this._api('GET', `config/script/config/${encodeURIComponent(sid)}`, undefined, { optional: 'one set up in YAML has no stored config to read', fallback: null })) await this._w.deleteConfig('script', sid);
               else errs.push(T('ver_added_yaml_kept', { name: this._boxName(k) }));
             } else {
               await this._label(k, label, false, false);
@@ -588,13 +588,13 @@ export const versionsPart = {
               // only a helper made in the UI can be deleted; one set up in YAML is left as it is, and the toast says so
               // (0.16.2: nothing happened and nothing was said)
               const e = this._entMap.get(k), made = e && e.unique_id ? await this._ws({ type: dom + '/list' }, { optional: 'a helper domain not set up has no list of helpers', fallback: [] }) : [];
-              if (e && e.unique_id && (made || []).some((x) => x.id === e.unique_id)) await this._ws({ type: dom + '/delete', [dom + '_id']: e.unique_id });
+              if (e && e.unique_id && (made || []).some((x) => x.id === e.unique_id)) await this._w.helper(dom, 'delete', { [dom + '_id']: e.unique_id });
               else errs.push(T('ver_added_yaml_kept', { name: this._boxName(k) }));
             } else {
               await this._label(k, label, false, false);
             }
           } else await this._label(k, label, false, false);
-        } catch (e) { errs.push(this._boxName(k) + ': ' + ((e && (e.message || e.body || e.code)) || e)); }
+        } catch (e) { errs.push(this._boxName(k) + ': ' + errText(e)); }
       }
       // the board as it was laid out
       if (snap.layout) { this._data.layouts[label] = Object.assign(cleanLayout(JSON.parse(JSON.stringify(snap.layout))) || {}, { view: (this._data.layouts[label] || {}).view || null }); this._save(); }
@@ -609,7 +609,7 @@ export const versionsPart = {
       // this version is what the function is made from now: noted with the fingerprint it has now (0.11.3), so it's the
       // active one even if Home Assistant wrote a config back a little differently
       try { await this._ws({ type: 'functions_board/version_active', label, version_id: v.id, print: verPrint(await this._verSnapshot(label)), client: this._client() }); }
-      catch (e) { errs.push(T('ver_not_noted', { e: (e && (e.message || e.code)) || e })); }
+      catch (e) { errs.push(T('ver_not_noted', { e: errText(e) })); }
       const undo = back && back.id ? [{ text: T('undo'), fn: () => this._verRestore(back.id) }] : [];
       this._toast(errs.length ? T('ver_restored_errs', { name: v.name, n: errs.length, list: errs.slice(0, 3).join('; ') }) : T('ver_restored', { name: v.name }), undo);
       if (this._drawer && this._drawer.mode === 'versions') this._renderVersions();

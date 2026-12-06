@@ -1,4 +1,4 @@
-import { OFFSET_MAX, P, SUN_OFFSET_MAX, T, TPL_CATALOG, TPL_KINDS, TPL_OTHER_KINDS, btn, dialog, dialogFoot, esc, norm, seg, slugify, tplAction, tplActionRead, tplCleanSpec, tplCleanTrigger, tplCompile, tplDecompile, tplDurStr, tplFields, tplGoalOf, tplHelper, tplKindsFor, tplOffsetText, tplPut, tplReadOffset, tplSetOf, tplTraps } from '../lib/index.js';
+import { OFFSET_MAX, P, SUN_OFFSET_MAX, T, TPL_CATALOG, TPL_KINDS, TPL_OTHER_KINDS, btn, dialog, dialogFoot, errText, esc, norm, seg, slugify, tplAction, tplActionRead, tplCleanSpec, tplCleanTrigger, tplCompile, tplDecompile, tplDurStr, tplFields, tplGoalOf, tplHelper, tplKindsFor, tplOffsetText, tplPut, tplReadOffset, tplSetOf, tplTraps } from '../lib/index.js';
 
 // what the person wants the template for, first; each goal starts from a spec the blocks compile
 const GOALS = [
@@ -273,28 +273,23 @@ export const wizardPart = {
       };
       if (Array.isArray(more.extra.fan_speeds)) more.extra.fan_speeds = more.extra.fan_speeds.join(', ');
       if (TPL_KINDS[kind] && entryId) {
-        const f = await this._api('POST', 'config/config_entries/options/flow', { handler: entryId }, { optional: 'a helper whose form can\'t be read opens without its actions', fallback: null });
-        if (f && f.flow_id) {
-          try {
-            const flat = (f.data_schema || []).flatMap((x) => (x && x.type === 'expandable' && Array.isArray(x.schema) ? x.schema : [x]));
-            const had = Object.fromEntries(flat.filter((x) => x && x.description).map((x) => [x.name, x.description.suggested_value]));
-            more.acts = {};
-            (TPL_KINDS[kind].acts || []).forEach((k) => { if (had[k]) { const r = tplActionRead(had[k]); more.acts[k] = r || { raw: had[k] }; } });
-            if (TPL_KINDS[kind].extras) {
-              TPL_KINDS[kind].extras.forEach((ek) => {
-                if (had[ek] != null && had[ek] !== '') {
-                  more.extra[ek] = Array.isArray(had[ek]) ? had[ek].join(', ') : (typeof had[ek] === 'boolean' ? had[ek] : String(had[ek]));
-                }
-              });
-            }
-            if (kind === 'binary_sensor') {
-              if (had.delay_on) more.delayOn = tplDurStr(had.delay_on);
-              if (had.delay_off) more.delayOff = tplDurStr(had.delay_off);
-            }
-            if (kind === 'number') Object.assign(more, { nmin: had.min ?? '', nmax: had.max ?? '', nstep: had.step ?? '' });
-          } finally {
-            await this._api('DELETE', `config/config_entries/options/flow/${encodeURIComponent(f.flow_id)}`, undefined, { optional: 'a form only read', fallback: null });
+        const form = await this._w.flowRead(entryId, { optional: 'a helper whose form can\'t be read opens without its actions', fallback: null });
+        if (form) {
+          const had = form.flat;
+          more.acts = {};
+          (TPL_KINDS[kind].acts || []).forEach((k) => { if (had[k]) { const r = tplActionRead(had[k]); more.acts[k] = r || { raw: had[k] }; } });
+          if (TPL_KINDS[kind].extras) {
+            TPL_KINDS[kind].extras.forEach((ek) => {
+              if (had[ek] != null && had[ek] !== '') {
+                more.extra[ek] = Array.isArray(had[ek]) ? had[ek].join(', ') : (typeof had[ek] === 'boolean' ? had[ek] : String(had[ek]));
+              }
+            });
           }
+          if (kind === 'binary_sensor') {
+            if (had.delay_on) more.delayOn = tplDurStr(had.delay_on);
+            if (had.delay_off) more.delayOff = tplDurStr(had.delay_off);
+          }
+          if (kind === 'number') Object.assign(more, { nmin: had.min ?? '', nmax: had.max ?? '', nstep: had.step ?? '' });
         }
       }
       const base = { key: n.key, entryId, kind, name: a.friendly_name || n.name, unit: a.unit_of_measurement || '', dc: a.device_class || '', sc: a.state_class || '' };
@@ -1139,7 +1134,7 @@ export const wizardPart = {
       if (!tw || (tw.mode !== 'custom' && !tw.spec)) return;
       const seq = ++tw.seq, made = this._twMade();
       const live = () => this._tsw === tw && seq === tw.seq && !!this._$.modal.querySelector('.twdlg');
-      const r = (t) => this._renderRaw(t).then((v) => ({ result: v }), (e) => ({ error: String((e && e.message) || e) }));
+      const r = (t) => this._renderRaw(t).then((v) => ({ result: v }), (e) => ({ error: errText(e) }));
       const ids = (t) => this._renderRaw(`{{ ${t} | map(attribute='entity_id') | list | tojson }}`).then((v) => { try { return typeof v === 'string' ? JSON.parse(v) : v; } catch (e) { return null; } }, () => null);
       const avail = made && ((tw.mode === 'custom' ? tw.customAvail : tw.availOverride) || made.availability);
       const set = tw.spec ? tplSetOf(tw.spec) : null, whole = tw.spec ? tplSetOf(tw.spec, false) : null;
@@ -1182,20 +1177,9 @@ export const wizardPart = {
         if (!live() || !curMade || this._twIsYaml(curMade) || (TPL_KINDS[curK] && TPL_KINDS[curK].noPreview)) { await this._twPreviewStop(true, tw); return; }
         if (!tw.pflow || tw.pflow.domain !== domain) {
           await this._twPreviewStop(true, tw);
-          let f, menuFlowId = null;
-          if (tw.entryId) f = await this._api('POST', 'config/config_entries/options/flow', { handler: tw.entryId }, { optional: 'the preview is a help, not needed to build', fallback: null });
-          else {
-            f = await this._api('POST', 'config/config_entries/flow', { handler: 'template', show_advanced_options: true }, { optional: 'the preview is a help, not needed to build', fallback: null });
-            if (f && f.type === 'menu') {
-              menuFlowId = f.flow_id;
-              f = await this._api('POST', `config/config_entries/flow/${encodeURIComponent(f.flow_id)}`, { next_step_id: domain }, { optional: 'the preview is a help, not needed to build', fallback: null });
-            }
-          }
-          if (!f || !f.flow_id) {
-            if (menuFlowId) await this._api('DELETE', `config/config_entries/flow/${encodeURIComponent(menuFlowId)}`, undefined, { optional: 'abort unfinished menu flow', fallback: null });
-            return;
-          }
-          tw.pflow = { id: f.flow_id, domain, options: !!tw.entryId, schema: f.data_schema };
+          const f = await this._w.flowOpen(tw.entryId ? { entryId: tw.entryId } : { handler: 'template', step: domain }, { optional: 'the preview is a help, not needed to build', fallback: null });
+          if (!f) return;
+          tw.pflow = { id: f.id, domain, options: f.options, schema: f.schema };
           if (!live()) { await this._twPreviewStop(true, tw); return; }
         }
         const input = this._twBody(tw.pflow.schema, helper.flow, helper.availability, tw.pflow.options);
@@ -1207,9 +1191,9 @@ export const wizardPart = {
           tw.preview = m && m.error ? { error: String(m.error) } : { state: m.state, attributes: m.attributes || {} };
           this._twDraw();
         }, { type: 'template/start_preview', flow_id: tw.pflow.id, flow_type: tw.pflow.options ? 'options_flow' : 'config_flow', user_input: input }, { optional: 'a preview Home Assistant can\'t make is shown as its error', fallback: null })
-          .then((u) => u, (e) => { tw.preview = { error: String((e && (e.message || e.code)) || e) }; this._twDraw(); return null; });
+          .then((u) => u, (e) => { tw.preview = { error: errText(e) }; this._twDraw(); return null; });
       } catch (e) {
-        tw.preview = { error: String((e && e.message) || e) };
+        tw.preview = { error: errText(e) };
       } finally {
         done();
       }
@@ -1222,7 +1206,7 @@ export const wizardPart = {
       const f = tw.pflow;
       tw.pflow = null;
       tw.preview = null;
-      if (f) await this._api('DELETE', `config/config_entries/${f.options ? 'options/' : ''}flow/${encodeURIComponent(f.id)}`, undefined, { optional: 'a flow Home Assistant already let go of', fallback: null });
+      if (f) await this._w.flowClose(f);
     },
     // the studio closed: its preview and the flow behind it go
     // (a preview still starting counts: its flow is given up once it's made)
@@ -1642,36 +1626,17 @@ export const wizardPart = {
       const helper = this._twHelper();
       const name = helper.flow.name, domain = helper.domain, wanted = helper.flow;
       const label = tw.fn || null;
-      let activeFlow = null;
       try {
         let entityId = tw.key, entryId = tw.entryId;
+        // (0.22.0: through the write gateway's flow driver, which gives the form up when it isn't saved)
         if (entryId) {
-          const f0 = await this._api('POST', 'config/config_entries/options/flow', { handler: entryId });
-          if (!f0 || !f0.flow_id) throw new Error('options flow did not start');
-          activeFlow = { id: f0.flow_id, options: true };
-          const body = this._twBody(f0.data_schema, wanted, helper.availability, true);
-          delete body.name;
-          const f1 = await this._api('POST', `config/config_entries/options/flow/${encodeURIComponent(f0.flow_id)}`, body);
-          if (f1 && f1.errors && Object.keys(f1.errors).length) throw new Error(Object.values(f1.errors).join(', '));
-          if (f1 && f1.type && f1.type !== 'create_entry') throw new Error(f1.reason || f1.type || 'options not saved');
-          activeFlow = null;
+          await this._w.flowWrite(entryId, (schema) => this._twBody(schema, wanted, helper.availability, true));
         } else {
-          let step = await this._api('POST', 'config/config_entries/flow', { handler: 'template', show_advanced_options: true });
-          if (!step || !step.flow_id) throw new Error('template helper flow did not start');
-          activeFlow = { id: step.flow_id, options: false };
-          if (step.type === 'menu') step = await this._api('POST', `config/config_entries/flow/${encodeURIComponent(step.flow_id)}`, { next_step_id: domain });
-          const fin = await this._api('POST', `config/config_entries/flow/${encodeURIComponent(step.flow_id)}`, this._twBody(step.data_schema, wanted, helper.availability));
-          if (fin && fin.errors && Object.keys(fin.errors).length) throw new Error(Object.values(fin.errors).join(', '));
-          if (fin && fin.type !== 'create_entry') throw new Error(fin.reason || fin.type || 'not created');
-          activeFlow = null;
+          const fin = await this._w.flowCreate('template', domain, (schema) => this._twBody(schema, wanted, helper.availability));
           entryId = (fin.result && fin.result.entry_id) || null;
-          for (let i = 0; i < 30 && !entityId; i++) {
-            this._store.changed('reg');
-            await this._regNow();
-            const found = entryId && this._ents.find((e) => e.config_entry_id === entryId);
-            if (found) entityId = found.entity_id;
-            else await this._clock.pause(200);
-          }
+          const found = entryId ? await this._w.find((e) => e.config_entry_id === entryId, 6000) : null;
+          if (found) entityId = found.entity_id;
+          await this._regNow();
           if (!entityId && this._entMap.has(`${domain}.${slugify(name)}`)) entityId = `${domain}.${slugify(name)}`;
           if (entityId && label) await this._bldLabel(entityId, label);
         }
@@ -1690,7 +1655,7 @@ export const wizardPart = {
             label,
             text: T('ts_step_new', { name }),
             undo: async () => {
-              await this._api('DELETE', `config/config_entries/entry/${encodeURIComponent(madeEntry)}`);
+              await this._w.deleteEntry(madeEntry);
               if (label && entityId) { const LL = this._layout(label); if (LL.builders) { delete LL.builders[entityId]; this._save(); } }
               this._store.changed('reg');
             },
@@ -1699,11 +1664,8 @@ export const wizardPart = {
         }
         this._toast(madeEntry ? T('ts_created', { name, fnName: label ? this._fnName(label) : '' }) : T('ts_updated', { name }), madeEntry ? [{ text: T('undo'), fn: () => this._undo() }] : []);
       } catch (e) {
-        if (activeFlow) {
-          await this._api('DELETE', `config/config_entries/${activeFlow.options ? 'options/' : ''}flow/${encodeURIComponent(activeFlow.id)}`, undefined, { optional: 'abort failed save flow', fallback: null });
-        }
         tw.busy = false;
-        tw.err = T('ts_not_saved', { e: (e && (e.message || e.code)) || e });
+        tw.err = T('ts_not_saved', { e: errText(e) });
         if (m.querySelector('.twdlg')) this._twDraw();
       }
     },
@@ -1716,14 +1678,9 @@ export const wizardPart = {
       this._twDraw();
       const label = tw.fn || null;
       try {
-        await this._svc('template', 'reload', {});
-        let found = null;
-        for (let i = 0; i < 20 && !found; i++) {
-          this._store.changed('reg');
-          await this._regNow();
-          found = this._ents.find((e) => e.platform === 'template' && e.unique_id === tw.uid) || (tw.yamlEdit && tw.key ? this._entMap.get(tw.key) : null) || null;
-          if (!found) await this._clock.pause(300);
-        }
+        await this._w.service('template', 'reload', {});
+        const found = await this._w.find((e) => (e.platform === 'template' && e.unique_id === tw.uid) || (!!tw.yamlEdit && !!tw.key && e.entity_id === tw.key), 6000);
+        await this._regNow();
         tw.busy = false;
         if (!found) { tw.err = T('tw_not_found'); if (m.querySelector('.twdlg')) this._twDraw(); return; }
         if (label && !tw.yamlEdit) await this._bldLabel(found.entity_id, label);
@@ -1733,7 +1690,7 @@ export const wizardPart = {
         this._toast(tw.yamlEdit ? T('tw_reloaded_ok', { id: found.entity_id }) : T('tw_found', { id: found.entity_id }));
       } catch (e) {
         tw.busy = false;
-        tw.err = T('ts_not_saved', { e: (e && (e.message || e.code)) || e });
+        tw.err = T('ts_not_saved', { e: errText(e) });
         if (m.querySelector('.twdlg')) this._twDraw();
       }
     },
@@ -1768,7 +1725,7 @@ export const wizardPart = {
         this._toast(said, [{ text: T('undo'), fn: () => this._undo() }]);
       } catch (e) {
         tw.busy = false;
-        tw.err = T('ts_not_saved', { e: (e && (e.message || e.code)) || e });
+        tw.err = T('ts_not_saved', { e: errText(e) });
         if (m.querySelector('.twdlg')) this._twDraw();
       }
     },

@@ -1,4 +1,4 @@
-import { ENTITY_RE, EXACT_RE, OUTCOME, P, SBX_OTHER, SBX_PRELUDE, SBX_PRESS, SBX_RAW, SVC_RE, Sandbox, T, WD, analyze, anchor, btn, clock, condText, dialog, dialogFoot, esc, fill, flowCrossings, flowPath, fmtDur, fmtDurLong, lessMotion, localAt, parseHMS, parseLoose, runCheck, sbxCompare, sbxCoverage, sbxDevFields, sbxDevPressable, sbxDoStep, sbxExplore, sbxHistory, sbxKnownPayloads, sbxNum, sbxPayloadFor, sbxPressAttrs, sbxPressHits, sbxPressKey, sbxPyEq, sbxRewrite, sbxTopic, sbxZwCoerce, shorten, toList, tzParts, unhtml } from '../lib/index.js';
+import { ENTITY_RE, EXACT_RE, OUTCOME, P, SBX_OTHER, SBX_PRELUDE, SBX_PRESS, SBX_RAW, SVC_RE, Sandbox, T, WD, analyze, anchor, btn, clock, condText, dialog, dialogFoot, errText, esc, fill, flowCrossings, flowPath, fmtDur, fmtDurLong, lessMotion, localAt, parseHMS, parseLoose, runCheck, sbxCompare, sbxCoverage, sbxDevFields, sbxDevPressable, sbxDoStep, sbxExplore, sbxHistory, sbxKnownPayloads, sbxNum, sbxPayloadFor, sbxPressAttrs, sbxPressHits, sbxPressKey, sbxPyEq, sbxRewrite, sbxTopic, sbxZwCoerce, shorten, toList, tzParts, unhtml } from '../lib/index.js';
 
 export const sandboxPart = {
     /* ======================================================================================================
@@ -423,7 +423,7 @@ export const sandboxPart = {
       try {
         const v = await this._renderRaw(SBX_PRELUDE + (raw ? SBX_RAW + rw.text + SBX_RAW : rw.text), variables);
         return { ok: true, value: raw ? String(v).slice(SBX_RAW.length, -SBX_RAW.length) : v, partly: rw.leftovers };
-      } catch (e) { return { ok: false, err: (e && e.message) || String(e) }; }
+      } catch (e) { return { ok: false, err: errText(e) }; }
     },
     // what the sandbox can't know, answered by you
     _sbxAsk(q) {
@@ -1394,7 +1394,7 @@ export const sandboxPart = {
       let out;
       try {
         out = await sbxExplore(mk, { max: 200, stopped: () => g.exStop || this._sbx !== g, onProgress: (i, n) => { g.ex.i = i; g.ex.n = n; if (this._sbx === g && g.tab === 'ex') this._sbxExPane(); } });
-      } catch (e) { this._toast(T('sbx_ex_failed', { e: (e && e.message) || String(e) })); g.ex = null; this._renderSbx(); return; }
+      } catch (e) { this._toast(T('sbx_ex_failed', { e: errText(e) })); g.ex = null; this._renderSbx(); return; }
       if (this._sbx !== g) return;
       g.ex = Object.assign(out, { running: false, stopped: g.exStop });
       this._renderSbx();

@@ -1,4 +1,4 @@
-import { P, T, TPL_KINDS, btn, dialog, dialogFoot, esc, tabs, tplExplain, tplFields, tplFix, tplProbeOne, tplProbeRead, tplProbes, tplSteps, tplTraps } from '../lib/index.js';
+import { P, T, TPL_KINDS, btn, dialog, dialogFoot, errText, esc, tabs, tplExplain, tplFields, tplFix, tplProbeOne, tplProbeRead, tplProbes, tplSteps, tplTraps } from '../lib/index.js';
 
 export const explainPart = {
     /* ======================================================================================================
@@ -223,7 +223,7 @@ export const explainPart = {
               const one = tplProbeRead(await this._renderRaw(tplProbeOne(tx.parsed, pr, id)));
               if (one && one[id]) tx.values[id] = one[id];
               else tx.errors[id] = T('tx_no_value');
-            } catch (e) { tx.errors[id] = String((e && e.message) || e); }
+            } catch (e) { tx.errors[id] = errText(e); }
             if (!live()) return;
           }
         }

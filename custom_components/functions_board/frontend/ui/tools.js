@@ -1,4 +1,4 @@
-import { FULL_ONLY_TEST, HELPER_PLATFORMS, NO_MONITOR, OUTCOME, P, T, TARGET_KEYS, TEST_WARN, TGT_RE, TPL_RE, XW, analyze, btn, clock, clockShort, dialogOpen, esc, parseLoose, scalar, shorten, toList, whyStopped } from '../lib/index.js';
+import { FULL_ONLY_TEST, HELPER_PLATFORMS, NO_MONITOR, OUTCOME, P, T, TARGET_KEYS, TEST_WARN, TGT_RE, TPL_RE, XW, analyze, btn, clock, clockShort, dialogOpen, errText, esc, parseLoose, scalar, shorten, toList, whyStopped } from '../lib/index.js';
 
 export const toolsPart = {
     /* ======================================================================================================
@@ -163,7 +163,7 @@ export const toolsPart = {
       if (!t || !el) return;
       const spec = t.specs.find((s) => s.id === t.pick) || t.specs[0];
       let test = null;
-      try { test = this._buildTest(spec, this._readFields(spec)); } catch (e) { el.textContent = String((e && e.message) || e); return; }
+      try { test = this._buildTest(spec, this._readFields(spec)); } catch (e) { el.textContent = errText(e); return; }
       const auto = test && test.kind === 'run' && test.target.startsWith('automation.');
       const extra = {
         action: T('a_real_change_whatever_reacts'),
@@ -180,7 +180,7 @@ export const toolsPart = {
       if (!t) return;
       const spec = t.specs.find((s) => s.id === t.pick) || t.specs[0];
       let test, vals;
-      try { vals = this._readFields(spec); test = this._buildTest(spec, vals); } catch (e) { this._toast(T('check_the_fields', { e: (e && e.message) || e })); return; }
+      try { vals = this._readFields(spec); test = this._buildTest(spec, vals); } catch (e) { this._toast(T('check_the_fields', { e: errText(e) })); return; }
       const bad = this._testProblem(test, spec);
       if (bad) { this._toast(bad); return; }
       const keep = !!(this._$.modal.querySelector('input[name="keep"]') || {}).checked;
@@ -192,18 +192,18 @@ export const toolsPart = {
     },
     async _execTest(t) {
       const id = t.target;
-      const call = (svc, data, target) => { const i = svc.indexOf('.'); return this._svc(svc.slice(0, i), svc.slice(i + 1), data || {}, target); };
+      const call = (svc, data, target) => { const i = svc.indexOf('.'); return this._w.service(svc.slice(0, i), svc.slice(i + 1), data || {}, target); };
       switch (t.kind) {
         case 'action': return call(t.service, t.data, { entity_id: id });
         case 'state': {
           // Home Assistant's copy only: the next update from the device or its integration puts the real state back
           const st = this._hass.states[id];
-          const r = await this._api('POST', 'states/' + id, { state: t.state, attributes: st ? st.attributes : {} });
+          const r = await this._w.setState(id, { state: t.state, attributes: st ? st.attributes : {} });
           if (r && r.context && r.context.id) { this._sim.set(id, r.context.id); this._simAt.set(id, Date.parse(r.last_updated) || Date.now()); }
           this._refreshStates();
           return r;
         }
-        case 'event': return this._ws({ type: 'fire_event', event_type: t.event_type, event_data: t.event_data || {} });
+        case 'event': return this._w.fireEvent(t.event_type, t.event_data);
         case 'mqtt': return call('mqtt.publish', { topic: t.topic, payload: t.payload });
         case 'notify': return call(t.service, await this._fillTemplates(t.data || {}), id.includes(':') ? undefined : { entity_id: id });
         case 'run': return id.startsWith('automation.') ? call('automation.trigger', { skip_condition: !!t.skip_condition }, { entity_id: id })
@@ -216,7 +216,7 @@ export const toolsPart = {
       if (!this._full()) { this._toast(FULL_ONLY_TEST); return false; }
       this._testOk = true;
       let err = null;
-      try { await this._execTest(test); } catch (e) { err = (e && (e.message || e.code)) || String(e); }
+      try { await this._execTest(test); } catch (e) { err = errText(e); }
       this._logTest(test, err);
       const text = this._describeTest(test);
       if (err) this._toast(T('test_failed', { text, err }));
@@ -235,7 +235,7 @@ export const toolsPart = {
       this._dbgNote(Object.assign({}, entry));
       if (err || !this._hass.services.logbook || !this._hass.services.logbook.log) return;
       const ent = !String(test.target).includes(':') && this._hass.states[test.target] ? test.target : null;
-      this._svc('logbook', 'log', Object.assign({ name: 'Functions Board', message: 'test: ' + text, domain: 'functions_board' }, ent ? { entity_id: ent } : {}), undefined, { fallback: null });
+      this._w.service('logbook', 'log', Object.assign({ name: 'Functions Board', message: 'test: ' + text, domain: 'functions_board' }, ent ? { entity_id: ent } : {}), undefined, { fallback: null });
     },
 
     // ---- boxes that live in the layout, not in Home Assistant: kept tests (9.2) and monitors (9.3)
@@ -372,7 +372,7 @@ export const toolsPart = {
         w.unsub = await this._haConn.subscribeMessage((msg) => this._onWatch(key, msg), { type: 'subscribe_trigger', trigger: trig, variables: {} });
       } catch (e) {
         if (this._tw.get(key) === w) this._tw.delete(key);
-        this._toast(T('could_not_watch_its_triggers', { e: (e && (e.message || e.code)) || e }));
+        this._toast(T('could_not_watch_its_triggers', { e: errText(e) }));
         this._refreshStates(); this._renderNodebar();
         return;
       }

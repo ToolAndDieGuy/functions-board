@@ -1,4 +1,4 @@
-import { REPO_URL, T, VERSION, btn, dialogOpen, esc, helperFromState, snapshotYaml } from '../lib/index.js';
+import { REPO_URL, T, VERSION, btn, dialogOpen, errText, esc, helperFromState, snapshotYaml } from '../lib/index.js';
 
 export const diagnosticsPart = {
     /* ======================================================================================================
@@ -81,7 +81,7 @@ export const diagnosticsPart = {
         }
         this._closeModal();
       } catch (e) {
-        val.textContent = T('diag_failed', { e: (e && (e.message || e.code)) || e });
+        val.textContent = T('diag_failed', { e: errText(e) });
         btns.forEach((b) => { b.disabled = false; });
       }
     },

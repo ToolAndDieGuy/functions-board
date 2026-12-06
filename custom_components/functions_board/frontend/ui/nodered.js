@@ -1,4 +1,4 @@
-import { NH, NW, ROLE_RANK, SAME_ORIGIN, T, nrGroups, toList } from '../lib/index.js';
+import { NH, NW, ROLE_RANK, SAME_ORIGIN, T, errText, nrGroups, toList } from '../lib/index.js';
 
 export const noderedPart = {
     /* ======================================================================================================
@@ -58,7 +58,7 @@ export const noderedPart = {
           const groups = nrGroups(flows, (x) => this._known(x));
           this._ws({ type: 'functions_board/nodered_keep', slug: app.slug, groups, client: this._client() }, { fallback: null });  // (shown here, just not kept)
           return done({ base, slug: app.slug, groups });
-        } catch (e) { return done({ err: T('could_not_read_the_flows', { e: (e && (e.message || e.code)) || e }) }); }
+        } catch (e) { return done({ err: T('could_not_read_the_flows', { e: errText(e) }) }); }
         finally { this._nrLoading = null; }
       })();
       return this._nrLoading;
