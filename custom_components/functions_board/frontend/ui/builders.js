@@ -1,4 +1,4 @@
-import { AUTO_RECIPE_KINDS, P, T, autoDesc, autoSame, autoSameV015, leftOpenStates, cleanAutoRecipe, cleanNotify, btn, dialog, dialogFoot, esc, generateAutoRecipe, nbDesc, nbSame, notifyPhones, notifyScript, notifyTargets, seg, slugify, toList } from '../lib/index.js';
+import { AUTO_RECIPE_KINDS, P, T, autoDesc, autoSame, autoSameV015, btn, cleanAutoRecipe, cleanNotify, dialog, dialogFoot, errText, esc, generateAutoRecipe, leftOpenStates, nbDesc, nbSame, notifyPhones, notifyScript, notifyTargets, seg, slugify, toList } from '../lib/index.js';
 
 const galleryItems = () => [
   { cat: 'notify', act: 'nb-new', kind: 'notify', icon: 'mdi:bell-ring-outline', title: T('nb_button'), desc: T('rcp_d_notify'), badge: 'script' },
@@ -278,13 +278,13 @@ export const buildersPart = {
         if (sp) LL.builders[key] = { kind: 'notify', spec: sp }; else delete LL.builders[key];
         this._save();
       };
-      try { await put(cfg, spec); } catch (e) { val.textContent = T('nb_not_saved', { e: (e && (e.message || e.code)) || e }); goBtn.disabled = false; return; }
+      try { await put(cfg, spec); } catch (e) { val.textContent = T('nb_not_saved', { e: errText(e) }); goBtn.disabled = false; return; }
       let labelled = null;
       if (!b.oid) labelled = await this._bldLabel(key, label);
       this._closeModal();
       this._bld = null;
       const gone = async () => {
-        await this._api('DELETE', `config/script/config/${encodeURIComponent(oid)}`);
+        await this._w.deleteConfig('script', oid);
         this._store.changed('cfg:');
         const LL = this._layout(label); LL.builders = Object.assign({}, LL.builders || {}); delete LL.builders[key]; this._save();
       };
@@ -295,9 +295,10 @@ export const buildersPart = {
       });
       this._toast(b.oid ? T('nb_saved', { name: b.name }) : labelled === false ? T('nb_made_unlabelled', { name: b.name }) : T('nb_made', { name: b.name, fnName: this._fnName(label) }), [{ text: T('undo'), fn: () => this._undo() }]);
     },
+    // (0.22.0: once Home Assistant has its registry entry, through the write gateway's find)
     async _bldLabel(key, label) {
-      for (let i = 0; i < 50 && !this._hass.states[key]; i++) await this._clock.pause(200);
-      for (let i = 0; i < 10; i++) {
+      if (!(await this._w.find((x) => x.entity_id === key, 10000))) return false;
+      for (let i = 0; i < 3; i++) {
         try { await this._label(key, label, true, true); return true; } catch (e) { await this._clock.pause(300); }
       }
       return false;
@@ -492,7 +493,7 @@ export const buildersPart = {
           LL.builders[key] = { kind: b.kind, spec };
           this._save();
         }
-      } catch (e) { val.textContent = T('nb_not_saved', { e: (e && (e.message || e.code)) || e }); goBtn.disabled = false; return; }
+      } catch (e) { val.textContent = T('nb_not_saved', { e: errText(e) }); goBtn.disabled = false; return; }
       this._closeModal();
       this._bld = null;
       const finalKey = key;
@@ -500,7 +501,7 @@ export const buildersPart = {
         label, text: b.oid ? T('nb_step_edit', { name: b.name }) : T('nb_step_new', { name: b.name }),
         undo: async () => {
           if (before) await this._saveCfg('automation', oid, before);
-          else await this._api('DELETE', `config/automation/config/${encodeURIComponent(oid)}`);
+          else await this._w.deleteConfig('automation', oid);
           this._store.changed('cfg:');
           if (!finalKey) return;
           const LL = this._layout(label); LL.builders = Object.assign({}, LL.builders || {});
@@ -519,13 +520,7 @@ export const buildersPart = {
     // the automation a recipe just wrote, by its id: its state once Home Assistant has it, else its registry entry; never a
     // guess from its name, which can be another automation's (0.16.2: that one was labelled and taken for the recipe's)
     async _arFind(oid) {
-      for (let i = 0; i < 30; i++) {
-        const hit = Object.entries(this._hass.states).find(([k, st]) => k.startsWith('automation.') && st && st.attributes && String(st.attributes.id) === String(oid));
-        if (hit) return hit[0];
-        await this._clock.pause(200);
-      }
-      const reg = await this._ws({ type: 'config/entity_registry/list' }, { fallback: [] });
-      const e = (reg || []).find((x) => x.platform === 'automation' && String(x.unique_id) === String(oid));
+      const e = await this._w.find((x) => x.platform === 'automation' && String(x.unique_id) === String(oid), 6000);
       return e ? e.entity_id : null;
     },
     // an entity id no automation has, for a recipe tried before it's saved (0.16.2: tried under a name that was taken,

@@ -153,7 +153,7 @@
  },
  {
   "name": "draw: a button drawn again is a new element",
-  "file": "custom_components/functions_board/frontend/lib/runtime.js",
+  "file": "custom_components/functions_board/frontend/lib/draw.js",
   "find": "    if (n.nodeType === 1 && k.includes('|')) o = (byId.get(k) || [])[0] || null;",
   "replace": "    if (n.nodeType === 1 && k.includes('|')) o = null;",
   "suite": "board-regress",
@@ -343,7 +343,7 @@
  },
  {
   "name": "clock: after() for a name doesn't replace the wait already set",
-  "file": "custom_components/functions_board/frontend/lib/runtime.js",
+  "file": "custom_components/functions_board/frontend/lib/clock.js",
   "find": "    name = this._name(name);\n    this.cancel(name);\n    if (!this.running) return name;\n    return this._set(name, 't',",
   "replace": "    name = this._name(name);\n    if (!this.running) return name;\n    return this._set(name, 't',",
   "suite": "clock",
@@ -351,7 +351,7 @@
  },
  {
   "name": "clock: stop() leaves deadlines waiting for ever",
-  "file": "custom_components/functions_board/frontend/lib/runtime.js",
+  "file": "custom_components/functions_board/frontend/lib/clock.js",
   "find": "    due.forEach((fn) => fn());\n",
   "replace": "",
   "suite": "clock",
@@ -359,7 +359,7 @@
  },
  {
   "name": "clock: a sleep isn't ended when the clock stops",
-  "file": "custom_components/functions_board/frontend/lib/runtime.js",
+  "file": "custom_components/functions_board/frontend/lib/clock.js",
   "find": "    for (const done of [...this._sleeps]) done(false);\n",
   "replace": "",
   "suite": "clock",
@@ -368,8 +368,8 @@
  {
   "name": "rules: a quick node suite left out of CI",
   "file": ".github/workflows/validate.yml",
-  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store'",
-  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store'",
+  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer'",
+  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer'",
   "suite": "static",
   "expect": "every quick node suite runs in CI"
  },
@@ -384,7 +384,7 @@
  },
  {
   "name": "clock: frame() drops the frame's time",
-  "file": "custom_components/functions_board/frontend/lib/runtime.js",
+  "file": "custom_components/functions_board/frontend/lib/clock.js",
   "find": "this._env.raf((t) => { this._w.delete(name); fn(t); })",
   "replace": "this._env.raf(() => { this._w.delete(name); fn(); })",
   "suite": "clock",
@@ -401,7 +401,7 @@
  },
  {
   "name": "rules: code a mutant breaks changes and the mutant goes stale",
-  "file": "custom_components/functions_board/frontend/lib/runtime.js",
+  "file": "custom_components/functions_board/frontend/lib/clock.js",
   "find": "    due.forEach((fn) => fn());\n",
   "replace": "    due.forEach((f) => f());\n",
   "suite": "static",
@@ -409,7 +409,7 @@
  },
  {
   "name": "link: an older answer can land last",
-  "file": "custom_components/functions_board/frontend/lib/runtime.js",
+  "file": "custom_components/functions_board/frontend/lib/link.js",
   "find": "      while (e.n !== cur) {",
   "replace": "      while (false && e.n !== cur) {",
   "suite": "link",
@@ -417,7 +417,7 @@
  },
  {
   "name": "link: a call has no time limit",
-  "file": "custom_components/functions_board/frontend/lib/runtime.js",
+  "file": "custom_components/functions_board/frontend/lib/link.js",
   "find": "const stop = this.clock.limit(ms || this.timeout,",
   "replace": "const stop = this.clock.limit(1e12,",
   "suite": "link",
@@ -425,7 +425,7 @@
  },
  {
   "name": "link: a failure isn't reported",
-  "file": "custom_components/functions_board/frontend/lib/runtime.js",
+  "file": "custom_components/functions_board/frontend/lib/link.js",
   "find": "      if (!o.optional) this.report(kind, what, e);\n",
   "replace": "",
   "suite": "link",
@@ -433,7 +433,7 @@
  },
  {
   "name": "link: an optional call's failure is reported anyway",
-  "file": "custom_components/functions_board/frontend/lib/runtime.js",
+  "file": "custom_components/functions_board/frontend/lib/link.js",
   "find": "      if (!o.optional) this.report(kind, what, e);\n",
   "replace": "      this.report(kind, what, e);\n",
   "suite": "link",
@@ -441,7 +441,7 @@
  },
  {
   "name": "link: lists come in Home Assistant's order",
-  "file": "custom_components/functions_board/frontend/lib/runtime.js",
+  "file": "custom_components/functions_board/frontend/lib/link.js",
   "find": "  if (!k) return r;\n  return r.slice().sort(",
   "replace": "  return r;\n  return r.slice().sort(",
   "suite": "link",
@@ -449,7 +449,7 @@
  },
  {
   "name": "link: the anonymised Diagnostics file carries a failure's message",
-  "file": "custom_components/functions_board/frontend/lib/runtime.js",
+  "file": "custom_components/functions_board/frontend/lib/link.js",
   "find": "(anonymise ? { at: new Date(x.at).toISOString(), kind: x.kind, type:",
   "replace": "(anonymise ? { message: x.message, at: new Date(x.at).toISOString(), kind: x.kind, type:",
   "suite": "link",
@@ -483,7 +483,7 @@
  {
   "name": "rules: the board calls Home Assistant around the link",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "    _ws(msg, o) { return this._ha.ask(msg, o); }",
+  "find": "    _ws(msg, o) { this._readOnly({ ws: msg }); return this._ha.ask(msg, o); }",
   "replace": "    _ws(msg, o) { return this._hass.callWS(msg); }",
   "suite": "static",
   "expect": "the board reaches Home Assistant's calls only through the link"
@@ -506,7 +506,7 @@
  },
  {
   "name": "store: an older answer replaces a newer one",
-  "file": "custom_components/functions_board/frontend/lib/runtime.js",
+  "file": "custom_components/functions_board/frontend/lib/store.js",
   "find": "    if (h && h.asked > t) return false;\n",
   "replace": "",
   "suite": "store",
@@ -514,7 +514,7 @@
  },
  {
   "name": "store: a fact read before a change is taken as current",
-  "file": "custom_components/functions_board/frontend/lib/runtime.js",
+  "file": "custom_components/functions_board/frontend/lib/store.js",
   "find": "    return !h || h.asked < this.changedAt(key) || (maxAge != null",
   "replace": "    return !h || (maxAge != null",
   "suite": "board-regress",
@@ -523,7 +523,7 @@
  },
  {
   "name": "store: as of now asks again instead of waiting for the reload in flight",
-  "file": "custom_components/functions_board/frontend/lib/runtime.js",
+  "file": "custom_components/functions_board/frontend/lib/store.js",
   "find": "    return this.load(key, Math.max(this.changedAt(key), maxAge != null ? this._now() - maxAge : 0));",
   "replace": "    return this.load(key);",
   "suite": "store",
@@ -531,7 +531,7 @@
  },
  {
   "name": "store: an older load answers before the newer one in flight",
-  "file": "custom_components/functions_board/frontend/lib/runtime.js",
+  "file": "custom_components/functions_board/frontend/lib/store.js",
   "find": "      if (f && f.asked > asked) { try { await f.p; }",
   "replace": "      if (false) { try { await f.p; }",
   "suite": "store",
@@ -596,7 +596,7 @@
  },
  {
   "name": "draw: a field with focus loses what's being typed",
-  "file": "custom_components/functions_board/frontend/lib/runtime.js",
+  "file": "custom_components/functions_board/frontend/lib/draw.js",
   "find": "  if (old === focused) return;\n  const t = old.tagName;",
   "replace": "  const t = old.tagName;",
   "suite": "board-draw",
@@ -604,7 +604,7 @@
  },
  {
   "name": "draw: an element moved loses focus",
-  "file": "custom_components/functions_board/frontend/lib/runtime.js",
+  "file": "custom_components/functions_board/frontend/lib/draw.js",
   "find": "  if (focused && focused !== doc.body && target.contains(focused) && root.activeElement !== focused) focused.focus({ preventScroll: true });\n",
   "replace": "",
   "suite": "board-draw",
@@ -612,7 +612,7 @@
  },
  {
   "name": "draw: what's no longer in the HTML stays on the page",
-  "file": "custom_components/functions_board/frontend/lib/runtime.js",
+  "file": "custom_components/functions_board/frontend/lib/draw.js",
   "find": "  while (old.childNodes.length > nu.childNodes.length) old.removeChild(old.lastChild);\n",
   "replace": "",
   "suite": "board-draw",
@@ -620,7 +620,7 @@
  },
  {
   "name": "draw: an attribute no longer in the HTML stays",
-  "file": "custom_components/functions_board/frontend/lib/runtime.js",
+  "file": "custom_components/functions_board/frontend/lib/draw.js",
   "find": "  for (const a of [...old.attributes]) if (!nu.hasAttribute(a.name) && !(old.tagName === 'DETAILS' && a.name === 'open')) old.removeAttribute(a.name);\n",
   "replace": "",
   "suite": "board-draw",
@@ -723,7 +723,7 @@
  },
  {
   "name": "link: ready() can't be stopped",
-  "file": "custom_components/functions_board/frontend/lib/runtime.js",
+  "file": "custom_components/functions_board/frontend/lib/link.js",
   "find": "  ready(cb) { return this.to.ready ? this.to.ready(cb) : () => {}; }",
   "replace": "  ready(cb) { if (this.to.ready) this.to.ready(cb); return () => {}; }",
   "suite": "link",
@@ -731,7 +731,7 @@
  },
  {
   "name": "leak: the board leaves its listener on the connection",
-  "file": "custom_components/functions_board/frontend/lib/runtime.js",
+  "file": "custom_components/functions_board/frontend/lib/link.js",
   "find": "  ready(cb) { return this.to.ready ? this.to.ready(cb) : () => {}; }",
   "replace": "  ready(cb) { if (this.to.ready) this.to.ready(cb); return () => {}; }",
   "suite": "board-leak",
@@ -2586,7 +2586,7 @@
  {
   "name": "problems: Turn off on a quiet automation has no Undo",
   "file": "custom_components/functions_board/frontend/ui/problems.js",
-  "find": ", [{ text: T('undo'), fn: () => this._svc('automation', 'turn_on', {}, { entity_id: key }) }]);",
+  "find": ", [{ text: T('undo'), fn: () => this._w.service('automation', 'turn_on', {}, { entity_id: key }) }]);",
   "replace": ");",
   "suite": "board-regress",
   "only": "0.16.1 Turn off",
@@ -2794,9 +2794,9 @@
   "expect": "runs beside that automation"
  },
  {
-  "name": "builders: a saved recipe not seen yet is looked for nowhere else",
+  "name": "builders: a saved recipe is never found by its id",
   "file": "custom_components/functions_board/frontend/ui/builders.js",
-  "find": "      const reg = await this._ws({ type: 'config/entity_registry/list' }, { fallback: [] });\n      const e = (reg || []).find((x) => x.platform === 'automation' && String(x.unique_id) === String(oid));\n      return e ? e.entity_id : null;",
+  "find": "      const e = await this._w.find((x) => x.platform === 'automation' && String(x.unique_id) === String(oid), 6000);\n      return e ? e.entity_id : null;",
   "replace": "      return null;",
   "suite": "board-regress",
   "only": "0.16.2 a recipe tried",
@@ -2805,8 +2805,8 @@
  {
   "name": "versions: Delete on restore is sent for a script set up in YAML",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
-  "find": "if (await this._api('GET', `config/script/config/${encodeURIComponent(sid)}`, undefined, { optional: 'one set up in YAML has no stored config to read', fallback: null })) await this._api('DELETE'",
-  "replace": "if (true) await this._api('DELETE'",
+  "find": "if (await this._api('GET', `config/script/config/${encodeURIComponent(sid)}`, undefined, { optional: 'one set up in YAML has no stored config to read', fallback: null })) await this._w.deleteConfig('script'",
+  "replace": "if (true) await this._w.deleteConfig('script'",
   "suite": "board-regress",
   "only": "0.13.2 audit",
   "expect": "set up in YAML leaves it as it is"
@@ -3016,8 +3016,8 @@
  {
   "name": "studio: the preview's flow never given up",
   "file": "custom_components/functions_board/frontend/ui/wizard.js",
-  "find": "      if (f) await this._api('DELETE', `config/config_entries/${f.options ? 'options/' : ''}flow/${encodeURIComponent(f.id)}`",
-  "replace": "      if (f && false) await this._api('DELETE', `config/config_entries/${f.options ? 'options/' : ''}flow/${encodeURIComponent(f.id)}`",
+  "find": "      if (f) await this._w.flowClose(f);",
+  "replace": "      if (f && false) await this._w.flowClose(f);",
   "suite": "board-regress",
   "expect": "the preview's template helper flow is given up"
  },
@@ -3110,8 +3110,8 @@
  {
   "name": "studio: a preview still starting when a save closes the studio is left open, as in 0.18.1 (0.18.2)",
   "file": "custom_components/functions_board/frontend/ui/wizard.js",
-  "find": "    async _twPreviewStop(locked, tw = this._tsw) {\n      if (!tw) return;\n      if (!locked && tw.plock) await tw.plock;\n      if (tw.punsub) { const u = tw.punsub; tw.punsub = null; this._ha.drop(u); }\n      const f = tw.pflow;\n      tw.pflow = null;\n      tw.preview = null;\n      if (f) await this._api('DELETE', `config/config_entries/${f.options ? 'options/' : ''}flow/${encodeURIComponent(f.id)}`, undefined, { optional: 'a flow Home Assistant already let go of', fallback: null });\n    },\n    // the studio closed: its preview and the flow behind it go\n    // (a preview still starting counts: its flow is given up once it's made)\n    _twClosed() {\n      this._clock.cancel('tw-run');\n      this._clock.cancel('tw-draw');\n      const tw = this._tsw;\n      this._tsw = null;\n      if (tw && (tw.pflow || tw.punsub || tw.plock)) this._twPreviewStop(false, tw);\n    },\n",
-  "replace": "    async _twPreviewStop(locked) {\n      const tw = this._tsw;\n      if (!tw) return;\n      if (!locked && tw.plock) await tw.plock;\n      if (tw.punsub) { const u = tw.punsub; tw.punsub = null; this._ha.drop(u); }\n      const f = tw.pflow;\n      tw.pflow = null;\n      tw.preview = null;\n      if (f) await this._api('DELETE', `config/config_entries/${f.options ? 'options/' : ''}flow/${encodeURIComponent(f.id)}`, undefined, { optional: 'a flow Home Assistant already let go of', fallback: null });\n    },\n    // the studio closed: its preview and the flow behind it go\n    // (a preview still starting counts: its flow is given up once it's made)\n    _twClosed() {\n      this._clock.cancel('tw-run');\n      this._clock.cancel('tw-draw');\n      const tw = this._tsw;\n      this._tsw = null;\n      if (tw && (tw.pflow || tw.punsub)) this._twPreviewStop(false, tw);\n    },\n",
+  "find": "    async _twPreviewStop(locked, tw = this._tsw) {\n      if (!tw) return;\n      if (!locked && tw.plock) await tw.plock;\n      if (tw.punsub) { const u = tw.punsub; tw.punsub = null; this._ha.drop(u); }\n      const f = tw.pflow;\n      tw.pflow = null;\n      tw.preview = null;\n      if (f) await this._w.flowClose(f);\n    },\n    // the studio closed: its preview and the flow behind it go\n    // (a preview still starting counts: its flow is given up once it's made)\n    _twClosed() {\n      this._clock.cancel('tw-run');\n      this._clock.cancel('tw-draw');\n      const tw = this._tsw;\n      this._tsw = null;\n      if (tw && (tw.pflow || tw.punsub || tw.plock)) this._twPreviewStop(false, tw);\n    },\n",
+  "replace": "    async _twPreviewStop(locked) {\n      const tw = this._tsw;\n      if (!tw) return;\n      if (!locked && tw.plock) await tw.plock;\n      if (tw.punsub) { const u = tw.punsub; tw.punsub = null; this._ha.drop(u); }\n      const f = tw.pflow;\n      tw.pflow = null;\n      tw.preview = null;\n      if (f) await this._w.flowClose(f);\n    },\n    // the studio closed: its preview and the flow behind it go\n    // (a preview still starting counts: its flow is given up once it's made)\n    _twClosed() {\n      this._clock.cancel('tw-run');\n      this._clock.cancel('tw-draw');\n      const tw = this._tsw;\n      this._tsw = null;\n      if (tw && (tw.pflow || tw.punsub)) this._twPreviewStop(false, tw);\n    },\n",
   "suite": "board-regress",
   "only": "0.18.2",
   "expect": "given up once Home Assistant makes it"
@@ -3367,7 +3367,7 @@
  },
  {
   "name": "runtime: morphAttrs slams open <details> shut on redraw (0.19.0)",
-  "file": "custom_components/functions_board/frontend/lib/runtime.js",
+  "file": "custom_components/functions_board/frontend/lib/draw.js",
   "find": "  for (const a of [...old.attributes]) if (!nu.hasAttribute(a.name) && !(old.tagName === 'DETAILS' && a.name === 'open')) old.removeAttribute(a.name);",
   "replace": "  for (const a of [...old.attributes]) if (!nu.hasAttribute(a.name)) old.removeAttribute(a.name);",
   "suite": "board-regress",
@@ -3732,5 +3732,78 @@
   "replace": ".sbctl{margin-top:7px;flex:0 1 auto;min-height:0;max-height:50%;",
   "suite": "static",
   "expect": "the board.s styles are on the design scale"
+ },
+ {
+  "name": "gateway: the board's own calls let a change through (0.22.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      if (!isWrite(call)) return;\n",
+  "replace": "      return;\n",
+  "suite": "board-regress",
+  "only": "0.22.0 Write gateway",
+  "expect": "refused, not sent"
+ },
+ {
+  "name": "gateway: Full manager mode not checked (0.22.0)",
+  "file": "custom_components/functions_board/frontend/lib/writer.js",
+  "find": "    if (!this.can(what.level)) {",
+  "replace": "    if (false) {",
+  "suite": "writer",
+  "expect": "a rename, a config, a reload or a helper is refused"
+ },
+ {
+  "name": "gateway: a rename counted as organising (0.22.0)",
+  "file": "custom_components/functions_board/frontend/lib/writer.js",
+  "find": "every((k) => k === own || k === 'labels' || k === 'categories')",
+  "replace": "every((k) => k === own || k === 'labels' || k === 'categories' || k === 'name')",
+  "suite": "writer",
+  "expect": "a rename, a config, a reload or a helper is refused"
+ },
+ {
+  "name": "gateway: the hook before a write skipped (0.22.0)",
+  "file": "custom_components/functions_board/frontend/lib/writer.js",
+  "find": "    if (this.before) await this.before(what);\n",
+  "replace": "",
+  "suite": "writer",
+  "expect": "the hook before a write runs first"
+ },
+ {
+  "name": "gateway: a refused form left open (0.22.0)",
+  "file": "custom_components/functions_board/frontend/lib/writer.js",
+  "find": "    } finally { if (!done) await this.flowClose(f); }",
+  "replace": "    } finally { }",
+  "suite": "writer",
+  "expect": "flowWrite: a refused answer"
+ },
+ {
+  "name": "gateway: a config saved past the gateway (0.22.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      return this._w.saveConfig(dom, id, cfg);",
+  "replace": "      return this._ha.api('POST', `config/${dom}/config/${encodeURIComponent(id)}`, cfg);",
+  "suite": "static",
+  "expect": "the link is called only by"
+ },
+ {
+  "name": "gateway: a write in a part's own file (0.22.0)",
+  "file": "custom_components/functions_board/frontend/ui/builders.js",
+  "find": "await this._w.deleteConfig('script', oid)",
+  "replace": "await this._api('DELETE', `config/script/config/${encodeURIComponent(oid)}`)",
+  "suite": "static",
+  "expect": "no change to Home Assistant is written past the write gateway"
+ },
+ {
+  "name": "Python: a service called by the integration (0.22.0)",
+  "file": "custom_components/functions_board/missing.py",
+  "find": "            ir.async_create_issue(",
+  "replace": "            hass.services.async_call('light', 'turn_on')\n            ir.async_create_issue(",
+  "suite": "static",
+  "expect": "Python: no service called"
+ },
+ {
+  "name": "Python: a Repair raised outside the missing-references module (0.22.0)",
+  "file": "custom_components/functions_board/__init__.py",
+  "find": "            ir.async_delete_issue(hass, DOMAIN, issue_id)",
+  "replace": "            ir.async_create_issue(hass, DOMAIN, issue_id)",
+  "suite": "static",
+  "expect": "Python: Repairs are raised and cleared only"
  }
 ]

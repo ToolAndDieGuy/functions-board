@@ -790,7 +790,9 @@ test('0.9.1 a simulated state stays marked when Home Assistant\'s word of it com
   const DOOR = 'cover.garage_door';
   // the answer to setting the state comes first, the state event 300 ms later (on a busy Home Assistant)
   fake.stateLag = 300;
-  await el(page, (b, k) => b._execTest({ kind: 'state', target: k, state: 'open' }), DOOR);
+  // (0.22.0: a test step changes Home Assistant, so the write gateway takes it only in Full manager mode, as the
+  // board's own button does)
+  await el(page, (b, k) => { b._fbMode = 'full'; return b._execTest({ kind: 'state', target: k, state: 'open' }); }, DOOR);
   const mark = () => el(page, (b, k) => { const n = b._els.get(k); return !!n && n.classList.contains('sim'); }, DOOR);
   const shown = await until(async () => (await mark()) || null, 3000);
   await sleep(800);
@@ -4107,5 +4109,39 @@ test('0.21.0 Drawers: named header buttons, Debug\'s filters are tabs', async ({
   const after = await el(page, (b) => ({ flt: b._dbgFlt, focus: b.shadowRoot.activeElement && b.shadowRoot.activeElement.dataset.v }));
   check('0.21.0 Drawers: the arrow key picks the next filter and keeps the focus on it', after.flt === after.focus && after.flt !== 'all', after);
   check('0.21.0 Drawers: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+// 0.22.0 the write gateway: every change to Home Assistant goes through this._w. The board's own calls only ask (a
+// change handed to them is refused before it's sent), Organize only mode lets through labels and pausing only, and
+// what the board's buttons do still works through it
+test('0.22.0 Write gateway: changes only through it, the mode checked there', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  fake.calls.length = 0;
+  const past = await el(page, async (b) => {
+    const out = [];
+    for (const go of [() => b._ws({ type: 'config/label_registry/create', name: 'Sneaky' }), () => b._api('POST', 'config/automation/config/x1', { alias: 'x' }), () => b._api('DELETE', 'config/config_entries/entry/e1')]) {
+      try { await go(); out.push('sent'); } catch (e) { out.push(e.code); }
+    }
+    return out;
+  });
+  check('0.22.0 a change handed to the board\'s own calls is refused, not sent', past.join() === 'not_through_gateway,not_through_gateway,not_through_gateway' && !fake.calls.some((c) => /label_registry\/create/.test(c.type || '') || (c.kind === 'api' && c.method !== 'GET')), { past, calls: fake.calls.map((c) => c.type || c.path) });
+  const read = await el(page, async (b) => Array.isArray(await b._ws({ type: 'config/label_registry/list' })));
+  check('0.22.0 ... a question still goes', read);
+  const org = await el(page, async (b) => {
+    b._fbMode = 'organise';
+    const out = {};
+    try { await b._w.saveConfig('automation', 'x1', { alias: 'x' }); out.save = 'sent'; } catch (e) { out.save = e.code; }
+    try { await b._w.registry('entity', 'update', { entity_id: 'cover.garage_door', name: 'Renamed' }); out.rename = 'sent'; } catch (e) { out.rename = e.code; }
+    try { await b._w.service('automation', 'turn_off', {}, { entity_id: 'automation.garage_left_open' }); out.pause = 'sent'; } catch (e) { out.pause = e.code; }
+    out.log = b._w.log.slice(-3).map((x) => x.kind + ':' + x.ok);
+    out.imported = b._w.log.length > 3 && b._w.log.slice(0, -3).every((x) => x.ok && x.level === 'organise');
+    return out;
+  });
+  check('0.22.0 Organize only: a config or a rename is refused, pausing goes', org.save === 'not_allowed' && org.rename === 'not_allowed' && org.pause === 'sent', org);
+  check('0.22.0 ... and the gateway\'s log says what it did and refused', org.log.join() === 'automation.save:false,entity.update:false,automation.turn_off:true', org.log);
+check('0.22.0 ... the import before it went through the gateway too, as Organize only changes (labels and categories)', org.imported, org);
+  check('0.22.0 ... nothing refused reached Home Assistant', !fake.calls.some((c) => (c.kind === 'api' && c.method === 'POST') || (c.type === 'config/entity_registry/update')), fake.calls.map((c) => c.type || c.path));
   await ctx.close();
 });

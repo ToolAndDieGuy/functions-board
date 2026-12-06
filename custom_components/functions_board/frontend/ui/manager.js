@@ -1,4 +1,4 @@
-import { P, T, TGT_RE, analyze, btn, cssColor, dialog, dialogFoot, esc, tabs } from '../lib/index.js';
+import { P, T, TGT_RE, analyze, btn, cssColor, dialog, dialogFoot, errText, esc, tabs } from '../lib/index.js';
 
 export const managerPart = {
     /* ======================================================================================================
@@ -142,7 +142,7 @@ export const managerPart = {
         this._renderList();
         this._renderManager();
         this._toast(T('created', { name }), [{ text: T('undo'), fn: () => this._undo() }, { text: T('go_there'), fn: () => { this._closeModal(); this._open(r.label); } }]);
-      } catch (e) { this._toast(T('could_not_create', { message: e.message || e.code })); }
+      } catch (e) { this._toast(T('could_not_create', { message: errText(e) })); }
     },
     _candHTML(c, i) {
       const g = this._mgr, open = g.expanded.has(i), done = c.fn && !c.missing.length, lock = !!c.fn || g.busy;
@@ -183,7 +183,7 @@ export const managerPart = {
         const nr = await this._nodered();
         g.roles = roles; g.catList = cats; g.ids = ids; g.nr = (nr && nr.groups) || [];
         this._mgrRecluster();
-      } catch (e) { g.error = (e && (e.message || e.code)) || String(e); g.cands = null; }
+      } catch (e) { g.error = errText(e); g.cands = null; }
       g.scanning = false;
       if (this._mgr === g && !this._$.modal.hidden && this._$.modal.querySelector('.mgr')) this._renderManager();
     },
@@ -463,7 +463,7 @@ export const managerPart = {
         } else {
           res = await this._labelMany(ids, label, true);
         }
-      } catch (e) { g.busy = false; this._toast(T('could_not_add', { message: e.message || e.code })); return; }
+      } catch (e) { g.busy = false; this._toast(T('could_not_add', { message: errText(e) })); return; }
       g.busy = false;
       this._pick = new Set();
       this._closeModal();

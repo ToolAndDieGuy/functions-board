@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+**Under the hood**
+- **Every change the board makes to your Home Assistant now goes through one place,** which checks the board's mode (Organize only or Full manager) before anything is sent. Nothing about what the board may change is different; it's held in one place now, by tests that fail if a change is made any other way. This is the ground for snapshots, which come next.
+- Helpers' settings forms (Template Studio, Replace) are opened, filled and closed one way everywhere: a form Home Assistant refuses is always closed again, and its words are what you see.
+
 ## 0.21.0 (2026-12-06)
 
 The board now looks and works like one piece, and like part of Home Assistant: every dialog, drawer and list follows one design, written down in `docs/design.md`. Nothing about what the board does to your home has changed.

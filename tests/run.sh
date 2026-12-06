@@ -41,7 +41,7 @@ run() {
 nodetest() { run "$1" node --test --test-reporter=junit --test-reporter-destination="$R/$1.xml" --test-reporter=spec --test-reporter-destination=stdout "tests/$1.test.js"; }
 
 want selftest && run selftest node tests/selftest/run.js "$R"
-for s in static wiring import problems sandbox builder tpl replace kit ver_diff snapshot_yaml clock link store; do want "$s" && nodetest "$s"; done
+for s in static wiring import problems sandbox builder tpl replace kit ver_diff snapshot_yaml clock link store writer; do want "$s" && nodetest "$s"; done
 # The suites on Home Assistant's own core (backend, diff, tplha) need its pytest-homeassistant, in venv314 with the
 # Home Assistant the browser suites use (0.20.1: Home Assistant publishes it from 2026.12; before that it doesn't
 # exist, so on the oldest supported version, FB_HA=min, they're skipped and say so)

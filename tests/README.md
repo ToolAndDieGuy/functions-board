@@ -37,6 +37,7 @@ tests of its logic in Node (layer 2) and mutants that break each rule (`tests/mu
 | The clock | `class Clock`, `this._clock` | no timer of the board's own outside it; all stopped when the board leaves the page | `clock.test.js`; `board/leak.test.js` |
 | The link | `class Link`, `this._ha` | every call to Home Assistant through it; the newest answer wins; time limits; no error dropped without a reason (`optional: '…'`, `quiet(…, '…')`); told when the connection comes back | `link.test.js`; a regress case for the Diagnostics file; in the board layer, a failure the board reports fails the test unless the test expects it |
 | The store | `class Store`, `this._store` | an older answer never replaces a newer one; nothing deleted on registries older than the board data | `store.test.js`; regress cases (configs, the restore plan, 0.9.2) |
+| The write gateway (0.22.0) | `class Writer`, `this._w` | every change to Home Assistant through it (`_ws` and `_api` refuse one; the board has no `_svc`); Full manager checked there; the hook before a write; one driver for setup flows; create-and-find | `writer.test.js`; the rules; regress cases (0.22.0) |
 | Actions | `_actionTables()` | every action named by a button has a handler, every handler is named, none in two tables; one place makes undo steps | the rules; the snapshots |
 | Drawing | `morph()`, `this._put` | the working views drawn in place | `board/draw.test.js`; the focus regress cases |
 | Parts | `PARTS`, `part:` blocks | every method in a part; no part uses another's state | the rules |

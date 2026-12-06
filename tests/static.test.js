@@ -230,15 +230,16 @@ const unlisted = [...new Set(types)].filter((t) => !WS_OK.has(t));
 check('A4 every message the board sends Home Assistant is on the list', unlisted.length === 0, unlisted);
 // (0.10.0: the board calls services through its link, this._svc(); Home Assistant's callService is reached in one
 // place, the link's wiring, which passes on what it's given)
-const svcCalls = code.match(/this\._svc\(\s*[^,]+/g) || [];
+const svcCalls = code.match(/this\._w\.service\(\s*[^,]+/g) || [];
 const hassSvc = code.match(/callService\([^)]*\)/g) || [];
 // (0.17.0: and reloading templates, when the person asks Template Studio to find a helper they pasted as YAML)
-check('A4 services: pausing automations, a logbook note, reloading templates, and the person\'s own test steps only', svcCalls.length > 0 && svcCalls.every((c) => /_svc\(\s*('automation'|'logbook'|'template'|svc\.slice\(0)/.test(c)) && hassSvc.length === 1 && /service: \(domain, service, data, target\) => this\._hass\.callService\(domain, service, data, target\)/.test(code), { svcCalls, hassSvc });
-const testCall = code.match(/const call = \(svc, data, target\) => \{[^\n]*_svc\(svc\.slice\(0, i\)/g) || [];
+check('A4 services: pausing automations, a logbook note, reloading templates, and the person\'s own test steps only', svcCalls.length > 0 && svcCalls.every((c) => /_w\.service\(\s*('automation'|'logbook'|'template'|svc\.slice\(0)/.test(c)) && hassSvc.length === 1 && /service: \(domain, service, data, target\) => this\._hass\.callService\(domain, service, data, target\)/.test(code), { svcCalls, hassSvc });
+const testCall = code.match(/const call = \(svc, data, target\) => \{[^\n]*_w\.service\(svc\.slice\(0, i\)/g) || [];
 const toolsCode = readFront('ui/tools.js').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/[^\n]*/g, '$1');
 check('A4 ... a test step\'s service is called in one place: running the person\'s test', testCall.length === 1 && toolsCode.indexOf(testCall[0]) > toolsCode.indexOf('async _execTest(t) {') && toolsCode.indexOf(testCall[0]) - toolsCode.indexOf('async _execTest(t) {') < 200, null);
-const fires = code.match(/type: 'fire_event'[^\n]{0,0}/g) || [];
-check('A4 events are fired only by the person\'s test steps', fires.length === 1 && /case 'event': return this\._ws\(\{ type: 'fire_event'/.test(code), fires.length);
+// (0.22.0: through the write gateway, whose fireEvent is the only place the message is written)
+const fires = code.match(/this\._w\.fireEvent\(/g) || [];
+check('A4 events are fired only by the person\'s test steps', fires.length === 1 && /case 'event': return this\._w\.fireEvent\(/.test(code) && (readFront('lib/writer.js').match(/type: 'fire_event'/g) || []).length === 1, fires.length);
 const sup = [...code.matchAll(/type: 'supervisor\/api'[^\n]{0,120}/g)].map((m) => m[0]);
 check('A4 the Supervisor is only asked (method get), never told', sup.length > 0 && sup.every((x) => /method: 'get'/.test(x)), sup);
 const pubs = code.match(/[^\n]{0,40}'mqtt\.publish'[^\n]{0,20}/g) || [];
@@ -285,6 +286,45 @@ check('A4 MQTT: the board listens; a message is published only by the person\'s 
   check('every quiet task gives its reason, in words', quiet.length === 0, quiet);
   check('the board reaches Home Assistant\'s calls only through the link (its wiring in _init)', direct.length >= 4 && outside.length === 0 && /this\._ha = new Link\(\{\s*ws: \(m\) => this\._hass\.callWS\(m\),/.test(coreSrc), { outside, direct });
   check('no empty catch block in the board: one that ignores an error says why in a comment', empty.length === 0, empty);
+}
+
+// 0.22.0: every change to Home Assistant goes through the write gateway (class Writer, this._w): the board's own
+// calls only ask (_ws and _api refuse a write at run time, and the board has no _svc), and the link's calls are made
+// in two places, the board's _ws and _api
+{
+  const writes = [], linkCalls = [], regs = [];
+  const WRITE_SRC = /_api\(\s*'(POST|DELETE|PUT|PATCH)'|type:\s*['`][a-z_]+\/[a-z_/]*(create|update|delete|remove)['`]|\+\s*'\/(create|update|delete)'|type:\s*'fire_event'|\bthis\._svc\(|callService/g;
+  for (const f of boardFiles) {
+    const t = f.text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/[^\n]*/g, '$1');
+    const at = (i) => f.rel + ':' + t.slice(0, i).split('\n').length;
+    for (const m of t.matchAll(WRITE_SRC)) if (!/functions_board\/|set_user_data/.test(t.slice(m.index, m.index + 60)) && !/callService\(domain, service, data, target\)/.test(t.slice(m.index, m.index + 50))) writes.push(at(m.index) + ' ' + m[0]);
+    for (const m of t.matchAll(/this\._ha\.(ask|api|service)\(/g)) linkCalls.push(at(m.index));
+    for (const m of t.matchAll(/this\._w\.registry\(\s*'([a-z]+)',\s*'([a-z]+)'/g)) regs.push(`config/${m[1]}_registry/${m[2]}`);
+  }
+  check('no change to Home Assistant is written past the write gateway', writes.length === 0, writes);
+  check('... the link is called only by the board\'s _ws and _api (both refuse a write) and by the gateway', linkCalls.length === 2
+    && /_ws\(msg, o\) \{ this\._readOnly\(\{ ws: msg \}\); return this\._ha\.ask\(msg, o\); \}/.test(coreSrc)
+    && /_api\(method, path, body, o\) \{ this\._readOnly\(\{ api: \[method, path, body\] \}\); return this\._ha\.api\(/.test(coreSrc)
+    && /this\._w = new Writer\(this\._ha, \{ clock: this\._clock, can: \(level\) => level === 'organise' \|\| this\._full\(\)/.test(coreSrc), linkCalls);
+  const unlistedRegs = [...new Set(regs)].filter((t) => !WS_OK.has(t));
+  check('... and every registry change it is asked for is on the list of messages', regs.length > 10 && unlistedRegs.length === 0, unlistedRegs);
+}
+
+// 0.22.0: the integration's Python changes Home Assistant in its own ways only: Repairs raised and cleared by the
+// missing-references module (and the 0.16.0 ones cleared once at start), and storage under its own name. It calls no
+// service, sets no state and changes no registry entry or config entry.
+{
+  const PY = path.join(ROOT, 'custom_components', 'functions_board');
+  const py = fs.readdirSync(PY).filter((f) => f.endsWith('.py')).map((f) => ({ f, t: fs.readFileSync(path.join(PY, f), 'utf8').replace(/#[^\n]*/g, '') }));
+  const repairs = [], acts = [], stores = [];
+  for (const { f, t } of py) {
+    for (const m of t.matchAll(/\bir\.async_(create|delete)_issue\(/g)) repairs.push(f + ' ' + m[1]);
+    for (const m of t.matchAll(/services\.async_call\(|states\.async_(set|remove)\(|\.async_update_entity\(|\.async_remove\(\s*\w|\.async_update_device\(|\.async_update_entry\(|async_create_label|async_delete\(|async_fire\(/g)) acts.push(f + ' ' + m[0]);
+    for (const m of t.matchAll(/\b(?:Board)?Store\(\s*(?:hass|self\.hass),\s*\w+,\s*([^)\n]+)/g)) stores.push(f + ' ' + m[1].trim());
+  }
+  check('Python: Repairs are raised and cleared only for missing references (and 0.16.0\'s cleared once at start)', repairs.length > 0 && repairs.every((r) => /^missing\.py (create|delete)$|^__init__\.py delete$/.test(r)), repairs);
+  check('Python: no service called, state set, or registry or config entry changed', acts.length === 0, acts);
+  check('Python: storage only under the integration\'s own name', stores.length >= 5 && stores.every((x) => /STORAGE_KEY/.test(x)) && py.filter(({ t }) => /^STORAGE_KEY = f"\{DOMAIN\}\./m.test(t)).length >= 3, stores);
 }
 
 // 0.10.0: what every button does is in one table per view (_actionTables): every action a button, a menu item or the
