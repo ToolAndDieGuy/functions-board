@@ -25,6 +25,7 @@ Everything the board does, feature by feature. The [README](../README.md) has th
 - [Testing](#testing)
 - [Top to bottom](#top-to-bottom)
 - [Versions](#versions)
+- [Snapshots of your home](#snapshots-of-your-home)
 - [Notifications](#notifications)
 - [Template Studio and recipes](#template-studio-and-recipes)
 - [Sharing a function](#sharing-a-function)
@@ -150,6 +151,29 @@ The **Layout** menu (in the toolbar) sets which way a function flows: **left to 
 - **Try in sandbox** runs the saved version in the sandbox, without making it active.
 - **Compare** a version with what's there now, or with another version, in plain words: "Waits 15 min instead of 10 min", "Run mode changed from single to restart", a trigger, condition or action added, removed or turned off, a helper's setting changed. Making a version active shows the same list in its dialog.
 - **Make active** (Full manager) makes the function what that version is; the version itself, and every other, stays as it was saved. A dialog lists every change first. If what's there now is already a saved version, it says so and nothing needs saving; if it isn't (unsaved changes), saving it first as a new version is ticked, so nothing is lost unless you untick it; you choose whether automations added since are turned off or deleted (one that's also in another function, or used outside this one, only leaves the function); and if a device its steps used has been replaced, you pick the new one with Home Assistant's device picker.
+
+## Snapshots of your home
+
+Before the board changes anything in your home, it keeps a **snapshot** of everything it can change: the automations,
+scripts, scenes and helpers made in Home Assistant's UI, the settings of helpers set up through a form (template,
+group, threshold …), labels and categories, the names, icons, areas, labels and categories of what they cover, and the
+board's own functions, layouts and saved checks. One is taken a few seconds after the board opens (kept only when
+something changed since the newest), and one always before the first change the board makes in a session; if it can't
+be taken, the change isn't made.
+
+**Snapshots** (in the list's tools) lists them, newest first: when each was taken and why, and how many pieces it
+holds. **Take a snapshot** keeps one under a name ("Before rewiring the garage"); named ones are kept until you have
+25, automatic ones the last 10.
+
+**Put back…** (Full manager) compares a snapshot with how things are now and says, in words, what changed since,
+what's gone since, and what was added since. What changed or is gone is ticked; what was added since isn't (tick it to
+delete it). Only what's ticked is changed, through Home Assistant's own APIs, and a snapshot of how things are now is
+taken first, so a restore can be put back too. A helper set up through a form that's gone since can only be made again
+in Home Assistant (Settings → Helpers): it's listed under **Make again in Home Assistant**. A label made again gets a
+new ID, and everything that wore the old one, functions included, wears the new one.
+
+Automations, scripts and helpers set up in YAML files aren't in snapshots: they live in their files (and Home
+Assistant's backups). Devices, dashboards and Node-RED flows aren't either.
 
 ## Notifications
 

@@ -107,6 +107,7 @@ test('the dialogs on the shared pattern pass the dialog checker, wide and on a p
     'Motion light recipe': ['_arNew', 'auto_motion_light'],
     'About': ['_aboutModal'],
     'Diagnostics': ['_diagModal', null],
+    'Snapshots': ['_snapOpen'],
   };
   for (const w of [1400, 412]) {
     await page.setViewportSize({ width: w, height: w > 500 ? 860 : 844 });

@@ -4172,7 +4172,8 @@ test('0.22.0 Snapshots: on opening, before the first write, and no write without
   check('0.22.0 the import\'s first write waited for a snapshot, named by it', !!first && first.meta.reason === 'write' && first.meta.cause === 'label.create', (fake.snaps || []).map((x) => x.meta));
   check('0.22.0 ... with the automations\' and scripts\' configs (the test home\'s helpers are YAML: none made in the UI)', !!first && Object.keys(first.items).some((k) => k.startsWith('automation:automation.garage')) && Object.keys(first.items).some((k) => k.startsWith('script:')) && first.items['automation:automation.garage_left_open'].cfg.alias, first && Object.keys(first.items));
   const opened = await until(async () => ((fake.snapAsked || []).includes('open')) || null, 12000);
-  check('0.22.0 a snapshot is asked for a few seconds after the board opens (not kept when nothing changed)', !!opened && !fake.snaps.some((x) => x.meta.reason === 'open'), { asked: fake.snapAsked, kept: fake.snaps.map((x) => x.meta.reason) });
+  // (kept here: the import labelled things after the snapshot before its first write)
+  check('0.22.0 a snapshot is asked for a few seconds after the board opens', !!opened, { asked: fake.snapAsked, kept: fake.snaps.map((x) => x.meta.reason) });
   fake.calls.length = 0;
   await el(page, async (b) => {
     b._fbMode = 'full';
@@ -4190,5 +4191,36 @@ test('0.22.0 Snapshots: on opening, before the first write, and no write without
   });
   check('0.22.0 a write whose snapshot can\'t be taken isn\'t sent, and says why', /^no_snapshot: a snapshot could not be taken before changing anything: Snapshots are full/.test(r) && !fake.calls.some((c) => c.kind === 'svc'), { r, calls: fake.calls.map((c) => c.type || c.service) });
   fake.snapFail = false;
+  await ctx.close();
+});
+
+// 0.22.0 putting a snapshot back: the Snapshots dialog lists them; Put back… compares one with how things are now,
+// in words, ticks what changed since and leaves what was added since unticked; Put back takes a snapshot of now first,
+// then changes only what's ticked, through the write gateway
+test('0.22.0 Snapshots: put one back, only what\'s ticked', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  await el(page, async (b) => { b._fbMode = 'full'; await b._snaps.take('named', { name: 'Before' }); });
+  const id = fake.snaps[fake.snaps.length - 1].meta.id;
+  const AID = Object.keys(fake.autos).find((k) => /left open/i.test(fake.autos[k].alias || ''));
+  const was = fake.autos[AID].alias;
+  // since: one automation renamed, one added
+  await el(page, async (b, aid) => {
+    const cfg = Object.assign({}, await b._api('GET', `config/automation/config/${aid}`), { alias: 'Renamed since' });
+    await b._w.saveConfig('automation', aid, cfg);
+    await b._w.saveConfig('automation', 'added_since_1', { id: 'added_since_1', alias: 'Added since', triggers: [], actions: [] });
+  }, AID);
+  await el(page, (b) => b._snapOpen());
+  await fbq(page, `.snapdlg [data-act="snap-plan"][data-id="${id}"]`).click();
+  await fbq(page, '.snapdlg .snaptick').first().waitFor({ timeout: 10000 });
+  const rows = await el(page, (b) => [...b._$.modal.querySelectorAll('.snapdlg .fbrow')].map((r) => ({ t: r.querySelector('.fbrt').textContent, s: r.querySelector('.fbrs').textContent, on: !!(r.querySelector('.snaptick') || {}).checked })));
+  const renamed = rows.find((r) => /Renamed since|left open/i.test(r.t)), added = rows.find((r) => /Added since/.test(r.t));
+  check('0.22.0 the plan says, in words, what changed since (ticked) and what was added since (not ticked)', renamed && renamed.on && /changed since/.test(renamed.s) && added && !added.on && /delete it/.test(added.s), rows);
+  const before = (fake.snaps || []).length;
+  await fbq(page, '.snapdlg [data-act="snap-go"]').click();
+  await until(async () => (fake.autos[AID].alias === was) || null, 10000);
+  check('0.22.0 Put back: the automation is as it was, and what was added since is still there', fake.autos[AID].alias === was && !!fake.autos.added_since_1, { alias: fake.autos[AID].alias, added: !!fake.autos.added_since_1 });
+  check('0.22.0 ... a snapshot of how things were was taken first', fake.snaps.length === before + 1 && fake.snaps[fake.snaps.length - 1].meta.cause === 'restore', fake.snaps.map((x) => x.meta));
+  check('0.22.0 Put back: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });

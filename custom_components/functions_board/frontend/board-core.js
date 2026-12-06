@@ -57,7 +57,7 @@ export class FunctionsBoard extends HTMLElement {
       // developer tools (Phase 9): simulated states, trigger watches, check results, monitors, the debugger
       this._sim = new Map(); this._simAt = new Map(); this._tw = new Map(); this._cond = new Map(); this._liveE = new Map();
       this._monSubs = new Map(); this._monData = new Map(); this._monCount = new Map();
-      this._testLog = []; this._testOk = false; this._bld = null; this._tx = null; this._tsw = null; this._rep = null; this._dbg = null; this._dbgSeq = 0; this._lit = null; this._navGen = 0;
+      this._testLog = []; this._testOk = false; this._bld = null; this._tx = null; this._tsw = null; this._rep = null; this._snr = null; this._dbg = null; this._dbgSeq = 0; this._lit = null; this._navGen = 0;
     }
     // the user picked another language (4.9): stop what runs, save what is pending, and build the page again
     // as on a fresh visit. What Home Assistant set and Undo's steps stay; everything else starts over.
@@ -2604,6 +2604,14 @@ export class FunctionsBoard extends HTMLElement {
           'sbx-firebox': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
         },
         // replace entity / device (0.20.0)
+        // snapshots (0.22.0)
+        snaps: {
+          'snap-open': () => { this._snapOpen(); },
+          'snap-take': () => { this._snapTake(); },
+          'snap-plan': (el) => { this._snapPlan(el.dataset.id); },
+          'snap-back': () => { if (this._snr) { this._snr.view = 'list'; this._snr.err = ''; this._snapDraw(); } },
+          'snap-go': () => { this._snapGo(); },
+        },
         replace: {
           'rep-open': () => { this._repOpen({}); },
           'rep-box': () => { if (this._sel) this._repOpen({ from: this._sel }); },
@@ -2640,7 +2648,7 @@ export class FunctionsBoard extends HTMLElement {
     // a field changed: each part looks at it in turn, and the first that knows it handles it
     _onChange(e) {
       const t = e.target;
-      if (this._diagChange(t) || this._verChange(t) || this._twChange(t) || this._repChange(t) || this._bldChange(t) || this._sbxChange(t) || this._nrChange(t) || this._testChange(t) || this._arwChange(t) || this._togChange(t) || this._fnChange(t) || this._mgrChange(t)) return;
+      if (this._snapsChange(t) || this._diagChange(t) || this._verChange(t) || this._twChange(t) || this._repChange(t) || this._bldChange(t) || this._sbxChange(t) || this._nrChange(t) || this._testChange(t) || this._arwChange(t) || this._togChange(t) || this._fnChange(t) || this._mgrChange(t)) return;
     }
     // typed into: the same, for what each part reads as it's typed
     _onInput(e) {
@@ -3421,7 +3429,7 @@ export class FunctionsBoard extends HTMLElement {
       }
       return { ids, made };
     }
-    _closeModal() { this._twClosed(); this._txClosed(); this._repClosed(); this._$.modal.hidden = true; this._$.modal.innerHTML = ''; this._editing = null; this._arwDone(); this._tst = null; }
+    _closeModal() { this._twClosed(); this._txClosed(); this._repClosed(); this._snapClosed(); this._$.modal.hidden = true; this._$.modal.innerHTML = ''; this._editing = null; this._arwDone(); this._tst = null; }
     // what the board changes in Home Assistant, in this install's mode (also in strings.json and the README)
     _promise() {
       const full = this._full();

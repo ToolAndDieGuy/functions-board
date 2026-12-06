@@ -50,15 +50,12 @@ export class HomeSnapshots {
     for (const e of ents) {
       const dom = String(e.entity_id || '').split('.')[0];
       if (!this.loaded(e.entity_id)) continue;
-      if (dom === 'automation' && e.platform === 'automation') {
+      // (0.22.0: only what Home Assistant's own editors keep, automations.yaml and scripts.yaml, so everything in a
+      // snapshot can be put back; one set up in YAML elsewhere has no stored config and lives in its files)
+      if ((dom === 'automation' || dom === 'script') && e.platform === dom && e.unique_id) {
         jobs.push(async () => {
-          const r = await this.link.ask({ type: 'automation/config', entity_id: e.entity_id }, { optional: 'an automation without an id has no stored config', fallback: null });
-          if (r && r.config) items['automation:' + e.entity_id] = { dom, entity_id: e.entity_id, id: r.config.id != null ? String(r.config.id) : null, cfg: r.config };
-        });
-      } else if (dom === 'script' && e.platform === 'script') {
-        jobs.push(async () => {
-          const r = await this.link.ask({ type: 'script/config', entity_id: e.entity_id }, { optional: 'a script without an id has no stored config', fallback: null });
-          if (r && r.config) items['script:' + e.entity_id] = { dom, entity_id: e.entity_id, id: e.unique_id || e.entity_id.slice(7), cfg: r.config };
+          const cfg = await this.link.api('GET', `config/${dom}/config/${encodeURIComponent(e.unique_id)}`, undefined, { optional: 'one set up in YAML has no stored config to read', fallback: null });
+          if (cfg) items[dom + ':' + e.entity_id] = { dom, entity_id: e.entity_id, id: String(e.unique_id), cfg };
         });
       } else if (dom === 'scene' && e.platform === 'homeassistant' && e.unique_id) {
         jobs.push(async () => {
@@ -80,6 +77,14 @@ export class HomeSnapshots {
     for (let i = 0; i < jobs.length; i += SNAP_AT_ONCE) await Promise.all(jobs.slice(i, i + SNAP_AT_ONCE).map((j) => j()));
     // in a fixed order, whatever order the answers came in
     return Object.fromEntries(Object.keys(items).sort().map((k) => [k, items[k]]));
+  }
+
+  // ---- what's there now, read the same way, for a restore to compare with (nothing is kept)
+  async current() {
+    const items = await this.gather();
+    const ids = Object.keys(items).filter((k) => !k.startsWith('helper:')).map((k) => k.slice(k.indexOf(':') + 1));
+    const own = await this.link.ask({ type: 'functions_board/snapshot_current', entity_ids: ids });
+    return Object.assign({}, items, (own && own.items) || {});
   }
 
   // ---- taking one: reason 'open' | 'write' | 'named'; o: { name, desc, cause }

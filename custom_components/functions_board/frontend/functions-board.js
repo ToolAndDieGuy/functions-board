@@ -29,6 +29,7 @@ import { versionsPart } from './ui/versions.js';
 import { noderedPart } from './ui/nodered.js';
 import { diagnosticsPart } from './ui/diagnostics.js';
 import { replacePart } from './ui/replace.js';
+import { snapsPart } from './ui/snaps.js';
 
 const loaded = customElements.get('functions-board');
 if (loaded && !loaded.__fbLoader) {
@@ -53,6 +54,7 @@ if (loaded && !loaded.__fbLoader) {
     ['nodered', noderedPart],
     ['diagnostics', diagnosticsPart],
     ['replace', replacePart],
+    ['snaps', snapsPart],
   ]);
   FunctionsBoard.VERSION = VERSION;
   // (for the drawing test, tests/board/draw.test.js)

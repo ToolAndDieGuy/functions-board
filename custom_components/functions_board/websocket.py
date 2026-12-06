@@ -67,6 +67,7 @@ def async_register(hass: HomeAssistant) -> None:
         ws_snapshot_take,
         ws_snapshots,
         ws_snapshot_get,
+        ws_snapshot_current,
         ws_diagnostics,
         ws_template_parse,
         ws_template_env,
@@ -746,3 +747,19 @@ async def ws_snapshot_get(hass: HomeAssistant, connection: websocket_api.ActiveC
         connection.send_error(msg["id"], "not_found", "No such snapshot")
         return
     connection.send_result(msg["id"], got)
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "functions_board/snapshot_current",
+        vol.Optional("entity_ids", default=[]): vol.All(cv.ensure_list, [vol.All(str, vol.Length(max=300))], vol.Length(max=20000)),
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_snapshot_current(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """What the integration would add to a snapshot now (nothing is kept): a restore compares a snapshot with it.
+    entity_ids: the automations, scripts and scenes the board read."""
+    board = _board(hass)
+    checks = board.checks.by_label if board.checks else {}
+    connection.send_result(msg["id"], {"items": await _snaps(hass).own_items(board.data, checks, set(msg["entity_ids"]))})

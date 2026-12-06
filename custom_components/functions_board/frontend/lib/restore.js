@@ -1,0 +1,147 @@
+// The restore engine (0.22.0): one way to put things back as they were, for a snapshot of the whole home (and, as
+// they move onto it, a deleted item's Undo and a version made active). It compares what a snapshot holds (`target`)
+// with what's there now (`now`, read the same way), plans the steps in words a person can check, and carries out
+// the ones ticked, every change through the write gateway.
+//
+// Items are keyed as snapshots key them: automation:<entity id>, script:…, scene:…, helper:<domain>:<id>,
+// entry:<config entry id>, entity:<entity id>, device:<id>, area:<id>, label:<id>, category:<scope>:<id>,
+// board:data, board:checks. What changed since and what's gone is ticked to start with; what was added since is
+// not (deleting needs the person's say). A setup-flow helper that's gone can't be made again here: it's listed for
+// the person to make in Home Assistant.
+
+import { canon } from './constants.js';
+
+const KINDS = ['label', 'category', 'automation', 'script', 'scene', 'helper', 'entry', 'entity', 'device', 'area', 'board'];
+const CONFIGS = new Set(['automation', 'script', 'scene']);
+
+const same = (a, b) => canon(a) === canon(b);
+const kindOf = (key) => key.split(':', 1)[0];
+
+// an item's name for people
+export function restoreName(key, item) {
+  const it = item || {}, cfg = it.cfg || {};
+  return String(cfg.alias || cfg.name || it.name || it.title || it.entity_id || key.slice(key.indexOf(':') + 1));
+}
+
+// the registry fields a restore puts back
+const REG = { entity: ['name', 'icon', 'area_id', 'labels', 'categories'], device: ['labels', 'name_by_user', 'area_id'], area: ['labels'] };
+const pick = (it, fields) => Object.fromEntries(fields.map((f) => [f, it ? (f === 'labels' ? [...(it.labels || [])].sort() : f === 'categories' ? (it.categories || {}) : it[f] ?? null) : (f === 'labels' ? [] : f === 'categories' ? {} : null)]));
+
+// ---- the plan: [{ key, kind, change: 'changed' | 'gone' | 'added', how, name, tick, target, now }]
+//   how: 'save' (a config), 'make' (a helper made again), 'update', 'delete', 'options' (a setup-flow helper's
+//   settings), 'registry', 'board', 'manual' (with why)
+export function restorePlan(target, now) {
+  const steps = [];
+  const keys = [...new Set([...Object.keys(target), ...Object.keys(now)])].filter((k) => KINDS.includes(kindOf(k)));
+  for (const key of keys) {
+    const kind = kindOf(key), t = target[key], n = now[key];
+    const step = (change, how, extra = {}) => steps.push(Object.assign({ key, kind, change, how, name: restoreName(key, t || n), tick: change !== 'added' && how !== 'manual', target: t, now: n }, extra));
+    if (kind === 'entity' || kind === 'device' || kind === 'area') {
+      const f = REG[kind], a = pick(t, f), b = pick(n, f);
+      const tags = ['labels', 'categories'];
+      if (t && n) { if (!same(a, b)) step('changed', 'registry'); }
+      else if (t) step('gone', 'registry');  // its settings, once what it's made from is there again
+      else if (kind !== 'area' && !same(pick(n, tags), pick(null, tags))) step('added', 'registry');  // labelled or filed since
+      else if (kind === 'area' && (n.labels || []).length) step('added', 'registry');
+      continue;
+    }
+    if (t && n && same(t, n)) continue;
+    if (kind === 'board') { if (t) step(n ? 'changed' : 'gone', 'board'); continue; }
+    if (CONFIGS.has(kind)) {
+      if (t) step(n ? 'changed' : 'gone', 'save'); else step('added', 'delete');
+    } else if (kind === 'helper') {
+      if (t) step(n ? 'changed' : 'gone', n ? 'update' : 'make'); else step('added', 'delete');
+    } else if (kind === 'entry') {
+      if (t && n) { if (!same(t.options, n.options)) step('changed', 'options'); }
+      else if (t) step('gone', 'manual', { why: 'entry_gone' });
+      else step('added', 'delete');
+    } else if (kind === 'label' || kind === 'category') {
+      if (t) step(n ? 'changed' : 'gone', n ? 'update' : 'make'); else step('added', 'delete');
+    }
+  }
+  // in the order they're carried out: labels and categories first (what's made again gets a new id the rest use),
+  // then configs and helpers, settings, the registries, the board's data, and what was added since last
+  const rank = (s) => (s.change === 'added' && s.how === 'delete' ? 20 + (s.kind === 'label' || s.kind === 'category' ? 1 : 0) : KINDS.indexOf(s.kind));
+  return steps.sort((a, b) => rank(a) - rank(b) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+}
+
+// ---- carrying it out. w: the write gateway; ctx: { setBoard(data), setChecks(byLabel) } for the board's own data.
+// Returns { done: [key], failed: [{ key, name, error }], skipped: [key] (an entity's settings with nothing to put
+// them on) }; one step failing doesn't stop the others.
+export async function restoreApply(steps, w, ctx = {}) {
+  const done = [], failed = [], skipped = [], labels = {}, cats = {}, made = {};
+  const mapLabels = (list) => (list || []).map((l) => labels[l] || l);
+  const mapCats = (c) => Object.fromEntries(Object.entries(c || {}).map(([s, id]) => [s, cats[s + ':' + id] || id]));
+  const errOf = (e) => String((e && (e.message || e.code)) || e);
+  for (const s of steps.filter((x) => x.tick)) {
+    const t = s.target || {}, n = s.now || {}, id = s.key.slice(s.key.indexOf(':') + 1);
+    try {
+      if (s.how === 'manual') continue;
+      if (s.kind === 'label') {
+        const fields = { name: t.name, icon: t.icon || null, color: t.color || null, description: t.description || null };
+        if (s.how === 'make') labels[id] = (await w.registry('label', 'create', fields)).label_id;
+        else if (s.how === 'update') await w.registry('label', 'update', Object.assign({ label_id: id }, fields));
+        else await w.registry('label', 'delete', { label_id: id });
+      } else if (s.kind === 'category') {
+        const [scope, cid] = [id.slice(0, id.indexOf(':')), id.slice(id.indexOf(':') + 1)];
+        if (s.how === 'make') cats[id] = (await w.registry('category', 'create', { scope, name: t.name, icon: t.icon || null })).category_id;
+        else if (s.how === 'update') await w.registry('category', 'update', { scope, category_id: cid, name: t.name, icon: t.icon || null });
+        else await w.registry('category', 'delete', { scope, category_id: cid });
+      } else if (CONFIGS.has(s.kind)) {
+        const it = s.how === 'delete' ? n : t;
+        if (it.id == null) throw new Error('it has no id to be kept under');
+        if (s.how === 'delete') await w.deleteConfig(s.kind, it.id);
+        else await w.saveConfig(s.kind, it.id, it.cfg);
+      } else if (s.kind === 'helper') {
+        const [dom, hid] = [id.slice(0, id.indexOf(':')), id.slice(id.indexOf(':') + 1)];
+        if (s.how === 'update') await w.helper(dom, 'update', Object.assign({}, t.cfg, { [dom + '_id']: hid }));
+        else if (s.how === 'make') { const r = await w.helper(dom, 'create', Object.assign({}, t.cfg)); if (r && r.id != null) made[dom + ':' + hid] = String(r.id); }
+        else await w.helper(dom, 'delete', { [dom + '_id']: hid });
+      } else if (s.kind === 'entry') {
+        if (s.how === 'options') await w.flowWrite(id, Object.assign({}, t.options));
+        else await w.deleteEntry(id);
+      } else if (s.kind === 'entity') {
+        // the entity now: by its id, or (made again) by what it's made from, which may have a new entity id
+        let eid = s.now ? id : null;
+        // gone: its settings go back on only when this restore made it again (what it's made from was put back)
+        const owner = CONFIGS.has(t.platform) ? t.platform + ':' + id : 'helper:' + t.platform + ':' + t.unique_id;
+        if (s.change === 'gone' && !done.includes(owner)) { skipped.push(s.key); continue; }
+        if (!eid && t.platform) {
+          const uid = made[t.platform + ':' + t.unique_id] || t.unique_id;
+          const e = await w.find((x) => x.platform === t.platform && String(x.unique_id) === String(uid), 6000);
+          eid = e ? e.entity_id : null;
+        }
+        // (not there, and nothing here made it again: there's nothing to put its settings on)
+        if (!eid) { skipped.push(s.key); continue; }
+        // labelled or filed since (not in the snapshot): only its labels and categories go
+        const fields = s.target ? REG.entity : ['labels', 'categories'];
+        const want = pick(s.target ? t : null, fields), cur = pick(s.now, fields);
+        if (want.labels) want.labels = mapLabels(want.labels);
+        if (want.categories) {
+          // Home Assistant keeps the scopes an update doesn't name: one to take off is named with null
+          const c = mapCats(want.categories);
+          Object.keys(cur.categories || {}).forEach((sc) => { if (!(sc in c)) c[sc] = null; });
+          want.categories = c;
+        }
+        const msg = { entity_id: eid };
+        fields.forEach((f) => { if (!s.now || !same(want[f], cur[f])) msg[f] = want[f]; });
+        if (eid !== id && s.target) msg.new_entity_id = id;
+        if (Object.keys(msg).length > 1) await w.registry('entity', 'update', msg);
+      } else if (s.kind === 'device' || s.kind === 'area') {
+        const want = s.target ? pick(t, REG[s.kind]) : { labels: [] };
+        want.labels = mapLabels(want.labels);
+        await w.registry(s.kind, 'update', Object.assign({ [s.kind + '_id']: id }, want));
+      } else if (s.kind === 'board') {
+        if (id === 'data') {
+          const fns = (t.functions || []).map((l) => labels[l] || l);
+          const layouts = Object.fromEntries(Object.entries(t.layouts || {}).map(([l, v]) => [labels[l] || l, v]));
+          if (ctx.setBoard) await ctx.setBoard({ functions: fns, layouts });
+        } else if (ctx.setChecks) {
+          await ctx.setChecks(Object.fromEntries(Object.entries(t || {}).map(([l, v]) => [labels[l] || l, v])));
+        }
+      }
+      done.push(s.key);
+    } catch (e) { failed.push({ key: s.key, name: s.name, error: errOf(e) }); }
+  }
+  return { done, failed, skipped };
+}

@@ -368,8 +368,8 @@
  {
   "name": "rules: a quick node suite left out of CI",
   "file": ".github/workflows/validate.yml",
-  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap'",
-  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap'",
+  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore'",
+  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore'",
   "suite": "static",
   "expect": "every quick node suite runs in CI"
  },
@@ -637,8 +637,8 @@
  {
   "name": "parts: one part reads another's state",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "    _closeModal() { this._twClosed(); this._txClosed(); this._repClosed(); this._$.modal.hidden = true;",
-  "replace": "    _closeModal() { this._twClosed(); this._txClosed(); this._repClosed(); if (this._mgr) this._mgr.closed = true; this._$.modal.hidden = true;",
+  "find": "    _closeModal() { this._twClosed(); this._txClosed(); this._repClosed(); this._snapClosed(); this._$.modal.hidden = true;",
+  "replace": "    _closeModal() { this._twClosed(); this._txClosed(); this._repClosed(); this._snapClosed(); if (this._mgr) this._mgr.closed = true; this._$.modal.hidden = true;",
   "suite": "static",
   "expect": "a part's own state is used only by its own methods"
  },
@@ -3879,5 +3879,46 @@
   "replace": "@websocket_api.async_response\nasync def ws_snapshots(",
   "suite": "backend",
   "expect": "test_snapshots_need_an_admin"
+ },
+ {
+  "name": "restore: what was added since ticked to start with (0.22.0)",
+  "file": "custom_components/functions_board/frontend/lib/restore.js",
+  "find": "tick: change !== 'added' && how !== 'manual'",
+  "replace": "tick: how !== 'manual'",
+  "suite": "restore",
+  "expect": "a config added since is deleted only if ticked"
+ },
+ {
+  "name": "restore: a label made again keeps its old id on the entities (0.22.0)",
+  "file": "custom_components/functions_board/frontend/lib/restore.js",
+  "find": "        if (want.labels) want.labels = mapLabels(want.labels);\n",
+  "replace": "",
+  "suite": "restore",
+  "expect": "a label made again; its new id"
+ },
+ {
+  "name": "restore: a category taken off is left on (0.22.0)",
+  "file": "custom_components/functions_board/frontend/lib/restore.js",
+  "find": "          Object.keys(cur.categories || {}).forEach((sc) => { if (!(sc in c)) c[sc] = null; });\n",
+  "replace": "",
+  "suite": "restore",
+  "expect": "a category taken off is named with null"
+ },
+ {
+  "name": "restore: put back without a snapshot of now first (0.22.0)",
+  "file": "custom_components/functions_board/frontend/ui/snaps.js",
+  "find": "        await this._snaps.take('write', { cause: 'restore' });\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.22.0 Snapshots: put",
+  "expect": "a snapshot of how things were was taken first"
+ },
+ {
+  "name": "restore: everything put back, ticked or not (0.22.0)",
+  "file": "custom_components/functions_board/frontend/lib/restore.js",
+  "find": "  for (const s of steps.filter((x) => x.tick)) {",
+  "replace": "  for (const s of steps) {",
+  "suite": "restore",
+  "expect": "nothing that wasn't ticked is done"
  }
 ]
