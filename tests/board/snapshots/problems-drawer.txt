@@ -1,4 +1,4 @@
-style {90725 chars, #e43a506}
+style {90839 chars, #5ecd0f93}
 div.board.m-panel.pc
   aside.list
     div.lhead
@@ -401,7 +401,7 @@ Related, not in this function. Select it to add it."
       div.drawer aria-label="Problems: Garage" role="complementary"
         div.dhead
           span.dtitle tabindex="-1" | Problems: Garage
-          button data-act="close" title="Close"
+          button.fbb.fbb-icon aria-label="Close" data-act="close" title="Close" type="button"
             ha-icon icon="mdi:close"
         div.probs
           div.vnote | Home Assistant doesn't warn when something an automation uses is renamed or removed; the automation just stops doing its job. This lists what this function's automations and scripts point at that isn't there or can't work right now. Red stops something working; amber may be on purpose.

@@ -3707,5 +3707,14 @@
   "replace": "",
   "suite": "board-gallery",
   "expect": "dialog checker .1400 px.: Diagnostics"
+ },
+ {
+  "name": "debug: filters back to chips (0.21.0)",
+  "file": "custom_components/functions_board/frontend/ui/debug.js",
+  "find": "      if (fl) fl.innerHTML = tabs({ act: 'dbg-flt',",
+  "replace": "      if (fl) fl.innerHTML = '' + ({ act: 'dbg-flt',",
+  "suite": "board-regress",
+  "only": "0.21.0 Drawers",
+  "expect": "Debug.s filters are tabs"
  }
 ]

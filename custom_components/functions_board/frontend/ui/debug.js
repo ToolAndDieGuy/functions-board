@@ -1,4 +1,4 @@
-import { DBG_BACK, DBG_FILTERS, DBG_ICON, DBG_QUIET, OUTCOME, T, clock, clockShort, esc, runPath, srcKey, toList, trigVar, whyStopped } from '../lib/index.js';
+import { DBG_BACK, DBG_FILTERS, DBG_ICON, DBG_QUIET, OUTCOME, T, btn, clock, clockShort, esc, runPath, srcKey, tabs, toList, trigVar, whyStopped } from '../lib/index.js';
 
 export const debugPart = {
     /* ======================================================================================================
@@ -12,7 +12,7 @@ export const debugPart = {
       this._drawer = { mode: 'runs' };
       const d = this._$.drawer;
       d.hidden = false;
-      this._put(d, `<div class="dhead"><span class="dtitle">${T('runs_3', { fnName: esc(this._fnName(this._data.ui.current)) })}</span><button data-act="refresh" title="${T('refresh')}"><ha-icon icon="mdi:refresh"></ha-icon></button><button data-act="close" title="${T('close')}"><ha-icon icon="mdi:close"></ha-icon></button></div><div class="runs"><div class="muted pad">${T('loading')}</div></div>`);
+      this._put(d, `<div class="dhead"><span class="dtitle">${T('runs_3', { fnName: esc(this._fnName(this._data.ui.current)) })}</span>${btn({ kind: 'icon', act: 'refresh', icon: 'mdi:refresh', label: T('refresh') })}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div><div class="runs"><div class="muted pad">${T('loading')}</div></div>`);
       this._fitLitbar();
       await this._loadRuns();
       this._renderRuns();
@@ -74,7 +74,7 @@ export const debugPart = {
       this._drawer = { mode: 'debug' };
       const d = this._$.drawer;
       d.hidden = false;
-      this._put(d, `<div class="dhead"><span class="dtitle">${T('debug', { fnName: esc(this._fnName(label)) })}</span><span class="rec" title="${T('the_debugger_records_while_this')}"><i></i>${T('recording')}</span><button data-act="dbg-mon" title="${T('add_a_monitor_box_the')}"><ha-icon icon="mdi:monitor-eye"></ha-icon></button><button data-act="dbg-clear" title="${T('clear_the_timeline')}"><ha-icon icon="mdi:broom"></ha-icon></button><button data-act="close" title="${T('close')}"><ha-icon icon="mdi:close"></ha-icon></button></div><div class="dbg"><div class="dflt"></div><div class="dwhy" hidden></div><div class="dtl"><div class="muted pad">${T('reading_the_last_15_minutes')}</div></div></div>`);
+      this._put(d, `<div class="dhead"><span class="dtitle">${T('debug', { fnName: esc(this._fnName(label)) })}</span><span class="rec" title="${T('the_debugger_records_while_this')}"><i></i>${T('recording')}</span>${btn({ kind: 'icon', act: 'dbg-mon', icon: 'mdi:monitor-eye', label: T('add_a_monitor_box_the') })}${btn({ kind: 'icon', act: 'dbg-clear', icon: 'mdi:broom', label: T('clear_the_timeline') })}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div><div class="dbg"><div class="dflt"></div><div class="dwhy" hidden></div><div class="dtl"><div class="muted pad">${T('reading_the_last_15_minutes')}</div></div></div>`);
       this._fitLitbar();
       if (!this._dbg || this._dbg.label !== label) this._dbg = this._dbgNew(label);
       await this._dbgStart();
@@ -308,7 +308,7 @@ export const debugPart = {
       if (rec) rec.classList.toggle('on', !!g.rec);
       const F = DBG_FILTERS, cur = F[this._dbgFlt] ? this._dbgFlt : 'all';
       const count = (kinds) => g.entries.filter((e) => e.kind !== 'note' && (!kinds || kinds.includes(e.kind))).length;
-      if (fl) fl.innerHTML = Object.entries(F).map(([k, [t, kinds]]) => `<button class="chip ${k === cur ? 'on' : ''}" data-act="dbg-flt" data-f="${k}">${t}<span>${count(kinds)}</span></button>`).join('');
+      if (fl) fl.innerHTML = tabs({ act: 'dbg-flt', value: cur, label: T('dbg_show_a'), items: Object.entries(F).map(([k, [t, kinds]]) => [k, t, count(kinds)]) });
       const kinds = F[cur][1], list = g.entries.filter((e) => !kinds || kinds.includes(e.kind) || e.kind === 'note');
       const atEnd = box.scrollTop + box.clientHeight >= box.scrollHeight - 40;
       this._put(box, list.length ? list.map((e) => this._dbgRow(e)).join('')

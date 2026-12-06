@@ -4091,3 +4091,21 @@ test('0.21.0 Builders: Try in sandbox on the left, Save says why it is off in Or
   check('0.21.0 Builders: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
+
+// 0.21.0 the drawers: their header's buttons are named icon buttons, and Debug's All / Changes / Runs are tabs with
+// their counts, the arrow keys moving between them
+test('0.21.0 Drawers: named header buttons, Debug\'s filters are tabs', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  await fbq(page, '.tools [data-act="debug"]').click();
+  await fbq(page, '.drawer .dflt [role="tab"]').first().waitFor({ timeout: 8000 });
+  const d = await el(page, (b) => { const x = b._$.drawer; return { named: [...x.querySelectorAll('.dhead .fbb-icon')].map((y) => y.getAttribute('aria-label')), tabs: [...x.querySelectorAll('.dflt [role="tab"]')].map((y) => y.dataset.v + (y.getAttribute('aria-selected') === 'true' ? '*' : '')) }; });
+  check('0.21.0 Drawers: the header\'s buttons are named icon buttons, Close among them', d.named.length >= 2 && d.named.every(Boolean) && d.named.includes('Close'), d);
+  check('0.21.0 Drawers: Debug\'s filters are tabs, All chosen', d.tabs.length >= 3 && d.tabs[0] === 'all*', d);
+  await fbq(page, '.drawer .dflt [role="tab"][data-v="all"]').focus();
+  await page.keyboard.press('ArrowRight');
+  const after = await el(page, (b) => ({ flt: b._dbgFlt, focus: b.shadowRoot.activeElement && b.shadowRoot.activeElement.dataset.v }));
+  check('0.21.0 Drawers: the arrow key picks the next filter and keeps the focus on it', after.flt === after.focus && after.flt !== 'all', after);
+  check('0.21.0 Drawers: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});

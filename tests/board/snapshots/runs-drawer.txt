@@ -1,4 +1,4 @@
-style {90725 chars, #e43a506}
+style {90839 chars, #5ecd0f93}
 div.board.m-panel.pc
   aside.list
     div.lhead
@@ -355,9 +355,9 @@ Related, not in this function. Select it to add it."
       div.drawer aria-label="Runs · Garage" role="complementary"
         div.dhead
           span.dtitle tabindex="-1" | Runs · Garage
-          button data-act="refresh" title="Refresh"
+          button.fbb.fbb-icon aria-label="Refresh" data-act="refresh" title="Refresh" type="button"
             ha-icon icon="mdi:refresh"
-          button data-act="close" title="Close"
+          button.fbb.fbb-icon aria-label="Close" data-act="close" title="Close" type="button"
             ha-icon icon="mdi:close"
         div.runs
           div.muted.pad | No stored runs yet for the automations and scripts in this function. Home Assistant keeps the last few runs of each.

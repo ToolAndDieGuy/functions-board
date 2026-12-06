@@ -1115,6 +1115,7 @@ export const STR = {
     can_t_be_checked_now: '{where}: can\'t be checked now ({err})',
     right_now: '{where}: {extra} right now',
     uses_the_data_of_what: 'uses the data of what set it off',
+    dbg_show_a: 'Show',
     debug: 'Debug · {fnName}',
     the_debugger_records_while_this: 'The debugger records while this panel is open',
     recording: 'Recording',
