@@ -1,4 +1,4 @@
-import { BADGES, CAPTURE_KEY, Clock, DEFS, EXACT_RE, FULL_ONLY_TEST, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HOP, ICONS, LANG, Link, NH, NOTIFY_EVENTS, NW, P, PROTO, ROLE_RANK, SAME_ORIGIN, SBX_PRESS, STORE, STYLE, Store, T, TARGET_KEYS, TGT_RE, TPL_RE, TYPE, VER_HELPERS, VER_OK_ACTS, WARM_MS, XH, XW, actionMap, ago, analyze, anchor, arrowGeo, bothWays, clash, cleanCheck, cleanLayout, clock, cssColor, dialog, dialogFoot, edgeGeom, esc, fill, findFunctions, findProblems, focusSet, inside, layered, lessMotion, loopEdges, markProblems, morph, orthoAll, orthoSides, portYs, regSig, roundPath, setCurved, setDomains, setLang, shorten, sides, toList, toLoose, uid } from './lib/index.js';
+import { BADGES, CAPTURE_KEY, Clock, DEFS, EXACT_RE, FULL_ONLY_TEST, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HOP, ICONS, LANG, Link, NH, NOTIFY_EVENTS, NW, P, PROTO, ROLE_RANK, SAME_ORIGIN, SBX_PRESS, STORE, STYLE, Store, T, TARGET_KEYS, TGT_RE, TPL_RE, TYPE, VER_HELPERS, VER_OK_ACTS, WARM_MS, XH, XW, actionMap, ago, analyze, anchor, arrowGeo, bothWays, btn, clash, cleanCheck, cleanLayout, clock, cssColor, dialog, dialogFoot, edgeGeom, esc, fill, findFunctions, findProblems, focusSet, inside, layered, lessMotion, loopEdges, markProblems, morph, orthoAll, orthoSides, portYs, regSig, roundPath, setCurved, setDomains, setLang, shorten, sides, toList, toLoose, uid } from './lib/index.js';
 
 let REG = null, DESC = null;
 
@@ -1701,22 +1701,22 @@ export class FunctionsBoard extends HTMLElement {
       const st = this._hass.states[n.key];
       const logic = n.domain === 'automation' || n.domain === 'script';
       const ent = !n.key.includes(':') || n.domain === 'device';
-      const btn = [];
-      if (n.kind === 'nodered') btn.push(['open', 'mdi:sitemap', T('open_in_node_red')]);
-      else if (logic) btn.push(['open', 'mdi:pencil-outline', T('edit_2')]);
-      else if (n.domain === 'device') btn.push(['open', 'mdi:devices', T('device')]);
+      const acts = [];
+      if (n.kind === 'nodered') acts.push(['open', 'mdi:sitemap', T('open_in_node_red')]);
+      else if (logic) acts.push(['open', 'mdi:pencil-outline', T('edit_2')]);
+      else if (n.domain === 'device') acts.push(['open', 'mdi:devices', T('device')]);
       else {
         const ed = this._editOf(n);
-        if (ed) btn.push(['edit', 'mdi:pencil-outline', T('edit_2'), ed.off || null]);
-        if (ent) btn.push(['open', 'mdi:information-outline', T('details')]);
+        if (ed) acts.push(['edit', 'mdi:pencil-outline', T('edit_2'), ed.off || null]);
+        if (ent) acts.push(['open', 'mdi:information-outline', T('details')]);
       }
-      if (logic && this._itemId(n)) btn.push(['trace', 'mdi:timeline-clock-outline', T('traces_2')]);
-      if (n.domain === 'automation' && st) btn.push(['toggle', st.state === 'on' ? 'mdi:pause-circle-outline' : 'mdi:play-circle-outline', st.state === 'on' ? T('turn_off') : T('turn_on')]);
-      if (n.kind === 'member') btn.push(['remove', 'mdi:link-variant-off', T('remove')]);
-      else if (ent) btn.push(['add', 'mdi:link-variant-plus', T('add_to_function')]);
-      if (this._full() && !n.key.includes(':') && (logic || n.domain === 'scene' || this._scopeOf(n.key) === 'helpers')) btn.push(['delete', 'mdi:delete-outline', T('delete_3')]);
+      if (logic && this._itemId(n)) acts.push(['trace', 'mdi:timeline-clock-outline', T('traces_2')]);
+      if (n.domain === 'automation' && st) acts.push(['toggle', st.state === 'on' ? 'mdi:pause-circle-outline' : 'mdi:play-circle-outline', st.state === 'on' ? T('turn_off') : T('turn_on')]);
+      if (n.kind === 'member') acts.push(['remove', 'mdi:link-variant-off', T('remove')]);
+      else if (ent) acts.push(['add', 'mdi:link-variant-plus', T('add_to_function')]);
+      if (this._full() && !n.key.includes(':') && (logic || n.domain === 'scene' || this._scopeOf(n.key) === 'helpers')) acts.push(['delete', 'mdi:delete-outline', T('delete_3')]);
       const kept = (this._layout(m.label).keep || []).includes(n.key);
-      btn.push(['keep', kept ? 'mdi:pin-off-outline' : 'mdi:pin-outline', kept ? T('unpin') : T('keep_in_place')]);
+      acts.push(['keep', kept ? 'mdi:pin-off-outline' : 'mdi:pin-outline', kept ? T('unpin') : T('keep_in_place')]);
       // developer tools (Phase 9)
       const tools = [];
       if (this._canTest(n)) tools.push(['test', 'mdi:flask-outline', T('test_2'), this._full() ? null : FULL_ONLY_TEST]);
@@ -1729,7 +1729,7 @@ export class FunctionsBoard extends HTMLElement {
       if (/^(event|nact):/.test(n.key) || (n.key.startsWith('mqtt:') && (this._hass.config.components || []).includes('mqtt'))) tools.push(['monitor', 'mdi:monitor-eye', T('monitor')]);
       if (n.key.startsWith('svc:notify.') || (n.domain === 'notify' && st)) tools.push(['messages', 'mdi:message-text-clock-outline', T('messages')]);
       if (this._canLink(n)) tools.push(['connect', 'mdi:vector-polyline-plus', T('connect'), this._full() ? null : T('drawing_arrows_needs_full_manager')]);
-      this._put(bar, `<span class="nbname">${esc(n.name)}</span>` + mk(btn.map(([a, i, t, off]) => [a, i, t, off || null, a === 'toggle' && st ? `data-state="${esc(st.state)}"` : '']))
+      this._put(bar, `<span class="nbname">${esc(n.name)}</span>` + mk(acts.map(([a, i, t, off]) => [a, i, t, off || null, a === 'toggle' && st ? `data-state="${esc(st.state)}"` : '']))
         + (tools.length ? '<span class="nbsep"></span>' + mk(tools) : ''));
       bar.hidden = false;
       this._positionNodebar();
@@ -3378,10 +3378,12 @@ export class FunctionsBoard extends HTMLElement {
       box.className = 'clash';
       const onBoard = this._data.functions.includes(l.label_id);
       box.innerHTML = onBoard
-        ? `<b>${esc(l.name)}</b> ${T('is_already_a_function_on')}<div class="cbtns"><button data-act="fn-goto" data-label="${esc(l.label_id)}">${T('open_it')}</button></div>`
-        : `${T('a_home_assistant_label_called')} <b>${esc(l.name)}</b> ${T('already_exists_so_this_name')}<div class="cbtns"><button class="primary" data-act="fn-restore" data-label="${esc(l.label_id)}">${T('put_it_back_on_the')}</button><button data-act="fn-rename">${T('choose_another_name')}</button></div>`;
-      const btns = m.querySelector('.btns');
-      if (!box.isConnected && btns) btns.before(box);
+        ? `<b>${esc(l.name)}</b> ${T('is_already_a_function_on')}<div class="cbtns">${btn({ act: 'fn-goto', data: { label: l.label_id }, text: T('open_it') })}</div>`
+        : `${T('a_home_assistant_label_called')} <b>${esc(l.name)}</b> ${T('already_exists_so_this_name')}<div class="cbtns">${btn({ act: 'fn-restore', data: { label: l.label_id }, text: T('put_it_back_on_the') })}${btn({ kind: 'text', act: 'fn-rename', text: T('choose_another_name') })}</div>`;
+      // at the end of the dialog's body (0.21.0: the shared dialog has no .btns to go before)
+      const body = m.querySelector('.dbd'), btns = m.querySelector('.btns');
+      if (!box.isConnected && body) body.appendChild(box);
+      else if (!box.isConnected && btns) btns.before(box);
     }
     // categories named after a function, one per scope; an existing one with the same name is reused.
     // Returns { ids: { scope: category_id }, made: [[scope, category_id]] } (made = created here, for undo)

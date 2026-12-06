@@ -507,10 +507,8 @@ svg path.e.prob{stroke:var(--error-color,#db4437);stroke-dasharray:5 4}
 .drow .tag{min-width:80px;text-align:center;margin-top:2px}
 .btns button.danger{background:color-mix(in srgb,var(--fb-red) 70%,#000);border-color:color-mix(in srgb,var(--fb-red) 70%,#000);color:#fff}
 .btns button[disabled]{opacity:.6;cursor:default}
-.clash{font-size:13px;line-height:1.5;padding:10px 12px;border-radius:10px;border:1px solid var(--fb-amber);background:color-mix(in srgb,var(--fb-amber) 10%,transparent)}
-.cbtns{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
-.cbtns button{padding:6px 12px;border-radius:8px;border:1px solid var(--divider-color);background:none;cursor:pointer;font-size:13px}
-.cbtns button.primary{background:var(--fb-primary-fill);border-color:var(--fb-primary-fill);color:#fff}
+.clash{font-size:var(--fb-t-md);line-height:var(--fb-lh);padding:var(--fb-s3);border-radius:var(--fb-r2);border:1px solid var(--fb-amber);background:color-mix(in srgb,var(--fb-amber) 10%,transparent)}
+.cbtns{display:flex;gap:var(--fb-s2);margin-top:var(--fb-s2);flex-wrap:wrap}
 .more{display:block;margin:10px auto;padding:8px 16px;border-radius:10px;border:1px solid var(--divider-color);background:none;cursor:pointer;font-size:13px;color:var(--primary-text-color)}
 /* v0.5: developer tools (Phase 9) */
 .edges path.hit{fill:none;stroke:transparent;stroke-width:12;pointer-events:stroke}

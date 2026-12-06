@@ -3932,3 +3932,18 @@ test('0.21.0 Replace: the job in order, one primary that says why it is off, no 
   check('0.21.0 Replace: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
+
+// 0.21.0 a name already used says so inside the dialog: on the shared dialog the note had nowhere to go (it went before
+// a .btns footer that isn't there any more), so saving a new function under a used name seemed to do nothing
+test('0.21.0 a new function under a name already used says so, in the dialog', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  await el(page, (b) => b._fnModal(null));
+  await fbq(page, '.modal input[name="name"]').fill('Garage');
+  await fbq(page, '.modal [data-act="modal-save"]').click();
+  await fbq(page, '.modal .clash').waitFor({ timeout: 5000 }).catch(() => {});
+  const c = await el(page, (b) => { const x = b._$.modal.querySelector('.clash'); return x ? { inBody: !!x.closest('.dbd'), text: x.textContent, go: !!x.querySelector('.fbb[data-act="fn-goto"]'), prim: b._$.modal.querySelectorAll('.fbb-primary').length } : null; });
+  check('0.21.0 the used name is said in the dialog\'s body, with the way to it, and still one primary', !!c && c.inBody && /already a function/.test(c.text) && c.go && c.prim === 1, c);
+  check('0.21.0 name used: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
