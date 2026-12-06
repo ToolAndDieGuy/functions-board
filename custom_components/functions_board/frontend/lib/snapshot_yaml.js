@@ -50,3 +50,26 @@ export function snapshotYaml(snap, { name, anonymised } = {}) {
   head.push(T('diag_y_read'));
   return head.map((l) => '# ' + l).join('\n') + '\n' + (Object.keys(doc).length ? toYaml(doc) : '') + '\n';
 }
+
+/* ---------- a snapshot of the whole home as Home Assistant YAML (0.22.0) ----------
+   For reading, or for keeping somewhere of the person's own: the automations, scripts and scenes made in the UI and
+   the helpers made there, in Home Assistant's package layout. A helper set up through a form, the labels, categories
+   and registry settings, and the board's own data have no YAML of their own: they're named in a comment. It's put
+   back from the board's Snapshots, not by pasting this. items: a snapshot's, as functions_board/snapshot_get gives. */
+export function homeYaml(items, { when } = {}) {
+  const doc = {}, entries = [];
+  Object.keys(items || {}).sort().forEach((key) => {
+    const it = items[key], kind = key.slice(0, key.indexOf(':'));
+    if (!it) return;
+    if (kind === 'automation' && it.cfg) (doc.automation = doc.automation || []).push(JSON.parse(JSON.stringify(it.cfg)));
+    else if (kind === 'script' && it.cfg) (doc.script = doc.script || {})[it.entity_id ? it.entity_id.slice(7) : it.id] = JSON.parse(JSON.stringify(it.cfg));
+    else if (kind === 'scene' && it.cfg) (doc.scene = doc.scene || []).push(JSON.parse(JSON.stringify(it.cfg)));
+    else if (kind === 'helper' && it.cfg) (doc[it.dom] = doc[it.dom] || {})[it.id] = Object.keys(it.cfg).length ? JSON.parse(JSON.stringify(it.cfg)) : null;
+    else if (kind === 'entry') entries.push(`${it.title || key.slice(6)} (${it.domain})`);
+  });
+  const head = [T('snap_y_title', { v: VERSION })];
+  if (when) head.push(T('snap_y_when', { when }));
+  head.push(T('snap_y_read'));
+  if (entries.length) head.push(T('snap_y_entries', { list: entries.join(', ') }));
+  return head.map((l) => '# ' + l).join('\n') + '\n' + (Object.keys(doc).length ? toYaml(doc) : '') + '\n';
+}

@@ -1,4 +1,4 @@
-import { P, T, btn, dialog, dialogFoot, errText, esc, field, restorePlan, restoreApply, row, section, tag } from '../lib/index.js';
+import { P, T, btn, dialog, dialogFoot, errText, esc, field, homeYaml, restorePlan, restoreApply, row, section, tag } from '../lib/index.js';
 
 export const snapsPart = {
     /* ======================================================================================================
@@ -26,7 +26,7 @@ export const snapsPart = {
             key: s.id, title: esc(s.reason === 'named' && s.name ? s.name : this._snapWhen(s.at)),
             sub: esc([s.reason === 'named' ? this._snapWhen(s.at) : why[s.reason] || '', s.reason === 'write' && s.cause ? s.cause : '', P('snap_items', s.count || 0)].filter(Boolean).join(' · ')),
             meta: s.reason === 'named' ? tag(T('snap_reason_named'), 'blue') : '',
-            actions: [btn({ kind: 'text', act: 'snap-plan', text: T('snap_restore'), data: { id: s.id } })],
+            actions: [btn({ kind: 'icon', act: 'snap-yaml', icon: 'mdi:file-download-outline', label: T('snap_yaml'), data: { id: s.id } }), btn({ kind: 'text', act: 'snap-plan', text: T('snap_restore'), data: { id: s.id } })],
           })).join('');
       const take = field({ label: T('snap_name'), control: `<input class="snapname" maxlength="100" placeholder="${esc(T('snap_name_ph'))}">` });
       m.innerHTML = dialog({
@@ -51,6 +51,22 @@ export const snapsPart = {
       if (this._snr === r) this._snapDraw();
     },
 
+    // ---- a snapshot as Home Assistant YAML, saved on this device by the browser (nothing is sent anywhere)
+    async _snapYaml(id) {
+      const r = this._snr;
+      if (!r) return;
+      const meta = (r.list || []).find((s) => s.id === id);
+      try {
+        const got = await this._snaps.get(id);
+        const text = homeYaml(got.items || {}, { when: meta ? this._snapWhen(meta.at) : '' });
+        const day = meta ? new Date(meta.at * 1000).toISOString().slice(0, 10) : 'snapshot', a = document.createElement('a');
+        a.href = URL.createObjectURL(new Blob([text], { type: 'text/yaml' }));
+        a.download = `functions_board_snapshot_${day}.yaml`;
+        document.body.appendChild(a); a.click(); a.remove();
+        this._clock.deadline(5000, () => URL.revokeObjectURL(a.href));
+        this._toast(T('snap_yaml_saved'));
+      } catch (e) { r.err = errText(e); this._snapDraw(); }
+    },
     // ---- putting one back: what changed since, what's gone, what was added since, in words; only what's ticked
     async _snapPlan(id) {
       const r = this._snr;

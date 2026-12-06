@@ -1,4 +1,4 @@
-import { P, T, VER_DOMAINS, VER_HELPERS, btn, canon, cleanLayout, devIdsIn, dialog, dialogFoot, dialogOpen, diffSnapshots, errText, esc, field, swapDevs, uid, verLayoutKey, verPrint } from '../lib/index.js';
+import { P, T, VER_DOMAINS, VER_HELPERS, btn, canon, cleanLayout, devIdsIn, dialog, dialogFoot, dialogOpen, diffSnapshots, errText, esc, field, restoreApply, restorePlan, swapDevs, uid, verLayoutKey, verPrint } from '../lib/index.js';
 
 export const versionsPart = {
     /* ======================================================================================================
@@ -507,27 +507,38 @@ export const versionsPart = {
           back = await this._ws({ type: 'functions_board/version_save', label, name: T('ver_before_name', { name: v.name }), desc: '', snapshot: now, print: verPrint(now), auto: true, client: this._client() });
         } catch (e) { val.textContent = T('ver_not_saved', { e: errText(e) }); goBtn.disabled = false; return; }
       }
-      const newIds = new Map(), hLists = new Map();
+      // the configs and helpers (0.22.0: through the restore engine, as a snapshot is put back): saved as the version
+      // has them, a helper there now updated and one gone made again
+      const target = {}, now = {}, keyOf = new Map(), hLists = new Map();
       for (const k of plan.write.concat(plan.recreate)) {
-        const it = snap.items[k], cfg = swapDevs(it.cfg, map), live = this._verLiveKey(k, it);
-        try {
-          if (it.dom === 'automation' || it.dom === 'script') {
-            const liveReg = live && this._entMap.get(live);
-            await this._saveCfg(it.dom, (liveReg && liveReg.unique_id) || it.id, cfg);
-          } else if (VER_HELPERS.has(it.dom)) {
-            if (!hLists.has(it.dom)) hLists.set(it.dom, await this._ws({ type: it.dom + '/list' }, { optional: 'a helper domain not set up has no list of helpers', fallback: [] }));
-            const liveUid = (live && this._entMap.get(live) && this._entMap.get(live).unique_id) || it.id;
-            if (live && (hLists.get(it.dom) || []).some((x) => x.id === liveUid)) {
-              await this._w.helper(it.dom, 'update', Object.assign({}, cfg, { [it.dom + '_id']: liveUid }));
-            } else {
-              const made = await this._w.helper(it.dom, 'create', cfg);
-              if (made && made.id) newIds.set(k, made.id);
-            }
-          } else throw new Error('unsupported domain: ' + it.dom);
-        } catch (e) { errs.push(name(k) + ': ' + errText(e)); }
+        const it = snap.items[k], cfg = swapDevs(it.cfg, map), live = this._verLiveKey(k, it), liveReg = live && this._entMap.get(live);
+        if (it.dom === 'automation' || it.dom === 'script') {
+          const key = it.dom + ':' + (live || k);
+          target[key] = { dom: it.dom, entity_id: live || k, id: (liveReg && liveReg.unique_id) || it.id, cfg };
+          keyOf.set(key, k);
+        } else if (VER_HELPERS.has(it.dom)) {
+          if (!hLists.has(it.dom)) hLists.set(it.dom, await this._ws({ type: it.dom + '/list' }, { optional: 'a helper domain not set up has no list of helpers', fallback: [] }));
+          const liveUid = (liveReg && liveReg.unique_id) || it.id;
+          const there = !!live && (hLists.get(it.dom) || []).some((x) => x.id === liveUid), hid = String(there ? liveUid : it.id);
+          const key = `helper:${it.dom}:${hid}`;
+          target[key] = { dom: it.dom, id: hid, cfg };
+          if (there) now[key] = { dom: it.dom, id: hid, cfg: null };  // there now: updated, not made again
+          keyOf.set(key, k);
+        } else errs.push(name(k) + ': unsupported domain: ' + it.dom);
       }
-      // what came back, what was renamed, and what had left the function wear its original id and label again
-      await this._clock.pause(plan.recreate.length ? 1500 : 200);
+      const res = await restoreApply(restorePlan(target, now), this._w);
+      res.failed.forEach((f) => errs.push(name(keyOf.get(f.key) || f.key) + ': ' + f.error));
+      const newIds = new Map();
+      for (const [key, k] of keyOf) {
+        const it = snap.items[k], made = res.made[it.dom + ':' + key.slice(key.lastIndexOf(':') + 1)];
+        if (key.startsWith('helper:') && made) newIds.set(k, made);
+      }
+      // what came back, once Home Assistant has it (0.22.0: the gateway's find, where a fixed pause was)
+      for (const k of plan.recreate) {
+        const it = snap.items[k], uid = newIds.get(k) || it.id;
+        if (uid) await this._w.find((x) => x.platform === it.dom && String(x.unique_id) === String(uid), 6000);
+      }
+      // what was renamed, and what had left the function wear its original id and label again
       const reg = await this._ws({ type: 'config/entity_registry/list' }, { fallback: [] });
       const findLive = (k) => {
         const it = snap.items && snap.items[k];

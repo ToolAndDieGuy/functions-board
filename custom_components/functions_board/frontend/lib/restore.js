@@ -67,7 +67,7 @@ export function restorePlan(target, now) {
 
 // ---- carrying it out. w: the write gateway; ctx: { setBoard(data), setChecks(byLabel) } for the board's own data.
 // Returns { done: [key], failed: [{ key, name, error }], skipped: [key] (an entity's settings with nothing to put
-// them on) }; one step failing doesn't stop the others.
+// them on), made: { '<domain>:<old id>': new id } (helpers made again) }; one step failing doesn't stop the others.
 export async function restoreApply(steps, w, ctx = {}) {
   const done = [], failed = [], skipped = [], labels = {}, cats = {}, made = {};
   const mapLabels = (list) => (list || []).map((l) => labels[l] || l);
@@ -126,7 +126,13 @@ export async function restoreApply(steps, w, ctx = {}) {
         const msg = { entity_id: eid };
         fields.forEach((f) => { if (!s.now || !same(want[f], cur[f])) msg[f] = want[f]; });
         if (eid !== id && s.target) msg.new_entity_id = id;
-        if (Object.keys(msg).length > 1) await w.registry('entity', 'update', msg);
+        if (Object.keys(msg).length > 1) {
+          // (an entity id taken since by another: its settings go back on under the id it has now)
+          if (msg.new_entity_id) {
+            const ok = await w.registry('entity', 'update', msg, { optional: 'Home Assistant refuses an entity id already taken', fallback: false });
+            if (ok === false) { delete msg.new_entity_id; await w.registry('entity', 'update', msg); }
+          } else await w.registry('entity', 'update', msg);
+        }
       } else if (s.kind === 'device' || s.kind === 'area') {
         const want = s.target ? pick(t, REG[s.kind]) : { labels: [] };
         want.labels = mapLabels(want.labels);
@@ -143,5 +149,5 @@ export async function restoreApply(steps, w, ctx = {}) {
       done.push(s.key);
     } catch (e) { failed.push({ key: s.key, name: s.name, error: errOf(e) }); }
   }
-  return { done, failed, skipped };
+  return { done, failed, skipped, made };
 }

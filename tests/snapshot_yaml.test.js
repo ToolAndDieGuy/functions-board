@@ -30,3 +30,18 @@ const typed = ['07:00:00', '7:30', '12:00', '0:15:00', 'yes', 'On', '1e3', '0x1F
 const plain = typed.filter((t) => !/^"/.test(yScalar(t)));
 check('0.16.2 YAML: text Home Assistant would read as something else is quoted', plain.length === 0, plain);
 check('0.16.2 YAML: ordinary text stays plain', ['open', 'mdi:garage', 'light.kitchen', 'Left open'].every((t) => yScalar(t) === t), ['open', 'mdi:garage'].map(yScalar));
+
+// 0.22.0: a snapshot of the whole home as YAML, in Home Assistant's package layout
+{
+  const { homeYaml } = require('./lib/board-lib');
+  const y = homeYaml({
+    'automation:automation.garage_left_open': { dom: 'automation', entity_id: 'automation.garage_left_open', id: '1001', cfg: { id: '1001', alias: 'Garage left open' } },
+    'script:script.morning': { dom: 'script', entity_id: 'script.morning', id: 'morning', cfg: { alias: 'Morning', sequence: [] } },
+    'scene:scene.evening': { dom: 'scene', entity_id: 'scene.evening', id: 'evening', cfg: { id: 'evening', name: 'Evening', entities: {} } },
+    'helper:input_boolean:guest_mode': { dom: 'input_boolean', id: 'guest_mode', cfg: { name: 'Guest mode' } },
+    'entry:e1': { domain: 'template', title: 'Door open', options: {} },
+    'label:garage': { name: 'Garage' },
+  }, { when: 'Dec 6, 2026' });
+  check('homeYaml: automations and scenes as lists, scripts and helpers by their ids', /^automation:\n  - id: "?1001"?\n    alias: Garage left open/m.test(y) && /^script:\n  morning:\n    alias: Morning/m.test(y) && /^scene:\n  - id: evening/m.test(y) && /^input_boolean:\n  guest_mode:\n    name: Guest mode/m.test(y), y);
+  check('homeYaml: says when, that it\'s for reading, and names the helpers set up through a form; labels have no YAML', /^# Taken Dec 6, 2026$/m.test(y) && /^# For reading and keeping/m.test(y) && /^# Helpers set up through a form .*: Door open \(template\)$/m.test(y) && !/Garage$/m.test(y.replace(/Garage left open/g, '')), y);
+}
