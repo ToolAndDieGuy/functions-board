@@ -450,7 +450,7 @@ export class FunctionsBoard extends HTMLElement {
     _fatal(e) {
       console.error('functions-board', e);
       this._$.empty.hidden = false;
-      this._$.empty.innerHTML = `<div><b>${T('the_functions_board_couldn_t')}</b><br>${escerrText(e)}</div>`;
+      this._$.empty.innerHTML = `<div><b>${T('the_functions_board_couldn_t')}</b><br>${esc(errText(e))}</div>`;
     }
     _twoStep(el, text, fn) {
       if (el.dataset.confirm) { delete el.dataset.confirm; el.innerHTML = el._orig; fn(); return; }

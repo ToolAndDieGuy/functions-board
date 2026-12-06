@@ -110,7 +110,7 @@ export const versionsPart = {
       const label = this._data.ui.current, box = this._$.drawer.querySelector('.vlist');
       if (!box || !this._drawer || this._drawer.mode !== 'versions') return;
       let r;
-      try { r = await this._verResolve(label); } catch (e) { this._put(box, `<div class="lgerr">${escerrText(e)}</div>`); return; }
+      try { r = await this._verResolve(label); } catch (e) { this._put(box, `<div class="lgerr">${esc(errText(e))}</div>`); return; }
       if (!this._drawer || this._drawer.mode !== 'versions' || label !== this._data.ui.current) return;
       const { vs, print, active, base, guess, layoutOnly } = r, full = this._full(), viewing = this._ver && this._ver.label === label ? this._ver.id : null;
       this._verCache = { label, vs, active: active ? active.id : null, base: base ? base.id : null, print };
@@ -367,7 +367,7 @@ export const versionsPart = {
         // is what's there now already one of the saved versions? (then a backup would only be another copy)
         const act = (await this._verResolve(label)).active;
         savedAs = act && act.id !== id ? act : null;
-      } catch (e) { m.innerHTML = `${dialogOpen({ title: `${T('ver_restore_h0')}` })}<p class="dtext">${escerrText(e)}</p></div><footer class="dft"><div class="dftr"><button type="button" class="fbb fbb-secondary" data-act="modal-cancel"><span>${T('close')}</span></button></div></footer></div>`; return; }
+      } catch (e) { m.innerHTML = `${dialogOpen({ title: `${T('ver_restore_h0')}` })}<p class="dtext">${esc(errText(e))}</p></div><footer class="dft"><div class="dftr"><button type="button" class="fbb fbb-secondary" data-act="modal-cancel"><span>${T('close')}</span></button></div></footer></div>`; return; }
       this._verPending = { label, v, plan, devmap: {}, savedAs };
       this._verRestoreDlg();
     },
@@ -425,7 +425,7 @@ export const versionsPart = {
         this._verCmp = { label, v, vs: vs || [], live, otherId: '' };
         await this._verCompareRender();
       } catch (e) {
-        m.innerHTML = `${dialogOpen({ title: `${T('ver_cmp_btn')}` })}<p class="dtext">${escerrText(e)}</p></div><footer class="dft"><div class="dftr"><button type="button" class="fbb fbb-secondary" data-act="modal-cancel"><span>${T('close')}</span></button></div></footer></div>`;
+        m.innerHTML = `${dialogOpen({ title: `${T('ver_cmp_btn')}` })}<p class="dtext">${esc(errText(e))}</p></div><footer class="dft"><div class="dftr"><button type="button" class="fbb fbb-secondary" data-act="modal-cancel"><span>${T('close')}</span></button></div></footer></div>`;
       }
     },
     async _verCompareRender() {

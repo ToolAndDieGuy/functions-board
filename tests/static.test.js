@@ -327,6 +327,42 @@ check('A4 MQTT: the board listens; a message is published only by the person\'s 
   check('Python: storage only under the integration\'s own name', stores.length >= 5 && stores.every((x) => /STORAGE_KEY/.test(x)) && py.filter(({ t }) => /^STORAGE_KEY = f"\{DOMAIN\}\./m.test(t)).length >= 3, stores);
 }
 
+// 0.22.0: every name the board and its parts call is defined: imported, declared, a parameter, or one of
+// JavaScript's, the browser's or CSS's own. (A rewrite once turned esc((…) || e) into escerrText(e): no syntax error,
+// and the board's start-up failure message and Versions' errors threw instead of showing.)
+{
+  const files = ['board-core.js', 'functions-board.js', 'card-loader.js', ...fs.readdirSync(path.join(FRONT, 'ui')).filter((f) => f.endsWith('.js')).map((f) => 'ui/' + f)];
+const GLOBAL = new Set(('if for while switch catch function return typeof await new super import export async void delete in of with '
+    + 'String Object Array Promise Math JSON Number Boolean Date Set Map WeakMap WeakSet WeakRef RegExp Error TypeError Symbol BigInt Intl '
+    + 'encodeURIComponent decodeURIComponent parseInt parseFloat isNaN isFinite structuredClone queueMicrotask fetch Blob URL '
+    + 'URLSearchParams ResizeObserver MutationObserver IntersectionObserver CustomEvent Event KeyboardEvent PointerEvent DOMParser AbortController TextEncoder TextDecoder Image Proxy Reflect Function Uint8Array ArrayBuffer DataView Float64Array Int32Array getComputedStyle matchMedia requestAnimationFrame atob btoa alert confirm prompt escape unescape sbx calc var rgba rgb hsl hsla translate translateX translateY rotate scale matrix color-mix mix url drop-shadow min max clamp cubic-bezier steps attr not is where has nth-child').split(/\s+/));
+  const out = [];
+  for (const rel of files) {
+    let t = fs.readFileSync(path.join(FRONT, rel), 'utf8');
+    t = t.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' ')).replace(/(^|[^:'"`\\])\/\/[^\n]*/g, '$1').replace(/'(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*"/g, "''")
+      .replace(/([(=,:!&|?{};]|\breturn)(\s*)\/(?![/*])(?:[^/\\\n[]|\\.|\[(?:[^\]\\\n]|\\.)*\])+\/[a-z]*/g, '$1$2/x/');
+    const known = new Set();
+    for (const imp of t.matchAll(/^import \{([^}]*)\}/gm)) imp[1].split(',').forEach((x) => known.add(x.trim().split(/\s+as\s+/).pop()));
+    for (const m of t.matchAll(/\b(?:const|let|var|function|class)\s+([\w$]+)/g)) known.add(m[1]);
+    for (const m of t.matchAll(/\b(?:const|let|var)\s*[{[]([^=]*)[}\]]\s*=/g)) m[1].match(/[\w$]+/g)?.forEach((x) => known.add(x));
+    const params = (s) => (s.match(/[\w$]+/g) || []).forEach((x) => known.add(x));
+    for (const m of t.matchAll(/\(([^()]*(?:\([^()]*\)[^()]*)*)\)\s*=>/g)) params(m[1]);
+    for (const m of t.matchAll(/([\w$]+)\s*=>/g)) known.add(m[1]);
+    for (const m of t.matchAll(/function\s*[\w$]*\s*\(([^)]*)\)/g)) params(m[1]);
+    for (const m of t.matchAll(/^\s+(?:static\s+)?(?:async\s+)?(?:get\s+|set\s+)?[\w$]+\(([^)]*)\)\s*\{/gm)) params(m[1]);
+    for (const m of t.matchAll(/([\w$]+)\s*=\s*(?:async\s*)?(?:\([^()]*(?:\([^()]*\)[^()]*)*\)|[\w$]+)\s*=>/g)) known.add(m[1]);
+    for (const m of t.matchAll(/catch\s*\(([\w$]+)\)/g)) known.add(m[1]);
+    for (const m of t.matchAll(/(^|[^.\w$-])([A-Za-z_$][\w$]*)\(/g)) {
+      const name = m[2];
+      if (known.has(name) || GLOBAL.has(name)) continue;
+      const line = t.slice(0, m.index).split('\n').length, src = t.split('\n')[line - 1];
+      if (new RegExp('^\\s+(?:static\\s+)?(?:async\\s+)?(?:get\\s+|set\\s+)?' + name.replace(/\$/g, '\\$') + '\\(').test(src)) continue;  // a method's own definition
+      out.push(`${rel}:${line} ${name}(`);
+    }
+  }
+  check('every name the board and its parts call is defined somewhere it can be reached', out.length === 0, out);
+}
+
 // 0.10.0: what every button does is in one table per view (_actionTables): every action a button, a menu item or the
 // box's bar names has a handler there, and every handler there is used. And an undo step is made in one place.
 {
