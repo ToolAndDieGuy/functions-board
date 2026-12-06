@@ -1,4 +1,4 @@
-style {90827 chars, #71c9199a}
+style {90725 chars, #e43a506}
 div.board.m-panel.pc
   aside.list
     div.lhead
@@ -354,24 +354,36 @@ Related, not in this function. Select it to add it."
           button data-act="toast-act" data-i="0" | Undo
       div.drawer hidden role="complementary"
   div.modal
-    div.diag.dlg aria-labelledby="fbdlgtitle" aria-modal="true" role="dialog"
-      h3 | Download diagnostics
-      p.dtext | A file to attach to an issue or a forum post. Nothing is sent anywhere: it's made here and saved on this device, and you decide where it goes.
-      h4 | Names (choose one)
-      label.chk | Anonymized: names, IDs, addresses, keys and free text replaced with stand-ins (the same one wherever a thing appears)
-        input name="danon" type="checkbox" ·value="on" ·checked=false
-      label.chk | With real names and IDs, as they are in Home Assistant
-        input name="dreal" type="checkbox" ·value="on" ·checked=false
-      div.dwarn.hint hidden | Configs can hold addresses, phone names or keys typed into them. Look through the file before you post it anywhere public.
-      h4 | What's in it
-      p.dincl.muted | Always: the board's settings, layouts, notes and tests, the list of saved versions, and the Node-RED flow summary.
-      label.chk.dincl | A snapshot of Garage as it is now: its automations' and scripts' configs, helpers and devices
-        input name="dsnap" type="checkbox" ·value="on" ·checked=false
-      label.chk | As Home Assistant YAML instead: Garage's automations, scripts and helpers in one file, to paste in a forum post
-        input name="dyaml" type="checkbox" ·value="on" ·checked=false
-      p.dyamlnote.hint hidden | Only the YAML of Garage as it is now: not the board's settings or its saved versions.
-      div.dval
-      div.btns
-        button data-act="modal-cancel" | Cancel
-        button data-act="diag-copy" disabled | Copy
-        button.primary data-act="diag-go" disabled | Download
+    div.diag.dlg.fbdlg aria-labelledby="fbdlgtitle" aria-modal="true" role="dialog"
+      header.dhd
+        ha-icon.dico icon="mdi:file-download-outline"
+        div.dtt
+          h3 | Download diagnostics
+        button.dx.fbb.fbb-icon aria-label="Close" data-act="modal-cancel" title="Close" type="button"
+          ha-icon icon="mdi:close"
+      div.dbd
+        p.dtext | A file to attach to an issue or a forum post. Nothing is sent anywhere: it's made here and saved on this device, and you decide where it goes.
+        h4 | Names (choose one)
+        label.chk | Anonymized: names, IDs, addresses, keys and free text replaced with stand-ins (the same one wherever a thing appears)
+          input name="danon" type="checkbox" ·value="on" ·checked=false
+        label.chk | With real names and IDs, as they are in Home Assistant
+          input name="dreal" type="checkbox" ·value="on" ·checked=false
+        div.dwarn.hint hidden | Configs can hold addresses, phone names or keys typed into them. Look through the file before you post it anywhere public.
+        h4 | What's in it
+        p.dincl.muted | Always: the board's settings, layouts, notes and tests, the list of saved versions, and the Node-RED flow summary.
+        label.chk.dincl | A snapshot of Garage as it is now: its automations' and scripts' configs, helpers and devices
+          input name="dsnap" type="checkbox" ·value="on" ·checked=false
+        label.chk | As Home Assistant YAML instead: Garage's automations, scripts and helpers in one file, to paste in a forum post
+          input name="dyaml" type="checkbox" ·value="on" ·checked=false
+        p.dyamlnote.hint hidden | Only the YAML of Garage as it is now: not the board's settings or its saved versions.
+        div.dval
+      footer.dft
+        div.dftl
+          button.fbb.fbb-text data-act="diag-copy" disabled type="button"
+            span | Copy
+        div.dftr
+          span.dreason | Pick anonymized or real names first.
+          button.fbb.fbb-text data-act="modal-cancel" type="button"
+            span | Cancel
+          button.fbb.fbb-primary aria-describedby="fbdlgwhy" data-act="diag-go" disabled type="button"
+            span | Download

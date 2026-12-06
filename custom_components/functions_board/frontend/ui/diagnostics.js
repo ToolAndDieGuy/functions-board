@@ -1,4 +1,4 @@
-import { REPO_URL, T, VERSION, esc, helperFromState, snapshotYaml } from '../lib/index.js';
+import { REPO_URL, T, VERSION, btn, dialogOpen, esc, helperFromState, snapshotYaml } from '../lib/index.js';
 
 export const diagnosticsPart = {
     /* ======================================================================================================
@@ -24,6 +24,8 @@ export const diagnosticsPart = {
       if (t.checked && other) other.checked = false;
       const pick = m.querySelector('input[name="danon"]:checked, input[name="dreal"]:checked');
       m.querySelectorAll('[data-act="diag-go"], [data-act="diag-copy"]').forEach((b) => { b.disabled = !pick; });
+      const why = m.querySelector('#fbdlgwhy');
+      if (why) why.textContent = pick ? '' : T('diag_why');
       const w = m.querySelector('.dwarn');
       if (w) w.hidden = !(pick && pick.name === 'dreal');
       return true;
@@ -35,14 +37,14 @@ export const diagnosticsPart = {
       if (label) { try { vs = await this._verList(label); } catch (e) { vs = []; } }
       const fnName = label ? esc(this._fnName(label)) : '';
       const vrow = (v) => `<label class="chk"><input type="checkbox" name="dver" value="${esc(v.id)}"${v.id === verId ? ' checked' : ''}>${esc(v.name)} <span class="muted">· ${esc(this._verWhen(v.at))}</span></label>`;
-      m.innerHTML = `<div class="dlg diag"><h3>${T('diag_h')}</h3><p class="dtext">${T('diag_lead')}</p>`
+      m.innerHTML = `${dialogOpen({ cls: 'diag', icon: 'mdi:file-download-outline', title: `${T('diag_h')}` })}<p class="dtext">${T('diag_lead')}</p>`
         + `<h4>${T('diag_names_h')}</h4><label class="chk"><input type="checkbox" name="danon">${T('diag_anon')}</label><label class="chk"><input type="checkbox" name="dreal">${T('diag_real')}</label>`
         + `<div class="hint dwarn" hidden>${T('diag_real_warn')}</div>`
         + `<h4>${T('diag_incl_h')}</h4><p class="muted dincl">${T('diag_always')}</p>`
         + (label ? `<label class="chk dincl"><input type="checkbox" name="dsnap">${T('diag_snap', { fnName })}</label>` : '')
         + (vs.length ? `<div class="dvers dincl"><div class="muted">${T('diag_vers', { fnName })}</div>${vs.slice().reverse().map(vrow).join('')}</div>` : '')
         + (label ? `<label class="chk"><input type="checkbox" name="dyaml">${T('diag_yaml', { fnName })}</label><p class="hint dyamlnote" hidden>${T('diag_yaml_note', { fnName })}</p>` : '')
-        + `<div class="dval"></div><div class="btns"><button data-act="modal-cancel">${T('cancel')}</button><button data-act="diag-copy" disabled>${T('diag_copy')}</button><button class="primary" data-act="diag-go" disabled>${T('diag_download')}</button></div></div>`;
+        + `<div class="dval"></div></div><footer class="dft"><div class="dftl"><button type="button" class="fbb fbb-text" data-act="diag-copy" disabled><span>${T('diag_copy')}</span></button></div><div class="dftr"><span class="dreason" id="fbdlgwhy">${T('diag_why')}</span><button type="button" class="fbb fbb-text" data-act="modal-cancel"><span>${T('cancel')}</span></button><button type="button" class="fbb fbb-primary" data-act="diag-go" aria-describedby="fbdlgwhy" disabled><span>${T('diag_download')}</span></button></div></footer></div>`;
     },
     async _diagGo(copy) {
       const m = this._$.modal, val = m.querySelector('.dval'), label = this._data && this._data.ui && this._data.ui.current;
@@ -87,6 +89,6 @@ export const diagnosticsPart = {
       const m = this._$.modal;
       m.hidden = false;
       const store = this._storeMode === 'shared' ? T('shared_between_administrators_functions_board') : T('stored_for_your_user_only');
-      m.innerHTML = `<div class="dlg about"><h3>${T('functions_board')} <span class="muted">${T('v_short', { version: VERSION })}</span></h3><h4>${T('what_it_changes', { extra: this._storeMode === 'shared' ? (this._full() ? T('full_manager') : T('organise_only')) : '' })}</h4><ul>${this._promise().map((x) => `<li>${esc(x)}</li>`).join('')}</ul><h4>${T('where_things_are_kept')}</h4><p>${T('frames_notes_and_positions_are', { store })}</p><h4>${T('how_the_arrows_are_drawn')}</h4><p>${T('from_each_automation_and_script')}</p><h4>${T('diag_about_h')}</h4><p>${T('diag_about_p')}</p><div class="btns">${REPO_URL ? `<a class="lnk" href="${REPO_URL}" target="_blank" rel="noopener">${T('project_page_and_issues')}</a>` : ''}<button data-act="diag"><ha-icon icon="mdi:file-download-outline"></ha-icon>${T('diag_btn')}</button><button data-act="modal-cancel">${T('close')}</button></div></div>`;
+      m.innerHTML = `${dialogOpen({ cls: 'about', icon: 'mdi:information-outline', title: `${T('functions_board')} <span class="muted">${T('v_short', { version: VERSION })}</span>` })}<h4>${T('what_it_changes', { extra: this._storeMode === 'shared' ? (this._full() ? T('full_manager') : T('organise_only')) : '' })}</h4><ul>${this._promise().map((x) => `<li>${esc(x)}</li>`).join('')}</ul><h4>${T('where_things_are_kept')}</h4><p>${T('frames_notes_and_positions_are', { store })}</p><h4>${T('how_the_arrows_are_drawn')}</h4><p>${T('from_each_automation_and_script')}</p><h4>${T('diag_about_h')}</h4><p>${T('diag_about_p')}</p><p class="aboutlink">${REPO_URL ? `<a class="lnk" href="${REPO_URL}" target="_blank" rel="noopener">${T('project_page_and_issues')}</a>` : ''}</p></div><footer class="dft"><div class="dftl"><button type="button" class="fbb fbb-text" data-act="diag"><ha-icon icon="mdi:file-download-outline"></ha-icon><span>${T('diag_btn')}</span></button></div><div class="dftr"><button type="button" class="fbb fbb-secondary" data-act="modal-cancel"><span>${T('close')}</span></button></div></footer></div>`;
     },
 };

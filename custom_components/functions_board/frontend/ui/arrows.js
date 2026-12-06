@@ -1,4 +1,4 @@
-import { P, T, TGT_RE, VERB, analyze, canon, dropRefs, esc, fill, fmtValue, getPath, humanize, refPlace, refsTo, scalar, shorten, toList, toYaml } from '../lib/index.js';
+import { P, T, TGT_RE, VERB, analyze, btn, canon, dialogOpen, dropRefs, esc, fill, fmtValue, getPath, humanize, refPlace, refsTo, scalar, shorten, toList, toYaml } from '../lib/index.js';
 
 export const arrowsPart = {
     /* ======================================================================================================
@@ -95,10 +95,10 @@ export const arrowsPart = {
       if (!ends || !this._full()) return;
       const md = this._$.modal;
       md.hidden = false;
-      md.innerHTML = `<div class="dlg wide"><h3>${T('remove_an_arrow')}</h3><div class="muted">${T('reading_the_config')}</div></div>`;
+      md.innerHTML = `${dialogOpen({ wide: true, title: `${T('remove_an_arrow')}` })}<div class="muted">${T('reading_the_config')}</div></div><footer class="dft"><div class="dftr">${btn({ act: 'modal-cancel', text: T('cancel') })}</div></footer></div>`;
       const o = await this._ownerCfg(ends.owner), other = m.nodes.get(ends.other);
       if (o.err) {
-        md.innerHTML = `<div class="dlg"><h3>${T('remove_an_arrow')}</h3><p class="dtext">${esc(o.err)}</p><div class="btns"><button data-act="modal-cancel">${T('close')}</button><button class="primary" data-act="arw-edit" data-key="${esc(ends.owner)}">${T('open_the_editor')}</button></div></div>`;
+        md.innerHTML = `${dialogOpen({ title: `${T('remove_an_arrow')}` })}<p class="dtext">${esc(o.err)}</p></div><footer class="dft"><div class="dftr"><button type="button" class="fbb fbb-text" data-act="modal-cancel"><span>${T('close')}</span></button><button type="button" class="fbb fbb-primary" data-act="arw-edit" data-key="${esc(ends.owner)}"><span>${T('open_the_editor')}</span></button></div></footer></div>`;
         return;
       }
       const refs = refsTo(o.cfg, o.isScript, ends.other);
@@ -109,8 +109,8 @@ export const arrowsPart = {
         const what = r.mode === 'node' ? T('removes_this', { extra: r.kind === 'trigger' ? 'trigger' : r.kind === 'condition' ? 'condition' : 'step' }) : T('takes_out_of_its_list', { otherName: this._arw.otherName });
         return `<label class="aref"><input type="checkbox" data-aref="${i}" checked><span><b>${esc(refPlace(r))}</b> <span class="muted small">${esc(what)}</span><pre>${esc(shorten(toYaml(node), 600))}</pre></span></label>`;
       };
-      md.innerHTML = `<div class="dlg wide adlg"><h3>${esc(this._arw.otherName)} and ${esc(o.n.name)}</h3>${refs.length ? `<div class="hint">${T('what_s_config_says_about', { name: esc(o.n.name), otherName: esc(this._arw.otherName) })}</div><div class="arefs">${refs.map(row).join('')}</div>`
-          : `<p class="dtext">${T('doesn_t_name_directly_so', { name: esc(o.n.name), otherName: esc(this._arw.otherName), extra: e.via ? ` ${T('the_arrow_comes_through', { boxName: esc(this._boxName(e.via)) })}` : '' })}</p>`}${indirect ? `<div class="hint">${T('it_is_also_read_inside', { indirect: P('n_templates', indirect) })}</div>` : ''}${this._yamlWarn(o.dom)}<div class="aval hint"></div><div class="btns"><button data-act="arw-edit" data-key="${esc(ends.owner)}">${T('open_the_editor')}</button><span class="cnt"></span><button data-act="modal-cancel">${T('cancel')}</button>${refs.length ? `<button class="primary danger" data-act="arw-save">${T('remove')}</button>` : ''}</div></div>`;
+      md.innerHTML = `${dialogOpen({ cls: 'adlg', icon: 'mdi:arrow-right-bold', wide: true, title: `${esc(this._arw.otherName)} and ${esc(o.n.name)}` })}${refs.length ? `<div class="hint">${T('what_s_config_says_about', { name: esc(o.n.name), otherName: esc(this._arw.otherName) })}</div><div class="arefs">${refs.map(row).join('')}</div>`
+          : `<p class="dtext">${T('doesn_t_name_directly_so', { name: esc(o.n.name), otherName: esc(this._arw.otherName), extra: e.via ? ` ${T('the_arrow_comes_through', { boxName: esc(this._boxName(e.via)) })}` : '' })}</p>`}${indirect ? `<div class="hint">${T('it_is_also_read_inside', { indirect: P('n_templates', indirect) })}</div>` : ''}${this._yamlWarn(o.dom)}<div class="aval hint"></div></div><footer class="dft"><div class="dftl"><button type="button" class="fbb fbb-text" data-act="arw-edit" data-key="${esc(ends.owner)}"><span>${T('open_the_editor')}</span></button></div><div class="dftr"><button type="button" class="fbb fbb-text" data-act="modal-cancel"><span>${T('cancel')}</span></button>${refs.length ? `<button type="button" class="fbb fbb-danger fbb-confirm" data-act="arw-save"><span>${T('remove')}</span></button>` : ''}</div></footer></div>`;
     },
     // rev: the arrow is to go into this box, from the box picked next
     _startLink(key, drag, rev) {
@@ -140,14 +140,14 @@ export const arrowsPart = {
       if (!how) { this._toast(T('an_arrow_can_t_go', { name: a.name, name2: b.name })); return; }
       const md = this._$.modal;
       md.hidden = false;
-      md.innerHTML = `<div class="dlg wide"><h3>${T('connect')}</h3><div class="muted">${T('reading_what_home_assistant_offers')}</div></div>`;
+      md.innerHTML = `${dialogOpen({ wide: true, title: `${T('connect')}` })}<div class="muted">${T('reading_what_home_assistant_offers')}</div></div><footer class="dft"><div class="dftr">${btn({ act: 'modal-cancel', text: T('cancel') })}</div></footer></div>`;
       const o = await this._ownerCfg(how.owner);
       if (o.err) {
-        md.innerHTML = `<div class="dlg"><h3>${T('connect')}</h3><p class="dtext">${esc(o.err)}</p><div class="btns"><button data-act="modal-cancel">${T('close')}</button></div></div>`;
+        md.innerHTML = `${dialogOpen({ title: `${T('connect')}` })}<p class="dtext">${esc(o.err)}</p></div><footer class="dft"><div class="dftr"><button type="button" class="fbb fbb-secondary" data-act="modal-cancel"><span>${T('close')}</span></button></div></footer></div>`;
         return;
       }
       const choices = await this._linkChoices(how);
-      if (!choices.length) { md.innerHTML = `<div class="dlg"><h3>${T('connect')}</h3><p class="dtext">${T('home_assistant_offers_nothing_that')}</p><div class="btns"><button data-act="modal-cancel">${T('close')}</button></div></div>`; return; }
+      if (!choices.length) { md.innerHTML = `${dialogOpen({ title: `${T('connect')}` })}<p class="dtext">${T('home_assistant_offers_nothing_that')}</p></div><footer class="dft"><div class="dftr"><button type="button" class="fbb fbb-secondary" data-act="modal-cancel"><span>${T('close')}</span></button></div></footer></div>`; return; }
       this._arw = { mode: 'add', o, how, choices, pick: 0, vals: {}, owner: how.owner, other: how.other };
       this._renderLinkDlg();
     },
@@ -197,7 +197,7 @@ export const arrowsPart = {
       const a = m.nodes.get(w.how.other), owner = w.o.n;
       const lead = { trigger: T('triggers_when', { name: a.name, name2: owner.name }), condition: T('checks_only_if', { name: owner.name, name2: a.name }), action: T('changes_it', { name: owner.name, name2: a.name }), call: T('runs_2', { name: owner.name, name2: a.name }) };
       const kinds = [...new Set(w.choices.map((x) => x.kind))];
-      md.innerHTML = `<div class="dlg wide adlg"><h3>${T('connect_and_2', { name: esc(a.name), name2: esc(owner.name) })}</h3>${kinds.length > 1 ? `<div class="tchoice">${kinds.map((k) => `<button class="chip ${c.kind === k ? 'on' : ''}" data-act="lnk-kind" data-k="${k}">${k === 'trigger' ? T('it_triggers_it') : T('it_is_checked_by_it')}</button>`).join('')}</div>` : ''}<div class="tone">${esc(lead[c.kind])}</div><div class="tchoice">${w.choices.map((x, i) => (x.kind === c.kind ? `<button class="chip ${i === w.pick ? 'on' : ''}" data-act="lnk-pick" data-i="${i}">${esc(x.text)}</button>` : '')).join('')}</div>${c.state ? `<label>${c.state === 'to' ? T('to_empty_any_change') : T('state')}<input name="lstate" value="${esc(w.vals.state || '')}" list="fblstates"><datalist id="fblstates">${this._stateHints(a).map((s) => `<option value="${esc(s)}">`).join('')}</datalist></label>` : ''}${c.fields && c.fields.length ? `<div class="tfields">${c.fields.map((f, i) => this._fieldHTML(f, i, w.vals)).join('')}</div>` : ''}<div class="hint">${T('adds_to', { name: esc(owner.name) })}</div><pre class="yprev"></pre>${this._yamlWarn(w.o.dom)}<div class="aval hint"></div><div class="btns"><button data-act="modal-cancel">${T('cancel')}</button><button class="primary" data-act="arw-save">${T('add')}</button></div></div>`;
+      md.innerHTML = `${dialogOpen({ cls: 'adlg', icon: 'mdi:arrow-right-bold', wide: true, title: `${T('connect_and_2', { name: esc(a.name), name2: esc(owner.name) })}` })}${kinds.length > 1 ? `<div class="tchoice">${kinds.map((k) => `<button class="chip ${c.kind === k ? 'on' : ''}" data-act="lnk-kind" data-k="${k}">${k === 'trigger' ? T('it_triggers_it') : T('it_is_checked_by_it')}</button>`).join('')}</div>` : ''}<div class="tone">${esc(lead[c.kind])}</div><div class="tchoice">${w.choices.map((x, i) => (x.kind === c.kind ? `<button class="chip ${i === w.pick ? 'on' : ''}" data-act="lnk-pick" data-i="${i}">${esc(x.text)}</button>` : '')).join('')}</div>${c.state ? `<label>${c.state === 'to' ? T('to_empty_any_change') : T('state')}<input name="lstate" value="${esc(w.vals.state || '')}" list="fblstates"><datalist id="fblstates">${this._stateHints(a).map((s) => `<option value="${esc(s)}">`).join('')}</datalist></label>` : ''}${c.fields && c.fields.length ? `<div class="tfields">${c.fields.map((f, i) => this._fieldHTML(f, i, w.vals)).join('')}</div>` : ''}<div class="hint">${T('adds_to', { name: esc(owner.name) })}</div><pre class="yprev"></pre>${this._yamlWarn(w.o.dom)}<div class="aval hint"></div></div><footer class="dft"><div class="dftr"><button type="button" class="fbb fbb-text" data-act="modal-cancel"><span>${T('cancel')}</span></button><button type="button" class="fbb fbb-primary" data-act="arw-save"><span>${T('add')}</span></button></div></footer></div>`;
       if (c.fields && c.fields.length) { this._tst = { key: w.how.other, specs: [{ id: 'l', fields: c.fields }], pick: 'l', vals: w.vals }; this._mountFields(this._tst.specs[0]); }
       this._linkPreview();
     },
@@ -241,27 +241,27 @@ export const arrowsPart = {
       return cfg;
     },
     async _arwSave() {
-      const w = this._arw, md = this._$.modal, val = md.querySelector('.aval'), btn = md.querySelector('[data-act="arw-save"]');
+      const w = this._arw, md = this._$.modal, val = md.querySelector('.aval'), goBtn = md.querySelector('[data-act="arw-save"]');
       if (!w) return;
       let after;
       try { after = this._arwResult(); } catch (e) { if (val) val.textContent = e.message || String(e); return; }
       if (w.mode === 'remove' && !w.sel.size) { if (val) val.textContent = T('tick_at_least_one'); return; }
       // Home Assistant checks the new config first; nothing is saved when it doesn't accept it
       const lists = w.o.isScript ? { actions: after.sequence || [] } : { triggers: after.triggers != null ? after.triggers : after.trigger || [], conditions: after.conditions != null ? after.conditions : after.condition || [], actions: after.actions != null ? after.actions : after.action || [] };
-      if (btn) btn.disabled = true;
+      if (goBtn) goBtn.disabled = true;
       let res = null;
       try { res = await this._ws(Object.assign({ type: 'validate_config' }, lists)); } catch (e) { res = null; }
       const bad = res && Object.entries(res).filter(([, v]) => v && v.valid === false);
       if (bad && bad.length) {
         if (val) val.innerHTML = `<b>${T('home_assistant_doesn_t_accept')}</b> ${bad.map(([k, v]) => esc(k + ': ' + v.error)).join('; ')}`;
-        if (btn) btn.disabled = false;
+        if (goBtn) goBtn.disabled = false;
         return;
       }
       const { dom, id, n } = w.o, before = w.o.cfg, label = this._model && this._model.label;
       const text = w.mode === 'add' ? T('connect_and', { boxName: this._boxName(w.other), name: n.name }) : T('remove_from', { boxName: this._boxName(w.other), name: n.name });
       try { await this._saveCfg(dom, id, after); } catch (e) {
         if (val) val.textContent = T('could_not_save_2', { e: (e && (e.message || e.body)) || e });
-        if (btn) btn.disabled = false;
+        if (goBtn) goBtn.disabled = false;
         return;
       }
       if (!this._data.ui.yamlOk) { this._data.ui.yamlOk = true; this._save(); }

@@ -1,4 +1,4 @@
-style {90827 chars, #71c9199a}
+style {90725 chars, #e43a506}
 div.board.m-panel.pc
   aside.list
     div.lhead
@@ -354,32 +354,43 @@ Related, not in this function. Select it to add it."
           button data-act="toast-act" data-i="0" | Undo
       div.drawer hidden role="complementary"
   div.modal
-    div.about.dlg aria-labelledby="fbdlgtitle" aria-modal="true" role="dialog"
-      h3 | Functions board
-        span.muted | v<version>
-      h4 | What it changes · Organize only
-      ul
-        li | Creating a function creates a Home Assistant label, and matching categories if you tick that option.
-        li | Adding or removing a piece adds or removes that label. Items keep their other labels and stay where they are; a category is only set on items that don't have one.
-        li | Pause and Resume turn the function's automations off and on. Resume turns on only the ones Pause turned off.
-        li | Turn off, on a quiet automation in the problems list, turns that automation off; Undo turns it back on.
-        li | The integration raises a Repair (Settings → Repairs) for a function whose automations or scripts use an entity, device, area, floor or label that's gone, and takes it away once nothing is missing. Automations that are turned off, and problems dismissed here, are left out.
-        li | New automations, scripts, helpers and scenes are made in Home Assistant's own editors, in the drawer; the board labels what they create.
-        li | Hide from board leaves the label, everything in it and the layout alone.
-        li | This install is set to Organize only: the board doesn't edit or delete automations, scripts, helpers or devices, and doesn't run tests. Full manager, which adds deleting and tests, is in the Functions Board integration's options.
-        li | The debugger, Watch triggers, monitor boxes and the live checks on arrows only read: watching a trigger never runs the automation.
-        li | Show Node-RED flows (in the Key, off until you switch it on) reads your Node-RED app's flows in your browser to draw what they use. The flows last read (names and entity IDs, no flow code) are kept by the integration for every board.
-        li | Versions: saving one reads the function through Home Assistant's own APIs and keeps a copy in .storage/functions_board.versions. Saving, opening and trying a version in the sandbox change nothing.
-        li | Every change is shown before it happens, and Undo (Ctrl+Z) takes it back, except tests and deleting a helper that an integration set up.
-        li | Nothing leaves your Home Assistant: the board talks only to it, keeps its data in Home Assistant's own storage, and sends no telemetry. Diagnostics are a file you download, anonymized or not as you choose.
-      h4 | Where things are kept
-      p | Frames, notes and positions are shared between administrators (Functions Board integration). Nothing leaves your Home Assistant.
-      h4 | How the arrows are drawn
-      p | From each automation and script config (blueprint ones as Home Assistant fills them in): its triggers, conditions, actions and script calls, the entities behind area, floor and label targets, scenes and groups, notification buttons, and what template and other derived helpers read. Tools outside Home Assistant's own automations and scripts (AppDaemon, pyscript) aren't read.
-      h4 | Diagnostics
-      p | For an issue or a forum post: a file made here, anonymized or with real names, as you choose. Nothing is sent anywhere.
-      div.btns
-        a.lnk href="https://github.com/ToolAndDieGuy/functions-board" | Project page and issues
-        button data-act="diag" | Diagnostics…
-          ha-icon icon="mdi:file-download-outline"
-        button data-act="modal-cancel" | Close
+    div.about.dlg.fbdlg aria-labelledby="fbdlgtitle" aria-modal="true" role="dialog"
+      header.dhd
+        ha-icon.dico icon="mdi:information-outline"
+        div.dtt
+          h3 | Functions board
+            span.muted | v<version>
+        button.dx.fbb.fbb-icon aria-label="Close" data-act="modal-cancel" title="Close" type="button"
+          ha-icon icon="mdi:close"
+      div.dbd
+        h4 | What it changes · Organize only
+        ul
+          li | Creating a function creates a Home Assistant label, and matching categories if you tick that option.
+          li | Adding or removing a piece adds or removes that label. Items keep their other labels and stay where they are; a category is only set on items that don't have one.
+          li | Pause and Resume turn the function's automations off and on. Resume turns on only the ones Pause turned off.
+          li | Turn off, on a quiet automation in the problems list, turns that automation off; Undo turns it back on.
+          li | The integration raises a Repair (Settings → Repairs) for a function whose automations or scripts use an entity, device, area, floor or label that's gone, and takes it away once nothing is missing. Automations that are turned off, and problems dismissed here, are left out.
+          li | New automations, scripts, helpers and scenes are made in Home Assistant's own editors, in the drawer; the board labels what they create.
+          li | Hide from board leaves the label, everything in it and the layout alone.
+          li | This install is set to Organize only: the board doesn't edit or delete automations, scripts, helpers or devices, and doesn't run tests. Full manager, which adds deleting and tests, is in the Functions Board integration's options.
+          li | The debugger, Watch triggers, monitor boxes and the live checks on arrows only read: watching a trigger never runs the automation.
+          li | Show Node-RED flows (in the Key, off until you switch it on) reads your Node-RED app's flows in your browser to draw what they use. The flows last read (names and entity IDs, no flow code) are kept by the integration for every board.
+          li | Versions: saving one reads the function through Home Assistant's own APIs and keeps a copy in .storage/functions_board.versions. Saving, opening and trying a version in the sandbox change nothing.
+          li | Every change is shown before it happens, and Undo (Ctrl+Z) takes it back, except tests and deleting a helper that an integration set up.
+          li | Nothing leaves your Home Assistant: the board talks only to it, keeps its data in Home Assistant's own storage, and sends no telemetry. Diagnostics are a file you download, anonymized or not as you choose.
+        h4 | Where things are kept
+        p | Frames, notes and positions are shared between administrators (Functions Board integration). Nothing leaves your Home Assistant.
+        h4 | How the arrows are drawn
+        p | From each automation and script config (blueprint ones as Home Assistant fills them in): its triggers, conditions, actions and script calls, the entities behind area, floor and label targets, scenes and groups, notification buttons, and what template and other derived helpers read. Tools outside Home Assistant's own automations and scripts (AppDaemon, pyscript) aren't read.
+        h4 | Diagnostics
+        p | For an issue or a forum post: a file made here, anonymized or with real names, as you choose. Nothing is sent anywhere.
+        p.aboutlink
+          a.lnk href="https://github.com/ToolAndDieGuy/functions-board" | Project page and issues
+      footer.dft
+        div.dftl
+          button.fbb.fbb-text data-act="diag" type="button"
+            ha-icon icon="mdi:file-download-outline"
+            span | Diagnostics…
+        div.dftr
+          button.fbb.fbb-secondary data-act="modal-cancel" type="button"
+            span | Close

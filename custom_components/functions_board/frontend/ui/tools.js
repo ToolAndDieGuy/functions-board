@@ -1,4 +1,4 @@
-import { FULL_ONLY_TEST, HELPER_PLATFORMS, NO_MONITOR, OUTCOME, P, T, TARGET_KEYS, TEST_WARN, TGT_RE, TPL_RE, XW, analyze, clock, clockShort, esc, parseLoose, scalar, shorten, toList, whyStopped } from '../lib/index.js';
+import { FULL_ONLY_TEST, HELPER_PLATFORMS, NO_MONITOR, OUTCOME, P, T, TARGET_KEYS, TEST_WARN, TGT_RE, TPL_RE, XW, analyze, btn, clock, clockShort, dialogOpen, esc, parseLoose, scalar, shorten, toList, whyStopped } from '../lib/index.js';
 
 export const toolsPart = {
     /* ======================================================================================================
@@ -79,7 +79,7 @@ export const toolsPart = {
       const spec = t.specs.find((s) => s.id === t.pick) || t.specs[0];
       const m = this._$.modal;
       m.hidden = false;
-      m.innerHTML = `<div class="dlg tdlg"><h3>${T('test_4', { name: esc(n.name) })}</h3>${t.specs.length > 1 ? `<div class="tchoice">${t.specs.map((s) => `<button class="chip ${s.id === spec.id ? 'on' : ''}" data-act="test-pick" data-id="${esc(s.id)}">${esc(s.text)}</button>`).join('')}</div>` : `<div class="tone">${esc(spec.text)}</div>`}${spec.fields.length ? `<div class="tfields">${spec.fields.map((f, i) => this._fieldHTML(f, i, t.vals)).join('')}</div>` : ''}<div class="hint twhat"></div>${this._testOk ? '' : `<div class="warnbox"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${esc(TEST_WARN)}</span></div>`}${t.toolId ? '' : `<label class="chk"><input type="checkbox" name="keep">${T('keep_this_test_on_the')}</label>`}<div class="btns"><button data-act="modal-cancel">${T('cancel')}</button>${t.toolId ? `<button data-act="test-save">${T('save')}</button>` : ''}<button class="primary" data-act="test-run">${T('run_test')}</button></div></div>`;
+      m.innerHTML = `${dialogOpen({ cls: 'tdlg', icon: 'mdi:test-tube', title: `${T('test_4', { name: esc(n.name) })}` })}${t.specs.length > 1 ? `<div class="tchoice">${t.specs.map((s) => `<button class="chip ${s.id === spec.id ? 'on' : ''}" data-act="test-pick" data-id="${esc(s.id)}">${esc(s.text)}</button>`).join('')}</div>` : `<div class="tone">${esc(spec.text)}</div>`}${spec.fields.length ? `<div class="tfields">${spec.fields.map((f, i) => this._fieldHTML(f, i, t.vals)).join('')}</div>` : ''}<div class="hint twhat"></div>${this._testOk ? '' : `<div class="warnbox"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${esc(TEST_WARN)}</span></div>`}${t.toolId ? '' : `<label class="chk"><input type="checkbox" name="keep">${T('keep_this_test_on_the')}</label>`}</div><footer class="dft"><div class="dftl">${t.toolId ? `<button type="button" class="fbb fbb-text" data-act="test-save"><span>${T('save')}</span></button>` : ''}</div><div class="dftr"><button type="button" class="fbb fbb-text" data-act="modal-cancel"><span>${T('cancel')}</span></button><button type="button" class="fbb fbb-primary" data-act="test-run"><span>${T('run_test')}</span></button></div></footer></div>`;
       this._mountFields(spec);
       this._testWhat();
     },
@@ -274,7 +274,7 @@ export const toolsPart = {
       this._pendingTest = test;
       const m = this._$.modal;
       m.hidden = false;
-      m.innerHTML = `<div class="dlg"><h3>${T('run_this_test_2')}</h3><div class="tone">${esc(this._describeTest(test))}</div><div class="warnbox"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${esc(TEST_WARN)}</span></div><div class="hint">${T('the_board_asks_once_per')}</div><div class="btns"><button data-act="modal-cancel">${T('cancel')}</button><button class="primary" data-act="test-confirm">${T('run_test')}</button></div></div>`;
+      m.innerHTML = `${dialogOpen({ title: `${T('run_this_test_2')}` })}<div class="tone">${esc(this._describeTest(test))}</div><div class="warnbox"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${esc(TEST_WARN)}</span></div><div class="hint">${T('the_board_asks_once_per')}</div></div><footer class="dft"><div class="dftr"><button type="button" class="fbb fbb-text" data-act="modal-cancel"><span>${T('cancel')}</span></button><button type="button" class="fbb fbb-primary" data-act="test-confirm"><span>${T('run_test')}</span></button></div></footer></div>`;
     },
     _toolHTML(n) {
       const t = n.tool, pos = `left:${n.x}px;top:${n.y}px;width:${n.w}px;height:${n.h}px`;
@@ -306,7 +306,7 @@ export const toolsPart = {
       const m = this._$.modal, mq = (this._hass.config.components || []).includes('mqtt');
       this._monKind = 'event';
       m.hidden = false;
-      m.innerHTML = `<div class="dlg mdlg"><h3>${T('monitor_box')}</h3><div class="hint">${T('a_box_on_the_board', { extra: mq ? T('or_the_last_10_messages') : '' })}</div>${mq ? `<div class="tchoice"><button class="chip on" data-act="mon-kind" data-k="event">${T('event_type')}</button><button class="chip" data-act="mon-kind" data-k="mqtt">${T('mqtt_topic')}</button></div>` : ''}<label><span class="mlab">${T('event_type')}</span><input name="topic" list="fbevtypes" placeholder="mobile_app_notification_action"><datalist id="fbevtypes"></datalist></label><div class="btns"><button data-act="modal-cancel">${T('cancel')}</button><button class="primary" data-act="mon-make">${T('add')}</button></div></div>`;
+      m.innerHTML = `${dialogOpen({ cls: 'mdlg', icon: 'mdi:monitor-eye', title: `${T('monitor_box')}` })}<div class="hint">${T('a_box_on_the_board', { extra: mq ? T('or_the_last_10_messages') : '' })}</div>${mq ? `<div class="tchoice"><button class="chip on" data-act="mon-kind" data-k="event">${T('event_type')}</button><button class="chip" data-act="mon-kind" data-k="mqtt">${T('mqtt_topic')}</button></div>` : ''}<label><span class="mlab">${T('event_type')}</span><input name="topic" list="fbevtypes" placeholder="mobile_app_notification_action"><datalist id="fbevtypes"></datalist></label></div><footer class="dft"><div class="dftr"><button type="button" class="fbb fbb-text" data-act="modal-cancel"><span>${T('cancel')}</span></button><button type="button" class="fbb fbb-primary" data-act="mon-make"><span>${T('add')}</span></button></div></footer></div>`;
       this._clock.after('focus', 50, () => { const i = m.querySelector('input[name=topic]'); if (i) i.focus(); });
       const types = await this._api('GET', 'events', undefined, { fallback: [] });
       const dl = m.querySelector('#fbevtypes');

@@ -766,10 +766,10 @@ button:focus-visible,.chip:focus-visible,.mi:focus-visible{outline:2px solid var
 .welcome .safe ha-icon{--mdc-icon-size:18px;flex:none}
 .ver{display:flex;align-items:center;justify-content:space-between;gap:6px}
 .ver .ib{padding:2px}.ver ha-icon{--mdc-icon-size:16px;color:var(--secondary-text-color)}
-.dlg.about{width:min(560px,94%);overflow:auto}
-.dlg.about h3 .muted{font-size:13px;font-weight:400}
-.dlg.about h4{margin:6px 0 0;font-size:13px;font-weight:500;color:var(--secondary-text-color);text-transform:uppercase;letter-spacing:.05em}
-.dlg.about ul{margin:0;padding-left:18px;font-size:13.5px;line-height:1.5}.dlg.about p{margin:0;font-size:13.5px;line-height:1.5}
+.dlg.about{width:min(560px,94%)}
+.dlg.about h3 .muted{font-size:var(--fb-t-md);font-weight:normal}
+.dlg.about h4{margin:var(--fb-s2) 0 0;font-size:var(--fb-t-lg);font-weight:var(--fb-w-strong)}
+.dlg.about ul{margin:0;padding-left:var(--fb-s4);line-height:var(--fb-lh)}
 .lnk{margin-right:auto;font-size:13px;color:var(--fb-primary-ink)}
 .cardhint{position:absolute;top:10px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;max-width:90%;padding:6px 6px 6px 12px;border-radius:10px;background:var(--card-background-color);border:1px solid var(--divider-color);font-size:12.5px;color:var(--secondary-text-color);z-index:4}
 .cardhint ha-icon{--mdc-icon-size:18px;flex:none}

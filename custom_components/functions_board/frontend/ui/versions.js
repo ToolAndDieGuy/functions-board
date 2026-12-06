@@ -1,4 +1,4 @@
-import { P, T, VER_DOMAINS, VER_HELPERS, btn, canon, cleanLayout, devIdsIn, dialog, dialogFoot, diffSnapshots, esc, field, swapDevs, uid, verLayoutKey, verPrint } from '../lib/index.js';
+import { P, T, VER_DOMAINS, VER_HELPERS, btn, canon, cleanLayout, devIdsIn, dialog, dialogFoot, dialogOpen, diffSnapshots, esc, field, swapDevs, uid, verLayoutKey, verPrint } from '../lib/index.js';
 
 export const versionsPart = {
     /* ======================================================================================================
@@ -359,7 +359,7 @@ export const versionsPart = {
       if (!this._full()) { this._toast(T('ver_restore_full')); return; }
       const label = this._data.ui.current, m = this._$.modal;
       m.hidden = false;
-      m.innerHTML = `<div class="dlg"><h3>${T('ver_restore_h0')}</h3><div class="muted">${T('ver_checking')}</div></div>`;
+      m.innerHTML = `${dialogOpen({ title: `${T('ver_restore_h0')}` })}<div class="muted">${T('ver_checking')}</div></div><footer class="dft"><div class="dftr">${btn({ act: 'modal-cancel', text: T('cancel') })}</div></footer></div>`;
       let v, plan;
       let savedAs = null;
       try {
@@ -367,7 +367,7 @@ export const versionsPart = {
         // is what's there now already one of the saved versions? (then a backup would only be another copy)
         const act = (await this._verResolve(label)).active;
         savedAs = act && act.id !== id ? act : null;
-      } catch (e) { m.innerHTML = `<div class="dlg"><h3>${T('ver_restore_h0')}</h3><p class="dtext">${esc((e && (e.message || e.code)) || e)}</p><div class="btns"><button data-act="modal-cancel">${T('close')}</button></div></div>`; return; }
+      } catch (e) { m.innerHTML = `${dialogOpen({ title: `${T('ver_restore_h0')}` })}<p class="dtext">${esc((e && (e.message || e.code)) || e)}</p></div><footer class="dft"><div class="dftr"><button type="button" class="fbb fbb-secondary" data-act="modal-cancel"><span>${T('close')}</span></button></div></footer></div>`; return; }
       this._verPending = { label, v, plan, devmap: {}, savedAs };
       this._verRestoreDlg();
     },
@@ -419,13 +419,13 @@ export const versionsPart = {
       const label = this._data.ui.current, m = this._$.modal;
       if (!label) return;
       m.hidden = false;
-      m.innerHTML = `<div class="dlg vcdlg"><h3>${T('ver_cmp_btn')}</h3><div class="muted">${T('ver_checking')}</div></div>`;
+      m.innerHTML = `${dialogOpen({ cls: 'vcdlg', icon: 'mdi:compare-horizontal', title: `${T('ver_cmp_btn')}` })}<div class="muted">${T('ver_checking')}</div></div><footer class="dft"><div class="dftr">${btn({ act: 'modal-cancel', text: T('cancel') })}</div></footer></div>`;
       try {
         const [{ vs }, v, live] = await Promise.all([this._verListAll(label), this._verGet(label, id), this._verSnapshot(label)]);
         this._verCmp = { label, v, vs: vs || [], live, otherId: '' };
         await this._verCompareRender();
       } catch (e) {
-        m.innerHTML = `<div class="dlg"><h3>${T('ver_cmp_btn')}</h3><p class="dtext">${esc((e && (e.message || e.code)) || e)}</p><div class="btns"><button data-act="modal-cancel">${T('close')}</button></div></div>`;
+        m.innerHTML = `${dialogOpen({ title: `${T('ver_cmp_btn')}` })}<p class="dtext">${esc((e && (e.message || e.code)) || e)}</p></div><footer class="dft"><div class="dftr"><button type="button" class="fbb fbb-secondary" data-act="modal-cancel"><span>${T('close')}</span></button></div></footer></div>`;
       }
     },
     async _verCompareRender() {
@@ -442,10 +442,10 @@ export const versionsPart = {
       const opts = `<option value=""${!c.otherId ? ' selected' : ''}>${T('ver_cmp_live')}</option>`
         + c.vs.slice().reverse().filter((x) => x.id !== c.v.id).map((x) => `<option value="${esc(x.id)}"${c.otherId === x.id ? ' selected' : ''}>${esc(x.name)} (${esc(this._verWhen(x.at))})</option>`).join('');
       m.hidden = false;
-      m.innerHTML = `<div class="dlg vcdlg"><h3>${T('ver_cmp_h', { name: esc(c.v.name) })}</h3>`
+      m.innerHTML = `${dialogOpen({ cls: 'vcdlg', icon: 'mdi:compare-horizontal', title: `${T('ver_cmp_h', { name: esc(c.v.name) })}` })}`
         + `<label>${T('ver_cmp_against')}<select name="vcmp">${opts}</select></label>`
         + `<div class="vclist">${this._verDiffHtml(diff)}</div>`
-        + `<div class="btns"><button data-act="modal-cancel">${T('close')}</button></div></div>`;
+        + `</div><footer class="dft"><div class="dftr"><button type="button" class="fbb fbb-secondary" data-act="modal-cancel"><span>${T('close')}</span></button></div></footer></div>`;
     },
     _verRestoreDlg() {
       const p = this._verPending, { v, plan } = p, snap = v.snapshot, m = this._$.modal, nm = (k) => esc((snap.items[k] && snap.items[k].name) || this._boxName(k));
@@ -462,7 +462,7 @@ export const versionsPart = {
         return `<div class="vaddrow"><span class="tag">${esc(this._tagOf(k))}</span><span class="vaddnm" title="${esc(rawName)}">${esc(rawName)}</span><select class="vextra" data-k="${esc(k)}" aria-label="${esc(T('ver_added_pick', { name: rawName }))}">${opts}</select></div>`;
       }).join('');
       m.hidden = false;
-      m.innerHTML = `<div class="dlg wide vrdlg"><h3>${T('ver_restore_h', { name: esc(v.name) })}</h3><p class="dtext">${T('ver_restore_lead', { fnName: esc(this._fnName(p.label)), when: esc(this._verWhen(v.at)) })}</p>`
+      m.innerHTML = `${dialogOpen({ cls: 'vrdlg', icon: 'mdi:restore', wide: true, title: `${T('ver_restore_h', { name: esc(v.name) })}` })}<p class="dtext">${T('ver_restore_lead', { fnName: esc(this._fnName(p.label)), when: esc(this._verWhen(v.at)) })}</p>`
         + `<ul class="vplan">${line(plan.write, P('ver_p_write', plan.write.length))}${line(plan.recreate, P('ver_p_recreate', plan.recreate.length))}${line(plan.rejoin, P('ver_p_rejoin', plan.rejoin.length))}${line(plan.same, P('ver_p_same', plan.same.length))}${line(plan.yaml, P('ver_p_yaml', plan.yaml.length))}${snap.layout ? `<li>${T('ver_p_layout')}</li>` : ''}</ul>`
         + (plan.plainDiff && plan.plainDiff.items.length ? `<h4>${T('ver_restore_changes_h')}</h4>${this._verDiffHtml(plan.plainDiff)}` : '')
         + ((plan.writeShared || []).length ? `<div class="dwarn vwshared"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${T('ver_write_shared', { list: plan.writeShared.map((x) => nm(x.k) + ' (' + esc(x.why) + ')').join(', ') })}</span></div>` : '')
@@ -473,7 +473,7 @@ export const versionsPart = {
         // first is ticked (0.11.3: making another version active never loses what's there)
         + (p.savedAs ? `<div class="hint">${T('ver_now_saved_as', { name: esc(p.savedAs.name) })}</div>` : `<label class="chk vbackup"><input type="checkbox" name="vbackup" checked>${T('ver_restore_backup')}</label><div class="hint">${T('ver_restore_unsaved')}</div>`)
         + [...doms].filter((d) => d === 'automation' || d === 'script').map((d) => this._yamlWarn(d)).join('')
-        + `<div class="aval hint"></div><div class="btns"><button data-act="modal-cancel">${T('cancel')}</button><button class="primary" data-act="ver-restore-go">${T('ver_restore')}</button></div></div>`;
+        + `<div class="aval hint"></div></div><footer class="dft"><div class="dftr"><button type="button" class="fbb fbb-text" data-act="modal-cancel"><span>${T('cancel')}</span></button><button type="button" class="fbb fbb-primary" data-act="ver-restore-go"><span>${T('ver_restore')}</span></button></div></footer></div>`;
       // a replaced device: Home Assistant's own device picker, or a plain list if it isn't loaded
       m.querySelectorAll('.vdevpick').forEach((box) => {
         const old = box.dataset.old;
