@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.22.0 (2026-12-06)
+## Unreleased
 
 Snapshots of your home, kept before the board changes anything, and a way to put one back. Underneath, every change the board makes now goes through one place that checks it first.
 
