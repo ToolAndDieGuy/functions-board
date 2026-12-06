@@ -1,0 +1,103 @@
+// Undo made by the write gateway (0.22.0, class Recorder in lib/recorder.js): each write recorded with what was
+// there before; undo, redo, and the check that nothing was changed elsewhere since. Run: node --test tests/recorder.test.js
+const { Recorder } = require('./lib/board-lib');
+const { check } = require('./lib/check');
+
+// a home held in hand: configs, the entity registry, labels, a helper list, states
+function home() {
+  const h = {
+    cfg: { 'automation/1': { id: '1', alias: 'Before' } },
+    ents: { 'light.a': { entity_id: 'light.a', name: null, labels: ['b', 'a'] } },
+    labels: [{ label_id: 'garage', name: 'Garage', icon: null }],
+    helpers: { input_boolean: [{ id: 'guest', name: 'Guest' }] },
+    states: { 'automation.x': { state: 'on' }, 'automation.y': { state: 'off' } },
+    calls: [],
+  };
+  const w = {
+    saveConfig: async (dom, id, cfg) => { h.calls.push(['save', dom, id]); h.cfg[dom + '/' + id] = JSON.parse(JSON.stringify(cfg)); },
+    deleteConfig: async (dom, id) => { h.calls.push(['delete', dom, id]); delete h.cfg[dom + '/' + id]; },
+    registry: async (reg, op, data) => {
+      h.calls.push(['registry', reg, op]);
+      if (reg === 'entity') Object.assign(h.ents[data.entity_id], Object.fromEntries(Object.entries(data).filter(([k]) => k !== 'entity_id')));
+      if (reg === 'label' && op === 'update') Object.assign(h.labels.find((l) => l.label_id === data.label_id), data);
+      if (reg === 'label' && op === 'create') { const l = Object.assign({ label_id: 'new' + h.labels.length }, data); h.labels.push(l); return l; }
+      if (reg === 'label' && op === 'delete') h.labels = h.labels.filter((l) => l.label_id !== data.label_id);
+      return {};
+    },
+    helper: async (dom, op, data) => {
+      h.calls.push(['helper', dom, op]);
+      const list = h.helpers[dom];
+      if (op === 'update') Object.assign(list.find((x) => x.id === data[dom + '_id']), Object.fromEntries(Object.entries(data).filter(([k]) => k !== dom + '_id')));
+      if (op === 'create') { const it = Object.assign({ id: 'made' + list.length }, data); list.push(it); return it; }
+      if (op === 'delete') h.helpers[dom] = list.filter((x) => x.id !== data[dom + '_id']);
+      return {};
+    },
+    service: async (d, s, data, target) => { h.calls.push(['service', s, [].concat(target.entity_id).join()]); [].concat(target.entity_id).forEach((id) => { h.states[id] = { state: s === 'turn_on' ? 'on' : 'off' }; }); },
+  };
+  const link = {
+    api: async (m, path) => { const k = path.replace(/^config\/(\w+)\/config\//, '$1/'); return h.cfg[k] ? JSON.parse(JSON.stringify(h.cfg[k])) : null; },
+    ask: async (msg) => {
+      if (msg.type === 'config/entity_registry/get') return h.ents[msg.entity_id] ? JSON.parse(JSON.stringify(h.ents[msg.entity_id])) : null;
+      if (msg.type === 'config/label_registry/list') return JSON.parse(JSON.stringify(h.labels));
+      const d = /^(\w+)\/list$/.exec(msg.type); if (d) return JSON.parse(JSON.stringify(h.helpers[d[1]] || []));
+      return null;
+    },
+  };
+  h.rec = () => new Recorder(w, link, { state: (id) => h.states[id] });
+  return h;
+}
+
+(async () => {
+  {
+    const h = home(), r = h.rec();
+    await r.saveConfig('automation', '1', { id: '1', alias: 'After' });
+    await r.saveConfig('automation', '2', { id: '2', alias: 'New' });
+    check('a change set: unchanged since, ready to undo', await r.unchanged('undo'), null);
+    await r.undo();
+    check('undo: a config changed is saved back as it was; one made is deleted, last first', h.cfg['automation/1'].alias === 'Before' && !h.cfg['automation/2'] && h.calls.slice(-2).map((c) => c[0]).join() === 'delete,save', h.calls);
+    check('... then unchanged since, ready to redo', await r.unchanged('redo'), null);
+    await r.redo();
+    check('redo: made again as the change set left them', h.cfg['automation/1'].alias === 'After' && h.cfg['automation/2'].alias === 'New', h.cfg);
+    h.cfg['automation/1'].alias = 'Edited in Home Assistant';
+    check('changed elsewhere since: undo is told so (and doesn\'t have to overwrite it)', (await r.unchanged('undo')) === false, null);
+  }
+  {
+    const h = home(), r = h.rec();
+    await r.registry('entity', 'update', { entity_id: 'light.a', labels: ['a', 'b', 'c'], name: 'Lamp' });
+    check('registry: only the fields written are compared (labels in any order)', await r.unchanged('undo'), h.ents);
+    await r.undo();
+    check('registry undo: each field as it was', h.ents['light.a'].name === null && h.ents['light.a'].labels.join() === 'b,a', h.ents['light.a']);
+    const r2 = h.rec();
+    const made = await r2.registry('label', 'create', { name: 'Porch' });
+    await r2.registry('label', 'update', { label_id: 'garage', name: 'Garage 2' });
+    await r2.undo();
+    check('a label made is deleted; one renamed is named back', !h.labels.some((l) => l.label_id === made.label_id) && h.labels.find((l) => l.label_id === 'garage').name === 'Garage', h.labels);
+    await r2.redo();
+    check('redo makes it again (under a new id), and checks it by that id', h.labels.some((l) => l.name === 'Porch') && await r2.unchanged('undo'), h.labels);
+  }
+  {
+    const h = home(), r = h.rec();
+    await r.helper('input_boolean', 'update', { input_boolean_id: 'guest', name: 'Guests' });
+    await r.helper('input_boolean', 'create', { name: 'Away' });
+    check('helpers: unchanged since', await r.unchanged('undo'), h.helpers);
+    await r.undo();
+    check('helper undo: settings as they were, one made deleted', h.helpers.input_boolean.length === 1 && h.helpers.input_boolean[0].name === 'Guest', h.helpers);
+  }
+  {
+    const h = home(), r = h.rec();
+    await r.service('automation', 'turn_off', {}, { entity_id: ['automation.x', 'automation.y'] });
+    await r.undo();
+    check('automations turned off: undo puts each back as it was (on stays on, off stays off)', h.states['automation.x'].state === 'on' && h.states['automation.y'].state === 'off' && !h.calls.some((c) => c[0] === 'service' && c[1] === 'turn_on' && c[2].includes('automation.y')), h.calls);
+    let refused = null;
+    try { await r.service('light', 'turn_on', {}, { entity_id: 'light.a' }); } catch (e) { refused = e.message; }
+    check('what it can\'t take back it refuses, before anything is written', /can't take back light\.turn_on/.test(refused || '') && !h.calls.some((c) => c[1] === 'turn_on' && c[2] === 'light.a'), refused);
+  }
+  {
+    const h = home(), r = h.rec();
+    let undone = 0, redone = 0;
+    await r.saveConfig('automation', '1', { id: '1', alias: 'After' });
+    const s = r.step({ label: 'garage', text: 'rename', onUndo: () => { undone++; }, onRedo: () => { redone++; } });
+    await s.undo(); await s.redo();
+    check('step(): the board\'s undo step, with what its own data does on undo and redo', s.label === 'garage' && s.text === 'rename' && undone === 1 && redone === 1 && typeof s.check === 'function' && await s.check('undo'), null);
+  }
+})();

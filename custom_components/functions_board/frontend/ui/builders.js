@@ -271,28 +271,24 @@ export const buildersPart = {
       const cfg = notifyScript(spec, { alias: b.name, icon: b.icon, description: b.desc });
       const before = b.oid ? await this._fetchConfig(key) : null, L = this._layout(label), had = L.builders && L.builders[key] ? L.builders[key].spec : null;
       goBtn.disabled = true;
-      const put = async (c, sp) => {
-        await this._saveCfg('script', oid, c);
+      // (0.22.0: the script's write recorded by the gateway, for Undo; the spec kept in the layout beside it)
+      const rec = this._rec();
+      const setSpec = (sp) => {
         const LL = this._layout(label);
         LL.builders = Object.assign({}, LL.builders || {});
         if (sp) LL.builders[key] = { kind: 'notify', spec: sp }; else delete LL.builders[key];
         this._save();
       };
-      try { await put(cfg, spec); } catch (e) { val.textContent = T('nb_not_saved', { e: errText(e) }); goBtn.disabled = false; return; }
+      try { await rec.saveConfig('script', oid, cfg); setSpec(spec); } catch (e) { val.textContent = T('nb_not_saved', { e: errText(e) }); goBtn.disabled = false; return; }
       let labelled = null;
       if (!b.oid) labelled = await this._bldLabel(key, label);
       this._closeModal();
       this._bld = null;
-      const gone = async () => {
-        await this._w.deleteConfig('script', oid);
-        this._store.changed('cfg:');
-        const LL = this._layout(label); LL.builders = Object.assign({}, LL.builders || {}); delete LL.builders[key]; this._save();
-      };
-      this._history({
+      this._history(rec.step({
         label, text: b.oid ? T('nb_step_edit', { name: b.name }) : T('nb_step_new', { name: b.name }),
-        undo: () => (before ? put(before, had) : gone()),
-        redo: async () => { await put(cfg, spec); if (!before) await this._bldLabel(key, label); },
-      });
+        onUndo: () => { this._store.changed('cfg:'); setSpec(had); },
+        onRedo: async () => { if (!before) await this._bldLabel(key, label); setSpec(spec); },
+      }));
       this._toast(b.oid ? T('nb_saved', { name: b.name }) : labelled === false ? T('nb_made_unlabelled', { name: b.name }) : T('nb_made', { name: b.name, fnName: this._fnName(label) }), [{ text: T('undo'), fn: () => this._undo() }]);
     },
     // (0.22.0: once Home Assistant has its registry entry, through the write gateway's find)
@@ -481,8 +477,9 @@ export const buildersPart = {
       const L = this._layout(label), had = b.key && L.builders && L.builders[b.key] ? L.builders[b.key] : null;
       goBtn.disabled = true;
       let key = b.key, labelled = null;
+      const rec = this._rec();
       try {
-        await this._saveCfg('automation', oid, Object.assign({ id: oid }, cfg));
+        await rec.saveConfig('automation', oid, Object.assign({ id: oid }, cfg));
         if (!key) {
           key = await this._arFind(oid);
           labelled = key ? await this._bldLabel(key, label) : false;
@@ -497,24 +494,17 @@ export const buildersPart = {
       this._closeModal();
       this._bld = null;
       const finalKey = key;
-      this._history({
+      const setRecipe = (r) => {
+        if (!finalKey) return;
+        const LL = this._layout(label); LL.builders = Object.assign({}, LL.builders || {});
+        if (r) LL.builders[finalKey] = r; else delete LL.builders[finalKey];
+        this._save();
+      };
+      this._history(rec.step({
         label, text: b.oid ? T('nb_step_edit', { name: b.name }) : T('nb_step_new', { name: b.name }),
-        undo: async () => {
-          if (before) await this._saveCfg('automation', oid, before);
-          else await this._w.deleteConfig('automation', oid);
-          this._store.changed('cfg:');
-          if (!finalKey) return;
-          const LL = this._layout(label); LL.builders = Object.assign({}, LL.builders || {});
-          if (had) LL.builders[finalKey] = had; else delete LL.builders[finalKey];
-          this._save();
-        },
-        redo: async () => {
-          await this._saveCfg('automation', oid, Object.assign({ id: oid }, cfg));
-          if (!finalKey) return;
-          if (!before) await this._bldLabel(finalKey, label);
-          const LL = this._layout(label); LL.builders = Object.assign({}, LL.builders || {}); LL.builders[finalKey] = { kind: b.kind, spec }; this._save();
-        },
-      });
+        onUndo: () => { this._store.changed('cfg:'); setRecipe(had); },
+        onRedo: async () => { if (finalKey && !before) await this._bldLabel(finalKey, label); setRecipe({ kind: b.kind, spec }); },
+      }));
       this._toast(b.oid ? T('nb_saved', { name: b.name }) : labelled === false ? T('nb_made_unlabelled', { name: b.name }) : T('nb_made', { name: b.name, fnName: this._fnName(label) }), [{ text: T('undo'), fn: () => this._undo() }]);
     },
     // the automation a recipe just wrote, by its id: its state once Home Assistant has it, else its registry entry; never a

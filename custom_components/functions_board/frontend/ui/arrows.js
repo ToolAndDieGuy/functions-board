@@ -259,7 +259,8 @@ export const arrowsPart = {
       }
       const { dom, id, n } = w.o, before = w.o.cfg, label = this._model && this._model.label;
       const text = w.mode === 'add' ? T('connect_and', { boxName: this._boxName(w.other), name: n.name }) : T('remove_from', { boxName: this._boxName(w.other), name: n.name });
-      try { await this._saveCfg(dom, id, after); } catch (e) {
+      const rec = this._rec();
+      try { await rec.saveConfig(dom, id, after); } catch (e) {
         if (val) val.textContent = T('could_not_save_2', { e: errText(e) });
         if (goBtn) goBtn.disabled = false;
         return;
@@ -267,9 +268,8 @@ export const arrowsPart = {
       if (!this._data.ui.yamlOk) { this._data.ui.yamlOk = true; this._save(); }
       this._arw = null; this._tst = null;
       this._closeModal();
-      // put back exactly the config it had, unless someone has changed it since
-      const same = async (want) => { const now = await this._api('GET', `config/${dom}/config/${encodeURIComponent(id)}`, undefined, { fallback: null }); return canon(now) === canon(want); };
-      this._history({ label, text, check: (dir) => same(dir === 'undo' ? after : before), undo: () => this._saveCfg(dom, id, before), redo: () => this._saveCfg(dom, id, after) });
+      // put back exactly the config it had, unless someone has changed it since (0.22.0: recorded by the gateway)
+      this._history(rec.step({ label, text }));
       this._toast(T('saved_through_home_assistant_s', { text }), [{ text: T('undo'), fn: () => this._undo() }]);
       this._configChanged();
     },

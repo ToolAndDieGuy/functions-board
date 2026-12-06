@@ -1,0 +1,160 @@
+// Undo made by the write gateway (0.22.0, class Recorder): a change set. Each write made through a recorder is made
+// through the gateway as any other, and kept with what was there before it, so it can be taken back (undo), made
+// again (redo), and checked first: an undo whose item was changed somewhere else since (Home Assistant's editor,
+// another board) says so instead of overwriting it. The board turns a recorder into an undo step with step().
+//
+// What it can record: a config saved, a registry entry updated or made (labels, categories), a helper updated or
+// made, an automation turned on or off, a setup-flow helper's settings. A delete is taken back by the restore engine
+// (a deleted item's Undo), not here.
+import { canon } from './constants.js';
+
+// lists of names (labels) compared whatever order Home Assistant keeps them in
+const norm = (v) => (Array.isArray(v) && v.every((x) => typeof x === 'string') ? [...v].sort() : v);
+const ID_KEY = { entity: 'entity_id', device: 'device_id', area: 'area_id', floor: 'floor_id', label: 'label_id' };
+
+export class Recorder {
+  // w: the write gateway; link: the board's Link (reads only); opt: { state(entity_id) } the state the board holds
+  constructor(w, link, opt = {}) {
+    this.w = w;
+    this.link = link;
+    this.state = opt.state || (() => null);
+    this.steps = [];
+  }
+
+  // ---- what's there now (each null when there's nothing)
+  _cfg(dom, id) { return this.link.api('GET', `config/${dom}/config/${encodeURIComponent(id)}`, undefined, { optional: 'one not saved yet has no stored config', fallback: null }); }
+  async _entry(reg, data) {
+    if (reg === 'entity') return this.link.ask({ type: 'config/entity_registry/get', entity_id: data.entity_id }, { optional: 'an entity set up in YAML has no registry entry', fallback: null });
+    if (reg === 'category') {
+      const list = await this.link.ask({ type: 'config/category_registry/list', scope: data.scope }, { optional: 'a scope with no categories yet', fallback: [] });
+      return (list || []).find((c) => c.category_id === data.category_id) || null;
+    }
+    const list = await this.link.ask({ type: `config/${reg}_registry/list` }, { optional: 'read to compare, nothing changed', fallback: [] });
+    return (list || []).find((x) => x[ID_KEY[reg]] === data[ID_KEY[reg]] || x.id === data[ID_KEY[reg]]) || null;
+  }
+  async _helper(dom, id) {
+    const list = await this.link.ask({ type: dom + '/list' }, { optional: 'a helper domain not set up has no list of helpers', fallback: [] });
+    return (list || []).find((x) => String(x.id) === String(id)) || null;
+  }
+  _push(s) { this.steps.push(s); return s.result; }
+
+  // ---- writes, recorded
+  async saveConfig(dom, id, cfg) {
+    const before = await this._cfg(dom, id);
+    const result = await this.w.saveConfig(dom, id, cfg);
+    return this._push({
+      result,
+      undo: () => (before ? this.w.saveConfig(dom, id, before) : this.w.deleteConfig(dom, id)),
+      redo: () => this.w.saveConfig(dom, id, cfg),
+      now: () => this._cfg(dom, id), before, after: cfg,
+    });
+  }
+  async registry(reg, op, data) {
+    if (op === 'update') {
+      const fields = Object.keys(data).filter((k) => k !== ID_KEY[reg] && !(reg === 'category' && (k === 'scope' || k === 'category_id')));
+      const was = await this._entry(reg, data);
+      const keyOf = reg === 'category' ? { scope: data.scope, category_id: data.category_id } : { [ID_KEY[reg]]: data[ID_KEY[reg]] };
+      const before = Object.assign({}, keyOf, Object.fromEntries(fields.map((f) => [f, was ? was[f] ?? null : null])));
+      const result = await this.w.registry(reg, op, data);
+      const pick = (e) => (e ? Object.fromEntries(fields.map((f) => [f, norm(e[f] ?? null)])) : null);
+      return this._push({
+        result,
+        undo: () => this.w.registry(reg, 'update', before),
+        redo: () => this.w.registry(reg, 'update', data),
+        now: async () => pick(await this._entry(reg, data)), before: pick(before), after: pick(data),
+      });
+    }
+    if (op === 'create' && (reg === 'label' || reg === 'category')) {
+      const made = await this.w.registry(reg, op, data);
+      const s = {
+        result: made,
+        id: reg === 'label' ? made.label_id : made.category_id,
+        undo: () => this.w.registry(reg, 'delete', reg === 'label' ? { label_id: s.id } : { scope: data.scope, category_id: s.id }),
+        redo: async () => { const again = await this.w.registry(reg, 'create', data); s.id = reg === 'label' ? again.label_id : again.category_id; },
+        now: async () => ((await this._entry(reg, reg === 'label' ? { label_id: s.id } : { scope: data.scope, category_id: s.id })) ? 'there' : 'gone'),
+        before: 'gone', after: 'there',
+      };
+      return this._push(s);
+    }
+    throw new Error(`a recorder can't take back ${reg} ${op}`);
+  }
+  async helper(dom, op, data) {
+    const hid = data[dom + '_id'];
+    if (op === 'update') {
+      const was = await this._helper(dom, hid);
+      const before = was ? Object.assign({}, was, { [dom + '_id']: hid }) : null;
+      if (before) delete before.id;
+      const result = await this.w.helper(dom, op, data);
+      const strip = (x) => { if (!x) return null; const o = Object.assign({}, x); delete o.id; delete o[dom + '_id']; return o; };
+      return this._push({
+        result,
+        undo: () => this.w.helper(dom, 'update', before),
+        redo: () => this.w.helper(dom, 'update', data),
+        now: async () => strip(await this._helper(dom, hid)), before: strip(before), after: strip(data),
+      });
+    }
+    if (op === 'create') {
+      const made = await this.w.helper(dom, op, data);
+      const s = {
+        result: made, id: made && made.id,
+        undo: () => this.w.helper(dom, 'delete', { [dom + '_id']: s.id }),
+        redo: async () => { const again = await this.w.helper(dom, 'create', data); s.id = again && again.id; },
+        now: async () => ((await this._helper(dom, s.id)) ? 'there' : 'gone'), before: 'gone', after: 'there',
+      };
+      return this._push(s);
+    }
+    throw new Error(`a recorder can't take back ${dom} ${op}`);
+  }
+  // an automation turned on or off (one entity id or a list): taken back to what each was
+  async service(domain, service, data, target) {
+    if (domain !== 'automation' || !['turn_on', 'turn_off'].includes(service)) throw new Error(`a recorder can't take back ${domain}.${service}`);
+    const ids = [].concat((target && target.entity_id) || (data && data.entity_id) || []);
+    const was = Object.fromEntries(ids.map((id) => [id, (this.state(id) || {}).state || null]));
+    const result = await this.w.service(domain, service, data, target);
+    const to = service === 'turn_on' ? 'on' : 'off';
+    const states = () => Object.fromEntries(ids.map((id) => [id, (this.state(id) || {}).state || null]));
+    return this._push({
+      result,
+      undo: async () => {
+        const on = ids.filter((id) => was[id] === 'on'), off = ids.filter((id) => was[id] === 'off');
+        if (on.length) await this.w.service('automation', 'turn_on', {}, { entity_id: on });
+        if (off.length) await this.w.service('automation', 'turn_off', {}, { entity_id: off });
+      },
+      redo: () => this.w.service(domain, service, data, target),
+      now: async () => states(), before: was, after: Object.fromEntries(ids.map((id) => [id, to])),
+    });
+  }
+  async flowWrite(entryId, body) {
+    const was = await this.w.flowRead(entryId, { optional: 'read to take it back, nothing changed', fallback: null });
+    const result = await this.w.flowWrite(entryId, body);
+    const values = async () => { const r = await this.w.flowRead(entryId, { optional: 'read to compare, nothing changed', fallback: null }); return r ? r.values : null; };
+    const after = await values();
+    return this._push({
+      result,
+      undo: () => this.w.flowWrite(entryId, Object.assign({}, was ? was.values : {})),
+      redo: () => this.w.flowWrite(entryId, body),
+      now: values, before: was ? was.values : null, after,
+    });
+  }
+
+  // ---- taking it back
+  async undo() { for (const s of this.steps.slice().reverse()) await s.undo(); }
+  async redo() { for (const s of this.steps) await s.redo(); }
+  // everything still as this left it (dir 'undo') or as it was before (dir 'redo'): nothing changed elsewhere since
+  async unchanged(dir) {
+    for (const s of this.steps) {
+      const want = dir === 'undo' ? s.after : s.before;
+      if (canon(await s.now()) !== canon(want)) return false;
+    }
+    return true;
+  }
+  // the undo step the board keeps (with what its own data does on undo and redo, if anything)
+  step({ label, text, onUndo, onRedo }) {
+    return {
+      label, text,
+      check: (dir) => this.unchanged(dir),
+      undo: async () => { await this.undo(); if (onUndo) await onUndo(); },
+      redo: async () => { await this.redo(); if (onRedo) await onRedo(); },
+    };
+  }
+}

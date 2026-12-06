@@ -1,4 +1,4 @@
-import { BADGES, CAPTURE_KEY, Clock, DEFS, EXACT_RE, FULL_ONLY_TEST, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HOP, HomeSnapshots, ICONS, LANG, Link, NH, NOTIFY_EVENTS, NW, P, PROTO, ROLE_RANK, SAME_ORIGIN, SBX_PRESS, STORE, STYLE, Store, T, TARGET_KEYS, TGT_RE, TPL_RE, TYPE, VER_HELPERS, VER_OK_ACTS, WARM_MS, Writer, XH, XW, actionMap, ago, analyze, anchor, arrowGeo, bothWays, btn, clash, cleanCheck, cleanLayout, clock, cssColor, dialog, dialogFoot, edgeGeom, errText, esc, fill, findFunctions, findProblems, focusSet, inside, isWrite, layered, lessMotion, loopEdges, markProblems, morph, orthoAll, orthoSides, portYs, regSig, restoreApply, restorePlan, roundPath, setCurved, setDomains, setLang, shorten, sides, toList, toLoose, uid } from './lib/index.js';
+import { BADGES, CAPTURE_KEY, Clock, DEFS, EXACT_RE, FULL_ONLY_TEST, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HOP, HomeSnapshots, ICONS, LANG, Link, NH, NOTIFY_EVENTS, NW, P, PROTO, ROLE_RANK, Recorder, SAME_ORIGIN, SBX_PRESS, STORE, STYLE, Store, T, TARGET_KEYS, TGT_RE, TPL_RE, TYPE, VER_HELPERS, VER_OK_ACTS, WARM_MS, Writer, XH, XW, actionMap, ago, analyze, anchor, arrowGeo, bothWays, btn, clash, cleanCheck, cleanLayout, clock, cssColor, dialog, dialogFoot, edgeGeom, errText, esc, fill, findFunctions, findProblems, focusSet, inside, isWrite, layered, lessMotion, loopEdges, markProblems, morph, orthoAll, orthoSides, portYs, regSig, restoreApply, restorePlan, roundPath, setCurved, setDomains, setLang, shorten, sides, toList, toLoose, uid } from './lib/index.js';
 
 let REG = null, DESC = null;
 
@@ -162,6 +162,8 @@ export class FunctionsBoard extends HTMLElement {
     _put(el, html) { morph(el, html); }
     _api(method, path, body, o) { this._readOnly({ api: [method, path, body] }); return this._ha.api(method, path, body, o); }
     // (0.22.0: _ws, _api and _svc only ask; a change goes through the write gateway, this._w)
+    // a change set for an undo step (0.22.0): every write made through it recorded with what was there before
+    _rec() { return new Recorder(this._w, this._ha, { state: (id) => (this._hass ? this._hass.states[id] : null) }); }
     _readOnly(call) {
       if (!isWrite(call)) return;
       const e = Object.assign(new Error('a change to Home Assistant made past the write gateway: ' + JSON.stringify(call).slice(0, 120)), { code: 'not_through_gateway' });
@@ -1832,15 +1834,16 @@ export class FunctionsBoard extends HTMLElement {
       if (!p) return;
       if (this._sbxOn()) { this._toast(T('sbx_no_pause')); return; }
       const name = this._fnName(label);
-      const call = (service, ids) => this._w.service('automation', service, {}, { entity_id: ids });
       const done = () => { delete b.dataset.sig; this._renderPause(); };
       if (p.paused) {
         const ids = p.paused.filter((id) => this._hass.states[id]);
         this._twoStep(b, T('turn_on_2', { count: P('n_automations', ids.length) }), async () => {
           try {
-            if (ids.length) await call('turn_on', ids);
+            // (0.22.0: recorded by the gateway; Undo turns back off only what this turned on)
+            const rec = this._rec();
+            if (ids.length) await rec.service('automation', 'turn_on', {}, { entity_id: ids });
             delete this._liveLayout(label).paused; this._save();
-            this._history({ label, text: T('resume', { name }), undo: async () => { this._liveLayout(label).paused = ids; this._save(); if (ids.length) await call('turn_off', ids); }, redo: async () => { delete this._liveLayout(label).paused; this._save(); if (ids.length) await call('turn_on', ids); } });
+            this._history(rec.step({ label, text: T('resume', { name }), onUndo: () => { this._liveLayout(label).paused = ids; this._save(); }, onRedo: () => { delete this._liveLayout(label).paused; this._save(); } }));
             this._toast(T('resumed_back_on', { count: P('n_automations', ids.length) }));
           } catch (e) { this._toast(T('failed_3', { message: errText(e) })); }
           done();
@@ -1850,8 +1853,9 @@ export class FunctionsBoard extends HTMLElement {
         this._twoStep(b, T('turn_off_and_stop_runs', { count: P('n_automations', ids.length) }), async () => {
           this._liveLayout(label).paused = ids; this._save();
           try {
-            await call('turn_off', ids);
-            this._history({ label, text: T('pause_2', { name }), undo: async () => { delete this._liveLayout(label).paused; this._save(); await call('turn_on', ids); }, redo: async () => { this._liveLayout(label).paused = ids; this._save(); await call('turn_off', ids); } });
+            const rec = this._rec();
+            await rec.service('automation', 'turn_off', {}, { entity_id: ids });
+            this._history(rec.step({ label, text: T('pause_2', { name }), onUndo: () => { delete this._liveLayout(label).paused; this._save(); }, onRedo: () => { this._liveLayout(label).paused = ids; this._save(); } }));
             this._toast(T('paused_off_until_you_resume', { count: P('n_automations', ids.length) }));
           } catch (e) { delete this._liveLayout(label).paused; this._save(); this._toast(T('failed_3', { message: errText(e) })); }
           done();
@@ -1859,7 +1863,7 @@ export class FunctionsBoard extends HTMLElement {
       } else {
         // paused before v0.3.1 (no saved list) or switched off by hand: the only choice is all of them
         this._twoStep(b, T('turn_on_all', { total: P('n_automations', p.total) }), async () => {
-          try { await call('turn_on', p.ids); this._toast(T('turned_on', { total: P('n_automations', p.total) })); } catch (e) { this._toast(T('failed_3', { message: errText(e) })); }
+          try { await this._w.service('automation', 'turn_on', {}, { entity_id: p.ids }); this._toast(T('turned_on', { total: P('n_automations', p.total) })); } catch (e) { this._toast(T('failed_3', { message: errText(e) })); }
           done();
         });
       }

@@ -482,9 +482,10 @@ export const problemsPart = {
     async _quietTurnOff(key) {
       const nm = this._nameOf(key);
       try {
-        await this._w.service('automation', 'turn_off', {}, { entity_id: key });
-        // Undo turns it back on (0.16.1): every change the board makes can be taken back
-        this._toast(T('pq_off_done', { name: nm }), [{ text: T('undo'), fn: () => this._w.service('automation', 'turn_on', {}, { entity_id: key }) }]);
+        const rec = this._rec();
+        await rec.service('automation', 'turn_off', {}, { entity_id: key });
+        // Undo puts it back as it was (0.16.1; 0.22.0: recorded by the gateway): every change the board makes can be taken back
+        this._toast(T('pq_off_done', { name: nm }), [{ text: T('undo'), fn: () => rec.undo() }]);
         this._clock.after('quiet-refresh', 400, () => {
           this._renderHeader();
           if (this._drawer && this._drawer.mode === 'problems') this._openProblems(!!this._drawer.dismissed);
