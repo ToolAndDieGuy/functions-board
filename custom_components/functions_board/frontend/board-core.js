@@ -3213,8 +3213,9 @@ export class FunctionsBoard extends HTMLElement {
         if (tools && this._model && this._model.label === label) { this._syncTools(); this._startMonitors(); }
       };
       // another board may have changed this layout since: ask before overwriting that
-      const check = async (dir) => this._snap(label) === (dir === 'undo' ? after : before);
-      this._history({ label, text, check, undo: async () => apply(before), redo: async () => apply(after) });
+      const rec = this._rec();
+      rec.note({ now: async () => this._snap(label), before, after, undo: async () => apply(before), redo: async () => apply(after) });
+      this._history(rec.step({ label, text }));
     }
 
     /* ---------- frames and notes ---------- */
@@ -3481,7 +3482,7 @@ export class FunctionsBoard extends HTMLElement {
       const { done, failed } = await this._deleteItems(d.plan);
       if (!done.length) { this._toast(T('could_not_delete', { failed: failed.join('; ') })); return; }
       if (this._model && this._model.nodes.has(p.id)) this._select(null);
-      this._history({
+      this._history(this._rec().wrap({
         label, text: T('delete', { name: p.name }),
         check: async (dir) => dir !== 'undo' || !this._hass.states[p.id],
         undo: async () => { await this._restoreItems(done); },
@@ -3489,7 +3490,7 @@ export class FunctionsBoard extends HTMLElement {
           const again = await this._howDelete(p.id);
           if (again.can) { const r = await this._deleteItems([again]); done.splice(0, done.length, ...r.done); }
         },
-      });
+      }));
       this._store.changed('cfg:');
       this._toast(T('deleted_2', { name: p.name }), p.undo ? [{ text: T('undo'), fn: () => this._undo() }] : []);
     }
@@ -3515,7 +3516,7 @@ export class FunctionsBoard extends HTMLElement {
       delete this._data.layouts[label];
       this._setChecks(label, []);
       this._save();
-      this._history({
+      this._history(this._rec().wrap({
         get label() { return st.label; }, text: T('delete', { name }),
         check: async (dir) => dir !== 'undo' || !(await this._ws({ type: 'config/label_registry/list' })).some((l) => String(l.name).toLowerCase() === name.toLowerCase()),
         undo: async () => {
@@ -3563,7 +3564,7 @@ export class FunctionsBoard extends HTMLElement {
           await this._runFnDeleteQuiet(st.label, items.filter((p) => p.can), cats);
           await this._loadRegistries();
         },
-      });
+      }));
       await this._loadRegistries();
       this._renderList();
       if (this._data.ui.current) this._open(this._data.ui.current); else { this._model = null; this._clearWorld(); this._renderHeader(); this._setEmpty(); }
@@ -3836,7 +3837,7 @@ export class FunctionsBoard extends HTMLElement {
       this._save();
       const st = { lid, made, madeCats, recs, wasOn, layout: null };
       if (!opt.quiet) {
-        this._history({
+        this._history(this._rec().wrap({
           get label() { return st.lid; }, text: T('import', { name }),
           check: async (dir) => dir !== 'undo' || !st.made || (await this._labelCount(st.lid)) <= st.recs.filter((u) => !u.had).length,
           undo: async () => {
@@ -3858,7 +3859,7 @@ export class FunctionsBoard extends HTMLElement {
             if (!this._data.ui.current) this._data.ui.current = st.lid;
             await this._loadRegistries();
           },
-        });
+        }));
       }
       return { label: lid, done: recs.map((u) => u.id), skipped, state: st };
     }

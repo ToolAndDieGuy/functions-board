@@ -421,7 +421,7 @@ async def test_versions_two_saves_at_once_keep_both(hass: HomeAssistant, hass_st
     await store.async_load()
     # reading a store takes a moment on a real disk (an executor job), and a second read asked meanwhile is handed the
     # first one's answer (Store.async_load): both saves wait on the same read
-    blobs = store._blob_store("f")  # noqa: SLF001
+    blobs = store._blob_store("f").store  # noqa: SLF001
     read = blobs._async_load  # noqa: SLF001
 
     async def slow_read():

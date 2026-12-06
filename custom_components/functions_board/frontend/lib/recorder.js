@@ -4,8 +4,8 @@
 // another board) says so instead of overwriting it. The board turns a recorder into an undo step with step().
 //
 // What it can record: a config saved, a registry entry updated or made (labels, categories), a helper updated or
-// made, an automation turned on or off, a setup-flow helper's settings. A delete is taken back by the restore engine
-// (a deleted item's Undo), not here.
+// made, an automation turned on or off, a setup-flow helper's settings or a new one. Anything else (the board's own
+// data, a delete the restore engine takes back) is noted with note(): every undo step on the board is a recorder's.
 import { canon } from './constants.js';
 
 // lists of names (labels) compared whatever order Home Assistant keeps them in
@@ -137,24 +137,53 @@ export class Recorder {
     });
   }
 
+  // a new setup-flow helper (Template Studio): taken back by deleting its entry; made again from the same answers
+  async flowCreate(handler, step, body) {
+    const made = await this.w.flowCreate(handler, step, body);
+    const s = {
+      result: made, id: made && made.result && made.result.entry_id,
+      undo: () => this.w.deleteEntry(s.id),
+      redo: async () => { const again = await this.w.flowCreate(handler, step, body); s.id = again && again.result && again.result.entry_id; s.result = again; },
+      now: async () => ((await this.link.ask({ type: 'config_entries/get', domain: handler }, { optional: 'read to compare, nothing changed', fallback: [] }) || []).some((e) => e.entry_id === s.id) ? 'there' : 'gone'),
+      before: 'gone', after: 'there',
+    };
+    return this._push(s);
+  }
+  // a change already made some other way (the board's own data, a delete the restore engine takes back): how to read
+  // it now, what it was before and after, and how to take it back and make it again
+  //   check(dir): instead of now/before/after, a check of its own (true when it's safe to undo or redo)
+  note({ now, before, after, undo, redo, check }) { this.steps.push({ now: now || (async () => after), before, after, undo, redo, check }); }
+  // an undo step written as one (several kinds of change woven together: making or deleting a function, the import),
+  // noted whole, with its own check; its label may be a getter (a function made again has a new label id)
+  wrap(step) {
+    this.note({ undo: step.undo, redo: step.redo, check: step.check });
+    return this.step({ label: Object.getOwnPropertyDescriptor(step, 'label'), text: step.text });
+  }
+
   // ---- taking it back
   async undo() { for (const s of this.steps.slice().reverse()) await s.undo(); }
   async redo() { for (const s of this.steps) await s.redo(); }
   // everything still as this left it (dir 'undo') or as it was before (dir 'redo'): nothing changed elsewhere since
   async unchanged(dir) {
     for (const s of this.steps) {
+      if (s.check) { if (!(await s.check(dir))) return false; continue; }
       const want = dir === 'undo' ? s.after : s.before;
+      if (want === undefined) continue;  // a note with nothing to check that way
       if (canon(await s.now()) !== canon(want)) return false;
     }
     return true;
   }
   // the undo step the board keeps (with what its own data does on undo and redo, if anything)
+  // (label: the function's label, or a property descriptor whose getter gives it)
   step({ label, text, onUndo, onRedo }) {
-    return {
-      label, text,
+    const st = {
+      text,
       check: (dir) => this.unchanged(dir),
       undo: async () => { await this.undo(); if (onUndo) await onUndo(); },
       redo: async () => { await this.redo(); if (onRedo) await onRedo(); },
     };
+    if (label && typeof label === 'object' && ('get' in label || 'value' in label)) Object.defineProperty(st, 'label', Object.assign({ enumerable: true }, label.get ? { get: label.get } : { value: label.value }));
+    else st.label = label;
+    return st;
   }
 }

@@ -19,7 +19,6 @@ from typing import Any
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.json import json_bytes
-from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN, MAX_VERSION_BYTES, MAX_VERSIONS, MAX_VERSIONS_BYTES, VERSION_DOMAINS
 from .storage import Kept
@@ -73,22 +72,22 @@ class Versions:
     def __init__(self, hass: HomeAssistant) -> None:
         """Nothing loaded yet."""
         self.hass = hass
-        self.store: Store[dict[str, Any]] = Kept(hass, "versions", STORAGE_VERSION).store
+        self.store = Kept(hass, "versions", STORAGE_VERSION)
         self.by_label: dict[str, list[dict[str, Any]]] = {}
         # label → {"id": version id, "print": the function's fingerprint when it was made from that version}
         self.active: dict[str, dict[str, str]] = {}
-        self._blob_stores: dict[str, Store[dict[str, Any]]] = {}
+        self._blob_stores: dict[str, Kept] = {}
         self._blobs: dict[str, dict[str, dict[str, Any]]] = {}
 
-    def _blob_store(self, label: str) -> Store[dict[str, Any]]:
+    def _blob_store(self, label: str) -> Kept:
         if (st := self._blob_stores.get(label)) is None:
-            st = Kept(self.hass, f"versions.{_blob_key(label)}", STORAGE_VERSION).store
+            st = Kept(self.hass, f"versions.{_blob_key(label)}", STORAGE_VERSION)
             self._blob_stores[label] = st
         return st
 
     async def async_load(self) -> None:
         """Read the index store; transparently migrate legacy inline snapshots into blob stores."""
-        raw = await self.store.async_load()
+        raw = await self.store.read()
         out: dict[str, list[dict[str, Any]]] = {}
         migrated: dict[str, dict[str, dict[str, Any]]] = {}
         if isinstance(raw, dict):
@@ -113,14 +112,14 @@ class Versions:
         if migrated:
             for label, snaps in migrated.items():
                 self._blobs[label] = snaps
-                await self._blob_store(label).async_save({"snapshots": snaps})
-            await self.store.async_save({"functions": self.by_label, "active": self.active})
+                await self._blob_store(label).save_now({"snapshots": snaps})
+            await self.store.save_now({"functions": self.by_label, "active": self.active})
 
     async def async_ensure_blobs(self, label: str) -> dict[str, dict[str, Any]]:
         """Load one function's snapshot blobs into cache if not already loaded."""
         if (snaps := self._blobs.get(label)) is not None:
             return snaps
-        raw = await self._blob_store(label).async_load()
+        raw = await self._blob_store(label).read()
         # a call that asked at the same time got the same answer and may already have kept a version in what it made
         # of it (0.16.2: making another from the answer here replaced that, so one of two versions saved at once lost
         # its snapshot)
@@ -133,16 +132,16 @@ class Versions:
         return snaps
 
     def _save(self) -> None:
-        self.store.async_delay_save(lambda: {"functions": self.by_label, "active": self.active}, 1)
+        self.store.save(lambda: {"functions": self.by_label, "active": self.active})
 
     def _save_blobs(self, label: str) -> None:
         st = self._blob_store(label)
         snaps = self._blobs.get(label) or {}
         if snaps:
-            st.async_delay_save(lambda lab=label: {"snapshots": self._blobs.get(lab, {})}, 1)
+            st.save(lambda lab=label: {"snapshots": self._blobs.get(lab, {})})
         else:
             self._blobs[label] = {}
-            self.hass.async_create_task(st.async_remove())
+            self.hass.async_create_task(st.remove())
 
     def _total(self) -> int:
         return sum(v.get("size", 0) for vs in self.by_label.values() for v in vs)

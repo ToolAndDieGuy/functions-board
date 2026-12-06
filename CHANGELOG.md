@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.22.0 (2026-12-06)
 
 Snapshots of your home, kept before the board changes anything, and a way to put one back. Underneath, every change the board makes now goes through one place that checks it first.
 
@@ -12,7 +12,7 @@ Snapshots of your home, kept before the board changes anything, and a way to put
 
 **Undo**
 - **Undo checks first** after the arrow editor, renaming a function, Pause and Resume, the notification builder, the recipes, a quiet automation's Turn off, Replace and Template Studio: if what it changed was changed somewhere else since (Home Assistant's editor, another board), Undo says so and leaves it alone.
-- **Undoing Pause** turns back on only what was on before. **Editing a template helper** in Template Studio can now be undone.
+- **Undoing Pause** turns back on only what was on before. **Editing a template helper** in Template Studio can now be undone, and **Redo after undoing a new one** makes it again (it only said to save it again before).
 - **Undo after deleting something, and Make active in Versions,** put things back the way snapshots do: a helper made again gets its entity ID back, and an entity ID taken since by something else keeps the ID it has now, with its settings put back on it.
 
 **Fixes**
@@ -20,7 +20,7 @@ Snapshots of your home, kept before the board changes anything, and a way to put
 - Helpers' settings forms (Template Studio, Replace) are opened, filled and closed one way everywhere: a form Home Assistant refuses is always closed again, and its words are what you see.
 
 **Under the hood**
-- **Every change the board makes to your Home Assistant goes through one place,** which checks the board's mode (Organize only or Full manager) before anything is sent, takes the snapshot first and keeps a record for Undo. The rest of the board can only ask Home Assistant things, and checks on every push fail if a change is written any other way. The board's own data is saved through one place of its own too, and the integration's own files are all made one way.
+- **Every change the board makes to your Home Assistant goes through one place,** which checks the board's mode (Organize only or Full manager) before anything is sent, takes the snapshot first and keeps a record for Undo. The rest of the board can only ask Home Assistant things, and checks on every push fail if a change is written any other way. The board's own data is saved through one place of its own too, every Undo step is made one way, and the integration's own files are all kept one way.
 
 ## 0.21.0 (2026-12-06)
 

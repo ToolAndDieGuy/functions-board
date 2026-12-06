@@ -15,7 +15,6 @@ from typing import Any
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.json import json_bytes
-from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN, MAX_NODERED_BYTES
 from .storage import Kept
@@ -65,12 +64,12 @@ class NodeRedKept:
 
     def __init__(self, hass: HomeAssistant) -> None:
         """Nothing loaded yet."""
-        self.store: Store[dict[str, Any]] = Kept(hass, "nodered", STORAGE_VERSION).store
+        self.store = Kept(hass, "nodered", STORAGE_VERSION)
         self.kept: dict[str, Any] | None = None
 
     async def async_load(self) -> None:
         """Read the store."""
-        raw = await self.store.async_load()
+        raw = await self.store.read()
         if isinstance(raw, dict) and (groups := clean_groups(raw.get("groups"))) is not None:
             self.kept = {"at": raw.get("at", 0), "slug": str(raw.get("slug", "")), "groups": groups}
 
@@ -80,5 +79,5 @@ class NodeRedKept:
         if len(json_bytes(kept)) > MAX_NODERED_BYTES:
             return "too_large"
         self.kept = kept
-        self.store.async_delay_save(lambda: self.kept or {}, 1)
+        self.store.save(lambda: self.kept or {})
         return None
