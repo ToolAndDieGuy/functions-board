@@ -8,8 +8,9 @@ export const DEFS = '<defs>' + [['n', 'var(--fb-edge)'], ['hi', 'var(--primary-t
 
 export const STYLE = `
 :host{display:block;--fb-amber:#fab219;--fb-red:#f06a6a;--fb-blue:#5598e7;
-  /* text in those colours: the same on a dark background, darker on a light one (4.5:1 on white) */
-  --fb-amber-ink:var(--fb-amber);--fb-red-ink:var(--fb-red);--fb-blue-ink:var(--fb-blue);--fb-primary-ink:var(--primary-color);
+  /* text in those colors: the same on a dark background (the primary a little lighter, so it keeps 4.5:1 on a
+     raised dark surface too), darker on a light one (4.5:1 on white) */
+  --fb-amber-ink:var(--fb-amber);--fb-red-ink:var(--fb-red);--fb-blue-ink:var(--fb-blue);--fb-primary-ink:color-mix(in srgb,var(--primary-color) 78%,#fff);
   /* white text on these passes 4.5:1 whatever the theme's own primary and success colours */
   --fb-primary-fill:color-mix(in srgb,var(--primary-color) 72%,#000);--fb-success-fill:color-mix(in srgb,var(--success-color,#43a047) 70%,#000);
   --fb-edge:color-mix(in srgb,var(--secondary-text-color) 75%,transparent);
@@ -421,19 +422,13 @@ svg path.e.prob{stroke:var(--error-color,#db4437);stroke-dasharray:5 4}
 .lbtn:hover{background:var(--secondary-background-color)}
 .lbtn ha-icon{--mdc-icon-size:18px}
 .selbox{min-width:0}.selbox ha-selector{display:block}
-.dlg.mgr{width:min(1000px,96%);height:min(860px,92%);max-height:none;padding:0;gap:0}
-.mhead{display:flex;align-items:center;gap:16px;padding:12px 12px 0 20px}
-.mhead h3{flex:none}
-.tabs{display:flex;gap:2px;flex:1;align-self:flex-end}
-.tab{padding:10px 14px;border:0;border-bottom:2px solid transparent;background:none;cursor:pointer;color:var(--secondary-text-color);font-size:14px}
-.tab.on{color:var(--primary-text-color);border-bottom-color:var(--primary-color)}
-.mbody{flex:1;overflow:auto;padding:6px 20px 14px;border-top:1px solid var(--divider-color);border-bottom:1px solid var(--divider-color);display:flex;flex-direction:column;gap:8px}
+.dlg.mgr{width:min(1000px,96%);height:min(860px,92%);max-height:none}
+.mgr .dbd{overflow:hidden}
+.mgr .mcats{flex:none}
+.crow button.go{padding:var(--fb-s1) var(--fb-s3);border-radius:var(--fb-r-pill);border:1px solid var(--divider-color);background:none;color:var(--primary-text-color);cursor:pointer;font:inherit;font-size:var(--fb-t-md);white-space:nowrap}
+.crow button[disabled]{cursor:default;color:var(--disabled-text-color,var(--secondary-text-color))}
+.mbody{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:var(--fb-s2)}
 .mintro{padding:8px 0 2px}
-.mfoot{display:flex;align-items:center;gap:8px;padding:12px 20px;flex-wrap:wrap}
-.mfoot .cnt{margin-left:auto;font-size:13px;color:var(--secondary-text-color)}
-.mfoot button,.crow button.go{padding:8px 16px;border-radius:10px;border:1px solid var(--divider-color);background:none;cursor:pointer;font-size:13px;white-space:nowrap}
-.mfoot button.primary,.crow button.go{background:var(--fb-primary-fill);border-color:var(--fb-primary-fill);color:#fff}
-.mfoot button[disabled],.crow button[disabled]{opacity:.45;cursor:default}
 .dlg label.mcats{flex-direction:row;align-items:center;gap:8px;font-size:12px;max-width:520px}
 .cand{border:1px solid var(--divider-color);border-radius:12px;background:var(--card-background-color);flex:none}
 .cand.done{filter:saturate(.3)}

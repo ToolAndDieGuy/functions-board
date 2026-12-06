@@ -2337,7 +2337,7 @@ export class FunctionsBoard extends HTMLElement {
           'import': () => { this._openManager('detect'); },
           'mgr-tab': (el) => {
             const g = this._mgr;
-            g.tab = el.dataset.tab;
+            g.tab = el.dataset.v;
             if (g.tab === 'detect' && !g.cands && !g.scanning) this._scanFunctions(); else this._renderManager();
           },
           'mgr-left': () => { this._mgr.leftOpen = !this._mgr.leftOpen; this._renderManager(); },
