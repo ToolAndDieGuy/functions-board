@@ -22,6 +22,7 @@ from homeassistant.helpers.json import json_bytes
 from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN, MAX_VERSION_BYTES, MAX_VERSIONS, MAX_VERSIONS_BYTES, VERSION_DOMAINS
+from .storage import Kept
 
 STORAGE_KEY = f"{DOMAIN}.versions"
 STORAGE_VERSION = 1
@@ -72,7 +73,7 @@ class Versions:
     def __init__(self, hass: HomeAssistant) -> None:
         """Nothing loaded yet."""
         self.hass = hass
-        self.store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, STORAGE_KEY)
+        self.store: Store[dict[str, Any]] = Kept(hass, "versions", STORAGE_VERSION).store
         self.by_label: dict[str, list[dict[str, Any]]] = {}
         # label → {"id": version id, "print": the function's fingerprint when it was made from that version}
         self.active: dict[str, dict[str, str]] = {}
@@ -81,7 +82,7 @@ class Versions:
 
     def _blob_store(self, label: str) -> Store[dict[str, Any]]:
         if (st := self._blob_stores.get(label)) is None:
-            st = Store(self.hass, STORAGE_VERSION, f"{STORAGE_KEY}.{_blob_key(label)}")
+            st = Kept(self.hass, f"versions.{_blob_key(label)}", STORAGE_VERSION).store
             self._blob_stores[label] = st
         return st
 

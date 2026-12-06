@@ -171,6 +171,8 @@ tests that change your home for real, make a saved version active, and save what
 Template Studio and the recipes make, always through Home Assistant's own APIs. Every change is shown before it happens, and **Undo** takes it back,
 except tests and deleting a helper that an integration set up.
 
+Before the board changes anything, it keeps a **snapshot** of what it can change (automations, scripts, scenes and helpers made in the UI, labels, categories and its own data), which **Snapshots** in the list's tools can put back, changing only what you tick.
+
 In either mode, the sandbox, the debugger and the problems check only read. The full list:
 [what it changes, and privacy](docs/what-it-changes.md).
 

@@ -1,4 +1,4 @@
-import { BADGES, CAPTURE_KEY, Clock, DEFS, EXACT_RE, FULL_ONLY_TEST, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HOP, HomeSnapshots, ICONS, LANG, Link, NH, NOTIFY_EVENTS, NW, P, PROTO, ROLE_RANK, Recorder, SAME_ORIGIN, SBX_PRESS, STORE, STYLE, Store, T, TARGET_KEYS, TGT_RE, TPL_RE, TYPE, VER_HELPERS, VER_OK_ACTS, WARM_MS, Writer, XH, XW, actionMap, ago, analyze, anchor, arrowGeo, bothWays, btn, clash, cleanCheck, cleanLayout, clock, cssColor, dialog, dialogFoot, edgeGeom, errText, esc, fill, findFunctions, findProblems, focusSet, inside, isWrite, layered, lessMotion, loopEdges, markProblems, morph, orthoAll, orthoSides, portYs, regSig, restoreApply, restorePlan, roundPath, setCurved, setDomains, setLang, shorten, sides, toList, toLoose, uid } from './lib/index.js';
+import { BADGES, BoardSync, CAPTURE_KEY, Clock, DEFS, EXACT_RE, FULL_ONLY_TEST, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HOP, HomeSnapshots, ICONS, LANG, Link, NH, NOTIFY_EVENTS, NW, P, PROTO, ROLE_RANK, Recorder, SAME_ORIGIN, SBX_PRESS, STORE, STYLE, Store, T, TARGET_KEYS, TGT_RE, TPL_RE, TYPE, VER_HELPERS, VER_OK_ACTS, WARM_MS, Writer, XH, XW, actionMap, ago, analyze, anchor, arrowGeo, bothWays, btn, clash, cleanCheck, cleanLayout, clock, cssColor, dialog, dialogFoot, edgeGeom, errText, esc, fill, findFunctions, findProblems, focusSet, inside, isWrite, layered, lessMotion, loopEdges, markProblems, morph, orthoAll, orthoSides, portYs, regSig, restoreApply, restorePlan, roundPath, setCurved, setDomains, setLang, shorten, sides, toList, toLoose, uid } from './lib/index.js';
 
 let REG = null, DESC = null;
 
@@ -41,6 +41,8 @@ export class FunctionsBoard extends HTMLElement {
       // snapshots of the whole home (0.22.0): one on opening the board, and one before the first write of a session
       // (the gateway's hook: the write waits for it, and doesn't happen without it)
       this._snapOK = false; this._snapOpened = false;
+      // the board's own data, kept and shared (0.22.0): every write of it through BoardSync
+      this._sync = new BoardSync(this._ha, { key: STORE, client: () => this._client() });
       this._snaps = new HomeSnapshots(this._ha, { ok: () => this._snapOK, entities: () => this._ents, loaded: (id) => !!(this._hass && this._hass.states[id]) });
       this._w = new Writer(this._ha, { clock: this._clock, can: (level) => level === 'organise' || this._full(), changed: (keys) => keys.forEach((k) => this._store && this._store.changed(k)), before: (what) => this._snaps.beforeWrite(what) });
       this._haConn = {
@@ -170,69 +172,25 @@ export class FunctionsBoard extends HTMLElement {
       this._ha.report('write', 'gateway', e);
       throw e;
     }
+    // the board's own data (0.22.0: through BoardSync, this._sync): read, moved on from older layouts, and the store
+    // mode and the integration's options as they are
     async _loadData() {
-      // The integration stores functions and layouts for everyone; without it they live in this user's data.
-      let r = null;
       const asked = this._store.stamp();
       this._store.put('data', true, asked);
-      try { r = await this._ws({ type: 'functions_board/get' }, { optional: 'without the integration, the board keeps its data in this user\u2019s own data' }); } catch (e) { r = null; }
-      const ud = await this._ws({ type: 'frontend/get_user_data', key: STORE }, { fallback: null });
-      const legacy = (ud && ud.value) || {};
-      if (!r) { this._storeMode = 'user'; this._fbMode = 'organise'; return legacy; }
-      this._storeMode = 'shared';
-      // v0.4 integrations keep a revision per layout and take one layout per write; older ones take the whole store
-      this._perLayout = !!r.revs;
-      this._revs = Object.assign({}, r.revs || {});
-      this._fbMode = r.mode === 'full' ? 'full' : 'organise';
-      // (0.22.0: an integration that keeps snapshots answers this)
-      const sn = await this._ws({ type: 'functions_board/snapshots' }, { optional: 'integrations before 0.22.0 keep no snapshots', fallback: null });
-      this._snapOK = !!(sn && Array.isArray(sn.snapshots));
-      let shared = (r && r.data) || {};
-      const chRes = await this._ws({ type: 'functions_board/checks' }, { optional: 'older integrations keep saved checks inside each layout', fallback: null });
-      this._sepChecks = !!(chRes && chRes.checks && typeof chRes.checks === 'object');
-      const checks = {};
-      if (this._sepChecks) {
-        Object.entries(chRes.checks).forEach(([k, v]) => {
-          const list = (Array.isArray(v) ? v : []).slice(0, 50).map(cleanCheck).filter(Boolean);
-          if (list.length) checks[k] = list;
-        });
+      const r = await this._sync.load();
+      this._storeMode = this._sync.mode;
+      this._fbMode = r.fbMode;
+      this._migrated = r.migrated;
+      if (this._storeMode === 'shared') {
+        // (0.22.0: an integration that keeps snapshots answers this)
+        const sn = await this._ws({ type: 'functions_board/snapshots' }, { optional: 'integrations before 0.22.0 keep no snapshots', fallback: null });
+        this._snapOK = !!(sn && Array.isArray(sn.snapshots));
       }
-      const uiData = await this._ws({ type: 'frontend/get_user_data', key: STORE + '_ui' }, { fallback: null });
-      if (!Array.isArray(shared.functions) && (Array.isArray(legacy.functions) || legacy.layouts)) {
-        shared = { v: 1, functions: legacy.functions || [], layouts: legacy.layouts || {} };
-        await this._ws({ type: 'functions_board/set', data: shared, client: this._client() }, { fallback: null });
-        this._revs = {};
-        Object.keys(shared.layouts || {}).forEach((k) => { this._revs[k] = 1; });
-        this._migrated = true;
-      }
-      if (this._sepChecks && shared.layouts && typeof shared.layouts === 'object') {
-        Object.entries(shared.layouts).forEach(([k, L]) => {
-          if (L && Array.isArray(L.checks)) {
-            if (!checks[k] && L.checks.length) {
-              const list = L.checks.slice(0, 50).map(cleanCheck).filter(Boolean);
-              if (list.length) checks[k] = list;
-            }
-            delete L.checks;
-          }
-        });
-      }
-      return { functions: shared.functions || [], layouts: shared.layouts || {}, checks, ui: (uiData && uiData.value && uiData.value.ui) || legacy.ui || {} };
+      return r.data;
     }
     _client() { if (!this._cid) this._cid = uid() + uid(); return this._cid; }
     _full() { return this._fbMode === 'full'; }
-    _sharedJson() { return JSON.stringify({ v: 1, functions: this._data.functions, layouts: this._data.layouts }); }
-    _uiJson() { return JSON.stringify({ ui: this._data.ui }); }
-    _markSaved(part) {
-      // remember what is already stored, so opening a board or applying another board's change writes nothing
-      if (!part || part === 'shared') {
-        this._lastShared = this._sharedJson();
-        this._lastFns = JSON.stringify(this._data.functions);
-        this._lastLayouts = new Map(Object.entries(this._data.layouts).map(([k, L]) => [k, JSON.stringify(L)]));
-        this._lastChecks = new Map(Object.entries(this._data.checks || {}).map(([k, list]) => [k, JSON.stringify(list)]));
-      }
-      if (!part || part === 'ui') this._lastUi = this._uiJson();
-      if (!part) this._lastUser = JSON.stringify(this._data);
-    }
+    _markSaved(part) { this._sync.markSaved(this._data, part); }
     _save() {
       if (!this._data) return;
       this._savePending = true;
@@ -250,85 +208,18 @@ export class FunctionsBoard extends HTMLElement {
       this._savePending = false;
       // one write at a time, each looking at the data as it is when its turn comes
       this._saveChain = (this._saveChain || Promise.resolve()).then(() => this._writeNow()).catch((e) => {
-        this._lastShared = this._lastUi = this._lastUser = this._lastFns = null;
-        this._lastLayouts = new Map();  // retry everything on the next save
-        this._lastChecks = new Map();
+        // (BoardSync forgets what it had stored: everything is written again on the next save)
         this._toast(T('could_not_save_the_layout', { message: errText(e) }));
       });
       return this._saveChain;
     }
     async _writeNow() {
-      const d = this._data, jobs = [];
-      if (this._storeMode === 'shared') {
-        const uj = this._uiJson();
-        if (uj !== this._lastUi) { this._lastUi = uj; jobs.push(this._ws({ type: 'frontend/set_user_data', key: STORE + '_ui', value: JSON.parse(uj) })); }
-        if (this._perLayout) {
-          // only what changed: the functions list, and each layout on its own with its revision
-          const fj = JSON.stringify(d.functions);
-          if (fj !== this._lastFns) { this._lastFns = fj; jobs.push(this._ws({ type: 'functions_board/set_functions', functions: d.functions, client: this._client() })); }
-          const labels = new Set([...Object.keys(d.layouts), ...this._lastLayouts.keys()]);
-          labels.forEach((label) => {
-            const L = d.layouts[label];
-            let j = null;
-            if (L) {
-              if (this._sepChecks && 'checks' in L) {
-                const copy = Object.assign({}, L);
-                delete copy.checks;
-                j = JSON.stringify(copy);
-              } else j = JSON.stringify(L);
-            }
-            const was = this._lastLayouts.has(label) ? this._lastLayouts.get(label) : null;
-            if (j !== was) jobs.push(this._writeLayout(label, j, was));
-          });
-        } else {
-          const sj = this._sharedJson();
-          if (sj !== this._lastShared) { this._lastShared = sj; jobs.push(this._ws({ type: 'functions_board/set', data: JSON.parse(sj), client: this._client() })); }
-        }
-        if (this._sepChecks) {
-          const curChecks = d.checks || {};
-          const chLabels = new Set([...Object.keys(curChecks), ...(this._lastChecks ? this._lastChecks.keys() : [])]);
-          chLabels.forEach((label) => {
-            const list = curChecks[label], j = list && list.length ? JSON.stringify(list) : null;
-            const was = this._lastChecks && this._lastChecks.has(label) ? this._lastChecks.get(label) : null;
-            if (j !== was) jobs.push(this._writeChecks(label, j, was));
-          });
-        }
-      } else {
-        const all = JSON.stringify(d);
-        if (all !== this._lastUser) { this._lastUser = all; jobs.push(this._ws({ type: 'frontend/set_user_data', key: STORE, value: d })); }
+      const conflicts = await this._sync.write(this._data);
+      for (const c of conflicts) {
+        // another board saved this function's layout since this one read it: its version won
+        this._toast(T('was_rearranged_on_another_board', { fnName: this._fnName(c.label) }));
+        if (this._model && this._model.label === c.label) { this._place(); this._render(); }
       }
-      await Promise.all(jobs);
-    }
-    async _writeChecks(label, j, was) {
-      this._lastChecks = this._lastChecks || new Map();
-      if (j == null) this._lastChecks.delete(label); else this._lastChecks.set(label, j);
-      try {
-        await this._ws({ type: 'functions_board/set_checks', label, checks: j == null ? [] : JSON.parse(j), client: this._client() });
-      } catch (e) {
-        if (was == null) this._lastChecks.delete(label); else this._lastChecks.set(label, was);
-        throw e;
-      }
-    }
-    async _writeLayout(label, j, was) {
-      if (j == null) this._lastLayouts.delete(label); else this._lastLayouts.set(label, j);
-      let r;
-      try {
-        r = await this._ws({ type: 'functions_board/set_layout', label, layout: j == null ? null : JSON.parse(j), rev: this._revs[label] || 0, client: this._client() });
-      } catch (e) {
-        if (was == null) this._lastLayouts.delete(label); else this._lastLayouts.set(label, was);
-        throw e;
-      }
-      if (r && r.conflict) {
-        // another board saved this function's layout since this one loaded it: its version wins
-        this._revs[label] = r.rev;
-        this._takeRemoteLayout(label, r.layout);
-        this._toast(T('was_rearranged_on_another_board', { fnName: this._fnName(label) }));
-        if (this._model && this._model.label === label) { this._place(); this._render(); }
-      } else if (r && r.rev != null) this._revs[label] = r.rev;
-    }
-    _takeRemoteLayout(label, layout) {
-      if (layout) { this._data.layouts[label] = cleanLayout(layout); this._lastLayouts.set(label, JSON.stringify(this._data.layouts[label])); }
-      else { delete this._data.layouts[label]; this._lastLayouts.delete(label); }
     }
     async _onShared(msg) {
       // another open board (another admin, or this admin on another device) saved: take its changes
@@ -342,20 +233,9 @@ export class FunctionsBoard extends HTMLElement {
         this._nrTheirs();
         return;
       }
-      if (d.what === 'checks' && this._sepChecks && d.label) {
+      if (d.what === 'checks' && this._sync.sepChecks && d.label) {
         try {
-          const cur = (this._data.checks || {})[d.label];
-          const mine = cur && cur.length ? JSON.stringify(cur) : null;
-          const synced = this._lastChecks && this._lastChecks.has(d.label) ? this._lastChecks.get(d.label) : null;
-          if (mine !== synced) return;
-          const chRes = await this._ws({ type: 'functions_board/checks', label: d.label }, { optional: 'older integrations keep saved checks inside each layout', fallback: null });
-          if (!chRes || !Array.isArray(chRes.checks)) return;
-          const list = chRes.checks.slice(0, 50).map(cleanCheck).filter(Boolean);
-          this._data.checks = this._data.checks || {};
-          this._lastChecks = this._lastChecks || new Map();
-          if (list.length) { this._data.checks[d.label] = list; this._lastChecks.set(d.label, JSON.stringify(list)); }
-          else { delete this._data.checks[d.label]; this._lastChecks.delete(d.label); }
-          if (d.label === this._data.ui.current) { this._renderChecks(); this._checksSoon(d.label); }
+          if (await this._sync.takeRemoteChecks(this._data, d.label) && d.label === this._data.ui.current) { this._renderChecks(); this._checksSoon(d.label); }
         } catch (e) { /* keep current checks */ }
         return;
       }
@@ -367,40 +247,10 @@ export class FunctionsBoard extends HTMLElement {
       }
       try {
         const asked = this._store.stamp();
-        const r = await this._ws({ type: 'functions_board/get' });
+        const r = await this._sync.takeRemote(this._data);
         // the board data is as new as this question: registries asked before it delete nothing it names
         this._store.put('data', true, asked);
-        const s2 = (r && r.data) || {}, revs = (r && r.revs) || {};
-        if (r && r.mode) this._fbMode = r.mode === 'full' ? 'full' : 'organise';
-        const fns = Array.isArray(s2.functions) ? s2.functions.filter((f) => typeof f === 'string') : [];
-        if (JSON.stringify(this._data.functions) === this._lastFns || !this._perLayout) { this._data.functions = fns; this._lastFns = JSON.stringify(fns); }
-        const remote = s2.layouts && typeof s2.layouts === 'object' ? s2.layouts : {};
-        const labels = new Set([...Object.keys(remote), ...Object.keys(this._data.layouts)]);
-        labels.forEach((label) => {
-          // a layout with a change of this board's own still waiting to be saved keeps it
-          const mine = this._data.layouts[label] ? JSON.stringify(this._data.layouts[label]) : null;
-          const synced = this._lastLayouts.has(label) ? this._lastLayouts.get(label) : null;
-          if (mine !== synced && this._perLayout) return;
-          this._takeRemoteLayout(label, remote[label]);
-          this._revs[label] = revs[label] || 0;
-        });
-        this._lastShared = this._sharedJson();
-        if (this._sepChecks) {
-          const chRes = await this._ws({ type: 'functions_board/checks' }, { optional: 'older integrations keep saved checks inside each layout', fallback: null });
-          if (chRes && chRes.checks && typeof chRes.checks === 'object') {
-            this._data.checks = this._data.checks || {};
-            this._lastChecks = this._lastChecks || new Map();
-            const chLabels = new Set([...Object.keys(chRes.checks), ...Object.keys(this._data.checks)]);
-            chLabels.forEach((label) => {
-              const cur = this._data.checks[label], mine = cur && cur.length ? JSON.stringify(cur) : null;
-              const synced = this._lastChecks.has(label) ? this._lastChecks.get(label) : null;
-              if (mine !== synced) return;
-              const list = (Array.isArray(chRes.checks[label]) ? chRes.checks[label] : []).slice(0, 50).map(cleanCheck).filter(Boolean);
-              if (list.length) { this._data.checks[label] = list; this._lastChecks.set(label, JSON.stringify(list)); }
-              else { delete this._data.checks[label]; this._lastChecks.delete(label); }
-            });
-          }
-        }
+        if (r && r.fbMode) this._fbMode = r.fbMode;
         this._renderList();
         if (this._data.ui.current && this._data.functions.includes(this._data.ui.current)) this._open(this._data.ui.current, true);
       } catch (e) { /* keep what we have */ }
@@ -422,7 +272,7 @@ export class FunctionsBoard extends HTMLElement {
     }
     _checksOf(label) {
       if (!label || (this._ver && this._ver.label === label)) return [];
-      if (this._sepChecks) {
+      if (this._sync.sepChecks) {
         this._data.checks = this._data.checks || {};
         const L = this._data.layouts && this._data.layouts[label];
         if (L && Array.isArray(L.checks)) {
@@ -435,7 +285,7 @@ export class FunctionsBoard extends HTMLElement {
     }
     _setChecks(label, list) {
       if (!label) return;
-      if (this._sepChecks) {
+      if (this._sync.sepChecks) {
         this._data.checks = this._data.checks || {};
         if (list && list.length) this._data.checks[label] = list;
         else delete this._data.checks[label];
@@ -3460,6 +3310,7 @@ export class FunctionsBoard extends HTMLElement {
       li.push(T('the_debugger_watch_triggers_monitor'));
       li.push(T('show_node_red_flows_in'));
       li.push(T('ver_promise'));
+      li.push(T('snap_promise'));
       li.push(T('every_change_is_shown_before'));
       li.push(T('privacy_promise'));
       return li;

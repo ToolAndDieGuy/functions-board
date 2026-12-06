@@ -15,6 +15,7 @@ from homeassistant.helpers.json import json_bytes
 from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN, MAX_CHECKS_BYTES, MAX_CHECKS_FN_BYTES, MAX_CHECKS_PER_FN
+from .storage import Kept
 
 STORAGE_KEY = f"{DOMAIN}.checks"
 STORAGE_VERSION = 1
@@ -49,7 +50,7 @@ class Checks:
 
     def __init__(self, hass: HomeAssistant) -> None:
         """Nothing loaded yet."""
-        self.store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, STORAGE_KEY)
+        self.store: Store[dict[str, Any]] = Kept(hass, "checks", STORAGE_VERSION).store
         self.by_label: dict[str, list[dict[str, Any]]] = {}
 
     async def async_load(self) -> None:
