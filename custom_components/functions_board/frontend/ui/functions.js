@@ -81,12 +81,12 @@ export const functionsPart = {
         const r = await this._ws({ type: 'config/entity_registry/get', entity_id: u.id }, { optional: 'an entity set up in YAML has no registry entry', fallback: null });
         return !!r && (r.labels || []).includes(u.label) === wantOn;
       };
-      this._history({
-        label, text,
-        check: async (dir) => { for (const u of live) if (!(await state(u, dir === 'undo' ? u.add : !u.add))) return false; return true; },
-        undo: async () => { for (const u of live) await this._unlabel(u); },
-        redo: async () => { for (const u of live) await this._label(u.id, u.label, u.add, !!u.cat); },
-      });
+      // (0.22.0: each item's label noted in a recorder: whether it carries the label is what's checked)
+      const rec = this._rec();
+      for (const u of live) {
+        rec.note({ now: async () => ((await state(u, true)) ? 'on' : 'off'), before: u.add ? 'off' : 'on', after: u.add ? 'on' : 'off', undo: () => this._unlabel(u), redo: () => this._label(u.id, u.label, u.add, !!u.cat) });
+      }
+      this._history(rec.step({ label, text }));
     },
 
     /* ---------- drawer: native editors, traces, runs ---------- */
@@ -210,12 +210,12 @@ export const functionsPart = {
           return;
         }
         const st = await this._createFn({ name, icon, color, desc, cats: !!(v('cats') && v('cats').checked) });
-        this._history({
+        this._history(this._rec().wrap({
           get label() { return st.lid; }, text: T('create', { name }),
           check: async (dir) => dir !== 'undo' || (await this._labelCount(st.lid)) === 0,
           undo: async () => { st.layout = this._data.layouts[st.lid] || null; this._takeOff(st.lid); delete this._data.layouts[st.lid]; await this._dropCategories(st.made); await this._w.registry('label', 'delete', { label_id: st.lid }); this._save(); await this._loadRegistries(); },
           redo: async () => { await this._loadRegistries(); Object.assign(st, await this._createFn({ name, icon, color, desc, cats: st.cats, layout: st.layout })); if (!this._data.ui.current) this._data.ui.current = st.lid; await this._loadRegistries(); },
-        });
+        }));
         this._closeModal();
         await this._loadRegistries();
         this._open(st.lid);
@@ -252,11 +252,13 @@ export const functionsPart = {
     _hideFunction(label) {
       const name = this._fnName(label), at = this._data.functions.indexOf(label);
       this._takeOff(label);
-      this._history({
-        label: null, text: T('hide_2', { name }),
+      const rec = this._rec();
+      rec.note({
+        now: async () => this._data.functions.includes(label), before: true, after: false,
         undo: async () => { if (!this._data.functions.includes(label)) this._data.functions.splice(Math.max(0, at), 0, label); this._data.ui.current = label; this._save(); },
         redo: async () => this._takeOff(label),
       });
+      this._history(rec.step({ label: null, text: T('hide_2', { name }) }));
       this._renderList();
       if (this._data.ui.current) this._open(this._data.ui.current);
       else { this._renderHeader(); this._setEmpty(); }

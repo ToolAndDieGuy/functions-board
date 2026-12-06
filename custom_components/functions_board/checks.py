@@ -12,7 +12,6 @@ from typing import Any
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.json import json_bytes
-from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN, MAX_CHECKS_BYTES, MAX_CHECKS_FN_BYTES, MAX_CHECKS_PER_FN
 from .storage import Kept
@@ -50,12 +49,12 @@ class Checks:
 
     def __init__(self, hass: HomeAssistant) -> None:
         """Nothing loaded yet."""
-        self.store: Store[dict[str, Any]] = Kept(hass, "checks", STORAGE_VERSION).store
+        self.store = Kept(hass, "checks", STORAGE_VERSION)
         self.by_label: dict[str, list[dict[str, Any]]] = {}
 
     async def async_load(self) -> None:
         """Read the store; anything malformed is dropped."""
-        raw = await self.store.async_load()
+        raw = await self.store.read()
         out: dict[str, list[dict[str, Any]]] = {}
         if isinstance(raw, dict) and isinstance(raw.get("functions"), dict):
             for label, checks in raw["functions"].items():
@@ -64,7 +63,7 @@ class Checks:
         self.by_label = out
 
     def _save(self) -> None:
-        self.store.async_delay_save(lambda: {"functions": self.by_label}, 1)
+        self.store.save(lambda: {"functions": self.by_label})
 
     def _total(self) -> int:
         return sum(len(json_bytes(v)) for v in self.by_label.values())

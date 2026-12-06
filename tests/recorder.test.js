@@ -101,3 +101,38 @@ function home() {
     check('step(): the board\'s undo step, with what its own data does on undo and redo', s.label === 'garage' && s.text === 'rename' && undone === 1 && redone === 1 && typeof s.check === 'function' && await s.check('undo'), null);
   }
 })();
+
+// 0.22.0: every undo step a recorder's: notes for what changes some other way, wrap() for a compound step
+(async () => {
+  const h = { on: true, calls: [] };
+  const r = new Recorder({}, {});
+  r.note({ now: async () => h.on, before: false, after: true, undo: async () => { h.on = false; h.calls.push('undo'); }, redo: async () => { h.on = true; h.calls.push('redo'); } });
+  check('note: checked by its now/before/after', await r.unchanged('undo') && !(await r.unchanged('redo')), null);
+  await r.undo();
+  check('note: undone with its own undo, then ready to redo', !h.on && await r.unchanged('redo'), h);
+  const r2 = new Recorder({}, {});
+  r2.note({ undo: async () => {}, redo: async () => {}, after: 1 });
+  check('note: nothing to check one way (no before) passes that way', await r2.unchanged('redo'), null);
+  let lid = 'old', checked = [];
+  const st = { get label() { return lid; }, text: 'make', check: async (dir) => { checked.push(dir); return dir === 'undo'; }, undo: async () => {}, redo: async () => {} };
+  const step = new Recorder({}, {}).wrap(st);
+  lid = 'new';
+  check('wrap: the step\'s own check, and its label read when it\'s asked (a getter)', step.label === 'new' && await step.check('undo') && !(await step.check('redo')) && checked.join() === 'undo,redo' && step.text === 'make', { label: step.label, checked });
+})();
+
+// 0.22.0: a new setup-flow helper (Template Studio's): Undo deletes its entry; Redo makes it again from the same answers
+(async () => {
+  let entries = [], n = 0;
+  const w = {
+    flowCreate: async (handler, step, body) => { const id = 'e' + (++n); entries.push({ entry_id: id, domain: handler, body: typeof body === 'function' ? body([]) : body }); return { type: 'create_entry', result: { entry_id: id } }; },
+    deleteEntry: async (id) => { entries = entries.filter((e) => e.entry_id !== id); },
+  };
+  const link = { ask: async (m) => (m.type === 'config_entries/get' ? entries.filter((e) => e.domain === m.domain) : null) };
+  const r = new Recorder(w, link);
+  await r.flowCreate('template', 'sensor', () => ({ name: 'Door open' }));
+  check('flowCreate: made, and unchanged since', entries.length === 1 && await r.unchanged('undo'), entries);
+  await r.undo();
+  check('... Undo deletes the entry it made', entries.length === 0 && await r.unchanged('redo'), entries);
+  await r.redo();
+  check('... Redo makes it again from the same answers, and checks it by its new entry', entries.length === 1 && entries[0].entry_id === 'e2' && entries[0].body.name === 'Door open' && r.steps[0].id === 'e2' && await r.unchanged('undo'), entries);
+})();

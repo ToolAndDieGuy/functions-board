@@ -3999,8 +3999,8 @@
  {
   "name": "Python: a store made outside the shared storage base (0.22.0)",
   "file": "custom_components/functions_board/checks.py",
-  "find": "Kept(hass, \"checks\", STORAGE_VERSION).store",
-  "replace": "Store(hass, STORAGE_VERSION, STORAGE_KEY)",
+  "find": "self.store = Kept(hass, \"checks\", STORAGE_VERSION)",
+  "replace": "self.store = Store(hass, STORAGE_VERSION, STORAGE_KEY)",
   "suite": "static",
   "expect": "every store made in one place"
  },
@@ -4011,5 +4011,38 @@
   "replace": "    _markSaved(part) { this._sync.markSaved(this._data, part); }\n    _saveUi() { return this._ws({ type: 'frontend/set_user_data', key: STORE + '_ui', value: this._data.ui }); }",
   "suite": "static",
   "expect": "read and written only through BoardSync"
+ },
+ {
+  "name": "recorder: a wrapped step's own check ignored (0.22.0)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "      if (s.check) { if (!(await s.check(dir))) return false; continue; }\n",
+  "replace": "",
+  "suite": "recorder",
+  "expect": "wrap: the step's own check"
+ },
+ {
+  "name": "recorder: a new helper's undo leaves its entry (0.22.0)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "      undo: () => this.w.deleteEntry(s.id),",
+  "replace": "      undo: () => null,",
+  "suite": "recorder",
+  "expect": "Undo deletes the entry it made"
+ },
+ {
+  "name": "undo: a step written by hand, past the recorder (0.22.0)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "      this._history(rec.step({ label: lid, text: T('put_back', { fnName: this._fnName(lid) }) }));",
+  "replace": "      this._history({ label: lid, text: T('put_back', { fnName: this._fnName(lid) }), undo: async () => this._takeOff(lid), redo: async () => {} });",
+  "suite": "static",
+  "expect": "every undo step is made by a recorder"
+ },
+ {
+  "name": "undo: a layout step checks nothing (0.22.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      rec.note({ now: async () => this._snap(label), before, after, undo: async () => apply(before), redo: async () => apply(after) });",
+  "replace": "      rec.note({ undo: async () => apply(before), redo: async () => apply(after) });",
+  "suite": "board-regress",
+  "only": "0.22.0 Recorded layout undo",
+  "expect": "it says so and the box stays"
  }
 ]

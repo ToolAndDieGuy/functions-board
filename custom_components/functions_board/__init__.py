@@ -26,7 +26,6 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv, issue_registry as ir
 from homeassistant.helpers.dispatcher import async_dispatcher_send
-from homeassistant.helpers.storage import Store
 from homeassistant.helpers.typing import ConfigType
 from homeassistant.loader import async_get_integration
 from homeassistant.util.hass_dict import HassKey
@@ -36,6 +35,7 @@ from .checks import Checks
 from .missing import MissingRefs
 from .nodered import NodeRedKept
 from .snapshots import Snapshots
+from .storage import Kept
 from .versions import Versions
 from .const import (
     BOARD_FILE,
@@ -50,7 +50,6 @@ from .const import (
     SIGNAL_UPDATED,
     STATIC_URL,
     STATIC_V_URL,
-    STORAGE_KEY,
     STORAGE_MINOR_VERSION,
     STORAGE_VERSION,
     WEBCOMPONENT,
@@ -61,20 +60,12 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 FRONTEND_DIR = Path(__file__).parent / "frontend"
 
 
-class BoardStore(Store[dict[str, Any]]):
-    """The board's store. Version 1.2 adds a revision number per layout."""
-
-    async def _async_migrate_func(
-        self,
-        old_major_version: int,
-        old_minor_version: int,
-        old_data: dict[str, Any],
-    ) -> dict[str, Any]:
-        """Add the revisions; the rest of the data is unchanged."""
-        data = dict(old_data or {})
-        if old_minor_version < 2 and not isinstance(data.get("revs"), dict):
-            data["revs"] = {}
-        return data
+async def _migrate_board(old_major_version: int, old_minor_version: int, old_data: Any) -> dict[str, Any]:
+    """The board's store, version 1.2: a revision number per layout; the rest of the data is unchanged."""
+    data = dict(old_data or {})
+    if old_minor_version < 2 and not isinstance(data.get("revs"), dict):
+        data["revs"] = {}
+    return data
 
 
 @dataclass
@@ -87,7 +78,7 @@ class BoardData:
     ignore and drop, so a downgrade keeps working (revisions restart at 0).
     """
 
-    store: BoardStore
+    store: Kept
     data: dict[str, Any] = field(default_factory=dict)
     revs: dict[str, int] = field(default_factory=dict)
     mode: str = MODE_ORGANISE
@@ -112,7 +103,7 @@ class BoardData:
 
     def save(self) -> None:
         """Write to disk shortly, batching quick changes."""
-        self.store.async_delay_save(self.stored, 1)
+        self.store.save(self.stored)
 
     def notify(self, hass: HomeAssistant, change: dict[str, Any]) -> None:
         """Tell open boards what changed (functions_board/subscribe)."""
@@ -124,10 +115,8 @@ DATA_KEY: HassKey[BoardData] = HassKey(DOMAIN)
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Load the shared board data and register the websocket commands."""
-    store = BoardStore(
-        hass, STORAGE_VERSION, STORAGE_KEY, minor_version=STORAGE_MINOR_VERSION
-    )
-    raw = await store.async_load() or {}
+    store = Kept(hass, "", STORAGE_VERSION, minor_version=STORAGE_MINOR_VERSION, migrate=_migrate_board)
+    raw = await store.read() or {}
     if not isinstance(raw, dict):
         raw = {}
     revs = raw.pop("revs", None)

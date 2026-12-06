@@ -1,4 +1,4 @@
-export const VERSION = '0.21.0';
+export const VERSION = '0.22.0';
 export const REPO_URL = 'https://github.com/ToolAndDieGuy/functions-board';
 
 /* ---------- the board's words (4.9) ---------- */
@@ -2535,7 +2535,6 @@ export const STR = {
     ts_need_entity: 'Pick an entity first.',
     ts_step_new: 'Create template helper "{name}"',
     ts_step_edit: 'Edit template helper "{name}"',
-    ts_redo_note: 'Re-save from Template Studio to recreate a deleted UI helper.',
     ts_created: 'Created Template helper "{name}" in {fnName}.',
     ts_updated: 'Updated Template helper "{name}".',
     ts_not_saved: 'Could not save Template helper: {e}',

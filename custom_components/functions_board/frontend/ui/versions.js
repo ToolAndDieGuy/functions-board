@@ -629,7 +629,9 @@ export const versionsPart = {
       if (!this._data.functions.includes(lid)) this._data.functions.push(lid);
       this._save();
       this._closeModal();
-      this._history({ label: lid, text: T('put_back', { fnName: this._fnName(lid) }), undo: async () => this._takeOff(lid), redo: async () => { if (!this._data.functions.includes(lid)) this._data.functions.push(lid); this._save(); } });
+      const rec = this._rec();
+      rec.note({ now: async () => this._data.functions.includes(lid), before: false, after: true, undo: async () => this._takeOff(lid), redo: async () => { if (!this._data.functions.includes(lid)) this._data.functions.push(lid); this._save(); } });
+      this._history(rec.step({ label: lid, text: T('put_back', { fnName: this._fnName(lid) }) }));
       this._renderList();
       this._open(lid);
       this._toast(T('is_back_on_the_board', { fnName: this._fnName(lid) }));

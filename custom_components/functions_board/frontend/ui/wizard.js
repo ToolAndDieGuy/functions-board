@@ -1630,11 +1630,11 @@ export const wizardPart = {
         let entityId = tw.key, entryId = tw.entryId;
         // (0.22.0: through the write gateway's flow driver, which gives the form up when it isn't saved)
         // an edit is recorded for Undo (0.22.0), with the spec the layout kept for it before
-        const rec = entryId ? this._rec() : null, prevSpec = entryId && label && entityId ? ((this._layout(label).builders || {})[entityId] || null) : null;
+        const rec = this._rec(), prevSpec = entryId && label && entityId ? ((this._layout(label).builders || {})[entityId] || null) : null;
         if (entryId) {
           await rec.flowWrite(entryId, (schema) => this._twBody(schema, wanted, helper.availability, true));
         } else {
-          const fin = await this._w.flowCreate('template', domain, (schema) => this._twBody(schema, wanted, helper.availability));
+          const fin = await rec.flowCreate('template', domain, (schema) => this._twBody(schema, wanted, helper.availability));
           entryId = (fin.result && fin.result.entry_id) || null;
           const found = entryId ? await this._w.find((e) => e.config_entry_id === entryId, 6000) : null;
           if (found) entityId = found.entity_id;
@@ -1653,17 +1653,21 @@ export const wizardPart = {
         this._store.changed('reg');
         if (label) this._open(label, true);
         if (madeEntry) {
-          this._history({
-            label,
-            text: T('ts_step_new', { name }),
-            undo: async () => {
-              await this._w.deleteEntry(madeEntry);
-              if (label && entityId) { const LL = this._layout(label); if (LL.builders) { delete LL.builders[entityId]; this._save(); } }
+          // (0.22.0: recorded; Redo makes it again from the same answers, labels it and keeps its spec again)
+          let madeId = entityId;
+          const setSpec = (eid, sp) => { if (!label || !eid) return; const LL = this._layout(label); LL.builders = Object.assign({}, LL.builders || {}); if (sp) LL.builders[eid] = sp; else delete LL.builders[eid]; this._save(); };
+          this._history(rec.step({
+            label, text: T('ts_step_new', { name }),
+            onUndo: () => { setSpec(madeId, null); this._store.changed('reg'); },
+            onRedo: async () => {
+              const e = await this._w.find((x) => x.config_entry_id === rec.steps[0].id, 6000);
+              madeId = e ? e.entity_id : null;
+              if (madeId && label) await this._bldLabel(madeId, label);
+              if (made.spec) setSpec(madeId, { kind: 'blocks', spec: made.spec });
               this._store.changed('reg');
             },
-            redo: () => { this._toast(T('ts_redo_note')); },
-          });
-        } else if (rec) {
+          }));
+        } else {
           const setSpec = (sp) => { if (!label || !entityId) return; const LL = this._layout(label); LL.builders = Object.assign({}, LL.builders || {}); if (sp) LL.builders[entityId] = sp; else delete LL.builders[entityId]; this._save(); };
           const nowSpec = made.spec ? { kind: 'blocks', spec: made.spec } : prevSpec;
           this._history(rec.step({ label, text: T('ts_step_edit', { name }), onUndo: () => { setSpec(prevSpec); this._store.changed('reg'); }, onRedo: () => { setSpec(nowSpec); this._store.changed('reg'); } }));

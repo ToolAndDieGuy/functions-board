@@ -310,6 +310,13 @@ check('A4 MQTT: the board listens; a message is published only by the person\'s 
   check('... and every registry change it is asked for is on the list of messages', regs.length > 10 && unlistedRegs.length === 0, unlistedRegs);
 }
 
+// 0.22.0: every undo step is a recorder's (class Recorder): made by rec.step() or a compound one by wrap()
+{
+  const steps = [];
+  for (const f of boardFiles) for (const m of f.text.matchAll(/this\._history\(([^\n]{0,40})/g)) if (!/^(\w+\.step\(|this\._rec\(\)\.wrap\()/.test(m[1])) steps.push(f.rel + ' ' + m[1]);
+  check('every undo step is made by a recorder', steps.length === 0, steps);
+}
+
 // 0.22.0: the board's own data (functions, layouts, saved checks, the per-person view) is written only through
 // BoardSync (lib/boardsync.js): none of its messages in the board or its parts
 {
@@ -328,13 +335,14 @@ check('A4 MQTT: the board listens; a message is published only by the person\'s 
   for (const { f, t } of py) {
     for (const m of t.matchAll(/\bir\.async_(create|delete)_issue\(/g)) repairs.push(f + ' ' + m[1]);
     for (const m of t.matchAll(/services\.async_call\(|states\.async_(set|remove)\(|\.async_update_entity\(|\.async_remove\(\s*\w|\.async_update_device\(|\.async_update_entry\(|async_create_label|async_delete\(|async_fire\(/g)) acts.push(f + ' ' + m[0]);
-    for (const m of t.matchAll(/\b(?:Board)?Store\(\s*(?:hass|self\.hass),\s*\w+,\s*([^)\n]+)/g)) stores.push(f + ' ' + m[1].trim());
+    for (const m of t.matchAll(/\b(?:\w*Store)\(|class \w+\(Store\b/g)) stores.push(f + ' ' + m[0]);
   }
   check('Python: Repairs are raised and cleared only for missing references (and 0.16.0\'s cleared once at start)', repairs.length > 0 && repairs.every((r) => /^missing\.py (create|delete)$|^__init__\.py delete$/.test(r)), repairs);
   check('Python: no service called, state set, or registry or config entry changed', acts.length === 0, acts);
   // (0.22.0: every store is made through storage.py's Kept, under functions_board.<name>; the board's own first
   // store, BoardStore with its migrations, is the one other)
-  check('Python: storage only under the integration\'s own name, every store made in one place', stores.length === 2 && stores.some((x) => /^storage\.py f"\{DOMAIN\}\./.test(x)) && stores.some((x) => /^__init__\.py STORAGE_KEY/.test(x)) && py.filter(({ t }) => /^STORAGE_KEY = f"\{DOMAIN\}\./m.test(t)).length >= 3, stores);
+  check('Python: storage only under the integration\'s own name, every store made in one place',
+    stores.join() === 'storage.py class _Store(Store,storage.py _Store(' && /self\.key = f"\{DOMAIN\}\.\{name\}" if name else DOMAIN/.test(fs.readFileSync(path.join(PY, 'storage.py'), 'utf8')), stores);
 }
 
 // 0.22.0: every name the board and its parts call is defined: imported, declared, a parameter, or one of

@@ -4269,3 +4269,25 @@ test('0.22.0 Recorded undo: changed elsewhere since, Undo says so and changes no
   check('0.22.0 ... as the step left it, Undo puts the name back', fake.labels.find((l) => l.label_id === lid).name !== 'Garage renamed', fake.labels.find((l) => l.label_id === lid));
   await ctx.close();
 });
+
+// 0.22.0 a layout step is a recorder's note: moved somewhere else since (another board), Undo says so and leaves it
+test('0.22.0 Recorded layout undo: moved elsewhere since, Undo says so', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const r = await el(page, async (b) => {
+    const label = b._data.ui.current, k = Object.keys(b._layout(label).nodes)[0];
+    const before = b._snap(label);
+    b._layout(label).nodes[k] = { x: 999, y: 999 };
+    b._layoutStep(label, before, 'move');
+    b._layout(label).nodes[k] = { x: 5, y: 5 };   // as another board's change, taken in
+    await b._undo();
+    const kept = JSON.stringify(b._layout(label).nodes[k]);
+    const toast = b._$.toast && b._$.toast.textContent;
+    b._layout(label).nodes[k] = { x: 999, y: 999 };   // as the step left it
+    await b._undo();
+    return { kept, toast, undone: JSON.stringify(b._layout(label).nodes[k]), was: JSON.stringify(JSON.parse(before).nodes[k]) };
+  });
+  check('0.22.0 layout Undo: moved elsewhere since, it says so and the box stays where the other board put it', /changed since/i.test(r.toast || '') && r.kept === JSON.stringify({ x: 5, y: 5 }), r);
+  check('0.22.0 ... as the step left it, Undo puts the box back', r.undone === r.was, r);
+  await ctx.close();
+});
