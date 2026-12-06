@@ -96,6 +96,8 @@ test('the dialogs on the shared pattern pass the dialog checker, wide and on a p
     'import a check': ['_checkImportDlg'],
     'Replace': ['_repOpen', {}],
     'Replace a device': ['_repOpen', { mode: 'device' }],
+    'Template Studio': ['_twOpen', {}],
+    'Template Studio on a goal': ['_twOpen', { goal: 'yesno' }],
   };
   for (const w of [1400, 412]) {
     await page.setViewportSize({ width: w, height: w > 500 ? 860 : 844 });

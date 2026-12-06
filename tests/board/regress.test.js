@@ -3947,3 +3947,36 @@ test('0.21.0 a new function under a name already used says so, in the dialog', a
   check('0.21.0 name used: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
+
+// 0.21.0 Template Studio on the shared dialog: Guided or Custom is a segmented control, the questions are sections (no
+// numbered circles), Copy YAML sits with the template it copies, the footer has two text buttons on the left and one
+// primary that says why it's off
+test('0.21.0 Template Studio: segmented mode, questions as sections, one primary with its reason', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  await fake.notifyStore({ what: 'mode', mode: 'full', client: '' });
+  await until(() => el(page, (b) => b._full() || null), 5000);
+  await el(page, (b) => b._twOpen({}));
+  await fbq(page, '.modal .twdlg').waitFor({ timeout: 5000 });
+  const look = () => el(page, (b) => {
+    const d = b._$.modal.querySelector('.twdlg'), go = d.querySelector('[data-act="tw-save"]');
+    return {
+      mode: (d.querySelector('.twmodebar [role="radiogroup"] [aria-checked="true"]') || {}).textContent,
+      left: [...d.querySelectorAll('.dftl [data-act]')].map((x) => x.dataset.act),
+      yamlInPane: !!d.querySelector('.twtplbox [data-act="tw-yaml"]'), yamlInFoot: !!d.querySelector('.dft [data-act="tw-yaml"]'),
+      circles: d.querySelectorAll('.twnum').length, steps: [...d.querySelectorAll('.twout > li.fbsec > h4.twq')].length,
+      off: go.disabled, why: (d.querySelector('#fbdlgwhy') || {}).textContent,
+    };
+  });
+  const a = await look();
+  check('0.21.0 Template Studio: Guided chosen in a segmented control; the questions are sections, no numbered circles', a.mode === 'Guided builder' && a.circles === 0 && a.steps >= 1, a);
+  check('0.21.0 Template Studio: Explain and Try in sandbox on the footer\'s left; nothing made yet, Save is off and says why', a.left.join() === 'tw-explain,tw-sandbox' && a.off && /Answer the questions/.test(a.why), a);
+  await el(page, (b) => b._twClosed());
+  await el(page, (b) => b._twOpen({ goal: 'yesno' }));
+  await until(() => el(page, (b) => (b._twMade && b._twMade()) || null), 8000);
+  await page.waitForTimeout(300);
+  const c = await look();
+  check('0.21.0 Template Studio: once made, Copy YAML is with the template (not the footer) and Save says nothing against it', c.yamlInPane && !c.yamlInFoot && !c.off && c.why === '', c);
+  check('0.21.0 Template Studio: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});

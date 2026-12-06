@@ -1,4 +1,4 @@
-import { OFFSET_MAX, P, SUN_OFFSET_MAX, T, TPL_CATALOG, TPL_KINDS, TPL_OTHER_KINDS, esc, norm, slugify, tplAction, tplActionRead, tplCleanSpec, tplCleanTrigger, tplCompile, tplDecompile, tplDurStr, tplFields, tplGoalOf, tplHelper, tplKindsFor, tplOffsetText, tplPut, tplReadOffset, tplSetOf, tplTraps } from '../lib/index.js';
+import { OFFSET_MAX, P, SUN_OFFSET_MAX, T, TPL_CATALOG, TPL_KINDS, TPL_OTHER_KINDS, btn, dialog, dialogFoot, esc, norm, seg, slugify, tplAction, tplActionRead, tplCleanSpec, tplCleanTrigger, tplCompile, tplDecompile, tplDurStr, tplFields, tplGoalOf, tplHelper, tplKindsFor, tplOffsetText, tplPut, tplReadOffset, tplSetOf, tplTraps } from '../lib/index.js';
 
 // what the person wants the template for, first; each goal starts from a spec the blocks compile
 const GOALS = [
@@ -370,36 +370,30 @@ export const wizardPart = {
       const tw = this._tsw, m = this._$.modal;
       if (!tw) return;
       m.hidden = false;
-      m.innerHTML = `<div class="dlg twdlg" role="dialog" aria-modal="true" aria-label="${esc(T('tw_h'))}">
-        <div class="twhead"><ha-icon icon="mdi:code-braces-box"></ha-icon><div class="twheadm"><h3>${tw.key ? T('tw_h_of', { name: esc(tw.name) }) : T('tw_h')}</h3><div class="hint">${T('tw_lead')}</div></div>
-          <div class="twtabs" role="tablist"><button role="tab" class="chip${tw.mode === 'guided' ? ' on' : ''}" aria-selected="${tw.mode === 'guided' ? 'true' : 'false'}" data-act="tw-mode" data-v="guided">${T('tw_mode_guided')}</button><button role="tab" class="chip${tw.mode === 'custom' ? ' on' : ''}" aria-selected="${tw.mode === 'custom' ? 'true' : 'false'}" data-act="tw-mode" data-v="custom">${T('tw_mode_custom')}</button></div><button class="chip" data-act="tw-explain-any" title="${T('tw_explain_any_t')}"><ha-icon icon="mdi:text-box-search-outline"></ha-icon>${T('tw_explain_any')}</button>
-        </div>
-        <div class="twgrid">
-          <div class="twnowbox" aria-live="polite"></div>
-          <ol class="twout" aria-label="${esc(T('tw_outline_a11y'))}"></ol>
-          <div class="twtplbox"></div>
-        </div>
-        <div class="aval" role="alert"></div>
-        <div class="btns twfoot">
-          <button data-act="tw-explain"><ha-icon icon="mdi:text-box-search-outline"></ha-icon>${T('tw_explain')}</button>
-          <button data-act="tw-yaml" title="${esc(T('tw_yaml_t'))}"><ha-icon icon="mdi:content-copy"></ha-icon>${T('tw_yaml')}</button>
-          <button data-act="tw-sandbox" title="${esc(T('tw_try_sandbox_t'))}"><ha-icon icon="mdi:flask-outline"></ha-icon>${T('tw_try_sandbox')}</button>
-          <span class="tsgrow"></span>
-          <button data-act="modal-cancel">${T('close')}</button>
-          <button class="primary" data-act="tw-save"${this._full() ? '' : ` disabled title="${esc(T('full_manager_only_switch_it'))}"`}>${tw.entryId ? T('tw_update') : T('tw_save')}</button>
-        </div>
-      </div>`;
+      m.innerHTML = dialog({
+        cls: 'twdlg', icon: 'mdi:code-braces-box', title: tw.key ? T('tw_h_of', { name: esc(tw.name) }) : T('tw_h'), lead: T('tw_lead'),
+        body: `<div class="twmodebar"></div>
+          <div class="twgrid">
+            <div class="twnowbox" aria-live="polite"></div>
+            <ol class="twout" aria-label="${esc(T('tw_outline_a11y'))}"></ol>
+            <div class="twtplbox"></div>
+          </div>
+          <div class="aval" role="alert"></div>`,
+        foot: dialogFoot({
+          left: [btn({ kind: 'text', act: 'tw-explain', icon: 'mdi:text-box-search-outline', text: T('tw_explain') }),
+            btn({ kind: 'text', act: 'tw-sandbox', icon: 'mdi:flask-outline', text: T('tw_try_sandbox'), title: T('tw_try_sandbox_t') })],
+          cancel: 'close', primary: { act: 'tw-save', text: tw.entryId ? T('tw_update') : T('tw_save'), disabled: true }, reason: ' ',
+        }),
+      });
       this._twDraw();
     },
 
     _twDraw() {
       const tw = this._tsw, m = this._$.modal;
       if (!tw || !m.querySelector('.twdlg')) return;
-      m.querySelectorAll('[data-act="tw-mode"]').forEach((b) => {
-        const on = b.dataset.v === tw.mode;
-        b.classList.toggle('on', on);
-        b.setAttribute('aria-selected', on ? 'true' : 'false');
-      });
+      // Guided or Custom: a setting of the studio, so a segmented control; Explain any template beside it
+      this._put(m.querySelector('.twmodebar'), seg({ act: 'tw-mode', value: tw.mode, label: T('tw_mode_a'), options: [['guided', T('tw_mode_guided')], ['custom', T('tw_mode_custom')]] })
+        + btn({ kind: 'text', act: 'tw-explain-any', icon: 'mdi:text-box-search-outline', text: T('tw_explain_any'), title: T('tw_explain_any_t') }));
       this._put(m.querySelector('.twout'), tw.mode === 'custom' ? this._twCustomOutline() : this._twOutline());
       this._twMountSelectors();
       const [now, tpl] = this._twRight();
@@ -412,9 +406,14 @@ export const wizardPart = {
       if (sb) sb.disabled = !ready || !this._model;
       const toAuto = tw.dest === 'automation' && ready && !this._twIsYaml(made);
       const yamlOnly = ready && this._twIsYaml(made);
-      if (save) save.textContent = yamlOnly ? (tw.yamlEdit ? T('tw_reload_check') : T('tw_reload_find')) : toAuto ? T('tw_add_auto') : tw.entryId ? T('tw_update') : T('tw_save');
+      if (save) save.querySelector('span').textContent = yamlOnly ? (tw.yamlEdit ? T('tw_reload_check') : T('tw_reload_find')) : toAuto ? T('tw_add_auto') : tw.entryId ? T('tw_update') : T('tw_save');
       const lacks = ready && !toAuto && !yamlOnly && this._twHelper(made).missing.length > 0;
-      if (save && this._full()) save.disabled = !ready || tw.busy || lacks || (toAuto && (!tw.auto || !!tw.autoErr || (this._twAs() === 'replace' && !(tw.place >= 0))));
+      // the one primary is off with its reason (0.21.0)
+      const reason = !this._full() ? T('full_manager_only_switch_it') : !ready ? T('tw_why_make') : tw.busy ? T('tw_why_busy') : lacks ? T('tw_why_lacks')
+        : toAuto && !tw.auto ? T('tw_why_auto') : toAuto && tw.autoErr ? T('tw_why_auto_err') : toAuto && this._twAs() === 'replace' && !(tw.place >= 0) ? T('tw_why_place') : '';
+      if (save) save.disabled = !!reason;
+      const why = m.querySelector('#fbdlgwhy');
+      if (why) why.textContent = reason;
       const v = m.querySelector('.aval');
       if (v) v.textContent = tw.err || (toAuto ? tw.autoErr || '' : '');
     },
@@ -461,7 +460,8 @@ export const wizardPart = {
 
     // ---- the questions: one outline, numbered; each step says its answer once it has one
     _twStep(n, title, body, done) {
-      return `<li class="twstep${done ? ' done' : ''}" data-key="step${n}"><div class="twnum" aria-hidden="true">${n}</div><div class="twbody"><div class="twq">${title}</div>${body}</div></li>`;
+      // a question of the studio: a section, its title in sentence case, a check once it's answered (0.21.0: no numbered circles)
+      return `<li class="twstep fbsec${done ? ' done' : ''}" data-key="step${n}"><h4 class="twq">${title}${done ? `<ha-icon class="twdone" icon="mdi:check-circle" aria-hidden="true"></ha-icon><span class="srt">${T('tw_step_done')}</span>` : ''}</h4>${body}</li>`;
     },
     _twCustomOutline() {
       const tw = this._tsw, made = this._twMade();
@@ -1096,14 +1096,14 @@ export const wizardPart = {
         ? `<code class="twval">${esc(this._twPreviewText(pv, made.type))}</code>`
         : `${val(l && l.state, made.type)}${unit && l && l.state && !l.state.error && l.state.result != null ? ` <span class="muted">${esc(unit)}</span>` : ''}`;
       const pvHtml = !pv ? '' : pv.error ? `<div class="hint txbadv">${T('tw_preview_cant')} ${esc(pv.error)}</div>` : `<div class="hint">${T('tw_preview_h')}</div>`;
-      const custBtn = tw.mode === 'guided' ? `<button class="chip" data-act="tw-mode" data-v="customize"><ha-icon icon="mdi:pencil-outline"></ha-icon>${T('tw_customize')}</button>` : '';
+      const custBtn = tw.mode === 'guided' ? btn({ kind: 'text', act: 'tw-mode', data: { v: 'customize' }, icon: 'mdi:pencil-outline', text: T('tw_customize'), cls: 'twcust' }) : '';
       return [`<div class="tspane">
           <div class="tsphead"><span>${T('tw_now_h')}</span></div>
           <div class="twbig">${big}</div>${pvHtml}
           ${avail ? `<div class="hint">${T('tw_avail_now')} ${val(l && l.avail, 'yesno')}</div>` : ''}
           <div class="hint">${typeWords(made.type)}</div>${this._twIsoHtml(made.type, pv, l)}
         </div>`, `<div class="tspane">
-          <div class="tsphead"><span>${T('tw_tpl_h')}</span>${custBtn}</div>
+          <div class="tsphead"><span>${T('tw_tpl_h')}</span><span class="tsphb">${custBtn}${btn({ kind: 'icon', act: 'tw-yaml', icon: 'mdi:content-copy', label: T('tw_yaml'), title: T('tw_yaml_t') })}</span></div>
           <label class="txlab">${T('ts_src_state')}</label><pre class="twcode">${esc(made.state)}</pre>
           ${avail ? `<label class="txlab">${T('ts_src_avail')}</label><pre class="twcode">${esc(avail)}</pre>` : ''}
           <div class="hint">${T('tw_tpl_note')}</div>
