@@ -94,6 +94,8 @@ test('the dialogs on the shared pattern pass the dialog checker, wide and on a p
     'Organize only': ['_modeModal'],
     'save a version': ['_verNewDlg'],
     'import a check': ['_checkImportDlg'],
+    'Replace': ['_repOpen', {}],
+    'Replace a device': ['_repOpen', { mode: 'device' }],
   };
   for (const w of [1400, 412]) {
     await page.setViewportSize({ width: w, height: w > 500 ? 860 : 844 });

@@ -21,6 +21,8 @@ async function imported(browser, opts) {
   return s;
 }
 const el = (page, fn, arg) => board(page).evaluate(fn, arg);
+// Replace looks by itself once both are picked (0.21.0: no Preview button): wait until it has
+const repScanned = (page) => until(() => board(page).evaluate((b) => (b._rep && b._rep.plan && !b._rep.scanning) || null), 15000);
 const store = async (page) => (await ws(page, { type: 'functions_board/get' })).data;
 const regEntry = (page, id) => ws(page, { type: 'config/entity_registry/get', entity_id: id });
 // the registry entry once the entity exists (asking for a missing one would count as a websocket error)
@@ -1095,7 +1097,7 @@ test('0.20.0 Replace entity / device: native ha-selector mounts, rewrites a real
       if (s1) s1.dispatchEvent(new CustomEvent('value-changed', { detail: { value: o }, bubbles: true, composed: true }));
       if (s2) s2.dispatchEvent(new CustomEvent('value-changed', { detail: { value: n }, bubbles: true, composed: true }));
     }, [oldEnt, newEnt]);
-    await fbq(page, '.repdlg [data-act="rep-scan"]').click();
+    await repScanned(page);
     await until(() => el(page, (b) => (b._rep && !b._rep.scanning && b._rep.plan) || null), 15000);
     const hitAuto = await el(page, (b, a) => b._rep.plan.items.some((x) => x.id === a), auto);
     check('0.20.0 Dry-run scan finds the live automation referencing cover.garage_door', hitAuto === true, hitAuto);

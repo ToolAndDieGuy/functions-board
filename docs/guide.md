@@ -21,6 +21,7 @@ Everything the board does, feature by feature. The [README](../README.md) has th
 - [Problems](#problems)
 - [Quiet automations](#quiet-automations)
 - [Where it's used](#where-its-used)
+- [Replacing an entity or a device](#replacing-an-entity-or-a-device)
 - [Testing](#testing)
 - [Top to bottom](#top-to-bottom)
 - [Versions](#versions)
@@ -108,6 +109,17 @@ An automation that hasn't run in a long time is often one nobody needs any more,
 ## Where it's used
 
 **Where used** on a box's bar lists everything in your Home Assistant that uses that entity, helper, automation, script, scene or device: the functions it's in, every automation and script that triggers on it, checks it, changes it, calls it or reads it in a template, by name or through its area, floor, label or device (it says through which; a device counts for its entities too), groups and scenes that hold it, helpers that follow it (template, min/max and the like), and Node-RED flows that use it, when Node-RED is shown. Each line jumps to that function, or opens the automation in Home Assistant. It only reads. Look here before you remove or replace something.
+
+## Replacing an entity or a device
+
+When a device dies and its replacement comes in with new names, or an entity is renamed or deleted, **Replace…** (in Tools, on a box's bar, or on a problem) changes everything that used the old one to use the new one. It reads in the order of the job:
+
+1. **What's being replaced.** What's broken comes first: entities that are missing, deleted (known only by the hidden ID Home Assistant's editor wrote), not loaded, disabled or unavailable, each with how many places use it. Home Assistant's own picker can't list what's gone, so pick it here, from the picker, or **Type an ID instead**. Switch to **Device** for a whole device.
+2. **Replace with.** Likely new names are offered for one that's gone. For a device, its entities are matched old to new, and you can change each.
+3. **Where.** In the open function, or the whole home.
+4. **What changes.** Once both are picked it looks by itself: each automation, script, scene and helper it will change, with a tick to leave one out; what moves on the board (function labels, layouts, saved checks); and what you need to change by hand (YAML, Node-RED, dashboards: the board never changes those).
+
+**Replace in N places** changes them in Home Assistant, in Full manager mode; until there's something to replace it says why it's off. **Undo** puts everything back.
 
 ## Testing
 

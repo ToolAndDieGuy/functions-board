@@ -17,6 +17,8 @@ async function imported(browser, opts) {
   return s;
 }
 const el = (page, fn, arg) => board(page).evaluate(fn, arg);
+// Replace looks by itself once both are picked (0.21.0: no Preview button): wait until it has
+const repScanned = (page) => until(() => board(page).evaluate((b) => (b._rep && b._rep.plan && !b._rep.scanning) || null), 15000);
 const store = async (page) => (await ws(page, { type: 'functions_board/get' })).data;
 const regEntry = (page, id) => ws(page, { type: 'config/entity_registry/get', entity_id: id });
 const regWhenThere = async (page, id) => ((await page.evaluate((k) => !!document.querySelector('home-assistant').hass.states[k], id)) ? regEntry(page, id).catch(() => null) : null);
@@ -3660,11 +3662,8 @@ test('0.20.0 Replace entity: scope toggle, dry-run preview, YAML notice, Organiz
     if (!s1 || !s2) return { ok: false };
     const initFromInc = s1.selector && s1.selector.entity && s1.selector.entity.include_entities;
     const initToInc = s2.selector && s2.selector.entity && s2.selector.entity.include_entities;
-    const chk = b._$.modal.querySelector('.repdlg label.chk');
-    const chkIn = chk && chk.querySelector('input');
-    const chkSp = chk && chk.querySelector('span');
-    const chkRow = chk && getComputedStyle(chk).flexDirection === 'row'
-      && chkIn && chkSp && chkIn.getBoundingClientRect().right <= chkSp.getBoundingClientRect().left + 2;
+    // 0.21.0: typing an ID is a text button under the picker (it was a checkbox)
+    const chkRow = !!b._$.modal.querySelector('.repdlg .reppick [data-act="rep-manual"]');
     s1.dispatchEvent(new CustomEvent('value-changed', { detail: { value: 'cover.garage_door' }, bubbles: true, composed: true }));
     s2.dispatchEvent(new CustomEvent('value-changed', { detail: { value: 'cover.garage_door_new' }, bubbles: true, composed: true }));
     b._repDraw();
@@ -3679,7 +3678,7 @@ test('0.20.0 Replace entity: scope toggle, dry-run preview, YAML notice, Organiz
       to: b._rep.toEnt,
     };
   });
-  check('0.20.0 Replace dialog mounts ha-selector, defaults Old entity to function entities, aligns checkboxes inline, and preserves pickers across redraws',
+  check('0.20.0 Replace dialog mounts ha-selector, defaults Old entity to function entities, offers typing an ID, and preserves pickers across redraws',
     selCheck.ok && selCheck.entitySel && selCheck.fnDefault && selCheck.chkRow && selCheck.kept && selCheck.from === 'cover.garage_door' && selCheck.to === 'cover.garage_door_new', selCheck);
 
   // Toggle Old entity pool to All entities and verify include_entities clears on the live selector
@@ -3691,7 +3690,7 @@ test('0.20.0 Replace entity: scope toggle, dry-run preview, YAML notice, Organiz
   check('0.20.0 Toggling Old entity pool to All entities removes include_entities filter from ha-selector', afterAll === true, afterAll);
 
   // Scan in Current function scope: finds Garage items + YAML warning, excludes outside automation
-  await fbq(page, '.repdlg [data-act="rep-scan"]').click();
+  await repScanned(page);
   await until(() => el(page, (b) => (b._rep && !b._rep.scanning && b._rep.plan) || null), 8000);
   const fnPlan = await el(page, (b) => ({
     items: b._rep.plan.items.map((x) => x.id),
@@ -3708,7 +3707,7 @@ test('0.20.0 Replace entity: scope toggle, dry-run preview, YAML notice, Organiz
 
   // Switch to Whole home scope: outside automation is now included
   await fbq(page, '.repdlg [data-act="rep-scope"][data-v="home"]').click();
-  await fbq(page, '.repdlg [data-act="rep-scan"]').click();
+  await repScanned(page);
   await until(() => el(page, (b) => (b._rep && !b._rep.scanning && b._rep.plan) || null), 8000);
   const homeIds = await el(page, (b) => b._rep.plan.items.map((x) => x.id));
   check('0.20.0 Whole home scope includes automations outside the current function', homeIds.includes('automation.outside_garage_watch'), homeIds);
@@ -3719,7 +3718,7 @@ test('0.20.0 Replace entity: scope toggle, dry-run preview, YAML notice, Organiz
   await el(page, (b) => b._repOpen({ from: 'cover.garage_door', scope: 'fn' }));
   await fbq(page, '.modal .repdlg').waitFor({ timeout: 5000 });
   await el(page, (b) => { b._repPick('rep_to_ent', 'cover.garage_door_new'); });
-  await fbq(page, '.repdlg [data-act="rep-scan"]').click();
+  await repScanned(page);
   await until(() => el(page, (b) => (b._rep && !b._rep.scanning && b._rep.plan) || null), 8000);
   const firstAutoId = await el(page, (b) => b._rep.plan.items.find((x) => x.kind === 'automation').cfgId);
   await fbq(page, '.repdlg [data-act="rep-apply"]').click();
@@ -3822,7 +3821,7 @@ test('0.20.0 Replace device & broken-entity suggestions: Problems drawer, Impact
     devMount.isDevSel && devMount.rows.some(([o, n]) => o === 'switch.old_plug' && n === 'switch.new_plug')
     && devMount.rows.some(([o, n]) => o === 'sensor.old_plug_power' && n === 'sensor.new_plug_power'), devMount);
 
-  await fbq(page, '.repdlg [data-act="rep-scan"]').click();
+  await repScanned(page);
   await until(() => el(page, (b) => (b._rep && !b._rep.scanning && b._rep.plan) || null), 8000);
   await fbq(page, '.repdlg [data-act="rep-apply"]').click();
   await until(() => el(page, (b) => b._$.modal.hidden || null), 10000);
@@ -3893,6 +3892,44 @@ test('0.21.0 the toolbar keeps its words at every width', async ({ browser }) =>
     return { confirm: !!p.dataset.confirm, over: t.scrollWidth - t.clientWidth, inside: r.left >= tr.left && r.right <= tr.right, wide: r.width / tr.width }; });
   check('0.21.0 phone: Pause\'s question covers the bottom bar, all of it in sight', ask.confirm && ask.over <= 0 && ask.inside && ask.wide > 0.9, ask);
   check('0.21.0 toolbar words: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+// 0.21.0 Replace on the shared dialog, in the order of the job: what's being replaced (what's broken first), what replaces
+// it, where, what changes. It looks by itself (no Preview button); the one primary says how many places, and is off with
+// its reason until there's something to replace.
+test('0.21.0 Replace: the job in order, one primary that says why it is off, no Preview button', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  await fake.notifyStore({ what: 'mode', mode: 'full', client: '' });
+  await until(() => el(page, (b) => b._full() || null), 5000);
+  await el(page, (b) => b._repOpen({}));
+  await fbq(page, '.modal .repdlg').waitFor({ timeout: 5000 });
+  const first = await el(page, (b) => {
+    const d = b._$.modal.querySelector('.repdlg'), go = d.querySelector('[data-act="rep-apply"]');
+    return {
+      sections: [...d.querySelectorAll('.repbody > .fbsec > h4')].map((h) => h.textContent),
+      mode: d.querySelector('.repmode [role="radiogroup"] [aria-checked="true"]').textContent,
+      preview: !!d.querySelector('[data-act="rep-scan"]'), off: go.disabled, why: d.querySelector('#fbdlgwhy').textContent,
+    };
+  });
+  check('0.21.0 Replace: the sections in the order of the job (What changes only once both are picked), Entity chosen, no Preview button',
+    first.sections.join('|') === "What's being replaced|Replace with|Where" && first.mode === 'Entity' && !first.preview, first);
+  check('0.21.0 Replace: Replace is off and says why until both are picked', first.off && /Pick both/.test(first.why), first);
+  await el(page, (b) => { b._repPick('rep_from_ent', 'cover.garage_door'); b._repPick('rep_to_ent', 'cover.garage_door_new'); });
+  await repScanned(page);
+  const order = await el(page, (b) => [...b._$.modal.querySelectorAll('.repbody > .fbsec > h4')].map((h) => h.textContent).join('|'));
+  check('0.21.0 Replace: What changes comes last, once both are picked', order === "What's being replaced|Replace with|Where|What changes", order);
+  const after = await el(page, (b) => {
+    const d = b._$.modal.querySelector('.repdlg'), go = d.querySelector('[data-act="rep-apply"]');
+    return { off: go.disabled, text: go.textContent, why: d.querySelector('#fbdlgwhy').textContent, pair: (d.querySelector('.reppair') || {}).textContent || '', rows: d.querySelectorAll('.repsec label.fbrow input[name="rep_item_chk"]').length };
+  });
+  check('0.21.0 Replace: once it has looked, the one primary says how many places, the pair is shown, each place a row with its tick',
+    !after.off && /^Replace in \d+ places?$/.test(after.text) && after.why === '' && after.rows > 0 && /^\s*cover\.garage_door\s+cover\.garage_door_new\s*$/.test(after.pair), after);
+  await el(page, (b) => b._$.modal.querySelectorAll('input[name="rep_item_chk"]').forEach((i) => { if (i.checked) i.click(); }));
+  const none = await el(page, (b) => ({ off: b._$.modal.querySelector('[data-act="rep-apply"]').disabled, why: b._$.modal.querySelector('#fbdlgwhy').textContent }));
+  check('0.21.0 Replace: nothing ticked, Replace is off and says so', none.off && /Tick at least one/.test(none.why), none);
+  check('0.21.0 Replace: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
 

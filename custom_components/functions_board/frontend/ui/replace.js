@@ -1,4 +1,4 @@
-import { EXACT_RE, P, REGID_RE, T, analyze, esc, ghostDeviceRefs, replaceInConfig, replaceInLayout, replaceInChecks, replaceInText, suggestDeviceMapping, suggestReplacements } from '../lib/index.js';
+import { EXACT_RE, P, REGID_RE, T, analyze, btn, dialog, dialogFoot, esc, field, ghostDeviceRefs, replaceInConfig, replaceInLayout, replaceInChecks, replaceInText, row, section, seg, suggestDeviceMapping, suggestReplacements, tag } from '../lib/index.js';
 
 // 0.20.1: helpers set up in Settings whose options name entities (read and written through their options flow)
 const REP_HELPERS = new Set(['template', 'group', 'min_max', 'threshold', 'derivative', 'utility_meter', 'integration', 'statistics', 'switch_as_x', 'trend', 'filter', 'history_stats', 'mold_indicator', 'generic_thermostat', 'generic_hygrostat']);
@@ -43,7 +43,6 @@ export const replacePart = {
         fromEnt,
         toEnt: '',
         fromPool: fnEnts.length && (!fromEnt || fnEnts.includes(fromEnt)) ? 'fn' : 'all',
-        toPool: 'all',
         manualFrom: !!(fromEnt && !entExists),
         fromDev,
         toDev: '',
@@ -123,10 +122,12 @@ export const replacePart = {
         if (b.kind === 'deleted') return T('rep_b_deleted_name', { by: b.by[0] || '' });
         return this._entMap.has(b.ref) || this._hass.states[b.ref] ? this._nameOf(b.ref) : b.ref;
       };
-      const rows = list.slice(0, 8).map((b) => `<button class="repbrow${cur === b.ref ? ' on' : ''}" data-key="rb-${esc(b.ref)}" data-act="rep-broken" data-v="${esc(b.ref)}" aria-pressed="${cur === b.ref ? 'true' : 'false'}">
-          <span class="tag ${b.kind === 'unavail' || b.kind === 'disabled' ? 'twarn' : 'terr'}">${words[b.kind]}</span>
-          <span class="repitemm"><b>${esc(name(b))}</b><small>${esc(b.kind === 'deleted' || r.mode === 'device' ? T('rep_b_used_by', { by: b.by.slice(0, 2).join(', ') }) : b.ref + ' · ' + b.by.slice(0, 2).join(', '))}${b.by.length > 2 ? ' …' : ''}</small></span>
-          <span class="repuse">${esc(P('rep_b_places', b.n))}</span></button>`).join('');
+      const rows = list.slice(0, 8).map((b) => row({
+        key: 'rb-' + b.ref, act: 'rep-broken', data: { v: b.ref }, pressed: cur === b.ref, cls: 'repbrow',
+        title: esc(name(b)),
+        sub: esc((b.kind === 'deleted' || r.mode === 'device' ? T('rep_b_used_by', { by: b.by.slice(0, 2).join(', ') }) : b.ref + ' · ' + b.by.slice(0, 2).join(', ')) + (b.by.length > 2 ? ' …' : '')),
+        meta: tag(words[b.kind], b.kind === 'unavail' || b.kind === 'disabled' ? 'amber' : 'red') + `<span class="repuse">${esc(P('rep_b_places', b.n))}</span>`,
+      })).join('');
       return `<div class="repbroken"><div class="replab">${T('rep_b_h')}</div>${rows}${list.length > 8 ? `<div class="hint">${esc(P('rep_b_more', list.length - 8))}</div>` : ''}</div>`;
     },
 
@@ -218,22 +219,11 @@ export const replacePart = {
       const r = this._rep, m = this._$.modal;
       if (!r) return;
       m.hidden = false;
-      m.innerHTML = `<div class="dlg repdlg" role="dialog" aria-modal="true" aria-label="${esc(T('rep_h'))}">
-        <div class="rephead"><ha-icon icon="mdi:swap-horizontal-bold"></ha-icon><div class="repheadm"><h3>${T('rep_h')}</h3><div class="hint">${T('rep_lead')}</div></div>
-          <div class="reptabs" role="tablist">
-            <button role="tab" class="chip${r.mode === 'entity' ? ' on' : ''}" aria-selected="${r.mode === 'entity' ? 'true' : 'false'}" data-act="rep-mode" data-v="entity">${T('rep_mode_entity')}</button>
-            <button role="tab" class="chip${r.mode === 'device' ? ' on' : ''}" aria-selected="${r.mode === 'device' ? 'true' : 'false'}" data-act="rep-mode" data-v="device">${T('rep_mode_device')}</button>
-          </div>
-        </div>
-        <div class="repbody"></div>
-        <div class="aval" role="alert"></div>
-        <div class="btns repfoot">
-          <button data-act="rep-scan" title="${esc(T('rep_scan_t'))}"><ha-icon icon="mdi:magnify"></ha-icon>${T('rep_scan')}</button>
-          <span class="tsgrow"></span>
-          <button data-act="modal-cancel">${T('close')}</button>
-          <button class="primary" data-act="rep-apply"${this._full() ? '' : ` disabled title="${esc(T('full_manager_only_switch_it'))}"`}>${T('rep_apply')}</button>
-        </div>
-      </div>`;
+      m.innerHTML = dialog({
+        cls: 'repdlg', wide: true, icon: 'mdi:swap-horizontal-bold', title: T('rep_h'), lead: T('rep_lead'),
+        body: `<div class="repmode"></div><div class="repbody"></div><div class="aval" role="alert"></div>`,
+        foot: dialogFoot({ primary: { act: 'rep-apply', text: T('rep_apply'), disabled: true }, reason: T('rep_why_pick') }),
+      });
       this._repDraw();
     },
 
@@ -250,7 +240,7 @@ export const replacePart = {
         const fnEnts = r.fn ? this._repFnEntities(r.fn) : [];
         m.querySelectorAll('.repdlg .selbox.repesel[data-rep-sel]').forEach((box) => {
           const name = box.dataset.repSel, kind = box.dataset.kind, val = box.dataset.val || '', lbl = box.dataset.lbl || '';
-          const useFn = kind === 'entity' && fnEnts.length > 0 && ((name === 'rep_from_ent' && r.fromPool === 'fn') || (name === 'rep_to_ent' && r.toPool === 'fn'));
+          const useFn = kind === 'entity' && fnEnts.length > 0 && name === 'rep_from_ent' && r.fromPool === 'fn';
           const selector = kind === 'device' ? { device: {} } : (useFn ? { entity: { include_entities: fnEnts } } : { entity: {} });
           const sig = kind + ':' + (useFn ? fnEnts.join(',') : '*');
           let sel = box.firstElementChild && box.firstElementChild.tagName === 'HA-SELECTOR' ? box.firstElementChild : null;
@@ -315,8 +305,6 @@ export const replacePart = {
       if (!r || !t || !t.name || !t.name.startsWith('rep_')) return false;
       if (t.name === 'rep_inc_labels') { r.includeLabels = t.checked; this._repDraw(); return true; }
       if (t.name === 'rep_unlabel_old') { r.unlabelOld = t.checked; this._repDraw(); return true; }
-      if (t.name === 'rep_manual_from') { r.manualFrom = t.checked; this._repDraw(); return true; }
-      if (t.name === 'rep_manual_dev') { r.manualDev = t.checked; this._repDraw(); return true; }
       if (/^rep_map_\d+$/.test(t.name)) {
         const idx = +t.name.slice(8);
         if (r.devRows[idx]) {
@@ -362,95 +350,76 @@ export const replacePart = {
         if (this._repReady()) this._clock.after('rep-scan', 150, () => this._repScan());
         return;
       }
+      if (a === 'manual') {
+        if (r.mode === 'device') r.manualDev = !r.manualDev; else r.manualFrom = !r.manualFrom;
+        this._repDraw();
+        const i = this._$.modal.querySelector(r.mode === 'device' ? 'input[name="rep_from_dev"]' : 'input[name="rep_from_ent"]');
+        if (i) i.focus();
+        return;
+      }
       if (a === 'pool') {
-        const which = el.dataset.which === 'to' ? 'toPool' : 'fromPool';
         const v = el.dataset.v === 'fn' ? 'fn' : 'all';
         if (v === 'fn' && !this._repFnEntities(r.fn).length) return;
-        if (r[which] !== v) { r[which] = v; this._repDraw(); }
+        if (r.fromPool !== v) { r.fromPool = v; this._repDraw(); }
       }
     },
 
+    // The dialog in the order of the job (0.21.0): what's being replaced (what's broken first), what replaces it, where,
+    // then what changes. It looks as soon as both are picked; nothing changes until Replace is pressed.
     _repDraw() {
       const r = this._rep, m = this._$.modal;
       if (!r || !m.querySelector('.repdlg')) return;
-      m.querySelectorAll('[data-act="rep-mode"]').forEach((b) => {
-        const on = b.dataset.v === r.mode;
-        b.classList.toggle('on', on);
-        b.setAttribute('aria-selected', on ? 'true' : 'false');
-      });
+      this._put(m.querySelector('.repmode'), seg({ act: 'rep-mode', value: r.mode, label: T('rep_mode_a'), options: [['entity', T('rep_mode_entity')], ['device', T('rep_mode_device')]] }));
 
-      const scopeHtml = `<div class="reprow"><span class="twtag">${T('rep_scope')}</span><div class="twchips" role="radiogroup" aria-label="${esc(T('rep_scope'))}">
-        ${r.fn ? `<button class="chip${r.scope === 'fn' ? ' on' : ''}" role="radio" aria-checked="${r.scope === 'fn' ? 'true' : 'false'}" data-act="rep-scope" data-v="fn">${T('rep_scope_fn', { fn: esc(this._fnName(r.fn)) })}</button>` : ''}
-        <button class="chip${r.scope === 'home' ? ' on' : ''}" role="radio" aria-checked="${r.scope === 'home' ? 'true' : 'false'}" data-act="rep-scope" data-v="home">${T('rep_scope_home')}</button>
-      </div></div>`;
-
-      let pickHtml = '';
+      const typeBtn = (on, text) => btn({ kind: 'text', act: 'rep-manual', text: on ? T('rep_manual_back') : text, cls: 'repmanual' });
+      let what = '', withHtml = '';
       if (r.mode === 'entity') {
-        const hasFnPool = r.fn && this._repFnEntities(r.fn).length > 0;
-        const poolHtml = (which, cur) => (hasFnPool ? `<span class="reppool" role="radiogroup" aria-label="${esc(T('rep_pool_a'))}">
-            <button class="chip sm${cur === 'fn' ? ' on' : ''}" role="radio" aria-checked="${cur === 'fn' ? 'true' : 'false'}" data-act="rep-pool" data-which="${which}" data-v="fn">${T('rep_pool_fn')}</button>
-            <button class="chip sm${cur === 'all' ? ' on' : ''}" role="radio" aria-checked="${cur === 'all' ? 'true' : 'false'}" data-act="rep-pool" data-which="${which}" data-v="all">${T('rep_pool_all')}</button>
-          </span>` : '');
+        const fnEnts = r.fn ? this._repFnEntities(r.fn) : [];
+        const pool = fnEnts.length && !r.manualFrom ? seg({ act: 'rep-pool', data: { which: 'from' }, value: r.fromPool, label: T('rep_pool_a'), options: [['fn', T('rep_pool_fn', { fn: esc(this._fnName(r.fn)) })], ['all', T('rep_pool_all')]] }) : '';
         const fromBox = r.manualFrom
-          ? `<input name="rep_from_ent" value="${esc(r.fromEnt)}" placeholder="sensor.old_entity" aria-label="${esc(T('rep_from_ent'))}" spellcheck="false">`
-          : this._repSlot('rep_from_ent', 'entity', r.fromEnt, T('rep_from_ent'));
-        const toBox = this._repSlot('rep_to_ent', 'entity', r.toEnt, T('rep_to_ent'));
-        const diffDom = EXACT_RE.test(r.fromEnt) && EXACT_RE.test(r.toEnt) && r.fromEnt.split('.')[0] !== r.toEnt.split('.')[0];
-        // likely replacements for one that's gone or broken (a rename, or a new one in its place)
+          ? field({ label: T('rep_from_id'), control: `<input name="rep_from_ent" value="${esc(r.fromEnt)}" placeholder="sensor.kitchen_temperature" spellcheck="false">` })
+          : field({ label: T('rep_from_ent'), control: this._repSlot('rep_from_ent', 'entity', r.fromEnt, T('rep_from_ent')) });
+        what = this._repBrokenHtml() + `<div class="reppick">${fromBox}<div class="reppickx">${pool}${typeBtn(r.manualFrom, T('rep_manual_id'))}</div></div>`;
         const gone = r.fromEnt && (!(this._hass.states[r.fromEnt] || this._entMap.has(r.fromEnt)) || (r.broken || []).some((b) => b.ref === r.fromEnt));
         const sugg = gone && !r.toEnt ? suggestReplacements(r.fromEnt, this._ents.filter((e) => !e.disabled_by && this._hass.states[e.entity_id])) : [];
-        const suggHtml = sugg.length ? `<div class="repsugg"><span class="replab">${T('rep_sugg')}</span>${sugg.map((id) => `<button class="chip sm" data-act="rep-sugg" data-v="${esc(id)}" title="${esc(id)}">${esc(this._nameOf(id))}</button>`).join('')}</div>` : '';
-        pickHtml = `${this._repBrokenHtml()}<div class="repgrid">
-            <div class="repcol"><div class="repcolh"><span class="replab">${T('rep_from_ent')}</span>${r.manualFrom ? '' : poolHtml('from', r.fromPool)}</div>${fromBox}
-              <label class="chk repchk"><input type="checkbox" name="rep_manual_from"${r.manualFrom ? ' checked' : ''}><span>${T('rep_manual_id')}</span></label>
-            </div>
-            <div class="repcol"><div class="repcolh"><span class="replab">${T('rep_to_ent')}</span>${poolHtml('to', r.toPool)}</div>${toBox}${suggHtml}</div>
-          </div>
-          ${diffDom ? `<div class="warnbox"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${T('rep_diff_dom', { from: esc(r.fromEnt.split('.')[0]), to: esc(r.toEnt.split('.')[0]) })}</span></div>` : ''}`;
+        const suggHtml = sugg.length ? `<div class="repsugg"><span class="replab">${T('rep_sugg')}</span>${sugg.map((id) => btn({ kind: 'secondary', act: 'rep-sugg', data: { v: id }, title: id, text: esc(this._nameOf(id)), cls: 'repsuggb' })).join('')}</div>` : '';
+        const diffDom = EXACT_RE.test(r.fromEnt) && EXACT_RE.test(r.toEnt) && r.fromEnt.split('.')[0] !== r.toEnt.split('.')[0];
+        withHtml = suggHtml + field({ label: T('rep_to_ent'), control: this._repSlot('rep_to_ent', 'entity', r.toEnt, T('rep_to_ent')) })
+          + (diffDom ? `<div class="warnbox"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${T('rep_diff_dom', { from: esc(r.fromEnt.split('.')[0]), to: esc(r.toEnt.split('.')[0]) })}</span></div>` : '');
       } else {
         const fromBox = r.manualDev
-          ? `<input name="rep_from_dev" value="${esc(r.fromDev)}" placeholder="device_id" aria-label="${esc(T('rep_from_dev'))}" spellcheck="false">${r.fromDev && !this._devMap.has(r.fromDev) ? `<div class="hint">${T('rep_dev_missing_note')}</div>` : ''}`
-          : this._repSlot('rep_from_dev', 'device', r.fromDev, T('rep_from_dev'));
-        const toBox = this._repSlot('rep_to_dev', 'device', r.toDev, T('rep_to_dev'));
+          ? field({ label: T('rep_from_dev_id'), control: `<input name="rep_from_dev" value="${esc(r.fromDev)}" placeholder="9f3c0a8e1d2b4c5f" spellcheck="false">`, hint: r.fromDev && !this._devMap.has(r.fromDev) ? T('rep_dev_missing_note') : '' })
+          : field({ label: T('rep_from_dev'), control: this._repSlot('rep_from_dev', 'device', r.fromDev, T('rep_from_dev')) });
+        what = this._repBrokenHtml() + `<div class="reppick">${fromBox}<div class="reppickx">${typeBtn(r.manualDev, T('rep_manual_dev'))}</div></div>`;
         let mapHtml = '';
         if (r.fromDev && r.toDev && r.fromDev !== r.toDev) {
-          if (r.devRows.length) {
-            const rows = r.devRows.map((row, i) => `<div class="repmaprow" data-key="dm${i}">
-              <div class="repmapold"><b>${esc(row.oldName)}</b><small>${esc(row.oldId)}</small></div>
-              <ha-icon icon="mdi:arrow-right"></ha-icon>
-              <select name="rep_map_${i}" aria-label="${esc(row.oldId)}"><option value="">${T('rep_map_skip')}</option>${row.candidates.map((c) => `<option value="${esc(c.id)}"${row.newId === c.id ? ' selected' : ''}>${esc(c.name)} (${esc(c.id)})</option>`).join('')}</select>
-            </div>`).join('');
-            mapHtml = `<div class="repmap"><div class="replab">${T('rep_dev_map_h')}</div>${rows}</div>`;
-          } else {
-            mapHtml = `<div class="hint">${T('rep_dev_only_id')}</div>`;
-          }
+          mapHtml = r.devRows.length
+            ? section({ title: T('rep_dev_map_h'), body: r.devRows.map((d, i) => row({
+              key: 'dm' + i, cls: 'repmaprow', title: esc(d.oldName), sub: esc(d.oldId),
+              meta: `<ha-icon icon="mdi:arrow-right"></ha-icon><select name="rep_map_${i}" aria-label="${esc(T('rep_map_a', { old: d.oldId }))}"><option value="">${T('rep_map_skip')}</option>${d.candidates.map((c) => `<option value="${esc(c.id)}"${d.newId === c.id ? ' selected' : ''}>${esc(c.name)} (${esc(c.id)})</option>`).join('')}</select>`,
+            })).join('') })
+            : `<p class="hint">${T('rep_dev_only_id')}</p>`;
         }
-        pickHtml = `${this._repBrokenHtml()}<div class="repgrid">
-            <div class="repcol"><div class="replab">${T('rep_from_dev')}</div>${fromBox}
-              <label class="chk repchk"><input type="checkbox" name="rep_manual_dev"${r.manualDev ? ' checked' : ''}><span>${T('rep_manual_dev')}</span></label>
-            </div>
-            <div class="repcol"><div class="replab">${T('rep_to_dev')}</div>${toBox}</div>
-          </div>${mapHtml}`;
+        withHtml = field({ label: T('rep_to_dev'), control: this._repSlot('rep_to_dev', 'device', r.toDev, T('rep_to_dev')) }) + mapHtml;
       }
+      const where = seg({ act: 'rep-scope', value: r.scope, label: T('rep_scope'), options: (r.fn ? [['fn', T('rep_scope_fn', { fn: esc(this._fnName(r.fn)) })]] : []).concat([['home', T('rep_scope_home')]]) });
 
-      const optsHtml = `<div class="repopts">
-        <label class="chk"><input type="checkbox" name="rep_inc_labels"${r.includeLabels ? ' checked' : ''}><span>${T('rep_opt_label')}</span></label>
-        <label class="chk"><input type="checkbox" name="rep_unlabel_old"${r.unlabelOld ? ' checked' : ''}${r.includeLabels ? '' : ' disabled'}><span>${T('rep_opt_unlabel')}</span></label>
-      </div>`;
-
-      const prevHtml = this._repPlanHtml();
-      this._put(m.querySelector('.repbody'), `${scopeHtml}${pickHtml}${optsHtml}${prevHtml}`);
+      this._put(m.querySelector('.repbody'), section({ key: 's-what', title: T('rep_s_what'), body: what })
+        + section({ key: 's-with', title: T('rep_s_with'), body: withHtml })
+        + section({ key: 's-where', title: T('rep_scope'), body: where })
+        + (this._repReady() ? section({ key: 's-review', title: T('rep_s_review'), body: this._repPlanHtml() }) : ''));
       this._repMountSelectors();
 
-      const ready = this._repReady();
-      const scanBtn = m.querySelector('[data-act="rep-scan"]');
-      if (scanBtn) scanBtn.disabled = !ready || r.scanning || r.busy;
-      const applyBtn = m.querySelector('[data-act="rep-apply"]');
-      const count = this._repSelectedCount();
-      if (applyBtn) {
-        applyBtn.textContent = count ? T('rep_apply_n', { n: count }) : T('rep_apply');
-        if (this._full()) applyBtn.disabled = !r.plan || !count || r.scanning || r.busy;
+      // the one primary: Replace in N places, off with its reason until there's something to replace
+      const go = m.querySelector('[data-act="rep-apply"]'), why = m.querySelector('#fbdlgwhy'), count = this._repSelectedCount();
+      const reason = !this._full() ? T('full_manager_only_switch_it')
+        : r.busy ? T('rep_why_busy') : r.scanning ? T('rep_scanning') : !this._repReady() ? T('rep_why_pick')
+          : !r.plan ? T('rep_scanning') : !count ? (r.plan.items.length ? T('rep_why_none_ticked') : T('rep_none_found')) : '';
+      if (go) {
+        go.disabled = !!reason;
+        go.querySelector('span').textContent = count ? P('rep_apply_n', count) : T('rep_apply');
       }
+      if (why) why.textContent = reason;
       const errEl = m.querySelector('.aval');
       if (errEl) errEl.textContent = r.err || '';
     },
@@ -466,41 +435,37 @@ export const replacePart = {
 
     _repPlanHtml() {
       const r = this._rep;
-      if (r.scanning) return `<div class="repprev"><div class="muted pad">${T('rep_scanning')}</div></div>`;
-      if (!r.plan) return `<div class="repprev"><div class="muted">${this._repReady() ? T('rep_click_scan') : T('rep_pick_both')}</div></div>`;
+      if (r.scanning) return `<p class="muted">${T('rep_scanning')}</p>`;
+      if (!r.plan) return `<p class="muted">${T('rep_why_pick')}</p>`;
       const p = r.plan;
       const labelN = r.includeLabels ? p.labels.filter((x) => x.addNew || (r.unlabelOld && x.delOld)).length : 0;
       const autoN = p.items.length, boardN = p.layouts.length + p.checks.length + labelN;
-      if (!autoN && !boardN && !p.manual.length) {
-        return `<div class="repprev"><div class="muted pad">${T('rep_none_found')}</div></div>`;
-      }
+      if (!autoN && !boardN && !p.manual.length && !p.labels.length) return `<p class="muted">${T('rep_none_found')}</p>`;
       const kindLbl = (k) => ({ automation: T('automation'), script: T('script'), scene: T('rep_k_scene'), template_helper: T('rep_k_tpl'), helper: T('rep_k_helper'), dashboard: T('rep_k_dash'), nodered: T('node_red') }[k] || k);
-      const itemRows = p.items.map((it) => {
-        const checked = !r.skip.has(it.id);
-        const hits = it.entityHits + it.deviceHits;
-        const fns = it.fns.length ? it.fns.map((l) => this._fnName(l)).join(', ') : T('rep_unlabelled');
-        return `<label class="repitem" data-key="ri-${esc(it.id)}"><input type="checkbox" name="rep_item_chk" value="${esc(it.id)}"${checked ? ' checked' : ''}>
-          <span class="tag">${esc(kindLbl(it.kind))}</span>
-          <span class="repitemm"><b>${esc(it.name)}</b><small>${esc(it.id)} · ${esc(P('rep_hits_n', hits))}${it.places.length ? ' (' + esc(it.places.join(', ')) + ')' : ''} · ${esc(fns)}</small></span>
-        </label>`;
-      }).join('');
-
+      const pair = r.mode === 'entity' ? `<p class="reppair"><code>${esc(r.fromEnt)}</code> <ha-icon icon="mdi:arrow-right"></ha-icon> <code>${esc(r.toEnt)}</code></p>` : '';
+      const items = p.items.map((it) => row({
+        key: 'ri-' + it.id, label: true,
+        lead: `<input type="checkbox" name="rep_item_chk" value="${esc(it.id)}"${r.skip.has(it.id) ? '' : ' checked'}>`,
+        title: esc(it.name),
+        sub: esc(`${it.id} · ${P('rep_hits_n', it.entityHits + it.deviceHits)}${it.places.length ? ' (' + it.places.join(', ') + ')' : ''} · ${it.fns.length ? it.fns.map((l) => this._fnName(l)).join(', ') : T('rep_unlabeled')}`),
+        meta: tag(esc(kindLbl(it.kind))),
+      })).join('');
       const boardNotes = [];
       if (labelN) boardNotes.push(P('rep_board_labels', labelN));
       if (p.layouts.length) boardNotes.push(P('rep_board_layouts', p.layouts.length));
       if (p.checks.length) boardNotes.push(P('rep_board_checks', p.checks.length));
-
-      const manualRows = p.manual.map((it) => `<div class="repman" data-key="rm-${esc(it.id)}">
-        <span class="tag">${esc(kindLbl(it.kind))}</span>
-        <span class="repitemm"><b>${esc(it.name)}</b><small>${esc(it.id)}${it.hits ? ' · ' + esc(P('rep_hits_n', it.hits)) : ''} · ${esc({ nodered: T('rep_man_nr'), dashboard: T('rep_man_dash'), setting: T('rep_man_setting') }[it.reason] || T('rep_man_yaml'))}</small></span>
-      </div>`).join('');
-
-      return `<div class="repprev">
-        <div class="repsum">${esc(P('rep_sum_auto', autoN + boardN))}${p.manual.length ? ' · ' + esc(P('rep_sum_manual', p.manual.length)) : ''}</div>
-        ${itemRows ? `<div class="repsec"><div class="replab">${T('rep_sec_auto')} (${p.items.length})</div>${itemRows}</div>` : ''}
-        ${boardNotes.length ? `<div class="repsec"><div class="replab">${T('rep_sec_board')}</div><div class="hint">${esc(boardNotes.join(' · '))}</div></div>` : ''}
-        ${manualRows ? `<div class="repsec"><div class="replab">${T('rep_sec_manual')} (${p.manual.length})</div><div class="hint">${T('rep_manual_note')}</div>${manualRows}</div>` : ''}
-      </div>`;
+      const labelOpts = p.labels.length ? `<label class="chk"><input type="checkbox" name="rep_inc_labels"${r.includeLabels ? ' checked' : ''}><span>${T('rep_opt_label')}</span></label>`
+        + `<label class="chk"><input type="checkbox" name="rep_unlabel_old"${r.unlabelOld ? ' checked' : ''}${r.includeLabels ? '' : ' disabled'}><span>${T('rep_opt_unlabel')}</span></label>` : '';
+      const manual = p.manual.map((it) => row({
+        key: 'rm-' + it.id, cls: 'repman', title: esc(it.name),
+        sub: esc(`${it.id}${it.hits ? ' · ' + P('rep_hits_n', it.hits) : ''} · ${{ nodered: T('rep_man_nr'), dashboard: T('rep_man_dash'), setting: T('rep_man_setting') }[it.reason] || T('rep_man_yaml')}`),
+        meta: tag(esc(kindLbl(it.kind))),
+      })).join('');
+      return `<div class="repprev">${pair}<p class="repsum">${esc(P('rep_sum_auto', autoN + boardN))}${p.manual.length ? ' · ' + esc(P('rep_sum_manual', p.manual.length)) : ''}</p>`
+        + (items ? `<div class="repsec"><div class="replab">${T('rep_sec_auto')}</div>${items}</div>` : '')
+        + (boardNotes.length || labelOpts ? `<div class="repsec"><div class="replab">${T('rep_sec_board')}</div>${boardNotes.length ? `<p class="hint">${esc(boardNotes.join(' · '))}</p>` : ''}${labelOpts}</div>` : '')
+        + (manual ? `<div class="repsec"><div class="replab">${T('rep_sec_manual')}</div><p class="hint">${T('rep_manual_note')}</p>${manual}</div>` : '')
+        + '</div>';
     },
 
     // one item written: a UI automation, script or scene through its config, a helper through its options flow
