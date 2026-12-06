@@ -157,4 +157,35 @@ test('motion light', async ({ browser }) => {
     await motion('off');
   }
 });
+// 0.21.0 the recipes ask with Home Assistant's own entity picker: each question offers the entities that fit it
+// (several at once where it took ticks), and what's picked is what the recipe makes
+test('recipes: Home Assistant\'s entity picker', async ({ browser }) => {
+  const { page } = await session(browser, 'owner', { viewport: { width: 1500, height: 900 } });
+  page.setDefaultTimeout(20000);
+  await page.goto(BASE + '/');
+  await ready(page);
+  await reset(page);
+  await importAll(page);
+  await page.goto(BASE + '/functions');
+  await fbq(page, '.nodes .node').first().waitFor({ timeout: 20000 });
+  await openFn(page, /garage/i);
+  await api(page, 'POST', 'states/binary_sensor.movement_backyard', { state: 'off', attributes: { device_class: 'motion', friendly_name: 'Movement backyard' } });
+  await el(page, (b) => b._arNew('auto_motion_light'));
+  await until(() => el(page, (b) => b._$.modal.querySelectorAll('.ardlg .arpick ha-selector').length >= 2 || null), 20000);
+  const pickers = await el(page, (b) => [...b._$.modal.querySelectorAll('.ardlg .arpick')].map((x) => {
+    const sel = x.querySelector('ha-selector');
+    return { name: x.dataset.pick, ha: !!sel, multi: !!(sel && sel.selector.entity.multiple), offered: sel ? sel.selector.entity.include_entities.length : 0 };
+  }));
+  const by = Object.fromEntries(pickers.map((x) => [x.name, x]));
+  check('recipes: the motion light\'s sensors and lights are Home Assistant\'s picker, several at once', by.ar_sens && by.ar_sens.ha && by.ar_sens.multi && by.ar_lights && by.ar_lights.ha && by.ar_lights.multi, pickers);
+  check('recipes: each picker offers only what fits its question', pickers.every((x) => !x.ha || x.offered > 0) && by.ar_lights.offered > 0, pickers);
+  const MOT = 'binary_sensor.movement_backyard', LIGHT = 'light.bed_light';
+  await el(page, (b, [mot, light]) => {
+    const pick = (name, v) => { const sel = b._$.modal.querySelector(`.arpick[data-pick="${name}"] ha-selector`); sel.dispatchEvent(new CustomEvent('value-changed', { detail: { value: v } })); };
+    pick('ar_sens', [mot]); pick('ar_lights', [light]);
+  }, [MOT, LIGHT]);
+  const spec = await el(page, (b) => { b._arRead(); return { sensors: b._bld.spec.sensors, lights: b._bld.spec.lights }; });
+  check('recipes: what\'s picked is what the recipe makes', JSON.stringify(spec) === JSON.stringify({ sensors: [MOT], lights: [LIGHT] }), spec);
+  check('recipes: no errors', page.logs.length === 0, page.logs);
+});
 test.afterAll(() => done());

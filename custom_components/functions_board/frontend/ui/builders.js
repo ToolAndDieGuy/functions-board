@@ -342,17 +342,21 @@ export const buildersPart = {
         .sort((a, c) => (mine.has(c) - mine.has(a)) || this._boxName(a).localeCompare(this._boxName(c)));
       const opt = (v, l, on) => `<option value="${esc(v)}"${on ? ' selected' : ''}>${esc(l)}</option>`;
       const ck = (name, value, on, text) => `<label class="chk"><input type="checkbox" name="${name}" value="${esc(value)}"${on ? ' checked' : ''}>${text}</label>`;
+      // an entity question is Home Assistant's own picker, offering the entities that fit it (0.21.0); until the picker
+      // is loaded, and where it can't be, the board's own select or ticks stand in
+      b.offer = {};
+      const pickBox = (name, label, offered, multi, fallback) => { b.offer[name] = offered; return `<div class="selbox arpick" data-pick="${name}" data-multi="${multi ? 1 : 0}" data-lbl="${esc(label)}">${fallback}</div>`; };
       let body = '';
       if (b.kind === 'auto_left_open') {
         const ents = listOf(/^(cover|binary_sensor|lock|light|switch|fan|input_boolean)\./);
         const conds = listOf(/^(input_boolean|binary_sensor|switch)\./);
         const sts = leftOpenStates(s.entity, this._hass.states[s.entity]);
         if (s.state && !sts.some(([v]) => v === s.state)) sts.push([s.state, s.state]);
-        body = `<label>${T('ar_watch_ent')}<select name="ar_ent">${opt('', T('ts_pick_entity'), !s.entity)}${ents.map((k) => opt(k, `${this._boxName(k)} (${k})`, s.entity === k)).join('')}</select></label>
+        body = `${pickBox('ar_ent', T('ar_watch_ent'), ents, false, `<label>${T('ar_watch_ent')}<select name="ar_ent">${opt('', T('ts_pick_entity'), !s.entity)}${ents.map((k) => opt(k, `${this._boxName(k)} (${k})`, s.entity === k)).join('')}</select></label>`)}
           <div class="tsrow2"><label>${T('ar_watch_state')}<select name="ar_state"${s.entity ? '' : ' disabled'}>${sts.map(([v, w]) => opt(v, w, s.state === v)).join('')}</select></label><label>${T('ar_for_min')}<input type="number" name="ar_min" min="1" max="1440" value="${esc(s.minutes)}"></label></div>
           <div class="selbox" data-nbsel="then">${this._bldActSel('then', s.then, T('ar_then_act'))}</div>
           <div class="tsrow2"><label>${T('ar_repeat_min')}<input type="number" name="ar_rep" min="0" max="1440" value="${esc(s.repeat)}"></label>
-          <label>${T('ar_only_if')}<select name="ar_cond">${opt('', T('ar_always'), !s.conditionEntity)}${conds.map((k) => opt(k, this._boxName(k), s.conditionEntity === k)).join('')}</select></label></div>
+          ${pickBox('ar_cond', T('ar_only_if'), conds, false, `<label>${T('ar_only_if')}<select name="ar_cond">${opt('', T('ar_always'), !s.conditionEntity)}${conds.map((k) => opt(k, this._boxName(k), s.conditionEntity === k)).join('')}</select></label>`)}</div>
           <div class="selbox" data-nbsel="cleared">${this._bldActSel('cleared', s.cleared, T('ar_cleared_act'))}</div>`;
       } else {
         // motion sensors are the binary sensors that say they detect motion, occupancy or presence; a home with none of
@@ -366,12 +370,12 @@ export const buildersPart = {
         const lux = listOf(/^sensor\./, luxy, s.luxEntity);
         const ovr = listOf(/^input_boolean\./);
         const sSet = new Set(s.sensors), lSet = new Set(s.lights);
-        body = `<fieldset><legend>${T('ar_motion_sens')}</legend>${anySens ? `<div class="hint">${T('ar_no_motion_dc')}</div>` : ''}<div class="nblist">${sens.map((k) => ck('ar_sens', k, sSet.has(k), esc(this._boxName(k)))).join('') || `<span class="muted">${T('ts_ents_none')}</span>`}</div></fieldset>
-          <fieldset><legend>${T('ar_target_lights')}</legend><div class="nblist">${lights.map((k) => ck('ar_lights', k, lSet.has(k), esc(this._boxName(k)))).join('') || `<span class="muted">${T('ts_ents_none')}</span>`}</div></fieldset>
+        body = `<fieldset><legend>${T('ar_motion_sens')}</legend>${anySens ? `<div class="hint">${T('ar_no_motion_dc')}</div>` : ''}${pickBox('ar_sens', T('ar_motion_sens'), sens, true, `<div class="nblist">${sens.map((k) => ck('ar_sens', k, sSet.has(k), esc(this._boxName(k)))).join('') || `<span class="muted">${T('ts_ents_none')}</span>`}</div>`)}</fieldset>
+          <fieldset><legend>${T('ar_target_lights')}</legend>${pickBox('ar_lights', T('ar_target_lights'), lights, true, `<div class="nblist">${lights.map((k) => ck('ar_lights', k, lSet.has(k), esc(this._boxName(k)))).join('') || `<span class="muted">${T('ts_ents_none')}</span>`}</div>`)}</fieldset>
           <div class="tsrow2"><label>${T('ar_off_after')}<input type="number" name="ar_to" min="1" max="240" value="${esc(s.timeout)}"></label><label>${T('ar_brightness')}<input type="number" name="ar_bri" min="0" max="100" value="${esc(s.brightness)}"></label></div>
           ${ck('ar_dark', '1', s.onlyDark, T('ar_only_dark'))}
-          <div class="tsrow2"><label>${T('ar_lux_ent')}<select name="ar_lux">${opt('', T('ts_none'), !s.luxEntity)}${lux.map((k) => opt(k, this._boxName(k), s.luxEntity === k)).join('')}</select></label><label>${T('ar_lux_below')}<input type="number" name="ar_luxv" min="0" max="100000" value="${esc(s.luxBelow)}"></label></div>
-          <label>${T('ar_override')}<select name="ar_ovr">${opt('', T('ts_none'), !s.overrideEntity)}${ovr.map((k) => opt(k, this._boxName(k), s.overrideEntity === k)).join('')}</select></label>`;
+          <div class="tsrow2">${pickBox('ar_lux', T('ar_lux_ent'), lux, false, `<label>${T('ar_lux_ent')}<select name="ar_lux">${opt('', T('ts_none'), !s.luxEntity)}${lux.map((k) => opt(k, this._boxName(k), s.luxEntity === k)).join('')}</select></label>`)}<label>${T('ar_lux_below')}<input type="number" name="ar_luxv" min="0" max="100000" value="${esc(s.luxBelow)}"></label></div>
+          ${pickBox('ar_ovr', T('ar_override'), ovr, false, `<label>${T('ar_override')}<select name="ar_ovr">${opt('', T('ts_none'), !s.overrideEntity)}${ovr.map((k) => opt(k, this._boxName(k), s.overrideEntity === k)).join('')}</select></label>`)}`;
       }
       const title = b.kind === 'auto_left_open' ? T('ar_left_open') : T('ar_motion_light');
       const desc = b.kind === 'auto_left_open' ? T('ar_left_open_d') : T('ar_motion_light_d');
@@ -389,25 +393,68 @@ export const buildersPart = {
         }),
       });
       if (b.kind === 'auto_left_open') this._bldMount();
+      this._arMountPickers();
       this._clock.after('focus', 50, () => { const i = m.querySelector('input[name="arname"]'); if (i && !m.contains(this.shadowRoot.activeElement)) i.focus(); });
+    },
+    // the recipe's entity questions become Home Assistant's picker (ha-selector), each offering what its question
+    // offered (include_entities), several at once where it took ticks
+    _arMountPickers() {
+      const b = this._bld, m = this._$.modal;
+      if (!b || !m.querySelector('.ardlg .arpick')) return;
+      const SPEC = { ar_ent: 'entity', ar_cond: 'conditionEntity', ar_sens: 'sensors', ar_lights: 'lights', ar_lux: 'luxEntity', ar_ovr: 'overrideEntity' };
+      const mount = () => {
+        if (this._bld !== b || !m.querySelector('.ardlg')) return;
+        this._arRead();
+        m.querySelectorAll('.ardlg .arpick[data-pick]').forEach((box) => {
+          const name = box.dataset.pick, multi = box.dataset.multi === '1', key = SPEC[name], offered = (b.offer && b.offer[name]) || [];
+          if (!key || !offered.length) return;
+          const sel = document.createElement('ha-selector');
+          sel.hass = this._hass;
+          sel.selector = { entity: { include_entities: offered, multiple: multi } };
+          sel.setAttribute('aria-label', box.dataset.lbl || '');
+          sel.required = false;
+          const cur = b.spec[key];
+          sel.value = multi ? toList(cur) : (cur || undefined);
+          sel.addEventListener('value-changed', (e) => {
+            e.stopPropagation();
+            const v = e.detail ? e.detail.value : undefined;
+            b.spec[key] = multi ? toList(v) : (typeof v === 'string' ? v : '');
+            sel.value = multi ? b.spec[key] : (b.spec[key] || undefined);
+            // a left-open alert's entity picked: the states offered are its kind's
+            if (name === 'ar_ent') {
+              this._arRead();
+              const sts = leftOpenStates(b.spec.entity, this._hass.states[b.spec.entity]);
+              if (!sts.some(([x]) => x === b.spec.state)) b.spec.state = sts[0][0];
+              this._arShow();
+            }
+          });
+          box.innerHTML = '';
+          box.appendChild(sel);
+        });
+      };
+      if (customElements.get('ha-selector')) { mount(); return; }
+      this._ensureSelector().then((ok) => { if (ok) mount(); });
     },
     _arRead() {
       const b = this._bld, s = b.spec, m = this._$.modal, q = (x) => m.querySelector(x);
       if (!q('.ardlg')) return;
       const val = (n) => { const e = q(`[name="${n}"]`); return e ? e.value : ''; };
+      // an entity question shown as Home Assistant's picker has written the spec as it changed: keep that
+      const pv = (n, cur) => (q(`[name="${n}"]`) ? val(n) : cur);
+      const pl = (n, cur) => (q(`input[name="${n}"]`) ? [...m.querySelectorAll(`input[name="${n}"]:checked`)].map((x) => x.value) : cur);
       b.name = val('arname').trim(); b.desc = val('ardesc').trim();
       if (b.kind === 'auto_left_open') {
-        s.entity = val('ar_ent'); s.state = val('ar_state') || s.state;
+        s.entity = pv('ar_ent', s.entity); s.state = val('ar_state') || s.state;
         s.minutes = +val('ar_min') || 10; s.repeat = +val('ar_rep') || 0;
-        s.conditionEntity = val('ar_cond');
+        s.conditionEntity = pv('ar_cond', s.conditionEntity);
         s.then = this._bldActs('then'); s.cleared = this._bldActs('cleared');
       } else {
-        s.sensors = [...m.querySelectorAll('input[name="ar_sens"]:checked')].map((x) => x.value);
-        s.lights = [...m.querySelectorAll('input[name="ar_lights"]:checked')].map((x) => x.value);
+        s.sensors = pl('ar_sens', s.sensors);
+        s.lights = pl('ar_lights', s.lights);
         s.timeout = +val('ar_to') || 5; s.brightness = +val('ar_bri') || 0;
         s.onlyDark = !!q('input[name="ar_dark"]:checked');
-        s.luxEntity = val('ar_lux'); s.luxBelow = +val('ar_luxv') || 50;
-        s.overrideEntity = val('ar_ovr');
+        s.luxEntity = pv('ar_lux', s.luxEntity); s.luxBelow = +val('ar_luxv') || 50;
+        s.overrideEntity = pv('ar_ovr', s.overrideEntity);
       }
     },
     _arWhy(kind, spec, name) {

@@ -3716,5 +3716,13 @@
   "suite": "board-regress",
   "only": "0.21.0 Drawers",
   "expect": "Debug.s filters are tabs"
+ },
+ {
+  "name": "recipes: the board's own selects kept, no Home Assistant picker (0.21.0)",
+  "file": "custom_components/functions_board/frontend/ui/builders.js",
+  "find": "      this._arMountPickers();\n",
+  "replace": "",
+  "suite": "e2e-builder",
+  "expect": "recipes: the motion light.s sensors and lights are Home Assistant.s picker"
  }
 ]
