@@ -1,4 +1,4 @@
-style {93108 chars, #2f80d5b2}
+style {92293 chars, #b48dad48}
 div.board.m-panel.pc.tracing
   aside.list
     div.lhead

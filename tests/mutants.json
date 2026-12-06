@@ -3636,5 +3636,23 @@
   "suite": "board-regress",
   "only": "0.21.0 a new function",
   "expect": "the used name is said in the dialog"
+ },
+ {
+  "name": "studio: Save on before anything is made (0.21.0)",
+  "file": "custom_components/functions_board/frontend/ui/wizard.js",
+  "find": "      if (save) save.disabled = !!reason;",
+  "replace": "      if (save) save.disabled = false;",
+  "suite": "board-regress",
+  "only": "0.21.0 Template Studio",
+  "expect": "Save is off and says why"
+ },
+ {
+  "name": "studio: Copy YAML left out of the template pane (0.21.0)",
+  "file": "custom_components/functions_board/frontend/ui/wizard.js",
+  "find": "${custBtn}${btn({ kind: 'icon', act: 'tw-yaml', icon: 'mdi:content-copy', label: T('tw_yaml'), title: T('tw_yaml_t') })}",
+  "replace": "${custBtn}",
+  "suite": "board-regress",
+  "only": "0.21.0 Template Studio",
+  "expect": "Copy YAML is with the template"
  }
 ]
