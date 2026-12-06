@@ -469,9 +469,10 @@ export const replacePart = {
     },
 
     // one item written: a UI automation, script or scene through its config, a helper through its options flow
-    _repWrite(it, cfg) {
-      if (it.kind === 'automation' || it.kind === 'script' || it.kind === 'scene') return this._saveCfg(it.kind, it.cfgId, cfg);
-      return this._repWriteTplOptions(it.entryId, cfg);
+    // (0.22.0: w, the recorder of Replace's undo step)
+    _repWrite(it, cfg, w = this._w) {
+      if (it.kind === 'automation' || it.kind === 'script' || it.kind === 'scene') return w.saveConfig(it.kind, it.cfgId, cfg);
+      return w.flowWrite(it.entryId, cfg);
     },
 
     // (0.22.0: through the write gateway's flow driver, as Template Studio's)
@@ -479,8 +480,6 @@ export const replacePart = {
       const r = await this._w.flowRead(entryId, { optional: 'a template helper whose options flow cannot be read is flagged as manual', fallback: null });
       return r ? { schema: r.schema, values: r.values } : null;
     },
-
-    _repWriteTplOptions(entryId, values) { return this._w.flowWrite(entryId, values); },
 
     async _repScan() {
       const r = this._rep;
@@ -655,10 +654,12 @@ export const replacePart = {
       r.err = '';
       this._repDraw();
 
+      // every write recorded for one undo step (0.22.0): Undo checks nothing was changed elsewhere since
+      const rec = this._rec();
       const doneItems = [], doneLabels = [], errs = [];
       for (const it of chosen) {
         try {
-          await this._repWrite(it, it.after);
+          await this._repWrite(it, it.after, rec);
           doneItems.push(it);
         } catch (e) {
           errs.push(`${it.name}: ${errText(e)}`);
@@ -670,7 +671,7 @@ export const replacePart = {
         const entry = { lb, recAdd: null, recDel: null };
         if (lb.addNew) {
           try {
-            entry.recAdd = await this._label(lb.newKey, lb.label, true, false);
+            entry.recAdd = await this._label(lb.newKey, lb.label, true, false, rec);
           } catch (e) {
             errs.push(`${lb.newKey}: ${errText(e)}`);
           }
@@ -679,7 +680,7 @@ export const replacePart = {
           const exists = lb.oldKey.startsWith('device:') ? this._devMap.has(lb.oldKey.slice(7)) : this._entMap.has(lb.oldKey);
           if (exists) {
             try {
-              entry.recDel = await this._label(lb.oldKey, lb.label, false, false);
+              entry.recDel = await this._label(lb.oldKey, lb.label, false, false, rec);
             } catch (e) {
               errs.push(`${lb.oldKey}: ${errText(e)}`);
             }
@@ -699,50 +700,32 @@ export const replacePart = {
       if (total) {
         const curLabel = r.fn || (this._data.ui && this._data.ui.current) || null;
         const desc = r.mode === 'device' ? T('rep_step_dev') : T('rep_step_ent', { from: r.fromEnt, to: r.toEnt });
-        this._history({
+        const refresh = async () => {
+          this._store.changed('cfg:');
+          this._store.changed('reg');
+          this._grefs = null;
+          this._cfgGen = (this._cfgGen || 0) + 1;
+          doneChecks.forEach((x) => { if (this._clearCheckRes) this._clearCheckRes(x.label); });
+          await this._ha.quiet(this._loadRegistries(), 'reloading registries after a replace is undone or redone');
+          if (this._data.ui.current) await this._open(this._data.ui.current, true);
+          this._clock.once('probscan', 200, () => this._scanProblems());
+        };
+        this._history(rec.step({
           label: curLabel,
           text: desc,
-          undo: async () => {
-            for (const it of doneItems) {
-              await this._repWrite(it, it.before);
-            }
-            for (const { recAdd, recDel } of doneLabels) {
-              if (recAdd) await this._unlabel(recAdd);
-              if (recDel) await this._unlabel(recDel);
-            }
+          onUndo: async () => {
             doneLayouts.forEach((x) => { this._data.layouts[x.label] = x.before; });
             doneChecks.forEach((x) => { this._setChecks(x.label, x.before); });
             if (doneLayouts.length || doneChecks.length) this._save();
-            this._store.changed('cfg:');
-            this._store.changed('reg');
-            this._grefs = null;
-            this._cfgGen = (this._cfgGen || 0) + 1;
-            doneChecks.forEach((x) => { if (this._clearCheckRes) this._clearCheckRes(x.label); });
-            await this._ha.quiet(this._loadRegistries(), 'reloading registries after replace undo');
-            if (this._data.ui.current) await this._open(this._data.ui.current, true);
-            this._clock.once('probscan', 200, () => this._scanProblems());
+            await refresh();
           },
-          redo: async () => {
-            for (const it of doneItems) {
-              await this._repWrite(it, it.after);
-            }
-            for (const { recAdd, recDel } of doneLabels) {
-              if (recAdd) await this._label(recAdd.id, recAdd.label, true, false);
-              if (recDel) await this._label(recDel.id, recDel.label, false, false);
-            }
+          onRedo: async () => {
             doneLayouts.forEach((x) => { this._data.layouts[x.label] = x.after; });
             doneChecks.forEach((x) => { this._setChecks(x.label, x.after); });
             if (doneLayouts.length || doneChecks.length) this._save();
-            this._store.changed('cfg:');
-            this._store.changed('reg');
-            this._grefs = null;
-            this._cfgGen = (this._cfgGen || 0) + 1;
-            doneChecks.forEach((x) => { if (this._clearCheckRes) this._clearCheckRes(x.label); });
-            await this._ha.quiet(this._loadRegistries(), 'reloading registries after replace redo');
-            if (this._data.ui.current) await this._open(this._data.ui.current, true);
-            this._clock.once('probscan', 200, () => this._scanProblems());
+            await refresh();
           },
-        });
+        }));
       }
 
       this._closeModal();

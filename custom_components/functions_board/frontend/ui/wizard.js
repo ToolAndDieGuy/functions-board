@@ -1629,8 +1629,10 @@ export const wizardPart = {
       try {
         let entityId = tw.key, entryId = tw.entryId;
         // (0.22.0: through the write gateway's flow driver, which gives the form up when it isn't saved)
+        // an edit is recorded for Undo (0.22.0), with the spec the layout kept for it before
+        const rec = entryId ? this._rec() : null, prevSpec = entryId && label && entityId ? ((this._layout(label).builders || {})[entityId] || null) : null;
         if (entryId) {
-          await this._w.flowWrite(entryId, (schema) => this._twBody(schema, wanted, helper.availability, true));
+          await rec.flowWrite(entryId, (schema) => this._twBody(schema, wanted, helper.availability, true));
         } else {
           const fin = await this._w.flowCreate('template', domain, (schema) => this._twBody(schema, wanted, helper.availability));
           entryId = (fin.result && fin.result.entry_id) || null;
@@ -1661,8 +1663,12 @@ export const wizardPart = {
             },
             redo: () => { this._toast(T('ts_redo_note')); },
           });
+        } else if (rec) {
+          const setSpec = (sp) => { if (!label || !entityId) return; const LL = this._layout(label); LL.builders = Object.assign({}, LL.builders || {}); if (sp) LL.builders[entityId] = sp; else delete LL.builders[entityId]; this._save(); };
+          const nowSpec = made.spec ? { kind: 'blocks', spec: made.spec } : prevSpec;
+          this._history(rec.step({ label, text: T('ts_step_edit', { name }), onUndo: () => { setSpec(prevSpec); this._store.changed('reg'); }, onRedo: () => { setSpec(nowSpec); this._store.changed('reg'); } }));
         }
-        this._toast(madeEntry ? T('ts_created', { name, fnName: label ? this._fnName(label) : '' }) : T('ts_updated', { name }), madeEntry ? [{ text: T('undo'), fn: () => this._undo() }] : []);
+        this._toast(madeEntry ? T('ts_created', { name, fnName: label ? this._fnName(label) : '' }) : T('ts_updated', { name }), [{ text: T('undo'), fn: () => this._undo() }]);
       } catch (e) {
         tw.busy = false;
         tw.err = T('ts_not_saved', { e: errText(e) });
@@ -1709,17 +1715,13 @@ export const wizardPart = {
         const fields = as === 'replace' ? tplFields(before) : [];
         const where = { as, name: tw.varName.trim() || slugify(name) || 'value', path: as === 'replace' && fields[tw.place] ? fields[tw.place].path : null };
         const cfg = tplPut(before, where, made.state, as === 'variable' || as === 'replace' ? null : name, isScript);
-        await this._saveCfg(dom, cfgId, cfg);
+        const rec = this._rec();
+        await rec.saveConfig(dom, cfgId, cfg);
         this._store.changed('cfg:');
         this._closeModal();
         this._tsw = null;
         const autoName = this._nameOf(key);
-        this._history({
-          label,
-          text: T('tw_step_auto', { name: autoName }),
-          undo: async () => { await this._saveCfg(dom, cfgId, before); this._store.changed('cfg:'); },
-          redo: async () => { await this._saveCfg(dom, cfgId, cfg); this._store.changed('cfg:'); },
-        });
+        this._history(rec.step({ label, text: T('tw_step_auto', { name: autoName }), onUndo: () => { this._store.changed('cfg:'); }, onRedo: () => { this._store.changed('cfg:'); } }));
         if (label) this._open(label, true);
         const said = { condition: T('tw_added_condition', { name: autoName }), trigger: T('tw_added_trigger', { name: autoName }), wait: T('tw_added_wait', { name: autoName }), variable: T('tw_added_variable', { name: autoName, v: where.name }), replace: T('tw_added_replace', { name: autoName }) }[as];
         this._toast(said, [{ text: T('undo'), fn: () => this._undo() }]);
