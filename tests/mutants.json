@@ -3334,7 +3334,7 @@
  {
   "name": "styles: Sandbox controls (.sbctl) don't scroll on phone (0.19.0)",
   "file": "custom_components/functions_board/frontend/lib/styles.js",
-  "find": ".sbctl{flex:0 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:2px;padding:6px 10px;border-bottom:1px solid var(--divider-color)}",
+  "find": ".sbctl{flex:0 1 auto;min-height:0;max-height:50%;overflow-y:auto;display:flex;flex-direction:column;gap:2px;padding:6px 10px;border-bottom:1px solid var(--divider-color)}",
   "replace": ".sbctl{display:flex;flex-direction:column;gap:2px;padding:6px 10px;border-bottom:1px solid var(--divider-color)}",
   "suite": "board-regress",
   "only": "0.19.0 phone",
@@ -3690,5 +3690,14 @@
   "suite": "board-regress",
   "only": "0.21.0 Problems",
   "expect": "closes the menu"
+ },
+ {
+  "name": "sandbox: labels beside their controls again (0.21.0)",
+  "file": "custom_components/functions_board/frontend/lib/styles.js",
+  "find": ".sbl{flex-basis:100%;",
+  "replace": ".sbl{width:64px;",
+  "suite": "board-regress",
+  "only": "0.21.0 Sandbox",
+  "expect": "labels above their controls"
  }
 ]

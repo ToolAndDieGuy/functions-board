@@ -631,6 +631,7 @@ export const STR = {
     flow_switched: 'Laid out again in the new direction.',
     flow_switched_kept: { one: 'Laid out again in the new direction; the box kept in place was let go.', other: 'Laid out again in the new direction; the {n} boxes kept in place were let go.' },
     sbxi_title: 'Sandbox: a rehearsal, not your home',
+    sbxi_lead: 'Nothing here reaches your home: the sandbox only reads.',
     sbxi_why: 'The sandbox lets you try this function without touching anything real. Change a state, fire an event, send an MQTT message, run an automation, or move the clock forward, and watch what the function would do: what triggers, which conditions pass and why, what each action would change, and what that sets off next. Use it to check a change before you rely on it, to see why something didn\'t happen, or to walk through a chain that takes hours in real life.',
     sbxi_safe: 'Nothing here reaches your home. The sandbox reads your states once when it opens and asks Home Assistant to render templates, which only reads. It never calls a service, fires an event, publishes to MQTT or sets a state: no device moves and no notification is sent.',
     sbxi_limits_h: 'What it can\'t show you',

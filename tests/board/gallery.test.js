@@ -100,6 +100,7 @@ test('the dialogs on the shared pattern pass the dialog checker, wide and on a p
     'Template Studio on a goal': ['_twOpen', { goal: 'yesno' }],
     'Explain a template': ['_txOpen', {}],
     'Import': ['_openManager', 'detect'],
+    'Sandbox': ['_sbxIntro'],
   };
   for (const w of [1400, 412]) {
     await page.setViewportSize({ width: w, height: w > 500 ? 860 : 844 });

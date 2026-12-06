@@ -4053,3 +4053,23 @@ test('0.21.0 Problems: two actions in sight, the rest in a ⋯ menu that closes 
   check('0.21.0 Problems rows: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
+
+// 0.21.0 the sandbox's controls on the scale: section titles in sentence case (not small caps), each control's label
+// above it, its actions buttons (not chips); the controls take half the drawer at most, so the timeline keeps room
+test('0.21.0 Sandbox controls: sentence-case sections, labels above, buttons, half the drawer at most', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  await fbq(page, '.tools [data-act="sandbox"]').click();
+  await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
+  await fbq(page, '.drawer .sbctl .sbsec').first().waitFor({ timeout: 8000 });
+  const c = await el(page, (b) => {
+    const d = b._$.drawer, h = d.querySelector('.sbsech button'), l = d.querySelector('.sbctl .sbl'), row = l.parentElement, ctl = d.querySelector('.sbctl');
+    const sel = row.querySelector('select, input');
+    return { transform: getComputedStyle(h).textTransform, head: h.textContent.trim(), labelAbove: l.getBoundingClientRect().bottom <= sel.getBoundingClientRect().top + 1,
+      chips: ctl.querySelectorAll('button.chip').length, goes: ctl.querySelectorAll('button.fbb.sbgo').length, half: ctl.getBoundingClientRect().height <= d.getBoundingClientRect().height / 2 + 1 };
+  });
+  check('0.21.0 Sandbox controls: section titles in sentence case, labels above their controls', c.transform === 'none' && c.head === 'Change something' && c.labelAbove, c);
+  check('0.21.0 Sandbox controls: their actions are buttons, not chips, and they take half the drawer at most', c.chips === 0 && c.goes >= 3 && c.half, c);
+  check('0.21.0 Sandbox controls: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
