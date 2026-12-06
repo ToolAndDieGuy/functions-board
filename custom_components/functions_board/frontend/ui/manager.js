@@ -1,4 +1,4 @@
-import { P, T, TGT_RE, analyze, cssColor, esc } from '../lib/index.js';
+import { P, T, TGT_RE, analyze, btn, cssColor, dialog, dialogFoot, esc, tabs } from '../lib/index.js';
 
 export const managerPart = {
     /* ======================================================================================================
@@ -61,9 +61,15 @@ export const managerPart = {
       if (!g) return;
       const old = m.querySelector('.mbody'), top = old ? old.scrollTop : 0;
       m.hidden = false;
-      const tabs = [['detect', T('detected_functions')], ['labels', T('labels')], ['pick', T('pick_items')]];
+      const tabItems = [['detect', T('detected_functions')], ['labels', T('labels')], ['pick', T('pick_items')]];
       const body = g.tab === 'detect' ? this._mgrDetect() : g.tab === 'labels' ? this._mgrLabels() : this._mgrPick();
-      m.innerHTML = `<div class="dlg mgr"><div class="mhead"><h3>${T('import_2')}</h3><div class="tabs">${tabs.map(([k, t]) => `<button class="tab ${g.tab === k ? 'on' : ''}" data-act="mgr-tab" data-tab="${k}">${t}</button>`).join('')}</div><button class="ib" data-act="modal-cancel" title="${T('close')}"><ha-icon icon="mdi:close"></ha-icon></button></div><div class="mbody">${body}</div><div class="mfoot">${this._mgrFoot()}</div></div>`;
+      // filing under categories is an option of Detected functions: it sits under the list, above the footer
+      const opts = g.tab === 'detect' ? `<label class="chk mcats"><input type="checkbox" data-mcats ${g.cats ? 'checked' : ''}>${T('file_imported_pieces_under_a')}</label>` : '';
+      m.innerHTML = dialog({
+        cls: 'mgr', icon: 'mdi:import', title: T('import_2'), lead: T('mgr_lead'),
+        body: tabs({ act: 'mgr-tab', value: g.tab, label: T('mgr_tabs_a'), items: tabItems }) + `<div class="mbody">${body}</div>${opts}`,
+        foot: this._mgrFoot(),
+      });
       const nb = m.querySelector('.mbody');
       if (nb && g.tab === g.lastTab) nb.scrollTop = top;
       g.lastTab = g.tab;
@@ -73,20 +79,27 @@ export const managerPart = {
         this._renderPicks(g.q || '');
       }
     },
+    // each tab's footer: what it can do, and one primary that says how many and why it's off (0.21.0)
     _mgrFoot() {
       const g = this._mgr;
       if (g.tab === 'detect') {
         const avail = (g.cands || []).filter((c) => !(c.fn && !c.missing.length)).length, n = g.sel.size;
-        return `<label class="chk mcats"><input type="checkbox" data-mcats ${g.cats ? 'checked' : ''}>${T('file_imported_pieces_under_a')}</label><span class="cnt">${g.cands ? T('of_selected', { n, avail }) : ''}</span><button data-act="mgr-rescan" ${g.scanning || g.busy ? 'disabled' : ''}>${T('rescan')}</button><button data-act="mgr-selall" ${avail && !g.busy ? '' : 'disabled'}>${n && n === avail ? T('select_none') : T('select_all')}</button><button class="primary" data-act="mgr-import-sel" ${n && !g.busy ? '' : 'disabled'}>${g.busy ? T('importing_2') : T('import_selected')}</button>`;
+        return dialogFoot({
+          left: [btn({ kind: 'text', act: 'mgr-rescan', icon: 'mdi:refresh', text: T('rescan'), disabled: g.scanning || g.busy }),
+            btn({ kind: 'text', act: 'mgr-selall', text: n && n === avail ? T('select_none') : T('select_all'), disabled: !avail || g.busy })],
+          cancel: 'close',
+          primary: { act: 'mgr-import-sel', text: g.busy ? T('importing_2') : n ? esc(P('mgr_import_n', n)) : T('import_selected'), disabled: !n || g.busy },
+          reason: !g.busy && !n ? T('mgr_why_detect') : '',
+        });
       }
       if (g.tab === 'labels') {
         const n = g.lsel.size;
-        return `<span class="cnt">${n ? n + ' selected' : T('none_selected')}</span><button class="primary" data-act="mgr-labels-add" ${n ? '' : 'disabled'}>${T('add_as_functions_2')}</button>`;
+        return dialogFoot({ cancel: 'close', primary: { act: 'mgr-labels-add', text: n ? esc(P('mgr_labels_n', n)) : T('add_as_functions_2'), disabled: !n }, reason: n ? '' : T('mgr_why_labels') });
       }
       const n = this._pick.size, to = g.target === '__new' ? (String(g.newName || '').trim() || T('a_new_function')) : this._fnName(g.target);
-      return `<span class="cnt">${n ? n + ' selected' : T('none_selected')}</span><button class="primary" data-act="mgr-pick-add" ${n ? '' : 'disabled'}>${n ? T('add_to_4', { n: esc(P('n_items', n)), to: esc(to) }) : T('add')}</button>`;
+      return dialogFoot({ cancel: 'close', primary: { act: 'mgr-pick-add', text: n ? T('add_to_4', { n: esc(P('n_items', n)), to: esc(to) }) : T('add'), disabled: !n }, reason: n ? '' : T('mgr_why_pick') });
     },
-    _mgrFootRefresh() { const f = this._$.modal.querySelector('.mfoot'); if (f && this._mgr) f.innerHTML = this._mgrFoot(); },
+    _mgrFootRefresh() { const f = this._$.modal.querySelector('.mgr .dft'); if (f && this._mgr) f.outerHTML = this._mgrFoot(); },
 
     _mgrDetect() {
       const g = this._mgr;

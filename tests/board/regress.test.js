@@ -28,7 +28,7 @@ const api = (page, method, p, body) => page.evaluate(([m, p, b]) => document.que
 test('0.20.1 Import → Pick items: the list scrolls inside its box, and the hint below it is never covered', async ({ browser }) => {
   const { ctx, page } = await imported(browser);
   await fbq(page, '.lfoot [data-act="import"]').click();
-  await fbq(page, '.modal [data-act="mgr-tab"][data-tab="pick"]').click();
+  await fbq(page, '.modal [data-act="mgr-tab"][data-v="pick"]').click();
   await until(() => el(page, (b) => b._$.modal.querySelectorAll('.picks label.pick').length > 20 || null), 10000);
   for (const [w, h, what] of [[1400, 860, 'desktop'], [412, 860, 'phone']]) {
     await page.setViewportSize({ width: w, height: h });
@@ -3998,5 +3998,26 @@ test('0.21.0 Explain: no primary in Organize only, one that edits it in Full man
   const full = await foot();
   check('0.21.0 Explain: in Full manager its one primary edits it as Jinja', full.prim.join() === 'tx-custom' && full.left.join() === 'tx-copy', full);
   check('0.21.0 Explain: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+// 0.21.0 Import on the shared dialog: its three views are tabs, the footer's one primary counts what it will import and
+// says why it's off, and the rows' own Import buttons aren't primaries
+test('0.21.0 Import: tabs, one primary that counts and says why it is off', async ({ browser }) => {
+  const { ctx, page } = await session(browser);
+  await fbq(page, '.empty.wel [data-act="import"]').click();
+  await fbq(page, '.modal [data-act="mgr-import-one"]').first().waitFor({ timeout: 20000 });
+  const look = () => el(page, (b) => {
+    const d = b._$.modal.querySelector('.mgr'), go = d.querySelector('.dft [data-act="mgr-import-sel"]');
+    return { tabs: [...d.querySelectorAll('.fbtabs [role="tab"]')].map((x) => x.textContent + (x.getAttribute('aria-selected') === 'true' ? '*' : '')),
+      prim: d.querySelectorAll('.fbb-primary, button.primary').length, off: go.disabled, text: go.textContent, why: (d.querySelector('#fbdlgwhy') || {}).textContent || '' };
+  });
+  const a = await look();
+  check('0.21.0 Import: Detected functions, Labels and Pick items are tabs, the first chosen', a.tabs.join('|') === 'Detected functions*|Labels|Pick items', a);
+  check('0.21.0 Import: nothing ticked, its one primary is off and says why', a.prim === 1 && a.off && /Tick the functions/.test(a.why), a);
+  await fbq(page, '.modal input[data-csel]').first().check();
+  const b = await look();
+  check('0.21.0 Import: one ticked, the primary says how many', b.prim === 1 && !b.off && b.text === 'Import 1 function' && b.why === '', b);
+  check('0.21.0 Import: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });

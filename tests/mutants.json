@@ -3663,5 +3663,14 @@
   "suite": "board-regress",
   "only": "0.21.0 Explain",
   "expect": "no primary in Organize only"
+ },
+ {
+  "name": "import: the primary on with nothing ticked (0.21.0)",
+  "file": "custom_components/functions_board/frontend/ui/manager.js",
+  "find": "T('import_selected'), disabled: !n || g.busy },",
+  "replace": "T('import_selected'), disabled: g.busy },",
+  "suite": "board-regress",
+  "only": "0.21.0 Import",
+  "expect": "its one primary is off and says why"
  }
 ]
