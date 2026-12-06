@@ -3961,5 +3961,23 @@
   "replace": "        const on = ids, off = [];",
   "suite": "recorder",
   "expect": "undo puts each back as it was"
+ },
+ {
+  "name": "replace: its writes not recorded, so Undo leaves them (0.22.0)",
+  "file": "custom_components/functions_board/frontend/ui/replace.js",
+  "find": "          await this._repWrite(it, it.after, rec);",
+  "replace": "          await this._repWrite(it, it.after);",
+  "suite": "board-regress",
+  "only": "0.20.0 Replace entity",
+  "expect": "Undo"
+ },
+ {
+  "name": "replace: labels not recorded, so Undo leaves them (0.22.0)",
+  "file": "custom_components/functions_board/frontend/ui/replace.js",
+  "find": "entry.recAdd = await this._label(lb.newKey, lb.label, true, false, rec);",
+  "replace": "entry.recAdd = await this._label(lb.newKey, lb.label, true, false);",
+  "suite": "board-regress",
+  "only": "0.20.0 Replace entity",
+  "expect": "Undo"
  }
 ]

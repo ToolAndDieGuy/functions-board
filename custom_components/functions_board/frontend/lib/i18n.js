@@ -2533,6 +2533,7 @@ export const STR = {
     ts_no_tpl_in_item: '{name} has no Jinja templates in its config.',
     ts_need_entity: 'Pick an entity first.',
     ts_step_new: 'Create template helper "{name}"',
+    ts_step_edit: 'Edit template helper "{name}"',
     ts_redo_note: 'Re-save from Template Studio to recreate a deleted UI helper.',
     ts_created: 'Created Template helper "{name}" in {fnName}.',
     ts_updated: 'Updated Template helper "{name}".',

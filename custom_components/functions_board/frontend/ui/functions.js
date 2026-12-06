@@ -35,12 +35,13 @@ export const functionsPart = {
     },
     // Add or remove a function's label on one item. Returns what changed, so it can be undone:
     // { id, label, add, had, cat: [scope, category_id] when it also filed the item under the function's category }
-    async _label(id, label, add, withCat) {
+    // (0.22.0: w, a recorder when the change is part of one undo step; the write gateway otherwise)
+    async _label(id, label, add, withCat, w = this._w) {
       if (id.startsWith('device:')) {
         const did = id.slice(7), dev = this._devMap.get(did);
         const labels = new Set((dev && dev.labels) || []), had = labels.has(label);
         if (add) labels.add(label); else labels.delete(label);
-        const r = await this._w.registry('device', 'update', { device_id: did, labels: [...labels] });
+        const r = await w.registry('device', 'update', { device_id: did, labels: [...labels] });
         if (r && r.id) this._devMap.set(r.id, r);  // a second quick change starts from this one, not the cached list
         return { id, label, add, had };
       }
@@ -55,7 +56,7 @@ export const functionsPart = {
         const cur = reg.categories || {};
         if (scope && cats[scope] && !cur[scope]) { msg.categories = { [scope]: cats[scope] }; cat = [scope, cats[scope]]; }
       }
-      const r = await this._w.registry('entity', 'update', msg);
+      const r = await w.registry('entity', 'update', msg);
       const e = r && (r.entity_entry || r);
       if (e && e.entity_id) this._entMap.set(e.entity_id, Object.assign({}, this._entMap.get(e.entity_id) || {}, e));
       return { id, label, add, had, cat };

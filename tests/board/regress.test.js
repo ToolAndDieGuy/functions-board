@@ -3751,9 +3751,11 @@ test('0.20.0 Replace entity: scope toggle, dry-run preview, YAML notice, Organiz
     checkRestored: (b._checksOf(l)[0] && b._checksOf(l)[0].steps[0].id) === 'cover.garage_door',
     newUnlabelled: !((b._entMap.get('cover.garage_door_new') || {}).labels || []).includes(l),
   }), garage);
-  const tplRestored = fake.helperEntries.find((e) => e.entry_id === tplEntryId).options.state.includes('cover.garage_door');
+  // (0.22.0: '…_new' contains the old id too: the check is that the new one is gone)
+  const tplRestored = !fake.helperEntries.find((e) => e.entry_id === tplEntryId).options.state.includes('cover.garage_door_new');
+  const autoRestored = !JSON.stringify(fake.autos[firstAutoId]).includes('cover.garage_door_new');
   check('0.20.0 Undo reverses automation, template helper, layout, saved check, and label changes',
-    afterUndo.nodeRestored && afterUndo.checkRestored && afterUndo.newUnlabelled && tplRestored, { afterUndo, tplRestored });
+    afterUndo.nodeRestored && afterUndo.checkRestored && afterUndo.newUnlabelled && tplRestored && autoRestored, { afterUndo, tplRestored, autoRestored });
 
   check('0.20.0 Replace entity: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
