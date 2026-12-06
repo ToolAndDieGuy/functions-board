@@ -1,4 +1,4 @@
-style {88168 chars, #36e76592}
+style {95015 chars, #c6818615}
 div.board.m-panel.pc.sbx
   aside.list
     div.lhead
@@ -686,28 +686,40 @@ Related, not in this function. Select it to add it."
           div.dtl.sbex.sbpane hidden role="tabpanel"
           div.dtl.sbcov.sbpane hidden role="tabpanel"
   div.modal
-    div.ckdlg.dlg aria-labelledby="fbdlgtitle" aria-modal="true" role="dialog"
-      h3 | Keep this run as a check
-      p.dtext | The check replays these steps from the states and the time they started at, on the function's configs as they are then, after every change. If what you tick below stops coming of it, the function shows a problem. Nothing is sent to your home.
-      label | Name
-        input maxlength="160" name="ckname" value="Set Garage Door to open" ·value="Set Garage Door to open"
-      h4 | Steps
-      ol.cksteps
-        li | Set Garage Door to open
-      h4 | What should come of it
-      label.chk | Garage open timer ends active
-        input checked name="ckx" type="checkbox" value="0" ·value="0" ·checked=true
-      label.chk | Garage: start open timer runs to the end
-        input checked name="ckx" type="checkbox" value="1" ·value="1" ·checked=true
-      label.chk | Garage: restart timer when reopened runs to the end
-        input checked name="ckx" type="checkbox" value="2" ·value="2" ·checked=true
-      label.chk | Close garage doesn't run
-        input name="ckx" type="checkbox" value="3" ·value="3" ·checked=false
-      label.chk | Garage: left open doesn't run
-        input name="ckx" type="checkbox" value="4" ·value="4" ·checked=false
-      label.chk | Garage: closed, stop timer doesn't run
-        input name="ckx" type="checkbox" value="5" ·value="5" ·checked=false
-      div.dval
-      div.btns
-        button data-act="modal-cancel" | Cancel
-        button.primary data-act="chk-save-go" | Save check
+    div.ckdlg.dlg.fbdlg aria-describedby="fbdlglead" aria-labelledby="fbdlgtitle" aria-modal="true" role="dialog"
+      header.dhd
+        ha-icon.dico icon="mdi:clipboard-check-outline"
+        div.dtt
+          h3 | Keep this run as a check
+          p.dlead | The check replays these steps from the states and the time they started at, on the function's configs as they are then, after every change. If what you tick below stops coming of it, the function shows a problem. Nothing is sent to your home.
+        button.dx.fbb.fbb-icon aria-label="Close" data-act="modal-cancel" title="Close" type="button"
+          ha-icon icon="mdi:close"
+      div.dbd
+        label.fbfld
+          span.fbl | Name
+          input maxlength="160" name="ckname" value="Set Garage Door to open" ·value="Set Garage Door to open"
+        section.fbsec
+          h4 | Steps
+          ol.cksteps
+            li | Set Garage Door to open
+        section.fbsec
+          h4 | What should come of it
+          label.chk | Garage open timer ends active
+            input checked name="ckx" type="checkbox" value="0" ·value="0" ·checked=true
+          label.chk | Garage: start open timer runs to the end
+            input checked name="ckx" type="checkbox" value="1" ·value="1" ·checked=true
+          label.chk | Garage: restart timer when reopened runs to the end
+            input checked name="ckx" type="checkbox" value="2" ·value="2" ·checked=true
+          label.chk | Close garage doesn't run
+            input name="ckx" type="checkbox" value="3" ·value="3" ·checked=false
+          label.chk | Garage: left open doesn't run
+            input name="ckx" type="checkbox" value="4" ·value="4" ·checked=false
+          label.chk | Garage: closed, stop timer doesn't run
+            input name="ckx" type="checkbox" value="5" ·value="5" ·checked=false
+        div.dval role="status"
+      footer.dft
+        div.dftr
+          button.fbb.fbb-text data-act="modal-cancel" type="button"
+            span | Cancel
+          button.fbb.fbb-primary data-act="chk-save-go" type="button"
+            span | Save check

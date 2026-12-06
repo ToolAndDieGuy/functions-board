@@ -433,7 +433,9 @@ check('A4 MQTT: the board listens; a message is published only by the person\'s 
     if (m.index > host && m.index < hostEnd) continue;
     const [, prop, val] = m, v = strip(val);
     const kind = Object.keys(KINDS).find((k) => KINDS[k].test(prop));
-    if (kind === 'weight' ? /\b(\d{3}|bold)\b/.test(v) : kind && /(^|[^\w.-])\d*\.?\d*[1-9]\d*(px|em|rem)?\b/.test(v)) count[kind]++;
+    // a length written out (a hairline of 1 or 2 px aside: borders' nudges, a pill's inner gap)
+    const lengths = [...v.matchAll(/(^|[^\w.-])(\d*\.?\d+)(px|em|rem)\b/g)].filter((x) => x[3] !== 'px' || Number(x[2]) > 2);
+    if (kind === 'weight' ? /\b(\d{3}|bold)\b/.test(v) : kind === 'shadow' ? lengths.length || /rgba?\(|#[0-9a-f]{3,8}\b/i.test(v) : kind && lengths.length) count[kind]++;
     if (/#[0-9a-f]{3,8}\b|\brgba?\(/i.test(v)) count.color++;
   }
   const basePath = path.join(__dirname, 'design-baseline.json'), base = JSON.parse(fs.readFileSync(basePath, 'utf8'));
@@ -442,4 +444,21 @@ check('A4 MQTT: the board listens; a message is published only by the person\'s 
     over.map((k) => `${k}: ${count[k]} > ${base[k]}`));
   const under = Object.keys(count).filter((k) => count[k] < base[k]);
   if (under.length) console.log(`  design scale: fewer values by hand now; lower tests/design-baseline.json to ${JSON.stringify(count)}`);
+}
+
+// 0.21.0 a name the components module gives (lib/kit.js) is never also a local name in a file that imports it: the edit
+// check dialog's own `field` helper hid the shared one, and the dialog didn't open
+{
+  const KIT = ['btn', 'dialog', 'dialogFoot', 'field', 'row', 'section', 'seg', 'tabs', 'tag'];
+  const hidden = [];
+  boardFiles.forEach((f) => {
+    const imp = ((f.text.match(/^import \{([^}]*)\} from '[^']*lib\/index\.js';/m) || [])[1] || '').split(',').map((x) => x.trim());
+    KIT.filter((k) => imp.includes(k)).forEach((k) => {
+      const decl = new RegExp(`(?:\\b(?:const|let|var)\\s+|,\\s*)${k}\\s*=(?!=)|\\(\\s*${k}\\s*[,)]\\s*=>|\\(\\s*[\\w\\s,]*,\\s*${k}\\s*\\)\\s*=>`);
+      const code = f.text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/[^\n]*/g, '$1');
+      const m = code.match(decl);
+      if (m) hidden.push(`${f.rel}: ${k} (${m[0].trim()})`);
+    });
+  });
+  check('no local name hides one of the components the file imports from lib/kit.js', hidden.length === 0, hidden);
 }

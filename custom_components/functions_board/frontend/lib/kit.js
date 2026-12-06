@@ -1,0 +1,84 @@
+// The board's components (docs/design.md, 0.21.0): one markup for each kind of control, so every view looks and
+// behaves alike. Pure functions returning HTML; their styles are the "components" block in styles.js.
+//
+// Text arguments (text, title, lead, reason, body…) are HTML, as T() gives it: a caller escapes names it puts in
+// them. Attribute values (act, icon, tooltips, data-*) are escaped here.
+import { T } from './i18n.js';
+import { esc } from './constants.js';
+
+const KINDS = new Set(['primary', 'secondary', 'text', 'danger', 'icon']);
+const dataAttrs = (data) => Object.entries(data || {}).filter(([, v]) => v != null).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('');
+
+// A button. kind: primary (filled; one per dialog at most), secondary (outlined), text, danger (outlined red; filled
+// on its confirm step with `confirm: true`) or icon (its name in `label`, shown as a tooltip and spoken).
+// `reason` says why a disabled button is off: it's shown beside it by dialogFoot, and spoken with the button.
+export function btn({ text = '', act, icon, kind = 'secondary', disabled = false, title, label, data, cls = '', id, describedby, confirm = false } = {}) {
+  if (!KINDS.has(kind)) throw new Error(`btn: no kind ${kind}`);
+  const name = kind === 'icon' ? (label || title) : label;
+  if (kind === 'icon' && !name) throw new Error('btn: an icon button needs a label');
+  const tip = title || (kind === 'icon' ? name : '');
+  return `<button type="button" class="fbb fbb-${kind}${confirm ? ' fbb-confirm' : ''}${cls ? ' ' + cls : ''}"`
+    + (act ? ` data-act="${esc(act)}"` : '') + dataAttrs(data) + (id ? ` id="${esc(id)}"` : '')
+    + (tip ? ` title="${esc(tip)}"` : '') + (name ? ` aria-label="${esc(name)}"` : '')
+    + (describedby ? ` aria-describedby="${esc(describedby)}"` : '') + (disabled ? ' disabled' : '') + '>'
+    + (icon ? `<ha-icon icon="${esc(icon)}"></ha-icon>` : '') + (kind !== 'icon' && text ? `<span>${text}</span>` : '') + '</button>';
+}
+
+// A dialog: an optional icon, its title and one lead line saying what it changes (or that it changes nothing), a ✕
+// always (data-act="modal-cancel"), the body, then the footer from dialogFoot. `cls` names the dialog for its own
+// styles; `wide` for one with lists or tables.
+export function dialog({ cls = '', icon, title, lead, body = '', foot = '', wide = false } = {}) {
+  return `<div class="dlg fbdlg${wide ? ' wide' : ''}${cls ? ' ' + cls : ''}" role="dialog" aria-modal="true" aria-labelledby="fbdlgtitle"${lead ? ' aria-describedby="fbdlglead"' : ''}>`
+    + `<header class="dhd">${icon ? `<ha-icon class="dico" icon="${esc(icon)}"></ha-icon>` : ''}<div class="dtt"><h3 id="fbdlgtitle">${title}</h3>`
+    + `${lead ? `<p class="dlead" id="fbdlglead">${lead}</p>` : ''}</div>${btn({ kind: 'icon', act: 'modal-cancel', icon: 'mdi:close', label: T('close'), cls: 'dx' })}</header>`
+    + `<div class="dbd">${body}</div>${foot}</div>`;
+}
+
+// A dialog's footer: at most two secondary actions on the left (text buttons), then Cancel (or Close when nothing is
+// pending: cancel 'close'; none: false) and at most one primary on the right. A primary that's off says why (`reason`).
+export function dialogFoot({ left = [], cancel = 'cancel', primary, reason } = {}) {
+  if (left.length > 2) throw new Error('dialogFoot: two actions on the left at most');
+  const why = reason ? `<span class="dwhy" id="fbdlgwhy">${reason}</span>` : '';
+  const p = primary ? btn(Object.assign({ kind: 'primary' }, primary, reason ? { describedby: 'fbdlgwhy' } : {})) : '';
+  const c = cancel ? btn({ kind: primary ? 'text' : 'secondary', act: 'modal-cancel', text: cancel === 'close' ? T('close') : T('cancel') }) : '';
+  return `<footer class="dft">${left.length ? `<div class="dftl">${left.join('')}</div>` : ''}<div class="dftr">${why}${c}${p}</div></footer>`;
+}
+
+// Choosing one of 2–4 settings: a segmented control (joined buttons in one pill; role radiogroup). options:
+// [[value, text, tooltip?]]. Each button carries data-act and data-v; arrow keys move between them (board-core).
+export function seg({ act, value, options, label, data, cls = '' }) {
+  return `<div class="fbseg${cls ? ' ' + cls : ''}" role="radiogroup" aria-label="${esc(label)}">`
+    + options.map(([v, text, tip]) => `<button type="button" role="radio" aria-checked="${v === value}" class="${v === value ? 'on' : ''}" data-act="${esc(act)}" data-v="${esc(v)}"${dataAttrs(data)}${tip ? ` title="${esc(tip)}"` : ''}>${text}</button>`).join('')
+    + '</div>';
+}
+
+// Switching between views of one thing: tabs (underlined; role tablist). items: [[key, text, count?]].
+export function tabs({ act, value, items, label, cls = '' }) {
+  return `<div class="fbtabs${cls ? ' ' + cls : ''}" role="tablist" aria-label="${esc(label)}">`
+    + items.map(([k, text, n]) => `<button type="button" role="tab" aria-selected="${k === value}" class="${k === value ? 'on' : ''}" data-act="${esc(act)}" data-v="${esc(k)}">${text}${n != null ? `<span class="fbn">${esc(n)}</span>` : ''}</button>`).join('')
+    + '</div>';
+}
+
+// A field: its label above, the control (HTML: an input, a select, Home Assistant's ha-selector), a hint under it.
+export function field({ label, control, hint, cls = '' }) {
+  return `<label class="fbfld${cls ? ' ' + cls : ''}"><span class="fbl">${label}</span>${control}${hint ? `<span class="fbh">${hint}</span>` : ''}</label>`;
+}
+
+// A row in a list: something leading (a checkbox or an icon), a title and a line under it, trailing meta (a count, a
+// tag) and at most two actions. `key` keeps the row matched by what it is when the list is drawn again (morph).
+export function row({ key, lead = '', title, sub, meta = '', actions = [], cls = '' }) {
+  if (actions.length > 2) throw new Error('row: two actions at most (the rest go in a menu)');
+  return `<div class="fbrow${cls ? ' ' + cls : ''}"${key != null ? ` data-key="${esc(key)}"` : ''}>${lead ? `<span class="fbrl">${lead}</span>` : ''}`
+    + `<span class="fbrm"><span class="fbrt">${title}</span>${sub ? `<span class="fbrs">${sub}</span>` : ''}</span>`
+    + `${meta ? `<span class="fbrx">${meta}</span>` : ''}${actions.length ? `<span class="fbra">${actions.join('')}</span>` : ''}</div>`;
+}
+
+// A tag: a few words on a status tint, sentence case. tone: neutral, red, amber, blue, green.
+export function tag(text, tone = 'neutral') {
+  return `<span class="fbtag fbtag-${esc(tone)}">${text}</span>`;
+}
+
+// A section in a dialog or drawer: its title (sentence case) and what's in it.
+export function section({ title, body, key }) {
+  return `<section class="fbsec"${key != null ? ` data-key="${esc(key)}"` : ''}><h4>${title}</h4>${body}</section>`;
+}

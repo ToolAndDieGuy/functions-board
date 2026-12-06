@@ -181,7 +181,7 @@ test('versions', async ({ browser }) => {
   await fbq(page, '.modal .vrdlg').waitFor({ timeout: 15000 });
   const hint2 = await fbq(page, '.modal .vrdlg').textContent();
   check('0.8.1 when what\'s there now is already a saved version, the dialog names it', /already saved as "Original"/.test(hint2), hint2);
-  await fbq(page, '.modal [data-act="modal-cancel"]').click();
+  await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
 
   // 0.9.1: what was deleted since the version was saved is made again when it's restored (a mutant in
   // tests/mutants.json found this unchecked)

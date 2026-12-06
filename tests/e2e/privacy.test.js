@@ -125,7 +125,7 @@ test('privacy', async ({ browser }) => {
     await fbq(page, `.drawer [data-act="diag"][data-ver="${vid}"]`).click();
     await fbq(page, '.modal .dlg.diag').waitFor({ timeout: 8000 });
     const r = await el(page, (b, v) => { const c = b._$.modal.querySelector(`input[name="dver"][value="${v}"]`); return !!c && c.checked && !b._$.modal.querySelector('input[name="danon"]').checked && !b._$.modal.querySelector('input[name="dreal"]').checked; }, vid);
-    await fbq(page, '.modal [data-act="modal-cancel"]').click();
+    await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
     return r;
   })());
   await page.waitForTimeout(2500);

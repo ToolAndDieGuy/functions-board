@@ -7,8 +7,8 @@
 #   --keep                           with --ha: use the test Home Assistant as it is (started if it isn't running)
 #   sh tests/run.sh --only PATTERN   only the suites whose names match (a grep -E pattern), e.g. 'static|e2e-ui'
 #   --size                           also the size test (1,000 automations; slow)
-# Suites: selftest static wiring import problems sandbox builder tpl replace ver_diff snapshot_yaml clock link store backend diff tplha | board-smoke board-a11y board-layout board-regress
-# board-snapshots board-leak board-draw
+# Suites: selftest static wiring import problems sandbox builder tpl replace kit ver_diff snapshot_yaml clock link store backend diff tplha | board-smoke board-a11y board-layout board-regress
+# board-snapshots board-leak board-draw board-gallery
 # (the board on the fake Home Assistant) | with --ha: apitest e2e-isolation e2e-contract e2e-ui e2e-regress
 # e2e-tools e2e-sync e2e-sandbox e2e-versions e2e-builder e2e-privacy (e2e-size). Exits 1 if anything failed.
 cd "$(dirname "$0")/.."
@@ -41,7 +41,7 @@ run() {
 nodetest() { run "$1" node --test --test-reporter=junit --test-reporter-destination="$R/$1.xml" --test-reporter=spec --test-reporter-destination=stdout "tests/$1.test.js"; }
 
 want selftest && run selftest node tests/selftest/run.js "$R"
-for s in static wiring import problems sandbox builder tpl replace ver_diff snapshot_yaml clock link store; do want "$s" && nodetest "$s"; done
+for s in static wiring import problems sandbox builder tpl replace kit ver_diff snapshot_yaml clock link store; do want "$s" && nodetest "$s"; done
 # The suites on Home Assistant's own core (backend, diff, tplha) need its pytest-homeassistant, in venv314 with the
 # Home Assistant the browser suites use (0.20.1: Home Assistant publishes it from 2026.12; before that it doesn't
 # exist, so on the oldest supported version, FB_HA=min, they're skipped and say so)
@@ -63,7 +63,7 @@ want diff && pysuite diff tests/diff -q -c tests/diff/pytest.ini --rootdir tests
 want tplha && pysuite tplha tests/tpl -q -c tests/tpl/pytest.ini --rootdir tests/tpl
 
 # the board on the fake Home Assistant (layer 3): every suite at once, one test per core
-BOARD="smoke a11y layout regress snapshots leak draw"
+BOARD="smoke a11y layout regress snapshots leak draw gallery"
 BW=""
 for b in $BOARD; do want "board-$b" && BW="$BW board-$b"; done
 if [ -n "$BW" ]; then

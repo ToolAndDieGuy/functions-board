@@ -94,23 +94,23 @@ test('a11y', async ({ browser }) => {
     check(`X2 no words on a box are faded with opacity, the sandbox's faded boxes included (${light ? 'light' : 'dark'})`, faded.dim > 0 && faded.out.length === 0, faded);
     await fbq(page, '.drawer [data-act="chk-save"]').click(); await fbq(page, '.modal .ckdlg').waitFor();
     await audit(page, 'save a check', found);
-    await fbq(page, '.modal [data-act="modal-cancel"]').click(); await el(page, (b) => b._closeDrawer());
+    await fbq(page, '.modal [data-act="modal-cancel"]').first().click(); await el(page, (b) => b._closeDrawer());
     // 0.11.3: the notification builder, with a button
     await el(page, (b) => b._bldNew()); await fbq(page, '.modal .nbdlg').waitFor();
     await fbq(page, '.modal [data-act="nb-add-btn"]').click(); await fbq(page, '.modal input[name="nbq"]').check(); await page.waitForTimeout(300);
     await audit(page, 'notification builder', found);
-    await fbq(page, '.modal [data-act="modal-cancel"]').click();
+    await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
     // 0.16.2: the automation recipes
     for (const k of ['auto_left_open', 'auto_motion_light']) {
       await el(page, (b, kind) => b._arNew(kind), k); await fbq(page, '.modal .ardlg').waitFor({ timeout: 5000 });
       await audit(page, 'recipe ' + k, found);
-      await fbq(page, '.modal [data-act="modal-cancel"]').click();
+      await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
     }
     // 0.17.0: Template Studio's explainer, with steps and traps (one with a fix)
     await el(page, (b, t) => b._txOpen({ template: t }), require('../tpl/corpus.json').trap_not_a_list);
     await fbq(page, '.modal .txdlg .txtrap').first().waitFor({ timeout: 8000 });
     await audit(page, 'explain a template', found);
-    await fbq(page, '.modal [data-act="modal-cancel"]').click();
+    await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
     // 0.17.0: Template Studio, goals first: the goal cards, then a goal's questions (chips, rows, radio choices)
     await el(page, (b) => b._twOpen({}));
     await fbq(page, '.modal .twdlg .twgoal').first().waitFor({ timeout: 8000 });
@@ -122,12 +122,12 @@ test('a11y', async ({ browser }) => {
     await el(page, (b) => b._twGoal('message'));
     await fbq(page, '.modal .twdlg input[name="tw_mt_0"]').waitFor({ timeout: 8000 });
     await audit(page, 'template studio sentence', found);
-    await fbq(page, '.modal [data-act="modal-cancel"]').click();
+    await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
     await fbq(page, '[data-act="about"]').first().click(); await page.waitForTimeout(500);
     await audit(page, 'about', found);
     await fbq(page, '.modal [data-act="diag"]').click(); await page.waitForTimeout(800);
     await audit(page, 'diagnostics', found);
-    await fbq(page, '.modal [data-act="modal-cancel"]').click();
+    await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
     await fbq(page, '.lfoot [data-act="import"]').click(); await page.waitForTimeout(1500);
     await audit(page, 'import', found);
     await fbq(page, '.modal [data-act="modal-cancel"]').first().click().catch(() => {});

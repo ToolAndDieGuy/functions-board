@@ -320,8 +320,8 @@
  {
   "name": "rules: a board test file left out of run.sh's board suites",
   "file": "tests/run.sh",
-  "find": "BOARD=\"smoke a11y layout regress snapshots leak draw\"",
-  "replace": "BOARD=\"smoke a11y layout regress snapshots leak\"",
+  "find": "BOARD=\"smoke a11y layout regress snapshots leak draw gallery\"",
+  "replace": "BOARD=\"smoke a11y layout regress snapshots leak draw\"",
   "suite": "static",
   "expect": "every test file in tests/board is a board suite"
  },
@@ -368,8 +368,8 @@
  {
   "name": "rules: a quick node suite left out of CI",
   "file": ".github/workflows/validate.yml",
-  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|tpl$|replace|ver_diff|snapshot_yaml|clock|link|store'",
-  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|tpl$|replace|ver_diff|snapshot_yaml|clock|link|store'",
+  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store'",
+  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store'",
   "suite": "static",
   "expect": "every quick node suite runs in CI"
  },
@@ -3561,5 +3561,62 @@
   "replace": "      return m;",
   "suite": "replace",
   "expect": "either quotes"
+ },
+ {
+  "name": "kit: a dialog without its ✕ (0.21.0)",
+  "file": "custom_components/functions_board/frontend/lib/kit.js",
+  "find": "${btn({ kind: 'icon', act: 'modal-cancel', icon: 'mdi:close', label: T('close'), cls: 'dx' })}",
+  "replace": "",
+  "suite": "board-gallery",
+  "expect": "dialog checker .1400 px.: new function"
+ },
+ {
+  "name": "kit: two primaries in a footer (0.21.0)",
+  "file": "custom_components/functions_board/frontend/lib/kit.js",
+  "find": "  const c = cancel ? btn({ kind: primary ? 'text' : 'secondary', act: 'modal-cancel'",
+  "replace": "  const c = cancel ? btn({ kind: primary ? 'primary' : 'secondary', act: 'modal-cancel'",
+  "suite": "board-gallery",
+  "expect": "dialog checker .1400 px.: save a version"
+ },
+ {
+  "name": "styles: rows that can't be deleted faded with opacity again (0.21.0)",
+  "file": "custom_components/functions_board/frontend/lib/styles.js",
+  "find": ".dlg label.drow.dcant{color:var(--secondary-text-color);cursor:default}",
+  "replace": ".dlg label.drow.dcant{opacity:.6;cursor:default}",
+  "suite": "board-gallery",
+  "expect": "delete function and items"
+ },
+ {
+  "name": "theme: light mode only once a function's arrows are drawn (0.21.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      this._$.board.classList.toggle('light', light);\n      this._$.modal.classList.toggle('light', light);\n      if (hass.user && !hass.user.is_admin)",
+  "replace": "      if (hass.user && !hass.user.is_admin)",
+  "suite": "board-gallery",
+  "expect": "the board is in light mode"
+ },
+ {
+  "name": "kit: arrow keys don't move along a segmented control (0.21.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "t.parentElement.matches('.fbseg,.fbtabs')",
+  "replace": "t.parentElement.matches('.fbsegx')",
+  "suite": "board-gallery",
+  "expect": "arrow keys move along"
+ },
+ {
+  "name": "rules: a local helper named like a component (0.21.0)",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "      const stepField = (i, s) => (s.op === 'set'",
+  "replace": "      const field = (i, s) => (s.op === 'set'",
+  "suite": "static",
+  "expect": "no local name hides one of the components"
+ },
+ {
+  "name": "dialogs: the name-clash note with nowhere to go (0.21.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      if (!box.isConnected && body) body.appendChild(box);",
+  "replace": "      if (!box.isConnected && body) void body;",
+  "suite": "board-regress",
+  "only": "0.21.0 a new function",
+  "expect": "the used name is said in the dialog"
  }
 ]

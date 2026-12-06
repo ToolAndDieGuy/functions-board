@@ -514,7 +514,7 @@ test('7.5 arrows that can\'t be changed from the board say why; Organise only dr
   await el(page, (b, id) => b._edgeClick(id, { clientX: 300, clientY: 300 }), eid);
   await fbq(page, '.edgebar [data-act="arw-remove"]').click();
   check('7.5 an automation without an ID: it says so', await until(async () => /has no ID/.test(await fbq(page, '.modal').textContent()), 5000), await fbq(page, '.modal').textContent());
-  await fbq(page, '.modal [data-act="modal-cancel"]').click();
+  await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
   // a source arrow (a template helper's inputs) isn't from an automation config
   await openFn(page, /furnace/i);
   const src = await el(page, (b) => { const e = b._model.edges.find((x) => x.role === 'source'); return e && e.id; });

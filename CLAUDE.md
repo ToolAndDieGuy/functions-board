@@ -81,6 +81,7 @@ returns everything the library section defines.
 | `tests/builder.test.js` | the notification builder and automation recipes (`notifyScript`, `cleanNotify`, `nbSame`, `notifyTargets`, `leftOpenAutomation`, `motionLightAutomation`), and run in the sandbox engine |
 | `tests/tpl.test.js` | Template Studio (0.17.0): the catalogue and its words, the explainer, the probes and the traps, the blocks (compile, clean, read back every preset of `tests/tpl/presets.json`), `tplPut`, on trees Home Assistant's Jinja made of `tests/tpl/corpus.json` (`tests/tpl/parsed.json`, `make_parsed.py`) |
 | `tests/tpl/` (pytest, suite `tplha`) | Template Studio held to Home Assistant's core: the parse fixtures are its parser's, every probe renders and gives the template's own values, every block preset renders without an error or warning in three homes (`test_blocks.py`), each trap is what Home Assistant does and its fix renders |
+| `tests/kit.test.js` | the components (0.21.0, `lib/kit.js`): what each makes, one primary, a named icon button, two actions at most on a footer's left or a row, a reason spoken with a primary that's off |
 | `tests/ver_diff.test.js` | plain-English version diffs (0.16.0): `fmtDiffDur`, `diffConfigs`, `diffSnapshots` |
 | `tests/snapshot_yaml.test.js` | the Diagnostics dialog's YAML of a function (0.16.2): Home Assistant's package layout, YAML helpers from their state, blueprint automations as what they make, text YAML would type quoted |
 | `tests/clock.test.js` | `class Clock` on a pretend clock: `after` (the last call wins), `once` (the first wins), `every`, `frame`, `deadline`, `sleep`, `pause`, and `stop()` leaving nothing set |
@@ -95,6 +96,7 @@ returns everything the library section defines.
 | `tests/board/snapshots.test.js` | every view's shadow DOM as text against `tests/board/snapshots/` (from 0.9.1): what the rebuild must keep; `FB_SNAP_UPDATE=1` records a change on purpose |
 | `tests/board/leak.test.js` | the board taken off and put back 50 times: nothing left subscribed, running or listening, every board let go |
 | `tests/board/draw.test.js` | `morph()` in a real page: what innerHTML would make, elements kept by what they are (focus, scroll and listeners with them), form fields, SVG |
+| `tests/board/gallery.test.js` | every component in every state inside the board, axe in dark and light, the arrow keys; each dialog on the shared pattern held to the dialog checker (`tests/board/dialogcheck.js`) wide and at 412 px |
 | `tests/e2e/apitest.py` | backend over the real API (setup, websocket commands, store, non-admin, config flow) |
 | `tests/e2e/isolation.test.js` | a test that changes Home Assistant and fails half way leaves nothing behind for the next |
 | `tests/e2e/contract.test.js` | the fake answers as the real Home Assistant does (read commands, changes, the snapshot) |
@@ -131,7 +133,8 @@ Read `docs/design.md` before touching anything people see. In short: the board l
 sizes, spaces, corners, shadows and colors come from the scale on `:host` in `lib/styles.js` (`--fb-t-*`, `--fb-s*`,
 `--fb-r*`, `--fb-h-*`, `--fb-e*`), and `tests/static.test.js` counts what's written by hand against
 `tests/design-baseline.json` (it may only go down: lower it when a view moves onto the scale); one dialog, button,
-segmented control, tabs, field, row and tag pattern; Home Assistant's own picker for every entity, device, area or
+segmented control, tabs, field, row and tag pattern (`lib/kit.js`; a dialog moved onto it joins the gallery
+suite's list); Home Assistant's own picker for every entity, device, area or
 label; American English; the toolbar keeps its words.
 
 ## Conventions
