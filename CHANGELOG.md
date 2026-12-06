@@ -1,23 +1,34 @@
 # Changelog
 
-## Unreleased
+## 0.21.0 (2026-12-06)
 
-- **The toolbar keeps its words.** Every button shows its name beside its icon, so the board is easier to learn; Undo and Redo have theirs too, and shorten to their icons first when the board is narrow. On a phone the names sit under the icons in the bottom bar, and every button fits without scrolling. Pause's "are you sure?" now covers the bottom bar on a phone instead of running off its edge.
-- **American English throughout**, as Home Assistant's own interface is: *Organize only*, color, canceled, labeled, anonymized. The anonymized Diagnostics file is now named `…_anonymized.json`.
-- **Dialogs on one pattern**, starting with New and Edit function, Delete, Organize only, the version dialogs and the saved-check dialogs: a ✕ in the corner of every one, a line under the title saying what it changes in your home, Cancel beside one main button, and pill-shaped buttons and rounder corners as in Home Assistant's own dialogs. The arrow keys move along the board's segmented choices and tabs.
-- **Replace entity / device, redesigned** in the order of the job: what's being replaced (what's broken first), what replaces it, where, then what changes. It looks by itself once both are picked (the Preview button is gone), shows the old and new IDs side by side, and lists each place with a tick. The one main button says how many places it will change, and says why when it's off. Typing an ID is a link under the picker instead of a checkbox, and the label options sit with what changes on the board.
-- **Template Studio on the same pattern:** Guided builder or Custom Jinja is a two-way switch at the top, each question is a titled section with a check once it's answered (no numbered circles), **Copy YAML** sits next to the template it copies, and the footer has Explain and Try in sandbox on the left with one main button, which says why it's off (answer the questions first, fill in what's missing, pick the automation). On a phone the footer stays on one row.
-- **Explain on the same pattern:** a template's places (state, availability, icon, attributes) are tabs, Copy the template and Back to builder are text buttons on the left, and in Full manager the one main button edits it (in Template Studio when the studio wrote it, else as Jinja). In Organize only it has just Close and Copy, since it changes nothing.
-- **Import on the same pattern:** Detected functions, Labels and Pick items are tabs; the main button counts what it will do ("Import 3 functions", "Add 2 as functions") and says why it's off until something is ticked; Rescan and Select all are on the footer's left; the rows' own Import buttons are plain so only one main button stands out.
-- **Problems as tidy rows:** each problem says what's wrong and where, with two actions in sight (its fix, such as Replace… or Edit, and Dismiss) and the rest (Show, other edits, Ignore for good) in a ⋯ menu, instead of up to five chips wrapping onto two lines. Quiet automations work the same way, and their 30 days / 90 days / a year / never is a two-way-style switch. Picking an item from a menu now closes it.
-- **The sandbox's controls, tidied:** section titles in sentence case instead of small capitals, each control's label above it, its Set / Fire / Run / Go as real buttons, and the controls take at most half the drawer so the timeline keeps its room. Its tabs look like the board's other tabs, and its opening note is on the shared dialog.
-- **The notification builder, the automation recipes and the recipe gallery on the same pattern:** a line under the title says what they make, Open in Home Assistant's editor and Try in sandbox are on the left of the footer, and Save says why it's off in Organize only. The gallery's kinds are a two-way-style switch, with Template Studio on the footer's left.
-- **Every other dialog on the same pattern:** About, Diagnostics, the arrow dialogs (connect, remove), the test, run-test and monitor dialogs, and version compare and restore now have the ✕, Cancel beside one main button, and other actions on the left. Diagnostics says why Download is off until you choose anonymized or real names, and About's section titles are in sentence case.
-- **The drawers and the toolbar on the scale:** every drawer's header buttons are named for screen readers as well as on hover, its title is a little larger, and Debug's All / Changes / Runs filters are tabs with their counts (the arrow keys move between them). The toolbar's, the list's and a box's buttons share one size.
-- **The automation recipes use Home Assistant's own entity picker**: each question (the entity to watch, the motion sensors, the lights, the light sensor, the override) offers the entities that fit it, several at once where it used to be a list of ticks. Where the picker can't load, the board's own lists stand in.
-- In light mode, the first screen, the list and the first Import now use light mode's colors from the start (they used dark mode's until a function was opened). Rows that can't be deleted in the Delete dialog are no longer faded to hard-to-read text.
-- Placeholders show a plain example ("Garage door"), without "e.g.".
-- For contributors: the board has a written design language (`docs/design.md`): a scale of sizes, spaces, corners and shadows on the board's styles, one pattern for each kind of control, and the words. A test holds new styles to the scale while the views move onto it.
+The board now looks and works like one piece, and like part of Home Assistant: every dialog, drawer and list follows one design, written down in `docs/design.md`. Nothing about what the board does to your home has changed.
+
+**Everywhere**
+- **Dialogs on one pattern:** a ✕ in the corner of every one, a line under the title saying what it changes in your home (or that it changes nothing), Cancel beside one main button, and other actions on the left. The main button says why it's off when it is ("Pick both to see what changes", "Tick the functions to import") and, where it can, how much it will do ("Replace in 6 places", "Import 3 functions"). Buttons are pill-shaped and dialogs rounder, as in Home Assistant's own; on a phone the buttons stay on one row.
+- **The toolbar keeps its words.** Every button shows its name beside its icon, so the board is easier to learn; Undo and Redo shorten to their icons first when the board is narrow. On a phone the names sit under the icons in the bottom bar, and everything fits without scrolling. Pause's "are you sure?" covers the bottom bar on a phone instead of running off its edge.
+- **One set of sizes and spaces** for text, padding and corners, taken from Home Assistant's theme where it has them. Labels, tags and menu titles are in sentence case rather than capitals.
+- **Choices and tabs:** a two-way or few-way choice is one switch (Entity / Device, This function / Whole home, Guided / Custom), views of one thing are tabs (Import, Explain, Debug's filters, the sandbox's panels), and the arrow keys move along both.
+- **American English throughout**, as Home Assistant's own interface is: *Organize only*, color, canceled, labeled, anonymized. The anonymized Diagnostics file is now named `…_anonymized.json`. Placeholders show a plain example ("Garage door") without "e.g.".
+
+**Screen by screen**
+- **Replace entity / device, redesigned** in the order of the job: what's being replaced (what's broken first), what replaces it, where, then what changes. It looks by itself once both are picked (the Preview button is gone), shows the old and new IDs side by side, and lists each place with a tick. Typing an ID is a link under the picker.
+- **Template Studio:** each question is a titled section with a check once it's answered (no numbered circles), Copy YAML sits next to the template it copies, and Explain and Try in sandbox are on the footer's left.
+- **Explain:** a template's places are tabs; in Organize only it has just Close and Copy, since it changes nothing; in Full manager its main button edits the template.
+- **Import:** the row's own Import buttons are plain, so the footer's main button is the one that stands out; Rescan and Select all are on the footer's left.
+- **Problems:** each problem says what's wrong and where, with two actions in sight (its fix, such as Replace… or Edit, and Dismiss) and the rest (Show, other edits, Ignore for good) in a ⋯ menu, instead of up to five chips wrapping onto two lines. Quiet automations work the same way.
+- **Sandbox:** section titles in sentence case, each control's label above it, Set / Fire / Run / Go as real buttons, and the controls take at most half the drawer so the timeline keeps its room.
+- **Notification builder and automation recipes:** Open in Home Assistant's editor and Try in sandbox on the footer's left; Save says why it's off in Organize only. **The recipes use Home Assistant's own entity picker**, each question offering the entities that fit it, several at once where it used to be a list of ticks.
+- **About, Diagnostics, the arrow dialogs, the test and monitor dialogs, version compare and restore** follow the same pattern; a dialog that's still reading has a Cancel. Diagnostics says why Download is off until you choose anonymized or real names.
+- **Drawers:** their header buttons are named for screen readers as well as on hover; Debug's filters are tabs with their counts.
+
+**Fixes**
+- In light mode, the first screen, the list and the first Import used dark mode's colors until a function was opened.
+- Saving a new function under a name already used now says so in the dialog (on the new dialog the note had nowhere to show, so saving seemed to do nothing).
+- Picking an item from a menu closes the menu.
+- Rows that can't be deleted in the Delete dialog are no longer faded to hard-to-read text, and dark mode's links and text buttons are a little lighter, so they're readable on raised surfaces.
+
+**For contributors:** the design language (`docs/design.md`); the components in `lib/kit.js`; a component gallery and a dialog checker in the board tests; and a static rule that fails any size, space, corner, weight, shadow or color written by hand outside the scale's tokens and the board's own drawing.
 
 ## 0.20.1 (2026-12-05)
 

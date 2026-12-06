@@ -20,10 +20,10 @@ CSS variables on `:host` in `lib/styles.js`. Styles use these, not numbers of th
 | Weight | 400, and `--fb-w-strong` (500) for titles, labels and buttons. No 600 or 700. |
 | Line height | `--fb-lh` 1.45 for text; 1.2 for one-line controls |
 | Space | `--fb-s1` 4 · `--fb-s2` 8 · `--fb-s3` 12 · `--fb-s4` 16 · `--fb-s5` 24 px: Home Assistant's own `--ha-space-*` where its theme has them |
-| Corners | `--fb-r1` 8 px (fields) · `--fb-r2` 12 px (cards, rows) · `--fb-r3` 24 px (dialogs, as Home Assistant's) · `--fb-r-pill` (buttons, segmented controls, tags): Home Assistant's `--ha-border-radius-*` where its theme has them |
+| Corners | `--fb-r0` 4 px (small marks) · `--fb-r1` 8 px (fields) · `--fb-r2` 12 px (cards, rows) · `--fb-r3` 24 px (dialogs, as Home Assistant's) · `--fb-r-pill` (buttons, segmented controls, tags): Home Assistant's `--ha-border-radius-*` where its theme has them |
 | Control height | `--fb-h-dense` 32 px (in drawers and toolbars) · `--fb-h-form` 40 px (in dialogs and forms), as Home Assistant's buttons |
 | Shadow | `--fb-e1` (menus, toasts) · `--fb-e2` (dialogs, drawers) |
-| Color | Home Assistant's theme variables, plus `--fb-red`, `--fb-amber`, `--fb-blue`, `--fb-green` and the `-ink` variants for text. No other hex values. White text (`--fb-on-fill`) sits on a fill darkened with `color-mix(… 70%, var(--fb-shade))`. |
+| Color | Home Assistant's theme variables, plus `--fb-red`, `--fb-amber`, `--fb-blue`, `--fb-green` and the `-ink` variants for text. No other hex values. White text (`--fb-on-fill`) sits on a fill darkened with `color-mix(… 70%, var(--fb-shade))`; a dimmed backdrop is `--fb-scrim`. |
 
 The board's own drawing (boxes, arrows, ports, hops) keeps its geometry: those numbers are rules the layout tests
 hold, not style.
@@ -87,11 +87,11 @@ through `lessMotion()` or the `prefers-reduced-motion` rule.
 
 ## Keeping to it
 
-- **The scale's rule** (`tests/static.test.js`): the values written by hand in `lib/styles.js` (font sizes,
-  weights, spaces, corners, shadows, colors outside the tokens) are counted against `tests/design-baseline.json`.
-  The count may only go down: a new rule with numbers of its own fails, and a view moved onto the tokens lowers the
-  baseline (the test prints the new numbers). When every view is on the scale the baseline is the board's geometry
-  alone.
+- **The scale's rule** (`tests/static.test.js`, enforcing since 0.21.0): in `lib/styles.js`, a size, space, corner,
+  weight, shadow or color written by hand fails, anywhere but a token's definition (a custom property) and the
+  board's drawing (boxes, arrows, ports, hops, the minimap: geometry the layout tests hold). A hairline of 1 or 2 px,
+  and em or rem (relative to the text), are allowed. A value the scale lacks is a new token on `:host`, not a number
+  in a rule.
 - **The component gallery** (`tests/board/gallery.test.js`): every component in every state drawn inside the board,
   looked at by axe in dark and light mode, with the arrow keys on a segmented control and tabs.
 - **The dialog checker** (`tests/board/dialogcheck.js`): a dialog on the shared pattern has a named ✕, is named by
@@ -99,14 +99,10 @@ through `lessMotion()` or the `prefers-reduced-motion` rule.
   row at 412 px, and no text faded with opacity. Each dialog moved onto the pattern is added to the gallery suite's
   list, wide and on a phone; `lib/kit.js` has its own library suite (`tests/kit.test.js`).
 
-## Moving the views onto it, in order
+## Moving the views onto it
 
-1. The scale and its rule, American English, the toolbar's words (0.21.0).
-2. The shared components, the gallery and the dialog checker; the first dialogs moved onto them: new and edit
-   function, delete a function or an item, Organize only, the version dialogs, the saved-check dialogs (0.21.0).
-3. The views, worst first: Replace (0.21.0); Template Studio (0.21.0); Explain (0.21.0); Import (0.21.0); the Problems rows (0.21.0); the sandbox's controls (0.21.0);
-   the notification builder and recipes (their frames: 0.21.0; Home Assistant's picker next); About, Diagnostics, Keep check, version compare,
-   test and monitor dialogs (0.21.0); the drawers (0.21.0).
-4. Then nothing but the geometry is left in the baseline.
-
-Each step is a pull request with before and after pictures from the test Home Assistant.
+Done in 0.21.0: the scale and its rule, American English, the toolbar's words; the shared components, the gallery
+and the dialog checker; Replace, Template Studio, Explain, Import, the Problems rows, the sandbox's controls, the
+builders and the recipe gallery (with Home Assistant's entity picker), every other dialog, the drawers; then every
+remaining style value moved onto the scale (mechanically: spaces to the nearest 4 px step, sizes to the nearest step
+of the type scale) and the rule made enforcing.

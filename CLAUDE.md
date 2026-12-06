@@ -73,7 +73,7 @@ returns everything the library section defines.
 
 | Suite | What it covers |
 |---|---|
-| `tests/static.test.js` | rules on the board's source: every `T('key')` has English text and every text is used (keys must be literal, not built at runtime); runtime CSS classes only in scoped rules; no ingress sessions or cookies; styles on the design scale (`tests/design-baseline.json`) |
+| `tests/static.test.js` | rules on the board's source: every `T('key')` has English text and every text is used (keys must be literal, not built at runtime); runtime CSS classes only in scoped rules; no ingress sessions or cookies; styles on the design scale (nothing written by hand outside the tokens and the board's drawing) |
 | `tests/wiring.test.js` | `analyze()` on many automation and script shapes: which arrows, roles, loops |
 | `tests/import.test.js` | `findFunctions()` on small invented homes: helpers and hubs, name and category fences, an automation switching others, Node-RED flows, devices, actuators and buttons, names, checks; the ties it offers; `nrGroups` and disabled tabs and nodes |
 | `tests/problems.test.js` | `findProblems()` and `findQuietAutomations()`: missing, not-loaded, disabled and unavailable entities, devices, areas, actions that don't exist, quiet/never-fired automations, the function's own pieces |
@@ -131,8 +131,8 @@ returns everything the library section defines.
 
 Read `docs/design.md` before touching anything people see. In short: the board looks like part of Home Assistant;
 sizes, spaces, corners, shadows and colors come from the scale on `:host` in `lib/styles.js` (`--fb-t-*`, `--fb-s*`,
-`--fb-r*`, `--fb-h-*`, `--fb-e*`), and `tests/static.test.js` counts what's written by hand against
-`tests/design-baseline.json` (it may only go down: lower it when a view moves onto the scale); one dialog, button,
+`--fb-r*`, `--fb-h-*`, `--fb-e*`), and `tests/static.test.js` fails a value written by hand anywhere but a token's
+definition and the board's drawing (boxes, arrows, ports, hops, the minimap); one dialog, button,
 segmented control, tabs, field, row and tag pattern (`lib/kit.js`; a dialog moved onto it joins the gallery
 suite's list); Home Assistant's own picker for every entity, device, area or
 label; American English; the toolbar keeps its words.
