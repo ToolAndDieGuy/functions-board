@@ -4224,3 +4224,24 @@ test('0.22.0 Snapshots: put one back, only what\'s ticked', async ({ browser, fa
   check('0.22.0 Put back: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
+
+// 0.22.0 a deleted item's Undo goes through the restore engine: the automation is saved again under its id, and its
+// registry settings (labels, the function's among them) come back with it
+test('0.22.0 Undo of a delete: through the restore engine, labels and all', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  const lid = await openFn(page, /garage/i);
+  const r = await el(page, async (b, label) => {
+    b._fbMode = 'full';
+    const eid = b._ents.find((e) => e.entity_id.startsWith('automation.') && (e.labels || []).includes(label)).entity_id;
+    const p = await b._howDelete(eid);
+    await b._runItemDelete({ plan: [p], label });
+    return { eid, cid: p.cid, labels: p.reg.labels };
+  }, lid);
+  check('0.22.0 the automation is deleted', !fake.autos[r.cid], r);
+  await el(page, (b) => b._undo());
+  await until(async () => (fake.autos[r.cid] && fake.entities.get(r.eid)) || null, 10000);
+  const e = fake.entities.get(r.eid);
+  check('0.22.0 Undo: saved again under its id, with its entity id and labels', !!fake.autos[r.cid] && !!e && (e.labels || []).includes(lid) && r.labels.every((l) => (e.labels || []).includes(l)), { auto: !!fake.autos[r.cid], e });
+  check('0.22.0 Undo of a delete: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});

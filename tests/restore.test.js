@@ -87,3 +87,16 @@ function pretendWriter(o = {}) {
     && canon(w2.calls.find((c) => c[0] === 'registry' && c[3].entity_id === 'light.kitchen')[3]) === canon({ entity_id: 'light.kitchen', labels: [] }), w2.calls.filter((c) => c[0] !== 'saveConfig'));
   check('apply: one step failing is reported in words, and the rest are done', r2.failed.length === 1 && r2.failed[0].key === 'script:script.morning' && r2.failed[0].error === 'refused' && r2.done.length === plan2.filter((s) => s.tick && s.how !== 'manual').length - 1, r2.failed);
 })();
+
+// 0.22.0: an entity id taken since by another: the settings go back on under the id it has now
+(async () => {
+  const target = { 'helper:input_boolean:guest_mode': { dom: 'input_boolean', id: 'guest_mode', cfg: { name: 'Guest mode' } }, 'entity:input_boolean.guest_mode': { entity_id: 'input_boolean.guest_mode', platform: 'input_boolean', unique_id: 'guest_mode', name: 'Guests', icon: null, area_id: null, labels: [], categories: {} } };
+  const calls = [];
+  const w = {
+    helper: () => Promise.resolve({ id: 'guest_mode_2' }),
+    find: (t) => Promise.resolve([{ entity_id: 'input_boolean.guest_mode_2', platform: 'input_boolean', unique_id: 'guest_mode_2' }].find(t) || null),
+    registry: (reg, op, data, o) => { calls.push(Object.assign({}, data)); return data.new_entity_id ? (o && 'fallback' in o ? Promise.resolve(o.fallback) : Promise.reject(new Error('taken'))) : Promise.resolve({}); },
+  };
+  const r = await restoreApply(restorePlan(target, {}), w);
+  check('apply: an entity id taken since by another: its settings go back on under the id it has now', r.failed.length === 0 && calls.length === 2 && calls[1].entity_id === 'input_boolean.guest_mode_2' && !('new_entity_id' in calls[1]) && calls[1].name === 'Guests', { r, calls });
+})();

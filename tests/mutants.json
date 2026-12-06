@@ -2486,8 +2486,8 @@
  {
   "name": "versions: restore sends WS commands for non-allowlisted domains",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
-  "find": "          } else if (VER_HELPERS.has(it.dom)) {\n            if (!hLists.has(it.dom)) hLists.set(it.dom, await this._ws({ type: it.dom + '/list' }, { optional: 'a helper domain not set up has no list of helpers', fallback: [] }));",
-  "replace": "          } else if (true) {\n            if (!hLists.has(it.dom)) hLists.set(it.dom, await this._ws({ type: it.dom + '/list' }, { optional: 'a helper domain not set up has no list of helpers', fallback: [] }));",
+  "find": "        } else if (VER_HELPERS.has(it.dom)) {\n          if (!hLists.has(it.dom)) hLists.set(it.dom, await this._ws({ type: it.dom + '/list' }, { optional: 'a helper domain not set up has no list of helpers', fallback: [] }));",
+  "replace": "        } else if (true) {\n          if (!hLists.has(it.dom)) hLists.set(it.dom, await this._ws({ type: it.dom + '/list' }, { optional: 'a helper domain not set up has no list of helpers', fallback: [] }));",
   "suite": "board-regress",
   "only": "0.13.2",
   "expect": "version restore domain allowlist blocks"
@@ -3920,5 +3920,30 @@
   "replace": "  for (const s of steps) {",
   "suite": "restore",
   "expect": "nothing that wasn't ticked is done"
+ },
+ {
+  "name": "undo of a delete: registry settings not put back (0.22.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "        target['entity:' + p.id] = {",
+  "replace": "        target['nothing:' + p.id] = {",
+  "suite": "board-regress",
+  "only": "0.22.0 Undo of a delete",
+  "expect": "with its entity id and labels"
+ },
+ {
+  "name": "restore: a taken entity id fails the whole step (0.22.0)",
+  "file": "custom_components/functions_board/frontend/lib/restore.js",
+  "find": "            if (ok === false) { delete msg.new_entity_id; await w.registry('entity', 'update', msg); }",
+  "replace": "",
+  "suite": "restore",
+  "expect": "an entity id taken since"
+ },
+ {
+  "name": "homeYaml: scripts left out (0.22.0)",
+  "file": "custom_components/functions_board/frontend/lib/snapshot_yaml.js",
+  "find": "    else if (kind === 'script' && it.cfg)",
+  "replace": "    else if (false)",
+  "suite": "snapshot_yaml",
+  "expect": "homeYaml: automations and scenes as lists"
  }
 ]

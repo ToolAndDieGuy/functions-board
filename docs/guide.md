@@ -163,7 +163,9 @@ be taken, the change isn't made.
 
 **Snapshots** (in the list's tools) lists them, newest first: when each was taken and why, and how many pieces it
 holds. **Take a snapshot** keeps one under a name ("Before rewiring the garage"); named ones are kept until you have
-25, automatic ones the last 10.
+25, automatic ones the last 10. The download button saves one as Home Assistant YAML (the package layout), for reading or
+keeping somewhere of your own; what has no YAML of its own (helpers set up through a form, labels) is named in a
+comment.
 
 **Put back…** (Full manager) compares a snapshot with how things are now and says, in words, what changed since,
 what's gone since, and what was added since. What changed or is gone is ticked; what was added since isn't (tick it to

@@ -1,4 +1,4 @@
-import { BADGES, CAPTURE_KEY, Clock, DEFS, EXACT_RE, FULL_ONLY_TEST, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HOP, HomeSnapshots, ICONS, LANG, Link, NH, NOTIFY_EVENTS, NW, P, PROTO, ROLE_RANK, SAME_ORIGIN, SBX_PRESS, STORE, STYLE, Store, T, TARGET_KEYS, TGT_RE, TPL_RE, TYPE, VER_HELPERS, VER_OK_ACTS, WARM_MS, Writer, XH, XW, actionMap, ago, analyze, anchor, arrowGeo, bothWays, btn, clash, cleanCheck, cleanLayout, clock, cssColor, dialog, dialogFoot, edgeGeom, errText, esc, fill, findFunctions, findProblems, focusSet, inside, isWrite, layered, lessMotion, loopEdges, markProblems, morph, orthoAll, orthoSides, portYs, regSig, roundPath, setCurved, setDomains, setLang, shorten, sides, toList, toLoose, uid } from './lib/index.js';
+import { BADGES, CAPTURE_KEY, Clock, DEFS, EXACT_RE, FULL_ONLY_TEST, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HOP, HomeSnapshots, ICONS, LANG, Link, NH, NOTIFY_EVENTS, NW, P, PROTO, ROLE_RANK, SAME_ORIGIN, SBX_PRESS, STORE, STYLE, Store, T, TARGET_KEYS, TGT_RE, TPL_RE, TYPE, VER_HELPERS, VER_OK_ACTS, WARM_MS, Writer, XH, XW, actionMap, ago, analyze, anchor, arrowGeo, bothWays, btn, clash, cleanCheck, cleanLayout, clock, cssColor, dialog, dialogFoot, edgeGeom, errText, esc, fill, findFunctions, findProblems, focusSet, inside, isWrite, layered, lessMotion, loopEdges, markProblems, morph, orthoAll, orthoSides, portYs, regSig, restoreApply, restorePlan, roundPath, setCurved, setDomains, setLang, shorten, sides, toList, toLoose, uid } from './lib/index.js';
 
 let REG = null, DESC = null;
 
@@ -2609,6 +2609,7 @@ export class FunctionsBoard extends HTMLElement {
           'snap-open': () => { this._snapOpen(); },
           'snap-take': () => { this._snapTake(); },
           'snap-plan': (el) => { this._snapPlan(el.dataset.id); },
+          'snap-yaml': (el) => { this._snapYaml(el.dataset.id); },
           'snap-back': () => { if (this._snr) { this._snr.view = 'list'; this._snr.err = ''; this._snapDraw(); } },
           'snap-go': () => { this._snapGo(); },
         },
@@ -3593,28 +3594,29 @@ export class FunctionsBoard extends HTMLElement {
       }
       return out;
     }
-    // wait until an entity's registry entry exists (Home Assistant creates it shortly after the config)
-    // put deleted items back, with their registry settings (name, icon, labels, area, categories, entity id)
+    // put deleted items back, with their registry settings (name, icon, labels, area, categories, entity id): through
+    // the restore engine (0.22.0), as a snapshot is put back. Returns the items put back.
     async _restoreItems(done) {
-      const back = [];
+      const target = {}, keyOf = new Map();
       for (const p of done) {
         if (!p.undo) continue;
-        let e = null;
-        if (p.how === 'config') {
-          await this._w.saveConfig(p.dom, p.cid, p.cfg);
-          e = await this._w.find((x) => x.platform === p.dom && x.unique_id === p.cid);
-        } else if (p.how === 'collection' && VER_HELPERS.has(p.dom)) {
-          const settings = Object.assign({}, p.item);
-          delete settings.id;
-          const made = await this._w.helper(p.dom, 'create', settings);
-          e = await this._w.find((x) => x.platform === p.dom && x.unique_id === made.id);
-          p.item = made;
+        let key = null;
+        if (p.how === 'config') { key = p.dom + ':' + p.id; target[key] = { dom: p.dom, entity_id: p.id, id: p.cid, cfg: p.cfg }; }
+        else if (p.how === 'collection' && VER_HELPERS.has(p.dom)) {
+          const cfg = Object.assign({}, p.item); delete cfg.id;
+          key = `helper:${p.dom}:${p.item.id}`; target[key] = { dom: p.dom, id: String(p.item.id), cfg };
         }
-        if (!e) continue;
-        const r = p.reg || {}, msg = { entity_id: e.entity_id, name: r.name || null, icon: r.icon || null, area_id: r.area_id || null, labels: r.labels || [], categories: r.categories || {} };
-        if (e.entity_id !== p.id) msg.new_entity_id = p.id;
-        // (an entity whose id can't be changed back is put back under the id it has now)
-        if (msg.new_entity_id) { if ((await this._w.registry('entity', 'update', msg, { optional: 'Home Assistant refuses an entity id already taken', fallback: false })) === false) { delete msg.new_entity_id; await this._w.registry('entity', 'update', msg, { fallback: null }); } } else await this._w.registry('entity', 'update', msg, { fallback: null });
+        if (!key) continue;
+        keyOf.set(p, key);
+        const r = p.reg || {};
+        target['entity:' + p.id] = { entity_id: p.id, platform: p.dom, unique_id: p.how === 'config' ? p.cid : String(p.item.id), name: r.name || null, icon: r.icon || null, area_id: r.area_id || null, labels: r.labels || [], categories: r.categories || {} };
+      }
+      const res = await restoreApply(restorePlan(target, {}), this._w);
+      const back = [];
+      for (const [p, key] of keyOf) {
+        if (!res.done.includes(key)) continue;
+        // a helper made again has a new id: deleting it again (Redo) deletes that one
+        if (p.how === 'collection' && res.made[p.dom + ':' + p.item.id]) p.item = Object.assign({}, p.item, { id: res.made[p.dom + ':' + p.item.id] });
         back.push(p);
       }
       return back;
