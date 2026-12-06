@@ -1,4 +1,4 @@
-import { AUTO_RECIPE_KINDS, P, T, autoDesc, autoSame, autoSameV015, leftOpenStates, cleanAutoRecipe, cleanNotify, esc, generateAutoRecipe, nbDesc, nbSame, notifyPhones, notifyScript, notifyTargets, slugify, toList } from '../lib/index.js';
+import { AUTO_RECIPE_KINDS, P, T, autoDesc, autoSame, autoSameV015, leftOpenStates, cleanAutoRecipe, cleanNotify, btn, dialog, dialogFoot, esc, generateAutoRecipe, nbDesc, nbSame, notifyPhones, notifyScript, notifyTargets, seg, slugify, toList } from '../lib/index.js';
 
 const galleryItems = () => [
   { cat: 'notify', act: 'nb-new', kind: 'notify', icon: 'mdi:bell-ring-outline', title: T('nb_button'), desc: T('rcp_d_notify'), badge: 'script' },
@@ -84,18 +84,13 @@ export const buildersPart = {
       const badgeLabel = (k) => (k === 'sensor' ? T('ts_dom_sensor') : k === 'binary_sensor' ? T('ts_dom_binary') : k === 'script' ? T('script') : T('automation'));
       const items = galleryItems().filter((r) => (b.cat === 'all' || r.cat === b.cat) && (!q || r.title.toLowerCase().includes(q) || r.desc.toLowerCase().includes(q)));
       m.hidden = false;
-      m.innerHTML = `<div class="dlg rcpdlg">
-        <div class="rcphead">
-          <div><h3><ha-icon icon="mdi:book-open-variant"></ha-icon> ${T('rcp_gallery_h')}</h3><div class="hint">${T('rcp_gallery_lead')}</div></div>
-          <button class="chip" data-act="tw-open"><ha-icon icon="mdi:code-braces-box"></ha-icon>${T('tw_menu_btn')}</button>
-        </div>
-        <div class="rcpbar">
-          <div class="rcpcats">${cats.map(([id, lbl]) => `<button class="chip${b.cat === id ? ' on' : ''}" data-act="rcp-cat" data-cat="${id}">${lbl}</button>`).join('')}</div>
-          <input name="rcpq" value="${esc(b.q)}" placeholder="${esc(T('rcp_search_ph'))}" aria-label="${esc(T('rcp_search_ph'))}">
-        </div>
-        <div class="rcpgrid">${items.map((r) => `<button class="rcpcard" data-act="${r.act}" data-kind="${r.kind}"><div class="rcpctop"><ha-icon icon="${r.icon}"></ha-icon><b>${esc(r.title)}</b><span class="tsbadge">${esc(badgeLabel(r.badge))}</span></div><span>${esc(r.desc)}</span></button>`).join('') || `<div class="muted">${T('rcp_none')}</div>`}</div>
-        <div class="btns"><button data-act="modal-cancel">${T('close')}</button></div>
-      </div>`;
+      m.innerHTML = dialog({
+        cls: 'rcpdlg', wide: true, icon: 'mdi:book-open-variant', title: T('rcp_gallery_h'), lead: T('rcp_gallery_lead'),
+        body: `<div class="rcpbar">${seg({ act: 'rcp-cat', value: b.cat, label: T('rcp_cats_a'), options: cats })}
+          <input name="rcpq" value="${esc(b.q)}" placeholder="${esc(T('rcp_search_ph'))}" aria-label="${esc(T('rcp_search_ph'))}"></div>
+        <div class="rcpgrid">${items.map((r) => `<button class="rcpcard" data-act="${r.act}" data-kind="${r.kind}"><div class="rcpctop"><ha-icon icon="${r.icon}"></ha-icon><b>${esc(r.title)}</b><span class="tsbadge">${esc(badgeLabel(r.badge))}</span></div><span>${esc(r.desc)}</span></button>`).join('') || `<div class="muted">${T('rcp_none')}</div>`}</div>`,
+        foot: dialogFoot({ left: [btn({ kind: 'text', act: 'tw-open', icon: 'mdi:code-braces-box', text: T('tw_menu_btn') })], cancel: 'close' }),
+      });
     },
     // a new notification for the open function
     _bldNew() {
@@ -133,8 +128,9 @@ export const buildersPart = {
       const lv = [['normal', T('nb_l_normal')], ['time', T('nb_l_time')], ['critical', T('nb_l_critical')]];
       const btns = s.buttons.map((x, i) => `<div class="nbbtn"><div class="nbrow"><label class="nbgrow">${T('nb_button_n', { n: i + 1 })}<input name="nbbt" value="${esc(x.title)}" maxlength="64" placeholder="${esc(T('nb_button_ph'))}"></label><button class="chip" data-act="nb-del-btn" data-i="${i}" title="${esc(T('nb_del_btn_t'))}">${T('remove')}</button></div><div class="selbox" data-nbsel="b${i}">${this._bldActSel('b' + i, x.then, T('nb_then'))}</div></div>`).join('');
       m.hidden = false;
-      m.innerHTML = `<div class="dlg nbdlg"><h3>${b.oid ? T('nb_h_edit', { name: esc(b.name) }) : T('nb_h')}</h3><div class="nbbody">
-        <div class="hint">${T('nb_lead')}</div>
+      m.innerHTML = dialog({
+        cls: 'nbdlg', icon: 'mdi:message-badge-outline', title: b.oid ? T('nb_h_edit', { name: esc(b.name) }) : T('nb_h'), lead: T('nb_lead'),
+        body: `<div class="nbbody">
         <label>${T('name')}<input name="nbname" value="${esc(b.name)}" placeholder="${esc(T('nb_name_ph'))}"></label>
         <label>${T('description')}<input name="nbdesc" value="${esc(b.desc)}"></label>
         <fieldset><legend>${T('nb_what')}</legend><label>${T('nb_title')}<input name="nbtitle" value="${esc(s.title)}" maxlength="200"></label><label>${T('nb_message')}<textarea name="nbmsg" rows="3" maxlength="4000">${esc(s.message)}</textarea></label><div class="hint">${T('nb_tpl_hint')}</div></fieldset>
@@ -145,8 +141,12 @@ export const buildersPart = {
           ${ck('nbq', '1', !!s.quiet, T('nb_quiet'))}<div class="nbrow nbqh"${s.quiet ? '' : ' hidden'}><label>${T('nb_from')}<input type="time" name="nbqf" value="${esc(s.quiet ? s.quiet.from : b.qf)}"></label><label>${T('nb_until')}<input type="time" name="nbqt" value="${esc(s.quiet ? s.quiet.to : b.qt)}"></label></div><div class="hint">${T('nb_quiet_hint')}</div></fieldset>
         <fieldset><legend>${T('nb_buttons')}</legend><div class="hint">${T('nb_buttons_hint')}</div>${btns}${s.buttons.length < 3 ? `<div><button class="chip" data-act="nb-add-btn"><ha-icon icon="mdi:plus"></ha-icon>${T('nb_add_btn')}</button></div>` : ''}
           <div class="nbans"${s.buttons.length ? '' : ' hidden'}><label>${T('nb_wait')}<input type="number" name="nbwait" min="1" max="1440" value="${esc(s.wait)}"></label><div class="selbox" data-nbsel="timeout">${this._bldActSel('timeout', s.timeout, T('nb_timeout'))}</div>${ck('nbclear', '1', s.clear, T('nb_clear'))}</div></fieldset>
-        <div class="aval" role="alert"></div></div>
-        <div class="btns">${b.oid ? `<button data-act="nb-ha">${T('nb_ha')}</button>` : ''}<button data-act="nb-try" title="${esc(T('nb_try_t'))}">${T('ver_try')}</button><button data-act="modal-cancel">${T('cancel')}</button><button class="primary" data-act="nb-save"${full ? '' : ` disabled title="${esc(T('full_manager_only_switch_it'))}"`}>${T('save')}</button></div></div>`;
+        <div class="aval" role="alert"></div></div>`,
+        foot: dialogFoot({
+          left: (b.oid ? [btn({ kind: 'text', act: 'nb-ha', icon: 'mdi:open-in-new', text: T('nb_ha') })] : []).concat([btn({ kind: 'text', act: 'nb-try', icon: 'mdi:flask-outline', text: T('ver_try'), title: T('nb_try_t') })]),
+          primary: { act: 'nb-save', text: T('save'), disabled: !full }, reason: full ? '' : T('full_manager_only_switch_it'),
+        }),
+      });
       this._bldMount();
       this._clock.after('focus', 50, () => { const i = m.querySelector('input[name="nbname"]'); if (i && !m.contains(this.shadowRoot.activeElement)) i.focus(); });
     },
@@ -264,13 +264,13 @@ export const buildersPart = {
     async _bldSave() {
       if (!this._full()) return;
       this._bldRead();
-      const b = this._bld, m = this._$.modal, val = m.querySelector('.aval'), btn = m.querySelector('[data-act="nb-save"]');
+      const b = this._bld, m = this._$.modal, val = m.querySelector('.aval'), goBtn = m.querySelector('[data-act="nb-save"]');
       const spec = cleanNotify(b.spec), why = this._bldWhy(spec, b.name, b.spec);
       if (why) { val.textContent = why; return; }
       const label = b.label, oid = b.oid || this._bldNewId(b.name), key = 'script.' + oid;
       const cfg = notifyScript(spec, { alias: b.name, icon: b.icon, description: b.desc });
       const before = b.oid ? await this._fetchConfig(key) : null, L = this._layout(label), had = L.builders && L.builders[key] ? L.builders[key].spec : null;
-      btn.disabled = true;
+      goBtn.disabled = true;
       const put = async (c, sp) => {
         await this._saveCfg('script', oid, c);
         const LL = this._layout(label);
@@ -278,7 +278,7 @@ export const buildersPart = {
         if (sp) LL.builders[key] = { kind: 'notify', spec: sp }; else delete LL.builders[key];
         this._save();
       };
-      try { await put(cfg, spec); } catch (e) { val.textContent = T('nb_not_saved', { e: (e && (e.message || e.code)) || e }); btn.disabled = false; return; }
+      try { await put(cfg, spec); } catch (e) { val.textContent = T('nb_not_saved', { e: (e && (e.message || e.code)) || e }); goBtn.disabled = false; return; }
       let labelled = null;
       if (!b.oid) labelled = await this._bldLabel(key, label);
       this._closeModal();
@@ -376,13 +376,18 @@ export const buildersPart = {
       const title = b.kind === 'auto_left_open' ? T('ar_left_open') : T('ar_motion_light');
       const desc = b.kind === 'auto_left_open' ? T('ar_left_open_d') : T('ar_motion_light_d');
       m.hidden = false;
-      m.innerHTML = `<div class="dlg nbdlg ardlg"><h3>${b.oid ? T('nb_h_edit', { name: esc(b.name) }) : title}</h3><div class="nbbody">
-        <div class="hint">${desc}</div>${b.old ? `<div class="hint warn" role="note">${T('ar_v015')}</div>` : ''}
+      m.innerHTML = dialog({
+        cls: 'nbdlg ardlg', icon: 'mdi:robot-outline', title: b.oid ? T('nb_h_edit', { name: esc(b.name) }) : title, lead: desc,
+        body: `<div class="nbbody">${b.old ? `<div class="hint warn" role="note">${T('ar_v015')}</div>` : ''}
         <label>${T('name')}<input name="arname" value="${esc(b.name)}" placeholder="${esc(title)}"></label>
         <label>${T('description')}<input name="ardesc" value="${esc(b.desc)}"></label>
         ${body}
-        <div class="aval" role="alert"></div></div>
-        <div class="btns">${b.oid ? `<button data-act="ar-ha">${T('ar_open_ha')}</button>` : ''}<button data-act="ar-try" title="${esc(T('ar_try_t'))}">${T('ver_try')}</button><button data-act="modal-cancel">${T('cancel')}</button><button class="primary" data-act="ar-save"${full ? '' : ` disabled title="${esc(T('full_manager_only_switch_it'))}"`}>${T('save')}</button></div></div>`;
+        <div class="aval" role="alert"></div></div>`,
+        foot: dialogFoot({
+          left: (b.oid ? [btn({ kind: 'text', act: 'ar-ha', icon: 'mdi:open-in-new', text: T('ar_open_ha') })] : []).concat([btn({ kind: 'text', act: 'ar-try', icon: 'mdi:flask-outline', text: T('ver_try'), title: T('ar_try_t') })]),
+          primary: { act: 'ar-save', text: T('save'), disabled: !full }, reason: full ? '' : T('full_manager_only_switch_it'),
+        }),
+      });
       if (b.kind === 'auto_left_open') this._bldMount();
       this._clock.after('focus', 50, () => { const i = m.querySelector('input[name="arname"]'); if (i && !m.contains(this.shadowRoot.activeElement)) i.focus(); });
     },
@@ -419,14 +424,14 @@ export const buildersPart = {
     async _arSave() {
       if (!this._full()) return;
       this._arRead();
-      const b = this._bld, m = this._$.modal, val = m.querySelector('.aval'), btn = m.querySelector('[data-act="ar-save"]');
+      const b = this._bld, m = this._$.modal, val = m.querySelector('.aval'), goBtn = m.querySelector('[data-act="ar-save"]');
       const spec = cleanAutoRecipe(b.kind, b.spec), why = this._arWhy(b.kind, spec, b.name);
       if (why) { val.textContent = why; return; }
       const label = b.label, oid = b.oid || String(Date.now());
       const cfg = generateAutoRecipe(b.kind, spec, { alias: b.name, description: b.desc });
       const before = b.oid && b.key ? await this._fetchConfig(b.key) : null;
       const L = this._layout(label), had = b.key && L.builders && L.builders[b.key] ? L.builders[b.key] : null;
-      btn.disabled = true;
+      goBtn.disabled = true;
       let key = b.key, labelled = null;
       try {
         await this._saveCfg('automation', oid, Object.assign({ id: oid }, cfg));
@@ -440,7 +445,7 @@ export const buildersPart = {
           LL.builders[key] = { kind: b.kind, spec };
           this._save();
         }
-      } catch (e) { val.textContent = T('nb_not_saved', { e: (e && (e.message || e.code)) || e }); btn.disabled = false; return; }
+      } catch (e) { val.textContent = T('nb_not_saved', { e: (e && (e.message || e.code)) || e }); goBtn.disabled = false; return; }
       this._closeModal();
       this._bld = null;
       const finalKey = key;

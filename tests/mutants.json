@@ -2043,10 +2043,10 @@
   "expect": "Edit on its box opens the builder"
  },
  {
-  "name": "builder: Save in Organise only mode",
+  "name": "builder: Save in Organize only mode",
   "file": "custom_components/functions_board/frontend/ui/builders.js",
-  "find": "<button class=\"primary\" data-act=\"nb-save\"${full ? '' : ` disabled title=\"${esc(T('full_manager_only_switch_it'))}\"`}>${T('save')}</button></div></div>`;",
-  "replace": "<button class=\"primary\" data-act=\"nb-save\">${T('save')}</button></div></div>`;",
+  "find": "          primary: { act: 'nb-save', text: T('save'), disabled: !full }, reason: full ? '' : T('full_manager_only_switch_it'),",
+  "replace": "          primary: { act: 'nb-save', text: T('save'), disabled: false }, reason: full ? '' : T('full_manager_only_switch_it'),",
   "suite": "board-regress",
   "only": "notification builder",
   "expect": "can't save"

@@ -2252,7 +2252,7 @@ export class FunctionsBoard extends HTMLElement {
         builders: {
           'recipes': (el, { need }) => { if (need()) { const at = this._menuAt(el, 'add-menu'); if (this._menuEl && this._menuAnchor === at && at === el) this._closeMenu(); else this._bldMenu(at); } },
           'rcp-gallery': (el, { need }) => { if (need() && !this._ver) this._rcpGallery(); },
-          'rcp-cat': (el) => { if (this._bld && this._bld.mode === 'gallery') { this._bld.cat = el.dataset.cat; this._rcpGalleryShow(); } },
+          'rcp-cat': (el) => { if (this._bld && this._bld.mode === 'gallery') { this._bld.cat = el.dataset.v; this._rcpGalleryShow(); } },
           'nb-new': (el, { need }) => { if (need() && !this._ver) this._bldNew(); },
           'nb-add-btn': () => { this._bldButton(true); },
           'nb-del-btn': (el) => { this._bldButton(false, +el.dataset.i); },

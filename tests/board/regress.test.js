@@ -2546,7 +2546,7 @@ test('0.17.0 Recipes gallery: Template Studio\'s goals and the automation recipe
   await fbq(page, '.menu [data-act="rcp-gallery"]').click();
   await fbq(page, '.modal .rcpdlg').waitFor({ timeout: 8000 });
   const totalCards = await fbq(page, '.modal .rcpcard').count();
-  await fbq(page, '.modal [data-act="rcp-cat"][data-cat="template"]').click();
+  await fbq(page, '.modal [data-act="rcp-cat"][data-v="template"]').click();
   const tplCards = await fbq(page, '.modal .rcpcard').count();
   check('0.17.0 Recipes gallery: the studio\'s 14 goals, the notification builder and 2 automations', totalCards === 17 && tplCards === 14, { totalCards, tplCards });
   // a goal card opens the studio on that goal
@@ -4071,5 +4071,23 @@ test('0.21.0 Sandbox controls: sentence-case sections, labels above, buttons, ha
   check('0.21.0 Sandbox controls: section titles in sentence case, labels above their controls', c.transform === 'none' && c.head === 'Change something' && c.labelAbove, c);
   check('0.21.0 Sandbox controls: their actions are buttons, not chips, and they take half the drawer at most', c.chips === 0 && c.goes >= 3 && c.half, c);
   check('0.21.0 Sandbox controls: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+// 0.21.0 the builders on the shared dialog: Try in sandbox on the footer's left, Save the one primary, which in
+// Organize only is off and says why; the recipe gallery's kinds are a segmented control
+test('0.21.0 Builders: Try in sandbox on the left, Save says why it is off in Organize only', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  for (const [name, fn] of [['notification', (b) => b._bldNew()], ['recipe', (b) => b._arNew('auto_left_open')]]) {
+    await el(page, (b) => b._closeModal());
+    await el(page, fn);
+    const f = await el(page, (b) => { const d = b._$.modal.querySelector('.nbdlg'); const go = d.querySelector('.fbb-primary'); return { left: [...d.querySelectorAll('.dftl [data-act]')].map((x) => x.dataset.act), go: go && go.dataset.act, off: go && go.disabled, why: (d.querySelector('#fbdlgwhy') || {}).textContent || '' }; });
+    check(`0.21.0 Builders (${name}): Try in sandbox on the left, Save the one primary, off in Organize only with its reason`, /-try$/.test(f.left.join()) && /-save$/.test(f.go) && f.off && /Full manager/i.test(f.why), f);
+  }
+  await el(page, (b) => { b._closeModal(); b._rcpGallery(); });
+  const g = await el(page, (b) => [...b._$.modal.querySelectorAll('.rcpdlg .fbseg [role="radio"]')].map((x) => x.dataset.v + (x.getAttribute('aria-checked') === 'true' ? '*' : '')));
+  check('0.21.0 Builders: the recipe gallery\'s kinds are a segmented control, All chosen', g[0] === 'all*' && g.length >= 3, g);
+  check('0.21.0 Builders: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
