@@ -104,7 +104,7 @@ through `lessMotion()` or the `prefers-reduced-motion` rule.
 1. The scale and its rule, American English, the toolbar's words (0.21.0).
 2. The shared components, the gallery and the dialog checker; the first dialogs moved onto them: new and edit
    function, delete a function or an item, Organize only, the version dialogs, the saved-check dialogs (0.21.0).
-3. The views, worst first: Replace (0.21.0); Template Studio (0.21.0); Explain; Import; the Problems rows; the sandbox's controls;
+3. The views, worst first: Replace (0.21.0); Template Studio (0.21.0); Explain (0.21.0); Import; the Problems rows; the sandbox's controls;
    the notification builder and recipes (Home Assistant's picker); About, Diagnostics, Keep check, version compare,
    test and monitor dialogs; the drawers.
 4. Then nothing but the geometry is left in the baseline.

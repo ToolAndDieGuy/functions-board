@@ -3309,8 +3309,8 @@
  {
   "name": "explain ui: Back to builder button omitted when opened from Studio (0.19.0)",
   "file": "custom_components/functions_board/frontend/ui/explain.js",
-  "find": "${tx.fromWizard ? `<button data-act=\"tx-back\"><ha-icon icon=\"mdi:arrow-left\"></ha-icon>${T('tx_back_builder')}</button>` : ''}",
-  "replace": "",
+  "find": "      if (tx.fromWizard) left.unshift(btn({ kind: 'text', act: 'tx-back', icon: 'mdi:arrow-left', text: T('tx_back_builder') }));",
+  "replace": "      if (tx.fromWizard) void 0;",
   "suite": "board-regress",
   "only": "0.19.0",
   "expect": "Back to builder returns directly to Studio"
@@ -3654,5 +3654,14 @@
   "suite": "board-regress",
   "only": "0.21.0 Template Studio",
   "expect": "Copy YAML is with the template"
+ },
+ {
+  "name": "explain: Explain's primary offered in Organize only (0.21.0)",
+  "file": "custom_components/functions_board/frontend/ui/explain.js",
+  "find": "      const primary = !this._full() ? null : tx.studio",
+  "replace": "      const primary = false ? null : tx.studio",
+  "suite": "board-regress",
+  "only": "0.21.0 Explain",
+  "expect": "no primary in Organize only"
  }
 ]

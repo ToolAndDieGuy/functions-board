@@ -2264,7 +2264,7 @@ export class FunctionsBoard extends HTMLElement {
         // Template Studio (0.17.0): Explain
         explain: {
           'ts-inspect': () => { if (this._sel) this._txFromBox(this._sel); },
-          'tx-src': (el) => { this._txPick(+el.dataset.i); },
+          'tx-src': (el) => { this._txPick(+el.dataset.v); },
           'tx-fix': (el) => { this._txFix(+el.dataset.i); },
           'tx-copy': () => { this._txCopy(); },
           'tx-hi': (el) => { this._txHi(el.dataset.span); },
