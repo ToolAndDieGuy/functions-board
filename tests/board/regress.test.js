@@ -648,9 +648,11 @@ test('0.9.0 problems: what an automation points at that isn\'t there, on the lis
   check('0.9.0 ... the automation pointing at it too, and the arrow between them is marked', !!ui && ui.auto && ui.arrow.some((e) => e === `cover.garage_door_old>${KEY}`), ui);
   await fbq(page, '.pchip').click();
   await fbq(page, '.drawer .probs .prow').first().waitFor({ timeout: 5000 });
-  const dr = await el(page, (b) => [...b._$.drawer.querySelectorAll('.prow')].map((r) => ({ cls: r.className, text: r.querySelector('.ptxt').textContent, by: (r.querySelector('.pby') || {}).textContent || '', edit: !!r.querySelector('[data-act="prob-open"]') })));
-  check('0.9.0 the Problems drawer lists each, what it\'s in, with a way to edit it', dr.length === 2 && dr.every((r) => /p-error/.test(r.cls) && /Garage: points at gone things/.test(r.by) && r.edit) && /notify\.mobile_app_gone_phone doesn.t exist/.test(dr.map((r) => r.text).join(' ')), dr);
-  await fbq(page, '.drawer .prow [data-act="prob-go"][data-key="cover.garage_door_old"]').click();
+  const dr = await el(page, (b) => [...b._$.drawer.querySelectorAll('.prow')].map((r) => ({ cls: r.className, text: r.querySelector('.ptxt').textContent, by: (r.querySelector('.pby') || {}).textContent || '', edit: !!r.querySelector('[data-act="prob-open"]') || ((b._probMore && b._probMore.get((r.querySelector('[data-k]') || { dataset: {} }).dataset.k)) || []).some((x) => x.act === 'prob-open') })));
+  check('0.9.0 the Problems drawer lists each, what it\'s in, with a way to edit it (in sight or in its ⋯ menu, 0.21.0)', dr.length === 2 && dr.every((r) => /p-error/.test(r.cls) && /Garage: points at gone things/.test(r.by) && r.edit) && /notify\.mobile_app_gone_phone doesn.t exist/.test(dr.map((r) => r.text).join(' ')), dr);
+  // 0.21.0: Show is in the row's ⋯ menu when the row has a fix in sight (Replace…)
+  await fbq(page, '.drawer .prow [data-act="prob-more"][data-k="e_missing|cover.garage_door_old"]').click();
+  await fbq(page, '.menu [data-act="prob-go"][data-key="cover.garage_door_old"]').click();
   check('0.9.0 Show selects the thing on the board', (await el(page, (b) => b._sel)) === 'cover.garage_door_old');
   // turned off: a warning too (amber, may be on purpose)
   await svc(page, 'automation', 'turn_off', {}, { entity_id: KEY });
@@ -1440,9 +1442,9 @@ test('0.11.1 a trigger that starts both ways: a problem, said in the sandbox wit
   await until(() => el(page, (b, [k, l]) => { if (b._model && (b._model.problems || []).some((p) => p.kind + '|' + p.ref === k)) return true; b._open(l, true); return null; }, [K, garage]), 12000, 700);
   await fbq(page, '.pchip').click();
   await fbq(page, '.drawer .probs .prow').first().waitFor({ timeout: 5000 });
-  const row = await el(page, (b, k) => { const r = b._$.drawer.querySelector(`[data-k="${k}"]`).closest('.prow'); return { text: r.querySelector('.ptxt').textContent, acts: [...r.querySelectorAll('[data-act]')].map((x) => x.dataset.act) }; }, K);
+  const row = await el(page, (b, k) => { const r = b._$.drawer.querySelector(`[data-k="${k}"]`).closest('.prow'); return { text: r.querySelector('.ptxt').textContent, acts: [...r.querySelectorAll('[data-act]')].map((x) => x.dataset.act).concat(((b._probMore && b._probMore.get(k)) || []).map((x) => x.act)) }; }, K);
   check('0.11.1 a state trigger with From [closed, open] and no To is a warning that says why', /Garage: door moved \(automation\.fb_door_moved\) starts both ways: its trigger on Garage Door lists closed, open under From and has no To/.test(row.text), row);
-  check('0.11.1 ... with Dismiss and Ignore for good', row.acts.includes('pdis') && row.acts.includes('pdis-ever'), row);
+  check('0.11.1 ... with Dismiss and Ignore for good (in sight or in its ⋯ menu, 0.21.0)', row.acts.includes('pdis') && row.acts.includes('pdis-ever'), row);
   // the sandbox says it when it happens, with Dismiss
   await el(page, (b) => b._closeDrawer());
   await fbq(page, '.tools [data-act="sandbox"]').click();
@@ -1467,7 +1469,8 @@ test('0.11.1 a trigger that starts both ways: a problem, said in the sandbox wit
   await el(page, (b) => b._closeDrawer());
   // ignore for good, from the dismissed list
   await fbq(page, '.pdchip').click();
-  await fbq(page, `.drawer [data-act="pdis-ever"][data-k="${K}"]`).click();
+  await fbq(page, `.drawer [data-act="prob-more"][data-k="${K}"]`).click();
+  await fbq(page, '.menu [data-act="pdis-ever"]').click();  // 0.21.0: Ignore for good is in the row's ⋯ menu
   const p2 = await until(async () => { const v = await probs(); return v.ign.includes(K) ? v : null; }, 5000);
   check('0.11.1 Ignore for good: neither a problem nor dismissed', !!p2 && !p2.shown.includes(K) && !p2.dis.includes(K), p2);
   const kept = await until(async () => { const d = ((await store(page)).layouts[garage] || {}).dismissed || []; const x = d.find((y) => y.k === K); return x && x.ever ? x : null; }, 5000);
@@ -1491,7 +1494,8 @@ test('0.11.1 a trigger that starts both ways: a problem, said in the sandbox wit
   check('0.11.1 Bring them back as dismissed: under Dismissed again', !!p3 && !p3.ign.includes(K), p3);
   // the toast's Undo after Ignore for good puts it back where it was
   await fbq(page, '.pdchip').click();
-  await fbq(page, `.drawer [data-act="pdis-ever"][data-k="${K}"]`).click();
+  await fbq(page, `.drawer [data-act="prob-more"][data-k="${K}"]`).click();
+  await fbq(page, '.menu [data-act="pdis-ever"]').click();  // 0.21.0: Ignore for good is in the row's ⋯ menu
   await until(async () => (await probs()).ign.includes(K) || null, 5000);
   await fbq(page, '.toast:not([hidden]) [data-act="toast-act"]').click();
   const p4 = await until(async () => { const v = await probs(); return v.dis.includes(K) ? v : null; }, 5000);
@@ -2333,8 +2337,9 @@ test('0.13.2 audit fixes: durations, drawer back/focus, check steps, s_missing, 
   check('0.13.2 missing targetless service marks svc box and arrow on the board', svcMarked.nodeProb === 'error' && svcMarked.edgeProb === true, svcMarked);
   await fbq(page, '.pchip').click();
   await fbq(page, '.drawer .probs .prow').first().waitFor({ timeout: 10000 });
-  const hasShow = await el(page, (b) => !!b._$.drawer.querySelector('.probs [data-act="prob-go"][data-key="svc:notify.mobile_app_gone_phone"]'));
-  check('0.13.2 Problems drawer has Show button targeting svc: box for s_missing', hasShow);
+  const hasShow = await el(page, (b) => !!b._$.drawer.querySelector('.probs [data-act="prob-go"][data-key="svc:notify.mobile_app_gone_phone"]')
+    || [...(b._probMore || new Map()).values()].some((xs) => xs.some((x) => x.act === 'prob-go' && x.data.key === 'svc:notify.mobile_app_gone_phone')));
+  check('0.13.2 Problems drawer has Show button targeting svc: box for s_missing (in sight or in its ⋯ menu, 0.21.0)', hasShow);
   await fbq(page, '.drawer [data-act="close"]').click();
 
   // 12: Notification Builder skips disabled script IDs in _entMap and rejects blank button titles
@@ -2620,7 +2625,7 @@ test('0.16.0 Board Intelligence: Never-Fired Automations, Impact Inspector, Plai
   await fbq(page, '.pqchip').click();
   await fbq(page, '.drawer .pquiet .pqrow').first().waitFor({ timeout: 5000 });
   const qRows30 = await fbq(page, '.drawer .pquiet .pqrow').count();
-  await fbq(page, '.drawer .pquiet [data-act="pquiet-days"][data-days="0"]').click();
+  await fbq(page, '.drawer .pquiet [data-act="pquiet-days"][data-v="0"]').click();
   const qRowsNever = await fbq(page, '.drawer .pquiet .pqrow').count();
   check('0.16.0 Quiet automations chip & drawer section work and stay separate from red error badge',
     /quiet/i.test(qChip) && hasRedBadge === 0 && qRows30 >= 1 && qRowsNever >= 1,
@@ -4019,5 +4024,32 @@ test('0.21.0 Import: tabs, one primary that counts and says why it is off', asyn
   const b = await look();
   check('0.21.0 Import: one ticked, the primary says how many', b.prim === 1 && !b.off && b.text === 'Import 1 function' && b.why === '', b);
   check('0.21.0 Import: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+// 0.21.0 a problem is a row: what's wrong and where, two actions in sight (its fix, Dismiss) and the rest in its ⋯
+// menu, which closes when one is picked
+test('0.21.0 Problems: two actions in sight, the rest in a ⋯ menu that closes once one is picked', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  const lid = await openFn(page, /garage/i);
+  page.allowFail = [/^trace\/get$/];
+  const ID = 'fbprob21', KEY = 'automation.garage_points_at_gone_21';
+  await api(page, 'POST', `config/automation/config/${ID}`, { alias: 'Garage: points at gone 21', triggers: [{ trigger: 'state', entity_id: 'cover.garage_door_old', to: 'open' }], actions: [] });
+  await until(() => page.evaluate((k) => !!document.querySelector('home-assistant').hass.states[k], KEY), 10000);
+  await svc(page, 'automation', 'turn_on', {}, { entity_id: KEY });
+  await ws(page, { type: 'config/entity_registry/update', entity_id: KEY, labels: [lid] });
+  await until(() => el(page, (b) => ((b._model && b._model.problems) || []).some((p) => p.kind === 'e_missing') || null), 15000);
+  await fbq(page, '.pchip').click();
+  await fbq(page, '.drawer .probs .prow').first().waitFor({ timeout: 5000 });
+  const r = await el(page, (b) => { const x = b._$.drawer.querySelector('.prow'); return { inSight: [...x.querySelectorAll('.fbra > .fbb:not(.fbb-icon)')].map((y) => y.dataset.act), more: !!x.querySelector('.fbra > [data-act="prob-more"][aria-label]'), k: (x.querySelector('[data-act="prob-more"]') || { dataset: {} }).dataset.k }; });
+  check('0.21.0 Problems: a missing entity\'s row has Replace… and Dismiss in sight, and a named ⋯', r.inSight.join() === 'prob-replace,pdis' && r.more, r);
+  if (!r.more) { await ctx.close(); return; }
+  await fbq(page, `.drawer [data-act="prob-more"][data-k="${r.k}"]`).click();
+  const items = await el(page, (b) => [...b._menuEl.querySelectorAll('[data-act]')].map((y) => y.dataset.act));
+  check('0.21.0 Problems: its ⋯ menu has Show, Edit and Ignore for good', items.includes('prob-go') && items.includes('prob-open') && items.includes('pdis-ever'), items);
+  await fbq(page, '.menu [data-act="prob-go"]').click();
+  const after = await el(page, (b) => ({ menu: !!b._menuEl, sel: b._sel }));
+  check('0.21.0 Problems: picking Show from the menu shows it and closes the menu', !after.menu && after.sel === 'cover.garage_door_old', after);
+  check('0.21.0 Problems rows: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });

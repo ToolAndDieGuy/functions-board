@@ -393,14 +393,18 @@ svg path.e.prob{stroke:var(--error-color,#db4437);stroke-dasharray:5 4}
 .dlg.ckdlg .ckadd{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
 .dlg.ckdlg textarea.ckjson{width:100%;box-sizing:border-box;font-family:ui-monospace,monospace;font-size:12px;resize:vertical}
 .probs{flex:1;min-height:0;padding:10px 14px;overflow:auto;display:flex;flex-direction:column;gap:8px}
-.prow{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-radius:8px;background:var(--secondary-background-color)}
-.prow>ha-icon{--mdc-icon-size:20px;flex:none;margin-top:1px}
-.prow .pbody{display:flex;flex-direction:column;gap:4px;min-width:0}
-.prow .pby{font-size:12px;color:var(--secondary-text-color)}
+/* a problem, a quiet automation (0.21.0: kit rows, their actions under the words in the drawer's width) */
+.probs .fbrow{flex-wrap:wrap;align-items:flex-start}
+.probs .fbrow+.fbrow{margin-top:0}
+.probs .fbrl ha-icon{--mdc-icon-size:20px}
+.prow.p-error .fbrl{color:var(--fb-red-ink)}
+.prow.p-warn .fbrl{color:var(--fb-amber-ink)}
+.pqrow .fbrl{color:var(--secondary-text-color)}
+.probs .fbrt{font-weight:normal}
+.probs .fbra{flex-basis:100%;justify-content:flex-end}
+.probs .fbra .fbb{min-height:var(--fb-h-dense);padding:0 var(--fb-s2)}
+.prow .pby{color:var(--secondary-text-color)}
 .prow .pby button.lnk,.probs .pother button.lnk{background:none;border:0;padding:0;margin:0;font:inherit;color:var(--fb-primary-ink);text-decoration:underline;cursor:pointer}
-.prow .pact{display:flex;gap:6px;flex-wrap:wrap}
-.prow .pact button{display:inline-flex;align-items:center;gap:4px;font:inherit;font-size:12px;padding:3px 8px;border-radius:6px;border:1px solid var(--divider-color);background:none;color:var(--primary-text-color);cursor:pointer}
-.prow .pact ha-icon{--mdc-icon-size:14px}
 .dlg.diag h4+p{margin-top:0}
 .dlg.diag .dvers{display:flex;flex-direction:column;gap:4px;margin-top:6px;max-height:180px;overflow:auto}
 .hint{font-size:12px;color:var(--secondary-text-color);line-height:1.5}
@@ -892,14 +896,6 @@ button:focus-visible,.chip:focus-visible,.mi:focus-visible{outline:2px solid var
 .pqhead{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:0 12px 6px}
 .pqhead b{font-size:13px;display:inline-flex;align-items:center;gap:6px}
 .pqhead ha-icon{--mdc-icon-size:16px;color:var(--secondary-text-color)}
-.pqtabs{display:flex;gap:4px;flex-wrap:wrap}
-.pqtabs .chip{padding:2px 8px;font-size:11.5px}
-.pqrow{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-radius:8px;background:var(--secondary-background-color);margin-top:6px}
-.pqrow>ha-icon{--mdc-icon-size:18px;flex:none;margin-top:2px;color:var(--secondary-text-color)}
-.pqrow .pbody{display:flex;flex-direction:column;gap:4px;min-width:0}
-.pqrow .pact{display:flex;gap:6px;flex-wrap:wrap}
-.pqrow .pact button{display:inline-flex;align-items:center;gap:4px;font:inherit;font-size:12px;padding:3px 8px;border-radius:6px;border:1px solid var(--divider-color);background:none;color:var(--primary-text-color);cursor:pointer}
-.pqrow .pact ha-icon{--mdc-icon-size:14px}
 .impact{display:flex;flex-direction:column;gap:12px;padding:12px 14px;overflow:auto;flex:1;min-height:0}
 .imp-sum{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:13px;line-height:1.45;padding:9px 11px;border-radius:10px;background:var(--secondary-background-color);border:1px solid var(--divider-color)}
 .imp-sec{display:flex;flex-direction:column;gap:6px}

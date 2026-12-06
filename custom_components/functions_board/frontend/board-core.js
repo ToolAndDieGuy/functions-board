@@ -2196,7 +2196,10 @@ export class FunctionsBoard extends HTMLElement {
       const need = () => { if (!label) { this._toast(T('create_or_pick_a_function')); return false; } return true; };
       if (a && this._ver && !VER_OK_ACTS.test(a)) { this._toast(T('ver_readonly')); return; }
       const h = a && this._acts().get(a);
+      const inMenu = !!(this._menuEl && this._menuEl.contains(el));
       if (h) h(el, { a, label, need, ev });
+      // a menu item done is a menu closed (the problems' ⋯ items are the row's own actions, which don't close it)
+      if (inMenu && this._menuEl && this._menuEl.contains(el)) this._closeMenu();
     }
     _acts() { return this._actMap || (this._actMap = actionMap(this._actionTables())); }
     /* ---------- actions (0.10.0): what every button does, one table per view ----------
@@ -2466,13 +2469,14 @@ export class FunctionsBoard extends HTMLElement {
           'chk-import-go': () => { this._checkImportGo(); },
           'problems': (el) => { if (this._drawer && this._drawer.mode === 'problems' && !this._drawer.dismissed && !el.closest('.drawer')) this._closeDrawer(); else this._openProblems(); },
           'pdis-list': (el) => { if (this._drawer && this._drawer.mode === 'problems' && this._drawer.dismissed && !el.closest('.drawer')) this._closeDrawer(); else this._openProblems(true); },
+          'prob-more': (el) => { this._probMoreMenu(el); },
           'pdis': (el) => { this._probDismiss(el.dataset.k, 'off'); },
           'pdis-back': (el) => { this._probDismiss(el.dataset.k, 'back'); },
           'pdis-ever': (el) => { this._probDismiss(el.dataset.k, 'ever'); },
           'pdis-unever': () => { this._probDismiss(null, 'unever'); },
           'prob-go': (el) => { const k = el.dataset.key; if (this._model && this._model.nodes.has(k)) { this._select(k); this._centerOn(k); } },
           'prob-open': (el) => { const n = this._model && this._model.nodes.get(el.dataset.key); if (n) this._openItem(n); },
-          'pquiet-days': (el) => { this._setQuietDays(+el.dataset.days); },
+          'pquiet-days': (el) => { this._setQuietDays(+el.dataset.v); },
           'pquiet-off': (el) => { this._quietTurnOff(el.dataset.key); },
         },
         // the debugger and a run followed on the board
