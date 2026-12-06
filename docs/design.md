@@ -106,7 +106,7 @@ through `lessMotion()` or the `prefers-reduced-motion` rule.
    function, delete a function or an item, Organize only, the version dialogs, the saved-check dialogs (0.21.0).
 3. The views, worst first: Replace (0.21.0); Template Studio (0.21.0); Explain (0.21.0); Import (0.21.0); the Problems rows (0.21.0); the sandbox's controls (0.21.0);
    the notification builder and recipes (their frames: 0.21.0; Home Assistant's picker next); About, Diagnostics, Keep check, version compare,
-   test and monitor dialogs; the drawers.
+   test and monitor dialogs (0.21.0); the drawers.
 4. Then nothing but the geometry is left in the baseline.
 
 Each step is a pull request with before and after pictures from the test Home Assistant.

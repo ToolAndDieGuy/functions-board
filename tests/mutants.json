@@ -3699,5 +3699,13 @@
   "suite": "board-regress",
   "only": "0.21.0 Sandbox",
   "expect": "labels above their controls"
+ },
+ {
+  "name": "diagnostics: Download off without saying why (0.21.0)",
+  "file": "custom_components/functions_board/frontend/ui/diagnostics.js",
+  "find": "<span class=\"dreason\" id=\"fbdlgwhy\">${T('diag_why')}</span>",
+  "replace": "",
+  "suite": "board-gallery",
+  "expect": "dialog checker .1400 px.: Diagnostics"
  }
 ]

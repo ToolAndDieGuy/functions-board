@@ -789,6 +789,7 @@ export const STR = {
     diag_copy: 'Copy',
     diag_download: 'Download',
     diag_failed: 'Couldn\'t make the file: {e}',
+    diag_why: 'Pick anonymized or real names first.',
     diag_h: 'Download diagnostics',
     diag_incl_h: 'What\'s in it',
     diag_lead: 'A file to attach to an issue or a forum post. Nothing is sent anywhere: it\'s made here and saved on this device, and you decide where it goes.',

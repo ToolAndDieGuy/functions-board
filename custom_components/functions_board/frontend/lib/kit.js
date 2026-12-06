@@ -28,10 +28,15 @@ export function btn({ text = '', act, icon, kind = 'secondary', disabled = false
 // always (data-act="modal-cancel"), the body, then the footer from dialogFoot. `cls` names the dialog for its own
 // styles; `wide` for one with lists or tables.
 export function dialog({ cls = '', icon, title, lead, body = '', foot = '', wide = false } = {}) {
+  return dialogOpen({ cls, icon, title, lead, wide }) + `${body}</div>${foot}</div>`;
+}
+// The dialog's start, up to its body (which the caller closes with </div>, then the footer and </div>): for a
+// dialog put together piece by piece. dialog() is this, the body, the footer.
+export function dialogOpen({ cls = '', icon, title, lead, wide = false } = {}) {
   return `<div class="dlg fbdlg${wide ? ' wide' : ''}${cls ? ' ' + cls : ''}" role="dialog" aria-modal="true" aria-labelledby="fbdlgtitle"${lead ? ' aria-describedby="fbdlglead"' : ''}>`
     + `<header class="dhd">${icon ? `<ha-icon class="dico" icon="${esc(icon)}"></ha-icon>` : ''}<div class="dtt"><h3 id="fbdlgtitle">${title}</h3>`
     + `${lead ? `<p class="dlead" id="fbdlglead">${lead}</p>` : ''}</div>${btn({ kind: 'icon', act: 'modal-cancel', icon: 'mdi:close', label: T('close'), cls: 'dx' })}</header>`
-    + `<div class="dbd">${body}</div>${foot}</div>`;
+    + '<div class="dbd">';
 }
 
 // A dialog's footer: at most two secondary actions on the left (text buttons), then Cancel (or Close when nothing is
