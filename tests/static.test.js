@@ -433,7 +433,9 @@ check('A4 MQTT: the board listens; a message is published only by the person\'s 
     if (m.index > host && m.index < hostEnd) continue;
     const [, prop, val] = m, v = strip(val);
     const kind = Object.keys(KINDS).find((k) => KINDS[k].test(prop));
-    if (kind === 'weight' ? /\b(\d{3}|bold)\b/.test(v) : kind && /(^|[^\w.-])\d*\.?\d*[1-9]\d*(px|em|rem)?\b/.test(v)) count[kind]++;
+    // a length written out (a hairline of 1 or 2 px aside: borders' nudges, a pill's inner gap)
+    const lengths = [...v.matchAll(/(^|[^\w.-])(\d*\.?\d+)(px|em|rem)\b/g)].filter((x) => x[3] !== 'px' || Number(x[2]) > 2);
+    if (kind === 'weight' ? /\b(\d{3}|bold)\b/.test(v) : kind === 'shadow' ? lengths.length || /rgba?\(|#[0-9a-f]{3,8}\b/i.test(v) : kind && lengths.length) count[kind]++;
     if (/#[0-9a-f]{3,8}\b|\brgba?\(/i.test(v)) count.color++;
   }
   const basePath = path.join(__dirname, 'design-baseline.json'), base = JSON.parse(fs.readFileSync(basePath, 'utf8'));

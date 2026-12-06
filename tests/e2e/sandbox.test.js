@@ -28,7 +28,7 @@ test('sandbox', async ({ browser }) => {
   await fbq(page, '.modal .sbxdlg').waitFor({ timeout: 5000 });
   const intro = await fbq(page, '.modal .sbxdlg').textContent();
   check('opening the sandbox shows what it is for, that nothing reaches your home, and its limits', /rehearsal/.test(intro) && /Nothing here reaches your home/.test(intro) && (await fbq(page, '.modal .sbxl li').count()) === 9 && /doesn't prove/.test(intro), intro.slice(0, 120));
-  await fbq(page, '.modal [data-act="modal-cancel"]').click();
+  await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
   check('Cancel: no sandbox', await el(page, (b) => !b._sbx && !b._$.board.classList.contains('sbx')));
   await fbq(page, '.tools [data-act="sandbox"]').click();
   await fbq(page, '.modal [data-act="sbx-start"]').click();

@@ -19,18 +19,20 @@ CSS variables on `:host` in `lib/styles.js`. Styles use these, not numbers of th
 | Type | `--fb-t-xs` 11 px (tags, badges, the phone toolbar's words) · `--fb-t-sm` 12 px (secondary text, hints) · `--fb-t-md` 13 px (body, controls) · `--fb-t-lg` 15 px (section titles) · `--fb-t-xl` 18 px (dialog titles). Code uses the same sizes in the theme's code font. |
 | Weight | 400, and `--fb-w-strong` (500) for titles, labels and buttons. No 600 or 700. |
 | Line height | `--fb-lh` 1.45 for text; 1.2 for one-line controls |
-| Space | `--fb-s1` 4 · `--fb-s2` 8 · `--fb-s3` 12 · `--fb-s4` 16 · `--fb-s5` 24 px |
-| Corners | `--fb-r1` 6 px (controls, tags) · `--fb-r2` 12 px (cards, rows, dialogs) · `--fb-r-pill` (chips and segmented controls only) |
-| Control height | `--fb-h-dense` 32 px (in drawers and toolbars) · `--fb-h-form` 36 px (in dialogs and forms) |
+| Space | `--fb-s1` 4 · `--fb-s2` 8 · `--fb-s3` 12 · `--fb-s4` 16 · `--fb-s5` 24 px: Home Assistant's own `--ha-space-*` where its theme has them |
+| Corners | `--fb-r1` 8 px (fields) · `--fb-r2` 12 px (cards, rows) · `--fb-r3` 24 px (dialogs, as Home Assistant's) · `--fb-r-pill` (buttons, segmented controls, tags): Home Assistant's `--ha-border-radius-*` where its theme has them |
+| Control height | `--fb-h-dense` 32 px (in drawers and toolbars) · `--fb-h-form` 40 px (in dialogs and forms), as Home Assistant's buttons |
 | Shadow | `--fb-e1` (menus, toasts) · `--fb-e2` (dialogs, drawers) |
-| Color | Home Assistant's theme variables, plus `--fb-red`, `--fb-amber`, `--fb-blue` and their `-ink` variants for text. No other hex values. White text sits on a fill darkened with `color-mix(… 70%, #000)`. |
+| Color | Home Assistant's theme variables, plus `--fb-red`, `--fb-amber`, `--fb-blue`, `--fb-green` and the `-ink` variants for text. No other hex values. White text (`--fb-on-fill`) sits on a fill darkened with `color-mix(… 70%, var(--fb-shade))`. |
 
 The board's own drawing (boxes, arrows, ports, hops) keeps its geometry: those numbers are rules the layout tests
 hold, not style.
 
 ## Components
 
-One of each, used everywhere.
+One of each, used everywhere. They're made by `lib/kit.js` (`btn`, `dialog`, `dialogFoot`, `seg`, `tabs`, `field`,
+`row`, `tag`, `section`) and styled in the "components" block of `lib/styles.js`; a new view uses them rather than
+markup of its own.
 
 1. **Dialog.** Header: an optional icon, the title (`--fb-t-xl`, 500), one lead line (`--fb-t-sm`, secondary color)
    and a ✕ at the top right, always. Body: sections, each with a sentence-case title (`--fb-t-lg`, 500). Footer: on
@@ -38,12 +40,14 @@ One of each, used everywhere.
    nothing is pending) and at most **one** primary. On a phone the footer is one row that stays in sight; more
    actions go into a ⋯ menu.
 2. **Drawer.** As it is: the title "What · Function", icon actions and a ✕, then the same body rules as a dialog.
-3. **Buttons.** Primary (filled), secondary (outlined), text, danger (outlined red; filled only on the confirm step)
-   and icon buttons (always with a tooltip and a name for screen readers). One height per place. A disabled button
+3. **Buttons.** Pills, as Home Assistant's. Primary (filled), secondary (outlined), text (Cancel beside a primary),
+   danger (outlined red; filled only on the confirm step, which a "Delete …?" dialog is) and icon buttons (always
+   with a tooltip and a name for screen readers). One height per place. A disabled button
    is really disabled, with a one-line reason beside it ("Pick both to see what changes"); its text isn't faded
    with opacity.
 4. **Segmented control**, for choosing one of 2–4 settings: joined buttons in one pill, the chosen one filled with
-   the primary tint, `role="radiogroup"`. Entity/Device, This function/Whole home, Guided/Custom, 30/90 days.
+   the primary tint, `role="radiogroup"`; the arrow keys move along it. Entity/Device, This function/Whole home,
+   Guided/Custom, 30/90 days.
 5. **Tabs**, for switching between views of one thing: underlined, `role="tablist"`, a count in the tab's label
    where it helps. Import, the sandbox's lower panel, Debug's All/Changes/Runs.
 6. **Filter chips**, only for filters that add up: Import's kinds.
@@ -51,9 +55,11 @@ One of each, used everywhere.
    choices. **Every entity, device, area or label pick is Home Assistant's own picker (`ha-selector`)**, in every
    view. Placeholders show a real example, without "e.g.".
 8. **Row.** A leading checkbox or icon; a title (13, 500) and a line under it (12, secondary); trailing meta (a count,
-   a tag). At most two actions in sight, the rest in a ⋯ menu. `--fb-r2` corners, `--fb-s2`/`--fb-s3` padding.
+   a tag). At most two actions in sight, the rest in a ⋯ menu. Outlined, `--fb-r2` corners, `--fb-s2`/`--fb-s3`
+   padding.
    Problems, Import picks, Replace items and its broken list, versions, timeline entries.
-9. **Tag.** `--fb-t-xs` on a status tint, sentence case: "Missing", not "MISSING".
+9. **Tag.** `--fb-t-xs` in the status color's ink on a light tint of it (10%, so the text keeps 4.5:1), sentence
+   case: "Missing", not "MISSING".
 10. **Empty state.** One sentence in the section's own place saying what will appear and how.
 11. **Toolbar.** Every button keeps its word beside its icon: people learn the board by the words. When the board is
     short of room the mode chip and the separators go first, then Undo and Redo shorten to their icons (the pair
@@ -86,16 +92,18 @@ through `lessMotion()` or the `prefers-reduced-motion` rule.
   The count may only go down: a new rule with numbers of its own fails, and a view moved onto the tokens lowers the
   baseline (the test prints the new numbers). When every view is on the scale the baseline is the board's geometry
   alone.
-- **A component gallery** (next): a view for the tests that draws every component in every state, with a snapshot
-  and axe in dark and light mode.
-- **A dialog checker** (next): every dialog has a ✕, at most one primary, its footer on one row at 412 px, no faded
-  text.
+- **The component gallery** (`tests/board/gallery.test.js`): every component in every state drawn inside the board,
+  looked at by axe in dark and light mode, with the arrow keys on a segmented control and tabs.
+- **The dialog checker** (`tests/board/dialogcheck.js`): a dialog on the shared pattern has a named ✕, is named by
+  its title and described by its lead line, has at most one primary (one that's off says why), its footer on one
+  row at 412 px, and no text faded with opacity. Each dialog moved onto the pattern is added to the gallery suite's
+  list, wide and on a phone; `lib/kit.js` has its own library suite (`tests/kit.test.js`).
 
 ## Moving the views onto it, in order
 
 1. The scale and its rule, American English, the toolbar's words (0.21.0).
-2. The shared components: dialog shell, buttons, segmented control, tabs, field, row, tag; the gallery and the
-   dialog checker.
+2. The shared components, the gallery and the dialog checker; the first dialogs moved onto them: new and edit
+   function, delete a function or an item, Organize only, the version dialogs, the saved-check dialogs (0.21.0).
 3. The views, worst first: Replace; Template Studio; Explain; Import; the Problems rows; the sandbox's controls;
    the notification builder and recipes (Home Assistant's picker); About, Diagnostics, Keep check, version compare,
    test and monitor dialogs; the drawers.

@@ -1,4 +1,4 @@
-style {88168 chars, #36e76592}
+style {95205 chars, #c79c80f}
 div.board.m-panel.pc
   aside.list
     div.lhead
@@ -354,39 +354,50 @@ Related, not in this function. Select it to add it."
           button data-act="toast-act" data-i="0" | Undo
       div.drawer hidden role="complementary"
   div.modal
-    div.dlg aria-labelledby="fbdlgtitle" aria-modal="true" role="dialog"
-      h3 | Edit function
-      label | Name
-        input name="name" placeholder="e.g. Bathroom heater filter" value="Garage" ·value="Garage"
-      label | Description
-        input name="desc" placeholder="What this function does (optional)" value ·value=""
-      div.row
-        div.selbox data-sel="icon"
-          label | Icon
-            input name="icon" value="mdi:garage-lock" ·value="mdi:garage-lock"
-        div.selbox data-sel="color"
-          label | Color
-            select name="color" ·value="indigo"
-              option value="red" | red
-              option value="pink" | pink
-              option value="purple" | purple
-              option value="deep-purple" | deep-purple
-              option selected value="indigo" | indigo
-              option value="blue" | blue
-              option value="light-blue" | light-blue
-              option value="cyan" | cyan
-              option value="teal" | teal
-              option value="green" | green
-              option value="light-green" | light-green
-              option value="lime" | lime
-              option value="yellow" | yellow
-              option value="amber" | amber
-              option value="orange" | orange
-              option value="deep-orange" | deep-orange
-              option value="brown" | brown
-              option value="grey" | grey
-              option value="blue-grey" | blue-grey
-      div.hint | This edits the Home Assistant label behind the function.
-      div.btns
-        button data-act="modal-cancel" | Cancel
-        button.primary data-act="modal-save" | Save
+    div.dlg.fbdlg aria-describedby="fbdlglead" aria-labelledby="fbdlgtitle" aria-modal="true" role="dialog"
+      header.dhd
+        ha-icon.dico icon="mdi:pencil-outline"
+        div.dtt
+          h3 | Edit function
+          p.dlead | This edits the Home Assistant label behind the function.
+        button.dx.fbb.fbb-icon aria-label="Close" data-act="modal-cancel" title="Close" type="button"
+          ha-icon icon="mdi:close"
+      div.dbd
+        label.fbfld
+          span.fbl | Name
+          input name="name" placeholder="Bathroom heater filter" value="Garage" ·value="Garage"
+        label.fbfld
+          span.fbl | Description
+          input name="desc" placeholder="What this function does (optional)" value ·value=""
+        div.row
+          div.selbox data-sel="icon"
+            label | Icon
+              input name="icon" value="mdi:garage-lock" ·value="mdi:garage-lock"
+          div.selbox data-sel="color"
+            label | Color
+              select name="color" ·value="indigo"
+                option value="red" | red
+                option value="pink" | pink
+                option value="purple" | purple
+                option value="deep-purple" | deep-purple
+                option selected value="indigo" | indigo
+                option value="blue" | blue
+                option value="light-blue" | light-blue
+                option value="cyan" | cyan
+                option value="teal" | teal
+                option value="green" | green
+                option value="light-green" | light-green
+                option value="lime" | lime
+                option value="yellow" | yellow
+                option value="amber" | amber
+                option value="orange" | orange
+                option value="deep-orange" | deep-orange
+                option value="brown" | brown
+                option value="grey" | grey
+                option value="blue-grey" | blue-grey
+      footer.dft
+        div.dftr
+          button.fbb.fbb-text data-act="modal-cancel" type="button"
+            span | Cancel
+          button.fbb.fbb-primary data-act="modal-save" type="button"
+            span | Save

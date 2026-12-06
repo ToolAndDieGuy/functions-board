@@ -1820,7 +1820,7 @@ test('0.11.2 saved checks: edit one (name, step order and values, what it expect
   const text = await fbq(page, '.modal textarea.ckjson').inputValue();
   const o = JSON.parse(text);
   check('0.11.2 Share gives the check as text, marked as one, without its id', o.functions_board_check === 1 && !('id' in o) && o.name === 'Door open, timer on' && o.steps.length === 2, o);
-  await fbq(page, '.modal [data-act="modal-cancel"]').click();
+  await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
   // import: what was shared comes back as a new check; something else doesn't
   await fbq(page, '.drawer .sbchk [data-act="chk-import"]').click();
   await fbq(page, '.modal textarea.ckjson').fill('{"name": "not one"}');
@@ -2079,7 +2079,7 @@ test('0.11.3 versions: deleting one offers to delete what only it has from Home 
   await saveAs('Plain');
   txt = await delDialog('Plain');
   check('0.11.3 a version whose pieces are all in a function: nothing offered', (await fbq(page, '.modal [data-vdel]').count()) === 0, txt);
-  await fbq(page, '.modal [data-act="modal-cancel"]').click();
+  await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
 });
 
 test('0.13.0 the sandbox\'s Press row: every trigger of the function\'s devices, with its choices; an MQTT one sent as its message', async ({ browser, fake }) => {
@@ -2546,7 +2546,7 @@ test('0.17.0 Recipes gallery: Template Studio\'s goals and the automation recipe
   await fbq(page, '.modal .rcpcard[data-kind="yesno"]').click();
   await fbq(page, '.modal .twdlg').waitFor({ timeout: 8000 });
   check('0.17.0 a goal card opens the studio on its goal; in Organize only, Save is off', (await el(page, (b) => b._tsw.goal)) === 'yesno' && (await fbq(page, '.twdlg [data-act="tw-save"]').isDisabled()));
-  await fbq(page, '.modal [data-act="modal-cancel"]').click();
+  await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
 
   fake.store.mode = 'full';
   await fake.notifyStore({ what: 'mode', mode: 'full', client: '' });
@@ -2578,7 +2578,7 @@ test('0.17.0 Recipes gallery: Template Studio\'s goals and the automation recipe
   await until(() => el(page, (b) => (b._tsw && b._tsw.key && b._tsw) || null), 8000);
   const back = await el(page, (b) => ({ key: b._tsw.key, entryId: b._tsw.entryId, spec: b._tsw.spec, save: b._$.modal.querySelector('[data-act="tw-save"]').textContent }));
   check('0.17.0 Edit reopens the helper in the studio, as the same spec, to update it', back.key === createdId && !!back.entryId && back.spec.combine === 'any' && back.spec.missing === 'unavailable' && /Update/.test(back.save), back);
-  await fbq(page, '.modal [data-act="modal-cancel"]').click();
+  await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
   // edited by hand: Edit opens Home Assistant's own editor, not the studio
   fake.sources[createdId].templates.state = require('../tpl/corpus.json').hand_garage;
   fake.sources[createdId].rule.state = require('../tpl/corpus.json').hand_garage;
@@ -2660,7 +2660,7 @@ test('0.16.0 Board Intelligence: Never-Fired Automations, Impact Inspector, Plai
   check('0.16.2 Compare says what changed since the version: the wait added since is "Added", the mode from what it was to what it is',
     /Added action:[^\n]*wait 15 min/i.test(cmpText) && !/Removed action/i.test(cmpText) && new RegExp(`Run mode changed from ${wasMode} to ${edited.mode}`, 'i').test(cmpText),
     cmpText.slice(0, 300));
-  await fbq(page, '.modal [data-act="modal-cancel"]').click();
+  await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
   await el(page, (b) => b._closeDrawer());
 
   check('0.16.0 Board Intelligence: no errors', page.logs.length === 0, page.logs);
@@ -2701,7 +2701,7 @@ test('0.16.2 the automation recipes ask what fits: states that mean "left" for t
   check('0.16.2 left open: a lock is watched for unlocked, a cover for open, and the state follows the entity picked', lockSt[0] === 'unlocked' && coverSt.join() === 'open,closed' && coverPicked === 'open', [lockSt, coverSt, coverPicked]);
   const conds = await opts('ar_cond');
   check('0.16.2 left open: "only while this is on" offers things that are on or off, not people', !conds.some((k) => k.startsWith('person.')) && conds.includes('input_boolean.vacation_mode'), conds);
-  await fbq(page, '.modal [data-act="modal-cancel"]').click();
+  await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
   await open('auto_motion_light');
   const sens = await opts('ar_sens'), lux = (await opts('ar_lux')).filter(Boolean);
   check('0.16.2 motion light: only motion, occupancy and presence sensors are offered (no leak, mailbox, jam or battery sensors)',
@@ -2903,7 +2903,7 @@ test('0.18.0 layout: one toolbar row (Add, Undo, Redo, Layout, the inspect tools
   await fbq(page, '.lfoot [data-act="tw-open"]').click();
   await fbq(page, '.modal .twdlg').waitFor({ timeout: 8000 });
   check('0.18.0 the studio opens with no function open, its helper going into none until one is chosen', (await el(page, (b) => b._tsw && b._tsw.fn)) === '');
-  await fbq(page, '.modal [data-act="modal-cancel"]').click();
+  await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
   const garage = await openFn(page, /garage/i);
   await page.waitForTimeout(600);
   // the toolbar
@@ -3167,7 +3167,7 @@ test('0.18.3 Template Studio edge cases: next_midnight, goal reset of dc, rememb
   await el(page, (b) => { b._twGoal('window'); b._twSet((s) => { s.from = '22:00'; s.to = '22:00'; }); });
   check('0.18.3 window from === to disables Save and shows error',
     (await fbq(page, '.twdlg [data-act="tw-save"]').isDisabled()) && /must be different/i.test(await fbq(page, '.twdlg').innerText()));
-  await fbq(page, '.modal [data-act="modal-cancel"]').click();
+  await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
 
   // 5. Closing Explain modal while _twRead is in flight does NOT reopen the modal
   const res = await el(page, async (b) => {
@@ -3714,7 +3714,7 @@ test('0.20.0 Replace entity: scope toggle, dry-run preview, YAML notice, Organiz
   check('0.20.0 Whole home scope includes automations outside the current function', homeIds.includes('automation.outside_garage_watch'), homeIds);
 
   // Switch back to Current function and enable Full manager mode, then Apply
-  await fbq(page, '.modal [data-act="modal-cancel"]').click();
+  await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
   await setMode(page, 'full');
   await el(page, (b) => b._repOpen({ from: 'cover.garage_door', scope: 'fn' }));
   await fbq(page, '.modal .repdlg').waitFor({ timeout: 5000 });
@@ -3773,7 +3773,7 @@ test('0.20.0 Replace device & broken-entity suggestions: Problems drawer, Impact
   const fromMissing = await el(page, (b) => ({ fromEnt: b._rep.fromEnt, manualFrom: b._rep.manualFrom, mode: b._rep.mode }));
   check('0.20.0 Problems drawer shows Replace… on missing entity and pre-fills manual-ID mode with that missing ID',
     fromMissing.mode === 'entity' && fromMissing.fromEnt === 'sensor.dead_old_sensor' && fromMissing.manualFrom === true, fromMissing);
-  await fbq(page, '.modal [data-act="modal-cancel"]').click();
+  await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
 
   // 2. Impact drawer exposes Replace… chip pre-filled with the inspected entity
   await el(page, (b) => b._openImpact('cover.garage_door'));
@@ -3781,7 +3781,7 @@ test('0.20.0 Replace device & broken-entity suggestions: Problems drawer, Impact
   await fbq(page, '.drawer [data-act="imp-replace"][data-ref="cover.garage_door"]').click();
   await fbq(page, '.modal .repdlg').waitFor({ timeout: 5000 });
   check('0.20.0 Impact drawer Replace… pre-fills the inspected entity', (await el(page, (b) => b._rep && b._rep.fromEnt)) === 'cover.garage_door');
-  await fbq(page, '.modal [data-act="modal-cancel"]').click();
+  await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
 
   // 3. Device mode: two devices with matching entities + automation referencing device_id & entity_id
   fake.devices.push(

@@ -1,4 +1,4 @@
-import { BADGES, CAPTURE_KEY, Clock, DEFS, EXACT_RE, FULL_ONLY_TEST, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HOP, ICONS, LANG, Link, NH, NOTIFY_EVENTS, NW, P, PROTO, ROLE_RANK, SAME_ORIGIN, SBX_PRESS, STORE, STYLE, Store, T, TARGET_KEYS, TGT_RE, TPL_RE, TYPE, VER_HELPERS, VER_OK_ACTS, WARM_MS, XH, XW, actionMap, ago, analyze, anchor, arrowGeo, bothWays, clash, cleanCheck, cleanLayout, clock, cssColor, edgeGeom, esc, fill, findFunctions, findProblems, focusSet, inside, layered, lessMotion, loopEdges, markProblems, morph, orthoAll, orthoSides, portYs, regSig, roundPath, setCurved, setDomains, setLang, shorten, sides, toList, toLoose, uid } from './lib/index.js';
+import { BADGES, CAPTURE_KEY, Clock, DEFS, EXACT_RE, FULL_ONLY_TEST, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HOP, ICONS, LANG, Link, NH, NOTIFY_EVENTS, NW, P, PROTO, ROLE_RANK, SAME_ORIGIN, SBX_PRESS, STORE, STYLE, Store, T, TARGET_KEYS, TGT_RE, TPL_RE, TYPE, VER_HELPERS, VER_OK_ACTS, WARM_MS, XH, XW, actionMap, ago, analyze, anchor, arrowGeo, bothWays, clash, cleanCheck, cleanLayout, clock, cssColor, dialog, dialogFoot, edgeGeom, esc, fill, findFunctions, findProblems, focusSet, inside, layered, lessMotion, loopEdges, markProblems, morph, orthoAll, orthoSides, portYs, regSig, roundPath, setCurved, setDomains, setLang, shorten, sides, toList, toLoose, uid } from './lib/index.js';
 
 let REG = null, DESC = null;
 
@@ -77,6 +77,11 @@ export class FunctionsBoard extends HTMLElement {
       // the user picked another language in their profile: start the page again in it (4.9)
       if (this._$ && this._lang !== LANG && !this._booting) this._relang();
       if (!this._$) this._build();
+      // light or dark as Home Assistant is, from the first page on (0.21.0: it waited for a function's arrows, so the
+      // welcome, the list and the first Import were drawn with dark mode's colors on a light page)
+      const light = !(hass.themes && hass.themes.darkMode);
+      this._$.board.classList.toggle('light', light);
+      this._$.modal.classList.toggle('light', light);
       if (hass.user && !hass.user.is_admin) { this._renderNoAdmin(); return; }
       if (!this._data) { if (!this._booting) this._boot(); return; }
       this._clock.once('states', 1000, () => this._refreshStates());
@@ -1971,7 +1976,7 @@ export class FunctionsBoard extends HTMLElement {
     _modeModal() {
       const m = this._$.modal;
       m.hidden = false;
-      m.innerHTML = `<div class="dlg" role="dialog" aria-modal="true" aria-label="${esc(T('mode_organise'))}"><h3><ha-icon icon="mdi:shield-lock-outline"></ha-icon> ${T('mode_organise')}</h3><p>${T('mode_explain')}</p><p>${T('mode_how')}</p><div class="btns"><button data-act="modal-cancel">${T('close')}</button><button class="primary" data-act="mode-go">${T('mode_go')}</button></div></div>`;
+      m.innerHTML = dialog({ icon: 'mdi:shield-lock-outline', title: T('mode_organise'), lead: T('mode_explain'), body: `<p>${T('mode_how')}</p>`, foot: dialogFoot({ cancel: 'close', primary: { act: 'mode-go', text: T('mode_go') } }) });
       const b = m.querySelector('[data-act="mode-go"]');
       if (b) b.focus();
     }
@@ -2682,6 +2687,17 @@ export class FunctionsBoard extends HTMLElement {
         if (t.classList && t.classList.contains('find')) {
           if (e.key === 'Enter') { const b = this._$.list.querySelector('.fgo'); if (b) b.click(); }
           if (e.key === 'Escape') this._findClear();
+        }
+        return;
+      }
+      // a segmented control or tabs (lib/kit.js): the arrow keys move to the next choice and pick it
+      if (/^Arrow(Left|Right|Up|Down)$/.test(e.key) && t && t.parentElement && t.parentElement.matches('.fbseg,.fbtabs')) {
+        const all = [...t.parentElement.querySelectorAll(':scope > button:not([disabled])')], k = all.indexOf(t);
+        const nx = all[(k + (/Left|Up/.test(e.key) ? all.length - 1 : 1)) % all.length];
+        if (nx && nx !== t) {
+          e.preventDefault(); e.stopPropagation(); nx.focus(); nx.click();
+          // a view drawn again whole has a new button for that choice: focus goes to it
+          if (!nx.isConnected) { const again = this.shadowRoot.querySelector(`[data-act="${CSS.escape(nx.dataset.act || '')}"][data-v="${CSS.escape(nx.dataset.v || '')}"]`); if (again) again.focus(); }
         }
         return;
       }

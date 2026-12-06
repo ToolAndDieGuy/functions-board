@@ -1,0 +1,42 @@
+// The board's components (0.21.0, lib/kit.js; docs/design.md). Run: node --test tests/kit.test.js
+// What each makes, and the rules it refuses to break: kinds of button, a named icon button, two actions at most on
+// a footer's left or a row, one primary, a reason spoken with a primary that's off, attributes escaped.
+const { btn, dialog, dialogFoot, seg, tabs, field, row, tag, section } = require('./lib/board-lib');
+const { check } = require('./lib/check');
+const throws = (fn) => { try { fn(); return false; } catch (e) { return true; } };
+
+{
+  const b = btn({ kind: 'primary', text: 'Save', act: 'x-save', data: { id: 'a"b' } });
+  check('btn: a primary is a button of its kind, with its action and data escaped', /^<button type="button" class="fbb fbb-primary" data-act="x-save" data-id="a&quot;b"><span>Save<\/span><\/button>$/.test(b), b);
+  check('btn: no kind it doesn\'t know', throws(() => btn({ kind: 'big', text: 'x' })));
+  check('btn: an icon button needs a name, which is its tooltip and spoken', throws(() => btn({ kind: 'icon', icon: 'mdi:close' }))
+    && /title="Close" aria-label="Close"/.test(btn({ kind: 'icon', icon: 'mdi:close', label: 'Close' })) && !/<span>/.test(btn({ kind: 'icon', icon: 'mdi:close', label: 'Close', text: 'x' })));
+  check('btn: off is really off', / disabled>/.test(btn({ text: 'Go', disabled: true })));
+  check('btn: a danger button is filled on its confirm step only', /fbb-danger fbb-confirm/.test(btn({ kind: 'danger', text: 'Delete', confirm: true })) && !/fbb-confirm/.test(btn({ kind: 'danger', text: 'Delete' })));
+}
+{
+  const d = dialog({ title: 'Delete "x"?', lead: 'Only the version is deleted.', body: '<p>b</p>', foot: dialogFoot({ primary: { act: 'go', text: 'Delete' } }) });
+  check('dialog: a modal dialog named by its title and described by its lead line', /role="dialog" aria-modal="true" aria-labelledby="fbdlgtitle" aria-describedby="fbdlglead"/.test(d) && /<h3 id="fbdlgtitle">Delete "x"\?<\/h3>/.test(d) && /<p class="dlead" id="fbdlglead">/.test(d), d);
+  check('dialog: always a ✕ that closes it', /class="fbb fbb-icon dx" data-act="modal-cancel"[^>]*aria-label="Close"/.test(d), d);
+  check('dialog: without a lead line, nothing claims to describe it', !/aria-describedby/.test(dialog({ title: 't' })));
+}
+{
+  const f = dialogFoot({ primary: { act: 'go', text: 'Go', disabled: true }, reason: 'Pick both first' });
+  check('dialogFoot: Cancel then one primary, on the right; Cancel is a text button beside a primary', /<div class="dftr">.*fbb-text" data-act="modal-cancel"><span>Cancel<\/span>.*fbb-primary/.test(f), f);
+  check('dialogFoot: a primary that\'s off says why, spoken with it', /<span class="dwhy" id="fbdlgwhy">Pick both first<\/span>/.test(f) && /aria-describedby="fbdlgwhy" disabled/.test(f), f);
+  check('dialogFoot: Close when nothing is pending, none at all when asked', /<span>Close<\/span>/.test(dialogFoot({ cancel: 'close' })) && !/modal-cancel/.test(dialogFoot({ cancel: false })));
+  check('dialogFoot: two actions on the left at most', throws(() => dialogFoot({ left: ['a', 'b', 'c'] })) && /<div class="dftl">ab<\/div>/.test(dialogFoot({ left: ['a', 'b'] })));
+}
+{
+  const s = seg({ act: 'scope', value: 'home', label: 'Look in', options: [['fn', 'This function'], ['home', 'Whole home', 'Every automation']] });
+  check('seg: a radio group, the chosen one checked, each with its value', /role="radiogroup" aria-label="Look in"/.test(s) && /role="radio" aria-checked="false" class="" data-act="scope" data-v="fn"/.test(s) && /aria-checked="true" class="on" data-act="scope" data-v="home" title="Every automation"/.test(s), s);
+  const t = tabs({ act: 'tab', value: 'runs', label: 'Show', items: [['all', 'All'], ['runs', 'Runs', 4]] });
+  check('tabs: a tab list, the chosen one selected, a count in its label', /role="tablist" aria-label="Show"/.test(t) && /role="tab" aria-selected="true" class="on" data-act="tab" data-v="runs">Runs<span class="fbn">4<\/span>/.test(t), t);
+}
+{
+  check('field: the label above its control, a hint under it', field({ label: 'Name', control: '<input>', hint: 'h' }) === '<label class="fbfld"><span class="fbl">Name</span><input><span class="fbh">h</span></label>');
+  const r = row({ key: 'k"1', title: 'T', sub: 'S', meta: tag('Missing', 'red'), actions: ['a'] });
+  check('row: matched by its key, a title and a line under it, trailing meta and actions', /^<div class="fbrow" data-key="k&quot;1"><span class="fbrm"><span class="fbrt">T<\/span><span class="fbrs">S<\/span><\/span><span class="fbrx"><span class="fbtag fbtag-red">Missing<\/span><\/span><span class="fbra">a<\/span><\/div>$/.test(r), r);
+  check('row: two actions at most (the rest in a menu)', throws(() => row({ title: 't', actions: ['a', 'b', 'c'] })));
+  check('section: a sentence-case title over what\'s in it', section({ title: 'Steps', body: 'b' }) === '<section class="fbsec"><h4>Steps</h4>b</section>');
+}

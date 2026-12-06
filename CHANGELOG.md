@@ -4,6 +4,9 @@
 
 - **The toolbar keeps its words.** Every button shows its name beside its icon, so the board is easier to learn; Undo and Redo have theirs too, and shorten to their icons first when the board is narrow. On a phone the names sit under the icons in the bottom bar, and every button fits without scrolling. Pause's "are you sure?" now covers the bottom bar on a phone instead of running off its edge.
 - **American English throughout**, as Home Assistant's own interface is: *Organize only*, color, canceled, labeled, anonymized. The anonymized Diagnostics file is now named `…_anonymized.json`.
+- **Dialogs on one pattern**, starting with New and Edit function, Delete, Organize only, the version dialogs and the saved-check dialogs: a ✕ in the corner of every one, a line under the title saying what it changes in your home, Cancel beside one main button, and pill-shaped buttons and rounder corners as in Home Assistant's own dialogs. The arrow keys move along the board's segmented choices and tabs.
+- In light mode, the first screen, the list and the first Import now use light mode's colors from the start (they used dark mode's until a function was opened). Rows that can't be deleted in the Delete dialog are no longer faded to hard-to-read text.
+- Placeholders show a plain example ("Garage door"), without "e.g.".
 - For contributors: the board has a written design language (`docs/design.md`): a scale of sizes, spaces, corners and shadows on the board's styles, one pattern for each kind of control, and the words. A test holds new styles to the scale while the views move onto it.
 
 ## 0.20.1 (2026-12-05)

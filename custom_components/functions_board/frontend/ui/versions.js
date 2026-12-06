@@ -1,4 +1,4 @@
-import { P, T, VER_DOMAINS, VER_HELPERS, canon, cleanLayout, devIdsIn, diffSnapshots, esc, swapDevs, uid, verLayoutKey, verPrint } from '../lib/index.js';
+import { P, T, VER_DOMAINS, VER_HELPERS, btn, canon, cleanLayout, devIdsIn, dialog, dialogFoot, diffSnapshots, esc, field, swapDevs, uid, verLayoutKey, verPrint } from '../lib/index.js';
 
 export const versionsPart = {
     /* ======================================================================================================
@@ -133,7 +133,11 @@ export const versionsPart = {
       const c = this._verCache, v = c && this._verFind(c.base), m = this._$.modal;
       if (!v) return;
       m.hidden = false;
-      m.innerHTML = `<div class="dlg"><h3>${T('ver_over_h', { name: esc(v.name) })}</h3><p class="dtext">${T('ver_over_text', { name: esc(v.name) })}</p><label>${T('description')}<textarea name="vdesc" rows="3" maxlength="2000">${esc(v.desc || '')}</textarea></label><div class="aval hint"></div><div class="btns"><button data-act="modal-cancel">${T('cancel')}</button><button data-act="ver-new">${T('ver_copy_b')}</button><button class="primary" data-act="ver-over-go">${T('ver_over_b')}</button></div></div>`;
+      m.innerHTML = dialog({
+        icon: 'mdi:content-save-outline', title: T('ver_over_h', { name: esc(v.name) }), lead: T('ver_save_hint'),
+        body: `<p>${T('ver_over_text', { name: esc(v.name) })}</p>${field({ label: T('description'), control: `<textarea name="vdesc" rows="3" maxlength="2000">${esc(v.desc || '')}</textarea>` })}<div class="aval hint" role="alert"></div>`,
+        foot: dialogFoot({ left: [btn({ kind: 'text', act: 'ver-new', text: T('ver_copy_b') })], primary: { act: 'ver-over-go', text: T('ver_over_b') } }),
+      });
     },
     async _verOver() {
       const c = this._verCache, v = c && this._verFind(c.base), m = this._$.modal, label = this._data.ui.current;
@@ -152,7 +156,12 @@ export const versionsPart = {
     _verNewDlg() {
       const m = this._$.modal;
       m.hidden = false;
-      m.innerHTML = `<div class="dlg"><h3>${T('ver_save_h')}</h3><label>${T('name')}<input name="vname" maxlength="100" placeholder="${T('ver_name_ph')}"></label><label>${T('description')}<textarea name="vdesc" rows="3" maxlength="2000" placeholder="${T('ver_desc_ph')}"></textarea></label><div class="hint">${T('ver_save_hint')}</div><div class="aval hint"></div><div class="btns"><button data-act="modal-cancel">${T('cancel')}</button><button class="primary" data-act="ver-save">${T('save')}</button></div></div>`;
+      m.innerHTML = dialog({
+        icon: 'mdi:content-save-outline', title: T('ver_save_h'), lead: T('ver_save_hint'),
+        body: field({ label: T('name'), control: `<input name="vname" maxlength="100" placeholder="${T('ver_name_ph')}">` })
+          + field({ label: T('description'), control: `<textarea name="vdesc" rows="3" maxlength="2000" placeholder="${T('ver_desc_ph')}"></textarea>` }) + '<div class="aval hint" role="alert"></div>',
+        foot: dialogFoot({ primary: { act: 'ver-save', text: T('save') } }),
+      });
       m.querySelector('input[name="vname"]').focus();
     },
     async _verSave() {
@@ -174,7 +183,12 @@ export const versionsPart = {
       if (!v) return;
       this._verEditing = id;
       m.hidden = false;
-      m.innerHTML = `<div class="dlg"><h3>${T('ver_edit_h')}</h3><label>${T('name')}<input name="vname" maxlength="100" value="${esc(v.name)}"></label><label>${T('description')}<textarea name="vdesc" rows="3" maxlength="2000">${esc(v.desc || '')}</textarea></label><div class="aval hint"></div><div class="btns"><button data-act="modal-cancel">${T('cancel')}</button><button class="primary" data-act="ver-edit-save">${T('save')}</button></div></div>`;
+      m.innerHTML = dialog({
+        icon: 'mdi:pencil-outline', title: T('ver_edit_h'), lead: T('ver_edit_lead'),
+        body: field({ label: T('name'), control: `<input name="vname" maxlength="100" value="${esc(v.name)}">` })
+          + field({ label: T('description'), control: `<textarea name="vdesc" rows="3" maxlength="2000">${esc(v.desc || '')}</textarea>` }) + '<div class="aval hint" role="alert"></div>',
+        foot: dialogFoot({ primary: { act: 'ver-edit-save', text: T('save') } }),
+      });
     },
     async _verEditSave() {
       const m = this._$.modal, name = (m.querySelector('input[name="vname"]').value || '').trim(), desc = (m.querySelector('textarea[name="vdesc"]').value || '').trim();
@@ -193,7 +207,7 @@ export const versionsPart = {
       if (!v) return;
       this._verEditing = id; this._verDelPlan = [];
       m.hidden = false;
-      m.innerHTML = `<div class="dlg"><h3>${T('ver_del_h', { name: esc(v.name) })}</h3><div class="muted">${T('ver_del_checking')}</div></div>`;
+      m.innerHTML = dialog({ icon: 'mdi:delete-outline', title: T('ver_del_h', { name: esc(v.name) }), lead: T('ver_del_text'), body: `<div class="muted">${T('ver_del_checking')}</div>`, foot: dialogFoot({ cancel: 'cancel' }) });
       let only = [];
       if (this._full()) {
         try { only = await this._verOnlyHere(label, id); } catch (e) { only = []; this._toast(T('ver_del_not_checked', { e: (e && (e.message || e.code)) || e })); }
@@ -201,7 +215,7 @@ export const versionsPart = {
       if (this._verEditing !== id || m.hidden) return;
       this._verDelPlan = only;
       const list = only.length ? `<p class="dtext">${T('ver_del_only')}</p><div class="dlist">${only.map((p, i) => `<label class="drow"><input type="checkbox" data-vdel="${i}"><span class="tag">${esc(this._tagOf(p.id))}</span><span class="mn"><b>${esc(p.name)}</b><small>${esc(p.id)}${p.undo ? '' : T('can_t_be_undone')}</small></span></label>`).join('')}</div>` : '';
-      m.innerHTML = `<div class="dlg${only.length ? ' wide' : ''}"><h3>${T('ver_del_h', { name: esc(v.name) })}</h3><p class="dtext">${T('ver_del_text')}</p>${list}<div class="btns"><button data-act="modal-cancel">${T('cancel')}</button><button class="primary danger" data-act="ver-del-go">${T('delete_3')}</button></div></div>`;
+      m.innerHTML = dialog({ icon: 'mdi:delete-outline', wide: !!only.length, title: T('ver_del_h', { name: esc(v.name) }), lead: T('ver_del_text'), body: list, foot: dialogFoot({ primary: { act: 'ver-del-go', text: T('delete_3'), kind: 'danger', confirm: true } }) });
     },
     async _verDel() {
       const id = this._verEditing, label = this._data.ui.current, m = this._$.modal;
