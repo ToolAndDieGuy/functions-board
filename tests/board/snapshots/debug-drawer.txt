@@ -1,4 +1,4 @@
-style {90725 chars, #e43a506}
+style {90839 chars, #5ecd0f93}
 div.board.m-panel.pc
   aside.list
     div.lhead
@@ -357,24 +357,25 @@ Related, not in this function. Select it to add it."
           span.dtitle tabindex="-1" | Debug · Garage
           span.on.rec title="The debugger records while this panel is open" | Recording
             i
-          button data-act="dbg-mon" title="Add a monitor box: the latest events of one type, or MQTT messages"
+          button.fbb.fbb-icon aria-label="Add a monitor box: the latest events of one type, or MQTT messages" data-act="dbg-mon" title="Add a monitor box: the latest events of one type, or MQTT messages" type="button"
             ha-icon icon="mdi:monitor-eye"
-          button data-act="dbg-clear" title="Clear the timeline"
+          button.fbb.fbb-icon aria-label="Clear the timeline" data-act="dbg-clear" title="Clear the timeline" type="button"
             ha-icon icon="mdi:broom"
-          button data-act="close" title="Close"
+          button.fbb.fbb-icon aria-label="Close" data-act="close" title="Close" type="button"
             ha-icon icon="mdi:close"
         div.dbg
           div.dflt
-            button.chip.on data-act="dbg-flt" data-f="all" | All
-              span | 0
-            button.chip data-act="dbg-flt" data-f="state" | Changes
-              span | 0
-            button.chip data-act="dbg-flt" data-f="run" | Runs
-              span | 0
-            button.chip data-act="dbg-flt" data-f="call" | Calls
-              span | 0
-            button.chip data-act="dbg-flt" data-f="test" | Tests
-              span | 0
+            div.fbtabs aria-label="Show" role="tablist"
+              button.on aria-selected="true" data-act="dbg-flt" data-v="all" role="tab" type="button" | All
+                span.fbn | 0
+              button aria-selected="false" data-act="dbg-flt" data-v="state" role="tab" type="button" | Changes
+                span.fbn | 0
+              button aria-selected="false" data-act="dbg-flt" data-v="run" role="tab" type="button" | Runs
+                span.fbn | 0
+              button aria-selected="false" data-act="dbg-flt" data-v="call" role="tab" type="button" | Calls
+                span.fbn | 0
+              button aria-selected="false" data-act="dbg-flt" data-v="test" role="tab" type="button" | Tests
+                span.fbn | 0
           div.dwhy hidden
           div.dtl
             div.muted.pad | Nothing yet. Whatever happens to this function's automations, scripts, helpers and devices shows here while this panel is open.

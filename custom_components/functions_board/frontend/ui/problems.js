@@ -599,7 +599,7 @@ export const problemsPart = {
           ? `<div class="pquiet"><div class="pqhead"><b><ha-icon icon="mdi:sleep"></ha-icon>${T('pq_head')}</b></div>${qState.hidden.map((q) => qRow(q, true)).join('')}</div>`
           : '';
       const emptyMsg = dismissed ? (qState.hidden.length ? '' : `<div class="muted pad">${T('prob_none_dismissed')}</div>`) : `<div class="muted pad">${T('prob_none')}</div>`;
-      this._put(d, `<div class="dhead"><span class="dtitle">${dismissed ? T('prob_dismissed_title', { fnName: esc(this._fnName(label)) }) : T('prob_title', { fnName: esc(this._fnName(label)) })}</span><button data-act="close" title="${T('close')}"><ha-icon icon="mdi:close"></ha-icon></button></div>`
+      this._put(d, `<div class="dhead"><span class="dtitle">${dismissed ? T('prob_dismissed_title', { fnName: esc(this._fnName(label)) }) : T('prob_title', { fnName: esc(this._fnName(label)) })}</span>${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>`
         + `<div class="probs"><div class="vnote">${dismissed ? T('prob_dismissed_note') : T('prob_note')}</div>${ps.length ? ps.map(probRow).join('') : emptyMsg}${other ? `<div class="pother">${other}</div>` : ''}${quietSec}</div>`);
       this._fitLitbar && this._fitLitbar();
     },

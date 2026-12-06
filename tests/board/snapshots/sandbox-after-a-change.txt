@@ -1,4 +1,4 @@
-style {90725 chars, #e43a506}
+style {90839 chars, #5ecd0f93}
 div.board.m-panel.pc.sbx
   aside.list
     div.lhead
@@ -402,11 +402,11 @@ Related, not in this function. Select it to add it."
         div.dhead
           span.dtitle tabindex="-1" | Sandbox · Garage
           span.sbclock title="The sandbox clock: <dur> ahead of when it started (America/New_York) · the sun is down" | <day>, <date>, <time>
-          button data-act="sbx-about" title="What the sandbox is for, and what it can't show you"
+          button.fbb.fbb-icon aria-label="What the sandbox is for, and what it can't show you" data-act="sbx-about" title="What the sandbox is for, and what it can't show you" type="button"
             ha-icon icon="mdi:information-outline"
-          button data-act="sbx-reset" title="Start over from your home's current states"
+          button.fbb.fbb-icon aria-label="Start over from your home's current states" data-act="sbx-reset" title="Start over from your home's current states" type="button"
             ha-icon icon="mdi:restore"
-          button data-act="close" title="Close the sandbox: the board shows your home again"
+          button.fbb.fbb-icon aria-label="Close the sandbox: the board shows your home again" data-act="close" title="Close the sandbox: the board shows your home again" type="button"
             ha-icon icon="mdi:close"
         div.dbg.sbx
           div.sbnote | A copy of this function's states, with its own clock. Only the automations and scripts on this board run. Templates are read by Home Assistant from the sandbox's states. Nothing is sent to your devices.
