@@ -142,13 +142,13 @@ export const versionsPart = {
     async _verOver() {
       const c = this._verCache, v = c && this._verFind(c.base), m = this._$.modal, label = this._data.ui.current;
       if (!v) return;
-      const val = m.querySelector('.aval'), btn = m.querySelector('[data-act="ver-over-go"]'), desc = (m.querySelector('textarea[name="vdesc"]').value || '').trim();
-      btn.disabled = true;
+      const val = m.querySelector('.aval'), goBtn = m.querySelector('[data-act="ver-over-go"]'), desc = (m.querySelector('textarea[name="vdesc"]').value || '').trim();
+      goBtn.disabled = true;
       try {
         const snap = await this._verSnapshot(label);
         await this._ws({ type: 'functions_board/version_overwrite', label, version_id: v.id, snapshot: snap, print: verPrint(snap), client: this._client() });
         if (desc !== (v.desc || '')) await this._ws({ type: 'functions_board/version_edit', label, version_id: v.id, desc, client: this._client() });
-      } catch (e) { val.textContent = T('ver_not_saved', { e: (e && (e.message || e.code)) || e }); btn.disabled = false; return; }
+      } catch (e) { val.textContent = T('ver_not_saved', { e: (e && (e.message || e.code)) || e }); goBtn.disabled = false; return; }
       this._closeModal();
       this._toast(T('ver_saved', { name: v.name }));
       this._renderVersions();
@@ -166,13 +166,13 @@ export const versionsPart = {
     },
     async _verSave() {
       const m = this._$.modal, label = this._data.ui.current, name = (m.querySelector('input[name="vname"]').value || '').trim(), desc = (m.querySelector('textarea[name="vdesc"]').value || '').trim();
-      const val = m.querySelector('.aval'), btn = m.querySelector('[data-act="ver-save"]');
+      const val = m.querySelector('.aval'), goBtn = m.querySelector('[data-act="ver-save"]');
       if (!name) { val.textContent = T('ver_name_needed'); return; }
-      btn.disabled = true;
+      goBtn.disabled = true;
       try {
         const snap = await this._verSnapshot(label);
         await this._ws({ type: 'functions_board/version_save', label, name, desc, snapshot: snap, print: verPrint(snap), client: this._client() });
-      } catch (e) { val.textContent = T('ver_not_saved', { e: (e && (e.message || e.code)) || e }); btn.disabled = false; return; }
+      } catch (e) { val.textContent = T('ver_not_saved', { e: (e && (e.message || e.code)) || e }); goBtn.disabled = false; return; }
       this._closeModal();
       this._toast(T('ver_saved', { name }));
       if (!this._drawer || this._drawer.mode !== 'versions') this._openVersions(); else this._renderVersions();
@@ -490,14 +490,14 @@ export const versionsPart = {
       });
     },
     async _verRestoreGo() {
-      const p = this._verPending, m = this._$.modal, val = m.querySelector('.aval'), btn = m.querySelector('[data-act="ver-restore-go"]');
+      const p = this._verPending, m = this._$.modal, val = m.querySelector('.aval'), goBtn = m.querySelector('[data-act="ver-restore-go"]');
       if (!p) return;
       const choices = new Map([...m.querySelectorAll('select.vextra[data-k]')].map((s) => [s.dataset.k, s.value]));
       const backup = !!(m.querySelector('input[name="vbackup"]') || {}).checked;
       // deleting can only be undone from a version of what's there now: one saved first, or one it already is
       if (!backup && !p.savedAs && [...choices.values()].includes('delete')) { val.textContent = T('ver_delete_needs_backup'); return; }
       const { label, v, plan } = p, snap = v.snapshot, map = Object.fromEntries(Object.entries(p.devmap).filter(([, x]) => x)), errs = [], name = (k) => (snap.items[k] && snap.items[k].name) || this._boxName(k);
-      btn.disabled = true;
+      goBtn.disabled = true;
       val.textContent = T('ver_restoring');
       // what's there now is saved first if asked for; otherwise undo goes back to the version it already matches, if any
       let back = p.savedAs;
@@ -505,7 +505,7 @@ export const versionsPart = {
         try {
           const now = await this._verSnapshot(label);
           back = await this._ws({ type: 'functions_board/version_save', label, name: T('ver_before_name', { name: v.name }), desc: '', snapshot: now, print: verPrint(now), auto: true, client: this._client() });
-        } catch (e) { val.textContent = T('ver_not_saved', { e: (e && (e.message || e.code)) || e }); btn.disabled = false; return; }
+        } catch (e) { val.textContent = T('ver_not_saved', { e: (e && (e.message || e.code)) || e }); goBtn.disabled = false; return; }
       }
       const newIds = new Map(), hLists = new Map();
       for (const k of plan.write.concat(plan.recreate)) {

@@ -445,3 +445,20 @@ check('A4 MQTT: the board listens; a message is published only by the person\'s 
   const under = Object.keys(count).filter((k) => count[k] < base[k]);
   if (under.length) console.log(`  design scale: fewer values by hand now; lower tests/design-baseline.json to ${JSON.stringify(count)}`);
 }
+
+// 0.21.0 a name the components module gives (lib/kit.js) is never also a local name in a file that imports it: the edit
+// check dialog's own `field` helper hid the shared one, and the dialog didn't open
+{
+  const KIT = ['btn', 'dialog', 'dialogFoot', 'field', 'row', 'section', 'seg', 'tabs', 'tag'];
+  const hidden = [];
+  boardFiles.forEach((f) => {
+    const imp = ((f.text.match(/^import \{([^}]*)\} from '[^']*lib\/index\.js';/m) || [])[1] || '').split(',').map((x) => x.trim());
+    KIT.filter((k) => imp.includes(k)).forEach((k) => {
+      const decl = new RegExp(`(?:\\b(?:const|let|var)\\s+|,\\s*)${k}\\s*=(?!=)|\\(\\s*${k}\\s*[,)]\\s*=>|\\(\\s*[\\w\\s,]*,\\s*${k}\\s*\\)\\s*=>`);
+      const code = f.text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/[^\n]*/g, '$1');
+      const m = code.match(decl);
+      if (m) hidden.push(`${f.rel}: ${k} (${m[0].trim()})`);
+    });
+  });
+  check('no local name hides one of the components the file imports from lib/kit.js', hidden.length === 0, hidden);
+}

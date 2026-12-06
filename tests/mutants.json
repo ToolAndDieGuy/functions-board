@@ -3601,5 +3601,13 @@
   "replace": "t.parentElement.matches('.fbsegx')",
   "suite": "board-gallery",
   "expect": "arrow keys move along"
+ },
+ {
+  "name": "rules: a local helper named like a component (0.21.0)",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "      const stepField = (i, s) => (s.op === 'set'",
+  "replace": "      const field = (i, s) => (s.op === 'set'",
+  "suite": "static",
+  "expect": "no local name hides one of the components"
  }
 ]
