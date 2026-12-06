@@ -36,7 +36,7 @@ test('sandbox', async ({ browser }) => {
   // don't show it again: ticked, the next opening goes straight in; the i shows it any time, and unticking brings it back
   await fbq(page, '.drawer [data-act="sbx-about"]').click();
   await fbq(page, '.modal .sbxdlg').waitFor({ timeout: 5000 });
-  check('the i in the drawer shows the dialog again, with Close (the sandbox is already open)', (await fbq(page, '.modal [data-act="modal-cancel"]').count()) === 0 && /Close/.test(await fbq(page, '.modal [data-act="sbx-start"]').textContent()));
+  check('the i in the drawer shows the dialog again, with Close and no Cancel (the sandbox is already open)', (await fbq(page, '.modal .dft [data-act="modal-cancel"]').count()) === 0 && /Close/.test(await fbq(page, '.modal [data-act="sbx-start"]').textContent()));
   await fbq(page, '.modal input[name="sbxskip"]').check();
   await fbq(page, '.modal [data-act="sbx-start"]').click();
   check('... closing it leaves the sandbox open', await el(page, (b) => b._sbxOn()));
