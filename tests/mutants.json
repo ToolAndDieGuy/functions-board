@@ -3609,5 +3609,14 @@
   "replace": "      const field = (i, s) => (s.op === 'set'",
   "suite": "static",
   "expect": "no local name hides one of the components"
+ },
+ {
+  "name": "dialogs: the name-clash note with nowhere to go (0.21.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      if (!box.isConnected && body) body.appendChild(box);\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.21.0 a new function",
+  "expect": "the used name is said in the dialog"
  }
 ]
