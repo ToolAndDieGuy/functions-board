@@ -259,12 +259,12 @@ button{font:inherit;color:inherit}
 .fbdlg .dft{display:flex;align-items:center;gap:var(--fb-s2);padding:var(--fb-s3) var(--fb-s5) var(--fb-s4);border-top:1px solid var(--divider-color)}
 .fbdlg .dftl{display:flex;gap:var(--fb-s1);margin-right:auto}
 .fbdlg .dftr{display:flex;align-items:center;gap:var(--fb-s2);margin-left:auto}
-.fbdlg .dwhy{font-size:var(--fb-t-sm);color:var(--secondary-text-color);text-align:right}
+.fbdlg .dreason{font-size:var(--fb-t-sm);color:var(--secondary-text-color);text-align:right}
 .board.compact .fbdlg .dft{flex-wrap:wrap}
-.board.compact .fbdlg .dwhy{order:-1;flex-basis:100%;text-align:left}
+.board.compact .fbdlg .dreason{order:-1;flex-basis:100%;text-align:left}
 .board.compact .fbdlg .dftl .fbb:has(ha-icon) span{display:none}
 .board.compact .fbdlg .dftr{flex-wrap:nowrap}
-.fbseg{display:inline-flex;flex-wrap:wrap;gap:2px;padding:2px;border:1px solid var(--divider-color);border-radius:var(--fb-r-pill);background:var(--primary-background-color)}
+.fbseg{align-self:flex-start;display:inline-flex;flex-wrap:wrap;gap:2px;padding:2px;border:1px solid var(--divider-color);border-radius:var(--fb-r-pill);background:var(--primary-background-color)}
 .fbseg button{min-height:var(--fb-h-dense);padding:0 var(--fb-s3);border:0;border-radius:var(--fb-r-pill);background:none;color:var(--primary-text-color);font:inherit;font-size:var(--fb-t-md);cursor:pointer}
 .fbseg button:hover{background:color-mix(in srgb,var(--primary-text-color) 8%,transparent)}
 .fbseg button.on{background:color-mix(in srgb,var(--primary-color) 24%,transparent);font-weight:var(--fb-w-strong)}
@@ -281,6 +281,12 @@ button{font:inherit;color:inherit}
 .fbfld .fbh{line-height:var(--fb-lh)}
 .fbrow{display:flex;align-items:center;gap:var(--fb-s3);padding:var(--fb-s2) var(--fb-s3);border:1px solid var(--divider-color);border-radius:var(--fb-r2)}
 .fbrow+.fbrow{margin-top:var(--fb-s1)}
+.fbrow.fbpick{width:100%;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.fbrow.fbpick:hover,label.fbrow:hover{background:color-mix(in srgb,var(--primary-text-color) 5%,transparent)}
+.fbrow.fbpick.on{border-color:var(--primary-color);background:color-mix(in srgb,var(--primary-color) 12%,transparent)}
+.fbrow.fbpick:focus-visible{outline:2px solid var(--primary-color);outline-offset:1px}
+label.fbrow{cursor:pointer}
+.dlg label.fbrow{flex-direction:row;align-items:center;gap:var(--fb-s3);font-size:inherit;color:var(--primary-text-color)}
 .fbrl,.fbrx,.fbra{flex:none;display:flex;align-items:center;gap:var(--fb-s1)}
 .fbrm{flex:1;min-width:0;display:flex;flex-direction:column}
 .fbrt{font-size:var(--fb-t-md);font-weight:var(--fb-w-strong);overflow-wrap:anywhere}
@@ -933,53 +939,30 @@ button:focus-visible,.chip:focus-visible,.mi:focus-visible{outline:2px solid var
 .vdiff-lines li.vd-removed .vd-m{color:var(--fb-red-ink)}
 .vdiff-lines li.vd-changed .vd-m{color:var(--fb-blue-ink)}
 /* 0.20.0: Replace Entity / Device dialog */
-.dlg.repdlg{width:min(760px,96vw);max-height:90vh;display:flex;flex-direction:column;gap:10px}
-.repdlg .rephead{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap;padding-bottom:8px;border-bottom:1px solid var(--divider-color)}
-.repdlg .rephead ha-icon{--mdc-icon-size:24px;color:var(--primary-color);flex:none;margin-top:2px}
-.repdlg .repheadm{flex:1;min-width:200px}
-.repdlg .rephead h3{margin:0 0 2px}
-.repdlg .reptabs{display:flex;gap:6px;align-items:center}
-.repdlg .repbody{display:flex;flex-direction:column;gap:10px;overflow-y:auto;min-height:0;flex:1;padding-right:2px}
-.repdlg .reprow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.repdlg .repgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.repdlg .repcol{display:flex;flex-direction:column;gap:6px;min-width:0}
-.repdlg .repcolh{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
-.repdlg .reppool{display:inline-flex;gap:4px;align-items:center}
-.repdlg .reppool .chip.sm{padding:2px 8px;font-size:11.5px;border-radius:12px}
-.repdlg .replab{font-size:12.5px;font-weight:600;color:var(--secondary-text-color)}
-.repdlg .repesel{min-width:0;display:block}
-.repdlg .repesel input,.repdlg .repcol>input{width:100%;box-sizing:border-box}
-.repdlg label.chk{display:inline-flex;flex-direction:row;align-items:center;gap:8px;font-size:12.5px;color:var(--primary-text-color);cursor:pointer}
-.repdlg label.chk input{margin:0;flex:none;width:auto}
-.repdlg .repchk{margin-top:2px}
-.repdlg .repmap{display:flex;flex-direction:column;gap:6px;padding:8px 10px;border:1px solid var(--divider-color);border-radius:10px;background:var(--secondary-background-color)}
-.repdlg .repmaprow{display:grid;grid-template-columns:minmax(0,1fr) 20px minmax(0,1.2fr);gap:8px;align-items:center}
-.repdlg .repmaprow ha-icon{--mdc-icon-size:16px;color:var(--secondary-text-color)}
-.repdlg .repmapold{display:flex;flex-direction:column;min-width:0;font-size:12.5px}
-.repdlg .repmapold b,.repdlg .repmapold small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.repdlg .repmapold small{font-size:11px;color:var(--secondary-text-color)}
-.repdlg .repmaprow select{width:100%;min-width:0}
-.repdlg .repopts{display:flex;gap:14px;flex-wrap:wrap;padding:4px 0}
-.repdlg .repprev{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border:1px solid var(--divider-color);border-radius:10px;background:var(--secondary-background-color)}
-.repdlg .repsum{font-size:13px;font-weight:600}
-.repdlg .repsec{display:flex;flex-direction:column;gap:5px}
-.repdlg label.repitem,.repdlg .repman{display:flex;flex-direction:row;align-items:flex-start;gap:8px;padding:7px 9px;border-radius:8px;border:1px solid var(--divider-color);background:var(--card-background-color);font-size:12.5px;color:var(--primary-text-color)}
-.repdlg label.repitem{cursor:pointer}
-/* 0.20.1: what's broken, first; likely replacements; Apply that can't be pressed looks it */
-.repdlg .repbroken{display:flex;flex-direction:column;gap:4px}
-.repdlg .repbrow{display:flex;align-items:center;gap:8px;padding:6px 9px;border-radius:8px;border:1px solid var(--divider-color);background:var(--card-background-color);color:var(--primary-text-color);font:inherit;font-size:12.5px;text-align:left;cursor:pointer;width:100%}
-.repdlg .repbrow:hover{background:var(--secondary-background-color)}
-.repdlg .repbrow.on{border-color:var(--primary-color);background:color-mix(in srgb,var(--primary-color) 12%,transparent)}
-.repdlg .repbrow .repitemm{flex:1;min-width:0}
-.repdlg .repuse{font-size:12px;color:var(--secondary-text-color);white-space:nowrap}
-.repdlg .tag.terr{color:var(--fb-red-ink);border-color:color-mix(in srgb,var(--fb-red-ink) 45%,transparent)}
-.repdlg .tag.twarn{color:var(--fb-amber-ink);border-color:color-mix(in srgb,var(--fb-amber-ink) 45%,transparent)}
-.repdlg .repsugg{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px}
-.repdlg .repfoot button[disabled]{opacity:.45;cursor:default}
-.repdlg label.repitem input{margin:3px 0 0;flex:none;width:auto}
-.repdlg .repitemm{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
-.repdlg .repitemm b{font-weight:500}
-.repdlg .repitemm small{font-size:11px;color:var(--secondary-text-color);word-break:break-word}
-.repdlg .repfoot{flex-wrap:wrap}
-.repdlg .tsgrow{flex:1}
-@media (max-width:860px){.dlg.repdlg{width:100vw;max-height:100vh;border-radius:0;box-sizing:border-box}.repdlg .repgrid{grid-template-columns:1fr}.repdlg .repmaprow{grid-template-columns:1fr;gap:4px}.repdlg .repmaprow ha-icon{display:none}}`;
+/* Replace (0.21.0: on the shared dialog and components) */
+.dlg.repdlg{width:min(720px,96vw);max-height:92%}
+.repdlg .dbd{gap:var(--fb-s4)}
+.repdlg .repbody{display:flex;flex-direction:column;gap:var(--fb-s5)}
+.repdlg .replab{font-size:var(--fb-t-sm);font-weight:var(--fb-w-strong);color:var(--secondary-text-color)}
+.repdlg .repbroken{display:flex;flex-direction:column;gap:var(--fb-s1)}
+.repdlg .repbroken .fbrow+.fbrow{margin-top:0}
+.repdlg .repuse{font-size:var(--fb-t-sm);color:var(--secondary-text-color);white-space:nowrap}
+.repdlg .reppick{display:flex;flex-direction:column;gap:var(--fb-s2)}
+.repdlg .reppickx{display:flex;flex-wrap:wrap;align-items:center;gap:var(--fb-s2)}
+.repdlg .repesel{display:block;min-width:0}
+.repdlg .repesel input{width:100%}
+.repdlg .repsugg{display:flex;flex-wrap:wrap;align-items:center;gap:var(--fb-s2)}
+.repdlg .repsugg .fbb{min-height:var(--fb-h-dense);padding:0 var(--fb-s3)}
+.repdlg .repmaprow .fbrx{flex:0 1 55%;min-width:0}
+.repdlg .repmaprow select{flex:1;min-width:0;min-height:var(--fb-h-dense);border:1px solid var(--divider-color);border-radius:var(--fb-r1);background:var(--primary-background-color);color:var(--primary-text-color);font:inherit;font-size:var(--fb-t-md)}
+.repdlg .repmaprow ha-icon{--mdc-icon-size:16px;color:var(--secondary-text-color);flex:none}
+.repdlg .repprev{display:flex;flex-direction:column;gap:var(--fb-s3)}
+.repdlg .reppair{display:flex;flex-wrap:wrap;align-items:center;gap:var(--fb-s2);margin:0}
+.repdlg .reppair ha-icon{--mdc-icon-size:16px;color:var(--secondary-text-color)}
+.repdlg .repsum{margin:0;font-weight:var(--fb-w-strong)}
+.repdlg .repsec{display:flex;flex-direction:column;gap:var(--fb-s1)}
+.repdlg .repsec .fbrow+.fbrow{margin-top:0}
+.repdlg label.chk{display:inline-flex;flex-direction:row;align-items:center;gap:var(--fb-s2);font-size:var(--fb-t-md);color:var(--primary-text-color);cursor:pointer}
+.repdlg label.chk input{margin:0;flex:none}
+.board.compact .repdlg .repmaprow{flex-wrap:wrap}
+.board.compact .repdlg .repmaprow .fbrx{flex-basis:100%}`;

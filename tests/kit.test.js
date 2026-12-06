@@ -23,7 +23,7 @@ const throws = (fn) => { try { fn(); return false; } catch (e) { return true; } 
 {
   const f = dialogFoot({ primary: { act: 'go', text: 'Go', disabled: true }, reason: 'Pick both first' });
   check('dialogFoot: Cancel then one primary, on the right; Cancel is a text button beside a primary', /<div class="dftr">.*fbb-text" data-act="modal-cancel"><span>Cancel<\/span>.*fbb-primary/.test(f), f);
-  check('dialogFoot: a primary that\'s off says why, spoken with it', /<span class="dwhy" id="fbdlgwhy">Pick both first<\/span>/.test(f) && /aria-describedby="fbdlgwhy" disabled/.test(f), f);
+  check('dialogFoot: a primary that\'s off says why, spoken with it', /<span class="dreason" id="fbdlgwhy">Pick both first<\/span>/.test(f) && /aria-describedby="fbdlgwhy" disabled/.test(f), f);
   check('dialogFoot: Close when nothing is pending, none at all when asked', /<span>Close<\/span>/.test(dialogFoot({ cancel: 'close' })) && !/modal-cancel/.test(dialogFoot({ cancel: false })));
   check('dialogFoot: two actions on the left at most', throws(() => dialogFoot({ left: ['a', 'b', 'c'] })) && /<div class="dftl">ab<\/div>/.test(dialogFoot({ left: ['a', 'b'] })));
 }

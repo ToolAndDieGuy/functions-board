@@ -3601,5 +3601,23 @@
   "replace": "t.parentElement.matches('.fbsegx')",
   "suite": "board-gallery",
   "expect": "arrow keys move along"
+ },
+ {
+  "name": "replace: Replace stays on with nothing picked (0.21.0)",
+  "file": "custom_components/functions_board/frontend/ui/replace.js",
+  "find": "        go.disabled = !!reason;",
+  "replace": "        go.disabled = false;",
+  "suite": "board-regress",
+  "only": "0.21.0 Replace",
+  "expect": "Replace is off and says why"
+ },
+ {
+  "name": "replace: the count left off the primary (0.21.0)",
+  "file": "custom_components/functions_board/frontend/ui/replace.js",
+  "find": "go.querySelector('span').textContent = count ? P('rep_apply_n', count) : T('rep_apply');",
+  "replace": "go.querySelector('span').textContent = T('rep_apply');",
+  "suite": "board-regress",
+  "only": "0.21.0 Replace",
+  "expect": "the one primary says how many places"
  }
 ]
