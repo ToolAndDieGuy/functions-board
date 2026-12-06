@@ -160,8 +160,8 @@ export const replacePart = {
       }
       const a = r.fromDev.trim(), b = r.toDev.trim();
       const deviceMap = a && b && a !== b ? { [a]: b } : {};
-      (r.devRows || []).forEach((row) => {
-        const oa = String(row.oldId || '').trim(), nb = String(row.newId || '').trim();
+      (r.devRows || []).forEach((dr) => {
+        const oa = String(dr.oldId || '').trim(), nb = String(dr.newId || '').trim();
         if (EXACT_RE.test(oa) && EXACT_RE.test(nb) && oa !== nb) {
           entityMap[oa] = nb;
           addRegPair(oa, nb);
