@@ -40,3 +40,8 @@ const throws = (fn) => { try { fn(); return false; } catch (e) { return true; } 
   check('row: two actions at most (the rest in a menu)', throws(() => row({ title: 't', actions: ['a', 'b', 'c'] })));
   check('section: a sentence-case title over what\'s in it', section({ title: 'Steps', body: 'b' }) === '<section class="fbsec"><h4>Steps</h4>b</section>');
 }
+{
+  const r = row({ title: 't', actions: ['a', 'b'], more: 'm' });
+  check('row: two actions in sight, then its ⋯ (the rest in a menu)', /<span class="fbra">abm<\/span>/.test(r), r);
+  check('row: a row to pick has no ⋯ either', throws(() => row({ title: 't', act: 'x', more: 'm' })));
+}

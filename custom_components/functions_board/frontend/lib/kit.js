@@ -66,16 +66,17 @@ export function field({ label, control, hint, cls = '' }) {
 
 // A row in a list: something leading (a checkbox or an icon), a title and a line under it, trailing meta (a count, a
 // tag) and at most two actions. `key` keeps the row matched by what it is when the list is drawn again (morph).
+// `more` is its ⋯ button, for the rest of its actions in a menu.
 // A row to pick (`act`): the whole row is a button, `pressed` when it's the one picked (no actions inside it then).
 // A row with a checkbox leading (`label: true`) is its label, so a click anywhere on it ticks it.
-export function row({ key, lead = '', title, sub, meta = '', actions = [], cls = '', act, data, pressed, label = false }) {
+export function row({ key, lead = '', title, sub, meta = '', actions = [], more = '', cls = '', act, data, pressed, label = false }) {
   if (actions.length > 2) throw new Error('row: two actions at most (the rest go in a menu)');
-  if (act && actions.length) throw new Error('row: a row to pick has no actions inside it');
+  if (act && (actions.length || more)) throw new Error('row: a row to pick has no actions inside it');
   const tag = act ? 'button' : label ? 'label' : 'div';
   return `<${tag}${act ? ' type="button"' : ''} class="fbrow${act ? ' fbpick' : ''}${pressed ? ' on' : ''}${cls ? ' ' + cls : ''}"${key != null ? ` data-key="${esc(key)}"` : ''}`
     + (act ? ` data-act="${esc(act)}" aria-pressed="${!!pressed}"` : '') + dataAttrs(data) + '>'
     + `${lead ? `<span class="fbrl">${lead}</span>` : ''}<span class="fbrm"><span class="fbrt">${title}</span>${sub ? `<span class="fbrs">${sub}</span>` : ''}</span>`
-    + `${meta ? `<span class="fbrx">${meta}</span>` : ''}${actions.length ? `<span class="fbra">${actions.join('')}</span>` : ''}</${tag}>`;
+    + `${meta ? `<span class="fbrx">${meta}</span>` : ''}${actions.length || more ? `<span class="fbra">${actions.join('')}${more}</span>` : ''}</${tag}>`;
 }
 
 // A tag: a few words on a status tint, sentence case. tone: neutral, red, amber, blue, green.

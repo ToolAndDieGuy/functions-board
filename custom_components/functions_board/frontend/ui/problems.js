@@ -1,4 +1,4 @@
-import { EXACT_RE, P, QUIET_DAYS, T, TGT_RE, analyze, bothWays, cleanCheck, condText, dialog, dialogFoot, esc, field, findProblems, findQuietAutomations, fmtDurLong, markProblems, probKey, runCheck, sbxDoStep, sbxZwLabel, section, shorten, splitDismissed, uid, unhtml } from '../lib/index.js';
+import { EXACT_RE, P, QUIET_DAYS, T, TGT_RE, analyze, bothWays, btn, cleanCheck, condText, dialog, dialogFoot, esc, field, findProblems, findQuietAutomations, fmtDurLong, markProblems, probKey, row, runCheck, sbxDoStep, sbxZwLabel, section, seg, shorten, splitDismissed, uid, unhtml } from '../lib/index.js';
 
 export const problemsPart = {
     /* ======================================================================================================
@@ -91,8 +91,8 @@ export const problemsPart = {
         }
         return `<span class="ckst muted" title="${T('chk_not_run')}">·</span>`;
       };
-      const row = (c) => `<div class="ckrow" data-id="${esc(c.id)}">${mark(c)}<span class="ckname" title="${esc(c.steps.map((x) => unhtml(this._chkStepText(x))).join(' → '))}">${esc(c.name)}</span><button class="ib" data-act="chk-run" data-id="${esc(c.id)}" title="${T('chk_run_t')}"><ha-icon icon="mdi:play-circle-outline"></ha-icon></button><button class="ib" data-act="chk-replay" data-id="${esc(c.id)}" title="${T('chk_replay_t')}"><ha-icon icon="mdi:movie-open-play-outline"></ha-icon></button><button class="ib" data-act="chk-edit" data-id="${esc(c.id)}" title="${T('chk_edit_t')}"><ha-icon icon="mdi:pencil-outline"></ha-icon></button><button class="ib" data-act="chk-export" data-id="${esc(c.id)}" title="${T('chk_export_t')}"><ha-icon icon="mdi:export-variant"></ha-icon></button><button class="ib" data-act="chk-del" data-id="${esc(c.id)}" title="${T('chk_del_t')}"><ha-icon icon="mdi:delete-outline"></ha-icon></button></div>`;
-      this._put(box, this._ver ? '' : `<div class="ckhead"><span>${P('chk_n', list.length)}</span>${list.length ? `<button class="ib" data-act="chk-run" title="${T('chk_run_all_t')}"><ha-icon icon="mdi:play-box-multiple-outline"></ha-icon></button>` : ''}<button class="chip" data-act="chk-save"${can ? '' : ' disabled'} title="${can ? T('chk_save_t') : T('chk_save_none')}"><ha-icon icon="mdi:content-save-check-outline"></ha-icon>${T('chk_save')}</button><button class="ib" data-act="chk-import" title="${T('chk_import_t')}"><ha-icon icon="mdi:import"></ha-icon></button></div>${list.map(row).join('')}`);
+      const ckRow = (c) => `<div class="ckrow" data-id="${esc(c.id)}">${mark(c)}<span class="ckname" title="${esc(c.steps.map((x) => unhtml(this._chkStepText(x))).join(' → '))}">${esc(c.name)}</span><button class="ib" data-act="chk-run" data-id="${esc(c.id)}" title="${T('chk_run_t')}"><ha-icon icon="mdi:play-circle-outline"></ha-icon></button><button class="ib" data-act="chk-replay" data-id="${esc(c.id)}" title="${T('chk_replay_t')}"><ha-icon icon="mdi:movie-open-play-outline"></ha-icon></button><button class="ib" data-act="chk-edit" data-id="${esc(c.id)}" title="${T('chk_edit_t')}"><ha-icon icon="mdi:pencil-outline"></ha-icon></button><button class="ib" data-act="chk-export" data-id="${esc(c.id)}" title="${T('chk_export_t')}"><ha-icon icon="mdi:export-variant"></ha-icon></button><button class="ib" data-act="chk-del" data-id="${esc(c.id)}" title="${T('chk_del_t')}"><ha-icon icon="mdi:delete-outline"></ha-icon></button></div>`;
+      this._put(box, this._ver ? '' : `<div class="ckhead"><span>${P('chk_n', list.length)}</span>${list.length ? `<button class="ib" data-act="chk-run" title="${T('chk_run_all_t')}"><ha-icon icon="mdi:play-box-multiple-outline"></ha-icon></button>` : ''}<button class="chip" data-act="chk-save"${can ? '' : ' disabled'} title="${can ? T('chk_save_t') : T('chk_save_none')}"><ha-icon icon="mdi:content-save-check-outline"></ha-icon>${T('chk_save')}</button><button class="ib" data-act="chk-import" title="${T('chk_import_t')}"><ha-icon icon="mdi:import"></ha-icon></button></div>${list.map(ckRow).join('')}`);
     },
     _checkSaveDlg() {
       const g = this._sbx;
@@ -531,6 +531,11 @@ export const problemsPart = {
       const ps = ((this._model && this._model.problems) || []).filter((p) => p.ref === key || p.by.includes(key));
       return ps.map((p) => unhtml(this._probText(p))).join('\n');
     },
+    // a problem's ⋯: the rest of its actions, as its row made them
+    _probMoreMenu(el) {
+      const items = (this._probMore && this._probMore.get(el.dataset.k)) || [];
+      if (items.length) this._menu(el, items.map((x) => ({ act: x.act, icon: x.icon, text: unhtml(x.text), data: x.data })));
+    },
     // the problems drawer; dismissed: the ones dismissed instead
     _openProblems(dismissed) {
       const label = this._data.ui.current;
@@ -542,20 +547,32 @@ export const problemsPart = {
       d.hidden = false;
       const nm = (k) => esc(this._model.nodes.has(k) ? this._model.nodes.get(k).name : this._nameOf(k));
       const canReplace = (p) => ['e_missing', 'e_notloaded', 'e_disabled', 'e_unavail', 'm_broken', 'd_missing', 'd_disabled'].includes(p.kind);
-      const row = (p) => {
+      // each problem a row (lib/kit.js): what's wrong and where; two actions in sight (its fix, or Show, and Dismiss or
+      // Restore), the rest in its ⋯ menu (0.21.0: up to five chips on two lines before)
+      this._probMore = new Map();
+      const mk = (base, icon, text, data, extra = {}) => Object.assign(base, { icon, text, data }, extra);
+      const b2 = (x) => btn({ kind: 'text', act: x.act, icon: x.icon, text: x.text, data: x.data, title: x.title, label: x.label });
+      const moreBtn = (k, what, all) => (all.length ? btn({ kind: 'icon', act: 'prob-more', icon: 'mdi:dots-vertical', data: { k }, label: T('prob_more_a', { what }) }) : '');
+      const probRow = (p) => {
         const showKey = this._model.nodes.has(p.ref) ? p.ref : (p.kind === 's_missing' && this._model.nodes.has('svc:' + p.ref) ? 'svc:' + p.ref : null);
-        return `<div class="prow p-${p.sev}"><ha-icon icon="${p.sev === 'error' ? 'mdi:alert-circle' : 'mdi:alert'}"></ha-icon><div class="pbody"><div class="ptxt">${this._probText(p)}</div>`
-        + (p.by.length ? `<div class="pby">${T('prob_in')} ${p.by.map((b) => `<button class="lnk" data-act="prob-go" data-key="${esc(b)}">${nm(b)}</button>`).join(', ')}</div>` : '')
-        + `<div class="pact">${showKey ? `<button data-act="prob-go" data-key="${esc(showKey)}"><ha-icon icon="mdi:crosshairs-gps"></ha-icon>${T('prob_show')}</button>` : ''}`
-        + (!this._ver && canReplace(p) ? `<button data-act="prob-replace" data-ref="${esc(p.ref)}" title="${esc(T('rep_prob_t'))}"><ha-icon icon="mdi:swap-horizontal-bold"></ha-icon>${T('rep_btn')}</button>` : '')
-        + p.by.filter((b) => /^(automation|script)\./.test(b)).map((b) => `<button data-act="prob-open" data-key="${esc(b)}"><ha-icon icon="mdi:pencil-outline"></ha-icon>${T('prob_edit', { name: nm(b) })}</button>`).join('')
-        + (/^c_/.test(p.kind) ? `<button data-act="chk-replay" data-id="${esc(p.ref.slice(6))}"><ha-icon icon="mdi:flask-outline"></ha-icon>${T('chk_replay')}</button>` : '')
-        + (!p.by.length && /^(automation|script)\./.test(p.ref) ? `<button data-act="prob-open" data-key="${esc(p.ref)}"><ha-icon icon="mdi:pencil-outline"></ha-icon>${T('prob_edit', { name: nm(p.ref) })}</button>` : '')
-        + (this._ver ? '' : dismissed
-          ? `<button data-act="pdis-back" data-k="${esc(probKey(p))}" aria-label="${esc(T('prob_undismiss_a', { what: unhtml(this._probText(p)) }))}"><ha-icon icon="mdi:eye-outline"></ha-icon>${T('prob_undismiss')}</button>`
-          : `<button data-act="pdis" data-k="${esc(probKey(p))}" title="${T('prob_dismiss_t')}" aria-label="${esc(T('prob_dismiss_a', { what: unhtml(this._probText(p)) }))}"><ha-icon icon="mdi:eye-off-outline"></ha-icon>${T('prob_dismiss')}</button>`)
-        + (this._ver ? '' : `<button data-act="pdis-ever" data-k="${esc(probKey(p))}" title="${T('prob_ignore_t')}" aria-label="${esc(T('prob_ignore_a', { what: unhtml(this._probText(p)) }))}"><ha-icon icon="mdi:cancel"></ha-icon>${T('prob_ignore')}</button>`)
-        + `</div></div></div>`;
+        const k = probKey(p), what = unhtml(this._probText(p)), all = [];
+        if (!this._ver && canReplace(p)) all.push(mk({ act: 'prob-replace' }, 'mdi:swap-horizontal-bold', T('rep_btn'), { ref: p.ref }, { title: T('rep_prob_t') }));
+        p.by.filter((b) => /^(automation|script)\./.test(b)).forEach((b) => all.push(mk({ act: 'prob-open' }, 'mdi:pencil-outline', T('prob_edit', { name: unhtml(nm(b)) }), { key: b })));
+        if (/^c_/.test(p.kind)) all.push(mk({ act: 'chk-replay' }, 'mdi:flask-outline', T('chk_replay'), { id: p.ref.slice(6) }));
+        if (!p.by.length && /^(automation|script)\./.test(p.ref)) all.push(mk({ act: 'prob-open' }, 'mdi:pencil-outline', T('prob_edit', { name: unhtml(nm(p.ref)) }), { key: p.ref }));
+        const show = showKey ? mk({ act: 'prob-go' }, 'mdi:crosshairs-gps', T('prob_show'), { key: showKey }) : null;
+        const first = all.length ? all.shift() : show;
+        if (show && first !== show) all.unshift(show);
+        const dis = this._ver ? null : dismissed ? mk({ act: 'pdis-back' }, 'mdi:eye-outline', T('prob_undismiss'), { k }, { label: T('prob_undismiss_a', { what }) })
+          : mk({ act: 'pdis' }, 'mdi:eye-off-outline', T('prob_dismiss'), { k }, { title: T('prob_dismiss_t'), label: T('prob_dismiss_a', { what }) });
+        if (!this._ver) all.push(mk({ act: 'pdis-ever' }, 'mdi:cancel', T('prob_ignore'), { k }, { title: T('prob_ignore_t') }));
+        this._probMore.set(k, all);
+        return row({
+          key: 'p-' + k, cls: `prow p-${p.sev}`, lead: `<ha-icon icon="${p.sev === 'error' ? 'mdi:alert-circle' : 'mdi:alert'}"></ha-icon>`,
+          title: `<span class="ptxt">${this._probText(p)}</span>`,
+          sub: p.by.length ? `<span class="pby">${T('prob_in')} ${p.by.map((b) => `<button class="lnk" data-act="prob-go" data-key="${esc(b)}">${nm(b)}</button>`).join(', ')}</span>` : '',
+          actions: [first, dis].filter(Boolean).map(b2), more: moreBtn(k, what, all),
+        });
       };
       const nev = this._ver ? 0 : (this._layout(label).dismissed || []).filter((x) => x.ever).length;
       const qDays = this._quietDays();
@@ -567,25 +584,23 @@ export const problemsPart = {
       const qList = !dismissed && !this._ver ? qState.shown : [];
       const qOpts = [[30, T('pq_d30')], [90, T('pq_d90')], [365, T('pq_d365')], [0, T('pq_never_opt')]];
       const qRow = (q, isDis) => {
-        const qk = 'q|' + q.id, when = q.never ? T('pq_never') : P('pq_days_ago', q.daysAgo);
-        return `<div class="pqrow"><ha-icon icon="mdi:sleep"></ha-icon><div class="pbody"><div class="ptxt"><b>${nm(q.id)}</b> · ${esc(when)}</div>`
-          + `<div class="pact"><button data-act="prob-go" data-key="${esc(q.id)}"><ha-icon icon="mdi:crosshairs-gps"></ha-icon>${T('prob_show')}</button>`
-          + (isDis ? '' : `<button data-act="pquiet-off" data-key="${esc(q.id)}"><ha-icon icon="mdi:pause-circle-outline"></ha-icon>${T('pq_off_btn')}</button>`)
-          + (isDis
-            ? `<button data-act="pdis-back" data-k="${esc(qk)}" aria-label="${esc(T('prob_undismiss_a', { what: this._nameOf(q.id) }))}"><ha-icon icon="mdi:eye-outline"></ha-icon>${T('prob_undismiss')}</button>`
-            : `<button data-act="pdis" data-k="${esc(qk)}" title="${T('prob_dismiss_t')}" aria-label="${esc(T('prob_dismiss_a', { what: this._nameOf(q.id) }))}"><ha-icon icon="mdi:eye-off-outline"></ha-icon>${T('prob_dismiss')}</button>`)
-          + `<button data-act="pdis-ever" data-k="${esc(qk)}" title="${T('prob_ignore_t')}" aria-label="${esc(T('prob_ignore_a', { what: this._nameOf(q.id) }))}"><ha-icon icon="mdi:cancel"></ha-icon>${T('prob_ignore')}</button>`
-          + `</div></div></div>`;
+        const qk = 'q|' + q.id, when = q.never ? T('pq_never') : P('pq_days_ago', q.daysAgo), what = this._nameOf(q.id);
+        const first = isDis ? mk({ act: 'prob-go' }, 'mdi:crosshairs-gps', T('prob_show'), { key: q.id }) : mk({ act: 'pquiet-off' }, 'mdi:pause-circle-outline', T('pq_off_btn'), { key: q.id });
+        const dis = isDis ? mk({ act: 'pdis-back' }, 'mdi:eye-outline', T('prob_undismiss'), { k: qk }, { label: T('prob_undismiss_a', { what }) })
+          : mk({ act: 'pdis' }, 'mdi:eye-off-outline', T('prob_dismiss'), { k: qk }, { title: T('prob_dismiss_t'), label: T('prob_dismiss_a', { what }) });
+        const all = (isDis ? [] : [mk({ act: 'prob-go' }, 'mdi:crosshairs-gps', T('prob_show'), { key: q.id })]).concat([mk({ act: 'pdis-ever' }, 'mdi:cancel', T('prob_ignore'), { k: qk }, { title: T('prob_ignore_t') })]);
+        this._probMore.set(qk, all);
+        return row({ key: 'q-' + q.id, cls: 'pqrow', lead: '<ha-icon icon="mdi:sleep"></ha-icon>', title: `<span class="ptxt"><b>${nm(q.id)}</b></span>`, sub: esc(when), actions: [first, dis].map(b2), more: moreBtn(qk, what, all) });
       };
       const hasAutos = [...this._model.nodes.values()].some((n) => n.kind === 'member' && n.domain === 'automation');
       const quietSec = !dismissed && !this._ver && hasAutos
-        ? `<div class="pquiet"><div class="pqhead"><b><ha-icon icon="mdi:sleep"></ha-icon>${T('pq_head')}</b><div class="pqtabs">${qOpts.map(([dVal, lbl]) => `<button class="chip${qDays === dVal ? ' on' : ''}" data-act="pquiet-days" data-days="${dVal}">${esc(lbl)}</button>`).join('')}</div></div><div class="vnote">${T('pq_note')}</div>${qList.length ? qList.map((q) => qRow(q, false)).join('') : `<div class="muted pad">${T('pq_none')}</div>`}</div>`
+        ? `<div class="pquiet"><div class="pqhead"><b><ha-icon icon="mdi:sleep"></ha-icon>${T('pq_head')}</b>${seg({ act: 'pquiet-days', value: String(qDays), label: T('pq_head'), options: qOpts.map(([dVal, lbl]) => [String(dVal), esc(lbl)]), cls: 'pqtabs' })}</div><div class="vnote">${T('pq_note')}</div>${qList.length ? qList.map((q) => qRow(q, false)).join('') : `<div class="muted pad">${T('pq_none')}</div>`}</div>`
         : dismissed && !this._ver && qState.hidden.length
           ? `<div class="pquiet"><div class="pqhead"><b><ha-icon icon="mdi:sleep"></ha-icon>${T('pq_head')}</b></div>${qState.hidden.map((q) => qRow(q, true)).join('')}</div>`
           : '';
       const emptyMsg = dismissed ? (qState.hidden.length ? '' : `<div class="muted pad">${T('prob_none_dismissed')}</div>`) : `<div class="muted pad">${T('prob_none')}</div>`;
       this._put(d, `<div class="dhead"><span class="dtitle">${dismissed ? T('prob_dismissed_title', { fnName: esc(this._fnName(label)) }) : T('prob_title', { fnName: esc(this._fnName(label)) })}</span><button data-act="close" title="${T('close')}"><ha-icon icon="mdi:close"></ha-icon></button></div>`
-        + `<div class="probs"><div class="vnote">${dismissed ? T('prob_dismissed_note') : T('prob_note')}</div>${ps.length ? ps.map(row).join('') : emptyMsg}${other ? `<div class="pother">${other}</div>` : ''}${quietSec}</div>`);
+        + `<div class="probs"><div class="vnote">${dismissed ? T('prob_dismissed_note') : T('prob_note')}</div>${ps.length ? ps.map(probRow).join('') : emptyMsg}${other ? `<div class="pother">${other}</div>` : ''}${quietSec}</div>`);
       this._fitLitbar && this._fitLitbar();
     },
 

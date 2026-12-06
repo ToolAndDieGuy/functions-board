@@ -3428,8 +3428,8 @@
  {
   "name": "problems: broken entity no longer offers Replace… button (0.20.0)",
   "file": "custom_components/functions_board/frontend/ui/problems.js",
-  "find": "        + (!this._ver && canReplace(p) ? `<button data-act=\"prob-replace\"",
-  "replace": "        + (false && !this._ver && canReplace(p) ? `<button data-act=\"prob-replace\"",
+  "find": "        if (!this._ver && canReplace(p)) all.push(mk({ act: 'prob-replace' }",
+  "replace": "        if (false && !this._ver && canReplace(p)) all.push(mk({ act: 'prob-replace' }",
   "suite": "board-regress",
   "only": "0.20.0 Replace device",
   "expect": "Problems drawer shows Replace… on missing entity"
@@ -3672,5 +3672,23 @@
   "suite": "board-regress",
   "only": "0.21.0 Import",
   "expect": "its one primary is off and says why"
+ },
+ {
+  "name": "problems: a row with no ⋯ for the rest (0.21.0)",
+  "file": "custom_components/functions_board/frontend/lib/kit.js",
+  "find": "${actions.join('')}${more}</span>",
+  "replace": "${actions.join('')}</span>",
+  "suite": "board-regress",
+  "only": "0.21.0 Problems",
+  "expect": "a named ⋯"
+ },
+ {
+  "name": "menus: an item picked leaves the menu open (0.21.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      if (inMenu && this._menuEl && this._menuEl.contains(el)) this._closeMenu();",
+  "replace": "      if (inMenu && this._menuEl && false) this._closeMenu();",
+  "suite": "board-regress",
+  "only": "0.21.0 Problems",
+  "expect": "closes the menu"
  }
 ]
