@@ -368,8 +368,8 @@
  {
   "name": "rules: a quick node suite left out of CI",
   "file": ".github/workflows/validate.yml",
-  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer'",
-  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer'",
+  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap'",
+  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap'",
   "suite": "static",
   "expect": "every quick node suite runs in CI"
  },
@@ -3822,5 +3822,62 @@
   "suite": "board-regress",
   "only": "0.22.0 Versions",
   "expect": "the list shows the error's own words"
+ },
+ {
+  "name": "snapshots: the write gateway's hook not wired (0.22.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": ", before: (what) => this._snaps.beforeWrite(what) });",
+  "replace": " });",
+  "suite": "board-regress",
+  "only": "0.22.0 Snapshots",
+  "expect": "the import's first write waited for a snapshot"
+ },
+ {
+  "name": "snapshots: every write takes its own (0.22.0)",
+  "file": "custom_components/functions_board/frontend/lib/homesnap.js",
+  "find": "    if (!this._first) {",
+  "replace": "    if (true) {",
+  "suite": "homesnap",
+  "expect": "one snapshot for the session's first writes"
+ },
+ {
+  "name": "snapshots: a write goes on without its snapshot (0.22.0)",
+  "file": "custom_components/functions_board/frontend/lib/homesnap.js",
+  "find": "        throw Object.assign(new Error('a snapshot could not be taken before changing anything: ' + errText(e)), { code: 'no_snapshot', cause: e });",
+  "replace": "        return null;",
+  "suite": "homesnap",
+  "expect": "a snapshot that can't be taken stops the write"
+ },
+ {
+  "name": "snapshots: configs read for entities not loaded (0.22.0)",
+  "file": "custom_components/functions_board/frontend/lib/homesnap.js",
+  "find": "      if (!this.loaded(e.entity_id)) continue;\n",
+  "replace": "",
+  "suite": "homesnap",
+  "expect": "nor one in the registry that Home Assistant hasn't loaded"
+ },
+ {
+  "name": "snapshots: the same automatic snapshot kept again (0.22.0)",
+  "file": "custom_components/functions_board/snapshots.py",
+  "find": "            if reason != \"named\" and snaps and snaps[-1].get(\"print\") == print_:",
+  "replace": "            if False:",
+  "suite": "backend",
+  "expect": "test_same_automatic_snapshot_not_kept_twice_and_items_kept_once"
+ },
+ {
+  "name": "snapshots: old automatic ones never go (0.22.0)",
+  "file": "custom_components/functions_board/snapshots.py",
+  "find": "        drop = {s[\"id\"] for s in autos[: max(0, len(autos) - MAX_SNAP_AUTO)]}",
+  "replace": "        drop = set()",
+  "suite": "backend",
+  "expect": "test_old_automatic_snapshots_go_and_their_items_with_them"
+ },
+ {
+  "name": "snapshots: the list answers anyone (0.22.0)",
+  "file": "custom_components/functions_board/websocket.py",
+  "find": "@websocket_api.require_admin\n@websocket_api.async_response\nasync def ws_snapshots(",
+  "replace": "@websocket_api.async_response\nasync def ws_snapshots(",
+  "suite": "backend",
+  "expect": "test_snapshots_need_an_admin"
  }
 ]

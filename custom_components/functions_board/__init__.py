@@ -35,6 +35,7 @@ from . import websocket
 from .checks import Checks
 from .missing import MissingRefs
 from .nodered import NodeRedKept
+from .snapshots import Snapshots
 from .versions import Versions
 from .const import (
     BOARD_FILE,
@@ -102,6 +103,7 @@ class BoardData:
     # Home Assistant's own template environments, normal and limited, for Template Studio (tplparse.environments)
     tpl_envs: dict[str, Any] = field(default_factory=dict)
     versions: Versions | None = None
+    snapshots: Snapshots | None = None
     checks: Checks | None = None
 
     def stored(self) -> dict[str, Any]:

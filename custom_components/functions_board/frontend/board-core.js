@@ -1,4 +1,4 @@
-import { BADGES, CAPTURE_KEY, Clock, DEFS, EXACT_RE, FULL_ONLY_TEST, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HOP, ICONS, LANG, Link, NH, NOTIFY_EVENTS, NW, P, PROTO, ROLE_RANK, SAME_ORIGIN, SBX_PRESS, STORE, STYLE, Store, T, TARGET_KEYS, TGT_RE, TPL_RE, TYPE, VER_HELPERS, VER_OK_ACTS, WARM_MS, Writer, XH, XW, actionMap, ago, analyze, anchor, arrowGeo, bothWays, btn, clash, cleanCheck, cleanLayout, clock, cssColor, dialog, dialogFoot, edgeGeom, errText, esc, fill, findFunctions, findProblems, focusSet, inside, isWrite, layered, lessMotion, loopEdges, markProblems, morph, orthoAll, orthoSides, portYs, regSig, roundPath, setCurved, setDomains, setLang, shorten, sides, toList, toLoose, uid } from './lib/index.js';
+import { BADGES, CAPTURE_KEY, Clock, DEFS, EXACT_RE, FULL_ONLY_TEST, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HOP, HomeSnapshots, ICONS, LANG, Link, NH, NOTIFY_EVENTS, NW, P, PROTO, ROLE_RANK, SAME_ORIGIN, SBX_PRESS, STORE, STYLE, Store, T, TARGET_KEYS, TGT_RE, TPL_RE, TYPE, VER_HELPERS, VER_OK_ACTS, WARM_MS, Writer, XH, XW, actionMap, ago, analyze, anchor, arrowGeo, bothWays, btn, clash, cleanCheck, cleanLayout, clock, cssColor, dialog, dialogFoot, edgeGeom, errText, esc, fill, findFunctions, findProblems, focusSet, inside, isWrite, layered, lessMotion, loopEdges, markProblems, morph, orthoAll, orthoSides, portYs, regSig, roundPath, setCurved, setDomains, setLang, shorten, sides, toList, toLoose, uid } from './lib/index.js';
 
 let REG = null, DESC = null;
 
@@ -38,7 +38,11 @@ export class FunctionsBoard extends HTMLElement {
       }, { clock: this._clock, report: (e) => console.warn(`Functions Board: ${e.kind} ${e.what} failed (${e.code}): ${e.message}`) });
       // every change to Home Assistant (0.22.0): through the write gateway, which checks the mode, runs what runs
       // before a write and marks what the board holds stale (_ws, _api and _svc refuse a write)
-      this._w = new Writer(this._ha, { clock: this._clock, can: (level) => level === 'organise' || this._full(), changed: (keys) => keys.forEach((k) => this._store && this._store.changed(k)) });
+      // snapshots of the whole home (0.22.0): one on opening the board, and one before the first write of a session
+      // (the gateway's hook: the write waits for it, and doesn't happen without it)
+      this._snapOK = false; this._snapOpened = false;
+      this._snaps = new HomeSnapshots(this._ha, { ok: () => this._snapOK, entities: () => this._ents, loaded: (id) => !!(this._hass && this._hass.states[id]) });
+      this._w = new Writer(this._ha, { clock: this._clock, can: (level) => level === 'organise' || this._full(), changed: (keys) => keys.forEach((k) => this._store && this._store.changed(k)), before: (what) => this._snaps.beforeWrite(what) });
       this._haConn = {
         subscribeMessage: (cb, m, o) => this._ha.sub(m, cb, o),
         subscribeEvents: (cb, type, o) => this._ha.sub({ type: 'subscribe_events', event_type: type }, cb, o),
@@ -178,6 +182,9 @@ export class FunctionsBoard extends HTMLElement {
       this._perLayout = !!r.revs;
       this._revs = Object.assign({}, r.revs || {});
       this._fbMode = r.mode === 'full' ? 'full' : 'organise';
+      // (0.22.0: an integration that keeps snapshots answers this)
+      const sn = await this._ws({ type: 'functions_board/snapshots' }, { optional: 'integrations before 0.22.0 keep no snapshots', fallback: null });
+      this._snapOK = !!(sn && Array.isArray(sn.snapshots));
       let shared = (r && r.data) || {};
       const chRes = await this._ws({ type: 'functions_board/checks' }, { optional: 'older integrations keep saved checks inside each layout', fallback: null });
       this._sepChecks = !!(chRes && chRes.checks && typeof chRes.checks === 'object');
@@ -579,6 +586,8 @@ export class FunctionsBoard extends HTMLElement {
         else { this._renderHeader(); this._setEmpty(); }
         this._resumeCapture();
         if (this._regWarm) this._clock.after('warm', 600, () => this._refreshWarm());
+        // a snapshot on opening the board, once the page is up (kept only if something changed since the newest)
+        if (this._snapOK && !this._snapOpened) { this._snapOpened = true; this._clock.after('snap-open', 5000, () => this._ha.soft(this._snaps.take('open'), 'a snapshot on opening the board', null)); }
       } catch (e) { this._fatal(e); }
       this._booting = false;
     }

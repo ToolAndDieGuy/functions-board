@@ -52,6 +52,19 @@ VERSION_DOMAINS: Final = frozenset(
     }
 )
 
+# snapshots of the whole home (snapshots.py, 0.22.0): automatic ones kept, named ones kept, one item, one message
+# from the board, one snapshot's items in all, and every distinct item kept in all
+MAX_SNAP_AUTO: Final = 10
+MAX_SNAP_NAMED: Final = 25
+MAX_SNAP_ITEM_BYTES: Final = 1_000_000
+MAX_SNAP_PART_BYTES: Final = 1_500_000
+MAX_SNAP_BYTES: Final = 40_000_000
+MAX_SNAPS_BYTES: Final = 80_000_000
+# the helpers made in Home Assistant's UI as collections (input_*, counter, timer, schedule): their list commands
+HELPER_COLLECTIONS: Final = frozenset(
+    {"input_boolean", "input_number", "input_text", "input_select", "input_datetime", "input_button", "counter", "timer", "schedule"}
+)
+
 # options
 CONF_MODE: Final = "mode"
 MODE_ORGANISE: Final = "organise"

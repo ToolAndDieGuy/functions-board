@@ -4160,3 +4160,35 @@ test('0.22.0 Versions: an error reading the list is shown in words', async ({ br
   check('0.22.0 Versions: the list shows the error\'s own words', shown === 'the versions could not be read', shown);
   await ctx.close();
 });
+
+// 0.22.0 snapshots of the whole home: one a few seconds after the board opens, one before the first write of a
+// session (the write waits for it), none for the writes after; a write whose snapshot can't be taken isn't sent
+test('0.22.0 Snapshots: on opening, before the first write, and no write without one', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  page.allowFail = [/^functions_board\/snapshot_take$/];
+  await openFn(page, /garage/i);
+  // the import was the session's first write: a snapshot was taken before it, with what the board reads
+  const first = (fake.snaps || [])[0];
+  check('0.22.0 the import\'s first write waited for a snapshot, named by it', !!first && first.meta.reason === 'write' && first.meta.cause === 'label.create', (fake.snaps || []).map((x) => x.meta));
+  check('0.22.0 ... with the automations\' and scripts\' configs (the test home\'s helpers are YAML: none made in the UI)', !!first && Object.keys(first.items).some((k) => k.startsWith('automation:automation.garage')) && Object.keys(first.items).some((k) => k.startsWith('script:')) && first.items['automation:automation.garage_left_open'].cfg.alias, first && Object.keys(first.items));
+  const opened = await until(async () => ((fake.snapAsked || []).includes('open')) || null, 12000);
+  check('0.22.0 a snapshot is asked for a few seconds after the board opens (not kept when nothing changed)', !!opened && !fake.snaps.some((x) => x.meta.reason === 'open'), { asked: fake.snapAsked, kept: fake.snaps.map((x) => x.meta.reason) });
+  fake.calls.length = 0;
+  await el(page, async (b) => {
+    b._fbMode = 'full';
+    await b._w.service('automation', 'turn_off', {}, { entity_id: 'automation.garage_left_open' });
+    await b._w.service('automation', 'turn_on', {}, { entity_id: 'automation.garage_left_open' });
+  });
+  const order = fake.calls.filter((c) => c.type === 'functions_board/snapshot_take' || c.kind === 'svc').map((c) => c.type ? 'snapshot:' + c.msg.reason : c.service);
+  check('0.22.0 the session\'s later writes don\'t take another snapshot', order.join() === 'turn_off,turn_on', order);
+  // a new session (the board put back on the page) whose snapshot can't be taken: its first write isn't sent
+  fake.snapFail = true;
+  fake.calls.length = 0;
+  const r = await el(page, async (b) => {
+    b._snaps._first = null;
+    try { await b._w.service('automation', 'turn_off', {}, { entity_id: 'automation.garage_left_open' }); return 'sent'; } catch (e) { return e.code + ': ' + e.message; }
+  });
+  check('0.22.0 a write whose snapshot can\'t be taken isn\'t sent, and says why', /^no_snapshot: a snapshot could not be taken before changing anything: Snapshots are full/.test(r) && !fake.calls.some((c) => c.kind === 'svc'), { r, calls: fake.calls.map((c) => c.type || c.service) });
+  fake.snapFail = false;
+  await ctx.close();
+});

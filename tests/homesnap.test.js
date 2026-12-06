@@ -1,0 +1,85 @@
+// Snapshots of the whole home (0.22.0, class HomeSnapshots in lib/homesnap.js): what the board reads and sends,
+// in parts, and the write gateway's hook before the first write. Run: node --test tests/homesnap.test.js
+const { HomeSnapshots, snapParts } = require('./lib/board-lib');
+const { check } = require('./lib/check');
+
+// a Home Assistant with two automations (one from YAML, without a stored config), a script, a UI scene, a helper list
+function pretend(o = {}) {
+  const calls = [];
+  const answer = (kind, a) => {
+    if (kind === 'ws') {
+      const m = a[0];
+      if (m.type === 'automation/config') return m.entity_id === 'automation.yaml_one' ? null : { config: { id: '1001', alias: 'Garage left open' } };
+      if (m.type === 'script/config') return { config: { alias: 'Morning', sequence: [] } };
+      if (m.type === 'input_boolean/list') return [{ id: 'guest_mode', name: 'Guest mode' }];
+      if (/\/list$/.test(m.type)) return null;
+      if (m.type === 'functions_board/snapshot_part') { if (o.failPart) throw Object.assign(new Error('the store is full'), { code: 'too_large' }); return { token: m.token || 'T1' }; }
+      if (m.type === 'functions_board/snapshot_take') return { snapshot: { id: 's1', reason: m.reason, cause: m.what || '' }, stored: true };
+    }
+    if (kind === 'api') return a[1].startsWith('config/scene/config/') ? { id: 'evening', name: 'Evening', entities: {} } : null;
+    return null;
+  };
+  const go = (kind, a) => { calls.push({ kind, a }); return Promise.resolve().then(() => answer(kind, a)); };
+  const link = { ask: (m, op) => go('ws', [m, op]), api: (...a) => go('api', a) };
+  const ents = [
+    { entity_id: 'automation.garage_left_open', platform: 'automation', unique_id: '1001' },
+    { entity_id: 'automation.yaml_one', platform: 'automation' },
+    { entity_id: 'script.morning', platform: 'script', unique_id: 'morning' },
+    { entity_id: 'scene.evening', platform: 'homeassistant', unique_id: 'evening' },
+    { entity_id: 'light.kitchen', platform: 'hue' },
+    { entity_id: 'script.left_over', platform: 'script', unique_id: 'left_over' },
+  ];
+  return { calls, snaps: new HomeSnapshots(link, { ok: () => o.ok !== false, entities: () => ents, loaded: (id) => id !== 'script.left_over' }) };
+}
+const refused = async (p) => { try { await p; return null; } catch (e) { return e; } };
+
+(async () => {
+  // ---- parts
+  const many = Object.fromEntries(Array.from({ length: 30 }, (_, i) => ['script:script.s' + i, { cfg: 'x'.repeat(100) }]));
+  const parts = snapParts(many, 1000);
+  check('snapParts: none past its size, every item once, in order', parts.length > 3 && parts.every((p) => JSON.stringify(p).length <= 1200) && parts.flatMap((p) => Object.keys(p)).join() === Object.keys(many).join(), parts.length);
+  check('snapParts: one item larger than a part still goes, alone', snapParts({ a: { x: 'y'.repeat(5000) }, b: { x: 1 } }, 1000).length === 2, null);
+
+  // ---- what the board reads
+  {
+    const { snaps, calls } = pretend();
+    const items = await snaps.gather();
+    check('gather: a UI automation, script and scene with their configs, and the UI helpers', Object.keys(items).join() === 'automation:automation.garage_left_open,helper:input_boolean:guest_mode,scene:scene.evening,script:script.morning', Object.keys(items));
+    check('... an automation with no stored config (set up in YAML) is left out; other entities aren\'t read', !('automation:automation.yaml_one' in items) && !calls.some((c) => JSON.stringify(c.a).includes('light.kitchen')), null);
+    check('... nor one in the registry that Home Assistant hasn\'t loaded (it has no config to read)', !calls.some((c) => JSON.stringify(c.a).includes('script.left_over')), null);
+    check('... each item says what it is and its id', items['automation:automation.garage_left_open'].id === '1001' && items['script:script.morning'].id === 'morning' && items['helper:input_boolean:guest_mode'].cfg.name === 'Guest mode' && !('id' in items['helper:input_boolean:guest_mode'].cfg), items);
+    check('... it only reads: nothing but questions and Home Assistant\'s GETs', calls.every((c) => (c.kind === 'ws' && /\/(config|list)$/.test(c.a[0].type)) || (c.kind === 'api' && c.a[0] === 'GET')), calls.map((c) => c.a[0].type || c.a[0]));
+  }
+
+  // ---- taking one
+  {
+    const { snaps, calls } = pretend();
+    const r = await snaps.take('named', { name: 'Before', desc: 'why', cause: 'x' });
+    const sent = calls.filter((c) => c.kind === 'ws' && /^functions_board\//.test(c.a[0].type)).map((c) => c.a[0]);
+    check('take: the parts, then the snapshot with its token, reason, name and description', sent.length === 2 && sent[0].type === 'functions_board/snapshot_part' && sent[1].type === 'functions_board/snapshot_take' && sent[1].token === 'T1' && sent[1].reason === 'named' && sent[1].name === 'Before' && sent[1].desc === 'why', sent);
+    check('... and it is the newest the board knows', snaps.last === r && r.snapshot.id === 's1', r);
+  }
+
+  // ---- before the first write
+  {
+    const { snaps, calls } = pretend();
+    const takes = () => calls.filter((c) => c.kind === 'ws' && c.a[0].type === 'functions_board/snapshot_take').length;
+    await Promise.all([snaps.beforeWrite({ kind: 'label.create' }), snaps.beforeWrite({ kind: 'entity.update' })]);
+    await snaps.beforeWrite({ kind: 'automation.save' });
+    check('beforeWrite: one snapshot for the session\'s first writes, however many come at once', takes() === 1, takes());
+    check('... named by the first write\'s kind', calls.find((c) => c.kind === 'ws' && c.a[0].type === 'functions_board/snapshot_take').a[0].what === 'label.create', null);
+  }
+  {
+    const { snaps, calls } = pretend({ failPart: true });
+    const e = await refused(snaps.beforeWrite({ kind: 'automation.save' }));
+    check('beforeWrite: a snapshot that can\'t be taken stops the write, in words', e && e.code === 'no_snapshot' && /could not be taken before changing anything: the store is full/.test(e.message), e && e.message);
+    const before = calls.length;
+    await refused(snaps.beforeWrite({ kind: 'automation.save' }));
+    check('... and is tried again on the next write', calls.length > before, null);
+  }
+  {
+    const { snaps, calls } = pretend({ ok: false });
+    const r = await snaps.beforeWrite({ kind: 'automation.save' });
+    check('beforeWrite: without an integration that keeps snapshots, nothing is asked', r === null && calls.length === 0, calls.length);
+  }
+})();

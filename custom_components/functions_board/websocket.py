@@ -26,6 +26,7 @@ from .const import (
 )
 from .diagnostics import async_build as async_build_diagnostics
 from .nodered import clean_groups
+from .snapshots import Snapshots
 from .sources import async_sources
 from . import tplparse
 from .versions import meta as version_meta
@@ -62,6 +63,10 @@ def async_register(hass: HomeAssistant) -> None:
         ws_version_overwrite,
         ws_version_active,
         ws_version_delete,
+        ws_snapshot_part,
+        ws_snapshot_take,
+        ws_snapshots,
+        ws_snapshot_get,
         ws_diagnostics,
         ws_template_parse,
         ws_template_env,
@@ -653,3 +658,91 @@ def ws_template_env(hass: HomeAssistant, connection: websocket_api.ActiveConnect
     """Every global, filter and test this Home Assistant's templates have, and which a limited template may use."""
     env, limited = tplparse.environments(hass, _board(hass).tpl_envs)
     connection.send_result(msg["id"], tplparse.environment(hass, env, limited))
+
+
+# ---------- snapshots of the whole home (0.22.0, snapshots.py) ----------
+SNAP_TEXT = vol.All(str, vol.Length(max=MAX_VERSION_TEXT))
+SNAP_ID = vol.All(str, vol.Length(min=1, max=40))
+SNAP_WHY = {
+    "unknown_token": "That snapshot's parts are gone; take it again",
+    "too_large": "A snapshot can't be that large",
+    "item_too_large": "One item can be at most 1 MB",
+    "too_many": "At most 25 named snapshots are kept",
+    "full": "Snapshots are full",
+    "bad_reason": "Unknown reason",
+}
+
+
+def _snaps(hass: HomeAssistant) -> Snapshots:
+    board = _board(hass)
+    if board.snapshots is None:
+        board.snapshots = Snapshots(hass)
+    return board.snapshots
+
+
+def _user_id(connection: websocket_api.ActiveConnection) -> str:
+    return connection.user.id if connection.user else ""
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "functions_board/snapshot_part",
+        vol.Optional("token"): vol.All(str, vol.Length(max=64)),
+        vol.Required("items"): dict,
+    }
+)
+@websocket_api.require_admin
+@callback
+def ws_snapshot_part(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """A part of a snapshot the board read through Home Assistant's own APIs, kept until it's taken."""
+    token, why = _snaps(hass).add_part(_user_id(connection), msg.get("token"), msg["items"])
+    if why:
+        connection.send_error(msg["id"], why, SNAP_WHY.get(why, why))
+        return
+    connection.send_result(msg["id"], {"token": token})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "functions_board/snapshot_take",
+        vol.Optional("token"): vol.All(str, vol.Length(max=64)),
+        vol.Required("reason"): vol.In(("open", "write", "named")),
+        vol.Optional("name", default=""): vol.All(str, vol.Length(max=100)),
+        vol.Optional("desc", default=""): SNAP_TEXT,
+        vol.Optional("what", default=""): vol.All(str, vol.Length(max=100)),
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_snapshot_take(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Take a snapshot: what the board sent and what Home Assistant holds; an automatic one the same as the newest
+    isn't kept again (stored: false)."""
+    board, snaps = _board(hass), _snaps(hass)
+    covered = snaps.pending_entities(_user_id(connection), msg.get("token"))
+    checks = board.checks.by_label if board.checks else {}
+    own = await snaps.own_items(board.data, checks, covered)
+    meta, stored, why = await snaps.take(_user_id(connection), _user_name(connection), msg.get("token"), msg["reason"], msg["name"], msg["desc"], msg["what"], own)
+    if why or meta is None:
+        connection.send_error(msg["id"], why or "failed", SNAP_WHY.get(why or "", "Not kept"))
+        return
+    connection.send_result(msg["id"], {"snapshot": meta, "stored": stored})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "functions_board/snapshots"})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_snapshots(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Every snapshot kept, oldest first, without its items."""
+    connection.send_result(msg["id"], {"snapshots": await _snaps(hass).metas()})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "functions_board/snapshot_get", vol.Required("snapshot_id"): SNAP_ID})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_snapshot_get(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """One snapshot and every item in it."""
+    got = await _snaps(hass).get(msg["snapshot_id"])
+    if got is None:
+        connection.send_error(msg["id"], "not_found", "No such snapshot")
+        return
+    connection.send_result(msg["id"], got)
