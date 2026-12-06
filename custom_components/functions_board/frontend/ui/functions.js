@@ -201,8 +201,9 @@ export const functionsPart = {
           const old = this._labelMap.get(this._editing), lid = this._editing;
           const before = { name: old.name, icon: old.icon, color: old.color, description: old.description || '' };
           const after = { name, icon, color, description: desc };
-          await this._w.registry('label', 'update', Object.assign({ label_id: lid }, after));
-          this._history({ label: lid, text: T('edit', { name: before.name }), undo: () => this._w.registry('label', 'update', Object.assign({ label_id: lid }, before)), redo: () => this._w.registry('label', 'update', Object.assign({ label_id: lid }, after)) });
+          const rec = this._rec();
+          await rec.registry('label', 'update', Object.assign({ label_id: lid }, after));
+          this._history(rec.step({ label: lid, text: T('edit', { name: before.name }) }));
           this._closeModal();
           await this._loadRegistries(); this._renderList(); this._renderHeader();
           return;

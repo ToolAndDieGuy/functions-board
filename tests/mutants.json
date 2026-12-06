@@ -368,8 +368,8 @@
  {
   "name": "rules: a quick node suite left out of CI",
   "file": ".github/workflows/validate.yml",
-  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore'",
-  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore'",
+  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder'",
+  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder'",
   "suite": "static",
   "expect": "every quick node suite runs in CI"
  },
@@ -2061,10 +2061,10 @@
   "expect": "in the function"
  },
  {
-  "name": "builder: Undo doesn't put the script back",
-  "file": "custom_components/functions_board/frontend/ui/builders.js",
-  "find": "        undo: () => (before ? put(before, had) : gone()),",
-  "replace": "        undo: () => null,",
+  "name": "recorder: Undo doesn't put a config back (the builder's script)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "      undo: () => (before ? this.w.saveConfig(dom, id, before) : this.w.deleteConfig(dom, id)),",
+  "replace": "      undo: () => null,",
   "suite": "board-regress",
   "only": "notification builder",
   "expect": "Undo puts the script back"
@@ -2586,7 +2586,7 @@
  {
   "name": "problems: Turn off on a quiet automation has no Undo",
   "file": "custom_components/functions_board/frontend/ui/problems.js",
-  "find": ", [{ text: T('undo'), fn: () => this._w.service('automation', 'turn_on', {}, { entity_id: key }) }]);",
+  "find": ", [{ text: T('undo'), fn: () => rec.undo() }]);",
   "replace": ");",
   "suite": "board-regress",
   "only": "0.16.1 Turn off",
@@ -3785,8 +3785,8 @@
  {
   "name": "gateway: a write in a part's own file (0.22.0)",
   "file": "custom_components/functions_board/frontend/ui/builders.js",
-  "find": "await this._w.deleteConfig('script', oid)",
-  "replace": "await this._api('DELETE', `config/script/config/${encodeURIComponent(oid)}`)",
+  "find": "try { await rec.saveConfig('script', oid, cfg); setSpec(spec); }",
+  "replace": "try { await this._api('POST', `config/script/config/${encodeURIComponent(oid)}`, cfg); setSpec(spec); }",
   "suite": "static",
   "expect": "no change to Home Assistant is written past the write gateway"
  },
@@ -3945,5 +3945,21 @@
   "replace": "    else if (false)",
   "suite": "snapshot_yaml",
   "expect": "homeYaml: automations and scenes as lists"
+ },
+ {
+  "name": "recorder: an undo overwrites what was changed elsewhere since (0.22.0)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "      if (canon(await s.now()) !== canon(want)) return false;",
+  "replace": "",
+  "suite": "recorder",
+  "expect": "changed elsewhere since: undo is told so"
+ },
+ {
+  "name": "recorder: turned-off automations all turned on by undo (0.22.0)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "        const on = ids.filter((id) => was[id] === 'on'), off = ids.filter((id) => was[id] === 'off');",
+  "replace": "        const on = ids, off = [];",
+  "suite": "recorder",
+  "expect": "undo puts each back as it was"
  }
 ]

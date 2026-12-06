@@ -2689,7 +2689,7 @@ test('0.16.1 Turn off on a quiet automation can be undone: it turns it back on',
   await until(() => fake.calls.some((c) => c.kind === 'svc' && c.domain === 'automation' && c.service === 'turn_off') || null, 5000);
   await fbq(page, '.toast:not([hidden]) [data-act="toast-act"]').click({ timeout: 3000 }).catch(() => {});
   const on = await until(() => fake.calls.find((c) => c.kind === 'svc' && c.domain === 'automation' && c.service === 'turn_on') || null, 3000).catch(() => null);
-  check('0.16.1 Turn off on a quiet automation: its message has Undo, which turns that automation back on', !!on && JSON.stringify(on.target) === JSON.stringify({ entity_id: key }), on);
+  check('0.16.1 Turn off on a quiet automation: its message has Undo, which turns that automation back on', !!on && [].concat(on.target.entity_id).join() === key, on);  // (0.22.0: the recorder names them as a list)
   check('0.16.1 quiet Undo: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
@@ -4243,5 +4243,27 @@ test('0.22.0 Undo of a delete: through the restore engine, labels and all', asyn
   const e = fake.entities.get(r.eid);
   check('0.22.0 Undo: saved again under its id, with its entity id and labels', !!fake.autos[r.cid] && !!e && (e.labels || []).includes(lid) && r.labels.every((l) => (e.labels || []).includes(l)), { auto: !!fake.autos[r.cid], e });
   check('0.22.0 Undo of a delete: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+// 0.22.0 undo made by the gateway: an undo step from a recorder checks first that what it changed is still as it
+// left it; changed elsewhere since, Undo says so and leaves it alone (Undo anyway is the person's to choose)
+test('0.22.0 Recorded undo: changed elsewhere since, Undo says so and changes nothing', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  const lid = await openFn(page, /garage/i);
+  await el(page, async (b, label) => {
+    b._fbMode = 'full';
+    const rec = b._rec();
+    await rec.registry('label', 'update', { label_id: label, name: 'Garage renamed' });
+    b._history(rec.step({ label, text: 'rename' }));
+  }, lid);
+  fake.labels.find((l) => l.label_id === lid).name = 'Renamed in Home Assistant';
+  await el(page, (b) => b._undo());
+  const toast = await el(page, (b) => b._$.toast && b._$.toast.textContent);
+  check('0.22.0 Undo is told it changed since, and the label keeps the name it was given elsewhere', /changed since|somewhere else/i.test(toast || '') && fake.labels.find((l) => l.label_id === lid).name === 'Renamed in Home Assistant', { toast, name: fake.labels.find((l) => l.label_id === lid).name });
+  fake.labels.find((l) => l.label_id === lid).name = 'Garage renamed';
+  await el(page, (b) => b._undo());
+  await until(async () => (fake.labels.find((l) => l.label_id === lid).name !== 'Garage renamed') || null, 5000);
+  check('0.22.0 ... as the step left it, Undo puts the name back', fake.labels.find((l) => l.label_id === lid).name !== 'Garage renamed', fake.labels.find((l) => l.label_id === lid));
   await ctx.close();
 });

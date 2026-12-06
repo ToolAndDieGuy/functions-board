@@ -6,6 +6,7 @@ export * from './store.js';
 export * from './draw.js';
 export * from './runtime.js';
 export * from './writer.js';
+export * from './recorder.js';
 export * from './homesnap.js';
 export * from './restore.js';
 export * from './constants.js';
