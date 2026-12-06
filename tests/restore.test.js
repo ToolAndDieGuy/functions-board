@@ -1,0 +1,89 @@
+// The restore engine (0.22.0, lib/restore.js): a snapshot against what's there now, planned in steps a person can
+// check, carried out through the write gateway. Run: node --test tests/restore.test.js
+const { restorePlan, restoreApply, canon } = require('./lib/board-lib');
+const { check } = require('./lib/check');
+
+const A = (alias, id = '1001') => ({ dom: 'automation', entity_id: 'automation.garage_left_open', id, cfg: { id, alias } });
+const target = {
+  'label:garage': { name: 'Garage', icon: 'mdi:garage', color: null, description: null },
+  'category:automation:c1': { name: 'Garage', icon: null },
+  'automation:automation.garage_left_open': A('Garage left open'),
+  'script:script.morning': { dom: 'script', entity_id: 'script.morning', id: 'morning', cfg: { alias: 'Morning', sequence: [] } },
+  'helper:input_boolean:guest_mode': { dom: 'input_boolean', id: 'guest_mode', cfg: { name: 'Guest mode' } },
+  'helper:counter:visits': { dom: 'counter', id: 'visits', cfg: { name: 'Visits', step: 1 } },
+  'entry:e1': { domain: 'template', title: 'Door open', options: { state: '{{ 1 }}' } },
+  'entry:e2': { domain: 'group', title: 'Doors', options: { entities: [] } },
+  'entity:automation.garage_left_open': { entity_id: 'automation.garage_left_open', platform: 'automation', unique_id: '1001', name: null, icon: null, area_id: null, labels: ['garage'], categories: { automation: 'c1' } },
+  'entity:input_boolean.guest_mode': { entity_id: 'input_boolean.guest_mode', platform: 'input_boolean', unique_id: 'guest_mode', name: 'Guests', icon: null, area_id: null, labels: ['garage'], categories: {} },
+  'board:data': { functions: ['garage'], layouts: { garage: { nodes: {} } } },
+  'board:checks': {},
+};
+const now = {
+  'automation:automation.garage_left_open': A('Renamed in the editor'),
+  'automation:automation.added_since': { dom: 'automation', entity_id: 'automation.added_since', id: '2002', cfg: { id: '2002', alias: 'Added since' } },
+  'helper:counter:visits': { dom: 'counter', id: 'visits', cfg: { name: 'Visits', step: 2 } },
+  'entry:e1': { domain: 'template', title: 'Door open', options: { state: '{{ 2 }}' } },
+  'label:extra': { name: 'Extra' },
+  'entity:automation.garage_left_open': { entity_id: 'automation.garage_left_open', platform: 'automation', unique_id: '1001', name: null, icon: null, area_id: null, labels: ['extra'], categories: { automation: 'c9', script: 'c3' } },
+  'entity:light.kitchen': { entity_id: 'light.kitchen', platform: 'hue', unique_id: 'k', name: 'Kitchen', icon: null, area_id: 'kitchen', labels: ['extra'], categories: {} },
+  'board:data': { functions: [], layouts: {} },
+  'board:checks': {},
+};
+
+// the write gateway, kept in hand: what it was asked, answered as Home Assistant would
+function pretendWriter(o = {}) {
+  const calls = [];
+  const rec = (op, ...a) => { calls.push([op, ...a]); if (o.fail && o.fail(op, a)) return Promise.reject(new Error('refused')); return Promise.resolve(o.answer ? o.answer(op, a) : {}); };
+  return {
+    calls,
+    registry: (reg, op, data) => rec('registry', reg, op, data).then((r) => (reg === 'label' && op === 'create' ? { label_id: 'garage_2' } : reg === 'category' && op === 'create' ? { category_id: 'c1_2' } : r)),
+    saveConfig: (dom, id, cfg) => rec('saveConfig', dom, id, cfg),
+    deleteConfig: (dom, id) => rec('deleteConfig', dom, id),
+    helper: (dom, op, data) => rec('helper', dom, op, data).then(() => (op === 'create' ? { id: 'guest_mode_2' } : {})),
+    flowWrite: (id, body) => rec('flowWrite', id, body),
+    deleteEntry: (id) => rec('deleteEntry', id),
+    find: (test) => Promise.resolve([{ entity_id: 'input_boolean.guest_mode_2', platform: 'input_boolean', unique_id: 'guest_mode_2' }].find(test) || null),
+  };
+}
+
+(async () => {
+  check('canon: the same value whatever order its keys came in', canon({ b: 1, a: [{ d: 2, c: 3 }] }) === canon({ a: [{ c: 3, d: 2 }], b: 1 }) && canon({ a: 1 }) !== canon({ a: 2 }), null);
+
+  const plan = restorePlan(target, now);
+  const by = Object.fromEntries(plan.map((s) => [s.key, s]));
+  const say = (k) => by[k] && `${by[k].change}/${by[k].how}/${by[k].tick ? 'ticked' : 'not'}`;
+  check('plan: a config changed since is saved back, ticked', say('automation:automation.garage_left_open') === 'changed/save/ticked', say('automation:automation.garage_left_open'));
+  check('plan: a config gone is saved again, ticked', say('script:script.morning') === 'gone/save/ticked', say('script:script.morning'));
+  check('plan: a config added since is deleted only if ticked, and isn\'t to start with', say('automation:automation.added_since') === 'added/delete/not', say('automation:automation.added_since'));
+  check('plan: a helper changed is updated, one gone is made again', say('helper:counter:visits') === 'changed/update/ticked' && say('helper:input_boolean:guest_mode') === 'gone/make/ticked', [say('helper:counter:visits'), say('helper:input_boolean:guest_mode')]);
+  check('plan: a setup-flow helper\'s settings are put back; one gone is left for the person, in words', say('entry:e1') === 'changed/options/ticked' && say('entry:e2') === 'gone/manual/not' && by['entry:e2'].why === 'entry_gone', [say('entry:e1'), say('entry:e2')]);
+  check('plan: a label gone is made again; one added since isn\'t deleted to start with', say('label:garage') === 'gone/make/ticked' && say('label:extra') === 'added/delete/not', [say('label:garage'), say('label:extra')]);
+  check('plan: registry settings that changed, an entity gone (its settings once it\'s made again) and one labelled since (not ticked)', say('entity:automation.garage_left_open') === 'changed/registry/ticked' && say('entity:input_boolean.guest_mode') === 'gone/registry/ticked' && say('entity:light.kitchen') === 'added/registry/not', [say('entity:automation.garage_left_open'), say('entity:input_boolean.guest_mode'), say('entity:light.kitchen')]);
+  check('plan: the board\'s data changed; unchanged checks aren\'t a step', say('board:data') === 'changed/board/ticked' && !by['board:checks'], Object.keys(by));
+  const order = plan.map((s) => s.kind);
+  check('plan: labels and categories first, then configs and helpers, the registries, the board; what was added since last', order[0] === 'label' && order.indexOf('entity') > order.indexOf('helper') && order.indexOf('board') > order.indexOf('entity') && plan[plan.length - 1].key === 'label:extra', plan.map((s) => s.key));
+  check('plan: each step has a name for people', by['automation:automation.garage_left_open'].name === 'Garage left open' && by['helper:counter:visits'].name === 'Visits' && by['entry:e1'].name === 'Door open', null);
+
+  // carried out
+  const w = pretendWriter();
+  const board = {};
+  const r = await restoreApply(plan, w, { setBoard: (d) => { board.data = d; } });
+  const got = (op, pred) => w.calls.filter((c) => c[0] === op && (!pred || pred(c)));
+  check('apply: nothing that wasn\'t ticked is done', !got('deleteConfig').length && !got('registry', (c) => c[2] === 'delete').length && !got('registry', (c) => c[3].entity_id === 'light.kitchen').length, w.calls);
+  check('apply: a label made again; its new id is what the entities and the board are given', got('registry', (c) => c[1] === 'label' && c[2] === 'create').length === 1
+    && got('registry', (c) => c[1] === 'entity' && c[3].entity_id === 'automation.garage_left_open')[0][3].labels.join() === 'garage_2' && board.data.functions.join() === 'garage_2' && 'garage_2' in board.data.layouts, { calls: w.calls, board });
+  const ent = got('registry', (c) => c[1] === 'entity' && c[3].entity_id === 'automation.garage_left_open')[0][3];
+  check('apply: a category taken off is named with null; one made again by its new id', ent.categories.script === null && ent.categories.automation === 'c1_2', ent.categories);
+  check('apply: configs and helpers saved, updated and made through the gateway', got('saveConfig').map((c) => c[1] + ':' + c[2]).sort().join() === 'automation:1001,script:morning' && got('helper', (c) => c[2] === 'update')[0][3].counter_id === 'visits' && got('helper', (c) => c[2] === 'create').length === 1 && got('flowWrite')[0][1] === 'e1', w.calls);
+  const renamed = got('registry', (c) => c[1] === 'entity' && c[3].entity_id === 'input_boolean.guest_mode_2')[0];
+  check('apply: a helper made again (with a new id) gets its entity id and settings back', renamed && renamed[3].new_entity_id === 'input_boolean.guest_mode' && renamed[3].name === 'Guests' && renamed[3].labels.join() === 'garage_2', renamed);
+  check('apply: everything ticked done, nothing failed', r.failed.length === 0 && r.done.length === plan.filter((s) => s.tick).length, r);
+
+  // ticked by the person: what was added since goes; a failure doesn't stop the rest
+  const plan2 = restorePlan(target, now).map((s) => Object.assign(s, { tick: s.how !== 'manual' }));
+  const w2 = pretendWriter({ fail: (op, a) => op === 'saveConfig' && a[0] === 'script' });
+  const r2 = await restoreApply(plan2, w2, {});
+  check('apply: ticked, what was added since is deleted, and an entity labelled since loses only its labels', w2.calls.some((c) => c[0] === 'deleteConfig' && c[2] === '2002') && w2.calls.some((c) => c[0] === 'registry' && c[1] === 'label' && c[2] === 'delete' && c[3].label_id === 'extra')
+    && canon(w2.calls.find((c) => c[0] === 'registry' && c[3].entity_id === 'light.kitchen')[3]) === canon({ entity_id: 'light.kitchen', labels: [] }), w2.calls.filter((c) => c[0] !== 'saveConfig'));
+  check('apply: one step failing is reported in words, and the rest are done', r2.failed.length === 1 && r2.failed[0].key === 'script:script.morning' && r2.failed[0].error === 'refused' && r2.done.length === plan2.filter((s) => s.tick && s.how !== 'manual').length - 1, r2.failed);
+})();

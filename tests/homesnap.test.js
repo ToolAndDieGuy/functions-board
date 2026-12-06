@@ -16,14 +16,20 @@ function pretend(o = {}) {
       if (m.type === 'functions_board/snapshot_part') { if (o.failPart) throw Object.assign(new Error('the store is full'), { code: 'too_large' }); return { token: m.token || 'T1' }; }
       if (m.type === 'functions_board/snapshot_take') return { snapshot: { id: 's1', reason: m.reason, cause: m.what || '' }, stored: true };
     }
-    if (kind === 'api') return a[1].startsWith('config/scene/config/') ? { id: 'evening', name: 'Evening', entities: {} } : null;
+    if (kind === 'api') {
+      if (a[1].startsWith('config/scene/config/')) return { id: 'evening', name: 'Evening', entities: {} };
+      if (a[1] === 'config/automation/config/1001') return { id: '1001', alias: 'Garage left open' };
+      if (a[1] === 'config/script/config/morning') return { alias: 'Morning', sequence: [] };
+      return null;  // set up in YAML: no stored config
+    }
+    if (kind === 'ws' && a[0].type === 'functions_board/snapshot_current') return { items: { 'label:garage': { name: 'Garage' } } };
     return null;
   };
   const go = (kind, a) => { calls.push({ kind, a }); return Promise.resolve().then(() => answer(kind, a)); };
   const link = { ask: (m, op) => go('ws', [m, op]), api: (...a) => go('api', a) };
   const ents = [
     { entity_id: 'automation.garage_left_open', platform: 'automation', unique_id: '1001' },
-    { entity_id: 'automation.yaml_one', platform: 'automation' },
+    { entity_id: 'automation.yaml_one', platform: 'automation', unique_id: 'y1' },
     { entity_id: 'script.morning', platform: 'script', unique_id: 'morning' },
     { entity_id: 'scene.evening', platform: 'homeassistant', unique_id: 'evening' },
     { entity_id: 'light.kitchen', platform: 'hue' },
@@ -48,7 +54,9 @@ const refused = async (p) => { try { await p; return null; } catch (e) { return 
     check('... an automation with no stored config (set up in YAML) is left out; other entities aren\'t read', !('automation:automation.yaml_one' in items) && !calls.some((c) => JSON.stringify(c.a).includes('light.kitchen')), null);
     check('... nor one in the registry that Home Assistant hasn\'t loaded (it has no config to read)', !calls.some((c) => JSON.stringify(c.a).includes('script.left_over')), null);
     check('... each item says what it is and its id', items['automation:automation.garage_left_open'].id === '1001' && items['script:script.morning'].id === 'morning' && items['helper:input_boolean:guest_mode'].cfg.name === 'Guest mode' && !('id' in items['helper:input_boolean:guest_mode'].cfg), items);
-    check('... it only reads: nothing but questions and Home Assistant\'s GETs', calls.every((c) => (c.kind === 'ws' && /\/(config|list)$/.test(c.a[0].type)) || (c.kind === 'api' && c.a[0] === 'GET')), calls.map((c) => c.a[0].type || c.a[0]));
+    check('... it only reads: nothing but lists and Home Assistant\'s GETs', calls.every((c) => (c.kind === 'ws' && /\/list$/.test(c.a[0].type)) || (c.kind === 'api' && c.a[0] === 'GET')), calls.map((c) => c.a[0].type || c.a[0]));
+    const now = await snaps.current();
+    check('current: what the board reads and what the integration adds, nothing kept', now['label:garage'].name === 'Garage' && now['script:script.morning'] && !calls.some((c) => c.kind === 'ws' && /snapshot_(part|take)/.test(c.a[0].type)), Object.keys(now));
   }
 
   // ---- taking one

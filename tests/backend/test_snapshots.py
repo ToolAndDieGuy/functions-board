@@ -140,7 +140,7 @@ async def test_snapshots_need_an_admin(hass: HomeAssistant, hass_ws_client, hass
     """None of the snapshot commands answer anyone but an admin."""
     await _ready(hass)
     ws = await hass_ws_client(hass, hass_read_only_access_token)
-    for msg in ({"type": "functions_board/snapshots"}, {"type": "functions_board/snapshot_get", "snapshot_id": "x"}, {"type": "functions_board/snapshot_part", "items": AUTO}, {"type": "functions_board/snapshot_take", "reason": "open"}):
+    for msg in ({"type": "functions_board/snapshots"}, {"type": "functions_board/snapshot_get", "snapshot_id": "x"}, {"type": "functions_board/snapshot_part", "items": AUTO}, {"type": "functions_board/snapshot_take", "reason": "open"}, {"type": "functions_board/snapshot_current"}):
         await ws.send_json_auto_id(msg)
         res = await ws.receive_json()
         assert not res["success"] and res["error"]["code"] == "unauthorized", msg
@@ -157,3 +157,15 @@ async def test_snapshots_never_in_the_diagnostics(hass: HomeAssistant, hass_ws_c
         res = await ws.receive_json()
         assert res["success"], res
         assert "SNAPSHOT-CANARY-7731" not in json.dumps(res["result"])
+
+
+async def test_what_is_there_now_is_read_and_not_kept(hass: HomeAssistant, hass_ws_client) -> None:
+    """A restore compares a snapshot with what the integration would add now: the same items, nothing kept."""
+    await _ready(hass)
+    label = lr.async_get(hass).async_create("Garage")
+    ws = await hass_ws_client(hass)
+    await ws.send_json_auto_id({"type": "functions_board/snapshot_current", "entity_ids": []})
+    res = await ws.receive_json()
+    assert res["success"] and res["result"]["items"][f"label:{label.label_id}"]["name"] == "Garage" and "board:data" in res["result"]["items"]
+    await ws.send_json_auto_id({"type": "functions_board/snapshots"})
+    assert (await ws.receive_json())["result"]["snapshots"] == []

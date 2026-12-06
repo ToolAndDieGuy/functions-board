@@ -227,6 +227,8 @@ class FakeHA {
     throw new HAError('unknown_command', 'fake: ' + kind);
   }
   _unknown(what) { this.unknown.push(what); throw new HAError('unknown_command', 'fake Home Assistant: unknown command ' + what); }
+  // what the integration adds to a snapshot (the fake: the labels)
+  _snapOwn() { return Object.fromEntries((this.labels || []).map((l) => ['label:' + l.label_id, { name: l.name, icon: l.icon || null, color: l.color || null, description: l.description || null }])); }
   _admin() { if (!this.admin) throw new HAError('unauthorized', 'Unauthorized'); }
 
   // a subscription's answer; render_template answers at once that templates are the real Home Assistant's
@@ -385,6 +387,8 @@ class FakeHA {
       // newest isn't kept again (the integration's own items are left out here: the fake keeps what the board sent)
       case 'functions_board/snapshots': this._admin(); return { snapshots: (this.snaps || []).map((x) => x.meta) };
       case 'functions_board/snapshot_get': { this._admin(); const x = (this.snaps || []).find((y) => y.meta.id === m.snapshot_id); if (!x) throw new HAError('not_found', 'No such snapshot'); return { snapshot: clone(x.meta), items: clone(x.items) }; }
+      // what the integration would add now (the fake adds the labels only)
+      case 'functions_board/snapshot_current': this._admin(); return { items: this._snapOwn() };
       case 'functions_board/snapshot_part': {
         this._admin();
         this.snapParts = this.snapParts || {};
@@ -398,8 +402,9 @@ class FakeHA {
         (this.snapAsked = this.snapAsked || []).push(m.reason);
         if (this.snapFail) throw new HAError('full', 'Snapshots are full');
         this.snaps = this.snaps || [];
-        const items = m.token ? (this.snapParts || {})[m.token] : {};
-        if (m.token && !items) throw new HAError('unknown_token', 'That snapshot\u2019s parts are gone');
+        const sent = m.token ? (this.snapParts || {})[m.token] : {};
+        if (m.token && !sent) throw new HAError('unknown_token', 'That snapshot\u2019s parts are gone');
+        const items = Object.assign({}, sent, this._snapOwn());
         if (m.token) delete this.snapParts[m.token];
         const print = JSON.stringify(Object.keys(items).sort().map((k) => [k, items[k]]));
         const last = this.snaps[this.snaps.length - 1];
