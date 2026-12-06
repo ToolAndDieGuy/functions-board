@@ -1,13 +1,26 @@
 # Changelog
 
-## Unreleased
+## 0.22.0 (2026-12-06)
+
+Snapshots of your home, kept before the board changes anything, and a way to put one back. Underneath, every change the board makes now goes through one place that checks it first.
+
+**Snapshots**
+- **Kept before the board changes anything:** one a few seconds after the board opens (only when something changed since the last), and always before the first change the board makes in a session. If one can't be taken, the change isn't made. A snapshot holds the automations, scripts, scenes and helpers made in Home Assistant's UI, the settings of helpers set up through a form, labels and categories, the names, icons, areas, labels and categories of what they cover, and the board's own functions, layouts and saved checks. Each piece is kept once however many snapshots hold it: the last 10 automatic ones and up to 25 named ones.
+- **Snapshots** (in the list's tools) lists them, takes one under a name, and saves one as Home Assistant YAML for reading or keeping.
+- **Put back…** (Full manager) compares a snapshot with how things are now and says, in words, what changed since, what's gone and what was added since. What changed or is gone is ticked; what was added since isn't (tick it to delete it). Only what's ticked is changed, after a snapshot of how things are now is taken, so a restore can be put back too.
+- A snapshot is your home's whole configuration: it's never in the diagnostics file, and only administrators can read it.
+
+**Undo**
+- **Undo checks first** after the arrow editor, renaming a function, Pause and Resume, the notification builder, the recipes, a quiet automation's Turn off, Replace and Template Studio: if what it changed was changed somewhere else since (Home Assistant's editor, another board), Undo says so and leaves it alone.
+- **Undoing Pause** turns back on only what was on before. **Editing a template helper** in Template Studio can now be undone.
+- **Undo after deleting something, and Make active in Versions,** put things back the way snapshots do: a helper made again gets its entity ID back, and an entity ID taken since by something else keeps the ID it has now, with its settings put back on it.
+
+**Fixes**
+- With two boards open, a function whose saved checks were all deleted on one never took in checks saved later on the other.
+- Helpers' settings forms (Template Studio, Replace) are opened, filled and closed one way everywhere: a form Home Assistant refuses is always closed again, and its words are what you see.
 
 **Under the hood**
-- **Every change the board makes to your Home Assistant now goes through one place,** which checks the board's mode (Organize only or Full manager) before anything is sent. Nothing about what the board may change is different; it's held in one place now, by tests that fail if a change is made any other way. This is the ground for snapshots, which come next.
-- **Snapshots of your home are kept** before the board changes anything: one a few seconds after the board opens (only when something changed since the last), and always before the first change it makes in a session; if one can't be taken, the change isn't made. A snapshot holds the automations, scripts, scenes and helpers made in Home Assistant's UI, the setup-flow helpers' settings, labels and categories, and the board's own data, each piece kept once however many snapshots hold it. **Snapshots** (in the list's tools) lists them and takes one under a name; **Put back…** (Full manager) compares one with how things are now and says what changed since, what's gone and what was added since, then puts back only what you tick, after taking a snapshot of how things are now. Each snapshot can be saved as Home Assistant YAML for reading or keeping.
-- **Undo after deleting something, and Make active in Versions, put things back the same way snapshots do:** one engine for all three, so a helper made again gets its entity ID back, and an entity ID taken since by something else keeps the ID it has now with its settings put back on it.
-- **Undo checks first** after the arrow editor, renaming a function, Pause and Resume, the notification builder, the recipes, a quiet automation's Turn off, Replace and Template Studio: if what it changed was changed somewhere else since (Home Assistant's editor, another board), Undo says so and leaves it alone. Undoing Pause turns back on only what was on before. Editing a template helper in Template Studio can now be undone too.
-- Helpers' settings forms (Template Studio, Replace) are opened, filled and closed one way everywhere: a form Home Assistant refuses is always closed again, and its words are what you see.
+- **Every change the board makes to your Home Assistant goes through one place,** which checks the board's mode (Organize only or Full manager) before anything is sent, takes the snapshot first and keeps a record for Undo. The rest of the board can only ask Home Assistant things, and checks on every push fail if a change is written any other way. The board's own data is saved through one place of its own too, and the integration's own files are all made one way.
 
 ## 0.21.0 (2026-12-06)
 

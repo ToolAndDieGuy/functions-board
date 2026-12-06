@@ -310,6 +310,14 @@ check('A4 MQTT: the board listens; a message is published only by the person\'s 
   check('... and every registry change it is asked for is on the list of messages', regs.length > 10 && unlistedRegs.length === 0, unlistedRegs);
 }
 
+// 0.22.0: the board's own data (functions, layouts, saved checks, the per-person view) is written only through
+// BoardSync (lib/boardsync.js): none of its messages in the board or its parts
+{
+  const own = [];
+  for (const f of boardFiles) for (const m of f.text.matchAll(/type:\s*'(functions_board\/(set|set_functions|set_layout|set_checks|get|checks)|frontend\/(set|get)_user_data)'/g)) own.push(f.rel + ' ' + m[1]);
+  check('the board\'s own data is read and written only through BoardSync', own.length === 0 && /this\._sync = new BoardSync\(this\._ha,/.test(coreSrc), own);
+}
+
 // 0.22.0: the integration's Python changes Home Assistant in its own ways only: Repairs raised and cleared by the
 // missing-references module (and the 0.16.0 ones cleared once at start), and storage under its own name. It calls no
 // service, sets no state and changes no registry entry or config entry.
@@ -324,7 +332,9 @@ check('A4 MQTT: the board listens; a message is published only by the person\'s 
   }
   check('Python: Repairs are raised and cleared only for missing references (and 0.16.0\'s cleared once at start)', repairs.length > 0 && repairs.every((r) => /^missing\.py (create|delete)$|^__init__\.py delete$/.test(r)), repairs);
   check('Python: no service called, state set, or registry or config entry changed', acts.length === 0, acts);
-  check('Python: storage only under the integration\'s own name', stores.length >= 6 && stores.every((x) => /STORAGE_KEY/.test(x) || /^storage\.py f"\{DOMAIN\}\./.test(x)) && stores.some((x) => /^storage\.py /.test(x)) && py.filter(({ t }) => /^STORAGE_KEY = f"\{DOMAIN\}\./m.test(t)).length >= 3, stores);
+  // (0.22.0: every store is made through storage.py's Kept, under functions_board.<name>; the board's own first
+  // store, BoardStore with its migrations, is the one other)
+  check('Python: storage only under the integration\'s own name, every store made in one place', stores.length === 2 && stores.some((x) => /^storage\.py f"\{DOMAIN\}\./.test(x)) && stores.some((x) => /^__init__\.py STORAGE_KEY/.test(x)) && py.filter(({ t }) => /^STORAGE_KEY = f"\{DOMAIN\}\./m.test(t)).length >= 3, stores);
 }
 
 // 0.22.0: every name the board and its parts call is defined: imported, declared, a parameter, or one of

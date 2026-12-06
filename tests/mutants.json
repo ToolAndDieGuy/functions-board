@@ -196,9 +196,9 @@
  },
  {
   "name": "board: on a conflict, the other board's layout isn't taken",
-  "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "        this._takeRemoteLayout(label, r.layout);\n        this._toast(T('was_rearranged",
-  "replace": "        this._toast(T('was_rearranged",
+  "file": "custom_components/functions_board/frontend/lib/boardsync.js",
+  "find": "      this.takeLayout(d, label, r.layout);\n      conflicts.push({ label, layout: r.layout });",
+  "replace": "      conflicts.push({ label, layout: r.layout });",
   "suite": "board-regress",
   "expect": "stale revision is refused",
   "only": "0.9.1 a layout another"
@@ -368,8 +368,8 @@
  {
   "name": "rules: a quick node suite left out of CI",
   "file": ".github/workflows/validate.yml",
-  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder'",
-  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder'",
+  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync'",
+  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync'",
   "suite": "static",
   "expect": "every quick node suite runs in CI"
  },
@@ -2510,9 +2510,9 @@
  },
  {
   "name": "checks: frontend puts saved checks back inside layout payloads",
-  "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "this._sepChecks = !!(chRes && chRes.checks && typeof chRes.checks === 'object');",
-  "replace": "this._sepChecks = false;",
+  "file": "custom_components/functions_board/frontend/lib/boardsync.js",
+  "find": "    this.sepChecks = !!(chRes && chRes.checks && typeof chRes.checks === 'object');",
+  "replace": "    this.sepChecks = false;",
   "suite": "board-regress",
   "only": "0.13.2",
   "expect": "saved checks are stored via functions_board/set_checks"
@@ -3979,5 +3979,37 @@
   "suite": "board-regress",
   "only": "0.20.0 Replace entity",
   "expect": "Undo"
+ },
+ {
+  "name": "boardsync: an empty list of checks stored as one (0.22.0)",
+  "file": "custom_components/functions_board/frontend/lib/boardsync.js",
+  "find": ".filter(([, list]) => list && list.length).map(([k, list]) => [k, JSON.stringify(list)]));",
+  "replace": ".map(([k, list]) => [k, JSON.stringify(list)]));",
+  "suite": "boardsync",
+  "expect": "as stored, another board's are taken in"
+ },
+ {
+  "name": "boardsync: a layout changed here and not yet written replaced by another board's (0.22.0)",
+  "file": "custom_components/functions_board/frontend/lib/boardsync.js",
+  "find": "      if (mine !== synced && this.perLayout) return;\n      this.takeLayout(d, label, remote[label]);",
+  "replace": "      this.takeLayout(d, label, remote[label]);",
+  "suite": "boardsync",
+  "expect": "one this board changed and hasn't written keeps its change"
+ },
+ {
+  "name": "Python: a store made outside the shared storage base (0.22.0)",
+  "file": "custom_components/functions_board/checks.py",
+  "find": "Kept(hass, \"checks\", STORAGE_VERSION).store",
+  "replace": "Store(hass, STORAGE_VERSION, STORAGE_KEY)",
+  "suite": "static",
+  "expect": "every store made in one place"
+ },
+ {
+  "name": "boardsync: the board writes its own data past BoardSync (0.22.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "    _markSaved(part) { this._sync.markSaved(this._data, part); }",
+  "replace": "    _markSaved(part) { this._sync.markSaved(this._data, part); }\n    _saveUi() { return this._ws({ type: 'frontend/set_user_data', key: STORE + '_ui', value: this._data.ui }); }",
+  "suite": "static",
+  "expect": "read and written only through BoardSync"
  }
 ]

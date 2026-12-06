@@ -378,6 +378,7 @@ Related, not in this function. Select it to add it."
           li | The debugger, Watch triggers, monitor boxes and the live checks on arrows only read: watching a trigger never runs the automation.
           li | Show Node-RED flows (in the Key, off until you switch it on) reads your Node-RED app's flows in your browser to draw what they use. The flows last read (names and entity IDs, no flow code) are kept by the integration for every board.
           li | Versions: saving one reads the function through Home Assistant's own APIs and keeps a copy in .storage/functions_board.versions. Saving, opening and trying a version in the sandbox change nothing.
+          li | Before it changes anything, it keeps a snapshot of what it can change (in its own storage, never in the diagnostics); taking one changes nothing. Putting one back (Full manager) changes only what you tick.
           li | Every change is shown before it happens, and Undo (Ctrl+Z) takes it back, except tests and deleting a helper that an integration set up.
           li | Nothing leaves your Home Assistant: the board talks only to it, keeps its data in Home Assistant's own storage, and sends no telemetry. Diagnostics are a file you download, anonymized or not as you choose.
         h4 | Where things are kept

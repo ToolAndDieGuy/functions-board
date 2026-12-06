@@ -2427,7 +2427,7 @@ test('0.13.2 audit fixes: durations, drawer back/focus, check steps, s_missing, 
     b._save();
     await b._flushSave();
     await b._saveChain;
-    return { sepChecks: b._sepChecks, hasInChecks: b._checksOf(label).length === 1, hasInLayout: 'checks' in b._layout(label) };
+    return { sepChecks: b._sync.sepChecks, hasInChecks: b._checksOf(label).length === 1, hasInLayout: 'checks' in b._layout(label) };
   });
   const fakeChk = fake.checks[garage] || [];
   const fakeLay = (fake.store.data.layouts || {})[garage] || {};

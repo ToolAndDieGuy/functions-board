@@ -18,6 +18,7 @@ from homeassistant.helpers.json import json_bytes
 from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN, MAX_NODERED_BYTES
+from .storage import Kept
 
 STORAGE_KEY = f"{DOMAIN}.nodered"
 STORAGE_VERSION = 1
@@ -64,7 +65,7 @@ class NodeRedKept:
 
     def __init__(self, hass: HomeAssistant) -> None:
         """Nothing loaded yet."""
-        self.store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, STORAGE_KEY)
+        self.store: Store[dict[str, Any]] = Kept(hass, "nodered", STORAGE_VERSION).store
         self.kept: dict[str, Any] | None = None
 
     async def async_load(self) -> None:

@@ -1,4 +1,4 @@
-export const VERSION = '0.21.0';
+export const VERSION = '0.22.0';
 export const REPO_URL = 'https://github.com/ToolAndDieGuy/functions-board';
 
 /* ---------- the board's words (4.9) ---------- */
@@ -2144,6 +2144,7 @@ export const STR = {
     tw_sbx_need_fn: 'Open a function on the board first to test in the Sandbox.',
     tw_sbx_started: 'Added draft template “{name}” to the Sandbox — flip its inputs to watch it update.',
     // 0.20.0 Replace Entity / Device tool (ui/replace.js)
+    snap_promise: 'Before it changes anything, it keeps a snapshot of what it can change (in its own storage, never in the diagnostics); taking one changes nothing. Putting one back (Full manager) changes only what you tick.',
     snap_btn: 'Snapshots',
     snap_btn_t: 'Snapshots of your home, kept before the board changes anything, and putting one back',
     snap_title: 'Snapshots',
