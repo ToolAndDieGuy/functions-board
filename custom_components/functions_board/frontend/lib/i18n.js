@@ -2297,7 +2297,7 @@ export const STR = {
     tpl_days_weekdays: 'a weekday (Mon–Fri)',
     tpl_days_weekend: 'the weekend (Sat–Sun)',
     tx_back_builder: 'Back to builder',
-    tx_edit_save: 'Edit & Save in Studio',
+    tx_edit_save: 'Edit as Jinja',
     tx_hint_t: 'What this function does',
     what_it_changes: 'What it changes{extra}',
     where_things_are_kept: 'Where things are kept',

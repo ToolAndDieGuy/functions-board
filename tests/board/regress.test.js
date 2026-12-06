@@ -2884,7 +2884,7 @@ test('0.17.0 Explain a template: pasted or from a box, step by step as Home Assi
   const tabs = await el(page, (b) => [...b._$.modal.querySelectorAll('.txsrc [data-act="tx-src"]')].map((x) => x.textContent));
   check('0.17.0 Explain on a box: each of an automation\'s templates is a tab, named by where it is', JSON.stringify(tabs) === JSON.stringify(['Trigger 1 › value_template', 'Action 1 › data › message']), tabs);
   // (looked at in the same turn as the click, before Home Assistant could answer for the new tab)
-  const stale = await el(page, (b) => { b._$.modal.querySelector('[data-act="tx-src"][data-i="1"]').click(); const tx = b._tx; return !!(tx && tx.ex && tx.parsed && tx.parsed.source !== tx.text); });
+  const stale = await el(page, (b) => { b._$.modal.querySelector('[data-act="tx-src"][data-v="1"]').click(); const tx = b._tx; return !!(tx && tx.ex && tx.parsed && tx.parsed.source !== tx.text); });
   check('0.20.1 Explain on a box: the tab picked never shows the other tab\'s explanation while it\'s read', !stale);
   await until(() => el(page, (b) => (b._tx && b._tx.idx === 1 && b._tx.ex && b._tx.ex.ok) || null), 15000);
   const sum = await fbq(page, '.modal .txsum').innerText();
@@ -3978,5 +3978,25 @@ test('0.21.0 Template Studio: segmented mode, questions as sections, one primary
   const c = await look();
   check('0.21.0 Template Studio: once made, Copy YAML is with the template (not the footer) and Save says nothing against it', c.yamlInPane && !c.yamlInFoot && !c.off && c.why === '', c);
   check('0.21.0 Template Studio: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+// 0.21.0 Explain on the shared dialog: it changes nothing, so in Organize only it has no primary, only Close and Copy;
+// in Full manager its one primary edits the template (as Jinja here); a box's templates are tabs
+test('0.21.0 Explain: no primary in Organize only, one that edits it in Full manager', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const foot = () => el(page, (b) => { const d = b._$.modal.querySelector('.txdlg'); return { prim: [...d.querySelectorAll('.fbb-primary')].map((x) => x.dataset.act), left: [...d.querySelectorAll('.dftl [data-act]')].map((x) => x.dataset.act), close: !!d.querySelector('.dftr [data-act="modal-cancel"]') }; });
+  await el(page, (b) => b._txOpen({}));
+  await fbq(page, '.modal .txdlg').waitFor({ timeout: 5000 });
+  const org = await foot();
+  check('0.21.0 Explain: no primary in Organize only, only Close and Copy the template', org.prim.length === 0 && org.left.join() === 'tx-copy' && org.close, org);
+  await el(page, (b) => b._closeModal());
+  await fake.notifyStore({ what: 'mode', mode: 'full', client: '' });
+  await until(() => el(page, (b) => b._full() || null), 5000);
+  await el(page, (b) => b._txOpen({}));
+  const full = await foot();
+  check('0.21.0 Explain: in Full manager its one primary edits it as Jinja', full.prim.join() === 'tx-custom' && full.left.join() === 'tx-copy', full);
+  check('0.21.0 Explain: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });

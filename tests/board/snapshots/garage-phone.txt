@@ -1,4 +1,4 @@
-style {92293 chars, #b48dad48}
+style {92223 chars, #6c9527a6}
 div.board.compact.m-panel.nolist.pc style="--fb-barh: #;"
   aside.list
     div.lhead

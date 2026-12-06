@@ -1,4 +1,4 @@
-import { P, T, TPL_KINDS, esc, tplExplain, tplFields, tplFix, tplProbeOne, tplProbeRead, tplProbes, tplSteps, tplTraps } from '../lib/index.js';
+import { P, T, TPL_KINDS, btn, dialog, dialogFoot, esc, tabs, tplExplain, tplFields, tplFix, tplProbeOne, tplProbeRead, tplProbes, tplSteps, tplTraps } from '../lib/index.js';
 
 export const explainPart = {
     /* ======================================================================================================
@@ -65,24 +65,33 @@ export const explainPart = {
       if (state && this._full() && (await this._twRead(state, avail || ''))) {
         if (this._tx && this._tx.key === key && this._$.modal.querySelector('.txdlg')) {
           this._tx.studio = true;
-          const btns = this._$.modal.querySelector('.txdlg .btns');
-          if (btns && !btns.querySelector('[data-act="tx-studio"]')) {
-            btns.insertAdjacentHTML('afterbegin', `<button data-act="tx-studio"><ha-icon icon="mdi:code-braces-box"></ha-icon>${T('tw_open_studio')}</button>`);
-          }
+          const foot = this._$.modal.querySelector('.txdlg .dft');
+          if (foot) foot.outerHTML = this._txFoot();
         }
       }
     },
     _txClosed() { this._tx = null; this._clock.cancel('tx-run'); },
 
+    // Explain changes nothing: Close, Copy the template, Back to the builder; the one primary edits it in the studio
+    // (in the person's terms when the studio wrote it, else as Jinja), only in Full manager
+    _txFoot() {
+      const tx = this._tx, left = [btn({ kind: 'text', act: 'tx-copy', icon: 'mdi:content-copy', text: T('tx_copy') })];
+      if (tx.fromWizard) left.unshift(btn({ kind: 'text', act: 'tx-back', icon: 'mdi:arrow-left', text: T('tx_back_builder') }));
+      else if (tx.studio && this._full()) left.push(btn({ kind: 'text', act: 'tx-custom', icon: 'mdi:pencil-box-outline', text: T('tx_edit_save') }));
+      const primary = !this._full() ? null : tx.studio ? { act: 'tx-studio', icon: 'mdi:code-braces-box', text: T('tw_open_studio') }
+        : tx.fromWizard ? null : { act: 'tx-custom', icon: 'mdi:pencil-box-outline', text: T('tx_edit_save') };
+      return dialogFoot({ left, cancel: 'close', primary });
+    },
+
     _txShow() {
       const tx = this._tx, m = this._$.modal;
       if (!tx) return;
       m.hidden = false;
-      const tabs = tx.sources.length > 1
-        ? `<div class="txsrc" role="tablist" aria-label="${esc(T('tx_sources_a11y'))}">${tx.sources.map((s, i) => `<button role="tab" class="chip${i === tx.idx ? ' on' : ''}" aria-selected="${i === tx.idx ? 'true' : 'false'}" data-act="tx-src" data-i="${i}">${esc(s.place)}</button>`).join('')}</div>` : '';
-      m.innerHTML = `<div class="dlg txdlg" role="dialog" aria-modal="true" aria-label="${esc(T('tx_h'))}">
-        <div class="txhead"><div><h3>${tx.name ? T('tx_h_of', { name: esc(tx.name) }) : T('tx_h')}</h3><div class="hint">${T('tx_lead')}</div></div></div>
-        ${tabs}
+      const srcTabs = tx.sources.length > 1
+        ? `<div class="txsrc">${tabs({ act: 'tx-src', value: String(tx.idx), label: T('tx_sources_a11y'), items: tx.sources.map((s, i) => [String(i), esc(s.place)]) })}</div>` : '';
+      m.innerHTML = dialog({
+        cls: 'txdlg', icon: 'mdi:text-box-search-outline', title: tx.name ? T('tx_h_of', { name: esc(tx.name) }) : T('tx_h'), lead: T('tx_lead'),
+        body: `${srcTabs}
         <div class="txgrid">
           <div class="txleft">
             <label class="txlab" for="txtpl">${T('tx_template_h')}</label>
@@ -91,9 +100,9 @@ export const explainPart = {
             <div class="txtraps" aria-live="polite"></div>
           </div>
           <div class="txright" aria-live="polite"></div>
-        </div>
-        <div class="btns">${tx.fromWizard ? `<button data-act="tx-back"><ha-icon icon="mdi:arrow-left"></ha-icon>${T('tx_back_builder')}</button>` : ''}${tx.studio ? `<button data-act="tx-studio"><ha-icon icon="mdi:code-braces-box"></ha-icon>${T('tw_open_studio')}</button>` : ''}${this._full() ? `<button data-act="tx-custom"><ha-icon icon="mdi:pencil-box-outline"></ha-icon>${T('tx_edit_save')}</button>` : ''}<button data-act="tx-copy"><ha-icon icon="mdi:content-copy"></ha-icon>${T('tx_copy')}</button><button data-act="modal-cancel">${T('close')}</button></div>
-      </div>`;
+        </div>`,
+        foot: this._txFoot(),
+      });
       this._txDraw();
     },
 
