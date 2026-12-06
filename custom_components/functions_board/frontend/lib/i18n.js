@@ -2492,6 +2492,7 @@ export const STR = {
     // 20-Recipes Gallery & Automation Recipes
     rcp_gallery_btn: 'Browse all recipes…',
     rcp_gallery_t: 'Every recipe, by what it makes',
+    rcp_cats_a: 'Show',
     rcp_gallery_h: 'Recipes',
     rcp_gallery_lead: 'Each recipe asks plain questions, then makes an ordinary Home Assistant script, automation or helper. Try it in the sandbox before you save it.',
     rcp_cat_template: 'Template helpers',

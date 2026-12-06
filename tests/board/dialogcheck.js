@@ -30,7 +30,8 @@ async function checkDialog(page) {
     if (!d.querySelector('.dft')) bad.push('no footer');
     const walk = document.createTreeWalker(d, NodeFilter.SHOW_TEXT);
     for (let n = walk.nextNode(); n; n = walk.nextNode()) {
-      if (!n.textContent.trim()) continue;
+      // a disabled select's options are faded by the browser itself (its own style sheet), not by the board
+      if (!n.textContent.trim() || (n.parentElement && n.parentElement.closest('select:disabled'))) continue;
       for (let e = n.parentElement; e && e !== d.parentElement; e = e.parentElement) {
         if (+getComputedStyle(e).opacity < 1) { bad.push(`text faded with opacity: "${n.textContent.trim().slice(0, 40)}"`); break; }
       }
