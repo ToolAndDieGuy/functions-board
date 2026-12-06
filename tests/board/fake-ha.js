@@ -381,6 +381,33 @@ class FakeHA {
         await this.notifyStore({ what: 'checks', label: m.label, client: m.client || '' });
         return null;
       }
+      // snapshots of the whole home (0.22.0): parts kept under a token, then taken; an automatic one the same as the
+      // newest isn't kept again (the integration's own items are left out here: the fake keeps what the board sent)
+      case 'functions_board/snapshots': this._admin(); return { snapshots: (this.snaps || []).map((x) => x.meta) };
+      case 'functions_board/snapshot_get': { this._admin(); const x = (this.snaps || []).find((y) => y.meta.id === m.snapshot_id); if (!x) throw new HAError('not_found', 'No such snapshot'); return { snapshot: clone(x.meta), items: clone(x.items) }; }
+      case 'functions_board/snapshot_part': {
+        this._admin();
+        this.snapParts = this.snapParts || {};
+        const token = m.token || 'tok' + (++this._snapN || (this._snapN = 1));
+        if (m.token && !this.snapParts[m.token]) throw new HAError('unknown_token', 'That snapshot\u2019s parts are gone');
+        this.snapParts[token] = Object.assign(this.snapParts[token] || {}, clone(m.items));
+        return { token };
+      }
+      case 'functions_board/snapshot_take': {
+        this._admin();
+        (this.snapAsked = this.snapAsked || []).push(m.reason);
+        if (this.snapFail) throw new HAError('full', 'Snapshots are full');
+        this.snaps = this.snaps || [];
+        const items = m.token ? (this.snapParts || {})[m.token] : {};
+        if (m.token && !items) throw new HAError('unknown_token', 'That snapshot\u2019s parts are gone');
+        if (m.token) delete this.snapParts[m.token];
+        const print = JSON.stringify(Object.keys(items).sort().map((k) => [k, items[k]]));
+        const last = this.snaps[this.snaps.length - 1];
+        if (m.reason !== 'named' && last && last.print === print) return { snapshot: clone(last.meta), stored: false };
+        const meta = { id: 's' + (this.snaps.length + 1), at: Date.now() / 1000, reason: m.reason, name: m.name || '', desc: m.desc || '', by: 'Test', print: String(this.snaps.length + 1), count: Object.keys(items).length, kinds: {}, cause: m.what || '' };
+        this.snaps.push({ meta, items, print });
+        return { snapshot: clone(meta), stored: true };
+      }
       case 'functions_board/versions': this._admin(); return { versions: (this.versions[m.label] || []).map(meta), active: (this.vactive || {})[m.label] || null };
       case 'functions_board/version_get': { this._admin(); const v = (this.versions[m.label] || []).find((x) => x.id === m.version_id); if (!v) throw new HAError('not_found', 'No such version'); return clone(v); }
       case 'functions_board/version_save': {

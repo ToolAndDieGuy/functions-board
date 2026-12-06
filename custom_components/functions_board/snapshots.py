@@ -1,0 +1,272 @@
+"""Snapshots of the whole home (0.22.0): what the board can change, kept before it changes anything.
+
+The board reads what Home Assistant's own APIs give it (automations, scripts and scenes made in the UI, the helpers
+made in the UI) and sends it in parts; the integration adds what Home Assistant holds in memory: setup-flow helpers
+(config entries whose integration is a helper) with their settings, the labels and categories, the registry settings
+of the entities, devices and areas it covers, and the board's own data and saved checks. It keeps them in its own
+storage only, and never writes any of it back: putting things back is done by the board, through its write gateway.
+
+Every item is kept once, by its content's hash, so ten snapshots of a home that changed a little cost about one. An
+automatic snapshot that would be the same as the newest isn't kept again. A snapshot is never in the diagnostics.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import time
+import uuid
+from typing import Any
+
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers import (
+    area_registry as ar,
+    category_registry as cr,
+    device_registry as dr,
+    entity_registry as er,
+    label_registry as lr,
+)
+from homeassistant.loader import async_get_integration
+
+from .const import (
+    HELPER_COLLECTIONS,
+    MAX_SNAP_AUTO,
+    MAX_SNAP_BYTES,
+    MAX_SNAP_ITEM_BYTES,
+    MAX_SNAP_NAMED,
+    MAX_SNAP_PART_BYTES,
+    MAX_SNAPS_BYTES,
+)
+from .storage import Kept
+
+REASONS = ("open", "write", "named")
+META = ("id", "at", "reason", "name", "desc", "by", "print", "count", "kinds", "cause")
+PENDING_SECONDS = 300
+# what the board may send: the kinds it reads through Home Assistant's own APIs
+BOARD_KINDS = ("automation", "script", "scene", "helper")
+
+
+def _canon(item: Any) -> bytes:
+    """An item written one way whatever order its keys came in."""
+    return json.dumps(item, sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str).encode("utf-8")
+
+
+def _hash(raw: bytes) -> str:
+    return hashlib.sha256(raw).hexdigest()[:24]
+
+
+def board_item_problem(key: Any, item: Any) -> str | None:
+    """Why an item the board sent can't be kept, or None."""
+    if not isinstance(key, str) or not isinstance(item, dict) or len(key) > 300:
+        return "bad item"
+    kind = key.split(":", 1)[0]
+    if kind not in BOARD_KINDS:
+        return f"unsupported item: {kind}"
+    if kind == "helper":
+        parts = key.split(":")
+        if len(parts) != 3 or parts[1] not in HELPER_COLLECTIONS:
+            return "unsupported helper"
+    elif not key.startswith(f"{kind}:{kind}."):
+        return f"mismatched item: {key}"
+    return None
+
+
+class Snapshots:
+    """The snapshots kept: an index of what each holds, and every distinct item once."""
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        """Nothing read yet."""
+        self.hass = hass
+        self.index = Kept(hass, "snapshots")
+        self.blobs = Kept(hass, "snapshots.items")
+        # parts the board is sending: token → {"user", "at", "items", "size"}
+        self._pending: dict[str, dict[str, Any]] = {}
+
+    # ---- storage
+    @staticmethod
+    def _clean_index(raw: Any) -> dict[str, Any]:
+        snaps = []
+        if isinstance(raw, dict) and isinstance(raw.get("snapshots"), list):
+            snaps = [s for s in raw["snapshots"] if isinstance(s, dict) and isinstance(s.get("id"), str) and s.get("reason") in REASONS]
+        return {"snapshots": snaps}
+
+    @staticmethod
+    def _clean_blobs(raw: Any) -> dict[str, Any]:
+        items = raw.get("items") if isinstance(raw, dict) else None
+        maps = raw.get("maps") if isinstance(raw, dict) else None
+        return {
+            "items": {k: v for k, v in (items or {}).items() if isinstance(k, str)} if isinstance(items, dict) else {},
+            "maps": {k: v for k, v in (maps or {}).items() if isinstance(k, str) and isinstance(v, dict)} if isinstance(maps, dict) else {},
+        }
+
+    async def _load(self) -> tuple[dict[str, Any], dict[str, Any]]:
+        return await self.index.load(self._clean_index), await self.blobs.load(self._clean_blobs)
+
+    async def metas(self) -> list[dict[str, Any]]:
+        """Every snapshot's description, oldest first."""
+        index, _ = await self._load()
+        return [{k: s.get(k) for k in META} for s in index["snapshots"]]
+
+    async def get(self, sid: str) -> dict[str, Any] | None:
+        """One snapshot: its description and every item in it."""
+        index, blobs = await self._load()
+        meta = next((s for s in index["snapshots"] if s["id"] == sid), None)
+        if meta is None:
+            return None
+        hmap = blobs["maps"].get(sid, {})
+        return {"snapshot": {k: meta.get(k) for k in META}, "items": {k: blobs["items"].get(h) for k, h in hmap.items() if h in blobs["items"]}}
+
+    # ---- what the board sends, in parts (a websocket message is at most 4 MB)
+    def add_part(self, user: str, token: str | None, items: dict[str, Any]) -> tuple[str | None, str | None]:
+        """Keep a part the board sent; (token, None), or (None, why not)."""
+        now = time.monotonic()
+        for t in [t for t, p in self._pending.items() if now - p["at"] > PENDING_SECONDS]:
+            del self._pending[t]
+        if token is None:
+            token = uuid.uuid4().hex
+            self._pending[token] = {"user": user, "at": now, "items": {}, "size": 0}
+        pend = self._pending.get(token)
+        if pend is None or pend["user"] != user:
+            return None, "unknown_token"
+        size = 0
+        for key, item in items.items():
+            if (why := board_item_problem(key, item)) is not None:
+                return None, why
+            n = len(_canon(item))
+            if n > MAX_SNAP_ITEM_BYTES:
+                return None, "item_too_large"
+            size += n
+        if size > MAX_SNAP_PART_BYTES or pend["size"] + size > MAX_SNAP_BYTES:
+            return None, "too_large"
+        pend["items"].update(items)
+        pend["size"] += size
+        pend["at"] = now
+        return token, None
+
+    # ---- what Home Assistant holds in memory
+    async def own_items(self, board_data: dict[str, Any], checks: dict[str, Any], covered: set[str]) -> dict[str, Any]:
+        """The integration's part of a snapshot. `covered`: the entity ids of the items the board sent."""
+        hass = self.hass
+        out: dict[str, Any] = {}
+        ents = er.async_get(hass)
+        helper_entries: set[str] = set()
+        for entry in hass.config_entries.async_entries():
+            try:
+                integration = await async_get_integration(hass, entry.domain)
+            except Exception:  # noqa: BLE001 - an integration that can't be loaded is no helper we can keep
+                continue
+            if integration.integration_type != "helper":
+                continue
+            helper_entries.add(entry.entry_id)
+            out[f"entry:{entry.entry_id}"] = {
+                "domain": entry.domain,
+                "title": entry.title,
+                "data": dict(entry.data),
+                "options": dict(entry.options),
+                "entities": sorted(e.entity_id for e in er.async_entries_for_config_entry(ents, entry.entry_id)),
+            }
+        for e in ents.entities.values():
+            mine = e.entity_id in covered or e.platform in HELPER_COLLECTIONS or e.config_entry_id in helper_entries or e.domain in ("automation", "script", "scene")
+            if not mine and not e.labels and not e.categories:
+                continue
+            out[f"entity:{e.entity_id}"] = {
+                "entity_id": e.entity_id,
+                "platform": e.platform,
+                "unique_id": e.unique_id,
+                "config_entry_id": e.config_entry_id,
+                "name": e.name,
+                "icon": e.icon,
+                "area_id": e.area_id,
+                "labels": sorted(e.labels),
+                "categories": dict(e.categories),
+                "disabled_by": e.disabled_by,
+                "hidden_by": e.hidden_by,
+            }
+        for d in dr.async_get(hass).devices.values():
+            if d.labels:
+                out[f"device:{d.id}"] = {"labels": sorted(d.labels), "name_by_user": d.name_by_user, "area_id": d.area_id}
+        for a in ar.async_get(hass).async_list_areas():
+            if a.labels:
+                out[f"area:{a.id}"] = {"labels": sorted(a.labels)}
+        for lab in lr.async_get(hass).async_list_labels():
+            out[f"label:{lab.label_id}"] = {"name": lab.name, "icon": lab.icon, "color": lab.color, "description": lab.description}
+        cats = cr.async_get(hass)
+        for scope, by_id in cats.categories.items():
+            for cid, c in by_id.items():
+                out[f"category:{scope}:{cid}"] = {"name": c.name, "icon": c.icon}
+        out["board:data"] = {"functions": board_data.get("functions", []), "layouts": board_data.get("layouts", {})}
+        out["board:checks"] = checks
+        return out
+
+    # ---- keeping one
+    def pending_entities(self, user: str, token: str | None) -> set[str]:
+        """The entity ids of the automations, scripts and scenes the board has sent under a token."""
+        pend = self._pending.get(token or "")
+        if pend is None or pend["user"] != user:
+            return set()
+        return {k.split(":", 1)[1] for k in pend["items"] if not k.startswith("helper:")}
+
+    async def take(self, user: str, by: str, token: str | None, reason: str, name: str, desc: str, cause: str, own: dict[str, Any]) -> tuple[dict[str, Any] | None, bool, str | None]:
+        """A snapshot of what the board sent (token) and the integration's own items: (meta, stored, why not).
+        cause: for one taken before a write, the kind of write (automation.save, label.create …)."""
+        if reason not in REASONS:
+            return None, False, "bad_reason"
+        items: dict[str, Any] = {}
+        if token is not None:
+            pend = self._pending.get(token)
+            if pend is None or pend["user"] != user:
+                return None, False, "unknown_token"
+            items.update(self._pending.pop(token)["items"])
+        items.update(own)
+        canon = {k: _canon(v) for k, v in items.items()}
+        if sum(len(c) for c in canon.values()) > MAX_SNAP_BYTES:
+            return None, False, "too_large"
+        hmap = {k: _hash(c) for k, c in canon.items()}
+        print_ = _hash("\n".join(f"{k}={h}" for k, h in sorted(hmap.items())).encode("utf-8"))
+        kinds: dict[str, int] = {}
+        for k in hmap:
+            kind = k.split(":", 1)[0]
+            kinds[kind] = kinds.get(kind, 0) + 1
+        async with self.index.lock:
+            index, blobs = await self._load()
+            snaps = index["snapshots"]
+            if reason != "named" and snaps and snaps[-1].get("print") == print_:
+                return {k: snaps[-1].get(k) for k in META}, False, None
+            if reason == "named" and sum(1 for s in snaps if s["reason"] == "named") >= MAX_SNAP_NAMED:
+                return None, False, "too_many"
+            sid = uuid.uuid4().hex[:12]
+            for k, h in hmap.items():
+                if h not in blobs["items"]:
+                    blobs["items"][h] = json.loads(canon[k])
+            blobs["maps"][sid] = hmap
+            meta = {"id": sid, "at": time.time(), "reason": reason, "name": name, "desc": desc, "by": by, "print": print_, "count": len(hmap), "kinds": kinds, "cause": cause}
+            snaps.append(meta)
+            self._prune(index, blobs)
+            if sid not in blobs["maps"]:
+                return None, False, "full"
+            self.index.save()
+            self.blobs.save()
+            return {k: meta.get(k) for k in META}, True, None
+
+    def _prune(self, index: dict[str, Any], blobs: dict[str, Any]) -> None:
+        """The oldest automatic snapshots go past MAX_SNAP_AUTO, and while every kept item takes more than
+        MAX_SNAPS_BYTES (the newest automatic one stays); then items no snapshot holds are dropped."""
+        snaps = index["snapshots"]
+        autos = [s for s in snaps if s["reason"] != "named"]
+        drop = {s["id"] for s in autos[: max(0, len(autos) - MAX_SNAP_AUTO)]}
+
+        def kept_bytes(skip: set[str]) -> int:
+            used = {h for sid, m in blobs["maps"].items() if sid not in skip for h in m.values()}
+            return sum(len(_canon(blobs["items"][h])) for h in used if h in blobs["items"])
+
+        rest = [s for s in autos if s["id"] not in drop]
+        while len(rest) > 1 and kept_bytes(drop) > MAX_SNAPS_BYTES:
+            drop.add(rest.pop(0)["id"])
+        if kept_bytes(drop) > MAX_SNAPS_BYTES and snaps and snaps[-1]["id"] not in drop:
+            drop.add(snaps[-1]["id"])  # the new one doesn't fit: it isn't kept
+        index["snapshots"] = [s for s in snaps if s["id"] not in drop]
+        for sid in drop:
+            blobs["maps"].pop(sid, None)
+        used = {h for m in blobs["maps"].values() for h in m.values()}
+        for h in [h for h in blobs["items"] if h not in used]:
+            del blobs["items"][h]

@@ -153,7 +153,8 @@ test('privacy', async ({ browser }) => {
   await page.waitForTimeout(3000);
   const after = files(CONFIG), changed = Object.keys(after).filter((p) => !before[p] || before[p][1] !== after[p][1]);
   const holders = Object.keys(after).filter((p) => { try { const b = fs.readFileSync(path.join(CONFIG, p)); return b.includes(Buffer.from('4321-alarm')) || b.includes(Buffer.from('Bramblewood before winter')); } catch (e) { return false; } });
-  check('C3 the note and the version\'s name are stored only in the integration\'s own files', holders.length > 0 && holders.every((p) => /^\.storage[\\/]functions_board(\.(versions(\.[0-9a-f]{16})?|checks|nodered))?$/.test(p)), holders);
+  // (0.22.0: a snapshot holds the board's data too, so the note is in the snapshots' items as well)
+  check('C3 the note and the version\'s name are stored only in the integration\'s own files', holders.length > 0 && holders.every((p) => /^\.storage[\\/]functions_board(\.(versions(\.[0-9a-f]{16})?|checks|nodered|snapshots(\.items)?))?$/.test(p)), holders);
   check('C3 nothing written where Home Assistant serves files without a login (www/), or to media or share', !changed.some((p) => /^(www|media|share)[\\/]/.test(p)), changed.filter((p) => /^(www|media|share)/.test(p)));
   check('C3 the integration\'s files are only in .storage', Object.keys(after).filter((p) => /functions_board/.test(p) && !/^custom_components[\\/]/.test(p)).every((p) => /^\.storage[\\/]/.test(p)), Object.keys(after).filter((p) => /functions_board/.test(p)));
 

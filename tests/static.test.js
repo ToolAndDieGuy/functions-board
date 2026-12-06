@@ -221,8 +221,8 @@ const WS_OK = new Set(('automation/config blueprint/substitute config/area_regis
   + 'frontend/set_user_data functions_board/checks functions_board/diagnostics functions_board/get functions_board/nodered functions_board/nodered_keep '
   + 'functions_board/set functions_board/set_checks functions_board/set_functions functions_board/set_layout functions_board/sources functions_board/subscribe '
   + 'functions_board/version_active functions_board/version_delete functions_board/version_edit functions_board/version_get functions_board/version_overwrite functions_board/version_save '
-  + 'functions_board/template_env functions_board/template_parse functions_board/versions functions_board/zwave_values history/history_during_period logbook/event_stream lovelace/config lovelace/dashboards/list logbook/get_action_calls manifest/list mqtt/device/debug_info mqtt/subscribe render_template '
-  + 'subscribe_events subscribe_trigger supervisor/api template/start_preview test_condition trace/get trace/list validate_config').split(' '));
+  + 'functions_board/snapshot_get functions_board/snapshot_part functions_board/snapshot_take functions_board/snapshots functions_board/template_env functions_board/template_parse functions_board/versions functions_board/zwave_values history/history_during_period logbook/event_stream lovelace/config lovelace/dashboards/list logbook/get_action_calls manifest/list mqtt/device/debug_info mqtt/subscribe render_template '
+  + 'script/config subscribe_events subscribe_trigger supervisor/api template/start_preview test_condition trace/get trace/list validate_config').split(' '));
 // Home Assistant's websocket commands without a slash, so a new one is noticed even though it looks like a word
 const WS_PLAIN = /^(render_template|subscribe_trigger|fire_event|call_service|test_condition|validate_config|extract_from_target|execute_script|subscribe_events|get_states|get_config|get_services|get_panels|subscribe_entities|ping)$/;
 const types = [...code.matchAll(/(?<![\w])type:\s*'([^']+)'/g)].map((m) => m[1]).filter((t) => t.includes('/') && !/^(application|text|image)\//.test(t) || WS_PLAIN.test(t));
@@ -324,7 +324,7 @@ check('A4 MQTT: the board listens; a message is published only by the person\'s 
   }
   check('Python: Repairs are raised and cleared only for missing references (and 0.16.0\'s cleared once at start)', repairs.length > 0 && repairs.every((r) => /^missing\.py (create|delete)$|^__init__\.py delete$/.test(r)), repairs);
   check('Python: no service called, state set, or registry or config entry changed', acts.length === 0, acts);
-  check('Python: storage only under the integration\'s own name', stores.length >= 5 && stores.every((x) => /STORAGE_KEY/.test(x)) && py.filter(({ t }) => /^STORAGE_KEY = f"\{DOMAIN\}\./m.test(t)).length >= 3, stores);
+  check('Python: storage only under the integration\'s own name', stores.length >= 6 && stores.every((x) => /STORAGE_KEY/.test(x) || /^storage\.py f"\{DOMAIN\}\./.test(x)) && stores.some((x) => /^storage\.py /.test(x)) && py.filter(({ t }) => /^STORAGE_KEY = f"\{DOMAIN\}\./m.test(t)).length >= 3, stores);
 }
 
 // 0.22.0: every name the board and its parts call is defined: imported, declared, a parameter, or one of

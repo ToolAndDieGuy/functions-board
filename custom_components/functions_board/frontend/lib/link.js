@@ -22,7 +22,7 @@ export const LINK_ORDER = {
 };
 export const LINK_AS_GIVEN = new Set(['config/entity_registry/list', 'config/device_registry/list', 'config/area_registry/list']);
 // a question, not a change: asked again, the newest answer is everyone's
-export const linkRead = (type) => /(^|\/)(list|get|config|list_for_display|versions|version_get|sources|nodered|get_user_data|get_translations)$/.test(type) && type !== 'functions_board/nodered_keep';
+export const linkRead = (type) => /(^|\/)(list|get|config|list_for_display|versions|version_get|snapshots|snapshot_get|sources|nodered|get_user_data|get_translations)$/.test(type) && type !== 'functions_board/nodered_keep';
 export function linkOrder(type, r) {
   if (!Array.isArray(r)) return r;
   const k = LINK_ORDER[type] || (/^[a-z_]+\/list$/.test(type) && !LINK_AS_GIVEN.has(type) && !type.startsWith('trace/') && r.every((x) => x && typeof x.id === 'string') ? 'id' : null);
