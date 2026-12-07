@@ -352,7 +352,8 @@ export const functionsPart = {
       const done = [], skipped = [], undo = [];
       for (const id of ids) {
         try { undo.push(await this._label(id, label, true, withCat)); done.push(id); }
-        catch (e) { skipped.push({ id, why: this._noLabelWhy(id, e) }); }
+        // (0.22.2) no snapshot: every other label would be refused too
+        catch (e) { if (e && e.code === 'no_snapshot') throw e; skipped.push({ id, why: this._noLabelWhy(id, e) }); }
       }
       if (done.length) this._labelStep(T('add_to', { count: P('n_items', done.length), fnName: this._fnName(label) }), label, undo);
       return { done, skipped };

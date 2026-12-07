@@ -2586,8 +2586,8 @@
  {
   "name": "problems: Turn off on a quiet automation has no Undo",
   "file": "custom_components/functions_board/frontend/ui/problems.js",
-  "find": ", [{ text: T('undo'), fn: () => rec.undo() }]);",
-  "replace": ");",
+  "find": ", [{ text: T('undo'), fn: () => this._undo() }]);\n        refresh();",
+  "replace": ");\n        refresh();",
   "suite": "board-regress",
   "only": "0.16.1 Turn off",
   "expect": "its message has Undo"
@@ -3761,8 +3761,8 @@
  {
   "name": "gateway: the hook before a write skipped (0.22.0)",
   "file": "custom_components/functions_board/frontend/lib/writer.js",
-  "find": "    if (this.before) await this.before(what);\n",
-  "replace": "",
+  "find": "    if (this.before) await this.before(what);\n    let r;",
+  "replace": "    let r;",
   "suite": "writer",
   "expect": "the hook before a write runs first"
  },
@@ -3843,7 +3843,7 @@
  {
   "name": "snapshots: a write goes on without its snapshot (0.22.0)",
   "file": "custom_components/functions_board/frontend/lib/homesnap.js",
-  "find": "        throw Object.assign(new Error('a snapshot could not be taken before changing anything: ' + errText(e)), { code: 'no_snapshot', cause: e });",
+  "find": "        this._failed = { at: this.now(), error: err };\n        throw err;",
   "replace": "        return null;",
   "suite": "homesnap",
   "expect": "a snapshot that can't be taken stops the write"
@@ -3907,7 +3907,7 @@
  {
   "name": "restore: put back without a snapshot of now first (0.22.0)",
   "file": "custom_components/functions_board/frontend/ui/snaps.js",
-  "find": "        await this._snaps.take('write', { cause: 'restore' });\n",
+  "find": "        await this._snaps.takeNow('restore');\n",
   "replace": "",
   "suite": "board-regress",
   "only": "0.22.0 Snapshots: put",
@@ -3991,7 +3991,7 @@
  {
   "name": "boardsync: a layout changed here and not yet written replaced by another board's (0.22.0)",
   "file": "custom_components/functions_board/frontend/lib/boardsync.js",
-  "find": "      if (mine !== synced && this.perLayout) return;\n      this.takeLayout(d, label, remote[label]);",
+  "find": "      if ((mine !== synced || this.flying.has('l:' + label)) && this.perLayout) return;\n      this.takeLayout(d, label, remote[label]);",
   "replace": "      this.takeLayout(d, label, remote[label]);",
   "suite": "boardsync",
   "expect": "one this board changed and hasn't written keeps its change"
@@ -4130,5 +4130,162 @@
   "suite": "board-regress",
   "only": "0.22.1 Import",
   "expect": "0.22.1 each detected row offers to add its pieces to the open function, by name"
+ },
+ {
+  "name": "restore: a UI scene's owner taken as a helper (0.22.2)",
+  "file": "custom_components/functions_board/frontend/lib/restore.js",
+  "find": "        const owner = cfgOwner ? edom + ':' + id :",
+  "replace": "        const owner = CONFIGS.has(t.platform) ? t.platform + ':' + id :",
+  "suite": "restore",
+  "expect": "apply: a scene gone and saved again gets its registry settings back"
+ },
+ {
+  "name": "restore: a write refused for no snapshot doesn't stop the batch (0.22.2)",
+  "file": "custom_components/functions_board/frontend/lib/restore.js",
+  "find": "      if (e && FATAL.has(e.code)) throw e;\n",
+  "replace": "",
+  "suite": "restore",
+  "expect": "apply: a write refused for no snapshot stops the batch"
+ },
+ {
+  "name": "restore: renamed since is gone and added (0.22.2)",
+  "file": "custom_components/functions_board/frontend/lib/restore.js",
+  "find": "  now = renamedSince(target, now);\n",
+  "replace": "",
+  "suite": "restore",
+  "expect": "plan: renamed since, it's one item changed"
+ },
+ {
+  "name": "restore: renamed since is given its old entity id back (0.22.2)",
+  "file": "custom_components/functions_board/frontend/lib/restore.js",
+  "find": "        if (!s.now && eid !== id && s.target) msg.new_entity_id = id;",
+  "replace": "        if (eid !== id && s.target) msg.new_entity_id = id;",
+  "suite": "restore",
+  "expect": "apply: its config is saved under its id, never deleted, and its settings go on the entity id it has now"
+ },
+ {
+  "name": "undo: busy only after the step's check (0.22.2)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      this._undoBusy = true; this._renderUndo();\n      const navBefore = this._navGen || 0;\n      try {\n        if (st.check",
+  "replace": "      const navBefore = this._navGen || 0;\n      try {\n        if (st.check",
+  "suite": "board-regress",
+  "only": "0.22.2 two Undos",
+  "expect": "0.22.2 a second Undo while one runs does nothing"
+ },
+ {
+  "name": "undo: a step refused for no snapshot is dropped (0.22.2)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "          if (e && e.code === 'no_snapshot') from.push(st);\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.22.2 an Undo refused",
+  "expect": "0.22.2 Undo refused for no snapshot: the step is still there"
+ },
+ {
+  "name": "snapshots: a refused one is gathered again at once (0.22.2)",
+  "file": "custom_components/functions_board/frontend/lib/homesnap.js",
+  "find": "    if (!this._first && this._failed && this.now() - this._failed.at < SNAP_RETRY_MS) throw this._failed.error;\n",
+  "replace": "",
+  "suite": "homesnap",
+  "expect": "the writes right after it are refused for the same reason"
+ },
+ {
+  "name": "snapshots: one taken before putting back doesn't stand for the first write (0.22.2)",
+  "file": "custom_components/functions_board/frontend/lib/homesnap.js",
+  "find": "    if (this.ok() && !this._first) {",
+  "replace": "    if (false) {",
+  "suite": "homesnap",
+  "expect": "takeNow: the writes after it don't take another"
+ },
+ {
+  "name": "snapshots: parts counted in UTF-16 units (0.22.2)",
+  "file": "custom_components/functions_board/frontend/lib/homesnap.js",
+  "find": "    const n = UTF8.encode(JSON.stringify(v)).length + UTF8.encode(k).length + 8;",
+  "replace": "    const n = JSON.stringify(v).length + k.length + 8;",
+  "suite": "homesnap",
+  "expect": "snapParts: none past its size in UTF-8 bytes"
+ },
+ {
+  "name": "boardsync: another board's older copy taken over a layout being written (0.22.2)",
+  "file": "custom_components/functions_board/frontend/lib/boardsync.js",
+  "find": " || this.flying.has('l:' + label)",
+  "replace": "",
+  "suite": "boardsync",
+  "expect": "takeRemote: a layout being written keeps this board's copy"
+ },
+ {
+  "name": "boardsync: the board told of its own view's writes (0.22.2)",
+  "file": "custom_components/functions_board/frontend/lib/boardsync.js",
+  "find": "      if (jobs.length > ownView) this.wrote();",
+  "replace": "      if (jobs.length) this.wrote();",
+  "suite": "boardsync",
+  "expect": "but not for its own view"
+ },
+ {
+  "name": "recorder: categories taken back whole (0.22.2)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "      const scopes = data.categories && typeof data.categories === 'object' ? Object.keys(data.categories) : null;",
+  "replace": "      const scopes = null;",
+  "suite": "recorder",
+  "expect": "categories: a scope added is compared and taken back alone"
+ },
+ {
+  "name": "recorder: an unavailable automation counted as changed elsewhere (0.22.2)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "    const ids = all.filter((id) => ['on', 'off'].includes(stateOf(id)));",
+  "replace": "    const ids = all;",
+  "suite": "recorder",
+  "expect": "one unavailable isn't a change somewhere else"
+ },
+ {
+  "name": "recorder: settings it couldn't read written anyway (0.22.2)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "    if (!was) throw new Error(`a recorder can't take back the settings of ${entryId}: they couldn't be read`);\n",
+  "replace": "",
+  "suite": "recorder",
+  "expect": "a setup-flow helper whose settings can't be read is refused"
+ },
+ {
+  "name": "writer: ready() skips the hook (0.22.2)",
+  "file": "custom_components/functions_board/frontend/lib/writer.js",
+  "find": "    if (this.before) await this.before(what);\n  }\n\n  // ---- automations, scripts",
+  "replace": "  }\n\n  // ---- automations, scripts",
+  "suite": "writer",
+  "expect": "ready: the hook before a write runs, and nothing is sent"
+ },
+ {
+  "name": "quiet: Turn off isn't an undo step (0.22.2)",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "        this._history(rec.step({ label: this._data.ui.current, text: T('pq_off_step', { name: nm }), onUndo: refresh, onRedo: refresh }));\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.16.1 Turn off on a quiet",
+  "expect": "0.22.2 a quiet automation's Turn off is an undo step"
+ },
+ {
+  "name": "toggle: a refusal unsaid (0.22.2)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "          catch (e) { this._toast(T('toggle_err', { name: n.name, e: errText(e) })); }",
+  "replace": "          catch (e) { void e; }",
+  "suite": "board-regress",
+  "only": "0.22.2 an automation switched",
+  "expect": "0.22.2 the switch's refusal is said in a toast"
+ },
+ {
+  "name": "snapshots dialog: a failure after it closed throws (0.22.2)",
+  "file": "custom_components/functions_board/frontend/ui/snaps.js",
+  "find": "        if (this._snr !== r) { this._toast(T('snap_rs_err', { e: errText(e) })); return; }\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.22.2 Put back: a failure",
+  "expect": "0.22.2 the failure is said in a toast"
+ },
+ {
+  "name": "backend: a snapshot that doesn't fit lets the kept ones go (0.22.2)",
+  "file": "custom_components/functions_board/snapshots.py",
+  "find": "                self._drop(index, blobs, {sid})",
+  "replace": "                self._drop(index, blobs, drop)",
+  "suite": "backend",
+  "expect": "test_one_that_does_not_fit_leaves_the_kept_ones_alone"
  }
 ]

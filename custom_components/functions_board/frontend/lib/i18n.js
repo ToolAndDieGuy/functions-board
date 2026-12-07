@@ -1,4 +1,4 @@
-export const VERSION = '0.22.1';
+export const VERSION = '0.22.2';
 export const REPO_URL = 'https://github.com/ToolAndDieGuy/functions-board';
 
 /* ---------- the board's words (4.9) ---------- */
@@ -2144,6 +2144,7 @@ export const STR = {
     tw_sbx_need_fn: 'Open a function on the board first to test in the Sandbox.',
     tw_sbx_started: 'Added draft template “{name}” to the Sandbox — flip its inputs to watch it update.',
     // 0.20.0 Replace Entity / Device tool (ui/replace.js)
+    snap_rs_err: 'Could not put the snapshot back: {e}',
     snap_wait: 'Taking a snapshot of your home before the first change…',
     mgr_to_open: 'Add these pieces to {fnName}, the function that\'s open',
     mgr_to_open_none: 'Everything here is in {fnName} already',
@@ -2707,6 +2708,8 @@ export const STR = {
     pq_none: 'Every automation here that\'s on has run in this time.',
     pq_off_btn: 'Turn off',
     pq_off_done: 'Turned off {name}',
+    pq_off_step: 'Turn off {name}',
+    toggle_err: 'Could not turn {name} on or off: {e}',
     pq_off_err: 'Could not turn off {name}: {e}',
     // v0.16.0: Impact / "Where is this used?" inspector
     imp_btn: 'Where used',

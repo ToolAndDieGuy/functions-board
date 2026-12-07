@@ -499,6 +499,8 @@ export const versionsPart = {
       const { label, v, plan } = p, snap = v.snapshot, map = Object.fromEntries(Object.entries(p.devmap).filter(([, x]) => x)), errs = [], name = (k) => (snap.items[k] && snap.items[k].name) || this._boxName(k);
       goBtn.disabled = true;
       val.textContent = T('ver_restoring');
+      // (0.22.2) nothing is done if the batch can't start: no backup, no layout or active version changed
+      try { await this._w.ready('version.restore'); } catch (e) { val.textContent = errText(e); goBtn.disabled = false; return; }
       // what's there now is saved first if asked for; otherwise undo goes back to the version it already matches, if any
       let back = p.savedAs;
       if (backup) {

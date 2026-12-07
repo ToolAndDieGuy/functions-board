@@ -54,9 +54,14 @@ export class Recorder {
       const fields = Object.keys(data).filter((k) => k !== ID_KEY[reg] && !(reg === 'category' && (k === 'scope' || k === 'category_id')));
       const was = await this._entry(reg, data);
       const keyOf = reg === 'category' ? { scope: data.scope, category_id: data.category_id } : { [ID_KEY[reg]]: data[ID_KEY[reg]] };
-      const before = Object.assign({}, keyOf, Object.fromEntries(fields.map((f) => [f, was ? was[f] ?? null : null])));
+      // (0.22.2) categories: Home Assistant keeps the scopes an update doesn't name, so only the scopes written are
+      // taken back (one that had none is named with null) and compared
+      const scopes = data.categories && typeof data.categories === 'object' ? Object.keys(data.categories) : null;
+      const cats = (c) => Object.fromEntries(scopes.map((sc) => [sc, (c || {})[sc] ?? null]));
+      const val = (e, f) => (f === 'categories' && scopes ? cats(e && e.categories) : e ? e[f] ?? null : null);
+      const before = Object.assign({}, keyOf, Object.fromEntries(fields.map((f) => [f, val(was, f)])));
       const result = await this.w.registry(reg, op, data);
-      const pick = (e) => (e ? Object.fromEntries(fields.map((f) => [f, norm(e[f] ?? null)])) : null);
+      const pick = (e) => (e ? Object.fromEntries(fields.map((f) => [f, norm(val(e, f))])) : null);
       return this._push({
         result,
         undo: () => this.w.registry(reg, 'update', before),
@@ -108,11 +113,15 @@ export class Recorder {
   // an automation turned on or off (one entity id or a list): taken back to what each was
   async service(domain, service, data, target) {
     if (domain !== 'automation' || !['turn_on', 'turn_off'].includes(service)) throw new Error(`a recorder can't take back ${domain}.${service}`);
-    const ids = [].concat((target && target.entity_id) || (data && data.entity_id) || []);
-    const was = Object.fromEntries(ids.map((id) => [id, (this.state(id) || {}).state || null]));
+    const all = [].concat((target && target.entity_id) || (data && data.entity_id) || []);
+    const stateOf = (id) => (this.state(id) || {}).state || null;
+    // (0.22.2) only those that were on or off are taken back and compared: one unavailable stays so, and isn't a
+    // change somewhere else
+    const ids = all.filter((id) => ['on', 'off'].includes(stateOf(id)));
+    const was = Object.fromEntries(ids.map((id) => [id, stateOf(id)]));
     const result = await this.w.service(domain, service, data, target);
     const to = service === 'turn_on' ? 'on' : 'off';
-    const states = () => Object.fromEntries(ids.map((id) => [id, (this.state(id) || {}).state || null]));
+    const states = () => Object.fromEntries(ids.map((id) => [id, stateOf(id)]));
     return this._push({
       result,
       undo: async () => {
@@ -126,14 +135,16 @@ export class Recorder {
   }
   async flowWrite(entryId, body) {
     const was = await this.w.flowRead(entryId, { optional: 'read to take it back, nothing changed', fallback: null });
+    // (0.22.2) settings it couldn't read it couldn't put back: refused before writing
+    if (!was) throw new Error(`a recorder can't take back the settings of ${entryId}: they couldn't be read`);
     const result = await this.w.flowWrite(entryId, body);
     const values = async () => { const r = await this.w.flowRead(entryId, { optional: 'read to compare, nothing changed', fallback: null }); return r ? r.values : null; };
     const after = await values();
     return this._push({
       result,
-      undo: () => this.w.flowWrite(entryId, Object.assign({}, was ? was.values : {})),
+      undo: () => this.w.flowWrite(entryId, Object.assign({}, was.values)),
       redo: () => this.w.flowWrite(entryId, body),
-      now: values, before: was ? was.values : null, after,
+      now: values, before: was.values, after,
     });
   }
 

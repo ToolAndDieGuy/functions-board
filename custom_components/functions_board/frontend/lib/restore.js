@@ -13,6 +13,8 @@ import { canon } from './constants.js';
 
 const KINDS = ['label', 'category', 'automation', 'script', 'scene', 'helper', 'entry', 'entity', 'device', 'area', 'board'];
 const CONFIGS = new Set(['automation', 'script', 'scene']);
+// a write refused for one of these refuses every write after it: the batch stops
+const FATAL = new Set(['no_snapshot', 'not_allowed']);
 
 const same = (a, b) => canon(a) === canon(b);
 const kindOf = (key) => key.split(':', 1)[0];
@@ -27,11 +29,33 @@ export function restoreName(key, item) {
 const REG = { entity: ['name', 'icon', 'area_id', 'labels', 'categories'], device: ['labels', 'name_by_user', 'area_id'], area: ['labels'] };
 const pick = (it, fields) => Object.fromEntries(fields.map((f) => [f, it ? (f === 'labels' ? [...(it.labels || [])].sort() : f === 'categories' ? (it.categories || {}) : it[f] ?? null) : (f === 'labels' ? [] : f === 'categories' ? {} : null)]));
 
+// (0.22.2) an automation, script or scene whose entity id changed since (the same config id), and its registry
+// entry (the same platform and unique id), is the same item, not one gone and one added: what's there now is filed
+// under the snapshot's key, so the step changes it where it is and keeps the entity id it has now
+function renamedSince(target, now) {
+  const out = Object.assign({}, now);
+  const sameItem = (k, t, nk, n) => {
+    const kind = kindOf(k);
+    if (kind !== kindOf(nk)) return false;
+    if (CONFIGS.has(kind)) return t.id != null && String(t.id) === String(n.id);
+    if (kind === 'entity') return !!t.platform && t.unique_id != null && t.platform === n.platform && String(t.unique_id) === String(n.unique_id);
+    return false;
+  };
+  const free = Object.keys(now).filter((k) => !(k in target));
+  for (const k of Object.keys(target)) {
+    if (k in now || !(CONFIGS.has(kindOf(k)) || kindOf(k) === 'entity')) continue;
+    const nk = free.find((x) => x in out && sameItem(k, target[k], x, now[x]));
+    if (nk) { out[k] = now[nk]; delete out[nk]; }
+  }
+  return out;
+}
+
 // ---- the plan: [{ key, kind, change: 'changed' | 'gone' | 'added', how, name, tick, target, now }]
 //   how: 'save' (a config), 'make' (a helper made again), 'update', 'delete', 'options' (a setup-flow helper's
 //   settings), 'registry', 'board', 'manual' (with why)
 export function restorePlan(target, now) {
   const steps = [];
+  now = renamedSince(target, now);
   const keys = [...new Set([...Object.keys(target), ...Object.keys(now)])].filter((k) => KINDS.includes(kindOf(k)));
   for (const key of keys) {
     const kind = kindOf(key), t = target[key], n = now[key];
@@ -102,9 +126,12 @@ export async function restoreApply(steps, w, ctx = {}) {
         else await w.deleteEntry(id);
       } else if (s.kind === 'entity') {
         // the entity now: by its id, or (made again) by what it's made from, which may have a new entity id
-        let eid = s.now ? id : null;
+        // (0.22.2: renamed since, it's found under the snapshot's key with the id it has now)
+        let eid = s.now ? (s.now.entity_id || id) : null;
         // gone: its settings go back on only when this restore made it again (what it's made from was put back)
-        const owner = CONFIGS.has(t.platform) ? t.platform + ':' + id : 'helper:' + t.platform + ':' + t.unique_id;
+        // (0.22.2: a scene made in the UI is the 'homeassistant' platform's, not 'scene''s: by the entity's domain)
+        const edom = id.slice(0, id.indexOf('.')), cfgOwner = CONFIGS.has(edom) && (t.platform === edom || (edom === 'scene' && t.platform === 'homeassistant'));
+        const owner = cfgOwner ? edom + ':' + id : 'helper:' + t.platform + ':' + t.unique_id;
         if (s.change === 'gone' && !done.includes(owner)) { skipped.push(s.key); continue; }
         if (!eid && t.platform) {
           const uid = made[t.platform + ':' + t.unique_id] || t.unique_id;
@@ -125,7 +152,8 @@ export async function restoreApply(steps, w, ctx = {}) {
         }
         const msg = { entity_id: eid };
         fields.forEach((f) => { if (!s.now || !same(want[f], cur[f])) msg[f] = want[f]; });
-        if (eid !== id && s.target) msg.new_entity_id = id;
+        // made again with another id: it gets the snapshot's back (one renamed since keeps the id it has now)
+        if (!s.now && eid !== id && s.target) msg.new_entity_id = id;
         if (Object.keys(msg).length > 1) {
           // (an entity id taken since by another: its settings go back on under the id it has now)
           if (msg.new_entity_id) {
@@ -147,7 +175,11 @@ export async function restoreApply(steps, w, ctx = {}) {
         }
       }
       done.push(s.key);
-    } catch (e) { failed.push({ key: s.key, name: s.name, error: errOf(e) }); }
+    } catch (e) {
+      // (0.22.2) no snapshot, or not allowed in this mode: the rest would fail the same way; nothing more is changed
+      if (e && FATAL.has(e.code)) throw e;
+      failed.push({ key: s.key, name: s.name, error: errOf(e) });
+    }
   }
   return { done, failed, skipped, made };
 }

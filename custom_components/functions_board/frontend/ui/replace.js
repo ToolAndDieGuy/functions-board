@@ -653,6 +653,8 @@ export const replacePart = {
       r.busy = true;
       r.err = '';
       this._repDraw();
+      // (0.22.2) a batch that can't start changes nothing: no layouts or checks rewritten after every write failed
+      try { await this._w.ready('replace'); } catch (e) { r.busy = false; r.err = errText(e); this._repDraw(); return; }
 
       // every write recorded for one undo step (0.22.0): Undo checks nothing was changed elsewhere since
       const rec = this._rec();

@@ -18,7 +18,14 @@ function home() {
     deleteConfig: async (dom, id) => { h.calls.push(['delete', dom, id]); delete h.cfg[dom + '/' + id]; },
     registry: async (reg, op, data) => {
       h.calls.push(['registry', reg, op]);
-      if (reg === 'entity') Object.assign(h.ents[data.entity_id], Object.fromEntries(Object.entries(data).filter(([k]) => k !== 'entity_id')));
+      if (reg === 'entity') {
+        const e = h.ents[data.entity_id];
+        Object.entries(data).forEach(([k, v]) => {
+          if (k === 'entity_id') return;
+          // as Home Assistant does: the scopes an update doesn't name are kept, one named with null is taken off
+          if (k === 'categories') { e.categories = Object.assign({}, e.categories || {}, v); Object.keys(e.categories).forEach((sc) => { if (e.categories[sc] == null) delete e.categories[sc]; }); } else e[k] = v;
+        });
+      }
       if (reg === 'label' && op === 'update') Object.assign(h.labels.find((l) => l.label_id === data.label_id), data);
       if (reg === 'label' && op === 'create') { const l = Object.assign({ label_id: 'new' + h.labels.length }, data); h.labels.push(l); return l; }
       if (reg === 'label' && op === 'delete') h.labels = h.labels.filter((l) => l.label_id !== data.label_id);
@@ -32,7 +39,10 @@ function home() {
       if (op === 'delete') h.helpers[dom] = list.filter((x) => x.id !== data[dom + '_id']);
       return {};
     },
-    service: async (d, s, data, target) => { h.calls.push(['service', s, [].concat(target.entity_id).join()]); [].concat(target.entity_id).forEach((id) => { h.states[id] = { state: s === 'turn_on' ? 'on' : 'off' }; }); },
+    // (one unavailable stays so)
+    service: async (d, s, data, target) => { h.calls.push(['service', s, [].concat(target.entity_id).join()]); [].concat(target.entity_id).forEach((id) => { if ((h.states[id] || {}).state !== 'unavailable') h.states[id] = { state: s === 'turn_on' ? 'on' : 'off' }; }); },
+    flowRead: async () => (h.flowFails ? null : { values: { state: '{{ 1 }}' } }),
+    flowWrite: async (id, body) => { h.calls.push(['flowWrite', id]); return {}; },
   };
   const link = {
     api: async (m, path) => { const k = path.replace(/^config\/(\w+)\/config\//, '$1/'); return h.cfg[k] ? JSON.parse(JSON.stringify(h.cfg[k])) : null; },
@@ -135,4 +145,31 @@ function home() {
   check('... Undo deletes the entry it made', entries.length === 0 && await r.unchanged('redo'), entries);
   await r.redo();
   check('... Redo makes it again from the same answers, and checks it by its new entry', entries.length === 1 && entries[0].entry_id === 'e2' && entries[0].body.name === 'Door open' && r.steps[0].id === 'e2' && await r.unchanged('undo'), entries);
+})();
+
+// 0.22.2 edge cases
+(async () => {
+  {
+    const h = home(), r = h.rec();
+    h.ents['light.a'].categories = { automation: 'c1' };
+    await r.registry('entity', 'update', { entity_id: 'light.a', categories: { script: 'c3' } });
+    const ok = await r.unchanged('undo');
+    await r.undo();
+    check('categories: a scope added is compared and taken back alone (Home Assistant keeps the others)', ok && JSON.stringify(h.ents['light.a'].categories) === JSON.stringify({ automation: 'c1' }), { ok, cats: h.ents['light.a'].categories });
+  }
+  {
+    const h = home(), r = h.rec();
+    h.states['automation.z'] = { state: 'unavailable' };
+    await r.service('automation', 'turn_off', {}, { entity_id: ['automation.x', 'automation.z'] });
+    const ok = await r.unchanged('undo');
+    await r.undo();
+    check('automations turned off: one unavailable isn\'t a change somewhere else, and only the others go back', ok && h.states['automation.x'].state === 'on' && !h.calls.some((c) => c[1] === 'turn_on' && c[2].includes('automation.z')), { ok, calls: h.calls });
+  }
+  {
+    const h = home(), r = h.rec();
+    h.flowFails = true;
+    let refused = null;
+    try { await r.flowWrite('e1', { state: '{{ 2 }}' }); } catch (e) { refused = e.message; }
+    check('a setup-flow helper whose settings can\'t be read is refused before anything is written', /couldn't be read/.test(refused || '') && !h.calls.some((c) => c[0] === 'flowWrite'), { refused, calls: h.calls });
+  }
 })();

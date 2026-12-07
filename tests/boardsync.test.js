@@ -20,6 +20,7 @@ function pretend(o = {}) {
         case 'functions_board/set_functions': st.data.functions = m.functions; return null;
         case 'functions_board/set_checks': st.checks[m.label] = m.checks; return null;
         case 'functions_board/set_layout': {
+          if (st.gate) await st.gate;
           if (st.conflict === m.label) return { conflict: true, rev: 9, layout: { nodes: { theirs: { x: 5, y: 5 } } } };
           if ((st.revs[m.label] || 0) !== m.rev) return { conflict: true, rev: st.revs[m.label], layout: st.data.layouts[m.label] };
           st.revs[m.label] = (st.revs[m.label] || 0) + 1;
@@ -30,7 +31,7 @@ function pretend(o = {}) {
       }
     },
   };
-  return { st, sync: new BoardSync(link, { key: 'functions_board', client: () => 'me' }) };
+  return { st, sync: new BoardSync(link, { key: 'functions_board', client: () => 'me', wrote: () => { st.wrote = (st.wrote || 0) + 1; } }) };
 }
 const writes = (st) => st.calls.filter((c) => /set/.test(c));
 
@@ -92,4 +93,24 @@ const writes = (st) => st.calls.filter((c) => /set/.test(c));
     const r = await sync.load();
     check('load: a board from before the integration kept its data is moved there, once', r.migrated && st.data.functions.join() === 'old' && sync.revs.old === 1, { r, data: st.data });
   }
+})();
+
+// 0.22.2: a layout being written when another board's save is taken in: the copy read meanwhile is older than this
+// write, and isn't taken over it; and the board is told when its shared data is written (not its own view)
+(async () => {
+  const { st, sync } = pretend();
+  const d = await sync.load();
+  const data = d.data || d;
+  let go;
+  st.gate = new Promise((r) => { go = r; });
+  data.layouts.garage = { nodes: { a: { x: 50, y: 50 } } };
+  const w = sync.write(data);
+  await new Promise((r) => setTimeout(r, 5));
+  await sync.takeRemote(data);
+  check('takeRemote: a layout being written keeps this board\'s copy', JSON.stringify(data.layouts.garage.nodes.a) === JSON.stringify({ x: 50, y: 50 }), data.layouts.garage);
+  go(); await w;
+  check('... and the board is told its shared data was written', st.wrote === 1, st.wrote);
+  data.ui = Object.assign({}, data.ui || {}, { current: 'garage', list: false });
+  await sync.write(data);
+  check('... but not for its own view', st.wrote === 1, st.wrote);
 })();

@@ -19,6 +19,10 @@ export class BoardSync {
     this.link = link;
     this.key = opt.key;
     this.client = opt.client || (() => '');
+    // (0.22.2) the board's shared data is about to change (functions, layouts, checks; not the person's own view)
+    this.wrote = opt.wrote || (() => {});
+    // (0.22.2) layouts and checks being written now: another board's copy read meanwhile may be older than this write
+    this.flying = new Set();
     this.mode = 'user';      // 'shared' (the integration keeps it) or 'user' (this person's own frontend data)
     this.perLayout = false;  // the integration takes one layout per write, with revisions (v0.4)
     this.sepChecks = false;  // saved checks in their own store (0.14.0)
@@ -86,9 +90,10 @@ export class BoardSync {
   // (its version won and is now in d; the board redraws and says so)
   async write(d) {
     const jobs = [], conflicts = [];
+    let ownView = 0;
     if (this.mode === 'shared') {
       const uj = this.uiJson(d);
-      if (uj !== this.last.ui) { this.last.ui = uj; jobs.push(this.link.ask({ type: 'frontend/set_user_data', key: this.key + '_ui', value: JSON.parse(uj) })); }
+      if (uj !== this.last.ui) { this.last.ui = uj; ownView = 1; jobs.push(this.link.ask({ type: 'frontend/set_user_data', key: this.key + '_ui', value: JSON.parse(uj) })); }
       if (this.perLayout) {
         // only what changed: the functions list, and each layout on its own with its revision
         const fj = JSON.stringify(d.functions);
@@ -114,6 +119,7 @@ export class BoardSync {
           if (j !== was) jobs.push(this._writeChecks(label, j, was));
         });
       }
+      if (jobs.length > ownView) this.wrote();
     } else {
       const all = JSON.stringify(d);
       if (all !== this.last.user) { this.last.user = all; jobs.push(this.link.ask({ type: 'frontend/set_user_data', key: this.key, value: d })); }
@@ -123,22 +129,24 @@ export class BoardSync {
   }
   async _writeChecks(label, j, was) {
     if (j == null) this.last.checks.delete(label); else this.last.checks.set(label, j);
+    this.flying.add('c:' + label);
     try {
       await this.link.ask({ type: 'functions_board/set_checks', label, checks: j == null ? [] : JSON.parse(j), client: this.client() });
     } catch (e) {
       if (was == null) this.last.checks.delete(label); else this.last.checks.set(label, was);
       throw e;
-    }
+    } finally { this.flying.delete('c:' + label); }
   }
   async _writeLayout(d, label, j, was, conflicts) {
     if (j == null) this.last.layouts.delete(label); else this.last.layouts.set(label, j);
     let r;
+    this.flying.add('l:' + label);
     try {
       r = await this.link.ask({ type: 'functions_board/set_layout', label, layout: j == null ? null : JSON.parse(j), rev: this.revs[label] || 0, client: this.client() });
     } catch (e) {
       if (was == null) this.last.layouts.delete(label); else this.last.layouts.set(label, was);
       throw e;
-    }
+    } finally { this.flying.delete('l:' + label); }
     if (r && r.conflict) {
       // another board saved this function's layout since this one read it: its version wins
       this.revs[label] = r.rev;
@@ -164,7 +172,7 @@ export class BoardSync {
     new Set([...Object.keys(remote), ...Object.keys(d.layouts)]).forEach((label) => {
       const mine = d.layouts[label] ? JSON.stringify(d.layouts[label]) : null;
       const synced = this.last.layouts.has(label) ? this.last.layouts.get(label) : null;
-      if (mine !== synced && this.perLayout) return;
+      if ((mine !== synced || this.flying.has('l:' + label)) && this.perLayout) return;
       this.takeLayout(d, label, remote[label]);
       this.revs[label] = revs[label] || 0;
     });
@@ -180,7 +188,7 @@ export class BoardSync {
     const take = (l, raw) => {
       const cur = d.checks[l], mine = cur && cur.length ? JSON.stringify(cur) : null;
       const synced = this.last.checks.has(l) ? this.last.checks.get(l) : null;
-      if (mine !== synced) return false;  // a change of this board's own still waiting to be written stays
+      if (mine !== synced || this.flying.has('c:' + l)) return false;  // a change of this board's own still waiting to be written (or being written) stays
       const list = checksOf(raw);
       if (list.length) { d.checks[l] = list; this.last.checks.set(l, JSON.stringify(list)); }
       else { delete d.checks[l]; this.last.checks.delete(l); }

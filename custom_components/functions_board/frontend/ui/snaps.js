@@ -132,12 +132,17 @@ export const snapsPart = {
       let res;
       try {
         // how things are now, kept first, so a restore can be put back too
-        await this._snaps.take('write', { cause: 'restore' });
+        // (0.22.2: it stands for the session's first write too, so the restore doesn't take a second one)
+        await this._snaps.takeNow('restore');
         res = await restoreApply(steps, this._w, {
           setBoard: (d) => { this._data.functions = d.functions.slice(); this._data.layouts = this._cleanLayouts(d.layouts); this._save(); },
           setChecks: (byLabel) => { new Set([...Object.keys(this._data.checks || {}), ...Object.keys(byLabel)]).forEach((l) => this._setChecks(l, byLabel[l] || [])); },
         });
-      } catch (e) { r.busy = false; r.err = errText(e); this._snapDrawPlan(); return; }
+      } catch (e) {
+        // (0.22.2: the dialog may have been closed meanwhile)
+        if (this._snr !== r) { this._toast(T('snap_rs_err', { e: errText(e) })); return; }
+        r.busy = false; r.err = errText(e); this._snapDrawPlan(); return;
+      }
       this._store.changed('reg'); this._store.changed('cfg:');
       await this._regNow();
       this._closeModal();

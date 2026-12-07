@@ -2687,6 +2687,8 @@ test('0.16.1 Turn off on a quiet automation can be undone: it turns it back on',
   await fbq(page, '.pqchip').click();
   await fbq(page, `.drawer .pquiet [data-act="pquiet-off"][data-key="${key}"]`).click();
   await until(() => fake.calls.some((c) => c.kind === 'svc' && c.domain === 'automation' && c.service === 'turn_off') || null, 5000);
+  const top = await el(page, (b) => { const st = b._undoStack[b._undoStack.length - 1]; return st && st.text; });
+  check('0.22.2 a quiet automation\'s Turn off is an undo step (checked first, in the toolbar\'s Undo too)', /^Turn off /.test(top || ''), top);
   await fbq(page, '.toast:not([hidden]) [data-act="toast-act"]').click({ timeout: 3000 }).catch(() => {});
   const on = await until(() => fake.calls.find((c) => c.kind === 'svc' && c.domain === 'automation' && c.service === 'turn_on') || null, 3000).catch(() => null);
   check('0.16.1 Turn off on a quiet automation: its message has Undo, which turns that automation back on', !!on && [].concat(on.target.entity_id).join() === key, on);  // (0.22.0: the recorder names them as a list)
@@ -4361,5 +4363,85 @@ test('0.22.1 Import: a detected group added to the open function', async ({ brow
   const left = await el(page, async (b, a) => { await b._loadRegistries(); return a.ids.filter((id) => ((b._entMap.get(id) || {}).labels || []).includes(a.lid)); }, { ids, lid });
   check('0.22.1 ... one Undo takes them back out', left.length === 0, left);
   check('0.22.1 add to the open function: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+// 0.22.2 a second Undo while the first was still checking Home Assistant took the same step again and dropped the one
+// under it: Undo is busy from its first await
+test('0.22.2 two Undos at once take back two steps, each once', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const r = await el(page, async (b) => {
+    const log = [];
+    const mk = (name) => ({ text: name, label: b._data.ui.current, check: async () => { await new Promise((ok) => setTimeout(ok, 150)); return true; }, undo: async () => { log.push('undo ' + name); }, redo: async () => { log.push('redo ' + name); } });
+    b._undoStack = [mk('A'), mk('B')]; b._redoStack = [];
+    await Promise.all([b._undo(), b._undo()]);
+    const afterBoth = { undo: b._undoStack.map((x) => x.text), redo: b._redoStack.map((x) => x.text) };
+    await b._undo();
+    return { log, afterBoth, undo: b._undoStack.map((x) => x.text), redo: b._redoStack.map((x) => x.text) };
+  });
+  check('0.22.2 a second Undo while one runs does nothing: B undone once, A still there', r.afterBoth.undo.join() === 'A' && r.afterBoth.redo.join() === 'B', r);
+  check('0.22.2 ... and the next Undo takes A back', r.log.join() === 'undo B,undo A' && r.undo.length === 0 && r.redo.join() === 'B,A', r);
+  check('0.22.2 two Undos: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+// 0.22.2 an Undo refused for no snapshot changed nothing: the step stays, to try again
+test('0.22.2 an Undo refused for no snapshot keeps its step', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  page.allowFail = [/^functions_board\/snapshot_take$/];
+  await openFn(page, /garage/i);
+  fake.snapFail = true;
+  const r = await el(page, async (b) => {
+    const st = { text: 'x', label: b._data.ui.current, undo: async () => { await b._w.service('automation', 'turn_off', {}, { entity_id: 'automation.garage_left_open' }); }, redo: async () => {} };
+    b._snaps._first = null; b._snaps._opened = null; b._snaps._failed = null;
+    b._undoStack = [st]; b._redoStack = [];
+    await b._undo();
+    return { undo: b._undoStack.length, redo: b._redoStack.length, toast: b._$.toast.textContent };
+  });
+  fake.snapFail = false;
+  check('0.22.2 Undo refused for no snapshot: the step is still there to try again, and the board says why', r.undo === 1 && r.redo === 0 && /snapshot could not be taken/.test(r.toast), r);
+  await ctx.close();
+});
+
+// 0.22.2 a box's on/off switch: a refusal (here, no snapshot) is said, not lost
+test('0.22.2 an automation switched on or off from its box: a refusal is said', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  page.allowFail = [/^functions_board\/snapshot_take$/];
+  await openFn(page, /garage/i);
+  fake.snapFail = true;
+  const toast = await el(page, async (b) => {
+    b._snaps._first = null; b._snaps._opened = null; b._snaps._failed = null;
+    b._sel = [...b._model.nodes.keys()].find((k) => k.startsWith('automation.'));
+    await b._nodeAction('toggle');
+    return b._$.toast.hidden ? '' : b._$.toast.textContent;
+  });
+  fake.snapFail = false;
+  check('0.22.2 the switch\'s refusal is said in a toast', /Could not turn .* on or off: a snapshot could not be taken/.test(toast), toast);
+  check('0.22.2 switch refused: no unhandled errors', !page.logs.some((l) => /Unhandled|Uncaught/i.test(l)), page.logs);
+  await ctx.close();
+});
+
+// 0.22.2 Put back… whose snapshot of now fails after the dialog was closed: said in a toast, no error thrown
+test('0.22.2 Put back: a failure after the dialog was closed is said, not thrown', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  page.allowFail = [/^functions_board\/snapshot_take$/];
+  await openFn(page, /garage/i);
+  await el(page, async (b) => { b._fbMode = 'full'; await b._snaps.take('named', { name: 'Before' }); });
+  const id = fake.snaps[fake.snaps.length - 1].meta.id;
+  await el(page, async (b, aid) => { const cfg = Object.assign({}, await b._api('GET', `config/automation/config/${aid}`), { alias: 'Renamed since' }); await b._w.saveConfig('automation', aid, cfg); }, Object.keys(fake.autos).find((k) => /left open/i.test(fake.autos[k].alias || '')));
+  await el(page, (b) => b._snapOpen());
+  await fbq(page, `.snapdlg [data-act="snap-plan"][data-id="${id}"]`).click();
+  await fbq(page, '.snapdlg .snaptick').first().waitFor({ timeout: 10000 });
+  let go;
+  fake.snapGate = new Promise((ok) => { go = ok; });
+  fake.snapFail = true;
+  await fbq(page, '.snapdlg [data-act="snap-go"]').click();
+  await el(page, (b) => b._closeModal());
+  go();
+  const toast = await until(async () => (await el(page, (b) => (b._$.toast.hidden ? '' : b._$.toast.textContent))) || null, 5000).catch(() => '');
+  fake.snapFail = false; fake.snapGate = null;
+  check('0.22.2 the failure is said in a toast', /Could not put the snapshot back/.test(toast || ''), toast);
+  check('0.22.2 ... and nothing was thrown', !page.logs.some((l) => /TypeError|Unhandled|Uncaught/i.test(l)), page.logs);
   await ctx.close();
 });

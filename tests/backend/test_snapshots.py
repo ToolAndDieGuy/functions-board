@@ -107,6 +107,28 @@ async def test_old_automatic_snapshots_go_and_their_items_with_them(hass: HomeAs
     assert set(blobs["items"]) == used
 
 
+async def test_one_that_does_not_fit_leaves_the_kept_ones_alone(hass: HomeAssistant, hass_ws_client, monkeypatch) -> None:
+    """(0.22.2) A new snapshot too large for what's left is refused as full, and the snapshots already kept stay,
+    in memory and on disk: the automatic ones weren't let go to make room for one that's then not kept."""
+    monkeypatch.setattr(snapmod, "MAX_SNAPS_BYTES", 4000)
+    await _ready(hass)
+    ws = await hass_ws_client(hass)
+    ids = []
+    for n in range(3):
+        item = {"helper:input_boolean:guest_mode": {"dom": "input_boolean", "id": "guest_mode", "cfg": {"name": f"Guest {n}"}}}
+        ids.append((await _take(ws, item))["result"]["snapshot"]["id"])
+    store = hass.data["functions_board"].snapshots
+    items_before = set(store.blobs.data["items"])
+    big = {"script:script.big": {"dom": "script", "entity_id": "script.big", "id": "big", "cfg": {"alias": "x" * 6000}}}
+    res = await _take(ws, big)
+    assert not res["success"] and "full" in json.dumps(res["error"]), res
+    await ws.send_json_auto_id({"type": "functions_board/snapshots"})
+    kept = [s["id"] for s in (await ws.receive_json())["result"]["snapshots"]]
+    assert kept == ids
+    assert set(store.blobs.data["items"]) == items_before
+    assert set(store.blobs.data["maps"]) == set(ids)
+
+
 async def test_what_the_board_may_send(hass: HomeAssistant, hass_ws_client) -> None:
     """Only automations, scripts, scenes and the helpers made in the UI, under keys that match what they are; an
     unknown token is refused, as is one another user started."""

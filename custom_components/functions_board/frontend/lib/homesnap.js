@@ -17,14 +17,20 @@ export const SNAP_PART_BYTES = 1000000;
 // configs read at the same time (0.22.1: a pool kept full, not batches waiting for their slowest)
 export const SNAP_AT_ONCE = 16;
 // how long the snapshot taken on opening stands for the first write, when nothing was heard to change since
-export const SNAP_REUSE_MS = 10 * 60 * 1000;
+// (0.22.2: two minutes, from ten: a helper's settings edited elsewhere make no event the board hears)
+export const SNAP_REUSE_MS = 2 * 60 * 1000;
+// after a snapshot before the first write couldn't be taken, the writes asked this soon after are refused with the
+// same reason rather than each gathering the whole home again (0.22.2: a batch of 50 was 50 gathers)
+export const SNAP_RETRY_MS = 15 * 1000;
 
 // items in parts of at most `max` bytes (as JSON), in their order
+// (0.22.2: counted in UTF-8 bytes, as the integration counts them, not in JavaScript's UTF-16 units)
+const UTF8 = new TextEncoder();
 export function snapParts(items, max = SNAP_PART_BYTES) {
   const parts = [];
   let cur = {}, size = 0;
   for (const [k, v] of Object.entries(items)) {
-    const n = JSON.stringify(v).length + k.length + 8;
+    const n = UTF8.encode(JSON.stringify(v)).length + UTF8.encode(k).length + 8;
     if (size && size + n > max) { parts.push(cur); cur = {}; size = 0; }
     cur[k] = v; size += n;
   }
@@ -46,6 +52,7 @@ export class HomeSnapshots {
     this._gen = 0;        // changes heard (heard()): one heard after the open snapshot began makes it stale
     this._opened = null;  // the snapshot taken on opening: { p, gen, at }
     this._first = null;   // the snapshot before this session's first write (a promise), once asked
+    this._failed = null;  // the last time that failed: { at, error }
     this.last = null;     // the newest snapshot this board took or found the same: { snapshot, stored }
   }
 
@@ -141,13 +148,27 @@ export class HomeSnapshots {
   // while it's taken waits for the same one; if it can't be taken, the write doesn't happen (asked again next time)
   async beforeWrite(what) {
     if (!this.ok()) return null;
+    if (!this._first && this._failed && this.now() - this._failed.at < SNAP_RETRY_MS) throw this._failed.error;
     if (!this._first) {
       this._first = this._stands().then((r) => r || this.take('write', { cause: what && what.kind })).catch((e) => {
         this._first = null; this._opened = null;
-        throw Object.assign(new Error('a snapshot could not be taken before changing anything: ' + errText(e)), { code: 'no_snapshot', cause: e });
+        const err = Object.assign(new Error('a snapshot could not be taken before changing anything: ' + errText(e)), { code: 'no_snapshot', cause: e });
+        this._failed = { at: this.now(), error: err };
+        throw err;
       });
     }
     return this._first;
+  }
+
+  // ---- a snapshot of how things are now, taken on purpose (before putting one back): it stands for this session's
+  // first write too, so the writes after it don't wait for another (0.22.2)
+  takeNow(cause) {
+    const p = this.take('write', { cause });
+    if (this.ok() && !this._first) {
+      this._first = p;
+      p.then(() => { this._failed = null; }, () => { if (this._first === p) this._first = null; });
+    }
+    return p;
   }
 
   // ---- what's kept (read)
