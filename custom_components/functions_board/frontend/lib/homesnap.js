@@ -5,7 +5,8 @@
 // snapshot back is done through the write gateway.
 //
 // When: on opening the board (kept only if something changed since the newest), always before the first write of a
-// session (the write gateway's hook: the write waits for it, and doesn't happen if it fails), and by name.
+// session (the write gateway's hook: the write waits for it, and doesn't happen if it fails), and by name. The one
+// taken on opening is that snapshot too (0.22.1) when nothing was heard to change since it began and it's recent.
 
 import { errText } from './writer.js';
 
@@ -13,8 +14,10 @@ import { errText } from './writer.js';
 export const SNAP_HELPERS = ['input_boolean', 'input_number', 'input_text', 'input_select', 'input_datetime', 'input_button', 'counter', 'timer', 'schedule'];
 // a part the board sends at once (a websocket message is at most 4 MB)
 export const SNAP_PART_BYTES = 1000000;
-// configs read at the same time
-const SNAP_AT_ONCE = 8;
+// configs read at the same time (0.22.1: a pool kept full, not batches waiting for their slowest)
+export const SNAP_AT_ONCE = 16;
+// how long the snapshot taken on opening stands for the first write, when nothing was heard to change since
+export const SNAP_REUSE_MS = 10 * 60 * 1000;
 
 // items in parts of at most `max` bytes (as JSON), in their order
 export function snapParts(items, max = SNAP_PART_BYTES) {
@@ -39,6 +42,9 @@ export class HomeSnapshots {
     this.ok = opt.ok || (() => true);
     this.entities = opt.entities || (() => []);
     this.loaded = opt.loaded || (() => true);
+    this.now = opt.now || (() => Date.now());
+    this._gen = 0;        // changes heard (heard()): one heard after the open snapshot began makes it stale
+    this._opened = null;  // the snapshot taken on opening: { p, gen, at }
     this._first = null;   // the snapshot before this session's first write (a promise), once asked
     this.last = null;     // the newest snapshot this board took or found the same: { snapshot, stored }
   }
@@ -74,7 +80,9 @@ export class HomeSnapshots {
         });
       });
     }
-    for (let i = 0; i < jobs.length; i += SNAP_AT_ONCE) await Promise.all(jobs.slice(i, i + SNAP_AT_ONCE).map((j) => j()));
+    let next = 0;
+    const worker = async () => { while (next < jobs.length) await jobs[next++](); };
+    await Promise.all(Array.from({ length: Math.min(SNAP_AT_ONCE, jobs.length) }, worker));
     // in a fixed order, whatever order the answers came in
     return Object.fromEntries(Object.keys(items).sort().map((k) => [k, items[k]]));
   }
@@ -105,13 +113,37 @@ export class HomeSnapshots {
     return r;
   }
 
+  // ---- something in Home Assistant changed (a registry, a config saved or reloaded, or the board heard nothing for a
+  // while): the snapshot taken on opening no longer stands for the first write
+  heard() { this._gen++; }
+
+  // ---- the snapshot on opening the board (0.22.1): none if the first write already took one
+  opened() {
+    if (this._opened) return this._opened.p;
+    if (!this.ok() || this._first) return this._first || null;
+    const o = { gen: this._gen, at: this.now() };
+    o.p = this.take('open');
+    this._opened = o;
+    return o.p;
+  }
+  // the open snapshot, when it stands for the first write: done (waited for, if it's being taken), nothing heard to
+  // change since it began, and recent
+  async _stands() {
+    const o = this._opened;
+    if (!o) return null;
+    let r;
+    try { r = await o.p; } catch (e) { return null; }
+    if (o.gen !== this._gen || this.now() - o.at > SNAP_REUSE_MS || !r) return null;
+    return r;
+  }
+
   // ---- the write gateway's hook: the first write of this session waits for a snapshot, and every write asked
   // while it's taken waits for the same one; if it can't be taken, the write doesn't happen (asked again next time)
   async beforeWrite(what) {
     if (!this.ok()) return null;
     if (!this._first) {
-      this._first = this.take('write', { cause: what && what.kind }).catch((e) => {
-        this._first = null;
+      this._first = this._stands().then((r) => r || this.take('write', { cause: what && what.kind })).catch((e) => {
+        this._first = null; this._opened = null;
         throw Object.assign(new Error('a snapshot could not be taken before changing anything: ' + errText(e)), { code: 'no_snapshot', cause: e });
       });
     }

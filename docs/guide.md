@@ -159,7 +159,9 @@ scripts, scenes and helpers made in Home Assistant's UI, the settings of helpers
 group, threshold …), labels and categories, the names, icons, areas, labels and categories of what they cover, and the
 board's own functions, layouts and saved checks. One is taken a few seconds after the board opens (kept only when
 something changed since the newest), and one always before the first change the board makes in a session; if it can't
-be taken, the change isn't made.
+be taken, the change isn't made. The one taken on opening counts as that one when nothing was heard to change since and
+it's less than ten minutes old. While a change waits for a snapshot, the board says so, and the button you pressed
+stays busy until it's done.
 
 **Snapshots** (in the list's tools) lists them, newest first: when each was taken and why, and how many pieces it
 holds. **Take a snapshot** keeps one under a name ("Before rewiring the garage"); named ones are kept until you have
@@ -236,7 +238,7 @@ are the way.
 
 <table>
 <tr>
-<td width="70%" valign="top"><b>Import</b> finds the systems already in your setup, from how your automations and scripts are wired and the categories you already use.<br><br><img src="images/import.png" alt="The import manager listing Garage, Furnace filter and Morning, with the Garage group opened to show its automations, script and helpers"></td>
+<td width="70%" valign="top"><b>Import</b> finds the systems already in your setup, from how your automations and scripts are wired and the categories you already use. With a function open, each group found has a button to add its pieces to that function instead of making a new one (one Undo takes them back out).<br><br><img src="images/import.png" alt="The import manager listing Garage, Furnace filter and Morning, with the Garage group opened to show its automations, script and helpers"></td>
 <td width="30%" valign="top"><b>On a phone</b> the board works the same. Swipe to move around; hold a box for half a second (until it lifts and the phone buzzes) to move it. In the phone app, Home Assistant's editors open full screen, and Back returns to the board.<br><br><img src="images/phone.png" alt="The Garage function on a phone"></td>
 </tr>
 </table>

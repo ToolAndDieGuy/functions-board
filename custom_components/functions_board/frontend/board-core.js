@@ -44,7 +44,7 @@ export class FunctionsBoard extends HTMLElement {
       // the board's own data, kept and shared (0.22.0): every write of it through BoardSync
       this._sync = new BoardSync(this._ha, { key: STORE, client: () => this._client() });
       this._snaps = new HomeSnapshots(this._ha, { ok: () => this._snapOK, entities: () => this._ents, loaded: (id) => !!(this._hass && this._hass.states[id]) });
-      this._w = new Writer(this._ha, { clock: this._clock, can: (level) => level === 'organise' || this._full(), changed: (keys) => keys.forEach((k) => this._store && this._store.changed(k)), before: (what) => this._snaps.beforeWrite(what) });
+      this._w = new Writer(this._ha, { clock: this._clock, can: (level) => level === 'organise' || this._full(), changed: (keys) => keys.forEach((k) => this._store && this._store.changed(k)), before: (what) => this._beforeWrite(what) });
       this._haConn = {
         subscribeMessage: (cb, m, o) => this._ha.sub(m, cb, o),
         subscribeEvents: (cb, type, o) => this._ha.sub({ type: 'subscribe_events', event_type: type }, cb, o),
@@ -298,13 +298,25 @@ export class FunctionsBoard extends HTMLElement {
       if (this._hass.states[x] || this._entMap.has(x)) return x;
       return this._regIdMap.get(x) || null;
     }
-    // acts: [{ text, fn }] buttons such as Undo or Go there; a toast with buttons stays up longer
-    _toast(msg, acts) {
+    // acts: [{ text, fn }] buttons such as Undo or Go there; a toast with buttons stays up longer. keep: a name, for a
+    // toast that stays until _toastOff(name) (or another toast takes its place)
+    _toast(msg, acts, keep) {
       const t = this._$.toast;
       this._toastActs = acts || [];
+      this._toastKeep = keep || null;
       t.innerHTML = `<span>${esc(msg)}</span>` + this._toastActs.map((a, i) => `<button data-act="toast-act" data-i="${i}">${esc(a.text)}</button>`).join('');
       t.hidden = false;
-      this._clock.after('toast', this._toastActs.length ? 9000 : 4500, () => { t.hidden = true; this._toastActs = []; });
+      if (keep) this._clock.cancel('toast');
+      else this._clock.after('toast', this._toastActs.length ? 9000 : 4500, () => { t.hidden = true; this._toastActs = []; });
+    }
+    _toastOff(keep) { if (this._toastKeep === keep) { this._toastKeep = null; this._$.toast.hidden = true; } }
+    // the write gateway's hook (0.22.1): the first write waits for a snapshot of the home; if that takes a moment, the
+    // board says so until it's done
+    async _beforeWrite(what) {
+      const p = this._snaps.beforeWrite(what);
+      let done = false;
+      this._clock.after('snap-wait', 300, () => { if (!done) this._toast(T('snap_wait'), null, 'snap'); });
+      try { return await p; } finally { done = true; this._clock.cancel('snap-wait'); this._toastOff('snap'); }
     }
     _fatal(e) {
       console.error('functions-board', e);
@@ -439,7 +451,7 @@ export class FunctionsBoard extends HTMLElement {
         this._resumeCapture();
         if (this._regWarm) this._clock.after('warm', 600, () => this._refreshWarm());
         // a snapshot on opening the board, once the page is up (kept only if something changed since the newest)
-        if (this._snapOK && !this._snapOpened) { this._snapOpened = true; this._clock.after('snap-open', 5000, () => this._ha.soft(this._snaps.take('open'), 'a snapshot on opening the board', null)); }
+        if (this._snapOK && !this._snapOpened) { this._snapOpened = true; this._clock.after('snap-open', 5000, () => this._ha.soft(this._snaps.opened(), 'a snapshot on opening the board', null)); }
       } catch (e) { this._fatal(e); }
       this._booting = false;
     }
@@ -503,7 +515,7 @@ export class FunctionsBoard extends HTMLElement {
     _subscribe() {
       if (this._unsubs.length || !this._hass) return;
       const c = this._haConn;
-      const reload = () => { this._store.changed('reg'); this._store.changed('dtrig:'); this._store.changed('zw:'); this._clock.after('reg', 1200, () => this._reload()); };
+      const reload = () => { this._snaps.heard(); this._store.changed('reg'); this._store.changed('dtrig:'); this._store.changed('zw:'); this._clock.after('reg', 1200, () => this._reload()); };
       this._unsubs = [
         c.subscribeEvents((ev) => this._onRegistry(ev), 'entity_registry_updated'),
         // devices: only creation, removal, and labels, names or areas changing matter to the board (5.5)
@@ -524,6 +536,7 @@ export class FunctionsBoard extends HTMLElement {
     // the registries, and opens the function again (a load is shared with one in flight asked late enough)
     _catchUp() {
       if (!this._data || this._booting) return;
+      this._snaps.heard();
       this._store.changed('cfg:'); this._store.changed('reg');
       this._src = new Map(); this._grefs = null; this._cfgGen = (this._cfgGen || 0) + 1;
       this._regWarm = false;
@@ -540,6 +553,7 @@ export class FunctionsBoard extends HTMLElement {
     }
     // configs changed: forget the cached ones and redraw the open function, at most once a second
     _configChanged() {
+      this._snaps.heard();
       this._store.changed('cfg:'); this._src = new Map(); this._grefs = null; this._cfgGen = (this._cfgGen || 0) + 1;
       this._clock.once('probscan2', 3000, () => this._scanProblems());
       this._clock.once('cfg', 1000, () => {
@@ -572,6 +586,7 @@ export class FunctionsBoard extends HTMLElement {
         const c = this._capture;
         if (await this._captureMatch(id, c)) await this._captured(id, c);
       } else if (d.action === 'update' && id && this._isWatched(id)) await this._rewatch(id);
+      this._snaps.heard();
       if (id && /^(automation|script)\./.test(id)) this._store.changed('cfg:' + id);
       // every change to the registry makes what's held older than it (as of now waits for the reload)
       this._store.changed('reg');
@@ -2069,9 +2084,20 @@ export class FunctionsBoard extends HTMLElement {
       if (a && this._ver && !VER_OK_ACTS.test(a)) { this._toast(T('ver_readonly')); return; }
       const h = a && this._acts().get(a);
       const inMenu = !!(this._menuEl && this._menuEl.contains(el));
-      if (h) h(el, { a, label, need, ev });
+      // a button whose action is still being carried out takes no second click (0.22.1)
+      if (el.getAttribute('aria-busy') === 'true') return;
+      const r = h ? h(el, { a, label, need, ev }) : null;
+      if (r && typeof r.then === 'function') this._busy(el, r);
       // a menu item done is a menu closed (the problems' ⋯ items are the row's own actions, which don't close it)
       if (inMenu && this._menuEl && this._menuEl.contains(el)) this._closeMenu();
+    }
+    // a handler that returns a promise: its button says it's busy, and is off, until the promise settles
+    _busy(el, p) {
+      el.setAttribute('aria-busy', 'true');
+      const off = el.tagName === 'BUTTON' && !el.disabled;
+      if (off) el.disabled = true;
+      const end = () => { el.removeAttribute('aria-busy'); if (off) el.disabled = false; };
+      p.then(end, end);
     }
     _acts() { return this._actMap || (this._actMap = actionMap(this._actionTables())); }
     /* ---------- actions (0.10.0): what every button does, one table per view ----------
@@ -2090,7 +2116,7 @@ export class FunctionsBoard extends HTMLElement {
           },
           'newfn': () => { this._fnModal(null); },
           'fn-goto': (el) => { this._closeModal(); this._open(el.dataset.label); },
-          'fn-restore': (el) => { this._restoreFn(el.dataset.label); },
+          'fn-restore': (el) => this._restoreFn(el.dataset.label),
           'hamenu': () => { this.dispatchEvent(new Event('hass-toggle-menu', { bubbles: true, composed: true })); },
           'find-x': () => { this._findClear(); },
           'find-go': (el) => { if (!this._findGo(el.dataset.key)) this._findAdd(el, el.dataset.key); },
@@ -2099,7 +2125,7 @@ export class FunctionsBoard extends HTMLElement {
           'find-to': (el) => { this._findTo(el.dataset.key, el.dataset.label); },
           'left-add': (el) => { this._leftAddMenu(el, el.dataset.id); },
           'left-to': (el) => { this._leftTo(el.dataset.id, el.dataset.label); },
-          'left-new': (el) => { this._leftNew(el.dataset.id); },
+          'left-new': (el) => this._leftNew(el.dataset.id),
           'fn-menu': (el) => { this._fnMenu(el, el.dataset.label); },
           'fnm-edit': (el) => { this._closeMenu(); this._fnModal(el.dataset.label); },
           'fnm-hide': (el) => { this._closeMenu(); this._hideFunction(el.dataset.label); },
@@ -2128,7 +2154,7 @@ export class FunctionsBoard extends HTMLElement {
           'nb-new': (el, { need }) => { if (need() && !this._ver) this._bldNew(); },
           'nb-add-btn': () => { this._bldButton(true); },
           'nb-del-btn': (el) => { this._bldButton(false, +el.dataset.i); },
-          'nb-save': () => { this._bldSave(); },
+          'nb-save': () => this._bldSave(),
           'nb-try': () => { this._bldTry(); },
           'nb-ha': () => { this._bldHA(); },
           'ar-new': (el, { need }) => { if (need() && !this._ver) this._arNew(el.dataset.kind); },
@@ -2204,7 +2230,7 @@ export class FunctionsBoard extends HTMLElement {
           'tw-explain': () => { this._twExplain(); },
           'tw-sandbox': () => { this._twSandbox(); },
           'tw-yaml': () => { this._twYaml(); },
-          'tw-save': () => { this._twSave(); },
+          'tw-save': () => this._twSave(),
         },
         // the import manager
         manager: {
@@ -2218,19 +2244,20 @@ export class FunctionsBoard extends HTMLElement {
           'mgr-left': () => { this._mgr.leftOpen = !this._mgr.leftOpen; this._renderManager(); },
           'mgr-merge': (el) => { const o = this._mgr.offers[+el.dataset.o]; if (o) this._mgrJoin(o.parts.join(',')); },
           'mgr-merge-menu': (el) => { this._mgrMergeMenu(el, +el.dataset.ci); },
+          'mgr-to-open': (el) => this._mgrToOpen(+el.dataset.ci),
           'mgr-merge-to': (el) => { this._closeMenu(); this._mgrJoin(el.dataset.a + ',' + el.dataset.b); },
           'mgr-split': (el) => { const c = this._mgr.cands[+el.dataset.ci]; if (c) this._mgrJoin(c.key, true); },
           'mgr-expand': (el) => { const x = this._mgr.expanded, i = +el.dataset.ci; if (x.has(i)) x.delete(i); else x.add(i); this._renderManager(); },
-          'mgr-import-one': (el) => { this._mgrImport([+el.dataset.ci]); },
-          'mgr-import-sel': () => { this._mgrImport([...this._mgr.sel]); },
+          'mgr-import-one': (el) => this._mgrImport([+el.dataset.ci]),
+          'mgr-import-sel': () => this._mgrImport([...this._mgr.sel]),
           'mgr-selall': () => {
             const g = this._mgr, avail = (g.cands || []).map((c, i) => (c.fn && !c.missing.length ? -1 : i)).filter((i) => i >= 0);
             g.sel = g.sel.size === avail.length ? new Set() : new Set(avail);
             this._renderManager();
           },
           'mgr-rescan': () => { this._mgr.cands = null; this._scanFunctions(); },
-          'mgr-labels-add': () => { this._mgrLabelsAdd(); },
-          'mgr-pick-add': () => { this._mgrPickAdd(); },
+          'mgr-labels-add': () => this._mgrLabelsAdd(),
+          'mgr-pick-add': () => this._mgrPickAdd(),
           'mgr-ptype': (el) => { this._mgr.ptype = el.dataset.ptype; this._mgr.pshow = 200; this._renderPicks(); },
           'mgr-more': () => { this._mgr.pshow = (this._mgr.pshow || 200) + 200; this._renderPicks(); },
           'mgr-pickall': () => { (this._mgr.pshownKeys || []).forEach((k) => this._pick.add(k)); this._renderPicks(); this._mgrFootRefresh(); },
@@ -2280,7 +2307,7 @@ export class FunctionsBoard extends HTMLElement {
             if (n) this._openItem(n);
           },
           'arw-edit': (el) => { const n = this._model && this._model.nodes.get(el.dataset.key); this._closeModal(); if (n) this._openItem(n); },
-          'arw-save': () => { this._arwSave(); },
+          'arw-save': () => this._arwSave(),
           'lnk-pick': (el) => { if (this._arw) { this._arw.pick = +el.dataset.i; this._renderLinkDlg(); } },
           'nr-open': () => { this._openNodeRed(); },
           'lnk-kind': (el) => { if (this._arw) { this._arw.pick = Math.max(0, this._arw.choices.findIndex((c) => c.kind === el.dataset.k)); this._renderLinkDlg(); } },
@@ -2381,7 +2408,7 @@ export class FunctionsBoard extends HTMLElement {
           'ver-sbx': (el) => { this._verOpenTab(el.dataset.id, true); },
           'ver-sbx-cur': () => { this._verTrySandbox(); },
           'ver-restore': (el) => { this._verRestore(el.dataset.id); },
-          'ver-restore-go': () => { this._verRestoreGo(); },
+          'ver-restore-go': () => this._verRestoreGo(),
           'ver-edit': (el) => { this._verEditDlg(el.dataset.id); },
           'ver-edit-save': () => { this._verEditSave(); },
           'ver-del': (el) => { this._verDelDlg(el.dataset.id); },
@@ -2461,11 +2488,11 @@ export class FunctionsBoard extends HTMLElement {
         // snapshots (0.22.0)
         snaps: {
           'snap-open': () => { this._snapOpen(); },
-          'snap-take': () => { this._snapTake(); },
+          'snap-take': () => this._snapTake(),
           'snap-plan': (el) => { this._snapPlan(el.dataset.id); },
           'snap-yaml': (el) => { this._snapYaml(el.dataset.id); },
           'snap-back': () => { if (this._snr) { this._snr.view = 'list'; this._snr.err = ''; this._snapDraw(); } },
-          'snap-go': () => { this._snapGo(); },
+          'snap-go': () => this._snapGo(),
         },
         replace: {
           'rep-open': () => { this._repOpen({}); },
@@ -2476,7 +2503,7 @@ export class FunctionsBoard extends HTMLElement {
           'rep-broken': (el) => { this._repAct('broken', el); },
           'rep-sugg': (el) => { this._repAct('sugg', el); },
           'rep-manual': (el) => { this._repAct('manual', el); },
-          'rep-apply': () => { this._repApply(); },
+          'rep-apply': () => this._repApply(),
           'prob-replace': (el) => { this._repOpen({ from: el.dataset.ref }); },
           'imp-replace': (el) => { this._repOpen({ from: el.dataset.ref }); },
         },
@@ -2484,12 +2511,12 @@ export class FunctionsBoard extends HTMLElement {
         dialogs: {
           'fn-rename': () => { const i = this._$.modal.querySelector('input[name=name]'), c = this._$.modal.querySelector('.clash'); if (c) c.remove(); if (i) { i.focus(); i.select(); } },
           'modal-cancel': () => { this._closeModal(); },
-          'modal-save': () => { this._saveFn(); },
+          'modal-save': () => this._saveFn(),
           'about': () => { this._aboutModal(); },
           'diag': (el) => { this._diagModal(el.dataset.ver || null); },
           'diag-go': () => { this._diagGo(false); },
           'diag-copy': () => { this._diagGo(true); },
-          'del-go': () => { this._deleteGo(); },
+          'del-go': () => this._deleteGo(),
           'undo': () => { this._undo(); },
           'redo': () => { this._redo(); },
           'toast-act': (el) => {

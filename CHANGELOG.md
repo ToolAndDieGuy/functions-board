@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.22.1 (2026-12-06)
+
+The first change of a session waits for a snapshot without leaving you guessing, snapshots are quicker, and Import can add what it finds to the function that's open.
+
+**Fixes**
+- **The first change of a session no longer seems to do nothing.** It waits for a snapshot of your home, which takes a few seconds in a large one; now the board says it's taking a snapshot, and the button you pressed shows it's busy and takes no second click (a second click on Create could make the function twice).
+- **Snapshots are quicker to take:** configs are read 16 at a time, and the snapshot taken when the board opens counts for the first change when nothing changed since and it's less than ten minutes old, so that change doesn't wait for another.
+
+**Import**
+- **Add a group to the function that's open:** with a function open, each group Detected functions finds has a button that adds its pieces to that function instead of making a new one. One Undo takes them back out.
+
 ## 0.22.0 (2026-12-06)
 
 Snapshots of your home, kept before the board changes anything, and a way to put one back. Underneath, every change the board makes now goes through one place that checks it first.

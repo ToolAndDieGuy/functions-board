@@ -1,6 +1,6 @@
 // Snapshots of the whole home (0.22.0, class HomeSnapshots in lib/homesnap.js): what the board reads and sends,
 // in parts, and the write gateway's hook before the first write. Run: node --test tests/homesnap.test.js
-const { HomeSnapshots, snapParts } = require('./lib/board-lib');
+const { HomeSnapshots, snapParts, SNAP_AT_ONCE, SNAP_REUSE_MS } = require('./lib/board-lib');
 const { check } = require('./lib/check');
 
 // a Home Assistant with two automations (one from YAML, without a stored config), a script, a UI scene, a helper list
@@ -14,6 +14,7 @@ function pretend(o = {}) {
       if (m.type === 'input_boolean/list') return [{ id: 'guest_mode', name: 'Guest mode' }];
       if (/\/list$/.test(m.type)) return null;
       if (m.type === 'functions_board/snapshot_part') { if (o.failPart) throw Object.assign(new Error('the store is full'), { code: 'too_large' }); return { token: m.token || 'T1' }; }
+      if (m.type === 'functions_board/snapshot_take' && o.failTake && o.failTake(m)) throw Object.assign(new Error('no room'), { code: 'too_large' });
       if (m.type === 'functions_board/snapshot_take') return { snapshot: { id: 's1', reason: m.reason, cause: m.what || '' }, stored: true };
     }
     if (kind === 'api') {
@@ -25,7 +26,12 @@ function pretend(o = {}) {
     if (kind === 'ws' && a[0].type === 'functions_board/snapshot_current') return { items: { 'label:garage': { name: 'Garage' } } };
     return null;
   };
-  const go = (kind, a) => { calls.push({ kind, a }); return Promise.resolve().then(() => answer(kind, a)); };
+  const live = { n: 0, max: 0 };
+  const go = (kind, a) => {
+    calls.push({ kind, a });
+    live.n++; live.max = Math.max(live.max, live.n);
+    return new Promise((res) => setTimeout(res, o.slow ? 2 : 0)).then(() => { live.n--; return answer(kind, a); });
+  };
   const link = { ask: (m, op) => go('ws', [m, op]), api: (...a) => go('api', a) };
   const ents = [
     { entity_id: 'automation.garage_left_open', platform: 'automation', unique_id: '1001' },
@@ -34,8 +40,9 @@ function pretend(o = {}) {
     { entity_id: 'scene.evening', platform: 'homeassistant', unique_id: 'evening' },
     { entity_id: 'light.kitchen', platform: 'hue' },
     { entity_id: 'script.left_over', platform: 'script', unique_id: 'left_over' },
-  ];
-  return { calls, snaps: new HomeSnapshots(link, { ok: () => o.ok !== false, entities: () => ents, loaded: (id) => id !== 'script.left_over' }) };
+  ].concat(Array.from({ length: o.many || 0 }, (_, i) => ({ entity_id: 'automation.a' + i, platform: 'automation', unique_id: 'a' + i })));
+  const clock = { t: 1000 };
+  return { calls, live, clock, snaps: new HomeSnapshots(link, { ok: () => o.ok !== false, entities: () => ents, loaded: (id) => id !== 'script.left_over', now: () => clock.t }) };
 }
 const refused = async (p) => { try { await p; return null; } catch (e) { return e; } };
 
@@ -84,6 +91,56 @@ const refused = async (p) => { try { await p; return null; } catch (e) { return 
     const before = calls.length;
     await refused(snaps.beforeWrite({ kind: 'automation.save' }));
     check('... and is tried again on the next write', calls.length > before, null);
+  }
+  // ---- reading many at once (0.22.1): a pool kept full, never more than its size
+  {
+    const { snaps, live } = pretend({ many: 100, slow: true });
+    await snaps.gather();
+    check('gather: configs read through a pool of ' + SNAP_AT_ONCE + ', kept full', live.max === SNAP_AT_ONCE, live.max);
+  }
+
+  // ---- the snapshot on opening stands for the first write (0.22.1)
+  const reasons = (calls) => calls.filter((c) => c.kind === 'ws' && c.a[0].type === 'functions_board/snapshot_take').map((c) => c.a[0].reason);
+  {
+    const { snaps, calls } = pretend({ slow: true });
+    const open = snaps.opened();
+    const w = await snaps.beforeWrite({ kind: 'label.create' });
+    check('opened: a write asked while it\'s taken waits for it, and no other is taken', reasons(calls).join() === 'open' && w === await open, reasons(calls));
+    check('... asked again, it is the same snapshot', snaps.opened() === open, null);
+  }
+  {
+    const { snaps, calls, clock } = pretend();
+    await snaps.opened();
+    clock.t += SNAP_REUSE_MS - 1000;
+    await snaps.beforeWrite({ kind: 'label.create' });
+    check('opened: done and recent, nothing heard since: the first write uses it', reasons(calls).join() === 'open', reasons(calls));
+  }
+  {
+    const { snaps, calls } = pretend({ slow: true });
+    const open = snaps.opened();
+    snaps.heard();
+    await open;
+    await snaps.beforeWrite({ kind: 'label.create' });
+    check('opened: a change heard after it began: the first write takes its own', reasons(calls).join() === 'open,write', reasons(calls));
+  }
+  {
+    const { snaps, calls, clock } = pretend();
+    await snaps.opened();
+    clock.t += SNAP_REUSE_MS + 1000;
+    await snaps.beforeWrite({ kind: 'label.create' });
+    check('opened: too old: the first write takes its own', reasons(calls).join() === 'open,write', reasons(calls));
+  }
+  {
+    const { snaps, calls } = pretend({ failTake: (m) => m.reason === 'open' });
+    await refused(snaps.opened());
+    await snaps.beforeWrite({ kind: 'label.create' });
+    check('opened: one that failed: the first write takes its own', reasons(calls).join() === 'open,write', reasons(calls));
+  }
+  {
+    const { snaps, calls } = pretend();
+    await snaps.beforeWrite({ kind: 'label.create' });
+    const r = await snaps.opened();
+    check('opened: after the first write took one, none is taken on opening', reasons(calls).join() === 'write' && r, reasons(calls));
   }
   {
     const { snaps, calls } = pretend({ ok: false });
