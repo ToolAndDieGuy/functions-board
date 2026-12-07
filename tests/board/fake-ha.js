@@ -400,6 +400,8 @@ class FakeHA {
       case 'functions_board/snapshot_take': {
         this._admin();
         (this.snapAsked = this.snapAsked || []).push(m.reason);
+        // a test can hold a snapshot (snapGate: a promise), as a large home takes a while to gather and keep
+        if (this.snapGate) await this.snapGate;
         if (this.snapFail) throw new HAError('full', 'Snapshots are full');
         this.snaps = this.snaps || [];
         const sent = m.token ? (this.snapParts || {})[m.token] : {};

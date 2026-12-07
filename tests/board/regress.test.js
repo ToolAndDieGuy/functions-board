@@ -4173,9 +4173,9 @@ test('0.22.0 Snapshots: on opening, before the first write, and no write without
   const first = (fake.snaps || [])[0];
   check('0.22.0 the import\'s first write waited for a snapshot, named by it', !!first && first.meta.reason === 'write' && first.meta.cause === 'label.create', (fake.snaps || []).map((x) => x.meta));
   check('0.22.0 ... with the automations\' and scripts\' configs (the test home\'s helpers are YAML: none made in the UI)', !!first && Object.keys(first.items).some((k) => k.startsWith('automation:automation.garage')) && Object.keys(first.items).some((k) => k.startsWith('script:')) && first.items['automation:automation.garage_left_open'].cfg.alias, first && Object.keys(first.items));
-  const opened = await until(async () => ((fake.snapAsked || []).includes('open')) || null, 12000);
-  // (kept here: the import labelled things after the snapshot before its first write)
-  check('0.22.0 a snapshot is asked for a few seconds after the board opens', !!opened, { asked: fake.snapAsked, kept: fake.snaps.map((x) => x.meta.reason) });
+  // (0.22.1: the snapshot on opening is that one: none is asked again once the timer comes)
+  const opened = await el(page, async (b) => { await b._snaps.opened(); return true; });
+  check('0.22.1 a first write before the snapshot on opening: none is asked on opening after it', opened && !(fake.snapAsked || []).includes('open'), { asked: fake.snapAsked, kept: fake.snaps.map((x) => x.meta.reason) });
   fake.calls.length = 0;
   await el(page, async (b) => {
     b._fbMode = 'full';
@@ -4289,5 +4289,77 @@ test('0.22.0 Recorded layout undo: moved elsewhere since, Undo says so', async (
   });
   check('0.22.0 layout Undo: moved elsewhere since, it says so and the box stays where the other board put it', /changed since/i.test(r.toast || '') && r.kept === JSON.stringify({ x: 5, y: 5 }), r);
   check('0.22.0 ... as the step left it, Undo puts the box back', r.undone === r.was, r);
+  await ctx.close();
+});
+
+// 0.22.1 the first write of a session waited for a snapshot of the whole home with nothing on screen to say so: on a
+// real home, Create in New function did nothing for several seconds. Now a button whose action is being carried out
+// says it's busy and takes no second click, and the board says it's taking a snapshot while a write waits for one
+test('0.22.1 the first write: Create says it\'s busy while the snapshot is taken, and makes one function', async ({ browser, fake }) => {
+  let go;
+  fake.snapGate = new Promise((r) => { go = r; });
+  const { ctx, page } = await session(browser);
+  await el(page, (b) => b._fnModal(null));
+  await fbq(page, '.modal input[name="name"]').fill('Slow one');
+  await fbq(page, '.modal [data-act="modal-save"]').click();
+  await until(async () => ((fake.snapAsked || []).length) || null, 5000);
+  await sleep(500);
+  const mid = await el(page, (b) => {
+    const btn = b._$.modal.querySelector('[data-act="modal-save"]');
+    btn.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true }));   // a second click while it's busy
+    return { busy: btn.getAttribute('aria-busy'), off: btn.disabled, toast: b._$.toast.hidden ? '' : b._$.toast.textContent };
+  });
+  check('0.22.1 while the snapshot is taken, Create is busy and off', mid.busy === 'true' && mid.off, mid);
+  check('0.22.1 ... and the board says it\'s taking a snapshot before the first change', /Taking a snapshot of your home/.test(mid.toast), mid);
+  go();
+  await until(async () => fake.labels.some((l) => l.name === 'Slow one') || null, 10000);
+  await fake.idle(500);
+  const after = await el(page, (b) => ({ modal: !b._$.modal.hidden, toast: b._$.toast.hidden ? '' : b._$.toast.textContent }));
+  check('0.22.1 ... then one function is made, however many clicks', fake.labels.filter((l) => l.name === 'Slow one').length === 1 && !after.modal, { labels: fake.labels.map((l) => l.name), after });
+  check('0.22.1 ... and the snapshot note is gone', !/Taking a snapshot/.test(after.toast), after);
+  check('0.22.1 slow first write: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+// 0.22.1 the snapshot taken on opening the board stands for the first write when nothing was heard to change since:
+// the first write doesn't wait for a second one
+test('0.22.1 the snapshot on opening stands for the first write', async ({ browser, fake }) => {
+  const { ctx, page } = await session(browser);
+  const opened = await until(async () => ((fake.snapAsked || []).includes('open')) || null, 12000);
+  check('0.22.0 a snapshot is asked for a few seconds after the board opens', !!opened, fake.snapAsked);
+  await el(page, async (b) => { await b._snaps.opened(); });
+  await el(page, (b) => b._fnModal(null));
+  await fbq(page, '.modal input[name="name"]').fill('After opening');
+  await fbq(page, '.modal [data-act="modal-save"]').click();
+  await until(async () => fake.labels.some((l) => l.name === 'After opening') || null, 10000);
+  check('0.22.1 the first write used the snapshot on opening: no other was asked', (fake.snapAsked || []).join() === 'open', fake.snapAsked);
+  // a change heard since (another board or Home Assistant's editor): a new session's first write takes its own
+  fake.snapAsked = [];
+  await el(page, async (b) => { b._snaps._first = null; b._snaps.heard(); await b._w.registry('label', 'create', { name: 'Second' }); });
+  check('0.22.1 ... with a change heard since, the first write takes its own', (fake.snapAsked || []).join() === 'write', fake.snapAsked);
+  await ctx.close();
+});
+
+// 0.22.1 Detected functions can add a row's pieces to the function that's open, rather than make a new one; one undo
+// step takes them back out
+test('0.22.1 Import: a detected group added to the open function', async ({ browser, fake }) => {
+  const { ctx, page } = await session(browser);
+  const lid = await el(page, async (b) => { const st = await b._createFn({ name: 'Target', icon: 'mdi:target' }); await b._loadRegistries(); await b._open(st.lid); return st.lid; });
+  await el(page, (b) => b._openManager('detect'));
+  await fbq(page, '.modal [data-act="mgr-import-one"]').first().waitFor({ timeout: 20000 });
+  const title = await el(page, (b) => { const x = b._$.modal.querySelector('[data-act="mgr-to-open"]'); return x && x.getAttribute('title'); });
+  check('0.22.1 each detected row offers to add its pieces to the open function, by name', /Add these pieces to Target/.test(title || ''), title);
+  const ids = await el(page, (b) => { const c = b._mgr.cands[0]; return c.members.filter((id) => c.keep.has(id) && b._canLabel(id)); });
+  if (title) await fbq(page, '.modal [data-act="mgr-to-open"]').first().click();
+  await until(async () => (await el(page, (b) => !b._mgr.busy)) || null, 10000);
+  const labelled = await el(page, (b, a) => a.ids.filter((id) => ((b._entMap.get(id) || {}).labels || []).includes(a.lid)), { ids, lid });
+  check('0.22.1 its pieces have the open function\'s label', ids.length > 0 && labelled.length === ids.length, { ids, labelled });
+  const row = await el(page, (b, l) => b._mgr.cands.some((c) => c.fn === l), lid);
+  check('0.22.1 ... and the row is the open function now', row, null);
+  await el(page, (b) => b._undo());
+  await fake.idle(500);
+  const left = await el(page, async (b, a) => { await b._loadRegistries(); return a.ids.filter((id) => ((b._entMap.get(id) || {}).labels || []).includes(a.lid)); }, { ids, lid });
+  check('0.22.1 ... one Undo takes them back out', left.length === 0, left);
+  check('0.22.1 add to the open function: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });

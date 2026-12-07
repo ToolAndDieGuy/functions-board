@@ -589,8 +589,8 @@
  {
   "name": "actions: handlers aren't told the open function",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "      if (h) h(el, { a, label, need, ev });",
-  "replace": "      if (h) h(el, { a, need, ev });",
+  "find": "      const r = h ? h(el, { a, label, need, ev }) : null;",
+  "replace": "      const r = h ? h(el, { a, need, ev }) : null;",
   "suite": "board-snapshots",
   "expect": "S1 edit function"
  },
@@ -3826,7 +3826,7 @@
  {
   "name": "snapshots: the write gateway's hook not wired (0.22.0)",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": ", before: (what) => this._snaps.beforeWrite(what) });",
+  "find": ", before: (what) => this._beforeWrite(what) });",
   "replace": " });",
   "suite": "board-regress",
   "only": "0.22.0 Snapshots",
@@ -4044,5 +4044,91 @@
   "suite": "board-regress",
   "only": "0.22.0 Recorded layout undo",
   "expect": "it says so and the box stays"
+ },
+ {
+  "name": "busy: a button being carried out takes a second click (0.22.1)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      if (el.getAttribute('aria-busy') === 'true') return;\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.22.1 the first write",
+  "expect": "0.22.1 ... then one function is made, however many clicks"
+ },
+ {
+  "name": "busy: a handler's promise doesn't mark its button (0.22.1)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      if (r && typeof r.then === 'function') this._busy(el, r);",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.22.1 the first write",
+  "expect": "0.22.1 while the snapshot is taken, Create is busy and off"
+ },
+ {
+  "name": "snapshots: nothing said while a write waits for one (0.22.1)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "if (!done) this._toast(T('snap_wait'), null, 'snap');",
+  "replace": "if (!done) void 0;",
+  "suite": "board-regress",
+  "only": "0.22.1 the first write",
+  "expect": "0.22.1 ... and the board says it's taking a snapshot before the first change"
+ },
+ {
+  "name": "snapshots: the one on opening never stands for the first write (0.22.1)",
+  "file": "custom_components/functions_board/frontend/lib/homesnap.js",
+  "find": "    if (o.gen !== this._gen || this.now() - o.at > SNAP_REUSE_MS || !r) return null;",
+  "replace": "    return null;",
+  "suite": "board-regress",
+  "only": "0.22.1 the snapshot on opening",
+  "expect": "0.22.1 the first write used the snapshot on opening: no other was asked"
+ },
+ {
+  "name": "snapshots: a change heard isn't counted (0.22.1)",
+  "file": "custom_components/functions_board/frontend/lib/homesnap.js",
+  "find": "  heard() { this._gen++; }",
+  "replace": "  heard() {}",
+  "suite": "homesnap",
+  "expect": "opened: a change heard after it began: the first write takes its own"
+ },
+ {
+  "name": "snapshots: too old still stands (0.22.1)",
+  "file": "custom_components/functions_board/frontend/lib/homesnap.js",
+  "find": " || this.now() - o.at > SNAP_REUSE_MS",
+  "replace": "",
+  "suite": "homesnap",
+  "expect": "opened: too old: the first write takes its own"
+ },
+ {
+  "name": "snapshots: configs read one at a time (0.22.1)",
+  "file": "custom_components/functions_board/frontend/lib/homesnap.js",
+  "find": "Array.from({ length: Math.min(SNAP_AT_ONCE, jobs.length) }, worker)",
+  "replace": "Array.from({ length: Math.min(1, jobs.length) }, worker)",
+  "suite": "homesnap",
+  "expect": "gather: configs read through a pool of 16, kept full"
+ },
+ {
+  "name": "snapshots: one taken on opening after the first write took one (0.22.1)",
+  "file": "custom_components/functions_board/frontend/lib/homesnap.js",
+  "find": "    if (!this.ok() || this._first) return this._first || null;",
+  "replace": "    if (!this.ok()) return null;",
+  "suite": "homesnap",
+  "expect": "opened: after the first write took one, none is taken on opening"
+ },
+ {
+  "name": "import: a row's pieces not added to the open function (0.22.1)",
+  "file": "custom_components/functions_board/frontend/ui/manager.js",
+  "find": "        r = await this._labelMany(ids, to, g.cats);",
+  "replace": "        r = await this._labelMany([], to, g.cats);",
+  "suite": "board-regress",
+  "only": "0.22.1 Import",
+  "expect": "0.22.1 its pieces have the open function's label"
+ },
+ {
+  "name": "import: no button for the open function (0.22.1)",
+  "file": "custom_components/functions_board/frontend/ui/manager.js",
+  "find": "const cur = this._mgrOpenFn(), toOpen = cur && c.fn !== cur ?",
+  "replace": "const cur = this._mgrOpenFn(), toOpen = false ?",
+  "suite": "board-regress",
+  "only": "0.22.1 Import",
+  "expect": "0.22.1 each detected row offers to add its pieces to the open function, by name"
  }
 ]

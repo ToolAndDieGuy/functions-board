@@ -156,8 +156,10 @@ export const managerPart = {
       const made = c.parts.length > 1 ? `<div class="cmade"><span>${T('made_from')}</span>${c.parts.map((p) => `<span class="ptag">${esc(g.parts[p].label)}</span>`).join('')}${c.split ? `<button class="chip" data-act="mgr-split" data-ci="${i}" ${g.busy ? 'disabled' : ''} title="${T('separate_title')}"><ha-icon icon="mdi:call-split"></ha-icon>${T('separate')}</button>` : ''}</div>` : '';
       const offers = (c.offers || []).map((x) => `<div class="coffer"><button class="chip" data-act="mgr-merge" data-o="${x.k}" ${g.busy ? 'disabled' : ''}><ha-icon icon="mdi:call-merge"></ha-icon>${esc(T('merge_with', { name: x.rows.map((r) => g.cands[r].name).join(', ') }))}</button><span>${esc(this._mgrWhy(g.offers[x.k]))}</span></div>`).join('');
       const into = g.cands.some((x, j) => j !== i && !(x.fn && c.fn));
+      // with a function open, a row's pieces can go into it (0.22.1)
+      const cur = this._mgrOpenFn(), toOpen = cur && c.fn !== cur ? `<button class="ib" data-act="mgr-to-open" data-ci="${i}" ${g.busy ? 'disabled' : ''} title="${esc(T('mgr_to_open', { fnName: this._fnName(cur) }))}"><ha-icon icon="mdi:tray-arrow-down"></ha-icon></button>` : '';
       const nr = open ? c.nr.map((f) => `<div class="mrow2"><span class="tag">${T('node_red')}</span><span class="mn"><b>${esc(f.name)}</b><small>${esc(f.off ? T('node_red_flow_off', { tab: f.tabLabel }) : T('node_red_flow_in', { tab: f.tabLabel }))}</small></span></div>`).join('') : '';
-      return `<div class="cand ${done ? 'done' : ''}" data-key="${esc(c.key)}"><div class="crow"><input type="checkbox" data-csel="${i}" ${g.sel.has(i) ? 'checked' : ''} ${done || g.busy ? 'disabled' : ''} title="${T('select_for_import_selected')}"><ha-icon icon="${esc(c.icon)}"></ha-icon><input class="cname" data-cname="${i}" value="${esc(c.name)}" ${lock ? 'disabled' : ''} title="${c.fn ? T('already_a_function') : T('function_name_click_to_rename')}"><span class="ccount">${esc(this._countText(c.members.filter((id) => c.keep.has(id))))}${c.fn && c.missing.length ? T('not_in_it_yet', { count: c.missing.length }) : ''}</span>${over ? `<span class="csrc">${over}</span>` : ''}<span class="csrc">${src}</span><button class="ib" data-act="mgr-merge-menu" data-ci="${i}" ${into && !g.busy ? '' : 'disabled'} title="${T('merge_into')}"><ha-icon icon="mdi:call-merge"></ha-icon></button><button class="ib" data-act="mgr-expand" data-ci="${i}" title="${T('the_pieces', { extra: open ? T('hide') : T('show') })}"><ha-icon icon="${open ? 'mdi:chevron-up' : 'mdi:chevron-down'}"></ha-icon></button>${act}</div>${made || offers ? `<div class="cmerge">${made}${offers}</div>` : ''}${open ? `<div class="cmem">${c.members.map((id) => this._memRow(i, c, id)).join('')}${nr}</div>` : ''}</div>`;
+      return `<div class="cand ${done ? 'done' : ''}" data-key="${esc(c.key)}"><div class="crow"><input type="checkbox" data-csel="${i}" ${g.sel.has(i) ? 'checked' : ''} ${done || g.busy ? 'disabled' : ''} title="${T('select_for_import_selected')}"><ha-icon icon="${esc(c.icon)}"></ha-icon><input class="cname" data-cname="${i}" value="${esc(c.name)}" ${lock ? 'disabled' : ''} title="${c.fn ? T('already_a_function') : T('function_name_click_to_rename')}"><span class="ccount">${esc(this._countText(c.members.filter((id) => c.keep.has(id))))}${c.fn && c.missing.length ? T('not_in_it_yet', { count: c.missing.length }) : ''}</span>${over ? `<span class="csrc">${over}</span>` : ''}<span class="csrc">${src}</span><button class="ib" data-act="mgr-merge-menu" data-ci="${i}" ${into && !g.busy ? '' : 'disabled'} title="${T('merge_into')}"><ha-icon icon="mdi:call-merge"></ha-icon></button>${toOpen}<button class="ib" data-act="mgr-expand" data-ci="${i}" title="${T('the_pieces', { extra: open ? T('hide') : T('show') })}"><ha-icon icon="${open ? 'mdi:chevron-up' : 'mdi:chevron-down'}"></ha-icon></button>${act}</div>${made || offers ? `<div class="cmerge">${made}${offers}</div>` : ''}${open ? `<div class="cmem">${c.members.map((id) => this._memRow(i, c, id)).join('')}${nr}</div>` : ''}</div>`;
     },
 
     async _scanFunctions() {
@@ -298,6 +300,33 @@ export const managerPart = {
       this._menu(btn, items, T('merge_into_2'));
       // the manager is a modal: show the menu above it
       if (this._menuEl) this._menuEl.style.zIndex = 40;
+    },
+    // the function open on the board, if any: Detected functions can add a row's pieces to it
+    _mgrOpenFn() { const l = this._data && this._data.ui.current; return l && this._data.functions.includes(l) ? l : null; },
+    async _mgrToOpen(i) {
+      const g = this._mgr, c = g && g.cands && g.cands[i], to = this._mgrOpenFn();
+      if (!c || g.busy || !to || c.fn === to) return;
+      const has = (id) => ((this._entMap.get(id) || {}).labels || []).includes(to);
+      const ids = c.members.filter((id) => c.keep.has(id) && this._canLabel(id) && !has(id));
+      if (!ids.length) { this._toast(T('mgr_to_open_none', { fnName: this._fnName(to) })); return; }
+      g.busy = true;
+      this._renderManager();
+      let r = null;
+      try {
+        this._toast(T('adding_to', { count: P('n_pieces', ids.length), name: this._fnName(to) }));
+        r = await this._labelMany(ids, to, g.cats);
+      } catch (e) { this._toast(T('could_not_add', { message: errText(e) })); }
+      g.busy = false;
+      // a row that wasn't a function is now part of the open one: it joins that function's row
+      if (r && r.done.length && !c.fn) c.parts.forEach((p) => { g.parts[p].fn = to; });
+      await this._loadRegistries();
+      if (g.parts) this._mgrCands();
+      this._renderList();
+      if (this._$.modal.querySelector('.mgr')) this._renderManager();
+      if (!r) return;
+      if (!r.done.length) { this._toast(T('could_not_add_2', { why: (r.skipped[0] || {}).why })); return; }
+      this._toast(T('added_to', { count: P('n_items', r.done.length), fnName: this._fnName(to), extra: r.skipped.length ? T('skipped', { count: P('n_items', r.skipped.length), why: r.skipped[0].why }) : '' }), [{ text: T('undo'), fn: () => this._undo() }]);
+      if (this._data.ui.current === to) this._open(to, true);
     },
     _pickIcon(members) {
       for (const id of members) {
