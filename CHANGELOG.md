@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.22.2 (2026-12-06)
+
+Fixes from a review of 0.22: snapshots, putting them back, and Undo.
+
+**Fixes**
+- **A scene's settings come back with it.** Putting back a snapshot, or undoing a scene's delete, skipped its labels, area, name and icon (and the Undo waited six seconds first): a scene made in Home Assistant's UI belongs to the `homeassistant` platform, which the restore didn't expect.
+- **Two Undos at once take back two steps.** A second Undo (or Ctrl+Z) while the first was still checking Home Assistant undid the same step again and lost the one under it. An Undo refused because no snapshot could be taken keeps its step, to try again.
+- **A snapshot too large to keep no longer costs you the others.** The automatic snapshots it would have replaced were let go before it was refused as full; now they stay.
+- **When a snapshot can't be taken, a batch stops at once.** Putting back a snapshot or a version, Replace, and the import used to try every item, each gathering the whole home again, and Make active and Replace still changed the function's layout after every write failed. Now nothing is changed, and the writes right after are refused with the same reason for 15 seconds rather than trying again.
+- **Renamed since isn't gone and added.** Putting back a snapshot showed an automation, script or scene renamed since as one gone and one added since; ticking both saved it and then deleted it. It's one item that changed now, and it keeps the entity ID it has.
+- **Put back… closed while it failed** no longer throws an error; the failure is said in a message. Putting one back as the session's first change takes one snapshot, not two.
+- **A quiet automation's Turn off** is an undo step like the others: in the toolbar's Undo too, and checked first.
+- **The snapshot on opening** counts for the first change only within two minutes (it was ten), and areas, categories, scenes reloaded and the board's own saves (here or on another board) all make it too old.
+- **More buttons show they're busy** and take no second click: Arrange's save, adding from the search or from what's in no function, a box's add and on/off, tests, tool runs and a quiet automation's Turn off. A box's on/off switch says when it's refused instead of failing silently.
+- **Undo for a few edge cases:** automations turned off where one was unavailable, categories added to an entity, and a setup-flow helper whose settings couldn't be read (now refused before anything is written).
+- Another board's save taken in while this board is writing the same layout or checks no longer puts the older copy back. Snapshot parts are measured in UTF-8 bytes, as the integration measures them.
+
 ## 0.22.1 (2026-12-06)
 
 The first change of a session waits for a snapshot without leaving you guessing, snapshots are quicker, and Import can add what it finds to the function that's open.

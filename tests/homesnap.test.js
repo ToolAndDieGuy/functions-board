@@ -1,6 +1,6 @@
 // Snapshots of the whole home (0.22.0, class HomeSnapshots in lib/homesnap.js): what the board reads and sends,
 // in parts, and the write gateway's hook before the first write. Run: node --test tests/homesnap.test.js
-const { HomeSnapshots, snapParts, SNAP_AT_ONCE, SNAP_REUSE_MS } = require('./lib/board-lib');
+const { HomeSnapshots, snapParts, SNAP_AT_ONCE, SNAP_REUSE_MS, SNAP_RETRY_MS } = require('./lib/board-lib');
 const { check } = require('./lib/check');
 
 // a Home Assistant with two automations (one from YAML, without a stored config), a script, a UI scene, a helper list
@@ -59,7 +59,7 @@ const refused = async (p) => { try { await p; return null; } catch (e) { return 
     const items = await snaps.gather();
     check('gather: a UI automation, script and scene with their configs, and the UI helpers', Object.keys(items).join() === 'automation:automation.garage_left_open,helper:input_boolean:guest_mode,scene:scene.evening,script:script.morning', Object.keys(items));
     check('... an automation with no stored config (set up in YAML) is left out; other entities aren\'t read', !('automation:automation.yaml_one' in items) && !calls.some((c) => JSON.stringify(c.a).includes('light.kitchen')), null);
-    check('... nor one in the registry that Home Assistant hasn\'t loaded (it has no config to read)', !calls.some((c) => JSON.stringify(c.a).includes('script.left_over')), null);
+    check('... nor one in the registry that Home Assistant hasn\'t loaded (it has no config to read)', !calls.some((c) => JSON.stringify(c.a).includes('left_over')), null);
     check('... each item says what it is and its id', items['automation:automation.garage_left_open'].id === '1001' && items['script:script.morning'].id === 'morning' && items['helper:input_boolean:guest_mode'].cfg.name === 'Guest mode' && !('id' in items['helper:input_boolean:guest_mode'].cfg), items);
     check('... it only reads: nothing but lists and Home Assistant\'s GETs', calls.every((c) => (c.kind === 'ws' && /\/list$/.test(c.a[0].type)) || (c.kind === 'api' && c.a[0] === 'GET')), calls.map((c) => c.a[0].type || c.a[0]));
     const now = await snaps.current();
@@ -85,12 +85,16 @@ const refused = async (p) => { try { await p; return null; } catch (e) { return 
     check('... named by the first write\'s kind', calls.find((c) => c.kind === 'ws' && c.a[0].type === 'functions_board/snapshot_take').a[0].what === 'label.create', null);
   }
   {
-    const { snaps, calls } = pretend({ failPart: true });
+    const { snaps, calls, clock } = pretend({ failPart: true });
     const e = await refused(snaps.beforeWrite({ kind: 'automation.save' }));
     check('beforeWrite: a snapshot that can\'t be taken stops the write, in words', e && e.code === 'no_snapshot' && /could not be taken before changing anything: the store is full/.test(e.message), e && e.message);
-    const before = calls.length;
+    let before = calls.length;
+    const e2 = await refused(snaps.beforeWrite({ kind: 'automation.save' }));
+    check('... the writes right after it are refused for the same reason, without gathering the home again (0.22.2)', e2 && e2.code === 'no_snapshot' && calls.length === before, calls.length - before);
+    clock.t += SNAP_RETRY_MS + 1000;
+    before = calls.length;
     await refused(snaps.beforeWrite({ kind: 'automation.save' }));
-    check('... and is tried again on the next write', calls.length > before, null);
+    check('... and it is tried again on a write after that', calls.length > before, null);
   }
   // ---- reading many at once (0.22.1): a pool kept full, never more than its size
   {
@@ -141,6 +145,19 @@ const refused = async (p) => { try { await p; return null; } catch (e) { return 
     await snaps.beforeWrite({ kind: 'label.create' });
     const r = await snaps.opened();
     check('opened: after the first write took one, none is taken on opening', reasons(calls).join() === 'write' && r, reasons(calls));
+  }
+  // ---- a snapshot of now taken on purpose (before putting one back) stands for the first write (0.22.2)
+  {
+    const { snaps, calls } = pretend();
+    await snaps.takeNow('restore');
+    await snaps.beforeWrite({ kind: 'automation.save' });
+    check('takeNow: the writes after it don\'t take another', reasons(calls).join() === 'write', reasons(calls));
+  }
+  // ---- parts counted in UTF-8 bytes (0.22.2), as the integration counts them
+  {
+    const wide = Object.fromEntries(Array.from({ length: 10 }, (_, i) => ['script:script.s' + i, { cfg: '\u00e9'.repeat(100) }]));
+    const ps = snapParts(wide, 1000);
+    check('snapParts: none past its size in UTF-8 bytes', ps.every((p) => Buffer.byteLength(JSON.stringify(p)) <= 1200) && ps.length >= 3, ps.map((p) => Buffer.byteLength(JSON.stringify(p))));
   }
   {
     const { snaps, calls } = pretend({ ok: false });

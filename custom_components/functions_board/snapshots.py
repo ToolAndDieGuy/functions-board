@@ -241,16 +241,20 @@ class Snapshots:
             blobs["maps"][sid] = hmap
             meta = {"id": sid, "at": time.time(), "reason": reason, "name": name, "desc": desc, "by": by, "print": print_, "count": len(hmap), "kinds": kinds, "cause": cause}
             snaps.append(meta)
-            self._prune(index, blobs)
-            if sid not in blobs["maps"]:
+            drop = self._to_drop(index, blobs)
+            if sid in drop:
+                # (0.22.2) the new one doesn't fit: only it goes; the snapshots kept stay as they were
+                self._drop(index, blobs, {sid})
                 return None, False, "full"
+            self._drop(index, blobs, drop)
             self.index.save()
             self.blobs.save()
             return {k: meta.get(k) for k in META}, True, None
 
-    def _prune(self, index: dict[str, Any], blobs: dict[str, Any]) -> None:
-        """The oldest automatic snapshots go past MAX_SNAP_AUTO, and while every kept item takes more than
-        MAX_SNAPS_BYTES (the newest automatic one stays); then items no snapshot holds are dropped."""
+    def _to_drop(self, index: dict[str, Any], blobs: dict[str, Any]) -> set[str]:
+        """What to let go (nothing is changed here): the oldest automatic snapshots past MAX_SNAP_AUTO, and while
+        every kept item takes more than MAX_SNAPS_BYTES (the newest automatic one stays); the newest snapshot itself
+        if it still doesn't fit."""
         snaps = index["snapshots"]
         autos = [s for s in snaps if s["reason"] != "named"]
         drop = {s["id"] for s in autos[: max(0, len(autos) - MAX_SNAP_AUTO)]}
@@ -264,7 +268,11 @@ class Snapshots:
             drop.add(rest.pop(0)["id"])
         if kept_bytes(drop) > MAX_SNAPS_BYTES and snaps and snaps[-1]["id"] not in drop:
             drop.add(snaps[-1]["id"])  # the new one doesn't fit: it isn't kept
-        index["snapshots"] = [s for s in snaps if s["id"] not in drop]
+        return drop
+
+    def _drop(self, index: dict[str, Any], blobs: dict[str, Any], drop: set[str]) -> None:
+        """Let the snapshots in drop go, then the items no snapshot holds."""
+        index["snapshots"] = [s for s in index["snapshots"] if s["id"] not in drop]
         for sid in drop:
             blobs["maps"].pop(sid, None)
         used = {h for m in blobs["maps"].values() for h in m.values()}

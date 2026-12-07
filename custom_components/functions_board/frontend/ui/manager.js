@@ -365,7 +365,7 @@ export const managerPart = {
             skipped.push(...r.skipped);
             done.push(c.fn);
           }
-        } catch (e) { failed.push(c.name); this._toast(T('could_not_import', { name: c.name, message: e.message || e.code })); }
+        } catch (e) { failed.push(c.name); this._toast(T('could_not_import', { name: c.name, message: errText(e) })); }
       }
       g.busy = false; g.sel = new Set();
       // an import lays each function out again (Auto-arrange), leaving only boxes kept in place where they are

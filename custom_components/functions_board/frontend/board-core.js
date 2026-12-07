@@ -42,7 +42,7 @@ export class FunctionsBoard extends HTMLElement {
       // (the gateway's hook: the write waits for it, and doesn't happen without it)
       this._snapOK = false; this._snapOpened = false;
       // the board's own data, kept and shared (0.22.0): every write of it through BoardSync
-      this._sync = new BoardSync(this._ha, { key: STORE, client: () => this._client() });
+      this._sync = new BoardSync(this._ha, { key: STORE, client: () => this._client(), wrote: () => this._snaps && this._snaps.heard() });
       this._snaps = new HomeSnapshots(this._ha, { ok: () => this._snapOK, entities: () => this._ents, loaded: (id) => !!(this._hass && this._hass.states[id]) });
       this._w = new Writer(this._ha, { clock: this._clock, can: (level) => level === 'organise' || this._full(), changed: (keys) => keys.forEach((k) => this._store && this._store.changed(k)), before: (what) => this._beforeWrite(what) });
       this._haConn = {
@@ -227,6 +227,7 @@ export class FunctionsBoard extends HTMLElement {
       if (this._storeMode !== 'shared' || !this._data) return;
       if (d.what === 'mode') { this._fbMode = d.mode === 'full' ? 'full' : 'organise'; this._$.board.classList.toggle('full', this._fbMode === 'full'); this._renderHeader(); this._renderNodebar(); return; }
       if (d.client && d.client === this._client()) return;
+      if (d.what !== 'versions' && d.what !== 'nodered') this._snaps.heard();
       // another board read Node-RED: one showing older flows takes the new ones (only with Node-RED switched on)
       if (d.what === 'versions') { if (this._drawer && this._drawer.mode === 'versions' && d.label === this._data.ui.current) this._renderVersions(); return; }
       if (d.what === 'nodered') {
@@ -521,6 +522,10 @@ export class FunctionsBoard extends HTMLElement {
         // devices: only creation, removal, and labels, names or areas changing matter to the board (5.5)
         c.subscribeEvents((ev) => { const d = (ev && ev.data) || {}, ch = d.changes || {}; if (d.action !== 'update' || 'labels' in ch || 'name_by_user' in ch || 'area_id' in ch) reload(); }, 'device_registry_updated'),
         c.subscribeEvents(reload, 'label_registry_updated'),
+        // (0.22.2) what a snapshot holds and nothing else here listens for: the snapshot on opening is older than it
+        c.subscribeEvents(() => this._snaps.heard(), 'area_registry_updated'),
+        c.subscribeEvents(() => this._snaps.heard(), 'category_registry_updated'),
+        c.subscribeEvents(() => this._snaps.heard(), 'scene_reloaded'),
         c.subscribeEvents((ev) => this._onRun(ev), 'automation_triggered'),
         c.subscribeEvents((ev) => this._onRun(ev), 'script_started'),
         this._storeMode === 'shared' ? this._subscribeShared(c) : null,
@@ -2122,9 +2127,9 @@ export class FunctionsBoard extends HTMLElement {
           'find-go': (el) => { if (!this._findGo(el.dataset.key)) this._findAdd(el, el.dataset.key); },
           'find-in': (el) => { this._findGo(el.dataset.key, el.dataset.label); },
           'find-add': (el) => { this._findAdd(el, el.dataset.key); },
-          'find-to': (el) => { this._findTo(el.dataset.key, el.dataset.label); },
+          'find-to': (el) => this._findTo(el.dataset.key, el.dataset.label),
           'left-add': (el) => { this._leftAddMenu(el, el.dataset.id); },
-          'left-to': (el) => { this._leftTo(el.dataset.id, el.dataset.label); },
+          'left-to': (el) => this._leftTo(el.dataset.id, el.dataset.label),
           'left-new': (el) => this._leftNew(el.dataset.id),
           'fn-menu': (el) => { this._fnMenu(el, el.dataset.label); },
           'fnm-edit': (el) => { this._closeMenu(); this._fnModal(el.dataset.label); },
@@ -2158,7 +2163,7 @@ export class FunctionsBoard extends HTMLElement {
           'nb-try': () => { this._bldTry(); },
           'nb-ha': () => { this._bldHA(); },
           'ar-new': (el, { need }) => { if (need() && !this._ver) this._arNew(el.dataset.kind); },
-          'ar-save': () => { this._arSave(); },
+          'ar-save': () => this._arSave(),
           'ar-try': () => { this._arTry(); },
           'ar-ha': () => { this._arHA(); },
         },
@@ -2282,9 +2287,9 @@ export class FunctionsBoard extends HTMLElement {
           'open': (el, { a }) => { this._nodeAction(a, el); },
           'edit': (el, { a }) => { this._nodeAction(a, el); },
           'trace': (el, { a }) => { this._nodeAction(a, el); },
-          'toggle': (el, { a }) => { this._nodeAction(a, el); },
+          'toggle': (el, { a }) => this._nodeAction(a, el),
           'remove': (el, { a }) => { this._nodeAction(a, el); },
-          'add': (el, { a }) => { this._nodeAction(a, el); },
+          'add': (el, { a }) => this._nodeAction(a, el),
           'delete': (el, { a }) => { this._nodeAction(a, el); },
           'hl': (el) => { const at = this._menuAt(el, 'layout-menu'); if (this._menuEl && this._menuAnchor === at && at === el) this._closeMenu(); else this._hlMenu(at); },
           'hl-mode': (el) => { this._setHl({ mode: el.dataset.mode }); },
@@ -2321,10 +2326,10 @@ export class FunctionsBoard extends HTMLElement {
           'msg-run': (el) => { const x = (this._msgs || [])[+el.dataset.i]; if (x) this._showRun({ kind: 'run', key: x.from, t: x.t, run: x.run }, null); },
           'test': () => { if (this._sel) this._testDialog(this._sel); },
           'test-pick': (el) => { if (this._tst) { this._tst.pick = el.dataset.id; this._tst.bad = null; this._renderTestDlg(); } },
-          'test-run': () => { this._testRunDlg(false); },
-          'test-save': () => { this._testRunDlg(true); },
+          'test-run': () => this._testRunDlg(false),
+          'test-save': () => this._testRunDlg(true),
           'test-confirm': () => { const t = this._pendingTest; this._pendingTest = null; this._closeModal(); if (t) this._doTest(t); },
-          'tool-run': (el) => { this._toolRun(el.dataset.tid); },
+          'tool-run': (el) => this._toolRun(el.dataset.tid),
           'tool-edit': (el) => { const t = this._toolById(el.dataset.tid); if (t && t.type === 'inject') this._testDialog(t.test.target, t.id); },
           'tool-del': (el) => { this._delTool(el.dataset.tid); },
           'mon-clear': (el) => { this._monData.delete(el.dataset.tid); this._monCount.delete(el.dataset.tid); this._renderMon(el.dataset.tid); },
@@ -2376,7 +2381,7 @@ export class FunctionsBoard extends HTMLElement {
           'prob-go': (el) => { const k = el.dataset.key; if (this._model && this._model.nodes.has(k)) { this._select(k); this._centerOn(k); } },
           'prob-open': (el) => { const n = this._model && this._model.nodes.get(el.dataset.key); if (n) this._openItem(n); },
           'pquiet-days': (el) => { this._setQuietDays(+el.dataset.v); },
-          'pquiet-off': (el) => { this._quietTurnOff(el.dataset.key); },
+          'pquiet-off': (el) => this._quietTurnOff(el.dataset.key),
         },
         // the debugger and a run followed on the board
         debug: {
@@ -2517,6 +2522,8 @@ export class FunctionsBoard extends HTMLElement {
           'diag-go': () => { this._diagGo(false); },
           'diag-copy': () => { this._diagGo(true); },
           'del-go': () => this._deleteGo(),
+          // (not marked busy by _onClick: _step keeps Undo and Redo off while a step runs, and _renderUndo says when
+          // there's nothing left to take back)
           'undo': () => { this._undo(); },
           'redo': () => { this._redo(); },
           'toast-act': (el) => {
@@ -2722,7 +2729,11 @@ export class FunctionsBoard extends HTMLElement {
       if (a === 'delete') { this._deleteItemDialog(n.key); return; }
       if (a === 'toggle') {
         const st = this._hass.states[n.key];
-        if (st) this._w.service('automation', st.state === 'on' ? 'turn_off' : 'turn_on', {}, { entity_id: n.key });
+        // (0.22.2: a refusal, no snapshot or the mode, was lost unsaid)
+        if (st) {
+          try { await this._w.service('automation', st.state === 'on' ? 'turn_off' : 'turn_on', {}, { entity_id: n.key }); }
+          catch (e) { this._toast(T('toggle_err', { name: n.name, e: errText(e) })); }
+        }
         return;
       }
       if (a === 'remove') {
@@ -3193,25 +3204,30 @@ export class FunctionsBoard extends HTMLElement {
       if (this._undoBusy) return;
       const st = from[from.length - 1];
       if (!st) return;
-      if (st.check && !this._confirmStep) {
-        let ok = true;
-        try { ok = await st.check(dir); } catch (e) { ok = true; }
-        if (!ok) {
-          this._toast(T('changed_since_somewhere_else', { text: st.text }), [{ text: dir === 'undo' ? T('undo_anyway') : T('redo_anyway'), fn: () => { this._confirmStep = true; this._step(from, to, dir).finally(() => { this._confirmStep = false; }); } }]);
-          return;
-        }
-      }
-      from.pop();
-      const navBefore = this._navGen || 0;
+      // busy from the first await (0.22.2): a second Undo while the step's check reads Home Assistant took the same
+      // step again and dropped the one under it
       this._undoBusy = true; this._renderUndo();
+      const navBefore = this._navGen || 0;
       try {
-        await st[dir]();
-        to.push(st);
-        this._toast((dir === 'undo' ? T('undone') : T('redone')) + st.text);
-      } catch (e) {
-        this._toast(T('could_not', { dir, text: st.text, message: errText(e) }));
-      }
-      this._undoBusy = false; this._renderUndo();
+        if (st.check && !this._confirmStep) {
+          let ok = true;
+          try { ok = await st.check(dir); } catch (e) { ok = true; }
+          if (!ok) {
+            this._toast(T('changed_since_somewhere_else', { text: st.text }), [{ text: dir === 'undo' ? T('undo_anyway') : T('redo_anyway'), fn: () => { this._confirmStep = true; this._step(from, to, dir).finally(() => { this._confirmStep = false; }); } }]);
+            return;
+          }
+        }
+        from.pop();
+        try {
+          await st[dir]();
+          to.push(st);
+          this._toast((dir === 'undo' ? T('undone') : T('redone')) + st.text);
+        } catch (e) {
+          // no snapshot before it: nothing was changed, so the step stays where it was, to try again
+          if (e && e.code === 'no_snapshot') from.push(st);
+          this._toast(T('could_not', { dir, text: st.text, message: errText(e) }));
+        }
+      } finally { this._undoBusy = false; this._renderUndo(); }
       this._renderList();
       // show the function the step changed (or what remains), unless the user navigated elsewhere while it ran
       if ((this._navGen || 0) === navBefore) {
@@ -3492,7 +3508,8 @@ export class FunctionsBoard extends HTMLElement {
         if (!key) continue;
         keyOf.set(p, key);
         const r = p.reg || {};
-        target['entity:' + p.id] = { entity_id: p.id, platform: p.dom, unique_id: p.how === 'config' ? p.cid : String(p.item.id), name: r.name || null, icon: r.icon || null, area_id: r.area_id || null, labels: r.labels || [], categories: r.categories || {} };
+        // (0.22.2: a scene made in the UI is registered by the 'homeassistant' platform)
+        target['entity:' + p.id] = { entity_id: p.id, platform: r.platform || (p.dom === 'scene' ? 'homeassistant' : p.dom), unique_id: p.how === 'config' ? p.cid : String(p.item.id), name: r.name || null, icon: r.icon || null, area_id: r.area_id || null, labels: r.labels || [], categories: r.categories || {} };
       }
       const res = await restoreApply(restorePlan(target, {}), this._w);
       const back = [];

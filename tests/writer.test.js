@@ -126,4 +126,18 @@ const refused = async (p) => { try { await p; return null; } catch (e) { return 
     const none = await w.find((x) => x.unique_id === 'never', 500);
     check('... and gives up after its time', none === null, none);
   }
+  // ---- before a batch (0.22.2): the mode and the hook once, nothing sent
+  {
+    const { w, link, before, mode } = make();
+    await w.ready('replace');
+    check('ready: the hook before a write runs, and nothing is sent', before.join() === 'replace' && link.calls.length === 0, { before, calls: link.calls });
+    mode.full = false;
+    const e = await refused(w.ready('replace'));
+    check('ready: in Organize only, a batch of Full manager writes is refused before it starts', e && e.code === 'not_allowed' && before.length === 1, e && e.code);
+  }
+  {
+    const { w } = make({ before: () => { throw Object.assign(new Error('no snapshot'), { code: 'no_snapshot' }); } });
+    const e = await refused(w.ready('version.restore'));
+    check('ready: a hook that fails refuses the batch with its reason', e && e.code === 'no_snapshot', e && e.code);
+  }
 })();

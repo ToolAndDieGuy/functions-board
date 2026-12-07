@@ -160,7 +160,7 @@ group, threshold …), labels and categories, the names, icons, areas, labels an
 board's own functions, layouts and saved checks. One is taken a few seconds after the board opens (kept only when
 something changed since the newest), and one always before the first change the board makes in a session; if it can't
 be taken, the change isn't made. The one taken on opening counts as that one when nothing was heard to change since and
-it's less than ten minutes old. While a change waits for a snapshot, the board says so, and the button you pressed
+it's less than two minutes old. While a change waits for a snapshot, the board says so, and the button you pressed
 stays busy until it's done.
 
 **Snapshots** (in the list's tools) lists them, newest first: when each was taken and why, and how many pieces it

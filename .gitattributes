@@ -1,0 +1,4 @@
+# the tests compare source text exactly: line endings stay LF on every machine (a Windows checkout too)
+* text=auto eol=lf
+*.png binary
+*.gif binary

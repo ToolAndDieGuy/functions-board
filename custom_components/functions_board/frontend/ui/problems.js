@@ -484,12 +484,14 @@ export const problemsPart = {
       try {
         const rec = this._rec();
         await rec.service('automation', 'turn_off', {}, { entity_id: key });
-        // Undo puts it back as it was (0.16.1; 0.22.0: recorded by the gateway): every change the board makes can be taken back
-        this._toast(T('pq_off_done', { name: nm }), [{ text: T('undo'), fn: () => rec.undo() }]);
-        this._clock.after('quiet-refresh', 400, () => {
+        // Undo puts it back as it was (0.16.1; 0.22.0: recorded by the gateway; 0.22.2: an undo step, checked first)
+        const refresh = () => this._clock.after('quiet-refresh', 400, () => {
           this._renderHeader();
           if (this._drawer && this._drawer.mode === 'problems') this._openProblems(!!this._drawer.dismissed);
         });
+        this._history(rec.step({ label: this._data.ui.current, text: T('pq_off_step', { name: nm }), onUndo: refresh, onRedo: refresh }));
+        this._toast(T('pq_off_done', { name: nm }), [{ text: T('undo'), fn: () => this._undo() }]);
+        refresh();
       } catch (e) {
         this._toast(T('pq_off_err', { name: nm, e: errText(e) }));
       }

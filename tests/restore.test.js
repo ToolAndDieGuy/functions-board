@@ -100,3 +100,48 @@ function pretendWriter(o = {}) {
   const r = await restoreApply(restorePlan(target, {}), w);
   check('apply: an entity id taken since by another: its settings go back on under the id it has now', r.failed.length === 0 && calls.length === 2 && calls[1].entity_id === 'input_boolean.guest_mode_2' && !('new_entity_id' in calls[1]) && calls[1].name === 'Guests', { r, calls });
 })();
+
+// 0.22.2: a scene made in the UI is registered by the 'homeassistant' platform: gone and saved again, its registry
+// settings go back on (they were skipped, as if it were a helper nothing had made again)
+(async () => {
+  const target = {
+    'scene:scene.evening': { dom: 'scene', entity_id: 'scene.evening', id: 'ev1', cfg: { id: 'ev1', name: 'Evening', entities: {} } },
+    'entity:scene.evening': { entity_id: 'scene.evening', platform: 'homeassistant', unique_id: 'ev1', name: null, icon: null, area_id: 'lounge', labels: ['garage'], categories: {} },
+  };
+  const w = pretendWriter();
+  w.find = (test) => Promise.resolve([{ entity_id: 'scene.evening', platform: 'homeassistant', unique_id: 'ev1' }].find(test) || null);
+  const r = await restoreApply(restorePlan(target, {}), w);
+  const reg = w.calls.find((c) => c[0] === 'registry' && c[1] === 'entity');
+  check('apply: a scene gone and saved again gets its registry settings back', r.skipped.length === 0 && !!reg && reg[3].entity_id === 'scene.evening' && reg[3].area_id === 'lounge' && reg[3].labels.join() === 'garage', { r, calls: w.calls });
+})();
+
+// 0.22.2: renamed since (the same config id, another entity id) is one item that changed, not one gone and one added
+(async () => {
+  const cfg = (alias) => ({ id: '123', alias });
+  const target = {
+    'automation:automation.old': { dom: 'automation', entity_id: 'automation.old', id: '123', cfg: cfg('Old') },
+    'entity:automation.old': { entity_id: 'automation.old', platform: 'automation', unique_id: '123', name: null, icon: null, area_id: null, labels: ['garage'], categories: {} },
+  };
+  const now = {
+    'automation:automation.new': { dom: 'automation', entity_id: 'automation.new', id: '123', cfg: cfg('New') },
+    'entity:automation.new': { entity_id: 'automation.new', platform: 'automation', unique_id: '123', name: null, icon: null, area_id: null, labels: [], categories: {} },
+  };
+  const plan = restorePlan(target, now);
+  const say = plan.map((s) => s.key + '=' + s.change).sort().join();
+  check('plan: renamed since, it\'s one item changed: no "gone" and no "added since" for it', say === 'automation:automation.old=changed,entity:automation.old=changed', say);
+  const w = pretendWriter();
+  await restoreApply(plan.map((s) => Object.assign(s, { tick: true })), w);
+  const reg = w.calls.find((c) => c[0] === 'registry' && c[1] === 'entity');
+  check('apply: its config is saved under its id, never deleted, and its settings go on the entity id it has now', w.calls.some((c) => c[0] === 'saveConfig' && c[2] === '123') && !w.calls.some((c) => c[0] === 'deleteConfig') && reg && reg[3].entity_id === 'automation.new' && !('new_entity_id' in reg[3]) && reg[3].labels.join() === 'garage', w.calls);
+})();
+
+// 0.22.2: no snapshot (or a write not allowed in this mode): the batch stops, and nothing after it is done
+(async () => {
+  const w = pretendWriter({ fail: () => true });
+  const orig = w.saveConfig;
+  w.saveConfig = (...a) => orig(...a).catch(() => { throw Object.assign(new Error('no snapshot'), { code: 'no_snapshot' }); });
+  const t = { 'automation:automation.a': A('A', '1'), 'automation:automation.b': Object.assign(A('B', '2'), { entity_id: 'automation.b' }) };
+  let e = null;
+  try { await restoreApply(restorePlan(t, {}), w); } catch (x) { e = x; }
+  check('apply: a write refused for no snapshot stops the batch: it\'s thrown, and nothing after it is tried', e && e.code === 'no_snapshot' && w.calls.length === 1, { e: e && e.code, calls: w.calls.length });
+})();

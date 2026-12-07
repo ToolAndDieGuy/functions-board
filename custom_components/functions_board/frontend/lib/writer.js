@@ -108,6 +108,18 @@ export class Writer {
     return r;
   }
 
+  // ---- before a batch of writes (0.22.2): the mode and the hook once, so a batch that can't start stops before
+  // anything is changed, rather than each of its writes failing on its own
+  async ready(kind, level = 'full') {
+    const what = { kind, level };
+    if (!this.can(level)) {
+      const e = Object.assign(new Error(`${kind} needs Full manager mode`), { code: 'not_allowed' });
+      this._note(what, false, e);
+      throw e;
+    }
+    if (this.before) await this.before(what);
+  }
+
   // ---- automations, scripts and scenes made in the UI (their stored configs)
   saveConfig(dom, id, cfg, o) {
     return this._do({ kind: dom + '.save', level: 'full', touches: ['cfg:'] }, () => this.link.api('POST', `config/${dom}/config/${encodeURIComponent(id)}`, cfg, o));
