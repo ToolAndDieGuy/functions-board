@@ -4445,3 +4445,107 @@ test('0.22.2 Put back: a failure after the dialog was closed is said, not thrown
   check('0.22.2 ... and nothing was thrown', !page.logs.some((l) => /TypeError|Unhandled|Uncaught/i.test(l)), page.logs);
   await ctx.close();
 });
+
+// 0.23.0 snapshots: three separate groups (Named, Before a change, On opening), Download as YAML in the row's ⋯
+// menu, Delete on every row with a confirmation naming it, Retention settings with immediate pruning after
+// confirmation, and refusal messages pointing to Delete
+test('0.23.0 Snapshots: three groups, Delete with confirmation, Retention settings, and refusal pointing to Delete', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  page.allowFail = [/^functions_board\/snapshot_take$/];
+  await openFn(page, /garage/i);
+  // populate snapshots across all three categories: 1 named, 3 write, 3 open (each distinct so none dedupe)
+  const now = Date.now() / 1000;
+  fake.snaps = [
+    { meta: { id: 'so1', at: now - 600, reason: 'open', name: '', desc: '', by: 'Test', print: 'o1', count: 2, kinds: {}, cause: '' }, items: { 'label:a': { name: 'A' } }, print: 'o1' },
+    { meta: { id: 'so2', at: now - 500, reason: 'open', name: '', desc: '', by: 'Test', print: 'o2', count: 2, kinds: {}, cause: '' }, items: { 'label:b': { name: 'B' } }, print: 'o2' },
+    { meta: { id: 'so3', at: now - 400, reason: 'open', name: '', desc: '', by: 'Test', print: 'o3', count: 2, kinds: {}, cause: '' }, items: { 'label:c': { name: 'C' } }, print: 'o3' },
+    { meta: { id: 'sw1', at: now - 300, reason: 'write', name: '', desc: '', by: 'Test', print: 'w1', count: 2, kinds: {}, cause: 'label.create' }, items: { 'label:d': { name: 'D' } }, print: 'w1' },
+    { meta: { id: 'sw2', at: now - 200, reason: 'write', name: '', desc: '', by: 'Test', print: 'w2', count: 2, kinds: {}, cause: 'automation.save' }, items: { 'label:e': { name: 'E' } }, print: 'w2' },
+    { meta: { id: 'sn1', at: now - 100, reason: 'named', name: 'Before rewiring', desc: '', by: 'Test', print: 'n1', count: 3, kinds: {}, cause: '' }, items: { 'label:f': { name: 'F' } }, print: 'n1' },
+  ];
+  await el(page, (b) => b._snapOpen());
+  await fbq(page, '.snapdlg .snaplist section.fbsec').first().waitFor({ timeout: 8000 });
+  const groups = await el(page, (b) => [...b._$.modal.querySelectorAll('.snaplist > section.fbsec')].map((s) => ({
+    key: s.dataset.key,
+    head: s.querySelector('h4').textContent,
+    rows: [...s.querySelectorAll('.fbrow')].map((r) => r.dataset.key),
+  })));
+  check('0.23.0 Snapshots dialog shows three separate groups in order: Named, Before a change, On opening',
+    groups.map((g) => g.key).join() === 'named,write,open'
+    && groups[0].rows.join() === 'sn1'
+    && groups[1].rows.join() === 'sw2,sw1'
+    && groups[2].rows.join() === 'so3,so2,so1', groups);
+  // Download as YAML lives in the row's ⋯ menu (keeping each row to two visible actions: Put back… and Delete)
+  if (await fbq(page, '.snapdlg [data-act="snap-more"][data-id="sn1"]').count()) {
+    await fbq(page, '.snapdlg [data-act="snap-more"][data-id="sn1"]').click();
+    await fbq(page, '.menu [data-act="snap-yaml"][data-id="sn1"]').waitFor({ timeout: 5000 }).catch(() => null);
+    const moreYaml = await fbq(page, '.menu [data-act="snap-yaml"][data-id="sn1"]').count();
+    check('0.23.0 Download as YAML is inside each row\'s more menu', moreYaml === 1, moreYaml);
+    await el(page, (b) => b._closeMenu());
+
+    // Delete a named snapshot: confirmation names it and says it can't be undone; confirming deletes it
+    await fbq(page, '.snapdlg [data-act="snap-del"][data-id="sn1"]').click();
+    const hasDelGo = await fbq(page, '.snapdlg [data-act="snap-del-go"]').waitFor({ timeout: 2500 }).then(() => true, () => false);
+    const delText = await el(page, (b) => (b._$.modal.querySelector('.snapdlg') || {}).textContent || '');
+    check('0.23.0 Delete opens a confirmation that names the snapshot and says it can\'t be undone',
+      hasDelGo && /Before rewiring/.test(delText) && /can't be undone/i.test(delText), { hasDelGo, delText });
+    // still kept until confirmed
+    check('0.23.0 ... nothing is deleted before confirming', fake.snaps.some((x) => x.meta.id === 'sn1'));
+    if (hasDelGo) {
+      await fbq(page, '.snapdlg [data-act="snap-del-go"]').click();
+      await until(async () => (!fake.snaps.some((x) => x.meta.id === 'sn1')) || null, 8000);
+      await fbq(page, '.snapdlg .snaplist section[data-key="named"]').waitFor({ timeout: 5000 });
+      check('0.23.0 ... confirming deletes the snapshot and refreshes the list',
+        !fake.snaps.some((x) => x.meta.id === 'sn1') && (await fbq(page, '.snapdlg [data-key="sn1"]').count()) === 0);
+    }
+  }
+
+  // Retention settings: lowering keep_open from 5 to 1 warns, requires confirmation with exact count, then prunes immediately
+  if (await fbq(page, '.snapdlg [data-act="snap-settings"]').count()) {
+    await fbq(page, '.snapdlg [data-act="snap-settings"]').click();
+    await fbq(page, '.snapdlg input[name="keep_open"]').waitFor({ timeout: 5000 });
+    check('0.23.0 Retention settings: Save is disabled before anything changes', await fbq(page, '.snapdlg [data-act="snap-ret-save"]').isDisabled());
+    await fbq(page, '.snapdlg input[name="keep_open"]').fill('0');
+    check('0.23.0 Retention settings: 0 is rejected (must be 1 to 100)', await fbq(page, '.snapdlg [data-act="snap-ret-save"]').isDisabled());
+    await fbq(page, '.snapdlg input[name="keep_open"]').fill('1');
+    const warnText = await el(page, (b) => (b._$.modal.querySelector('.snapret-note') || {}).textContent || '');
+    check('0.23.0 Retention settings: lowering the count shows how many older snapshots will be deleted',
+      /2 older snapshots/.test(warnText) && /2 on opening/.test(warnText), warnText);
+    // first click asks for confirmation rather than pruning at once
+    await fbq(page, '.snapdlg [data-act="snap-ret-save"]').click();
+    const hasRetConf = await fbq(page, '.snapdlg .snapret-confirm').waitFor({ timeout: 2500 }).then(() => true, () => false);
+    const confText = await el(page, (b) => ({
+      note: (b._$.modal.querySelector('.snapret-confirm') || {}).textContent || '',
+      btn: (b._$.modal.querySelector('[data-act="snap-ret-save"]') || {}).textContent || '',
+    }));
+    check('0.23.0 Retention settings: first Save asks to confirm the prune count before deleting anything',
+      hasRetConf && /2 older snapshots/.test(confText.note) && /can't be undone/i.test(confText.note) && /Delete 2 and save/.test(confText.btn)
+      && fake.snaps.filter((x) => x.meta.reason === 'open').length === 3, { hasRetConf, confText, openLen: fake.snaps.filter((x) => x.meta.reason === 'open').length });
+    // second click confirms and applies immediately
+    if (hasRetConf) {
+      await fbq(page, '.snapdlg [data-act="snap-ret-save"]').click();
+      await fbq(page, '.snapdlg .snaplist section[data-key="open"]').waitFor({ timeout: 8000 });
+      const afterRet = {
+        openIds: fake.snaps.filter((x) => x.meta.reason === 'open').map((x) => x.meta.id),
+        policy: fake.snapPolicy,
+        openHead: await el(page, (b) => b._$.modal.querySelector('.snaplist section[data-key="open"] h4').textContent),
+      };
+      check('0.23.0 Retention settings: confirming prunes oldest On opening snapshots at once and updates the policy',
+        afterRet.openIds.join() === 'so3' && afterRet.policy.keep_open === 1 && /up to 1/.test(afterRet.openHead), afterRet);
+    }
+  }
+
+  // Refusal when at named cap or named space limit points to Delete in the dialog
+  fake.snapFail = 'named_full';
+  await fbq(page, '.snapdlg .snapname').fill('One too many');
+  await fbq(page, '.snapdlg [data-act="snap-take"]').click();
+  await fbq(page, '.snapdlg .lgerr').waitFor({ timeout: 5000 });
+  const errMsg = await fbq(page, '.snapdlg .lgerr').innerText();
+  fake.snapFail = false;
+  check('0.23.0 Take a snapshot refused at named space limit shows MB and points to Delete',
+    /MB/.test(errMsg) && /delete one/i.test(errMsg), errMsg);
+
+  await el(page, (b) => b._closeModal());
+  check('0.23.0 Snapshots retention & delete: no unhandled errors', !page.logs.some((l) => /TypeError|Unhandled|Uncaught/i.test(l)), page.logs);
+  await ctx.close();
+});

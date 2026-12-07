@@ -1,5 +1,6 @@
-"""Snapshots of the whole home (0.22.0): parts from the board, what Home Assistant holds, items kept once, the same
-automatic one not kept twice, the limits, only an admin, and never in the diagnostics."""
+"""Snapshots of the whole home (0.22.0, retention and delete 0.23.0): parts from the board, what Home Assistant holds,
+items kept once, per-category automatic dedupe and retention policy, named cap and named space share, delete, only an
+admin, and never in the diagnostics."""
 
 from __future__ import annotations
 
@@ -20,6 +21,10 @@ async def _ready(hass: HomeAssistant) -> None:
 
 AUTO = {"automation:automation.garage_left_open": {"dom": "automation", "entity_id": "automation.garage_left_open", "id": "1001", "cfg": {"id": "1001", "alias": "Garage left open", "triggers": []}}}
 HELPER = {"helper:input_boolean:guest_mode": {"dom": "input_boolean", "id": "guest_mode", "cfg": {"name": "Guest mode"}}}
+
+
+def _guest(n: int, pad: str = "") -> dict:
+    return {"helper:input_boolean:guest_mode": {"dom": "input_boolean", "id": "guest_mode", "cfg": {"name": f"Guest {n}{pad}"}}}
 
 
 async def _take(ws, items, reason="open", **more):
@@ -57,18 +62,26 @@ async def test_snapshot_taken_with_what_home_assistant_holds(hass: HomeAssistant
     e = got["items"]["entity:automation.garage_left_open"]
     assert e["name"] == "Left open" and e["labels"] == [label.label_id] and e["unique_id"] == "1001"
     await ws.send_json_auto_id({"type": "functions_board/snapshots"})
-    listed = (await ws.receive_json())["result"]["snapshots"]
+    res = (await ws.receive_json())["result"]
+    listed = res["snapshots"]
     assert [s["id"] for s in listed] == [snap["id"]] and "items" not in listed[0]
+    assert res["policy"] == {"keep_open": 5, "keep_write": 20}
+    assert res["usage"]["max_bytes"] == 80_000_000 and res["usage"]["max_named_bytes"] == 50_000_000
 
 
 async def test_same_automatic_snapshot_not_kept_twice_and_items_kept_once(hass: HomeAssistant, hass_ws_client) -> None:
-    """Nothing changed: an automatic snapshot isn't kept again. A small change: a new snapshot, the unchanged items
-    shared with the old one."""
+    """Nothing changed in the same automatic category: not kept again (open vs open, write vs write). Categories
+    dedupe separately so open and write stay apart. Unchanged items are shared by hash."""
     await _ready(hass)
     ws = await hass_ws_client(hass)
-    first = (await _take(ws, {**AUTO, **HELPER}))["result"]
-    again = (await _take(ws, {**HELPER, **AUTO}, reason="write", what="automation.save"))["result"]
-    assert again["stored"] is False and again["snapshot"]["id"] == first["snapshot"]["id"]
+    first = (await _take(ws, {**AUTO, **HELPER}, reason="open"))["result"]
+    open_again = (await _take(ws, {**HELPER, **AUTO}, reason="open"))["result"]
+    assert open_again["stored"] is False and open_again["snapshot"]["id"] == first["snapshot"]["id"]
+    # (0.23.0) write dedupes against the newest write, not against open
+    write_first = (await _take(ws, {**HELPER, **AUTO}, reason="write", what="automation.save"))["result"]
+    assert write_first["stored"] is True and write_first["snapshot"]["reason"] == "write"
+    write_again = (await _take(ws, {**AUTO, **HELPER}, reason="write", what="automation.save"))["result"]
+    assert write_again["stored"] is False and write_again["snapshot"]["id"] == write_first["snapshot"]["id"]
     changed = {"automation:automation.garage_left_open": {**AUTO["automation:automation.garage_left_open"], "cfg": {"id": "1001", "alias": "Renamed"}}}
     third = (await _take(ws, {**changed, **HELPER}, reason="write", what="automation.save"))["result"]
     assert third["stored"] is True and third["snapshot"]["cause"] == "automation.save"
@@ -77,7 +90,8 @@ async def test_same_automatic_snapshot_not_kept_twice_and_items_kept_once(hass: 
     m1, m3 = blobs["maps"][first["snapshot"]["id"]], blobs["maps"][third["snapshot"]["id"]]
     assert m1["helper:input_boolean:guest_mode"] == m3["helper:input_boolean:guest_mode"]
     assert m1["automation:automation.garage_left_open"] != m3["automation:automation.garage_left_open"]
-    assert len(blobs["items"]) == len(set(m1.values()) | set(m3.values()))
+    used = {h for m in blobs["maps"].values() for h in m.values()}
+    assert set(blobs["items"]) == used
 
 
 async def test_named_snapshots_kept_even_when_the_same(hass: HomeAssistant, hass_ws_client) -> None:
@@ -89,22 +103,144 @@ async def test_named_snapshots_kept_even_when_the_same(hass: HomeAssistant, hass
     assert named["stored"] is True and named["snapshot"]["name"] == "Before the rewiring"
 
 
-async def test_old_automatic_snapshots_go_and_their_items_with_them(hass: HomeAssistant, hass_ws_client, monkeypatch) -> None:
-    """Past the limit the oldest automatic snapshots go; named ones stay; items nothing holds go too."""
-    monkeypatch.setattr(snapmod, "MAX_SNAP_AUTO", 3)
+async def test_old_automatic_snapshots_go_and_their_items_with_them(hass: HomeAssistant, hass_ws_client) -> None:
+    """(0.23.0) Each automatic category is pruned to its own count limit (keep_open, keep_write); named ones stay;
+    items nothing holds go too."""
     await _ready(hass)
     ws = await hass_ws_client(hass)
+    await ws.send_json_auto_id({"type": "functions_board/snapshot_settings", "keep_open": 2, "keep_write": 3})
+    assert (await ws.receive_json())["success"]
     named = (await _take(ws, AUTO, reason="named", name="Keep me"))["result"]["snapshot"]["id"]
-    ids = []
-    for n in range(5):
-        item = {"helper:input_boolean:guest_mode": {"dom": "input_boolean", "id": "guest_mode", "cfg": {"name": f"Guest {n}"}}}
-        ids.append((await _take(ws, item))["result"]["snapshot"]["id"])
+    open_ids = [(await _take(ws, _guest(n), reason="open"))["result"]["snapshot"]["id"] for n in range(4)]
+    write_ids = [(await _take(ws, _guest(100 + n), reason="write", what="automation.save"))["result"]["snapshot"]["id"] for n in range(5)]
     await ws.send_json_auto_id({"type": "functions_board/snapshots"})
     kept = [s["id"] for s in (await ws.receive_json())["result"]["snapshots"]]
-    assert kept == [named, *ids[-3:]]
+    assert kept == [named, *open_ids[-2:], *write_ids[-3:]]
     blobs = hass.data["functions_board"].snapshots.blobs.data
     used = {h for m in blobs["maps"].values() for h in m.values()}
     assert set(blobs["items"]) == used
+
+
+async def test_policy_migration_validation_and_immediate_pruning(hass: HomeAssistant, hass_ws_client, hass_storage) -> None:
+    """(0.23.0) A store saved before 0.23.0 (no policy) gets defaults (5 open, 20 write); lowering the policy prunes
+    right away and leaves named snapshots alone; invalid counts (0, 101, booleans, strings) are refused."""
+    hass_storage["functions_board.snapshots"] = {"version": 1, "minor_version": 1, "key": "functions_board.snapshots", "data": {"snapshots": []}}
+    await _ready(hass)
+    ws = await hass_ws_client(hass)
+    await ws.send_json_auto_id({"type": "functions_board/snapshot_settings"})
+    got = await ws.receive_json()
+    assert got["success"] and got["result"]["policy"] == {"keep_open": 5, "keep_write": 20}
+    named = (await _take(ws, AUTO, reason="named", name="Milestone"))["result"]["snapshot"]["id"]
+    open_ids = [(await _take(ws, _guest(n), reason="open"))["result"]["snapshot"]["id"] for n in range(5)]
+    write_ids = [(await _take(ws, _guest(50 + n), reason="write", what="label.create"))["result"]["snapshot"]["id"] for n in range(4)]
+    await ws.send_json_auto_id({"type": "functions_board/snapshot_settings", "keep_open": 2, "keep_write": 1})
+    res = await ws.receive_json()
+    assert res["success"] and res["result"]["policy"] == {"keep_open": 2, "keep_write": 1} and res["result"]["pruned"] == 6
+    await ws.send_json_auto_id({"type": "functions_board/snapshots"})
+    kept = [s["id"] for s in (await ws.receive_json())["result"]["snapshots"]]
+    assert kept == [named, *open_ids[-2:], *write_ids[-1:]]
+    blobs = hass.data["functions_board"].snapshots.blobs.data
+    assert set(blobs["items"]) == {h for m in blobs["maps"].values() for h in m.values()}
+    # invalid counts refused (including bools, which are ints in Python)
+    for bad in ({"keep_open": 0}, {"keep_open": 101}, {"keep_write": -1}, {"keep_open": True}, {"keep_write": False}, {"keep_open": "5"}):
+        await ws.send_json_auto_id({"type": "functions_board/snapshot_settings", **bad})
+        err = await ws.receive_json()
+        assert not err["success"], bad
+
+
+async def test_named_cap_25_refuses_26th_pointing_to_delete(hass: HomeAssistant, hass_ws_client) -> None:
+    """(0.23.0) At most 25 named snapshots are kept: the 25th succeeds, the 26th is refused pointing to Delete, and
+    none of the 25 are pruned."""
+    await _ready(hass)
+    ws = await hass_ws_client(hass)
+    ids = []
+    for n in range(25):
+        r = await _take(ws, _guest(n), reason="named", name=f"Named {n}")
+        assert r["success"], n
+        ids.append(r["result"]["snapshot"]["id"])
+    extra = await _take(ws, _guest(99), reason="named", name="Named 26")
+    assert not extra["success"] and extra["error"]["code"] == "too_many" and "delete" in extra["error"]["message"].lower(), extra
+    await ws.send_json_auto_id({"type": "functions_board/snapshots"})
+    kept = [s["id"] for s in (await ws.receive_json())["result"]["snapshots"]]
+    assert kept == ids
+
+
+async def test_named_share_refused_counting_shared_items(hass: HomeAssistant, hass_ws_client, monkeypatch) -> None:
+    """(0.23.0) Named snapshots may take at most MAX_SNAPS_NAMED_BYTES (every distinct item any named snapshot holds,
+    shared items included), leaving room for automatic ones; crossing it refuses with MB and Delete without losing
+    anything already kept."""
+    monkeypatch.setattr(snapmod, "MAX_SNAPS_NAMED_BYTES", 2500)
+    await _ready(hass)
+    ws = await hass_ws_client(hass)
+    big_shared = _guest(1, "x" * 1800)
+    # an automatic snapshot holds big_shared first: named must STILL count it toward the named share
+    auto_id = (await _take(ws, big_shared, reason="open"))["result"]["snapshot"]["id"]
+    first_named = (await _take(ws, big_shared, reason="named", name="First named"))["result"]["snapshot"]["id"]
+    store = hass.data["functions_board"].snapshots
+    items_before = set(store.blobs.data["items"])
+    # a second named snapshot with another distinct 1800-byte item crosses the 2500-byte named share
+    res = await _take(ws, _guest(2, "y" * 1800), reason="named", name="Over limit")
+    assert not res["success"] and res["error"]["code"] == "named_full", res
+    assert "MB" in res["error"]["message"] and "delete" in res["error"]["message"].lower(), res["error"]
+    # existing snapshots and items untouched; automatic snapshots still have room under MAX_SNAPS_BYTES
+    await ws.send_json_auto_id({"type": "functions_board/snapshots"})
+    kept = [s["id"] for s in (await ws.receive_json())["result"]["snapshots"]]
+    assert kept == [auto_id, first_named]
+    assert set(store.blobs.data["items"]) == items_before
+    auto2 = await _take(ws, _guest(3, "z" * 1800), reason="write", what="automation.save")
+    assert auto2["success"], auto2
+
+
+async def test_total_space_prunes_open_before_write_never_below_one(hass: HomeAssistant, hass_ws_client, monkeypatch) -> None:
+    """(0.23.0) When the total space limit is reached, oldest On opening snapshots go before Before a change, never
+    below one of each, and named snapshots are never pruned."""
+    monkeypatch.setattr(snapmod, "MAX_SNAPS_BYTES", 5000)
+    monkeypatch.setattr(snapmod, "MAX_SNAPS_NAMED_BYTES", 4000)
+    await _ready(hass)
+    ws = await hass_ws_client(hass)
+    named = (await _take(ws, _guest(0, "a" * 800), reason="named", name="Named"))["result"]["snapshot"]["id"]
+    o1 = (await _take(ws, _guest(1, "b" * 1100), reason="open"))["result"]["snapshot"]["id"]
+    o2 = (await _take(ws, _guest(2, "c" * 1100), reason="open"))["result"]["snapshot"]["id"]
+    w1 = (await _take(ws, _guest(3, "d" * 1100), reason="write", what="a"))["result"]["snapshot"]["id"]
+    # this next write pushes total over 5000: oldest open (o1) must be pruned BEFORE w1
+    w2 = (await _take(ws, _guest(4, "e" * 1100), reason="write", what="b"))["result"]["snapshot"]["id"]
+    await ws.send_json_auto_id({"type": "functions_board/snapshots"})
+    kept = [s["id"] for s in (await ws.receive_json())["result"]["snapshots"]]
+    assert named in kept and o1 not in kept and o2 in kept and w1 in kept and w2 in kept, kept
+    # one more write pushes over 5000 again: o2 is the last open (never pruned below 1), so w1 goes instead
+    w3 = (await _take(ws, _guest(5, "f" * 1100), reason="write", what="c"))["result"]["snapshot"]["id"]
+    await ws.send_json_auto_id({"type": "functions_board/snapshots"})
+    kept2 = [s["id"] for s in (await ws.receive_json())["result"]["snapshots"]]
+    assert named in kept2 and o2 in kept2 and w1 not in kept2 and w2 in kept2 and w3 in kept2, kept2
+
+
+async def test_delete_snapshot_and_unused_items(hass: HomeAssistant, hass_ws_client) -> None:
+    """(0.23.0) snapshot_delete deletes named or automatic snapshots, frees items nothing else holds while keeping
+    shared items, and returns not_found for an unknown id."""
+    await _ready(hass)
+    ws = await hass_ws_client(hass)
+    s_named = (await _take(ws, {**AUTO, **_guest(1)}, reason="named", name="To delete"))["result"]["snapshot"]["id"]
+    s_open = (await _take(ws, {**AUTO, **_guest(2)}, reason="open"))["result"]["snapshot"]["id"]
+    store = hass.data["functions_board"].snapshots
+    unique_hash = store.blobs.data["maps"][s_named]["helper:input_boolean:guest_mode"]
+    shared_hash = store.blobs.data["maps"][s_named]["automation:automation.garage_left_open"]
+    assert unique_hash in store.blobs.data["items"] and shared_hash in store.blobs.data["items"]
+    # delete named snapshot
+    await ws.send_json_auto_id({"type": "functions_board/snapshot_delete", "snapshot_id": s_named})
+    res = await ws.receive_json()
+    assert res["success"] and res["result"] == {"deleted": s_named}
+    assert unique_hash not in store.blobs.data["items"] and shared_hash in store.blobs.data["items"]
+    assert s_named not in store.blobs.data["maps"]
+    # deleting the same id again -> not_found
+    await ws.send_json_auto_id({"type": "functions_board/snapshot_delete", "snapshot_id": s_named})
+    miss = await ws.receive_json()
+    assert not miss["success"] and miss["error"]["code"] == "not_found"
+    # automatic snapshot can also be deleted
+    await ws.send_json_auto_id({"type": "functions_board/snapshot_delete", "snapshot_id": s_open})
+    assert (await ws.receive_json())["success"]
+    await ws.send_json_auto_id({"type": "functions_board/snapshots"})
+    assert (await ws.receive_json())["result"]["snapshots"] == []
+    assert store.blobs.data["items"] == {} and store.blobs.data["maps"] == {}
 
 
 async def test_one_that_does_not_fit_leaves_the_kept_ones_alone(hass: HomeAssistant, hass_ws_client, monkeypatch) -> None:
@@ -115,13 +251,12 @@ async def test_one_that_does_not_fit_leaves_the_kept_ones_alone(hass: HomeAssist
     ws = await hass_ws_client(hass)
     ids = []
     for n in range(3):
-        item = {"helper:input_boolean:guest_mode": {"dom": "input_boolean", "id": "guest_mode", "cfg": {"name": f"Guest {n}"}}}
-        ids.append((await _take(ws, item))["result"]["snapshot"]["id"])
+        ids.append((await _take(ws, _guest(n)))["result"]["snapshot"]["id"])
     store = hass.data["functions_board"].snapshots
     items_before = set(store.blobs.data["items"])
     big = {"script:script.big": {"dom": "script", "entity_id": "script.big", "id": "big", "cfg": {"alias": "x" * 6000}}}
     res = await _take(ws, big)
-    assert not res["success"] and "full" in json.dumps(res["error"]), res
+    assert not res["success"] and "full" in json.dumps(res["error"]) and "delete" in res["error"]["message"].lower(), res
     await ws.send_json_auto_id({"type": "functions_board/snapshots"})
     kept = [s["id"] for s in (await ws.receive_json())["result"]["snapshots"]]
     assert kept == ids
@@ -162,7 +297,16 @@ async def test_snapshots_need_an_admin(hass: HomeAssistant, hass_ws_client, hass
     """None of the snapshot commands answer anyone but an admin."""
     await _ready(hass)
     ws = await hass_ws_client(hass, hass_read_only_access_token)
-    for msg in ({"type": "functions_board/snapshots"}, {"type": "functions_board/snapshot_get", "snapshot_id": "x"}, {"type": "functions_board/snapshot_part", "items": AUTO}, {"type": "functions_board/snapshot_take", "reason": "open"}, {"type": "functions_board/snapshot_current"}):
+    for msg in (
+        {"type": "functions_board/snapshots"},
+        {"type": "functions_board/snapshot_get", "snapshot_id": "x"},
+        {"type": "functions_board/snapshot_delete", "snapshot_id": "x"},
+        {"type": "functions_board/snapshot_settings"},
+        {"type": "functions_board/snapshot_settings", "keep_open": 3},
+        {"type": "functions_board/snapshot_part", "items": AUTO},
+        {"type": "functions_board/snapshot_take", "reason": "open"},
+        {"type": "functions_board/snapshot_current"},
+    ):
         await ws.send_json_auto_id(msg)
         res = await ws.receive_json()
         assert not res["success"] and res["error"]["code"] == "unauthorized", msg

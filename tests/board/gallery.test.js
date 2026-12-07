@@ -108,12 +108,18 @@ test('the dialogs on the shared pattern pass the dialog checker, wide and on a p
     'About': ['_aboutModal'],
     'Diagnostics': ['_diagModal', null],
     'Snapshots': ['_snapOpen'],
+    'Snapshots retention': ['_snapOpen', 'settings'],
+    'Snapshots delete': ['_snapOpen', 'delete'],
   };
   for (const w of [1400, 412]) {
     await page.setViewportSize({ width: w, height: w > 500 ? 860 : 844 });
     for (const [name, fn] of Object.entries(open)) {
       await el(page, (b) => b._closeModal());
-      await el(page, (b, [m, ...args]) => { b[m](...args); }, fn);
+      await el(page, async (b, [m, ...args]) => {
+        if (m === '_snapOpen' && args[0] === 'settings') { await b._snapOpen(); b._snapSettings(); return; }
+        if (m === '_snapOpen' && args[0] === 'delete') { await b._snapOpen(); if (b._snr && b._snr.list && b._snr.list[0]) b._snapDel(b._snr.list[0].id); return; }
+        b[m](...args);
+      }, fn);
       await page.waitForTimeout(600);
       const bad = await checkDialog(page);
       check(`0.21.0 dialog checker (${w} px): ${name}`, bad.length === 0, bad);

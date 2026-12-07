@@ -2494,9 +2494,14 @@ export class FunctionsBoard extends HTMLElement {
         snaps: {
           'snap-open': () => { this._snapOpen(); },
           'snap-take': () => this._snapTake(),
+          'snap-more': (el) => { this._snapMoreMenu(el, el.dataset.id); },
+          'snap-del': (el) => { this._snapDel(el.dataset.id); },
+          'snap-del-go': () => this._snapDelGo(),
+          'snap-settings': () => { this._snapSettings(); },
+          'snap-ret-save': () => this._snapRetSave(),
           'snap-plan': (el) => { this._snapPlan(el.dataset.id); },
           'snap-yaml': (el) => { this._snapYaml(el.dataset.id); },
-          'snap-back': () => { if (this._snr) { this._snr.view = 'list'; this._snr.err = ''; this._snapDraw(); } },
+          'snap-back': () => { this._snapBack(); },
           'snap-go': () => this._snapGo(),
         },
         replace: {
@@ -2542,7 +2547,7 @@ export class FunctionsBoard extends HTMLElement {
     // typed into: the same, for what each part reads as it's typed
     _onInput(e) {
       const t = e.target;
-      if (this._twInput(t) || this._txInput(t) || this._repInput(t) || this._bldInput(t) || this._testChange(t) || this._arwInput(t) || this._mgrInput(t) || this._findInput(t) || this._fnInput(t) || this._noteInput(t)) return;
+      if (this._snapsInput(t) || this._twInput(t) || this._txInput(t) || this._repInput(t) || this._bldInput(t) || this._testChange(t) || this._arwInput(t) || this._mgrInput(t) || this._findInput(t) || this._fnInput(t) || this._noteInput(t)) return;
     }
     // the Arrows menu's and the Key's switches (core: what the board shows)
     _togChange(t) {

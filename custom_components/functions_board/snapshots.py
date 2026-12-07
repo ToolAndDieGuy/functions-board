@@ -29,13 +29,17 @@ from homeassistant.helpers import (
 from homeassistant.loader import async_get_integration
 
 from .const import (
+    DEFAULT_SNAP_OPEN,
+    DEFAULT_SNAP_WRITE,
     HELPER_COLLECTIONS,
-    MAX_SNAP_AUTO,
     MAX_SNAP_BYTES,
     MAX_SNAP_ITEM_BYTES,
+    MAX_SNAP_KEEP,
     MAX_SNAP_NAMED,
     MAX_SNAP_PART_BYTES,
     MAX_SNAPS_BYTES,
+    MAX_SNAPS_NAMED_BYTES,
+    MIN_SNAP_KEEP,
 )
 from .storage import Kept
 
@@ -53,6 +57,12 @@ def _canon(item: Any) -> bytes:
 
 def _hash(raw: bytes) -> str:
     return hashlib.sha256(raw).hexdigest()[:24]
+
+
+def _clean_keep(val: Any, default: int) -> int:
+    if isinstance(val, bool) or not isinstance(val, int) or not (MIN_SNAP_KEEP <= val <= MAX_SNAP_KEEP):
+        return default
+    return val
 
 
 def board_item_problem(key: Any, item: Any) -> str | None:
@@ -84,11 +94,19 @@ class Snapshots:
 
     # ---- storage
     @staticmethod
-    def _clean_index(raw: Any) -> dict[str, Any]:
+    def _clean_policy(raw: Any) -> dict[str, int]:
+        pol = raw if isinstance(raw, dict) else {}
+        return {
+            "keep_open": _clean_keep(pol.get("keep_open"), DEFAULT_SNAP_OPEN),
+            "keep_write": _clean_keep(pol.get("keep_write"), DEFAULT_SNAP_WRITE),
+        }
+
+    @classmethod
+    def _clean_index(cls, raw: Any) -> dict[str, Any]:
         snaps = []
         if isinstance(raw, dict) and isinstance(raw.get("snapshots"), list):
             snaps = [s for s in raw["snapshots"] if isinstance(s, dict) and isinstance(s.get("id"), str) and s.get("reason") in REASONS]
-        return {"snapshots": snaps}
+        return {"snapshots": snaps, "policy": cls._clean_policy(raw.get("policy") if isinstance(raw, dict) else None)}
 
     @staticmethod
     def _clean_blobs(raw: Any) -> dict[str, Any]:
@@ -106,6 +124,57 @@ class Snapshots:
         """Every snapshot's description, oldest first."""
         index, _ = await self._load()
         return [{k: s.get(k) for k in META} for s in index["snapshots"]]
+
+    @staticmethod
+    def _blobs_bytes(blobs: dict[str, Any], sids: set[str]) -> int:
+        used = {h for sid in sids for h in blobs["maps"].get(sid, {}).values()}
+        return sum(len(_canon(blobs["items"][h])) for h in used if h in blobs["items"])
+
+    def _usage(self, index: dict[str, Any], blobs: dict[str, Any]) -> dict[str, int]:
+        all_ids = {s["id"] for s in index["snapshots"]}
+        named_ids = {s["id"] for s in index["snapshots"] if s["reason"] == "named"}
+        return {
+            "total_bytes": self._blobs_bytes(blobs, all_ids),
+            "named_bytes": self._blobs_bytes(blobs, named_ids),
+            "max_bytes": MAX_SNAPS_BYTES,
+            "max_named_bytes": MAX_SNAPS_NAMED_BYTES,
+            "max_named": MAX_SNAP_NAMED,
+            "named_count": len(named_ids),
+        }
+
+    async def settings(self) -> dict[str, Any]:
+        """The retention policy and current space use."""
+        index, blobs = await self._load()
+        return {"policy": dict(index["policy"]), "usage": self._usage(index, blobs)}
+
+    async def set_policy(self, keep_open: Any = None, keep_write: Any = None) -> tuple[dict[str, Any] | None, str | None]:
+        """Update the retention policy (keep_open, keep_write in 1..100) and prune snapshots past it at once."""
+        async with self.index.lock:
+            index, blobs = await self._load()
+            cur = index["policy"]
+            ko = cur["keep_open"] if keep_open is None else keep_open
+            kw = cur["keep_write"] if keep_write is None else keep_write
+            if isinstance(ko, bool) or not isinstance(ko, int) or not (MIN_SNAP_KEEP <= ko <= MAX_SNAP_KEEP):
+                return None, "bad_policy"
+            if isinstance(kw, bool) or not isinstance(kw, int) or not (MIN_SNAP_KEEP <= kw <= MAX_SNAP_KEEP):
+                return None, "bad_policy"
+            index["policy"] = {"keep_open": ko, "keep_write": kw}
+            drop = self._to_drop(index, blobs, new_sid=None)
+            self._drop(index, blobs, drop)
+            self.index.save()
+            self.blobs.save()
+            return {"policy": dict(index["policy"]), "pruned": len(drop), "usage": self._usage(index, blobs)}, None
+
+    async def delete(self, sid: str) -> bool:
+        """Delete one snapshot (named or automatic) and any items nothing holds anymore."""
+        async with self.index.lock:
+            index, blobs = await self._load()
+            if not any(s["id"] == sid for s in index["snapshots"]):
+                return False
+            self._drop(index, blobs, {sid})
+            self.index.save()
+            self.blobs.save()
+            return True
 
     async def get(self, sid: str) -> dict[str, Any] | None:
         """One snapshot: its description and every item in it."""
@@ -230,8 +299,10 @@ class Snapshots:
         async with self.index.lock:
             index, blobs = await self._load()
             snaps = index["snapshots"]
-            if reason != "named" and snaps and snaps[-1].get("print") == print_:
-                return {k: snaps[-1].get(k) for k in META}, False, None
+            # (0.23.0) dedupe per automatic category: an On opening snapshot the same as the newest On opening isn't kept
+            last_same = next((s for s in reversed(snaps) if s["reason"] == reason), None)
+            if reason != "named" and last_same and last_same.get("print") == print_:
+                return {k: last_same.get(k) for k in META}, False, None
             if reason == "named" and sum(1 for s in snaps if s["reason"] == "named") >= MAX_SNAP_NAMED:
                 return None, False, "too_many"
             sid = uuid.uuid4().hex[:12]
@@ -241,7 +312,12 @@ class Snapshots:
             blobs["maps"][sid] = hmap
             meta = {"id": sid, "at": time.time(), "reason": reason, "name": name, "desc": desc, "by": by, "print": print_, "count": len(hmap), "kinds": kinds, "cause": cause}
             snaps.append(meta)
-            drop = self._to_drop(index, blobs)
+            # (0.23.0) named snapshots may take at most MAX_SNAPS_NAMED_BYTES (every item any named snapshot holds,
+            # shared items included), so automatic snapshots always keep room
+            if reason == "named" and self._blobs_bytes(blobs, {s["id"] for s in snaps if s["reason"] == "named"}) > MAX_SNAPS_NAMED_BYTES:
+                self._drop(index, blobs, {sid})
+                return None, False, "named_full"
+            drop = self._to_drop(index, blobs, new_sid=sid)
             if sid in drop:
                 # (0.22.2) the new one doesn't fit: only it goes; the snapshots kept stay as they were
                 self._drop(index, blobs, {sid})
@@ -251,23 +327,29 @@ class Snapshots:
             self.blobs.save()
             return {k: meta.get(k) for k in META}, True, None
 
-    def _to_drop(self, index: dict[str, Any], blobs: dict[str, Any]) -> set[str]:
-        """What to let go (nothing is changed here): the oldest automatic snapshots past MAX_SNAP_AUTO, and while
-        every kept item takes more than MAX_SNAPS_BYTES (the newest automatic one stays); the newest snapshot itself
-        if it still doesn't fit."""
+    def _to_drop(self, index: dict[str, Any], blobs: dict[str, Any], *, new_sid: str | None = None) -> set[str]:
+        """What to let go (nothing is changed here): automatic snapshots past each category's count limit, then while
+        every kept item takes more than MAX_SNAPS_BYTES, oldest On opening before oldest Before a change (never below
+        one of each; named snapshots are never pruned); the newest snapshot itself if it still doesn't fit."""
         snaps = index["snapshots"]
-        autos = [s for s in snaps if s["reason"] != "named"]
-        drop = {s["id"] for s in autos[: max(0, len(autos) - MAX_SNAP_AUTO)]}
+        pol = index["policy"]
+        opens = [s for s in snaps if s["reason"] == "open"]
+        writes = [s for s in snaps if s["reason"] == "write"]
+        drop = {s["id"] for s in opens[: max(0, len(opens) - pol["keep_open"])]}
+        drop |= {s["id"] for s in writes[: max(0, len(writes) - pol["keep_write"])]}
 
         def kept_bytes(skip: set[str]) -> int:
             used = {h for sid, m in blobs["maps"].items() if sid not in skip for h in m.values()}
             return sum(len(_canon(blobs["items"][h])) for h in used if h in blobs["items"])
 
-        rest = [s for s in autos if s["id"] not in drop]
-        while len(rest) > 1 and kept_bytes(drop) > MAX_SNAPS_BYTES:
-            drop.add(rest.pop(0)["id"])
-        if kept_bytes(drop) > MAX_SNAPS_BYTES and snaps and snaps[-1]["id"] not in drop:
-            drop.add(snaps[-1]["id"])  # the new one doesn't fit: it isn't kept
+        rest_open = [s for s in opens if s["id"] not in drop]
+        rest_write = [s for s in writes if s["id"] not in drop]
+        while len(rest_open) > 1 and kept_bytes(drop) > MAX_SNAPS_BYTES:
+            drop.add(rest_open.pop(0)["id"])
+        while len(rest_write) > 1 and kept_bytes(drop) > MAX_SNAPS_BYTES:
+            drop.add(rest_write.pop(0)["id"])
+        if new_sid is not None and kept_bytes(drop) > MAX_SNAPS_BYTES and new_sid not in drop:
+            drop.add(new_sid)  # the new one doesn't fit: it isn't kept
         return drop
 
     def _drop(self, index: dict[str, Any], blobs: dict[str, Any], drop: set[str]) -> None:

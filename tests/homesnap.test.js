@@ -16,6 +16,8 @@ function pretend(o = {}) {
       if (m.type === 'functions_board/snapshot_part') { if (o.failPart) throw Object.assign(new Error('the store is full'), { code: 'too_large' }); return { token: m.token || 'T1' }; }
       if (m.type === 'functions_board/snapshot_take' && o.failTake && o.failTake(m)) throw Object.assign(new Error('no room'), { code: 'too_large' });
       if (m.type === 'functions_board/snapshot_take') return { snapshot: { id: 's1', reason: m.reason, cause: m.what || '' }, stored: true };
+      if (m.type === 'functions_board/snapshot_delete') return { deleted: m.snapshot_id };
+      if (m.type === 'functions_board/snapshot_settings') return { policy: { keep_open: m.keep_open || 5, keep_write: m.keep_write || 20 }, pruned: 0 };
     }
     if (kind === 'api') {
       if (a[1].startsWith('config/scene/config/')) return { id: 'evening', name: 'Evening', entities: {} };
@@ -163,5 +165,15 @@ const refused = async (p) => { try { await p; return null; } catch (e) { return 
     const { snaps, calls } = pretend({ ok: false });
     const r = await snaps.beforeWrite({ kind: 'automation.save' });
     check('beforeWrite: without an integration that keeps snapshots, nothing is asked', r === null && calls.length === 0, calls.length);
+  }
+  // ---- delete and retention settings (0.23.0)
+  {
+    const { snaps, calls } = pretend();
+    const del = await snaps.delete('s1');
+    const rd = await snaps.settings();
+    const wr = await snaps.settings({ keep_open: 3, keep_write: 10 });
+    const sent = calls.map((c) => c.a[0]);
+    check('0.23.0 delete: sends functions_board/snapshot_delete with snapshot_id', del.deleted === 's1' && sent[0].type === 'functions_board/snapshot_delete' && sent[0].snapshot_id === 's1', { del, msg: sent[0] });
+    check('0.23.0 settings: reads with no counts and writes keep_open/keep_write when given', rd.policy.keep_open === 5 && !('keep_open' in sent[1]) && wr.policy.keep_open === 3 && wr.policy.keep_write === 10 && sent[2].keep_open === 3 && sent[2].keep_write === 10, { rd, wr, sent: sent.slice(1) });
   }
 })();
