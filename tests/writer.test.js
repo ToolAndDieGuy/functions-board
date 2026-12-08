@@ -140,4 +140,17 @@ const refused = async (p) => { try { await p; return null; } catch (e) { return 
     const e = await refused(w.ready('version.restore'));
     check('ready: a hook that fails refuses the batch with its reason', e && e.code === 'no_snapshot', e && e.code);
   }
+  // ---- onWrite (0.23.0): notified on start, ok and fail with config target metadata
+  {
+    const events = [];
+    const link = pretendLink((kind, [m, p]) => { if (p === 'config/automation/config/bad') throw new Error('denied'); return { result: 'ok' }; });
+    const w = new Writer(link, {
+      can: () => true,
+      onWrite: (phase, what) => events.push(`${phase}:${what.kind}:${what.dom}:${what.id}:${what.cfg ? what.cfg.alias : ''}`),
+    });
+    await w.saveConfig('automation', 'a1', { alias: 'First' });
+    await refused(w.saveConfig('automation', 'bad', { alias: 'Bad' }));
+    check('0.23.0 onWrite: start and ok on saveConfig (with dom, id, cfg), and fail when refused by HA',
+      events.join(' | ') === 'start:automation.save:automation:a1:First | ok:automation.save:automation:a1:First | start:automation.save:automation:bad:Bad | fail:automation.save:automation:bad:Bad', events);
+  }
 })();

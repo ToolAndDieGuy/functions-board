@@ -553,7 +553,7 @@ class FakeHA {
     }
     // a scene made in the editor: what it sets (the sandbox applies it)
     if ((m = p.match(/^config\/scene\/config\/(.+)$/)) && method === 'GET') { const c = (this.sceneCfgs || {})[decodeURIComponent(m[1])]; if (!c) throw new HAError('not_found', 'Resource not found'); return clone(c); }
-    if ((m = p.match(/^config\/scene\/config\/(.+)$/)) && method === 'POST') { this.sceneCfgs = this.sceneCfgs || {}; this.sceneCfgs[decodeURIComponent(m[1])] = clone(body); return { result: 'ok' }; }
+    if ((m = p.match(/^config\/scene\/config\/(.+)$/)) && method === 'POST') { const sid = decodeURIComponent(m[1]); this.sceneCfgs = this.sceneCfgs || {}; this.sceneCfgs[sid] = clone(body); await this._sceneSaved(sid); return { result: 'ok' }; }
     if ((m = p.match(/^config\/script\/config\/(.+)$/))) {
       const oid = decodeURIComponent(m[1]);
       if (method === 'GET') { if (!this.scripts[oid]) throw new HAError('not_found', 'Resource not found'); return clone(this.scripts[oid]); }
@@ -707,6 +707,16 @@ class FakeHA {
     if (!this.entities.has(eid)) this.entities.set(eid, { entity_id: eid, unique_id: oid, platform: 'script', name: null, original_name: cfg.alias || oid, labels: [], categories: {}, area_id: null, device_id: null, disabled_by: null, hidden_by: null, entity_category: null, icon: null, id: crypto.randomBytes(16).toString('hex'), has_entity_name: false, options: {}, config_entry_id: null, translation_key: null, created_at: this._now() / 1000, modified_at: this._now() / 1000 });
     await this.push();
     await this.emit('call_service', { domain: 'script', service: 'reload', service_data: {} });
+  }
+  async _sceneSaved(id) {
+    const cfg = (this.sceneCfgs || {})[id];
+    const s = [...this.states.values()].find((x) => x.entity_id.startsWith('scene.') && x.attributes && String(x.attributes.id) === String(id));
+    if (s && cfg && cfg.name) {
+      s.attributes = Object.assign({}, s.attributes, { friendly_name: cfg.name });
+      s.last_updated = this._iso();
+      await this.push();
+    }
+    await this.emit('scene_reloaded', {});
   }
 
   async service(domain, service, data, target) {

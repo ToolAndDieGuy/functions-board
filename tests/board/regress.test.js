@@ -4785,3 +4785,166 @@ test('0.23.0 Frames: resize over boxes from every handle, fixed size at zoom, mo
   check('0.23.0 Frames: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
+
+// 0.23.0 (1c): Undo for edits made in Home Assistant's editor (automations, scripts, scenes) — opening the editor
+// keeps the stored config and starts a Before-a-change snapshot in the background without blocking the drawer;
+// several saves in one editor session coalesce into one Recorder note step; Undo restores pre-open config and Redo
+// reapplies the latest save; the board's own Writer.saveConfig calls (including Undo/Redo) are ignored; closing a
+// non-tab drawer stops watching so later outside edits trigger the changed-since check; newtab keeps watching;
+// YAML-only items with no stored config record nothing and report no error
+test('0.23.0 Editor undo: automation, script and scene edits, background snapshot, coalescing, Undo/Redo, and ignoring board saves', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  const lid = await openFn(page, /garage/i);
+
+  const AUTO_K = 'automation.garage_left_open';
+  const aid = fake.states.get(AUTO_K).attributes.id;
+  const origAuto = JSON.parse(JSON.stringify(fake.autos[aid]));
+
+  // clear any open/first snapshot and block snapshot_take with a gate to prove the editor never waits for it
+  let goSnap;
+  fake.snapAsked = [];
+  fake.snaps = [];
+  fake.snapGate = new Promise((r) => { goSnap = r; });
+  await el(page, (b) => { b._snaps._first = null; b._snaps._opened = null; b._snaps._failed = null; b._undoStack = []; b._redoStack = []; b._renderUndo(); });
+
+  // 1. Open automation in Home Assistant's editor drawer while snapshot is blocked
+  await el(page, (b, k) => b._openItem(b._model.nodes.get(k)), AUTO_K);
+  const drawerOpenNow = await el(page, (b) => !b._$.drawer.hidden && b._drawer && b._drawer.mode === 'frame');
+  const bgSnapStarted = await until(() => ((fake.snapAsked || []).includes('write')) || null, 4000).catch(() => null);
+  check('0.23.0 Editor opens immediately while background snapshot starts without blocking',
+    drawerOpenNow && !!bgSnapStarted && (fake.snaps || []).length === 0, { drawerOpenNow, snapAsked: fake.snapAsked, snaps: (fake.snaps || []).length });
+
+  // 2. Two saves in the same editor session while snapshot is STILL blocked -> coalesce into ONE undo step
+  const cfg1 = Object.assign({}, origAuto, { alias: 'Garage: editor save 1' });
+  const cfg2 = Object.assign({}, origAuto, { alias: 'Garage: editor save 2' });
+  await fake.api('POST', 'config/automation/config/' + aid, cfg1);
+  await until(() => el(page, (b) => (b._undoStack.length >= 1) || null), 5000).catch(() => null);
+  await fake.api('POST', 'config/automation/config/' + aid, cfg2);
+  await until(() => el(page, (b, [k, a]) => { const w = b._edWatch.get(k); return (w && w.last && w.last.alias === a) || null; }, ['automation:' + aid, cfg2.alias]), 5000).catch(() => null);
+  await el(page, async (b, k) => { const w = b._edWatch.get(k); if (w && w.chain) await w.chain; }, 'automation:' + aid);
+  const afterTwoSaves = await el(page, (b) => ({
+    undoLen: b._undoStack.length,
+    text: b._undoStack[0] ? b._undoStack[0].text : '',
+    redoLen: b._redoStack.length,
+  }));
+  check('0.23.0 Two saves in one editor session coalesce into one Undo step (even before snapshot finishes)',
+    afterTwoSaves.undoLen === 1 && /Edit /.test(afterTwoSaves.text) && afterTwoSaves.redoLen === 0, afterTwoSaves);
+
+  // release snapshot gate and confirm the background Before-a-change snapshot lands
+  goSnap();
+  fake.snapGate = null;
+  const landed = await until(() => (fake.snaps || []).find((x) => x.meta.reason === 'write') || null, 5000).catch(() => null);
+  check('0.23.0 Background snapshot lands as Before a change (reason write)',
+    !!landed && landed.meta.reason === 'write' && landed.meta.cause === 'automation.edit', landed && landed.meta);
+
+  // 3. Undo restores original pre-open config; Redo reapplies save 2; NEITHER records an extra step while drawer is open
+  await el(page, (b) => b._undo());
+  await fake.idle(250);
+  await el(page, async (b, k) => { const w = b._edWatch.get(k); if (w && w.chain) await w.chain; }, 'automation:' + aid);
+  const afterUndo = await el(page, (b) => ({ undoLen: b._undoStack.length, redoLen: b._redoStack.length }));
+  check('0.23.0 Undo restores config from before opening and does not re-record itself while drawer is open',
+    fake.autos[aid].alias === origAuto.alias && afterUndo.undoLen === 0 && afterUndo.redoLen === 1,
+    { alias: fake.autos[aid].alias, want: origAuto.alias, afterUndo });
+
+  await el(page, (b) => b._redo());
+  await fake.idle(250);
+  await el(page, async (b, k) => { const w = b._edWatch.get(k); if (w && w.chain) await w.chain; }, 'automation:' + aid);
+  const afterRedo = await el(page, (b) => ({ undoLen: b._undoStack.length, redoLen: b._redoStack.length }));
+  check('0.23.0 Redo reapplies latest editor save and does not re-record itself while drawer is open',
+    fake.autos[aid].alias === cfg2.alias && afterRedo.undoLen === 1 && afterRedo.redoLen === 0,
+    { alias: fake.autos[aid].alias, want: cfg2.alias, afterRedo });
+
+  // 4. Board's own Writer.saveConfig while watching records NOTHING extra (clear stack first so coalescing can't hide a false record)
+  await el(page, (b) => { b._undoStack = []; b._redoStack = []; b._renderUndo(); });
+  const cfgBoard = Object.assign({}, origAuto, { alias: 'Garage: saved by board' });
+  await el(page, (b, [id, cfg]) => b._w.saveConfig('automation', id, cfg), [aid, cfgBoard]);
+  await fake.idle(250);
+  await el(page, async (b, k) => { const w = b._edWatch.get(k); if (w && w.chain) await w.chain; }, 'automation:' + aid);
+  const undoAfterBoard = await el(page, (b) => b._undoStack.length);
+  check('0.23.0 Board\'s own Writer.saveConfig while watching records no extra Undo step',
+    undoAfterBoard === 0 && fake.autos[aid].alias === cfgBoard.alias,
+    { undoAfterBoard, alias: fake.autos[aid].alias });
+
+  // 5. Save a new editor edit, close drawer, then edit elsewhere -> not recorded and Undo warns changed since
+  const cfg3 = Object.assign({}, origAuto, { alias: 'Garage: editor save 3' });
+  await fake.api('POST', 'config/automation/config/' + aid, cfg3);
+  await until(() => el(page, (b, n) => (b._undoStack.length > n) || null, undoAfterBoard), 5000).catch(() => null);
+  await el(page, (b) => b._closeDrawer());
+  await until(() => el(page, (b, k) => !b._edWatch.has(k) || null, 'automation:' + aid), 2000).catch(() => null);
+  await fake.idle(200);
+  const undoAfterClose = await el(page, (b) => b._undoStack.length);
+  const cfgElsewhere = Object.assign({}, origAuto, { alias: 'Garage: edited elsewhere' });
+  await fake.api('POST', 'config/automation/config/' + aid, cfgElsewhere);
+  await fake.idle(250);
+  const undoAfterElsewhere = await el(page, (b) => b._undoStack.length);
+  await el(page, (b) => b._undo());
+  const warnToast = await el(page, (b) => (b._$.toast.hidden ? '' : b._$.toast.textContent));
+  check('0.23.0 Edit made elsewhere after closing drawer is not recorded and Undo warns',
+    undoAfterElsewhere === undoAfterClose && /changed since, somewhere else/i.test(warnToast)
+    && fake.autos[aid].alias === cfgElsewhere.alias,
+    { undoAfterClose, undoAfterElsewhere, warnToast, alias: fake.autos[aid].alias });
+
+  // 6. Script editor (script.reload) while drawer is open
+  const SCR_K = 'script.close_garage', soid = 'close_garage';
+  const origScr = JSON.parse(JSON.stringify(fake.scripts[soid]));
+  await el(page, (b) => { b._undoStack = []; b._redoStack = []; b._renderUndo(); });
+  await el(page, (b, k) => b._openItem(b._model.nodes.get(k)), SCR_K);
+  await el(page, async (b, k) => { const w = b._edWatch.get(k); if (w && w.ready) await w.ready; }, 'script:' + soid);
+  const scr2 = Object.assign({}, origScr, { alias: 'Close garage edited' });
+  await fake.api('POST', 'config/script/config/' + soid, scr2);
+  await until(() => el(page, (b) => (b._undoStack.length >= 1) || null), 4000).catch(() => null);
+  const scrStack = await el(page, (b) => b._undoStack.length);
+  if (scrStack >= 1) await el(page, (b) => b._undo());
+  await el(page, (b) => b._closeDrawer());
+  check('0.23.0 Script editor edit via script.reload is recorded and undone',
+    scrStack === 1 && fake.scripts[soid].alias === origScr.alias, { scrStack, alias: fake.scripts[soid].alias, orig: origScr.alias });
+
+  // 7. Scene editor (scene_reloaded) while drawer is open
+  const SC_K = 'scene.garage_evening', scid = 'sc_ev1';
+  const origScene = { id: scid, name: 'Garage evening', entities: { 'light.garage': { state: 'on' } } };
+  fake.sceneCfgs = Object.assign({}, fake.sceneCfgs || {}, { [scid]: JSON.parse(JSON.stringify(origScene)) });
+  fake.entities.set(SC_K, { entity_id: SC_K, id: 'fbsc1', platform: 'homeassistant', unique_id: scid, labels: [lid], area_id: null, device_id: null, disabled_by: null, hidden_by: null, name: null, original_name: 'Garage evening', icon: null, categories: {}, config_entry_id: null, has_entity_name: false, entity_category: null, options: {} });
+  await fake.setState(SC_K, 'scening', { id: scid, friendly_name: 'Garage evening', entity_id: ['light.garage'] });
+  await el(page, async (b, l) => { b._store.changed('reg'); await b._reload(); await b._open(l, true); b._undoStack = []; b._redoStack = []; b._renderUndo(); }, lid);
+  await el(page, (b, k) => b._editItem(b._model.nodes.get(k)), SC_K);
+  await el(page, async (b, k) => { const w = b._edWatch.get(k); if (w && w.ready) await w.ready; }, 'scene:' + scid);
+  const sc2 = Object.assign({}, origScene, { name: 'Garage evening edited' });
+  await fake.api('POST', 'config/scene/config/' + scid, sc2);
+  await until(() => el(page, (b) => (b._undoStack.length >= 1) || null), 4000).catch(() => null);
+  const scStack = await el(page, (b) => b._undoStack.length);
+  if (scStack >= 1) await el(page, (b) => b._undo());
+  await el(page, (b) => b._closeDrawer());
+  check('0.23.0 Scene editor edit via scene_reloaded is recorded and undone',
+    scStack === 1 && fake.sceneCfgs[scid].name === origScene.name, { scStack, name: fake.sceneCfgs[scid].name, orig: origScene.name });
+
+  // 8. Open in a new tab keeps watching even after closing the drawer
+  await page.evaluate(() => { window.__fbOrigOpen = window.open; window.open = () => null; });
+  await el(page, (b) => { b._undoStack = []; b._redoStack = []; b._renderUndo(); });
+  await el(page, (b, k) => b._openItem(b._model.nodes.get(k)), SCR_K);
+  await el(page, async (b, k) => { const w = b._edWatch.get(k); if (w && w.ready) await w.ready; }, 'script:' + soid);
+  await fbq(page, '.drawer [data-act="newtab"]').click();
+  await el(page, (b) => b._closeDrawer());
+  await fake.api('POST', 'config/script/config/' + soid, Object.assign({}, origScr, { alias: 'Edited in new tab' }));
+  await until(() => el(page, (b) => (b._undoStack.length >= 1) || null), 4000).catch(() => null);
+  const tabStack = await el(page, (b) => b._undoStack.length);
+  await page.evaluate(() => { window.open = window.__fbOrigOpen; });
+  check('0.23.0 Open in a new tab keeps watching after drawer closes', tabStack === 1, tabStack);
+
+  // 9. YAML-only automation (has runtime config in autoByEntity, no stored config in autos): records nothing and logs no error
+  const YAML_K = 'automation.garage_yaml_only';
+  fake.autoByEntity[YAML_K] = { id: 'yaml_only_uid', alias: 'Garage YAML only', triggers: [], conditions: [], actions: [] };
+  fake.entities.set(YAML_K, { entity_id: YAML_K, id: 'fbyaml1', platform: 'automation', unique_id: 'yaml_only_uid', labels: [lid], area_id: null, device_id: null, disabled_by: null, hidden_by: null, name: null, original_name: 'Garage YAML only', icon: null, categories: {}, config_entry_id: null, has_entity_name: false, entity_category: null, options: {} });
+  await fake.setState(YAML_K, 'on', { id: 'yaml_only_uid', friendly_name: 'Garage YAML only' });
+  await el(page, async (b, l) => { b._store.changed('reg'); await b._reload(); await b._open(l, true); }, lid);
+  const errsBeforeYaml = await el(page, (b) => b._ha.errors.length);
+  await el(page, (b, k) => b._openItem(b._model.nodes.get(k)), YAML_K);
+  await fake.idle(250);
+  const yamlRes = await el(page, (b) => ({ watching: b._edWatch.has('automation:yaml_only_uid'), errs: b._ha.errors.length }));
+  await el(page, (b) => b._closeDrawer());
+  check('0.23.0 YAML-only item has no stored config: nothing watched, no error reported',
+    !yamlRes.watching && yamlRes.errs === errsBeforeYaml, { errsBeforeYaml, yamlRes });
+
+  check('0.23.0 Editor undo: no unknown calls and no errors', fake.unknown.length === 0 && page.logs.length === 0, { unknown: fake.unknown, logs: page.logs });
+  await ctx.close();
+});

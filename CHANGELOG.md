@@ -11,6 +11,9 @@
 - **Resizable from every side and corner, even over boxes.** Selecting a frame (by clicking its title or border, or right after placing one) raises only its 8 resize handles and floating toolbar above the boxes, at a fixed screen size at any zoom, while the frame body stays behind the boxes so clicks inside still reach them.
 - **Move frame alone and keyboard resize.** Toggle **Move frame alone** on the selected frame's bar (or hold **Alt** while dragging) to reposition a frame without dragging the boxes inside it. Resize a selected frame from the keyboard with **Shift+Arrow** or with arrow keys on a focused handle; **Escape** cancels an in-progress rename or deselects the frame.
 
+**Undo**
+- **Undo for edits made in Home Assistant's editor.** Opening a UI-made automation, script, or scene in Home Assistant's editor from the board (in the drawer, in a new tab, or full-screen in the companion app) keeps its stored config and starts a **Before a change** snapshot in the background if the session has none yet, without making the editor wait. Several saves in one editor session coalesce into a single Undo step (Full manager), Undo checks first if the item changed somewhere else since, and the board's own saves (including Undo and Redo) are never recorded twice. Items defined in YAML have no stored config and are left untouched.
+
 ## 0.22.2 (2026-12-06)
 
 Fixes from a review of 0.22: snapshots, putting them back, and Undo.
