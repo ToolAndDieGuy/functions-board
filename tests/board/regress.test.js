@@ -4948,3 +4948,72 @@ test('0.23.0 Editor undo: automation, script and scene edits, background snapsho
   check('0.23.0 Editor undo: no unknown calls and no errors', fake.unknown.length === 0 && page.logs.length === 0, { unknown: fake.unknown, logs: page.logs });
   await ctx.close();
 });
+
+// 0.24.0 Put back filter: toggle between This function and Whole home; restoring in This function scope changes
+// only the open function's items and layout, leaving other functions' items and layouts untouched
+test('0.24.0 Put back filter: toggle between This function and Whole home, restoring only visible ticked items', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  const garage = await openFn(page, /garage/i);
+  const morning = await el(page, (b) => b._data.functions.find((l) => /morning/i.test(b._fnName(l))));
+
+  // take a named snapshot as the baseline
+  await el(page, async (b) => { await b._snaps.take('named', { name: 'Before edits' }); });
+  const sid = fake.snaps[fake.snaps.length - 1].meta.id;
+
+  // change one automation + layout in Garage AND one automation + layout in Morning
+  const gAuto = 'automation.garage_left_open', gId = fake.states.get(gAuto).attributes.id, gOrig = fake.autos[gId].alias;
+  const mAuto = 'automation.morning_lights_and_blinds', mId = fake.states.get(mAuto).attributes.id, mOrig = fake.autos[mId].alias;
+  await fake.api('POST', 'config/automation/config/' + gId, Object.assign({}, fake.autos[gId], { alias: 'Garage altered' }));
+  await fake.api('POST', 'config/automation/config/' + mId, Object.assign({}, fake.autos[mId], { alias: 'Morning altered' }));
+  await el(page, async (b, [g, m]) => {
+    b._layout(g).notes.push({ id: 'gn1', text: 'garage note', x: 10, y: 10 });
+    b._layout(m).notes.push({ id: 'mn1', text: 'morning note', x: 20, y: 20 });
+    b._save(); b._flushSave();
+    await b._saveChain;
+  }, [garage, morning]);
+  await fake.idle(400);
+
+  // open Put back… while Garage is open
+  await el(page, (b) => b._snapOpen());
+  await fbq(page, `.snapdlg [data-act="snap-plan"][data-id="${sid}"]`).click();
+  await fbq(page, '.snapdlg .snaptick').first().waitFor({ timeout: 10000 }).catch(() => null);
+
+  const whole = await el(page, (b) => ({
+    seg: [...b._$.modal.querySelectorAll('[data-act="snap-scope"]')].map((x) => ({ v: x.dataset.v, on: x.getAttribute('aria-checked'), text: x.textContent })),
+    rows: [...b._$.modal.querySelectorAll('.fbrow')].map((x) => x.dataset.key),
+    go: (b._$.modal.querySelector('[data-act="snap-go"]') || {}).textContent || '',
+  }));
+  check('0.24.0 Put back opens in Whole home showing changes from both functions, with a This function toggle',
+    whole.seg.length === 2 && whole.seg.some((x) => x.v === 'fn') && whole.seg.some((x) => x.v === 'all' && x.on === 'true')
+    && whole.rows.includes('automation:' + gAuto) && whole.rows.includes('automation:' + mAuto), whole);
+
+  // toggle to This function (Garage)
+  if (await fbq(page, '.snapdlg [data-act="snap-scope"][data-v="fn"]').count()) {
+    await fbq(page, '.snapdlg [data-act="snap-scope"][data-v="fn"]').click();
+  }
+  const scoped = await el(page, (b) => ({
+    on: (b._$.modal.querySelector('[data-act="snap-scope"][data-v="fn"]') || {}).getAttribute?.('aria-checked'),
+    rows: [...b._$.modal.querySelectorAll('.fbrow')].map((x) => x.dataset.key),
+    go: (b._$.modal.querySelector('[data-act="snap-go"]') || {}).textContent || '',
+  }));
+  check('0.24.0 Toggling to This function hides other functions\' items and updates the Put back count',
+    scoped.on === 'true' && scoped.rows.includes('automation:' + gAuto) && !scoped.rows.includes('automation:' + mAuto)
+    && scoped.go !== whole.go, { whole: whole.go, scoped });
+
+  // click Put back in This function scope -> restores Garage automation & layout, leaves Morning untouched!
+  await fbq(page, '.snapdlg [data-act="snap-go"]').click();
+  await until(() => el(page, (b) => b._$.modal.hidden || null), 10000).catch(() => null);
+  await fake.idle(400);
+  const after = await el(page, (b, [g, m]) => ({
+    gNotes: (b._layout(g).notes || []).map((x) => x.id),
+    mNotes: (b._layout(m).notes || []).map((x) => x.id),
+  }), [garage, morning]);
+  check('0.24.0 Put back in This function scope restores only this function\'s automation and layout, leaving Morning untouched',
+    fake.autos[gId].alias === gOrig && fake.autos[mId].alias === 'Morning altered'
+    && !after.gNotes.includes('gn1') && after.mNotes.includes('mn1'),
+    { gAlias: fake.autos[gId].alias, mAlias: fake.autos[mId].alias, after });
+
+  check('0.24.0 Put back filter: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});

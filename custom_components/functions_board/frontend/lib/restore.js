@@ -89,6 +89,63 @@ export function restorePlan(target, now) {
   return steps.sort((a, b) => rank(a) - rank(b) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
 }
 
+// ---- filter a whole-home restore plan down to one function's label (0.24.0): every item labelled with `label` in
+// either the snapshot or now, plus its config, helper, setup-flow entry, categories, and the function's own layout
+// and checks when those changed
+export function restoreScope(steps, target, now, label, opt = {}) {
+  if (!label) return steps;
+  const cur = renamedSince(target, now);
+  const ents = new Set(), devs = new Set(), areas = new Set(), helpers = new Set(), entries = new Set(), cats = new Set();
+  const addEnt = (it, fallbackId) => {
+    if (!it) return;
+    if (fallbackId) ents.add(fallbackId);
+    if (it.entity_id) ents.add(it.entity_id);
+    if (it.platform && it.unique_id != null) helpers.add('helper:' + it.platform + ':' + it.unique_id);
+    if (it.config_entry_id) entries.add('entry:' + it.config_entry_id);
+    Object.entries(it.categories || {}).forEach(([sc, cid]) => { if (cid) cats.add('category:' + sc + ':' + cid); });
+  };
+  const has = (x) => !!(x && Array.isArray(x.labels) && x.labels.includes(label));
+  const allKeys = new Set([...Object.keys(target), ...Object.keys(cur)]);
+  for (const k of allKeys) {
+    const kind = kindOf(k), t = target[k], n = cur[k];
+    if (kind === 'entity' && (has(t) || has(n))) {
+      addEnt(t, k.slice(7));
+      addEnt(n, k.slice(7));
+    } else if (kind === 'device' && (has(t) || has(n))) devs.add(k);
+    else if (kind === 'area' && (has(t) || has(n))) areas.add(k);
+  }
+  for (const e of opt.ents || []) if (has(e)) addEnt(e, e.entity_id);
+  for (const bd of [target['board:data'], cur['board:data']]) {
+    const lc = bd && bd.layouts && bd.layouts[label] && bd.layouts[label].categories;
+    if (lc) Object.entries(lc).forEach(([sc, cid]) => { if (cid) cats.add('category:' + sc + ':' + cid); });
+  }
+  return steps.filter((s) => {
+    if (s.kind === 'label') return s.key === 'label:' + label;
+    if (s.kind === 'category') return cats.has(s.key);
+    if (CONFIGS.has(s.kind)) {
+      const eid = s.key.slice(s.key.indexOf(':') + 1);
+      return ents.has(eid) || !!(s.target && ents.has(s.target.entity_id)) || !!(s.now && ents.has(s.now.entity_id));
+    }
+    if (s.kind === 'helper') return helpers.has(s.key);
+    if (s.kind === 'entry') return entries.has(s.key);
+    if (s.kind === 'entity') return ents.has(s.key.slice(7));
+    if (s.kind === 'device') return devs.has(s.key);
+    if (s.kind === 'area') return areas.has(s.key);
+    if (s.kind === 'board') {
+      if (s.key === 'board:data') {
+        const td = target['board:data'] || {}, nd = cur['board:data'] || {};
+        return !same((td.layouts || {})[label] || null, (nd.layouts || {})[label] || null)
+          || (td.functions || []).includes(label) !== (nd.functions || []).includes(label);
+      }
+      if (s.key === 'board:checks') {
+        const tc = target['board:checks'] || {}, nc = cur['board:checks'] || {};
+        return !same(tc[label] || [], nc[label] || []);
+      }
+    }
+    return false;
+  });
+}
+
 // ---- carrying it out. w: the write gateway; ctx: { setBoard(data), setChecks(byLabel) } for the board's own data.
 // Returns { done: [key], failed: [{ key, name, error }], skipped: [key] (an entity's settings with nothing to put
 // them on), made: { '<domain>:<old id>': new id } (helpers made again) }; one step failing doesn't stop the others.

@@ -1,6 +1,6 @@
 // The restore engine (0.22.0, lib/restore.js): a snapshot against what's there now, planned in steps a person can
 // check, carried out through the write gateway. Run: node --test tests/restore.test.js
-const { restorePlan, restoreApply, canon } = require('./lib/board-lib');
+const { restorePlan, restoreApply, restoreScope, canon } = require('./lib/board-lib');
 const { check } = require('./lib/check');
 
 const A = (alias, id = '1001') => ({ dom: 'automation', entity_id: 'automation.garage_left_open', id, cfg: { id, alias } });
@@ -144,4 +144,36 @@ function pretendWriter(o = {}) {
   let e = null;
   try { await restoreApply(restorePlan(t, {}), w); } catch (x) { e = x; }
   check('apply: a write refused for no snapshot stops the batch: it\'s thrown, and nothing after it is tried', e && e.code === 'no_snapshot' && w.calls.length === 1, { e: e && e.code, calls: w.calls.length });
+})();
+
+// 0.24.0: restoreScope filters a whole-home plan down to one function's items, layout, and checks
+(async () => {
+  const t = {
+    'label:garage': { name: 'Garage' },
+    'label:morning': { name: 'Morning' },
+    'automation:automation.g1': { dom: 'automation', entity_id: 'automation.g1', id: 'g1', cfg: { id: 'g1', alias: 'G1 old' } },
+    'automation:automation.m1': { dom: 'automation', entity_id: 'automation.m1', id: 'm1', cfg: { id: 'm1', alias: 'M1 old' } },
+    'helper:input_boolean:gb': { dom: 'input_boolean', id: 'gb', cfg: { name: 'GB old' } },
+    'helper:input_boolean:mb': { dom: 'input_boolean', id: 'mb', cfg: { name: 'MB old' } },
+    'entity:automation.g1': { entity_id: 'automation.g1', platform: 'automation', unique_id: 'g1', labels: ['garage'], categories: {} },
+    'entity:automation.m1': { entity_id: 'automation.m1', platform: 'automation', unique_id: 'm1', labels: ['morning'], categories: {} },
+    'entity:input_boolean.gb': { entity_id: 'input_boolean.gb', platform: 'input_boolean', unique_id: 'gb', labels: ['garage'], categories: {} },
+    'entity:input_boolean.mb': { entity_id: 'input_boolean.mb', platform: 'input_boolean', unique_id: 'mb', labels: ['morning'], categories: {} },
+    'board:data': { functions: ['garage', 'morning'], layouts: { garage: { nodes: { a: { x: 1, y: 1 } } }, morning: { nodes: { b: { x: 2, y: 2 } } } } },
+    'board:checks': { garage: [{ id: 'c1' }], morning: [{ id: 'c2' }] },
+  };
+  const n = Object.assign(JSON.parse(JSON.stringify(t)), {
+    'automation:automation.g1': { dom: 'automation', entity_id: 'automation.g1', id: 'g1', cfg: { id: 'g1', alias: 'G1 new' } },
+    'automation:automation.m1': { dom: 'automation', entity_id: 'automation.m1', id: 'm1', cfg: { id: 'm1', alias: 'M1 new' } },
+    'helper:input_boolean:gb': { dom: 'input_boolean', id: 'gb', cfg: { name: 'GB new' } },
+    'helper:input_boolean:mb': { dom: 'input_boolean', id: 'mb', cfg: { name: 'MB new' } },
+    'board:data': { functions: ['garage', 'morning'], layouts: { garage: { nodes: { a: { x: 1, y: 1 } } }, morning: { nodes: { b: { x: 99, y: 99 } } } } },
+    'board:checks': { garage: [{ id: 'c1' }], morning: [] },
+  });
+  const plan = restorePlan(t, n);
+  const gOnly = restoreScope(plan, t, n, 'garage').map((s) => s.key).sort();
+  const mOnly = restoreScope(plan, t, n, 'morning').map((s) => s.key).sort();
+  check('0.24.0 restoreScope: includes only this function\'s items and skips board:data/checks when only another function changed',
+    gOnly.join() === 'automation:automation.g1,helper:input_boolean:gb'
+    && mOnly.join() === 'automation:automation.m1,board:checks,board:data,helper:input_boolean:mb', { gOnly, mOnly });
 })();

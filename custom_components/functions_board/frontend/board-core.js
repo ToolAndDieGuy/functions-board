@@ -2698,6 +2698,7 @@ export class FunctionsBoard extends HTMLElement {
           'snap-settings': () => { this._snapSettings(); },
           'snap-ret-save': () => this._snapRetSave(),
           'snap-plan': (el) => { this._snapPlan(el.dataset.id); },
+          'snap-scope': (el) => { this._snapScope(el.dataset.v); },
           'snap-yaml': (el) => { this._snapYaml(el.dataset.id); },
           'snap-back': () => { this._snapBack(); },
           'snap-go': () => this._snapGo(),

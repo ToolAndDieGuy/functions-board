@@ -173,7 +173,8 @@ to save one as Home Assistant YAML (the package layout) for reading or keeping s
 of its own (helpers set up through a form, labels) is named in a comment.
 
 **Put back…** (Full manager) compares a snapshot with how things are now and says, in words, what changed since,
-what's gone since, and what was added since. What changed or is gone is ticked; what was added since isn't (tick it to
+what's gone since, and what was added since. With a function open, a toggle switches between changes in **this function**
+and the **whole home** (restoring while filtered to a function changes only that function's ticked items, layout and checks). What changed or is gone is ticked; what was added since isn't (tick it to
 delete it). Only what's ticked is changed, through Home Assistant's own APIs, and a snapshot of how things are now is
 taken first, so a restore can be put back too. A helper set up through a form that's gone since can only be made again
 in Home Assistant (Settings → Helpers): it's listed under **Make again in Home Assistant**. A label made again gets a

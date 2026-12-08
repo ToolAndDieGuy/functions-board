@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+**Snapshots**
+- **Filter Put back… by function or whole home.** With a function open, **Put back…** now includes a toggle between that function and **Whole home**, showing counts for each. Restoring while filtered to a function applies only the visible ticked items and restores only that function's layout and checks, leaving other functions untouched.
+
 ## 0.23.0 (2026-12-07)
 
 Snapshot retention settings and Delete, frames that resize cleanly over boxes, and Undo for edits made in Home Assistant's editor.
