@@ -171,7 +171,14 @@ export class HomeSnapshots {
     return p;
   }
 
-  // ---- what's kept (read)
+  // ---- what's kept (read, delete, retention policy)
   list() { return this.link.ask({ type: 'functions_board/snapshots' }); }
   get(id) { return this.link.ask({ type: 'functions_board/snapshot_get', snapshot_id: id }); }
+  delete(id) { return this.link.ask({ type: 'functions_board/snapshot_delete', snapshot_id: id }); }
+  settings(policy) {
+    const msg = { type: 'functions_board/snapshot_settings' };
+    if (policy && policy.keep_open != null) msg.keep_open = policy.keep_open;
+    if (policy && policy.keep_write != null) msg.keep_write = policy.keep_write;
+    return this.link.ask(msg);
+  }
 }

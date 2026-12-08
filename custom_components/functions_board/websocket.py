@@ -19,9 +19,11 @@ from .const import (
     MAX_DATA_BYTES,
     MAX_LABEL_LEN,
     MAX_LAYOUT_BYTES,
+    MAX_SNAP_KEEP,
     MAX_SOURCES,
     MAX_VERSION_BYTES,
     MAX_VERSION_TEXT,
+    MIN_SNAP_KEEP,
     SIGNAL_UPDATED,
 )
 from .diagnostics import async_build as async_build_diagnostics
@@ -67,6 +69,8 @@ def async_register(hass: HomeAssistant) -> None:
         ws_snapshot_take,
         ws_snapshots,
         ws_snapshot_get,
+        ws_snapshot_delete,
+        ws_snapshot_settings,
         ws_snapshot_current,
         ws_diagnostics,
         ws_template_parse,
@@ -668,10 +672,18 @@ SNAP_WHY = {
     "unknown_token": "That snapshot's parts are gone; take it again",
     "too_large": "A snapshot can't be that large",
     "item_too_large": "One item can be at most 1 MB",
-    "too_many": "At most 25 named snapshots are kept",
-    "full": "Snapshots are full",
+    "too_many": "At most 25 named snapshots are kept — delete one to make room",
+    "named_full": "Named snapshots are at their space limit — delete one to make room",
+    "full": "Snapshots are full — delete one to make room",
     "bad_reason": "Unknown reason",
+    "bad_policy": "Keep count must be a whole number from 1 to 100",
 }
+
+
+def _keep_count(val: Any) -> int:
+    if isinstance(val, bool) or not isinstance(val, int) or not (MIN_SNAP_KEEP <= val <= MAX_SNAP_KEEP):
+        raise vol.Invalid(f"Keep count must be a whole number from {MIN_SNAP_KEEP} to {MAX_SNAP_KEEP}")
+    return val
 
 
 def _snaps(hass: HomeAssistant) -> Snapshots:
@@ -724,6 +736,17 @@ async def ws_snapshot_take(hass: HomeAssistant, connection: websocket_api.Active
     own = await snaps.own_items(board.data, checks, covered)
     meta, stored, why = await snaps.take(_user_id(connection), _user_name(connection), msg.get("token"), msg["reason"], msg["name"], msg["desc"], msg["what"], own)
     if why or meta is None:
+        if why == "named_full":
+            usage = (await snaps.settings())["usage"]
+            mb = usage["named_bytes"] / 1_000_000
+            lim = usage["max_named_bytes"] / 1_000_000
+            lim_s = str(int(lim)) if lim == int(lim) else f"{lim:.1f}"
+            connection.send_error(
+                msg["id"],
+                "named_full",
+                f"Named snapshots use {mb:.1f} MB of their {lim_s} MB limit — delete one to make room",
+            )
+            return
         connection.send_error(msg["id"], why or "failed", SNAP_WHY.get(why or "", "Not kept"))
         return
     connection.send_result(msg["id"], {"snapshot": meta, "stored": stored})
@@ -733,8 +756,9 @@ async def ws_snapshot_take(hass: HomeAssistant, connection: websocket_api.Active
 @websocket_api.require_admin
 @websocket_api.async_response
 async def ws_snapshots(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """Every snapshot kept, oldest first, without its items."""
-    connection.send_result(msg["id"], {"snapshots": await _snaps(hass).metas()})
+    """Every snapshot kept, oldest first, without its items, along with the retention policy and space use."""
+    snaps = _snaps(hass)
+    connection.send_result(msg["id"], {"snapshots": await snaps.metas(), **(await snaps.settings())})
 
 
 @websocket_api.websocket_command({vol.Required("type"): "functions_board/snapshot_get", vol.Required("snapshot_id"): SNAP_ID})
@@ -747,6 +771,39 @@ async def ws_snapshot_get(hass: HomeAssistant, connection: websocket_api.ActiveC
         connection.send_error(msg["id"], "not_found", "No such snapshot")
         return
     connection.send_result(msg["id"], got)
+
+
+@websocket_api.websocket_command({vol.Required("type"): "functions_board/snapshot_delete", vol.Required("snapshot_id"): SNAP_ID})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_snapshot_delete(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Delete one snapshot (named or automatic) and any items nothing holds anymore."""
+    if not await _snaps(hass).delete(msg["snapshot_id"]):
+        connection.send_error(msg["id"], "not_found", "No such snapshot")
+        return
+    connection.send_result(msg["id"], {"deleted": msg["snapshot_id"]})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "functions_board/snapshot_settings",
+        vol.Optional("keep_open"): _keep_count,
+        vol.Optional("keep_write"): _keep_count,
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def ws_snapshot_settings(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Read or update the automatic snapshot retention policy (keep_open, keep_write)."""
+    snaps = _snaps(hass)
+    if "keep_open" not in msg and "keep_write" not in msg:
+        connection.send_result(msg["id"], await snaps.settings())
+        return
+    res, why = await snaps.set_policy(msg.get("keep_open"), msg.get("keep_write"))
+    if why or res is None:
+        connection.send_error(msg["id"], why or "bad_policy", SNAP_WHY.get(why or "", "Invalid settings"))
+        return
+    connection.send_result(msg["id"], res)
 
 
 @websocket_api.websocket_command(

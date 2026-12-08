@@ -943,4 +943,13 @@ button:focus-visible,.chip:focus-visible,.mi:focus-visible{outline:2px solid var
 .repdlg label.chk{display:inline-flex;flex-direction:row;align-items:center;gap:var(--fb-s2);font-size:var(--fb-t-md);color:var(--primary-text-color);cursor:pointer}
 .repdlg label.chk input{margin:0;flex:none}
 .board.compact .repdlg .repmaprow{flex-wrap:wrap}
-.board.compact .repdlg .repmaprow .fbrx{flex-basis:100%}`;
+.board.compact .repdlg .repmaprow .fbrx{flex-basis:100%}
+/* 0.23.0: Snapshots dialog: three groups, Delete, Retention settings */
+.snapdlg .snaplist{display:flex;flex-direction:column;gap:var(--fb-s4)}
+.snapdlg .fbrow .fbra .fbb:not(.fbb-icon){min-height:var(--fb-h-dense);padding:0 var(--fb-s3)}
+.snapdlg .snapret-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(14em,1fr));gap:var(--fb-s3)}
+.snapdlg .snapret-note:empty{display:none}
+.snapdlg .snapret-warn{padding:var(--fb-s2) var(--fb-s3);border:1px solid var(--fb-amber);border-radius:var(--fb-r1);color:var(--fb-amber-ink);background:color-mix(in srgb,var(--fb-amber) 10%,transparent)}
+.snapdlg .snapret-confirm{padding:var(--fb-s2) var(--fb-s3);border:1px solid var(--fb-red);border-radius:var(--fb-r1);color:var(--fb-red-ink);background:color-mix(in srgb,var(--fb-red) 10%,transparent);font-weight:var(--fb-w-strong)}
+.board.compact .snapdlg .fbrow{flex-wrap:wrap}
+.board.compact .snapdlg .fbrow .fbra{flex-basis:100%;justify-content:flex-end}`;

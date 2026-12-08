@@ -229,6 +229,32 @@ class FakeHA {
   _unknown(what) { this.unknown.push(what); throw new HAError('unknown_command', 'fake Home Assistant: unknown command ' + what); }
   // what the integration adds to a snapshot (the fake: the labels)
   _snapOwn() { return Object.fromEntries((this.labels || []).map((l) => ['label:' + l.label_id, { name: l.name, icon: l.icon || null, color: l.color || null, description: l.description || null }])); }
+  _snapPolicy() { return this.snapPolicy || (this.snapPolicy = { keep_open: 5, keep_write: 20 }); }
+  _snapUsage() {
+    const snaps = this.snaps || [];
+    const bytesOf = (list) => {
+      const seen = new Set();
+      let total = 0;
+      for (const s of list) for (const v of Object.values(s.items || {})) {
+        const raw = JSON.stringify(v);
+        if (!seen.has(raw)) { seen.add(raw); total += Buffer.byteLength(raw); }
+      }
+      return total;
+    };
+    const named = snaps.filter((x) => x.meta.reason === 'named');
+    return { total_bytes: bytesOf(snaps), named_bytes: bytesOf(named), max_bytes: 80000000, max_named_bytes: 50000000, max_named: 25, named_count: named.length };
+  }
+  _snapPrune() {
+    const pol = this._snapPolicy(), snaps = this.snaps || [];
+    const opens = snaps.filter((x) => x.meta.reason === 'open');
+    const writes = snaps.filter((x) => x.meta.reason === 'write');
+    const drop = new Set([
+      ...opens.slice(0, Math.max(0, opens.length - pol.keep_open)).map((x) => x.meta.id),
+      ...writes.slice(0, Math.max(0, writes.length - pol.keep_write)).map((x) => x.meta.id),
+    ]);
+    if (drop.size) this.snaps = snaps.filter((x) => !drop.has(x.meta.id));
+    return drop.size;
+  }
   _admin() { if (!this.admin) throw new HAError('unauthorized', 'Unauthorized'); }
 
   // a subscription's answer; render_template answers at once that templates are the real Home Assistant's
@@ -383,10 +409,29 @@ class FakeHA {
         await this.notifyStore({ what: 'checks', label: m.label, client: m.client || '' });
         return null;
       }
-      // snapshots of the whole home (0.22.0): parts kept under a token, then taken; an automatic one the same as the
-      // newest isn't kept again (the integration's own items are left out here: the fake keeps what the board sent)
-      case 'functions_board/snapshots': this._admin(); return { snapshots: (this.snaps || []).map((x) => x.meta) };
+      // snapshots of the whole home (0.22.0, retention & delete 0.23.0): parts kept under a token, then taken;
+      // automatic snapshots deduped and pruned per category (open vs write); named never pruned
+      case 'functions_board/snapshots': this._admin(); return { snapshots: (this.snaps || []).map((x) => x.meta), policy: clone(this._snapPolicy()), usage: this._snapUsage() };
       case 'functions_board/snapshot_get': { this._admin(); const x = (this.snaps || []).find((y) => y.meta.id === m.snapshot_id); if (!x) throw new HAError('not_found', 'No such snapshot'); return { snapshot: clone(x.meta), items: clone(x.items) }; }
+      case 'functions_board/snapshot_delete': {
+        this._admin();
+        const before = (this.snaps || []).length;
+        this.snaps = (this.snaps || []).filter((y) => y.meta.id !== m.snapshot_id);
+        if (this.snaps.length === before) throw new HAError('not_found', 'No such snapshot');
+        return { deleted: m.snapshot_id };
+      }
+      case 'functions_board/snapshot_settings': {
+        this._admin();
+        const pol = this._snapPolicy();
+        if (m.keep_open === undefined && m.keep_write === undefined) return { policy: clone(pol), usage: this._snapUsage() };
+        const valid = (v) => typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 100;
+        const ko = m.keep_open === undefined ? pol.keep_open : m.keep_open;
+        const kw = m.keep_write === undefined ? pol.keep_write : m.keep_write;
+        if (!valid(ko) || !valid(kw)) throw new HAError('bad_policy', 'Keep count must be a whole number from 1 to 100');
+        this.snapPolicy = { keep_open: ko, keep_write: kw };
+        const pruned = this._snapPrune();
+        return { policy: clone(this.snapPolicy), pruned, usage: this._snapUsage() };
+      }
       // what the integration would add now (the fake adds the labels only)
       case 'functions_board/snapshot_current': this._admin(); return { items: this._snapOwn() };
       case 'functions_board/snapshot_part': {
@@ -402,17 +447,24 @@ class FakeHA {
         (this.snapAsked = this.snapAsked || []).push(m.reason);
         // a test can hold a snapshot (snapGate: a promise), as a large home takes a while to gather and keep
         if (this.snapGate) await this.snapGate;
-        if (this.snapFail) throw new HAError('full', 'Snapshots are full');
+        if (this.snapFail === 'too_many') throw new HAError('too_many', 'At most 25 named snapshots are kept — delete one to make room');
+        if (this.snapFail === 'named_full') throw new HAError('named_full', 'Named snapshots use 49.5 MB of their 50 MB limit — delete one to make room');
+        if (this.snapFail) throw new HAError('full', 'Snapshots are full — delete one to make room');
         this.snaps = this.snaps || [];
         const sent = m.token ? (this.snapParts || {})[m.token] : {};
         if (m.token && !sent) throw new HAError('unknown_token', 'That snapshot\u2019s parts are gone');
         const items = Object.assign({}, sent, this._snapOwn());
         if (m.token) delete this.snapParts[m.token];
         const print = JSON.stringify(Object.keys(items).sort().map((k) => [k, items[k]]));
-        const last = this.snaps[this.snaps.length - 1];
-        if (m.reason !== 'named' && last && last.print === print) return { snapshot: clone(last.meta), stored: false };
-        const meta = { id: 's' + (this.snaps.length + 1), at: Date.now() / 1000, reason: m.reason, name: m.name || '', desc: m.desc || '', by: 'Test', print: String(this.snaps.length + 1), count: Object.keys(items).length, kinds: {}, cause: m.what || '' };
+        const lastSame = this.snaps.slice().reverse().find((x) => x.meta.reason === m.reason);
+        if (m.reason !== 'named' && lastSame && lastSame.print === print) return { snapshot: clone(lastSame.meta), stored: false };
+        if (m.reason === 'named' && this.snaps.filter((x) => x.meta.reason === 'named').length >= 25) {
+          throw new HAError('too_many', 'At most 25 named snapshots are kept — delete one to make room');
+        }
+        const seq = ++this._snapSeq || (this._snapSeq = 1);
+        const meta = { id: 's' + seq, at: Date.now() / 1000, reason: m.reason, name: m.name || '', desc: m.desc || '', by: 'Test', print: String(seq), count: Object.keys(items).length, kinds: {}, cause: m.what || '' };
         this.snaps.push({ meta, items, print });
+        this._snapPrune();
         return { snapshot: clone(meta), stored: true };
       }
       case 'functions_board/versions': this._admin(); return { versions: (this.versions[m.label] || []).map(meta), active: (this.vactive || {})[m.label] || null };

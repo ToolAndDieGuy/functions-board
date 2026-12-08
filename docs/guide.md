@@ -163,11 +163,14 @@ be taken, the change isn't made. The one taken on opening counts as that one whe
 it's less than two minutes old. While a change waits for a snapshot, the board says so, and the button you pressed
 stays busy until it's done.
 
-**Snapshots** (in the list's tools) lists them, newest first: when each was taken and why, and how many pieces it
-holds. **Take a snapshot** keeps one under a name ("Before rewiring the garage"); named ones are kept until you have
-25, automatic ones the last 10. The download button saves one as Home Assistant YAML (the package layout), for reading or
-keeping somewhere of your own; what has no YAML of its own (helpers set up through a form, labels) is named in a
-comment.
+**Snapshots** (in the list's tools) lists them in three groups, newest first: **Named**, **Before a change**, and
+**On opening**, with when each was taken and how many pieces it holds. **Take a snapshot** keeps one under a name
+("Before rewiring the garage"); named snapshots are never deleted automatically, up to 25 and 50 MB of the 80 MB total
+(leaving at least 30 MB for automatic ones). **Retention…** sets how many automatic snapshots to keep for the home
+(1 to 100 each; defaults are the last 20 before a change and the last 5 on opening), pruning older ones right away
+after confirming how many go. Every row has **Delete** (with confirmation) and **Download as YAML** (in its **⋯** menu)
+to save one as Home Assistant YAML (the package layout) for reading or keeping somewhere of your own; what has no YAML
+of its own (helpers set up through a form, labels) is named in a comment.
 
 **Put back…** (Full manager) compares a snapshot with how things are now and says, in words, what changed since,
 what's gone since, and what was added since. What changed or is gone is ticked; what was added since isn't (tick it to

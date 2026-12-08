@@ -3859,7 +3859,7 @@
  {
   "name": "snapshots: the same automatic snapshot kept again (0.22.0)",
   "file": "custom_components/functions_board/snapshots.py",
-  "find": "            if reason != \"named\" and snaps and snaps[-1].get(\"print\") == print_:",
+  "find": "            if reason != \"named\" and last_same and last_same.get(\"print\") == print_:",
   "replace": "            if False:",
   "suite": "backend",
   "expect": "test_same_automatic_snapshot_not_kept_twice_and_items_kept_once"
@@ -3867,7 +3867,7 @@
  {
   "name": "snapshots: old automatic ones never go (0.22.0)",
   "file": "custom_components/functions_board/snapshots.py",
-  "find": "        drop = {s[\"id\"] for s in autos[: max(0, len(autos) - MAX_SNAP_AUTO)]}",
+  "find": "        drop = {s[\"id\"] for s in opens[: max(0, len(opens) - pol[\"keep_open\"])]}\n        drop |= {s[\"id\"] for s in writes[: max(0, len(writes) - pol[\"keep_write\"])]}",
   "replace": "        drop = set()",
   "suite": "backend",
   "expect": "test_old_automatic_snapshots_go_and_their_items_with_them"
@@ -4283,9 +4283,133 @@
  {
   "name": "backend: a snapshot that doesn't fit lets the kept ones go (0.22.2)",
   "file": "custom_components/functions_board/snapshots.py",
-  "find": "                self._drop(index, blobs, {sid})",
-  "replace": "                self._drop(index, blobs, drop)",
+  "find": "            if sid in drop:\n                # (0.22.2) the new one doesn't fit: only it goes; the snapshots kept stay as they were\n                self._drop(index, blobs, {sid})",
+  "replace": "            if sid in drop:\n                self._drop(index, blobs, drop)",
   "suite": "backend",
   "expect": "test_one_that_does_not_fit_leaves_the_kept_ones_alone"
+ },
+ {
+  "name": "snapshots: write deduped against open instead of its own category (0.23.0)",
+  "file": "custom_components/functions_board/snapshots.py",
+  "find": "            last_same = next((s for s in reversed(snaps) if s[\"reason\"] == reason), None)",
+  "replace": "            last_same = snaps[-1] if snaps else None",
+  "suite": "backend",
+  "expect": "test_same_automatic_snapshot_not_kept_twice_and_items_kept_once"
+ },
+ {
+  "name": "snapshots: past 25 named snapshots still kept (0.23.0)",
+  "file": "custom_components/functions_board/snapshots.py",
+  "find": "            if reason == \"named\" and sum(1 for s in snaps if s[\"reason\"] == \"named\") >= MAX_SNAP_NAMED:",
+  "replace": "            if False:",
+  "suite": "backend",
+  "expect": "test_named_cap_25_refuses_26th_pointing_to_delete"
+ },
+ {
+  "name": "snapshots: named snapshots allowed past their space share (0.23.0)",
+  "file": "custom_components/functions_board/snapshots.py",
+  "find": "            if reason == \"named\" and self._blobs_bytes(blobs, {s[\"id\"] for s in snaps if s[\"reason\"] == \"named\"}) > MAX_SNAPS_NAMED_BYTES:",
+  "replace": "            if False:",
+  "suite": "backend",
+  "expect": "test_named_share_refused_counting_shared_items"
+ },
+ {
+  "name": "snapshots: 80 MB space pruning drops Before a change before On opening (0.23.0)",
+  "file": "custom_components/functions_board/snapshots.py",
+  "find": "        while len(rest_open) > 1 and kept_bytes(drop) > MAX_SNAPS_BYTES:\n            drop.add(rest_open.pop(0)[\"id\"])\n        while len(rest_write) > 1 and kept_bytes(drop) > MAX_SNAPS_BYTES:\n            drop.add(rest_write.pop(0)[\"id\"])",
+  "replace": "        while len(rest_write) > 1 and kept_bytes(drop) > MAX_SNAPS_BYTES:\n            drop.add(rest_write.pop(0)[\"id\"])\n        while len(rest_open) > 1 and kept_bytes(drop) > MAX_SNAPS_BYTES:\n            drop.add(rest_open.pop(0)[\"id\"])",
+  "suite": "backend",
+  "expect": "test_total_space_prunes_open_before_write_never_below_one"
+ },
+ {
+  "name": "snapshots: 80 MB space pruning drops the last On opening snapshot (0.23.0)",
+  "file": "custom_components/functions_board/snapshots.py",
+  "find": "        while len(rest_open) > 1 and kept_bytes(drop) > MAX_SNAPS_BYTES:",
+  "replace": "        while len(rest_open) > 0 and kept_bytes(drop) > MAX_SNAPS_BYTES:",
+  "suite": "backend",
+  "expect": "test_total_space_prunes_open_before_write_never_below_one"
+ },
+ {
+  "name": "snapshots: lowering retention policy does not prune right away (0.23.0)",
+  "file": "custom_components/functions_board/snapshots.py",
+  "find": "            drop = self._to_drop(index, blobs, new_sid=None)\n            self._drop(index, blobs, drop)",
+  "replace": "            drop = set()",
+  "suite": "backend",
+  "expect": "test_policy_migration_validation_and_immediate_pruning"
+ },
+ {
+  "name": "snapshots: delete leaves the snapshot in storage (0.23.0)",
+  "file": "custom_components/functions_board/snapshots.py",
+  "find": "            self._drop(index, blobs, {sid})\n            self.index.save()\n            self.blobs.save()\n            return True",
+  "replace": "            return True",
+  "suite": "backend",
+  "expect": "test_delete_snapshot_and_unused_items"
+ },
+ {
+  "name": "snapshots: snapshot_delete answers anyone (0.23.0)",
+  "file": "custom_components/functions_board/websocket.py",
+  "find": "@websocket_api.require_admin\n@websocket_api.async_response\nasync def ws_snapshot_delete(",
+  "replace": "@websocket_api.async_response\nasync def ws_snapshot_delete(",
+  "suite": "backend",
+  "expect": "test_snapshots_need_an_admin"
+ },
+ {
+  "name": "snapshots: snapshot_settings answers anyone (0.23.0)",
+  "file": "custom_components/functions_board/websocket.py",
+  "find": "@websocket_api.require_admin\n@websocket_api.async_response\nasync def ws_snapshot_settings(",
+  "replace": "@websocket_api.async_response\nasync def ws_snapshot_settings(",
+  "suite": "backend",
+  "expect": "test_snapshots_need_an_admin"
+ },
+ {
+  "name": "homesnap: delete omits snapshot_id (0.23.0)",
+  "file": "custom_components/functions_board/frontend/lib/homesnap.js",
+  "find": "  delete(id) { return this.link.ask({ type: 'functions_board/snapshot_delete', snapshot_id: id }); }",
+  "replace": "  delete(id) { return this.link.ask({ type: 'functions_board/snapshot_delete' }); }",
+  "suite": "homesnap",
+  "expect": "0.23.0 delete: sends functions_board/snapshot_delete with snapshot_id"
+ },
+ {
+  "name": "homesnap: settings drops keep_open (0.23.0)",
+  "file": "custom_components/functions_board/frontend/lib/homesnap.js",
+  "find": "    if (policy && policy.keep_open != null) msg.keep_open = policy.keep_open;\n",
+  "replace": "",
+  "suite": "homesnap",
+  "expect": "0.23.0 settings: reads with no counts and writes keep_open/keep_write when given"
+ },
+ {
+  "name": "snapshots dialog: Delete removes immediately without confirming (0.23.0)",
+  "file": "custom_components/functions_board/frontend/ui/snaps.js",
+  "find": "    _snapDel(id) {\n      const r = this._snr;\n      if (!r || r.busy) return;\n      Object.assign(r, { view: 'delete', delId: id, err: '' });\n      this._snapDraw();\n    },",
+  "replace": "    _snapDel(id) { const r = this._snr; if (!r || r.busy) return; r.delId = id; this._snapDelGo(); },",
+  "suite": "board-regress",
+  "only": "0.23.0 Snapshots",
+  "expect": "0.23.0 Delete opens a confirmation that names the snapshot"
+ },
+ {
+  "name": "snapshots dialog: Retention settings prunes without confirming first (0.23.0)",
+  "file": "custom_components/functions_board/frontend/ui/snaps.js",
+  "find": "      if (st.dropTotal > 0 && !r.retConfirm) {\n        r.retConfirm = true;\n        this._snapDrawSettings();\n        return;\n      }\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.23.0 Snapshots",
+  "expect": "0.23.0 Retention settings: first Save asks to confirm the prune count"
+ },
+ {
+  "name": "snapshots dialog: groups shown in wrong order (0.23.0)",
+  "file": "custom_components/functions_board/frontend/ui/snaps.js",
+  "find": "        list = grp('named', T('snap_grp_named', { n: named.length, max: maxNamed }), named, T('snap_empty_named'))\n          + grp('write', T('snap_grp_write', { n: writes.length, keep: pol.keep_write }), writes, T('snap_empty_write'))\n          + grp('open', T('snap_grp_open', { n: opens.length, keep: pol.keep_open }), opens, T('snap_empty_open'));",
+  "replace": "        list = grp('open', T('snap_grp_open', { n: opens.length, keep: pol.keep_open }), opens, T('snap_empty_open'));",
+  "suite": "board-regress",
+  "only": "0.23.0 Snapshots",
+  "expect": "0.23.0 Snapshots dialog shows three separate groups in order"
+ },
+ {
+  "name": "snapshots dialog: Retention settings accepts 0 (0.23.0)",
+  "file": "custom_components/functions_board/frontend/ui/snaps.js",
+  "find": "      const valid = Number.isInteger(keep_open) && keep_open >= 1 && keep_open <= 100",
+  "replace": "      const valid = Number.isInteger(keep_open) && keep_open >= 0 && keep_open <= 100",
+  "suite": "board-regress",
+  "only": "0.23.0 Snapshots",
+  "expect": "0.23.0 Retention settings: 0 is rejected"
  }
 ]
