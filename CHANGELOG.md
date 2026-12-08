@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+**Check all functions**
+- **Regression check for the whole home.** **Check all** in the sidebar Tools replays every function's saved checks sequentially in the sandbox (`Checking i of n: Name`) with a **Cancel run** option that stops after the current function and keeps the results collected so far, pass/fail badges with one-click jumps to failing functions, an automatic prompt when Home Assistant's version changes, and a quick suggestion after multi-item **Replace…** edits.
+
 **Contested outputs & unused helpers**
 - **Contested outputs across functions.** **Problems** now catches active automations or scripts across the whole home whose triggers can overlap and that send opposite commands or conflicting setpoints to the same entity (while skipping mutually exclusive state triggers). Each contested-output warning lists the commands and every automation involved, with one-click jumps to open automations in other functions.
 - **Unused helpers.** **Problems** now includes an **Unused helpers** section under "worth a look" (never counted as an error) listing enabled helpers not referenced by any automation, script, scene, group, helper source, or Node-RED flow—alongside **Where used** and **Dismiss**, with a note to check dashboards and integrations before removing.

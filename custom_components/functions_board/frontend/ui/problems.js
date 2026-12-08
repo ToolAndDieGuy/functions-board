@@ -1,4 +1,4 @@
-import { EXACT_RE, HELPER_DOMAINS, HELPER_PLATFORMS, P, QUIET_DAYS, T, TGT_RE, analyze, bothWays, btn, cleanCheck, condText, dialog, dialogFoot, errText, esc, field, findContestedOutputs, findOrphanHelpers, findProblems, findQuietAutomations, fmtDurLong, markProblems, probKey, row, runCheck, sbxDoStep, sbxZwLabel, section, seg, shorten, splitDismissed, toList, uid, unhtml } from '../lib/index.js';
+import { EXACT_RE, HELPER_DOMAINS, HELPER_PLATFORMS, P, QUIET_DAYS, T, TGT_RE, analyze, bothWays, btn, cleanCheck, condText, dialog, dialogFoot, errText, esc, field, findContestedOutputs, findOrphanHelpers, findProblems, findQuietAutomations, fmtDurLong, markProblems, probKey, row, runCheck, sbxDoStep, sbxZwLabel, section, seg, shorten, splitDismissed, tag, toList, uid, unhtml } from '../lib/index.js';
 
 export const problemsPart = {
     /* ======================================================================================================
@@ -750,6 +750,131 @@ export const problemsPart = {
       this._put(d, `<div class="dhead"><span class="dtitle">${dismissed ? T('prob_dismissed_title', { fnName: esc(this._fnName(label)) }) : T('prob_title', { fnName: esc(this._fnName(label)) })}</span>${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>`
         + `<div class="probs"><div class="vnote">${dismissed ? T('prob_dismissed_note') : T('prob_note')}</div>${ps.length ? ps.map(probRow).join('') : emptyMsg}${other ? `<div class="pother">${other}</div>` : ''}${quietSec}${orphSec}</div>`);
       this._fitLitbar && this._fitLitbar();
+    },
+    /* ---------- check all functions (0.24.0): replay every function's saved checks one at a time in the one sandbox ---------- */
+    _chkAllStop() {
+      if (this._chkAll && this._chkAll.running) {
+        this._chkAll.cancelled = true;
+        this._chkAll.stopped = true;
+        this._chkAll.running = false;
+      }
+    },
+    _chkAllCancel() {
+      if (!this._chkAll || !this._chkAll.running) return;
+      this._chkAll.cancelled = true;
+      this._chkAllRender();
+    },
+    _chkAllOpen(autoStart) {
+      if (!this._data || !this._hass) return;
+      const fns = (this._data.functions || []).filter((l) => this._checksOf(l).length > 0);
+      this._chkAll = { fns, running: false, cancelled: false, stopped: false, idx: 0, res: new Map() };
+      this._chkAllRender();
+      if (autoStart && fns.length) this._chkAllRun();
+    },
+    _chkAllRender() {
+      const st = this._chkAll, m = this._$.modal;
+      if (!st || !m) return;
+      const allFns = (this._data && this._data.functions) || [];
+      const skipped = allFns.length - st.fns.length;
+      const total = st.fns.length;
+      let passFns = 0, failFns = 0;
+      st.res.forEach((r) => { if (r.fail > 0 || r.unsure > 0) failFns++; else passFns++; });
+      let status = '';
+      if (st.running) {
+        const curLbl = st.fns[st.idx] || st.fns[0];
+        status = `<div class="chkallstat" role="status"><ha-icon icon="mdi:progress-clock"></ha-icon><span>${T('chk_all_progress', { i: st.idx + 1, n: total, name: esc(this._fnName(curLbl)) })}</span></div>`;
+      } else if (st.stopped) {
+        status = `<div class="chkallstat" role="status"><ha-icon icon="mdi:stop-circle-outline"></ha-icon><span>${T('chk_all_stopped', { done: st.res.size, total })}</span></div>`;
+      } else if (st.res.size > 0) {
+        status = `<div class="chkallstat" role="status"><ha-icon icon="${failFns ? 'mdi:alert-circle-outline' : 'mdi:check-circle-outline'}"></ha-icon><span>${T('chk_all_done', { n: st.res.size, total, pass: passFns, fail: failFns })}</span></div>`;
+      }
+      const rows = st.fns.map((lbl, i) => {
+        const fnName = esc(this._fnName(lbl)), n = this._checksOf(lbl).length, r = st.res.get(lbl);
+        let meta = '';
+        let sub = P('chk_all_n_checks', n);
+        if (r) {
+          if (r.fail > 0) {
+            meta = tag(P('chk_all_fail', r.fail), 'red');
+            if (r.fails.length) sub = `${P('chk_all_n_checks', n)} · ${esc(r.fails[0].name)}${r.fails[0].detail ? ': ' + esc(shorten(r.fails[0].detail, 80)) : ''}`;
+          } else if (r.unsure > 0) {
+            meta = tag(T('chk_all_unsure'), 'amber');
+          } else {
+            meta = tag(T('chk_all_pass'), 'green');
+          }
+        } else if (st.running && i === st.idx) {
+          meta = tag(T('chk_all_running'), 'blue');
+        } else if (st.running) {
+          meta = tag(T('chk_all_waiting'), 'neutral');
+        } else if (st.stopped) {
+          meta = tag(T('chk_all_unrun'), 'neutral');
+        }
+        return row({
+          key: 'ca-' + lbl,
+          lead: '<ha-icon icon="mdi:clipboard-check-outline"></ha-icon>',
+          title: `<button class="lnk" data-act="fn-goto" data-label="${esc(lbl)}">${fnName}</button>`,
+          sub: esc(sub),
+          meta,
+        });
+      }).join('');
+      const body = !total
+        ? `<p class="muted pad">${T('chk_all_empty')}</p>`
+        : status + `<div class="chkalllist">${rows}</div>` + (skipped ? `<div class="chkallnote">${P('chk_all_skipped', skipped)}</div>` : '');
+      const foot = st.running
+        ? dialogFoot({ left: [btn({ act: 'chk-all-cancel', kind: 'text', text: T('chk_all_cancel'), disabled: !!st.cancelled })], cancel: 'close' })
+        : total
+          ? dialogFoot({ cancel: 'close', primary: { act: 'chk-all-go', text: (st.res.size || st.stopped) ? T('chk_all_again') : T('chk_all_go') } })
+          : dialogFoot({ cancel: 'close', primary: { act: 'chk-all-go', text: T('chk_all_go'), disabled: true }, reason: T('chk_all_empty_r') });
+      m.hidden = false;
+      m.innerHTML = dialog({ cls: 'chkalldlg', icon: 'mdi:playlist-check', title: T('chk_all_h'), lead: T('chk_all_lead'), body, foot, wide: true });
+    },
+    async _chkAllRun() {
+      const st = this._chkAll;
+      if (!st || !st.fns.length || st.running) return;
+      st.running = true;
+      st.cancelled = false;
+      st.stopped = false;
+      st.res = new Map();
+      st.idx = 0;
+      this._chkAllRender();
+      for (let i = 0; i < st.fns.length; i++) {
+        if (this._chkAll !== st || st.cancelled) { st.stopped = true; break; }
+        st.idx = i;
+        this._chkAllRender();
+        if (!(await this._clock.sleep(0))) { st.cancelled = true; st.stopped = true; break; }
+        if (this._chkAll !== st || st.cancelled) { st.stopped = true; break; }
+        const label = st.fns[i];
+        await this._runChecks(label, null, true);
+        const list = this._checksOf(label);
+        const cr = this._checkRes.get(label);
+        const resMap = (cr && cr.res) || new Map();
+        let pass = 0, fail = 0, unsure = 0;
+        const fails = [];
+        list.forEach((c) => {
+          const r = resMap.get(c.id);
+          if (!r) return;
+          if (r.unsure) { unsure++; fails.push({ name: c.name, detail: r.unsure }); }
+          else if (r.ok) pass++;
+          else {
+            fail++;
+            const bad = (r.res || []).findIndex((y) => !y.ok);
+            fails.push({ name: c.name, detail: bad >= 0 ? unhtml(this._expText(c.expect[bad], r.res[bad].got)) : '' });
+          }
+        });
+        st.res.set(label, { total: list.length, pass, fail, unsure, fails });
+        if (this._chkAll === st) this._chkAllRender();
+        if (this._chkAll !== st || st.cancelled) { if (i + 1 < st.fns.length) st.stopped = true; break; }
+      }
+      if (this._chkAll !== st) return;
+      st.running = false;
+      if (!st.stopped && !this._ver) {
+        const curVer = this._hass && this._hass.config && this._hass.config.version;
+        if (curVer && this._data && this._data.ui) {
+          this._data.ui.checkedHaVer = curVer;
+          this._save();
+        }
+      }
+      this._chkAllRender();
+      this._clock.once('probscan', 100, () => this._scanProblems());
     },
 
 };

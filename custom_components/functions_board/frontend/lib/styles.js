@@ -1022,4 +1022,9 @@ button:focus-visible,.chip:focus-visible,.mi:focus-visible{outline:2px solid var
 .wftcacts .fbb{min-height:var(--fb-h-dense);padding:0 var(--fb-s2)}
 /* 0.24.0: Unused helpers worth a look */
 .porph{margin-top:var(--fb-s3);padding-top:var(--fb-s3);border-top:1px solid var(--divider-color)}
-.porph .pqrow .fbrl ha-icon{color:var(--secondary-text-color)}`;
+.porph .pqrow .fbrl ha-icon{color:var(--secondary-text-color)}
+/* 0.24.0: Check all functions dialog */
+.chkalldlg{display:flex;flex-direction:column}
+.chkallstat{display:flex;align-items:center;gap:var(--fb-s2);padding:var(--fb-s2) var(--fb-s3);border-radius:var(--fb-r1);background:var(--secondary-background-color);font-size:var(--fb-t-md);margin-bottom:var(--fb-s3)}
+.chkalllist{display:flex;flex-direction:column;gap:var(--fb-s2)}
+.chkallnote{margin-top:var(--fb-s3);font-size:var(--fb-t-sm);color:var(--secondary-text-color)}`;

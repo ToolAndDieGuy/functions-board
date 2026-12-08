@@ -4681,5 +4681,41 @@
   "suite": "board-regress",
   "only": "0.24.0 Conflicts and leftovers",
   "expect": "0.24.0 Unused helpers section uses careful dashboard wording and never adds an error"
+ },
+ {
+  "name": "0.24.0 chkall: _chkAllRun skips running checks",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "        await this._runChecks(label, null, true);",
+  "replace": "        if (false) await this._runChecks(label, null, true);",
+  "suite": "board-regress",
+  "only": "0.24.0 Check all functions",
+  "expect": "0.24.0 Check all runs all functions sequentially and reports pass/fail per function"
+ },
+ {
+  "name": "0.24.0 chkall: _chkAllCancel wipes collected results",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "      if (this._chkAll !== st) return;\n      st.running = false;",
+  "replace": "      if (this._chkAll !== st) return;\n      st.running = false; if (st.stopped) st.res.clear();",
+  "suite": "board-regress",
+  "only": "0.24.0 Check all functions",
+  "expect": "0.24.0 Cancel mid-run stops remaining functions and keeps results collected so far"
+ },
+ {
+  "name": "0.24.0 chkall: HA version change boot toast disabled",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "        if (curVer && prevVer && prevVer !== curVer && this._data.functions.some((l) => this._checksOf(l).length > 0)) {\n          this._toast(T('chk_all_ver', { was: prevVer, now: curVer }), [{ text: T('chk_all_btn'), fn: () => this._chkAllOpen(true) }]);\n        }",
+  "replace": "        if (false && curVer && prevVer && prevVer !== curVer && this._data.functions.some((l) => this._checksOf(l).length > 0)) {\n          this._toast(T('chk_all_ver', { was: prevVer, now: curVer }), [{ text: T('chk_all_btn'), fn: () => this._chkAllOpen(true) }]);\n        }",
+  "suite": "board-regress",
+  "only": "0.24.0 Check all functions",
+  "expect": "0.24.0 Booting after HA version change offers Check all functions toast"
+ },
+ {
+  "name": "0.24.0 chkall: post-Replace Check all suggestion disabled",
+  "file": "custom_components/functions_board/frontend/ui/replace.js",
+  "find": "      if (total >= 2 && this._data.functions.some((l) => this._checksOf(l).length > 0)) acts.push({ text: T('chk_all_btn'), fn: () => this._chkAllOpen(true) });",
+  "replace": "      if (false && total >= 2 && this._data.functions.some((l) => this._checksOf(l).length > 0)) acts.push({ text: T('chk_all_btn'), fn: () => this._chkAllOpen(true) });",
+  "suite": "board-regress",
+  "only": "0.24.0 Check all functions",
+  "expect": "0.24.0 Large Replace toast suggests Check all functions alongside Undo"
  }
 ]

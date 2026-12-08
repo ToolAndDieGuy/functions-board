@@ -5337,3 +5337,124 @@ test('0.24.0 Conflicts and leftovers: contested outputs across functions and unu
   check('0.24.0 Conflicts and leftovers: no unknown calls and no errors', fake.unknown.length === 0 && page.logs.length === 0, { unknown: fake.unknown, logs: page.logs });
   await ctx.close();
 });
+
+// 0.24.0 Check all functions: sequential replay through the one sandbox, Cancel keeping results so far,
+// HA version change toast offer on boot, and post-Replace suggestion
+test('0.24.0 Check all functions: sequential replay, Cancel keeping results, HA version change offer, post-Replace suggestion', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  const lid = await openFn(page, /garage/i);
+  const morningLid = await el(page, (b) => b._data.functions.find((l) => /morning/i.test(b._fnName(l))));
+  const morningAuto = await el(page, (b, m) => b._ents.find((e) => (e.labels || []).includes(m) && e.entity_id.startsWith('automation.')).entity_id, morningLid);
+
+  // Save a passing check on Garage and a failing check on Morning
+  await el(page, async (b, { gLid, mLid, mAuto }) => {
+    b._setChecks(gLid, [{
+      id: 'chk_g1', name: 'Garage opens timer', at: Date.now(),
+      start: { 'cover.garage_door': { state: 'closed', attributes: {} } },
+      items: [], answers: [],
+      steps: [{ op: 'set', id: 'cover.garage_door', state: 'open' }],
+      expect: [{ k: 'ran', id: 'automation.garage_start_open_timer' }],
+    }]);
+    b._setChecks(mLid, [{
+      id: 'chk_m1', name: 'Morning expected run', at: Date.now(),
+      start: {}, items: [], answers: [],
+      steps: [{ op: 'advance', ms: 1000 }],
+      expect: [{ k: 'ran', id: mAuto }],
+    }]);
+    await b._writeNow();
+  }, { gLid: lid, mLid: morningLid, mAuto: morningAuto });
+
+  // 1. Open from list tools, run sequentially, verify pass/fail + function jump
+  await fbq(page, '.ltools [data-act="chk-all"]').click();
+  await fbq(page, '.modal .chkalldlg').waitFor({ timeout: 5000 });
+  await fbq(page, '.modal [data-act="chk-all-go"]').click();
+  await until(() => el(page, (b) => {
+    const s = b._$.modal.querySelector('.chkallstat');
+    return s && /Checked 2 of 2 functions/.test(s.textContent) ? s.textContent : null;
+  }), 15000);
+  const runSummary = await el(page, (b) => ({
+    stat: (b._$.modal.querySelector('.chkallstat') || {}).textContent || '',
+    rows: [...b._$.modal.querySelectorAll('.chkalllist .fbrow')].map((r) => r.textContent),
+  }));
+  check('0.24.0 Check all runs all functions sequentially and reports pass/fail per function',
+    /Checked 2 of 2 functions \(1 passed, 1 failed\)/.test(runSummary.stat)
+    && runSummary.rows.some((r) => /Garage/i.test(r) && /All passed/.test(r))
+    && runSummary.rows.some((r) => /Morning/i.test(r) && /1 failed/.test(r)), runSummary);
+
+  await fbq(page, `.modal .chkalllist [data-act="fn-goto"][data-label="${morningLid}"]`).click();
+  await until(() => el(page, (b, m) => (b._model && b._model.label === m && b._$.modal.hidden) || null, morningLid), 5000);
+  check('0.24.0 Clicking a function in Check all results opens it',
+    await el(page, (b, m) => b._model && b._model.label === m && b._$.modal.hidden, morningLid));
+
+  // 2. Cancelling mid-run keeps results collected so far
+  await el(page, (b) => {
+    const orig = b._runChecks.bind(b);
+    let n = 0;
+    b._runChecks = async (...args) => {
+      const r = await orig(...args);
+      n++;
+      if (n === 1) b._chkAllCancel();
+      return r;
+    };
+    b._chkAllOpen(false);
+  });
+  await fbq(page, '.modal [data-act="chk-all-go"]').click();
+  await until(() => el(page, (b) => (b._chkAll && !b._chkAll.running && b._chkAll.stopped) || null), 10000);
+  const cancelRes = await el(page, (b) => ({
+    stat: (b._$.modal.querySelector('.chkallstat') || {}).textContent || '',
+    rows: [...b._$.modal.querySelectorAll('.chkalllist .fbrow')].map((r) => r.textContent),
+    kept: b._chkAll.res.size,
+  }));
+  check('0.24.0 Cancel mid-run stops remaining functions and keeps results collected so far',
+    cancelRes.kept === 1 && /Stopped after 1 of 2 functions/.test(cancelRes.stat)
+    && /All passed/.test(cancelRes.rows[0]) && /Not run/.test(cancelRes.rows[1]), cancelRes);
+  await el(page, (b) => b._closeModal());
+
+  // 3. HA version mismatch on boot offers Check all toast and updates checkedHaVer when run finishes
+  await el(page, async (b) => { b._data.ui.checkedHaVer = '2020.1.0'; await b._writeNow(); });
+  await page.reload();
+  await ready(page);
+  await until(() => el(page, (b) => (!b._$.toast.hidden && /2020\.1\.0/.test(b._$.toast.textContent) ? b._$.toast.textContent : null)), 10000);
+  const verToast = await el(page, (b) => ({ text: b._$.toast.textContent, btn: (b._$.toast.querySelector('[data-act="toast-act"]') || {}).textContent || '' }));
+  check('0.24.0 Booting after HA version change offers Check all functions toast',
+    /2020\.1\.0/.test(verToast.text) && /Check all/.test(verToast.btn), verToast);
+
+  await fbq(page, '.toast:not([hidden]) [data-act="toast-act"]').click();
+  await until(() => el(page, (b) => {
+    const s = b._$.modal.querySelector('.chkallstat');
+    return s && /Checked 2 of 2 functions/.test(s.textContent) ? b._data.ui.checkedHaVer : null;
+  }), 15000);
+  const updatedVer = await el(page, (b) => b._data.ui.checkedHaVer);
+  check('0.24.0 Running from HA update toast updates checkedHaVer', updatedVer !== '2020.1.0', updatedVer);
+  await el(page, (b) => b._closeModal());
+
+  // 4. Multi-item Replace suggests Check all in completion toast
+  await el(page, (b, l) => b._open(l), lid);
+  const brokenId = 'light.old_replace_test';
+  fake.entities.set('light.new_replace_test', { entity_id: 'light.new_replace_test', id: 'nr1', platform: 'light', unique_id: 'nru1', labels: [], area_id: null, device_id: null, disabled_by: null, hidden_by: null, name: null, original_name: 'New Replace Light', icon: null, categories: {}, config_entry_id: null, has_entity_name: false, entity_category: null, options: {} });
+  await fake.setState('light.new_replace_test', 'off', { friendly_name: 'New Replace Light' });
+  fake.autos['r_1'] = { id: 'r_1', alias: 'Garage: replace one', triggers: [], actions: [{ action: 'light.turn_on', target: { entity_id: brokenId } }] };
+  fake.entities.set('automation.garage_rep_1', { entity_id: 'automation.garage_rep_1', id: 'id_r1', platform: 'automation', unique_id: 'r_1', labels: [lid], area_id: null, device_id: null, disabled_by: null, hidden_by: null, name: null, original_name: 'Garage: replace one', icon: null, categories: {}, config_entry_id: null, has_entity_name: false, entity_category: null, options: {} });
+  await fake.setState('automation.garage_rep_1', 'on', { id: 'r_1', friendly_name: 'Garage: replace one' });
+  fake.autos['r_2'] = { id: 'r_2', alias: 'Garage: replace two', triggers: [], actions: [{ action: 'light.turn_off', target: { entity_id: brokenId } }] };
+  fake.entities.set('automation.garage_rep_2', { entity_id: 'automation.garage_rep_2', id: 'id_r2', platform: 'automation', unique_id: 'r_2', labels: [lid], area_id: null, device_id: null, disabled_by: null, hidden_by: null, name: null, original_name: 'Garage: replace two', icon: null, categories: {}, config_entry_id: null, has_entity_name: false, entity_category: null, options: {} });
+  await fake.setState('automation.garage_rep_2', 'on', { id: 'r_2', friendly_name: 'Garage: replace two' });
+  await el(page, async (b) => { b._fbMode = 'full'; b._store.changed('cfg:'); b._store.changed('reg'); await b._reload(); });
+
+  await fbq(page, '.ltools [data-act="rep-open"]').click();
+  await fbq(page, '.modal .repdlg').waitFor({ timeout: 5000 });
+  await el(page, (b, oldId) => {
+    b._repPick('rep_from_ent', oldId);
+    b._repPick('rep_to_ent', 'light.new_replace_test');
+  }, brokenId);
+  await repScanned(page);
+  await fbq(page, '.modal .repdlg [data-act="rep-apply"]').click();
+  await until(() => el(page, (b) => b._$.modal.hidden || null), 10000);
+  await until(() => el(page, (b) => (!b._$.toast.hidden && /Updated 2 items/i.test(b._$.toast.textContent) ? [...b._$.toast.querySelectorAll('[data-act="toast-act"]')].map((x) => x.textContent) : null)), 10000);
+  const repActs = await el(page, (b) => [...b._$.toast.querySelectorAll('[data-act="toast-act"]')].map((x) => x.textContent));
+  check('0.24.0 Large Replace toast suggests Check all functions alongside Undo',
+    repActs.some((t) => /Undo/.test(t)) && repActs.some((t) => /Check all/.test(t)), repActs);
+
+  check('0.24.0 Check all functions: no unknown calls and no errors', fake.unknown.length === 0 && page.logs.length === 0, { unknown: fake.unknown, logs: page.logs });
+  await ctx.close();
+});

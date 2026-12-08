@@ -60,7 +60,7 @@ export class FunctionsBoard extends HTMLElement {
       // developer tools (Phase 9): simulated states, trigger watches, check results, monitors, the debugger
       this._sim = new Map(); this._simAt = new Map(); this._tw = new Map(); this._cond = new Map(); this._liveE = new Map();
       this._monSubs = new Map(); this._monData = new Map(); this._monCount = new Map();
-      this._testLog = []; this._testOk = false; this._bld = null; this._tx = null; this._tsw = null; this._rep = null; this._snr = null; this._tune = null; this._dbg = null; this._dbgSeq = 0; this._wft = null; this._probHome = null; this._lit = null; this._navGen = 0; this._selFrame = null; this._frameAlone = false;
+      this._testLog = []; this._testOk = false; this._bld = null; this._tx = null; this._tsw = null; this._rep = null; this._snr = null; this._tune = null; this._dbg = null; this._dbgSeq = 0; this._wft = null; this._probHome = null; this._chkAll = null; this._lit = null; this._navGen = 0; this._selFrame = null; this._frameAlone = false;
     }
     // the user picked another language (4.9): stop what runs, save what is pending, and build the page again
     // as on a fresh visit. What Home Assistant set and Undo's steps stay; everything else starts over.
@@ -152,6 +152,7 @@ export class FunctionsBoard extends HTMLElement {
       document.removeEventListener('visibilitychange', this._flushNow);
       this._flushSave();
       if (this._twClosed) this._twClosed();
+      if (this._chkAllStop) this._chkAllStop();
       // and nothing it set runs while it's away (0.10.0): the clock starts again when it's back
       this._clock.stop();
     }
@@ -194,6 +195,8 @@ export class FunctionsBoard extends HTMLElement {
     _markSaved(part) { this._sync.markSaved(this._data, part); }
     _save() {
       if (!this._data) return;
+      const haVer = this._hass && this._hass.config && this._hass.config.version;
+      if (haVer && this._data.ui && !this._data.ui.checkedHaVer) this._data.ui.checkedHaVer = haVer;
       this._savePending = true;
       // off the page, with its clock stopped, it's written at once: a write finishes wherever the board is
       if (!this._clock.running) { this._flushSave(); return; }
@@ -457,6 +460,11 @@ export class FunctionsBoard extends HTMLElement {
         const cur = want && this._data.functions.includes(want) ? want : this._data.functions.includes(this._data.ui.current) ? this._data.ui.current : this._data.functions[0];
         if (cur) await this._open(cur, false, { replace: true });
         else { this._renderHeader(); this._setEmpty(); }
+        const curVer = this._hass && this._hass.config && this._hass.config.version;
+        const prevVer = this._data && this._data.ui && this._data.ui.checkedHaVer;
+        if (curVer && prevVer && prevVer !== curVer && this._data.functions.some((l) => this._checksOf(l).length > 0)) {
+          this._toast(T('chk_all_ver', { was: prevVer, now: curVer }), [{ text: T('chk_all_btn'), fn: () => this._chkAllOpen(true) }]);
+        }
         this._resumeCapture();
         if (this._regWarm) this._clock.after('warm', 600, () => this._refreshWarm());
         // a snapshot on opening the board, once the page is up (kept only if something changed since the newest)
@@ -2589,6 +2597,9 @@ export class FunctionsBoard extends HTMLElement {
           'pquiet-days': (el) => { this._setQuietDays(+el.dataset.v); },
           'pquiet-off': (el) => this._quietTurnOff(el.dataset.key),
           'porph-used': (el) => { this._openImpact(el.dataset.key); },
+          'chk-all': () => { this._chkAllOpen(false); },
+          'chk-all-go': () => { this._chkAllRun(); },
+          'chk-all-cancel': () => { this._chkAllCancel(); },
         },
         // the debugger and a run followed on the board
         debug: {
@@ -3689,7 +3700,7 @@ export class FunctionsBoard extends HTMLElement {
       }
       return { ids, made };
     }
-    _closeModal() { this._twClosed(); this._txClosed(); this._repClosed(); this._snapClosed(); this._$.modal.hidden = true; this._$.modal.innerHTML = ''; this._editing = null; this._arwDone(); this._tst = null; }
+    _closeModal() { this._twClosed(); this._txClosed(); this._repClosed(); this._snapClosed(); this._$.modal.hidden = true; this._$.modal.innerHTML = ''; this._editing = null; this._arwDone(); this._tst = null; if (this._chkAllStop) this._chkAllStop(); }
     // what the board changes in Home Assistant, in this install's mode (also in strings.json and the README)
     _promise() {
       const full = this._full();

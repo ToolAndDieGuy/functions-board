@@ -740,8 +740,9 @@ export const replacePart = {
       if (this._data.ui.current) await this._open(this._data.ui.current, true);
       this._clock.once('probscan', 200, () => this._scanProblems());
 
-      const undoBtn = total ? [{ text: T('undo'), fn: () => this._undo() }] : [];
-      if (errs.length) this._toast(P('rep_done_errs', errs.length, { total, list: errs.slice(0, 2).join('; ') }), undoBtn);
-      else this._toast(P('rep_done_ok', total), undoBtn);
+      const acts = total ? [{ text: T('undo'), fn: () => this._undo() }] : [];
+      if (total >= 2 && this._data.functions.some((l) => this._checksOf(l).length > 0)) acts.push({ text: T('chk_all_btn'), fn: () => this._chkAllOpen(true) });
+      if (errs.length) this._toast(P('rep_done_errs', errs.length, { total, list: errs.slice(0, 2).join('; ') }), acts);
+      else this._toast(P('rep_done_ok', total), acts);
     },
 };

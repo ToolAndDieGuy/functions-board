@@ -110,6 +110,7 @@ test('the dialogs on the shared pattern pass the dialog checker, wide and on a p
     'Snapshots': ['_snapOpen'],
     'Snapshots retention': ['_snapOpen', 'settings'],
     'Snapshots delete': ['_snapOpen', 'delete'],
+    'Check all functions': ['_chkAllOpen', false],
   };
   for (const w of [1400, 412]) {
     await page.setViewportSize({ width: w, height: w > 500 ? 860 : 844 });
