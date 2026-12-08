@@ -7,6 +7,10 @@
 - **Delete any snapshot.** Every row in the Snapshots dialog now has a **Delete** button with a confirmation naming the snapshot (and **Download as YAML** in the row's **⋯** menu). Items nothing holds any more are freed from storage.
 - **Room reserved for automatic snapshots.** Named snapshots stay capped at 25 and are never pruned automatically, and may now take at most 50 MB of the 80 MB total so automatic snapshots always keep at least 30 MB of room. When the 80 MB total is reached, oldest **On opening** snapshots are pruned before **Before a change** (never below one of each). Refusal messages point to Delete.
 
+**Frames**
+- **Resizable from every side and corner, even over boxes.** Selecting a frame (by clicking its title or border, or right after placing one) raises only its 8 resize handles and floating toolbar above the boxes, at a fixed screen size at any zoom, while the frame body stays behind the boxes so clicks inside still reach them.
+- **Move frame alone and keyboard resize.** Toggle **Move frame alone** on the selected frame's bar (or hold **Alt** while dragging) to reposition a frame without dragging the boxes inside it. Resize a selected frame from the keyboard with **Shift+Arrow** or with arrow keys on a focused handle; **Escape** cancels an in-progress rename or deselects the frame.
+
 ## 0.22.2 (2026-12-06)
 
 Fixes from a review of 0.22: snapshots, putting them back, and Undo.

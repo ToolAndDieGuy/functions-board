@@ -4411,5 +4411,68 @@
   "suite": "board-regress",
   "only": "0.23.0 Snapshots",
   "expect": "0.23.0 Retention settings: 0 is rejected"
+ },
+ {
+  "name": "frames: resize handles are not rendered above boxes (0.23.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      this._put(ov, `<div class=\"foutline\"></div>` + handles.map(([d, lbl]) => `<button type=\"button\" class=\"fh fh-${d}\" data-dir=\"${d}\" data-fid=\"${id}\" aria-label=\"${esc(lbl)}\" title=\"${esc(lbl)}\"></button>`).join(''));",
+  "replace": "      this._put(ov, `<div class=\"foutline\"></div>`);",
+  "suite": "board-regress",
+  "only": "0.23.0 Frames",
+  "expect": "0.23.0 Placing a frame selects it with all 8 resize handles"
+ },
+ {
+  "name": "frames: west/north resize does not shift origin (0.23.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      if (dir.includes('w')) { const w = Math.max(MIN_W, Math.round(ow - dx)); f.x = ox + ow - w; f.w = w; }",
+  "replace": "      if (dir.includes('w')) { f.w = Math.max(MIN_W, Math.round(ow - dx)); }",
+  "suite": "board-regress",
+  "only": "0.23.0 Frames",
+  "expect": "0.23.0 NW handle over a box moves top-left edge"
+ },
+ {
+  "name": "frames: Move frame alone still drags boxes inside (0.23.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "          const alone = (this._frameAlone && this._selFrame === f.id) || e.altKey;\n          this._drag = { type: 'frame', sx: e.clientX, sy: e.clientY, moved: false, f, el: fel, ox: f.x, oy: f.y, alone, items: alone ? [] : this._inFrame(f), before: this._snap(this._model.label) };",
+  "replace": "          const alone = false;\n          this._drag = { type: 'frame', sx: e.clientX, sy: e.clientY, moved: false, f, el: fel, ox: f.x, oy: f.y, alone, items: this._inFrame(f), before: this._snap(this._model.label) };",
+  "suite": "board-regress",
+  "only": "0.23.0 Frames",
+  "expect": "0.23.0 Move frame alone button moves the frame while boxes inside stay put"
+ },
+ {
+  "name": "frames: Alt-drag still drags boxes inside when toggle is off (0.23.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "          const alone = (this._frameAlone && this._selFrame === f.id) || e.altKey;\n          this._drag = { type: 'frame',",
+  "replace": "          const alone = this._frameAlone && this._selFrame === f.id;\n          this._drag = { type: 'frame',",
+  "suite": "board-regress",
+  "only": "0.23.0 Frames",
+  "expect": "0.23.0 Alt-drag moves the frame alone"
+ },
+ {
+  "name": "frames: clicking frame border does not select unselected frame (0.23.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "        if (!d.moved) { if (d.borderFrame) this._selectFrame(d.borderFrame); else this._select(null); }",
+  "replace": "        if (!d.moved) { this._select(null); }",
+  "suite": "board-regress",
+  "only": "0.23.0 Frames",
+  "expect": "0.23.0 Clicking an unselected frame border selects the frame"
+ },
+ {
+  "name": "frames: keyboard Shift+Arrow resize ignored (0.23.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      if (this._frameKey(e)) return;",
+  "replace": "      if (false && this._frameKey(e)) return;",
+  "suite": "board-regress",
+  "only": "0.23.0 Frames",
+  "expect": "0.23.0 Keyboard Shift\\+Arrow resizes the selected frame"
+ },
+ {
+  "name": "frames: Escape during frame rename saves instead of canceling (0.23.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "        if (f && !t._cancel) { f.title = t.value.trim() || T('frame');",
+  "replace": "        if (f) { f.title = t.value.trim() || T('frame');",
+  "suite": "board-regress",
+  "only": "0.23.0 Frames",
+  "expect": "0.23.0 Frame rename cancels on Escape"
  }
 ]

@@ -1,4 +1,4 @@
-style {99248 chars, #732860e1}
+style {101437 chars, #4943f473}
 div.board.firstrun.m-panel
   aside.list
     div.lhead
@@ -95,6 +95,8 @@ div.board.firstrun.m-panel
           ha-icon icon="mdi:information-outline"
           span | This card works best in a panel view. For a full page in the sidebar, install the Functions Board integration.
           button data-act="hint-x" title="Dismiss" | ×
+        div.frameov hidden
+        div.framebar aria-label="Selected frame actions" hidden role="toolbar"
         div.nodebar hidden role="toolbar"
         div.lh hidden title="Drag onto another box to connect them, or click and then click the other box"
         div.edgebar hidden

@@ -66,6 +66,12 @@ test('a11y', async ({ browser }) => {
     await fbq(page, '[data-act="legend"]').first().click();
     await el(page, (b) => b._select('cover.garage_door')); await page.waitForTimeout(400);
     await audit(page, 'selected box', found);
+    // 0.23.0: selected frame overlay (8 handles + floating toolbar, and Move frame alone active state)
+    await el(page, (b) => b._addFrame()); await page.waitForTimeout(300);
+    await audit(page, 'selected frame', found);
+    await fbq(page, '.framebar [data-act="frame-alone"]').click(); await page.waitForTimeout(200);
+    await audit(page, 'selected frame, move alone', found);
+    await fbq(page, '.framebar [data-act="fdel"]').click(); await page.waitForTimeout(200);
     for (const act of ['debug', 'runs', 'versions']) {
       await fbq(page, `[data-act="${act}"]`).first().click();
       await fbq(page, '.drawer .dhead').waitFor({ timeout: 5000 }); await page.waitForTimeout(1200);

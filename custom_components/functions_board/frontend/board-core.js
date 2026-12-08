@@ -59,7 +59,7 @@ export class FunctionsBoard extends HTMLElement {
       // developer tools (Phase 9): simulated states, trigger watches, check results, monitors, the debugger
       this._sim = new Map(); this._simAt = new Map(); this._tw = new Map(); this._cond = new Map(); this._liveE = new Map();
       this._monSubs = new Map(); this._monData = new Map(); this._monCount = new Map();
-      this._testLog = []; this._testOk = false; this._bld = null; this._tx = null; this._tsw = null; this._rep = null; this._snr = null; this._dbg = null; this._dbgSeq = 0; this._lit = null; this._navGen = 0;
+      this._testLog = []; this._testOk = false; this._bld = null; this._tx = null; this._tsw = null; this._rep = null; this._snr = null; this._dbg = null; this._dbgSeq = 0; this._lit = null; this._navGen = 0; this._selFrame = null; this._frameAlone = false;
     }
     // the user picked another language (4.9): stop what runs, save what is pending, and build the page again
     // as on a fresh visit. What Home Assistant set and Undo's steps stay; everything else starts over.
@@ -362,6 +362,8 @@ export class FunctionsBoard extends HTMLElement {
       <div class="world"><div class="frames"></div><svg class="edges" aria-hidden="true"></svg><svg class="flowx" aria-hidden="true"></svg><div class="nodes" role="group" aria-label="${T('boxes_arrow_keys_follow_the')}"></div><div class="flow"></div><div class="notes"></div><svg class="links" aria-hidden="true"></svg></div>
       <div class="empty" hidden></div>
       <div class="cardhint" hidden><ha-icon icon="mdi:information-outline"></ha-icon><span>${T('this_card_works_best_in')}</span><button data-act="hint-x" title="${T('dismiss')}">&times;</button></div>
+      <div class="frameov" hidden></div>
+      <div class="framebar" role="toolbar" aria-label="${T('frame_actions')}" hidden></div>
       <div class="nodebar" role="toolbar" hidden></div>
       <div class="lh" hidden title="${T('drag_onto_another_box_to')}"></div>
       <div class="edgebar" hidden></div>
@@ -383,7 +385,7 @@ export class FunctionsBoard extends HTMLElement {
       this._$ = {
         board: q('.board'), list: q('.list'), title: q('.title'), tools: q('.tools'), pause: q('.pause'), vp: q('.vp'),
         world: q('.world'), frames: q('.frames'), edges: q('.edges'), nodes: q('.nodes'), notes: q('.notes'),
-        empty: q('.empty'), nodebar: q('.nodebar'), legend: q('.legend'), loading: q('.loading'), toast: q('.toast'),
+        empty: q('.empty'), frameov: q('.frameov'), framebar: q('.framebar'), nodebar: q('.nodebar'), legend: q('.legend'), loading: q('.loading'), toast: q('.toast'),
         drawer: q('.drawer'), modal: q('.modal'), cardhint: q('.cardhint'), litbar: q('.litbar'), ttip: q('.ttip'),
         edgebar: q('.edgebar'), links: q('.links'), lh: q('.lh'), sbxpill: q('.sbxpill'), flow: q('.flow'), flowx: q('.flowx'), vtabs: q('.vtabs'),
       };
@@ -616,6 +618,7 @@ export class FunctionsBoard extends HTMLElement {
       this._layout(label);
       if (!keep) {
         this._sel = null;
+        this._selFrame = null; this._frameAlone = false;
         this._view = Object.assign({ x: 40, y: 40, k: 1 }, this._viewFor(label) || {});
         this._model = null;
         this._clearWorld();
@@ -685,6 +688,8 @@ export class FunctionsBoard extends HTMLElement {
     _clearWorld() {
       ['nodes', 'frames', 'notes'].forEach((k) => { this._$[k].innerHTML = ''; });
       this._$.edges.innerHTML = '';
+      this._$.frameov.hidden = true;
+      this._$.framebar.hidden = true;
       this._$.nodebar.hidden = true;
       this._els = new Map();
     }
@@ -1221,8 +1226,10 @@ export class FunctionsBoard extends HTMLElement {
     _renderFrames() {
       if (!this._model) return;
       const L = this._layout(this._model.label);
+      if (this._selFrame && !L.frames.some((f) => f.id === this._selFrame)) { this._selFrame = null; this._frameAlone = false; }
       const heads = (this._heads || []).map((h) => `<div class="khead" style="left:${+h.x}px;top:${+h.y}px">${esc(h.text)}</div>`).join('');
-      this._$.frames.innerHTML = L.frames.map((f) => { const id = esc(f.id); return `<div class="frame" data-fid="${id}" style="left:${+f.x}px;top:${+f.y}px;width:${+f.w}px;height:${+f.h}px"><div class="fhead" data-fid="${id}"><span class="ftitle" data-fid="${id}" title="${T('double_click_to_rename')}">${esc(f.title)}</span><button class="fdel" data-act="fdel" data-fid="${id}" title="${T('delete_frame_keeps_what_is')}">&times;</button></div><div class="fresize" data-fid="${id}"></div></div>`; }).join('') + heads;
+      this._$.frames.innerHTML = L.frames.map((f) => { const id = esc(f.id), sel = f.id === this._selFrame ? ' sel' : ''; return `<div class="frame${sel}" data-fid="${id}" style="left:${+f.x}px;top:${+f.y}px;width:${+f.w}px;height:${+f.h}px"><div class="fhead" data-fid="${id}"><span class="ftitle" data-fid="${id}" title="${T('double_click_to_rename')}">${esc(f.title)}</span><button class="fdel" data-act="fdel" data-fid="${id}" title="${T('delete_frame_keeps_what_is')}">&times;</button></div></div>`; }).join('') + heads;
+      this._renderFrameOv();
     }
 
     _renderNotes() {
@@ -1518,6 +1525,7 @@ export class FunctionsBoard extends HTMLElement {
     }
     _select(key) {
       this._sel = key && this._model && this._model.nodes.has(key) ? key : null;
+      if (this._selFrame) this._selectFrame(null);
       // a selected box's arrows stay traced through the shared lines they're on (how a touch screen traces them)
       this._setTrace(this._sel ? this._busEdgesOf(this._sel) : null, !!this._sel);
       if (this._lit) this._clearLit(true);
@@ -1644,6 +1652,146 @@ export class FunctionsBoard extends HTMLElement {
       // out by the right edge, or the bottom one top to bottom
       if (show) { const V = this._vert(); lh.style.left = ((V ? n.x + n.w / 2 : n.x + n.w) * v.k + v.x) + 'px'; lh.style.top = ((V ? n.y + n.h : n.y + n.h / 2) * v.k + v.y) + 'px'; }
     }
+    // Selected frame overlay (0.23.0): only the selected frame's handles and title bar rise above .nodes (in .vp
+    // screen space, fixed size at any zoom); the frame body stays in .frames so clicks inside still hit boxes
+    _selFrameObj() {
+      const m = this._model, L = m && this._layout(m.label);
+      return this._selFrame && L ? L.frames.find((x) => x.id === this._selFrame) || null : null;
+    }
+    _selectFrame(id) {
+      const m = this._model, L = m && this._layout(m.label);
+      const f = id && L && !this._ver ? L.frames.find((x) => x.id === id) || null : null;
+      const next = f ? f.id : null;
+      if (!next && !this._selFrame) return;
+      if (next && this._sel) this._select(null);
+      if (next) {
+        if (this._lit) this._clearLit(true);
+        if (this._selEdge || !this._$.edgebar.hidden) { this._selEdge = null; this._$.edgebar.hidden = true; }
+      }
+      if (next !== this._selFrame) this._frameAlone = false;
+      this._selFrame = next;
+      this._$.frames.querySelectorAll('.frame').forEach((el) => el.classList.toggle('sel', el.dataset.fid === next));
+      this._renderFrameOv();
+    }
+    _toggleFrameAlone() {
+      if (!this._selFrame) return;
+      this._frameAlone = !this._frameAlone;
+      this._renderFramebar();
+    }
+    _renderFrameOv() {
+      const f = this._selFrameObj(), ov = this._$.frameov, bar = this._$.framebar;
+      if (!f || this._ver) { ov.hidden = true; bar.hidden = true; return; }
+      const id = esc(f.id);
+      const handles = [
+        ['nw', T('frame_h_nw')], ['n', T('frame_h_n')], ['ne', T('frame_h_ne')], ['e', T('frame_h_e')],
+        ['se', T('frame_h_se')], ['s', T('frame_h_s')], ['sw', T('frame_h_sw')], ['w', T('frame_h_w')],
+      ];
+      this._put(ov, `<div class="foutline"></div>` + handles.map(([d, lbl]) => `<button type="button" class="fh fh-${d}" data-dir="${d}" data-fid="${id}" aria-label="${esc(lbl)}" title="${esc(lbl)}"></button>`).join(''));
+      this._renderFramebar();
+    }
+    _renderFramebar() {
+      const f = this._selFrameObj(), bar = this._$.framebar;
+      if (!f) { bar.hidden = true; return; }
+      const id = esc(f.id), alone = !!this._frameAlone;
+      this._put(bar, `<div class="fbdrag" data-fid="${id}" title="${esc(T('frame_drag_t'))}"><ha-icon icon="mdi:drag"></ha-icon><span class="fbtitle" data-fid="${id}">${esc(f.title)}</span></div>`
+        + `<button type="button" data-act="frame-alone" aria-pressed="${alone}" class="${alone ? 'on' : ''}" title="${esc(T('frame_alone_t'))}"><ha-icon icon="mdi:selection-drag"></ha-icon><span>${T('frame_alone')}</span></button>`
+        + `<button type="button" data-act="frame-rename" title="${esc(T('rename_frame'))}"><ha-icon icon="mdi:pencil-outline"></ha-icon><span>${T('frame_rename')}</span></button>`
+        + `<button type="button" data-act="fdel" data-fid="${id}" title="${esc(T('delete_frame_keeps_what_is'))}"><ha-icon icon="mdi:delete-outline"></ha-icon><span>${T('delete_3')}</span></button>`);
+      this._positionFrame();
+    }
+    _positionFrame() {
+      const f = this._selFrameObj(), ov = this._$.frameov, bar = this._$.framebar;
+      if (!f || this._ver) { ov.hidden = true; bar.hidden = true; return; }
+      const v = this._view;
+      const x0 = f.x * v.k + v.x, y0 = f.y * v.k + v.y;
+      const x1 = (f.x + f.w) * v.k + v.x, y1 = (f.y + f.h) * v.k + v.y;
+      const w = x1 - x0, h = y1 - y0, mx = x0 + w / 2, my = y0 + h / 2;
+      ov.hidden = false;
+      const out = ov.querySelector('.foutline');
+      if (out) { out.style.left = x0 + 'px'; out.style.top = y0 + 'px'; out.style.width = w + 'px'; out.style.height = h + 'px'; out.style.borderRadius = Math.max(2, Math.round(12 * v.k)) + 'px'; }
+      const pos = { nw: [x0, y0], n: [mx, y0], ne: [x1, y0], e: [x1, my], se: [x1, y1], s: [mx, y1], sw: [x0, y1], w: [x0, my] };
+      ov.querySelectorAll('.fh').forEach((el) => {
+        const d = el.dataset.dir, p = pos[d];
+        if (!p) return;
+        el.hidden = ((d === 'n' || d === 's') && w < 56) || ((d === 'e' || d === 'w') && h < 56);
+        el.style.left = p[0] + 'px'; el.style.top = p[1] + 'px';
+      });
+      bar.hidden = false;
+      const W = this._openWidth(), H = this._$.vp.clientHeight;
+      bar.style.maxWidth = Math.max(160, W - 12) + 'px';
+      bar.style.left = '0px';
+      const bw = bar.offsetWidth, bh = bar.offsetHeight;
+      bar.style.left = Math.max(6, Math.min(x0, W - bw - 6)) + 'px';
+      bar.style.top = Math.max(bh + 6, Math.min(y0 - 14, H - 6)) + 'px';
+    }
+    _frameBorderAt(e) {
+      const m = this._model, L = m && this._layout(m.label);
+      if (!L || !L.frames.length) return null;
+      const r = this._$.vp.getBoundingClientRect(), v = this._view, B = 10;
+      const px = e.clientX - r.left, py = e.clientY - r.top;
+      for (let i = L.frames.length - 1; i >= 0; i--) {
+        const f = L.frames[i];
+        const x0 = f.x * v.k + v.x, y0 = f.y * v.k + v.y, x1 = (f.x + f.w) * v.k + v.x, y1 = (f.y + f.h) * v.k + v.y;
+        const inOuter = px >= x0 - B && px <= x1 + B && py >= y0 - B && py <= y1 + B;
+        const inInner = px > x0 + B && px < x1 - B && py > y0 + B && py < y1 - B;
+        if (inOuter && !inInner) return f;
+      }
+      return null;
+    }
+    _applyFrameResize(f, dir, ox, oy, ow, oh, dx, dy) {
+      const MIN_W = 200, MIN_H = 120;
+      if (dir.includes('e')) { f.x = ox; f.w = Math.max(MIN_W, Math.round(ow + dx)); }
+      if (dir.includes('w')) { const w = Math.max(MIN_W, Math.round(ow - dx)); f.x = ox + ow - w; f.w = w; }
+      if (dir.includes('s')) { f.y = oy; f.h = Math.max(MIN_H, Math.round(oh + dy)); }
+      if (dir.includes('n')) { const h = Math.max(MIN_H, Math.round(oh - dy)); f.y = oy + oh - h; f.h = h; }
+    }
+    _resizeFrameBy(f, dir, dx, dy) {
+      const label = this._model.label, before = this._snap(label);
+      this._applyFrameResize(f, dir, f.x, f.y, f.w, f.h, dx, dy);
+      const fel = this._$.frames.querySelector(`.frame[data-fid="${f.id}"]`);
+      if (fel) { fel.style.left = f.x + 'px'; fel.style.top = f.y + 'px'; fel.style.width = f.w + 'px'; fel.style.height = f.h + 'px'; }
+      this._positionFrame();
+      this._save();
+      this._layoutStep(label, before, T('resize_frame'));
+    }
+    _frameKey(e) {
+      if (!this._selFrame || !this._model || this._ver || !this._$.modal.hidden || this._menuEl) return false;
+      if (!/^Arrow(Left|Right|Up|Down)$/.test(e.key)) return false;
+      const f = this._selFrameObj();
+      if (!f) return false;
+      const t = e.composedPath()[0], fh = t && t.classList && t.classList.contains('fh') ? t.dataset.dir : null;
+      const step = 20;
+      const dx = e.key === 'ArrowRight' ? step : e.key === 'ArrowLeft' ? -step : 0;
+      const dy = e.key === 'ArrowDown' ? step : e.key === 'ArrowUp' ? -step : 0;
+      if (e.shiftKey || fh) {
+        e.preventDefault(); e.stopPropagation();
+        this._resizeFrameBy(f, fh || 'se', dx, dy);
+        return true;
+      }
+      if (e.altKey && !e.ctrlKey && !e.metaKey) {
+        e.preventDefault(); e.stopPropagation();
+        const label = this._model.label, before = this._snap(label);
+        f.x = Math.round(f.x + dx); f.y = Math.round(f.y + dy);
+        const fel = this._$.frames.querySelector(`.frame[data-fid="${f.id}"]`);
+        if (fel) { fel.style.left = f.x + 'px'; fel.style.top = f.y + 'px'; }
+        this._positionFrame();
+        this._save();
+        this._layoutStep(label, before, T('move_frame'));
+        return true;
+      }
+      return false;
+    }
+    _renameFrame(id) {
+      const fid = id || this._selFrame;
+      if (!fid || !this._model || this._ver) return;
+      const f = this._layout(this._model.label).frames.find((x) => x.id === fid);
+      if (!f) return;
+      const span = this._$.framebar.querySelector(`.fbtitle[data-fid="${f.id}"]`) || this._$.frames.querySelector(`.ftitle[data-fid="${f.id}"]`);
+      if (!span) return;
+      const inp = document.createElement('input');
+      inp.className = 'ftin'; inp.value = f.title; inp.dataset.fid = f.id; inp._before = this._snap(this._model.label);
+      span.replaceWith(inp); inp.focus(); inp.select();
+    }
 
     _setEmpty() {
       const e = this._$.empty;
@@ -1758,6 +1906,7 @@ export class FunctionsBoard extends HTMLElement {
       this._$.vp.style.backgroundSize = `${22 * v.k}px ${22 * v.k}px`;
       this._$.vp.style.backgroundPosition = `${v.x}px ${v.y}px`;
       this._positionNodebar();
+      this._positionFrame();
     }
     _saveView() {
       this._clock.after('view', 800, () => {
@@ -1934,7 +2083,31 @@ export class FunctionsBoard extends HTMLElement {
         if (node && node.dataset.key !== L.from) this._linkDialog(L.rev ? node.dataset.key : L.from, L.rev ? L.from : node.dataset.key);
         return;
       }
-      if (e.target.closest('button, select, input, textarea, .nodebar, .edgebar, .zoom, .legend, .toast, .litbar, .flow .ghost, .flow .fnum')) return;
+      // selected frame's resize handles and drag bar (0.23.0): above .nodes in .vp; handled before the button/bar skip
+      const fh = e.target.closest('.fh');
+      if (fh && this._model && !this._ver) {
+        const L = this._layout(this._model.label), f = L.frames.find((x) => x.id === fh.dataset.fid);
+        const fel = f && this._$.frames.querySelector(`.frame[data-fid="${f.id}"]`);
+        if (f && fel) {
+          this._pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          this._listen(true);
+          this._drag = { type: 'resize', dir: fh.dataset.dir || 'se', sx: e.clientX, sy: e.clientY, moved: false, f, el: fel, ox: f.x, oy: f.y, ow: f.w, oh: f.h, before: this._snap(this._model.label) };
+          return;
+        }
+      }
+      const fbdrag = e.target.closest('.fbdrag');
+      if (fbdrag && this._model && !this._ver) {
+        const L = this._layout(this._model.label), f = L.frames.find((x) => x.id === fbdrag.dataset.fid);
+        const fel = f && this._$.frames.querySelector(`.frame[data-fid="${f.id}"]`);
+        if (f && fel) {
+          this._pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          this._listen(true);
+          const alone = (this._frameAlone && this._selFrame === f.id) || e.altKey;
+          this._drag = { type: 'frame', sx: e.clientX, sy: e.clientY, moved: false, f, el: fel, ox: f.x, oy: f.y, alone, items: alone ? [] : this._inFrame(f), before: this._snap(this._model.label) };
+          return;
+        }
+      }
+      if (e.target.closest('button, select, input, textarea, .nodebar, .framebar, .edgebar, .zoom, .legend, .toast, .litbar, .flow .ghost, .flow .fnum')) return;
       this._pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       this._listen(true);
       if (this._pointers.size === 2) {
@@ -1945,24 +2118,25 @@ export class FunctionsBoard extends HTMLElement {
       }
       if (this._pointers.size > 2) return;
       const base = { sx: e.clientX, sy: e.clientY, moved: false }, m = this._model, L = m && this._layout(m.label);
-      const nodeEl = e.target.closest('.node'), fres = e.target.closest('.fresize'), fhead = e.target.closest('.fhead'), nhead = e.target.closest('.nhead');
+      const nodeEl = e.target.closest('.node'), fhead = e.target.closest('.fhead'), nhead = e.target.closest('.nhead');
       if (nodeEl && m) {
         const n = m.nodes.get(nodeEl.dataset.key);
         if (n) { this._grab(e, Object.assign(base, { type: 'node', n, el: nodeEl, ox: n.x, oy: n.y, before: this._snap(m.label) })); return; }
       }
-      if (fres && L) {
-        const f = L.frames.find((x) => x.id === fres.dataset.fid);
-        if (f) { this._drag = Object.assign(base, { type: 'resize', f, el: fres.parentElement, ow: f.w, oh: f.h, before: this._snap(m.label) }); return; }
-      }
-      if (fhead && L) {
+      if (fhead && L && !this._ver) {
         const f = L.frames.find((x) => x.id === fhead.dataset.fid);
-        if (f) { this._grab(e, Object.assign(base, { type: 'frame', f, el: fhead.parentElement, ox: f.x, oy: f.y, items: this._inFrame(f), before: this._snap(m.label) })); return; }
+        if (f) {
+          const alone = (this._frameAlone && this._selFrame === f.id) || e.altKey;
+          this._grab(e, Object.assign(base, { type: 'frame', f, el: fhead.parentElement, ox: f.x, oy: f.y, alone, items: alone ? [] : this._inFrame(f), before: this._snap(m.label) }));
+          return;
+        }
       }
       if (nhead && L) {
         const nt = L.notes.find((x) => x.id === nhead.dataset.nid);
         if (nt) { this._grab(e, Object.assign(base, { type: 'note', nt, el: nhead.parentElement, ox: nt.x, oy: nt.y, before: this._snap(m.label) })); return; }
       }
-      this._drag = Object.assign(base, { type: 'pan', ox: this._view.x, oy: this._view.y });
+      const borderFrame = L && !this._ver ? this._frameBorderAt(e) : null;
+      this._drag = Object.assign(base, { type: 'pan', ox: this._view.x, oy: this._view.y, borderFrame: borderFrame ? borderFrame.id : null });
     }
     // On a touch screen a box, frame or note moves only after it has been held still for half a second (a phone's
     // long-press). A finger that moves sooner pans the board, so swiping across boxes to look around doesn't drag them.
@@ -2022,8 +2196,10 @@ export class FunctionsBoard extends HTMLElement {
       const k = this._view.k, mv = (o, x, y) => { o.x = Math.round(x); o.y = Math.round(y); };
       if (d.type === 'pan') { this._view.x = d.ox + dx; this._view.y = d.oy + dy; this._applyView(); return; }
       if (d.type === 'resize') {
-        d.f.w = Math.max(200, Math.round(d.ow + dx / k)); d.f.h = Math.max(120, Math.round(d.oh + dy / k));
+        this._applyFrameResize(d.f, d.dir || 'se', d.ox, d.oy, d.ow, d.oh, dx / k, dy / k);
+        d.el.style.left = d.f.x + 'px'; d.el.style.top = d.f.y + 'px';
         d.el.style.width = d.f.w + 'px'; d.el.style.height = d.f.h + 'px';
+        this._positionFrame();
         return;
       }
       if (d.type === 'note') { mv(d.nt, d.ox + dx / k, d.oy + dy / k); d.el.style.left = d.nt.x + 'px'; d.el.style.top = d.nt.y + 'px'; return; }
@@ -2036,6 +2212,8 @@ export class FunctionsBoard extends HTMLElement {
           mv(o, it.ox + dx / k, it.oy + dy / k);
           if (it.el) { it.el.style.left = o.x + 'px'; it.el.style.top = o.y + 'px'; }
         });
+        this._positionFrame();
+        if (!d.items.length) return;
       }
       this._clock.frame('edges', () => { this._drawEdges(); this._positionNodebar(); });
     }
@@ -2060,12 +2238,22 @@ export class FunctionsBoard extends HTMLElement {
         if (!d.moved) this._select(d.n.key);
         else { this._freeze(L); L.nodes[d.n.key] = { x: d.n.x, y: d.n.y }; this._save(); this._drawEdges(); this._layoutStep(label, d.before, T('move', { name: d.n.name })); }
       } else if (d.type === 'pan') {
-        if (!d.moved) this._select(null); else { this._fitNext = null; this._saveView(); }
-      } else if (d.type === 'frame' && d.moved) {
-        this._freeze(L);
-        d.items.forEach((it) => { if (it.n) L.nodes[it.n.key] = { x: it.n.x, y: it.n.y }; });
-        this._save(); this._drawEdges(); this._layoutStep(label, d.before, T('move_frame'));
-      } else if ((d.type === 'resize' || d.type === 'note') && d.moved) { this._save(); this._layoutStep(label, d.before, d.type === 'resize' ? T('resize_frame') : T('move_note')); }
+        if (!d.moved) { if (d.borderFrame) this._selectFrame(d.borderFrame); else this._select(null); } else { this._fitNext = null; this._saveView(); }
+      } else if (d.type === 'frame') {
+        if (!d.moved) {
+          this._selectFrame(d.f.id);
+        } else {
+          if (d.items.length) {
+            this._freeze(L);
+            d.items.forEach((it) => { if (it.n) L.nodes[it.n.key] = { x: it.n.x, y: it.n.y }; });
+          }
+          this._save();
+          if (d.items.length) this._drawEdges();
+          this._positionFrame();
+          this._layoutStep(label, d.before, T('move_frame'));
+          if (this._selFrame !== d.f.id) this._selectFrame(d.f.id);
+        }
+      } else if ((d.type === 'resize' || d.type === 'note') && d.moved) { this._save(); if (d.type === 'resize') this._positionFrame(); this._layoutStep(label, d.before, d.type === 'resize' ? T('resize_frame') : T('move_note')); }
     }
     _onWheel(e) {
       e.preventDefault();
@@ -2295,6 +2483,8 @@ export class FunctionsBoard extends HTMLElement {
           'hl-mode': (el) => { this._setHl({ mode: el.dataset.mode }); },
           'hl-depth': (el) => { this._setHl({ depth: +el.dataset.depth, mode: ['chain', 'off'].includes((this._data.ui.hl || {}).mode || 'chain') ? 'both' : this._data.ui.hl.mode }); },
           'hl-flt': (el) => { if (this._model) { const f = this._flt(this._model.label), k = el.dataset.key; this._setFlt(this._model.label, k, !f[k]); if (k === 'suggest') this._open(this._model.label, true); else { this._place(); this._render(); } this._renderLegend(); this._refreshHl(); } },
+          'frame-alone': () => { this._toggleFrameAlone(); },
+          'frame-rename': () => { this._renameFrame(); },
           'fdel': (el) => { this._delFrame(el.dataset.fid); },
           'ndel': (el) => { this._delNote(el.dataset.nid); },
           // the routes change with the style, and so does the automatic layout's spacing for them
@@ -2574,20 +2764,14 @@ export class FunctionsBoard extends HTMLElement {
         if (n) this._editOrOpen(n);
         return;
       }
-      const ft = e.target.closest('.ftitle');
-      if (ft && this._model) {
-        const f = this._layout(this._model.label).frames.find((x) => x.id === ft.dataset.fid);
-        if (!f) return;
-        const inp = document.createElement('input');
-        inp.className = 'ftin'; inp.value = f.title; inp.dataset.fid = f.id; inp._before = this._snap(this._model.label);
-        ft.replaceWith(inp); inp.focus(); inp.select();
-      }
+      const ft = e.target.closest('.ftitle, .fbtitle');
+      if (ft && this._model) this._renameFrame(ft.dataset.fid);
     }
     _onBlur(e) {
       const t = e.target;
       if (t.classList && t.classList.contains('ftin') && this._model) {
         const f = this._layout(this._model.label).frames.find((x) => x.id === t.dataset.fid);
-        if (f) { f.title = t.value.trim() || T('frame'); this._save(); if (t._before) this._layoutStep(this._model.label, t._before, T('rename_frame')); }
+        if (f && !t._cancel) { f.title = t.value.trim() || T('frame'); this._save(); if (t._before) this._layoutStep(this._model.label, t._before, T('rename_frame')); }
         this._clock.after('frames', 0, () => this._renderFrames());
       }
       if (t.classList && t.classList.contains('nbody') && this._model && t._before) {
@@ -2605,7 +2789,7 @@ export class FunctionsBoard extends HTMLElement {
       const typing = t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || ''));
       if (typing) {
         e.stopPropagation();  // keep Home Assistant's single-key shortcuts out of the board's own fields
-        if ((e.key === 'Enter' || e.key === 'Escape') && t.classList && t.classList.contains('ftin')) t.blur();
+        if ((e.key === 'Enter' || e.key === 'Escape') && t.classList && t.classList.contains('ftin')) { if (e.key === 'Escape') t._cancel = true; t.blur(); }
         if (e.key === 'Enter' && t.classList && t.classList.contains('search')) e.preventDefault();
         if (e.key === 'Enter' && t.classList && t.classList.contains('sbval') && this._sbxOn()) { e.preventDefault(); this._sbxAction('sbx-set', t); }
         if (t.classList && t.classList.contains('find')) {
@@ -2650,6 +2834,7 @@ export class FunctionsBoard extends HTMLElement {
         this._setHl({ depth: +e.key, mode: ['chain', 'off'].includes(hl.mode || 'chain') ? 'both' : hl.mode });
         return;
       }
+      if (this._frameKey(e)) return;
       if (e.key === 'Escape') {
         if (this._menuEl) this._closeMenu();
         else if (!this._$.modal.hidden) this._closeModal();
@@ -2657,6 +2842,7 @@ export class FunctionsBoard extends HTMLElement {
         else if (this._selEdge) this._clearEdgeSel();
         else if (this._lit) this._clearLit();
         else if (this._drawer) this._closeDrawer();
+        else if (this._selFrame) this._selectFrame(null);
         else this._select(null);
       }
     }
@@ -3056,6 +3242,7 @@ export class FunctionsBoard extends HTMLElement {
       if (b && !b.hidden) b.style.right = r;
       // the version tabs and their banner keep to the part of the board the drawer leaves free too
       if (vt) vt.style.right = r;
+      if (this._selFrame) this._positionFrame();
     }
     // bring boxes into the visible part of the board, zooming out only when they don't fit
     _frameKeys(keys, extra) {
@@ -3269,8 +3456,10 @@ export class FunctionsBoard extends HTMLElement {
     /* ---------- frames and notes ---------- */
     _addFrame() {
       const label = this._model.label, L = this._layout(label), c = this._center(), before = this._snap(label);
-      L.frames.push({ id: uid(), title: T('new_frame'), x: Math.round(c.x - 270), y: Math.round(c.y - 170), w: 540, h: 340 });
+      const f = { id: uid(), title: T('new_frame'), x: Math.round(c.x - 270), y: Math.round(c.y - 170), w: 540, h: 340 };
+      L.frames.push(f);
       this._save(); this._renderFrames();
+      this._selectFrame(f.id);
       this._layoutStep(label, before, T('add_frame'));
     }
     _addNote() {
@@ -3285,6 +3474,7 @@ export class FunctionsBoard extends HTMLElement {
     _delFrame(id) {
       const label = this._model.label, L = this._layout(label), before = this._snap(label);
       L.frames = L.frames.filter((f) => f.id !== id);
+      if (this._selFrame === id) { this._selFrame = null; this._frameAlone = false; }
       this._save(); this._renderFrames();
       this._layoutStep(label, before, T('delete_frame'));
     }

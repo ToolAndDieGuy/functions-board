@@ -208,6 +208,12 @@ label; American English; the toolbar keeps its words.
   and routed with width and height swapped, then the arrows are drawn inside `<g transform="matrix(0 1 1 0 0 0)">`
   (a reflection across the diagonal). Text and marks are placed outside the group so they aren't mirrored. Wide
   rows wrap (end points move down a row, starting points up).
+- **Frames** (0.23.0): frames live in `.frames` behind `.nodes` so clicks inside always reach boxes. Selecting a frame
+  (`_selFrame`, by clicking its title, its 10 px border band `_frameBorderAt`, or placing one) raises only its 8
+  fixed-size handles (`.frameov` / `.fh`) and floating bar (`.framebar`: drag grip `.fbdrag`, **Move frame alone**
+  toggle `_frameAlone`, Rename, Delete) into `.vp` screen space above `.nodes` (`_positionFrame`, synced on pan/zoom/drawer).
+  Dragging `.fbdrag` or `.fhead` moves the frame alone when `_frameAlone` is on or **Alt** is held; keyboard `Shift+Arrow`
+  (or `Arrow` on a focused `.fh`, `Alt+Arrow` to move alone) resizes/moves with Undo (`_frameKey`).
 - **Sandbox.** `class Sandbox` runs a function's automations and scripts on a copy of the states with its own
   clock. Templates go to Home Assistant's `render_template` with `sbxRewrite()` renaming the state functions to
   `as_function` stand-ins (`SBX_PRELUDE`) that read the sandbox's states (`fb_s`) and clock (`fb_t`).
