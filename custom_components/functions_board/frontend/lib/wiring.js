@@ -349,6 +349,167 @@ export function findQuietAutomations(members, ctx, opts = {}) {
   return { shown, hidden, ignored };
 }
 
+// Contested outputs & orphan helpers across the home (0.24.0)
+export const CONFLICT_OPPOSITES = new Set([
+  'turn_on|turn_off',
+  'open_cover|close_cover',
+  'lock|unlock',
+  'open|close',
+  'open_valve|close_valve',
+  'start|cancel',
+  'start|stop',
+  'start|finish',
+  'arm_home|disarm',
+  'arm_away|disarm',
+  'arm_night|disarm',
+  'arm_vacation|disarm',
+  'arm_custom_bypass|disarm',
+  'media_play|media_stop',
+  'media_play|media_pause',
+]);
+
+const SETPOINT_FIELDS = {
+  set_temperature: ['temperature', 'target_temp_high', 'target_temp_low'],
+  set_cover_position: ['position'],
+  set_cover_tilt_position: ['tilt_position'],
+  set_value: ['value'],
+  set_percentage: ['percentage'],
+  select_option: ['option'],
+  set_hvac_mode: ['hvac_mode'],
+  set_preset_mode: ['preset_mode'],
+};
+
+function actionCmdSignature(r) {
+  const act = r && r.act;
+  const rawSvc = act && typeof (act.action || act.service) === 'string' ? act.action || act.service : '';
+  const verb = rawSvc && rawSvc.includes('.') ? rawSvc.split('.')[1] : (r && r.svc) || '';
+  if (!verb) return null;
+  let val = null;
+  const flds = SETPOINT_FIELDS[verb];
+  if (flds && act && act.data && typeof act.data === 'object') {
+    for (const f of flds) {
+      const v = act.data[f];
+      if (v != null && (typeof v === 'number' || (typeof v === 'string' && !TPL_RE.test(v)))) {
+        val = String(v);
+        break;
+      }
+    }
+  }
+  return { verb, label: val != null ? `${verb}(${val})` : verb, val };
+}
+
+function areOppositeCmds(a, b) {
+  if (!a || !b) return false;
+  if (a.verb === b.verb && a.val != null && b.val != null && a.val !== b.val) return true;
+  const pair = [a.verb, b.verb].sort().join('|');
+  const rev = `${a.verb}|${b.verb}`;
+  return CONFLICT_OPPOSITES.has(pair) || CONFLICT_OPPOSITES.has(rev) || CONFLICT_OPPOSITES.has(`${b.verb}|${a.verb}`);
+}
+
+function exclusiveStateTriggerKeys(cfg) {
+  if (!cfg || typeof cfg !== 'object') return null;
+  const trigs = toList(cfg.triggers != null ? cfg.triggers : cfg.trigger).filter((t) => t && typeof t === 'object' && t.enabled !== false);
+  if (!trigs.length) return null;
+  const out = [];
+  for (const t of trigs) {
+    const kind = t.trigger || t.platform;
+    if (kind !== 'state' || t.attribute != null || t.not_to != null || t.to == null) return null;
+    const ents = toList(t.entity_id).filter((x) => typeof x === 'string' && !TPL_RE.test(x));
+    const tos = toList(t.to).filter((x) => x != null && typeof x !== 'object' && !TPL_RE.test(String(x)));
+    if (ents.length !== 1 || !tos.length) return null;
+    tos.forEach((to) => out.push(`${ents[0]}|${String(to)}`));
+  }
+  return new Set(out);
+}
+
+function triggersCanOverlap(cfgA, cfgB) {
+  if (!cfgA || !cfgB) return true;
+  const isScriptA = !cfgA.triggers && !cfgA.trigger && !!cfgA.sequence;
+  const isScriptB = !cfgB.triggers && !cfgB.trigger && !!cfgB.sequence;
+  if (isScriptA || isScriptB) return true;
+  const sa = exclusiveStateTriggerKeys(cfgA);
+  const sb = exclusiveStateTriggerKeys(cfgB);
+  if (!sa || !sb) return true;
+  // Disjoint concrete `to:` targets on the exact same entity cannot fire simultaneously (unless they watch different entities)
+  const entsA = new Set([...sa].map((k) => k.split('|')[0]));
+  const entsB = new Set([...sb].map((k) => k.split('|')[0]));
+  if (entsA.size === 1 && entsB.size === 1 && [...entsA][0] === [...entsB][0]) {
+    return [...sa].some((k) => sb.has(k));
+  }
+  return true;
+}
+
+// Detect automations or scripts across the home that issue conflicting/opposite commands to the same entity
+// with triggers that can overlap. Returns [{ sev: 'warn', kind: 'e_contest', ref, by, cmds }].
+export function findContestedOutputs(items, opts = {}) {
+  const reached = opts.reached || ((r) => (EXACT_RE.test(r.ref) ? [r.ref] : []));
+  const byEnt = new Map();
+
+  for (const it of (items || [])) {
+    if (!it || it.off) continue;
+    for (const r of (it.refs || [])) {
+      if (r.role !== 'action') continue;
+      const sig = actionCmdSignature(r);
+      if (!sig) continue;
+      const targets = EXACT_RE.test(r.ref) ? [r.ref] : reached(r).filter((x) => EXACT_RE.test(x));
+      for (const ent of targets) {
+        if (/^(automation|script)\./.test(ent)) continue;
+        const list = byEnt.get(ent) || [];
+        list.push({ key: it.key, cfg: it.cfg || null, sig });
+        byEnt.set(ent, list);
+      }
+    }
+  }
+
+  const out = [];
+  for (const [ent, entries] of byEnt.entries()) {
+    const fighters = new Set();
+    const cmds = [];
+    for (let i = 0; i < entries.length; i++) {
+      for (let j = i + 1; j < entries.length; j++) {
+        const a = entries[i], b = entries[j];
+        if (a.key === b.key) continue;
+        if (!areOppositeCmds(a.sig, b.sig)) continue;
+        if (!triggersCanOverlap(a.cfg, b.cfg)) continue;
+        fighters.add(a.key);
+        fighters.add(b.key);
+        if (!cmds.includes(a.sig.label)) cmds.push(a.sig.label);
+        if (!cmds.includes(b.sig.label)) cmds.push(b.sig.label);
+      }
+    }
+    if (fighters.size >= 2) {
+      out.push({
+        sev: 'warn',
+        kind: 'e_contest',
+        ref: ent,
+        by: [...fighters].sort(),
+        cmds: cmds.slice(0, 4),
+      });
+    }
+  }
+  return out.sort((a, b) => a.ref.localeCompare(b.ref));
+}
+
+// Detect enabled UI helpers (input_*, counter, timer, schedule, or UI template/derived helpers) not referenced
+// by any automation, script, scene, group, helper source, or Node-RED flow. Shown as "worth a look", never an error.
+export function findOrphanHelpers(helpers, usedIds, opts = {}) {
+  const used = usedIds instanceof Set ? usedIds : new Set(usedIds || []);
+  const dismissed = Array.isArray(opts.dismissed) ? opts.dismissed : [];
+  const disSet = new Set(dismissed.filter((d) => d && typeof d.k === 'string' && !d.ever).map((d) => d.k));
+  const ignSet = new Set(dismissed.filter((d) => d && typeof d.k === 'string' && d.ever).map((d) => d.k));
+  const shown = [], hidden = [], ignored = [];
+  for (const h of (helpers || [])) {
+    if (!h || !h.id || used.has(h.id)) continue;
+    const ok = 'o|' + h.id;
+    if (ignSet.has(ok)) ignored.push(h);
+    else if (disSet.has(ok)) hidden.push(h);
+    else shown.push(h);
+  }
+  const cmp = (a, b) => String(a.name || a.id).localeCompare(String(b.name || b.id)) || a.id.localeCompare(b.id);
+  shown.sort(cmp); hidden.sort(cmp); ignored.sort(cmp);
+  return { shown, hidden, ignored };
+}
+
 /* ---------- layered layout (left to right): inputs -> logic -> outputs ---------- */
 // wrap (top to bottom only): the most a row may span, in px. Boxes stand side by side there, so a script that
 // drives thirty things would make one row thirty boxes wide; its end points (nothing comes after them) move down

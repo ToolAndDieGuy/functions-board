@@ -5258,3 +5258,82 @@ test('0.24.0 Whole-function trace: Timeline, Why did this change?, and Tune Last
   check('0.24.0 Whole-function trace: no unknown calls and no errors', fake.unknown.length === 0 && page.logs.length === 0, { unknown: fake.unknown, logs: page.logs });
   await ctx.close();
 });
+
+// 0.24.0 Conflicts and leftovers: contested outputs across functions (never false-positive on mutually exclusive triggers)
+// and unused helpers under "worth a look" with careful dashboard wording, Where used jump, and Dismiss
+test('0.24.0 Conflicts and leftovers: contested outputs across functions and unused helpers under worth a look', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  const lid = await openFn(page, /garage/i);
+  const morningLid = await el(page, (b) => b._data.functions.find((l) => /morning/i.test(b._fnName(l))));
+  const morningName = await el(page, (b, m) => b._fnName(m), morningLid);
+
+  // 1. Default garage.json has 0 contested outputs and 0 unused input/timer/counter helpers
+  await el(page, (b) => b._probHomeScan(true));
+  const initRes = await el(page, (b) => ({
+    probs: (b._model.problems || []).filter((p) => p.kind === 'e_contest'),
+    orphs: b._orphOf(b._model.label).shown,
+    badge: b._probCount(b._model.label) || { e: 0, w: 0 },
+  }));
+  check('0.24.0 Default home has no false-positive contested outputs or unused input/timer helpers',
+    initRes.probs.length === 0 && initRes.orphs.every((o) => o.id === 'sensor.furnace_filter_status'), initRes);
+
+  // 2. Add two active automations in Garage and Morning issuing opposite commands on a shared light,
+  //    plus an enabled UI helper referenced by nothing
+  const addEnt = async (eid, uid, platform, lbls, st, attrs) => {
+    fake.entities.set(eid, { entity_id: eid, id: 'id_' + uid, platform, unique_id: uid, labels: lbls, area_id: null, device_id: null, disabled_by: null, hidden_by: null, name: null, original_name: attrs.friendly_name || eid, icon: null, categories: {}, config_entry_id: null, has_entity_name: false, entity_category: null, options: {} });
+    await fake.setState(eid, st, attrs);
+  };
+  await addEnt('light.porch_contest', 'porch_contest_u', 'light', [], 'off', { friendly_name: 'Porch Contest Light' });
+  fake.autos['c_g_1'] = { id: 'c_g_1', alias: 'Garage: porch on', triggers: [{ trigger: 'state', entity_id: 'cover.garage_door', to: 'open' }], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.porch_contest' } }] };
+  await addEnt('automation.garage_porch_on', 'c_g_1', 'automation', [lid], 'on', { id: 'c_g_1', friendly_name: 'Garage: porch on' });
+  fake.autos['c_m_1'] = { id: 'c_m_1', alias: 'Morning: porch off', triggers: [{ trigger: 'time', at: '07:00:00' }], actions: [{ action: 'light.turn_off', target: { entity_id: 'light.porch_contest' } }] };
+  await addEnt('automation.morning_porch_off', 'c_m_1', 'automation', [morningLid], 'on', { id: 'c_m_1', friendly_name: 'Morning: porch off' });
+  await addEnt('input_boolean.unused_flag', 'unused_flag_u', 'input_boolean', [lid], 'off', { friendly_name: 'Unused Spare Flag' });
+
+  await el(page, async (b, l) => { b._store.changed('reg'); await b._reload(); await b._open(l, true); }, lid);
+  await el(page, (b) => b._probHomeScan(true));
+  await fbq(page, '[data-act="problems"]').first().click();
+  await fbq(page, '.drawer .probs').waitFor({ timeout: 8000 });
+
+  const probsTxt = await el(page, (b) => b._$.drawer.querySelector('.probs').textContent);
+  const orphTxt = await el(page, (b) => (b._$.drawer.querySelector('.porph') || {}).textContent || '');
+  const badgeAfter = await el(page, (b) => b._probCount(b._model.label) || { e: 0, w: 0 });
+  check('0.24.0 Problems lists contested output naming both automations and functions',
+    /Porch Contest Light/.test(probsTxt) && /turn_on/.test(probsTxt) && /turn_off/.test(probsTxt)
+    && /Garage: porch on/.test(probsTxt) && /Morning: porch off/.test(probsTxt) && probsTxt.includes(`(${morningName})`), probsTxt);
+  check('0.24.0 Unused helpers section uses careful dashboard wording and never adds an error',
+    /Unused helpers/.test(orphTxt) && /dashboard/i.test(orphTxt) && /Unused Spare Flag/.test(orphTxt)
+    && badgeAfter.e === initRes.badge.e && badgeAfter.w === initRes.badge.w + 1, { orphTxt, initBadge: initRes.badge, badgeAfter });
+
+  // Clicking the other automation's link switches to Morning
+  await fbq(page, '.drawer .probs [data-act="prob-fn"][data-key="automation.morning_porch_off"]').click();
+  await until(() => el(page, (b, m) => (b._model && b._model.label === m) || null, morningLid), 8000);
+  check('0.24.0 Contested output link opens the other function',
+    await el(page, (b, m) => b._model && b._model.label === m, morningLid));
+
+  // Switch back to Garage, dismiss contested output, and verify Unused helper Where used + Dismiss
+  await el(page, (b, l) => b._open(l), lid);
+  await fbq(page, '[data-act="problems"]').first().click();
+  await fbq(page, '.drawer .probs').waitFor({ timeout: 8000 });
+  await fbq(page, '.drawer .probs .prow [data-act="pdis"][data-k="e_contest|light.porch_contest"]').click();
+  await until(() => el(page, (b) => (b._model.problems || []).filter((p) => p.kind === 'e_contest').length === 0 || null), 5000);
+  check('0.24.0 Dismissing contested output hides it from problems',
+    await el(page, (b) => (b._model.problems || []).filter((p) => p.kind === 'e_contest').length === 0));
+
+  await fbq(page, '.drawer .porph [data-act="porph-used"][data-key="input_boolean.unused_flag"]').click();
+  await until(() => el(page, (b) => (b._drawer && b._drawer.mode === 'impact') || null), 5000);
+  check('0.24.0 Where used on unused helper opens impact drawer',
+    await el(page, (b) => b._drawer && b._drawer.mode === 'impact'));
+
+  await fbq(page, '[data-act="problems"]').first().click();
+  await fbq(page, '.drawer .porph').waitFor({ timeout: 8000 });
+  await fbq(page, '.drawer .porph [data-act="pdis"][data-k="o|input_boolean.unused_flag"]').click();
+  await until(() => el(page, (b, l) => b._orphOf(l).hidden.some((h) => h.id === 'input_boolean.unused_flag') || null, lid), 5000);
+  const afterOrph = await el(page, (b, l) => b._orphOf(l), lid);
+  check('0.24.0 Dismissing unused helper moves it to Dismissed',
+    afterOrph.shown.every((h) => h.id !== 'input_boolean.unused_flag')
+    && afterOrph.hidden.some((h) => h.id === 'input_boolean.unused_flag'), afterOrph);
+
+  check('0.24.0 Conflicts and leftovers: no unknown calls and no errors', fake.unknown.length === 0 && page.logs.length === 0, { unknown: fake.unknown, logs: page.logs });
+  await ctx.close();
+});

@@ -60,7 +60,7 @@ export class FunctionsBoard extends HTMLElement {
       // developer tools (Phase 9): simulated states, trigger watches, check results, monitors, the debugger
       this._sim = new Map(); this._simAt = new Map(); this._tw = new Map(); this._cond = new Map(); this._liveE = new Map();
       this._monSubs = new Map(); this._monData = new Map(); this._monCount = new Map();
-      this._testLog = []; this._testOk = false; this._bld = null; this._tx = null; this._tsw = null; this._rep = null; this._snr = null; this._tune = null; this._dbg = null; this._dbgSeq = 0; this._wft = null; this._lit = null; this._navGen = 0; this._selFrame = null; this._frameAlone = false;
+      this._testLog = []; this._testOk = false; this._bld = null; this._tx = null; this._tsw = null; this._rep = null; this._snr = null; this._tune = null; this._dbg = null; this._dbgSeq = 0; this._wft = null; this._probHome = null; this._lit = null; this._navGen = 0; this._selFrame = null; this._frameAlone = false;
     }
     // the user picked another language (4.9): stop what runs, save what is pending, and build the page again
     // as on a fresh visit. What Home Assistant set and Undo's steps stay; everything else starts over.
@@ -826,9 +826,10 @@ export class FunctionsBoard extends HTMLElement {
       this._toolNodes(label, nodes, list);
       // what its automations and scripts point at that isn't there or can't work (0.9.0); a saved version is
       // judged against today's home too, since that's where it would be restored
-      const found = findProblems(logic.map((e, i) => ({ key: e, refs: an[i] ? an[i].refs : [], both: bothWays(cfgs[i]) })), members.concat(devs), this._probCtx(label));
+      const found = findProblems(logic.map((e, i) => ({ key: e, refs: an[i] ? an[i].refs : [], both: bothWays(cfgs[i]) })), members.concat(devs), this._probCtx(label))
+        .concat(V ? [] : this._contestFor(label, members));
       // what was dismissed counts nowhere: not on the board, not in the list (a version shows everything)
-      const sp = V ? { shown: found, hidden: [] } : this._splitProbs(label, found, (k) => !k.startsWith('q|') && !k.startsWith('c_'));
+      const sp = V ? { shown: found, hidden: [] } : this._splitProbs(label, found, (k) => !k.startsWith('q|') && !k.startsWith('o|') && !k.startsWith('c_') && (this._probHomeReady() || !k.startsWith('e_contest|')));
       markProblems(nodes, list, sp.shown);
       if (!V) this._noteProblems(label, sp.shown);
       return { label, nodes, edges: list, problems: sp.shown, dismissed: sp.hidden, ignored: sp.ignored || [] };
@@ -2583,9 +2584,11 @@ export class FunctionsBoard extends HTMLElement {
           'pdis-ever': (el) => { this._probDismiss(el.dataset.k, 'ever'); },
           'pdis-unever': () => { this._probDismiss(null, 'unever'); },
           'prob-go': (el) => { const k = el.dataset.key; if (this._model && this._model.nodes.has(k)) { this._select(k); this._centerOn(k); } },
+          'prob-fn': (el) => { const lid = el.dataset.lid; if (lid) { this._closeDrawer(); this._pendingSelect = el.dataset.key || null; this._open(lid); } },
           'prob-open': (el) => { const n = this._model && this._model.nodes.get(el.dataset.key); if (n) this._openItem(n); },
           'pquiet-days': (el) => { this._setQuietDays(+el.dataset.v); },
           'pquiet-off': (el) => this._quietTurnOff(el.dataset.key),
+          'porph-used': (el) => { this._openImpact(el.dataset.key); },
         },
         // the debugger and a run followed on the board
         debug: {

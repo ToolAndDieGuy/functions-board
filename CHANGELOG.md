@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+**Contested outputs & unused helpers**
+- **Contested outputs across functions.** **Problems** now catches active automations or scripts across the whole home whose triggers can overlap and that send opposite commands or conflicting setpoints to the same entity (while skipping mutually exclusive state triggers). Each contested-output warning lists the commands and every automation involved, with one-click jumps to open automations in other functions.
+- **Unused helpers.** **Problems** now includes an **Unused helpers** section under "worth a look" (never counted as an error) listing enabled helpers not referenced by any automation, script, scene, group, helper source, or Node-RED flow—alongside **Where used** and **Dismiss**, with a note to check dashboards and integrations before removing.
+
 **Whole-function timeline & "Why did this change?"**
 - **Timeline across the whole function.** **Runs** now includes a **Timeline** tab built from Home Assistant's logbook (`logbook/get_events`) over the last 1, 6, or 24 hours, enriched with stored traces (`trace/get`) whenever still kept. Clicking any row lights the causal chain on the board.
 - **"Why did this change?"** Pick any entity from **Why did this change?** in the sidebar Tools, from the **Why changed?** tab in **Runs**, or from a selected box's action bar to see its recent state changes and walk each change back to what caused it (an automation, script, user action, or physical/external change)—showing logbook-backed answers even when Home Assistant's 5-run trace history has aged out, with a one-click jump to open and highlight that function.

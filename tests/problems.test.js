@@ -2,7 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const { analyze, findProblems, findQuietAutomations, splitDismissed, probKey, markProblems, cleanLayout } = require('./lib/board-lib');
+const { analyze, findProblems, findQuietAutomations, findContestedOutputs, findOrphanHelpers, splitDismissed, probKey, markProblems, cleanLayout } = require('./lib/board-lib');
 
 const { check } = require('./lib/check');
 
@@ -181,6 +181,62 @@ check('events, MQTT topics and unknown names inside templates aren\'t judged', f
   );
   check('0.20.0 findProblems reports deleted 32-hex entity UUIDs as e_missing',
     uuidProbs.some((p) => p.kind === 'e_missing' && p.ref === goneUuid), uuidProbs);
+
+  // 0.24.0: findContestedOutputs detects opposite commands with overlapping triggers, skips mutually exclusive triggers and disabled automations
+  const cfgOn = { triggers: [{ trigger: 'state', entity_id: 'binary_sensor.motion', to: 'on' }], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.hall' } }] };
+  const cfgOff = { triggers: [{ trigger: 'time', at: '22:00:00' }], actions: [{ action: 'light.turn_off', target: { entity_id: 'light.hall' } }] };
+  const contestHit = findContestedOutputs([
+    { key: 'automation.hall_motion', cfg: cfgOn, refs: analyze(cfgOn, false, () => true).refs, off: false },
+    { key: 'automation.hall_bedtime', cfg: cfgOff, refs: analyze(cfgOff, false, () => true).refs, off: false },
+  ]);
+  check('0.24.0 findContestedOutputs flags opposite commands with overlapping triggers',
+    contestHit.length === 1 && contestHit[0].kind === 'e_contest' && contestHit[0].sev === 'warn'
+    && contestHit[0].ref === 'light.hall' && contestHit[0].by.length === 2
+    && contestHit[0].cmds.includes('turn_on') && contestHit[0].cmds.includes('turn_off'), contestHit);
+
+  // Mutually exclusive state triggers on the same entity (like open vs closed) are NOT flagged
+  const cfgOpen = { triggers: [{ trigger: 'state', entity_id: 'cover.garage_door', to: 'open' }], actions: [{ action: 'timer.start', target: { entity_id: 'timer.garage_open' } }] };
+  const cfgClose = { triggers: [{ trigger: 'state', entity_id: 'cover.garage_door', to: 'closed' }], actions: [{ action: 'timer.cancel', target: { entity_id: 'timer.garage_open' } }] };
+  const contestExcl = findContestedOutputs([
+    { key: 'automation.start_timer', cfg: cfgOpen, refs: analyze(cfgOpen, false, () => true).refs, off: false },
+    { key: 'automation.cancel_timer', cfg: cfgClose, refs: analyze(cfgClose, false, () => true).refs, off: false },
+  ]);
+  check('0.24.0 findContestedOutputs skips mutually exclusive state triggers on same entity',
+    contestExcl.length === 0, contestExcl);
+
+  // Disabled automations are ignored
+  const contestOff = findContestedOutputs([
+    { key: 'automation.hall_motion', cfg: cfgOn, refs: analyze(cfgOn, false, () => true).refs, off: false },
+    { key: 'automation.hall_bedtime', cfg: cfgOff, refs: analyze(cfgOff, false, () => true).refs, off: true },
+  ]);
+  check('0.24.0 findContestedOutputs ignores disabled automations', contestOff.length === 0, contestOff);
+
+  // Different concrete setpoints on the same action verb are flagged
+  const cfgWarm = { triggers: [{ trigger: 'time', at: '07:00:00' }], actions: [{ action: 'climate.set_temperature', target: { entity_id: 'climate.living' }, data: { temperature: 20 } }] };
+  const cfgCool = { triggers: [{ trigger: 'time', at: '07:00:00' }], actions: [{ action: 'climate.set_temperature', target: { entity_id: 'climate.living' }, data: { temperature: 16 } }] };
+  const contestTemp = findContestedOutputs([
+    { key: 'automation.warm', cfg: cfgWarm, refs: analyze(cfgWarm, false, () => true).refs, off: false },
+    { key: 'automation.cool', cfg: cfgCool, refs: analyze(cfgCool, false, () => true).refs, off: false },
+  ]);
+  check('0.24.0 findContestedOutputs flags conflicting setpoints',
+    contestTemp.length === 1 && contestTemp[0].ref === 'climate.living'
+    && contestTemp[0].cmds.includes('set_temperature(20)') && contestTemp[0].cmds.includes('set_temperature(16)'), contestTemp);
+
+  // findOrphanHelpers excludes used helpers and separates o| dismissed & ever ignored
+  const orph = findOrphanHelpers(
+    [
+      { id: 'input_boolean.used_one', name: 'Used', labels: ['garage'] },
+      { id: 'input_boolean.unused_a', name: 'Alpha', labels: ['garage'] },
+      { id: 'input_number.unused_b', name: 'Beta', labels: ['garage'] },
+      { id: 'timer.unused_c', name: 'Gamma', labels: [] },
+    ],
+    new Set(['input_boolean.used_one']),
+    { dismissed: [{ k: 'o|input_number.unused_b', at: 1 }, { k: 'o|timer.unused_c', at: 1, ever: true }] }
+  );
+  check('0.24.0 findOrphanHelpers excludes used helpers and separates dismissed and ignored',
+    orph.shown.length === 1 && orph.shown[0].id === 'input_boolean.unused_a'
+    && orph.hidden.length === 1 && orph.hidden[0].id === 'input_number.unused_b'
+    && orph.ignored.length === 1 && orph.ignored[0].id === 'timer.unused_c', orph);
 }
 
 

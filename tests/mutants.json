@@ -4648,5 +4648,38 @@
   "suite": "board-regress",
   "only": "0.24.0 Whole-function trace",
   "expect": "0.24.0 Clicking Open in Morning switches to Morning"
+ },
+ {
+  "name": "0.24.0 conflicts: findContestedOutputs ignores mutually exclusive state triggers",
+  "file": "custom_components/functions_board/frontend/lib/wiring.js",
+  "find": "  if (entsA.size === 1 && entsB.size === 1 && [...entsA][0] === [...entsB][0]) {\n    return [...sa].some((k) => sb.has(k));\n  }",
+  "replace": "  if (entsA.size === 1 && entsB.size === 1 && [...entsA][0] === [...entsB][0]) {\n    return true;\n  }",
+  "suite": "problems",
+  "expect": "0.24.0 findContestedOutputs skips mutually exclusive state triggers on same entity"
+ },
+ {
+  "name": "0.24.0 conflicts: findContestedOutputs drops opposite commands",
+  "file": "custom_components/functions_board/frontend/lib/wiring.js",
+  "find": "  return CONFLICT_OPPOSITES.has(pair) || CONFLICT_OPPOSITES.has(rev) || CONFLICT_OPPOSITES.has(`${b.verb}|${a.verb}`);",
+  "replace": "  return false;",
+  "suite": "problems",
+  "expect": "0.24.0 findContestedOutputs flags opposite commands with overlapping triggers"
+ },
+ {
+  "name": "0.24.0 conflicts: findOrphanHelpers ignores usedIds set",
+  "file": "custom_components/functions_board/frontend/lib/wiring.js",
+  "find": "    if (!h || !h.id || used.has(h.id)) continue;",
+  "replace": "    if (!h || !h.id) continue;",
+  "suite": "problems",
+  "expect": "0.24.0 findOrphanHelpers excludes used helpers and separates dismissed and ignored"
+ },
+ {
+  "name": "0.24.0 conflicts: Unused helpers section missing in Problems drawer",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "      const orphSec = !dismissed && !this._ver && oState.shown.length",
+  "replace": "      const orphSec = false && !dismissed && !this._ver && oState.shown.length",
+  "suite": "board-regress",
+  "only": "0.24.0 Conflicts and leftovers",
+  "expect": "0.24.0 Unused helpers section uses careful dashboard wording and never adds an error"
  }
 ]

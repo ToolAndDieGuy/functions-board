@@ -2888,6 +2888,15 @@ export const STR = {
     wft_light_here: 'Light path on board',
     wft_open_fn: 'Open in {fnName}',
     wft_no_trace_note: 'Trace no longer kept by Home Assistant (only the last few runs keep full trace detail); cause shown from the logbook.',
+    // v0.24.0: Contested outputs & orphan helpers
+    prob_e_contest: 'Conflicting actions on {what} ({cmds})',
+    prob_open_in_fn: 'Open in {fnName}',
+    porph_head: 'Unused helpers',
+    porph_note: 'Not referenced by any automation, script, scene, helper or flow we read — check dashboards and integrations before removing.',
+    porph_no_fn: 'Not in any function',
+    porph_used_btn: 'Where used',
+    porph_chip: { one: '{n} unused helper', other: '{n} unused helpers' },
+    porph_chip_t: 'Helpers nothing in automations or scripts uses (may still be on a dashboard)',
     // v0.16.0: Share a function as YAML package
   },
 };

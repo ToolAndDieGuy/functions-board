@@ -1019,4 +1019,7 @@ button:focus-visible,.chip:focus-visible,.mi:focus-visible{outline:2px solid var
 .wftctop{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--fb-s2)}
 .wftsum{font-size:var(--fb-t-md);color:var(--primary-text-color);line-height:1.4;overflow-wrap:anywhere}
 .wftcacts{display:flex;flex-wrap:wrap;gap:var(--fb-s2);margin-top:var(--fb-s1)}
-.wftcacts .fbb{min-height:var(--fb-h-dense);padding:0 var(--fb-s2)}`;
+.wftcacts .fbb{min-height:var(--fb-h-dense);padding:0 var(--fb-s2)}
+/* 0.24.0: Unused helpers worth a look */
+.porph{margin-top:var(--fb-s3);padding-top:var(--fb-s3);border-top:1px solid var(--divider-color)}
+.porph .pqrow .fbrl ha-icon{color:var(--secondary-text-color)}`;

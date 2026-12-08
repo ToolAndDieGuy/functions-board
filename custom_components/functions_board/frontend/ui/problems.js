@@ -1,4 +1,4 @@
-import { EXACT_RE, P, QUIET_DAYS, T, TGT_RE, analyze, bothWays, btn, cleanCheck, condText, dialog, dialogFoot, errText, esc, field, findProblems, findQuietAutomations, fmtDurLong, markProblems, probKey, row, runCheck, sbxDoStep, sbxZwLabel, section, seg, shorten, splitDismissed, uid, unhtml } from '../lib/index.js';
+import { EXACT_RE, HELPER_DOMAINS, HELPER_PLATFORMS, P, QUIET_DAYS, T, TGT_RE, analyze, bothWays, btn, cleanCheck, condText, dialog, dialogFoot, errText, esc, field, findContestedOutputs, findOrphanHelpers, findProblems, findQuietAutomations, fmtDurLong, markProblems, probKey, row, runCheck, sbxDoStep, sbxZwLabel, section, seg, shorten, splitDismissed, toList, uid, unhtml } from '../lib/index.js';
 
 export const problemsPart = {
     /* ======================================================================================================
@@ -353,9 +353,10 @@ export const problemsPart = {
       if (!m || m.label !== label || this._ver) return;
       const all = (m.problems || []).concat(m.dismissed || [], m.ignored || []).filter((p) => !/^c_/.test(p.kind)).concat(this._checkProblems(label))
         .sort((x, y) => (x.sev === y.sev ? 0 : x.sev === 'error' ? -1 : 1));
-      // checks' results are only known once they've run; quiet-automation dismissals (q|) stay until undone
-      const sp = this._splitProbs(label, all, (k) => !k.startsWith('q|') && this._checkCovered(label, k));
+      // checks' results are only known once they've run; quiet-automation and orphan-helper dismissals stay until undone
+      const sp = this._splitProbs(label, all, (k) => !k.startsWith('q|') && !k.startsWith('o|') && (this._probHome || !k.startsWith('e_contest|')) && this._checkCovered(label, k));
       m.problems = sp.shown; m.dismissed = sp.hidden; m.ignored = sp.ignored || [];
+      markProblems(m.nodes, m.edges, m.problems);
       this._noteProblems(label, m.problems);
       this._renderHeader();
       if (this._drawer && this._drawer.mode === 'problems') this._openProblems(!!this._drawer.dismissed);
@@ -415,10 +416,11 @@ export const problemsPart = {
       this._render();
       this._drawEdges();
       const qh = this._quietOf(label).hidden;
-      if (this._drawer && this._drawer.mode === 'problems') this._openProblems(this._drawer.dismissed && (m.dismissed.length + qh.length) > 0);
+      const oh = this._orphOf(label).hidden;
+      if (this._drawer && this._drawer.mode === 'problems') this._openProblems(this._drawer.dismissed && (m.dismissed.length + qh.length + oh.length) > 0);
       if (this._sbxOn()) this._renderSbx();
       const undo = [{ text: T('undo'), fn: () => this._probDismiss(k, was ? (was.ever ? 'ever' : 'off') : 'back') }];
-      if (how === 'off' && (p || String(k || '').startsWith('q|'))) this._toast(T('prob_dismissed_toast'), undo);
+      if (how === 'off' && (p || String(k || '').startsWith('q|') || String(k || '').startsWith('o|'))) this._toast(T('prob_dismissed_toast'), undo);
       if (how === 'ever') this._toast(T('prob_ignored_toast'), undo);
     },
     // what the problems of a function's boxes depend on in Home Assistant's states (0.10.0): which are missing,
@@ -433,11 +435,109 @@ export const problemsPart = {
       this._probs.set(label, { e, w });
       if (!was || was.e !== e || was.w !== w) this._renderList();
     },
+    _probHomeReady() { return !!this._probHome; },
+    _probHomeSig() {
+      const fns = (this._data && this._data.functions) || [];
+      const offs = this._logicIds().filter((k) => this._hass.states[k] && this._hass.states[k].state === 'off').sort().join(',');
+      const hsig = (this._ents || [])
+        .filter((e) => HELPER_DOMAINS.has(e.entity_id.split('.')[0]) || HELPER_PLATFORMS.has(e.platform))
+        .map((e) => e.entity_id + ':' + (e.disabled_by ? 'd' : '') + ':' + (e.labels || []).join(','))
+        .sort().join(';');
+      return [this._cfgGen || 0, (this._ents || []).length, fns.join(','), offs, hsig, !!(this._nrState && this._nrState())].join('|');
+    },
+    async _probHomeScan(force) {
+      if (!this._data || !this._hass || !this._ents) return null;
+      const sig = this._probHomeSig();
+      if (!force && this._probHome && this._probHome.sig === sig) return this._probHome;
+      const all = this._logicIds();
+      const cfgs = await Promise.all(all.map((e) => this._fetchConfig(e)));
+      const known = (x) => this._known(x);
+      const ans = all.map((e, i) => (cfgs[i] ? analyze(cfgs[i], e.startsWith('script.'), known) : null));
+      await this._reachPrep(ans.flatMap((a) => (a ? a.refs : [])));
+      if (sig !== this._probHomeSig() && !this._ents) return this._probHome;
+
+      const items = all.map((e, i) => {
+        const st = this._hass.states[e];
+        return { key: e, cfg: cfgs[i] || null, refs: ans[i] ? ans[i].refs : [], off: !!(st && st.state === 'off') };
+      });
+      const contested = findContestedOutputs(items, { reached: (r) => this._reached(r) });
+
+      const usedIds = new Set();
+      ans.forEach((a, i) => {
+        if (!a) return;
+        const owner = all[i];
+        a.refs.forEach((r) => {
+          if (r.ref === owner) return;
+          if (EXACT_RE.test(r.ref)) usedIds.add(r.ref);
+          this._reached(r).forEach((x) => { if (EXACT_RE.test(x)) usedIds.add(x); });
+        });
+      });
+      Object.values(this._hass.states || {}).forEach((st) => {
+        if (!st || !st.attributes) return;
+        toList(st.attributes.entity_id).forEach((x) => { if (typeof x === 'string' && x !== st.entity_id && EXACT_RE.test(x)) usedIds.add(x); });
+      });
+      if (this._storeMode === 'shared') {
+        const ask = this._ents.filter((e) => HELPER_PLATFORMS.has(e.platform)).map((e) => e.entity_id).slice(0, 500);
+        const r = ask.length ? await this._ws({ type: 'functions_board/sources', entity_ids: ask }, { optional: 'helper sources may not be available in tests or older installs', fallback: null }) : null;
+        Object.values((r && r.sources) || {}).forEach((src) => ((src && src.entities) || []).forEach((x) => { if (EXACT_RE.test(x)) usedIds.add(x); }));
+      }
+      const nr = this._nrState && this._nrState();
+      ((nr && nr.groups) || []).forEach((g) => [].concat(g.trig || [], g.read || [], g.change || [], g.calls || []).forEach((x) => { if (EXACT_RE.test(x)) usedIds.add(x); }));
+
+      const helpers = this._ents
+        .filter((e) => !e.disabled_by && (HELPER_DOMAINS.has(e.entity_id.split('.')[0]) || HELPER_PLATFORMS.has(e.platform)))
+        .map((e) => ({ id: e.entity_id, name: this._nameOf(e.entity_id), labels: e.labels || [] }));
+      const orphans = findOrphanHelpers(helpers, usedIds);
+      this._probHome = { sig, contested, orphans: orphans.shown };
+      this._applyContestedToModel();
+      return this._probHome;
+    },
+    _contestFor(label, members) {
+      if (!this._probHome || !this._probHome.contested || !this._probHome.contested.length) return [];
+      const mem = new Set(members || []);
+      const fset = new Set((this._data && this._data.functions) || []);
+      return this._probHome.contested
+        .filter((c) => mem.has(c.ref) || c.by.some((k) => mem.has(k)))
+        .map((c) => {
+          const fns = [];
+          c.by.forEach((k) => {
+            const reg = this._entMap.get(k);
+            const ls = ((reg && reg.labels) || []).filter((l) => fset.has(l));
+            if (ls.length) ls.forEach((l) => { if (!fns.includes(l)) fns.push(l); });
+          });
+          return Object.assign({}, c, { fns });
+        });
+    },
+    _applyContestedToModel() {
+      const m = this._model, label = this._data && this._data.ui && this._data.ui.current;
+      if (!m || !label || m.label !== label || this._ver || !this._probHome) return;
+      const members = [...m.nodes.values()].filter((n) => n.kind === 'member').map((n) => n.key);
+      const next = this._contestFor(label, members);
+      const prevAll = (m.problems || []).concat(m.dismissed || [], m.ignored || []).filter((p) => p.kind !== 'e_contest');
+      const merged = prevAll.concat(next).sort((x, y) => (x.sev === y.sev ? 0 : x.sev === 'error' ? -1 : 1));
+      const sp = this._splitProbs(label, merged, (k) => !k.startsWith('q|') && !k.startsWith('o|') && this._checkCovered(label, k));
+      m.problems = sp.shown; m.dismissed = sp.hidden; m.ignored = sp.ignored || [];
+      markProblems(m.nodes, m.edges, m.problems);
+      this._noteProblems(label, m.problems);
+      this._renderHeader();
+      this._render();
+      this._drawEdges();
+    },
+    _orphOf(label) {
+      const list = (this._probHome && this._probHome.orphans) || [];
+      if (!list.length || this._ver) return { shown: [], hidden: [], ignored: [] };
+      const fset = new Set((this._data && this._data.functions) || []);
+      // Include orphan helpers in this function plus unlabelled orphan helpers across the home
+      const mine = list.filter((h) => h.labels.includes(label) || !h.labels.some((l) => fset.has(l)));
+      const L = this._layout(label);
+      return findOrphanHelpers(mine, new Set(), { dismissed: (L && L.dismissed) || [] });
+    },
     // every function on the board, in the background: the counts on the list (configs come from the cache)
     async _scanProblems() {
       if (!this._data || !this._hass || this._probScanning || !this._ents) return;
       this._probScanning = true;
       try {
+        await this._probHomeScan();
         const known = (x) => this._known(x);
         for (const label of this._data.functions.slice()) {
           if (this._model && this._model.label === label && !this._ver) { this._noteProblems(label, this._model.problems || []); continue; }
@@ -448,9 +548,9 @@ export const problemsPart = {
           // the open function's own result is newer than anything read before it was built
           if (this._model && this._model.label === label && !this._ver) { this._noteProblems(label, this._model.problems || []); continue; }
           const items = logic.map((e, i) => ({ key: e, refs: cfgs[i] ? analyze(cfgs[i], e.startsWith('script.'), known).refs : [], both: bothWays(cfgs[i]) }));
-          const base = findProblems(items, members.concat(devs), this._probCtx(label));
+          const base = findProblems(items, members.concat(devs), this._probCtx(label)).concat(this._contestFor(label, members));
           if (this._checksOf(label).length) await this._runChecks(label, null, false, logic.map((e, i) => ({ id: e, cfg: cfgs[i] })).filter((x) => x.cfg));
-          this._noteProblems(label, this._splitProbs(label, base.concat(this._checkProblems(label)), (k) => !k.startsWith('q|') && this._checkCovered(label, k)).shown);
+          this._noteProblems(label, this._splitProbs(label, base.concat(this._checkProblems(label)), (k) => !k.startsWith('q|') && !k.startsWith('o|') && this._checkCovered(label, k)).shown);
           // (a turn for the page between functions; a board taken off the page stops counting)
           if (!(await this._clock.sleep(0))) return;
         }
@@ -501,9 +601,11 @@ export const problemsPart = {
       const m = this._model && this._model.label === label ? this._model : null, ps = (m && m.problems) || [], ds = (m && m.dismissed) || [];
       const e = ps.filter((p) => p.sev === 'error').length;
       const q = m && !this._ver ? this._quietOf(label) : { shown: [], hidden: [] };
-      const qn = q.shown.length, dn = ds.length + q.hidden.length;
+      const oh = m && !this._ver ? this._orphOf(label) : { shown: [], hidden: [] };
+      const qn = q.shown.length, on = oh.shown.filter((h) => (h.labels || []).includes(label)).length, dn = ds.length + q.hidden.length + oh.hidden.length;
       return (ps.length ? `<button class="pchip p-${e ? 'error' : 'warn'}" data-act="problems" title="${T('prob_chip_t')}"><ha-icon icon="${e ? 'mdi:alert-circle' : 'mdi:alert'}"></ha-icon>${P('prob_n', ps.length)}</button>` : '')
         + (qn ? `<button class="pqchip" data-act="problems" title="${T('pq_chip_t')}"><ha-icon icon="mdi:sleep"></ha-icon>${P('pq_chip', qn)}</button>` : '')
+        + (on ? `<button class="pqchip" data-act="problems" title="${T('porph_chip_t')}"><ha-icon icon="mdi:help-circle-outline"></ha-icon>${P('porph_chip', on)}</button>` : '')
         + (dn ? `<button class="pdchip" data-act="pdis-list" title="${T('prob_dismissed_t')}"><ha-icon icon="mdi:eye-off-outline"></ha-icon>${P('prob_dismissed_n', dn)}</button>` : '');
     },
     _probWhat(ref) {
@@ -525,6 +627,7 @@ export const problemsPart = {
         case 's_missing': return T('prob_s_missing', { what });
         case 'm_broken': return T('prob_m_broken', { what });
         case 'm_off': return T('prob_m_off', { what });
+        case 'e_contest': return T('prob_e_contest', { what, cmds: esc((p.cmds || []).join(' / ')) });
         case 'c_failed': return T('prob_c_failed', { name: esc(p.name), what: esc(p.detail) });
         case 'c_unsure': return T('prob_c_unsure', { name: esc(p.name), what: esc(p.detail) });
         default: return what;
@@ -540,14 +643,24 @@ export const problemsPart = {
       if (items.length) this._menu(el, items.map((x) => ({ act: x.act, icon: x.icon, text: unhtml(x.text), data: x.data })));
     },
     // the problems drawer; dismissed: the ones dismissed instead
-    _openProblems(dismissed) {
+    async _openProblems(dismissed) {
       const label = this._data.ui.current;
       if (!label || !this._model) return;
+      if (!this._ver && (!this._probHome || this._probHome.sig !== this._probHomeSig())) {
+        await this._probHomeScan();
+        if (!this._model || this._model.label !== label) return;
+      }
       this._leaveDrawerMode();
       this._capture = null;
       this._drawer = { mode: 'problems', dismissed: !!dismissed };
       const d = this._$.drawer, ps = (dismissed ? this._model.dismissed : this._model.problems) || [], ds = this._model.dismissed || [];
       d.hidden = false;
+      const fset = new Set((this._data && this._data.functions) || []);
+      const fnForItem = (k) => {
+        const reg = this._entMap.get(k);
+        const ls = ((reg && reg.labels) || []).filter((l) => fset.has(l));
+        return ls.includes(label) ? label : (ls[0] || null);
+      };
       const nm = (k) => esc(this._model.nodes.has(k) ? this._model.nodes.get(k).name : this._nameOf(k));
       const canReplace = (p) => ['e_missing', 'e_notloaded', 'e_disabled', 'e_unavail', 'm_broken', 'd_missing', 'd_disabled'].includes(p.kind);
       // each problem a row (lib/kit.js): what's wrong and where; two actions in sight (its fix, or Show, and Dismiss or
@@ -560,7 +673,14 @@ export const problemsPart = {
         const showKey = this._model.nodes.has(p.ref) ? p.ref : (p.kind === 's_missing' && this._model.nodes.has('svc:' + p.ref) ? 'svc:' + p.ref : null);
         const k = probKey(p), what = unhtml(this._probText(p)), all = [];
         if (!this._ver && canReplace(p)) all.push(mk({ act: 'prob-replace' }, 'mdi:swap-horizontal-bold', T('rep_btn'), { ref: p.ref }, { title: T('rep_prob_t') }));
-        p.by.filter((b) => /^(automation|script)\./.test(b)).forEach((b) => all.push(mk({ act: 'prob-open' }, 'mdi:pencil-outline', T('prob_edit', { name: unhtml(nm(b)) }), { key: b })));
+        p.by.filter((b) => /^(automation|script)\./.test(b)).forEach((b) => {
+          const bfn = fnForItem(b);
+          if (this._model.nodes.has(b) || !bfn || bfn === label) {
+            all.push(mk({ act: 'prob-open' }, 'mdi:pencil-outline', T('prob_edit', { name: unhtml(nm(b)) }), { key: b }));
+          } else {
+            all.push(mk({ act: 'prob-fn' }, 'mdi:arrow-right-circle-outline', T('prob_open_in_fn', { fnName: this._fnName(bfn) }), { lid: bfn, key: b }));
+          }
+        });
         if (/^c_/.test(p.kind)) all.push(mk({ act: 'chk-replay' }, 'mdi:flask-outline', T('chk_replay'), { id: p.ref.slice(6) }));
         if (!p.by.length && /^(automation|script)\./.test(p.ref)) all.push(mk({ act: 'prob-open' }, 'mdi:pencil-outline', T('prob_edit', { name: unhtml(nm(p.ref)) }), { key: p.ref }));
         const show = showKey ? mk({ act: 'prob-go' }, 'mdi:crosshairs-gps', T('prob_show'), { key: showKey }) : null;
@@ -570,17 +690,26 @@ export const problemsPart = {
           : mk({ act: 'pdis' }, 'mdi:eye-off-outline', T('prob_dismiss'), { k }, { title: T('prob_dismiss_t'), label: T('prob_dismiss_a', { what }) });
         if (!this._ver) all.push(mk({ act: 'pdis-ever' }, 'mdi:cancel', T('prob_ignore'), { k }, { title: T('prob_ignore_t') }));
         this._probMore.set(k, all);
+        const subItems = p.by.map((b) => {
+          const bfn = fnForItem(b);
+          const fnTag = p.kind === 'e_contest' && bfn ? ` (${esc(this._fnName(bfn))})` : '';
+          if (this._model.nodes.has(b) || !bfn || bfn === label) {
+            return `<button class="lnk" data-act="prob-go" data-key="${esc(b)}">${nm(b)}</button>${fnTag}`;
+          }
+          return `<button class="lnk" data-act="prob-fn" data-lid="${esc(bfn)}" data-key="${esc(b)}">${nm(b)}</button>${fnTag}`;
+        }).join(', ');
         return row({
           key: 'p-' + k, cls: `prow p-${p.sev}`, lead: `<ha-icon icon="${p.sev === 'error' ? 'mdi:alert-circle' : 'mdi:alert'}"></ha-icon>`,
           title: `<span class="ptxt">${this._probText(p)}</span>`,
-          sub: p.by.length ? `<span class="pby">${T('prob_in')} ${p.by.map((b) => `<button class="lnk" data-act="prob-go" data-key="${esc(b)}">${nm(b)}</button>`).join(', ')}</span>` : '',
+          sub: p.by.length ? `<span class="pby">${T('prob_in')} ${subItems}</span>` : '',
           actions: [first, dis].filter(Boolean).map(b2), more: moreBtn(k, what, all),
         });
       };
       const nev = this._ver ? 0 : (this._layout(label).dismissed || []).filter((x) => x.ever).length;
       const qDays = this._quietDays();
       const qState = !this._ver ? this._quietOf(label) : { shown: [], hidden: [], ignored: [] };
-      const disCount = ds.length + qState.hidden.length;
+      const oState = !this._ver ? this._orphOf(label) : { shown: [], hidden: [], ignored: [] };
+      const disCount = ds.length + qState.hidden.length + oState.hidden.length;
       const other = (dismissed ? `<button class="lnk" data-act="problems">${T('prob_back')}</button>`
         : disCount ? `<button class="lnk" data-act="pdis-list">${P('prob_dismissed_n', disCount)}</button>` : '')
         + (nev ? `<span class="pever">${P('prob_ignored_n', nev)} · <button class="lnk" data-act="pdis-unever" title="${T('prob_unignore_t')}">${T('prob_unignore')}</button></span>` : '');
@@ -595,15 +724,31 @@ export const problemsPart = {
         this._probMore.set(qk, all);
         return row({ key: 'q-' + q.id, cls: 'pqrow', lead: '<ha-icon icon="mdi:sleep"></ha-icon>', title: `<span class="ptxt"><b>${nm(q.id)}</b></span>`, sub: esc(when), actions: [first, dis].map(b2), more: moreBtn(qk, what, all) });
       };
+      const oRow = (o, isDis) => {
+        const ok = 'o|' + o.id, what = o.name || this._nameOf(o.id);
+        const fnLbl = (o.labels || []).find((l) => fset.has(l));
+        const subTxt = (fnLbl ? this._fnName(fnLbl) : T('porph_no_fn')) + ' · ' + o.id;
+        const first = mk({ act: 'porph-used' }, 'mdi:transit-connection-variant', T('porph_used_btn'), { key: o.id });
+        const dis = isDis ? mk({ act: 'pdis-back' }, 'mdi:eye-outline', T('prob_undismiss'), { k: ok }, { label: T('prob_undismiss_a', { what }) })
+          : mk({ act: 'pdis' }, 'mdi:eye-off-outline', T('prob_dismiss'), { k: ok }, { title: T('prob_dismiss_t'), label: T('prob_dismiss_a', { what }) });
+        const all = (this._model.nodes.has(o.id) ? [mk({ act: 'prob-go' }, 'mdi:crosshairs-gps', T('prob_show'), { key: o.id })] : []).concat([mk({ act: 'pdis-ever' }, 'mdi:cancel', T('prob_ignore'), { k: ok }, { title: T('prob_ignore_t') })]);
+        this._probMore.set(ok, all);
+        return row({ key: 'o-' + o.id, cls: 'pqrow', lead: '<ha-icon icon="mdi:help-circle-outline"></ha-icon>', title: `<span class="ptxt"><b>${esc(what)}</b></span>`, sub: esc(subTxt), actions: [first, dis].map(b2), more: moreBtn(ok, what, all) });
+      };
       const hasAutos = [...this._model.nodes.values()].some((n) => n.kind === 'member' && n.domain === 'automation');
       const quietSec = !dismissed && !this._ver && hasAutos
         ? `<div class="pquiet"><div class="pqhead"><b><ha-icon icon="mdi:sleep"></ha-icon>${T('pq_head')}</b>${seg({ act: 'pquiet-days', value: String(qDays), label: T('pq_head'), options: qOpts.map(([dVal, lbl]) => [String(dVal), esc(lbl)]), cls: 'pqtabs' })}</div><div class="vnote">${T('pq_note')}</div>${qList.length ? qList.map((q) => qRow(q, false)).join('') : `<div class="muted pad">${T('pq_none')}</div>`}</div>`
         : dismissed && !this._ver && qState.hidden.length
           ? `<div class="pquiet"><div class="pqhead"><b><ha-icon icon="mdi:sleep"></ha-icon>${T('pq_head')}</b></div>${qState.hidden.map((q) => qRow(q, true)).join('')}</div>`
           : '';
-      const emptyMsg = dismissed ? (qState.hidden.length ? '' : `<div class="muted pad">${T('prob_none_dismissed')}</div>`) : `<div class="muted pad">${T('prob_none')}</div>`;
+      const orphSec = !dismissed && !this._ver && oState.shown.length
+        ? `<div class="porph"><div class="pqhead"><b><ha-icon icon="mdi:help-circle-outline"></ha-icon>${T('porph_head')}</b></div><div class="vnote">${T('porph_note')}</div>${oState.shown.map((o) => oRow(o, false)).join('')}</div>`
+        : dismissed && !this._ver && oState.hidden.length
+          ? `<div class="porph"><div class="pqhead"><b><ha-icon icon="mdi:help-circle-outline"></ha-icon>${T('porph_head')}</b></div>${oState.hidden.map((o) => oRow(o, true)).join('')}</div>`
+          : '';
+      const emptyMsg = dismissed ? (qState.hidden.length + oState.hidden.length ? '' : `<div class="muted pad">${T('prob_none_dismissed')}</div>`) : `<div class="muted pad">${T('prob_none')}</div>`;
       this._put(d, `<div class="dhead"><span class="dtitle">${dismissed ? T('prob_dismissed_title', { fnName: esc(this._fnName(label)) }) : T('prob_title', { fnName: esc(this._fnName(label)) })}</span>${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>`
-        + `<div class="probs"><div class="vnote">${dismissed ? T('prob_dismissed_note') : T('prob_note')}</div>${ps.length ? ps.map(probRow).join('') : emptyMsg}${other ? `<div class="pother">${other}</div>` : ''}${quietSec}</div>`);
+        + `<div class="probs"><div class="vnote">${dismissed ? T('prob_dismissed_note') : T('prob_note')}</div>${ps.length ? ps.map(probRow).join('') : emptyMsg}${other ? `<div class="pother">${other}</div>` : ''}${quietSec}${orphSec}</div>`);
       this._fitLitbar && this._fitLitbar();
     },
 

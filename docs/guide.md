@@ -100,7 +100,7 @@ Rename or remove an entity, and Home Assistant leaves every automation that used
 While no board is open, Home Assistant's **Repairs** carry the worst of it: a function whose automations or scripts use an entity, device, area, floor or label that's gone gets a Repair listing what and where. It's made from what Home Assistant itself says each automation and script uses, leaves out automations that are turned off (they may be off on purpose) and what you've dismissed on the board, and goes away by itself once nothing is missing.
 
 - **Red** stops something working: an entity that doesn't exist (renamed or removed?), one no integration provides any more, a device, area, floor or label that's gone, an action whose integration isn't set up, an automation that couldn't be set up.
-- **Amber** may be on purpose: something unavailable or disabled, an automation that's turned off (not while the function is paused), a state trigger that starts both ways (From lists two or more states and there's no To, so `from: [off, on]` starts on the stove turning on and again on it turning off).
+- **Amber** may be on purpose: something unavailable or disabled, an automation that's turned off (not while the function is paused), a state trigger that starts both ways (From lists two or more states and there's no To, so `from: [off, on]` starts on the stove turning on and again on it turning off), or a **contested output** where two active automations or scripts across the home can overlap and send opposite commands or conflicting setpoints to the same entity (each warning links straight to automations in other functions).
 
 Each function in the list shows how many it has, the header's **problems** chip opens the list (what each one is in, **Show** it on the board, **Edit** the automation), and the boxes and arrows involved are marked. It only reads, and it keeps up as states and configs change.
 
@@ -109,6 +109,10 @@ A problem you know about (a device that's unplugged for the winter) can be **dis
 ## Quiet automations
 
 An automation that hasn't run in a long time is often one nobody needs any more, or one that stopped working without anyone noticing. The header's **quiet** chip counts the function's automations that are turned on but haven't run in 30 days (or 90, 365, or never: pick in the problems list), and the problems list shows them in a section of their own, apart from the red and amber problems. Each has **Show**, **Turn off** (Undo turns it back on), **Dismiss** and **Ignore for good**, as problems do. When an automation last ran is what Home Assistant keeps (`last_triggered`), so one that hasn't run since it was made says **never**.
+
+## Unused helpers
+
+Below quiet automations, **Problems** also shows enabled helpers (`input_*`, counters, timers, schedules, and template/derived helpers) that nothing in your automations, scripts, scenes, groups, helper sources, or Node-RED flows refers to. They are shown as worth a look—never counted as an error badge—because helpers and template sensors are often shown only on dashboards or used by integrations. Each row has **Where used** and **Dismiss** so you can check before deciding what to keep.
 
 ## Where it's used
 
