@@ -79,12 +79,13 @@ function flowRefused(r) {
 }
 
 export class Writer {
-  // link: the board's Link; opt: { can(level), changed(keys), before(what), clock, now }
+  // link: the board's Link; opt: { can(level), changed(keys), before(what), onWrite(phase, what), clock, now }
   constructor(link, opt = {}) {
     this.link = link;
     this.can = opt.can || (() => true);
     this.changed = opt.changed || (() => {});
     this.before = opt.before || null;
+    this.onWrite = opt.onWrite || null;
     this.clock = opt.clock || null;
     this.log = [];
   }
@@ -102,7 +103,9 @@ export class Writer {
     }
     if (this.before) await this.before(what);
     let r;
-    try { r = await run(); } catch (e) { this._note(what, false, e); throw e; }
+    if (this.onWrite) this.onWrite('start', what);
+    try { r = await run(); } catch (e) { if (this.onWrite) this.onWrite('fail', what); this._note(what, false, e); throw e; }
+    if (this.onWrite) this.onWrite('ok', what);
     this._note(what, true);
     this.changed(what.touches || []);
     return r;
@@ -122,10 +125,10 @@ export class Writer {
 
   // ---- automations, scripts and scenes made in the UI (their stored configs)
   saveConfig(dom, id, cfg, o) {
-    return this._do({ kind: dom + '.save', level: 'full', touches: ['cfg:'] }, () => this.link.api('POST', `config/${dom}/config/${encodeURIComponent(id)}`, cfg, o));
+    return this._do({ kind: dom + '.save', level: 'full', touches: ['cfg:'], dom, id, cfg }, () => this.link.api('POST', `config/${dom}/config/${encodeURIComponent(id)}`, cfg, o));
   }
   deleteConfig(dom, id, o) {
-    return this._do({ kind: dom + '.delete', level: 'full', touches: ['cfg:', 'reg'] }, () => this.link.api('DELETE', `config/${dom}/config/${encodeURIComponent(id)}`, undefined, o));
+    return this._do({ kind: dom + '.delete', level: 'full', touches: ['cfg:', 'reg'], dom, id }, () => this.link.api('DELETE', `config/${dom}/config/${encodeURIComponent(id)}`, undefined, o));
   }
   // ---- helpers made in the UI (input_*, counter, timer, schedule): op 'create' | 'update' | 'delete'
   helper(dom, op, data, o) {

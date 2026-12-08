@@ -1,4 +1,4 @@
-import { BADGES, BoardSync, CAPTURE_KEY, Clock, DEFS, EXACT_RE, FULL_ONLY_TEST, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HOP, HomeSnapshots, ICONS, LANG, Link, NH, NOTIFY_EVENTS, NW, P, PROTO, ROLE_RANK, Recorder, SAME_ORIGIN, SBX_PRESS, STORE, STYLE, Store, T, TARGET_KEYS, TGT_RE, TPL_RE, TYPE, VER_HELPERS, VER_OK_ACTS, WARM_MS, Writer, XH, XW, actionMap, ago, analyze, anchor, arrowGeo, bothWays, btn, clash, cleanCheck, cleanLayout, clock, cssColor, dialog, dialogFoot, edgeGeom, errText, esc, fill, findFunctions, findProblems, focusSet, inside, isWrite, layered, lessMotion, loopEdges, markProblems, morph, orthoAll, orthoSides, portYs, regSig, restoreApply, restorePlan, roundPath, setCurved, setDomains, setLang, shorten, sides, toList, toLoose, uid } from './lib/index.js';
+import { BADGES, BoardSync, CAPTURE_KEY, Clock, DEFS, EXACT_RE, FULL_ONLY_TEST, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HOP, HomeSnapshots, ICONS, LANG, Link, NH, NOTIFY_EVENTS, NW, P, PROTO, ROLE_RANK, Recorder, SAME_ORIGIN, SBX_PRESS, STORE, STYLE, Store, T, TARGET_KEYS, TGT_RE, TPL_RE, TYPE, VER_HELPERS, VER_OK_ACTS, WARM_MS, Writer, XH, XW, actionMap, ago, analyze, anchor, arrowGeo, bothWays, btn, canon, clash, cleanCheck, cleanLayout, clock, cssColor, dialog, dialogFoot, edgeGeom, errText, esc, fill, findFunctions, findProblems, focusSet, inside, isWrite, layered, lessMotion, loopEdges, markProblems, morph, orthoAll, orthoSides, portYs, regSig, restoreApply, restorePlan, roundPath, setCurved, setDomains, setLang, shorten, sides, toList, toLoose, uid } from './lib/index.js';
 
 let REG = null, DESC = null;
 
@@ -44,7 +44,8 @@ export class FunctionsBoard extends HTMLElement {
       // the board's own data, kept and shared (0.22.0): every write of it through BoardSync
       this._sync = new BoardSync(this._ha, { key: STORE, client: () => this._client(), wrote: () => this._snaps && this._snaps.heard() });
       this._snaps = new HomeSnapshots(this._ha, { ok: () => this._snapOK, entities: () => this._ents, loaded: (id) => !!(this._hass && this._hass.states[id]) });
-      this._w = new Writer(this._ha, { clock: this._clock, can: (level) => level === 'organise' || this._full(), changed: (keys) => keys.forEach((k) => this._store && this._store.changed(k)), before: (what) => this._beforeWrite(what) });
+      this._edWatch = new Map(); this._boardSaves = new Map();
+      this._w = new Writer(this._ha, { clock: this._clock, can: (level) => level === 'organise' || this._full(), changed: (keys) => keys.forEach((k) => this._store && this._store.changed(k)), onWrite: (phase, what) => this._onBoardWrite(phase, what), before: (what) => this._beforeWrite(what) });
       this._haConn = {
         subscribeMessage: (cb, m, o) => this._ha.sub(m, cb, o),
         subscribeEvents: (cb, type, o) => this._ha.sub({ type: 'subscribe_events', event_type: type }, cb, o),
@@ -527,13 +528,13 @@ export class FunctionsBoard extends HTMLElement {
         // (0.22.2) what a snapshot holds and nothing else here listens for: the snapshot on opening is older than it
         c.subscribeEvents(() => this._snaps.heard(), 'area_registry_updated'),
         c.subscribeEvents(() => this._snaps.heard(), 'category_registry_updated'),
-        c.subscribeEvents(() => this._snaps.heard(), 'scene_reloaded'),
+        c.subscribeEvents(() => { this._configChanged(); this._editorReloaded('scene'); }, 'scene_reloaded'),
         c.subscribeEvents((ev) => this._onRun(ev), 'automation_triggered'),
         c.subscribeEvents((ev) => this._onRun(ev), 'script_started'),
         this._storeMode === 'shared' ? this._subscribeShared(c) : null,
         // saving an automation reloads it; saving a script calls script.reload (filtered by Home Assistant)
-        c.subscribeEvents(() => this._configChanged(), 'automation_reloaded'),
-        c.subscribeMessage(() => this._configChanged(), { type: 'subscribe_trigger', trigger: { trigger: 'event', event_type: 'call_service', event_data: { domain: 'script', service: 'reload' } } }, { fallback: null }),
+        c.subscribeEvents(() => { this._configChanged(); this._editorReloaded('automation'); }, 'automation_reloaded'),
+        c.subscribeMessage(() => { this._configChanged(); this._editorReloaded('script'); }, { type: 'subscribe_trigger', trigger: { trigger: 'event', event_type: 'call_service', event_data: { domain: 'script', service: 'reload' } } }, { fallback: null }),
         // the connection lost and back (Home Assistant restarted, the network dropped): what was said meanwhile is gone
         c.onReady(() => this._catchUp()),
       ];
@@ -551,6 +552,7 @@ export class FunctionsBoard extends HTMLElement {
       this._clock.after('reg', 300, async () => {
         if (this._storeMode === 'shared') await this._onShared({ what: 'all' });
         await this._reload();
+        if (this._edWatch && this._edWatch.size) this._editorReloaded();
       });
     }
     // changes saved by other boards: v0.4 integrations send them to subscribers; older ones fire a bus event
@@ -2539,7 +2541,13 @@ export class FunctionsBoard extends HTMLElement {
         drawer: {
           'runs': (el, { need }) => { if (need()) this._openRuns(); },
           'close': () => { this._closeDrawer(); },
-          'newtab': () => { if (this._drawer && this._drawer.url) window.open(this._drawer.url, '_blank'); },
+          'newtab': () => {
+            if (this._drawer && this._drawer.url) {
+              const w = this._drawer.edKey && this._edWatch.get(this._drawer.edKey);
+              if (w) { w.external = true; w.closing = false; }
+              window.open(this._drawer.url, '_blank');
+            }
+          },
           'refresh': () => { this._openRuns(); },
           'back': () => { if (this._drawerBack === 'debug') this._openDebug(); else this._openRuns(); },
         },
@@ -2989,12 +2997,17 @@ export class FunctionsBoard extends HTMLElement {
     _openDrawer(url, title, opt = {}) {
       // only Home Assistant's own pages open in the drawer (or in a new tab from it), never another address
       if (!SAME_ORIGIN.test(String(url))) return;
-      if (this._inApp() && /^\/config\//.test(url)) { this._goTo(url, opt.capture); return; }
+      const inApp = this._inApp() && /^\/config\//.test(url);
+      const ed = this._watchEditor(url, title, inApp);
+      if (inApp) { this._goTo(url, opt.capture); return; }
       this._leaveDrawerMode();
       if (!opt.capture) this._capture = null;
       const was = this._drawer;
-      if (was && was.mode === 'frame') this._configChanged();
-      this._drawer = { mode: 'frame', url, title };
+      if (was && was.mode === 'frame') {
+        if (was.edKey && (!ed || was.edKey !== ed.key)) this._finishEditorWatch(was.edKey);
+        this._configChanged();
+      }
+      this._drawer = { mode: 'frame', url, title, edKey: ed ? ed.key : null };
       const d = this._$.drawer;
       d.hidden = false;
       this._put(d, `<div class="dhead">${opt.back ? `${btn({ kind: 'icon', act: 'back', icon: 'mdi:arrow-left', label: T('back_to_runs') })}` : ''}<span class="dtitle">${esc(title)}</span>${opt.capture && this._capture ? `<span class="dcap" title="${T('anything_you_create_here_gets', { fnName: esc(this._fnName(this._capture.label)) })}">${T('saves_into', { fnName: esc(this._fnName(this._capture.label)) })}</span>` : ''}${btn({ kind: 'icon', act: 'newtab', icon: 'mdi:open-in-new', label: T('open_in_a_new_tab') })}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div><iframe title="${esc(title)}" src="${esc(url)}"></iframe>`);
@@ -3008,9 +3021,132 @@ export class FunctionsBoard extends HTMLElement {
       this._drawerBack = null;
       this._endCapture();
       this._hover(null);
-      if (was && was.mode === 'frame') this._configChanged();  // whatever was saved in the editor shows at once
+      if (was && was.mode === 'frame') {
+        if (was.edKey) this._finishEditorWatch(was.edKey);
+        this._configChanged();  // whatever was saved in the editor shows at once
+      }
       this._nrBack();
       this._fitLitbar();
+    }
+    // Undo for edits made in Home Assistant's own editor (0.23.0): keep the stored config on open, kick off a
+    // background snapshot if the session has none yet (never blocking the drawer), coalesce saves in one editor
+    // session into one Recorder note step, and ignore the board's own Writer.saveConfig calls (Undo/Redo included).
+    _readStoredConfig(dom, id) {
+      return this._api('GET', `config/${dom}/config/${encodeURIComponent(id)}`, undefined, { optional: 'one set up in YAML has no stored config to read', fallback: null });
+    }
+    _onBoardWrite(phase, what) {
+      if (!what || !what.dom || what.id == null) return;
+      const key = what.dom + ':' + what.id;
+      if (what.kind === what.dom + '.delete') {
+        if (phase === 'ok') this._edWatch.delete(key);
+        return;
+      }
+      if (what.kind !== what.dom + '.save') return;
+      const bs = this._boardSaves.get(key) || { active: 0, last: null };
+      this._boardSaves.set(key, bs);
+      if (phase === 'start') {
+        bs.active++;
+        const cfg = canon(what.cfg);
+        const cfgId = what.dom === 'automation' && what.cfg && typeof what.cfg === 'object' ? canon(Object.assign({ id: String(what.id) }, what.cfg)) : null;
+        bs.last = { at: Date.now(), cfg, cfgId, undoRedo: !!this._undoBusy };
+      } else if (phase === 'ok') {
+        bs.active = Math.max(0, bs.active - 1);
+        if (bs.last) bs.last.at = Date.now();
+        const w = this._edWatch.get(key);
+        if (w && w.before) {
+          w.last = what.cfg;
+          if (!this._undoBusy) { w.before = what.cfg; w.step = null; w.rec = null; w.st = null; }
+        }
+      } else {
+        bs.active = Math.max(0, bs.active - 1);
+        if (!bs.active) bs.last = null;
+      }
+    }
+    _matchBoardSave(key, got) {
+      const bs = this._boardSaves.get(key);
+      if (!bs || !bs.last) return null;
+      const r = bs.last;
+      if (bs.active > 0) return r;
+      if (Date.now() - r.at > 10000) return null;
+      const c = canon(got);
+      if (c === r.cfg || (r.cfgId && c === r.cfgId)) return r;
+      return null;
+    }
+    _watchEditor(url, title, external = false) {
+      if (this._ver || !this._model) return null;
+      const m = /^\/config\/(automation|script|scene)\/edit\/([^/?#]+)/.exec(String(url || ''));
+      if (!m) return null;
+      const dom = m[1], id = decodeURIComponent(m[2]);
+      if (!id || id === 'new') return null;
+      const key = dom + ':' + id, label = (this._data && this._data.ui.current) || this._model.label;
+      const w = {
+        key, dom, id, label, name: title || id, external: !!external, closing: false,
+        before: null, last: null, step: null, rec: null, st: null, chain: Promise.resolve(),
+      };
+      this._edWatch.set(key, w);
+      w.ready = (async () => {
+        const cfg = await this._readStoredConfig(dom, id);
+        if (this._edWatch.get(key) !== w) return;
+        if (!cfg) { this._edWatch.delete(key); return; }
+        w.before = cfg; w.last = cfg;
+        if (this._snapOK) this._ha.soft(this._snaps.beforeWrite({ kind: dom + '.edit' }), 'a snapshot before editing in Home Assistant', null);
+      })();
+      return w;
+    }
+    _finishEditorWatch(key) {
+      const w = key && this._edWatch.get(key);
+      if (!w || w.external) return;
+      w.closing = true;
+      this._queueEditorCheck(w, true);
+    }
+    _queueEditorCheck(w, dropAfter = false) {
+      w.chain = w.chain.then(() => this._checkEditorWatch(w)).then(() => {
+        if (dropAfter && w.closing && !w.external && this._edWatch.get(w.key) === w) this._edWatch.delete(w.key);
+      });
+      return w.chain;
+    }
+    _editorReloaded(dom) {
+      this._edWatch.forEach((w) => { if (!dom || w.dom === dom) this._queueEditorCheck(w); });
+    }
+    async _checkEditorWatch(w) {
+      if (w.ready) await w.ready;
+      if (!w.before) return;
+      const got = await this._readStoredConfig(w.dom, w.id);
+      if (!got) return;
+      const hit = this._matchBoardSave(w.key, got);
+      if (hit) {
+        w.last = got;
+        if (!hit.undoRedo) { w.before = got; w.step = null; w.rec = null; w.st = null; }
+        return;
+      }
+      if (canon(got) === canon(w.last)) return;
+      if (!this._full() || this._ver) { w.last = got; return; }
+      if (w.step && this._undoStack.includes(w.step)) {
+        if (canon(got) === canon(w.st.before) && this._undoStack[this._undoStack.length - 1] === w.step) {
+          this._undoStack.pop();
+          w.step = null; w.rec = null; w.st = null; w.last = got;
+          this._renderUndo();
+          return;
+        }
+        w.st.after = got;
+        w.rec.steps[0].after = got;
+        w.last = got;
+        this._redoStack = [];
+        this._renderUndo();
+        return;
+      }
+      const st = { before: w.last, after: got };
+      const rec = this._rec();
+      rec.note({
+        now: async () => { await w.chain; return this._readStoredConfig(w.dom, w.id); },
+        before: st.before,
+        after: st.after,
+        undo: () => this._w.saveConfig(w.dom, w.id, st.before),
+        redo: () => this._w.saveConfig(w.dom, w.id, st.after),
+      });
+      this._history(rec.step({ label: w.label, text: T('edit', { name: w.name }) }));
+      w.step = this._undoStack[this._undoStack.length - 1];
+      w.rec = rec; w.st = st; w.last = got;
     }
     // Leaving the board for one of Home Assistant's pages (the phone app). The board stops while it's away, so
     // a create remembers what it's for, and when the board comes back, what was made meanwhile joins the

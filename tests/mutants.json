@@ -4474,5 +4474,76 @@
   "suite": "board-regress",
   "only": "0.23.0 Frames",
   "expect": "0.23.0 Frame rename cancels on Escape"
+ },
+ {
+  "name": "writer: onWrite hook not called on start (0.23.0)",
+  "file": "custom_components/functions_board/frontend/lib/writer.js",
+  "find": "    if (this.onWrite) this.onWrite('start', what);\n",
+  "replace": "",
+  "suite": "writer",
+  "expect": "0.23.0 onWrite"
+ },
+ {
+  "name": "editor undo: background snapshot not started on open (0.23.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "        if (this._snapOK) this._ha.soft(this._snaps.beforeWrite({ kind: dom + '.edit' }), 'a snapshot before editing in Home Assistant', null);",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.23.0 Editor undo",
+  "expect": "0.23.0 Editor opens immediately while background snapshot starts"
+ },
+ {
+  "name": "editor undo: several saves in one editor session not coalesced (0.23.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      if (w.step && this._undoStack.includes(w.step)) {",
+  "replace": "      if (false && w.step && this._undoStack.includes(w.step)) {",
+  "suite": "board-regress",
+  "only": "0.23.0 Editor undo",
+  "expect": "0.23.0 Two saves in one editor session coalesce into one Undo step"
+ },
+ {
+  "name": "editor undo: board's own saveConfig recorded as editor edit (0.23.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      if (what.kind !== what.dom + '.save') return;\n      const bs = this._boardSaves.get(key)",
+  "replace": "      if (what.kind !== what.dom + '.save') return;\n      return;\n      const bs = this._boardSaves.get(key)",
+  "suite": "board-regress",
+  "only": "0.23.0 Editor undo",
+  "expect": "0.23.0 Board's own Writer\\.saveConfig while watching records no extra Undo step"
+ },
+ {
+  "name": "editor undo: Undo while drawer open re-records itself as editor edit (0.23.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      const hit = this._matchBoardSave(w.key, got);\n      if (hit) {",
+  "replace": "      const hit = null;\n      if (hit) {",
+  "suite": "board-regress",
+  "only": "0.23.0 Editor undo",
+  "expect": "0.23.0 Undo restores config from before opening and does not re-record itself"
+ },
+ {
+  "name": "editor undo: scene_reloaded does not check scene edits (0.23.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "        c.subscribeEvents(() => { this._configChanged(); this._editorReloaded('scene'); }, 'scene_reloaded'),",
+  "replace": "        c.subscribeEvents(() => { this._configChanged(); }, 'scene_reloaded'),",
+  "suite": "board-regress",
+  "only": "0.23.0 Editor undo",
+  "expect": "0.23.0 Scene editor edit via scene_reloaded is recorded and undone"
+ },
+ {
+  "name": "editor undo: script.reload does not check script edits (0.23.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "        c.subscribeMessage(() => { this._configChanged(); this._editorReloaded('script'); },",
+  "replace": "        c.subscribeMessage(() => { this._configChanged(); },",
+  "suite": "board-regress",
+  "only": "0.23.0 Editor undo",
+  "expect": "0.23.0 Script editor edit via script\\.reload is recorded and undone"
+ },
+ {
+  "name": "editor undo: closing drawer leaves non-tab editor watched (0.23.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      if (was && was.mode === 'frame') {\n        if (was.edKey) this._finishEditorWatch(was.edKey);",
+  "replace": "      if (was && was.mode === 'frame') {",
+  "suite": "board-regress",
+  "only": "0.23.0 Editor undo",
+  "expect": "0.23.0 Edit made elsewhere after closing drawer is not recorded and Undo warns"
  }
 ]
