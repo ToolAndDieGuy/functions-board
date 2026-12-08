@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+**Whole-function timeline & "Why did this change?"**
+- **Timeline across the whole function.** **Runs** now includes a **Timeline** tab built from Home Assistant's logbook (`logbook/get_events`) over the last 1, 6, or 24 hours, enriched with stored traces (`trace/get`) whenever still kept. Clicking any row lights the causal chain on the board.
+- **"Why did this change?"** Pick any entity from **Why did this change?** in the sidebar Tools, from the **Why changed?** tab in **Runs**, or from a selected box's action bar to see its recent state changes and walk each change back to what caused it (an automation, script, user action, or physical/external change)—showing logbook-backed answers even when Home Assistant's 5-run trace history has aged out, with a one-click jump to open and highlight that function.
+- **Jump from Tune.** **Tune** includes **Last time this ran** to jump straight to that item's latest trace or timeline entry.
+
 **Tune panel**
 - **Quick-edit automations and scripts in front of Home Assistant's editor.** Clicking **Edit** (or double-clicking / pressing `Enter`) on an automation or script now opens the **Tune** drawer first, with **Open in Home Assistant** one click away. Tune shows what the item does in plain language (hovering a step highlights its arrows on the board, templates link to **Explain**, broken entities link to **Replace…**), surfaces tunable values (`for:`, delays, timeouts, `above`/`below`, states, times, `mode` and `max`, name and description), provides on/off toggles for each step (`enabled: false`), and edits blueprint inputs using the blueprint's own selectors from `blueprint/list`.
 - **Try in sandbox before saving, lossless Save and Undo.** **Try in sandbox** runs your unsaved edits—including expanded blueprint inputs—in the sandbox without touching Home Assistant, with a **Back to Tune** button that keeps your edits intact. **Save** patches only edited paths in place (leaving unknown keys and steps untouched) through `Writer` and `Recorder`, so Undo takes it back in one step. Items defined in YAML open read-only with **Open in Home Assistant**.

@@ -58,6 +58,9 @@ class FakeHA {
     // the recorder's history (history/history_during_period), as a test sets it: id → compressed rows, or a function
     // (from ms, to ms, ids) → that; an entity without any is its state now, at the start (nothing changed)
     this.history = {};
+    this.logbook = [];
+    this.traces = [];
+    this.traceDetails = {};
     this.helperEntries = [];  // helpers set up as config entries (config_entries/get by domain), as a test sets them
     this.userData = {};
     this.admin = opts.admin !== false;
@@ -356,8 +359,26 @@ class FakeHA {
       case 'device_automation/trigger/list': return clone((this.devTrig[m.device_id] || {}).list || []);
       case 'device_automation/trigger/capabilities': { const d = this.devTrig[m.trigger && m.trigger.device_id]; return clone((d && d.caps && d.caps[trigKey(m.trigger)]) || {}); }
       case 'mqtt/device/debug_info': { const d = this.devTrig[m.device_id]; return clone((d && d.mqtt) || { entities: [], triggers: [] }); }
-      case 'trace/list': return [];
-      case 'trace/get': throw new HAError('not_found', 'The trace could not be found');
+      case 'trace/list': return clone((this.traces || []).filter((r) => !m.domain || !r.domain || r.domain === m.domain));
+      case 'trace/get': {
+        const k = `${m.domain}:${m.item_id}:${m.run_id}`;
+        const tr = (this.traceDetails && (this.traceDetails[k] || this.traceDetails[m.run_id])) || null;
+        if (tr) return clone(tr);
+        throw new HAError('not_found', 'The trace could not be found');
+      }
+      case 'logbook/get_events': {
+        if (typeof this.logbook === 'function') return clone(this.logbook(m));
+        const from = m.start_time ? Date.parse(m.start_time) : 0;
+        const to = m.end_time ? Date.parse(m.end_time) : Infinity;
+        const ents = Array.isArray(m.entity_ids) && m.entity_ids.length ? new Set(m.entity_ids) : null;
+        return clone((this.logbook || []).filter((ev) => {
+          const t = typeof ev.when === 'number' ? (ev.when > 1e12 ? ev.when : ev.when * 1000) : Date.parse(ev.when || '') || 0;
+          if (t && (t < from || t > to)) return false;
+          if (ents && ev.entity_id && !ents.has(ev.entity_id) && !ents.has(ev.context_entity_id)) return false;
+          if (m.context_id && ev.context_id !== m.context_id) return false;
+          return true;
+        }));
+      }
       case 'logbook/get_action_calls': return [];
       case 'extract_from_target': return { referenced_entities: [], referenced_devices: [], referenced_areas: [], missing_devices: [], missing_areas: [], missing_floors: [], missing_labels: [] };
       case 'validate_config': return Object.fromEntries(['triggers', 'conditions', 'actions', 'trigger', 'condition', 'action'].filter((k) => k in m).map((k) => [k, { valid: true, error: null }]));

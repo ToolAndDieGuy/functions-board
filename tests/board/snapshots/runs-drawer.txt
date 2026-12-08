@@ -1,4 +1,4 @@
-style {104464 chars, #6f9a7009}
+style {106053 chars, #85236511}
 div.board.m-panel.pc
   aside.list
     div.lhead
@@ -41,6 +41,8 @@ div.board.m-panel.pc
           ha-icon icon="mdi:code-braces-box"
         button.lbtn data-act="rep-open" title="Swap every occurrence of an entity ID or replaced device across a function or your whole home." | Replace entity / device
           ha-icon icon="mdi:swap-horizontal-bold"
+        button.lbtn data-act="why-open" title="Pick an entity to follow its recent state changes back to what caused them" | Why did this change?
+          ha-icon icon="mdi:help-circle-outline"
         button.lbtn data-act="snap-open" title="Snapshots of your home, kept before the board changes anything, and putting one back" | Snapshots
           ha-icon icon="mdi:camera-timer"
         button.lbtn data-act="import" title="Import: find the functions already in your setup, or add labels and items" | Import manager
@@ -363,6 +365,11 @@ Related, not in this function. Select it to add it."
             ha-icon icon="mdi:refresh"
           button.fbb.fbb-icon aria-label="Close" data-act="close" title="Close" type="button"
             ha-icon icon="mdi:close"
+        div.wfttabs
+          div.fbtabs aria-label="Runs and history views" role="tablist"
+            button.on aria-selected="true" data-act="wft-tab" data-v="runs" role="tab" type="button" | Runs
+            button aria-selected="false" data-act="wft-tab" data-v="timeline" role="tab" type="button" | Timeline
+            button aria-selected="false" data-act="wft-tab" data-v="why" role="tab" type="button" | Why changed?
         div.runs
           div.muted.pad | No stored runs yet for the automations and scripts in this function. Home Assistant keeps the last few runs of each.
   div.modal hidden

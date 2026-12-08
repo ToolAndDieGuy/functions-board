@@ -87,6 +87,8 @@ The screenshots come from the demo setup the tests run on: a garage door that st
 
 ![The Debug panel beside the board: a simulated state, the run it set off and the timer it started, with the chain lit on the board and a bar to replay it](images/debug.png)
 
+**Whole-function timeline and "Why did this change?"** **Runs** includes a **Timeline** tab built from Home Assistant's logbook (1 h, 6 h, or 24 h), enriched with stored traces when still kept; clicking any row lights the causal chain on the board. Open **Why did this change?** (from the sidebar Tools, a box's bar, or the **Why changed?** tab in **Runs**) to pick an entity and trace its recent state changes back to the automation, script, user, or physical switch that caused them—even after old traces age out. **Tune** also includes a **Last time this ran** shortcut.
+
 **Why didn't it run?** With the debugger open, selecting an automation lists its last runs and, for each one that stopped, the condition that failed and the value it saw.
 
 ![The Debug panel answering "Garage: left open: why did or didn't it run?": conditions not met, Garage Door is open (it was closed, needs open)](images/why.png)

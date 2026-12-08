@@ -256,12 +256,13 @@ export const tunePart = {
       const v = t.view, ro = t.readOnly, dis = ro ? ' disabled' : '';
       const parts = [];
 
-      // Badges + read-only notice
+      // Badges + "Last time this ran" link + read-only notice
       const badges = [tag(t.dom === 'script' ? T('script') : T('automation'))];
       if (v.isBlueprint) badges.push(tag(T('tune_blueprint'), 'blue'));
       if (t.verReadOnly) badges.push(tag(T('tune_ver_ro_tag'), 'amber'));
       else if (ro) badges.push(tag(T('tune_yaml_tag'), 'amber'));
-      parts.push(`<div class="tnmeta">${badges.join('')}</div>`);
+      const lastBtn = !t.verReadOnly ? btn({ kind: 'text', act: 'tune-last-run', icon: 'mdi:timeline-clock-outline', text: T('tune_last_run') }) : '';
+      parts.push(`<div class="tnmeta">${badges.join('')}${lastBtn}</div>`);
 
       if (t.verReadOnly) {
         parts.push(`<div class="warnbox"><ha-icon icon="mdi:history"></ha-icon><span>${T('tune_ver_ro')}</span></div>`);
@@ -526,6 +527,11 @@ export const tunePart = {
       if (!t || !this._model) return;
       const n = this._model.nodes.get(t.key);
       if (n) this._openItem(n, true);
+    },
+
+    _tuneLastRun() {
+      const t = this._tune;
+      if (t && t.key) this._wftOpenLastRun(t.key);
     },
 
     _tuneReset() {
