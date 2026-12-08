@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.23.0 (2026-12-07)
+
+Snapshot retention settings and Delete, frames that resize cleanly over boxes, and Undo for edits made in Home Assistant's editor.
 
 **Snapshots**
 - **Separate groups and retention settings.** Automatic snapshots are now kept in two separate categories: **On opening** (default: last 5) and **Before a change** (default: last 20), each configurable from 1 to 100 under **Retention…** in the Snapshots dialog. Lowering a limit shows how many older snapshots will be deleted and applies right away after confirmation. The Snapshots dialog shows **Named**, **Before a change**, and **On opening** as three separate groups.

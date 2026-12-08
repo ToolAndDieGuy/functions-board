@@ -1,4 +1,4 @@
-export const VERSION = '0.22.2';
+export const VERSION = '0.23.0';
 export const REPO_URL = 'https://github.com/ToolAndDieGuy/functions-board';
 
 /* ---------- the board's words (4.9) ---------- */
