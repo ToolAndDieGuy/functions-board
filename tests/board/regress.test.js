@@ -4549,3 +4549,239 @@ test('0.23.0 Snapshots: three groups, Delete with confirmation, Retention settin
   check('0.23.0 Snapshots retention & delete: no unhandled errors', !page.logs.some((l) => /TypeError|Unhandled|Uncaught/i.test(l)), page.logs);
   await ctx.close();
 });
+
+// 0.23.0 (1b): frames resizable once placed over boxes — selected frame raises only its 8 fixed-size handles and
+// floating toolbar above .nodes (body stays under .nodes so clicks inside still hit boxes); select by title or
+// border without moving contents; Move frame alone button + Alt-drag; keyboard resize with Undo
+test('0.23.0 Frames: resize over boxes from every handle, fixed size at zoom, move alone (button and Alt), keyboard resize', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  const lid = await openFn(page, /garage/i);
+  // zoom to 1 so screen pixels match world pixels for easy geometry verification, and pick boxes inside the viewport
+  await el(page, (b) => { b._view = { x: 80, y: 120, k: 1 }; b._applyView(); });
+
+  // place a frame via Layout → Frame: immediately selected with 8 handles and floating toolbar above .nodes
+  await fbq(page, '.tools [data-act="layout-menu"]').click();
+  await fbq(page, '.menu [data-act="frame"]').click();
+  const placed = await el(page, (b, l) => {
+    const f = b._layout(l).frames[0];
+    return {
+      f: f && { id: f.id, x: f.x, y: f.y, w: f.w, h: f.h },
+      selFrame: b._selFrame,
+      handles: [...b._$.frameov.querySelectorAll('.fh')].map((x) => x.dataset.dir),
+      barVisible: !b._$.framebar.hidden,
+    };
+  }, lid);
+  check('0.23.0 Placing a frame selects it with all 8 resize handles and floating bar',
+    !!placed.f && placed.selFrame === placed.f.id && placed.handles.length === 8 && placed.barVisible, placed);
+
+  // position the frame cleanly in the viewport and place boxes directly over its se corner, nw corner, and inside it
+  const boxKeys = await el(page, (b, l) => {
+    const L = b._layout(l), f = L.frames[0];
+    f.x = 220; f.y = 140; f.w = 420; f.h = 260;
+    const keys = [...b._visibleKeys()];
+    const put = (k, x, y) => { const n = b._model.nodes.get(k); n.x = x; n.y = y; L.nodes[k] = { x, y }; const nel = b._els.get(k); if (nel) { nel.style.left = x + 'px'; nel.style.top = y + 'px'; } };
+    // box 0 sits directly over the SE corner (640, 400); box 1 directly over NW corner (220, 140); box 2 squarely inside
+    if (keys[0]) put(keys[0], f.x + f.w - 40, f.y + f.h - 30);
+    if (keys[1]) put(keys[1], f.x - 40, f.y - 20);
+    if (keys[2]) put(keys[2], f.x + 120, f.y + 90);
+    b._renderFrames(); b._drawEdges(); b._positionFrame();
+    return keys.slice(0, 3);
+  }, lid);
+
+  const getGeom = () => el(page, (b, [l, ks]) => {
+    const f = b._layout(l).frames[0];
+    const boxes = ks.map((k) => { const n = b._model.nodes.get(k); return { k, x: n.x, y: n.y }; });
+    return { f: f && { id: f.id, x: f.x, y: f.y, w: f.w, h: f.h, title: f.title }, boxes, sel: b._sel, selFrame: b._selFrame, alone: b._frameAlone };
+  }, [lid, boxKeys]);
+
+  const dragHandle = async (dir, dx, dy) => {
+    const pt = await el(page, (b, d) => {
+      const h = b._$.frameov.querySelector(`.fh[data-dir="${d}"]`);
+      if (!h || h.hidden) return null;
+      const r = h.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    }, dir);
+    if (!pt) return false;
+    await page.mouse.move(pt.x, pt.y);
+    await page.mouse.down();
+    await page.mouse.move(pt.x + dx, pt.y + dy, { steps: 6 });
+    await page.mouse.up();
+    return true;
+  };
+
+  const beforeResize = await getGeom();
+  // drag SE handle (covered by box 0!) outward by (+40, +30)
+  const hitSe = await dragHandle('se', 40, 30);
+  const afterSe = await getGeom();
+  check('0.23.0 SE handle over a box resizes the frame without moving any box',
+    hitSe && afterSe.f.w === beforeResize.f.w + 40 && afterSe.f.h === beforeResize.f.h + 30
+    && afterSe.f.x === beforeResize.f.x && afterSe.f.y === beforeResize.f.y
+    && JSON.stringify(afterSe.boxes) === JSON.stringify(beforeResize.boxes), { beforeResize, afterSe });
+
+  // drag NW handle (covered by box 1!) by (-30, -20): moves x/y left/up and grows w/h, pinning right/bottom edges
+  const hitNw = await dragHandle('nw', -30, -20);
+  const afterNw = await getGeom();
+  check('0.23.0 NW handle over a box moves top-left edge and keeps bottom-right pinned',
+    hitNw && afterNw.f.x === afterSe.f.x - 30 && afterNw.f.y === afterSe.f.y - 20
+    && afterNw.f.w === afterSe.f.w + 30 && afterNw.f.h === afterSe.f.h + 20
+    && JSON.stringify(afterNw.boxes) === JSON.stringify(beforeResize.boxes), { afterSe, afterNw });
+
+  // test the remaining 6 handles (ne, sw, n, s, e, w)
+  const six = [['ne', 20, -10], ['sw', -20, 10], ['n', 0, -15], ['s', 0, 15], ['e', 25, 0], ['w', -25, 0]];
+  let sixOk = true;
+  const sixLog = [];
+  for (const [dir, dx, dy] of six) {
+    const g0 = await getGeom();
+    const ok = await dragHandle(dir, dx, dy);
+    const g1 = await getGeom();
+    const ex = dir.includes('w') ? g0.f.x + dx : g0.f.x;
+    const ey = dir.includes('n') ? g0.f.y + dy : g0.f.y;
+    const ew = dir.includes('e') ? g0.f.w + dx : dir.includes('w') ? g0.f.w - dx : g0.f.w;
+    const eh = dir.includes('s') ? g0.f.h + dy : dir.includes('n') ? g0.f.h - dy : g0.f.h;
+    const pass = ok && g1.f.x === ex && g1.f.y === ey && g1.f.w === ew && g1.f.h === eh;
+    if (!pass) sixOk = false;
+    sixLog.push({ dir, pass, got: g1.f, want: { x: ex, y: ey, w: ew, h: eh } });
+  }
+  check('0.23.0 All remaining 6 handles (ne, sw, n, s, e, w) resize their exact edges', sixOk, sixLog);
+
+  // handle hit target stays fixed screen size at both zoomed-out (k=0.4) and zoomed-in (k=1.5)
+  const sizes = {};
+  for (const k of [0.4, 1.5]) {
+    sizes[k] = await el(page, (b, z) => {
+      b._view = { x: 180, y: 180, k: z }; b._applyView();
+      const h = b._$.frameov.querySelector('.fh[data-dir="se"]');
+      if (!h) return { w: 0, h: 0 };
+      const r = h.getBoundingClientRect();
+      return { w: Math.round(r.width), h: Math.round(r.height) };
+    }, k);
+  }
+  check('0.23.0 Resize handle screen size stays fixed at 24x24 across zoom 0.4x and 1.5x',
+    sizes[0.4].w === 24 && sizes[0.4].h === 24 && sizes[1.5].w === 24 && sizes[1.5].h === 24, sizes);
+  await el(page, (b) => { b._view = { x: 80, y: 120, k: 1 }; b._applyView(); });
+
+  // clicking a box inside the selected frame still selects that box (body stays below .nodes) and deselects the frame
+  const insidePt = await el(page, (b, k) => {
+    const r = b._els.get(k).getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  }, boxKeys[2]);
+  await page.mouse.click(insidePt.x, insidePt.y);
+  const afterInsideClick = await getGeom();
+  check('0.23.0 Clicking a box inside a selected frame selects the box and hides the frame overlay',
+    afterInsideClick.sel === boxKeys[2] && afterInsideClick.selFrame === null
+    && await el(page, (b) => b._$.frameov.hidden && b._$.framebar.hidden), afterInsideClick);
+
+  // clicking the unselected frame's bottom border selects the frame without moving any boxes
+  const borderPt = await el(page, (b, l) => {
+    const f = b._layout(l).frames[0], r = b._$.vp.getBoundingClientRect(), v = b._view;
+    return { x: r.left + (f.x + f.w / 2) * v.k + v.x, y: r.top + (f.y + f.h) * v.k + v.y };
+  }, lid);
+  const beforeBorder = await getGeom();
+  await page.mouse.click(borderPt.x, borderPt.y);
+  const afterBorder = await getGeom();
+  check('0.23.0 Clicking an unselected frame border selects the frame without moving contents',
+    afterBorder.selFrame === beforeBorder.f.id && afterBorder.sel === null
+    && JSON.stringify(afterBorder.boxes) === JSON.stringify(beforeBorder.boxes)
+    && afterBorder.f.x === beforeBorder.f.x && afterBorder.f.y === beforeBorder.f.y, { beforeBorder, afterBorder });
+
+  // clicking an unselected frame's title bar (.fhead) also selects it without moving contents
+  await page.mouse.click(insidePt.x, insidePt.y);
+  const headPt = await el(page, (b) => {
+    const r = b.shadowRoot.querySelector('.frame .fhead').getBoundingClientRect();
+    const y = r.top + r.height / 2;
+    for (let x = r.left + 20; x < r.right - 36; x += 20) {
+      const h = b.shadowRoot.elementFromPoint(x, y);
+      if (h && h.closest && h.closest('.fhead')) return { x, y };
+    }
+    return { x: r.left + r.width / 2, y };
+  });
+  const beforeHead = await getGeom();
+  await page.mouse.click(headPt.x, headPt.y);
+  const afterHead = await getGeom();
+  check('0.23.0 Clicking an unselected frame title selects the frame without moving contents',
+    afterHead.selFrame === beforeHead.f.id && afterHead.sel === null
+    && JSON.stringify(afterHead.boxes) === JSON.stringify(beforeHead.boxes)
+    && afterHead.f.x === beforeHead.f.x && afterHead.f.y === beforeHead.f.y, { headPt, beforeHead, afterHead });
+
+  if (!afterHead.selFrame) await el(page, (b, id) => b._selectFrame(id), beforeBorder.f.id);
+
+  // helper to drag the selected frame via .fbdrag
+  const dragBar = async (dx, dy) => {
+    const pt = await el(page, (b) => {
+      const r = b._$.framebar.querySelector('.fbdrag').getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    });
+    await page.mouse.move(pt.x, pt.y);
+    await page.mouse.down();
+    await page.mouse.move(pt.x + dx, pt.y + dy, { steps: 6 });
+    await page.mouse.up();
+  };
+
+  // Move frame alone button: toggles on, moves frame without moving box inside
+  await fbq(page, '.framebar [data-act="frame-alone"]').click();
+  const alonePressed = await fbq(page, '.framebar [data-act="frame-alone"]').getAttribute('aria-pressed');
+  const beforeAlone = await getGeom();
+  await dragBar(50, 30);
+  const afterAlone = await getGeom();
+  check('0.23.0 Move frame alone button moves the frame while boxes inside stay put',
+    alonePressed === 'true' && afterAlone.f.x === beforeAlone.f.x + 50 && afterAlone.f.y === beforeAlone.f.y + 30
+    && afterAlone.boxes[2].x === beforeAlone.boxes[2].x && afterAlone.boxes[2].y === beforeAlone.boxes[2].y,
+    { alonePressed, beforeAlone, afterAlone });
+
+  // toggle Move frame alone back off, then Alt-drag moves frame alone
+  await fbq(page, '.framebar [data-act="frame-alone"]').click();
+  const beforeAlt = await getGeom();
+  await page.keyboard.down('Alt');
+  await dragBar(-30, -20);
+  await page.keyboard.up('Alt');
+  const afterAlt = await getGeom();
+  check('0.23.0 Alt-drag moves the frame alone even when the toggle is off',
+    !afterAlt.alone && afterAlt.f.x === beforeAlt.f.x - 30 && afterAlt.f.y === beforeAlt.f.y - 20
+    && afterAlt.boxes[2].x === beforeAlt.boxes[2].x && afterAlt.boxes[2].y === beforeAlt.boxes[2].y,
+    { beforeAlt, afterAlt });
+
+  // normal drag (toggle off, no Alt) moves the frame and box inside together
+  const beforeWith = await getGeom();
+  await dragBar(40, 20);
+  const afterWith = await getGeom();
+  check('0.23.0 Normal drag moves the frame and boxes inside together',
+    afterWith.f.x === beforeWith.f.x + 40 && afterWith.f.y === beforeWith.f.y + 20
+    && afterWith.boxes[2].x === beforeWith.boxes[2].x + 40 && afterWith.boxes[2].y === beforeWith.boxes[2].y + 20,
+    { beforeWith, afterWith });
+
+  // keyboard resize: Shift+Arrow widens/tallens, Undo restores; focused .fh-w + ArrowLeft expands left edge; Escape deselects
+  const beforeKey = await getGeom();
+  await page.keyboard.press('Shift+ArrowRight');
+  await page.keyboard.press('Shift+ArrowDown');
+  const afterShift = await getGeom();
+  check('0.23.0 Keyboard Shift+Arrow resizes the selected frame',
+    afterShift.f.w === beforeKey.f.w + 20 && afterShift.f.h === beforeKey.f.h + 20, { beforeKey, afterShift });
+  await el(page, (b) => b._undo());
+  const afterUndo = await getGeom();
+  check('0.23.0 Undo restores the frame size after keyboard resize',
+    afterUndo.f.w === beforeKey.f.w + 20 && afterUndo.f.h === beforeKey.f.h, { beforeKey, afterUndo });
+  await el(page, (b) => { const h = b._$.frameov.querySelector('.fh[data-dir="w"]'); if (h) h.focus(); });
+  await page.keyboard.press('ArrowLeft');
+  const afterHandleKey = await getGeom();
+  check('0.23.0 Arrow key on a focused resize handle moves that edge',
+    afterHandleKey.f.x === afterUndo.f.x - 20 && afterHandleKey.f.w === afterUndo.f.w + 20, { afterUndo, afterHandleKey });
+
+  // rename via framebar button: Escape cancels, Enter commits
+  await fbq(page, '.framebar [data-act="frame-rename"]').click();
+  await fbq(page, '.framebar input.ftin').fill('Discarded title');
+  await page.keyboard.press('Escape');
+  await el(page, (b) => new Promise((r) => setTimeout(r, 40)));
+  const afterEscRename = await getGeom();
+  await fbq(page, '.framebar [data-act="frame-rename"]').click();
+  await fbq(page, '.framebar input.ftin').fill('Power & Doors');
+  await page.keyboard.press('Enter');
+  await el(page, (b) => new Promise((r) => setTimeout(r, 40)));
+  const afterEnterRename = await getGeom();
+  check('0.23.0 Frame rename cancels on Escape and saves on Enter',
+    afterEscRename.f.title !== 'Discarded title' && afterEnterRename.f.title === 'Power & Doors',
+    { afterEscRename: afterEscRename.f.title, afterEnterRename: afterEnterRename.f.title });
+
+  await page.keyboard.press('Escape');
+  check('0.23.0 Escape deselects the frame', (await getGeom()).selFrame === null);
+  check('0.23.0 Frames: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});

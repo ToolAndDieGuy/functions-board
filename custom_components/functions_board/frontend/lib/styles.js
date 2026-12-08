@@ -151,12 +151,30 @@ button{font:inherit;color:inherit}
 .edges text{font-size:11px;fill:var(--primary-text-color);paint-order:stroke;stroke:var(--primary-background-color);stroke-width:4px;stroke-linejoin:round}
 .khead{position:absolute;font-size:var(--fb-t-sm);font-weight:var(--fb-w-strong);color:var(--secondary-text-color);pointer-events:none;white-space:nowrap}
 .frame{position:absolute;border:1.5px dashed var(--divider-color);border-radius:var(--fb-r2);background:color-mix(in srgb,var(--secondary-background-color) 45%,transparent)}
+.frame.sel{border-color:transparent}
+.frame.sel>.fhead{display:none}
 .fhead{display:flex;align-items:center;justify-content:space-between;gap:var(--fb-s2);padding:var(--fb-s2) var(--fb-s2) var(--fb-s2) var(--fb-s4);cursor:grab;font-size:var(--fb-t-md);font-weight:var(--fb-w-strong);color:var(--secondary-text-color)}
 .ftitle{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ftin{font:inherit;font-size:var(--fb-t-md);font-weight:var(--fb-w-strong);padding:2px var(--fb-s2);border-radius:var(--fb-r1);border:1px solid var(--primary-color);background:var(--card-background-color);color:var(--primary-text-color);width:70%}
 .fdel,.ndel{border:0;background:none;cursor:pointer;font-size:var(--fb-t-lg);line-height:1;color:var(--secondary-text-color);opacity:0;padding:2px var(--fb-s2)}
 .frame:hover .fdel,.note:hover .ndel{opacity:1}
-.fresize{position:absolute;right:3px;bottom:3px;width:16px;height:16px;cursor:nwse-resize;border-right:2px solid var(--divider-color);border-bottom:2px solid var(--divider-color);border-radius:0 0 var(--fb-r1) 0}
+.frameov{position:absolute;inset:0;pointer-events:none;z-index:4;overflow:hidden}
+.foutline{position:absolute;pointer-events:none;border:2px solid var(--primary-color);border-radius:var(--fb-r2)}
+.fh{position:absolute;pointer-events:auto;width:24px;height:24px;transform:translate(-50%,-50%);padding:0;border:0;background:none;display:flex;align-items:center;justify-content:center;touch-action:none}
+.fh::after{content:'';width:10px;height:10px;border-radius:var(--fb-r0);background:var(--card-background-color);border:2px solid var(--primary-color);box-shadow:var(--fb-e1)}
+.fh:hover::after,.fh:focus-visible::after{width:12px;height:12px;background:var(--primary-color)}
+.fh:focus-visible{outline:2px solid var(--primary-color);outline-offset:0;border-radius:var(--fb-r1)}
+.fh-nw,.fh-se{cursor:nwse-resize}.fh-ne,.fh-sw{cursor:nesw-resize}.fh-n,.fh-s{cursor:ns-resize}.fh-e,.fh-w{cursor:ew-resize}
+.framebar{position:absolute;display:flex;align-items:center;gap:2px;padding:var(--fb-s1);border-radius:var(--fb-r1);background:var(--card-background-color);border:1px solid var(--divider-color);box-shadow:var(--fb-e1);z-index:5;white-space:nowrap;transform:translateY(-100%);flex-wrap:wrap;max-width:calc(100% - var(--fb-s3))}
+.framebar ha-icon{--mdc-icon-size:18px;flex:none}
+.framebar .fbdrag{display:inline-flex;align-items:center;gap:var(--fb-s1);min-height:var(--fb-h-dense);padding:0 var(--fb-s2);border-radius:var(--fb-r1);cursor:grab;font-size:var(--fb-t-md);font-weight:var(--fb-w-strong);color:var(--primary-text-color);max-width:220px;user-select:none;-webkit-user-select:none}
+.framebar .fbdrag:active{cursor:grabbing}
+.framebar .fbdrag:hover{background:var(--secondary-background-color)}
+.framebar .fbtitle{overflow:hidden;text-overflow:ellipsis}
+.framebar .ftin{width:160px}
+.framebar button{display:inline-flex;align-items:center;gap:var(--fb-s1);min-height:var(--fb-h-dense);padding:0 var(--fb-s2);border:1px solid transparent;border-radius:var(--fb-r1);background:none;cursor:pointer;font-size:var(--fb-t-sm);color:var(--primary-text-color);white-space:nowrap}
+.framebar button:hover{background:var(--secondary-background-color)}
+.framebar button.on{border-color:var(--primary-color);background:color-mix(in srgb,var(--primary-color) 20%,transparent);color:var(--primary-text-color);font-weight:var(--fb-w-strong)}
 .node{position:absolute;display:flex;align-items:center;gap:10px;padding:8px 10px 8px 12px;border-radius:12px;background:var(--card-background-color);
   border:1px solid var(--divider-color);box-shadow:var(--ha-card-box-shadow,0 1px 2px rgba(0,0,0,.2));cursor:grab;user-select:none;-webkit-user-select:none;transition:opacity .15s,box-shadow .2s}
 .node:active{cursor:grabbing}

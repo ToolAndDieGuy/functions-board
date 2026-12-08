@@ -73,6 +73,7 @@ export const arrowsPart = {
       if (!e || e.role === 'tool') return;
       this._selEdge = id;
       this._sel = null;
+      this._selectFrame(null);
       this._applyFocus();
       const bar = this._$.edgebar, ends = this._arrowEnds(e), owner = ends && m.nodes.get(ends.owner);
       const full = this._full(), why = !ends ? (e.role === 'source' ? T('this_arrow_comes_from_the') : T('this_arrow_doesn_t_come')) : '';
