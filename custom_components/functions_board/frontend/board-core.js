@@ -60,7 +60,7 @@ export class FunctionsBoard extends HTMLElement {
       // developer tools (Phase 9): simulated states, trigger watches, check results, monitors, the debugger
       this._sim = new Map(); this._simAt = new Map(); this._tw = new Map(); this._cond = new Map(); this._liveE = new Map();
       this._monSubs = new Map(); this._monData = new Map(); this._monCount = new Map();
-      this._testLog = []; this._testOk = false; this._bld = null; this._tx = null; this._tsw = null; this._rep = null; this._snr = null; this._dbg = null; this._dbgSeq = 0; this._lit = null; this._navGen = 0; this._selFrame = null; this._frameAlone = false;
+      this._testLog = []; this._testOk = false; this._bld = null; this._tx = null; this._tsw = null; this._rep = null; this._snr = null; this._tune = null; this._dbg = null; this._dbgSeq = 0; this._lit = null; this._navGen = 0; this._selFrame = null; this._frameAlone = false;
     }
     // the user picked another language (4.9): stop what runs, save what is pending, and build the page again
     // as on a fresh visit. What Home Assistant set and Undo's steps stay; everything else starts over.
@@ -408,7 +408,12 @@ export class FunctionsBoard extends HTMLElement {
       // holding a finger on a box to move it must not open the phone's own menu; and when the phone says it's a long
       // press (it buzzes then), the box is picked up at that moment, whatever HOLD_MS says (0.13.0)
       vp.addEventListener('contextmenu', (e) => { if (this._drag && this._drag.touch) { e.preventDefault(); this._lift(this._drag); } });
-      this._$.drawer.addEventListener('mouseover', (e) => { const x = e.target.closest('.run, .dbrow, .wrow'); this._hover(x ? x.dataset.key || null : null); });
+      this._$.drawer.addEventListener('mouseover', (e) => {
+        const ts = e.target.closest('.tnstep');
+        if (ts) { this._tuneHover(ts.dataset.refs || ''); return; }
+        const x = e.target.closest('.run, .dbrow, .wrow');
+        this._hover(x ? x.dataset.key || null : null);
+      });
       // hovering an arrow that comes from a template shows the template's value right now (9.3)
       const ed = this._$.edges;
       ed.addEventListener('pointerover', (e) => { const p = e.target.closest('path.hit'); if (p) this._edgeHover(p.dataset.e, e); });
@@ -418,7 +423,7 @@ export class FunctionsBoard extends HTMLElement {
       ns.addEventListener('pointerleave', () => this._setTrace(null));
       ed.addEventListener('pointermove', (e) => this._ttPointerMove(e));
       ed.addEventListener('pointerout', (e) => this._ttPointerOut(e));
-      this._$.drawer.addEventListener('mouseleave', () => this._hover(null));
+      this._$.drawer.addEventListener('mouseleave', () => { this._hover(null); this._tuneHover(''); });
       this._renderLegend();
       this._applyMode();
       this._watchModal();
@@ -2703,6 +2708,15 @@ export class FunctionsBoard extends HTMLElement {
           'snap-back': () => { this._snapBack(); },
           'snap-go': () => this._snapGo(),
         },
+        // the Tune panel (0.24.0)
+        tune: {
+          'tune-ha': () => { this._tuneOpenHA(); },
+          'tune-try': () => this._tuneTry(),
+          'tune-save': () => { this._tuneSave(); },
+          'tune-reset': () => { this._tuneReset(); },
+          'tune-explain': (el) => { this._tuneExplain(el.dataset.step); },
+          'tune-replace': (el) => { this._repOpen({ from: el.dataset.ref }); },
+        },
         replace: {
           'rep-open': () => { this._repOpen({}); },
           'rep-box': () => { if (this._sel) this._repOpen({ from: this._sel }); },
@@ -2741,12 +2755,12 @@ export class FunctionsBoard extends HTMLElement {
     // a field changed: each part looks at it in turn, and the first that knows it handles it
     _onChange(e) {
       const t = e.target;
-      if (this._snapsChange(t) || this._diagChange(t) || this._verChange(t) || this._twChange(t) || this._repChange(t) || this._bldChange(t) || this._sbxChange(t) || this._nrChange(t) || this._testChange(t) || this._arwChange(t) || this._togChange(t) || this._fnChange(t) || this._mgrChange(t)) return;
+      if (this._tuneChange(t) || this._snapsChange(t) || this._diagChange(t) || this._verChange(t) || this._twChange(t) || this._repChange(t) || this._bldChange(t) || this._sbxChange(t) || this._nrChange(t) || this._testChange(t) || this._arwChange(t) || this._togChange(t) || this._fnChange(t) || this._mgrChange(t)) return;
     }
     // typed into: the same, for what each part reads as it's typed
     _onInput(e) {
       const t = e.target;
-      if (this._snapsInput(t) || this._twInput(t) || this._txInput(t) || this._repInput(t) || this._bldInput(t) || this._testChange(t) || this._arwInput(t) || this._mgrInput(t) || this._findInput(t) || this._fnInput(t) || this._noteInput(t)) return;
+      if (this._tuneInput(t) || this._snapsInput(t) || this._twInput(t) || this._txInput(t) || this._repInput(t) || this._bldInput(t) || this._testChange(t) || this._arwInput(t) || this._mgrInput(t) || this._findInput(t) || this._fnInput(t) || this._noteInput(t)) return;
     }
     // the Arrows menu's and the Key's switches (core: what the board shows)
     _togChange(t) {
@@ -2880,6 +2894,7 @@ export class FunctionsBoard extends HTMLElement {
       if (n.kind === 'nodered') { this._openNodeRed(n.nr.sub, T('node_red_2', { tabLabel: n.nr.tabLabel })); return; }
       if (!ha && this._bldHas(n.key)) { this._bldEdit(n); return; }
       if (n.domain === 'automation' || n.domain === 'script') {
+        if (!ha) { this._tuneOpen(n); return; }
         const id = this._itemId(n);
         if (id) { this._openDrawer(`/config/${n.domain}/edit/${encodeURIComponent(id)}`, n.name); return; }
         this._moreInfo(n.key); return;
@@ -3343,6 +3358,7 @@ export class FunctionsBoard extends HTMLElement {
     _leaveDrawerMode() {
       if (this._drawer && this._drawer.mode === 'debug') this._dbgStop();
       if (this._drawer && this._drawer.mode === 'sandbox') { this._sbxEnd(); this._testCondsSoon(0); }
+      if (this._drawer && this._drawer.mode === 'tune') this._tuneLeave();
     }
     _fmtState(k, state) {
       const st = this._hass.states[k];

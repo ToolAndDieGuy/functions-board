@@ -564,7 +564,7 @@ test('0.5.4 phone app: editors open full screen, and what is created there joins
   // the phone app is told apart by its own sign-in (hass.auth.external); that can't be faked here without
   // confusing Home Assistant's frontend, so the board is told it's in the app
   await el(page, (b) => { b._inApp = () => true; });
-  await el(page, (b, k) => b._openItem(b._model.nodes.get(k)), GARAGE[1]);
+  await el(page, (b, k) => b._openItem(b._model.nodes.get(k), true), GARAGE[1]);
   await until(() => page.evaluate(() => location.pathname.startsWith('/config/automation/edit/')), 8000);
   const r1 = await page.evaluate(() => location.pathname);
   check('0.5.4 Edit leaves the board for the automation editor', r1.startsWith('/config/automation/edit/'), r1);
@@ -572,7 +572,7 @@ test('0.5.4 phone app: editors open full screen, and what is created there joins
   await page.locator('ha-automation-editor ha-icon-button-arrow-prev').first().click();
   await fbq(page, '.nodes .node').first().waitFor({ timeout: 15000 });
   check('0.5.4 the editor\'s back arrow returns to the function', await page.evaluate((p) => location.pathname === p, '/functions/' + g), await page.evaluate(() => location.pathname));
-  await el(page, (b, k) => { b._inApp = () => true; b._openItem(b._model.nodes.get(k)); }, GARAGE[1]);
+  await el(page, (b, k) => { b._inApp = () => true; b._openItem(b._model.nodes.get(k), true); }, GARAGE[1]);
   await until(() => page.evaluate(() => location.pathname.startsWith('/config/automation/edit/')), 8000);
   await page.goBack();
   await fbq(page, '.nodes .node').first().waitFor({ timeout: 15000 });
@@ -608,7 +608,7 @@ test('0.5.4 back from an editor: the board draws from what it had, then catches 
   const { ctx, page } = await imported(browser);
   const g = await openFn(page, /garage/i);
   await page.waitForTimeout(1000);
-  await el(page, (b, k) => { b._inApp = () => true; b._openItem(b._model.nodes.get(k)); }, GARAGE[1]);
+  await el(page, (b, k) => { b._inApp = () => true; b._openItem(b._model.nodes.get(k), true); }, GARAGE[1]);
   await page.locator('ha-automation-editor ha-icon-button-arrow-prev').first().waitFor({ timeout: 15000 });
   // renamed while the board is away: the warm board can't know until it checks again
   await ws(page, { type: 'config/entity_registry/update', entity_id: GARAGE[2], name: 'FB renamed while away' });

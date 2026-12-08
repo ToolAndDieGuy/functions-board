@@ -101,6 +101,12 @@ test('a11y', async ({ browser }) => {
     await fbq(page, '.drawer [data-act="chk-save"]').click(); await fbq(page, '.modal .ckdlg').waitFor();
     await audit(page, 'save a check', found);
     await fbq(page, '.modal [data-act="modal-cancel"]').first().click(); await el(page, (b) => b._closeDrawer());
+    // 0.24.0: Tune panel drawer
+    const tuneKey = await el(page, (b) => [...b._model.nodes.keys()].find((k) => /^automation\./.test(k)));
+    await el(page, (b, k) => b._openItem(b._model.nodes.get(k)), tuneKey);
+    await fbq(page, '.drawer .tune .tnstep').first().waitFor({ timeout: 8000 });
+    await audit(page, 'tune panel', found);
+    await el(page, (b) => b._closeDrawer());
     // 0.11.3: the notification builder, with a button
     await el(page, (b) => b._bldNew()); await fbq(page, '.modal .nbdlg').waitFor();
     await fbq(page, '.modal [data-act="nb-add-btn"]').click(); await fbq(page, '.modal input[name="nbq"]').check(); await page.waitForTimeout(300);

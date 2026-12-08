@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+**Tune panel**
+- **Quick-edit automations and scripts in front of Home Assistant's editor.** Clicking **Edit** (or double-clicking / pressing `Enter`) on an automation or script now opens the **Tune** drawer first, with **Open in Home Assistant** one click away. Tune shows what the item does in plain language (hovering a step highlights its arrows on the board, templates link to **Explain**, broken entities link to **Replace…**), surfaces tunable values (`for:`, delays, timeouts, `above`/`below`, states, times, `mode` and `max`, name and description), provides on/off toggles for each step (`enabled: false`), and edits blueprint inputs using the blueprint's own selectors from `blueprint/list`.
+- **Try in sandbox before saving, lossless Save and Undo.** **Try in sandbox** runs your unsaved edits—including expanded blueprint inputs—in the sandbox without touching Home Assistant, with a **Back to Tune** button that keeps your edits intact. **Save** patches only edited paths in place (leaving unknown keys and steps untouched) through `Writer` and `Recorder`, so Undo takes it back in one step. Items defined in YAML open read-only with **Open in Home Assistant**.
+
 **Snapshots**
 - **Filter Put back… by function or whole home.** With a function open, **Put back…** now includes a toggle between that function and **Whole home**, showing counts for each. Restoring while filtered to a function applies only the visible ticked items and restores only that function's layout and checks, leaving other functions untouched.
 

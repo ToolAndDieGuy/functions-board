@@ -213,7 +213,7 @@ const assets = code.match(/url\(\s*['"]?(?:https?:)?\/\/|@import|<link\b|<script
 check('A3 no outside fonts, images, styles or scripts', assets.length === 0, assets);
 
 // A4: the messages it sends Home Assistant are on a list; the ones that act are pinned to their places
-const WS_OK = new Set(('automation/config blueprint/substitute config/area_registry/list config/area_registry/update config/auth/list '
+const WS_OK = new Set(('automation/config blueprint/list blueprint/substitute config/area_registry/list config/area_registry/update config/auth/list '
   + 'config/category_registry/create config/category_registry/delete config/category_registry/list config/device_registry/list '
   + 'config/device_registry/update config/entity_registry/get config/entity_registry/list config/entity_registry/update '
   + 'config/floor_registry/list config/label_registry/create config/label_registry/delete config/label_registry/list '

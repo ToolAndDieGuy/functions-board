@@ -368,8 +368,8 @@
  {
   "name": "rules: a quick node suite left out of CI",
   "file": ".github/workflows/validate.yml",
-  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync'",
-  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync'",
+  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|tpl$|replace|kit|ver_diff|tune|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync'",
+  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|tpl$|replace|kit|ver_diff|tune|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync'",
   "suite": "static",
   "expect": "every quick node suite runs in CI"
  },
@@ -4571,5 +4571,48 @@
   "suite": "board-regress",
   "only": "0.24.0 Put back filter",
   "expect": "0.24.0 Put back in This function scope restores only this function's automation and layout"
+ },
+ {
+  "name": "0.24.0 tune: formatDurBack drops minutes on object duration",
+  "file": "custom_components/functions_board/frontend/lib/tune.js",
+  "find": "if (om || 'minutes' in orig) out.minutes = om;",
+  "replace": "if (false) out.minutes = om;",
+  "suite": "tune",
+  "expect": "formatDurBack keeps object shape"
+ },
+ {
+  "name": "0.24.0 tune: expandBlueprint ignores blueprint defaults",
+  "file": "custom_components/functions_board/frontend/lib/tune.js",
+  "find": "if (isObj(rawBp.blueprint)) collectDefaults(rawBp.blueprint.input);",
+  "replace": "if (false) collectDefaults(rawBp.blueprint.input);",
+  "suite": "tune",
+  "expect": "blueprint inputs, !input expansion, and Sandbox execution"
+ },
+ {
+  "name": "0.24.0 tune: Edit bypasses Tune panel and opens HA editor directly",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "if (!ha) { this._tuneOpen(n); return; }",
+  "replace": "if (false) { this._tuneOpen(n); return; }",
+  "suite": "board-regress",
+  "only": "0.24.0 Tune panel",
+  "expect": "0.24.0 Edit opens Tune panel first"
+ },
+ {
+  "name": "0.24.0 tune: Try in sandbox runs original config instead of unsaved edits",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "const draft = tuneApply(t.baseCfg, t.edits);\n      let sandboxCfg = draft;",
+  "replace": "const draft = t.baseCfg;\n      let sandboxCfg = draft;",
+  "suite": "board-regress",
+  "only": "0.24.0 Tune panel",
+  "expect": "0.24.0 Try in sandbox runs unsaved"
+ },
+ {
+  "name": "0.24.0 tune: Save forgets to record an Undo step",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "      this._history(rec.step({\n        label,\n        text: T('tune_step', { name }),",
+  "replace": "      if (false) this._history(rec.step({\n        label,\n        text: T('tune_step', { name }),",
+  "suite": "board-regress",
+  "only": "0.24.0 Tune panel",
+  "expect": "0.24.0 Save writes tuned config through Writer and records an Undo step"
  }
 ]
