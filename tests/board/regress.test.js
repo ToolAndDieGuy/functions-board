@@ -5249,11 +5249,11 @@ test('0.24.0 Tune: More menu, a helper\'s settings, pins and the function\'s Tun
   await ctx.close();
 });
 
-// 0.24.0 found in a real home: a click on the board's empty space closes the drawer (not Home Assistant's editor, a
+// 0.23.2 found in a real home: a click on the board's empty space closes the drawer (not Home Assistant's editor, a
 // sandbox or the debugger, which would lose what the board can't keep); Open Node-RED opens the app's page at the
 // address Home Assistant's frontend has now (/app/<slug>; /hassio/ingress/<slug> was a 404); an On opening snapshot of
 // an unchanged home isn't kept again but is marked checked, and the Snapshots dialog says so
-test('0.24.0 click away closes the drawer; Node-RED\'s page; an unchanged snapshot marked checked', async ({ browser, fake }) => {
+test('0.23.2 click away closes the drawer; Node-RED\'s page; an unchanged snapshot marked checked', async ({ browser, fake }) => {
   fake.store.mode = 'full';
   const { ctx, page } = await imported(browser);
   await openFn(page, /garage/i);
@@ -5266,22 +5266,22 @@ test('0.24.0 click away closes the drawer; Node-RED\'s page; an unchanged snapsh
   await until(() => el(page, (bb) => bb._dw.is('problems') || null), 4000);
   await el(page, (bb) => { bb._view.x += 4000; bb._applyView && bb._applyView(); });
   await clickEmpty();
-  check('0.24.0 a click on the board\'s empty space closes the drawer', await until(() => el(page, (bb) => !bb._dw.state || null), 3000).catch(() => false), null);
+  check('0.23.2 a click on the board\'s empty space closes the drawer', await until(() => el(page, (bb) => !bb._dw.state || null), 3000).catch(() => false), null);
   await el(page, (bb) => bb._openDrawer('/config/automation/edit/1001', 'Editor'));
   await clickEmpty();
   await page.waitForTimeout(300);
-  check('0.24.0 ... but not Home Assistant\'s editor (its unsaved edits are its own)', await el(page, (bb) => bb._dw.is('frame')), null);
+  check('0.23.2 ... but not Home Assistant\'s editor (its unsaved edits are its own)', await el(page, (bb) => bb._dw.is('frame')), null);
   await el(page, (bb) => bb._closeDrawer());
   const nr = await el(page, (bb) => { const was = bb._hass.panels; const a = (bb._hass.panels = Object.assign({}, was, { app: { component_name: 'app' } }), bb._nrPage('a0d7b954_nodered')); bb._hass.panels = Object.assign({}, was); delete bb._hass.panels.app; const b = bb._nrPage('a0d7b954_nodered'); bb._hass.panels = was; return [a, b]; });
-  check('0.24.0 Open Node-RED goes to the app\'s page where Home Assistant\'s frontend has it now, the old address on an older one', nr[0] === '/app/a0d7b954_nodered' && nr[1] === '/hassio/ingress/a0d7b954_nodered', nr);
+  check('0.23.2 Open Node-RED goes to the app\'s page where Home Assistant\'s frontend has it now, the old address on an older one', nr[0] === '/app/a0d7b954_nodered' && nr[1] === '/hassio/ingress/a0d7b954_nodered', nr);
   // two On opening snapshots of the same home: the second isn't kept, the first is marked checked and the dialog says so
   const a = await el(page, (bb) => bb._snaps.take('open'));
   fake.snaps.find((x) => x.meta.id === a.snapshot.id).meta.at -= 3 * 86400;  // taken days ago
   const two = { a, b: await el(page, (bb) => bb._snaps.take('open')) };
-  check('0.24.0 an On opening snapshot of an unchanged home isn\'t kept twice, but is marked checked', two.a.stored && !two.b.stored && two.b.snapshot.id === two.a.snapshot.id && two.b.snapshot.checked >= two.a.snapshot.at, two);
+  check('0.23.2 an On opening snapshot of an unchanged home isn\'t kept twice, but is marked checked', two.a.stored && !two.b.stored && two.b.snapshot.id === two.a.snapshot.id && two.b.snapshot.checked >= two.a.snapshot.at, two);
   await el(page, (bb) => bb._snapOpen());
   const rowText = await until(() => el(page, (bb, id) => { const r = bb._$.modal.querySelector(`.snapdlg [data-key="${id}"]`); return (r && r.textContent) || null; }, two.a.snapshot.id), 5000).catch(() => '');
-  check('0.24.0 ... and the Snapshots dialog says it was checked, unchanged', /unchanged when checked/.test(rowText || ''), rowText);
-  check('0.24.0 click away, Node-RED, checked: no errors', page.logs.length === 0, page.logs);
+  check('0.23.2 ... and the Snapshots dialog says it was checked, unchanged', /unchanged when checked/.test(rowText || ''), rowText);
+  check('0.23.2 click away, Node-RED, checked: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });

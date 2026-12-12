@@ -3147,7 +3147,7 @@ export class FunctionsBoard extends HTMLElement {
       this._nrBack();
       this._fitLitbar();
     }
-    // a click on the board's empty space closes the drawer (0.24.0), unless closing it would lose what the board can't
+    // a click on the board's empty space closes the drawer (0.23.2), unless closing it would lose what the board can't
     // keep: Home Assistant's own editor (its unsaved edits are its own), a sandbox session, the debugger's recording.
     // A Tune panel's unsaved changes are kept (and said so)
     _clickAway() {

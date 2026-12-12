@@ -202,7 +202,8 @@ then lists them in three groups, newest first: **Named**, **Before a change** (e
 as "Before saving an automation"), and **On opening**. Named snapshots are never deleted automatically, up to 25 and
 50 MB of the 80 MB total (leaving at least 30 MB for automatic ones). Each automatic group's heading has **Keep the
 last** to set how many to keep for the home (1 to 100; defaults are the last 20 before a change and the last 5 on
-opening): a smaller number asks first, saying how many go. Every row has **Put back…** and a delete button, which asks
+opening): a smaller number asks first, saying how many go. An automatic snapshot that would be the same as the
+newest in its group isn't kept again; that one's row says *unchanged when checked* with the time instead. Every row has **Put back…** and a delete button, which asks
 in the row itself; a snapshot's **Put back…** view also has **Download as YAML**, to save it as Home Assistant YAML
 (the package layout) for reading or keeping somewhere of your own; what has no YAML of its own (helpers set up through
 a form, labels) is named in a comment. If Home Assistant doesn't answer for some of what's there now, Put back stops
