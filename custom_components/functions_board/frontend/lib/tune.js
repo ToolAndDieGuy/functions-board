@@ -102,29 +102,43 @@ export function durParts(secs) {
 // A step is { path, sec: trigger | condition | action, depth, node, toggle (an object step can be switched off),
 // on, fields: [{ path, kind, key, value, dflt? }], tpls: [{ path, key, template }] }; a heading is { head, depth, n? }
 const TIME_RE = /^\d{1,2}:\d{2}(:\d{2})?$/;
-function step(path, sec, depth, node) {
+// a step's identity for a pin (0.24.0): its id or alias where it has one, else what kind of step it is and what it acts
+// on; never its place in a list or its values, so a pin survives steps added or moved and values changed
+const STEP_KINDS = ['delay', 'wait_template', 'wait_for_trigger', 'if', 'choose', 'repeat', 'parallel', 'sequence', 'event', 'stop', 'variables', 'scene', 'device_id'];
+const ents = (n) => [...toL(n.entity_id), ...toL(n.target && n.target.entity_id), ...toL(n.data && n.data.entity_id), ...toL(n.device_id)].filter((x) => typeof x === 'string').sort().join(',');
+const toL = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);
+export function stepIdent(node, sec) {
+  if (typeof node === 'string') return sec + ':template';
+  if (!isObj(node)) return sec + ':?';
+  if (node.id != null && sec === 'trigger') return 'id=' + node.id;
+  if (typeof node.alias === 'string' && node.alias) return 'alias=' + node.alias;
+  const kind = node.trigger || node.platform || (sec !== 'action' && node.condition) || node.action || node.service || STEP_KINDS.find((k) => k in node) || (node.condition && 'condition:' + node.condition) || '?';
+  return [sec, kind, ents(node), node.event_type || '', node.topic || '', node.event || '', node.at && typeof node.at === 'string' && !/^\d/.test(node.at) ? node.at : ''].join('|');
+}
+function step(path, sec, depth, node, psig) {
   const o = isObj(node);
-  return { path, sec, depth, node, toggle: o, on: !o || node.enabled !== false, fields: [], tpls: [] };
+  return { path, sec, depth, node, toggle: o, on: !o || node.enabled !== false, fields: [], tpls: [], sig: (psig ? psig + '>' : '') + stepIdent(node, sec) };
 }
 function add(r, node, key, kind, path = r.path) {
   if (!isObj(node) || !(key in node)) return;
-  const v = node[key], p = path.concat(key);
+  const v = node[key], p = path.concat(key), sig = r.sig + '#' + p.slice(r.path.length).filter((x) => typeof x === 'string').join('.');
+  const push = (f) => r.fields.push(Object.assign(f, { sig }));
   if (isTpl(v)) { r.tpls.push({ path: p, key, template: v }); return; }
-  if (kind === 'duration') { if (durSecs(v) != null) r.fields.push({ path: p, kind, key, value: v }); return; }
-  if (kind === 'number') { if (typeof v === 'number') r.fields.push({ path: p, kind, key, value: v }); return; }
-  if (kind === 'time') { if (typeof v === 'string' && TIME_RE.test(v)) r.fields.push({ path: p, kind, key, value: v }); return; }
+  if (kind === 'duration') { if (durSecs(v) != null) push({ path: p, kind, key, value: v }); return; }
+  if (kind === 'number') { if (typeof v === 'number') push({ path: p, kind, key, value: v }); return; }
+  if (kind === 'time') { if (typeof v === 'string' && TIME_RE.test(v)) push({ path: p, kind, key, value: v }); return; }
   // a state value: a word or a number (a list or none, any state, is said, not tuned)
-  if (typeof v === 'string') r.fields.push({ path: p, kind: 'text', key, value: v });
-  else if (typeof v === 'number') r.fields.push({ path: p, kind: 'number', key, value: v });
+  if (typeof v === 'string') push({ path: p, kind: 'text', key, value: v });
+  else if (typeof v === 'number') push({ path: p, kind: 'number', key, value: v });
 }
 // a list, or one item written without one
 function each(c, path, fn) {
   if (Array.isArray(c)) c.forEach((x, i) => fn(x, path.concat(i)));
   else if (c != null) fn(c, path);
 }
-function trigs(c, path, depth, out) {
+function trigs(c, path, depth, out, psig = '') {
   each(c, path, (t, p) => {
-    const r = step(p, 'trigger', depth, t);
+    const r = step(p, 'trigger', depth, t, psig);
     out.push(r);
     if (!isObj(t)) return;
     const kind = t.trigger || t.platform;
@@ -144,21 +158,22 @@ function condFields(r, c) {
   if (kind === 'time') { add(r, c, 'after', 'time'); add(r, c, 'before', 'time'); }
   if (kind === 'template') add(r, c, 'value_template');
 }
-function conds(c, path, depth, out) {
+function conds(c, path, depth, out, psig = '') {
   each(c, path, (x, p) => {
-    const r = step(p, 'condition', depth, x);
+    const r = step(p, 'condition', depth, x, psig);
     out.push(r);
     if (typeof x === 'string') { if (isTpl(x)) r.tpls.push({ path: p, key: 'value_template', template: x }); return; }
     if (!isObj(x)) return;
     condFields(r, x);
     // and / or / not, written out or as shorthand ({ and: [...] })
-    if (['and', 'or', 'not'].includes(x.condition)) conds(x.conditions, p.concat('conditions'), depth + 1, out);
-    else ['and', 'or', 'not'].forEach((k) => { if (k in x && !x.condition) conds(x[k], p.concat(k), depth + 1, out); });
+    if (['and', 'or', 'not'].includes(x.condition)) conds(x.conditions, p.concat('conditions'), depth + 1, out, r.sig);
+    else ['and', 'or', 'not'].forEach((k) => { if (k in x && !x.condition) conds(x[k], p.concat(k), depth + 1, out, r.sig + '/' + k); });
   });
 }
-function acts(c, path, depth, out) {
+function acts(c, path, depth, out, psig = '') {
   each(c, path, (a, p) => {
-    const r = step(p, 'action', depth, a);
+    const r = step(p, 'action', depth, a, psig);
+    const q = r.sig;
     out.push(r);
     if (!isObj(a)) return;
     if (typeof a.action === 'string' || typeof a.service === 'string') {
@@ -172,29 +187,30 @@ function acts(c, path, depth, out) {
     }
     add(r, a, 'delay', 'duration');
     if ('wait_template' in a) { add(r, a, 'wait_template'); add(r, a, 'timeout', 'duration'); }
-    if ('wait_for_trigger' in a) { add(r, a, 'timeout', 'duration'); trigs(a.wait_for_trigger, p.concat('wait_for_trigger'), depth + 1, out); }
+    if ('wait_for_trigger' in a) { add(r, a, 'timeout', 'duration'); trigs(a.wait_for_trigger, p.concat('wait_for_trigger'), depth + 1, out, q + '/wait'); }
     if ('condition' in a && !('action' in a)) condFields(r, a);
     if ('if' in a) {
-      out.push({ head: 'if', depth: depth + 1 }); conds(a.if, p.concat('if'), depth + 1, out);
-      out.push({ head: 'then', depth: depth + 1 }); acts(a.then, p.concat('then'), depth + 1, out);
-      if ('else' in a) { out.push({ head: 'else', depth: depth + 1 }); acts(a.else, p.concat('else'), depth + 1, out); }
+      out.push({ head: 'if', depth: depth + 1 }); conds(a.if, p.concat('if'), depth + 1, out, q + '/if');
+      out.push({ head: 'then', depth: depth + 1 }); acts(a.then, p.concat('then'), depth + 1, out, q + '/then');
+      if ('else' in a) { out.push({ head: 'else', depth: depth + 1 }); acts(a.else, p.concat('else'), depth + 1, out, q + '/else'); }
     }
     if ('choose' in a) {
       each(a.choose, p.concat('choose'), (o, op) => {
         out.push({ head: 'option', depth: depth + 1, n: (typeof op[op.length - 1] === 'number' ? op[op.length - 1] : 0) + 1 });
-        if (isObj(o)) { conds(o.conditions, op.concat('conditions'), depth + 1, out); acts(o.sequence, op.concat('sequence'), depth + 1, out); }
+        const os = q + '/option' + (typeof op[op.length - 1] === 'number' ? op[op.length - 1] : 0);
+        if (isObj(o)) { conds(o.conditions, op.concat('conditions'), depth + 1, out, os); acts(o.sequence, op.concat('sequence'), depth + 1, out, os); }
       });
-      if ('default' in a) { out.push({ head: 'default', depth: depth + 1 }); acts(a.default, p.concat('default'), depth + 1, out); }
+      if ('default' in a) { out.push({ head: 'default', depth: depth + 1 }); acts(a.default, p.concat('default'), depth + 1, out, q + '/default'); }
     }
     if (isObj(a.repeat)) {
-      const rp = a.repeat, q = p.concat('repeat');
-      add(r, rp, 'count', 'number', q);
-      if ('while' in rp) { out.push({ head: 'while', depth: depth + 1 }); conds(rp.while, q.concat('while'), depth + 1, out); }
-      if ('until' in rp) { out.push({ head: 'until', depth: depth + 1 }); conds(rp.until, q.concat('until'), depth + 1, out); }
-      out.push({ head: 'repeat', depth: depth + 1 }); acts(rp.sequence, q.concat('sequence'), depth + 1, out);
+      const rp = a.repeat, rq = p.concat('repeat');
+      add(r, rp, 'count', 'number', rq);
+      if ('while' in rp) { out.push({ head: 'while', depth: depth + 1 }); conds(rp.while, rq.concat('while'), depth + 1, out, q + '/while'); }
+      if ('until' in rp) { out.push({ head: 'until', depth: depth + 1 }); conds(rp.until, rq.concat('until'), depth + 1, out, q + '/until'); }
+      out.push({ head: 'repeat', depth: depth + 1 }); acts(rp.sequence, rq.concat('sequence'), depth + 1, out, q + '/repeat');
     }
-    if ('parallel' in a) { out.push({ head: 'parallel', depth: depth + 1 }); acts(a.parallel, p.concat('parallel'), depth + 1, out); }
-    if ('sequence' in a && !('action' in a)) acts(a.sequence, p.concat('sequence'), depth + 1, out);
+    if ('parallel' in a) { out.push({ head: 'parallel', depth: depth + 1 }); acts(a.parallel, p.concat('parallel'), depth + 1, out, q + '/parallel'); }
+    if ('sequence' in a && !('action' in a)) acts(a.sequence, p.concat('sequence'), depth + 1, out, q + '/seq');
   });
 }
 // the top level keys an automation's parts are under (triggers or the older trigger, and so on)
@@ -203,22 +219,35 @@ export function tuneSteps(cfg, dom) {
   const out = { bp: false, settings: [], groups: [] };
   if (!isObj(cfg)) return out;
   const set = { path: [], fields: [] };
-  if (typeof cfg.alias === 'string') set.fields.push({ path: ['alias'], kind: 'alias', key: 'alias', value: cfg.alias });
-  set.fields.push({ path: ['description'], kind: 'desc', key: 'description', value: typeof cfg.description === 'string' ? cfg.description : '', dflt: '' });
+  if (typeof cfg.alias === 'string') set.fields.push({ path: ['alias'], kind: 'alias', key: 'alias', value: cfg.alias, sig: 'set#alias' });
+  set.fields.push({ path: ['description'], kind: 'desc', key: 'description', value: typeof cfg.description === 'string' ? cfg.description : '', dflt: '', sig: 'set#description' });
   if (isObj(cfg.use_blueprint)) { out.bp = true; out.settings = set.fields; return out; }
-  set.fields.push({ path: ['mode'], kind: 'mode', key: 'mode', value: TUNE_MODES.includes(cfg.mode) ? cfg.mode : 'single', dflt: 'single' });
-  if (typeof cfg.max === 'number') set.fields.push({ path: ['max'], kind: 'number', key: 'max', value: cfg.max });
+  set.fields.push({ path: ['mode'], kind: 'mode', key: 'mode', value: TUNE_MODES.includes(cfg.mode) ? cfg.mode : 'single', dflt: 'single', sig: 'set#mode' });
+  if (typeof cfg.max === 'number') set.fields.push({ path: ['max'], kind: 'number', key: 'max', value: cfg.max, sig: 'set#max' });
   out.settings = set.fields;
   if (dom === 'script') {
     const a = []; acts(cfg.sequence, ['sequence'], 0, a);
     out.groups.push({ sec: 'actions', key: 'sequence', rows: a });
-    return out;
+    return unique(out);
   }
   const t = [], c = [], a = [];
   const tk = at(cfg, 'triggers', 'trigger'), ck = at(cfg, 'conditions', 'condition'), ak = at(cfg, 'actions', 'action');
   trigs(cfg[tk], [tk], 0, t); conds(cfg[ck], [ck], 0, c); acts(cfg[ak], [ak], 0, a);
   out.groups.push({ sec: 'triggers', key: tk, rows: t }, { sec: 'conditions', key: ck, rows: c }, { sec: 'actions', key: ak, rows: a });
+  return unique(out);
+}
+// two values with the same identity (two steps alike, with no id or alias) can't be pinned: a pin would land on either
+function unique(out) {
+  const all = tuneFields(out), n = new Map();
+  all.forEach((f) => n.set(f.sig, (n.get(f.sig) || 0) + 1));
+  all.forEach((f) => { if (n.get(f.sig) > 1) f.sig = null; });
   return out;
+}
+// every value's field in one list
+export function tuneFields(st) {
+  const all = st.settings.slice();
+  st.groups.forEach((g) => g.rows.forEach((r) => { if (!r.head) all.push(...r.fields); }));
+  return all;
 }
 // a step switched on or off: off is enabled: false; back on, the key goes unless base had one
 // (switched back to how base had it, the step is base's own again: its keys in their order)
@@ -244,6 +273,44 @@ export function tuneBpFields(cfg, meta) {
   const seen = new Set(defs.map(([k]) => k));
   // inputs it has that the blueprint no longer names still show (as text), never dropped
   Object.keys(have).forEach((k) => { if (!seen.has(k)) defs.push([k, {}]); });
-  return defs.map(([k, x]) => ({ path: ['use_blueprint', 'input', k], kind: 'bp', key: k, name: x.name || k, desc: x.description || '',
+  return defs.map(([k, x]) => ({ path: ['use_blueprint', 'input', k], kind: 'bp', key: k, sig: 'bp#' + k, name: x.name || k, desc: x.description || '',
     selector: isObj(x.selector) ? x.selector : null, value: k in have ? have[k] : x.default, dflt: x.default }));
+}
+
+// ---- a UI helper's settings (0.24.0): what Home Assistant's own helper dialog sets, per kind, as Tune fields. The
+// item is the helper's stored settings (<domain>/list); saving sends it whole through <domain>/update.
+export const HELPER_TUNE = {
+  input_number: [['min', 'number'], ['max', 'number'], ['step', 'number'], ['mode', 'choice', ['slider', 'box']], ['unit_of_measurement', 'text']],
+  input_text: [['min', 'number'], ['max', 'number'], ['pattern', 'text'], ['mode', 'choice', ['text', 'password']]],
+  input_select: [['options', 'lines']],
+  input_datetime: [['has_date', 'bool'], ['has_time', 'bool']],
+  counter: [['initial', 'number'], ['step', 'number'], ['minimum', 'number'], ['maximum', 'number'], ['restore', 'bool']],
+  timer: [['duration', 'duration'], ['restore', 'bool']],
+};
+export function tuneHelperFields(dom, item) {
+  if (!HELPER_TUNE[dom] || !isObj(item)) return [];
+  const out = [{ path: ['name'], kind: 'alias', key: 'name', value: typeof item.name === 'string' ? item.name : '', sig: 'h#name' }];
+  HELPER_TUNE[dom].forEach(([key, kind, opts]) => {
+    const v = item[key];
+    // what the helper has, or what Home Assistant would use (a value it doesn't have yet is still offered)
+    if (kind === 'duration' && v != null && durSecs(v) == null) return;
+    out.push({ path: [key], kind, key, value: v, opts, sig: 'h#' + key, dflt: kind === 'bool' ? false : undefined });
+  });
+  return out;
+}
+// the state attributes a helper's settings show as (what the sandbox reads)
+export function helperAttrs(dom, item) {
+  const a = {};
+  (HELPER_TUNE[dom] || []).forEach(([key, kind]) => {
+    if (item[key] === undefined) return;
+    if (kind === 'duration') { const p = durParts(durSecs(item[key]) || 0); a.duration = `${p.h}:${String(p.m).padStart(2, '0')}:${String(p.s).padStart(2, '0')}`; }
+    else a[key] = item[key];
+  });
+  return a;
+}
+// a pin's identity checked against what's there now: the fields by identity (ambiguous ones are left out)
+export function pinIndex(fields) {
+  const m = new Map();
+  fields.forEach((f) => { if (f.sig) m.set(f.sig, f); });
+  return m;
 }

@@ -142,3 +142,29 @@ try { cfgs.push(['recipe motion light', motionLightAutomation({ motion: 'binary_
   const gone = tuneBpFields({ use_blueprint: { path: 'x', input: { old_input: 1 } } }, { input: {} });
   check('... an input the blueprint no longer names still shows', gone.length === 1 && gone[0].key === 'old_input' && gone[0].selector === null, gone);
 }
+
+// ---- pins (0.24.0): a value's identity, by what its step is
+{
+  const { tuneFields, stepIdent, tuneHelperFields, helperAttrs, pinIndex } = lib;
+  const sigOf = (cfg, re) => tuneFields(tuneSteps(cfg, 'automation')).find((f) => re.test(JSON.stringify(f.path)));
+  const base = { triggers: [{ trigger: 'state', entity_id: 'binary_sensor.door', to: 'on', for: '00:05:00' }], actions: [{ delay: 30 }, { action: 'light.turn_on', target: { entity_id: 'light.hall' }, data: { brightness_pct: 40 } }] };
+  const f1 = sigOf(base, /"triggers",0,"for"/), b1 = sigOf(base, /brightness_pct/);
+  const moved = { triggers: [{ trigger: 'time', at: '07:00:00' }, Object.assign({}, base.triggers[0], { to: 'off', for: '00:09:00' })], actions: [{ action: 'light.turn_off', target: { entity_id: 'light.porch' } }, ...base.actions] };
+  check('pins: a value keeps its identity when steps are added before it and its own or a sibling value changes', sigOf(moved, /"triggers",1,"for"/).sig === f1.sig && sigOf(moved, /brightness_pct/).sig === b1.sig, { f1: f1.sig, b1: b1.sig });
+  check('... and its identity names its step by what it is, not where', /binary_sensor\.door/.test(f1.sig) && !/\d>|00:05/.test(f1.sig), f1.sig);
+  const twin = { triggers: [{ trigger: 'state', entity_id: 'x', for: 5 }, { trigger: 'state', entity_id: 'x', for: 9 }] };
+  check('... two steps alike (no id or alias) can\'t be pinned: a pin would land on either', tuneFields(tuneSteps(twin, 'automation')).filter((f) => f.key === 'for').every((f) => f.sig === null), null);
+  const named = { triggers: [{ trigger: 'state', entity_id: 'x', for: 5, id: 'door' }, { trigger: 'state', entity_id: 'x', for: 9 }] };
+  check('... a trigger id or a step alias tells them apart', tuneFields(tuneSteps(named, 'automation')).filter((f) => f.key === 'for').every((f) => !!f.sig), null);
+  const nested = { actions: [{ if: [{ condition: 'state', entity_id: 'sun.sun', state: 'below_horizon' }], then: [{ delay: 10 }], else: [{ delay: 20 }] }] };
+  const ns = tuneFields(tuneSteps(nested, 'automation')).filter((f) => f.key === 'delay').map((f) => f.sig);
+  check('... the branch a step is in is part of it (then and else apart)', ns.length === 2 && ns[0] !== ns[1] && /\/then>/.test(ns[0]) && /\/else>/.test(ns[1]), ns);
+  check('stepIdent: an alias wins over what the step does', stepIdent({ alias: 'Porch on', action: 'light.turn_on' }, 'action') === 'alias=Porch on', null);
+  check('pinIndex: identities to fields, the unpinnable left out', pinIndex([{ sig: 'a' }, { sig: null }]).size === 1, null);
+  const hf = tuneHelperFields('timer', { id: 't', name: 'T', duration: '00:05:00', restore: true });
+  check('tuneHelperFields: a helper\'s settings by kind, with identities', hf.map((f) => f.key).join() === 'name,duration,restore' && hf.every((f) => /^h#/.test(f.sig)), hf);
+  check('... none for a kind without settings to tune', tuneHelperFields('input_boolean', { name: 'x' }).length === 0, null);
+  check('helperAttrs: as the helper\'s state shows them (a timer\'s duration as H:MM:SS)', helperAttrs('timer', { duration: '00:10:00' }).duration === '0:10:00' && helperAttrs('counter', { step: 2, maximum: 9 }).maximum === 9, null);
+  const ed = tuneEdits({ duration: '00:05:00', name: 'T' }, tunePut({ duration: '00:05:00', name: 'T' }, { duration: '00:05:00', name: 'T' }, ['duration'], durLike(600, '00:05:00')));
+  check('... a helper\'s duration edited in its own form changes only it', ed.length === 1 && ed[0][0] === 'duration', ed);
+}

@@ -377,6 +377,7 @@ export class FunctionsBoard extends HTMLElement {
         <button class="sec" data-act="layout-menu" title="${T('layout_menu_t')}" aria-haspopup="menu"><ha-icon icon="mdi:view-dashboard-edit-outline"></ha-icon><span>${T('layout_menu')}</span></button>
         <span class="sep"></span>
         <button class="sec" data-act="runs" title="${T('every_run_of_every_automation')}"><ha-icon icon="mdi:timeline-clock-outline"></ha-icon><span>${T('runs')}</span></button>
+        <button class="sec" data-act="fn-tune" title="${T('tune_fn_btn_t')}"><ha-icon icon="mdi:tune-variant"></ha-icon><span>${T('tune_btn')}</span></button>
         <button class="sec" data-act="debug" title="${T('debugger_what_happens_in_this')}"><ha-icon icon="mdi:bug-outline"></ha-icon><span>${T('debug_2')}</span></button>
         <button class="sec" data-act="sandbox" title="${T('sbx_button_t')}"><ha-icon icon="mdi:flask-outline"></ha-icon><span>${T('sbx_button')}</span></button>
         <button class="sec vonly" data-act="versions" title="${T('ver_button_t')}"><ha-icon icon="mdi:history"></ha-icon><span>${T('ver_button')}</span></button>
@@ -1624,41 +1625,58 @@ export class FunctionsBoard extends HTMLElement {
         this._positionNodebar();
         return;
       }
+      // by how often it's used (0.24.0): Edit (Home Assistant's own editor or page), Tune, Runs or History, then More
+      // with the rest, chosen for what the box is (_nodeMore)
       const st = this._hass.states[n.key];
       const logic = n.domain === 'automation' || n.domain === 'script';
       const ent = !n.key.includes(':') || n.domain === 'device';
       const acts = [];
       if (n.kind === 'nodered') acts.push(['open', 'mdi:sitemap', T('open_in_node_red')]);
-      else if (logic) acts.push(['open', 'mdi:pencil-outline', T('edit_2')]);
-      else if (n.domain === 'device') acts.push(['open', 'mdi:devices', T('device')]);
+      else if (logic || n.domain === 'device') acts.push(['open', n.domain === 'device' ? 'mdi:devices' : 'mdi:pencil-outline', n.domain === 'device' ? T('device') : T('edit_2')]);
       else {
         const ed = this._editOf(n);
-        if (ed) acts.push(['edit', 'mdi:pencil-outline', T('edit_2'), ed.off || null]);
-        if (ent) acts.push(['open', 'mdi:information-outline', T('details')]);
+        if (ed && !ed.off) acts.push(['edit', 'mdi:pencil-outline', T('edit_2')]);
+        else if (ent) acts.push(['open', 'mdi:information-outline', T('details')]);
       }
-      if (logic && this._itemId(n)) acts.push(['trace', 'mdi:timeline-clock-outline', T('traces_2')]);
-      if (n.domain === 'automation' && st) acts.push(['toggle', st.state === 'on' ? 'mdi:pause-circle-outline' : 'mdi:play-circle-outline', st.state === 'on' ? T('turn_off') : T('turn_on')]);
-      if (n.kind === 'member') acts.push(['remove', 'mdi:link-variant-off', T('remove')]);
-      else if (ent) acts.push(['add', 'mdi:link-variant-plus', T('add_to_function')]);
-      if (this._full() && !n.key.includes(':') && (logic || n.domain === 'scene' || this._scopeOf(n.key) === 'helpers')) acts.push(['delete', 'mdi:delete-outline', T('delete_3')]);
-      const kept = (this._layout(m.label).keep || []).includes(n.key);
-      acts.push(['keep', kept ? 'mdi:pin-off-outline' : 'mdi:pin-outline', kept ? T('unpin') : T('keep_in_place')]);
-      // developer tools (Phase 9)
-      const tools = [];
-      if (this._canTest(n)) tools.push(['test', 'mdi:flask-outline', T('test_2'), this._full() ? null : FULL_ONLY_TEST]);
-      if (this._canExplainTemplate(n)) tools.push(['ts-inspect', 'mdi:code-braces-box', T('ts_explain_btn')]);
-      if (!n.key.includes(':') || n.domain === 'device') {
-        tools.push(['impact', 'mdi:transit-connection-variant', T('imp_btn')]);
-        tools.push(['rep-box', 'mdi:swap-horizontal-bold', T('rep_btn')]);
-      }
-      if (n.domain === 'automation' && st) tools.push(this._watching(n.key) ? ['watch', 'mdi:eye-off-outline', T('stop_watching')] : ['watch', 'mdi:eye-outline', T('watch_triggers')]);
-      if (/^(event|nact):/.test(n.key) || (n.key.startsWith('mqtt:') && (this._hass.config.components || []).includes('mqtt'))) tools.push(['monitor', 'mdi:monitor-eye', T('monitor')]);
-      if (n.key.startsWith('svc:notify.') || (n.domain === 'notify' && st)) tools.push(['messages', 'mdi:message-text-clock-outline', T('messages')]);
-      if (this._canLink(n)) tools.push(['connect', 'mdi:vector-polyline-plus', T('connect'), this._full() ? null : T('drawing_arrows_needs_full_manager')]);
-      this._put(bar, `<span class="nbname">${esc(n.name)}</span>` + mk(acts.map(([a, i, t, off]) => [a, i, t, off || null, a === 'toggle' && st ? `data-state="${esc(st.state)}"` : '']))
-        + (tools.length ? '<span class="nbsep"></span>' + mk(tools) : ''));
+      if (this._canTune(n)) acts.push(['tune', 'mdi:tune-variant', T('tune_btn')]);
+      if (logic && st) acts.push(['runs-item', 'mdi:history', T('runs')]);
+      else if (st && !n.key.includes(':')) acts.push(['history', 'mdi:chart-line', T('history_btn')]);
+      if (this._nodeMoreItems(n).length) acts.push(['node-more', 'mdi:dots-horizontal', T('more_btn')]);
+      this._put(bar, `<span class="nbname">${esc(n.name)}</span>` + mk(acts.map(([a, i, t]) => [a, i, t, null, a === 'node-more' ? 'aria-haspopup="menu"' : ''])));
       bar.hidden = false;
       this._positionNodebar();
+    }
+    // the box's More menu: what's used less often, only what applies to this box, in groups: understand it, try it,
+    // change it, where it sits on the board, delete it
+    _nodeMoreItems(n) {
+      const st = this._hass.states[n.key];
+      const logic = n.domain === 'automation' || n.domain === 'script';
+      const ent = !n.key.includes(':') || n.domain === 'device';
+      const full = this._full();
+      const groups = [[], [], [], [], []];
+      if (logic && this._itemId(n)) groups[0].push({ act: 'trace', icon: 'mdi:timeline-clock-outline', text: T('traces_2') });
+      if (this._canExplainTemplate(n)) groups[0].push({ act: 'ts-inspect', icon: 'mdi:code-braces-box', text: T('ts_explain_btn') });
+      if (!n.key.includes(':') || n.domain === 'device') groups[0].push({ act: 'impact', icon: 'mdi:transit-connection-variant', text: T('imp_btn') });
+      if (!logic && n.domain !== 'device' && ent && n.kind !== 'nodered' && this._editOf(n)) groups[0].push({ act: 'open', icon: 'mdi:information-outline', text: T('details') });
+      if (this._canTest(n)) groups[1].push({ act: 'test', icon: 'mdi:flask-outline', text: T('test_2'), disabled: !full, title: full ? undefined : FULL_ONLY_TEST });
+      if (n.domain === 'automation' && st) groups[1].push(this._watching(n.key) ? { act: 'watch', icon: 'mdi:eye-off-outline', text: T('stop_watching') } : { act: 'watch', icon: 'mdi:eye-outline', text: T('watch_triggers') });
+      if (/^(event|nact):/.test(n.key) || (n.key.startsWith('mqtt:') && (this._hass.config.components || []).includes('mqtt'))) groups[1].push({ act: 'monitor', icon: 'mdi:monitor-eye', text: T('monitor') });
+      if (n.key.startsWith('svc:notify.') || (n.domain === 'notify' && st)) groups[1].push({ act: 'messages', icon: 'mdi:message-text-clock-outline', text: T('messages') });
+      if (n.domain === 'automation' && st) groups[2].push({ act: 'toggle', icon: st.state === 'on' ? 'mdi:pause-circle-outline' : 'mdi:play-circle-outline', text: st.state === 'on' ? T('turn_off') : T('turn_on') });
+      if (this._canLink(n)) groups[2].push({ act: 'connect', icon: 'mdi:vector-polyline-plus', text: T('connect'), disabled: !full, title: full ? undefined : T('drawing_arrows_needs_full_manager') });
+      if (!n.key.includes(':') || n.domain === 'device') groups[2].push({ act: 'rep-box', icon: 'mdi:swap-horizontal-bold', text: T('rep_btn') });
+      const kept = (this._layout(this._model.label).keep || []).includes(n.key);
+      groups[3].push({ act: 'keep', icon: kept ? 'mdi:pin-off-outline' : 'mdi:pin-outline', text: kept ? T('unpin') : T('keep_in_place') });
+      if (n.kind === 'member') groups[3].push({ act: 'remove', icon: 'mdi:link-variant-off', text: T('remove') });
+      else if (ent) groups[3].push({ act: 'add', icon: 'mdi:link-variant-plus', text: T('add_to_function') });
+      if (full && !n.key.includes(':') && (logic || n.domain === 'scene' || this._scopeOf(n.key) === 'helpers')) groups[4].push({ act: 'delete', icon: 'mdi:delete-outline', text: T('delete_3') });
+      return groups.filter((g) => g.length).reduce((out, g) => (out.length ? out.concat([{ sep: true }], g) : g), []);
+    }
+    _nodeMore(anchor) {
+      const n = this._model && this._model.nodes.get(this._sel);
+      if (!n) return;
+      const items = this._nodeMoreItems(n);
+      if (items.length) this._menu(anchor, items, n.name);
     }
     _positionNodebar() {
       const bar = this._$.nodebar;
@@ -2569,6 +2587,10 @@ export class FunctionsBoard extends HTMLElement {
           'remove': (el, { a }) => { this._nodeAction(a, el); },
           'add': (el, { a }) => this._nodeAction(a, el),
           'delete': (el, { a }) => { this._nodeAction(a, el); },
+          'node-more': (el) => { this._nodeMore(el); },
+          'tune': () => { const n = this._model && this._model.nodes.get(this._sel); if (n) this._openTune(n); },
+          'runs-item': () => { if (this._sel) this._openRuns(this._sel); },
+          'history': () => { if (this._sel) this._moreInfo(this._sel, 'history'); },
           'hl': (el) => { const at = this._menuAt(el, 'layout-menu'); if (this._menuEl && this._menuAnchor === at && at === el) this._closeMenu(); else this._hlMenu(at); },
           'hl-mode': (el) => { this._setHl({ mode: el.dataset.mode }); },
           'hl-depth': (el) => { this._setHl({ depth: +el.dataset.depth, mode: ['chain', 'off'].includes((this._data.ui.hl || {}).mode || 'chain') ? 'both' : this._data.ui.hl.mode }); },
@@ -2638,13 +2660,17 @@ export class FunctionsBoard extends HTMLElement {
               window.open(this._dw.state.url, '_blank');
             }
           },
-          'refresh': () => { this._openRuns(); },
+          'refresh': () => { this._openRuns(this._dw.state && this._dw.state.key); },
           'back': () => { if (this._drawerBack === 'debug') this._openDebug(); else this._openRuns(); },
         },
         // the Tune panel (0.24.0)
         tune: {
           'tune-on': (el) => { this._tuneOn(el); },
-          'tune-mode': (el) => { this._tuneMode(el.dataset.v); },
+          'tune-choice': (el) => { this._tuneChoice(el); },
+          'tune-pin': (el) => { this._tunePin(el); },
+          'tune-open': (el) => { this._tuneReopen(el.dataset.k); },
+          'tune-review': () => { this._tuneReview(); },
+          'fn-tune': (el, { need }) => { if (need()) { if (this._dw.is('tune') && this._dw.state.fn) this._closeDrawer(); else this._openFnTune(); } },
           'tune-tpl': (el) => { this._tuneExplain(el); },
           'tune-rep': (el) => { this._repOpen({ from: el.dataset.ref }); },
           'tune-ha': () => { this._tuneHA(); },
@@ -2983,8 +3009,6 @@ export class FunctionsBoard extends HTMLElement {
       if (n.kind === 'nodered') { this._openNodeRed(n.nr.sub, T('node_red_2', { tabLabel: n.nr.tabLabel })); return; }
       if (!ha && this._bldHas(n.key)) { this._bldEdit(n); return; }
       if (n.domain === 'automation' || n.domain === 'script') {
-        // the Tune panel first (0.24.0); Home Assistant's editor is one click away in it
-        if (!ha) { this._openTune(n); return; }
         const id = this._itemId(n);
         if (id) { this._openDrawer(`/config/${n.domain}/edit/${encodeURIComponent(id)}`, n.name); return; }
         this._moreInfo(n.key); return;
@@ -3562,7 +3586,7 @@ export class FunctionsBoard extends HTMLElement {
       } else if (this._model) { this._place(); this._render(); }
     }
     // layout steps: moving boxes, Arrange, frames and notes restore the function's previous layout
-    _snap(label) { const L = this._layout(label); return JSON.stringify({ nodes: L.nodes, frames: L.frames, notes: L.notes, tools: L.tools || [], keep: L.keep || [], dir: L.dir || 'right' }); }
+    _snap(label) { const L = this._layout(label); return JSON.stringify({ nodes: L.nodes, frames: L.frames, notes: L.notes, tools: L.tools || [], keep: L.keep || [], dir: L.dir || 'right', pins: L.pins || [] }); }
     _layoutStep(label, before, text) {
       const after = this._snap(label);
       if (after === before) return;
@@ -3572,7 +3596,9 @@ export class FunctionsBoard extends HTMLElement {
         if (v.tools && v.tools.length) L.tools = v.tools; else delete L.tools;
         if (v.keep && v.keep.length) L.keep = v.keep; else delete L.keep;
         if (v.dir === 'down') L.dir = 'down'; else delete L.dir;
+        if (v.pins && v.pins.length) L.pins = v.pins; else delete L.pins;
         this._save();
+        if (this._dw.is('tune')) this._tuneDraw();
         // test buttons and monitors are boxes on the board: put them back or take them away too
         if (tools && this._model && this._model.label === label) { this._syncTools(); this._startMonitors(); }
       };

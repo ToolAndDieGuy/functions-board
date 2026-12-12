@@ -48,14 +48,16 @@ export const sandboxPart = {
       this._renderNodebar();
       this._renderLegend();
     },
-    // extra (0.11.3): a script not saved yet (a builder's, tried), or one in place of its saved config. dw: the drawer it's
+    // extra (0.11.3): a script not saved yet (a builder's, tried), or one in place of its saved config; or a list of them,
+    // with helpers' settings as states (0.24.0: a function's pinned values, tried together). dw: the drawer it's
     // for; closed (or opened again) while it reads, it makes nothing (0.16.2: one opened again before the first had read
     // everything could end up with the first one's engine)
     async _sbxNew(label, check, extra, dw = this._dw.state) {
       const m = this._model;
       const ids = [...m.nodes.keys()].filter((k) => /^(automation|script)\./.test(k));
       const cfgs = await Promise.all(ids.map((k) => this._fetchConfig(k)));
-      if (extra && extra.cfg) { const i = ids.indexOf(extra.id); if (i < 0) { ids.push(extra.id); cfgs.push(extra.cfg); } else cfgs[i] = extra.cfg; }
+      const extras = (Array.isArray(extra) ? extra : [extra]).filter((x) => x && x.id);
+      extras.forEach((x) => { if (!x.cfg) return; const i = ids.indexOf(x.id); if (i < 0) { ids.push(x.id); cfgs.push(x.cfg); } else cfgs[i] = x.cfg; });
       // whole home: the automations outside the function that its changes reach run too (a check that had some
       // replays them as well)
       const outside = new Set(check ? (check.items || []).filter((k) => /^(automation|script)\./.test(k) && !ids.includes(k)) : []);
@@ -65,8 +67,10 @@ export const sandboxPart = {
       const g = { label, asks: [], tplN: 0, pre: check ? check.answers.slice() : [], outside, extra: extra || null };
       // what you do from here, so the run can be kept as a check: the states it starts from, the clock, the steps
       const now = check ? check.at : Date.now(), states = Object.assign({}, this._hass.states);
-      if (extra && extra.cfg && !states[extra.id]) states[extra.id] = { entity_id: extra.id, state: 'off', attributes: { friendly_name: extra.cfg.alias || extra.id, mode: extra.cfg.mode || 'single' }, last_changed: new Date(now).toISOString(), last_updated: new Date(now).toISOString(), context: {} };
-      if (extra && extra.state) states[extra.id] = extra.state;
+      extras.forEach((x) => {
+        if (x.cfg && !states[x.id]) states[x.id] = { entity_id: x.id, state: 'off', attributes: { friendly_name: x.cfg.alias || x.id, mode: x.cfg.mode || 'single' }, last_changed: new Date(now).toISOString(), last_updated: new Date(now).toISOString(), context: {} };
+        if (x.state) states[x.id] = x.state;
+      });
       if (check) Object.entries(check.start).forEach(([k, v]) => { states[k] = Object.assign({}, states[k] || {}, { state: v.state, attributes: Object.keys(v.attributes || {}).length ? v.attributes : (states[k] || {}).attributes || {} }); });
       g.rec = { at: now, start: this._checkStart(states), items: ids.slice(), steps: [], answers: [] };
       const resolve = (ref) => {
@@ -77,7 +81,7 @@ export const sandboxPart = {
       // the engine's settings, kept: rewinding makes a new one from the same start, and so does the explorer (0.11.2)
       // the helpers that follow what they read: their rules, asked now if the board let go of them (a config changed)
       const derived = this._model ? await this._followRules(this._model.nodes, states) : {};
-      if (extra && extra.derived) derived[extra.id] = extra.derived;
+      extras.forEach((x) => { if (x.derived) derived[x.id] = x.derived; });
       // the triggers of the function's devices (0.13.0): every one the Press row can offer, and MQTT ones' topics
       const dt = await this._devTrigs(this._sbxDevIds(cfgs));
       g.devPress = dt.press;

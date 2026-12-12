@@ -6,12 +6,14 @@ export const debugPart = {
        _dbgSel, _dbgFlt, _dbgScrolled, _dbgSeq (PARTS): only its own methods use them; the other parts ask its
        methods.
        ====================================================================================================== */
-    async _openRuns() {
+    // key (0.24.0): one automation's or script's runs, from its box's bar
+    async _openRuns(key) {
       this._capture = null;
-      this._dw.open('runs');
+      const n = key && this._model && this._model.nodes.get(key);
+      this._dw.open('runs', n ? { key } : {});
       const d = this._$.drawer;
       d.hidden = false;
-      this._put(d, `<div class="dhead"><span class="dtitle">${T('runs_3', { fnName: esc(this._fnName(this._data.ui.current)) })}</span>${btn({ kind: 'icon', act: 'refresh', icon: 'mdi:refresh', label: T('refresh') })}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div><div class="runs"><div class="muted pad">${T('loading')}</div></div>`);
+      this._put(d, `<div class="dhead"><span class="dtitle">${n ? T('runs_of', { name: esc(n.name), fnName: esc(this._fnName(this._data.ui.current)) }) : T('runs_3', { fnName: esc(this._fnName(this._data.ui.current)) })}</span>${btn({ kind: 'icon', act: 'refresh', icon: 'mdi:refresh', label: T('refresh') })}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div><div class="runs"><div class="muted pad">${T('loading')}</div></div>`);
       this._fitLitbar();
       await this._loadRuns();
       this._renderRuns();
@@ -43,9 +45,11 @@ export const debugPart = {
     _renderRuns() {
       const box = this._$.drawer.querySelector('.runs');
       if (!box) return;
-      const runs = this._runs.slice(0, 100);
-      if (!runs.length) { this._put(box, `<div class="muted pad">${T('no_stored_runs_yet_for')}</div>`); return; }
-      this._put(box, `<div class="muted pad small">${T('every_automation_and_script_in')}</div>${runs.map((r, i) => {
+      const key = this._dw.state && this._dw.state.key;
+      const runs = this._runs.map((r, i) => [r, i]).filter(([r]) => !key || r.key === key).slice(0, 100);
+      const all = key ? `<div class="pad">${btn({ kind: 'text', act: 'runs', text: T('runs_all') })}</div>` : '';
+      if (!runs.length) { this._put(box, `<div class="muted pad">${key ? T('runs_none_item') : T('no_stored_runs_yet_for')}</div>${all}`); return; }
+      this._put(box, `${key ? all : `<div class="muted pad small">${T('every_automation_and_script_in')}</div>`}${runs.map(([r, i]) => {
           const n = this._model && this._model.nodes.get(r.key), o = OUTCOME(r);
           return `<button class="run ${o.cls}" data-run="${i}" data-key="${esc(r.key)}"><span class="rt">${esc(clock(r.timestamp && r.timestamp.start))}</span>`
             + `<span class="rn"><b>${esc(n ? n.name : r.item_id)}</b><span>${esc(r.trigger || (r.domain === 'script' ? 'started' : ''))}</span></span>`
