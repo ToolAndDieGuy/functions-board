@@ -2340,6 +2340,7 @@ export const STR = {
     tune_kept: 'Your changes to {name} aren\'t saved yet. They\'re kept until you save or discard them.',
     tune_open_again: 'Open',
     tune_back: 'Back to your changes',
+    snap_checked: 'unchanged when checked {when}',
     tune_btn: 'Tune',
     tune_fn_btn_t: 'The values pinned in this function, from all its parts, to change and try together',
     history_btn: 'History',

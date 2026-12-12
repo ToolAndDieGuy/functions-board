@@ -594,7 +594,7 @@ test('2.7 Node-RED flows: not let in yet, the board asks to open Node-RED and ne
   check('2.7n no ingress session is made', !(await el(page, () => window.__nr.calls)).some((c) => /ingress/.test(c)), await el(page, () => window.__nr.calls));
   check('2.7n no ingress cookie is written', !(await page.evaluate(() => document.cookie)).includes('ingress_session'));
   await btn.click();
-  check('2.7n Open Node-RED opens Home Assistant\'s own Node-RED page in the drawer', await el(page, (b, slug) => b._dw.state && b._dw.state.url === '/hassio/ingress/' + slug, SLUG));
+  check('2.7n Open Node-RED opens Home Assistant\'s own Node-RED page in the drawer', await el(page, (b, slug) => b._dw.state && b._dw.state.url === b._nrPage(slug), SLUG));
   // the Node-RED page lets the browser in; on coming back the flows are read again and kept here
   await el(page, (b) => { window.__nr.open = true; b._closeDrawer(); });
   const kept = await until(async () => { const k = (await ws(page, { type: 'functions_board/nodered' })).kept; return k && k.slug === SLUG ? k : null; }, 8000);
@@ -608,7 +608,7 @@ test('2.7 Node-RED flows: not let in yet, the board asks to open Node-RED and ne
   const t2 = await fbq(page, '.legend .lgerr').textContent();
   check('2.7n not let in, flows kept: they show, marked "as of"', /Node-RED flows as of .+Open Node-RED to read them again/.test(t2) && await el(page, (b) => b._model.nodes.has('nr:t1:a1')), t2);
   await el(page, (b) => b._openItem(b._model.nodes.get('nr:t1:a1')));
-  check('2.7n a kept flow box opens Home Assistant\'s Node-RED page (its own link would not load yet)', await el(page, (b, slug) => b._dw.state && b._dw.state.url === '/hassio/ingress/' + slug, SLUG));
+  check('2.7n a kept flow box opens Home Assistant\'s Node-RED page (its own link would not load yet)', await el(page, (b, slug) => b._dw.state && b._dw.state.url === b._nrPage(slug), SLUG));
   await el(page, (b) => { b._nrWait = false; b._closeDrawer(); });
   await fbq(page, '.legend input[data-nr]').uncheck();
   await page.waitForTimeout(800);

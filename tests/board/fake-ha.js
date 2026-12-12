@@ -472,7 +472,8 @@ class FakeHA {
         if (m.token) delete this.snapParts[m.token];
         const print = JSON.stringify(Object.keys(items).sort().map((k) => [k, items[k]]));
         const lastSame = this.snaps.slice().reverse().find((x) => x.meta.reason === m.reason);
-        if (m.reason !== 'named' && lastSame && lastSame.print === print) return { snapshot: clone(lastSame.meta), stored: false };
+        // as the integration does (0.24.0): not kept again, but marked checked
+        if (m.reason !== 'named' && lastSame && lastSame.print === print) { lastSame.meta.checked = Date.now() / 1000; return { snapshot: clone(lastSame.meta), stored: false }; }
         if (m.reason === 'named' && this.snaps.filter((x) => x.meta.reason === 'named').length >= 25) {
           throw new HAError('too_many', 'At most 25 named snapshots are kept — delete one to make room');
         }

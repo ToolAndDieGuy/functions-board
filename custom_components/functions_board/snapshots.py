@@ -47,7 +47,7 @@ from .storage import Kept
 MAX_PENDING = 4
 
 REASONS = ("open", "write", "named")
-META = ("id", "at", "reason", "name", "desc", "by", "print", "count", "kinds", "cause")
+META = ("id", "at", "reason", "name", "desc", "by", "print", "count", "kinds", "cause", "checked")
 PENDING_SECONDS = 300
 # what the board may send: the kinds it reads through Home Assistant's own APIs
 BOARD_KINDS = ("automation", "script", "scene", "helper")
@@ -324,6 +324,9 @@ class Snapshots:
             # (0.23.0) dedupe per automatic category: an On opening snapshot the same as the newest On opening isn't kept
             last_same = next((s for s in reversed(snaps) if s["reason"] == reason), None)
             if reason != "named" and last_same and last_same.get("print") == print_:
+                # (0.24.0) not kept again, but marked as looked at, so the dialog shows the home was checked and unchanged
+                last_same["checked"] = time.time()
+                self.index.save()
                 return {k: last_same.get(k) for k in META}, False, None
             if reason == "named" and sum(1 for s in snaps if s["reason"] == "named") >= MAX_SNAP_NAMED:
                 return None, False, "too_many"

@@ -2345,7 +2345,7 @@ export class FunctionsBoard extends HTMLElement {
         if (!d.moved) this._select(d.n.key);
         else { this._freeze(L); L.nodes[d.n.key] = { x: d.n.x, y: d.n.y }; this._save(); this._drawEdges(); this._layoutStep(label, d.before, T('move', { name: d.n.name })); }
       } else if (d.type === 'pan') {
-        if (!d.moved) { if (d.borderFrame) this._selectFrame(d.borderFrame); else this._select(null); } else { this._fitNext = null; this._saveView(); }
+        if (!d.moved) { if (d.borderFrame) this._selectFrame(d.borderFrame); else { this._select(null); this._clickAway(); } } else { this._fitNext = null; this._saveView(); }
       } else if (d.type === 'frame') {
         if (d.moved) this._frameDragAt = Date.now();
         if (!d.moved) {
@@ -3146,6 +3146,14 @@ export class FunctionsBoard extends HTMLElement {
       this._hover(null);
       this._nrBack();
       this._fitLitbar();
+    }
+    // a click on the board's empty space closes the drawer (0.24.0), unless closing it would lose what the board can't
+    // keep: Home Assistant's own editor (its unsaved edits are its own), a sandbox session, the debugger's recording.
+    // A Tune panel's unsaved changes are kept (and said so)
+    _clickAway() {
+      const st = this._dw.state;
+      if (!st || ['frame', 'sandbox', 'debug'].includes(st.mode) || this._linking) return;
+      this._closeDrawer();
     }
     // Undo for edits made in Home Assistant's own editor (0.23.0; the watch itself is lib/drawer.js's EditorWatch since
     // 0.24.0): an automation, script or scene opened in the editor from the board (or in a new tab, or the phone app)
