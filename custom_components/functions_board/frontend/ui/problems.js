@@ -454,11 +454,11 @@ export const problemsPart = {
       const known = (x) => this._known(x);
       const ans = all.map((e, i) => (cfgs[i] ? analyze(cfgs[i], e.startsWith('script.'), known) : null));
       await this._reachPrep(ans.flatMap((a) => (a ? a.refs : [])));
-      if (sig !== this._probHomeSig() && !this._ents) return this._probHome;
+      if (!this._data || !this._hass || !this._ents || sig !== this._probHomeSig()) return this._probHome;
 
       const items = all.map((e, i) => {
         const st = this._hass.states[e];
-        return { key: e, cfg: cfgs[i] || null, refs: ans[i] ? ans[i].refs : [], off: !!(st && st.state === 'off') };
+        return { key: e, cfg: cfgs[i] || null, refs: ans[i] ? ans[i].refs : [], off: !!(e.startsWith('automation.') && st && st.state === 'off') };
       });
       const contested = findContestedOutputs(items, { reached: (r) => this._reached(r) });
 
@@ -488,6 +488,7 @@ export const problemsPart = {
         .filter((e) => !e.disabled_by && (HELPER_DOMAINS.has(e.entity_id.split('.')[0]) || HELPER_PLATFORMS.has(e.platform)))
         .map((e) => ({ id: e.entity_id, name: this._nameOf(e.entity_id), labels: e.labels || [] }));
       const orphans = findOrphanHelpers(helpers, usedIds);
+      if (!this._data || !this._hass || !this._ents || sig !== this._probHomeSig()) return this._probHome;
       this._probHome = { sig, contested, orphans: orphans.shown };
       this._applyContestedToModel();
       return this._probHome;
@@ -758,6 +759,7 @@ export const problemsPart = {
         this._chkAll.stopped = true;
         this._chkAll.running = false;
       }
+      this._chkAll = null;
     },
     _chkAllCancel() {
       if (!this._chkAll || !this._chkAll.running) return;
@@ -844,6 +846,7 @@ export const problemsPart = {
         if (this._chkAll !== st || st.cancelled) { st.stopped = true; break; }
         const label = st.fns[i];
         await this._runChecks(label, null, true);
+        if (this._chkAll !== st) return;
         const list = this._checksOf(label);
         const cr = this._checkRes.get(label);
         const resMap = (cr && cr.res) || new Map();
@@ -851,7 +854,7 @@ export const problemsPart = {
         const fails = [];
         list.forEach((c) => {
           const r = resMap.get(c.id);
-          if (!r) return;
+          if (!r) { unsure++; return; }
           if (r.unsure) { unsure++; fails.push({ name: c.name, detail: r.unsure }); }
           else if (r.ok) pass++;
           else {
