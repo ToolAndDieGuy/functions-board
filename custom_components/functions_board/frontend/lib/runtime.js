@@ -11,7 +11,7 @@ export const PARTS = {
   manager: { owns: ['_mgr', '_pick'], table: 'manager' },
   problems: { owns: ['_probs', '_checkRes', '_probScanning', '_chkEdit', '_probMore'], table: 'problems' },
   tools: { owns: ['_pendingTest', '_tw', '_monSubs', '_monData', '_monCount', '_monKind', '_testLog', '_testOk', '_msgs', '_impactTok'], table: 'tools' },
-  debug: { owns: ['_dbg', '_dbgSel', '_dbgFlt', '_dbgScrolled', '_dbgSeq'], table: 'debug' },
+  debug: { owns: ['_dbg', '_dbgSel', '_dbgFlt', '_dbgScrolled', '_dbgSeq', '_wft'], table: 'debug' },
   arrows: { owns: ['_arw', '_tt'], table: 'arrows' },
   sandbox: { owns: [], table: 'sandbox' },
   builders: { owns: ['_bld'], table: 'builders' },

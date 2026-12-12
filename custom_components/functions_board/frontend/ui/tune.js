@@ -655,7 +655,7 @@ export const tunePart = {
 
     _tuneLastRun() {
       const t = this._tune;
-      if (t && t.key) this._openRuns();
+      if (t && t.key) this._wftOpenLastRun(t.key);
     },
 
     _tuneReset() {

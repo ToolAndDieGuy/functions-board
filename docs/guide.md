@@ -88,6 +88,14 @@ the full steps remain available. The sandbox uses the draft. Save checks the sto
 writing and supports Undo. If someone else has edited it, review their changes before reapplying yours. This
 check cannot rule out another edit arriving during the write. YAML-only items and saved versions are read-only.
 
+### Timeline and Why did this change?
+
+In **Runs**, choose **Timeline** to browse an hour, six hours or a day. **Why changed?** starts from an entity.
+A trace match needs a matching run ID or an unambiguous context and entity. A parent link follows an explicit
+parent context. The logbook can still name a source after the trace expires. A missing source stays unknown.
+The view shows up to 500 entities, 150 timeline rows or the latest 25 changes for one entity. Home Assistant
+can omit events. Use refresh to retry if a history source was unavailable.
+
 ## Debugging
 
 **The debugger** lists what happened in the function, with what caused each step: here a test set the garage door to open, which ran "Garage: start open timer", which started the timer. Picking a row lights up the chain that led to it, one step at a time.

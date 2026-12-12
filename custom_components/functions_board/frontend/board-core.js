@@ -1638,6 +1638,7 @@ export class FunctionsBoard extends HTMLElement {
       if (this._canExplainTemplate(n)) tools.push(['ts-inspect', 'mdi:code-braces-box', T('ts_explain_btn')]);
       if (!n.key.includes(':') || n.domain === 'device') {
         tools.push(['impact', 'mdi:transit-connection-variant', T('imp_btn')]);
+        if (!n.key.includes(':') && !logic) tools.push(['why-box', 'mdi:help-circle-outline', T('wft_box_btn')]);
         tools.push(['rep-box', 'mdi:swap-horizontal-bold', T('rep_btn')]);
       }
       if (n.domain === 'automation' && st) tools.push(this._watching(n.key) ? ['watch', 'mdi:eye-off-outline', T('stop_watching')] : ['watch', 'mdi:eye-outline', T('watch_triggers')]);
@@ -2590,7 +2591,7 @@ export class FunctionsBoard extends HTMLElement {
               window.open(this._drawer.url, '_blank');
             }
           },
-          'refresh': () => { this._openRuns(); },
+          'refresh': () => { this._wftRefresh(); },
           'back': () => { if (this._drawerBack === 'debug') this._openDebug(); else this._openRuns(); },
         },
         // problems and saved checks
@@ -2640,6 +2641,14 @@ export class FunctionsBoard extends HTMLElement {
           'flow-undo': () => { if (this._flow && this._flow.act && this._sbx) this._sbxRewind(this._flow.act.step0); },
           'flow-ghost': (el) => { const f = this._flow, i = f ? f.steps.findIndex((x) => x.box === el.dataset.g || x.links.some((l) => l.a === el.dataset.g || l.b === el.dataset.g)) : -1; if (i >= 0) this._flowGo(i, true); },
           'lit-trace': () => { this._openLitTrace(); },
+          'wft-tab': (el) => { this._wftTab(el.dataset.v); },
+          'wft-win': (el) => { this._wftWin(+el.dataset.v); },
+          'wft-pick': (el) => this._wftPick(el.dataset.id),
+          'why-open': () => { this._openRuns({ tab: 'why' }); },
+          'why-box': () => { if (this._sel) this._openRuns({ tab: 'why', entityId: this._sel }); },
+          'wft-why-go': () => { this._wftWhyGo(); },
+          'wft-why-ent': (el) => { this._wftLoadWhy(el.dataset.k); },
+          'wft-why-show': (el) => this._wftWhyShow(+el.dataset.i, el.dataset.lid),
         },
         // versions
         versions: {
@@ -2799,12 +2808,12 @@ export class FunctionsBoard extends HTMLElement {
     // a field changed: each part looks at it in turn, and the first that knows it handles it
     _onChange(e) {
       const t = e.target;
-      if (this._tuneChange(t) || this._snapsChange(t) || this._diagChange(t) || this._verChange(t) || this._twChange(t) || this._repChange(t) || this._bldChange(t) || this._sbxChange(t) || this._nrChange(t) || this._testChange(t) || this._arwChange(t) || this._togChange(t) || this._fnChange(t) || this._mgrChange(t)) return;
+      if (this._tuneChange(t) || this._wftChange(t) || this._snapsChange(t) || this._diagChange(t) || this._verChange(t) || this._twChange(t) || this._repChange(t) || this._bldChange(t) || this._sbxChange(t) || this._nrChange(t) || this._testChange(t) || this._arwChange(t) || this._togChange(t) || this._fnChange(t) || this._mgrChange(t)) return;
     }
     // typed into: the same, for what each part reads as it's typed
     _onInput(e) {
       const t = e.target;
-      if (this._tuneInput(t) || this._snapsInput(t) || this._twInput(t) || this._txInput(t) || this._repInput(t) || this._bldInput(t) || this._testChange(t) || this._arwInput(t) || this._mgrInput(t) || this._findInput(t) || this._fnInput(t) || this._noteInput(t)) return;
+      if (this._tuneInput(t) || this._wftInput(t) || this._snapsInput(t) || this._twInput(t) || this._txInput(t) || this._repInput(t) || this._bldInput(t) || this._testChange(t) || this._arwInput(t) || this._mgrInput(t) || this._findInput(t) || this._fnInput(t) || this._noteInput(t)) return;
     }
     // the Arrows menu's and the Key's switches (core: what the board shows)
     _togChange(t) {

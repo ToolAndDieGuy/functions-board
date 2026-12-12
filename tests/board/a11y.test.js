@@ -113,6 +113,15 @@ test('a11y', async ({ browser }) => {
       await fbq(page, '.drawer [data-act="tune-pins"]').click();
     }
     await el(page, (b) => b._closeDrawer());
+    // 0.24.0: Runs Timeline and Why changed?
+    await fbq(page, '[data-act="runs"]').first().click();
+    await fbq(page, '.drawer .wfttabs [data-v="timeline"]').click();
+    await fbq(page, '.drawer .wftbar').waitFor({ timeout: 5000 });
+    await audit(page, 'runs timeline', found);
+    await fbq(page, '.drawer .wfttabs [data-v="why"]').click();
+    await fbq(page, '.drawer input[name="wft_ent"]').waitFor({ timeout: 5000 });
+    await audit(page, 'why changed', found);
+    await el(page, (b) => b._closeDrawer());
     // 0.11.3: the notification builder, with a button
     await el(page, (b) => b._bldNew()); await fbq(page, '.modal .nbdlg').waitFor();
     await fbq(page, '.modal [data-act="nb-add-btn"]').click(); await fbq(page, '.modal input[name="nbq"]').check(); await page.waitForTimeout(300);

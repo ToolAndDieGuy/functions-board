@@ -1017,4 +1017,19 @@ button:focus-visible,.chip:focus-visible,.mi:focus-visible{outline:2px solid var
 .tnfbtns [data-act="tune-try"]{margin-right:auto}
 .drawer .dhead .fbb-text{min-height:var(--fb-h-dense);padding:0 var(--fb-s2);white-space:nowrap}
 .tnmeta .fbb-text{min-height:var(--fb-h-dense);padding:0 var(--fb-s2);margin-left:auto}
+/* 0.24.0: Whole-function timeline & Why did this change? */
+.wfttabs{flex:none;padding:var(--fb-s1) var(--fb-s3) 0;border-bottom:1px solid var(--divider-color)}
+.wftbar{display:flex;align-items:center;justify-content:space-between;gap:var(--fb-s2);padding:var(--fb-s2) var(--fb-s3)}
+.wftpick{display:flex;flex-direction:column;gap:var(--fb-s2);padding:var(--fb-s3);border-bottom:1px solid var(--divider-color)}
+.wftpick .wftbar{padding:0}
+.wftrow{display:flex;gap:var(--fb-s2);align-items:center}
+.wftrow input{flex:1;min-width:0;padding:var(--fb-s2) var(--fb-s3);border-radius:var(--fb-r1);border:1px solid var(--divider-color);background:var(--primary-background-color);color:var(--primary-text-color);font:inherit;font-size:var(--fb-t-md)}
+.wftrow .fbb{min-height:var(--fb-h-dense);padding:0 var(--fb-s3)}
+.wftchips{display:flex;flex-wrap:wrap;gap:var(--fb-s1)}
+.wftlist{display:flex;flex-direction:column;gap:var(--fb-s2);padding:var(--fb-s3)}
+.wftcard{display:flex;flex-direction:column;gap:var(--fb-s1);padding:var(--fb-s2) var(--fb-s3);border:1px solid var(--divider-color);border-radius:var(--fb-r1);background:var(--secondary-background-color)}
+.wftctop{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--fb-s2)}
+.wftsum{font-size:var(--fb-t-md);color:var(--primary-text-color);line-height:1.4;overflow-wrap:anywhere}
+.wftcacts{display:flex;flex-wrap:wrap;gap:var(--fb-s2);margin-top:var(--fb-s1)}
+.wftcacts .fbb{min-height:var(--fb-h-dense);padding:0 var(--fb-s2)}
 `;

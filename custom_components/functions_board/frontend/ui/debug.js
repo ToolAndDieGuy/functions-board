@@ -1,21 +1,340 @@
-import { DBG_BACK, DBG_FILTERS, DBG_ICON, DBG_QUIET, OUTCOME, T, btn, clock, clockShort, esc, runPath, srcKey, tabs, toList, trigVar, whyStopped } from '../lib/index.js';
+import { DBG_BACK, DBG_FILTERS, DBG_ICON, DBG_QUIET, OUTCOME, T, btn, buildTimeline, clock, clockShort, esc, runPath, seg, srcKey, tabs, tag, timelineChain, toList, traceWhy, trigVar, whyStopped } from '../lib/index.js';
 
 export const debugPart = {
     /* ======================================================================================================
-       part: debug: the debugger and the runs: recording, the timeline, why a run did or didn't happen Owns _dbg,
-       _dbgSel, _dbgFlt, _dbgScrolled, _dbgSeq (PARTS): only its own methods use them; the other parts ask its
-       methods.
+       part: debug: the debugger, runs, whole-function timeline and "Why did this change?" Owns _dbg,
+       _dbgSel, _dbgFlt, _dbgScrolled, _dbgSeq, _wft (PARTS): only its own methods use them; the other parts
+       ask its methods.
        ====================================================================================================== */
-    async _openRuns() {
-      this._leaveDrawerMode();
+    async _openRuns(opt = {}) {
+      const hasFn = !!(this._model && this._data && this._data.ui.current);
+      const tab = opt.tab || (hasFn ? 'runs' : 'why');
+      if (!hasFn && tab !== 'why') return;
+      if (!this._leaveDrawerMode()) return;
       this._capture = null;
       this._drawer = { mode: 'runs' };
+      const prev = this._wft;
+      const seq = ((prev && prev.seq) || 0) + 1;
+      this._wft = {
+        seq,
+        tab,
+        hours: opt.hours || (prev && prev.hours) || 6,
+        tl: null,
+        whyEnt: opt.entityId != null ? opt.entityId : (prev && prev.whyEnt) || '',
+        why: null,
+        sel: null,
+        users: (prev && prev.users) || new Map(),
+        loading: false,
+      };
       const d = this._$.drawer;
       d.hidden = false;
-      this._put(d, `<div class="dhead"><span class="dtitle">${T('runs_3', { fnName: esc(this._fnName(this._data.ui.current)) })}</span>${btn({ kind: 'icon', act: 'refresh', icon: 'mdi:refresh', label: T('refresh') })}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div><div class="runs"><div class="muted pad">${T('loading')}</div></div>`);
+      const title = hasFn
+        ? T('runs_3', { fnName: esc(this._fnName(this._data.ui.current)) })
+        : T('wft_why_title');
+      const tabBar = hasFn
+        ? `<div class="wfttabs">${tabs({ act: 'wft-tab', value: tab, label: T('wft_tabs_a'), items: [['runs', T('runs')], ['timeline', T('wft_tab_tl')], ['why', T('wft_tab_why')]] })}</div>`
+        : '';
+      this._put(d, `<div class="dhead"><span class="dtitle">${title}</span>${btn({ kind: 'icon', act: 'refresh', icon: 'mdi:refresh', label: T('refresh') })}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>${tabBar}<div class="runs"><div class="muted pad">${T('loading')}</div></div>`);
       this._fitLitbar();
-      await this._loadRuns();
-      this._renderRuns();
+      const session = this._wft;
+      await this._wftLoadActive();
+      return this._wft === session && this._drawer?.mode === 'runs' && session.tab === tab;
+    },
+    _wftRefresh() {
+      const w = this._wft;
+      if (!w || !this._drawer || this._drawer.mode !== 'runs') { this._openRuns(); return; }
+      this._openRuns({ tab: w.tab, hours: w.hours, entityId: w.whyEnt });
+    },
+    async _wftTab(tab) {
+      const w = this._wft;
+      if (!w || !this._drawer || this._drawer.mode !== 'runs') return;
+      if (w.tab === tab) return;
+      ++w.seq;
+      w.loading = false;
+      w.tab = tab;
+      w.sel = null;
+      const tb = this._$.drawer.querySelector('.wfttabs');
+      if (tb) this._put(tb, tabs({ act: 'wft-tab', value: tab, label: T('wft_tabs_a'), items: [['runs', T('runs')], ['timeline', T('wft_tab_tl')], ['why', T('wft_tab_why')]] }));
+      await this._wftLoadActive();
+    },
+    async _wftWin(hours) {
+      const w = this._wft;
+      if (!w || !hours) return;
+      w.hours = hours;
+      w.tl = null;
+      w.why = null;
+      await this._wftLoadActive();
+    },
+    async _wftLoadActive() {
+      const w = this._wft;
+      if (!w || !this._drawer || this._drawer.mode !== 'runs') return;
+      if (w.tab === 'runs') {
+        await this._loadRuns();
+        if (this._wft === w && w.tab === 'runs') this._renderRuns();
+        return;
+      }
+      if (w.tab === 'timeline') {
+        await this._wftLoadTimeline();
+        return;
+      }
+      if (w.tab === 'why') {
+        if (w.whyEnt) await this._wftLoadWhy(w.whyEnt);
+        else this._wftRenderWhy();
+      }
+    },
+    async _wftUsers() {
+      const w = this._wft;
+      if (!w) return new Map();
+      if (!w.users.size) {
+        const us = await this._ws({ type: 'config/auth/list' }, { optional: 'user names may be unavailable on restricted profiles', fallback: [] });
+        (us || []).forEach((u) => w.users.set(u.id, u.name));
+      }
+      return w.users;
+    },
+    _wftUserName(id) {
+      if (!id) return T('a_user');
+      if (this._hass && this._hass.user && id === this._hass.user.id) return T('you');
+      return (this._wft && this._wft.users.get(id)) || (this._dbg && this._dbg.users.get(id)) || T('a_user');
+    },
+    async _wftAllTraces(scopeMap) {
+      const lists = await Promise.all(['automation', 'script'].map((dom) => this._ws({ type: 'trace/list', domain: dom }, { optional: 'traces may be unavailable if trace integration is off', fallback: null })
+        .then((l) => l?.map((r) => Object.assign({}, r, { domain: dom })))));
+      const map = scopeMap || this._wftHomeLogicMap();
+      const rows = lists.flat().filter(Boolean)
+        .filter((r) => map.has(r.domain + ':' + r.item_id))
+        .map((r) => Object.assign({}, r, { key: map.get(r.domain + ':' + r.item_id) }));
+      return { rows, partial: lists.some((l) => !l) };
+    },
+    _wftHomeLogicMap() {
+      const map = new Map();
+      (this._ents || []).forEach((e) => {
+        if (!/^(automation|script)\./.test(e.entity_id)) return;
+        const dom = e.entity_id.split('.')[0];
+        const id = e.unique_id || (dom === 'script' ? e.entity_id.slice(7) : null);
+        if (id) map.set(dom + ':' + id, e.entity_id);
+      });
+      Object.entries((this._hass && this._hass.states) || {}).forEach(([k, st]) => {
+        if (k.startsWith('automation.') && st && st.attributes && st.attributes.id) {
+          map.set('automation:' + st.attributes.id, k);
+        } else if (k.startsWith('script.')) {
+          map.set('script:' + k.slice(7), k);
+        }
+      });
+      return map;
+    },
+    async _wftLoadTimeline() {
+      const w = this._wft, m = this._model;
+      if (!w || !m) return;
+      const seq = ++w.seq;
+      w.loading = true;
+      this._wftRenderTimeline();
+      const now = Date.now();
+      const sinceMs = now - w.hours * 3600000;
+      const start = new Date(sinceMs).toISOString();
+      const end = new Date(now).toISOString();
+      const ents = this._dbgEntities();
+      const fnMap = new Map();
+      m.nodes.forEach((n, k) => {
+        if (n.kind === 'outside' || (n.domain !== 'automation' && n.domain !== 'script')) return;
+        const id = this._itemId(n);
+        if (id) fnMap.set(n.domain + ':' + id, k);
+      });
+      const [events, traceResult] = await Promise.all([
+        ents.length
+          ? this._ws({ type: 'logbook/get_events', start_time: start, end_time: end, entity_ids: ents.slice(0, 500) }, { optional: 'logbook history may be disabled or unavailable', fallback: null })
+          : Promise.resolve([]),
+        fnMap.size ? this._wftAllTraces(fnMap) : Promise.resolve({ rows: [] }),
+        this._wftUsers(),
+      ]);
+      if (this._wft !== w || w.seq !== seq || !this._drawer || this._drawer.mode !== 'runs') return;
+      w.loading = false;
+      const traces = traceResult.rows;
+      w.notice = this._wftNotice(events, traceResult);
+      w.truncated = ents.length > 500;
+      w.tl = buildTimeline(events || [], traces || [], {
+        nameOf: (k) => this._boxName(k),
+        userName: (id) => this._wftUserName(id),
+        sinceMs,
+      });
+      this._wftRenderTimeline();
+    },
+    _wftNotice(events, traces) {
+      const notes = [];
+      if (!events) notes.push(T('wft_unavailable'));
+      if (traces.partial) notes.push(T('wft_trace_missing'));
+      return notes.length ? '<div class="muted pad" role="status">' + esc(notes.join(' ')) + '</div>' : '';
+    },
+    _wftWinBar(hours) {
+      return `<div class="wftbar">${seg({ act: 'wft-win', value: String(hours), label: T('wft_win_a'), options: [['1', T('wft_1h')], ['6', T('wft_6h')], ['24', T('wft_24h')]] })}</div>`;
+    },
+    _wftRenderTimeline() {
+      const w = this._wft, box = this._$.drawer.querySelector('.runs');
+      if (!w || !box || w.tab !== 'timeline') return;
+      const head = this._wftWinBar(w.hours) + (w.loading ? '' : w.notice || '')
+        + (!w.loading && w.truncated ? `<div class="muted pad">${T('wft_partial_home')}</div>` : '')
+        + (!w.loading && w.tl?.length > 150 ? `<div class="muted pad">${T('wft_partial', { n: 150, total: w.tl.length })}</div>` : '');
+      if (w.loading) { this._put(box, `${head}<div class="muted pad">${T('loading')}</div>`); return; }
+      const list = (w.tl || []).slice(0, 150);
+      if (!list.length) { this._put(box, `${head}<div class="muted pad">${T('wft_tl_empty')}</div>`); return; }
+      const rows = list.map((e) => {
+        const icon = e.kind === 'run' ? 'mdi:play-circle-outline' : e.kind === 'state' ? 'mdi:swap-horizontal' : 'mdi:text-box-outline';
+        const main = e.kind === 'state'
+          ? `${e.name} → ${this._fmtState(e.key, e.state)}`
+          : e.kind === 'run'
+            ? `${e.name}${e.outcome ? ' · ' + e.outcome.text.toLowerCase() : ''}`
+            : e.text;
+        const subParts = [];
+        if (e.kind === 'run' && e.src) subParts.push(T('triggered_by_2', { src: e.src }));
+        else if (e.cause && e.cause.text) subParts.push(T('by', { text: e.cause.text }));
+        const badge = e.hasTrace ? tag(T('wft_trace_tag'), 'blue') : tag(e.kind === 'state' && e.cause.kind === 'external' ? T('wft_unknown') : T('wft_log_only_tag'));
+        const cls = (e.outcome && e.outcome.cls) || '';
+        return `<button class="dbrow k-${esc(e.kind)} ${cls}${w.sel === e.id ? ' on' : ''}" data-act="wft-pick" data-id="${esc(e.id)}" data-key="${esc(e.key || '')}">`
+          + `<span class="rt">${esc(clock(new Date(e.t).toISOString()))}</span><ha-icon icon="${icon}"></ha-icon>`
+          + `<span class="dm"><b>${esc(main)}</b>${subParts.length ? `<span>${esc(subParts.join(' · '))}</span>` : ''}</span>${badge}</button>`;
+      }).join('');
+      this._put(box, `${head}<div class="muted pad small">${T('wft_tl_note')}</div>${rows}`);
+    },
+    async _wftPick(id) {
+      const w = this._wft;
+      if (!w || !w.tl) return;
+      const e = w.tl.find((x) => x.id === id);
+      if (!e) return;
+      w.sel = id;
+      this._wftRenderTimeline();
+      const chain = timelineChain(e, w.tl);
+      const runEntry = chain.slice().reverse().find((x) => x.traceRef) || (e.traceRef ? e : null);
+      const steps = chain.map((x) => (x.kind === 'state'
+        ? { kind: 'state', key: x.key, state: x.state, t: x.t }
+        : x.kind === 'run'
+          ? { kind: 'run', key: x.key, t: x.t, run: x.traceRef || null }
+          : { kind: 'log', key: x.key, text: x.text, t: x.t }));
+      if (runEntry && runEntry.traceRef) {
+        await this._showRun({ kind: 'run', key: runEntry.traceRef.key || runEntry.key, t: runEntry.t, run: runEntry.traceRef }, steps);
+      } else {
+        this._lightSteps(steps);
+      }
+    },
+    async _wftLoadWhy(entityId) {
+      const w = this._wft;
+      if (!w) return;
+      const eid = String(entityId || '').trim();
+      w.whyEnt = eid;
+      const seq = ++w.seq;
+      if (!eid) { w.loading = false; w.why = null; this._wftRenderWhy(); return; }
+      w.loading = true;
+      this._wftRenderWhy();
+      const now = Date.now();
+      const sinceMs = now - w.hours * 3600000;
+      const start = new Date(sinceMs).toISOString();
+      const end = new Date(now).toISOString();
+      const [events, traceResult] = await Promise.all([
+        this._ws({ type: 'logbook/get_events', start_time: start, end_time: end, entity_ids: [eid] }, { optional: 'logbook history may be disabled or unavailable', fallback: null }),
+        this._wftAllTraces(null),
+        this._wftUsers(),
+      ]);
+      if (this._wft !== w || w.seq !== seq || !this._drawer || this._drawer.mode !== 'runs') return;
+      w.loading = false;
+      const traces = traceResult.rows;
+      w.notice = this._wftNotice(events, traceResult);
+      w.why = traceWhy(eid, events || [], traces || [], {
+        nameOf: (k) => this._nameOf(k),
+        userName: (id) => this._wftUserName(id),
+        sinceMs,
+      });
+      this._wftRenderWhy();
+    },
+    _wftFnFor(keys) {
+      const fns = (this._data && this._data.functions) || [];
+      const cur = this._data && this._data.ui.current;
+      const hasAny = (lid) => keys.some((k) => {
+        if (!k) return false;
+        const reg = this._entMap.get(k);
+        if (reg && (reg.labels || []).includes(lid)) return true;
+        return lid === cur && this._model && this._model.nodes.has(k);
+      });
+      if (cur && hasAny(cur)) return cur;
+      return fns.find((lid) => hasAny(lid)) || null;
+    },
+    _wftRenderWhy() {
+      const w = this._wft, box = this._$.drawer.querySelector('.runs');
+      if (!w || !box || w.tab !== 'why') return;
+      const fnEnts = this._model
+        ? [...this._model.nodes.keys()].filter((k) => !k.includes(':') && !/^(automation|script)\./.test(k)).slice(0, 8)
+        : [];
+      const allEnts = Object.keys((this._hass && this._hass.states) || {}).filter((k) => !/^(automation|script)\./.test(k)).sort().slice(0, 400);
+      const chips = fnEnts.length
+        ? `<div class="wftchips">${fnEnts.map((k) => `<button class="chip${w.whyEnt === k ? ' on' : ''}" data-act="wft-why-ent" data-k="${esc(k)}">${esc(this._boxName(k))}</button>`).join('')}</div>`
+        : '';
+      const picker = (w.loading ? '' : w.notice || '') + `<div class="wftpick"><div class="wftrow"><input type="text" name="wft_ent" list="wft-ents" value="${esc(w.whyEnt)}" placeholder="${esc(T('wft_pick_ph'))}" aria-label="${esc(T('wft_pick_a'))}">${btn({ kind: 'secondary', act: 'wft-why-go', text: T('wft_why_go') })}</div>${chips}${this._wftWinBar(w.hours)}<datalist id="wft-ents">${allEnts.map((k) => `<option value="${esc(k)}">${esc(this._nameOf(k))}</option>`).join('')}</datalist></div>`;
+      if (w.loading) { this._put(box, `${picker}<div class="muted pad">${T('loading')}</div>`); return; }
+      if (!w.whyEnt) { this._put(box, `${picker}<div class="muted pad">${T('wft_why_hint')}</div>`); return; }
+      const res = w.why;
+      if (!res || !res.changes.length) {
+        this._put(box, `${picker}<div class="muted pad">${T('wft_why_none', { name: esc(this._nameOf(w.whyEnt)) })}</div>`);
+        return;
+      }
+      const rows = res.changes.map((c, i) => {
+        const fnLid = this._wftFnFor([c.runKey, res.entityId]);
+        const fnName = fnLid ? this._fnName(fnLid) : '';
+        const traceNote = (c.hasTrace ? tag(T('wft_trace_tag'), 'blue')
+          : tag(c.evidence === 'unknown' ? T('wft_unknown') : T('wft_log_only_tag')))
+          + (c.parentLink ? tag(T('wft_parent')) : '');
+        const showBtn = fnLid
+          ? btn({ kind: 'text', act: 'wft-why-show', icon: 'mdi:map-marker-path', text: fnLid === (this._data && this._data.ui.current) ? T('wft_light_here') : T('wft_open_fn', { fnName }), data: { i: String(i), lid: fnLid } })
+          : '';
+        return `<div class="wftcard"><div class="wftctop"><span class="wftsum">${esc(c.summary)}</span>${traceNote}</div>`
+          + (c.runKey && !c.hasTrace ? `<div class="muted small">${T('wft_no_trace_note')}</div>` : '')
+          + (showBtn ? `<div class="wftcacts">${showBtn}</div>` : '')
+          + `</div>`;
+      }).join('');
+      const limit = res.total > res.changes.length ? T('wft_partial', { n: res.changes.length, total: res.total }) : '';
+      this._put(box, `${picker}${esc(limit)}<div class="wftlist">${rows}</div>`);
+    },
+    async _wftWhyShow(idx, fnLid) {
+      const w = this._wft;
+      const c = w && w.why && w.why.changes[idx];
+      if (!c) return;
+      if (fnLid && fnLid !== (this._data && this._data.ui.current)) {
+        await this._open(fnLid);
+      }
+      if (this._wft !== w || this._drawer?.mode !== 'runs' || w.why?.changes[idx] !== c || !this._model) return;
+      const steps = c.steps.map((x) => (x.kind === 'run'
+        ? { kind: 'run', key: x.key, t: x.t, run: x.traceRef || null }
+        : { kind: 'state', key: x.key, state: x.state || '', t: x.t }));
+      if (c.traceRef && c.runKey) {
+        await this._showRun({ kind: 'run', key: c.runKey, t: c.t, run: c.traceRef }, steps);
+      } else {
+        this._lightSteps(steps);
+      }
+    },
+    _wftInput(el) {
+      if (!el || el.name !== 'wft_ent' || !this._wft) return false;
+      this._wft.whyEnt = el.value;
+      return true;
+    },
+    _wftChange(el) {
+      if (!el || el.name !== 'wft_ent' || !this._wft) return false;
+      const v = el.value.trim();
+      this._wft.whyEnt = v;
+      if (v && this._hass && this._hass.states[v]) this._wftLoadWhy(v);
+      return true;
+    },
+    _wftWhyGo() {
+      const inp = this._$.drawer.querySelector('input[name="wft_ent"]');
+      const v = (inp ? inp.value : (this._wft && this._wft.whyEnt) || '').trim();
+      if (v) this._wftLoadWhy(v);
+    },
+    // From Tune panel's "Last time this ran": open latest kept trace, or fall back to whole-function timeline
+    async _wftOpenLastRun(key) {
+      if (!key || !this._model) return;
+      if (!(await this._openRuns({ tab: 'runs' }))) return;
+      const idx = (this._runs || []).findIndex((r) => r.key === key);
+      if (idx >= 0) {
+        this._openRun(idx);
+      } else {
+        await this._wftTab('timeline');
+        if (this._wft && this._wft.hours < 24) await this._wftWin(24);
+      }
     },
     async _loadRuns() {
       const m = this._model;
@@ -43,7 +362,7 @@ export const debugPart = {
     },
     _renderRuns() {
       const box = this._$.drawer.querySelector('.runs');
-      if (!box) return;
+      if (!box || (this._wft && this._wft.tab !== 'runs')) return;
       const runs = this._runs.slice(0, 100);
       if (!runs.length) { this._put(box, `<div class="muted pad">${T('no_stored_runs_yet_for')}</div>`); return; }
       this._put(box, `<div class="muted pad small">${T('every_automation_and_script_in')}</div>${runs.map((r, i) => {
@@ -69,7 +388,7 @@ export const debugPart = {
     async _openDebug() {
       const label = this._data.ui.current;
       if (!label || !this._model) return;
-      this._leaveDrawerMode();
+      if (!this._leaveDrawerMode()) return;
       this._capture = null;
       this._drawer = { mode: 'debug' };
       const d = this._$.drawer;

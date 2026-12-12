@@ -368,8 +368,8 @@
  {
   "name": "rules: a quick node suite left out of CI",
   "file": ".github/workflows/validate.yml",
-  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|tpl$|replace|kit|ver_diff|tune|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync'",
-  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|tpl$|replace|kit|ver_diff|tune|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync'",
+  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|tpl$|replace|kit|ver_diff|tune|trace_log|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync'",
+  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|tpl$|replace|kit|ver_diff|tune|trace_log|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync'",
   "suite": "static",
   "expect": "every quick node suite runs in CI"
  },
@@ -4614,5 +4614,39 @@
   "suite": "board-regress",
   "only": "0.24.0 Tune panel",
   "expect": "0.24.0 Save writes tuned config through Writer and records an Undo step"
+ },
+ {
+  "name": "0.24.0 wft: buildTimeline drops kept trace match",
+  "file": "custom_components/functions_board/frontend/lib/trace_log.js",
+  "find": "const traceRef = matchTrace(idx, { runId: ev.run_id, ctx, key, t });",
+  "replace": "const traceRef = null;",
+  "suite": "trace_log",
+  "expect": "buildTimeline orders newest first and enriches kept traces"
+ },
+ {
+  "name": "0.24.0 wft: traceWhy omits aged-out automation cause",
+  "file": "custom_components/functions_board/frontend/lib/trace_log.js",
+  "find": "else if (ev.cause && (ev.cause.kind === 'auto' || ev.cause.kind === 'script') && ev.cause.key) {",
+  "replace": "else if (false && ev.cause && (ev.cause.kind === 'auto' || ev.cause.kind === 'script') && ev.cause.key) {",
+  "suite": "trace_log",
+  "expect": "traceWhy returns all porch changes newest first"
+ },
+ {
+  "name": "0.24.0 wft: Timeline omits entity_ids in logbook/get_events",
+  "file": "custom_components/functions_board/frontend/ui/debug.js",
+  "find": "this._ws({ type: 'logbook/get_events', start_time: start, end_time: end, entity_ids: ents.slice(0, 500) },",
+  "replace": "this._ws({ type: 'logbook/get_events', start_time: start, end_time: end, entity_ids: [] },",
+  "suite": "board-regress",
+  "only": "0.24.0 Whole-function trace",
+  "expect": "0.24.0 Timeline passes function entity_ids"
+ },
+ {
+  "name": "0.24.0 wft: Why did this change fails to open the causing function",
+  "file": "custom_components/functions_board/frontend/ui/debug.js",
+  "find": "if (fnLid && fnLid !== (this._data && this._data.ui.current)) {\n        await this._open(fnLid);",
+  "replace": "if (false && fnLid && fnLid !== (this._data && this._data.ui.current)) {\n        await this._open(fnLid);",
+  "suite": "board-regress",
+  "only": "0.24.0 Whole-function trace",
+  "expect": "0.24.0 Clicking Open in Morning switches to Morning"
  }
 ]

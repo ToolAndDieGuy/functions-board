@@ -16,6 +16,7 @@ export * from './geometry.js';
 export * from './wiring.js';
 export * from './ver_diff.js';
 export * from './tune.js';
+export * from './trace_log.js';
 export * from './snapshot_yaml.js';
 export * from './sandbox.js';
 export * from './clean.js';

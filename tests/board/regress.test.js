@@ -5326,3 +5326,81 @@ test('0.24.0 Tune panel: quick-edit values, Try in sandbox, Save and Undo, bluep
   check('0.24.0 Tune panel: no unknown calls and no errors', fake.unknown.length === 0 && page.logs.length === 0, { unknown: fake.unknown, logs: page.logs });
   await ctx.close();
 });
+
+// 0.24.0 Whole-function trace: logbook-backed timeline enriched with kept traces, entity-first "Why did this change?"
+// across functions (both with kept traces and logbook-only aged-out causes), and Tune "Last time this ran"
+test('0.24.0 Whole-function trace: Timeline, Why did this change?, and Tune Last time this ran', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  const lid = await openFn(page, /garage/i);
+  const nowMs = Date.now();
+  const secAgo = (s) => (nowMs - s * 1000) / 1000;
+  const isoAgo = (s) => new Date(nowMs - s * 1000).toISOString();
+
+  fake.logbook = [
+    { when: secAgo(120), entity_id: 'cover.garage_door', state: 'open', name: 'Garage Door', context_id: 'ctx_g1' },
+    { when: secAgo(119), entity_id: 'automation.garage_start_open_timer', domain: 'automation', run_id: 'g_r1', item_id: '2001', context_id: 'ctx_g1', source: 'state of cover.garage_door', context_entity_id: 'cover.garage_door' },
+    { when: secAgo(118), entity_id: 'timer.garage_open', state: 'active', name: 'Garage open timer', context_id: 'ctx_g1', context_event_type: 'automation_triggered', context_entity_id: 'automation.garage_start_open_timer', context_name: 'Garage: start open timer' },
+    // Older change in Morning function whose trace is no longer kept
+    { when: secAgo(7200), entity_id: 'light.kitchen_lights', state: 'on', name: 'Kitchen lights', context_id: 'ctx_m_old', context_event_type: 'automation_triggered', context_entity_id: 'automation.morning_lights_and_blinds', context_name: 'Morning: lights and blinds' },
+    // Physical / device switch on same light
+    { when: secAgo(1800), entity_id: 'light.kitchen_lights', state: 'off', name: 'Kitchen lights', context_id: 'ctx_m_phys' },
+  ];
+  fake.traces = [
+    { domain: 'automation', item_id: '2001', run_id: 'g_r1', state: 'stopped', script_execution: 'finished', timestamp: { start: isoAgo(119) }, trigger: 'state of cover.garage_door', context_id: 'ctx_g1' },
+  ];
+  fake.traceDetails['automation:2001:g_r1'] = {
+    domain: 'automation', item_id: '2001', run_id: 'g_r1', state: 'stopped', script_execution: 'finished',
+    timestamp: { start: isoAgo(119) }, trigger: 'state of cover.garage_door', context: { id: 'ctx_g1' },
+    trace: {
+      'trigger/0': [{ path: 'trigger/0', result: { choice: 0 }, variables: { trigger: { entity_id: 'cover.garage_door', to_state: { state: 'open' } } } }],
+      'action/0': [{ path: 'action/0', result: {} }],
+    },
+  };
+
+  // 1. Runs -> Timeline tab requests logbook/get_events with function entity_ids and enriches kept traces
+  await fbq(page, '.tools [data-act="runs"]').click();
+  await fbq(page, '.drawer .wfttabs [data-v="timeline"]').click();
+  await fbq(page, '.drawer .dbrow[data-act="wft-pick"]').first().waitFor({ timeout: 8000 });
+  const tlCall = fake.calls.find((c) => c.type === 'logbook/get_events' && Array.isArray(c.msg.entity_ids) && c.msg.entity_ids.length > 0);
+  const tlRows = await el(page, (b) => [...b._$.drawer.querySelectorAll('.dbrow[data-act="wft-pick"]')].map((r) => r.textContent));
+  check('0.24.0 Timeline passes function entity_ids and lists trace-enriched and state entries',
+    !!tlCall && tlRows.length >= 3 && tlRows.some((x) => /Garage: start open timer/.test(x) && /Trace/.test(x)) && tlRows.some((x) => /Garage open timer/.test(x)),
+    { tlCall: tlCall && tlCall.msg.entity_ids, tlRows });
+
+  // Clicking a timeline row lights the causal chain on the board (steps animate every 650ms)
+  await fbq(page, '.drawer .dbrow[data-act="wft-pick"]').first().click();
+  await until(() => el(page, (b) => (b._lit && b._lit.keys && b._lit.keys.has('automation.garage_start_open_timer')) || null), 5000);
+  check('0.24.0 Clicking Timeline row lights causal chain on the board',
+    await el(page, (b) => !!(b._lit && b._lit.keys.has('automation.garage_start_open_timer'))));
+  await el(page, (b) => b._closeDrawer());
+
+  // 2. Sidebar Tools -> Why did this change? picks Kitchen lights (Morning) even without stored trace, then switches to Morning
+  await fbq(page, '.lfoot [data-act="why-open"]').click();
+  await fbq(page, '.drawer input[name="wft_ent"]').fill('light.kitchen_lights');
+  await fbq(page, '.drawer [data-act="wft-why-go"]').click();
+  await fbq(page, '.drawer .wftcard').first().waitFor({ timeout: 8000 });
+  const whyCards = await el(page, (b) => [...b._$.drawer.querySelectorAll('.wftcard')].map((c) => ({ text: c.textContent, btn: (c.querySelector('[data-act="wft-why-show"]') || {}).textContent || '' })));
+  check('0.24.0 Why did this change shows unknown source and aged-out automation cause with Logbook only tag',
+    whyCards.length === 2
+    && /cause unknown/i.test(whyCards[0].text)
+    && /Morning: lights and blinds/.test(whyCards[1].text) && /Logbook only/.test(whyCards[1].text)
+    && /Open in Morning/.test(whyCards[1].btn), whyCards);
+
+  await fbq(page, '.drawer .wftcard').nth(1).locator('[data-act="wft-why-show"]').click();
+  await until(() => el(page, (b) => (b._model && /morning/i.test(b._fnName(b._model.label)) && b._lit && b._lit.keys.has('automation.morning_lights_and_blinds')) || null), 8000);
+  check('0.24.0 Clicking Open in Morning switches to Morning and lights the causing automation',
+    await el(page, (b) => !!(b._model && /morning/i.test(b._fnName(b._model.label)) && b._lit && b._lit.keys.has('automation.morning_lights_and_blinds'))));
+  await el(page, (b) => b._closeDrawer());
+
+  // 3. Tune panel -> Last time this ran opens Runs and lights the latest run
+  await el(page, (b, l) => b._open(l), lid);
+  await el(page, (b, k) => b._tuneOpen(b._model.nodes.get(k)), 'automation.garage_start_open_timer');
+  await fbq(page, '.drawer .tune [data-act="tune-last-run"]').waitFor({ timeout: 8000 });
+  await fbq(page, '.drawer .tune [data-act="tune-last-run"]').click();
+  await until(() => el(page, (b) => (b._drawer && b._drawer.mode === 'runs' && b._lit && b._lit.keys.has('automation.garage_start_open_timer')) || null), 8000);
+  check('0.24.0 Tune Last time this ran jumps to Runs and lights latest run',
+    await el(page, (b) => b._drawer && b._drawer.mode === 'runs' && b._lit && b._lit.keys.has('automation.garage_start_open_timer')));
+
+  check('0.24.0 Whole-function trace: no unknown calls and no errors', fake.unknown.length === 0 && page.logs.length === 0, { unknown: fake.unknown, logs: page.logs });
+  await ctx.close();
+});

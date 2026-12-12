@@ -6,6 +6,8 @@
 
 - **Edit** opens Home Assistant directly. **Tune** groups adjustments and personal pins, protects drafts and checks for external edits. Auto-arrange respects frames. Node-RED and template shortcuts follow the selected item.
 
+- **Runs** separates recorded traces, logbook reports and unknown sources. Timeline and Why show history limits and incomplete reads.
+
 ## 0.23.0 (2026-12-07)
 
 Snapshot retention settings and Delete, frames that resize cleanly over boxes, and Undo for edits made in Home Assistant's editor.
