@@ -4449,7 +4449,7 @@ test('0.22.2 Put back: a failure after the dialog was closed is said, not thrown
 // 0.23.0 snapshots: three separate groups (Named, Before a change, On opening), Download as YAML in the row's ⋯
 // menu, Delete on every row with a confirmation naming it, Retention settings with immediate pruning after
 // confirmation, and refusal messages pointing to Delete
-test('0.23.0 Snapshots: three groups, Delete with confirmation, Retention settings, and refusal pointing to Delete', async ({ browser, fake }) => {
+test('0.23.0 Snapshots (laid out again in 0.23.1): three groups, Delete asked in its row, how many to keep in the group, refusal pointing to Delete', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
   page.allowFail = [/^functions_board\/snapshot_take$/];
   await openFn(page, /garage/i);
@@ -4464,76 +4464,52 @@ test('0.23.0 Snapshots: three groups, Delete with confirmation, Retention settin
     { meta: { id: 'sn1', at: now - 100, reason: 'named', name: 'Before rewiring', desc: '', by: 'Test', print: 'n1', count: 3, kinds: {}, cause: '' }, items: { 'label:f': { name: 'F' } }, print: 'n1' },
   ];
   await el(page, (b) => b._snapOpen());
-  await fbq(page, '.snapdlg .snaplist section.fbsec').first().waitFor({ timeout: 8000 });
-  const groups = await el(page, (b) => [...b._$.modal.querySelectorAll('.snaplist > section.fbsec')].map((s) => ({
-    key: s.dataset.key,
-    head: s.querySelector('h4').textContent,
-    rows: [...s.querySelectorAll('.fbrow')].map((r) => r.dataset.key),
+  await fbq(page, '.snapdlg .snaplist section.snapgrp').first().waitFor({ timeout: 8000 });
+  const groups = await el(page, (b) => [...b._$.modal.querySelectorAll('.snaplist > section.snapgrp')].map((s) => ({
+    key: s.dataset.key, head: s.querySelector('h4').textContent, rows: [...s.querySelectorAll('.fbrow')].map((r) => r.dataset.key),
   })));
   check('0.23.0 Snapshots dialog shows three separate groups in order: Named, Before a change, On opening',
-    groups.map((g) => g.key).join() === 'named,write,open'
-    && groups[0].rows.join() === 'sn1'
-    && groups[1].rows.join() === 'sw2,sw1'
-    && groups[2].rows.join() === 'so3,so2,so1', groups);
-  // Download as YAML lives in the row's ⋯ menu (keeping each row to two visible actions: Put back… and Delete)
-  if (await fbq(page, '.snapdlg [data-act="snap-more"][data-id="sn1"]').count()) {
-    await fbq(page, '.snapdlg [data-act="snap-more"][data-id="sn1"]').click();
-    await fbq(page, '.menu [data-act="snap-yaml"][data-id="sn1"]').waitFor({ timeout: 5000 }).catch(() => null);
-    const moreYaml = await fbq(page, '.menu [data-act="snap-yaml"][data-id="sn1"]').count();
-    check('0.23.0 Download as YAML is inside each row\'s more menu', moreYaml === 1, moreYaml);
-    await el(page, (b) => b._closeMenu());
+    groups.map((g) => g.key).join() === 'named,write,open' && groups[0].rows.join() === 'sn1'
+    && groups[1].rows.join() === 'sw2,sw1' && groups[2].rows.join() === 'so3,so2,so1', groups);
+  // 0.23.1: what an automatic snapshot came before, in words (never the gateway's code)
+  const subs = await el(page, (b) => [...b._$.modal.querySelectorAll('.snaplist section[data-key="write"] .fbrs')].map((x) => x.textContent));
+  check('0.23.1 Before a change rows say what they came before in words, not internal codes',
+    subs.some((t) => /Before saving an automation/.test(t)) && subs.some((t) => /Before making a label/.test(t)) && !subs.some((t) => /\w\.\w/.test(t.split('·')[0])), subs);
+  // 0.23.1: each row: Put back… and a quiet delete icon; the red is only on the confirm
+  const rowActs = await el(page, (b) => [...b._$.modal.querySelectorAll('.fbrow[data-key="sn1"] [data-act]')].map((x) => x.dataset.act + ':' + [...x.classList].filter((c) => /fbb-/.test(c)).join('/')));
+  check('0.23.1 a row has Put back… and a delete icon (not a red button)', rowActs.join() === 'snap-plan:fbb-text,snap-del:fbb-icon', rowActs);
 
-    // Delete a named snapshot: confirmation names it and says it can't be undone; confirming deletes it
-    await fbq(page, '.snapdlg [data-act="snap-del"][data-id="sn1"]').click();
-    const hasDelGo = await fbq(page, '.snapdlg [data-act="snap-del-go"]').waitFor({ timeout: 2500 }).then(() => true, () => false);
-    const delText = await el(page, (b) => (b._$.modal.querySelector('.snapdlg') || {}).textContent || '');
-    check('0.23.0 Delete opens a confirmation that names the snapshot and says it can\'t be undone',
-      hasDelGo && /Before rewiring/.test(delText) && /can't be undone/i.test(delText), { hasDelGo, delText });
-    // still kept until confirmed
-    check('0.23.0 ... nothing is deleted before confirming', fake.snaps.some((x) => x.meta.id === 'sn1'));
-    if (hasDelGo) {
-      await fbq(page, '.snapdlg [data-act="snap-del-go"]').click();
-      await until(async () => (!fake.snaps.some((x) => x.meta.id === 'sn1')) || null, 8000);
-      await fbq(page, '.snapdlg .snaplist section[data-key="named"]').waitFor({ timeout: 5000 });
-      check('0.23.0 ... confirming deletes the snapshot and refreshes the list',
-        !fake.snaps.some((x) => x.meta.id === 'sn1') && (await fbq(page, '.snapdlg [data-key="sn1"]').count()) === 0);
-    }
-  }
+  // Delete: asked in the row itself, naming it and saying it can't be undone; nothing goes before confirming
+  await fbq(page, '.snapdlg [data-act="snap-del"][data-id="sn1"]').click();
+  const ask = await el(page, (b) => { const r = b._$.modal.querySelector('.fbrow.snapdel'); return r ? { key: r.dataset.key, text: r.textContent, focus: b.shadowRoot.activeElement && b.shadowRoot.activeElement.dataset.act } : null; });
+  check('0.23.0 Delete opens a confirmation that names the snapshot and says it can\'t be undone',
+    ask && ask.key === 'sn1' && /Before rewiring/.test(ask.text) && /can't be undone/i.test(ask.text) && ask.focus === 'snap-del-go', ask);
+  check('0.23.0 ... nothing is deleted before confirming', fake.snaps.some((x) => x.meta.id === 'sn1'));
+  await fbq(page, '.snapdlg [data-act="snap-del-no"]').click();
+  check('0.23.1 ... Cancel puts the row back as it was', (await fbq(page, '.snapdlg .fbrow.snapdel').count()) === 0 && fake.snaps.some((x) => x.meta.id === 'sn1'));
+  await fbq(page, '.snapdlg [data-act="snap-del"][data-id="sn1"]').click();
+  await fbq(page, '.snapdlg [data-act="snap-del-go"]').click();
+  await until(async () => !fake.snaps.some((x) => x.meta.id === 'sn1') || null, 5000);
+  await fbq(page, '.snapdlg .snaplist section[data-key="named"]').waitFor({ timeout: 5000 });
+  check('0.23.0 ... confirming deletes the snapshot and refreshes the list',
+    !fake.snaps.some((x) => x.meta.id === 'sn1') && (await fbq(page, '.snapdlg .fbrow[data-key="sn1"]').count()) === 0);
 
-  // Retention settings: lowering keep_open from 5 to 1 warns, requires confirmation with exact count, then prunes immediately
-  if (await fbq(page, '.snapdlg [data-act="snap-settings"]').count()) {
-    await fbq(page, '.snapdlg [data-act="snap-settings"]').click();
-    await fbq(page, '.snapdlg input[name="keep_open"]').waitFor({ timeout: 5000 });
-    check('0.23.0 Retention settings: Save is disabled before anything changes', await fbq(page, '.snapdlg [data-act="snap-ret-save"]').isDisabled());
-    await fbq(page, '.snapdlg input[name="keep_open"]').fill('0');
-    check('0.23.0 Retention settings: 0 is rejected (must be 1 to 100)', await fbq(page, '.snapdlg [data-act="snap-ret-save"]').isDisabled());
-    await fbq(page, '.snapdlg input[name="keep_open"]').fill('1');
-    const warnText = await el(page, (b) => (b._$.modal.querySelector('.snapret-note') || {}).textContent || '');
-    check('0.23.0 Retention settings: lowering the count shows how many older snapshots will be deleted',
-      /2 older snapshots/.test(warnText) && /2 on opening/.test(warnText), warnText);
-    // first click asks for confirmation rather than pruning at once
-    await fbq(page, '.snapdlg [data-act="snap-ret-save"]').click();
-    const hasRetConf = await fbq(page, '.snapdlg .snapret-confirm').waitFor({ timeout: 2500 }).then(() => true, () => false);
-    const confText = await el(page, (b) => ({
-      note: (b._$.modal.querySelector('.snapret-confirm') || {}).textContent || '',
-      btn: (b._$.modal.querySelector('[data-act="snap-ret-save"]') || {}).textContent || '',
-    }));
-    check('0.23.0 Retention settings: first Save asks to confirm the prune count before deleting anything',
-      hasRetConf && /2 older snapshots/.test(confText.note) && /can't be undone/i.test(confText.note) && /Delete 2 and save/.test(confText.btn)
-      && fake.snaps.filter((x) => x.meta.reason === 'open').length === 3, { hasRetConf, confText, openLen: fake.snaps.filter((x) => x.meta.reason === 'open').length });
-    // second click confirms and applies immediately
-    if (hasRetConf) {
-      await fbq(page, '.snapdlg [data-act="snap-ret-save"]').click();
-      await fbq(page, '.snapdlg .snaplist section[data-key="open"]').waitFor({ timeout: 8000 });
-      const afterRet = {
-        openIds: fake.snaps.filter((x) => x.meta.reason === 'open').map((x) => x.meta.id),
-        policy: fake.snapPolicy,
-        openHead: await el(page, (b) => b._$.modal.querySelector('.snaplist section[data-key="open"] h4').textContent),
-      };
-      check('0.23.0 Retention settings: confirming prunes oldest On opening snapshots at once and updates the policy',
-        afterRet.openIds.join() === 'so3' && afterRet.policy.keep_open === 1 && /up to 1/.test(afterRet.openHead), afterRet);
-    }
-  }
+  // how many to keep: in the group's heading; a smaller number asks first, saying how many go
+  const sel = '.snapdlg section[data-key="open"] .snapkeep select';
+  check('0.23.0 Retention: the group offers 1 to 100, and nothing below 1', await el(page, (b) => [...b._$.modal.querySelector('section[data-key="open"] .snapkeep select').options].every((o) => +o.value >= 1 && +o.value <= 100)));
+  await fbq(page, sel).selectOption('1');
+  const retAsk = await el(page, (b) => { const a = b._$.modal.querySelector('section[data-key="open"] .snapask'); return a ? a.textContent : ''; });
+  check('0.23.0 Retention settings: first Save asks to confirm the prune count before deleting anything',
+    /deletes the 2 oldest snapshots taken on opening/.test(retAsk) && /Delete 2/.test(retAsk) && fake.snaps.filter((x) => x.meta.reason === 'open').length === 3, { retAsk });
+  await fbq(page, '.snapdlg [data-act="snap-ret-go"]').click();
+  await until(async () => (fake.snapPolicy && fake.snapPolicy.keep_open === 1) || null, 5000);
+  await fbq(page, '.snapdlg .snaplist section[data-key="open"]').waitFor({ timeout: 8000 });
+  const afterRet = { openIds: fake.snaps.filter((x) => x.meta.reason === 'open').map((x) => x.meta.id), policy: fake.snapPolicy, shown: await el(page, (b) => b._$.modal.querySelector('section[data-key="open"] .snapkeep select').value) };
+  check('0.23.0 Retention settings: confirming prunes oldest On opening snapshots at once and updates the policy',
+    afterRet.openIds.join() === 'so3' && afterRet.policy.keep_open === 1 && afterRet.shown === '1', afterRet);
+  await fbq(page, '.snapdlg section[data-key="write"] .snapkeep select').selectOption('30');
+  await until(async () => (fake.snapPolicy && fake.snapPolicy.keep_write === 30) || null, 5000);
+  check('0.23.1 a larger number is kept at once, with nothing to ask', fake.snapPolicy.keep_write === 30 && fake.snaps.filter((x) => x.meta.reason === 'write').length === 2, fake.snapPolicy);
 
   // Refusal when at named cap or named space limit points to Delete in the dialog
   fake.snapFail = 'named_full';
@@ -4542,8 +4518,11 @@ test('0.23.0 Snapshots: three groups, Delete with confirmation, Retention settin
   await fbq(page, '.snapdlg .lgerr').waitFor({ timeout: 5000 });
   const errMsg = await fbq(page, '.snapdlg .lgerr').innerText();
   fake.snapFail = false;
-  check('0.23.0 Take a snapshot refused at named space limit shows MB and points to Delete',
-    /MB/.test(errMsg) && /delete one/i.test(errMsg), errMsg);
+  check('0.23.0 Take a snapshot refused at named space limit shows MB and points to Delete', /MB/.test(errMsg) && /delete one/i.test(errMsg), errMsg);
+  // 0.23.1: Download as YAML is in the Put back view
+  await fbq(page, '.snapdlg [data-act="snap-plan"][data-id="sw2"]').click();
+  await fbq(page, '.snapdlg [data-act="snap-yaml"]').waitFor({ timeout: 5000 });
+  check('0.23.1 Download as YAML is in a snapshot\'s Put back view', (await fbq(page, '.snapdlg [data-act="snap-yaml"][data-id="sw2"]').count()) === 1);
 
   await el(page, (b) => b._closeModal());
   check('0.23.0 Snapshots retention & delete: no unhandled errors', !page.logs.some((l) => /TypeError|Unhandled|Uncaught/i.test(l)), page.logs);
@@ -4946,5 +4925,53 @@ test('0.23.0 Editor undo: automation, script and scene edits, background snapsho
     !yamlRes.watching && yamlRes.errs === errsBeforeYaml, { errsBeforeYaml, yamlRes });
 
   check('0.23.0 Editor undo: no unknown calls and no errors', fake.unknown.length === 0 && page.logs.length === 0, { unknown: fake.unknown, logs: page.logs });
+  await ctx.close();
+});
+
+// 0.23.1 Arrange knew nothing of frames: every box was laid out again as if there were none, so framed boxes left
+// their frames. Now each frame's boxes are laid out inside it (the frame grows to hold them) and the rest clear of
+// the frames; and a frame's bar has Arrange inside, for its boxes alone
+test('0.23.1 Arrange keeps framed boxes in their frames; Arrange inside a frame', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  // a frame around the two helpers, wherever they are
+  const fid = await el(page, (b) => {
+    const L = b._layout(b._model.label), ns = ['timer.garage_open', 'input_boolean.garage_auto_close'].map((k) => b._model.nodes.get(k));
+    const x0 = Math.min(...ns.map((n) => n.x)) - 30, y0 = Math.min(...ns.map((n) => n.y)) - 60;
+    const x1 = Math.max(...ns.map((n) => n.x + n.w)) + 30, y1 = Math.max(...ns.map((n) => n.y + n.h)) + 30;
+    // far from where Arrange would put them on its own: ignoring the frame can't look right by chance
+    b._freeze(L);
+    ns.forEach((n) => { L.nodes[n.key] = { x: n.x + 1500, y: n.y + 900 }; });
+    const f = { id: 'fr1', title: 'Helpers', x: x0 + 1500, y: y0 + 900, w: x1 - x0, h: y1 - y0 };
+    L.frames.push(f); b._place(); b._render();
+    return f.id;
+  });
+  const where = () => el(page, (b, id) => {
+    const L = b._layout(b._model.label), f = L.frames.find((x) => x.id === id);
+    const nodes = [...b._model.nodes.values()].filter((n) => !n.key.startsWith('tool:'));
+    const centreIn = (n) => n.x + n.w / 2 >= f.x && n.x + n.w / 2 <= f.x + f.w && n.y + n.h / 2 >= f.y && n.y + n.h / 2 <= f.y + f.h;
+    const whollyIn = (n) => n.x >= f.x && n.y >= f.y && n.x + n.w <= f.x + f.w && n.y + n.h <= f.y + f.h;
+    const touches = (n) => n.x < f.x + f.w && n.x + n.w > f.x && n.y < f.y + f.h && n.y + n.h > f.y;
+    return { inside: nodes.filter(centreIn).map((n) => n.key).sort(), whole: nodes.filter(centreIn).every(whollyIn), intruders: nodes.filter((n) => !centreIn(n) && touches(n)).map((n) => n.key), f: { x: f.x, y: f.y, w: f.w, h: f.h } };
+  }, fid);
+  const before = await where();
+  await fbq(page, '.tools [data-act="layout-menu"]').click();
+  await fbq(page, '.menu [data-act="arr-go"]').click();
+  await sleep(500);
+  const after = await where();
+  check('0.23.1 Arrange: the boxes in a frame stay in it, wholly inside', after.inside.join() === before.inside.join() && after.whole, { before, after });
+  check('0.23.1 ... and nothing else is laid out over the frame', after.intruders.length === 0, after);
+  // move the frame's boxes apart by hand, then Arrange inside: only they move, back inside, and one Undo puts them back
+  const moved = await el(page, (b) => { const L = b._layout(b._model.label); b._freeze(L); L.nodes['timer.garage_open'].x += 900; const o = JSON.stringify(L.nodes['cover.garage_door']); b._place(); b._render(); return o; });
+  await el(page, (b, id) => b._selectFrame(id), fid);
+  await fbq(page, '.framebar [data-act="frame-arrange"]').click();
+  await sleep(300);
+  const inside = await where();
+  const other = await el(page, (b) => JSON.stringify(b._layout(b._model.label).nodes['cover.garage_door']));
+  check('0.23.1 Arrange inside: the frame\'s boxes are laid out inside it again', inside.inside.includes('input_boolean.garage_auto_close') && inside.whole, inside);
+  check('0.23.1 ... and nothing outside the frame moves', other === moved, { other, moved });
+  const undone = await el(page, (b) => { b._undo(); return b._layout(b._model.label).nodes['timer.garage_open'].x; });
+  check('0.23.1 ... one Undo takes it back', undone > inside.f.x + inside.f.w, undone);
+  check('0.23.1 Arrange with frames: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });

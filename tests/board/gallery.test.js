@@ -108,7 +108,6 @@ test('the dialogs on the shared pattern pass the dialog checker, wide and on a p
     'About': ['_aboutModal'],
     'Diagnostics': ['_diagModal', null],
     'Snapshots': ['_snapOpen'],
-    'Snapshots retention': ['_snapOpen', 'settings'],
     'Snapshots delete': ['_snapOpen', 'delete'],
   };
   for (const w of [1400, 412]) {
@@ -116,7 +115,6 @@ test('the dialogs on the shared pattern pass the dialog checker, wide and on a p
     for (const [name, fn] of Object.entries(open)) {
       await el(page, (b) => b._closeModal());
       await el(page, async (b, [m, ...args]) => {
-        if (m === '_snapOpen' && args[0] === 'settings') { await b._snapOpen(); b._snapSettings(); return; }
         if (m === '_snapOpen' && args[0] === 'delete') { await b._snapOpen(); if (b._snr && b._snr.list && b._snr.list[0]) b._snapDel(b._snr.list[0].id); return; }
         b[m](...args);
       }, fn);

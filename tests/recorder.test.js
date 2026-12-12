@@ -45,7 +45,13 @@ function home() {
     flowWrite: async (id, body) => { h.calls.push(['flowWrite', id]); return {}; },
   };
   const link = {
-    api: async (m, path) => { const k = path.replace(/^config\/(\w+)\/config\//, '$1/'); return h.cfg[k] ? JSON.parse(JSON.stringify(h.cfg[k])) : null; },
+    // as Home Assistant answers: a config that isn't there is a 404; h.readFails makes a GET fail another way
+    api: async (m, path) => {
+      const k = path.replace(/^config\/(\w+)\/config\//, '$1/');
+      if (m === 'GET' && h.readFails) throw Object.assign(new Error('no answer in 60 s'), { code: 'timeout' });
+      if (m === 'GET' && !h.cfg[k]) throw { error: 'Response error: 404', status_code: 404, body: { message: 'Resource not found' } };
+      return h.cfg[k] ? JSON.parse(JSON.stringify(h.cfg[k])) : null;
+    },
     ask: async (msg) => {
       if (msg.type === 'config/entity_registry/get') return h.ents[msg.entity_id] ? JSON.parse(JSON.stringify(h.ents[msg.entity_id])) : null;
       if (msg.type === 'config/label_registry/list') return JSON.parse(JSON.stringify(h.labels));
@@ -171,5 +177,24 @@ function home() {
     let refused = null;
     try { await r.flowWrite('e1', { state: '{{ 2 }}' }); } catch (e) { refused = e.message; }
     check('a setup-flow helper whose settings can\'t be read is refused before anything is written', /couldn't be read/.test(refused || '') && !h.calls.some((c) => c[0] === 'flowWrite'), { refused, calls: h.calls });
+  }
+})();
+
+// 0.23.1 (A02): a config that couldn't be read before a save isn't taken as new (its Undo would delete it)
+(async () => {
+  {
+    const h = home(), r = h.rec();
+    const had = Object.keys(h.cfg)[0];
+    const [dom, id] = had.split('/');
+    h.readFails = true;
+    let e = null;
+    try { await r.saveConfig(dom, id, { alias: 'changed' }); } catch (x) { e = x; }
+    check('saveConfig: a read that fails (not a 404) refuses the save, and nothing is written', e && e.code === 'unreadable' && !h.calls.some((c) => c[0] === 'save'), { e: e && e.code, calls: h.calls });
+  }
+  {
+    const h = home(), r = h.rec();
+    await r.saveConfig('automation', 'brand_new', { alias: 'New one' });
+    await r.undo();
+    check('saveConfig: one Home Assistant says isn\'t there (404) is new, and Undo deletes it', h.calls.some((c) => c[0] === 'delete' && c[2] === 'brand_new'), h.calls);
   }
 })();

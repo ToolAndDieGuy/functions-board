@@ -20,10 +20,12 @@ function pretend(o = {}) {
       if (m.type === 'functions_board/snapshot_settings') return { policy: { keep_open: m.keep_open || 5, keep_write: m.keep_write || 20 }, pruned: 0 };
     }
     if (kind === 'api') {
+      if (o.failApi && o.failApi(a[1])) throw Object.assign(new Error('no answer in 60 s'), { code: 'timeout' });
       if (a[1].startsWith('config/scene/config/')) return { id: 'evening', name: 'Evening', entities: {} };
       if (a[1] === 'config/automation/config/1001') return { id: '1001', alias: 'Garage left open' };
       if (a[1] === 'config/script/config/morning') return { alias: 'Morning', sequence: [] };
-      return null;  // set up in YAML: no stored config
+      // set up in YAML: no stored config (Home Assistant answers 404)
+      throw { error: 'Response error: 404', status_code: 404, body: { message: 'Resource not found' } };
     }
     if (kind === 'ws' && a[0].type === 'functions_board/snapshot_current') return { items: { 'label:garage': { name: 'Garage' } } };
     return null;
@@ -175,5 +177,24 @@ const refused = async (p) => { try { await p; return null; } catch (e) { return 
     const sent = calls.map((c) => c.a[0]);
     check('0.23.0 delete: sends functions_board/snapshot_delete with snapshot_id', del.deleted === 's1' && sent[0].type === 'functions_board/snapshot_delete' && sent[0].snapshot_id === 's1', { del, msg: sent[0] });
     check('0.23.0 settings: reads with no counts and writes keep_open/keep_write when given', rd.policy.keep_open === 5 && !('keep_open' in sent[1]) && wr.policy.keep_open === 3 && wr.policy.keep_write === 10 && sent[2].keep_open === 3 && sent[2].keep_write === 10, { rd, wr, sent: sent.slice(1) });
+  }
+  // ---- (0.23.1, A01) a read that fails isn't taken as "not there"
+  {
+    let n = 0;
+    const { snaps } = pretend({ failApi: (p) => p === 'config/automation/config/1001' && n++ === 0 });
+    const items = await snaps.gather();
+    check('gather: a read that fails once is tried again, and the item is there', !!items['automation:automation.garage_left_open'] && snaps.missed.length === 0, { keys: Object.keys(items), missed: snaps.missed });
+  }
+  {
+    const { snaps } = pretend({ failApi: (p) => p === 'config/automation/config/1001' });
+    await snaps.gather();
+    check('gather: one failing twice is named in missed, not taken as absent', snaps.missed.length === 1, snaps.missed);
+    const e = await refused(snaps.current());
+    check('current: refused when a read failed (it would look gone, and Put back would write over it)', e && e.code === 'incomplete', e && e.message);
+  }
+  {
+    const { snaps } = pretend();
+    await snaps.gather();
+    check('gather: no stored config (a 404) is not a failed read', snaps.missed.length === 0, snaps.missed);
   }
 })();

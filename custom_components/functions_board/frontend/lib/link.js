@@ -36,6 +36,14 @@ export function stableJson(v) {
   return JSON.stringify(v === undefined ? null : v);
 }
 export function linkErr(code, message) { const e = new Error(message); e.code = code; return e; }
+// (0.23.1) Home Assistant's answer that something isn't there: a REST 404 ({ status_code }) or a websocket
+// not_found. Only this means "absent"; any other failure (a time limit, a 500, no connection) means "not known"
+export function isNotFound(e) {
+  if (!e) return false;
+  if (e.status_code === 404 || e.code === 'not_found') return true;
+  return e.code == null && e.status_code == null && /\b404\b|not.?found/i.test(String(e.message || e.error || ''));
+}
+
 export class Link {
   constructor(to, opt = {}) {
     this.to = to;

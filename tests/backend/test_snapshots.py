@@ -335,3 +335,19 @@ async def test_what_is_there_now_is_read_and_not_kept(hass: HomeAssistant, hass_
     assert res["success"] and res["result"]["items"][f"label:{label.label_id}"]["name"] == "Garage" and "board:data" in res["result"]["items"]
     await ws.send_json_auto_id({"type": "functions_board/snapshots"})
     assert (await ws.receive_json())["result"]["snapshots"] == []
+
+
+async def test_pending_parts_bounded_per_person(hass: HomeAssistant) -> None:
+    """(0.23.1) Snapshots being sent are bounded: at most MAX_PENDING per person (an older unfinished one goes first),
+    and a first part that's refused leaves nothing behind."""
+    await _ready(hass)
+    from custom_components.functions_board.websocket import _snaps
+
+    store = _snaps(hass)
+    item = {"helper:input_boolean:x": {"dom": "input_boolean", "id": "x", "cfg": {"name": "X"}}}
+    toks = [store.add_part("u1", None, item)[0] for _ in range(6)]
+    store.add_part("u2", None, item)
+    mine = [t for t, p in store._pending.items() if p["user"] == "u1"]
+    assert len(mine) == snapmod.MAX_PENDING and toks[-1] in mine and toks[0] not in mine
+    tok, why = store.add_part("u1", None, {"bad key": "not a dict"})
+    assert tok is None and why and all(p["items"] for p in store._pending.values())

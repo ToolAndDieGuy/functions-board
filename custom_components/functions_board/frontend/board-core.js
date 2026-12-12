@@ -1,4 +1,4 @@
-import { BADGES, BoardSync, CAPTURE_KEY, Clock, DEFS, EXACT_RE, FULL_ONLY_TEST, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HOP, HomeSnapshots, ICONS, LANG, Link, NH, NOTIFY_EVENTS, NW, P, PROTO, ROLE_RANK, Recorder, SAME_ORIGIN, SBX_PRESS, STORE, STYLE, Store, T, TARGET_KEYS, TGT_RE, TPL_RE, TYPE, VER_HELPERS, VER_OK_ACTS, WARM_MS, Writer, XH, XW, actionMap, ago, analyze, anchor, arrowGeo, bothWays, btn, canon, clash, cleanCheck, cleanLayout, clock, cssColor, dialog, dialogFoot, edgeGeom, errText, esc, fill, findFunctions, findProblems, focusSet, inside, isWrite, layered, lessMotion, loopEdges, markProblems, morph, orthoAll, orthoSides, portYs, regSig, restoreApply, restorePlan, roundPath, setCurved, setDomains, setLang, shorten, sides, toList, toLoose, uid } from './lib/index.js';
+import { BADGES, BoardSync, CAPTURE_KEY, Clock, DEFS, EXACT_RE, FULL_ONLY_TEST, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HOP, HomeSnapshots, ICONS, LANG, Link, NH, NOTIFY_EVENTS, NW, P, PROTO, ROLE_RANK, Recorder, SAME_ORIGIN, SBX_PRESS, STORE, STYLE, Store, T, TARGET_KEYS, TGT_RE, TPL_RE, TYPE, VER_HELPERS, VER_OK_ACTS, WARM_MS, Writer, XH, XW, actionMap, ago, analyze, anchor, arrowGeo, bothWays, btn, canon, clash, cleanCheck, cleanLayout, clearOf, clock, cssColor, dialog, dialogFoot, edgeGeom, errText, esc, extent, fill, findFunctions, fitInFrame, findProblems, focusSet, frameMembers, inside, isWrite, layered, lessMotion, loopEdges, markProblems, morph, orthoAll, orthoSides, portYs, regSig, restoreApply, restorePlan, roundPath, setCurved, setDomains, setLang, shorten, sides, toList, toLoose, uid } from './lib/index.js';
 
 let REG = null, DESC = null;
 
@@ -1695,10 +1695,15 @@ export class FunctionsBoard extends HTMLElement {
       const f = this._selFrameObj(), bar = this._$.framebar;
       if (!f) { bar.hidden = true; return; }
       const id = esc(f.id), alone = !!this._frameAlone;
-      this._put(bar, `<div class="fbdrag" data-fid="${id}" title="${esc(T('frame_drag_t'))}"><ha-icon icon="mdi:drag"></ha-icon><span class="fbtitle" data-fid="${id}">${esc(f.title)}</span></div>`
-        + `<button type="button" data-act="frame-alone" aria-pressed="${alone}" class="${alone ? 'on' : ''}" title="${esc(T('frame_alone_t'))}"><ha-icon icon="mdi:selection-drag"></ha-icon><span>${T('frame_alone')}</span></button>`
-        + `<button type="button" data-act="frame-rename" title="${esc(T('rename_frame'))}"><ha-icon icon="mdi:pencil-outline"></ha-icon><span>${T('frame_rename')}</span></button>`
-        + `<button type="button" data-act="fdel" data-fid="${id}" title="${esc(T('delete_frame_keeps_what_is'))}"><ha-icon icon="mdi:delete-outline"></ha-icon><span>${T('delete_3')}</span></button>`);
+      // (0.23.1) laid out as the box's bar: the frame's name to drag it by, what to do with what's inside, then
+      // its own actions as icons
+      this._put(bar, `<div class="fbdrag" data-fid="${id}" title="${esc(T('frame_drag_t'))}"><ha-icon icon="mdi:drag-vertical"></ha-icon><span class="fbtitle" data-fid="${id}">${esc(f.title)}</span></div>`
+        + `<span class="nbsep"></span>`
+        + `<button type="button" data-act="frame-arrange" data-fid="${id}" title="${esc(T('frame_arrange_t'))}"><ha-icon icon="mdi:auto-fix"></ha-icon><span>${T('frame_arrange')}</span></button>`
+        + `<button type="button" data-act="frame-alone" aria-pressed="${alone}" class="${alone ? 'on' : ''}" title="${esc(T('frame_alone_t'))}"><ha-icon icon="mdi:cursor-move"></ha-icon><span>${T('frame_alone')}</span></button>`
+        + `<span class="nbsep"></span>`
+        + `<button type="button" class="fbic" data-act="frame-rename" aria-label="${esc(T('rename_frame'))}" title="${esc(T('rename_frame'))}"><ha-icon icon="mdi:pencil-outline"></ha-icon></button>`
+        + `<button type="button" class="fbic" data-act="fdel" data-fid="${id}" aria-label="${esc(T('delete_frame_keeps_what_is'))}" title="${esc(T('delete_frame_keeps_what_is'))}"><ha-icon icon="mdi:delete-outline"></ha-icon></button>`);
       this._positionFrame();
     }
     _positionFrame() {
@@ -1973,8 +1978,64 @@ export class FunctionsBoard extends HTMLElement {
     // those you chose to keep in place
     _arrangeData(label) {
       const L = this._layout(label), keep = new Set(L.keep || []), nodes = {};
+      const m = this._model;
+      // (0.23.1) with frames on the open function, Arrange keeps each framed box in its frame
+      if ((L.frames || []).length && m && m.label === label) { this._arrangeFramed(L, keep); return; }
       Object.entries(L.nodes || {}).forEach(([k, p]) => { if (keep.has(k)) nodes[k] = p; });
       L.nodes = nodes;
+    }
+    // the boxes on the board as they are now, and the arrows between the ones laid out (not test boxes)
+    _boxesNow() {
+      const m = this._model, vis = [...this._visibleKeys()].filter((k) => !k.startsWith('tool:'));
+      return vis.map((k) => { const n = m.nodes.get(k); return { k, x: n.x, y: n.y, w: n.w, h: n.h }; });
+    }
+    _layOut(keys) {
+      const m = this._model, L = this._layout(m.label), E = this._visEdges().filter((e) => e.role !== 'tool');
+      const ks = new Set(keys);
+      return layered(keys, E.filter((e) => ks.has(e.from) && ks.has(e.to)), (k) => m.nodes.get(k), (k) => this._kindHead(k), L.dir === 'down');
+    }
+    // (0.23.1) Arrange with frames: which frame each box is in is read first (its centre, the smaller frame when in
+    // two); each frame's boxes are laid out inside it (the frame grows to hold them, never shrinks); the rest is laid
+    // out together, clear of the frames and of boxes kept in place. Boxes not shown and kept boxes stay put.
+    _arrangeFramed(L, keep) {
+      const m = this._model, size = (k) => m.nodes.get(k);
+      const boxes = this._boxesNow(), shown = new Set(boxes.map((b) => b.k));
+      const members = frameMembers(L.frames, boxes), framed = new Set([...members.values()].flat());
+      const nodes = {};
+      Object.entries(L.nodes || {}).forEach(([k, p]) => { if (keep.has(k) || !shown.has(k)) nodes[k] = p; });
+      L.frames.forEach((f) => {
+        const ks = members.get(f.id).filter((k) => !keep.has(k));
+        if (!ks.length) return;
+        const r = fitInFrame(f, ks, this._layOut(ks), size);
+        r.pos.forEach(([x, y], k) => { nodes[k] = { x, y }; });
+        f.w = r.w; f.h = r.h;
+      });
+      const out = boxes.map((b) => b.k).filter((k) => !framed.has(k) && !keep.has(k));
+      if (out.length) {
+        const auto = this._layOut(out), e = extent(out, auto, size);
+        const ox = Math.min(...L.frames.map((f) => f.x)), oy = Math.min(...L.frames.map((f) => f.y));
+        const stay = boxes.filter((b) => keep.has(b.k) && !framed.has(b.k));
+        const [dx, dy] = clearOf({ x: ox, y: oy, w: e.w, h: e.h }, L.frames.map((f) => ({ x: f.x, y: f.y, w: f.w, h: f.h })).concat(stay));
+        out.forEach((k) => { const p = auto.get(k); nodes[k] = { x: Math.round(ox + p.x - e.x + dx), y: Math.round(oy + p.y - e.y + dy) }; });
+      }
+      L.nodes = nodes;
+    }
+    // (0.23.1) Arrange inside one frame: only its boxes move, laid out inside it; the frame grows to hold them
+    _arrangeFrame(id) {
+      const m = this._model;
+      if (!m || this._ver) return;
+      const label = m.label, L = this._layout(label), f = L.frames.find((x) => x.id === id);
+      if (!f) return;
+      const keep = new Set(L.keep || []);
+      const ks = frameMembers(L.frames, this._boxesNow()).get(id).filter((k) => !keep.has(k));
+      if (!ks.length) { this._toast(T('frame_arrange_none')); return; }
+      const before = this._snap(label);
+      this._freeze(L);
+      const r = fitInFrame(f, ks, this._layOut(ks), (k) => m.nodes.get(k));
+      r.pos.forEach(([x, y], k) => { L.nodes[k] = { x, y }; });
+      f.w = r.w; f.h = r.h;
+      this._place(); this._render(); this._save();
+      this._layoutStep(label, before, T('arrange_frame'));
     }
     _arrange() {
       const label = this._model.label, before = this._snap(label);
@@ -2242,6 +2303,7 @@ export class FunctionsBoard extends HTMLElement {
       } else if (d.type === 'pan') {
         if (!d.moved) { if (d.borderFrame) this._selectFrame(d.borderFrame); else this._select(null); } else { this._fitNext = null; this._saveView(); }
       } else if (d.type === 'frame') {
+        if (d.moved) this._frameDragAt = Date.now();
         if (!d.moved) {
           this._selectFrame(d.f.id);
         } else {
@@ -2486,6 +2548,7 @@ export class FunctionsBoard extends HTMLElement {
           'hl-depth': (el) => { this._setHl({ depth: +el.dataset.depth, mode: ['chain', 'off'].includes((this._data.ui.hl || {}).mode || 'chain') ? 'both' : this._data.ui.hl.mode }); },
           'hl-flt': (el) => { if (this._model) { const f = this._flt(this._model.label), k = el.dataset.key; this._setFlt(this._model.label, k, !f[k]); if (k === 'suggest') this._open(this._model.label, true); else { this._place(); this._render(); } this._renderLegend(); this._refreshHl(); } },
           'frame-alone': () => { this._toggleFrameAlone(); },
+          'frame-arrange': (el) => { this._arrangeFrame(el.dataset.fid); },
           'frame-rename': () => { this._renameFrame(); },
           'fdel': (el) => { this._delFrame(el.dataset.fid); },
           'ndel': (el) => { this._delNote(el.dataset.nid); },
@@ -2692,11 +2755,12 @@ export class FunctionsBoard extends HTMLElement {
         snaps: {
           'snap-open': () => { this._snapOpen(); },
           'snap-take': () => this._snapTake(),
-          'snap-more': (el) => { this._snapMoreMenu(el, el.dataset.id); },
           'snap-del': (el) => { this._snapDel(el.dataset.id); },
+          'snap-del-no': () => { this._snapDelNo(); },
           'snap-del-go': () => this._snapDelGo(),
-          'snap-settings': () => { this._snapSettings(); },
-          'snap-ret-save': () => this._snapRetSave(),
+          'snap-all': (el) => { this._snapAll(el.dataset.grp); },
+          'snap-ret-no': () => { this._snapRetNo(); },
+          'snap-ret-go': () => this._snapRetGo(),
           'snap-plan': (el) => { this._snapPlan(el.dataset.id); },
           'snap-yaml': (el) => { this._snapYaml(el.dataset.id); },
           'snap-back': () => { this._snapBack(); },
@@ -2745,7 +2809,7 @@ export class FunctionsBoard extends HTMLElement {
     // typed into: the same, for what each part reads as it's typed
     _onInput(e) {
       const t = e.target;
-      if (this._snapsInput(t) || this._twInput(t) || this._txInput(t) || this._repInput(t) || this._bldInput(t) || this._testChange(t) || this._arwInput(t) || this._mgrInput(t) || this._findInput(t) || this._fnInput(t) || this._noteInput(t)) return;
+      if (this._twInput(t) || this._txInput(t) || this._repInput(t) || this._bldInput(t) || this._testChange(t) || this._arwInput(t) || this._mgrInput(t) || this._findInput(t) || this._fnInput(t) || this._noteInput(t)) return;
     }
     // the Arrows menu's and the Key's switches (core: what the board shows)
     _togChange(t) {
@@ -2773,7 +2837,8 @@ export class FunctionsBoard extends HTMLElement {
         return;
       }
       const ft = e.target.closest('.ftitle, .fbtitle');
-      if (ft && this._model) this._renameFrame(ft.dataset.fid);
+      // (0.23.1) two drags of the frame's bar in a row are not a double-click to rename it
+      if (ft && this._model && !(this._frameDragAt && Date.now() - this._frameDragAt < 600)) this._renameFrame(ft.dataset.fid);
     }
     _onBlur(e) {
       const t = e.target;

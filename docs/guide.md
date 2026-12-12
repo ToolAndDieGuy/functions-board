@@ -46,7 +46,8 @@ Everything the board does, feature by feature. The [README](../README.md) has th
 - **Import** finds the functions already in your setup. It traces every automation and script (and your Node-RED flows, while the board reads them) and groups the ones that trigger, change or call each other, start from the same device, or are named as one system, with the categories you already use, and shows what is left over. Where two groups may be one system it offers to merge them and says why; a merged group shows what it's made from and can be separated again, so you decide where one system ends. Import them all or one at a time, start from labels you already have, or pick items by hand.
 - **Build from the board:** new automations, scripts and helpers open in Home Assistant's editors and land in the function by themselves.
 - **Notification builder:** pick who gets a notification (people, only when they're away, phones, speakers), how urgent it is, quiet hours, and up to three buttons with what each does. It writes an ordinary Home Assistant script, and opens it in the builder again until you edit it by hand (see [Notifications](#notifications)).
-- **Frames and notes** to annotate a system (click a frame's title or border to select it and resize from any corner or side, toggle **Move frame alone** or hold **Alt** while dragging to move it without its contents, or resize with **Shift+Arrow**), **Pause** to turn a function's automations off while you work on it, **Undo** for everything the board changes, and **Find** for anything in any function.
+- **Frames and notes** to annotate a system (click a frame's title or border to select it and resize from any corner or side, toggle **Move frame alone** or hold **Alt** while dragging to move it without its contents, **Arrange inside** to lay
+out just its boxes, or resize with **Shift+Arrow**; Auto-arrange keeps every framed box inside its frame), **Pause** to turn a function's automations off while you work on it, **Undo** for everything the board changes, and **Find** for anything in any function.
 - **Developer tools:**
   - The **debugger** shows what happened in the function in the last 15 minutes and from then on, with what caused each step; picking a step lights the chain that led to it. Selecting an automation says why it did or didn't run, down to the condition that failed.
   - **Live checks** put a tick or a cross on each check arrow, and hovering an arrow that comes from a template shows its value now.
@@ -163,14 +164,16 @@ be taken, the change isn't made. The one taken on opening counts as that one whe
 it's less than two minutes old. While a change waits for a snapshot, the board says so, and the button you pressed
 stays busy until it's done.
 
-**Snapshots** (in the list's tools) lists them in three groups, newest first: **Named**, **Before a change**, and
-**On opening**, with when each was taken and how many pieces it holds. **Take a snapshot** keeps one under a name
-("Before rewiring the garage"); named snapshots are never deleted automatically, up to 25 and 50 MB of the 80 MB total
-(leaving at least 30 MB for automatic ones). **Retention…** sets how many automatic snapshots to keep for the home
-(1 to 100 each; defaults are the last 20 before a change and the last 5 on opening), pruning older ones right away
-after confirming how many go. Every row has **Delete** (with confirmation) and **Download as YAML** (in its **⋯** menu)
-to save one as Home Assistant YAML (the package layout) for reading or keeping somewhere of your own; what has no YAML
-of its own (helpers set up through a form, labels) is named in a comment.
+**Snapshots** (in the list's tools) starts with a box to name one and **Take** it ("Before rewiring the garage"),
+then lists them in three groups, newest first: **Named**, **Before a change** (each saying what it came before, such
+as "Before saving an automation"), and **On opening**. Named snapshots are never deleted automatically, up to 25 and
+50 MB of the 80 MB total (leaving at least 30 MB for automatic ones). Each automatic group's heading has **Keep the
+last** to set how many to keep for the home (1 to 100; defaults are the last 20 before a change and the last 5 on
+opening): a smaller number asks first, saying how many go. Every row has **Put back…** and a delete button, which asks
+in the row itself; a snapshot's **Put back…** view also has **Download as YAML**, to save it as Home Assistant YAML
+(the package layout) for reading or keeping somewhere of your own; what has no YAML of its own (helpers set up through
+a form, labels) is named in a comment. If Home Assistant doesn't answer for some of what's there now, Put back stops
+before comparing and says so, rather than taking what didn't answer as gone.
 
 **Put back…** (Full manager) compares a snapshot with how things are now and says, in words, what changed since,
 what's gone since, and what was added since. What changed or is gone is ticked; what was added since isn't (tick it to

@@ -7,6 +7,8 @@
 // made, an automation turned on or off, a setup-flow helper's settings or a new one. Anything else (the board's own
 // data, a delete the restore engine takes back) is noted with note(): every undo step on the board is a recorder's.
 import { canon } from './constants.js';
+import { isNotFound } from './link.js';
+import { errText } from './writer.js';
 
 // lists of names (labels) compared whatever order Home Assistant keeps them in
 const norm = (v) => (Array.isArray(v) && v.every((x) => typeof x === 'string') ? [...v].sort() : v);
@@ -21,26 +23,43 @@ export class Recorder {
     this.steps = [];
   }
 
-  // ---- what's there now (each null when there's nothing)
-  _cfg(dom, id) { return this.link.api('GET', `config/${dom}/config/${encodeURIComponent(id)}`, undefined, { optional: 'one not saved yet has no stored config', fallback: null }); }
-  async _entry(reg, data) {
-    if (reg === 'entity') return this.link.ask({ type: 'config/entity_registry/get', entity_id: data.entity_id }, { optional: 'an entity set up in YAML has no registry entry', fallback: null });
-    if (reg === 'category') {
-      const list = await this.link.ask({ type: 'config/category_registry/list', scope: data.scope }, { optional: 'a scope with no categories yet', fallback: [] });
-      return (list || []).find((c) => c.category_id === data.category_id) || null;
+  // ---- what's there now (each null when there's nothing). strict (0.23.1): read before a write, so only Home
+  // Assistant saying it isn't there counts as nothing; any other failure refuses the write, because an undo built on
+  // a guess could delete or blank something that was there all along
+  async _read(strict, what, run) {
+    try { return await run(); } catch (e) {
+      if (isNotFound(e)) return null;
+      if (!strict) return null;
+      throw Object.assign(new Error(`${what} couldn't be read before changing it, so the change couldn't be taken back; nothing was changed (${errText(e)})`), { code: 'unreadable', cause: e });
     }
-    const list = await this.link.ask({ type: `config/${reg}_registry/list` }, { optional: 'read to compare, nothing changed', fallback: [] });
-    return (list || []).find((x) => x[ID_KEY[reg]] === data[ID_KEY[reg]] || x.id === data[ID_KEY[reg]]) || null;
   }
-  async _helper(dom, id) {
-    const list = await this.link.ask({ type: dom + '/list' }, { optional: 'a helper domain not set up has no list of helpers', fallback: [] });
-    return (list || []).find((x) => String(x.id) === String(id)) || null;
+  _cfg(dom, id, strict) {
+    return this._read(strict, `${dom} ${id}`, () => this.link.api('GET', `config/${dom}/config/${encodeURIComponent(id)}`, undefined, { optional: 'one not saved yet has no stored config' }));
+  }
+  _entry(reg, data, strict) {
+    if (reg === 'entity') return this._read(strict, data.entity_id, () => this.link.ask({ type: 'config/entity_registry/get', entity_id: data.entity_id }, { optional: 'an entity set up in YAML has no registry entry' }));
+    if (reg === 'category') {
+      return this._read(strict, `category ${data.category_id}`, async () => {
+        const list = await this.link.ask({ type: 'config/category_registry/list', scope: data.scope }, { optional: 'read to compare, nothing changed' });
+        return (list || []).find((c) => c.category_id === data.category_id) || null;
+      });
+    }
+    return this._read(strict, `${reg} ${data[ID_KEY[reg]]}`, async () => {
+      const list = await this.link.ask({ type: `config/${reg}_registry/list` }, { optional: 'read to compare, nothing changed' });
+      return (list || []).find((x) => x[ID_KEY[reg]] === data[ID_KEY[reg]] || x.id === data[ID_KEY[reg]]) || null;
+    });
+  }
+  _helper(dom, id, strict) {
+    return this._read(strict, `${dom} ${id}`, async () => {
+      const list = await this.link.ask({ type: dom + '/list' }, { optional: 'read to compare, nothing changed' });
+      return (list || []).find((x) => String(x.id) === String(id)) || null;
+    });
   }
   _push(s) { this.steps.push(s); return s.result; }
 
   // ---- writes, recorded
   async saveConfig(dom, id, cfg) {
-    const before = await this._cfg(dom, id);
+    const before = await this._cfg(dom, id, true);
     const result = await this.w.saveConfig(dom, id, cfg);
     return this._push({
       result,
@@ -52,7 +71,7 @@ export class Recorder {
   async registry(reg, op, data) {
     if (op === 'update') {
       const fields = Object.keys(data).filter((k) => k !== ID_KEY[reg] && !(reg === 'category' && (k === 'scope' || k === 'category_id')));
-      const was = await this._entry(reg, data);
+      const was = await this._entry(reg, data, true);
       const keyOf = reg === 'category' ? { scope: data.scope, category_id: data.category_id } : { [ID_KEY[reg]]: data[ID_KEY[reg]] };
       // (0.22.2) categories: Home Assistant keeps the scopes an update doesn't name, so only the scopes written are
       // taken back (one that had none is named with null) and compared
@@ -86,7 +105,8 @@ export class Recorder {
   async helper(dom, op, data) {
     const hid = data[dom + '_id'];
     if (op === 'update') {
-      const was = await this._helper(dom, hid);
+      const was = await this._helper(dom, hid, true);
+      if (!was) throw new Error(`a recorder can't take back an update of ${dom} ${hid}: it isn't there`);
       const before = was ? Object.assign({}, was, { [dom + '_id']: hid }) : null;
       if (before) delete before.id;
       const result = await this.w.helper(dom, op, data);

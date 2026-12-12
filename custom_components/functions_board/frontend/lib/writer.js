@@ -102,6 +102,12 @@ export class Writer {
       throw e;
     }
     if (this.before) await this.before(what);
+    // (0.23.1) the mode may have changed while the hook waited (a snapshot takes seconds): checked again
+    if (!this.can(what.level)) {
+      const e = Object.assign(new Error(`${what.kind} needs Full manager mode`), { code: 'not_allowed' });
+      this._note(what, false, e);
+      throw e;
+    }
     let r;
     if (this.onWrite) this.onWrite('start', what);
     try { r = await run(); } catch (e) { if (this.onWrite) this.onWrite('fail', what); this._note(what, false, e); throw e; }
