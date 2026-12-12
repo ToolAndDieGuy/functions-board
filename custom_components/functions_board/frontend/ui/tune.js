@@ -1,10 +1,10 @@
-import { T, btn, canon, errText, esc, field, formatDurBack, getAt, pathKey, section, tag, tuneApply, tuneBlueprintInputs, tuneInspect } from '../lib/index.js';
+import { T, btn, canon, errText, esc, field, formatDurBack, getAt, pathKey, row, section, tag, tuneApply, tuneBlueprintInputs, tuneInspect } from '../lib/index.js';
 
 const clone = (v) => (v === undefined ? undefined : JSON.parse(JSON.stringify(v)));
 
 export const tunePart = {
     /* ======================================================================================================
-       part: tune: the Tune panel (0.24.0): a quick-edit drawer in front of Home Assistant's editor for
+       part: tune: the Tune panel (0.24.0): a quick-edit drawer alongside Home Assistant's editor for
        automations and scripts. Shows plain-English steps, tunable values (durations, thresholds, states,
        times, mode/max, blueprint inputs), step enable/disable switches, Explain for templates, Replace for
        broken entities, Try in sandbox on unsaved values (including expanded blueprint inputs), and lossless
@@ -15,7 +15,7 @@ export const tunePart = {
       if (!n || !this._model) return;
       const dom = n.domain;
       if (dom !== 'automation' && dom !== 'script') return;
-      this._leaveDrawerMode();
+      if (!this._leaveDrawerMode()) return;
       this._capture = null;
       const id = this._itemId(n);
       const t = this._tune = {
@@ -34,6 +34,9 @@ export const tunePart = {
         view: null,
         runtimeView: null,
         edits: opt.edits ? clone(opt.edits) : {},
+        invalid: new Set(),
+        pins: [],
+        editingPins: false,
         fieldMap: new Map(),
         stepMap: new Map(),
         bpMap: new Map(),
@@ -53,7 +56,9 @@ export const tunePart = {
 
       t.runtimeCfg = runtimeCfg || null;
       t.readOnly = !storedCfg || !!this._ver;
-      t.baseCfg = storedCfg || runtimeCfg || null;
+      t.baseCfg = opt.baseCfg || storedCfg || runtimeCfg || null;
+      const pins = (this._data.ui.tunePins || {})[t.key];
+      if (Array.isArray(pins)) t.pins = [...new Set(pins)];
 
       if (t.baseCfg && t.baseCfg.use_blueprint && t.baseCfg.use_blueprint.path) {
         const list = await this._ws({ type: 'blueprint/list', domain: dom }, { optional: 'blueprint metadata may be unavailable on older setups', fallback: {} });
@@ -70,12 +75,16 @@ export const tunePart = {
     _tuneReopen(saved) {
       if (!saved || !this._model) return;
       const n = this._model.nodes.get(saved.key);
-      if (n) this._tuneOpen(n, { edits: saved.edits });
+      if (n) this._tuneOpen(n, { edits: saved.edits, baseCfg: saved.baseCfg });
     },
 
     _tuneLeave() {
+      const t = this._tune;
+      if (t && (t.saving || (!t.preview && this._tuneDirty() && !window.confirm(T('tune_discard', { name: t.name }))))) return false;
+      if (t?.editingPins) this._tuneStorePins(t);
       this._tuneHover('');
       this._tune = null;
+      return true;
     },
 
     _tuneReloadIfOpen(key) {
@@ -139,14 +148,14 @@ export const tunePart = {
 
     _tuneDirty() {
       const t = this._tune;
-      return !!(t && t.edits && Object.keys(t.edits).length > 0);
+      return !!(t && (t.invalid.size || Object.keys(t.edits).length));
     },
 
     _tuneShell() {
       const t = this._tune;
       if (!t) return;
-      const haBtn = t.id ? btn({ kind: 'text', act: 'tune-ha', icon: 'mdi:open-in-new', text: T('tune_open_ha'), title: T('tune_open_ha_t') }) : '';
-      this._put(this._$.drawer, `<div class="dhead"><span class="dtitle">${esc(t.name)}</span>${haBtn}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div><div class="tune"><div class="tnbody"><div class="muted pad">${T('reading_configs')}</div></div><div class="tnfoot"></div></div>`);
+      const haBtn = t.id ? btn({ kind: 'icon', act: 'tune-ha', icon: 'mdi:open-in-new', label: T('tune_open_ha'), title: T('tune_open_ha_t') }) : '';
+      this._put(this._$.drawer, `<div class="dhead"><span class="dtitle">${T('tune_title', { name: esc(t.name) })}</span>${haBtn}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div><div class="tune"><div class="tnbody"><div class="muted pad">${T('reading_configs')}</div></div><div class="tnfoot"></div></div>`);
     },
 
     _tuneEntities() {
@@ -196,12 +205,8 @@ export const tunePart = {
       s.brokenRefs.slice(0, 2).forEach((ref) => {
         actions.push(btn({ kind: 'text', act: 'tune-replace', icon: 'mdi:swap-horizontal-bold', text: T('rep_btn'), data: { ref } }));
       });
-      const fieldsHtml = !rtPrefix && s.fields.length
-        ? `<div class="tnfields">${s.fields.map((f) => this._tuneFieldHtml(f, ro)).join('')}</div>`
-        : '';
       return `<div class="tnstep${s.enabled ? '' : ' off'}" data-step="${esc(stepKey)}"${refsAttr}${depthStyle}>`
         + `<div class="tnstop">${toggle}<div class="tnsmain">${brTag}<span class="tnssum">${esc(s.summary)}</span></div>${actions.length ? `<div class="tnsacts">${actions.join('')}</div>` : ''}</div>`
-        + fieldsHtml
         + `</div>`;
     },
 
@@ -241,6 +246,82 @@ export const tunePart = {
       return `<div class="tnbp"><span class="tnflab">${esc(inp.name)}</span><div class="tnbpsel" data-tn-bpsel="${k}" data-lbl="${esc(inp.name)}">${ctl}</div>${hint}</div>`;
     },
 
+    // Pins are ordered field paths in the user's UI preferences. Never store the values there.
+    _tuneControls(t) {
+      const controls = new Map();
+      if (t.view.isBlueprint) {
+        for (const inp of t.bpInputs) {
+          const id = pathKey(['use_blueprint', t.view.blueprintPath, inp.key]);
+          controls.set(id, { label: inp.name, context: inp.section || '', html: () => this._tuneBpInputHtml(inp, t.readOnly) });
+        }
+      } else {
+        for (const s of t.view.steps) {
+          for (const f of s.fields) {
+            controls.set(f.id, { label: f.label, step: s.id, context: s.summary, html: () => this._tuneFieldHtml(f, t.readOnly) });
+          }
+        }
+      }
+      return controls;
+    },
+
+    _tuneStorePins(t) {
+      const ui = this._data.ui;
+      if (!ui.tunePins) ui.tunePins = {};
+      if (t.pins.length) ui.tunePins[t.key] = t.pins.slice();
+      else delete ui.tunePins[t.key];
+      this._save();
+    },
+
+    _tunePins() {
+      const t = this._tune;
+      if (!t || t.saving || t.invalid.size) return;
+      this._tuneRebuild();
+      if (t.editingPins) this._tuneStorePins(t);
+      t.editingPins = !t.editingPins;
+      this._tuneDraw();
+      this._$.drawer.querySelector('[data-act="tune-pins"]')?.focus();
+    },
+
+    _tuneMove(el) {
+      const t = this._tune;
+      if (!t || !t.editingPins || t.invalid.size) return;
+      const i = t.pins.indexOf(el.dataset.id), j = i + Number(el.dataset.dir);
+      if (i < 0 || j < 0 || j >= t.pins.length) return;
+      this._tuneRebuild();
+      [t.pins[i], t.pins[j]] = [t.pins[j], t.pins[i]];
+      this._tuneDraw();
+      this._$.drawer.querySelectorAll('[data-pin]')[j]?.focus();
+    },
+
+    _tuneAdjustments(t) {
+      const controls = this._tuneControls(t);
+      if (!controls.size) return t.view.isBlueprint ? `<div class="muted">${T('tune_bp_no_inputs')}</div>` : '';
+      t.pins = t.pins.filter((id) => controls.has(id));
+      const rest = [...controls.keys()].filter((id) => !t.pins.includes(id));
+      const button = btn({ act: 'tune-pins', kind: 'text', icon: t.editingPins ? 'mdi:check' : 'mdi:pin-outline',
+        text: t.editingPins ? T('tune_pins_done') : T('tune_pins'), disabled: !!t.invalid.size });
+      const head = `<div class="tnhead"><h4>${t.pins.length ? T('tune_pinned') : T('tune_adjust')}</h4>${button}</div>`;
+      const render = (id, index, ids) => {
+        const c = controls.get(id), i = t.pins.indexOf(id);
+        if (t.editingPins) {
+          const move = (dir) => btn({ act: 'tune-move', kind: 'icon', icon: dir < 0 ? 'mdi:arrow-up' : 'mdi:arrow-down',
+            label: dir < 0 ? T('tune_up', { name: c.label }) : T('tune_down', { name: c.label }),
+            data: { id, dir }, disabled: i + dir < 0 || i + dir >= t.pins.length });
+          return row({ key: id, label: true, title: esc(c.label), sub: esc(c.context),
+            lead: `<input type="checkbox" data-pin="${esc(id)}"${i >= 0 ? ' checked' : ''}>`,
+            actions: i < 0 ? [] : [move(-1), move(1)] });
+        }
+        const first = !c.step || !index || controls.get(ids[index - 1]).step !== c.step;
+        return `<div class="tncontrol${first ? ' tnfirst' : ''}" data-key="${esc(id)}">${first && c.context ? `<span class="tncontext">${esc(c.context)}</span>` : ''}${c.html()}</div>`;
+      };
+      const more = rest.map(render).join('');
+      return `<section class="fbsec tncontrols">${head}`
+        + (t.editingPins ? `<div class="hint">${T('tune_pins_hint')}</div>` : '')
+        + t.pins.map(render).join('')
+        + (t.pins.length && more && !t.editingPins ? `<details><summary>${T('tune_others')}</summary>${more}</details>` : more)
+        + '</section>';
+    },
+
     _tuneDraw() {
       const t = this._tune;
       if (!t || !this._drawer || this._drawer.mode !== 'tune') return;
@@ -268,6 +349,13 @@ export const tunePart = {
         parts.push(`<div class="warnbox"><ha-icon icon="mdi:file-code-outline"></ha-icon><span>${T('tune_yaml_ro')}</span></div>`);
       }
 
+      if (v.isBlueprint) {
+        const name = (t.bpMeta && t.bpMeta.name) || v.blueprintPath;
+        parts.push(`<div class="hint">${T('tune_sec_bp', { name: esc(name) })}</div>`);
+      }
+      parts.push(this._tuneAdjustments(t));
+      if (t.err) parts.unshift(`<div class="warnbox" role="alert"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${esc(t.err)}</span></div>`);
+
       // Overview: alias, description, mode, max
       const modes = [['single', T('tune_m_single')], ['restart', T('tune_m_restart')], ['queued', T('tune_m_queued')], ['parallel', T('tune_m_parallel')]];
       const showMax = v.mode === 'queued' || v.mode === 'parallel';
@@ -275,24 +363,8 @@ export const tunePart = {
         + field({ label: T('description'), control: `<input type="text" name="tn_desc" value="${esc(v.description)}"${dis}>` })
         + (!v.isBlueprint ? `<div class="tnrow2">${field({ label: T('tune_mode'), control: `<select name="tn_mode"${dis}>${modes.map(([mv, ml]) => `<option value="${mv}"${v.mode === mv ? ' selected' : ''}>${esc(ml)}</option>`).join('')}</select>` })}`
           + `<div class="tnmax"${showMax ? '' : ' hidden'}>${field({ label: T('tune_max'), control: `<input type="number" name="tn_max" min="1" max="100" value="${esc(v.max != null ? v.max : 10)}"${dis}>` })}</div></div>` : '');
-      parts.push(section({ title: T('tune_sec_basics'), body: ovBody }));
-
-      // Blueprint inputs
-      if (v.isBlueprint) {
-        const bpTitle = (t.bpMeta && t.bpMeta.name) || v.blueprintPath;
-        const bpDesc = t.bpMeta && t.bpMeta.description ? `<div class="hint">${esc(t.bpMeta.description)}</div>` : '';
-        let lastSec = '';
-        const bpRows = t.bpInputs.map((inp) => {
-          let h = '';
-          if (inp.section && inp.section !== lastSec) {
-            lastSec = inp.section;
-            h += `<div class="tnbpsec">${esc(inp.section)}</div>`;
-          }
-          return h + this._tuneBpInputHtml(inp, ro);
-        }).join('') || `<div class="muted">${T('tune_bp_no_inputs')}</div>`;
-        parts.push(section({ title: T('tune_sec_bp', { name: esc(bpTitle) }), body: `${bpDesc}<div class="tnbplist">${bpRows}</div>` }));
-      }
-
+      parts.push(`<details data-key="basics"><summary>${T('tune_sec_basics')}</summary>${ovBody}</details>`);
+      const logic = [];
       // Plain-language steps (editable for regular configs; expanded read-only summary for blueprints)
       const stepSource = v.isBlueprint ? (t.runtimeView ? t.runtimeView.steps : []) : v.steps;
       const rt = v.isBlueprint;
@@ -301,29 +373,23 @@ export const tunePart = {
       const acts = stepSource.filter((s) => s.section === 'action' || s.depth > 0);
       const bySection = (list) => list.map((s) => this._tuneStepHtml(s, ro, rt)).join('');
 
-      if (t.dom === 'automation') {
-        const trigList = stepSource.filter((s) => s.section === 'trigger' && s.depth === 0);
-        const condList = stepSource.filter((s) => s.section === 'condition' && s.depth === 0);
-        if (trigList.length) parts.push(section({ title: T('tune_sec_triggers'), body: `<div class="tnsteps">${bySection(trigList)}</div>` }));
-        if (condList.length) parts.push(section({ title: T('tune_sec_conditions'), body: `<div class="tnsteps">${bySection(condList)}</div>` }));
+      const group = (title, list) => {
+        if (list.length) logic.push(section({ title, body: `<div class="tnsteps">${bySection(list)}</div>` }));
+      };
+      group(T('tune_sec_triggers'), trigs);
+      group(T('tune_sec_conditions'), conds);
+      group(T('tune_sec_actions'), acts);
+      if (logic.length || !v.isBlueprint) {
+        parts.push(`<details data-key="logic"><summary>${T('tune_logic')} · ${stepSource.length}</summary>${logic.join('') || T('tune_no_steps')}</details>`);
       }
-      // For actions, include nested children right below their parents in original traversal order
-      const actionSteps = stepSource.filter((s) => !(s.depth === 0 && (s.section === 'trigger' || s.section === 'condition')));
-      if (actionSteps.length) {
-        parts.push(section({ title: T('tune_sec_actions'), body: `<div class="tnsteps">${bySection(actionSteps)}</div>` }));
-      } else if (!trigs.length && !conds.length && !acts.length && !v.isBlueprint) {
-        parts.push(`<div class="muted">${T('tune_no_steps')}</div>`);
-      }
-
-      if (t.err) parts.push(`<div class="warnbox" role="alert"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${esc(t.err)}</span></div>`);
 
       // Shared entity datalist for fast native autocomplete
-      const ents = this._tuneEntities().slice(0, 300);
+      const ents = !customElements.get('ha-selector') && parts.some((p) => p.includes('list="tn-ents"')) ? this._tuneEntities().slice(0, 300) : [];
       parts.push(`<datalist id="tn-ents">${ents.map((k) => `<option value="${esc(k)}">${esc(this._boxName(k))}</option>`).join('')}</datalist>`);
 
       this._put(body, parts.join(''));
       this._tuneSyncFoot();
-      if (!ro) this._tuneMountSelectors();
+      if (!ro && body.querySelector('.tnesel,.tnbpsel')) this._tuneMountSelectors();
     },
 
     _tuneSyncFoot() {
@@ -331,17 +397,19 @@ export const tunePart = {
       if (!t || !this._drawer || this._drawer.mode !== 'tune') return;
       const foot = this._$.drawer.querySelector('.tnfoot');
       if (!foot) return;
-      const dirty = this._tuneDirty();
+      const dirty = this._tuneDirty(), invalid = t.invalid.size > 0;
+      const pinBtn = this._$.drawer.querySelector('[data-act="tune-pins"]');
+      if (pinBtn) pinBtn.disabled = invalid;
       const full = this._full();
-      const canSave = !t.loading && !t.saving && !!t.baseCfg && !t.readOnly && full && dirty;
-      const canTry = !t.loading && !!t.baseCfg && !t.verReadOnly;
-      const reason = t.loading || !t.baseCfg ? ''
+      const canSave = !invalid && !t.loading && !t.saving && !!t.baseCfg && !t.readOnly && full && dirty;
+      const canTry = !invalid && !t.saving && !t.loading && !!t.baseCfg && !t.verReadOnly;
+      const reason = invalid ? T('tune_invalid') : t.loading || !t.baseCfg ? ''
         : t.verReadOnly ? T('tune_ver_ro')
           : t.readOnly ? T('tune_yaml_ro_short')
             : !full ? T('full_manager_only_switch_it')
               : !dirty ? T('tune_no_changes') : '';
       const tryBtn = btn({ kind: 'secondary', act: 'tune-try', icon: 'mdi:flask-outline', text: T('ver_try'), disabled: !canTry, title: T('tune_try_t') });
-      const resetBtn = dirty && !t.readOnly ? btn({ kind: 'text', act: 'tune-reset', text: T('reset') }) : '';
+      const resetBtn = dirty && !t.readOnly && !t.saving ? btn({ kind: 'text', act: 'tune-reset', text: T('reset') }) : '';
       const saveBtn = btn({ kind: 'primary', act: 'tune-save', text: T('save'), disabled: !canSave });
       this._put(foot, `${reason ? `<span class="tnwhy">${esc(reason)}</span>` : ''}<div class="tnfbtns">${tryBtn}${resetBtn}${saveBtn}</div>`);
     },
@@ -367,6 +435,7 @@ export const tunePart = {
           sel.value = inp.value;
           sel.addEventListener('value-changed', (e) => {
             e.stopPropagation();
+            if (this._tune !== t || !box.contains(sel)) return;
             const v = e.detail ? e.detail.value : undefined;
             if (v === undefined) this._tuneSetEdit(['use_blueprint', 'input', k], undefined, true);
             else this._tuneSetEdit(['use_blueprint', 'input', k], v);
@@ -386,8 +455,17 @@ export const tunePart = {
           sel.value = f.value || undefined;
           sel.addEventListener('value-changed', (e) => {
             e.stopPropagation();
+            if (this._tune !== t || !box.contains(sel)) return;
             const v = e.detail ? e.detail.value : '';
-            if (typeof v === 'string' && v) this._tuneSetEdit(f.path, v);
+            if (typeof v === 'string' && v) {
+              t.invalid.delete(sel);
+              sel.removeAttribute('aria-invalid');
+              this._tuneSetEdit(f.path, v);
+            } else {
+              t.invalid.add(sel);
+              sel.setAttribute('aria-invalid', 'true');
+              this._tuneSyncFoot();
+            }
           });
           box.innerHTML = '';
           box.appendChild(sel);
@@ -399,7 +477,7 @@ export const tunePart = {
 
     _tuneSetEdit(path, value, del = false) {
       const t = this._tune;
-      if (!t || !t.baseCfg || t.readOnly) return;
+      if (!t || !t.baseCfg || t.readOnly || t.saving) return;
       const k = pathKey(path);
       const orig = getAt(t.baseCfg, path);
       const sameDefault = (path.length === 1 && path[0] === 'mode' && value === (t.baseCfg.mode || 'single'))
@@ -416,6 +494,21 @@ export const tunePart = {
     _tuneInput(el) {
       const t = this._tune;
       if (!t || !this._drawer || this._drawer.mode !== 'tune' || !this._$.drawer.contains(el)) return false;
+      if (el.hasAttribute('data-pin')) return true;
+      if (el.type === 'number' || el.type === 'time' || el.dataset.bpk === 'json' || el.closest('.tnesel')) {
+        let valid = el.value !== '' && el.validity.valid;
+        if (el.dataset.bpk === 'json') {
+          try { JSON.parse(el.value); } catch { valid = false; }
+        }
+        if (!valid) {
+          el.setAttribute('aria-invalid', 'true');
+          t.invalid.add(el);
+          this._tuneSyncFoot();
+          return true;
+        }
+        el.removeAttribute('aria-invalid');
+        t.invalid.delete(el);
+      }
       if (el.name === 'tn_alias') { this._tuneSetEdit(['alias'], el.value); return true; }
       if (el.name === 'tn_desc') {
         const v = el.value;
@@ -457,13 +550,29 @@ export const tunePart = {
     _tuneChange(el) {
       const t = this._tune;
       if (!t || !this._drawer || this._drawer.mode !== 'tune' || !this._$.drawer.contains(el)) return false;
+      if (el.hasAttribute('data-pin')) {
+        const id = el.dataset.pin;
+        if (t.invalid.size) { el.checked = !el.checked; return true; }
+        this._tuneRebuild();
+        t.pins = t.pins.filter((k) => k !== id);
+        if (el.checked) t.pins.push(id);
+        this._tuneDraw();
+        [...this._$.drawer.querySelectorAll('[data-pin]')].find((p) => p.dataset.pin === id)?.focus();
+        return true;
+      }
       if (el.name === 'tn_mode') {
         const mode = el.value;
         this._tuneSetEdit(['mode'], mode);
         const maxBox = this._$.drawer.querySelector('.tnmax');
         const showMax = mode === 'queued' || mode === 'parallel';
         if (maxBox) maxBox.hidden = !showMax;
-        if (!showMax) this._tuneSetEdit(['max'], undefined, true);
+        if (!showMax) {
+          const max = maxBox.querySelector('input');
+          max.removeAttribute('aria-invalid');
+          t.invalid.delete(max);
+          max.value = String(t.baseCfg.max ?? 10);
+          this._tuneSetEdit(['max'], undefined, true);
+        } else if (t.baseCfg.max != null) this._tuneSetEdit(['max'], +maxBox.querySelector('input').value);
         return true;
       }
       if (el.dataset && el.dataset.tnEn) {
@@ -478,10 +587,6 @@ export const tunePart = {
         }
         const rowEl = el.closest('.tnstep');
         if (rowEl) rowEl.classList.toggle('off', !on);
-        return true;
-      }
-      if (el.dataset && el.dataset.tnBp) {
-        this._tuneReadBpInput(el);
         return true;
       }
       return this._tuneInput(el);
@@ -534,8 +639,9 @@ export const tunePart = {
 
     _tuneReset() {
       const t = this._tune;
-      if (!t || t.readOnly) return;
+      if (!t || t.readOnly || t.saving) return;
       t.edits = {};
+      t.invalid.clear();
       t.err = '';
       this._tuneRebuild();
       this._tuneDraw();
@@ -550,7 +656,7 @@ export const tunePart = {
 
     async _tuneTry() {
       const t = this._tune;
-      if (!t || !t.baseCfg) return;
+      if (!t || !t.baseCfg || t.verReadOnly || t.saving || t.invalid.size) return;
       const draft = tuneApply(t.baseCfg, t.edits);
       let sandboxCfg = draft;
       if (draft.use_blueprint && draft.use_blueprint.path) {
@@ -559,13 +665,16 @@ export const tunePart = {
           { type: 'blueprint/substitute', domain: t.dom, path: bp.path, input: bp.input || {} },
           { optional: 'blueprint expansion fails if the blueprint file is missing', fallback: null },
         );
+        if (this._tune !== t) return;
         if (!r || !r.substituted_config) {
           this._toast(T('tune_bp_sub_err'));
           return;
         }
         sandboxCfg = Object.assign({}, r.substituted_config, { alias: draft.alias, description: draft.description, id: draft.id, use_blueprint: bp });
       }
-      const saved = { key: t.key, edits: clone(t.edits) };
+      if (this._tune !== t || t.saving || t.invalid.size || canon(draft) !== canon(tuneApply(t.baseCfg, t.edits))) return;
+      const saved = { key: t.key, edits: clone(t.edits), baseCfg: t.baseCfg };
+      t.preview = true;
       const name = draft.alias || t.name;
       await this._openSandbox({ extra: { id: t.key, cfg: sandboxCfg } });
       if (!this._sbxOn()) return;
@@ -574,11 +683,13 @@ export const tunePart = {
 
     async _tuneSave() {
       const t = this._tune;
-      if (!t || t.saving || !t.baseCfg || t.readOnly || !t.id || !this._full() || !this._tuneDirty()) return;
+      if (!t || t.saving || t.invalid.size || !t.baseCfg || t.readOnly || !t.id || !this._full() || !this._tuneDirty()) return;
       const nextCfg = tuneApply(t.baseCfg, t.edits);
       const name = nextCfg.alias || t.name;
       const label = t.label || (this._data && this._data.ui.current);
       t.saving = true;
+      const body = this._$.drawer.querySelector('.tnbody');
+      body.inert = true;
       this._tuneSyncFoot();
       const rec = this._rec();
       try {
@@ -589,11 +700,15 @@ export const tunePart = {
         await rec.saveConfig(t.dom, t.id, nextCfg);
       } catch (e) {
         t.saving = false;
+        body.inert = false;
         t.err = T('tune_not_saved', { e: errText(e) });
+        this._tuneRebuild();
         this._tuneDraw();
+        this._$.drawer.querySelector('[role="alert"]')?.scrollIntoView({ block: 'nearest' });
         return;
       }
       t.saving = false;
+      body.inert = false;
       const key = t.key;
       this._store.changed('cfg:' + key);
       this._history(rec.step({
@@ -616,7 +731,7 @@ export const tunePart = {
         if (this._tune === t && this._drawer && this._drawer.mode === 'tune') {
           this._tuneRebuild();
           const titleEl = this._$.drawer.querySelector('.dhead .dtitle');
-          if (titleEl) titleEl.textContent = name;
+          if (titleEl) titleEl.textContent = T('tune_title', { name });
           this._tuneDraw();
         }
       }

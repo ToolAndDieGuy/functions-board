@@ -1,4 +1,4 @@
-style {106726 chars, #e54f7dc4}
+style {107803 chars, #77dcdd99}
 div.board.m-panel.pc.sbx
   aside.list
     div.lhead
@@ -24,6 +24,9 @@ div.board.m-panel.pc.sbx
           span.fnt
             span.fnn | Furnace filter
             span.fnc | 2 automations · 1 script · 2 helpers
+          span.p-warn.pbadge title="1 warning"
+            span aria-hidden="true" | 1
+            span.srt | 1 warning
         button.fnmore.ib data-act="fn-menu" data-label="furnace_filter" title="Edit, hide or delete Furnace filter"
           ha-icon icon="mdi:dots-vertical"
       div.fnrow
@@ -45,6 +48,8 @@ div.board.m-panel.pc.sbx
           ha-icon icon="mdi:help-circle-outline"
         button.lbtn data-act="snap-open" title="Snapshots of your home, kept before the board changes anything, and putting one back" | Snapshots
           ha-icon icon="mdi:camera-timer"
+        button.lbtn data-act="home-health" title="Unused helpers outside every function. Dismissals here are personal." | Home health
+          ha-icon icon="mdi:home-heart"
         button.lbtn data-act="chk-all" title="Replay every function's saved checks in the sandbox" | Check all
           ha-icon icon="mdi:playlist-check"
         button.lbtn data-act="import" title="Import: find the functions already in your setup, or add labels and items" | Import manager

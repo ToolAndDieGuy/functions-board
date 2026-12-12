@@ -10,7 +10,7 @@ export const debugPart = {
       const hasFn = !!(this._model && this._data && this._data.ui.current);
       const tab = opt.tab || (hasFn ? 'runs' : 'why');
       if (!hasFn && tab !== 'why') return;
-      this._leaveDrawerMode();
+      if (!this._leaveDrawerMode()) return;
       this._capture = null;
       this._drawer = { mode: 'runs' };
       const prev = this._wft;
@@ -36,7 +36,9 @@ export const debugPart = {
         : '';
       this._put(d, `<div class="dhead"><span class="dtitle">${title}</span>${btn({ kind: 'icon', act: 'refresh', icon: 'mdi:refresh', label: T('refresh') })}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>${tabBar}<div class="runs"><div class="muted pad">${T('loading')}</div></div>`);
       this._fitLitbar();
+      const session = this._wft;
       await this._wftLoadActive();
+      return this._wft === session && this._drawer?.mode === 'runs' && session.tab === tab;
     },
     _wftRefresh() {
       const w = this._wft;
@@ -120,7 +122,7 @@ export const debugPart = {
     async _wftLoadTimeline() {
       const w = this._wft, m = this._model;
       if (!w || !m) return;
-      const seq = w.seq;
+      const seq = ++w.seq;
       w.loading = true;
       this._wftRenderTimeline();
       const now = Date.now();
@@ -143,6 +145,7 @@ export const debugPart = {
       ]);
       if (this._wft !== w || w.seq !== seq || !this._drawer || this._drawer.mode !== 'runs') return;
       w.loading = false;
+      w.truncated = ents.length > 500;
       w.tl = buildTimeline(events || [], traces || [], {
         nameOf: (k) => this._boxName(k),
         userName: (id) => this._wftUserName(id),
@@ -156,7 +159,9 @@ export const debugPart = {
     _wftRenderTimeline() {
       const w = this._wft, box = this._$.drawer.querySelector('.runs');
       if (!w || !box || w.tab !== 'timeline') return;
-      const head = this._wftWinBar(w.hours);
+      const head = this._wftWinBar(w.hours)
+        + (!w.loading && w.truncated ? `<div class="muted pad">${T('wft_partial_home')}</div>` : '')
+        + (!w.loading && w.tl?.length > 150 ? `<div class="muted pad">${T('wft_partial', { n: 150, total: w.tl.length })}</div>` : '');
       if (w.loading) { this._put(box, `${head}<div class="muted pad">${T('loading')}</div>`); return; }
       const list = (w.tl || []).slice(0, 150);
       if (!list.length) { this._put(box, `${head}<div class="muted pad">${T('wft_tl_empty')}</div>`); return; }
@@ -203,8 +208,8 @@ export const debugPart = {
       if (!w) return;
       const eid = String(entityId || '').trim();
       w.whyEnt = eid;
-      if (!eid) { w.why = null; this._wftRenderWhy(); return; }
-      const seq = w.seq;
+      const seq = ++w.seq;
+      if (!eid) { w.loading = false; w.why = null; this._wftRenderWhy(); return; }
       w.loading = true;
       this._wftRenderWhy();
       const now = Date.now();
@@ -308,7 +313,7 @@ export const debugPart = {
     // From Tune panel's "Last time this ran": open latest kept trace, or fall back to whole-function timeline
     async _wftOpenLastRun(key) {
       if (!key || !this._model) return;
-      await this._openRuns({ tab: 'runs' });
+      if (!(await this._openRuns({ tab: 'runs' }))) return;
       const idx = (this._runs || []).findIndex((r) => r.key === key);
       if (idx >= 0) {
         this._openRun(idx);
@@ -369,7 +374,7 @@ export const debugPart = {
     async _openDebug() {
       const label = this._data.ui.current;
       if (!label || !this._model) return;
-      this._leaveDrawerMode();
+      if (!this._leaveDrawerMode()) return;
       this._capture = null;
       this._drawer = { mode: 'debug' };
       const d = this._$.drawer;

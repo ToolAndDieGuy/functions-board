@@ -1,4 +1,4 @@
-import { EXACT_RE, HELPER_DOMAINS, HELPER_PLATFORMS, P, QUIET_DAYS, T, TGT_RE, analyze, bothWays, btn, cleanCheck, condText, dialog, dialogFoot, errText, esc, field, findContestedOutputs, findOrphanHelpers, findProblems, findQuietAutomations, fmtDurLong, markProblems, probKey, row, runCheck, sbxDoStep, sbxZwLabel, section, seg, shorten, splitDismissed, tag, toList, uid, unhtml } from '../lib/index.js';
+import { EXACT_RE, HELPER_DOMAINS, HELPER_PLATFORMS, P, QUIET_DAYS, T, TGT_RE, analyze, bothWays, btn, cleanCheck, condText, dialog, dialogFoot, errText, esc, field, findContestedOutputs, findOrphanHelpers, findProblems, findQuietAutomations, fmtDurLong, markProblems, probKey, row, runCheck, sbxDoStep, sbxZwLabel, section, seg, shorten, splitDismissed, tabs, tag, toList, uid, unhtml } from '../lib/index.js';
 
 export const problemsPart = {
     /* ======================================================================================================
@@ -321,7 +321,7 @@ export const problemsPart = {
       const o = { states: this._hass.states, tz: this._hass.config && this._hass.config.time_zone, haVersion: this._hass.config && this._hass.config.version, tpl: (t, v, e, o) => this._sbxTpl(t, v, e, o), resolve,
         fetch: (id) => this._fetchConfig(id), name: (id) => this._boxName(id), condText: (c) => condText(c, (x) => this._boxName(x)),
         entityOf: (x) => this._entOfReg(x), scene: (id) => this._sceneCfg(id), derived: await this._followRules([...candIds].map((k) => [k, { kind: 'member' }]), this._hass.states) };
-      const rec = have && have.gen === gen ? have : { gen, res: new Map() };
+      const rec = !force && have && have.gen === gen ? have : { gen, res: new Map(ids && have?.gen === gen ? have.res : []) };
       for (let idx = 0; idx < list.length; idx++) {
         const c = list[idx], items = itemsList[idx];
         try {
@@ -331,6 +331,7 @@ export const problemsPart = {
         }
         catch (e) { rec.res.set(c.id, { ok: false, unsure: errText(e), res: [] }); }
       }
+      if (gen !== (this._cfgGen || 0)) return;
       rec.at = Date.now();
       this._checkRes.set(label, rec);
       this._applyCheckProblems(label);
@@ -396,10 +397,12 @@ export const problemsPart = {
     },
     // how: 'off' dismisses, 'back' brings back, 'ever' ignores for good (0.11.1), 'unever' makes every one ignored for
     // good a plain dismissal again (k unused)
-    _probDismiss(k, how) {
+    _probDismiss(k, how, home = this._drawer?.home) {
       const m = this._model, label = this._data.ui.current;
       if (!m || m.label !== label || this._ver) return;
-      const L = this._liveLayout(label), all = (m.problems || []).concat(m.dismissed || [], m.ignored || []), p = all.find((x) => probKey(x) === k);
+      const ui = this._data.ui;
+      if (home && !ui.homeHealth) ui.homeHealth = {};
+      const L = home ? ui.homeHealth : this._liveLayout(label), all = (m.problems || []).concat(m.dismissed || [], m.ignored || []), p = all.find((x) => probKey(x) === k);
       const was = (L.dismissed || []).find((d) => d.k === k);
       if (how === 'unever') L.dismissed = (L.dismissed || []).map((d) => (d.ever ? { k: d.k, at: d.at } : d));
       else {
@@ -408,6 +411,12 @@ export const problemsPart = {
         if (how === 'ever') L.dismissed.push({ k, at: Date.now(), ever: true });
       }
       this._save();
+      if (home) {
+        if (this._drawer?.home) this._openProblems(this._drawer.dismissed && this._orphOf(null).hidden.length > 0, true);
+        if (how === 'off' || how === 'ever') this._toast(how === 'off' ? T('prob_dismissed_toast') : T('prob_ignored_toast'),
+          [{ text: T('undo'), fn: () => this._probDismiss(k, was ? (was.ever ? 'ever' : 'off') : 'back', true) }]);
+        return;
+      }
       const sp = splitDismissed(all, L.dismissed, Date.now(), () => false);
       m.problems = sp.shown; m.dismissed = sp.hidden; m.ignored = sp.ignored;
       markProblems(m.nodes, m.edges, m.problems);
@@ -419,7 +428,7 @@ export const problemsPart = {
       const oh = this._orphOf(label).hidden;
       if (this._drawer && this._drawer.mode === 'problems') this._openProblems(this._drawer.dismissed && (m.dismissed.length + qh.length + oh.length) > 0);
       if (this._sbxOn()) this._renderSbx();
-      const undo = [{ text: T('undo'), fn: () => this._probDismiss(k, was ? (was.ever ? 'ever' : 'off') : 'back') }];
+      const undo = [{ text: T('undo'), fn: () => this._probDismiss(k, was ? (was.ever ? 'ever' : 'off') : 'back', false) }];
       if (how === 'off' && (p || String(k || '').startsWith('q|') || String(k || '').startsWith('o|'))) this._toast(T('prob_dismissed_toast'), undo);
       if (how === 'ever') this._toast(T('prob_ignored_toast'), undo);
     },
@@ -438,21 +447,33 @@ export const problemsPart = {
     _probHomeReady() { return !!this._probHome; },
     _probHomeSig() {
       const fns = (this._data && this._data.functions) || [];
-      const offs = this._logicIds().filter((k) => this._hass.states[k] && this._hass.states[k].state === 'off').sort().join(',');
+      const ids = this._logicIds().sort();
+      const offs = ids.filter((k) => k.startsWith('automation.') && this._hass.states[k] && this._hass.states[k].state === 'off').sort().join(',');
       const hsig = (this._ents || [])
         .filter((e) => HELPER_DOMAINS.has(e.entity_id.split('.')[0]) || HELPER_PLATFORMS.has(e.platform))
         .map((e) => e.entity_id + ':' + (e.disabled_by ? 'd' : '') + ':' + (e.labels || []).join(','))
         .sort().join(';');
-      return [this._cfgGen || 0, (this._ents || []).length, fns.join(','), offs, hsig, !!(this._nrState && this._nrState())].join('|');
+      return [this._cfgGen || 0, (this._ents || []).length, fns.join(','), ids.join(','), offs, hsig, this._nrState()?.at || 0].join('|');
     },
     async _probHomeScan(force) {
       if (!this._data || !this._hass || !this._ents) return null;
       const sig = this._probHomeSig();
       if (!force && this._probHome && this._probHome.sig === sig) return this._probHome;
       const all = this._logicIds();
-      const cfgs = await Promise.all(all.map((e) => this._fetchConfig(e)));
+      const cfgs = [];
+      // Bound bursts of config reads. Yield to input between batches on large homes.
+      for (let i = 0; i < all.length; i += 16) {
+        if (i && !(await this._clock.sleep(0))) return this._probHome;
+        if (!force && this._drawer?.mode === 'frame') return this._probHome;
+        cfgs.push(...await Promise.all(all.slice(i, i + 16).map((e) => this._fetchConfig(e))));
+      }
       const known = (x) => this._known(x);
-      const ans = all.map((e, i) => (cfgs[i] ? analyze(cfgs[i], e.startsWith('script.'), known) : null));
+      const ans = [];
+      for (let i = 0; i < all.length; i++) {
+        if (i && i % 32 === 0 && !(await this._clock.sleep(0))) return this._probHome;
+        if (!force && this._drawer?.mode === 'frame') return this._probHome;
+        ans.push(cfgs[i] ? analyze(cfgs[i], all[i].startsWith('script.'), known) : null);
+      }
       await this._reachPrep(ans.flatMap((a) => (a ? a.refs : [])));
       if (!this._data || !this._hass || !this._ents || sig !== this._probHomeSig()) return this._probHome;
 
@@ -528,19 +549,21 @@ export const problemsPart = {
       const list = (this._probHome && this._probHome.orphans) || [];
       if (!list.length || this._ver) return { shown: [], hidden: [], ignored: [] };
       const fset = new Set((this._data && this._data.functions) || []);
-      // Include orphan helpers in this function plus unlabelled orphan helpers across the home
-      const mine = list.filter((h) => h.labels.includes(label) || !h.labels.some((l) => fset.has(l)));
-      const L = this._layout(label);
+      // Unassigned helpers live only in Home health, with their own personal dismissals.
+      const mine = list.filter((h) => label ? h.labels.includes(label) : !h.labels.some((l) => fset.has(l)));
+      const L = label ? this._layout(label) : this._data.ui.homeHealth;
       return findOrphanHelpers(mine, new Set(), { dismissed: (L && L.dismissed) || [] });
     },
     // every function on the board, in the background: the counts on the list (configs come from the cache)
     async _scanProblems() {
       if (!this._data || !this._hass || this._probScanning || !this._ents) return;
+      if (this._drawer?.mode === 'frame') return;
       this._probScanning = true;
       try {
         await this._probHomeScan();
         const known = (x) => this._known(x);
         for (const label of this._data.functions.slice()) {
+          if (this._drawer?.mode === 'frame') return;
           if (this._model && this._model.label === label && !this._ver) { this._noteProblems(label, this._model.problems || []); continue; }
           const members = this._ents.filter((e) => (e.labels || []).includes(label)).map((e) => e.entity_id);
           const devs = this._devs.filter((d) => (d.labels || []).includes(label)).map((d) => 'device:' + d.id);
@@ -644,17 +667,19 @@ export const problemsPart = {
       if (items.length) this._menu(el, items.map((x) => ({ act: x.act, icon: x.icon, text: unhtml(x.text), data: x.data })));
     },
     // the problems drawer; dismissed: the ones dismissed instead
-    async _openProblems(dismissed) {
+    async _openProblems(dismissed, home = !!this._drawer?.home) {
+      const previous = this._drawer;
+      if (this._ver) home = false;
       const label = this._data.ui.current;
       if (!label || !this._model) return;
       if (!this._ver && (!this._probHome || this._probHome.sig !== this._probHomeSig())) {
-        await this._probHomeScan();
-        if (!this._model || this._model.label !== label) return;
+        await this._probHomeScan(true);
+        if (!this._model || this._model.label !== label || this._drawer !== previous) return;
       }
-      this._leaveDrawerMode();
+      if (!this._leaveDrawerMode()) return;
       this._capture = null;
-      this._drawer = { mode: 'problems', dismissed: !!dismissed };
-      const d = this._$.drawer, ps = (dismissed ? this._model.dismissed : this._model.problems) || [], ds = this._model.dismissed || [];
+      this._drawer = { mode: 'problems', dismissed: !!dismissed, home };
+      const d = this._$.drawer, ps = home ? [] : (dismissed ? this._model.dismissed : this._model.problems) || [], ds = home ? [] : this._model.dismissed || [];
       d.hidden = false;
       const fset = new Set((this._data && this._data.functions) || []);
       const fnForItem = (k) => {
@@ -706,10 +731,11 @@ export const problemsPart = {
           actions: [first, dis].filter(Boolean).map(b2), more: moreBtn(k, what, all),
         });
       };
-      const nev = this._ver ? 0 : (this._layout(label).dismissed || []).filter((x) => x.ever).length;
+      const scope = home ? this._data.ui.homeHealth : this._layout(label);
+      const nev = this._ver ? 0 : (scope?.dismissed || []).filter((x) => x.ever).length;
       const qDays = this._quietDays();
-      const qState = !this._ver ? this._quietOf(label) : { shown: [], hidden: [], ignored: [] };
-      const oState = !this._ver ? this._orphOf(label) : { shown: [], hidden: [], ignored: [] };
+      const qState = !home && !this._ver ? this._quietOf(label) : { shown: [], hidden: [], ignored: [] };
+      const oState = !this._ver ? this._orphOf(home ? null : label) : { shown: [], hidden: [], ignored: [] };
       const disCount = ds.length + qState.hidden.length + oState.hidden.length;
       const other = (dismissed ? `<button class="lnk" data-act="problems">${T('prob_back')}</button>`
         : disCount ? `<button class="lnk" data-act="pdis-list">${P('prob_dismissed_n', disCount)}</button>` : '')
@@ -736,7 +762,7 @@ export const problemsPart = {
         this._probMore.set(ok, all);
         return row({ key: 'o-' + o.id, cls: 'pqrow', lead: '<ha-icon icon="mdi:help-circle-outline"></ha-icon>', title: `<span class="ptxt"><b>${esc(what)}</b></span>`, sub: esc(subTxt), actions: [first, dis].map(b2), more: moreBtn(ok, what, all) });
       };
-      const hasAutos = [...this._model.nodes.values()].some((n) => n.kind === 'member' && n.domain === 'automation');
+      const hasAutos = !home && [...this._model.nodes.values()].some((n) => n.kind === 'member' && n.domain === 'automation');
       const quietSec = !dismissed && !this._ver && hasAutos
         ? `<div class="pquiet"><div class="pqhead"><b><ha-icon icon="mdi:sleep"></ha-icon>${T('pq_head')}</b>${seg({ act: 'pquiet-days', value: String(qDays), label: T('pq_head'), options: qOpts.map(([dVal, lbl]) => [String(dVal), esc(lbl)]), cls: 'pqtabs' })}</div><div class="vnote">${T('pq_note')}</div>${qList.length ? qList.map((q) => qRow(q, false)).join('') : `<div class="muted pad">${T('pq_none')}</div>`}</div>`
         : dismissed && !this._ver && qState.hidden.length
@@ -747,9 +773,11 @@ export const problemsPart = {
         : dismissed && !this._ver && oState.hidden.length
           ? `<div class="porph"><div class="pqhead"><b><ha-icon icon="mdi:help-circle-outline"></ha-icon>${T('porph_head')}</b></div>${oState.hidden.map((o) => oRow(o, true)).join('')}</div>`
           : '';
-      const emptyMsg = dismissed ? (qState.hidden.length + oState.hidden.length ? '' : `<div class="muted pad">${T('prob_none_dismissed')}</div>`) : `<div class="muted pad">${T('prob_none')}</div>`;
-      this._put(d, `<div class="dhead"><span class="dtitle">${dismissed ? T('prob_dismissed_title', { fnName: esc(this._fnName(label)) }) : T('prob_title', { fnName: esc(this._fnName(label)) })}</span>${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>`
-        + `<div class="probs"><div class="vnote">${dismissed ? T('prob_dismissed_note') : T('prob_note')}</div>${ps.length ? ps.map(probRow).join('') : emptyMsg}${other ? `<div class="pother">${other}</div>` : ''}${quietSec}${orphSec}</div>`);
+      const switcher = this._ver ? '' : tabs({ act: 'prob-scope', value: home ? 'home' : 'fn', label: T('prob_scope'),
+        items: [['fn', T('prob_this')], ['home', T('prob_home')]] });
+      const emptyMsg = home ? (orphSec ? '' : `<div class="muted pad">${dismissed ? T('prob_none_dismissed') : T('prob_home_empty')}</div>`) : dismissed ? (qState.hidden.length + oState.hidden.length ? '' : `<div class="muted pad">${T('prob_none_dismissed')}</div>`) : `<div class="muted pad">${T('prob_none')}</div>`;
+      this._put(d, `<div class="dhead"><span class="dtitle">${home ? T('prob_home') : dismissed ? T('prob_dismissed_title', { fnName: esc(this._fnName(label)) }) : T('prob_title', { fnName: esc(this._fnName(label)) })}</span>${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>`
+        + `${switcher}<div class="probs"><div class="vnote">${home ? T('prob_home_note') : dismissed ? T('prob_dismissed_note') : T('prob_note')}</div>${ps.length ? ps.map(probRow).join('') : emptyMsg}${other ? `<div class="pother">${other}</div>` : ''}${quietSec}${orphSec}</div>`);
       this._fitLitbar && this._fitLitbar();
     },
     /* ---------- check all functions (0.24.0): replay every function's saved checks one at a time in the one sandbox ---------- */
@@ -779,8 +807,8 @@ export const problemsPart = {
       const allFns = (this._data && this._data.functions) || [];
       const skipped = allFns.length - st.fns.length;
       const total = st.fns.length;
-      let passFns = 0, failFns = 0;
-      st.res.forEach((r) => { if (r.fail > 0 || r.unsure > 0) failFns++; else passFns++; });
+      let passFns = 0, failFns = 0, incomplete = 0;
+      st.res.forEach((r) => { if (r.fail) failFns++; else if (r.unsure) incomplete++; else passFns++; });
       let status = '';
       if (st.running) {
         const curLbl = st.fns[st.idx] || st.fns[0];
@@ -788,7 +816,7 @@ export const problemsPart = {
       } else if (st.stopped) {
         status = `<div class="chkallstat" role="status"><ha-icon icon="mdi:stop-circle-outline"></ha-icon><span>${T('chk_all_stopped', { done: st.res.size, total })}</span></div>`;
       } else if (st.res.size > 0) {
-        status = `<div class="chkallstat" role="status"><ha-icon icon="${failFns ? 'mdi:alert-circle-outline' : 'mdi:check-circle-outline'}"></ha-icon><span>${T('chk_all_done', { n: st.res.size, total, pass: passFns, fail: failFns })}</span></div>`;
+        status = `<div class="chkallstat" role="status"><ha-icon icon="${failFns || incomplete ? 'mdi:alert-circle-outline' : 'mdi:check-circle-outline'}"></ha-icon><span>${T('chk_all_done', { n: st.res.size, total, pass: passFns, fail: failFns })}${incomplete ? ' ' + P('chk_incomplete', incomplete) : ''}</span></div>`;
       }
       const rows = st.fns.map((lbl, i) => {
         const fnName = esc(this._fnName(lbl)), n = this._checksOf(lbl).length, r = st.res.get(lbl);
@@ -800,6 +828,7 @@ export const problemsPart = {
             if (r.fails.length) sub = `${P('chk_all_n_checks', n)} · ${esc(r.fails[0].name)}${r.fails[0].detail ? ': ' + esc(shorten(r.fails[0].detail, 80)) : ''}`;
           } else if (r.unsure > 0) {
             meta = tag(T('chk_all_unsure'), 'amber');
+            if (r.fails.length) sub = r.fails[0].name + ' · ' + shorten(r.fails[0].detail, 100);
           } else {
             meta = tag(T('chk_all_pass'), 'green');
           }
@@ -831,7 +860,23 @@ export const problemsPart = {
     },
     async _chkAllRun() {
       const st = this._chkAll;
-      if (!st || !st.fns.length || st.running) return;
+      if (!st || !st.fns.length || st.running || this._ver) return;
+      try {
+        await this._chkAllExecute(st);
+      } catch (e) {
+        if (this._chkAll !== st) return;
+        st.running = false;
+        st.stopped = true;
+        this._chkAllRender();
+        this._toast(errText(e));
+      }
+    },
+    async _chkAllExecute(st) {
+      const version = this._hass.config?.version;
+      const generation = this._cfgGen || 0;
+      const checks = () => JSON.stringify(this._data.functions.map((l) => [l, this._checksOf(l)]));
+      const original = checks();
+      st.fns = this._data.functions.filter((l) => this._checksOf(l).length);
       st.running = true;
       st.cancelled = false;
       st.stopped = false;
@@ -845,16 +890,23 @@ export const problemsPart = {
         if (!(await this._clock.sleep(0))) { st.cancelled = true; st.stopped = true; break; }
         if (this._chkAll !== st || st.cancelled) { st.stopped = true; break; }
         const label = st.fns[i];
-        await this._runChecks(label, null, true);
+        const list = this._checksOf(label).slice();
+        const prior = this._checkRes.get(label);
+        let error = '';
+        try {
+          await this._runChecks(label, null, true);
+        } catch (e) {
+          error = errText(e);
+        }
         if (this._chkAll !== st) return;
-        const list = this._checksOf(label);
-        const cr = this._checkRes.get(label);
+        const latest = this._checkRes.get(label);
+        const cr = error || latest === prior || latest?.gen !== generation ? null : latest;
         const resMap = (cr && cr.res) || new Map();
         let pass = 0, fail = 0, unsure = 0;
         const fails = [];
         list.forEach((c) => {
           const r = resMap.get(c.id);
-          if (!r) { unsure++; return; }
+          if (!r) { unsure++; fails.push({ name: c.name, detail: error || T('chk_no_result') }); return; }
           if (r.unsure) { unsure++; fails.push({ name: c.name, detail: r.unsure }); }
           else if (r.ok) pass++;
           else {
@@ -869,7 +921,9 @@ export const problemsPart = {
       }
       if (this._chkAll !== st) return;
       st.running = false;
-      if (!st.stopped && !this._ver) {
+      if (!st.stopped && !st.cancelled && !this._ver && st.fns.length && st.res.size === st.fns.length
+        && generation === (this._cfgGen || 0) && original === checks() && version === this._hass.config?.version
+        && [...st.res.values()].every((r) => r.total && !r.unsure)) {
         const curVer = this._hass && this._hass.config && this._hass.config.version;
         if (curVer && this._data && this._data.ui) {
           this._data.ui.checkedHaVer = curVer;

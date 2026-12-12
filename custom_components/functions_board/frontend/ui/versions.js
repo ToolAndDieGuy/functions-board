@@ -95,7 +95,7 @@ export const versionsPart = {
       const label = this._data.ui.current;
       if (!label || !this._model) return;
       if (!this._verOK()) { this._toast(T('ver_needs_integration')); return; }
-      this._leaveDrawerMode();
+      if (!this._leaveDrawerMode()) return;
       this._capture = null;
       this._drawer = { mode: 'versions' };
       const d = this._$.drawer;

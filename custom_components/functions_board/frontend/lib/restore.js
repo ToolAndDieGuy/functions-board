@@ -119,6 +119,39 @@ export function restoreScope(steps, target, now, label, opt = {}) {
     const lc = bd && bd.layouts && bd.layouts[label] && bd.layouts[label].categories;
     if (lc) Object.entries(lc).forEach(([sc, cid]) => { if (cid) cats.add('category:' + sc + ':' + cid); });
   }
+  // Registry labels can change between snapshots. Collect other owners on both sides, including
+  // sibling entities sharing an entry or category. Keep the original whole-home plan independent.
+  const owners = new Map();
+  const mark = (key, other) => {
+    if (!owners.has(key)) owners.set(key, new Set());
+    for (const id of other) owners.get(key).add(id);
+  };
+  const collect = (key, it) => {
+    if (!it) return;
+    const other = (it.labels || []).filter((id) => id !== label);
+    if (other.length) mark(key, other);
+    if (!key.startsWith('entity:')) return;
+    if (other.length && it.platform && it.unique_id != null) mark('helper:' + it.platform + ':' + it.unique_id, other);
+    if (has(it) && !other.length) return;
+    if (it.config_entry_id) mark('entry:' + it.config_entry_id, other);
+    for (const [scope, id] of Object.entries(it.categories || {})) {
+      if (id) mark('category:' + scope + ':' + id, other);
+    }
+  };
+  for (const k of allKeys) {
+    if (!/^(entity|device|area):/.test(k)) continue;
+    collect(k, target[k]);
+    collect(k, cur[k]);
+  }
+  for (const e of opt.ents || []) collect('entity:' + e.entity_id, e);
+  for (const bd of [target['board:data'], cur['board:data']]) {
+    for (const [fn, layout] of Object.entries(bd?.layouts || {})) {
+      if (fn === label) continue;
+      for (const [scope, id] of Object.entries(layout?.categories || {})) {
+        if (id) mark('category:' + scope + ':' + id, [fn]);
+      }
+    }
+  }
   return steps.filter((s) => {
     if (s.kind === 'label') return s.key === 'label:' + label;
     if (s.kind === 'category') return cats.has(s.key);
@@ -143,6 +176,10 @@ export function restoreScope(steps, target, now, label, opt = {}) {
       }
     }
     return false;
+  }).map((s) => {
+    const key = CONFIGS.has(s.kind) ? 'entity:' + s.key.slice(s.key.indexOf(':') + 1) : s.key;
+    const shared = owners.get(key);
+    return shared ? { ...s, tick: false, shared: [...shared] } : { ...s };
   });
 }
 

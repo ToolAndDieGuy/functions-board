@@ -422,11 +422,42 @@ function exclusiveStateTriggerKeys(cfg) {
   return new Set(out);
 }
 
+// Only rule out simultaneous starts when all enabled triggers are literal schedules or
+// when both top-level condition lists require incompatible states for the same entity.
+function fixedSchedule(cfg) {
+  const starts = new Set();
+  for (const t of toList(cfg.triggers ?? cfg.trigger)) {
+    if (t?.enabled === false) continue;
+    const type = t?.trigger || t?.platform;
+    if (type === 'sun' && ['sunrise', 'sunset'].includes(t.event) && !t.offset) {
+      starts.add('sun:' + t.event);
+    } else if (type === 'time') {
+      for (const at of toList(t.at)) {
+        if (typeof at !== 'string' || !/^\d{1,2}:\d\d(:\d\d)?$/.test(at)) return null;
+        const [h, m, s = 0] = at.split(':').map(Number);
+        starts.add('time:' + (3600 * h + 60 * m + s));
+      }
+    } else return null;
+  }
+  return starts.size ? starts : null;
+}
+
+function stateRequirements(cfg) {
+  return toList(cfg.conditions ?? cfg.condition).filter((c) => c?.condition === 'state'
+    && (c.enabled === undefined || c.enabled === true) && !c.attribute
+    && typeof c.entity_id === 'string' && EXACT_RE.test(c.entity_id)
+    && typeof c.state === 'string' && !TPL_RE.test(c.state) && !EXACT_RE.test(c.state));
+}
+
 function triggersCanOverlap(cfgA, cfgB) {
   if (!cfgA || !cfgB) return true;
   const isScriptA = !cfgA.triggers && !cfgA.trigger && !!cfgA.sequence;
   const isScriptB = !cfgB.triggers && !cfgB.trigger && !!cfgB.sequence;
   if (isScriptA || isScriptB) return true;
+  const a = fixedSchedule(cfgA), b = fixedSchedule(cfgB);
+  if (a && b && [...a].every((x) => [...b].every((y) => x.split(':')[0] === y.split(':')[0] && x !== y))) return false;
+  const needed = stateRequirements(cfgB);
+  if (stateRequirements(cfgA).some((x) => needed.some((y) => x.entity_id === y.entity_id && x.state !== y.state))) return false;
   const sa = exclusiveStateTriggerKeys(cfgA);
   const sb = exclusiveStateTriggerKeys(cfgB);
   if (!sa || !sb) return true;
@@ -448,7 +479,7 @@ export function findContestedOutputs(items, opts = {}) {
   for (const it of (items || [])) {
     if (!it || it.off) continue;
     for (const r of (it.refs || [])) {
-      if (r.role !== 'action') continue;
+      if (r.role !== 'action' || r.act?.enabled === false) continue;
       const sig = actionCmdSignature(r);
       if (!sig) continue;
       const targets = EXACT_RE.test(r.ref) ? [r.ref] : reached(r).filter((x) => EXACT_RE.test(x));

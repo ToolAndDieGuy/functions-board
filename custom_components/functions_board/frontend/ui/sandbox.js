@@ -29,7 +29,7 @@ export const sandboxPart = {
     async _openSandbox(opt = {}) {
       const label = this._data.ui.current;
       if (!label || !this._model) return;
-      this._leaveDrawerMode();
+      if (!this._leaveDrawerMode()) return;
       this._capture = null;
       this._clearLit(true);
       const dw = this._drawer = { mode: 'sandbox' };

@@ -74,11 +74,16 @@ const userName = (id) => users[id] || 'Someone';
   const whyPorch = traceWhy('light.porch', events, traces, { nameOf: nm, userName });
   check('traceWhy returns all porch changes newest first with accurate logbook-only, user, and external causes',
     whyPorch.changes.length === 3
-    && whyPorch.changes[0].state === 'on' && /physical switch|device/i.test(whyPorch.changes[0].summary)
+    && whyPorch.changes[0].state === 'on' && /cause unknown/i.test(whyPorch.changes[0].summary)
     && whyPorch.changes[1].state === 'off' && /Owner/.test(whyPorch.changes[1].summary)
     && whyPorch.changes[2].state === 'on' && !whyPorch.changes[2].hasTrace && whyPorch.changes[2].runKey === 'automation.porch_motion' && /Porch motion light/.test(whyPorch.changes[2].summary),
     whyPorch.changes);
 
+  const wrong = { ...traces[0], context_id: 'other', run_id: 'wrong' };
+  const unrelated = traceWhy('timer.garage_open', [events[2]], [wrong], { nameOf: nm, userName });
+  const ambiguous = traceWhy('timer.garage_open', [events[2]], [traces[0], { ...wrong, context_id: 'ctx1' }]);
+  check('A close timestamp or ambiguous context cannot establish an execution',
+    !unrelated.changes[0].hasTrace && !ambiguous.changes[0].hasTrace && unrelated.changes[0].runKey === 'automation.garage_open');
   const whyTimer = traceWhy('timer.garage_open', events, traces, { nameOf: nm, userName });
   check('traceWhy attaches kept traceRef when trace still exists',
     whyTimer.changes.length === 1

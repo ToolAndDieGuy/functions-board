@@ -103,9 +103,15 @@ test('a11y', async ({ browser }) => {
     await fbq(page, '.modal [data-act="modal-cancel"]').first().click(); await el(page, (b) => b._closeDrawer());
     // 0.24.0: Tune panel drawer
     const tuneKey = await el(page, (b) => [...b._model.nodes.keys()].find((k) => /^automation\./.test(k)));
-    await el(page, (b, k) => b._openItem(b._model.nodes.get(k)), tuneKey);
-    await fbq(page, '.drawer .tune .tnstep').first().waitFor({ timeout: 8000 });
+    await el(page, (b, k) => b._tuneOpen(b._model.nodes.get(k)), tuneKey);
+    await fbq(page, '.drawer .tune .tnstep').first().waitFor({ state: 'attached', timeout: 8000 });
     await audit(page, 'tune panel', found);
+    if (await fbq(page, '.drawer [data-act="tune-pins"]').count()) {
+      await fbq(page, '.drawer [data-act="tune-pins"]').click();
+      await fbq(page, '.drawer [data-pin]').first().check();
+      await audit(page, 'tune pin settings', found);
+      await fbq(page, '.drawer [data-act="tune-pins"]').click();
+    }
     await el(page, (b) => b._closeDrawer());
     // 0.24.0: Runs Timeline and Why changed?
     await fbq(page, '[data-act="runs"]').first().click();

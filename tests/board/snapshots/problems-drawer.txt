@@ -1,4 +1,4 @@
-style {106726 chars, #e54f7dc4}
+style {107803 chars, #77dcdd99}
 div.board.m-panel.pc
   aside.list
     div.lhead
@@ -27,6 +27,9 @@ div.board.m-panel.pc
           span.fnt
             span.fnn | Furnace filter
             span.fnc | 2 automations · 1 script · 2 helpers
+          span.p-warn.pbadge title="1 warning"
+            span aria-hidden="true" | 1
+            span.srt | 1 warning
         button.fnmore.ib data-act="fn-menu" data-label="furnace_filter" title="Edit, hide or delete Furnace filter"
           ha-icon icon="mdi:dots-vertical"
       div.fnrow
@@ -48,6 +51,8 @@ div.board.m-panel.pc
           ha-icon icon="mdi:help-circle-outline"
         button.lbtn data-act="snap-open" title="Snapshots of your home, kept before the board changes anything, and putting one back" | Snapshots
           ha-icon icon="mdi:camera-timer"
+        button.lbtn data-act="home-health" title="Unused helpers outside every function. Dismissals here are personal." | Home health
+          ha-icon icon="mdi:home-heart"
         button.lbtn data-act="chk-all" title="Replay every function's saved checks in the sandbox" | Check all
           ha-icon icon="mdi:playlist-check"
         button.lbtn data-act="import" title="Import: find the functions already in your setup, or add labels and items" | Import manager
@@ -411,6 +416,9 @@ Related, not in this function. Select it to add it."
           span.dtitle tabindex="-1" | Problems: Garage
           button.fbb.fbb-icon aria-label="Close" data-act="close" title="Close" type="button"
             ha-icon icon="mdi:close"
+        div.fbtabs aria-label="Problem scope" role="tablist"
+          button.on aria-selected="true" data-act="prob-scope" data-v="fn" role="tab" type="button" | This function
+          button aria-selected="false" data-act="prob-scope" data-v="home" role="tab" type="button" | Home health
         div.probs
           div.vnote | Home Assistant doesn't warn when something an automation uses is renamed or removed; the automation just stops doing its job. This lists what this function's automations and scripts point at that isn't there or can't work right now. Red stops something working; amber may be on purpose.
           div.fbrow.p-error.prow data-key="p-e_missing|cover.garage_door_gone"
@@ -442,26 +450,4 @@ Related, not in this function. Select it to add it."
                 button aria-checked="false" data-act="pquiet-days" data-v="0" role="radio" type="button" | Only never run
             div.vnote | Automations that are on but haven't run in this long (one made more recently isn't counted). Nothing here is broken; it may just not be needed.
             div.muted.pad | Every automation here that's on has run in this time.
-          div.porph
-            div.pqhead
-              b | Unused helpers
-                ha-icon icon="mdi:help-circle-outline"
-            div.vnote | Not referenced by any automation, script, scene, helper or flow we read — check dashboards and integrations before removing.
-            div.fbrow.pqrow data-key="o-sensor.furnace_filter_status"
-              span.fbrl
-                ha-icon icon="mdi:help-circle-outline"
-              span.fbrm
-                span.fbrt
-                  span.ptxt
-                    b | Furnace filter status
-                span.fbrs | Not in any function · sensor.furnace_filter_status
-              span.fbra
-                button.fbb.fbb-text data-act="porph-used" data-key="sensor.furnace_filter_status" type="button"
-                  ha-icon icon="mdi:transit-connection-variant"
-                  span | Where used
-                button.fbb.fbb-text aria-label="Dismiss: Furnace filter status" data-act="pdis" data-k="o|sensor.furnace_filter_status" title="Stop counting this one: it leaves the count, the list and the board, and goes under Dismissed" type="button"
-                  ha-icon icon="mdi:eye-off-outline"
-                  span | Dismiss
-                button.fbb.fbb-icon aria-label="More for: Furnace filter status" data-act="prob-more" data-k="o|sensor.furnace_filter_status" title="More for: Furnace filter status" type="button"
-                  ha-icon icon="mdi:dots-vertical"
   div.modal hidden

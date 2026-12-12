@@ -6,8 +6,6 @@ import { OUTCOME, srcKey } from './wiring.js';
    Logbook (logbook/get_events) is the backbone; stored traces (trace/list, trace/get) enrich
    matching runs when still kept. Pure and read-only. */
 
-const TRACE_NEAR_MS = 5000;
-
 export function logTimeMs(when) {
   if (typeof when === 'number' && Number.isFinite(when)) {
     return when > 1e12 ? Math.round(when) : Math.round(when * 1000);
@@ -54,7 +52,6 @@ export function logCause(ev, opts = {}) {
 function indexTraces(traces) {
   const byRunId = new Map();
   const byCtx = new Map();
-  const byKey = new Map();
   for (const r of (traces || [])) {
     if (!r) continue;
     const t = logTimeMs(r.timestamp && r.timestamp.start);
@@ -72,31 +69,21 @@ function indexTraces(traces) {
       trigger: r.trigger || '',
     };
     if (ref.run_id) byRunId.set(String(ref.run_id), ref);
-    if (ref.ctx) byCtx.set(String(ref.ctx), ref);
-    if (ref.key) {
-      const list = byKey.get(ref.key) || [];
-      list.push(ref);
-      byKey.set(ref.key, list);
+    if (ref.ctx && ref.key) {
+      const id = ref.key + '|' + ref.ctx;
+      // More than one run can share context. Don't guess which one changed the entity.
+      byCtx.set(id, byCtx.has(id) ? null : ref);
     }
   }
-  return { byRunId, byCtx, byKey };
+  return { byRunId, byCtx };
 }
 
-function matchTrace(idx, { runId, ctx, key, t }) {
-  if (runId && idx.byRunId.has(String(runId))) return idx.byRunId.get(String(runId));
-  if (ctx && idx.byCtx.has(String(ctx))) {
-    const cand = idx.byCtx.get(String(ctx));
-    if (!key || !cand.key || cand.key === key) return cand;
+function matchTrace(idx, { runId, ctx, key }) {
+  if (runId) {
+    const r = idx.byRunId.get(String(runId));
+    return r && (!r.key || r.key === key) && (!ctx || !r.ctx || r.ctx === ctx) ? r : null;
   }
-  if (key && idx.byKey.has(key) && t) {
-    let best = null, bestDiff = TRACE_NEAR_MS + 1;
-    for (const r of idx.byKey.get(key)) {
-      const d = Math.abs((r.t || 0) - t);
-      if (d < bestDiff) { best = r; bestDiff = d; }
-    }
-    if (best) return best;
-  }
-  return null;
+  return ctx && key ? idx.byCtx.get(key + '|' + ctx) || null : null;
 }
 
 // Build a whole-function chronological timeline from logbook/get_events enriched with stored traces.
@@ -224,32 +211,33 @@ export function timelineChain(entry, allEntries) {
   const seen = new Set([entry.id]);
 
   const findPrev = (pred, before, withinMs = 600000) => {
+    let match = null;
     for (let i = asc.length - 1; i >= 0; i--) {
       const x = asc[i];
       if (x.id === before.id || seen.has(x.id)) continue;
       if (x.t > before.t + 150) continue;
       if (before.t - x.t > withinMs) break;
-      if (pred(x)) return x;
+      if (!pred(x)) continue;
+      if (match) return null;
+      match = x;
     }
-    return null;
+    return match;
   };
 
   let cur = entry;
   for (let hop = 0; hop < 12 && cur; hop++) {
     let prev = null;
     if (cur.cause && (cur.cause.kind === 'auto' || cur.cause.kind === 'script') && cur.cause.key && cur.cause.key !== cur.key) {
-      prev = (cur.ctx && findPrev((x) => x.kind === 'run' && x.key === cur.cause.key && x.ctx === cur.ctx, cur, 600000))
-        || findPrev((x) => x.kind === 'run' && x.key === cur.cause.key, cur, 600000);
+      prev = cur.ctx && findPrev((x) => x.kind === 'run' && x.key === cur.cause.key && x.ctx === cur.ctx, cur);
     }
     if (!prev && cur.kind === 'run' && cur.src) {
       const sk = srcKey(cur.src);
       if (sk) {
-        prev = (cur.ctx && findPrev((x) => x.key === sk && x.ctx === cur.ctx, cur, 60000))
-          || findPrev((x) => x.kind === 'state' && x.key === sk, cur, 60000);
+        prev = cur.ctx && findPrev((x) => x.key === sk && x.ctx === cur.ctx, cur, 60000);
       }
     }
     if (!prev && cur.cause && cur.cause.kind === 'entity' && cur.cause.key && cur.cause.key !== cur.key) {
-      prev = findPrev((x) => x.key === cur.cause.key, cur, 60000);
+      prev = cur.ctx && findPrev((x) => x.key === cur.cause.key && x.ctx === cur.ctx, cur, 60000);
     }
     if (!prev) break;
     steps.unshift(prev);
@@ -274,7 +262,7 @@ export function traceWhy(entityId, events, traces, opts = {}) {
     let runKey = null;
     let traceRef = ev.traceRef || null;
 
-    const runStep = steps.find((s) => s.kind === 'run');
+    const runStep = steps.slice().reverse().find((s) => s.kind === 'run');
     if (runStep) {
       runKey = runStep.key;
       traceRef = runStep.traceRef || traceRef;

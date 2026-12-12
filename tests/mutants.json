@@ -1138,7 +1138,7 @@
  {
   "name": "problems: Undo after Ignore for good brings it all the way back",
   "file": "custom_components/functions_board/frontend/ui/problems.js",
-  "find": "this._probDismiss(k, was ? (was.ever ? 'ever' : 'off') : 'back')",
+  "find": "this._probDismiss(k, was ? (was.ever ? 'ever' : 'off') : 'back', false)",
   "replace": "this._probDismiss(k, 'back')",
   "suite": "board-regress",
   "only": "0.11.1 a trigger that starts",
@@ -4451,8 +4451,8 @@
  {
   "name": "frames: clicking frame border does not select unselected frame (0.23.0)",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "        if (!d.moved) { if (d.borderFrame) this._selectFrame(d.borderFrame); else this._select(null); }",
-  "replace": "        if (!d.moved) { this._select(null); }",
+  "find": "if (d.borderFrame) this._selectFrame(d.borderFrame);",
+  "replace": "if (d.borderFrame) this._select(null);",
   "suite": "board-regress",
   "only": "0.23.0 Frames",
   "expect": "0.23.0 Clicking an unselected frame border selects the frame"
@@ -4589,13 +4589,13 @@
   "expect": "blueprint inputs, !input expansion, and Sandbox execution"
  },
  {
-  "name": "0.24.0 tune: Edit bypasses Tune panel and opens HA editor directly",
+  "name": "0.24.0 tune: Edit opens Tune instead of the HA editor",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "if (!ha) { this._tuneOpen(n); return; }",
-  "replace": "if (false) { this._tuneOpen(n); return; }",
+  "find": "if (a === 'open') { this._openItem(n, n.domain === 'automation' || n.domain === 'script'); return; }",
+  "replace": "if (a === 'open') { this._tuneOpen(n); return; }",
   "suite": "board-regress",
   "only": "0.24.0 Tune panel",
-  "expect": "0.24.0 Edit opens Tune panel first"
+  "expect": "0.24.0 Edit opens the HA editor directly"
  },
  {
   "name": "0.24.0 tune: Try in sandbox runs original config instead of unsaved edits",

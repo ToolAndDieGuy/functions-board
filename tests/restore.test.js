@@ -171,6 +171,12 @@ function pretendWriter(o = {}) {
     'board:checks': { garage: [{ id: 'c1' }], morning: [] },
   });
   const plan = restorePlan(t, n);
+  const shared = restoreScope(plan, t, n, 'garage', { ents: [
+    { entity_id: 'input_boolean.gb', platform: 'input_boolean', unique_id: 'gb', labels: ['garage', 'morning'] },
+    { entity_id: 'automation.g1', labels: ['garage', 'morning'] },
+  ] });
+  check('Shared helper and automation are opt-in only in this function',
+    shared.length === 2 && shared.every((s) => !s.tick && s.shared.includes('morning')) && plan.every((s) => s.tick), shared);
   const gOnly = restoreScope(plan, t, n, 'garage').map((s) => s.key).sort();
   const mOnly = restoreScope(plan, t, n, 'morning').map((s) => s.key).sort();
   check('0.24.0 restoreScope: includes only this function\'s items and skips board:data/checks when only another function changed',

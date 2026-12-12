@@ -291,7 +291,7 @@ export const snapsPart = {
       const meta = (r.list || []).find((s) => s.id === id);
       const cur = this._data && this._data.ui.current;
       const fnLabel = cur && this._data.functions.includes(cur) ? cur : null;
-      Object.assign(r, { view: 'plan', id, when: meta ? this._snapWhen(meta.at) : '', plan: null, scope: 'all', fnLabel, fnKeys: null, err: '' });
+      Object.assign(r, { view: 'plan', id, when: meta ? this._snapWhen(meta.at) : '', plan: null, scope: 'all', fnLabel, scoped: null, err: '' });
       this._snapDraw();
       try {
         // (the registries asked now: what's there now includes what was made since the board last asked)
@@ -300,7 +300,7 @@ export const snapsPart = {
         if (this._snr !== r || r.id !== id) return;
         const items = got.items || {};
         r.plan = restorePlan(items, now);
-        r.fnKeys = r.fnLabel ? new Set(restoreScope(r.plan, items, now, r.fnLabel, { ents: this._ents }).map((s) => s.key)) : null;
+        r.scoped = r.fnLabel ? restoreScope(r.plan, items, now, r.fnLabel, { ents: this._ents }) : null;
       } catch (e) { r.err = errText(e); }
       if (this._snr === r) this._snapDraw();
     },
@@ -312,7 +312,7 @@ export const snapsPart = {
     },
     _snapVisibleSteps(r) {
       const all = r.plan || [];
-      return r.scope === 'fn' && r.fnKeys ? all.filter((s) => r.fnKeys.has(s.key)) : all;
+      return r.scope === 'fn' && r.scoped ? r.scoped : all;
     },
     _snapStepText(s) {
       const kind = { automation: T('snap_k_automation'), script: T('snap_k_script'), scene: T('snap_k_scene'), helper: T('snap_k_helper'), entry: T('snap_k_entry'), entity: T('snap_k_entity'), device: T('snap_k_device'), area: T('snap_k_area'), label: T('snap_k_label'), category: T('snap_k_category') }[s.kind];
@@ -323,19 +323,20 @@ export const snapsPart = {
     _snapDrawPlan() {
       const r = this._snr, m = this._$.modal, full = this._full();
       const all = r.plan || [];
-      const idx = new Map(all.map((s, i) => [s, i]));
       const steps = this._snapVisibleSteps(r);
+      const idx = new Map(steps.map((s, i) => [s, i]));
       const rowOf = (s) => {
         const i = idx.get(s), { name, what } = this._snapStepText(s);
         const box = s.how === 'manual' ? '' : `<input type="checkbox" class="snaptick" data-i="${i}"${s.tick ? ' checked' : ''}${full && !r.busy ? '' : ' disabled'}>`;
-        return row({ key: s.key, lead: box, title: esc(name), sub: esc(what), label: s.how !== 'manual' });
+        const warning = s.shared ? T('snap_shared', { names: s.shared.map((id) => this._fnName(id) || id).join(', ') || T('snap_other_entities') }) : '';
+        return row({ key: s.key, lead: box, title: esc(name), sub: esc(warning ? what + ' · ' + warning : what), label: s.how !== 'manual' });
       };
       const groups = [
         [T('snap_rs_put'), steps.filter((s) => s.change !== 'added' && s.how !== 'manual')],
         [T('snap_rs_added'), steps.filter((s) => s.change === 'added')],
         [T('snap_rs_manual'), steps.filter((s) => s.how === 'manual')],
       ].filter(([, list]) => list.length);
-      const fnN = r.fnKeys ? all.filter((s) => r.fnKeys.has(s.key)).length : 0;
+      const fnN = r.scoped ? r.scoped.length : 0;
       const scopeBar = r.plan && all.length && r.fnLabel
         ? seg({
           act: 'snap-scope',
@@ -367,7 +368,7 @@ export const snapsPart = {
     _snapsChange(t) {
       if (this._snapsInput(t)) return true;
       if (!t.classList || !t.classList.contains('snaptick') || !this._snr || !this._snr.plan) return false;
-      const s = this._snr.plan[+t.dataset.i];
+      const s = this._snapVisibleSteps(this._snr)[+t.dataset.i];
       if (s) s.tick = t.checked;
       this._snapDrawPlan();
       const again = this._$.modal.querySelector(`.snaptick[data-i="${t.dataset.i}"]`);

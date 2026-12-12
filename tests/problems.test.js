@@ -185,6 +185,16 @@ check('events, MQTT topics and unknown names inside templates aren\'t judged', f
   // 0.24.0: findContestedOutputs detects opposite commands with overlapping triggers, skips mutually exclusive triggers and disabled automations
   const cfgOn = { triggers: [{ trigger: 'state', entity_id: 'binary_sensor.motion', to: 'on' }], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.hall' } }] };
   const cfgOff = { triggers: [{ trigger: 'time', at: '22:00:00' }], actions: [{ action: 'light.turn_off', target: { entity_id: 'light.hall' } }] };
+  const conflicts = (a, b) => findContestedOutputs([a, b].map((cfg, i) => ({
+    key: 'automation.coop_' + i, cfg, refs: analyze(cfg, false, () => true).refs,
+  }))).length;
+  const scheduled = (cfg, at) => ({ ...cfg, triggers: [{ trigger: 'time', at }] });
+  const gated = (cfg, state) => ({ ...cfg, conditions: [{ condition: 'state', entity_id: 'sun.sun', state }] });
+  check('Coop light on and off at separate times or guarded by opposite sun states',
+    !conflicts(scheduled(cfgOn, '6:00'), scheduled(cfgOff, '20:00:00'))
+    && conflicts(scheduled(cfgOn, '6:00'), scheduled(cfgOff, '06:00:00')) === 1
+    && !conflicts(gated(cfgOn, 'above_horizon'), gated(cfgOff, 'below_horizon'))
+    && conflicts(gated(cfgOn, 'above_horizon'), gated(cfgOff, '{{ state }}')) === 1);
   const contestHit = findContestedOutputs([
     { key: 'automation.hall_motion', cfg: cfgOn, refs: analyze(cfgOn, false, () => true).refs, off: false },
     { key: 'automation.hall_bedtime', cfg: cfgOff, refs: analyze(cfgOff, false, () => true).refs, off: false },
