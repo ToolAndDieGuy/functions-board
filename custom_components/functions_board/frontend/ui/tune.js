@@ -582,6 +582,10 @@ export const tunePart = {
       this._tuneSyncFoot();
       const rec = this._rec();
       try {
+        const current = await this._readStoredConfig(t.dom, t.id);
+        if (!current || canon(current) !== canon(t.baseCfg)) {
+          throw new Error(T('tune_stale_config'));
+        }
         await rec.saveConfig(t.dom, t.id, nextCfg);
       } catch (e) {
         t.saving = false;
