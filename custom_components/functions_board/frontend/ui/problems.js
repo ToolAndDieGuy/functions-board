@@ -358,7 +358,7 @@ export const problemsPart = {
       m.problems = sp.shown; m.dismissed = sp.hidden; m.ignored = sp.ignored || [];
       this._noteProblems(label, m.problems);
       this._renderHeader();
-      if (this._drawer && this._drawer.mode === 'problems') this._openProblems(!!this._drawer.dismissed);
+      if (this._dw.state && this._dw.state.mode === 'problems') this._openProblems(!!this._dw.state.dismissed);
     },
     // a check played in the sandbox, step by step on the board: its states, its clock, its steps, its answers
     async _checkReplay(id) {
@@ -415,7 +415,7 @@ export const problemsPart = {
       this._render();
       this._drawEdges();
       const qh = this._quietOf(label).hidden;
-      if (this._drawer && this._drawer.mode === 'problems') this._openProblems(this._drawer.dismissed && (m.dismissed.length + qh.length) > 0);
+      if (this._dw.state && this._dw.state.mode === 'problems') this._openProblems(this._dw.state.dismissed && (m.dismissed.length + qh.length) > 0);
       if (this._sbxOn()) this._renderSbx();
       const undo = [{ text: T('undo'), fn: () => this._probDismiss(k, was ? (was.ever ? 'ever' : 'off') : 'back') }];
       if (how === 'off' && (p || String(k || '').startsWith('q|'))) this._toast(T('prob_dismissed_toast'), undo);
@@ -477,7 +477,7 @@ export const problemsPart = {
       this._data.ui.quietDays = QUIET_DAYS.includes(days) ? days : 30;
       this._save();
       this._renderHeader();
-      if (this._drawer && this._drawer.mode === 'problems') this._openProblems(!!this._drawer.dismissed);
+      if (this._dw.state && this._dw.state.mode === 'problems') this._openProblems(!!this._dw.state.dismissed);
     },
     async _quietTurnOff(key) {
       const nm = this._nameOf(key);
@@ -487,7 +487,7 @@ export const problemsPart = {
         // Undo puts it back as it was (0.16.1; 0.22.0: recorded by the gateway; 0.22.2: an undo step, checked first)
         const refresh = () => this._clock.after('quiet-refresh', 400, () => {
           this._renderHeader();
-          if (this._drawer && this._drawer.mode === 'problems') this._openProblems(!!this._drawer.dismissed);
+          if (this._dw.state && this._dw.state.mode === 'problems') this._openProblems(!!this._dw.state.dismissed);
         });
         this._history(rec.step({ label: this._data.ui.current, text: T('pq_off_step', { name: nm }), onUndo: refresh, onRedo: refresh }));
         this._toast(T('pq_off_done', { name: nm }), [{ text: T('undo'), fn: () => this._undo() }]);
@@ -543,9 +543,8 @@ export const problemsPart = {
     _openProblems(dismissed) {
       const label = this._data.ui.current;
       if (!label || !this._model) return;
-      this._leaveDrawerMode();
       this._capture = null;
-      this._drawer = { mode: 'problems', dismissed: !!dismissed };
+      this._dw.open('problems', { dismissed: !!dismissed });
       const d = this._$.drawer, ps = (dismissed ? this._model.dismissed : this._model.problems) || [], ds = this._model.dismissed || [];
       d.hidden = false;
       const nm = (k) => esc(this._model.nodes.has(k) ? this._model.nodes.get(k).name : this._nameOf(k));

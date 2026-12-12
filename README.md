@@ -167,7 +167,7 @@ edits or deletes automations, scripts, helpers or devices. It raises a Repair wh
 that's gone.
 
 **Full manager**, an option in the integration's settings, also lets the board delete things, edit the wiring, run
-tests that change your home for real, make a saved version active, and save what the notification builder,
+tests that change your home for real, make a saved version active, and save what the Tune panel, the notification builder,
 Template Studio and the recipes make, always through Home Assistant's own APIs. Every change is shown before it happens, and **Undo** takes it back,
 except tests and deleting a helper that an integration set up.
 
@@ -200,7 +200,7 @@ asks Home Assistant to render templates. It never calls a service, fires an even
 
 ## Feedback
 
-This is an early release (v0.23.1), and what would help most is hearing how it does in a real home:
+This is an early release (v0.24.0), and what would help most is hearing how it does in a real home:
 
 - What did **Import** get right or wrong about your setup?
 - Did the board show something you didn't know about your own automations (a problem, a loop, a reason one didn't

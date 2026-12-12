@@ -1,0 +1,144 @@
+// The Tune panel's config editing (0.24.0, lib/tune.js): what's worth tuning in a stored config, and the edit made in
+// place. Lossless is the rule: with nothing edited a config comes back exactly as it was read, and an edit changes the
+// one path it's for. Held to every automation in the differential test's corpus, the random homes, the garage and
+// the recipes, and to the shapes Home Assistant accepts (singular keys, one step without a list, shorthand conditions).
+const fs = require('fs');
+const path = require('path');
+const lib = require('./lib/board-lib');
+const { tuneSteps, tuneGet, tuneSet, tunePut, tuneEdits, tuneToggle, tuneBpFields, durSecs, durLike, durParts, isTpl, canon, leftOpenAutomation, motionLightAutomation } = lib;
+const { check } = require('./lib/check');
+
+const corpus = require('./diff/corpus.js');
+const { make } = require('./diff/random.js');
+const garage = JSON.parse(fs.readFileSync(path.join(__dirname, 'board', 'garage.json'), 'utf8'));
+
+// ---- paths, copy on write
+{
+  const a = { x: { y: [1, { z: 2 }] }, k: { untouched: true } };
+  const b = tuneSet(a, ['x', 'y', 1, 'z'], 3);
+  check('tuneSet: only the path is copied; the rest is the same object', b.k === a.k && b.x !== a.x && a.x.y[1].z === 2 && b.x.y[1].z === 3 && b.x.y[0] === 1, b);
+  const c = tuneSet(a, ['k', 'untouched'], undefined);
+  check('... undefined takes the key away', !('untouched' in c.k) && 'untouched' in a.k, c);
+  check('tuneGet: a path that isn\'t there is undefined', tuneGet(a, ['x', 'q', 0]) === undefined && tuneGet(a, ['x', 'y', 1, 'z']) === 2, null);
+  const base = { for: '00:05:00' };
+  const d = tunePut(tunePut(base, base, ['for'], '00:10:00'), base, ['for'], '00:05:00');
+  check('tunePut: set back to what it was, it\'s base\'s own value again', d.for === base.for && !tuneEdits(base, d).length, d);
+  const mb = { delay: { minutes: 5, seconds: 0 } }, back = tunePut(tunePut(mb, mb, ['delay'], { minutes: 6, seconds: 0 }), mb, ['delay'], { seconds: 0, minutes: 5 });
+  check('... a mapping set back (in another key order) is base\'s own, its keys in their order', back.delay === mb.delay && JSON.stringify(back) === JSON.stringify(mb), back);
+  const e = tunePut({ alias: 'x' }, { alias: 'x' }, ['mode'], 'single', 'single');
+  check('... a default where base had no key takes none (mode single)', !('mode' in e), e);
+  check('tuneEdits: the paths that differ', JSON.stringify(tuneEdits({ a: 1, b: [1, 2], c: { d: 1 } }, { a: 1, b: [1, 3], c: { d: 1, e: 2 } })) === JSON.stringify([['b', 1], ['c', 'e']]), null);
+}
+
+// ---- durations: read, and written the way they were
+{
+  check('durSecs: the forms Home Assistant takes', durSecs(90) === 90 && durSecs('00:05:00') === 300 && durSecs('1:30') === 5400 && durSecs('45') === 45 && durSecs({ minutes: 2, seconds: 5 }) === 125 && durSecs({ milliseconds: 500 }) === 0.5, null);
+  check('... a template, or a template inside a mapping, isn\'t a duration to tune', durSecs('{{ states("input_number.x") | int }}') === null && durSecs({ minutes: '{{ x }}' }) === null && durSecs({ fortnights: 1 }) === null && durSecs(-5) === null, null);
+  check('durLike: a number stays a number', durLike(600, 300) === 600, null);
+  check('... "HH:MM:SS" stays that form', durLike(600, '00:05:00') === '00:10:00' && durLike(3725, '0:01:00') === '01:02:05', durLike(3725, '0:01:00'));
+  check('... "HH:MM" stays hours and minutes, and gets seconds only when it needs them', durLike(5400, '1:00') === '01:30' && durLike(5405, '1:00') === '01:30:05', null);
+  check('... a mapping keeps its keys, in its order', JSON.stringify(durLike(600, { minutes: 5 })) === '{"minutes":10}' && JSON.stringify(durLike(3600, { seconds: 0, hours: 0 })) === '{"seconds":0,"hours":1}', null);
+  check('... and adds a smaller key only when the value needs it', JSON.stringify(durLike(330, { minutes: 5 })) === '{"minutes":5,"seconds":30}', durLike(330, { minutes: 5 }));
+  check('... a numeric string stays a string', durLike(30, '15') === '30', null);
+  check('durParts: hours (days folded in), minutes, seconds', JSON.stringify(durParts(90061)) === '{"h":25,"m":1,"s":1}', null);
+}
+
+// ---- the corpus: nothing edited is lossless; an edit changes only its path
+const cfgs = [];
+corpus.forEach((s) => Object.entries(s.automations || {}).forEach(([n, c]) => cfgs.push(['diff ' + s.name + ' / ' + n, c, 'automation'])));
+make(60, 2024).forEach((h) => Object.entries(h.automations || {}).forEach(([n, c]) => cfgs.push([h.name + ' / ' + n, c, 'automation'])));
+Object.values(garage.autos).forEach((c) => cfgs.push(['garage ' + c.alias, c, 'automation']));
+Object.entries(garage.scripts).forEach(([k, c]) => cfgs.push(['garage script ' + k, c, 'script']));
+try { cfgs.push(['recipe left open', leftOpenAutomation({ door: 'cover.garage_door', minutes: 10, notify: 'notify.notify' }), 'automation']); } catch (e) { /* the recipe's arguments changed: its own test says so */ }
+try { cfgs.push(['recipe motion light', motionLightAutomation({ motion: 'binary_sensor.m', light: 'light.l', minutes: 2 }), 'automation']); } catch (e) { /* as above */ }
+{
+  let fields = 0, rows = 0, tpls = 0;
+  const bad = [];
+  for (const [name, cfg, dom] of cfgs) {
+    let st;
+    try { st = tuneSteps(cfg, dom); } catch (e) { bad.push(name + ': threw ' + e.message); continue; }
+    const all = st.settings.slice();
+    st.groups.forEach((g) => g.rows.forEach((r) => { if (r.head) return; rows++; all.push(...r.fields); tpls += r.tpls.length; }));
+    for (const f of all) {
+      fields++;
+      if (canon(tuneGet(cfg, f.path)) !== canon(f.value) && f.dflt === undefined) bad.push(name + ': ' + JSON.stringify(f.path) + ' isn\'t the value read');
+      const same = tunePut(cfg, cfg, f.path, f.value, f.dflt);
+      if (JSON.stringify(same) !== JSON.stringify(cfg)) bad.push(name + ': ' + JSON.stringify(f.path) + ' set to itself changed the config (even its key order)');
+      const v = f.kind === 'duration' ? durLike(durSecs(f.value) + 60, f.value) : f.kind === 'number' ? f.value + 1 : f.kind === 'mode' ? (f.value === 'restart' ? 'queued' : 'restart') : String(f.value) + 'x';
+      const ed = tuneEdits(cfg, tunePut(cfg, cfg, f.path, v, f.dflt));
+      // (a duration written as a mapping changes inside it)
+      if (!ed.length || !ed.every((p) => JSON.stringify(p.slice(0, f.path.length)) === JSON.stringify(f.path))) bad.push(name + ': editing ' + JSON.stringify(f.path) + ' changed ' + JSON.stringify(ed));
+    }
+    st.groups.forEach((g) => g.rows.forEach((r) => {
+      if (r.head || !r.toggle) return;
+      // switched the other way, then back (one that's off already is switched on first)
+      const flip = tuneToggle(cfg, cfg, r.path, !r.on), ed = tuneEdits(cfg, flip);
+      if (ed.length !== 1 || JSON.stringify(ed[0]) !== JSON.stringify(r.path.concat('enabled'))) bad.push(name + ': switching ' + JSON.stringify(r.path) + ' changed ' + JSON.stringify(ed));
+      if (JSON.stringify(tuneToggle(flip, cfg, r.path, r.on)) !== JSON.stringify(cfg)) bad.push(name + ': switched back, ' + JSON.stringify(r.path) + ' isn\'t as it was');
+    }));
+  }
+  check(`tune: every config in the corpus (${cfgs.length}) is read, set to itself unchanged, and an edit changes only its path`, !bad.length, bad.slice(0, 8));
+  check(`... and the corpus gives it plenty to tune (${rows} steps, ${fields} values, ${tpls} templates)`, cfgs.length > 150 && fields > 300 && rows > 400, { rows, fields });
+}
+
+// ---- the shapes Home Assistant takes
+{
+  const cfg = {
+    alias: 'Hall', mode: 'queued', max: 4,
+    trigger: { platform: 'state', entity_id: 'binary_sensor.door', to: 'on', for: { minutes: 2 } },
+    condition: [{ and: [{ condition: 'state', entity_id: 'sun.sun', state: 'below_horizon' }, '{{ is_state("input_boolean.x", "on") }}'] }],
+    action: [
+      { delay: '{{ states("input_number.d") | int }}' },
+      { if: [{ condition: 'numeric_state', entity_id: 'sensor.lux', below: 20 }], then: [{ action: 'light.turn_on', target: { entity_id: 'light.hall' }, data: { brightness_pct: 60, transition: '{{ 2 }}' } }], else: [{ stop: 'bright' }] },
+      { choose: [{ conditions: [{ condition: 'time', after: '22:00:00' }], sequence: [{ delay: 30 }] }], default: [{ wait_for_trigger: { trigger: 'state', entity_id: 'binary_sensor.door', to: 'off', for: '00:00:10' }, timeout: '00:05:00' }] },
+      { repeat: { count: 3, sequence: [{ action: 'light.toggle', target: { entity_id: 'light.hall' } }] } },
+      { parallel: [{ sequence: [{ delay: { seconds: 1 } }] }, { action: 'notify.notify', data: { message: 'x' } }] },
+      { some_future_step: { with: 'keys it has never seen' }, enabled: false },
+    ],
+  };
+  const st = tuneSteps(cfg, 'automation');
+  const keys = st.groups.map((g) => g.key).join();
+  check('tuneSteps: the older singular keys are read where they are', keys === 'trigger,condition,action', keys);
+  const [t, c, a] = st.groups.map((g) => g.rows);
+  check('... one trigger written without a list', t.length === 1 && JSON.stringify(t[0].path) === '["trigger"]' && t[0].fields.some((f) => f.key === 'for' && JSON.stringify(f.path) === '["trigger","for"]') && t[0].fields.some((f) => f.key === 'to'), t[0]);
+  check('... shorthand and: its conditions under it, a template condition said as one', c.length === 3 && c[1].depth === 1 && c[2].tpls.length === 1 && c[2].toggle === false, c.map((r) => r.path));
+  const flat = a.filter((r) => !r.head), heads = a.filter((r) => r.head).map((r) => r.head).join();
+  check('... a delay that\'s a template is shown, not tuned', flat[0].fields.length === 0 && flat[0].tpls.length === 1 && flat[0].tpls[0].key === 'delay', flat[0]);
+  check('... if / then / else, choose and its default, repeat, parallel are walked', heads === 'if,then,else,option,default,repeat,parallel', heads);
+  const all = flat.flatMap((r) => r.fields.map((f) => f.key));
+  check('... the values found inside them', ['below', 'brightness_pct', 'after', 'delay', 'timeout', 'for', 'count'].every((k) => all.includes(k)), all);
+  check('... a template in a service\'s data isn\'t tuned', !all.includes('transition') && flat.some((r) => r.tpls.some((x) => x.key === 'transition')), null);
+  const fut = flat[flat.length - 1];
+  check('... a step it doesn\'t know still shows, switched as it is, with nothing to tune', fut.toggle && fut.on === false && !fut.fields.length, fut);
+  const set = st.settings.map((f) => f.key).join();
+  check('... settings: alias, description, mode and max', set === 'alias,description,mode,max', set);
+  const on = tuneToggle(cfg, cfg, fut.path, true);
+  check('tuneToggle: a step that was off, switched on, loses enabled: false (its other keys untouched)', !('enabled' in tuneGet(on, fut.path)) && tuneGet(on, fut.path).some_future_step === cfg.action[5].some_future_step, tuneGet(on, fut.path));
+  const s = tuneSteps({ alias: 'S', sequence: [{ delay: 5 }] }, 'script');
+  check('... a script\'s sequence is its actions', s.groups.length === 1 && s.groups[0].key === 'sequence' && s.groups[0].rows[0].fields[0].key === 'delay', s.groups);
+  check('... a list, or none, as a state isn\'t tuned', !tuneSteps({ triggers: [{ trigger: 'state', entity_id: 'x', to: ['on', 'off'], from: null }] }, 'automation').groups[0].rows[0].fields.length, null);
+  check('... a time that\'s an entity isn\'t a time to tune', !tuneSteps({ triggers: [{ trigger: 'time', at: 'input_datetime.wake' }] }, 'automation').groups[0].rows[0].fields.length, null);
+  check('isTpl', isTpl('{{ x }}') && isTpl('{% if %}') && !isTpl('on'), null);
+}
+
+// ---- a blueprint automation: its inputs, with the blueprint's selectors
+{
+  const cfg = garage.autos['4001'];
+  const meta = { name: 'Motion-activated Light', input: {
+    motion_entity: { name: 'Motion Sensor', selector: { entity: { filter: [{ domain: 'binary_sensor' }] } } },
+    timing: { name: 'Timing', input: { no_motion_wait: { name: 'Wait time', default: 120, selector: { number: { min: 0, max: 3600, unit_of_measurement: 'seconds' } } } } },
+    light_target: { name: 'Light', selector: { target: { entity: [{ domain: 'light' }] } } },
+    brightness: { name: 'Brightness', default: 100, selector: { number: { min: 1, max: 100 } } },
+  } };
+  const st = tuneSteps(cfg, 'automation');
+  check('tuneSteps: a blueprint automation is its inputs and its name, not steps', st.bp && !st.groups.length && st.settings.map((f) => f.key).join() === 'alias,description', st);
+  const f = tuneBpFields(cfg, meta);
+  check('tuneBpFields: every input, those in a section too', f.map((x) => x.key).join() === 'motion_entity,no_motion_wait,light_target,brightness', f.map((x) => x.key));
+  const w = f.find((x) => x.key === 'no_motion_wait'), b = f.find((x) => x.key === 'brightness');
+  check('... the value it has, else the blueprint\'s default', w.value === 120 && b.value === 100 && b.dflt === 100 && JSON.stringify(w.path) === '["use_blueprint","input","no_motion_wait"]', { w, b });
+  const ed = tuneEdits(cfg, tunePut(cfg, cfg, w.path, 300, w.dflt));
+  check('... an input edited changes only it', ed.length === 1 && ed[0].join() === 'use_blueprint,input,no_motion_wait', ed);
+  check('... one left at its default takes no key', !tuneEdits(cfg, tunePut(cfg, cfg, b.path, 100, b.dflt)).length, null);
+  const gone = tuneBpFields({ use_blueprint: { path: 'x', input: { old_input: 1 } } }, { input: {} });
+  check('... an input the blueprint no longer names still shows', gone.length === 1 && gone[0].key === 'old_input' && gone[0].selector === null, gone);
+}

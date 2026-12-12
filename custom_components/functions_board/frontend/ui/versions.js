@@ -45,7 +45,7 @@ export const versionsPart = {
       return this._verSnaps.get(k);
     },
     // the open Versions drawer follows a change to the function (a config saved, something in or out of it)
-    _verRefresh() { if (this._drawer && this._drawer.mode === 'versions') this._renderVersions(); },
+    _verRefresh() { if (this._dw.state && this._dw.state.mode === 'versions') this._renderVersions(); },
     _verGet(label, id) { return this._ws({ type: 'functions_board/version_get', label, version_id: id }); },
     // a saved config as the board reads it: a blueprint automation or script is filled in by Home Assistant
     async _verCfg(k, it) {
@@ -95,9 +95,8 @@ export const versionsPart = {
       const label = this._data.ui.current;
       if (!label || !this._model) return;
       if (!this._verOK()) { this._toast(T('ver_needs_integration')); return; }
-      this._leaveDrawerMode();
       this._capture = null;
-      this._drawer = { mode: 'versions' };
+      this._dw.open('versions');
       const d = this._$.drawer;
       d.hidden = false;
       this._put(d, `<div class="dhead"><span class="dtitle">${T('ver_title', { fnName: esc(this._fnName(label)) })}</span>${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div><div class="vers"><div class="vnote">${T('ver_note')}</div><div class="vlist"><div class="muted pad">${T('ver_reading')}</div></div></div>`);
@@ -108,10 +107,10 @@ export const versionsPart = {
     // saved version, with Save (over the version they came from) and Save as copy; then the rest, newest first
     async _renderVersions() {
       const label = this._data.ui.current, box = this._$.drawer.querySelector('.vlist');
-      if (!box || !this._drawer || this._drawer.mode !== 'versions') return;
+      if (!box || !this._dw.state || this._dw.state.mode !== 'versions') return;
       let r;
       try { r = await this._verResolve(label); } catch (e) { this._put(box, `<div class="lgerr">${esc(errText(e))}</div>`); return; }
-      if (!this._drawer || this._drawer.mode !== 'versions' || label !== this._data.ui.current) return;
+      if (!this._dw.state || this._dw.state.mode !== 'versions' || label !== this._data.ui.current) return;
       const { vs, print, active, base, guess, layoutOnly } = r, full = this._full(), viewing = this._ver && this._ver.label === label ? this._ver.id : null;
       this._verCache = { label, vs, active: active ? active.id : null, base: base ? base.id : null, print };
       const row = (v, top, mine) => `<div class="vrow${active && active.id === v.id ? ' on' : ''}${top ? ' top' : ''}${viewing === v.id ? ' view' : ''}" data-id="${esc(v.id)}"><div class="vh"><b>${esc(v.name)}</b>${active && active.id === v.id ? `<span class="vbadge">${T('ver_active')}</span>` : ''}${v.auto ? `<span class="vauto">${T('ver_auto')}</span>` : ''}</div>${v.desc ? `<div class="vdesc">${esc(v.desc)}</div>` : ''}<div class="vm">${esc(this._verWhen(v.at))}${v.by ? ' · ' + esc(v.by) : ''}</div>`
@@ -175,7 +174,7 @@ export const versionsPart = {
       } catch (e) { val.textContent = T('ver_not_saved', { e: errText(e) }); goBtn.disabled = false; return; }
       this._closeModal();
       this._toast(T('ver_saved', { name }));
-      if (!this._drawer || this._drawer.mode !== 'versions') this._openVersions(); else this._renderVersions();
+      if (!this._dw.state || this._dw.state.mode !== 'versions') this._openVersions(); else this._renderVersions();
     },
     _verFind(id) { return this._verCache && this._verCache.vs.find((v) => v.id === id); },
     _verEditDlg(id) {
@@ -292,7 +291,7 @@ export const versionsPart = {
       const label = this._data.ui.current;
       if (!label) return;
       if (id && !v) { try { v = await this._verGet(label, id); } catch (e) { this._toast(T('ver_gone')); return; } }
-      if (this._sbx || (this._drawer && this._drawer.mode === 'sandbox')) this._closeDrawer();
+      if (this._sbx || (this._dw.state && this._dw.state.mode === 'sandbox')) this._closeDrawer();
       this._clearLit(true);
       if (v) {
         const raw = v.snapshot.layout ? JSON.parse(JSON.stringify(v.snapshot.layout)) : {};
@@ -303,7 +302,7 @@ export const versionsPart = {
       this._$.board.classList.toggle('vview', !!v);
       try { history.replaceState(history.state, '', location.pathname + (v ? '?version=' + v.id : '')); } catch (e) { /* the link just won't carry it */ }
       await this._open(label, false, { fromRoute: true });
-      if (this._drawer && this._drawer.mode === 'versions') this._renderVersions();
+      if (this._dw.state && this._dw.state.mode === 'versions') this._renderVersions();
     },
     // resolve a snapshot item key to its live entity_id (even if renamed since, matched by unique_id)
     _verLiveKey(k, it) {
@@ -625,7 +624,7 @@ export const versionsPart = {
       catch (e) { errs.push(T('ver_not_noted', { e: errText(e) })); }
       const undo = back && back.id ? [{ text: T('undo'), fn: () => this._verRestore(back.id) }] : [];
       this._toast(errs.length ? T('ver_restored_errs', { name: v.name, n: errs.length, list: errs.slice(0, 3).join('; ') }) : T('ver_restored', { name: v.name }), undo);
-      if (this._drawer && this._drawer.mode === 'versions') this._renderVersions();
+      if (this._dw.state && this._dw.state.mode === 'versions') this._renderVersions();
     },
     _restoreFn(lid) {
       if (!this._data.functions.includes(lid)) this._data.functions.push(lid);

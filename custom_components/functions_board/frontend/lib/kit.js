@@ -84,6 +84,14 @@ export function row({ key, lead = '', title, sub, meta = '', actions = [], more 
     + `${meta ? `<span class="fbrx">${meta}</span>` : ''}${actions.length || more ? `<span class="fbra">${actions.join('')}${more}</span>` : ''}</${tag}>`;
 }
 
+// A switch, for something on or off at once (0.24.0: a step of an automation switched off in the Tune panel): a button
+// with role switch, its state in aria-checked, its name spoken and shown as its tooltip.
+export function toggle({ on, act, label, data, disabled = false, cls = '' }) {
+  if (!label) throw new Error('toggle: a switch needs a name');
+  return `<button type="button" role="switch" class="fbsw${cls ? ' ' + cls : ''}" aria-checked="${!!on}" aria-label="${esc(label)}" title="${esc(label)}"`
+    + (act ? ` data-act="${esc(act)}"` : '') + dataAttrs(data) + (disabled ? ' disabled' : '') + '><span class="fbswk"></span></button>';
+}
+
 // A tag: a few words on a status tint, sentence case. tone: neutral, red, amber, blue, green.
 export function tag(text, tone = 'neutral') {
   return `<span class="fbtag fbtag-${esc(tone)}">${text}</span>`;

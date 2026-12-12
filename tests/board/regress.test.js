@@ -2007,8 +2007,8 @@ test('0.11.3 the notification builder: a script made from what\'s picked, opened
   fake.scripts[OID] = Object.assign({}, fake.scripts[OID], { sequence: fake.scripts[OID].sequence.concat([{ delay: 5 }]) });
   await el(page, (b) => b._store.changed('cfg:'));
   await el(page, (b, k) => b._openItem(b._model.nodes.get(k)), KEY);
-  await until(() => el(page, (b) => (b._drawer && b._drawer.mode === 'frame' && b._drawer.url) || null), 8000);
-  check('0.11.3 edited by hand, it opens in Home Assistant\'s editor and says why', await el(page, (b) => b._$.modal.hidden && /\/config\/script\/edit\//.test(b._drawer.url)) && /Edited by hand/.test(await fbq(page, '.toast').innerText()));
+  await until(() => el(page, (b) => (b._dw.state && b._dw.state.mode === 'frame' && b._dw.state.url) || null), 8000);
+  check('0.11.3 edited by hand, it opens in Home Assistant\'s editor and says why', await el(page, (b) => b._$.modal.hidden && /\/config\/script\/edit\//.test(b._dw.state.url)) && /Edited by hand/.test(await fbq(page, '.toast').innerText()));
   // Organize only: the builder opens, Save doesn't
   fake.store.mode = 'organise';
   await fake.notifyStore({ what: 'mode', mode: 'organise', client: '' });
@@ -2294,7 +2294,7 @@ test('0.13.2 audit fixes: durations, drawer back/focus, check steps, s_missing, 
   check('0.13.2 Trace opened from Debug sets _drawerBack to debug while keeping _drawerFocusBack as DOM element',
     await el(page, (b) => b._drawerBack === 'debug' && b._drawerFocusBack instanceof Element));
   await fbq(page, '.drawer [data-act="back"]').click();
-  check('0.13.2 Trace Back button returns to Debug drawer', await el(page, (b) => b._drawer && b._drawer.mode === 'debug'));
+  check('0.13.2 Trace Back button returns to Debug drawer', await el(page, (b) => b._dw.state && b._dw.state.mode === 'debug'));
   await fbq(page, '.drawer [data-act="close"]').click();
   check('0.13.2 closing drawer restores focus to the button that opened it',
     await el(page, (b) => b.shadowRoot.activeElement && b.shadowRoot.activeElement.dataset && b.shadowRoot.activeElement.dataset.act === 'debug'));
@@ -4788,8 +4788,8 @@ test('0.23.0 Editor undo: automation, script and scene edits, background snapsho
   await el(page, (b) => { b._snaps._first = null; b._snaps._opened = null; b._snaps._failed = null; b._undoStack = []; b._redoStack = []; b._renderUndo(); });
 
   // 1. Open automation in Home Assistant's editor drawer while snapshot is blocked
-  await el(page, (b, k) => b._openItem(b._model.nodes.get(k)), AUTO_K);
-  const drawerOpenNow = await el(page, (b) => !b._$.drawer.hidden && b._drawer && b._drawer.mode === 'frame');
+  await el(page, (b, k) => b._openItem(b._model.nodes.get(k), true), AUTO_K);
+  const drawerOpenNow = await el(page, (b) => !b._$.drawer.hidden && b._dw.state && b._dw.state.mode === 'frame');
   const bgSnapStarted = await until(() => ((fake.snapAsked || []).includes('write')) || null, 4000).catch(() => null);
   check('0.23.0 Editor opens immediately while background snapshot starts without blocking',
     drawerOpenNow && !!bgSnapStarted && (fake.snaps || []).length === 0, { drawerOpenNow, snapAsked: fake.snapAsked, snaps: (fake.snaps || []).length });
@@ -4800,8 +4800,8 @@ test('0.23.0 Editor undo: automation, script and scene edits, background snapsho
   await fake.api('POST', 'config/automation/config/' + aid, cfg1);
   await until(() => el(page, (b) => (b._undoStack.length >= 1) || null), 5000).catch(() => null);
   await fake.api('POST', 'config/automation/config/' + aid, cfg2);
-  await until(() => el(page, (b, [k, a]) => { const w = b._edWatch.get(k); return (w && w.last && w.last.alias === a) || null; }, ['automation:' + aid, cfg2.alias]), 5000).catch(() => null);
-  await el(page, async (b, k) => { const w = b._edWatch.get(k); if (w && w.chain) await w.chain; }, 'automation:' + aid);
+  await until(() => el(page, (b, [k, a]) => { const w = b._ew.get(k); return (w && w.last && w.last.alias === a) || null; }, ['automation:' + aid, cfg2.alias]), 5000).catch(() => null);
+  await el(page, async (b, k) => { const w = b._ew.get(k); if (w && w.chain) await w.chain; }, 'automation:' + aid);
   const afterTwoSaves = await el(page, (b) => ({
     undoLen: b._undoStack.length,
     text: b._undoStack[0] ? b._undoStack[0].text : '',
@@ -4820,7 +4820,7 @@ test('0.23.0 Editor undo: automation, script and scene edits, background snapsho
   // 3. Undo restores original pre-open config; Redo reapplies save 2; NEITHER records an extra step while drawer is open
   await el(page, (b) => b._undo());
   await fake.idle(250);
-  await el(page, async (b, k) => { const w = b._edWatch.get(k); if (w && w.chain) await w.chain; }, 'automation:' + aid);
+  await el(page, async (b, k) => { const w = b._ew.get(k); if (w && w.chain) await w.chain; }, 'automation:' + aid);
   const afterUndo = await el(page, (b) => ({ undoLen: b._undoStack.length, redoLen: b._redoStack.length }));
   check('0.23.0 Undo restores config from before opening and does not re-record itself while drawer is open',
     fake.autos[aid].alias === origAuto.alias && afterUndo.undoLen === 0 && afterUndo.redoLen === 1,
@@ -4828,7 +4828,7 @@ test('0.23.0 Editor undo: automation, script and scene edits, background snapsho
 
   await el(page, (b) => b._redo());
   await fake.idle(250);
-  await el(page, async (b, k) => { const w = b._edWatch.get(k); if (w && w.chain) await w.chain; }, 'automation:' + aid);
+  await el(page, async (b, k) => { const w = b._ew.get(k); if (w && w.chain) await w.chain; }, 'automation:' + aid);
   const afterRedo = await el(page, (b) => ({ undoLen: b._undoStack.length, redoLen: b._redoStack.length }));
   check('0.23.0 Redo reapplies latest editor save and does not re-record itself while drawer is open',
     fake.autos[aid].alias === cfg2.alias && afterRedo.undoLen === 1 && afterRedo.redoLen === 0,
@@ -4839,7 +4839,7 @@ test('0.23.0 Editor undo: automation, script and scene edits, background snapsho
   const cfgBoard = Object.assign({}, origAuto, { alias: 'Garage: saved by board' });
   await el(page, (b, [id, cfg]) => b._w.saveConfig('automation', id, cfg), [aid, cfgBoard]);
   await fake.idle(250);
-  await el(page, async (b, k) => { const w = b._edWatch.get(k); if (w && w.chain) await w.chain; }, 'automation:' + aid);
+  await el(page, async (b, k) => { const w = b._ew.get(k); if (w && w.chain) await w.chain; }, 'automation:' + aid);
   const undoAfterBoard = await el(page, (b) => b._undoStack.length);
   check('0.23.0 Board\'s own Writer.saveConfig while watching records no extra Undo step',
     undoAfterBoard === 0 && fake.autos[aid].alias === cfgBoard.alias,
@@ -4850,7 +4850,7 @@ test('0.23.0 Editor undo: automation, script and scene edits, background snapsho
   await fake.api('POST', 'config/automation/config/' + aid, cfg3);
   await until(() => el(page, (b, n) => (b._undoStack.length > n) || null, undoAfterBoard), 5000).catch(() => null);
   await el(page, (b) => b._closeDrawer());
-  await until(() => el(page, (b, k) => !b._edWatch.has(k) || null, 'automation:' + aid), 2000).catch(() => null);
+  await until(() => el(page, (b, k) => !b._ew.get(k) || null, 'automation:' + aid), 2000).catch(() => null);
   await fake.idle(200);
   const undoAfterClose = await el(page, (b) => b._undoStack.length);
   const cfgElsewhere = Object.assign({}, origAuto, { alias: 'Garage: edited elsewhere' });
@@ -4868,8 +4868,8 @@ test('0.23.0 Editor undo: automation, script and scene edits, background snapsho
   const SCR_K = 'script.close_garage', soid = 'close_garage';
   const origScr = JSON.parse(JSON.stringify(fake.scripts[soid]));
   await el(page, (b) => { b._undoStack = []; b._redoStack = []; b._renderUndo(); });
-  await el(page, (b, k) => b._openItem(b._model.nodes.get(k)), SCR_K);
-  await el(page, async (b, k) => { const w = b._edWatch.get(k); if (w && w.ready) await w.ready; }, 'script:' + soid);
+  await el(page, (b, k) => b._openItem(b._model.nodes.get(k), true), SCR_K);
+  await el(page, async (b, k) => { const w = b._ew.get(k); if (w && w.ready) await w.ready; }, 'script:' + soid);
   const scr2 = Object.assign({}, origScr, { alias: 'Close garage edited' });
   await fake.api('POST', 'config/script/config/' + soid, scr2);
   await until(() => el(page, (b) => (b._undoStack.length >= 1) || null), 4000).catch(() => null);
@@ -4887,7 +4887,7 @@ test('0.23.0 Editor undo: automation, script and scene edits, background snapsho
   await fake.setState(SC_K, 'scening', { id: scid, friendly_name: 'Garage evening', entity_id: ['light.garage'] });
   await el(page, async (b, l) => { b._store.changed('reg'); await b._reload(); await b._open(l, true); b._undoStack = []; b._redoStack = []; b._renderUndo(); }, lid);
   await el(page, (b, k) => b._editItem(b._model.nodes.get(k)), SC_K);
-  await el(page, async (b, k) => { const w = b._edWatch.get(k); if (w && w.ready) await w.ready; }, 'scene:' + scid);
+  await el(page, async (b, k) => { const w = b._ew.get(k); if (w && w.ready) await w.ready; }, 'scene:' + scid);
   const sc2 = Object.assign({}, origScene, { name: 'Garage evening edited' });
   await fake.api('POST', 'config/scene/config/' + scid, sc2);
   await until(() => el(page, (b) => (b._undoStack.length >= 1) || null), 4000).catch(() => null);
@@ -4900,8 +4900,8 @@ test('0.23.0 Editor undo: automation, script and scene edits, background snapsho
   // 8. Open in a new tab keeps watching even after closing the drawer
   await page.evaluate(() => { window.__fbOrigOpen = window.open; window.open = () => null; });
   await el(page, (b) => { b._undoStack = []; b._redoStack = []; b._renderUndo(); });
-  await el(page, (b, k) => b._openItem(b._model.nodes.get(k)), SCR_K);
-  await el(page, async (b, k) => { const w = b._edWatch.get(k); if (w && w.ready) await w.ready; }, 'script:' + soid);
+  await el(page, (b, k) => b._openItem(b._model.nodes.get(k), true), SCR_K);
+  await el(page, async (b, k) => { const w = b._ew.get(k); if (w && w.ready) await w.ready; }, 'script:' + soid);
   await fbq(page, '.drawer [data-act="newtab"]').click();
   await el(page, (b) => b._closeDrawer());
   await fake.api('POST', 'config/script/config/' + soid, Object.assign({}, origScr, { alias: 'Edited in new tab' }));
@@ -4917,9 +4917,9 @@ test('0.23.0 Editor undo: automation, script and scene edits, background snapsho
   await fake.setState(YAML_K, 'on', { id: 'yaml_only_uid', friendly_name: 'Garage YAML only' });
   await el(page, async (b, l) => { b._store.changed('reg'); await b._reload(); await b._open(l, true); }, lid);
   const errsBeforeYaml = await el(page, (b) => b._ha.errors.length);
-  await el(page, (b, k) => b._openItem(b._model.nodes.get(k)), YAML_K);
+  await el(page, (b, k) => b._openItem(b._model.nodes.get(k), true), YAML_K);
   await fake.idle(250);
-  const yamlRes = await el(page, (b) => ({ watching: b._edWatch.has('automation:yaml_only_uid'), errs: b._ha.errors.length }));
+  const yamlRes = await el(page, (b) => ({ watching: !!b._ew.get('automation:yaml_only_uid'), errs: b._ha.errors.length }));
   await el(page, (b) => b._closeDrawer());
   check('0.23.0 YAML-only item has no stored config: nothing watched, no error reported',
     !yamlRes.watching && yamlRes.errs === errsBeforeYaml, { errsBeforeYaml, yamlRes });
@@ -4973,5 +4973,167 @@ test('0.23.1 Arrange keeps framed boxes in their frames; Arrange inside a frame'
   const undone = await el(page, (b) => { b._undo(); return b._layout(b._model.label).nodes['timer.garage_open'].x; });
   check('0.23.1 ... one Undo takes it back', undone > inside.f.x + inside.f.w, undone);
   check('0.23.1 Arrange with frames: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+// Edit on a box, once the box is on the board (the board may be drawing the function again after a registry change)
+const editBox = (page, k) => until(() => el(page, (bb, key) => { const n = bb._model && bb._model.nodes.get(key); if (!n) return null; bb._openItem(n); return true; }, k), 8000);
+
+// 0.24.0 the Tune panel: Edit on an automation opens it (Home Assistant's editor one click away); a duration, a switch
+// and a service's number edited in place; Try in sandbox runs the unsaved values and its ← comes back to them; closing
+// keeps them (said so); Save writes only what changed (the rest exactly as it was, key order and all), as one undo step;
+// Undo puts it back and the panel follows; Organize only can't save; a change made elsewhere meanwhile is never saved over
+test('0.24.0 Tune panel: edit in place, Try in sandbox and back, Save and Undo, a change elsewhere, Organize only', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  const lid = await openFn(page, /garage/i);
+  const K = 'automation.fb_tune';
+  const orig = {
+    alias: 'Bed light: motion off', description: 'Off a while after the motion stops.', mode: 'restart',
+    triggers: [{ trigger: 'state', entity_id: 'binary_sensor.movement_backyard', to: 'off', for: '00:05:00' }],
+    conditions: [{ condition: 'state', entity_id: 'cover.garage_door', state: 'closed' }],
+    actions: [{ action: 'light.turn_off', target: { entity_id: 'light.bed_light' } }, { delay: { seconds: 30 } }, { action: 'light.turn_on', target: { entity_id: 'light.bed_light' }, data: { brightness_pct: 40 } }],
+  };
+  await addPiece(page, fake, K, JSON.parse(JSON.stringify(orig)), [lid]);
+  await el(page, (bb) => { bb._store.changed('cfg:'); return bb._reload(); });
+  await until(() => el(page, (b, k) => (b._model && b._model.nodes.has(k)) || null, K), 8000);
+  const uid = 'fbfb_tune', stored0 = JSON.stringify(fake.autos[uid]);
+  await el(page, (b) => { b._undoStack = []; b._redoStack = []; b._renderUndo(); });
+
+  await editBox(page, K);
+  await until(() => el(page, (b) => (b._dw.is('tune') && b._$.drawer.querySelector('.tune .tstep')) || null), 8000);
+  const first = await el(page, (b) => ({
+    secs: [...b._$.drawer.querySelectorAll('.tune .fbsec h4')].map((h) => h.textContent),
+    steps: b._$.drawer.querySelectorAll('.tune .tstep').length,
+    save: (b._$.drawer.querySelector('[data-act="tune-save"]') || {}).disabled, why: (b._$.drawer.querySelector('.tfoot .dreason') || {}).textContent,
+    ha: !!b._$.drawer.querySelector('.dhead [data-act="tune-ha"]'), frame: !!b._$.drawer.querySelector('iframe'),
+    sentence: (b._$.drawer.querySelector('.tune .tstep .tst') || {}).textContent,
+  }));
+  check('0.24.0 Edit on an automation opens the Tune panel, not Home Assistant\'s editor: what it does in sections, Open in Home Assistant at the top',
+    first.secs.join('|') === 'When|Only if|Then|Settings' && first.steps === 5 && first.ha && !first.frame, first);
+  check('0.24.0 ... each step in words (the version comparison\'s wording)', /turns off/i.test(first.sentence) || /off/i.test(first.sentence), first.sentence);
+  check('0.24.0 ... Save is off until something changes, and says why', first.save && /Nothing changed/.test(first.why), first);
+
+  // a duration (the trigger's for), a step switched off (the condition), a service's number (brightness)
+  const inp = (pathArr, extra = '') => `.tune [data-p='${JSON.stringify(pathArr)}']${extra}`;
+  const put = (sel, v) => el(page, (bb, [s, val]) => { const i = bb._$.drawer.querySelector(s); if (!i) return false; i.focus(); i.value = val; i.dispatchEvent(new Event('input', { bubbles: true, composed: true })); return true; }, [sel, v]);
+  check('0.24.0 a duration is three fields (h, min, s)', await put(inp(['triggers', 0, 'for'], '[data-u="m"]'), '10'), null);
+  await fbq(page, `.drawer .tune [data-act="tune-on"][data-p='${JSON.stringify(['conditions', 0])}']`).click();
+  await until(() => el(page, (bb) => (bb._tune.cur && bb._tune.cur.draft.conditions[0].enabled === false) || null), 3000);
+  check('0.24.0 a service\'s number is tuned in place', await put(inp(['actions', 2, 'data', 'brightness_pct']), '60'), null);
+  const mid = await el(page, (bb) => ({ draft: bb._tune.cur.draft, count: (bb._$.drawer.querySelector('.tfoot .tcount') || {}).textContent, save: bb._$.drawer.querySelector('[data-act="tune-save"]').disabled, ed: bb._$.drawer.querySelectorAll('.tune .tfld.ed').length, off: bb._$.drawer.querySelectorAll('.tune .tstep.off').length }));
+  check('0.24.0 ... each written the way it was (a "HH:MM:SS" duration stays one), the switch as enabled: false', mid.draft.triggers[0].for === '00:10:00' && mid.draft.conditions[0].enabled === false && mid.draft.actions[2].data.brightness_pct === 60, mid.draft);
+  check('0.24.0 ... the count of changes, Save on, what\'s edited marked, the step off shown dashed', /3 changes/.test(mid.count) && !mid.save && mid.ed === 2 && mid.off === 1, mid);
+
+  // Try in sandbox: the unsaved values run; ← comes back with them
+  await fbq(page, '.drawer [data-act="tune-try"]').click();
+  await until(() => el(page, (bb) => (bb._dw.is('sandbox') && bb._sbx && bb._sbx.eng) || null), 10000);
+  const sb = await el(page, (bb, k) => { const it = bb._sbx.eng.items.get(k); return { cfg: it && it.cfg, back: !!bb._$.drawer.querySelector('.dhead [data-act="tune-back"]'), toast: bb._$.toast.hidden ? '' : bb._$.toast.textContent }; }, K);
+  check('0.24.0 Try in sandbox runs the unsaved values in place of the saved config', sb.cfg && sb.cfg.triggers[0].for === '00:10:00' && sb.cfg.conditions[0].enabled === false && sb.cfg.id === uid, sb.cfg);
+  check('0.24.0 ... with a way back to the changes, and no "not saved" toast for its own sandbox', sb.back && !/aren't saved/.test(sb.toast), sb);
+  await fbq(page, '.drawer [data-act="tune-back"]').click();
+  await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._$.drawer.querySelector('.tune .tstep')) || null), 8000);
+  const back = await el(page, (bb) => ({ draft: bb._tune.cur.draft, count: (bb._$.drawer.querySelector('.tfoot .tcount') || {}).textContent, m: bb._$.drawer.querySelector('.tune .tdur [data-u="m"]').value }));
+  check('0.24.0 ... ← brings the panel back with the changes as they were', back.draft.triggers[0].for === '00:10:00' && /3 changes/.test(back.count) && back.m === '10', back);
+
+  // closed with changes: kept, and said so; opened again, they're there
+  await fbq(page, '.drawer .dhead [data-act="close"]').click();
+  const kept = await el(page, (bb, k) => ({ toast: bb._$.toast.hidden ? '' : bb._$.toast.textContent, has: bb._tune.drafts.has(k) }), K);
+  check('0.24.0 closing with unsaved changes keeps them, and says so with a way back', /aren't saved yet/.test(kept.toast) && /Open/.test(kept.toast) && kept.has, kept);
+  await editBox(page, K);
+  await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._tune.cur && bb._tune.cur.draft) || null), 8000);
+  check('0.24.0 ... opened again, the changes are there', await el(page, (bb) => bb._tune.cur.draft.triggers[0].for === '00:10:00'), null);
+
+  // Save: only what changed, as one undo step
+  await fbq(page, '.drawer [data-act="tune-save"]').click();
+  await until(() => (fake.autos[uid].triggers[0].for === '00:10:00') || null, 8000);
+  const want = JSON.parse(stored0); want.triggers[0].for = '00:10:00'; want.conditions[0].enabled = false; want.actions[2].data.brightness_pct = 60;
+  check('0.24.0 Save writes what changed and everything else exactly as it was read (keys, their order, the mapping delay)', JSON.stringify(fake.autos[uid]) === JSON.stringify(want), fake.autos[uid]);
+  const after = await until(() => el(page, (bb) => (bb._undoStack.length && !bb._tune.drafts.size && { top: bb._undoStack[bb._undoStack.length - 1].text, n: bb._undoStack.length, save: bb._$.drawer.querySelector('[data-act="tune-save"]').disabled }) || null), 5000);
+  check('0.24.0 ... one undo step, named for it; the panel shows no changes now', !!after && after.n === 1 && /Tune Bed light: motion off/.test(after.top) && after.save, after);
+  await el(page, (bb) => bb._undo());
+  await until(() => (JSON.stringify(fake.autos[uid]) === stored0) || null, 8000);
+  check('0.24.0 Undo puts the saved config back exactly', JSON.stringify(fake.autos[uid]) === stored0, fake.autos[uid]);
+  await fake.emit('automation_reloaded', {});
+  const followed = await until(() => el(page, (bb) => (bb._tune.cur && bb._tune.cur.base.triggers[0].for === '00:05:00' && bb._$.drawer.querySelector('.tune .tdur [data-u="m"]').value === '5') || null), 6000).catch(() => null);
+  check('0.24.0 ... and the panel follows what\'s stored', !!followed, await el(page, (bb) => bb._tune.cur && bb._tune.cur.base.triggers[0]));
+
+  // a change made elsewhere while changes are pending: never saved over
+  await put(inp(['actions', 1, 'delay'], '[data-u="s"]'), '45');
+  await api(page, 'POST', 'config/automation/config/' + uid, Object.assign({}, JSON.parse(stored0), { alias: 'Bed light: changed elsewhere' }));
+  await fake.emit('automation_reloaded', {});
+  const stale = await until(() => el(page, (bb) => (bb._tune.cur && bb._tune.cur.stale && { note: (bb._$.drawer.querySelector('.tune .twarn') || {}).textContent, save: bb._$.drawer.querySelector('[data-act="tune-save"]').disabled }) || null), 6000).catch(() => null);
+  check('0.24.0 changed somewhere else since: said so, and Save is off', !!stale && /changed somewhere else/i.test(stale.note) && stale.save, stale);
+  await fbq(page, '.drawer [data-act="tune-discard"]').click();
+  const fresh = await until(() => el(page, (bb) => (bb._tune.cur && !bb._tune.cur.stale && bb._tune.cur.base.alias === 'Bed light: changed elsewhere' && bb._tune.cur.base) || null), 6000).catch(() => null);
+  check('0.24.0 ... Discard shows what\'s stored now', !!fresh, fresh);
+  check('0.24.0 ... nothing was saved over it', fake.autos[uid].alias === 'Bed light: changed elsewhere' && fake.autos[uid].actions[1].delay.seconds === 30, fake.autos[uid]);
+  // and one changed elsewhere with nothing heard of it (no reload event): Save looks before it writes
+  await put(inp(['actions', 1, 'delay'], '[data-u="s"]'), '50');
+  fake.autos[uid] = Object.assign({}, JSON.parse(JSON.stringify(fake.autos[uid])), { alias: 'Bed light: changed unheard' });
+  await fbq(page, '.drawer [data-act="tune-save"]').click();
+  const unheard = await until(() => el(page, (bb) => (bb._tune.cur && bb._tune.cur.stale) || null), 6000).catch(() => null);
+  check('0.24.0 ... Save reads what\'s stored first: changed with nothing heard, it isn\'t saved over either', !!unheard && fake.autos[uid].alias === 'Bed light: changed unheard' && fake.autos[uid].actions[1].delay.seconds === 30, fake.autos[uid]);
+  await fbq(page, '.drawer [data-act="tune-discard"]').click();
+  await until(() => el(page, (bb) => (bb._tune.cur && !bb._tune.cur.stale && bb._tune.cur.base.alias === 'Bed light: changed unheard') || null), 6000).catch(() => null);
+
+  // Organize only: tune and try, not save
+  await el(page, (bb) => { bb._fbMode = 'organise'; });
+  await put(inp(['triggers', 0, 'for'], '[data-u="m"]'), '7');
+  const org = await el(page, (bb) => ({ save: bb._$.drawer.querySelector('[data-act="tune-save"]').disabled, why: (bb._$.drawer.querySelector('.tfoot .dreason') || {}).textContent, tryOn: !!bb._$.drawer.querySelector('[data-act="tune-try"]') }));
+  check('0.24.0 Organize only: Try in sandbox still there, Save off with the reason', org.save && /Full manager/.test(org.why) && org.tryOn, org);
+  await el(page, (bb) => { bb._fbMode = 'full'; bb._tuneDiscard(); });
+
+  // Open in Home Assistant: the editor in the drawer; nothing pending, no toast
+  await fbq(page, '.drawer .dhead [data-act="tune-ha"]').click();
+  const ha = await until(() => el(page, (bb) => (bb._dw.is('frame') && { url: bb._dw.state.url, toast: bb._$.toast.hidden ? '' : bb._$.toast.textContent }) || null), 5000);
+  check('0.24.0 Open in Home Assistant opens its editor in the drawer, watched for Undo', /\/config\/automation\/edit\/fbfb_tune/.test(ha.url) && !/aren't saved/.test(ha.toast) && !!(await el(page, (bb) => !!bb._ew.get('automation:fbfb_tune'))), ha);
+  // 0.24.0's drawer service: Problems opened over the editor ends its watch (it stayed on before)
+  await el(page, (bb) => bb._openProblems());
+  await until(() => el(page, (bb) => !bb._ew.get('automation:fbfb_tune') || null), 4000).catch(() => null);
+  check('0.24.0 the drawer service: opening Problems over Home Assistant\'s editor ends the editor\'s watch', await el(page, (bb) => bb._dw.is('problems') && !bb._ew.get('automation:fbfb_tune')), null);
+  check('0.24.0 Tune panel: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+// 0.24.0 a blueprint automation is tuned by its inputs (the blueprint's own selectors), tried in the sandbox with Home
+// Assistant filling the blueprint in, saved as inputs; one set up in YAML is shown and can't be changed
+test('0.24.0 Tune panel: a blueprint\'s inputs, and one set up in YAML', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  const lid = await openFn(page, /garage/i);
+  const BP = 'automation.backyard_motion_light';
+  const e = fake.entities.get(BP); e.labels = (e.labels || []).concat(lid);
+  await el(page, (bb) => { bb._store.changed('reg'); bb._store.changed('cfg:'); return bb._reload(); });
+  await until(() => el(page, (bb, k) => (bb._model && bb._model.nodes.has(k)) || null, BP), 8000);
+  const asked = [];
+  fake.bpSubstitute = (m) => { asked.push(m); return { substituted_config: { triggers: [{ trigger: 'state', entity_id: m.input.motion_entity, from: 'off', to: 'on' }], actions: [{ action: 'light.turn_on', target: m.input.light_target }, { delay: m.input.no_motion_wait }], mode: 'restart' } }; };
+  await editBox(page, BP);
+  await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._$.drawer.querySelector('.tune .tbp')) || null), 8000);
+  const v = await el(page, (bb) => ({ secs: [...bb._$.drawer.querySelectorAll('.tune .fbsec h4')].map((h) => h.textContent), labels: [...bb._$.drawer.querySelectorAll('.tune .tbp .fbl')].map((x) => x.textContent), steps: bb._$.drawer.querySelectorAll('.tune .tstep').length }));
+  check('0.24.0 a blueprint automation shows its inputs (named by the blueprint) and its settings, no steps', /Inputs of Motion-activated Light/.test(v.secs[0]) && v.labels.includes('Wait time') && v.steps === 0, v);
+  await el(page, (bb) => { const i = bb._$.drawer.querySelector(`.tune [data-p='${JSON.stringify(['use_blueprint', 'input', 'no_motion_wait'])}']`); bb._tuneSet(bb._tuneFieldOf(i.dataset.p), 300); });
+  await fbq(page, '.drawer [data-act="tune-try"]').click();
+  await until(() => el(page, (bb) => (bb._dw.is('sandbox') && bb._sbx && bb._sbx.eng) || null), 10000);
+  const sb = await el(page, (bb, k) => { const it = bb._sbx.eng.items.get(k); return it && it.cfg; }, BP);
+  check('0.24.0 Try in sandbox: Home Assistant fills the blueprint in with the unsaved inputs, and that runs', asked.length && asked[asked.length - 1].input.no_motion_wait === 300 && sb && sb.actions[1].delay === 300 && sb.id === '4001', { asked, sb });
+  await fbq(page, '.drawer [data-act="tune-back"]').click();
+  await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._tune.cur && bb._tune.cur.bp) || null), 8000);
+  await fbq(page, '.drawer [data-act="tune-save"]').click();
+  await until(() => (fake.autos['4001'].use_blueprint.input.no_motion_wait === 300) || null, 8000);
+  check('0.24.0 ... Save writes the input, the blueprint and its other inputs untouched', fake.autos['4001'].use_blueprint.path === 'homeassistant/motion_light.yaml' && fake.autos['4001'].use_blueprint.input.motion_entity === 'binary_sensor.movement_backyard', fake.autos['4001']);
+
+  // one set up in YAML: shown, not changeable, nothing to try
+  const Y = 'automation.fb_tune_yaml';
+  fake.entities.set(Y, { entity_id: Y, id: 'fbidtuneyaml', platform: 'automation', unique_id: 'tune_yaml_uid', labels: [lid], area_id: null, device_id: null, disabled_by: null, hidden_by: null, name: null, original_name: 'YAML light', icon: null, categories: {}, config_entry_id: null, has_entity_name: false, entity_category: null, options: {} });
+  fake.autoByEntity[Y] = { id: 'tune_yaml_uid', alias: 'YAML light', triggers: [{ trigger: 'time', at: '07:00:00' }], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.bed_light' } }] };
+  await fake.setState(Y, 'on', { friendly_name: 'YAML light', id: 'tune_yaml_uid', last_triggered: null, mode: 'single', current: 0 });
+  await el(page, (bb) => { bb._store.changed('reg'); bb._store.changed('cfg:'); return bb._reload(); });
+  await until(() => el(page, (bb, k) => (bb._model && bb._model.nodes.has(k)) || null, Y), 8000);
+  await editBox(page, Y);
+  await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._tune.cur && bb._tune.cur.ro && bb._$.drawer.querySelector('.tune .tstep')) || null), 8000);
+  const y = await el(page, (bb) => ({ note: (bb._$.drawer.querySelector('.tune .tnote') || {}).textContent, save: bb._$.drawer.querySelector('[data-act="tune-save"]').disabled, why: (bb._$.drawer.querySelector('.tfoot .dreason') || {}).textContent, tryOn: !!bb._$.drawer.querySelector('[data-act="tune-try"]'), off: [...bb._$.drawer.querySelectorAll('.tune input, .tune .fbsw')].every((x) => x.disabled) }));
+  check('0.24.0 one set up in YAML is shown, said so, every field and switch off, no Try, Save off with the reason', /Set up in YAML/.test(y.note) && y.save && /YAML/.test(y.why) && !y.tryOn && y.off, y);
+  check('0.24.0 blueprint and YAML: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });

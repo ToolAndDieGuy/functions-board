@@ -1,4 +1,4 @@
-style {102329 chars, #eceeb43a}
+style {106621 chars, #b2d6049f}
 div.board.m-panel.pc.sbx
   aside.list
     div.lhead
@@ -171,18 +171,6 @@ div.board.m-panel.pc.sbx
               title | Garage open timer is checked by Garage: restart timer when reopened
             path.hit d="M1248,216 L1257,216 Q1266,216 1266,225 L1266,286 Q1266,300 1252,300 L616,300 Q602,300 602,286 L602,243 Q602,229 616,229 L642,229" data-act="edge" data-e="automation.garage_restart_timer_when_reopened>timer.garage_open"
               title | Garage: restart timer when reopened changes Garage open timer (start)
-            g.cres.ok data-edge="cover.garage_door>automation.garage_left_open" transform="translate(595.5,108)"
-              circle r="8"
-              path d="M-3.6,0.2 L-1.1,2.8 L3.8,-2.6"
-              title | Garage: left open checks Garage Door Condition 1: passes right now
-            g.cres.ok data-edge="input_boolean.garage_auto_close>automation.garage_left_open" transform="translate(954,51.5)"
-              circle r="8"
-              path d="M-3.6,0.2 L-1.1,2.8 L3.8,-2.6"
-              title | Garage: left open checks Garage auto-close A check among its actions: passes right now
-            g.cres.ok data-edge="timer.garage_open>automation.garage_restart_timer_when_reopened" transform="translate(954,240.5)"
-              circle r="8"
-              path d="M-3.6,0.2 L-1.1,2.8 L3.8,-2.6"
-              title | Garage: restart timer when reopened checks Garage open timer Condition 1: passes right now
           svg.flowx aria-hidden="true"
           div.nodes aria-label="Boxes: arrow keys follow the arrows, Enter opens, Space shows the actions" role="group"
             div.d-script.member.node aria-label="Script Close garage not run in the sandbox yet. Run by Garage: left open. Changes Garage Door, persistent_notification.create" aria-pressed="false" data-key="script.close_garage" role="button" style="left:1348px;top:32px;width:240px;height:62px" tabindex="0" title="Close garage — not run in the sandbox yet"

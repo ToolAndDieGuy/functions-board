@@ -129,7 +129,7 @@ async function garage(browser, opts = {}) {
   await el(page, (b) => { b._$.toast.hidden = true; });
   return { page, ctx };
 }
-const closeAll = (page) => el(page, (b) => { if (b._drawer) b._closeDrawer(); if (!b._$.modal.hidden) { const c = b._$.modal.querySelector('[data-act="modal-cancel"]'); if (c) c.click(); } });
+const closeAll = (page) => el(page, (b) => { if (b._dw.state) b._closeDrawer(); if (!b._$.modal.hidden) { const c = b._$.modal.querySelector('[data-act="modal-cancel"]'); if (c) c.click(); } });
 
 test('first run and the import manager', async ({ browser }) => {
   const { page, ctx } = await freshBoard(browser, STILL);
@@ -172,6 +172,11 @@ test('the drawers', async ({ browser }) => {
     await snap(page, act + ' drawer');
     await closeAll(page); await page.waitForTimeout(200);
   }
+  // 0.24.0 the Tune panel (Edit on an automation)
+  await el(page, (b) => b._openItem(b._model.nodes.get('automation.garage_left_open')));
+  await fbq(page, '.drawer .tune .tstep').first().waitFor({ timeout: 8000 }); await page.waitForTimeout(400);
+  await snap(page, 'tune drawer');
+  await closeAll(page); await page.waitForTimeout(200);
   await fbq(page, '.tools [data-act="sandbox"]').click();
   await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
   await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });

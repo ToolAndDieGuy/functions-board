@@ -368,8 +368,8 @@
  {
   "name": "rules: a quick node suite left out of CI",
   "file": ".github/workflows/validate.yml",
-  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames'",
-  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames'",
+  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames|drawer|tune$'",
+  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames|drawer|tune$'",
   "suite": "static",
   "expect": "every quick node suite runs in CI"
  },
@@ -2123,7 +2123,7 @@
  {
   "name": "versions: the open drawer doesn't follow a change",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
-  "find": "    _verRefresh() { if (this._drawer && this._drawer.mode === 'versions') this._renderVersions(); }",
+  "find": "    _verRefresh() { if (this._dw.state && this._dw.state.mode === 'versions') this._renderVersions(); }",
   "replace": "    _verRefresh() { }",
   "suite": "board-regress",
   "only": "0.11.3 versions",
@@ -2461,8 +2461,8 @@
  {
   "name": "sandbox: _sbxOn ignores whether eng is initialized",
   "file": "custom_components/functions_board/frontend/ui/sandbox.js",
-  "find": "_sbxOn() { return !!(this._sbx && this._sbx.eng && this._drawer && this._drawer.mode === 'sandbox'); }",
-  "replace": "_sbxOn() { return !!(this._sbx && this._drawer && this._drawer.mode === 'sandbox'); }",
+  "find": "_sbxOn() { return !!(this._sbx && this._sbx.eng && this._dw.state && this._dw.state.mode === 'sandbox'); }",
+  "replace": "_sbxOn() { return !!(this._sbx && this._dw.state && this._dw.state.mode === 'sandbox'); }",
   "suite": "board-regress",
   "only": "0.13.2",
   "expect": "_sbxOn is false until sandbox engine is initialized"
@@ -2769,8 +2769,8 @@
  {
   "name": "sandbox: a load for a drawer since closed makes its engine the sandbox",
   "file": "custom_components/functions_board/frontend/ui/sandbox.js",
-  "find": "      if (!dw || this._drawer !== dw || dw.mode !== 'sandbox') return;",
-  "replace": "      if (!this._drawer || this._drawer.mode !== 'sandbox') return;",
+  "find": "      if (!dw || this._dw.state !== dw || dw.mode !== 'sandbox') return;",
+  "replace": "      if (!this._dw.state || this._dw.state.mode !== 'sandbox') return;",
   "suite": "board-regress",
   "only": "0.16.2 the sandbox closed while it still reads",
   "expect": "the second is the sandbox that opens"
@@ -4486,43 +4486,41 @@
  {
   "name": "editor undo: background snapshot not started on open (0.23.0)",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "        if (this._snapOK) this._ha.soft(this._snaps.beforeWrite({ kind: dom + '.edit' }), 'a snapshot before editing in Home Assistant', null);",
-  "replace": "",
+  "find": "        snapshot: (dom) => { if (this._snapOK) this._ha.soft(this._snaps.beforeWrite({ kind: dom + '.edit' }), 'a snapshot before editing in Home Assistant', null); },",
+  "replace": "        snapshot: () => {},",
   "suite": "board-regress",
   "only": "0.23.0 Editor undo",
   "expect": "0.23.0 Editor opens immediately while background snapshot starts"
  },
  {
   "name": "editor undo: several saves in one editor session not coalesced (0.23.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "      if (w.step && this._undoStack.includes(w.step)) {",
-  "replace": "      if (false && w.step && this._undoStack.includes(w.step)) {",
-  "suite": "board-regress",
-  "only": "0.23.0 Editor undo",
-  "expect": "0.23.0 Two saves in one editor session coalesce into one Undo step"
+  "file": "custom_components/functions_board/frontend/lib/drawer.js",
+  "find": "    if (w.step && w.step.live()) {",
+  "replace": "    if (false && w.step && w.step.live()) {",
+  "suite": "drawer",
+  "expect": "a second save in the same editor session grows that step"
  },
  {
   "name": "editor undo: board's own saveConfig recorded as editor edit (0.23.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "      if (what.kind !== what.dom + '.save') return;\n      const bs = this._boardSaves.get(key)",
-  "replace": "      if (what.kind !== what.dom + '.save') return;\n      return;\n      const bs = this._boardSaves.get(key)",
+  "file": "custom_components/functions_board/frontend/lib/drawer.js",
+  "find": "      list.push({ c, ci, live: true });",
+  "replace": "",
   "suite": "board-regress",
   "only": "0.23.0 Editor undo",
   "expect": "0.23.0 Board's own Writer\\.saveConfig while watching records no extra Undo step"
  },
  {
-  "name": "editor undo: Undo while drawer open re-records itself as editor edit (0.23.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "      const hit = this._matchBoardSave(w.key, got);\n      if (hit) {",
-  "replace": "      const hit = null;\n      if (hit) {",
-  "suite": "board-regress",
-  "only": "0.23.0 Editor undo",
-  "expect": "0.23.0 Undo restores config from before opening and does not re-record itself"
+  "name": "editor undo: a board save read back isn't known as the board's (0.24.0)",
+  "file": "custom_components/functions_board/frontend/lib/drawer.js",
+  "find": "    const mine = this._boardWrote(w.key, got);",
+  "replace": "    const mine = null;",
+  "suite": "drawer",
+  "expect": "read back with its id added, it's still the board's"
  },
  {
   "name": "editor undo: scene_reloaded does not check scene edits (0.23.0)",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "        c.subscribeEvents(() => { this._configChanged(); this._editorReloaded('scene'); }, 'scene_reloaded'),",
+  "find": "        c.subscribeEvents(() => { this._configChanged(); this._ew.heard('scene'); }, 'scene_reloaded'),",
   "replace": "        c.subscribeEvents(() => { this._configChanged(); }, 'scene_reloaded'),",
   "suite": "board-regress",
   "only": "0.23.0 Editor undo",
@@ -4531,7 +4529,7 @@
  {
   "name": "editor undo: script.reload does not check script edits (0.23.0)",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "        c.subscribeMessage(() => { this._configChanged(); this._editorReloaded('script'); },",
+  "find": "        c.subscribeMessage(() => { this._configChanged(); this._ew.heard('script'); },",
   "replace": "        c.subscribeMessage(() => { this._configChanged(); },",
   "suite": "board-regress",
   "only": "0.23.0 Editor undo",
@@ -4540,8 +4538,8 @@
  {
   "name": "editor undo: closing drawer leaves non-tab editor watched (0.23.0)",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "      if (was && was.mode === 'frame') {\n        if (was.edKey) this._finishEditorWatch(was.edKey);",
-  "replace": "      if (was && was.mode === 'frame') {",
+  "find": "            if (st.edKey && !(next && next.mode === 'frame' && next.edKey === st.edKey)) this._ew.finish(st.edKey);",
+  "replace": "",
   "suite": "board-regress",
   "only": "0.23.0 Editor undo",
   "expect": "0.23.0 Edit made elsewhere after closing drawer is not recorded and Undo warns"
@@ -4662,5 +4660,157 @@
   "suite": "board-regress",
   "only": "0.23.0 Frames",
   "expect": "0.23.0 Normal drag moves the frame and boxes inside together"
+ },
+ {
+  "name": "drawer: the mode open doesn't give way before another opens (0.24.0)",
+  "file": "custom_components/functions_board/frontend/lib/drawer.js",
+  "find": "    if (was) this._leave(was, next);",
+  "replace": "",
+  "suite": "drawer",
+  "expect": "the one open gives way first"
+ },
+ {
+  "name": "drawer: only closing ends the editor watch, not Problems over it (0.24.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "            if (st.edKey && !(next && next.mode === 'frame' && next.edKey === st.edKey)) this._ew.finish(st.edKey);",
+  "replace": "            if (st.edKey && !next) this._ew.finish(st.edKey);",
+  "suite": "board-regress",
+  "only": "0.24.0 Tune panel: edit in place",
+  "expect": "opening Problems over Home Assistant's editor ends the editor's watch"
+ },
+ {
+  "name": "drawer: a board save is remembered forever, swallowing later edits (0.24.0)",
+  "file": "custom_components/functions_board/frontend/lib/drawer.js",
+  "find": "      this._board.set(key, list.filter((x) => x.live));",
+  "replace": "",
+  "suite": "drawer",
+  "expect": "let go once something else is stored"
+ },
+ {
+  "name": "tune: a value set back isn't base's own again (0.24.0)",
+  "file": "custom_components/functions_board/frontend/lib/tune.js",
+  "find": "  if (was !== undefined && canon(was) === canon(v)) return tuneSet(draft, path, was);",
+  "replace": "",
+  "suite": "tune",
+  "expect": "a mapping set back"
+ },
+ {
+  "name": "tune: an edit copies the whole config (0.24.0)",
+  "file": "custom_components/functions_board/frontend/lib/tune.js",
+  "find": "  const copy = Array.isArray(here) ? here.slice() : Object.assign({}, here);",
+  "replace": "  const copy = JSON.parse(JSON.stringify(here));",
+  "suite": "tune",
+  "expect": "only the path is copied"
+ },
+ {
+  "name": "tune: a duration string is written as seconds (0.24.0)",
+  "file": "custom_components/functions_board/frontend/lib/tune.js",
+  "find": "  if (typeof like === 'string' && /^\\s*\\d+(\\.\\d+)?\\s*$/.test(like)) return String(ms / 1000);",
+  "replace": "  if (typeof like === 'string') return ms / 1000;",
+  "suite": "tune",
+  "expect": "stays that form"
+ },
+ {
+  "name": "tune: a mapping duration gets every key (0.24.0)",
+  "file": "custom_components/functions_board/frontend/lib/tune.js",
+  "find": "  const on = new Set(isObj(like) ? Object.keys(like).filter((k) => UNIT[k]) : []);",
+  "replace": "  const on = new Set();",
+  "suite": "tune",
+  "expect": "a mapping keeps its keys"
+ },
+ {
+  "name": "tune: switched back on leaves enabled: true (0.24.0)",
+  "file": "custom_components/functions_board/frontend/lib/tune.js",
+  "find": "  const next = on ? tuneSet(draft, p, was === undefined || was === false ? undefined : was) : tuneSet(draft, p, false);",
+  "replace": "  const next = on ? tuneSet(draft, p, true) : tuneSet(draft, p, false);\n  return next;",
+  "suite": "tune",
+  "expect": "every config in the corpus"
+ },
+ {
+  "name": "tune: choose isn't walked (0.24.0)",
+  "file": "custom_components/functions_board/frontend/lib/tune.js",
+  "find": "    if ('choose' in a) {",
+  "replace": "    if (false) {",
+  "suite": "tune",
+  "expect": "are walked"
+ },
+ {
+  "name": "tune: a template delay is offered as a duration (0.24.0)",
+  "file": "custom_components/functions_board/frontend/lib/tune.js",
+  "find": "  if (isTpl(v)) { r.tpls.push({ path: p, key, template: v }); return; }",
+  "replace": "",
+  "suite": "tune",
+  "expect": "a delay that's a template is shown, not tuned"
+ },
+ {
+  "name": "kit: a switch is always off (0.24.0)",
+  "file": "custom_components/functions_board/frontend/lib/kit.js",
+  "find": "aria-checked=\"${!!on}\"",
+  "replace": "aria-checked=\"false\"",
+  "suite": "kit",
+  "expect": "on, and off when it can't be changed"
+ },
+ {
+  "name": "tune panel: Edit opens Home Assistant's editor, not the panel (0.24.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "        if (!ha) { this._openTune(n); return; }",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.24.0 Tune panel: edit in place",
+  "expect": "opens the Tune panel, not Home Assistant's editor"
+ },
+ {
+  "name": "tune panel: Try in sandbox runs what's saved (0.24.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "      let cfg = t.draft;",
+  "replace": "      let cfg = t.base;",
+  "suite": "board-regress",
+  "only": "0.24.0 Tune panel: edit in place",
+  "expect": "Try in sandbox runs the unsaved values"
+ },
+ {
+  "name": "tune panel: closing drops unsaved changes (0.24.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "      S.drafts.set(t.key, { base: t.base, draft: t.draft });",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.24.0 Tune panel: edit in place",
+  "expect": "closing with unsaved changes keeps them"
+ },
+ {
+  "name": "tune panel: Save writes over a change made elsewhere (0.24.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "        if (!now || canon(now) !== canon(t.base)) { t.stale = true; if (S.cur === t) this._tuneDraw(); return; }",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.24.0 Tune panel: edit in place",
+  "expect": "Save reads what's stored first"
+ },
+ {
+  "name": "tune panel: Save makes no undo step (0.24.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "      this._history(rec.step({ label: t.label, text: T('tune_step', { name: t.name }) }));",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.24.0 Tune panel: edit in place",
+  "expect": "one undo step, named for it"
+ },
+ {
+  "name": "tune panel: a blueprint's inputs tried without being filled in (0.24.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "      if (t.bp) {\n        const bp = t.draft.use_blueprint || {};",
+  "replace": "      if (false) {\n        const bp = t.draft.use_blueprint || {};",
+  "suite": "board-regress",
+  "only": "0.24.0 Tune panel: a blueprint",
+  "expect": "Home Assistant fills the blueprint in"
+ },
+ {
+  "name": "tune panel: one set up in YAML can be saved (0.24.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "      if (!base && !ro) { base = await this._fetchConfig(n.key); ro = 'yaml'; }",
+  "replace": "      if (!base && !ro) { base = await this._fetchConfig(n.key); }",
+  "suite": "board-regress",
+  "only": "0.24.0 Tune panel: a blueprint",
+  "expect": "one set up in YAML is shown"
  }
 ]
