@@ -7,9 +7,8 @@ export const debugPart = {
        methods.
        ====================================================================================================== */
     async _openRuns() {
-      this._leaveDrawerMode();
       this._capture = null;
-      this._drawer = { mode: 'runs' };
+      this._dw.open('runs');
       const d = this._$.drawer;
       d.hidden = false;
       this._put(d, `<div class="dhead"><span class="dtitle">${T('runs_3', { fnName: esc(this._fnName(this._data.ui.current)) })}</span>${btn({ kind: 'icon', act: 'refresh', icon: 'mdi:refresh', label: T('refresh') })}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div><div class="runs"><div class="muted pad">${T('loading')}</div></div>`);
@@ -69,9 +68,8 @@ export const debugPart = {
     async _openDebug() {
       const label = this._data.ui.current;
       if (!label || !this._model) return;
-      this._leaveDrawerMode();
       this._capture = null;
-      this._drawer = { mode: 'debug' };
+      this._dw.open('debug');
       const d = this._$.drawer;
       d.hidden = false;
       this._put(d, `<div class="dhead"><span class="dtitle">${T('debug', { fnName: esc(this._fnName(label)) })}</span><span class="rec" title="${T('the_debugger_records_while_this')}"><i></i>${T('recording')}</span>${btn({ kind: 'icon', act: 'dbg-mon', icon: 'mdi:monitor-eye', label: T('add_a_monitor_box_the') })}${btn({ kind: 'icon', act: 'dbg-clear', icon: 'mdi:broom', label: T('clear_the_timeline') })}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div><div class="dbg"><div class="dflt"></div><div class="dwhy" hidden></div><div class="dtl"><div class="muted pad">${T('reading_the_last_15_minutes')}</div></div></div>`);
@@ -124,7 +122,7 @@ export const debugPart = {
     },
     // the open debugger follows the open function (another function: start again; new members: listen for them too)
     _dbgFollow(label) {
-      if (!this._drawer || this._drawer.mode !== 'debug') return;
+      if (!this._dw.state || this._dw.state.mode !== 'debug') return;
       const g = this._dbg;
       if (!g || g.label !== label) { this._dbgStop(true); this._dbg = null; this._openDebug(); }
       else if (g.rec) {
@@ -134,7 +132,7 @@ export const debugPart = {
       }
     },
     // back on the page: an open debugger records again
-    _dbgResume() { if (this._drawer && this._drawer.mode === 'debug' && this._dbg && !this._dbg.rec) this._dbgStart(); },
+    _dbgResume() { if (this._dw.state && this._dw.state.mode === 'debug' && this._dbg && !this._dbg.rec) this._dbgStart(); },
     // a note from elsewhere (a test step, a trigger that would fire) while the debugger records this function
     _dbgNote(entry, anyFn) { const g = this._dbg; if (g && g.rec && (anyFn || g.label === (this._model && this._model.label))) this._dbgAdd(entry); },
     _dbgStop(quiet) {
@@ -302,7 +300,7 @@ export const debugPart = {
     _renderDbgSoon() { this._clock.once('dbg', 200, () => this._renderDbg()); },
     _renderDbg() {
       const g = this._dbg, d = this._$.drawer;
-      if (!g || !this._drawer || this._drawer.mode !== 'debug') return;
+      if (!g || !this._dw.state || this._dw.state.mode !== 'debug') return;
       const box = d.querySelector('.dtl'), fl = d.querySelector('.dflt'), rec = d.querySelector('.rec');
       if (!box) return;
       if (rec) rec.classList.toggle('on', !!g.rec);

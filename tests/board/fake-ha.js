@@ -26,6 +26,18 @@ const trigKey = (t) => JSON.stringify(t, (k, v) => (v && typeof v === 'object' &
 let SNAPSHOT = null;
 const snapshot = () => (SNAPSHOT || (SNAPSHOT = JSON.parse(fs.readFileSync(SNAP, 'utf8'))));
 
+const BLUEPRINTS = {
+  'homeassistant/motion_light.yaml': { metadata: {
+    name: 'Motion-activated Light', description: 'Turn on a light when motion is detected.', domain: 'automation',
+    source_url: 'https://github.com/home-assistant/core/blob/dev/homeassistant/components/automation/blueprints/motion_light.yaml', author: 'Home Assistant',
+    input: {
+      motion_entity: { name: 'Motion Sensor', selector: { entity: { filter: [{ device_class: 'occupancy', domain: 'binary_sensor' }, { device_class: 'motion', domain: 'binary_sensor' }] } } },
+      light_target: { name: 'Light', selector: { target: { entity: [{ domain: 'light' }] } } },
+      no_motion_wait: { name: 'Wait time', description: 'Time to leave the light on after last motion is detected.', default: 120, selector: { number: { min: 0, max: 3600, unit_of_measurement: 'seconds' } } },
+    },
+  } },
+};
+
 class FakeHA {
   // opts: { mode: 'full'|'organise', admin: true, store: {data, revs} }
   constructor(opts = {}) {
@@ -354,7 +366,10 @@ class FakeHA {
       case 'call_service': return this.service(m.domain, m.service, m.service_data, m.target);
       case 'mobile_app_notification_action': return null;
       case 'supervisor/api': throw new HAError('unknown_command', 'Unknown command.');
-      case 'blueprint/substitute': throw new HAError('not_found', 'Blueprint not found');
+      // Home Assistant's own motion light blueprint, as blueprint/list gives it (the contract test holds its shape); a test
+      // that tries a blueprint's inputs in the sandbox teaches the fake to fill it in (bpSubstitute)
+      case 'blueprint/list': return m.domain === 'automation' ? clone(BLUEPRINTS) : {};
+      case 'blueprint/substitute': if (this.bpSubstitute) return this.bpSubstitute(m); throw new HAError('not_found', 'Blueprint not found');
       // the integration's own commands (websocket.py)
       case 'functions_board/get': this._admin(); return { data: clone(this.store.data), revs: clone(this.store.revs), mode: this.store.mode };
       case 'functions_board/set': {

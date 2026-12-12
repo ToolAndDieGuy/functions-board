@@ -392,12 +392,12 @@ test('4.5 a run from the Runs list lights its path, with its trace a click away'
   const lit = await el(page, (b) => ({ keys: [...b._lit.keys], edges: [...b._lit.edges] }));
   check('4.5 the trigger arrow it fired on lights', lit.edges.includes('event:timer.finished>' + LEFT) || lit.edges.includes(TIMER + '>' + LEFT), lit);
   check('4.5 and the arrows to what it called', lit.edges.includes(LEFT + '>svc:persistent_notification.create'), lit);
-  check('4.5 the Runs list stays open', await el(page, (b) => b._drawer && b._drawer.mode === 'runs'));
+  check('4.5 the Runs list stays open', await el(page, (b) => b._dw.state && b._dw.state.mode === 'runs'));
   check('4.5 the bar shows when and how it ended', /Finished/.test(await fbq(page, '.litbar').textContent()));
   await fbq(page, '.litbar [data-act="lit-trace"]').click();
-  check('4.5 Open trace opens Home Assistant\'s trace in the drawer', await until(() => el(page, (b) => b._drawer && b._drawer.mode === 'frame' && /\/trace\/2002\?run_id=/.test(b._drawer.url)), 3000));
+  check('4.5 Open trace opens Home Assistant\'s trace in the drawer', await until(() => el(page, (b) => b._dw.state && b._dw.state.mode === 'frame' && /\/trace\/2002\?run_id=/.test(b._dw.state.url)), 3000));
   await fbq(page, '.drawer [data-act="back"]').click();
-  check('4.5 Back returns to the Runs list', await until(() => el(page, (b) => b._drawer && b._drawer.mode === 'runs'), 3000));
+  check('4.5 Back returns to the Runs list', await until(() => el(page, (b) => b._dw.state && b._dw.state.mode === 'runs'), 3000));
   await rest(page);
   await svc(page, 'persistent_notification', 'dismiss_all');
   check('4.5 no errors', page.logs.length === 0, page.logs);
@@ -554,7 +554,7 @@ test('2.7 Node-RED flows: off means no request; on, its groups are wired to the 
   check('2.7 wired only to the function\'s own pieces: triggers, reads, changes, runs', m && m.edges.includes('input_boolean.garage_auto_close>nr:t1:a1:trigger') && m.edges.includes('timer.garage_open>nr:t1:a1:condition')
     && m.edges.includes('nr:t1:a1>input_boolean.garage_auto_close:action') && m.edges.includes('nr:t1:a1>script.close_garage:call') && !m.edges.some((x) => x.startsWith('cover.garage_door')), m && m.edges);
   await el(page, (b) => b._openItem(b._model.nodes.get('nr:t1:a1')));
-  check('2.7 opening it opens Node-RED at its flow tab in the drawer', await el(page, (b) => b._drawer && b._drawer.url === '/api/hassio_ingress/abc/#flow/t1'));
+  check('2.7 opening it opens Node-RED at its flow tab in the drawer', await el(page, (b) => b._dw.state && b._dw.state.url === '/api/hassio_ingress/abc/#flow/t1'));
   await el(page, (b) => b._closeDrawer());
   await fbq(page, '.legend input[data-nr]').uncheck();
   await page.waitForTimeout(1200);
@@ -594,7 +594,7 @@ test('2.7 Node-RED flows: not let in yet, the board asks to open Node-RED and ne
   check('2.7n no ingress session is made', !(await el(page, () => window.__nr.calls)).some((c) => /ingress/.test(c)), await el(page, () => window.__nr.calls));
   check('2.7n no ingress cookie is written', !(await page.evaluate(() => document.cookie)).includes('ingress_session'));
   await btn.click();
-  check('2.7n Open Node-RED opens Home Assistant\'s own Node-RED page in the drawer', await el(page, (b, slug) => b._drawer && b._drawer.url === '/hassio/ingress/' + slug, SLUG));
+  check('2.7n Open Node-RED opens Home Assistant\'s own Node-RED page in the drawer', await el(page, (b, slug) => b._dw.state && b._dw.state.url === '/hassio/ingress/' + slug, SLUG));
   // the Node-RED page lets the browser in; on coming back the flows are read again and kept here
   await el(page, (b) => { window.__nr.open = true; b._closeDrawer(); });
   const kept = await until(async () => { const k = (await ws(page, { type: 'functions_board/nodered' })).kept; return k && k.slug === SLUG ? k : null; }, 8000);
@@ -608,7 +608,7 @@ test('2.7 Node-RED flows: not let in yet, the board asks to open Node-RED and ne
   const t2 = await fbq(page, '.legend .lgerr').textContent();
   check('2.7n not let in, flows kept: they show, marked "as of"', /Node-RED flows as of .+Open Node-RED to read them again/.test(t2) && await el(page, (b) => b._model.nodes.has('nr:t1:a1')), t2);
   await el(page, (b) => b._openItem(b._model.nodes.get('nr:t1:a1')));
-  check('2.7n a kept flow box opens Home Assistant\'s Node-RED page (its own link would not load yet)', await el(page, (b, slug) => b._drawer && b._drawer.url === '/hassio/ingress/' + slug, SLUG));
+  check('2.7n a kept flow box opens Home Assistant\'s Node-RED page (its own link would not load yet)', await el(page, (b, slug) => b._dw.state && b._dw.state.url === '/hassio/ingress/' + slug, SLUG));
   await el(page, (b) => { b._nrWait = false; b._closeDrawer(); });
   await fbq(page, '.legend input[data-nr]').uncheck();
   await page.waitForTimeout(800);

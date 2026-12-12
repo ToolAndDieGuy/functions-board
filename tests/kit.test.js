@@ -1,7 +1,7 @@
 // The board's components (0.21.0, lib/kit.js; docs/design.md). Run: node --test tests/kit.test.js
 // What each makes, and the rules it refuses to break: kinds of button, a named icon button, two actions at most on
 // a footer's left or a row, one primary, a reason spoken with a primary that's off, attributes escaped.
-const { btn, dialog, dialogFoot, seg, tabs, field, row, tag, section } = require('./lib/board-lib');
+const { btn, dialog, dialogFoot, seg, tabs, field, row, tag, section, toggle } = require('./lib/board-lib');
 const { check } = require('./lib/check');
 const throws = (fn) => { try { fn(); return false; } catch (e) { return true; } };
 
@@ -44,4 +44,10 @@ const throws = (fn) => { try { fn(); return false; } catch (e) { return true; } 
   const r = row({ title: 't', actions: ['a', 'b'], more: 'm' });
   check('row: two actions in sight, then its ⋯ (the rest in a menu)', /<span class="fbra">abm<\/span>/.test(r), r);
   check('row: a row to pick has no ⋯ either', throws(() => row({ title: 't', act: 'x', more: 'm' })));
+}
+{
+  const s = toggle({ on: false, act: 'tune-on', label: 'Switch "x" on', data: { p: '["a",0]' } });
+  check('toggle: a switch with its state and its name, spoken and as its tooltip', /^<button type="button" role="switch" class="fbsw" aria-checked="false" aria-label="Switch &quot;x&quot; on" title="Switch &quot;x&quot; on" data-act="tune-on" data-p="\[&quot;a&quot;,0\]">/.test(s), s);
+  check('toggle: on, and off when it can\'t be changed', /aria-checked="true"/.test(toggle({ on: 1, label: 'x' })) && / disabled>/.test(toggle({ on: true, label: 'x', disabled: true })));
+  check('toggle: a switch needs a name', throws(() => toggle({ on: true })));
 }

@@ -31,7 +31,7 @@ hold, not style.
 ## Components
 
 One of each, used everywhere. They're made by `lib/kit.js` (`btn`, `dialog`, `dialogFoot`, `seg`, `tabs`, `field`,
-`row`, `tag`, `section`) and styled in the "components" block of `lib/styles.js`; a new view uses them rather than
+`row`, `tag`, `section`, `toggle`) and styled in the "components" block of `lib/styles.js`; a new view uses them rather than
 markup of its own.
 
 1. **Dialog.** Header: an optional icon, the title (`--fb-t-xl`, 500), one lead line (`--fb-t-sm`, secondary color)
@@ -66,6 +66,8 @@ markup of its own.
     everyone knows). On a phone the toolbar is a bar along the bottom with each word under its icon, as in a tab
     bar, and everything fits without scrolling; a button asking "are you sure?" covers the bar with its question.
 12. **Toast, menu.** As they are, on the scale.
+13. **Switch** (0.24.0), for something on or off at once (a step in the Tune panel): a button with `role="switch"` and
+    `aria-checked`, always named (spoken and as its tooltip), filled with the primary color when on.
 
 ## Words
 

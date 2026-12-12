@@ -119,7 +119,7 @@ const caption = (page, text) => page.evaluate((t) => {
   const c = document.getElementById('demo-cap');
   if (!t) { c.style.opacity = '0'; return; }
   const find = (root) => { for (const e of root.querySelectorAll('*')) { if (e.tagName === 'FUNCTIONS-BOARD') return e; if (e.shadowRoot) { const f = find(e.shadowRoot); if (f) return f; } } return null; };
-  const b = find(document), vp = b && b._$ && b._$.vp.getBoundingClientRect(), d = b && b._$ && b._drawer && !b._$.drawer.hidden ? b._$.drawer.getBoundingClientRect() : null;
+  const b = find(document), vp = b && b._$ && b._$.vp.getBoundingClientRect(), d = b && b._$ && b._dw.state && !b._$.drawer.hidden ? b._$.drawer.getBoundingClientRect() : null;
   const left = vp ? vp.left : 0, right = d ? d.left : (vp ? vp.right : window.innerWidth);
   c.style.left = (left + right) / 2 + 'px';
   c.style.maxWidth = Math.min(880, right - left - 40) + 'px';
