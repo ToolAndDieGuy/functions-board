@@ -179,6 +179,11 @@ taken first, so a restore can be put back too. A helper set up through a form th
 in Home Assistant (Settings → Helpers): it's listed under **Make again in Home Assistant**. A label made again gets a
 new ID, and everything that wore the old one, functions included, wears the new one.
 
+While a function is open, switch from **Whole home** to its name to review only its changes. Each view remembers
+its own ticks. Shared resources and removing the open function start unticked in the function view. Selecting a
+shared item can change its settings for everyone. Other labels, functions’ layouts and their checks stay in place.
+Labels and linked entries can reveal shared use, but dashboards and indirect references may go undetected.
+
 Automations, scripts and helpers set up in YAML files aren't in snapshots: they live in their files (and Home
 Assistant's backups). Devices, dashboards and Node-RED flows aren't either.
 

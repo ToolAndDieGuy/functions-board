@@ -89,6 +89,98 @@ export function restorePlan(target, now) {
   return steps.sort((a, b) => rank(a) - rank(b) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
 }
 
+// Index both ends of each relationship. An item can move to another function, change
+// entity ID or share a config entry with a sibling that has no label at all.
+export function restoreScope(steps, target, now, label, opt = {}) {
+  if (!label) return steps;
+  const cur = renamedSince(target, now);
+  const mine = new Set(['label:' + label]), shared = new Map();
+  function link(key, labels, sibling = false) {
+    if (labels.includes(label)) mine.add(key);
+    const others = labels.filter((id) => id !== label);
+    if (others.length || (sibling && !labels.length)) {
+      if (!shared.has(key)) shared.set(key, new Set());
+      for (const id of others) shared.get(key).add(id);
+    }
+  }
+  function categories(item, labels) {
+    for (const [scope, id] of Object.entries(item.categories || {})) {
+      if (id) link('category:' + scope + ':' + id, labels, true);
+    }
+  }
+  function index(key, item) {
+    const labels = item.labels || [];
+    link(key, labels);
+    if (kindOf(key) !== 'entity') return;
+    for (const eid of new Set([key.slice(7), item.entity_id].filter(Boolean))) {
+      const domain = eid.split('.')[0];
+      if (CONFIGS.has(domain)) link(domain + ':' + eid, labels);
+    }
+    if (item.platform && item.unique_id != null) link('helper:' + item.platform + ':' + item.unique_id, labels);
+    if (item.config_entry_id) link('entry:' + item.config_entry_id, labels, true);
+    categories(item, labels);
+  }
+  for (const items of [target, cur]) {
+    for (const [key, item] of Object.entries(items)) {
+      if (REG[kindOf(key)]) index(key, item);
+    }
+    for (const [id, layout] of Object.entries(items['board:data']?.layouts || {})) {
+      if (layout) categories(layout, [id]);
+    }
+  }
+  const live = new Map();
+  for (const e of opt.ents || []) {
+    live.set(e.entity_id, e);
+    index('entity:' + e.entity_id, e);
+  }
+
+  // Project the board documents before the person can tick anything. The function
+  // plan never carries other functions' checks or layouts into the write path.
+  const result = [];
+  for (const step of steps) {
+    const { key, kind, target: t, now: n } = step;
+    if (kind === 'board') {
+      const project = (data) => {
+        if (key === 'board:checks') return { [label]: data?.[label] || [] };
+        const functions = data?.functions?.includes(label) ? [label] : [];
+        const layouts = data?.layouts?.[label] ? { [label]: data.layouts[label] } : {};
+        return { functions, layouts };
+      };
+      const old = project(t), current = project(n);
+      if (same(old, current)) continue;
+      const removes = key === 'board:data' && !old.functions.length && !!current.functions.length;
+      result.push({ ...step, target: old, now: current, removes, tick: step.tick && !removes });
+      continue;
+    }
+    if (!mine.has(key)) continue;
+    const s = { ...step };
+    if (REG[kind]) {
+      // A plain device entity disappears from snapshot_current when its last
+      // label is removed. Recover membership only if the live identity matches.
+      if (kind === 'entity' && !n) {
+        const e = live.get(key.slice(7));
+        if (e && e.platform === t.platform && e.unique_id != null && String(e.unique_id) === String(t.unique_id)) {
+          s.now = e;
+          s.target = { ...e, labels: t.labels };
+          s.change = 'changed';
+        }
+      }
+      // Never roll back another function's membership, even on explicit opt-in.
+      const labels = (s.now?.labels || []).filter((l) => l !== label);
+      if (t?.labels?.includes(label)) labels.push(label);
+      if (s.target) s.target = { ...s.target, labels };
+      else s.keepLabels = labels;
+      if (s.now && s.target && same(pick(s.now, REG[kind]), pick(s.target, REG[kind]))) continue;
+    }
+    if (shared.has(key)) {
+      s.shared = [...shared.get(key)];
+      s.tick = false;
+    }
+    result.push(s);
+  }
+  return result;
+}
+
 // ---- carrying it out. w: the write gateway; ctx: { setBoard(data), setChecks(byLabel) } for the board's own data.
 // Returns { done: [key], failed: [{ key, name, error }], skipped: [key] (an entity's settings with nothing to put
 // them on), made: { '<domain>:<old id>': new id } (helpers made again) }; one step failing doesn't stop the others.
@@ -143,7 +235,7 @@ export async function restoreApply(steps, w, ctx = {}) {
         // labelled or filed since (not in the snapshot): only its labels and categories go
         const fields = s.target ? REG.entity : ['labels', 'categories'];
         const want = pick(s.target ? t : null, fields), cur = pick(s.now, fields);
-        if (want.labels) want.labels = mapLabels(want.labels);
+        if (want.labels) want.labels = mapLabels(s.keepLabels || want.labels);
         if (want.categories) {
           // Home Assistant keeps the scopes an update doesn't name: one to take off is named with null
           const c = mapCats(want.categories);
@@ -163,12 +255,12 @@ export async function restoreApply(steps, w, ctx = {}) {
         }
       } else if (s.kind === 'device' || s.kind === 'area') {
         const want = s.target ? pick(t, REG[s.kind]) : { labels: [] };
-        want.labels = mapLabels(want.labels);
+        want.labels = mapLabels(s.keepLabels || want.labels);
         await w.registry(s.kind, 'update', Object.assign({ [s.kind + '_id']: id }, want));
       } else if (s.kind === 'board') {
         if (id === 'data') {
           const fns = (t.functions || []).map((l) => labels[l] || l);
-          const layouts = Object.fromEntries(Object.entries(t.layouts || {}).map(([l, v]) => [labels[l] || l, v]));
+          const layouts = Object.fromEntries(Object.entries(t.layouts || {}).map(([l, v]) => [labels[l] || l, v?.categories ? { ...v, categories: mapCats(v.categories) } : v]));
           if (ctx.setBoard) await ctx.setBoard({ functions: fns, layouts });
         } else if (ctx.setChecks) {
           await ctx.setChecks(Object.fromEntries(Object.entries(t || {}).map(([l, v]) => [labels[l] || l, v])));

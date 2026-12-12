@@ -3891,7 +3891,7 @@
  {
   "name": "restore: a label made again keeps its old id on the entities (0.22.0)",
   "file": "custom_components/functions_board/frontend/lib/restore.js",
-  "find": "        if (want.labels) want.labels = mapLabels(want.labels);\n",
+  "find": "        if (want.labels) want.labels = mapLabels(s.keepLabels || want.labels);\n",
   "replace": "",
   "suite": "restore",
   "expect": "a label made again; its new id"
@@ -4545,5 +4545,31 @@
   "suite": "board-regress",
   "only": "0.23.0 Editor undo",
   "expect": "0.23.0 Edit made elsewhere after closing drawer is not recorded and Undo warns"
+ },
+ {
+  "name": "restore: restoreScope returns every step unfiltered (0.24.0)",
+  "file": "custom_components/functions_board/frontend/lib/restore.js",
+  "find": "export function restoreScope(steps, target, now, label, opt = {}) {\n  if (!label) return steps;",
+  "replace": "export function restoreScope(steps, target, now, label, opt = {}) {\n  return steps;",
+  "suite": "restore",
+  "expect": "0.24.0 restoreScope"
+ },
+ {
+  "name": "snapshots dialog: Put back scope toggle does not filter steps when restoring (0.24.0)",
+  "file": "custom_components/functions_board/frontend/ui/snaps.js",
+  "find": "      const steps = this._snapVisibleSteps(r).filter((s) => s.tick && s.how !== 'manual');",
+  "replace": "      const steps = r.plan.filter((s) => s.tick && s.how !== 'manual');",
+  "suite": "board-regress",
+  "only": "0.24.0 Put back filter",
+  "expect": "0.24.0 Put back in This function scope restores only this function's automation and layout"
+ },
+ {
+  "name": "snapshots dialog: Put back in This function scope overwrites other functions' layouts (0.24.0)",
+  "file": "custom_components/functions_board/frontend/ui/snaps.js",
+  "find": "      const scopedFn = r.scope === 'fn' ? r.fnLabel : null;",
+  "replace": "      const scopedFn = null;",
+  "suite": "board-regress",
+  "only": "0.24.0 Put back filter",
+  "expect": "0.24.0 Put back in This function scope restores only this function's automation and layout"
  }
 ]

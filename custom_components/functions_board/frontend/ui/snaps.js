@@ -1,4 +1,4 @@
-import { P, T, btn, dialog, dialogFoot, errText, esc, field, homeYaml, restorePlan, restoreApply, row, section } from '../lib/index.js';
+import { P, T, btn, dialog, dialogFoot, errText, esc, field, homeYaml, restorePlan, restoreApply, restoreScope, row, section, seg } from '../lib/index.js';
 
 const SNAP_DEF_OPEN = 5;
 const SNAP_DEF_WRITE = 20;
@@ -289,40 +289,83 @@ export const snapsPart = {
       const r = this._snr;
       if (!r) return;
       const meta = (r.list || []).find((s) => s.id === id);
-      Object.assign(r, { view: 'plan', id, when: meta ? this._snapWhen(meta.at) : '', plan: null, err: '' });
+      const request = r.request = {};
+      const cur = this._data && this._data.ui.current;
+      const fnLabel = cur && this._data.functions.includes(cur) ? cur : null;
+      Object.assign(r, { view: 'plan', id, when: meta ? this._snapWhen(meta.at) : '', plan: null, scope: 'all', fnLabel, scoped: null, err: '' });
       this._snapDraw();
       try {
         // (the registries asked now: what's there now includes what was made since the board last asked)
         await this._regNow();
         const [got, now] = await Promise.all([this._snaps.get(id), this._snaps.current()]);
-        if (this._snr !== r || r.id !== id) return;
-        r.plan = restorePlan(got.items || {}, now);
-      } catch (e) { r.err = errText(e); }
-      if (this._snr === r) this._snapDraw();
+        if (this._snr !== r || r.request !== request || r.view !== 'plan') return;
+        const items = got.items || {};
+        r.plan = restorePlan(items, now);
+        r.scoped = r.fnLabel ? restoreScope(r.plan, items, now, r.fnLabel, { ents: this._ents }) : null;
+      } catch (e) { if (r.request === request && r.view === 'plan') r.err = errText(e); }
+      if (this._snr === r && r.request === request) this._snapDraw();
+    },
+    _snapScope(v) {
+      const r = this._snr;
+      if (!r || r.view !== 'plan' || r.busy) return;
+      r.scope = v === 'fn' && r.fnLabel ? 'fn' : 'all';
+      this._snapDrawPlan();
+      this._$.modal.querySelector('[data-act="snap-scope"][aria-checked="true"]')?.focus();
+    },
+    _snapVisibleSteps(r) {
+      const all = r.plan || [];
+      return r.scope === 'fn' && r.scoped ? r.scoped : all;
     },
     _snapStepText(s) {
       const kind = { automation: T('snap_k_automation'), script: T('snap_k_script'), scene: T('snap_k_scene'), helper: T('snap_k_helper'), entry: T('snap_k_entry'), entity: T('snap_k_entity'), device: T('snap_k_device'), area: T('snap_k_area'), label: T('snap_k_label'), category: T('snap_k_category') }[s.kind];
-      const name = s.kind === 'board' ? (s.key === 'board:data' ? T('snap_board_data') : T('snap_board_checks')) : `${kind} ${s.name}`;
+      let name = s.kind === 'board' ? (s.key === 'board:data' ? T('snap_board_data') : T('snap_board_checks')) : `${kind} ${s.name}`;
+      if (s.kind === 'board' && this._snr.scope === 'fn') {
+        const fn = this._fnName(this._snr.fnLabel);
+        name = s.removes ? T('snap_remove_fn', { fn }) : s.key === 'board:data' ? T('snap_fn_data', { fn }) : T('snap_fn_checks', { fn });
+      }
       const what = s.how === 'manual' ? T('snap_rs_entry_gone') : s.change === 'added' ? (s.how === 'registry' ? T('snap_rs_labelled') : T('snap_rs_new')) : s.change === 'gone' ? T('snap_rs_gone') : T('snap_rs_changed');
       return { name, what };
     },
     _snapDrawPlan() {
       const r = this._snr, m = this._$.modal, full = this._full();
-      const steps = r.plan || [];
-      const rowOf = (s, i) => {
-        const { name, what } = this._snapStepText(s);
+      const all = r.plan || [];
+      const steps = this._snapVisibleSteps(r);
+      const idx = new Map(steps.map((s, i) => [s, i]));
+      const rowOf = (s) => {
+        const i = idx.get(s), { name, what } = this._snapStepText(s);
         const box = s.how === 'manual' ? '' : `<input type="checkbox" class="snaptick" data-i="${i}"${s.tick ? ' checked' : ''}${full && !r.busy ? '' : ' disabled'}>`;
-        return row({ key: s.key, lead: box, title: esc(name), sub: esc(what), label: s.how !== 'manual' });
+        const warning = s.shared ? T('snap_shared', { names: s.shared.map((id) => this._fnName(id) || id).join(', ') || T('snap_other_entities') }) : '';
+        return row({ key: s.key, lead: box, title: esc(name), sub: esc(warning ? what + ' · ' + warning : what), label: s.how !== 'manual' });
       };
       const groups = [
-        [T('snap_rs_put'), steps.map((s, i) => [s, i]).filter(([s]) => s.change !== 'added' && s.how !== 'manual')],
-        [T('snap_rs_added'), steps.map((s, i) => [s, i]).filter(([s]) => s.change === 'added')],
-        [T('snap_rs_manual'), steps.map((s, i) => [s, i]).filter(([s]) => s.how === 'manual')],
+        [T('snap_rs_put'), steps.filter((s) => !s.removes && !s.shared && s.change !== 'added' && s.how !== 'manual')],
+        [T('snap_review_shared'), steps.filter((s) => s.shared && s.how !== 'manual')],
+        [T('snap_review_remove'), steps.filter((s) => s.removes)],
+        [T('snap_rs_added'), steps.filter((s) => !s.shared && s.change === 'added')],
+        [T('snap_rs_manual'), steps.filter((s) => s.how === 'manual')],
       ].filter(([, list]) => list.length);
+      const fnN = r.scoped ? r.scoped.length : 0;
+      const scopeBar = r.plan && all.length && r.fnLabel
+        ? seg({
+          act: 'snap-scope',
+          value: r.scope,
+          label: T('snap_rs_scope'),
+          options: [
+            ['fn', T('snap_rs_scope_fn', { fn: esc(this._fnName(r.fnLabel)), n: fnN })],
+            ['all', T('snap_rs_scope_all', { n: all.length })],
+          ],
+        })
+        : '';
+      const emptyMsg = r.plan && !all.length
+        ? `<p class="muted">${T('snap_rs_none')}</p>`
+        : r.plan && !steps.length && r.fnLabel
+          ? `<p class="muted">${T('snap_rs_none_fn', { fn: esc(this._fnName(r.fnLabel)) })}</p>`
+          : '';
       const body = (r.err ? `<p class="lgerr">${esc(r.err)}</p>` : '')
         + (r.plan == null && !r.err ? `<p class="muted">${T('snap_rs_loading')}</p>` : '')
-        + (r.plan && !steps.length ? `<p class="muted">${T('snap_rs_none')}</p>` : '')
-        + groups.map(([title, list], g) => section({ key: 'g' + g, title, body: list.map(([s, i]) => rowOf(s, i)).join('') })).join('');
+        + scopeBar
+        + emptyMsg
+        + groups.map(([title, list], g) => section({ key: 'g' + g, title, body: list.map((s) => rowOf(s)).join('') })).join('');
       const n = steps.filter((s) => s.tick && s.how !== 'manual').length;
       const reason = !full ? T('full_manager_only_switch_it') : r.busy ? T('snap_rs_loading') : !n ? T('snap_rs_why_none') : '';
       m.innerHTML = dialog({
@@ -333,7 +376,7 @@ export const snapsPart = {
     _snapsChange(t) {
       if (this._snapsInput(t)) return true;
       if (!t.classList || !t.classList.contains('snaptick') || !this._snr || !this._snr.plan) return false;
-      const s = this._snr.plan[+t.dataset.i];
+      const s = this._snapVisibleSteps(this._snr)[+t.dataset.i];
       if (s) s.tick = t.checked;
       this._snapDrawPlan();
       const again = this._$.modal.querySelector(`.snaptick[data-i="${t.dataset.i}"]`);
@@ -343,8 +386,9 @@ export const snapsPart = {
     async _snapGo() {
       const r = this._snr;
       if (!r || !r.plan || r.busy || !this._full()) return;
-      const steps = r.plan.filter((s) => s.tick && s.how !== 'manual');
+      const steps = this._snapVisibleSteps(r).filter((s) => s.tick && s.how !== 'manual');
       if (!steps.length) return;
+      const scopedFn = r.scope === 'fn' ? r.fnLabel : null;
       r.busy = true; r.err = '';
       this._snapDrawPlan();
       let res;
@@ -353,8 +397,24 @@ export const snapsPart = {
         // (0.22.2: it stands for the session's first write too, so the restore doesn't take a second one)
         await this._snaps.takeNow('restore');
         res = await restoreApply(steps, this._w, {
-          setBoard: (d) => { this._data.functions = d.functions.slice(); this._data.layouts = this._cleanLayouts(d.layouts); this._save(); },
-          setChecks: (byLabel) => { new Set([...Object.keys(this._data.checks || {}), ...Object.keys(byLabel)]).forEach((l) => this._setChecks(l, byLabel[l] || [])); },
+          setBoard: (d) => {
+            if (scopedFn) {
+              const has = (d.functions || []).includes(scopedFn);
+              if (has && !this._data.functions.includes(scopedFn)) this._data.functions.push(scopedFn);
+              else if (!has) this._takeOff(scopedFn);
+              if (d.layouts && scopedFn in d.layouts) this._data.layouts[scopedFn] = this._cleanLayouts({ [scopedFn]: d.layouts[scopedFn] })[scopedFn];
+              else delete this._data.layouts[scopedFn];
+            } else {
+              this._data.functions = d.functions.slice();
+              this._data.layouts = this._cleanLayouts(d.layouts);
+            }
+            this._save();
+          },
+          setChecks: (byLabel) => {
+            if (scopedFn) this._setChecks(scopedFn, byLabel[scopedFn] || []);
+            else new Set([...Object.keys(this._data.checks || {}), ...Object.keys(byLabel)]).forEach((l) => this._setChecks(l, byLabel[l] || []));
+            this._save();
+          },
         });
       } catch (e) {
         // (0.22.2: the dialog may have been closed meanwhile)
@@ -363,11 +423,17 @@ export const snapsPart = {
       }
       this._store.changed('reg'); this._store.changed('cfg:');
       await this._regNow();
-      this._closeModal();
+      if (this._snr === r) this._closeModal();
       this._renderList();
       const cur = this._data.ui.current;
-      if (cur && this._data.functions.includes(cur)) this._open(cur, true);
+      if (cur && this._data.functions.includes(cur)) this._open(cur, this._model?.label === cur);
+      else if (this._data.functions.length) this._open(this._data.functions[0]);
+      else {
+        this._data.ui.current = null;
+        this._model = null;
+        this._clearWorld(); this._renderHeader(); this._setEmpty();
+      }
       const failed = res.failed.map((f) => `${f.name} (${f.error})`).join('; ');
-      this._toast(P('snap_rs_done', res.done.length) + (res.failed.length ? ' ' + P('snap_rs_failed', res.failed.length, { list: failed }) : ''));
+      this._toast(P('snap_rs_done', res.done.length) + (res.skipped.length ? ' ' + P('snap_skipped', res.skipped.length) : '') + (res.failed.length ? ' ' + P('snap_rs_failed', res.failed.length, { list: failed }) : ''));
     },
 };

@@ -227,8 +227,19 @@ class FakeHA {
     throw new HAError('unknown_command', 'fake: ' + kind);
   }
   _unknown(what) { this.unknown.push(what); throw new HAError('unknown_command', 'fake Home Assistant: unknown command ' + what); }
-  // what the integration adds to a snapshot (the fake: the labels)
-  _snapOwn() { return Object.fromEntries((this.labels || []).map((l) => ['label:' + l.label_id, { name: l.name, icon: l.icon || null, color: l.color || null, description: l.description || null }])); }
+  // what the integration adds to a snapshot (labels, labelled entities, and board data/checks)
+  _snapOwn() {
+    const out = Object.fromEntries((this.labels || []).map((l) => ['label:' + l.label_id, { name: l.name, icon: l.icon || null, color: l.color || null, description: l.description || null }]));
+    for (const e of this.entities.values()) {
+      if ((e.labels && e.labels.length) || /^(automation|script|scene)\./.test(e.entity_id)) {
+        out['entity:' + e.entity_id] = { entity_id: e.entity_id, platform: e.platform, unique_id: e.unique_id, name: e.name ?? null, icon: e.icon ?? null, area_id: e.area_id ?? null, labels: [...(e.labels || [])].sort(), categories: clone(e.categories || {}), config_entry_id: e.config_entry_id ?? null };
+      }
+    }
+    const d = this.store && this.store.data ? this.store.data : {};
+    out['board:data'] = { functions: clone(d.functions || []), layouts: clone(d.layouts || {}) };
+    out['board:checks'] = clone(this.checks || {});
+    return out;
+  }
   _snapPolicy() { return this.snapPolicy || (this.snapPolicy = { keep_open: 5, keep_write: 20 }); }
   _snapUsage() {
     const snaps = this.snaps || [];

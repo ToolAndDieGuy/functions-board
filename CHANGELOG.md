@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Put back** offers separate selections for the open function and the whole home. Review shared items and function removal explicitly.
+
 ## 0.23.0 (2026-12-07)
 
 Snapshot retention settings and Delete, frames that resize cleanly over boxes, and Undo for edits made in Home Assistant's editor.
