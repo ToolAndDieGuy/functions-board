@@ -80,7 +80,9 @@ export const snapsPart = {
           ],
         });
       }
-      const sub = [s.reason === 'named' ? this._snapWhen(s.at) : s.reason === 'write' ? this._snapCause(s.cause) : '', P('snap_items', s.count || 0)].filter(Boolean).join(' · ');
+      // (0.24.0) an automatic one looked at again since, with nothing changed: said so (none is kept twice)
+      const checked = s.reason !== 'named' && s.checked && s.checked - s.at > 60 ? T('snap_checked', { when: this._snapWhen(s.checked) }) : '';
+      const sub = [s.reason === 'named' ? this._snapWhen(s.at) : s.reason === 'write' ? this._snapCause(s.cause) : '', checked, P('snap_items', s.count || 0)].filter(Boolean).join(' · ');
       return row({
         key: s.id, title: esc(this._snapLabel(s)), sub: esc(sub),
         actions: [

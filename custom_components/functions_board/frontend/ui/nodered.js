@@ -69,7 +69,13 @@ export const noderedPart = {
       const c = this._nrCache;
       if (!c || !c.slug) return;
       this._nrWait = true;
-      this._openDrawer(c.need || !c.base ? `/hassio/ingress/${c.slug}` : c.base + (sub || ''), title || T('node_red'));
+      this._openDrawer(c.need || !c.base ? this._nrPage(c.slug) : c.base + (sub || ''), title || T('node_red'));
+    },
+    // the app's page in Home Assistant's frontend: /app/<slug> since apps replaced add-ons (the frontend's "app" panel);
+    // /hassio/ingress/<slug> before (the oldest Home Assistant the board supports)
+    _nrPage(slug) {
+      const panels = (this._hass && this._hass.panels) || {};
+      return panels.app ? `/app/${slug}` : `/hassio/ingress/${slug}`;
     },
     // the flows that trigger on, read, change or run a piece of the function: boxes wired to those pieces
     async _nrNodes(nodes, edges) {

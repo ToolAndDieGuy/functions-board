@@ -2301,7 +2301,7 @@ export class FunctionsBoard extends HTMLElement {
         if (!d.moved) this._select(d.n.key);
         else { this._freeze(L); L.nodes[d.n.key] = { x: d.n.x, y: d.n.y }; this._save(); this._drawEdges(); this._layoutStep(label, d.before, T('move', { name: d.n.name })); }
       } else if (d.type === 'pan') {
-        if (!d.moved) { if (d.borderFrame) this._selectFrame(d.borderFrame); else this._select(null); } else { this._fitNext = null; this._saveView(); }
+        if (!d.moved) { if (d.borderFrame) this._selectFrame(d.borderFrame); else { this._select(null); this._clickAway(); } } else { this._fitNext = null; this._saveView(); }
       } else if (d.type === 'frame') {
         if (d.moved) this._frameDragAt = Date.now();
         if (!d.moved) {
@@ -3077,6 +3077,13 @@ export class FunctionsBoard extends HTMLElement {
       d.hidden = false;
       this._put(d, `<div class="dhead">${opt.back ? `${btn({ kind: 'icon', act: 'back', icon: 'mdi:arrow-left', label: T('back_to_runs') })}` : ''}<span class="dtitle">${esc(title)}</span>${opt.capture && this._capture ? `<span class="dcap" title="${T('anything_you_create_here_gets', { fnName: esc(this._fnName(this._capture.label)) })}">${T('saves_into', { fnName: esc(this._fnName(this._capture.label)) })}</span>` : ''}${btn({ kind: 'icon', act: 'newtab', icon: 'mdi:open-in-new', label: T('open_in_a_new_tab') })}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div><iframe title="${esc(title)}" src="${esc(url)}"></iframe>`);
       this._fitLitbar();
+    }
+    // a click on the board's empty space closes the drawer (0.23.2), unless closing it would lose what the board can't
+    // keep: Home Assistant's own editor (its unsaved edits are its own), a sandbox session, the debugger's recording
+    _clickAway() {
+      const st = this._drawer;
+      if (!st || ['frame', 'sandbox', 'debug'].includes(st.mode) || this._linking) return;
+      this._closeDrawer();
     }
     _closeDrawer() {
       this._leaveDrawerMode();

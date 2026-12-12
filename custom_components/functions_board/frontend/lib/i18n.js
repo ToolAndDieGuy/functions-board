@@ -1,4 +1,4 @@
-export const VERSION = '0.23.1';
+export const VERSION = '0.23.2';
 export const REPO_URL = 'https://github.com/ToolAndDieGuy/functions-board';
 
 /* ---------- the board's words (4.9) ---------- */
@@ -2257,6 +2257,7 @@ export const STR = {
     snap_ret_pruned: { one: 'Deleted {n} older snapshot.', other: 'Deleted {n} older snapshots.' },
     snap_mb: '{n} MB',
     snap_mb_small: 'under 0.1 MB',
+    snap_checked: 'unchanged when checked {when}',
     snap_space: 'Using {used} of {max}. Named snapshots use {named} of their {namedMax}; the rest is kept for automatic ones.',
     snap_ret_err: 'Could not save retention settings: {e}',
     rep_menu_btn: 'Replace entity / device',

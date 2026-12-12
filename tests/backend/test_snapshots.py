@@ -77,6 +77,11 @@ async def test_same_automatic_snapshot_not_kept_twice_and_items_kept_once(hass: 
     first = (await _take(ws, {**AUTO, **HELPER}, reason="open"))["result"]
     open_again = (await _take(ws, {**HELPER, **AUTO}, reason="open"))["result"]
     assert open_again["stored"] is False and open_again["snapshot"]["id"] == first["snapshot"]["id"]
+    # (0.24.0) not kept again, but marked checked, so the dialog can say the home was looked at and was unchanged
+    assert not first["snapshot"].get("checked") and open_again["snapshot"]["checked"] >= first["snapshot"]["at"]
+    await ws.send_json_auto_id({"type": "functions_board/snapshots"})
+    listed = (await ws.receive_json())["result"]
+    assert next(x for x in listed["snapshots"] if x["id"] == first["snapshot"]["id"])["checked"] == open_again["snapshot"]["checked"]
     # (0.23.0) write dedupes against the newest write, not against open
     write_first = (await _take(ws, {**HELPER, **AUTO}, reason="write", what="automation.save"))["result"]
     assert write_first["stored"] is True and write_first["snapshot"]["reason"] == "write"

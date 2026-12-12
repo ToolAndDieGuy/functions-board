@@ -4451,7 +4451,7 @@
  {
   "name": "frames: clicking frame border does not select unselected frame (0.23.0)",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "        if (!d.moved) { if (d.borderFrame) this._selectFrame(d.borderFrame); else this._select(null); }",
+  "find": "        if (!d.moved) { if (d.borderFrame) this._selectFrame(d.borderFrame); else { this._select(null); this._clickAway(); } }",
   "replace": "        if (!d.moved) { this._select(null); }",
   "suite": "board-regress",
   "only": "0.23.0 Frames",
@@ -4662,5 +4662,40 @@
   "suite": "board-regress",
   "only": "0.23.0 Frames",
   "expect": "0.23.0 Normal drag moves the frame and boxes inside together"
+ },
+ {
+  "name": "node-red: Open Node-RED goes to the old Supervisor address (0.23.2)",
+  "file": "custom_components/functions_board/frontend/ui/nodered.js",
+  "find": "return panels.app ? `/app/${slug}` : `/hassio/ingress/${slug}`;",
+  "replace": "return `/hassio/ingress/${slug}`;",
+  "suite": "board-regress",
+  "only": "0.23.2 click away",
+  "expect": "Open Node-RED goes to the app's page"
+ },
+ {
+  "name": "drawer: a click on the board's empty space leaves the drawer open (0.23.2)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "else { this._select(null); this._clickAway(); }",
+  "replace": "else { this._select(null); }",
+  "suite": "board-regress",
+  "only": "0.23.2 click away",
+  "expect": "a click on the board's empty space closes the drawer"
+ },
+ {
+  "name": "drawer: a click away closes Home Assistant's editor too (0.23.2)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "if (!st || ['frame', 'sandbox', 'debug'].includes(st.mode) || this._linking) return;",
+  "replace": "if (!st) return;",
+  "suite": "board-regress",
+  "only": "0.23.2 click away",
+  "expect": "but not Home Assistant's editor"
+ },
+ {
+  "name": "snapshots: an unchanged automatic snapshot isn't marked checked (0.23.2)",
+  "file": "custom_components/functions_board/snapshots.py",
+  "find": "                last_same[\"checked\"] = time.time()\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_same_automatic_snapshot_not_kept_twice"
  }
 ]
