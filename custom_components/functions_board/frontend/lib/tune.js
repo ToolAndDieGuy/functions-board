@@ -37,11 +37,13 @@ export function getAt(obj, path) {
 // Parse a Home Assistant duration ({days, hours, minutes, seconds}, "HH:MM:SS", or seconds) into { h, m, s, kind }.
 // Returns null for templates or unparseable values so they stay untouched.
 export function parseDur(v) {
+  // The drawer edits whole seconds. Leave sub-second durations to the native editor
+  // instead of silently rounding them when someone changes just the minutes.
   if (v == null || v === '') return null;
   let total = null;
   let kind = 'object';
   if (typeof v === 'number' && Number.isFinite(v) && v >= 0) {
-    total = Math.round(v);
+    total = v;
     kind = 'number';
   } else if (typeof v === 'string') {
     if (TPL_RE.test(v)) return null;
@@ -51,7 +53,7 @@ export function parseDur(v) {
       total = (+m[1]) * 3600 + (+m[2]) * 60 + (+(m[3] || 0));
       kind = 'hms';
     } else if (/^\d+(\.\d+)?$/.test(s)) {
-      total = Math.round(+s);
+      total = +s;
       kind = 'numstr';
     } else return null;
   } else if (isObj(v)) {
@@ -64,10 +66,10 @@ export function parseDur(v) {
       if (!Number.isFinite(+val) || +val < 0) return null;
     }
     const d = +(v.days || 0), h = +(v.hours || 0), mi = +(v.minutes || 0), sc = +(v.seconds || 0), ms = +(v.milliseconds || 0);
-    total = Math.round(d * 86400 + h * 3600 + mi * 60 + sc + ms / 1000);
+    total = d * 86400 + h * 3600 + mi * 60 + sc + ms / 1000;
     kind = 'object';
   } else return null;
-  if (total == null || !Number.isFinite(total) || total < 0) return null;
+  if (!Number.isSafeInteger(total) || total < 0) return null;
   const h = Math.floor(total / 3600);
   const m = Math.floor((total % 3600) / 60);
   const s = total % 60;

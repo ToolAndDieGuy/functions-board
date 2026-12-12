@@ -336,6 +336,7 @@ export const problemsPart = {
       this._checkRes.set(label, rec);
       this._applyCheckProblems(label);
       if (this._sbx && this._sbx.label === label) this._renderChecks();
+      return rec;
     },
     _checkProblems(label) {
       const r = this._checkRes.get(label), out = [];
@@ -891,16 +892,15 @@ export const problemsPart = {
         if (this._chkAll !== st || st.cancelled) { st.stopped = true; break; }
         const label = st.fns[i];
         const list = this._checksOf(label).slice();
-        const prior = this._checkRes.get(label);
-        let error = '';
+        let latest, error = '';
         try {
-          await this._runChecks(label, null, true);
+          latest = await this._runChecks(label, null, true);
         } catch (e) {
           error = errText(e);
         }
         if (this._chkAll !== st) return;
-        const latest = this._checkRes.get(label);
-        const cr = error || latest === prior || latest?.gen !== generation ? null : latest;
+        // Only count the result of this invocation, never a concurrent background run.
+        const cr = latest?.gen === generation && generation === (this._cfgGen || 0) ? latest : null;
         const resMap = (cr && cr.res) || new Map();
         let pass = 0, fail = 0, unsure = 0;
         const fails = [];

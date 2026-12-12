@@ -4685,8 +4685,8 @@
  {
   "name": "0.24.0 chkall: _chkAllRun skips running checks",
   "file": "custom_components/functions_board/frontend/ui/problems.js",
-  "find": "        await this._runChecks(label, null, true);",
-  "replace": "        if (false) await this._runChecks(label, null, true);",
+  "find": "          latest = await this._runChecks(label, null, true);",
+  "replace": "          latest = null;",
   "suite": "board-regress",
   "only": "0.24.0 Check all functions",
   "expect": "0.24.0 Check all runs all functions sequentially and reports pass/fail per function"

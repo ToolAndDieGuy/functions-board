@@ -13,6 +13,9 @@ const GARAGE = JSON.parse(fs.readFileSync(path.join(__dirname, 'board', 'garage.
 
 // 1. Duration parsing and round-trip formatting
 {
+  check('Fractional durations stay in the native editor without rounding',
+    parseDur(0.75) === null && parseDur('1.01') === null && parseDur({ minutes: 2, milliseconds: 500 }) === null
+    && parseDur({ milliseconds: 2000 }).s === 2);
   const dObj = parseDur({ minutes: 5 });
   check('parseDur parses object duration', dObj && dObj.h === 0 && dObj.m === 5 && dObj.s === 0 && dObj.kind === 'object', dObj);
   const dHms = parseDur('01:15:30');

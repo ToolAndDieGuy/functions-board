@@ -5069,16 +5069,22 @@ test('0.24.0 delayed drawers, incomplete checks, editor scans and contextual act
     await b._chkAllRun();
     const incomplete = !b._chkAll.running && b._chkAll.res.get(label)?.unsure === 1
       && b._data.ui.checkedHaVer === 'earlier' && b._$.modal.textContent.includes('Configuration unavailable');
+    b._runChecks = async () => {
+      b._checkRes.set(label, { gen: b._cfgGen || 0, res: new Map([['pending', { ok: true }]]) });
+    };
+    await b._chkAllRun();
+    const missing = b._chkAll.res.get(label)?.unsure === 1 && b._data.ui.checkedHaVer === 'earlier';
     b._runChecks = async () => { b._closeModal(); };
     await b._chkAllRun();
     b._runChecks = run;
-    return { identity, plain, tpl, routes, scans, incomplete, closed: !b._chkAll && b._$.modal.hidden };
+    return { identity, plain, tpl, routes, scans, incomplete, missing, closed: !b._chkAll && b._$.modal.hidden };
   }, GARAGE);
   check('A late response cannot replace a newer Tune session', result.identity, result);
   check('Template Studio follows inspectable template fields', !result.plain && result.tpl, result);
   check('Node-RED uses HA App or the registered sidebar route', result.routes.join() === '/app/abc_nodered,/my-red', result);
   check('Whole-home scans wait while editing', result.scans === 0, result);
   check('A failed check setup cannot mark an HA upgrade checked', result.incomplete, result);
+  check('A missing result cannot borrow a pass from a concurrent run', result.missing, result);
   check('Closing Check all during a run stays closed', result.closed, result);
   check('No unknown calls or errors while switching drawers', !fake.unknown.length && !page.logs.length, page.logs);
   await ctx.close();
