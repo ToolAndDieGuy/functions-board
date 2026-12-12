@@ -153,4 +153,16 @@ const refused = async (p) => { try { await p; return null; } catch (e) { return 
     check('0.23.0 onWrite: start and ok on saveConfig (with dom, id, cfg), and fail when refused by HA',
       events.join(' | ') === 'start:automation.save:automation:a1:First | ok:automation.save:automation:a1:First | start:automation.save:automation:bad:Bad | fail:automation.save:automation:bad:Bad', events);
   }
+  // ---- (0.23.1, A04) the mode is checked again after the hook before a write (a snapshot takes seconds)
+  {
+    const mode = { full: true };
+    const link = pretendLink();
+    const w = new Writer(link, {
+      clock: new Clock({ setTimeout: (fn) => { Promise.resolve().then(fn); return 1; }, clearTimeout: () => {}, setInterval: () => 0, clearInterval: () => {} }),
+      can: (level) => level === 'organise' || mode.full, changed: () => {},
+      before: async () => { mode.full = false; },
+    });
+    const e = await refused(w.saveConfig('script', 'x', { alias: 'x' }));
+    check('a write whose mode changed to Organize only while the hook waited is refused, and not sent', e && e.code === 'not_allowed' && link.calls.length === 0, { e: e && e.code, calls: link.calls });
+  }
 })();

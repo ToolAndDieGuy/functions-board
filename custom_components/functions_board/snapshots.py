@@ -43,6 +43,9 @@ from .const import (
 )
 from .storage import Kept
 
+# snapshots being sent at once by one person (parts not yet taken)
+MAX_PENDING = 4
+
 REASONS = ("open", "write", "named")
 META = ("id", "at", "reason", "name", "desc", "by", "print", "count", "kinds", "cause")
 PENDING_SECONDS = 300
@@ -91,6 +94,9 @@ class Snapshots:
         self.blobs = Kept(hass, "snapshots.items")
         # parts the board is sending: token → {"user", "at", "items", "size"}
         self._pending: dict[str, dict[str, Any]] = {}
+        # (0.23.1) each kept item's size in bytes, by its hash: an item never changes under its hash, so it's measured
+        # once rather than serialized again on every list, prune and space check
+        self._sizes: dict[str, int] = {}
 
     # ---- storage
     @staticmethod
@@ -117,6 +123,12 @@ class Snapshots:
             "maps": {k: v for k, v in (maps or {}).items() if isinstance(k, str) and isinstance(v, dict)} if isinstance(maps, dict) else {},
         }
 
+    def _size(self, blobs: dict[str, Any], h: str) -> int:
+        n = self._sizes.get(h)
+        if n is None:
+            n = self._sizes[h] = len(_canon(blobs["items"][h]))
+        return n
+
     async def _load(self) -> tuple[dict[str, Any], dict[str, Any]]:
         return await self.index.load(self._clean_index), await self.blobs.load(self._clean_blobs)
 
@@ -125,10 +137,9 @@ class Snapshots:
         index, _ = await self._load()
         return [{k: s.get(k) for k in META} for s in index["snapshots"]]
 
-    @staticmethod
-    def _blobs_bytes(blobs: dict[str, Any], sids: set[str]) -> int:
+    def _blobs_bytes(self, blobs: dict[str, Any], sids: set[str]) -> int:
         used = {h for sid in sids for h in blobs["maps"].get(sid, {}).values()}
-        return sum(len(_canon(blobs["items"][h])) for h in used if h in blobs["items"])
+        return sum(self._size(blobs, h) for h in used if h in blobs["items"])
 
     def _usage(self, index: dict[str, Any], blobs: dict[str, Any]) -> dict[str, int]:
         all_ids = {s["id"] for s in index["snapshots"]}
@@ -191,22 +202,33 @@ class Snapshots:
         now = time.monotonic()
         for t in [t for t, p in self._pending.items() if now - p["at"] > PENDING_SECONDS]:
             del self._pending[t]
-        if token is None:
+        new = token is None
+        if new:
+            # (0.23.1) at most MAX_PENDING snapshots being sent per person: an older one left unfinished goes first
+            mine = sorted((p["at"], t) for t, p in self._pending.items() if p["user"] == user)
+            for _, t in mine[: max(0, len(mine) - MAX_PENDING + 1)]:
+                del self._pending[t]
             token = uuid.uuid4().hex
             self._pending[token] = {"user": user, "at": now, "items": {}, "size": 0}
         pend = self._pending.get(token)
         if pend is None or pend["user"] != user:
             return None, "unknown_token"
+
+        def refuse(why: str) -> tuple[None, str]:
+            if new:  # a first part refused leaves nothing behind
+                self._pending.pop(token, None)
+            return None, why
+
         size = 0
         for key, item in items.items():
             if (why := board_item_problem(key, item)) is not None:
-                return None, why
+                return refuse(why)
             n = len(_canon(item))
             if n > MAX_SNAP_ITEM_BYTES:
-                return None, "item_too_large"
+                return refuse("item_too_large")
             size += n
         if size > MAX_SNAP_PART_BYTES or pend["size"] + size > MAX_SNAP_BYTES:
-            return None, "too_large"
+            return refuse("too_large")
         pend["items"].update(items)
         pend["size"] += size
         pend["at"] = now
@@ -340,7 +362,7 @@ class Snapshots:
 
         def kept_bytes(skip: set[str]) -> int:
             used = {h for sid, m in blobs["maps"].items() if sid not in skip for h in m.values()}
-            return sum(len(_canon(blobs["items"][h])) for h in used if h in blobs["items"])
+            return sum(self._size(blobs, h) for h in used if h in blobs["items"])
 
         rest_open = [s for s in opens if s["id"] not in drop]
         rest_write = [s for s in writes if s["id"] not in drop]
@@ -360,3 +382,4 @@ class Snapshots:
         used = {h for m in blobs["maps"].values() for h in m.values()}
         for h in [h for h in blobs["items"] if h not in used]:
             del blobs["items"][h]
+            self._sizes.pop(h, None)

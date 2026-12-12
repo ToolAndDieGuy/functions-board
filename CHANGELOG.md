@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.23.1 (2026-12-12)
+
+A cleaner Snapshots dialog and frame bar, Arrange that keeps framed boxes in their frames, and safety fixes from a review of 0.22 and 0.23.
+
+**Snapshots**
+- **A cleaner Snapshots dialog.** Name a snapshot and take it at the top; then the three groups. How many automatic snapshots to keep is set right in each group's heading (a smaller number asks first, saying how many go). Before a change snapshots say what they came before, in words ("Before saving an automation") instead of an internal code. Each row has Put back… and a quiet delete button that asks in the row itself; Download as YAML moved into a snapshot's Put back view. The newest few of each automatic group show, with Show all for the rest.
+- **Opening the dialog no longer slows Home Assistant on a large store**: each item's size is measured once, when it's kept, not again every time.
+
+**Frames**
+- **Arrange keeps framed boxes in their frames.** Auto-arrange laid everything out as if there were no frames, scattering what you'd grouped. Now each frame's boxes are laid out inside it (the frame grows to fit) and everything else is laid out clear of the frames.
+- **Arrange inside**, on a selected frame's bar, lays out just that frame's boxes.
+- **A lighter frame bar and handles**, laid out like a box's bar: the frame's name to drag it by, Arrange inside, Move frame alone, then Rename and Delete as icons. Dragging the bar twice in a row no longer selects the title or starts renaming it.
+
+**Safety**
+- **Undo never deletes something because it couldn't be read.** If the board couldn't read an automation, script or scene before saving it (a timeout, an error), its Undo would have deleted it as if it were new. Now only Home Assistant saying it isn't there counts as new; any other failure stops the save before anything is written. The same goes for an entity's settings and a helper.
+- **Put back stops when it can't see everything.** An item Home Assistant didn't answer for looked gone, and putting a snapshot back would have written its old config over the current one. Reads that fail are tried again, and if one still fails, Put back says so and changes nothing.
+- **Full manager mode is checked again right before each change**, after the snapshot it waits for (switching to Organize only meanwhile now stops it).
+- Snapshots being sent to the integration are limited per person, and a refused one leaves nothing behind.
+
 ## 0.23.0 (2026-12-07)
 
 Snapshot retention settings and Delete, frames that resize cleanly over boxes, and Undo for edits made in Home Assistant's editor.

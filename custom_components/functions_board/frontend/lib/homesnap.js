@@ -9,6 +9,7 @@
 // taken on opening is that snapshot too (0.22.1) when nothing was heard to change since it began and it's recent.
 
 import { errText } from './writer.js';
+import { isNotFound } from './link.js';
 
 // the helpers Home Assistant's UI makes as collections: their settings come from `<domain>/list`
 export const SNAP_HELPERS = ['input_boolean', 'input_number', 'input_text', 'input_select', 'input_datetime', 'input_button', 'counter', 'timer', 'schedule'];
@@ -53,13 +54,17 @@ export class HomeSnapshots {
     this._opened = null;  // the snapshot taken on opening: { p, gen, at }
     this._first = null;   // the snapshot before this session's first write (a promise), once asked
     this._failed = null;  // the last time that failed: { at, error }
+    this.missed = [];     // what the last gather() couldn't read (0.23.1)
     this.last = null;     // the newest snapshot this board took or found the same: { snapshot, stored }
   }
 
-  // ---- what the board reads (nothing is changed)
+  // ---- what the board reads (nothing is changed). (0.23.1) A read that fails for any reason but "not there" (a time
+  // limit, an error) is tried once more; one still failing is in this.missed, not taken as absent
   async gather() {
     const items = {}, ents = this.entities() || [];
     const jobs = [];
+    // not there (no stored config, a helper domain not set up): nothing; anything else is a read that failed
+    const read = (p) => p.then((v) => ({ ok: true, v }), (e) => (isNotFound(e) || (e && e.code === 'unknown_command') ? { ok: true, v: null } : { ok: false, e }));
     for (const e of ents) {
       const dom = String(e.entity_id || '').split('.')[0];
       if (!this.loaded(e.entity_id)) continue;
@@ -67,36 +72,49 @@ export class HomeSnapshots {
       // snapshot can be put back; one set up in YAML elsewhere has no stored config and lives in its files)
       if ((dom === 'automation' || dom === 'script') && e.platform === dom && e.unique_id) {
         jobs.push(async () => {
-          const cfg = await this.link.api('GET', `config/${dom}/config/${encodeURIComponent(e.unique_id)}`, undefined, { optional: 'one set up in YAML has no stored config to read', fallback: null });
-          if (cfg) items[dom + ':' + e.entity_id] = { dom, entity_id: e.entity_id, id: String(e.unique_id), cfg };
+          const r = await read(this.link.api('GET', `config/${dom}/config/${encodeURIComponent(e.unique_id)}`, undefined, { optional: 'one set up in YAML has no stored config to read' }));
+          if (r.ok && r.v) items[dom + ':' + e.entity_id] = { dom, entity_id: e.entity_id, id: String(e.unique_id), cfg: r.v };
+          return r.ok ? null : e.entity_id;
         });
       } else if (dom === 'scene' && e.platform === 'homeassistant' && e.unique_id) {
         jobs.push(async () => {
-          const cfg = await this.link.api('GET', `config/scene/config/${encodeURIComponent(e.unique_id)}`, undefined, { optional: 'a scene set up in YAML has no stored config', fallback: null });
-          if (cfg) items['scene:' + e.entity_id] = { dom, entity_id: e.entity_id, id: e.unique_id, cfg };
+          const r = await read(this.link.api('GET', `config/scene/config/${encodeURIComponent(e.unique_id)}`, undefined, { optional: 'a scene set up in YAML has no stored config' }));
+          if (r.ok && r.v) items['scene:' + e.entity_id] = { dom, entity_id: e.entity_id, id: e.unique_id, cfg: r.v };
+          return r.ok ? null : e.entity_id;
         });
       }
     }
     for (const dom of SNAP_HELPERS) {
       jobs.push(async () => {
-        const list = await this.link.ask({ type: dom + '/list' }, { optional: 'a helper domain not set up has no list of helpers', fallback: null });
-        (Array.isArray(list) ? list : []).forEach((it) => {
+        const r = await read(this.link.ask({ type: dom + '/list' }, { optional: 'a helper domain not set up has no list of helpers' }));
+        (r.ok && Array.isArray(r.v) ? r.v : []).forEach((it) => {
           if (!it || it.id == null) return;
           const cfg = Object.assign({}, it); delete cfg.id;
           items[`helper:${dom}:${it.id}`] = { dom, id: String(it.id), cfg };
         });
+        return r.ok ? null : dom + ' helpers';
       });
     }
-    let next = 0;
-    const worker = async () => { while (next < jobs.length) await jobs[next++](); };
-    await Promise.all(Array.from({ length: Math.min(SNAP_AT_ONCE, jobs.length) }, worker));
+    const run = async (list) => {
+      const failed = [];
+      let next = 0;
+      const worker = async () => { while (next < list.length) { const j = list[next++], n = await j(); if (n) failed.push({ j, n }); } };
+      await Promise.all(Array.from({ length: Math.min(SNAP_AT_ONCE, list.length) }, worker));
+      return failed;
+    };
+    const again = await run(jobs);
+    const still = again.length ? await run(again.map((x) => x.j)) : [];
+    this.missed = still.map((x) => x.n);
     // in a fixed order, whatever order the answers came in
     return Object.fromEntries(Object.keys(items).sort().map((k) => [k, items[k]]));
   }
 
   // ---- what's there now, read the same way, for a restore to compare with (nothing is kept)
+  // (0.23.1) refused when a read failed: an item that just didn't come back would look gone, and putting a snapshot
+  // back would write its old config over the one that's there
   async current() {
     const items = await this.gather();
+    if (this.missed.length) throw Object.assign(new Error(`${this.missed.length} item${this.missed.length === 1 ? '' : 's'} couldn't be read from Home Assistant just now (${this.missed.slice(0, 3).join(', ')}${this.missed.length > 3 ? ', …' : ''}), so what's there now isn't known. Nothing was changed; try again.`), { code: 'incomplete' });
     const ids = Object.keys(items).filter((k) => !k.startsWith('helper:')).map((k) => k.slice(k.indexOf(':') + 1));
     const own = await this.link.ask({ type: 'functions_board/snapshot_current', entity_ids: ids });
     return Object.assign({}, items, (own && own.items) || {});

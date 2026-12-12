@@ -368,8 +368,8 @@
  {
   "name": "rules: a quick node suite left out of CI",
   "file": ".github/workflows/validate.yml",
-  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync'",
-  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync'",
+  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames'",
+  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames'",
   "suite": "static",
   "expect": "every quick node suite runs in CI"
  },
@@ -3745,8 +3745,8 @@
  {
   "name": "gateway: Full manager mode not checked (0.22.0)",
   "file": "custom_components/functions_board/frontend/lib/writer.js",
-  "find": "    if (!this.can(what.level)) {",
-  "replace": "    if (false) {",
+  "find": "  async _do(what, run) {\n    if (!this.can(what.level)) {",
+  "replace": "  async _do(what, run) {\n    if (false) {",
   "suite": "writer",
   "expect": "a rename, a config, a reload or a helper is refused"
  },
@@ -3761,8 +3761,8 @@
  {
   "name": "gateway: the hook before a write skipped (0.22.0)",
   "file": "custom_components/functions_board/frontend/lib/writer.js",
-  "find": "    if (this.before) await this.before(what);\n    let r;",
-  "replace": "    let r;",
+  "find": "    if (this.before) await this.before(what);\n    // (0.23.1) the mode",
+  "replace": "    // (0.23.1) the mode",
   "suite": "writer",
   "expect": "the hook before a write runs first"
  },
@@ -4100,8 +4100,8 @@
  {
   "name": "snapshots: configs read one at a time (0.22.1)",
   "file": "custom_components/functions_board/frontend/lib/homesnap.js",
-  "find": "Array.from({ length: Math.min(SNAP_AT_ONCE, jobs.length) }, worker)",
-  "replace": "Array.from({ length: Math.min(1, jobs.length) }, worker)",
+  "find": "Array.from({ length: Math.min(SNAP_AT_ONCE, list.length) }, worker)",
+  "replace": "Array.from({ length: Math.min(1, list.length) }, worker)",
   "suite": "homesnap",
   "expect": "gather: configs read through a pool of 16, kept full"
  },
@@ -4379,8 +4379,8 @@
  {
   "name": "snapshots dialog: Delete removes immediately without confirming (0.23.0)",
   "file": "custom_components/functions_board/frontend/ui/snaps.js",
-  "find": "    _snapDel(id) {\n      const r = this._snr;\n      if (!r || r.busy) return;\n      Object.assign(r, { view: 'delete', delId: id, err: '' });\n      this._snapDraw();\n    },",
-  "replace": "    _snapDel(id) { const r = this._snr; if (!r || r.busy) return; r.delId = id; this._snapDelGo(); },",
+  "find": "      Object.assign(r, { delId: id, ret: null, err: '' });\n      this._snapDraw();\n      const go",
+  "replace": "      Object.assign(r, { delId: id, ret: null, err: '' });\n      this._snapDelGo(); return;\n      const go",
   "suite": "board-regress",
   "only": "0.23.0 Snapshots",
   "expect": "0.23.0 Delete opens a confirmation that names the snapshot"
@@ -4388,8 +4388,8 @@
  {
   "name": "snapshots dialog: Retention settings prunes without confirming first (0.23.0)",
   "file": "custom_components/functions_board/frontend/ui/snaps.js",
-  "find": "      if (st.dropTotal > 0 && !r.retConfirm) {\n        r.retConfirm = true;\n        this._snapDrawSettings();\n        return;\n      }\n",
-  "replace": "",
+  "find": "      if (drop) { r.ret = { grp, keep, was, drop };",
+  "replace": "      if (false) { r.ret = { grp, keep, was, drop };",
   "suite": "board-regress",
   "only": "0.23.0 Snapshots",
   "expect": "0.23.0 Retention settings: first Save asks to confirm the prune count"
@@ -4397,8 +4397,8 @@
  {
   "name": "snapshots dialog: groups shown in wrong order (0.23.0)",
   "file": "custom_components/functions_board/frontend/ui/snaps.js",
-  "find": "        list = grp('named', T('snap_grp_named', { n: named.length, max: maxNamed }), named, T('snap_empty_named'))\n          + grp('write', T('snap_grp_write', { n: writes.length, keep: pol.keep_write }), writes, T('snap_empty_write'))\n          + grp('open', T('snap_grp_open', { n: opens.length, keep: pol.keep_open }), opens, T('snap_empty_open'));",
-  "replace": "        list = grp('open', T('snap_grp_open', { n: opens.length, keep: pol.keep_open }), opens, T('snap_empty_open'));",
+  "find": "        list = this._snapGroup('named', T('snap_g_named'),",
+  "replace": "        list = this._snapGroup('zz', T('snap_g_named'),",
   "suite": "board-regress",
   "only": "0.23.0 Snapshots",
   "expect": "0.23.0 Snapshots dialog shows three separate groups in order"
@@ -4406,11 +4406,11 @@
  {
   "name": "snapshots dialog: Retention settings accepts 0 (0.23.0)",
   "file": "custom_components/functions_board/frontend/ui/snaps.js",
-  "find": "      const valid = Number.isInteger(keep_open) && keep_open >= 1 && keep_open <= 100",
-  "replace": "      const valid = Number.isInteger(keep_open) && keep_open >= 0 && keep_open <= 100",
+  "find": "const SNAP_KEEPS = [1, 2, 3, 5, 10, 15, 20, 30, 50, 100];",
+  "replace": "const SNAP_KEEPS = [0, 1, 2, 3, 5, 10, 15, 20, 30, 50, 100];",
   "suite": "board-regress",
   "only": "0.23.0 Snapshots",
-  "expect": "0.23.0 Retention settings: 0 is rejected"
+  "expect": "0.23.0 Retention: the group offers 1 to 100"
  },
  {
   "name": "frames: resize handles are not rendered above boxes (0.23.0)",
@@ -4545,5 +4545,122 @@
   "suite": "board-regress",
   "only": "0.23.0 Editor undo",
   "expect": "0.23.0 Edit made elsewhere after closing drawer is not recorded and Undo warns"
+ },
+ {
+  "name": "recorder: a read that failed taken as new (0.23.1)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "      if (!strict) return null;\n",
+  "replace": "      return null;\n",
+  "suite": "recorder",
+  "expect": "saveConfig: a read that fails"
+ },
+ {
+  "name": "gather: a failed read taken as absent (0.23.1)",
+  "file": "custom_components/functions_board/frontend/lib/homesnap.js",
+  "find": "    const again = await run(jobs);\n    const still = again.length ? await run(again.map((x) => x.j)) : [];\n    this.missed = still.map((x) => x.n);",
+  "replace": "    await run(jobs);\n    this.missed = [];",
+  "suite": "homesnap",
+  "expect": "gather: one failing twice is named in missed"
+ },
+ {
+  "name": "gather: a failed read not tried again (0.23.1)",
+  "file": "custom_components/functions_board/frontend/lib/homesnap.js",
+  "find": "    const still = again.length ? await run(again.map((x) => x.j)) : [];",
+  "replace": "    const still = again;",
+  "suite": "homesnap",
+  "expect": "gather: a read that fails once is tried again"
+ },
+ {
+  "name": "current: an incomplete read not refused (0.23.1)",
+  "file": "custom_components/functions_board/frontend/lib/homesnap.js",
+  "find": "    if (this.missed.length) throw Object.assign(",
+  "replace": "    if (false) throw Object.assign(",
+  "suite": "homesnap",
+  "expect": "current: refused when a read failed"
+ },
+ {
+  "name": "gateway: the mode not checked again after the hook (0.23.1)",
+  "file": "custom_components/functions_board/frontend/lib/writer.js",
+  "find": "    // (0.23.1) the mode may have changed while the hook waited (a snapshot takes seconds): checked again\n    if (!this.can(what.level)) {",
+  "replace": "    // (0.23.1) the mode may have changed while the hook waited (a snapshot takes seconds): checked again\n    if (false) {",
+  "suite": "writer",
+  "expect": "a write whose mode changed to Organize only while the hook waited is refused"
+ },
+ {
+  "name": "frames: a box in two frames goes to the bigger (0.23.1)",
+  "file": "custom_components/functions_board/frontend/lib/frames.js",
+  "find": "  const bySize = frames.slice().sort((a, b) => area(a) - area(b));",
+  "replace": "  const bySize = frames.slice().sort((a, b) => area(b) - area(a));",
+  "suite": "frames",
+  "expect": "... inside two, the smaller one"
+ },
+ {
+  "name": "frames: the frame not grown to hold its boxes (0.23.1)",
+  "file": "custom_components/functions_board/frontend/lib/frames.js",
+  "find": "  return { pos, w: Math.max(f.w, Math.round(e.w + 2 * pad.side)), h: Math.max(f.h, Math.round(e.h + pad.top + pad.bottom)) };",
+  "replace": "  return { pos, w: f.w, h: f.h };",
+  "suite": "frames",
+  "expect": "... the frame grows to hold it all"
+ },
+ {
+  "name": "frames: what's outside laid over the frames (0.23.1)",
+  "file": "custom_components/functions_board/frontend/lib/frames.js",
+  "find": "  if (!block.w || !obstacles.length || !obstacles.some((o) => hits(block, o, gap))) return [0, 0];",
+  "replace": "  return [0, 0];",
+  "suite": "frames",
+  "expect": "clearOf: one over a frame is moved clear of it"
+ },
+ {
+  "name": "arrange: frames ignored (0.23.1)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      if ((L.frames || []).length && m && m.label === label) { this._arrangeFramed(L, keep); return; }\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.23.1 Arrange keeps",
+  "expect": "0.23.1 Arrange: the boxes in a frame stay in it"
+ },
+ {
+  "name": "arrange inside: other boxes moved too (0.23.1)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      const ks = frameMembers(L.frames, this._boxesNow()).get(id).filter((k) => !keep.has(k));",
+  "replace": "      const ks = this._boxesNow().map((b) => b.k).filter((k) => !keep.has(k));",
+  "suite": "board-regress",
+  "only": "0.23.1 Arrange keeps",
+  "expect": "0.23.1 ... and nothing outside the frame moves"
+ },
+ {
+  "name": "snapshots dialog: internal codes shown (0.23.1)",
+  "file": "custom_components/functions_board/frontend/ui/snaps.js",
+  "find": "s.reason === 'write' ? this._snapCause(s.cause) : ''",
+  "replace": "s.reason === 'write' ? s.cause : ''",
+  "suite": "board-regress",
+  "only": "0.23.0 Snapshots",
+  "expect": "0.23.1 Before a change rows say what they came before in words"
+ },
+ {
+  "name": "snapshots dialog: a larger keep asks too (0.23.1)",
+  "file": "custom_components/functions_board/frontend/ui/snaps.js",
+  "find": "      const drop = Math.max(0, (r.list || []).filter((s) => s.reason === grp).length - keep);",
+  "replace": "      const drop = 1;",
+  "suite": "board-regress",
+  "only": "0.23.0 Snapshots",
+  "expect": "0.23.1 a larger number is kept at once"
+ },
+ {
+  "name": "backend: pending uploads unbounded (0.23.1)",
+  "file": "custom_components/functions_board/snapshots.py",
+  "find": "            for _, t in mine[: max(0, len(mine) - MAX_PENDING + 1)]:\n                del self._pending[t]\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_pending_parts_bounded_per_person"
+ },
+ {
+  "name": "frames: drags of the bar select its title (0.23.1)",
+  "file": "custom_components/functions_board/frontend/lib/styles.js",
+  "find": ".framebar .fbdrag{display:inline-flex;align-items:center;user-select:none;-webkit-user-select:none;",
+  "replace": ".framebar .fbdrag{display:inline-flex;align-items:center;",
+  "suite": "board-regress",
+  "only": "0.23.0 Frames",
+  "expect": "0.23.0 Normal drag moves the frame and boxes inside together"
  }
 ]

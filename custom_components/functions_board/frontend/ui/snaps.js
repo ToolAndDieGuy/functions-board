@@ -1,20 +1,22 @@
-import { P, T, btn, dialog, dialogFoot, errText, esc, field, homeYaml, restorePlan, restoreApply, row, section } from '../lib/index.js';
+import { P, T, btn, dialog, dialogFoot, errText, esc, homeYaml, restorePlan, restoreApply, row, section } from '../lib/index.js';
 
-const SNAP_DEF_OPEN = 5;
-const SNAP_DEF_WRITE = 20;
-const SNAP_DEF_MAX_NAMED = 25;
+// how many automatic snapshots of a kind to keep: the choices offered (the one set now is added when it's another)
+const SNAP_KEEPS = [1, 2, 3, 5, 10, 15, 20, 30, 50, 100];
+// the rows shown in an automatic group before "Show all"
+const SNAP_FEW = 3;
 
 export const snapsPart = {
     /* ======================================================================================================
-       part: snaps: the Snapshots dialog (0.22.0): the snapshots of the whole home kept in three groups (Named,
-       Before a change, On opening), taking one by name, deleting one, setting the automatic retention policy
-       (0.23.0), and putting one back through the restore engine (lib/restore.js), every change through the write
-       gateway.
-       Owns _snr (PARTS): { view: 'list' | 'plan' | 'delete' | 'settings', list, policy, usage, busy, err, draft,
-       id, when, plan, delId, retOpen, retWrite, retConfirm }.
+       part: snaps: the Snapshots dialog (0.22.0; laid out again in 0.23.1): taking one by name at the top, then
+       the snapshots kept in three groups (Named, Before a change, On opening). An automatic group says how many it
+       keeps and changes it in place (a smaller number asks first, saying how many go). A row puts its snapshot back
+       (through the restore engine, lib/restore.js, every change through the write gateway) or deletes it, after
+       asking in the row itself. Downloading one as YAML is in its Put back view.
+       Owns _snr (PARTS): { view: 'list' | 'plan', list, policy, usage, busy, err, draft, delId, all, ret, id,
+       when, plan }.
        ====================================================================================================== */
     async _snapOpen() {
-      const r = { view: 'list', list: null, policy: { keep_open: SNAP_DEF_OPEN, keep_write: SNAP_DEF_WRITE }, usage: null, busy: false, err: '', draft: '' };
+      const r = { view: 'list', list: null, policy: null, usage: null, busy: false, err: '', draft: '', delId: null, all: {}, ret: null };
       this._snr = r;
       this._snapDraw();
       try { await this._snapLoad(r); } catch (e) { if (this._snr === r) r.err = errText(e); }
@@ -27,80 +29,119 @@ export const snapsPart = {
       if (res.policy) r.policy = res.policy;
       if (res.usage) r.usage = res.usage;
     },
-    _snapClosed() { this._closeMenu(); this._snr = null; },
+    _snapClosed() { this._snr = null; },
     _snapBack() {
       const r = this._snr;
       if (!r || r.busy) return;
-      Object.assign(r, { view: 'list', err: '', delId: null, retConfirm: false });
+      Object.assign(r, { view: 'list', err: '', plan: null });
       this._snapDraw();
     },
-    _snapWhen(at) { try { return new Date(at * 1000).toLocaleString(this._hass.language || undefined, { dateStyle: 'medium', timeStyle: 'short' }); } catch (e) { return new Date(at * 1000).toLocaleString(); } },
+    // when: today and yesterday in words, otherwise the date (the year only when it isn't this one)
+    _snapWhen(at) {
+      const d = new Date(at * 1000), now = new Date(), lang = (this._hass && this._hass.language) || undefined;
+      const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+      const ago = Math.round((day(now) - day(d)) / 864e5);
+      try {
+        const time = d.toLocaleTimeString(lang, { hour: 'numeric', minute: '2-digit' });
+        if (ago === 0) return T('snap_today', { time });
+        if (ago === 1) return T('snap_yesterday', { time });
+        return d.toLocaleString(lang, Object.assign({ month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }, d.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}));
+      } catch (e) { return d.toLocaleString(); }
+    },
     _snapLabel(s) { return s.reason === 'named' && s.name ? s.name : this._snapWhen(s.at); },
-    _snapMoreMenu(el, id) {
-      if (!this._snr) return;
-      this._menu(el, [{ act: 'snap-yaml', icon: 'mdi:file-download-outline', text: T('snap_yaml'), data: { id } }]);
-      if (this._menuEl) this._menuEl.style.zIndex = 40;
+    // what a Before a change snapshot came before, in words (the write gateway's kind: <domain>.<what>)
+    _snapCause(cause) {
+      const c = String(cause || ''), dot = c.indexOf('.'), dom = dot < 0 ? c : c.slice(0, dot), op = dot < 0 ? '' : c.slice(dot + 1);
+      if (c === 'restore') return T('snap_cause_restore');
+      if (dom === 'automation' && (op === 'turn_on' || op === 'turn_off')) return T('snap_cause_onoff');
+      const noun = {
+        automation: T('snap_n_automation'), script: T('snap_n_script'), scene: T('snap_n_scene'), label: T('snap_n_label'),
+        category: T('snap_n_category'), entity: T('snap_n_entity'), device: T('snap_n_device'), area: T('snap_n_area'),
+        floor: T('snap_n_floor'), entry: T('snap_n_entry'),
+      }[dom] || (/^(input_\w+|counter|timer|schedule|template|group|min_max|threshold|derivative|utility_meter|statistics|trend|tod)$/.test(dom) ? T('snap_n_helper') : '');
+      if (!noun) return T('snap_cause_any');
+      if (op === 'save') return T('snap_cause_save', { what: noun });
+      if (op === 'edit') return T('snap_cause_edit', { what: noun });
+      if (op === 'delete') return T('snap_cause_delete', { what: noun });
+      if (op === 'create') return T('snap_cause_create', { what: noun });
+      return T('snap_cause_update', { what: noun });
     },
     _snapRow(s) {
-      const sub = s.reason === 'named'
-        ? [this._snapWhen(s.at), P('snap_items', s.count || 0)].filter(Boolean).join(' · ')
-        : [s.reason === 'write' && s.cause ? s.cause : '', P('snap_items', s.count || 0)].filter(Boolean).join(' · ');
+      const r = this._snr;
+      if (r.delId === s.id) {
+        // deleting asks in the row itself: what goes, that it can't be undone, and that Home Assistant isn't touched
+        return row({
+          key: s.id, cls: 'snapdel',
+          title: T('snap_del_q', { name: esc(this._snapLabel(s)) }),
+          sub: T('snap_del_sub'),
+          actions: [
+            btn({ kind: 'text', act: 'snap-del-no', text: T('cancel'), disabled: r.busy }),
+            btn({ kind: 'danger', confirm: true, act: 'snap-del-go', text: T('delete_3'), icon: 'mdi:delete-outline', disabled: r.busy, data: { id: s.id } }),
+          ],
+        });
+      }
+      const sub = [s.reason === 'named' ? this._snapWhen(s.at) : s.reason === 'write' ? this._snapCause(s.cause) : '', P('snap_items', s.count || 0)].filter(Boolean).join(' · ');
       return row({
-        key: s.id,
-        title: esc(this._snapLabel(s)),
-        sub: esc(sub),
+        key: s.id, title: esc(this._snapLabel(s)), sub: esc(sub),
         actions: [
           btn({ kind: 'text', act: 'snap-plan', text: T('snap_restore'), data: { id: s.id } }),
-          btn({ kind: 'danger', act: 'snap-del', text: T('delete_3'), data: { id: s.id } }),
+          btn({ kind: 'icon', act: 'snap-del', icon: 'mdi:delete-outline', label: T('snap_del_label', { name: this._snapLabel(s) }), data: { id: s.id } }),
         ],
-        more: btn({ kind: 'icon', act: 'snap-more', icon: 'mdi:dots-horizontal', label: T('snap_more'), data: { id: s.id } }),
       });
     },
+    // an automatic group's heading: its name, and how many it keeps (a select; changing it applies at once, or asks
+    // first when it would delete some)
+    _snapKeepSel(grp, kept) {
+      // while it asks about a smaller number, that number shows
+      const ret = this._snr.ret, keep = ret && ret.grp === grp ? ret.keep : kept;
+      const opts = [...new Set(SNAP_KEEPS.concat(kept, keep))].sort((a, b) => a - b);
+      const lbl = grp === 'write' ? T('snap_keep_write_l') : T('snap_keep_open_l');
+      return `<label class="snapkeep">${T('snap_keep')}<select data-grp="${grp}" aria-label="${esc(lbl)}"${this._snr.busy ? ' disabled' : ''}>${opts.map((n) => `<option value="${n}"${n === keep ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`;
+    },
+    _snapGroup(grp, title, items, side, empty) {
+      const r = this._snr, all = !!r.all[grp], few = grp !== 'named' && !all && items.length > SNAP_FEW;
+      const shown = few ? items.slice(0, SNAP_FEW) : items;
+      const ret = r.ret && r.ret.grp === grp ? r.ret : null;
+      const ask = ret
+        ? `<div class="snapask" role="alert"><span>${grp === 'write' ? P('snap_ret_ask_write', ret.drop, { keep: ret.keep }) : P('snap_ret_ask_open', ret.drop, { keep: ret.keep })}</span>`
+          + btn({ kind: 'text', act: 'snap-ret-no', text: P('snap_ret_keep', ret.was), disabled: r.busy })
+          + btn({ kind: 'danger', confirm: true, act: 'snap-ret-go', text: P('snap_ret_go', ret.drop), disabled: r.busy }) + `</div>`
+        : '';
+      const body = (items.length ? shown.map((s) => this._snapRow(s)).join('') : `<p class="muted">${empty}</p>`)
+        + (few ? btn({ kind: 'text', act: 'snap-all', text: P('snap_show_all', items.length), data: { grp } }) : '');
+      return `<section class="fbsec snapgrp" data-key="${grp}"><div class="snaphead"><h4>${title}</h4><span class="snapside">${side}</span></div>${ask}${body}</section>`;
+    },
+    _snapMB(b) { const x = (b || 0) / 1e6; return x > 0 && x < 0.1 ? T('snap_mb_small') : T('snap_mb', { n: x >= 10 ? Math.round(x) : x.toFixed(1) }); },
     _snapDraw() {
       const r = this._snr, m = this._$.modal;
       if (!r) return;
       m.hidden = false;
       if (r.view === 'plan') { this._snapDrawPlan(); return; }
-      if (r.view === 'delete') { this._snapDrawDel(); return; }
-      if (r.view === 'settings') { this._snapDrawSettings(); return; }
-      const pol = r.policy || { keep_open: SNAP_DEF_OPEN, keep_write: SNAP_DEF_WRITE };
-      const maxNamed = (r.usage && r.usage.max_named) || SNAP_DEF_MAX_NAMED;
+      const pol = r.policy || {}, u = r.usage;
       let list;
-      if (r.list == null) {
-        list = `<p class="muted">${T('snap_rs_loading')}</p>`;
-      } else if (!r.list.length) {
-        list = `<p class="muted">${T('snap_none')}</p>`;
-      } else {
-        const rev = r.list.slice().reverse();
-        const named = rev.filter((s) => s.reason === 'named');
-        const writes = rev.filter((s) => s.reason === 'write');
-        const opens = rev.filter((s) => s.reason === 'open');
-        const grp = (key, title, items, empty) => section({
-          key,
-          title,
-          body: items.length ? items.map((s) => this._snapRow(s)).join('') : `<p class="muted">${empty}</p>`,
-        });
-        list = grp('named', T('snap_grp_named', { n: named.length, max: maxNamed }), named, T('snap_empty_named'))
-          + grp('write', T('snap_grp_write', { n: writes.length, keep: pol.keep_write }), writes, T('snap_empty_write'))
-          + grp('open', T('snap_grp_open', { n: opens.length, keep: pol.keep_open }), opens, T('snap_empty_open'));
+      if (r.list == null) list = `<p class="muted">${T('snap_rs_loading')}</p>`;
+      else {
+        const rev = r.list.slice().reverse(), by = (reason) => rev.filter((s) => s.reason === reason);
+        const named = by('named');
+        list = this._snapGroup('named', T('snap_g_named'), named, u ? T('snap_named_count', { n: named.length, max: u.max_named }) : '', T('snap_empty_named'))
+          + this._snapGroup('write', T('snap_g_write'), by('write'), pol.keep_write ? this._snapKeepSel('write', pol.keep_write) : '', T('snap_empty_write'))
+          + this._snapGroup('open', T('snap_g_open'), by('open'), pol.keep_open ? this._snapKeepSel('open', pol.keep_open) : '', T('snap_empty_open'));
       }
-      const take = field({ label: T('snap_name'), control: `<input class="snapname" maxlength="100" value="${esc(r.draft || '')}" placeholder="${esc(T('snap_name_ph'))}">` });
+      const space = u ? `<p class="muted snapspace">${T('snap_space', { used: this._snapMB(u.total_bytes), max: this._snapMB(u.max_bytes), named: this._snapMB(u.named_bytes), namedMax: this._snapMB(u.max_named_bytes) })}</p>` : '';
+      const take = `<div class="snaptake"><label class="srt" for="snapname">${T('snap_name')}</label>`
+        + `<input id="snapname" class="snapname" maxlength="100" value="${esc(r.draft || '')}" placeholder="${esc(T('snap_name_ph'))}"${r.busy ? ' disabled' : ''}>`
+        + btn({ kind: 'secondary', act: 'snap-take', text: T('snap_take_btn'), icon: 'mdi:camera-plus-outline', disabled: r.busy }) + `</div>`;
       m.innerHTML = dialog({
         cls: 'snapdlg', icon: 'mdi:camera-timer', title: T('snap_title'), lead: T('snap_lead'), wide: true,
-        body: (r.err ? `<p class="lgerr">${esc(r.err)}</p>` : '') + section({ title: T('snap_take'), body: take }) + `<div class="snaplist">${list}</div>`,
-        foot: dialogFoot({
-          left: [btn({ kind: 'text', act: 'snap-settings', text: T('snap_retention'), icon: 'mdi:tune', title: T('snap_retention'), label: T('snap_retention') })],
-          cancel: 'close',
-          primary: { act: 'snap-take', text: T('snap_take'), icon: 'mdi:camera-plus-outline', disabled: r.busy },
-          reason: r.busy ? T('snap_taking') : '',
-        }),
+        body: (r.err ? `<p class="lgerr" role="alert">${esc(r.err)}</p>` : '') + take + `<div class="snaplist">${list}</div>` + space,
+        foot: dialogFoot({ cancel: 'close' }),
       });
     },
     async _snapTake() {
       const r = this._snr, inp = this._$.modal.querySelector('.snapname');
       const name = inp ? inp.value.trim() : '';
       if (!r || r.busy) return;
-      if (!name) { r.draft = ''; r.err = T('snap_why_name'); this._snapDraw(); return; }
+      if (!name) { r.draft = ''; r.err = T('snap_why_name'); this._snapDraw(); this._$.modal.querySelector('.snapname').focus(); return; }
       r.draft = name; r.busy = true; r.err = '';
       this._snapDraw();
       try {
@@ -112,43 +153,37 @@ export const snapsPart = {
       r.busy = false;
       if (this._snr === r) this._snapDraw();
     },
+    _snapAll(grp) { const r = this._snr; if (!r) return; r.all[grp] = true; this._snapDraw(); },
 
-    // ---- deleting one snapshot (0.23.0): named or automatic, with confirmation naming it
+    // ---- deleting one (0.23.0; asked in its row in 0.23.1): named or automatic; Home Assistant isn't touched
     _snapDel(id) {
       const r = this._snr;
       if (!r || r.busy) return;
-      Object.assign(r, { view: 'delete', delId: id, err: '' });
+      Object.assign(r, { delId: id, ret: null, err: '' });
       this._snapDraw();
+      const go = this._$.modal.querySelector('[data-act="snap-del-go"]');
+      if (go) go.focus();
     },
-    _snapDrawDel() {
-      const r = this._snr, m = this._$.modal;
-      const s = (r.list || []).find((x) => x.id === r.delId);
-      if (!s) { r.view = 'list'; r.delId = null; this._snapDraw(); return; }
-      const why = { open: T('snap_reason_open'), write: T('snap_reason_write'), named: T('snap_reason_named') }[s.reason] || '';
-      const name = this._snapLabel(s);
-      const sub = [s.reason === 'named' ? this._snapWhen(s.at) : '', why, s.reason === 'write' && s.cause ? s.cause : '', P('snap_items', s.count || 0)].filter(Boolean).join(' · ');
-      m.innerHTML = dialog({
-        cls: 'snapdlg', icon: 'mdi:delete-outline', title: T('snap_del_title'), lead: T('snap_del_lead'), wide: true,
-        body: (r.err ? `<p class="lgerr">${esc(r.err)}</p>` : '')
-          + row({ key: s.id, title: esc(name), sub: esc(sub) })
-          + `<p>${T('snap_del_body', { name: esc(name) })}</p>`,
-        foot: dialogFoot({
-          left: [btn({ kind: 'text', act: 'snap-back', text: T('snap_back'), icon: 'mdi:arrow-left', label: T('snap_back') })],
-          primary: { kind: 'danger', confirm: true, act: 'snap-del-go', text: T('delete_3'), icon: 'mdi:delete-outline', disabled: r.busy },
-          reason: r.busy ? T('snap_deleting') : '',
-        }),
-      });
+    _snapDelNo() {
+      const r = this._snr;
+      if (!r || r.busy) return;
+      const id = r.delId;
+      r.delId = null;
+      this._snapDraw();
+      const back = id && this._$.modal.querySelector(`[data-act="snap-del"][data-id="${id}"]`);
+      if (back) back.focus();
     },
     async _snapDelGo() {
       const r = this._snr;
       if (!r || !r.delId || r.busy) return;
+      const s = (r.list || []).find((x) => x.id === r.delId), name = s ? this._snapLabel(s) : '';
       r.busy = true; r.err = '';
-      this._snapDrawDel();
+      this._snapDraw();
       try {
         await this._snaps.delete(r.delId);
-        if (this._snr !== r) { this._toast(T('snap_deleted')); return; }
-        this._toast(T('snap_deleted'));
-        r.view = 'list'; r.delId = null;
+        this._toast(T('snap_deleted', { name }));
+        if (this._snr !== r) return;
+        r.delId = null;
         await this._snapLoad(r);
       } catch (e) {
         if (this._snr !== r) { this._toast(T('snap_del_err', { e: errText(e) })); return; }
@@ -158,107 +193,29 @@ export const snapsPart = {
       if (this._snr === r) this._snapDraw();
     },
 
-    // ---- automatic retention settings (0.23.0): keep the last N (1..100) per automatic category
-    _snapSettings() {
+    // ---- how many automatic snapshots of a kind to keep (0.23.0; in the group's heading in 0.23.1)
+    _snapKeep(grp, keep) {
+      const r = this._snr;
+      if (!r || r.busy || !r.policy) return;
+      const key = grp === 'write' ? 'keep_write' : 'keep_open', was = r.policy[key];
+      if (!Number.isInteger(keep) || keep === was) return;
+      const drop = Math.max(0, (r.list || []).filter((s) => s.reason === grp).length - keep);
+      r.delId = null;
+      if (drop) { r.ret = { grp, keep, was, drop }; this._snapDraw(); const go = this._$.modal.querySelector('[data-act="snap-ret-go"]'); if (go) go.focus(); return; }
+      this._snapKeepSave(grp, keep);
+    },
+    _snapRetNo() { const r = this._snr; if (!r || r.busy) return; r.ret = null; this._snapDraw(); },
+    async _snapKeepSave(grp, keep) {
       const r = this._snr;
       if (!r || r.busy) return;
-      const pol = r.policy || { keep_open: SNAP_DEF_OPEN, keep_write: SNAP_DEF_WRITE };
-      Object.assign(r, { view: 'settings', retOpen: String(pol.keep_open), retWrite: String(pol.keep_write), retConfirm: false, err: '' });
-      this._snapDraw();
-    },
-    _snapRetState(r) {
-      const parse = (s) => (/^\d+$/.test(String(s).trim()) ? Number(String(s).trim()) : NaN);
-      const keep_open = parse(r.retOpen), keep_write = parse(r.retWrite);
-      const valid = Number.isInteger(keep_open) && keep_open >= 1 && keep_open <= 100
-        && Number.isInteger(keep_write) && keep_write >= 1 && keep_write <= 100;
-      const pol = r.policy || { keep_open: SNAP_DEF_OPEN, keep_write: SNAP_DEF_WRITE };
-      const changed = valid && (keep_open !== pol.keep_open || keep_write !== pol.keep_write);
-      const list = r.list || [];
-      const dropOpen = valid ? Math.max(0, list.filter((s) => s.reason === 'open').length - keep_open) : 0;
-      const dropWrite = valid ? Math.max(0, list.filter((s) => s.reason === 'write').length - keep_write) : 0;
-      return { keep_open, keep_write, valid, changed, dropOpen, dropWrite, dropTotal: dropOpen + dropWrite };
-    },
-    _snapRetNote(r, st) {
-      if (!st.valid || !st.dropTotal) return '';
-      const detail = [
-        st.dropWrite ? P('snap_ret_part_write', st.dropWrite) : '',
-        st.dropOpen ? P('snap_ret_part_open', st.dropOpen) : '',
-      ].filter(Boolean).join(', ');
-      return r.retConfirm
-        ? `<p class="snapret-confirm">${P('snap_ret_confirm', st.dropTotal, { detail })}</p>`
-        : `<p class="snapret-warn">${P('snap_ret_warn', st.dropTotal, { detail })}</p>`;
-    },
-    _snapRetFoot(r, st) {
-      const reason = r.busy ? T('snap_ret_saving') : !st.valid ? T('snap_ret_bad') : !st.changed ? T('snap_ret_same') : '';
-      const confirm = r.retConfirm && st.dropTotal > 0;
-      return dialogFoot({
-        left: [btn({ kind: 'text', act: 'snap-back', text: T('snap_back'), icon: 'mdi:arrow-left', label: T('snap_back') })],
-        primary: confirm
-          ? { kind: 'danger', confirm: true, act: 'snap-ret-save', text: P('snap_ret_go', st.dropTotal), disabled: !!reason }
-          : { act: 'snap-ret-save', text: T('save'), disabled: !!reason },
-        reason,
-      });
-    },
-    _snapDrawSettings() {
-      const r = this._snr, m = this._$.modal;
-      const st = this._snapRetState(r);
-      const u = r.usage;
-      const fmtLim = (b) => { const x = b / 1e6; return x === Math.round(x) ? String(x) : x.toFixed(1); };
-      const space = u
-        ? T('snap_ret_space', {
-          namedCap: u.max_named || SNAP_DEF_MAX_NAMED,
-          namedMax: fmtLim(u.max_named_bytes),
-          totalMax: fmtLim(u.max_bytes),
-          namedMb: (u.named_bytes / 1e6).toFixed(1),
-          namedCount: u.named_count || 0,
-          totalMb: (u.total_bytes / 1e6).toFixed(1),
-        })
-        : T('snap_ret_named_note');
-      const fields = `<div class="snapret-fields">`
-        + field({ label: T('snap_ret_write'), control: `<input type="number" class="snapkeep" name="keep_write" min="1" max="100" step="1" value="${esc(r.retWrite)}"${r.busy ? ' disabled' : ''}>`, hint: T('snap_ret_write_h') })
-        + field({ label: T('snap_ret_open'), control: `<input type="number" class="snapkeep" name="keep_open" min="1" max="100" step="1" value="${esc(r.retOpen)}"${r.busy ? ' disabled' : ''}>`, hint: T('snap_ret_open_h') })
-        + `</div>`;
-      m.innerHTML = dialog({
-        cls: 'snapdlg', icon: 'mdi:tune', title: T('snap_ret_title'), lead: T('snap_ret_lead'), wide: true,
-        body: (r.err ? `<p class="lgerr">${esc(r.err)}</p>` : '') + fields + `<div class="snapret-note">${this._snapRetNote(r, st)}</div><p class="muted">${space}</p>`,
-        foot: this._snapRetFoot(r, st),
-      });
-    },
-    _snapsInput(t) {
-      if (!t.classList || !t.classList.contains('snapkeep') || !this._snr || this._snr.view !== 'settings') return false;
-      const r = this._snr;
-      if (t.name !== 'keep_open' && t.name !== 'keep_write') return false;
-      const prev = t.name === 'keep_open' ? r.retOpen : r.retWrite;
-      if (t.value === prev) return true;
-      if (t.name === 'keep_open') r.retOpen = t.value; else r.retWrite = t.value;
-      r.retConfirm = false; r.err = '';
-      const st = this._snapRetState(r);
-      const note = this._$.modal.querySelector('.snapret-note');
-      if (note) note.innerHTML = this._snapRetNote(r, st);
-      const foot = this._$.modal.querySelector('.dft');
-      if (foot) foot.outerHTML = this._snapRetFoot(r, st);
-      return true;
-    },
-    async _snapRetSave() {
-      const r = this._snr;
-      if (!r || r.view !== 'settings' || r.busy) return;
-      const st = this._snapRetState(r);
-      if (!st.valid || !st.changed) return;
-      if (st.dropTotal > 0 && !r.retConfirm) {
-        r.retConfirm = true;
-        this._snapDrawSettings();
-        return;
-      }
       r.busy = true; r.err = '';
-      this._snapDrawSettings();
+      this._snapDraw();
       try {
-        const res = await this._snaps.settings({ keep_open: st.keep_open, keep_write: st.keep_write });
-        const msg = res && res.pruned ? P('snap_ret_pruned', res.pruned) : T('snap_ret_saved');
-        if (this._snr !== r) { this._toast(msg); return; }
-        if (res && res.policy) r.policy = res.policy;
-        if (res && res.usage) r.usage = res.usage;
+        const res = await this._snaps.settings(grp === 'write' ? { keep_write: keep } : { keep_open: keep });
+        const msg = res && res.pruned ? P('snap_ret_pruned', res.pruned) : (grp === 'write' ? P('snap_ret_saved_write', keep) : P('snap_ret_saved_open', keep));
         this._toast(msg);
-        r.view = 'list'; r.retConfirm = false;
+        if (this._snr !== r) return;
+        r.ret = null;
         await this._snapLoad(r);
       } catch (e) {
         if (this._snr !== r) { this._toast(T('snap_ret_err', { e: errText(e) })); return; }
@@ -267,6 +224,7 @@ export const snapsPart = {
       r.busy = false;
       if (this._snr === r) this._snapDraw();
     },
+    _snapRetGo() { const r = this._snr; if (r && r.ret) this._snapKeepSave(r.ret.grp, r.ret.keep); },
 
     // ---- a snapshot as Home Assistant YAML, saved on this device by the browser (nothing is sent anywhere)
     async _snapYaml(id) {
@@ -327,11 +285,17 @@ export const snapsPart = {
       const reason = !full ? T('full_manager_only_switch_it') : r.busy ? T('snap_rs_loading') : !n ? T('snap_rs_why_none') : '';
       m.innerHTML = dialog({
         cls: 'snapdlg', icon: 'mdi:backup-restore', title: T('snap_rs_title', { when: esc(r.when) }), lead: T('snap_rs_lead'), wide: true, body,
-        foot: dialogFoot({ left: [btn({ kind: 'text', act: 'snap-back', text: T('snap_back'), icon: 'mdi:arrow-left', label: T('snap_back') })], primary: { act: 'snap-go', text: P('snap_rs_go', n), disabled: !!reason }, reason }),
+        foot: dialogFoot({
+          left: [
+            btn({ kind: 'text', act: 'snap-back', text: T('snap_back'), icon: 'mdi:arrow-left' }),
+            btn({ kind: 'text', act: 'snap-yaml', text: T('snap_yaml'), icon: 'mdi:file-download-outline', data: { id: r.id } }),
+          ],
+          primary: { act: 'snap-go', text: P('snap_rs_go', n), disabled: !!reason }, reason,
+        }),
       });
     },
     _snapsChange(t) {
-      if (this._snapsInput(t)) return true;
+      if (t.tagName === 'SELECT' && t.dataset && t.dataset.grp && t.closest('.snapdlg')) { this._snapKeep(t.dataset.grp, +t.value); return true; }
       if (!t.classList || !t.classList.contains('snaptick') || !this._snr || !this._snr.plan) return false;
       const s = this._snr.plan[+t.dataset.i];
       if (s) s.tick = t.checked;
