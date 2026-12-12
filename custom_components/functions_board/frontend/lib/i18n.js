@@ -2859,6 +2859,7 @@ export const STR = {
     tune_saved: 'Saved {name}',
     tune_step: 'Tune {name}',
     tune_not_saved: 'Could not save: {e}',
+    tune_stale_config: 'This configuration changed since Tune opened. Reopen Tune before saving.' ,
     tune_last_run: 'Last time this ran',
     // v0.24.0: Whole-function trace & Why did this change?
     wft_tool_btn: 'Why did this change?',
