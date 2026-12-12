@@ -1,4 +1,4 @@
-import { BADGES, BoardSync, CAPTURE_KEY, Clock, DEFS, EXACT_RE, FULL_ONLY_TEST, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HOP, HomeSnapshots, ICONS, LANG, Link, NH, NOTIFY_EVENTS, NW, P, PROTO, ROLE_RANK, Recorder, SAME_ORIGIN, SBX_PRESS, STORE, STYLE, Store, T, TARGET_KEYS, TGT_RE, TPL_RE, TYPE, VER_HELPERS, VER_OK_ACTS, WARM_MS, Writer, XH, XW, actionMap, ago, analyze, anchor, arrowGeo, bothWays, btn, canon, clash, cleanCheck, cleanLayout, clock, cssColor, dialog, dialogFoot, edgeGeom, errText, esc, fill, findFunctions, findProblems, focusSet, inside, isWrite, layered, lessMotion, loopEdges, markProblems, morph, orthoAll, orthoSides, portYs, regSig, restoreApply, restorePlan, roundPath, setCurved, setDomains, setLang, shorten, sides, toList, toLoose, uid } from './lib/index.js';
+import { BADGES, BoardSync, CAPTURE_KEY, Clock, DEFS, EXACT_RE, FULL_ONLY_TEST, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HOP, HomeSnapshots, ICONS, LANG, Link, NH, NOTIFY_EVENTS, NW, P, PROTO, ROLE_RANK, Recorder, SAME_ORIGIN, SBX_PRESS, STORE, STYLE, Store, T, TARGET_KEYS, TGT_RE, TPL_RE, TYPE, VER_HELPERS, VER_OK_ACTS, WARM_MS, Writer, XH, XW, actionMap, ago, analyze, anchor, arrowGeo, bothWays, btn, canon, clash, cleanCheck, cleanLayout, clock, cssColor, dialog, dialogFoot, edgeGeom, errText, esc, fill, findFunctions, findProblems, focusSet, inside, isWrite, layered, lessMotion, loopEdges, markProblems, morph, orthoAll, orthoSides, portYs, regSig, restoreApply, restorePlan, roundPath, setCurved, setDomains, setLang, shorten, sides, toList, toLoose, tplFields, uid } from './lib/index.js';
 
 let REG = null, DESC = null;
 
@@ -60,7 +60,7 @@ export class FunctionsBoard extends HTMLElement {
       // developer tools (Phase 9): simulated states, trigger watches, check results, monitors, the debugger
       this._sim = new Map(); this._simAt = new Map(); this._tw = new Map(); this._cond = new Map(); this._liveE = new Map();
       this._monSubs = new Map(); this._monData = new Map(); this._monCount = new Map();
-      this._testLog = []; this._testOk = false; this._bld = null; this._tx = null; this._tsw = null; this._rep = null; this._snr = null; this._dbg = null; this._dbgSeq = 0; this._lit = null; this._navGen = 0; this._selFrame = null; this._frameAlone = false;
+      this._testLog = []; this._testOk = false; this._bld = null; this._tx = null; this._tsw = null; this._rep = null; this._snr = null; this._tune = null; this._dbg = null; this._dbgSeq = 0; this._lit = null; this._navGen = 0; this._selFrame = null; this._frameAlone = false;
     }
     // the user picked another language (4.9): stop what runs, save what is pending, and build the page again
     // as on a fresh visit. What Home Assistant set and Undo's steps stay; everything else starts over.
@@ -408,7 +408,12 @@ export class FunctionsBoard extends HTMLElement {
       // holding a finger on a box to move it must not open the phone's own menu; and when the phone says it's a long
       // press (it buzzes then), the box is picked up at that moment, whatever HOLD_MS says (0.13.0)
       vp.addEventListener('contextmenu', (e) => { if (this._drag && this._drag.touch) { e.preventDefault(); this._lift(this._drag); } });
-      this._$.drawer.addEventListener('mouseover', (e) => { const x = e.target.closest('.run, .dbrow, .wrow'); this._hover(x ? x.dataset.key || null : null); });
+      this._$.drawer.addEventListener('mouseover', (e) => {
+        const ts = e.target.closest('.tnstep');
+        if (ts) { this._tuneHover(ts.dataset.refs || ''); return; }
+        const x = e.target.closest('.run, .dbrow, .wrow');
+        this._hover(x ? x.dataset.key || null : null);
+      });
       // hovering an arrow that comes from a template shows the template's value right now (9.3)
       const ed = this._$.edges;
       ed.addEventListener('pointerover', (e) => { const p = e.target.closest('path.hit'); if (p) this._edgeHover(p.dataset.e, e); });
@@ -418,7 +423,7 @@ export class FunctionsBoard extends HTMLElement {
       ns.addEventListener('pointerleave', () => this._setTrace(null));
       ed.addEventListener('pointermove', (e) => this._ttPointerMove(e));
       ed.addEventListener('pointerout', (e) => this._ttPointerOut(e));
-      this._$.drawer.addEventListener('mouseleave', () => this._hover(null));
+      this._$.drawer.addEventListener('mouseleave', () => { this._hover(null); this._tuneHover(''); });
       this._renderLegend();
       this._applyMode();
       this._watchModal();
@@ -609,6 +614,7 @@ export class FunctionsBoard extends HTMLElement {
       // asked for a moment earlier, when a box's problems changed, opened it again over the one they'd gone to, so the
       // title's menu deleted the wrong function)
       if (keep && this._data.ui.current && this._data.ui.current !== label) return;
+      if (this._drawer?.mode === 'tune' && this._data.ui.current !== label && !this._closeDrawer()) return;
       const navGen = keep ? (this._navGen || 0) : (this._navGen = (this._navGen || 0) + 1);
       if (this._ver && this._ver.label !== label) { this._ver = null; this._$.board.classList.remove('vview'); }
       if (this._sbx && this._sbx.label !== label) this._closeDrawer();
@@ -668,7 +674,10 @@ export class FunctionsBoard extends HTMLElement {
       const want = this._routeLabel();
       if (!want) { if (this._data.ui.current) this._pushRoute(this._data.ui.current, true); return; }
       if (want === this._data.ui.current) return;
-      if (this._data.functions.includes(want)) { this._closeDrawer(); this._open(want, false, { fromRoute: true }); }
+      if (this._data.functions.includes(want)) {
+        if (this._closeDrawer()) this._open(want, false, { fromRoute: true });
+        else this._pushRoute(this._data.ui.current, true);
+      }
       else { this._toast(T('there_s_no_function_on', { want })); this._pushRoute(this._data.ui.current, true); }
     }
     _pushRoute(label, replace) {
@@ -1097,7 +1106,7 @@ export class FunctionsBoard extends HTMLElement {
       return r + ':' + String(n.name).toLowerCase();
     }
 
-    _place() {
+    _place(arranging = false) {
       setCurved(this._data.ui.curved === true);
       const m = this._model, L = this._layout(m.label), vis = this._visibleKeys();
       // test buttons and monitor boxes (Phase 9) take no part in the layout: adding one moves nothing else
@@ -1105,12 +1114,15 @@ export class FunctionsBoard extends HTMLElement {
       const keys = [...vis].filter((k) => !k.startsWith('tool:')).sort((a, b) => this._sortKey(a).localeCompare(this._sortKey(b)));
       const saved = keys.filter((k) => L.nodes[k]), fresh = keys.filter((k) => !L.nodes[k]), keep = new Set(L.keep || []);
       // after Auto-arrange with boxes kept in place, everything else is laid out together, clear of the kept boxes
-      const around = saved.length && fresh.length && saved.every((k) => keep.has(k));
+      const frames = arranging ? L.frames || [] : [];
+      const around = fresh.length && (frames.length || (saved.length && saved.every((k) => keep.has(k))));
       const V = L.dir === 'down';
       const lay = around ? fresh : keys, auto = layered(lay, E.filter((e) => !around || (fresh.includes(e.from) && fresh.includes(e.to))), (k) => m.nodes.get(k), (k) => this._kindHead(k), V);
       let dx = 0, dy = 0;
       if (around) {
         const sz = (k) => m.nodes.get(k), kb = saved.map((k) => [L.nodes[k].x, L.nodes[k].y, L.nodes[k].x + sz(k).w, L.nodes[k].y + sz(k).h]);
+        // Reserve the entire frame, including the empty space between its members.
+        frames.forEach((f) => kb.push([f.x, f.y, f.x + f.w, f.y + f.h]));
         const ab = fresh.map((k) => { const a = auto.get(k); return [a.x, a.y, a.x + sz(k).w, a.y + sz(k).h]; });
         const ext = (bs) => [Math.min(...bs.map((b) => b[0])), Math.min(...bs.map((b) => b[1])), Math.max(...bs.map((b) => b[2])), Math.max(...bs.map((b) => b[3]))];
         const K = ext(kb), A = ext(ab), clear = (ox, oy) => !ab.some((a) => kb.some((b) => a[0] + ox < b[2] + 40 && a[2] + ox + 40 > b[0] && a[1] + oy < b[3] + 40 && a[3] + oy + 40 > b[1]));
@@ -1603,7 +1615,10 @@ export class FunctionsBoard extends HTMLElement {
       const ent = !n.key.includes(':') || n.domain === 'device';
       const acts = [];
       if (n.kind === 'nodered') acts.push(['open', 'mdi:sitemap', T('open_in_node_red')]);
-      else if (logic) acts.push(['open', 'mdi:pencil-outline', T('edit_2')]);
+      else if (logic) {
+        acts.push(['open', 'mdi:pencil-outline', T('edit_2')], ['tune', 'mdi:tune-variant', T('tune_btn')]);
+        if (this._bldHas(n.key)) acts.push(['edit-recipe', 'mdi:book-edit-outline', T('tune_recipe')]);
+      }
       else if (n.domain === 'device') acts.push(['open', 'mdi:devices', T('device')]);
       else {
         const ed = this._editOf(n);
@@ -1970,16 +1985,29 @@ export class FunctionsBoard extends HTMLElement {
       this._saveView();
     }
     // Auto-arrange: every box goes where the automatic layout puts it, boxes you moved by hand included, except
-    // those you chose to keep in place
+    // those you chose to keep in place and the contents of frames
     _arrangeData(label) {
       const L = this._layout(label), keep = new Set(L.keep || []), nodes = {};
-      Object.entries(L.nodes || {}).forEach(([k, p]) => { if (keep.has(k)) nodes[k] = p; });
+      const frames = L.frames || [];
+      const insideFrame = (x, y) => frames.some((f) => x >= f.x && x <= f.x + f.w && y >= f.y && y <= f.y + f.h);
+      // Match the center-point rule used when moving a frame, including unsaved automatic positions.
+      Object.entries(L.nodes || {}).forEach(([k, p]) => {
+        if (keep.has(k) || insideFrame(p.x + NW / 2, p.y + NH / 2)) nodes[k] = p;
+      });
+      if (frames.length && this._model && this._model.label === label) {
+        for (const k of this._visibleKeys()) {
+          const n = this._model.nodes.get(k);
+          if (n && insideFrame(n.x + n.w / 2, n.y + n.h / 2)) nodes[k] = { x: n.x, y: n.y };
+        }
+      }
       L.nodes = nodes;
     }
     _arrange() {
       const label = this._model.label, before = this._snap(label);
       this._arrangeData(label);
-      this._place(); this._render(); this._fit(); this._save();
+      this._place(true);
+      if (this._layout(label).frames.length) this._freeze(this._layout(label));
+      this._render(); this._fit(); this._save();
       this._layoutStep(label, before, T('arrange'));
     }
     // Layout: frames and notes, auto-arrange and which way the function flows, what the arrows light up
@@ -2035,8 +2063,10 @@ export class FunctionsBoard extends HTMLElement {
       const before = this._snap(label), kept = (L.keep || []).length;
       L.dir = want;
       L.keep = [];
-      L.nodes = {};
-      this._place(); this._render(); this._fit(); this._save();
+      this._arrangeData(label);
+      this._place(true);
+      if (L.frames.length) this._freeze(L);
+      this._render(); this._fit(); this._save();
       this._layoutStep(label, before, want === 'down' ? T('flow_top_to_bottom') : T('flow_left_to_right'));
       this._toast(kept ? P('flow_switched_kept', kept) : T('flow_switched'), [{ text: T('undo'), fn: () => this._undo() }]);
     }
@@ -2240,7 +2270,17 @@ export class FunctionsBoard extends HTMLElement {
         if (!d.moved) this._select(d.n.key);
         else { this._freeze(L); L.nodes[d.n.key] = { x: d.n.x, y: d.n.y }; this._save(); this._drawEdges(); this._layoutStep(label, d.before, T('move', { name: d.n.name })); }
       } else if (d.type === 'pan') {
-        if (!d.moved) { if (d.borderFrame) this._selectFrame(d.borderFrame); else this._select(null); } else { this._fitNext = null; this._saveView(); }
+        if (!d.moved) {
+          if (d.borderFrame) this._selectFrame(d.borderFrame);
+          else {
+            // A background tap, never a drag, pinch or a click on a box. HA owns its iframe draft.
+            if (e.type === 'pointercancel') return;
+            if (this._drawer && this._drawer.mode === 'frame' && /\/config\/.*\/(edit|new)(\/|$)/.test(this._drawer.url)
+              && !window.confirm(T('close_editor_draft'))) return;
+            if (this._drawer && !this._closeDrawer()) return;
+            this._select(null);
+          }
+        } else { this._fitNext = null; this._saveView(); }
       } else if (d.type === 'frame') {
         if (!d.moved) {
           this._selectFrame(d.f.id);
@@ -2268,7 +2308,7 @@ export class FunctionsBoard extends HTMLElement {
       if (this._menuEl && !(el && this._menuEl.contains(el)) && !(this._menuAnchor && this._menuAnchor.contains(ev.target))) this._closeMenu();
       if (!el || el.tagName === 'SELECT') return;
       if (el.dataset.fn) {
-        this._closeDrawer();
+        if (!this._closeDrawer()) return;
         if (this._compact) this._listOpen = false;
         this._open(el.dataset.fn);
         return;
@@ -2474,6 +2514,8 @@ export class FunctionsBoard extends HTMLElement {
             else { this._data.ui.legend = !this._data.ui.legend; this._save(); }
             this._renderLegend();
           },
+          'tune': () => this._tuneOpen(this._model && this._model.nodes.get(this._sel)),
+          'edit-recipe': () => this._bldEdit(this._model.nodes.get(this._sel)),
           'open': (el, { a }) => { this._nodeAction(a, el); },
           'edit': (el, { a }) => { this._nodeAction(a, el); },
           'trace': (el, { a }) => { this._nodeAction(a, el); },
@@ -2703,6 +2745,22 @@ export class FunctionsBoard extends HTMLElement {
           'snap-back': () => { this._snapBack(); },
           'snap-go': () => this._snapGo(),
         },
+        // the Tune panel (0.24.0)
+        tune: {
+          'tune-ha': () => { this._tuneOpenHA(); },
+          'tune-try': () => this._tuneTry(),
+          'tune-save': () => this._tuneSave(),
+          'tune-pins': () => this._tunePins(),
+          'tune-unpin': () => {
+            const t = this._tune;
+            if (t?.editingPins && !t.saving) { t.pins = []; this._tuneDraw(); }
+          },
+          'tune-move': (el) => this._tuneMove(el),
+          'tune-reset': () => { this._tuneReset(); },
+          'tune-explain': (el) => { this._tuneExplain(el.dataset.step); },
+          'tune-replace': (el) => { this._repOpen({ from: el.dataset.ref }); },
+          'tune-last-run': () => { this._tuneLastRun(); },
+        },
         replace: {
           'rep-open': () => { this._repOpen({}); },
           'rep-box': () => { if (this._sel) this._repOpen({ from: this._sel }); },
@@ -2741,12 +2799,12 @@ export class FunctionsBoard extends HTMLElement {
     // a field changed: each part looks at it in turn, and the first that knows it handles it
     _onChange(e) {
       const t = e.target;
-      if (this._snapsChange(t) || this._diagChange(t) || this._verChange(t) || this._twChange(t) || this._repChange(t) || this._bldChange(t) || this._sbxChange(t) || this._nrChange(t) || this._testChange(t) || this._arwChange(t) || this._togChange(t) || this._fnChange(t) || this._mgrChange(t)) return;
+      if (this._tuneChange(t) || this._snapsChange(t) || this._diagChange(t) || this._verChange(t) || this._twChange(t) || this._repChange(t) || this._bldChange(t) || this._sbxChange(t) || this._nrChange(t) || this._testChange(t) || this._arwChange(t) || this._togChange(t) || this._fnChange(t) || this._mgrChange(t)) return;
     }
     // typed into: the same, for what each part reads as it's typed
     _onInput(e) {
       const t = e.target;
-      if (this._snapsInput(t) || this._twInput(t) || this._txInput(t) || this._repInput(t) || this._bldInput(t) || this._testChange(t) || this._arwInput(t) || this._mgrInput(t) || this._findInput(t) || this._fnInput(t) || this._noteInput(t)) return;
+      if (this._tuneInput(t) || this._snapsInput(t) || this._twInput(t) || this._txInput(t) || this._repInput(t) || this._bldInput(t) || this._testChange(t) || this._arwInput(t) || this._mgrInput(t) || this._findInput(t) || this._fnInput(t) || this._noteInput(t)) return;
     }
     // the Arrows menu's and the Key's switches (core: what the board shows)
     _togChange(t) {
@@ -2868,10 +2926,10 @@ export class FunctionsBoard extends HTMLElement {
       const reg = this._entMap.get(n.key);
       if (reg && reg.platform === 'template') return true;
       const src = this._src && this._src.get(n.key);
-      if (src && (src.how === 'template' || src.how === 'triggers' || (src.rule && src.rule.kind === 'template'))) return true;
+      if (src && (src.how === 'template' || (src.rule && src.rule.kind === 'template'))) return true;
       if (n.domain === 'automation' || n.domain === 'script') {
         const cfg = this._store.get('cfg:' + n.key);
-        if (cfg && TPL_RE.test(JSON.stringify(cfg))) return true;
+        if (cfg && tplFields(cfg).length) return true;
       }
       return false;
     }
@@ -2908,6 +2966,7 @@ export class FunctionsBoard extends HTMLElement {
       return this._entMap.has(n.key) ? { view: 'settings' } : { off: T('set_up_in_yaml_without_a') };
     }
     _editItem(n) {
+      if (n.domain === 'automation' || n.domain === 'script') return this._openItem(n, true);
       if (this._bldHas(n.key)) { this._bldEdit(n); return; }
       const ed = this._editOf(n);
       if (!ed || ed.off) return;
@@ -2923,7 +2982,7 @@ export class FunctionsBoard extends HTMLElement {
       const m = this._model, n = m && m.nodes.get(this._sel);
       if (!n) return;
       const label = this._data.ui.current;
-      if (a === 'open') { this._openItem(n); return; }
+      if (a === 'open') { this._openItem(n, n.domain === 'automation' || n.domain === 'script'); return; }
       if (a === 'edit') { this._editItem(n); return; }
       if (a === 'trace') { this._openTraces(n); return; }
       if (a === 'delete') { this._deleteItemDialog(n.key); return; }
@@ -2999,9 +3058,9 @@ export class FunctionsBoard extends HTMLElement {
       // only Home Assistant's own pages open in the drawer (or in a new tab from it), never another address
       if (!SAME_ORIGIN.test(String(url))) return;
       const inApp = this._inApp() && /^\/config\//.test(url);
+      if ((!inApp || this._drawer?.mode === 'tune') && !this._leaveDrawerMode()) return;
       const ed = this._watchEditor(url, title, inApp);
       if (inApp) { this._goTo(url, opt.capture); return; }
-      this._leaveDrawerMode();
       if (!opt.capture) this._capture = null;
       const was = this._drawer;
       if (was && was.mode === 'frame') {
@@ -3015,7 +3074,7 @@ export class FunctionsBoard extends HTMLElement {
       this._fitLitbar();
     }
     _closeDrawer() {
-      this._leaveDrawerMode();
+      if (!this._leaveDrawerMode()) return false;
       const d = this._$.drawer, was = this._drawer;
       d.hidden = true; this._put(d, '');
       this._drawer = null;
@@ -3028,6 +3087,7 @@ export class FunctionsBoard extends HTMLElement {
       }
       this._nrBack();
       this._fitLitbar();
+      return true;
     }
     // Undo for edits made in Home Assistant's own editor (0.23.0): keep the stored config on open, kick off a
     // background snapshot if the session has none yet (never blocking the drawer), coalesce saves in one editor
@@ -3343,6 +3403,8 @@ export class FunctionsBoard extends HTMLElement {
     _leaveDrawerMode() {
       if (this._drawer && this._drawer.mode === 'debug') this._dbgStop();
       if (this._drawer && this._drawer.mode === 'sandbox') { this._sbxEnd(); this._testCondsSoon(0); }
+      if (this._drawer && this._drawer.mode === 'tune') return this._tuneLeave();
+      return true;
     }
     _fmtState(k, state) {
       const st = this._hass.states[k];

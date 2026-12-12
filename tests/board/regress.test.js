@@ -4809,7 +4809,7 @@ test('0.23.0 Editor undo: automation, script and scene edits, background snapsho
   await el(page, (b) => { b._snaps._first = null; b._snaps._opened = null; b._snaps._failed = null; b._undoStack = []; b._redoStack = []; b._renderUndo(); });
 
   // 1. Open automation in Home Assistant's editor drawer while snapshot is blocked
-  await el(page, (b, k) => b._openItem(b._model.nodes.get(k)), AUTO_K);
+  await el(page, (b, k) => b._openItem(b._model.nodes.get(k), true), AUTO_K);
   const drawerOpenNow = await el(page, (b) => !b._$.drawer.hidden && b._drawer && b._drawer.mode === 'frame');
   const bgSnapStarted = await until(() => ((fake.snapAsked || []).includes('write')) || null, 4000).catch(() => null);
   check('0.23.0 Editor opens immediately while background snapshot starts without blocking',
@@ -4889,7 +4889,7 @@ test('0.23.0 Editor undo: automation, script and scene edits, background snapsho
   const SCR_K = 'script.close_garage', soid = 'close_garage';
   const origScr = JSON.parse(JSON.stringify(fake.scripts[soid]));
   await el(page, (b) => { b._undoStack = []; b._redoStack = []; b._renderUndo(); });
-  await el(page, (b, k) => b._openItem(b._model.nodes.get(k)), SCR_K);
+  await el(page, (b, k) => b._openItem(b._model.nodes.get(k), true), SCR_K);
   await el(page, async (b, k) => { const w = b._edWatch.get(k); if (w && w.ready) await w.ready; }, 'script:' + soid);
   const scr2 = Object.assign({}, origScr, { alias: 'Close garage edited' });
   await fake.api('POST', 'config/script/config/' + soid, scr2);
@@ -4921,7 +4921,7 @@ test('0.23.0 Editor undo: automation, script and scene edits, background snapsho
   // 8. Open in a new tab keeps watching even after closing the drawer
   await page.evaluate(() => { window.__fbOrigOpen = window.open; window.open = () => null; });
   await el(page, (b) => { b._undoStack = []; b._redoStack = []; b._renderUndo(); });
-  await el(page, (b, k) => b._openItem(b._model.nodes.get(k)), SCR_K);
+  await el(page, (b, k) => b._openItem(b._model.nodes.get(k), true), SCR_K);
   await el(page, async (b, k) => { const w = b._edWatch.get(k); if (w && w.ready) await w.ready; }, 'script:' + soid);
   await fbq(page, '.drawer [data-act="newtab"]').click();
   await el(page, (b) => b._closeDrawer());
@@ -4938,7 +4938,7 @@ test('0.23.0 Editor undo: automation, script and scene edits, background snapsho
   await fake.setState(YAML_K, 'on', { id: 'yaml_only_uid', friendly_name: 'Garage YAML only' });
   await el(page, async (b, l) => { b._store.changed('reg'); await b._reload(); await b._open(l, true); }, lid);
   const errsBeforeYaml = await el(page, (b) => b._ha.errors.length);
-  await el(page, (b, k) => b._openItem(b._model.nodes.get(k)), YAML_K);
+  await el(page, (b, k) => b._openItem(b._model.nodes.get(k), true), YAML_K);
   await fake.idle(250);
   const yamlRes = await el(page, (b) => ({ watching: b._edWatch.has('automation:yaml_only_uid'), errs: b._ha.errors.length }));
   await el(page, (b) => b._closeDrawer());
@@ -5039,5 +5039,290 @@ test('Scoped restore refuses a changed preview before the first write', async ({
   await rename('Another editor');
   const error = await el(page, async (b) => { await b._snapGo(); return b._snr?.err; });
   check('Scoped preview is stale and the other editor wins', /review this snapshot/.test(error) && fake.autos[aid].alias === 'Another editor', error);
+  await ctx.close();
+});
+
+test('0.24.0 delayed Tune drawers and contextual actions', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const result = await el(page, async (b, keys) => {
+    const [first, second] = keys.map((k) => b._model.nodes.get(k));
+    const fetchConfig = b._fetchConfig;
+    let release;
+    b._fetchConfig = (k) => k === first.key ? new Promise((resolve) => { release = resolve; }) : fetchConfig.call(b, k);
+    const late = b._tuneOpen(first);
+    await b._tuneOpen(second);
+    release({ alias: 'Outdated' });
+    await late;
+    b._fetchConfig = fetchConfig;
+    const identity = b._tune.key === second.key && b._tune.runtimeCfg.alias !== 'Outdated';
+    b._closeDrawer();
+
+    const previous = b._store.get('cfg:' + first.key);
+    b._store.put('cfg:' + first.key, { triggers: [{ trigger: 'state' }] });
+    const plain = b._canExplainTemplate(first);
+    b._store.put('cfg:' + first.key, { actions: [{ data: { message: '{{ now() }}' } }] });
+    const tpl = b._canExplainTemplate(first);
+    b._store.put('cfg:' + first.key, previous);
+
+    const routes = [], open = b._openDrawer, panels = b._hass.panels;
+    b._openDrawer = (url) => routes.push(url);
+    b._nrCache = { slug: 'abc_nodered', need: true, groups: [] };
+    b._hass.panels = { app: {} };
+    b._openNodeRed();
+    b._hass.panels = { custom: { url_path: 'my-red', config: { addon: 'abc_nodered' } } };
+    b._openNodeRed();
+    b._nrCache = null;
+    b._nrWait = false;
+    b._hass.panels = panels;
+    b._openDrawer = open;
+
+    return { identity, plain, tpl, routes };
+  }, GARAGE);
+  check('A late response cannot replace a newer Tune session', result.identity, result);
+  check('Template Studio follows inspectable template fields', !result.plain && result.tpl, result);
+  check('Node-RED uses HA App or the registered sidebar route', result.routes.join() === '/app/abc_nodered,/my-red', result);
+  check('No unknown calls or errors while switching drawers', !fake.unknown.length && !page.logs.length, page.logs);
+  await ctx.close();
+});
+
+test('0.24.0 Tune pins, draft validation, stale saves and frame membership', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const key = GARAGE[0], aid = fake.states.get(key).attributes.id;
+  fake.autos[aid].triggers[0].for = { minutes: 5 };
+  const open = () => el(page, (b, k) => b._tuneOpen(b._model.nodes.get(k)), key);
+  await open();
+  const drawer = (q) => fbq(page, '.drawer ' + q);
+  const pins = drawer('[data-act="tune-pins"]');
+  await pins.click();
+  const boxes = drawer('[data-pin]');
+  await boxes.nth(0).check();
+  await boxes.nth(1).check();
+  const ids = await boxes.evaluateAll((xs) => xs.slice(0, 2).map((x) => x.dataset.pin));
+  await drawer('[data-act="tune-move"][data-dir="1"]').first().click();
+  await pins.click();
+  await el(page, (b) => b._closeDrawer());
+  await open();
+  const order = await drawer('.tncontrols > .tncontrol').evaluateAll((xs) => xs.map((x) => x.dataset.key));
+  check('Tune remembers ordered field pins without touching HA', order.join() === ids.reverse().join()
+    && await el(page, (b) => !b._tuneDirty()), order);
+  await pins.click();
+  await boxes.first().uncheck();
+  await boxes.first().uncheck();
+  await pins.click();
+  await pins.click();
+  await boxes.first().check();
+  await drawer('[data-act="tune-unpin"]').click();
+  check('Reset pins clears presentation only', await drawer('[data-pin]:checked').count() === 0 && await el(page, (b) => !b._tuneDirty()));
+  await pins.click();
+  await drawer('.tndur [data-part="m"]').fill('12');
+  await drawer('.tndur [data-part="m"]').fill('');
+  check('Incomplete duration blocks Save and Try', await drawer('[data-act="tune-save"]').isDisabled()
+    && await drawer('[data-act="tune-try"]').isDisabled());
+  await drawer('.tndur [data-part="m"]').fill('13');
+  page.once('dialog', (d) => d.dismiss());
+  await drawer('[data-act="close"]').click();
+  check('Canceling dismissal leaves the draft in the drawer', await drawer('.tndur [data-part="m"]').inputValue() === '13');
+  fake.autos[aid].alias = 'Changed elsewhere';
+  await drawer('[data-act="tune-save"]').click();
+  await drawer('[role="alert"]').waitFor();
+  check('Refuse external change and preserve the draft', fake.autos[aid].alias === 'Changed elsewhere'
+    && fake.autos[aid].triggers[0].for.minutes === 5 && await drawer('.tndur [data-part="m"]').inputValue() === '13');
+  await drawer('[data-act="tune-reset"]').click();
+  const point = await el(page, (b) => {
+    const v = b._$.vp, rect = v.getBoundingClientRect();
+    for (let x = rect.left + 24; x < rect.right; x += 20) {
+      for (let y = rect.top + 24; y < rect.bottom; y += 20) {
+        const hit = v.getRootNode().elementFromPoint(x, y);
+        if (hit && v.contains(hit) && !hit.closest('button,.drawer,.node,.legend,.zoom,.nodebar,.hit,.toast')) return { x, y };
+      }
+    }
+  });
+  await page.mouse.click(point.x, point.y);
+  check('A background click closes a clean drawer', await el(page, (b) => !b._drawer));
+  const kept = await el(page, (b, k) => {
+    const n = b._model.nodes.get(k), L = b._layout(b._model.label);
+    const f = { id: 'frame1', title: 'Garage', x: n.x - 4, y: n.y - 4, w: n.w + 8, h: n.h + 8 };
+    L.frames.push(f);
+    const inside = () => b._inFrame(f).filter((x) => x.n).map((x) => x.n.key).sort().join();
+    const before = inside();
+    b._arrange();
+    const after = inside();
+    b._place();
+    return [before, after, inside()];
+  }, key);
+  check('Auto-arrange and redraw preserve frame membership', kept[0].includes(key) && new Set(kept).size === 1, kept);
+  check('No unknown calls or page errors', !fake.unknown.length && !page.logs.length, page.logs);
+  await ctx.close();
+});
+
+// 0.24.0 Tune panel: opens separately from Edit, tunes durations/mode/enabled losslessly, Try in sandbox runs unsaved values
+// (including expanded blueprint inputs), Save + Undo through Writer/Recorder, YAML read-only, Open in Home Assistant
+test('0.24.0 Tune panel: quick-edit values, Try in sandbox, Save and Undo, blueprints, YAML read-only, Open in HA', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  const lid = await openFn(page, /garage/i);
+
+  const AUTO_K = 'automation.garage_start_open_timer';
+  const aid = fake.states.get(AUTO_K).attributes.id;
+  fake.autos[aid].triggers[0].for = { minutes: 5 };
+  await el(page, (b) => b._store.changed('cfg:'));
+  const origAuto = JSON.parse(JSON.stringify(fake.autos[aid]));
+
+  // 1. Open the HA editor first, then choose Tune explicitly.
+  await el(page, (b, k) => b._select(k), AUTO_K);
+  await fbq(page, '.nodebar [data-act="open"]').click();
+  check('0.24.0 Edit opens the HA editor directly', await el(page, (b, id) =>
+    b._drawer?.url === '/config/automation/edit/' + id && !b._tune, aid));
+  await el(page, (b) => b._closeDrawer());
+  await fbq(page, '.nodebar [data-act="tune"]').click();
+  await fbq(page, '.drawer .tune .tnstep').first().waitFor({ state: 'attached' });
+  const opened = await el(page, (b) => ({
+    mode: b._drawer && b._drawer.mode,
+    steps: b._$.drawer.querySelectorAll('.tnstep').length,
+    haBtn: !!b._$.drawer.querySelector('[data-act="tune-ha"]'),
+    saveDis: !!(b._$.drawer.querySelector('[data-act="tune-save"]') || {}).disabled,
+    durMin: (b._$.drawer.querySelector('.tndur input[data-part="m"]') || {}).value,
+  }));
+  check('0.24.0 Tune opens separately with plain-language steps, duration field, Open in HA, and Save disabled while clean',
+    opened.mode === 'tune' && opened.steps >= 2 && opened.haBtn && opened.saveDis && opened.durMin === '5', opened);
+  if (opened.mode !== 'tune') { await ctx.close(); return; }
+
+  // 2. Edit duration (for: -> 12 min), flip mode to queued (reveals max), and disable last action step
+  await fbq(page, '.drawer .tndur input[data-part="m"]').first().fill('12');
+  await fbq(page, '.drawer [data-key="basics"] summary').click();
+  await fbq(page, '.drawer select[name="tn_mode"]').selectOption('queued');
+  await fbq(page, '.drawer input[name="tn_max"]').fill('4');
+  await fbq(page, '.drawer [data-key="logic"] summary').click();
+  await fbq(page, '.drawer .tnstep input[data-tn-en]').last().uncheck();
+  const dirty = await el(page, (b) => ({
+    saveDis: !!(b._$.drawer.querySelector('[data-act="tune-save"]') || {}).disabled,
+    resetBtn: !!b._$.drawer.querySelector('[data-act="tune-reset"]'),
+    maxVisible: !(b._$.drawer.querySelector('.tnmax') || {}).hidden,
+  }));
+  check('0.24.0 Editing duration, mode/max, and step toggle enables Save and shows Reset',
+    !dirty.saveDis && dirty.resetBtn && dirty.maxVisible, dirty);
+
+  // 3. Try in sandbox runs the UNSAVED tuned config (does not save to HA) and offers Back to Tune
+  await fbq(page, '.drawer [data-act="tune-try"]').click();
+  await until(() => el(page, (b, k) => (b._sbxOn() && b._sbx.opts.items.some((x) => x.id === k)) || null, AUTO_K), 10000);
+  const sbxCheck = await el(page, (b, k) => {
+    const it = b._sbx.opts.items.find((x) => x.id === k);
+    const acts = it && (it.cfg.actions || it.cfg.action) || [];
+    const trigs = it && (it.cfg.triggers || it.cfg.trigger) || [];
+    return {
+      mode: it && it.cfg.mode,
+      max: it && it.cfg.max,
+      forMin: trigs[0] && trigs[0].for && trigs[0].for.minutes,
+      lastActEnabled: acts[acts.length - 1] && acts[acts.length - 1].enabled,
+      toast: b._$.toast.textContent || '',
+    };
+  }, AUTO_K);
+  const storedStillOrig = JSON.stringify(fake.autos[aid]) === JSON.stringify(origAuto);
+  check('0.24.0 Try in sandbox runs unsaved duration, mode/max, and disabled step without modifying Home Assistant',
+    sbxCheck.mode === 'queued' && sbxCheck.max === 4 && sbxCheck.forMin === 12 && sbxCheck.lastActEnabled === false
+    && storedStillOrig && /Back to Tune/.test(sbxCheck.toast), { sbxCheck, storedStillOrig });
+
+  // Click Back to Tune -> restores unsaved edits!
+  await fbq(page, '.toast:not([hidden]) [data-act="toast-act"]').click();
+  await fbq(page, '.drawer .tune .tnstep').first().waitFor({ state: 'attached', timeout: 8000 });
+  const backDirty = await el(page, (b) => ({
+    mode: (b._$.drawer.querySelector('select[name="tn_mode"]') || {}).value,
+    durMin: (b._$.drawer.querySelector('.tndur input[data-part="m"]') || {}).value,
+    saveDis: !!(b._$.drawer.querySelector('[data-act="tune-save"]') || {}).disabled,
+  }));
+  check('0.24.0 Back to Tune reopens Tune panel with unsaved edits intact',
+    backDirty.mode === 'queued' && backDirty.durMin === '12' && !backDirty.saveDis, backDirty);
+
+  // 4. Save writes through Writer/Recorder and Undo takes it back
+  await el(page, (b) => { b._undoStack = []; b._redoStack = []; b._renderUndo(); });
+  await fbq(page, '.drawer [data-act="tune-save"]').click();
+  await until(() => el(page, (b) => (b._undoStack.length === 1 && !b._tune?.saving) || null), 10000);
+  const afterSave = await el(page, (b) => ({ undoLen: b._undoStack.length, text: b._undoStack[0] ? b._undoStack[0].text : '', saveDis: !!(b._$.drawer.querySelector('[data-act="tune-save"]') || {}).disabled }));
+  check('0.24.0 Save writes tuned config through Writer and records an Undo step',
+    afterSave.undoLen === 1 && /Tune /.test(afterSave.text) && afterSave.saveDis && fake.autos[aid].mode === 'queued', afterSave);
+
+  await el(page, (b) => b._undo());
+  await until(() => (fake.autos[aid].mode === origAuto.mode) || null, 10000);
+  check('0.24.0 Undo puts the original config back', JSON.stringify(fake.autos[aid]) === JSON.stringify(origAuto), { now: fake.autos[aid].mode, orig: origAuto.mode });
+
+  // 5. Open in Home Assistant jumps from Tune straight to HA's editor frame
+  await fbq(page, '.drawer [data-act="tune-ha"]').click();
+  await until(() => el(page, (b) => (b._drawer && b._drawer.mode === 'frame' && /\/config\/automation\/edit\//.test(b._drawer.url)) || null), 5000);
+  check('0.24.0 Open in Home Assistant opens Home Assistant\'s editor in the drawer',
+    await el(page, (b) => b._drawer && b._drawer.mode === 'frame' && /\/config\/automation\/edit\//.test(b._drawer.url)));
+  await el(page, (b) => b._closeDrawer());
+
+  // 6. Blueprint automation: inputs from blueprint/list, edit input, Try in sandbox expands via blueprint/substitute, Save + Undo
+  const BP_PATH = 'homeassistant/motion_light.yaml';
+  fake.blueprints.automation[BP_PATH] = {
+    blueprint: {
+      name: 'Motion-activated Light',
+      domain: 'automation',
+      input: {
+        motion_entity: { name: 'Motion Sensor', selector: { entity: { domain: 'binary_sensor' } } },
+        light_target: { name: 'Light', selector: { target: { entity: { domain: 'light' } } } },
+        no_motion_wait: { name: 'Wait time', default: 120, selector: { number: { min: 0, max: 3600 } } },
+      },
+    },
+    mode: 'restart',
+    triggers: [{ trigger: 'state', entity_id: { '!input': 'motion_entity' }, to: 'on' }],
+    actions: [
+      { action: 'light.turn_on', target: { '!input': 'light_target' } },
+      { delay: { '!input': 'no_motion_wait' } },
+      { action: 'light.turn_off', target: { '!input': 'light_target' } },
+    ],
+  };
+  const BP_ID = 'bp_garage_1', BP_K = 'automation.garage_motion_bp';
+  fake.autos[BP_ID] = {
+    id: BP_ID,
+    alias: 'Garage motion blueprint',
+    use_blueprint: {
+      path: BP_PATH,
+      input: { motion_entity: 'binary_sensor.garage_motion', light_target: { entity_id: 'light.garage' }, no_motion_wait: 120 },
+    },
+  };
+  fake.entities.set(BP_K, { entity_id: BP_K, id: 'fbbp1', platform: 'automation', unique_id: BP_ID, labels: [lid], area_id: null, device_id: null, disabled_by: null, hidden_by: null, name: null, original_name: 'Garage motion blueprint', icon: null, categories: {}, config_entry_id: null, has_entity_name: false, entity_category: null, options: {} });
+  await fake.setState(BP_K, 'on', { id: BP_ID, friendly_name: 'Garage motion blueprint' });
+  await el(page, async (b, l) => { b._store.changed('reg'); await b._reload(); await b._open(l, true); }, lid);
+
+  await el(page, (b, k) => b._tuneOpen(b._model.nodes.get(k)), BP_K);
+  await fbq(page, '.drawer .tune input[data-tn-bp="no_motion_wait"]').waitFor({ timeout: 8000 });
+  await fbq(page, '.drawer .tune input[data-tn-bp="no_motion_wait"]').fill('45');
+  await fbq(page, '.drawer [data-act="tune-try"]').click();
+  await until(() => el(page, (b, k) => (b._sbxOn() && b._sbx.opts.items.some((x) => x.id === k)) || null, BP_K), 10000);
+  const bpSbxDelay = await el(page, (b, k) => {
+    const it = b._sbx.opts.items.find((x) => x.id === k);
+    return it && it.cfg && it.cfg.actions && it.cfg.actions[1] && it.cfg.actions[1].delay;
+  }, BP_K);
+  check('0.24.0 Blueprint: Try in sandbox expands edited blueprint inputs (delay=45)', bpSbxDelay === 45, bpSbxDelay);
+
+  await fbq(page, '.toast:not([hidden]) [data-act="toast-act"]').click();
+  await fbq(page, '.drawer .tune input[data-tn-bp="no_motion_wait"]').waitFor({ timeout: 8000 });
+  await fbq(page, '.drawer [data-act="tune-save"]').click();
+  await until(() => (fake.autos[BP_ID].use_blueprint.input.no_motion_wait === 45) || null, 10000);
+  await el(page, (b) => b._undo());
+  await until(() => (fake.autos[BP_ID].use_blueprint.input.no_motion_wait === 120) || null, 10000);
+  check('0.24.0 Blueprint: Save and Undo preserve stored use_blueprint.input', fake.autos[BP_ID].use_blueprint.input.no_motion_wait === 120);
+
+  // 7. YAML-only automation opens read-only in Tune with disabled Save
+  const YAML_K = 'automation.garage_yaml_tune';
+  fake.autoByEntity[YAML_K] = { id: 'yaml_tune_uid', alias: 'Garage YAML tune', triggers: [{ trigger: 'state', entity_id: 'cover.garage_door', to: 'open' }], actions: [] };
+  fake.entities.set(YAML_K, { entity_id: YAML_K, id: 'fbyamltune', platform: 'automation', unique_id: 'yaml_tune_uid', labels: [lid], area_id: null, device_id: null, disabled_by: null, hidden_by: null, name: null, original_name: 'Garage YAML tune', icon: null, categories: {}, config_entry_id: null, has_entity_name: false, entity_category: null, options: {} });
+  await fake.setState(YAML_K, 'on', { id: 'yaml_tune_uid', friendly_name: 'Garage YAML tune' });
+  await el(page, async (b, l) => { b._store.changed('reg'); await b._reload(); await b._open(l, true); }, lid);
+  await el(page, (b, k) => b._tuneOpen(b._model.nodes.get(k)), YAML_K);
+  await fbq(page, '.drawer .tune .warnbox').waitFor({ timeout: 8000 });
+  const yamlState = await el(page, (b) => ({
+    warn: (b._$.drawer.querySelector('.warnbox') || {}).textContent || '',
+    saveDis: !!(b._$.drawer.querySelector('[data-act="tune-save"]') || {}).disabled,
+    aliasDis: !!(b._$.drawer.querySelector('input[name="tn_alias"]') || {}).disabled,
+  }));
+  check('0.24.0 YAML-only automation opens read-only in Tune with Save disabled',
+    /YAML/.test(yamlState.warn) && yamlState.saveDis && yamlState.aliasDis, yamlState);
+
+  check('0.24.0 Tune panel: no unknown calls and no errors', fake.unknown.length === 0 && page.logs.length === 0, { unknown: fake.unknown, logs: page.logs });
   await ctx.close();
 });

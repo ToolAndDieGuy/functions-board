@@ -69,7 +69,12 @@ export const noderedPart = {
       const c = this._nrCache;
       if (!c || !c.slug) return;
       this._nrWait = true;
-      this._openDrawer(c.need || !c.base ? `/hassio/ingress/${c.slug}` : c.base + (sub || ''), title || T('node_red'));
+      // Use HA's registered sidebar route or the generic App panel when the app needs opening.
+      const panels = this._hass.panels || {};
+      const panel = Object.values(panels).find((p) => p.config?.addon === c.slug && p.url_path);
+      const path = panel ? '/' + panel.url_path : panels.app ? '/app/' + encodeURIComponent(c.slug)
+        : '/hassio/ingress/' + encodeURIComponent(c.slug);
+      this._openDrawer(c.need || !c.base || (!sub && (panel || panels.app)) ? path : c.base + (sub || ''), title || T('node_red'));
     },
     // the flows that trigger on, read, change or run a piece of the function: boxes wired to those pieces
     async _nrNodes(nodes, edges) {

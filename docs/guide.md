@@ -80,6 +80,14 @@ The screenshots come from the demo setup the tests run on: a garage door that st
 </tr>
 </table>
 
+### Quick Tune
+
+**Edit**, a double-click and Enter open Home Assistant for an automation or script. **Tune** opens its adjustments.
+Use **Edit pins** to choose your frequent settings, reorder them or reset your personal choices. Other controls and
+the full steps remain available. The sandbox uses the draft. Save checks the stored configuration again before
+writing and supports Undo. If someone else has edited it, review their changes before reapplying yours. This
+check cannot rule out another edit arriving during the write. YAML-only items and saved versions are read-only.
+
 ## Debugging
 
 **The debugger** lists what happened in the function, with what caused each step: here a test set the garage door to open, which ran "Garage: start open timer", which started the timer. Picking a row lights up the chain that led to it, one step at a time.

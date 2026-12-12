@@ -7,7 +7,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { TPL_CATALOG, TPL_HA_VERSION } = require('../lib/board-lib');
+const { TPL_CATALOG, TPL_HA_VERSION, expandBlueprint } = require('../lib/board-lib');
 const TPL_CORPUS = require('../tpl/corpus.json');
 const TPL_PARSE = require('../tpl/parsed.json');
 // the corpus's templates and the blocks' presets as compiled (block_*), by their text
@@ -46,6 +46,7 @@ class FakeHA {
     this.autos = clone(s.autos);
     this.scripts = clone(s.scripts);
     this.autoByEntity = clone(s.autoByEntity);
+    this.blueprints = { automation: {}, script: {} };
     this.entries = clone(s.entries);
     this.store = { data: clone((opts.store && opts.store.data) || {}), revs: clone((opts.store && opts.store.revs) || {}), mode: opts.mode || s.mode || 'organise' };
     this.versions = {};
@@ -365,7 +366,25 @@ class FakeHA {
       case 'call_service': return this.service(m.domain, m.service, m.service_data, m.target);
       case 'mobile_app_notification_action': return null;
       case 'supervisor/api': throw new HAError('unknown_command', 'Unknown command.');
-      case 'blueprint/substitute': throw new HAError('not_found', 'Blueprint not found');
+      case 'blueprint/list': {
+        const dom = m.domain === 'script' ? 'script' : 'automation';
+        const map = (this.blueprints && this.blueprints[dom]) || {};
+        const out = {};
+        for (const [p, bp] of Object.entries(map)) {
+          if (bp && bp.error) out[p] = { error: bp.error };
+          else out[p] = { metadata: clone((bp && (bp.metadata || bp.blueprint)) || { name: p, domain: dom, input: {} }) };
+        }
+        return out;
+      }
+      case 'blueprint/substitute': {
+        const dom = m.domain === 'script' ? 'script' : 'automation';
+        const bp = this.blueprints && this.blueprints[dom] && this.blueprints[dom][m.path];
+        if (!bp || bp.error) throw new HAError('not_found', 'Blueprint not found');
+        const raw = bp.raw || bp;
+        const substituted_config = expandBlueprint(raw, m.input || {}, bp.metadata || bp.blueprint || null);
+        if (!substituted_config) throw new HAError('not_found', 'Blueprint not found');
+        return { substituted_config };
+      }
       // the integration's own commands (websocket.py)
       case 'functions_board/get': this._admin(); return { data: clone(this.store.data), revs: clone(this.store.revs), mode: this.store.mode };
       case 'functions_board/set': {

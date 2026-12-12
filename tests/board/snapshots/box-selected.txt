@@ -1,4 +1,4 @@
-style {101437 chars, #4943f473}
+style {105629 chars, #b1fb95ac}
 div.board.m-panel.pc.tracing
   aside.list
     div.lhead
@@ -350,6 +350,9 @@ Related, not in this function. Select it to add it."
           button data-act="open" title="Edit"
             ha-icon icon="mdi:pencil-outline"
             span | Edit
+          button data-act="tune" title="Tune"
+            ha-icon icon="mdi:tune-variant"
+            span | Tune
           button data-act="trace" title="Traces"
             ha-icon icon="mdi:timeline-clock-outline"
             span | Traces

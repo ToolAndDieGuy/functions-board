@@ -478,7 +478,7 @@ export const toolsPart = {
     async _openMessages(key) {
       const m = this._model, n = m && m.nodes.get(key);
       if (!n) return;
-      this._leaveDrawerMode();
+      if (!this._leaveDrawerMode()) return;
       this._capture = null;
       this._drawer = { mode: 'msgs', key };
       const d = this._$.drawer;
@@ -519,7 +519,7 @@ export const toolsPart = {
     async _openImpact(key) {
       const m = this._model, n = m && m.nodes.get(key);
       if (!n) return;
-      this._leaveDrawerMode();
+      if (!this._leaveDrawerMode()) return;
       this._capture = null;
       this._drawer = { mode: 'impact', key };
       const d = this._$.drawer;
