@@ -2187,6 +2187,7 @@ export const STR = {
     snap_rs_scope_all: 'Whole home ({n})',
     snap_rs_scope_fn: '{fn} ({n})',
     snap_rs_none_fn: 'Nothing in {fn} has changed since this snapshot (changes exist elsewhere in your home).',
+    snap_preview_changed: 'The selected items changed. Go back and review this snapshot again.',
     snap_remove_fn: 'Remove {fn} from the board and discard its layout',
     snap_fn_data: 'Layout for {fn}',
     snap_fn_checks: 'Saved checks for {fn}',

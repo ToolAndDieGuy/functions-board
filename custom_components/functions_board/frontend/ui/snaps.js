@@ -1,4 +1,4 @@
-import { P, T, btn, dialog, dialogFoot, errText, esc, field, homeYaml, restorePlan, restoreApply, restoreScope, row, section, seg } from '../lib/index.js';
+import { P, T, btn, canon, dialog, dialogFoot, errText, esc, field, homeYaml, restorePlan, restoreApply, restoreScope, row, section, seg } from '../lib/index.js';
 
 const SNAP_DEF_OPEN = 5;
 const SNAP_DEF_WRITE = 20;
@@ -300,6 +300,7 @@ export const snapsPart = {
         const [got, now] = await Promise.all([this._snaps.get(id), this._snaps.current()]);
         if (this._snr !== r || r.request !== request || r.view !== 'plan') return;
         const items = got.items || {};
+        r.target = items;
         r.plan = restorePlan(items, now);
         r.scoped = r.fnLabel ? restoreScope(r.plan, items, now, r.fnLabel, { ents: this._ents }) : null;
       } catch (e) { if (r.request === request && r.view === 'plan') r.err = errText(e); }
@@ -395,7 +396,19 @@ export const snapsPart = {
       try {
         // how things are now, kept first, so a restore can be put back too
         // (0.22.2: it stands for the session's first write too, so the restore doesn't take a second one)
-        await this._snaps.takeNow('restore');
+        const backup = await this._snaps.takeNow('restore');
+        // Reuse the recovery snapshot to check for changes to selected items and
+        // ownership since preview. Ignore unrelated edits in the other functions.
+        if (scopedFn) {
+          const { items } = await this._snaps.get(backup.snapshot.id);
+          await this._regNow();
+          const latest = restoreScope(restorePlan(r.target, items), r.target, items, scopedFn, { ents: this._ents });
+          const byKey = new Map(latest.map((s) => [s.key, s]));
+          const signature = (s) => s && canon([s.how, s.now, s.target, s.shared?.slice().sort()]);
+          if (steps.some((s) => signature(s) !== signature(byKey.get(s.key)))) throw new Error(T('snap_preview_changed'));
+          if (this._snr !== r) return;
+          if (!this._full()) throw new Error(T('full_manager_only_switch_it'));
+        }
         res = await restoreApply(steps, this._w, {
           setBoard: (d) => {
             if (scopedFn) {

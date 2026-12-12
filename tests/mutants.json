@@ -3907,7 +3907,7 @@
  {
   "name": "restore: put back without a snapshot of now first (0.22.0)",
   "file": "custom_components/functions_board/frontend/ui/snaps.js",
-  "find": "        await this._snaps.takeNow('restore');\n",
+  "find": "        const backup = await this._snaps.takeNow('restore');\n",
   "replace": "",
   "suite": "board-regress",
   "only": "0.22.0 Snapshots: put",

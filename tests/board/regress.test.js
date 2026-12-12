@@ -5025,3 +5025,19 @@ test('0.24.0 Put back filter: toggle between This function and Whole home, resto
   check('0.24.0 Put back filter: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
+
+test('Scoped restore refuses a changed preview before the first write', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  await el(page, (b) => b._snaps.take('named', { name: 'Before' }));
+  const id = fake.snaps.at(-1).meta.id;
+  const aid = fake.states.get('automation.garage_left_open').attributes.id;
+  const rename = (alias) => fake.api('POST', 'config/automation/config/' + aid, { ...fake.autos[aid], alias });
+  await rename('Preview');
+  await el(page, async (b, sid) => { await b._snapOpen(); await b._snapPlan(sid); b._snapScope('fn'); }, id);
+  await rename('Another editor');
+  const error = await el(page, async (b) => { await b._snapGo(); return b._snr?.err; });
+  check('Scoped preview is stale and the other editor wins', /review this snapshot/.test(error) && fake.autos[aid].alias === 'Another editor', error);
+  await ctx.close();
+});

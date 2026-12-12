@@ -183,6 +183,8 @@ While a function is open, switch from **Whole home** to its name to review only 
 its own ticks. Shared resources and removing the open function start unticked in the function view. Selecting a
 shared item can change its settings for everyone. Other labels, functions’ layouts and their checks stay in place.
 Labels and linked entries can reveal shared use, but dashboards and indirect references may go undetected.
+A function restore compares your selection with the recovery snapshot before writing. If anything selected changed,
+return to the list and compare again. Another edit can still arrive after that check.
 
 Automations, scripts and helpers set up in YAML files aren't in snapshots: they live in their files (and Home
 Assistant's backups). Devices, dashboards and Node-RED flows aren't either.
