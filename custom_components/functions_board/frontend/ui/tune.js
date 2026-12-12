@@ -18,9 +18,7 @@ export const tunePart = {
       this._leaveDrawerMode();
       this._capture = null;
       const id = this._itemId(n);
-      const seq = ((this._tune && this._tune.seq) || 0) + 1;
       const t = this._tune = {
-        seq,
         key: n.key,
         dom,
         id,
@@ -51,7 +49,7 @@ export const tunePart = {
         this._fetchConfig(n.key),
         id && !this._ver ? this._readStoredConfig(dom, id) : Promise.resolve(null),
       ]);
-      if (!this._tune || this._tune.seq !== seq || !this._drawer || this._drawer.mode !== 'tune') return;
+      if (this._tune !== t || !this._drawer || this._drawer.mode !== 'tune') return;
 
       t.runtimeCfg = runtimeCfg || null;
       t.readOnly = !storedCfg || !!this._ver;
@@ -59,7 +57,7 @@ export const tunePart = {
 
       if (t.baseCfg && t.baseCfg.use_blueprint && t.baseCfg.use_blueprint.path) {
         const list = await this._ws({ type: 'blueprint/list', domain: dom }, { optional: 'blueprint metadata may be unavailable on older setups', fallback: {} });
-        if (!this._tune || this._tune.seq !== seq || !this._drawer || this._drawer.mode !== 'tune') return;
+        if (this._tune !== t || !this._drawer || this._drawer.mode !== 'tune') return;
         const entry = list && list[t.baseCfg.use_blueprint.path];
         t.bpMeta = (entry && entry.metadata) || null;
       }
