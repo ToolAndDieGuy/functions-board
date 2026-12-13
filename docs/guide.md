@@ -26,6 +26,7 @@ Everything the board does, feature by feature. The [README](../README.md) has th
 - [Replacing an entity or a device](#replacing-an-entity-or-a-device)
 - [Testing](#testing)
 - [Top to bottom](#top-to-bottom)
+- [Big functions: bundles](#big-functions-bundles)
 - [Versions](#versions)
 - [Snapshots of your home](#snapshots-of-your-home)
 - [Notifications](#notifications)
@@ -43,6 +44,7 @@ Everything the board does, feature by feature. The [README](../README.md) has th
 - **One board per function.** A function is a Home Assistant label. Everything carrying it is on the board, and still lives in its usual place under Settings.
 - **Arrows read from your configs:** what triggers each automation, what it checks, what it changes and which scripts it runs, including area, floor and label targets, purpose-specific triggers (a light turning on, a door opening), what template and other derived helpers read, scenes and groups (the box says how many things a scene sets or a group holds, without an arrow to each), and the buttons on a notification with the automations that answer them. Blueprint automations are read as Home Assistant fills them in. Real loops (an automation whose own effects can set it off again) are marked.
 - **Laid out for you:** arrows are colored by what they do (orange sets something off, blue changes it, aqua runs a script) and run square-cornered from left to right in their own lanes, never alongside each other, from three points on each side of a box. Lines that share a point branch off it at a dot; point at a box (or select it) and its arrows are traced end to end through the shared line while the others fade; lines that cross without meeting hop over each other; arrows running back carry arrowheads along the way. A function flows left to right, or top to bottom if you choose. Boxes line up with what they connect to, separate chains are packed together, and **Auto-arrange** lays out a function again at any time, and runs on every import; **Keep in place** in a box's bar leaves that box where you put it, and Undo puts your own arrangement back. **Arrows → Style → Curved arrows** brings back curved arrows.
+- **Bundles:** boxes wired exactly alike (thirty settings read by one flow, say) sit together in a tray and share one arrow, marked with how many it stands for. See [Big functions](#big-functions-bundles).
 - **Click a box** to light up its chain; **Layout → Arrows…** chooses how far (upstream, downstream, both) and which kinds of arrow show. A selected box's bar has what you use most: **Edit** (Home Assistant's own editor, or a helper's settings, without leaving the board), **Tune** (see [Tuning](#tuning-an-automation)), **Runs** for an automation or script (its own runs) or **History** for anything else, and **More** with the rest, only what applies to that box: its traces, Where used, explaining its template (when it has one), watching its triggers, testing it, turning it off, Replace, keeping it in place, taking it out of the function, and Delete. A double-click or Enter on a box is Edit. Opening a UI-made automation, script or scene in Home Assistant's editor starts a **Before a change** snapshot in the background (if the session has none yet, without making the editor wait), and in Full manager mode saves made in that editor session coalesce into a single **Undo** step on the board's toolbar. A click on the board's empty space closes the panel open beside it (Home Assistant's editor, a sandbox and the debugger stay open, so nothing is lost).
 - **Live:** states on every box, runs pulse as they happen, last-run failures and unavailable entities are flagged, and **Runs** lists every run in the function; picking one lights the arrows it actually used.
 - **Import** finds the functions already in your setup. It traces every automation and script (and your Node-RED flows, while the board reads them) and groups the ones that trigger, change or call each other, start from the same device, or are named as one system, with the categories you already use, and shows what is left over. Where two groups may be one system it offers to merge them and says why; a merged group shows what it's made from and can be separated again, so you decide where one system ends. Import them all or one at a time, start from labels you already have, or pick items by hand.
@@ -217,6 +219,28 @@ When a device dies and its replacement comes in with new names, or an entity is 
 The **Layout** menu (in the toolbar) sets which way a function flows: **left to right** (the default) or **top to bottom**, like a sequential function chart: what sets things off at the top, arrows leaving each box by its bottom edge and entering the next by its top. Each function keeps its own direction. Switching lays the whole function out again and lets go of boxes kept in place (Undo puts it all back). A row that would get too wide wraps: inputs move up a row and end points down a row, so a script that drives thirty things doesn't make one row thirty boxes wide. The arrows follow the same rules both ways: never closer than 16 px, never through a box, a hop at every crossing.
 
 ![The Garage function flowing top to bottom: the garage door at the top, the automations it sets off below it, then the timer, "Garage: left open" and the "Close garage" script, with arrows leaving each box by its bottom edge](images/down.png)
+
+## Big functions: bundles
+
+Some functions have many boxes wired exactly alike: thirty settings that one automation or flow reads, ten entities
+that each start the same automation and are read by the same two scripts. Drawn one by one, that's a column thousands
+of pixels tall, or dozens of arrows running side by side. So the board puts boxes wired alike into a **bundle**:
+
+- **A tray** holds them as a compact grid, named for what they share ("12 read by Fan control", "10 that start Night check",
+  "4 changed by Close up"). A bundle is four or more boxes with the same arrows, of the same kinds, to and from the
+  same other boxes, or three alike that share arrows with two or more boxes.
+- **One arrow** for each thing they share, drawn thicker and marked with how many arrows it stands for. Every arrow a
+  member has is one of the bundle's, so nothing is hidden: pointing at a box in the tray traces the tray's arrow,
+  selecting it lights it, and the debugger, the sandbox and live runs light it as they would the box's own.
+- **Drag the tray's heading** to move its boxes together (Undo moves them back). **Drag one box out** and it leaves the
+  bundle, with its own arrows again; a box wired differently is never in one.
+- **Keep as frame** (the button on the tray's heading) makes the tray a frame of your own, so its boxes stay together
+  when you arrange the function. Without it, bundles are worked out afresh each time the board is drawn: they're never
+  saved, so they can't go stale.
+- **Layout → Show → Bundle boxes wired alike** turns them off for a function, for you.
+
+Auto-arrange also makes room where arrows had to squeeze: between columns as before, and now between rows too, where
+arrows run back across the function. Arrows leaving one side of a small box start at least 10 px apart.
 
 ## Versions
 

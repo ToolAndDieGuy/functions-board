@@ -1,4 +1,4 @@
-import { BADGES, BoardSync, conflictProblems, findConflicts, impactOf, CAPTURE_KEY, Clock, DEFS, Drawer, EditorWatch, EXACT_RE, FULL_ONLY_TEST, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HOP, HomeSnapshots, ICONS, LANG, Link, NH, NOTIFY_EVENTS, NW, P, PROTO, ROLE_RANK, Recorder, SAME_ORIGIN, SBX_PRESS, STORE, STYLE, Store, T, TARGET_KEYS, TGT_RE, TPL_RE, TYPE, VER_HELPERS, VER_OK_ACTS, WARM_MS, Writer, XH, XW, actionMap, ago, analyze, anchor, arrowGeo, bothWays, btn, buildUses, canon, clash, cleanCheck, cleanLayout, clearOf, clock, cssColor, dialog, dialogFoot, edgeGeom, errText, esc, extent, fill, findFunctions, fitInFrame, findProblems, focusSet, frameMembers, inside, isWrite, layered, lessMotion, loopEdges, markProblems, morph, orthoAll, orthoSides, portYs, regSig, restoreApply, restorePlan, roundPath, setCurved, setDomains, setLang, shorten, sides, toList, toLoose, uid } from './lib/index.js';
+import { BADGES, BoardSync, bundledGraph, findBundles, trayGrid, trayRects, conflictProblems, findConflicts, impactOf, CAPTURE_KEY, Clock, DEFS, Drawer, EditorWatch, EXACT_RE, FULL_ONLY_TEST, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HOP, HomeSnapshots, ICONS, LANG, Link, NH, NOTIFY_EVENTS, NW, P, PROTO, ROLE_RANK, Recorder, SAME_ORIGIN, SBX_PRESS, STORE, STYLE, Store, T, TARGET_KEYS, TGT_RE, TPL_RE, TYPE, VER_HELPERS, VER_OK_ACTS, WARM_MS, Writer, XH, XW, actionMap, ago, analyze, anchor, arrowGeo, bothWays, btn, buildUses, canon, clash, cleanCheck, cleanLayout, clearOf, clock, cssColor, dialog, dialogFoot, edgeGeom, errText, esc, extent, fill, findFunctions, fitInFrame, findProblems, focusSet, frameMembers, inside, isWrite, layered, lessMotion, loopEdges, markProblems, morph, orthoAll, orthoSides, portYs, regSig, restoreApply, restorePlan, roundPath, setCurved, setDomains, setLang, shorten, sides, toList, toLoose, uid } from './lib/index.js';
 
 let REG = null, DESC = null;
 
@@ -387,7 +387,7 @@ export class FunctionsBoard extends HTMLElement {
     </header>
     <div class="stage">
     <div class="vp">
-      <div class="world"><div class="frames"></div><svg class="edges" aria-hidden="true"></svg><svg class="flowx" aria-hidden="true"></svg><div class="nodes" role="group" aria-label="${T('boxes_arrow_keys_follow_the')}"></div><div class="flow"></div><div class="notes"></div><svg class="links" aria-hidden="true"></svg></div>
+      <div class="world"><div class="frames"></div><div class="trays"></div><svg class="edges" aria-hidden="true"></svg><svg class="flowx" aria-hidden="true"></svg><div class="nodes" role="group" aria-label="${T('boxes_arrow_keys_follow_the')}"></div><div class="flow"></div><div class="notes"></div><svg class="links" aria-hidden="true"></svg></div>
       <div class="empty" hidden></div>
       <div class="cardhint" hidden><ha-icon icon="mdi:information-outline"></ha-icon><span>${T('this_card_works_best_in')}</span><button data-act="hint-x" title="${T('dismiss')}">&times;</button></div>
       <div class="frameov" hidden></div>
@@ -412,7 +412,7 @@ export class FunctionsBoard extends HTMLElement {
       const q = (s) => r.querySelector(s);
       this._$ = {
         board: q('.board'), list: q('.list'), title: q('.title'), urtop: q('.urtop'), tools: q('.tools'), pause: q('.pause'), vp: q('.vp'),
-        world: q('.world'), frames: q('.frames'), edges: q('.edges'), nodes: q('.nodes'), notes: q('.notes'),
+        world: q('.world'), frames: q('.frames'), trays: q('.trays'), edges: q('.edges'), nodes: q('.nodes'), notes: q('.notes'),
         empty: q('.empty'), frameov: q('.frameov'), framebar: q('.framebar'), nodebar: q('.nodebar'), legend: q('.legend'), loading: q('.loading'), toast: q('.toast'),
         drawer: q('.drawer'), modal: q('.modal'), cardhint: q('.cardhint'), litbar: q('.litbar'), ttip: q('.ttip'),
         edgebar: q('.edgebar'), links: q('.links'), lh: q('.lh'), sbxpill: q('.sbxpill'), flow: q('.flow'), flowx: q('.flowx'), vtabs: q('.vtabs'),
@@ -1090,7 +1090,8 @@ export class FunctionsBoard extends HTMLElement {
       const u = this._data.ui, f = (u.filters && u.filters[label]) || {};
       const on = (k) => f[k] !== false;
       return { trigger: on('trigger'), condition: on('condition'), source: on('source'), action: on('action'), call: on('call'),
-        outside: f.outside != null ? !!f.outside : u.outside !== false, suggest: f.suggest != null ? !!f.suggest : u.suggest !== false };
+        outside: f.outside != null ? !!f.outside : u.outside !== false, suggest: f.suggest != null ? !!f.suggest : u.suggest !== false,
+        bundles: f.bundles != null ? !!f.bundles : u.bundles !== false };
     }
     _setFlt(label, key, val) {
       const u = this._data.ui;
@@ -1140,7 +1141,7 @@ export class FunctionsBoard extends HTMLElement {
       // after Auto-arrange with boxes kept in place, everything else is laid out together, clear of the kept boxes
       const around = saved.length && fresh.length && saved.every((k) => keep.has(k));
       const V = L.dir === 'down';
-      const lay = around ? fresh : keys, auto = layered(lay, E.filter((e) => !around || (fresh.includes(e.from) && fresh.includes(e.to))), (k) => m.nodes.get(k), (k) => this._kindHead(k), V);
+      const lay = around ? fresh : keys, auto = this._layered(lay, E.filter((e) => !around || (fresh.includes(e.from) && fresh.includes(e.to))), V);
       let dx = 0, dy = 0;
       if (around) {
         const sz = (k) => m.nodes.get(k), kb = saved.map((k) => [L.nodes[k].x, L.nodes[k].y, L.nodes[k].x + sz(k).w, L.nodes[k].y + sz(k).h]);
@@ -1156,6 +1157,8 @@ export class FunctionsBoard extends HTMLElement {
         dx = Math.min(...saved.map((k) => L.nodes[k].x)) - Math.min(...fresh.map((k) => auto.get(k).x));
       }
       this._autoPos = new Map();
+      // (0.28.0) where the layout put each bundle's tray, for the arrows' waypoints
+      auto.forEach((a, k) => { if (k.startsWith('bundle:')) this._autoPos.set(k, [Math.round(a.x + dx), Math.round(a.y + dy)]); });
       keys.forEach((k) => {
         const n = m.nodes.get(k), p = L.nodes[k];
         if (p) { n.x = p.x; n.y = p.y; return; }
@@ -1211,7 +1214,7 @@ export class FunctionsBoard extends HTMLElement {
     _routeFor(e, sd) {
       const r = this._routes && this._routes.get(e.id);
       if (!r || sd[0] !== 'r' || sd[1] !== 'l') return null;
-      const at = (k) => { const p = this._autoPos && this._autoPos.get(k), n = this._model.nodes.get(k); return p && n && p[0] === n.x && p[1] === n.y; };
+      const at = (k) => { const p = this._autoPos && this._autoPos.get(k), n = this._model.nodes.get(k) || (this._trays || []).find((t) => t.id === k); return p && n && Math.round(n.x) === p[0] && Math.round(n.y) === p[1]; };
       return at(e.from) && at(e.to) ? r : null;
     }
 
@@ -1397,7 +1400,9 @@ export class FunctionsBoard extends HTMLElement {
       const m = this._model;
       if (!m) { this._$.edges.innerHTML = ''; return; }
       setCurved(this._data.ui.curved === true);
-      const E = this._visEdges(), F = this._focus, out = [DEFS], labels = [], hits = [], now = Date.now(), PR = PROTO();
+      const E = this._bundleArrows(this._visEdges()), F = this._focus, out = [DEFS], labels = [], hits = [], now = Date.now(), PR = PROTO();
+      const trayOf = new Map((this._trays || []).map((t) => [t.id, t]));
+      this._renderTrays();
       this._$.board.classList.toggle('pc', !!PR.color);
       this._$.board.classList.toggle('full', !!this._full());
       const light = !(this._hass && this._hass.themes && this._hass.themes.darkMode);
@@ -1409,13 +1414,14 @@ export class FunctionsBoard extends HTMLElement {
       const V = this._vert();
       this._$.board.classList.toggle('vert', V);
       const prox = new Map(), boxOf = (k) => {
-        const n = m.nodes.get(k);
+        const n = m.nodes.get(k) || trayOf.get(k);
         if (!V || !n) return n;
         if (!prox.has(k)) prox.set(k, { key: n.key, kind: n.kind, x: n.y, y: n.x, w: n.h, h: n.w });
         return prox.get(k);
       };
       const tp = (x, y) => (V ? [y, x] : [x, y]);
-      const boxes = [...this._visibleKeys()].map(boxOf);
+      // a tray is one box to the arrows: its members are inside it
+      const boxes = [...this._visibleKeys()].filter((k) => !this._trayOf.has(k)).map(boxOf).concat([...trayOf.keys()].map(boxOf));
       const marks = [], condOn = this._data.ui.condres !== false, mids = new Map(), fl = this._flow && this._sbxOn() ? this._flow : null;
       const dot = fl && fl.anim && fl.steps[fl.at] ? fl.steps[fl.at].links.find((l) => l.edge) : null;
       const geo = arrowGeo(E, boxOf, PR.ortho ? orthoSides : sides);
@@ -1445,18 +1451,30 @@ export class FunctionsBoard extends HTMLElement {
         });
       }
       for (const g of geo) {
-        const e = g.e, way = g.gm ? null : this._routeFor(e, g.s);
+        const e = g.e, way = g.gm ? null : this._routeFor(e, g.s), of = e.of || null;
         const gm = g.gm || edgeGeom(g.a, g.b, { sides: g.s, fa: g.fa, fb: g.fb, way, boxes: way ? null : boxes });
-        const hi = !!F && this._focusEdges.has(e.id), live = (this._live.get(e.from) || 0) > now || (this._liveE.get(e.id) || 0) > now;
+        // a bundle's arrow stands for its members' arrows: lit, live or with a problem when any of them is
+        const any = (f) => (of ? of.some(f) : f(e));
+        const hi = !!F && any((x) => this._focusEdges.has(x.id)), live = any((x) => (this._live.get(x.from) || 0) > now || (this._liveE.get(x.id) || 0) > now);
         const cls = ['e', 'role-' + e.role];
-        if (e.loop) cls.push('loop');
-        if (e.prob) cls.push('prob');
+        if (of) cls.push('bdl');
+        if (any((x) => x.loop)) cls.push('loop');
+        if (any((x) => x.prob)) cls.push('prob');
         if (F) cls.push(hi ? 'hi' : 'dim');
         if (live) cls.push('live');
         if (this._selEdge === e.id) cls.push('esel');
         const RC = { trigger: 'trig', action: 'act', call: 'call' };
         const mk = PR.color ? (live ? 'hi' : RC[e.role] || (hi ? 'hi' : 'n')) : live ? 'blue' : e.loop ? 'amber' : hi ? 'hi' : 'n';
         const ms = e.role === 'trigger' ? ` marker-start="url(#fb-${PR.color && !live ? 'dottrig' : hi ? 'dothi' : 'dot'})"` : '';
+        if (of) {
+          // one arrow for many: it says how many, and points to the tray's boxes for the rest (no bar of its own)
+          out.push(`<path class="${cls.join(' ')}" data-edge="${esc(e.id)}" d="${gm.d}" marker-end="url(#fb-${mk})"${ms}></path>`);
+          hits.push(`<path class="hit" d="${gm.d}"><title>${esc(this._edgeTitle(of[0]) + ' · ' + P('bdl_and_more', of.length - 1))}</title></path>`);
+          const r = this._ortho && this._ortho.routes[geo.indexOf(g)], end = r && (trayOf.has(e.from) ? r[0] : r[r.length - 1]);
+          if (end) { const near = trayOf.has(e.from) ? r[1] : r[r.length - 2], dir = near && near[0] < end[0] ? -1 : 1, [cx, cy] = tp(end[0] + dir * 14, end[1] - 7); labels.push(`<text class="bcount${F && !hi ? ' dim' : ''}" x="${cx}" y="${cy}" text-anchor="middle">${of.length}</text>`); }
+          if (dot && of.some((x) => x.id === dot.edge)) out.push(`<circle class="fdot" r="5.5"><animateMotion begin="indefinite" dur="0.65s" fill="freeze" path="${gm.d}"${dot.rev ? ' keyPoints="1;0" keyTimes="0;1" calcMode="linear"' : ''}></animateMotion></circle>`);
+          continue;
+        }
         const title = e.tpls && e.tpls.size ? '' : `<title>${esc(this._edgeTitle(e))}</title>`;
         out.push(`<path class="${cls.join(' ')}" data-edge="${esc(e.id)}" d="${gm.d}" marker-end="url(#fb-${mk})"${ms}></path>`);
         // a wider, invisible copy that is easier to hover; arrows from templates show their live value instead of a title
@@ -1491,6 +1509,9 @@ export class FunctionsBoard extends HTMLElement {
     _busEdgesOf(key) {
       const o = this._ortho;
       if (!o || !key) return null;
+      // (0.28.0) a box in a tray: its tray's arrows are its own
+      const t = this._trayOf && this._trayOf.get(key);
+      if (t) { const ids = o.ids.filter((id, i) => o.boxes[i][0] === t || o.boxes[i][1] === t); return ids.length ? new Set(ids) : null; }
       const ids = o.ids.filter((id, i) => (o.owners[i] || []).some(Boolean) && (o.boxes[i][0] === key || o.boxes[i][1] === key));
       return ids.length ? new Set(ids) : null;
     }
@@ -2047,7 +2068,63 @@ export class FunctionsBoard extends HTMLElement {
     _layOut(keys) {
       const m = this._model, L = this._layout(m.label), E = this._visEdges().filter((e) => e.role !== 'tool');
       const ks = new Set(keys);
-      return layered(keys, E.filter((e) => ks.has(e.from) && ks.has(e.to)), (k) => m.nodes.get(k), (k) => this._kindHead(k), L.dir === 'down');
+      return this._layered(keys, E.filter((e) => ks.has(e.from) && ks.has(e.to)), L.dir === 'down');
+    }
+    // (0.28.0) bundles: boxes wired exactly alike, shown together in a tray with one arrow for each link they share
+    _bundleOn() { return !!this._model && this._flt(this._model.label).bundles !== false; }
+    _bundlesOf(keys, edges) { return this._bundleOn() ? findBundles(keys.filter((k) => !k.startsWith('tool:')), edges.filter((e) => e.role !== 'tool')) : []; }
+    // the automatic layout with each bundle laid out as one box (its tray, its boxes in a grid in it), its boxes then
+    // put in their places
+    _layered(keys, edges, vert) {
+      const m = this._model, size = (k) => m.nodes.get(k), kind = (k) => this._kindHead(k), B = this._bundlesOf(keys, edges);
+      if (!B.length) return layered(keys, edges, size, kind, vert);
+      const G = bundledGraph(keys, edges, B), grids = new Map(B.map((b) => [b.id, trayGrid(b.members, size, vert)]));
+      const auto = layered(G.keys, G.edges, (k) => grids.get(k) || size(k), (k) => (grids.has(k) ? '' : kind(k)), vert);
+      B.forEach((b) => {
+        const p = auto.get(b.id), g = grids.get(b.id);
+        if (p) b.members.forEach((k) => { const [gx, gy] = g.at.get(k); auto.set(k, { x: p.x + gx, y: p.y + gy }); });
+      });
+      return auto;
+    }
+    // the trays as the boxes are now, and the arrows with each tray's members' arrows as one
+    _bundleArrows(E) {
+      const m = this._model, vis = [...this._visibleKeys()], B = this._bundlesOf(vis, E);
+      const trays = B.length ? trayRects(B, (k) => m.nodes.get(k), vis.map((k) => m.nodes.get(k))) : [];
+      this._trays = trays;
+      this._trayOf = new Map(trays.flatMap((t) => t.members.map((k) => [k, t.id])));
+      return trays.length ? bundledGraph(vis, E, trays).edges : E;
+    }
+    _trayTitle(t) {
+      const n = t.members.length, l = t.links.length === 1 ? t.links[0] : null;
+      if (!l) return P('bdl_n', n);
+      const name = this._nameOf(l.other), reads = l.role === 'condition' || l.role === 'source';
+      if (l.dir === 'out') return l.role === 'trigger' ? P('bdl_start', n, { name }) : reads ? P('bdl_read_by', n, { name }) : l.role === 'call' ? P('bdl_run', n, { name }) : P('bdl_change', n, { name });
+      return l.role === 'trigger' ? P('bdl_started_by', n, { name }) : reads ? P('bdl_reading', n, { name }) : l.role === 'call' ? P('bdl_run_by', n, { name }) : P('bdl_changed_by', n, { name });
+    }
+    _renderTrays() {
+      const el = this._$.trays;
+      if (!el) return;
+      const L = this._model && this._layout(this._model.label), trays = this._trays || [];
+      // a tray kept as a frame (the frame holds just its boxes) is the frame: drawn without its own border
+      const fm = L && L.frames.length ? [...frameMembers(L.frames, this._boxesNow()).values()].map((ks) => ks.slice().sort().join('|')) : [];
+      el.innerHTML = trays.map((t) => {
+        const id = esc(t.id), title = esc(this._trayTitle(t)), framed = fm.includes(t.members.slice().sort().join('|'));
+        return `<div class="tray${framed ? ' framed' : ''}" data-bid="${id}" style="left:${+t.x}px;top:${+t.y}px;width:${+t.w}px;height:${+t.h}px">`
+          + (framed ? '' : `<div class="bhead" data-bid="${id}" title="${T('bdl_head_t')}"><span class="btitle">${title}</span>`
+          + (this._ver ? '' : `<button class="bkeep" data-act="bdl-frame" data-bid="${id}" title="${T('keep_as_frame_t')}" aria-label="${T('keep_as_frame')}: ${title}"><ha-icon icon="mdi:select-group"></ha-icon></button>`) + '</div>')
+          + '</div>';
+      }).join('');
+    }
+    // Keep as frame: a frame of the person's own where the tray is, its boxes kept where they are
+    _bundleFrame(id) {
+      const t = (this._trays || []).find((x) => x.id === id), m = this._model;
+      if (!t || !m || this._ver) return;
+      const label = m.label, L = this._layout(label), before = this._snap(label);
+      this._freeze(L);
+      const f = { id: uid(), title: this._trayTitle(t), x: Math.round(t.x), y: Math.round(t.y), w: Math.round(t.w), h: Math.round(t.h) };
+      L.frames.push(f);
+      this._save(); this._renderFrames(); this._drawEdges();
+      this._layoutStep(label, before, T('keep_as_frame'));
     }
     // (0.23.1) Arrange with frames: which frame each box is in is read first (its centre, the smaller frame when in
     // two); each frame's boxes are laid out inside it (the frame grows to hold them, never shrinks); the rest is laid
@@ -2122,6 +2199,7 @@ export class FunctionsBoard extends HTMLElement {
       const items = [
         { act: 'show-tog', data: { tog: 'outside' }, checked: !!u.outside, text: T('show_outside_items') },
         { act: 'show-tog', data: { tog: 'suggest' }, checked: !!u.suggest, text: T('show_related_suggestions') },
+        { act: 'show-tog', data: { tog: 'bundles' }, checked: !!u.bundles, text: T('show_bundles'), title: T('show_bundles_t') },
         { act: 'nr-tog', checked: u0.nodered === true, text: T('show_node_red_flows'), title: T('reads_your_node_red_app') },
       ];
       // Node-RED switched on but not read: why, and the way to let the board in
@@ -2259,6 +2337,16 @@ export class FunctionsBoard extends HTMLElement {
       if (this._pointers.size > 2) return;
       const base = { sx: e.clientX, sy: e.clientY, moved: false }, m = this._model, L = m && this._layout(m.label);
       const nodeEl = e.target.closest('.node'), fhead = e.target.closest('.fhead'), nhead = e.target.closest('.nhead');
+      // (0.28.0) a tray's heading moves its boxes together
+      const bhead = e.target.closest('.bhead');
+      if (bhead && m && !this._ver) {
+        const t = (this._trays || []).find((x) => x.id === bhead.dataset.bid);
+        if (t) {
+          const items = t.members.map((k) => ({ n: m.nodes.get(k), el: this._els.get(k) })).filter((it) => it.n).map((it) => Object.assign(it, { ox: it.n.x, oy: it.n.y }));
+          this._grab(e, Object.assign(base, { type: 'tray', t, el: bhead.parentElement, items, before: this._snap(m.label) }));
+          return;
+        }
+      }
       if (nodeEl && m) {
         const n = m.nodes.get(nodeEl.dataset.key);
         if (n) { this._grab(e, Object.assign(base, { type: 'node', n, el: nodeEl, ox: n.x, oy: n.y, before: this._snap(m.label) })); return; }
@@ -2344,6 +2432,7 @@ export class FunctionsBoard extends HTMLElement {
       }
       if (d.type === 'note') { mv(d.nt, d.ox + dx / k, d.oy + dy / k); d.el.style.left = d.nt.x + 'px'; d.el.style.top = d.nt.y + 'px'; return; }
       if (d.type === 'node') { mv(d.n, d.ox + dx / k, d.oy + dy / k); d.el.style.left = d.n.x + 'px'; d.el.style.top = d.n.y + 'px'; }
+      if (d.type === 'tray') d.items.forEach((it) => { mv(it.n, it.ox + dx / k, it.oy + dy / k); if (it.el) { it.el.style.left = it.n.x + 'px'; it.el.style.top = it.n.y + 'px'; } });
       if (d.type === 'frame') {
         mv(d.f, d.ox + dx / k, d.oy + dy / k);
         d.el.style.left = d.f.x + 'px'; d.el.style.top = d.f.y + 'px';
@@ -2377,6 +2466,8 @@ export class FunctionsBoard extends HTMLElement {
       if (d.type === 'node') {
         if (!d.moved) this._select(d.n.key);
         else { this._freeze(L); L.nodes[d.n.key] = { x: d.n.x, y: d.n.y }; this._save(); this._drawEdges(); this._layoutStep(label, d.before, T('move', { name: d.n.name })); }
+      } else if (d.type === 'tray') {
+        if (d.moved) { this._freeze(L); d.items.forEach((it) => { L.nodes[it.n.key] = { x: it.n.x, y: it.n.y }; }); this._save(); this._drawEdges(); this._layoutStep(label, d.before, P('move_n_boxes', d.items.length)); }
       } else if (d.type === 'pan') {
         if (!d.moved) { if (d.borderFrame) this._selectFrame(d.borderFrame); else { this._select(null); this._clickAway(); } } else { this._fitNext = null; this._saveView(); }
       } else if (d.type === 'frame') {
@@ -2603,6 +2694,7 @@ export class FunctionsBoard extends HTMLElement {
           'note': (el, { need }) => { if (need() && this._model) this._addNote(); },
           // undoable, so no second click to confirm it
           'arr-go': () => { this._closeMenu(); if (this._model) this._arrange(); },
+          'bdl-frame': (el) => this._bundleFrame(el.dataset.bid),
           'arr-dir': (el) => { this._closeMenu(); if (this._model) this._setDir(el.dataset.dir); },
           'pause': (el) => { this._pause(el); },
           'zoomin': () => { this._zoomCenter(1.2); },

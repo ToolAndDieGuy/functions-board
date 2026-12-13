@@ -1,4 +1,4 @@
-export const VERSION = '0.27.0';
+export const VERSION = '0.28.0';
 export const REPO_URL = 'https://github.com/ToolAndDieGuy/functions-board';
 
 /* ---------- the board's words (4.9) ---------- */
@@ -351,6 +351,22 @@ export const STR = {
     simulated_state: 'simulated state',
     show_outside_items: 'Show outside items',
     show_related_suggestions: 'Show related suggestions',
+    show_bundles: 'Bundle boxes wired alike',
+    show_bundles_t: 'Boxes with the same arrows to the same boxes share one arrow, in a tray',
+    bdl_n: { one: '{n} wired alike', other: '{n} wired alike' },
+    bdl_start: { one: '{n} that start {name}', other: '{n} that start {name}' },
+    bdl_read_by: { one: '{n} read by {name}', other: '{n} read by {name}' },
+    bdl_run: { one: '{n} that run {name}', other: '{n} that run {name}' },
+    bdl_change: { one: '{n} that change {name}', other: '{n} that change {name}' },
+    bdl_started_by: { one: '{n} started by {name}', other: '{n} started by {name}' },
+    bdl_reading: { one: '{n} that read {name}', other: '{n} that read {name}' },
+    bdl_run_by: { one: '{n} run by {name}', other: '{n} run by {name}' },
+    bdl_changed_by: { one: '{n} changed by {name}', other: '{n} changed by {name}' },
+    bdl_and_more: { one: 'and {n} more like it', other: 'and {n} more like it' },
+    bdl_head_t: 'These boxes have the same arrows to the same boxes, so they share them. Drag here to move them together; drag one box out to give it its own arrows.',
+    keep_as_frame: 'Keep as frame',
+    keep_as_frame_t: 'Make this a frame of your own, so these boxes stay together when you arrange',
+    move_n_boxes: { one: 'Move {n} box', other: 'Move {n} boxes' },
     reads_your_node_red_app: 'Reads your Node-RED app\'s flows in your browser, through the Node-RED page Home Assistant opens for you, to draw what they trigger on, read and change. The flows last read are kept by the integration, so every board shows them until the next read.',
     node_red_flows_as_of: 'Node-RED flows as of {when}. Open Node-RED to read them again.',
     open_node_red_once_so_the: 'Open Node-RED once, so the board can read its flows.',

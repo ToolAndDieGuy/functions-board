@@ -100,6 +100,9 @@ acts on and how often it's used.
   board's empty space closes it, unless that would lose what the board can't keep (Home Assistant's editor, a sandbox,
   the debugger's recording).
 - **The Key** only explains the board's marks. Switches don't go in it.
+- **Bundles** (0.28.0): what the board works out for itself (a tray around boxes wired alike) is drawn quieter than
+  what the person made: a tray is a light outline with a small heading, a frame a dashed one with its own name. A tray
+  is never saved; **Keep as frame** turns one into the person's own. One arrow for many is thicker, with its count.
 - **Discoverable, not loud:** a feature is found where its object is (a box's bar, the toolbar, the list's Tools), with
   a tooltip and a lead line that says what it does and what it changes. Something that needs a step first (Node-RED
   letting the board in) says so when you switch it on, with the way to do it, rather than waiting to be found.

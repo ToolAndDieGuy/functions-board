@@ -72,6 +72,20 @@ test('a11y', async ({ browser }) => {
     await fbq(page, '.framebar [data-act="frame-alone"]').click(); await page.waitForTimeout(200);
     await audit(page, 'selected frame, move alone', found);
     await fbq(page, '.framebar [data-act="fdel"]').click(); await page.waitForTimeout(200);
+    // 0.28.0: a bundle's tray (its heading and Keep as frame), on an invented model put in for the audit
+    await el(page, (b) => {
+      const mk = (key) => ({ key, kind: 'member', domain: key.split('.')[0], name: key.split('.')[1], icon: 'mdi:circle-outline', badges: new Set(), w: 240, h: 62, x: 0, y: 0 });
+      const ks = [1, 2, 3, 4, 5].map((i) => 'input_number.s' + i), nodes = new Map(['automation.flow', ...ks].map((k) => [k, mk(k)]));
+      b._model = { label: 'fbx-a11y-bundle', nodes, edges: ks.map((k) => ({ id: k + '>automation.flow', from: k, to: 'automation.flow', role: 'condition', svcs: new Set(), tfs: [], anyTrig: true })) };
+      b._layout('fbx-a11y-bundle').nodes = {};
+      b._place(); b._render();
+    });
+    await fbq(page, '.tray .bkeep').waitFor({ state: 'attached', timeout: 5000 });
+    await audit(page, 'bundle tray', found);
+    await fbq(page, '.tray .bkeep').focus(); await page.waitForTimeout(150);
+    await audit(page, 'bundle tray, Keep as frame focused', found);
+    await el(page, (b, l) => b._open(l), lid);
+    await fbq(page, '.nodes .node[data-key="cover.garage_door"]').waitFor({ timeout: 10000 });
     for (const act of ['debug', 'runs', 'versions']) {
       await fbq(page, `[data-act="${act}"]`).first().click();
       await fbq(page, '.drawer .dhead').waitFor({ timeout: 5000 }); await page.waitForTimeout(1200);

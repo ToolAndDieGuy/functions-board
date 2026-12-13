@@ -353,7 +353,9 @@ export function findQuietAutomations(members, ctx, opts = {}) {
 // wrap (top to bottom only): the most a row may span, in px. Boxes stand side by side there, so a script that
 // drives thirty things would make one row thirty boxes wide; its end points (nothing comes after them) move down
 // a row instead, as many as it takes
-export function layeredOnce(keys, edges, size, gapMin, wrap) {
+// rowMin (0.28.0): more room under one box of a column (rowMin[l][i], under its i-th), where level arrows ran
+// squeezed between it and the next
+export function layeredOnce(keys, edges, size, gapMin, wrap, rowMin) {
   const n = keys.length, idx = new Map(keys.map((k, i) => [k, i]));
   const out = Array.from({ length: n }, () => []), inc = Array.from({ length: n }, () => []);
   edges.forEach((e) => {
@@ -390,7 +392,8 @@ export function layeredOnce(keys, edges, size, gapMin, wrap) {
       for (let u = 0; u < n; u++) if (L[u] === l && wired(u)) ly.push(u);
       let ext = ly.reduce((s, u) => s + size(keys[u]).h + 30, 0);
       const movable = ly.filter(ends);
-      for (let j = movable.length - 1; j >= 0 && ext > wrap; j--) { L[movable[j]] = l + 1; ext -= size(keys[movable[j]]).h + 30; }
+      // (0.28.0) never a row's last box: one box wider than a row (a bundle's tray) would be moved down for ever
+      for (let j = movable.length - 1, left = ly.length; j >= 0 && ext > wrap && left > 1; j--, left--) { L[movable[j]] = l + 1; ext -= size(keys[movable[j]]).h + 30; }
     }
     // and its starting points (nothing comes before them: thirty inputs read by one automation) move up a row
     const starts = (u) => !inc[u].some((w) => fwd(w, u));
@@ -400,7 +403,7 @@ export function layeredOnce(keys, edges, size, gapMin, wrap) {
       if (!ly.length && l < Math.min(...L)) break;
       let ext = ly.reduce((s, u) => s + size(keys[u]).h + 30, 0);
       const movable = ly.filter((u) => starts(u) && !ends(u));
-      for (let j = movable.length - 1; j >= 0 && ext > wrap; j--) { L[movable[j]] = l - 1; ext -= size(keys[movable[j]]).h + 30; }
+      for (let j = movable.length - 1, left = ly.length; j >= 0 && ext > wrap && left > 1; j--, left--) { L[movable[j]] = l - 1; ext -= size(keys[movable[j]]).h + 30; }
     }
     const lo = Math.min(0, ...L);
     if (lo < 0) for (let u = 0; u < n; u++) L[u] -= lo;
@@ -441,12 +444,13 @@ export function layeredOnce(keys, edges, size, gapMin, wrap) {
     for (let l = maxL - 1; l >= 0; l--) bary(layers[l], oo);
   }
   const res = new Map(), at = new Array(all), PR = PROTO();
-  const hts = layers.map((ly) => ly.reduce((h, u) => h + hOf(u) + ROWG, -ROWG));
+  const rg = (l, i) => ROWG + ((rowMin && rowMin[l] && rowMin[l][i]) || 0);
+  const hts = layers.map((ly, l) => ly.reduce((h, u, i) => h + hOf(u) + (i ? rg(l, i - 1) : 0), 0));
   let H = Math.max(0, ...hts);
   // columns left to right, and each box's top
   const lx = [], cws = [], yv = new Array(all).fill(0);
-  if (PR.align) alignY(layers, ii, oo, hOf, yv);
-  else layers.forEach((ly, l) => { let y = (H - hts[l]) / 2; ly.forEach((u) => { yv[u] = y; y += hOf(u) + ROWG; }); });
+  if (PR.align) alignY(layers, ii, oo, hOf, yv, rg);
+  else layers.forEach((ly, l) => { let y = (H - hts[l]) / 2; ly.forEach((u, i) => { yv[u] = y; y += hOf(u) + rg(l, i); }); });
   // each gap between columns is wide enough for the arrows that turn in it to run SEP apart
   const gapW = layers.map(() => COLG);
   if (PR.ortho) {
@@ -524,6 +528,8 @@ export function layeredOnce(keys, edges, size, gapMin, wrap) {
   res.routes = new Map([...chains].map(([k, ch]) => [k, ch.map((d) => at[d])]));
   // the gaps between neighbouring columns of one row, for widening where arrows need it
   res.gapW = gapW;
+  // each column's extent, for more room between its rows where level arrows need it (0.28.0)
+  res.cols = layers.map((ly, l) => (ly.length ? { l, x0: lx[l] + ldx[l], x1: lx[l] + ldx[l] + cws[l], rows: ly.map((u) => [yv[u] + ldy[l], yv[u] + ldy[l] + hOf(u)]) } : null)).filter(Boolean);
   res.gaps = [];
   for (let l = 0; l < maxL; l++) {
     if (!layers[l].length || !layers[l + 1].length || ldy[l] !== ldy[l + 1]) continue;
@@ -555,19 +561,32 @@ export function layered(keys, edges, size0, kindOf, vert) {
   const laid = groups.filter((g) => g.size).map((g) => {
     const ks = keys.filter((k) => g.has(k)), es = edges.filter((e) => g.has(e.from) && g.has(e.to));
     const wrap = vert ? 2000 : 0;
-    let res = layeredOnce(ks, es, size, undefined, wrap), gap = null;
-    for (let it = 0; PR.ortho && it < 3; it++) {
+    let res = layeredOnce(ks, es, size, undefined, wrap), gap = null, rows = null;
+    for (let it = 0; PR.ortho && it < 6; it++) {
       const pos = new Map(ks.map((k) => { const s = size(k), p = res.get(k); return [k, { x: p.x, y: p.y, w: s.w, h: s.h }]; }));
       const short = [], geo = arrowGeo(es, (k) => pos.get(k), orthoSides);
       orthoAll(geo, (e, sd) => (sd[0] === 'r' && sd[1] === 'l' && res.routes.get(e.id)) || null, [...pos.values()], short);
       gap = gap || res.gapW.slice();
+      rows = rows || res.gapW.map(() => []);
       let grew = false;
       short.forEach((sh) => {
+        if (sh.a) {
+          // level lanes: in each column they run across, the gap they run through (between two of its boxes) gets
+          // that much more room
+          res.cols.forEach((c) => {
+            if (c.x1 <= sh.lo || c.x0 >= sh.hi) return;
+            const i = c.rows.findIndex((r, j) => j + 1 < c.rows.length && r[1] <= sh.y + 1 && c.rows[j + 1][0] >= sh.y - 1);
+            if (i < 0) return;
+            const add = Math.ceil(sh.need + 2), R = (rows[c.l] = rows[c.l] || []);
+            if ((R[i] || 0) < add) { R[i] = (R[i] || 0) + add; grew = true; }
+          });
+          return;
+        }
         const g = res.gaps.find((q) => sh.x >= q.x0 - 1 && sh.x <= q.x1 + 1 && sh.hi > q.y0 && sh.lo < q.y1);
         if (g && g.x1 - g.x0 + sh.need > gap[g.l]) { gap[g.l] = Math.ceil(g.x1 - g.x0 + sh.need + 2); grew = true; }
       });
       if (!grew) break;
-      res = layeredOnce(ks, es, size, gap, wrap);
+      res = layeredOnce(ks, es, size, gap, wrap, rows);
     }
     // its extent
     const ps = ks.map((k) => { const p = res.get(k), s = size(k); return [p.x, p.y, p.x + s.w, p.y + s.h]; });
@@ -619,17 +638,17 @@ export function layered(keys, edges, size0, kindOf, vert) {
 
 // each box's top in its column: the order stays, each box as near the middle of what it connects to as the boxes
 // above and below it allow, so a chain runs straight across instead of zigzagging between centred columns
-export function alignY(layers, ins, outs, hOf, y) {
-  layers.forEach((ly) => { let t = 0; ly.forEach((u) => { y[u] = t; t += hOf(u) + ROWG; }); });
+export function alignY(layers, ins, outs, hOf, y, rg = () => ROWG) {
+  layers.forEach((ly, l) => { let t = 0; ly.forEach((u, i) => { y[u] = t; t += hOf(u) + rg(l, i); }); });
   const c = (u) => y[u] + hOf(u) / 2;
   const med = (vs) => { const s = vs.slice().sort((p, q) => p - q), m = s.length; return m % 2 ? s[(m - 1) / 2] : (s[m / 2 - 1] + s[m / 2]) / 2; };
   // keep the order and the gaps; least squares from the wanted tops (pool adjacent violators)
-  const place = (ly, want) => {
+  const place = (ly, want, G) => {
     const blocks = [];
     let off = 0;
     ly.forEach((u, i) => {
       blocks.push({ s: want[i] - hOf(u) / 2 - off, n: 1 });
-      off += hOf(u) + ROWG;
+      off += hOf(u) + G(i);
       while (blocks.length > 1) {
         const a = blocks[blocks.length - 2], b = blocks[blocks.length - 1];
         if (a.s / a.n <= b.s / b.n) break;
@@ -638,13 +657,13 @@ export function alignY(layers, ins, outs, hOf, y) {
     });
     off = 0;
     let i = 0;
-    blocks.forEach((b) => { const z = b.s / b.n; for (let j = 0; j < b.n; j++, i++) { y[ly[i]] = z + off; off += hOf(ly[i]) + ROWG; } });
+    blocks.forEach((b) => { const z = b.s / b.n; for (let j = 0; j < b.n; j++, i++) { y[ly[i]] = z + off; off += hOf(ly[i]) + G(i); } });
   };
   for (let it = 0; it < 14; it++) {
     const both = it >= 10, down = it % 2 === 0, order = down ? layers : layers.slice().reverse();
     order.forEach((ly) => {
       if (!ly.length) return;
-      place(ly, ly.map((u) => { const ns = both ? ins[u].concat(outs[u]) : down ? ins[u] : outs[u]; return ns.length ? med(ns.map(c)) : c(u); }));
+      place(ly, ly.map((u) => { const ns = both ? ins[u].concat(outs[u]) : down ? ins[u] : outs[u]; return ns.length ? med(ns.map(c)) : c(u); }), (i) => rg(layers.indexOf(ly), i));
     });
   }
   const top = Math.min(0, ...layers.flat().map((u) => y[u]));

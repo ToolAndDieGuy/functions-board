@@ -368,8 +368,8 @@
  {
   "name": "rules: a quick node suite left out of CI",
   "file": ".github/workflows/validate.yml",
-  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames|drawer|tune$|uses|health|cause|impact'",
-  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames|drawer|tune$|uses|health|cause|impact'",
+  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames|drawer|tune$|uses|health|cause|impact|bundles'",
+  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames|drawer|tune$|uses|health|cause|impact|bundles'",
   "suite": "static",
   "expect": "every quick node suite runs in CI"
  },
@@ -5272,5 +5272,131 @@
   "suite": "board-regress",
   "only": "0.27.0 Tune",
   "expect": "a helper changed"
+ },
+ {
+  "name": "bundles: three alike to one box bundled (0.28.0)",
+  "file": "custom_components/functions_board/frontend/lib/bundles.js",
+  "find": "    if (members.length < BUNDLE_MIN && !(members.length >= BUNDLE_MIN_LINKED && links.length >= 2)) return;",
+  "replace": "    if (members.length < BUNDLE_MIN_LINKED) return;",
+  "suite": "bundles",
+  "expect": "three alike to one box are not a bundle"
+ },
+ {
+  "name": "bundles: the kind of arrow ignored (0.28.0)",
+  "file": "custom_components/functions_board/frontend/lib/bundles.js",
+  "find": "    sig.get(e.from).push('out|' + e.to + '|' + e.role);\n    sig.get(e.to).push('in|' + e.from + '|' + e.role);",
+  "replace": "    sig.get(e.from).push('out|' + e.to + '|x');\n    sig.get(e.to).push('in|' + e.from + '|x');",
+  "suite": "bundles",
+  "expect": "boxes wired alike are a bundle"
+ },
+ {
+  "name": "bundles: a bundle's arrow forgets what it stands for (0.28.0)",
+  "file": "custom_components/functions_board/frontend/lib/bundles.js",
+  "find": "    x.of.push(e);",
+  "replace": "    if (!x.of.length) x.of.push(e);",
+  "suite": "bundles",
+  "expect": "standing for them all"
+ },
+ {
+  "name": "bundles: the nearest box leaves the tray (0.28.0)",
+  "file": "custom_components/functions_board/frontend/lib/bundles.js",
+  "find": "      ms = ms.filter((_, i) => i !== far);",
+  "replace": "      ms = ms.filter((_, i) => i !== 0);",
+  "suite": "bundles",
+  "expect": "a box moved away leaves its tray"
+ },
+ {
+  "name": "bundles: a tray too wide top to bottom (0.28.0)",
+  "file": "custom_components/functions_board/frontend/lib/bundles.js",
+  "find": "  const cols = vert ? Math.min(along, TRAY_COLS_DOWN) : across, rows = Math.ceil(n / cols);",
+  "replace": "  const cols = vert ? along : across, rows = Math.ceil(n / cols);",
+  "suite": "bundles",
+  "expect": "top to bottom, a few rows at most this wide"
+ },
+ {
+  "name": "bundles: not laid out as one box (0.28.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      const G = bundledGraph(keys, edges, B), grids = new Map(B.map((b) => [b.id, trayGrid(b.members, size, vert)]));\n      const auto = layered(G.keys, G.edges, (k) => grids.get(k) || size(k), (k) => (grids.has(k) ? '' : kind(k)), vert);",
+  "replace": "      const G = { keys, edges }, grids = new Map(B.map((b) => [b.id, trayGrid(b.members, size, vert)]));\n      const auto = layered(G.keys, G.edges, (k) => grids.get(k) || size(k), (k) => (grids.has(k) ? '' : kind(k)), vert);",
+  "suite": "board-layout",
+  "only": "fan-in left",
+  "expect": "the helpers read alike are a grid in a tray"
+ },
+ {
+  "name": "bundles: a member doesn't light its tray's arrow (0.28.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "        const hi = !!F && any((x) => this._focusEdges.has(x.id)), live",
+  "replace": "        const hi = !!F && this._focusEdges.has(e.id), live",
+  "suite": "board-regress",
+  "only": "0.28.0 bundles",
+  "expect": "selecting it lights the arrow"
+ },
+ {
+  "name": "bundles: a member traces nothing (0.28.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      if (t) { const ids = o.ids.filter((id, i) => o.boxes[i][0] === t || o.boxes[i][1] === t); return ids.length ? new Set(ids) : null; }",
+  "replace": "      if (t) return null;",
+  "suite": "board-regress",
+  "only": "0.28.0 bundles",
+  "expect": "traces the tray's arrow"
+ },
+ {
+  "name": "bundles: the tray's heading moves nothing (0.28.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      if (d.type === 'tray') d.items.forEach((it) => { mv(it.n, it.ox + dx / k, it.oy + dy / k); if (it.el) { it.el.style.left = it.n.x + 'px'; it.el.style.top = it.n.y + 'px'; } });",
+  "replace": "      if (d.type === 'tray') d.items.slice(1).forEach((it) => { mv(it.n, it.ox + dx / k, it.oy + dy / k); if (it.el) { it.el.style.left = it.n.x + 'px'; it.el.style.top = it.n.y + 'px'; } });",
+  "suite": "board-regress",
+  "only": "0.28.0 bundles",
+  "expect": "moves all its boxes"
+ },
+ {
+  "name": "bundles: Show can't turn them off (0.28.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "    _bundleOn() { return !!this._model && this._flt(this._model.label).bundles !== false; }",
+  "replace": "    _bundleOn() { return !!this._model; }",
+  "suite": "board-regress",
+  "only": "0.28.0 bundles",
+  "expect": "off: no trays"
+ },
+ {
+  "name": "bundles: Keep as frame drawn twice (0.28.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "        const id = esc(t.id), title = esc(this._trayTitle(t)), framed = fm.includes(t.members.slice().sort().join('|'));",
+  "replace": "        const id = esc(t.id), title = esc(this._trayTitle(t)), framed = false;",
+  "suite": "board-regress",
+  "only": "0.28.0 bundles",
+  "expect": "the tray drawn as it"
+ },
+ {
+  "name": "layout: level squeezes not reported (0.28.0)",
+  "file": "custom_components/functions_board/frontend/lib/geometry.js",
+  "find": "      if (short && a && n > 1 && isFinite(L) && isFinite(R) && space < (n - 1) * SEP - 0.5) short.push(",
+  "replace": "      if (false && short && a && n > 1 && isFinite(L) && isFinite(R) && space < (n - 1) * SEP - 0.5) short.push(",
+  "suite": "bundles",
+  "expect": "level arrows squeezed between two rows are reported"
+ },
+ {
+  "name": "layout: crowded ports 8 px apart (0.28.0)",
+  "file": "custom_components/functions_board/frontend/lib/geometry.js",
+  "find": "step = k > 0 ? Math.min(18, Math.max((H - 16) / k, Math.min(10, (H - 10) / k))) : 0",
+  "replace": "step = k > 0 ? Math.min(18, (H - 16) / k) : 0",
+  "suite": "bundles",
+  "expect": "four arrows leaving one side of a small box start at least 10 px apart"
+ },
+ {
+  "name": "layout: a row's last box moved on for ever (0.28.0)",
+  "file": "custom_components/functions_board/frontend/lib/wiring.js",
+  "find": "      for (let j = movable.length - 1, left = ly.length; j >= 0 && ext > wrap && left > 1; j--, left--) { L[movable[j]] = l + 1;",
+  "replace": "      for (let j = movable.length - 1, left = ly.length; j >= 0 && ext > wrap && left > -1e9; j--, left--) { L[movable[j]] = l + 1;",
+  "suite": "bundles",
+  "expect": "a box wider than a row doesn't hang the layout"
+ },
+ {
+  "name": "layout: more room under a box ignored (0.28.0)",
+  "file": "custom_components/functions_board/frontend/lib/wiring.js",
+  "find": "  const rg = (l, i) => ROWG + ((rowMin && rowMin[l] && rowMin[l][i]) || 0);",
+  "replace": "  const rg = () => ROWG;",
+  "suite": "bundles",
+  "expect": "more room asked for under a box in a column is put there"
  }
 ]
