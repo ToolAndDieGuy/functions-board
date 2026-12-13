@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.29.0 (2026-12-13)
 
 ### Changed
 - **Tune opens on what you change most.** A box's Tune now shows its pinned values first, each with the step it's in
