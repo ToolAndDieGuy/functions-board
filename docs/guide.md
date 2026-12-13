@@ -26,7 +26,7 @@ Everything the board does, feature by feature. The [README](../README.md) has th
 - [Replacing an entity or a device](#replacing-an-entity-or-a-device)
 - [Testing](#testing)
 - [Top to bottom](#top-to-bottom)
-- [Big functions: bundles, lookup tables and connectors](#big-functions-bundles-lookup-tables-and-connectors)
+- [Big functions: bundles, lookup tables, connectors and sections](#big-functions-bundles-lookup-tables-connectors-and-sections)
 - [Versions](#versions)
 - [Snapshots of your home](#snapshots-of-your-home)
 - [Notifications](#notifications)
@@ -44,7 +44,7 @@ Everything the board does, feature by feature. The [README](../README.md) has th
 - **One board per function.** A function is a Home Assistant label. Everything carrying it is on the board, and still lives in its usual place under Settings.
 - **Arrows read from your configs:** what triggers each automation, what it checks, what it changes and which scripts it runs, including area, floor and label targets, purpose-specific triggers (a light turning on, a door opening), what template and other derived helpers read, scenes and groups (the box says how many things a scene sets or a group holds, without an arrow to each), and the buttons on a notification with the automations that answer them. Blueprint automations are read as Home Assistant fills them in. Real loops (an automation whose own effects can set it off again) are marked.
 - **Laid out for you:** arrows are colored by what they do (orange sets something off, blue changes it, aqua runs a script) and run square-cornered from left to right in their own lanes, never alongside each other, from three points on each side of a box. Lines that share a point branch off it at a dot; point at a box (or select it) and its arrows are traced end to end through the shared line while the others fade; lines that cross without meeting hop over each other; arrows running back carry arrowheads along the way. A function flows left to right, or top to bottom if you choose. Boxes line up with what they connect to, separate chains are packed together, and **Auto-arrange** lays out a function again at any time, and runs on every import; **Keep in place** in a box's bar leaves that box where you put it, and Undo puts your own arrangement back. **Arrows → Style → Curved arrows** brings back curved arrows.
-- **Bundles:** boxes wired exactly alike (thirty settings read by one flow, say) sit together in a tray and share one arrow, marked with how many it stands for. See [Big functions](#big-functions-bundles-lookup-tables-and-connectors).
+- **Bundles:** boxes wired exactly alike (thirty settings read by one flow, say) sit together in a tray and share one arrow, marked with how many it stands for. See [Big functions](#big-functions-bundles-lookup-tables-connectors-and-sections).
 - **Click a box** to light up its chain; **Layout → Arrows…** chooses how far (upstream, downstream, both) and which kinds of arrow show. A selected box's bar has what you use most: **Edit** (Home Assistant's own editor, or a helper's settings, without leaving the board), **Tune** (see [Tuning](#tuning-an-automation)), **Runs** for an automation or script (its own runs) or **History** for anything else, and **More** with the rest, only what applies to that box: its traces, Where used, explaining its template (when it has one), watching its triggers, testing it, turning it off, Replace, keeping it in place, taking it out of the function, and Delete. A double-click or Enter on a box is Edit. Opening a UI-made automation, script or scene in Home Assistant's editor starts a **Before a change** snapshot in the background (if the session has none yet, without making the editor wait), and in Full manager mode saves made in that editor session coalesce into a single **Undo** step on the board's toolbar. A click on the board's empty space closes the panel open beside it (Home Assistant's editor, a sandbox and the debugger stay open, so nothing is lost).
 - **Live:** states on every box, runs pulse as they happen, last-run failures and unavailable entities are flagged, and **Runs** lists every run in the function; picking one lights the arrows it actually used.
 - **Import** finds the functions already in your setup. It traces every automation and script (and your Node-RED flows, while the board reads them) and groups the ones that trigger, change or call each other, start from the same device, or are named as one system, with the categories you already use, and shows what is left over. Where two groups may be one system it offers to merge them and says why; a merged group shows what it's made from and can be separated again, so you decide where one system ends. Import them all or one at a time, start from labels you already have, or pick items by hand.
@@ -227,7 +227,7 @@ The **Layout** menu (in the toolbar) sets which way a function flows: **left to 
 
 ![The Garage function flowing top to bottom: the garage door at the top, the automations it sets off below it, then the timer, "Garage: left open" and the "Close garage" script, with arrows leaving each box by its bottom edge](images/down.png)
 
-## Big functions: bundles, lookup tables and connectors
+## Big functions: bundles, lookup tables, connectors and sections
 
 Some functions have many boxes wired exactly alike: thirty settings that one automation or flow reads, ten entities
 that each start the same automation and are read by the same two scripts. Drawn one by one, that's a column thousands
@@ -271,6 +271,23 @@ them. One drawn far against the flow where the boxes are now (across the fold of
 moved a box) is a connector too. Selecting either end draws the arrow, and so does lighting a chain that runs through
 it or a run from the debugger or the sandbox; the box's **More** lists where its long arrows go, and **Go to** takes
 you to the other end. Lookup tables and connectors together roughly halve a big function.
+
+**Sections.** A part of a function you think of as one thing (the pause and resume of an alarm, say) can be a
+**section**: a frame that holds a list of its pieces. Select a frame and choose **Make a section** on its bar; what's
+inside it is its list. The board never changes the list by itself: **More → Add to section** or **Take out of
+section** on a box does, and dragging a piece out of its frame asks whether to take it out. Making one, changing its
+list or turning it back into a plain frame (**Turn back into a frame**) is an Undo step, and shared with everyone who
+opens the board.
+
+- **Fold** draws a section as one box, named with what it holds ("3 scripts · 1 automation"), with one arrow to each box
+  outside it its pieces are wired to. It lights when a chain or a run goes through its pieces, and shows their
+  problems. Auto-arrange lays it out as one box and moves its pieces with it. Folding is your own view, like the
+  switches under Layout → Show: it isn't an Undo step and no one else sees it. Asking for a piece (from Find,
+  Problems or **Go to**) unfolds its section. **Unfold** on the box's bar draws the pieces again.
+- **Open** shows the section on its own: its pieces, and the boxes outside it they're wired to (dashed, so you can tell
+  them apart), at places of their own. Auto-arrange there lays out only the section's view; nothing on the whole
+  function moves. A dashed box's **More → Show on the whole function** goes to it there. The bar at the top takes you
+  back.
 
 ## Versions
 

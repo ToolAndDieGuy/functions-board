@@ -1,4 +1,4 @@
-import { BADGES, BoardSync, bundledGraph, findBundles, longArrows, drawnLong, COLG, ROWG, trayGrid, trayRects, conflictProblems, findConflicts, impactOf, CAPTURE_KEY, Clock, DEFS, Drawer, EditorWatch, EXACT_RE, FULL_ONLY_TEST, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HOP, HomeSnapshots, ICONS, LANG, Link, NH, NOTIFY_EVENTS, NW, P, PROTO, ROLE_RANK, Recorder, SAME_ORIGIN, SBX_PRESS, STORE, STYLE, Store, T, TARGET_KEYS, TGT_RE, TPL_RE, TYPE, VER_HELPERS, VER_OK_ACTS, WARM_MS, Writer, XH, XW, actionMap, ago, analyze, anchor, arrowGeo, bothWays, btn, buildUses, canon, clash, cleanCheck, cleanLayout, clearOf, clock, cssColor, dialog, dialogFoot, edgeGeom, errText, esc, extent, fill, findFunctions, fitInFrame, findProblems, focusSet, frameMembers, inside, isWrite, layered, lessMotion, loopEdges, markProblems, morph, orthoAll, orthoSides, portYs, regSig, restoreApply, restorePlan, roundPath, setCurved, setDomains, setLang, shorten, sides, toList, toLoose, uid } from './lib/index.js';
+import { BADGES, BoardSync, bundledGraph, findBundles, longArrows, frameKeys, isSection, drawnLong, COLG, ROWG, trayGrid, trayRects, conflictProblems, findConflicts, impactOf, CAPTURE_KEY, Clock, DEFS, Drawer, EditorWatch, EXACT_RE, FULL_ONLY_TEST, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HOP, HomeSnapshots, ICONS, LANG, Link, NH, NOTIFY_EVENTS, NW, P, PROTO, ROLE_RANK, Recorder, SAME_ORIGIN, SBX_PRESS, STORE, STYLE, Store, T, TARGET_KEYS, TGT_RE, TPL_RE, TYPE, VER_HELPERS, VER_OK_ACTS, WARM_MS, Writer, XH, XW, actionMap, ago, analyze, anchor, arrowGeo, bothWays, btn, buildUses, canon, clash, cleanCheck, cleanLayout, clearOf, clock, cssColor, dialog, dialogFoot, edgeGeom, errText, esc, extent, fill, findFunctions, fitInFrame, findProblems, focusSet, frameMembers, inside, isWrite, layered, lessMotion, loopEdges, markProblems, morph, orthoAll, orthoSides, portYs, regSig, restoreApply, restorePlan, roundPath, setCurved, setDomains, setLang, shorten, sides, toList, toLoose, uid } from './lib/index.js';
 
 let REG = null, DESC = null;
 
@@ -85,7 +85,7 @@ export class FunctionsBoard extends HTMLElement {
       // developer tools (Phase 9): simulated states, trigger watches, check results, monitors, the debugger
       this._sim = new Map(); this._simAt = new Map(); this._tw = new Map(); this._cond = new Map(); this._liveE = new Map();
       this._monSubs = new Map(); this._monData = new Map(); this._monCount = new Map();
-      this._testLog = []; this._testOk = false; this._bld = null; this._tx = null; this._tsw = null; this._rep = null; this._snr = null; this._tune = { cur: null, drafts: new Map(), bps: new Map(), seq: 0 }; this._dbg = null; this._dbgSeq = 0; this._lit = null; this._navGen = 0; this._selFrame = null; this._frameAlone = false;
+      this._testLog = []; this._testOk = false; this._bld = null; this._tx = null; this._tsw = null; this._rep = null; this._snr = null; this._tune = { cur: null, drafts: new Map(), bps: new Map(), seq: 0 }; this._dbg = null; this._dbgSeq = 0; this._lit = null; this._navGen = 0; this._selFrame = null; this._frameAlone = false; this._secView = null;
     }
     // the user picked another language (4.9): stop what runs, save what is pending, and build the page again
     // as on a fresh visit. What Home Assistant set and Undo's steps stay; everything else starts over.
@@ -399,6 +399,7 @@ export class FunctionsBoard extends HTMLElement {
       <div class="legend"></div>
       <div class="loading" hidden>${T('reading_configs')}</div>
       <div class="vtabs" hidden></div>
+      <div class="secbar" role="navigation" aria-label="${T('sec_view_nav')}" hidden></div>
       <div class="sbxpill" hidden><ha-icon icon="mdi:flask-outline"></ha-icon>${T('sbx_pill')}</div>
       <div class="litbar" hidden></div>
       <div class="ttip" hidden></div>
@@ -415,7 +416,7 @@ export class FunctionsBoard extends HTMLElement {
         world: q('.world'), frames: q('.frames'), trays: q('.trays'), edges: q('.edges'), nodes: q('.nodes'), notes: q('.notes'),
         empty: q('.empty'), frameov: q('.frameov'), framebar: q('.framebar'), nodebar: q('.nodebar'), legend: q('.legend'), loading: q('.loading'), toast: q('.toast'),
         drawer: q('.drawer'), modal: q('.modal'), cardhint: q('.cardhint'), litbar: q('.litbar'), ttip: q('.ttip'),
-        edgebar: q('.edgebar'), links: q('.links'), lh: q('.lh'), sbxpill: q('.sbxpill'), flow: q('.flow'), flowx: q('.flowx'), vtabs: q('.vtabs'),
+        edgebar: q('.edgebar'), links: q('.links'), lh: q('.lh'), sbxpill: q('.sbxpill'), flow: q('.flow'), flowx: q('.flowx'), vtabs: q('.vtabs'), secbar: q('.secbar'),
       };
       // the shadow root outlives a rebuild in another language (_relang): it keeps its listeners
       if (!this._rootOn) {
@@ -1114,7 +1115,9 @@ export class FunctionsBoard extends HTMLElement {
         if (n.kind === 'suggest' && (!f.suggest || !shown.has(k))) return;
         s.add(k);
       });
-      return s;
+      // a section open (0.30.0): its pieces, and the boxes outside it they're wired to (its ports)
+      const sv = this._secViewKeys(s);
+      return sv || s;
     }
     // the arrows drawn. With lookups on (0.30.0), an arrow that only comes from a variables table (e.lookup) is left out
     // unless one of its ends is the box selected; o.layout leaves them all out (Auto-arrange makes no room for them),
@@ -1197,14 +1200,18 @@ export class FunctionsBoard extends HTMLElement {
       // test buttons and monitor boxes (Phase 9) take no part in the layout: adding one moves nothing else
       const tools = [...vis].filter((k) => k.startsWith('tool:')), E = this._visEdges({ layout: true }).filter((e) => e.role !== 'tool');
       const keys = [...vis].filter((k) => !k.startsWith('tool:')).sort((a, b) => this._sortKey(a).localeCompare(this._sortKey(b)));
-      const saved = keys.filter((k) => L.nodes[k]), fresh = keys.filter((k) => !L.nodes[k]), keep = new Set(L.keep || []);
+      // (0.30.0) a section open has places of its own for what it shows (_nodesOf)
+      // (0.30.0) a folded section's pieces aren't laid out: its box is, with their arrows merged into its own
+      const into = this._secInto(), secIds = [...new Set(into.values())];
+      const P = this._nodesOf(L), saved = keys.filter((k) => P[k] && !into.has(k)), fresh = keys.filter((k) => !P[k] && !into.has(k)), keep = new Set(L.keep || []);
       // after Auto-arrange with boxes kept in place, everything else is laid out together, clear of the kept boxes
       const around = saved.length && fresh.length && saved.every((k) => keep.has(k));
       const V = L.dir === 'down';
-      const lay = around ? fresh : keys, auto = this._layered(lay, E.filter((e) => !around || (fresh.includes(e.from) && fresh.includes(e.to))), V);
+      const E2 = into.size ? this._secMerge(E, into) : E, freshS = new Set(fresh.concat(secIds));
+      const lay = (around ? fresh : keys.filter((k) => !into.has(k))).concat(secIds), auto = this._layered(lay, E2.filter((e) => !around || (freshS.has(e.from) && freshS.has(e.to))), V);
       let dx = 0, dy = 0;
       if (around) {
-        const sz = (k) => m.nodes.get(k), kb = saved.map((k) => [L.nodes[k].x, L.nodes[k].y, L.nodes[k].x + sz(k).w, L.nodes[k].y + sz(k).h]);
+        const sz = (k) => m.nodes.get(k), kb = saved.map((k) => [P[k].x, P[k].y, P[k].x + sz(k).w, P[k].y + sz(k).h]);
         const ab = fresh.map((k) => { const a = auto.get(k); return [a.x, a.y, a.x + sz(k).w, a.y + sz(k).h]; });
         const ext = (bs) => [Math.min(...bs.map((b) => b[0])), Math.min(...bs.map((b) => b[1])), Math.max(...bs.map((b) => b[2])), Math.max(...bs.map((b) => b[3]))];
         const K = ext(kb), A = ext(ab), clear = (ox, oy) => !ab.some((a) => kb.some((b) => a[0] + ox < b[2] + 40 && a[2] + ox + 40 > b[0] && a[1] + oy < b[3] + 40 && a[3] + oy + 40 > b[1]));
@@ -1213,15 +1220,29 @@ export class FunctionsBoard extends HTMLElement {
         const ok = tries.filter(([ox, oy]) => clear(ox, oy));
         [dx, dy] = clear(...tries[0]) ? tries[0] : (ok.length ? ok : tries.slice(1)).sort((p, q) => shape(...p) - shape(...q))[0];
       } else if (saved.length && fresh.length) {
-        dy = Math.max(...saved.map((k) => L.nodes[k].y + m.nodes.get(k).h)) + 100 - Math.min(...fresh.map((k) => auto.get(k).y));
-        dx = Math.min(...saved.map((k) => L.nodes[k].x)) - Math.min(...fresh.map((k) => auto.get(k).x));
+        dy = Math.max(...saved.map((k) => P[k].y + m.nodes.get(k).h)) + 100 - Math.min(...fresh.map((k) => auto.get(k).y));
+        dx = Math.min(...saved.map((k) => P[k].x)) - Math.min(...fresh.map((k) => auto.get(k).x));
       }
       this._autoPos = new Map();
       // (0.28.0) where the layout put each bundle's tray, for the arrows' waypoints
       auto.forEach((a, k) => { if (k.startsWith('bundle:')) this._autoPos.set(k, [Math.round(a.x + dx), Math.round(a.y + dy)]); });
+      // (0.30.0) right after Auto-arrange, a folded section goes where its box was laid out, its pieces moved with it
+      if (this._secArranged) {
+        this._secArranged = false;
+        secIds.forEach((sid) => {
+          const a = auto.get(sid), f = L.frames.find((g) => 'sec:' + g.id === sid);
+          if (!a || !f) return;
+          const x = Math.round(a.x + dx), y = Math.round(a.y + dy), mx = x - f.x, my = y - f.y;
+          f.section.members.forEach((q) => { if (P[q]) P[q] = { x: P[q].x + mx, y: P[q].y + my }; });
+          f.x = x; f.y = y;
+          this._autoPos.set(sid, [x, y]);
+        });
+      }
       keys.forEach((k) => {
-        const n = m.nodes.get(k), p = L.nodes[k];
+        const n = m.nodes.get(k), p = P[k];
         if (p) { n.x = p.x; n.y = p.y; return; }
+        // a piece of a folded section without a place of its own yet: at the section's corner
+        if (into.has(k)) { const f = L.frames.find((g) => 'sec:' + g.id === into.get(k)); n.x = f ? f.x : 0; n.y = f ? f.y : 0; return; }
         const a = auto.get(k);
         n.x = Math.round(a.x + dx); n.y = Math.round(a.y + dy);
         this._autoPos.set(k, [n.x, n.y]);
@@ -1281,6 +1302,7 @@ export class FunctionsBoard extends HTMLElement {
     /* ---------- rendering ---------- */
     _render() {
       if (!this._model) return;
+      if (!this._secViewOn() && !this._$.secbar.hidden) this._$.secbar.hidden = true;
       const m = this._model, vis = this._visibleKeys(), shown = this._visEdges(), f = this._flt(m.label);
       // a box with arrows, all of them filtered out, says so (7.2)
       const cnt = new Map(), vis2 = new Set();
@@ -1338,14 +1360,14 @@ export class FunctionsBoard extends HTMLElement {
       const L = this._layout(this._model.label);
       if (this._selFrame && !L.frames.some((f) => f.id === this._selFrame)) { this._selFrame = null; this._frameAlone = false; }
       const heads = (this._heads || []).map((h) => `<div class="khead" style="left:${+h.x}px;top:${+h.y}px">${esc(h.text)}</div>`).join('');
-      this._$.frames.innerHTML = L.frames.map((f) => { const id = esc(f.id), sel = f.id === this._selFrame ? ' sel' : ''; return `<div class="frame${sel}" data-fid="${id}" style="left:${+f.x}px;top:${+f.y}px;width:${+f.w}px;height:${+f.h}px"><div class="fhead" data-fid="${id}"><span class="ftitle" data-fid="${id}" title="${T('double_click_to_rename')}">${esc(f.title)}</span><button class="fdel" data-act="fdel" data-fid="${id}" title="${T('delete_frame_keeps_what_is')}">&times;</button></div></div>`; }).join('') + heads;
+      this._$.frames.innerHTML = L.frames.filter((f) => this._secFrameShown(f)).map((f) => { const id = esc(f.id), sel = f.id === this._selFrame ? ' sel' : ''; if (isSection(f)) return this._secFrameHtml(f, sel); return `<div class="frame${sel}" data-fid="${id}" style="left:${+f.x}px;top:${+f.y}px;width:${+f.w}px;height:${+f.h}px"><div class="fhead" data-fid="${id}"><span class="ftitle" data-fid="${id}" title="${T('double_click_to_rename')}">${esc(f.title)}</span><button class="fdel" data-act="fdel" data-fid="${id}" title="${T('delete_frame_keeps_what_is')}">&times;</button></div></div>`; }).join('') + heads;
       this._renderFrameOv();
     }
 
     _renderNotes() {
       if (!this._model) return;
       const L = this._layout(this._model.label);
-      this._$.notes.innerHTML = L.notes.map((n) => { const id = esc(n.id); return `<div class="note" data-nid="${id}" style="left:${+n.x}px;top:${+n.y}px;width:${+n.w || 240}px"><div class="nhead" data-nid="${id}"><ha-icon icon="mdi:note-text-outline"></ha-icon><button class="ndel" data-act="ndel" data-nid="${id}" title="${T('delete_note')}">&times;</button></div><textarea class="nbody" data-nid="${id}" rows="2" placeholder="${T('write_a_note')}">${esc(n.text)}</textarea></div>`; }).join('');
+      this._$.notes.innerHTML = (this._secViewOn() ? [] : L.notes).map((n) => { const id = esc(n.id); return `<div class="note" data-nid="${id}" style="left:${+n.x}px;top:${+n.y}px;width:${+n.w || 240}px"><div class="nhead" data-nid="${id}"><ha-icon icon="mdi:note-text-outline"></ha-icon><button class="ndel" data-act="ndel" data-nid="${id}" title="${T('delete_note')}">&times;</button></div><textarea class="nbody" data-nid="${id}" rows="2" placeholder="${T('write_a_note')}">${esc(n.text)}</textarea></div>`; }).join('');
       this._$.notes.querySelectorAll('textarea').forEach((t) => this._autosize(t));
     }
     _autosize(t) { t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; }
@@ -1475,6 +1497,7 @@ export class FunctionsBoard extends HTMLElement {
       const E = this._bundleArrows(this._visEdges()), F = this._focus, out = [DEFS], labels = [], hits = [], now = Date.now(), PR = PROTO();
       const trayOf = new Map((this._trays || []).map((t) => [t.id, t]));
       this._renderTrays();
+      this._secMark();
       this._$.board.classList.toggle('pc', !!PR.color);
       this._$.board.classList.toggle('full', !!this._full());
       const light = !(this._hass && this._hass.themes && this._hass.themes.darkMode);
@@ -1653,6 +1676,7 @@ export class FunctionsBoard extends HTMLElement {
       this._focus = new Set(r.dist.keys()); this._focusEdges = r.edges; this._focusDist = r.dist;
     }
     _select(key) {
+      if (key) this._secReveal(key);
       this._sel = key && this._model && this._model.nodes.has(key) ? key : null;
       if (this._selFrame) this._selectFrame(null);
       // a selected box's arrows stay traced through the shared lines they're on (how a touch screen traces them)
@@ -1665,8 +1689,10 @@ export class FunctionsBoard extends HTMLElement {
     }
     _applyFocus() {
       this._computeFocus();
-      const F = this._focus;
+      const F = this._focus, into = this._secInto();
       this._els.forEach((el, k) => {
+        el.classList.toggle('infold', into.has(k));
+        el.classList.toggle('secport', this._secIsPort(k));
         el.classList.toggle('sel', k === this._sel);
         el.classList.toggle('now', !!this._lit && this._lit.now === k);
         el.classList.toggle('dim', !!F && !F.has(k));
@@ -1775,6 +1801,7 @@ export class FunctionsBoard extends HTMLElement {
       if (!n.key.includes(':') || n.domain === 'device') groups[2].push({ act: 'rep-box', icon: 'mdi:swap-horizontal-bold', text: T('rep_btn') });
       const kept = (this._layout(this._model.label).keep || []).includes(n.key);
       groups[3].push({ act: 'keep', icon: kept ? 'mdi:pin-off-outline' : 'mdi:pin-outline', text: kept ? T('unpin') : T('keep_in_place') });
+      groups[3].push(...this._secMoreItems(n));
       if (n.kind === 'member') groups[3].push({ act: 'remove', icon: 'mdi:link-variant-off', text: T('remove') });
       else if (ent) groups[3].push({ act: 'add', icon: 'mdi:link-variant-plus', text: T('add_to_function') });
       if (full && !n.key.includes(':') && (logic || n.domain === 'scene' || this._scopeOf(n.key) === 'helpers')) groups[4].push({ act: 'delete', icon: 'mdi:delete-outline', text: T('delete_3') });
@@ -1836,7 +1863,7 @@ export class FunctionsBoard extends HTMLElement {
       const f = this._selFrameObj(), ov = this._$.frameov, bar = this._$.framebar;
       if (!f || this._ver) { ov.hidden = true; bar.hidden = true; return; }
       const id = esc(f.id);
-      const handles = [
+      const handles = this._secRect(f) !== f ? [] : [
         ['nw', T('frame_h_nw')], ['n', T('frame_h_n')], ['ne', T('frame_h_ne')], ['e', T('frame_h_e')],
         ['se', T('frame_h_se')], ['s', T('frame_h_s')], ['sw', T('frame_h_sw')], ['w', T('frame_h_w')],
       ];
@@ -1846,22 +1873,23 @@ export class FunctionsBoard extends HTMLElement {
     _renderFramebar() {
       const f = this._selFrameObj(), bar = this._$.framebar;
       if (!f) { bar.hidden = true; return; }
-      const id = esc(f.id), alone = !!this._frameAlone;
+      const id = esc(f.id), alone = !!this._frameAlone, folded = this._secRect(f) !== f;
       // (0.23.1) laid out as the box's bar: the frame's name to drag it by, what to do with what's inside, then
       // its own actions as icons
       this._put(bar, `<div class="fbdrag" data-fid="${id}" title="${esc(T('frame_drag_t'))}"><ha-icon icon="mdi:drag-vertical"></ha-icon><span class="fbtitle" data-fid="${id}">${esc(f.title)}</span></div>`
         + `<span class="nbsep"></span>`
-        + `<button type="button" data-act="frame-arrange" data-fid="${id}" title="${esc(T('frame_arrange_t'))}"><ha-icon icon="mdi:auto-fix"></ha-icon><span>${T('frame_arrange')}</span></button>`
-        + `<button type="button" data-act="frame-alone" aria-pressed="${alone}" class="${alone ? 'on' : ''}" title="${esc(T('frame_alone_t'))}"><ha-icon icon="mdi:cursor-move"></ha-icon><span>${T('frame_alone')}</span></button>`
+        + (folded ? '' : `<button type="button" data-act="frame-arrange" data-fid="${id}" title="${esc(T('frame_arrange_t'))}"><ha-icon icon="mdi:auto-fix"></ha-icon><span>${T('frame_arrange')}</span></button>`
+        + `<button type="button" data-act="frame-alone" aria-pressed="${alone}" class="${alone ? 'on' : ''}" title="${esc(T('frame_alone_t'))}"><ha-icon icon="mdi:cursor-move"></ha-icon><span>${T('frame_alone')}</span></button>`)
+        + this._secBarHtml(f)
         + `<span class="nbsep"></span>`
         + `<button type="button" class="fbic" data-act="frame-rename" aria-label="${esc(T('rename_frame'))}" title="${esc(T('rename_frame'))}"><ha-icon icon="mdi:pencil-outline"></ha-icon></button>`
         + `<button type="button" class="fbic" data-act="fdel" data-fid="${id}" aria-label="${esc(T('delete_frame_keeps_what_is'))}" title="${esc(T('delete_frame_keeps_what_is'))}"><ha-icon icon="mdi:delete-outline"></ha-icon></button>`);
       this._positionFrame();
     }
     _positionFrame() {
-      const f = this._selFrameObj(), ov = this._$.frameov, bar = this._$.framebar;
-      if (!f || this._ver) { ov.hidden = true; bar.hidden = true; return; }
-      const v = this._view;
+      const f0 = this._selFrameObj(), ov = this._$.frameov, bar = this._$.framebar;
+      if (!f0 || this._ver) { ov.hidden = true; bar.hidden = true; return; }
+      const v = this._view, f = this._secRect(f0);
       const x0 = f.x * v.k + v.x, y0 = f.y * v.k + v.y;
       const x1 = (f.x + f.w) * v.k + v.x, y1 = (f.y + f.h) * v.k + v.y;
       const w = x1 - x0, h = y1 - y0, mx = x0 + w / 2, my = y0 + h / 2;
@@ -1889,8 +1917,8 @@ export class FunctionsBoard extends HTMLElement {
       const r = this._$.vp.getBoundingClientRect(), v = this._view, B = 10;
       const px = e.clientX - r.left, py = e.clientY - r.top;
       for (let i = L.frames.length - 1; i >= 0; i--) {
-        const f = L.frames[i];
-        const x0 = f.x * v.k + v.x, y0 = f.y * v.k + v.y, x1 = (f.x + f.w) * v.k + v.x, y1 = (f.y + f.h) * v.k + v.y;
+        const f = L.frames[i], d = this._secRect(f);
+        const x0 = d.x * v.k + v.x, y0 = d.y * v.k + v.y, x1 = (d.x + d.w) * v.k + v.x, y1 = (d.y + d.h) * v.k + v.y;
         const inOuter = px >= x0 - B && px <= x1 + B && py >= y0 - B && py <= y1 + B;
         const inInner = px > x0 + B && px < x1 - B && py > y0 + B && py < y1 - B;
         if (inOuter && !inInner) return f;
@@ -2131,6 +2159,16 @@ export class FunctionsBoard extends HTMLElement {
     _arrangeData(label) {
       const L = this._layout(label), keep = new Set(L.keep || []), nodes = {};
       const m = this._model;
+      // (0.30.0) with only folded sections, they're laid out as boxes with the rest (_place, after this), their pieces
+      // kept where they are in them
+      const folded = m && m.label === label ? this._secFoldedIds() : new Set();
+      if ((L.frames || []).length && L.frames.every((f) => folded.has(f.id))) {
+        const into = this._secInto();
+        Object.entries(L.nodes || {}).forEach(([k, p]) => { if (keep.has(k) || into.has(k)) nodes[k] = p; });
+        L.nodes = nodes;
+        this._secArranged = true;
+        return;
+      }
       // (0.23.1) with frames on the open function, Arrange keeps each framed box in its frame
       if ((L.frames || []).length && m && m.label === label) { this._arrangeFramed(L, keep); return; }
       Object.entries(L.nodes || {}).forEach(([k, p]) => { if (keep.has(k)) nodes[k] = p; });
@@ -2141,9 +2179,10 @@ export class FunctionsBoard extends HTMLElement {
       const m = this._model, vis = [...this._visibleKeys()].filter((k) => !k.startsWith('tool:'));
       return vis.map((k) => { const n = m.nodes.get(k); return { k, x: n.x, y: n.y, w: n.w, h: n.h }; });
     }
-    _layOut(keys) {
-      const m = this._model, L = this._layout(m.label), E = this._visEdges({ layout: true }).filter((e) => e.role !== 'tool');
-      const ks = new Set(keys);
+    // into (0.30.0): boxes standing for others (a folded section's box for its pieces), their arrows merged
+    _layOut(keys, into) {
+      const m = this._model, L = this._layout(m.label), E0 = this._visEdges({ layout: true }).filter((e) => e.role !== 'tool');
+      const ks = new Set(keys), E = into && into.size ? this._secMerge(E0, into) : E0;
       return this._layered(keys, E.filter((e) => ks.has(e.from) && ks.has(e.to)), L.dir === 'down');
     }
     // (0.28.0) bundles: boxes wired exactly alike, shown together in a tray with one arrow for each link they share
@@ -2152,7 +2191,7 @@ export class FunctionsBoard extends HTMLElement {
     // the automatic layout with each bundle laid out as one box (its tray, its boxes in a grid in it), its boxes then
     // put in their places
     _layered(keys, edges, vert) {
-      const m = this._model, size = (k) => m.nodes.get(k), kind = (k) => this._kindHead(k), B = this._bundlesOf(keys, edges);
+      const m = this._model, size = (k) => m.nodes.get(k) || this._secSize(k), kind = (k) => (m.nodes.has(k) ? this._kindHead(k) : ''), B = this._bundlesOf(keys, edges);
       if (!B.length) return layered(keys, edges, size, kind, vert);
       const G = bundledGraph(keys, edges, B), grids = new Map(B.map((b) => [b.id, trayGrid(b.members, size, vert)]));
       const auto = layered(G.keys, G.edges, (k) => grids.get(k) || size(k), (k) => (grids.has(k) ? '' : kind(k)), vert);
@@ -2165,23 +2204,28 @@ export class FunctionsBoard extends HTMLElement {
     // the trays as the boxes are now, and the arrows with each tray's members' arrows as one
     _bundleArrows(E) {
       // bundles from the arrows laid out (a box selected doesn't leave its tray for the lookups it shows)
-      const m = this._model, vis = [...this._visibleKeys()], B = this._bundlesOf(vis, this._lookupsOn() || this._cxOn() ? this._visEdges({ layout: true }) : E);
-      const trays = B.length ? trayRects(B, (k) => m.nodes.get(k), vis.map((k) => m.nodes.get(k))) : [];
+      // (0.30.0) a folded section's pieces are one box: bundles are found among the rest, the section's box with them
+      const m = this._model, vis = [...this._visibleKeys()], into = this._secInto(), secT = this._secTrays();
+      const rest = into.size ? vis.filter((k) => !into.has(k)) : vis, base = this._lookupsOn() || this._cxOn() ? this._visEdges({ layout: true }) : E;
+      // (bundles among the rest are found with the section's box standing for its pieces: thirty settings read by a
+      // piece in it are still wired alike)
+      const B = into.size ? this._bundlesOf(rest.concat(secT.map((t) => t.id)), this._secMerge(base, into)).filter((x) => !x.members.some((k) => k.startsWith('sec:'))) : this._bundlesOf(rest, base);
+      const trays = (B.length ? trayRects(B, (k) => m.nodes.get(k), rest.map((k) => m.nodes.get(k)).concat(secT)) : []).concat(secT);
       this._trays = trays;
       this._trayOf = new Map(trays.flatMap((t) => t.members.map((k) => [k, t.id])));
-      return trays.length ? bundledGraph(vis, E, trays).edges : E;
+      return trays.length ? bundledGraph(vis, E, trays).edges.filter((e) => e.from !== e.to) : E;
     }
     _trayTitle(t) {
       const n = t.members.length, l = t.links.length === 1 ? t.links[0] : null;
       if (!l) return P('bdl_n', n);
-      const name = this._nameOf(l.other), reads = l.role === 'condition' || l.role === 'source';
+      const name = String(l.other).startsWith('sec:') ? this._secName(l.other) : this._nameOf(l.other), reads = l.role === 'condition' || l.role === 'source';
       if (l.dir === 'out') return l.role === 'trigger' ? P('bdl_start', n, { name }) : reads ? P('bdl_read_by', n, { name }) : l.role === 'call' ? P('bdl_run', n, { name }) : P('bdl_change', n, { name });
       return l.role === 'trigger' ? P('bdl_started_by', n, { name }) : reads ? P('bdl_reading', n, { name }) : l.role === 'call' ? P('bdl_run_by', n, { name }) : P('bdl_changed_by', n, { name });
     }
     _renderTrays() {
       const el = this._$.trays;
       if (!el) return;
-      const L = this._model && this._layout(this._model.label), trays = this._trays || [];
+      const L = this._model && this._layout(this._model.label), trays = (this._trays || []).filter((t) => !t.sec);
       // a tray kept as a frame (the frame holds just its boxes) is the frame: drawn without its own border
       const fm = L && L.frames.length ? [...frameMembers(L.frames, this._boxesNow()).values()].map((ks) => ks.slice().sort().join('|')) : [];
       el.innerHTML = trays.map((t) => {
@@ -2207,25 +2251,34 @@ export class FunctionsBoard extends HTMLElement {
     // two); each frame's boxes are laid out inside it (the frame grows to hold them, never shrinks); the rest is laid
     // out together, clear of the frames and of boxes kept in place. Boxes not shown and kept boxes stay put.
     _arrangeFramed(L, keep) {
-      const m = this._model, size = (k) => m.nodes.get(k);
+      // (0.30.0) a section holds its own list; a folded one is laid out as one box with the rest, its pieces moved with it
+      const m = this._model, size = (k) => m.nodes.get(k) || this._secSize(k);
       const boxes = this._boxesNow(), shown = new Set(boxes.map((b) => b.k));
-      const members = frameMembers(L.frames, boxes), framed = new Set([...members.values()].flat());
+      const members = frameKeys(L.frames, boxes), framed = new Set([...members.values()].flat());
+      const folded = this._secFoldedIds(), into = this._secInto(), open = L.frames.filter((f) => !folded.has(f.id));
       const nodes = {};
-      Object.entries(L.nodes || {}).forEach(([k, p]) => { if (keep.has(k) || !shown.has(k)) nodes[k] = p; });
-      L.frames.forEach((f) => {
+      Object.entries(L.nodes || {}).forEach(([k, p]) => { if (keep.has(k) || !shown.has(k) || into.has(k)) nodes[k] = p; });
+      open.forEach((f) => {
         const ks = members.get(f.id).filter((k) => !keep.has(k));
         if (!ks.length) return;
         const r = fitInFrame(f, ks, this._layOut(ks), size);
         r.pos.forEach(([x, y], k) => { nodes[k] = { x, y }; });
         f.w = r.w; f.h = r.h;
       });
-      const out = boxes.map((b) => b.k).filter((k) => !framed.has(k) && !keep.has(k));
+      const out = boxes.map((b) => b.k).filter((k) => !framed.has(k) && !keep.has(k)).concat(L.frames.filter((f) => folded.has(f.id)).map((f) => 'sec:' + f.id));
       if (out.length) {
-        const auto = this._layOut(out), e = extent(out, auto, size);
-        const ox = Math.min(...L.frames.map((f) => f.x)), oy = Math.min(...L.frames.map((f) => f.y));
+        const auto = this._layOut(out, into), e = extent(out, auto, size);
+        const ox = open.length ? Math.min(...open.map((f) => f.x)) : 0, oy = open.length ? Math.min(...open.map((f) => f.y)) : 0;
         const stay = boxes.filter((b) => keep.has(b.k) && !framed.has(b.k));
-        const [dx, dy] = clearOf({ x: ox, y: oy, w: e.w, h: e.h }, L.frames.map((f) => ({ x: f.x, y: f.y, w: f.w, h: f.h })).concat(stay));
-        out.forEach((k) => { const p = auto.get(k); nodes[k] = { x: Math.round(ox + p.x - e.x + dx), y: Math.round(oy + p.y - e.y + dy) }; });
+        const [dx, dy] = clearOf({ x: ox, y: oy, w: e.w, h: e.h }, open.map((f) => ({ x: f.x, y: f.y, w: f.w, h: f.h })).concat(stay));
+        out.forEach((k) => {
+          const p = auto.get(k), x = Math.round(ox + p.x - e.x + dx), y = Math.round(oy + p.y - e.y + dy);
+          if (!k.startsWith('sec:')) { nodes[k] = { x, y }; return; }
+          // a folded section: its frame where its box goes, its pieces moved by as much
+          const f = L.frames.find((g) => 'sec:' + g.id === k), mx = x - f.x, my = y - f.y;
+          f.section.members.forEach((q) => { const o = nodes[q] || L.nodes[q]; if (o) nodes[q] = { x: o.x + mx, y: o.y + my }; });
+          f.x = x; f.y = y;
+        });
       }
       L.nodes = nodes;
     }
@@ -2236,7 +2289,7 @@ export class FunctionsBoard extends HTMLElement {
       const label = m.label, L = this._layout(label), f = L.frames.find((x) => x.id === id);
       if (!f) return;
       const keep = new Set(L.keep || []);
-      const ks = frameMembers(L.frames, this._boxesNow()).get(id).filter((k) => !keep.has(k));
+      const ks = (frameKeys(L.frames, this._boxesNow()).get(id) || []).filter((k) => !keep.has(k));
       if (!ks.length) { this._toast(T('frame_arrange_none')); return; }
       const before = this._snap(label);
       this._freeze(L);
@@ -2246,8 +2299,12 @@ export class FunctionsBoard extends HTMLElement {
       this._place(); this._render(); this._save();
       this._layoutStep(label, before, T('arrange_frame'));
     }
+    // where the boxes shown are kept: the layout's, or a section open's own (0.30.0)
+    _nodesOf(L) { return this._secViewStore(L) || L.nodes; }
     _arrange() {
       const label = this._model.label, before = this._snap(label);
+      // a section open: its own places laid out again, nothing on the whole board moves
+      if (this._secViewOn()) { this._secViewReset(); this._place(); this._freeze(this._layout(label)); this._render(); this._fit(); this._save(); this._layoutStep(label, before, T('arrange')); return; }
       this._arrangeData(label);
       this._place(); this._render(); this._fit(); this._save();
       this._layoutStep(label, before, T('arrange'));
@@ -2344,7 +2401,8 @@ export class FunctionsBoard extends HTMLElement {
     // on, until Auto-arrange
     _freeze(L) {
       const m = this._model;
-      this._visibleKeys().forEach((k) => { const n = m.nodes.get(k); if (n && !L.nodes[k] && !k.startsWith('tool:')) L.nodes[k] = { x: n.x, y: n.y }; });
+      const N = this._nodesOf(L);
+      this._visibleKeys().forEach((k) => { const n = m.nodes.get(k); if (n && !N[k] && !k.startsWith('tool:')) N[k] = { x: n.x, y: n.y }; });
     }
 
     /* ---------- pointer: pan, zoom, drag nodes / frames / notes ---------- */
@@ -2473,10 +2531,12 @@ export class FunctionsBoard extends HTMLElement {
       if (d.el) d.el.classList.remove('lifted');
     }
     _inFrame(f) {
-      const items = [], inside = (x, y) => x >= f.x && x <= f.x + f.w && y >= f.y && y <= f.y + f.h;
+      const items = [], r = this._secRect(f), inside = (x, y) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h;
+      // a section moves the pieces it lists (folded ones too); a frame what's inside it that no section lists
+      const sec = isSection(f) ? new Set(f.section.members) : null, listed = new Set(this._secFrames().flatMap((g) => g.section.members));
       this._els.forEach((el, k) => {
         const n = this._model.nodes.get(k);
-        if (n && inside(n.x + n.w / 2, n.y + n.h / 2)) items.push({ n, el, ox: n.x, oy: n.y });
+        if (n && (sec ? sec.has(k) : !listed.has(k) && inside(n.x + n.w / 2, n.y + n.h / 2))) items.push({ n, el, ox: n.x, oy: n.y });
       });
       this._layout(this._model.label).notes.forEach((nt) => {
         if (inside(nt.x + 20, nt.y + 10)) items.push({ nt, el: this._$.notes.querySelector(`.note[data-nid="${nt.id}"]`), ox: nt.x, oy: nt.y });
@@ -2548,9 +2608,9 @@ export class FunctionsBoard extends HTMLElement {
       const label = this._model && this._model.label, L = label && this._layout(label);
       if (d.type === 'node') {
         if (!d.moved) this._select(d.n.key);
-        else { this._freeze(L); L.nodes[d.n.key] = { x: d.n.x, y: d.n.y }; this._save(); this._drawEdges(); this._layoutStep(label, d.before, T('move', { name: d.n.name })); }
+        else { this._freeze(L); this._nodesOf(L)[d.n.key] = { x: d.n.x, y: d.n.y }; this._save(); this._drawEdges(); this._layoutStep(label, d.before, T('move', { name: d.n.name })); this._secAsk(d.n); }
       } else if (d.type === 'tray') {
-        if (d.moved) { this._freeze(L); d.items.forEach((it) => { L.nodes[it.n.key] = { x: it.n.x, y: it.n.y }; }); this._save(); this._drawEdges(); this._layoutStep(label, d.before, P('move_n_boxes', d.items.length)); }
+        if (d.moved) { this._freeze(L); const N = this._nodesOf(L); d.items.forEach((it) => { N[it.n.key] = { x: it.n.x, y: it.n.y }; }); this._save(); this._drawEdges(); this._layoutStep(label, d.before, P('move_n_boxes', d.items.length)); }
       } else if (d.type === 'pan') {
         if (!d.moved) { if (d.borderFrame) this._selectFrame(d.borderFrame); else { this._select(null); this._clickAway(); } } else { this._fitNext = null; this._saveView(); }
       } else if (d.type === 'frame') {
@@ -3037,6 +3097,17 @@ export class FunctionsBoard extends HTMLElement {
         },
         // replace entity / device (0.20.0)
         // snapshots (0.22.0)
+        sections: {
+          'sec-make': (el) => { this._secMake(el.dataset.fid); },
+          'sec-unmake': (el) => { this._secUnmake(el.dataset.fid); },
+          'sec-fold': (el) => { this._secFold(el.dataset.fid, true); },
+          'sec-unfold': (el) => { this._secFold(el.dataset.fid, false); },
+          'sec-add': (el) => { this._closeMenu(); if (this._sel) this._secAdd(this._sel, el.dataset.fid); },
+          'sec-out': () => { this._closeMenu(); if (this._sel) this._secOut(this._sel); },
+          'sec-open': (el) => { this._secOpen(el.dataset.fid); },
+          'sec-close': () => { this._secClose(); },
+          'sec-goto': () => { this._closeMenu(); if (this._sel) this._secLeaveTo(this._sel); },
+        },
         cause: {
           'cause': () => { this._openCause(this._sel); },
           'cause-pick': (el) => { this._causePick(+el.dataset.i); },
@@ -3174,6 +3245,14 @@ export class FunctionsBoard extends HTMLElement {
           // a view drawn again whole has a new button for that choice: focus goes to it
           if (!nx.isConnected) { const again = this.shadowRoot.querySelector(`[data-act="${CSS.escape(nx.dataset.act || '')}"][data-v="${CSS.escape(nx.dataset.v || '')}"]`); if (again) again.focus(); }
         }
+        return;
+      }
+      // a folded section's box (0.30.0): Enter or Space selects it, its bar's first button gets the focus
+      if ((e.key === 'Enter' || e.key === ' ') && t && t.classList && t.classList.contains('secbox')) {
+        e.preventDefault(); e.stopPropagation();
+        this._selectFrame(t.dataset.fid);
+        const b = this._$.framebar.querySelector('button');
+        if (b) b.focus();
         return;
       }
       e._fbDone = true;
@@ -3725,9 +3804,11 @@ export class FunctionsBoard extends HTMLElement {
       if (!n) return null;
       const vis = this._visibleKeys(), E = this._visEdges({ all: true }), cx = (o) => o.x + o.w / 2, cy = (o) => o.y + o.h / 2;
       let cand = dir === 'right' ? E.filter((e) => e.from === k).map((e) => e.to) : dir === 'left' ? E.filter((e) => e.to === k).map((e) => e.from) : [];
-      cand = cand.filter((x) => x !== k && vis.has(x));
+      const into = this._secInto();
+      cand = cand.filter((x) => x !== k && vis.has(x) && !into.has(x));
       if (!cand.length) {
         cand = [...vis].filter((x) => {
+          if (into.has(x)) return false;
           const o = m.nodes.get(x);
           return x !== k && (dir === 'right' ? cx(o) > cx(n) + 10 : dir === 'left' ? cx(o) < cx(n) - 10 : dir === 'up' ? cy(o) < cy(n) - 10 : cy(o) > cy(n) + 10);
         });

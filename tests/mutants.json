@@ -4620,7 +4620,7 @@
  {
   "name": "arrange inside: other boxes moved too (0.23.1)",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "      const ks = frameMembers(L.frames, this._boxesNow()).get(id).filter((k) => !keep.has(k));",
+  "find": "      const ks = (frameKeys(L.frames, this._boxesNow()).get(id) || []).filter((k) => !keep.has(k));",
   "replace": "      const ks = this._boxesNow().map((b) => b.k).filter((k) => !keep.has(k));",
   "suite": "board-regress",
   "only": "0.23.1 Arrange keeps",
@@ -5556,5 +5556,65 @@
   "suite": "board-regress",
   "only": "0.30.0 connectors",
   "expect": "More lists where its long arrows go"
+ },
+ {
+  "name": "sections: a plain frame also holds what a section lists (0.30.0)",
+  "file": "custom_components/functions_board/frontend/lib/sections.js",
+  "find": "frameMembers(plain, boxes.filter((b) => !listed.has(b.k)))",
+  "replace": "frameMembers(plain, boxes)",
+  "suite": "frames",
+  "expect": "sections: a frame holds what's inside it that no section lists"
+ },
+ {
+  "name": "sections: merged arrows keep a piece's arrow to another piece (0.30.0)",
+  "file": "custom_components/functions_board/frontend/lib/sections.js",
+  "find": "    if (from === to) return;\n",
+  "replace": "",
+  "suite": "frames",
+  "expect": "sections: their arrows merged, one per box outside and kind, none inside, each with the arrows it stands for"
+ },
+ {
+  "name": "sections: cleanLayout lets a piece be in two sections (0.30.0)",
+  "file": "custom_components/functions_board/frontend/lib/clean.js",
+  "find": "k.length < 300 && !listed.has(k)))",
+  "replace": "k.length < 300))",
+  "suite": "frames",
+  "expect": "cleanLayout: a section's list kept once each, text only; a piece in one section at most; its own places kept; no section from what isn't one"
+ },
+ {
+  "name": "sections: Auto-arrange leaves the pieces of a folded section behind (0.30.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "f.section.members.forEach((q) => { if (P[q]) P[q] = { x: P[q].x + mx, y: P[q].y + my }; });",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.30.0 sections",
+  "expect": "Auto-arrange lays it out as one box and moves its pieces with it"
+ },
+ {
+  "name": "sections: asking for a piece doesn't unfold its section (0.30.0)",
+  "file": "custom_components/functions_board/frontend/ui/sections.js",
+  "find": "      this._secFold(fid, false, true);\n      this._render();",
+  "replace": "      this._render();",
+  "suite": "board-regress",
+  "only": "0.30.0 sections",
+  "expect": "asking for a piece of a folded section unfolds it"
+ },
+ {
+  "name": "sections: Open shows boxes that aren't wired to its pieces (0.30.0)",
+  "file": "custom_components/functions_board/frontend/ui/sections.js",
+  "find": "if (flt[e.role] === false || !vis.has(e.from) || !vis.has(e.to)) return;",
+  "replace": "out.add(e.from); out.add(e.to); if (flt[e.role] === false || !vis.has(e.from) || !vis.has(e.to)) return;",
+  "suite": "board-regress",
+  "only": "0.30.0 sections",
+  "expect": "Open: its pieces, and only the boxes outside it"
+ },
+ {
+  "name": "sections: Auto-arrange in a section moves the whole board (0.30.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "if (this._secViewOn()) { this._secViewReset(); this._place();",
+  "replace": "if (this._secViewOn()) { this._secViewReset(); this._layout(label).nodes = {}; this._place();",
+  "suite": "board-regress",
+  "only": "0.30.0 sections",
+  "expect": "Auto-arrange inside it keeps its own places and moves nothing on the whole board"
  }
 ]

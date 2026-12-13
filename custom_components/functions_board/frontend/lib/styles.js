@@ -164,6 +164,33 @@ button{font:inherit;color:inherit}
 .frame.sel>.fhead{display:none}
 .fhead{display:flex;align-items:center;justify-content:space-between;gap:var(--fb-s2);padding:var(--fb-s2) var(--fb-s2) var(--fb-s2) var(--fb-s4);cursor:grab;font-size:var(--fb-t-md);font-weight:var(--fb-w-strong);color:var(--secondary-text-color)}
 .ftitle{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.frame.sec{border-style:solid;border-color:color-mix(in srgb,var(--primary-color) 35%,var(--divider-color))}
+.frame.sec .fhead{justify-content:flex-start}
+.frame .secic{--mdc-icon-size:16px;flex:none;color:var(--secondary-text-color)}
+.frame .sectag{margin-left:auto;font-size:var(--fb-t-xs);font-weight:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.frame .secnone{padding:0 var(--fb-s4);font-size:var(--fb-t-sm);color:var(--secondary-text-color)}
+.frame.folded{border:1px solid var(--divider-color);border-left:4px solid var(--primary-color);background:var(--card-background-color);box-shadow:var(--fb-e1)}
+.frame.folded.sel{border-color:var(--primary-color)}
+.frame.folded>.fhead,.frame.folded.sel>.fhead{display:flex;height:100%;box-sizing:border-box;align-items:center;padding:var(--fb-s2) var(--fb-s3);color:var(--primary-text-color)}
+.frame.folded .secbox:focus-visible{outline:2px solid var(--primary-color);outline-offset:2px;border-radius:var(--fb-r2)}
+.frame.folded .sectxt{display:flex;flex-direction:column;min-width:0;flex:1}
+.frame.folded .secwhat,.frame.folded .secnow{font-size:var(--fb-t-xs);font-weight:normal;color:var(--secondary-text-color);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.frame.folded .secnow:empty{display:none}
+.frame.folded .secprob ha-icon{--mdc-icon-size:16px}
+.frame.folded .secprob .p-error{color:var(--fb-red-ink)}
+.frame.folded .secprob .p-warn{color:var(--fb-amber-ink)}
+.frame.folded.dim{box-shadow:none;border-color:color-mix(in srgb,var(--divider-color) 60%,transparent)}
+.frame.folded.dim .secic{opacity:.25}
+.frame.folded.lit{border-color:var(--primary-color)}
+.node.infold{display:none}
+.node.secport{border-style:dashed;background:color-mix(in srgb,var(--card-background-color) 60%,transparent)}
+.secbar{position:absolute;top:var(--fb-s3);left:var(--fb-s3);z-index:6;display:flex;align-items:center;gap:var(--fb-s2);padding:var(--fb-s1) var(--fb-s3) var(--fb-s1) var(--fb-s1);border:1px solid var(--divider-color);border-radius:var(--fb-r-pill);background:var(--card-background-color);box-shadow:var(--fb-e2);font-size:var(--fb-t-md)}
+.secbar button{display:inline-flex;align-items:center;gap:var(--fb-s1);min-height:var(--fb-h-dense);padding:0 var(--fb-s3);border:0;border-radius:var(--fb-r-pill);background:none;color:var(--primary-text-color);font:inherit;cursor:pointer}
+.secbar button:hover{background:var(--secondary-background-color)}
+.secbar button:focus-visible{outline:2px solid var(--primary-color);outline-offset:-2px}
+.secbar ha-icon{--mdc-icon-size:18px}
+.secbar .secsep{color:var(--secondary-text-color)}
+.secbar .secname{display:inline-flex;align-items:center;gap:var(--fb-s1);font-weight:var(--fb-w-strong)}
 .ftin{font:inherit;font-size:var(--fb-t-md);font-weight:var(--fb-w-strong);padding:2px var(--fb-s2);border-radius:var(--fb-r1);border:1px solid var(--primary-color);background:var(--card-background-color);color:var(--primary-text-color);width:70%}
 .fdel,.ndel{border:0;background:none;cursor:pointer;font-size:var(--fb-t-lg);line-height:1;color:var(--secondary-text-color);opacity:0;padding:2px var(--fb-s2)}
 .frame:hover .fdel,.note:hover .ndel{opacity:1}
