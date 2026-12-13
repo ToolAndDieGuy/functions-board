@@ -119,7 +119,7 @@ const caption = (page, text) => page.evaluate((t) => {
   const c = document.getElementById('demo-cap');
   if (!t) { c.style.opacity = '0'; return; }
   const find = (root) => { for (const e of root.querySelectorAll('*')) { if (e.tagName === 'FUNCTIONS-BOARD') return e; if (e.shadowRoot) { const f = find(e.shadowRoot); if (f) return f; } } return null; };
-  const b = find(document), vp = b && b._$ && b._$.vp.getBoundingClientRect(), d = b && b._$ && b._drawer && !b._$.drawer.hidden ? b._$.drawer.getBoundingClientRect() : null;
+  const b = find(document), vp = b && b._$ && b._$.vp.getBoundingClientRect(), d = b && b._$ && b._dw.state && !b._$.drawer.hidden ? b._$.drawer.getBoundingClientRect() : null;
   const left = vp ? vp.left : 0, right = d ? d.left : (vp ? vp.right : window.innerWidth);
   c.style.left = (left + right) / 2 + 'px';
   c.style.maxWidth = Math.min(880, right - left - 40) + 'px';
@@ -201,11 +201,13 @@ const caption = (page, text) => page.evaluate((t) => {
     console.log('   test', key, 'k=' + (await el(page, (b) => b._view.k.toFixed(2))));
     await clickNode(key);
     await page.waitForTimeout(500);
-    if (!(await fbq(page, '.nodebar [data-act="test"]').first().isVisible())) {
+    if (!(await fbq(page, '.nodebar [data-act="node-more"]').first().isVisible())) {
       await page.screenshot({ path: path.join(OUT, 'fail.png') });
       console.log('no Test after clicking', key, JSON.stringify(await el(page, (b, k) => ({ sel: b._sel, lit: !!b._lit, at: (() => { const r = b._els.get(k).getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; })() }), key)));
     }
-    await clickSel('.nodebar [data-act="test"]', 500);
+    // (0.24.0: Test is in the box's More menu)
+    await clickSel('.nodebar [data-act="node-more"]', 300);
+    await clickSel('.menu [data-act="test"]', 500);
     await fbq(page, '.modal .tdlg').waitFor({ timeout: 5000 });
     await page.waitForTimeout(500);
     if (opt.pick) { await clickSel(`.modal .tchoice [data-act="test-pick"]:has-text("${opt.pick}")`, 450); await page.waitForTimeout(400); }

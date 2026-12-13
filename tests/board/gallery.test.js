@@ -28,6 +28,7 @@ async function gallery(page) {
       + k.section({ title: 'A section', body: k.row({ key: 'r1', lead: '<input type="checkbox" aria-label="Pick">', title: 'automation.garage_left_open', sub: 'Garage left open', meta: k.tag('Missing', 'red'), actions: [k.btn({ kind: 'text', text: 'Show', act: 'g-show' })] })
         + k.row({ key: 'r2', lead: '<ha-icon icon="mdi:robot"></ha-icon>', title: 'A second row', sub: 'With a line under it', meta: k.tag('Automation') }) })
       + `<div>${['neutral', 'red', 'amber', 'blue', 'green'].map((t) => k.tag(t[0].toUpperCase() + t.slice(1), t)).join(' ')}</div>`
+      + `<div>${k.toggle({ on: true, label: 'Switch this step off', act: 'g-sw1' })} ${k.toggle({ on: false, label: 'Switch this step on', act: 'g-sw2' })} ${k.toggle({ on: true, label: 'Can\'t be changed', disabled: true })}</div>`
       + `<div style="position:relative;height:420px">${k.dialog({ icon: 'mdi:flask-outline', title: 'A dialog', lead: 'What it changes in your home, or that it changes nothing.', body: '<p>Its body.</p>', foot: k.dialogFoot({ left: [k.btn({ kind: 'text', icon: 'mdi:content-copy', text: 'Copy', act: 'g-copy' })], primary: { act: 'g-go', text: 'Do it', disabled: true }, reason: 'Pick both to see what changes' }) }).replace('role="dialog" aria-modal="true" aria-labelledby="fbdlgtitle" aria-describedby="fbdlglead"', 'role="group" aria-label="A dialog"').replace('id="fbdlgtitle"', '').replace('id="fbdlglead"', '')}</div>`
       + '</div>';
     root.insertAdjacentHTML('beforeend', html);

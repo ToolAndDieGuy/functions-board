@@ -21,5 +21,7 @@ module.exports = defineConfig({
   expect: { timeout: 10000 },
   outputDir: path.join(results, 'pw-' + suite),
   reporter: [['list'], ['html', { open: 'never', outputFolder: path.join(results, 'html-' + suite) }]],
-  use: { headless: true },
+  // every click, fill and wait has its own limit (the real Home Assistant can be slow, but never this slow): an element that's gone fails the test
+  // in minutes instead of waiting out the whole test's limit (and CI's retry) as one did in 0.24.0's first run
+  use: { headless: true, actionTimeout: 2 * 60 * 1000 },
 });

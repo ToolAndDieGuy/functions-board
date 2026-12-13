@@ -116,7 +116,7 @@ test('builder', async ({ browser }) => {
   await until(() => el(page, (b) => b._store.changed('cfg:') || true), 2000);
   await sleep(1000);
   await el(page, (b, k) => b._openItem(b._model.nodes.get(k)), KEY);
-  const url = await until(() => el(page, (b) => (b._drawer && b._drawer.mode === 'frame' && b._drawer.url) || null), 10000);
+  const url = await until(() => el(page, (b) => (b._dw.state && b._dw.state.mode === 'frame' && b._dw.state.url) || null), 10000);
   check('edited by hand, it opens in Home Assistant\'s editor', /\/config\/script\/edit\//.test(url || '') && await el(page, (b) => b._$.modal.hidden), url);
   await el(page, (b) => b._closeDrawer());
   await setMode(page, 'organise');

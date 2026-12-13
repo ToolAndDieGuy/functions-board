@@ -50,7 +50,7 @@ test('sandbox', async ({ browser }) => {
   await fbq(page, '.modal input[name="sbxskip"]').uncheck();
   await fbq(page, '.modal [data-act="sbx-start"]').click();
   check('unticked from the i: it shows again next time', await el(page, (b) => b._data.ui.sbxIntro === undefined));
-  check('the sandbox opens in the drawer, the board is marked', await el(page, (b) => b._$.board.classList.contains('sbx') && !b._$.sbxpill.hidden && b._drawer.mode === 'sandbox'));
+  check('the sandbox opens in the drawer, the board is marked', await el(page, (b) => b._$.board.classList.contains('sbx') && !b._$.sbxpill.hidden && b._dw.state.mode === 'sandbox'));
   check('it runs every automation and script on the board', await el(page, (b) => [...b._sbx.eng.items.keys()].filter((k) => k.startsWith('automation.')).length >= 3 && b._sbx.eng.items.has('script.close_garage')));
 
   // 0.8.0: the fields are lists of what fits, with Other… for anything else

@@ -1,4 +1,4 @@
-import { BADGES, BoardSync, CAPTURE_KEY, Clock, DEFS, EXACT_RE, FULL_ONLY_TEST, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HOP, HomeSnapshots, ICONS, LANG, Link, NH, NOTIFY_EVENTS, NW, P, PROTO, ROLE_RANK, Recorder, SAME_ORIGIN, SBX_PRESS, STORE, STYLE, Store, T, TARGET_KEYS, TGT_RE, TPL_RE, TYPE, VER_HELPERS, VER_OK_ACTS, WARM_MS, Writer, XH, XW, actionMap, ago, analyze, anchor, arrowGeo, bothWays, btn, canon, clash, cleanCheck, cleanLayout, clearOf, clock, cssColor, dialog, dialogFoot, edgeGeom, errText, esc, extent, fill, findFunctions, fitInFrame, findProblems, focusSet, frameMembers, inside, isWrite, layered, lessMotion, loopEdges, markProblems, morph, orthoAll, orthoSides, portYs, regSig, restoreApply, restorePlan, roundPath, setCurved, setDomains, setLang, shorten, sides, toList, toLoose, uid } from './lib/index.js';
+import { BADGES, BoardSync, CAPTURE_KEY, Clock, DEFS, Drawer, EditorWatch, EXACT_RE, FULL_ONLY_TEST, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HOP, HomeSnapshots, ICONS, LANG, Link, NH, NOTIFY_EVENTS, NW, P, PROTO, ROLE_RANK, Recorder, SAME_ORIGIN, SBX_PRESS, STORE, STYLE, Store, T, TARGET_KEYS, TGT_RE, TPL_RE, TYPE, VER_HELPERS, VER_OK_ACTS, WARM_MS, Writer, XH, XW, actionMap, ago, analyze, anchor, arrowGeo, bothWays, btn, canon, clash, cleanCheck, cleanLayout, clearOf, clock, cssColor, dialog, dialogFoot, edgeGeom, errText, esc, extent, fill, findFunctions, fitInFrame, findProblems, focusSet, frameMembers, inside, isWrite, layered, lessMotion, loopEdges, markProblems, morph, orthoAll, orthoSides, portYs, regSig, restoreApply, restorePlan, roundPath, setCurved, setDomains, setLang, shorten, sides, toList, toLoose, uid } from './lib/index.js';
 
 let REG = null, DESC = null;
 
@@ -25,7 +25,7 @@ export class FunctionsBoard extends HTMLElement {
       this._view = { x: 40, y: 40, k: 1 };
       this._sel = null; this._focus = null; this._focusEdges = new Set(); this._els = new Map();
       this._drag = null; this._pointers = new Map(); this._live = new Map(); this._prev = new Map();
-      this._drawer = null; this._capture = null; this._runs = []; this._errKeys = new Set(); this._pick = new Set();
+      this._capture = null; this._runs = []; this._errKeys = new Set(); this._pick = new Set();
       this._unsubs = []; this._clock = new Clock(); this._token = 0;
       // every call to Home Assistant (0.10.0): through the link, which orders, times and reports them (the only
       // place the board reaches this._hass's own calls)
@@ -44,8 +44,33 @@ export class FunctionsBoard extends HTMLElement {
       // the board's own data, kept and shared (0.22.0): every write of it through BoardSync
       this._sync = new BoardSync(this._ha, { key: STORE, client: () => this._client(), wrote: () => this._snaps && this._snaps.heard() });
       this._snaps = new HomeSnapshots(this._ha, { ok: () => this._snapOK, entities: () => this._ents, loaded: (id) => !!(this._hass && this._hass.states[id]) });
-      this._edWatch = new Map(); this._boardSaves = new Map();
-      this._w = new Writer(this._ha, { clock: this._clock, can: (level) => level === 'organise' || this._full(), changed: (keys) => keys.forEach((k) => this._store && this._store.changed(k)), onWrite: (phase, what) => this._onBoardWrite(phase, what), before: (what) => this._beforeWrite(what) });
+      this._w = new Writer(this._ha, { clock: this._clock, can: (level) => level === 'organise' || this._full(), changed: (keys) => keys.forEach((k) => this._store && this._store.changed(k)), onWrite: (phase, what) => this._ew.saved(phase, what), before: (what) => this._beforeWrite(what) });
+      // the side drawer (0.24.0, lib/drawer.js): one thing open in it, each mode's leaving in one place; and Home
+      // Assistant's editor watched while the board has it open, for Undo (1c, 0.23.0)
+      this._dw = new Drawer({ onError: (e, mode) => console.warn(`Functions Board: leaving the ${mode} drawer failed`, e) })
+        .mode('debug', { leave: () => this._dbgStop() })
+        .mode('sandbox', { leave: () => { this._sbxEnd(); this._testCondsSoon(0); } })
+        .mode('tune', { leave: (st, next) => this._tuneLeave(st, next) })
+        .mode('frame', {
+          leave: (st, next) => {
+            // the editor watch ends, unless the same item's editor opens again; whatever was saved there shows at once
+            if (st.edKey && !(next && next.mode === 'frame' && next.edKey === st.edKey)) this._ew.finish(st.edKey);
+            this._configChanged();
+          },
+        });
+      this._ew = new EditorWatch({
+        read: (dom, id) => this._readStoredConfig(dom, id),
+        save: (dom, id, cfg) => this._w.saveConfig(dom, id, cfg),
+        allowed: () => this._full() && !this._ver,
+        snapshot: (dom) => { if (this._snapOK) this._ha.soft(this._snaps.beforeWrite({ kind: dom + '.edit' }), 'a snapshot before editing in Home Assistant', null); },
+        record: (r) => {
+          const rec = this._rec();
+          rec.note({ undo: r.undo, redo: r.redo, check: r.check });
+          this._history(rec.step({ label: r.label, text: T('edit', { name: r.name }) }));
+          const step = this._undoStack[this._undoStack.length - 1];
+          return { live: () => this._undoStack.includes(step), top: () => this._undoStack[this._undoStack.length - 1] === step, drop: () => this._historyDrop(step), amend: () => this._historyAmend() };
+        },
+      });
       this._haConn = {
         subscribeMessage: (cb, m, o) => this._ha.sub(m, cb, o),
         subscribeEvents: (cb, type, o) => this._ha.sub({ type: 'subscribe_events', event_type: type }, cb, o),
@@ -60,7 +85,7 @@ export class FunctionsBoard extends HTMLElement {
       // developer tools (Phase 9): simulated states, trigger watches, check results, monitors, the debugger
       this._sim = new Map(); this._simAt = new Map(); this._tw = new Map(); this._cond = new Map(); this._liveE = new Map();
       this._monSubs = new Map(); this._monData = new Map(); this._monCount = new Map();
-      this._testLog = []; this._testOk = false; this._bld = null; this._tx = null; this._tsw = null; this._rep = null; this._snr = null; this._dbg = null; this._dbgSeq = 0; this._lit = null; this._navGen = 0; this._selFrame = null; this._frameAlone = false;
+      this._testLog = []; this._testOk = false; this._bld = null; this._tx = null; this._tsw = null; this._rep = null; this._snr = null; this._tune = { cur: null, drafts: new Map(), bps: new Map(), seq: 0 }; this._dbg = null; this._dbgSeq = 0; this._lit = null; this._navGen = 0; this._selFrame = null; this._frameAlone = false;
     }
     // the user picked another language (4.9): stop what runs, save what is pending, and build the page again
     // as on a fresh visit. What Home Assistant set and Undo's steps stay; everything else starts over.
@@ -230,7 +255,7 @@ export class FunctionsBoard extends HTMLElement {
       if (d.client && d.client === this._client()) return;
       if (d.what !== 'versions' && d.what !== 'nodered') this._snaps.heard();
       // another board read Node-RED: one showing older flows takes the new ones (only with Node-RED switched on)
-      if (d.what === 'versions') { if (this._drawer && this._drawer.mode === 'versions' && d.label === this._data.ui.current) this._renderVersions(); return; }
+      if (d.what === 'versions') { if (this._dw.state && this._dw.state.mode === 'versions' && d.label === this._data.ui.current) this._renderVersions(); return; }
       if (d.what === 'nodered') {
         this._nrTheirs();
         return;
@@ -344,6 +369,7 @@ export class FunctionsBoard extends HTMLElement {
       <button class="ib hamenu" data-act="hamenu" title="${T('home_assistant_menu')}"><ha-icon icon="mdi:menu"></ha-icon></button>
       <button class="ib" data-act="togglelist" title="${T('show_or_hide_the_list')}"><ha-icon icon="mdi:format-list-bulleted"></ha-icon></button>
       <div class="title"></div>
+      <div class="urtop" role="group" aria-label="${T('undo_redo_group')}"></div>
       <div class="tools" role="toolbar" aria-label="${T('function_tools')}">
         <button class="addbtn" data-act="add-menu" title="${T('add_menu_t')}" aria-haspopup="menu"><ha-icon icon="mdi:plus"></ha-icon><span>${T('add_menu')}</span></button>
         <span class="sep"></span>
@@ -352,6 +378,7 @@ export class FunctionsBoard extends HTMLElement {
         <button class="sec" data-act="layout-menu" title="${T('layout_menu_t')}" aria-haspopup="menu"><ha-icon icon="mdi:view-dashboard-edit-outline"></ha-icon><span>${T('layout_menu')}</span></button>
         <span class="sep"></span>
         <button class="sec" data-act="runs" title="${T('every_run_of_every_automation')}"><ha-icon icon="mdi:timeline-clock-outline"></ha-icon><span>${T('runs')}</span></button>
+        <button class="sec" data-act="fn-tune" title="${T('tune_fn_btn_t')}"><ha-icon icon="mdi:tune-variant"></ha-icon><span>${T('tune_btn')}</span></button>
         <button class="sec" data-act="debug" title="${T('debugger_what_happens_in_this')}"><ha-icon icon="mdi:bug-outline"></ha-icon><span>${T('debug_2')}</span></button>
         <button class="sec" data-act="sandbox" title="${T('sbx_button_t')}"><ha-icon icon="mdi:flask-outline"></ha-icon><span>${T('sbx_button')}</span></button>
         <button class="sec vonly" data-act="versions" title="${T('ver_button_t')}"><ha-icon icon="mdi:history"></ha-icon><span>${T('ver_button')}</span></button>
@@ -384,7 +411,7 @@ export class FunctionsBoard extends HTMLElement {
 </div>`;
       const q = (s) => r.querySelector(s);
       this._$ = {
-        board: q('.board'), list: q('.list'), title: q('.title'), tools: q('.tools'), pause: q('.pause'), vp: q('.vp'),
+        board: q('.board'), list: q('.list'), title: q('.title'), urtop: q('.urtop'), tools: q('.tools'), pause: q('.pause'), vp: q('.vp'),
         world: q('.world'), frames: q('.frames'), edges: q('.edges'), nodes: q('.nodes'), notes: q('.notes'),
         empty: q('.empty'), frameov: q('.frameov'), framebar: q('.framebar'), nodebar: q('.nodebar'), legend: q('.legend'), loading: q('.loading'), toast: q('.toast'),
         drawer: q('.drawer'), modal: q('.modal'), cardhint: q('.cardhint'), litbar: q('.litbar'), ttip: q('.ttip'),
@@ -408,7 +435,7 @@ export class FunctionsBoard extends HTMLElement {
       // holding a finger on a box to move it must not open the phone's own menu; and when the phone says it's a long
       // press (it buzzes then), the box is picked up at that moment, whatever HOLD_MS says (0.13.0)
       vp.addEventListener('contextmenu', (e) => { if (this._drag && this._drag.touch) { e.preventDefault(); this._lift(this._drag); } });
-      this._$.drawer.addEventListener('mouseover', (e) => { const x = e.target.closest('.run, .dbrow, .wrow'); this._hover(x ? x.dataset.key || null : null); });
+      this._$.drawer.addEventListener('mouseover', (e) => { const x = e.target.closest('.run, .dbrow, .wrow, .tstep'); this._hover(x ? (x.classList.contains('tstep') ? x.dataset.hk : x.dataset.key) || null : null); });
       // hovering an arrow that comes from a template shows the template's value right now (9.3)
       const ed = this._$.edges;
       ed.addEventListener('pointerover', (e) => { const p = e.target.closest('path.hit'); if (p) this._edgeHover(p.dataset.e, e); });
@@ -528,13 +555,13 @@ export class FunctionsBoard extends HTMLElement {
         // (0.22.2) what a snapshot holds and nothing else here listens for: the snapshot on opening is older than it
         c.subscribeEvents(() => this._snaps.heard(), 'area_registry_updated'),
         c.subscribeEvents(() => this._snaps.heard(), 'category_registry_updated'),
-        c.subscribeEvents(() => { this._configChanged(); this._editorReloaded('scene'); }, 'scene_reloaded'),
+        c.subscribeEvents(() => { this._configChanged(); this._ew.heard('scene'); }, 'scene_reloaded'),
         c.subscribeEvents((ev) => this._onRun(ev), 'automation_triggered'),
         c.subscribeEvents((ev) => this._onRun(ev), 'script_started'),
         this._storeMode === 'shared' ? this._subscribeShared(c) : null,
         // saving an automation reloads it; saving a script calls script.reload (filtered by Home Assistant)
-        c.subscribeEvents(() => { this._configChanged(); this._editorReloaded('automation'); }, 'automation_reloaded'),
-        c.subscribeMessage(() => { this._configChanged(); this._editorReloaded('script'); }, { type: 'subscribe_trigger', trigger: { trigger: 'event', event_type: 'call_service', event_data: { domain: 'script', service: 'reload' } } }, { fallback: null }),
+        c.subscribeEvents(() => { this._configChanged(); this._ew.heard('automation'); }, 'automation_reloaded'),
+        c.subscribeMessage(() => { this._configChanged(); this._ew.heard('script'); }, { type: 'subscribe_trigger', trigger: { trigger: 'event', event_type: 'call_service', event_data: { domain: 'script', service: 'reload' } } }, { fallback: null }),
         // the connection lost and back (Home Assistant restarted, the network dropped): what was said meanwhile is gone
         c.onReady(() => this._catchUp()),
       ];
@@ -552,7 +579,7 @@ export class FunctionsBoard extends HTMLElement {
       this._clock.after('reg', 300, async () => {
         if (this._storeMode === 'shared') await this._onShared({ what: 'all' });
         await this._reload();
-        if (this._edWatch && this._edWatch.size) this._editorReloaded();
+        if (this._ew.watches.size) this._ew.heard();
       });
     }
     // changes saved by other boards: v0.4 integrations send them to subscribers; older ones fire a bus event
@@ -564,6 +591,7 @@ export class FunctionsBoard extends HTMLElement {
     _configChanged() {
       this._snaps.heard();
       this._store.changed('cfg:'); this._src = new Map(); this._grefs = null; this._cfgGen = (this._cfgGen || 0) + 1;
+      this._tuneRefresh();
       this._clock.once('probscan2', 3000, () => this._scanProblems());
       this._clock.once('cfg', 1000, () => {
         if (this._drag) { this._configChanged(); return; }
@@ -641,7 +669,7 @@ export class FunctionsBoard extends HTMLElement {
       this._applyCheckProblems(label);
       this._renderHeader();
       this._checksSoon(label);
-      if (this._drawer && this._drawer.mode === 'problems') this._openProblems(!!this._drawer.dismissed);
+      if (this._dw.state && this._dw.state.mode === 'problems') this._openProblems(!!this._dw.state.dismissed);
       this._place();
       this._render();
       if (!keep && !this._viewFor(label)) this._fit();
@@ -1533,7 +1561,7 @@ export class FunctionsBoard extends HTMLElement {
       if (this._lit) this._clearLit(true);
       if (this._selEdge || !this._$.edgebar.hidden) { this._selEdge = null; this._$.edgebar.hidden = true; }
       this._applyFocus();
-      if (this._drawer && this._drawer.mode === 'debug') this._renderWhy();
+      if (this._dw.state && this._dw.state.mode === 'debug') this._renderWhy();
       if (this._sbxOn() && this._sel && !this._sel.includes(':') && this._sbx.eng.get(this._sel)) this._sbxPick(this._sel);
     }
     _applyFocus() {
@@ -1598,41 +1626,60 @@ export class FunctionsBoard extends HTMLElement {
         this._positionNodebar();
         return;
       }
+      // by how often it's used (0.24.0): Edit (Home Assistant's own editor or page), Tune, Runs or History, then More
+      // with the rest, chosen for what the box is (_nodeMore)
       const st = this._hass.states[n.key];
       const logic = n.domain === 'automation' || n.domain === 'script';
       const ent = !n.key.includes(':') || n.domain === 'device';
       const acts = [];
       if (n.kind === 'nodered') acts.push(['open', 'mdi:sitemap', T('open_in_node_red')]);
-      else if (logic) acts.push(['open', 'mdi:pencil-outline', T('edit_2')]);
-      else if (n.domain === 'device') acts.push(['open', 'mdi:devices', T('device')]);
+      else if (logic || n.domain === 'device') acts.push(['open', n.domain === 'device' ? 'mdi:devices' : 'mdi:pencil-outline', n.domain === 'device' ? T('device') : T('edit_2')]);
       else {
+        // a helper or scene with nothing to change (set up in YAML without an ID) keeps Edit, off with the reason
+        // (Details is then in More)
         const ed = this._editOf(n);
         if (ed) acts.push(['edit', 'mdi:pencil-outline', T('edit_2'), ed.off || null]);
-        if (ent) acts.push(['open', 'mdi:information-outline', T('details')]);
+        else if (ent) acts.push(['open', 'mdi:information-outline', T('details')]);
       }
-      if (logic && this._itemId(n)) acts.push(['trace', 'mdi:timeline-clock-outline', T('traces_2')]);
-      if (n.domain === 'automation' && st) acts.push(['toggle', st.state === 'on' ? 'mdi:pause-circle-outline' : 'mdi:play-circle-outline', st.state === 'on' ? T('turn_off') : T('turn_on')]);
-      if (n.kind === 'member') acts.push(['remove', 'mdi:link-variant-off', T('remove')]);
-      else if (ent) acts.push(['add', 'mdi:link-variant-plus', T('add_to_function')]);
-      if (this._full() && !n.key.includes(':') && (logic || n.domain === 'scene' || this._scopeOf(n.key) === 'helpers')) acts.push(['delete', 'mdi:delete-outline', T('delete_3')]);
-      const kept = (this._layout(m.label).keep || []).includes(n.key);
-      acts.push(['keep', kept ? 'mdi:pin-off-outline' : 'mdi:pin-outline', kept ? T('unpin') : T('keep_in_place')]);
-      // developer tools (Phase 9)
-      const tools = [];
-      if (this._canTest(n)) tools.push(['test', 'mdi:flask-outline', T('test_2'), this._full() ? null : FULL_ONLY_TEST]);
-      if (this._canExplainTemplate(n)) tools.push(['ts-inspect', 'mdi:code-braces-box', T('ts_explain_btn')]);
-      if (!n.key.includes(':') || n.domain === 'device') {
-        tools.push(['impact', 'mdi:transit-connection-variant', T('imp_btn')]);
-        tools.push(['rep-box', 'mdi:swap-horizontal-bold', T('rep_btn')]);
-      }
-      if (n.domain === 'automation' && st) tools.push(this._watching(n.key) ? ['watch', 'mdi:eye-off-outline', T('stop_watching')] : ['watch', 'mdi:eye-outline', T('watch_triggers')]);
-      if (/^(event|nact):/.test(n.key) || (n.key.startsWith('mqtt:') && (this._hass.config.components || []).includes('mqtt'))) tools.push(['monitor', 'mdi:monitor-eye', T('monitor')]);
-      if (n.key.startsWith('svc:notify.') || (n.domain === 'notify' && st)) tools.push(['messages', 'mdi:message-text-clock-outline', T('messages')]);
-      if (this._canLink(n)) tools.push(['connect', 'mdi:vector-polyline-plus', T('connect'), this._full() ? null : T('drawing_arrows_needs_full_manager')]);
-      this._put(bar, `<span class="nbname">${esc(n.name)}</span>` + mk(acts.map(([a, i, t, off]) => [a, i, t, off || null, a === 'toggle' && st ? `data-state="${esc(st.state)}"` : '']))
-        + (tools.length ? '<span class="nbsep"></span>' + mk(tools) : ''));
+      if (this._canTune(n)) acts.push(['tune', 'mdi:tune-variant', T('tune_btn')]);
+      if (logic && st) acts.push(['runs-item', 'mdi:history', T('runs')]);
+      else if (st && !n.key.includes(':')) acts.push(['history', 'mdi:chart-line', T('history_btn')]);
+      if (this._nodeMoreItems(n).length) acts.push(['node-more', 'mdi:dots-horizontal', T('more_btn')]);
+      this._put(bar, `<span class="nbname">${esc(n.name)}</span>` + mk(acts.map(([a, i, t, off]) => [a, i, t, off || null, a === 'node-more' ? 'aria-haspopup="menu"' : ''])));
       bar.hidden = false;
       this._positionNodebar();
+    }
+    // the box's More menu: what's used less often, only what applies to this box, in groups: understand it, try it,
+    // change it, where it sits on the board, delete it
+    _nodeMoreItems(n) {
+      const st = this._hass.states[n.key];
+      const logic = n.domain === 'automation' || n.domain === 'script';
+      const ent = !n.key.includes(':') || n.domain === 'device';
+      const full = this._full();
+      const groups = [[], [], [], [], []];
+      if (logic && this._itemId(n)) groups[0].push({ act: 'trace', icon: 'mdi:timeline-clock-outline', text: T('traces_2') });
+      if (this._canExplainTemplate(n)) groups[0].push({ act: 'ts-inspect', icon: 'mdi:code-braces-box', text: T('ts_explain_btn') });
+      if (!n.key.includes(':') || n.domain === 'device') groups[0].push({ act: 'impact', icon: 'mdi:transit-connection-variant', text: T('imp_btn') });
+      if (!logic && n.domain !== 'device' && ent && n.kind !== 'nodered' && this._editOf(n)) groups[0].push({ act: 'open', icon: 'mdi:information-outline', text: T('details') });
+      if (this._canTest(n)) groups[1].push({ act: 'test', icon: 'mdi:flask-outline', text: T('test_2'), disabled: !full, title: full ? undefined : FULL_ONLY_TEST });
+      if (n.domain === 'automation' && st) groups[1].push(this._watching(n.key) ? { act: 'watch', icon: 'mdi:eye-off-outline', text: T('stop_watching') } : { act: 'watch', icon: 'mdi:eye-outline', text: T('watch_triggers') });
+      if (/^(event|nact):/.test(n.key) || (n.key.startsWith('mqtt:') && (this._hass.config.components || []).includes('mqtt'))) groups[1].push({ act: 'monitor', icon: 'mdi:monitor-eye', text: T('monitor') });
+      if (n.key.startsWith('svc:notify.') || (n.domain === 'notify' && st)) groups[1].push({ act: 'messages', icon: 'mdi:message-text-clock-outline', text: T('messages') });
+      if (n.domain === 'automation' && st) groups[2].push({ act: 'toggle', icon: st.state === 'on' ? 'mdi:pause-circle-outline' : 'mdi:play-circle-outline', text: st.state === 'on' ? T('turn_off') : T('turn_on') });
+      if (this._canLink(n)) groups[2].push({ act: 'connect', icon: 'mdi:vector-polyline-plus', text: T('connect'), disabled: !full, title: full ? undefined : T('drawing_arrows_needs_full_manager') });
+      if (!n.key.includes(':') || n.domain === 'device') groups[2].push({ act: 'rep-box', icon: 'mdi:swap-horizontal-bold', text: T('rep_btn') });
+      const kept = (this._layout(this._model.label).keep || []).includes(n.key);
+      groups[3].push({ act: 'keep', icon: kept ? 'mdi:pin-off-outline' : 'mdi:pin-outline', text: kept ? T('unpin') : T('keep_in_place') });
+      if (n.kind === 'member') groups[3].push({ act: 'remove', icon: 'mdi:link-variant-off', text: T('remove') });
+      else if (ent) groups[3].push({ act: 'add', icon: 'mdi:link-variant-plus', text: T('add_to_function') });
+      if (full && !n.key.includes(':') && (logic || n.domain === 'scene' || this._scopeOf(n.key) === 'helpers')) groups[4].push({ act: 'delete', icon: 'mdi:delete-outline', text: T('delete_3') });
+      return groups.filter((g) => g.length).reduce((out, g) => (out.length ? out.concat([{ sep: true }], g) : g), []);
+    }
+    _nodeMore(anchor) {
+      const n = this._model && this._model.nodes.get(this._sel);
+      if (!n) return;
+      const items = this._nodeMoreItems(n);
+      if (items.length) this._menu(anchor, items, n.name);
     }
     _positionNodebar() {
       const bar = this._$.nodebar;
@@ -1903,7 +1950,7 @@ export class FunctionsBoard extends HTMLElement {
         + (open ? `<div class="lg">${line('role-trigger')}<span>${T('triggers')}</span>${line('role-condition')}<span>${T('is_checked_or_read_by')}</span>${line('role-action')}<span>${T('changes_2')}</span>${line('role-call')}<span>${T('runs_script_call')}</span>${line('role-source')}<span>${T('is_read_by_a_helper')}</span>${line('loop')}<span>${T('loop_can_retrigger_itself')}</span>${line('role-tool')}<span>${T('a_test_button_or_a')}</span>`
           + `<svg width="38" height="14"><path d="M4,3 L16,3 L16,11 L30,11"></path><path d="M16,3 L30,3"></path><circle cx="16" cy="3" r="2.6" style="fill:var(--fb-edge)"></circle></svg><span>${T('one_line_that_branches_dot')}</span>`
           + `<svg width="38" height="14"><path d="M19,1 L19,13"></path><path d="M4,8 L15,8 A4,4 0 0 1 23,8 L34,8"></path></svg><span>${T('crosses_without_meeting')}</span>`
-          + `<svg width="38" height="14"><path d="M4,7 L34,7"></path><path class="ah" d="M15,7 L23,2.5 L23,11.5 z"></path></svg><span>${T('runs_back')}</span></div><div class="lgn"><span class="sw dashed"></span>${T('related_not_in_this_function')}<br><span class="sw pill"></span>${T('outside_item_it_touches')}<br><span class="sw st amber"></span>${T('unavailable')}<span class="sw st red"></span>${T('last_run_failed')}<span class="sw st blue"></span>${T('running')}<br><span class="cres-k ok">✓</span><span class="cres-k bad">✕</span> ${T('a_check_passes_or_fails')}<br><span class="sw dashed2"></span>${T('simulated_state')}${this._sbxOn() ? `<br><span class="sw sbk"></span>${T('sbx_changed_key')}<br><span class="sw sbg"></span>${T('sbx_ghost_key')}` : ''}</div><label class="tg"><input type="checkbox" data-tog="outside" ${u.outside ? 'checked' : ''}>${T('show_outside_items')}</label><label class="tg"><input type="checkbox" data-tog="suggest" ${u.suggest ? 'checked' : ''}>${T('show_related_suggestions')}</label><label class="tg" title="${T('reads_your_node_red_app')}"><input type="checkbox" data-nr ${u0.nodered === true ? 'checked' : ''}>${T('show_node_red_flows')}</label>${u0.nodered === true && this._nrState() && this._nrState().err ? `<div class="lgerr">${esc(this._nrState().err)}${this._nrState().need ? ` <button class="lgbtn" data-act="nr-open">${T('open_node_red')}</button>` : ''}</div>` : ''}` : ''));
+          + `<svg width="38" height="14"><path d="M4,7 L34,7"></path><path class="ah" d="M15,7 L23,2.5 L23,11.5 z"></path></svg><span>${T('runs_back')}</span></div><div class="lgn"><span class="sw dashed"></span>${T('related_not_in_this_function')}<br><span class="sw pill"></span>${T('outside_item_it_touches')}<br><span class="sw st amber"></span>${T('unavailable')}<span class="sw st red"></span>${T('last_run_failed')}<span class="sw st blue"></span>${T('running')}<br><span class="cres-k ok">✓</span><span class="cres-k bad">✕</span> ${T('a_check_passes_or_fails')}<br><span class="sw dashed2"></span>${T('simulated_state')}${this._sbxOn() ? `<br><span class="sw sbk"></span>${T('sbx_changed_key')}<br><span class="sw sbg"></span>${T('sbx_ghost_key')}` : ''}</div>` : ''));
     }
 
     /* ---------- view ---------- */
@@ -2057,7 +2104,29 @@ export class FunctionsBoard extends HTMLElement {
         { act: 'arr-dir', data: { dir: 'down' }, icon: chk(V), text: T('flow_top_to_bottom'), title: T('flow_switch_t') },
         { sep: true },
         arrows,
+        // what the board shows (0.24.0: moved here from the Key, which only explains the board's marks now)
+        { sep: true },
+        ...this._showItems(),
       ], T('layout_menu'));
+    }
+    _showItems() {
+      const u0 = this._data.ui, u = this._model ? Object.assign({}, u0, this._flt(this._model.label)) : u0, nr = this._nrState();
+      const items = [
+        { act: 'show-tog', data: { tog: 'outside' }, checked: !!u.outside, text: T('show_outside_items') },
+        { act: 'show-tog', data: { tog: 'suggest' }, checked: !!u.suggest, text: T('show_related_suggestions') },
+        { act: 'nr-tog', checked: u0.nodered === true, text: T('show_node_red_flows'), title: T('reads_your_node_red_app') },
+      ];
+      // Node-RED switched on but not read: why, and the way to let the board in
+      if (u0.nodered === true && nr && nr.err) items.push(nr.need ? { act: 'nr-open', icon: 'mdi:login', text: T('open_node_red'), title: nr.err } : { icon: 'mdi:alert-circle-outline', text: nr.err, disabled: true });
+      return items;
+    }
+    // what the board shows: outside items, related suggestions (for the function open, or the default)
+    _setShow(key, on) {
+      if (this._model) this._setFlt(this._model.label, key, on);
+      else { this._data.ui[key] = on; this._save(); }
+      if (key === 'suggest') this._open(this._data.ui.current, true);
+      else if (this._model) { this._place(); this._render(); }
+      this._refreshHl();
     }
     // Add: something new in this function, something already in Home Assistant, a template, a recipe
     _addMenu(btn) {
@@ -2543,6 +2612,10 @@ export class FunctionsBoard extends HTMLElement {
           'remove': (el, { a }) => { this._nodeAction(a, el); },
           'add': (el, { a }) => this._nodeAction(a, el),
           'delete': (el, { a }) => { this._nodeAction(a, el); },
+          'node-more': (el) => { this._nodeMore(el); },
+          'tune': () => { const n = this._model && this._model.nodes.get(this._sel); if (n) this._openTune(n); },
+          'runs-item': () => { if (this._sel) this._openRuns(this._sel); },
+          'history': () => { if (this._sel) this._moreInfo(this._sel, 'history'); },
           'hl': (el) => { const at = this._menuAt(el, 'layout-menu'); if (this._menuEl && this._menuAnchor === at && at === el) this._closeMenu(); else this._hlMenu(at); },
           'hl-mode': (el) => { this._setHl({ mode: el.dataset.mode }); },
           'hl-depth': (el) => { this._setHl({ depth: +el.dataset.depth, mode: ['chain', 'off'].includes((this._data.ui.hl || {}).mode || 'chain') ? 'both' : this._data.ui.hl.mode }); },
@@ -2569,7 +2642,9 @@ export class FunctionsBoard extends HTMLElement {
           'arw-edit': (el) => { const n = this._model && this._model.nodes.get(el.dataset.key); this._closeModal(); if (n) this._openItem(n); },
           'arw-save': () => this._arwSave(),
           'lnk-pick': (el) => { if (this._arw) { this._arw.pick = +el.dataset.i; this._renderLinkDlg(); } },
-          'nr-open': () => { this._openNodeRed(); },
+          'nr-open': () => { this._closeMenu(); this._openNodeRed(); },
+          'nr-tog': () => { this._closeMenu(); this._nrSet(this._data.ui.nodered !== true); },
+          'show-tog': (el) => { this._closeMenu(); const u = Object.assign({}, this._data.ui, this._model ? this._flt(this._model.label) : {}); this._setShow(el.dataset.tog, !u[el.dataset.tog]); },
           'lnk-kind': (el) => { if (this._arw) { this._arw.pick = Math.max(0, this._arw.choices.findIndex((c) => c.kind === el.dataset.k)); this._renderLinkDlg(); } },
         },
         // the developer tools (Phase 9)
@@ -2605,14 +2680,31 @@ export class FunctionsBoard extends HTMLElement {
           'runs': (el, { need }) => { if (need()) this._openRuns(); },
           'close': () => { this._closeDrawer(); },
           'newtab': () => {
-            if (this._drawer && this._drawer.url) {
-              const w = this._drawer.edKey && this._edWatch.get(this._drawer.edKey);
+            if (this._dw.state && this._dw.state.url) {
+              // still watched once it's in its own tab: closing the drawer no longer ends the watch
+              const w = this._dw.state.edKey && this._ew.get(this._dw.state.edKey);
               if (w) { w.external = true; w.closing = false; }
-              window.open(this._drawer.url, '_blank');
+              window.open(this._dw.state.url, '_blank');
             }
           },
-          'refresh': () => { this._openRuns(); },
+          'refresh': () => { this._openRuns(this._dw.state && this._dw.state.key); },
           'back': () => { if (this._drawerBack === 'debug') this._openDebug(); else this._openRuns(); },
+        },
+        // the Tune panel (0.24.0)
+        tune: {
+          'tune-on': (el) => { this._tuneOn(el); },
+          'tune-choice': (el) => { this._tuneChoice(el); },
+          'tune-pin': (el) => { this._tunePin(el); },
+          'tune-open': (el) => { this._tuneReopen(el.dataset.k); },
+          'tune-review': () => { this._tuneReview(); },
+          'fn-tune': (el, { need }) => { if (need()) { if (this._dw.is('tune') && this._dw.state.fn) this._closeDrawer(); else this._openFnTune(); } },
+          'tune-tpl': (el) => { this._tuneExplain(el); },
+          'tune-rep': (el) => { this._repOpen({ from: el.dataset.ref }); },
+          'tune-ha': () => { this._tuneHA(); },
+          'tune-try': () => this._tuneTry(),
+          'tune-discard': () => { this._tuneDiscard(); },
+          'tune-save': () => this._tuneSave(),
+          'tune-back': () => { this._tuneReopen(this._dw.state && this._dw.state.tune); },
         },
         // problems and saved checks
         problems: {
@@ -2632,8 +2724,8 @@ export class FunctionsBoard extends HTMLElement {
           'chk-copy': () => { this._checkCopy(); },
           'chk-import': () => { this._checkImportDlg(); },
           'chk-import-go': () => { this._checkImportGo(); },
-          'problems': (el) => { if (this._drawer && this._drawer.mode === 'problems' && !this._drawer.dismissed && !el.closest('.drawer')) this._closeDrawer(); else this._openProblems(); },
-          'pdis-list': (el) => { if (this._drawer && this._drawer.mode === 'problems' && this._drawer.dismissed && !el.closest('.drawer')) this._closeDrawer(); else this._openProblems(true); },
+          'problems': (el) => { if (this._dw.state && this._dw.state.mode === 'problems' && !this._dw.state.dismissed && !el.closest('.drawer')) this._closeDrawer(); else this._openProblems(); },
+          'pdis-list': (el) => { if (this._dw.state && this._dw.state.mode === 'problems' && this._dw.state.dismissed && !el.closest('.drawer')) this._closeDrawer(); else this._openProblems(true); },
           'prob-more': (el) => { this._probMoreMenu(el); },
           'pdis': (el) => { this._probDismiss(el.dataset.k, 'off'); },
           'pdis-back': (el) => { this._probDismiss(el.dataset.k, 'back'); },
@@ -2646,7 +2738,7 @@ export class FunctionsBoard extends HTMLElement {
         },
         // the debugger and a run followed on the board
         debug: {
-          'debug': (el, { need }) => { if (need()) { if (this._drawer && this._drawer.mode === 'debug') this._closeDrawer(); else this._openDebug(); } },
+          'debug': (el, { need }) => { if (need()) { if (this._dw.state && this._dw.state.mode === 'debug') this._closeDrawer(); else this._openDebug(); } },
           'dbg-mon': () => { this._monitorDlg(); },
           'dbg-clear': () => { if (this._dbg) { this._dbg.entries = []; this._dbg.byId = new Map(); this._dbg.cleared = Date.now(); this._dbgSel = null; this._renderDbg(); } },
           'dbg-flt': (el) => { this._dbgFlt = el.dataset.v; this._dbgScrolled = false; this._renderDbg(); },
@@ -2664,7 +2756,7 @@ export class FunctionsBoard extends HTMLElement {
         },
         // versions
         versions: {
-          'versions': (el, { need }) => { if (need()) { if (this._drawer && this._drawer.mode === 'versions') this._closeDrawer(); else this._openVersions(); } },
+          'versions': (el, { need }) => { if (need()) { if (this._dw.state && this._dw.state.mode === 'versions') this._closeDrawer(); else this._openVersions(); } },
           'ver-new': () => { this._verNewDlg(); },
           'ver-save': () => { this._verSave(); },
           'ver-over': () => { this._verOverDlg(); },
@@ -2804,22 +2896,12 @@ export class FunctionsBoard extends HTMLElement {
     // a field changed: each part looks at it in turn, and the first that knows it handles it
     _onChange(e) {
       const t = e.target;
-      if (this._snapsChange(t) || this._diagChange(t) || this._verChange(t) || this._twChange(t) || this._repChange(t) || this._bldChange(t) || this._sbxChange(t) || this._nrChange(t) || this._testChange(t) || this._arwChange(t) || this._togChange(t) || this._fnChange(t) || this._mgrChange(t)) return;
+      if (this._snapsChange(t) || this._tuneChange(t) || this._diagChange(t) || this._verChange(t) || this._twChange(t) || this._repChange(t) || this._bldChange(t) || this._sbxChange(t) || this._testChange(t) || this._arwChange(t) || this._fnChange(t) || this._mgrChange(t)) return;
     }
     // typed into: the same, for what each part reads as it's typed
     _onInput(e) {
       const t = e.target;
-      if (this._twInput(t) || this._txInput(t) || this._repInput(t) || this._bldInput(t) || this._testChange(t) || this._arwInput(t) || this._mgrInput(t) || this._findInput(t) || this._fnInput(t) || this._noteInput(t)) return;
-    }
-    // the Arrows menu's and the Key's switches (core: what the board shows)
-    _togChange(t) {
-      if (!t.dataset || !t.dataset.tog) return false;
-      if (this._model) this._setFlt(this._model.label, t.dataset.tog, t.checked);
-      else { this._data.ui[t.dataset.tog] = t.checked; this._save(); }
-      if (t.dataset.tog === 'suggest') this._open(this._data.ui.current, true);
-      else if (this._model) { this._place(); this._render(); }
-      this._refreshHl();
-      return true;
+      if (this._twInput(t) || this._tuneInput(t) || this._txInput(t) || this._repInput(t) || this._bldInput(t) || this._testChange(t) || this._arwInput(t) || this._mgrInput(t) || this._findInput(t) || this._fnInput(t) || this._noteInput(t)) return;
     }
     // a note on the board, typed into
     _noteInput(t) {
@@ -2914,7 +2996,7 @@ export class FunctionsBoard extends HTMLElement {
         else if (this._linking) { this._endLink(); this._$.toast.hidden = true; }
         else if (this._selEdge) this._clearEdgeSel();
         else if (this._lit) this._clearLit();
-        else if (this._drawer) this._closeDrawer();
+        else if (this._dw.state) this._closeDrawer();
         else if (this._selFrame) this._selectFrame(null);
         else this._select(null);
       }
@@ -3027,8 +3109,8 @@ export class FunctionsBoard extends HTMLElement {
       m.className = 'menu';
       m.setAttribute('role', 'menu');
       m.innerHTML = (title ? `<div class="mtitle">${esc(title)}</div>` : '') + items.map((it) => it.sep ? '<div class="msep" role="separator"></div>'
-        : `<button class="mi" role="menuitem" ${it.act ? `data-act="${it.act}"` : ''} ${Object.entries(it.data || {}).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ')} ${it.disabled ? 'disabled' : ''} ${it.title ? `title="${esc(it.title)}"` : ''}>`
-          + (it.icon ? `<ha-icon icon="${esc(it.icon)}"></ha-icon>` : '') + `<span>${esc(it.text)}</span></button>`).join('');
+        : `<button class="mi" role="${it.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}"${it.checked === undefined ? '' : ` aria-checked="${!!it.checked}"`} ${it.act ? `data-act="${it.act}"` : ''} ${Object.entries(it.data || {}).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ')} ${it.disabled ? 'disabled' : ''} ${it.title ? `title="${esc(it.title)}"` : ''}>`
+          + (it.checked !== undefined ? `<ha-icon icon="${it.checked ? 'mdi:check' : 'mdi:blank'}"></ha-icon>` : it.icon ? `<ha-icon icon="${esc(it.icon)}"></ha-icon>` : '') + `<span>${esc(it.text)}</span></button>`).join('');
       this._$.board.appendChild(m);
       this._menuEl = m;
       this._placeMenu(m, anchor);
@@ -3065,160 +3147,41 @@ export class FunctionsBoard extends HTMLElement {
       const inApp = this._inApp() && /^\/config\//.test(url);
       const ed = this._watchEditor(url, title, inApp);
       if (inApp) { this._goTo(url, opt.capture); return; }
-      this._leaveDrawerMode();
       if (!opt.capture) this._capture = null;
-      const was = this._drawer;
-      if (was && was.mode === 'frame') {
-        if (was.edKey && (!ed || was.edKey !== ed.key)) this._finishEditorWatch(was.edKey);
-        this._configChanged();
-      }
-      this._drawer = { mode: 'frame', url, title, edKey: ed ? ed.key : null };
+      this._dw.open('frame', { url, title, edKey: ed ? ed.key : null });
       const d = this._$.drawer;
       d.hidden = false;
       this._put(d, `<div class="dhead">${opt.back ? `${btn({ kind: 'icon', act: 'back', icon: 'mdi:arrow-left', label: T('back_to_runs') })}` : ''}<span class="dtitle">${esc(title)}</span>${opt.capture && this._capture ? `<span class="dcap" title="${T('anything_you_create_here_gets', { fnName: esc(this._fnName(this._capture.label)) })}">${T('saves_into', { fnName: esc(this._fnName(this._capture.label)) })}</span>` : ''}${btn({ kind: 'icon', act: 'newtab', icon: 'mdi:open-in-new', label: T('open_in_a_new_tab') })}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div><iframe title="${esc(title)}" src="${esc(url)}"></iframe>`);
       this._fitLitbar();
     }
-    // a click on the board's empty space closes the drawer (0.23.2), unless closing it would lose what the board can't
-    // keep: Home Assistant's own editor (its unsaved edits are its own), a sandbox session, the debugger's recording
-    _clickAway() {
-      const st = this._drawer;
-      if (!st || ['frame', 'sandbox', 'debug'].includes(st.mode) || this._linking) return;
-      this._closeDrawer();
-    }
     _closeDrawer() {
-      this._leaveDrawerMode();
-      const d = this._$.drawer, was = this._drawer;
+      const d = this._$.drawer;
+      this._dw.close();
       d.hidden = true; this._put(d, '');
-      this._drawer = null;
       this._drawerBack = null;
       this._endCapture();
       this._hover(null);
-      if (was && was.mode === 'frame') {
-        if (was.edKey) this._finishEditorWatch(was.edKey);
-        this._configChanged();  // whatever was saved in the editor shows at once
-      }
       this._nrBack();
       this._fitLitbar();
     }
-    // Undo for edits made in Home Assistant's own editor (0.23.0): keep the stored config on open, kick off a
-    // background snapshot if the session has none yet (never blocking the drawer), coalesce saves in one editor
-    // session into one Recorder note step, and ignore the board's own Writer.saveConfig calls (Undo/Redo included).
+    // a click on the board's empty space closes the drawer (0.23.2), unless closing it would lose what the board can't
+    // keep: Home Assistant's own editor (its unsaved edits are its own), a sandbox session, the debugger's recording.
+    // A Tune panel's unsaved changes are kept (and said so)
+    _clickAway() {
+      const st = this._dw.state;
+      if (!st || ['frame', 'sandbox', 'debug'].includes(st.mode) || this._linking) return;
+      this._closeDrawer();
+    }
+    // Undo for edits made in Home Assistant's own editor (0.23.0; the watch itself is lib/drawer.js's EditorWatch since
+    // 0.24.0): an automation, script or scene opened in the editor from the board (or in a new tab, or the phone app)
     _readStoredConfig(dom, id) {
       return this._api('GET', `config/${dom}/config/${encodeURIComponent(id)}`, undefined, { optional: 'one set up in YAML has no stored config to read', fallback: null });
-    }
-    _onBoardWrite(phase, what) {
-      if (!what || !what.dom || what.id == null) return;
-      const key = what.dom + ':' + what.id;
-      if (what.kind === what.dom + '.delete') {
-        if (phase === 'ok') this._edWatch.delete(key);
-        return;
-      }
-      if (what.kind !== what.dom + '.save') return;
-      const bs = this._boardSaves.get(key) || { active: 0, last: null };
-      this._boardSaves.set(key, bs);
-      if (phase === 'start') {
-        bs.active++;
-        const cfg = canon(what.cfg);
-        const cfgId = what.dom === 'automation' && what.cfg && typeof what.cfg === 'object' ? canon(Object.assign({ id: String(what.id) }, what.cfg)) : null;
-        bs.last = { at: Date.now(), cfg, cfgId, undoRedo: !!this._undoBusy };
-      } else if (phase === 'ok') {
-        bs.active = Math.max(0, bs.active - 1);
-        if (bs.last) bs.last.at = Date.now();
-        const w = this._edWatch.get(key);
-        if (w && w.before) {
-          w.last = what.cfg;
-          if (!this._undoBusy) { w.before = what.cfg; w.step = null; w.rec = null; w.st = null; }
-        }
-      } else {
-        bs.active = Math.max(0, bs.active - 1);
-        if (!bs.active) bs.last = null;
-      }
-    }
-    _matchBoardSave(key, got) {
-      const bs = this._boardSaves.get(key);
-      if (!bs || !bs.last) return null;
-      const r = bs.last;
-      if (bs.active > 0) return r;
-      if (Date.now() - r.at > 10000) return null;
-      const c = canon(got);
-      if (c === r.cfg || (r.cfgId && c === r.cfgId)) return r;
-      return null;
     }
     _watchEditor(url, title, external = false) {
       if (this._ver || !this._model) return null;
       const m = /^\/config\/(automation|script|scene)\/edit\/([^/?#]+)/.exec(String(url || ''));
       if (!m) return null;
-      const dom = m[1], id = decodeURIComponent(m[2]);
-      if (!id || id === 'new') return null;
-      const key = dom + ':' + id, label = (this._data && this._data.ui.current) || this._model.label;
-      const w = {
-        key, dom, id, label, name: title || id, external: !!external, closing: false,
-        before: null, last: null, step: null, rec: null, st: null, chain: Promise.resolve(),
-      };
-      this._edWatch.set(key, w);
-      w.ready = (async () => {
-        const cfg = await this._readStoredConfig(dom, id);
-        if (this._edWatch.get(key) !== w) return;
-        if (!cfg) { this._edWatch.delete(key); return; }
-        w.before = cfg; w.last = cfg;
-        if (this._snapOK) this._ha.soft(this._snaps.beforeWrite({ kind: dom + '.edit' }), 'a snapshot before editing in Home Assistant', null);
-      })();
-      return w;
-    }
-    _finishEditorWatch(key) {
-      const w = key && this._edWatch.get(key);
-      if (!w || w.external) return;
-      w.closing = true;
-      this._queueEditorCheck(w, true);
-    }
-    _queueEditorCheck(w, dropAfter = false) {
-      w.chain = w.chain.then(() => this._checkEditorWatch(w)).then(() => {
-        if (dropAfter && w.closing && !w.external && this._edWatch.get(w.key) === w) this._edWatch.delete(w.key);
-      });
-      return w.chain;
-    }
-    _editorReloaded(dom) {
-      this._edWatch.forEach((w) => { if (!dom || w.dom === dom) this._queueEditorCheck(w); });
-    }
-    async _checkEditorWatch(w) {
-      if (w.ready) await w.ready;
-      if (!w.before) return;
-      const got = await this._readStoredConfig(w.dom, w.id);
-      if (!got) return;
-      const hit = this._matchBoardSave(w.key, got);
-      if (hit) {
-        w.last = got;
-        if (!hit.undoRedo) { w.before = got; w.step = null; w.rec = null; w.st = null; }
-        return;
-      }
-      if (canon(got) === canon(w.last)) return;
-      if (!this._full() || this._ver) { w.last = got; return; }
-      if (w.step && this._undoStack.includes(w.step)) {
-        if (canon(got) === canon(w.st.before) && this._undoStack[this._undoStack.length - 1] === w.step) {
-          this._undoStack.pop();
-          w.step = null; w.rec = null; w.st = null; w.last = got;
-          this._renderUndo();
-          return;
-        }
-        w.st.after = got;
-        w.rec.steps[0].after = got;
-        w.last = got;
-        this._redoStack = [];
-        this._renderUndo();
-        return;
-      }
-      const st = { before: w.last, after: got };
-      const rec = this._rec();
-      rec.note({
-        now: async () => { await w.chain; return this._readStoredConfig(w.dom, w.id); },
-        before: st.before,
-        after: st.after,
-        undo: () => this._w.saveConfig(w.dom, w.id, st.before),
-        redo: () => this._w.saveConfig(w.dom, w.id, st.after),
-      });
-      this._history(rec.step({ label: w.label, text: T('edit', { name: w.name }) }));
-      w.step = this._undoStack[this._undoStack.length - 1];
-      w.rec = rec; w.st = st; w.last = got;
+      return this._ew.watch(m[1], decodeURIComponent(m[2]), { name: title, label: (this._data && this._data.ui.current) || this._model.label, external });
     }
     // Leaving the board for one of Home Assistant's pages (the phone app). The board stops while it's away, so
     // a create remembers what it's for, and when the board comes back, what was made meanwhile joins the
@@ -3230,7 +3193,7 @@ export class FunctionsBoard extends HTMLElement {
         try { sessionStorage.setItem(CAPTURE_KEY, JSON.stringify({ label: c.label, kind: c.kind, domain: c.domain, since, at: Date.now() })); } catch (e) { /* the item just won't be labelled */ }
       }
       this._capture = null;
-      if (this._drawer) this._closeDrawer();
+      if (this._dw.state) this._closeDrawer();
       // "from" is how Home Assistant's own navigation marks a page that was opened from another one; with it, the
       // editor's back arrow goes back here instead of to its own list
       history.pushState({ from: location.pathname }, '', url);
@@ -3242,7 +3205,7 @@ export class FunctionsBoard extends HTMLElement {
       this._pulse(k);
       this._clock.after('runs', 2500, async () => {
         await this._loadRuns();
-        if (this._drawer && this._drawer.mode === 'runs') this._renderRuns();
+        if (this._dw.state && this._dw.state.mode === 'runs') this._renderRuns();
       });
     }
     // states worth offering for a simulated change: what the function's triggers wait for first
@@ -3411,10 +3374,6 @@ export class FunctionsBoard extends HTMLElement {
         title: spec.title || (spec.what === 'mqtt' ? T('mqtt_2') : T('events')) + spec.topic }, spec.target, 280, 176, T('add_a_monitor'));
     }
     // leaving the debug panel for another drawer stops recording
-    _leaveDrawerMode() {
-      if (this._drawer && this._drawer.mode === 'debug') this._dbgStop();
-      if (this._drawer && this._drawer.mode === 'sandbox') { this._sbxEnd(); this._testCondsSoon(0); }
-    }
     _fmtState(k, state) {
       const st = this._hass.states[k];
       try { return st && this._hass.formatEntityState ? this._hass.formatEntityState(Object.assign({}, st, { state: String(state) })) : String(state); } catch (e) { return String(state); }
@@ -3443,7 +3402,7 @@ export class FunctionsBoard extends HTMLElement {
     // the part of the board the drawer leaves visible
     _openWidth() {
       const W = this._$.vp.clientWidth, d = this._$.drawer;
-      return d && !d.hidden && this._drawer ? Math.max(200, W - d.offsetWidth) : W;
+      return d && !d.hidden && this._dw.state ? Math.max(200, W - d.offsetWidth) : W;
     }
     _fitLitbar() {
       const r = (12 + this._$.vp.clientWidth - this._openWidth()) + 'px', b = this._$.litbar, vt = this._$.vtabs;
@@ -3590,13 +3549,35 @@ export class FunctionsBoard extends HTMLElement {
       this._redoStack = [];
       this._renderUndo();
     }
+    // an undo step that turned out to change nothing (an editor session saved back to where it started), taken off the top
+    _historyDrop(step) {
+      if (this._undoStack[this._undoStack.length - 1] !== step) return;
+      this._undoStack.pop();
+      this._renderUndo();
+    }
+    // the step on top changed what it does (a later save in the same editor session): what was undone can't be redone now
+    _historyAmend() {
+      this._redoStack = [];
+      this._renderUndo();
+    }
     _renderUndo() {
       if (!this._$) return;
       const u = this._undoStack[this._undoStack.length - 1], r = this._redoStack[this._redoStack.length - 1];
-      const ub = this._$.tools.querySelector('[data-act="undo"]'), rb = this._$.tools.querySelector('[data-act="redo"]');
+      const ub = this._$.board.querySelector('[data-act="undo"]'), rb = this._$.board.querySelector('[data-act="redo"]');
       const key = /Mac|iPhone|iPad/.test(navigator.platform || '') ? T('cmd') : T('ctrl');
       if (ub) { ub.disabled = !u || this._undoBusy; ub.title = u ? T('undo_z', { text: u.text, key }) : T('nothing_to_undo'); }
       if (rb) { rb.disabled = !r || this._undoBusy; rb.title = r ? T('redo_shift_z', { text: r.text, key }) : T('nothing_to_redo'); }
+    }
+    // 0.24.0: on a narrow board (the toolbar a bar along the bottom) Undo and Redo sit at the top beside the
+    // function's name, as in a phone's editors, so the bar keeps room for every tool with its word; wide, they're
+    // back in the toolbar after Add. The same two buttons are moved: their state and listeners go with them.
+    _placeUndo(narrow) {
+      const $ = this._$, ub = $.board.querySelector('[data-act="undo"]'), rb = $.board.querySelector('[data-act="redo"]');
+      if (!ub || !rb) return;
+      if (narrow) { if (ub.parentNode !== $.urtop) $.urtop.append(ub, rb); return; }
+      if (ub.parentNode === $.tools) return;
+      const at = $.tools.querySelector('[data-act="layout-menu"]');
+      $.tools.insertBefore(ub, at); $.tools.insertBefore(rb, at);
     }
     async _undo() { await this._step(this._undoStack, this._redoStack, 'undo'); }
     async _redo() { await this._step(this._redoStack, this._undoStack, 'redo'); }
@@ -3641,7 +3622,7 @@ export class FunctionsBoard extends HTMLElement {
       } else if (this._model) { this._place(); this._render(); }
     }
     // layout steps: moving boxes, Arrange, frames and notes restore the function's previous layout
-    _snap(label) { const L = this._layout(label); return JSON.stringify({ nodes: L.nodes, frames: L.frames, notes: L.notes, tools: L.tools || [], keep: L.keep || [], dir: L.dir || 'right' }); }
+    _snap(label) { const L = this._layout(label); return JSON.stringify({ nodes: L.nodes, frames: L.frames, notes: L.notes, tools: L.tools || [], keep: L.keep || [], dir: L.dir || 'right', pins: L.pins || [] }); }
     _layoutStep(label, before, text) {
       const after = this._snap(label);
       if (after === before) return;
@@ -3651,7 +3632,9 @@ export class FunctionsBoard extends HTMLElement {
         if (v.tools && v.tools.length) L.tools = v.tools; else delete L.tools;
         if (v.keep && v.keep.length) L.keep = v.keep; else delete L.keep;
         if (v.dir === 'down') L.dir = 'down'; else delete L.dir;
+        if (v.pins && v.pins.length) L.pins = v.pins; else delete L.pins;
         this._save();
+        if (this._dw.is('tune')) this._tuneDraw();
         // test buttons and monitors are boxes on the board: put them back or take them away too
         if (tools && this._model && this._model.label === label) { this._syncTools(); this._startMonitors(); }
       };
@@ -3749,6 +3732,7 @@ export class FunctionsBoard extends HTMLElement {
         li.push(T('ver_promise_full'));
         li.push(T('tests_full_manager_a_helper'));
         li.push(T('nb_promise'));
+        li.push(T('tune_promise'));
         li.push(T('ts_promise'));
         li.push(T('ver_del_promise'));
       } else {

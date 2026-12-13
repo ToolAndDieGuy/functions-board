@@ -79,7 +79,7 @@ test('the fake answers like the real Home Assistant', async () => {
     { type: 'config_entries/get', domain: 'functions_board' }, { type: 'manifest/list' }, { type: 'config/auth/list' },
     { type: 'functions_board/get' }, { type: 'functions_board/checks' }, { type: 'functions_board/nodered' }, { type: 'frontend/get_user_data', key: 'functions_board_contract' },
     { type: 'automation/config', entity_id: 'automation.garage_left_open' }, { type: 'trace/list', domain: 'automation' },
-    { type: 'config/entity_registry/get', entity_id: 'cover.garage_door' },
+    { type: 'config/entity_registry/get', entity_id: 'cover.garage_door' }, { type: 'blueprint/list', domain: 'automation' },
   ]) {
     const [f, r] = await both(msg);
     const d = fits(shape(f), shape(r));

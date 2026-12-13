@@ -11,6 +11,8 @@ export * from './boardsync.js';
 export * from './homesnap.js';
 export * from './restore.js';
 export * from './frames.js';
+export * from './drawer.js';
+export * from './tune.js';
 export * from './constants.js';
 export * from './builders.js';
 export * from './geometry.js';

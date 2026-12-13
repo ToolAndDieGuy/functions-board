@@ -31,7 +31,7 @@ hold, not style.
 ## Components
 
 One of each, used everywhere. They're made by `lib/kit.js` (`btn`, `dialog`, `dialogFoot`, `seg`, `tabs`, `field`,
-`row`, `tag`, `section`) and styled in the "components" block of `lib/styles.js`; a new view uses them rather than
+`row`, `tag`, `section`, `toggle`) and styled in the "components" block of `lib/styles.js`; a new view uses them rather than
 markup of its own.
 
 1. **Dialog.** Header: an optional icon, the title (`--fb-t-xl`, 500), one lead line (`--fb-t-sm`, secondary color)
@@ -64,8 +64,37 @@ markup of its own.
 11. **Toolbar.** Every button keeps its word beside its icon: people learn the board by the words. When the board is
     short of room the mode chip and the separators go first, then Undo and Redo shorten to their icons (the pair
     everyone knows). On a phone the toolbar is a bar along the bottom with each word under its icon, as in a tab
-    bar, and everything fits without scrolling; a button asking "are you sure?" covers the bar with its question.
+    bar, and everything fits without scrolling; Undo and Redo move up beside the function's name (0.24.0, as in a
+    phone's editors: the same two buttons, `_placeUndo`), so the bar keeps room for the rest; a button asking "are
+    you sure?" covers the bar with its question.
 12. **Toast, menu.** As they are, on the scale.
+13. **Switch** (0.24.0), for something on or off at once (a step in the Tune panel): a button with `role="switch"` and
+    `aria-checked`, always named (spoken and as its tooltip), filled with the primary color when on. In a menu, an
+    on/off item is a `menuitemcheckbox` with a check (Layout → Show).
+
+## Where things live (0.24.0)
+
+The board has grown capable; the hard part now is keeping it calm. Every action has one obvious home, chosen by what it
+acts on and how often it's used.
+
+- **The whole home** (the list's Tools): Template Studio, Replace, Snapshots, the Import manager, Help and diagnostics;
+  Home health from 0.25.0. Things that aren't about one function.
+- **The function** (the toolbar): Add, Undo and Redo, Layout (what goes where, and **Show**: what the board shows),
+  Runs, Tune (the function's pinned values), Debug, Sandbox, Versions, Pause. The toolbar keeps its words.
+- **One box** (its bar, when selected): what's used most, as buttons, in this order: **Edit** (Home Assistant's own
+  editor or settings), **Tune** (when there's something to tune), **Runs** or **History**, then **More**. More holds
+  the rest in groups (understand it, try it, change it, its place on the board, delete it) and only what applies to
+  that box; a template action only where there's a template. A new box action goes in More unless it's used more often
+  than Runs.
+- **One thing at a time beside the board** (the drawer, `lib/drawer.js`): opening one closes the last; a click on the
+  board's empty space closes it, unless that would lose what the board can't keep (Home Assistant's editor, a sandbox,
+  the debugger's recording).
+- **The Key** only explains the board's marks. Switches don't go in it.
+- **Discoverable, not loud:** a feature is found where its object is (a box's bar, the toolbar, the list's Tools), with
+  a tooltip and a lead line that says what it does and what it changes. Something that needs a step first (Node-RED
+  letting the board in) says so when you switch it on, with the way to do it, rather than waiting to be found.
+- **Interaction:** a button that starts a change is busy until it's done; a change asks first only when it can't be
+  undone; what's unsaved is kept and said so, never dropped.
 
 ## Words
 

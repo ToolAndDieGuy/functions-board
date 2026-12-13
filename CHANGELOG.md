@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.24.0 (2026-12-12)
+
+Tune: change the everyday things about a function (a delay, a threshold, a timer's length, a step on or off) right on the board, try them in the sandbox, then save. And a calmer bar when you select a box.
+
+**The box's bar, by how often you use it**
+- Selecting a box now shows **Edit** (Home Assistant's own editor, or a helper's settings), **Tune**, **Runs** (an automation's or script's own runs) or **History** (anything else), and **More** with the rest, chosen for what the box is: traces, Where used, Explain the template (only where there is one), watching triggers, testing, turning it off, Replace, keeping it in place, removing it from the function, and Delete.
+- Edit, a double-click and Enter open Home Assistant's editor, as before. A helper set up in YAML without a unique ID has nothing to change: its Edit stays on the bar, turned off, and says why, with Details in More.
+
+**Tune panel**
+- **Tune on an automation or script:** what it does in words (When, Only if, Then), with the values worth tuning where they are: how long a trigger or condition must hold, delays and wait time-outs, above and below, the state it turns to or from, times, the numbers a service is given (a brightness, a temperature), how many times a repeat runs, and its name, description and what happens if it's started again while running.
+- **Tune on a helper** made in the UI: its settings, as in its Home Assistant dialog (a timer's duration, a number's range and step, a counter's limits, a select's options and more).
+- **A switch on every step** turns a trigger, a condition or an action off and on again without deleting it.
+- **Pin the values you change most.** Pins belong to the function, so everyone using the board sees the same ones, and a pin follows its step even when steps are added or moved and values change.
+- **Tune in the toolbar** shows the function's pinned values from all its parts together: change them, try them in the sandbox together, and save them as one Undo step.
+- **Review the changes in words** before saving ("Motion stops · For: 5 min → 10 min").
+- **Try in sandbox** runs the function with your unsaved changes; the sandbox's ← brings you back to them.
+- **Save writes only what you changed.** Everything else is saved exactly as it was read, including steps and settings the board doesn't know, and a delay written as `00:05:00` stays in that form. If something changed somewhere else since you opened it, Save says so instead of writing over it.
+- Closing the panel with changes not yet saved keeps them until you save or discard them, and says so.
+- **Blueprint automations** are tuned by their inputs, with the blueprint's own pickers; Try in sandbox has Home Assistant fill the blueprint in. Ones set up in YAML are shown as they are and changed in their files.
+
+**Also**
+- The Key only explains the board's marks now; showing items outside the function, suggestions and Node-RED flows moved to **Layout → Show**.
+- On a phone, Undo and Redo sit at the top beside the function's name, so the bottom bar has room for Tune with every word still showing. On a wide board they shorten to their icons a little sooner, keeping the toolbar on one row.
+- Undo for edits made in Home Assistant's editor tells the board's own saves apart by what they wrote, not by how recently they happened, and opening another panel over the editor ends its watch, as closing it does.
+
 ## 0.23.2 (2026-12-12)
 
 Fixes found in a real home.

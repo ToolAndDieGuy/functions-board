@@ -203,7 +203,7 @@ check('A2 the only outside address is the project page', urls.length === 1 && ur
 const repoUses = code.match(/REPO_URL[^\n]{0,24}/g) || [];
 check('A2 ... used only as a plain link, with nothing added to it', repoUses.length >= 2 && repoUses.filter((u) => !/^REPO_URL\s*(=|,|\}|;)/.test(u)).every((u) => /^REPO_URL(\s*\?|\}" target="_blank")/.test(u)), repoUses);
 const opens = code.match(/window\.open\(([^,)]+)/g) || [];
-check('A2 window.open only opens the board\'s or Home Assistant\'s own pages', opens.length > 0 && opens.every((o) => /window\.open\((this\._drawer\.url|location\.pathname \+)/.test(o)), opens);
+check('A2 window.open only opens the board\'s or Home Assistant\'s own pages', opens.length > 0 && opens.every((o) => /window\.open\((this\._dw\.state\.url|location\.pathname \+)/.test(o)), opens);
 check('A2 ... and the drawer only takes paths here', /_openDrawer\(url, title, opt = \{\}\) \{\s*if \(!SAME_ORIGIN\.test\(String\(url\)\)\) return;/.test(code), null);
 const hrefs = (code.match(/\bhref\s*=\s*["'`]?\$?\{?[^\s>]{0,40}|\.href\s*=\s*[^;]{0,50}/g) || []).filter((h) => !/REPO_URL|URL\.createObjectURL|href="#"/.test(h));
 check('A2 no other links or downloads but the file the person saves (diagnostics)', hrefs.length === 0, hrefs);
@@ -213,7 +213,7 @@ const assets = code.match(/url\(\s*['"]?(?:https?:)?\/\/|@import|<link\b|<script
 check('A3 no outside fonts, images, styles or scripts', assets.length === 0, assets);
 
 // A4: the messages it sends Home Assistant are on a list; the ones that act are pinned to their places
-const WS_OK = new Set(('automation/config blueprint/substitute config/area_registry/list config/area_registry/update config/auth/list '
+const WS_OK = new Set(('automation/config blueprint/list blueprint/substitute config/area_registry/list config/area_registry/update config/auth/list '
   + 'config/category_registry/create config/category_registry/delete config/category_registry/list config/device_registry/list '
   + 'config/device_registry/update config/entity_registry/get config/entity_registry/list config/entity_registry/update '
   + 'config/floor_registry/list config/label_registry/create config/label_registry/delete config/label_registry/list '

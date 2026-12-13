@@ -1,7 +1,7 @@
 // Phase 9: the developer tools on the board, on the real test Home Assistant. Tests (9.2), monitors and live checks
 // (9.3), the function debugger (9.4, with 4.5) and notifications (9.5). Run apitest.py first (tokens).
 // node tools.test.js [filter]   (filter: run only cases whose name matches)
-const { chromium, BASE, session, ws, svc, states, ready, fbq, board, until, suite, reset, importAll, openFn, sleep } = require('./lib');
+const { chromium, BASE, session, ws, svc, states, ready, fbq, board, barAct, barItem, until, suite, reset, importAll, openFn, sleep } = require('./lib');
 const { test: pwTest } = require('./fixtures');
 const test = (name, fn) => (only && !only.test(name) ? pwTest.skip(name, () => {}) : pwTest(name, fn));
 const { check, done } = suite('tools');
@@ -54,9 +54,11 @@ test('9.2 Organise only: Test is shown, switched off', async ({ browser }) => {
   await setMode(page, 'organise');
   await openFn(page, /garage/i);
   await select(page, AUTO);
-  const b = fbq(page, '.nodebar [data-act="test"]');
-  check('9.2 Organise only: the Test button is there but off', (await b.count()) === 1 && await b.isDisabled());
-  check('9.2 Organise only: Watch triggers still works (it only reads)', await el(page, (bb) => { bb._select('automation.garage_left_open'); return !!bb.shadowRoot.querySelector('.nodebar [data-act="watch"]:not([disabled])'); }));
+  const b = await barItem(page, 'test');
+  check('9.2 Organise only: the Test button is there but off', b.count === 1 && b.disabled, b);
+  await el(page, (bb) => bb._select('automation.garage_left_open'));
+  const w = await barItem(page, 'watch');
+  check('9.2 Organise only: Watch triggers still works (it only reads)', w.count === 1 && !w.disabled, w);
   check('9.2 no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
@@ -67,7 +69,7 @@ test('9.2 a helper changes through its own action; the first test asks; each is 
   await rest(page);
   await openFn(page, /garage/i);
   await select(page, AUTO);
-  await fbq(page, '.nodebar [data-act="test"]').click();
+  await barAct(page, 'test');
   await fbq(page, '.modal .tdlg').waitFor({ timeout: 5000 });
   check('9.2 the first test of a session says what tests do', (await fbq(page, '.modal .warnbox').count()) === 1);
   check('9.2 a toggle offers its own actions', (await fbq(page, '.modal [data-act="test-pick"]').count()) === 3);
@@ -81,7 +83,7 @@ test('9.2 a helper changes through its own action; the first test asks; each is 
   const lb = await ws(page, { type: 'logbook/get_events', start_time: t0, entity_ids: [AUTO] });
   check('9.2 the test is in the logbook', lb.some((x) => x.name === 'Functions Board' && /^test: Turn on Garage auto-close/.test(x.message)), lb);
   await select(page, AUTO);
-  await fbq(page, '.nodebar [data-act="test"]').click();
+  await barAct(page, 'test');
   await fbq(page, '.modal .tdlg').waitFor({ timeout: 5000 });
   check('9.2 the second test of the session doesn\'t ask again', (await fbq(page, '.modal .warnbox').count()) === 0);
   await fbq(page, '.modal [data-act="test-pick"][data-id="off"]').click();
@@ -90,7 +92,7 @@ test('9.2 a helper changes through its own action; the first test asks; each is 
   // a counter set to a value
   await openFn(page, /furnace/i);
   await select(page, 'counter.filter_countdown');
-  await fbq(page, '.nodebar [data-act="test"]').click();
+  await barAct(page, 'test');
   await fbq(page, '.modal [data-act="test-pick"][data-id="set"]').click();
   await fbq(page, '.modal input[name="tf0"]').fill('42');
   await fbq(page, '.modal [data-act="test-run"]').click();
@@ -107,7 +109,7 @@ test('9.2 a simulated state sets off the function and stays marked until the dev
   await openFn(page, /garage/i);
   const before = await st(page, START);
   await select(page, DOOR);
-  await fbq(page, '.nodebar [data-act="test"]').click();
+  await barAct(page, 'test');
   await fbq(page, '.modal .tdlg').waitFor({ timeout: 5000 });
   check('9.2 a device entity gets Simulate a state, with the states its triggers wait for', /Simulate/.test(await fbq(page, '.modal .tdlg').textContent())
     && await el(page, (b) => [...b.shadowRoot.querySelectorAll('.modal datalist option')].map((o) => o.value).includes('open')));
@@ -138,7 +140,7 @@ test('9.2 an event is fired with the data its trigger expects; kept as a button;
   await rest(page);
   const lid = await openFn(page, /garage/i);
   await select(page, 'event:timer.finished');
-  await fbq(page, '.nodebar [data-act="test"]').click();
+  await barAct(page, 'test');
   await fbq(page, '.modal .tdlg').waitFor({ timeout: 5000 });
   await page.waitForTimeout(1500);  // Home Assistant's YAML editor loads
   const pre = await el(page, (b) => { const t = b._tst, spec = t.specs[0]; return b._buildTest(spec, b._readFields(spec)); });
@@ -177,13 +179,13 @@ test('9.2 run an automation with and without its conditions; a script with its f
   const lid = await openFn(page, /garage/i);
   const r0 = await lastRun(page, '2002');
   await select(page, LEFT);
-  await fbq(page, '.nodebar [data-act="test"]').click();
+  await barAct(page, 'test');
   await fbq(page, '.modal .tdlg').waitFor({ timeout: 5000 });
   await fbq(page, '.modal [data-act="test-run"]').click();
   const r1 = await until(async () => { const r = await lastRun(page, '2002'); return r && (!r0 || r.run_id !== r0.run_id) && r.state === 'stopped' ? r : null; }, 6000);
   check('9.2 run with its conditions: the door is closed, so it stops', r1 && r1.script_execution === 'failed_conditions', r1);
   await select(page, LEFT);
-  await fbq(page, '.nodebar [data-act="test"]').click();
+  await barAct(page, 'test');
   await fbq(page, '.modal input[name="tf0"]').uncheck();
   check('9.2 unticked, it says it skips them', /without checking its conditions/.test(await fbq(page, '.modal .twhat').textContent()));
   await fbq(page, '.modal [data-act="test-run"]').click();
@@ -199,7 +201,7 @@ test('9.2 run an automation with and without its conditions; a script with its f
   await ws(page, { type: 'config/entity_registry/update', entity_id: sk, labels: [lid] });
   await until(() => el(page, (b, k) => b._model && b._model.nodes.has(k), sk), 10000);
   await select(page, sk);
-  await fbq(page, '.nodebar [data-act="test"]').click();
+  await barAct(page, 'test');
   await fbq(page, '.modal .tdlg').waitFor({ timeout: 5000 });
   await fbq(page, '.modal [data-act="test-run"]').click();
   check('9.2 a required field must be filled in', /Fill in Who/.test(await fbq(page, '.toast').textContent()) && (await fbq(page, '.modal .tdlg').count()) === 1);
@@ -280,14 +282,14 @@ test('9.3 Watch triggers pulses the trigger arrow while the automation is off; n
   await page.waitForTimeout(500);
   const before = await st(page, START);
   await select(page, START);
-  await fbq(page, '.nodebar [data-act="watch"]').click();
+  await barAct(page, 'watch');
   check('9.3 the box shows it is being watched', await until(() => el(page, (b, k) => b._els.get(k).classList.contains('watching'), START), 4000));
   await svc(page, 'cover', 'open_cover', {}, { entity_id: DOOR });
   check('9.3 the door opening would fire it: counted', await until(() => el(page, (b, k) => (b._tw.get(k) || {}).hits >= 1, START), 15000));
   check('9.3 its trigger arrow pulses', await el(page, (b, id) => (b._liveE.get(id) || 0) > Date.now() - 3000, DOOR + '>' + START));
   check('9.3 nothing ran: it is off and the timer never started', (await st(page, START)).lt === before.lt && (await st(page, TIMER)).state === 'idle');
   await select(page, START);
-  await fbq(page, '.nodebar [data-act="watch"]').click();
+  await barAct(page, 'watch');
   const hits = await el(page, (b) => [...b._tw.values()].reduce((n, w) => n + w.hits, 0));
   check('9.3 Stop watching stops it', hits === 0 && !(await el(page, (b, k) => b._els.get(k).classList.contains('watching'), START)));
   await svc(page, 'automation', 'turn_on', {}, { entity_id: [START, 'automation.garage_restart_timer_when_reopened'] });
@@ -315,7 +317,7 @@ test('9.3 a monitor box lists the latest events of one type', async ({ browser }
   check('9.3 the box is kept in the layout, its events are not', L.tools.length === 1 && L.tools[0].type === 'monitor' && !JSON.stringify(L).includes('"n":2'), L.tools);
   // one from an event box, wired to it
   await el(page, (b) => { b._centerOn('event:timer.finished'); b._select('event:timer.finished'); });
-  await fbq(page, '.nodebar [data-act="monitor"]').click();
+  await barAct(page, 'monitor');
   check('9.3 Monitor on an event box adds one wired to it', await until(() => el(page, (b) => b._model.edges.some((e) => e.role === 'tool' && e.from === 'event:timer.finished')), 4000));
   // switching functions stops listening
   await openFn(page, /furnace/i);
@@ -392,12 +394,12 @@ test('4.5 a run from the Runs list lights its path, with its trace a click away'
   const lit = await el(page, (b) => ({ keys: [...b._lit.keys], edges: [...b._lit.edges] }));
   check('4.5 the trigger arrow it fired on lights', lit.edges.includes('event:timer.finished>' + LEFT) || lit.edges.includes(TIMER + '>' + LEFT), lit);
   check('4.5 and the arrows to what it called', lit.edges.includes(LEFT + '>svc:persistent_notification.create'), lit);
-  check('4.5 the Runs list stays open', await el(page, (b) => b._drawer && b._drawer.mode === 'runs'));
+  check('4.5 the Runs list stays open', await el(page, (b) => b._dw.state && b._dw.state.mode === 'runs'));
   check('4.5 the bar shows when and how it ended', /Finished/.test(await fbq(page, '.litbar').textContent()));
   await fbq(page, '.litbar [data-act="lit-trace"]').click();
-  check('4.5 Open trace opens Home Assistant\'s trace in the drawer', await until(() => el(page, (b) => b._drawer && b._drawer.mode === 'frame' && /\/trace\/2002\?run_id=/.test(b._drawer.url)), 3000));
+  check('4.5 Open trace opens Home Assistant\'s trace in the drawer', await until(() => el(page, (b) => b._dw.state && b._dw.state.mode === 'frame' && /\/trace\/2002\?run_id=/.test(b._dw.state.url)), 3000));
   await fbq(page, '.drawer [data-act="back"]').click();
-  check('4.5 Back returns to the Runs list', await until(() => el(page, (b) => b._drawer && b._drawer.mode === 'runs'), 3000));
+  check('4.5 Back returns to the Runs list', await until(() => el(page, (b) => b._dw.state && b._dw.state.mode === 'runs'), 3000));
   await rest(page);
   await svc(page, 'persistent_notification', 'dismiss_all');
   check('4.5 no errors', page.logs.length === 0, page.logs);
@@ -420,13 +422,13 @@ test('9.5 a notification: test it, and what it sent lately', async ({ browser })
   await svc(page, 'input_boolean', 'turn_on', {}, { entity_id: AUTO });
   await page.waitForTimeout(1500);
   await select(page, box);
-  await fbq(page, '.nodebar [data-act="messages"]').click();
+  await barAct(page, 'messages');
   const msgs = await until(async () => { const t = await fbq(page, '.drawer .msgs').textContent().catch(() => ''); return /Auto-close is on/.test(t) ? t : null; }, 8000);
   check('9.5 Messages lists what it sent, from the traces', !!msgs && /FB notice/.test(msgs), msgs);
   await svc(page, 'persistent_notification', 'dismiss_all');
   await fbq(page, '.drawer [data-act="close"]').click();
   await select(page, box);
-  await fbq(page, '.nodebar [data-act="test"]').click();
+  await barAct(page, 'test');
   await fbq(page, '.modal .tdlg').waitFor({ timeout: 5000 });
   await page.waitForTimeout(1500);
   const pre = await el(page, (b) => { const t = b._tst, spec = t.specs[0]; return b._buildTest(spec, b._readFields(spec)); });
@@ -525,7 +527,8 @@ test('7.5 arrows that can\'t be changed from the board say why; Organise only dr
   await setMode(page, 'organise');
   await openFn(page, /garage/i);
   await el(page, (b) => b._select('input_boolean.garage_auto_close'));
-  check('7.5 Organise only: no handle, Connect is off', (await fbq(page, '.lh').isHidden()) && await fbq(page, '.nodebar [data-act="connect"]').isDisabled());
+  const cn = await barItem(page, 'connect');
+  check('7.5 Organise only: no handle, Connect is off', (await fbq(page, '.lh').isHidden()) && cn.count === 1 && cn.disabled, cn);
   check('7.5 no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
@@ -540,8 +543,8 @@ test('2.7 Node-RED flows: off means no request; on, its groups are wired to the 
   await page.waitForTimeout(800);
   check('2.7 off by default: nothing is asked of the Supervisor or Node-RED', !page.sent.some((m) => m.type === 'supervisor/api'));
   if (await fbq(page, '.legend .lg').count() === 0) await fbq(page, '[data-act="legend"]').click();
-  await fbq(page, '.legend input[data-nr]').check();
-  const err = await until(async () => { const t = await fbq(page, '.legend').textContent(); return /no apps|No Node-RED/.test(t) ? t : null; }, 8000);
+  await el(page, (b) => b._nrSet(true));
+  const err = await until(() => el(page, (b) => { const nr = b._nrState(); return nr && /no apps|No Node-RED/.test(nr.err || '') ? nr.err : null; }), 8000);
   check('2.7 switched on where there is no Node-RED app: it says so', !!err, err);
   // a Node-RED app's flows, as the reader returns them (the test Home Assistant has none to read)
   await el(page, (b) => {
@@ -554,9 +557,9 @@ test('2.7 Node-RED flows: off means no request; on, its groups are wired to the 
   check('2.7 wired only to the function\'s own pieces: triggers, reads, changes, runs', m && m.edges.includes('input_boolean.garage_auto_close>nr:t1:a1:trigger') && m.edges.includes('timer.garage_open>nr:t1:a1:condition')
     && m.edges.includes('nr:t1:a1>input_boolean.garage_auto_close:action') && m.edges.includes('nr:t1:a1>script.close_garage:call') && !m.edges.some((x) => x.startsWith('cover.garage_door')), m && m.edges);
   await el(page, (b) => b._openItem(b._model.nodes.get('nr:t1:a1')));
-  check('2.7 opening it opens Node-RED at its flow tab in the drawer', await el(page, (b) => b._drawer && b._drawer.url === '/api/hassio_ingress/abc/#flow/t1'));
+  check('2.7 opening it opens Node-RED at its flow tab in the drawer', await el(page, (b) => b._dw.state && b._dw.state.url === '/api/hassio_ingress/abc/#flow/t1'));
   await el(page, (b) => b._closeDrawer());
-  await fbq(page, '.legend input[data-nr]').uncheck();
+  await el(page, (b) => b._nrSet(false));
   await page.waitForTimeout(1200);
   check('2.7 switched off: the boxes go', await el(page, (b) => ![...b._model.nodes.keys()].some((k) => k.startsWith('nr:'))));
   const L = (await store(page)).layouts[await el(page, (b) => b._model.label)] || {};
@@ -586,31 +589,34 @@ test('2.7 Node-RED flows: not let in yet, the board asks to open Node-RED and ne
       : f(u, o);
   }, SLUG);
   if (await fbq(page, '.legend .lg').count() === 0) await fbq(page, '[data-act="legend"]').click();
-  await fbq(page, '.legend input[data-nr]').check();
-  const btn = fbq(page, '.legend [data-act="nr-open"]');
+  await el(page, (b) => b._nrSet(true));
+  // (0.24.0) the way in is in Layout → Show, under the Node-RED switch (and in the toast that says so)
+  await until(() => el(page, (b) => { const nr = b._nrState(); return (nr && nr.need) || null; }), 8000);
+  await fbq(page, '[data-act="layout-menu"]').click();
+  const btn = fbq(page, '.menu [data-act="nr-open"]');
   await btn.waitFor({ timeout: 8000 });
-  const t = await fbq(page, '.legend .lgerr').textContent();
+  const t = await until(() => el(page, (b) => { const nr = b._nrState(); return (nr && nr.err && nr.err + (nr.need ? ' [open]' : '')) || null; }), 8000);
   check('2.7n not let in, nothing kept: it asks to open Node-RED once', /Open Node-RED once/.test(t), t);
   check('2.7n no ingress session is made', !(await el(page, () => window.__nr.calls)).some((c) => /ingress/.test(c)), await el(page, () => window.__nr.calls));
   check('2.7n no ingress cookie is written', !(await page.evaluate(() => document.cookie)).includes('ingress_session'));
   await btn.click();
-  check('2.7n Open Node-RED opens Home Assistant\'s own Node-RED page in the drawer', await el(page, (b, slug) => b._drawer && b._drawer.url === b._nrPage(slug), SLUG));
+  check('2.7n Open Node-RED opens Home Assistant\'s own Node-RED page in the drawer', await el(page, (b, slug) => b._dw.state && b._dw.state.url === b._nrPage(slug), SLUG));
   // the Node-RED page lets the browser in; on coming back the flows are read again and kept here
   await el(page, (b) => { window.__nr.open = true; b._closeDrawer(); });
   const kept = await until(async () => { const k = (await ws(page, { type: 'functions_board/nodered' })).kept; return k && k.slug === SLUG ? k : null; }, 8000);
   check('2.7n on coming back, the flows are read and the last read is kept by the integration, for every board', kept && kept.slug === SLUG && Array.isArray(kept.groups) && kept.at > 0, kept);
-  check('2.7n read: no note any more', await until(async () => (await fbq(page, '.legend .lgerr').count()) === 0 || null, 5000));
+  check('2.7n read: no note any more', await until(() => el(page, (b) => { const nr = b._nrState(); return (nr && !nr.err) || null; }), 5000));
   // later, not let in any more, and another board (another device) had read these flows: they show, marked with when
   await el(page, () => { window.__nr.open = false; });
   await ws(page, { type: 'functions_board/nodered_keep', slug: SLUG, client: 'another-board', groups: [{ id: 't1:a1', tab: 't1', tabLabel: 'Garage flows', name: 'Door watcher', size: 6,
     trig: ['input_boolean.garage_auto_close'], read: [], change: [], calls: ['script.close_garage'], events: [] }] });
   await el(page, (b) => { b._nrCache = null; return b._open(b._model.label, true).then(() => b._renderLegend()); });
-  const t2 = await fbq(page, '.legend .lgerr').textContent();
+  const t2 = await until(() => el(page, (b) => { const nr = b._nrState(); return (nr && nr.err) || null; }), 8000);
   check('2.7n not let in, flows kept: they show, marked "as of"', /Node-RED flows as of .+Open Node-RED to read them again/.test(t2) && await el(page, (b) => b._model.nodes.has('nr:t1:a1')), t2);
   await el(page, (b) => b._openItem(b._model.nodes.get('nr:t1:a1')));
-  check('2.7n a kept flow box opens Home Assistant\'s Node-RED page (its own link would not load yet)', await el(page, (b, slug) => b._drawer && b._drawer.url === b._nrPage(slug), SLUG));
+  check('2.7n a kept flow box opens Home Assistant\'s Node-RED page (its own link would not load yet)', await el(page, (b, slug) => b._dw.state && b._dw.state.url === b._nrPage(slug), SLUG));
   await el(page, (b) => { b._nrWait = false; b._closeDrawer(); });
-  await fbq(page, '.legend input[data-nr]').uncheck();
+  await el(page, (b) => b._nrSet(false));
   await page.waitForTimeout(800);
   const calls = (await el(page, () => window.__nr.calls)).length;
   await el(page, (b) => { b._nrCache = null; return b._open(b._model.label, true); });

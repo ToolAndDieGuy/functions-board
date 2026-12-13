@@ -1,4 +1,4 @@
-style {102329 chars, #eceeb43a}
+style {107355 chars, #11af5492}
 div.board.m-panel.pc.sbx
   aside.list
     div.lhead
@@ -65,6 +65,7 @@ div.board.m-panel.pc.sbx
           ha-icon icon="mdi:shield-lock-outline"
         button.ib data-act="fn-menu" data-label="garage" title="Hide or delete this function"
           ha-icon icon="mdi:dots-vertical"
+      div.urtop aria-label="Undo and redo" role="group"
       div.tools aria-label="Function tools" role="toolbar"
         button.addbtn aria-haspopup="menu" data-act="add-menu" title="Add an automation, script, helper or template helper, bring in what you have, or build from a recipe"
           ha-icon icon="mdi:plus"
@@ -83,6 +84,9 @@ div.board.m-panel.pc.sbx
         button.sec data-act="runs" title="Every run of every automation and script in this function, newest first"
           ha-icon icon="mdi:timeline-clock-outline"
           span | Runs
+        button.sec data-act="fn-tune" title="The values pinned in this function, from all its parts, to change and try together"
+          ha-icon icon="mdi:tune-variant"
+          span | Tune
         button.sec data-act="debug" title="Debugger: what happens in this function, live, what caused each step, and why something did or didn't run"
           ha-icon icon="mdi:bug-outline"
           span | Debug
@@ -171,18 +175,6 @@ div.board.m-panel.pc.sbx
               title | Garage open timer is checked by Garage: restart timer when reopened
             path.hit d="M1248,216 L1257,216 Q1266,216 1266,225 L1266,286 Q1266,300 1252,300 L616,300 Q602,300 602,286 L602,243 Q602,229 616,229 L642,229" data-act="edge" data-e="automation.garage_restart_timer_when_reopened>timer.garage_open"
               title | Garage: restart timer when reopened changes Garage open timer (start)
-            g.cres.ok data-edge="cover.garage_door>automation.garage_left_open" transform="translate(595.5,108)"
-              circle r="8"
-              path d="M-3.6,0.2 L-1.1,2.8 L3.8,-2.6"
-              title | Garage: left open checks Garage Door Condition 1: passes right now
-            g.cres.ok data-edge="input_boolean.garage_auto_close>automation.garage_left_open" transform="translate(954,51.5)"
-              circle r="8"
-              path d="M-3.6,0.2 L-1.1,2.8 L3.8,-2.6"
-              title | Garage: left open checks Garage auto-close A check among its actions: passes right now
-            g.cres.ok data-edge="timer.garage_open>automation.garage_restart_timer_when_reopened" transform="translate(954,240.5)"
-              circle r="8"
-              path d="M-3.6,0.2 L-1.1,2.8 L3.8,-2.6"
-              title | Garage: restart timer when reopened checks Garage open timer Condition 1: passes right now
           svg.flowx aria-hidden="true"
           div.nodes aria-label="Boxes: arrow keys follow the arrows, Enter opens, Space shows the actions" role="group"
             div.d-script.member.node aria-label="Script Close garage not run in the sandbox yet. Run by Garage: left open. Changes Garage Door, persistent_notification.create" aria-pressed="false" data-key="script.close_garage" role="button" style="left:1348px;top:32px;width:240px;height:62px" tabindex="0" title="Close garage — not run in the sandbox yet"

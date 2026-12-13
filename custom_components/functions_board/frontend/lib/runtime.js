@@ -22,6 +22,7 @@ export const PARTS = {
   diagnostics: { owns: [] },
   replace: { owns: ['_rep'], table: 'replace' },
   snaps: { owns: ['_snr'], table: 'snaps' },
+  tune: { owns: ['_tune'], table: 'tune' },
 };
 
 // the board's action tables (one per view) as one map from a data-act name to its handler; a name in two tables

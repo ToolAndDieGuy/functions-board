@@ -220,7 +220,7 @@ export const toolsPart = {
       this._logTest(test, err);
       const text = this._describeTest(test);
       if (err) this._toast(T('test_failed', { text, err }));
-      else this._toast(T('test_sent_tests_can_t', { text }), this._drawer && this._drawer.mode === 'debug' ? [] : [{ text: T('debug_2'), fn: () => this._openDebug() }]);
+      else this._toast(T('test_sent_tests_can_t', { text }), this._dw.state && this._dw.state.mode === 'debug' ? [] : [{ text: T('debug_2'), fn: () => this._openDebug() }]);
       return !err;
     },
     // this session's own test steps since a time (the debugger lists them)
@@ -450,7 +450,7 @@ export const toolsPart = {
     // "why did or didn't it run?": the selected automation's recent attempts, from its traces
     async _renderWhy() {
       const d = this._$.drawer, box = d && d.querySelector('.dwhy');
-      if (!box || !this._drawer || this._drawer.mode !== 'debug') return;
+      if (!box || !this._dw.state || this._dw.state.mode !== 'debug') return;
       const k = this._sel, n = k && this._model && this._model.nodes.get(k);
       const id = n && n.domain === 'automation' && n.kind !== 'tool' ? this._itemId(n) : null;
       if (!id) { box.hidden = true; return; }
@@ -478,9 +478,8 @@ export const toolsPart = {
     async _openMessages(key) {
       const m = this._model, n = m && m.nodes.get(key);
       if (!n) return;
-      this._leaveDrawerMode();
       this._capture = null;
-      this._drawer = { mode: 'msgs', key };
+      this._dw.open('msgs', { key });
       const d = this._$.drawer;
       d.hidden = false;
       this._put(d, `<div class="dhead"><span class="dtitle">${T('last_messages', { name: esc(n.name) })}</span>${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div><div class="runs msgs"><div class="muted pad">${T('reading_traces')}</div></div>`);
@@ -502,7 +501,7 @@ export const toolsPart = {
           }));
         }));
       }));
-      if (!this._drawer || this._drawer.mode !== 'msgs' || this._drawer.key !== key) return;
+      if (!this._dw.state || this._dw.state.mode !== 'msgs' || this._dw.state.key !== key) return;
       out.sort((a, b) => b.t - a.t);
       this._msgs = out;
       const box = d.querySelector('.msgs');
@@ -519,9 +518,8 @@ export const toolsPart = {
     async _openImpact(key) {
       const m = this._model, n = m && m.nodes.get(key);
       if (!n) return;
-      this._leaveDrawerMode();
       this._capture = null;
-      this._drawer = { mode: 'impact', key };
+      this._dw.open('impact', { key });
       const d = this._$.drawer;
       d.hidden = false;
       const tok = this._impactTok = (this._impactTok || 0) + 1;
@@ -545,10 +543,10 @@ export const toolsPart = {
       // its device (0.16.2: those weren't looked at, so an automation turning off a whole floor wasn't listed)
       const allLogic = this._logicIds().filter((e) => e !== key);
       const cfgs = await Promise.all(allLogic.map((e) => (this._ver ? this._store.asOfNow('cfg:' + e, 60000) : this._fetchConfig(e))));
-      if (tok !== this._impactTok || !this._drawer || this._drawer.mode !== 'impact' || this._drawer.key !== key) return;
+      if (tok !== this._impactTok || !this._dw.state || this._dw.state.mode !== 'impact' || this._dw.state.key !== key) return;
       const ans = allLogic.map((e, i) => (cfgs[i] ? analyze(cfgs[i], e.startsWith('script.'), (x) => this._known(x)) : null));
       await this._reachPrep(ans.flatMap((an) => (an ? an.refs : [])));
-      if (tok !== this._impactTok || !this._drawer || this._drawer.mode !== 'impact' || this._drawer.key !== key) return;
+      if (tok !== this._impactTok || !this._dw.state || this._dw.state.mode !== 'impact' || this._dw.state.key !== key) return;
       const reaches = (r) => this._reached(r).some((x) => targets.has(x));
       const logicHits = [];
       allLogic.forEach((e, i) => {
@@ -582,7 +580,7 @@ export const toolsPart = {
       if (this._storeMode === 'shared') {
         const ask = this._ents.filter((e) => e.entity_id !== key && !groupSet.has(e.entity_id) && HELPER_PLATFORMS.has(e.platform)).map((e) => e.entity_id).slice(0, 500);
         const r = ask.length ? await this._ws({ type: 'functions_board/sources', entity_ids: ask }, { fallback: null }) : null;
-        if (tok !== this._impactTok || !this._drawer || this._drawer.mode !== 'impact' || this._drawer.key !== key) return;
+        if (tok !== this._impactTok || !this._dw.state || this._dw.state.mode !== 'impact' || this._dw.state.key !== key) return;
         Object.entries((r && r.sources) || {}).forEach(([hid, src]) => {
           if (((src && src.entities) || []).some((x) => targets.has(x))) {
             helperHits.push({ id: hid, name: this._nameOf(hid), how: (src && src.how) || 'helper', fns: fnsOf(hid) });

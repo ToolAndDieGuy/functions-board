@@ -49,7 +49,7 @@ function offText(o) {
 }
 
 // what a trigger is, in words ("Garage door turns open"); how long it must last is said apart, when it changes
-function trigSummary(t, nm) {
+export function trigSummary(t, nm) {
   if (!t || typeof t !== 'object') return T('vd_t_trigger');
   const kind = t.trigger || t.platform || 'trigger';
   const ents = toList(t.entity_id).map(nm).join(', ') || T('vd_t_something');
@@ -84,7 +84,7 @@ function trigKey(t) {
 }
 
 // what a condition checks, in words ("Auto-close is on")
-function condSummary(c, nm) {
+export function condSummary(c, nm) {
   if (typeof c === 'string') return T('vd_c_template');
   if (!c || typeof c !== 'object') return T('vd_c_condition');
   const kind = c.condition || 'condition';
@@ -118,7 +118,7 @@ function condKey(c) {
 }
 
 // what an action does, in words ("light.turn_on on Garage light", "wait 10 min")
-function actSummary(a, nm) {
+export function actSummary(a, nm) {
   if (!a || typeof a !== 'object') return T('vd_a_step');
   if (a.alias) return a.alias;
   const svc = a.action || a.service;
