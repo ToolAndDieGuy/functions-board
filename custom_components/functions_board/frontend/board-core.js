@@ -1663,6 +1663,8 @@ export class FunctionsBoard extends HTMLElement {
       const ent = !n.key.includes(':') || n.domain === 'device';
       const full = this._full();
       const groups = [[], [], [], [], []];
+      // why it's as it is, or what started its last run (0.26.0): first, as it's what's asked most of a box
+      if (st && !n.key.includes(':') && n.kind !== 'tool') groups[0].push({ act: 'cause', icon: 'mdi:help-circle-outline', text: logic ? T('cz_why_run') : T('cz_why_state', { state: this._fmtState(n.key, st.state) }) });
       if (logic && this._itemId(n)) groups[0].push({ act: 'trace', icon: 'mdi:timeline-clock-outline', text: T('traces_2') });
       if (this._canExplainTemplate(n)) groups[0].push({ act: 'ts-inspect', icon: 'mdi:code-braces-box', text: T('ts_explain_btn') });
       if (!n.key.includes(':') || n.domain === 'device') groups[0].push({ act: 'impact', icon: 'mdi:transit-connection-variant', text: T('imp_btn') });
@@ -2749,6 +2751,7 @@ export class FunctionsBoard extends HTMLElement {
           'dbg-mon': () => { this._monitorDlg(); },
           'dbg-clear': () => { if (this._dbg) { this._dbg.entries = []; this._dbg.byId = new Map(); this._dbg.cleared = Date.now(); this._dbgSel = null; this._renderDbg(); } },
           'dbg-flt': (el) => { this._dbgFlt = el.dataset.v; this._dbgScrolled = false; this._renderDbg(); },
+          'dbg-back': (el) => { this._dbgSetBack(el.dataset.v); },
           'dbg-pick': (el) => { this._dbgPick(el.dataset.id); },
           'why-run': (el) => { this._showRun({ kind: 'run', key: el.dataset.key, t: Date.now(), run: { domain: 'automation', item_id: el.dataset.item, run_id: el.dataset.rid } }, null); },
           'lit-clear': () => { this._clearLit(); this._dbgSel = null; this._renderDbg(); },
@@ -2851,6 +2854,14 @@ export class FunctionsBoard extends HTMLElement {
         },
         // replace entity / device (0.20.0)
         // snapshots (0.22.0)
+        cause: {
+          'cause': () => { this._openCause(this._sel); },
+          'cause-pick': (el) => { this._causePick(+el.dataset.i); },
+          'cause-on': () => { this._causeOn(); },
+          'cause-light': () => { this._causeLight(); },
+          'cause-trace': (el) => { this._causeTrace(el.dataset.key, el.dataset.rid); },
+          'cause-go': (el) => { this._findGo(el.dataset.key, el.dataset.label); },
+        },
         health: {
           'hh-open': () => { this._hhOpen(); },
           'hh-run': () => { this._hhRun(); },

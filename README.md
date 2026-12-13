@@ -173,7 +173,7 @@ except tests and deleting a helper that an integration set up.
 
 Before the board changes anything, it keeps a **snapshot** of what it can change (automations, scripts, scenes and helpers made in the UI, labels, categories and its own data), which **Snapshots** in the list's tools can put back, changing only what you tick.
 
-In either mode, the sandbox, the debugger, the problems check and Home health only read. The full list:
+In either mode, the sandbox, the debugger, Why?, the problems check and Home health only read. The full list:
 [what it changes, and privacy](docs/what-it-changes.md).
 
 ## Privacy
@@ -200,7 +200,7 @@ asks Home Assistant to render templates. It never calls a service, fires an even
 
 ## Feedback
 
-This is an early release (v0.25.0), and what would help most is hearing how it does in a real home:
+This is an early release (v0.26.0), and what would help most is hearing how it does in a real home:
 
 - What did **Import** get right or wrong about your setup?
 - Did the board show something you didn't know about your own automations (a problem, a loop, a reason one didn't

@@ -368,8 +368,8 @@
  {
   "name": "rules: a quick node suite left out of CI",
   "file": ".github/workflows/validate.yml",
-  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames|drawer|tune$|uses|health'",
-  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames|drawer|tune$|uses|health'",
+  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames|drawer|tune$|uses|health|cause'",
+  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames|drawer|tune$|uses|health|cause'",
   "suite": "static",
   "expect": "every quick node suite runs in CI"
  },
@@ -5129,5 +5129,88 @@
   "suite": "board-regress",
   "only": "0.25.0 the sandbox never shows",
   "expect": "in the sandbox, none"
+ },
+ {
+  "name": "why: a change's origin ignored (0.26.0)",
+  "file": "custom_components/functions_board/frontend/lib/cause.js",
+  "find": "      if (o.kind !== 'run') { out.push(o.kind === 'device' ? { kind: 'device', key: cur.key } : o); break; }",
+  "replace": "      if (true) { out.push({ kind: 'device', key: cur.key }); break; }",
+  "suite": "cause",
+  "expect": "back to a person"
+ },
+ {
+  "name": "why: a run after the change taken as its cause (0.26.0)",
+  "file": "custom_components/functions_board/frontend/lib/cause.js",
+  "find": "  (rows || []).forEach((r) => { if (pred(r) && ms(r) <= t + slack && (!best || ms(r) >= ms(best))) best = r; });",
+  "replace": "  (rows || []).forEach((r) => { if (pred(r) && (!best || ms(r) >= ms(best))) best = r; });",
+  "suite": "cause",
+  "expect": "a run with a delay"
+ },
+ {
+  "name": "why: a kept trace not read (0.26.0)",
+  "file": "custom_components/functions_board/frontend/lib/cause.js",
+  "find": "    const tv = tr && trigVar(tr);",
+  "replace": "    const tv = null;",
+  "suite": "cause",
+  "expect": "each run with its own run"
+ },
+ {
+  "name": "why: no end to a long chain (0.26.0)",
+  "file": "custom_components/functions_board/frontend/lib/cause.js",
+  "find": "    if (depth >= WHY_DEPTH) { out.push({ kind: 'more' }); break; }",
+  "replace": "",
+  "suite": "cause",
+  "expect": "a long chain stops"
+ },
+ {
+  "name": "why: numeric state sources not read (0.26.0)",
+  "file": "custom_components/functions_board/frontend/lib/cause.js",
+  "find": "const ENT = /^(?:numeric )?state of ([a-z_]+\\.[a-z0-9_]+)/;",
+  "replace": "const ENT = /^state of ([a-z_]+\\.[a-z0-9_]+)/;",
+  "suite": "cause",
+  "expect": "sourceEntity"
+ },
+ {
+  "name": "why: a script's run not followed up to what started it (0.26.0)",
+  "file": "custom_components/functions_board/frontend/lib/cause.js",
+  "find": "    if (o.kind === 'run' && o.key !== cur.key) {",
+  "replace": "    if (false) {",
+  "suite": "cause",
+  "expect": "a script's run"
+ },
+ {
+  "name": "why: a run older than the logbook ends the chain (0.26.0)",
+  "file": "custom_components/functions_board/frontend/lib/cause.js",
+  "find": "      const prev = src ? latest(await ask.rows(src, t - WHY_RUN_BACK, t + 1000), t, (r) => r.state != null && !isRunRow(r)) : null;",
+  "replace": "      const prev = null;",
+  "suite": "cause",
+  "expect": "older than the logbook keeps"
+ },
+ {
+  "name": "why: not in a box's More (0.26.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      if (st && !n.key.includes(':') && n.kind !== 'tool') groups[0].push({ act: 'cause',",
+  "replace": "      if (false) groups[0].push({ act: 'cause',",
+  "suite": "board-regress",
+  "only": "0.26.0 Why",
+  "expect": "is in a box's More"
+ },
+ {
+  "name": "why: a run's trace opened without its run (0.26.0)",
+  "file": "custom_components/functions_board/frontend/ui/cause.js",
+  "find": "/trace/${encodeURIComponent(id)}?run_id=${encodeURIComponent(runId)}`",
+  "replace": "/trace/${encodeURIComponent(id)}`",
+  "suite": "board-regress",
+  "only": "0.26.0 Why",
+  "expect": "opens at that very run"
+ },
+ {
+  "name": "debugger: always 15 minutes back (0.26.0)",
+  "file": "custom_components/functions_board/frontend/ui/debug.js",
+  "find": "logbook: null, back: this._dbgBack() }; },",
+  "replace": "logbook: null, back: DBG_BACK }; },",
+  "suite": "board-regress",
+  "only": "0.26.0 the debugger",
+  "expect": "24 hours picked"
  }
 ]

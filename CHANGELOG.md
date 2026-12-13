@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.26.0 (2026-12-13)
+
+Why did that happen? Ask any box, and the board follows what caused it back through your home.
+
+**Why?** (a box's More)
+- **Why is it on?** on anything with a state, or **What started it?** on an automation or script, lists its changes (or runs) of the last 24 hours from Home Assistant's logbook and follows the one you pick back through what caused it: the hall lamp turned on, by the run of "Lamp follows motion", started by the hall motion sensor changing to detected, which its own device did.
+- The chain ends at a person (with what they did), a device or integration, a time or an event, and goes across functions and as far back as the logbook keeps.
+- A run whose trace Home Assistant still keeps opens it at that very run; one whose trace is gone is still named, from the logbook.
+- **Light it up on the board** plays the chain on the function you have open; a step in another function opens it there.
+- It only reads.
+
+**The debugger**
+- **From the last** reads 15 minutes, 1, 6 or 24 hours back, and keeps your choice.
+
 ## 0.25.0 (2026-12-12)
 
 Home health: what's worth a look across your whole home, next to Problems for the function in front of you.

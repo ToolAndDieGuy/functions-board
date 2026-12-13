@@ -444,6 +444,12 @@ svg path.e.prob{stroke:var(--error-color,#db4437);stroke-dasharray:5 4}
 .hhdlg .hhbad{margin:0;color:var(--fb-red-ink)}
 .hhdlg .hhrow small{color:var(--secondary-text-color);font-size:var(--fb-t-sm)}
 .hhdlg .fbsec .fbb{align-self:flex-start}
+.cause{display:flex;flex-direction:column;gap:var(--fb-s4);padding:var(--fb-s3) var(--fb-s4);overflow:auto;flex:1;min-height:0}
+.cause .vnote{margin:0}
+.cause .czlist{display:flex;flex-direction:column;gap:var(--fb-s1);max-height:240px;overflow:auto}
+.cause .czchain{display:flex;flex-direction:column}
+.cause .czarr{display:flex;justify-content:center;color:var(--secondary-text-color);--mdc-icon-size:16px}
+.cause .fbsec .fbb{align-self:flex-start}
 .selbox{min-width:0}.selbox ha-selector{display:block}
 .dlg.mgr{width:min(1000px,96%);height:min(860px,92%);max-height:none}
 .mgr .dbd{overflow:hidden}
@@ -709,6 +715,7 @@ i.fsn{font-style:normal;display:inline-block;min-width:16px;height:16px;padding:
 @keyframes blink{50%{opacity:.35}}
 .dbg{flex:1;display:flex;flex-direction:column;min-height:0}
 .dflt{flex:none;padding:0 var(--fb-s2)}
+.dback{flex:none;display:flex;align-items:center;gap:var(--fb-s2);padding:var(--fb-s2) var(--fb-s3) 0;font-size:var(--fb-t-sm);color:var(--secondary-text-color)}
 .dwhy{padding:var(--fb-s2) var(--fb-s3);border-bottom:1px solid var(--divider-color);background:var(--secondary-background-color);max-height:40%;overflow:auto}
 .dwhy .wh{font-size:var(--fb-t-md);margin-bottom:var(--fb-s1)}
 .dwhy .wwarn{color:var(--fb-amber-ink);font-size:var(--fb-t-md);margin-bottom:var(--fb-s1)}
