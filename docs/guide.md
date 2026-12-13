@@ -22,6 +22,7 @@ Everything the board does, feature by feature. The [README](../README.md) has th
 - [Problems](#problems)
 - [Quiet automations](#quiet-automations)
 - [Where it's used](#where-its-used)
+- [Home health](#home-health)
 - [Replacing an entity or a device](#replacing-an-entity-or-a-device)
 - [Testing](#testing)
 - [Top to bottom](#top-to-bottom)
@@ -148,9 +149,9 @@ Rename or remove an entity, and Home Assistant leaves every automation that used
 While no board is open, Home Assistant's **Repairs** carry the worst of it: a function whose automations or scripts use an entity, device, area, floor or label that's gone gets a Repair listing what and where. It's made from what Home Assistant itself says each automation and script uses, leaves out automations that are turned off (they may be off on purpose) and what you've dismissed on the board, and goes away by itself once nothing is missing.
 
 - **Red** stops something working: an entity that doesn't exist (renamed or removed?), one no integration provides any more, a device, area, floor or label that's gone, an action whose integration isn't set up, an automation that couldn't be set up.
-- **Amber** may be on purpose: something unavailable or disabled, an automation that's turned off (not while the function is paused), a state trigger that starts both ways (From lists two or more states and there's no To, so `from: [off, on]` starts on the stove turning on and again on it turning off).
+- **Amber** may be on purpose: something unavailable or disabled, an automation that's turned off (not while the function is paused), a state trigger that starts both ways (From lists two or more states and there's no To, so `from: [off, on]` starts on the stove turning on and again on it turning off), and two of its automations that start from the same thing and pull one device two ways (one turns the light on and the other turns it off, both when motion is detected; one opens the door and the other closes it, both at 07:00). Two automations turning a light on and off from different causes (motion detected, motion cleared) is the usual pattern and isn't one. Their conditions may keep them apart: then dismiss it.
 
-Each function in the list shows how many it has, the header's **problems** chip opens the list (what each one is in, **Show** it on the board, **Edit** the automation), and the boxes and arrows involved are marked. It only reads, and it keeps up as states and configs change.
+Each function in the list shows how many it has, the header's **problems** chip opens the list (what each one is in, **Show** it on the board, **Edit** the automation), and the boxes and arrows involved are marked. It only reads, and it keeps up as states and configs change. Problems is about the function in front of you; what's worth a look across the whole home is in [Home health](#home-health), linked at the bottom of the list.
 
 A problem you know about (a device that's unplugged for the winter) can be **dismissed**: it leaves the count, the list's badge and the marks on the board, and goes under **Dismissed** in the header, where **Bring back** returns it. Dismissals are kept with the function and shared between administrators. One is forgotten once its problem has been gone for a day, so if the problem comes back later, it shows again. **Ignore for good**, on a problem or a dismissed one, hides it for good: not in the count, not under Dismissed, not even if it goes away and comes back. The problems list says how many are ignored for good, and **Bring them back as dismissed** puts them under Dismissed again. A trigger that starts both ways is also said in the sandbox's timeline when it happens, with **Dismiss** beside it.
 
@@ -160,7 +161,17 @@ An automation that hasn't run in a long time is often one nobody needs any more,
 
 ## Where it's used
 
-**Where used** on a box's bar lists everything in your Home Assistant that uses that entity, helper, automation, script, scene or device: the functions it's in, every automation and script that triggers on it, checks it, changes it, calls it or reads it in a template, by name or through its area, floor, label or device (it says through which; a device counts for its entities too), groups and scenes that hold it, helpers that follow it (template, min/max and the like), and Node-RED flows that use it, when Node-RED is shown. Each line jumps to that function, or opens the automation in Home Assistant. It only reads. Look here before you remove or replace something.
+**Where used** on a box's bar lists everything in your Home Assistant that uses that entity, helper, automation, script, scene or device: the functions it's in, every automation and script that triggers on it, checks it, changes it, calls it or reads it in a template, by name or through its area, floor, label or device (it says through which; a device counts for its entities too), groups and scenes that hold it, helpers that follow it (template, min/max and the like), Node-RED flows that use it, when Node-RED is shown, and the dashboards that show it (any card naming it, its templates too; a dashboard Home Assistant makes by itself has no cards of its own to look through). Each line jumps to that function, opens the automation in Home Assistant, or opens the dashboard. It only reads, and it never says something is safe to remove, because it can't see everything (another integration may use it). Look here before you remove or replace something.
+
+## Home health
+
+**Home health**, in the list's **Tools**, is what's worth a look across the whole home, where Problems shows one function. None of it is an error by itself. It reads everything once when it opens and changes nothing; each line opens Home Assistant's own page for that item, or its function.
+
+- **Check every function** replays every function's saved checks (see [Testing](#testing)) in the sandbox, one function after another, saying which it's on and with **Cancel** (it stops after the function in hand, and what it checked is kept). Nothing is sent to your devices. Functions with a failing check are listed, with their **Problems**. It's worth doing after Home Assistant updates: when the board sees Home Assistant's version has changed since every function was last checked, the **Home health** button in Tools is marked, and the dialog says from what version to what.
+- **Conflicts:** two automations anywhere in the home that start from the same thing and pull one device two ways, as in Problems.
+- **Helpers nothing uses:** toggles, numbers, texts, lists, dates, buttons, counters, timers and schedules that no automation, script, helper, group, scene, Node-RED flow or dashboard names. It says what it looked through. You may still use one by hand, or another integration may, so it never says one is safe to remove.
+- **Configuration:** an automation Home Assistant couldn't load (its configuration has an error; Home Assistant's log says what), one set up in YAML without an `id` (Home Assistant keeps no record of its runs and it can't be edited in the UI), automations and scripts sharing a name, and references that are gone in automations and scripts that aren't in any function (those in one are its Problems).
+- **Runs**, from the last few runs Home Assistant keeps of each automation: the newest one ended in an error (with what it said), runs its mode skipped because it was still running, and an automation whose kept runs all came within a minute.
 
 ## Replacing an entity or a device
 

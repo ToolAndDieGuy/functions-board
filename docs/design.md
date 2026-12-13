@@ -77,8 +77,13 @@ markup of its own.
 The board has grown capable; the hard part now is keeping it calm. Every action has one obvious home, chosen by what it
 acts on and how often it's used.
 
-- **The whole home** (the list's Tools): Template Studio, Replace, Snapshots, the Import manager, Help and diagnostics;
-  Home health from 0.25.0. Things that aren't about one function.
+- **The whole home** (the list's Tools): Template Studio, Replace, Snapshots, Home health (0.25.0), the Import manager,
+  Help and diagnostics. Things that aren't about one function. What's wrong splits the same way: **Problems** is the
+  open function's (its header chip, its drawer), **Home health** is the whole home's (a dialog in sections, read once
+  when it opens); Problems links to Home health. A Tools button is marked (a dot, with its reason spoken and in its
+  tooltip) only when something there wants doing now: Home health's when Home Assistant has changed version since
+  every function was last checked.
+- **Menus from a dialog** (a row's ⋮) open above the dialog (`.menu.overmodal`).
 - **The function** (the toolbar): Add, Undo and Redo, Layout (what goes where, and **Show**: what the board shows),
   Runs, Tune (the function's pinned values), Debug, Sandbox, Versions, Pause. The toolbar keeps its words.
 - **One box** (its bar, when selected): what's used most, as buttons, in this order: **Edit** (Home Assistant's own

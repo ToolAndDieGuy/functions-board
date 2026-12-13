@@ -110,12 +110,14 @@ test('the dialogs on the shared pattern pass the dialog checker, wide and on a p
     'Diagnostics': ['_diagModal', null],
     'Snapshots': ['_snapOpen'],
     'Snapshots delete': ['_snapOpen', 'delete'],
+    'Home health': ['_hhOpen'],
   };
   for (const w of [1400, 412]) {
     await page.setViewportSize({ width: w, height: w > 500 ? 860 : 844 });
     for (const [name, fn] of Object.entries(open)) {
       await el(page, (b) => b._closeModal());
       await el(page, async (b, [m, ...args]) => {
+        if (m === '_hhOpen') { await b._hhOpen(); return; }
         if (m === '_snapOpen' && args[0] === 'delete') { await b._snapOpen(); if (b._snr && b._snr.list && b._snr.list[0]) b._snapDel(b._snr.list[0].id); return; }
         b[m](...args);
       }, fn);

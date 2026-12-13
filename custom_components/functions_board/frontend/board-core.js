@@ -1,4 +1,4 @@
-import { BADGES, BoardSync, CAPTURE_KEY, Clock, DEFS, Drawer, EditorWatch, EXACT_RE, FULL_ONLY_TEST, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HOP, HomeSnapshots, ICONS, LANG, Link, NH, NOTIFY_EVENTS, NW, P, PROTO, ROLE_RANK, Recorder, SAME_ORIGIN, SBX_PRESS, STORE, STYLE, Store, T, TARGET_KEYS, TGT_RE, TPL_RE, TYPE, VER_HELPERS, VER_OK_ACTS, WARM_MS, Writer, XH, XW, actionMap, ago, analyze, anchor, arrowGeo, bothWays, btn, canon, clash, cleanCheck, cleanLayout, clearOf, clock, cssColor, dialog, dialogFoot, edgeGeom, errText, esc, extent, fill, findFunctions, fitInFrame, findProblems, focusSet, frameMembers, inside, isWrite, layered, lessMotion, loopEdges, markProblems, morph, orthoAll, orthoSides, portYs, regSig, restoreApply, restorePlan, roundPath, setCurved, setDomains, setLang, shorten, sides, toList, toLoose, uid } from './lib/index.js';
+import { BADGES, BoardSync, conflictProblems, findConflicts, CAPTURE_KEY, Clock, DEFS, Drawer, EditorWatch, EXACT_RE, FULL_ONLY_TEST, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HOP, HomeSnapshots, ICONS, LANG, Link, NH, NOTIFY_EVENTS, NW, P, PROTO, ROLE_RANK, Recorder, SAME_ORIGIN, SBX_PRESS, STORE, STYLE, Store, T, TARGET_KEYS, TGT_RE, TPL_RE, TYPE, VER_HELPERS, VER_OK_ACTS, WARM_MS, Writer, XH, XW, actionMap, ago, analyze, anchor, arrowGeo, bothWays, btn, buildUses, canon, clash, cleanCheck, cleanLayout, clearOf, clock, cssColor, dialog, dialogFoot, edgeGeom, errText, esc, extent, fill, findFunctions, fitInFrame, findProblems, focusSet, frameMembers, inside, isWrite, layered, lessMotion, loopEdges, markProblems, morph, orthoAll, orthoSides, portYs, regSig, restoreApply, restorePlan, roundPath, setCurved, setDomains, setLang, shorten, sides, toList, toLoose, uid } from './lib/index.js';
 
 let REG = null, DESC = null;
 
@@ -849,7 +849,8 @@ export class FunctionsBoard extends HTMLElement {
       this._toolNodes(label, nodes, list);
       // what its automations and scripts point at that isn't there or can't work (0.9.0); a saved version is
       // judged against today's home too, since that's where it would be restored
-      const found = findProblems(logic.map((e, i) => ({ key: e, refs: an[i] ? an[i].refs : [], both: bothWays(cfgs[i]) })), members.concat(devs), this._probCtx(label));
+      const found = findProblems(logic.map((e, i) => ({ key: e, refs: an[i] ? an[i].refs : [], both: bothWays(cfgs[i]) })), members.concat(devs), this._probCtx(label))
+        .concat(this._fnConflicts(logic, an.map((x) => (x ? x.refs : [])), cfgs));
       // what was dismissed counts nowhere: not on the board, not in the list (a version shows everything)
       const sp = V ? { shown: found, hidden: [] } : this._splitProbs(label, found, (k) => !k.startsWith('q|') && !k.startsWith('c_'));
       markProblems(nodes, list, sp.shown);
@@ -857,6 +858,10 @@ export class FunctionsBoard extends HTMLElement {
       return { label, nodes, edges: list, problems: sp.shown, dismissed: sp.hidden, ignored: sp.ignored || [] };
     }
 
+    // its automations commanding the same entity opposite ways from the same cause (0.25.0, lib/health.js): worth a look
+    _fnConflicts(ids, refs, cfgs) {
+      return conflictProblems(findConflicts(ids.map((e, i) => ({ id: e, refs: refs[i] || [], cfg: cfgs[i] || null })), (r) => this._reached(r)));
+    }
     // every entity, device and script that any automation or script refers to (cached with the configs)
     async _globalRefs() {
       if (this._grefs && Date.now() - this._grefsAt < 60000) return this._grefs;
@@ -1462,7 +1467,8 @@ export class FunctionsBoard extends HTMLElement {
         if (dot && dot.edge === e.id) out.push(`<circle class="fdot" r="5.5"><animateMotion begin="indefinite" dur="0.65s" fill="freeze" path="${gm.d}"${dot.rev ? ' keyPoints="1;0" keyTimes="0;1" calcMode="linear"' : ''}></animateMotion></circle>`);
         if (hi && e.svcs.size) labels.push(`<text x="${lx}" y="${ly - 6}" text-anchor="middle">${esc([...e.svcs].join(', '))}</text>`);
         // whether its check passes right now (9.3), or, in the sandbox's flow, whether it passed there
-        const fc = fl && fl.cond.get(e.id), c = !fc && condOn && this._cond.get(e.id);
+        // (0.25.0) live results are never drawn in the sandbox, even before _testConds clears what it had
+        const fc = fl && fl.cond.get(e.id), c = !fc && condOn && !this._sbxOn() && this._cond.get(e.id);
         if (fc || c) {
           const ok = fc ? fc.ok : c.ok, kind = ok === true ? 'ok' : ok === false ? 'bad' : 'unk';
           const glyph = kind === 'ok' ? '<path d="M-3.6,0.2 L-1.1,2.8 L3.8,-2.6"></path>' : kind === 'bad' ? '<path d="M-3,-3 L3,3 M3,-3 L-3,3"></path>' : '<text y="3.6" text-anchor="middle">?</text>';
@@ -2652,6 +2658,7 @@ export class FunctionsBoard extends HTMLElement {
           'impact': () => { if (this._sel) this._openImpact(this._sel); },
           'impact-go': (el) => { this._findGo(el.dataset.key, el.dataset.label); },
           'impact-ha': (el) => { this._impactOpenHA(el.dataset.key); },
+          'impact-dash': (el) => { this._goTo('/' + el.dataset.path); },
           'messages': () => { if (this._sel) this._openMessages(this._sel); },
           'msg-run': (el) => { const x = (this._msgs || [])[+el.dataset.i]; if (x) this._showRun({ kind: 'run', key: x.from, t: x.t, run: x.run }, null); },
           'test': () => { if (this._sel) this._testDialog(this._sel); },
@@ -2844,6 +2851,17 @@ export class FunctionsBoard extends HTMLElement {
         },
         // replace entity / device (0.20.0)
         // snapshots (0.22.0)
+        health: {
+          'hh-open': () => { this._hhOpen(); },
+          'hh-run': () => { this._hhRun(); },
+          'hh-run-stop': () => { this._hhRunStop(); },
+          'hh-edit': (el) => { this._hhEdit(el.dataset.key, false); },
+          'hh-traces': (el) => { this._hhEdit(el.dataset.key, true); },
+          'hh-settings': (el) => { this._hhSettings(el.dataset.key); },
+          'hh-go': (el) => { this._hhGo(el.dataset.key, el.dataset.label); },
+          'hh-fn': (el) => { this._hhFn(el.dataset.label); },
+          'hh-more': (el) => { this._hhMoreMenu(el); },
+        },
         snaps: {
           'snap-open': () => { this._snapOpen(); },
           'snap-take': () => this._snapTake(),
@@ -3006,6 +3024,9 @@ export class FunctionsBoard extends HTMLElement {
     _itemId(n) {
       const r = this._entMap.get(n.key);
       if (r && r.unique_id) return r.unique_id;
+      // (0.25.0) an automation the registry hasn't been read for yet says its id in its state
+      const st = n.domain === 'automation' && this._hass.states[n.key];
+      if (st && st.attributes && st.attributes.id) return String(st.attributes.id);
       return n.domain === 'script' ? n.key.slice(7) : null;
     }
     // Whether a selected box has a Jinja template that Template Studio can explain (template helpers, or cached automations/scripts with Jinja)
@@ -3106,7 +3127,8 @@ export class FunctionsBoard extends HTMLElement {
       this._closeMenu(true);
       this._menuAnchor = anchor;
       const m = document.createElement('div');
-      m.className = 'menu';
+      // (0.25.0) a menu opened from a dialog's row goes above the dialog
+      m.className = anchor && anchor.closest && anchor.closest('.modal') ? 'menu overmodal' : 'menu';
       m.setAttribute('role', 'menu');
       m.innerHTML = (title ? `<div class="mtitle">${esc(title)}</div>` : '') + items.map((it) => it.sep ? '<div class="msep" role="separator"></div>'
         : `<button class="mi" role="${it.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}"${it.checked === undefined ? '' : ` aria-checked="${!!it.checked}"`} ${it.act ? `data-act="${it.act}"` : ''} ${Object.entries(it.data || {}).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ')} ${it.disabled ? 'disabled' : ''} ${it.title ? `title="${esc(it.title)}"` : ''}>`
@@ -3714,7 +3736,7 @@ export class FunctionsBoard extends HTMLElement {
       }
       return { ids, made };
     }
-    _closeModal() { this._twClosed(); this._txClosed(); this._repClosed(); this._snapClosed(); this._$.modal.hidden = true; this._$.modal.innerHTML = ''; this._editing = null; this._arwDone(); this._tst = null; }
+    _closeModal() { this._twClosed(); this._txClosed(); this._repClosed(); this._snapClosed(); this._hhClosed(); this._$.modal.hidden = true; this._$.modal.innerHTML = ''; this._editing = null; this._arwDone(); this._tst = null; }
     // what the board changes in Home Assistant, in this install's mode (also in strings.json and the README)
     _promise() {
       const full = this._full();
@@ -3800,6 +3822,47 @@ export class FunctionsBoard extends HTMLElement {
         return this._ents.filter((x) => x.device_id === d && (!r.sdom || r.sdom === 'homeassistant' || x.entity_id.startsWith(r.sdom + '.'))).map((x) => x.entity_id);
       }
       return [];
+    }
+    // what uses what across the home (0.25.0, lib/uses.js): every automation and script read and analysed, their targets
+    // resolved, what derived helpers read, the Node-RED flows last read and, with o.dash, the dashboards; then the
+    // engine's index. o.cfg(e): a config as a version tab holds it. o.live(): false once the asker has moved on (null
+    // then). `looked` says what was looked through, for the words ("Nothing the board looked through …").
+    async _usesRead(o = {}) {
+      const live = () => !o.live || o.live();
+      const ids = this._logicIds();
+      const cfgs = await Promise.all(ids.map((e) => (o.cfg ? o.cfg(e) : this._fetchConfig(e))));
+      if (!live()) return null;
+      const known = (x) => this._known(x);
+      const logic = ids.map((e, i) => ({ id: e, cfg: cfgs[i] || null, refs: cfgs[i] ? analyze(cfgs[i], e.startsWith('script.'), known).refs : [] }));
+      await this._reachPrep(logic.flatMap((x) => x.refs));
+      if (!live()) return null;
+      let sources = {};
+      if (this._storeMode === 'shared') {
+        const ask = this._ents.filter((e) => HELPER_PLATFORMS.has(e.platform)).map((e) => e.entity_id).slice(0, 500);
+        const r = ask.length ? await this._ws({ type: 'functions_board/sources', entity_ids: ask }, { fallback: null }) : null;
+        if (!live()) return null;
+        sources = (r && r.sources) || {};
+      }
+      const dashboards = o.dash ? await this._readDashboards() : [];
+      if (!live()) return null;
+      const nr = this._nrState(), groups = (nr && nr.groups) || [];
+      const uses = buildUses({
+        logic, reached: (r) => this._reached(r), states: this._hass.states, known,
+        isGroup: (id) => { const e = this._entMap.get(id); return !!(e && e.platform === 'group'); },
+        sources, nodered: groups, dashboards,
+      });
+      return { uses, logic, dashboards, looked: { logic: ids.length, read: logic.filter((x) => x.cfg).length, helpers: this._storeMode === 'shared', nodered: groups.length > 0, dashboards: o.dash ? dashboards.length : null } };
+    }
+    // every dashboard's config, read only (0.25.0; Replace reads them the same way): the default one and those listed.
+    // One Home Assistant makes by itself has no config: left out
+    async _readDashboards() {
+      const list = await this._ws({ type: 'lovelace/dashboards/list' }, { optional: 'dashboards are only looked through, never needed', fallback: [] });
+      const out = [];
+      for (const d of [{ url_path: null, title: T('rep_dash_default') }].concat(Array.isArray(list) ? list : [])) {
+        const cfg = await this._ws({ type: 'lovelace/config', url_path: d.url_path }, { optional: 'a dashboard Home Assistant makes by itself has no config to read', fallback: null });
+        if (cfg && typeof cfg === 'object' && !cfg.strategy) out.push({ id: d.url_path || 'default', path: d.url_path || 'lovelace', title: d.title || d.url_path || T('rep_dash_default'), cfg });
+      }
+      return out;
     }
     // automations and scripts (outside `skip`) whose configs refer to any of these items: by name, or through an area,
     // floor or label target or a device (0.16.2: an automation turning off the whole floor didn't count as a use)

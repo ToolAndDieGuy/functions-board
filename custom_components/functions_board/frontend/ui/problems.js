@@ -379,7 +379,8 @@ export const problemsPart = {
 
     /* ---------- problems (0.9.0) ---------- */
     _probCtx(label) {
-      const L = this._layout(label), svcs = this._hass.services || {};
+      // no label: automations outside any function (Home health), with no layout of their own
+      const L = label ? this._layout(label) : {}, svcs = this._hass.services || {};
       return {
         state: (id) => this._hass.states[id], ent: (id) => this._entMap.get(id), dev: (id) => this._devMap.get(id),
         area: (id) => this._areaMap && this._areaMap.get(id), floor: (id) => this._floorMap && this._floorMap.get(id), label: (id) => this._labelMap.get(id),
@@ -449,7 +450,7 @@ export const problemsPart = {
           // the open function's own result is newer than anything read before it was built
           if (this._model && this._model.label === label && !this._ver) { this._noteProblems(label, this._model.problems || []); continue; }
           const items = logic.map((e, i) => ({ key: e, refs: cfgs[i] ? analyze(cfgs[i], e.startsWith('script.'), known).refs : [], both: bothWays(cfgs[i]) }));
-          const base = findProblems(items, members.concat(devs), this._probCtx(label));
+          const base = findProblems(items, members.concat(devs), this._probCtx(label)).concat(this._fnConflicts(logic, items.map((x) => x.refs), cfgs));
           if (this._checksOf(label).length) await this._runChecks(label, null, false, logic.map((e, i) => ({ id: e, cfg: cfgs[i] })).filter((x) => x.cfg));
           this._noteProblems(label, this._splitProbs(label, base.concat(this._checkProblems(label)), (k) => !k.startsWith('q|') && this._checkCovered(label, k)).shown);
           // (a turn for the page between functions; a board taken off the page stops counting)
@@ -528,8 +529,27 @@ export const problemsPart = {
         case 'm_off': return T('prob_m_off', { what });
         case 'c_failed': return T('prob_c_failed', { name: esc(p.name), what: esc(p.detail) });
         case 'c_unsure': return T('prob_c_unsure', { name: esc(p.name), what: esc(p.detail) });
+        case 'x_conflict': return this._conflictText(p.conf);
         default: return what;
       }
+    },
+    // two automations commanding one entity opposite ways from the same cause, in words (0.25.0)
+    _conflictText(c) {
+      const nm = (k) => esc(this._nameOf(k)), what = esc(this._probWhat(c.entity));
+      const does = (x) => (c.how === 'values' ? T('conf_sets', { v: esc(this._fmtState(c.entity, x.value)) }) : esc(this._svcWord(x.svc)));
+      return T('prob_x_conflict', { what, a: nm(c.a.who), b: nm(c.b.who), da: does(c.a), db: does(c.b), cause: esc(this._causeText(c.cause, c.to)) });
+    },
+    // what two automations both start from: "Motion changes to Detected", "the door_bell event", "07:00"
+    _causeText(key, to) {
+      if (key.startsWith('time@')) return T('conf_at', { t: key.slice(5) });
+      if (key.startsWith('event:')) return T('conf_event', { ev: key.slice(6) });
+      const name = this._nameOf(key);
+      return to && to.length ? T('conf_to', { name, to: to.map((s) => this._fmtState(key, s)).join(T('or_sep')) }) : T('conf_changes', { name });
+    },
+    // a service as a few words: turn_off → "turns it off"
+    _svcWord(svc) {
+      const w = { turn_on: T('conf_on'), turn_off: T('conf_off'), open_cover: T('conf_open'), open_valve: T('conf_open'), close_cover: T('conf_close'), close_valve: T('conf_close'), lock: T('conf_lock'), unlock: T('conf_unlock'), alarm_disarm: T('conf_disarm') };
+      return w[svc] || (svc.startsWith('alarm_arm') ? T('conf_arm') : svc.replace(/_/g, ' '));
     },
     _probTitle(key) {
       const ps = ((this._model && this._model.problems) || []).filter((p) => p.ref === key || p.by.includes(key));
@@ -602,8 +622,9 @@ export const problemsPart = {
           ? `<div class="pquiet"><div class="pqhead"><b><ha-icon icon="mdi:sleep"></ha-icon>${T('pq_head')}</b></div>${qState.hidden.map((q) => qRow(q, true)).join('')}</div>`
           : '';
       const emptyMsg = dismissed ? (qState.hidden.length ? '' : `<div class="muted pad">${T('prob_none_dismissed')}</div>`) : `<div class="muted pad">${T('prob_none')}</div>`;
+      const home = !dismissed && !this._ver ? `<div class="pother"><button class="lnk" data-act="hh-open"><ha-icon icon="mdi:heart-pulse"></ha-icon>${T('prob_home_health')}</button></div>` : '';
       this._put(d, `<div class="dhead"><span class="dtitle">${dismissed ? T('prob_dismissed_title', { fnName: esc(this._fnName(label)) }) : T('prob_title', { fnName: esc(this._fnName(label)) })}</span>${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>`
-        + `<div class="probs"><div class="vnote">${dismissed ? T('prob_dismissed_note') : T('prob_note')}</div>${ps.length ? ps.map(probRow).join('') : emptyMsg}${other ? `<div class="pother">${other}</div>` : ''}${quietSec}</div>`);
+        + `<div class="probs"><div class="vnote">${dismissed ? T('prob_dismissed_note') : T('prob_note')}</div>${ps.length ? ps.map(probRow).join('') : emptyMsg}${other ? `<div class="pother">${other}</div>` : ''}${quietSec}${home}</div>`);
       this._fitLitbar && this._fitLitbar();
     },
 

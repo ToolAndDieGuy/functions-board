@@ -5297,6 +5297,130 @@ test('0.23.2 click away closes the drawer; Node-RED\'s page; an unchanged snapsh
 
 // 0.24.0 the Key only explains the board's marks; what it shows (outside items, suggestions, Node-RED flows) is in
 // Layout → Show, as switches in the menu; Node-RED switched on and not read says why at once, with the way in
+test('0.25.0 Home health: check every function, conflicts, helpers nothing uses, configuration and runs', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  const garage = await openFn(page, /garage/i);
+  // two automations that start from the same motion and pull one lamp two ways; a usual pair (on, then off later)
+  const st = (entity_id, to) => ({ trigger: 'state', entity_id, to });
+  const lamp = (svc) => ({ action: 'light.' + svc, target: { entity_id: 'light.hh_lamp' } });
+  fake.autos.hh_on = { alias: 'HH lamp on', triggers: [st('binary_sensor.hh_motion', 'on')], actions: [lamp('turn_on')] };
+  fake.autos.hh_night = { alias: 'HH night', triggers: [st('binary_sensor.hh_motion', 'on')], actions: [lamp('turn_off')] };
+  fake.autos.hh_off = { alias: 'HH lamp off', triggers: [st('binary_sensor.hh_motion', 'off')], actions: [lamp('turn_off')] };
+  for (const id of ['hh_on', 'hh_night', 'hh_off']) await fake._automationSaved(id);
+  await fake.setState('light.hh_lamp', 'off', { friendly_name: 'HH lamp' });
+  await fake.setState('binary_sensor.hh_motion', 'off', { friendly_name: 'HH motion' });
+  // a helper nothing uses, one only a dashboard shows
+  await fake.setState('input_boolean.hh_forgotten', 'off', { friendly_name: 'HH forgotten' });
+  await fake.setState('input_boolean.hh_on_dash', 'off', { friendly_name: 'HH on a dashboard' });
+  fake.dashCfgs = { '': { views: [{ cards: [{ type: 'tile', entity: 'input_boolean.hh_on_dash' }] }] } };
+  // an automation set up in YAML without an id, and one whose last kept run ended in an error
+  await fake.setState('automation.hh_yaml', 'on', { friendly_name: 'HH from YAML' });
+  fake.autoByEntity['automation.hh_yaml'] = { alias: 'HH from YAML', triggers: [], actions: [] };
+  const t = (start, exec, error) => ({ domain: 'automation', item_id: 'hh_off', run_id: start, state: 'stopped', script_execution: exec, timestamp: { start, finish: start }, ...(error ? { error } : {}) });
+  fake.traces = [t('2026-12-12T10:00:00Z', 'finished'), t('2026-12-12T11:00:00Z', 'error', 'Light not reachable')];
+  // the garage has two saved checks: one passes, one doesn't
+  await el(page, (b, label) => b._setChecks(label, [
+    { id: 'hhok', name: 'Door left open starts the timer', at: Date.now(), start: {}, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'active' }] },
+    { id: 'hhbad', name: 'Expects the wrong thing', at: Date.now(), start: {}, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'idle' }] },
+  ]), garage);
+  await el(page, (b) => b._renderList());
+
+  await fbq(page, '.lfoot [data-act="hh-open"]').click();
+  await fbq(page, '.modal .hhdlg .fbsec[data-key="runs"]').waitFor({ timeout: 20000 });
+  const text = (key) => el(page, (b, k) => { const x = b._$.modal.querySelector(`.fbsec[data-key="${k}"]`); return x ? x.textContent.replace(/\s+/g, ' ') : ''; }, key);
+  const conf = await text('conf');
+  check('0.25.0 Home health: two automations starting from the same motion and pulling the lamp two ways are a conflict', /HH lamp \(light\.hh_lamp\) may be pulled two ways/.test(conf) && /HH lamp on turns it on/.test(conf) && /HH night turns it off/.test(conf) && /HH motion changes to/.test(conf), conf);
+  check('0.25.0 ... the usual on and off from different causes isn\'t', !/HH lamp off/.test(conf), conf);
+  const orph = await text('orph');
+  check('0.25.0 a helper nothing uses is listed, saying what was looked through', /HH forgotten/.test(orph) && /dashboard/.test(orph) && /You may still use one by hand/.test(orph), orph);
+  check('0.25.0 ... one a dashboard shows isn\'t', !/HH on a dashboard/.test(orph), orph);
+  check('0.25.0 ... and nothing in it says safe to remove', !/safe to remove/i.test(orph), orph);
+  const cfg = await text('cfg');
+  check('0.25.0 configuration: an automation set up in YAML without an id', /HH from YAML is set up in YAML without an id/.test(cfg), cfg);
+  const runs = await text('runs');
+  check('0.25.0 runs: the last kept run ended in an error, with what it said', /HH lamp off's last run ended in an error: Light not reachable/.test(runs), runs);
+
+  // check every function: progress, then the function that needs a look
+  check('0.25.0 Check every function: offered for the functions with saved checks', /Check 1 function/.test(await text('run')), await text('run'));
+  await fbq(page, '.modal [data-act="hh-run"]').click();
+  await until(() => el(page, (b) => (b._hh && b._hh.run && b._hh.run.end) || null), 20000);
+  const run = await text('run');
+  check('0.25.0 ... the garage needs a look: one check failed', /1 function needs a look/.test(run) && /Garage/.test(run) && /1 check failed/.test(run), run);
+  check('0.25.0 ... the run is kept with the Home Assistant version it ran on', await el(page, (b) => !!(b._data.ui.healthRun && b._data.ui.healthRun.ha && b._data.ui.healthRun.failed === 1)));
+  check('0.25.0 ... and the failure is on the garage\'s Problems too', await el(page, (b, l) => b._checkProblems(l).some((p) => p.kind === 'c_failed'), garage));
+  await fbq(page, '.modal [data-act="hh-fn"]').click();
+  check('0.25.0 ... its Problems open from there', await until(() => el(page, (b) => (b._dw.state && b._dw.state.mode === 'problems') || null), 5000).catch(() => false));
+
+  // Home Assistant updated since: the Tools button says so
+  check('0.25.0 the Tools button is quiet while the version is the same', await el(page, (b) => !b._$.list.querySelector('[data-act="hh-open"].hhstale')));
+  await el(page, (b) => { b._data.ui.healthRun.ha = '2020.1.0'; b._renderList(); });
+  check('0.25.0 ... and marked, saying why, once Home Assistant was updated', await el(page, (b) => { const x = b._$.list.querySelector('[data-act="hh-open"].hhstale'); return !!x && /updated/.test(x.textContent + x.title); }));
+  await fbq(page, '.lfoot [data-act="hh-open"]').click();
+  await fbq(page, '.modal .hhdlg .fbsec[data-key="runs"]').waitFor({ timeout: 20000 });
+  check('0.25.0 ... and the dialog says from what to what', /updated from 2020.1.0 to/.test(await text('run')), await text('run'));
+  // Cancel stops after the function in hand (the other functions get a check each, so there's more to do)
+  await el(page, (b, g) => b._data.functions.filter((l) => l !== g).forEach((l) => b._setChecks(l, [{ id: 'hhmore', name: 'Time passes', at: Date.now(), start: {}, items: [], answers: [], steps: [{ op: 'advance', ms: 1000 }], expect: [] }])), garage);
+  await el(page, (b) => { b._hhRun(); b._hhRunStop(); });
+  await until(() => el(page, (b) => (b._hh && b._hh.run && b._hh.run.end) || null), 20000);
+  check('0.25.0 Cancel stops after the function in hand, and says so', /Cancelled after/.test(await text('run')) && await el(page, (b) => b._data.ui.healthRun.ha === '2020.1.0'), await text('run'));
+  // a conflict row's other side is in its ⋮, above the dialog; choosing it opens Home Assistant's editor
+  await fbq(page, '.modal .fbsec[data-key="conf"] [data-act="hh-more"]').click();
+  await fbq(page, '.menu [data-act="hh-edit"]').click({ timeout: 3000 }).catch(() => {});
+  await until(() => el(page, (b) => (b._$.modal.hidden && b._dw.state && b._dw.state.mode === 'frame') || null), 5000);
+  const opened = await el(page, (b) => (b._dw.state && b._dw.state.url) || JSON.stringify({ hidden: b._$.modal.hidden, st: b._dw.state, menu: !!b._menuEl }));
+  check('0.25.0 a row\'s ⋮ opens above the dialog, and Edit there opens Home Assistant\'s editor for that side', /\/config\/automation\/edit\/hh_night$/.test(String(opened)), opened);
+  check('0.25.0 Home health: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+test('0.25.0 Problems: a conflict inside the function is worth a look there, with Edit for each side', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  const garage = await openFn(page, /garage/i);
+  const door = (svc) => ({ action: 'cover.' + svc, target: { entity_id: 'cover.garage_door' } });
+  fake.autos.hh_open = { alias: 'HH open on arrival', triggers: [{ trigger: 'state', entity_id: 'person.hh', to: 'home' }], actions: [door('open_cover')] };
+  fake.autos.hh_close = { alias: 'HH close on arrival', triggers: [{ trigger: 'state', entity_id: 'person.hh', to: 'home' }], actions: [door('close_cover')] };
+  for (const id of ['hh_open', 'hh_close']) await fake._automationSaved(id);
+  await fake.setState('person.hh', 'away', { friendly_name: 'HH person' });
+  const ids = ['automation.hh_open_on_arrival', 'automation.hh_close_on_arrival'];
+  for (const id of ids) {
+    const e = fake.entities.get(id);
+    e.labels = (e.labels || []).concat([garage]);
+  }
+  await fake.emit('entity_registry_updated', { action: 'update', entity_id: ids[0], changes: { labels: [] } });
+  await until(() => el(page, (b) => ((b._model && b._model.problems) || []).some((p) => p.kind === 'x_conflict') || null), 15000);
+  const p = (await el(page, (b) => b._model.problems.find((x) => x.kind === 'x_conflict'))) || { by: [] };
+  check('0.25.0 Problems: the conflict is the door\'s, by both automations, worth a look (not an error)', p.ref === 'cover.garage_door' && p.by.length === 2 && p.sev === 'warn', p);
+  await el(page, (b) => b._openProblems());
+  await fbq(page, '.drawer .probs').waitFor();
+  const row = await el(page, (b) => [...b._$.drawer.querySelectorAll('.prow')].map((x) => x.textContent.replace(/\s+/g, ' ')).find((x) => /pulled two ways/.test(x)) || '');
+  check('0.25.0 ... in words, with what both start from', /Garage Door \(cover\.garage_door\) may be pulled two ways/i.test(row) && /opens it/.test(row) && /closes it/.test(row) && /HH person changes to/.test(row), row);
+  check('0.25.0 ... and Problems links to Home health', await el(page, (b) => !!b._$.drawer.querySelector('[data-act="hh-open"]')));
+  // Where used looks through dashboards too (0.25.0, the uses engine)
+  fake.dashboards = [{ url_path: 'dashboard-wall', title: 'Wall tablet', mode: 'storage' }];
+  fake.dashCfgs = { 'dashboard-wall': { views: [{ cards: [{ type: 'tile', entity: 'cover.garage_door' }] }] } };
+  await el(page, (b) => b._openImpact('cover.garage_door'));
+  await until(() => el(page, (b) => b._$.drawer.querySelector('[data-act="impact-dash"]') || null), 8000);
+  const imp = await el(page, (b) => ({ text: b._$.drawer.textContent.replace(/\s+/g, ' '), path: (b._$.drawer.querySelector('[data-act="impact-dash"]') || {}).dataset }));
+  check('0.25.0 Where used lists the dashboards that show it, to open', /Dashboards \(1\)/.test(imp.text) && /Wall tablet/.test(imp.text) && imp.path && imp.path.path === 'dashboard-wall', imp);
+  check('0.25.0 ... no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+test('0.25.0 the sandbox never shows the board\'s live condition marks, even before they\'re cleared', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const e = await el(page, (b) => { const x = b._model.edges.find((y) => y.conds && y.conds.length); return x && x.id; });
+  await el(page, (b, id) => { b._cond = new Map([[id, { ok: true, items: [] }]]); b._drawEdges(); }, e);
+  check('0.25.0 outside the sandbox, a live condition mark is drawn', await el(page, (b) => b.shadowRoot.querySelectorAll('g.cres:not(.sbxc)').length > 0));
+  await fbq(page, '.tools [data-act="sandbox"]').click();
+  await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
+  await until(() => el(page, (b) => b._sbxOn() || null), 8000);
+  await el(page, (b, id) => { b._cond = new Map([[id, { ok: true, items: [] }]]); b._drawEdges(); }, e);
+  check('0.25.0 ... in the sandbox, none, even with results still held', await el(page, (b) => b.shadowRoot.querySelectorAll('g.cres:not(.sbxc)').length === 0));
+  check('0.25.0 ... no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
 test('0.24.0 the box\'s bar: a helper with nothing to change keeps Edit, off with the reason, and Details in More', async ({ browser }) => {
   const { ctx, page } = await imported(browser);
   await openFn(page, /garage/i);

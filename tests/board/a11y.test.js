@@ -118,6 +118,10 @@ test('a11y', async ({ browser }) => {
       await audit(page, 'recipe ' + k, found);
       await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
     }
+    // 0.25.0: Home health, with what the test home has (its helpers nothing uses, its configuration)
+    await el(page, (b) => b._hhOpen()); await fbq(page, '.modal .hhdlg .fbsec[data-key="runs"]').waitFor({ timeout: 10000 });
+    await audit(page, 'home health', found);
+    await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
     // 0.17.0: Template Studio's explainer, with steps and traps (one with a fix)
     await el(page, (b, t) => b._txOpen({ template: t }), require('../tpl/corpus.json').trap_not_a_list);
     await fbq(page, '.modal .txdlg .txtrap').first().waitFor({ timeout: 8000 });

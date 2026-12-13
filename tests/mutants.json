@@ -368,8 +368,8 @@
  {
   "name": "rules: a quick node suite left out of CI",
   "file": ".github/workflows/validate.yml",
-  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames|drawer|tune$'",
-  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames|drawer|tune$'",
+  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames|drawer|tune$|uses|health'",
+  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames|drawer|tune$|uses|health'",
   "suite": "static",
   "expect": "every quick node suite runs in CI"
  },
@@ -637,8 +637,8 @@
  {
   "name": "parts: one part reads another's state",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "    _closeModal() { this._twClosed(); this._txClosed(); this._repClosed(); this._snapClosed(); this._$.modal.hidden = true;",
-  "replace": "    _closeModal() { this._twClosed(); this._txClosed(); this._repClosed(); this._snapClosed(); if (this._mgr) this._mgr.closed = true; this._$.modal.hidden = true;",
+  "find": "    _closeModal() { this._twClosed(); this._txClosed(); this._repClosed(); this._snapClosed(); this._hhClosed(); this._$.modal.hidden = true;",
+  "replace": "    _closeModal() { this._twClosed(); this._txClosed(); this._repClosed(); this._snapClosed(); this._hhClosed(); if (this._mgr) this._mgr.closed = true; this._$.modal.hidden = true;",
   "suite": "static",
   "expect": "a part's own state is used only by its own methods"
  },
@@ -2777,9 +2777,9 @@
  },
  {
   "name": "tools: Where used looks only for what names the item",
-  "file": "custom_components/functions_board/frontend/ui/tools.js",
-  "find": "            if (!reaches(r)) return;",
-  "replace": "            return;",
+  "file": "custom_components/functions_board/frontend/lib/uses.js",
+  "find": "    const past = o.reached ? o.reached(r) || [] : [];",
+  "replace": "    const past = [];",
   "suite": "board-regress",
   "only": "0.16.2 Where used lists",
   "expect": "through that area"
@@ -4978,5 +4978,156 @@
   "suite": "board-regress",
   "only": "nothing to change keeps Edit",
   "expect": "Edit stays on its bar"
+ },
+ {
+  "name": "uses: dashboards not looked through (0.25.0)",
+  "file": "custom_components/functions_board/frontend/lib/uses.js",
+  "find": "  (o.dashboards || []).forEach((d) => {",
+  "replace": "  ([]).forEach((d) => {",
+  "suite": "uses",
+  "expect": "dashboards showing it"
+ },
+ {
+  "name": "uses: a group listed again as a helper reading it (0.25.0)",
+  "file": "custom_components/functions_board/frontend/lib/uses.js",
+  "find": "    if (kind === 'helper' && byWho.has('group|' + who)) return;\n",
+  "replace": "",
+  "suite": "uses",
+  "expect": "listed once, as a group"
+ },
+ {
+  "name": "uses: an item's use of itself counted (0.25.0)",
+  "file": "custom_components/functions_board/frontend/lib/uses.js",
+  "find": "    if (!target || target === who) return;",
+  "replace": "    if (!target) return;",
+  "suite": "uses",
+  "expect": "using itself"
+ },
+ {
+  "name": "uses: a device's action counted as through the device (0.25.0)",
+  "file": "custom_components/functions_board/frontend/lib/uses.js",
+  "find": "const via = e.via.filter((v) => !ids.includes(v)),",
+  "replace": "const via = e.via.slice(),",
+  "suite": "uses",
+  "expect": "reached through one of them is a use"
+ },
+ {
+  "name": "health: on and off from different causes called a conflict (0.25.0)",
+  "file": "custom_components/functions_board/frontend/lib/health.js",
+  "find": "      if (!shared) return;",
+  "replace": "      if (!shared) shared = { key: '', to: [] };",
+  "suite": "health",
+  "expect": "usual pattern"
+ },
+ {
+  "name": "health: 07:00 and 07:00:00 not the same time (0.25.0)",
+  "file": "custom_components/functions_board/frontend/lib/health.js",
+  "find": "out.push({ key: 'time@' + at.slice(0, 5).padStart(5, '0'), to: null })",
+  "replace": "out.push({ key: 'time@' + at, to: null })",
+  "suite": "health",
+  "expect": "07:00 and 07:00:00"
+ },
+ {
+  "name": "health: a value from a template compared (0.25.0)",
+  "file": "custom_components/functions_board/frontend/lib/health.js",
+  "find": "(typeof v === 'string' && TPL_RE.test(v))",
+  "replace": "false",
+  "suite": "health",
+  "expect": "a value from a template"
+ },
+ {
+  "name": "health: every helper called unused (0.25.0)",
+  "file": "custom_components/functions_board/frontend/lib/health.js",
+  "find": "  return (helpers || []).filter((id) => !uses.used(id)).sort();",
+  "replace": "  return (helpers || []).slice().sort();",
+  "suite": "health",
+  "expect": "helpers nothing uses"
+ },
+ {
+  "name": "health: an automation without an id not said (0.25.0)",
+  "file": "custom_components/functions_board/frontend/lib/health.js",
+  "find": "    else if (!x.hasId) out.push({ kind: 'no_id', id: x.id });",
+  "replace": "",
+  "suite": "health",
+  "expect": "one without an id"
+ },
+ {
+  "name": "health: runs read oldest first (0.25.0)",
+  "file": "custom_components/functions_board/frontend/lib/health.js",
+  "find": "    runs.sort((a, b) => Date.parse(b.timestamp.start) - Date.parse(a.timestamp.start));",
+  "replace": "    runs.sort((a, b) => Date.parse(a.timestamp.start) - Date.parse(b.timestamp.start));",
+  "suite": "health",
+  "expect": "older error"
+ },
+ {
+  "name": "health: busy however spread out (0.25.0)",
+  "file": "custom_components/functions_board/frontend/lib/health.js",
+  "find": "      if (secs <= BUSY_SECS)",
+  "replace": "      if (true)",
+  "suite": "health",
+  "expect": "spread over minutes"
+ },
+ {
+  "name": "Problems: a function's conflicts left out (0.25.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "        .concat(this._fnConflicts(logic, an.map((x) => (x ? x.refs : [])), cfgs));",
+  "replace": "        ;",
+  "suite": "board-regress",
+  "only": "0.25.0 Problems",
+  "expect": "the conflict is the door"
+ },
+ {
+  "name": "Where used: no dashboards read (0.25.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      const dashboards = o.dash ? await this._readDashboards() : [];",
+  "replace": "      const dashboards = [];",
+  "suite": "board-regress",
+  "only": "0.25.0",
+  "expect": "lists the dashboards that show it"
+ },
+ {
+  "name": "Home health: Cancel ignored (0.25.0)",
+  "file": "custom_components/functions_board/frontend/ui/health.js",
+  "find": "        if (run.stop || this._hh !== r) break;",
+  "replace": "        if (this._hh !== r) break;",
+  "suite": "board-regress",
+  "only": "0.25.0 Home health",
+  "expect": "Cancel stops"
+ },
+ {
+  "name": "Home health: a cancelled run kept as the last full check (0.25.0)",
+  "file": "custom_components/functions_board/frontend/ui/health.js",
+  "find": "      if (!run.cancelled) {",
+  "replace": "      if (true) {",
+  "suite": "board-regress",
+  "only": "0.25.0 Home health",
+  "expect": "Cancel stops"
+ },
+ {
+  "name": "Home health: Tools never says Home Assistant was updated (0.25.0)",
+  "file": "custom_components/functions_board/frontend/ui/health.js",
+  "find": "      return !!(last && last.ha && ver && last.ha !== ver &&",
+  "replace": "      return false && !!(last && last.ha && ver && last.ha !== ver &&",
+  "suite": "board-regress",
+  "only": "0.25.0 Home health",
+  "expect": "marked, saying why"
+ },
+ {
+  "name": "menus: a dialog row's menu under the dialog (0.25.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      m.className = anchor && anchor.closest && anchor.closest('.modal') ? 'menu overmodal' : 'menu';",
+  "replace": "      m.className = 'menu';",
+  "suite": "board-regress",
+  "only": "0.25.0 Home health",
+  "expect": "opens above the dialog"
+ },
+ {
+  "name": "sandbox: the board's live condition marks drawn over it (0.25.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "        const fc = fl && fl.cond.get(e.id), c = !fc && condOn && !this._sbxOn() && this._cond.get(e.id);",
+  "replace": "        const fc = fl && fl.cond.get(e.id), c = !fc && condOn && this._cond.get(e.id);",
+  "suite": "board-regress",
+  "only": "0.25.0 the sandbox never shows",
+  "expect": "in the sandbox, none"
  }
 ]
