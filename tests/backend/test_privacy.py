@@ -104,6 +104,8 @@ async def _fill(hass: HomeAssistant, ws, home: dict[str, str]) -> str:
         "dismissed": [{"k": f"e_unavail|{home['door']}", "at": 1}, {"k": "s_missing|notify.mobile_app_bramblewood_phone", "at": 2},
                       {"k": "t_missing|area:bramblewood_shed", "at": 3, "gone": 4}],
         "dir": "right",
+        # Tune's pins (0.24.0) with a name of someone's own (0.29.0): which value of which part, and its name
+        "pins": [{"k": "automation.bramblewood_left_open", "sig": f"trigger|state|{home['door']}#for", "name": "Bramblewood quiet time"}],
         # the notification builder's spec (0.11.3): what it says, who gets it, a phone by its mobile app action, a tag
         "builders": {"script.bramblewood_notify": {"kind": "notify", "spec": {
             "title": "Bramblewood", "message": NOTE, "say": "Sam, the bramblewood door is open", "tag": "bramblewood",

@@ -366,6 +366,15 @@ label; American English; the toolbar keeps its words.
   elsewhere: `stale`, nothing written), then `rec.saveConfig` or `rec.helper(dom, 'update', …)` for each, one
   `_history` step. Unsaved drafts are kept per entity in `_tune.drafts`. `_tuneRefresh()` (from `_configChanged`)
   follows what's stored. Not in it on purpose: adding, moving or deleting steps, YAML.
+  **Quick Tune** (0.29.0): one component opens on its pins (`_tunePinsOf`: `{ pinned, gone }`, in `layout.pins` order,
+  with a pin's own `name`), else the values worth tuning (`_tuneSuggest`: a blueprint's inputs, a helper's settings,
+  else its steps' times, durations and numbers, else their first values); the rest folded (`_tuneFoldHtml`, `S.open`
+  kept: **More values**, every other value once, settings under their heading; **What it does**, `_tuneRow` steps with
+  switches and no value controls, so each value has one control). `_tuneModel`'s fields carry `set` (a setting) and
+  `off` (its step switched off). **Configure** (`S.cfg`, `_tuneDrawCfg`, back `tune-cfg-back`): Pin/Unpin, `tune-up`
+  and `tune-down` among the component's own pins, a name (`.tpname`, on change), Unpin all; each a layout step through
+  `_tunePinEdit` (the focus put back on the button, or its counterpart). The function's Tune shows pins the same way.
+  A click beside the drawer with unsaved changes keeps it open (`_tuneHolds`, from `_clickAway`); ✕ still closes it.
 - **Home health** (0.25.0, `ui/health.js`, part `health`, owns `_hh`; the list's Tools): the whole home where Problems is
   one function. `_usesRead({ dash })` in core reads every automation's and script's config, resolves targets, asks what
   derived helpers read (`functions_board/sources`), takes the Node-RED groups last read and (with `dash`) every

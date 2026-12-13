@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- **Tune opens on what you change most.** A box's Tune now shows its pinned values first, each with the step it's in
+  under it, or, with nothing pinned, the values worth tuning it finds (its times, durations and numbers; a blueprint's
+  inputs; a helper's settings). Everything else is a click away under **More values** and **What it does** (each step
+  in words, with its switch), and Tune remembers which you leave open. **Edit in Home Assistant** and **Runs** (or
+  **History**) are at the top, beside whether it's on. Each value has one control in the panel.
+- **Configure** chooses what's pinned: pin any value, order them with the arrows, give one a name of its own, unpin one
+  or all. Each change is an Undo step, and the function's Tune in the toolbar shows them in the same order with the
+  same names. Pinning moved there from the pin beside every value.
+- A click on the board beside Tune doesn't close it while you have changes not saved; it says so, and ✕ still closes
+  it (keeping them for later, as before).
+
 ## 0.28.0 (2026-12-13)
 
 Big functions, laid out better.

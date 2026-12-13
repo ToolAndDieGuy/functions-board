@@ -2806,6 +2806,13 @@ export class FunctionsBoard extends HTMLElement {
           'tune-discard': () => { this._tuneDiscard(); },
           'tune-save': () => this._tuneSave(),
           'tune-back': () => { this._tuneReopen(this._dw.state && this._dw.state.tune); },
+          'tune-runs': () => { this._tuneRuns(); },
+          'tune-cfg': () => { this._tuneCfg(true); },
+          'tune-cfg-back': () => { this._tuneCfg(false); },
+          'tune-cfg-reset': () => { this._tunePinReset(); },
+          'tune-up': (el) => { this._tunePinMove(el, -1); },
+          'tune-down': (el) => { this._tunePinMove(el, 1); },
+          'tune-fold': (el) => { this._tuneFold(el.dataset.v); },
         },
         // problems and saved checks
         problems: {
@@ -3295,6 +3302,7 @@ export class FunctionsBoard extends HTMLElement {
     _clickAway() {
       const st = this._dw.state;
       if (!st || ['frame', 'sandbox', 'debug'].includes(st.mode) || this._linking) return;
+      if (st.mode === 'tune' && this._tuneHolds()) return;
       this._closeDrawer();
     }
     // Undo for edits made in Home Assistant's own editor (0.23.0; the watch itself is lib/drawer.js's EditorWatch since

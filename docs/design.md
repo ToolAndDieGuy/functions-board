@@ -98,7 +98,11 @@ acts on and how often it's used.
   than Runs.
 - **One thing at a time beside the board** (the drawer, `lib/drawer.js`): opening one closes the last; a click on the
   board's empty space closes it, unless that would lose what the board can't keep (Home Assistant's editor, a sandbox,
-  the debugger's recording).
+  the debugger's recording, Tune with changes not saved).
+- **Tune** (0.29.0, Quick Tune): what's changed most first, the rest folded. A value is a row: its label (bold) with
+  the step it's in under it, its control on the right (stacked on a phone, and for long text); one control per value
+  anywhere in the panel. Choosing what shows first is its own view (**Configure**, with ← and Done), not pins on every
+  value. Folds are text buttons with `aria-expanded` and draw their content only when open.
 - **The Key** only explains the board's marks. Switches don't go in it.
 - **Bundles** (0.28.0): what the board works out for itself (a tray around boxes wired alike) is drawn quieter than
   what the person made: a tray is a light outline with a small heading, a frame a dashed one with its own name. A tray
