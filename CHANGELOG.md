@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.25.0 (2026-12-12)
+
+Home health: what's worth a look across your whole home, next to Problems for the function in front of you.
+
+**Home health** (in the list's Tools)
+- **Check every function** replays every function's saved checks in the sandbox, one function after another, saying which it's on, with **Cancel**. Functions with a failing check are listed, with their Problems. When Home Assistant has been updated since every function was last checked, the Home health button is marked and the dialog says from what version to what.
+- **Conflicts:** two automations that start from the same thing and pull one device two ways (one turns a light on and the other off, both when motion is detected; different set points at the same time). Automations turning a light on and off from different causes, the usual pattern, aren't flagged.
+- **Helpers nothing uses:** toggles, numbers, lists, timers and the like that no automation, script, helper, group, scene, Node-RED flow or dashboard names, saying what it looked through. It never says one is safe to remove: you may use one by hand, or another integration may.
+- **Configuration:** automations Home Assistant couldn't load, ones set up in YAML without an id (no record of their runs is kept), names shared by more than one automation or script, and references that are gone in automations outside any function.
+- **Runs**, from the runs Home Assistant keeps: a last run that ended in an error (with what it said), runs skipped because the automation was still running, and automations running many times a minute.
+- It only reads. Each line opens Home Assistant's own page for that item, or its function.
+
+**Problems for this function**
+- Two of the function's automations pulling one device two ways from the same cause are now worth a look in its Problems, with Edit for each, and Problems links to Home health.
+
+**Where used**
+- Also lists the dashboards that show the item, each with a button to open it.
+
+**Fixes**
+- A menu opened from a row inside a dialog now opens above the dialog.
+- An automation added since the board last read the entity registry opens in Home Assistant's editor rather than its more-info dialog.
+
 ## 0.24.0 (2026-12-12)
 
 Tune: change the everyday things about a function (a delay, a threshold, a timer's length, a step on or off) right on the board, try them in the sandbox, then save. And a calmer bar when you select a box.

@@ -23,6 +23,8 @@ export * from './sandbox.js';
 export * from './clean.js';
 export * from './kit.js';
 export * from './replace.js';
+export * from './uses.js';
+export * from './health.js';
 export * from './tpl/catalog.js';
 export * from './tpl/words.js';
 export * from './tpl/explain.js';

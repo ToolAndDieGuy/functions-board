@@ -434,6 +434,16 @@ svg path.e.prob{stroke:var(--error-color,#db4437);stroke-dasharray:5 4}
 .lbtn{display:flex;align-items:center;gap:var(--fb-s2);width:100%;padding:var(--fb-s2) var(--fb-s3);border:1px solid var(--divider-color);border-radius:var(--fb-r1);background:none;cursor:pointer;font-size:var(--fb-t-md);color:var(--primary-text-color)}
 .lbtn:hover{background:var(--secondary-background-color)}
 .lbtn ha-icon{--mdc-icon-size:18px}
+.lbtn.hhstale{position:relative}
+.hhdot{width:8px;height:8px;border-radius:50%;background:var(--fb-amber);margin-left:auto;flex:none}
+.hhdlg .hhbody{display:flex;flex-direction:column;gap:var(--fb-s5)}
+.hhdlg .hhn{font-weight:normal;color:var(--secondary-text-color);font-size:var(--fb-t-md)}
+.hhdlg .hhnone{margin:0}
+.hhdlg .hhprog{font-size:var(--fb-t-md)}
+.hhdlg .hhnew{margin:0;color:var(--fb-amber-ink)}
+.hhdlg .hhbad{margin:0;color:var(--fb-red-ink)}
+.hhdlg .hhrow small{color:var(--secondary-text-color);font-size:var(--fb-t-sm)}
+.hhdlg .fbsec .fbb{align-self:flex-start}
 .selbox{min-width:0}.selbox ha-selector{display:block}
 .dlg.mgr{width:min(1000px,96%);height:min(860px,92%);max-height:none}
 .mgr .dbd{overflow:hidden}
@@ -486,6 +496,7 @@ svg path.e.prob{stroke:var(--error-color,#db4437);stroke-dasharray:5 4}
 .dlg label.pick.infn{opacity:.6}
 .dlg label.mrow.nolab{opacity:.6;cursor:default}
 .menu{position:absolute;z-index:25;min-width:200px;max-height:70%;overflow:auto;padding:var(--fb-s1);border-radius:var(--fb-r2);background:var(--card-background-color);border:1px solid var(--divider-color);box-shadow:var(--fb-e2)}
+.menu.overmodal{z-index:35}
 .mtitle{font-size:var(--fb-t-sm);color:var(--secondary-text-color);padding:var(--fb-s2) var(--fb-s3) var(--fb-s1)}
 .mi{display:flex;align-items:center;gap:var(--fb-s3);width:100%;padding:var(--fb-s2) var(--fb-s3);border:0;border-radius:var(--fb-r1);background:none;cursor:pointer;font-size:var(--fb-t-md);text-align:left;color:var(--primary-text-color)}
 .mi:hover:not([disabled]){background:var(--secondary-background-color)}

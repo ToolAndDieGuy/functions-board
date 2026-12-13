@@ -356,7 +356,7 @@ class FakeHA {
       case 'device_automation/trigger/list': return clone((this.devTrig[m.device_id] || {}).list || []);
       case 'device_automation/trigger/capabilities': { const d = this.devTrig[m.trigger && m.trigger.device_id]; return clone((d && d.caps && d.caps[trigKey(m.trigger)]) || {}); }
       case 'mqtt/device/debug_info': { const d = this.devTrig[m.device_id]; return clone((d && d.mqtt) || { entities: [], triggers: [] }); }
-      case 'trace/list': return [];
+      case 'trace/list': return clone((this.traces || []).filter((t) => !m.domain || t.domain === m.domain));
       case 'trace/get': throw new HAError('not_found', 'The trace could not be found');
       case 'logbook/get_action_calls': return [];
       case 'extract_from_target': return { referenced_entities: [], referenced_devices: [], referenced_areas: [], missing_devices: [], missing_areas: [], missing_floors: [], missing_labels: [] };
