@@ -4960,5 +4960,23 @@
   "suite": "board-regress",
   "only": "0.21.0 the toolbar keeps",
   "expect": "Undo and Redo at the top"
+ },
+ {
+  "name": "box bar: a helper with nothing to change loses Edit (0.24.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "        if (ed) acts.push(['edit', 'mdi:pencil-outline', T('edit_2'), ed.off || null]);",
+  "replace": "        if (ed && !ed.off) acts.push(['edit', 'mdi:pencil-outline', T('edit_2')]);",
+  "suite": "board-regress",
+  "only": "nothing to change keeps Edit",
+  "expect": "Edit stays on its bar"
+ },
+ {
+  "name": "box bar: Edit's reason for being off dropped (0.24.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "mk(acts.map(([a, i, t, off]) => [a, i, t, off || null,",
+  "replace": "mk(acts.map(([a, i, t, off]) => [a, i, t, null,",
+  "suite": "board-regress",
+  "only": "nothing to change keeps Edit",
+  "expect": "Edit stays on its bar"
  }
 ]

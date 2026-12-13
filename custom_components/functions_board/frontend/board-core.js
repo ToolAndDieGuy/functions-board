@@ -1635,15 +1635,17 @@ export class FunctionsBoard extends HTMLElement {
       if (n.kind === 'nodered') acts.push(['open', 'mdi:sitemap', T('open_in_node_red')]);
       else if (logic || n.domain === 'device') acts.push(['open', n.domain === 'device' ? 'mdi:devices' : 'mdi:pencil-outline', n.domain === 'device' ? T('device') : T('edit_2')]);
       else {
+        // a helper or scene with nothing to change (set up in YAML without an ID) keeps Edit, off with the reason
+        // (Details is then in More)
         const ed = this._editOf(n);
-        if (ed && !ed.off) acts.push(['edit', 'mdi:pencil-outline', T('edit_2')]);
+        if (ed) acts.push(['edit', 'mdi:pencil-outline', T('edit_2'), ed.off || null]);
         else if (ent) acts.push(['open', 'mdi:information-outline', T('details')]);
       }
       if (this._canTune(n)) acts.push(['tune', 'mdi:tune-variant', T('tune_btn')]);
       if (logic && st) acts.push(['runs-item', 'mdi:history', T('runs')]);
       else if (st && !n.key.includes(':')) acts.push(['history', 'mdi:chart-line', T('history_btn')]);
       if (this._nodeMoreItems(n).length) acts.push(['node-more', 'mdi:dots-horizontal', T('more_btn')]);
-      this._put(bar, `<span class="nbname">${esc(n.name)}</span>` + mk(acts.map(([a, i, t]) => [a, i, t, null, a === 'node-more' ? 'aria-haspopup="menu"' : ''])));
+      this._put(bar, `<span class="nbname">${esc(n.name)}</span>` + mk(acts.map(([a, i, t, off]) => [a, i, t, off || null, a === 'node-more' ? 'aria-haspopup="menu"' : ''])));
       bar.hidden = false;
       this._positionNodebar();
     }

@@ -6,7 +6,7 @@ Tune: change the everyday things about a function (a delay, a threshold, a timer
 
 **The box's bar, by how often you use it**
 - Selecting a box now shows **Edit** (Home Assistant's own editor, or a helper's settings), **Tune**, **Runs** (an automation's or script's own runs) or **History** (anything else), and **More** with the rest, chosen for what the box is: traces, Where used, Explain the template (only where there is one), watching triggers, testing, turning it off, Replace, keeping it in place, removing it from the function, and Delete.
-- Edit, a double-click and Enter open Home Assistant's editor, as before.
+- Edit, a double-click and Enter open Home Assistant's editor, as before. A helper set up in YAML without a unique ID has nothing to change: its Edit stays on the bar, turned off, and says why, with Details in More.
 
 **Tune panel**
 - **Tune on an automation or script:** what it does in words (When, Only if, Then), with the values worth tuning where they are: how long a trigger or condition must hold, delays and wait time-outs, above and below, the state it turns to or from, times, the numbers a service is given (a brightness, a temperature), how many times a repeat runs, and its name, description and what happens if it's started again while running.

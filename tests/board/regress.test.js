@@ -2,7 +2,7 @@
 // shipped in, for what needs no real Home Assistant (moved here from tests/e2e/regress.test.js in 0.9.1; the ones that
 // do need it stay there). FB_ONLY=<pattern> runs only the cases whose names match.
 const path = require('path');
-const { chromium, BASE, SHOTS, session, ws, svc, states, ready, fbq, board, barAct, until, suite, reset, importAll, openFn, sleep } = require('./helpers');
+const { chromium, BASE, SHOTS, session, ws, svc, states, ready, fbq, board, barAct, barItem, until, suite, reset, importAll, openFn, sleep } = require('./helpers');
 const { test: pwTest } = require('./fixtures');
 const only = process.env.FB_ONLY ? new RegExp(process.env.FB_ONLY, 'i') : null;
 const test = (name, fn) => (only && !only.test(name) ? pwTest.skip(name, () => {}) : pwTest(name, fn));
@@ -5297,6 +5297,23 @@ test('0.23.2 click away closes the drawer; Node-RED\'s page; an unchanged snapsh
 
 // 0.24.0 the Key only explains the board's marks; what it shows (outside items, suggestions, Node-RED flows) is in
 // Layout → Show, as switches in the menu; Node-RED switched on and not read says why at once, with the way in
+test('0.24.0 the box\'s bar: a helper with nothing to change keeps Edit, off with the reason, and Details in More', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const hid = 'input_boolean.garage_auto_close';
+  await el(page, (bb, k) => bb._select(k), hid);
+  const on = await barItem(page, 'edit');
+  check('0.24.0 a UI helper: Edit on its bar, on', on.count === 1 && !on.disabled, on);
+  // set up in YAML without a unique ID: no registry entry, no settings to change
+  await el(page, (bb, k) => { bb._entMap.delete(k); bb._select(null); bb._select(k); }, hid);
+  const off = await barItem(page, 'edit');
+  const why = await el(page, (bb) => { const x = bb._$.nodebar.querySelector('[data-act="edit"]'); return x && x.getAttribute('title'); });
+  check('0.24.0 ... without an ID, Edit stays on its bar, off, and says why', off.count === 1 && off.disabled && /YAML/.test(why || ''), { off, why });
+  check('0.24.0 ... and Details is in More', (await barItem(page, 'open')).count === 1);
+  check('0.24.0 ... no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
 test('0.24.0 Layout → Show: what the board shows, out of the Key', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
   await openFn(page, /garage/i);
