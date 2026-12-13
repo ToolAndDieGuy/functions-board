@@ -46,7 +46,9 @@ export function analyze(cfg, isScript, known) {
   // for the developer tools (Phase 9): the condition a reference sits in (tested as a whole) and its place among
   // the top-level conditions, the template it was found in, the trigger it belongs to and its place, the action
   let cond = null, cidx = -1, tpl = null, trig = null, tidx = -1, act = null;
-  const add = (ref, role, svc, ex) => refs.push({ ref, role, svc: svc || '', tf: role === 'trigger' ? tf : null, kind: role === 'trigger' || role === 'condition' ? kind : null, sdom: role === 'action' || role === 'call' ? sdom : null,
+  // 0.30.0: inside a variables block (a lookup table, as a script's per-device map): each ref says so (via: 'vars')
+  let inVars = false;
+  const add = (ref, role, svc, ex) => refs.push({ ref, role, svc: svc || '', via: inVars ? 'vars' : null, tf: role === 'trigger' ? tf : null, kind: role === 'trigger' || role === 'condition' ? kind : null, sdom: role === 'action' || role === 'call' ? sdom : null,
     ex: ex || null, cond: role === 'condition' ? cond : null, cidx: role === 'condition' && cond != null ? cidx : -1, tpl, trig: role === 'trigger' ? trig : null, tidx: role === 'trigger' ? tidx : -1, act: role === 'action' || role === 'call' ? act : null });
   const targets = (obj, role, svc, ex) => Object.entries(TARGET_KEYS).forEach(([k, pre]) => toList(obj && obj[k]).forEach((x) => {
     if (typeof x === 'string' && x && !TPL_RE.test(x)) add(pre + ':' + x, role, svc, ex);
@@ -174,19 +176,21 @@ export function analyze(cfg, isScript, known) {
       else if (k === 'wait_for_trigger') m = 'wait';
       else if (mode !== 'trigger' && mode !== 'wait' && COND_KEYS.has(k)) m = 'condition';
       if (mode !== 'trigger' && mode !== 'wait' && k !== 'variables' && (ACTION_KEYS.has(k) || (k === 'action' && typeof v !== 'string'))) m = 'action';
+      if (k === 'variables') { const v0 = inVars; inVars = true; walk(v, m, false); inVars = v0; continue; }
       walk(v, m, m === 'condition' && CLIST_KEYS.has(k));
     }
     tf = outerTf; kind = outerKind; cond = outerCond; trig = outerTrig;
   };
-  if (isScript) { walk(cfg.sequence, 'action'); walk(cfg.variables, 'condition'); }
+  const vars = (v) => { inVars = true; walk(v, 'condition'); inVars = false; };
+  if (isScript) { walk(cfg.sequence, 'action'); vars(cfg.variables); }
   else {
     toList(cfg.triggers != null ? cfg.triggers : cfg.trigger).forEach((t, i) => { tidx = i; walk(t, 'trigger'); });
     tidx = -1;
     toList(cfg.conditions != null ? cfg.conditions : cfg.condition).forEach((c, i) => { cidx = i; walk(c, 'condition', true); });
     cidx = -1;
     walk(cfg.actions != null ? cfg.actions : cfg.action, 'action');
-    walk(cfg.variables, 'condition');
-    walk(cfg.trigger_variables, 'condition');
+    vars(cfg.variables);
+    vars(cfg.trigger_variables);
   }
   return { refs, badges };
 }

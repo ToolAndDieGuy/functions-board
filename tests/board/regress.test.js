@@ -2936,7 +2936,7 @@ test('0.18.0 layout: one toolbar row (Add, Undo, Redo, Layout, the inspect tools
   await fbq(page, '.tools [data-act="layout-menu"]').click();
   const lay = await fbq(page, '.menu').evaluate((m) => [...m.querySelectorAll('[data-act]')].map((b) => b.dataset.act));
   // (0.24.0: then Show, what the board shows, moved out of the Key)
-  check('0.18.0 Layout: frame, note, auto-arrange, which way it flows, arrows, then Show', JSON.stringify(lay) === JSON.stringify(['frame', 'note', 'arr-go', 'arr-dir', 'arr-dir', 'hl', 'show-tog', 'show-tog', 'show-tog', 'nr-tog']), lay);
+  check('0.18.0 Layout: frame, note, auto-arrange, which way it flows, arrows, then Show', JSON.stringify(lay) === JSON.stringify(['frame', 'note', 'arr-go', 'arr-dir', 'arr-dir', 'hl', 'show-tog', 'show-tog', 'show-tog', 'show-tog', 'nr-tog']), lay);
   await page.keyboard.press('Escape');
   // the mode
   check('0.18.0 Organize only is shown beside the title', /Organize only/.test(await fbq(page, '.title .modechip').innerText()));
@@ -5592,7 +5592,7 @@ test('0.24.0 Layout → Show: what the board shows, out of the Key', async ({ br
   check('0.24.0 the Key has no switches any more', await el(page, (bb) => bb._$.legend.querySelectorAll('input').length === 0 && !!bb._$.legend.querySelector('.lgn')), null);
   await fbq(page, '[data-act="layout-menu"]').click();
   const items = await el(page, (bb) => [...bb._$.board.querySelectorAll('.menu [role="menuitemcheckbox"]')].map((x) => [x.dataset.act, x.dataset.tog || '', x.getAttribute('aria-checked')]));
-  check('0.24.0 Layout → Show: outside items, suggestions, bundles (0.28.0) and Node-RED flows as switches in the menu', JSON.stringify(items) === JSON.stringify([['show-tog', 'outside', 'true'], ['show-tog', 'suggest', 'true'], ['show-tog', 'bundles', 'true'], ['nr-tog', '', 'false']]), items);
+  check('0.24.0 Layout → Show: outside items, suggestions, bundles (0.28.0), lookup-table arrows (0.30.0, off) and Node-RED flows as switches in the menu', JSON.stringify(items) === JSON.stringify([['show-tog', 'outside', 'true'], ['show-tog', 'suggest', 'true'], ['show-tog', 'bundles', 'true'], ['show-tog', 'lookups', 'false'], ['nr-tog', '', 'false']]), items);
   await fbq(page, '.menu [data-act="show-tog"][data-tog="outside"]').click();
   check('0.24.0 ... switching one changes what the board shows (for this function)', await until(() => el(page, (bb) => (bb._flt(bb._model.label).outside === false) || null), 3000).catch(() => false), null);
   await fbq(page, '[data-act="layout-menu"]').click();
@@ -5818,5 +5818,62 @@ test('0.29.0 Quick Tune: Configure pins, orders and names values; the folds; cli
   const runs = await until(() => el(page, (bb) => (bb._dw.is('runs') && bb._dw.state.key) || null), 5000).catch(() => null);
   check('0.29.0 Runs in the panel lists the automation\'s own runs', runs === K, runs);
   check('0.29.0 Quick Tune: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+// 0.30.0 lookup-table arrows on demand (Layout → Show, off unless turned on): an arrow that only comes from a script's
+// or automation's variables table is drawn for the box selected; the board marks what looks things up and what's
+// looked up; Auto-arrange makes no room for them, so a function built on lookup tables gets smaller
+test('0.30.0 lookup-table arrows on demand: off as before; on, drawn for the box selected, marked, and the layout smaller', async ({ browser, fake }) => {
+  const { loadFunction } = require('./yamlhome');
+  const { ctx, page } = await session(browser, 'owner', { viewport: { width: 1600, height: 1000 } });
+  const label = await loadFunction(fake, twinUnits(), 'Twin units');
+  await el(page, (b, l) => { b._store.changed('reg'); b._data.functions.push(l); }, label);
+  await fake.idle(500);
+  await el(page, (b, l) => b._open(l), label);
+  await fbq(page, '.nodes .node').first().waitFor({ timeout: 20000 });
+  await fake.idle(500);
+  const FIX = 'script.fix_plug', PLUG = 'switch.north_plug';
+  const state = () => el(page, (b, [fix, plug]) => {
+    const vis = [...b._visibleKeys()].map((k) => b._model.nodes.get(k));
+    const x0 = Math.min(...vis.map((n) => n.x)), x1 = Math.max(...vis.map((n) => n.x + n.w)), y0 = Math.min(...vis.map((n) => n.y)), y1 = Math.max(...vis.map((n) => n.y + n.h));
+    const drawn = new Set(b._visEdges().map((e) => e.id)), all = b._model.edges.filter((e) => e.lookup);
+    return { area: (x1 - x0) * (y1 - y0), lookups: all.length, drawnLookups: all.filter((e) => drawn.has(e.id)).length,
+      fixDrawn: drawn.has(plug + '>' + fix), mark: (b._els.get(fix).querySelector('.lku') || {}).textContent || '', by: !!b._els.get(plug).querySelector('.lkby'),
+      key: /Looks things up/.test(b._$.legend.textContent), menu: null };
+  }, [FIX, PLUG]);
+  await el(page, (b) => { b._data.ui.legend = true; b._arrange(); b._renderLegend(); });
+  await page.waitForTimeout(300);
+  const off = await state();
+  check('0.30.0 lookup tables: the arrows from a variables table are known as such, and drawn as before while the setting is off (its default)',
+    off.lookups >= 10 && off.fixDrawn && off.drawnLookups === off.lookups && !off.mark && !off.by && !off.key, off);
+  await el(page, (b) => { b._closeMenu(); b._setShow('lookups', true); });
+  const toast = await el(page, (b) => ({ text: b._$.toast.hidden ? '' : b._$.toast.textContent, btn: [...b._$.toast.querySelectorAll('button')].map((x) => x.textContent).join('|') }));
+  check('0.30.0 ... turned on: it says the boxes stay put until Auto-arrange, with Auto-arrange there', /Auto-arrange lays/.test(toast.text) && /Auto-arrange/.test(toast.btn), toast);
+  await el(page, (b) => { b._arrange(); b._renderLegend(); });
+  await page.waitForTimeout(300);
+  const on = await state();
+  check('0.30.0 ... on: none drawn, the box that looks things up marked with how many, what it looks up marked, the Key explains it',
+    on.drawnLookups === 0 && !on.fixDrawn && /\d+/.test(on.mark) && on.by && on.key, on);
+  check('0.30.0 ... and Auto-arrange lays the function out smaller without them', on.area < off.area * 0.9, { on: on.area, off: off.area });
+  const kept = await el(page, (b) => { const e = b._model.edges.find((x) => x.id === 'switch.north_plug>automation.monitor'); return { lookup: e && e.lookup, drawn: b._visEdges().some((x) => x.id === 'switch.north_plug>automation.monitor') }; });
+  check('0.30.0 ... an arrow also named outside the table (the monitor\'s trigger on a plug it also has in its table) stays drawn', kept.lookup === false && kept.drawn, kept);
+  const order = await el(page, (b) => { const m = new Map(), r = (via) => ({ ref: 'switch.a', role: 'condition', svc: '', via }); b._link(m, 'script.x', 'switch.a', r('vars')); b._link(m, 'script.x', 'switch.a', r(null)); const e = m.get('switch.a>script.x'); return e && e.lookup; });
+  check('0.30.0 ... whichever comes first: a table first, then the same thing named in a step, stays drawn too', order === false, order);
+  const group = await el(page, (b) => b._kindHead('input_number.offline_minutes'));
+  check('0.30.0 ... a box only looked up isn\'t called one with no arrows', !/with no arrows/.test(group), group);
+  await el(page, (b, k) => b._select(k), FIX);
+  const sel = await state();
+  check('0.30.0 ... the box selected: its lookup arrows drawn', sel.fixDrawn && sel.drawnLookups > 0, sel);
+  await el(page, (b, k) => b._select(k), PLUG);
+  const sel2 = await el(page, (b, [fix, plug]) => b._visEdges().some((e) => e.id === plug + '>' + fix), [FIX, PLUG]);
+  check('0.30.0 ... and from the other end: a box looked up shows who looks it up', sel2, null);
+  await el(page, (b) => b._select(null));
+  const spoken = await el(page, (b, k) => b._els.get(k).getAttribute('aria-label') || '', FIX);
+  check('0.30.0 ... what a screen reader hears still names everything it reads', /north/i.test(spoken), spoken);
+  await el(page, (b) => b._setShow('lookups', false));
+  const back = await state();
+  check('0.30.0 ... turned off again: drawn as before', back.drawnLookups === back.lookups && !back.mark, back);
+  check('0.30.0 lookup tables: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });

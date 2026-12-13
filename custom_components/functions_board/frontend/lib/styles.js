@@ -971,6 +971,9 @@ button:focus-visible,.chip:focus-visible,.mi:focus-visible{outline:2px solid var
 .tfld.ed::before{content:'';position:absolute;left:var(--fb-s1);top:var(--fb-s3);bottom:var(--fb-s3);width:3px;border-radius:var(--fb-r-pill);background:var(--primary-color)}
 .tmode .fbseg{justify-self:start}
 .tfld.ttext input,.tfld.talias input{width:100%}
+.node .lku{display:inline-flex;align-items:center;gap:2px}
+.node .lku ha-icon,.node .lkby{--mdc-icon-size:12px;color:var(--secondary-text-color)}
+.lgn .lgi{--mdc-icon-size:14px;vertical-align:-2px}
 .tfolds{display:flex;flex-direction:column;gap:var(--fb-s1)}
 .tfold{display:flex;flex-direction:column;gap:var(--fb-s2)}
 .tfold .tfoldb{align-self:flex-start;margin-left:calc(-1 * var(--fb-s2));font-weight:var(--fb-w-strong)}

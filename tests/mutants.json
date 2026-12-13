@@ -5451,5 +5451,49 @@
   "replace": "false ? 0",
   "suite": "tune",
   "expect": "cleanLayout: a pin's name kept trimmed"
+ },
+ {
+  "name": "lookup tables: a variables step not a table (0.30.0)",
+  "file": "custom_components/functions_board/frontend/lib/wiring.js",
+  "find": "      if (k === 'variables') { const v0 = inVars; inVars = true; walk(v, m, false); inVars = v0; continue; }\n",
+  "replace": "",
+  "suite": "wiring",
+  "expect": "a variables step inside a branch is a table too"
+ },
+ {
+  "name": "lookup tables: a ref also named elsewhere left a lookup (0.30.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": " if (r.via !== 'vars') e.lookup = false; }",
+  "replace": " }",
+  "suite": "board-regress",
+  "only": "0.30.0",
+  "expect": "stays drawn"
+ },
+ {
+  "name": "lookup tables: the setting ignored (0.30.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "look = f.lookups && !(o && o.all)",
+  "replace": "look = false && !(o && o.all)",
+  "suite": "board-regress",
+  "only": "0.30.0",
+  "expect": "on: none drawn"
+ },
+ {
+  "name": "lookup tables: the box selected doesn't show its lookups (0.30.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "!(look && e.lookup && e.from !== sel && e.to !== sel)",
+  "replace": "!(look && e.lookup)",
+  "suite": "board-regress",
+  "only": "0.30.0",
+  "expect": "the box selected: its lookup arrows drawn"
+ },
+ {
+  "name": "lookup tables: a box only looked up called one with no arrows (0.30.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      if (this._lookupsOn() && this._model.edges.some((e) => e.lookup && (e.from === k || e.to === k))) return T('looked_up_only', { kind });\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.30.0",
+  "expect": "a box only looked up"
  }
 ]

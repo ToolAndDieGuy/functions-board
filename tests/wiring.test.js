@@ -500,3 +500,24 @@ for (const [name, cfgs, want] of phase2) { const got = loops(cfgs); check(name, 
 }
 
 
+
+// 0.30.0 lookup tables: a ref found only inside a variables block says so (via: 'vars'), so its arrow can be drawn
+// only on selection; one also named elsewhere in the item is an ordinary ref there
+{
+  const via = (cfg, isScript) => {
+    const out = {};
+    analyze(cfg, isScript, (x) => x).refs.forEach((r) => { (out[r.ref] = out[r.ref] || new Set()).add(r.via || '-'); });
+    return Object.fromEntries(Object.entries(out).map(([k, v]) => [k, [...v].sort().join('|')]));
+  };
+  const table = { variables: { units: { a: { sw: 'switch.unit_a', pw: 'sensor.unit_a_power' }, b: { sw: 'switch.unit_b', pw: 'sensor.unit_b_power' } } },
+    sequence: [{ action: 'switch.turn_on', target: { entity_id: '{{ units[which].sw }}' } }, { action: 'light.turn_on', target: { entity_id: 'light.porch' } }] };
+  const s = via(table, true);
+  check('0.30.0 a script\'s variables table: every entity in it is a lookup ref; what its steps name is not',
+    s['switch.unit_a'] === 'vars' && s['sensor.unit_b_power'] === 'vars' && s['light.porch'] === '-', s);
+  const both = via({ variables: { t: { sw: 'switch.unit_a' } }, sequence: [{ condition: 'state', entity_id: 'switch.unit_a', state: 'on' }] }, true);
+  check('0.30.0 ... named in the table and in a condition: both kinds of ref (its arrow stays ordinary)', both['switch.unit_a'] === '-|vars', both);
+  const step = via({ sequence: [{ if: [{ condition: 'state', entity_id: 'sun.sun', state: 'below_horizon' }], then: [{ variables: { m: { sw: 'switch.unit_b' } } }] }] }, true);
+  check('0.30.0 ... a variables step inside a branch is a table too', step['switch.unit_b'] === 'vars' && step['sun.sun'] === '-', step);
+  const auto = via({ trigger_variables: { who: 'person.sam' }, variables: { lamp: 'light.hall' }, triggers: [{ trigger: 'state', entity_id: 'binary_sensor.door' }], actions: [{ action: 'light.turn_on', target: { entity_id: '{{ lamp }}' } }] }, false);
+  check('0.30.0 ... an automation\'s variables and trigger_variables are tables; its trigger is not', auto['person.sam'] === 'vars' && auto['light.hall'] === 'vars' && auto['binary_sensor.door'] === '-', auto);
+}
