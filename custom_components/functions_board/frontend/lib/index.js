@@ -12,6 +12,7 @@ export * from './homesnap.js';
 export * from './restore.js';
 export * from './frames.js';
 export * from './bundles.js';
+export * from './connectors.js';
 export * from './drawer.js';
 export * from './tune.js';
 export * from './constants.js';
