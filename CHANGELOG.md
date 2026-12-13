@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.23.2 (2026-12-12)
+
+Fixes found in a real home.
+
+- **A click on the board's empty space closes the open panel** (Runs, Problems, Versions, Where used and the rest). Home Assistant's own editor, a running sandbox and the debugger stay open, since closing them would lose unsaved edits, the sandbox session or the recording.
+- **Open Node-RED works again.** It opened a page that said "404: Not Found": Home Assistant's frontend moved an app's page to `/app/<app>` when add-ons became apps. The board now goes where your Home Assistant has it (and to the old address on an older one).
+- **The Snapshots dialog shows when an unchanged home was checked.** When the board opens and nothing has changed since the last On opening snapshot, it doesn't keep a copy (that's how 0.23.0 saves room). That looked as if no snapshot was taken. The row now says "unchanged when checked" with the time.
+
 ## 0.23.1 (2026-12-12)
 
 A cleaner Snapshots dialog and frame bar, Arrange that keeps framed boxes in their frames, and safety fixes from a review of 0.22 and 0.23.
