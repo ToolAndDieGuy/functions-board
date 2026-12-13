@@ -242,6 +242,9 @@ export function laneSpread(routes, owners, boxes, short) {
       // upright lanes sit in the middle of their gap; level ones stay about where they were, inside the room
       const space = R - L - 2 * marg, sep = n > 1 ? Math.max(4, Math.min(SEP, space / (n - 1))) : 0, half = ((n - 1) * sep) / 2;
       if (short && !a && n > 1 && space < (n - 1) * SEP - 0.5) short.push({ x: (L + R) / 2, lo: Math.min(...ch.map((it) => it.lo)), hi: Math.max(...ch.map((it) => it.hi)), need: (n - 1) * SEP - space });
+      // (0.28.0) level lanes squeezed between rows: reported too, for the automatic layout to put more room between
+      // the rows of the columns they run across (before, only upright ones were, and level ones squeezed silently)
+      if (short && a && n > 1 && isFinite(L) && isFinite(R) && space < (n - 1) * SEP - 0.5) short.push({ a: 1, y: (L + R) / 2, lo: Math.min(...ch.map((it) => it.lo)), hi: Math.max(...ch.map((it) => it.hi)), need: (n - 1) * SEP - space });
       const mean = ch.reduce((t, it) => t + it.c, 0) / ch.length;
       const mid = !a ? (L + R) / 2 : space < 2 * half ? (L + R) / 2 : Math.min(Math.max(mean, L + marg + half), R - marg - half);
       ch.forEach((it) => {
@@ -376,7 +379,9 @@ export function spreadEnds(geo, bus, ports) {
     // at the side's three points (one arrow in the middle, two at the outer ones) when they fit there,
     // otherwise evenly along the side, up to 18 px apart, clear of its corners
     const P = portYs(H), at = ports && (side === 'l' || side === 'r') && items.length <= 3 ? (items.length === 1 ? [P[1]] : items.length === 2 ? [P[0], P[2]] : P) : null;
-    const step = items.length > 1 ? Math.min(18, (H - 16) / (items.length - 1)) : 0, top = H / 2 - (step * (items.length - 1)) / 2;
+    // (0.28.0) at least 10 px apart where the side has room for that nearer its corners (four arrows leaving one
+    // side of a small box were 8 px apart and ran alongside each other)
+    const k = items.length - 1, step = k > 0 ? Math.min(18, Math.max((H - 16) / k, Math.min(10, (H - 10) / k))) : 0, top = H / 2 - (step * k) / 2;
     items.forEach((x, i) => { const f = (at ? at[i] : top + step * i) / H; x.its.forEach((it) => { if (it.end === 0) it.g.fa = f; else it.g.fb = f; }); });
   });
   return geo;

@@ -49,6 +49,17 @@ function shapes() {
       ['input_boolean.c2_2', 'automation.c3_5', 'condition'], ['automation.c5_5', 'input_boolean.c1_2', 'action'], ['automation.c6_3', 'input_boolean.c6_2', 'action']);
     out.push({ name: 'chains', N, E });
   }
+  { // (0.28.0) many arrows running back across the function between the same rows (a monitor whose helpers are
+    // set by its alerts and read again): their level runs need more room between rows, not only between columns
+    const N = [['automation.monitor', 'member', 'Monitor']], E = [];
+    for (let i = 1; i <= 6; i++) { N.push([`sensor.in_${i}`, 'outside', `In ${i}`]); E.push([`sensor.in_${i}`, 'automation.monitor', 'trigger']); }
+    for (let i = 1; i <= 4; i++) { N.push([`script.step_${i}`, 'member', `Step ${i}`]); E.push([i === 1 ? 'automation.monitor' : `script.step_${i - 1}`, `script.step_${i}`, 'call']); }
+    for (let i = 1; i <= 8; i++) {
+      N.push([`input_boolean.flag_${i}`, 'member', `Flag ${i}`]);
+      E.push([`script.step_${(i % 4) + 1}`, `input_boolean.flag_${i}`, 'action'], [`input_boolean.flag_${i}`, i % 2 ? 'automation.monitor' : 'script.step_1', i % 3 ? 'condition' : 'trigger']);
+    }
+    out.push({ name: 'backs', N, E });
+  }
   { // 55 boxes, 75 arrows, some running back
     const r = rng(7), N = [], E = [], seen = new Set();
     const doms = ['automation', 'script', 'input_boolean', 'input_number', 'sensor', 'light', 'timer'];
@@ -100,7 +111,7 @@ test('layout', async ({ browser }) => {
         // top to bottom, the widest row of boxes sharing a top edge
         const rows = new Map();
         ns.forEach((n) => { const r = Math.round(n.y / 10); rows.set(r, (rows.get(r) || 0) + n.w + 30); });
-        return { boxes: ns.length, overlap, w: Math.round(x1 - x0), h: Math.round(y1 - y0), widestRow: Math.max(...rows.values()), vert: el._vert(), flipped: !!el.shadowRoot.querySelector('.edges g[transform^="matrix"]') };
+        return { boxes: ns.length, trays: (el._trays || []).length, overlap, w: Math.round(x1 - x0), h: Math.round(y1 - y0), widestRow: Math.max(...rows.values()), vert: el._vert(), flipped: !!el.shadowRoot.querySelector('.edges g[transform^="matrix"]') };
       }, [fn, dir]);
       const r = await board(page).evaluate(routeCheck, { min: 16 });
       const h = await board(page).evaluate(hopCheck);
@@ -109,6 +120,8 @@ test('layout', async ({ browser }) => {
       check(`${name}: every crossing hops`, !h.error && h.missed === 0, h);
       check(`${name}: laid out ${dir === 'down' ? 'turned (arrows drawn in the reflected group)' : 'left to right'}`, s.vert === (dir === 'down') && s.flipped === (dir === 'down'), s);
       if (dir === 'down') check(`${name}: no row wider than about 2,000 px of boxes (rows wrap)`, s.widestRow <= 2400, s);
+      // (0.28.0) twenty-eight helpers read by one automation are one bundle, a grid: no longer one column 2,000 px tall
+      if (fn.name === 'fan-in' && dir === 'right') check(`${name}: the helpers read alike are a grid in a tray, not one tall column`, s.trays >= 1 && s.h <= 1000, s);
       if (process.env.FB_SHOTS) await page.screenshot({ path: path.join(STATE, 'shots', `layout-${fn.name}-${dir}.png`) });
     }
   }

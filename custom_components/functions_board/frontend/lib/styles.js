@@ -149,6 +149,15 @@ button{font:inherit;color:inherit}
 .board.pc .lg svg path.ah.loop{fill:var(--fb-edge)}
 @keyframes flow{to{stroke-dashoffset:-12}}
 .edges text{font-size:11px;fill:var(--primary-text-color);paint-order:stroke;stroke:var(--primary-background-color);stroke-width:4px;stroke-linejoin:round}
+.tray{position:absolute;border:1px solid color-mix(in srgb,var(--fb-edge) 45%,transparent);border-radius:var(--fb-r2);background:color-mix(in srgb,var(--secondary-background-color) 55%,transparent)}
+.tray.framed{border-color:transparent;background:none}
+.bhead{display:flex;align-items:center;justify-content:space-between;gap:var(--fb-s2);height:30px;padding:0 var(--fb-s1) 0 var(--fb-s3);cursor:grab;font-size:var(--fb-t-sm);color:var(--secondary-text-color)}
+.btitle{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bkeep{border:0;background:none;cursor:pointer;padding:2px;color:var(--secondary-text-color);border-radius:var(--fb-r1);--mdc-icon-size:18px;opacity:0}
+.tray:hover .bkeep,.bkeep:focus-visible{opacity:1}
+.edges path.e.bdl{stroke-width:3}
+.edges text.bcount{font-weight:var(--fb-w-strong)}
+.edges text.bcount.dim{opacity:.3}
 .khead{position:absolute;font-size:var(--fb-t-sm);font-weight:var(--fb-w-strong);color:var(--secondary-text-color);pointer-events:none;white-space:nowrap}
 .frame{position:absolute;border:1.5px dashed var(--divider-color);border-radius:var(--fb-r2);background:color-mix(in srgb,var(--secondary-background-color) 45%,transparent)}
 .frame.sel{border-color:transparent}

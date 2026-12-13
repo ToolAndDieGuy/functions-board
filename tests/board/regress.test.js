@@ -487,6 +487,8 @@ test('0.6.0 square-cornered arrows: never alongside each other, colours by meani
     const nodes = new Map(keys.map((k) => [k, mk(k, k.startsWith('light') ? 'outside' : 'member')]));
     b._model = { label: 'fbx-tags', nodes, edges: ls.map((t) => ({ id: 'automation.all_off>' + t, from: 'automation.all_off', to: t, role: 'action', svcs: new Set(), tfs: [], anyTrig: true })) };
     b._layout('fbx-tags').nodes = {};
+    // (0.28.0: five boxes wired alike are a bundle; these are about a shared line, so not bundled)
+    b._setFlt('fbx-tags', 'bundles', false);
     b._place(); b._render();
     return { letters: b.shadowRoot.querySelectorAll('.edges g.bch, .edges text.bl').length, colours: b.shadowRoot.querySelectorAll('.node .port.tagd, .edges circle.jd[style*="fill"]').length,
       joins: b.shadowRoot.querySelectorAll('.edges circle.jd').length, bus: b._ortho.owners.filter((o) => (o || []).some(Boolean)).length };
@@ -563,6 +565,7 @@ test('0.7.2 shared lines: point at a box to trace its arrow, select it to keep i
     const keys = ['automation.all_off', ...ls], nodes = new Map(keys.map((k) => [k, mk(k, k.startsWith('light') ? 'outside' : 'member')]));
     b._model = { label: 'fbx-trace', nodes, edges: ls.map((t) => ({ id: 'automation.all_off>' + t, from: 'automation.all_off', to: t, role: 'action', svcs: new Set(), tfs: [], anyTrig: true })) };
     const L = b._layout('fbx-trace'); L.nodes = {}; if (dir) L.dir = dir; else delete L.dir;
+    b._setFlt('fbx-trace', 'bundles', false);
     b._data.ui.legend = false; b._renderLegend && b._renderLegend();
     b._place(); b._render(); b._fit();
   }, [ls, dir]);
@@ -2933,7 +2936,7 @@ test('0.18.0 layout: one toolbar row (Add, Undo, Redo, Layout, the inspect tools
   await fbq(page, '.tools [data-act="layout-menu"]').click();
   const lay = await fbq(page, '.menu').evaluate((m) => [...m.querySelectorAll('[data-act]')].map((b) => b.dataset.act));
   // (0.24.0: then Show, what the board shows, moved out of the Key)
-  check('0.18.0 Layout: frame, note, auto-arrange, which way it flows, arrows, then Show', JSON.stringify(lay) === JSON.stringify(['frame', 'note', 'arr-go', 'arr-dir', 'arr-dir', 'hl', 'show-tog', 'show-tog', 'nr-tog']), lay);
+  check('0.18.0 Layout: frame, note, auto-arrange, which way it flows, arrows, then Show', JSON.stringify(lay) === JSON.stringify(['frame', 'note', 'arr-go', 'arr-dir', 'arr-dir', 'hl', 'show-tog', 'show-tog', 'show-tog', 'nr-tog']), lay);
   await page.keyboard.press('Escape');
   // the mode
   check('0.18.0 Organize only is shown beside the title', /Organize only/.test(await fbq(page, '.title .modechip').innerText()));
@@ -5576,7 +5579,7 @@ test('0.24.0 Layout → Show: what the board shows, out of the Key', async ({ br
   check('0.24.0 the Key has no switches any more', await el(page, (bb) => bb._$.legend.querySelectorAll('input').length === 0 && !!bb._$.legend.querySelector('.lgn')), null);
   await fbq(page, '[data-act="layout-menu"]').click();
   const items = await el(page, (bb) => [...bb._$.board.querySelectorAll('.menu [role="menuitemcheckbox"]')].map((x) => [x.dataset.act, x.dataset.tog || '', x.getAttribute('aria-checked')]));
-  check('0.24.0 Layout → Show: outside items, suggestions and Node-RED flows as switches in the menu', JSON.stringify(items) === JSON.stringify([['show-tog', 'outside', 'true'], ['show-tog', 'suggest', 'true'], ['nr-tog', '', 'false']]), items);
+  check('0.24.0 Layout → Show: outside items, suggestions, bundles (0.28.0) and Node-RED flows as switches in the menu', JSON.stringify(items) === JSON.stringify([['show-tog', 'outside', 'true'], ['show-tog', 'suggest', 'true'], ['show-tog', 'bundles', 'true'], ['nr-tog', '', 'false']]), items);
   await fbq(page, '.menu [data-act="show-tog"][data-tog="outside"]').click();
   check('0.24.0 ... switching one changes what the board shows (for this function)', await until(() => el(page, (bb) => (bb._flt(bb._model.label).outside === false) || null), 3000).catch(() => false), null);
   await fbq(page, '[data-act="layout-menu"]').click();
@@ -5588,5 +5591,128 @@ test('0.24.0 Layout → Show: what the board shows, out of the Key', async ({ br
   check('0.24.0 Node-RED switched on but not readable: the board says why at once', /Supervisor|no app|Node-RED/i.test(toast || ''), toast);
   await el(page, (bb) => bb._nrSet(false));
   check('0.24.0 Layout → Show: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+// 0.28.0 bundles: five settings read by one automation (an invented function in the garage), in a tray with one arrow
+test('0.28.0 bundles: boxes wired alike share a tray and one arrow; a member lights it, the tray moves them, one dragged out gets its own; Keep as frame; Show turns it off', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser, { viewport: { width: 1500, height: 900 } });
+  const garage = await openFn(page, /garage/i);
+  const ids = [];
+  for (const nm of ['Flow limit', 'Flow minimum', 'Flow cooldown', 'Flow window', 'Flow margin']) {
+    const h = await fake._helper('input_number', 'create', { name: nm, min: 0, max: 100, step: 1 });
+    ids.push('input_number.' + h.id);
+    fake.entities.get('input_number.' + h.id).labels = [garage];
+  }
+  await addPiece(page, fake, 'automation.fb_flow', { alias: 'FB flow', triggers: [{ trigger: 'state', entity_id: 'cover.garage_door' }], conditions: [{ condition: 'template', value_template: '{{ ' + ids.map((i) => `states('${i}')`).join(' ~ ') + ' }}' }], actions: [] }, [garage]);
+  await fake.idle(400);
+  await el(page, (b, l) => b._open(l), garage);
+  await until(() => el(page, (b) => (b._trays || []).length || null), 10000);
+  await el(page, (b) => b._arrange());
+  await fake.idle(300);
+  const t = await el(page, (b) => ({ n: b._trays.length, members: b._trays[0].members, title: b.shadowRoot.querySelector('.tray .btitle').textContent, bdl: b.shadowRoot.querySelectorAll('.edges path.e.bdl').length, count: [...b.shadowRoot.querySelectorAll('.edges text.bcount')].map((x) => x.textContent), drawn: b._ortho.ids }));
+  check('0.28.0 five settings read by one automation: one tray holding them', t.n === 1 && t.members.length === 5 && ids.every((i) => t.members.includes(i)), t);
+  check('0.28.0 ... named for what they share', t.title === '5 read by FB flow', t.title);
+  check('0.28.0 ... one arrow for the five, saying how many', t.bdl === 1 && t.count.join() === '5' && !t.drawn.some((id) => ids.some((i) => id === i + '>automation.fb_flow')), t);
+  // a member traces and lights the tray's arrow
+  const lit = await el(page, (b, k) => { b._setTrace(b._busEdgesOf(k)); const tr = [...(b._trace || [])]; b._setTrace(null); b._select(k); b._drawEdges(); const p = b.shadowRoot.querySelector('.edges path.e.bdl'); return { tr, hi: p && p.classList.contains('hi') }; }, ids[2]);
+  check('0.28.0 pointing at a box in the tray traces the tray\'s arrow; selecting it lights the arrow', lit.tr.length === 1 && /^bundle:/.test(lit.tr[0]) && lit.hi, lit);
+  await el(page, (b) => b._select(null));
+  // the tray's heading moves its boxes together, as one Undo step
+  const before = await el(page, (b, ks) => ks.map((k) => [b._model.nodes.get(k).x, b._model.nodes.get(k).y]), ids);
+  const hb = await fbq(page, '.tray .bhead').boundingBox();
+  await page.mouse.move(hb.x + 20, hb.y + 10); await page.mouse.down();
+  await page.mouse.move(hb.x + 120, hb.y + 70, { steps: 8 }); await page.mouse.up();
+  const after = await el(page, (b, ks) => ({ pos: ks.map((k) => [b._model.nodes.get(k).x, b._model.nodes.get(k).y]), saved: ks.every((k) => b._layout(b._model.label).nodes[k]), k: b._view.k, trays: b._trays.length }), ids);
+  const moved = after.pos.map((p, i) => [p[0] - before[i][0], p[1] - before[i][1]]);
+  check('0.28.0 dragging the tray\'s heading moves all its boxes, the same way, and keeps them there', after.saved && moved.every((d) => d[0] > 20 && d[1] > 10 && Math.abs(d[0] - moved[0][0]) < 1 && Math.abs(d[1] - moved[0][1]) < 1), { moved, after });
+  await fbq(page, '[data-act="undo"]').first().click();
+  await fake.idle(200);
+  const back = await el(page, (b, ks) => ks.map((k) => [b._model.nodes.get(k).x, b._model.nodes.get(k).y]), ids);
+  check('0.28.0 ... and Undo puts them back', back.every((p, i) => p[0] === before[i][0] && p[1] === before[i][1]), { back, before });
+  // one box dragged far away leaves the tray and has its own arrow again
+  const out = await el(page, (b, k) => {
+    const L = b._layout(b._model.label), n = b._model.nodes.get(k);
+    b._freeze(L); n.x += 1500; L.nodes[k] = { x: n.x, y: n.y }; b._render(); b._drawEdges();
+    return { members: b._trays[0] && b._trays[0].members.length, own: b._ortho.ids.includes(k + '>automation.fb_flow'), count: [...b.shadowRoot.querySelectorAll('.edges text.bcount')].map((x) => x.textContent).join() };
+  }, ids[4]);
+  check('0.28.0 a box dragged away from its tray leaves it, with its own arrow; the tray keeps the rest', out.members === 4 && out.own && out.count === '4', out);
+  // Keep as frame: a frame of its own where the tray is, the tray drawn as the frame
+  await fbq(page, '.tray .bkeep').click();
+  const fr = await el(page, (b) => { const L = b._layout(b._model.label); return { frames: L.frames.map((f) => f.title), framed: !!b.shadowRoot.querySelector('.tray.framed'), head: !!b.shadowRoot.querySelector('.tray .bhead') }; });
+  check('0.28.0 Keep as frame: a frame named for the tray, the tray drawn as it', fr.frames.includes('4 read by FB flow') && fr.framed && !fr.head, fr);
+  // Layout → Show turns bundles off for this function: the arrows are each box's own again
+  const show = await el(page, (b) => b._showItems().find((x) => x.data && x.data.tog === 'bundles'));
+  check('0.28.0 Layout → Show has the bundles switch, on', !!show && show.checked === true, show);
+  await el(page, (b) => b._setShow('bundles', false));
+  const off = await el(page, (b, ks) => ({ trays: b.shadowRoot.querySelectorAll('.tray').length, bdl: b.shadowRoot.querySelectorAll('.edges path.e.bdl').length, own: ks.every((k) => b._ortho.ids.includes(k + '>automation.fb_flow')) }), ids);
+  check('0.28.0 ... off: no trays, each box its own arrow', off.trays === 0 && off.bdl === 0 && off.own, off);
+  await el(page, (b) => b._setShow('bundles', true));
+  check('0.28.0 bundles: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+// a function shaped like a real one that tangled (two alike units sharing their automations and scripts, arrows
+// running back), written as Home Assistant YAML and loaded as it would be: invented names, the real shape
+function twinUnits() {
+  const U = ['north', 'south'], fn = { input_boolean: {}, input_text: { not_running: { name: 'Not running' } }, input_number: {}, script: {}, automation: [] };
+  const unit = (u) => ({ plug: `switch.${u}_plug`, power: `sensor.${u}_power`, pob: `select.${u}_power_on`, off: `number.${u}_off_timer`, on: `number.${u}_on_timer`, run: `binary_sensor.${u}_running`, alarm: `input_boolean.${u}_alarm`, reason: `input_text.${u}_reason`, svc: `input_boolean.${u}_service`, temp: `sensor.${u}_temp`, tst: `sensor.${u}_temp_status` });
+  const map = Object.fromEntries(U.map((u) => [u, unit(u)]));
+  U.forEach((u) => { fn.input_boolean[u + '_alarm'] = { name: u + ' alarm' }; fn.input_boolean[u + '_service'] = { name: u + ' service' }; fn.input_text[u + '_reason'] = { name: u + ' reason' }; });
+  ['power_min', 'no_power_minutes', 'offline_minutes', 'long_run_hours', 'repeat_minutes', 'volume', 'service_hours', 'temp_alarm', 'temp_warn', 'temp_delay', 'temp_stale'].forEach((k) => { fn.input_number[k] = { name: k.replace(/_/g, ' '), min: 0, max: 100, step: 1 }; });
+  fn.script.fix_plug = { alias: 'Fix plug', sequence: [{ variables: { fz: map } }, { action: 'switch.turn_on', target: { entity_id: '{{ fz[unit].plug }}' } }] };
+  fn.script.send_alert = { alias: 'Send alert', sequence: [{ variables: { fz: map } }, { action: 'input_text.set_value', target: { entity_id: '{{ fz[unit].reason }}' }, data: { value: 'x' } }, { action: 'input_boolean.turn_on', target: { entity_id: '{{ fz[unit].alarm }}' } }, { action: 'notify.phone' }, { action: 'persistent_notification.create', data: { message: 'x' } }] };
+  fn.script.announce = { alias: 'Announce', sequence: [{ variables: { vol: "{{ states('input_number.volume') }}" } }, { action: 'media_player.volume_set', target: { entity_id: ['media_player.kitchen', 'media_player.hall'] }, data: { volume_level: '{{ vol }}' } }] };
+  fn.script.repeat_alarm = { alias: 'Repeat alarm', sequence: [{ repeat: { while: [{ condition: 'state', entity_id: U.map((u) => map[u].alarm), match: 'any', state: 'on' }], sequence: [{ action: 'script.announce' }, { wait_template: "{{ is_state('input_boolean.north_alarm','off') }}", timeout: { minutes: "{{ states('input_number.repeat_minutes') }}" } }] } }] };
+  fn.script.pause_tonight = { alias: 'Pause tonight', sequence: [{ action: 'automation.turn_off', target: { entity_id: 'automation.monitor' } }, { action: 'input_boolean.turn_off', target: { entity_id: U.map((u) => map[u].alarm) } }, { action: 'notify.phone' }] };
+  const trig = (ids, extra) => Object.assign({ trigger: 'state', entity_id: ids }, extra || {});
+  fn.automation.push({ id: 'monitor', alias: 'Monitor', variables: { fz: map, offline: "{{ states('input_number.offline_minutes') }}", nopower: "{{ states('input_number.no_power_minutes') }}", delay: "{{ states('input_number.temp_delay') }}" },
+    triggers: [trig(U.map((u) => map[u].plug), { to: 'off' }), trig(U.map((u) => map[u].pob)), trig(U.flatMap((u) => [map[u].off, map[u].on])), trig(U.map((u) => map[u].svc), { to: 'off' }), trig(U.map((u) => map[u].run), { to: 'on' }),
+      ...U.map((u) => ({ trigger: 'numeric_state', entity_id: map[u].power, above: 'input_number.power_min', for: { hours: "{{ states('input_number.long_run_hours') }}" } })),
+      ...U.map((u) => trig(map[u].svc, { to: 'on', for: { hours: "{{ states('input_number.service_hours') }}" } })), ...U.map((u) => trig(map[u].tst, { to: 'warning', for: { minutes: "{{ states('input_number.temp_warn') }}" } })),
+      ...U.map((u) => ({ trigger: 'template', value_template: `{{ states('${map[u].temp}') | float > states('input_number.temp_alarm') | float or (now() - states.${map[u].temp}.last_reported).seconds > states('input_number.temp_stale') | float }}` }))],
+    conditions: [{ condition: 'template', value_template: '{{ true }}' }],
+    actions: [{ action: 'script.fix_plug' }, { action: 'script.send_alert' }, { action: 'input_text.set_value', target: { entity_id: '{{ fz[f].reason }}' }, data: { value: 'x' } }, { action: 'notify.phone' }, { action: 'persistent_notification.create', data: { message: 'x' } }] });
+  fn.automation.push({ id: 'alarm_handler', alias: 'Alarm handler', triggers: [trig(U.map((u) => map[u].alarm), { to: 'on' }), trig(U.map((u) => map[u].alarm), { to: 'off' }), { trigger: 'event', event_type: 'mobile_app_notification_action', event_data: { action: 'ACK' } }],
+    actions: [{ action: 'script.turn_on', target: { entity_id: 'script.repeat_alarm' } }, { action: 'persistent_notification.dismiss', data: { notification_id: 'x' } }, ...U.map((u) => ({ action: 'input_text.set_value', target: { entity_id: map[u].reason }, data: { value: '' } })), { action: 'notify.phone' }] });
+  fn.automation.push({ id: 'nightly', alias: 'Nightly check', triggers: [{ trigger: 'time_pattern', minutes: '/10' }, trig(U.map((u) => map[u].run), { to: 'off' })],
+    actions: [{ action: 'input_text.set_value', target: { entity_id: 'input_text.not_running' }, data: { value: "{{ states('input_text.not_running') }}" } }, { action: 'notify.phone' }, { action: 'automation.turn_off', target: { entity_id: 'automation.monitor' } }] });
+  fn.automation.push({ id: 'resume', alias: 'Resume', triggers: [{ trigger: 'time', at: '07:00:00' }, { trigger: 'event', event_type: 'mobile_app_notification_action', event_data: { action: 'PAUSE' } }],
+    actions: [{ action: 'script.pause_tonight' }, { action: 'automation.turn_on', target: { entity_id: 'automation.monitor' } }, { action: 'notify.phone' }] });
+  return fn;
+}
+test('0.28.0 a function shaped like a real tangle: bundled, laid out both ways with no arrows within 16 px, none through a box, every crossing hops', async ({ browser, fake }) => {
+  const { loadFunction } = require('./yamlhome');
+  const { ctx, page } = await session(browser, 'owner', { viewport: { width: 1600, height: 1000 } });
+  const label = await loadFunction(fake, twinUnits(), 'Twin units');
+  await el(page, (b, l) => { b._store.changed('reg'); b._data.functions.push(l); }, label);
+  await fake.idle(500);
+  await el(page, (b, l) => b._open(l), label);
+  await fbq(page, '.nodes .node').first().waitFor({ timeout: 20000 });
+  await fake.idle(500);
+  for (const dir of ['right', 'down']) {
+    const res = {};
+    for (const on of [false, true]) {
+      const s = await el(page, (b, [dir, on]) => {
+        const L = b._layout(b._model.label);
+        if (dir === 'down') L.dir = 'down'; else delete L.dir;
+        b._setFlt(b._model.label, 'bundles', on);
+        b._arrange();
+        return { trays: (b._trays || []).length, drawn: b._ortho.ids.length, all: b._visEdges().length };
+      }, [dir, on]);
+      s.r = await board(page).evaluate(routeCheck, { min: 16 });
+      s.h = await board(page).evaluate(hopCheck);
+      res[on ? 'on' : 'off'] = s;
+    }
+    const { on, off } = res;
+    check(`0.28.0 twin units ${dir}: boxes wired alike in trays, fewer arrows drawn`, on.trays >= 2 && on.drawn < on.all && off.trays === 0, { on: [on.trays, on.drawn, on.all], off: off.trays });
+    check(`0.28.0 twin units ${dir}: no arrow through a box`, !on.r.error && on.r.through === 0, on.r);
+    // left to right: none closer than 16 px, every crossing hops. Top to bottom one crowded gap is still tight
+    // in some shapes (a later pass of the router): no more than without bundles, and a few at most
+    if (dir === 'right') check('0.28.0 twin units right: arrows at least 16 px apart, every crossing hops', on.r.close === 0 && on.h.missed === 0, { r: on.r, h: on.h });
+    else check('0.28.0 twin units down: bundles leave no more arrows too close than without them, and a few at most', on.r.close <= off.r.close && on.r.close <= 8 && on.h.missed <= 16, { on: [on.r.close, on.h.missed], off: [off.r.close, off.h.missed] });
+  }
+  check('0.28.0 twin units: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });

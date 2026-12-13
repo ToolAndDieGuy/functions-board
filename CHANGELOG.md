@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.28.0 (2026-12-13)
+
+Big functions, laid out better.
+
+**Bundles**
+- Boxes wired exactly alike sit together in a tray, as a compact grid, and share one arrow for each thing they share, marked with how many arrows it stands for. Thirty settings read by one flow are now a tray and one arrow, not a column thousands of pixels tall.
+- A tray is named for what its boxes share ("12 read by Fan control", "10 that start Night check").
+- Pointing at a box in a tray traces the tray's arrow, and selecting it lights it, as with its own.
+- Drag the tray's heading to move its boxes together. Drag one box out and it gets its own arrows again.
+- **Keep as frame** on a tray's heading makes it a frame of your own.
+- Layout → Show → **Bundle boxes wired alike** turns bundles off for a function.
+
+**Arrows**
+- Auto-arrange makes room between rows too, where arrows running back across a function were squeezed together.
+- Arrows leaving one side of a small box start at least 10 px apart.
+
 ## 0.27.0 (2026-12-13)
 
 Before you delete or change something, the board shows what it reaches.

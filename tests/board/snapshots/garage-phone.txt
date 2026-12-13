@@ -1,4 +1,4 @@
-style {109024 chars, #c4b3a41f}
+style {109876 chars, #7bdf16ad}
 div.board.compact.m-panel.nolist.pc style="--fb-barh: #;"
   aside.list
     div.lhead
@@ -105,6 +105,7 @@ div.board.compact.m-panel.nolist.pc style="--fb-barh: #;"
       div.vp style="background-size: # #; background-position: # #;"
         div.world style="transform: translate(#, #) scale(#);"
           div.frames
+          div.trays
           svg.edges aria-hidden="true"
             defs
               marker viewBox="0 0 10 10"

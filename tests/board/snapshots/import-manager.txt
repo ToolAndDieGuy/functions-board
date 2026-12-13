@@ -1,4 +1,4 @@
-style {109024 chars, #c4b3a41f}
+style {109876 chars, #7bdf16ad}
 div.board.firstrun.m-panel
   aside.list
     div.lhead
@@ -74,6 +74,7 @@ div.board.firstrun.m-panel
       div.vp
         div.world
           div.frames
+          div.trays
           svg.edges aria-hidden="true"
           svg.flowx aria-hidden="true"
           div.nodes aria-label="Boxes: arrow keys follow the arrows, Enter opens, Space shows the actions" role="group"
