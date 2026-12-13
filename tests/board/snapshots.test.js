@@ -43,6 +43,8 @@ function walk(b) {
     const attrs = [];
     for (const a of [...e.attributes].sort((x, y) => (x.name < y.name ? -1 : 1))) {
       if (a.name === 'class') continue;
+      // the drawer moves focus to its title on the next turn (a focus target set then): whether that ran first is timing
+      if (a.name === 'tabindex' && cls.includes('dtitle')) continue;
       if (a.name === 'style') {
         let s = a.value.trim();
         // outside the drawn world, a position is measured from the fonts on this machine: keep only what is set

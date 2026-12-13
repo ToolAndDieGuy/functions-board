@@ -1,4 +1,4 @@
-export const VERSION = '0.26.0';
+export const VERSION = '0.27.0';
 export const REPO_URL = 'https://github.com/ToolAndDieGuy/functions-board';
 
 /* ---------- the board's words (4.9) ---------- */
@@ -2590,7 +2590,6 @@ export const STR = {
     not_an_automation_script_or: 'not an automation, script or helper; it only leaves the function',
     n_automations_and_scripts: { one: '{n} automation or script', other: '{n} automations and scripts' },
     and_more: ' and {n} more',
-    used_by: 'Used by {count}: {names}{extra}',
     checking_what_uses_it: 'Checking what uses it…',
     n_other_entities: { one: '{n} other entity', other: '{n} other entities' },
     that_also_deletes_the_same: ' That also deletes {n} the same helper made.',
@@ -2946,6 +2945,17 @@ export const STR = {
     imp_no_fn: 'Not in any function',
     imp_n_nr: { one: '{n} Node-RED flow', other: '{n} Node-RED flows' },
     imp_n_dash: { one: '{n} dashboard', other: '{n} dashboards' },
+    imp_del_item: 'These use it, and will refer to something that\'s gone:',
+    imp_del_elsewhere: 'When you delete it there, these will refer to something that\'s gone:',
+    imp_n_users: { one: '({n} in all)', other: '({n} in all)' },
+    imp_on_dash: 'the {title} dashboard',
+    imp_k_auto: 'automation',
+    imp_k_script: 'script',
+    imp_k_dash: 'dashboard',
+    imp_k_helper: 'helper',
+    imp_k_group: 'group or scene',
+    imp_ask_dash: 'shown on {names}: left unticked, tick it to delete it anyway',
+    tune_imp: '{name} is also used by {names}.',
     hh_btn: 'Home health',
     hh_btn_t: 'What\'s worth a look across the whole home: checks, conflicts, helpers nothing uses, configuration, runs',
     hh_btn_stale: '(Home Assistant was updated since the last full check)',

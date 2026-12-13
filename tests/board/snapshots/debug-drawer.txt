@@ -1,4 +1,4 @@
-style {108575 chars, #fbc72f39}
+style {109024 chars, #c4b3a41f}
 div.board.m-panel.pc
   aside.list
     div.lhead
@@ -364,7 +364,7 @@ Related, not in this function. Select it to add it."
           button data-act="toast-act" data-i="0" | Undo
       div.drawer aria-label="Debug · Garage" role="complementary"
         div.dhead
-          span.dtitle tabindex="-1" | Debug · Garage
+          span.dtitle | Debug · Garage
           span.on.rec title="The debugger records while this panel is open" | Recording
             i
           button.fbb.fbb-icon aria-label="Add a monitor box: the latest events of one type, or MQTT messages" data-act="dbg-mon" title="Add a monitor box: the latest events of one type, or MQTT messages" type="button"

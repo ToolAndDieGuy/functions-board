@@ -368,8 +368,8 @@
  {
   "name": "rules: a quick node suite left out of CI",
   "file": ".github/workflows/validate.yml",
-  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames|drawer|tune$|uses|health|cause'",
-  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames|drawer|tune$|uses|health|cause'",
+  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames|drawer|tune$|uses|health|cause|impact'",
+  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames|drawer|tune$|uses|health|cause|impact'",
   "suite": "static",
   "expect": "every quick node suite runs in CI"
  },
@@ -902,8 +902,8 @@
  {
   "name": "delete with items: a piece used outside goes",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "if (who.size) return plain ? T('shared_used_by'",
-  "replace": "if (false) return plain ? T('shared_used_by'",
+  "find": "      if (keep.length) return plain ? T('shared_used_by'",
+  "replace": "      if (false) return plain ? T('shared_used_by'",
   "suite": "board-regress",
   "only": "never deletes",
   "expect": "a script run from outside the function stays"
@@ -919,27 +919,27 @@
  },
  {
   "name": "delete with items: a group outside holding it isn't seen",
-  "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "x !== st.entity_id && want.has(x)) add(x, st.entity_id);",
-  "replace": "x !== st.entity_id && want.has(x)) void 0;",
+  "file": "custom_components/functions_board/frontend/lib/uses.js",
+  "find": "if (typeof x === 'string') put(x, id, 'group', 'member');",
+  "replace": "if (typeof x === 'string') void 0;",
   "suite": "board-regress",
   "only": "never deletes",
   "expect": "a piece a group outside holds stays"
  },
  {
   "name": "delete with items: a helper outside reading it isn't seen",
-  "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "((src && src.entities) || []).forEach((x) => { if (want.has(x)) add(x, k); })",
-  "replace": "((src && src.entities) || []).forEach((x) => { if (want.has(x)) void 0; })",
+  "file": "custom_components/functions_board/frontend/lib/uses.js",
+  "find": "  Object.entries(o.sources || {}).forEach(",
+  "replace": "  Object.entries({}).forEach(",
   "suite": "board-regress",
   "only": "never deletes",
   "expect": "a piece a helper outside reads stays"
  },
  {
   "name": "delete with items: a Node-RED flow using it isn't seen",
-  "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "forEach((x) => { if (want.has(x)) add(x, 'nr:' + g.name); })",
-  "replace": "forEach((x) => { if (want.has(x)) void 0; })",
+  "file": "custom_components/functions_board/frontend/lib/uses.js",
+  "find": "  (o.nodered || []).forEach((g) =>",
+  "replace": "  ([]).forEach((g) =>",
   "suite": "board-regress",
   "only": "never deletes",
   "expect": "a script a Node-RED flow runs stays"
@@ -947,8 +947,8 @@
  {
   "name": "delete with items: everything shared is deleted",
   "file": "custom_components/functions_board/frontend/ui/functions.js",
-  "find": "const why = p.can && this._sharedWhy(p, label, ents, used);",
-  "replace": "const why = null;",
+  "find": "const imp = read ? this._impactFor(read, ids, mine) : null, why = this._sharedWhy(p, label, ents, imp);",
+  "replace": "const imp = null, why = null;",
   "suite": "board-regress",
   "only": "never deletes",
   "expect": "every shared piece is still there"
@@ -956,7 +956,7 @@
  {
   "name": "restore: what's shared is turned off or deleted with the rest",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
-  "find": "plan.shared = cand.map((k) => ({ k, why: this._sharedWhy({ id: k }, label, mine, uses) })).filter((x) => x.why);",
+  "find": "plan.shared = cand.map((k) => ({ k, why: this._sharedWhy({ id: k }, label, mine, impOf(k)) })).filter((x) => x.why);",
   "replace": "plan.shared = [];",
   "suite": "board-regress",
   "only": "restoring a version never",
@@ -974,7 +974,7 @@
  {
   "name": "restore: no warning for rewriting what's shared",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
-  "find": "plan.writeShared = plan.write.map((k) => ({ k, why: this._sharedWhy({ id: k }, label, mine, uses, true) })).filter((x) => x.why);",
+  "find": "plan.writeShared = plan.write.map((k) => ({ k, why: this._sharedWhy({ id: k }, label, mine, impOf(k), true) })).filter((x) => x.why);",
   "replace": "plan.writeShared = [];",
   "suite": "board-regress",
   "only": "restoring a version never",
@@ -2838,9 +2838,9 @@
  },
  {
   "name": "board: deleting a function ignores uses through an area, label or device",
-  "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "(want.has(r.ref) ? [r.ref] : this._reached(r).filter((x) => want.has(x)))",
-  "replace": "(want.has(r.ref) ? [r.ref] : [])",
+  "file": "custom_components/functions_board/frontend/lib/uses.js",
+  "find": "    const past = o.reached ? o.reached(r) || [] : [];",
+  "replace": "    const past = [];",
   "suite": "board-regress",
   "only": "0.16.2 Where used",
   "expect": "deleting a function"
@@ -5212,5 +5212,65 @@
   "suite": "board-regress",
   "only": "0.26.0 the debugger",
   "expect": "24 hours picked"
+ },
+ {
+  "name": "impact: what goes with it counted (0.27.0)",
+  "file": "custom_components/functions_board/frontend/lib/impact.js",
+  "find": "  const users = uses.ofAny(ids).filter((u) => !skip.has(u.who))",
+  "replace": "  const users = uses.ofAny(ids).filter(() => true)",
+  "suite": "impact",
+  "expect": "what goes with it doesn't count"
+ },
+ {
+  "name": "impact: a dashboard keeps a piece (0.27.0)",
+  "file": "custom_components/functions_board/frontend/lib/impact.js",
+  "find": "export const KEEP_KINDS = new Set(['logic', 'helper', 'group', 'nodered']);",
+  "replace": "export const KEEP_KINDS = new Set(['logic', 'helper', 'group', 'nodered', 'dashboard']);",
+  "suite": "impact",
+  "expect": "what keeps a piece"
+ },
+ {
+  "name": "impact: users in no function listed first (0.27.0)",
+  "file": "custom_components/functions_board/frontend/lib/impact.js",
+  "find": "  const order = [...byFn.keys()].sort((a, b) => (a === '' ? 1 : b === '' ? -1 : 0));",
+  "replace": "  const order = [...byFn.keys()].sort((a, b) => (a === '' ? -1 : b === '' ? 1 : 0));",
+  "suite": "impact",
+  "expect": "functions first"
+ },
+ {
+  "name": "delete with items: a piece only a dashboard shows ticked to go (0.27.0)",
+  "file": "custom_components/functions_board/frontend/ui/functions.js",
+  "find": "${p.can ? (p.ask ? '' : 'checked') : 'disabled'}",
+  "replace": "${p.can ? 'checked' : 'disabled'}",
+  "suite": "board-regress",
+  "only": "0.27.0 Impact",
+  "expect": "left unticked"
+ },
+ {
+  "name": "delete an item: no impact when the board can't delete it (0.27.0)",
+  "file": "custom_components/functions_board/frontend/ui/functions.js",
+  "find": "${this._impactHtml(imp, T('imp_del_elsewhere'))}",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.27.0 Impact",
+  "expect": "set up in YAML"
+ },
+ {
+  "name": "delete: dashboards not read (0.27.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "    async _impactRead(dash = true) { return this._usesRead({ dash }); }",
+  "replace": "    async _impactRead(dash = true) { return this._usesRead({ dash: false }); }",
+  "suite": "board-regress",
+  "only": "0.27.0 Impact",
+  "expect": "the dashboard that shows it"
+ },
+ {
+  "name": "Tune: Review says nothing of what else uses a change (0.27.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "${changes.map((x, i) => `<li data-i=\"${i}\">${esc(x)}</li>`).join('')}${impLines}</ul>",
+  "replace": "${changes.map((x, i) => `<li data-i=\"${i}\">${esc(x)}</li>`).join('')}</ul>",
+  "suite": "board-regress",
+  "only": "0.27.0 Tune",
+  "expect": "a helper changed"
  }
 ]

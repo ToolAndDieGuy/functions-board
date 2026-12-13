@@ -2803,8 +2803,9 @@ test('0.16.2 Where used lists what uses an item through its area, floor, label o
   // deleting the function: the door stays, used by what reaches it through its area, label or device
   const why = await el(page, async (b, d) => {
     const mine = [...b._model.nodes.keys()].filter((k) => !k.startsWith('device:'));
-    const uses = await b._outsideUses([d], mine);
-    return { who: [...(uses.get(d) || [])].sort(), why: b._sharedWhy({ id: d }, b._data.ui.current, mine, uses) };
+    // (0.27.0: through the uses engine, as deleting reads it)
+    const read = await b._impactRead(), imp = b._impactFor(read, [d], new Set(mine));
+    return { who: imp.keep.filter((u) => u.kind === 'logic').map((u) => u.who).sort(), why: b._sharedWhy({ id: d }, b._data.ui.current, mine, imp) };
   }, DOOR);
   check('0.16.2 deleting a function: what uses an item through its area, label or device counts, and it stays (not the light-only one)',
     JSON.stringify(why.who) === '["automation.fb_close_device","automation.fb_close_workshop","automation.fb_night_off"]' && /Close/.test(why.why || ''), why);
@@ -5403,6 +5404,64 @@ test('0.25.0 Problems: a conflict inside the function is worth a look there, wit
   const imp = await el(page, (b) => ({ text: b._$.drawer.textContent.replace(/\s+/g, ' '), path: (b._$.drawer.querySelector('[data-act="impact-dash"]') || {}).dataset }));
   check('0.25.0 Where used lists the dashboards that show it, to open', /Dashboards \(1\)/.test(imp.text) && /Wall tablet/.test(imp.text) && imp.path && imp.path.path === 'dashboard-wall', imp);
   check('0.25.0 ... no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+test('0.27.0 Impact Preview: deleting an item lists what uses it; deleting a function asks about what only a dashboard shows; Tune\'s Review says what else uses a change', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  const garage = await openFn(page, /garage/i);
+  const TIMER = 'timer.garage_open';
+  // a helper made in the UI, in the garage, that only a dashboard shows
+  const made = await fake._helper('input_boolean', 'create', { name: 'Shown only' });
+  const AUTO = 'input_boolean.' + made.id;
+  fake.entities.get(AUTO).labels = [garage];
+  await el(page, (bb) => { bb._store.changed('reg'); return bb._reload(); });
+  fake.dashboards = [{ url_path: 'dashboard-wall', title: 'Wall tablet', mode: 'storage' }];
+  fake.dashCfgs = { 'dashboard-wall': { views: [{ cards: [{ type: 'tile', entity: TIMER }, { type: 'tile', entity: AUTO }] }] } };
+  // deleting one item: everything that uses it, by function, the dashboard too
+  await el(page, (b, k) => b._deleteItemDialog(k), TIMER);
+  await until(() => el(page, (b) => !!b._$.modal.querySelector('.impprev') || null), 10000);
+  const imp = await el(page, (b) => ((b._$.modal.querySelector('.impprev') || {}).textContent || '').replace(/\s+/g, ' '));
+  check('0.27.0 deleting an item set up in YAML: the board can\'t, and says what will refer to something that\'s gone once it is deleted there', /When you delete it there, these will refer to something that's gone/.test(imp), imp);
+  check('0.27.0 ... by the function each is in: the garage\'s automations, said as automations', /In Garage: /.test(imp) && /Garage: start open timer \(automation\)/.test(imp) && /Garage: left open \(automation\)/.test(imp), imp);
+  check('0.27.0 ... and the dashboard that shows it', /Wall tablet \(dashboard\)/.test(imp), imp);
+  await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
+  // deleting the function with its items: what only a dashboard shows is unticked, saying which; the rest goes
+  await fbq(page, '.title [data-act="fn-menu"]').click();
+  await fbq(page, '.menu [data-act="fnm-delall"]').click();
+  await fbq(page, '.modal [data-act="del-go"]').waitFor({ timeout: 10000 });
+  const rows = await page.locator('functions-board .modal .drow').evaluateAll((els) => els.map((x) => ({ text: x.innerText.replace(/\s+/g, ' '), on: x.querySelector('input').checked, off: x.querySelector('input').disabled })));
+  const row = (re) => rows.find((r) => re.test(r.text)) || {};
+  check('0.27.0 deleting a function: a piece only a dashboard shows is left unticked, saying which, and can be ticked', /shown on the Wall tablet dashboard: left unticked, tick it to delete it anyway/.test(row(/Shown only/).text || '') && row(/Shown only/).on === false && row(/Shown only/).off === false, rows);
+  check('0.27.0 ... one nothing outside uses is ticked to go, as before', row(/Garage: closed, stop timer/).on === true, rows);
+  await fbq(page, '.modal [data-act="del-go"]').click();
+  await fbq(page, '.modal [data-act="del-go"]').click().catch(() => {});
+  await until(() => el(page, (b) => b._$.modal.hidden || null), 10000);
+  await fake.idle(400);
+  check('0.27.0 ... left unticked, it stays in Home Assistant', fake.states.has(AUTO), null);
+  check('0.27.0 Impact Preview, deleting: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+test('0.27.0 Tune\'s Review says what else uses what\'s changed', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const made = await fake._helper('timer', 'create', { name: 'Impact timer', duration: '00:05:00', restore: false });
+  const TM = 'timer.' + made.id;
+  await addPiece(page, fake, 'automation.fb_impact_user', { alias: 'Starts the impact timer', triggers: [{ trigger: 'state', entity_id: 'cover.garage_door', to: 'open' }], conditions: [], actions: [{ action: 'timer.start', target: { entity_id: TM } }] });
+  const lid = await el(page, (b) => b._data.ui.current);
+  fake.entities.get(TM).labels = [lid];
+  await el(page, (bb) => { bb._store.changed('reg'); bb._store.changed('cfg:'); return bb._reload(); });
+  await until(() => el(page, (bb, k) => (bb._model && bb._model.nodes.has(k)) || null, TM), 8000);
+  await el(page, (bb, k) => bb._openTune(bb._model.nodes.get(k)), TM);
+  await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._$.drawer.querySelector('.tune .tdur')) || null), 8000);
+  await el(page, (bb, k) => { const i = bb._$.drawer.querySelector(`.tune [data-k="${k}"][data-p='["duration"]'][data-u="m"]`); i.focus(); i.value = '10'; i.dispatchEvent(new Event('input', { bubbles: true, composed: true })); }, TM);
+  await fbq(page, '.drawer [data-act="tune-review"]').click();
+  const line = await until(() => el(page, (bb) => { const x = bb._$.drawer.querySelector('.trev .trimp'); return x ? x.textContent.replace(/\s+/g, ' ') : null; }), 8000);
+  check('0.27.0 Tune\'s Review: a helper changed, and what else uses it', /Impact timer is also used by Starts the impact timer/.test(String(line)), line);
+  check('0.27.0 Tune\'s Review: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
 

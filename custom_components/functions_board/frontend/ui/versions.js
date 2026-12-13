@@ -393,11 +393,13 @@ export const versionsPart = {
       // what's shared (0.11.0): an automation, script or helper added since that's also in another function, or that
       // something outside this one uses, only leaves this function; it's never turned off or deleted
       const cand = plan.added.filter((k) => /^(automation|script)\./.test(k) || VER_HELPERS.has(k.split('.')[0])), mine = [...cur];
-      const uses = cand.length || plan.write.length ? await this._outsideUses(cand.concat(plan.write), mine) : new Map();
-      plan.shared = cand.map((k) => ({ k, why: this._sharedWhy({ id: k }, label, mine, uses) })).filter((x) => x.why);
+      // (0.27.0: the uses engine; dashboards aren't asked about here, as before)
+      const read = cand.length || plan.write.length ? await this._impactRead(false) : null, mineSet = new Set(mine);
+      const impOf = (k) => (read ? this._impactFor(read, [k], mineSet) : null);
+      plan.shared = cand.map((k) => ({ k, why: this._sharedWhy({ id: k }, label, mine, impOf(k)) })).filter((x) => x.why);
       plan.added = plan.added.filter((k) => !plan.shared.some((x) => x.k === k));
       // and what restore writes back that's also in another function or used elsewhere: it changes there too (a warning)
-      plan.writeShared = plan.write.map((k) => ({ k, why: this._sharedWhy({ id: k }, label, mine, uses, true) })).filter((x) => x.why);
+      plan.writeShared = plan.write.map((k) => ({ k, why: this._sharedWhy({ id: k }, label, mine, impOf(k), true) })).filter((x) => x.why);
       const liveSnap = await this._verSnapshot(label);
       plan.plainDiff = diffSnapshots(liveSnap, snap, { name: (k) => this._boxName(k) });
       return plan;

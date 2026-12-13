@@ -269,14 +269,16 @@ export const functionsPart = {
       const m = this._$.modal;
       m.hidden = false;
       m.innerHTML = dialog({ icon: 'mdi:delete-outline', title: T('delete_3'), body: `<div class="muted">${T('checking_what_uses_it')}</div>`, foot: dialogFoot({ cancel: 'cancel' }) });
-      const plan = await this._howDelete(id), used = await this._usedBy([id], new Set([id]));
+      const plan = await this._howDelete(id), read = await this._impactRead();
+      // what uses it, and will refer to something that's gone (0.27.0: the uses engine, dashboards and flows too)
+      const ids = [id].concat(plan.siblings || []), imp = read ? this._impactFor(read, ids, new Set(ids)) : null;
       this._pendingDelete = { kind: 'item', plan: [plan], label: this._data.ui.current };
       const kind = this._tagOf(id).toLowerCase();
       m.innerHTML = dialog({
         icon: 'mdi:delete-outline', title: T('delete_2', { name: esc(plan.name) }),
         body: plan.can
-          ? `<p class="dtext">${T('deletes_this_from_home_assistant', { kind: esc(kind), where: esc(plan.where), extra: plan.how === 'entry' && plan.siblings && plan.siblings.length > 1 ? T('that_also_deletes_the_same', { n: esc(P('n_other_entities', plan.siblings.length - 1)) }) : '' })}</p>${this._usedHtml(id, used)}<p class="dtext ${plan.undo ? '' : 'dno'}">${plan.undo ? T('undo_brings_it_back_with') : esc(T('this_can_t_be_undone', { why: plan.why }))}</p>`
-          : `<p class="dtext">${T('the_board_can_t_delete', { why: esc(plan.why) })}</p>`,
+          ? `<p class="dtext">${T('deletes_this_from_home_assistant', { kind: esc(kind), where: esc(plan.where), extra: plan.how === 'entry' && plan.siblings && plan.siblings.length > 1 ? T('that_also_deletes_the_same', { n: esc(P('n_other_entities', plan.siblings.length - 1)) }) : '' })}</p>${this._impactHtml(imp, T('imp_del_item'))}<p class="dtext ${plan.undo ? '' : 'dno'}">${plan.undo ? T('undo_brings_it_back_with') : esc(T('this_can_t_be_undone', { why: plan.why }))}</p>`
+          : `<p class="dtext">${T('the_board_can_t_delete', { why: esc(plan.why) })}</p>${this._impactHtml(imp, T('imp_del_elsewhere'))}`,
         foot: dialogFoot({ cancel: plan.can ? 'cancel' : 'close', primary: plan.can ? { act: 'del-go', text: T('delete_3'), kind: 'danger', confirm: true } : null }),
       });
     },
@@ -290,17 +292,24 @@ export const functionsPart = {
       const devs = this._devs.filter((d) => (d.labels || []).includes(label)).map((d) => 'device:' + d.id);
       const L = this._data.layouts[label] || {};
       const cats = await this._fnCategories(label, withItems ? ents : []);
-      let plan = [], used = new Map();
+      let plan = [];
       if (withItems) {
         for (const id of ents.concat(devs)) plan.push(await this._howDelete(id));
-        // what's shared is never deleted (0.11.0): it stays, in its other functions, until nothing else has it
-        used = await this._outsideUses([...new Set(ents.concat(plan.flatMap((p) => p.siblings || [])))], ents);
-        plan.forEach((p) => { const why = p.can && this._sharedWhy(p, label, ents, used); if (why) Object.assign(p, { can: false, kept: true, why }); });
+        // what's shared is never deleted (0.11.0): it stays, in its other functions, until nothing else has it. From the
+        // uses engine (0.27.0): a piece only a dashboard shows is offered unticked, saying which
+        const read = await this._impactRead(), mine = new Set(ents.concat(devs));
+        plan.forEach((p) => {
+          if (!p.can) return;
+          const ids = p.id.startsWith('device:') ? [p.id].concat(this._ents.filter((e) => e.device_id === p.id.slice(7)).map((e) => e.entity_id)) : [p.id].concat(p.siblings || []);
+          const imp = read ? this._impactFor(read, ids, mine) : null, why = this._sharedWhy(p, label, ents, imp);
+          if (why) Object.assign(p, { can: false, kept: true, why });
+          else if (imp && imp.ask.length) p.ask = imp.ask.map((u) => this._impactWho(u));
+        });
       }
       this._pendingDelete = { kind: 'function', label, withItems, plan, cats, ents, devs };
       const box = (L.frames || []).length, notes = (L.notes || []).length;
-      const items = withItems ? `<div class="dlist">${plan.map((p, i) => `<label class="drow ${p.can ? '' : 'dcant'}"><input type="checkbox" data-delpick="${i}" ${p.can ? 'checked' : 'disabled'}>`
-        + `<span class="tag">${esc(this._tagOf(p.id))}</span><span class="mn"><b>${esc(p.name)}</b><small>${esc(p.id.startsWith('device:') ? 'device' : p.id)}${p.can ? (p.undo ? '' : T('can_t_be_undone')) : ' · ' + esc(p.why)}</small>${p.kept ? '' : this._usedHtml(p.id, used)}</span></label>`).join('')}</div>${plan.some((p) => p.kept) ? `<p class="dtext">${T('shared_items_stay')}</p>` : ''}` : '';
+      const items = withItems ? `<div class="dlist">${plan.map((p, i) => `<label class="drow ${p.can ? '' : 'dcant'}"><input type="checkbox" data-delpick="${i}" ${p.can ? (p.ask ? '' : 'checked') : 'disabled'}>`
+        + `<span class="tag">${esc(this._tagOf(p.id))}</span><span class="mn"><b>${esc(p.name)}</b><small>${esc(p.id.startsWith('device:') ? 'device' : p.id)}${p.can ? (p.undo ? '' : T('can_t_be_undone')) : ' · ' + esc(p.why)}${p.can && p.ask ? ' · ' + esc(T('imp_ask_dash', { names: p.ask.join(', ') })) : ''}</small></span></label>`).join('')}</div>${plan.some((p) => p.kept) ? `<p class="dtext">${T('shared_items_stay')}</p>` : ''}` : '';
       const catLine = cats.length ? `<label class="chk"><input type="checkbox" data-delcats ${cats.every((c) => c.free) ? 'checked' : ''}>${T('also_delete_the_named', { count: esc(P('n_categories', cats.length)), name: esc(name), cats: esc(cats.map((c) => c.scope === 'helpers' ? 'helpers' : c.scope + 's').join(', ')), extra: cats.some((c) => !c.free) ? T('other_items_are_filed_there') : withItems ? '' : T('only_this_function_s_items') })}</label>` : '';
       m.innerHTML = dialog({
         icon: 'mdi:delete-outline', wide: true, title: T('delete_2', { name: esc(name) }),

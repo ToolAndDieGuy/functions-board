@@ -117,7 +117,8 @@ each said with its step ("Motion stops · For"). It's the function's control pan
 
 Wherever you tune:
 - **Review** (the count of changes beside Save) lists what changes, in words: "Motion stops · For: 5 min → 10 min",
-  "Garage door is closed: switched off".
+  "Garage door is closed: switched off", and what else uses what you changed ("Garage open timer is also used by
+  Porch light at night"), so a helper changed for one automation doesn't surprise another.
 - **Try in sandbox** runs the function with your changes in place of what's saved (a blueprint filled in by Home
   Assistant, a helper's settings as its state), so you can see what it would do before anything changes in your home.
   The ← in the sandbox comes back to your changes.
@@ -164,6 +165,18 @@ An automation that hasn't run in a long time is often one nobody needs any more,
 ## Where it's used
 
 **Where used** on a box's bar lists everything in your Home Assistant that uses that entity, helper, automation, script, scene or device: the functions it's in, every automation and script that triggers on it, checks it, changes it, calls it or reads it in a template, by name or through its area, floor, label or device (it says through which; a device counts for its entities too), groups and scenes that hold it, helpers that follow it (template, min/max and the like), Node-RED flows that use it, when Node-RED is shown, and the dashboards that show it (any card naming it, its templates too; a dashboard Home Assistant makes by itself has no cards of its own to look through). Each line jumps to that function, opens the automation in Home Assistant, or opens the dashboard. It only reads, and it never says something is safe to remove, because it can't see everything (another integration may use it). Look here before you remove or replace something.
+
+### Before you delete
+
+Deleting shows what it reaches first, from the same look through your home as Where used (dashboards and Node-RED
+flows included):
+
+- **Deleting an item** lists what uses it, grouped by the function each is in: "These use it, and will refer to
+  something that's gone". One set up in YAML can't be deleted from the board, and the dialog says what will refer to
+  something that's gone once you delete it there.
+- **Deleting a function with its items** never deletes what's shared: a piece also in another function, or used by an
+  automation, script, helper, group, scene or Node-RED flow outside it, stays and says why. A piece only a dashboard
+  shows is left unticked, saying which dashboard: tick it to delete it anyway.
 
 ## Home health
 

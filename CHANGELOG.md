@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.27.0 (2026-12-13)
+
+Before you delete or change something, the board shows what it reaches.
+
+**Deleting**
+- Deleting an item lists everything that uses it, grouped by function: automations and scripts (by name, or through an area, label or device), helpers that read it, groups and scenes, Node-RED flows and dashboards. Before, it listed automations and scripts only.
+- An item set up in YAML can't be deleted from the board; its dialog now says what will refer to something that's gone once you delete it there.
+- Deleting a function with its items: a piece only a dashboard shows is now left unticked, saying which dashboard. Tick it to delete it anyway. Pieces used by automations, scripts, helpers, groups, scenes or Node-RED flows outside the function still stay, as before.
+
+**Tune**
+- Review also says what else uses what you changed ("Garage open timer is also used by Porch light at night").
+
 ## 0.26.0 (2026-12-13)
 
 Why did that happen? Ask any box, and the board follows what caused it back through your home.
