@@ -232,6 +232,13 @@ label; American English; the toolbar keeps its words.
   (`type: 'tray'`, one layout step); **Keep as frame** (`bdl-frame`) makes a frame where it is (the tray is then drawn
   without its own border). Layout → Show → **Bundle boxes wired alike** (`_flt(label).bundles`, per person) turns
   them off. A test about shared lines turns them off for its own invented function (`_setFlt(label, 'bundles', false)`).
+- **Lookup tables** (0.30.0): `analyze()` marks a ref found inside a `variables` block (a script's or automation's,
+  a variables step, `trigger_variables`) `via: 'vars'`; `_link` keeps `e.lookup` only while every ref of the arrow is
+  one. Layout → Show → **Draw lookup-table arrows only when selected** (`_flt(label).lookups`, per person, default off):
+  `_visEdges()` leaves them out unless an end is `_sel`; `_visEdges({ layout: true })` (`_place`, `_layOut`, and the
+  bundles found in `_bundleArrows`) leaves them all out; `{ all: true }` keeps them (spoken words, keyboard moves). Marks:
+  `.lku` (looks up N, on the reader), `.lkby` (looked up), the Key's line; `_kindHead` groups a box only looked up as
+  such (`looked_up_only`). The uses engine, Problems and the sandbox read configs, so they're untouched.
 - **Top to bottom** (`layout.dir = 'down'`) reuses all of it on a board turned a quarter turn: boxes are laid out
   and routed with width and height swapped, then the arrows are drawn inside `<g transform="matrix(0 1 1 0 0 0)">`
   (a reflection across the diagonal). Text and marks are placed outside the group so they aren't mirrored. Wide

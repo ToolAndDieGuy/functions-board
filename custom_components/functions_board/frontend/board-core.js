@@ -889,8 +889,8 @@ export class FunctionsBoard extends HTMLElement {
       const inbound = r.role === 'trigger' || r.role === 'condition' || r.role === 'source';
       const from = inbound ? b : a, to = inbound ? a : b, id = from + '>' + to;
       let e = edges.get(id);
-      if (!e) { e = { id, from, to, role: r.role, svcs: new Set(r.svc ? [r.svc] : []), tfs: [], anyTrig: false, via: via || null }; edges.set(id, e); }
-      else { if (ROLE_RANK[r.role] > ROLE_RANK[e.role]) e.role = r.role; if (r.svc) e.svcs.add(r.svc); }
+      if (!e) { e = { id, from, to, role: r.role, svcs: new Set(r.svc ? [r.svc] : []), tfs: [], anyTrig: false, via: via || null, lookup: r.via === 'vars' }; edges.set(id, e); }
+      else { if (ROLE_RANK[r.role] > ROLE_RANK[e.role]) e.role = r.role; if (r.svc) e.svcs.add(r.svc); if (r.via !== 'vars') e.lookup = false; }
       if (r.role === 'trigger') { if (r.tf) e.tfs.push(r.tf); else e.anyTrig = true; }
       // for the developer tools: the conditions to test, templates to show live, triggers and actions to replay
       if (r.cond != null && !(e.conds || []).some((x) => x.c === r.cond)) (e.conds || (e.conds = [])).push({ c: r.cond, i: r.cidx });
@@ -1091,7 +1091,9 @@ export class FunctionsBoard extends HTMLElement {
       const on = (k) => f[k] !== false;
       return { trigger: on('trigger'), condition: on('condition'), source: on('source'), action: on('action'), call: on('call'),
         outside: f.outside != null ? !!f.outside : u.outside !== false, suggest: f.suggest != null ? !!f.suggest : u.suggest !== false,
-        bundles: f.bundles != null ? !!f.bundles : u.bundles !== false };
+        bundles: f.bundles != null ? !!f.bundles : u.bundles !== false,
+        // 0.30.0: a lookup table's arrows drawn only for the box selected (off unless the person turns it on)
+        lookups: f.lookups != null ? !!f.lookups : u.lookups === true };
     }
     _setFlt(label, key, val) {
       const u = this._data.ui;
@@ -1112,16 +1114,23 @@ export class FunctionsBoard extends HTMLElement {
       });
       return s;
     }
-    _visEdges() {
+    // the arrows drawn. With lookups on (0.30.0), an arrow that only comes from a variables table (e.lookup) is left out
+    // unless one of its ends is the box selected; o.layout leaves them all out (Auto-arrange makes no room for them),
+    // o.all keeps them all (what's spoken, and moving between boxes with the keyboard)
+    _visEdges(o) {
       const m = this._model;
       if (!m) return [];
-      const vis = this._visibleKeys(), f = this._flt(m.label);
-      return m.edges.filter((e) => vis.has(e.from) && vis.has(e.to) && f[e.role] !== false);
+      const vis = this._visibleKeys(), f = this._flt(m.label), look = f.lookups && !(o && o.all), sel = o && o.layout ? null : this._sel;
+      return m.edges.filter((e) => vis.has(e.from) && vis.has(e.to) && f[e.role] !== false && !(look && e.lookup && e.from !== sel && e.to !== sel));
     }
+    _lookupsOn() { return !!this._model && this._flt(this._model.label).lookups; }
+    _lookNames(keys) { const ns = keys.map((k) => this._boxName(k)); return ns.length > 8 ? T('and_more_2', { names: ns.slice(0, 8).join(', '), n: ns.length - 8 }) : ns.join(', '); }
     _kindHead(k) {
       const n = this._model.nodes.get(k);
       const kind = n.kind === 'tool' ? T('tests_and_monitors') : n.kind === 'nodered' ? T('node_red_flows') : n.kind === 'suggest' ? T('related_2') : n.kind === 'outside' ? T('outside_items') : n.domain === 'automation' ? T('automations') : n.domain === 'script' ? T('scripts')
         : this._scopeOf(k) === 'helpers' ? T('helpers') : n.domain === 'device' ? T('devices') : T('other');
+      // lookups on (0.30.0): one whose only arrows are a table's isn't one with no arrows
+      if (this._lookupsOn() && this._model.edges.some((e) => e.lookup && (e.from === k || e.to === k))) return T('looked_up_only', { kind });
       return T('with_no_arrows', { kind });
     }
     _sortKey(k) {
@@ -1135,7 +1144,7 @@ export class FunctionsBoard extends HTMLElement {
       setCurved(this._data.ui.curved === true);
       const m = this._model, L = this._layout(m.label), vis = this._visibleKeys();
       // test buttons and monitor boxes (Phase 9) take no part in the layout: adding one moves nothing else
-      const tools = [...vis].filter((k) => k.startsWith('tool:')), E = this._visEdges().filter((e) => e.role !== 'tool');
+      const tools = [...vis].filter((k) => k.startsWith('tool:')), E = this._visEdges({ layout: true }).filter((e) => e.role !== 'tool');
       const keys = [...vis].filter((k) => !k.startsWith('tool:')).sort((a, b) => this._sortKey(a).localeCompare(this._sortKey(b)));
       const saved = keys.filter((k) => L.nodes[k]), fresh = keys.filter((k) => !L.nodes[k]), keep = new Set(L.keep || []);
       // after Auto-arrange with boxes kept in place, everything else is laid out together, clear of the kept boxes
@@ -1227,6 +1236,10 @@ export class FunctionsBoard extends HTMLElement {
       m.edges.forEach((e) => { if (vis.has(e.from) && vis.has(e.to) && f[e.role] === false) { cnt.set(e.from, (cnt.get(e.from) || 0) + 1); cnt.set(e.to, (cnt.get(e.to) || 0) + 1); } });
       shown.forEach((e) => { vis2.add(e.from); vis2.add(e.to); });
       m.nodes.forEach((n, k) => { n.hidden = cnt.has(k) && !vis2.has(k) ? cnt.get(k) : 0; });
+      // lookups on (0.30.0): what each box looks up in a table (on the box that reads it) and is looked up by
+      const lk = new Map(), lkBy = new Map();
+      if (f.lookups) m.edges.forEach((e) => { if (e.lookup && vis.has(e.from) && vis.has(e.to) && f[e.role] !== false) { (lk.get(e.to) || lk.set(e.to, []).get(e.to)).push(e.from); (lkBy.get(e.from) || lkBy.set(e.from, []).get(e.from)).push(e.to); } });
+      m.nodes.forEach((n, k) => { n.looks = lk.get(k) || null; n.lookedBy = lkBy.get(k) || null; });
       this._renderFrames();
       // drawn in place (0.10.0): a box still there is the same element, so the one with focus keeps it
       this._put(this._$.nodes, [...vis].map((k) => this._nodeHTML(m.nodes.get(k))).join(''));
@@ -1249,6 +1262,8 @@ export class FunctionsBoard extends HTMLElement {
         + (n.prob ? `<ha-icon class="prob p-${n.prob}" icon="${n.prob === 'error' ? 'mdi:alert-circle' : 'mdi:alert'}" title="${esc(this._probTitle(n.key))}"></ha-icon>` : '')
         + (n.unref ? `<ha-icon class="unref" icon="mdi:link-variant-off" title="${T('it_may_be_used_by', { extra: n.domain === 'script' ? T('no_automation_or_script_runs') : T('no_automation_or_script_refers') })}"></ha-icon>` : '')
         + (n.hidden ? `<span class="wr hid" title="${T('its_arrows_are_hidden_by')}">${P('n_hidden', n.hidden)}</span>` : '')
+        + (n.looks ? `<span class="wr lku" title="${esc(T('lookups_t', { names: this._lookNames(n.looks) }))}"><ha-icon icon="mdi:table-search"></ha-icon>${n.looks.length}<span class="srt">${esc(P('lookups_n', n.looks.length))}</span></span>` : '')
+        + (n.lookedBy && !n.looks ? `<ha-icon class="lkby" icon="mdi:table-arrow-right" title="${esc(T('looked_up_by_t', { names: this._lookNames(n.lookedBy) }))}"></ha-icon>` : '')
         + ((this._layout(this._model.label).keep || []).includes(n.key) ? `<ha-icon class="kept" icon="mdi:pin" title="${T('kept_in_place_auto_arrange')}"></ha-icon>` : '');
       const vd = this._ver && this._ver.diff ? (this._ver.diff.changed.has(n.key) ? 'chg' : this._ver.diff.only.has(n.key) ? 'only' : '') : '';
       return `<div class="node ${n.kind} d-${esc(n.domain)}${vd ? ' vd-' + vd : ''}" data-key="${esc(n.key)}" role="button" tabindex="-1" style="left:${n.x}px;top:${n.y}px;width:${n.w}px;height:${n.h}px">`
@@ -1979,7 +1994,7 @@ export class FunctionsBoard extends HTMLElement {
         + (open ? `<div class="lg">${line('role-trigger')}<span>${T('triggers')}</span>${line('role-condition')}<span>${T('is_checked_or_read_by')}</span>${line('role-action')}<span>${T('changes_2')}</span>${line('role-call')}<span>${T('runs_script_call')}</span>${line('role-source')}<span>${T('is_read_by_a_helper')}</span>${line('loop')}<span>${T('loop_can_retrigger_itself')}</span>${line('role-tool')}<span>${T('a_test_button_or_a')}</span>`
           + `<svg width="38" height="14"><path d="M4,3 L16,3 L16,11 L30,11"></path><path d="M16,3 L30,3"></path><circle cx="16" cy="3" r="2.6" style="fill:var(--fb-edge)"></circle></svg><span>${T('one_line_that_branches_dot')}</span>`
           + `<svg width="38" height="14"><path d="M19,1 L19,13"></path><path d="M4,8 L15,8 A4,4 0 0 1 23,8 L34,8"></path></svg><span>${T('crosses_without_meeting')}</span>`
-          + `<svg width="38" height="14"><path d="M4,7 L34,7"></path><path class="ah" d="M15,7 L23,2.5 L23,11.5 z"></path></svg><span>${T('runs_back')}</span></div><div class="lgn"><span class="sw dashed"></span>${T('related_not_in_this_function')}<br><span class="sw pill"></span>${T('outside_item_it_touches')}<br><span class="sw st amber"></span>${T('unavailable')}<span class="sw st red"></span>${T('last_run_failed')}<span class="sw st blue"></span>${T('running')}<br><span class="cres-k ok">✓</span><span class="cres-k bad">✕</span> ${T('a_check_passes_or_fails')}<br><span class="sw dashed2"></span>${T('simulated_state')}${this._sbxOn() ? `<br><span class="sw sbk"></span>${T('sbx_changed_key')}<br><span class="sw sbg"></span>${T('sbx_ghost_key')}` : ''}</div>` : ''));
+          + `<svg width="38" height="14"><path d="M4,7 L34,7"></path><path class="ah" d="M15,7 L23,2.5 L23,11.5 z"></path></svg><span>${T('runs_back')}</span></div><div class="lgn"><span class="sw dashed"></span>${T('related_not_in_this_function')}<br><span class="sw pill"></span>${T('outside_item_it_touches')}<br><span class="sw st amber"></span>${T('unavailable')}<span class="sw st red"></span>${T('last_run_failed')}<span class="sw st blue"></span>${T('running')}<br><span class="cres-k ok">✓</span><span class="cres-k bad">✕</span> ${T('a_check_passes_or_fails')}${u.lookups ? `<br><ha-icon class="lgi" icon="mdi:table-search"></ha-icon> ${T('key_lookups')}` : ''}<br><span class="sw dashed2"></span>${T('simulated_state')}${this._sbxOn() ? `<br><span class="sw sbk"></span>${T('sbx_changed_key')}<br><span class="sw sbg"></span>${T('sbx_ghost_key')}` : ''}</div>` : ''));
     }
 
     /* ---------- view ---------- */
@@ -2066,7 +2081,7 @@ export class FunctionsBoard extends HTMLElement {
       return vis.map((k) => { const n = m.nodes.get(k); return { k, x: n.x, y: n.y, w: n.w, h: n.h }; });
     }
     _layOut(keys) {
-      const m = this._model, L = this._layout(m.label), E = this._visEdges().filter((e) => e.role !== 'tool');
+      const m = this._model, L = this._layout(m.label), E = this._visEdges({ layout: true }).filter((e) => e.role !== 'tool');
       const ks = new Set(keys);
       return this._layered(keys, E.filter((e) => ks.has(e.from) && ks.has(e.to)), L.dir === 'down');
     }
@@ -2088,7 +2103,8 @@ export class FunctionsBoard extends HTMLElement {
     }
     // the trays as the boxes are now, and the arrows with each tray's members' arrows as one
     _bundleArrows(E) {
-      const m = this._model, vis = [...this._visibleKeys()], B = this._bundlesOf(vis, E);
+      // bundles from the arrows laid out (a box selected doesn't leave its tray for the lookups it shows)
+      const m = this._model, vis = [...this._visibleKeys()], B = this._bundlesOf(vis, this._lookupsOn() ? this._visEdges({ layout: true }) : E);
       const trays = B.length ? trayRects(B, (k) => m.nodes.get(k), vis.map((k) => m.nodes.get(k))) : [];
       this._trays = trays;
       this._trayOf = new Map(trays.flatMap((t) => t.members.map((k) => [k, t.id])));
@@ -2200,6 +2216,7 @@ export class FunctionsBoard extends HTMLElement {
         { act: 'show-tog', data: { tog: 'outside' }, checked: !!u.outside, text: T('show_outside_items') },
         { act: 'show-tog', data: { tog: 'suggest' }, checked: !!u.suggest, text: T('show_related_suggestions') },
         { act: 'show-tog', data: { tog: 'bundles' }, checked: !!u.bundles, text: T('show_bundles'), title: T('show_bundles_t') },
+        { act: 'show-tog', data: { tog: 'lookups' }, checked: !!u.lookups, text: T('show_lookups'), title: T('show_lookups_t') },
         { act: 'nr-tog', checked: u0.nodered === true, text: T('show_node_red_flows'), title: T('reads_your_node_red_app') },
       ];
       // Node-RED switched on but not read: why, and the way to let the board in
@@ -2212,6 +2229,9 @@ export class FunctionsBoard extends HTMLElement {
       else { this._data.ui[key] = on; this._save(); }
       if (key === 'suggest') this._open(this._data.ui.current, true);
       else if (this._model) { this._place(); this._render(); }
+      // lookups on: the boxes stay where they are until Auto-arrange lays them out without those arrows
+      if (key === 'lookups') this._renderLegend();
+      if (key === 'lookups' && on && this._model && this._model.edges.some((e) => e.lookup)) this._toast(T('lookups_on'), [{ text: T('auto_arrange_now'), fn: () => this._arrange() }]);
       this._refreshHl();
     }
     // Add: something new in this function, something already in Home Assistant, a template, a recipe
@@ -3612,7 +3632,7 @@ export class FunctionsBoard extends HTMLElement {
       const IN = { trigger: T('set_off_by'), condition: T('checks'), source: T('reads'), action: T('changed_by'), call: T('run_by'), tool: T('tested_or_listened_to_by') };
       const OUT = { trigger: T('sets_off'), condition: T('is_checked_by'), source: T('is_read_by'), action: T('changes'), call: T('runs'), tool: T('tests') };
       const list = (names) => (names.length > 4 ? T('and_more_2', { names: names.slice(0, 4).join(', '), n: names.length - 4 }) : names.join(', '));
-      const vis = this._visibleKeys(), E = this._visEdges();
+      const vis = this._visibleKeys(), E = this._visEdges({ all: true });
       vis.forEach((k) => {
         const parts = [];
         const group = (edges, other, words) => {
@@ -3639,7 +3659,7 @@ export class FunctionsBoard extends HTMLElement {
     _navFrom(k, dir) {
       const m = this._model, n = m && m.nodes.get(k);
       if (!n) return null;
-      const vis = this._visibleKeys(), E = this._visEdges(), cx = (o) => o.x + o.w / 2, cy = (o) => o.y + o.h / 2;
+      const vis = this._visibleKeys(), E = this._visEdges({ all: true }), cx = (o) => o.x + o.w / 2, cy = (o) => o.y + o.h / 2;
       let cand = dir === 'right' ? E.filter((e) => e.from === k).map((e) => e.to) : dir === 'left' ? E.filter((e) => e.to === k).map((e) => e.from) : [];
       cand = cand.filter((x) => x !== k && vis.has(x));
       if (!cand.length) {

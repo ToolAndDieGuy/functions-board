@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **Lookup-table arrows only when you want them.** A script that serves several devices often looks them up in a table
+  of variables, and the board drew an arrow from every entity in it, right across the function. **Layout → Show →
+  Draw lookup-table arrows only when selected** draws those arrows when you select either end, marks the box with how
+  many it looks up, and lets Auto-arrange lay the function out without them. On a function built around such tables
+  that's half the size or less. It's off unless you turn it on, and only for you.
+
 ## 0.29.0 (2026-12-13)
 
 ### Changed

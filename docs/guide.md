@@ -26,7 +26,7 @@ Everything the board does, feature by feature. The [README](../README.md) has th
 - [Replacing an entity or a device](#replacing-an-entity-or-a-device)
 - [Testing](#testing)
 - [Top to bottom](#top-to-bottom)
-- [Big functions: bundles](#big-functions-bundles)
+- [Big functions: bundles and lookup tables](#big-functions-bundles-and-lookup-tables)
 - [Versions](#versions)
 - [Snapshots of your home](#snapshots-of-your-home)
 - [Notifications](#notifications)
@@ -44,7 +44,7 @@ Everything the board does, feature by feature. The [README](../README.md) has th
 - **One board per function.** A function is a Home Assistant label. Everything carrying it is on the board, and still lives in its usual place under Settings.
 - **Arrows read from your configs:** what triggers each automation, what it checks, what it changes and which scripts it runs, including area, floor and label targets, purpose-specific triggers (a light turning on, a door opening), what template and other derived helpers read, scenes and groups (the box says how many things a scene sets or a group holds, without an arrow to each), and the buttons on a notification with the automations that answer them. Blueprint automations are read as Home Assistant fills them in. Real loops (an automation whose own effects can set it off again) are marked.
 - **Laid out for you:** arrows are colored by what they do (orange sets something off, blue changes it, aqua runs a script) and run square-cornered from left to right in their own lanes, never alongside each other, from three points on each side of a box. Lines that share a point branch off it at a dot; point at a box (or select it) and its arrows are traced end to end through the shared line while the others fade; lines that cross without meeting hop over each other; arrows running back carry arrowheads along the way. A function flows left to right, or top to bottom if you choose. Boxes line up with what they connect to, separate chains are packed together, and **Auto-arrange** lays out a function again at any time, and runs on every import; **Keep in place** in a box's bar leaves that box where you put it, and Undo puts your own arrangement back. **Arrows → Style → Curved arrows** brings back curved arrows.
-- **Bundles:** boxes wired exactly alike (thirty settings read by one flow, say) sit together in a tray and share one arrow, marked with how many it stands for. See [Big functions](#big-functions-bundles).
+- **Bundles:** boxes wired exactly alike (thirty settings read by one flow, say) sit together in a tray and share one arrow, marked with how many it stands for. See [Big functions](#big-functions-bundles-and-lookup-tables).
 - **Click a box** to light up its chain; **Layout → Arrows…** chooses how far (upstream, downstream, both) and which kinds of arrow show. A selected box's bar has what you use most: **Edit** (Home Assistant's own editor, or a helper's settings, without leaving the board), **Tune** (see [Tuning](#tuning-an-automation)), **Runs** for an automation or script (its own runs) or **History** for anything else, and **More** with the rest, only what applies to that box: its traces, Where used, explaining its template (when it has one), watching its triggers, testing it, turning it off, Replace, keeping it in place, taking it out of the function, and Delete. A double-click or Enter on a box is Edit. Opening a UI-made automation, script or scene in Home Assistant's editor starts a **Before a change** snapshot in the background (if the session has none yet, without making the editor wait), and in Full manager mode saves made in that editor session coalesce into a single **Undo** step on the board's toolbar. A click on the board's empty space closes the panel open beside it (Home Assistant's editor, a sandbox and the debugger stay open, so nothing is lost).
 - **Live:** states on every box, runs pulse as they happen, last-run failures and unavailable entities are flagged, and **Runs** lists every run in the function; picking one lights the arrows it actually used.
 - **Import** finds the functions already in your setup. It traces every automation and script (and your Node-RED flows, while the board reads them) and groups the ones that trigger, change or call each other, start from the same device, or are named as one system, with the categories you already use, and shows what is left over. Where two groups may be one system it offers to merge them and says why; a merged group shows what it's made from and can be separated again, so you decide where one system ends. Import them all or one at a time, start from labels you already have, or pick items by hand.
@@ -227,7 +227,7 @@ The **Layout** menu (in the toolbar) sets which way a function flows: **left to 
 
 ![The Garage function flowing top to bottom: the garage door at the top, the automations it sets off below it, then the timer, "Garage: left open" and the "Close garage" script, with arrows leaving each box by its bottom edge](images/down.png)
 
-## Big functions: bundles
+## Big functions: bundles and lookup tables
 
 Some functions have many boxes wired exactly alike: thirty settings that one automation or flow reads, ten entities
 that each start the same automation and are read by the same two scripts. Drawn one by one, that's a column thousands
@@ -248,6 +248,18 @@ of pixels tall, or dozens of arrows running side by side. So the board puts boxe
 
 Auto-arrange also makes room where arrows had to squeeze: between columns as before, and now between rows too, where
 arrows run back across the function. Arrows leaving one side of a small box start at least 10 px apart.
+
+**Lookup tables.** A script that serves several devices often starts with a table of them, as variables:
+`units: { north: { switch: switch.north_plug, power: sensor.north_power, ... }, south: { ... } }`, then works on
+`units[unit].switch`.
+The board finds every entity in that table and draws an arrow from each one, so a table of twenty entities is twenty
+arrows from wherever those devices sit, often right across the function. **Layout → Show → Draw lookup-table arrows
+only when selected** (off unless you turn it on, for you, per function) draws an arrow whose only source is a variables
+block when you select either end. The box that looks things up is marked with how many (pointing at the mark names
+them), what it looks up gets a small mark too, and boxes only looked up are grouped as such rather than as having no
+arrows. Auto-arrange then lays the function out without them, so it gets smaller: half the size, or less, for a
+function built around such tables. An entity also named in a trigger, a condition or a step keeps its arrow. Where
+used, Impact Preview, Home health, Problems and the sandbox read the configs, so they still see everything.
 
 ## Versions
 
