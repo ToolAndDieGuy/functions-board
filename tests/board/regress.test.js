@@ -5406,6 +5406,21 @@ test('0.25.0 Problems: a conflict inside the function is worth a look there, wit
   await ctx.close();
 });
 
+test('0.25.0 the sandbox never shows the board\'s live condition marks, even before they\'re cleared', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const e = await el(page, (b) => { const x = b._model.edges.find((y) => y.conds && y.conds.length); return x && x.id; });
+  await el(page, (b, id) => { b._cond = new Map([[id, { ok: true, items: [] }]]); b._drawEdges(); }, e);
+  check('0.25.0 outside the sandbox, a live condition mark is drawn', await el(page, (b) => b.shadowRoot.querySelectorAll('g.cres:not(.sbxc)').length > 0));
+  await fbq(page, '.tools [data-act="sandbox"]').click();
+  await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
+  await until(() => el(page, (b) => b._sbxOn() || null), 8000);
+  await el(page, (b, id) => { b._cond = new Map([[id, { ok: true, items: [] }]]); b._drawEdges(); }, e);
+  check('0.25.0 ... in the sandbox, none, even with results still held', await el(page, (b) => b.shadowRoot.querySelectorAll('g.cres:not(.sbxc)').length === 0));
+  check('0.25.0 ... no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
 test('0.24.0 the box\'s bar: a helper with nothing to change keeps Edit, off with the reason, and Details in More', async ({ browser }) => {
   const { ctx, page } = await imported(browser);
   await openFn(page, /garage/i);

@@ -20,6 +20,7 @@ Home health: what's worth a look across your whole home, next to Problems for th
 
 **Fixes**
 - A menu opened from a row inside a dialog now opens above the dialog.
+- Right after the sandbox opened, the board's own "passes right now" marks could show over it for a moment. They don't any more.
 - An automation added since the board last read the entity registry opens in Home Assistant's editor rather than its more-info dialog.
 
 ## 0.24.0 (2026-12-12)

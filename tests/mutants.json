@@ -5120,5 +5120,14 @@
   "suite": "board-regress",
   "only": "0.25.0 Home health",
   "expect": "opens above the dialog"
+ },
+ {
+  "name": "sandbox: the board's live condition marks drawn over it (0.25.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "        const fc = fl && fl.cond.get(e.id), c = !fc && condOn && !this._sbxOn() && this._cond.get(e.id);",
+  "replace": "        const fc = fl && fl.cond.get(e.id), c = !fc && condOn && this._cond.get(e.id);",
+  "suite": "board-regress",
+  "only": "0.25.0 the sandbox never shows",
+  "expect": "in the sandbox, none"
  }
 ]
