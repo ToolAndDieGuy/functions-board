@@ -972,6 +972,8 @@ button:focus-visible,.chip:focus-visible,.mi:focus-visible{outline:2px solid var
 .tmode .fbseg{justify-self:start}
 .tfld.ttext input,.tfld.talias input{width:100%}
 .node .lku{display:inline-flex;align-items:center;gap:2px}
+.node .cxm{display:inline-flex;align-items:center;gap:2px}
+.node .cxm ha-icon{--mdc-icon-size:12px;color:var(--secondary-text-color)}
 .node .lku ha-icon,.node .lkby{--mdc-icon-size:12px;color:var(--secondary-text-color)}
 .lgn .lgi{--mdc-icon-size:14px;vertical-align:-2px}
 .tfolds{display:flex;flex-direction:column;gap:var(--fb-s1)}

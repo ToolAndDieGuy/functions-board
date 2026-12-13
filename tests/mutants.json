@@ -5472,8 +5472,8 @@
  {
   "name": "lookup tables: the setting ignored (0.30.0)",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "look = f.lookups && !(o && o.all)",
-  "replace": "look = false && !(o && o.all)",
+  "find": "look = f.lookups && !all",
+  "replace": "look = false && !all",
   "suite": "board-regress",
   "only": "0.30.0",
   "expect": "on: none drawn"
@@ -5495,5 +5495,66 @@
   "suite": "board-regress",
   "only": "0.30.0",
   "expect": "a box only looked up"
+ },
+ {
+  "name": "connectors: three columns not long (0.30.0)",
+  "file": "custom_components/functions_board/frontend/lib/connectors.js",
+  "find": "    if (d >= span || -d >= backSpan) long.add(e.id);",
+  "replace": "    if (d > span || -d >= backSpan) long.add(e.id);",
+  "suite": "bundles",
+  "expect": "connectors: an arrow skipping three columns or more is long"
+ },
+ {
+  "name": "connectors: running back two columns not long (0.30.0)",
+  "file": "custom_components/functions_board/frontend/lib/connectors.js",
+  "find": "    if (d >= span || -d >= backSpan) long.add(e.id);",
+  "replace": "    if (d >= span || -d > backSpan) long.add(e.id);",
+  "suite": "bundles",
+  "expect": "connectors: an arrow running back two columns or more is long"
+ },
+ {
+  "name": "connectors: the box selected doesn't draw its long arrows (0.30.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "const shown = (e) => !lay && (e.from === sel || e.to === sel || ",
+  "replace": "const shown = (e) => !lay && (",
+  "suite": "board-regress",
+  "only": "0.30.0 connectors",
+  "expect": "also with the Arrows menu lighting nothing around it"
+ },
+ {
+  "name": "connectors: an arrow drawn far against the flow not long (0.30.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "return !!a && !!b && a.x != null && b.x != null && drawnLong(a, b, V, pitch);",
+  "replace": "return false;",
+  "suite": "board-regress",
+  "only": "0.30.0 connectors",
+  "expect": "an arrow drawn far against the flow"
+ },
+ {
+  "name": "connectors: Auto-arrange given the long arrows (0.30.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "const long = cx ? (lay ? ((L) => (e) => L.has(e.id))(this._longIds()) : this._isLong()) : null;",
+  "replace": "const long = cx && !lay ? this._isLong() : null;",
+  "suite": "board-regress",
+  "only": "0.30.0 connectors",
+  "expect": "Auto-arrange is given none of the long arrows"
+ },
+ {
+  "name": "connectors: the chain lit from a box stops at a long arrow (0.30.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "const r = focusSet(this._visEdges({ keepLong: true }), k,",
+  "replace": "const r = focusSet(this._visEdges(), k,",
+  "suite": "board-regress",
+  "only": "0.30.0 connectors",
+  "expect": "the chain lit from a box before it follows it too"
+ },
+ {
+  "name": "connectors: More doesn't list where they go (0.30.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      cx.slice(0, 8).forEach((c) => groups[0].push(",
+  "replace": "      cx.slice(0, 0).forEach((c) => groups[0].push(",
+  "suite": "board-regress",
+  "only": "0.30.0 connectors",
+  "expect": "More lists where its long arrows go"
  }
 ]

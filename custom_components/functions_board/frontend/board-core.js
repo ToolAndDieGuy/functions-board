@@ -1,4 +1,4 @@
-import { BADGES, BoardSync, bundledGraph, findBundles, trayGrid, trayRects, conflictProblems, findConflicts, impactOf, CAPTURE_KEY, Clock, DEFS, Drawer, EditorWatch, EXACT_RE, FULL_ONLY_TEST, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HOP, HomeSnapshots, ICONS, LANG, Link, NH, NOTIFY_EVENTS, NW, P, PROTO, ROLE_RANK, Recorder, SAME_ORIGIN, SBX_PRESS, STORE, STYLE, Store, T, TARGET_KEYS, TGT_RE, TPL_RE, TYPE, VER_HELPERS, VER_OK_ACTS, WARM_MS, Writer, XH, XW, actionMap, ago, analyze, anchor, arrowGeo, bothWays, btn, buildUses, canon, clash, cleanCheck, cleanLayout, clearOf, clock, cssColor, dialog, dialogFoot, edgeGeom, errText, esc, extent, fill, findFunctions, fitInFrame, findProblems, focusSet, frameMembers, inside, isWrite, layered, lessMotion, loopEdges, markProblems, morph, orthoAll, orthoSides, portYs, regSig, restoreApply, restorePlan, roundPath, setCurved, setDomains, setLang, shorten, sides, toList, toLoose, uid } from './lib/index.js';
+import { BADGES, BoardSync, bundledGraph, findBundles, longArrows, drawnLong, COLG, ROWG, trayGrid, trayRects, conflictProblems, findConflicts, impactOf, CAPTURE_KEY, Clock, DEFS, Drawer, EditorWatch, EXACT_RE, FULL_ONLY_TEST, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HOP, HomeSnapshots, ICONS, LANG, Link, NH, NOTIFY_EVENTS, NW, P, PROTO, ROLE_RANK, Recorder, SAME_ORIGIN, SBX_PRESS, STORE, STYLE, Store, T, TARGET_KEYS, TGT_RE, TPL_RE, TYPE, VER_HELPERS, VER_OK_ACTS, WARM_MS, Writer, XH, XW, actionMap, ago, analyze, anchor, arrowGeo, bothWays, btn, buildUses, canon, clash, cleanCheck, cleanLayout, clearOf, clock, cssColor, dialog, dialogFoot, edgeGeom, errText, esc, extent, fill, findFunctions, fitInFrame, findProblems, focusSet, frameMembers, inside, isWrite, layered, lessMotion, loopEdges, markProblems, morph, orthoAll, orthoSides, portYs, regSig, restoreApply, restorePlan, roundPath, setCurved, setDomains, setLang, shorten, sides, toList, toLoose, uid } from './lib/index.js';
 
 let REG = null, DESC = null;
 
@@ -1093,7 +1093,9 @@ export class FunctionsBoard extends HTMLElement {
         outside: f.outside != null ? !!f.outside : u.outside !== false, suggest: f.suggest != null ? !!f.suggest : u.suggest !== false,
         bundles: f.bundles != null ? !!f.bundles : u.bundles !== false,
         // 0.30.0: a lookup table's arrows drawn only for the box selected (off unless the person turns it on)
-        lookups: f.lookups != null ? !!f.lookups : u.lookups === true };
+        lookups: f.lookups != null ? !!f.lookups : u.lookups === true,
+        // 0.30.0: long arrows as references at their two ends (off unless the person turns it on)
+        connectors: f.connectors != null ? !!f.connectors : u.connectors === true };
     }
     _setFlt(label, key, val) {
       const u = this._data.ui;
@@ -1117,11 +1119,59 @@ export class FunctionsBoard extends HTMLElement {
     // the arrows drawn. With lookups on (0.30.0), an arrow that only comes from a variables table (e.lookup) is left out
     // unless one of its ends is the box selected; o.layout leaves them all out (Auto-arrange makes no room for them),
     // o.all keeps them all (what's spoken, and moving between boxes with the keyboard)
+    // With connectors on (0.30.0), a long arrow (_longIds) is drawn only while an end is selected, it's lit (a chain,
+    // a run from the debugger or the sandbox) or live; o.keepLong keeps them (the chain lit from a box follows them)
     _visEdges(o) {
       const m = this._model;
       if (!m) return [];
-      const vis = this._visibleKeys(), f = this._flt(m.label), look = f.lookups && !(o && o.all), sel = o && o.layout ? null : this._sel;
-      return m.edges.filter((e) => vis.has(e.from) && vis.has(e.to) && f[e.role] !== false && !(look && e.lookup && e.from !== sel && e.to !== sel));
+      const vis = this._visibleKeys(), f = this._flt(m.label), all = !!(o && o.all), look = f.lookups && !all, sel = o && o.layout ? null : this._sel;
+      const cx = f.connectors && !all && !(o && o.keepLong), now = Date.now(), lay = !!(o && o.layout);
+      const shown = (e) => !lay && (e.from === sel || e.to === sel || this._focusEdges.has(e.id) || (this._liveE.get(e.id) || 0) > now);
+      // laid out: only what's long on the graph is left out (what's long where the boxes are now is drawn so)
+      const long = cx ? (lay ? ((L) => (e) => L.has(e.id))(this._longIds()) : this._isLong()) : null;
+      return m.edges.filter((e) => vis.has(e.from) && vis.has(e.to) && f[e.role] !== false && !(look && e.lookup && e.from !== sel && e.to !== sel)
+        && !(long && long(e) && !shown(e)));
+    }
+    // whether an arrow is long: on the graph (_longIds), or where its boxes are now (drawn far against the flow: across
+    // the fold of a wide function, or between boxes moved by hand)
+    _isLong() {
+      const m = this._model, L = this._longIds(), V = this._vert(), pitch = V ? NH + ROWG : NW + COLG;
+      return (e) => { if (L.has(e.id)) return true; const a = m.nodes.get(e.from), b = m.nodes.get(e.to); return !!a && !!b && a.x != null && b.x != null && drawnLong(a, b, V, pitch); };
+    }
+    _cxOn() { return !!this._model && this._flt(this._model.label).connectors; }
+    // a connector's other end: selected (so its arrows are drawn) and brought to the middle of the board
+    _cxGo(k) {
+      if (!this._model || !this._model.nodes.has(k)) return;
+      this._select(k);
+      this._centerOn(k);
+      const el = this._els.get(k);
+      if (el) { this._roveKey = k; el.focus({ preventScroll: true }); }
+    }
+    // the long arrows of the function as it's shown (lookups left out when they are), worked out once per shape, on
+    // what Auto-arrange lays out: the same boxes in the same order, the bundles as one box each. Taking the long
+    // arrows away can make others long (a loop closed another way), so again on what's left until none are: then
+    // every arrow Auto-arrange lays out is short in its own columns
+    _longIds() {
+      const m = this._model, f = this._flt(m.label), vis = this._visibleKeys();
+      const sig = [m.edges.length, vis.size, f.lookups, f.bundles, f.trigger, f.condition, f.source, f.action, f.call].join('|');
+      if (this._longMemo && this._longMemo.m === m && this._longMemo.sig === sig) return this._longMemo.set;
+      const keys = [...vis].filter((k) => !k.startsWith('tool:')).sort((a, b) => this._sortKey(a).localeCompare(this._sortKey(b)));
+      const all = this._visEdges({ layout: true, keepLong: true }).filter((e) => e.role !== 'tool'), set = new Set();
+      for (let round = 0; round < 6; round++) {
+        const left = all.filter((e) => !set.has(e.id)), B = this._bundlesOf(keys, left);
+        const G = B.length ? bundledGraph(keys, left, B) : { keys, edges: left };
+        const L = longArrows(G.keys, G.edges);
+        if (!L.size) break;
+        G.edges.forEach((e) => { if (L.has(e.id)) (e.of || [e]).forEach((x) => set.add(x.id)); });
+      }
+      this._longMemo = { m, sig, set };
+      return set;
+    }
+    // a box's long arrows: [{ k, out }], the box at the other end and whether the arrow leaves this one
+    _cxOf(key) {
+      if (!this._cxOn()) return [];
+      const long = this._isLong();
+      return this._visEdges({ keepLong: true }).filter((e) => (e.from === key || e.to === key) && long(e)).map((e) => ({ k: e.from === key ? e.to : e.from, out: e.from === key }));
     }
     _lookupsOn() { return !!this._model && this._flt(this._model.label).lookups; }
     _lookNames(keys) { const ns = keys.map((k) => this._boxName(k)); return ns.length > 8 ? T('and_more_2', { names: ns.slice(0, 8).join(', '), n: ns.length - 8 }) : ns.join(', '); }
@@ -1131,6 +1181,7 @@ export class FunctionsBoard extends HTMLElement {
         : this._scopeOf(k) === 'helpers' ? T('helpers') : n.domain === 'device' ? T('devices') : T('other');
       // lookups on (0.30.0): one whose only arrows are a table's isn't one with no arrows
       if (this._lookupsOn() && this._model.edges.some((e) => e.lookup && (e.from === k || e.to === k))) return T('looked_up_only', { kind });
+      if (this._cxOn() && this._cxOf(k).length) return T('only_long_arrows', { kind });
       return T('with_no_arrows', { kind });
     }
     _sortKey(k) {
@@ -1240,6 +1291,10 @@ export class FunctionsBoard extends HTMLElement {
       const lk = new Map(), lkBy = new Map();
       if (f.lookups) m.edges.forEach((e) => { if (e.lookup && vis.has(e.from) && vis.has(e.to) && f[e.role] !== false) { (lk.get(e.to) || lk.set(e.to, []).get(e.to)).push(e.from); (lkBy.get(e.from) || lkBy.set(e.from, []).get(e.from)).push(e.to); } });
       m.nodes.forEach((n, k) => { n.looks = lk.get(k) || null; n.lookedBy = lkBy.get(k) || null; });
+      // connectors on (0.30.0): each box's long arrows, out and in, marked on it
+      const cxs = f.connectors ? this._isLong() : null;
+      m.nodes.forEach((n) => { n.cxOut = null; n.cxIn = null; });
+      if (cxs) this._visEdges({ keepLong: true }).forEach((e) => { if (!cxs(e)) return; const a = m.nodes.get(e.from), b = m.nodes.get(e.to); (a.cxOut = a.cxOut || []).push(e.to); (b.cxIn = b.cxIn || []).push(e.from); });
       this._renderFrames();
       // drawn in place (0.10.0): a box still there is the same element, so the one with focus keeps it
       this._put(this._$.nodes, [...vis].map((k) => this._nodeHTML(m.nodes.get(k))).join(''));
@@ -1264,6 +1319,8 @@ export class FunctionsBoard extends HTMLElement {
         + (n.hidden ? `<span class="wr hid" title="${T('its_arrows_are_hidden_by')}">${P('n_hidden', n.hidden)}</span>` : '')
         + (n.looks ? `<span class="wr lku" title="${esc(T('lookups_t', { names: this._lookNames(n.looks) }))}"><ha-icon icon="mdi:table-search"></ha-icon>${n.looks.length}<span class="srt">${esc(P('lookups_n', n.looks.length))}</span></span>` : '')
         + (n.lookedBy && !n.looks ? `<ha-icon class="lkby" icon="mdi:table-arrow-right" title="${esc(T('looked_up_by_t', { names: this._lookNames(n.lookedBy) }))}"></ha-icon>` : '')
+        + (n.cxIn ? `<span class="wr cxm cxi" title="${esc(T('cx_in_t', { names: this._lookNames(n.cxIn) }))}"><ha-icon icon="mdi:arrow-collapse-right"></ha-icon>${n.cxIn.length}<span class="srt">${esc(P('cx_in_n', n.cxIn.length))}</span></span>` : '')
+        + (n.cxOut ? `<span class="wr cxm cxo" title="${esc(T('cx_out_t', { names: this._lookNames(n.cxOut) }))}"><ha-icon icon="mdi:arrow-expand-right"></ha-icon>${n.cxOut.length}<span class="srt">${esc(P('cx_out_n', n.cxOut.length))}</span></span>` : '')
         + ((this._layout(this._model.label).keep || []).includes(n.key) ? `<ha-icon class="kept" icon="mdi:pin" title="${T('kept_in_place_auto_arrange')}"></ha-icon>` : '');
       const vd = this._ver && this._ver.diff ? (this._ver.diff.changed.has(n.key) ? 'chg' : this._ver.diff.only.has(n.key) ? 'only' : '') : '';
       return `<div class="node ${n.kind} d-${esc(n.domain)}${vd ? ' vd-' + vd : ''}" data-key="${esc(n.key)}" role="button" tabindex="-1" style="left:${n.x}px;top:${n.y}px;width:${n.w}px;height:${n.h}px">`
@@ -1592,7 +1649,7 @@ export class FunctionsBoard extends HTMLElement {
       if (m && this._lit && !k) { this._focus = new Set(this._lit.keys); this._focusEdges = new Set(this._lit.edges); return; }
       if (!m || !k || !m.nodes.has(k)) return;
       const hl = this._data.ui.hl || {};
-      const r = focusSet(this._visEdges(), k, hl.mode || 'chain', hl.depth || 0);
+      const r = focusSet(this._visEdges({ keepLong: true }), k, hl.mode || 'chain', hl.depth || 0);
       this._focus = new Set(r.dist.keys()); this._focusEdges = r.edges; this._focusDist = r.dist;
     }
     _select(key) {
@@ -1704,6 +1761,10 @@ export class FunctionsBoard extends HTMLElement {
       if (logic && this._itemId(n)) groups[0].push({ act: 'trace', icon: 'mdi:timeline-clock-outline', text: T('traces_2') });
       if (this._canExplainTemplate(n)) groups[0].push({ act: 'ts-inspect', icon: 'mdi:code-braces-box', text: T('ts_explain_btn') });
       if (!n.key.includes(':') || n.domain === 'device') groups[0].push({ act: 'impact', icon: 'mdi:transit-connection-variant', text: T('imp_btn') });
+      // connectors on (0.30.0): where its long arrows go and come from, each one a step to that box
+      const cx = this._cxOf(n.key);
+      cx.slice(0, 8).forEach((c) => groups[0].push({ act: 'cx-go', data: { k: c.k }, icon: c.out ? 'mdi:arrow-expand-right' : 'mdi:arrow-collapse-right', text: c.out ? T('cx_go_to', { name: this._boxName(c.k) }) : T('cx_go_from', { name: this._boxName(c.k) }) }));
+      if (cx.length > 8) groups[0].push({ icon: 'mdi:dots-horizontal', text: P('cx_more', cx.length - 8), disabled: true });
       if (!logic && n.domain !== 'device' && ent && n.kind !== 'nodered' && this._editOf(n)) groups[0].push({ act: 'open', icon: 'mdi:information-outline', text: T('details') });
       if (this._canTest(n)) groups[1].push({ act: 'test', icon: 'mdi:flask-outline', text: T('test_2'), disabled: !full, title: full ? undefined : FULL_ONLY_TEST });
       if (n.domain === 'automation' && st) groups[1].push(this._watching(n.key) ? { act: 'watch', icon: 'mdi:eye-off-outline', text: T('stop_watching') } : { act: 'watch', icon: 'mdi:eye-outline', text: T('watch_triggers') });
@@ -1994,7 +2055,7 @@ export class FunctionsBoard extends HTMLElement {
         + (open ? `<div class="lg">${line('role-trigger')}<span>${T('triggers')}</span>${line('role-condition')}<span>${T('is_checked_or_read_by')}</span>${line('role-action')}<span>${T('changes_2')}</span>${line('role-call')}<span>${T('runs_script_call')}</span>${line('role-source')}<span>${T('is_read_by_a_helper')}</span>${line('loop')}<span>${T('loop_can_retrigger_itself')}</span>${line('role-tool')}<span>${T('a_test_button_or_a')}</span>`
           + `<svg width="38" height="14"><path d="M4,3 L16,3 L16,11 L30,11"></path><path d="M16,3 L30,3"></path><circle cx="16" cy="3" r="2.6" style="fill:var(--fb-edge)"></circle></svg><span>${T('one_line_that_branches_dot')}</span>`
           + `<svg width="38" height="14"><path d="M19,1 L19,13"></path><path d="M4,8 L15,8 A4,4 0 0 1 23,8 L34,8"></path></svg><span>${T('crosses_without_meeting')}</span>`
-          + `<svg width="38" height="14"><path d="M4,7 L34,7"></path><path class="ah" d="M15,7 L23,2.5 L23,11.5 z"></path></svg><span>${T('runs_back')}</span></div><div class="lgn"><span class="sw dashed"></span>${T('related_not_in_this_function')}<br><span class="sw pill"></span>${T('outside_item_it_touches')}<br><span class="sw st amber"></span>${T('unavailable')}<span class="sw st red"></span>${T('last_run_failed')}<span class="sw st blue"></span>${T('running')}<br><span class="cres-k ok">✓</span><span class="cres-k bad">✕</span> ${T('a_check_passes_or_fails')}${u.lookups ? `<br><ha-icon class="lgi" icon="mdi:table-search"></ha-icon> ${T('key_lookups')}` : ''}<br><span class="sw dashed2"></span>${T('simulated_state')}${this._sbxOn() ? `<br><span class="sw sbk"></span>${T('sbx_changed_key')}<br><span class="sw sbg"></span>${T('sbx_ghost_key')}` : ''}</div>` : ''));
+          + `<svg width="38" height="14"><path d="M4,7 L34,7"></path><path class="ah" d="M15,7 L23,2.5 L23,11.5 z"></path></svg><span>${T('runs_back')}</span></div><div class="lgn"><span class="sw dashed"></span>${T('related_not_in_this_function')}<br><span class="sw pill"></span>${T('outside_item_it_touches')}<br><span class="sw st amber"></span>${T('unavailable')}<span class="sw st red"></span>${T('last_run_failed')}<span class="sw st blue"></span>${T('running')}<br><span class="cres-k ok">✓</span><span class="cres-k bad">✕</span> ${T('a_check_passes_or_fails')}${u.lookups ? `<br><ha-icon class="lgi" icon="mdi:table-search"></ha-icon> ${T('key_lookups')}` : ''}${u.connectors ? `<br><ha-icon class="lgi" icon="mdi:arrow-expand-right"></ha-icon><ha-icon class="lgi" icon="mdi:arrow-collapse-right"></ha-icon> ${T('key_connectors')}` : ''}<br><span class="sw dashed2"></span>${T('simulated_state')}${this._sbxOn() ? `<br><span class="sw sbk"></span>${T('sbx_changed_key')}<br><span class="sw sbg"></span>${T('sbx_ghost_key')}` : ''}</div>` : ''));
     }
 
     /* ---------- view ---------- */
@@ -2104,7 +2165,7 @@ export class FunctionsBoard extends HTMLElement {
     // the trays as the boxes are now, and the arrows with each tray's members' arrows as one
     _bundleArrows(E) {
       // bundles from the arrows laid out (a box selected doesn't leave its tray for the lookups it shows)
-      const m = this._model, vis = [...this._visibleKeys()], B = this._bundlesOf(vis, this._lookupsOn() ? this._visEdges({ layout: true }) : E);
+      const m = this._model, vis = [...this._visibleKeys()], B = this._bundlesOf(vis, this._lookupsOn() || this._cxOn() ? this._visEdges({ layout: true }) : E);
       const trays = B.length ? trayRects(B, (k) => m.nodes.get(k), vis.map((k) => m.nodes.get(k))) : [];
       this._trays = trays;
       this._trayOf = new Map(trays.flatMap((t) => t.members.map((k) => [k, t.id])));
@@ -2217,6 +2278,7 @@ export class FunctionsBoard extends HTMLElement {
         { act: 'show-tog', data: { tog: 'suggest' }, checked: !!u.suggest, text: T('show_related_suggestions') },
         { act: 'show-tog', data: { tog: 'bundles' }, checked: !!u.bundles, text: T('show_bundles'), title: T('show_bundles_t') },
         { act: 'show-tog', data: { tog: 'lookups' }, checked: !!u.lookups, text: T('show_lookups'), title: T('show_lookups_t') },
+        { act: 'show-tog', data: { tog: 'connectors' }, checked: !!u.connectors, text: T('show_connectors'), title: T('show_connectors_t') },
         { act: 'nr-tog', checked: u0.nodered === true, text: T('show_node_red_flows'), title: T('reads_your_node_red_app') },
       ];
       // Node-RED switched on but not read: why, and the way to let the board in
@@ -2230,7 +2292,8 @@ export class FunctionsBoard extends HTMLElement {
       if (key === 'suggest') this._open(this._data.ui.current, true);
       else if (this._model) { this._place(); this._render(); }
       // lookups on: the boxes stay where they are until Auto-arrange lays them out without those arrows
-      if (key === 'lookups') this._renderLegend();
+      if (key === 'lookups' || key === 'connectors') this._renderLegend();
+      if (key === 'connectors' && on && this._model && this._longIds().size) this._toast(T('connectors_on'), [{ text: T('auto_arrange_now'), fn: () => this._arrange() }]);
       if (key === 'lookups' && on && this._model && this._model.edges.some((e) => e.lookup)) this._toast(T('lookups_on'), [{ text: T('auto_arrange_now'), fn: () => this._arrange() }]);
       this._refreshHl();
     }
@@ -2764,6 +2827,7 @@ export class FunctionsBoard extends HTMLElement {
           'lnk-pick': (el) => { if (this._arw) { this._arw.pick = +el.dataset.i; this._renderLinkDlg(); } },
           'nr-open': () => { this._closeMenu(); this._openNodeRed(); },
           'nr-tog': () => { this._closeMenu(); this._nrSet(this._data.ui.nodered !== true); },
+          'cx-go': (el) => { this._closeMenu(); this._cxGo(el.dataset.k); },
           'show-tog': (el) => { this._closeMenu(); const u = Object.assign({}, this._data.ui, this._model ? this._flt(this._model.label) : {}); this._setShow(el.dataset.tog, !u[el.dataset.tog]); },
           'lnk-kind': (el) => { if (this._arw) { this._arw.pick = Math.max(0, this._arw.choices.findIndex((c) => c.kind === el.dataset.k)); this._renderLinkDlg(); } },
         },

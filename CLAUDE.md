@@ -239,6 +239,17 @@ label; American English; the toolbar keeps its words.
   bundles found in `_bundleArrows`) leaves them all out; `{ all: true }` keeps them (spoken words, keyboard moves). Marks:
   `.lku` (looks up N, on the reader), `.lkby` (looked up), the Key's line; `_kindHead` groups a box only looked up as
   such (`looked_up_only`). The uses engine, Problems and the sandbox read configs, so they're untouched.
+- **Connectors** (0.30.0, `lib/connectors.js`): `longArrows(keys, edges)` finds arrows `LONG_SPAN` (3) or more columns
+  ahead or `LONG_BACK` (2) back, with the layout's own columns and loop arrows (`layeredOnce`'s rules); core's
+  `_longIds()` runs it on what Auto-arrange lays out (sorted keys, bundles as one box) and again on what's left until
+  none are long (memoised per shape). `_isLong()` adds `drawnLong`: drawn far against the flow where the boxes are now
+  (across a fold, or moved by hand). Layout → Show → **Draw long arrows as connectors** (`_flt(label).connectors`, per
+  person, default off): `_visEdges()` leaves them out unless an end is `_sel`, it's in `_focusEdges` (a chain or a run
+  lit) or live; `{ layout: true }` leaves out `_longIds()` only; `{ keepLong: true }` keeps them (the focus, `_cxOf`).
+  Marks `.cxo`/`.cxi` with counts, the Key's line, More's **Go to** (`cx-go`, `_cxGo`). `_kindHead` names a box with only
+  long arrows (`only_long_arrows`). A side too short for more than three ports when its arrows sit in buses at their
+  other ends can still come out under 16 px with lookups on (a router limit, not fixed: changing the bus rule moved
+  the crowding elsewhere).
 - **Top to bottom** (`layout.dir = 'down'`) reuses all of it on a board turned a quarter turn: boxes are laid out
   and routed with width and height swapped, then the arrows are drawn inside `<g transform="matrix(0 1 1 0 0 0)">`
   (a reflection across the diagonal). Text and marks are placed outside the group so they aren't mirrored. Wide

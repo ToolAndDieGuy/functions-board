@@ -115,3 +115,23 @@ const { laneSpread, layeredOnce, spreadEnds, ROWG } = require('./lib/board-lib')
   const out = spawnSync(process.execPath, ['-e', code], { timeout: 20000, encoding: 'utf8' });
   check('a box wider than a row doesn\'t hang the layout (top to bottom)', out.stdout === 'ok', { status: out.status, signal: out.signal, err: (out.stderr || '').slice(-300) });
 }
+
+// ---- connectors (0.30.0, lib/connectors.js): which arrows are long, on the graph before any layout
+{
+  const { longArrows, LONG_SPAN, LONG_BACK } = require('./lib/board-lib');
+  // a chain sensor → automation → script → light → helper, with arrows that skip ahead and run back
+  const ks = ['binary_sensor.door', 'automation.a', 'script.b', 'light.c', 'input_boolean.d'];
+  const chain = [E(ks[0], ks[1], 'trigger'), E(ks[1], ks[2], 'call'), E(ks[2], ks[3], 'action'), E(ks[3], ks[4], 'action')];
+  const skip2 = E(ks[1], ks[3], 'action'), skip3 = E(ks[0], ks[4], 'action'), back1 = E(ks[3], ks[2], 'call'), back3 = E(ks[4], ks[1], 'condition');
+  const skip3b = E(ks[1], ks[4], 'action'), back2 = E(ks[3], ks[1], 'call');
+  const L = longArrows(ks, chain.concat([skip2, skip3, skip3b, back1, back2, back3]));
+  check('connectors: an arrow skipping three columns or more is long; one skipping two isn\'t; the chain\'s own arrows aren\'t',
+    LONG_SPAN === 3 && L.has(skip3.id) && L.has(skip3b.id) && !L.has(skip2.id) && chain.every((e) => !L.has(e.id)), [...L]);
+  check('connectors: an arrow running back two columns or more is long; one running back one isn\'t',
+    LONG_BACK === 2 && L.has(back3.id) && L.has(back2.id) && !L.has(back1.id), [...L]);
+  // a starting point sits just before the box it leads to, as in the layout: a setting read three steps in isn't long
+  const late = E('input_number.limit', ks[3], 'condition');
+  const L2 = longArrows(ks.concat('input_number.limit'), chain.concat([late]));
+  check('connectors: a starting point is placed just before what it leads to, so its arrow isn\'t long', !L2.has(late.id), [...L2]);
+  check('connectors: nothing long in a function without far arrows', longArrows(ks, chain).size === 0, null);
+}

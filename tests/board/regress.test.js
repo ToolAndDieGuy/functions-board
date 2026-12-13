@@ -2936,7 +2936,7 @@ test('0.18.0 layout: one toolbar row (Add, Undo, Redo, Layout, the inspect tools
   await fbq(page, '.tools [data-act="layout-menu"]').click();
   const lay = await fbq(page, '.menu').evaluate((m) => [...m.querySelectorAll('[data-act]')].map((b) => b.dataset.act));
   // (0.24.0: then Show, what the board shows, moved out of the Key)
-  check('0.18.0 Layout: frame, note, auto-arrange, which way it flows, arrows, then Show', JSON.stringify(lay) === JSON.stringify(['frame', 'note', 'arr-go', 'arr-dir', 'arr-dir', 'hl', 'show-tog', 'show-tog', 'show-tog', 'show-tog', 'nr-tog']), lay);
+  check('0.18.0 Layout: frame, note, auto-arrange, which way it flows, arrows, then Show', JSON.stringify(lay) === JSON.stringify(['frame', 'note', 'arr-go', 'arr-dir', 'arr-dir', 'hl', 'show-tog', 'show-tog', 'show-tog', 'show-tog', 'show-tog', 'nr-tog']), lay);
   await page.keyboard.press('Escape');
   // the mode
   check('0.18.0 Organize only is shown beside the title', /Organize only/.test(await fbq(page, '.title .modechip').innerText()));
@@ -5592,7 +5592,7 @@ test('0.24.0 Layout → Show: what the board shows, out of the Key', async ({ br
   check('0.24.0 the Key has no switches any more', await el(page, (bb) => bb._$.legend.querySelectorAll('input').length === 0 && !!bb._$.legend.querySelector('.lgn')), null);
   await fbq(page, '[data-act="layout-menu"]').click();
   const items = await el(page, (bb) => [...bb._$.board.querySelectorAll('.menu [role="menuitemcheckbox"]')].map((x) => [x.dataset.act, x.dataset.tog || '', x.getAttribute('aria-checked')]));
-  check('0.24.0 Layout → Show: outside items, suggestions, bundles (0.28.0), lookup-table arrows (0.30.0, off) and Node-RED flows as switches in the menu', JSON.stringify(items) === JSON.stringify([['show-tog', 'outside', 'true'], ['show-tog', 'suggest', 'true'], ['show-tog', 'bundles', 'true'], ['show-tog', 'lookups', 'false'], ['nr-tog', '', 'false']]), items);
+  check('0.24.0 Layout → Show: outside items, suggestions, bundles (0.28.0), lookup-table arrows and connectors (0.30.0, off) and Node-RED flows as switches in the menu', JSON.stringify(items) === JSON.stringify([['show-tog', 'outside', 'true'], ['show-tog', 'suggest', 'true'], ['show-tog', 'bundles', 'true'], ['show-tog', 'lookups', 'false'], ['show-tog', 'connectors', 'false'], ['nr-tog', '', 'false']]), items);
   await fbq(page, '.menu [data-act="show-tog"][data-tog="outside"]').click();
   check('0.24.0 ... switching one changes what the board shows (for this function)', await until(() => el(page, (bb) => (bb._flt(bb._model.label).outside === false) || null), 3000).catch(() => false), null);
   await fbq(page, '[data-act="layout-menu"]').click();
@@ -5875,5 +5875,84 @@ test('0.30.0 lookup-table arrows on demand: off as before; on, drawn for the box
   const back = await state();
   check('0.30.0 ... turned off again: drawn as before', back.drawnLookups === back.lookups && !back.mark, back);
   check('0.30.0 lookup tables: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+// 0.30.0 connectors (Layout → Show, off unless turned on): an arrow that skips three columns or more, or runs back two
+// or more (on the graph, so Auto-arrange lays out without it), or is drawn far against the flow where the boxes are
+// now, is marked at both ends instead of drawn across; selecting an end draws it, More goes to the other end, a chain
+// lit from a box follows it
+test('0.30.0 connectors: off as before; on, long arrows marked at their ends, drawn for the box selected, More goes to the other end', async ({ browser, fake }) => {
+  const { loadFunction } = require('./yamlhome');
+  const { ctx, page } = await session(browser, 'owner', { viewport: { width: 1600, height: 1000 } });
+  const label = await loadFunction(fake, twinUnits(), 'Twin units');
+  await el(page, (b, l) => { b._store.changed('reg'); b._data.functions.push(l); }, label);
+  await fake.idle(500);
+  await el(page, (b, l) => b._open(l), label);
+  await fbq(page, '.nodes .node').first().waitFor({ timeout: 20000 });
+  await fake.idle(500);
+  const state = () => el(page, (b) => {
+    const vis = [...b._visibleKeys()].map((k) => b._model.nodes.get(k));
+    const x0 = Math.min(...vis.map((n) => n.x)), x1 = Math.max(...vis.map((n) => n.x + n.w)), y0 = Math.min(...vis.map((n) => n.y)), y1 = Math.max(...vis.map((n) => n.y + n.h));
+    const L = b._longIds(), drawn = new Set(b._visEdges().map((e) => e.id));
+    return { area: (x1 - x0) * (y1 - y0), long: [...L], drawnLong: [...L].filter((id) => drawn.has(id)).length,
+      outs: [...b._els.values()].filter((x) => x.querySelector('.cxo')).length, ins: [...b._els.values()].filter((x) => x.querySelector('.cxi')).length, key: /Long arrows out of it/.test(b._$.legend.textContent) };
+  });
+  await el(page, (b) => { b._data.ui.legend = true; b._arrange(); b._renderLegend(); });
+  const off = await state();
+  check('0.30.0 connectors: the function has long arrows, drawn as before while the setting is off (its default), nothing marked',
+    off.long.length > 0 && off.drawnLong === off.long.length && !off.outs && !off.ins && !off.key, off);
+  await el(page, (b) => b._setShow('connectors', true));
+  const toast = await el(page, (b) => ({ text: b._$.toast.hidden ? '' : b._$.toast.textContent, btn: [...b._$.toast.querySelectorAll('button')].map((x) => x.textContent).join('|') }));
+  check('0.30.0 ... turned on: it says so, with Auto-arrange there', /Long arrows now show as marks/.test(toast.text) && /Auto-arrange/.test(toast.btn), toast);
+  await el(page, (b) => { b._arrange(); b._renderLegend(); });
+  await page.waitForTimeout(300);
+  const on = await state();
+  check('0.30.0 ... on: no long arrow drawn, their ends marked (out and in), the Key explains the marks', on.drawnLong === 0 && on.outs > 0 && on.ins > 0 && on.key, on);
+  check('0.30.0 ... Auto-arrange lays the function out without them, no bigger than before', on.area <= off.area, { on: on.area, off: off.area });
+  const rc = await board(page).evaluate(routeCheck, { min: 16 });
+  check('0.30.0 ... and the arrows still drawn keep 16 px apart, none through a box', !rc.close && !rc.through, rc);
+  const laid = await el(page, (b) => { const L = b._longIds(); return b._visEdges({ layout: true }).filter((e) => L.has(e.id)).length; });
+  check('0.30.0 ... Auto-arrange is given none of the long arrows', laid === 0, laid);
+  // a box with a long arrow out: selected, that arrow drawn; More lists where it goes; going there selects the other end
+  const pick = await el(page, (b) => { const L = b._longIds(), e = b._model.edges.find((x) => L.has(x.id) && b._visibleKeys().has(x.from) && b._visibleKeys().has(x.to) && !x.from.includes(':')); return e && { id: e.id, from: e.from, to: e.to }; });
+  await el(page, (b, k) => b._select(k), pick.from);
+  const sel = await el(page, (b, id) => b._visEdges().some((e) => e.id === id), pick.id);
+  check('0.30.0 ... the box selected: its long arrow drawn', sel, pick);
+  const selOff = await el(page, (b, p) => { const hl = b._data.ui.hl; b._data.ui.hl = { mode: 'off' }; b._select(null); b._select(p.from); const r = b._visEdges().some((e) => e.id === p.id); b._data.ui.hl = hl; b._select(null); b._select(p.from); return r; }, pick);
+  check('0.30.0 ... also with the Arrows menu lighting nothing around it', selOff, pick);
+  const chain = await el(page, (b, p) => {
+    const L = b._longIds(), vis = b._visibleKeys(), E = b._model.edges.filter((x) => vis.has(x.from) && vis.has(x.to));
+    let r = null;
+    // (a chain follows what a box sets off, and what that sets off; a check only one step)
+    E.filter((x) => L.has(x.id) && x.role !== 'condition').some((lg) => { const up = E.find((x) => x.to === lg.from && !L.has(x.id) && x.role !== 'condition' && x.from !== lg.to && !x.from.includes(':')); if (up) r = { lg: lg.id, up: up.from }; return !!up; });
+    if (!r) return null;
+    b._select(r.up);
+    r.drawn = b._visEdges().some((e) => e.id === r.lg);
+    b._select(p.from);
+    return r;
+  }, pick);
+  check('0.30.0 ... and the chain lit from a box before it follows it too', chain && chain.drawn, chain);
+  await fbq(page, '.nodebar [data-act="node-more"]').click();
+  const items = await el(page, (b) => [...b._$.board.querySelectorAll('.menu [data-act="cx-go"]')].map((x) => ({ k: x.dataset.k, t: x.textContent })));
+  check('0.30.0 ... More lists where its long arrows go, by name', items.some((x) => x.k === pick.to && /Go to/.test(x.t)), items);
+  await fbq(page, `.menu [data-act="cx-go"][data-k="${pick.to}"]`).click();
+  const went = await el(page, (b) => ({ sel: b._sel, focus: (b.shadowRoot.activeElement || {}).dataset ? b.shadowRoot.activeElement.dataset.key : null }));
+  check('0.30.0 ... Go to selects the box at the other end and gives it the focus', went.sel === pick.to && went.focus === pick.to, went);
+  // a box moved by hand far behind what it leads to: that arrow is drawn as a connector too
+  await el(page, (b) => b._select(null));
+  const moved = await el(page, (b) => {
+    const L = b._longIds(), e = b._model.edges.find((x) => !L.has(x.id) && x.role === 'call' && b._visibleKeys().has(x.from) && b._visibleKeys().has(x.to));
+    if (!e) return null;
+    const a = b._model.nodes.get(e.from), t = b._model.nodes.get(e.to), was = b._cxOf(e.to).length;
+    t.x = a.x - 2000; t.y = a.y;
+    b._render();
+    return { id: e.id, drawn: b._visEdges().some((x) => x.id === e.id), was, now: b._cxOf(e.to).length };
+  });
+  check('0.30.0 ... an arrow drawn far against the flow (its box moved by hand) is a connector too', moved && !moved.drawn && moved.now > moved.was, moved);
+  await el(page, (b) => { b._arrange(); b._setShow('connectors', false); });
+  const back = await state();
+  check('0.30.0 ... turned off again: drawn as before', back.drawnLong === back.long.length && !back.outs, back);
+  check('0.30.0 connectors: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });

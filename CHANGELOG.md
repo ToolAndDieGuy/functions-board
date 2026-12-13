@@ -8,6 +8,12 @@
   Draw lookup-table arrows only when selected** draws those arrows when you select either end, marks the box with how
   many it looks up, and lets Auto-arrange lay the function out without them. On a function built around such tables
   that's half the size or less. It's off unless you turn it on, and only for you.
+- **Long arrows as connectors.** **Layout → Show → Draw long arrows as connectors** marks an arrow that skips three or
+  more columns, or runs back two or more, at its two ends instead of drawing it across the function, like the
+  off-sheet connectors on a drawing, and Auto-arrange lays the function out without them. An arrow drawn far against
+  the flow (across the fold of a wide function, or between boxes you moved) is one too. Selecting either end draws
+  it, as does a lit chain or a run; the box's More lists where its long arrows go, with **Go to**. Off unless you turn
+  it on, and only for you.
 
 ## 0.29.0 (2026-12-13)
 
