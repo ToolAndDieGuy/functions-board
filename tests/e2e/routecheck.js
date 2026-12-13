@@ -35,6 +35,8 @@ function routeCheck(el, opt) {
     const [fk, tk] = R.boxes[s.ri];
     m.nodes.forEach((b0, k) => {
       if (k === fk || k === tk || !el._visibleKeys().has(k)) return;
+      // a folded section's pieces aren't drawn (0.30.0): its box is the box arrows go to
+      if (el._secInto && el._secInto().has(k)) return;
       // top to bottom, routes are in the frame turned a quarter turn: turn the box the same way
       const b = R.vert ? { x: b0.y, y: b0.x, w: b0.h, h: b0.w } : b0;
       const x0 = s.vert ? s.c : s.lo, x1 = s.vert ? s.c : s.hi, y0 = s.vert ? s.lo : s.c, y1 = s.vert ? s.hi : s.c;

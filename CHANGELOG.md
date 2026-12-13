@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.30.0 (2026-12-13)
 
 ### Added
 - **Lookup-table arrows only when you want them.** A script that serves several devices often looks them up in a table
@@ -14,6 +14,11 @@
   the flow (across the fold of a wide function, or between boxes you moved) is one too. Selecting either end draws
   it, as does a lit chain or a run; the box's More lists where its long arrows go, with **Go to**. Off unless you turn
   it on, and only for you.
+- **Sections.** A frame can be made a **section**, with a list of its pieces that only you change (**Make a section**
+  on the frame's bar, **More → Add to section** or **Take out of section** on a box). **Fold** draws it as one box
+  with one arrow to each box outside it, lit with its pieces and laid out as one box by Auto-arrange; **Open** shows
+  just its pieces and what they're wired to, at places of their own, with a bar back to the whole function. Folding
+  and opening are your own view; the section itself is shared and undoable.
 
 ## 0.29.0 (2026-12-13)
 

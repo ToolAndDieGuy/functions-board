@@ -1,4 +1,4 @@
-style {111321 chars, #5475d780}
+style {114034 chars, #3d0d0494}
 div.board.m-panel.pc
   aside.list
     div.lhead
@@ -356,6 +356,7 @@ Related, not in this function. Select it to add it."
             ha-icon icon="mdi:map-legend"
         div.loading hidden | Reading configs…
         div.vtabs hidden
+        div.secbar aria-label="Section open" hidden role="navigation"
         div.sbxpill hidden | Sandbox: nothing here changes your home
           ha-icon icon="mdi:flask-outline"
         div.litbar hidden

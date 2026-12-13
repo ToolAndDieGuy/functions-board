@@ -5678,7 +5678,7 @@ function twinUnits() {
   fn.script.send_alert = { alias: 'Send alert', sequence: [{ variables: { fz: map } }, { action: 'input_text.set_value', target: { entity_id: '{{ fz[unit].reason }}' }, data: { value: 'x' } }, { action: 'input_boolean.turn_on', target: { entity_id: '{{ fz[unit].alarm }}' } }, { action: 'notify.phone' }, { action: 'persistent_notification.create', data: { message: 'x' } }] };
   fn.script.announce = { alias: 'Announce', sequence: [{ variables: { vol: "{{ states('input_number.volume') }}" } }, { action: 'media_player.volume_set', target: { entity_id: ['media_player.kitchen', 'media_player.hall'] }, data: { volume_level: '{{ vol }}' } }] };
   fn.script.repeat_alarm = { alias: 'Repeat alarm', sequence: [{ repeat: { while: [{ condition: 'state', entity_id: U.map((u) => map[u].alarm), match: 'any', state: 'on' }], sequence: [{ action: 'script.announce' }, { wait_template: "{{ is_state('input_boolean.north_alarm','off') }}", timeout: { minutes: "{{ states('input_number.repeat_minutes') }}" } }] } }] };
-  fn.script.pause_tonight = { alias: 'Pause tonight', sequence: [{ action: 'automation.turn_off', target: { entity_id: 'automation.monitor' } }, { action: 'input_boolean.turn_off', target: { entity_id: U.map((u) => map[u].alarm) } }, { action: 'notify.phone' }] };
+  fn.script.pause_alarms = { alias: 'Pause alarms', sequence: [{ action: 'automation.turn_off', target: { entity_id: 'automation.monitor' } }, { action: 'input_boolean.turn_off', target: { entity_id: U.map((u) => map[u].alarm) } }, { action: 'notify.phone' }] };
   const trig = (ids, extra) => Object.assign({ trigger: 'state', entity_id: ids }, extra || {});
   fn.automation.push({ id: 'monitor', alias: 'Monitor', variables: { fz: map, offline: "{{ states('input_number.offline_minutes') }}", nopower: "{{ states('input_number.no_power_minutes') }}", delay: "{{ states('input_number.temp_delay') }}" },
     triggers: [trig(U.map((u) => map[u].plug), { to: 'off' }), trig(U.map((u) => map[u].pob)), trig(U.flatMap((u) => [map[u].off, map[u].on])), trig(U.map((u) => map[u].svc), { to: 'off' }), trig(U.map((u) => map[u].run), { to: 'on' }),
@@ -5692,7 +5692,7 @@ function twinUnits() {
   fn.automation.push({ id: 'nightly', alias: 'Nightly check', triggers: [{ trigger: 'time_pattern', minutes: '/10' }, trig(U.map((u) => map[u].run), { to: 'off' })],
     actions: [{ action: 'input_text.set_value', target: { entity_id: 'input_text.not_running' }, data: { value: "{{ states('input_text.not_running') }}" } }, { action: 'notify.phone' }, { action: 'automation.turn_off', target: { entity_id: 'automation.monitor' } }] });
   fn.automation.push({ id: 'resume', alias: 'Resume', triggers: [{ trigger: 'time', at: '07:00:00' }, { trigger: 'event', event_type: 'mobile_app_notification_action', event_data: { action: 'PAUSE' } }],
-    actions: [{ action: 'script.pause_tonight' }, { action: 'automation.turn_on', target: { entity_id: 'automation.monitor' } }, { action: 'notify.phone' }] });
+    actions: [{ action: 'script.pause_alarms' }, { action: 'automation.turn_on', target: { entity_id: 'automation.monitor' } }, { action: 'notify.phone' }] });
   return fn;
 }
 test('0.28.0 a function shaped like a real tangle: bundled, laid out both ways with no arrows within 16 px, none through a box, every crossing hops', async ({ browser, fake }) => {
@@ -5954,5 +5954,109 @@ test('0.30.0 connectors: off as before; on, long arrows marked at their ends, dr
   const back = await state();
   check('0.30.0 ... turned off again: drawn as before', back.drawnLong === back.long.length && !back.outs, back);
   check('0.30.0 connectors: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+// 0.30.0 sections, built on frames: a frame made a section holds its own list of pieces (shared, undoable, changed
+// only by the person); folded (the person's own) it's one box with one arrow to each box outside it, lit with its
+// pieces, laid out as one box by Auto-arrange with its pieces moved along; asking for a piece unfolds it; Open shows
+// only its pieces and what they're wired to, at places of their own, nothing on the whole board moved
+test('0.30.0 sections: make, add and take out, fold, light, Auto-arrange, unfold by asking, open, back, turn back into a frame', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { loadFunction } = require('./yamlhome');
+  const { ctx, page } = await session(browser, 'owner', { viewport: { width: 1600, height: 1000 } });
+  const label = await loadFunction(fake, twinUnits(), 'Twin units');
+  await el(page, (b, l) => { b._store.changed('reg'); b._data.functions.push(l); }, label);
+  await fake.idle(500);
+  await el(page, (b, l) => b._open(l), label);
+  await fbq(page, '.nodes .node').first().waitFor({ timeout: 20000 });
+  await fake.idle(500);
+  const S = ['script.pause_alarms', 'automation.resume', 'script.repeat_alarm', 'script.announce'];
+  await el(page, (b) => { b._arrange(); b._undoStack = []; b._redoStack = []; b._renderUndo(); });
+  // a frame around one box, made a section from its bar
+  await el(page, (b, k) => { const n = b._model.nodes.get(k), L = b._layout(b._model.label); L.frames.push({ id: 'fsec', title: 'Pause and resume', x: n.x - 12, y: n.y - 40, w: n.w + 24, h: n.h + 52 }); b._save(); b._render(); b._selectFrame('fsec'); }, S[0]);
+  await fbq(page, '.framebar [data-act="sec-make"]').click();
+  const made = await el(page, (b) => { const f = b._layout(b._model.label).frames.find((x) => x.id === 'fsec'); return { members: f.section && f.section.members, step: b._undoStack[b._undoStack.length - 1].text, fold: !!b._$.framebar.querySelector('[data-act="sec-fold"]'), open: !!b._$.framebar.querySelector('[data-act="sec-open"]'), tag: (b._$.frames.querySelector('.frame.sec .sectag') || {}).textContent }; });
+  check('0.30.0 sections: Make a section on a frame\'s bar: what\'s inside it is its list, one undo step; Fold and Open on its bar, what it holds on its heading',
+    JSON.stringify(made.members) === JSON.stringify([S[0]]) && /Make a section/.test(made.step) && made.fold && made.open && /1 script/.test(made.tag), made);
+  // More on a box: Add to section; the rest added the same way
+  await el(page, (b, k) => b._select(k), S[1]);
+  await fbq(page, '.nodebar [data-act="node-more"]').click();
+  await fbq(page, '.menu [data-act="sec-add"][data-fid="fsec"]').click();
+  await el(page, (b, ks) => ks.forEach((k) => b._secAdd(k, 'fsec')), S.slice(2));
+  const added = await el(page, (b) => ({ members: b._layout(b._model.label).frames.find((x) => x.id === 'fsec').section.members, toast: b._$.toast.textContent }));
+  check('0.30.0 ... More → Add to section puts a box in its list, and says so', JSON.stringify(added.members) === JSON.stringify(S) && /is in Pause and resume now/.test(added.toast), added);
+  // a piece dropped outside its section asks, and changes nothing until asked
+  const asked = await el(page, (b, k) => { const n = b._model.nodes.get(k), f = b._layout(b._model.label).frames.find((x) => x.id === 'fsec'); const was = { x: n.x, y: n.y }; n.x = f.x + f.w + 3000; b._secAsk(n); const r = { toast: b._$.toast.textContent, still: b._layout(b._model.label).frames.find((x) => x.id === 'fsec').section.members.includes(k), btn: [...b._$.toast.querySelectorAll('button')].map((x) => x.textContent).join('|') }; n.x = was.x; n.y = was.y; return r; }, S[3]);
+  check('0.30.0 ... a piece dropped outside its section asks whether to take it out, and stays in it until then', /outside Pause and resume but still one of its pieces/.test(asked.toast) && asked.still && /Take it out/.test(asked.btn), asked);
+  // folded: one box, the pieces not drawn, their arrows merged into the box's, the box named with what it holds
+  const offs0 = await el(page, (b, ks) => { const f = b._layout(b._model.label).frames.find((x) => x.id === 'fsec'); return ks.map((k) => { const p = b._layout(b._model.label).nodes[k]; return [p.x - f.x, p.y - f.y]; }); }, S);
+  await el(page, (b) => b._selectFrame('fsec'));
+  await fbq(page, '.framebar [data-act="sec-fold"]').click();
+  await page.waitForTimeout(200);
+  const folded = await el(page, (b, ks) => ({
+    hidden: ks.every((k) => b._els.get(k).classList.contains('infold')), box: !!b._$.frames.querySelector('.frame.folded .secbox'),
+    aria: (b._$.frames.querySelector('.frame.folded .secbox') || {}).textContent,
+    ids: b._ortho.ids.filter((id) => ks.some((k) => id.split('>').includes(k))).length, toBox: b._ortho.ids.filter((id) => id.includes('sec:fsec')).length,
+    unfold: !!b._$.framebar.querySelector('[data-act="sec-unfold"]'), step: b._undoStack.length,
+  }), S);
+  check('0.30.0 ... Fold: the pieces aren\'t drawn, one box stands for them, named with what it holds, every arrow of theirs drawn to it; Unfold on its bar',
+    folded.hidden && folded.box && /^Section Pause and resume, folded: 3 scripts · 1 automation/.test(folded.aria) && folded.ids === 0 && folded.toBox > 0 && folded.unfold, folded);
+  check('0.30.0 ... folding is the person\'s own view: no undo step for it', folded.step === 4, folded.step);
+  const rc = await board(page).evaluate(routeCheck, { min: 16 });
+  check('0.30.0 ... the arrows to it keep 16 px apart and none run through a box', !rc.close && !rc.through, rc);
+  // lit with its pieces
+  const lit = await el(page, (b) => { b._select('automation.alarm_handler'); const r = b._$.frames.querySelector('.frame.folded').classList.contains('lit'); b._select(null); return r; });
+  check('0.30.0 ... lit when a chain lit on the board runs through its pieces', lit, null);
+  // Auto-arrange: laid out as one box, its pieces moved with it
+  await el(page, (b) => b._arrange());
+  const offs1 = await el(page, (b, ks) => { const f = b._layout(b._model.label).frames.find((x) => x.id === 'fsec'); return ks.map((k) => { const p = b._layout(b._model.label).nodes[k]; return [p.x - f.x, p.y - f.y]; }); }, S);
+  check('0.30.0 ... Auto-arrange lays it out as one box and moves its pieces with it', JSON.stringify(offs1) === JSON.stringify(offs0), { offs0, offs1 });
+  const rc2 = await board(page).evaluate(routeCheck, { min: 16 });
+  // (the router's known limit, CLAUDE.md "Connectors": two arrows into one small side can come in 10 px apart; nothing else)
+  const end = (id) => id.split('>').pop(), shortSide = (rc2.sample || []).every((x) => end(x.a) === end(x.b) && x.gap >= 9.5);
+  check('0.30.0 ... and after it no arrow runs through a box, and none closer than 16 px but two into one small side', !rc2.through && rc2.close <= 2 && shortSide, rc2);
+  // the keyboard: the folded box takes the focus; Enter selects it and moves the focus to its bar
+  await el(page, (b) => { b._selectFrame(null); b._$.frames.querySelector('.frame.folded .secbox').focus(); });
+  await page.keyboard.press('Enter');
+  const kb = await el(page, (b) => ({ sel: b._selFrame, focus: (b.shadowRoot.activeElement || {}).closest ? !!b.shadowRoot.activeElement.closest('.framebar') : false }));
+  check('0.30.0 ... the folded box takes the focus, and Enter selects it with the focus on its bar', kb.sel === 'fsec' && kb.focus, kb);
+  // asking for a piece (search, Problems, Go to) unfolds its section
+  await el(page, (b, k) => { b._selectFrame(null); b._select(k); }, S[2]);
+  const shown = await el(page, (b, k) => ({ folded: b._secIsFolded('fsec'), sel: b._sel, hidden: b._els.get(k).classList.contains('infold'), toast: b._$.toast.textContent }), S[2]);
+  check('0.30.0 ... asking for a piece of a folded section unfolds it, and says so', !shown.folded && shown.sel === S[2] && !shown.hidden && /Unfolded Pause and resume/.test(shown.toast), shown);
+  // Open: only its pieces and what they're wired to, at places of their own; nothing on the whole board moves
+  const L0 = await el(page, (b) => JSON.stringify(b._layout(b._model.label).nodes));
+  await el(page, (b) => { b._select(null); b._selectFrame('fsec'); });
+  await fbq(page, '.framebar [data-act="sec-open"]').click();
+  await page.waitForTimeout(200);
+  const view = await el(page, (b, ks) => {
+    const vis = [...b._visibleKeys()], ports = vis.filter((k) => !ks.includes(k));
+    const wired = new Set(b._model.edges.filter((e) => ks.includes(e.from) !== ks.includes(e.to) && (ks.includes(e.from) || ks.includes(e.to))).map((e) => (ks.includes(e.from) ? e.to : e.from)));
+    return { pieces: ks.every((k) => vis.includes(k)), ports: ports.every((k) => wired.has(k)) && ports.length > 0, marked: ports.every((k) => b._els.get(k).classList.contains('secport')),
+      frames: b._$.frames.querySelectorAll('.frame').length, bar: b._$.secbar.hidden ? '' : b._$.secbar.textContent, focus: (b.shadowRoot.activeElement || {}).dataset ? b.shadowRoot.activeElement.dataset.act : null };
+  }, S);
+  check('0.30.0 ... Open: its pieces, and only the boxes outside it they\'re wired to, marked as such; no frames; a bar back to the function with the focus on it',
+    view.pieces && view.ports && view.marked && view.frames === 0 && /Twin units.*Pause and resume/.test(view.bar) && view.focus === 'sec-close', view);
+  await el(page, (b) => { b._arrange(); });
+  const kept = await el(page, (b, L0) => ({ same: JSON.stringify(b._layout(b._model.label).nodes) === L0, own: Object.keys(b._layout(b._model.label).frames.find((x) => x.id === 'fsec').section.view.nodes).length }), L0);
+  check('0.30.0 ... Auto-arrange inside it keeps its own places and moves nothing on the whole board', kept.same && kept.own > 0, kept);
+  // a port's More goes to it on the whole board
+  const port = await el(page, (b, ks) => [...b._visibleKeys()].find((k) => !ks.includes(k) && !k.includes(':')), S);
+  await el(page, (b, k) => b._select(k), port);
+  await fbq(page, '.nodebar [data-act="node-more"]').click();
+  await fbq(page, '.menu [data-act="sec-goto"]').click();
+  const went = await el(page, () => null).then(() => el(page, (b) => ({ open: b._secViewOn(), sel: b._sel, bar: b._$.secbar.hidden })));
+  check('0.30.0 ... a port\'s More shows it on the whole function, selected, with the section closed', !went.open && went.sel === port && went.bar, went);
+  const back = await el(page, (b, L0) => JSON.stringify(b._layout(b._model.label).nodes) === L0, L0);
+  check('0.30.0 ... and the whole board is as it was', back, null);
+  // Turn back into a frame: the list goes, the frame and its boxes stay
+  await el(page, (b) => { b._select(null); b._selectFrame('fsec'); });
+  await fbq(page, '.framebar [data-act="sec-unmake"]').click();
+  const plain = await el(page, (b) => { const f = b._layout(b._model.label).frames.find((x) => x.id === 'fsec'); return { frame: !!f, section: !!(f && f.section) }; });
+  check('0.30.0 ... Turn back into a frame: the frame stays, the section goes', plain.frame && !plain.section, plain);
+  await el(page, (b) => b._undo());
+  check('0.30.0 ... and Undo brings the section back', await el(page, (b) => !!b._layout(b._model.label).frames.find((x) => x.id === 'fsec').section), null);
+  check('0.30.0 sections: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });

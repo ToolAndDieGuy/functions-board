@@ -12,9 +12,24 @@ export function cleanLayout(L) {
   Object.entries(src.nodes && typeof src.nodes === 'object' ? src.nodes : {}).forEach(([k, p]) => {
     if (p && typeof p === 'object' && k.length < 300) out.nodes[k] = { x: num(p.x, 0), y: num(p.y, 0) };
   });
+  const listed = new Set();
   (Array.isArray(src.frames) ? src.frames : []).forEach((f) => {
     if (!f || !SAFE_ID.test(String(f.id))) return;
-    out.frames.push({ id: String(f.id), title: String(f.title == null ? T('frame') : f.title).slice(0, 200), x: num(f.x, 0), y: num(f.y, 0), w: Math.max(200, num(f.w, 540)), h: Math.max(120, num(f.h, 340)) });
+    const fr = { id: String(f.id), title: String(f.title == null ? T('frame') : f.title).slice(0, 200), x: num(f.x, 0), y: num(f.y, 0), w: Math.max(200, num(f.w, 540)), h: Math.max(120, num(f.h, 340)) };
+    // a section (0.30.0): its list of pieces, each piece in one section at most (the first that lists it)
+    if (f.section && typeof f.section === 'object' && Array.isArray(f.section.members)) {
+      const ms = [...new Set(f.section.members.filter((k) => typeof k === 'string' && k && k.length < 300 && !listed.has(k)))].slice(0, 500);
+      ms.forEach((k) => listed.add(k));
+      fr.section = { members: ms };
+      // its own places for when it's open
+      const vn = f.section.view && typeof f.section.view === 'object' && f.section.view.nodes && typeof f.section.view.nodes === 'object' ? f.section.view.nodes : null;
+      if (vn) {
+        const nodes = {};
+        Object.entries(vn).slice(0, 1000).forEach(([k, p]) => { if (p && typeof p === 'object' && k.length < 300) nodes[k] = { x: num(p.x, 0), y: num(p.y, 0) }; });
+        fr.section.view = { nodes };
+      }
+    }
+    out.frames.push(fr);
   });
   (Array.isArray(src.notes) ? src.notes : []).forEach((n) => {
     if (!n || !SAFE_ID.test(String(n.id))) return;

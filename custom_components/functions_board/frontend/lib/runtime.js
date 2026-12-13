@@ -25,6 +25,7 @@ export const PARTS = {
   tune: { owns: ['_tune'], table: 'tune' },
   health: { owns: ['_hh'], table: 'health' },
   cause: { owns: ['_cz'], table: 'cause' },
+  sections: { owns: ['_secView'], table: 'sections' },
 };
 
 // the board's action tables (one per view) as one map from a data-act name to its handler; a name in two tables

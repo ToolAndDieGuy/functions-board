@@ -72,6 +72,19 @@ test('a11y', async ({ browser }) => {
     await fbq(page, '.framebar [data-act="frame-alone"]').click(); await page.waitForTimeout(200);
     await audit(page, 'selected frame, move alone', found);
     await fbq(page, '.framebar [data-act="fdel"]').click(); await page.waitForTimeout(200);
+    // 0.30.0: a section, folded (the box, then selected with its bar) and open (the bar back, the dashed boxes outside it)
+    await el(page, (b) => {
+      const n = b._model.nodes.get('cover.garage_door'), L = b._layout(b._model.label);
+      L.frames.push({ id: 'fa11y', title: 'Door', x: n.x - 12, y: n.y - 40, w: n.w + 24, h: n.h + 52 });
+      b._render(); b._selectFrame('fa11y'); b._secMake('fa11y'); b._secFold('fa11y', true); b._selectFrame(null); b._render();
+    });
+    await fbq(page, '.frame.folded .secbox').waitFor({ timeout: 5000 });
+    await audit(page, 'folded section', found);
+    await fbq(page, '.frame.folded .secbox').focus(); await page.keyboard.press('Enter'); await page.waitForTimeout(200);
+    await audit(page, 'folded section, selected', found);
+    await el(page, (b) => b._secOpen('fa11y')); await page.waitForTimeout(300);
+    await audit(page, 'section open', found);
+    await el(page, (b) => { b._secClose(); b._secFold('fa11y', false); const L = b._layout(b._model.label); L.frames = L.frames.filter((f) => f.id !== 'fa11y'); b._selectFrame(null); b._render(); });
     // 0.28.0: a bundle's tray (its heading and Keep as frame), on an invented model put in for the audit
     await el(page, (b) => {
       const mk = (key) => ({ key, kind: 'member', domain: key.split('.')[0], name: key.split('.')[1], icon: 'mdi:circle-outline', badges: new Set(), w: 240, h: 62, x: 0, y: 0 });
