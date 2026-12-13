@@ -1,4 +1,4 @@
-import { BADGES, BoardSync, conflictProblems, findConflicts, CAPTURE_KEY, Clock, DEFS, Drawer, EditorWatch, EXACT_RE, FULL_ONLY_TEST, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HOP, HomeSnapshots, ICONS, LANG, Link, NH, NOTIFY_EVENTS, NW, P, PROTO, ROLE_RANK, Recorder, SAME_ORIGIN, SBX_PRESS, STORE, STYLE, Store, T, TARGET_KEYS, TGT_RE, TPL_RE, TYPE, VER_HELPERS, VER_OK_ACTS, WARM_MS, Writer, XH, XW, actionMap, ago, analyze, anchor, arrowGeo, bothWays, btn, buildUses, canon, clash, cleanCheck, cleanLayout, clearOf, clock, cssColor, dialog, dialogFoot, edgeGeom, errText, esc, extent, fill, findFunctions, fitInFrame, findProblems, focusSet, frameMembers, inside, isWrite, layered, lessMotion, loopEdges, markProblems, morph, orthoAll, orthoSides, portYs, regSig, restoreApply, restorePlan, roundPath, setCurved, setDomains, setLang, shorten, sides, toList, toLoose, uid } from './lib/index.js';
+import { BADGES, BoardSync, conflictProblems, findConflicts, impactOf, CAPTURE_KEY, Clock, DEFS, Drawer, EditorWatch, EXACT_RE, FULL_ONLY_TEST, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HOP, HomeSnapshots, ICONS, LANG, Link, NH, NOTIFY_EVENTS, NW, P, PROTO, ROLE_RANK, Recorder, SAME_ORIGIN, SBX_PRESS, STORE, STYLE, Store, T, TARGET_KEYS, TGT_RE, TPL_RE, TYPE, VER_HELPERS, VER_OK_ACTS, WARM_MS, Writer, XH, XW, actionMap, ago, analyze, anchor, arrowGeo, bothWays, btn, buildUses, canon, clash, cleanCheck, cleanLayout, clearOf, clock, cssColor, dialog, dialogFoot, edgeGeom, errText, esc, extent, fill, findFunctions, fitInFrame, findProblems, focusSet, frameMembers, inside, isWrite, layered, lessMotion, loopEdges, markProblems, morph, orthoAll, orthoSides, portYs, regSig, restoreApply, restorePlan, roundPath, setCurved, setDomains, setLang, shorten, sides, toList, toLoose, uid } from './lib/index.js';
 
 let REG = null, DESC = null;
 
@@ -3875,68 +3875,50 @@ export class FunctionsBoard extends HTMLElement {
       }
       return out;
     }
-    // automations and scripts (outside `skip`) whose configs refer to any of these items: by name, or through an area,
-    // floor or label target or a device (0.16.2: an automation turning off the whole floor didn't count as a use)
-    async _usedBy(ids, skip) {
-      const want = new Set(ids), out = new Map();
-      const all = this._logicIds().filter((e) => !skip.has(e));
-      const cfgs = await Promise.all(all.map((e) => this._fetchConfig(e)));
-      const ans = all.map((e, i) => (cfgs[i] ? analyze(cfgs[i], e.startsWith('script.'), (x) => this._known(x)) : null));
-      await this._reachPrep(ans.flatMap((an) => (an ? an.refs : [])));
-      ans.forEach((an, i) => {
-        if (!an) return;
-        an.refs.forEach((r) => (want.has(r.ref) ? [r.ref] : this._reached(r).filter((x) => want.has(x))).forEach((x) => {
-          if (!out.has(x)) out.set(x, new Set());
-          out.get(x).add(all[i]);
-        }));
-      });
-      return out;
-    }
     _nameOf(id) { const st = this._hass.states[id], e = this._entMap.get(id); return (st && st.attributes.friendly_name) || (e && (e.name || e.original_name)) || id; }
-    // what outside `mine` uses any of `ids` (0.11.0): automations and scripts, the groups and scenes that hold it,
-    // the helpers that read it (template, statistics …) and the Node-RED flows last read; id → Set of who uses it
-    async _outsideUses(ids, mine) {
-      const want = new Set(ids), skip = new Set(mine);
-      const out = await this._usedBy(ids, skip);
-      const add = (id, who) => { if (!out.has(id)) out.set(id, new Set()); out.get(id).add(who); };
-      Object.values(this._hass.states).forEach((st) => {
-        if (skip.has(st.entity_id)) return;
-        toList(st.attributes && st.attributes.entity_id).forEach((x) => { if (typeof x === 'string' && x !== st.entity_id && want.has(x)) add(x, st.entity_id); });
-      });
-      if (this._storeMode === 'shared') {
-        const ask = this._ents.filter((e) => !skip.has(e.entity_id) && HELPER_PLATFORMS.has(e.platform)).map((e) => e.entity_id).slice(0, 500);
-        const r = ask.length ? await this._ws({ type: 'functions_board/sources', entity_ids: ask }, { fallback: null }) : null;
-        Object.entries((r && r.sources) || {}).forEach(([k, src]) => ((src && src.entities) || []).forEach((x) => { if (want.has(x)) add(x, k); }));
-      }
-      const nr = this._nrState();
-      ((nr && nr.groups) || []).forEach((g) => [].concat(g.trig || [], g.read || [], g.change || [], g.calls || []).forEach((x) => { if (want.has(x)) add(x, 'nr:' + g.name); }));
-      return out;
-    }
     // why a piece of a function deleted with its items stays (0.11.0): it's also in another function, something
     // outside this one uses it, or deleting it would delete something that isn't in this function (a helper set up
     // with others). It stays, and only leaves this function; null when it may go
     // plain: the reason alone, for a piece that stays anyway (restore rewriting what's also elsewhere)
-    _sharedWhy(p, label, mine, uses, plain) {
-      const ids = [p.id].concat(p.siblings || []), fset = new Set(this._data.functions.filter((l) => l !== label)), other = new Set(), who = new Set();
+    _sharedWhy(p, label, mine, imp, plain) {
+      const ids = [p.id].concat(p.siblings || []), fset = new Set(this._data.functions.filter((l) => l !== label)), other = new Set();
       ids.forEach((id) => {
         const e = this._entMap.get(id);
         ((e && e.labels) || []).forEach((l) => { if (fset.has(l)) other.add(this._fnName(l)); });
-        (uses.get(id) || new Set()).forEach((u) => who.add(u));
       });
       const fns = [...other].join(', '), names = (list) => list.slice(0, 3).join(', ') + (list.length > 3 ? T('and_more', { n: list.length - 3 }) : '');
       if (other.size) return plain ? T('shared_also_in', { fns }) : T('stays_also_in', { fns });
-      const users = names([...who].map((u) => (u.startsWith('nr:') ? T('node_red_named', { name: u.slice(3) }) : this._nameOf(u))));
-      if (who.size) return plain ? T('shared_used_by', { names: users }) : T('stays_used_by', { names: users });
+      // (0.27.0) from the uses engine: what keeps it (automations and scripts, helpers reading it, groups and scenes,
+      // Node-RED flows); a dashboard showing it only asks (impactOf's ask)
+      const keep = (imp && imp.keep) || [];
+      const users = names(keep.map((u) => this._impactWho(u)));
+      if (keep.length) return plain ? T('shared_used_by', { names: users }) : T('stays_used_by', { names: users });
       if (plain) return null;
       const with_ = (p.siblings || []).filter((x) => x !== p.id && !mine.includes(x));
       if (with_.length) return T('stays_set_up_with', { names: names(with_.map((x) => this._nameOf(x))) });
       return null;
     }
-    _usedHtml(id, used) {
-      const u = used.get(id);
-      if (!u || !u.size) return '';
-      const names = [...u].map((x) => this._nameOf(x));
-      return `<div class="dwarn"><ha-icon icon="mdi:alert-outline"></ha-icon>${T('used_by', { count: esc(P('n_automations_and_scripts', u.size)), names: esc(names.slice(0, 4).join(', ')), extra: names.length > 4 ? T('and_more', { n: names.length - 4 }) : '' })}</div>`;
+    // (0.27.0) the functions an item is in
+    _fnsOfKey(k) {
+      const fset = new Set(this._data.functions);
+      const reg = k.startsWith('device:') ? this._devMap.get(k.slice(7)) : this._entMap.get(k);
+      return ((reg && reg.labels) || []).filter((l) => fset.has(l));
+    }
+    // Impact Preview (0.27.0, lib/impact.js): who uses these, outside what goes with them, from the uses engine.
+    // _impactRead once per dialog (dash: the dashboards too); _impactFor per item
+    async _impactRead(dash = true) { return this._usesRead({ dash }); }
+    _impactFor(read, ids, skip) { return impactOf(ids, read.uses, { skip, fnsOf: (k) => this._fnsOfKey(k) }); }
+    _impactWho(u) {
+      if (u.kind === 'nodered') return T('node_red_named', { name: u.name });
+      if (u.kind === 'dashboard') return T('imp_on_dash', { title: u.title });
+      return this._nameOf(u.who);
+    }
+    // the list, by function: "In Garage: Garage: left open (automation), Open minutes (helper)"
+    _impactHtml(imp, lead) {
+      if (!imp || !imp.total) return '';
+      const kind = (u) => (u.kind === 'logic' ? (u.who.startsWith('script.') ? T('imp_k_script') : T('imp_k_auto')) : u.kind === 'helper' ? T('imp_k_helper') : u.kind === 'group' ? T('imp_k_group') : u.kind === 'nodered' ? T('node_red') : T('imp_k_dash'));
+      const groups = imp.byFn.map(([fn, us]) => `<li><b>${esc(fn ? T('cz_in_fn', { fn: this._fnName(fn) }) : T('imp_no_fn'))}</b>: ${us.map((u) => `${esc(u.kind === 'nodered' ? u.name : u.kind === 'dashboard' ? u.title : this._nameOf(u.who))} <span class="ik">(${esc(kind(u))})</span>`).join(', ')}</li>`).join('');
+      return `<div class="dwarn impprev"><ha-icon icon="mdi:alert-outline"></ha-icon><div><p>${lead}${imp.total > 1 ? ' ' + esc(P('imp_n_users', imp.total)) : ''}</p><ul class="implist">${groups}</ul></div></div>`;
     }
     // the function's own categories, and whether anything outside `ids` is filed under them
     async _fnCategories(label, ids) {

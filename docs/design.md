@@ -84,6 +84,9 @@ acts on and how often it's used.
   tooltip) only when something there wants doing now: Home health's when Home Assistant has changed version since
   every function was last checked.
 - **Menus from a dialog** (a row's ⋮) open above the dialog (`.menu.overmodal`).
+- **Impact Preview** (0.27.0): before something is deleted or changed, what it reaches, from the uses engine, in the
+  place the decision is made (the delete dialog, Tune's Review), grouped by function, as an amber note
+  (`_impactHtml`). It names what will be affected and never says something is safe.
 - **Why?** (0.26.0) is the first item of a box's More (understand): "Why is it {state}?", or "What started it?" on an
   automation or script. It's a drawer (mode `cause`), as Where used is: a question about one box, answered beside it.
 - **The function** (the toolbar): Add, Undo and Redo, Layout (what goes where, and **Show**: what the board shows),

@@ -264,7 +264,7 @@ test('8.2 delete an item, a function, and a function with its items; undo each',
   await barAct(page, 'delete');
   await fbq(page, '.modal [data-act="del-go"]').waitFor({ timeout: 10000 });
   const txt = await fbq(page, '.modal').innerText();
-  check('8.2 a helper that automations use names them first', /Used by 1 automation or script: FB uses the toggle/.test(txt), txt);
+  check('8.2 a helper that automations use names them first', /These use it, and will refer to something that's gone:\s*Not in any function: FB uses the toggle \(automation\)/.test(txt), txt);
   check('8.2 says Undo brings it back', /Undo brings it back/.test(txt), txt);
   await fbq(page, '.modal [data-act="del-go"]').click();
   await until(() => page.evaluate((k) => !document.querySelector('home-assistant').hass.states[k], hid), 6000);

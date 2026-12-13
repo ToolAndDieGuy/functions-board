@@ -450,6 +450,12 @@ svg path.e.prob{stroke:var(--error-color,#db4437);stroke-dasharray:5 4}
 .cause .czchain{display:flex;flex-direction:column}
 .cause .czarr{display:flex;justify-content:center;color:var(--secondary-text-color);--mdc-icon-size:16px}
 .cause .fbsec .fbb{align-self:flex-start}
+.impprev{align-items:flex-start}
+.impprev p{margin:0}
+.impprev .implist{margin:var(--fb-s1) 0 0;padding-left:var(--fb-s5)}
+.impprev .ik,.trimp .ik{color:var(--secondary-text-color)}
+.trev .trimp{display:flex;gap:var(--fb-s2);align-items:flex-start;color:var(--fb-amber-ink);list-style:none;margin-left:calc(-1 * var(--fb-s4))}
+.trev .trimp ha-icon{--mdc-icon-size:16px;flex:none}
 .selbox{min-width:0}.selbox ha-selector{display:block}
 .dlg.mgr{width:min(1000px,96%);height:min(860px,92%);max-height:none}
 .mgr .dbd{overflow:hidden}
@@ -528,6 +534,7 @@ svg path.e.prob{stroke:var(--error-color,#db4437);stroke-dasharray:5 4}
 .dwarn ha-icon{--mdc-icon-size:16px;flex:none}
 .dlist{overflow:auto;max-height:42vh;border:1px solid var(--divider-color);border-radius:var(--fb-r1)}
 .dlg label.drow{display:flex;flex-direction:row;align-items:flex-start;gap:var(--fb-s3);padding:var(--fb-s2) var(--fb-s3);border-bottom:1px solid var(--divider-color);font-size:var(--fb-t-md);color:var(--primary-text-color);cursor:pointer}
+.dlg label.drow .mn small{white-space:normal;overflow-wrap:anywhere}
 .dlg label.drow.dcant{color:var(--secondary-text-color);cursor:default}
 .dlg label.drow.dcant input{opacity:.5}
 .drow .tag{min-width:80px;text-align:center;margin-top:2px}

@@ -26,6 +26,7 @@ export * from './replace.js';
 export * from './uses.js';
 export * from './health.js';
 export * from './cause.js';
+export * from './impact.js';
 export * from './tpl/catalog.js';
 export * from './tpl/words.js';
 export * from './tpl/explain.js';
