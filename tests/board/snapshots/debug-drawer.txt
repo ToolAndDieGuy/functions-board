@@ -1,4 +1,4 @@
-style {107962 chars, #8d081030}
+style {108575 chars, #fbc72f39}
 div.board.m-panel.pc
   aside.list
     div.lhead
@@ -374,6 +374,13 @@ Related, not in this function. Select it to add it."
           button.fbb.fbb-icon aria-label="Close" data-act="close" title="Close" type="button"
             ha-icon icon="mdi:close"
         div.dbg
+          div.dback
+            span.dbkl | From the last
+            div.fbseg aria-label="From the last" role="radiogroup"
+              button.on aria-checked="true" data-act="dbg-back" data-v="15" role="radio" type="button" | <dur>
+              button aria-checked="false" data-act="dbg-back" data-v="60" role="radio" type="button" | <dur>
+              button aria-checked="false" data-act="dbg-back" data-v="360" role="radio" type="button" | <dur>
+              button aria-checked="false" data-act="dbg-back" data-v="1440" role="radio" type="button" | <dur>
           div.dflt
             div.fbtabs aria-label="Show" role="tablist"
               button.on aria-selected="true" data-act="dbg-flt" data-v="all" role="tab" type="button" | All

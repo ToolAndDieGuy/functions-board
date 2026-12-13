@@ -664,6 +664,29 @@ test('4.8 keyboard and screen readers: boxes are named buttons, arrow keys follo
 });
 
 
+test('0.26.0 Why? on a real Home Assistant: the timer, back through the run and the door, to the person', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  if ((await st(page, DOOR)).state !== 'closed') { await svc(page, 'cover', 'close_cover', {}, { entity_id: DOOR }); await until(async () => (await st(page, DOOR)).state === 'closed', 15000); }
+  await svc(page, 'timer', 'cancel', {}, { entity_id: TIMER });
+  await sleep(1500);
+  // a person opens the door; the garage's automation starts the timer
+  await svc(page, 'cover', 'open_cover', {}, { entity_id: DOOR });
+  await until(async () => (await st(page, TIMER)).state === 'active', 15000);
+  await sleep(1500);
+  await el(page, (b, k) => b._select(k), TIMER);
+  await barAct(page, 'cause');
+  const chain = await until(() => el(page, (b) => (b._cz && !b._cz.busy && b._cz.chain && b._cz.chain.map((x) => x.kind + ':' + (x.key || x.svc || '')).join(' ← ')) || null), 15000);
+  check('0.26.0 the logbook\'s own record: the timer ← its run ← the door ← the person who opened it', /^state:timer\.garage_open ← run:automation\.garage_start_open_timer ← state:cover\.garage_door/.test(String(chain)) && /user:cover\.open_cover$/.test(String(chain)), chain);
+  const run = await el(page, (b) => b._cz.chain.find((x) => x.kind === 'run'));
+  check('0.26.0 ... the run is the one that just ran, its trace kept, saying the door\'s opening started it', run && run.kept && run.trig && run.trig.entity === DOOR && ['open', 'opening'].includes(run.trig.to), run && { kept: run.kept, trig: run.trig });
+  const text = await el(page, (b) => b._$.drawer.textContent.replace(/\s+/g, ' '));
+  check('0.26.0 ... in words, the person being you', /You did it, with cover\.open_cover/.test(text), text);
+  await svc(page, 'cover', 'close_cover', {}, { entity_id: DOOR });
+  check('0.26.0 Why? on a real Home Assistant: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
 pwTest.afterEach(async ({ browser }) => {
   if (!cleanup.length) return;
   const c = await session(browser, 'owner');

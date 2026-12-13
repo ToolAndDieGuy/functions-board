@@ -357,7 +357,12 @@ class FakeHA {
       case 'device_automation/trigger/capabilities': { const d = this.devTrig[m.trigger && m.trigger.device_id]; return clone((d && d.caps && d.caps[trigKey(m.trigger)]) || {}); }
       case 'mqtt/device/debug_info': { const d = this.devTrig[m.device_id]; return clone((d && d.mqtt) || { entities: [], triggers: [] }); }
       case 'trace/list': return clone((this.traces || []).filter((t) => !m.domain || t.domain === m.domain));
-      case 'trace/get': throw new HAError('not_found', 'The trace could not be found');
+      case 'trace/get': { const t = (this.traceDetails || {})[m.run_id]; if (t) return clone(t); throw new HAError('not_found', 'The trace could not be found'); }
+      // the logbook (0.26.0): rows a test gives in fake.logbook, as a real Home Assistant writes them
+      case 'logbook/get_events': {
+        const from = Date.parse(m.start_time) / 1000, to = m.end_time ? Date.parse(m.end_time) / 1000 : Infinity, ents = m.entity_ids ? new Set(m.entity_ids) : null;
+        return clone((this.logbook || []).filter((r) => r.when >= from && r.when <= to && (!ents || ents.has(r.entity_id))).sort((a, b) => a.when - b.when));
+      }
       case 'logbook/get_action_calls': return [];
       case 'extract_from_target': return { referenced_entities: [], referenced_devices: [], referenced_areas: [], missing_devices: [], missing_areas: [], missing_floors: [], missing_labels: [] };
       case 'validate_config': return Object.fromEntries(['triggers', 'conditions', 'actions', 'trigger', 'condition', 'action'].filter((k) => k in m).map((k) => [k, { valid: true, error: null }]));

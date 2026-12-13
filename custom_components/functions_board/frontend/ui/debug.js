@@ -1,4 +1,4 @@
-import { DBG_BACK, DBG_FILTERS, DBG_ICON, DBG_QUIET, OUTCOME, T, btn, clock, clockShort, esc, runPath, srcKey, tabs, toList, trigVar, whyStopped } from '../lib/index.js';
+import { DBG_BACK, DBG_BACKS, DBG_FILTERS, DBG_ICON, DBG_MAX, DBG_QUIET, OUTCOME, P, T, btn, clock, clockShort, esc, runPath, seg, srcKey, tabs, toList, trigVar, whyStopped } from '../lib/index.js';
 
 export const debugPart = {
     /* ======================================================================================================
@@ -68,7 +68,19 @@ export const debugPart = {
 
     // ---- the function debugger (9.4): a timeline of what happens to the function while the panel is open, with
     // what caused each step. Picking a step lights the chain that led to it on the board, one step at a time.
-    _dbgNew(label) { return { label, rec: false, entries: [], byId: new Map(), subs: [], poll: null, since: Date.now(), users: new Map(), seen: null, ents: new Set(), logbook: null }; },
+    _dbgNew(label) { return { label, rec: false, entries: [], byId: new Map(), subs: [], poll: null, since: Date.now(), users: new Map(), seen: null, ents: new Set(), logbook: null, back: this._dbgBack() }; },
+    // how far back the timeline starts (0.26.0): the person's choice, 15 minutes unless they picked another
+    _dbgBack() { const m = this._data && this._data.ui && this._data.ui.dbgBack; return DBG_BACKS.includes(m) ? m * 60000 : DBG_BACK; },
+    _dbgSetBack(v) {
+      const m = +v;
+      if (!DBG_BACKS.includes(m)) return;
+      if (m * 60000 === DBG_BACK) delete this._data.ui.dbgBack; else this._data.ui.dbgBack = m;
+      this._save();
+      this._dbgStop(true);
+      this._dbg = null;
+      this._openDebug();
+    },
+    _dbgBackWords(min) { return min >= 60 ? P('dbg_back_h', min / 60) : P('dbg_back_min', min); },
     async _openDebug() {
       const label = this._data.ui.current;
       if (!label || !this._model) return;
@@ -76,7 +88,7 @@ export const debugPart = {
       this._dw.open('debug');
       const d = this._$.drawer;
       d.hidden = false;
-      this._put(d, `<div class="dhead"><span class="dtitle">${T('debug', { fnName: esc(this._fnName(label)) })}</span><span class="rec" title="${T('the_debugger_records_while_this')}"><i></i>${T('recording')}</span>${btn({ kind: 'icon', act: 'dbg-mon', icon: 'mdi:monitor-eye', label: T('add_a_monitor_box_the') })}${btn({ kind: 'icon', act: 'dbg-clear', icon: 'mdi:broom', label: T('clear_the_timeline') })}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div><div class="dbg"><div class="dflt"></div><div class="dwhy" hidden></div><div class="dtl"><div class="muted pad">${T('reading_the_last_15_minutes')}</div></div></div>`);
+      this._put(d, `<div class="dhead"><span class="dtitle">${T('debug', { fnName: esc(this._fnName(label)) })}</span><span class="rec" title="${T('the_debugger_records_while_this')}"><i></i>${T('recording')}</span>${btn({ kind: 'icon', act: 'dbg-mon', icon: 'mdi:monitor-eye', label: T('add_a_monitor_box_the') })}${btn({ kind: 'icon', act: 'dbg-clear', icon: 'mdi:broom', label: T('clear_the_timeline') })}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div><div class="dbg"><div class="dback"></div><div class="dflt"></div><div class="dwhy" hidden></div><div class="dtl"><div class="muted pad">${T('dbg_reading', { span: this._dbgBackWords(this._dbgBack() / 60000) })}</div></div></div>`);
       this._fitLitbar();
       if (!this._dbg || this._dbg.label !== label) this._dbg = this._dbgNew(label);
       await this._dbgStart();
@@ -99,11 +111,11 @@ export const debugPart = {
       const g = this._dbg;
       if (!g || g.rec) return;
       g.rec = true;
-      const c = this._haConn, back = new Date(Date.now() - DBG_BACK).toISOString(), ents = this._dbgEntities();
+      const c = this._haConn, back = new Date(Date.now() - g.back).toISOString(), ents = this._dbgEntities();
       g.ents = new Set(ents);
       if (g.entries.length) this._dbgAdd({ kind: 'note', t: Date.now(), text: T('recording_again') });
       // this session's own tests (events have no entity, so the logbook below doesn't list them)
-      this._testsSince(Date.now() - DBG_BACK).forEach((x) => this._dbgAdd(Object.assign({ id: 'test:' + x.t + ':' + x.key }, x)));
+      this._testsSince(Date.now() - g.back).forEach((x) => this._dbgAdd(Object.assign({ id: 'test:' + x.t + ':' + x.key }, x)));
       // what happened to its entities, and what caused it: the logbook, the last 15 minutes first, then live
       if (ents.length) {
         const p = c.subscribeMessage((msg) => this._dbgLogbook(msg), { type: 'logbook/event_stream', start_time: back, entity_ids: ents.slice(0, 500) });
@@ -160,7 +172,7 @@ export const debugPart = {
       let i = g.entries.length;
       while (i > 0 && g.entries[i - 1].t > e.t) i--;
       g.entries.splice(i, 0, e);
-      if (g.entries.length > 500) g.byId.delete(g.entries.shift().id);
+      if (g.entries.length > DBG_MAX) g.byId.delete(g.entries.shift().id);
       // a run can arrive after the calls and changes it made: they now know their cause
       if (e.kind === 'run' && e.ctx) this._dbgOwn(e);
       this._renderDbgSoon();
@@ -261,7 +273,7 @@ export const debugPart = {
       try {
         const doms = ['automation', 'script'].filter((d) => [...ids.keys()].some((x) => x.startsWith(d + ':')));
         const lists = await Promise.all(doms.map((dom) => this._ws({ type: 'trace/list', domain: dom }).then((l) => (l || []).map((r) => Object.assign({}, r, { domain: dom })), () => [])));
-        const from = g.since - DBG_BACK;
+        const from = g.since - g.back;
         lists.flat().forEach((r) => {
           const key = ids.get(r.domain + ':' + r.item_id), t = Date.parse((r.timestamp && r.timestamp.start) || '') || 0;
           if (!key || t < from) return;
@@ -305,7 +317,8 @@ export const debugPart = {
     _renderDbg() {
       const g = this._dbg, d = this._$.drawer;
       if (!g || !this._dw.state || this._dw.state.mode !== 'debug') return;
-      const box = d.querySelector('.dtl'), fl = d.querySelector('.dflt'), rec = d.querySelector('.rec');
+      const box = d.querySelector('.dtl'), fl = d.querySelector('.dflt'), rec = d.querySelector('.rec'), bk = d.querySelector('.dback');
+      if (bk) this._put(bk, `<span class="dbkl">${T('dbg_back_label')}</span>` + seg({ act: 'dbg-back', value: String(g.back / 60000), label: T('dbg_back_label'), options: DBG_BACKS.map((m) => [String(m), this._dbgBackWords(m)]) }));
       if (!box) return;
       if (rec) rec.classList.toggle('on', !!g.rec);
       const F = DBG_FILTERS, cur = F[this._dbgFlt] ? this._dbgFlt : 'all';

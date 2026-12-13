@@ -9,7 +9,7 @@
 //   N   what's read out: a box says what it shows and its problems; the list's count says what it counts
 //   M   less motion: with the system set to reduce motion, a flow shows its last step instead of playing
 const fs = require('fs');
-const { chromium, fbq, board, until, suite, freshBoard, importAll, openFn, ws, svc } = require('./helpers');
+const { chromium, fbq, board, until, suite, freshBoard, current, importAll, openFn, ws, svc } = require('./helpers');
 
 const { test } = require('./fixtures');
 const { check, done } = suite('board-a11y');
@@ -122,6 +122,16 @@ test('a11y', async ({ browser }) => {
     await el(page, (b) => b._hhOpen()); await fbq(page, '.modal .hhdlg .fbsec[data-key="runs"]').waitFor({ timeout: 10000 });
     await audit(page, 'home health', found);
     await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
+    // 0.26.0: Why?, with a chain from a change back to a person, a run among it
+    { const now = Date.now() / 1000, fake = current.fake;
+      fake.logbook = [
+        { entity_id: 'cover.garage_door', state: 'open', when: now - 60, context_event_type: 'call_service', context_user_id: fake.owner().id, context_domain: 'cover', context_service: 'open_cover' },
+        { entity_id: 'automation.garage_start_open_timer', domain: 'automation', item_id: '2001', run_id: 'a11y1', source: 'state of cover.garage_door', when: now - 59.99 },
+        { entity_id: 'timer.garage_open', state: 'idle', when: now - 59.98, context_event_type: 'automation_triggered', context_entity_id: 'automation.garage_start_open_timer', context_name: 'Garage: start open timer', context_source: 'state of cover.garage_door' }];
+      await el(page, (b) => b._openCause('timer.garage_open'));
+      await fbq(page, '.drawer .cause .czchain').waitFor({ timeout: 8000 });
+      await audit(page, 'why', found);
+      await el(page, (b) => b._closeDrawer()); }
     // 0.17.0: Template Studio's explainer, with steps and traps (one with a fix)
     await el(page, (b, t) => b._txOpen({ template: t }), require('../tpl/corpus.json').trap_not_a_list);
     await fbq(page, '.modal .txdlg .txtrap').first().waitFor({ timeout: 8000 });

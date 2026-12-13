@@ -5406,6 +5406,78 @@ test('0.25.0 Problems: a conflict inside the function is worth a look there, wit
   await ctx.close();
 });
 
+test('0.26.0 Why? on a box: its changes, and what caused one, back to a person, with the run\'s trace', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const now = Date.now() / 1000, owner = fake.owner().id;
+  const byRun = (key, name, source) => ({ context_event_type: 'automation_triggered', context_entity_id: key, context_name: name, context_source: source, context_domain: 'automation' });
+  const byYou = { context_event_type: 'call_service', context_user_id: owner, context_domain: 'cover', context_service: 'open_cover' };
+  fake.logbook = [
+    { entity_id: 'timer.garage_open', state: 'idle', when: now - 3600 },
+    { entity_id: 'cover.garage_door', state: 'open', when: now - 120, ...byYou },
+    { entity_id: 'automation.garage_start_open_timer', name: 'Garage: start open timer', domain: 'automation', item_id: '2001', run_id: 'gr1', source: 'state of cover.garage_door', message: 'triggered by state of cover.garage_door', context_id: 'C1', when: now - 119.99, ...byYou },
+    { entity_id: 'timer.garage_open', state: 'active', when: now - 119.98, ...byRun('automation.garage_start_open_timer', 'Garage: start open timer', 'state of cover.garage_door') },
+  ];
+  fake.traceDetails = { gr1: { trace: { 'trigger/0': [{ changed_variables: { trigger: { platform: 'state', entity_id: 'cover.garage_door', to_state: { state: 'open' } } } }] } } };
+  await fake.setState('timer.garage_open', 'active');
+  await el(page, (b) => b._select('timer.garage_open'));
+  check('0.26.0 Why? is in a box\'s More', (await barItem(page, 'cause')).count === 1);
+  await barAct(page, 'cause');
+  await until(() => el(page, (b) => (b._cz && b._cz.chain) || null), 8000);
+  const text = () => el(page, (b) => b._$.drawer.textContent.replace(/\s+/g, ' '));
+  const t1 = await text();
+  check('0.26.0 Why? from More opens in the drawer, titled with what it is now', await el(page, (b) => b._dw.state.mode === 'cause') && /Why Garage open timer is active/i.test(t1), t1);
+  check('0.26.0 ... its changes in the last 24 hours, newest first, the newest picked', await el(page, (b) => b._cz.list.length === 2 && b._cz.at === 0 && b._cz.list[0].state === 'active'), null);
+  check('0.26.0 ... what caused it, newest first: the timer, the run, the door, the person', /Garage open timer changed to active/.test(t1) && /Garage: start open timer ran/.test(t1) && /started by Garage Door changing to open/.test(t1) && /Garage Door changed to open/.test(t1) && /You did it, with cover\.open_cover/.test(t1), t1);
+  check('0.26.0 ... in that order', await el(page, (b) => b._cz.chain.map((x) => x.kind).join() === 'state,run,state,user'), await el(page, (b) => b._cz.chain.map((x) => x.kind).join()));
+  // the chain on the board
+  await fbq(page, '.drawer [data-act="cause-light"]').click();
+  check('0.26.0 Light it up: the door, the run and the timer lit on the board', await until(() => el(page, (b) => (b._lit && ['cover.garage_door', 'automation.garage_start_open_timer', 'timer.garage_open'].every((k) => b._lit.keys.has(k))) || null), 5000).catch(() => false));
+  // the older change: its device did it
+  await fbq(page, '.drawer [data-act="cause-pick"][data-i="1"]').click();
+  await until(() => el(page, (b) => (b._cz.at === 1 && b._cz.chain) || null), 5000);
+  check('0.26.0 picking an older change explains that one: its own device or integration', /Garage open timer's own device or integration/.test(await text()), await text());
+  await fbq(page, '.drawer [data-act="cause-pick"][data-i="0"]').click();
+  await until(() => el(page, (b) => (b._cz.at === 0 && b._cz.chain) || null), 5000);
+  // the run's trace, at that run
+  await fbq(page, '.drawer [data-act="cause-trace"]').click();
+  const url = await until(() => el(page, (b) => (b._dw.state && b._dw.state.mode === 'frame' && b._dw.state.url) || null), 5000);
+  check('0.26.0 a run\'s trace opens at that very run', /\/config\/automation\/trace\/2001\?run_id=gr1$/.test(String(url)), url);
+  // an automation's box: what started its run
+  await el(page, (b) => b._select('automation.garage_start_open_timer'));
+  await barAct(page, 'cause');
+  await until(() => el(page, (b) => (b._cz && b._cz.logic && b._cz.chain) || null), 8000);
+  check('0.26.0 What started it? on an automation: its runs, and the chain from its run', /What started Garage: start open timer/.test(await text()) && await el(page, (b) => b._cz.chain.map((x) => x.kind).join() === 'run,state,user'), await text());
+  // its trace gone: still named, said not kept
+  fake.traceDetails = {};
+  await el(page, (b) => b._causePick(0));
+  await until(() => el(page, (b) => (b._cz.chain && !b._cz.busy) || null), 5000);
+  check('0.26.0 ... a trace no longer kept: the run is still there, said so, from its source', /its trace isn't kept any more/.test(await text()) && await el(page, (b) => b._cz.chain[1] && b._cz.chain[1].key === 'cover.garage_door'), await text());
+  check('0.26.0 Why?: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+test('0.26.0 the debugger reads as far back as picked: 15 minutes to 24 hours, kept for next time', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  await fbq(page, '.tools [data-act="debug"]').click();
+  await fbq(page, '.drawer .dback [data-act="dbg-back"]').first().waitFor();
+  const backAsked = () => { const xs = [...fake.subs.values()].filter((v) => v.msg.type === 'logbook/event_stream'); const x = xs[xs.length - 1]; return x ? Math.round((Date.now() - Date.parse(x.msg.start_time)) / 60000) : null; };
+  const on = () => el(page, (b) => (b._$.drawer.querySelector('.dback [aria-checked="true"]') || {}).textContent || '');
+  check('0.26.0 the debugger starts 15 minutes back, said in its choice', (await on()) === '15 min' && Math.abs(backAsked() - 15) <= 1, { on: await on(), back: backAsked() });
+  await fbq(page, '.drawer .dback [data-act="dbg-back"][data-v="1440"]').click();
+  await until(() => el(page, (b) => (b._dbg && b._dbg.back === 1440 * 60000 && b._dbg.rec) || null), 5000);
+  await page.waitForTimeout(300);
+  check('0.26.0 ... 24 hours picked: the logbook is read from 24 hours back', (await on()) === '24 hours' && Math.abs(backAsked() - 1440) <= 1, { on: await on(), back: backAsked() });
+  check('0.26.0 ... and kept for next time (per person)', await el(page, (b) => b._data.ui.dbgBack === 1440));
+  await el(page, (b) => b._closeDrawer());
+  await fbq(page, '.tools [data-act="debug"]').click();
+  await fbq(page, '.drawer .dback [data-act="dbg-back"]').first().waitFor();
+  check('0.26.0 ... the debugger opened again reads 24 hours back', (await on()) === '24 hours', await on());
+  check('0.26.0 the debugger\'s reach: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
 test('0.25.0 the sandbox never shows the board\'s live condition marks, even before they\'re cleared', async ({ browser }) => {
   const { ctx, page } = await imported(browser);
   await openFn(page, /garage/i);

@@ -1,5 +1,5 @@
 /*!
- * Functions board v0.25.0 for Home Assistant
+ * Functions board v0.26.0 for Home Assistant
  *
  * One page per "function": every automation, script, helper and device that makes one job work,
  * grouped by a Home Assistant label and wired together from their own configs.
@@ -32,6 +32,7 @@ import { replacePart } from './ui/replace.js';
 import { snapsPart } from './ui/snaps.js';
 import { tunePart } from './ui/tune.js';
 import { healthPart } from './ui/health.js';
+import { causePart } from './ui/cause.js';
 
 const loaded = customElements.get('functions-board');
 if (loaded && !loaded.__fbLoader) {
@@ -59,6 +60,7 @@ if (loaded && !loaded.__fbLoader) {
     ['snaps', snapsPart],
     ['tune', tunePart],
     ['health', healthPart],
+    ['cause', causePart],
   ]);
   FunctionsBoard.VERSION = VERSION;
   // (for the drawing test, tests/board/draw.test.js)

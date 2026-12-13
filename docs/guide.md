@@ -134,13 +134,15 @@ part's panel (or **Edit** on its box) takes you there.
 
 ## Debugging
 
-**The debugger** lists what happened in the function, with what caused each step: here a test set the garage door to open, which ran "Garage: start open timer", which started the timer. Picking a row lights up the chain that led to it, one step at a time.
+**The debugger** lists what happened in the function, with what caused each step: here a test set the garage door to open, which ran "Garage: start open timer", which started the timer. Picking a row lights up the chain that led to it, one step at a time. It starts from the last 15 minutes; **From the last** at its top reads 1, 6 or 24 hours back instead, and the board keeps your choice.
 
 ![The Debug panel beside the board: a simulated state, the run it set off and the timer it started, with the chain lit on the board and a bar to replay it](images/debug.png)
 
 **Why didn't it run?** With the debugger open, selecting an automation lists its last runs and, for each one that stopped, the condition that failed and the value it saw.
 
 ![The Debug panel answering "Garage: left open: why did or didn't it run?": conditions not met, Garage Door is open (it was closed, needs open)](images/why.png)
+
+**Why is it on?** A box's **More** asks it of anything with a state ("Why is it open?"), or "What started it?" of an automation or script. The drawer lists its changes (or runs) of the last 24 hours from Home Assistant's logbook, newest first, and follows the one you pick back through what caused it, newest first: the hall lamp turned on, by the run of "Lamp follows motion", started by the hall motion sensor changing to detected, which its own device did. The chain ends at a person (and what they did: `cover.open_cover` from the app, say), a device or integration (a switch pressed, a sensor reporting), a time, or an event, and it goes across functions and as far back as the logbook keeps. Each run says whether Home Assistant still keeps its trace (the last few runs): when it does, **Its trace** opens it at that very run; when it doesn't, the run is still named, from the logbook. **Light it up on the board** plays the chain on the function you have open, as far as its steps are boxes there, and a step in another function opens it there. It only reads.
 
 ## Problems
 
