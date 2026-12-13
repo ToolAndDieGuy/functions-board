@@ -1,4 +1,4 @@
-style {109876 chars, #7bdf16ad}
+style {110989 chars, #fb741954}
 div.board.m-panel.pc
   aside.list
     div.lhead
@@ -363,96 +363,49 @@ Related, not in this function. Select it to add it."
         div.toast aria-live="polite" hidden role="status"
           span | Imported 3 functions
           button data-act="toast-act" data-i="0" | Undo
-      div.drawer aria-label="Garage: left open · Garage" role="complementary"
+      div.drawer aria-label="Garage: left open" role="complementary"
         div.dhead
-          span.dtitle | Garage: left open · Garage
-          button.fbb.fbb-icon aria-label="Open in Home Assistant" data-act="tune-ha" title="Open in Home Assistant" type="button"
-            ha-icon icon="mdi:home-assistant"
+          span.dtitle | Garage: left open
+          span.fbtag.fbtag-green | On
           button.fbb.fbb-icon aria-label="Close" data-act="close" title="Close" type="button"
             ha-icon icon="mdi:close"
         div.tune
-          p.tlead | What it does, with the values worth tuning. Try a change in the sandbox before you save it. To add, move or delete steps, open it in Home Assistant. Pin the values you change most: they show together in the function's Tune, in the toolbar.
-          section.fbsec data-key="triggers"
-            h4 | When
-            div.d0.tstep data-key="["triggers",0]"
-              div.tsl
-                button.fbsw aria-checked="true" aria-label="Switch this step off" data-act="tune-on" data-k="automation.garage_left_open" data-p="["triggers",0]" role="switch" title="Switch this step off" type="button"
-                  span.fbswk
-                span.tst | The event timer.finished
-          section.fbsec data-key="conditions"
-            h4 | Only if
-            div.d0.tstep data-hk="cover.garage_door" data-key="["conditions",0]"
-              div.tsl
-                button.fbsw aria-checked="true" aria-label="Switch this step off" data-act="tune-on" data-k="automation.garage_left_open" data-p="["conditions",0]" role="switch" title="Switch this step off" type="button"
-                  span.fbswk
-                span.tst | Garage Door is open
-              div.tsf
-                div.tfld.ttext data-fp="automation.garage_left_open|["conditions",0,"state"]"
-                  span.tfl
-                    span.fbl | Is
-                    button.fbb.fbb-icon.tpin aria-label="Pin Is to the function's Tune" aria-pressed="false" data-act="tune-pin" data-k="automation.garage_left_open" data-sig="condition|state|cover.garage_door||||#state" title="Pin Is to the function's Tune" type="button"
-                      ha-icon icon="mdi:pin-outline"
-                  span.fbfld
-                    input aria-label="Is" data-k="automation.garage_left_open" data-p="["conditions",0,"state"]" value="open" ·value="open"
-          section.fbsec data-key="actions"
-            h4 | Then
-            div.d0.tstep data-key="["actions",0]"
-              div.tsl
-                button.fbsw aria-checked="true" aria-label="Switch this step off" data-act="tune-on" data-k="automation.garage_left_open" data-p="["actions",0]" role="switch" title="Switch this step off" type="button"
-                  span.fbswk
-                span.tst | Create
-            div.d0.tstep data-key="["actions",1]"
-              div.tsl
-                button.fbsw aria-checked="true" aria-label="Switch this step off" data-act="tune-on" data-k="automation.garage_left_open" data-p="["actions",1]" role="switch" title="Switch this step off" type="button"
-                  span.fbswk
-                span.tst | An if, then
-            div.d1.thd | If
-            div.d1.tstep data-hk="input_boolean.garage_auto_close" data-key="["actions",1,"if",0]"
-              div.tsl
-                button.fbsw aria-checked="true" aria-label="Switch this step off" data-act="tune-on" data-k="automation.garage_left_open" data-p="["actions",1,"if",0]" role="switch" title="Switch this step off" type="button"
-                  span.fbswk
-                span.tst | Garage auto-close is on
-              div.tsf
-                div.tfld.ttext data-fp="automation.garage_left_open|["actions",1,"if",0,"state"]"
-                  span.tfl
-                    span.fbl | Is
-                    button.fbb.fbb-icon.tpin aria-label="Pin Is to the function's Tune" aria-pressed="false" data-act="tune-pin" data-k="automation.garage_left_open" data-sig="action|if|||||/if>condition|state|input_boolean.garage_auto_close||||#state" title="Pin Is to the function's Tune" type="button"
-                      ha-icon icon="mdi:pin-outline"
-                  span.fbfld
-                    input aria-label="Is" data-k="automation.garage_left_open" data-p="["actions",1,"if",0,"state"]" value="on" ·value="on"
-            div.d1.thd | Then
-            div.d1.tstep data-key="["actions",1,"then",0]"
-              div.tsl
-                button.fbsw aria-checked="true" aria-label="Switch this step off" data-act="tune-on" data-k="automation.garage_left_open" data-p="["actions",1,"then",0]" role="switch" title="Switch this step off" type="button"
-                  span.fbswk
-                span.tst | Close garage
-          section.fbsec data-key="settings"
-            h4 | Settings
-            div.tset.tsf
-              div.talias.tfld data-fp="automation.garage_left_open|["alias"]"
+          div.tnav
+            button.fbb.fbb-secondary data-act="tune-ha" type="button"
+              ha-icon icon="mdi:home-assistant"
+              span | Edit in Home Assistant
+            button.fbb.fbb-secondary data-act="tune-runs" type="button"
+              ha-icon icon="mdi:history"
+              span | Runs
+          section.fbsec.tpinned data-key="pinned"
+            div.tsech
+              h4 | Values worth tuning
+              button.fbb.fbb-text data-act="tune-cfg" title="Choose which values show first, and in what order" type="button"
+                ha-icon icon="mdi:tune-variant"
+                span | Configure
+            p.tsub | Picked from what it does. Choose your own with Configure.
+            div.tvals
+              div.tfld.ttext.tw data-fp="automation.garage_left_open|["conditions",0,"state"]"
                 span.tfl
-                  span.fbl | Name
-                  button.fbb.fbb-icon.tpin aria-label="Pin Name to the function's Tune" aria-pressed="false" data-act="tune-pin" data-k="automation.garage_left_open" data-sig="set#alias" title="Pin Name to the function's Tune" type="button"
-                    ha-icon icon="mdi:pin-outline"
+                  span.fbl | Is
+                  span.tctx | Garage Door is open
                 span.fbfld
-                  input aria-label="Name" data-k="automation.garage_left_open" data-p="["alias"]" value="Garage: left open" ·value="Garage: left open"
-              div.tdesc.tfld data-fp="automation.garage_left_open|["description"]"
+                  input aria-label="Is" data-k="automation.garage_left_open" data-p="["conditions",0,"state"]" value="open" ·value="open"
+              div.tfld.ttext.tw data-fp="automation.garage_left_open|["actions",1,"if",0,"state"]"
                 span.tfl
-                  span.fbl | Description
-                  button.fbb.fbb-icon.tpin aria-label="Pin Description to the function's Tune" aria-pressed="false" data-act="tune-pin" data-k="automation.garage_left_open" data-sig="set#description" title="Pin Description to the function's Tune" type="button"
-                    ha-icon icon="mdi:pin-outline"
+                  span.fbl | Is
+                  span.tctx | Garage auto-close is on
                 span.fbfld
-                  textarea aria-label="Description" data-k="automation.garage_left_open" data-p="["description"]" placeholder="Closes the garage if it's left open" ·value=""
-              div.tfld.tmode data-fp="automation.garage_left_open|["mode"]"
-                span.tfl
-                  span.fbl | If it's started again while running
-                  button.fbb.fbb-icon.tpin aria-label="Pin If it's started again while running to the function's Tune" aria-pressed="false" data-act="tune-pin" data-k="automation.garage_left_open" data-sig="set#mode" title="Pin If it's started again while running to the function's Tune" type="button"
-                    ha-icon icon="mdi:pin-outline"
-                div.fbseg aria-label="If it's started again while running" role="radiogroup"
-                  button.on aria-checked="true" data-act="tune-choice" data-k="automation.garage_left_open" data-p="["mode"]" data-v="single" role="radio" title="Single: a start while it runs is ignored (Home Assistant's default)" type="button" | Ignore it
-                  button aria-checked="false" data-act="tune-choice" data-k="automation.garage_left_open" data-p="["mode"]" data-v="restart" role="radio" title="Restart: the run going stops and a new one starts" type="button" | Restart
-                  button aria-checked="false" data-act="tune-choice" data-k="automation.garage_left_open" data-p="["mode"]" data-v="queued" role="radio" title="Queued: the new run waits for the one going to finish" type="button" | Queue it
-                  button aria-checked="false" data-act="tune-choice" data-k="automation.garage_left_open" data-p="["mode"]" data-v="parallel" role="radio" title="Parallel: the new run goes alongside the one going" type="button" | Run both
+                  input aria-label="Is" data-k="automation.garage_left_open" data-p="["actions",1,"if",0,"state"]" value="on" ·value="on"
+          div.tfolds
+            section.tfold data-key="more"
+              button.fbb.fbb-text.tfoldb aria-expanded="false" data-act="tune-fold" data-v="more" type="button"
+                ha-icon icon="mdi:chevron-right"
+                span | 3 more values
+            section.tfold data-key="logic"
+              button.fbb.fbb-text.tfoldb aria-expanded="false" data-act="tune-fold" data-v="logic" type="button"
+                ha-icon icon="mdi:chevron-right"
+                span | What it does
         footer.dft.tfoot
           div.tfrow
             div.dftl

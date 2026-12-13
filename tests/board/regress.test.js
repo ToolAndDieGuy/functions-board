@@ -5023,18 +5023,26 @@ test('0.24.0 Tune panel: edit in place, Try in sandbox and back, Save and Undo, 
   await el(page, (bb) => bb._closeDrawer());
   await el(page, (bb, k) => bb._select(k), K);
   await fbq(page, '.nodebar [data-act="tune"]').click();
-  await until(() => el(page, (b) => (b._dw.is('tune') && b._$.drawer.querySelector('.tune .tstep')) || null), 8000);
+  await until(() => el(page, (b) => (b._dw.is('tune') && b._$.drawer.querySelector('.tune .tvals')) || null), 8000);
   const first = await el(page, (b) => ({
-    secs: [...b._$.drawer.querySelectorAll('.tune .fbsec h4')].map((h) => h.textContent),
-    steps: b._$.drawer.querySelectorAll('.tune .tstep').length,
+    head: (b._$.drawer.querySelector('.tune .tpinned h4') || {}).textContent, title: b._$.drawer.querySelector('.dtitle').textContent,
+    status: (b._$.drawer.querySelector('.dhead .fbtag') || {}).textContent,
+    vals: [...b._$.drawer.querySelectorAll('.tune .tpinned .tfld')].map((x) => x.dataset.fp.split('|')[1]),
+    ctx: (b._$.drawer.querySelector('.tune .tpinned .tctx') || {}).textContent,
+    steps: b._$.drawer.querySelectorAll('.tune .tstep').length, folds: [...b._$.drawer.querySelectorAll('.tune [data-act="tune-fold"]')].map((x) => x.dataset.v + ':' + x.getAttribute('aria-expanded')),
     save: (b._$.drawer.querySelector('[data-act="tune-save"]') || {}).disabled, why: (b._$.drawer.querySelector('.tfoot .dreason') || {}).textContent,
-    ha: !!b._$.drawer.querySelector('.dhead [data-act="tune-ha"]'), frame: !!b._$.drawer.querySelector('iframe'),
-    sentence: (b._$.drawer.querySelector('.tune .tstep .tst') || {}).textContent,
+    ha: !!b._$.drawer.querySelector('.tune .tnav [data-act="tune-ha"]'), runs: !!b._$.drawer.querySelector('.tune .tnav [data-act="tune-runs"]'), frame: !!b._$.drawer.querySelector('iframe'),
   }));
-  check('0.24.0 Tune opens the Tune panel: what it does in sections, Open in Home Assistant at the top',
-    first.secs.join('|') === 'When|Only if|Then|Settings' && first.steps === 5 && first.ha && !first.frame, first);
-  check('0.24.0 ... each step in words (the version comparison\'s wording)', /turns off/i.test(first.sentence) || /off/i.test(first.sentence), first.sentence);
+  // 0.29.0 Quick Tune: nothing pinned, the values worth tuning (its times, durations and numbers) first; the rest folded
+  check('0.29.0 Tune opens on the values worth tuning (nothing pinned): its durations and numbers, each with its step under it',
+    first.head === 'Values worth tuning' && first.vals.join() === [['triggers', 0, 'for'], ['actions', 1, 'delay'], ['actions', 2, 'data', 'brightness_pct']].map((x) => JSON.stringify(x)).join() && /Movement Backyard/.test(first.ctx), first);
+  check('0.29.0 ... its name and status at the top, Edit in Home Assistant and Runs under it, More values and What it does folded',
+    first.title === 'Bed light: motion off' && first.status === 'On' && first.ha && first.runs && !first.frame && first.steps === 0 && first.folds.join() === 'more:false,logic:false', first);
   check('0.24.0 ... Save is off until something changes, and says why', first.save && /Nothing changed/.test(first.why), first);
+  await fbq(page, '.drawer [data-act="tune-fold"][data-v="logic"]').click();
+  const logic = await until(() => el(page, (b) => (b._$.drawer.querySelectorAll('.tune .tstep').length && { steps: b._$.drawer.querySelectorAll('.tune .tstep').length, heads: [...b._$.drawer.querySelectorAll('.tune .tgrp h5')].map((h) => h.textContent), sentence: b._$.drawer.querySelector('.tune .tstep .tst').textContent, vals: b._$.drawer.querySelectorAll('.tune .tstep input').length }) || null), 3000);
+  check('0.29.0 What it does: each step in words under When, Only if and Then, switches and no second copy of the values',
+    logic.steps === 5 && logic.heads.join('|') === 'When|Only if|Then' && /off/i.test(logic.sentence) && logic.vals === 0, logic);
 
   // a duration (the trigger's for), a step switched off (the condition), a service's number (brightness)
   const inp = (pathArr, extra = '') => `.tune [data-p='${JSON.stringify(pathArr)}']${extra}`;
@@ -5054,7 +5062,7 @@ test('0.24.0 Tune panel: edit in place, Try in sandbox and back, Save and Undo, 
   check('0.24.0 Try in sandbox runs the unsaved values in place of the saved config', sb.cfg && sb.cfg.triggers[0].for === '00:10:00' && sb.cfg.conditions[0].enabled === false && sb.cfg.id === uid, sb.cfg);
   check('0.24.0 ... with a way back to the changes, and no "not saved" toast for its own sandbox', sb.back && !/aren't saved/.test(sb.toast), sb);
   await fbq(page, '.drawer [data-act="tune-back"]').click();
-  await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._$.drawer.querySelector('.tune .tstep')) || null), 8000);
+  await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._$.drawer.querySelector('.tune .tdur')) || null), 8000);
   const back = await el(page, (bb) => ({ draft: bb._tune.cur.items[0].draft, count: (bb._$.drawer.querySelector('.tfoot .tcount') || {}).textContent, m: bb._$.drawer.querySelector('.tune .tdur [data-u="m"]').value }));
   check('0.24.0 ... ← brings the panel back with the changes as they were', back.draft.triggers[0].for === '00:10:00' && /3 changes/.test(back.count) && back.m === '10', back);
 
@@ -5107,7 +5115,7 @@ test('0.24.0 Tune panel: edit in place, Try in sandbox and back, Save and Undo, 
   await el(page, (bb) => { bb._fbMode = 'full'; bb._tuneDiscard(); });
 
   // Open in Home Assistant: the editor in the drawer; nothing pending, no toast
-  await fbq(page, '.drawer .dhead [data-act="tune-ha"]').click();
+  await fbq(page, '.drawer .tnav [data-act="tune-ha"]').click();
   const ha = await until(() => el(page, (bb) => (bb._dw.is('frame') && { url: bb._dw.state.url, toast: bb._$.toast.hidden ? '' : bb._$.toast.textContent }) || null), 5000);
   check('0.24.0 Open in Home Assistant opens its editor in the drawer, watched for Undo', /\/config\/automation\/edit\/fbfb_tune/.test(ha.url) && !/aren't saved/.test(ha.toast) && !!(await el(page, (bb) => !!bb._ew.get('automation:fbfb_tune'))), ha);
   // 0.24.0's drawer service: Problems opened over the editor ends its watch (it stayed on before)
@@ -5131,9 +5139,9 @@ test('0.24.0 Tune panel: a blueprint\'s inputs, and one set up in YAML', async (
   const asked = [];
   fake.bpSubstitute = (m) => { asked.push(m); return { substituted_config: { triggers: [{ trigger: 'state', entity_id: m.input.motion_entity, from: 'off', to: 'on' }], actions: [{ action: 'light.turn_on', target: m.input.light_target }, { delay: m.input.no_motion_wait }], mode: 'restart' } }; };
   await editBox(page, BP);
-  await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._$.drawer.querySelector('.tune .tbp')) || null), 8000);
-  const v = await el(page, (bb) => ({ secs: [...bb._$.drawer.querySelectorAll('.tune .fbsec h4')].map((h) => h.textContent), labels: [...bb._$.drawer.querySelectorAll('.tune .tbp .fbl')].map((x) => x.textContent), steps: bb._$.drawer.querySelectorAll('.tune .tstep').length }));
-  check('0.24.0 a blueprint automation shows its inputs (named by the blueprint) and its settings, no steps', /Inputs of Motion-activated Light/.test(v.secs[0]) && v.labels.includes('Wait time') && v.steps === 0, v);
+  await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._$.drawer.querySelector('.tune .tbpf')) || null), 8000);
+  const v = await el(page, (bb) => ({ note: (bb._$.drawer.querySelector('.tune .tnote') || {}).textContent, labels: [...bb._$.drawer.querySelectorAll('.tune .tpinned .tbpf .fbl')].map((x) => x.textContent), folds: [...bb._$.drawer.querySelectorAll('.tune [data-act="tune-fold"]')].map((x) => x.dataset.v) }));
+  check('0.24.0 a blueprint automation shows its inputs (named by the blueprint) first, its settings folded, no steps', /Motion-activated Light/.test(v.note) && v.labels.includes('Wait time') && v.folds.join() === 'more', v);
   await el(page, (bb) => { const i = bb._$.drawer.querySelector(`.tune [data-p='${JSON.stringify(['use_blueprint', 'input', 'no_motion_wait'])}']`); const t = bb._tuneItemOf(i.dataset.k); bb._tuneSet(t, bb._tuneFieldOf(t, i.dataset.p), 300); });
   await fbq(page, '.drawer [data-act="tune-try"]').click();
   await until(() => el(page, (bb) => (bb._dw.is('sandbox') && bb._sbx && bb._sbx.eng) || null), 10000);
@@ -5153,9 +5161,11 @@ test('0.24.0 Tune panel: a blueprint\'s inputs, and one set up in YAML', async (
   await el(page, (bb) => { bb._store.changed('reg'); bb._store.changed('cfg:'); return bb._reload(); });
   await until(() => el(page, (bb, k) => (bb._model && bb._model.nodes.has(k)) || null, Y), 8000);
   await editBox(page, Y);
-  await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._tune.cur && bb._tune.cur.items[0].ro && bb._$.drawer.querySelector('.tune .tstep')) || null), 8000);
-  const y = await el(page, (bb) => ({ note: (bb._$.drawer.querySelector('.tune .tnote') || {}).textContent, save: bb._$.drawer.querySelector('[data-act="tune-save"]').disabled, why: (bb._$.drawer.querySelector('.tfoot .dreason') || {}).textContent, tryOn: !!bb._$.drawer.querySelector('[data-act="tune-try"]'), off: [...bb._$.drawer.querySelectorAll('.tune input, .tune .fbsw')].every((x) => x.disabled) }));
+  await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._tune.cur && bb._tune.cur.items[0].ro && bb._$.drawer.querySelector('.tune .tvals')) || null), 8000);
+  await el(page, (bb) => { if (!(bb._tune.open || {}).logic) bb._tuneFold('logic'); });
+  const y = await el(page, (bb) => ({ cfg: !!bb._$.drawer.querySelector('[data-act="tune-cfg"]'), status: (bb._$.drawer.querySelector('.dhead .fbtag') || {}).textContent, note: (bb._$.drawer.querySelector('.tune .tnote') || {}).textContent, save: bb._$.drawer.querySelector('[data-act="tune-save"]').disabled, why: (bb._$.drawer.querySelector('.tfoot .dreason') || {}).textContent, tryOn: !!bb._$.drawer.querySelector('[data-act="tune-try"]'), off: [...bb._$.drawer.querySelectorAll('.tune input, .tune .fbsw')].every((x) => x.disabled) }));
   check('0.24.0 one set up in YAML is shown, said so, every field and switch off, no Try, Save off with the reason', /Set up in YAML/.test(y.note) && y.save && /YAML/.test(y.why) && !y.tryOn && y.off, y);
+  check('0.29.0 ... marked Read only, with no Configure', y.status === 'Read only' && !y.cfg, y);
   check('0.24.0 blueprint and YAML: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
@@ -5202,7 +5212,9 @@ test('0.24.0 Tune: More menu, a helper\'s settings, pins and the function\'s Tun
   await put(inp(TM, ['duration'], '[data-u="m"]'), '10');
   const hd = await el(page, (bb) => bb._tune.cur.items[0].draft);
   check('0.24.0 a helper\'s duration is tuned, written as it was ("00:10:00")', hd.duration === '00:10:00' && hd.name === 'Tune timer', hd);
-  await fbq(page, `.drawer [data-act="tune-pin"][data-k="${TM}"][data-sig="h#duration"]`).click();
+  await fbq(page, '.drawer [data-act="tune-cfg"]').click();
+  await fbq(page, `.drawer .tcfg [data-act="tune-pin"][data-k="${TM}"][data-sig="h#duration"]`).click();
+  await fbq(page, '.drawer .tfoot [data-act="tune-cfg-back"]').click();
   check('0.24.0 a value pinned is kept in the function\'s layout (shared), and undoable', await el(page, (bb, [l, k]) => (bb._layout(l).pins || []).some((p) => p.k === k && p.sig === 'h#duration') && /Pin a value/.test(bb._undoStack[bb._undoStack.length - 1].text), [lid, TM]), null);
   await fbq(page, '.drawer [data-act="tune-try"]').click();
   await until(() => el(page, (bb) => (bb._dw.is('sandbox') && bb._sbx && bb._sbx.eng) || null), 10000);
@@ -5220,8 +5232,9 @@ test('0.24.0 Tune: More menu, a helper\'s settings, pins and the function\'s Tun
 
   // pins in the automation, then the function's Tune with both parts
   await editBox(page, K);
-  await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._$.drawer.querySelector('.tune .tstep')) || null), 8000);
-  const sigs = await el(page, (bb) => [...bb._$.drawer.querySelectorAll('[data-act="tune-pin"]')].map((b) => b.dataset.sig));
+  await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._$.drawer.querySelector('.tune .tvals')) || null), 8000);
+  await fbq(page, '.drawer [data-act="tune-cfg"]').click();
+  const sigs = await el(page, (bb) => [...bb._$.drawer.querySelectorAll('.tcfg [data-act="tune-pin"]')].map((b) => b.dataset.sig));
   const forSig = sigs.find((x) => /#for$/.test(x)), briSig = sigs.find((x) => /#data\.brightness_pct$/.test(x));
   check('0.24.0 a value\'s pin names its step by what it is, not where it is or its value', !!forSig && !!briSig && !/\d+>|"0"|00:05/.test(forSig) && /binary_sensor\.movement_backyard/.test(forSig), sigs);
   await fbq(page, `.drawer [data-act="tune-pin"][data-sig="${forSig}"]`).click();
@@ -5229,8 +5242,8 @@ test('0.24.0 Tune: More menu, a helper\'s settings, pins and the function\'s Tun
   await el(page, (bb) => bb._closeDrawer());
   await fbq(page, '.tools [data-act="fn-tune"]').click();
   await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._dw.state.fn && bb._$.drawer.querySelectorAll('.tune .tfn').length === 2) || null), 8000);
-  const fnv = await el(page, (bb) => ({ secs: [...bb._$.drawer.querySelectorAll('.tune .tfn h4')].map((h) => h.textContent), fields: bb._$.drawer.querySelectorAll('.tune .tfn .tfld').length, labels: [...bb._$.drawer.querySelectorAll('.tune .tfn .fbl')].map((x) => x.textContent) }));
-  check('0.24.0 Tune in the toolbar: the function\'s pinned values, a section per part, each value said with its step', fnv.secs.join('|') === 'Tune timer|Hall motion off' && fnv.fields === 3 && fnv.labels.some((x) => /Movement Backyard.*·.*For/.test(x)), fnv);
+  const fnv = await el(page, (bb) => ({ secs: [...bb._$.drawer.querySelectorAll('.tune .tfn h4')].map((h) => h.textContent), fields: bb._$.drawer.querySelectorAll('.tune .tfn .tfld').length, labels: [...bb._$.drawer.querySelectorAll('.tune .tfn .tfl')].map((x) => [...x.children].map((c) => c.textContent).join(' / ')) }));
+  check('0.24.0 Tune in the toolbar: the function\'s pinned values, a section per part, each value said with its step', fnv.secs.join('|') === 'Tune timer|Hall motion off' && fnv.fields === 3 && fnv.labels.some((x) => /^For \/ Movement Backyard/.test(x)), fnv);
   await put(inp(K, ['triggers', 0, 'for'], '[data-u="m"]'), '15');
   await put(inp(TM, ['duration'], '[data-u="m"]'), '20');
   await fbq(page, '.drawer [data-act="tune-review"]').click();
@@ -5714,5 +5727,96 @@ test('0.28.0 a function shaped like a real tangle: bundled, laid out both ways w
     else check('0.28.0 twin units down: bundles leave no more arrows too close than without them, and a few at most', on.r.close <= off.r.close && on.r.close <= 8 && on.h.missed <= 16, { on: [on.r.close, on.h.missed], off: [off.r.close, off.h.missed] });
   }
   check('0.28.0 twin units: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+// 0.29.0 Quick Tune: one component's Tune opens on its pinned values (else the values worth tuning), the rest folded;
+// Configure pins, orders and names them (shared layout steps, undoable), the function's Tune shows them the same way;
+// one control per value; a click beside the drawer doesn't drop unsaved changes; Runs from the panel
+test('0.29.0 Quick Tune: Configure pins, orders and names values; the folds; click away with unsaved changes; Runs', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  const lid = await openFn(page, /garage/i);
+  const K = 'automation.fb_quick', uid = 'fbfb_quick';
+  await addPiece(page, fake, K, { alias: 'Porch light: dusk', mode: 'single',
+    triggers: [{ trigger: 'state', entity_id: 'binary_sensor.movement_backyard', to: 'on', for: '00:00:10' }],
+    conditions: [{ condition: 'state', entity_id: 'cover.garage_door', state: 'closed' }],
+    actions: [{ action: 'light.turn_on', target: { entity_id: 'light.bed_light' }, data: { brightness_pct: 30 } }, { delay: '00:02:00' }, { action: 'light.turn_off', target: { entity_id: 'light.bed_light' } }] }, [lid]);
+  await el(page, (bb) => { bb._store.changed('reg'); bb._store.changed('cfg:'); return bb._reload(); });
+  await until(() => el(page, (bb, k) => (bb._model && bb._model.nodes.has(k)) || null, K), 8000);
+  await el(page, (bb) => { bb._undoStack = []; bb._redoStack = []; bb._renderUndo(); });
+  await editBox(page, K);
+  await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._$.drawer.querySelector('.tune .tvals')) || null), 8000);
+  const P = (x) => JSON.stringify(x);
+  const view = () => el(page, (bb) => ({
+    head: (bb._$.drawer.querySelector('.tune .tpinned h4') || {}).textContent,
+    top: [...bb._$.drawer.querySelectorAll('.tune .tpinned .tfld')].map((x) => x.dataset.fp.split('|')[1]),
+    names: [...bb._$.drawer.querySelectorAll('.tune .tpinned .fbl')].map((x) => x.textContent),
+    fps: [...bb._$.drawer.querySelectorAll('.tune [data-fp]')].map((x) => x.dataset.fp),
+  }));
+  const v0 = await view();
+  check('0.29.0 nothing pinned: the values worth tuning, in the order they come', v0.head === 'Values worth tuning' && v0.top.join() === [P(['triggers', 0, 'for']), P(['actions', 0, 'data', 'brightness_pct']), P(['actions', 1, 'delay'])].join(), v0);
+
+  // More values: the rest, each once (a value pinned or suggested isn't there again), settings under their heading
+  await fbq(page, '.drawer [data-act="tune-fold"][data-v="more"]').click();
+  const more = await until(() => el(page, (bb) => { const c = bb._$.drawer.querySelector('.tune .tfold[data-key="more"] .tfoldc'); return c && { n: c.querySelectorAll('.tfld').length, heads: [...c.querySelectorAll('h5')].map((h) => h.textContent), all: [...bb._$.drawer.querySelectorAll('.tune [data-fp]')].map((x) => x.dataset.fp), btn: bb._$.drawer.querySelector('[data-act="tune-fold"][data-v="more"]').textContent }; }), 3000);
+  check('0.29.0 More values: the rest of the values, each control once in the panel, the settings under Settings', more.n === 5 && /5 more values/.test(more.btn) && more.heads.join() === 'Settings' && new Set(more.all).size === more.all.length, more);
+
+  // Configure: pin the delay and the brightness, then the delay moved down; each a layout step
+  await fbq(page, '.drawer [data-act="tune-cfg"]').click();
+  await until(() => el(page, (bb) => bb._$.drawer.querySelector('.tune.tcfg') || null), 3000);
+  const sigOf = (re) => el(page, (bb, r) => (([...bb._$.drawer.querySelectorAll('.tcfg [data-act="tune-pin"][data-sig]')].find((b) => new RegExp(r).test(b.dataset.sig)) || {}).dataset || {}).sig, re);
+  const dSig = await sigOf('#delay$'), bSig = await sigOf('brightness_pct');
+  await fbq(page, `.drawer .tcfg [data-act="tune-pin"][data-sig="${dSig}"]`).click();
+  await fbq(page, `.drawer .tcfg [data-act="tune-pin"][data-sig="${bSig}"]`).click();
+  const cfg1 = await el(page, (bb) => ({ rows: [...bb._$.drawer.querySelectorAll('.tcfg [data-key^="p|"]')].map((r) => r.dataset.key.slice(2)), up0: bb._$.drawer.querySelector('.tcfg [data-act="tune-up"]').disabled, foc: (bb.shadowRoot.activeElement || {}).dataset }));
+  check('0.29.0 Configure: what\'s pinned, in the order pinned; the first can\'t go up; the focus follows the pin into its new list', cfg1.rows.join() === [dSig, bSig].join() && cfg1.up0 && cfg1.foc && cfg1.foc.sig === bSig && cfg1.foc.act === 'tune-pin', cfg1);
+  await fbq(page, `.drawer .tcfg [data-act="tune-down"][data-sig="${dSig}"]`).click();
+  const cfg2 = await el(page, (bb, l) => ({ rows: [...bb._$.drawer.querySelectorAll('.tcfg [data-key^="p|"]')].map((r) => r.dataset.key.slice(2)), stored: (bb._layout(l).pins || []).map((p) => p.sig), foc: (bb.shadowRoot.activeElement || {}).dataset, step: bb._undoStack[bb._undoStack.length - 1].text, n: bb._undoStack.length }), lid);
+  check('0.29.0 ... moved down: the order kept in the function\'s layout, the focus on its other button (it is last now), one undo step each', cfg2.rows.join() === [bSig, dSig].join() && cfg2.stored.join() === [bSig, dSig].join() && cfg2.foc && cfg2.foc.act === 'tune-up' && cfg2.foc.sig === dSig && cfg2.n === 3 && /Move a pinned value/.test(cfg2.step), cfg2);
+  // a name of its own: shown in place of the value's label, here and in the function's Tune
+  await el(page, (bb, s) => { const i = bb._$.drawer.querySelector(`.tcfg .tpname[data-sig="${s}"]`); i.value = '  Porch stays lit  '; i.dispatchEvent(new Event('change', { bubbles: true, composed: true })); }, dSig);
+  const named = await el(page, (bb, l) => (bb._layout(l).pins || []).map((p) => p.name || ''), lid);
+  check('0.29.0 ... a pinned value named, trimmed, kept with its pin', named.join() === ',Porch stays lit', named);
+  await fbq(page, '.drawer .dhead [data-act="tune-cfg-back"]').click();
+  const v1 = await until(() => el(page, (bb) => bb._$.drawer.querySelector('.tune .tpinned .tfld') && { head: bb._$.drawer.querySelector('.tune .tpinned h4').textContent, top: [...bb._$.drawer.querySelectorAll('.tune .tpinned .tfld')].map((x) => x.dataset.fp.split('|')[1]), names: [...bb._$.drawer.querySelectorAll('.tune .tpinned .fbl')].map((x) => x.textContent), foc: (bb.shadowRoot.activeElement || {}).dataset }), 3000);
+  check('0.29.0 Quick Tune shows the pins in their order with their names; back from Configure, the focus on Configure', v1.head === 'Pinned values' && v1.top.join() === [P(['actions', 0, 'data', 'brightness_pct']), P(['actions', 1, 'delay'])].join() && v1.names[1] === 'Porch stays lit' && v1.foc && v1.foc.act === 'tune-cfg', v1);
+  check('0.29.0 the folds stay as they were left', await el(page, (bb) => bb._$.drawer.querySelector('[data-act="tune-fold"][data-v="more"]').getAttribute('aria-expanded') === 'true'), null);
+
+  // click away: with an unsaved change Tune stays and says why; ✕ still closes it (keeping the change)
+  const clickEmpty = async () => { await el(page, (bb) => { bb._view.x += 4000; bb._applyView && bb._applyView(); }); const vp = await fbq(page, '.vp').boundingBox(); await page.mouse.click(vp.x + 12, vp.y + vp.height - 12); };
+  await el(page, (bb) => { const i = bb._$.drawer.querySelector('.tune .tpinned .tnum'); i.focus(); i.value = '55'; i.dispatchEvent(new Event('input', { bubbles: true, composed: true })); });
+  await clickEmpty();
+  await page.waitForTimeout(300);
+  const held = await el(page, (bb) => ({ open: bb._dw.is('tune'), toast: bb._$.toast.hidden ? '' : bb._$.toast.textContent }));
+  check('0.29.0 a click beside the drawer with an unsaved change: Tune stays open and says why', held.open && /aren't saved/.test(held.toast), held);
+  await el(page, (bb) => bb._tuneDiscard());
+  await clickEmpty();
+  check('0.29.0 ... with nothing unsaved it closes as any drawer does', await until(() => el(page, (bb) => !bb._dw.state || null), 3000).catch(() => false), null);
+
+  // the function's Tune: the same order and names
+  await fbq(page, '.tools [data-act="fn-tune"]').click();
+  const fnv = await until(() => el(page, (bb, k) => { const s = bb._$.drawer.querySelector(`.tune .tfn[data-key="${k}"]`); return s && [...s.querySelectorAll('.fbl')].map((x) => x.textContent); }, K), 8000);
+  check('0.29.0 the function\'s Tune: the pins in the same order, with their names', fnv.length === 2 && fnv[1] === 'Porch stays lit', fnv);
+
+  // Undo: the steps come back one by one (the name, the order, the pins)
+  await el(page, (bb) => bb._undo());
+  await el(page, (bb) => bb._undo());
+  const undone = await el(page, (bb, l) => (bb._layout(l).pins || []).map((p) => p.sig + (p.name ? '=' + p.name : '')), lid);
+  check('0.29.0 Undo takes back the name, then the order', undone.join() === [dSig, bSig].join(), undone);
+
+  // Unpin all: back to the values worth tuning; Runs opens the item's own runs
+  await editBox(page, K);
+  await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._$.drawer.querySelector('.tune .tvals')) || null), 8000);
+  await fbq(page, '.drawer [data-act="tune-cfg"]').click();
+  await fbq(page, '.drawer [data-act="tune-cfg-reset"]').click();
+  const reset = await el(page, (bb, [l, k]) => ({ pins: (bb._layout(l).pins || []).filter((p) => p.k === k).length, none: !!bb._$.drawer.querySelector('.tcfg [data-key="cp"] .muted'), foc: (bb.shadowRoot.activeElement || {}).dataset }), [lid, K]);
+  check('0.29.0 Unpin all: none pinned, said so, the focus kept in the drawer', reset.pins === 0 && reset.none && reset.foc && /tune-cfg-back/.test(reset.foc.act), reset);
+  await fbq(page, '.drawer .dhead [data-act="tune-cfg-back"]').click();
+  check('0.29.0 ... and Tune shows the values worth tuning again', (await view()).head === 'Values worth tuning', null);
+  await fbq(page, '.drawer .tnav [data-act="tune-runs"]').click();
+  const runs = await until(() => el(page, (bb) => (bb._dw.is('runs') && bb._dw.state.key) || null), 5000).catch(() => null);
+  check('0.29.0 Runs in the panel lists the automation\'s own runs', runs === K, runs);
+  check('0.29.0 Quick Tune: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });

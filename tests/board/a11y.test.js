@@ -92,12 +92,17 @@ test('a11y', async ({ browser }) => {
       await audit(page, act, found);
       await el(page, (b) => b._closeDrawer());
     }
-    // 0.24.0 the Tune panel, with a step switched off and a value edited
+    // 0.24.0 the Tune panel, with a step switched off and a value edited; 0.29.0 both folds open, then Configure
     await el(page, (b) => b._openTune(b._model.nodes.get('automation.garage_left_open')));
-    await fbq(page, '.drawer .tune .tstep').first().waitFor({ timeout: 8000 });
+    await fbq(page, '.drawer .tune .tvals').first().waitFor({ timeout: 8000 });
+    await el(page, (b) => { const o = b._tune.open || {}; if (!o.more) b._tuneFold('more'); if (!o.logic) b._tuneFold('logic'); });
     await fbq(page, '.drawer .tune [data-act="tune-on"]').first().click(); await page.waitForTimeout(300);
     await audit(page, 'tune', found);
-    await el(page, (b) => { b._tuneDiscard(); b._closeDrawer(); });
+    await el(page, (b) => b._tuneCfg(true));
+    await el(page, (b) => { b._$.drawer.querySelector('.tcfg [data-act="tune-pin"][data-sig]').click(); });
+    await page.waitForTimeout(300);
+    await audit(page, 'tune configure', found);
+    await el(page, (b) => { b._tunePinReset(); b._tuneCfg(false); b._tuneDiscard(); b._closeDrawer(); });
     await fbq(page, '.tools [data-act="sandbox"]').click();
     await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
     await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });

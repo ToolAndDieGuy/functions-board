@@ -91,31 +91,37 @@ Most of looking after a home isn't writing new automations. It's changing a dela
 threshold, making a timer longer, or switching off one step for a while, and wanting to know what that does before
 it's live. **Tune** on a box's bar opens the **Tune panel** beside the board.
 
-**An automation or script:**
-- **What it does, in words:** When (its triggers), Only if (its conditions), Then (its actions), as sentences, with
-  what's inside an if, a choose, a repeat or a parallel step indented under it. Point at a step and the box it names
-  lights up on the board.
-- **The values worth tuning, where they are:** how long a trigger or condition must hold (*For*), a delay, how long a
-  wait gives up after, above and below, the state it turns to or from, a time, the numbers a service is given (a
-  brightness, a temperature), how many times a repeat runs, and under Settings its name, description and what happens
-  if it's started again while running (its mode). Each value is written back the way it was written: a delay of
-  `00:05:00` stays that form, `{ minutes: 5 }` stays a mapping.
-- **A switch on every step**, to turn a trigger, a condition or an action off (and on again) without deleting it.
-- A template shows as itself, with **Explain** to open it in Template Studio; a step naming something that's gone has
-  **Replace…**.
-- **A blueprint automation** is tuned by its inputs, each with the blueprint's own picker.
+It opens on what you change most, with the rest a click away:
+- **At the top:** its name, whether it's on (or read only), **Edit in Home Assistant** (its editor, or a helper's
+  settings) and **Runs** (an automation's or script's own runs; **History** for a helper).
+- **Pinned values** first, each with its label and, under it, the step it's in ("Movement Backyard turns off"). With
+  nothing pinned yet, Tune shows the **values worth tuning** it finds: the times, durations and numbers of its steps
+  (a blueprint's inputs, a helper's settings), and **Configure** to choose your own.
+- **More values** (folded): every other value, each once, with the settings (name, description, what happens if it's
+  started again while running) under their own heading.
+- **What it does** (folded): When (its triggers), Only if (its conditions), Then (its actions), as sentences, with
+  what's inside an if, a choose, a repeat or a parallel step indented under it, and **a switch on every step** to turn
+  it off (and on again) without deleting it. Point at a step and the box it names lights up on the board. A template
+  has **Explain** (Template Studio); a step naming something that's gone has **Replace…**. Tune remembers which parts
+  you leave open.
 
-**A helper** made in the UI: its settings, as in its Home Assistant dialog: a timer's duration, a number's minimum,
-maximum, step and how it's shown, a counter's start, step and limits, a select's options, a text's length and
-pattern, a date and time's parts.
+The values it can tune: how long a trigger or condition must hold (*For*), a delay, how long a wait gives up after,
+above and below, the state it turns to or from, a time, the numbers a service is given (a brightness, a temperature),
+how many times a repeat runs, and its settings. Each value is written back the way it was written: a delay of
+`00:05:00` stays that form, `{ minutes: 5 }` stays a mapping. **A blueprint automation** is tuned by its inputs, each
+with the blueprint's own picker. **A helper** made in the UI: its settings, as in its Home Assistant dialog: a timer's
+duration, a number's minimum, maximum, step and how it's shown, a counter's start, step and limits, a select's options,
+a text's length and pattern, a date and time's parts.
 
-**Pin the values you change most** with the pin beside each one. Pins belong to the function, so everyone using the
-board sees the same ones. A pin follows its step by what the step is (its name, or what kind of step it is and what it
-acts on), so it stays on the right value when steps are added or moved and values change. Two steps exactly alike
-can't be pinned apart until you give them names.
+**Configure** chooses what's pinned: **Pin** any value, put the pinned ones in the order you want with the arrows,
+give one a name of its own ("Porch stays lit" for *Wait*), **Unpin** one, or **Unpin all** to go back to the values
+worth tuning. Each change is kept at once and is a step for the toolbar's **Undo**. Pins belong to the function, so
+everyone using the board sees the same ones, in the same order and with the same names. A pin follows its step by what
+the step is (its name, or what kind of step it is and what it acts on), so it stays on the right value when steps are
+added or moved and values change. Two steps exactly alike can't be pinned apart until you give them names.
 
 **Tune in the toolbar** shows the function's pinned values, from all its automations, scripts and helpers together,
-each said with its step ("Motion stops · For"). It's the function's control panel: change what you need, try it, save.
+in their order and with their names, each with its step under it. It's the function's control panel: change what you need, try it, save.
 
 Wherever you tune:
 - **Review** (the count of changes beside Save) lists what changes, in words: "Motion stops · For: 5 min → 10 min",
@@ -129,10 +135,11 @@ Wherever you tune:
   snapshot before the session's first change is taken as for any other change. If something changed somewhere else
   since you opened it (Home Assistant's editor, another board), Save is off and says so, rather than writing over that
   change.
-- Closing the panel with changes not saved keeps them (it says so, with a way back) until you save or discard them.
+- Closing the panel with changes not saved keeps them (it says so, with a way back) until you save or discard them. A
+  click on the board beside it doesn't close it while you have changes: it says so, and ✕ still closes it.
 
 One set up in YAML is shown as it is, and changed in its file. The panel never adds, moves or deletes steps, and
-there's no YAML editing in it: that's Home Assistant's editor's job, and **Open in Home Assistant** at the top of a
+there's no YAML editing in it: that's Home Assistant's editor's job, and **Edit in Home Assistant** at the top of a
 part's panel (or **Edit** on its box) takes you there.
 
 ## Debugging

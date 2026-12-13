@@ -175,3 +175,9 @@ try { cfgs.push(['recipe motion light', motionLightAutomation({ motion: 'binary_
   const L = cleanLayout({ nodes: {}, frames: [], notes: [], pins: [{ k: 'automation.a', sig: 'trigger|state|x#for' }, { k: 5, sig: 'x' }, { k: 'timer.t', sig: 'h#duration', extra: 1 }, null] });
   check('cleanLayout: pins kept (which part, the value\'s identity), what isn\'t a pin dropped', JSON.stringify(L.pins) === JSON.stringify([{ k: 'automation.a', sig: 'trigger|state|x#for' }, { k: 'timer.t', sig: 'h#duration' }]), L.pins);
 }
+// 0.29.0 a pin's own name (Configure): kept trimmed and short; blank or not text, no name
+{
+  const { cleanLayout } = lib;
+  const L = cleanLayout({ nodes: {}, frames: [], notes: [], pins: [{ k: 'automation.a', sig: 's1', name: '  Porch stays lit  ' }, { k: 'automation.a', sig: 's2', name: '   ' }, { k: 'automation.a', sig: 's3', name: 7 }, { k: 'automation.a', sig: 's4', name: 'x'.repeat(90) }] });
+  check('cleanLayout: a pin\'s name kept trimmed, at most 60 characters; blank or not text, none', JSON.stringify(L.pins) === JSON.stringify([{ k: 'automation.a', sig: 's1', name: 'Porch stays lit' }, { k: 'automation.a', sig: 's2' }, { k: 'automation.a', sig: 's3' }, { k: 'automation.a', sig: 's4', name: 'x'.repeat(60) }]), L.pins);
+}

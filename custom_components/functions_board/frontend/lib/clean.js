@@ -24,7 +24,7 @@ export function cleanLayout(L) {
   if (src.dir != null) out.dir = src.dir === 'down' ? 'down' : 'right';
   // boxes Auto-arrange leaves where they are
   // pinned Tune values (0.24.0): which component, and the value's identity in it (lib/tune.js)
-  if (src.pins != null) out.pins = (Array.isArray(src.pins) ? src.pins : []).filter((p) => p && typeof p.k === 'string' && p.k.length < 300 && typeof p.sig === 'string' && p.sig.length < 1000).map((p) => ({ k: p.k, sig: p.sig })).slice(0, 200);
+  if (src.pins != null) out.pins = (Array.isArray(src.pins) ? src.pins : []).filter((p) => p && typeof p.k === 'string' && p.k.length < 300 && typeof p.sig === 'string' && p.sig.length < 1000).map((p) => (typeof p.name === 'string' && p.name.trim() ? { k: p.k, sig: p.sig, name: p.name.trim().slice(0, 60) } : { k: p.k, sig: p.sig })).slice(0, 200);
   if (src.keep != null) out.keep = Array.isArray(src.keep) ? src.keep.filter((k) => typeof k === 'string' && k.length < 300).slice(0, 2000) : [];
   if (out.paused != null) out.paused = Array.isArray(out.paused) ? out.paused.filter((x) => typeof x === 'string') : null;
   if (out.categories != null && typeof out.categories !== 'object') out.categories = null;

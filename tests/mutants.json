@@ -5398,5 +5398,58 @@
   "replace": "  const rg = () => ROWG;",
   "suite": "bundles",
   "expect": "more room asked for under a box in a column is put there"
+ },
+ {
+  "name": "Quick Tune: a click beside the drawer drops unsaved changes (0.29.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "      if (!c || !c.items.some((t) => this._tuneDirty(t))) return false;",
+  "replace": "      if (!c || c) return false;",
+  "suite": "board-regress",
+  "only": "0.29.0",
+  "expect": "a click beside the drawer with an unsaved change: Tune stays open and says why"
+ },
+ {
+  "name": "Quick Tune: a pin moved isn't moved (0.29.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "        [pins[i], pins[j]] = [pins[j], pins[i]];",
+  "replace": "        void j;",
+  "suite": "board-regress",
+  "only": "0.29.0",
+  "expect": "moved down: the order kept in the function's layout"
+ },
+ {
+  "name": "Quick Tune: every value suggested, not its numbers first (0.29.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "      const num = vals.filter((x) => ['duration', 'number', 'time'].includes(x.f.kind));",
+  "replace": "      const num = vals;",
+  "suite": "board-regress",
+  "only": "0.29.0",
+  "expect": "nothing pinned: the values worth tuning, in the order they come"
+ },
+ {
+  "name": "Quick Tune: a pin's name not shown (0.29.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "Object.assign({}, entry.get(f), { name: p.name || '', pin: p })",
+  "replace": "Object.assign({}, entry.get(f), { name: '', pin: p })",
+  "suite": "board-regress",
+  "only": "0.29.0",
+  "expect": "Quick Tune shows the pins in their order with their names"
+ },
+ {
+  "name": "Quick Tune: More values shows a value already shown above (0.29.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "      const rest = m.fields.filter((x) => !shown.has(x.f));",
+  "replace": "      const rest = m.fields.slice();",
+  "suite": "board-regress",
+  "only": "0.29.0",
+  "expect": "More values: the rest of the values, each control once in the panel"
+ },
+ {
+  "name": "cleanLayout: a pin's name dropped (0.29.0)",
+  "file": "custom_components/functions_board/frontend/lib/clean.js",
+  "find": "typeof p.name === 'string' && p.name.trim() ? { k: p.k, sig: p.sig, name: p.name.trim().slice(0, 60) }",
+  "replace": "false ? 0",
+  "suite": "tune",
+  "expect": "cleanLayout: a pin's name kept trimmed"
  }
 ]
