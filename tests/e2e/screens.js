@@ -7,7 +7,7 @@
 // run is also written as docs/images/sandbox.gif (each step a frame; the README's first picture).
 const path = require('path');
 const fs = require('fs');
-const { chromium, BASE, session, ws, svc, states, ready, fbq, board, until, reset } = require('./lib');
+const { chromium, BASE, session, ws, svc, states, ready, fbq, board, barAct, until, reset } = require('./lib');
 
 let sharp = null;
 try { if (!process.env.FB_SHOTS_RAW) sharp = require('sharp'); } catch (e) { /* PNGs stay as the browser writes them */ }
@@ -160,7 +160,7 @@ const drawerWidth = (page, w) => el(page, (b, w) => { b._$.drawer.style.width = 
   await page.waitForTimeout(1500);
   await fbq(page, '.drawer [data-act="dbg-clear"]').click();
   await el(page, (b, k) => b._select(k), DOOR);
-  await fbq(page, '.nodebar [data-act="test"]').click();
+  await barAct(page, 'test');
   await fbq(page, '.modal .tdlg').waitFor({ timeout: 5000 });
   await fbq(page, '.modal input[name="tf0"]').fill('open');
   await fbq(page, '.modal input[name="keep"]').check();
@@ -194,7 +194,7 @@ const drawerWidth = (page, w) => el(page, (b, w) => { b._$.drawer.style.width = 
   await el(page, (b) => { b._closeDrawer(); b._select(null); });
   const evKey = await el(page, (b) => [...b._model.nodes.keys()].find((k) => k.startsWith('event:timer.finished')));
   await el(page, (b, k) => b._select(k), evKey);
-  await fbq(page, '.nodebar [data-act="monitor"]').click();
+  await barAct(page, 'monitor');
   await fbq(page, '.modal [data-act="mon-make"]').click().catch(() => {});
   await page.waitForTimeout(800);
   await ws(page, { type: 'fire_event', event_type: 'timer.finished', event_data: { entity_id: TIMER } });

@@ -369,6 +369,7 @@ export class FunctionsBoard extends HTMLElement {
       <button class="ib hamenu" data-act="hamenu" title="${T('home_assistant_menu')}"><ha-icon icon="mdi:menu"></ha-icon></button>
       <button class="ib" data-act="togglelist" title="${T('show_or_hide_the_list')}"><ha-icon icon="mdi:format-list-bulleted"></ha-icon></button>
       <div class="title"></div>
+      <div class="urtop" role="group" aria-label="${T('undo_redo_group')}"></div>
       <div class="tools" role="toolbar" aria-label="${T('function_tools')}">
         <button class="addbtn" data-act="add-menu" title="${T('add_menu_t')}" aria-haspopup="menu"><ha-icon icon="mdi:plus"></ha-icon><span>${T('add_menu')}</span></button>
         <span class="sep"></span>
@@ -410,7 +411,7 @@ export class FunctionsBoard extends HTMLElement {
 </div>`;
       const q = (s) => r.querySelector(s);
       this._$ = {
-        board: q('.board'), list: q('.list'), title: q('.title'), tools: q('.tools'), pause: q('.pause'), vp: q('.vp'),
+        board: q('.board'), list: q('.list'), title: q('.title'), urtop: q('.urtop'), tools: q('.tools'), pause: q('.pause'), vp: q('.vp'),
         world: q('.world'), frames: q('.frames'), edges: q('.edges'), nodes: q('.nodes'), notes: q('.notes'),
         empty: q('.empty'), frameov: q('.frameov'), framebar: q('.framebar'), nodebar: q('.nodebar'), legend: q('.legend'), loading: q('.loading'), toast: q('.toast'),
         drawer: q('.drawer'), modal: q('.modal'), cardhint: q('.cardhint'), litbar: q('.litbar'), ttip: q('.ttip'),
@@ -1947,7 +1948,7 @@ export class FunctionsBoard extends HTMLElement {
         + (open ? `<div class="lg">${line('role-trigger')}<span>${T('triggers')}</span>${line('role-condition')}<span>${T('is_checked_or_read_by')}</span>${line('role-action')}<span>${T('changes_2')}</span>${line('role-call')}<span>${T('runs_script_call')}</span>${line('role-source')}<span>${T('is_read_by_a_helper')}</span>${line('loop')}<span>${T('loop_can_retrigger_itself')}</span>${line('role-tool')}<span>${T('a_test_button_or_a')}</span>`
           + `<svg width="38" height="14"><path d="M4,3 L16,3 L16,11 L30,11"></path><path d="M16,3 L30,3"></path><circle cx="16" cy="3" r="2.6" style="fill:var(--fb-edge)"></circle></svg><span>${T('one_line_that_branches_dot')}</span>`
           + `<svg width="38" height="14"><path d="M19,1 L19,13"></path><path d="M4,8 L15,8 A4,4 0 0 1 23,8 L34,8"></path></svg><span>${T('crosses_without_meeting')}</span>`
-          + `<svg width="38" height="14"><path d="M4,7 L34,7"></path><path class="ah" d="M15,7 L23,2.5 L23,11.5 z"></path></svg><span>${T('runs_back')}</span></div><div class="lgn"><span class="sw dashed"></span>${T('related_not_in_this_function')}<br><span class="sw pill"></span>${T('outside_item_it_touches')}<br><span class="sw st amber"></span>${T('unavailable')}<span class="sw st red"></span>${T('last_run_failed')}<span class="sw st blue"></span>${T('running')}<br><span class="cres-k ok">✓</span><span class="cres-k bad">✕</span> ${T('a_check_passes_or_fails')}<br><span class="sw dashed2"></span>${T('simulated_state')}${this._sbxOn() ? `<br><span class="sw sbk"></span>${T('sbx_changed_key')}<br><span class="sw sbg"></span>${T('sbx_ghost_key')}` : ''}</div><label class="tg"><input type="checkbox" data-tog="outside" ${u.outside ? 'checked' : ''}>${T('show_outside_items')}</label><label class="tg"><input type="checkbox" data-tog="suggest" ${u.suggest ? 'checked' : ''}>${T('show_related_suggestions')}</label><label class="tg" title="${T('reads_your_node_red_app')}"><input type="checkbox" data-nr ${u0.nodered === true ? 'checked' : ''}>${T('show_node_red_flows')}</label>${u0.nodered === true && this._nrState() && this._nrState().err ? `<div class="lgerr">${esc(this._nrState().err)}${this._nrState().need ? ` <button class="lgbtn" data-act="nr-open">${T('open_node_red')}</button>` : ''}</div>` : ''}` : ''));
+          + `<svg width="38" height="14"><path d="M4,7 L34,7"></path><path class="ah" d="M15,7 L23,2.5 L23,11.5 z"></path></svg><span>${T('runs_back')}</span></div><div class="lgn"><span class="sw dashed"></span>${T('related_not_in_this_function')}<br><span class="sw pill"></span>${T('outside_item_it_touches')}<br><span class="sw st amber"></span>${T('unavailable')}<span class="sw st red"></span>${T('last_run_failed')}<span class="sw st blue"></span>${T('running')}<br><span class="cres-k ok">✓</span><span class="cres-k bad">✕</span> ${T('a_check_passes_or_fails')}<br><span class="sw dashed2"></span>${T('simulated_state')}${this._sbxOn() ? `<br><span class="sw sbk"></span>${T('sbx_changed_key')}<br><span class="sw sbg"></span>${T('sbx_ghost_key')}` : ''}</div>` : ''));
     }
 
     /* ---------- view ---------- */
@@ -2101,7 +2102,29 @@ export class FunctionsBoard extends HTMLElement {
         { act: 'arr-dir', data: { dir: 'down' }, icon: chk(V), text: T('flow_top_to_bottom'), title: T('flow_switch_t') },
         { sep: true },
         arrows,
+        // what the board shows (0.24.0: moved here from the Key, which only explains the board's marks now)
+        { sep: true },
+        ...this._showItems(),
       ], T('layout_menu'));
+    }
+    _showItems() {
+      const u0 = this._data.ui, u = this._model ? Object.assign({}, u0, this._flt(this._model.label)) : u0, nr = this._nrState();
+      const items = [
+        { act: 'show-tog', data: { tog: 'outside' }, checked: !!u.outside, text: T('show_outside_items') },
+        { act: 'show-tog', data: { tog: 'suggest' }, checked: !!u.suggest, text: T('show_related_suggestions') },
+        { act: 'nr-tog', checked: u0.nodered === true, text: T('show_node_red_flows'), title: T('reads_your_node_red_app') },
+      ];
+      // Node-RED switched on but not read: why, and the way to let the board in
+      if (u0.nodered === true && nr && nr.err) items.push(nr.need ? { act: 'nr-open', icon: 'mdi:login', text: T('open_node_red'), title: nr.err } : { icon: 'mdi:alert-circle-outline', text: nr.err, disabled: true });
+      return items;
+    }
+    // what the board shows: outside items, related suggestions (for the function open, or the default)
+    _setShow(key, on) {
+      if (this._model) this._setFlt(this._model.label, key, on);
+      else { this._data.ui[key] = on; this._save(); }
+      if (key === 'suggest') this._open(this._data.ui.current, true);
+      else if (this._model) { this._place(); this._render(); }
+      this._refreshHl();
     }
     // Add: something new in this function, something already in Home Assistant, a template, a recipe
     _addMenu(btn) {
@@ -2617,7 +2640,9 @@ export class FunctionsBoard extends HTMLElement {
           'arw-edit': (el) => { const n = this._model && this._model.nodes.get(el.dataset.key); this._closeModal(); if (n) this._openItem(n); },
           'arw-save': () => this._arwSave(),
           'lnk-pick': (el) => { if (this._arw) { this._arw.pick = +el.dataset.i; this._renderLinkDlg(); } },
-          'nr-open': () => { this._openNodeRed(); },
+          'nr-open': () => { this._closeMenu(); this._openNodeRed(); },
+          'nr-tog': () => { this._closeMenu(); this._nrSet(this._data.ui.nodered !== true); },
+          'show-tog': (el) => { this._closeMenu(); const u = Object.assign({}, this._data.ui, this._model ? this._flt(this._model.label) : {}); this._setShow(el.dataset.tog, !u[el.dataset.tog]); },
           'lnk-kind': (el) => { if (this._arw) { this._arw.pick = Math.max(0, this._arw.choices.findIndex((c) => c.kind === el.dataset.k)); this._renderLinkDlg(); } },
         },
         // the developer tools (Phase 9)
@@ -2869,22 +2894,12 @@ export class FunctionsBoard extends HTMLElement {
     // a field changed: each part looks at it in turn, and the first that knows it handles it
     _onChange(e) {
       const t = e.target;
-      if (this._snapsChange(t) || this._tuneChange(t) || this._diagChange(t) || this._verChange(t) || this._twChange(t) || this._repChange(t) || this._bldChange(t) || this._sbxChange(t) || this._nrChange(t) || this._testChange(t) || this._arwChange(t) || this._togChange(t) || this._fnChange(t) || this._mgrChange(t)) return;
+      if (this._snapsChange(t) || this._tuneChange(t) || this._diagChange(t) || this._verChange(t) || this._twChange(t) || this._repChange(t) || this._bldChange(t) || this._sbxChange(t) || this._testChange(t) || this._arwChange(t) || this._fnChange(t) || this._mgrChange(t)) return;
     }
     // typed into: the same, for what each part reads as it's typed
     _onInput(e) {
       const t = e.target;
       if (this._twInput(t) || this._tuneInput(t) || this._txInput(t) || this._repInput(t) || this._bldInput(t) || this._testChange(t) || this._arwInput(t) || this._mgrInput(t) || this._findInput(t) || this._fnInput(t) || this._noteInput(t)) return;
-    }
-    // the Arrows menu's and the Key's switches (core: what the board shows)
-    _togChange(t) {
-      if (!t.dataset || !t.dataset.tog) return false;
-      if (this._model) this._setFlt(this._model.label, t.dataset.tog, t.checked);
-      else { this._data.ui[t.dataset.tog] = t.checked; this._save(); }
-      if (t.dataset.tog === 'suggest') this._open(this._data.ui.current, true);
-      else if (this._model) { this._place(); this._render(); }
-      this._refreshHl();
-      return true;
     }
     // a note on the board, typed into
     _noteInput(t) {
@@ -3092,8 +3107,8 @@ export class FunctionsBoard extends HTMLElement {
       m.className = 'menu';
       m.setAttribute('role', 'menu');
       m.innerHTML = (title ? `<div class="mtitle">${esc(title)}</div>` : '') + items.map((it) => it.sep ? '<div class="msep" role="separator"></div>'
-        : `<button class="mi" role="menuitem" ${it.act ? `data-act="${it.act}"` : ''} ${Object.entries(it.data || {}).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ')} ${it.disabled ? 'disabled' : ''} ${it.title ? `title="${esc(it.title)}"` : ''}>`
-          + (it.icon ? `<ha-icon icon="${esc(it.icon)}"></ha-icon>` : '') + `<span>${esc(it.text)}</span></button>`).join('');
+        : `<button class="mi" role="${it.checked === undefined ? 'menuitem' : 'menuitemcheckbox'}"${it.checked === undefined ? '' : ` aria-checked="${!!it.checked}"`} ${it.act ? `data-act="${it.act}"` : ''} ${Object.entries(it.data || {}).map(([k, v]) => `data-${k}="${esc(v)}"`).join(' ')} ${it.disabled ? 'disabled' : ''} ${it.title ? `title="${esc(it.title)}"` : ''}>`
+          + (it.checked !== undefined ? `<ha-icon icon="${it.checked ? 'mdi:check' : 'mdi:blank'}"></ha-icon>` : it.icon ? `<ha-icon icon="${esc(it.icon)}"></ha-icon>` : '') + `<span>${esc(it.text)}</span></button>`).join('');
       this._$.board.appendChild(m);
       this._menuEl = m;
       this._placeMenu(m, anchor);
@@ -3546,10 +3561,21 @@ export class FunctionsBoard extends HTMLElement {
     _renderUndo() {
       if (!this._$) return;
       const u = this._undoStack[this._undoStack.length - 1], r = this._redoStack[this._redoStack.length - 1];
-      const ub = this._$.tools.querySelector('[data-act="undo"]'), rb = this._$.tools.querySelector('[data-act="redo"]');
+      const ub = this._$.board.querySelector('[data-act="undo"]'), rb = this._$.board.querySelector('[data-act="redo"]');
       const key = /Mac|iPhone|iPad/.test(navigator.platform || '') ? T('cmd') : T('ctrl');
       if (ub) { ub.disabled = !u || this._undoBusy; ub.title = u ? T('undo_z', { text: u.text, key }) : T('nothing_to_undo'); }
       if (rb) { rb.disabled = !r || this._undoBusy; rb.title = r ? T('redo_shift_z', { text: r.text, key }) : T('nothing_to_redo'); }
+    }
+    // 0.24.0: on a narrow board (the toolbar a bar along the bottom) Undo and Redo sit at the top beside the
+    // function's name, as in a phone's editors, so the bar keeps room for every tool with its word; wide, they're
+    // back in the toolbar after Add. The same two buttons are moved: their state and listeners go with them.
+    _placeUndo(narrow) {
+      const $ = this._$, ub = $.board.querySelector('[data-act="undo"]'), rb = $.board.querySelector('[data-act="redo"]');
+      if (!ub || !rb) return;
+      if (narrow) { if (ub.parentNode !== $.urtop) $.urtop.append(ub, rb); return; }
+      if (ub.parentNode === $.tools) return;
+      const at = $.tools.querySelector('[data-act="layout-menu"]');
+      $.tools.insertBefore(ub, at); $.tools.insertBefore(rb, at);
     }
     async _undo() { await this._step(this._undoStack, this._redoStack, 'undo'); }
     async _redo() { await this._step(this._redoStack, this._undoStack, 'redo'); }

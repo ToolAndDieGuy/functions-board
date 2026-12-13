@@ -4751,13 +4751,13 @@
   "expect": "on, and off when it can't be changed"
  },
  {
-  "name": "tune panel: Edit opens Home Assistant's editor, not the panel (0.24.0)",
+  "name": "box bar: no Tune on an automation (0.24.0)",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "        if (!ha) { this._openTune(n); return; }",
+  "find": "      if (this._canTune(n)) acts.push(['tune', 'mdi:tune-variant', T('tune_btn')]);",
   "replace": "",
   "suite": "board-regress",
   "only": "0.24.0 Tune panel: edit in place",
-  "expect": "opens the Tune panel, not Home Assistant's editor"
+  "expect": "the box's bar is Edit, Tune, Runs and More"
  },
  {
   "name": "tune panel: Try in sandbox runs what's saved (0.24.0)",
@@ -4771,7 +4771,7 @@
  {
   "name": "tune panel: closing drops unsaved changes (0.24.0)",
   "file": "custom_components/functions_board/frontend/ui/tune.js",
-  "find": "      S.drafts.set(t.key, { base: t.base, draft: t.draft });",
+  "find": "      kept.forEach((t) => S.drafts.set(t.key, { base: t.base, draft: t.draft }));",
   "replace": "",
   "suite": "board-regress",
   "only": "0.24.0 Tune panel: edit in place",
@@ -4780,7 +4780,7 @@
  {
   "name": "tune panel: Save writes over a change made elsewhere (0.24.0)",
   "file": "custom_components/functions_board/frontend/ui/tune.js",
-  "find": "        if (!now || canon(now) !== canon(t.base)) { t.stale = true; if (S.cur === t) this._tuneDraw(); return; }",
+  "find": "        if (moved.length) { moved.forEach((t) => { t.stale = true; }); if (S.cur === c) this._tuneDraw(); return; }",
   "replace": "",
   "suite": "board-regress",
   "only": "0.24.0 Tune panel: edit in place",
@@ -4789,7 +4789,7 @@
  {
   "name": "tune panel: Save makes no undo step (0.24.0)",
   "file": "custom_components/functions_board/frontend/ui/tune.js",
-  "find": "      this._history(rec.step({ label: t.label, text: T('tune_step', { name: t.name }) }));",
+  "find": "        this._history(rec.step({ label: c.label, text: done.length === 1 ? T('tune_step', { name: done[0].name }) : T('tune_step_fn', { n: done.length, fnName: this._fnName(c.label) }) }));",
   "replace": "",
   "suite": "board-regress",
   "only": "0.24.0 Tune panel: edit in place",
@@ -4798,8 +4798,8 @@
  {
   "name": "tune panel: a blueprint's inputs tried without being filled in (0.24.0)",
   "file": "custom_components/functions_board/frontend/ui/tune.js",
-  "find": "      if (t.bp) {\n        const bp = t.draft.use_blueprint || {};",
-  "replace": "      if (false) {\n        const bp = t.draft.use_blueprint || {};",
+  "find": "        if (t.bp) {\n          const bp = t.draft.use_blueprint || {};",
+  "replace": "        if (false) {\n          const bp = t.draft.use_blueprint || {};",
   "suite": "board-regress",
   "only": "0.24.0 Tune panel: a blueprint",
   "expect": "Home Assistant fills the blueprint in"
@@ -4847,5 +4847,118 @@
   "replace": "",
   "suite": "backend",
   "expect": "test_same_automatic_snapshot_not_kept_twice"
+ },
+ {
+  "name": "box bar: More offers Explain on a box with no template (0.24.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      if (this._canExplainTemplate(n)) groups[0].push(",
+  "replace": "      if (true) groups[0].push(",
+  "suite": "board-regress",
+  "only": "0.24.0 Tune: More",
+  "expect": "More on an automation"
+ },
+ {
+  "name": "tune: no Tune for a UI helper (0.24.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "      return !!HELPER_TUNE[n.domain] && this._entMap.has(n.key);",
+  "replace": "      return false;",
+  "suite": "board-regress",
+  "only": "0.24.0 Tune: More",
+  "expect": "a UI helper's bar"
+ },
+ {
+  "name": "tune: a helper saved without its id (0.24.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "            data[t.dom + '_id'] = t.id;",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.24.0 Tune: More",
+  "expect": "Save updates the helper"
+ },
+ {
+  "name": "tune: a helper's duration attribute as stored (0.24.0)",
+  "file": "custom_components/functions_board/frontend/lib/tune.js",
+  "find": "    if (kind === 'duration') { const p = durParts(durSecs(item[key]) || 0); a.duration = `${p.h}:${String(p.m).padStart(2, '0')}:${String(p.s).padStart(2, '0')}`; }",
+  "replace": "    if (kind === 'duration') a.duration = item[key];",
+  "suite": "tune",
+  "expect": "helperAttrs"
+ },
+ {
+  "name": "pins: a step's identity includes its place (0.24.0)",
+  "file": "custom_components/functions_board/frontend/lib/tune.js",
+  "find": "sig: (psig ? psig + '>' : '') + stepIdent(node, sec) };",
+  "replace": "sig: (psig ? psig + '>' : '') + stepIdent(node, sec) + JSON.stringify(path) };",
+  "suite": "tune",
+  "expect": "keeps its identity when steps are added"
+ },
+ {
+  "name": "pins: two steps alike can be pinned (0.24.0)",
+  "file": "custom_components/functions_board/frontend/lib/tune.js",
+  "find": "  all.forEach((f) => { if (n.get(f.sig) > 1) f.sig = null; });",
+  "replace": "",
+  "suite": "tune",
+  "expect": "two steps alike"
+ },
+ {
+  "name": "pins: a pin isn't kept in the layout (0.24.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "      if (pins.length) L.pins = pins; else delete L.pins;",
+  "replace": "      delete L.pins;",
+  "suite": "board-regress",
+  "only": "0.24.0 Tune: More",
+  "expect": "a value pinned is kept in the function's layout"
+ },
+ {
+  "name": "pins: cleanLayout drops pins (0.24.0)",
+  "file": "custom_components/functions_board/frontend/lib/clean.js",
+  "find": "  if (src.pins != null) out.pins =",
+  "replace": "  if (false) out.pins =",
+  "suite": "tune",
+  "expect": "cleanLayout: pins kept"
+ },
+ {
+  "name": "function tune: only one part tried in the sandbox (0.24.0)",
+  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "find": "      const extras = (Array.isArray(extra) ? extra : [extra]).filter((x) => x && x.id);",
+  "replace": "      const extras = [Array.isArray(extra) ? extra[0] : extra].filter((x) => x && x.id);",
+  "suite": "board-regress",
+  "only": "0.24.0 Tune: More",
+  "expect": "tried together in the sandbox"
+ },
+ {
+  "name": "function tune: no review of the changes (0.24.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "changes.map((x, i) => `<li data-i=\"${i}\">${esc(x)}</li>`).join('')",
+  "replace": "''",
+  "suite": "board-regress",
+  "only": "0.24.0 Tune: More",
+  "expect": "Review: what changes"
+ },
+ {
+  "name": "layout menu: no Show switches (0.24.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "        ...this._showItems(),",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.24.0 Layout",
+  "expect": "Layout → Show: outside items"
+ },
+ {
+  "name": "node-red: switched on but unreadable, nothing said (0.24.0)",
+  "file": "custom_components/functions_board/frontend/ui/nodered.js",
+  "find": "      if (nr && nr.err) this._toast(",
+  "replace": "      if (false) this._toast(",
+  "suite": "board-regress",
+  "only": "0.24.0 Layout",
+  "expect": "the board says why at once"
+ },
+ {
+  "name": "phone: Undo and Redo stay in the bottom bar (0.24.0)",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "      this._placeUndo(c);\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.21.0 the toolbar keeps",
+  "expect": "Undo and Redo at the top"
  }
 ]

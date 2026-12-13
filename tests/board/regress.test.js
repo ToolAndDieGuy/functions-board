@@ -2,7 +2,7 @@
 // shipped in, for what needs no real Home Assistant (moved here from tests/e2e/regress.test.js in 0.9.1; the ones that
 // do need it stay there). FB_ONLY=<pattern> runs only the cases whose names match.
 const path = require('path');
-const { chromium, BASE, SHOTS, session, ws, svc, states, ready, fbq, board, until, suite, reset, importAll, openFn, sleep } = require('./helpers');
+const { chromium, BASE, SHOTS, session, ws, svc, states, ready, fbq, board, barAct, until, suite, reset, importAll, openFn, sleep } = require('./helpers');
 const { test: pwTest } = require('./fixtures');
 const only = process.env.FB_ONLY ? new RegExp(process.env.FB_ONLY, 'i') : null;
 const test = (name, fn) => (only && !only.test(name) ? pwTest.skip(name, () => {}) : pwTest(name, fn));
@@ -416,7 +416,7 @@ test('0.6.0 square-cornered arrows: never alongside each other, colours by meani
   // Keep in place: a kept box stays where you put it through Auto-arrange; the rest is laid out clear of it
   const kk = GARAGE[0];
   await el(page, (b, k) => b._select(k), kk);
-  await fbq(page, '.nodebar [data-act="keep"]').click();
+  await barAct(page, 'keep');
   await page.waitForTimeout(300);
   check('0.6.0 a kept box shows a pin', await fbq(page, `.node[data-key="${kk}"] .kept`).count() === 1);
   const kb = await fbq(page, `.node[data-key="${kk}"]`).boundingBox();
@@ -435,7 +435,7 @@ test('0.6.0 square-cornered arrows: never alongside each other, colours by meani
   check('0.6.0 nothing is laid out on top of a kept box', !ka.overlap.length, ka.overlap);
   check('0.6.0 the rest still keeps its arrows 16 px apart', ((r) => !r.close && !r.through)(await board(page).evaluate(routeCheck, { min: 16 })));
   await el(page, (b, k) => b._select(k), kk);
-  await fbq(page, '.nodebar [data-act="keep"]').click();
+  await barAct(page, 'keep');
   await page.waitForTimeout(300);
   check('0.6.0 Let Auto-arrange move it takes the pin off', await fbq(page, `.node[data-key="${kk}"] .kept`).count() === 0 && !(await el(page, (b) => (b._layout(b._model.label).keep || []).length)));
   // each box has three points a side; arrows leave and enter at them
@@ -519,7 +519,7 @@ test('0.7.0 top to bottom: every function laid out turned, arrows still apart an
   const G = 'automation.garage_start_open_timer';
   // keep one box in place, then switch from the Auto-arrange menu
   await el(page, (b, k) => { b._select(k); }, G);
-  await fbq(page, '.nodebar [data-act="keep"]').click();
+  await barAct(page, 'keep');
   await page.waitForTimeout(200);
   const keptBefore = await el(page, (b) => (b._layout(b._model.label).keep || []).length);
   await fbq(page, '[data-act="layout-menu"]').click();
@@ -2636,8 +2636,8 @@ test('0.16.0 Board Intelligence: Never-Fired Automations, Impact Inspector, Plai
 
   // 2. Impact / "Where is this used?" Inspector from box nodebar
   await el(page, (b) => b._select('cover.garage_door'));
-  await fbq(page, '.nodebar [data-act="impact"]').waitFor({ timeout: 5000 });
-  await fbq(page, '.nodebar [data-act="impact"]').click();
+  await fbq(page, '.nodebar [data-act="node-more"]').waitFor({ timeout: 5000 });
+  await barAct(page, 'impact');
   await fbq(page, '.drawer .impact .imp-row').first().waitFor({ timeout: 8000 });
   const impText = await fbq(page, '.drawer .impact').innerText();
   check('0.16.0 Impact Inspector lists functions and automations referencing cover.garage_door with roles',
@@ -2920,8 +2920,9 @@ test('0.18.0 layout: one toolbar row (Add, Undo, Redo, Layout, the inspect tools
   // the toolbar
   const acts = await fbq(page, '.tools').evaluate((t) => [...t.querySelectorAll('button')].filter((b) => !b.hidden).map((b) => b.dataset.act));
   const bar = await fbq(page, '.bar').evaluate((b) => b.getBoundingClientRect().height);
-  check('0.18.0 the toolbar: Add, Undo, Redo, Layout, Runs, Debug, Sandbox, Versions, Pause, on one row at 1400 px',
-    JSON.stringify(acts) === JSON.stringify(['add-menu', 'undo', 'redo', 'layout-menu', 'runs', 'debug', 'sandbox', 'versions', 'pause']) && bar < 64, { acts, bar });
+  // (0.24.0: Tune joined, after Runs)
+  check('0.18.0 the toolbar: Add, Undo, Redo, Layout, Runs, Tune, Debug, Sandbox, Versions, Pause, on one row at 1400 px',
+    JSON.stringify(acts) === JSON.stringify(['add-menu', 'undo', 'redo', 'layout-menu', 'runs', 'fn-tune', 'debug', 'sandbox', 'versions', 'pause']) && bar < 64, { acts, bar });
   await fbq(page, '.tools [data-act="add-menu"]').click();
   const add = await fbq(page, '.menu').evaluate((m) => [...m.querySelectorAll('[data-act]')].map((b) => b.dataset.act));
   check('0.18.0 Add: automation, script, helper, template helper, what you have, a recipe', JSON.stringify(add) === JSON.stringify(['new-automation', 'new-script', 'new-helper', 'tw-open', 'add-existing', 'recipes']), add);
@@ -2930,7 +2931,8 @@ test('0.18.0 layout: one toolbar row (Add, Undo, Redo, Layout, the inspect tools
   await page.keyboard.press('Escape');
   await fbq(page, '.tools [data-act="layout-menu"]').click();
   const lay = await fbq(page, '.menu').evaluate((m) => [...m.querySelectorAll('[data-act]')].map((b) => b.dataset.act));
-  check('0.18.0 Layout: frame, note, auto-arrange, which way it flows, arrows', JSON.stringify(lay) === JSON.stringify(['frame', 'note', 'arr-go', 'arr-dir', 'arr-dir', 'hl']), lay);
+  // (0.24.0: then Show, what the board shows, moved out of the Key)
+  check('0.18.0 Layout: frame, note, auto-arrange, which way it flows, arrows, then Show', JSON.stringify(lay) === JSON.stringify(['frame', 'note', 'arr-go', 'arr-dir', 'arr-dir', 'hl', 'show-tog', 'show-tog', 'nr-tog']), lay);
   await page.keyboard.press('Escape');
   // the mode
   check('0.18.0 Organize only is shown beside the title', /Organize only/.test(await fbq(page, '.title .modechip').innerText()));
@@ -3881,7 +3883,8 @@ test('0.21.0 the toolbar keeps its words at every width', async ({ browser }) =>
   await openFn(page, /garage/i);
   const look = () => el(page, (b) => {
     const t = b._$.tools, shown = (a) => { const s = t.querySelector(`[data-act="${a}"] span`); return !!s && getComputedStyle(s).display !== 'none' && s.getBoundingClientRect().width > 0; };
-    return { acts: Object.fromEntries(['add-menu', 'undo', 'redo', 'layout-menu', 'runs', 'debug', 'sandbox', 'versions'].map((a) => [a, shown(a)])), over: t.scrollWidth - t.clientWidth, compact: b._$.board.classList.contains('compact') };
+    const top = (a) => { const x = b._$.urtop.querySelector(`[data-act="${a}"]`); return !!x && x.getBoundingClientRect().width > 0 && x.getBoundingClientRect().bottom <= b._$.title.getBoundingClientRect().bottom + 4; };
+    return { acts: Object.fromEntries(['add-menu', 'undo', 'redo', 'layout-menu', 'runs', 'fn-tune', 'debug', 'sandbox', 'versions'].map((a) => [a, shown(a)])), over: t.scrollWidth - t.clientWidth, compact: b._$.board.classList.contains('compact'), top: top('undo') && top('redo') };
   });
   const all = (l, but = []) => Object.entries(l.acts).every(([a, v]) => v === !but.includes(a));
   await page.setViewportSize({ width: 1600, height: 860 });
@@ -3896,12 +3899,18 @@ test('0.21.0 the toolbar keeps its words at every width', async ({ browser }) =>
     await page.setViewportSize({ width: w, height: 800 });
     await page.waitForTimeout(300);
     const ph = await look();
+    // (0.24.0: Undo and Redo moved to the top beside the name, so the bar has room for Tune)
     check(`0.21.0 phone (${w} px): the words sit under the icons, Undo and Redo as icons, nothing scrolled out of sight`, ph.compact && all(ph, ['undo', 'redo']) && ph.over <= 0, ph);
+    check(`0.24.0 phone (${w} px): Undo and Redo at the top beside the function's name`, ph.top, ph);
   }
   await fbq(page, '.tools [data-act="pause"]').click();
   const ask = await el(page, (b) => { const t = b._$.tools, p = t.querySelector('[data-act="pause"]'), r = p.getBoundingClientRect(), tr = t.getBoundingClientRect();
     return { confirm: !!p.dataset.confirm, over: t.scrollWidth - t.clientWidth, inside: r.left >= tr.left && r.right <= tr.right, wide: r.width / tr.width }; });
   check('0.21.0 phone: Pause\'s question covers the bottom bar, all of it in sight', ask.confirm && ask.over <= 0 && ask.inside && ask.wide > 0.9, ask);
+  await page.setViewportSize({ width: 1600, height: 860 });
+  await page.waitForTimeout(300);
+  const back = await el(page, (b) => [...b._$.tools.querySelectorAll('button')].map((x) => x.dataset.act).slice(0, 4).join(',') + '|' + b._$.urtop.children.length);
+  check('0.24.0 ... and wide again, Undo and Redo are back in the toolbar after Add', back === 'add-menu,undo,redo,layout-menu|0', back);
   check('0.21.0 toolbar words: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
@@ -5283,5 +5292,29 @@ test('0.23.2 click away closes the drawer; Node-RED\'s page; an unchanged snapsh
   const rowText = await until(() => el(page, (bb, id) => { const r = bb._$.modal.querySelector(`.snapdlg [data-key="${id}"]`); return (r && r.textContent) || null; }, two.a.snapshot.id), 5000).catch(() => '');
   check('0.23.2 ... and the Snapshots dialog says it was checked, unchanged', /unchanged when checked/.test(rowText || ''), rowText);
   check('0.23.2 click away, Node-RED, checked: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+// 0.24.0 the Key only explains the board's marks; what it shows (outside items, suggestions, Node-RED flows) is in
+// Layout → Show, as switches in the menu; Node-RED switched on and not read says why at once, with the way in
+test('0.24.0 Layout → Show: what the board shows, out of the Key', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  await el(page, (bb) => { bb._data.ui.legend = true; bb._renderLegend(); });
+  check('0.24.0 the Key has no switches any more', await el(page, (bb) => bb._$.legend.querySelectorAll('input').length === 0 && !!bb._$.legend.querySelector('.lgn')), null);
+  await fbq(page, '[data-act="layout-menu"]').click();
+  const items = await el(page, (bb) => [...bb._$.board.querySelectorAll('.menu [role="menuitemcheckbox"]')].map((x) => [x.dataset.act, x.dataset.tog || '', x.getAttribute('aria-checked')]));
+  check('0.24.0 Layout → Show: outside items, suggestions and Node-RED flows as switches in the menu', JSON.stringify(items) === JSON.stringify([['show-tog', 'outside', 'true'], ['show-tog', 'suggest', 'true'], ['nr-tog', '', 'false']]), items);
+  await fbq(page, '.menu [data-act="show-tog"][data-tog="outside"]').click();
+  check('0.24.0 ... switching one changes what the board shows (for this function)', await until(() => el(page, (bb) => (bb._flt(bb._model.label).outside === false) || null), 3000).catch(() => false), null);
+  await fbq(page, '[data-act="layout-menu"]').click();
+  check('0.24.0 ... and the menu shows it switched', await el(page, (bb) => bb._$.board.querySelector('.menu [data-tog="outside"]').getAttribute('aria-checked') === 'false'), null);
+  await page.keyboard.press('Escape');
+  page.allowFail = [/^supervisor\/api$/];
+  await el(page, (bb) => bb._nrSet(true));
+  const toast = await until(() => el(page, (bb) => (!bb._$.toast.hidden && bb._$.toast.textContent) || null), 5000).catch(() => '');
+  check('0.24.0 Node-RED switched on but not readable: the board says why at once', /Supervisor|no app|Node-RED/i.test(toast || ''), toast);
+  await el(page, (bb) => bb._nrSet(false));
+  check('0.24.0 Layout → Show: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });

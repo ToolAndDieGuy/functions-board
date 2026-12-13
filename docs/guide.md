@@ -42,7 +42,7 @@ Everything the board does, feature by feature. The [README](../README.md) has th
 - **One board per function.** A function is a Home Assistant label. Everything carrying it is on the board, and still lives in its usual place under Settings.
 - **Arrows read from your configs:** what triggers each automation, what it checks, what it changes and which scripts it runs, including area, floor and label targets, purpose-specific triggers (a light turning on, a door opening), what template and other derived helpers read, scenes and groups (the box says how many things a scene sets or a group holds, without an arrow to each), and the buttons on a notification with the automations that answer them. Blueprint automations are read as Home Assistant fills them in. Real loops (an automation whose own effects can set it off again) are marked.
 - **Laid out for you:** arrows are colored by what they do (orange sets something off, blue changes it, aqua runs a script) and run square-cornered from left to right in their own lanes, never alongside each other, from three points on each side of a box. Lines that share a point branch off it at a dot; point at a box (or select it) and its arrows are traced end to end through the shared line while the others fade; lines that cross without meeting hop over each other; arrows running back carry arrowheads along the way. A function flows left to right, or top to bottom if you choose. Boxes line up with what they connect to, separate chains are packed together, and **Auto-arrange** lays out a function again at any time, and runs on every import; **Keep in place** in a box's bar leaves that box where you put it, and Undo puts your own arrangement back. **Arrows → Style → Curved arrows** brings back curved arrows.
-- **Click a box** to light up its chain; **Layout → Arrows…** chooses how far (upstream, downstream, both) and which kinds of arrow show. **Edit** in a box's bar, or a double-click, opens an automation or script in the **Tune panel**: what it does in words, with the values worth tuning, to try in the sandbox before you save (see [Tuning an automation](#tuning-an-automation)). **Open in Home Assistant** in the panel, and Edit on a helper or a scene, opens Home Assistant's own editor without leaving the board. Opening a UI-made automation, script or scene there starts a **Before a change** snapshot in the background (if the session has none yet, without making the editor wait), and in Full manager mode saves made in that editor session coalesce into a single **Undo** step on the board's toolbar.
+- **Click a box** to light up its chain; **Layout → Arrows…** chooses how far (upstream, downstream, both) and which kinds of arrow show. A selected box's bar has what you use most: **Edit** (Home Assistant's own editor, or a helper's settings, without leaving the board), **Tune** (see [Tuning](#tuning-an-automation)), **Runs** for an automation or script (its own runs) or **History** for anything else, and **More** with the rest, only what applies to that box: its traces, Where used, explaining its template (when it has one), watching its triggers, testing it, turning it off, Replace, keeping it in place, taking it out of the function, and Delete. A double-click or Enter on a box is Edit. Opening a UI-made automation, script or scene in Home Assistant's editor starts a **Before a change** snapshot in the background (if the session has none yet, without making the editor wait), and in Full manager mode saves made in that editor session coalesce into a single **Undo** step on the board's toolbar. A click on the board's empty space closes the panel open beside it (Home Assistant's editor, a sandbox and the debugger stay open, so nothing is lost).
 - **Live:** states on every box, runs pulse as they happen, last-run failures and unavailable entities are flagged, and **Runs** lists every run in the function; picking one lights the arrows it actually used.
 - **Import** finds the functions already in your setup. It traces every automation and script (and your Node-RED flows, while the board reads them) and groups the ones that trigger, change or call each other, start from the same device, or are named as one system, with the categories you already use, and shows what is left over. Where two groups may be one system it offers to merge them and says why; a merged group shows what it's made from and can be separated again, so you decide where one system ends. Import them all or one at a time, start from labels you already have, or pick items by hand.
 - **Build from the board:** new automations, scripts and helpers open in Home Assistant's editors and land in the function by themselves.
@@ -60,7 +60,7 @@ out just its boxes, or resize with **Shift+Arrow**; Auto-arrange keeps every fra
 - **Problems:** the board finds what each function's automations and scripts point at that isn't there or can't work (an entity renamed or removed, a device or area that's gone, an action whose integration isn't set up), counts them on the list and marks them on the board. Home Assistant itself doesn't warn about these.
 - **Versions:** save a function as it is, with a name and a description, open a saved version in a tab beside what's there now, try it in the sandbox, and make it the active one (Full manager). A saved version changes only when you save over it on purpose.
 - **Arrow editor** (Full manager only): drag from a box's dots (or from one box) onto another to add a trigger, a check, an action or a script call, chosen from Home Assistant's own lists. The YAML is shown and checked before it's saved. Click an arrow to remove what it stands for.
-- **Node-RED flows** (off until you switch them on in the board's Key): each wired group in a flow is a box, with arrows to what it triggers on, reads, changes and runs.
+- **Node-RED flows** (off until you switch them on in **Layout → Show**): each wired group in a flow is a box, with arrows to what it triggers on, reads, changes and runs.
 - Works with the keyboard and screen readers, on a phone, and as a dashboard card. The board's text is kept in one table per language, so it can be translated (see [Translating](#translating)).
 
 ## A tour
@@ -77,7 +77,7 @@ The screenshots come from the demo setup the tests run on: a garage door that st
 
 <table>
 <tr>
-<td width="44%" valign="top"><b>The Key</b> says what each color, line, dot, outline and mark means, and switches outside items, suggestions and Node-RED flows on and off.<br><br><img src="images/key.png" alt="The Key: arrow colors and styles for triggers, checks, changes, script calls, helper inputs, loops and test buttons, then outlines and state marks"></td>
+<td width="44%" valign="top"><b>The Key</b> says what each color, line, dot, outline and mark means, and only that: what the board shows (outside items, suggestions, Node-RED flows) is switched in **Layout → Show**.<br><br><img src="images/key.png" alt="The Key: arrow colors and styles for triggers, checks, changes, script calls, helper inputs, loops and test buttons, then outlines and state marks"></td>
 <td width="56%" valign="top"><b>A function's menu</b> renames it, hides it from the board, or deletes it, with or without its automations, scripts and helpers (Full manager).<br><br><img src="images/menu.png" alt="The menu of the Garage function: Edit name, icon, color; Hide from board; Delete function; Delete function and its items"></td>
 </tr>
 </table>
@@ -85,10 +85,10 @@ The screenshots come from the demo setup the tests run on: a garage door that st
 ## Tuning an automation
 
 Most of looking after a home isn't writing new automations. It's changing a delay from 5 minutes to 10, nudging a
-threshold, letting a light stay on longer, or switching off one step for a while, and wanting to know what that does
-before it's live. **Edit** on an automation or script (or a double-click, or Enter on its box) opens the **Tune panel**
-beside the board:
+threshold, making a timer longer, or switching off one step for a while, and wanting to know what that does before
+it's live. **Tune** on a box's bar opens the **Tune panel** beside the board.
 
+**An automation or script:**
 - **What it does, in words:** When (its triggers), Only if (its conditions), Then (its actions), as sentences, with
   what's inside an if, a choose, a repeat or a parallel step indented under it. Point at a step and the box it names
   lights up on the board.
@@ -100,19 +100,36 @@ beside the board:
 - **A switch on every step**, to turn a trigger, a condition or an action off (and on again) without deleting it.
 - A template shows as itself, with **Explain** to open it in Template Studio; a step naming something that's gone has
   **Replace…**.
-- **Try in sandbox** runs the function with your changes in place of what's saved, so you can see what it would do
-  before anything changes in your home. The ← in the sandbox comes back to your changes.
-- **Save** (Full manager) writes only what you changed: every other step and key is saved exactly as it was, including
-  ones the board doesn't know. It's one step for the toolbar's **Undo**, and the snapshot before the session's first
-  change is taken as for any other change. If the automation changed somewhere else since you opened it (Home
-  Assistant's editor, another board), Save is off and says so, rather than writing over that change.
+- **A blueprint automation** is tuned by its inputs, each with the blueprint's own picker.
+
+**A helper** made in the UI: its settings, as in its Home Assistant dialog: a timer's duration, a number's minimum,
+maximum, step and how it's shown, a counter's start, step and limits, a select's options, a text's length and
+pattern, a date and time's parts.
+
+**Pin the values you change most** with the pin beside each one. Pins belong to the function, so everyone using the
+board sees the same ones. A pin follows its step by what the step is (its name, or what kind of step it is and what it
+acts on), so it stays on the right value when steps are added or moved and values change. Two steps exactly alike
+can't be pinned apart until you give them names.
+
+**Tune in the toolbar** shows the function's pinned values, from all its automations, scripts and helpers together,
+each said with its step ("Motion stops · For"). It's the function's control panel: change what you need, try it, save.
+
+Wherever you tune:
+- **Review** (the count of changes beside Save) lists what changes, in words: "Motion stops · For: 5 min → 10 min",
+  "Garage door is closed: switched off".
+- **Try in sandbox** runs the function with your changes in place of what's saved (a blueprint filled in by Home
+  Assistant, a helper's settings as its state), so you can see what it would do before anything changes in your home.
+  The ← in the sandbox comes back to your changes.
+- **Save** (Full manager) writes only what you changed: every other step and key is saved exactly as it was read,
+  including ones the board doesn't know. Several parts saved together are one step for the toolbar's **Undo**, and the
+  snapshot before the session's first change is taken as for any other change. If something changed somewhere else
+  since you opened it (Home Assistant's editor, another board), Save is off and says so, rather than writing over that
+  change.
 - Closing the panel with changes not saved keeps them (it says so, with a way back) until you save or discard them.
 
-**A blueprint automation** is tuned by its inputs, each with the blueprint's own picker; Try in sandbox asks Home
-Assistant to fill the blueprint in with your inputs. **One set up in YAML** is shown as it is, and changed in its file.
-
-The panel never adds, moves or deletes steps, and there's no YAML editing in it: that's Home Assistant's editor's
-job, and **Open in Home Assistant** at the top of the panel takes you there.
+One set up in YAML is shown as it is, and changed in its file. The panel never adds, moves or deletes steps, and
+there's no YAML editing in it: that's Home Assistant's editor's job, and **Open in Home Assistant** at the top of a
+part's panel (or **Edit** on its box) takes you there.
 
 ## Debugging
 
@@ -332,7 +349,7 @@ Say one job in your home takes 4 automations, 7 helpers, a scene and 3 scripts. 
 | What it adds | another way to build automations | one view per job, with tracing, debugging, problems, a sandbox, saved checks and versions |
 | Taking it out | the flows stop | your automations keep running: everything stays where it always was, the labels the board added included |
 
-The two get along. If you use Node-RED as well, the board can show your flows next to the rest of a function (switch **Node-RED flows** on in the Key). Each wired group is a box, with arrows to what it triggers on, reads, changes and runs, so a job that's half automations and half flows is still on one board.
+The two get along. If you use Node-RED as well, the board can show your flows next to the rest of a function (switch **Node-RED flows** on in **Layout → Show**). Each wired group is a box, with arrows to what it triggers on, reads, changes and runs, so a job that's half automations and half flows is still on one board.
 
 ## Accessibility
 

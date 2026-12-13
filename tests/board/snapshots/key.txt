@@ -1,4 +1,4 @@
-style {106621 chars, #b2d6049f}
+style {107355 chars, #11af5492}
 div.board.m-panel.pc
   aside.list
     div.lhead
@@ -65,6 +65,7 @@ div.board.m-panel.pc
           ha-icon icon="mdi:shield-lock-outline"
         button.ib data-act="fn-menu" data-label="garage" title="Hide or delete this function"
           ha-icon icon="mdi:dots-vertical"
+      div.urtop aria-label="Undo and redo" role="group"
       div.tools aria-label="Function tools" role="toolbar"
         button.addbtn aria-haspopup="menu" data-act="add-menu" title="Add an automation, script, helper or template helper, bring in what you have, or build from a recipe"
           ha-icon icon="mdi:plus"
@@ -83,6 +84,9 @@ div.board.m-panel.pc
         button.sec data-act="runs" title="Every run of every automation and script in this function, newest first"
           ha-icon icon="mdi:timeline-clock-outline"
           span | Runs
+        button.sec data-act="fn-tune" title="The values pinned in this function, from all its parts, to change and try together"
+          ha-icon icon="mdi:tune-variant"
+          span | Tune
         button.sec data-act="debug" title="Debugger: what happens in this function, live, what caused each step, and why something did or didn't run"
           ha-icon icon="mdi:bug-outline"
           span | Debug
@@ -341,34 +345,15 @@ Related, not in this function. Select it to add it."
           button data-act="open" title="Edit"
             ha-icon icon="mdi:pencil-outline"
             span | Edit
-          button data-act="trace" title="Traces"
-            ha-icon icon="mdi:timeline-clock-outline"
-            span | Traces
-          button data-act="toggle" data-state="on" title="Turn off"
-            ha-icon icon="mdi:pause-circle-outline"
-            span | Turn off
-          button data-act="remove" title="Remove"
-            ha-icon icon="mdi:link-variant-off"
-            span | Remove
-          button data-act="keep" title="Keep in place"
-            ha-icon icon="mdi:pin-outline"
-            span | Keep in place
-          span.nbsep
-          button data-act="test" disabled title="Tests need Full manager: switch it on in the Functions Board integration's options"
-            ha-icon icon="mdi:flask-outline"
-            span | Test
-          button data-act="impact" title="Where used"
-            ha-icon icon="mdi:transit-connection-variant"
-            span | Where used
-          button data-act="rep-box" title="Replace…"
-            ha-icon icon="mdi:swap-horizontal-bold"
-            span | Replace…
-          button data-act="watch" title="Watch triggers"
-            ha-icon icon="mdi:eye-outline"
-            span | Watch triggers
-          button data-act="connect" disabled title="Drawing arrows needs Full manager: switch it on in the Functions Board integration's options"
-            ha-icon icon="mdi:vector-polyline-plus"
-            span | Connect
+          button data-act="tune" title="Tune"
+            ha-icon icon="mdi:tune-variant"
+            span | Tune
+          button data-act="runs-item" title="Runs"
+            ha-icon icon="mdi:history"
+            span | Runs
+          button aria-haspopup="menu" data-act="node-more" title="More"
+            ha-icon icon="mdi:dots-horizontal"
+            span | More
         div.lh hidden title="Drag onto another box to connect them, or click and then click the other box"
         div.edgebar hidden
         div.zoom
@@ -435,12 +420,6 @@ Related, not in this function. Select it to add it."
             span.bad.cres-k | ✕
             br
             span.dashed2.sw
-          label.tg | Show outside items
-            input checked data-tog="outside" type="checkbox" ·value="on" ·checked=true
-          label.tg | Show related suggestions
-            input checked data-tog="suggest" type="checkbox" ·value="on" ·checked=true
-          label.tg title="Reads your Node-RED app's flows in your browser, through the Node-RED page Home Assistant opens for you, to draw what they trigger on, read and change. The flows last read are kept by the integration, so every board shows them until the next read." | Show Node-RED flows
-            input data-nr type="checkbox" ·value="on" ·checked=false
         div.loading hidden | Reading configs…
         div.vtabs hidden
         div.sbxpill hidden | Sandbox: nothing here changes your home

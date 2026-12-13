@@ -173,7 +173,7 @@ test('the drawers', async ({ browser }) => {
     await closeAll(page); await page.waitForTimeout(200);
   }
   // 0.24.0 the Tune panel (Edit on an automation)
-  await el(page, (b) => b._openItem(b._model.nodes.get('automation.garage_left_open')));
+  await el(page, (b) => b._openTune(b._model.nodes.get('automation.garage_left_open')));
   await fbq(page, '.drawer .tune .tstep').first().waitFor({ timeout: 8000 }); await page.waitForTimeout(400);
   await snap(page, 'tune drawer');
   await closeAll(page); await page.waitForTimeout(200);

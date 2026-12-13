@@ -1,4 +1,4 @@
-style {106621 chars, #b2d6049f}
+style {107355 chars, #11af5492}
 div.board.firstrun.m-panel
   aside.list
     div.lhead
@@ -36,6 +36,7 @@ div.board.firstrun.m-panel
         ha-icon icon="mdi:format-list-bulleted"
       div.title
         span.muted | Functions
+      div.urtop aria-label="Undo and redo" role="group"
       div.tools aria-label="Function tools" hidden role="toolbar"
         button.addbtn aria-haspopup="menu" data-act="add-menu" title="Add an automation, script, helper or template helper, bring in what you have, or build from a recipe"
           ha-icon icon="mdi:plus"
@@ -54,6 +55,9 @@ div.board.firstrun.m-panel
         button.sec data-act="runs" title="Every run of every automation and script in this function, newest first"
           ha-icon icon="mdi:timeline-clock-outline"
           span | Runs
+        button.sec data-act="fn-tune" title="The values pinned in this function, from all its parts, to change and try together"
+          ha-icon icon="mdi:tune-variant"
+          span | Tune
         button.sec data-act="debug" title="Debugger: what happens in this function, live, what caused each step, and why something did or didn't run"
           ha-icon icon="mdi:bug-outline"
           span | Debug

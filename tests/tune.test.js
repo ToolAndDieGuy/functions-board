@@ -168,3 +168,10 @@ try { cfgs.push(['recipe motion light', motionLightAutomation({ motion: 'binary_
   const ed = tuneEdits({ duration: '00:05:00', name: 'T' }, tunePut({ duration: '00:05:00', name: 'T' }, { duration: '00:05:00', name: 'T' }, ['duration'], durLike(600, '00:05:00')));
   check('... a helper\'s duration edited in its own form changes only it', ed.length === 1 && ed[0][0] === 'duration', ed);
 }
+
+// ---- pins kept in the layout (0.24.0): cleanLayout keeps them, drops what isn't a pin
+{
+  const { cleanLayout } = lib;
+  const L = cleanLayout({ nodes: {}, frames: [], notes: [], pins: [{ k: 'automation.a', sig: 'trigger|state|x#for' }, { k: 5, sig: 'x' }, { k: 'timer.t', sig: 'h#duration', extra: 1 }, null] });
+  check('cleanLayout: pins kept (which part, the value\'s identity), what isn\'t a pin dropped', JSON.stringify(L.pins) === JSON.stringify([{ k: 'automation.a', sig: 'trigger|state|x#for' }, { k: 'timer.t', sig: 'h#duration' }]), L.pins);
+}

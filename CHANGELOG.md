@@ -22,6 +22,7 @@ Tune: change the everyday things about a function (a delay, a threshold, a timer
 
 **Also**
 - The Key only explains the board's marks now; showing items outside the function, suggestions and Node-RED flows moved to **Layout → Show**.
+- On a phone, Undo and Redo sit at the top beside the function's name, so the bottom bar has room for Tune with every word still showing. On a wide board they shorten to their icons a little sooner, keeping the toolbar on one row.
 - Undo for edits made in Home Assistant's editor tells the board's own saves apart by what they wrote, not by how recently they happened, and opening another panel over the editor ends its watch, as closing it does.
 
 ## 0.23.2 (2026-12-12)

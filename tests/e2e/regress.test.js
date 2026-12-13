@@ -1,7 +1,7 @@
 // One check per fixed bug and per new board behaviour, on the real test Home Assistant.
 // Run apitest.py first (tokens). node regress.test.js [filter]   (filter: run only cases whose name matches)
 const path = require('path');
-const { chromium, BASE, SHOTS, session, ws, svc, states, ready, fbq, board, until, suite, reset, importAll, openFn, sleep } = require('./lib');
+const { chromium, BASE, SHOTS, session, ws, svc, states, ready, fbq, board, barAct, barItem, until, suite, reset, importAll, openFn, sleep } = require('./lib');
 const { test: pwTest } = require('./fixtures');
 const test = (name, fn) => (only && !only.test(name) ? pwTest.skip(name, () => {}) : pwTest(name, fn));
 const { check, done } = suite('regress');
@@ -239,10 +239,10 @@ test('8.4 Organize only hides delete; Full manager shows it', async ({ browser }
   check('8.4 Organize only: delete entries shown but disabled', await fbq(page, '.menu [data-act="fnm-del"]').isDisabled() && await fbq(page, '.menu [data-act="fnm-delall"]').isDisabled());
   await page.keyboard.press('Escape');
   await el(page, (b) => b._select('automation.garage_left_open'));
-  check('8.4 Organize only: no Delete on a box', (await fbq(page, '.nodebar [data-act="delete"]').count()) === 0);
+  check('8.4 Organize only: no Delete on a box', (await barItem(page, 'delete')).count === 0);
   await setMode(page, 'full');
   await el(page, (b) => b._select('automation.garage_left_open'));
-  check('8.4 Full manager reaches an open board without a reload', (await fbq(page, '.nodebar [data-act="delete"]').count()) === 1);
+  check('8.4 Full manager reaches an open board without a reload', (await barItem(page, 'delete')).count === 1);
   await setMode(page, 'organise');
   check('8.4 no errors', page.logs.length === 0, page.logs);
   await ctx.close();
@@ -261,7 +261,7 @@ test('8.2 delete an item, a function, and a function with its items; undo each',
   await api(page, 'POST', 'config/automation/config/' + aid, { alias: 'FB uses the toggle', triggers: [{ trigger: 'state', entity_id: hid, to: 'on' }], actions: [] });
   await until(() => el(page, (b, k) => b._model && b._model.nodes.has(k), hid), 8000);
   await el(page, (b, k) => b._select(k), hid);
-  await fbq(page, '.nodebar [data-act="delete"]').click();
+  await barAct(page, 'delete');
   await fbq(page, '.modal [data-act="del-go"]').waitFor({ timeout: 10000 });
   const txt = await fbq(page, '.modal').innerText();
   check('8.2 a helper that automations use names them first', /Used by 1 automation or script: FB uses the toggle/.test(txt), txt);
@@ -279,7 +279,7 @@ test('8.2 delete an item, a function, and a function with its items; undo each',
   await ws(page, { type: 'config/entity_registry/update', entity_id: aent, labels: [garage] });
   await until(() => el(page, (b, k) => b._model && b._model.nodes.has(k), aent), 8000);
   await el(page, (b, k) => b._select(k), aent);
-  await fbq(page, '.nodebar [data-act="delete"]').click();
+  await barAct(page, 'delete');
   await fbq(page, '.modal [data-act="del-go"]').click();
   await until(() => page.evaluate((k) => !document.querySelector('home-assistant').hass.states[k], aent), 6000);
   let gone = true; try { await api(page, 'GET', 'config/automation/config/' + aid); gone = false; } catch (e) { gone = true; }
@@ -511,7 +511,8 @@ test('Edit on a helper opens its settings; without an ID, it says why not', asyn
     };
     await el(page, (b, k) => b._select(k), hid);
     const bar = await page.locator('functions-board .nodebar button').allInnerTexts();
-    check('a helper\'s bar has Edit, then Details', bar.indexOf('Edit') >= 0 && bar.indexOf('Edit') < bar.indexOf('Details'), bar);
+    // (0.24.0: Edit first on the bar, Details in More)
+    check('a helper\'s bar has Edit first, and Details in More', bar[0] === 'Edit' && (await barItem(page, 'open')).count === 1, bar);
     await fbq(page, '.nodebar [data-act="edit"]').click();
     await until(async () => ((await dialog()) || {}).view === 'settings', 6000);
     check('Edit opens the helper\'s settings', JSON.stringify(await dialog()) === JSON.stringify({ view: 'settings', entity: hid }), await dialog());

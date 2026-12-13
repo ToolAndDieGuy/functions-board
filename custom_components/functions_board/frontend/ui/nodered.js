@@ -13,11 +13,13 @@ export const noderedPart = {
        they were read. What's kept is the summary nrGroups makes: names and entity ids, no flow code. ---------- */
     // forget the flows read (switched off or on: read again when asked)
     // the Node-RED switch is yours, for every function: off means no request to Node-RED at all
-    _nrChange(t) {
-      if (!t.hasAttribute || !t.hasAttribute('data-nr')) return false;
-      this._data.ui.nodered = t.checked; this._save(); this._nrForget();
-      if (this._model) this._open(this._model.label, true).then(() => this._renderLegend()); else this._renderLegend();
-      return true;
+    // switched on or off (Layout → Show, 0.24.0); switched on and not read, the board says why at once, with the way in
+    async _nrSet(on) {
+      this._data.ui.nodered = on; this._save(); this._nrForget();
+      if (this._model) await this._open(this._model.label, true);
+      this._renderLegend();
+      const nr = on && await this._nodered();
+      if (nr && nr.err) this._toast(nr.err, nr.need ? [{ text: T('open_node_red'), fn: () => this._openNodeRed() }] : []);
     },
     _nrForget() { this._nrCache = null; },
     // another board read Node-RED: one showing older flows takes the new ones (only with Node-RED switched on)

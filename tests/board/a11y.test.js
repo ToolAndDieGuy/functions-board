@@ -79,7 +79,7 @@ test('a11y', async ({ browser }) => {
       await el(page, (b) => b._closeDrawer());
     }
     // 0.24.0 the Tune panel, with a step switched off and a value edited
-    await el(page, (b) => b._openItem(b._model.nodes.get('automation.garage_left_open')));
+    await el(page, (b) => b._openTune(b._model.nodes.get('automation.garage_left_open')));
     await fbq(page, '.drawer .tune .tstep').first().waitFor({ timeout: 8000 });
     await fbq(page, '.drawer .tune [data-act="tune-on"]').first().click(); await page.waitForTimeout(300);
     await audit(page, 'tune', found);

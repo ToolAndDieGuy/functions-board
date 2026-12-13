@@ -14,6 +14,7 @@ export const problemsPart = {
       if (c === !!this._compact) { this._barRoom(); return; }
       this._compact = c; this._listOpen = false; this._legendOpen = false;
       this._$.board.classList.toggle('compact', c);
+      this._placeUndo(c);
       this._barRoom();
       this._renderList(); this._renderLegend();
       if (this._model && this._data) {

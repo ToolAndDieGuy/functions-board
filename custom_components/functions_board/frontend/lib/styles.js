@@ -215,8 +215,6 @@ button{font:inherit;color:inherit}
 .sw.dashed{border-style:dashed}.sw.pill{border-radius:var(--fb-r1);border-style:dashed}
 .sw.st{border:0;width:4px;height:12px;border-radius:2px;margin-right:var(--fb-s1)}
 .sw.amber{background:var(--fb-amber)}.sw.red{background:var(--fb-red)}.sw.blue{background:var(--fb-blue)}
-.tg{display:flex;align-items:center;gap:var(--fb-s2);margin-top:var(--fb-s1);cursor:pointer;min-height:26px}
-.tg input{width:18px;height:18px;margin:0 2px;flex:none}
 .empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--secondary-text-color);padding:var(--fb-s5);pointer-events:none;line-height:1.6}
 .empty b{color:var(--primary-text-color)}
 .loading{position:absolute;top:12px;left:50%;transform:translateX(-50%);background:var(--card-background-color);border:1px solid var(--divider-color);border-radius:var(--fb-r2);padding:var(--fb-s1) var(--fb-s3);font-size:var(--fb-t-sm);color:var(--secondary-text-color);z-index:4}
@@ -749,7 +747,6 @@ i.fsn{font-style:normal;display:inline-block;min-width:16px;height:16px;padding:
 .node.nodered{border-style:dashed;border-color:color-mix(in srgb,#8f0000 60%,var(--divider-color))}
 .node.nodered .ic{color:color-mix(in srgb,#c33 70%,var(--secondary-text-color))}
 .lgerr{font-size:var(--fb-t-sm);color:var(--fb-amber-ink);margin:2px 0 0 var(--fb-s5)}
-.lgbtn{font:inherit;font-size:var(--fb-t-sm);color:var(--fb-primary-ink);background:none;border:1px solid var(--primary-color);border-radius:var(--fb-r1);padding:1px var(--fb-s2);margin-left:var(--fb-s1);cursor:pointer}
 /* v0.5: keyboard (4.8) */
 .node:focus{outline:none}
 .lfind:focus-within{outline:2px solid var(--primary-color);outline-offset:1px}
@@ -790,7 +787,7 @@ button:focus-visible,.chip:focus-visible,.mi:focus-visible{outline:2px solid var
 /* toolbar follows the board's own width (HA's sidebar, dashboard columns), not the window. Its buttons keep their
    words (people learn the board by them, 0.21.0): when it's short of room the mode chip and the separators go first,
    then Undo and Redo shorten to their icons; on a phone (compact) the words sit under the icons, as in a tab bar */
-@container (max-width:1100px){.tools [data-act="undo"] span,.tools [data-act="redo"] span{display:none}}
+@container (max-width:1250px){.tools [data-act="undo"] span,.tools [data-act="redo"] span{display:none}}
 @container (max-width:900px){.bar .title .modechip,.bar .tools .sep{display:none}.tools button{padding:var(--fb-s2);gap:var(--fb-s1)}}
 .board.compact .bar .tools button{flex:1 0 auto;flex-direction:column;justify-content:center;gap:2px;min-width:var(--fb-h-dense);padding:var(--fb-s1) 2px var(--fb-s1);font-size:var(--fb-t-xs);line-height:1.2}
 .board.compact .bar .tools button:not([data-act="undo"]):not([data-act="redo"]) span{display:block}
@@ -803,6 +800,9 @@ button:focus-visible,.chip:focus-visible,.mi:focus-visible{outline:2px solid var
 .board.compact .drawer{width:100%}
 .board.compact .legend{max-width:240px}
 .board.compact .title .modechip{display:none}
+.urtop{display:none}
+.board.compact .urtop{display:flex;flex:none;gap:var(--fb-s1)}
+.board.compact .urtop span{display:none}
 .board.firstrun .legend,.board.firstrun .zoom{display:none}
 /* v0.15.0: Template Studio & 12-Recipes Gallery */
 .dlg.twdlg{width:min(1180px,96vw);max-height:92%}
