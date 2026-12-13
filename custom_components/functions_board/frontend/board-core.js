@@ -701,7 +701,8 @@ export class FunctionsBoard extends HTMLElement {
       else { this._toast(T('there_s_no_function_on', { want })); this._pushRoute(this._data.ui.current, true); }
     }
     _pushRoute(label, replace) {
-      if (this._mode() !== 'panel' || !label || !this.isConnected) return;
+      // (a board in a page with no address of its own, about:blank, has no route to keep: the browser refuses one)
+      if (this._mode() !== 'panel' || !label || !this.isConnected || location.protocol === 'about:') return;
       const path = ((this._route && this._route.prefix) || '/functions') + '/' + encodeURIComponent(label);
       if (location.pathname === path) return;
       history[replace ? 'replaceState' : 'pushState'](null, '', path);
@@ -4236,7 +4237,9 @@ export class FunctionsBoard extends HTMLElement {
       if (this._model && this._model.nodes.has(p.id)) this._select(null);
       this._history(this._rec().wrap({
         label, text: T('delete', { name: p.name }),
-        check: async (dir) => dir !== 'undo' || !this._hass.states[p.id],
+        // (still in the states this board was sent is not still there: the push of its removal can come after the
+        // answer, so the registry is asked)
+        check: async (dir) => dir !== 'undo' || !this._hass.states[p.id] || !(await this._ws({ type: 'config/entity_registry/get', entity_id: p.id }, { optional: 'deleted: this is the step that deleted it', fallback: null })),
         undo: async () => { await this._restoreItems(done); },
         redo: async () => {
           const again = await this._howDelete(p.id);

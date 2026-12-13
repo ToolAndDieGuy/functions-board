@@ -1232,6 +1232,37 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     check('0.16.1 a run an outside event started changes something: what that starts runs at once, and the first run then goes on (z off last)', st(sb, 'input_boolean.z') === 'off', sb.log.filter((e) => e.kind === 'state').map((e) => `${e.key} ${e.to}`));
   }
 
+  // ---- 0.30.1 (#128) the order Home Assistant's loop goes in: a branch that waited hands its end back through turns, a
+  // queued run starts a turn after the one before it, and a change a run an MQTT message started makes is handed out at once
+  {
+    const on = (e) => ({ action: 'input_boolean.turn_on', target: { entity_id: e } }), off = (e) => ({ action: 'input_boolean.turn_off', target: { entity_id: e } }), tog = (e) => ({ action: 'input_boolean.toggle', target: { entity_id: e } });
+    const D = { delay: { seconds: 12 } }, go = [{ trigger: 'event', event_type: 'go' }];
+    const nest = make({ 'input_boolean.y': S('off'), 'input_boolean.z': S('off') }, {
+      'automation.a': { triggers: go, actions: [{ if: [{ condition: 'state', entity_id: 'input_boolean.y', state: 'off' }], then: [D] }, on('input_boolean.z')] },
+      'automation.b': { triggers: go, actions: [D, off('input_boolean.z')] },
+    });
+    await nest.start(); await nest.userEvent('go'); await nest.advance(20000);
+    check('0.30.1 a run woken inside a branch goes on after one woken at the top at the same moment (z on last)', st(nest, 'input_boolean.z') === 'on', nest.log.filter((e) => e.kind === 'state').map((e) => `${e.key} ${e.to}`));
+    const flat = make({ 'input_boolean.y': S('off'), 'input_boolean.z': S('off') }, {
+      'automation.a': { triggers: go, actions: [{ if: [{ condition: 'state', entity_id: 'input_boolean.y', state: 'off' }], then: [on('input_boolean.y')] }, D, on('input_boolean.z')] },
+      'automation.b': { triggers: go, actions: [D, off('input_boolean.z')] },
+    });
+    await flat.start(); await flat.userEvent('go'); await flat.advance(20000);
+    check('0.30.1 ... a branch that didn\'t wait costs nothing (z off last)', st(flat, 'input_boolean.z') === 'off', flat.log.filter((e) => e.kind === 'state').map((e) => `${e.key} ${e.to}`));
+    const q = make({ 'input_boolean.z': S('off') }, {
+      'automation.c': { triggers: go, mode: 'queued', actions: [tog('input_boolean.z'), D] },
+      'automation.b': { triggers: [{ trigger: 'event', event_type: 'go2' }], actions: [D, off('input_boolean.z'), tog('input_boolean.z')] },
+    });
+    await q.start(); await q.userEvent('go'); await q.userEvent('go'); await q.userEvent('go2'); await q.advance(20000);
+    check('0.30.1 a queued run starts a turn after the one before it ends, after a run woken with it (z off last)', st(q, 'input_boolean.z') === 'off', q.log.filter((e) => e.kind === 'state').map((e) => `${e.key} ${e.to}`));
+    const mq = make({ 'input_boolean.x': S('off'), 'input_boolean.z': S('off') }, {
+      'automation.c': { triggers: [{ trigger: 'mqtt', topic: 'r/go' }], actions: [on('input_boolean.x'), off('input_boolean.z')] },
+      'automation.a': { triggers: [{ trigger: 'state', entity_id: 'input_boolean.x', to: 'on' }], actions: [on('input_boolean.z')] },
+    });
+    await mq.start(); await mq.mqtt('r/go', '1');
+    check('0.30.1 a change a run an MQTT message started makes is handed out at once, as for an event (z off last)', st(mq, 'input_boolean.z') === 'off', mq.log.filter((e) => e.kind === 'state').map((e) => `${e.key} ${e.to}`));
+  }
+
   // ---- 0.20.0 audit fixes: templated object durations, numeric_state value_template, parallel delays, wait_for_trigger for:/time, automation.turn_off
   {
     check('0.20.0 durMs returns null for templated duration object so delay renders it', durMs({ minutes: "{{ states('input_number.m') }}" }) === null && durMs({ minutes: 3 }) === 3 * MIN);

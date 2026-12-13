@@ -10,6 +10,12 @@ import { canonJSON } from './builders.js';
    Times are milliseconds on the sandbox clock; times of day are read in Home Assistant's time zone. */
 export const SBX_LIMIT = 2000;  // steps one change may cause before the sandbox calls it a loop and stops
 export const SBX_CANCEL = { cancel: true }, SBX_STOP = { stop: true };
+// turns of Home Assistant's loop a nested script that awaited takes to hand its end back (_nest)
+const NEST_TURNS = 3;
+// and a parallel step's branches, two more (the branch's own task, then the gather: _act1)
+const PAR_TURNS = 2;
+// and an MQTT publish, waiting for the broker's answer: more than a branch's three, fewer than two branches' six (#128)
+const PUB_TURNS = 4;
 export const SBX_COND_FAIL = { condFail: true };
 export const WD = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 export function tzParts(ms, tz) {
@@ -1267,13 +1273,18 @@ export class Sandbox {
     const lid = this._log({ kind: 'mqtt', key: 'mqtt:' + msg.topic, text: msg.topic, payload: text, cause, by: byYou ? 'you' : null });
     await this._dispatch(async () => {
       const ws = this._listening();
-      for (const it of this.items.values()) {
-        if (it.kind !== 'automation' || !this._on(it)) continue;
-        const ts = this._trigs(it);
-        for (let i = 0; i < ts.length; i++) {
-          if (ts[i].enabled !== false && this._plat(ts[i]) === 'mqtt' && await this._mqttMatch(ts[i], msg)) await this._fire(it, i, Object.assign({ platform: 'mqtt' }, msg), lid);
+      // an MQTT message isn't a change being handed out: a change a run it started makes is handed out at once, as
+      // for an event (#128, found by the differential test)
+      this.evOut = (this.evOut || 0) + 1;
+      try {
+        for (const it of this.items.values()) {
+          if (it.kind !== 'automation' || !this._on(it)) continue;
+          const ts = this._trigs(it);
+          for (let i = 0; i < ts.length; i++) {
+            if (ts[i].enabled !== false && this._plat(ts[i]) === 'mqtt' && await this._mqttMatch(ts[i], msg)) await this._fire(it, i, Object.assign({ platform: 'mqtt' }, msg), lid);
+          }
         }
-      }
+      } finally { this.evOut--; }
       // then the MQTT entities on the topic: Home Assistant writes their states once every subscriber has had the
       // message, one after another, each handed out as it's written (found by the differential test): the
       // triggers' runs saw them as they were, and what starts on the first sees the second as it was
@@ -1962,7 +1973,18 @@ export class Sandbox {
   // a run on the move (started, or going on after a wait), and stopped at a wait or its end: handing out a change
   // waits for the runs it starts to stop (_fire)
   _moving(run) { if (run && (run.parked || !run.parkP)) { run.parked = false; run.parkP = new Promise((res) => { run.parkRes = res; }); } }
-  _parked(run) { if (run && run.parkRes && !run.parked) { run.parked = true; run.parkRes(); } }
+  _parked(run) { if (run && run.parkRes && !run.parked) { run.parked = true; run.parks = (run.parks || 0) + 1; run.parkRes(); } }
+  // A nested sequence (a choose's or an if's branch, a sequence step, a repeat's pass) is a script of its own in Home
+  // Assistant, run as a task the step awaits (#128). Started eagerly, one that ends without awaiting costs nothing;
+  // one that awaited (a delay, a wait) hands its end back through three turns of the loop (its task, the shield
+  // around it, the task that runs it) before the step after it runs. So of two runs woken at the same moment, the
+  // one woken inside a branch goes on after the one woken at the top.
+  async _nest(list, run) {
+    const p = run.parks || 0;
+    try { await this._seq(list, run); } finally {
+      if ((run.parks || 0) !== p && !run.cancelled) for (let i = 0; i < NEST_TURNS; i++) await this._yield(run);
+    }
+  }
   _cancel(run) {
     if (run.done) return;
     run.cancelled = true;
@@ -1998,7 +2020,8 @@ export class Sandbox {
       this.runs.set(it.id, list);
       if (outcome !== 'cancelled' || !this.halted) this._log({ kind: 'run', key: it.id, outcome, why, cause: run.cause, vars: this._snap(run.vars), started: run.t0 });
       const q = this.queue.get(it.id);
-      if (q && q.length && !this.halted) { const [v, c, o] = q.shift(); this._start(it, v, c, o); }
+      // the next queued run waits on the lock this one lets go of: it starts a turn later, after the work in hand (#128)
+      if (q && q.length && !this.halted) { const [v, c, o] = q.shift(); this._later(() => { if (!this.halted) this._start(it, v, c, o); }); }
       if (run.onDone) run.onDone(outcome);
     }
   }
@@ -2186,19 +2209,19 @@ export class Sandbox {
     if (a.choose !== undefined) {
       for (const opt of toList(a.choose)) {
         const r = await this._conds(opt.conditions, run);
-        if (r.ok) { if (opt && typeof opt === 'object') this.hit.add(opt); return this._seq(opt.sequence, run); }
+        if (r.ok) { if (opt && typeof opt === 'object') this.hit.add(opt); return this._nest(opt.sequence, run); }
       }
-      if (a.default) { this._mark(a, 'default'); return this._seq(a.default, run); }
+      if (a.default) { this._mark(a, 'default'); return this._nest(a.default, run); }
       return;
     }
     if (a.if !== undefined) {
       const r = await this._conds(a.if, run);
-      if (r.ok) { this._mark(a, 'then'); return this._seq(a.then, run); }
-      if (a.else) { this._mark(a, 'else'); return this._seq(a.else, run); }
+      if (r.ok) { this._mark(a, 'then'); return this._nest(a.then, run); }
+      if (a.else) { this._mark(a, 'else'); return this._nest(a.else, run); }
       return;
     }
     if (a.repeat) return this._repeat(a.repeat, run);
-    if (a.sequence !== undefined) { try { await this._seq(a.sequence, run); } catch (e) { if (e !== SBX_COND_FAIL) throw e; } return; }
+    if (a.sequence !== undefined) { try { await this._nest(a.sequence, run); } catch (e) { if (e !== SBX_COND_FAIL) throw e; } return; }
     if (a.parallel !== undefined) {
       const branches = toList(a.parallel);
       if (!branches.length) return;
@@ -2206,13 +2229,15 @@ export class Sandbox {
       this._parked(run);
       this.busy--;
       let out;
+      const kids = [];
       try {
         out = await Promise.allSettled(branches.map((b) => {
           const kRun = { item: run.item, vars: Object.assign({}, run.vars), cause: run.cause, timers: new Set(), done: false, cancelled: !!run.cancelled, t0: run.t0 };
           run.kids.add(kRun);
+          kids.push(kRun);
           this._moving(kRun);
           this.busy++;
-          return Promise.resolve().then(() => this._seq(b && b.sequence !== undefined ? b.sequence : b, kRun))
+          return Promise.resolve().then(() => this._nest(b && b.sequence !== undefined ? b.sequence : b, kRun))
             .catch((e) => { if (e !== SBX_COND_FAIL) throw e; })
             .finally(() => { kRun.done = true; this._parked(kRun); run.kids.delete(kRun); this.busy--; });
         }));
@@ -2220,6 +2245,8 @@ export class Sandbox {
         this.busy++;
         this._moving(run);
       }
+      // (#128) a branch's task, then the gather, hand its end back: two more turns once a branch awaited
+      if (kids.some((k) => k.parks) && !run.cancelled) for (let i = 0; i < PAR_TURNS; i++) await this._yield(run);
       const bad = out.find((x) => x.status === 'rejected');
       if (bad) throw bad.reason;
       return;
@@ -2252,15 +2279,15 @@ export class Sandbox {
     const outer = run.vars.repeat;
     const body = async (i, item) => {
       run.vars.repeat = Object.assign({ index: i + 1, first: i === 0 }, item !== undefined ? { item } : {});
-      await this._seq(r.sequence, run);
+      await this._nest(r.sequence, run);
     };
     try {
       if (r.count != null) {
         const n = parseInt(await this._render(r.count, run), 10) || 0;
-        for (let i = 0; i < n; i++) { run.vars.repeat = { index: i + 1, first: i === 0, last: i === n - 1 }; await this._seq(r.sequence, run); }
+        for (let i = 0; i < n; i++) { run.vars.repeat = { index: i + 1, first: i === 0, last: i === n - 1 }; await this._nest(r.sequence, run); }
       } else if (r.for_each != null) {
         const items = toList(await this._render(r.for_each, run));
-        for (let i = 0; i < items.length; i++) { run.vars.repeat = { index: i + 1, first: i === 0, last: i === items.length - 1, item: items[i] }; await this._seq(r.sequence, run); }
+        for (let i = 0; i < items.length; i++) { run.vars.repeat = { index: i + 1, first: i === 0, last: i === items.length - 1, item: items[i] }; await this._nest(r.sequence, run); }
       } else if (r.while != null) {
         for (let i = 0; ; i++) { run.vars.repeat = { index: i + 1, first: i === 0 }; if (!(await this._conds(r.while, run)).ok) break; await body(i); }
       } else if (r.until != null) {
@@ -2331,7 +2358,7 @@ export class Sandbox {
       return;
     }
     // the message is handed out at once; the run then waits for the broker's answer (_yield)
-    if (svc === 'mqtt.publish') { await this.mqtt(data.topic, data.payload != null ? data.payload : data.payload_template, cid); await this._yield(run); return; }
+    if (svc === 'mqtt.publish') { await this.mqtt(data.topic, data.payload != null ? data.payload : data.payload_template, cid); for (let i = 0; i < PUB_TURNS; i++) await this._yield(run); return; }
     if (SBX_MSG.has(dom)) { entry.msg = true; if (this.o.onLog) this.o.onLog(entry, true); return; }
     let known = ents.length > 0;
     for (const id of ents) {

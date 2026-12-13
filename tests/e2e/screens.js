@@ -325,6 +325,8 @@ const drawerWidth = (page, w) => el(page, (b, w) => { b._$.drawer.style.width = 
     if (gifOn) { await page.setViewportSize({ width: W, height: H }); await drawerWidth(page, 600); }
     await page.waitForTimeout(1200);
     await frame(page, await chain(page), 1.1, 110);
+    // the drawer's controls from their top (playing the steps scrolls them to the bar of Again buttons)
+    await el(page, (b) => { b._$.drawer.querySelectorAll('*').forEach((x) => { if (x.scrollTop && x.querySelector('.sbent')) x.scrollTop = 0; }); });
     await page.waitForTimeout(900);
     await shot(page, 'sandbox', await rect(page, null));
     if (gifOn && frames.length) {
