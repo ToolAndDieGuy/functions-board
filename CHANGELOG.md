@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.36.0 (2026-12-14)
+
+### Added
+- **Labels**, in the list's Tools: every label in your home with what has it, counted across every kind Home
+  Assistant labels (automations, scripts, scenes, helpers, other entities, devices, areas), in one place.
+  - **Labels alike by name** ("Garage" and "garage", "Garage doors" and "garage-doors"), each with **Merge into** the
+    one that holds the most.
+  - **Labels nothing has**, each with **Delete**.
+  - **What has it**: a label's holders by kind; take the label off what you tick, or add it to more with Home
+    Assistant's own picker.
+  - **Merge into another label**: everything with the first gets the second, then the first is deleted. One Undo puts
+    it all back, the deleted label made again with its name, icon and color.
+  - **Make it a function**, or open the function a label already is. A function's label is never merged away or
+    deleted here.
+  - Labels only, so Organize only mode allows it. A label's name, icon and color stay on Home Assistant's Labels page.
+
 ## 0.35.0 (2026-12-14)
 
 ### Added

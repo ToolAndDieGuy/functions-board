@@ -327,6 +327,7 @@ class FakeHA {
         this.labels = this.labels.filter((x) => x.label_id !== m.label_id);
         for (const e of this.entities.values()) if ((e.labels || []).includes(m.label_id)) e.labels = e.labels.filter((x) => x !== m.label_id);
         for (const d of this.devices) if ((d.labels || []).includes(m.label_id)) d.labels = d.labels.filter((x) => x !== m.label_id);
+        for (const ar of this.areas) if ((ar.labels || []).includes(m.label_id)) ar.labels = ar.labels.filter((x) => x !== m.label_id);
         await this.emit('label_registry_updated', { action: 'remove', label_id: m.label_id }); return null;
       }
       case 'config/category_registry/list': return this.categories[m.scope] || [];

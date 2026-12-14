@@ -8,6 +8,7 @@ Read this before installing. The integration starts in **Organize only** mode:
 
 - Creating a function creates a **label**. When importing, it also files pieces that don't have a category under a **category** with the function's name (you can untick this).
 - Adding or removing a piece adds or removes that label. Items keep their other labels and stay where they are.
+- The **Labels** tool adds a label to what you pick or takes it off, merges one label into another (everything with the first gets the second, then the first is deleted), and deletes a label nothing has. A function's label is never merged away or deleted there. Each is one Undo. ([Labels](labels.md))
 - **Pause** and **Resume** turn the function's automations off and on, and **Turn off** on a quiet automation in the problems list turns that one off (Undo turns it back on).
 - It **never edits or deletes** automations, scripts, helpers or devices. All editing happens in Home Assistant's own editors.
 - It raises a **Repair** (Settings → Repairs) for a function whose automations or scripts use an entity, device, area, floor or label Home Assistant no longer has, and takes it away once nothing is missing. Automations that are turned off, and problems you dismissed on the board, are left out.

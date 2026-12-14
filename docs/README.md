@@ -35,6 +35,7 @@ have installed.
 - [Home health](home-health.md): what's worth a look across the whole home, and checking every function at once.
 - [Where used, and before you delete](where-used.md): everything that uses an item, and what a delete reaches.
 - [Replace an entity or a device](replace.md): when a device dies or an entity is renamed.
+- [Labels](labels.md): every label and what has it, labels alike by name, labels nothing has, and merging.
 
 ## Trying things safely
 

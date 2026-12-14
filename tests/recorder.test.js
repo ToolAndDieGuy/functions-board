@@ -197,4 +197,26 @@ function home() {
     await r.undo();
     check('saveConfig: one Home Assistant says isn\'t there (404) is new, and Undo deletes it', h.calls.some((c) => c[0] === 'delete' && c[2] === 'brand_new'), h.calls);
   }
+  {
+    // (0.36.0) a merge: the label moved off an entity onto another, then deleted; Undo makes it again under a new id
+    // and puts that id back where the old one was, Redo deletes it under the id it has then
+    const h = home();
+    h.labels.push({ label_id: 'garage_2', name: 'garage', icon: 'mdi:garage', color: 'red' });
+    h.ents['light.a'].labels = ['garage_2', 'b'];
+    const r = h.rec();
+    await r.registry('entity', 'update', { entity_id: 'light.a', labels: ['garage', 'b'] });
+    await r.registry('label', 'delete', { label_id: 'garage_2' });
+    check('merge: moved, and the old label deleted', !h.labels.some((l) => l.label_id === 'garage_2') && h.ents['light.a'].labels.join() === 'garage,b', h);
+    check('... unchanged since, ready to undo', await r.unchanged('undo'), null);
+    await r.undo();
+    const again = h.labels.find((l) => l.name === 'garage');
+    check('undo: the label made again with its name, icon and color, and the entity given it back under its new id',
+      !!again && again.label_id !== 'garage_2' && again.icon === 'mdi:garage' && again.color === 'red' && h.ents['light.a'].labels.join() === again.label_id + ',b', { labels: h.labels, ent: h.ents['light.a'] });
+    check('... then unchanged since, ready to redo (read through the new id)', await r.unchanged('redo'), null);
+    await r.redo();
+    check('redo: moved again, and the label deleted under the id it has now', !h.labels.some((l) => l.label_id === again.label_id) && h.ents['light.a'].labels.join() === 'garage,b', h);
+    let threw = null;
+    try { await h.rec().registry('label', 'delete', { label_id: 'nope' }); } catch (e) { threw = e; }
+    check('deleting a label that isn\'t there is refused before anything is written', !!threw && !h.calls.some((c) => c[1] === 'label' && c[2] === 'delete' && h.labels.length < 0), threw);
+  }
 })();

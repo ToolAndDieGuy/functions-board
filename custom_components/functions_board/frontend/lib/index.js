@@ -31,6 +31,7 @@ export * from './kit.js';
 export * from './replace.js';
 export * from './uses.js';
 export * from './health.js';
+export * from './labels.js';
 export * from './cause.js';
 export * from './impact.js';
 export * from './tpl/catalog.js';

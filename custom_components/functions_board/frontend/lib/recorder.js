@@ -21,7 +21,12 @@ export class Recorder {
     this.link = link;
     this.state = opt.state || (() => null);
     this.steps = [];
+    // (0.36.0) a label deleted and made again has a new id: the labels lists this recorder took back or makes again
+    // are read through this map (old id → the id it has now)
+    this.ids = new Map();
   }
+  _ids(v) { return Array.isArray(v) ? v.map((x) => (typeof x === 'string' && this.ids.has(x) ? this.ids.get(x) : x)) : v; }
+  _mapped(o) { return o && Array.isArray(o.labels) ? Object.assign({}, o, { labels: this._ids(o.labels) }) : o; }
 
   // ---- what's there now (each null when there's nothing). strict (0.23.1): read before a write, so only Home
   // Assistant saying it isn't there counts as nothing; any other failure refuses the write, because an undo built on
@@ -81,11 +86,31 @@ export class Recorder {
       const before = Object.assign({}, keyOf, Object.fromEntries(fields.map((f) => [f, val(was, f)])));
       const result = await this.w.registry(reg, op, data);
       const pick = (e) => (e ? Object.fromEntries(fields.map((f) => [f, norm(val(e, f))])) : null);
+      const step = {
+        result,
+        undo: () => this.w.registry(reg, 'update', this._mapped(before)),
+        redo: () => this.w.registry(reg, 'update', this._mapped(data)),
+        now: async () => pick(await this._entry(reg, data)),
+      };
+      // what it was and what it left, read through the label ids as they are now
+      Object.defineProperty(step, 'before', { enumerable: true, get: () => pick(this._mapped(before)) });
+      Object.defineProperty(step, 'after', { enumerable: true, get: () => pick(this._mapped(data)) });
+      return this._push(step);
+    }
+    // (0.36.0) a label deleted (Home Assistant takes it off everything that has it, so a merge moves those first):
+    // taken back by making it again with its name, icon, color and description, under a new id that the rest of the
+    // change set follows (this.ids); made again by deleting it under the id it has then
+    if (op === 'delete' && reg === 'label') {
+      const was = await this._entry('label', data, true);
+      if (!was) throw new Error(`a recorder can't take back deleting label ${data.label_id}: it isn't there`);
+      const result = await this.w.registry('label', 'delete', { label_id: data.label_id });
+      const old = data.label_id, cur = () => (this.ids.has(old) ? this.ids.get(old) : old);
+      const fields = Object.fromEntries(['name', 'icon', 'color', 'description'].filter((k) => was[k] != null).map((k) => [k, was[k]]));
       return this._push({
         result,
-        undo: () => this.w.registry(reg, 'update', before),
-        redo: () => this.w.registry(reg, 'update', data),
-        now: async () => pick(await this._entry(reg, data)), before: pick(before), after: pick(data),
+        undo: async () => { const again = await this.w.registry('label', 'create', fields); this.ids.set(old, again.label_id); },
+        redo: () => this.w.registry('label', 'delete', { label_id: cur() }),
+        now: async () => ((await this._entry('label', { label_id: cur() })) ? 'there' : 'gone'), before: 'there', after: 'gone',
       });
     }
     if (op === 'create' && (reg === 'label' || reg === 'category')) {

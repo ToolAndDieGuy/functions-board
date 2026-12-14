@@ -368,8 +368,8 @@
  {
   "name": "rules: a quick node suite left out of CI",
   "file": ".github/workflows/validate.yml",
-  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames|drawer|tune$|uses|health|cause|impact|bundles'",
-  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames|drawer|tune$|uses|health|cause|impact|bundles'",
+  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames|drawer|tune$|uses|health|cause|impact|bundles|labels'",
+  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames|drawer|tune$|uses|health|cause|impact|bundles|labels'",
   "suite": "static",
   "expect": "every quick node suite runs in CI"
  },
@@ -637,8 +637,8 @@
  {
   "name": "parts: one part reads another's state",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "    _closeModal() { this._twClosed(); this._txClosed(); this._repClosed(); this._snapClosed(); this._hhClosed(); this._$.modal.hidden = true;",
-  "replace": "    _closeModal() { this._twClosed(); this._txClosed(); this._repClosed(); this._snapClosed(); this._hhClosed(); if (this._mgr) this._mgr.closed = true; this._$.modal.hidden = true;",
+  "find": "    _closeModal() { this._twClosed(); this._txClosed(); this._repClosed(); this._snapClosed(); this._hhClosed(); this._lmClosed(); this._$.modal.hidden = true;",
+  "replace": "    _closeModal() { this._twClosed(); this._txClosed(); this._repClosed(); this._snapClosed(); this._hhClosed(); this._lmClosed(); if (this._mgr) this._mgr.closed = true; this._$.modal.hidden = true;",
   "suite": "static",
   "expect": "a part's own state is used only by its own methods"
  },
@@ -5889,5 +5889,47 @@
   "replace": "",
   "suite": "health",
   "expect": "what reads an attribute"
+ },
+ {
+  "name": "recorder: a label made again not followed by the rest of the change set (0.36.0)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "        undo: async () => { const again = await this.w.registry('label', 'create', fields); this.ids.set(old, again.label_id); },",
+  "replace": "        undo: async () => { await this.w.registry('label', 'create', fields); },",
+  "suite": "recorder",
+  "expect": "given it back under its new id"
+ },
+ {
+  "name": "labels: a merge drops the label instead of moving it (0.36.0)",
+  "file": "custom_components/functions_board/frontend/lib/labels.js",
+  "find": "  const moved = (labels) => { const l = (labels || []).filter((x) => x !== from); if (!l.includes(into)) l.push(into); return l; };",
+  "replace": "  const moved = (labels) => (labels || []).filter((x) => x !== from);",
+  "suite": "labels",
+  "expect": "a merge: everything with the label gets the other"
+ },
+ {
+  "name": "labels: a plural not alike (0.36.0)",
+  "file": "custom_components/functions_board/frontend/lib/labels.js",
+  "find": "  return k.length > 3 ? k.replace(/(?:es|s)$/, '') : k;",
+  "replace": "  return k;",
+  "suite": "labels",
+  "expect": "labels alike"
+ },
+ {
+  "name": "labels ui: a function's label offered for merging away (0.36.0)",
+  "file": "custom_components/functions_board/frontend/ui/labels.js",
+  "find": "      const why = u.fn ? T('lm_fn_no_merge') : !into ? T('lm_merge_why') : '';",
+  "replace": "      const why = !into ? T('lm_merge_why') : '';",
+  "suite": "board-regress",
+  "only": "0.36.0",
+  "expect": "never merged away"
+ },
+ {
+  "name": "labels ui: a merge leaves the old label (0.36.0)",
+  "file": "custom_components/functions_board/frontend/ui/labels.js",
+  "find": "        await rec.registry('label', 'delete', { label_id: from });\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.36.0",
+  "expect": "the old label deleted"
  }
 ]
