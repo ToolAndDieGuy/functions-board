@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.31.0 (2026-12-13)
 
 ### Added
 - **The function editor.** **Tune** in the toolbar is now the function's control panel, laid out by you in its
