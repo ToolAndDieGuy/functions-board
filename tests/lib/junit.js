@@ -12,9 +12,9 @@ function write(file, suite, cases) {
     + '\n</testsuite></testsuites>\n';
   fs.writeFileSync(file, xml);
 }
-// { tests, failures, failed: names of failed cases, all: names of every case run, skipped }: <failure> and <error> both count; a skipped case doesn't count as run
+// { tests, failures, failed: names of failed cases, why: { name: its message }, all: names of every case run, skipped }: <failure> and <error> both count; a skipped case doesn't count as run
 function read(file) {
-  const xml = fs.readFileSync(file, 'utf8'), out = { tests: 0, failures: 0, failed: [], skipped: 0, all: [] };
+  const xml = fs.readFileSync(file, 'utf8'), out = { tests: 0, failures: 0, failed: [], skipped: 0, all: [], why: {} };
   const un = (n) => n.replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
   // (an attribute's value may hold a '>', as a check named after an arrow function does: skip quoted values whole)
   for (const m of xml.matchAll(/<testcase\b((?:[^>"]|"[^"]*")*?)(\/>|>([\s\S]*?)<\/testcase>)/g)) {
@@ -22,7 +22,13 @@ function read(file) {
     if (/<skipped\b/.test(inner)) { out.skipped++; continue; }
     out.tests++;
     out.all.push(un(name));
-    if (/<(failure|error)\b/.test(inner)) { out.failures++; out.failed.push(un(name)); }
+    if (/<(failure|error)\b/.test(inner)) {
+      out.failures++; out.failed.push(un(name));
+      // what the check said (its detail, or pytest's and node's message): the run's summary prints it, so a failure
+      // seen only in CI explains itself in the job's log, not only in an artifact
+      const msg = (inner.match(/<(?:failure|error)\b[^>]*?\bmessage="([^"]*)"/) || [])[1];
+      if (msg) out.why[un(name)] = un(msg.replace(/&#10;/g, '\n'));
+    }
   }
   return out;
 }
