@@ -1,26 +1,297 @@
 # The sandbox
 
-Try a function out without anything happening in your home. Back to the [README](../README.md) or the [guide](guide.md).
+Try a function out without anything happening in your home. Change a state, fire an event, send an MQTT message, run an
+automation or move the clock forward, and watch what the function would do, step by step on the board.
+[All the documentation](README.md).
 
-**Sandbox** (in the function's toolbar) tries the function out on a copy of its states. Each time it opens, a dialog explains what it's for and everything it can't show you, to click through. Set a state or an attribute, press a device's button, fire an event, call a webhook or run an automation (every field a list of what fits the function, with Other… for anything else), and the board shows what the function would do: what triggers, which conditions pass and why, what each action changes, and what that sets off next, lit up on the board and listed in the drawer. Nothing is sent to your devices, and the board goes back to your home's states when you close it.
+![The sandbox on the Garage board: auto-close turned on and the door opened in the sandbox only, then the clock moved on to the timer finishing; each step lights up on the board in turn](images/sandbox.gif)
 
-![The sandbox beside the Garage board, with auto-close turned on and the door opened in the sandbox only. Next moved its clock to the timer finishing: "Garage: left open" ran, auto-close was on, "Close garage" closed the door and the timer was canceled, sixteen numbered steps on the board and in the drawer, with ◀ ▶ Replay and Clear under the board](images/sandbox.png)
+- [What it is, and what it isn't](#what-it-is-and-what-it-isnt)
+- [Opening it](#opening-it)
+- [The drawer](#the-drawer)
+- [Change something](#change-something)
+- [Send an event](#send-an-event)
+- [Run and replay](#run-and-replay)
+- [Time](#time)
+- [Settings](#settings)
+- [Following it on the board](#following-it-on-the-board)
+- [Timeline, States, Explore and Coverage](#timeline-states-explore-and-coverage)
+- [Undo, Again, and starting over](#undo-again-and-starting-over)
+- [Saved checks](#saved-checks)
+- [When it asks you](#when-it-asks-you)
+- [What it follows](#what-it-follows)
+- [What it can't show you](#what-it-cant-show-you)
+- [How close to Home Assistant it is](#how-close-to-home-assistant-it-is)
 
-- **Its controls in sections.** The drawer's controls are grouped under five headers: **Change something** (Set, Press, Z-Wave, MQTT), **Send an event** (an event, a notification's button, a webhook, a tag, a calendar, Assist, Home Assistant starting or stopping), **Run and replay** (Run, What if, Replay), **Time** (the clock, Jump to) and **Settings** (how a device answers, Whole home, Step through). A section only shows when the function has something for it, and clicking its header folds it away; folded sections stay folded next time, for you only.
-- **What to set, with the values that matter.** The Set list starts with every entity the automations read (triggers, waits and conditions, including ones reached through an area or a device), then the rest of the board. Its values say why: for "CO2 above 1100" they're 1101 (crosses it) and 1100 (doesn't), for a zone trigger the zones by name, for an event entity a press of each type the trigger waits for. An attribute a trigger reads (a light's brightness, a thermostat's hvac_action) can be picked beside the state.
-- **Its own clock.** Delays, timers, `for:` durations, time and sun triggers and time patterns run on the sandbox clock, shown with the day and the time to the second. **Advance by** 1 second to a week (or type +90 min), **Jump to** what's due, sunrise, sunset, a time trigger, the edge of a time condition, midnight, or a time you type (21:30, 2026-12-24 07:00), or **Next**. Each thing coming up is a button that runs the clock to it. "Left open for 15 minutes, then close it" takes a click.
-- **Templates are real.** Home Assistant renders each template the way it would in a real run, but `states()`, `is_state()`, `state_attr()`, `states.x.y`, `states[...]`, `states | ...`, `expand()`, `now()` and the like read the sandbox's states and clock. A template that reads locations (`closest()`, `distance()`) is marked *partly real*.
-- **A debugger.** The drawer has four tabs. **Timeline** puts a sentence over each thing you did ("Motion turned on: Hall light on, timer started") and shows a run's variables (`trigger`, `repeat`, `wait`, responses) at any line you click; **Undo** takes back your last step and **Again** repeats it. **States** lists every entity with its state and attributes, the changed ones first, each editable in place. **Explore** tries everything the function can be given, one thing at a time from the same start, and flags what never happens, conditions that are never true, two automations fighting over one entity, and loops. **Coverage** marks on the board what ran and what didn't. **Step** makes every run wait before each condition and action until you press Continue, and **Pause here** on a box's bar does it for one automation.
-- **How devices answer, and what if.** By default a device does what it's told at once; the **Device** row makes one slow (a cover is opening first), fail (a lock jams) or go unavailable. **What if** has ready-made situations: everyone leaves or comes home, a power cut and power back, sunset, sunrise, the night, a morning, a day, a week. The clock can also run by itself, from real time to 600 times faster.
-- **Helpers that follow what they read.** Template sensors and binary sensors, min/max sensors, threshold sensors and binary sensor, light and switch groups follow their inputs as Home Assistant's own do (the same rules, rounding and hysteresis), before any automation hears the change. Other helpers worked out from something (a derivative, a utility meter, statistics) stay as they are unless you set them.
-- **Replay from history.** **Replay** (last night, or the last 6, 12 or 24 hours) starts the sandbox from your home as it was then, from Home Assistant's own history, and gives it the real changes of everything the function reads, in order, with the clock. Then it shows how that compares with what really happened: when each of its automations ran in your home and here, and what the function changed on its own. Anything that differs is listed with when. The replay can be saved as a check like anything else you do. It only reads the history (it needs the recorder and history integrations, which Home Assistant has by default).
-- **Notification buttons, Zigbee2MQTT and Frigate.** The **Notification** row presses any button the function's notifications have, firing the event the phone's app would. MQTT suggestions include a Zigbee2MQTT button's action as the JSON it sends, and the events, counts and motion Frigate publishes.
-- **Whole home.** Ticked in the intro or the Home row, the sandbox also runs the automations outside the function that start from what it reads or changes, and the ones those reach in turn (up to 200), so you see what else in your home a change sets off. They show beside the board as not on it, are left out of the function's coverage, and a check saved this way replays them too.
-- **The same order as Home Assistant.** When one change starts several runs, they go as they would in Home Assistant: conditions are checked before a mode looks at the runs already going, each run goes as far as it can at once before the next trigger is looked at, and a change made meanwhile waits its turn. A test runs the same homes in the sandbox and in Home Assistant's own core and compares them step by step, so the two stay the same.
-- **It asks what it can't know**: an integration's own condition, or a template Home Assistant couldn't render. Your answer is used for that step.
-- **What it follows:** state, numeric state, event, MQTT, time, time pattern, template, zone and sun triggers (with `for:` and offsets), device triggers on an entity (followed as the state trigger they stand for), and Home Assistant's per-entity triggers (`light.turned_on`, `door.opened`, `lock.unlocked`, `event.received`, thresholds and the rest), by the same rules as Home Assistant's own; state, numeric state, template, time, trigger, zone, sun, device (on an entity) and/or/not conditions; service calls on helpers, lights, switches, covers, locks, climate, timers, counters, selects and more, and `mqtt.publish`; scripts, `choose`, `if`, `repeat`, `parallel`, `variables`, `wait_template`, `wait_for_trigger` (any of those triggers), `stop`, and the run modes (single, restart, queued, parallel). Notifications, TTS and log messages are listed as messages; any other call it doesn't know the effect of is listed as one it would make. A change that sets off more than 2,000 steps is stopped as a loop.
-- **What you do yourself**, each a row only when the function has one: **Press** a device's own button or remote (ZHA, Z-Wave, Hue, deCONZ, MQTT device triggers), or any other trigger the sandbox can't see coming (Z-Wave value updated, geo location), fired as it's configured. Press lists every trigger of the function's devices from Home Assistant's own list, not only those its automations use, with the choices Home Assistant offers for each (a scene button pressed, held or released): a press starts every trigger it satisfies, so one set to held doesn't start on a press. An MQTT device's trigger is sent as the message it stands for (its topic and payload), so everything on that topic hears it too: an event entity on the same topic, or an MQTT trigger; **Z-Wave** reports a value of the function's Z-Wave devices (a lock's mode, a door's state, a battery level), picked from the states it can take: Home Assistant's `zwave_js.value_updated` triggers on it start (their From and To read as Home Assistant reads them), and the entities that show it follow (a lock, a binary sensor, a sensor, a switch). A scene button pressed is the `zwave_js_value_notification` event Home Assistant fires, which event triggers and the scene's event entity hear too; **MQTT** sends a message on a topic the function listens to; **Webhook**, **Tag**, **Calendar** (an event starts or ends), **Assist** (a sentence, matched against the trigger's templates) and **HA** (Home Assistant starts or shuts down). **Run** an automation as if any one of its triggers fired, so `trigger.id` conditions and `trigger.` templates work, or a script with its fields. Everything you do is kept in a saved check.
-- Only the automations and scripts on the board run in the sandbox, unless Whole home is ticked. Test buttons and the Test dialog act on the sandbox while it's open.
-- **Follow it on the board.** Whatever you do is played on the board step by step: each step's arrow lights with a dot running along it and a number beside it, conditions show ✓ or ✕ on their arrows, and what isn't on the board (the event a run stood in for, a sensor it checked, the MQTT topic a script publishes to) gets a temporary dashed box beside what it touches. A step that reaches a device's entities, or an area's lights, says over that box what it did: the action, which of them, and with what. A state trigger with From and no To that fires on a change into a state it lists under From (`from: [off, on]` fires both ways) is pointed out in the timeline. A box with a delay running shows how long is left. Step with ◀ ▶ in the bar under the board, or click a row in the drawer.
+## What it is, and what it isn't
 
-**Saved checks.** After doing something in the sandbox, **Save as a check** keeps the steps, the states and the time they started from, and what came of it (you tick which: the door ends closed, "Close garage" runs to the end, an automation is stopped by its conditions or doesn't run). The board replays every check on the function's current configs when they change and when you open it; a check that stops passing is a red problem saying what happened instead, and **Replay** plays it in the sandbox, step by step. It's a regression test for a part of your home, and like the sandbox it never touches your devices. **Edit** changes a check's name, the order and values of its steps and what it expects; **Share** gives it as text to copy, and **Import** (beside Save as a check) adds one someone pasted, keeping only what a check can hold. A shared check names the entities it uses and the states it starts from, so share it only where those names are fine to show.
+The sandbox runs the function's own automations and scripts on **a copy of your states**, with **a clock of its own**.
+Templates are rendered by Home Assistant itself, reading the sandbox's states and clock. Everything is played on the
+board as it happens.
+
+**Nothing here reaches your home.** The sandbox reads your states once when it opens, and asks Home Assistant to render
+templates, which only reads. It never calls a service, fires an event, publishes to MQTT or sets a state: no device
+moves and no notification is sent. It works the same in Organize only and Full manager.
+
+Use it to:
+
+- check a change before you rely on it (Tune's **Try in sandbox** opens it with your unsaved change);
+- see why something didn't happen;
+- walk through a chain that takes hours in real life ("left open for 15 minutes, then close it" is a click);
+- understand a function you didn't write;
+- keep what you tried as a [saved check](#saved-checks) that's replayed after every change.
+
+## Opening it
+
+**Sandbox** in the toolbar. Each time it opens, a short dialog says what it's for and what it can't show you; tick
+**Don't show this again** to skip it (the **ⓘ** in the sandbox's heading shows it any time). The same dialog has
+**Whole home** ([Settings](#settings)).
+
+While the sandbox is open:
+
+- a yellow **Sandbox: nothing here changes your home** pill sits over the board, and the board is tinted;
+- every box shows its state **in the sandbox**, and boxes changed in the sandbox get a dashed amber outline;
+- [test buttons](testing.md#test-buttons) and the Test dialog act on the sandbox, not your home;
+- **Pause** is off (it would change your real automations).
+
+**✕** closes it, and the board shows your home again.
+
+Other ways in: **Try in sandbox** in [Tune](tune.md#try-in-sandbox), the [notification builder](building.md#the-notification-builder),
+a [recipe](building.md#recipes) or [Template Studio](template-studio.md); **Try in sandbox** on a saved
+[version](versions.md); and **Replay** on a [saved check](#saved-checks).
+
+## The drawer
+
+Its heading has the sandbox clock (the day and time to the second), **ⓘ** (what it is), **Start over** (from your home's
+current states) and **✕**.
+
+Below that, the controls are grouped under five headers, each shown only when the function has something for it:
+
+- **Change something**: Set, Press, Z-Wave, MQTT
+- **Send an event**: an event, a notification's button, a webhook, a tag, a calendar, Assist, Home Assistant
+- **Run and replay**: Run, What if, Replay
+- **Time**: the clock, Jump to
+- **Settings**: how a device answers, Whole home, Step through
+
+Click a header to fold it away; folded headers stay folded next time, for you. Every list offers what fits the
+function first, with **Other…** for anything else.
+
+Then come **Again** (repeat a recent action), **Undo**, the saved checks with **Save as a check**, and the four tabs:
+[Timeline, States, Explore and Coverage](#timeline-states-explore-and-coverage).
+
+## Change something
+
+**Set** an entity's state, or one of its attributes.
+
+- The list starts with **Read by the automations**: every entity their triggers, waits and conditions read, including
+  ones reached through an area or a device. Then **Also on the board**.
+- **The values say why they matter.** For "CO2 above 1100" they're 1101 (crosses it) and 1100 (doesn't); for a zone
+  trigger the zones by name; for an event entity, a press of each type the trigger waits for; for a state trigger, each
+  state it names, with what it would start ("open (now) · starts Garage: start open timer").
+- **State or attribute**: an attribute a trigger reads (a light's brightness, a thermostat's `hvac_action`) can be
+  picked beside the state.
+- Type any value with **Other…**.
+
+**Press** a device's own trigger: a remote's button, a scene controller, a ZHA, Z-Wave, Hue, deCONZ or MQTT device
+trigger, or any other trigger the sandbox can't see coming. It lists every trigger of the function's devices from Home
+Assistant's own list, not only the ones its automations use, with the choices Home Assistant offers for each (a scene
+button pressed, held or released). A press starts every trigger it satisfies, so one set to *held* doesn't start on a
+press. An MQTT device's trigger is sent as the message it stands for (its topic and payload), so everything on that
+topic hears it too.
+
+**Z-Wave** reports a value of one of the function's Z-Wave devices (a lock's mode, a door's state, a battery level),
+picked from the values it can take. Home Assistant's `zwave_js.value_updated` triggers on it start, and the entities
+that show it follow. A scene button pressed is the `zwave_js_value_notification` event Home Assistant fires, which
+event triggers and the scene's event entity hear too.
+
+**MQTT** sends a message on a topic the function listens to. Suggestions include a Zigbee2MQTT button's action as the
+JSON it sends, and the events, counts and motion Frigate publishes. MQTT entities on that topic follow it through their
+own templates, as in Home Assistant.
+
+## Send an event
+
+- **Event**: fire an event the function listens for, with its data (`timer.finished` with the timer's `entity_id`,
+  say).
+- **Notification**: press a button on one of the function's notifications, firing the event the phone's app would.
+- **Webhook**: call a webhook trigger, with a method and a JSON body.
+- **Tag**: scan a tag (pick or type its id).
+- **Calendar**: one of the function's calendars has an event start or end.
+- **Assist**: say a sentence, matched against the triggers' sentences (fill in their blanks).
+- **HA**: Home Assistant starts or shuts down.
+
+## Run and replay
+
+**Run** an automation as if one of its triggers fired, so `trigger.id` conditions and `trigger.` templates work, or a
+script with its fields (as JSON). **check its conditions** decides whether the automation's conditions are checked
+first, or skipped as Home Assistant's own "Run actions" does.
+
+**What if** has ready-made situations:
+
+- **Everyone leaves**, **Everyone comes home**
+- **A power cut** (what the automations read goes unavailable), **The power comes back**
+- **Home Assistant restarts**
+- **Sunset**, **Sunrise**, **Night (23:00)**, **Morning (07:00)**
+- **A day passes**, **A week passes**
+
+**Replay** (last night, 18:00 to 08:00, or the last 6, 12 or 24 hours) starts the sandbox from your home as it was then,
+from Home Assistant's own history, and gives it the real changes of everything the function reads, in order, with the
+clock. Then it compares what it did with what really happened:
+
+- "What this function did here is what it did in your home."
+- or, for what differs: "*Garage: left open* ran 2× in your home and 1× here. The first that differs: …", and states
+  that ended differently.
+
+A replay needs the recorder and history integrations (Home Assistant has them by default). Up to 2,000 changes are
+replayed. A replay can be saved as a check like anything else.
+
+## Time
+
+The sandbox has its own clock. Delays, timers, `for:` durations, time and sun triggers, time patterns and time
+conditions all run on it. Nothing moves until you move it:
+
+- **Advance** by 1 second to a week (or type `+90 min`, `+2 h`, `+1 d`).
+- **Jump to** what's coming up: a time trigger, sunrise, sunset, the edge of a time condition, midnight, or a time you
+  type (`21:30`, `2026-12-24 07:00`).
+- **Next** (the button saying what's due) runs the clock to the next thing waiting. Each thing coming up is a button
+  that runs the clock to it.
+- **Run the clock** lets it run by itself, from real time to 600 times faster; **Clock stopped** stops it.
+
+The clock in the heading shows the day and time, and pointing at it shows how far ahead it is of when the sandbox
+started.
+
+## Settings
+
+**Device** sets how a device answers: by default it does what it's told at once. Make one **slow** (a cover is opening
+first, for as long as you say), **fail** (a lock jams) or go **unavailable**, then **Apply**.
+
+**Home → Whole home** also runs the automations outside the function that start from what it reads or changes, and the
+ones those reach in turn (up to 200), so you see what else in your home a change sets off. They're drawn beside the
+board as not on it, left out of the function's coverage, and a check saved this way replays them too. Turning it on or
+off starts the sandbox again.
+
+**Debug → Step through** makes every run wait before each condition and action until you press **Continue**. **Pause
+here** on an automation's bar does the same for that one automation.
+
+## Following it on the board
+
+Whatever you do is played on the board step by step:
+
+- each step's arrow lights, with a dot running along it and **a number** beside it;
+- conditions show **✓** or **✕** on their arrows;
+- what isn't on the board (the event a run stood in for, a sensor it checked, the MQTT topic a script publishes to) gets
+  **a temporary dashed box** beside what it touches;
+- a step that reaches a device's entities or an area's lights says over that box what it did: the action, which of
+  them, and with what;
+- a box with a delay running shows how long is left;
+- a state trigger with From and no To that fires on a change *into* a state it lists under From (`from: [off, on]`
+  fires both ways) is pointed out in the timeline, with **Dismiss** beside it.
+
+The bar under the board steps through it: **◀ ▶**, **Replay** (play it again), **Back to before this** (the sandbox
+as it was before the step you're on) and **Clear**. Clicking a row in the drawer goes to that step.
+
+## Timeline, States, Explore and Coverage
+
+**Timeline** lists everything that happened, newest at the bottom, numbered like the board:
+
+- a sentence over each thing you did ("Motion turned on: Hall light on, timer started", or "Started nothing");
+- every trigger, condition (with why it passed or failed), action, change, message and call;
+- click a line to see a run's variables at that point (`trigger`, `repeat`, `wait`, responses).
+
+**States** lists every entity with its state and attributes, the changed ones first ("was off"). Each is editable in
+place (**Set…**), and **Put back** returns it to your home's value.
+
+**Explore** tries everything you could do here, each on its own from the same start: every value Set offers, every
+button, webhook, tag and sentence, Home Assistant starting, and a day with nothing done. It lets the clock run on up to a
+day after each, and says what looks wrong:
+
+- automations nothing starts ("Nothing tried started *Garage: left open*");
+- conditions that are never true;
+- two automations fighting over one entity within a minute;
+- loops (something that set off more than the sandbox allows);
+- calls whose effect the sandbox doesn't know.
+
+Each finding has **Show**, which replays the try that found it. **Stop** stops early.
+
+**Coverage** runs the function's saved checks (and, ticked, what you did here) and marks what they reach of each
+automation and script: every trigger, condition, action and branch, as **reached**, **never reached**, or for a
+condition **true and false**, **only true** or **only false**. It's how you see what your checks don't test yet.
+
+## Undo, Again, and starting over
+
+- **Undo** goes back to before the last thing you did.
+- **Again** repeats one of the last things you did ("Clock to what's due", "Set Garage Door to open").
+- **Start over** (the circular arrow in the heading) takes a fresh copy of your home's states, and clears the timeline.
+
+The sandbox is a copy from the moment it opens: changes in your home after that aren't picked up until you start over.
+
+## Saved checks
+
+After doing something in the sandbox, **Save as a check** keeps the steps, the states and the time they started from,
+and what came of it: you tick which outcomes it expects (the door ends closed, "Close garage" runs to the end, an
+automation is stopped by its conditions, or doesn't run).
+
+The board replays every check on the function's current configs whenever they change and when you open the function.
+A check that stops passing becomes a red **problem** saying what happened instead. It's a regression test for a part of
+your home, and like the sandbox it never touches your devices.
+
+Each check has **Replay** (play it in the sandbox, step by step), **Edit** (its name, the order and values of its steps,
+and what it expects), **Share** (as text to copy) and delete. **Import** beside **Save as a check** adds one someone
+pasted, keeping only what a check can hold. A shared check names the entities it uses and the states it starts from,
+so share it only where those names are fine to show.
+
+[Home health](home-health.md#check-every-function) can run every function's checks at once, and [Testing](testing.md)
+has more on using checks well.
+
+## When it asks you
+
+Some things the sandbox can't know by itself: an integration's own condition, or a template Home Assistant couldn't
+render. It asks in the drawer, and your answer is used for that step. A run's result is only as good as your answer.
+
+## What it follows
+
+**Triggers**: state, numeric state, event, MQTT, time, time pattern, template, zone and sun triggers (with `for:` and
+offsets), device triggers on an entity (followed as the state trigger they stand for), and Home Assistant's
+per-entity triggers (`light.turned_on`, `door.opened`, `lock.unlocked`, `event.received`, `button.pressed`, thresholds
+and the rest) by the same rules as Home Assistant's own; plus webhooks, tags, calendars, Assist, Home Assistant
+starting and stopping, and device triggers you press.
+
+**Conditions**: state, numeric state, template, time, trigger, zone, sun, device (on an entity), and `and`, `or`, `not`.
+
+**Actions**: service calls on helpers, lights, switches, covers, locks, climate, timers, counters, selects and more;
+`mqtt.publish`; scripts; `choose`, `if`, `repeat`, `parallel`, `sequence`, `variables`, `wait_template`,
+`wait_for_trigger` (any of those triggers), `delay`, `stop`, `event`, `continue_on_error`; and the run modes (single,
+restart, queued, parallel) with `max`.
+
+**Helpers that follow what they read**: template sensors and binary sensors, min/max sensors, threshold sensors and
+binary sensors, light and switch groups, by the same rules, rounding and hysteresis as Home Assistant's own, before any
+automation hears the change. MQTT entities follow their topics through their own templates, with `off_delay` and
+`expire_after`.
+
+Notifications, TTS and log messages are listed as messages. Any other call it doesn't know the effect of is listed as
+one it would make. A change that sets off more than 2,000 steps is stopped as a loop.
+
+## What it can't show you
+
+- **Only the automations and scripts on this board run**, unless you tick Whole home. Node-RED flows, alerts and an
+  integration's own logic never run, so a chain through them stops at the edge.
+- **Devices answer at once**, unless the Device row says otherwise. Values don't change by themselves: a temperature
+  stays where it is until you set it. Helpers worked out from something else (a derivative, a utility meter,
+  statistics) stay as they are unless you set them.
+- **Some calls change nothing here**: scenes, device actions and services the sandbox doesn't know are listed as calls
+  it would make, without their effect.
+- **Templates that read locations** (`closest()`, `distance()`) read your real home, and are marked *partly real*.
+- **Time only moves when you move it.** Everything else happens at once, so races between automations that depend on
+  real timing won't show.
+
+A sandbox run shows what your configuration says should happen. It doesn't prove your devices, integrations or the rest
+of your home will do it.
+
+## How close to Home Assistant it is
+
+When one change starts several runs, they go as they would in Home Assistant: conditions are checked before a mode looks
+at the runs already going; each run goes as far as it can at once before the next trigger is looked at; a change made
+meanwhile waits its turn; a run woken inside a branch goes on after one woken at the top at the same moment.
+
+This is tested on every change to the board: a test runs the same small homes in the sandbox and in Home Assistant's own
+core, step by step, and compares the calls and states; each week it also tries 1,000 random homes. When the two
+disagree, the difference is fixed in the sandbox and kept as a case of its own.

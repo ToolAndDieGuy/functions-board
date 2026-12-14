@@ -129,7 +129,7 @@ export const tunePart = {
     _tuneLoading(title) {
       const d = this._$.drawer;
       d.hidden = false;
-      this._put(d, `<div class="dhead"><span class="dtitle">${esc(title)}</span>${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div><div class="tune"><div class="muted pad">${T('reading_configs')}</div></div>`);
+      this._put(d, `<div class="dhead"><span class="dtitle">${esc(title)}</span>${helpBtn('tune', T('tune_btn'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div><div class="tune"><div class="muted pad">${T('reading_configs')}</div></div>`);
       this._fitLitbar();
     },
     // ---- words
@@ -281,7 +281,7 @@ export const tunePart = {
       if (c.mode === 'fn') { this._tuneDrawFn(); return; }
       const t = c.items[0], close = btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') });
       if (!t.base) {
-        this._put(d, `<div class="dhead"><span class="dtitle">${esc(t.name)}</span>${close}</div><div class="tune"><p class="tnote">${T('tune_unreadable')}</p>${btn({ act: 'tune-ha', text: T('tune_open_ha'), icon: 'mdi:home-assistant' })}</div>`);
+        this._put(d, `<div class="dhead"><span class="dtitle">${esc(t.name)}</span>${helpBtn('tune', T('tune_btn'))}${close}</div><div class="tune"><p class="tnote">${T('tune_unreadable')}</p>${btn({ act: 'tune-ha', text: T('tune_open_ha'), icon: 'mdi:home-assistant' })}</div>`);
         return;
       }
       if (S.cfg && !t.ro) { this._tuneDrawCfg(t); return; }
@@ -310,7 +310,7 @@ export const tunePart = {
           }).join('');
         }, open.logic));
       }
-      this._put(d, `<div class="dhead"><span class="dtitle">${esc(t.name)}</span>${status}${close}</div>`
+      this._put(d, `<div class="dhead"><span class="dtitle">${esc(t.name)}</span>${status}${helpBtn('tune', T('tune_btn'))}${close}</div>`
         + `<div class="tune">${nav}${this._tuneNotes(t)}${secs[0]}${secs.length > 1 ? `<div class="tfolds">${secs.slice(1).join('')}</div>` : ''}</div><footer class="dft tfoot"></footer>`);
       this._tuneFoot();
       if (!off) this._tuneMount();
@@ -354,7 +354,7 @@ export const tunePart = {
       const secs = section({ key: 'cp', title: T('tune_cfg_pinned', { n }), body: n ? `<div class="tcrows">${rows.join('')}</div>` : `<p class="muted">${T('tune_cfg_none')}</p>` })
         + section({ key: 'ca', title: T('tune_cfg_avail', { n: avail.length }), body: avail.length ? `<div class="tcrows">${free.join('')}</div>` : `<p class="muted">${T('tune_cfg_all')}</p>` });
       const reset = n ? `<div class="dftl">${btn({ kind: 'text', act: 'tune-cfg-reset', icon: 'mdi:pin-off-outline', text: T('tune_cfg_reset') })}</div>` : '';
-      this._put(d, `<div class="dhead">${btn({ kind: 'icon', act: 'tune-cfg-back', icon: 'mdi:arrow-left', label: T('tune_cfg_back') })}<span class="dtitle">${esc(T('tune_cfg_title', { name: t.name }))}</span>${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>`
+      this._put(d, `<div class="dhead">${btn({ kind: 'icon', act: 'tune-cfg-back', icon: 'mdi:arrow-left', label: T('tune_cfg_back') })}<span class="dtitle">${esc(T('tune_cfg_title', { name: t.name }))}</span>${helpBtn('tune#configure-choosing-whats-pinned', T('tune_btn'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>`
         + `<div class="tune tcfg"><p class="tlead">${T('tune_cfg_lead')}</p>${secs}</div><footer class="dft tfoot"><div class="tfrow">${reset}<div class="dftr">${btn({ kind: 'primary', act: 'tune-cfg-back', text: T('tune_done') })}</div></div></footer>`);
     },
     _tuneNotes(t) {
@@ -380,7 +380,7 @@ export const tunePart = {
         return `<section class="fbsec tfn" data-key="${esc(k)}"><div class="tsech tfnh"><h4>${esc(t.name)}</h4>${open}</div>${this._tuneNotes(t)}${body}</section>`;
       });
       const body = secs.length ? secs.join('') : `<p class="muted">${T('tune_fn_none')}</p>`;
-      this._put(d, `<div class="dhead"><span class="dtitle">${esc(T('tune_fn_title', { fnName: this._fnName(c.label) }))}</span>${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>`
+      this._put(d, `<div class="dhead"><span class="dtitle">${esc(T('tune_fn_title', { fnName: this._fnName(c.label) }))}</span>${helpBtn('tune#the-functions-tune', T('tune_btn'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>`
         + `<div class="tune"><p class="tlead">${T('tune_fn_lead')}</p>${body}</div><footer class="dft tfoot"></footer>`);
       this._tuneFoot();
       this._tuneMount();

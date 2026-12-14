@@ -79,7 +79,7 @@ export const toolsPart = {
       const spec = t.specs.find((s) => s.id === t.pick) || t.specs[0];
       const m = this._$.modal;
       m.hidden = false;
-      m.innerHTML = `${dialogOpen({ cls: 'tdlg', icon: 'mdi:test-tube', title: `${T('test_4', { name: esc(n.name) })}` })}${t.specs.length > 1 ? `<div class="tchoice">${t.specs.map((s) => `<button class="chip ${s.id === spec.id ? 'on' : ''}" data-act="test-pick" data-id="${esc(s.id)}">${esc(s.text)}</button>`).join('')}</div>` : `<div class="tone">${esc(spec.text)}</div>`}${spec.fields.length ? `<div class="tfields">${spec.fields.map((f, i) => this._fieldHTML(f, i, t.vals)).join('')}</div>` : ''}<div class="hint twhat"></div>${this._testOk ? '' : `<div class="warnbox"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${esc(TEST_WARN)}</span></div>`}${t.toolId ? '' : `<label class="chk"><input type="checkbox" name="keep">${T('keep_this_test_on_the')}</label>`}</div><footer class="dft"><div class="dftl">${t.toolId ? `<button type="button" class="fbb fbb-text" data-act="test-save"><span>${T('save')}</span></button>` : ''}</div><div class="dftr"><button type="button" class="fbb fbb-text" data-act="modal-cancel"><span>${T('cancel')}</span></button><button type="button" class="fbb fbb-primary" data-act="test-run"><span>${T('run_test')}</span></button></div></footer></div>`;
+      m.innerHTML = `${dialogOpen({ help: 'testing#tests', cls: 'tdlg', icon: 'mdi:test-tube', title: `${T('test_4', { name: esc(n.name) })}` })}${t.specs.length > 1 ? `<div class="tchoice">${t.specs.map((s) => `<button class="chip ${s.id === spec.id ? 'on' : ''}" data-act="test-pick" data-id="${esc(s.id)}">${esc(s.text)}</button>`).join('')}</div>` : `<div class="tone">${esc(spec.text)}</div>`}${spec.fields.length ? `<div class="tfields">${spec.fields.map((f, i) => this._fieldHTML(f, i, t.vals)).join('')}</div>` : ''}<div class="hint twhat"></div>${this._testOk ? '' : `<div class="warnbox"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${esc(TEST_WARN)}</span></div>`}${t.toolId ? '' : `<label class="chk"><input type="checkbox" name="keep">${T('keep_this_test_on_the')}</label>`}</div><footer class="dft"><div class="dftl">${t.toolId ? `<button type="button" class="fbb fbb-text" data-act="test-save"><span>${T('save')}</span></button>` : ''}</div><div class="dftr"><button type="button" class="fbb fbb-text" data-act="modal-cancel"><span>${T('cancel')}</span></button><button type="button" class="fbb fbb-primary" data-act="test-run"><span>${T('run_test')}</span></button></div></footer></div>`;
       this._mountFields(spec);
       this._testWhat();
     },
@@ -274,7 +274,7 @@ export const toolsPart = {
       this._pendingTest = test;
       const m = this._$.modal;
       m.hidden = false;
-      m.innerHTML = `${dialogOpen({ title: `${T('run_this_test_2')}` })}<div class="tone">${esc(this._describeTest(test))}</div><div class="warnbox"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${esc(TEST_WARN)}</span></div><div class="hint">${T('the_board_asks_once_per')}</div></div><footer class="dft"><div class="dftr"><button type="button" class="fbb fbb-text" data-act="modal-cancel"><span>${T('cancel')}</span></button><button type="button" class="fbb fbb-primary" data-act="test-confirm"><span>${T('run_test')}</span></button></div></footer></div>`;
+      m.innerHTML = `${dialogOpen({ help: 'testing#tests', title: `${T('run_this_test_2')}` })}<div class="tone">${esc(this._describeTest(test))}</div><div class="warnbox"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${esc(TEST_WARN)}</span></div><div class="hint">${T('the_board_asks_once_per')}</div></div><footer class="dft"><div class="dftr"><button type="button" class="fbb fbb-text" data-act="modal-cancel"><span>${T('cancel')}</span></button><button type="button" class="fbb fbb-primary" data-act="test-confirm"><span>${T('run_test')}</span></button></div></footer></div>`;
     },
     _toolHTML(n) {
       const t = n.tool, pos = `left:${n.x}px;top:${n.y}px;width:${n.w}px;height:${n.h}px`;
@@ -306,7 +306,7 @@ export const toolsPart = {
       const m = this._$.modal, mq = (this._hass.config.components || []).includes('mqtt');
       this._monKind = 'event';
       m.hidden = false;
-      m.innerHTML = `${dialogOpen({ cls: 'mdlg', icon: 'mdi:monitor-eye', title: `${T('monitor_box')}` })}<div class="hint">${T('a_box_on_the_board', { extra: mq ? T('or_the_last_10_messages') : '' })}</div>${mq ? `<div class="tchoice"><button class="chip on" data-act="mon-kind" data-k="event">${T('event_type')}</button><button class="chip" data-act="mon-kind" data-k="mqtt">${T('mqtt_topic')}</button></div>` : ''}<label><span class="mlab">${T('event_type')}</span><input name="topic" list="fbevtypes" placeholder="mobile_app_notification_action"><datalist id="fbevtypes"></datalist></label></div><footer class="dft"><div class="dftr"><button type="button" class="fbb fbb-text" data-act="modal-cancel"><span>${T('cancel')}</span></button><button type="button" class="fbb fbb-primary" data-act="mon-make"><span>${T('add')}</span></button></div></footer></div>`;
+      m.innerHTML = `${dialogOpen({ help: 'debugging#monitor-boxes', cls: 'mdlg', icon: 'mdi:monitor-eye', title: `${T('monitor_box')}` })}<div class="hint">${T('a_box_on_the_board', { extra: mq ? T('or_the_last_10_messages') : '' })}</div>${mq ? `<div class="tchoice"><button class="chip on" data-act="mon-kind" data-k="event">${T('event_type')}</button><button class="chip" data-act="mon-kind" data-k="mqtt">${T('mqtt_topic')}</button></div>` : ''}<label><span class="mlab">${T('event_type')}</span><input name="topic" list="fbevtypes" placeholder="mobile_app_notification_action"><datalist id="fbevtypes"></datalist></label></div><footer class="dft"><div class="dftr"><button type="button" class="fbb fbb-text" data-act="modal-cancel"><span>${T('cancel')}</span></button><button type="button" class="fbb fbb-primary" data-act="mon-make"><span>${T('add')}</span></button></div></footer></div>`;
       this._clock.after('focus', 50, () => { const i = m.querySelector('input[name=topic]'); if (i) i.focus(); });
       const types = await this._api('GET', 'events', undefined, { fallback: [] });
       const dl = m.querySelector('#fbevtypes');
@@ -482,7 +482,7 @@ export const toolsPart = {
       this._dw.open('msgs', { key });
       const d = this._$.drawer;
       d.hidden = false;
-      this._put(d, `<div class="dhead"><span class="dtitle">${T('last_messages', { name: esc(n.name) })}</span>${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div><div class="runs msgs"><div class="muted pad">${T('reading_traces')}</div></div>`);
+      this._put(d, `<div class="dhead"><span class="dtitle">${T('last_messages', { name: esc(n.name) })}</span>${helpBtn('debugging#messages', T('messages'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div><div class="runs msgs"><div class="muted pad">${T('reading_traces')}</div></div>`);
       this._fitLitbar();
       const callers = [...new Set(m.edges.filter((e) => e.to === key && e.role === 'action' && /^(automation|script)\./.test(e.from)).map((e) => e.from))];
       const mine = (p) => (key.startsWith('svc:') ? p.domain + '.' + p.service === key.slice(4)
@@ -524,7 +524,7 @@ export const toolsPart = {
       d.hidden = false;
       const tok = this._impactTok = (this._impactTok || 0) + 1;
       const title = T('imp_title', { name: esc(n.name) });
-      this._put(d, `<div class="dhead"><span class="dtitle">${title}</span>${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div><div class="impact"><div class="muted pad">${T('imp_reading')}</div></div>`);
+      this._put(d, `<div class="dhead"><span class="dtitle">${title}</span>${helpBtn('where-used', T('imp_btn'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div><div class="impact"><div class="muted pad">${T('imp_reading')}</div></div>`);
       this._fitLitbar && this._fitLitbar();
 
       const isDev = key.startsWith('device:');
@@ -583,7 +583,7 @@ export const toolsPart = {
       const secDash = dashHits.length
         ? `<div class="imp-sec"><h4>${T('imp_sec_dash')} (${dashHits.length})</h4>${dashHits.map((x) => `<div class="imp-row"><div class="imp-top"><span class="tag">${T('imp_dash_tag')}</span><b>${esc(x.title)}</b></div><div class="imp-acts"><button class="chip" data-act="impact-dash" data-path="${esc(x.path || 'lovelace')}"><ha-icon icon="mdi:open-in-new"></ha-icon>${T('imp_dash_open')}</button></div></div>`).join('')}</div>` : '';
 
-      this._put(d, `<div class="dhead"><span class="dtitle">${title}</span>${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>`
+      this._put(d, `<div class="dhead"><span class="dtitle">${title}</span>${helpBtn('where-used', T('imp_btn'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>`
         + `<div class="impact"><div class="imp-sum"><span>${esc(sumText)}</span>${this._ver ? '' : `<button class="chip" data-act="imp-replace" data-ref="${esc(key)}"><ha-icon icon="mdi:swap-horizontal-bold"></ha-icon>${T('rep_btn')}</button>`}</div>${secFns}${secLogic}${secHelpers}${secGroups}${secNr}${secDash}</div>`);
     },
     // what an automation reaches the item through: "the Garage area", "the Downstairs floor", "the Night label", "its device"

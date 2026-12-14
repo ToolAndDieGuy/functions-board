@@ -99,7 +99,7 @@ export const versionsPart = {
       this._dw.open('versions');
       const d = this._$.drawer;
       d.hidden = false;
-      this._put(d, `<div class="dhead"><span class="dtitle">${T('ver_title', { fnName: esc(this._fnName(label)) })}</span>${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div><div class="vers"><div class="vnote">${T('ver_note')}</div><div class="vlist"><div class="muted pad">${T('ver_reading')}</div></div></div>`);
+      this._put(d, `<div class="dhead"><span class="dtitle">${T('ver_title', { fnName: esc(this._fnName(label)) })}</span>${helpBtn('versions', T('ver_button'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div><div class="vers"><div class="vnote">${T('ver_note')}</div><div class="vlist"><div class="muted pad">${T('ver_reading')}</div></div></div>`);
       this._fitLitbar();
       await this._renderVersions();
     },
@@ -132,7 +132,7 @@ export const versionsPart = {
       const c = this._verCache, v = c && this._verFind(c.base), m = this._$.modal;
       if (!v) return;
       m.hidden = false;
-      m.innerHTML = dialog({
+      m.innerHTML = dialog({ help: 'versions#the-active-version-and-unsaved-changes',
         icon: 'mdi:content-save-outline', title: T('ver_over_h', { name: esc(v.name) }), lead: T('ver_save_hint'),
         body: `<p>${T('ver_over_text', { name: esc(v.name) })}</p>${field({ label: T('description'), control: `<textarea name="vdesc" rows="3" maxlength="2000">${esc(v.desc || '')}</textarea>` })}<div class="aval hint" role="alert"></div>`,
         foot: dialogFoot({ left: [btn({ kind: 'text', act: 'ver-new', text: T('ver_copy_b') })], primary: { act: 'ver-over-go', text: T('ver_over_b') } }),
@@ -155,7 +155,7 @@ export const versionsPart = {
     _verNewDlg() {
       const m = this._$.modal;
       m.hidden = false;
-      m.innerHTML = dialog({
+      m.innerHTML = dialog({ help: 'versions#saving-a-version',
         icon: 'mdi:content-save-outline', title: T('ver_save_h'), lead: T('ver_save_hint'),
         body: field({ label: T('name'), control: `<input name="vname" maxlength="100" placeholder="${T('ver_name_ph')}">` })
           + field({ label: T('description'), control: `<textarea name="vdesc" rows="3" maxlength="2000" placeholder="${T('ver_desc_ph')}"></textarea>` }) + '<div class="aval hint" role="alert"></div>',
@@ -182,7 +182,7 @@ export const versionsPart = {
       if (!v) return;
       this._verEditing = id;
       m.hidden = false;
-      m.innerHTML = dialog({
+      m.innerHTML = dialog({ help: 'versions#renaming-and-deleting',
         icon: 'mdi:pencil-outline', title: T('ver_edit_h'), lead: T('ver_edit_lead'),
         body: field({ label: T('name'), control: `<input name="vname" maxlength="100" value="${esc(v.name)}">` })
           + field({ label: T('description'), control: `<textarea name="vdesc" rows="3" maxlength="2000">${esc(v.desc || '')}</textarea>` }) + '<div class="aval hint" role="alert"></div>',
@@ -206,7 +206,7 @@ export const versionsPart = {
       if (!v) return;
       this._verEditing = id; this._verDelPlan = [];
       m.hidden = false;
-      m.innerHTML = dialog({ icon: 'mdi:delete-outline', title: T('ver_del_h', { name: esc(v.name) }), lead: T('ver_del_text'), body: `<div class="muted">${T('ver_del_checking')}</div>`, foot: dialogFoot({ cancel: 'cancel' }) });
+      m.innerHTML = dialog({ help: 'versions#renaming-and-deleting', icon: 'mdi:delete-outline', title: T('ver_del_h', { name: esc(v.name) }), lead: T('ver_del_text'), body: `<div class="muted">${T('ver_del_checking')}</div>`, foot: dialogFoot({ cancel: 'cancel' }) });
       let only = [];
       if (this._full()) {
         try { only = await this._verOnlyHere(label, id); } catch (e) { only = []; this._toast(T('ver_del_not_checked', { e: errText(e) })); }
@@ -214,7 +214,7 @@ export const versionsPart = {
       if (this._verEditing !== id || m.hidden) return;
       this._verDelPlan = only;
       const list = only.length ? `<p class="dtext">${T('ver_del_only')}</p><div class="dlist">${only.map((p, i) => `<label class="drow"><input type="checkbox" data-vdel="${i}"><span class="tag">${esc(this._tagOf(p.id))}</span><span class="mn"><b>${esc(p.name)}</b><small>${esc(p.id)}${p.undo ? '' : T('can_t_be_undone')}</small></span></label>`).join('')}</div>` : '';
-      m.innerHTML = dialog({ icon: 'mdi:delete-outline', wide: !!only.length, title: T('ver_del_h', { name: esc(v.name) }), lead: T('ver_del_text'), body: list, foot: dialogFoot({ primary: { act: 'ver-del-go', text: T('delete_3'), kind: 'danger', confirm: true } }) });
+      m.innerHTML = dialog({ help: 'versions#renaming-and-deleting', icon: 'mdi:delete-outline', wide: !!only.length, title: T('ver_del_h', { name: esc(v.name) }), lead: T('ver_del_text'), body: list, foot: dialogFoot({ primary: { act: 'ver-del-go', text: T('delete_3'), kind: 'danger', confirm: true } }) });
     },
     async _verDel() {
       const id = this._verEditing, label = this._data.ui.current, m = this._$.modal;
@@ -358,7 +358,7 @@ export const versionsPart = {
       if (!this._full()) { this._toast(T('ver_restore_full')); return; }
       const label = this._data.ui.current, m = this._$.modal;
       m.hidden = false;
-      m.innerHTML = `${dialogOpen({ title: `${T('ver_restore_h0')}` })}<div class="muted">${T('ver_checking')}</div></div><footer class="dft"><div class="dftr">${btn({ act: 'modal-cancel', text: T('cancel') })}</div></footer></div>`;
+      m.innerHTML = `${dialogOpen({ help: 'versions#making-a-version-active', title: `${T('ver_restore_h0')}` })}<div class="muted">${T('ver_checking')}</div></div><footer class="dft"><div class="dftr">${btn({ act: 'modal-cancel', text: T('cancel') })}</div></footer></div>`;
       let v, plan;
       let savedAs = null;
       try {
@@ -366,7 +366,7 @@ export const versionsPart = {
         // is what's there now already one of the saved versions? (then a backup would only be another copy)
         const act = (await this._verResolve(label)).active;
         savedAs = act && act.id !== id ? act : null;
-      } catch (e) { m.innerHTML = `${dialogOpen({ title: `${T('ver_restore_h0')}` })}<p class="dtext">${esc(errText(e))}</p></div><footer class="dft"><div class="dftr"><button type="button" class="fbb fbb-secondary" data-act="modal-cancel"><span>${T('close')}</span></button></div></footer></div>`; return; }
+      } catch (e) { m.innerHTML = `${dialogOpen({ help: 'versions#making-a-version-active', title: `${T('ver_restore_h0')}` })}<p class="dtext">${esc(errText(e))}</p></div><footer class="dft"><div class="dftr"><button type="button" class="fbb fbb-secondary" data-act="modal-cancel"><span>${T('close')}</span></button></div></footer></div>`; return; }
       this._verPending = { label, v, plan, devmap: {}, savedAs };
       this._verRestoreDlg();
     },
@@ -420,13 +420,13 @@ export const versionsPart = {
       const label = this._data.ui.current, m = this._$.modal;
       if (!label) return;
       m.hidden = false;
-      m.innerHTML = `${dialogOpen({ cls: 'vcdlg', icon: 'mdi:compare-horizontal', title: `${T('ver_cmp_btn')}` })}<div class="muted">${T('ver_checking')}</div></div><footer class="dft"><div class="dftr">${btn({ act: 'modal-cancel', text: T('cancel') })}</div></footer></div>`;
+      m.innerHTML = `${dialogOpen({ help: 'versions#comparing', cls: 'vcdlg', icon: 'mdi:compare-horizontal', title: `${T('ver_cmp_btn')}` })}<div class="muted">${T('ver_checking')}</div></div><footer class="dft"><div class="dftr">${btn({ act: 'modal-cancel', text: T('cancel') })}</div></footer></div>`;
       try {
         const [{ vs }, v, live] = await Promise.all([this._verListAll(label), this._verGet(label, id), this._verSnapshot(label)]);
         this._verCmp = { label, v, vs: vs || [], live, otherId: '' };
         await this._verCompareRender();
       } catch (e) {
-        m.innerHTML = `${dialogOpen({ title: `${T('ver_cmp_btn')}` })}<p class="dtext">${esc(errText(e))}</p></div><footer class="dft"><div class="dftr"><button type="button" class="fbb fbb-secondary" data-act="modal-cancel"><span>${T('close')}</span></button></div></footer></div>`;
+        m.innerHTML = `${dialogOpen({ help: 'versions#comparing', title: `${T('ver_cmp_btn')}` })}<p class="dtext">${esc(errText(e))}</p></div><footer class="dft"><div class="dftr"><button type="button" class="fbb fbb-secondary" data-act="modal-cancel"><span>${T('close')}</span></button></div></footer></div>`;
       }
     },
     async _verCompareRender() {
@@ -443,7 +443,7 @@ export const versionsPart = {
       const opts = `<option value=""${!c.otherId ? ' selected' : ''}>${T('ver_cmp_live')}</option>`
         + c.vs.slice().reverse().filter((x) => x.id !== c.v.id).map((x) => `<option value="${esc(x.id)}"${c.otherId === x.id ? ' selected' : ''}>${esc(x.name)} (${esc(this._verWhen(x.at))})</option>`).join('');
       m.hidden = false;
-      m.innerHTML = `${dialogOpen({ cls: 'vcdlg', icon: 'mdi:compare-horizontal', title: `${T('ver_cmp_h', { name: esc(c.v.name) })}` })}`
+      m.innerHTML = `${dialogOpen({ help: 'versions#comparing', cls: 'vcdlg', icon: 'mdi:compare-horizontal', title: `${T('ver_cmp_h', { name: esc(c.v.name) })}` })}`
         + `<label>${T('ver_cmp_against')}<select name="vcmp">${opts}</select></label>`
         + `<div class="vclist">${this._verDiffHtml(diff)}</div>`
         + `</div><footer class="dft"><div class="dftr"><button type="button" class="fbb fbb-secondary" data-act="modal-cancel"><span>${T('close')}</span></button></div></footer></div>`;
@@ -463,7 +463,7 @@ export const versionsPart = {
         return `<div class="vaddrow"><span class="tag">${esc(this._tagOf(k))}</span><span class="vaddnm" title="${esc(rawName)}">${esc(rawName)}</span><select class="vextra" data-k="${esc(k)}" aria-label="${esc(T('ver_added_pick', { name: rawName }))}">${opts}</select></div>`;
       }).join('');
       m.hidden = false;
-      m.innerHTML = `${dialogOpen({ cls: 'vrdlg', icon: 'mdi:restore', wide: true, title: `${T('ver_restore_h', { name: esc(v.name) })}` })}<p class="dtext">${T('ver_restore_lead', { fnName: esc(this._fnName(p.label)), when: esc(this._verWhen(v.at)) })}</p>`
+      m.innerHTML = `${dialogOpen({ help: 'versions#making-a-version-active', cls: 'vrdlg', icon: 'mdi:restore', wide: true, title: `${T('ver_restore_h', { name: esc(v.name) })}` })}<p class="dtext">${T('ver_restore_lead', { fnName: esc(this._fnName(p.label)), when: esc(this._verWhen(v.at)) })}</p>`
         + `<ul class="vplan">${line(plan.write, P('ver_p_write', plan.write.length))}${line(plan.recreate, P('ver_p_recreate', plan.recreate.length))}${line(plan.rejoin, P('ver_p_rejoin', plan.rejoin.length))}${line(plan.same, P('ver_p_same', plan.same.length))}${line(plan.yaml, P('ver_p_yaml', plan.yaml.length))}${snap.layout ? `<li>${T('ver_p_layout')}</li>` : ''}</ul>`
         + (plan.plainDiff && plan.plainDiff.items.length ? `<h4>${T('ver_restore_changes_h')}</h4>${this._verDiffHtml(plan.plainDiff)}` : '')
         + ((plan.writeShared || []).length ? `<div class="dwarn vwshared"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${T('ver_write_shared', { list: plan.writeShared.map((x) => nm(x.k) + ' (' + esc(x.why) + ')').join(', ') })}</span></div>` : '')

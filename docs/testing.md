@@ -1,0 +1,109 @@
+# Testing
+
+Three ways to test a function, from safest to most real. [All the documentation](README.md).
+
+- [Which to use](#which-to-use)
+- [Saved checks](#saved-checks)
+- [Writing good checks](#writing-good-checks)
+- [Check every function](#check-every-function)
+- [Tests](#tests)
+- [Test buttons](#test-buttons)
+- [Watch triggers: a dry run](#watch-triggers-a-dry-run)
+
+## Which to use
+
+| | Changes your home? | Kept? | Good for |
+|---|---|---|---|
+| [Saved checks](#saved-checks) | never | yes, replayed after every change | making sure a function keeps doing what it should |
+| [Watch triggers](#watch-triggers-a-dry-run) | never | no | seeing what would fire in real life, without running it |
+| [Tests](#tests) and [test buttons](#test-buttons) | **yes** (Full manager) | buttons are | trying the real thing: a real notification to a real phone, a real light |
+
+Start with the [sandbox](sandbox.md) and saved checks. Use a test when you need to see a device actually respond.
+
+## Saved checks
+
+A saved check is a [sandbox](sandbox.md) run kept with what should come of it. It's a regression test for a part of
+your home: once you have one, the board tells you the moment a change (yours, someone else's, an integration's update,
+a renamed entity) breaks it.
+
+**Making one.**
+
+1. Open the [sandbox](sandbox.md) and do what the check is about: open the door, move the clock 15 minutes.
+2. **Save as a check**. Give it a name ("Door left open closes it after 15 min").
+3. Tick what it expects. The board offers what came of your run: the door ends **closed**, "Close garage" **runs to the
+   end**, an automation **is stopped by its conditions**, another **doesn't run**. Tick only what matters, so the
+   check doesn't fail for something you don't care about.
+
+The check keeps the steps you took, the states and time they started from, and what you ticked.
+
+**How it runs.** The board replays every check of the function on its current configs whenever one of its automations,
+scripts or helpers changes, and when you open the function. It runs in the sandbox, so it never touches your devices.
+
+**When one fails**, it becomes a red [problem](problems.md) on the function ("Door left open closes it after 15 min:
+the door ended open"), and the list's count goes up. **Replay** plays it in the sandbox, step by step, so you can see
+where it went differently. A check that can't be sure (it needs an answer it didn't get) is an amber problem.
+
+**Managing checks.** The sandbox drawer lists the function's checks, each with:
+
+- **Replay**: play it in the sandbox.
+- **Edit**: its name, the order and values of its steps, and what it expects.
+- **Share**: the check as text, to copy.
+- delete.
+
+**Import** (beside **Save as a check**) adds a check someone shared, keeping only what a check can hold. A shared check
+names the entities it uses and the states it starts from: share it only where those names are fine to show.
+
+Checks are kept by the integration (`.storage/functions_board.checks`), shared between administrators, and are part
+of [versions](versions.md) and [snapshots](snapshots.md).
+
+## Writing good checks
+
+- **One behavior per check.** "Closes after 15 minutes" and "doesn't close while auto-close is off" are two checks.
+- **Check the negative too.** A check that expects an automation *not* to run catches a condition that went missing.
+- **Expect outcomes, not steps.** Tick "the door ends closed" rather than every intermediate state.
+- **Use the clock.** Advance past delays and timers rather than waiting in real time.
+- **Look at Coverage.** The sandbox's [Coverage tab](sandbox.md#timeline-states-explore-and-coverage) shows which
+  triggers, conditions and branches your checks reach. A branch never reached is a branch nothing tests.
+- **Replay from history.** A [replay](sandbox.md#run-and-replay) of last night, saved as a check, keeps real behavior as
+  the expectation.
+
+## Check every function
+
+[Home health](home-health.md) has **Check every function**: it replays every function's saved checks, one function
+after another, and lists the functions with a failing check. Do it after Home Assistant updates. When the board sees
+that Home Assistant's version has changed since every function was last checked, the **Home health** button in Tools is
+marked, and the dialog says from what version to what.
+
+## Tests
+
+**More → Test** on a box (**Full manager**) does something real to your home, now:
+
+- **Change** a helper (turn a toggle on, set a number, press a button, start a timer);
+- **Simulate a state**: set an entity's state in Home Assistant as if a device reported it (the box gets a dashed blue
+  outline while it lasts), without the device knowing;
+- **Fire the event** an automation listens for, with its data;
+- **Publish a message** on an MQTT topic;
+- **Send a test notification**;
+- **Run it**: run an automation (**Check its conditions first**, or not) or a script.
+
+The dialog says what will happen before it does. **Tests change your Home Assistant for real**: whatever reacts to the
+change runs, and a test can't be undone. The first test of a session asks you to confirm, and each test is written to
+the logbook (so the [debugger](debugging.md#the-debugger) and [Why?](debugging.md#why-is-it-on) show "by a test").
+
+While the [sandbox](sandbox.md) is open, Test acts on the sandbox instead, and nothing reaches your home.
+
+![The Test dialog for Garage Door: simulate the state open, with a warning that tests change Home Assistant for real and a box to keep the test on the board](images/test.png)
+
+## Test buttons
+
+Tick **Keep this test on the board as a button** in the Test dialog to keep it. The button sits on the board, wired to
+what it tests; click its ▶ to run it again. Test buttons belong to the function's layout, so everyone sees them; a
+button runs only in Full manager, or in the sandbox.
+
+![A test button "Garage Door → open (simulated)" wired to the garage door, and a monitor box listing a timer.finished event](images/tools.png)
+
+## Watch triggers: a dry run
+
+**More → Watch triggers** on an automation pulses its trigger arrows whenever one would fire, without running it. With
+the function [paused](building.md#pause-and-resume), that's a dry run in real life: you see what would have fired, and
+nothing runs. [More](debugging.md#watch-triggers).

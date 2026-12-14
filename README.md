@@ -120,7 +120,8 @@ with another (it offers where two may be one system, and says why) or separate i
 
 ![The Garage board on a phone, with its toolbar along the bottom](https://raw.githubusercontent.com/ToolAndDieGuy/functions-board/main/docs/images/phone.png)
 
-[The guide](docs/guide.md) has all of it.
+[The documentation](docs/README.md) has all of it, a page for each part, and the **?** in every panel of the board
+opens the page for that part.
 
 ## It's still Home Assistant
 
@@ -156,6 +157,8 @@ Copy `custom_components/functions_board` into the `custom_components` folder of 
 
 ### First run
 
+[Getting started](docs/getting-started.md) walks through it.
+
 The page opens on a short welcome. **Import from my setup** lists the systems it found; open a group to untick pieces that don't belong, rename it, merge it with another (the import offers where two may be one system, and says why) or separate it again, and import it. Or start a **New function** and build it from the board.
 
 ## What it changes in your Home Assistant
@@ -187,7 +190,7 @@ it to that, each shown to fail when its rule is broken: [how](docs/what-it-chang
 **Is this like Node-RED?** It looks a bit like it, boxes and arrows, but it does a different job. Node-RED is an
 automation engine: your logic lives in its flows, and its wires carry messages. The board runs nothing; its arrows
 are what it reads from Home Assistant's own automations and scripts. If you use Node-RED as well, the board can show
-your flows beside the rest of a function. [More](docs/guide.md#node-red).
+your flows beside the rest of a function. [More](docs/node-red.md).
 
 **What if I take it out?** The page leaves the sidebar and your automations keep running as before. The labels it
 made stay, as ordinary labels you can delete under **Settings → Areas, labels & zones → Labels**.
@@ -196,7 +199,7 @@ made stay, as ordinary labels you can delete under **Settings → Areas, labels 
 asks Home Assistant to render templates. It never calls a service, fires an event or sets a state.
 
 **Does it work on a phone, or with a keyboard or a screen reader?** Yes to all three, and as a dashboard card:
-[accessibility](docs/guide.md#accessibility), [the card](docs/guide.md#as-a-dashboard-card).
+[accessibility](docs/accessibility.md), [the card](docs/board.md#as-a-dashboard-card).
 
 ## Feedback
 

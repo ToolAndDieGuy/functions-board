@@ -1,0 +1,138 @@
+# Snapshots and Undo
+
+Before the board changes anything in your home, it keeps a snapshot of everything it can change. With Undo for the last
+few steps and snapshots for the rest, anything the board did can be taken back. [All the documentation](README.md).
+
+- [Undo and Redo](#undo-and-redo)
+- [What a snapshot holds](#what-a-snapshot-holds)
+- [When snapshots are taken](#when-snapshots-are-taken)
+- [The Snapshots dialog](#the-snapshots-dialog)
+- [Taking a named snapshot](#taking-a-named-snapshot)
+- [How many are kept](#how-many-are-kept)
+- [Putting one back](#putting-one-back)
+- [Downloading as YAML](#downloading-as-yaml)
+- [What snapshots don't hold](#what-snapshots-dont-hold)
+
+## Undo and Redo
+
+**Undo** and **Redo** in the toolbar (**Ctrl+Z**, **Ctrl+Shift+Z**, **Ctrl+Y**) take back and redo what the board did in
+this session. Point at Undo to see what it will undo ("Undo: Turn off Garage: left open (Ctrl+Z)").
+
+Almost everything the board does is a step:
+
+- moving boxes, frames and notes; Auto-arrange; changing the direction; making and changing sections; pins in Tune;
+- making, renaming, hiding and deleting functions; adding and removing pieces; an import;
+- saving from Tune, the arrow editor, the notification builder, recipes and Template Studio;
+- Pause, Resume and turning an automation off or on;
+- Replace; making a version active; putting a snapshot back;
+- deleting automations, scripts, scenes and helpers;
+- **saves made in Home Assistant's editor** opened from the board (Full manager): one step per editor session,
+  wherever the editor is ([Editing in Home Assistant's editor](building.md#editing-in-home-assistants-editor)).
+
+What isn't a step: [tests](testing.md#tests) (they change your home for real, and are written to the logbook), deleting a
+helper an integration set up (only setting it up again brings it back), and your own view (what's shown, zoom, folded
+sections).
+
+**When something changed elsewhere.** Before undoing, the board reads what's there now. If what a step changed has been
+changed since (in Home Assistant's editor, on another board, by another person), Undo says so ("changed since,
+somewhere else") and offers **Undo anyway**, rather than silently writing over that change. If it can't read something,
+it refuses rather than guess.
+
+The last 50 steps are kept until you leave the page. For anything older, use a snapshot.
+
+## What a snapshot holds
+
+Everything the board can change:
+
+- automations, scripts and scenes made in Home Assistant's UI (their configs);
+- helpers made in the UI (toggles, numbers, timers…), and the settings of helpers set up through a form (template,
+  group, threshold and the rest);
+- labels and categories;
+- the names, icons, areas, labels and categories of the entities and devices those cover, and of anything labelled;
+- the board's own data: functions, layouts and saved checks.
+
+Each item is kept once, however many snapshots hold it, so a snapshot that changes little takes little room.
+
+## When snapshots are taken
+
+- **On opening**: a few seconds after the board opens (kept only when something changed since the newest one).
+- **Before a change**: before the first change the board makes in a session. If it can't be taken, the change isn't
+  made. The one taken on opening counts as this one when nothing was heard to change since and it's under two minutes
+  old. While a change waits for a snapshot, the board says "Taking a snapshot of your home before the first change…", and the button you
+  pressed stays busy until it's done.
+- **When you open Home Assistant's editor** from the board on something made in the UI: in the background, if the
+  session has none yet, without making the editor wait.
+- **Named**: when you take one ([below](#taking-a-named-snapshot)).
+- **Before putting one back**: a snapshot of how things are now, so a put-back can be put back too.
+
+Taking a snapshot changes nothing in Home Assistant.
+
+## The Snapshots dialog
+
+**Tools → Snapshots** at the foot of the function list. At the top, a box to name one and **Take** it. Then three
+groups, newest first:
+
+- **Named**: the ones you took ("3 of 25").
+- **Before a change**: each saying what it came before ("Before saving an automation", "Before deleting a helper",
+  "Before turning automations on or off").
+- **On opening**.
+
+Each row has its time, its size, **Put back…**, and a delete button, which asks in the row itself ("Delete *Before
+rewiring the garage*? It can't be undone. Nothing in Home Assistant changes."). An automatic snapshot that would be the
+same as the newest in its group isn't kept again: that row says *unchanged when checked* with the time instead.
+
+At the foot: how much room they use ("Using 12 MB of 80 MB. Named snapshots use 2 MB of their 50 MB; the rest is kept
+for automatic ones").
+
+## Taking a named snapshot
+
+Type a name ("Before rewiring the garage") and **Take**. Named snapshots are never deleted automatically: they stay until
+you delete them. Up to 25, using up to 50 MB of the 80 MB total, so automatic ones always keep at least 30 MB.
+
+## How many are kept
+
+Each automatic group's heading has **Keep the last** for the whole home: 1 to 100, by default the last **20** before a
+change and the last **5** on opening. A smaller number asks first, in the group, saying how many go ("Keeping the last 10
+deletes the 6 oldest snapshots taken before a change"), with **Delete 6** or **Keep**.
+
+When the 80 MB total is reached, the oldest **On opening** snapshots go before **Before a change** ones, never below one
+of each. Named snapshots are never pruned.
+
+## Putting one back
+
+**Put back…** (Full manager) compares the snapshot with how things are now ("Comparing it with how things are now…")
+and says, in words:
+
+- what **changed since** (ticked): put back as it was;
+- what's **gone since** (ticked): made again;
+- what was **added since** (not ticked): tick it to delete it;
+- what was labelled or filed under something since: taken off.
+
+Only what's ticked is changed, through Home Assistant's own APIs, and a snapshot of how things are now is taken first,
+so a put-back can be put back too. **Put back N changes** does it, and says how many it put back and what couldn't be.
+
+A few things to know:
+
+- A helper set up through a form that's gone since can only be made again in Home Assistant (**Settings → Helpers**):
+  it's listed under **Make again in Home Assistant**.
+- A label made again gets a new ID, and everything that wore the old one, functions included, wears the new one.
+- A helper made again gets its old entity ID back.
+- If Home Assistant doesn't answer for some of what's there now, Put back stops before comparing and says so, rather
+  than taking what didn't answer as gone.
+
+## Downloading as YAML
+
+A snapshot's **Put back…** view has **Download as YAML**: the snapshot as Home Assistant YAML, in the package layout, to
+read or keep somewhere of your own. What has no YAML of its own (helpers set up through a form, labels) is named in a
+comment.
+
+A snapshot is your home's whole configuration: it's never in the diagnostics file, and only administrators can read it.
+
+## What snapshots don't hold
+
+- automations, scripts and helpers set up in **YAML files**: they live in their files (and Home Assistant's backups);
+- **devices**, **dashboards** and **Node-RED flows**;
+- your entities' **states** (a snapshot is configuration, not what's on or off).
+
+Snapshots aren't a backup of Home Assistant: keep using Home Assistant's own backups. They're a record of what the board
+could change, kept so you can take back what it did.

@@ -1,0 +1,125 @@
+# Problems and quiet automations
+
+Rename or remove an entity, and Home Assistant leaves every automation that used it pointing at nothing. Nothing warns
+you: the automation just stops doing its job. The board looks for that, and more. [All the documentation](README.md).
+
+- [Where problems show](#where-problems-show)
+- [Red and amber](#red-and-amber)
+- [What it finds](#what-it-finds)
+- [The problems list](#the-problems-list)
+- [Dismissing a problem](#dismissing-a-problem)
+- [Ignoring for good](#ignoring-for-good)
+- [Quiet automations](#quiet-automations)
+- [Repairs in Home Assistant](#repairs-in-home-assistant)
+- [Fixing a problem](#fixing-a-problem)
+
+## Where problems show
+
+- **In the function list**: a red count beside each function with problems.
+- **In the function's header**: the problems chip ("2 problems"). Click it for the list.
+- **On the board**: an alert icon on each box involved (red or amber), and the arrows involved are marked. Point at the
+  icon to read what's wrong.
+- **In Home Assistant's Repairs**, for what's gone ([below](#repairs-in-home-assistant)).
+
+Problems are worked out for every function in the background, and the open one keeps up as states and configs change.
+It only reads.
+
+Problems is about one function. What's worth a look across the whole home is [Home health](home-health.md).
+
+## Red and amber
+
+- **Red** stops something working.
+- **Amber** may be on purpose, or may just be worth a look.
+
+## What it finds
+
+**Red:**
+
+- an entity that doesn't exist (renamed or removed?);
+- an entity no integration provides any more (not loaded);
+- a device, area, floor or label that's gone;
+- an action whose integration isn't set up;
+- an automation Home Assistant couldn't set up;
+- a [saved check](testing.md#saved-checks) that fails on the current configs.
+
+**Amber:**
+
+- something unavailable or disabled (a device unplugged, an entity switched off);
+- an automation that's turned off (not while the function is [paused](building.md#pause-and-resume));
+- **a state trigger that starts both ways**: From lists two or more states and there's no To, so `from: [off, on]`
+  starts on the stove turning on, and again on it turning off;
+- **two automations pulling one device two ways**: they start from the same thing and one turns the light on while the
+  other turns it off (both when motion is detected), or one opens the door and the other closes it, both at 07:00.
+  Two automations turning a light on and off from *different* causes (motion detected, motion cleared) is the usual
+  pattern and isn't one. Their conditions may keep them apart: then dismiss it;
+- a saved check that couldn't finish because it needs an answer ("Replay it to answer").
+
+## The problems list
+
+The problems chip opens the list in the drawer, red ones first. Each row says what's wrong and where ("Garage: left
+open · trigger 1"), with:
+
+- **Show**: select the box on the board;
+- **Edit {automation}**: open it in Home Assistant's editor;
+- **Replace…**: for something that's broken or gone, replace it everywhere ([Replace](replace.md));
+- **Replay in the sandbox**: for a failing check;
+- **Dismiss**, and in its **More** menu, **Ignore for good**.
+
+## Dismissing a problem
+
+A problem you know about (a device unplugged for the winter) can be **dismissed**. It leaves the count, the list's
+badge and the marks on the board, and goes under **Dismissed** in the header, where **Bring back** returns it.
+
+- Dismissals are kept with the function and shared between administrators.
+- A dismissal is forgotten once its problem has been gone for a day, so if the problem comes back later, it shows
+  again.
+- A trigger that starts both ways is also pointed out in the sandbox's timeline when it happens, with **Dismiss**
+  beside it.
+
+## Ignoring for good
+
+**Ignore for good**, on a problem or a dismissed one, hides it for good: not in the count, not under Dismissed, and not
+even if it goes away and comes back. The problems list says how many are ignored for good, and **Bring them back as
+dismissed** puts them under Dismissed again.
+
+## Quiet automations
+
+An automation that hasn't run in a long time is often one nobody needs any more, or one that stopped working without
+anyone noticing. The header's **quiet** chip counts the function's automations that are **on** but haven't run in
+**30 days** (or **90 days**, **a year**, or **only never run**: choose in the list). One made more recently than that
+isn't counted.
+
+The problems list shows them in a section of their own, apart from the red and amber problems, each with when it last
+ran ("Last ran 45 days ago", or "Has never run") and:
+
+- **Show** it on the board;
+- **Turn off** (Undo turns it back on). This works in either mode;
+- **Dismiss** and **Ignore for good**, as for problems.
+
+Nothing here is broken; it may just not be needed. When an automation last ran is what Home Assistant keeps
+(`last_triggered`), so one that hasn't run since it was made says **Has never run**.
+
+## Repairs in Home Assistant
+
+While no board is open, Home Assistant's **Settings → Repairs** carries the worst of it: a function whose automations
+or scripts use an entity, device, area, floor or label that's gone gets a Repair listing what and where. It's made from
+what Home Assistant itself says each automation and script uses, so it doesn't depend on the board.
+
+- Automations that are turned off are left out (they may be off on purpose), and so is what you've dismissed on the
+  board.
+- It goes away by itself once nothing is missing.
+- It's checked again a few seconds after a registry change, a reload or a change to the board.
+
+## Fixing a problem
+
+| Problem | Usual fix |
+|---|---|
+| An entity doesn't exist | It was renamed: [Replace](replace.md) the old name with the new one everywhere. Or it was removed: edit the automation. |
+| Not provided by any integration | The integration that made it failed to load, or was removed. Check **Settings → Devices & services**. |
+| A device, area, floor or label is gone | Edit the automation to use what's there now, or [Replace](replace.md) the device. |
+| An action's integration isn't set up | Set the integration up, or change the action. |
+| An automation couldn't be set up | Its configuration has an error: Home Assistant's log says what. |
+| Unavailable or disabled | Often temporary. Dismiss it if it's on purpose. |
+| Starts both ways | Add a **To** to the trigger, or split it into two triggers. |
+| Pulled two ways | Add a condition that keeps them apart, or dismiss it if one already does. |
+| A check fails | **Replay** it in the sandbox to see where it goes differently; then fix the function, or edit the check if what should happen has changed. |

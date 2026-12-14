@@ -1,5 +1,11 @@
 export const VERSION = '0.30.1';
 export const REPO_URL = 'https://github.com/ToolAndDieGuy/functions-board';
+// (0.31.0) a page of the documentation (docs/<page>.md, '#anchor' allowed), for the version installed: a plain link
+// on the project page, as REPO_URL is. tests/static.test.js holds every one to a page and heading that exist.
+export function docUrl(where) {
+  const [page, anchor] = String(where || 'README').split('#');
+  return `${REPO_URL}/blob/v${VERSION}/docs/${page}.md${anchor ? '#' + anchor : ''}`;
+}
 
 /* ---------- the board's words (4.9) ---------- */
 // Every text the board shows is in STR (at the end of this section): one table per language, keyed like
@@ -218,6 +224,16 @@ export const STR = {
     sec_empty: 'No pieces',
     sec_none_here: 'No pieces in this section. Add one from a box\'s More.',
     sec_box_sr: 'Section',
+    // 0.31.0 help: a link to the documentation's page for what's open
+    help_on: 'Help: {what} (opens the documentation in a new tab)',
+    help_this_dialog: 'this dialog',
+    help_docs_h: 'Documentation',
+    help_docs_p: 'Every part of the board, explained: the ? in each panel and dialog opens its page.',
+    help_docs_all: 'All the documentation',
+    help_docs_start: 'Getting started',
+    help_docs_concepts: 'How the board thinks',
+    help_docs_trouble: 'Troubleshooting',
+    help_welcome: 'New here? Read Getting started',
     sec_box_sr_folded: ', folded: ',
     sec_box_t: 'A folded section: select it for Unfold, or drag it to move it with its pieces',
     sec_now: 'Now: {name}',

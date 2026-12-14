@@ -89,7 +89,7 @@ export const explainPart = {
       m.hidden = false;
       const srcTabs = tx.sources.length > 1
         ? `<div class="txsrc">${tabs({ act: 'tx-src', value: String(tx.idx), label: T('tx_sources_a11y'), items: tx.sources.map((s, i) => [String(i), esc(s.place)]) })}</div>` : '';
-      m.innerHTML = dialog({
+      m.innerHTML = dialog({ help: 'template-studio#explain-a-template',
         cls: 'txdlg', icon: 'mdi:text-box-search-outline', title: tx.name ? T('tx_h_of', { name: esc(tx.name) }) : T('tx_h'), lead: T('tx_lead'),
         body: `${srcTabs}
         <div class="txgrid">

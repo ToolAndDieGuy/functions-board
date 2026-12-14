@@ -159,7 +159,7 @@ export const functionsPart = {
       this._editing = label || null;
       const m = this._$.modal;
       m.hidden = false;
-      m.innerHTML = dialog({
+      m.innerHTML = dialog({ help: 'getting-started#or-start-a-function-by-hand',
         icon: l ? 'mdi:pencil-outline' : 'mdi:plus', title: l ? T('edit_function') : T('new_function_2'), lead: l ? T('this_edits_the_home_assistant') : T('this_creates_a_home_assistant'),
         body: field({ label: T('name'), control: `<input name="name" value="${esc(l ? l.name : '')}" placeholder="${T('e_g_bathroom_heater_filter')}">` })
           + field({ label: T('description'), control: `<input name="desc" value="${esc(l && l.description ? l.description : '')}" placeholder="${T('what_this_function_does_optional')}">` })
@@ -268,13 +268,13 @@ export const functionsPart = {
       if (!this._full()) return;
       const m = this._$.modal;
       m.hidden = false;
-      m.innerHTML = dialog({ icon: 'mdi:delete-outline', title: T('delete_3'), body: `<div class="muted">${T('checking_what_uses_it')}</div>`, foot: dialogFoot({ cancel: 'cancel' }) });
+      m.innerHTML = dialog({ help: 'where-used#before-you-delete', icon: 'mdi:delete-outline', title: T('delete_3'), body: `<div class="muted">${T('checking_what_uses_it')}</div>`, foot: dialogFoot({ cancel: 'cancel' }) });
       const plan = await this._howDelete(id), read = await this._impactRead();
       // what uses it, and will refer to something that's gone (0.27.0: the uses engine, dashboards and flows too)
       const ids = [id].concat(plan.siblings || []), imp = read ? this._impactFor(read, ids, new Set(ids)) : null;
       this._pendingDelete = { kind: 'item', plan: [plan], label: this._data.ui.current };
       const kind = this._tagOf(id).toLowerCase();
-      m.innerHTML = dialog({
+      m.innerHTML = dialog({ help: 'where-used#before-you-delete',
         icon: 'mdi:delete-outline', title: T('delete_2', { name: esc(plan.name) }),
         body: plan.can
           ? `<p class="dtext">${T('deletes_this_from_home_assistant', { kind: esc(kind), where: esc(plan.where), extra: plan.how === 'entry' && plan.siblings && plan.siblings.length > 1 ? T('that_also_deletes_the_same', { n: esc(P('n_other_entities', plan.siblings.length - 1)) }) : '' })}</p>${this._impactHtml(imp, T('imp_del_item'))}<p class="dtext ${plan.undo ? '' : 'dno'}">${plan.undo ? T('undo_brings_it_back_with') : esc(T('this_can_t_be_undone', { why: plan.why }))}</p>`
@@ -286,7 +286,7 @@ export const functionsPart = {
       if (!this._full()) return;
       const m = this._$.modal, name = this._fnName(label);
       m.hidden = false;
-      m.innerHTML = dialog({ icon: 'mdi:delete-outline', wide: true, title: T('delete_2', { name: esc(name) }), body: `<div class="muted">${T('checking_what_it_contains_and')}</div>`, foot: dialogFoot({ cancel: 'cancel' }) });
+      m.innerHTML = dialog({ help: 'where-used#before-you-delete', icon: 'mdi:delete-outline', wide: true, title: T('delete_2', { name: esc(name) }), body: `<div class="muted">${T('checking_what_it_contains_and')}</div>`, foot: dialogFoot({ cancel: 'cancel' }) });
       await this._loadRegistries();
       const ents = this._ents.filter((e) => (e.labels || []).includes(label)).map((e) => e.entity_id);
       const devs = this._devs.filter((d) => (d.labels || []).includes(label)).map((d) => 'device:' + d.id);
@@ -311,7 +311,7 @@ export const functionsPart = {
       const items = withItems ? `<div class="dlist">${plan.map((p, i) => `<label class="drow ${p.can ? '' : 'dcant'}"><input type="checkbox" data-delpick="${i}" ${p.can ? (p.ask ? '' : 'checked') : 'disabled'}>`
         + `<span class="tag">${esc(this._tagOf(p.id))}</span><span class="mn"><b>${esc(p.name)}</b><small>${esc(p.id.startsWith('device:') ? 'device' : p.id)}${p.can ? (p.undo ? '' : T('can_t_be_undone')) : ' · ' + esc(p.why)}${p.can && p.ask ? ' · ' + esc(T('imp_ask_dash', { names: p.ask.join(', ') })) : ''}</small></span></label>`).join('')}</div>${plan.some((p) => p.kept) ? `<p class="dtext">${T('shared_items_stay')}</p>` : ''}` : '';
       const catLine = cats.length ? `<label class="chk"><input type="checkbox" data-delcats ${cats.every((c) => c.free) ? 'checked' : ''}>${T('also_delete_the_named', { count: esc(P('n_categories', cats.length)), name: esc(name), cats: esc(cats.map((c) => c.scope === 'helpers' ? 'helpers' : c.scope + 's').join(', ')), extra: cats.some((c) => !c.free) ? T('other_items_are_filed_there') : withItems ? '' : T('only_this_function_s_items') })}</label>` : '';
-      m.innerHTML = dialog({
+      m.innerHTML = dialog({ help: 'where-used#before-you-delete',
         icon: 'mdi:delete-outline', wide: true, title: T('delete_2', { name: esc(name) }),
         body: `<p class="dtext">${T('deletes_the_label')} <b>${esc(name)}</b>${T('home_assistant_removes_it_from', { n: esc(P('n_items', ents.length + devs.length)), extra: withItems ? '' : T('the_items_themselves_stay_where') })}</p><p class="dtext">${T('deletes_the_board_s_layout', { extra: box ? ', ' + P('n_frames', box) : '', extra2: notes ? ', ' + P('n_notes', notes) : '' })}</p>${withItems ? `<p class="dtext">${T('deletes_these_from_home_assistant')}</p>${items}` : ''}${catLine}<p class="dtext">${withItems && plan.some((p) => p.can && !p.undo) ? T('undo_brings_back_the_function') : T('undo_brings_it_all_back')}</p>`,
         foot: dialogFoot({ primary: { act: 'del-go', text: withItems ? T('delete_function_and_items') : T('delete_function'), kind: 'danger', confirm: true } }),

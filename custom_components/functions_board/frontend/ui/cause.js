@@ -128,7 +128,7 @@ export const causePart = {
         }
       }
       const listSec = z.list && z.list.length ? section({ key: 'list', title: z.logic ? P('cz_runs_n', z.list.length) : P('cz_changes_n', z.list.length), body: list }) : list;
-      this._put(d, `<div class="dhead"><span class="dtitle">${title}</span>${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>`
+      this._put(d, `<div class="dhead"><span class="dtitle">${title}</span>${helpBtn('debugging#why-is-it-on', T('cz_help'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>`
         + `<div class="cause"><p class="vnote">${z.logic ? T('cz_lead_run') : T('cz_lead')}</p>${listSec}${chain}</div>`);
     },
     // the chain on the board, oldest first, as far as its steps are boxes in the open function

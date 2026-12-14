@@ -84,7 +84,7 @@ export const buildersPart = {
       const badgeLabel = (k) => (k === 'sensor' ? T('ts_dom_sensor') : k === 'binary_sensor' ? T('ts_dom_binary') : k === 'script' ? T('script') : T('automation'));
       const items = galleryItems().filter((r) => (b.cat === 'all' || r.cat === b.cat) && (!q || r.title.toLowerCase().includes(q) || r.desc.toLowerCase().includes(q)));
       m.hidden = false;
-      m.innerHTML = dialog({
+      m.innerHTML = dialog({ help: 'building#recipes',
         cls: 'rcpdlg', wide: true, icon: 'mdi:book-open-variant', title: T('rcp_gallery_h'), lead: T('rcp_gallery_lead'),
         body: `<div class="rcpbar">${seg({ act: 'rcp-cat', value: b.cat, label: T('rcp_cats_a'), options: cats })}
           <input name="rcpq" value="${esc(b.q)}" placeholder="${esc(T('rcp_search_ph'))}" aria-label="${esc(T('rcp_search_ph'))}"></div>
@@ -128,7 +128,7 @@ export const buildersPart = {
       const lv = [['normal', T('nb_l_normal')], ['time', T('nb_l_time')], ['critical', T('nb_l_critical')]];
       const btns = s.buttons.map((x, i) => `<div class="nbbtn"><div class="nbrow"><label class="nbgrow">${T('nb_button_n', { n: i + 1 })}<input name="nbbt" value="${esc(x.title)}" maxlength="64" placeholder="${esc(T('nb_button_ph'))}"></label><button class="chip" data-act="nb-del-btn" data-i="${i}" title="${esc(T('nb_del_btn_t'))}">${T('remove')}</button></div><div class="selbox" data-nbsel="b${i}">${this._bldActSel('b' + i, x.then, T('nb_then'))}</div></div>`).join('');
       m.hidden = false;
-      m.innerHTML = dialog({
+      m.innerHTML = dialog({ help: 'building#the-notification-builder',
         cls: 'nbdlg', icon: 'mdi:message-badge-outline', title: b.oid ? T('nb_h_edit', { name: esc(b.name) }) : T('nb_h'), lead: T('nb_lead'),
         body: `<div class="nbbody">
         <label>${T('name')}<input name="nbname" value="${esc(b.name)}" placeholder="${esc(T('nb_name_ph'))}"></label>
@@ -377,7 +377,7 @@ export const buildersPart = {
       const title = b.kind === 'auto_left_open' ? T('ar_left_open') : T('ar_motion_light');
       const desc = b.kind === 'auto_left_open' ? T('ar_left_open_d') : T('ar_motion_light_d');
       m.hidden = false;
-      m.innerHTML = dialog({
+      m.innerHTML = dialog({ help: 'building#recipes',
         cls: 'nbdlg ardlg', icon: 'mdi:robot-outline', title: b.oid ? T('nb_h_edit', { name: esc(b.name) }) : title, lead: desc,
         body: `<div class="nbbody">${b.old ? `<div class="hint warn" role="note">${T('ar_v015')}</div>` : ''}
         <label>${T('name')}<input name="arname" value="${esc(b.name)}" placeholder="${esc(title)}"></label>

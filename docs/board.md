@@ -1,0 +1,318 @@
+# The board
+
+Every part of the Functions page, from left to right. [All the documentation](README.md).
+
+![The Garage function: the garage door starts a timer, the timer finishing runs "Garage: left open", which checks auto-close and calls the "Close garage" script, which closes the door](images/board.png)
+
+- [The function list](#the-function-list)
+- [Finding anything](#finding-anything)
+- [A function's header](#a-functions-header)
+- [The toolbar](#the-toolbar)
+- [Selecting a box and following its chain](#selecting-a-box-and-following-its-chain)
+- [The box's bar](#the-boxs-bar)
+- [The More menu](#the-more-menu)
+- [Clicking an arrow](#clicking-an-arrow)
+- [The Arrows menu](#the-arrows-menu)
+- [The Key](#the-key)
+- [Layout](#layout)
+- [Frames and notes](#frames-and-notes)
+- [Moving around](#moving-around)
+- [Undo and Redo](#undo-and-redo)
+- [On a phone or a narrow screen](#on-a-phone-or-a-narrow-screen)
+- [As a dashboard card](#as-a-dashboard-card)
+- [How the arrows are worked out](#how-the-arrows-are-worked-out)
+
+## The function list
+
+The column on the left lists your functions. Each row has the function's icon and color, its name, what it holds
+("3 automations · 1 script · 2 helpers") and, when it has any, a red count of its [problems](problems.md). Click a
+row to open the function; the one open is highlighted.
+
+- **+** at the top makes a [new function](getting-started.md#or-start-a-function-by-hand).
+- **⋮** on a row (point at it to see it) opens the function's menu:
+  - **Edit name, icon, color**: changes the Home Assistant label behind it (and its description).
+  - **Hide from board**: takes the function off the list. Its label, everything in it and its layout stay; **Import →
+    Labels** brings it back, and Undo does too.
+  - **Delete function…** (Full manager): deletes the label and the layout; the items stay where they are, without the
+    label.
+  - **Delete function and its items…** (Full manager): also deletes its automations, scripts and helpers, after
+    showing exactly what goes and what is kept because something else uses it ([Before you
+    delete](where-used.md#before-you-delete)).
+
+At the foot of the list:
+
+- **Tools**: [Template Studio](template-studio.md), [Replace entity / device](replace.md),
+  [Snapshots](snapshots.md), [Home health](home-health.md), the [Import manager](import.md), and **Help and
+  diagnostics** (what the board changes, where its data is kept, links to this documentation, and the
+  [diagnostics file](troubleshooting.md#the-diagnostics-file)).
+- The board's version, and its mode. In Organize only, **Organize only: change** explains the difference and opens
+  the integration's options.
+
+## Finding anything
+
+The search box at the top of the list finds automations, scripts, helpers, devices and entities, in every function
+and in none. Each result says which function it's in, or **In no function yet**:
+
+- A result in a function: **Open it on its board** opens the function with the box selected and in view.
+- A result in no function: **Add to…** puts it in a function you pick (one Undo takes it out again).
+
+**Enter** opens the first result; **Escape** clears the search.
+
+## A function's header
+
+Above the board: the function's icon and name, then
+
+- **Organize only**, when the board is in that mode (click it for what that means).
+- **The problems chip** (red, "2 problems"): opens the [problems list](problems.md). When some are dismissed, a
+  **Dismissed** chip shows how many.
+- **The quiet chip** ("4 quiet"): automations that haven't run in a while ([quiet automations](problems.md#quiet-automations)).
+- **⋮**: the same menu as the list's (edit, hide, delete).
+
+## The toolbar
+
+| Button | What it does |
+|---|---|
+| **Add** | a new automation, script or helper (made in Home Assistant's own editor and added to the function when you save), a template helper from Template Studio, existing automations, scripts and helpers, or something from a recipe ([Building and editing](building.md)) |
+| **Undo**, **Redo** | take back, or do again, what the board did ([Undo and Redo](#undo-and-redo)) |
+| **Layout** | a frame, a note, Auto-arrange, which way the function flows, the Arrows menu, and what the board shows ([Layout](#layout)) |
+| **Runs** | every run of every automation and script in the function, newest first ([Debugging](debugging.md#runs)) |
+| **Tune** | the values pinned in this function, from all its parts, to change and try together ([Tune](tune.md#the-functions-tune)) |
+| **Debug** | the debugger: what happens in the function, live, what caused each step, and why something did or didn't run ([Debugging](debugging.md#the-debugger)) |
+| **Sandbox** | try the function on a copy of its states, with its own clock ([The sandbox](sandbox.md)) |
+| **Versions** | save the function as it is, compare, try and make active ([Versions](versions.md)) |
+| **Pause** / **Resume** | turn off every automation in the function that's on now, and stop their runs; Resume turns only those back on |
+
+**Pause** is a function-wide off switch, for working on a system without it acting meanwhile. It remembers which
+automations were on, so **Resume** doesn't turn on one you had off on purpose. While the sandbox is open, Pause is off:
+it would change your real automations, and the sandbox is for trying things without that. With Pause on, [Watch
+triggers](debugging.md#watch-triggers) shows what would have fired: a dry run.
+
+The panels the toolbar opens (Runs, Tune, Debug, Sandbox, Versions, and Problems, Where used, Why?) appear in a
+drawer beside the board, one at a time. A click on the board's empty space
+closes it, except the sandbox, the debugger and Home Assistant's editor, which stay open until you close them, so
+nothing is lost; Tune stays open while it has changes not saved.
+
+## Selecting a box and following its chain
+
+**Click a box** (or tab to it and press **Space**) to select it. Everything it depends on and everything it sets off
+lights up; the rest fades, a little more the further away it is. The **Arrows** menu chooses how far it reaches
+([the Arrows menu](#the-arrows-menu)).
+
+**Point at a box** without clicking to trace its own arrows through the shared lines while the others fade.
+
+**Double-click** a box (or press **Enter** on it) to edit it: Home Assistant's own editor for an automation, script or
+scene, a helper's settings, or the board's own builder for something a builder made.
+
+**Click the board's empty space** (or press **Escape**) to clear the selection.
+
+## The box's bar
+
+A selected box gets a bar above it with what you use most:
+
+- **Edit**: Home Assistant's own editor (or a helper's settings), in the drawer beside the board, without leaving it.
+- **Tune**: change its values in place ([Tune](tune.md)). Shown for automations, scripts and UI helpers.
+- **Runs** (an automation or script): its own runs; **History** (anything else): its changes.
+- **More**: everything else that applies to this box ([the More menu](#the-more-menu)).
+
+The bar sits above the box and moves with it; on a narrow board it wraps to a second line.
+
+In Full manager, an automation or script also shows a handle on its right edge (its bottom edge, top to bottom): drag
+it onto another box to [draw an arrow](building.md#drawing-an-arrow).
+
+## The More menu
+
+Only what applies to the box you selected is listed, in five groups:
+
+1. **Finding out**
+   - **Why is it on?** (or open, home… anything with a state) or **What started it?** (an automation or script):
+     follows the change back through Home Assistant's logbook to what caused it ([Why?](debugging.md#why-is-it-on)).
+   - **Traces**: Home Assistant's own trace view of an automation or script (one made in the UI).
+   - **Template Studio**: explain its templates step by step ([Explain](template-studio.md#explain-a-template)).
+   - **Where used**: everything in your home that uses it ([Where used](where-used.md)).
+   - **Go to …** / **Go from …**: with [connectors](big-functions.md#connectors) on, the far end of each long arrow.
+   - **Details**: the entity's own dialog or settings, as **Edit** opens for an automation.
+2. **Trying it**
+   - **Test** (Full manager): change a helper, simulate a state, fire an event or run it ([Tests](testing.md#tests)).
+   - **Watch triggers** / **Stop watching** (an automation): pulse its trigger arrows whenever one would fire,
+     without running it ([Watch triggers](debugging.md#watch-triggers)).
+   - **Monitor** (an event, a notification button, an MQTT topic): a box listing what arrives
+     ([Monitor boxes](debugging.md#monitor-boxes)).
+   - **Messages** (a notify action): the last notifications the function's automations and scripts sent through it,
+     with what each said, from the runs Home Assistant still keeps traces of.
+3. **Changing it**
+   - **Turn off** / **Turn on** (an automation).
+   - **Connect** (Full manager): draw an arrow from it ([Drawing an arrow](building.md#drawing-an-arrow)).
+   - **Replace…**: replace it everywhere it's used ([Replace](replace.md)).
+4. **On this board**
+   - **Keep in place** / **Let Auto-arrange move it**.
+   - **Add to section** / **Take out of section** (with [sections](big-functions.md#sections)).
+   - **Remove** (in the function): takes the function's label off it. It stays in Home Assistant and keeps working.
+   - **Add to function** (outside or related): puts the function's label on it.
+5. **Delete** (Full manager; automations, scripts, scenes and helpers): deletes it from Home Assistant, after
+   showing what uses it ([Before you delete](where-used.md#before-you-delete)).
+
+## Clicking an arrow
+
+Click an arrow to select it. A bar names what it stands for, with:
+
+- **Open the editor** (or **Edit {name}**): opens the automation or script it comes from.
+- **Remove…** (Full manager): takes what the arrow stands for out of that config (a trigger, a condition, a target or
+  a script call), showing the YAML change first. Undo puts it back. An arrow from a helper's own settings, or from
+  something that isn't an automation or script config, says so instead.
+
+## The Arrows menu
+
+**Layout → Arrows…** chooses what lights up around a selected box, and which arrows show:
+
+- **Highlight around a selected box**: **Chain** (what sets it off and what it sets off, all the way), **Upstream**
+  (only what leads to it), **Downstream** (only what it leads to), **Both ways** (upstream and downstream), or **Off**
+  (only the selected box).
+- **Reach** (for Upstream, Downstream and Both ways): how many arrows away, 1 to 6, or **All**. With a box selected,
+  the number keys **1** to **6** set it too, and **0** is all.
+- **Show in this function**: each kind of arrow (triggers, checked by, read by, changes, runs), outside items and
+  related suggestions, on or off for this function.
+- **Arrow style**: **Curved arrows** take the shortest path instead of square corners.
+- **Live**: **Whether each check passes now** puts a ✓ or ✕ on every check arrow.
+
+These are your own choices; other people's boards aren't changed.
+
+## The Key
+
+**Key** at the bottom left explains every color, line, dot, outline and mark on the board: the five kinds of arrow,
+loops, test buttons, shared lines and hops, related and outside boxes, unavailable, failed and running, check marks,
+simulated and sandbox states, and (when they're on) the lookup-table and connector marks. It starts closed and
+remembers whether you left it open.
+
+## Layout
+
+The **Layout** menu:
+
+- **Frame** and **Note**: see [Frames and notes](#frames-and-notes).
+- **Auto-arrange**: lays the function out again automatically, boxes you moved too. Boxes you **Keep in place** stay
+  where they are, every framed box stays in its frame, and folded sections are laid out as one box. Undo puts your own
+  arrangement back. Every import lays out what it brings in.
+- **Flow left to right** / **Flow top to bottom**: which way the function reads. Top to bottom is like a sequential
+  function chart: what sets things off at the top, arrows leaving each box by its bottom edge. Each function keeps its
+  own direction. Switching lays the whole function out again and lets go of boxes kept in place (Undo puts it all
+  back). A row that would get too wide wraps: inputs move up a row and end points down a row.
+- **Arrows…**: [the Arrows menu](#the-arrows-menu).
+- **Show** (switches, each yours alone and kept per function):
+  - **Show outside items** and **Show related suggestions** ([In the function, outside it, and
+    related](concepts.md#in-the-function-outside-it-and-related)).
+  - **Bundle boxes wired alike**, **Draw lookup-table arrows only when selected** and **Draw long arrows as
+    connectors** ([Big functions](big-functions.md)).
+  - **Show Node-RED flows** ([Node-RED](node-red.md)).
+
+**Moving boxes.** Drag a box to move it. Once you've moved one, every box stays where it is now until the next
+Auto-arrange, so the function is arranged by hand from then on. Each move is an Undo step. On a touch screen, hold a
+box for half a second (until it lifts and the phone buzzes), then drag.
+
+**Keep in place** (in a box's **More**) pins a box: Auto-arrange leaves it where it is, and lays everything else out
+clear of it.
+
+## Frames and notes
+
+**Frames** group part of a system under a title ("Night mode", "Alerts").
+
+- **Layout → Frame** puts a new frame in the middle of the view and selects it. Drag boxes into it.
+- **Select a frame** by clicking its title or its border. Its handles appear on every corner and side to resize it,
+  and a bar above it has:
+  - the drag grip and its name, to move it (with everything inside it);
+  - **Arrange inside**: lays out only the boxes in this frame;
+  - **Move frame alone**: drag the frame without what's inside it (or hold **Alt** while dragging);
+  - **Rename** (or double-click the title) and **Delete** (what's inside stays).
+- From the keyboard: **Shift+arrow** resizes a selected frame, an arrow key on a focused handle moves that edge, and
+  **Alt+arrow** moves the frame alone. Every change is an Undo step.
+- A box is in a frame when its center is inside it (in the smaller of two that overlap). Auto-arrange keeps every
+  framed box inside its frame, growing the frame if it needs more room, and lays the rest out clear of the frames.
+- A frame can be made a [section](big-functions.md#sections), which can fold into one box or open on its own.
+
+**Notes** are text on the board. **Layout → Note** puts one in the middle of the view, ready to type in. Drag it by its
+heading to move it; **×** on its heading deletes it (Undo brings it back).
+
+Frames, notes and positions belong to the function and are shared with every administrator.
+
+## Moving around
+
+- **Drag** the board's empty space to move around; on a touch screen, swipe.
+- **Scroll** (or pinch) to zoom, toward the pointer.
+- The **− ▢ +** buttons at the bottom right zoom out, fit and zoom in. **Fit** first fits everything at a readable
+  size; pressed again on a big function it zooms out to show everything, and again goes back to a readable size.
+- Selecting something out of view (from Find, Problems, a run, a step in the sandbox) brings it into view.
+
+The board remembers where you were in each function, for you.
+
+## Undo and Redo
+
+**Undo** and **Redo** in the toolbar (or **Ctrl+Z**, **Ctrl+Shift+Z** and **Ctrl+Y**; **⌘** on a Mac) take back and
+redo what the board did in this session: moving boxes and frames, making and deleting functions and items, adding and
+removing pieces, saving from Tune, the arrow editor and the builders, Pause and Resume, Replace, imports, and saves made
+in Home Assistant's editor opened from the board. Point at Undo to see what it will undo.
+
+If what a step changed has been changed somewhere else since (in Home Assistant's editor, on another board), Undo says
+so and asks before writing over it. A step that can't be taken back is refused before anything is written. The last 50
+steps are kept until you leave the page. More: [Snapshots and Undo](snapshots.md#undo-and-redo).
+
+## On a phone or a narrow screen
+
+On a phone, a tablet or a small dashboard column the board works the same, laid out for the space:
+
+- The function list opens from the list button at the top left and closes when you pick a function.
+- The toolbar is a bar along the bottom.
+- Swipe to move around; pinch to zoom; hold a box for half a second to move it.
+- Drawers and dialogs fill the screen.
+- In the Home Assistant app, Home Assistant's editors open full screen, and Back returns to the board.
+
+![The Garage function on a phone, with its toolbar along the bottom](images/phone.png)
+
+## As a dashboard card
+
+The board can also be a card on a dashboard. Only administrators see the board in it; anyone else sees a line saying
+it's for administrators.
+
+1. Turn on **Make the Functions card available on dashboards** in the integration's options (**Settings → Devices &
+   services → Functions Board → Configure**).
+2. Add a manual card with:
+
+   ```yaml
+   type: custom:functions-board
+   ```
+
+It needs room: a **panel** view gives it the whole page, or in a **sections** view give it a section as wide as the
+view (`column_span`). Without the option, a dashboard resource works too: **Settings → Dashboards → ⋮ → Resources**,
+the URL `/functions_board_static/functions-board.js` as a JavaScript module.
+
+![A dashboard: tiles for the garage door, its open timer and auto-close in a row, and below them the Functions card across the view](images/dashboard.png)
+
+## How the arrows are worked out
+
+Each automation's and script's config is read for:
+
+| Arrow | Color | Comes from |
+| --- | --- | --- |
+| triggers | orange | state, numeric state, event, MQTT, time, sun, zone, device and purpose-specific triggers (`light.turned_on`, `door.opened`…) |
+| is checked or read by | grey, dashed | conditions, and entities named in templates |
+| changes | blue | the targets of actions: entities, devices, areas, floors and labels |
+| runs | aqua | script calls (`script.turn_on` and calling a script directly) |
+| is read by | grey, dotted | what template helpers, trigger-based template sensors and other derived helpers (min/max, threshold, utility meter, group…) read |
+
+Things worth knowing:
+
+- **Targets through an area, floor, label or device** are resolved by Home Assistant itself, so an action on "the
+  kitchen" draws arrows to the lights in the kitchen.
+- **Blueprint automations** are read as Home Assistant fills them in.
+- **Scenes and groups** say on their box how many things they set or hold, without an arrow to each.
+- **A notification's buttons** are boxes of their own, with arrows to the automations that answer them.
+- **Lookup tables** (variables that list entities) draw an arrow from every entity in them; [lookup
+  tables](big-functions.md#lookup-tables) can draw those only when you select a box.
+- **Templates** draw a check arrow from each entity they name. A template that reads a whole domain or every state
+  can't be drawn entity by entity.
+- **Loops** (an amber glow) are effects that can set their own automation off again. Effects that can't fire the
+  trigger aren't counted: closing a door doesn't fire a trigger on it opening, cancelling a timer doesn't fire
+  `timer.finished`, turning a light off doesn't fire a trigger on its brightness.
+- **Node-RED flows**, when shown: each wired group is a box, with arrows to the entities its nodes trigger on, read and
+  change, and the scripts they run ([Node-RED](node-red.md)).
+- **Not followed**: AppDaemon, pyscript and other code outside Home Assistant's own automations and scripts.
+
+If an arrow is missing or wrong, please [report it](troubleshooting.md#reporting-a-problem): the automation's YAML is
+usually all it takes to fix.
