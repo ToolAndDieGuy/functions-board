@@ -14,6 +14,7 @@ Answers to the questions people ask most, what the board's messages mean, and ho
 - [The sandbox did something my home wouldn't](#the-sandbox-did-something-my-home-wouldnt)
 - [Undo says "changed since, somewhere else"](#undo-says-changed-since-somewhere-else)
 - [A change waits for a snapshot, or is refused](#a-change-waits-for-a-snapshot-or-is-refused)
+- ["Could not save the layout"](#could-not-save-the-layout)
 - [Saving rewrote my automations.yaml](#saving-rewrote-my-automationsyaml)
 - [After updating, the board looks wrong](#after-updating-the-board-looks-wrong)
 - [Taking the integration out](#taking-the-integration-out)
@@ -110,6 +111,15 @@ Before its first change in a session, the board takes a [snapshot](snapshots.md)
 home that can take a few seconds ("Taking a snapshot of your home before the first change…"); the button stays busy until
 it's done. If the snapshot can't be taken (storage full, an error), the change isn't made, and the board says so: try
 again, or delete old snapshots in **Tools → Snapshots**.
+
+## "Could not save the layout"
+
+The board couldn't save its own data (box positions, frames, the functions list, saved checks) to the integration:
+the connection to Home Assistant dropped, it was restarting, or the data was too large to keep. Nothing is lost while
+the page stays open. The board says so once, then tries again by itself, waiting a little longer each time (up to a
+minute), and at once when the connection comes back. Changes other boards save meanwhile are still taken in, and what
+you changed is put on top of them, not over them. If it keeps failing, the message says why; a layout over its size
+limit needs fewer notes or frames.
 
 ## Saving rewrote my automations.yaml
 

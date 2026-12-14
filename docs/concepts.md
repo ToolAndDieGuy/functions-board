@@ -141,7 +141,8 @@ The board's data is kept by the integration in Home Assistant's own storage, and
   pieces, test buttons and monitors, pinned values in Tune, dismissed problems, saved checks and saved versions. When
   another administrator changes a layout, your board takes it in. Two boards adding or removing functions, or adding
   and editing checks, at the same time both keep their changes; a check both changed keeps the first change, and the
-  second board says so.
+  second board says so. A save that fails (the connection dropped) is tried again by itself, and changes other
+  boards save meanwhile are still taken in (["Could not save the layout"](troubleshooting.md#could-not-save-the-layout)).
 - **Yours alone**: what the board shows (the **Layout → Show** switches, the arrow kinds and how far a selection
   lights up), sections you've folded, the Key open or closed, zoom and where you are, folded sections in the sandbox
   and Tune, the debugger's time span, and the choices dialogs remember.

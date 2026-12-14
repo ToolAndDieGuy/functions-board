@@ -6299,8 +6299,8 @@
  {
   "name": "board sync: the functions list written without its revision (0.36.5, B06)",
   "file": "custom_components/functions_board/frontend/lib/boardsync.js",
-  "find": "client: this.client() }, this.fnRev != null ? { rev: this.fnRev } : {}));",
-  "replace": "client: this.client() }, {}));",
+  "find": "client: this.client() }, rev != null ? { rev } : {}));\n        if (!(r && r.conflict)) break;\n        rev = r.rev;\n        mine = mergeFunctions",
+  "replace": "client: this.client() }, {}));\n        if (!(r && r.conflict)) break;\n        rev = r.rev;\n        mine = mergeFunctions",
   "suite": "boardsync",
   "expect": "B06 the functions list is written"
  },
@@ -6401,5 +6401,55 @@
   "replace": "const comment = (lines) => lines.map((l) => '# ' + l).join('\\n');",
   "suite": "snapshot_yaml",
   "expect": "every line of a comment"
+ },
+ {
+  "name": "boardsync: a failed save forgets everything stored (0.36.7, C02)",
+  "file": "custom_components/functions_board/frontend/lib/boardsync.js",
+  "find": "    if (bad) throw bad.reason;",
+  "replace": "    if (bad) { this.forget(); throw bad.reason; }",
+  "suite": "boardsync",
+  "expect": "0\\.36\\.7 \\(C02\\)"
+ },
+ {
+  "name": "boardsync: a failed job doesn't put back what it noted as stored (0.36.7, C02)",
+  "file": "custom_components/functions_board/frontend/lib/boardsync.js",
+  "find": "  _job(p, undo) { return p.catch((e) => { undo(); throw e; }); }",
+  "replace": "  _job(p, undo) { return p; }",
+  "suite": "boardsync",
+  "expect": "person's own view"
+ },
+ {
+  "name": "boardsync: the list's conflict revision kept before the merged write lands (0.36.7, C03)",
+  "file": "custom_components/functions_board/frontend/lib/boardsync.js",
+  "find": "        rev = r.rev;\n        mine = mergeFunctions",
+  "replace": "        rev = r.rev; this.fnRev = r.rev;\n        mine = mergeFunctions",
+  "suite": "boardsync",
+  "expect": "0\\.36\\.7 \\(C03\\) a conflict whose merged write fails"
+ },
+ {
+  "name": "boardsync: a function's checks' conflict revision kept before the merged write lands (0.36.7, C03)",
+  "file": "custom_components/functions_board/frontend/lib/boardsync.js",
+  "find": "        rev = r.rev;\n        ({ list: mine",
+  "replace": "        rev = r.rev; this.checkRevs[label] = r.rev;\n        ({ list: mine",
+  "suite": "boardsync",
+  "expect": "0\\.36\\.7 \\(C03\\) the same for saved checks"
+ },
+ {
+  "name": "board: a save that failed isn't kept to try again (0.36.7, C02)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "        this._savePending = true;\n        this._saveFails = (this._saveFails || 0) + 1;",
+  "replace": "        this._saveFails = (this._saveFails || 0) + 1;",
+  "suite": "board-regress",
+  "only": "0\\.36\\.7",
+  "expect": "written by itself afterwards"
+ },
+ {
+  "name": "board: a save that failed waits for its pause when the connection comes back (0.36.7, C02)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      if (this._savePending) this._flushSave();\n      this._snaps.heard();",
+  "replace": "      this._snaps.heard();",
+  "suite": "board-regress",
+  "only": "0\\.36\\.7",
+  "expect": "as soon as the connection is back"
  }
 ]

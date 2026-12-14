@@ -1,4 +1,4 @@
-import { actionMap, ago, analyze, anchor, arrowGeo, BADGES, BoardSync, bothWays, btn, buildUses, bundledGraph, canon, CAPTURE_KEY, clash, cleanCheck, cleanLayout, clearOf, clock, Clock, COLG, conflictProblems, cssColor, DEFS, dialog, dialogFoot, docUrl, Drawer, drawnLong, edgeGeom, EditorWatch, errText, esc, EXACT_RE, extent, fill, findBundles, findConflicts, findFunctions, findProblems, fitInFrame, focusSet, frameKeys, frameMembers, FULL_ONLY_TEST, helpBtn, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HomeSnapshots, HOP, ICONS, impactOf, inside, isSection, isWrite, LANG, layered, lessMotion, Link, longArrows, loopEdges, markProblems, morph, NH, NOTIFY_EVENTS, NW, orthoAll, orthoSides, P, portYs, PROTO, Recorder, regSig, restoreApply, restorePlan, ROLE_RANK, roundPath, ROWG, SAME_ORIGIN, SBX_PRESS, setCurved, setDomains, setLang, shorten, sides, Store, STORE, STYLE, T, TARGET_KEYS, TGT_RE, toList, toLoose, TPL_RE, trayGrid, trayRects, TYPE, uid, VER_HELPERS, VER_OK_ACTS, WARM_MS, Writer, XH, XW } from './lib/index.js';
+import { actionMap, ago, analyze, anchor, arrowGeo, BADGES, BoardSync, bothWays, btn, buildUses, bundledGraph, canon, CAPTURE_KEY, clash, cleanCheck, cleanLayout, clearOf, clock, Clock, COLG, conflictProblems, cssColor, DEFS, dialog, dialogFoot, docUrl, Drawer, drawnLong, edgeGeom, EditorWatch, errText, esc, EXACT_RE, extent, fill, findBundles, findConflicts, findFunctions, findProblems, fitInFrame, focusSet, frameKeys, frameMembers, FULL_ONLY_TEST, helpBtn, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HomeSnapshots, HOP, ICONS, impactOf, inside, isSection, isWrite, LANG, layered, lessMotion, Link, longArrows, loopEdges, markProblems, morph, NH, NOTIFY_EVENTS, NW, orthoAll, orthoSides, P, portYs, PROTO, Recorder, regSig, restoreApply, restorePlan, ROLE_RANK, roundPath, ROWG, SAME_ORIGIN, SAVE_RETRY_MAX, SAVE_RETRY_MS, SBX_PRESS, setCurved, setDomains, setLang, shorten, sides, Store, STORE, STYLE, T, TARGET_KEYS, TGT_RE, toList, toLoose, TPL_RE, trayGrid, trayRects, TYPE, uid, VER_HELPERS, VER_OK_ACTS, WARM_MS, Writer, XH, XW } from './lib/index.js';
 
 let REG = null, DESC = null;
 
@@ -240,10 +240,16 @@ export class FunctionsBoard extends HTMLElement {
     }
     _doSave() {
       this._savePending = false;
+      this._clock.cancel('save-retry');
       // one write at a time, each looking at the data as it is when its turn comes
-      this._saveChain = (this._saveChain || Promise.resolve()).then(() => this._writeNow()).catch((e) => {
-        // (BoardSync forgets what it had stored: everything is written again on the next save)
-        this._toast(T('could_not_save_the_layout', { message: errText(e) }));
+      this._saveChain = (this._saveChain || Promise.resolve()).then(() => this._writeNow()).then(() => { this._saveFails = 0; }, (e) => {
+        // (0.36.7, C02) what failed is still to be written (BoardSync noted only it as not stored): it stays pending, is
+        // tried again after a pause that grows (2 s, 4 s … a minute), at once when the connection comes back
+        // (_catchUp), and when the page is left. Said once, not at every try
+        this._savePending = true;
+        this._saveFails = (this._saveFails || 0) + 1;
+        if (this._saveFails === 1) this._toast(T('could_not_save_the_layout', { message: errText(e) }) + ' ' + T('save_retry'));
+        this._clock.after('save-retry', Math.min(SAVE_RETRY_MAX, SAVE_RETRY_MS * 2 ** (this._saveFails - 1)), () => { if (this._savePending) this._doSave(); });
       });
       return this._saveChain;
     }
@@ -590,6 +596,8 @@ export class FunctionsBoard extends HTMLElement {
     // the registries, and opens the function again (a load is shared with one in flight asked late enough)
     _catchUp() {
       if (!this._data || this._booting) return;
+      // (0.36.7, C02) a save that failed while the connection was gone is tried again now
+      if (this._savePending) this._flushSave();
       this._snaps.heard();
       this._store.changed('cfg:'); this._store.changed('reg');
       this._src = new Map(); this._grefs = null; this._cfgGen = (this._cfgGen || 0) + 1;
