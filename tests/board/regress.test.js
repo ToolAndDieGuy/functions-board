@@ -6278,3 +6278,25 @@ test('0.34.0 Home health: what can\'t work as written, templates, what reads wha
   check('0.34.0 Home health: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
+
+// 0.35.0: an attribute an entity hasn't had in the recorder's history (a trigger's and a condition's attribute), with
+// the one it likely meant; an attribute it has had, and one Home Assistant names for that kind, aren't reported
+test('0.35.0 Home health: an attribute an entity hasn\'t had in the recorder\'s history', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const now = Date.now() / 1000;
+  fake.history = { 'light.bed_light': [{ s: 'off', a: { friendly_name: 'Bed Light' }, lu: now - 5 * 86400 }, { s: 'on', a: { friendly_name: 'Bed Light', brightness: 180, color_mode: 'hs', hg_scene: 'evening' }, lu: now - 3 * 86400 }] };
+  fake.autos.hg_attr = { alias: 'HG dim', triggers: [{ trigger: 'numeric_state', entity_id: 'light.bed_light', attribute: 'brightnes', above: 100 }],
+    conditions: [{ condition: 'state', entity_id: 'light.bed_light', attribute: 'hg_scene', state: 'evening' }, { condition: 'state', entity_id: 'light.bed_light', attribute: 'transition', state: 'x' },
+      { condition: 'state', entity_id: 'light.bed_light', attribute: 'hg_mode', state: 'x' }], actions: [] };
+  await fake._automationSaved('hg_attr');
+  await until(() => el(page, (b) => b._hass.states['automation.hg_dim'] || null), 20000);
+  await fbq(page, '.lfoot [data-act="hh-open"]').click();
+  const text = () => el(page, (b) => { const x = b._$.modal.querySelector('.fbsec[data-key="logic"]'); return x ? x.textContent.replace(/\s+/g, ' ') : ''; });
+  const logic = await until(async () => { const x = await text(); return /HG dim/.test(x) && !/Reading the recorder/.test(x) ? x : null; }, 20000);
+  check('0.35.0 an attribute the light hasn\'t had in its history, with the one it likely meant', /HG dim reads Bed Light's "brightnes" attribute, which it hasn't had in the last \d+ days: did you mean "brightness"\?/.test(logic), logic);
+  check('0.35.0 ... one it never had and nothing like it, with what it has had', /"hg_mode" attribute, which it hasn't had in the last \d+ days of history/.test(logic) && /It has had: brightness, color_mode, [^·]*hg_scene/.test(logic), logic);
+  check('0.35.0 ... not one it has had, nor one Home Assistant names for lights (transition)', !/"hg_scene"/.test(logic) && !/"transition"/.test(logic), logic);
+  check('0.35.0 Home health attributes: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});

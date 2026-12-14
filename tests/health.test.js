@@ -140,3 +140,34 @@ const act = (action, entity_id, data) => ({ action, target: { entity_id }, ...(d
   const bp = findUnusedBlueprints({ automation: { 'a.yaml': { metadata: { name: 'A' } }, 'b.yaml': { metadata: { name: 'B' } }, 'bad.yaml': { error: 'x' } }, script: { 's.yaml': { metadata: { name: 'S' } } } }, [{ use_blueprint: { path: 'a.yaml' } }, null]);
   check('blueprints nothing uses (one that can\'t be read left out)', bp.map((x) => x.dom + ':' + x.path).join() === 'automation:b.yaml,script:s.yaml', bp);
 }
+
+// ---- (0.35.0) an attribute an entity hasn't had in the recorder's history
+{
+  const { attrRefs, attrSeen, findAttrIssues, COMMON_ATTRS, DOMAIN_ATTRS, UNRECORDED_ATTRS } = lib;
+  check('the attribute lists come from Home Assistant\'s code (friendly_name for any entity, brightness for a light, a light\'s effect_list kept out of the recorder)',
+    COMMON_ATTRS.includes('friendly_name') && DOMAIN_ATTRS.light.includes('brightness') && UNRECORDED_ATTRS.includes('effect_list') && !UNRECORDED_ATTRS.includes('*'), null);
+  const refs = attrRefs([{ id: 'automation.a', cfg: {
+    triggers: [{ trigger: 'numeric_state', entity_id: ['sensor.t', 'sensor.u'], attribute: 'batery', above: 5 }, { trigger: 'state', entity_id: 'sensor.t', attribute: '{{ x }}' }],
+    conditions: [{ condition: 'template', value_template: "{{ state_attr('sensor.t', 'unit') and is_state_attr(\"sensor.t\", 'mode', 1) and 'sensor.t' | state_attr('zone') }}" }],
+    actions: [{ wait_template: '{{ states.sensor.t.attributes.level > 1 and states.sensor.t.attributes["max"] and states.sensor.t.attributes.get("y") }}' }] } },
+    { id: 'automation.bp', cfg: { use_blueprint: { path: 'x', input: { a: "{{ state_attr('sensor.t', 'q') }}" } } } }]);
+  const sig = refs.map((r) => r.at + ':' + r.ent + '.' + r.attr).sort().join(' ');
+  check('what reads an attribute: a trigger\'s and a condition\'s attribute, state_attr, is_state_attr, the filter, states.<id>.attributes (not .get, not a template attribute, not a blueprint\'s inputs)',
+    sig === 'action:sensor.t.level action:sensor.t.max condition:sensor.t.mode condition:sensor.t.unit condition:sensor.t.zone trigger:sensor.t.batery trigger:sensor.u.batery', sig);
+  const t = 1700000000;
+  const seen = attrSeen({
+    'sensor.t': [{ s: '1', a: { battery: 3, unit_of_measurement: 'C' }, lu: t }, { s: '2', lu: t + 60 }],
+    'sensor.u': [{ s: '1', a: {}, lu: t }, { s: '2', a: {}, lu: t + 60 }],
+    'light.k': [{ s: 'off', a: { friendly_name: 'K' }, lu: t }, { s: 'on', a: { brightness: 3 }, lu: t + 9 }],
+    'switch.s': [{ s: 'off', a: { friendly_name: 'S', x: 1 }, lu: t }],
+  });
+  check('history read: what it had, the states it was in, rows that carried attributes, from when', seen['sensor.t'].attrs.has('battery') && seen['sensor.t'].states.size === 2 && seen['sensor.u'].withAttrs === 0 && seen['light.k'].from === t * 1000, seen);
+  const S = { 'sensor.t': { state: '2', attributes: { battery: 4, mode: 'a' } }, 'sensor.u': { state: '2', attributes: {} }, 'light.k': { state: 'on', attributes: {} }, 'switch.s': { state: 'off', attributes: {} }, 'sensor.v': { state: '1', attributes: {} } };
+  const run = (list) => findAttrIssues(list.map(([ent, attr]) => ({ id: 'automation.a', at: 'trigger', ent, attr })), seen, { state: (id) => S[id] || null });
+  const got = run([['sensor.t', 'batery'], ['light.k', 'brightnes'], ['sensor.t', 'zzz']]);
+  check('an attribute never had: the one likely meant ("batery": "battery", "brightnes": "brightness"), what it has had, nothing for one far from any',
+    got.length === 3 && got.find((x) => x.attr === 'batery').near === 'battery' && got.find((x) => x.attr === 'brightnes').near === 'brightness' && got.find((x) => x.attr === 'zzz').near === null
+      && got.find((x) => x.attr === 'batery').has.join() === 'battery,mode,unit_of_measurement', got);
+  const none = run([['sensor.t', 'battery'], ['sensor.t', 'mode'], ['sensor.t', 'friendly_name'], ['light.k', 'transition'], ['light.k', 'effect_list'], ['sensor.u', 'x'], ['switch.s', 'y'], ['sensor.v', 'x'], ['sensor.gone', 'x']]);
+  check('... none for one it has had or has now, any entity\'s, its kind\'s own, one kept out of the recorder, one recorded without attributes, one in one state all along, one with no history, one that\'s gone', none.length === 0, none);
+}

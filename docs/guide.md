@@ -119,7 +119,7 @@ Deleting lists what uses it first, and deleting a function with its items never 
 ## Home health
 
 Conflicts, what can't work as written (a state an entity is never in, an action handed the wrong kind of entity, a
-trigger ID no trigger has), every template's traps, what reads something that's gone, helpers and blueprints nothing
+trigger ID no trigger has, an attribute the entity hasn't had in its history), every template's traps, what reads something that's gone, helpers and blueprints nothing
 uses, configuration and runs across the whole home, and **Check every function** after an update.
 [Home health](home-health.md)
 

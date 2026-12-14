@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.35.0 (2026-12-14)
+
+### Added
+- **Home health: an attribute the entity hasn't had.** A trigger, condition or template that reads an attribute an
+  entity hasn't had in the recorder's history (the last ten days) is listed under What can't work as written, with
+  the one it likely meant ("brightnes": did you mean "brightness"?) and what it has had. An attribute Home Assistant
+  names for that kind of entity (one that shows only in some states), one kept out of the recorder, and an entity with
+  no history or that stayed in one state are never reported.
+
 ## 0.34.0 (2026-12-13)
 
 ### Added

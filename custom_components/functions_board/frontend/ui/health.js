@@ -1,10 +1,12 @@
-import { P, T, ENTITY_RE, ORPHAN_DOMAINS, btn, unhtml, dialog, dialogFoot, errText, esc, findConfigIssues, findConflicts, findGoneReads, findLogicIssues, findOrphans, findProblems, findRunIssues, findUnusedBlueprints, row, section, tplFields, tplPlace, tplTraps } from '../lib/index.js';
+import { P, T, ENTITY_RE, ORPHAN_DOMAINS, btn, unhtml, dialog, dialogFoot, errText, esc, findConfigIssues, findConflicts, attrRefs, attrSeen, findAttrIssues, findGoneReads, findLogicIssues, findOrphans, findProblems, findRunIssues, findUnusedBlueprints, row, section, tplFields, tplPlace, tplTraps } from '../lib/index.js';
 
 // (0.34.0) the template traps Home health lists across the home: what stops a template or makes it wrong (not the notes,
 // and not a missing default, which Template Studio says where you're writing one)
 const HH_TRAPS = new Set(['text_vs_number', 'text_eq_number', 'text_math', 'unknown', 'limited', 'not_a_list', 'immutable', 'states_dot', 'no_entity']);
 // how many templates are read at once, and at most
 const TPL_AT_ONCE = 6, TPL_MAX = 1500;
+// (0.35.0) the attributes read: the recorder's last ten days (its default keep), a few entities at a time
+const ATTR_DAYS = 10, ATTR_AT_ONCE = 25, ATTR_MAX = 1000;
 
 export const healthPart = {
     /* ======================================================================================================
@@ -62,10 +64,14 @@ export const healthPart = {
       for (const dom of ['automation', 'script']) bps[dom] = await this._ws({ type: 'blueprint/list', domain: dom }, { optional: 'without the blueprints, unused ones aren\'t looked for', fallback: {} });
       if (!live()) return;
       const blueprints = findUnusedBlueprints(bps, read.logic.map((x) => x.cfg));
-      r.res = { conflicts, orphans, config, broken, runs, logicIssues, gone, blueprints, tpl: null, looked: read.looked };
+      r.res = { conflicts, orphans, config, broken, runs, logicIssues, gone, blueprints, tpl: null, attr: null, looked: read.looked };
       if (live()) { r.busy = false; this._hhDraw(); }
-      // every template's traps: each read by Home Assistant's own Jinja, a few at a time
-      r.res.tpl = await this._hhTemplates(read.logic, live);
+      // every template's traps (each read by Home Assistant's own Jinja, a few at a time), and (0.35.0) the attributes
+      // read held to the recorder's history: each drawn when it's ready
+      await Promise.all([
+        this._hhTemplates(read.logic, live).then((t) => { if (live()) { r.res.tpl = t; this._hhDraw(); } }),
+        this._hhAttrs(read.logic, live).then((a) => { if (live()) { r.res.attr = a; this._hhDraw(); } }),
+      ]);
     },
     // the functions an item is in
     _hhFns(id) {
@@ -179,19 +185,41 @@ export const healthPart = {
       return section({ key: 'conf', title: this._hhHead(T('hh_conf_title'), list.length), body });
     },
     // ---- (0.34.0) what can't work as written
+    // (0.35.0) the attributes automations and scripts read, against what the recorder's history shows each entity had
+    // (attrRefs, attrSeen, findAttrIssues: an entity with no history, or recorded without attributes, is left out)
+    async _hhAttrs(logic, live) {
+      const states = this._hass.states;
+      const refs = attrRefs(logic.filter((x) => x.cfg)).filter((x) => states[x.ent]);
+      const ents = [...new Set(refs.map((x) => x.ent))].sort().slice(0, ATTR_MAX);
+      if (!ents.length) return { list: [], n: 0 };
+      const to = Date.now(), from = to - ATTR_DAYS * 86400000, hist = {};
+      for (let i = 0; i < ents.length; i += ATTR_AT_ONCE) {
+        const got = await this._ws({ type: 'history/history_during_period', start_time: new Date(from).toISOString(), end_time: new Date(to).toISOString(),
+          entity_ids: ents.slice(i, i + ATTR_AT_ONCE), include_start_time_state: true, significant_changes_only: true, minimal_response: false, no_attributes: false },
+        { optional: 'without the recorder\'s history, the attributes read aren\'t checked', fallback: {} });
+        if (!live()) return null;
+        Object.assign(hist, got || {});
+      }
+      const list = findAttrIssues(refs, attrSeen(hist), { state: (id) => states[id] || null });
+      return { list, n: ents.length, to };
+    },
     _hhLogicSec() {
-      const list = this._hh.res.logicIssues || [], nm = (k) => esc(this._nameOf(k));
+      const attr = this._hh.res.attr, list = (this._hh.res.logicIssues || []).concat(attr ? attr.list : []), nm = (k) => esc(this._nameOf(k));
       const where = { trigger: T('hh_at_trigger'), condition: T('hh_at_condition'), action: T('hh_at_action') };
       const body = `<p class="vnote">${T('hh_logic_note')}</p>` + (list.length ? list.map((x, i) => {
         let title;
         if (x.kind === 'never_state') title = x.near ? T('hh_never_near', { name: nm(x.id), ent: esc(this._nameOf(x.ent)), v: esc(x.value), near: esc(x.near) })
           : x.opts ? T('hh_never_opts', { name: nm(x.id), ent: esc(this._nameOf(x.ent)), v: esc(x.value) }) : T('hh_never', { name: nm(x.id), ent: esc(this._nameOf(x.ent)), v: esc(x.value) });
-        else if (x.kind === 'wrong_kind') title = T('hh_wrong_kind', { name: nm(x.id), action: esc(x.action), ent: esc(this._nameOf(x.ent)), dom: esc(x.ent.split('.')[0]) });
+        else if (x.kind === 'unknown_attr') {
+          const n = Math.max(1, Math.round(((attr && attr.to) - x.from) / 86400000) || 1);
+          title = x.near ? P('hh_attr_near', n, { name: nm(x.id), ent: esc(this._nameOf(x.ent)), attr: esc(x.attr), near: esc(x.near) })
+            : P('hh_attr', n, { name: nm(x.id), ent: esc(this._nameOf(x.ent)), attr: esc(x.attr) });
+        } else if (x.kind === 'wrong_kind') title = T('hh_wrong_kind', { name: nm(x.id), action: esc(x.action), ent: esc(this._nameOf(x.ent)), dom: esc(x.ent.split('.')[0]) });
         else title = T('hh_trigger_id', { name: nm(x.id), tid: esc(x.tid) });
-        return row({ key: 'lg-' + i + '-' + x.kind + '-' + x.id, cls: 'hhrow', lead: `<ha-icon icon="${x.kind === 'never_state' ? 'mdi:help-rhombus-outline' : x.kind === 'wrong_kind' ? 'mdi:swap-horizontal' : 'mdi:identifier'}"></ha-icon>`,
-          title, sub: esc(`${where[x.at] || ''} · ${this._hhWhere(x.id)}`),
+        return row({ key: 'lg-' + i + '-' + x.kind + '-' + x.id, cls: 'hhrow', lead: `<ha-icon icon="${x.kind === 'never_state' ? 'mdi:help-rhombus-outline' : x.kind === 'unknown_attr' ? 'mdi:tag-off-outline' : x.kind === 'wrong_kind' ? 'mdi:swap-horizontal' : 'mdi:identifier'}"></ha-icon>`,
+          title, sub: esc(`${where[x.at] || ''} · ${this._hhWhere(x.id)}`) + (x.kind === 'unknown_attr' ? ' · ' + esc(x.has.length ? T('hh_attr_has', { list: x.has.slice(0, 8).join(', ') + (x.has.length > 8 ? T('and_more', { n: x.has.length - 8 }) : '') }) : T('hh_attr_has_none')) : ''),
           actions: [btn({ kind: 'text', act: 'hh-edit', icon: 'mdi:pencil-outline', text: T('hh_open_ha'), data: { key: x.id } })] });
-      }).join('') : this._hhNone(T('hh_logic_none')));
+      }).join('') : attr ? this._hhNone(T('hh_logic_none')) : '') + (attr ? '' : `<p class="muted" role="status">${T('hh_attr_reading')}</p>`);
       return section({ key: 'logic', title: this._hhHead(T('hh_logic_title'), list.length), body });
     },
     // ---- (0.34.0) every template's traps (Template Studio's own), each read by Home Assistant's Jinja

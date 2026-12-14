@@ -73,6 +73,17 @@ Steps that ask for something that can't happen, read from each automation's and 
   old-style group's members are left alone.
 - **A trigger ID no trigger has**: a condition looking for a trigger ID that none of the automation's triggers has (a
   trigger without an `id` has its place, `"0"`, `"1"` …), so it can never match.
+- **An attribute the entity hasn't had**: a state or numeric state trigger's or condition's **attribute**, or a
+  template's `state_attr()`, `is_state_attr()` or `states.<entity>.attributes.<name>`, naming an attribute the entity
+  hasn't had in the recorder's history (the last ten days), with the one it likely meant ("reads Bed Light's
+  "brightnes" attribute …: did you mean "brightness"?") and what it has had. Many attributes are there only in some
+  states (a light's brightness while it's on, a player's title while it plays), so it's careful about what it reports:
+  - never an attribute Home Assistant itself names for any entity, or for that kind of entity, and never one some
+    entity keeps out of the recorder (both lists come from Home Assistant's own code, `scripts/gen_entity_attrs.py`);
+  - never for an entity with no history (one the recorder leaves out), one recorded without its attributes, or one
+    that stayed in one state the whole time, since an attribute of another state couldn't have shown.
+
+  This part reads the history after the rest is shown ("Reading the recorder's history …").
 
 **Open in Home Assistant** on a row opens its editor.
 
@@ -133,6 +144,7 @@ From the last few runs Home Assistant keeps of each automation:
 
 Every automation's and script's config, what derived helpers read, the Node-RED groups last read (when you show them),
 your dashboards' configs, your blueprints, every template (parsed by Home Assistant's Jinja, never rendered), and the
-traces Home Assistant keeps of automations' runs. It reads them once when it opens;
+traces Home Assistant keeps of automations' runs, and the last ten days of the recorder's history of the entities
+whose attributes automations and scripts read. It reads them once when it opens;
 close and open it again to read them anew. It changes nothing. The board keeps, for you only, when every function was
 last checked and on which Home Assistant version.

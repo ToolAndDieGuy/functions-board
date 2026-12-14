@@ -66,6 +66,8 @@ jobs:
         run: venv314/bin/python scripts/gen_template_catalog.py --check
       - name: Entity states still as Home health has them
         run: venv314/bin/python scripts/gen_entity_states.py --check
+      - name: Entity attributes still as Home health has them
+        run: venv314/bin/python scripts/gen_entity_attrs.py --check
       - name: Start Home Assistant
         if: success() || failure()
         run: sh tests/start-ha.sh
