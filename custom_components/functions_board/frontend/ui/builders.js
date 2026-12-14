@@ -1,4 +1,4 @@
-import { AUTO_RECIPE_KINDS, P, T, autoDesc, autoSame, autoSameV015, btn, cleanAutoRecipe, cleanNotify, dialog, dialogFoot, errText, esc, generateAutoRecipe, leftOpenStates, nbDesc, nbSame, notifyPhones, notifyScript, notifyTargets, seg, slugify, toList } from '../lib/index.js';
+import { AUTO_RECIPE_KINDS, P, T, autoDesc, autoSame, autoSameV015, btn, cleanAutoRecipe, cleanNotify, dialog, dialogFoot, errText, esc, generateAutoRecipe, leftOpenStates, nbDesc, nbSame, notifyPhones, notifyScript, notifyTargets, seg, slugify, toList, applyChanges } from '../lib/index.js';
 
 const galleryItems = () => [
   { cat: 'notify', act: 'nb-new', kind: 'notify', icon: 'mdi:bell-ring-outline', title: T('nb_button'), desc: T('rcp_d_notify'), badge: 'script' },
@@ -47,12 +47,17 @@ export const buildersPart = {
         // 0.15's recipes had bugs (0.16.2): what they made still reopens here, and saving it again writes the fixed version
         const old = !autoSame(cfg, entry.kind, entry.spec) && autoSameV015(cfg, entry.kind, entry.spec);
         if (!old && !autoSame(cfg, entry.kind, entry.spec)) { this._toast(T('nb_by_hand')); this._openItem(n, true); return; }
-        this._arOpen({ kind: entry.kind, key: n.key, oid: this._itemId(n), spec: JSON.parse(JSON.stringify(entry.spec)), name: cfg.alias || n.name, desc: autoDesc(cfg.description), old });
+        // (0.36.11) what's stored now: saving writes only over this (lib/change.js)
+        const base = await this._readStoredConfig('automation', this._itemId(n));
+        if (!base) { this._openItem(n, true); return; }
+        this._arOpen({ kind: entry.kind, key: n.key, oid: this._itemId(n), base, spec: JSON.parse(JSON.stringify(entry.spec)), name: cfg.alias || n.name, desc: autoDesc(cfg.description), old });
         return;
       }
       const spec = entry.kind === 'notify' ? entry.spec : null, cfg = spec ? await this._fetchConfig(n.key) : null;
       if (!spec || !nbSame(cfg, spec)) { if (spec) this._toast(T('nb_by_hand')); this._openItem(n, true); return; }
-      this._bldOpen({ key: n.key, oid: this._itemId(n), spec: JSON.parse(JSON.stringify(spec)), name: cfg.alias || n.name, icon: cfg.icon || null, desc: nbDesc(cfg.description) });
+      const base = await this._readStoredConfig('script', this._itemId(n));
+      if (!base) { this._openItem(n, true); return; }
+      this._bldOpen({ key: n.key, oid: this._itemId(n), base, spec: JSON.parse(JSON.stringify(spec)), name: cfg.alias || n.name, icon: cfg.icon || null, desc: nbDesc(cfg.description) });
     },
     // the Recipes menu: what it can build, then the gallery of every recipe
     _bldMenu(btn) {
@@ -256,9 +261,11 @@ export const buildersPart = {
       return null;
     },
     _bldNewId(name) {
-      const base = slugify(name) || 'notification';
+      // (0.36.11, J02) a script's config is kept under its first id, which stays when its entity id is renamed: an id is
+      // free only when no script's entity and no script's config has it
+      const base = slugify(name) || 'notification', keys = new Set(this._ents.filter((e) => e.platform === 'script' && e.unique_id != null).map((e) => String(e.unique_id)));
       let id = base, n = 2;
-      while (this._hass.states['script.' + id] || this._entMap.has('script.' + id)) id = base + '_' + n++;
+      while (this._hass.states['script.' + id] || this._entMap.has('script.' + id) || keys.has(id)) id = base + '_' + n++;
       return id;
     },
     async _bldSave() {
@@ -269,7 +276,7 @@ export const buildersPart = {
       if (why) { val.textContent = why; return; }
       const label = b.label, oid = b.oid || this._bldNewId(b.name), key = 'script.' + oid;
       const cfg = notifyScript(spec, { alias: b.name, icon: b.icon, description: b.desc });
-      const before = b.oid ? await this._fetchConfig(key) : null, L = this._layout(label), had = L.builders && L.builders[key] ? L.builders[key].spec : null;
+      const before = b.oid ? b.base : null, L = this._layout(label), had = L.builders && L.builders[key] ? L.builders[key].spec : null;
       goBtn.disabled = true;
       // (0.22.0: the script's write recorded by the gateway, for Undo; the spec kept in the layout beside it)
       const rec = this._rec();
@@ -279,7 +286,12 @@ export const buildersPart = {
         if (sp) LL.builders[key] = { kind: 'notify', spec: sp }; else delete LL.builders[key];
         this._save();
       };
-      try { await rec.saveConfig('script', oid, cfg); setSpec(spec); } catch (e) { val.textContent = T('nb_not_saved', { e: errText(e) }); goBtn.disabled = false; return; }
+      // only over what the builder opened on; a new one only under an id nothing has (lib/change.js)
+      let r;
+      try { r = await applyChanges(rec, [{ dom: 'script', id: oid, on: before, to: cfg, name: b.name }]); } catch (e) { val.textContent = T('nb_not_saved', { e: errText(e) }); goBtn.disabled = false; return; }
+      const refused = this._applyWhy(r);
+      if (refused) { val.textContent = refused; goBtn.disabled = r.stale.length > 0; return; }
+      setSpec(spec);
       let labelled = null;
       if (!b.oid) labelled = await this._bldLabel(key, label);
       this._closeModal();
@@ -473,13 +485,15 @@ export const buildersPart = {
       if (why) { val.textContent = why; return; }
       const label = b.label, oid = b.oid || String(Date.now());
       const cfg = generateAutoRecipe(b.kind, spec, { alias: b.name, description: b.desc });
-      const before = b.oid && b.key ? await this._fetchConfig(b.key) : null;
+      const before = b.oid ? b.base : null;
       const L = this._layout(label), had = b.key && L.builders && L.builders[b.key] ? L.builders[b.key] : null;
       goBtn.disabled = true;
       let key = b.key, labelled = null;
       const rec = this._rec();
       try {
-        await rec.saveConfig('automation', oid, Object.assign({ id: oid }, cfg));
+        const r = await applyChanges(rec, [{ dom: 'automation', id: oid, on: before, to: Object.assign({ id: oid }, cfg), name: b.name }]);
+        const refused = this._applyWhy(r);
+        if (refused) { val.textContent = refused; goBtn.disabled = r.stale.length > 0; return; }
         if (!key) {
           key = await this._arFind(oid);
           labelled = key ? await this._bldLabel(key, label) : false;

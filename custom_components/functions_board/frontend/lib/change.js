@@ -1,0 +1,37 @@
+// One way to change things (0.36.11): every tool that saves a config or a helper's settings hands its writes here,
+// each with what it was built on. Tune's save did all of this since 0.24.0; the arrow editor, the notification builder
+// and the recipes each did less, and that is where three bugs were (an edit made elsewhere overwritten, another
+// script's config replaced, a half-done change with no Undo).
+//
+// A write: { dom, id, to, on, name } (an automation's, script's or scene's config) or { helper: dom, id, to, on, name }
+// (a UI helper's settings, `to` without its id). `on` is what the tool read and built `to` on; null says it's new, and
+// nothing may be stored under the id. `name` is for the words.
+//
+// applyChanges(rec, writes): first every write's place is read; if any isn't what its tool read (`stale`), or a new
+// one's id is taken (`taken`), nothing at all is written. Then each is written through the recorder, which checks
+// again on the read it takes its undo from. A write that fails stops the rest: what was written is in `done` (the
+// recorder holds it, so the caller records its step whenever done has anything), the one that failed in `failed`
+// with its `error`.
+import { canon } from './constants.js';
+
+export const changeMoved = (w, now) => (w.on == null ? !!now : !now || canon(now) !== canon(w.on));
+
+export async function applyChanges(rec, writes) {
+  const out = { done: [], stale: [], taken: [], failed: null, error: null };
+  const now = await Promise.all(writes.map((w) => rec.read(w)));
+  writes.forEach((w, i) => { if (changeMoved(w, now[i])) (w.on == null ? out.taken : out.stale).push(w); });
+  if (out.stale.length || out.taken.length) return out;
+  for (const w of writes) {
+    try {
+      if (w.helper) await rec.helper(w.helper, 'update', Object.assign({}, w.to, { [w.helper + '_id']: w.id }), { on: w.on });
+      else await rec.saveConfig(w.dom, w.id, w.to, { on: w.on });
+      out.done.push(w);
+    } catch (e) {
+      // changed in the moment between the two reads: as stale as before it, but something may be written already
+      if (e && e.code === 'stale') out.stale.push(w); else if (e && e.code === 'taken') out.taken.push(w);
+      out.failed = w; out.error = e;
+      break;
+    }
+  }
+  return out;
+}

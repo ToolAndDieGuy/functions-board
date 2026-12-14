@@ -1,5 +1,32 @@
 # Changelog
 
+## Unreleased
+
+### Fixed (from an audit of the board's own code, 0.36.10)
+- **A name with markup in it is shown as text everywhere.** In five buttons (Problems' and Home health's "Edit …",
+  Why?'s "In …", Tune's "Explain …") an automation's, script's or label's name, or a key in a step's data, went into
+  the page as HTML. A button's text is now escaped by the button itself, so a caller can't forget to.
+- **A new notification can't replace another script.** A script whose entity id you renamed keeps its config under its
+  first id. The notification builder thought that id was free and saved the new script over it. It now takes an id no
+  script has, and a new config is refused if anything is stored under its id.
+- **Drawing or removing an arrow no longer undoes an edit made elsewhere.** The dialog saved the config it read when it
+  opened; an edit made meanwhile in Home Assistant's editor or on another board was lost, and it said "Saved". Now it
+  says the automation was changed and saves nothing. The recipes do the same when editing what they made.
+- **Deleting a function with its items, when the label can't be deleted:** the items were deleted, the board said only
+  "Could not delete", and nothing but a snapshot could bring them back. Now the message says the items were deleted
+  and the function wasn't, and Undo puts them back.
+- **An entity id renamed in Home Assistant is followed** without waiting for another change, and so is an area or a
+  floor renamed.
+- **The delete dialog says when it couldn't read** what a function contains, and offers to try again. It stayed on
+  "Checking…".
+- **Make this a setting:** if the new helper's entity didn't show up in time, the helper was left with nothing to take
+  it back. It is an undo step now.
+
+### Changed
+- **One way to change things.** The arrow editor, the notification builder, the recipes, the Tune panel and Template
+  Studio's "into an automation" now save through one path: only over what was read, nothing written when any place
+  has changed, and whatever was written before a failure is one undo step.
+
 ## 0.36.10 (2026-12-14)
 
 ### Improved (from a bug hunt of 0.36.6: a page left open, and a label that's gone)

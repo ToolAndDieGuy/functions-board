@@ -1,4 +1,4 @@
-import { CAPTURE_KEY, COLORS, HELPER_DOMAINS, HELPER_PLATFORMS, HELPER_TYPES, P, T, anchor, clash, dialog, dialogFoot, errText, esc, field } from '../lib/index.js';
+import { CAPTURE_KEY, COLORS, HELPER_DOMAINS, HELPER_PLATFORMS, HELPER_TYPES, P, T, anchor, clash, dialog, dialogFoot, errText, esc, field, btn, html } from '../lib/index.js';
 
 export const functionsPart = {
     /* ======================================================================================================
@@ -291,6 +291,14 @@ export const functionsPart = {
       m.hidden = false;
       m.innerHTML = dialog({ help: 'where-used#before-you-delete', icon: 'mdi:delete-outline', wide: true, title: T('delete_2', { name: esc(name) }), body: `<div class="muted">${T('checking_what_it_contains_and')}</div>`, foot: dialogFoot({ cancel: 'cancel' }) });
       const mineDlg = m.firstElementChild, still = () => !m.hidden && m.firstElementChild === mineDlg;
+      // (0.36.11, J06) a read that fails says so, in the dialog: it stayed on "Checking…" for good, with nothing said
+      try { return await this._deleteFnPlan(label, withItems, name, still); } catch (e) {
+        if (still()) m.innerHTML = dialog({ help: 'where-used#before-you-delete', icon: 'mdi:delete-outline', wide: true, title: T('delete_2', { name: esc(name) }), body: html`<div class="dwarn" role="alert"><ha-icon icon="mdi:alert-outline"></ha-icon><div><p>${T('del_unread', { e: errText(e) })}</p></div></div>`, foot: dialogFoot({ left: [btn({ kind: 'text', act: withItems ? 'fnm-delall' : 'fnm-del', icon: 'mdi:refresh', text: T('try_again'), data: { label } })], cancel: 'close' }) });
+        return undefined;
+      }
+    },
+    async _deleteFnPlan(label, withItems, name, still) {
+      const m = this._$.modal;
       await this._loadRegistries();
       const ents = this._ents.filter((e) => (e.labels || []).includes(label)).map((e) => e.entity_id);
       const devs = this._devs.filter((d) => (d.labels || []).includes(label)).map((d) => 'device:' + d.id);

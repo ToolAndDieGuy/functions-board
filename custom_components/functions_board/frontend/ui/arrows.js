@@ -260,17 +260,19 @@ export const arrowsPart = {
       }
       const { dom, id, n } = w.o, before = w.o.cfg, label = this._model && this._model.label;
       const text = w.mode === 'add' ? T('connect_and', { boxName: this._boxName(w.other), name: n.name }) : T('remove_from', { boxName: this._boxName(w.other), name: n.name });
-      const rec = this._rec();
-      try { await rec.saveConfig(dom, id, after); } catch (e) {
-        if (val) val.textContent = T('could_not_save_2', { e: errText(e) });
-        if (goBtn) goBtn.disabled = false;
+      // (0.36.11, J03) only over the config the dialog read when it opened: changed somewhere else meanwhile, it says so
+      // and saves nothing (lib/change.js). Undo puts back exactly the config it had (0.22.0: recorded by the gateway)
+      let r;
+      try { r = await this._apply([{ dom, id, on: before, to: after, name: n.name }], { label, text }); } catch (e) { r = { error: e }; }
+      const why = r.error && !r.done ? T('could_not_save_2', { e: errText(r.error) }) : this._applyWhy(r);
+      if (why) {
+        if (val) val.textContent = why;
+        if (goBtn) goBtn.disabled = !!(r.stale && r.stale.length);
         return;
       }
       if (!this._data.ui.yamlOk) { this._data.ui.yamlOk = true; this._save(); }
       this._arw = null; this._tst = null;
       this._closeModal();
-      // put back exactly the config it had, unless someone has changed it since (0.22.0: recorded by the gateway)
-      this._history(rec.step({ label, text }));
       this._toast(T('saved_through_home_assistant_s', { text }), [{ text: T('undo'), fn: () => this._undo() }]);
       this._configChanged();
     },
