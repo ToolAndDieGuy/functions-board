@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.36.4 (2026-12-14)
+
+### Fixed (from an independent bug hunt and audit: checks and Home health that tell the truth)
+- **A saved check passes only on what the sandbox followed.** One whose template read Home Assistant itself, that hit a
+  step, device action or trigger the sandbox doesn't follow, that's about an automation that isn't there any more, or
+  that stopped at the step limit is "can't tell", saying which, never a pass. Before, "doesn't run" about a deleted
+  automation passed.
+- **A check replays the states it captured**, attributes included. Before, a state captured with no attributes took
+  today's.
+- **A check bigger than a check may be isn't saved cut short**; the board says what's over. Before, the extra steps or
+  expectations were dropped without a word.
+- **The sandbox leaves `{% raw %}` blocks as written.**
+- **Check every function remembers checks that couldn't tell or weren't replayed**, and says so when opened again.
+  Before, closing and opening it turned them into "every check passed". A run remembered by an older version says what
+  else it found isn't known.
+- **Home health never calls a helper unused after a partial read.** If an automation, what helpers read or a dashboard
+  couldn't be read, it says what, and lists none. Deleting says the same and keeps what it can't be sure about.
+  Templates, history and traces that couldn't be read, or were past a limit, are said too.
+- **Home health reads blueprint automations as Home Assistant fills them in**, like any other.
+- **Unused blueprints are matched by kind**: an automation blueprint and a script blueprint can share a path.
+- **Two times are one conflict only when they're the same to the second** (7:30 and 07:30:00 are; 07:30:45 isn't).
+- **An unknown attribute is found from every recorded change**, and reported as not seen in that time.
+- **Home health and Where used read what's there now**, even with a version's tab open.
+
 ## 0.36.3 (2026-12-14)
 
 ### Fixed (from an independent audit: identity and references)

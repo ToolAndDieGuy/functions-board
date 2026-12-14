@@ -1014,7 +1014,7 @@ export const tunePart = {
       // what else reads the helper: none, its deletion is offered
       const read = await this._ha.soft(this._impactRead(), 'what else uses the helper', null);
       const left = [...eids].filter((e) => this._hass.states[e]);
-      const unused = read ? left.filter((e) => !this._impactFor(read, [e], new Set()).total) : [];
+      const unused = read && read.looked.complete ? left.filter((e) => !this._impactFor(read, [e], new Set()).total) : [];
       const acts = [{ text: T('undo'), fn: () => this._undo() }];
       if (unused.length === 1) acts.push({ text: T('set_del_helper'), fn: () => this._deleteItemDialog(unused[0]) });
       this._toast(unused.length === 1 ? T('set_unset_done_free', { name: hname }) : T('set_unset_done', { name: hname }), acts);

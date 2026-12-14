@@ -1,4 +1,4 @@
-import { P, T, ENTITY_RE, ORPHAN_DOMAINS, btn, unhtml, dialog, dialogFoot, errText, esc, findConfigIssues, findConflicts, attrRefs, attrSeen, findAttrIssues, findGoneReads, findLogicIssues, findOrphans, findProblems, findRunIssues, findUnusedBlueprints, row, section, tplFields, tplPlace, tplTraps } from '../lib/index.js';
+import { P, T, ENTITY_RE, ORPHAN_DOMAINS, btn, unhtml, dialog, dialogFoot, errText, esc, findConfigIssues, findConflicts, attrRefs, attrSeen, findAttrIssues, findGoneReads, findLogicIssues, findOrphans, findProblems, findRunIssues, findUnusedBlueprints, inputsOnly, row, section, tplFields, tplPlace, tplTraps } from '../lib/index.js';
 
 // (0.34.0) the template traps Home health lists across the home: what stops a template or makes it wrong (not the notes,
 // and not a missing default, which Template Studio says where you're writing one)
@@ -43,7 +43,8 @@ export const healthPart = {
       const states = this._hass.states;
       const conflicts = findConflicts(read.logic, (x) => this._reached(x));
       const helpers = Object.keys(states).filter((k) => ORPHAN_DOMAINS.has(k.split('.')[0]) && !(states[k].attributes && states[k].attributes.restored));
-      const orphans = findOrphans(helpers, read.uses);
+      // (0.36.4, B08) a helper is called unused only when everything that could use it was read
+      const orphans = read.looked.complete ? findOrphans(helpers, read.uses) : [];
       const config = findConfigIssues(read.logic.map((x) => {
         const st = states[x.id] || {};
         return { id: x.id, name: this._nameOf(x.id), state: st.state, hasId: x.id.startsWith('script.') || !!(st.attributes && st.attributes.id) };
@@ -51,7 +52,7 @@ export const healthPart = {
       // broken references in automations and scripts that aren't in any function (those in one are its Problems)
       const loose = read.logic.filter((x) => !this._hhFns(x.id).length && x.cfg && (states[x.id] || {}).state !== 'unavailable');
       const broken = findProblems(loose.map((x) => ({ key: x.id, refs: x.refs })), [], this._probCtx(null)).filter((p) => p.sev === 'error');
-      const traces = await this._ws({ type: 'trace/list', domain: 'automation' }, { optional: 'Home Assistant keeps traces only of automations with an id', fallback: [] });
+      const traces = await this._ws({ type: 'trace/list', domain: 'automation' }, { optional: 'traces that can\'t be read are said, not taken as no errors', fallback: null });
       if (!live()) return;
       const byItem = new Map(Object.keys(states).filter((k) => k.startsWith('automation.') && states[k].attributes && states[k].attributes.id).map((k) => [String(states[k].attributes.id), k]));
       const runs = findRunIssues(Array.isArray(traces) ? traces : [], (i) => byItem.get(String(i)) || null);
@@ -63,8 +64,8 @@ export const healthPart = {
       const bps = {};
       for (const dom of ['automation', 'script']) bps[dom] = await this._ws({ type: 'blueprint/list', domain: dom }, { optional: 'without the blueprints, unused ones aren\'t looked for', fallback: {} });
       if (!live()) return;
-      const blueprints = findUnusedBlueprints(bps, read.logic.map((x) => x.cfg));
-      r.res = { conflicts, orphans, config, broken, runs, logicIssues, gone, blueprints, tpl: null, attr: null, looked: read.looked };
+      const blueprints = findUnusedBlueprints(bps, read.logic);
+      r.res = { conflicts, orphans, config, broken, runs, runsMissed: !Array.isArray(traces), logicIssues, gone, blueprints, tpl: null, attr: null, looked: read.looked };
       if (live()) { r.busy = false; this._hhDraw(); }
       // every template's traps (each read by Home Assistant's own Jinja, a few at a time), and (0.35.0) the attributes
       // read held to the recorder's history: each drawn when it's ready
@@ -121,16 +122,18 @@ export const healthPart = {
           + btn({ kind: 'secondary', act: 'hh-run-stop', icon: 'mdi:stop', text: run.stop ? T('hh_run_stopping') : T('hh_run_stop'), disabled: run.stop });
       } else {
         if (last && last.ha && ver && last.ha !== ver) body += `<p class="hhnew">${T('hh_run_updated', { was: esc(last.ha), now: esc(ver) })}</p>`;
-        if (last && !run) body += `<p class="muted">${T('hh_run_last', { when: esc(this._snapWhen ? this._snapWhen(last.at) : new Date(last.at).toLocaleString()), ha: esc(last.ha || '?') })} ${last.failed ? P('hh_run_failed_n', last.failed) : T('hh_run_all_ok')}</p>`;
+        // (0.36.4, B07) a run kept before 0.36.4 counted only failures: what else it found isn't known, so it's not called a pass
+        if (last && !run) body += `<p class="muted">${T('hh_run_last', { when: esc(this._snapWhen ? this._snapWhen(last.at) : new Date(last.at).toLocaleString()), ha: esc(last.ha || '?') })} ${last.failed ? P('hh_run_failed_n', last.failed)
+          : last.v !== 2 ? T('hh_run_old') : last.unsure || last.notrun ? P('hh_run_unsure_fns', last.unsure + last.notrun) : T('hh_run_all_ok')}</p>`;
         body += btn({ kind: 'primary', act: 'hh-run', icon: 'mdi:flask-outline', text: P('hh_run_btn', withChecks.length) });
       }
       if (run) {
-        const bad = run.done.filter((x) => x.failed || x.unsure);
+        const bad = run.done.filter((x) => x.failed || x.unsure || x.notrun);
         const sum = run.end ? (run.cancelled ? T('hh_run_cancelled', { done: run.done.length, n: run.n }) : bad.length ? P('hh_run_bad_n', bad.length) : T('hh_run_good', { n: run.n })) : '';
         body += (sum ? `<p class="${bad.length ? 'hhbad' : 'muted'}">${esc(sum)}</p>` : '')
           + bad.map((x) => row({
             key: 'run-' + x.label, cls: 'hhrow', lead: `<ha-icon icon="${x.failed ? 'mdi:alert-circle' : 'mdi:alert'}"></ha-icon>`,
-            title: `<b>${esc(this._fnName(x.label))}</b>`, sub: [x.failed ? P('hh_run_fn_failed', x.failed) : '', x.unsure ? P('hh_run_fn_unsure', x.unsure) : ''].filter(Boolean).join(' · '),
+            title: `<b>${esc(this._fnName(x.label))}</b>`, sub: [x.failed ? P('hh_run_fn_failed', x.failed) : '', x.unsure ? P('hh_run_fn_unsure', x.unsure) : '', x.notrun ? P('hh_run_fn_notrun', x.notrun) : ''].filter(Boolean).join(' · '),
             actions: [{ act: 'hh-fn', icon: 'mdi:alert-circle-outline', text: T('hh_open_problems'), data: { label: x.label } }].map((b) => btn({ kind: 'text', ...b })),
           })).join('');
       }
@@ -148,15 +151,20 @@ export const healthPart = {
         if (run.stop || this._hh !== r) break;
         Object.assign(run, { i, label: labels[i] });
         this._hhDraw();
-        await this._runChecks(labels[i], null, true);
-        const ps = this._checkProblems(labels[i]);
-        run.done.push({ label: labels[i], failed: ps.filter((p) => p.kind === 'c_failed').length, unsure: ps.filter((p) => p.kind === 'c_unsure').length });
+        // (0.36.4, B07, D28) counted from what this replay did: a check it couldn't replay is "not run", and a
+        // function whose replay threw is too, never a pass
+        let got;
+        try { got = await this._runChecks(labels[i], null, true); }
+        catch (e) { got = null; this._ha.report('task', 'check every function', e); }
+        const n = this._checksOf(labels[i]).length;
+        run.done.push(got ? { label: labels[i], failed: got.failed, unsure: got.unsure, notrun: Math.max(0, got.n - got.done) } : { label: labels[i], failed: 0, unsure: 0, notrun: n || 1 });
         if (!(await this._clock.sleep(0))) { run.stop = true; break; }
       }
       run.end = true;
       run.cancelled = run.done.length < run.n;
       if (!run.cancelled) {
-        this._data.ui.healthRun = { at: Date.now(), ha: (this._hass.config && this._hass.config.version) || '', n: run.n, failed: run.done.filter((x) => x.failed).length };
+        const count = (k) => run.done.filter((x) => x[k]).length;
+        this._data.ui.healthRun = { v: 2, at: Date.now(), ha: (this._hass.config && this._hass.config.version) || '', n: run.n, failed: count('failed'), unsure: count('unsure'), notrun: count('notrun') };
         this._save();
         this._renderList();
       }
@@ -190,18 +198,23 @@ export const healthPart = {
     async _hhAttrs(logic, live) {
       const states = this._hass.states;
       const refs = attrRefs(logic.filter((x) => x.cfg)).filter((x) => states[x.ent]);
-      const ents = [...new Set(refs.map((x) => x.ent))].sort().slice(0, ATTR_MAX);
-      if (!ents.length) return { list: [], n: 0 };
-      const to = Date.now(), from = to - ATTR_DAYS * 86400000, hist = {};
+      const every = [...new Set(refs.map((x) => x.ent))].sort(), ents = every.slice(0, ATTR_MAX);
+      if (!ents.length) return { list: [], n: 0, missed: 0, capped: 0 };
+      // (0.36.4, B12) every recorded change, attribute-only ones too (significant_changes_only off): an attribute that
+      // showed only between two states is seen. (B08) a part of the history that couldn't be read is counted, and its
+      // entities aren't judged
+      const to = Date.now(), from = to - ATTR_DAYS * 86400000, hist = {}, unread = new Set();
       for (let i = 0; i < ents.length; i += ATTR_AT_ONCE) {
+        const part = ents.slice(i, i + ATTR_AT_ONCE);
         const got = await this._ws({ type: 'history/history_during_period', start_time: new Date(from).toISOString(), end_time: new Date(to).toISOString(),
-          entity_ids: ents.slice(i, i + ATTR_AT_ONCE), include_start_time_state: true, significant_changes_only: true, minimal_response: false, no_attributes: false },
-        { optional: 'without the recorder\'s history, the attributes read aren\'t checked', fallback: {} });
+          entity_ids: part, include_start_time_state: true, significant_changes_only: false, minimal_response: false, no_attributes: false },
+        { optional: 'a part of the history that can\'t be read is counted and its entities left out', fallback: null });
         if (!live()) return null;
+        if (!got) part.forEach((e) => unread.add(e));
         Object.assign(hist, got || {});
       }
-      const list = findAttrIssues(refs, attrSeen(hist), { state: (id) => states[id] || null });
-      return { list, n: ents.length, to };
+      const list = findAttrIssues(refs.filter((x) => !unread.has(x.ent)), attrSeen(hist), { state: (id) => states[id] || null });
+      return { list, n: ents.length, to, missed: unread.size, capped: every.length - ents.length };
     },
     _hhLogicSec() {
       const attr = this._hh.res.attr, list = (this._hh.res.logicIssues || []).concat(attr ? attr.list : []), nm = (k) => esc(this._nameOf(k));
@@ -219,17 +232,18 @@ export const healthPart = {
         return row({ key: 'lg-' + i + '-' + x.kind + '-' + x.id, cls: 'hhrow', lead: `<ha-icon icon="${x.kind === 'never_state' ? 'mdi:help-rhombus-outline' : x.kind === 'unknown_attr' ? 'mdi:tag-off-outline' : x.kind === 'wrong_kind' ? 'mdi:swap-horizontal' : 'mdi:identifier'}"></ha-icon>`,
           title, sub: esc(`${where[x.at] || ''} · ${this._hhWhere(x.id)}`) + (x.kind === 'unknown_attr' ? ' · ' + esc(x.has.length ? T('hh_attr_has', { list: x.has.slice(0, 8).join(', ') + (x.has.length > 8 ? T('and_more', { n: x.has.length - 8 }) : '') }) : T('hh_attr_has_none')) : ''),
           actions: [btn({ kind: 'text', act: 'hh-edit', icon: 'mdi:pencil-outline', text: T('hh_open_ha'), data: { key: x.id } })] });
-      }).join('') : attr ? this._hhNone(T('hh_logic_none')) : '') + (attr ? '' : `<p class="muted" role="status">${T('hh_attr_reading')}</p>`);
+      }).join('') : attr ? this._hhNone(T('hh_logic_none')) : '') + (attr ? '' : `<p class="muted" role="status">${T('hh_attr_reading')}</p>`)
+        + (attr && (attr.missed || attr.capped) ? `<p class="hhbad" role="status">${esc([attr.missed ? P('hh_attr_missed', attr.missed) : '', attr.capped ? P('hh_attr_capped', attr.capped) : ''].filter(Boolean).join(' '))}</p>` : '');
       return section({ key: 'logic', title: this._hhHead(T('hh_logic_title'), list.length), body });
     },
     // ---- (0.34.0) every template's traps (Template Studio's own), each read by Home Assistant's Jinja
     async _hhTemplates(logic, live) {
       const all = [];
-      logic.forEach((x) => { if (x.cfg && !x.cfg.use_blueprint) tplFields(x.cfg).forEach((f) => all.push({ id: x.id, f })); });
-      const texts = [...new Set(all.map((x) => x.f.template))].slice(0, TPL_MAX), parsed = new Map();
+      logic.forEach((x) => { if (x.cfg && !inputsOnly(x.cfg)) tplFields(x.cfg).forEach((f) => all.push({ id: x.id, f })); });
+      const every = [...new Set(all.map((x) => x.f.template))], texts = every.slice(0, TPL_MAX), parsed = new Map();
       for (let i = 0; i < texts.length; i += TPL_AT_ONCE) {
         const part = texts.slice(i, i + TPL_AT_ONCE);
-        const got = await Promise.all(part.map((t) => this._ws({ type: 'functions_board/template_parse', template: t }, { optional: 'a template that can\'t be read is left out of the list', fallback: null })));
+        const got = await Promise.all(part.map((t) => this._ws({ type: 'functions_board/template_parse', template: t }, { optional: 'a template that can\'t be read is counted', fallback: null })));
         if (!live()) return null;
         part.forEach((t, j) => parsed.set(t, got[j]));
       }
@@ -240,14 +254,16 @@ export const healthPart = {
         const traps = tplTraps(p, { limited: !!f.limited, exists }).filter((t) => HH_TRAPS.has(t.id));
         if (traps.length) out.push({ id, place: f.place, path: f.path, template: f.template, limited: !!f.limited, traps });
       });
-      return { list: out, n: texts.length, of: all.length };
+      // (0.36.4, B08) what couldn't be read (no answer) and what was past the cap are said, not taken as clear
+      return { list: out, n: texts.length, of: all.length, missed: texts.filter((t) => !parsed.get(t)).length, capped: every.length - texts.length };
     },
     _hhTplSec() {
       const t = this._hh.res.tpl;
       if (!t) return section({ key: 'tpl', title: T('hh_tpl_title'), body: `<p class="muted" role="status">${T('hh_tpl_reading')}</p>` });
       const nm = (k) => esc(this._nameOf(k));
       this._hh.tplRows = t.list;
-      const body = `<p class="vnote">${P('hh_tpl_note', t.n)}</p>` + (t.list.length ? t.list.map((x, i) => row({
+      const short = [t.missed ? P('hh_tpl_missed', t.missed) : '', t.capped ? P('hh_tpl_capped', t.capped) : ''].filter(Boolean).join(' ');
+      const body = `<p class="vnote">${P('hh_tpl_note', t.n)}</p>` + (short ? `<p class="hhbad" role="status">${esc(short)}</p>` : '') + (t.list.length ? t.list.map((x, i) => row({
         key: 'tpl-' + i + '-' + x.id, cls: 'hhrow', lead: `<ha-icon icon="${x.traps.some((y) => y.sev === 'error') ? 'mdi:alert-circle' : 'mdi:code-braces'}"></ha-icon>`,
         title: T('hh_tpl_row', { name: nm(x.id), place: esc(tplPlace(x.path)) }),
         sub: x.traps.map((y) => esc(unhtml(y.text))).join(' · '),
@@ -281,8 +297,11 @@ export const healthPart = {
     // ---- helpers nothing uses
     _hhOrphanSec() {
       const { orphans, looked } = this._hh.res;
-      const what = [P('hh_looked_logic', looked.logic), looked.helpers ? T('hh_looked_helpers') : '', T('hh_looked_groups'), looked.nodered ? T('hh_looked_nr') : '', looked.dashboards ? P('hh_looked_dash', looked.dashboards) : T('hh_looked_dash_none')].filter(Boolean).join(', ');
-      const body = `<p class="vnote">${T('hh_orphan_note', { what: esc(what) })}</p>` + (orphans.length ? orphans.map((id) => row({
+      const what = [P('hh_looked_logic', looked.read), looked.helpers ? T('hh_looked_helpers') : '', T('hh_looked_groups'), looked.nodered ? T('hh_looked_nr') : '', looked.dashboards ? P('hh_looked_dash', looked.dashboards) : T('hh_looked_dash_none')].filter(Boolean).join(', ');
+      // (0.36.4, B08) what couldn't be read: no helper is called unused then
+      const missed = [looked.read < looked.logic ? P('hh_missed_logic', looked.logic - looked.read) : '', this._storeMode === 'shared' && !looked.helpers ? T('hh_missed_helpers') : '',
+        looked.helpersCapped ? T('hh_missed_helpers_cap') : '', looked.dashMissed ? P('hh_missed_dash', looked.dashMissed) : ''].filter(Boolean).join(', ');
+      const body = `<p class="vnote">${T('hh_orphan_note', { what: esc(what) })}</p>` + (!looked.complete ? `<p class="hhbad" role="status">${esc(T('hh_orphan_incomplete', { what: missed || T('hh_missed_some') }))}</p>` : orphans.length ? orphans.map((id) => row({
         key: 'orph-' + id, cls: 'hhrow', lead: '<ha-icon icon="mdi:link-variant-off"></ha-icon>', title: `<b>${esc(this._nameOf(id))}</b> <small>${esc(id)}</small>`, sub: esc(this._hhWhere(id)),
         actions: [btn({ kind: 'text', act: 'hh-settings', icon: 'mdi:cog-outline', text: T('hh_settings'), data: { key: id } })].concat(this._hhFns(id).length ? [btn({ kind: 'text', act: 'hh-go', icon: 'mdi:crosshairs-gps', text: T('prob_show'), data: { key: id, label: this._hhFns(id)[0] } })] : []),
       })).join('') : this._hhNone(T('hh_orphan_none')));
@@ -325,7 +344,7 @@ export const healthPart = {
           title: text, sub: esc(this._hhWhere(x.id)),
           actions: [btn({ kind: 'text', act: 'hh-traces', icon: 'mdi:timeline-clock-outline', text: T('hh_traces'), data: { key: x.id } })],
         });
-      }).join('') : this._hhNone(T('hh_runs_none')));
+      }).join('') : this._hh.res.runsMissed ? `<p class="hhbad" role="status">${esc(T('hh_runs_missed'))}</p>` : this._hhNone(T('hh_runs_none')));
       return section({ key: 'runs', title: this._hhHead(T('hh_runs_title'), list.length), body });
     },
     // ---- actions: Home Assistant's own pages, or the function (the dialog closes first)

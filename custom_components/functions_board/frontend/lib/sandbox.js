@@ -906,7 +906,7 @@ export class Sandbox {
   _step() {
     if (++this.steps <= SBX_LIMIT || this.halted) return;
     this.halted = true;
-    this._log({ kind: 'note', warn: true, text: T('sbx_loop', { n: SBX_LIMIT }) });
+    this._log({ kind: 'note', warn: true, gap: 'halted', text: T('sbx_loop', { n: SBX_LIMIT }) });
     this.stopAll();
     throw SBX_CANCEL;
   }
@@ -929,7 +929,9 @@ export class Sandbox {
   async start() {
     this._fresh();
     const not = [];
-    this.items.forEach((it) => { if (it.kind === 'automation') this._trigs(it).forEach((t) => { const p = this._plat(t); if (t.enabled !== false && !SBX_PLATS.has(p) && !this._espec(p)) not.push(`${this._name(it.id)}: ${p}`); }); });
+    // (0.36.4, D25) an automation with a trigger the sandbox doesn't follow: nothing here can say it doesn't run
+    this.unfollowed = new Set();
+    this.items.forEach((it) => { if (it.kind === 'automation') this._trigs(it).forEach((t) => { const p = this._plat(t); if (t.enabled !== false && !SBX_PLATS.has(p) && !this._espec(p)) { not.push(`${this._name(it.id)}: ${p}`); this.unfollowed.add(it.id); } }); });
     if (not.length) this._log({ kind: 'note', text: T('sbx_not_followed', { list: [...new Set(not)].join(', ') }) });
     toList(this.o.notes).forEach((text) => this._log({ kind: 'note', text: String(text) }));
     if (this.mq.size) this._log({ kind: 'note', text: T('sbx_mqtt_list', { list: [...this.mq.keys()].map((id) => this._name(id)).join(', ') }) });
@@ -976,7 +978,8 @@ export class Sandbox {
   async userRun(id, checkConds, ti, vars) {
     this._fresh();
     const it = this.items.get(id);
-    if (!it) return;
+    // (0.36.4, D08) run something that isn't here (deleted, not read): said, so a check can't pass on nothing having run
+    if (!it) { this._log({ kind: 'note', warn: true, gap: 'missing', key: id, text: T('sbx_run_missing', { name: this._name(id) }) }); return; }
     if (it.kind === 'script') {
       const cause = this._log({ kind: 'trigger', key: id, text: T('sbx_run_by_you'), by: 'you', src: null });
       this._start(it, Object.assign({}, vars || {}), cause, { conds: checkConds });
@@ -2267,11 +2270,11 @@ export class Sandbox {
     if (a.device_id && a.domain && a.type) {
       const x = sbxDevAct(a, this.o.entityOf);
       if (x) return this._call(x[0], { data: x[1], target: { entity_id: x[2] } }, run);
-      this._log({ kind: 'call', key: run.item.id, cause: run.cause, svc: T('sbx_device_act', { type: a.type }), ents: ['device:' + a.device_id], unknown: true });
+      this._log({ kind: 'call', key: run.item.id, cause: run.cause, svc: T('sbx_device_act', { type: a.type }), ents: ['device:' + a.device_id], unknown: true, gap: 'action' });
       return;
     }
     if (a.set_conversation_response !== undefined) return;
-    this._log({ kind: 'note', key: run.item.id, cause: run.cause, text: T('sbx_unknown_step', { k: Object.keys(a).join(', ') }) });
+    this._log({ kind: 'note', key: run.item.id, cause: run.cause, gap: 'action', text: T('sbx_unknown_step', { k: Object.keys(a).join(', ') }) });
   }
   // a branch taken (an if's then or else, a choose's default), for coverage
   _mark(a, branch) { const x = this.cres.get(a) || {}; x[branch] = true; this.cres.set(a, x); }
@@ -2816,6 +2819,16 @@ export function sbxRewrite(t) {
       j++;
     }
     if (end < 0) { res += raw.slice(next); break; }
+    // (0.36.4, D17) {% raw %} … {% endraw %}: text, as Jinja reads it, kept exactly as written
+    if (ch === '%' && /^[-+]?\s*raw\s*[-+]?$/.test(raw.slice(next + 2, end))) {
+      const er = /\{%[-+]?\s*endraw\s*[-+]?%\}/g;
+      er.lastIndex = end + 2;
+      const m = er.exec(raw);
+      if (!m) { res += raw.slice(next); break; }
+      res += raw.slice(next, m.index + m[0].length);
+      pos = m.index + m[0].length;
+      continue;
+    }
     let openEnd = next + 2, closeStart = end;
     if (raw[openEnd] === '-' || raw[openEnd] === '+') openEnd++;
     if (closeStart > openEnd && (raw[closeStart - 1] === '-' || raw[closeStart - 1] === '+')) closeStart--;
@@ -2853,10 +2866,19 @@ export function sbxDoStep(eng, s) {
 }
 export const CHECK_EXP = new Set(['state', 'ran', 'stopped', 'notran']);
 // what a check may hold, and no more (it's kept in the layout, shared and synced)
+// (0.36.4, D23) the limits a check is held to; one over them is cut, and the cut is kept (cut: what), so it's never
+// replayed as though it were whole
+export const CHECK_MAX = { start: 300, steps: 100, answers: 50, expect: 100, items: 300 };
+export function checkOver(c) {
+  if (!c || typeof c !== 'object') return [];
+  const n = (v) => (Array.isArray(v) ? v.length : 0);
+  return Object.keys(CHECK_MAX).filter((k) => (k === 'start' ? Object.keys(c.start && typeof c.start === 'object' ? c.start : {}).length : n(c[k])) > CHECK_MAX[k]);
+}
 export function cleanCheck(c) {
   if (!c || typeof c !== 'object' || !SAFE_ID.test(String(c.id))) return null;
+  const cut = new Set([...checkOver(c), ...(Array.isArray(c.cut) ? c.cut.filter((k) => k in CHECK_MAX || k === 'value') : [])]);
   const str = (v, n) => String(v == null ? '' : v).slice(0, n), id = (v) => (typeof v === 'string' && v.length < 300 ? v : null);
-  const plain = (v) => { try { const j = JSON.stringify(v == null ? {} : v); return j.length <= 4000 ? JSON.parse(j) : {}; } catch (e) { return {}; } };
+  const plain = (v) => { try { const j = JSON.stringify(v == null ? {} : v); if (j.length <= 4000) return JSON.parse(j); } catch (e) { /* cut below */ } cut.add('value'); return {}; };
   const start = {};
   Object.entries(c.start && typeof c.start === 'object' ? c.start : {}).slice(0, 300).forEach(([k, v]) => {
     if (EXACT_RE.test(k) && v && typeof v === 'object') start[k] = { state: str(v.state, 255), attributes: plain(v.attributes) };
@@ -2882,13 +2904,19 @@ export function cleanCheck(c) {
   const expect = (Array.isArray(c.expect) ? c.expect : []).slice(0, 100).filter((x) => x && CHECK_EXP.has(x.k) && id(x.id)).map((x) => (x.k === 'state' ? { k: 'state', id: x.id, state: str(x.state, 255) } : { k: x.k, id: x.id }));
   const items = (Array.isArray(c.items) ? c.items : []).filter((k) => typeof k === 'string' && /^(automation|script)\.[a-z0-9_]+$/.test(k)).slice(0, 300);
   if (!steps.length || !expect.length) return null;
-  return { id: String(c.id), name: str(c.name, 160) || 'Check', at: Number.isFinite(+c.at) ? Math.round(+c.at) : Date.now(), start, items, steps, answers, expect };
+  return Object.assign({ id: String(c.id), name: str(c.name, 160) || 'Check', at: Number.isFinite(+c.at) ? Math.round(+c.at) : Date.now(), start, items, steps, answers, expect }, cut.size ? { cut: [...cut].sort() } : {});
 }
 // replay one: o is what the board's sandbox gets (states, items, tz, tpl, resolve, fetch, name, condText). Returns
 // { ok, unsure (a question it had no answer for), res: [{ ok, got }] per expectation, log }
+// (0.36.4) a check is only a pass when the sandbox followed all of it: a template that read the real house (partly), a
+// step or device action it doesn't know, a run of something not there, steps stopped by the loop limit, or a check cut to
+// the limits makes it unsure (gaps), never a pass. "Doesn't run" about an automation with a trigger it doesn't follow is
+// unsure too: nothing here could have started it
 export async function runCheck(c, o) {
   const states = Object.assign({}, o.states);
-  Object.entries(c.start).forEach(([k, v]) => { states[k] = Object.assign({}, o.states[k] || {}, { state: v.state, attributes: Object.keys(v.attributes || {}).length ? v.attributes : (o.states[k] || {}).attributes || {} }); });
+  // (0.36.4, D10) the states as they were captured, attributes and all (none captured: none), at the check's own time
+  const when = new Date(c.at).toISOString();
+  Object.entries(c.start).forEach(([k, v]) => { states[k] = Object.assign({}, o.states[k] || {}, { state: v.state, attributes: v.attributes || {}, last_changed: when, last_updated: when }); });
   const answers = c.answers.slice();
   let unsure = null;
   const eng = new Sandbox(Object.assign({}, o, {
@@ -2904,14 +2932,31 @@ export async function runCheck(c, o) {
   for (const s of c.steps) await sbxDoStep(eng, s);
   await eng.settle();
   const runs = (k) => eng.log.filter((e) => e.kind === 'run' && e.key === k).map((e) => e.outcome);
+  const gaps = [];
+  const gap = (why, extra) => { if (!gaps.some((g) => g.why === why && g.id === (extra && extra.id))) gaps.push(Object.assign({ why }, extra || {})); };
+  if (c.cut && c.cut.length) gap('cut', { what: c.cut.join(', ') });
+  eng.log.forEach((e) => {
+    if (e.gap) gap(e.gap, e.key ? { id: e.key } : null);
+    if (e.partly && e.partly.length) gap('partly', { id: e.key, what: [].concat(e.partly).join(', ') });
+  });
   const res = c.expect.map((x) => {
     if (x.k === 'state') { const st = eng.get(x.id), got = st ? String(st.state) : null; return { ok: got === x.state, got }; }
     const r = runs(x.id), got = r.length ? r.join(', ') : 'none';
     if (x.k === 'ran') return { ok: r.includes('finished'), got };
     if (x.k === 'stopped') return { ok: r.includes('stopped') && !r.includes('finished'), got };
+    // (0.36.4, D08) "doesn't run" about something the sandbox doesn't hold, or can't start: unsure, not a pass
+    if (!eng.items.has(x.id)) gap('missing', { id: x.id });
+    else if (eng.unfollowed && eng.unfollowed.has(x.id)) gap('trigger', { id: x.id });
     return { ok: !r.includes('finished'), got };
   });
-  return { ok: !unsure && res.every((r) => r.ok), unsure, res, log: eng.log, eng };
+  if (!unsure && gaps.length) {
+    const g = gaps[0], name = g.id ? (o.name ? o.name(g.id) : g.id) : '';
+    const what = g.what || '';
+    const text = { cut: () => T('chk_gap_cut', { what }), partly: () => T('chk_gap_partly', { name, what }), action: () => T('chk_gap_action', { name }), halted: () => T('chk_gap_halted'),
+      missing: () => T('chk_gap_missing', { name }), trigger: () => T('chk_gap_trigger', { name }) }[g.why] || (() => T('chk_gap_other'));
+    unsure = text() + (gaps.length > 1 ? ' ' + P('chk_gap_more', gaps.length - 1) : '');
+  } else if (unsure) unsure = T('chk_gap_ask', { what: unsure });
+  return { ok: !unsure && res.every((r) => r.ok), unsure, gaps, res, log: eng.log, eng };
 }
 
 // ---- replay from history (0.11.2): Home Assistant's history (history/history_during_period, compressed rows: s

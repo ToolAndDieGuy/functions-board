@@ -6294,8 +6294,8 @@ test('0.35.0 Home health: an attribute an entity hasn\'t had in the recorder\'s 
   await fbq(page, '.lfoot [data-act="hh-open"]').click();
   const text = () => el(page, (b) => { const x = b._$.modal.querySelector('.fbsec[data-key="logic"]'); return x ? x.textContent.replace(/\s+/g, ' ') : ''; });
   const logic = await until(async () => { const x = await text(); return /HG dim/.test(x) && !/Reading the recorder/.test(x) ? x : null; }, 20000);
-  check('0.35.0 an attribute the light hasn\'t had in its history, with the one it likely meant', /HG dim reads Bed Light's "brightnes" attribute, which it hasn't had in the last \d+ days: did you mean "brightness"\?/.test(logic), logic);
-  check('0.35.0 ... one it never had and nothing like it, with what it has had', /"hg_mode" attribute, which it hasn't had in the last \d+ days of history/.test(logic) && /It has had: brightness, color_mode, [^·]*hg_scene/.test(logic), logic);
+  check('0.35.0 an attribute the light hasn\'t had in its history, with the one it likely meant', /HG dim reads Bed Light's "brightnes" attribute, not seen on it in the last \d+ days: did you mean "brightness"\?/.test(logic), logic);
+  check('0.35.0 ... one it never had and nothing like it, with what it has had', /"hg_mode" attribute, not seen on it in the last \d+ days of history/.test(logic) && /It has had: brightness, color_mode, [^·]*hg_scene/.test(logic), logic);
   check('0.35.0 ... not one it has had, nor one Home Assistant names for lights (transition)', !/"hg_scene"/.test(logic) && !/"transition"/.test(logic), logic);
   check('0.35.0 Home health attributes: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
@@ -6466,5 +6466,60 @@ test('0.36.3 Replace: what changed since the scan isn\'t written over, two made 
   check('0.36.3 (D18) a version put back only in part isn\'t marked as the active one, and the toast says so',
     !(fake.vactive && fake.vactive[garage] && fake.vactive[garage].id === ver.id) && toasts.some((t) => /put back in part/.test(t) && /isn.t marked as made from this version/.test(t)), { active: fake.vactive && fake.vactive[garage], toasts });
   check('0.36.3 nothing unknown asked', fake.unknown.length === 0, fake.unknown);
+  await ctx.close();
+});
+
+test('0.36.4 Home health tells the truth: a check that couldn\'t tell isn\'t a pass, nothing is called unused on a partial read, and the whole home reads what\'s there now', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await setMode(page, 'full');
+  const garage = await openFn(page, /garage/i);
+  const text = (key) => el(page, (b, k) => { const x = b._$.modal.querySelector(`.fbsec[data-key="${k}"]`); return x ? x.textContent.replace(/\s+/g, ' ') : ''; }, key);
+  const open = async () => {
+    await el(page, (b) => { b._closeModal(); b._store.changed('cfg:'); });
+    await fbq(page, '.lfoot [data-act="hh-open"]').click();
+    await fbq(page, '.modal .hhdlg .fbsec[data-key="runs"]').waitFor({ timeout: 20000 });
+  };
+  // (B07, D08) a check about an automation that isn't there: it can't tell, so it's never a pass
+  await el(page, (b, label) => b._setChecks(label, [
+    { id: 'gone1', name: 'The gone one never runs', at: Date.now(), start: {}, items: [], answers: [], steps: [{ op: 'run', id: 'automation.not_there_any_more' }], expect: [{ k: 'notran', id: 'automation.not_there_any_more' }] },
+  ]), garage);
+  await fake.setState('input_boolean.hh_forgotten', 'off', { friendly_name: 'HH forgotten' });
+  await until(() => el(page, (b) => !!b._hass.states['input_boolean.hh_forgotten'] || null), 10000);
+  await open();
+  await fbq(page, '.modal [data-act="hh-run"]').click();
+  await until(() => el(page, (b) => (b._hh && b._hh.run && b._hh.run.end) || null), 20000);
+  const run = await text('run');
+  check('0.36.4 (B07) a function whose check couldn\'t tell needs a look', /1 function needs a look/.test(run) && /1 check couldn.t tell/.test(run), run);
+  const kept = await el(page, (b) => b._data.ui.healthRun);
+  check('0.36.4 ... and it\'s kept as such: none failed, one unsure', kept && kept.v === 2 && kept.failed === 0 && kept.unsure === 1, kept);
+  await open();
+  check('0.36.4 ... opened again, it isn\'t "every check passed"', /couldn.t tell/.test(await text('run')) && !/every check passed/.test(await text('run')), await text('run'));
+  await el(page, (b) => { b._data.ui.healthRun = { at: Date.now(), ha: b._hass.config.version, n: 1, failed: 0 }; });
+  await open();
+  check('0.36.4 ... a run kept by an older version, which counted only failures, isn\'t called a pass either', /isn.t known/.test(await text('run')) && !/every check passed/.test(await text('run')), await text('run'));
+  check('0.36.4 ... (everything read: the helper nothing uses is listed)', /HH forgotten/.test(await text('orph')), await text('orph'));
+
+  // (B08) one automation's config can't be read: no helper is called unused
+  const autoKey = await el(page, (b) => [...b._model.nodes.keys()].find((k) => k.startsWith('automation.')));
+  const ws = fake.ws.bind(fake);
+  fake.ws = async (m) => { if (m.type === 'automation/config' && m.entity_id === autoKey) throw Object.assign(new Error('Busy'), { code: 'unknown_error' }); return ws(m); };
+  page.allowFail = [/automation\/config/];
+  await open();
+  const orph = await text('orph');
+  check('0.36.4 (B08) an automation that couldn\'t be read: no helper is called unused, and it says what couldn\'t be read', !/HH forgotten/.test(orph) && /could be read \(1 automation or script\)/.test(orph), orph);
+  fake.ws = ws;
+
+  // (D27) with a version's tab open, the whole home still reads what Home Assistant has now
+  const cfgId = fake.states.get(autoKey).attributes.id;
+  const got = await el(page, async (b, [k, l]) => {
+    b._store.changed('cfg:');
+    const old = { alias: 'As the version had it', triggers: [], actions: [] };
+    b._ver = { label: l, id: 'v', snap: { items: { [k]: { cfg: old } } }, cfgs: new Map([[k, old]]) };
+    const verRead = await b._fetchConfig(k), read = await b._usesRead({});
+    b._ver = null;
+    return { ver: verRead && verRead.alias, whole: (read.logic.find((x) => x.id === k) || {}).cfg };
+  }, [autoKey, garage]);
+  check('0.36.4 (D27) a version tab\'s own reads are the version\'s; the whole home\'s are what\'s there now', got.ver === 'As the version had it' && got.whole && got.whole.alias === fake.autos[cfgId].alias, got);
+  check('0.36.4 nothing unknown asked', fake.unknown.length === 0, fake.unknown);
   await ctx.close();
 });

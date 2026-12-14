@@ -738,10 +738,12 @@ export class FunctionsBoard extends HTMLElement {
       // a saved version's own configs, while its tab is open
       const V = this._ver, it = V && V.snap.items[entityId];
       if (it && it.cfg && /^(automation|script)\./.test(entityId)) return this._verCfg(entityId, it);
-      // configs are kept for a minute; saving, reloading or closing the editor drawer makes them stale, and one read
-      // before that is never taken as current (the store)
-      return this._store.asOfNow('cfg:' + entityId, 60000);
+      return this._liveConfig(entityId);
     }
+    // what Home Assistant holds now, whatever tab is open (0.36.4, D27: the whole home's reads never take a version's).
+    // Configs are kept for a minute; saving, reloading or closing the editor drawer makes them stale, and one read before
+    // that is never taken as current (the store)
+    _liveConfig(entityId) { return this._store.asOfNow('cfg:' + entityId, 60000); }
     async _readConfig(entityId) {
       // one in the registry that isn't loaded (left over, disabled, its YAML gone) has no config to read: Home
       // Assistant answers not_found, which would be reported as a failure every time (the problems list shows it)
@@ -4159,21 +4161,25 @@ export class FunctionsBoard extends HTMLElement {
     // resolved, what derived helpers read, the Node-RED flows last read and, with o.dash, the dashboards; then the
     // engine's index. o.cfg(e): a config as a version tab holds it. o.live(): false once the asker has moved on (null
     // then). `looked` says what was looked through, for the words ("Nothing the board looked through …").
+    // (0.36.4, B08) `looked.complete` is false when anything couldn't be read (an automation's config, the helpers' sources,
+    // a dashboard) or was cut to a cap: nothing is then said to be unused
     async _usesRead(o = {}) {
       const live = () => !o.live || o.live();
       const ids = this._logicIds();
-      const cfgs = await Promise.all(ids.map((e) => (o.cfg ? o.cfg(e) : this._fetchConfig(e))));
+      const cfgs = await Promise.all(ids.map((e) => (o.cfg ? o.cfg(e) : this._liveConfig(e))));
       if (!live()) return null;
       const known = (x) => this._known(x);
       const logic = ids.map((e, i) => ({ id: e, cfg: cfgs[i] || null, refs: cfgs[i] ? analyze(cfgs[i], e.startsWith('script.'), known).refs : [] }));
       await this._reachPrep(logic.flatMap((x) => x.refs));
       if (!live()) return null;
-      let sources = {};
+      let sources = {}, helpersOk = false, helpersCapped = false;
       if (this._storeMode === 'shared') {
-        const ask = this._ents.filter((e) => HELPER_PLATFORMS.has(e.platform)).map((e) => e.entity_id).slice(0, 500);
-        const r = ask.length ? await this._ws({ type: 'functions_board/sources', entity_ids: ask }, { fallback: null }) : null;
+        const all = this._ents.filter((e) => HELPER_PLATFORMS.has(e.platform)).map((e) => e.entity_id);
+        const r = all.length ? await this._ws({ type: 'functions_board/sources', entity_ids: all.slice(0, 500) }, { fallback: null }) : { sources: {} };
         if (!live()) return null;
         sources = (r && r.sources) || {};
+        helpersOk = !!r;
+        helpersCapped = all.length > 500;
       }
       const dashboards = o.dash ? await this._readDashboards() : [];
       if (!live()) return null;
@@ -4183,15 +4189,22 @@ export class FunctionsBoard extends HTMLElement {
         isGroup: (id) => { const e = this._entMap.get(id); return !!(e && e.platform === 'group'); },
         sources, nodered: groups, dashboards,
       });
-      return { uses, logic, dashboards, sources, looked: { logic: ids.length, read: logic.filter((x) => x.cfg).length, helpers: this._storeMode === 'shared', nodered: groups.length > 0, dashboards: o.dash ? dashboards.length : null } };
+      const read = logic.filter((x) => x.cfg).length, dashMissed = (dashboards && dashboards.missed) || 0;
+      const looked = { logic: ids.length, read, helpers: helpersOk, helpersCapped, nodered: groups.length > 0, dashboards: o.dash ? dashboards.length : null, dashMissed };
+      looked.complete = read === ids.length && (this._storeMode !== 'shared' || (helpersOk && !helpersCapped)) && !dashMissed;
+      return { uses, logic, dashboards, sources, looked };
     }
     // every dashboard's config, read only (0.25.0; Replace reads them the same way): the default one and those listed.
     // One Home Assistant makes by itself has no config: left out
     async _readDashboards() {
-      const list = await this._ws({ type: 'lovelace/dashboards/list' }, { optional: 'dashboards are only looked through, never needed', fallback: [] });
+      const list = await this._ws({ type: 'lovelace/dashboards/list' }, { optional: 'dashboards are only looked through; a list that can\'t be read is counted', fallback: null });
       const out = [];
+      // (0.36.4, B08) one that couldn't be read is counted (out.missed), not taken as having nothing on it
+      out.missed = Array.isArray(list) ? 0 : 1;
       for (const d of [{ url_path: null, title: T('rep_dash_default') }].concat(Array.isArray(list) ? list : [])) {
-        const cfg = await this._ws({ type: 'lovelace/config', url_path: d.url_path }, { optional: 'a dashboard Home Assistant makes by itself has no config to read', fallback: null });
+        let cfg = null;
+        try { cfg = await this._ws({ type: 'lovelace/config', url_path: d.url_path }, { optional: 'a dashboard Home Assistant makes by itself has no config to read; any other failure is counted' }); }
+        catch (e) { if (!(e && e.code === 'config_not_found')) out.missed++; }
         if (cfg && typeof cfg === 'object' && !cfg.strategy) out.push({ id: d.url_path || 'default', path: d.url_path || 'lovelace', title: d.title || d.url_path || T('rep_dash_default'), cfg });
       }
       return out;
@@ -4214,6 +4227,8 @@ export class FunctionsBoard extends HTMLElement {
       const keep = (imp && imp.keep) || [];
       const users = names(keep.map((u) => this._impactWho(u)));
       if (keep.length) return plain ? T('shared_used_by', { names: users }) : T('stays_used_by', { names: users });
+      // (0.36.4, B08) not everything could be read: what uses it isn't known, so it stays
+      if (!imp || imp.incomplete) return plain ? null : T('stays_unread');
       if (plain) return null;
       const with_ = (p.siblings || []).filter((x) => x !== p.id && !mine.includes(x));
       if (with_.length) return T('stays_set_up_with', { names: names(with_.map((x) => this._nameOf(x))) });
@@ -4228,7 +4243,8 @@ export class FunctionsBoard extends HTMLElement {
     // Impact Preview (0.27.0, lib/impact.js): who uses these, outside what goes with them, from the uses engine.
     // _impactRead once per dialog (dash: the dashboards too); _impactFor per item
     async _impactRead(dash = true) { return this._usesRead({ dash }); }
-    _impactFor(read, ids, skip) { return impactOf(ids, read.uses, { skip, fnsOf: (k) => this._fnsOfKey(k) }); }
+    // (0.36.4, B08) incomplete: not everything could be read, so "nothing uses it" isn't known
+    _impactFor(read, ids, skip) { return Object.assign(impactOf(ids, read.uses, { skip, fnsOf: (k) => this._fnsOfKey(k) }), { incomplete: !(read.looked && read.looked.complete) }); }
     _impactWho(u) {
       if (u.kind === 'nodered') return T('node_red_named', { name: u.name });
       if (u.kind === 'dashboard') return T('imp_on_dash', { title: u.title });
@@ -4236,6 +4252,7 @@ export class FunctionsBoard extends HTMLElement {
     }
     // the list, by function: "In Garage: Garage: left open (automation), Open minutes (helper)"
     _impactHtml(imp, lead) {
+      if (imp && imp.incomplete && !imp.total) return `<div class="dwarn impprev"><ha-icon icon="mdi:alert-outline"></ha-icon><div><p>${esc(T('imp_incomplete'))}</p></div></div>`;
       if (!imp || !imp.total) return '';
       const kind = (u) => (u.kind === 'logic' ? (u.who.startsWith('script.') ? T('imp_k_script') : T('imp_k_auto')) : u.kind === 'helper' ? T('imp_k_helper') : u.kind === 'group' ? T('imp_k_group') : u.kind === 'nodered' ? T('node_red') : T('imp_k_dash'));
       const groups = imp.byFn.map(([fn, us]) => `<li><b>${esc(fn ? T('cz_in_fn', { fn: this._fnName(fn) }) : T('imp_no_fn'))}</b>: ${us.map((u) => `${esc(u.kind === 'nodered' ? u.name : u.kind === 'dashboard' ? u.title : this._nameOf(u.who))} <span class="ik">(${esc(kind(u))})</span>`).join(', ')}</li>`).join('');

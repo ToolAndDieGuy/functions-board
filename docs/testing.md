@@ -41,7 +41,23 @@ scripts or helpers changes, and when you open the function. It runs in the sandb
 
 **When one fails**, it becomes a red [problem](problems.md) on the function ("Door left open closes it after 15 min:
 the door ended open"), and the list's count goes up. **Replay** plays it in the sandbox, step by step, so you can see
-where it went differently. A check that can't be sure (it needs an answer it didn't get) is an amber problem.
+where it went differently.
+
+**A check that can't tell** is an amber problem, never a pass. That's when:
+
+- it needs an answer it didn't get;
+- a template read Home Assistant itself instead of the check's states (it reads something the check didn't capture);
+- an automation has a step, a device action or a trigger the sandbox doesn't follow (a "doesn't run" about one whose
+  trigger it can't follow can't be told);
+- it's about an automation or script that isn't there any more (deleted, or it couldn't be read);
+- the sandbox stopped it at its step limit (it may loop).
+
+The problem says which. A check replays the states it captured, attributes included, as they were then: an attribute an
+entity has today doesn't creep into an old check.
+
+**Limits.** A check holds at most 100 steps, 100 expectations, 50 answers, 300 starting states and 300 pieces, and
+values of 4,000 characters. One that's bigger isn't saved cut short: the board says what's over, so you can make it
+shorter.
 
 **Managing checks.** The sandbox drawer lists the function's checks, each with:
 
@@ -70,7 +86,7 @@ of [versions](versions.md) and [snapshots](snapshots.md).
 ## Check every function
 
 [Home health](home-health.md) has **Check every function**: it replays every function's saved checks, one function
-after another, and lists the functions with a failing check. Do it after Home Assistant updates. When the board sees
+after another, and lists the functions with a check that failed, couldn't tell, or couldn't be replayed. Do it after Home Assistant updates. When the board sees
 that Home Assistant's version has changed since every function was last checked, the **Home health** button in Tools is
 marked, and the dialog says from what version to what.
 
