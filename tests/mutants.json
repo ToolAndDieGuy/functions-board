@@ -3965,8 +3965,8 @@
  {
   "name": "replace: its writes not recorded, so Undo leaves them (0.22.0)",
   "file": "custom_components/functions_board/frontend/ui/replace.js",
-  "find": "          await this._repWrite(it, it.after, rec);",
-  "replace": "          await this._repWrite(it, it.after);",
+  "find": "      try { res = await applyChanges(rec, writes); } catch (e) { r.busy = false; r.err = errText(e); this._repDraw(); return; }",
+  "replace": "      try { res = await applyChanges(this._rec(), writes); } catch (e) { r.busy = false; r.err = errText(e); this._repDraw(); return; }",
   "suite": "board-regress",
   "only": "0.20.0 Replace entity",
   "expect": "Undo"
@@ -6066,8 +6066,8 @@
  {
   "name": "Replace: what changed since the scan written over (0.36.3, D07)",
   "file": "custom_components/functions_board/frontend/ui/replace.js",
-  "find": "          if (await this._repStale(it)) throw Object.assign(new Error(T('rep_stale')), { code: 'stale' });",
-  "replace": "          if (false) throw Object.assign(new Error(T('rep_stale')), { code: 'stale' });",
+  "find": "      try { res = await applyChanges(rec, writes); } catch (e) { r.busy = false; r.err = errText(e); this._repDraw(); return; }",
+  "replace": "      try { for (const w of writes) w.on = await rec.read(w); res = await applyChanges(rec, writes); } catch (e) { r.busy = false; r.err = errText(e); this._repDraw(); return; }",
   "suite": "board-regress",
   "only": "0.36.3",
   "expect": "0.36.3 .D07. the automation changed since the scan"
@@ -6079,7 +6079,7 @@
   "replace": "      const skipBoard = chosen.length > 0 && doneItems.length === 0;",
   "suite": "board-regress",
   "only": "0.36.3",
-  "expect": "0.36.3 ... and with it not changed, the function's layout"
+  "expect": "0.36.12 ... a write refused by Home Assistant"
  },
  {
   "name": "Replace: a conflict written as an item (0.36.3, D06)",
@@ -6737,5 +6737,38 @@
   "replace": "        await rec.saveConfig(dom, cfgId, cfg);",
   "suite": "static",
   "expect": "saved over what it read"
+ },
+ {
+  "name": "Replace: with an item changed since the scan, the rest written anyway (0.36.12)",
+  "file": "custom_components/functions_board/frontend/ui/replace.js",
+  "find": "      if (!res.done.length && res.stale.length) {",
+  "replace": "      if (false) {",
+  "suite": "board-regress",
+  "only": "0.36.3",
+  "expect": "0.36.12 Replace: with one item changed since the scan nothing is changed"
+ },
+ {
+  "name": "recorder: a setup-flow helper's settings saved over a change made elsewhere (0.36.12)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "    if ('on' in opt) onCheck(`the settings of ${entryId}`, was.values, opt.on);",
+  "replace": "",
+  "suite": "change",
+  "expect": "the Recorder itself refuses settings"
+ },
+ {
+  "name": "change: a setup-flow helper's place not read before the writes (0.36.12)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "  read(w) { return w.entry ? this._flowValues(w.entry) : w.helper",
+  "replace": "  read(w) { return w.entry ? w.on : w.helper",
+  "suite": "change",
+  "expect": "its settings changed since they were read"
+ },
+ {
+  "name": "change: every place read at once (0.36.12)",
+  "file": "custom_components/functions_board/frontend/lib/change.js",
+  "find": "Array.from({ length: Math.min(READ_AT_ONCE, writes.length) }, one)",
+  "replace": "Array.from({ length: writes.length }, one)",
+  "suite": "change",
+  "expect": "16 at a time"
  }
 ]

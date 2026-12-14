@@ -1,4 +1,4 @@
-import { EXACT_RE, P, REGID_RE, T, analyze, btn, canon, dialog, dialogFoot, errText, esc, field, ghostDeviceRefs, replaceInChecks, replaceInConfig, replaceInLayout, replaceInText, row, section, seg, suggestDeviceMapping, suggestReplacements, tag } from '../lib/index.js';
+import { EXACT_RE, P, REGID_RE, T, analyze, applyChanges, btn, canon, dialog, dialogFoot, errText, esc, field, ghostDeviceRefs, replaceInChecks, replaceInConfig, replaceInLayout, replaceInText, row, section, seg, suggestDeviceMapping, suggestReplacements, tag } from '../lib/index.js';
 
 // 0.20.1: helpers set up in Settings whose options name entities (read and written through their options flow)
 const REP_HELPERS = new Set(['template', 'group', 'min_max', 'threshold', 'derivative', 'utility_meter', 'integration', 'statistics', 'switch_as_x', 'trend', 'filter', 'history_stats', 'mold_indicator', 'generic_thermostat', 'generic_hygrostat']);
@@ -468,13 +468,6 @@ export const replacePart = {
         + '</div>';
     },
 
-    // one item written: a UI automation, script or scene through its config, a helper through its options flow
-    // (0.22.0: w, the recorder of Replace's undo step)
-    _repWrite(it, cfg, w = this._w) {
-      if (it.kind === 'automation' || it.kind === 'script' || it.kind === 'scene') return w.saveConfig(it.kind, it.cfgId, cfg);
-      return w.flowWrite(it.entryId, cfg);
-    },
-
     // (0.22.0: through the write gateway's flow driver, as Template Studio's)
     async _repReadTplOptions(entryId) {
       const r = await this._w.flowRead(entryId, { optional: 'a template helper whose options flow cannot be read is flagged as manual', fallback: null });
@@ -648,17 +641,6 @@ export const replacePart = {
       }
     },
 
-    // (0.36.3, D07) an item as it is now, against what the scan read: true when it changed since (or can't be read)
-    async _repStale(it) {
-      let now = null;
-      if (it.kind === 'automation' || it.kind === 'script' || it.kind === 'scene') {
-        now = await this._api('GET', `config/${it.kind}/config/${encodeURIComponent(it.cfgId)}`, undefined, { optional: 'read again just before writing; gone or unreadable stops it', fallback: null });
-      } else if (it.entryId) {
-        const opts = await this._repReadTplOptions(it.entryId);
-        now = opts ? opts.values : null;
-      } else return false;
-      return !now || canon(now) !== canon(it.before);
-    },
     async _repApply() {
       const r = this._rep;
       if (!r || !r.plan || !this._full() || r.busy) return;
@@ -675,17 +657,27 @@ export const replacePart = {
 
       // every write recorded for one undo step (0.22.0): Undo checks nothing was changed elsewhere since
       const rec = this._rec();
-      const doneItems = [], doneLabels = [], errs = [];
-      for (const it of chosen) {
-        try {
-          // (0.36.3, D07) what the scan saw, read again just before: changed since (edited elsewhere), it isn't
-          // written over; the person scans again
-          if (await this._repStale(it)) throw Object.assign(new Error(T('rep_stale')), { code: 'stale' });
-          await this._repWrite(it, it.after, rec);
-          doneItems.push(it);
-        } catch (e) {
-          errs.push(`${it.name}: ${errText(e)}`);
-        }
+      // (0.36.12) the items go through the one way to change things (lib/change.js), each over what the scan read: any
+      // of them changed since (edited elsewhere), and nothing at all is changed; the person scans again. 0.36.3 skipped
+      // the one that had changed and wrote the rest, which left a home half replaced.
+      const isCfg = (it) => it.kind === 'automation' || it.kind === 'script' || it.kind === 'scene';
+      const writes = chosen.map((it) => (isCfg(it)
+        ? { dom: it.kind, id: it.cfgId, to: it.after, on: it.before, name: it.name, it }
+        : { entry: it.entryId, id: it.id, to: it.after, on: it.before, name: it.name, it }));
+      let res;
+      try { res = await applyChanges(rec, writes); } catch (e) { r.busy = false; r.err = errText(e); this._repDraw(); return; }
+      if (!res.done.length && res.stale.length) {
+        r.busy = false;
+        r.err = P('rep_stale_all', res.stale.length, { name: res.stale.slice(0, 3).map((w) => w.name).join(', ') });
+        this._repDraw();
+        return;
+      }
+      const doneItems = res.done.map((w) => w.it), doneLabels = [], errs = [];
+      // a write that failed stops the rest: what was changed is one step, the rest is said
+      if (res.failed) {
+        errs.push(`${res.failed.name}: ${res.stale.length ? T('rep_stale') : errText(res.error)}`);
+        const left = chosen.length - doneItems.length - 1;
+        if (left > 0) errs.push(P('rep_left', left));
       }
 
       const unlabelOld = r.includeLabels && r.unlabelOld && !(chosen.length > 0 && errs.length > 0);

@@ -6462,13 +6462,45 @@ test('0.36.3 Replace: what changed since the scan isn\'t written over, two made 
   fake.autos[cfgId].alias = 'Edited elsewhere';
   page.allowFail = [/./];
   await fbq(page, '.repdlg [data-act="rep-apply"]').click();
-  await until(() => el(page, (b) => b._$.modal.hidden || null), 10000);
+  // (0.36.12) through the one way to change things: one item changed since the scan, and nothing at all is changed
+  await until(() => el(page, (b) => (b._rep && !b._rep.busy && b._rep.err) || null), 10000);
   check('0.36.3 (D07) the automation changed since the scan is left as it is now: not written over with what the scan made',
     fake.autos[cfgId].alias === 'Edited elsewhere' && JSON.stringify(fake.autos[cfgId]).includes('light.bed_light'), fake.autos[cfgId]);
   const layAfter = await el(page, (b, l) => JSON.stringify(b._data.layouts[l].nodes), garage);
   check('0.36.3 ... and with it not changed, the function\'s layout still names the bed light', plan.lay > 0 && layAfter === layBefore && layAfter.includes('light.bed_light'), { lay: plan.lay, layBefore, layAfter });
-  check('0.36.3 ... the other automation, unchanged since the scan, was changed', JSON.stringify(fake.autos.fbfb_other_bed).includes('light.ceiling_lights'), fake.autos.fbfb_other_bed);
+  const said = await el(page, (b) => ({ open: !b._$.modal.hidden, text: b._$.modal.textContent.replace(/\s+/g, ' '), steps: b._hist ? b._hist.length : null }));
+  check('0.36.12 Replace: with one item changed since the scan nothing is changed, the other automation neither, and the dialog stays open saying to scan again',
+    !JSON.stringify(fake.autos.fbfb_other_bed).includes('light.ceiling_lights') && said.open && /changed somewhere else since the scan/.test(said.text) && /Scan again/.test(said.text), { other: fake.autos.fbfb_other_bed, said: said.text.slice(-300) });
   check('0.36.3 ... the scene too, untouched', fake.sceneCfgs.both.entities['light.bed_light'].state === 'on');
+  // scanned again, it is built on the edit and everything goes
+  await el(page, (b) => { b._store.changed('cfg:'); return b._repScan(); });
+  await until(() => el(page, (b) => (b._rep && !b._rep.scanning && b._rep.plan && !b._rep.err) || null), 10000);
+  await fbq(page, '.repdlg [data-act="rep-apply"]').click();
+  await until(() => el(page, (b) => b._$.modal.hidden || null), 10000);
+  check('0.36.12 ... scanned again, both automations are changed, the edit made elsewhere kept',
+    fake.autos[cfgId].alias === 'Edited elsewhere' && !JSON.stringify(fake.autos[cfgId]).includes('light.bed_light') && JSON.stringify(fake.autos.fbfb_other_bed).includes('light.ceiling_lights'), [fake.autos[cfgId], fake.autos.fbfb_other_bed]);
+  await el(page, (b) => b._undo());
+  await fake.idle(400);
+  check('0.36.12 ... and Undo puts both back in one step',
+    JSON.stringify(fake.autos[cfgId]).includes('light.bed_light') && !JSON.stringify(fake.autos.fbfb_other_bed).includes('light.ceiling_lights') && fake.autos[cfgId].alias === 'Edited elsewhere', [fake.autos[cfgId], fake.autos.fbfb_other_bed]);
+
+  // a write Home Assistant refuses stops the rest: the board's layout and checks stay with the old entity
+  const layMid = await el(page, (b, l) => JSON.stringify(b._data.layouts[l].nodes), garage);
+  const api0 = fake.api.bind(fake);
+  fake.api = async (method, p, body) => { if (method === 'POST' && p === 'config/automation/config/fbfb_other_bed') throw Object.assign(new Error('Refused'), { code: 'home_assistant_error' }); return api0(method, p, body); };
+  await el(page, (b) => { b._store.changed('cfg:'); b._repOpen({ from: 'light.bed_light' }); });
+  await el(page, (b) => b._repPick('rep_to_ent', 'light.ceiling_lights'));
+  await fbq(page, '.repdlg [data-act="rep-scope"][data-v="home"]').click();
+  await until(() => el(page, (b) => (b._rep && !b._rep.scanning && b._rep.plan && b._rep.plan.items.length >= 2) || null), 10000);
+  await fbq(page, '.repdlg [data-act="rep-apply"]').click();
+  await until(() => el(page, (b) => b._$.modal.hidden || null), 10000);
+  await fake.idle(400);
+  fake.api = api0;
+  const layFail = await el(page, (b, l) => JSON.stringify(b._data.layouts[l].nodes), garage);
+  check('0.36.12 ... a write refused by Home Assistant: that automation is as it was, and the function\'s layout still names the bed light',
+    !JSON.stringify(fake.autos.fbfb_other_bed).includes('light.ceiling_lights') && layFail === layMid && layFail.includes('light.bed_light'), { layMid, layFail });
+  await el(page, (b) => b._undo());
+  await fake.idle(400);
 
   // (D18) Make active where a part can't be put back: done, said, and the version isn't marked active
   const snap = await el(page, (b, l) => b._verSnapshot(l), garage);

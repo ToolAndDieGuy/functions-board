@@ -74,9 +74,11 @@ As soon as both are picked, the board looks by itself ("Scanning automations, sc
 updated (and which failed, if any). Until there's something to replace, the button is off and says why ("Pick both to
 see what changes", "Tick at least one place").
 
-Each item is read again just before it's changed. One edited since the scan (in Home Assistant's editor, say) is left as
-it is now and listed as changed since: scan again to include it. If any item couldn't be changed, the function's layout
-and saved checks are left as they were, so the board doesn't name the new one where Home Assistant still uses the old.
+Every item is read again just before anything is changed. If one was edited since the scan (in Home Assistant's editor,
+say), nothing at all is changed and the dialog says which: scan again to work on it as it is now. A replacement done in
+some places and not others is worse than one not done. If Home Assistant refuses an item, the ones after it are left
+alone, what was changed is one step for Undo, and the function's layout and saved checks stay as they were, so the board
+doesn't name the new one where Home Assistant still uses the old.
 
 **Undo** puts everything back: configs, helper settings and labels. The [snapshot](snapshots.md) taken before the
 session's first change has it all too.

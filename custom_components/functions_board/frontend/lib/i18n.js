@@ -1,4 +1,4 @@
-export const VERSION = '0.36.11';
+export const VERSION = '0.36.12';
 export const REPO_URL = 'https://github.com/ToolAndDieGuy/functions-board';
 // (0.33.0) a page of the documentation (docs/<page>.md, '#anchor' allowed), for the version installed: a plain link
 // on the project page, as REPO_URL is. tests/static.test.js holds every one to a page and heading that exist.
@@ -2701,6 +2701,8 @@ export const STR = {
     rep_sec_manual: 'To change by hand',
     rep_man_conflict: 'two would become one with different values ({key}): change it by hand, so nothing is lost',
     rep_stale: 'changed since the scan, so it wasn\'t written over; scan again',
+    rep_stale_all: { one: '{name} was changed somewhere else since the scan, so nothing was changed. Scan again to work on it as it is now.', other: '{n} items were changed somewhere else since the scan ({name}), so nothing was changed. Scan again to work on them as they are now.' },
+    rep_left: { one: '1 more item was not changed', other: '{n} more items were not changed' },
     rep_board_kept: 'The function\'s layout and saved checks were left as they were, since not every item could be changed.',
     rep_manual_note: 'Home Assistant can\'t change YAML files or Node-RED flows from here: change these yourself.',
     rep_k_tpl: 'Template helper',
