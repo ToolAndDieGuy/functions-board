@@ -118,8 +118,8 @@ Toggles, numbers, texts, dropdowns, dates, buttons, counters, timers and schedul
 helper, group, scene, Node-RED flow or dashboard names**. It says what it looked through ("13 automations and scripts,
 the helpers that read others, groups and scenes, 1 dashboard").
 
-If anything that could use a helper couldn't be read (an automation's config, what helpers read, a dashboard), no helper
-is listed: it says what couldn't be read instead. Open Home health again to try again. Deleting something (its dialog's
+If anything that could use a helper couldn't be read (an automation's config, what helpers read, a dashboard, or
+Node-RED's flows when Node-RED's integration is set up and the board hasn't read them), no helper is listed: it says what couldn't be read instead. Open Home health again to try again. Deleting something (its dialog's
 **What uses it**) says the same, and keeps what it can't be sure about.
 
 You may still use one by hand, or another integration may, so it never says one is safe to remove. Before deleting

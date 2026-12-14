@@ -491,7 +491,7 @@ export const versionsPart = {
       });
     },
     async _verRestoreGo() {
-      const p = this._verPending, m = this._$.modal, val = m.querySelector('.aval'), goBtn = m.querySelector('[data-act="ver-restore-go"]');
+      const p = this._verPending, m = this._$.modal, val = m.querySelector('.aval'), goBtn = m.querySelector('[data-act="ver-restore-go"]'), box = m.firstElementChild;
       if (!p) return;
       const choices = new Map([...m.querySelectorAll('select.vextra[data-k]')].map((s) => [s.dataset.k, s.value]));
       const backup = !!(m.querySelector('input[name="vbackup"]') || {}).checked;
@@ -613,8 +613,10 @@ export const versionsPart = {
       }
       // the board as it was laid out
       if (snap.layout) { this._data.layouts[label] = Object.assign(cleanLayout(JSON.parse(JSON.stringify(snap.layout))) || {}, { view: (this._data.layouts[label] || {}).view || null }); this._save(); }
+      // (0.36.6, D32) its dialog is closed only while it's the one open (another opened meanwhile stays)
+      const ours = !m.hidden && m.firstElementChild === box;
       this._verPending = null;
-      this._closeModal();
+      if (ours) this._closeModal();
       this._store.changed('cfg:');
       this._ver = null;
       this._$.board.classList.remove('vview');

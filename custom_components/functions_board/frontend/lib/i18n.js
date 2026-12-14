@@ -1,4 +1,4 @@
-export const VERSION = '0.36.5';
+export const VERSION = '0.36.6';
 export const REPO_URL = 'https://github.com/ToolAndDieGuy/functions-board';
 // (0.33.0) a page of the documentation (docs/<page>.md, '#anchor' allowed), for the version installed: a plain link
 // on the project page, as REPO_URL is. tests/static.test.js holds every one to a page and heading that exist.
@@ -873,7 +873,7 @@ export const STR = {
     diag_about_h: 'Diagnostics',
     diag_about_p: 'For an issue or a forum post: a file made here, anonymized or with real names, as you choose. Nothing is sent anywhere.',
     diag_always: 'Always: the board\'s settings, layouts, notes and tests, the list of saved versions, and the Node-RED flow summary.',
-    diag_anon: 'Anonymized: names, IDs, addresses, keys and free text replaced with stand-ins (the same one wherever a thing appears)',
+    diag_anon: 'Anonymized: names, IDs, addresses, keys and free text replaced with stand-ins (the same one wherever a thing appears). It\'s done by rules, so look through the file before you post it: something typed where the board doesn\'t expect it can slip through.',
     diag_btn: 'Diagnostics…',
     diag_choose: 'Choose anonymized or real names first.',
     diag_copied: 'Diagnostics copied',
@@ -2623,6 +2623,7 @@ export const STR = {
     set_why_range: 'The range must hold the value now ({v}), with a step above 0',
     set_step: 'Make {name} a setting',
     set_done: { one: '{name} is now a setting, read in {n} place. Change it here, and it changes at once.', other: '{name} is now a setting, read in {n} places. Change it here, and it changes at once.' },
+    set_not_found: 'the helper was made, but Home Assistant didn\'t show its entity, so nothing was changed to read it',
     set_err: 'Could not finish {name}: {e}. What was done can be undone.',
     set_live: 'Live',
     set_reads: 'Setting: {name}',
@@ -2846,7 +2847,7 @@ export const STR = {
     shared_used_by: 'used outside this function by {names}',
     stays_also_in: 'stays: it\'s also in {fns}',
     stays_unread: 'stays: not everything that could use it could be read',
-    imp_incomplete: 'Not everything that could use it could be read (an automation, a dashboard or what helpers read), so whether anything uses it isn\'t known.',
+    imp_incomplete: 'Not everything that could use it could be read (an automation, a dashboard, what helpers read or Node-RED\'s flows), so whether anything uses it isn\'t known.',
     stays_used_by: 'stays: used outside this function by {names}',
     stays_set_up_with: 'stays: deleting it would also delete {names}, set up with it, which isn\'t in this function',
     shared_items_stay: 'What\'s shared is never deleted: a piece also in another function, or used by something outside this one, stays where it is and only leaves this function.',
@@ -3314,8 +3315,8 @@ export const STR = {
     hh_orphan_incomplete: 'Not every place that could use a helper could be read ({what}), so no helper is listed as unused. Open Home health again to try again.',
     hh_missed_logic: { one: '{n} automation or script', other: '{n} automations and scripts' },
     hh_missed_helpers: 'what helpers read',
-    hh_missed_helpers_cap: 'what helpers read, past the first 500',
     hh_missed_dash: { one: '{n} dashboard', other: '{n} dashboards' },
+    hh_missed_nr: 'Node-RED\'s flows (switch on Layout → Show → Show Node-RED flows to have them read)',
     hh_missed_some: 'something',
     hh_orphan_none: 'Every helper is used by something the board looked through.',
     hh_looked_logic: { one: '{n} automation or script', other: '{n} automations and scripts' },

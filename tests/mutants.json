@@ -6200,7 +6200,7 @@
  {
   "name": "uses: a read that missed something taken as complete (0.36.4, B08)",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "      looked.complete = read === ids.length && (this._storeMode !== 'shared' || (helpersOk && !helpersCapped)) && !dashMissed;",
+  "find": "      looked.complete = read === ids.length && (this._storeMode !== 'shared' || helpersOk) && !dashMissed && !nrMissed;",
   "replace": "      looked.complete = true;",
   "suite": "board-regress",
   "only": "0.36.4",
@@ -6335,5 +6335,71 @@
   "replace": "    current = board.check_revs.get(label, 0)\n    if False:",
   "suite": "backend",
   "expect": "older_read|conflict"
+ },
+ {
+  "name": "restore: a device's name and area put back with its labels (0.36.6, D19)",
+  "file": "custom_components/functions_board/frontend/lib/restore.js",
+  "find": "device: ['labels'], area: ['labels'] };",
+  "replace": "device: ['labels', 'name_by_user', 'area_id'], area: ['labels'] };",
+  "suite": "restore",
+  "expect": "D19 ... and only its labels"
+ },
+ {
+  "name": "restore: an unlabelled device taken as gone (0.36.6, D19)",
+  "file": "custom_components/functions_board/frontend/lib/restore.js",
+  "find": "      if (t && !n && kind !== 'entity') { if ((t.labels || []).length) step('changed', 'registry'); continue; }",
+  "replace": "",
+  "suite": "restore",
+  "expect": "D19 a device with no label now"
+ },
+ {
+  "name": "diagnostics: a secret key's dict walked key by key (0.36.6, D29)",
+  "file": "custom_components/functions_board/diagnostics.py",
+  "find": "        if key and key.lower() in REDACTED_KEYS and isinstance(v, (dict, list)):\n            return \"[redacted]\"",
+  "replace": "        if False:\n            return \"[redacted]\"",
+  "suite": "backend",
+  "expect": "redacts_whatever"
+ },
+ {
+  "name": "uses: Node-RED's unread flows ignored (0.36.6, D30)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "&& !dashMissed && !nrMissed;",
+  "replace": "&& !dashMissed;",
+  "suite": "board-regress",
+  "only": "0.36.6",
+  "expect": "0.36.6 .D30."
+ },
+ {
+  "name": "delete dialog: drawn over the one opened since (0.36.6, D32)",
+  "file": "custom_components/functions_board/frontend/ui/functions.js",
+  "find": "      const plan = await this._howDelete(id), read = await this._impactRead();\n      if (!still()) return;",
+  "replace": "      const plan = await this._howDelete(id), read = await this._impactRead();",
+  "suite": "board-regress",
+  "only": "0.36.6",
+  "expect": "0.36.6 .D32."
+ },
+ {
+  "name": "templates: names and descriptions taken as templates (0.36.6, D34)",
+  "file": "custom_components/functions_board/frontend/lib/tpl/fields.js",
+  "find": "    if (path.length && NOT_RENDERED.has(path[path.length - 1])) return;",
+  "replace": "",
+  "suite": "tpl",
+  "expect": "D34"
+ },
+ {
+  "name": "YAML: an unfilled blueprint shown without it (0.36.6, D36)",
+  "file": "custom_components/functions_board/frontend/lib/snapshot_yaml.js",
+  "find": "    if (!inputsOnly(cfg)) delete cfg.use_blueprint;",
+  "replace": "    delete cfg.use_blueprint;",
+  "suite": "snapshot_yaml",
+  "expect": "D36. an unfilled"
+ },
+ {
+  "name": "YAML: a comment's later lines not comments (0.36.6, D36)",
+  "file": "custom_components/functions_board/frontend/lib/snapshot_yaml.js",
+  "find": "const comment = (lines) => lines.flatMap((l) => String(l).split(/\\r\\n|\\r|\\n/)).map((l) => '# ' + l).join('\\n');",
+  "replace": "const comment = (lines) => lines.map((l) => '# ' + l).join('\\n');",
+  "suite": "snapshot_yaml",
+  "expect": "every line of a comment"
  }
 ]

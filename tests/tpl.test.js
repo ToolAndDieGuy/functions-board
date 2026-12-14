@@ -180,6 +180,16 @@ const { tplCompile, tplCleanSpec, tplDecompile } = lib;
   check('0.36.5 (D22) a place holding another template than the one picked is refused, not replaced', !!other && tplPut(cfg, { as: 'replace', path: ['actions', 0, 'data', 'brightness'], was: '{{ 1 }}' }, '{{ 7 }}').actions[0].data.brightness === '{{ 7 }}', other && other.message);
 }
 
+// ---- 0.36.6 (D34) the templates of a config: only what Home Assistant renders
+{
+  const { tplFields } = lib;
+  const cfg = { alias: 'Says {{ x }} in its name', description: 'Use {{ states("a.b") }} here', fields: { level: { description: '{{ 1 }}', example: '{% if %}' } },
+    actions: [{ alias: 'Step {{ y }}', action: 'light.turn_on', data: { brightness: '{{ 10 }}' } }], trigger_variables: { v: '{{ 2 }}' } };
+  const fs = tplFields(cfg);
+  check('0.36.6 (D34) names, descriptions and a script\'s field definitions aren\'t templates; a step\'s data and trigger variables are (those limited)',
+    fs.map((f) => f.template).join('|') === '{{ 10 }}|{{ 2 }}' && fs[1].limited && !fs[0].limited, fs.map((f) => f.path.join('.')));
+}
+
 // ---- the helper a template is saved as (tplHelper): its form for Home Assistant's flow, and the same as YAML
 {
   const { tplHelper, tplAction, tplActionRead, tplKindsFor } = lib;

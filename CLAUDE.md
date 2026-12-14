@@ -497,6 +497,12 @@ label; American English; the toolbar keeps its words.
   then). `EditorWatch._queue` recovers from a failed look; a failed first read isn't watched. Template Studio keeps
   `tw.placeOf` and finds it again by text (`tplPut`'s `where.was`). `tplparse.py` answers places in UTF-16 (`_u16`).
   `latest()` in `cause.js` prefers at or before. `durLike` keeps milliseconds. `mergeInto` gives ids of their own.
+- **Validation targets** (0.36.6, an audit): restore's `REG.device` is labels only, and a device or area absent from
+  now (unlabelled) is `changed`, not `gone`; `diagnostics.py` redacts a dict or list under a `REDACTED_KEYS` key whole;
+  `_usesRead`'s `looked.nrMissed` (Node-RED's integration loaded, flows not read) makes it incomplete; helper sources
+  are read 500 at a time; `_tuneMkApply` finds the helper's entity by `unique_id`; `tplFields` skips `NOT_RENDERED`
+  keys; dialogs that await check their own element is still the one open (`still()`, `box`); `snapshotYaml` keeps an
+  `inputsOnly` blueprint and prefixes every comment line.
 - **Labels** (0.36.0, `lib/labels.js`, `ui/labels.js`, part `labels`, owns `_lm`; the list's Tools): `labelUsage` (every
   label's holders by `LABEL_KINDS`, from the registries the board holds), `labelsAlike` (`labelKey`: case, spaces,
   punctuation and a plural's s aside), `mergeWrites`, `labelWrite`. Views `list` | `one` (holders with ticks, Home

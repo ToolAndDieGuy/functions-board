@@ -26,7 +26,10 @@ export function restoreName(key, item) {
 }
 
 // the registry fields a restore puts back
-const REG = { entity: ['name', 'icon', 'area_id', 'labels', 'categories'], device: ['labels', 'name_by_user', 'area_id'], area: ['labels'] };
+// (0.36.6, D19) a device's and an area's labels only: what the board changes on them. A snapshot keeps a device only
+// while it has a label, so its name and area aren't known for every device, and were put back on ones renamed or moved
+// in Home Assistant since, unasked
+const REG = { entity: ['name', 'icon', 'area_id', 'labels', 'categories'], device: ['labels'], area: ['labels'] };
 const pick = (it, fields) => Object.fromEntries(fields.map((f) => [f, it ? (f === 'labels' ? [...(it.labels || [])].sort() : f === 'categories' ? (it.categories || {}) : it[f] ?? null) : (f === 'labels' ? [] : f === 'categories' ? {} : null)]));
 
 // (0.22.2) an automation, script or scene whose entity id changed since (the same config id), and its registry
@@ -74,6 +77,9 @@ export function restorePlan(target, now) {
     if (kind === 'entity' || kind === 'device' || kind === 'area') {
       const f = REG[kind], a = pick(t, f), b = pick(n, f);
       const tags = ['labels', 'categories'];
+      // (0.36.6, D19) a device or area with no label now isn't in the snapshot of now: it's there, with none (one really
+      // gone says so when it's written)
+      if (t && !n && kind !== 'entity') { if ((t.labels || []).length) step('changed', 'registry'); continue; }
       if (t && n) { if (!same(a, b)) step('changed', 'registry'); }
       else if (t) step('gone', 'registry');  // its settings, once what it's made from is there again
       else if (kind !== 'area' && !same(pick(n, tags), pick(null, tags))) step('added', 'registry');  // labelled or filed since

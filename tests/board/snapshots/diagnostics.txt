@@ -382,7 +382,7 @@ Related, not in this function. Select it to add it."
       div.dbd
         p.dtext | A file to attach to an issue or a forum post. Nothing is sent anywhere: it's made here and saved on this device, and you decide where it goes.
         h4 | Names (choose one)
-        label.chk | Anonymized: names, IDs, addresses, keys and free text replaced with stand-ins (the same one wherever a thing appears)
+        label.chk | Anonymized: names, IDs, addresses, keys and free text replaced with stand-ins (the same one wherever a thing appears). It's done by rules, so look through the file before you post it: something typed where the board doesn't expect it can slip through.
           input name="danon" type="checkbox" ·value="on" ·checked=false
         label.chk | With real names and IDs, as they are in Home Assistant
           input name="dreal" type="checkbox" ·value="on" ·checked=false

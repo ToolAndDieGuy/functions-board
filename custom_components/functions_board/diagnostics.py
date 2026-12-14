@@ -56,6 +56,8 @@ REDACTED_KEYS = frozenset({
     "authorization", "api_key", "apikey", "access_token", "refresh_token", "webhook_id", "chat_id",
     "ssid", "bssid", "mac", "mac_address", "ip_address", "local_ip", "external_ip", "public_ip",
     "postal_code", "postcode", "zip", "address", "street", "phone", "phone_number", "email",
+    # (0.36.6, D29) containers of secrets, whatever shape they hold them in
+    "credentials", "username", "api_token", "auth_token", "auth", "secrets",
 })
 # values under these keys name something: a stand-in, the same one wherever that name appears
 # "svc": a phone's mobile app action, kept by the notification builder (0.11.3: named after the phone)
@@ -323,6 +325,10 @@ class Anonymiser:
                 if isinstance(b, dict) and b.get("kind") != "notify"
                 else self.value(b, None, depth + 1)
             ) for k, b in v.items()}
+        # (0.36.6, D29) under a key that holds secrets, everything is redacted, whatever its shape (a dict or a list of
+        # them as much as a string)
+        if key and key.lower() in REDACTED_KEYS and isinstance(v, (dict, list)):
+            return "[redacted]"
         if isinstance(v, dict):
             if key in ("layouts", "revs", "versions", "checks"):
                 return {self._stand_in(k, "label") if isinstance(k, str) and k else k: self.value(x, None, depth + 1) for k, x in v.items()}

@@ -342,7 +342,8 @@ export const snapsPart = {
       }
       this._store.changed('reg'); this._store.changed('cfg:');
       await this._regNow();
-      this._closeModal();
+      // (0.36.6, D32) the dialog is closed only if it's still this one (another opened meanwhile stays open)
+      if (this._snr === r) this._closeModal();
       this._renderList();
       const cur = this._data.ui.current;
       if (cur && this._data.functions.includes(cur)) this._open(cur, true);

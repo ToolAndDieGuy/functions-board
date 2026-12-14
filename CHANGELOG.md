@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.36.6 (2026-12-14)
+
+### Fixed (from an independent audit: where a guess could still slip in)
+- **Put back gives a device back its labels only.** Before, a device whose label was taken off since was listed as gone,
+  and its old name and area could be written back over a rename or a move made in Home Assistant.
+- **Anonymized diagnostics remove whatever a secret key holds**, a nested list or object as much as a string; the
+  dialog says anonymizing is done by rules, so to look through the file before posting it.
+- **Node-RED's flows unread count as not known.** With Node-RED's integration set up and its flows not read by the
+  board, nothing is called unused, and deleting says what wasn't looked through.
+- **Every helper's sources are read**, not only the first 500.
+- **Make this a setting finds the helper's entity by what it is**, not by a guess at its entity ID.
+- **Templates are looked for only where Home Assistant renders them**: not in names, descriptions or a script's field
+  definitions.
+- **A dialog closed while it was reading stays closed**, and one opened meanwhile isn't drawn over (delete, Put back,
+  Make active).
+- **The YAML download keeps a blueprint automation Home Assistant couldn't fill in as its blueprint**, and every line
+  of a comment is a comment.
+
 ## 0.36.5 (2026-12-14)
 
 ### Fixed (from an independent bug hunt and audit: two people, and edits elsewhere)

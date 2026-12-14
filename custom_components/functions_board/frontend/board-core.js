@@ -4187,14 +4187,17 @@ export class FunctionsBoard extends HTMLElement {
       const logic = ids.map((e, i) => ({ id: e, cfg: cfgs[i] || null, refs: cfgs[i] ? analyze(cfgs[i], e.startsWith('script.'), known).refs : [] }));
       await this._reachPrep(logic.flatMap((x) => x.refs));
       if (!live()) return null;
-      let sources = {}, helpersOk = false, helpersCapped = false;
+      let sources = {}, helpersOk = false;
       if (this._storeMode === 'shared') {
+        // (0.36.6, D35) every helper's sources, 500 at a time (the command's limit), not only the first 500
         const all = this._ents.filter((e) => HELPER_PLATFORMS.has(e.platform)).map((e) => e.entity_id);
-        const r = all.length ? await this._ws({ type: 'functions_board/sources', entity_ids: all.slice(0, 500) }, { fallback: null }) : { sources: {} };
-        if (!live()) return null;
-        sources = (r && r.sources) || {};
-        helpersOk = !!r;
-        helpersCapped = all.length > 500;
+        helpersOk = true;
+        for (let i = 0; i < all.length; i += 500) {
+          const r = await this._ws({ type: 'functions_board/sources', entity_ids: all.slice(i, i + 500) }, { fallback: null });
+          if (!live()) return null;
+          if (!r) helpersOk = false;
+          Object.assign(sources, (r && r.sources) || {});
+        }
       }
       const dashboards = o.dash ? await this._readDashboards() : [];
       if (!live()) return null;
@@ -4205,8 +4208,11 @@ export class FunctionsBoard extends HTMLElement {
         sources, nodered: groups, dashboards,
       });
       const read = logic.filter((x) => x.cfg).length, dashMissed = (dashboards && dashboards.missed) || 0;
-      const looked = { logic: ids.length, read, helpers: helpersOk, helpersCapped, nodered: groups.length > 0, dashboards: o.dash ? dashboards.length : null, dashMissed };
-      looked.complete = read === ids.length && (this._storeMode !== 'shared' || (helpersOk && !helpersCapped)) && !dashMissed;
+      // (0.36.6, D30) Node-RED's integration is set up, but its flows weren't read just now (the board's Node-RED is off,
+      // it couldn't be reached, or only an older read is kept): what they use isn't known
+      const nrMissed = !!(this._hass.config && (this._hass.config.components || []).includes('nodered')) && !(nr && !nr.err && Array.isArray(nr.groups));
+      const looked = { logic: ids.length, read, helpers: helpersOk, nodered: groups.length > 0, nrMissed, dashboards: o.dash ? dashboards.length : null, dashMissed };
+      looked.complete = read === ids.length && (this._storeMode !== 'shared' || helpersOk) && !dashMissed && !nrMissed;
       return { uses, logic, dashboards, sources, looked };
     }
     // every dashboard's config, read only (0.25.0; Replace reads them the same way): the default one and those listed.

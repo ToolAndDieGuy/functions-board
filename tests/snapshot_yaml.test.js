@@ -45,3 +45,15 @@ check('0.16.2 YAML: ordinary text stays plain', ['open', 'mdi:garage', 'light.ki
   check('homeYaml: automations and scenes as lists, scripts and helpers by their ids', /^automation:\n  - id: "?1001"?\n    alias: Garage left open/m.test(y) && /^script:\n  morning:\n    alias: Morning/m.test(y) && /^scene:\n  - id: evening/m.test(y) && /^input_boolean:\n  guest_mode:\n    name: Guest mode/m.test(y), y);
   check('homeYaml: says when, that it\'s for reading, and names the helpers set up through a form; labels have no YAML', /^# Taken Dec 6, 2026$/m.test(y) && /^# For reading and keeping/m.test(y) && /^# Helpers set up through a form .*: Door open \(template\)$/m.test(y) && !/Garage$/m.test(y.replace(/Garage left open/g, '')), y);
 }
+
+// 0.36.6 (D36) a blueprint automation Home Assistant couldn't fill in stays its blueprint; a name with a line break
+// can't end the comment it's in
+{
+  const { snapshotYaml: sy } = require('./lib/board-lib');
+  const bp = { members: ['automation.bp'], items: { 'automation.bp': { dom: 'automation', id: 'b1', cfg: { id: 'b1', alias: 'From a blueprint', use_blueprint: { path: 'motion.yaml', input: { light: 'light.a' } } } } } };
+  const out = sy(bp, { name: 'Two\nlines: true', anonymised: false });
+  check('0.36.6 (D36) an unfilled blueprint automation keeps its blueprint and inputs', /use_blueprint:\n\s+path: motion\.yaml/.test(out), out);
+  check('0.36.6 (D36) every line of a comment starts with #', out.split('\n').slice(0, 3).every((l) => l.startsWith('# ')) && /^# lines: true$/m.test(out), out.split('\n').slice(0, 4));
+  const filled = { members: ['automation.bp'], items: { 'automation.bp': { dom: 'automation', id: 'b1', cfg: { id: 'b1', alias: 'F', use_blueprint: { path: 'motion.yaml' }, triggers: [], actions: [] } } } };
+  check('0.36.6 ... a filled-in one is shown as what it makes, as before', !/use_blueprint/.test(sy(filled, {})), sy(filled, {}));
+}
