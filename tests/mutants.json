@@ -3423,7 +3423,7 @@
   "find": "    const sameNew = news.filter((x) => !used.has(x.entity_id) && x.domain === o.domain && x.dc === o.dc);\n    if (sameOld.length === 1 && sameNew.length === 1) {",
   "replace": "    const sameNew = news.filter((x) => !used.has(x.entity_id) && x.domain === o.domain && x.dc === o.dc);\n    if (false && sameOld.length === 1 && sameNew.length === 1) {",
   "suite": "replace",
-  "expect": "pass 1 matches unique domain + device_class"
+  "expect": "pass 1 matches unique domain \\+ device_class before names"
  },
  {
   "name": "problems: broken entity no longer offers Replace… button (0.20.0)",

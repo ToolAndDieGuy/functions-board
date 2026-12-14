@@ -17,6 +17,12 @@ async function imported(browser, opts) {
   return s;
 }
 const el = (page, fn, arg) => board(page).evaluate(fn, arg);
+// (0.36.11) a person presses Undo after the board says a change is done, never before it has heard the answer: a test
+// waits the same way (the newest undo step named so; the toast saying so; the state the board holds), not for the
+// fake Home Assistant to have the change, which under jitter is earlier
+const stepNamed = (page, re, ms = 10000) => until(() => el(page, (b, src) => { const st = b._undoStack[b._undoStack.length - 1]; return st && new RegExp(src).test(st.text || '') ? st.text : null; }, re.source), ms).catch(() => null);
+const toastSaid = (page, re, ms = 10000) => until(() => el(page, (b, src) => (!b._$.toast.hidden && new RegExp(src, 'i').test(b._$.toast.textContent) ? b._$.toast.textContent : null), re.source), ms).catch(() => null);
+const holds = (page, id, state, ms = 10000) => until(() => el(page, (b, [i, v]) => ((b._hass.states[i] || {}).state === v) || null, [id, state]), ms).catch(() => null);
 // Replace looks by itself once both are picked (0.21.0: no Preview button): wait until it has
 const repScanned = (page) => until(() => board(page).evaluate((b) => (b._rep && b._rep.plan && !b._rep.scanning) || null), 15000);
 const store = async (page) => (await ws(page, { type: 'functions_board/get' })).data;
@@ -1127,6 +1133,7 @@ test('0.11.0 the import offers to merge groups that may be one system, says why,
     { action: 'automation.turn_on', target: { entity_id: 'automation.garage_left_open' } }] });
   await addPiece(page, fake, 'automation.fb_bedtime_lamp', { alias: 'Bedtime: bedside glow', triggers: [{ trigger: 'state', entity_id: 'light.bed_light', to: 'off' }], conditions: [],
     actions: [{ action: 'light.turn_on', target: { entity_id: 'light.ceiling_lights' }, data: { brightness_pct: 5 } }] });
+  await holds(page, 'automation.fb_bedtime_lamp', 'on');
   await openImport(page);
   const bed = await rowWith(page, 'automation.fb_bedtime_lights_out');
   check('0.11.0 Bedtime is a group of its own', bed && bed.members.includes('automation.fb_bedtime_lamp') && !bed.members.includes('automation.garage_left_open'), bed);
@@ -2495,6 +2502,8 @@ test('0.13.2 audit fixes: durations, drawer back/focus, check steps, s_missing, 
   await fake.idle(400);
   await el(page, (b, id) => b._verRestore(id), baseVer.id);
   await fbq(page, '.modal .vrdlg').waitFor({ timeout: 15000 });
+  // (0.36.11) the dialog is there before what was added since has been read: its selectors come with that
+  await until(() => el(page, (b, k) => !!b._$.modal.querySelector(`select.vextra[data-k="${k}"]`) || null, A_OFF), 15000).catch(() => null);
   const optCheck = await el(page, (b, [aOff, aLeave, aDel, sLeave]) => {
     const vals = (k) => { const s = b._$.modal.querySelector(`select.vextra[data-k="${k}"]`); return s ? [...s.options].map((o) => o.value) : null; };
     return { aOff: vals(aOff), aLeave: vals(aLeave), aDel: vals(aDel), sLeave: vals(sLeave) };
@@ -2691,8 +2700,9 @@ test('0.16.1 Turn off on a quiet automation can be undone: it turns it back on',
   await fbq(page, '.pqchip').click();
   await fbq(page, `.drawer .pquiet [data-act="pquiet-off"][data-key="${key}"]`).click();
   await until(() => fake.calls.some((c) => c.kind === 'svc' && c.domain === 'automation' && c.service === 'turn_off') || null, 5000);
-  const top = await el(page, (b) => { const st = b._undoStack[b._undoStack.length - 1]; return st && st.text; });
+  const top = await stepNamed(page, /^Turn off /);
   check('0.22.2 a quiet automation\'s Turn off is an undo step (checked first, in the toolbar\'s Undo too)', /^Turn off /.test(top || ''), top);
+  await holds(page, key, 'off');
   await fbq(page, '.toast:not([hidden]) [data-act="toast-act"]').click({ timeout: 10000 }).catch(() => {});
   const on = await until(() => fake.calls.find((c) => c.kind === 'svc' && c.domain === 'automation' && c.service === 'turn_on') || null, 10000).catch(() => null);
   check('0.16.1 Turn off on a quiet automation: its message has Undo, which turns that automation back on', !!on && [].concat(on.target.entity_id).join() === key, on);  // (0.22.0: the recorder names them as a list)
@@ -3045,10 +3055,14 @@ test('0.18.2 Template Studio closed (as a save closes it) while its preview\'s f
   await fbq(page, '.twdlg [data-act="tw-ent"][data-k="cover.garage_door"]').click();
   // the preview is asking Home Assistant for a flow, and waiting
   const asking = await until(() => el(page, (b) => (b._tsw && b._tsw.plock && !b._tsw.pflow) || null), 30000);
+  // (0.36.11) the flow's request has reached Home Assistant (it waits there, at the gate) before the studio closes: with
+  // answers coming late the lock is set a moment before the request is on its way
+  const asked = await until(() => fake.calls.some((c) => c.kind === 'api' && c.method === 'POST' && /config_entries\/flow$/.test(c.path)) || null, 15000).catch(() => null);
+  void asked;
   // the studio closes as a save closes it: the dialog goes, then the studio's state
   await el(page, (b) => { b._closeModal(); b._tsw = null; });
   release();
-  await until(() => (fake.tplFlowsMade && !Object.keys(fake._tplFlows || {}).length) || null, 15000);
+  await until(() => (fake.tplFlowsMade && !Object.keys(fake._tplFlows || {}).length) || null, 15000).catch(() => null);
   check('0.18.2 a preview flow still being started when the studio closes is given up once Home Assistant makes it (none left open)',
     !!asking && fake.tplFlowsMade === 1 && Object.keys(fake._tplFlows || {}).length === 0, [fake.tplFlowsMade, Object.keys(fake._tplFlows || {})]);
   await ctx.close();
@@ -5230,6 +5244,7 @@ test('0.24.0 Tune: More menu, a helper\'s settings, pins and the function\'s Tun
   const item = () => (fake.helperLists.timer || []).find((x) => x.id === made.id);
   await until(() => (item().duration === '00:10:00') || null, 6000);
   check('0.24.0 Save updates the helper through Home Assistant\'s own helper update, its other settings as they were', item().duration === '00:10:00' && item().restore === false && item().name === 'Tune timer', item());
+  await stepNamed(page, /^Tune Tune timer/);
   await el(page, (bb) => bb._undo());
   await until(() => (item().duration === '00:05:00') || null, 6000);
   check('0.24.0 ... and Undo puts it back', item().duration === '00:05:00', item());
@@ -6207,6 +6222,7 @@ test('0.32.0 Make this a setting: a linked pair, live changes, Undo, fixed again
   const made = { a: fake.autos[ua].triggers[0].for, b: fake.autos[ub].actions[0].delay, st: (fake.states.get(eid) || {}).state, unit: ((fake.states.get(eid) || {}).attributes || {}).unit_of_measurement, labels: (fake.entities.get(eid) || {}).labels };
   check('0.32.0 ... one helper made, given the value (5 min), labelled with the function; both places read it with the old value to fall back on',
     made.a === "{{ states('input_number.lights_off_after') | float(5) * 60 }}" && made.b === made.a && made.st === '5.0' && made.unit === 'min' && (made.labels || []).includes(lid), made);
+  await stepNamed(page, /Make Lights off after a setting/);
   check('0.32.0 ... one Undo step, named for it', /Make Lights off after a setting/.test(await step()), await step());
 
   // the panel: the setting's live control (Live, the helper named), changed and let go → set at once, one step
@@ -6214,11 +6230,13 @@ test('0.32.0 Make this a setting: a linked pair, live changes, Undo, fixed again
   check('0.32.0 the panel shows the setting\'s own value, live, and says what it reads', live.v === '5' && live.live && live.reads, live);
   await el(page, (bb) => { const i = bb._$.drawer.querySelector('.tlink .tlive'); i.value = '10'; i.dispatchEvent(new Event('change', { bubbles: true, composed: true })); });
   await until(() => ((fake.states.get(eid) || {}).state === '10.0') || null, 6000);
+  await stepNamed(page, /Set Lights off after to 10/); await holds(page, eid, '10.0');
   check('0.32.0 ... a value let go is set at once through the helper\'s own action, as one Undo step; the automations are unchanged',
     (fake.states.get(eid) || {}).state === '10.0' && /Set Lights off after to 10/.test(await step()) && fake.autos[ua].triggers[0].for === made.a, await step());
   await el(page, (bb) => bb._undo());
   await until(() => ((fake.states.get(eid) || {}).state === '5.0') || null, 6000);
   check('0.32.0 ... Undo sets it back', (fake.states.get(eid) || {}).state === '5.0', null);
+  await holds(page, eid, '5.0'); await stepNamed(page, /Make Lights off after a setting/);
   await el(page, (bb) => bb._undo());
   await until(() => (fake.autos[ua].triggers[0].for === '00:05:00' && !fake.states.has(eid)) || null, 8000);
   check('0.32.0 Undo of Make this a setting: both places have their values again, written as they were, and the helper is gone',
@@ -6327,6 +6345,7 @@ test('0.36.0 Labels: alike merged and undone, taken off, unused deleted, a funct
   check('0.36.0 merged: the entity and the area have the label merged into, the old label deleted',
     (fake.entities.get('light.bed_light').labels || []).join() === porch && fake.areas.find((a) => a.area_id === 'kitchen').labels.join() === porch && !fake.labels.some((l) => l.name === 'hg-porch'),
     { ent: fake.entities.get('light.bed_light').labels, area: fake.areas.find((a) => a.area_id === 'kitchen').labels });
+  await until(() => el(page, (b) => { const h = b._$.modal.querySelector('#fbdlgtitle'); return (h && /HG Porch/.test(h.textContent) && /bed_light/.test(b._$.modal.textContent)) || null; }), 10000).catch(() => null);
   check('0.36.0 ... then the label merged into is open, with what has it now', /HG Porch/.test(await el(page, (b) => { const h = b._$.modal.querySelector('#fbdlgtitle'); return h ? h.textContent : ''; })) && /bed_light/.test(await el(page, (b) => b._$.modal.textContent)), null);
   await el(page, (b) => b._undo());
   const back = await until(() => { const l = fake.labels.find((x) => x.name === 'hg-porch'); return l && (fake.entities.get('light.bed_light').labels || []).includes(l.label_id) ? l : null; }, 15000).catch(() => null);
@@ -6346,8 +6365,10 @@ test('0.36.0 Labels: alike merged and undone, taken off, unused deleted, a funct
   check('0.36.0 a label nothing has, deleted', !fake.labels.some((l) => l.label_id === unused), null);
   // a function's label can't be merged away
   const fl = await el(page, (b) => b._data.functions[0]);
+  // (0.36.11) once the board is done with the delete (it draws the list again when it has heard the answer)
+  await until(() => el(page, (b, u) => (b._lm && !b._lm.busy && !b._labelMap.has(u)) || null, unused), 10000).catch(() => null);
   await el(page, (b, l) => b._lmGo('merge', l), fl);
-  const off = await el(page, (b) => { const x = b._$.modal.querySelector('[data-act="lm-merge-go"]'); return !!x && x.disabled && /function's label/.test(b._$.modal.textContent); });
+  const off = await until(() => el(page, (b) => { const x = b._$.modal.querySelector('[data-act="lm-merge-go"]'); return (!!x && x.disabled && /function's label/.test(b._$.modal.textContent)) || null; }), 10000).catch(() => false);
   check('0.36.0 a function\'s label is never merged away', off, null);
   check('0.36.0 Labels: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
@@ -6710,7 +6731,7 @@ test('0.36.11 Make this a setting: the helper made but its entity not found in t
   await el(page, (bb) => { const i = bb._$.drawer.querySelector('.tmkf [data-f="name"]'); i.value = 'Lost setting'; i.dispatchEvent(new Event('input', { bubbles: true, composed: true })); });
   // Home Assistant makes the helper, but its registry entry doesn't show in time
   await el(page, (bb) => { bb._w.find = async () => null; });
-  const helpers = () => (fake.helperLists.input_number || []).filter((x) => x.name === 'Lost setting').length;
+  const helpers = () => ((fake.helperLists || {}).input_number || []).filter((x) => x.name === 'Lost setting').length;
   await fbq(page, '.drawer [data-act="tune-mk-ok"]').click();
   await until(() => helpers() === 1 || null, 8000);
   await until(() => el(page, (bb) => bb._undoStack.length || null), 8000).catch(() => null);
@@ -6718,7 +6739,7 @@ test('0.36.11 Make this a setting: the helper made but its entity not found in t
   check('0.36.11 (J07) the helper was made and the automation left alone: that is an undo step', helpers() === 1 && fake.autos[ua].triggers[0].for === '00:05:00' && st.stack === 1 && /Lost setting/.test(st.top || ''), st);
   await el(page, (bb) => bb._undo());
   await until(() => helpers() === 0 || null, 8000).catch(() => null);
-  check('0.36.11 (J07) ... and Undo takes the helper back', helpers() === 0, fake.helperLists.input_number);
+  check('0.36.11 (J07) ... and Undo takes the helper back', helpers() === 0, (fake.helperLists || {}).input_number);
   await ctx.close();
 });
 
@@ -6814,7 +6835,7 @@ test('0.36.7 a save that fails is tried again by itself, and at once when the co
   refuse();
   const [k, x1] = await move(40);
   await until(() => refused >= 1 || null, 10000);
-  const said = await el(page, (b) => b._$.toast.textContent);
+  const said = (await toastSaid(page, /tried again/)) || await el(page, (b) => b._$.toast.textContent);
   fake.answers = {};
   await until(() => stored(k) === x1 || null, 10000);
   check('0.36.7 (C02) a layout save refused is said once and written by itself afterwards, with no other change',
@@ -6822,6 +6843,7 @@ test('0.36.7 a save that fails is tried again by itself, and at once when the co
   refuse(); refused = 0;
   const [, x2] = await move(40);
   await until(() => refused >= 1 || null, 10000);
+  await until(() => el(page, (b) => b._savePending || null), 10000).catch(() => null);
   fake.answers = {};
   await page.evaluate(() => window.__fbReconnect());
   const after = await el(page, (b) => b._savePending);

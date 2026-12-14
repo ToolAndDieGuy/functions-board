@@ -34,8 +34,14 @@ run() {
   name="$1"; shift
   WANT="$WANT $name"
   t0=$(date +%s)
-  "$@" > "$R/$name.log" 2>&1
-  echo $? > "$R/$name.exit"
+  # (0.36.11) each suite is named as it starts and has a time limit (FB_LIMIT seconds, 30 minutes): the weekly run
+  # stood still for over an hour on Dec 9 with nothing to say which suite it was in. One that runs out fails with its
+  # log, and the rest still run.
+  echo "  $name …"
+  if command -v timeout > /dev/null 2>&1; then timeout -k 30 "${FB_LIMIT:-1800}" "$@" > "$R/$name.log" 2>&1; else "$@" > "$R/$name.log" 2>&1; fi
+  code=$?
+  [ "$code" = 124 ] && echo "$name: stopped after ${FB_LIMIT:-1800} s (FB_LIMIT)" >> "$R/$name.log"
+  echo $code > "$R/$name.exit"
   echo $(( $(date +%s) - t0 )) > "$R/$name.secs"
 }
 nodetest() { run "$1" node --test --test-reporter=junit --test-reporter-destination="$R/$1.xml" --test-reporter=spec --test-reporter-destination=stdout "tests/$1.test.js"; }
@@ -69,6 +75,7 @@ for b in $BOARD; do want "board-$b" && BW="$BW board-$b"; done
 if [ -n "$BW" ]; then
   if [ "$(echo $BW | wc -w)" = "$(echo $BOARD | wc -w)" ]; then MATCH=""; else MATCH="$(echo $BW | sed 's/board-//g; s/ /|/g')"; fi
   t0=$(date +%s)
+  echo "  the board suites:$BW …"
   FB_SUITE="${MATCH:+($MATCH)}" npx playwright test -c tests/board.config.js > "$R/board.log" 2>&1
   # one exit code for the whole layer (board.exit): report.js judges it with all of the layer's suites at once
   echo $? > "$R/board.exit"

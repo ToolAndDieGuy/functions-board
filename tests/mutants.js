@@ -2,7 +2,7 @@
 // that must catch it. This runner makes each break in turn, runs that one suite (only the cases named), puts the
 // code back, and passes the mutant only if the named check failed. So every check listed is proven able to fail,
 // and a test that goes quietly blind (it stops looking, or looks at the wrong thing) shows up here.
-//   node tests/mutants.js [--ha] [pattern]
+//   node tests/mutants.js [--ha] [--shard=i/n] [pattern]
 //     --ha     also the mutants checked on the real Home Assistant (started fresh once, then kept)
 //     pattern  only the mutants whose names match (a regular expression)
 // Writes tests/.results/mutants.xml (one case per mutant) and mutants.log; exits 1 if a mutant went uncaught,
@@ -16,10 +16,13 @@ const { spawnSync } = require('child_process');
 const { write, read } = require('./lib/junit');
 
 const root = path.join(__dirname, '..');
+// --shard=i/n (0.36.11): the i-th of n parts of the list (every n-th mutant, so each part has its share of the slow
+// ones). The weekly job runs the parts side by side: all 800 in one job passed its 90 minutes and was cancelled.
 const args = process.argv.slice(2), ha = args.includes('--ha'), pat = args.find((a) => !a.startsWith('--'));
+const shardArg = args.find((a) => /^--shard=\d+\/\d+$/.test(a)), shard = shardArg ? shardArg.slice(8).split('/').map(Number) : null;
 // an option it doesn't know is a mistake, not a reason to run every mutant (each run breaks the code for minutes)
-const odd = args.filter((a) => a.startsWith('--') && a !== '--ha');
-if (odd.length) { console.error(`mutants.js: no option ${odd.join(', ')} (usage: node tests/mutants.js [--ha] [pattern])`); process.exit(2); }
+const odd = args.filter((a) => a.startsWith('--') && a !== '--ha' && a !== shardArg);
+if (odd.length || (shard && !(shard[0] >= 1 && shard[0] <= shard[1]))) { console.error(`mutants.js: no option ${odd.join(', ') || shardArg} (usage: node tests/mutants.js [--ha] [--shard=i/n] [pattern])`); process.exit(2); }
 const R = process.env.FB_RESULTS || path.join(__dirname, '.results');
 const work = path.join(R, 'mutants'), keep = path.join(work, 'originals');
 fs.mkdirSync(keep, { recursive: true });
@@ -38,8 +41,9 @@ for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { restore(); proc
 
 const all = JSON.parse(fs.readFileSync(path.join(__dirname, 'mutants.json'), 'utf8'));
 const realHA = (m) => /^(apitest|e2e-)/.test(m.suite);
-const list = all.filter((m) => (!pat || new RegExp(pat).test(m.name)) && (ha || !realHA(m)));
-say(`${list.length} of ${all.length} mutants` + (ha ? '' : ' (not the real-Home Assistant ones: --ha)'));
+const picked = all.filter((m) => (!pat || new RegExp(pat).test(m.name)) && (ha || !realHA(m)));
+const list = shard ? picked.filter((m, i) => i % shard[1] === shard[0] - 1) : picked;
+say(`${list.length} of ${all.length} mutants` + (shard ? ` (part ${shard[0]} of ${shard[1]})` : '') + (ha ? '' : ' (not the real-Home Assistant ones: --ha)'));
 // a fresh Home Assistant once; each mutant then uses it as it is, but one that breaks the tests' own clean-up
 // ("fresh": true) leaves things behind, so a fresh one is started after it
 const fresh = () => {
