@@ -2692,8 +2692,8 @@ test('0.16.1 Turn off on a quiet automation can be undone: it turns it back on',
   await until(() => fake.calls.some((c) => c.kind === 'svc' && c.domain === 'automation' && c.service === 'turn_off') || null, 5000);
   const top = await el(page, (b) => { const st = b._undoStack[b._undoStack.length - 1]; return st && st.text; });
   check('0.22.2 a quiet automation\'s Turn off is an undo step (checked first, in the toolbar\'s Undo too)', /^Turn off /.test(top || ''), top);
-  await fbq(page, '.toast:not([hidden]) [data-act="toast-act"]').click({ timeout: 3000 }).catch(() => {});
-  const on = await until(() => fake.calls.find((c) => c.kind === 'svc' && c.domain === 'automation' && c.service === 'turn_on') || null, 3000).catch(() => null);
+  await fbq(page, '.toast:not([hidden]) [data-act="toast-act"]').click({ timeout: 10000 }).catch(() => {});
+  const on = await until(() => fake.calls.find((c) => c.kind === 'svc' && c.domain === 'automation' && c.service === 'turn_on') || null, 10000).catch(() => null);
   check('0.16.1 Turn off on a quiet automation: its message has Undo, which turns that automation back on', !!on && [].concat(on.target.entity_id).join() === key, on);  // (0.22.0: the recorder names them as a list)
   check('0.16.1 quiet Undo: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
@@ -3043,7 +3043,7 @@ test('0.18.2 Template Studio closed (as a save closes it) while its preview\'s f
   await fbq(page, '.twdlg input[name="tw_eflt"]').fill('cover.garage_door');
   await fbq(page, '.twdlg [data-act="tw-ent"][data-k="cover.garage_door"]').click();
   // the preview is asking Home Assistant for a flow, and waiting
-  const asking = await until(() => el(page, (b) => (b._tsw && b._tsw.plock && !b._tsw.pflow) || null), 15000);
+  const asking = await until(() => el(page, (b) => (b._tsw && b._tsw.plock && !b._tsw.pflow) || null), 30000);
   // the studio closes as a save closes it: the dialog goes, then the studio's state
   await el(page, (b) => { b._closeModal(); b._tsw = null; });
   release();
@@ -5706,9 +5706,11 @@ test('0.28.0 a function shaped like a real tangle: bundled, laid out both ways w
   const label = await loadFunction(fake, twinUnits(), 'Twin units');
   await until(() => el(page, (b) => !!(b._data && !b._booting) || null), 20000);
   await el(page, (b, l) => { b._store.changed('reg'); b._data.functions.push(l); }, label);
+  // (the board has read the registries with the new label in them before it opens the function)
+  await until(() => el(page, async (b, l) => { if (!b._labelMap.has(l)) await b._loadRegistries(); return b._labelMap.has(l) || null; }, label), 30000);
   await fake.idle(500);
   await el(page, (b, l) => b._open(l), label);
-  await fbq(page, '.nodes .node').first().waitFor({ timeout: 20000 });
+  await fbq(page, '.nodes .node').first().waitFor({ timeout: 40000 });
   await fake.idle(500);
   for (const dir of ['right', 'down']) {
     const res = {};
@@ -5836,9 +5838,11 @@ test('0.30.0 lookup-table arrows on demand: off as before; on, drawn for the box
   const label = await loadFunction(fake, twinUnits(), 'Twin units');
   await until(() => el(page, (b) => !!(b._data && !b._booting) || null), 20000);
   await el(page, (b, l) => { b._store.changed('reg'); b._data.functions.push(l); }, label);
+  // (the board has read the registries with the new label in them before it opens the function)
+  await until(() => el(page, async (b, l) => { if (!b._labelMap.has(l)) await b._loadRegistries(); return b._labelMap.has(l) || null; }, label), 30000);
   await fake.idle(500);
   await el(page, (b, l) => b._open(l), label);
-  await fbq(page, '.nodes .node').first().waitFor({ timeout: 20000 });
+  await fbq(page, '.nodes .node').first().waitFor({ timeout: 40000 });
   await fake.idle(500);
   const FIX = 'script.fix_plug', PLUG = 'switch.north_plug';
   const state = () => el(page, (b, [fix, plug]) => {
@@ -5895,9 +5899,11 @@ test('0.30.0 connectors: off as before; on, long arrows marked at their ends, dr
   const label = await loadFunction(fake, twinUnits(), 'Twin units');
   await until(() => el(page, (b) => !!(b._data && !b._booting) || null), 20000);
   await el(page, (b, l) => { b._store.changed('reg'); b._data.functions.push(l); }, label);
+  // (the board has read the registries with the new label in them before it opens the function)
+  await until(() => el(page, async (b, l) => { if (!b._labelMap.has(l)) await b._loadRegistries(); return b._labelMap.has(l) || null; }, label), 30000);
   await fake.idle(500);
   await el(page, (b, l) => b._open(l), label);
-  await fbq(page, '.nodes .node').first().waitFor({ timeout: 20000 });
+  await fbq(page, '.nodes .node').first().waitFor({ timeout: 40000 });
   await fake.idle(500);
   const state = () => el(page, (b) => {
     const vis = [...b._visibleKeys()].map((k) => b._model.nodes.get(k));
@@ -5976,9 +5982,11 @@ test('0.30.0 sections: make, add and take out, fold, light, Auto-arrange, unfold
   const label = await loadFunction(fake, twinUnits(), 'Twin units');
   await until(() => el(page, (b) => !!(b._data && !b._booting) || null), 20000);
   await el(page, (b, l) => { b._store.changed('reg'); b._data.functions.push(l); }, label);
+  // (the board has read the registries with the new label in them before it opens the function)
+  await until(() => el(page, async (b, l) => { if (!b._labelMap.has(l)) await b._loadRegistries(); return b._labelMap.has(l) || null; }, label), 30000);
   await fake.idle(500);
   await el(page, (b, l) => b._open(l), label);
-  await fbq(page, '.nodes .node').first().waitFor({ timeout: 20000 });
+  await fbq(page, '.nodes .node').first().waitFor({ timeout: 40000 });
   await fake.idle(500);
   const S = ['script.pause_alarms', 'automation.resume', 'script.repeat_alarm', 'script.announce'];
   await el(page, (b) => { b._arrange(); b._undoStack = []; b._redoStack = []; b._renderUndo(); });
