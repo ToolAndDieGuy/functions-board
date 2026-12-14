@@ -158,6 +158,7 @@ export const wizardPart = {
       this._twClosed();
       const spec = opt.spec ? tplCleanSpec(opt.spec) : null;
       this._tsw = {
+        on: opt.on || null,
         mode: opt.custom ? 'custom' : 'guided',
         customState: opt.customState || '',
         customAvail: opt.customAvail || '',
@@ -272,8 +273,10 @@ export const wizardPart = {
         yamlEdit: isYaml,
       };
       if (Array.isArray(more.extra.fan_speeds)) more.extra.fan_speeds = more.extra.fan_speeds.join(', ');
+      // (0.36.12) its options form as it is on opening: what Update is saved over (lib/change.js's `on`)
+      const form = entryId ? await this._w.flowRead(entryId, { optional: 'a helper whose form can\'t be read opens without its actions', fallback: null }) : null;
+      if (form) more.on = form.values;
       if (TPL_KINDS[kind] && entryId) {
-        const form = await this._w.flowRead(entryId, { optional: 'a helper whose form can\'t be read opens without its actions', fallback: null });
         if (form) {
           const had = form.flat;
           more.acts = {};
@@ -1638,7 +1641,9 @@ export const wizardPart = {
         // an edit is recorded for Undo (0.22.0), with the spec the layout kept for it before
         const rec = this._rec(), prevSpec = entryId && label && entityId ? ((this._layout(label).builders || {})[entityId] || null) : null;
         if (entryId) {
-          await rec.flowWrite(entryId, (schema) => this._twBody(schema, wanted, helper.availability, true));
+          // (0.36.12) over the settings it opened on: changed since (Home Assistant's own dialog, another board),
+          // nothing is saved over them
+          await rec.flowWrite(entryId, (schema) => this._twBody(schema, wanted, helper.availability, true), tw.on ? { on: tw.on } : {});
         } else {
           const fin = await rec.flowCreate('template', domain, (schema) => this._twBody(schema, wanted, helper.availability));
           entryId = (fin.result && fin.result.entry_id) || null;
@@ -1681,7 +1686,7 @@ export const wizardPart = {
         this._toast(madeEntry ? T('ts_created', { name, fnName: label ? this._fnName(label) : '' }) : T('ts_updated', { name }), [{ text: T('undo'), fn: () => this._undo() }]);
       } catch (e) {
         tw.busy = false;
-        tw.err = T('ts_not_saved', { e: errText(e) });
+        tw.err = e && e.code === 'stale' ? T('chg_stale', { name: this._twHelper().flow.name }) : T('ts_not_saved', { e: errText(e) });
         if (m.querySelector('.twdlg')) this._twDraw();
       }
     },
@@ -1706,7 +1711,7 @@ export const wizardPart = {
         this._toast(tw.yamlEdit ? T('tw_reloaded_ok', { id: found.entity_id }) : T('tw_found', { id: found.entity_id }));
       } catch (e) {
         tw.busy = false;
-        tw.err = T('ts_not_saved', { e: errText(e) });
+        tw.err = e && e.code === 'stale' ? T('chg_stale', { name: this._twHelper().flow.name }) : T('ts_not_saved', { e: errText(e) });
         if (m.querySelector('.twdlg')) this._twDraw();
       }
     },
@@ -1747,7 +1752,7 @@ export const wizardPart = {
         this._toast(said, [{ text: T('undo'), fn: () => this._undo() }]);
       } catch (e) {
         tw.busy = false;
-        tw.err = T('ts_not_saved', { e: errText(e) });
+        tw.err = e && e.code === 'stale' ? T('chg_stale', { name: this._twHelper().flow.name }) : T('ts_not_saved', { e: errText(e) });
         if (m.querySelector('.twdlg')) this._twDraw();
       }
     },

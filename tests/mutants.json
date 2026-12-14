@@ -6770,5 +6770,14 @@
   "replace": "Array.from({ length: writes.length }, one)",
   "suite": "change",
   "expect": "16 at a time"
+ },
+ {
+  "name": "Template Studio: Update saved over settings changed since it opened (0.36.12)",
+  "file": "custom_components/functions_board/frontend/ui/wizard.js",
+  "find": "helper.availability, true), tw.on ? { on: tw.on } : {});",
+  "replace": "helper.availability, true), {});",
+  "suite": "board-regress",
+  "only": "0.17.0 Recipes",
+  "expect": "0.36.12 Template Studio: a helper whose settings changed elsewhere"
  }
 ]

@@ -2600,7 +2600,26 @@ test('0.17.0 Recipes gallery: Template Studio\'s goals and the automation recipe
   await until(() => el(page, (b) => (b._tsw && b._tsw.key && b._tsw) || null), 8000);
   const back = await el(page, (b) => ({ key: b._tsw.key, entryId: b._tsw.entryId, spec: b._tsw.spec, save: b._$.modal.querySelector('[data-act="tw-save"]').textContent }));
   check('0.17.0 Edit reopens the helper in the studio, as the same spec, to update it', back.key === createdId && !!back.entryId && back.spec.combine === 'any' && back.spec.missing === 'unavailable' && /Update/.test(back.save), back);
-  await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
+  // (0.36.12) its settings changed in Home Assistant's own dialog while the studio is open: Update saves nothing over them
+  const tplEntry = fake.helperEntries.find((e) => e.entry_id === back.entryId);
+  const wasState = tplEntry.options.state;
+  tplEntry.options.device_class = 'door';
+  page.allowFail = [/./];
+  await until(() => fbq(page, '.twdlg [data-act="tw-save"]').isEnabled().then((x) => x || null), 8000);
+  await fbq(page, '.twdlg [data-act="tw-save"]').click();
+  await until(() => el(page, (b) => (!b._tsw || (!b._tsw.busy && b._tsw.err)) || null), 10000);
+  const stale = await el(page, (b) => ({ err: (b._tsw && b._tsw.err) || '', open: !!b._tsw && !b._$.modal.hidden }));
+  check('0.36.12 Template Studio: a helper whose settings changed elsewhere since it was opened isn\'t saved over, and the studio says so',
+    stale.open && /changed somewhere else since this opened/.test(stale.err) && tplEntry.options.device_class === 'door' && tplEntry.options.state === wasState, stale);
+  page.allowFail = null;
+  if (stale.open) await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
+  // opened again, it is built on what's there now, and Update saves
+  await el(page, (b, k) => { b._tsw = null; return b._openItem(b._model.nodes.get(k)); }, createdId);
+  await until(() => el(page, (b) => (b._tsw && b._tsw.key && b._tsw.on) || null), 8000);
+  await until(() => fbq(page, '.twdlg [data-act="tw-save"]').isEnabled().then((x) => x || null), 8000);
+  await fbq(page, '.twdlg [data-act="tw-save"]').click();
+  await until(() => el(page, (b) => b._$.modal.hidden || null), 15000);
+  check('0.36.12 ... opened again on what is there now, Update saves, the change made elsewhere kept', (await el(page, (b) => !b._tsw)) && tplEntry.options.device_class === 'door' && tplEntry.options.state === wasState, tplEntry.options);
   // edited by hand: Edit opens Home Assistant's own editor, not the studio
   fake.sources[createdId].templates.state = require('../tpl/corpus.json').hand_garage;
   fake.sources[createdId].rule.state = require('../tpl/corpus.json').hand_garage;

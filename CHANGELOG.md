@@ -9,6 +9,11 @@
   it's built on the edit. If Home Assistant refuses one item, the ones after it are left alone and Undo takes back what
   was done. Replace now saves through the same path as the arrow editor, the builders, Tune and Template Studio.
 
+### Fixed
+- **Template Studio's Update no longer saves over a change made elsewhere.** A helper whose settings were changed in
+  Home Assistant's own dialog, or on another board, while the studio had it open was saved over with what the studio
+  read when it opened. Update now saves nothing and says so; open the helper again to work on it as it is now.
+
 ## 0.36.11 (2026-12-14)
 
 ### Fixed (from an audit of the board's own code, 0.36.10)
