@@ -805,6 +805,9 @@ function rng(seed) {
 
 // Runs in the page: the hass object the board is given, its connection, and the way the fake reaches it.
 const PAGE_SIDE = `(() => {
+  // only the page itself (0.36.11): an init script runs in every frame, so the drawer's frame of Home Assistant's
+  // editor (an empty page here) started a second board that talked to the same fake
+  if (window.top !== window) return;
   const subs = new Map(); let sid = 0, view = null;
   const call = (kind, m) => window.__fbHA({ kind, m }).then((r) => (r.ok ? r.result : Promise.reject(r.error)));
   const conn = {

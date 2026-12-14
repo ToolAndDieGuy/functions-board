@@ -370,7 +370,8 @@ export const managerPart = {
       g.busy = false; g.sel = new Set();
       // an import lays each function out again (Auto-arrange), leaving only boxes kept in place where they are
       if (done.length) { done.forEach((l) => this._arrangeData(l)); this._save(); }
-      await this._loadRegistries();
+      // (0.36.11) the import is done either way: a read that fails here is tried again by the reload its labels set off
+      await this._ha.quiet(this._loadRegistries(), 'the registries after an import; the registry events it set off read them again', null);
       this._renderList();
       if (this._$.modal.querySelector('.mgr')) this._renderManager();
       if (done.length) {

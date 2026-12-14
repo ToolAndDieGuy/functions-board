@@ -133,6 +133,12 @@ const { check } = require('./lib/check');
   const byOld = Object.fromEntries(m.map((x) => [x.oldId, x.newId]));
   check('pass 1 matches unique domain + device_class (power & energy)',
     byOld['sensor.old_plug_power'] === 'sensor.new_plug_power' && byOld['sensor.old_plug_energy'] === 'sensor.new_plug_energy', byOld);
+  // (0.36.11, W5) what only pass 1 can do: the entity with the device class claims its twin before an unclassed one,
+  // read first and named more alike, takes it by its words (the check above passed with pass 1 switched off)
+  const first = Object.fromEntries(suggestDeviceMapping(
+    [{ entity_id: 'sensor.old_power_meter_reading', device_class: null, name: 'Power meter reading' }, { entity_id: 'sensor.old_w', device_class: 'power', name: 'W' }],
+    [{ entity_id: 'sensor.new_power_meter', device_class: 'power', name: 'Power meter' }]).map((x) => [x.oldId, x.newId]));
+  check('pass 1 matches unique domain + device_class before names are compared', first['sensor.old_w'] === 'sensor.new_power_meter' && first['sensor.old_power_meter_reading'] === '', first);
   check('pass 2 matches sole entity in domain (switch)',
     byOld['switch.old_plug'] === 'switch.new_plug_relay', byOld);
   check('pass 3 matches remaining same-domain entities by token overlap (rssi)',

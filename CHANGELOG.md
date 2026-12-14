@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.36.11 (2026-12-14)
 
 ### Fixed (from an audit of the board's own code, 0.36.10)
 - **A name with markup in it is shown as text everywhere.** In five buttons (Problems' and Home health's "Edit …",

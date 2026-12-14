@@ -585,7 +585,7 @@ export class FunctionsBoard extends HTMLElement {
       this._unsubs = [
         c.subscribeEvents((ev) => this._onRegistry(ev), 'entity_registry_updated'),
         // devices: only creation, removal, and labels, names or areas changing matter to the board (5.5)
-        c.subscribeEvents((ev) => { const d = (ev && ev.data) || {}, ch = d.changes || {}; if (d.action !== 'update' || 'labels' in ch || 'name_by_user' in ch || 'area_id' in ch) reload(); }, 'device_registry_updated'),
+        c.subscribeEvents((ev) => { const d = (ev && ev.data) || {}, ch = d.changes || {}; if (d.action !== 'update' || 'labels' in ch || 'name_by_user' in ch || 'name' in ch || 'area_id' in ch) reload(); }, 'device_registry_updated'),
         c.subscribeEvents(reload, 'label_registry_updated'),
         // (0.22.2) what a snapshot holds and nothing else here listens for: the snapshot on opening is older than it
         // (0.36.11, J05) an area or a floor renamed, made or removed: the boxes that name it, and what a target reaches
