@@ -314,3 +314,106 @@ export function pinIndex(fields) {
   fields.forEach((f) => { if (f.sig) m.set(f.sig, f); });
   return m;
 }
+
+// ---- the function's panel (0.31.0): groups, linked values and presets over the pins. All of it is the board's own
+// layout data (layout.pins and layout.panel); what it saves into Home Assistant is plain values in plain configs.
+// What a value is, for linking and presets: two values link only when they're the same kind (a choice with the same
+// choices); null when it can't be linked (a name, a description, a list of lines, a blueprint input with no simple selector)
+export function tuneKindOf(f) {
+  if (!f) return null;
+  if (['duration', 'number', 'time', 'text', 'mode', 'bool'].includes(f.kind)) return f.kind;
+  if (f.kind === 'choice') return 'choice:' + (f.opts || []).join('|');
+  if (f.kind !== 'bp' || !isObj(f.selector)) return null;
+  const k = Object.keys(f.selector)[0], s = f.selector[k];
+  if (k === 'number') return 'number';
+  if (k === 'boolean') return 'bool';
+  if (k === 'text' && !(isObj(s) && s.multiline)) return 'text';
+  if (k === 'select' && isObj(s) && Array.isArray(s.options) && !s.multiple) return 'choice:' + s.options.map((o) => (isObj(o) ? o.value : o)).join('|');
+  return null;
+}
+const base = (kind) => String(kind || '').split(':')[0];
+// a value in one form whatever way it's written: a duration in seconds, a time as HH:MM:SS, a number as a number
+export function tuneNorm(kind, v) {
+  const k = base(kind);
+  if (v === undefined || v === null) return v;
+  if (k === 'duration') { const s = durSecs(v); return s == null ? v : s; }
+  if (k === 'time' && typeof v === 'string' && TIME_RE.test(v)) { const [h, m, s] = v.split(':'); return [h, m, s || '00'].map((x) => x.padStart(2, '0')).join(':'); }
+  if (k === 'number' && typeof v === 'string' && v.trim() !== '' && Number.isFinite(+v)) return +v;
+  return v;
+}
+export const tuneSame = (kind, a, b) => canon(tuneNorm(kind, a)) === canon(tuneNorm(kind, b));
+// a normalized value written the way was is: a duration in its form, a time with or without seconds as it was
+export function tuneLike(kind, norm, was) {
+  const k = base(kind);
+  if (k === 'duration' && typeof norm === 'number') return durLike(norm, was === undefined ? 0 : was);
+  if (k === 'time' && typeof norm === 'string' && typeof was === 'string' && TIME_RE.test(was)) {
+    let s = norm;
+    if (/^\d{1,2}:\d{2}$/.test(was) && s.endsWith(':00')) s = s.slice(0, -3);
+    if (/^\d:/.test(was)) s = s.replace(/^0(\d):/, '$1:');
+    return s;
+  }
+  return norm;
+}
+// the panel's groups in order, each with its pins in the pins' order; pins in no group (or one that's gone) after them,
+// under one heading (other: true) when there are groups, else a heading per component, as the panel was before groups
+export function panelBuckets(pins, groups) {
+  const gs = Array.isArray(groups) ? groups : [], ids = new Set(gs.map((g) => g.id));
+  const out = gs.map((g) => ({ id: g.id, name: g.name, pins: [] })), at = new Map(out.map((b) => [b.id, b]));
+  const loose = [];
+  (pins || []).forEach((p) => { if (p.g && ids.has(p.g)) at.get(p.g).pins.push(p); else loose.push(p); });
+  if (!loose.length) return out;
+  if (gs.length) { out.push({ id: '', other: true, pins: loose }); return out; }
+  const byK = new Map();
+  loose.forEach((p) => { if (!byK.has(p.k)) { const b = { id: '@' + p.k, k: p.k, pins: [] }; byK.set(p.k, b); out.push(b); } byK.get(p.k).pins.push(p); });
+  return out;
+}
+// linked pins: link id → its pins, in the pins' order (a link with one pin left is no link)
+export function linkSets(pins) {
+  const m = new Map();
+  (pins || []).forEach((p) => { if (p.link) { if (!m.has(p.link)) m.set(p.link, []); m.get(p.link).push(p); } });
+  [...m].forEach(([id, ps]) => { if (ps.length < 2) m.delete(id); });
+  return m;
+}
+// a preset matches when every value it has that's still pinned is what valueOf says now (at least one is)
+// valueOf(k, sig) → { kind, v } or null (not pinned any more, or not read)
+export function presetMatch(preset, valueOf) {
+  let any = false;
+  for (const x of (preset && preset.vals) || []) {
+    const now = valueOf(x.k, x.sig);
+    if (!now) continue;
+    any = true;
+    if (!tuneSame(now.kind, now.v, x.v)) return false;
+  }
+  return any;
+}
+const PID = /^[A-Za-z0-9_-]{1,64}$/, isId = (v) => typeof v === 'string' && PID.test(v);
+const pname = (s) => (typeof s === 'string' ? s.trim().slice(0, 60) : '');
+// layout.panel, kept only as it can be
+export function cleanPanel(src) {
+  if (!isObj(src)) return null;
+  const groups = (Array.isArray(src.groups) ? src.groups : []).filter((g) => isObj(g) && isId(g.id)).slice(0, 50)
+    .map((g) => ({ id: String(g.id), name: pname(g.name) }));
+  const val = (v) => typeof v === 'number' ? Number.isFinite(v) : typeof v === 'boolean' || (typeof v === 'string' && v.length <= 1000);
+  const presets = (Array.isArray(src.presets) ? src.presets : []).filter((p) => isObj(p) && isId(p.id)).slice(0, 30)
+    .map((p) => ({ id: String(p.id), name: pname(p.name), vals: (Array.isArray(p.vals) ? p.vals : [])
+      .filter((x) => isObj(x) && typeof x.k === 'string' && x.k.length < 300 && typeof x.sig === 'string' && x.sig.length < 1000 && val(x.v)).slice(0, 200)
+      .map((x) => ({ k: x.k, sig: x.sig, v: x.v })) }));
+  if (!groups.length && !presets.length) return null;
+  const out = {};
+  if (groups.length) out.groups = groups;
+  if (presets.length) out.presets = presets;
+  return out;
+}
+// a pin kept only as it can be (its group and link ids too; a link with one pin left goes)
+export function cleanPins(src) {
+  const pins = (Array.isArray(src) ? src : []).filter((p) => p && typeof p.k === 'string' && p.k.length < 300 && typeof p.sig === 'string' && p.sig.length < 1000).slice(0, 200).map((p) => {
+    const o = { k: p.k, sig: p.sig };
+    if (typeof p.name === 'string' && p.name.trim()) o.name = p.name.trim().slice(0, 60);
+    if (isId(p.g)) o.g = p.g;
+    if (isId(p.link)) o.link = p.link;
+    return o;
+  });
+  const sets = linkSets(pins);
+  pins.forEach((p) => { if (p.link && !sets.has(p.link)) delete p.link; });
+  return pins;
+}

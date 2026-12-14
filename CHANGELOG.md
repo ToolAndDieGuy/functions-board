@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.31.0 (2026-12-13)
+
+### Added
+- **The function editor.** **Tune** in the toolbar is now the function's control panel, laid out by you in its
+  **Configure**: pin values from any part of the function with **Add values**, put them in **groups** of your own (or
+  one for each section of the board), and **link** a value that should always match another, such as the same delay
+  in three automations: one control sets every place, each written the way it was, and the panel says when they're
+  **out of step**. **Presets** keep named sets of the values, such as Summer and Winter: **Apply** one, try it in the
+  sandbox, then save it as one step for **Undo**. The layout and presets belong to the function, so everyone using
+  the board sees the same; what's saved into Home Assistant is plain values in your automations and helpers.
+
 ## 0.30.1 (2026-12-13)
 
 ### Fixed

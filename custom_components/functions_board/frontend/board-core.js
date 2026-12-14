@@ -2958,6 +2958,21 @@ export class FunctionsBoard extends HTMLElement {
           'tune-up': (el) => { this._tunePinMove(el, -1); },
           'tune-down': (el) => { this._tunePinMove(el, 1); },
           'tune-fold': (el) => { this._tuneFold(el.dataset.v); },
+          'tune-link-same': (el) => { this._tuneLinkSame(el); },
+          'tune-unlink': (el) => { this._tuneUnlink(el); },
+          'tune-pre': (el) => { this._tunePresetMenu(el); },
+          'tune-pre-new': () => { this._tunePresetNew(); },
+          'tune-pre-ok': () => { this._tunePresetOk(); },
+          'tune-pre-cancel': () => { this._tunePresetCancel(); },
+          'tune-pre-apply': (el) => { this._tunePresetApply(el.dataset.id); },
+          'tune-pre-update': (el) => { this._tunePresetUpdate(el.dataset.id); },
+          'tune-pre-rename': (el) => { this._tunePresetRename(el.dataset.id); },
+          'tune-pre-del': (el) => { this._tunePresetDel(el.dataset.id); },
+          'tune-gadd': () => { this._tuneGroupAdd(); },
+          'tune-gsec': () => { this._tuneGroupSecs(); },
+          'tune-gup': (el) => { this._tuneGroupMove(el, -1); },
+          'tune-gdown': (el) => { this._tuneGroupMove(el, 1); },
+          'tune-gdel': (el) => { this._tuneGroupDel(el); },
         },
         // problems and saved checks
         problems: {
@@ -3230,6 +3245,7 @@ export class FunctionsBoard extends HTMLElement {
         e.stopPropagation();  // keep Home Assistant's single-key shortcuts out of the board's own fields
         if ((e.key === 'Enter' || e.key === 'Escape') && t.classList && t.classList.contains('ftin')) { if (e.key === 'Escape') t._cancel = true; t.blur(); }
         if (e.key === 'Enter' && t.classList && t.classList.contains('search')) e.preventDefault();
+        if (t.classList && t.classList.contains('tprename')) { if (e.key === 'Enter') { e.preventDefault(); this._tunePresetOk(); } else if (e.key === 'Escape') this._tunePresetCancel(); }
         if (e.key === 'Enter' && t.classList && t.classList.contains('sbval') && this._sbxOn()) { e.preventDefault(); this._sbxAction('sbx-set', t); }
         if (t.classList && t.classList.contains('find')) {
           if (e.key === 'Enter') { const b = this._$.list.querySelector('.fgo'); if (b) b.click(); }
@@ -3921,7 +3937,7 @@ export class FunctionsBoard extends HTMLElement {
       } else if (this._model) { this._place(); this._render(); }
     }
     // layout steps: moving boxes, Arrange, frames and notes restore the function's previous layout
-    _snap(label) { const L = this._layout(label); return JSON.stringify({ nodes: L.nodes, frames: L.frames, notes: L.notes, tools: L.tools || [], keep: L.keep || [], dir: L.dir || 'right', pins: L.pins || [] }); }
+    _snap(label) { const L = this._layout(label); return JSON.stringify({ nodes: L.nodes, frames: L.frames, notes: L.notes, tools: L.tools || [], keep: L.keep || [], dir: L.dir || 'right', pins: L.pins || [], panel: L.panel || null }); }
     _layoutStep(label, before, text) {
       const after = this._snap(label);
       if (after === before) return;
@@ -3932,6 +3948,7 @@ export class FunctionsBoard extends HTMLElement {
         if (v.keep && v.keep.length) L.keep = v.keep; else delete L.keep;
         if (v.dir === 'down') L.dir = 'down'; else delete L.dir;
         if (v.pins && v.pins.length) L.pins = v.pins; else delete L.pins;
+        if (v.panel) L.panel = v.panel; else delete L.panel;
         this._save();
         if (this._dw.is('tune')) this._tuneDraw();
         // test buttons and monitors are boxes on the board: put them back or take them away too

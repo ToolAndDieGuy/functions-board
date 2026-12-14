@@ -116,6 +116,26 @@ test('a11y', async ({ browser }) => {
     await page.waitForTimeout(300);
     await audit(page, 'tune configure', found);
     await el(page, (b) => { b._tunePinReset(); b._tuneCfg(false); b._tuneDiscard(); b._closeDrawer(); });
+    // 0.31.0 the function's panel: a group, two values linked out of step, a preset, the preset's name field; then its Configure
+    await el(page, async (b) => {
+      const n = b._model.nodes.get('automation.garage_left_open'), t = await b._tuneItem(n), m = b._tuneModel(t);
+      const fs = m.fields.filter((x) => x.f.sig && !['desc', 'alias', 'lines'].includes(x.f.kind)).slice(0, 4);
+      const L = b._layout(b._model.label);
+      L.pins = fs.map((x, i) => ({ k: n.key, sig: x.f.sig, g: i % 2 ? 'gb' : 'ga', name: i === 0 ? 'Left open for' : undefined })).map((p) => JSON.parse(JSON.stringify(p)));
+      const same = fs.findIndex((x, i) => fs.some((y, j) => j > i && y.f.kind === x.f.kind));
+      if (same >= 0) { const j = fs.findIndex((y, k) => k > same && y.f.kind === fs[same].f.kind); L.pins[same].link = 'lk'; L.pins[j].link = 'lk'; L.pins[j].g = L.pins[same].g; }
+      L.panel = { groups: [{ id: 'ga', name: 'Timing' }, { id: 'gb', name: 'Other' }], presets: [{ id: 'pa', name: 'Summer', vals: [] }] };
+      await b._openFnTune();
+      b._tunePresetNew();
+    });
+    await fbq(page, '.drawer .tprename').waitFor({ timeout: 8000 }); await page.waitForTimeout(300);
+    await audit(page, 'function tune', found);
+    await el(page, (b) => { b._tunePresetCancel(); b._tuneCfg(true); });
+    await fbq(page, '.drawer .tfcfg').waitFor({ timeout: 5000 });
+    await el(page, (b) => b._tuneAddPick('automation.garage_left_open'));
+    await page.waitForTimeout(400);
+    await audit(page, 'function tune configure', found);
+    await el(page, (b) => { const L = b._layout(b._model.label); delete L.pins; delete L.panel; b._closeDrawer(); });
     await fbq(page, '.tools [data-act="sandbox"]').click();
     await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
     await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });

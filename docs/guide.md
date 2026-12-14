@@ -120,8 +120,23 @@ everyone using the board sees the same ones, in the same order and with the same
 the step is (its name, or what kind of step it is and what it acts on), so it stays on the right value when steps are
 added or moved and values change. Two steps exactly alike can't be pinned apart until you give them names.
 
-**Tune in the toolbar** shows the function's pinned values, from all its automations, scripts and helpers together,
-in their order and with their names, each with its step under it. It's the function's control panel: change what you need, try it, save.
+**Tune in the toolbar** is the function's **control panel**: its pinned values, from all its automations, scripts and
+helpers together, in their order and with their names, each with its step under it. Change what you need, try it,
+save. Its **Configure** lays the panel out (it belongs to the function, so everyone sees the same, and each change is a
+step for the toolbar's **Undo**):
+- **Add values** pins values from any part of the function, without opening each box.
+- **Groups** of your own (Evenings, Away, Safety…), in your order, each value in one. With no groups, values show under
+  the part they're in. **Group by sections** makes a group for each of the board's sections.
+- **Linked** values: a value that should always match another one (the same delay written in three automations) is
+  linked to it, and the panel shows them as one control that sets every place, each written the way it was ("00:10:00",
+  `minutes: 10`, 600). Only values of the same kind link (a duration with a duration, a choice with the same choices).
+  When linked values differ, the control says **Out of step**, lists each value, and offers **Make them all …**.
+
+**Presets** are named sets of the panel's values, such as Summer and Winter. **Save as preset…** keeps the values
+shown. A preset's menu has **Apply** (its values become your unsaved changes, so you can review them, try them in the
+sandbox and then Save, as one step for the toolbar's **Undo** named for the preset), **Update to the values shown**,
+**Rename** and **Delete**. A preset that matches what's shown is marked. A preset is the board's: what it saves into
+Home Assistant is plain values in your automations, so your home works the same without the board.
 
 Wherever you tune:
 - **Review** (the count of changes beside Save) lists what changes, in words: "Motion stops · For: 5 min → 10 min",

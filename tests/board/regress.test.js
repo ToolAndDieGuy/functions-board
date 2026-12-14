@@ -6077,3 +6077,92 @@ test('0.30.0 sections: make, add and take out, fold, light, Auto-arrange, unfold
   check('0.30.0 sections: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
+
+// 0.31.0: the function editor. The function's Tune is its control panel: values added from any part in Configure,
+// groups of the person's own, linked values (one control setting every place, each written in its own form; out of step
+// said, and made the same), presets (saved, applied into the unsaved changes, saved as one step named for the preset)
+test('0.31.0 function editor: add values, groups, linked values, presets', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  const lid = await openFn(page, /garage/i);
+  const A = 'automation.fb_fe_a', B = 'automation.fb_fe_b';
+  await addPiece(page, fake, A, { alias: 'Porch light off', triggers: [{ trigger: 'state', entity_id: 'binary_sensor.movement_backyard', to: 'off', for: '00:05:00' }],
+    actions: [{ action: 'light.turn_off', target: { entity_id: 'light.bed_light' } }] }, [lid]);
+  await addPiece(page, fake, B, { alias: 'Hall light off', triggers: [{ trigger: 'state', entity_id: 'binary_sensor.movement_backyard', to: 'off' }],
+    actions: [{ delay: { minutes: 3 } }, { action: 'light.turn_off', target: { entity_id: 'light.ceiling_lights' } }] }, [lid]);
+  await el(page, (bb) => { bb._store.changed('reg'); bb._store.changed('cfg:'); return bb._reload(); });
+  await until(() => el(page, (bb, [a, b]) => (bb._model && bb._model.nodes.has(a) && bb._model.nodes.has(b)) || null, [A, B]), 8000);
+  await el(page, (bb) => { bb._undoStack = []; bb._redoStack = []; bb._renderUndo(); });
+  const dw = (fn, arg) => el(page, fn, arg);
+  const change = (sel, v) => el(page, (bb, [s, val]) => { const i = bb._$.drawer.querySelector(s); if (!i) return false; i.value = val; i.dispatchEvent(new Event('change', { bubbles: true, composed: true })); return true; }, [sel, v]);
+  const put = (sel, v) => el(page, (bb, [s, val]) => { const i = bb._$.drawer.querySelector(s); if (!i) return false; i.focus(); i.value = val; i.dispatchEvent(new Event('input', { bubbles: true, composed: true })); return true; }, [sel, v]);
+  const lastStep = () => el(page, (bb) => (bb._undoStack[bb._undoStack.length - 1] || {}).text || '');
+
+  // nothing pinned: the panel says so and offers Configure; Add values pins from any part
+  await fbq(page, '.tools [data-act="fn-tune"]').click();
+  await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._dw.state.fn && bb._$.drawer.querySelector('.tune [data-act="tune-cfg"]')) || null), 8000);
+  await fbq(page, '.drawer [data-act="tune-cfg"]').click();
+  for (const [k, re] of [[A, /#for$/], [B, /#delay$/]]) {
+    await change('.tfcfg .tpadd', k);
+    const sig = await until(() => dw((bb, [kk, r]) => { const b = [...bb._$.drawer.querySelectorAll(`.tfcfg [data-act="tune-pin"][data-k="${kk}"]`)].find((x) => new RegExp(r).test(x.dataset.sig)); return b ? b.dataset.sig : null; }, [k, re.source]), 8000);
+    await fbq(page, `.drawer .tfcfg [data-act="tune-pin"][data-k="${k}"][data-sig="${sig}"]`).click();
+  }
+  const pins0 = await dw((bb, l) => bb._layout(l).pins || [], lid);
+  check('0.31.0 Configure → Add values pins values from any part of the function, each a layout step', pins0.length === 2 && pins0[0].k === A && pins0[1].k === B && /Pin a value/.test(await lastStep()), pins0);
+
+  // a group, named, with a value put in it
+  await fbq(page, '.drawer [data-act="tune-gadd"]').click();
+  const gid = await dw((bb, l) => ((bb._layout(l).panel || {}).groups || [])[0].id, lid);
+  await change(`.tfcfg .tgname[data-g="${gid}"]`, 'Evenings');
+  await change(`.tfcfg .tpgrp[data-k="${A}"]`, gid);
+  const g1 = await dw((bb, l) => ({ panel: bb._layout(l).panel, pins: bb._layout(l).pins }), lid);
+  check('0.31.0 a group is added, named, and a value put in it (shared, in the function\'s layout)', g1.panel.groups[0].name === 'Evenings' && g1.pins.find((p) => p.k === A).g === gid && !g1.pins.find((p) => p.k === B).g, g1);
+  // linked: B's delay to A's For (same kind: a duration); B joins A's group, one control, one place
+  const opts = await dw((bb, k) => [...bb._$.drawer.querySelectorAll(`.tfcfg .tplink[data-k="${k}"] option`)].map((o) => o.value), B);
+  await change(`.tfcfg .tplink[data-k="${B}"]`, opts.find((v) => v.startsWith(A + '|')));
+  const l1 = await dw((bb, l) => bb._layout(l).pins, lid);
+  check('0.31.0 two values of one kind linked: one link id, the joiner in the group of the value it joined', !!l1[0].link && l1[0].link === l1[1].link && l1[1].g === gid && /Link two values/.test(await lastStep()), l1);
+  await fbq(page, '.drawer .tfoot [data-act="tune-cfg-back"]').click();
+
+  // the panel: the group's heading, one linked control, Out of step (5 min and 3 min)
+  const v1 = await until(() => dw((bb) => { const d = bb._$.drawer; return d.querySelector('.tlink') && { heads: [...d.querySelectorAll('.tune .tfn h4')].map((h) => h.textContent), fields: d.querySelectorAll('.tune .tfn .tfld').length, ctx: d.querySelector('.tlink .tctx').textContent, oos: !!d.querySelector('.tlink.oos .tlinkoff'), vals: [...d.querySelectorAll('.tlinks .tlv')].map((x) => x.textContent) }; }), 8000);
+  check('0.31.0 the panel: the group\'s heading, the linked values as one control, said Out of step with each value', v1.heads.join('|') === 'Evenings' && v1.fields === 1 && /Linked: 2 places/.test(v1.ctx) && v1.oos && v1.vals.join('|') === '5 min|3 min', v1);
+  await fbq(page, '.drawer [data-act="tune-link-same"]').click();
+  const same = await dw((bb, k) => bb._tune.cur.items.find((t) => t.key === k).draft.actions[0].delay, B);
+  check('0.31.0 Make them the same: the other place set to the first\'s value, written in its own form', JSON.stringify(same) === '{"minutes":5}', same);
+  await put('.tlink [data-u="m"]', '10');
+  const both = await dw((bb, [a, b]) => ({ a: bb._tune.cur.items.find((t) => t.key === a).draft.triggers[0].for, b: bb._tune.cur.items.find((t) => t.key === b).draft.actions[0].delay, oos: !!bb._$.drawer.querySelector('.tlink.oos') }), [A, B]);
+  check('0.31.0 the linked control sets every place, each as it was written ("00:10:00", { minutes: 10 })', both.a === '00:10:00' && JSON.stringify(both.b) === '{"minutes":10}' && !both.oos, both);
+
+  // a preset of the values shown, then Discard, then Apply: the values back as unsaved changes, saved as one step
+  await fbq(page, '.drawer [data-act="tune-pre-new"]').click();
+  await until(() => dw((bb) => bb._$.drawer.querySelector('.tprename')), 4000);
+  await el(page, (bb) => { bb._$.drawer.querySelector('.tprename').value = 'Long nights'; });
+  await page.keyboard.press('Enter');
+  const pre = await until(() => dw((bb, l) => ((bb._layout(l).panel || {}).presets || [])[0] || null, lid), 4000);
+  check('0.31.0 Save as preset keeps the values shown (each in one form), named, and the chip says it matches', pre.name === 'Long nights' && pre.vals.length === 2 && pre.vals.every((x) => x.v === 600)
+    && await dw((bb) => !!bb._$.drawer.querySelector('.tpre.on')), pre);
+  await fbq(page, '.drawer [data-act="tune-discard"]').click();
+  check('0.31.0 ... with the values back as they were, it no longer matches', await dw((bb) => !bb._$.drawer.querySelector('.tpre.on') && !!bb._$.drawer.querySelector('.tlink.oos')), null);
+  await fbq(page, '.drawer [data-act="tune-pre"]').click();
+  await fbq(page, '.menu [data-act="tune-pre-apply"]').click();
+  const ap = await dw((bb, [a, b]) => ({ a: bb._tune.cur.items.find((t) => t.key === a).draft.triggers[0].for, b: bb._tune.cur.items.find((t) => t.key === b).draft.actions[0].delay, rev: [...bb._$.drawer.querySelectorAll('.trev li')].map((x) => x.textContent), on: !!bb._$.drawer.querySelector('.tpre.on') }), [A, B]);
+  check('0.31.0 Apply puts the preset\'s values in as unsaved changes, each in its place\'s own form, and Review lists them', ap.a === '00:10:00' && JSON.stringify(ap.b) === '{"minutes":10}' && ap.rev.length === 2 && ap.on, ap);
+  const ua = Object.keys(fake.autos).find((k) => fake.autos[k].alias === 'Porch light off'), ub = Object.keys(fake.autos).find((k) => fake.autos[k].alias === 'Hall light off');
+  await fbq(page, '.drawer [data-act="tune-save"]').click();
+  await until(() => (fake.autos[ua].triggers[0].for === '00:10:00' && fake.autos[ub].actions[0].delay.minutes === 10) || null, 8000);
+  const st = await until(() => el(page, (bb) => { const t = (bb._undoStack[bb._undoStack.length - 1] || {}).text || ''; return /Apply Long nights to Garage/.test(t) ? t : null; }), 5000).catch(() => null);
+  check('0.31.0 ... saved through Home Assistant as one Undo step, named for the preset', !!st && fake.autos[ub].actions[0].delay.minutes === 10 && JSON.stringify(Object.keys(fake.autos[ub].actions[0].delay)) === '["minutes"]', { st, b: fake.autos[ub].actions[0] });
+  await el(page, (bb) => bb._undo());
+  await until(() => (fake.autos[ua].triggers[0].for === '00:05:00' && fake.autos[ub].actions[0].delay.minutes === 3) || null, 8000);
+  check('0.31.0 ... and one Undo takes both back', fake.autos[ua].triggers[0].for === '00:05:00' && fake.autos[ub].actions[0].delay.minutes === 3, null);
+
+  // Undo of a panel change: the group's deletion comes back with its values in it
+  await fbq(page, '.drawer [data-act="tune-cfg"]').click();
+  await fbq(page, `.drawer [data-act="tune-gdel"][data-g="${gid}"]`).click();
+  check('0.31.0 a group deleted: its values stay pinned, under Other values', await dw((bb, l) => !(bb._layout(l).panel || {}).groups && bb._layout(l).pins.length === 2 && bb._layout(l).pins.every((p) => !p.g), lid), null);
+  await el(page, (bb) => bb._undo());
+  check('0.31.0 ... and Undo brings the group back with its values', await dw((bb, [l, g]) => (((bb._layout(l).panel || {}).groups || [])[0] || {}).id === g && bb._layout(l).pins.every((p) => p.g === g), [lid, gid]), null);
+  check('0.31.0 function editor: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
