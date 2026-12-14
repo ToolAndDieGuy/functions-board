@@ -145,3 +145,30 @@ function pretendWriter(o = {}) {
   try { await restoreApply(restorePlan(t, {}), w); } catch (x) { e = x; }
   check('apply: a write refused for no snapshot stops the batch: it\'s thrown, and nothing after it is tried', e && e.code === 'no_snapshot' && w.calls.length === 1, { e: e && e.code, calls: w.calls.length });
 })();
+
+// 0.36.3 (an audit: identity and references)
+(async () => {
+  const { restoreStale, relabelConfig } = require('./lib/board-lib');
+  // D03: an entity id used since by another entity (another integration and unique id): its old settings aren't put on it
+  const old = { entity_id: 'light.kitchen', platform: 'mqtt', unique_id: 'old', name: null, icon: null, area_id: null, labels: ['old'], categories: {} };
+  const cur = { entity_id: 'light.kitchen', platform: 'hue', unique_id: 'new', name: null, icon: null, area_id: null, labels: ['new'], categories: {} };
+  const p = restorePlan({ 'entity:light.kitchen': old }, { 'entity:light.kitchen': cur });
+  check('D03 an entity id another entity uses now: listed for the person, unticked, never written', p.length === 1 && p[0].how === 'manual' && p[0].why === 'reused_id' && !p[0].tick, p);
+  const pc = restorePlan({ 'automation:automation.a': A('A', '1') }, { 'automation:automation.a': A('B', '2') });
+  check('D03 ... an automation\'s entity id used by another automation (another id) too', pc.length === 1 && pc[0].why === 'reused_id' && !pc[0].tick, pc);
+  // D04: a label made again under a new id: the configs restored with it target the new id; a template quoting it is said
+  const t = { 'label:old': { name: 'Old' }, 'automation:automation.a': { dom: 'automation', entity_id: 'automation.a', id: '1', cfg: { id: '1', actions: [{ action: 'light.turn_on', target: { label_id: 'old' } }, { action: 'light.turn_off', target: { label_id: ['old', 'keep'] } }, { if: [{ condition: 'template', value_template: "{{ label_entities('old') | count > 0 }}" }] }] } } };
+  const w = pretendWriter();
+  w.registry = async (reg, op, data) => { w.calls.push(['registry', reg, op, data]); return op === 'create' ? { label_id: 'old_2' } : {}; };
+  const res = await restoreApply(restorePlan(t, {}), w);
+  const saved = w.calls.find((c) => c[0] === 'saveConfig');
+  const acts = saved && saved[3].actions;
+  check('D04 a label made again (new id): the restored automation\'s targets name the new id', acts && acts[0].target.label_id === 'old_2' && acts[1].target.label_id.join() === 'old_2,keep', acts);
+  check('D04 ... a template quoting the old id isn\'t rewritten, and is said', acts && /label_entities\('old'\)/.test(acts[2].if[0].value_template) && res.notes.length === 1 && res.notes[0].why === 'label_template', res.notes);
+  check('D04 ... nothing to map: the config is as it was', relabelConfig({ a: { label_id: 'x' } }, { x: 'x' }).cfg.a.label_id === 'x', null);
+  // D37: a reviewed plan whose item changed since the review isn't carried out
+  const t2 = { 'automation:automation.a': A('Snap', '1') }, now = { 'automation:automation.a': A('Reviewed', '1') };
+  const plan = restorePlan(t2, now);
+  check('D37 unchanged since the review: nothing stale', restoreStale(plan, now).length === 0, null);
+  check('D37 edited since the review: that step is stale', restoreStale(plan, { 'automation:automation.a': A('Edited since', '1') }).join() === 'automation:automation.a', null);
+})();

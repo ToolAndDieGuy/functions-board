@@ -105,8 +105,9 @@ Before anything is written:
 - **What's shared**: if what it writes back is also in another function or used elsewhere, the dialog warns that it
   changes there too.
 
-Then it writes, through Home Assistant's own config APIs, as its editors do. If anything fails, it says what. Undo
-takes it back, and the version saved first is always there.
+Then it writes, through Home Assistant's own config APIs, as its editors do. If anything fails, it says what, and the
+function isn't marked as made from that version (it was put back only in part). Undo takes it back, and the version
+saved first is always there.
 
 ## Renaming and deleting
 

@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.36.3 (2026-12-14)
+
+### Fixed (from an independent audit: identity and references)
+- **Put back never gives one thing's settings to another.** An entity ID now used by a different entity, or an
+  automation's ID by a different automation, is listed for you to look at, not ticked. Before, the old settings landed
+  on whatever had the ID now.
+- **Put back points an automation at a label made again.** A label comes back under a new ID; the automations put back
+  with it now target the new ID. A template naming the old one is listed to fix by hand.
+- **Put back checks nothing changed since you looked.** What's there now is read again just before; if anything
+  changed since the review, nothing is written and the list is shown again.
+- **Replace carries pinned values, presets and sections** to the new entity. Before, they kept naming the old one.
+- **Replace never loses a value by making two keys one.** A scene that sets both the old and the new entity, each its
+  own way, is listed to change by hand. Before, one of the two settings was dropped without a word.
+- **Replace doesn't write over an edit made since the scan.** Each item is read again just before it's changed. And if
+  anything couldn't be changed, the function's layout and saved checks stay as they were.
+- **A version put back only in part isn't marked as the active one.** Before, it was, though what Home Assistant had
+  wasn't that version.
+
 ## 0.36.2 (2026-12-14)
 
 ### Fixed (from an independent audit: the recovery contract)

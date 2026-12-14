@@ -50,6 +50,16 @@ function renamedSince(target, now) {
   return out;
 }
 
+// (0.36.3, D03) the same key, but not the same thing: an entity id (or a config's entity id) used since by another
+// entity (another integration, another unique id), or by another config (another id). Its old settings aren't put on
+// what has the id now
+function reused(kind, t, n) {
+  if (!t || !n) return false;
+  if (kind === 'entity') return !!(t.platform && n.platform && t.unique_id != null && n.unique_id != null) && (t.platform !== n.platform || String(t.unique_id) !== String(n.unique_id));
+  if (CONFIGS.has(kind)) return t.id != null && n.id != null && String(t.id) !== String(n.id);
+  return false;
+}
+
 // ---- the plan: [{ key, kind, change: 'changed' | 'gone' | 'added', how, name, tick, target, now }]
 //   how: 'save' (a config), 'make' (a helper made again), 'update', 'delete', 'options' (a setup-flow helper's
 //   settings), 'registry', 'board', 'manual' (with why)
@@ -60,6 +70,7 @@ export function restorePlan(target, now) {
   for (const key of keys) {
     const kind = kindOf(key), t = target[key], n = now[key];
     const step = (change, how, extra = {}) => steps.push(Object.assign({ key, kind, change, how, name: restoreName(key, t || n), tick: change !== 'added' && how !== 'manual', target: t, now: n }, extra));
+    if (reused(kind, t, n)) { step('changed', 'manual', { why: 'reused_id' }); continue; }
     if (kind === 'entity' || kind === 'device' || kind === 'area') {
       const f = REG[kind], a = pick(t, f), b = pick(n, f);
       const tags = ['labels', 'categories'];
@@ -93,7 +104,7 @@ export function restorePlan(target, now) {
 // Returns { done: [key], failed: [{ key, name, error }], skipped: [key] (an entity's settings with nothing to put
 // them on), made: { '<domain>:<old id>': new id } (helpers made again) }; one step failing doesn't stop the others.
 export async function restoreApply(steps, w, ctx = {}) {
-  const done = [], failed = [], skipped = [], labels = {}, cats = {}, made = {};
+  const done = [], failed = [], skipped = [], labels = {}, cats = {}, made = {}, notes = [];
   const mapLabels = (list) => (list || []).map((l) => labels[l] || l);
   const mapCats = (c) => Object.fromEntries(Object.entries(c || {}).map(([s, id]) => [s, cats[s + ':' + id] || id]));
   const errOf = (e) => String((e && (e.message || e.code)) || e);
@@ -115,7 +126,13 @@ export async function restoreApply(steps, w, ctx = {}) {
         const it = s.how === 'delete' ? n : t;
         if (it.id == null) throw new Error('it has no id to be kept under');
         if (s.how === 'delete') await w.deleteConfig(s.kind, it.id);
-        else await w.saveConfig(s.kind, it.id, it.cfg);
+        else {
+          // (0.36.3, D04) a label made again under a new id: the config's targets and conditions naming it get the
+          // new id (label_id, as Home Assistant types it); a template naming the old id is said, not rewritten
+          const { cfg, tpl } = relabelConfig(it.cfg, labels);
+          if (tpl.length) notes.push({ key: s.key, name: s.name, why: 'label_template', labels: tpl });
+          await w.saveConfig(s.kind, it.id, cfg);
+        }
       } else if (s.kind === 'helper') {
         const [dom, hid] = [id.slice(0, id.indexOf(':')), id.slice(id.indexOf(':') + 1)];
         if (s.how === 'update') await w.helper(dom, 'update', Object.assign({}, t.cfg, { [dom + '_id']: hid }));
@@ -181,5 +198,31 @@ export async function restoreApply(steps, w, ctx = {}) {
       failed.push({ key: s.key, name: s.name, error: errOf(e) });
     }
   }
-  return { done, failed, skipped, made };
+  return { done, failed, skipped, made, notes };
+}
+
+// (0.36.3, D04) a config with the labels made again under new ids put in where Home Assistant types a label (label_id,
+// one or a list); templates are left as written, and the old ids they quote are listed. → { cfg, tpl: [old id] }
+export function relabelConfig(cfg, labels) {
+  const old = Object.keys(labels || {}).filter((k) => labels[k] && labels[k] !== k);
+  if (!old.length || !cfg) return { cfg, tpl: [] };
+  const tpl = new Set();
+  const walk = (v) => {
+    if (Array.isArray(v)) return v.map(walk);
+    if (typeof v === 'string') { if (/\{[{%]/.test(v)) old.forEach((o) => { if (new RegExp(`(['"])${o.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\1`).test(v)) tpl.add(o); }); return v; }
+    if (!v || typeof v !== 'object') return v;
+    return Object.fromEntries(Object.entries(v).map(([k, x]) => {
+      if (k === 'label_id') return [k, Array.isArray(x) ? x.map((y) => labels[y] || y) : (typeof x === 'string' && labels[x]) || x];
+      return [k, walk(x)];
+    }));
+  };
+  return { cfg: walk(cfg), tpl: [...tpl] };
+}
+
+// (0.36.3, D37) what a reviewed plan's ticked steps expected to find, against what's there now (read just before
+// carrying it out): the keys changed since the review (a config edited, an entity id used by another, an item gone or
+// made). The plan isn't carried out while any are
+export function restoreStale(steps, now) {
+  const fresh = renamedSince(Object.fromEntries(steps.filter((s) => s.target).map((s) => [s.key, s.target])), now);
+  return steps.filter((s) => s.tick && !same(s.now == null ? null : s.now, fresh[s.key] == null ? null : fresh[s.key])).map((s) => s.key);
 }

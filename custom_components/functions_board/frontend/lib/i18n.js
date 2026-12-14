@@ -1,4 +1,4 @@
-export const VERSION = '0.36.2';
+export const VERSION = '0.36.3';
 export const REPO_URL = 'https://github.com/ToolAndDieGuy/functions-board';
 // (0.33.0) a page of the documentation (docs/<page>.md, '#anchor' allowed), for the version installed: a plain link
 // on the project page, as REPO_URL is. tests/static.test.js holds every one to a page and heading that exist.
@@ -901,6 +901,7 @@ export const STR = {
     ver_restore_backup: 'Save what\'s there now as a new version first ("Before making … active")',
     ver_restore_t: 'Make this function what this version is (the version itself doesn\'t change)',
     ver_restored: '"{name}" is active',
+    ver_restored_part: '"{name}" was put back in part, with {n} problem(s): {list}',
     ver_restored_errs: '"{name}" is active, with {n} problem(s): {list}',
     ver_restoring: 'Making it active…',
     ver_save_b: 'Save as a version',
@@ -913,6 +914,7 @@ export const STR = {
     ver_unsaved_from: 'Changed since "{name}" was made active or saved: Save writes over it, Save as copy keeps it.',
     ver_unsaved_newest: 'Not the same as any version: Save writes over "{name}", the newest, Save as copy keeps it.',
     ver_unsaved_layout: 'The same as "{name}" but for the layout: Save writes over it, Save as copy keeps it.',
+    ver_not_active: 'Since not all of it could be put back, the function isn\'t marked as made from this version.',
     ver_not_noted: 'not noted as the active version ({e})',
     ver_save_h: 'Save as a new version',
     ver_save_hint: 'Kept by the integration, with the function as it is now. Nothing in Home Assistant changes.',
@@ -2302,6 +2304,10 @@ export const STR = {
     snap_rs_entry_gone: 'gone since: a helper set up through a form can only be made again in Home Assistant\'s Settings → Helpers',
     snap_rs_go: { one: 'Put back {n} change', other: 'Put back {n} changes' },
     snap_rs_why_none: 'Tick what to put back',
+    snap_rs_reused: 'its id is another\'s now (another integration or another automation): not put back, so as not to write its settings on something else',
+    snap_rs_stale: { one: 'Nothing was put back: {list} changed since you looked. Here is the plan again, as things are now.', other: 'Nothing was put back: {n} items changed since you looked ({list}). Here is the plan again, as things are now.' },
+    snap_rs_skipped: { one: '1 entity\'s settings had nothing to go on (what it\'s made from wasn\'t put back).', other: '{n} entities\' settings had nothing to go on (what they\'re made from wasn\'t put back).' },
+    snap_rs_tpl: { one: 'A template in {list} still names a label that was made again under a new id: check it.', other: 'Templates in {n} items still name a label made again under a new id: check {list}.' },
     snap_rs_done: { one: 'Put back {n} change.', other: 'Put back {n} changes.' },
     snap_rs_failed: { one: '{n} couldn\'t be put back: {list}', other: '{n} couldn\'t be put back: {list}' },
     snap_back: 'Back',
@@ -2668,6 +2674,9 @@ export const STR = {
     rep_sec_auto: 'Changed for you',
     rep_sec_board: 'On the board',
     rep_sec_manual: 'To change by hand',
+    rep_man_conflict: 'two would become one with different values ({key}): change it by hand, so nothing is lost',
+    rep_stale: 'changed since the scan, so it wasn\'t written over; scan again',
+    rep_board_kept: 'The function\'s layout and saved checks were left as they were, since not every item could be changed.',
     rep_manual_note: 'Home Assistant can\'t change YAML files or Node-RED flows from here: change these yourself.',
     rep_k_tpl: 'Template helper',
     rep_unlabeled: 'Not in a function',
