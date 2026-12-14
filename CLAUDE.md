@@ -454,6 +454,13 @@ label; American English; the toolbar keeps its words.
   with progress, Cancel after the function in hand (`run.stop`), and keeps `_data.ui.healthRun` (`at`, `ha` version,
   `failed`) only when it finished; `_hhStale()` marks the Tools button when Home Assistant's version has changed since.
   The words never say something is safe to remove. A row's ⋮ (`_hhMoreBtn`) is a menu above the dialog (`overmodal`).
+  0.34.0: `findLogicIssues`
+  (a state an entity is never in, from `FIXED_STATES` in `lib/states.js`, generated from Home Assistant's own enums by
+  `scripts/gen_entity_states.py`, `--check` weekly, and an entity's `options`; an action of an entity domain,
+  `ENTITY_ACTION_DOMAINS`, handed another kind; a trigger ID no trigger has), the templates' traps (`_hhTemplates`:
+  `tplFields`, each parsed by `functions_board/template_parse` `TPL_AT_ONCE` at a time, `tplTraps` kept to `HH_TRAPS`;
+  Explain on a row), `findGoneReads` (groups, scenes, helpers' sources, dashboards naming what's gone) and
+  `findUnusedBlueprints` (`blueprint/list`). Template Studio's `text_math` trap (a state in arithmetic) came with it.
 - **Why?** (0.26.0, `ui/cause.js`, part `cause`, owns `_cz`; a box's More, drawer mode `cause`; named apart from the
   debugger's "why did or didn't it run", `_renderWhy`): a box's changes (or runs) of the last 24 hours from
   `logbook/get_events`, the one picked followed back by `causeChain` (`lib/cause.js`). What a real logbook writes, and

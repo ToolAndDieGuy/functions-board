@@ -1,4 +1,5 @@
 import { TPL_RE, toList } from './constants.js';
+import { FIXED_STATES } from './states.js';
 
 // Home health (0.25.0): what's worth a look across the home, from what the board read. Pure: everything comes in.
 // Every finding is "worth a look", never an error, and never says something is safe to remove.
@@ -141,4 +142,119 @@ export function findRunIssues(traces, idOf) {
   });
   const rank = { error: 0, skipped: 1, busy: 2 };
   return out.sort((a, b) => rank[a.kind] - rank[b.kind] || (a.id < b.id ? -1 : 1));
+}
+
+// ---- (0.34.0) what an automation or script asks of the home that can't happen, read from its config alone:
+//   trigger_id  a condition looking for a trigger id none of the automation's triggers has (it can never match);
+//   wrong_kind  an action of one kind handed an entity of another (input_number.set_value on a number entity does
+//               nothing, and the automation carries on as if it had);
+//   never_state a trigger or condition waiting for a state the entity is never in, where Home Assistant keeps its
+//               states to a fixed set (FIXED_STATES, generated from its own enums) or the entity lists its options.
+// items: [{ id, cfg }]; ctx: { state(id) → Home Assistant's state object or null }
+// Each finding: { kind, id (the automation or script), at (where, in words of the config: 'triggers', 'actions' …),
+// plus trigger_id: tid; wrong_kind: action, ent; never_state: ent, value, near (the state it likely meant), opts }
+const EID = /^[a-z0-9_]+\.[a-z0-9_]+$/;
+const INPUT_EID = /^input_(select|text|number|boolean|datetime)\.[a-z0-9_]+$/;
+// the kinds of entity an action of that kind acts on (its domain is the entity's): Home Assistant's entity domains
+// with actions of their own. An action of any other domain (homeassistant.turn_on, an integration's own) can take any.
+export const ENTITY_ACTION_DOMAINS = new Set(['alarm_control_panel', 'automation', 'button', 'calendar', 'camera', 'climate',
+  'counter', 'cover', 'date', 'datetime', 'event', 'fan', 'humidifier', 'image', 'input_boolean', 'input_button',
+  'input_datetime', 'input_number', 'input_select', 'input_text', 'lawn_mower', 'light', 'lock', 'media_player', 'notify',
+  'number', 'remote', 'scene', 'schedule', 'script', 'select', 'siren', 'switch', 'text', 'time', 'timer', 'todo', 'tts',
+  'update', 'vacuum', 'valve', 'water_heater', 'weather']);
+const list = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);
+// where a finding is: the part of the config it's under (a wait's triggers count as an action's)
+const PLACE = { triggers: 'trigger', trigger: 'trigger', conditions: 'condition', condition: 'condition', actions: 'action', action: 'action', sequence: 'action', wait_for_trigger: 'action' };
+const literalIds = (v) => list(v).filter((x) => typeof x === 'string' && EID.test(x));
+export function findLogicIssues(items, ctx) {
+  const out = [], seen = new Set();
+  const push = (f) => { const k = JSON.stringify(f); if (!seen.has(k)) { seen.add(k); out.push(f); } };
+  (items || []).forEach(({ id, cfg }) => {
+    if (!cfg || typeof cfg !== 'object' || cfg.use_blueprint) return;
+    const auto = id.startsWith('automation.');
+    const trigs = list(cfg.triggers || cfg.trigger);
+    // a trigger's id is its own, or its place in the list ("0", "1" …) when it has none
+    const tids = new Set(trigs.map((t, i) => (t && typeof t === 'object' && t.id != null ? String(t.id) : String(i))));
+    (function walk(v, at, inTrig) {
+      if (Array.isArray(v)) { v.forEach((x) => walk(x, at, inTrig)); return; }
+      if (!v || typeof v !== 'object') return;
+      // a trigger condition: only an automation's triggers have ids
+      if (auto && v.condition === 'trigger' && v.id != null) {
+        list(v.id).forEach((t) => { if ((typeof t === 'string' || typeof t === 'number') && !TPL_RE.test(String(t)) && !tids.has(String(t))) push({ kind: 'trigger_id', id, at, tid: String(t) }); });
+      }
+      // an action handed an entity of another kind (a group's members are found by Home Assistant: left alone)
+      const svc = typeof v.action === 'string' ? v.action : typeof v.service === 'string' ? v.service : null;
+      if (svc && !TPL_RE.test(svc) && svc.includes('.')) {
+        const dom = svc.slice(0, svc.indexOf('.')), name = svc.slice(svc.indexOf('.') + 1);
+        // a script called by name takes its own fields (an entity_id among them is the script's, not a target), a
+        // legacy notify or text-to-speech action its own data: only their entity actions are held to their kind
+        const own = (dom === 'script' && !['turn_on', 'turn_off', 'toggle'].includes(name)) || (dom === 'notify' && name !== 'send_message')
+          || (dom === 'tts' && !['speak', 'clear_cache'].includes(name));
+        if (ENTITY_ACTION_DOMAINS.has(dom) && !own) {
+          const ents = [...literalIds(v.target && v.target.entity_id), ...literalIds(v.data && v.data.entity_id), ...literalIds(v.entity_id)];
+          ents.forEach((e) => { const d = e.split('.')[0]; if (d !== dom && d !== 'group') push({ kind: 'wrong_kind', id, at, action: svc, ent: e }); });
+        }
+      }
+      // a state trigger's to / from, a state condition's state: a state the entity is never in
+      const isTrig = inTrig && (v.trigger === 'state' || v.platform === 'state');
+      const isCond = v.condition === 'state';
+      if ((isTrig || isCond) && v.attribute == null) {
+        const vals = isTrig ? [...list(v.to), ...list(v.from)] : list(v.state);
+        literalIds(v.entity_id).forEach((e) => {
+          const st = ctx.state(e), dom = e.split('.')[0], opts = st && st.attributes && Array.isArray(st.attributes.options) ? st.attributes.options.map(String) : null;
+          const fixed = FIXED_STATES[dom] || opts;
+          if (!fixed || !st) return;
+          const ok = new Set([...fixed, st.state, 'unavailable', 'unknown']);
+          vals.forEach((x) => {
+            if (x == null || typeof x === 'object') return;
+            const s = String(x);
+            if (TPL_RE.test(s) || INPUT_EID.test(s) || ok.has(s)) return;
+            // the state it likely meant: the same but for case or spaces, else one it starts with or that starts with it
+            const low = s.toLowerCase().trim().replace(/[\s-]+/g, '_'), all = [...ok];
+            const near = all.find((o) => o.toLowerCase() === low) || (low.length >= 3 ? all.find((o) => o.length >= 3 && (low.startsWith(o.toLowerCase()) || o.toLowerCase().startsWith(low))) : null) || null;
+            push({ kind: 'never_state', id, at, ent: e, value: s, near, opts: !FIXED_STATES[dom] });
+          });
+        });
+      }
+      Object.entries(v).forEach(([k, x]) => walk(x, PLACE[k] || at, inTrig || k === 'triggers' || k === 'trigger' || k === 'wait_for_trigger'));
+    })(cfg, 'action', false);
+  });
+  const rank = { never_state: 0, wrong_kind: 1, trigger_id: 2 };
+  return out.sort((a, b) => rank[a.kind] - rank[b.kind] || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+}
+
+// ---- (0.34.0) what reads something that's gone: a group's or a scene's members (their state's entity_id), a helper's
+// sources (functions_board/sources), a dashboard's cards. exists(id) → the entity is in Home Assistant (a state or a
+// registry entry); dashIds(cfg) → the entity ids a dashboard's config names
+// → [{ kind: group | scene | helper | dashboard, who, title?, gone: [ids] }]
+export function findGoneReads(o, exists) {
+  const out = [];
+  const gone = (ids) => [...new Set(ids)].filter((x) => typeof x === 'string' && EID.test(x) && !exists(x)).sort();
+  Object.values(o.states || {}).forEach((st) => {
+    const id = st.entity_id, dom = id.split('.')[0];
+    if (dom !== 'group' && dom !== 'scene' && !(o.isGroup && o.isGroup(id))) return;
+    const g = gone(list(st.attributes && st.attributes.entity_id));
+    if (g.length) out.push({ kind: dom === 'scene' ? 'scene' : 'group', who: id, gone: g });
+  });
+  Object.entries(o.sources || {}).forEach(([hid, src]) => {
+    const g = gone((src && src.entities) || []);
+    if (g.length) out.push({ kind: 'helper', who: hid, gone: g });
+  });
+  (o.dashboards || []).forEach((d) => {
+    const g = gone(o.dashIds ? o.dashIds(d.cfg) : []);
+    if (g.length) out.push({ kind: 'dashboard', who: 'dash:' + (d.id || 'default'), path: d.path, title: d.title || '', gone: g });
+  });
+  const rank = { helper: 0, group: 1, scene: 2, dashboard: 3 };
+  return out.sort((a, b) => rank[a.kind] - rank[b.kind] || (a.who < b.who ? -1 : 1));
+}
+
+// ---- (0.34.0) blueprints nothing uses: each one's path, against the automations' and scripts' use_blueprint
+// bps: { automation: { path: meta }, script: { path: meta } } (blueprint/list); cfgs: every config read
+export function findUnusedBlueprints(bps, cfgs) {
+  const used = new Set((cfgs || []).filter((c) => c && c.use_blueprint && c.use_blueprint.path).map((c) => c.use_blueprint.path));
+  const out = [];
+  ['automation', 'script'].forEach((dom) => Object.entries((bps && bps[dom]) || {}).forEach(([path, b]) => {
+    if (!used.has(path) && !(b && b.error)) out.push({ dom, path, name: (b && b.metadata && b.metadata.name) || path });
+  }));
+  return out.sort((a, b) => (a.dom + a.path < b.dom + b.path ? -1 : 1));
 }

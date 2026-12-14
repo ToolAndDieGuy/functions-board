@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.34.0 (2026-12-13)
+
+### Added
+- **Home health catches more**:
+  - **What can't work as written**: a trigger or condition waiting for a state the entity is never in (with the one it
+    likely meant: "opened" for "open"), an action handed a different kind of entity (`input_number.set_value` on a
+    `number`), and a condition for a trigger ID none of the triggers has.
+  - **Templates**: every template in your automations and scripts, read by Home Assistant's own Jinja and checked as
+    Template Studio checks one, with **Explain** on each.
+  - **Reading what's gone**: groups, scenes, helpers and dashboards that name entities that are gone.
+  - **Blueprints nothing uses.**
+- Template Studio warns about a state used in arithmetic (`states('sensor.t') + 5` stops the template; `* 2` repeats
+  the text), with its fix.
+
 ## 0.33.0 (2026-12-13)
 
 ### Added

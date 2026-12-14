@@ -80,7 +80,7 @@ const flat = (k) => tplSteps(ex(k).steps);
   const opts = (k) => ({ limited: k === 'trap_limited', exists: (id) => id !== 'sensor.nope' });
   const want = {
     trap_filter_binds: 'filter_binds', trap_no_default: 'no_default', trap_no_default_fn: 'no_default', trap_text_vs_number: 'text_vs_number',
-    trap_text_eq_number: 'text_eq_number', trap_states_dot: 'states_dot', trap_states_dot_attr: 'states_dot', trap_not_a_list: 'not_a_list',
+    trap_text_eq_number: 'text_eq_number', trap_text_math: 'text_math', trap_text_math_mul: 'text_math', trap_states_dot: 'states_dot', trap_states_dot_attr: 'states_dot', trap_not_a_list: 'not_a_list',
     trap_not_a_list_item: 'not_a_list', trap_all_states: 'all_states', trap_unknown: 'unknown', trap_immutable: 'immutable', trap_limited: 'limited', trap_no_entity: 'no_entity',
   };
   const missed = Object.entries(want).filter(([k, id]) => !tplTraps(PARSED[k], opts(k)).some((t) => t.id === id));

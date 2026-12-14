@@ -7,6 +7,9 @@ shows one function. None of it is an error by itself, and nothing in it means so
 - [Opening it](#opening-it)
 - [Check every function](#check-every-function)
 - [Conflicts](#conflicts)
+- [What can't work as written](#what-cant-work-as-written)
+- [Templates](#templates)
+- [Reading what's gone](#reading-whats-gone)
 - [Helpers nothing uses](#helpers-nothing-uses)
 - [Configuration](#configuration)
 - [Runs](#runs)
@@ -54,6 +57,48 @@ cover and another closes it, both at 07:00.
 - Their conditions may keep them apart: then it's fine. Within one function, the same conflict is one of its
   [problems](problems.md#what-it-finds), where you can dismiss it.
 
+## What can't work as written
+
+Steps that ask for something that can't happen, read from each automation's and script's configuration:
+
+- **A state an entity is never in**: a state trigger's **to** or **from**, or a state condition's **state**, that the
+  entity is never in, with the one it likely meant ("waits for Garage Door to be "opened": did you mean "open"?").
+  Only where Home Assistant keeps an entity's states to a fixed set (a cover, a lock, an alarm, a media player, a
+  climate's modes, everything that's only on or off …), and the options of a dropdown or select ("isn't one of its
+  options now", since those can change). A sensor can be anything, so it's never reported. The sets come from
+  Home Assistant's own code (`scripts/gen_entity_states.py`), and the state an entity is in now always counts.
+- **An action handed a different kind of entity**: `input_number.set_value` on a `number` entity, `light.turn_on` on a
+  switch. An action of one kind only acts on entities of its kind, so it does nothing there, and the automation goes on
+  as if it had. Home Assistant's own actions (`homeassistant.turn_on`), an integration's own, a script's fields and an
+  old-style group's members are left alone.
+- **A trigger ID no trigger has**: a condition looking for a trigger ID that none of the automation's triggers has (a
+  trigger without an `id` has its place, `"0"`, `"1"` …), so it can never match.
+
+**Open in Home Assistant** on a row opens its editor.
+
+## Templates
+
+Every template in your automations and scripts is read by Home Assistant's own Jinja and checked as
+[Template Studio](template-studio.md) checks one, for what stops it with an error or makes it give the wrong answer:
+
+- a state compared with a number (`states('sensor.t') > 20`: a state is text, so that's an error, and `== 3` is never
+  true), or used in arithmetic (`states('sensor.t') + 5` is an error, and `* 2` repeats the text);
+- a function, filter or test Home Assistant doesn't have (often a typo, `state(` for `states(`);
+- a function used where templates can't use it (a trigger's variables are worked out before anything in your home can
+  be looked up);
+- a filtered list counted before it's made a list, a list or mapping changed in place, `states.light.porch.state`
+  (an error while the entity isn't loaded), and an entity it names that isn't there.
+
+A missing default (`| float` without one) isn't listed here: Template Studio says so where you write one. **Explain**
+on a row opens the template, its trap marked, with the fix Template Studio offers. Reading every template takes a
+moment; the section says so while it reads.
+
+## Reading what's gone
+
+Groups, scenes, helpers that follow others (template, min/max, threshold) and dashboards that name an entity Home
+Assistant doesn't have any more: a group's member, a scene's entity, a helper's source, a dashboard's card. Automations
+and scripts that do are under [Configuration](#configuration), or in their function's [Problems](problems.md).
+
 ## Helpers nothing uses
 
 Toggles, numbers, texts, dropdowns, dates, buttons, counters, timers and schedules that **no automation, script,
@@ -62,6 +107,9 @@ the helpers that read others, groups and scenes, 1 dashboard").
 
 You may still use one by hand, or another integration may, so it never says one is safe to remove. Before deleting
 one, look at [Where used](where-used.md).
+
+**Blueprints nothing uses** are listed here too: an automation or script blueprint from which nothing is made.
+**Blueprints** opens Home Assistant's blueprints page.
 
 ## Configuration
 
@@ -84,6 +132,7 @@ From the last few runs Home Assistant keeps of each automation:
 ## What it reads
 
 Every automation's and script's config, what derived helpers read, the Node-RED groups last read (when you show them),
-your dashboards' configs, and the traces Home Assistant keeps of automations' runs. It reads them once when it opens;
+your dashboards' configs, your blueprints, every template (parsed by Home Assistant's Jinja, never rendered), and the
+traces Home Assistant keeps of automations' runs. It reads them once when it opens;
 close and open it again to read them anew. It changes nothing. The board keeps, for you only, when every function was
 last checked and on which Home Assistant version.

@@ -16,6 +16,7 @@ const ENTITY_RE = /^[a-z_][a-z0-9_]*\.[a-z0-9_]+$/;
 const GENERATORS = new Set(['select', 'reject', 'selectattr', 'rejectattr', 'map']);
 const ROUNDISH = new Set(['round']);
 const ARITH = new Set(['Add', 'Sub', 'Mul', 'Div', 'FloorDiv', 'Mod', 'Pow']);
+const MATH_OPS = new Set(['Add', 'Sub', 'Mul', 'Div', 'FloorDiv', 'Mod', 'Pow']);
 const ORDER_OPS = new Set(['gt', 'gteq', 'lt', 'lteq']);
 const MUTATORS = new Set(['update', 'append', 'extend', 'pop', 'insert', 'remove', 'clear', 'setdefault']);
 const ENTITY_FN = new Set(['states', 'is_state', 'state_attr', 'is_state_attr', 'has_value', 'state_translated', 'state_attr_translated']);
@@ -139,6 +140,16 @@ export function tplTraps(parsed, opts) {
           });
         });
         left = right;
+      });
+    }
+
+    // 3b (0.34.0). a state (text) in arithmetic with a number: +, - and / stop the template; * repeats the text
+    // ("3" * 2 is "33")
+    if (MATH_OPS.has(n.t) && n.left && n.right) {
+      [[n.left, n.right], [n.right, n.left]].forEach(([st, num]) => {
+        if (!readsText(st) || !isNumLit(num) || !st.s) return;
+        add({ id: 'text_math', sev: 'error', span: st.s, text: T('tpl_trap_text_math', { x: text(st) }),
+          fix: { label: T('tpl_fix_as_number'), edits: [{ from: st.s[1], to: st.s[1], text: ' | float(0)' }] } });
       });
     }
 

@@ -3144,6 +3144,9 @@ export class FunctionsBoard extends HTMLElement {
           'hh-edit': (el) => { this._hhEdit(el.dataset.key, false); },
           'hh-traces': (el) => { this._hhEdit(el.dataset.key, true); },
           'hh-settings': (el) => { this._hhSettings(el.dataset.key); },
+          'hh-explain': (el) => { this._hhExplain(el.dataset.i); },
+          'hh-dash': (el) => { this._hhDash(el.dataset.path); },
+          'hh-bps': () => { this._hhBlueprints(); },
           'hh-go': (el) => { this._hhGo(el.dataset.key, el.dataset.label); },
           'hh-fn': (el) => { this._hhFn(el.dataset.label); },
           'hh-more': (el) => { this._hhMoreMenu(el); },
@@ -4150,7 +4153,7 @@ export class FunctionsBoard extends HTMLElement {
         isGroup: (id) => { const e = this._entMap.get(id); return !!(e && e.platform === 'group'); },
         sources, nodered: groups, dashboards,
       });
-      return { uses, logic, dashboards, looked: { logic: ids.length, read: logic.filter((x) => x.cfg).length, helpers: this._storeMode === 'shared', nodered: groups.length > 0, dashboards: o.dash ? dashboards.length : null } };
+      return { uses, logic, dashboards, sources, looked: { logic: ids.length, read: logic.filter((x) => x.cfg).length, helpers: this._storeMode === 'shared', nodered: groups.length > 0, dashboards: o.dash ? dashboards.length : null } };
     }
     // every dashboard's config, read only (0.25.0; Replace reads them the same way): the default one and those listed.
     // One Home Assistant makes by itself has no config: left out
