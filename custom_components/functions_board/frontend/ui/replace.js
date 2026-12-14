@@ -1,4 +1,4 @@
-import { EXACT_RE, P, REGID_RE, T, analyze, btn, dialog, dialogFoot, errText, esc, field, ghostDeviceRefs, replaceInChecks, replaceInConfig, replaceInLayout, replaceInText, row, section, seg, suggestDeviceMapping, suggestReplacements, tag } from '../lib/index.js';
+import { EXACT_RE, P, REGID_RE, T, analyze, btn, canon, dialog, dialogFoot, errText, esc, field, ghostDeviceRefs, replaceInChecks, replaceInConfig, replaceInLayout, replaceInText, row, section, seg, suggestDeviceMapping, suggestReplacements, tag } from '../lib/index.js';
 
 // 0.20.1: helpers set up in Settings whose options name entities (read and written through their options flow)
 const REP_HELPERS = new Set(['template', 'group', 'min_max', 'threshold', 'derivative', 'utility_meter', 'integration', 'statistics', 'switch_as_x', 'trend', 'filter', 'history_stats', 'mold_indicator', 'generic_thermostat', 'generic_hygrostat']);
@@ -458,7 +458,7 @@ export const replacePart = {
         + `<label class="chk"><input type="checkbox" name="rep_unlabel_old"${r.unlabelOld ? ' checked' : ''}${r.includeLabels ? '' : ' disabled'}><span>${T('rep_opt_unlabel')}</span></label>` : '';
       const manual = p.manual.map((it) => row({
         key: 'rm-' + it.id, cls: 'repman', title: esc(it.name),
-        sub: esc(`${it.id}${it.hits ? ' · ' + P('rep_hits_n', it.hits) : ''} · ${{ nodered: T('rep_man_nr'), dashboard: T('rep_man_dash'), setting: T('rep_man_setting') }[it.reason] || T('rep_man_yaml')}`),
+        sub: esc(`${it.id}${it.hits ? ' · ' + P('rep_hits_n', it.hits) : ''} · ${{ nodered: T('rep_man_nr'), dashboard: T('rep_man_dash'), setting: T('rep_man_setting'), conflict: T('rep_man_conflict', { key: (it.conflicts || []).join(', ') }) }[it.reason] || T('rep_man_yaml')}`),
         meta: tag(esc(kindLbl(it.kind))),
       })).join('');
       return `<div class="repprev">${pair}<p class="repsum">${esc(P('rep_sum_auto', autoN + boardN))}${p.manual.length ? ' · ' + esc(P('rep_sum_manual', p.manual.length)) : ''}</p>`
@@ -523,7 +523,10 @@ export const replacePart = {
           if (!live()) return;
           if (probe && typeof probe === 'object') {
             const pRes = replaceInConfig(probe, cfgEntityMap, deviceMap, cfgOpts);
-            if (pRes.changed) {
+            // (0.36.3, D06) two keys made one with different values: not written, listed to change by hand
+            if (pRes.conflicts && pRes.conflicts.length) {
+              manual.push({ kind: dom, id, name: this._nameOf(id), hits: pRes.entityHits + pRes.deviceHits, places: pRes.places, reason: 'conflict', conflicts: [...new Set(pRes.conflicts.map((c) => c.key))] });
+            } else if (pRes.changed) {
               items.push({ kind: dom, id, cfgId, name: this._nameOf(id), before: probe, after: pRes.config, entityHits: pRes.entityHits, deviceHits: pRes.deviceHits, places: pRes.places, fns: fnsOf(id) });
             } else {
               manual.push({ kind: dom, id, name: this._nameOf(id), hits: res.entityHits + res.deviceHits, places: res.places, reason: 'yaml' });
@@ -541,7 +544,8 @@ export const replacePart = {
           if (!live()) return;
           if (probe && typeof probe === 'object') {
             const res = replaceInConfig(probe, cfgEntityMap, deviceMap, cfgOpts);
-            if (res.changed) items.push({ kind: 'scene', id, cfgId: String(sid), name: this._nameOf(id), before: probe, after: res.config, entityHits: res.entityHits, deviceHits: res.deviceHits, places: res.places, fns: fnsOf(id) });
+            if (res.conflicts && res.conflicts.length) manual.push({ kind: 'scene', id, name: this._nameOf(id), hits: res.entityHits + res.deviceHits, places: res.places, reason: 'conflict', conflicts: [...new Set(res.conflicts.map((c) => c.key))] });
+            else if (res.changed) items.push({ kind: 'scene', id, cfgId: String(sid), name: this._nameOf(id), before: probe, after: res.config, entityHits: res.entityHits, deviceHits: res.deviceHits, places: res.places, fns: fnsOf(id) });
           } else {
             const hits = ((st && st.attributes && st.attributes.entity_id) || []).filter((x) => entityMap[x]).length;
             if (hits) manual.push({ kind: 'scene', id, name: this._nameOf(id), hits, places: [], reason: 'yaml' });
@@ -570,7 +574,9 @@ export const replacePart = {
               const opts = await this._repReadTplOptions(ent.config_entry_id);
               if (!live()) return;
               const res = opts ? replaceInConfig(opts.values, cfgEntityMap, deviceMap, cfgOpts) : null;
-              if (res && res.changed) {
+              if (res && res.conflicts && res.conflicts.length) {
+                manual.push({ kind, id, name: this._nameOf(id), hits: res.entityHits + res.deviceHits, places: res.places, reason: 'conflict', conflicts: [...new Set(res.conflicts.map((c) => c.key))] });
+              } else if (res && res.changed) {
                 items.push({ kind, id, entryId: ent.config_entry_id, name: this._nameOf(id), before: opts.values, after: res.config, entityHits: res.entityHits, deviceHits: res.deviceHits, places: res.places, fns: fnsOf(id) });
               } else if ((probe && probe.changed) || reads.length) {
                 // read from a setting its options don't offer (Home Assistant only lets it be set up anew)
@@ -642,6 +648,17 @@ export const replacePart = {
       }
     },
 
+    // (0.36.3, D07) an item as it is now, against what the scan read: true when it changed since (or can't be read)
+    async _repStale(it) {
+      let now = null;
+      if (it.kind === 'automation' || it.kind === 'script' || it.kind === 'scene') {
+        now = await this._api('GET', `config/${it.kind}/config/${encodeURIComponent(it.cfgId)}`, undefined, { optional: 'read again just before writing; gone or unreadable stops it', fallback: null });
+      } else if (it.entryId) {
+        const opts = await this._repReadTplOptions(it.entryId);
+        now = opts ? opts.values : null;
+      } else return false;
+      return !now || canon(now) !== canon(it.before);
+    },
     async _repApply() {
       const r = this._rep;
       if (!r || !r.plan || !this._full() || r.busy) return;
@@ -661,6 +678,9 @@ export const replacePart = {
       const doneItems = [], doneLabels = [], errs = [];
       for (const it of chosen) {
         try {
+          // (0.36.3, D07) what the scan saw, read again just before: changed since (edited elsewhere), it isn't
+          // written over; the person scans again
+          if (await this._repStale(it)) throw Object.assign(new Error(T('rep_stale')), { code: 'stale' });
           await this._repWrite(it, it.after, rec);
           doneItems.push(it);
         } catch (e) {
@@ -678,7 +698,8 @@ export const replacePart = {
             errs.push(`${lb.newKey}: ${errText(e)}`);
           }
         }
-        if (unlabelOld && lb.delOld) {
+        // (0.36.3, D07) the old one's label is taken off only once the new one has it
+        if (unlabelOld && lb.delOld && (!lb.addNew || entry.recAdd)) {
           const exists = lb.oldKey.startsWith('device:') ? this._devMap.has(lb.oldKey.slice(7)) : this._entMap.has(lb.oldKey);
           if (exists) {
             try {
@@ -691,7 +712,11 @@ export const replacePart = {
         if (entry.recAdd || entry.recDel) doneLabels.push(entry);
       }
 
-      const skipBoard = chosen.length > 0 && doneItems.length === 0;
+      // (0.36.3, D07) the board's own layouts and checks follow only when every config chosen was changed: with one
+      // left naming the old entity, its boxes and checks would name the new one (0.22.2 kept them back only when all
+      // failed)
+      const skipBoard = errs.length > 0 && chosen.length > 0;
+      if (skipBoard && (p.layouts.length || p.checks.length)) errs.push(T('rep_board_kept'));
       const doneLayouts = skipBoard ? [] : p.layouts.slice();
       doneLayouts.forEach((x) => { this._data.layouts[x.label] = x.after; });
       const doneChecks = skipBoard ? [] : p.checks.slice();

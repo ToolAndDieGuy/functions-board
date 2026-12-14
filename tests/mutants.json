@@ -6030,5 +6030,81 @@
   "suite": "board-regress",
   "only": "0.36.2",
   "expect": "0.36.2 an Undo whose check can't read"
+ },
+ {
+  "name": "restore: an id used by another thing taken as the same (0.36.3, D03)",
+  "file": "custom_components/functions_board/frontend/lib/restore.js",
+  "find": "    if (reused(kind, t, n)) { step('changed', 'manual', { why: 'reused_id' }); continue; }",
+  "replace": "    if (false && reused(kind, t, n)) { step('changed', 'manual', { why: 'reused_id' }); continue; }",
+  "suite": "restore",
+  "expect": "D03 an entity id another entity uses now"
+ },
+ {
+  "name": "restore: a config saved with the old label ids (0.36.3, D04)",
+  "file": "custom_components/functions_board/frontend/lib/restore.js",
+  "find": "          await w.saveConfig(s.kind, it.id, cfg);",
+  "replace": "          await w.saveConfig(s.kind, it.id, it.cfg);",
+  "suite": "restore",
+  "expect": "D04 a label made again .new id."
+ },
+ {
+  "name": "restore: nothing found stale (0.36.3, D37)",
+  "file": "custom_components/functions_board/frontend/lib/restore.js",
+  "find": "  return steps.filter((s) => s.tick && !same(s.now == null ? null : s.now, fresh[s.key] == null ? null : fresh[s.key])).map((s) => s.key);",
+  "replace": "  return [];",
+  "suite": "restore",
+  "expect": "D37 edited since the review"
+ },
+ {
+  "name": "replace: two keys made one, the second value kept quietly (0.36.3, D06)",
+  "file": "custom_components/functions_board/frontend/lib/replace.js",
+  "find": "        if (nk in out && canon(out[nk]) !== canon(nextVal)) conflicts.push({ key: nk, place: tk || nk });",
+  "replace": "        if (false) conflicts.push({ key: nk, place: tk || nk });",
+  "suite": "replace",
+  "expect": "D06 two keys made one with different values"
+ },
+ {
+  "name": "replace: pins left naming the old entity (0.36.3, D05)",
+  "file": "custom_components/functions_board/frontend/lib/replace.js",
+  "find": "  if (Array.isArray(out.pins)) out.pins = out.pins.map(pinK);",
+  "replace": "",
+  "suite": "replace",
+  "expect": "D05 pins"
+ },
+ {
+  "name": "Replace: what changed since the scan written over (0.36.3, D07)",
+  "file": "custom_components/functions_board/frontend/ui/replace.js",
+  "find": "          if (await this._repStale(it)) throw Object.assign(new Error(T('rep_stale')), { code: 'stale' });",
+  "replace": "          if (false) throw Object.assign(new Error(T('rep_stale')), { code: 'stale' });",
+  "suite": "board-regress",
+  "only": "0.36.3",
+  "expect": "0.36.3 .D07. the automation changed since the scan"
+ },
+ {
+  "name": "Replace: the board's data rewritten after a partial failure (0.36.3, D07)",
+  "file": "custom_components/functions_board/frontend/ui/replace.js",
+  "find": "      const skipBoard = errs.length > 0 && chosen.length > 0;",
+  "replace": "      const skipBoard = chosen.length > 0 && doneItems.length === 0;",
+  "suite": "board-regress",
+  "only": "0.36.3",
+  "expect": "0.36.3 ... and with it not changed, the function's layout"
+ },
+ {
+  "name": "Replace: a conflict written as an item (0.36.3, D06)",
+  "file": "custom_components/functions_board/frontend/ui/replace.js",
+  "find": "            if (res.conflicts && res.conflicts.length) manual.push({ kind: 'scene',",
+  "replace": "            if (false) manual.push({ kind: 'scene',",
+  "suite": "board-regress",
+  "only": "0.36.3",
+  "expect": "0.36.3 .D06. a scene that would set one light two ways"
+ },
+ {
+  "name": "Make active: a partial restore marked active (0.36.3, D18)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "      if (failed.length) errs.push(T('ver_not_active'));\n      else {",
+  "replace": "      if (false) errs.push(T('ver_not_active'));\n      else {",
+  "suite": "board-regress",
+  "only": "0.36.3",
+  "expect": "0.36.3 .D18. a version put back only in part"
  }
 ]

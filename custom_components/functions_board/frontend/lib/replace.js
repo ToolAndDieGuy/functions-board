@@ -1,6 +1,8 @@
 // Replace Entity / Device (0.20.0): pure, boundary-safe replacement engine for Home Assistant configs,
 // Jinja templates, board layouts, and saved sandbox checks, plus smart device entity mapping.
 
+import { canon } from './constants.js';
+
 const ENT_ID_RE = /^[a-z_][a-z0-9_]*\.[a-z0-9_]+$/;
 const REGID_RE = /^[0-9a-f]{32}$/;
 const ROOT_SKIP_KEYS = new Set(['id', 'alias', 'description']);
@@ -61,10 +63,10 @@ export function replaceInConfig(cfg, entityMap, deviceMap, opts) {
   const em = cleanEntityMap(mergedEm), dm = cleanDeviceMap(deviceMap);
   const unmapped = opts && opts.unmappedEntities ? new Set(opts.unmappedEntities) : null;
   let entityHits = 0, deviceHits = 0;
-  const places = new Set();
+  const places = new Set(), conflicts = [];
   const hasEm = Object.keys(em).length > 0, hasDm = Object.keys(dm).length > 0;
   if (!cfg || typeof cfg !== 'object' || (!hasEm && !hasDm)) {
-    return { config: cfg, changed: false, entityHits: 0, deviceHits: 0, places: [] };
+    return { config: cfg, changed: false, entityHits: 0, deviceHits: 0, places: [], conflicts: [] };
   }
   const walk = (v, depth, topKey, propKey) => {
     if (typeof v === 'string') {
@@ -98,6 +100,9 @@ export function replaceInConfig(cfg, entityMap, deviceMap, opts) {
           if (tk) places.add(tk);
         }
         const nextVal = walk(val, depth + 1, tk, k);
+        // (0.36.3, D06) two keys become one (a scene's light.a and light.b, replacing a with b): with different
+        // values one would be lost, so it's a conflict the review shows and the write refuses; alike, they're one
+        if (nk in out && canon(out[nk]) !== canon(nextVal)) conflicts.push({ key: nk, place: tk || nk });
         if (!(nk in out) || nk === k) out[nk] = nextVal;
       });
       return out;
@@ -105,7 +110,7 @@ export function replaceInConfig(cfg, entityMap, deviceMap, opts) {
     return v;
   };
   const config = walk(cfg, 0, null, null);
-  return { config, changed: entityHits > 0 || deviceHits > 0, entityHits, deviceHits, places: [...places] };
+  return { config, changed: entityHits > 0 || deviceHits > 0, entityHits, deviceHits, places: [...places], conflicts };
 }
 
 // Remap a function's layout (node positions, keep/paused lists, builder specs, saved test tools, and stale problem dismissals).
@@ -168,6 +173,36 @@ export function replaceInLayout(layout, entityMap, deviceMap) {
       const r = replaceInConfig(t, em, dm);
       if (r.changed) changed = true;
       return r.config;
+    });
+  }
+
+  // (0.36.3, D05) the newer places a layout names a piece: Tune's pins (and their identity, which names what a step acts
+  // on), the function editor's presets, and sections (their members and their own places)
+  const sig = (x) => (typeof x === 'string' ? replaceInText(x, em).value : x);
+  const pinK = (p) => {
+    if (!p || typeof p !== 'object') return p;
+    const nk = keyMap[p.k] || p.k, ns = sig(p.sig);
+    if (nk !== p.k || ns !== p.sig) changed = true;
+    return Object.assign({}, p, { k: nk }, p.sig !== undefined ? { sig: ns } : {});
+  };
+  if (Array.isArray(out.pins)) out.pins = out.pins.map(pinK);
+  if (out.panel && Array.isArray(out.panel.presets)) {
+    out.panel.presets = out.panel.presets.map((pr) => (pr && Array.isArray(pr.vals) ? Object.assign({}, pr, { vals: pr.vals.map(pinK) }) : pr));
+  }
+  if (Array.isArray(out.frames)) {
+    out.frames = out.frames.map((f) => {
+      if (!f || !f.section) return f;
+      const sec = Object.assign({}, f.section);
+      if (Array.isArray(sec.members)) {
+        const seen = new Set();
+        sec.members = sec.members.map((k) => { const nk = keyMap[k] || k; if (nk !== k) changed = true; return nk; }).filter((k) => (seen.has(k) ? false : seen.add(k)));
+      }
+      if (sec.view && sec.view.nodes && typeof sec.view.nodes === 'object') {
+        const nn = {};
+        Object.entries(sec.view.nodes).forEach(([k, pos]) => { const nk = keyMap[k] || k; if (nk !== k) changed = true; if (!(nk in nn) || nk === k) nn[nk] = pos; });
+        sec.view = Object.assign({}, sec.view, { nodes: nn });
+      }
+      return Object.assign({}, f, { section: sec });
     });
   }
 

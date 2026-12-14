@@ -63,13 +63,20 @@ As soon as both are picked, the board looks by itself ("Scanning automations, sc
 - **On the board**: what moves on the board: function labels, board layouts (the box keeps its place) and saved checks
   that name the old one.
 - **To change by hand**: what the board can't change: items defined in YAML, Node-RED flows, dashboard cards, and
-  settings Home Assistant only lets you change by setting the helper up again.
+  settings Home Assistant only lets you change by setting the helper up again. Also anything where the old and the new
+  would become one with different values, like a scene that sets both lights, each its own way: replacing would lose
+  one of them, so you decide which stays.
+- The boxes' places, Tune's pinned values, the function editor's presets and sections follow the replacement too.
 
 ## Replacing
 
 **Replace in N places** (Full manager) changes them through Home Assistant's own APIs, then says how many items it
 updated (and which failed, if any). Until there's something to replace, the button is off and says why ("Pick both to
 see what changes", "Tick at least one place").
+
+Each item is read again just before it's changed. One edited since the scan (in Home Assistant's editor, say) is left as
+it is now and listed as changed since: scan again to include it. If any item couldn't be changed, the function's layout
+and saved checks are left as they were, so the board doesn't name the new one where Home Assistant still uses the old.
 
 **Undo** puts everything back: configs, helper settings and labels. The [snapshot](snapshots.md) taken before the
 session's first change has it all too.

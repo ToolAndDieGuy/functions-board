@@ -497,7 +497,8 @@ export const versionsPart = {
       const backup = !!(m.querySelector('input[name="vbackup"]') || {}).checked;
       // deleting can only be undone from a version of what's there now: one saved first, or one it already is
       if (!backup && !p.savedAs && [...choices.values()].includes('delete')) { val.textContent = T('ver_delete_needs_backup'); return; }
-      const { label, v, plan } = p, snap = v.snapshot, map = Object.fromEntries(Object.entries(p.devmap).filter(([, x]) => x)), errs = [], name = (k) => (snap.items[k] && snap.items[k].name) || this._boxName(k);
+      const { label, v, plan } = p, snap = v.snapshot, map = Object.fromEntries(Object.entries(p.devmap).filter(([, x]) => x)), errs = [], failed = [], name = (k) => (snap.items[k] && snap.items[k].name) || this._boxName(k);
+      const fail = (m) => { errs.push(m); failed.push(m); };
       goBtn.disabled = true;
       val.textContent = T('ver_restoring');
       // (0.22.2) nothing is done if the batch can't start: no backup, no layout or active version changed
@@ -527,10 +528,10 @@ export const versionsPart = {
           target[key] = { dom: it.dom, id: hid, cfg };
           if (there) now[key] = { dom: it.dom, id: hid, cfg: null };  // there now: updated, not made again
           keyOf.set(key, k);
-        } else errs.push(name(k) + ': unsupported domain: ' + it.dom);
+        } else fail(name(k) + ': unsupported domain: ' + it.dom);
       }
       const res = await restoreApply(restorePlan(target, now), this._w);
-      res.failed.forEach((f) => errs.push(name(keyOf.get(f.key) || f.key) + ': ' + f.error));
+      res.failed.forEach((f) => fail(name(keyOf.get(f.key) || f.key) + ': ' + f.error));
       const newIds = new Map();
       for (const [key, k] of keyOf) {
         const it = snap.items[k], made = res.made[it.dom + ':' + key.slice(key.lastIndexOf(':') + 1)];
@@ -561,12 +562,12 @@ export const versionsPart = {
           if (renamed !== false) id = k;
         }
         if (id && (plan.rejoin.includes(k) || plan.recreate.includes(k) || id !== k || !((reg.find((x) => x.entity_id === id) || {}).labels || []).includes(label))) {
-          try { await this._label(id, label, true, false); } catch (e) { errs.push(name(k) + ': ' + (errText(e))); }
+          try { await this._label(id, label, true, false); } catch (e) { fail(name(k) + ': ' + (errText(e))); }
         }
       }
       // what was added since and is shared only leaves the function (0.11.0)
       for (const x of plan.shared || []) {
-        try { await this._label(x.k, label, false, false); } catch (e) { errs.push(this._boxName(x.k) + ': ' + errText(e)); }
+        try { await this._label(x.k, label, false, false); } catch (e) { fail(this._boxName(x.k) + ': ' + errText(e)); }
       }
       // what was added since: per-item choice (turn off, remove from function leaving on/as is, or delete)
       for (const k of plan.added) {
@@ -608,7 +609,7 @@ export const versionsPart = {
               await this._label(k, label, false, false);
             }
           } else await this._label(k, label, false, false);
-        } catch (e) { errs.push(this._boxName(k) + ': ' + errText(e)); }
+        } catch (e) { fail(this._boxName(k) + ': ' + errText(e)); }
       }
       // the board as it was laid out
       if (snap.layout) { this._data.layouts[label] = Object.assign(cleanLayout(JSON.parse(JSON.stringify(snap.layout))) || {}, { view: (this._data.layouts[label] || {}).view || null }); this._save(); }
@@ -622,10 +623,15 @@ export const versionsPart = {
       await this._open(label, true);
       // this version is what the function is made from now: noted with the fingerprint it has now (0.11.3), so it's the
       // active one even if Home Assistant wrote a config back a little differently
-      try { await this._ws({ type: 'functions_board/version_active', label, version_id: v.id, print: verPrint(await this._verSnapshot(label)), client: this._client() }); }
-      catch (e) { errs.push(T('ver_not_noted', { e: errText(e) })); }
+      // (0.36.3, D18) only when all of it was put back: a part that failed leaves the function not made from this version,
+      // and it isn't marked as if it were (what was left on purpose, set up in YAML, doesn't count against it)
+      if (failed.length) errs.push(T('ver_not_active'));
+      else {
+        try { await this._ws({ type: 'functions_board/version_active', label, version_id: v.id, print: verPrint(await this._verSnapshot(label)), client: this._client() }); }
+        catch (e) { errs.push(T('ver_not_noted', { e: errText(e) })); }
+      }
       const undo = back && back.id ? [{ text: T('undo'), fn: () => this._verRestore(back.id) }] : [];
-      this._toast(errs.length ? T('ver_restored_errs', { name: v.name, n: errs.length, list: errs.slice(0, 3).join('; ') }) : T('ver_restored', { name: v.name }), undo);
+      this._toast(failed.length ? T('ver_restored_part', { name: v.name, n: errs.length, list: errs.slice(0, 3).join('; ') }) : errs.length ? T('ver_restored_errs', { name: v.name, n: errs.length, list: errs.slice(0, 3).join('; ') }) : T('ver_restored', { name: v.name }), undo);
       if (this._dw.state && this._dw.state.mode === 'versions') this._renderVersions();
     },
     _restoreFn(lid) {

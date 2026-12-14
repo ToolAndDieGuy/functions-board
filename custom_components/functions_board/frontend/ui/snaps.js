@@ -1,4 +1,4 @@
-import { P, T, btn, dialog, dialogFoot, errText, esc, homeYaml, restorePlan, restoreApply, row, section } from '../lib/index.js';
+import { P, T, btn, dialog, dialogFoot, errText, esc, homeYaml, restorePlan, restoreApply, restoreStale, row, section } from '../lib/index.js';
 
 // how many automatic snapshots of a kind to keep: the choices offered (the one set now is added when it's another)
 const SNAP_KEEPS = [1, 2, 3, 5, 10, 15, 20, 30, 50, 100];
@@ -263,7 +263,7 @@ export const snapsPart = {
     _snapStepText(s) {
       const kind = { automation: T('snap_k_automation'), script: T('snap_k_script'), scene: T('snap_k_scene'), helper: T('snap_k_helper'), entry: T('snap_k_entry'), entity: T('snap_k_entity'), device: T('snap_k_device'), area: T('snap_k_area'), label: T('snap_k_label'), category: T('snap_k_category') }[s.kind];
       const name = s.kind === 'board' ? (s.key === 'board:data' ? T('snap_board_data') : T('snap_board_checks')) : `${kind} ${s.name}`;
-      const what = s.how === 'manual' ? T('snap_rs_entry_gone') : s.change === 'added' ? (s.how === 'registry' ? T('snap_rs_labelled') : T('snap_rs_new')) : s.change === 'gone' ? T('snap_rs_gone') : T('snap_rs_changed');
+      const what = s.how === 'manual' ? (s.why === 'reused_id' ? T('snap_rs_reused') : T('snap_rs_entry_gone')) : s.change === 'added' ? (s.how === 'registry' ? T('snap_rs_labelled') : T('snap_rs_new')) : s.change === 'gone' ? T('snap_rs_gone') : T('snap_rs_changed');
       return { name, what };
     },
     _snapDrawPlan() {
@@ -318,6 +318,19 @@ export const snapsPart = {
         // how things are now, kept first, so a restore can be put back too
         // (0.22.2: it stands for the session's first write too, so the restore doesn't take a second one)
         await this._snaps.takeNow('restore');
+        // (0.36.3, D37) what the reviewed plan expected to find, read again just before: anything changed since the
+        // review (edited elsewhere, an id used by another) stops it, and the plan is made again for another look
+        const fresh = await this._snaps.current();
+        const stale = restoreStale(steps, fresh);
+        if (stale.length) {
+          if (this._snr !== r) return;
+          const names = steps.filter((x) => stale.includes(x.key)).map((x) => x.name);
+          const again = await this._snaps.get(r.id);
+          r.plan = restorePlan(again.items || {}, fresh);
+          r.busy = false; r.err = P('snap_rs_stale', names.length, { list: names.slice(0, 4).join(', ') });
+          this._snapDrawPlan();
+          return;
+        }
         res = await restoreApply(steps, this._w, {
           setBoard: (d) => { this._data.functions = d.functions.slice(); this._data.layouts = this._cleanLayouts(d.layouts); this._save(); },
           setChecks: (byLabel) => { new Set([...Object.keys(this._data.checks || {}), ...Object.keys(byLabel)]).forEach((l) => this._setChecks(l, byLabel[l] || [])); },
@@ -334,6 +347,10 @@ export const snapsPart = {
       const cur = this._data.ui.current;
       if (cur && this._data.functions.includes(cur)) this._open(cur, true);
       const failed = res.failed.map((f) => `${f.name} (${f.error})`).join('; ');
-      this._toast(P('snap_rs_done', res.done.length) + (res.failed.length ? ' ' + P('snap_rs_failed', res.failed.length, { list: failed }) : ''));
+      // (0.36.3, D19/D04) what was skipped, and a template still quoting a label's old id, said too
+      const notes = (res.notes || []).map((n) => n.name);
+      this._toast(P('snap_rs_done', res.done.length) + (res.failed.length ? ' ' + P('snap_rs_failed', res.failed.length, { list: failed }) : '')
+        + (res.skipped && res.skipped.length ? ' ' + P('snap_rs_skipped', res.skipped.length) : '')
+        + (notes.length ? ' ' + P('snap_rs_tpl', notes.length, { list: notes.slice(0, 3).join(', ') }) : ''));
     },
 };

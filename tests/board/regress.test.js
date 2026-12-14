@@ -6410,3 +6410,61 @@ test('0.36.2 an Undo whose check can\'t read is refused; one that stops partway 
   check('0.36.2 an Undo that stops partway: the step stays to carry on, and it says how far it got', r.second.undo === 1 && r.second.redo === 0 && /stopped after 1 of 3/.test(r.second.toast), r.second);
   await ctx.close();
 });
+
+test('0.36.3 Replace: what changed since the scan isn\'t written over, two made one is left to the person, and a partial Make active isn\'t marked active', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await setMode(page, 'full');
+  const garage = await openFn(page, /garage/i);
+  const autoKey = await el(page, (b) => [...b._model.nodes.keys()].find((k) => k.startsWith('automation.')));
+  const cfgId = fake.states.get(autoKey).attributes.id;
+  // the automation turns the bed light on; a scene in the editor sets both lights, differently (D06)
+  fake.autos[cfgId].actions.push({ action: 'light.turn_on', target: { entity_id: 'light.bed_light' } });
+  delete fake.autoByEntity[autoKey];
+  fake.entities.set('scene.both_lights', { entity_id: 'scene.both_lights', id: 'r_both', unique_id: 'both', platform: 'homeassistant', labels: [garage], categories: {}, area_id: null, device_id: null, disabled_by: null, hidden_by: null, name: null, original_name: 'Both lights', icon: null, config_entry_id: null, has_entity_name: false, entity_category: null, options: {} });
+  fake.sceneCfgs = { both: { id: 'both', name: 'Both lights', entities: { 'light.bed_light': { state: 'on' }, 'light.ceiling_lights': { state: 'off' } } } };
+  await fake.setState('scene.both_lights', 'unknown', { friendly_name: 'Both lights', id: 'both', entity_id: ['light.bed_light', 'light.ceiling_lights'] });
+  // and another automation using the bed light, which nothing changes after the scan
+  await addPiece(page, fake, 'automation.fb_other_bed', { alias: 'Other bed light', triggers: [{ trigger: 'time', at: '05:00:00' }], conditions: [], actions: [{ action: 'light.turn_off', target: { entity_id: 'light.bed_light' } }] });
+  await el(page, async (b, l) => { b._store.changed('reg'); b._store.changed('cfg:'); await b._loadRegistries(); await b._open(l, true); }, garage);
+  await el(page, (b, l) => { b._data.layouts[l].nodes['light.bed_light'] = { x: 40, y: 40 }; b._save(); }, garage);
+  const layBefore = await el(page, (b, l) => JSON.stringify(b._data.layouts[l].nodes), garage);
+
+  await el(page, (b) => b._repOpen({ from: 'light.bed_light' }));
+  await el(page, (b) => b._repPick('rep_to_ent', 'light.ceiling_lights'));
+  await fbq(page, '.repdlg [data-act="rep-scope"][data-v="home"]').click();
+  await until(() => el(page, (b) => (b._rep && !b._rep.scanning && b._rep.plan) || null), 10000);
+  const plan = await el(page, (b) => ({ items: b._rep.plan.items.map((x) => x.id), manual: b._rep.plan.manual.map((x) => [x.id, x.reason]), lay: b._rep.plan.layouts.length }));
+  check('0.36.3 (D06) a scene that would set one light two ways is listed to change by hand, not written', plan.manual.some(([id, why]) => id === 'scene.both_lights' && why === 'conflict') && !plan.items.includes('scene.both_lights')
+    && /would become one/.test(await el(page, (b) => b._$.modal.textContent)), plan);
+  // edited in Home Assistant's editor after the scan (D07)
+  fake.autos[cfgId].alias = 'Edited elsewhere';
+  page.allowFail = [/./];
+  await fbq(page, '.repdlg [data-act="rep-apply"]').click();
+  await until(() => el(page, (b) => b._$.modal.hidden || null), 10000);
+  check('0.36.3 (D07) the automation changed since the scan is left as it is now: not written over with what the scan made',
+    fake.autos[cfgId].alias === 'Edited elsewhere' && JSON.stringify(fake.autos[cfgId]).includes('light.bed_light'), fake.autos[cfgId]);
+  const layAfter = await el(page, (b, l) => JSON.stringify(b._data.layouts[l].nodes), garage);
+  check('0.36.3 ... and with it not changed, the function\'s layout still names the bed light', plan.lay > 0 && layAfter === layBefore && layAfter.includes('light.bed_light'), { lay: plan.lay, layBefore, layAfter });
+  check('0.36.3 ... the other automation, unchanged since the scan, was changed', JSON.stringify(fake.autos.fbfb_other_bed).includes('light.ceiling_lights'), fake.autos.fbfb_other_bed);
+  check('0.36.3 ... the scene too, untouched', fake.sceneCfgs.both.entities['light.bed_light'].state === 'on');
+
+  // (D18) Make active where a part can't be put back: done, said, and the version isn't marked active
+  const snap = await el(page, (b, l) => b._verSnapshot(l), garage);
+  const ver = await ws(page, { type: 'functions_board/version_save', label: garage, name: 'Before', desc: '', snapshot: snap });
+  fake.autos[cfgId].alias = 'Changed after the version';
+  delete fake.vactive[garage];
+  const api = fake.api.bind(fake);
+  fake.api = async (method, p, body) => { if (method === 'POST' && p === `config/automation/config/${cfgId}`) throw Object.assign(new Error('Refused'), { code: 'home_assistant_error' }); return api(method, p, body); };
+  await el(page, (b) => { b._store.changed('cfg:'); const t = b._toast.bind(b); window.__fbToasts = []; b._toast = (x, a) => { window.__fbToasts.push(x); return t(x, a); }; });
+  await el(page, (b, id) => b._verRestore(id), ver.id);
+  await fbq(page, '.modal .vrdlg').waitFor({ timeout: 15000 });
+  await fbq(page, '.modal [data-act="ver-restore-go"]').click();
+  await until(() => el(page, (b) => b._$.modal.hidden || null), 20000);
+  await fake.idle(400);
+  fake.api = api;
+  const toasts = await el(page, () => window.__fbToasts);
+  check('0.36.3 (D18) a version put back only in part isn\'t marked as the active one, and the toast says so',
+    !(fake.vactive && fake.vactive[garage] && fake.vactive[garage].id === ver.id) && toasts.some((t) => /put back in part/.test(t) && /isn.t marked as made from this version/.test(t)), { active: fake.vactive && fake.vactive[garage], toasts });
+  check('0.36.3 nothing unknown asked', fake.unknown.length === 0, fake.unknown);
+  await ctx.close();
+});

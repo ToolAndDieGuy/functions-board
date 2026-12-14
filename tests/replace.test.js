@@ -245,3 +245,21 @@ const { check } = require('./lib/check');
   check('0.20.1 a deleted entity\'s registry ID and its gone device both move to the new ones',
     cfg.config.triggers[0].entity_id === 'fedcba9876543210fedcba9876543210' && cfg.config.triggers[0].device_id === 'D9', cfg.config);
 }
+
+// 0.36.3 (an audit: identity and references)
+{
+  const { replaceInConfig: rc, replaceInLayout: rl } = require('./lib/board-lib');
+  const { check: ck } = require('./lib/check');
+  // D06: a scene's light.a and light.b, a replaced with b: the values differ, so it's a conflict, not one quietly lost
+  const r = rc({ entities: { 'light.a': { state: 'on' }, 'light.b': { state: 'off' } } }, { 'light.a': 'light.b' }, {});
+  ck('D06 two keys made one with different values: a conflict named, for the review to stop', r.conflicts.length === 1 && r.conflicts[0].key === 'light.b', r.conflicts);
+  const same = rc({ entities: { 'light.a': { state: 'on' }, 'light.b': { state: 'on' } } }, { 'light.a': 'light.b' }, {});
+  ck('D06 ... alike values: one, no conflict', same.conflicts.length === 0 && Object.keys(same.config.entities).join() === 'light.b', same);
+  // D05: Tune's pins (and their identity), the function editor's presets, sections' members and places
+  const l = { nodes: { 'light.a': { x: 0, y: 0 } }, pins: [{ k: 'automation.x', sig: 'action|light.turn_on|light.a#data.brightness' }, { k: 'light.a', sig: null }],
+    panel: { presets: [{ id: 'p', name: 'Night', vals: [{ k: 'light.a', sig: 'x', v: 1 }] }] },
+    frames: [{ id: 's', section: { members: ['light.a', 'light.b'], view: { nodes: { 'light.a': { x: 1, y: 2 } } } } }] };
+  const o = rl(l, { 'light.a': 'light.c' }, {});
+  ck('D05 pins: what they name and the identity of the step they pin follow the replacement', o.changed && o.layout.pins[1].k === 'light.c' && o.layout.pins[0].sig === 'action|light.turn_on|light.c#data.brightness' && o.layout.pins[0].k === 'automation.x', o.layout.pins);
+  ck('D05 presets and sections (members and their own places) too', o.layout.panel.presets[0].vals[0].k === 'light.c' && o.layout.frames[0].section.members.join() === 'light.c,light.b' && 'light.c' in o.layout.frames[0].section.view.nodes, o.layout);
+}

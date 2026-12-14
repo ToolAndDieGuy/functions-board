@@ -136,6 +136,12 @@ A few things to know:
 - A helper made again gets its old entity ID back.
 - If Home Assistant doesn't answer for some of what's there now, Put back stops before comparing and says so, rather
   than taking what didn't answer as gone.
+- An entity ID or automation that's now a different thing (another device's entity got the old ID, say) isn't given the
+  old one's settings: it's listed to look at yourself, not ticked.
+- An automation put back that targeted a label made again gets the label's new ID. A template that names the old ID
+  isn't rewritten; the result says which to fix.
+- Just before putting back, what's there now is read again. If something changed since you reviewed it, nothing is
+  changed: the list is updated to how things are now, for you to look over again.
 
 ## Downloading as YAML
 
