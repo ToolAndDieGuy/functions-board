@@ -6166,3 +6166,78 @@ test('0.31.0 function editor: add values, groups, linked values, presets', async
   check('0.31.0 function editor: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
+
+// 0.32.0: Make this a setting. A linked pair of durations made one helper the automations read (labelled with the
+// function, given the value, each place's template falling back to the old value), changed live from Tune (one Undo
+// step), Undo taking all of it back, and Make it fixed again writing the helper's value back
+test('0.32.0 Make this a setting: a linked pair, live changes, Undo, fixed again', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  const lid = await openFn(page, /garage/i);
+  const A = 'automation.fb_set_a', B = 'automation.fb_set_b';
+  await addPiece(page, fake, A, { alias: 'Porch light off', triggers: [{ trigger: 'state', entity_id: 'binary_sensor.movement_backyard', to: 'off', for: '00:05:00' }],
+    actions: [{ action: 'light.turn_off', target: { entity_id: 'light.bed_light' } }] }, [lid]);
+  await addPiece(page, fake, B, { alias: 'Hall light off', triggers: [{ trigger: 'state', entity_id: 'binary_sensor.movement_backyard', to: 'off' }],
+    actions: [{ delay: { minutes: 5 } }, { action: 'light.turn_off', target: { entity_id: 'light.ceiling_lights' } }] }, [lid]);
+  await el(page, (bb) => { bb._store.changed('reg'); bb._store.changed('cfg:'); return bb._reload(); });
+  await until(() => el(page, (bb, [a, b]) => (bb._model && bb._model.nodes.has(a) && bb._model.nodes.has(b)) || null, [A, B]), 8000);
+  // pinned and linked (the function editor's Configure, 0.31.0, set straight into the layout here)
+  const sigs = await el(page, async (bb, [a, b]) => {
+    const sig = async (k, re) => { const t = await bb._tuneItem(bb._model.nodes.get(k)); return bb._tuneModel(t).fields.find((x) => new RegExp(re).test(x.f.sig)).f.sig; };
+    return [await sig(a, '#for$'), await sig(b, '#delay$')];
+  }, [A, B]);
+  await el(page, (bb, [l, a, b, s]) => { bb._layout(l).pins = [{ k: a, sig: s[0], link: 'lk' }, { k: b, sig: s[1], link: 'lk' }]; bb._undoStack = []; bb._redoStack = []; bb._renderUndo(); }, [lid, A, B, sigs]);
+  const ua = Object.keys(fake.autos).find((k) => fake.autos[k].alias === 'Porch light off'), ub = Object.keys(fake.autos).find((k) => fake.autos[k].alias === 'Hall light off');
+  const step = () => el(page, (bb) => (bb._undoStack[bb._undoStack.length - 1] || {}).text || '');
+  const open = async () => {
+    await fbq(page, '.tools [data-act="fn-tune"]').click();
+    await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._dw.state.fn && bb._$.drawer.querySelector('.tlink')) || null), 8000);
+  };
+  await open();
+
+  // Make this a setting, on the linked control: both places, one helper
+  await fbq(page, '.drawer .tlink [data-act="tune-mkset"]').click();
+  const mk = await until(() => el(page, (bb) => { const d = bb._$.drawer; return d.querySelector('.tmk') && { title: d.querySelector('.dtitle').textContent, places: [...d.querySelectorAll('.tmkl li')].map((x) => x.textContent), name: d.querySelector('.tmkf [data-f="name"]').value, max: d.querySelector('.tmkf [data-f="max"]').value, ok: !d.querySelector('[data-act="tune-mk-ok"]').disabled }; }), 5000);
+  check('0.32.0 Make this a setting on a linked control: both places listed, a name from the value, a range holding it', mk.title === 'Make this a setting' && mk.places.length === 2 && /Porch light off/.test(mk.name) && mk.max === '100' && mk.ok, mk);
+  await el(page, (bb) => { const i = bb._$.drawer.querySelector('.tmkf [data-f="name"]'); i.value = 'Lights off after'; i.dispatchEvent(new Event('input', { bubbles: true, composed: true })); });
+  await fbq(page, '.drawer [data-act="tune-mk-ok"]').click();
+  const eid = 'input_number.lights_off_after';
+  await until(() => (typeof fake.autos[ub].actions[0].delay === 'string' && /lights_off_after/.test(fake.autos[ub].actions[0].delay)) || null, 8000);
+  const made = { a: fake.autos[ua].triggers[0].for, b: fake.autos[ub].actions[0].delay, st: (fake.states.get(eid) || {}).state, unit: ((fake.states.get(eid) || {}).attributes || {}).unit_of_measurement, labels: (fake.entities.get(eid) || {}).labels };
+  check('0.32.0 ... one helper made, given the value (5 min), labelled with the function; both places read it with the old value to fall back on',
+    made.a === "{{ states('input_number.lights_off_after') | float(5) * 60 }}" && made.b === made.a && made.st === '5.0' && made.unit === 'min' && (made.labels || []).includes(lid), made);
+  check('0.32.0 ... one Undo step, named for it', /Make Lights off after a setting/.test(await step()), await step());
+
+  // the panel: the setting's live control (Live, the helper named), changed and let go → set at once, one step
+  const live = await until(() => el(page, (bb) => { const i = bb._$.drawer.querySelector('.tlink .tlive'); return i && { v: i.value, live: /Live/.test(bb._$.drawer.querySelector('.tlink .tset').textContent), reads: /Setting: Lights off after/.test(bb._$.drawer.querySelector('.tlink .tset').textContent) }; }), 8000);
+  check('0.32.0 the panel shows the setting\'s own value, live, and says what it reads', live.v === '5' && live.live && live.reads, live);
+  await el(page, (bb) => { const i = bb._$.drawer.querySelector('.tlink .tlive'); i.value = '10'; i.dispatchEvent(new Event('change', { bubbles: true, composed: true })); });
+  await until(() => ((fake.states.get(eid) || {}).state === '10.0') || null, 6000);
+  check('0.32.0 ... a value let go is set at once through the helper\'s own action, as one Undo step; the automations are unchanged',
+    (fake.states.get(eid) || {}).state === '10.0' && /Set Lights off after to 10/.test(await step()) && fake.autos[ua].triggers[0].for === made.a, await step());
+  await el(page, (bb) => bb._undo());
+  await until(() => ((fake.states.get(eid) || {}).state === '5.0') || null, 6000);
+  check('0.32.0 ... Undo sets it back', (fake.states.get(eid) || {}).state === '5.0', null);
+  await el(page, (bb) => bb._undo());
+  await until(() => (fake.autos[ua].triggers[0].for === '00:05:00' && !fake.states.has(eid)) || null, 8000);
+  check('0.32.0 Undo of Make this a setting: both places have their values again, written as they were, and the helper is gone',
+    fake.autos[ua].triggers[0].for === '00:05:00' && JSON.stringify(fake.autos[ub].actions[0].delay) === '{"minutes":5}' && !fake.states.has(eid), { a: fake.autos[ua].triggers[0], b: fake.autos[ub].actions[0] });
+
+  // again, then Make it fixed again with the helper at 7 min: both places get 00:07:00; nothing else uses it, so its
+  // deletion is offered
+  await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._$.drawer.querySelector('.tlink [data-act="tune-mkset"]')) || null), 8000);
+  await fbq(page, '.drawer .tlink [data-act="tune-mkset"]').click();
+  await until(() => el(page, (bb) => bb._$.drawer.querySelector('.tmk')), 5000);
+  await el(page, (bb) => { const i = bb._$.drawer.querySelector('.tmkf [data-f="name"]'); i.value = 'Lights off after'; i.dispatchEvent(new Event('input', { bubbles: true, composed: true })); });
+  await fbq(page, '.drawer [data-act="tune-mk-ok"]').click();
+  await until(() => (fake.states.get(eid) && /lights_off_after/.test(String(fake.autos[ua].triggers[0].for))) || null, 8000);
+  await fake.service('input_number', 'set_value', { entity_id: eid, value: 7 });
+  await until(() => el(page, (bb) => bb._$.drawer.querySelector('.tlink [data-act="tune-unset"]')), 8000);
+  await fbq(page, '.drawer .tlink [data-act="tune-unset"]').click();
+  await until(() => (fake.autos[ua].triggers[0].for === '00:07:00' && fake.autos[ub].actions[0].delay === '00:07:00') || null, 8000);
+  const toast = await until(() => el(page, (bb) => { const t = bb._$.toast || bb.shadowRoot.querySelector('.toast'); return t && /nothing else uses the helper/.test(t.textContent) && t.textContent; }), 8000).catch(() => null);
+  check('0.32.0 Make it fixed again: each place gets the helper\'s value back (as Home Assistant\'s editor writes a duration), one step, and deleting the helper is offered as nothing else uses it',
+    fake.autos[ua].triggers[0].for === '00:07:00' && fake.autos[ub].actions[0].delay === '00:07:00' && /Make Lights off after fixed again/.test(await step()) && !!toast && /Delete the helper/.test(toast), { toast, s: await step() });
+  check('0.32.0 Make this a setting: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});

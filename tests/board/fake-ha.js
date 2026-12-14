@@ -696,7 +696,11 @@ class FakeHA {
       const initial = { input_boolean: f.initial ? 'on' : 'off', counter: String(f.initial || 0), timer: 'idle', input_number: String(f.initial != null ? f.initial : f.min || 0), input_text: f.initial || '', input_select: (f.options || [])[0] || 'unknown', input_button: 'unknown', input_datetime: 'unknown', schedule: 'off' }[domain];
       this.entities.set(eid, { entity_id: eid, unique_id: oid, platform: domain, name: null, original_name: f.name, labels: [], categories: {}, area_id: null, device_id: null, disabled_by: null, hidden_by: null, entity_category: null, icon: f.icon || null, id: crypto.randomBytes(16).toString('hex'), has_entity_name: false, options: {}, config_entry_id: null, translation_key: null, created_at: this._now() / 1000, modified_at: this._now() / 1000 });
       await this.emit('entity_registry_updated', { action: 'create', entity_id: eid });
-      await this.setState(eid, initial, { friendly_name: f.name, editable: true });
+      // the attributes Home Assistant gives a number's or a date/time's state (0.32.0: a setting's control reads them)
+      const more = domain === 'input_number' ? { initial: f.initial != null ? f.initial : null, min: f.min, max: f.max, step: f.step, mode: f.mode || 'slider', unit_of_measurement: f.unit_of_measurement }
+        : domain === 'input_datetime' ? { has_date: !!f.has_date, has_time: !!f.has_time, editable: true } : {};
+      Object.keys(more).forEach((k) => { if (more[k] === undefined) delete more[k]; });
+      await this.setState(eid, domain === 'input_number' ? (+initial).toFixed(1) : initial, Object.assign({ friendly_name: f.name, editable: true }, more));
       return item;
     }
     const id = m[domain + '_id'], it = list.find((x) => x.id === id);
@@ -752,6 +756,12 @@ class FakeHA {
       else if (service === 'toggle') for (const id of ids) if (this.states.has(id)) await this.setState(id, this.states.get(id).state === 'on' ? 'off' : 'on');
     } else if (domain === 'cover') {
       if (service === 'open_cover') await set('open'); else if (service === 'close_cover') await set('closed');
+    } else if (domain === 'input_number' && service === 'set_value') {
+      // Home Assistant keeps an input_number's value as a float ("10.0")
+      for (const id of ids) if (this.states.has(id)) await this.setState(id, String(Number.isInteger(+data.value) ? (+data.value).toFixed(1) : +data.value), this.states.get(id).attributes);
+    } else if (domain === 'input_datetime' && service === 'set_datetime' && data.time) {
+      const tm = String(data.time).split(':').map((x) => x.padStart(2, '0'));
+      for (const id of ids) if (this.states.has(id)) await this.setState(id, [tm[0], tm[1], tm[2] || '00'].join(':'), this.states.get(id).attributes);
     }
     await this.emit('call_service', { domain, service, service_data: Object.assign({}, data || {}, target || {}) });
     return { context: { id: 'x' }, response: null };

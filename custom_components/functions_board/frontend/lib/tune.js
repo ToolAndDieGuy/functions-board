@@ -4,6 +4,7 @@
 // set back to what it was is the original again, so a config with nothing changed saves exactly as it was read.
 // Not here on purpose: adding, moving or deleting steps, and raw YAML. Home Assistant's editor does those.
 import { canon } from './constants.js';
+import { settingOf } from './setting.js';
 
 export const TUNE_MODES = ['single', 'restart', 'queued', 'parallel'];
 export const isTpl = (v) => typeof v === 'string' && /\{\{|\{%/.test(v);
@@ -123,6 +124,12 @@ function add(r, node, key, kind, path = r.path) {
   if (!isObj(node) || !(key in node)) return;
   const v = node[key], p = path.concat(key), sig = r.sig + '#' + p.slice(r.path.length).filter((x) => typeof x === 'string').join('.');
   const push = (f) => r.fields.push(Object.assign(f, { sig }));
+  // a setting (0.32.0): a helper the value is read from, named or through the board's template; its control is the
+  // helper's own value (changed live), and its pin is the same as the fixed value's was
+  if (kind === 'duration' || kind === 'number' || kind === 'time') {
+    const set = settingOf(key, v);
+    if (set) { push({ path: p, kind: 'setting', key, value: v, set, of: kind }); return; }
+  }
   if (isTpl(v)) { r.tpls.push({ path: p, key, template: v }); return; }
   if (kind === 'duration') { if (durSecs(v) != null) push({ path: p, kind, key, value: v }); return; }
   if (kind === 'number') { if (typeof v === 'number') push({ path: p, kind, key, value: v }); return; }

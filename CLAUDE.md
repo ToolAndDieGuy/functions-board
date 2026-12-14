@@ -417,7 +417,21 @@ label; American English; the toolbar keeps its words.
   puts them into the drafts, so Try, Review and Save are as ever, and the Save step is named for the preset while the
   values still match it (`S.preset`, `presetMatch`). Configure (`_tuneDrawFnCfg`, `.tfcfg`): groups, each value's
   order (within its heading), name, group (a linked set moves together) and link, and Add values (`_tuneAddPick`
-  reads a component into `cur.items`). Next (0.32.0): Make this a setting.
+  reads a component into `cur.items`).
+  **Make this a setting** (0.32.0, `lib/setting.js`): `settingPlan(f)` says where Home Assistant takes a helper (checked
+  against its own schemas: numeric_state above/below and time at/after/before name an input_number or input_datetime;
+  for, delay, timeout, a repeat's count and an action's data numbers read one through a template); `settingRef` writes
+  the reference (`{{ states('input_number.x') | float(<old>) * 60 }}`, falling back to the old value), `settingOf` reads
+  one back (a helper named there, or exactly the board's template), so `tuneSteps` makes it a field of kind `setting`
+  with the same `sig` (its pin stays). The knob (`tune-mkset`, `.tmkb`, Full manager) opens `S.mk` (`_tuneDrawMk`: the
+  places, the helper's name and range; `_tuneMkTry` passes the configs and the helper as a state to the sandbox and comes
+  back through `S.keepMk`); `_tuneMkApply`: `rec.helper(create)`, the value through `_tuneSetHelper` (the only services
+  Tune calls, held by a static rule), `_label` on the recorder, each config saved; one step. A setting's control
+  (`_tuneSetField`, `.tlive`) is the helper's state, set on change (`_tuneLive`: the service, then a `rec.note` step).
+  `_tuneUnset` writes `settingFixed` back (one step), then offers the board's own Delete when the uses engine finds
+  nothing else using the helper (the Recorder can't take back a helper's deletion). `tests/diff` holds a threshold read
+  from an input_number to Home Assistant's core; `tests/e2e/regress.test.js` 0.32.0 has Home Assistant take every form
+  and run on the helpers' values.
 - **Home health** (0.25.0, `ui/health.js`, part `health`, owns `_hh`; the list's Tools): the whole home where Problems is
   one function. `_usesRead({ dash })` in core reads every automation's and script's config, resolves targets, asks what
   derived helpers read (`functions_board/sources`), takes the Node-RED groups last read and (with `dash`) every

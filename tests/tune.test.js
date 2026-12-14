@@ -117,7 +117,10 @@ try { cfgs.push(['recipe motion light', motionLightAutomation({ motion: 'binary_
   const s = tuneSteps({ alias: 'S', sequence: [{ delay: 5 }] }, 'script');
   check('... a script\'s sequence is its actions', s.groups.length === 1 && s.groups[0].key === 'sequence' && s.groups[0].rows[0].fields[0].key === 'delay', s.groups);
   check('... a list, or none, as a state isn\'t tuned', !tuneSteps({ triggers: [{ trigger: 'state', entity_id: 'x', to: ['on', 'off'], from: null }] }, 'automation').groups[0].rows[0].fields.length, null);
-  check('... a time that\'s an entity isn\'t a time to tune', !tuneSteps({ triggers: [{ trigger: 'time', at: 'input_datetime.wake' }] }, 'automation').groups[0].rows[0].fields.length, null);
+  // (0.32.0) a date/time helper there is a setting: its control is the helper's own value; a sensor's time isn't tuned
+  const atf = tuneSteps({ triggers: [{ trigger: 'time', at: 'input_datetime.wake' }] }, 'automation').groups[0].rows[0].fields;
+  check('... a time that\'s an input_datetime is a setting (the helper\'s value), a sensor\'s isn\'t a time to tune', atf.length === 1 && atf[0].kind === 'setting' && atf[0].set.eid === 'input_datetime.wake'
+    && !tuneSteps({ triggers: [{ trigger: 'time', at: 'sensor.alarm_time' }] }, 'automation').groups[0].rows[0].fields.length, atf);
   check('isTpl', isTpl('{{ x }}') && isTpl('{% if %}') && !isTpl('on'), null);
 }
 
@@ -219,4 +222,45 @@ try { cfgs.push(['recipe motion light', motionLightAutomation({ motion: 'binary_
   check('cleanLayout: the panel\'s groups and presets kept as they can be (a value that isn\'t a word, number or switch dropped)',
     JSON.stringify(L.panel) === JSON.stringify({ groups: [{ id: 'g1', name: 'Evenings' }], presets: [{ id: 'p1', name: 'Summer', vals: [{ k: 'a', sig: '1', v: 600 }] }] }), L.panel);
   check('cleanLayout: an empty panel goes', !('panel' in cleanLayout({ panel: { groups: [], presets: [] } })), null);
+}
+
+// ---- Make this a setting (0.32.0, lib/setting.js): only where Home Assistant takes a helper, what's written in the
+// value's place, read back as a setting with the same pin, the helper's settings, and made fixed again
+{
+  const { settingPlan, settingRef, settingOf, settingHelper, settingValue, settingFixed, settingSlug, tuneFields, pinIndex } = lib;
+  const cfg = { triggers: [{ trigger: 'state', entity_id: 'binary_sensor.door', to: 'on', for: '00:05:00' }, { trigger: 'state', entity_id: 'binary_sensor.door', to: 'off' }, { trigger: 'numeric_state', entity_id: 'sensor.t', below: 18.5 }, { trigger: 'time', at: '7:30' }],
+    conditions: [{ condition: 'time', after: '22:00:00' }],
+    actions: [{ delay: { seconds: 45 } }, { action: 'light.turn_on', target: { entity_id: 'light.a' }, data: { brightness_pct: 40, transition: 1.5 } }, { repeat: { count: 3, sequence: [{ delay: 1 }] } }, { wait_template: '{{ true }}', timeout: '00:01:00' }] };
+  const fs = tuneFields(tuneSteps(cfg, 'automation'));
+  const plans = Object.fromEntries(fs.map((f) => [f.key + (f.path.includes('repeat') && f.key === 'delay' ? '@rep' : ''), settingPlan(f)]));
+  check('settingPlan: durations (for, delay, timeout) in minutes when whole minutes, else seconds; read through a template',
+    plans.for.as === 'min' && !plans.for.direct && plans.delay.as === 's' && plans.timeout.as === 'min', plans);
+  check('... a threshold and a time named directly; a count and an action\'s numbers through a template', plans.below.direct && plans.below.dom === 'input_number' && plans.at.dom === 'input_datetime' && plans.at.direct && plans.after.direct
+    && plans.count.as === 'int' && plans.brightness_pct.as === 'int' && plans.transition.as === 'num', plans);
+  check('... a state trigger\'s to and the settings (mode, a name) can\'t be one', plans.to === null && plans.mode === null && plans.alias == null, plans);
+  const f5 = fs.find((f) => f.key === 'for');
+  const ref = settingRef(plans.for, 'input_number.door_open_for', f5.value);
+  check('settingRef: a duration in minutes read with a template that falls back to the old value', ref === "{{ states('input_number.door_open_for') | float(5) * 60 }}", ref);
+  check('... seconds, a whole number, a number, and a helper named where Home Assistant takes one',
+    settingRef(plans.delay, 'input_number.d', { seconds: 45 }) === "{{ states('input_number.d') | float(45) }}" && settingRef(plans.count, 'input_number.c', 3) === "{{ states('input_number.c') | int(3) }}"
+    && settingRef(plans.transition, 'input_number.t', 1.5) === "{{ states('input_number.t') | float(1.5) }}" && settingRef(plans.below, 'input_number.b', 18.5) === 'input_number.b' && settingRef(plans.at, 'input_datetime.w', '7:30') === 'input_datetime.w', null);
+  check('settingOf: what settingRef writes reads back as the same setting (helper, unit, fallback)', JSON.stringify(settingOf('for', ref)) === JSON.stringify({ eid: 'input_number.door_open_for', dom: 'input_number', as: 'min', direct: false, fb: 5 })
+    && settingOf('delay', "{{ states('input_number.d') | float(45) }}").as === 's' && settingOf('count', "{{ states('input_number.c') | int(3) }}").as === 'int', null);
+  check('... a template of someone else\'s, a helper not named where Home Assistant takes it, or * 60 not on a duration: not a setting',
+    settingOf('for', "{{ states('input_number.x') | int * 60 }}") === null && settingOf('to', 'input_number.x') === null && settingOf('brightness_pct', "{{ states('input_number.x') | float(5) * 60 }}") === null, null);
+  // made a setting: the same pin finds it, now a setting
+  const before = pinIndex(fs);
+  const made = tuneSet(cfg, f5.path, ref);
+  const fs2 = tuneFields(tuneSteps(made, 'automation')), after = pinIndex(fs2);
+  check('a value made a setting keeps its pin (its identity is where it is, not its value), and is a setting there', after.get(f5.sig) && after.get(f5.sig).kind === 'setting' && after.get(f5.sig).set.eid === 'input_number.door_open_for' && [...before.keys()].every((k) => after.has(k)), f5.sig);
+  check('... and nothing else in the config changed', JSON.stringify(tuneEdits(cfg, made)) === JSON.stringify([f5.path]), tuneEdits(cfg, made));
+  const h = settingHelper(plans.for, f5.value, 'Door open for');
+  check('settingHelper: a duration\'s helper in its unit, a range holding its value, a round top', h.unit_of_measurement === 'min' && h.min === 0 && h.max === 100 && h.step === 1 && h.name === 'Door open for', h);
+  const ht = settingHelper(plans.transition, 1.5, 'x'), hb = settingHelper(plans.below, -5, 'x'), hd = settingHelper(plans.at, '7:30', 'x');
+  check('... a number\'s step from its decimals, a negative one\'s range below zero, a time\'s helper time only', ht.step === 0.1 && !ht.unit_of_measurement && hb.min === -10 && hb.max === 10 && hd.has_time && !hd.has_date && !('min' in hd), { ht, hb, hd });
+  check('settingValue: the value as the helper holds it', settingValue(plans.for, '00:05:00') === 5 && settingValue(plans.delay, { seconds: 45 }) === 45 && settingValue(plans.at, '7:30') === '07:30:00', null);
+  const set = settingOf('for', ref) || { as: 'min', fb: 5 };
+  check('settingFixed: the helper\'s value back as a fixed value (a duration as HH:MM:SS, as Home Assistant\'s editor writes it)', settingFixed(set, '10.0') === '00:10:00' && settingFixed(settingOf('count', "{{ states('input_number.c') | int(3) }}"), '4.0') === 4, null);
+  check('... with the helper unavailable, the value it falls back to; a time helper with no time, nothing', settingFixed(set, 'unavailable') === '00:05:00' && settingFixed({ as: 'time' }, 'unknown') === null && settingFixed({ as: 'time' }, '06:45:00') === '06:45:00', null);
+  check('settingSlug: a helper\'s id from its name, as Home Assistant makes it', settingSlug('Door open for: Garage!') === 'door_open_for_garage' && settingSlug('Café 2') === 'cafe_2', null);
 }
