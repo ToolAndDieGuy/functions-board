@@ -84,3 +84,39 @@ export function holderOf(id) {
   if (id.startsWith('area:')) return { reg: 'area', id: id.slice(5) };
   return { reg: 'entity', id };
 }
+
+// (0.36.10, S4) the board's data for labels Home Assistant no longer has. Before, a function's layout and saved checks
+// were deleted as soon as a read of the registries lacked its label: a label deleted by mistake and made again (with
+// the same id, from its name) came back with nothing, and Home Assistant starting with an empty label registry (its
+// file unreadable) would have deleted every function's. Now:
+//   - a function whose label is gone leaves the list, and its layout is marked (gone: when, goneFn: it was on the list);
+//   - its label back within GONE_KEEP_MS: the mark goes, and a function that was on the list is on it again;
+//   - gone longer: its layout and saved checks go, and its label is in `dropped` (its saved versions go too);
+//   - no labels at all, or every function's label gone at once (two or more): nothing changes (`held`): that's
+//     a registry that couldn't be read, not labels deleted.
+// data: { functions, layouts, checks } (changed in place); has(label_id); n: how many labels Home Assistant has now
+export const GONE_KEEP_MS = 30 * 24 * 3600 * 1000;
+export function labelsGone(data, has, n, now, keep = GONE_KEEP_MS) {
+  const fns = Array.isArray(data.functions) ? data.functions : [];
+  const layouts = data.layouts || (data.layouts = {}), checks = data.checks || {};
+  const out = { changed: false, dropped: [], held: false };
+  const keys = new Set([...fns, ...Object.keys(layouts), ...Object.keys(checks).filter((k) => (checks[k] || []).length)]);
+  const gone = [...keys].filter((k) => !has(k));
+  if (gone.length && (!n || (fns.length >= 2 && fns.every((l) => !has(l))))) { out.held = true; return out; }
+  const left = new Set(fns.filter((l) => !has(l)));
+  gone.forEach((k) => {
+    const L = layouts[k] || (layouts[k] = { nodes: {}, frames: [], notes: [] });
+    if (!Number.isFinite(L.gone)) { L.gone = now; out.changed = true; }
+    if (left.has(k) && !L.goneFn) { L.goneFn = true; out.changed = true; }
+    if (now - L.gone > keep) { delete layouts[k]; delete checks[k]; out.dropped.push(k); out.changed = true; }
+  });
+  const back = [];
+  Object.keys(layouts).forEach((k) => {
+    const L = layouts[k];
+    if (!L || !has(k) || (L.gone === undefined && L.goneFn === undefined)) return;
+    if (L.goneFn && !fns.includes(k)) back.push(k);
+    delete L.gone; delete L.goneFn; out.changed = true;
+  });
+  if (left.size || back.length) { data.functions = fns.filter((l) => !left.has(l)).concat(back); out.changed = true; }
+  return out;
+}

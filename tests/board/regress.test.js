@@ -6577,6 +6577,42 @@ test('0.36.9 Labels: merging into a function\'s label leaves areas out, and the 
   await ctx.close();
 });
 
+test('0.36.10 after the connection comes back, the next change takes a snapshot of how things are now', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  const takes = () => fake.calls.filter((c) => c.type === 'functions_board/snapshot_take' && c.msg.reason === 'write').length;
+  const change = (name) => el(page, (b, n) => b._w.registry('label', 'create', { name: n }), name);
+  await change('HG one');
+  await change('HG two');
+  const before = takes();
+  await page.evaluate(() => window.__fbReconnect());
+  await sleep(600);
+  await change('HG three');
+  check('0.36.10 (S2) one snapshot before the session\'s first change, and another before the first change after a reconnect',
+    before === 1 && takes() === 2, { before, after: takes() });
+  check('0.36.10 nothing unknown asked', fake.unknown.length === 0 && page.logs.length === 0, { unknown: fake.unknown, logs: page.logs });
+  await ctx.close();
+});
+
+test('0.36.10 a function whose label is deleted in Home Assistant and made again comes back with its layout', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  const fl = await openFn(page, /garage/i);
+  const name = fake.labels.find((l) => l.label_id === fl).name;
+  await el(page, (b) => { const L = b._layout(b._model.label); L.nodes.marker = { x: 4321, y: 8 }; b._save(); });
+  await until(() => ((fake.store.data.layouts || {})[fl] || {}).nodes && fake.store.data.layouts[fl].nodes.marker ? true : null, 10000);
+  await ws(page, { type: 'config/label_registry/delete', label_id: fl });
+  await until(() => el(page, (b, l) => !b._data.functions.includes(l) || null, fl), 10000);
+  await until(() => (((fake.store.data.layouts || {})[fl] || {}).gone ? true : null), 10000);
+  const kept = fake.store.data.layouts[fl];
+  check('0.36.10 (S4) its label deleted elsewhere: the function leaves the list, its layout is kept, marked gone', !!kept && kept.nodes.marker && kept.goneFn === true, kept);
+  const again = (await ws(page, { type: 'config/label_registry/create', name })).label_id;
+  await until(() => el(page, (b, l) => b._data.functions.includes(l) || null, again), 10000);
+  const back = await el(page, (b, l) => b._data.layouts[l], again);
+  check('0.36.10 (S4) made again (the same id, from its name): back on the list with its layout, the mark gone',
+    again === fl && back && back.nodes.marker && back.nodes.marker.x === 4321 && back.gone === undefined, { again, fl, back });
+  check('0.36.10 Labels gone: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
 test('0.36.9 a page older than the integration says to reload, and says it again after other messages', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
   const toast = () => el(page, (b) => (b._$.toast.hidden ? '' : b._$.toast.textContent.replace(/\s+/g, ' ')));

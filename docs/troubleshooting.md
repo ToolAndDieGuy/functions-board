@@ -80,8 +80,10 @@ better.
 ## A function disappeared
 
 - It was **hidden**: **Tools → Import manager → Labels** brings it back.
-- Its **label was deleted** in Home Assistant: a function is a label, so it goes with it. A [snapshot](snapshots.md) can
-  make the label again, and its layout comes back with it.
+- Its **label was deleted** in Home Assistant: a function is a label, so it leaves the list. Its layout and saved
+  checks are kept for 30 days: make a label with the same name again (in Home Assistant, or by putting back a
+  [snapshot](snapshots.md)) and the function comes back with them. After 30 days they go, with its saved versions.
+  If Home Assistant ever starts with no labels at all (its file couldn't be read), the board changes nothing.
 - Another administrator deleted it: Undo on their board, or a snapshot.
 
 ## The board is slow on a big home

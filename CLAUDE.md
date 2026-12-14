@@ -526,6 +526,13 @@ label; American English; the toolbar keeps its words.
   (Home Assistant's `atomic_writes`); `_Store._async_write_data` notes a failure (`failed`) and `save_now` raises
   `WriteFailed`, so `Snapshots.take` lets the snapshot go and answers `write_failed`. A merge into a function's label
   gives areas no label (only `from` taken off) and says so (`lm_merge_areas`, a `.dwarn` in the merge view).
+- **A page left open, a label gone** (0.36.10): `HomeSnapshots.rearm()` (from `_catchUp`) lets go of the session's
+  settled first snapshot (`_setFirst`, `_firstSettled`; one still being taken stands), so the next change takes one of
+  now. `labelsGone(data, has, n, now)` in `lib/labels.js` (from `_index`): a function whose label is gone leaves the list
+  and its layout is marked (`gone`, `goneFn`; one only with checks gets a layout to carry the mark), its label back within
+  `GONE_KEEP_MS` (30 days) unmarks it and puts the function back on the list, past it the layout and checks go and the
+  label is in `dropped` (core deletes its versions, `functions_board/version_delete` with no id); no labels, or every
+  function's label gone at once, is `held` (nothing changes).
 - **Labels** (0.36.0, `lib/labels.js`, `ui/labels.js`, part `labels`, owns `_lm`; the list's Tools): `labelUsage` (every
   label's holders by `LABEL_KINDS`, from the registries the board holds), `labelsAlike` (`labelKey`: case, spaces,
   punctuation and a plural's s aside), `mergeWrites`, `labelWrite`. Views `list` | `one` (holders with ticks, Home
