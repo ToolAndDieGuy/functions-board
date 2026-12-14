@@ -133,7 +133,7 @@ def ws_get(
     """The shared functions list and layouts, each layout's revision, and the mode."""
     board = _board(hass)
     connection.send_result(
-        msg["id"], {"data": board.data, "revs": board.revs, "mode": board.mode}
+        msg["id"], {"data": board.data, "revs": board.revs, "mode": board.mode, "fn_rev": board.fn_rev}
     )
 
 
@@ -189,6 +189,7 @@ def ws_set(
     {
         vol.Required("type"): "functions_board/set_functions",
         vol.Required("functions"): vol.All(cv.ensure_list, [LABEL]),
+        vol.Optional("rev"): vol.All(int, vol.Range(min=0)),
         vol.Optional("client"): CLIENT,
     }
 )
@@ -199,8 +200,15 @@ def ws_set_functions(
     connection: websocket_api.ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
-    """Store which labels are functions, in list order."""
+    """Store which labels are functions, in list order.
+
+    With rev (0.36.5), the write only lands if nobody saved the list since that revision; otherwise the reply is
+    {"conflict": true} with the stored list and revision, and the board puts its changes on it and writes again.
+    """
     board = _board(hass)
+    if msg.get("rev") is not None and msg["rev"] != board.fn_rev:
+        connection.send_result(msg["id"], {"conflict": True, "rev": board.fn_rev, "functions": list(board.data.get("functions") or [])})
+        return
     functions = list(dict.fromkeys(msg["functions"]))
     trial = {**board.data, "functions": functions}
     tsize = _json_len(trial)
@@ -209,8 +217,9 @@ def ws_set_functions(
         return
     board.data = trial
     board.save()
+    board.fn_rev += 1
     board.notify(hass, {"what": "functions", "client": msg.get("client", "")})
-    connection.send_result(msg["id"])
+    connection.send_result(msg["id"], {"rev": board.fn_rev})
 
 
 @websocket_api.websocket_command(
@@ -392,9 +401,9 @@ def ws_checks(hass: HomeAssistant, connection: websocket_api.ActiveConnection, m
     if (ch := _checks_or_error(hass, connection, msg["id"])) is None:
         return
     if "label" in msg:
-        connection.send_result(msg["id"], {"checks": ch.get(msg["label"])})
+        connection.send_result(msg["id"], {"checks": ch.get(msg["label"]), "rev": _board(hass).check_revs.get(msg["label"], 0)})
     else:
-        connection.send_result(msg["id"], {"checks": dict(ch.by_label)})
+        connection.send_result(msg["id"], {"checks": dict(ch.by_label), "revs": dict(_board(hass).check_revs)})
 
 
 @websocket_api.websocket_command(
@@ -402,16 +411,28 @@ def ws_checks(hass: HomeAssistant, connection: websocket_api.ActiveConnection, m
         vol.Required("type"): "functions_board/set_checks",
         vol.Required("label"): LABEL,
         vol.Required("checks"): list,
+        vol.Optional("rev"): vol.All(int, vol.Range(min=0)),
         vol.Optional("client"): CLIENT,
     }
 )
 @websocket_api.require_admin
 @callback
 def ws_set_checks(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    """Replace one function's saved sandbox checks."""
+    """Replace one function's saved sandbox checks.
+
+    With rev (0.36.5), the write only lands if nobody saved this function's checks since that revision; otherwise the
+    reply is {"conflict": true} with the stored checks and revision, and the board puts its changes on them, check by
+    check, and writes again.
+    """
     if (ch := _checks_or_error(hass, connection, msg["id"])) is None:
         return
-    if problem := ch.set(msg["label"], msg["checks"]):
+    board = _board(hass)
+    label = msg["label"]
+    current = board.check_revs.get(label, 0)
+    if msg.get("rev") is not None and msg["rev"] != current:
+        connection.send_result(msg["id"], {"conflict": True, "rev": current, "checks": ch.get(label)})
+        return
+    if problem := ch.set(label, msg["checks"]):
         text = {
             "invalid_format": "Checks not stored: malformed check entry",
             "too_large": "A function's saved checks can be at most 1 MB",
@@ -419,9 +440,9 @@ def ws_set_checks(hass: HomeAssistant, connection: websocket_api.ActiveConnectio
         }
         connection.send_error(msg["id"], problem, text.get(problem, "Checks not stored"))
         return
-    board = _board(hass)
-    board.notify(hass, {"what": "checks", "label": msg["label"], "client": msg.get("client", "")})
-    connection.send_result(msg["id"])
+    board.check_revs = {**board.check_revs, label: current + 1}
+    board.notify(hass, {"what": "checks", "label": label, "client": msg.get("client", "")})
+    connection.send_result(msg["id"], {"rev": current + 1})
 
 
 # ---- saved versions of a function (versions.py). The board makes the snapshot from Home Assistant's own APIs and

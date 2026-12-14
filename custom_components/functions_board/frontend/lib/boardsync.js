@@ -10,6 +10,28 @@
 import { cleanCheck } from './sandbox.js';
 import { cleanLayout } from './clean.js';
 
+// (0.36.5, B06) this board's changes since base, put on what's stored now. The list: what's stored, less what this
+// board took out, plus what it added (in its order); nothing changed meanwhile, this board's own order
+export function mergeFunctions(base, mine, now) {
+  if (JSON.stringify(base) === JSON.stringify(now)) return mine.slice();
+  const gone = new Set(base.filter((x) => !mine.includes(x))), added = mine.filter((x) => !base.includes(x));
+  const out = now.filter((x) => !gone.has(x));
+  return out.concat(added.filter((x) => !out.includes(x)));
+}
+// checks by id: added, added; taken out or changed, unless another board changed it meanwhile (then theirs stays, in
+// ids). → { list, ids }
+export function mergeChecks(base, mine, now) {
+  const by = (xs) => new Map(xs.filter((c) => c && typeof c.id === 'string').map((c) => [c.id, c])), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const b = by(base), m = by(mine), n = by(now), out = new Map(n), ids = new Set();
+  m.forEach((c, id) => {
+    if (!b.has(id)) { if (!out.has(id)) out.set(id, c); return; }
+    if (same(c, b.get(id))) return;
+    if (n.has(id) && !same(n.get(id), b.get(id))) ids.add(id); else out.set(id, c);
+  });
+  b.forEach((c, id) => { if (m.has(id)) return; if (n.has(id) && !same(n.get(id), c)) ids.add(id); else out.delete(id); });
+  const order = now.map((c) => c.id).filter((id) => out.has(id)).concat([...m.keys()].filter((id) => out.has(id) && !n.has(id)));
+  return { list: order.map((id) => out.get(id)), ids: [...ids].sort() };
+}
 const checksOf = (raw) => (Array.isArray(raw) ? raw : []).slice(0, 50).map(cleanCheck).filter(Boolean);
 
 export class BoardSync {
@@ -27,6 +49,7 @@ export class BoardSync {
     this.perLayout = false;  // the integration takes one layout per write, with revisions (v0.4)
     this.sepChecks = false;  // saved checks in their own store (0.14.0)
     this.revs = {};
+    this.fnRev = null; this.checkRevs = {}; this.checkRevsKnown = false;
     this.forget();
   }
   // what's stored, as last written or read (so nothing already there is written again)
@@ -42,9 +65,12 @@ export class BoardSync {
     this.mode = 'shared';
     this.perLayout = !!r.revs;
     this.revs = Object.assign({}, r.revs || {});
+    this.fnRev = r.fn_rev != null ? r.fn_rev : null;
     let shared = (r && r.data) || {}, migrated = false;
     const chRes = await this.link.ask({ type: 'functions_board/checks' }, { optional: 'older integrations keep saved checks inside each layout', fallback: null });
     this.sepChecks = !!(chRes && chRes.checks && typeof chRes.checks === 'object');
+    this.checkRevsKnown = !!(chRes && chRes.revs);
+    this.checkRevs = Object.assign({}, (chRes && chRes.revs) || {});
     const checks = {};
     if (this.sepChecks) Object.entries(chRes.checks).forEach(([k, v]) => { const list = checksOf(v); if (list.length) checks[k] = list; });
     const uiData = await this.link.ask({ type: 'frontend/get_user_data', key: this.key + '_ui' }, { fallback: null });
@@ -97,7 +123,7 @@ export class BoardSync {
       if (this.perLayout) {
         // only what changed: the functions list, and each layout on its own with its revision
         const fj = JSON.stringify(d.functions);
-        if (fj !== this.last.fns) { this.last.fns = fj; jobs.push(this.link.ask({ type: 'functions_board/set_functions', functions: d.functions, client: this.client() })); }
+        if (fj !== this.last.fns) { const was = this.last.fns; this.last.fns = fj; jobs.push(this._writeFns(d, fj, was, conflicts)); }
         new Set([...Object.keys(d.layouts), ...this.last.layouts.keys()]).forEach((label) => {
           const L = d.layouts[label];
           let j = null;
@@ -116,7 +142,7 @@ export class BoardSync {
         new Set([...Object.keys(cur), ...this.last.checks.keys()]).forEach((label) => {
           const list = cur[label], j = list && list.length ? JSON.stringify(list) : null;
           const was = this.last.checks.has(label) ? this.last.checks.get(label) : null;
-          if (j !== was) jobs.push(this._writeChecks(label, j, was));
+          if (j !== was) jobs.push(this._writeChecks(d, label, j, was, conflicts));
         });
       }
       if (jobs.length > ownView) this.wrote();
@@ -127,15 +153,58 @@ export class BoardSync {
     try { await Promise.all(jobs); } catch (e) { this.forget(); throw e; }  // everything written again next time
     return conflicts;
   }
-  async _writeChecks(label, j, was) {
+  // (0.36.5, B06) the functions list and each function's checks are written with the revision this board read: one
+  // saved by another board since is answered with what's stored, and this board's own changes (since what it last had)
+  // are put on that and written again. conflicts: { kind: 'functions' } or { kind: 'checks', label, ids }
+  async _writeFns(d, fj, was, conflicts) {
+    let mine = JSON.parse(fj), r = null, merged = false;
+    const base = was != null ? JSON.parse(was) : null;
+    try {
+      for (let i = 0; i < 4; i++) {
+        r = await this.link.ask(Object.assign({ type: 'functions_board/set_functions', functions: mine, client: this.client() }, this.fnRev != null ? { rev: this.fnRev } : {}));
+        if (!(r && r.conflict)) break;
+        this.fnRev = r.rev;
+        mine = mergeFunctions(base || [], JSON.parse(fj), r.functions || []);
+        merged = true;
+      }
+    } catch (e) { this.last.fns = was; throw e; }
+    if (r && r.conflict) { this.last.fns = was; throw Object.assign(new Error('the functions list kept changing on another board'), { code: 'still_changing' }); }
+    if (r && r.rev != null) this.fnRev = r.rev;
+    const mj = JSON.stringify(mine);
+    this.last.fns = mj;
+    if (merged && mj !== fj) {
+      // stored with another board's changes: taken in, unless this board changed the list again meanwhile
+      if (JSON.stringify(d.functions) === fj) d.functions = mine.slice();
+      conflicts.push({ kind: 'functions' });
+    }
+  }
+  async _writeChecks(d, label, j, was, conflicts) {
     if (j == null) this.last.checks.delete(label); else this.last.checks.set(label, j);
     this.flying.add('c:' + label);
+    let mine = j == null ? [] : JSON.parse(j), r = null, ids = [], merged = false;
+    const base = was == null ? [] : JSON.parse(was);
     try {
-      await this.link.ask({ type: 'functions_board/set_checks', label, checks: j == null ? [] : JSON.parse(j), client: this.client() });
+      for (let i = 0; i < 4; i++) {
+        r = await this.link.ask(Object.assign({ type: 'functions_board/set_checks', label, checks: mine, client: this.client() }, this.checkRevs[label] != null || this.checkRevsKnown ? { rev: this.checkRevs[label] || 0 } : {}));
+        if (!(r && r.conflict)) break;
+        this.checkRevs[label] = r.rev;
+        ({ list: mine, ids } = mergeChecks(base, j == null ? [] : JSON.parse(j), checksOf(r.checks)));
+        merged = true;
+      }
+      if (r && r.conflict) throw Object.assign(new Error('the checks kept changing on another board'), { code: 'still_changing' });
     } catch (e) {
       if (was == null) this.last.checks.delete(label); else this.last.checks.set(label, was);
       throw e;
     } finally { this.flying.delete('c:' + label); }
+    if (r && r.rev != null) this.checkRevs[label] = r.rev;
+    const mj = mine.length ? JSON.stringify(mine) : null;
+    if (mj == null) this.last.checks.delete(label); else this.last.checks.set(label, mj);
+    if (merged && mj !== j) {
+      d.checks = d.checks || {};
+      const now = d.checks[label] && d.checks[label].length ? JSON.stringify(d.checks[label]) : null;
+      if (now === j) { if (mine.length) d.checks[label] = mine; else delete d.checks[label]; }
+      conflicts.push({ kind: 'checks', label, ids });
+    }
   }
   async _writeLayout(d, label, j, was, conflicts) {
     if (j == null) this.last.layouts.delete(label); else this.last.layouts.set(label, j);
@@ -167,7 +236,7 @@ export class BoardSync {
     const r = await this.link.ask({ type: 'functions_board/get' });
     const s2 = (r && r.data) || {}, revs = (r && r.revs) || {};
     const fns = Array.isArray(s2.functions) ? s2.functions.filter((f) => typeof f === 'string') : [];
-    if (JSON.stringify(d.functions) === this.last.fns || !this.perLayout) { d.functions = fns; this.last.fns = JSON.stringify(fns); }
+    if (JSON.stringify(d.functions) === this.last.fns || !this.perLayout) { d.functions = fns; this.last.fns = JSON.stringify(fns); if (r && r.fn_rev != null) this.fnRev = r.fn_rev; }
     const remote = s2.layouts && typeof s2.layouts === 'object' ? s2.layouts : {};
     new Set([...Object.keys(remote), ...Object.keys(d.layouts)]).forEach((label) => {
       const mine = d.layouts[label] ? JSON.stringify(d.layouts[label]) : null;
@@ -192,6 +261,8 @@ export class BoardSync {
       const list = checksOf(raw);
       if (list.length) { d.checks[l] = list; this.last.checks.set(l, JSON.stringify(list)); }
       else { delete d.checks[l]; this.last.checks.delete(l); }
+      const rv = label ? chRes.rev : chRes.revs && chRes.revs[l];
+      if (rv != null) this.checkRevs[l] = rv; else if (chRes.revs) this.checkRevs[l] = 0;
       return true;
     };
     if (label) return Array.isArray(chRes.checks) ? take(label, chRes.checks) : false;

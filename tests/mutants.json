@@ -138,8 +138,8 @@
  {
   "name": "backend: a stale revision overwrites the layout",
   "file": "custom_components/functions_board/websocket.py",
-  "find": "if msg.get(\"rev\") is not None and msg[\"rev\"] != current:",
-  "replace": "if False:",
+  "find": "    current = board.revs.get(label, 0)\n    if msg.get(\"rev\") is not None and msg[\"rev\"] != current:",
+  "replace": "    current = board.revs.get(label, 0)\n    if False:",
   "suite": "backend",
   "expect": "conflict|rev"
  },
@@ -189,8 +189,8 @@
  {
   "name": "fake: a stale revision overwrites the layout",
   "file": "tests/board/fake-ha.js",
-  "find": "if (m.rev != null && m.rev !== cur) return { conflict: true",
-  "replace": "if (false) return { conflict: true",
+  "find": "if (m.rev != null && m.rev !== cur) return { conflict: true, rev: cur, layout:",
+  "replace": "if (false) return { conflict: true, rev: cur, layout:",
   "suite": "e2e-contract",
   "expect": "then one saved at a stale revision: the same answers"
  },
@@ -524,8 +524,8 @@
  {
   "name": "store: as of now asks again instead of waiting for the reload in flight",
   "file": "custom_components/functions_board/frontend/lib/store.js",
-  "find": "    return this.load(key, Math.max(this.changedAt(key), maxAge != null ? this._now() - maxAge : 0));",
-  "replace": "    return this.load(key);",
+  "find": "      await this.load(key, Math.max(this.changedAt(key), maxAge != null ? this._now() - maxAge : 0));",
+  "replace": "      await this.load(key);",
   "suite": "store",
   "expect": "S3 a reload in flight asked after the change is waited for"
  },
@@ -5139,14 +5139,6 @@
   "expect": "back to a person"
  },
  {
-  "name": "why: a run after the change taken as its cause (0.26.0)",
-  "file": "custom_components/functions_board/frontend/lib/cause.js",
-  "find": "  (rows || []).forEach((r) => { if (pred(r) && ms(r) <= t + slack && (!best || ms(r) >= ms(best))) best = r; });",
-  "replace": "  (rows || []).forEach((r) => { if (pred(r) && (!best || ms(r) >= ms(best))) best = r; });",
-  "suite": "cause",
-  "expect": "a run with a delay"
- },
- {
   "name": "why: a kept trace not read (0.26.0)",
   "file": "custom_components/functions_board/frontend/lib/cause.js",
   "find": "    const tv = tr && trigVar(tr);",
@@ -6222,5 +6214,126 @@
   "suite": "board-regress",
   "only": "0.36.4",
   "expect": "0.36.4 .D27."
+ },
+ {
+  "name": "sections: merged arrows sharing an id (0.36.5, D12)",
+  "file": "custom_components/functions_board/frontend/lib/sections.js",
+  "find": "  out.forEach((e) => { if (!e.of) return; const n = (ids.get(e.id) || 0) + 1; ids.set(e.id, n); if (n > 1) e.id += '#' + e.role; });",
+  "replace": "",
+  "suite": "frames",
+  "expect": "D12"
+ },
+ {
+  "name": "store: as of now answers what was made stale meanwhile (0.36.5, D14)",
+  "file": "custom_components/functions_board/frontend/lib/store.js",
+  "find": "      if (!this.stale(key, maxAge)) return this.get(key);\n    }",
+  "replace": "      return this.get(key);\n    }",
+  "suite": "store",
+  "expect": "D14 asOfNow doesn.t answer"
+ },
+ {
+  "name": "editor watch: one failed read stops the queue (0.36.5, D20)",
+  "file": "custom_components/functions_board/frontend/lib/drawer.js",
+  "find": "    w.chain = run.then(() => {}, () => {}).then(() => {",
+  "replace": "    w.chain = run.then(() => {",
+  "suite": "drawer",
+  "expect": "D20 a look whose read failed"
+ },
+ {
+  "name": "why: a later run before an earlier one (0.36.5, D21)",
+  "file": "custom_components/functions_board/frontend/lib/cause.js",
+  "find": "  return best || after;",
+  "replace": "  return after || best;",
+  "suite": "cause",
+  "expect": "D21"
+ },
+ {
+  "name": "tune: a part of a second rounded away (0.36.5, D11)",
+  "file": "custom_components/functions_board/frontend/lib/tune.js",
+  "find": "frac = sms % 1000;",
+  "replace": "frac = 0;",
+  "suite": "tune",
+  "expect": "D11"
+ },
+ {
+  "name": "checks: an automation's run keeps variables its replay ignores (0.36.5, D09)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "Object.keys(x.vars).length && !x.id.startsWith('automation.') ? { vars: plain(x.vars) } : {});",
+  "replace": "Object.keys(x.vars).length ? { vars: plain(x.vars) } : {});",
+  "suite": "sandbox",
+  "expect": "D09"
+ },
+ {
+  "name": "tplPut: another template at the place replaced (0.36.5, D22)",
+  "file": "custom_components/functions_board/frontend/lib/tpl/fields.js",
+  "find": "    if (where.was != null && was !== where.was) throw new Error('that place has another template now');",
+  "replace": "",
+  "suite": "tpl",
+  "expect": "D22"
+ },
+ {
+  "name": "Template Studio: the place found by its number (0.36.5, D22)",
+  "file": "custom_components/functions_board/frontend/ui/wizard.js",
+  "find": "          const found = at || (same.length === 1 ? same[0] : null);",
+  "replace": "          const found = tplFields(before)[tw.place];",
+  "suite": "board-regress",
+  "only": "0.36.5",
+  "expect": "0.36.5 .D22."
+ },
+ {
+  "name": "why: a run after the change taken as its cause (0.26.0)",
+  "file": "custom_components/functions_board/frontend/lib/cause.js",
+  "find": "    else if (at <= t + slack && (!after || at < ms(after))) after = r;",
+  "replace": "    else if (!after || at < ms(after)) after = r;",
+  "suite": "cause",
+  "expect": "D21 ... a run only well after"
+ },
+ {
+  "name": "template parse: places in Python's count, not the board's (0.36.5, D24)",
+  "file": "custom_components/functions_board/tplparse.py",
+  "find": "                out[\"s\"] = [u16(x) for x in spans[id(n)]]",
+  "replace": "                out[\"s\"] = list(spans[id(n)])",
+  "suite": "backend",
+  "expect": "test_places_are_counted|D24|_js_slice"
+ },
+ {
+  "name": "board sync: the functions list written without its revision (0.36.5, B06)",
+  "file": "custom_components/functions_board/frontend/lib/boardsync.js",
+  "find": "client: this.client() }, this.fnRev != null ? { rev: this.fnRev } : {}));",
+  "replace": "client: this.client() }, {}));",
+  "suite": "boardsync",
+  "expect": "B06 the functions list is written"
+ },
+ {
+  "name": "board sync: another board's checks not merged in (0.36.5, B06)",
+  "file": "custom_components/functions_board/frontend/lib/boardsync.js",
+  "find": "        ({ list: mine, ids } = mergeChecks(base, j == null ? [] : JSON.parse(j), checksOf(r.checks)));",
+  "replace": "        ({ list: mine, ids } = { list: checksOf(r.checks), ids: [] });",
+  "suite": "boardsync",
+  "expect": "B06 a function.s checks"
+ },
+ {
+  "name": "board sync: a check both edited taken as this board's (0.36.5, B06)",
+  "file": "custom_components/functions_board/frontend/lib/boardsync.js",
+  "find": "    if (n.has(id) && !same(n.get(id), b.get(id))) ids.add(id); else out.set(id, c);",
+  "replace": "    out.set(id, c);",
+  "suite": "boardsync",
+  "expect": "B06 ... one both edited"
+ },
+ {
+  "name": "set_functions: a stale revision lands (0.36.5, B06)",
+  "file": "custom_components/functions_board/websocket.py",
+  "find": "    if msg.get(\"rev\") is not None and msg[\"rev\"] != board.fn_rev:",
+  "replace": "    if False:",
+  "suite": "backend",
+  "expect": "older_read|conflict"
+ },
+ {
+  "name": "set_checks: a stale revision lands (0.36.5, B06)",
+  "file": "custom_components/functions_board/websocket.py",
+  "find": "    current = board.check_revs.get(label, 0)\n    if msg.get(\"rev\") is not None and msg[\"rev\"] != current:",
+  "replace": "    current = board.check_revs.get(label, 0)\n    if False:",
+  "suite": "backend",
+  "expect": "older_read|conflict"
  }
 ]

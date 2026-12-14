@@ -455,6 +455,8 @@ const st = (sb, id) => (sb.get(id) || {}).state;
       const TP2 = { 'automation.watch': Object.assign({}, D['automation.watch'], { conditions: [{ condition: 'template', value_template: '{{ y }}' }] }) };
       await runCheck(cleanCheck({ id: 'n6', at: at('20:00'), start: { 'sensor.t': { state: '3', attributes: {} } }, steps: [{ op: 'set', id: 'input_boolean.go', state: 'on' }], expect: [{ k: 'ran', id: 'automation.watch' }] }), oo(TP2, peek));
       check('D10 a state captured with no attributes is replayed with none (not today\'s), at the check\'s own time', seen && seen.state === '3' && !('secret_new' in (seen.attributes || {})) && seen.last_changed === new Date(at('20:00')).toISOString(), seen);
+      const vs = cleanCheck({ id: 'v1', steps: [{ op: 'run', id: 'automation.a', vars: { x: 1 } }, { op: 'run', id: 'script.b', vars: { x: 1 } }], expect: [{ k: 'ran', id: 'a.b' }] }).steps;
+      check('0.36.5 (D09) a run of an automation keeps no variables (Home Assistant runs one with none); a script\'s keeps its own', !('vars' in vs[0]) && vs[1].vars.x === 1, vs);
       // D23: over a limit, the cut is kept, and it can't pass
       const long = cleanCheck({ id: 'n7', at: at('20:00'), start: {}, steps: Array.from({ length: 101 }, () => ({ op: 'next' })), expect: [{ k: 'notran', id: 'automation.watch' }] });
       check('D23 a check over a limit keeps that it was cut', long.steps.length === 100 && JSON.stringify(long.cut) === '["steps"]', long.cut);

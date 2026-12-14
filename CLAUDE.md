@@ -488,6 +488,15 @@ label; American English; the toolbar keeps its words.
   every dashboard: `_readDashboards`' `missed`); orphans only when complete, `_impactFor`'s `incomplete` keeps a piece
   (`stays_unread`). Health's history and template reads count what failed or was capped. `inputsOnly(cfg)`: a
   blueprint config is skipped only when not filled in; `timeKey` to the second; `findUnusedBlueprints(bps, [{ id, cfg }])`.
+- **Two people, edits elsewhere** (0.36.5, an audit): the functions list and each function's checks have revisions as
+  layouts do (`fn_rev`, `check_revs` on `BoardData`, in memory; `functions_board/get` and `/checks` hand them out); a
+  write at an older one is answered `{ conflict, rev, functions | checks }`, and `BoardSync._writeFns`/`_writeChecks`
+  put their own changes since what they last had on it (`mergeFunctions`, `mergeChecks` by check id, with the board's
+  cleaner; both edited: the stored one stays, in `ids`) and write again (`{ kind: 'functions' | 'checks' }` in
+  `write()`'s result, `chk_both_changed`). The fake does the same. `Store.asOfNow` reads again while stale (4 times, then `still_changing`; `_liveConfig` gives the newest read
+  then). `EditorWatch._queue` recovers from a failed look; a failed first read isn't watched. Template Studio keeps
+  `tw.placeOf` and finds it again by text (`tplPut`'s `where.was`). `tplparse.py` answers places in UTF-16 (`_u16`).
+  `latest()` in `cause.js` prefers at or before. `durLike` keeps milliseconds. `mergeInto` gives ids of their own.
 - **Labels** (0.36.0, `lib/labels.js`, `ui/labels.js`, part `labels`, owns `_lm`; the list's Tools): `labelUsage` (every
   label's holders by `LABEL_KINDS`, from the registries the board holds), `labelsAlike` (`labelKey`: case, spaces,
   punctuation and a plural's s aside), `mergeWrites`, `labelWrite`. Views `list` | `one` (holders with ticks, Home

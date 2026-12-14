@@ -134,7 +134,18 @@ def _value(v: Any) -> Any:
     return {"repr": repr(v)[:200]}
 
 
-def _tree(root: nodes.Node, spans: dict[int, tuple[int, int]]) -> Any:
+def _u16(src: str) -> Any:
+    """(0.36.5) a place in the text, from Python's count (code points) to the board's (UTF-16 code units, as JavaScript
+    slices strings): a character beyond the Basic Multilingual Plane (an emoji) is two there."""
+    if all(ord(c) < 0x10000 for c in src):
+        return lambda i: i
+    at = [0]
+    for c in src:
+        at.append(at[-1] + (2 if ord(c) >= 0x10000 else 1))
+    return lambda i: i if i is None else at[min(max(i, 0), len(src))]
+
+
+def _tree(root: nodes.Node, spans: dict[int, tuple[int, int]], u16: Any = lambda i: i) -> Any:
     count = 0
 
     def walk(n: Any) -> Any:
@@ -145,7 +156,7 @@ def _tree(root: nodes.Node, spans: dict[int, tuple[int, int]]) -> Any:
                 raise OverflowError
             out: dict[str, Any] = {"t": type(n).__name__, "l": n.lineno}
             if id(n) in spans:
-                out["s"] = list(spans[id(n)])
+                out["s"] = [u16(x) for x in spans[id(n)]]
             for f in n.fields:
                 out[f] = walk(getattr(n, f))
             return out
@@ -255,6 +266,7 @@ def parse(env: TemplateEnvironment, source: str) -> dict[str, Any]:
     if len(source) > MAX_SOURCE:
         return {"ok": False, "error": {"message": f"longer than {MAX_SOURCE} characters", "line": None, "at": None}}
     src = newline_re.sub("\n", env.preprocess(source))
+    u16 = _u16(src)
     # what the studio can't follow (an extension that rewrites the tokens) still parses, without places
     plain = any(type(e).filter_stream is not Extension.filter_stream for e in env.iter_extensions())
     places: dict[int, tuple[int, int]] = {}
@@ -266,7 +278,7 @@ def parse(env: TemplateEnvironment, source: str) -> dict[str, Any]:
         toks, places, data = _tokens(env, src, tags)
         parser = _SpanParser(env, src, _Stream(iter(toks), None, None), places)
     except TemplateSyntaxError as err:
-        return {"ok": False, "source": src, "error": {"message": err.message, "line": err.lineno, "at": getattr(err, "fb_at", None)}}
+        return {"ok": False, "source": src, "error": {"message": err.message, "line": err.lineno, "at": u16(getattr(err, "fb_at", None))}}
     except ValueError:
         parser = None
     try:
@@ -277,17 +289,17 @@ def parse(env: TemplateEnvironment, source: str) -> dict[str, Any]:
             _fill(root, toks, places, spans, parser.outer)
     except TemplateSyntaxError as err:
         at = places.get(id(parser.stream.current)) if parser else None
-        return {"ok": False, "source": src, "error": {"message": err.message, "line": err.lineno, "at": at[0] if at else None}}
+        return {"ok": False, "source": src, "error": {"message": err.message, "line": err.lineno, "at": u16(at[0]) if at else None}}
     except RecursionError:
         return {"ok": False, "source": src, "error": {"message": "too deeply nested", "line": None, "at": None}}
     _place_text(root, data, spans)
     try:
-        tree = _tree(root, spans)
+        tree = _tree(root, spans, u16)
     except OverflowError:
         return {"ok": False, "source": src, "error": {"message": f"more than {MAX_NODES} parts", "line": None, "at": None}}
     except RecursionError:
         return {"ok": False, "source": src, "error": {"message": "too deeply nested", "line": None, "at": None}}
-    return {"ok": True, "source": src, "tree": tree, "spans": parser is not None, "tags": [t for t in tags if t[1] is not None] if parser else []}
+    return {"ok": True, "source": src, "tree": tree, "spans": parser is not None, "tags": [[u16(t[0]), u16(t[1]), t[2]] for t in tags if t[1] is not None] if parser else []}
 
 
 def _kind_names(env: TemplateEnvironment, limited: TemplateEnvironment, kind: str) -> dict[str, dict[str, bool]]:

@@ -61,6 +61,8 @@ const size = () => ({ w: 200, h: 60 });
   const merged = mergeInto([E('sensor.x', 'script.a', 'trigger'), E('sensor.x', 'script.far', 'trigger'), E('script.a', 'script.far', 'call'), E('script.a', 'light.in', 'action'), E('sensor.x', 'script.a', 'condition')], into);
   check('sections: their arrows merged, one per box outside and kind, none inside, each with the arrows it stands for',
     merged.length === 3 && merged.find((e) => e.from === 'sensor.x' && e.role === 'trigger').of.length === 2 && !merged.some((e) => e.from === e.to) && merged.some((e) => e.to === 'light.in'), merged.map((e) => e.id + '|' + e.role));
+  check('0.36.5 (D12) a trigger and a condition arrow from one box into a folded section have ids of their own',
+    new Set(merged.map((e) => e.id)).size === merged.length, merged.map((e) => e.id));
   check('sections: what one holds, counted by kind', JSON.stringify(secCounts(['a1', 's1', 'a2'], (k) => k[0])) === JSON.stringify([['a', 2], ['s', 1]]), null);
   const L = cleanLayout({ nodes: {}, notes: [], frames: [
     { id: 's1', title: 'One', x: 0, y: 0, w: 300, h: 200, section: { members: ['script.a', 'script.a', 5, 'script.b'], view: { nodes: { 'script.a': { x: 10.4, y: 'x' } } } } },

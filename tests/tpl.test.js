@@ -175,6 +175,9 @@ const { tplCompile, tplCleanSpec, tplDecompile } = lib;
   let threw = 0;
   for (const w of [{ as: 'variable', name: 'Bad name' }, { as: 'replace', path: ['actions', 5, 'x'] }, { as: 'replace', path: ['alias'] }]) { try { tplPut(cfg, w, t); } catch (e) { threw++; } }
   check('0.17.0 ... and refuses a bad variable name, a place that\'s gone, and a place that has no template', threw === 3);
+  let other = null;
+  try { tplPut(cfg, { as: 'replace', path: ['actions', 0, 'data', 'brightness'], was: '{{ 2 }}' }, '{{ 7 }}'); } catch (e) { other = e; }
+  check('0.36.5 (D22) a place holding another template than the one picked is refused, not replaced', !!other && tplPut(cfg, { as: 'replace', path: ['actions', 0, 'data', 'brightness'], was: '{{ 1 }}' }, '{{ 7 }}').actions[0].data.brightness === '{{ 7 }}', other && other.message);
 }
 
 // ---- the helper a template is saved as (tplHelper): its form for Home Assistant's flow, and the same as YAML

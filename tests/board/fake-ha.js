@@ -380,7 +380,7 @@ class FakeHA {
       case 'blueprint/list': return m.domain === 'automation' ? clone(BLUEPRINTS) : {};
       case 'blueprint/substitute': if (this.bpSubstitute) return this.bpSubstitute(m); throw new HAError('not_found', 'Blueprint not found');
       // the integration's own commands (websocket.py)
-      case 'functions_board/get': this._admin(); return { data: clone(this.store.data), revs: clone(this.store.revs), mode: this.store.mode };
+      case 'functions_board/get': this._admin(); return { data: clone(this.store.data), revs: clone(this.store.revs), mode: this.store.mode, fn_rev: this.fnRev || 0 };
       case 'functions_board/set': {
         this._admin();
         const data = clone(m.data); delete data.revs;
@@ -390,7 +390,16 @@ class FakeHA {
         await this.notifyStore({ what: 'all', client: m.client || '' });
         return null;
       }
-      case 'functions_board/set_functions': this._admin(); this.store.data = Object.assign({}, this.store.data, { functions: [...new Set(m.functions)] }); await this.notifyStore({ what: 'functions', client: m.client || '' }); return null;
+      case 'functions_board/set_functions': {
+        // (0.36.5) with rev, only when nobody saved the list since (websocket.py)
+        this._admin();
+        this.fnRev = this.fnRev || 0;
+        if (m.rev != null && m.rev !== this.fnRev) return { conflict: true, rev: this.fnRev, functions: (this.store.data.functions || []).slice() };
+        this.store.data = Object.assign({}, this.store.data, { functions: [...new Set(m.functions)] });
+        this.fnRev++;
+        await this.notifyStore({ what: 'functions', client: m.client || '' });
+        return { rev: this.fnRev };
+      }
       case 'functions_board/set_layout': {
         this._admin();
         const layouts = this.store.data.layouts && typeof this.store.data.layouts === 'object' ? Object.assign({}, this.store.data.layouts) : {};
@@ -424,14 +433,19 @@ class FakeHA {
       }
       case 'functions_board/nodered': this._admin(); return { kept: clone(this.nodered) };
       case 'functions_board/nodered_keep': this._admin(); this.nodered = { at: this._now(), slug: m.slug, groups: clone(m.groups) }; await this.notifyStore({ what: 'nodered', client: m.client || '' }); return null;
-      case 'functions_board/checks': this._admin(); return { checks: m.label != null ? clone(this.checks[m.label] || []) : clone(this.checks) };
+      case 'functions_board/checks': this._admin(); return m.label != null ? { checks: clone(this.checks[m.label] || []), rev: (this.checkRevs || {})[m.label] || 0 } : { checks: clone(this.checks), revs: clone(this.checkRevs || {}) };
       case 'functions_board/set_checks': {
         this._admin();
         if (!Array.isArray(m.checks) || m.checks.length > 50) throw new HAError('invalid_format', 'Checks not stored: malformed check entry');
+        // (0.36.5) with rev, only when nobody saved this function's checks since (websocket.py)
+        this.checkRevs = this.checkRevs || {};
+        const cur = this.checkRevs[m.label] || 0;
+        if (m.rev != null && m.rev !== cur) return { conflict: true, rev: cur, checks: clone(this.checks[m.label] || []) };
         if (m.checks.length) this.checks[m.label] = clone(m.checks);
         else delete this.checks[m.label];
+        this.checkRevs[m.label] = cur + 1;
         await this.notifyStore({ what: 'checks', label: m.label, client: m.client || '' });
-        return null;
+        return { rev: cur + 1 };
       }
       // snapshots of the whole home (0.22.0, retention & delete 0.23.0): parts kept under a token, then taken;
       // automatic snapshots deduped and pruned per category (open vs write); named never pruned

@@ -91,4 +91,18 @@ const kinds = (c) => c.map((s) => s.kind + (s.key ? ':' + s.key : '')).join(' â†
   }
   check('sourceEntity: state of, numeric state of; nothing for time or an event', sourceEntity('state of light.x') === 'light.x' && sourceEntity('numeric state of sensor.t_1') === 'sensor.t_1' && sourceEntity('time') === null && sourceEntity("event 'x'") === null && sourceEntity(undefined) === null, null);
   check('originOf: a script\'s start is a run too', originOf({ context_event_type: 'script_started', context_entity_id: 'script.s' }).kind === 'run', null);
+  // 0.36.5 (D21) a change at 10 s, the lamp's automation run at 9 s and again at 10.4 s: the cause is the run at 9 s
+  {
+    const rows = [
+      run('automation.lamp_follows_motion', 'a1', 'early', T0 + 9, 'state of input_boolean.motion', byUser('input_boolean.turn_on')),
+      st('input_boolean.lamp', 'on', T0 + 10, byRun('automation.lamp_follows_motion', 'Lamp follows motion', 'state of input_boolean.motion')),
+      run('automation.lamp_follows_motion', 'a1', 'later', T0 + 10.4, 'state of input_boolean.motion', byUser('input_boolean.turn_on')),
+    ];
+    const c = await causeChain({ kind: 'state', key: 'input_boolean.lamp', row: rows[1] }, home(rows));
+    const r = c.find((x) => x.kind === 'run');
+    const only = [rows[1], run('automation.lamp_follows_motion', 'a1', 'much_later', T0 + 10.7, 'state of input_boolean.motion', byUser('input_boolean.turn_on'))];
+    const c2 = await causeChain({ kind: 'state', key: 'input_boolean.lamp', row: only[0] }, home(only));
+    check('D21 ... a run only well after the change (0.7 s, past the half second two writes of a moment can be apart) isn\'t its cause', !c2.some((x) => x.kind === 'run' && x.row && x.row.run_id === 'much_later'), c2.map((x) => x.kind + ':' + (x.row && x.row.run_id)));
+    check('D21 the run at or before the change is its cause, not a later run of the same automation', r && r.row && r.row.run_id === 'early', c.map((x) => x.kind + ':' + (x.row && x.row.run_id)));
+  }
 })();

@@ -72,6 +72,8 @@ export function tplPut(cfg, where, template, alias, isScript = false) {
     }
     const was = o[path[path.length - 1]];
     if (typeof was !== 'string' || !TPL.test(was)) throw new Error('that place has no template');
+    // (0.36.5, D22) only the template that was picked: another one at that place now is left alone
+    if (where.was != null && was !== where.was) throw new Error('that place has another template now');
     o[path[path.length - 1]] = template;
   } else throw new Error('nowhere to put it');
   return out;

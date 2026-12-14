@@ -71,7 +71,8 @@ function nice(x) {
 export function settingHelper(plan, v, name) {
   if (plan.dom === 'input_datetime') return { name, has_date: false, has_time: true, icon: 'mdi:clock-outline' };
   const hv = settingValue(plan, v);
-  const dec = plan.as === 'num' ? (String(hv).split('.')[1] || '').length : 0;
+  // (0.36.5, D11) a number, or a duration with a part of a second, keeps its decimals in the helper's step
+  const dec = plan.as === 'num' || plan.as === 's' || plan.as === 'min' ? (String(hv).split('.')[1] || '').length : 0;
   const step = dec ? +Math.pow(10, -Math.min(dec, 3)).toFixed(Math.min(dec, 3)) : 1;
   const top = nice(Math.max(Math.abs(hv) * 2, plan.as === 'min' ? 60 : plan.as === 's' ? 120 : 10));
   const out = { name, min: hv < 0 ? -top : 0, max: top, step, mode: 'slider', icon: plan.as === 'min' || plan.as === 's' ? 'mdi:timer-outline' : 'mdi:tune-variant' };
@@ -86,8 +87,8 @@ export function settingFixed(set, state) {
   if (set.as === 'time') return ok && /^\d{1,2}:\d{2}(:\d{2})?$/.test(state) ? settingValue(set, state) : null;
   const n = ok && Number.isFinite(+state) ? +state : set.fb;
   if (n == null || !Number.isFinite(n)) return null;
-  if (set.as === 'min') return durLike(Math.round(n * 60), '00:00:00');
-  if (set.as === 's') return durLike(Math.round(n), '00:00:00');
+  if (set.as === 'min') return durLike(Math.round(n * 60000) / 1000, '00:00:00');
+  if (set.as === 's') return durLike(Math.round(n * 1000) / 1000, '00:00:00');
   if (set.as === 'int') return Math.round(n);
   return n;
 }

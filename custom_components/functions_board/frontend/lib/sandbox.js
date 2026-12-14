@@ -2896,7 +2896,9 @@ export function cleanCheck(c) {
     if (x.op === 'behave') return id(x.id) && ['ok', 'slow', 'fails', 'unavailable'].includes(x.how) && { op: 'behave', id: x.id, how: x.how, ms: Math.max(0, Math.min(864e5, +x.ms || 0)) };
     if (x.op === 'event') return { op: 'event', type: str(x.type, 255), data: plain(x.data) };
     if (x.op === 'mqtt') return { op: 'mqtt', topic: str(x.topic, 255), payload: str(x.payload, 4000) };
-    if (x.op === 'run') return id(x.id) && Object.assign({ op: 'run', id: x.id, conds: !!x.conds, ti: Number.isInteger(x.ti) ? x.ti : null }, x.vars && typeof x.vars === 'object' && Object.keys(x.vars).length ? { vars: plain(x.vars) } : {});
+    // (0.36.5, D09) variables are a script's (its fields); an automation is run as Home Assistant runs one, with none,
+    // so none are kept for it that its replay would leave out
+    if (x.op === 'run') return id(x.id) && Object.assign({ op: 'run', id: x.id, conds: !!x.conds, ti: Number.isInteger(x.ti) ? x.ti : null }, x.vars && typeof x.vars === 'object' && Object.keys(x.vars).length && !x.id.startsWith('automation.') ? { vars: plain(x.vars) } : {});
     if (x.op === 'advance') return { op: 'advance', ms: Math.max(0, Math.min(366 * 864e5, Math.round(+x.ms || 0))) };
     return { op: 'next' };
   }).filter(Boolean);

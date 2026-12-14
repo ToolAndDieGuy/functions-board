@@ -1,4 +1,4 @@
-export const VERSION = '0.36.4';
+export const VERSION = '0.36.5';
 export const REPO_URL = 'https://github.com/ToolAndDieGuy/functions-board';
 // (0.33.0) a page of the documentation (docs/<page>.md, '#anchor' allowed), for the version installed: a plain link
 // on the project page, as REPO_URL is. tests/static.test.js holds every one to a page and heading that exist.
@@ -1399,6 +1399,7 @@ export const STR = {
     chk_gap_other: 'the sandbox couldn\'t follow all of it.',
     chk_gap_more: { one: '(And one more thing.)', other: '(And {n} more things.)' },
     chk_too_big: 'This check holds more than a check may ({what}: at most 100 steps, 100 expectations, 50 answers, 300 starting states and pieces, and values of 4,000 characters). Make it shorter: it isn\'t saved cut short.',
+    chk_both_changed: { one: 'A check of {fnName} was also changed on another board: that change was kept, not yours.', other: '{n} checks of {fnName} were also changed on another board: those changes were kept, not yours.' },
     chk_cant: 'This run can\'t be kept as a check.',
     chk_default: 'Check',
     chk_del_t: 'Delete this check',
@@ -2135,6 +2136,7 @@ export const STR = {
     tw_why_lacks: 'Fill in what\'s missing above.',
     tw_why_auto: 'Pick the automation it goes in.',
     tw_why_auto_err: 'That automation can\'t take it: see above.',
+    tw_place_moved: 'the template you picked changed since you picked it (edited somewhere else). Pick it again',
     tw_why_place: 'Pick which template it replaces.',
     tw_mode_guided: 'Guided builder',
     tw_mode_custom: 'Custom Jinja',

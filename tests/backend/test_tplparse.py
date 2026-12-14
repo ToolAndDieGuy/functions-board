@@ -93,6 +93,26 @@ async def test_tree_and_places_are_home_assistants(hass: HomeAssistant) -> None:
     assert [res["source"][d["s"][0]:d["s"][1]] for d in datas] == ["ab ", " cd"]
 
 
+def _js_slice(text: str, a: int, b: int) -> str:
+    """What JavaScript's text.slice(a, b) gives: places counted in UTF-16 code units."""
+    return text.encode("utf-16-le")[2 * a:2 * b].decode("utf-16-le")
+
+
+async def test_places_are_counted_as_the_board_counts_them(hass: HomeAssistant) -> None:
+    """0.36.5 (D24): an emoji before a template is one character to Python and two to JavaScript; the places are the
+    board's, so its slice is the very part."""
+    env = TemplateEnvironment(hass)
+    src = '😀 {{ states("sensor.a") + 1 }} é 🌙 {{ x }}'
+    res = tplparse.parse(env, src)
+    call = res["tree"]["body"][0]["nodes"][1]["left"]
+    assert _js_slice(res["source"], *call["s"]) == 'states("sensor.a")', call["s"]
+    last = res["tree"]["body"][0]["nodes"][-1]
+    assert _js_slice(res["source"], *last["s"]) == "x"
+    assert [_js_slice(res["source"], a, b) for a, b, _ in res["tags"]] == ['{{ states("sensor.a") + 1 }}', "{{ x }}"]
+    bad = tplparse.parse(env, "🌙 {{ 1 +* 2 }}")
+    assert _js_slice(bad["source"], bad["error"]["at"], bad["error"]["at"] + 1) == "*", bad["error"]
+
+
 async def test_errors_say_where(hass: HomeAssistant) -> None:
     env = TemplateEnvironment(hass)
     res = tplparse.parse(env, "{{ states('x' }}")

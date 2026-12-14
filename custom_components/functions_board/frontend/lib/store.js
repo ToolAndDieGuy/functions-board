@@ -58,9 +58,15 @@ export class Store {
     p.then(done, done);
     return p;
   }
-  asOfNow(key, maxAge) {
-    if (!this.stale(key, maxAge)) return Promise.resolve(this.get(key));
-    return this.load(key, Math.max(this.changedAt(key), maxAge != null ? this._now() - maxAge : 0));
+  // (0.36.5, D14) a fact as of now: one made stale while it was being read is read again (a few times at most, while
+  // things keep changing; then it's an error, never the stale answer)
+  async asOfNow(key, maxAge) {
+    for (let i = 0; i < 4; i++) {
+      if (!this.stale(key, maxAge)) return this.get(key);
+      await this.load(key, Math.max(this.changedAt(key), maxAge != null ? this._now() - maxAge : 0));
+      if (!this.stale(key, maxAge)) return this.get(key);
+    }
+    throw Object.assign(new Error('Home Assistant kept changing while it was read'), { code: 'still_changing' });
   }
   forget(prefix) { for (const k of [...this._held.keys()]) if (k.startsWith(prefix)) this._held.delete(k); }
 }

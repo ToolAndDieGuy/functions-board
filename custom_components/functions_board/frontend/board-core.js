@@ -250,6 +250,14 @@ export class FunctionsBoard extends HTMLElement {
     async _writeNow() {
       const conflicts = await this._sync.write(this._data);
       for (const c of conflicts) {
+        // (0.36.5, B06) the list or a function's checks, stored with another board's changes meanwhile: taken in
+        if (c.kind === 'functions') { this._renderList(); continue; }
+        if (c.kind === 'checks') {
+          if (c.ids.length) this._toast(P('chk_both_changed', c.ids.length, { fnName: this._fnName(c.label) }));
+          if (this._clearCheckRes) this._clearCheckRes(c.label);
+          if (this._sbx && this._sbx.label === c.label) this._renderChecks();
+          continue;
+        }
         // another board saved this function's layout since this one read it: its version won
         this._toast(T('was_rearranged_on_another_board', { fnName: this._fnName(c.label) }));
         if (this._model && this._model.label === c.label) { this._place(); this._render(); }
@@ -518,7 +526,9 @@ export class FunctionsBoard extends HTMLElement {
     }
     // registries asked now, for a plan the person is about to carry out (a change Home Assistant hasn't told of yet,
     // as an automation just deleted, is in them); a reload in flight asked after the click is shared
-    async _regNow() { await this._store.load('reg'); this._index(); }
+    // (0.36.5, D14) the registries as of now, for a plan about to write: asked now, and asked again if they changed while
+    // being read
+    async _regNow() { await this._store.load('reg'); if (this._store.stale('reg')) await this._store.asOfNow('reg'); this._index(); }
     // the maps the board reads, made from the registries in one place; and what the registries say is gone
     _index() {
       const [labels, ents, devs, areas, floors] = this._store.get('reg');
@@ -743,7 +753,12 @@ export class FunctionsBoard extends HTMLElement {
     // what Home Assistant holds now, whatever tab is open (0.36.4, D27: the whole home's reads never take a version's).
     // Configs are kept for a minute; saving, reloading or closing the editor drawer makes them stale, and one read before
     // that is never taken as current (the store)
-    _liveConfig(entityId) { return this._store.asOfNow('cfg:' + entityId, 60000); }
+    // (0.36.5) if it kept changing while it was read, the newest read is given: these reads are for showing and analysing;
+    // what writes reads Home Assistant itself just before (the Recorder, restore, Replace)
+    async _liveConfig(entityId) {
+      try { return await this._store.asOfNow('cfg:' + entityId, 60000); }
+      catch (e) { if (e && e.code === 'still_changing') return this._store.get('cfg:' + entityId); throw e; }
+    }
     async _readConfig(entityId) {
       // one in the registry that isn't loaded (left over, disabled, its YAML gone) has no config to read: Home
       // Assistant answers not_found, which would be reported as a failure every time (the problems list shows it)

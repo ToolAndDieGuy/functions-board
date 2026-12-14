@@ -74,9 +74,10 @@ export function durLike(secs, like) {
   if (typeof like === 'string' && /^\s*\d+(\.\d+)?\s*$/.test(like)) return String(ms / 1000);
   if (typeof like === 'string') {
     const parts = like.trim().split(':'), w = Math.max(2, parts[0].length);
-    const s = Math.round(ms / 1000), h = Math.floor(s / 3600), mi = Math.floor((s % 3600) / 60), se = s % 60;
-    const p2 = (n) => String(n).padStart(2, '0');
-    return parts.length === 2 && !se ? `${String(h).padStart(w, '0')}:${p2(mi)}` : `${String(h).padStart(w, '0')}:${p2(mi)}:${p2(se)}`;
+    // (0.36.5, D11) a part of a second is kept (Home Assistant reads "00:00:00.5"), never rounded to a whole one
+    const h = Math.floor(ms / 3600000), mi = Math.floor((ms % 3600000) / 60000), sms = ms % 60000, se = Math.floor(sms / 1000), frac = sms % 1000;
+    const p2 = (n) => String(n).padStart(2, '0'), sec = p2(se) + (frac ? '.' + String(frac).padStart(3, '0').replace(/0+$/, '') : '');
+    return parts.length === 2 && !sms ? `${String(h).padStart(w, '0')}:${p2(mi)}` : `${String(h).padStart(w, '0')}:${p2(mi)}:${sec}`;
   }
   const on = new Set(isObj(like) ? Object.keys(like).filter((k) => UNIT[k]) : []);
   if (!on.size) ['hours', 'minutes', 'seconds'].forEach((k) => on.add(k));
