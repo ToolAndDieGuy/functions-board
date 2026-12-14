@@ -407,6 +407,17 @@ label; American English; the toolbar keeps its words.
   and `tune-down` among the component's own pins, a name (`.tpname`, on change), Unpin all; each a layout step through
   `_tunePinEdit` (the focus put back on the button, or its counterpart). The function's Tune shows pins the same way.
   A click beside the drawer with unsaved changes keeps it open (`_tuneHolds`, from `_clickAway`); ✕ still closes it.
+  **The function editor** (0.31.0): the function's Tune (`_tuneDrawFn`) is its control panel. Pins carry `g` (a group)
+  and `link` (pins with one link id are one control); `layout.panel = { groups: [{ id, name }], presets: [{ id, name,
+  vals: [{ k, sig, v }] }] }` (`cleanPanel`, `cleanPins`; in `_snap` and `_layoutStep`; every change through
+  `_tunePanelEdit`, a layout step, which drops a link left with one pin and a group that's gone). `panelBuckets` orders
+  it (groups, then Other values; with none, a heading per component); `linkSets`, `tuneKindOf` (what may link),
+  `tuneNorm`/`tuneSame`/`tuneLike` (one value in one form, written back in each place's own: `_tuneLinkSet`). Out of
+  step: a linked set's values differ (`tune-link-same`). Presets: values kept normalized; Apply (`_tunePresetApply`)
+  puts them into the drafts, so Try, Review and Save are as ever, and the Save step is named for the preset while the
+  values still match it (`S.preset`, `presetMatch`). Configure (`_tuneDrawFnCfg`, `.tfcfg`): groups, each value's
+  order (within its heading), name, group (a linked set moves together) and link, and Add values (`_tuneAddPick`
+  reads a component into `cur.items`). Next (0.32.0): Make this a setting.
 - **Home health** (0.25.0, `ui/health.js`, part `health`, owns `_hh`; the list's Tools): the whole home where Problems is
   one function. `_usesRead({ dash })` in core reads every automation's and script's config, resolves targets, asks what
   derived helpers read (`functions_board/sources`), takes the Node-RED groups last read and (with `dash`) every

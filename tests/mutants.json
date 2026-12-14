@@ -4789,7 +4789,7 @@
  {
   "name": "tune panel: Save makes no undo step (0.24.0)",
   "file": "custom_components/functions_board/frontend/ui/tune.js",
-  "find": "        this._history(rec.step({ label: c.label, text: done.length === 1 ? T('tune_step', { name: done[0].name }) : T('tune_step_fn', { n: done.length, fnName: this._fnName(c.label) }) }));",
+  "find": "        this._history(rec.step({ label: c.label, text: named ? T('tune_step_preset', { name: pre.name, fnName: this._fnName(c.label) }) : done.length === 1 ? T('tune_step', { name: done[0].name }) : T('tune_step_fn', { n: done.length, fnName: this._fnName(c.label) }) }));",
   "replace": "",
   "suite": "board-regress",
   "only": "0.24.0 Tune panel: edit in place",
@@ -5446,9 +5446,9 @@
  },
  {
   "name": "cleanLayout: a pin's name dropped (0.29.0)",
-  "file": "custom_components/functions_board/frontend/lib/clean.js",
-  "find": "typeof p.name === 'string' && p.name.trim() ? { k: p.k, sig: p.sig, name: p.name.trim().slice(0, 60) }",
-  "replace": "false ? 0",
+  "file": "custom_components/functions_board/frontend/lib/tune.js",
+  "find": "    if (typeof p.name === 'string' && p.name.trim()) o.name = p.name.trim().slice(0, 60);",
+  "replace": "",
   "suite": "tune",
   "expect": "cleanLayout: a pin's name kept trimmed"
  },
@@ -5672,5 +5672,56 @@
   "replace": "",
   "suite": "diff",
   "expect": "a_message_a_run_publishes_comes_back_from_the_broker"
+ },
+ {
+  "name": "function editor: a linked value written in one form everywhere (0.31.0)",
+  "file": "custom_components/functions_board/frontend/lib/tune.js",
+  "find": "  if (k === 'duration' && typeof norm === 'number') return durLike(norm, was === undefined ? 0 : was);\n",
+  "replace": "",
+  "suite": "tune",
+  "expect": "tuneLike: a value written as each place had it"
+ },
+ {
+  "name": "function editor: presetMatch ignores a value that differs (0.31.0)",
+  "file": "custom_components/functions_board/frontend/lib/tune.js",
+  "find": "    if (!tuneSame(now.kind, now.v, x.v)) return false;\n",
+  "replace": "",
+  "suite": "tune",
+  "expect": "... one value different: no match"
+ },
+ {
+  "name": "function editor: cleanLayout drops a pin's link (0.31.0)",
+  "file": "custom_components/functions_board/frontend/lib/tune.js",
+  "find": "    if (isId(p.link)) o.link = p.link;\n",
+  "replace": "",
+  "suite": "tune",
+  "expect": "cleanLayout: a pin's group and link kept"
+ },
+ {
+  "name": "function editor: a linked control sets only its first place (0.31.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "      this._tuneLinkMembers(link).forEach(({ t, x }) => {",
+  "replace": "      this._tuneLinkMembers(link).slice(0, 1).forEach(({ t, x }) => {",
+  "suite": "board-regress",
+  "only": "0.31.0 function editor",
+  "expect": "the linked control sets every place"
+ },
+ {
+  "name": "function editor: Apply leaves a preset's values out (0.31.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "        e.t.draft = tunePut(e.t.draft, e.t.base, e.x.f.path, tuneLike(kind, x.v, tuneGet(e.t.base, e.x.f.path)), e.x.f.dflt);\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.31.0 function editor",
+  "expect": "Apply puts the preset's values in as unsaved changes"
+ },
+ {
+  "name": "function editor: a layout step forgets the panel (0.31.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "        if (v.panel) L.panel = v.panel; else delete L.panel;\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.31.0 function editor",
+  "expect": "Undo brings the group back with its values"
  }
 ]

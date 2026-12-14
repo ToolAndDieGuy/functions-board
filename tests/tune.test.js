@@ -181,3 +181,42 @@ try { cfgs.push(['recipe motion light', motionLightAutomation({ motion: 'binary_
   const L = cleanLayout({ nodes: {}, frames: [], notes: [], pins: [{ k: 'automation.a', sig: 's1', name: '  Porch stays lit  ' }, { k: 'automation.a', sig: 's2', name: '   ' }, { k: 'automation.a', sig: 's3', name: 7 }, { k: 'automation.a', sig: 's4', name: 'x'.repeat(90) }] });
   check('cleanLayout: a pin\'s name kept trimmed, at most 60 characters; blank or not text, none', JSON.stringify(L.pins) === JSON.stringify([{ k: 'automation.a', sig: 's1', name: 'Porch stays lit' }, { k: 'automation.a', sig: 's2' }, { k: 'automation.a', sig: 's3' }, { k: 'automation.a', sig: 's4', name: 'x'.repeat(60) }]), L.pins);
 }
+
+// ---- the function's panel (0.31.0): kinds that link, values in one form and written back in each place's own,
+// groups, links, presets, and what the layout keeps
+{
+  const { tuneKindOf, tuneNorm, tuneSame, tuneLike, panelBuckets, linkSets, presetMatch, cleanLayout } = lib;
+  check('tuneKindOf: durations, numbers, times, words, modes and switches link; a choice only with the same choices',
+    tuneKindOf({ kind: 'duration' }) === 'duration' && tuneKindOf({ kind: 'choice', opts: ['slider', 'box'] }) === 'choice:slider|box' && tuneKindOf({ kind: 'mode' }) === 'mode', null);
+  check('... a name, a description or a list of lines doesn\'t', [{ kind: 'alias' }, { kind: 'desc' }, { kind: 'lines' }].every((f) => tuneKindOf(f) === null), null);
+  check('... a blueprint input by its selector (number, boolean, text, one choice), else not',
+    tuneKindOf({ kind: 'bp', selector: { number: { min: 1 } } }) === 'number' && tuneKindOf({ kind: 'bp', selector: { boolean: {} } }) === 'bool'
+    && tuneKindOf({ kind: 'bp', selector: { select: { options: [{ value: 'a', label: 'A' }, 'b'] } } }) === 'choice:a|b'
+    && tuneKindOf({ kind: 'bp', selector: { select: { options: ['a'], multiple: true } } }) === null && tuneKindOf({ kind: 'bp', selector: { entity: {} } }) === null
+    && tuneKindOf({ kind: 'bp', selector: { text: { multiline: true } } }) === null, null);
+  check('tuneSame: one duration written three ways is the same', tuneSame('duration', '00:05:00', 300) && tuneSame('duration', { minutes: 5 }, '0:05') && !tuneSame('duration', 300, 301), null);
+  check('... a time with and without seconds, a number and its text', tuneSame('time', '7:00', '07:00:00') && tuneSame('number', '5', 5) && !tuneSame('text', 'on', 'off'), null);
+  check('tuneNorm: a duration in seconds, a time as HH:MM:SS', tuneNorm('duration', { minutes: 2, seconds: 5 }) === 125 && tuneNorm('time', '7:30') === '07:30:00', null);
+  check('tuneLike: a value written as each place had it (a string, a mapping, a number of seconds)',
+    tuneLike('duration', 600, '00:05:00') === '00:10:00' && JSON.stringify(tuneLike('duration', 600, { minutes: 5 })) === '{"minutes":10}' && tuneLike('duration', 600, 300) === 600, null);
+  check('... a time keeps its form (no seconds, one-digit hour)', tuneLike('time', '08:15:00', '7:00') === '8:15' && tuneLike('time', '08:15:30', '07:00:00') === '08:15:30', null);
+  const pins = [{ k: 'a', sig: '1', g: 'g2' }, { k: 'b', sig: '2' }, { k: 'a', sig: '3', g: 'g1' }, { k: 'c', sig: '4', g: 'gone' }, { k: 'a', sig: '5' }];
+  const bk = panelBuckets(pins, [{ id: 'g1', name: 'One' }, { id: 'g2', name: 'Two' }]);
+  check('panelBuckets: groups in their order, each with its pins in the pins\' order, the rest under Other values (a group gone too)',
+    JSON.stringify(bk.map((b) => [b.id, !!b.other, b.pins.map((p) => p.sig).join('')])) === JSON.stringify([['g1', false, '3'], ['g2', false, '1'], ['', true, '245']]), bk);
+  const bk2 = panelBuckets(pins, []);
+  check('... with no groups, a heading per component in the order they come', JSON.stringify(bk2.map((b) => [b.k, b.pins.map((p) => p.sig).join('')])) === JSON.stringify([['a', '135'], ['b', '2'], ['c', '4']]), bk2);
+  const ls = linkSets([{ k: 'a', sig: '1', link: 'L' }, { k: 'b', sig: '2', link: 'L' }, { k: 'c', sig: '3', link: 'M' }]);
+  check('linkSets: pins with one link id together; a link with one pin left is none', ls.size === 1 && ls.get('L').length === 2, [...ls]);
+  const vals = new Map([['a|1', { kind: 'duration', v: '00:10:00' }], ['b|2', { kind: 'number', v: 30 }]]);
+  const vo = (k, sig) => vals.get(k + '|' + sig) || null;
+  check('presetMatch: every value it has that\'s still pinned matches (written another way is the same)', presetMatch({ vals: [{ k: 'a', sig: '1', v: 600 }, { k: 'b', sig: '2', v: 30 }, { k: 'z', sig: '9', v: 1 }] }, vo), null);
+  check('... one value different: no match; nothing of it pinned: no match', !presetMatch({ vals: [{ k: 'a', sig: '1', v: 600 }, { k: 'b', sig: '2', v: 31 }] }, vo) && !presetMatch({ vals: [{ k: 'z', sig: '9', v: 1 }] }, vo), null);
+  const L = cleanLayout({ nodes: {}, frames: [], notes: [], pins: [{ k: 'a', sig: '1', g: 'g1', link: 'L' }, { k: 'b', sig: '2', link: 'L' }, { k: 'c', sig: '3', link: 'M', g: 'bad id!' }],
+    panel: { groups: [{ id: 'g1', name: '  Evenings ' }, { id: 'no good', name: 'x' }], presets: [{ id: 'p1', name: 'Summer', vals: [{ k: 'a', sig: '1', v: 600 }, { k: 'b', sig: '2', v: { x: 1 } }] }, { name: 'no id' }], extra: 1 } });
+  check('cleanLayout: a pin\'s group and link kept, a link with one pin left dropped, an id that can\'t be one dropped',
+    JSON.stringify(L.pins) === JSON.stringify([{ k: 'a', sig: '1', g: 'g1', link: 'L' }, { k: 'b', sig: '2', link: 'L' }, { k: 'c', sig: '3' }]), L.pins);
+  check('cleanLayout: the panel\'s groups and presets kept as they can be (a value that isn\'t a word, number or switch dropped)',
+    JSON.stringify(L.panel) === JSON.stringify({ groups: [{ id: 'g1', name: 'Evenings' }], presets: [{ id: 'p1', name: 'Summer', vals: [{ k: 'a', sig: '1', v: 600 }] }] }), L.panel);
+  check('cleanLayout: an empty panel goes', !('panel' in cleanLayout({ panel: { groups: [], presets: [] } })), null);
+}

@@ -1,4 +1,4 @@
-import { T, P, HELPER_TUNE, TUNE_MODES, actSummary, btn, canon, condSummary, durLike, durParts, durSecs, errText, esc, fmtDiffDur, helperAttrs, humanize, pathKey, pinIndex, row, section, seg, tag, toList, toggle, trigSummary, tuneBpFields, tuneEdits, tuneGet, tuneHelperFields, tunePut, tuneSteps, tuneToggle } from '../lib/index.js';
+import { T, P, HELPER_TUNE, TUNE_MODES, actSummary, btn, canon, condSummary, durLike, durParts, durSecs, errText, esc, fmtDiffDur, helperAttrs, humanize, linkSets, panelBuckets, pathKey, pinIndex, presetMatch, row, section, seg, tag, toList, toggle, trigSummary, tuneBpFields, tuneEdits, tuneGet, tuneHelperFields, tuneKindOf, tuneLike, tuneNorm, tunePut, tuneSame, tuneSteps, tuneToggle, uid } from '../lib/index.js';
 
 // what a Replace can take on (a step naming one of these opens Replace on it)
 const BROKEN = new Set(['e_missing', 'e_notloaded', 'e_disabled', 'e_unavail', 'd_missing', 'd_disabled']);
@@ -46,6 +46,12 @@ export const tunePart = {
        An item is { key, kind: logic | helper, dom, id, name, base, draft, ro, meta, stale, bp }.
        0.29.0 (Quick Tune): one component opens on its pinned values (else the values worth tuning, _tuneSuggest), the
        rest folded under More values and What it does; Configure chooses, orders and names the pins.
+       0.31.0 (the function editor): the function's Tune is its control panel. Its pins in groups of the person's own
+       (layout.panel.groups; with none, by component), linked values (pins with one link id are one control, said out of
+       step when their values differ) and presets (layout.panel.presets: named values, put into the unsaved changes by
+       Apply, so Try, Review and Save are as ever). S.pname: a preset being named ({ id: '' new, or its id }); S.preset:
+       the preset last applied (the Save step is named for it while the values still match it); S.add: the component
+       Configure is adding values from.
        ====================================================================================================== */
     _tuneState() { return this._tune; },
     _tuneDirty(t) { return !!t && !!t.base && !t.ro && tuneEdits(t.base, t.draft).length > 0; },
@@ -124,6 +130,9 @@ export const tunePart = {
       S.cur = { mode: 'fn', label, items: items.filter((t) => t.base) };
       S.review = false;
       S.cfg = false;
+      S.add = null;
+      S.pname = null;
+      S.preset = null;
       this._tuneDraw();
     },
     _tuneLoading(title) {
@@ -194,12 +203,21 @@ export const tunePart = {
     _tunePinned(label, k, sig) { return !!sig && this._tunePins(label).some((p) => p.k === k && p.sig === sig); },
     _tunePinOf(label, k, sig) { return (sig && this._tunePins(label).find((p) => p.k === k && p.sig === sig)) || null; },
     // a pin's change: a layout step (shared, undoable), then drawn again with the focus where it was
-    _tunePinEdit(text, fn, focus) {
+    _tunePinEdit(text, fn, focus) { this._tunePanelEdit(text, (pins) => fn(pins), focus); },
+    // the function's panel: its groups and presets (a copy to change in _tunePanelEdit)
+    _tunePanel(label) { const L = label && this._layout(label); return (L && L.panel) || {}; },
+    // a change to the pins or the panel: a layout step; a link left with one pin, or a group gone, goes from the pins
+    _tunePanelEdit(text, fn, focus) {
       const c = this._tune.cur, label = c && c.label;
       if (!label) return;
       const L = this._layout(label), before = this._snap(label), pins = (L.pins || []).map((p) => Object.assign({}, p));
-      if (fn(pins) === false) return;
+      const panel = JSON.parse(JSON.stringify({ groups: (L.panel && L.panel.groups) || [], presets: (L.panel && L.panel.presets) || [] }));
+      if (fn(pins, panel) === false) return;
+      const sets = linkSets(pins), gs = new Set(panel.groups.map((g) => g.id));
+      pins.forEach((p) => { if (p.link && !sets.has(p.link)) delete p.link; if (p.g && !gs.has(p.g)) delete p.g; });
       if (pins.length) L.pins = pins; else delete L.pins;
+      const pn = Object.assign({}, panel.groups.length ? { groups: panel.groups } : {}, panel.presets.length ? { presets: panel.presets } : {});
+      if (Object.keys(pn).length) L.panel = pn; else delete L.panel;
       this._save();
       this._layoutStep(label, before, text);
       this._tuneDraw();
@@ -218,11 +236,14 @@ export const tunePart = {
     // the button pressed, or on the other one when that's off now (at the top or the bottom)
     _tunePinMove(el, dir) {
       const k = el.dataset.k, sig = el.dataset.sig, act = el.dataset.act;
+      const c = this._tune.cur, fn = c && c.mode === 'fn', gs = new Set((this._tunePanel(c && c.label).groups || []).map((g) => g.id));
+      // one component's own pins; in the function's Configure, the pins under the same heading
+      const bucket = (p) => (!fn ? p.k : gs.size ? (gs.has(p.g) ? p.g : '') : p.k);
       this._tunePinEdit(T('tune_move_step'), (pins) => {
         const i = pins.findIndex((p) => p.k === k && p.sig === sig);
         if (i < 0) return false;
         let j = i + dir;
-        while (j >= 0 && j < pins.length && pins[j].k !== k) j += dir;
+        while (j >= 0 && j < pins.length && bucket(pins[j]) !== bucket(pins[i])) j += dir;
         if (j < 0 || j >= pins.length) return false;
         [pins[i], pins[j]] = [pins[j], pins[i]];
         return true;
@@ -239,6 +260,7 @@ export const tunePart = {
     },
     _tunePinReset() {
       const c = this._tune.cur, t = c && c.items[0];
+      if (c && c.mode === 'fn') { this._tunePanelEdit(T('tune_cfg_reset_fn_step', { fnName: this._fnName(c.label) }), (pins) => { pins.length = 0; }, { sel: '[data-act="tune-cfg-back"]', is: () => true }); return; }
       if (!t) return;
       this._tunePinEdit(T('tune_cfg_reset_step', { name: t.name }), (pins) => {
         for (let i = pins.length - 1; i >= 0; i--) if (pins[i].k === t.key) pins.splice(i, 1);
@@ -246,8 +268,10 @@ export const tunePart = {
     },
     _tuneCfg(on) {
       const S = this._tuneState();
-      if (!S.cur || S.cur.mode !== 'one') return;
+      if (!S.cur) return;
       S.cfg = on;
+      S.add = null;
+      S.pname = null;
       this._tuneDraw();
       const to = this._$.drawer.querySelector(on ? '.dhead [data-act="tune-cfg-back"]' : '.tune [data-act="tune-cfg"]');
       if (to) to.focus();
@@ -357,33 +381,356 @@ export const tunePart = {
       this._put(d, `<div class="dhead">${btn({ kind: 'icon', act: 'tune-cfg-back', icon: 'mdi:arrow-left', label: T('tune_cfg_back') })}<span class="dtitle">${esc(T('tune_cfg_title', { name: t.name }))}</span>${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>`
         + `<div class="tune tcfg"><p class="tlead">${T('tune_cfg_lead')}</p>${secs}</div><footer class="dft tfoot"><div class="tfrow">${reset}<div class="dftr">${btn({ kind: 'primary', act: 'tune-cfg-back', text: T('tune_done') })}</div></div></footer>`);
     },
-    _tuneNotes(t) {
-      const n = [];
-      if (t.ro === 'yaml') n.push(`<p class="tnote">${T('tune_ro_yaml')}</p>`);
-      if (t.ro === 'version') n.push(`<p class="tnote">${T('tune_ro_version')}</p>`);
-      if (t.stale) n.push(`<p class="tnote twarn">${T('tune_stale')}</p>`);
+    _tuneNotes(t, named) {
+      const n = [], who = named ? `${esc(t.name)}: ` : '';
+      if (t.ro === 'yaml') n.push(`<p class="tnote">${who}${T('tune_ro_yaml')}</p>`);
+      if (t.ro === 'version') n.push(`<p class="tnote">${who}${T('tune_ro_version')}</p>`);
+      if (t.stale) n.push(`<p class="tnote twarn">${who}${T('tune_stale')}</p>`);
+      if (named) return n.join('');
       if (t.bp) n.push(`<p class="tnote">${T('tune_bp_note', { name: esc((t.meta && t.meta.name) || (t.draft.use_blueprint || {}).path || '') })}</p>`);
       return n.join('');
     },
-    // the function's pinned values, a section per component (each with Open, its own Tune panel)
+    // every pinned value the open items have, by 'key|sig': { t, x } (x: the model's field entry)
+    _tuneFnEntries(c) {
+      const out = new Map();
+      c.items.forEach((t) => {
+        if (!t.base) return;
+        const m = this._tuneModel(t), byF = new Map(m.fields.map((x) => [x.f, x]));
+        pinIndex(m.fields.map((x) => x.f)).forEach((f, sig) => out.set(t.key + '|' + sig, { t, x: byF.get(f) }));
+      });
+      return out;
+    },
+    // a value's place said under it in the function's panel: its component, and its step (or Settings)
+    _tuneFnCtx(t, x) { return `${t.name} · ${x.ctx || (x.set && t.kind !== 'helper' ? T('tune_s_settings') : this._tuneLabel(t, x.f))}`; },
+    // the function's control panel: presets, then its groups (or a heading per component), each value once (a linked set
+    // as one control, where its first pin is)
     _tuneDrawFn() {
       const S = this._tuneState(), c = S.cur, d = this._$.drawer, pins = this._tunePins(c.label);
-      const byKey = new Map(c.items.map((t) => [t.key, t]));
-      const order = [...new Set(pins.map((p) => p.k))];
+      if (S.cfg) { this._tuneDrawFnCfg(); return; }
+      const byKey = new Map(c.items.map((t) => [t.key, t])), ents = this._tuneFnEntries(c), sets = linkSets(pins), done = new Set();
       const unpin = (p) => btn({ kind: 'text', act: 'tune-pin', data: { k: p.k, sig: p.sig }, text: T('tune_unpin') });
-      const secs = order.map((k) => {
-        const t = byKey.get(k);
-        if (!t) return section({ key: k, title: esc(this._boxName(k)), body: row({ key: k + '|gone', title: T('tune_pin_off_board'), actions: [unpin(pins.find((p) => p.k === k))] }) });
-        const { pinned, gone } = this._tunePinsOf(t, this._tuneModel(t), c.label);
-        const body = (pinned.length ? this._tuneVals(t, pinned, !!t.ro) : '') + gone.map((p) => row({ key: p.k + '|' + p.sig, title: T('tune_pin_gone'), actions: [unpin(p)] })).join('');
-        const open = btn({ kind: 'text', act: 'tune-open', data: { k }, text: T('tune_open_one') });
-        return `<section class="fbsec tfn" data-key="${esc(k)}"><div class="tsech tfnh"><h4>${esc(t.name)}</h4>${open}</div>${this._tuneNotes(t)}${body}</section>`;
+      const buckets = panelBuckets(pins, this._tunePanel(c.label).groups);
+      const secs = buckets.map((b) => {
+        const parts = [];
+        b.pins.forEach((p) => {
+          if (p.link && sets.has(p.link)) {
+            if (done.has(p.link)) return;
+            done.add(p.link);
+            const h = this._tuneLinkHtml(p.link, sets.get(p.link), ents);
+            parts.push(h.startsWith('<div class="tlink') ? { v: h } : h);
+            return;
+          }
+          const e = ents.get(p.k + '|' + p.sig);
+          if (!e) { parts.push(row({ key: 'g|' + p.k + '|' + p.sig, title: byKey.has(p.k) ? T('tune_pin_gone') : esc(T('tune_pin_off_board_v', { name: this._boxName(p.k) })), actions: [unpin(p)] })); return; }
+          parts.push({ v: this._tuneField(e.t, e.x.f, !!e.t.ro || e.x.off, b.k ? e.x.ctx || (e.x.set && e.t.kind !== 'helper' ? T('tune_s_settings') : '') : this._tuneFnCtx(e.t, e.x), p.name || '') });
+        });
+        // values next to each other share one list
+        const html = parts.reduce((o, x) => { if (typeof x === 'string') o.push(x); else if (Array.isArray(o[o.length - 1])) o[o.length - 1].push(x.v); else o.push([x.v]); return o; }, [])
+          .map((x) => (Array.isArray(x) ? `<div class="tvals">${x.join('')}</div>` : x)).join('');
+        if (b.k) {
+          const t = byKey.get(b.k);
+          const open = btn({ kind: 'text', act: 'tune-open', data: { k: b.k }, text: T('tune_open_one') });
+          return `<section class="fbsec tfn" data-key="${esc(b.k)}"><div class="tsech tfnh"><h4>${esc(t ? t.name : this._boxName(b.k))}</h4>${t ? open : ''}</div>${t ? this._tuneNotes(t) : ''}${html}</section>`;
+        }
+        const head = b.other ? T('tune_g_other') : esc(b.name || T('tune_g_unnamed'));
+        return `<section class="fbsec tfn tgrpd" data-key="${esc('g|' + b.id)}"><div class="tsech"><h4>${head}</h4></div>${html}</section>`;
       });
+      // with groups, what can't be saved is said once at the top, by name
+      const notes = buckets.some((b) => b.k) ? '' : c.items.map((t) => this._tuneNotes(t, true)).join('');
+      const cfg = btn({ kind: 'text', act: 'tune-cfg', icon: 'mdi:tune-variant', text: T('tune_cfg'), title: T('tune_fn_cfg_t') });
       const body = secs.length ? secs.join('') : `<p class="muted">${T('tune_fn_none')}</p>`;
       this._put(d, `<div class="dhead"><span class="dtitle">${esc(T('tune_fn_title', { fnName: this._fnName(c.label) }))}</span>${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>`
-        + `<div class="tune"><p class="tlead">${T('tune_fn_lead')}</p>${body}</div><footer class="dft tfoot"></footer>`);
+        + `<div class="tune"><div class="tsech tfnlead"><p class="tlead">${T('tune_fn_lead')}</p>${cfg}</div>${pins.length ? this._tunePresetsHtml(c, ents) : ''}${notes}${body}</div><footer class="dft tfoot"></footer>`);
       this._tuneFoot();
       this._tuneMount();
+      if (S.pname) { const i = d.querySelector('.tprename'); if (i && this.shadowRoot.activeElement !== i) i.focus(); }
+    },
+    // a linked value: one control (on its first place's value) setting every place, the places listed under it, and Out
+    // of step with Make them the same when their values differ
+    _tuneLinkHtml(id, ps, ents) {
+      const mem = ps.map((p) => ({ p, e: ents.get(p.k + '|' + p.sig) })).filter((m) => m.e);
+      if (!mem.length) return row({ key: 'link|' + id, title: T('tune_pin_gone'), actions: [btn({ kind: 'text', act: 'tune-unlink', data: { link: id }, text: T('tune_unlink') })] });
+      const first = mem[0], f0 = first.e.x.f, kind = tuneKindOf(f0);
+      const vals = mem.map(({ e }) => { const v = tuneGet(e.t.draft, e.x.f.path); return v === undefined ? e.x.f.dflt : v; });
+      const same = vals.every((v) => tuneSame(kind, v, vals[0])), ro = mem.every(({ e }) => e.t.ro);
+      const name = first.p.name || this._tuneLabel(first.e.t, f0);
+      const ctl = this._tuneField(first.e.t, f0, ro, P('tune_link_n', mem.length), name, id);
+      const places = mem.map(({ p, e }, i) => `<li data-key="${esc(p.k + '|' + p.sig)}"><span>${esc(this._tuneFnCtx(e.t, e.x))}</span>${same ? '' : `<span class="tlv">${esc(this._tuneVal(e.x.f, vals[i]))}</span>`}</li>`).join('');
+      const off = same ? '' : `<div class="tlinkoff">${tag(T('tune_out_of_step'), 'amber')}${btn({ kind: 'text', act: 'tune-link-same', data: { link: id }, text: esc(T('tune_link_same', { v: this._tuneVal(f0, vals[0]) })), disabled: ro })}</div>`;
+      return `<div class="tlink${same ? '' : ' oos'}" data-key="${esc('link|' + id)}">${ctl}<ul class="tlinks" aria-label="${esc(T('tune_link_places', { what: name }))}">${places}</ul>${off}</div>`;
+    },
+    _tuneLinkMembers(link) {
+      const c = this._tune.cur, ents = this._tuneFnEntries(c);
+      return (linkSets(this._tunePins(c.label)).get(link) || []).map((p) => ents.get(p.k + '|' + p.sig)).filter(Boolean);
+    },
+    // one value set in every place it's linked to, each written in its own form
+    _tuneLinkSet(link, kind, v) {
+      const norm = tuneNorm(kind, v);
+      this._tuneLinkMembers(link).forEach(({ t, x }) => {
+        if (t.ro) return;
+        t.draft = tunePut(t.draft, t.base, x.f.path, tuneLike(kind, norm, tuneGet(t.base, x.f.path)), x.f.dflt);
+      });
+      this._tuneDraw();
+    },
+    _tuneLinkSame(el) {
+      const mem = this._tuneLinkMembers(el.dataset.link);
+      if (!mem.length) return;
+      const { t, x } = mem[0], v = tuneGet(t.draft, x.f.path);
+      this._tuneLinkSet(el.dataset.link, tuneKindOf(x.f), v === undefined ? x.f.dflt : v);
+    },
+    // ---- presets
+    _tuneValueOf(ents) {
+      return (k, sig) => {
+        const e = ents.get(k + '|' + sig), kind = e && tuneKindOf(e.x.f);
+        if (!kind) return null;
+        const v = tuneGet(e.t.draft, e.x.f.path);
+        return { kind, v: v === undefined ? e.x.f.dflt : v };
+      };
+    },
+    // the values a preset keeps: every pinned value that has a kind, as it's shown now
+    _tunePresetVals(c) {
+      const vo = this._tuneValueOf(this._tuneFnEntries(c));
+      return this._tunePins(c.label).map((p) => { const now = vo(p.k, p.sig); return now && now.v !== undefined ? { k: p.k, sig: p.sig, v: tuneNorm(now.kind, now.v) } : null; }).filter(Boolean);
+    },
+    _tunePresetsHtml(c, ents) {
+      const S = this._tuneState(), ps = this._tunePanel(c.label).presets || [], vo = this._tuneValueOf(ents);
+      const chips = ps.map((p) => {
+        const on = presetMatch(p, vo);
+        return btn({ kind: 'secondary', act: 'tune-pre', cls: 'tpre' + (on ? ' on' : ''), data: { id: p.id }, icon: on ? 'mdi:check-circle' : 'mdi:playlist-check', text: esc(p.name || T('tune_pre_unnamed')), title: on ? T('tune_pre_on_t') : T('tune_pre_t') })
+          .replace('<button ', `<button aria-haspopup="menu" aria-describedby="${on ? 'tpreon' : ''}" `).replace(' aria-describedby=""', '');
+      }).join('');
+      const can = this._tunePresetVals(c).length > 0;
+      const naming = S.pname
+        ? `<span class="tprenm"><input class="tprename" maxlength="60" value="${esc(S.pname.name || '')}" placeholder="${esc(T('tune_pre_ph'))}" aria-label="${esc(T('tune_pre_name'))}">${btn({ kind: 'text', act: 'tune-pre-ok', text: T('save') })}${btn({ kind: 'text', act: 'tune-pre-cancel', text: T('cancel') })}</span>`
+        : btn({ kind: 'text', act: 'tune-pre-new', icon: 'mdi:plus', text: T('tune_pre_new'), disabled: !can });
+      return `<section class="fbsec tpres" data-key="presets"><div class="tsech"><h4>${T('tune_presets')}</h4></div>`
+        + `<div class="tprow">${chips}${naming}</div><span class="srt" id="tpreon">${T('tune_pre_on_t')}</span>${ps.length ? '' : `<p class="tsub">${T('tune_pre_lead')}</p>`}</section>`;
+    },
+    _tunePresetNew() { this._tune.pname = { id: '', name: '' }; this._tuneDraw(); },
+    _tunePresetCancel() { this._tune.pname = null; this._tuneDraw(); const b = this._$.drawer.querySelector('[data-act="tune-pre-new"]'); if (b) b.focus(); },
+    // Save in the naming field: a new preset of the values shown now, or a preset renamed
+    _tunePresetOk() {
+      const S = this._tuneState(), c = S.cur, i = this._$.drawer.querySelector('.tprename'), name = i ? i.value.trim().slice(0, 60) : '';
+      if (!c || !S.pname) return;
+      if (!name) { if (i) i.focus(); return; }
+      const id = S.pname.id || uid();
+      const vals = S.pname.id ? null : this._tunePresetVals(c);
+      S.pname = null;
+      this._tunePanelEdit(vals ? T('tune_pre_step_new', { name }) : T('tune_pre_step_rename', { name }), (pins, pn) => {
+        if (vals) { pn.presets.push({ id, name, vals }); return; }
+        const p = pn.presets.find((x) => x.id === id);
+        if (!p) return false;
+        p.name = name;
+      }, { sel: '[data-act="tune-pre"]', is: (b) => b.dataset.id === id });
+    },
+    _tunePresetMenu(el) {
+      const c = this._tune.cur, p = (this._tunePanel(c && c.label).presets || []).find((x) => x.id === el.dataset.id);
+      if (!p) return;
+      const data = { id: p.id };
+      this._menu(el, [
+        { act: 'tune-pre-apply', data, icon: 'mdi:check', text: T('tune_pre_apply') },
+        { act: 'tune-pre-update', data, icon: 'mdi:content-save-outline', text: T('tune_pre_update') },
+        { act: 'tune-pre-rename', data, icon: 'mdi:pencil-outline', text: T('tune_pre_rename') },
+        { sep: true },
+        { act: 'tune-pre-del', data, icon: 'mdi:delete-outline', text: T('tune_pre_del') },
+      ], p.name || T('tune_pre_unnamed'));
+    },
+    // Apply: the preset's values into the unsaved changes (each written in its place's own form); what's not pinned any
+    // more, or can't be saved here, is left as it is and said
+    _tunePresetApply(id) {
+      const S = this._tuneState(), c = S.cur, p = c && (this._tunePanel(c.label).presets || []).find((x) => x.id === id);
+      this._closeMenu();
+      if (!p) return;
+      const ents = this._tuneFnEntries(c);
+      let left = 0;
+      p.vals.forEach((x) => {
+        const e = ents.get(x.k + '|' + x.sig), kind = e && tuneKindOf(e.x.f);
+        if (!kind || e.t.ro) { left++; return; }
+        e.t.draft = tunePut(e.t.draft, e.t.base, e.x.f.path, tuneLike(kind, x.v, tuneGet(e.t.base, e.x.f.path)), e.x.f.dflt);
+      });
+      S.preset = id;
+      S.review = c.items.some((t) => this._tuneDirty(t));
+      this._tuneDraw();
+      this._toast(left ? T('tune_pre_applied_left', { name: p.name, n: left }) : T('tune_pre_applied', { name: p.name }));
+      const to = this._$.drawer.querySelector(S.review ? '.tfoot [data-act="tune-save"]' : `[data-act="tune-pre"][data-id="${CSS.escape(id)}"]`);
+      if (to && !to.disabled) to.focus();
+    },
+    _tunePresetUpdate(id) {
+      const c = this._tune.cur, vals = c && this._tunePresetVals(c);
+      this._closeMenu();
+      if (!vals || !vals.length) return;
+      const p = (this._tunePanel(c.label).presets || []).find((x) => x.id === id);
+      this._tunePanelEdit(T('tune_pre_step_update', { name: p ? p.name : '' }), (pins, pn) => {
+        const q = pn.presets.find((x) => x.id === id);
+        if (!q) return false;
+        q.vals = vals;
+      }, { sel: '[data-act="tune-pre"]', is: (b) => b.dataset.id === id });
+      this._toast(T('tune_pre_updated', { name: p ? p.name : '' }));
+    },
+    _tunePresetRename(id) {
+      const c = this._tune.cur, p = (this._tunePanel(c && c.label).presets || []).find((x) => x.id === id);
+      this._closeMenu();
+      if (!p) return;
+      this._tune.pname = { id, name: p.name };
+      this._tuneDraw();
+    },
+    _tunePresetDel(id) {
+      const c = this._tune.cur, p = (this._tunePanel(c && c.label).presets || []).find((x) => x.id === id);
+      this._closeMenu();
+      if (!p) return;
+      this._tunePanelEdit(T('tune_pre_step_del', { name: p.name }), (pins, pn) => { pn.presets = pn.presets.filter((x) => x.id !== id); }, { sel: '[data-act="tune-pre-new"]', is: () => true });
+      this._toast(T('tune_pre_deleted', { name: p.name }), [{ text: T('undo'), fn: () => this._undo() }]);
+    },
+    // ---- the function's Configure: its groups, then its values (order, name, group, link), then values to add
+    _tuneDrawFnCfg() {
+      const S = this._tuneState(), c = S.cur, d = this._$.drawer, pins = this._tunePins(c.label), groups = this._tunePanel(c.label).groups || [];
+      const ents = this._tuneFnEntries(c), byKey = new Map(c.items.map((t) => [t.key, t])), sets = linkSets(pins);
+      const grows = groups.map((g, i) => {
+        const word = g.name || T('tune_g_unnamed');
+        const data = { g: g.id };
+        const up = btn({ kind: 'icon', act: 'tune-gup', icon: 'mdi:arrow-up', data, label: T('tune_up', { what: word }), disabled: i === 0 });
+        const dn = btn({ kind: 'icon', act: 'tune-gdown', icon: 'mdi:arrow-down', data, label: T('tune_down', { what: word }), disabled: i === groups.length - 1 });
+        const nm = `<input class="tgname" data-g="${esc(g.id)}" maxlength="60" value="${esc(g.name)}" placeholder="${esc(T('tune_g_unnamed'))}" aria-label="${esc(T('tune_g_name_aria', { n: i + 1 }))}">`;
+        const n = pins.filter((p) => p.g === g.id).length;
+        return row({ key: 'grp|' + g.id, lead: `<span class="tord">${up}${dn}</span>`, title: nm, sub: P('tune_g_count', n), actions: [btn({ kind: 'icon', act: 'tune-gdel', icon: 'mdi:delete-outline', data, label: T('tune_g_del', { what: word }) })] });
+      });
+      const secsHere = this._secFrames().filter((f) => (f.section.members || []).some((k) => pins.some((p) => p.k === k)));
+      const gacts = btn({ kind: 'text', act: 'tune-gadd', icon: 'mdi:plus', text: T('tune_g_add') })
+        + (secsHere.length ? btn({ kind: 'text', act: 'tune-gsec', icon: 'mdi:select-group', text: T('tune_g_secs'), title: T('tune_g_secs_t') }) : '');
+      const gsec = section({ key: 'cg', title: T('tune_cfg_groups'), body: `${grows.length ? `<div class="tcrows">${grows.join('')}</div>` : `<p class="muted">${T('tune_g_none')}</p>`}<div class="tcacts">${gacts}</div>` });
+      // the values, under their headings, in the panel's order
+      const vrows = panelBuckets(pins, groups).map((b) => {
+        const head = b.k ? esc((byKey.get(b.k) || {}).name || this._boxName(b.k)) : b.other ? T('tune_g_other') : esc(b.name || T('tune_g_unnamed'));
+        const rows = b.pins.map((p, i) => {
+          const e = ents.get(p.k + '|' + p.sig), data = { k: p.k, sig: p.sig };
+          if (!e) return row({ key: 'p|' + p.k + '|' + p.sig, title: T('tune_pin_gone'), actions: [btn({ kind: 'text', act: 'tune-pin', data, text: T('tune_unpin') })] });
+          const word = this._tuneLabel(e.t, e.x.f);
+          const up = btn({ kind: 'icon', act: 'tune-up', icon: 'mdi:arrow-up', data, label: T('tune_up', { what: word }), disabled: i === 0 });
+          const dn = btn({ kind: 'icon', act: 'tune-down', icon: 'mdi:arrow-down', data, label: T('tune_down', { what: word }), disabled: i === b.pins.length - 1 });
+          const nm = `<input class="tpname" data-k="${esc(p.k)}" data-sig="${esc(p.sig)}" value="${esc(p.name || '')}" placeholder="${esc(word)}" aria-label="${esc(T('tune_name_aria', { what: word }))}">`;
+          const sel = (cls, label, opts, val) => `<label class="tpsel"><span>${label}</span><select class="${cls}" data-k="${esc(p.k)}" data-sig="${esc(p.sig)}">${opts.map(([v, t]) => `<option value="${esc(v)}"${v === val ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
+          const gsel = groups.length ? sel('tpgrp', T('tune_g_of'), [['', T('tune_g_other')]].concat(groups.map((g) => [g.id, g.name || T('tune_g_unnamed')])), p.g && groups.some((g) => g.id === p.g) ? p.g : '') : '';
+          // linked to: another pinned value of the same kind that can be saved (joining its link, if it has one)
+          const kind = tuneKindOf(e.x.f), mine = p.link && sets.has(p.link) ? sets.get(p.link) : [];
+          let lsel = '';
+          if (kind && !e.t.ro) {
+            const others = pins.filter((q) => q !== p && !mine.includes(q)).map((q) => ({ q, o: ents.get(q.k + '|' + q.sig) })).filter(({ o }) => o && !o.t.ro && tuneKindOf(o.x.f) === kind);
+            const seen = new Set(), opts = [['', T('tune_link_none')]];
+            if (mine.length) opts.push(['@', T('tune_link_with', { what: mine.filter((q) => q !== p).map((q) => { const o = ents.get(q.k + '|' + q.sig); return o ? (q.name || `${o.t.name} · ${this._tuneLabel(o.t, o.x.f)}`) : ''; }).filter(Boolean).join(', ') })]);
+            others.forEach(({ q, o }) => {
+              if (q.link && sets.has(q.link)) { if (seen.has(q.link)) return; seen.add(q.link); }
+              opts.push([q.k + '|' + q.sig, T('tune_link_to', { what: q.name || `${o.t.name} · ${this._tuneLabel(o.t, o.x.f)}` })]);
+            });
+            if (opts.length > 1) lsel = sel('tplink', T('tune_link_of'), opts, mine.length ? '@' : '');
+          }
+          return row({ key: 'p|' + p.k + '|' + p.sig, lead: `<span class="tord">${up}${dn}</span>`, title: nm, sub: esc(this._tuneFnCtx(e.t, e.x)) + (gsel || lsel ? `<span class="tpsels">${gsel}${lsel}</span>` : ''),
+            actions: [btn({ kind: 'icon', act: 'tune-pin', icon: 'mdi:pin-off-outline', data, label: T('tune_unpin_t', { what: word }) })] });
+        });
+        return `<div class="tcgrp" data-key="${esc('b|' + b.id)}"><h5 class="tsubh">${head}</h5><div class="tcrows">${rows.join('')}</div></div>`;
+      }).join('');
+      const vsec = section({ key: 'cv', title: T('tune_cfg_pinned', { n: pins.length }), body: pins.length ? vrows : `<p class="muted">${T('tune_fn_none')}</p>` });
+      // Add values: one of the function's components, then its values not pinned yet
+      const nodes = this._model ? [...this._model.nodes.values()].filter((n) => this._canTune(n)) : [];
+      const pick = `<label class="tpsel"><span>${T('tune_add_from')}</span><select class="tpadd"><option value="">${esc(T('tune_add_pick'))}</option>${nodes.map((n) => `<option value="${esc(n.key)}"${S.add === n.key ? ' selected' : ''}>${esc(n.name)}</option>`).join('')}</select></label>`;
+      let free = '';
+      const t = S.add && byKey.get(S.add);
+      if (S.add && !t) free = `<p class="muted">${T('reading_configs')}</p>`;
+      else if (t && !t.base) free = `<p class="muted">${T('tune_unreadable')}</p>`;
+      else if (t) {
+        const m = this._tuneModel(t), mine = new Set(pins.filter((p) => p.k === t.key).map((p) => p.sig));
+        const avail = m.fields.filter((x) => !x.f.sig || !mine.has(x.f.sig));
+        free = avail.length ? `<div class="tcrows">${avail.map((x) => row({ key: 'a|' + pathKey(x.f.path), title: esc(this._tuneLabel(t, x.f)), sub: esc(x.ctx || (x.set ? T('tune_s_settings') : '')) + (x.f.sig ? '' : ` · ${T('tune_cfg_twins')}`),
+          actions: x.f.sig ? [btn({ kind: 'text', act: 'tune-pin', icon: 'mdi:pin-outline', data: { k: t.key, sig: x.f.sig }, text: T('tune_pin') })] : [] })).join('')}</div>` : `<p class="muted">${T('tune_cfg_all')}</p>`;
+      }
+      const asec = section({ key: 'ca', title: T('tune_add_h'), body: pick + free });
+      const reset = pins.length ? `<div class="dftl">${btn({ kind: 'text', act: 'tune-cfg-reset', icon: 'mdi:pin-off-outline', text: T('tune_cfg_reset') })}</div>` : '';
+      this._put(d, `<div class="dhead">${btn({ kind: 'icon', act: 'tune-cfg-back', icon: 'mdi:arrow-left', label: T('tune_cfg_back') })}<span class="dtitle">${esc(T('tune_cfg_title', { name: this._fnName(c.label) }))}</span>${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>`
+        + `<div class="tune tcfg tfcfg"><p class="tlead">${T('tune_fn_cfg_lead')}</p>${gsec}${vsec}${asec}</div><footer class="dft tfoot"><div class="tfrow">${reset}<div class="dftr">${btn({ kind: 'primary', act: 'tune-cfg-back', text: T('tune_done') })}</div></div></footer>`);
+    },
+    // a component picked in Add values: read (once), then its values listed
+    async _tuneAddPick(key) {
+      const S = this._tuneState(), c = S.cur;
+      if (!c) return;
+      S.add = key || null;
+      this._tuneDraw();
+      const n = key && this._model && this._model.nodes.get(key);
+      if (!n || c.items.some((t) => t.key === key)) return;
+      const t = await this._tuneItem(n);
+      if (S.cur !== c || c.items.some((x) => x.key === key)) return;
+      c.items.push(t);
+      if (S.add === key) this._tuneDraw();
+    },
+    _tuneGroupAdd() {
+      const id = uid();
+      this._tunePanelEdit(T('tune_g_step_add'), (pins, pn) => { pn.groups.push({ id, name: T('tune_g_new', { n: pn.groups.length + 1 }) }); }, { sel: '.tgname', is: (i) => i.dataset.g === id });
+    },
+    _tuneGroupName(el) {
+      const id = el.dataset.g, name = el.value.trim().slice(0, 60), g = (this._tunePanel(this._tune.cur && this._tune.cur.label).groups || []).find((x) => x.id === id);
+      if (!g || g.name === name) return;
+      this._tunePanelEdit(T('tune_g_step_name'), (pins, pn) => { pn.groups.find((x) => x.id === id).name = name; }, null);
+    },
+    _tuneGroupMove(el, dir) {
+      const id = el.dataset.g, act = el.dataset.act;
+      this._tunePanelEdit(T('tune_g_step_move'), (pins, pn) => {
+        const i = pn.groups.findIndex((g) => g.id === id), j = i + dir;
+        if (i < 0 || j < 0 || j >= pn.groups.length) return false;
+        [pn.groups[i], pn.groups[j]] = [pn.groups[j], pn.groups[i]];
+      }, { sel: '[data-act="tune-gup"],[data-act="tune-gdown"]', is: (b) => b.dataset.g === id && !b.disabled && (b.dataset.act === act || !this._$.drawer.querySelector(`[data-act="${act}"][data-g="${CSS.escape(id)}"]:not(:disabled)`)) });
+    },
+    // a group deleted: its values go back under Other values (still pinned)
+    _tuneGroupDel(el) {
+      const id = el.dataset.g;
+      this._tunePanelEdit(T('tune_g_step_del'), (pins, pn) => { pn.groups = pn.groups.filter((g) => g.id !== id); pins.forEach((p) => { if (p.g === id) delete p.g; }); }, { sel: '[data-act="tune-gadd"]', is: () => true });
+    },
+    // Group by sections: a group for each section the pinned values' components are in (named as it is), each value in it
+    _tuneGroupSecs() {
+      const secs = this._secFrames();
+      this._tunePanelEdit(T('tune_g_step_secs'), (pins, pn) => {
+        let any = false;
+        secs.forEach((f) => {
+          const mem = new Set(f.section.members || []), mine = pins.filter((p) => mem.has(p.k));
+          if (!mine.length) return;
+          let g = pn.groups.find((x) => x.sec === f.id) || pn.groups.find((x) => x.name === f.title);
+          if (!g) { g = { id: uid(), name: String(f.title || '').slice(0, 60) }; pn.groups.push(g); }
+          mine.forEach((p) => { p.g = g.id; });
+          any = true;
+        });
+        pn.groups.forEach((g) => { delete g.sec; });
+        return any ? undefined : false;
+      }, { sel: '[data-act="tune-gsec"]', is: () => true });
+    },
+    // a value put in a group (a linked set moves together: one control, one place)
+    _tunePinGroup(el) {
+      const k = el.dataset.k, sig = el.dataset.sig, g = el.value;
+      this._tunePanelEdit(T('tune_g_step_put'), (pins) => {
+        const p = pins.find((x) => x.k === k && x.sig === sig);
+        if (!p) return false;
+        const set = p.link ? pins.filter((x) => x.link === p.link) : [p];
+        set.forEach((x) => { if (g) x.g = g; else delete x.g; });
+      }, { sel: '.tpgrp', is: (s) => s.dataset.k === k && s.dataset.sig === sig });
+    },
+    // a value linked to another (joining its link, or a new one) or let go
+    _tunePinLink(el) {
+      const k = el.dataset.k, sig = el.dataset.sig, to = el.value;
+      if (to === '@') return;
+      this._tunePanelEdit(to ? T('tune_link_step') : T('tune_unlink_step'), (pins) => {
+        const p = pins.find((x) => x.k === k && x.sig === sig);
+        if (!p) return false;
+        if (!to) { delete p.link; return; }
+        const at = to.indexOf('|'), q = pins.find((x) => x.k === to.slice(0, at) && x.sig === to.slice(at + 1));
+        if (!q) return false;
+        const id = q.link || p.link || uid();
+        const old = p.link;
+        q.link = id;
+        p.link = id;
+        if (old && old !== id) pins.forEach((x) => { if (x.link === old) x.link = id; });
+        // one control, one place: the set takes the group of the value it joined
+        pins.forEach((x) => { if (x.link === id) { if (q.g) x.g = q.g; else delete x.g; } });
+      }, { sel: '.tplink', is: (s) => s.dataset.k === k && s.dataset.sig === sig });
+    },
+    _tuneUnlink(el) {
+      const id = el.dataset.link;
+      this._tunePanelEdit(T('tune_unlink_step'), (pins) => { pins.forEach((p) => { if (p.link === id) delete p.link; }); }, null);
     },
     // a step of What it does: switched on or off, in words, with Explain for its templates and Replace for what's gone
     // (its values are in the lists above: one control for each value)
@@ -404,11 +751,12 @@ export const tunePart = {
     },
     // one value: its label (a pin's own name if it has one) with the step it's in under it, and its control in the form
     // the value has; edited ones are marked
-    _tuneField(t, f, off, ctx, alias) {
+    // (link: a linked value's control, setting every place it's linked to)
+    _tuneField(t, f, off, ctx, alias, link) {
       const pk = pathKey(f.path), v = tuneGet(t.draft, f.path), was = tuneGet(t.base, f.path);
       const ed = canon(v === undefined ? f.dflt : v) !== canon(was === undefined ? f.dflt : was) ? ' ed' : '';
-      const dis = off ? ' disabled' : '', name = alias || this._tuneLabel(t, f), word = esc(name);
-      const attrs = `data-k="${esc(t.key)}" data-p="${esc(pk)}"${dis}`, fp = `data-fp="${esc(t.key + '|' + pk)}"`;
+      const dis = off ? ' disabled' : '', name = alias || this._tuneLabel(t, f), word = esc(name), lk = link ? ` data-link="${esc(link)}"` : '';
+      const attrs = `data-k="${esc(t.key)}" data-p="${esc(pk)}"${lk}${dis}`, fp = `data-fp="${esc(t.key + '|' + pk)}"`;
       const lab = `<span class="tfl"><span class="fbl">${word}</span>${ctx ? `<span class="tctx">${esc(ctx)}</span>` : ''}</span>`;
       if (f.kind === 'duration') {
         const p = durParts(durSecs(v) || 0);
@@ -418,7 +766,7 @@ export const tunePart = {
       if (f.kind === 'mode' || f.kind === 'choice') {
         const opts = f.kind === 'mode' ? TUNE_MODES.map((m) => [m, MODES[m][0](), MODES[m][1]()]) : (f.opts || []).map((o) => [o, CHOICES[o] ? CHOICES[o]() : humanize(o)]);
         const val = v == null ? (f.kind === 'mode' ? 'single' : (f.opts || [])[0]) : v;
-        const shown = off ? `<span>${esc((opts.find(([o]) => o === val) || [val, String(val)])[1])}</span>` : seg({ act: 'tune-choice', value: val, label: name, options: opts, data: { k: t.key, p: pk } });
+        const shown = off ? `<span>${esc((opts.find(([o]) => o === val) || [val, String(val)])[1])}</span>` : seg({ act: 'tune-choice', value: val, label: name, options: opts, data: { k: t.key, p: pk, link } });
         return `<div class="tfld tmode tw${ed}" ${fp}>${lab}${shown}</div>`;
       }
       if (f.kind === 'bool') return `<div class="tfld tbool${ed}" ${fp}>${lab}<span class="fbfld"><input type="checkbox" ${attrs}${v ? ' checked' : ''} aria-label="${word}"></span></div>`;
@@ -431,7 +779,7 @@ export const tunePart = {
         else if (k === 'select' && sel.select && Array.isArray(sel.select.options)) ctl = `<select ${attrs} aria-label="${word}">${sel.select.options.map((o) => { const ov = typeof o === 'object' ? o.value : o, ol = typeof o === 'object' ? o.label : o; return `<option value="${esc(ov)}"${String(ov) === String(v) ? ' selected' : ''}>${esc(ol)}</option>`; }).join('')}</select>`;
         else if (k === 'text' || f.selector === null) ctl = typeof v === 'object' && v !== null ? `<code class="tval">${esc(JSON.stringify(v))}</code>` : `<input ${attrs} value="${esc(v == null ? '' : v)}" aria-label="${word}">`;
         else ctl = `<code class="tval">${esc(v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : v)}</code>`;
-        return `<div class="tfld tbpf tw${ed}" ${fp}>${lab}<span class="selbox" data-bp="${esc(t.key + '|' + pk)}">${ctl}</span>${f.desc ? `<span class="fbh">${esc(f.desc)}</span>` : ''}</div>`;
+        return `<div class="tfld tbpf tw${ed}" ${fp}>${lab}<span class="selbox" data-bp="${esc(t.key + '|' + pk)}"${lk}>${ctl}</span>${f.desc ? `<span class="fbh">${esc(f.desc)}</span>` : ''}</div>`;
       }
       let ctl;
       if (f.kind === 'number') ctl = `<input type="number" step="any" class="tnum" ${attrs} value="${esc(v == null ? '' : v)}" aria-label="${word}">`;
@@ -517,13 +865,14 @@ export const tunePart = {
           const el = document.createElement('ha-selector');
           el.hass = this._hass; el.selector = f.selector; el.label = f.name; el.value = tuneGet(t.draft, f.path);
           if (el.value === undefined) el.value = f.dflt;
-          el.addEventListener('value-changed', (e) => { e.stopPropagation(); el.value = e.detail.value; this._tuneSet(t, f, e.detail.value); });
+          el.addEventListener('value-changed', (e) => { e.stopPropagation(); el.value = e.detail.value; this._tuneSet(t, f, e.detail.value, box.dataset.link); });
           box.innerHTML = ''; box.appendChild(el); box.dataset.mounted = '1';
         });
       });
     },
     // ---- editing
-    _tuneSet(t, f, v) {
+    _tuneSet(t, f, v, link) {
+      if (link) { this._tuneLinkSet(link, tuneKindOf(f), v); return; }
       if (!t || t.ro) return;
       t.draft = tunePut(t.draft, t.base, f.path, v, f.dflt);
       this._tuneFoot();
@@ -533,27 +882,33 @@ export const tunePart = {
       if (!el.closest || !el.closest('.tune') || !el.dataset || !el.dataset.p || !el.dataset.k || !this._tune || !this._tune.cur) return false;
       const t = this._tuneItemOf(el.dataset.k), f = t && this._tuneFieldOf(t, el.dataset.p);
       if (!f) return true;
-      const was = tuneGet(t.base, f.path);
+      const was = tuneGet(t.base, f.path), set = (v) => this._tuneSet(t, f, v, el.dataset.link);
       if (f.kind === 'duration') {
         const g = el.closest('.tdur'), num = (u) => Math.max(0, +(g.querySelector(`[data-u="${u}"]`).value || 0));
-        this._tuneSet(t, f, durLike(num('h') * 3600 + num('m') * 60 + num('s'), was));
+        set(durLike(num('h') * 3600 + num('m') * 60 + num('s'), was));
       } else if (f.kind === 'number' || (f.kind === 'bp' && el.type === 'number')) {
         if (el.value === '' || !Number.isFinite(+el.value)) return true;
-        this._tuneSet(t, f, +el.value);
+        set(+el.value);
       } else if (f.kind === 'time') {
         // "07:00" from the browser, written as the time was (with seconds, or an hour of one digit)
         let s = el.value;
         if (!s) return true;
         if (/^\d{2}:\d{2}$/.test(s) && /:\d{2}:\d{2}$/.test(String(was))) s += ':00';
         if (/^\d:/.test(String(was))) s = s.replace(/^0(\d):/, '$1:');
-        this._tuneSet(t, f, s);
-      } else if (f.kind === 'lines') this._tuneSet(t, f, el.value.split('\n').map((x) => x.trim()).filter(Boolean));
-      else if (el.type === 'checkbox') this._tuneSet(t, f, el.checked);
-      else this._tuneSet(t, f, el.value);
+        set(s);
+      } else if (f.kind === 'lines') set(el.value.split('\n').map((x) => x.trim()).filter(Boolean));
+      else if (el.type === 'checkbox') set(el.checked);
+      else set(el.value);
       return true;
     },
     _tuneChange(el) {
       if (el.classList && el.classList.contains('tpname') && el.closest('.tcfg')) { this._tunePinName(el); return true; }
+      if (el.classList && el.closest && el.closest('.tfcfg')) {
+        if (el.classList.contains('tgname')) { this._tuneGroupName(el); return true; }
+        if (el.classList.contains('tpgrp')) { this._tunePinGroup(el); return true; }
+        if (el.classList.contains('tplink')) { this._tunePinLink(el); return true; }
+        if (el.classList.contains('tpadd')) { this._tuneAddPick(el.value); return true; }
+      }
       if (!el.closest || !el.closest('.tune') || !el.dataset || !el.dataset.p) return false;
       if (el.tagName === 'SELECT' || el.type === 'checkbox') return this._tuneInput(el);
       return false;
@@ -568,8 +923,8 @@ export const tunePart = {
     },
     _tuneChoice(el) {
       const t = this._tuneItemOf(el.dataset.k), f = t && this._tuneFieldOf(t, el.dataset.p);
-      if (!f || t.ro) return;
-      this._tuneSet(t, f, el.dataset.v);
+      if (!f || (t.ro && !el.dataset.link)) return;
+      this._tuneSet(t, f, el.dataset.v, el.dataset.link);
       this._tuneDraw();
     },
     _tuneDiscard() {
@@ -580,6 +935,7 @@ export const tunePart = {
       if (c.items.some((t) => t.stale)) { S.cur = null; this._tuneReopen(c.mode === 'fn' ? '@fn' : c.items[0].key); return; }
       c.items.forEach((t) => { t.draft = t.base; });
       S.review = false;
+      S.preset = null;
       this._tuneDraw();
     },
     _tuneExplain(el) {
@@ -652,10 +1008,14 @@ export const tunePart = {
       } catch (e) { err = e; }
       const done = items.filter((t) => t.saved);
       if (done.length) {
-        this._history(rec.step({ label: c.label, text: done.length === 1 ? T('tune_step', { name: done[0].name }) : T('tune_step_fn', { n: done.length, fnName: this._fnName(c.label) }) }));
+        // a preset applied and still matching what's saved: the step is named for it
+        const pre = c.mode === 'fn' && S.preset && (this._tunePanel(c.label).presets || []).find((p) => p.id === S.preset);
+        const named = pre && presetMatch(pre, this._tuneValueOf(this._tuneFnEntries(c)));
+        this._history(rec.step({ label: c.label, text: named ? T('tune_step_preset', { name: pre.name, fnName: this._fnName(c.label) }) : done.length === 1 ? T('tune_step', { name: done[0].name }) : T('tune_step_fn', { n: done.length, fnName: this._fnName(c.label) }) }));
         done.forEach((t) => { t.base = t.saved; delete t.saved; S.drafts.delete(t.key); });
       }
       S.review = false;
+      S.preset = null;
       if (S.cur === c && this._dw.is('tune')) this._tuneDraw();
       if (err) this._toast(T('tune_save_err', { name: failed ? failed.name : '', e: errText(err) }));
       else this._toast(done.length === 1 ? T('tune_saved', { name: done[0].name }) : T('tune_saved_fn', { n: done.length }), [{ text: T('undo'), fn: () => this._undo() }]);
