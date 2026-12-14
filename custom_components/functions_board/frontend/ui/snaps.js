@@ -133,7 +133,7 @@ export const snapsPart = {
       const take = `<div class="snaptake"><label class="srt" for="snapname">${T('snap_name')}</label>`
         + `<input id="snapname" class="snapname" maxlength="100" value="${esc(r.draft || '')}" placeholder="${esc(T('snap_name_ph'))}"${r.busy ? ' disabled' : ''}>`
         + btn({ kind: 'secondary', act: 'snap-take', text: T('snap_take_btn'), icon: 'mdi:camera-plus-outline', disabled: r.busy }) + `</div>`;
-      m.innerHTML = dialog({
+      m.innerHTML = dialog({ help: 'snapshots#the-snapshots-dialog',
         cls: 'snapdlg', icon: 'mdi:camera-timer', title: T('snap_title'), lead: T('snap_lead'), wide: true,
         body: (r.err ? `<p class="lgerr" role="alert">${esc(r.err)}</p>` : '') + take + `<div class="snaplist">${list}</div>` + space,
         foot: dialogFoot({ cancel: 'close' }),
@@ -285,7 +285,7 @@ export const snapsPart = {
         + groups.map(([title, list], g) => section({ key: 'g' + g, title, body: list.map(([s, i]) => rowOf(s, i)).join('') })).join('');
       const n = steps.filter((s) => s.tick && s.how !== 'manual').length;
       const reason = !full ? T('full_manager_only_switch_it') : r.busy ? T('snap_rs_loading') : !n ? T('snap_rs_why_none') : '';
-      m.innerHTML = dialog({
+      m.innerHTML = dialog({ help: 'snapshots#putting-one-back',
         cls: 'snapdlg', icon: 'mdi:backup-restore', title: T('snap_rs_title', { when: esc(r.when) }), lead: T('snap_rs_lead'), wide: true, body,
         foot: dialogFoot({
           left: [

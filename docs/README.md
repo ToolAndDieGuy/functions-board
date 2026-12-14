@@ -1,0 +1,60 @@
+# Functions Board documentation
+
+Functions Board shows each job your home does (a **function**) as one board: the automations, scripts, helpers,
+scenes and devices behind it, wired together from their own configs. These pages explain every part of it. Each
+page stands on its own, so start wherever your question is.
+
+The **?** button at the top of every panel and dialog in the board opens the page for that part, for the version you
+have installed.
+
+## Start here
+
+- [Getting started](getting-started.md): install the integration, choose what the board may change, import the
+  functions you already have, and take a five-minute tour.
+- [How the board thinks](concepts.md): functions, boxes and arrows, what "in a function" means, the two modes, and
+  what is shared between people and what is yours alone.
+
+## Using the board
+
+- [The board](board.md): the function list, the toolbar, a box's bar and its **More** menu, following a chain,
+  the Key, layout, frames and notes, moving around, the keyboard, phones and the dashboard card.
+- [Big functions](big-functions.md): bundles, lookup tables, connectors and sections, for functions with dozens
+  of boxes.
+- [Building and editing](building.md): adding automations, scripts and helpers, editing in Home Assistant's own
+  editors, drawing arrows, recipes, the notification builder, Pause, and deleting.
+- [Tune](tune.md): change delays, thresholds, times and helper settings in place, try them in the sandbox,
+  and save only what you changed.
+- [Import](import.md): finding the functions already in your setup.
+
+## Finding out what happened, and what's wrong
+
+- [Debugging](debugging.md): Runs, the debugger, why an automation did or didn't run, why something is on,
+  traces, Watch triggers, live checks and monitor boxes.
+- [Problems and quiet automations](problems.md): what's missing or can't work in a function, dismissing and
+  ignoring, automations that never run, and the Repairs Home Assistant shows.
+- [Home health](home-health.md): what's worth a look across the whole home, and checking every function at once.
+- [Where used, and before you delete](where-used.md): everything that uses an item, and what a delete reaches.
+- [Replace an entity or a device](replace.md): when a device dies or an entity is renamed.
+
+## Trying things safely
+
+- [The sandbox](sandbox.md): run a function on a copy of your home, with its own clock, step by step on the board.
+- [Testing](testing.md): saved checks, tests and test buttons, and checking every function after an update.
+- [Versions](versions.md): save a function as it is, compare, try and go back.
+- [Snapshots and Undo](snapshots.md): what the board keeps before it changes anything, and how to put it back.
+
+## Templates
+
+- [Template Studio](template-studio.md): build templates from plain questions, and have any template explained
+  step by step.
+
+## Everything else
+
+- [Node-RED](node-red.md): your flows beside the rest of a function.
+- [What it changes, and privacy](what-it-changes.md): exactly what the board may do to your Home Assistant, in each
+  mode, and how it keeps your data at home.
+- [Accessibility and the keyboard](accessibility.md): every key, screen readers, and less motion.
+- [Troubleshooting](troubleshooting.md): common questions, what the board's messages mean, the diagnostics file,
+  and reporting a problem.
+- [Translating](translating.md): the board in your language.
+- [Feature overview](guide.md): everything the board does, in one page, with links to the details.

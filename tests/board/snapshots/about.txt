@@ -1,4 +1,4 @@
-style {116612 chars, #ea121749}
+style {116869 chars, #8f776f37}
 div.board.m-panel.pc
   aside.list
     div.lhead
@@ -334,6 +334,8 @@ Related, not in this function. Select it to add it."
             div.wbtns
               button.primary data-act="import" | Import from my setup
               button data-act="newfn" | New function
+            p.wdocs
+              a.lnk href="https://github.com/ToolAndDieGuy/functions-board/blob/v<version>/docs/getting-started.md" | New here? Read Getting started
             p.safe
               ha-icon icon="mdi:shield-check-outline"
               span | A function is a Home Assistant label; the board adds and removes labels and categories, and Pause turns a function's automations off until you resume them. It doesn't edit or delete your automations, scripts or helpers.
@@ -372,6 +374,8 @@ Related, not in this function. Select it to add it."
         div.dtt
           h3 | Functions board
             span.muted | v<version>
+        a.dhelp.fbb.fbb-icon aria-label="Help: this dialog (opens the documentation in a new tab)" href="https://github.com/ToolAndDieGuy/functions-board/blob/v<version>/docs/what-it-changes.md" title="Help: this dialog (opens the documentation in a new tab)"
+          ha-icon icon="mdi:help-circle-outline"
         button.dx.fbb.fbb-icon aria-label="Close" data-act="modal-cancel" title="Close" type="button"
           ha-icon icon="mdi:close"
       div.dbd
@@ -397,6 +401,17 @@ Related, not in this function. Select it to add it."
         p | From each automation and script config (blueprint ones as Home Assistant fills them in): its triggers, conditions, actions and script calls, the entities behind area, floor and label targets, scenes and groups, notification buttons, and what template and other derived helpers read. Tools outside Home Assistant's own automations and scripts (AppDaemon, pyscript) aren't read.
         h4 | Diagnostics
         p | For an issue or a forum post: a file made here, anonymized or with real names, as you choose. Nothing is sent anywhere.
+        h4 | Documentation
+        p | Every part of the board, explained: the ? in each panel and dialog opens its page.
+        ul.aboutdocs
+          li
+            a.lnk href="https://github.com/ToolAndDieGuy/functions-board/blob/v<version>/docs/README.md" | All the documentation
+          li
+            a.lnk href="https://github.com/ToolAndDieGuy/functions-board/blob/v<version>/docs/getting-started.md" | Getting started
+          li
+            a.lnk href="https://github.com/ToolAndDieGuy/functions-board/blob/v<version>/docs/concepts.md" | How the board thinks
+          li
+            a.lnk href="https://github.com/ToolAndDieGuy/functions-board/blob/v<version>/docs/troubleshooting.md" | Troubleshooting
         p.aboutlink
           a.lnk href="https://github.com/ToolAndDieGuy/functions-board" | Project page and issues
       footer.dft

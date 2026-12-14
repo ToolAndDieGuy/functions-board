@@ -3,7 +3,7 @@
 //
 // Text arguments (text, title, lead, reason, body…) are HTML, as T() gives it: a caller escapes names it puts in
 // them. Attribute values (act, icon, tooltips, data-*) are escaped here.
-import { T } from './i18n.js';
+import { T, docUrl } from './i18n.js';
 import { esc } from './constants.js';
 
 const KINDS = new Set(['primary', 'secondary', 'text', 'danger', 'icon']);
@@ -24,18 +24,26 @@ export function btn({ text = '', act, icon, kind = 'secondary', disabled = false
     + (icon ? `<ha-icon icon="${esc(icon)}"></ha-icon>` : '') + (kind !== 'icon' && text ? `<span>${text}</span>` : '') + '</button>';
 }
 
+// Help (0.33.0): an icon link, beside a dialog's or the drawer's ✕, to the documentation's page for what's open
+// (`where`: 'page' or 'page#anchor', a page of docs/ for the version installed; tests/static.test.js checks each one).
+// `what` names it for the tooltip and a screen reader. It opens in a new tab: the board stays as it is.
+export function helpBtn(where, what) {
+  const name = T('help_on', { what });
+  return `<a class="fbb fbb-icon dhelp" href="${esc(docUrl(where))}" target="_blank" rel="noopener" title="${esc(name)}" aria-label="${esc(name)}"><ha-icon icon="mdi:help-circle-outline"></ha-icon></a>`;
+}
+
 // A dialog: an optional icon, its title and one lead line saying what it changes (or that it changes nothing), a ✕
 // always (data-act="modal-cancel"), the body, then the footer from dialogFoot. `cls` names the dialog for its own
-// styles; `wide` for one with lists or tables.
-export function dialog({ cls = '', icon, title, lead, body = '', foot = '', wide = false } = {}) {
-  return dialogOpen({ cls, icon, title, lead, wide }) + `${body}</div>${foot}</div>`;
+// styles; `wide` for one with lists or tables; `help` its page in the documentation ('page#anchor', see helpBtn).
+export function dialog({ cls = '', icon, title, lead, body = '', foot = '', wide = false, help } = {}) {
+  return dialogOpen({ cls, icon, title, lead, wide, help }) + `${body}</div>${foot}</div>`;
 }
 // The dialog's start, up to its body (which the caller closes with </div>, then the footer and </div>): for a
 // dialog put together piece by piece. dialog() is this, the body, the footer.
-export function dialogOpen({ cls = '', icon, title, lead, wide = false } = {}) {
+export function dialogOpen({ cls = '', icon, title, lead, wide = false, help } = {}) {
   return `<div class="dlg fbdlg${wide ? ' wide' : ''}${cls ? ' ' + cls : ''}" role="dialog" aria-modal="true" aria-labelledby="fbdlgtitle"${lead ? ' aria-describedby="fbdlglead"' : ''}>`
     + `<header class="dhd">${icon ? `<ha-icon class="dico" icon="${esc(icon)}"></ha-icon>` : ''}<div class="dtt"><h3 id="fbdlgtitle">${title}</h3>`
-    + `${lead ? `<p class="dlead" id="fbdlglead">${lead}</p>` : ''}</div>${btn({ kind: 'icon', act: 'modal-cancel', icon: 'mdi:close', label: T('close'), cls: 'dx' })}</header>`
+    + `${lead ? `<p class="dlead" id="fbdlglead">${lead}</p>` : ''}</div>${help ? helpBtn(help, T('help_this_dialog')) : ''}${btn({ kind: 'icon', act: 'modal-cancel', icon: 'mdi:close', label: T('close'), cls: 'dx' })}</header>`
     + '<div class="dbd">';
 }
 

@@ -1,4 +1,4 @@
-style {116612 chars, #ea121749}
+style {116869 chars, #8f776f37}
 div.board.m-panel.pc.sbx
   aside.list
     div.lhead
@@ -340,6 +340,8 @@ Related, not in this function. Select it to add it."
             div.wbtns
               button.primary data-act="import" | Import from my setup
               button data-act="newfn" | New function
+            p.wdocs
+              a.lnk href="https://github.com/ToolAndDieGuy/functions-board/blob/v<version>/docs/getting-started.md" | New here? Read Getting started
             p.safe
               ha-icon icon="mdi:shield-check-outline"
               span | A function is a Home Assistant label; the board adds and removes labels and categories, and Pause turns a function's automations off until you resume them. It doesn't edit or delete your automations, scripts or helpers.
@@ -418,6 +420,8 @@ Related, not in this function. Select it to add it."
             ha-icon icon="mdi:information-outline"
           button.fbb.fbb-icon aria-label="Start over from your home's current states" data-act="sbx-reset" title="Start over from your home's current states" type="button"
             ha-icon icon="mdi:restore"
+          a.dhelp.fbb.fbb-icon aria-label="Help: Sandbox (opens the documentation in a new tab)" href="https://github.com/ToolAndDieGuy/functions-board/blob/v<version>/docs/sandbox.md" title="Help: Sandbox (opens the documentation in a new tab)"
+            ha-icon icon="mdi:help-circle-outline"
           button.fbb.fbb-icon aria-label="Close the sandbox: the board shows your home again" data-act="close" title="Close the sandbox: the board shows your home again" type="button"
             ha-icon icon="mdi:close"
         div.dbg.sbx

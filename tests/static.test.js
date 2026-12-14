@@ -205,8 +205,40 @@ check('A2 ... used only as a plain link, with nothing added to it', repoUses.len
 const opens = code.match(/window\.open\(([^,)]+)/g) || [];
 check('A2 window.open only opens the board\'s or Home Assistant\'s own pages', opens.length > 0 && opens.every((o) => /window\.open\((this\._dw\.state\.url|location\.pathname \+)/.test(o)), opens);
 check('A2 ... and the drawer only takes paths here', /_openDrawer\(url, title, opt = \{\}\) \{\s*if \(!SAME_ORIGIN\.test\(String\(url\)\)\) return;/.test(code), null);
-const hrefs = (code.match(/\bhref\s*=\s*["'`]?\$?\{?[^\s>]{0,40}|\.href\s*=\s*[^;]{0,50}/g) || []).filter((h) => !/REPO_URL|URL\.createObjectURL|href="#"/.test(h));
+// (0.33.0) and the documentation's pages, built from REPO_URL by docUrl() for the version installed
+const hrefs = (code.match(/\bhref\s*=\s*["'`]?\$?\{?[^\s>]{0,40}|\.href\s*=\s*[^;]{0,50}/g) || []).filter((h) => !/REPO_URL|URL\.createObjectURL|href="#"|href="\$\{esc\(docUrl\(/.test(h));
 check('A2 no other links or downloads but the file the person saves (diagnostics)', hrefs.length === 0, hrefs);
+// (0.33.0) docUrl() is the project page and a page of its docs/, nothing else
+check('A2 ... the documentation\'s address is the project page\'s docs/ at the version installed', /return `\$\{REPO_URL\}\/blob\/v\$\{VERSION\}\/docs\/\$\{page\}\.md\$\{anchor \? '#' \+ anchor : ''\}`;/.test(code), null);
+// every help link names a page of docs/ and, with an anchor, a heading on it (GitHub's slug of it)
+{
+  const slug = (h) => h.trim().toLowerCase().replace(/[`*_]/g, '').replace(/[^\p{L}\p{N}\s-]/gu, '').replace(/\s/g, '-');
+  const docsDir = path.join(__dirname, '..', 'docs');
+  const wheres = [...code.matchAll(/(?:helpBtn\(|(?<!\w)help: |docUrl\()'([^']+)'/g)].map((m) => m[1]);
+  const bad = [...new Set(wheres)].filter((w) => {
+    const [page, anchor] = w.split('#'), f = path.join(docsDir, page + '.md');
+    if (!fs.existsSync(f)) return true;
+    if (!anchor) return false;
+    const heads = fs.readFileSync(f, 'utf8').split('\n').filter((l) => /^#{1,6} /.test(l)).map((l) => slug(l.replace(/^#+ /, '')));
+    return !heads.includes(anchor);
+  });
+  check('docs: every help link names a page of docs/ and a heading on it', wheres.length > 30 && bad.length === 0, bad);
+  // and every link between the pages (and from the README) reaches a page and a heading on it
+  const files = ['README.md', ...fs.readdirSync(docsDir).filter((f) => f.endsWith('.md')).map((f) => 'docs/' + f)];
+  const root = path.join(__dirname, '..'), headsOf = (f) => fs.readFileSync(f, 'utf8').split('\n').filter((l) => /^#{1,6} /.test(l)).map((l) => slug(l.replace(/^#+ /, '')));
+  const broken = [];
+  files.forEach((f) => {
+    const t = fs.readFileSync(path.join(root, f), 'utf8');
+    for (const m of t.matchAll(/\]\(([^)\s]+)\)/g)) {
+      const u = m[1];
+      if (/^(https?:|mailto:)/.test(u)) continue;
+      const [p, a] = u.split('#'), target = p ? path.join(root, path.dirname(f), p) : path.join(root, f);
+      if (!fs.existsSync(target)) { broken.push(`${f} -> ${u}`); continue; }
+      if (a && target.endsWith('.md') && !headsOf(target).includes(a)) broken.push(`${f} -> ${u}`);
+    }
+  });
+  check('docs: every link between the pages, and from the README, reaches a page and a heading on it', files.length > 20 && broken.length === 0, broken);
+}
 
 // A3: nothing loaded from elsewhere
 const assets = code.match(/url\(\s*['"]?(?:https?:)?\/\/|@import|<link\b|<script\b|<img\b[^>]*src=|font-face/g) || [];

@@ -65,7 +65,7 @@ export const managerPart = {
       const body = g.tab === 'detect' ? this._mgrDetect() : g.tab === 'labels' ? this._mgrLabels() : this._mgrPick();
       // filing under categories is an option of Detected functions: it sits under the list, above the footer
       const opts = g.tab === 'detect' ? `<label class="chk mcats"><input type="checkbox" data-mcats ${g.cats ? 'checked' : ''}>${T('file_imported_pieces_under_a')}</label>` : '';
-      m.innerHTML = dialog({
+      m.innerHTML = dialog({ help: 'import',
         cls: 'mgr', icon: 'mdi:import', title: T('import_2'), lead: T('mgr_lead'),
         body: tabs({ act: 'mgr-tab', value: g.tab, label: T('mgr_tabs_a'), items: tabItems }) + `<div class="mbody">${body}</div>${opts}`,
         foot: this._mgrFoot(),

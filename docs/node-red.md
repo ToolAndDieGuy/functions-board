@@ -1,0 +1,73 @@
+# Node-RED
+
+At a glance the board looks like Node-RED: boxes joined by arrows. It does a different job, and the two get along: the
+board can show your Node-RED flows beside the rest of a function. [All the documentation](README.md).
+
+- [How the board differs from Node-RED](#how-the-board-differs-from-node-red)
+- [Showing your flows](#showing-your-flows)
+- [What a flow's box shows](#what-a-flows-box-shows)
+- [When the flows can't be read](#when-the-flows-cant-be-read)
+- [What it reads, and what it keeps](#what-it-reads-and-what-it-keeps)
+
+## How the board differs from Node-RED
+
+**Node-RED is an automation engine with its own editor.** Your logic lives in its flows and runs inside Node-RED, built
+largely from Node-RED's own nodes. The wires are the logic: a message travels along them from node to node.
+
+**The board is a management layer for what's already native to Home Assistant**: automations, scripts, helpers, scenes
+and devices. It holds no logic of its own and runs nothing. The arrows aren't wires that carry anything: they're the
+dependencies the board reads from your configs.
+
+| | Node-RED | Functions Board |
+|---|---|---|
+| Where the logic lives | in Node-RED's flows | in Home Assistant's own automations and scripts, as before |
+| What an arrow means | a wire: messages travel along it | a dependency read from a config: triggers, checks, changes, script calls |
+| What runs your automations | Node-RED | Home Assistant, as before; the board runs nothing on its own |
+| Editing | Node-RED's editor | Home Assistant's own editors, opened from the board, plus drawing a trigger, check or call as an arrow |
+| What it adds | another way to build automations | one view per job, with tracing, debugging, problems, a sandbox, saved checks and versions |
+| Taking it out | the flows stop | your automations keep running: everything stays where it always was |
+
+## Showing your flows
+
+**Layout → Show → Show Node-RED flows** (off until you switch it on). It needs the Node-RED app (add-on) running in
+your Home Assistant, with its page in Home Assistant (ingress).
+
+Once on, each wired group in your flows is a box (with the tab it's in), with arrows to the entities its nodes trigger
+on, read and change, and the scripts they run, so a job that's half automations and half flows is still on one board.
+[Import](import.md) groups Node-RED flows with what they use, too.
+
+A flow can't carry a Home Assistant label, so it isn't added to a function: it shows on the board of any function whose
+pieces it uses.
+
+## What a flow's box shows
+
+- the tab it's in and how many nodes the group has;
+- **off**, when its tab or its nodes are disabled in Node-RED;
+- arrows like any other box: what it triggers on (orange into it), reads (dashed into it), changes (blue out of it) and
+  runs (aqua out of it).
+
+The board only reads flows. What a flow would do isn't simulated in the [sandbox](sandbox.md): a chain through a flow
+stops at its box.
+
+## When the flows can't be read
+
+The board reads the flows in your browser, through the Node-RED page Home Assistant opens for you. That page lets the
+board in once you've opened Node-RED from the sidebar in this browser (or with the board's **Open Node-RED** button).
+Until then, the board shows the flows last read on any device, marked "Node-RED flows as of {when}. Open Node-RED to read
+them again."
+
+The **Show** menu says why it can't read them:
+
+- **Open Node-RED once, so the board can read its flows**, with **Open Node-RED**;
+- the Node-RED app isn't running;
+- the Node-RED app has no page in Home Assistant (ingress);
+- no Node-RED app is installed, or this Home Assistant has no apps (add-ons) at all.
+
+## What it reads, and what it keeps
+
+- It reads your Node-RED app's flows in your browser, only while the switch is on. The board never signs itself in to
+  the app.
+- The integration keeps a summary (group and tab names and the entity IDs they use, no flow code) in
+  `.storage/functions_board.nodered`, so every board shows the flows until the next read.
+- Not followed: AppDaemon, pyscript and other code outside Home Assistant's own automations and scripts, and outside
+  Node-RED.
