@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.36.1 (2026-12-14)
+
+### Fixed (from an independent bug hunt)
+- **Labels: a label an automation refers to is never merged away or deleted.** A merge or a delete first reads every
+  automation, script and dashboard for a target, template or card naming the label itself, and is refused, listing
+  them, while anything does (or while anything couldn't be read). Before, a merge could leave an automation targeting a
+  label that no longer exists.
+- **Labels: a hidden function's label is protected** like a listed one's. Before, merging or deleting it lost that
+  function's layout and saved checks.
+- **Labels: a label someone else gave an item meanwhile is kept.** Labels are added and taken off one at a time from a
+  fresh read, and so are their Undo and Redo.
+- **Labels: a label is deleted only while nothing has it and it's as it was**, on a merge, a delete, Undo of a label
+  made, and Redo. Before, Redo could delete a label given to something since.
+- **Labels: a merge or a change that stops partway** says how much was done and why, and its Undo takes back what was
+  done. Before, it showed the success message.
+- **Labels alike** keep names in any script and with accents (they were emptied), and a plural is a guess said as one:
+  "Garages" may be the plural of "Garage", "Status" isn't "Statu".
+- **Labels: an area isn't given a function's label**; the board draws entities and devices, not areas.
+
 ## 0.36.0 (2026-12-14)
 
 ### Added

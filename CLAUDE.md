@@ -473,6 +473,13 @@ label; American English; the toolbar keeps its words.
   `ready('labels', 'organise')`, then one step). The Recorder takes back a label's delete (`registry('label',
   'delete')`: made again with its fields, and `this.ids` maps the old id to the new one for every labels list in the
   change set, so a merge's relabels undo onto it). A function's label is never merged away or deleted there.
+  0.36.1 (a bug hunt): `_lmFnState` (on the list, or hidden with a layout, checks or versions: protected alike);
+  `_lmCheck` before a merge or a delete (the `del` view): `labelRefs` (a target, a template naming its id or name, a
+  dashboard) from `_usesRead({ dash })`, refused while any, or while a config or the versions couldn't be read
+  (`_lmBlock`), and read again just before (`_lmReady`); every label change is `Recorder.relabel(reg, id, add, remove)`
+  (applied from a fresh read each time, undo and redo too); the Recorder deletes a label only through `_labelFree`
+  (nothing has it, its fields as they were); `_lmWrite(text, n, fn)` says a part done (`lm_part`); no area gets a
+  function's label (`lm_add_area_fn`).
 - **Why?** (0.26.0, `ui/cause.js`, part `cause`, owns `_cz`; a box's More, drawer mode `cause`; named apart from the
   debugger's "why did or didn't it run", `_renderWhy`): a box's changes (or runs) of the last 24 hours from
   `logbook/get_events`, the one picked followed back by `causeChain` (`lib/cause.js`). What a real logbook writes, and

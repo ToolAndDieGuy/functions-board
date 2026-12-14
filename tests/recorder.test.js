@@ -55,6 +55,9 @@ function home() {
     ask: async (msg) => {
       if (msg.type === 'config/entity_registry/get') return h.ents[msg.entity_id] ? JSON.parse(JSON.stringify(h.ents[msg.entity_id])) : null;
       if (msg.type === 'config/label_registry/list') return JSON.parse(JSON.stringify(h.labels));
+      if (msg.type === 'config/entity_registry/list') return JSON.parse(JSON.stringify(Object.values(h.ents)));
+      if (msg.type === 'config/device_registry/list') return JSON.parse(JSON.stringify(h.devs || []));
+      if (msg.type === 'config/area_registry/list') return JSON.parse(JSON.stringify(h.areas || []));
       const d = /^(\w+)\/list$/.exec(msg.type); if (d) return JSON.parse(JSON.stringify(h.helpers[d[1]] || []));
       return null;
     },
@@ -204,19 +207,71 @@ function home() {
     h.labels.push({ label_id: 'garage_2', name: 'garage', icon: 'mdi:garage', color: 'red' });
     h.ents['light.a'].labels = ['garage_2', 'b'];
     const r = h.rec();
-    await r.registry('entity', 'update', { entity_id: 'light.a', labels: ['garage', 'b'] });
+    await r.relabel('entity', 'light.a', ['garage'], ['garage_2']);
     await r.registry('label', 'delete', { label_id: 'garage_2' });
-    check('merge: moved, and the old label deleted', !h.labels.some((l) => l.label_id === 'garage_2') && h.ents['light.a'].labels.join() === 'garage,b', h);
+    check('merge: moved, and the old label deleted', !h.labels.some((l) => l.label_id === 'garage_2') && h.ents['light.a'].labels.join() === 'b,garage', h);
     check('... unchanged since, ready to undo', await r.unchanged('undo'), null);
     await r.undo();
     const again = h.labels.find((l) => l.name === 'garage');
     check('undo: the label made again with its name, icon and color, and the entity given it back under its new id',
-      !!again && again.label_id !== 'garage_2' && again.icon === 'mdi:garage' && again.color === 'red' && h.ents['light.a'].labels.join() === again.label_id + ',b', { labels: h.labels, ent: h.ents['light.a'] });
+      !!again && again.label_id !== 'garage_2' && again.icon === 'mdi:garage' && again.color === 'red' && h.ents['light.a'].labels.slice().sort().join() === [again.label_id, 'b'].sort().join(), { labels: h.labels, ent: h.ents['light.a'] });
     check('... then unchanged since, ready to redo (read through the new id)', await r.unchanged('redo'), null);
     await r.redo();
-    check('redo: moved again, and the label deleted under the id it has now', !h.labels.some((l) => l.label_id === again.label_id) && h.ents['light.a'].labels.join() === 'garage,b', h);
+    check('redo: moved again, and the label deleted under the id it has now', !h.labels.some((l) => l.label_id === again.label_id) && h.ents['light.a'].labels.join() === 'b,garage', h);
+  }
+  {
+    // (0.36.1, B15) deleting a label that isn't there: refused, and no delete sent
+    const h = home(), before = h.calls.length;
     let threw = null;
     try { await h.rec().registry('label', 'delete', { label_id: 'nope' }); } catch (e) { threw = e; }
-    check('deleting a label that isn\'t there is refused before anything is written', !!threw && !h.calls.some((c) => c[1] === 'label' && c[2] === 'delete' && h.labels.length < 0), threw);
+    check('deleting a label that isn\'t there is refused before anything is written', !!threw && !h.calls.slice(before).some((c) => c[1] === 'label' && c[2] === 'delete'), { threw, calls: h.calls.slice(before) });
+  }
+  {
+    // (0.36.1, B03) a label moved as a change, read fresh each time: a label given meanwhile elsewhere is kept, on the
+    // write and on undo and redo
+    const h = home();
+    h.ents['light.a'].labels = ['old', 'keep'];
+    const r = h.rec();
+    h.ents['light.a'].labels.push('extra');
+    await r.relabel('entity', 'light.a', ['new'], ['old']);
+    check('B03 the move keeps a label given elsewhere since', h.ents['light.a'].labels.join() === 'keep,extra,new', h.ents['light.a'].labels);
+    h.ents['light.a'].labels.push('later');
+    check('... a label given since the move isn\'t a change to the move\'s labels', await r.unchanged('undo'), null);
+    await r.undo();
+    check('... undo takes back only the move, keeping both', h.ents['light.a'].labels.join() === 'keep,extra,later,old', h.ents['light.a'].labels);
+    await r.redo();
+    check('... and redo', h.ents['light.a'].labels.join() === 'keep,extra,later,new', h.ents['light.a'].labels);
+    check('... nothing to move: nothing written, nothing recorded', (await h.rec().relabel('entity', 'light.a', ['new'], ['old'])) === null, null);
+  }
+  {
+    // (0.36.1, B04) a label is deleted only while nothing has it and it's as it was: the first time and on redo
+    const h = home();
+    h.labels.push({ label_id: 'spare', name: 'Spare', icon: null });
+    h.ents['light.a'].labels = ['spare'];
+    let threw = null;
+    try { await h.rec().registry('label', 'delete', { label_id: 'spare' }); } catch (e) { threw = e; }
+    check('B04 a label something has is never deleted', !!threw && threw.code === 'label_in_use' && h.labels.some((l) => l.label_id === 'spare'), threw);
+    h.ents['light.a'].labels = [];
+    const r = h.rec();
+    await r.registry('label', 'delete', { label_id: 'spare' });
+    await r.undo();
+    const made = h.labels.find((l) => l.name === 'Spare');
+    h.ents['light.a'].labels = [made.label_id];
+    threw = null;
+    try { await r.redo(); } catch (e) { threw = e; }
+    check('... a label made again by undo and given to something since: redo refused, the label and its holder kept',
+      !!threw && threw.code === 'label_in_use' && h.labels.some((l) => l.label_id === made.label_id) && h.ents['light.a'].labels.join() === made.label_id, { threw, labels: h.labels });
+    h.ents['light.a'].labels = [];
+    made.description = 'changed elsewhere';
+    check('... one changed since (its description) isn\'t unchanged to redo', !(await r.unchanged('redo')), null);
+    threw = null;
+    try { await r.redo(); } catch (e) { threw = e; }
+    check('... and isn\'t deleted', !!threw && threw.code === 'changed_elsewhere' && h.labels.some((l) => l.label_id === made.label_id), threw);
+    const r2 = h.rec();
+    const lab = await r2.registry('label', 'create', { name: 'Brand new' });
+    h.ents['light.a'].labels = [lab.label_id];
+    threw = null;
+    try { await r2.undo(); } catch (e) { threw = e; }
+    check('... a label made here and given to something elsewhere: undo refused, kept', !!threw && h.labels.some((l) => l.label_id === lab.label_id), threw);
   }
 })();

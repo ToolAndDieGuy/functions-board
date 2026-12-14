@@ -29,36 +29,58 @@ export function labelUsage(labels, ents, devs, areas, isFn = () => false) {
   return [...out.values()];
 }
 
-// a label's name as one it's alike to would write it: case, spaces and punctuation aside, and a plural's s
+// (0.36.1) a label's name as one it's alike to would write it: case, spaces and punctuation aside, any script's
+// letters and numbers kept (a name in Chinese or with accents is compared too, not emptied)
 export function labelKey(name) {
-  const k = String(name || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '');
-  return k.length > 3 ? k.replace(/(?:es|s)$/, '') : k;
+  return String(name || '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 }
-// labels alike by name: [[label_id, …], …], each group of two or more, in the order the labels came
+// a guess at an English plural's singular, for "maybe the same": batteries → battery, boxes → box, garages → garage;
+// a word ending in ss, us or is keeps its s (status, glass, axis). Only latin letters; anything else as it is
+export function labelStem(key) {
+  const k = String(key || '');
+  if (!/^[a-z0-9]+$/.test(k) || k.length < 4) return k;
+  if (/[^aeiou]ies$/.test(k) && k.length > 4) return k.slice(0, -3) + 'y';
+  if (/(ch|sh|x|z|ss)es$/.test(k)) return k.slice(0, -2);
+  if (/s$/.test(k) && !/(ss|us|is)$/.test(k)) return k.slice(0, -1);
+  return k;
+}
+// labels alike by name: [{ ids: [label_id, …], how: 'same' | 'plural' }], each group of two or more, in the order the
+// labels came. 'same' is the same name but for case, spaces and punctuation; 'plural' only a guess at a plural
 export function labelsAlike(usage) {
-  const groups = new Map();
-  (usage || []).forEach((u) => { const k = labelKey(u.name); if (!k) return; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(u.label_id); });
-  return [...groups.values()].filter((g) => g.length > 1);
+  const by = (f) => { const g = new Map(); (usage || []).forEach((u) => { const k = f(u); if (!k) return; if (!g.has(k)) g.set(k, []); g.get(k).push(u.label_id); }); return [...g.values()].filter((x) => x.length > 1); };
+  const same = by((u) => labelKey(u.name)), inSame = new Set(same.flat());
+  const plural = by((u) => labelStem(labelKey(u.name))).filter((ids) => !ids.every((id) => inSame.has(id)) && new Set(ids.map((id) => labelKey((usage.find((u) => u.label_id === id) || {}).name))).size > 1);
+  return same.map((ids) => ({ ids, how: 'same' })).concat(plural.map((ids) => ({ ids, how: 'plural' })));
 }
 
-// the writes that move everything holding from onto into (Home Assistant deletes from afterwards), each holder's
-// labels as they'll be: [{ reg: entity | device | area, data }]; ents, devs, areas as labelUsage takes them
-export function mergeWrites(from, into, ents, devs, areas) {
-  const out = [];
-  const moved = (labels) => { const l = (labels || []).filter((x) => x !== from); if (!l.includes(into)) l.push(into); return l; };
-  (ents || []).forEach((e) => { if ((e.labels || []).includes(from)) out.push({ reg: 'entity', data: { entity_id: e.entity_id, labels: moved(e.labels) } }); });
-  (devs || []).forEach((d) => { if ((d.labels || []).includes(from)) out.push({ reg: 'device', data: { device_id: d.id, labels: moved(d.labels) } }); });
-  (areas || []).forEach((a) => { if ((a.labels || []).includes(from)) out.push({ reg: 'area', data: { area_id: a.area_id, labels: moved(a.labels) } }); });
+// (0.36.1, B01) what refers to a label itself, apart from what has it: an automation's or script's target or
+// condition naming it (analyze()'s 'label:<id>' refs), a template naming it (label_entities('…') and the rest take its
+// id or its name, so a quoted id or name in a template counts), a dashboard naming it (a label_id anywhere, or a
+// template). logic: [{ id, cfg, refs }]; dashboards: [{ id, title, cfg }] → [{ who, how: target | template | dashboard }]
+export function labelRefs(lid, name, logic, dashboards) {
+  const out = [], seen = new Set();
+  const add = (who, how) => { const k = who + '|' + how; if (!seen.has(k)) { seen.add(k); out.push({ who, how }); } };
+  const esc = (x) => String(x).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const quoted = new RegExp(`(['"])(?:${esc(lid)}${name ? '|' + esc(name) : ''})\\1`);
+  const isTpl = (v) => typeof v === 'string' && /\{[{%]/.test(v);
+  const walk = (v, f) => { if (Array.isArray(v)) v.forEach((x) => walk(x, f)); else if (v && typeof v === 'object') Object.entries(v).forEach(([k, x]) => { f(k, x); walk(x, f); }); };
+  (logic || []).forEach((x) => {
+    if ((x.refs || []).some((r) => r.ref === 'label:' + lid)) add(x.id, 'target');
+    if (x.cfg) walk(x.cfg, (k, v) => { if (isTpl(v) && quoted.test(v)) add(x.id, 'template'); });
+  });
+  (dashboards || []).forEach((d) => {
+    if (!d || !d.cfg) return;
+    walk(d.cfg, (k, v) => {
+      if (k === 'label_id' && (v === lid || (Array.isArray(v) && v.includes(lid)))) add('dash:' + d.id, 'dashboard');
+      if (isTpl(v) && quoted.test(v)) add('dash:' + d.id, 'dashboard');
+    });
+  });
   return out;
 }
 
-// what a label's holders take or give up: the write for one holder (an entity id, 'device:<id>' or 'area:<id>'),
-// with the label added or taken off, or null when it already is so
-export function labelWrite(id, lid, add, ents, devs, areas) {
-  const set = (labels) => { const has = (labels || []).includes(lid); if (has === add) return null; return add ? [...(labels || []), lid] : (labels || []).filter((x) => x !== lid); };
-  if (id.startsWith('device:')) { const d = (devs || []).find((x) => x.id === id.slice(7)); const l = d && set(d.labels); return l ? { reg: 'device', data: { device_id: d.id, labels: l } } : null; }
-  if (id.startsWith('area:')) { const a = (areas || []).find((x) => x.area_id === id.slice(5)); const l = a && set(a.labels); return l ? { reg: 'area', data: { area_id: a.area_id, labels: l } } : null; }
-  const e = (ents || []).find((x) => x.entity_id === id);
-  const l = e && set(e.labels);
-  return l ? { reg: 'entity', data: { entity_id: e.entity_id, labels: l } } : null;
+// a holder as the manager writes it (an entity id, 'device:<id>' or 'area:<id>') → { reg, id }
+export function holderOf(id) {
+  if (id.startsWith('device:')) return { reg: 'device', id: id.slice(7) };
+  if (id.startsWith('area:')) return { reg: 'area', id: id.slice(5) };
+  return { reg: 'entity', id };
 }
