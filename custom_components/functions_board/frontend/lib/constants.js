@@ -9,6 +9,10 @@ export const CAPTURE_KEY = 'functions_board_capture';
 // last board loaded is kept here so the next one can draw at once: the registries for a few minutes, and
 // refreshed behind the scenes; the trigger and condition descriptions until the page reloads.
 export const WARM_MS = 10 * 60000;
+// (0.36.7) a save of the board's own data that failed is tried again after SAVE_RETRY_MS, doubling each time, at most
+// SAVE_RETRY_MAX apart
+export const SAVE_RETRY_MS = 2000;
+export const SAVE_RETRY_MAX = 60000;
 // a cheap fingerprint of the registries: how many of each, and the newest change
 export const regSig = (d) => d.map((list) => (list || []).length + ':' + (list || []).reduce((m, x) => Math.max(m, x.modified_at || x.created_at || 0), 0)).join('|');  // a create that left the board (phone app), in sessionStorage
 export const NW = 240, NH = 62, XW = 204, XH = 40, COLG = 100, ROWG = 24;

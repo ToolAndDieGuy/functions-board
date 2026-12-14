@@ -1,4 +1,4 @@
-export const VERSION = '0.36.6';
+export const VERSION = '0.36.7';
 export const REPO_URL = 'https://github.com/ToolAndDieGuy/functions-board';
 // (0.33.0) a page of the documentation (docs/<page>.md, '#anchor' allowed), for the version installed: a plain link
 // on the project page, as REPO_URL is. tests/static.test.js holds every one to a page and heading that exist.
@@ -144,6 +144,7 @@ export const STR = {
     the_functions_board_needs_an: 'The Functions board needs an administrator account',
     it_reads_automation_and_script: 'It reads automation and script configs and changes labels and categories, which Home Assistant only lets administrators do.',
     could_not_save_the_layout: 'Could not save the layout: {message}',
+    save_retry: 'It\'s tried again by itself while this page is open.',
     was_rearranged_on_another_board: '{fnName} was rearranged on another board at the same moment; showing that version.',
     the_functions_board_couldn_t: 'The Functions board couldn\'t start',
     undo: 'Undo',

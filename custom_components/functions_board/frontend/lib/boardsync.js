@@ -119,7 +119,7 @@ export class BoardSync {
     let ownView = 0;
     if (this.mode === 'shared') {
       const uj = this.uiJson(d);
-      if (uj !== this.last.ui) { this.last.ui = uj; ownView = 1; jobs.push(this.link.ask({ type: 'frontend/set_user_data', key: this.key + '_ui', value: JSON.parse(uj) })); }
+      if (uj !== this.last.ui) { const was = this.last.ui; this.last.ui = uj; ownView = 1; jobs.push(this._job(this.link.ask({ type: 'frontend/set_user_data', key: this.key + '_ui', value: JSON.parse(uj) }), () => { if (this.last.ui === uj) this.last.ui = was; })); }
       if (this.perLayout) {
         // only what changed: the functions list, and each layout on its own with its revision
         const fj = JSON.stringify(d.functions);
@@ -135,7 +135,7 @@ export class BoardSync {
         });
       } else {
         const sj = this.sharedJson(d);
-        if (sj !== this.last.shared) { this.last.shared = sj; jobs.push(this.link.ask({ type: 'functions_board/set', data: JSON.parse(sj), client: this.client() })); }
+        if (sj !== this.last.shared) { const was = this.last.shared; this.last.shared = sj; jobs.push(this._job(this.link.ask({ type: 'functions_board/set', data: JSON.parse(sj), client: this.client() }), () => { if (this.last.shared === sj) this.last.shared = was; })); }
       }
       if (this.sepChecks) {
         const cur = d.checks || {};
@@ -148,22 +148,34 @@ export class BoardSync {
       if (jobs.length > ownView) this.wrote();
     } else {
       const all = JSON.stringify(d);
-      if (all !== this.last.user) { this.last.user = all; jobs.push(this.link.ask({ type: 'frontend/set_user_data', key: this.key, value: d })); }
+      if (all !== this.last.user) { const was = this.last.user; this.last.user = all; jobs.push(this._job(this.link.ask({ type: 'frontend/set_user_data', key: this.key, value: d }), () => { if (this.last.user === all) this.last.user = was; })); }
     }
-    try { await Promise.all(jobs); } catch (e) { this.forget(); throw e; }  // everything written again next time
+    // (0.36.7, C02) a job that fails puts back only what it had noted as stored, so it's written again next time; the
+    // rest stays known. (Before, everything was forgotten: until the next save that worked, this board took in nothing
+    // another board saved, and its next merge had no base, so a function hidden elsewhere came back.) Every job is
+    // waited for, so none is still in flight when the error is told
+    const res = await Promise.allSettled(jobs);
+    const bad = res.find((x) => x.status === 'rejected');
+    if (bad) throw bad.reason;
     return conflicts;
   }
+  // a write whose failure puts back what it noted as stored (undo)
+  _job(p, undo) { return p.catch((e) => { undo(); throw e; }); }
   // (0.36.5, B06) the functions list and each function's checks are written with the revision this board read: one
   // saved by another board since is answered with what's stored, and this board's own changes (since what it last had)
   // are put on that and written again. conflicts: { kind: 'functions' } or { kind: 'checks', label, ids }
   async _writeFns(d, fj, was, conflicts) {
     let mine = JSON.parse(fj), r = null, merged = false;
     const base = was != null ? JSON.parse(was) : null;
+    // (0.36.7, C03) the revision a conflict answered with is used for the merged write, and kept only once a write has
+    // landed: a merged write that fails leaves this board's older revision, so its next save meets the conflict again
+    // and merges again, rather than writing its own list over the other board's at the newer revision
+    let rev = this.fnRev;
     try {
       for (let i = 0; i < 4; i++) {
-        r = await this.link.ask(Object.assign({ type: 'functions_board/set_functions', functions: mine, client: this.client() }, this.fnRev != null ? { rev: this.fnRev } : {}));
+        r = await this.link.ask(Object.assign({ type: 'functions_board/set_functions', functions: mine, client: this.client() }, rev != null ? { rev } : {}));
         if (!(r && r.conflict)) break;
-        this.fnRev = r.rev;
+        rev = r.rev;
         mine = mergeFunctions(base || [], JSON.parse(fj), r.functions || []);
         merged = true;
       }
@@ -183,11 +195,13 @@ export class BoardSync {
     this.flying.add('c:' + label);
     let mine = j == null ? [] : JSON.parse(j), r = null, ids = [], merged = false;
     const base = was == null ? [] : JSON.parse(was);
+    // (0.36.7, C03) as for the list: the conflict's revision is this board's only once a write has landed
+    let rev = this.checkRevs[label] != null || this.checkRevsKnown ? this.checkRevs[label] || 0 : null;
     try {
       for (let i = 0; i < 4; i++) {
-        r = await this.link.ask(Object.assign({ type: 'functions_board/set_checks', label, checks: mine, client: this.client() }, this.checkRevs[label] != null || this.checkRevsKnown ? { rev: this.checkRevs[label] || 0 } : {}));
+        r = await this.link.ask(Object.assign({ type: 'functions_board/set_checks', label, checks: mine, client: this.client() }, rev != null ? { rev } : {}));
         if (!(r && r.conflict)) break;
-        this.checkRevs[label] = r.rev;
+        rev = r.rev;
         ({ list: mine, ids } = mergeChecks(base, j == null ? [] : JSON.parse(j), checksOf(r.checks)));
         merged = true;
       }

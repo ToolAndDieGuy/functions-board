@@ -11,6 +11,7 @@ function pretend(o = {}) {
     ask: async (m) => {
       st.calls.push(m.type + (m.label ? ':' + m.label : ''));
       if (st.fail && /set/.test(m.type)) throw new Error('offline');
+      if (st.failOn && st.failOn(m)) throw Object.assign(new Error('connection lost'), { code: 3 });
       switch (m.type) {
         case 'functions_board/get': if (st.noIntegration) throw new Error('unknown command'); return { data: JSON.parse(JSON.stringify(st.data)), revs: Object.assign({}, st.revs), mode: 'full', fn_rev: st.fnRev || 0 };
         case 'functions_board/checks': return m.label ? { checks: st.checks[m.label] || [], rev: (st.checkRevs || {})[m.label] || 0 } : { checks: JSON.parse(JSON.stringify(st.checks)), revs: Object.assign({}, st.checkRevs || {}) };
@@ -69,7 +70,8 @@ const writes = (st) => st.calls.filter((c) => /set/.test(c));
     try { await sync.write(d); } catch (e) { failed = e.message; }
     st.fail = false; st.calls.length = 0;
     await sync.write(d);
-    check('write: after a failure everything is written again on the next save', failed === 'offline' && writes(st).length >= 3 && st.data.functions.includes('porch'), writes(st));
+    // (0.36.7, C02) what failed, and only that: the rest stays known as stored
+    check('write: after a failure what failed is written again on the next save, and only that', failed === 'offline' && writes(st).join() === 'functions_board/set_functions' && st.data.functions.includes('porch'), writes(st));
   }
   {
     const { st, sync } = pretend({ checks: { garage: [] } });
@@ -150,5 +152,73 @@ const writes = (st) => st.calls.filter((c) => /set/.test(c));
     const n = st.calls.length;
     await sync.write(d);
     check('B06 ... and what it took in isn\'t written again', st.calls.length === n, st.calls.slice(n));
+  }
+
+  // ---- 0.36.7 (C02, C03): a save that fails, and a conflict whose merged write fails
+  {
+    {
+      // the person's own view (shared mode) and a board keeping its data in the person's own store: written again too
+      const { st, sync } = pretend();
+      const d = (await sync.load()).data; sync.markSaved(d);
+      d.ui = { current: 'garage' };
+      st.fail = true; try { await sync.write(d); } catch (e) { /* told */ } st.fail = false; st.calls.length = 0;
+      await sync.write(d);
+      const u = pretend({ noIntegration: true });
+      await u.sync.load();
+      const du = { functions: [], layouts: {}, checks: {}, ui: {} }; u.sync.markSaved(du);
+      du.functions = ['porch'];
+      u.st.fail = true; try { await u.sync.write(du); } catch (e) { /* told */ } u.st.fail = false; u.st.calls.length = 0;
+      await u.sync.write(du);
+      check('0.36.7 (C02) a failed write of the person\'s own view, or of a board keeping its data in the person\'s own store, is written again next time',
+        writes(st).join() === 'frontend/set_user_data' && writes(u.st).join() === 'frontend/set_user_data', [writes(st), writes(u.st)]);
+    }
+    const home = () => ({ functions: ['f1', 'f2', 'f3'], layouts: { f1: { nodes: { a: { x: 1, y: 1 } } }, f2: { nodes: {} }, f3: { nodes: {} } } });
+    const chk = (id) => ({ id, name: 'C ' + id, at: 1, start: {}, items: [], steps: [{ op: 'next' }], answers: [], expect: [{ k: 'ran', id: 'automation.x' }] });
+    {
+      const { st, sync } = pretend({ data: home(), revs: { f1: 1, f2: 1, f3: 1 } });
+      const d = (await sync.load()).data; sync.markSaved(d);
+      d.layouts.f1.nodes.a.x = 2;
+      st.fail = true; try { await sync.write(d); } catch (e) { /* told */ } st.fail = false;
+      st.data.layouts.f3 = { nodes: { theirs: { x: 9, y: 9 } } }; st.revs.f3 = 2;
+      st.data.functions = ['f1', 'f2', 'f3', 'theirs']; st.fnRev = 1;
+      await sync.takeRemote(d);
+      check('0.36.7 (C02) after a save that failed, another board\'s saves are still taken in (its function, its layout); this board\'s unsaved change stays',
+        d.functions.includes('theirs') && !!d.layouts.f3.nodes.theirs && d.layouts.f1.nodes.a.x === 2, { fns: d.functions, f3: d.layouts.f3, f1: d.layouts.f1 });
+    }
+    {
+      const { st, sync } = pretend({ data: home(), revs: { f1: 1, f2: 1, f3: 1 } });
+      const d = (await sync.load()).data; sync.markSaved(d);
+      d.functions = ['f1', 'f2', 'f3', 'mine'];
+      st.fail = true; try { await sync.write(d); } catch (e) { /* told */ } st.fail = false;
+      st.data.functions = ['f1', 'f3']; st.fnRev = 1;   // another board hides f2 meanwhile
+      await sync.write(d);
+      check('0.36.7 (C02) after a save that failed, the next one merges from what was stored before: a function hidden elsewhere stays hidden',
+        JSON.stringify(st.data.functions) === '["f1","f3","mine"]', st.data.functions);
+    }
+    {
+      const { st, sync } = pretend({ data: home(), revs: { f1: 1, f2: 1, f3: 1 } });
+      const d = (await sync.load()).data; sync.markSaved(d);
+      d.functions = ['f1', 'f2', 'f3', 'mine'];
+      st.data.functions = ['f1', 'f2', 'f3', 'theirs']; st.fnRev = 1;
+      let n = 0; st.failOn = (m) => m.type === 'functions_board/set_functions' && ++n === 2;   // the merged write is lost
+      try { await sync.write(d); } catch (e) { /* told */ }
+      st.failOn = null;
+      await sync.write(d);
+      check('0.36.7 (C03) a conflict whose merged write fails: the next save merges again, and the other board\'s function stays',
+        st.data.functions.includes('theirs') && st.data.functions.includes('mine'), st.data.functions);
+    }
+    {
+      const { st, sync } = pretend({ data: home(), revs: { f1: 1, f2: 1, f3: 1 }, checks: { f1: [chk('c1')] } });
+      st.checkRevs = { f1: 1 };
+      const d = (await sync.load()).data; sync.markSaved(d);
+      d.checks.f1 = d.checks.f1.concat([chk('mine')]);
+      st.checks.f1 = st.checks.f1.concat([chk('theirs')]); st.checkRevs.f1 = 2;
+      let n = 0; st.failOn = (m) => m.type === 'functions_board/set_checks' && ++n === 2;
+      try { await sync.write(d); } catch (e) { /* told */ }
+      st.failOn = null;
+      await sync.write(d);
+      const ids = st.checks.f1.map((c) => c.id);
+      check('0.36.7 (C03) the same for saved checks: the other board\'s check stays', ids.includes('theirs') && ids.includes('mine'), ids);
+    }
   }
 })();

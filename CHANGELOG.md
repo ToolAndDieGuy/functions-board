@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.36.7 (2026-12-14)
+
+### Fixed (from a bug hunt of 0.36.6: saving the board's own data)
+- **A save that fails is tried again by itself.** When the board couldn't save its layouts, its functions list or saved
+  checks (the connection dropped, Home Assistant was restarting), it said so and then never tried again: the change was
+  lost when the page closed, unless something else was changed first. Now it's tried again after a pause that grows
+  (up to a minute), at once when the connection comes back, and when the page is left; the message comes once.
+- **After a save that failed, other boards' changes are still taken in.** Before, the board forgot everything it knew
+  was saved, so until its next save that worked it took in nothing another board saved, and its next save could bring
+  back a function another board had hidden or a check it had deleted. Now only what failed is written again.
+- **Two boards saving at once lose nothing when a save fails half way.** When another board had changed the functions
+  list or a function's checks, and the merged save then failed, the next save wrote this board's own list over the
+  other board's change without a word. It now merges again.
+
 ## 0.36.6 (2026-12-14)
 
 ### Fixed (from an independent audit: where a guess could still slip in)

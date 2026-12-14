@@ -6556,6 +6556,34 @@ test('0.36.5 Template Studio replaces the template it was pointed at, found by w
   await ctx.close();
 });
 
+test('0.36.7 a save that fails is tried again by itself, and at once when the connection comes back', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  const label = await openFn(page, /garage/i);
+  page.allowFail = [/functions_board\/set_layout/];
+  let refused = 0;
+  const refuse = () => { fake.answers = { 'functions_board/set_layout': () => { refused++; throw { code: 'timeout', message: 'no answer' }; } }; };
+  const move = (dx) => el(page, (b, dx) => { const L = b._layout(b._model.label), k = [...b._model.nodes.keys()].sort()[0], n = b._model.nodes.get(k), was = L.nodes[k] || { x: n.x, y: n.y }; L.nodes[k] = { x: was.x + dx, y: was.y }; b._save(); return [k, L.nodes[k].x]; }, dx);
+  const stored = (k) => { const L = (fake.store.data.layouts || {})[label]; return L && L.nodes && L.nodes[k] ? L.nodes[k].x : null; };
+  refuse();
+  const [k, x1] = await move(40);
+  await until(() => refused >= 1 || null, 10000);
+  const said = await el(page, (b) => b._$.toast.textContent);
+  fake.answers = {};
+  await until(() => stored(k) === x1 || null, 10000);
+  check('0.36.7 (C02) a layout save refused is said once and written by itself afterwards, with no other change',
+    stored(k) === x1 && /tried again/i.test(said), { stored: stored(k), x1, said });
+  refuse(); refused = 0;
+  const [, x2] = await move(40);
+  await until(() => refused >= 1 || null, 10000);
+  fake.answers = {};
+  await page.evaluate(() => window.__fbReconnect());
+  const after = await el(page, (b) => b._savePending);
+  await until(() => stored(k) === x2 || null, 1500);
+  check('0.36.7 (C02) refused again, it\'s written as soon as the connection is back, not at the next pause', stored(k) === x2 && after === false, { stored: stored(k), x2, after });
+  check('0.36.7 nothing unknown asked', fake.unknown.length === 0 && page.logs.length === 0, { unknown: fake.unknown, logs: page.logs });
+  await ctx.close();
+});
+
 test('0.36.6 a delete dialog closed while it reads stays closed; Node-RED\'s flows unread mean nothing is called unused', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
   await setMode(page, 'full');
