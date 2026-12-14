@@ -134,6 +134,9 @@ A few things to know:
   it's listed under **Make again in Home Assistant**.
 - A label made again gets a new ID, and everything that wore the old one, functions included, wears the new one.
 - A helper made again gets its old entity ID back.
+- A device's or an area's labels come back, not its name or area: those are Home Assistant's own settings, and one
+  renamed or moved since stays so. A device that has lost its last label since is put back to its labels, not
+  listed as gone.
 - If Home Assistant doesn't answer for some of what's there now, Put back stops before comparing and says so, rather
   than taking what didn't answer as gone.
 - An entity ID or automation that's now a different thing (another device's entity got the old ID, say) isn't given the

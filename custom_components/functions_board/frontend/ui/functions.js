@@ -269,7 +269,10 @@ export const functionsPart = {
       const m = this._$.modal;
       m.hidden = false;
       m.innerHTML = dialog({ help: 'where-used#before-you-delete', icon: 'mdi:delete-outline', title: T('delete_3'), body: `<div class="muted">${T('checking_what_uses_it')}</div>`, foot: dialogFoot({ cancel: 'cancel' }) });
+      // (0.36.6, D32) this dialog, while it's the one open: closed or another opened meanwhile, nothing is put in its place
+      const mine = m.firstElementChild, still = () => !m.hidden && m.firstElementChild === mine;
       const plan = await this._howDelete(id), read = await this._impactRead();
+      if (!still()) return;
       // what uses it, and will refer to something that's gone (0.27.0: the uses engine, dashboards and flows too)
       const ids = [id].concat(plan.siblings || []), imp = read ? this._impactFor(read, ids, new Set(ids)) : null;
       this._pendingDelete = { kind: 'item', plan: [plan], label: this._data.ui.current };
@@ -287,6 +290,7 @@ export const functionsPart = {
       const m = this._$.modal, name = this._fnName(label);
       m.hidden = false;
       m.innerHTML = dialog({ help: 'where-used#before-you-delete', icon: 'mdi:delete-outline', wide: true, title: T('delete_2', { name: esc(name) }), body: `<div class="muted">${T('checking_what_it_contains_and')}</div>`, foot: dialogFoot({ cancel: 'cancel' }) });
+      const mineDlg = m.firstElementChild, still = () => !m.hidden && m.firstElementChild === mineDlg;
       await this._loadRegistries();
       const ents = this._ents.filter((e) => (e.labels || []).includes(label)).map((e) => e.entity_id);
       const devs = this._devs.filter((d) => (d.labels || []).includes(label)).map((d) => 'device:' + d.id);
@@ -306,6 +310,7 @@ export const functionsPart = {
           else if (imp && imp.ask.length) p.ask = imp.ask.map((u) => this._impactWho(u));
         });
       }
+      if (!still()) return;
       this._pendingDelete = { kind: 'function', label, withItems, plan, cats, ents, devs };
       const box = (L.frames || []).length, notes = (L.notes || []).length;
       const items = withItems ? `<div class="dlist">${plan.map((p, i) => `<label class="drow ${p.can ? '' : 'dcant'}"><input type="checkbox" data-delpick="${i}" ${p.can ? (p.ask ? '' : 'checked') : 'disabled'}>`

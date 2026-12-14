@@ -1,4 +1,5 @@
 import { toYaml } from './wiring.js';
+import { inputsOnly } from './health.js';
 import { T, VERSION } from './i18n.js';
 
 /* ---------- a function as Home Assistant YAML, for a forum post (0.16.2) ----------
@@ -29,6 +30,8 @@ export function helperFromState(dom, st) {
   return out;
 }
 
+// (0.36.6, D36) a comment of several lines, every line of it a comment (a name with a line break in it can't end one)
+const comment = (lines) => lines.flatMap((l) => String(l).split(/\r\n|\r|\n/)).map((l) => '# ' + l).join('\n');
 // snap: { members, items: { entity id: { dom, id, name, cfg, yaml } } }; name: the function's (none when anonymised)
 export function snapshotYaml(snap, { name, anonymised } = {}) {
   const items = (snap && snap.items) || {}, order = ((snap && snap.members) || []).filter((k) => items[k]);
@@ -38,8 +41,9 @@ export function snapshotYaml(snap, { name, anonymised } = {}) {
     const it = items[k], obj = k.slice(k.indexOf('.') + 1);
     if (!it || !it.cfg) return;
     const cfg = JSON.parse(JSON.stringify(it.cfg));
-    // made from a blueprint: shown as the automation the blueprint makes (what runs)
-    delete cfg.use_blueprint;
+    // made from a blueprint: shown as the automation the blueprint makes (what runs); (0.36.6, D36) one Home Assistant
+    // couldn't fill in is kept as its blueprint and inputs, which is what it is
+    if (!inputsOnly(cfg)) delete cfg.use_blueprint;
     if (it.dom === 'automation') (doc.automation = doc.automation || []).push(cfg);
     else if (it.dom === 'script') (doc.script = doc.script || {})[obj] = cfg;
     else { delete cfg.id; (doc[it.dom] = doc[it.dom] || {})[obj] = Object.keys(cfg).length ? cfg : null; }
@@ -48,7 +52,7 @@ export function snapshotYaml(snap, { name, anonymised } = {}) {
   if (name && !anonymised) head.push(T('diag_y_name', { name }));
   if (anonymised) head.push(T('diag_y_anon'));
   head.push(T('diag_y_read'));
-  return head.map((l) => '# ' + l).join('\n') + '\n' + (Object.keys(doc).length ? toYaml(doc) : '') + '\n';
+  return comment(head) + '\n' + (Object.keys(doc).length ? toYaml(doc) : '') + '\n';
 }
 
 /* ---------- a snapshot of the whole home as Home Assistant YAML (0.22.0) ----------
@@ -71,5 +75,5 @@ export function homeYaml(items, { when } = {}) {
   if (when) head.push(T('snap_y_when', { when }));
   head.push(T('snap_y_read'));
   if (entries.length) head.push(T('snap_y_entries', { list: entries.join(', ') }));
-  return head.map((l) => '# ' + l).join('\n') + '\n' + (Object.keys(doc).length ? toYaml(doc) : '') + '\n';
+  return comment(head) + '\n' + (Object.keys(doc).length ? toYaml(doc) : '') + '\n';
 }

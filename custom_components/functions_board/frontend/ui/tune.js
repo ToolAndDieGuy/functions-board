@@ -962,8 +962,11 @@ export const tunePart = {
         const data = Object.assign({}, mk.form, { name });
         if (!data.unit_of_measurement) delete data.unit_of_measurement;
         const made = await rec.helper(dom, 'create', data);
-        eid = `${dom}.${made.id}`;
-        await this._w.find((e) => e.entity_id === eid);
+        // (0.36.6, D33) the entity Home Assistant made for it, by what it is (its helper's id), not a guess at its entity
+        // id: one taken already gets another. Not there: the configs aren't touched (Undo takes the helper back)
+        const ent = await this._w.find((e) => e.platform === dom && String(e.unique_id) === String(made.id));
+        if (!ent || !ent.entity_id) throw Object.assign(new Error(T('set_not_found')), { code: 'not_found' });
+        eid = ent.entity_id;
         await this._tuneSetHelper(eid, settingValue(mk.plan, mk.v));
         await this._label(eid, c.label, true, true, rec);
         for (const [k, cfg] of this._tuneMkConfigs(eid)) {

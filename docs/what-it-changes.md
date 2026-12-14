@@ -55,7 +55,7 @@ The board talks to your Home Assistant and nothing else, and what it keeps stays
 
 **Diagnostics** are a file you download and decide what to do with. In **Tools → Help and diagnostics**, **Diagnostics…** makes you choose every time, with nothing ticked to start with:
 
-- **Anonymized:** names, IDs, addresses, keys and free text are replaced with stand-ins, the same one wherever a thing appears (`light.kitchen` is `light.e3` in the layout, the triggers and the templates alike), so the shape of the problem is still there.
+- **Anonymized:** names, IDs, addresses, keys and free text are replaced with stand-ins, the same one wherever a thing appears (`light.kitchen` is `light.e3` in the layout, the triggers and the templates alike), so the shape of the problem is still there. Anything under a key that holds secrets (a password, a token, credentials) is removed whole, whatever its shape. It's done by rules, so look through the file before you post it: something typed where the board doesn't expect it can slip through.
 - **With real names and IDs**, as they are in Home Assistant, with a reminder to look through the file before posting it anywhere public.
 
 You can add a snapshot of the open function as it is now and any of its saved versions (each version in the Versions drawer has its own download button), or have the open function as Home Assistant YAML instead, anonymized or not in the same way. Home Assistant's own **Download diagnostics** (Settings → Devices & services) can't ask, so it's always anonymized.

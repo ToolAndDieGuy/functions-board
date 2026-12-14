@@ -6555,3 +6555,34 @@ test('0.36.5 Template Studio replaces the template it was pointed at, found by w
   check('0.36.5 nothing unknown asked', fake.unknown.length === 0 && page.logs.length === 0, { unknown: fake.unknown, logs: page.logs });
   await ctx.close();
 });
+
+test('0.36.6 a delete dialog closed while it reads stays closed; Node-RED\'s flows unread mean nothing is called unused', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await setMode(page, 'full');
+  await openFn(page, /garage/i);
+  const autoKey = await el(page, (b) => [...b._model.nodes.keys()].find((k) => k.startsWith('automation.')));
+  // (D32) the plan is slow; the person closes the dialog and opens Home health meanwhile
+  await el(page, (b, k) => {
+    const how = b._howDelete.bind(b);
+    b._howDelete = async (id) => { await new Promise((r) => setTimeout(r, 600)); return how(id); };
+    window.__fbDel = b._deleteItemDialog(k);
+  }, autoKey);
+  await sleep(100);
+  await el(page, (b) => { b._closeModal(); });
+  await fbq(page, '.lfoot [data-act="hh-open"]').click();
+  await fbq(page, '.modal .hhdlg').waitFor({ timeout: 10000 });
+  await el(page, () => window.__fbDel);
+  check('0.36.6 (D32) the delete dialog closed while it read isn\'t drawn over the one opened since', await el(page, (b) => !!b._$.modal.querySelector('.hhdlg') && !b._$.modal.querySelector('[data-act="del-go"]')), await el(page, (b) => b._$.modal.textContent.slice(0, 200)));
+  await el(page, (b) => { b._closeModal(); });
+
+  // (D30) Node-RED's integration is set up, but the board hasn't read its flows: no helper is called unused
+  await fake.setState('input_boolean.nr_forgotten', 'off', { friendly_name: 'NR forgotten' });
+  await until(() => el(page, (b) => !!b._hass.states['input_boolean.nr_forgotten'] || null), 10000);
+  await el(page, (b) => { b._hass.config.components = (b._hass.config.components || []).concat(['nodered']); });
+  await fbq(page, '.lfoot [data-act="hh-open"]').click();
+  await fbq(page, '.modal .hhdlg .fbsec[data-key="orph"]').waitFor({ timeout: 20000 });
+  const orph = await el(page, (b) => b._$.modal.querySelector('.fbsec[data-key="orph"]').textContent.replace(/\s+/g, ' '));
+  check('0.36.6 (D30) Node-RED\'s flows not read: no helper is called unused, and it says why', !/NR forgotten/.test(orph) && /Node-RED.s flows/.test(orph), orph);
+  check('0.36.6 nothing unknown asked', fake.unknown.length === 0, fake.unknown);
+  await ctx.close();
+});

@@ -19,9 +19,13 @@ export function tplPlace(path) {
   return parts.join(' › ');
 }
 
+// (0.36.6, D34) text Home Assistant never renders: names and descriptions (an automation's, a step's), and a script's
+// field definitions (their names, descriptions and examples)
+const NOT_RENDERED = new Set(['alias', 'description', 'fields']);
 export function tplFields(cfg) {
   const out = [];
   (function walk(v, path) {
+    if (path.length && NOT_RENDERED.has(path[path.length - 1])) return;
     if (typeof v === 'string') {
       if (TPL.test(v)) out.push({ path, template: v, place: tplPlace(path), limited: path[0] === 'trigger_variables' });
       return;

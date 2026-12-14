@@ -220,6 +220,23 @@ async def test_anonymised_redacts_numeric_pii_and_codes(hass: HomeAssistant, has
     assert "180" in dump and "88" in dump
 
 
+async def test_anonymised_redacts_whatever_a_secret_key_holds(hass: HomeAssistant, hass_ws_client) -> None:
+    """0.36.6 (D29): under a key that holds secrets, a dict or a list is redacted whole, not walked key by key (where
+    the keys inside don't say they're secret)."""
+    home = await _home(hass)
+    ws = await hass_ws_client(hass)
+    snap = _snapshot(home)
+    snap["items"]["automation.bramblewood_left_open"]["cfg"]["actions"].append(
+        {"action": "rest_command.ping", "data": {"credentials": {"u": "canary-user-7731", "p": "canary-pass-7731"}, "password": ["canary-list-7731"], "auth": {"x": 7731}, "brightness": 180}}
+    )
+    await ws.send_json_auto_id({"type": "functions_board/diagnostics", "anonymise": True, "label": home["label"], "snapshot": snap})
+    res = await ws.receive_json()
+    assert res["success"], res
+    dump = json.dumps(res["result"])
+    assert "7731" not in dump, dump[:600]
+    assert "180" in dump
+
+
 async def test_anonymiser_case_insensitive_and_structural_label_safe(hass: HomeAssistant, hass_ws_client) -> None:
     """Phase 2: mixed-case names are redacted case-insensitively, and structural label IDs ('mode', 'on') don't corrupt keys."""
     home = await _home(hass)

@@ -171,4 +171,17 @@ function pretendWriter(o = {}) {
   const plan = restorePlan(t2, now);
   check('D37 unchanged since the review: nothing stale', restoreStale(plan, now).length === 0, null);
   check('D37 edited since the review: that step is stale', restoreStale(plan, { 'automation:automation.a': A('Edited since', '1') }).join() === 'automation:automation.a', null);
+  // 0.36.6 (D19) a device labelled in the snapshot, its label taken off since and renamed in Home Assistant: only its
+  // labels come back (it isn't "gone", and its new name stays)
+  {
+    const t3 = { 'device:d1': { labels: ['fn'], name_by_user: 'Old name', area_id: 'garage' } };
+    const plan = restorePlan(t3, {});
+    check('D19 a device with no label now is changed (its labels), not gone', plan.length === 1 && plan[0].change === 'changed' && plan[0].tick, plan);
+    const w = pretendWriter();
+    await restoreApply(plan, w);
+    const call = w.calls.find((c) => c[0] === 'registry');
+    check('D19 ... and only its labels are written: its name and area as they are now', call && JSON.stringify(call[3]) === JSON.stringify({ device_id: 'd1', labels: ['fn'] }), call);
+    const same = restorePlan({ 'device:d1': { labels: ['fn'], name_by_user: 'Old' } }, { 'device:d1': { labels: ['fn'], name_by_user: 'Renamed since' } });
+    check('D19 ... a device renamed since but labelled the same: nothing to put back', same.length === 0, same);
+  }
 })();
