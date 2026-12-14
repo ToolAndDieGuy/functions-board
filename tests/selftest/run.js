@@ -58,6 +58,13 @@ if (planted.includes('board-self-pw')) {
   cases.push({ name: 'a Playwright test that stops part way, with no failed check, is named in the report', ok: r.failed.some((n) => /stops part way \(ran to the end\)/.test(n)) && r.failed.includes('planted'), detail: r.failed });
 }
 
+// what a failed check said is printed under its name: a failure seen only in CI explains itself in the job's log
+{
+  write(path.join(self, 'self-why.xml'), 'self-why', [{ name: 'ok', ok: true }, { name: 'planted view: as in its snapshot', ok: false, detail: 'line 3 of 5/5\n- div.a "one" <b>\n+ div.a "two" <b>' }]); fs.writeFileSync(path.join(self, 'self-why.exit'), '1');
+  const rep = spawnSync(process.execPath, [path.join(__dirname, '..', 'lib', 'report.js'), self, 'self-why'], { encoding: 'utf8', env: Object.assign({}, process.env, quiet) });
+  cases.push({ name: 'a failed check\'s own words are printed under its name', ok: rep.status === 1 && /planted view: as in its snapshot\n\s+line 3 of 5\/5\n\s+- div\.a "one" <b>\n\s+\+ div\.a "two" <b>/.test(rep.stdout), detail: rep.stdout });
+}
+
 // what passes, but must be shown: a test that passed on its second try (flaky), and a quarantined check failing
 jsonl('self-flaky', [{ name: 'a', ok: true, retry: 0 }, { name: 'b', ok: false, retry: 0 }, { name: 'a', ok: true, retry: 1 }, { name: 'b', ok: true, retry: 1 }]); writeSuite(self, 'self-flaky');
 fs.writeFileSync(path.join(self, 'self-flaky.exit'), '0');

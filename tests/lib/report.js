@@ -43,7 +43,7 @@ for (const name of want) {
   if (name.startsWith('board-')) { layer.n++; layer.failed += failed.length; layer.held += held.length; }
   const ff = path.join(dir, name + '.flaky.json'), flaky = fs.existsSync(ff) ? JSON.parse(fs.readFileSync(ff, 'utf8')) : [];
   if (failed.length) {
-    bad++; out(name, `FAILED: ${failed.length} of ${r.tests}`); failed.slice(0, 15).forEach((f) => note(f.slice(0, 300)));
+    bad++; out(name, `FAILED: ${failed.length} of ${r.tests}`); failed.slice(0, 15).forEach((f) => { note(f.slice(0, 300)); const y = r.why[f]; if (y) console.log('        ' + y.slice(0, 600).split('\n').join('\n        ')); });
   } else if (code && !held.length) {
     // a runner that exits with an error but reports no failure has crashed part way, or lies: either way, failed
     // (a runner whose only failures are quarantined ones exits 1 too, and that's expected)
