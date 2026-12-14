@@ -138,6 +138,21 @@ sandbox and then Save, as one step for the toolbar's **Undo** named for the pres
 **Rename** and **Delete**. A preset that matches what's shown is marked. A preset is the board's: what it saves into
 Home Assistant is plain values in your automations, so your home works the same without the board.
 
+**Make this a setting** (the knob beside a value, Full manager) moves a fixed value into a helper of its own that the
+automation reads, so you can change it from Tune, a dashboard or another automation without editing the automation.
+It's offered only where Home Assistant can read a helper: a duration (a trigger's or condition's **for**, a **delay**, a
+wait's **timeout**, kept in minutes or seconds), a numeric_state's **above** or **below**, a time trigger's **at** or a
+time condition's **after** or **before**, a repeat's **count**, and a number in an action's data. Not a state trigger's
+**to** or **from** (Home Assistant takes no helper there), and not a blueprint's inputs. You choose the helper's name
+and, for a number, its range; **Try in sandbox** runs the function with the helper in place first. Where Home Assistant
+names the helper directly, it does (`above: input_number.porch_threshold`); elsewhere it reads it with a template that
+falls back to the old value if the helper can't be read, so the automation goes on as before. A linked value becomes
+one helper that every place reads. The helper is labelled with the function, and one **Undo** takes it all back.
+
+A setting shows in Tune as its helper's value, marked **Live**: change it and let go, and it's set at once in your home,
+as a dashboard would (each change a step for **Undo**). **Make it fixed again** writes the helper's value back into the
+automation; if nothing else uses the helper, the board offers to delete it.
+
 Wherever you tune:
 - **Review** (the count of changes beside Save) lists what changes, in words: "Motion stops · For: 5 min → 10 min",
   "Garage door is closed: switched off", and what else uses what you changed ("Garage open timer is also used by

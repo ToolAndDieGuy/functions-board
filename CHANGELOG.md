@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.32.0 (2026-12-13)
+
+### Added
+- **Make this a setting.** The knob beside a value in Tune moves it into a helper of its own that the automation reads,
+  so you can change it from Tune, a dashboard or another automation without editing the automation: a delay, how long
+  something has to stay a certain way, a threshold, a time of day, a repeat count or a number an action sends. A linked
+  value becomes one helper every place reads. It's offered only where Home Assistant can read a helper, it can be tried
+  in the sandbox first, and where a template has to read it, the automation falls back to the old value if the helper
+  can't be read. The helper is labelled with the function; one Undo takes it all back.
+- **Settings change live.** A setting shows in Tune as its helper's value, marked Live: change it and let go, and it's
+  set at once in your home (Full manager), each change a step for Undo. **Make it fixed again** writes the value back
+  into the automation, and offers to delete the helper when nothing else uses it.
+- Tune's step sentences name a setting instead of showing its template.
+
 ## 0.31.0 (2026-12-13)
 
 ### Added

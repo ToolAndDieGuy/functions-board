@@ -400,6 +400,15 @@ module.exports = [
       b: { triggers: [{ trigger: 'event', event_type: 'go2' }], actions: [{ delay: { seconds: 12 } }, off('input_boolean.z'), tog('input_boolean.z')] } },
     steps: [{ event: 'go' }, { event: 'go' }, { event: 'go2' }, { wait: 20 }] },
 
+  // ---- 0.32.0 (Make this a setting): a threshold named as an input_number, in a trigger and a condition, follows the
+  // helper's value as Home Assistant reads it (changed by an automation, then crossed again)
+  { name: 'a threshold read from an input_number follows the helper, in a trigger and a condition',
+    states: st({ 'sensor.t': ['10'], 'input_number.lim': ['50', { min: 0, max: 100, step: 1 }] }),
+    automations: { a: { triggers: [N('sensor.t', { above: 'input_number.lim' })], actions: [tog('input_boolean.x')] },
+      c: { triggers: [{ trigger: 'event', event_type: 'check' }], conditions: [{ condition: 'numeric_state', entity_id: 'sensor.t', below: 'input_number.lim' }], actions: [tog('input_boolean.y')] },
+      r: { triggers: [{ trigger: 'event', event_type: 'raise' }], actions: [{ action: 'input_number.set_value', target: { entity_id: 'input_number.lim' }, data: { value: 80 } }] } },
+    steps: [{ set: 'sensor.t', to: '60' }, { event: 'check' }, { set: 'sensor.t', to: '10' }, { event: 'raise' }, { set: 'sensor.t', to: '70' }, { event: 'check' }, { set: 'sensor.t', to: '90' }] },
+
   // ---- 0.16.2: the left-open recipe as it makes it (generateAutoRecipe), held to Home Assistant: an alert after the time,
   // again every so often while still open, and "once it's closed" the moment it closes
   ...[0, 5].map((repeat) => ({

@@ -1146,3 +1146,66 @@ test('0.20.1 Restoring a version keeps an automation renamed since under its new
   check('0.20.1 ... and it is still in the function', await hasLabel(page, NEW, label));
   await ctx.close();
 });
+
+// 0.32.0: Make this a setting on the real Home Assistant. A trigger's for (read through the board's template), a
+// numeric_state condition's above and a time condition's after (each naming its helper) made settings: Home Assistant
+// takes every config as written, and the automation runs on the helpers' values, changed live from Tune
+test('0.32.0 Make this a setting: Home Assistant takes the configs, and runs on the helpers\' values', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  await setMode(page, 'full');
+  const lid = await openFn(page, /garage/i);
+  const mk = async (type, name, more) => { const r = await ws(page, Object.assign({ type: type + '/create', name }, more || {})); return type + '.' + r.id; };
+  const IN = await mk('input_boolean', 'Setting In'), OUT = await mk('input_boolean', 'Setting Out');
+  const LEVEL = await mk('input_number', 'Setting Level', { min: 0, max: 100, step: 1 });
+  await svc(page, 'input_number', 'set_value', { entity_id: LEVEL, value: 70 });
+  const id = 'fbset' + Date.now(), A = 'automation.setting_test';
+  await api(page, 'POST', 'config/automation/config/' + id, { alias: 'Setting test',
+    triggers: [{ trigger: 'state', entity_id: IN, to: 'on', for: '00:00:30' }],
+    conditions: [{ condition: 'numeric_state', entity_id: LEVEL, above: 50 }, { condition: 'time', after: '00:00:00' }],
+    actions: [{ action: 'input_boolean.turn_on', target: { entity_id: OUT } }] });
+  await until(() => page.evaluate((k) => !!document.querySelector('home-assistant').hass.states[k], A), 8000);
+  const reg = await regEntry(page, A);
+  await ws(page, { type: 'config/entity_registry/update', entity_id: A, labels: [...new Set([...(reg.labels || []), lid])] });
+  await until(() => el(page, (b, k) => (b._model && b._model.nodes.has(k)) || null, A), 10000);
+  // its three values pinned, then each made a setting from the function's Tune
+  await el(page, async (b, a) => {
+    const t = await b._tuneItem(b._model.nodes.get(a)), fs = b._tuneModel(t).fields;
+    b._layout(b._model.label).pins = ['#for', '#above', '#after'].map((x) => ({ k: a, sig: fs.find((y) => y.f.sig && y.f.sig.endsWith(x)).f.sig }));
+  }, A);
+  await fbq(page, '.tools [data-act="fn-tune"]').click();
+  for (let i = 0; i < 3; i++) {
+    const btn = await until(() => el(page, (b, a) => { const x = b._dw.is('tune') && !b._tune.mk && b._$.drawer.querySelector(`.tune [data-act="tune-mkset"][data-k="${a}"]`); return x ? x.dataset.p : null; }, A), 15000);
+    await fbq(page, `.drawer [data-act="tune-mkset"][data-p='${btn}']`).click();
+    await until(() => el(page, (b) => (b._tune.mk && !b._$.drawer.querySelector('[data-act="tune-mk-ok"]').disabled) || null), 8000);
+    await fbq(page, '.drawer [data-act="tune-mk-ok"]').click();
+    await until(() => el(page, (b, n) => (!b._tune.mk && b._$.drawer.querySelectorAll('.tune .tset').length === n) || null, i + 1), 20000);
+  }
+  const cfg = await api(page, 'GET', 'config/automation/config/' + id);
+  const forRef = cfg.triggers[0].for, above = cfg.conditions[0].above, after = cfg.conditions[1].after;
+  const FOR = (/states\('(input_number\.[a-z0-9_]+)'\)/.exec(forRef) || [])[1];
+  check('0.32.0 real HA: the for reads its helper through the board\'s template (in seconds, the old value to fall back on); above and after name theirs',
+    !!FOR && forRef === `{{ states('${FOR}') | float(30) }}` && /^input_number\./.test(above) && /^input_datetime\./.test(after), cfg);
+  const st0 = await states(page, [A, FOR, above, after]);
+  check('0.32.0 real HA: Home Assistant took the config (the automation is on, not unavailable), and the helpers hold the values (30 s, 50, 00:00:00)',
+    st0[A] === 'on' && +st0[FOR] === 30 && +st0[above] === 50 && st0[after] === '00:00:00', st0);
+  const labels = (await regEntry(page, FOR)).labels || [];
+  check('0.32.0 real HA: a helper made is labelled with the function', labels.includes(lid), labels);
+  // live: for 1 s, and the automation turns the output on 1 s after the input
+  const live = async (eid, v) => {
+    await board(page).evaluate((b, [e, x]) => { const i = b._$.drawer.querySelector(`.tlive[data-eid="${e}"]`); i.value = String(x); i.dispatchEvent(new Event('change', { bubbles: true, composed: true })); }, [eid, v]);
+    await until(async () => (+(await states(page, [eid]))[eid] === v) || null, 8000);
+  };
+  await live(FOR, 1);
+  await svc(page, 'input_boolean', 'turn_on', { entity_id: IN });
+  const on = await until(async () => ((await states(page, [OUT]))[OUT] === 'on') || null, 8000).catch(() => null);
+  check('0.32.0 real HA: the trigger waits the helper\'s value, changed live from Tune (1 s, not 30)', !!on, await states(page, [IN, OUT, FOR]));
+  // the threshold raised to 90 (the level is 70): the condition no longer passes
+  await svc(page, 'input_boolean', 'turn_off', { entity_id: [IN, OUT] });
+  await live(above, 90);
+  await svc(page, 'input_boolean', 'turn_on', { entity_id: IN });
+  await sleep(2500);
+  check('0.32.0 real HA: the condition reads its threshold from the helper (90 now, the level 70: the output stays off)', (await states(page, [OUT]))[OUT] === 'off', await states(page, [IN, OUT, above]));
+  check('0.32.0 real HA: no errors', page.logs.length === 0, page.logs);
+  await api(page, 'DELETE', 'config/automation/config/' + id);
+  await ctx.close();
+});

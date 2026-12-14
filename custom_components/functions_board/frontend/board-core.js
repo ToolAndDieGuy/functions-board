@@ -2973,6 +2973,11 @@ export class FunctionsBoard extends HTMLElement {
           'tune-gup': (el) => { this._tuneGroupMove(el, -1); },
           'tune-gdown': (el) => { this._tuneGroupMove(el, 1); },
           'tune-gdel': (el) => { this._tuneGroupDel(el); },
+          'tune-mkset': (el) => { this._tuneMk(el); },
+          'tune-mk-back': () => { this._tuneMkBack(); },
+          'tune-mk-try': () => this._tuneMkTry(),
+          'tune-mk-ok': () => this._tuneMkApply(),
+          'tune-unset': (el) => this._tuneUnset(el),
         },
         // problems and saved checks
         problems: {

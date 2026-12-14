@@ -136,6 +136,22 @@ test('a11y', async ({ browser }) => {
     await page.waitForTimeout(400);
     await audit(page, 'function tune configure', found);
     await el(page, (b) => { const L = b._layout(b._model.label); delete L.pins; delete L.panel; b._closeDrawer(); });
+    // 0.32.0 a setting's live control (the morning's wake-up time, an input_datetime its trigger names) and a value's
+    // Make this a setting, then that view
+    const ml = await el(page, (b) => b._data.functions.find((l) => /morning/i.test(b._fnName(l))));
+    await el(page, (b, l) => b._open(l), ml);
+    await until(() => el(page, (b) => (b._model && b._model.nodes.has('automation.morning_lights_and_blinds')) || null), 10000);
+    // (in Full manager, as the knob and the live control are; put back after)
+    await el(page, (b) => { b.__mode = b._fbMode; b._fbMode = 'full'; b._tune.open = { more: true }; return b._openTune(b._model.nodes.get('automation.morning_lights_and_blinds')); });
+    await fbq(page, '.drawer .tune .tset .tlive').waitFor({ timeout: 8000 });
+    await fbq(page, '.drawer .tune [data-act="tune-mkset"]').first().waitFor({ timeout: 8000 });
+    await audit(page, 'tune with a setting', found);
+    await fbq(page, '.drawer .tune [data-act="tune-mkset"]').first().click();
+    await fbq(page, '.drawer .tmk .tmkf').waitFor({ timeout: 5000 }); await page.waitForTimeout(300);
+    await audit(page, 'make this a setting', found);
+    await el(page, (b) => { b._tuneMkBack(); b._tune.open = {}; b._closeDrawer(); b._fbMode = b.__mode; delete b.__mode; });
+    await el(page, (b, l) => b._open(l), lid);
+    await fbq(page, '.nodes .node[data-key="cover.garage_door"]').waitFor({ timeout: 10000 });
     await fbq(page, '.tools [data-act="sandbox"]').click();
     await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
     await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });

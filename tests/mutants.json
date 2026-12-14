@@ -5420,7 +5420,7 @@
  {
   "name": "Quick Tune: every value suggested, not its numbers first (0.29.0)",
   "file": "custom_components/functions_board/frontend/ui/tune.js",
-  "find": "      const num = vals.filter((x) => ['duration', 'number', 'time'].includes(x.f.kind));",
+  "find": "      const num = vals.filter((x) => ['duration', 'number', 'time', 'setting'].includes(x.f.kind));",
   "replace": "      const num = vals;",
   "suite": "board-regress",
   "only": "0.29.0",
@@ -5723,5 +5723,57 @@
   "suite": "board-regress",
   "only": "0.31.0 function editor",
   "expect": "Undo brings the group back with its values"
+ },
+ {
+  "name": "setting: the template has no value to fall back on (0.32.0)",
+  "file": "custom_components/functions_board/frontend/lib/setting.js",
+  "find": "  if (plan.as === 'min') return `{{ states('${eid}') | float(${fmt(hv)}) * 60 }}`;",
+  "replace": "  if (plan.as === 'min') return `{{ states('${eid}') | float * 60 }}`;",
+  "suite": "tune",
+  "expect": "settingRef: a duration in minutes read with a template that falls back"
+ },
+ {
+  "name": "setting: Tune doesn't see a value is a setting (0.32.0)",
+  "file": "custom_components/functions_board/frontend/lib/tune.js",
+  "find": "    if (set) { push({ path: p, kind: 'setting', key, value: v, set, of: kind }); return; }\n",
+  "replace": "",
+  "suite": "tune",
+  "expect": "a value made a setting keeps its pin"
+ },
+ {
+  "name": "setting: only the first linked place reads the helper (0.32.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "      this._tuneMkPlaces().forEach((p, i) => {",
+  "replace": "      this._tuneMkPlaces().slice(0, 1).forEach((p, i) => {",
+  "suite": "board-regress",
+  "only": "0.32.0",
+  "expect": "one helper made, given the value"
+ },
+ {
+  "name": "setting: the helper isn't labelled with the function (0.32.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "        await this._label(eid, c.label, true, true, rec);\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.32.0",
+  "expect": "labelled with the function"
+ },
+ {
+  "name": "setting: a live change makes no Undo step (0.32.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "      this._history(rec.step({ label, text: T('set_live_step', { name, v: String(v) }) }));\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.32.0",
+  "expect": "a value let go is set at once"
+ },
+ {
+  "name": "setting: Make it fixed again writes nothing back (0.32.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "          cfgs.set(p.t.key, tuneSet(cfgs.get(p.t.key) || p.t.base, p.f.path, v));\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.32.0",
+  "expect": "Make it fixed again: each place gets the helper's value back"
  }
 ]
