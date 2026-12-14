@@ -154,6 +154,20 @@ export class HomeSnapshots {
   // ---- something in Home Assistant changed (a registry, a config saved or reloaded, or the board heard nothing for a
   // while): the snapshot taken on opening no longer stands for the first write
   heard() { this._gen++; }
+  // (0.36.10, S2) the board heard nothing for a while (it was off the page, the computer slept, the connection came
+  // back): the snapshot this session took before its first change is let go, so the next change takes one of how
+  // things are now. Before, a page left open for days wrote with only the snapshot from when it was opened, and putting
+  // that back also undid every edit made in Home Assistant since. One still being taken is left to finish (it's of now)
+  rearm() {
+    this._gen++;
+    if (this._first && !this._firstSettled) return;
+    this._first = null; this._failed = null;
+  }
+  _setFirst(p) {
+    this._first = p; this._firstSettled = false;
+    p.then(() => { if (this._first === p) this._firstSettled = true; }, () => {});
+    return p;
+  }
 
   // ---- the snapshot on opening the board (0.22.1): none if the first write already took one
   opened() {
@@ -186,12 +200,12 @@ export class HomeSnapshots {
     if (st !== 'yes') throw Object.assign(new Error('whether a snapshot can be taken couldn\'t be read from Home Assistant, so nothing was changed'), { code: 'no_snapshot' });
     if (!this._first && this._failed && this.now() - this._failed.at < SNAP_RETRY_MS) throw this._failed.error;
     if (!this._first) {
-      this._first = this._stands().then((r) => r || this.take('write', { cause: what && what.kind })).catch((e) => {
+      this._setFirst(this._stands().then((r) => r || this.take('write', { cause: what && what.kind })).catch((e) => {
         this._first = null; this._opened = null;
         const err = Object.assign(new Error('a snapshot could not be taken before changing anything: ' + errText(e)), { code: 'no_snapshot', cause: e });
         this._failed = { at: this.now(), error: err };
         throw err;
-      });
+      }));
     }
     return this._first;
   }
@@ -201,7 +215,7 @@ export class HomeSnapshots {
   takeNow(cause) {
     const p = this.take('write', { cause });
     if (this.ok() && !this._first) {
-      this._first = p;
+      this._setFirst(p);
       p.then(() => { this._failed = null; }, () => { if (this._first === p) this._first = null; });
     }
     return p;

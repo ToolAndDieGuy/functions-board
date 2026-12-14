@@ -43,3 +43,31 @@ const refs = labelRefs('porch_old', 'Porch old', [
 check('B01 what refers to a label: a target, a template by its id or its name, a dashboard; not plain text, another label, a longer name',
   JSON.stringify(refs) === JSON.stringify([{ who: 'automation.t', how: 'target' }, { who: 'automation.n', how: 'template' }, { who: 'script.i', how: 'template' }, { who: 'dash:d1', how: 'dashboard' }]), refs);
 check('a holder as the manager writes it', JSON.stringify([holderOf('light.a'), holderOf('device:d1'), holderOf('area:drive')]) === JSON.stringify([{ reg: 'entity', id: 'light.a' }, { reg: 'device', id: 'd1' }, { reg: 'area', id: 'drive' }]), null);
+
+// ---- 0.36.10 (S4) a label Home Assistant no longer has: its data kept 30 days, then let go
+(() => {
+  const { labelsGone, GONE_KEEP_MS } = lib;
+  const chk = { id: 'c1', name: 'C', steps: [{ op: 'next' }], expect: [] };
+  const data = () => ({ functions: ['garage', 'porch'], layouts: { garage: { nodes: { a: { x: 1, y: 1 } } }, porch: { nodes: {} }, hidden: { nodes: {} } }, checks: { garage: [chk], old: [chk] } });
+  const has = (...ids) => (l) => ids.includes(l);
+  const t0 = 1e12;
+  const d = data();
+  const r1 = labelsGone(d, has('porch', 'hidden', 'x'), 3, t0);
+  check('0.36.10 (S4) a function\'s label gone: it leaves the list; its layout and checks stay, marked; a label with only checks gets a mark too; nothing let go yet',
+    r1.changed && !r1.held && r1.dropped.length === 0 && d.functions.join() === 'porch' && (d.layouts.garage || {}).gone === t0 && (d.layouts.garage || {}).goneFn === true
+    && !!d.layouts.garage && d.layouts.garage.nodes.a.x === 1 && (d.checks.garage || []).length === 1 && (d.layouts.old || {}).gone === t0 && !(d.layouts.old || {}).goneFn && d.layouts.hidden.gone === undefined, d);
+  if (!d.layouts.garage) return;  // (the rest needs it; the check above has said what's wrong)
+  const r2 = labelsGone(d, has('porch', 'hidden', 'x'), 3, t0 + 1000);
+  check('0.36.10 (S4) ... asked again: the mark keeps its first time, nothing changed', !r2.changed && d.layouts.garage.gone === t0, r2);
+  const back = JSON.parse(JSON.stringify(d));
+  labelsGone(back, has('porch', 'hidden', 'garage', 'x'), 4, t0 + 5 * 864e5);
+  check('0.36.10 (S4) its label made again within 30 days: back on the list with its layout and checks, the mark gone',
+    back.functions.join() === 'porch,garage' && back.layouts.garage.gone === undefined && back.layouts.garage.goneFn === undefined && back.layouts.garage.nodes.a.x === 1 && back.checks.garage.length === 1, back);
+  const r3 = labelsGone(d, has('porch', 'hidden', 'x'), 3, t0 + GONE_KEEP_MS + 1);
+  check('0.36.10 (S4) gone longer than 30 days: its layout and checks go, and it\'s named for its versions to go',
+    r3.dropped.sort().join() === 'garage,old' && !d.layouts.garage && !d.checks.garage && !d.layouts.old && !d.checks.old && !!d.layouts.porch, r3);
+  const none = data(), r4 = labelsGone(none, has(), 0, t0);
+  const all = data(), r5 = labelsGone(all, has('x'), 1, t0);
+  check('0.36.10 (S4) no labels at all, or every function\'s gone at once: nothing changes (a registry that couldn\'t be read)',
+    r4.held && r5.held && JSON.stringify(none) === JSON.stringify(data()) && JSON.stringify(all) === JSON.stringify(data()), { r4, r5 });
+})();

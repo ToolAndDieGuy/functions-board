@@ -1,4 +1,4 @@
-import { VERSION, actionMap, ago, analyze, anchor, arrowGeo, BADGES, BoardSync, bothWays, btn, buildUses, bundledGraph, canon, CAPTURE_KEY, clash, cleanCheck, cleanLayout, clearOf, clock, Clock, COLG, conflictProblems, cssColor, DEFS, dialog, dialogFoot, docUrl, Drawer, drawnLong, edgeGeom, EditorWatch, errText, esc, EXACT_RE, extent, fill, findBundles, findConflicts, findFunctions, findProblems, fitInFrame, focusSet, frameKeys, frameMembers, FULL_ONLY_TEST, helpBtn, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HomeSnapshots, HOP, ICONS, impactOf, inside, isSection, isWrite, LANG, layered, lessMotion, Link, longArrows, loopEdges, markProblems, morph, NH, NOTIFY_EVENTS, NW, orthoAll, orthoSides, P, portYs, PROTO, Recorder, regSig, restoreApply, restorePlan, ROLE_RANK, roundPath, ROWG, SAME_ORIGIN, SAVE_RETRY_MAX, SAVE_RETRY_MS, SBX_PRESS, setCurved, setDomains, setLang, shorten, sides, Store, STORE, STYLE, T, TARGET_KEYS, TGT_RE, toList, toLoose, TPL_RE, trayGrid, trayRects, TYPE, uid, VER_HELPERS, VER_OK_ACTS, WARM_MS, Writer, XH, XW } from './lib/index.js';
+import { VERSION, actionMap, labelsGone, ago, analyze, anchor, arrowGeo, BADGES, BoardSync, bothWays, btn, buildUses, bundledGraph, canon, CAPTURE_KEY, clash, cleanCheck, cleanLayout, clearOf, clock, Clock, COLG, conflictProblems, cssColor, DEFS, dialog, dialogFoot, docUrl, Drawer, drawnLong, edgeGeom, EditorWatch, errText, esc, EXACT_RE, extent, fill, findBundles, findConflicts, findFunctions, findProblems, fitInFrame, focusSet, frameKeys, frameMembers, FULL_ONLY_TEST, helpBtn, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HomeSnapshots, HOP, ICONS, impactOf, inside, isSection, isWrite, LANG, layered, lessMotion, Link, longArrows, loopEdges, markProblems, morph, NH, NOTIFY_EVENTS, NW, orthoAll, orthoSides, P, portYs, PROTO, Recorder, regSig, restoreApply, restorePlan, ROLE_RANK, roundPath, ROWG, SAME_ORIGIN, SAVE_RETRY_MAX, SAVE_RETRY_MS, SBX_PRESS, setCurved, setDomains, setLang, shorten, sides, Store, STORE, STYLE, T, TARGET_KEYS, TGT_RE, toList, toLoose, TPL_RE, trayGrid, trayRects, TYPE, uid, VER_HELPERS, VER_OK_ACTS, WARM_MS, Writer, XH, XW } from './lib/index.js';
 
 let REG = null, DESC = null;
 
@@ -564,15 +564,12 @@ export class FunctionsBoard extends HTMLElement {
       // nothing is deleted on the strength of registries older than the board data: a label missing from them may
       // be one made since (0.9.2: the last board's registries, reused, deleted a function another board had made)
       if (this._data && this._store.newer('reg', 'data')) {
-        this._data.functions = this._data.functions.filter((l) => this._labelMap.has(l));
-        // a label deleted in Home Assistant takes its layout and saved checks with it; hidden functions keep theirs
-        const gone = Object.keys(this._data.layouts).filter((k) => !this._labelMap.has(k));
-        const goneChecks = Object.keys(this._data.checks || {}).filter((k) => !this._labelMap.has(k));
-        if (gone.length || goneChecks.length) {
-          gone.forEach((k) => delete this._data.layouts[k]);
-          goneChecks.forEach((k) => delete this._data.checks[k]);
-          this._save();
-        }
+        // (0.36.10, S4) a label deleted in Home Assistant: its function leaves the list, and its layout and saved checks
+        // are kept 30 days (back on the list if the label is made again), then go with its saved versions; hidden
+        // functions keep theirs. No labels at all, or every function's gone at once, changes nothing
+        const r = labelsGone(this._data, (l) => this._labelMap.has(l), this._labels.length, Date.now());
+        if (r.changed) this._save();
+        r.dropped.forEach((l) => this._ha.quiet(this._ws({ type: 'functions_board/version_delete', label: l, client: this._client() }), 'versions of a label gone 30 days go with its layout; another board may have deleted them first', null));
       }
     }
     _cleanLayouts(all) {
@@ -611,7 +608,8 @@ export class FunctionsBoard extends HTMLElement {
       if (!this._data || this._booting) return;
       // (0.36.7, C02) a save that failed while the connection was gone is tried again now
       if (this._savePending) this._flushSave();
-      this._snaps.heard();
+      // (0.36.10, S2) and the next change takes a snapshot of how things are now
+      this._snaps.rearm();
       this._store.changed('cfg:'); this._store.changed('reg');
       this._src = new Map(); this._grefs = null; this._cfgGen = (this._cfgGen || 0) + 1;
       this._regWarm = false;

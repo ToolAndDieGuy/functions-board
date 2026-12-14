@@ -220,4 +220,29 @@ const refused = async (p) => { try { await p; return null; } catch (e) { return 
     const p3 = pretend({ state: () => 'no' });
     check('D31 ... a Home Assistant that keeps none: no snapshot, the write goes on', (await p3.snaps.beforeWrite({ kind: 'x' })) === null, null);
   }
+  // ---- 0.36.10 (S2) after the board heard nothing for a while, the next change takes a snapshot of now
+  {
+    const { snaps, calls } = pretend();
+    const takes = () => calls.filter((c) => c.kind === 'ws' && c.a[0].type === 'functions_board/snapshot_take').length;
+    await snaps.beforeWrite({ kind: 'automation.save' });
+    snaps.heard();
+    await snaps.beforeWrite({ kind: 'automation.save' });
+    const one = takes();
+    snaps.rearm();
+    await snaps.beforeWrite({ kind: 'label.create' });
+    await snaps.beforeWrite({ kind: 'automation.save' });
+    check('0.36.10 (S2) heard nothing for a while (rearm): the next change takes a snapshot of now, once; a change heard alone doesn\'t', one === 1 && takes() === 2, { one, n: takes() });
+    let release;
+    const slow = pretend();
+    const gate = new Promise((r) => { release = r; });
+    const ask = slow.snaps.link.ask.bind(slow.snaps.link);
+    slow.snaps.link.ask = async (m, o) => { if (m.type === 'functions_board/snapshot_take') await gate; return ask(m, o); };
+    const first = slow.snaps.beforeWrite({ kind: 'automation.save' });
+    slow.snaps.rearm();
+    const second = slow.snaps.beforeWrite({ kind: 'automation.save' });
+    release();
+    await Promise.all([first, second]);
+    const n = slow.calls.filter((c) => c.kind === 'ws' && c.a[0].type === 'functions_board/snapshot_take').length;
+    check('0.36.10 (S2) ... one still being taken is left to finish, and stands for the change asked meanwhile', n === 1, n);
+  }
 })();

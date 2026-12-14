@@ -6446,8 +6446,8 @@
  {
   "name": "board: a save that failed waits for its pause when the connection comes back (0.36.7, C02)",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "      if (this._savePending) this._flushSave();\n      this._snaps.heard();",
-  "replace": "      this._snaps.heard();",
+  "find": "      if (this._savePending) this._flushSave();\n      // (0.36.10, S2)",
+  "replace": "      // (0.36.10, S2)",
   "suite": "board-regress",
   "only": "0\\.36\\.7",
   "expect": "as soon as the connection is back"
@@ -6536,5 +6536,62 @@
   "replace": "        self.index = Kept(hass, \"snapshots\")",
   "suite": "backend",
   "expect": "test_a_snapshot_that_cant_be_written_is_not_kept"
+ },
+ {
+  "name": "homesnap: rearm keeps the session's first snapshot (0.36.10, S2)",
+  "file": "custom_components/functions_board/frontend/lib/homesnap.js",
+  "find": "    if (this._first && !this._firstSettled) return;\n    this._first = null; this._failed = null;\n",
+  "replace": "    if (this._first && !this._firstSettled) return;\n",
+  "suite": "homesnap",
+  "expect": "0\\.36\\.10 \\(S2\\) heard nothing"
+ },
+ {
+  "name": "homesnap: rearm lets go of a snapshot still being taken (0.36.10, S2)",
+  "file": "custom_components/functions_board/frontend/lib/homesnap.js",
+  "find": "    if (this._first && !this._firstSettled) return;\n",
+  "replace": "",
+  "suite": "homesnap",
+  "expect": "still being taken"
+ },
+ {
+  "name": "board: a reconnect doesn't rearm the snapshot before a change (0.36.10, S2)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      this._snaps.rearm();\n",
+  "replace": "      this._snaps.heard();\n",
+  "suite": "board-regress",
+  "only": "0\\.36\\.10 after the connection",
+  "expect": "another before the first change after a reconnect"
+ },
+ {
+  "name": "labels: a gone label's layout and checks go at once (0.36.10, S4)",
+  "file": "custom_components/functions_board/frontend/lib/labels.js",
+  "find": "    if (now - L.gone > keep) {",
+  "replace": "    if (true) {",
+  "suite": "labels",
+  "expect": "0\\.36\\.10 \\(S4\\) a function's label gone"
+ },
+ {
+  "name": "labels: a label made again doesn't bring its function back (0.36.10, S4)",
+  "file": "custom_components/functions_board/frontend/lib/labels.js",
+  "find": "    if (L.goneFn && !fns.includes(k)) back.push(k);\n",
+  "replace": "",
+  "suite": "labels",
+  "expect": "made again within 30 days"
+ },
+ {
+  "name": "labels: an empty label registry drops every function (0.36.10, S4)",
+  "file": "custom_components/functions_board/frontend/lib/labels.js",
+  "find": "  if (gone.length && (!n || (fns.length >= 2 && fns.every((l) => !has(l))))) { out.held = true; return out; }\n",
+  "replace": "",
+  "suite": "labels",
+  "expect": "no labels at all"
+ },
+ {
+  "name": "labels: a gone label's versions kept for ever (0.36.10, S4)",
+  "file": "custom_components/functions_board/frontend/lib/labels.js",
+  "find": "delete layouts[k]; delete checks[k]; out.dropped.push(k); out.changed = true;",
+  "replace": "delete layouts[k]; delete checks[k]; out.changed = true;",
+  "suite": "labels",
+  "expect": "named for its versions"
  }
 ]

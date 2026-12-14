@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.36.10 (2026-12-14)
+
+### Improved (from a bug hunt of 0.36.6: a page left open, and a label that's gone)
+- **A page left open takes a fresh snapshot after it was away.** The snapshot before a change was taken once per page
+  load: a tab left open for days, or a computer woken from sleep, changed things with only the snapshot from when it
+  was opened, and putting that back would also undo everything changed in Home Assistant since. Now, once the board
+  has been off the page or the connection has come back, its next change takes a new one.
+- **A function whose label is deleted keeps its layout for 30 days.** Before, its layout and saved checks were deleted
+  as soon as the label went, so a label deleted by mistake and made again came back with nothing. Now they're kept for
+  30 days, and the function returns to the list with them if a label with the same name is made again; after that they
+  go, with its saved versions (which were kept for ever before, unseen). If Home Assistant starts with no labels at all,
+  or every function's label is gone at once, the board changes nothing: that's a registry that couldn't be read.
+
 ## 0.36.9 (2026-12-14)
 
 ### Improved (from a bug hunt of 0.36.6: an old page, the disk, and merging labels)
