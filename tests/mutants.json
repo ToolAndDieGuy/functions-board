@@ -5775,5 +5775,29 @@
   "suite": "board-regress",
   "only": "0.32.0",
   "expect": "Make it fixed again: each place gets the helper's value back"
+ },
+ {
+  "name": "docs: a help link to a heading that isn't there (0.33.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "helpBtn('tune#make-this-a-setting', T('set_title'))",
+  "replace": "helpBtn('tune#make-a-setting', T('set_title'))",
+  "suite": "static",
+  "expect": "docs: every help link names a page of docs/ and a heading on it"
+ },
+ {
+  "name": "docs: a heading renamed under its links (0.33.0)",
+  "file": "docs/tune.md",
+  "find": "### Linked values\n",
+  "replace": "### Values linked\n",
+  "suite": "static",
+  "expect": "docs: every link between the pages"
+ },
+ {
+  "name": "docs: the help link goes elsewhere (0.33.0)",
+  "file": "custom_components/functions_board/frontend/lib/i18n.js",
+  "find": "  return `${REPO_URL}/blob/v${VERSION}/docs/${page}.md${anchor ? '#' + anchor : ''}`;",
+  "replace": "  return `${REPO_URL}/blob/main/docs/${page}.md${anchor ? '#' + anchor : ''}`;",
+  "suite": "static",
+  "expect": "the documentation's address is the project page's docs/ at the version installed"
  }
 ]

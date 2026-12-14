@@ -1,0 +1,152 @@
+# Template Studio
+
+Templates without writing Jinja, and any template explained step by step. Home Assistant renders everything as you
+build it, so what you see is what your home would give. [All the documentation](README.md).
+
+![Template Studio building "How long" for the garage door being open: the questions on the left, and on the right the live value from Home Assistant and the template it writes](images/studio.png)
+
+- [Opening it](#opening-it)
+- [Explain a template](#explain-a-template)
+- [Building from a goal](#building-from-a-goal)
+- [The goals](#the-goals)
+- [Answering the questions](#answering-the-questions)
+- [Times and offsets](#times-and-offsets)
+- [Custom Jinja](#custom-jinja)
+- [Where it goes](#where-it-goes)
+- [Opening it again](#opening-it-again)
+- [On a phone](#on-a-phone)
+
+## Opening it
+
+- **Tools → Template Studio** at the foot of the function list (no function needed);
+- **Add → Template helper (Template Studio)…** in a function's toolbar;
+- a goal card in the [recipe gallery](building.md#recipes);
+- **More → Template Studio** on a box that has templates, to explain them;
+- **Edit** on a template helper the studio made.
+
+The studio has three ways in at its top: **Guided builder** (start from a goal), **Custom Jinja**, and **Explain**.
+
+## Explain a template
+
+**Explain** shows any template step by step, as Home Assistant itself reads it:
+
+- **What it gives**, in one sentence, and its value in your home now.
+- **Each step** in plain words, with its own text and its value now, worked out by Home Assistant. A step inside a
+  branch shows its value only when the branch is taken.
+- **When it updates**: the entities Home Assistant listens to, and how often it renders it again when the template
+  reads a whole domain or every state.
+- **Things to look at**: the usual traps, each with what happens and, where there is one, **a fix** that changes only
+  that part of the template. Among them:
+  - a state (which is text) compared with a number, which stops the template with an error, or is never equal;
+  - `float` or `int` with no default, which stops it when the entity is unavailable or unknown;
+  - `states.light.porch.state`, which gives nothing (or an error, for an attribute) while the entity isn't there;
+  - a filter that applies only to what's just before it, not to the whole expression;
+  - `select`, `reject` or `map` used as a list before it's made one;
+  - reading every state in the home, which Home Assistant renders again at most once a minute;
+  - a function, filter or test this Home Assistant doesn't have, or one a limited template can't use;
+  - an entity that isn't in Home Assistant (renamed, or removed?).
+
+An automation's or script's templates each get a tab, named by where they are ("Trigger 1", "Action 2 › data ›
+message"). Changes made in Explain are to try things out: nothing is saved, and **Copy the template** takes it with you.
+A template helper written by hand the way the studio writes it gets **Edit in Template Studio**.
+
+![Explain on a night-time window template: what it gives in plain English, its value now, when it updates, and each step with its value](images/explain.png)
+
+## Building from a goal
+
+**Guided builder** starts from what you want to know. Pick a goal, answer the questions it asks, and the studio writes the
+template in Home Assistant's own idioms. Beside the questions, Home Assistant answers as you build:
+
+- its own **preview** of the helper it would make, the **value** in your home now, and whether it's available;
+- **which entities** it found;
+- below that, **the template** it writes. **Explain** shows that template step by step, and **Copy YAML** gives the
+  helper for `configuration.yaml`.
+
+## The goals
+
+- **How many** are on, open or home (or how many are below or above a line, such as batteries under 20)
+- **Whether any, all or none** are in a state
+- **Which ones** are in a state, or below or above a line, by name
+- **A number from several** sensors: average, total, middle value, lowest, highest, or one less another
+- **One sensor, cleaned up**: rounded, converted (°C to °F, W to kW, or your own × and +), or one of its attributes
+- **Above or below a line**: yes or no
+- **Put it into words**: a state said your way (Open and Closed for on and off), a number by bands (Low, OK, High), or
+  a state or attribute as it is
+- **How long** it's been in a state, or the time it changed (moved by an offset), as a time
+- **Time until a date** (or since it): a timestamp sensor, a date-time helper, or a calendar's next event; or the date
+  itself, moved by an offset (a day before bin day), as a time
+- **A time of day**, on the weekdays you choose (overnight too), and time windows: weekends, months, between sunrise and
+  sunset
+- **Several things at once**: all of them, or any (nested AND and OR)
+- **A sentence with values** in it
+- **Offset from sunrise or sunset**: the next sunrise, sunset, dawn, dusk or solar noon, moved by an offset (30 minutes
+  before it, 16 hours after it)
+- **Remember when it happens**: the time something last changed (or changed to a state), moved by an offset if you
+  like, or what another entity was at that moment
+- and more: math between two sensors (watts from volts and amps, a percentage), sets filtered by an attribute, all but
+  some entities, which one is the coldest or has the lowest battery, values from JSON, daily minimum and maximum,
+  counters, and custom triggers.
+
+## Answering the questions
+
+The studio asks only what the goal needs:
+
+- **What it reads**: a label, an area, a floor, all of a kind, a group, or the entities you pick, narrowed to one kind
+  or device class if you like.
+- **Which states count** (on, open, home, or your own).
+- **What to do when one can't be told** (unavailable or unknown): leave it out, make the helper unavailable, or count it
+  as 0.
+- **How to show it**: units, rounding, words.
+
+## Times and offsets
+
+An **offset** is typed as hours:minutes:seconds (`16:00:00`, `0:30:00`; minutes alone, such as `90`, work too), before
+or after, up to a year. The studio says what it reads it as, or why it can't.
+
+A **time** is given as you choose:
+
+- **a time (ISO timestamp)**, saved as a timestamp sensor that a time trigger ("at" the helper) or an automation can
+  use;
+- **a time of day** (`16:45`), to show;
+- **how long until it** (or since it), a number in minutes, hours or days.
+
+Under the value, a time also shows as Home Assistant keeps it (ISO).
+
+## Custom Jinja
+
+For anything the goals don't cover: write your own template, with the same live value from Home Assistant, the same
+**Things to look at**, and the same ways of saving.
+
+## Where it goes
+
+In **Full manager**:
+
+- **Save helper** makes it through Home Assistant's own template helper setup (as under **Settings → Devices & services
+  → Helpers → Template**), availability included, and adds it to the function. A yes or no can be a plain on/off
+  sensor, or a switch, light, fan, lock or cover you control; a number can be a sensor or a number you set. For those,
+  say what each action does (an entity and its action, such as `input_boolean.turn_on`; a number passes the value it's
+  set to). Other kinds (an alarm panel, vacuum, weather, image or event) work the same way.
+- **Straight into an automation**: a yes or no as a **condition** (the automation runs only while it's true), a
+  **trigger** (it starts when it becomes true) or a **wait** before its actions; anything as a **variable** its actions
+  read by name, or **in place of a template** the automation already has. The function's own automations come first in
+  the list. It's saved through Home Assistant's config API, and Undo takes it out.
+- **YAML, for what only YAML can make**: remembering what happened needs a trigger-based template, which Home Assistant
+  makes only from YAML. The studio writes that YAML with an id to find it by; you paste it into `configuration.yaml`
+  (or a package), and **Reload and find it** reloads Home Assistant's templates and adds the new helper to the
+  function. The studio never writes your YAML files.
+
+**Try in sandbox** tries an unsaved template in the function's [sandbox](sandbox.md).
+
+Undo takes back what Template Studio made.
+
+## Opening it again
+
+**Edit** on a helper's box opens it in the studio again, with your answers, as long as its template is still what the
+studio writes from them: opening never changes it. A helper with several actions, or one edited by hand, opens in Home
+Assistant instead.
+
+## On a phone
+
+The questions are one outline, top to bottom, with Home Assistant's live value kept at the top.
+
+![Template Studio on a phone: an offset from sunset, with Home Assistant's live value kept at the top](images/studio-phone.png)

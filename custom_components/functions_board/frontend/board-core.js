@@ -1,4 +1,4 @@
-import { BADGES, BoardSync, bundledGraph, findBundles, longArrows, frameKeys, isSection, drawnLong, COLG, ROWG, trayGrid, trayRects, conflictProblems, findConflicts, impactOf, CAPTURE_KEY, Clock, DEFS, Drawer, EditorWatch, EXACT_RE, FULL_ONLY_TEST, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HOP, HomeSnapshots, ICONS, LANG, Link, NH, NOTIFY_EVENTS, NW, P, PROTO, ROLE_RANK, Recorder, SAME_ORIGIN, SBX_PRESS, STORE, STYLE, Store, T, TARGET_KEYS, TGT_RE, TPL_RE, TYPE, VER_HELPERS, VER_OK_ACTS, WARM_MS, Writer, XH, XW, actionMap, ago, analyze, anchor, arrowGeo, bothWays, btn, buildUses, canon, clash, cleanCheck, cleanLayout, clearOf, clock, cssColor, dialog, dialogFoot, edgeGeom, errText, esc, extent, fill, findFunctions, fitInFrame, findProblems, focusSet, frameMembers, inside, isWrite, layered, lessMotion, loopEdges, markProblems, morph, orthoAll, orthoSides, portYs, regSig, restoreApply, restorePlan, roundPath, setCurved, setDomains, setLang, shorten, sides, toList, toLoose, uid } from './lib/index.js';
+import { actionMap, ago, analyze, anchor, arrowGeo, BADGES, BoardSync, bothWays, btn, buildUses, bundledGraph, canon, CAPTURE_KEY, clash, cleanCheck, cleanLayout, clearOf, clock, Clock, COLG, conflictProblems, cssColor, DEFS, dialog, dialogFoot, docUrl, Drawer, drawnLong, edgeGeom, EditorWatch, errText, esc, EXACT_RE, extent, fill, findBundles, findConflicts, findFunctions, findProblems, fitInFrame, focusSet, frameKeys, frameMembers, FULL_ONLY_TEST, helpBtn, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HomeSnapshots, HOP, ICONS, impactOf, inside, isSection, isWrite, LANG, layered, lessMotion, Link, longArrows, loopEdges, markProblems, morph, NH, NOTIFY_EVENTS, NW, orthoAll, orthoSides, P, portYs, PROTO, Recorder, regSig, restoreApply, restorePlan, ROLE_RANK, roundPath, ROWG, SAME_ORIGIN, SBX_PRESS, setCurved, setDomains, setLang, shorten, sides, Store, STORE, STYLE, T, TARGET_KEYS, TGT_RE, toList, toLoose, TPL_RE, trayGrid, trayRects, TYPE, uid, VER_HELPERS, VER_OK_ACTS, WARM_MS, Writer, XH, XW } from './lib/index.js';
 
 let REG = null, DESC = null;
 
@@ -1988,7 +1988,7 @@ export class FunctionsBoard extends HTMLElement {
       if (!this._data.functions.length) {
         e.hidden = false;
         e.classList.add('wel');
-        e.innerHTML = `<div class="welcome"><ha-icon icon="mdi:sitemap-outline"></ha-icon><h2>${T('welcome_to_functions')}</h2><p>${T('a_function_is_everything_that')}</p><ol><li><b>${T('import_2')}</b> ${T('finds_the_functions_already_in')}</li><li>${T('or_start_a')} <b>${T('new_function_3')}</b> ${T('and_build_it_with_home')}</li><li>${T('open_a_function_to_see')}</li></ol><div class="wbtns"><button class="primary" data-act="import">${T('import_from_my_setup')}</button><button data-act="newfn">${T('new_function_2')}</button></div><p class="safe"><ha-icon icon="mdi:shield-check-outline"></ha-icon><span>${this._full()
+        e.innerHTML = `<div class="welcome"><ha-icon icon="mdi:sitemap-outline"></ha-icon><h2>${T('welcome_to_functions')}</h2><p>${T('a_function_is_everything_that')}</p><ol><li><b>${T('import_2')}</b> ${T('finds_the_functions_already_in')}</li><li>${T('or_start_a')} <b>${T('new_function_3')}</b> ${T('and_build_it_with_home')}</li><li>${T('open_a_function_to_see')}</li></ol><div class="wbtns"><button class="primary" data-act="import">${T('import_from_my_setup')}</button><button data-act="newfn">${T('new_function_2')}</button></div><p class="wdocs"><a class="lnk" href="${esc(docUrl('getting-started'))}" target="_blank" rel="noopener">${T('help_welcome')}</a></p><p class="safe"><ha-icon icon="mdi:shield-check-outline"></ha-icon><span>${this._full()
             ? T('a_function_is_a_home_2')
             : T('a_function_is_a_home')}</span></p></div>`;
         return;
@@ -2376,7 +2376,7 @@ export class FunctionsBoard extends HTMLElement {
     _modeModal() {
       const m = this._$.modal;
       m.hidden = false;
-      m.innerHTML = dialog({ icon: 'mdi:shield-lock-outline', title: T('mode_organise'), lead: T('mode_explain'), body: `<p>${T('mode_how')}</p>`, foot: dialogFoot({ cancel: 'close', primary: { act: 'mode-go', text: T('mode_go') } }) });
+      m.innerHTML = dialog({ help: 'concepts#the-two-modes', icon: 'mdi:shield-lock-outline', title: T('mode_organise'), lead: T('mode_explain'), body: `<p>${T('mode_how')}</p>`, foot: dialogFoot({ cancel: 'close', primary: { act: 'mode-go', text: T('mode_go') } }) });
       const b = m.querySelector('[data-act="mode-go"]');
       if (b) b.focus();
     }
@@ -3468,7 +3468,7 @@ export class FunctionsBoard extends HTMLElement {
       this._dw.open('frame', { url, title, edKey: ed ? ed.key : null });
       const d = this._$.drawer;
       d.hidden = false;
-      this._put(d, `<div class="dhead">${opt.back ? `${btn({ kind: 'icon', act: 'back', icon: 'mdi:arrow-left', label: T('back_to_runs') })}` : ''}<span class="dtitle">${esc(title)}</span>${opt.capture && this._capture ? `<span class="dcap" title="${T('anything_you_create_here_gets', { fnName: esc(this._fnName(this._capture.label)) })}">${T('saves_into', { fnName: esc(this._fnName(this._capture.label)) })}</span>` : ''}${btn({ kind: 'icon', act: 'newtab', icon: 'mdi:open-in-new', label: T('open_in_a_new_tab') })}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div><iframe title="${esc(title)}" src="${esc(url)}"></iframe>`);
+      this._put(d, `<div class="dhead">${opt.back ? `${btn({ kind: 'icon', act: 'back', icon: 'mdi:arrow-left', label: T('back_to_runs') })}` : ''}<span class="dtitle">${esc(title)}</span>${opt.capture && this._capture ? `<span class="dcap" title="${T('anything_you_create_here_gets', { fnName: esc(this._fnName(this._capture.label)) })}">${T('saves_into', { fnName: esc(this._fnName(this._capture.label)) })}</span>` : ''}${btn({ kind: 'icon', act: 'newtab', icon: 'mdi:open-in-new', label: T('open_in_a_new_tab') })}${helpBtn('building#editing-in-home-assistants-editor', T('help_editor'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div><iframe title="${esc(title)}" src="${esc(url)}"></iframe>`);
       this._fitLitbar();
     }
     _closeDrawer() {

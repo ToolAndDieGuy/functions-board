@@ -1,6 +1,6 @@
 # What it changes in your Home Assistant, and privacy
 
-Back to the [README](../README.md) or the [guide](guide.md).
+[All the documentation](README.md).
 
 ## What it changes
 

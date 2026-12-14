@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.33.0 (2026-12-13)
+
+### Added
+- **Documentation for every part of the board,** in `docs/` on the project page: Getting started, how the board
+  thinks, the board itself, building, Tune and the function editor, debugging, the sandbox, testing, problems, Home
+  health, Replace, Where used, versions, snapshots, Template Studio, import, Node-RED, accessibility, translating and
+  troubleshooting, with an index and a one-page overview.
+- **Help where you are.** A **?** beside every drawer's and dialog's close button opens the page about what's open, for
+  the version you have installed, in a new tab. About lists the main pages, and the first-run screen links Getting
+  started.
+
 ## 0.32.0 (2026-12-13)
 
 ### Added

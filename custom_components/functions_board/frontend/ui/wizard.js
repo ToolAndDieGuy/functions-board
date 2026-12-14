@@ -365,7 +365,7 @@ export const wizardPart = {
       const tw = this._tsw, m = this._$.modal;
       if (!tw) return;
       m.hidden = false;
-      m.innerHTML = dialog({
+      m.innerHTML = dialog({ help: 'template-studio',
         cls: 'twdlg', icon: 'mdi:code-braces-box', title: tw.key ? T('tw_h_of', { name: esc(tw.name) }) : T('tw_h'), lead: T('tw_lead'),
         body: `<div class="twmodebar"></div>
           <div class="twgrid">

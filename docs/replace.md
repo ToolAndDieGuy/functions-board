@@ -1,0 +1,85 @@
+# Replace an entity or a device
+
+When a device dies and its replacement comes in with new names, or an entity is renamed or deleted, every automation
+that used it points at nothing. **Replace…** changes everything that used the old one to use the new one, in one go,
+and Undo puts it all back. [All the documentation](README.md).
+
+- [Opening it](#opening-it)
+- [1. What's being replaced](#1-whats-being-replaced)
+- [2. Replace with](#2-replace-with)
+- [3. Where](#3-where)
+- [4. What changes](#4-what-changes)
+- [Replacing](#replacing)
+- [What it can't change](#what-it-cant-change)
+
+## Opening it
+
+- **Tools → Replace entity / device** at the foot of the function list;
+- **More → Replace…** on a box (that entity or device is filled in);
+- **Replace…** on a [problem](problems.md#the-problems-list) about something broken or gone (filled in too).
+
+The dialog reads in the order of the job, top to bottom. It only reads until you press **Replace**, and replacing needs
+Full manager.
+
+## 1. What's being replaced
+
+Choose **Entity** or **Device**.
+
+**Broken now** comes first: entities that are missing, deleted (known only by the hidden ID Home Assistant's editor
+wrote), not loaded, disabled or unavailable, and devices that are gone, each with how many places use it ("Missing ·
+3 places"). Pick one, and if more are broken, the dialog says so.
+
+Otherwise pick it with Home Assistant's own picker (**Entities to list**: all entities, or only the open function's).
+Home Assistant's picker can't list what's gone, so **Type an ID instead** (or **Type a device ID instead**) takes an ID
+you know.
+
+## 2. Replace with
+
+Pick the new entity or device. For one that's gone, the dialog suggests likely new ones (**Likely:**), such as an entity
+with the same name on a new device.
+
+**For a device**, its entities are matched old to new (**Its entities, old to new**): the board pairs them by what they
+are (the same kind, the same device class, a similar name), and you can change each pair, or choose **Leave unchanged**
+for one. If the old device has no entities left, its device triggers, conditions and actions move to the new device.
+
+If the old and new are different kinds (a `switch` replaced by a `light`), it warns that actions on the old kind may
+need adjusting.
+
+## 3. Where
+
+**In {function}** (only that function's automations, scripts, scenes and helpers) or **Whole home**.
+
+With the options:
+
+- **Add the new one to the same functions** (it gets the labels the old one had);
+- **And take the old one out of them**.
+
+## 4. What changes
+
+As soon as both are picked, the board looks by itself ("Scanning automations, scripts and helpers…") and lists:
+
+- **Changed for you**: each automation, script, scene and helper it will change, with how many occurrences, and a tick
+  to leave one out.
+- **On the board**: what moves on the board: function labels, board layouts (the box keeps its place) and saved checks
+  that name the old one.
+- **To change by hand**: what the board can't change: items defined in YAML, Node-RED flows, dashboard cards, and
+  settings Home Assistant only lets you change by setting the helper up again.
+
+## Replacing
+
+**Replace in N places** (Full manager) changes them through Home Assistant's own APIs, then says how many items it
+updated (and which failed, if any). Until there's something to replace, the button is off and says why ("Pick both to
+see what changes", "Tick at least one place").
+
+**Undo** puts everything back: configs, helper settings and labels. The [snapshot](snapshots.md) taken before the
+session's first change has it all too.
+
+## What it can't change
+
+- **YAML files**: Home Assistant can't change them from here. They're listed under **To change by hand**.
+- **Node-RED flows**: change them in Node-RED.
+- **Dashboards**: the board doesn't change dashboards; each card is listed.
+- **A helper's settings fixed when it was made**: only setting it up again in Home Assistant changes those.
+
+Replace never renames an entity: it changes what uses one. To rename an entity itself, use Home Assistant's own
+entity settings.

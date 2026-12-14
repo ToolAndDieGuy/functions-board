@@ -1,0 +1,92 @@
+# Import
+
+The import finds the systems you've already built, and turns each one into a function. Importing only puts labels (and,
+if you tick it, categories) on your items: nothing else changes. [All the documentation](README.md).
+
+![The import listing the systems it found in a test home, each with its pieces, ready to rename, merge or import](images/import.png)
+
+- [Opening it](#opening-it)
+- [Detected functions](#detected-functions)
+- [Why pieces are grouped](#why-pieces-are-grouped)
+- [Shaping a group](#shaping-a-group)
+- [Importing](#importing)
+- [Labels](#labels)
+- [Pick items](#pick-items)
+- [Into the function that's open](#into-the-function-thats-open)
+
+## Opening it
+
+- **Import from my setup** on the first-run welcome;
+- **Tools → Import manager** at the foot of the function list;
+- **Add → Existing automations, scripts, helpers…** in a function's toolbar (opens at [Pick items](#pick-items)).
+
+It has three tabs (**Import from**): **Detected functions**, **Labels** and **Pick items**.
+
+## Detected functions
+
+The import traces every automation and script ("Tracing every automation and script…"), and your Node-RED flows while
+the board reads them, then lists the groups it found. At the top it says how much of your setup is already in a group
+or a function ("8 of 9 automations and 3 of 4 scripts are in a group or a function").
+
+Each group shows its name, what it holds ("3 automations · 1 script · 2 helpers") and where it came from (**from the
+wiring**, **from a category**, **category + wiring**, **wiring + Node-RED**, or **Already a function**). Open it to see
+its pieces, each with a tick.
+
+**Rescan** traces everything again.
+
+## Why pieces are grouped
+
+A group is a set of automations, scripts and helpers that belong together on any reading:
+
+- they **trigger, change or call each other** (one automation starts a timer, another runs when it finishes);
+- a helper, script or scene **links** them (both check the same toggle);
+- an automation **only switches others** on and off;
+- they **start from the same device**, actuator, or the buttons of one switch;
+- they're **named as one system** ("Garage: …");
+- they're **filed under the same category** you already use;
+- **Node-RED groups** in one tab, or tabs named alike.
+
+Helpers that many unrelated automations use (mode flags, shared notification scripts) don't pull groups together, so a
+house-wide "Away mode" doesn't swallow everything.
+
+Where two groups may be one system, the import **offers to merge** them, and says why: "Both start from the garage
+door", "Night check turns Porch light on and off", "Filed under Security".
+
+## Shaping a group
+
+- **Rename it**: click its name. That becomes the function's name and label.
+- **Untick pieces** that don't belong. A piece that can't carry a label (a Node-RED flow, an automation with no unique
+  ID) says why it isn't added ("No unique ID: add id: to its YAML").
+- **Merge with** the group it suggests, or **Merge into** another group of your choosing.
+- **Separate** a merged group back into the groups it was made from (**Made from** lists them).
+- **Hide** a group you don't want.
+
+Your names, ticks and merges are kept while you work, even when you rescan.
+
+## Importing
+
+- **Import** on a group imports that one.
+- Tick several (or **Select all**) and **Import selected** ("Import 3 functions").
+
+Leave **File imported pieces under a category named after their function** ticked to give each piece without a category
+one with the function's name; pieces that already have a category keep it.
+
+Each function is a new label on its pieces; devices get it on the device. Every item stays where it is, keeps its other
+labels and works exactly as before. The new functions are laid out automatically. One **Undo** takes the import back.
+
+## Labels
+
+Labels you already use. **Add as functions** makes them functions: everything carrying that label shows up on its
+board. Labels that describe a kind of thing (battery powered, needs review) rather than a job are better left as they
+are. A [hidden function](board.md#the-function-list) comes back from here.
+
+## Pick items
+
+Every automation, script, helper, entity and device, with a search (by name, entity ID, area, device or integration;
+several words narrow it down) and filters by kind (**Automations**, **Scripts**, **Helpers**, **Entities**, **Devices**,
+**Not in any function**). Tick what you want, then **Add to** an existing function or **a new function**.
+
+## Into the function that's open
+
+With a function open, each detected group has a button to **add these pieces to the function that's open** instead of
+making a new one, and Pick items adds to it by default. One Undo takes them back out.

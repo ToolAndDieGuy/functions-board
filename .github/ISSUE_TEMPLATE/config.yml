@@ -4,5 +4,5 @@ contact_links:
     url: https://github.com/ToolAndDieGuy/functions-board/discussions
     about: Discussions are for questions, setups and ideas that aren't a bug yet.
   - name: A translation
-    url: https://github.com/ToolAndDieGuy/functions-board/blob/main/docs/guide.md#translating
-    about: Translations are added on request. The guide's Translating section says how, and you're welcome to open an issue asking for your language.
+    url: https://github.com/ToolAndDieGuy/functions-board/blob/main/docs/translating.md
+    about: Translations are added on request. The Translating page says how, and you're welcome to open an issue asking for your language.

@@ -286,6 +286,10 @@ button{font:inherit;color:inherit}
 .fbb-icon{min-height:0;width:var(--fb-h-dense);height:var(--fb-h-dense);padding:0;border-radius:var(--fb-r-pill);color:var(--secondary-text-color)}
 .fbb:disabled{cursor:not-allowed;background:none;border-color:var(--divider-color);color:var(--disabled-text-color,var(--secondary-text-color))}
 .fbb-text:disabled,.fbb-icon:disabled{border-color:transparent}
+.dhelp{flex:none;text-decoration:none}
+.dhelp:hover{color:var(--primary-text-color)}
+.welcome .wdocs{margin:var(--fb-s3) 0 0;font-size:var(--fb-t-sm)}
+.about .aboutdocs{margin:0;padding-left:var(--fb-s5);display:flex;flex-direction:column;gap:var(--fb-s1)}
 .dlg.fbdlg{padding:0;gap:0;overflow:hidden;border-radius:var(--fb-r3);box-shadow:var(--fb-e2)}
 .fbdlg .dhd{display:flex;align-items:flex-start;gap:var(--fb-s3);padding:var(--fb-s5) var(--fb-s4) var(--fb-s3) var(--fb-s5)}
 .fbdlg .dico{--mdc-icon-size:24px;flex:none;color:var(--secondary-text-color)}

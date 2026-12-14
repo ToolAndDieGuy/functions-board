@@ -1,0 +1,172 @@
+# Troubleshooting
+
+Answers to the questions people ask most, what the board's messages mean, and how to report a problem.
+[All the documentation](README.md).
+
+- [I can't find the Functions page](#i-cant-find-the-functions-page)
+- [A button is greyed out](#a-button-is-greyed-out)
+- [An arrow is missing or wrong](#an-arrow-is-missing-or-wrong)
+- [An automation isn't on the board](#an-automation-isnt-on-the-board)
+- [Runs or traces are missing](#runs-or-traces-are-missing)
+- [The import grouped things wrongly](#the-import-grouped-things-wrongly)
+- [A function disappeared](#a-function-disappeared)
+- [The board is slow on a big home](#the-board-is-slow-on-a-big-home)
+- [The sandbox did something my home wouldn't](#the-sandbox-did-something-my-home-wouldnt)
+- [Undo says "changed since, somewhere else"](#undo-says-changed-since-somewhere-else)
+- [A change waits for a snapshot, or is refused](#a-change-waits-for-a-snapshot-or-is-refused)
+- [Saving rewrote my automations.yaml](#saving-rewrote-my-automationsyaml)
+- [After updating, the board looks wrong](#after-updating-the-board-looks-wrong)
+- [Taking the integration out](#taking-the-integration-out)
+- [The diagnostics file](#the-diagnostics-file)
+- [Sharing a function](#sharing-a-function)
+- [Reporting a problem](#reporting-a-problem)
+
+## I can't find the Functions page
+
+- The page appears only for **administrators**. Someone who isn't one doesn't see it, and a dashboard card shows them a
+  line saying it's for administrators.
+- Check the integration is set up: **Settings → Devices & services** should list **Functions Board**. If it's installed
+  but not set up, **Add integration → Functions Board**.
+- After installing or updating, restart Home Assistant, then reload the browser page.
+
+## A button is greyed out
+
+Point at it: the tooltip says why. Usually:
+
+- **"Full manager only"**: the board is in Organize only. **Settings → Devices & services → Functions Board →
+  Configure** changes it ([the two modes](concepts.md#the-two-modes)).
+- **Pause is off while the sandbox is open**: close the sandbox first.
+- **Save is off in Tune**: something changed somewhere else since you opened it ([Tune](tune.md#save)), or nothing has
+  changed.
+- **A dialog's main button is off**: the dialog says what it still needs ("Give it a name first", "Tick at least one").
+- **Read only**: the item is set up in YAML, or you're looking at a saved version's tab.
+
+## An arrow is missing or wrong
+
+- Check the **Arrows** menu (**Layout → Arrows…**): an arrow kind may be hidden for this function.
+- With **lookup tables** or **connectors** on (**Layout → Show**), some arrows are drawn only when you select an end
+  ([Big functions](big-functions.md)).
+- A template that reads a whole domain or every state can't be drawn entity by entity.
+- AppDaemon, pyscript and code outside Home Assistant's own automations and scripts aren't read.
+- A target through an area, floor or label is resolved by Home Assistant: an entity not in that area doesn't get an
+  arrow.
+
+If it's still wrong, please [report it](#reporting-a-problem) with the automation's YAML: that's usually all it takes.
+
+## An automation isn't on the board
+
+- It isn't in the function: a function is a label, and the automation doesn't carry it. **Find** it in the list, then
+  **Add to…** the function, or turn on **Layout → Show → Show related suggestions** to see automations that use the
+  function's pieces.
+- It's set up in YAML **without an id**: Home Assistant can't put a label on it. Add `id:` with any unique text to its
+  YAML, reload automations, then add it.
+
+## Runs or traces are missing
+
+- Home Assistant keeps only the last few runs of each automation and script (five by default; `trace: stored_traces:`
+  in its YAML keeps more).
+- An automation in YAML without an `id` keeps no runs.
+- The debugger's history comes from the logbook: an entity the recorder leaves out has none. Widen **From the last**
+  for older events.
+
+## The import grouped things wrongly
+
+The import offers groups; you decide. Untick pieces that don't belong, merge or separate groups, rename them, or skip the
+detected groups and **Pick items** by hand ([Import](import.md)). If it got your setup badly wrong, the [first
+impressions form](https://github.com/ToolAndDieGuy/functions-board/issues/new?template=impressions.yml) helps make it
+better.
+
+## A function disappeared
+
+- It was **hidden**: **Tools → Import manager → Labels** brings it back.
+- Its **label was deleted** in Home Assistant: a function is a label, so it goes with it. A [snapshot](snapshots.md) can
+  make the label again, and its layout comes back with it.
+- Another administrator deleted it: Undo on their board, or a snapshot.
+
+## The board is slow on a big home
+
+- The first open of a function reads every automation's and script's config; after that they're kept a minute.
+- **Show related suggestions** reads every automation to find the related ones: turn it off for a function that doesn't
+  need it.
+- Big functions read better with [bundles, lookup tables, connectors and sections](big-functions.md).
+- The board is tested with 1,000 automations; if yours is much slower, please report it with a diagnostics file.
+
+## The sandbox did something my home wouldn't
+
+The sandbox is held to Home Assistant's own core by tests on every change, but it can't know everything ([What it can't
+show you](sandbox.md#what-it-cant-show-you)): devices answer at once, values don't drift, integrations' own logic and
+Node-RED flows don't run. If it's none of those, please report it: the steps you took and the automations' YAML are what
+helps. Each difference found becomes a test of its own.
+
+## Undo says "changed since, somewhere else"
+
+What that step changed has been changed since, in Home Assistant's editor, on another board, or by another person.
+**Undo anyway** writes the step's "before" over that change; leaving it keeps what's there now. Nothing is written until
+you choose.
+
+## A change waits for a snapshot, or is refused
+
+Before its first change in a session, the board takes a [snapshot](snapshots.md) of everything it can change. On a big
+home that can take a few seconds ("Taking a snapshot of your home before the first change…"); the button stays busy until
+it's done. If the snapshot can't be taken (storage full, an error), the change isn't made, and the board says so: try
+again, or delete old snapshots in **Tools → Snapshots**.
+
+## Saving rewrote my automations.yaml
+
+Saving an automation or script through Home Assistant's config API (as the board's tools do in Full manager, and as Home
+Assistant's own editor does) rewrites `automations.yaml` or `scripts.yaml`, so YAML comments there are lost. Put
+automations you want to keep comments in into your own YAML files or packages: the board reads those, and won't write
+them.
+
+## After updating, the board looks wrong
+
+- Reload the browser page (an old copy of the board may still be open in a tab).
+- Restart Home Assistant if the update asked for it.
+- If Home Assistant itself was updated, run **Home health → Check every function** to replay your saved checks.
+
+## Taking the integration out
+
+**Settings → Devices & services → Functions Board → Delete**, then remove it in the Marketplace. The page leaves the
+sidebar, and your automations keep running as before. The labels and categories it made stay, as ordinary labels you
+can delete under **Settings → Areas, labels & zones → Labels**. The board's own files in `.storage/functions_board*` can
+be deleted by hand.
+
+## The diagnostics file
+
+**Tools → Help and diagnostics → Diagnostics…** makes a file to attach to an issue or a forum post. Nothing is sent
+anywhere: it's made by your Home Assistant and saved on this device, and you decide where it goes.
+
+You must choose, every time (nothing is ticked to start):
+
+- **Anonymized**: names, IDs, addresses, keys and free text replaced with stand-ins, the same one wherever a thing
+  appears (`light.kitchen` is `light.e3` everywhere), so the shape of the problem is still there.
+- **With real names and IDs**, as they are in Home Assistant. Configs can hold addresses, phone names or keys typed into
+  them: look through the file before you post it anywhere public.
+
+It always has the board's settings, layouts, notes and tests, the list of saved versions, the Node-RED flow summary, and
+the errors the board met (only their kind and code). You can add **a snapshot of the open function** as it is now
+(its automations' and scripts' configs, helpers and devices) and any of its **saved versions**. Home snapshots are never
+in it.
+
+Home Assistant's own **Download diagnostics** (on the integration's page in Settings) can't ask, so it's always
+anonymized.
+
+## Sharing a function
+
+To show someone a function (a forum post asking for help, say), open it, then **Diagnostics…** and tick **As Home
+Assistant YAML instead**. You get one YAML file of its automations, scripts and helpers, in Home Assistant's package
+layout: helpers made in the UI as Home Assistant keeps them, helpers in YAML read back from what Home Assistant shows,
+an automation made from a blueprint as the automation it makes. Anonymized or with real names, as you choose.
+
+It's for reading: what the function uses is your home's. To share an automation for others to use in their own homes,
+Home Assistant's [blueprints](https://www.home-assistant.io/docs/automation/using_blueprints/) are the way.
+
+## Reporting a problem
+
+- **Bugs, and wrong or missing arrows**: open an [issue](https://github.com/ToolAndDieGuy/functions-board/issues/new/choose).
+  The form asks for your versions. A screenshot, the automation's YAML, and a diagnostics file (anonymized is fine) help
+  a lot.
+- **First impressions**: [a short form](https://github.com/ToolAndDieGuy/functions-board/issues/new?template=impressions.yml)
+  that needs nothing from your setup: what Import got right or wrong, what the board showed you, what you tried in the
+  sandbox.
+- **Questions and ideas**: [Discussions](https://github.com/ToolAndDieGuy/functions-board/discussions).

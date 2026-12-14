@@ -219,7 +219,7 @@ export const replacePart = {
       const r = this._rep, m = this._$.modal;
       if (!r) return;
       m.hidden = false;
-      m.innerHTML = dialog({
+      m.innerHTML = dialog({ help: 'replace',
         cls: 'repdlg', wide: true, icon: 'mdi:swap-horizontal-bold', title: T('rep_h'), lead: T('rep_lead'),
         body: `<div class="repmode"></div><div class="repbody"></div><div class="aval" role="alert"></div>`,
         foot: dialogFoot({ primary: { act: 'rep-apply', text: T('rep_apply'), disabled: true }, reason: T('rep_why_pick') }),

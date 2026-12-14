@@ -64,7 +64,7 @@ export const healthPart = {
       if (r.busy && !r.res) body = `<p class="muted" role="status">${T('hh_reading')}</p>`;
       else if (!r.res) body = '';
       else body = this._hhRunSec() + this._hhConflictSec() + this._hhOrphanSec() + this._hhConfigSec() + this._hhRunsSec();
-      m.innerHTML = dialog({
+      m.innerHTML = dialog({ help: 'home-health',
         cls: 'hhdlg', icon: 'mdi:heart-pulse', title: T('hh_title'), lead: T('hh_lead'), wide: true,
         body: (r.err ? `<p class="lgerr" role="alert">${esc(r.err)}</p>` : '') + `<div class="hhbody">${body}</div>`,
         foot: dialogFoot({ cancel: 'close' }),

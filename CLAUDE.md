@@ -22,10 +22,19 @@ function out in a sandbox. Published through HACS. Read this before changing any
   layout work on shapes like a real home's. Its fixtures are invented; a real home's YAML stays out of the repo.
 - `tests/`: everything below. `scripts/`: `bump.js` (version), `gen_sandbox_triggers.py` (see Sandbox),
   `demo_requirements.py` (what `setup.sh` installs before Home Assistant first starts).
-- `README.md` is the short version (what it does, install, a quick tour, what it changes, questions, feedback); the
-  rest is in `docs/guide.md` (every feature, the tour, arrows, Node-RED, accessibility, translating),
-  `docs/sandbox.md` and `docs/what-it-changes.md` (with privacy). A new feature goes in the guide or the sandbox
-  page; the README only when it changes what the board is for.
+- `README.md` is the short version (what it does, install, a quick tour, what it changes, questions, feedback). The
+  documentation is `docs/` (0.33.0): `docs/README.md` is its index; a page per part of the board (`getting-started`,
+  `concepts`, `board`, `big-functions`, `building`, `tune`, `debugging`, `sandbox`, `testing`, `problems`, `home-health`,
+  `replace`, `where-used`, `versions`, `snapshots`, `template-studio`, `import`, `node-red`, `accessibility`,
+  `translating`, `troubleshooting`, `what-it-changes` with privacy); `docs/guide.md` is the one-page overview, each
+  feature linking to its page. **Every release updates the docs**: a new feature or a changed behaviour goes on its
+  page in the same PR (the README only when it changes what the board is for), with a help link to it where it's
+  opened.
+- **Help links** (0.33.0): `helpBtn(where, what)` (`lib/kit.js`) is the ? beside a drawer's ✕, and a dialog made with
+  `dialog()`/`dialogOpen()` takes `help: 'page#anchor'`; both open `docUrl(where)` (`lib/i18n.js`: the project page's
+  `docs/<page>.md` at the tag of the version installed, a plain link in a new tab). About lists the main pages, the
+  first-run screen links Getting started. `tests/static.test.js` holds every `helpBtn`, `help:` and `docUrl` to a page
+  of `docs/` and a heading on it (GitHub's slug), so renaming a heading means updating its links.
 - `docs/images/`: the README's screenshots, and `sandbox.gif` (its first picture: the sandbox's run, step by step),
   taken by `tests/e2e/screens.js` on a fresh test Home Assistant
   in CI (weekly, or by hand: Actions → Weekly → pictures). When they change, the job pushes the new ones to the

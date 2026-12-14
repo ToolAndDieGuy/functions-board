@@ -1,4 +1,4 @@
-import { EXACT_RE, P, QUIET_DAYS, T, TGT_RE, analyze, bothWays, btn, cleanCheck, condText, dialog, dialogFoot, errText, esc, field, findProblems, findQuietAutomations, fmtDurLong, markProblems, probKey, row, runCheck, sbxDoStep, sbxZwLabel, section, seg, shorten, splitDismissed, uid, unhtml } from '../lib/index.js';
+import { analyze, bothWays, btn, cleanCheck, condText, dialog, dialogFoot, errText, esc, EXACT_RE, field, findProblems, findQuietAutomations, fmtDurLong, helpBtn, markProblems, P, probKey, QUIET_DAYS, row, runCheck, sbxDoStep, sbxZwLabel, section, seg, shorten, splitDismissed, T, TGT_RE, uid, unhtml } from '../lib/index.js';
 
 export const problemsPart = {
     /* ======================================================================================================
@@ -101,7 +101,7 @@ export const problemsPart = {
       const sug = this._checkSuggest(), m = this._$.modal;
       this._chkDraft = { sug };
       m.hidden = false;
-      m.innerHTML = dialog({
+      m.innerHTML = dialog({ help: 'testing#saved-checks',
         cls: 'ckdlg', icon: 'mdi:clipboard-check-outline', title: T('chk_save_h'), lead: T('chk_save_lead'),
         body: ''
           + field({ label: T('chk_name'), control: `<input name="ckname" maxlength="160" value="${esc(unhtml(this._chkStepText(g.rec.steps[0])))}">` })
@@ -185,7 +185,7 @@ export const problemsPart = {
       const ids = [...new Set(Object.keys(c.start).concat(c.items, this._model ? [...this._model.nodes.keys()].filter((k) => !k.includes(':')) : []))].sort((a, b) => this._checkName(a).localeCompare(this._checkName(b)));
       const opt = (v, l) => `<option value="${esc(v)}">${esc(l)}</option>`;
       m.hidden = false;
-      m.innerHTML = dialog({
+      m.innerHTML = dialog({ help: 'testing#saved-checks',
         cls: 'ckdlg', icon: 'mdi:clipboard-edit-outline', title: T('chk_edit_h'), lead: T('chk_edit_lead'), wide: true,
         body: ''
           + field({ label: T('chk_name'), control: `<input name="ckname" maxlength="160" value="${esc(c.name)}">` })
@@ -248,7 +248,7 @@ export const problemsPart = {
       delete out.id;
       const m = this._$.modal;
       m.hidden = false;
-      m.innerHTML = dialog({
+      m.innerHTML = dialog({ help: 'testing#saved-checks',
         cls: 'ckdlg', icon: 'mdi:export', title: T('chk_export_h', { name: esc(c.name) }), lead: T('chk_export_lead'),
         body: ''
           + `<textarea class="ckjson" readonly rows="12" aria-label="${esc(T('chk_export_h', { name: c.name }))}">${esc(JSON.stringify(out, null, 2))}</textarea>`
@@ -267,7 +267,7 @@ export const problemsPart = {
       if (this._ver) return;
       const m = this._$.modal;
       m.hidden = false;
-      m.innerHTML = dialog({
+      m.innerHTML = dialog({ help: 'testing#saved-checks',
         cls: 'ckdlg', icon: 'mdi:import', title: T('chk_import_h'), lead: T('chk_import_lead'),
         body: ''
           + `<textarea class="ckjson" rows="12" aria-label="${esc(T('chk_import_h'))}" placeholder="{ &quot;functions_board_check&quot;: 1, … }"></textarea>`
@@ -623,7 +623,7 @@ export const problemsPart = {
           : '';
       const emptyMsg = dismissed ? (qState.hidden.length ? '' : `<div class="muted pad">${T('prob_none_dismissed')}</div>`) : `<div class="muted pad">${T('prob_none')}</div>`;
       const home = !dismissed && !this._ver ? `<div class="pother"><button class="lnk" data-act="hh-open"><ha-icon icon="mdi:heart-pulse"></ha-icon>${T('prob_home_health')}</button></div>` : '';
-      this._put(d, `<div class="dhead"><span class="dtitle">${dismissed ? T('prob_dismissed_title', { fnName: esc(this._fnName(label)) }) : T('prob_title', { fnName: esc(this._fnName(label)) })}</span>${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>`
+      this._put(d, `<div class="dhead"><span class="dtitle">${dismissed ? T('prob_dismissed_title', { fnName: esc(this._fnName(label)) }) : T('prob_title', { fnName: esc(this._fnName(label)) })}</span>${helpBtn('problems', T('prob_chip_h'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>`
         + `<div class="probs"><div class="vnote">${dismissed ? T('prob_dismissed_note') : T('prob_note')}</div>${ps.length ? ps.map(probRow).join('') : emptyMsg}${other ? `<div class="pother">${other}</div>` : ''}${quietSec}${home}</div>`);
       this._fitLitbar && this._fitLitbar();
     },

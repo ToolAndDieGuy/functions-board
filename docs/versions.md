@@ -1,0 +1,127 @@
+# Versions
+
+Save a function as it is, with a name, before you change it. Open a saved version beside what's there now, read what
+changed in plain sentences, try it in the sandbox, and make it active again. [All the documentation](README.md).
+
+![A saved version, "Reminder only", open in a tab beside Now (active): a banner says it's not active and counts what changed since, and the Versions drawer lists the saved versions, each with Open, Try in sandbox, Restore, edit and delete](images/versions.png)
+
+- [What a version keeps](#what-a-version-keeps)
+- [Saving a version](#saving-a-version)
+- [The active version and unsaved changes](#the-active-version-and-unsaved-changes)
+- [Opening a version](#opening-a-version)
+- [Comparing](#comparing)
+- [Trying a version in the sandbox](#trying-a-version-in-the-sandbox)
+- [Making a version active](#making-a-version-active)
+- [Renaming and deleting](#renaming-and-deleting)
+- [Versions, snapshots and Undo](#versions-snapshots-and-undo)
+
+## What a version keeps
+
+A version keeps this function as it is:
+
+- the configs of its automations and scripts;
+- its helpers' settings;
+- what's in it (which items carry its label);
+- the devices its steps use (so a replaced device can be swapped later);
+- its layout: where boxes sit, frames, notes and sections.
+
+Saving one changes nothing in Home Assistant. Versions are kept by the integration (at most 50 per function), shared
+between administrators.
+
+## Saving a version
+
+**Versions** in the toolbar opens the drawer. **Save as a version** asks for a name ("Winter timings", "Before the new
+sensor") and an optional description of what's different about it.
+
+Save one before you change things. A saved version changes only when you save over it on purpose.
+
+## The active version and unsaved changes
+
+The **active** version is the one the function is right now: its automations, scripts, helpers and layout all the same.
+It's pinned at the top of the drawer, marked **active**, with **Save** and **Save as copy**.
+
+Once you change something (boxes moved included), the top row says **Unsaved changes** instead, and how:
+
+- "Changed since *Winter timings* was made active or saved",
+- "The same as *Winter timings* but for the layout",
+- or "Not the same as any version".
+
+**Save** writes over that version, after asking ("*Winter timings* is replaced with the function as it is now…"), and
+**Save as copy** keeps it and saves a new one.
+
+## Opening a version
+
+**Open** on a version opens it in a tab beside **Now** (what's there now, always marked):
+
+- Its board is drawn from the saved configs. Boxes that have changed since, or are only in that version, are marked,
+  and a banner counts what changed ("Changed since: 2. Only in this version: 1. Added since: 1.").
+- Nothing on the tab can change your home, and moving boxes there isn't saved. Tune is read only.
+- **Problems** in a version's tab shows every problem, dismissed ones too.
+- The tab's **↗** opens it in a new window, to see it beside what's there now.
+
+## Comparing
+
+**Compare** on a version says what changed between it and what's there now, or another version (**Up to**), in plain
+words:
+
+- "Waits 15 min instead of 10 min"
+- "Run mode changed from single to restart"
+- a trigger, condition or action added, removed or turned off
+- a helper's setting changed
+- "The board's layout (where boxes sit, frames, notes) is different too."
+
+It reads from the version to the other, so "instead of" is always the newer value.
+
+## Trying a version in the sandbox
+
+**Try in sandbox** runs the saved version in the [sandbox](sandbox.md), without making it active: its automations and
+scripts as they were saved, on a copy of your states now.
+
+## Making a version active
+
+**Make active** (Full manager) makes the function what that version is. The version itself, and every other, stays as it
+was saved.
+
+A dialog lists every change first (**What will change**):
+
+- what gets its saved config or settings back;
+- what was deleted since and comes back;
+- what rejoins the function;
+- what's the same already;
+- what's defined in YAML and can't be restored from here;
+- the board's layout comes back too.
+
+Before anything is written:
+
+- **Saving what's there now.** If it's already a saved version, the dialog says so ("you can go back to it either way").
+  If it isn't (unsaved changes), **Save what's there now as a new version first** is ticked, so nothing is lost unless
+  you untick it.
+- **What was added since** the version was saved: for each automation you choose **Turn off**, **Take it out of the
+  function, and leave it on**, or **Delete from Home Assistant**; other items added since are just taken out of the
+  function (they lose its label). What's shared with another function or used elsewhere is only ever taken out of this
+  function, never turned off or deleted. An automation set up in YAML is turned off instead of deleted.
+- **Devices that were replaced**: if a device the version's steps used is gone, pick the one that replaced it (Home
+  Assistant's device picker) and its steps are pointed at the new device. Left empty, they keep the old device.
+- **What's shared**: if what it writes back is also in another function or used elsewhere, the dialog warns that it
+  changes there too.
+
+Then it writes, through Home Assistant's own config APIs, as its editors do. If anything fails, it says what. Undo
+takes it back, and the version saved first is always there.
+
+## Renaming and deleting
+
+- **Rename or describe** (the pencil): only the saved version's name and description change.
+- **Delete** (the bin): only the saved version is deleted, and nothing in Home Assistant changes, unless you tick
+  something below. The dialog lists what **only this version has**: items still in Home Assistant but in no function,
+  no other version and used by nothing else. Tick any to delete it from Home Assistant too (Full manager); unticked to
+  start.
+- **Download** (each version's download button): the version as a [diagnostics file](troubleshooting.md#the-diagnostics-file),
+  anonymized or with real names, for a bug report.
+
+## Versions, snapshots and Undo
+
+| | What it keeps | When | Good for |
+|---|---|---|---|
+| **A version** | one function | when you save one | "the way it was before I changed the timings" |
+| **A [snapshot](snapshots.md)** | everything the board can change, home-wide | automatically before changes, or by hand | "put back what the board changed yesterday" |
+| **Undo** | the board's last steps in this session | as you work | "I didn't mean that" |
