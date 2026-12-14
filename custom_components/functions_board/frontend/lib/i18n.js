@@ -1,4 +1,4 @@
-export const VERSION = '0.34.0';
+export const VERSION = '0.35.0';
 export const REPO_URL = 'https://github.com/ToolAndDieGuy/functions-board';
 // (0.33.0) a page of the documentation (docs/<page>.md, '#anchor' allowed), for the version installed: a plain link
 // on the project page, as REPO_URL is. tests/static.test.js holds every one to a page and heading that exist.
@@ -3206,7 +3206,7 @@ export const STR = {
     hh_looked_nr: 'Node-RED flows',
     hh_looked_dash: { one: '{n} dashboard', other: '{n} dashboards' },
     hh_logic_title: 'What can\'t work as written',
-    hh_logic_note: 'Steps that ask for something that can\'t happen: a state an entity is never in, an action handed a different kind of entity, a condition waiting for a trigger ID no trigger has. Each is worth a look in Home Assistant\'s editor.',
+    hh_logic_note: 'Steps that ask for something that can\'t happen: a state an entity is never in, an action handed a different kind of entity, a condition waiting for a trigger ID no trigger has, an attribute the entity hasn\'t had in the recorder\'s history. Each is worth a look in Home Assistant\'s editor.',
     hh_logic_none: 'Nothing found that can\'t work as written.',
     hh_at_trigger: 'In a trigger',
     hh_at_condition: 'In a condition',
@@ -3215,6 +3215,11 @@ export const STR = {
     hh_never_near: '{name} waits for {ent} to be "{v}": did you mean "{near}"?',
     hh_never_opts: '{name} waits for {ent} to be "{v}", which isn\'t one of its options now',
     hh_wrong_kind: '{name}: {action} is handed {ent}, a {dom} entity, so it does nothing there',
+    hh_attr: { one: '{name} reads {ent}\'s "{attr}" attribute, which it hasn\'t had in the last day of history', other: '{name} reads {ent}\'s "{attr}" attribute, which it hasn\'t had in the last {n} days of history' },
+    hh_attr_near: { one: '{name} reads {ent}\'s "{attr}" attribute, which it hasn\'t had in the last day: did you mean "{near}"?', other: '{name} reads {ent}\'s "{attr}" attribute, which it hasn\'t had in the last {n} days: did you mean "{near}"?' },
+    hh_attr_has: 'It has had: {list}',
+    hh_attr_has_none: 'It has had no attributes of its own',
+    hh_attr_reading: 'Reading the recorder\'s history for the attributes automations and scripts read…',
     hh_trigger_id: '{name} has a condition for the trigger ID "{tid}", which none of its triggers has',
     hh_tpl_title: 'Templates',
     hh_tpl_reading: 'Reading every template with Home Assistant…',

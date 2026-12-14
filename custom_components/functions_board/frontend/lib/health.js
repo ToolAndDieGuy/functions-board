@@ -1,5 +1,6 @@
 import { TPL_RE, toList } from './constants.js';
 import { FIXED_STATES } from './states.js';
+import { COMMON_ATTRS, DOMAIN_ATTRS, UNRECORDED_ATTRS } from './attrs.js';
 
 // Home health (0.25.0): what's worth a look across the home, from what the board read. Pure: everything comes in.
 // Every finding is "worth a look", never an error, and never says something is safe to remove.
@@ -257,4 +258,94 @@ export function findUnusedBlueprints(bps, cfgs) {
     if (!used.has(path) && !(b && b.error)) out.push({ dom, path, name: (b && b.metadata && b.metadata.name) || path });
   }));
   return out.sort((a, b) => (a.dom + a.path < b.dom + b.path ? -1 : 1));
+}
+
+// ---- (0.35.0) an attribute an entity never has: a state or numeric_state trigger's or condition's `attribute`, and a
+// template's state_attr / is_state_attr / states.<id>.attributes.<name>, held to what the recorder's history shows the
+// entity had (and what it has now). Never reported: an attribute Home Assistant itself names for any entity or for that
+// kind (one may show only in some states: a light's brightness while it's on), one some entity keeps out of the
+// recorder (lib/attrs.js, generated from Home Assistant's code), an entity with no history, one recorded without its
+// attributes, or one that stayed in one state the whole time (an attribute of another state can't have shown).
+const ATTR_TPL = [
+  /\b(?:is_)?state_attr\(\s*(['"])([a-z0-9_]+\.[a-z0-9_]+)\1\s*,\s*(['"])([^'"{}]+)\3/g,
+  /(['"])([a-z0-9_]+\.[a-z0-9_]+)\1\s*\|\s*(?:is_)?state_attr\(\s*(['"])([^'"{}]+)\3/g,
+];
+const ATTR_DOT = /\bstates\.([a-z0-9_]+)\.([a-z0-9_]+)\.attributes(?:\.([A-Za-z_][A-Za-z0-9_]*)|\[\s*['"]([^'"]+)['"]\s*\])/g;
+// → [{ id, at, ent, attr }]
+export function attrRefs(items) {
+  const out = [], seen = new Set();
+  const push = (r) => { const k = r.id + '|' + r.ent + '|' + r.attr + '|' + r.at; if (!seen.has(k)) { seen.add(k); out.push(r); } };
+  (items || []).forEach(({ id, cfg }) => {
+    if (!cfg || typeof cfg !== 'object' || cfg.use_blueprint) return;
+    (function walk(v, at, inTrig) {
+      if (typeof v === 'string') {
+        if (!TPL_RE.test(v)) return;
+        ATTR_TPL.forEach((re) => { re.lastIndex = 0; let m; while ((m = re.exec(v))) push({ id, at, ent: m[2], attr: m[4] }); });
+        ATTR_DOT.lastIndex = 0;
+        let m;
+        while ((m = ATTR_DOT.exec(v))) { const a = m[3] || m[4]; if (a && !['get', 'items', 'keys', 'values'].includes(a)) push({ id, at, ent: m[1] + '.' + m[2], attr: a }); }
+        return;
+      }
+      if (Array.isArray(v)) { v.forEach((x) => walk(x, at, inTrig)); return; }
+      if (!v || typeof v !== 'object') return;
+      const kind = inTrig ? (v.trigger || v.platform) : v.condition;
+      if ((kind === 'state' || kind === 'numeric_state') && typeof v.attribute === 'string' && !TPL_RE.test(v.attribute)) {
+        literalIds(v.entity_id).forEach((e) => push({ id, at, ent: e, attr: v.attribute }));
+      }
+      Object.entries(v).forEach(([k, x]) => walk(x, PLACE[k] || at, inTrig || k === 'triggers' || k === 'trigger' || k === 'wait_for_trigger'));
+    })(cfg, 'action', false);
+  });
+  return out;
+}
+
+// the recorder's history (history/history_during_period with attributes, compressed rows: s, a, lu/lc) → per entity
+// { attrs: Set, states: Set, rows, withAttrs (rows that carried attributes), from (ms, its first row) }
+export function attrSeen(hist) {
+  const out = {};
+  Object.entries(hist || {}).forEach(([id, rows]) => {
+    if (!Array.isArray(rows)) return;
+    const h = { attrs: new Set(), states: new Set(), rows: 0, withAttrs: 0, from: null };
+    rows.forEach((r) => {
+      if (!r) return;
+      h.rows++;
+      if (r.s != null) h.states.add(String(r.s));
+      const t = (r.lu != null ? r.lu : r.lc);
+      if (t != null && (h.from == null || t * 1000 < h.from)) h.from = Math.round(t * 1000);
+      if (r.a && typeof r.a === 'object') { const ks = Object.keys(r.a); if (ks.length) h.withAttrs++; ks.forEach((k) => h.attrs.add(k)); }
+    });
+    out[id] = h;
+  });
+  return out;
+}
+
+const COMMON = new Set(COMMON_ATTRS), UNREC = new Set(UNRECORDED_ATTRS);
+const DOMAIN = Object.fromEntries(Object.entries(DOMAIN_ATTRS).map(([d, l]) => [d, new Set(l)]));
+// a small edit distance, for the attribute it likely meant
+function lev(a, b) {
+  if (Math.abs(a.length - b.length) > 2) return 3;
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[a.length][b.length];
+}
+// refs: attrRefs(); seen: attrSeen(); ctx: { state(id) } → [{ kind: 'unknown_attr', id, at, ent, attr, near, has: [names], from }]
+export function findAttrIssues(refs, seen, ctx) {
+  const out = [];
+  (refs || []).forEach((r) => {
+    const st = ctx.state(r.ent), h = seen && seen[r.ent];
+    if (!st || !h || !h.rows || !h.withAttrs) return;
+    const dom = r.ent.split('.')[0], known = DOMAIN[dom] || new Set();
+    if (COMMON.has(r.attr) || known.has(r.attr) || UNREC.has(r.attr)) return;
+    const has = new Set([...h.attrs, ...Object.keys(st.attributes || {})]);
+    if (has.has(r.attr)) return;
+    const states = new Set([...h.states, String(st.state)]);
+    states.delete('unavailable'); states.delete('unknown');
+    if (states.size < 2) return;
+    const cand = [...new Set([...has, ...known])], low = r.attr.toLowerCase().replace(/[\s-]+/g, '_');
+    const near = cand.find((c) => c.toLowerCase() === low)
+      || (low.length >= 4 ? cand.map((c) => [c, lev(low, c.toLowerCase())]).filter(([, n]) => n <= 2).sort((a, b) => a[1] - b[1] || (a[0] < b[0] ? -1 : 1)).map(([c]) => c)[0] : null)
+      || (low.length >= 4 ? cand.find((c) => c.length >= 4 && (c.startsWith(low) || low.startsWith(c))) : null) || null;
+    out.push({ kind: 'unknown_attr', id: r.id, at: r.at, ent: r.ent, attr: r.attr, near, has: [...has].filter((x) => x !== 'friendly_name').sort(), from: h.from });
+  });
+  return out.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : a.ent < b.ent ? -1 : a.ent > b.ent ? 1 : a.attr < b.attr ? -1 : 1));
 }

@@ -461,6 +461,11 @@ label; American English; the toolbar keeps its words.
   `tplFields`, each parsed by `functions_board/template_parse` `TPL_AT_ONCE` at a time, `tplTraps` kept to `HH_TRAPS`;
   Explain on a row), `findGoneReads` (groups, scenes, helpers' sources, dashboards naming what's gone) and
   `findUnusedBlueprints` (`blueprint/list`). Template Studio's `text_math` trap (a state in arithmetic) came with it.
+  0.35.0: an attribute an entity hasn't had (`attrRefs`: a trigger's or condition's `attribute`, `state_attr`,
+  `is_state_attr`, `states.x.attributes.y`; `_hhAttrs` reads `ATTR_DAYS` (10) of history with attributes,
+  `ATTR_AT_ONCE` entities a call; `attrSeen`, `findAttrIssues`), never one in `lib/attrs.js` (`COMMON_ATTRS`,
+  `DOMAIN_ATTRS`, `UNRECORDED_ATTRS`, generated from Home Assistant's code by `scripts/gen_entity_attrs.py`, `--check`
+  weekly), nor an entity with no history, recorded without attributes (`MATCH_ALL`) or in one state all along.
 - **Why?** (0.26.0, `ui/cause.js`, part `cause`, owns `_cz`; a box's More, drawer mode `cause`; named apart from the
   debugger's "why did or didn't it run", `_renderWhy`): a box's changes (or runs) of the last 24 hours from
   `logbook/get_events`, the one picked followed back by `causeChain` (`lib/cause.js`). What a real logbook writes, and

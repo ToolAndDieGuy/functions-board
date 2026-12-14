@@ -5843,10 +5843,51 @@
  {
   "name": "home health: the templates not read (0.34.0)",
   "file": "custom_components/functions_board/frontend/ui/health.js",
-  "find": "      r.res.tpl = await this._hhTemplates(read.logic, live);",
-  "replace": "      r.res.tpl = { list: [], n: 0, of: 0 };",
+  "find": "        this._hhTemplates(read.logic, live).then((t) => { if (live()) { r.res.tpl = t; this._hhDraw(); } }),",
+  "replace": "        Promise.resolve({ list: [], n: 0, of: 0 }).then((t) => { if (live()) { r.res.tpl = t; this._hhDraw(); } }),",
   "suite": "board-regress",
   "only": "0.34.0",
   "expect": "every template read by Home Assistant's Jinja"
+ },
+ {
+  "name": "home health: the attributes read not checked (0.35.0)",
+  "file": "custom_components/functions_board/frontend/ui/health.js",
+  "find": "      const list = findAttrIssues(refs, attrSeen(hist), { state: (id) => states[id] || null });",
+  "replace": "      const list = [];",
+  "suite": "board-regress",
+  "only": "0.35.0",
+  "expect": "0.35.0 an attribute the light hasn't had"
+ },
+ {
+  "name": "health: an attribute of the entity's kind reported (0.35.0)",
+  "file": "custom_components/functions_board/frontend/lib/health.js",
+  "find": "    if (COMMON.has(r.attr) || known.has(r.attr) || UNREC.has(r.attr)) return;",
+  "replace": "    if (COMMON.has(r.attr) || UNREC.has(r.attr)) return;",
+  "suite": "health",
+  "expect": "its kind's own"
+ },
+ {
+  "name": "health: an entity in one state all along held to its history (0.35.0)",
+  "file": "custom_components/functions_board/frontend/lib/health.js",
+  "find": "    if (states.size < 2) return;",
+  "replace": "",
+  "suite": "health",
+  "expect": "one in one state all along"
+ },
+ {
+  "name": "health: an entity recorded without attributes held to its history (0.35.0)",
+  "file": "custom_components/functions_board/frontend/lib/health.js",
+  "find": "    if (!st || !h || !h.rows || !h.withAttrs) return;",
+  "replace": "    if (!st || !h || !h.rows) return;",
+  "suite": "health",
+  "expect": "one recorded without attributes"
+ },
+ {
+  "name": "health: state_attr in a template not read (0.35.0)",
+  "file": "custom_components/functions_board/frontend/lib/health.js",
+  "find": "        ATTR_TPL.forEach((re) => { re.lastIndex = 0; let m; while ((m = re.exec(v))) push({ id, at, ent: m[2], attr: m[4] }); });",
+  "replace": "",
+  "suite": "health",
+  "expect": "what reads an attribute"
  }
 ]
