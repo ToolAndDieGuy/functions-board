@@ -6389,3 +6389,24 @@ test('0.36.1 Labels: what refers to a label, a hidden function, an area on a fun
   check('0.36.1 Labels: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
+
+// 0.36.2 (a bug hunt on the recovery contract): an Undo whose check can't read is refused, not taken as unchanged
+// (D15); an Undo of a recorder's step that stops partway stays, to carry on (B05)
+test('0.36.2 an Undo whose check can\'t read is refused; one that stops partway stays', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const r = await el(page, async (b) => {
+    let undone = 0;
+    const st = { text: 'x', label: b._data.ui.current, check: async () => { throw Object.assign(new Error('connection lost'), { code: 3 }); }, undo: async () => { undone++; }, redo: async () => {} };
+    b._undoStack = [st]; b._redoStack = [];
+    await b._undo();
+    const first = { undone, undo: b._undoStack.length, toast: b._$.toast.textContent };
+    const st2 = { text: 'y', label: b._data.ui.current, resumable: true, undo: async () => { throw Object.assign(new Error('refused'), { partial: { done: 1, n: 3 } }); }, redo: async () => {} };
+    b._undoStack = [st2]; b._redoStack = [];
+    await b._undo();
+    return { first, second: { undo: b._undoStack.length, redo: b._redoStack.length, toast: b._$.toast.textContent } };
+  });
+  check('0.36.2 an Undo whose check can\'t read: refused, nothing undone, and it says it couldn\'t tell', r.first.undone === 0 && r.first.undo === 1 && /couldn't be read/.test(r.first.toast), r.first);
+  check('0.36.2 an Undo that stops partway: the step stays to carry on, and it says how far it got', r.second.undo === 1 && r.second.redo === 0 && /stopped after 1 of 3/.test(r.second.toast), r.second);
+  await ctx.close();
+});

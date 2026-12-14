@@ -14,6 +14,11 @@ import { errText } from './writer.js';
 const norm = (v) => (Array.isArray(v) && v.every((x) => typeof x === 'string') ? [...v].sort() : v);
 const ID_KEY = { entity: 'entity_id', device: 'device_id', area: 'area_id', floor: 'floor_id', label: 'label_id' };
 
+// (0.36.2) an answer that never came (a time limit, the connection lost, the request not sent): the write may or may
+// not have been made. Home Assistant saying no (an error with its code) is a write not made
+const UNSURE = new Set(['timeout', 'connection_lost', 'not_connected', 3, 1]);
+const unsure = (e) => !!e && (UNSURE.has(e.code) || e instanceof TypeError);
+const NOTHING = Symbol('not read');
 // a label's own settings, as compared and made again
 const LABEL_FIELDS = ['name', 'icon', 'color', 'description'];
 const labelLook = (l) => (l ? Object.fromEntries(LABEL_FIELDS.map((k) => [k, l[k] ?? null])) : 'gone');
@@ -35,11 +40,27 @@ export class Recorder {
   // ---- what's there now (each null when there's nothing). strict (0.23.1): read before a write, so only Home
   // Assistant saying it isn't there counts as nothing; any other failure refuses the write, because an undo built on
   // a guess could delete or blank something that was there all along
+  // (0.36.2, D15) also when only comparing (not strict): a read that failed is never taken as "not there", so a
+  // check can't pass on a connection that dropped; it says it couldn't tell (code unreadable)
   async _read(strict, what, run) {
     try { return await run(); } catch (e) {
       if (isNotFound(e)) return null;
-      if (!strict) return null;
+      if (!strict) throw Object.assign(new Error(`${what} couldn't be read to check it (${errText(e)})`), { code: 'unreadable', cause: e });
       throw Object.assign(new Error(`${what} couldn't be read before changing it, so the change couldn't be taken back; nothing was changed (${errText(e)})`), { code: 'unreadable', cause: e });
+    }
+  }
+  // (0.36.2, B05) a write whose answer didn't come (a time limit, the connection lost) may have been made anyway: what's
+  // there now is read; not made (as it was), the error stands; made (as it was asked), the step is kept and it's done;
+  // not known, the step is kept too, so Undo can put back what was there, and the error says so
+  async _written(step, run) {
+    try { step.result = await run(); return this._push(step); } catch (e) {
+      if (!unsure(e)) throw e;
+      let now = NOTHING;
+      try { now = await step.now(); } catch (x) { now = NOTHING; }
+      if (now !== NOTHING && canon(now) === canon(step.before)) throw e;
+      this._push(step);
+      if (now !== NOTHING && canon(now) === canon(step.after)) return undefined;
+      throw Object.assign(new Error(`Home Assistant didn't answer (${errText(e)}), so whether the change was made isn't known. Undo puts back what was there, if it was made.`), { code: 'unknown_outcome', cause: e });
     }
   }
   _cfg(dom, id, strict) {
@@ -69,13 +90,11 @@ export class Recorder {
   // ---- writes, recorded
   async saveConfig(dom, id, cfg) {
     const before = await this._cfg(dom, id, true);
-    const result = await this.w.saveConfig(dom, id, cfg);
-    return this._push({
-      result,
+    return this._written({
       undo: () => (before ? this.w.saveConfig(dom, id, before) : this.w.deleteConfig(dom, id)),
       redo: () => this.w.saveConfig(dom, id, cfg),
       now: () => this._cfg(dom, id), before, after: cfg,
-    });
+    }, () => this.w.saveConfig(dom, id, cfg));
   }
   async registry(reg, op, data) {
     if (op === 'update') {
@@ -88,10 +107,8 @@ export class Recorder {
       const cats = (c) => Object.fromEntries(scopes.map((sc) => [sc, (c || {})[sc] ?? null]));
       const val = (e, f) => (f === 'categories' && scopes ? cats(e && e.categories) : e ? e[f] ?? null : null);
       const before = Object.assign({}, keyOf, Object.fromEntries(fields.map((f) => [f, val(was, f)])));
-      const result = await this.w.registry(reg, op, data);
       const pick = (e) => (e ? Object.fromEntries(fields.map((f) => [f, norm(val(e, f))])) : null);
       const step = {
-        result,
         undo: () => this.w.registry(reg, 'update', this._mapped(before)),
         redo: () => this.w.registry(reg, 'update', this._mapped(data)),
         now: async () => pick(await this._entry(reg, data)),
@@ -99,7 +116,7 @@ export class Recorder {
       // what it was and what it left, read through the label ids as they are now
       Object.defineProperty(step, 'before', { enumerable: true, get: () => pick(this._mapped(before)) });
       Object.defineProperty(step, 'after', { enumerable: true, get: () => pick(this._mapped(data)) });
-      return this._push(step);
+      return this._written(step, () => this.w.registry(reg, op, data));
     }
     // (0.36.0) a label deleted (Home Assistant takes it off everything that has it, so a merge moves those first):
     // taken back by making it again with its name, icon, color and description, under a new id that the rest of the
@@ -158,18 +175,16 @@ export class Recorder {
       if (labels.length === (e.labels || []).length && labels.every((x) => (e.labels || []).includes(x))) return null;
       return this.w.registry(reg, 'update', Object.assign({}, key, { labels }));
     };
-    const result = await apply(adds, rems);
     // compared on these labels only: has each, or not
     const look = (labels) => Object.fromEntries(this._ids(adds.concat(rems)).map((x) => [x, (labels || []).includes(x)]));
     const step = {
-      result,
       undo: () => apply(rems, adds),
       redo: () => apply(adds, rems),
       now: async () => { const e = await this._entry(reg, key); return e ? look(e.labels) : null; },
     };
     Object.defineProperty(step, 'before', { enumerable: true, get: () => look(this._ids(rems)) });
     Object.defineProperty(step, 'after', { enumerable: true, get: () => look(this._ids(adds)) });
-    return this._push(step);
+    return this._written(step, () => apply(adds, rems));
   }
   // (0.36.1) a label may be deleted only while nothing has it (entities, devices, areas: read now) and it's as it was
   // (its name, icon, color and description); otherwise refused, nothing deleted
@@ -190,14 +205,12 @@ export class Recorder {
       if (!was) throw new Error(`a recorder can't take back an update of ${dom} ${hid}: it isn't there`);
       const before = was ? Object.assign({}, was, { [dom + '_id']: hid }) : null;
       if (before) delete before.id;
-      const result = await this.w.helper(dom, op, data);
       const strip = (x) => { if (!x) return null; const o = Object.assign({}, x); delete o.id; delete o[dom + '_id']; return o; };
-      return this._push({
-        result,
+      return this._written({
         undo: () => this.w.helper(dom, 'update', before),
         redo: () => this.w.helper(dom, 'update', data),
         now: async () => strip(await this._helper(dom, hid)), before: strip(before), after: strip(data),
-      });
+      }, () => this.w.helper(dom, op, data));
     }
     if (op === 'create') {
       const made = await this.w.helper(dom, op, data);
@@ -273,13 +286,28 @@ export class Recorder {
   }
 
   // ---- taking it back
-  async undo() { for (const s of this.steps.slice().reverse()) await s.undo(); }
-  async redo() { for (const s of this.steps) await s.redo(); }
-  // everything still as this left it (dir 'undo') or as it was before (dir 'redo'): nothing changed elsewhere since
+  // (0.36.2, B05) each step knows where it is (s.back: taken back), so an undo or redo that stops partway leaves the
+  // steps done where they are and the rest where they were; doing it again carries on with the rest. The error says
+  // how far it got (partial: { done, n })
+  async undo() { await this._go('undo'); }
+  async redo() { await this._go('redo'); }
+  async _go(dir) {
+    const todo = (dir === 'undo' ? this.steps.slice().reverse() : this.steps).filter((s) => !!s.back === (dir === 'redo'));
+    let done = 0;
+    for (const s of todo) {
+      try { await s[dir](); } catch (e) {
+        throw Object.assign(new Error(errText(e)), { code: e && e.code, cause: e, partial: { done, n: todo.length } });
+      }
+      s.back = dir === 'undo';
+      done++;
+    }
+  }
+  // everything as this left it, each step where it is now (as it left it, or taken back): nothing changed elsewhere
+  // since. dir: which way the change set is about to go (a step's own check is asked with it)
   async unchanged(dir) {
     for (const s of this.steps) {
       if (s.check) { if (!(await s.check(dir))) return false; continue; }
-      const want = dir === 'undo' ? s.after : s.before;
+      const want = s.back ? s.before : s.after;
       if (want === undefined) continue;  // a note with nothing to check that way
       if (canon(await s.now()) !== canon(want)) return false;
     }
@@ -290,6 +318,8 @@ export class Recorder {
   step({ label, text, onUndo, onRedo }) {
     const st = {
       text,
+      // (0.36.2) a step the board may keep in its history after Undo or Redo stopped partway: doing it again carries on
+      resumable: true,
       check: (dir) => this.unchanged(dir),
       undo: async () => { await this.undo(); if (onUndo) await onUndo(); },
       redo: async () => { await this.redo(); if (onRedo) await onRedo(); },

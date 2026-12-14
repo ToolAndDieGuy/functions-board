@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.36.2 (2026-12-14)
+
+### Fixed (from an independent audit: the recovery contract)
+- **Undo never goes ahead on a guess.** A check that couldn't read Home Assistant (the connection dropped) refused
+  nothing before; it was taken as "unchanged", and a read that failed could look like "not there". Now Undo refuses,
+  says it couldn't tell, and offers Undo anyway.
+- **An Undo that stops partway stays in Undo.** A step of several changes is taken back one at a time; if Home Assistant
+  refuses one, the board says how far it got, and Undo again carries on with the rest. Before, the step was dropped.
+- **A change whose answer never came is read back.** Made anyway, it's an ordinary Undo step; not made, nothing is
+  recorded; not known, the board says so and keeps the step. Before, a change made but unanswered had no Undo.
+- **A snapshot missing an automation never covers a change.** If anything couldn't be read while taking the snapshot
+  before a change, the change isn't made. Before, the snapshot was kept without it.
+- **Not knowing whether snapshots can be kept isn't permission to go without.** The board asks again before a change,
+  and doesn't make it while it still can't tell.
+- **A snapshot is on disk before the change it stands for**, its items before its index; one whose items weren't all
+  kept (Home Assistant stopped between the two) isn't offered afterwards. Saved versions are written the same way round.
+
 ## 0.36.1 (2026-12-14)
 
 ### Fixed (from an independent bug hunt)

@@ -356,3 +356,29 @@ async def test_pending_parts_bounded_per_person(hass: HomeAssistant) -> None:
     assert len(mine) == snapmod.MAX_PENDING and toks[-1] in mine and toks[0] not in mine
     tok, why = store.add_part("u1", None, {"bad key": "not a dict"})
     assert tok is None and why and all(p["items"] for p in store._pending.values())
+
+
+async def test_a_snapshot_whose_items_were_not_all_kept_is_let_go(hass: HomeAssistant, hass_ws_client, hass_storage) -> None:
+    """(0.36.2, D02) Home Assistant stopped between writing the index and the items: a snapshot naming an item that
+    isn't kept can't be put back, so on the next start it isn't offered (and a map no snapshot names goes too); one
+    whose items are all there stays. A snapshot is written items first, then index, before it's said to be kept."""
+    hass_storage["functions_board.snapshots"] = {"version": 1, "minor_version": 1, "key": "functions_board.snapshots", "data": {"snapshots": [
+        {"id": "good", "at": 1, "reason": "write", "name": "", "desc": "", "by": "", "print": "p1", "count": 1, "kinds": {"automation": 1}},
+        {"id": "torn", "at": 2, "reason": "write", "name": "", "desc": "", "by": "", "print": "p2", "count": 1, "kinds": {"automation": 1}},
+    ], "policy": {"keep_open": 5, "keep_write": 20}}}
+    hass_storage["functions_board.snapshots.items"] = {"version": 1, "minor_version": 1, "key": "functions_board.snapshots.items", "data": {
+        "items": {"h1": {"x": 1}},
+        "maps": {"good": {"automation:automation.a": "h1"}, "torn": {"automation:automation.b": "h2"}, "stray": {"automation:automation.c": "h1"}},
+    }}
+    await _ready(hass)
+    ws = await hass_ws_client(hass)
+    await ws.send_json_auto_id({"type": "functions_board/snapshots"})
+    kept = [s["id"] for s in (await ws.receive_json())["result"]["snapshots"]]
+    assert kept == ["good"]
+    blobs = hass.data["functions_board"].snapshots.blobs.data
+    assert set(blobs["maps"]) == {"good"} and set(blobs["items"]) == {"h1"}
+    # a snapshot taken now is on disk (both files) when it's said to be kept, not a second later
+    got = await _take(ws, _guest(1), reason="write", what="automation.save")
+    sid = got["result"]["snapshot"]["id"]
+    assert sid in hass_storage["functions_board.snapshots.items"]["data"]["maps"]
+    assert any(s["id"] == sid for s in hass_storage["functions_board.snapshots"]["data"]["snapshots"])
