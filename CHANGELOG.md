@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.30.1 (2026-12-13)
 
 ### Fixed
 - **The sandbox goes in Home Assistant's order in more cases.** When two runs wake at the same moment, one woken inside a

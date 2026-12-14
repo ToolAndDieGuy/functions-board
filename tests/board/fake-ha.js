@@ -160,8 +160,8 @@ class FakeHA {
     await page.goto('http://fake.ha/functions' + (opts.route || ''));
     await page.waitForFunction(() => window.__fbReady === true, null, { timeout: 15000 });
     // and the board has read its data (answers can come late under jitter: a test starts from a board that's up, as a
-    // person does)
-    if (!opts.noWait) await page.waitForFunction(() => { const b = document.querySelector('functions-board'); return !!(b && b._data && !b._booting); }, null, { timeout: 30000 });
+    // person does; one not an admin's reads none)
+    if (!opts.noWait && this.admin !== false) await page.waitForFunction(() => { const b = document.querySelector('functions-board'); return !!(b && b._data && !b._booting); }, null, { timeout: 30000 });
     return { ctx, page };
   }
   _html() { return '<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0"><home-assistant></home-assistant></body></html>'; }
