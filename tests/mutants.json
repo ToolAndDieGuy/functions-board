@@ -5799,5 +5799,54 @@
   "replace": "  return `${REPO_URL}/blob/main/docs/${page}.md${anchor ? '#' + anchor : ''}`;",
   "suite": "static",
   "expect": "the documentation's address is the project page's docs/ at the version installed"
+ },
+ {
+  "name": "health: a state the entity is in counts as never (0.34.0)",
+  "file": "custom_components/functions_board/frontend/lib/health.js",
+  "find": "            if (TPL_RE.test(s) || INPUT_EID.test(s) || ok.has(s)) return;",
+  "replace": "            if (TPL_RE.test(s) || INPUT_EID.test(s)) return;",
+  "suite": "health",
+  "expect": "none for a sensor"
+ },
+ {
+  "name": "health: an old-style group's members held to the action's kind (0.34.0)",
+  "file": "custom_components/functions_board/frontend/lib/health.js",
+  "find": "if (d !== dom && d !== 'group') push(",
+  "replace": "if (d !== dom) push(",
+  "suite": "health",
+  "expect": "an action handed another kind of entity"
+ },
+ {
+  "name": "health: a trigger with no id has none (0.34.0)",
+  "file": "custom_components/functions_board/frontend/lib/health.js",
+  "find": "t.id != null ? String(t.id) : String(i))));",
+  "replace": "t.id != null ? String(t.id) : null)));",
+  "suite": "health",
+  "expect": "a condition for a trigger ID none of the triggers has"
+ },
+ {
+  "name": "health: what's gone not looked for in dashboards (0.34.0)",
+  "file": "custom_components/functions_board/frontend/lib/health.js",
+  "find": "    const g = gone(o.dashIds ? o.dashIds(d.cfg) : []);",
+  "replace": "    const g = [];",
+  "suite": "health",
+  "expect": "what reads something that's gone"
+ },
+ {
+  "name": "template studio: a state in arithmetic not found (0.34.0)",
+  "file": "custom_components/functions_board/frontend/lib/tpl/lint.js",
+  "find": "        if (!readsText(st) || !isNumLit(num) || !st.s) return;\n        add({ id: 'text_math'",
+  "replace": "        if (true) return;\n        add({ id: 'text_math'",
+  "suite": "tpl",
+  "expect": "each trap is found in the template made to show it"
+ },
+ {
+  "name": "home health: the templates not read (0.34.0)",
+  "file": "custom_components/functions_board/frontend/ui/health.js",
+  "find": "      r.res.tpl = await this._hhTemplates(read.logic, live);",
+  "replace": "      r.res.tpl = { list: [], n: 0, of: 0 };",
+  "suite": "board-regress",
+  "only": "0.34.0",
+  "expect": "every template read by Home Assistant's Jinja"
  }
 ]

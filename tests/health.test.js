@@ -1,6 +1,7 @@
 // Home health (0.25.0, lib/health.js): conflicts between automations, helpers nothing uses, configuration and runs.
 // Automations are read by analyze() as the board reads them.
-const { analyze, buildUses, findConflicts, causesOf, intentOf, findOrphans, findConfigIssues, findRunIssues, BUSY_RUNS } = require('./lib/board-lib');
+const lib = require('./lib/board-lib');
+const { analyze, buildUses, findConflicts, causesOf, intentOf, findOrphans, findConfigIssues, findRunIssues, BUSY_RUNS } = lib;
 const { check } = require('./lib/check');
 
 const known = (x) => x;
@@ -103,4 +104,39 @@ const act = (action, entity_id, data) => ({ action, target: { entity_id }, ...(d
   check('... spread over minutes isn\'t', !r.some((x) => x.id === 'automation.d'), r);
   check('a trace of something that isn\'t an automation here is left out', !r.some((x) => !x.id), r);
   check('errors first', r[0].kind === 'error', r.map((x) => x.kind));
+}
+
+// ---- (0.34.0) what can't work as written, what reads something that's gone, blueprints nothing uses
+{
+  const { findLogicIssues, findGoneReads, findUnusedBlueprints, FIXED_STATES } = lib;
+  const S = (entity_id, state, attributes) => ({ entity_id, state, attributes: attributes || {} });
+  const st = { 'cover.garage': S('cover.garage', 'closed'), 'input_select.mode': S('input_select.mode', 'Home', { options: ['Home', 'Away'] }),
+    'binary_sensor.door': S('binary_sensor.door', 'off'), 'sensor.t': S('sensor.t', '5'), 'media_player.tv': S('media_player.tv', 'standby') };
+  const ctx = { state: (id) => st[id] || null };
+  const run = (cfg, id = 'automation.a') => findLogicIssues([{ id, cfg }], ctx);
+  const never = run({ triggers: [{ trigger: 'state', entity_id: 'cover.garage', to: 'opened' }, { trigger: 'state', entity_id: 'input_select.mode', to: 'away' }],
+    conditions: [{ condition: 'state', entity_id: 'binary_sensor.door', state: 'On' }] });
+  check('FIXED_STATES comes from Home Assistant\'s enums (a cover is closed, closing, open or opening; a light on or off)', FIXED_STATES.cover.join() === 'closed,closing,open,opening' && FIXED_STATES.light.join() === 'off,on', FIXED_STATES.cover);
+  check('a state a cover is never in, with the one it likely meant ("opened": "open")', never.some((x) => x.kind === 'never_state' && x.ent === 'cover.garage' && x.value === 'opened' && x.near === 'open' && x.at === 'trigger'), never);
+  check('... an option a select doesn\'t have now, the same but for case ("away": "Away")', never.some((x) => x.ent === 'input_select.mode' && x.near === 'Away' && x.opts), never);
+  check('... a condition\'s state differing only in case ("On": "on")', never.some((x) => x.ent === 'binary_sensor.door' && x.near === 'on' && x.at === 'condition'), never);
+  const fine = run({ triggers: [{ trigger: 'state', entity_id: 'sensor.t', to: 'anything' }, { trigger: 'state', entity_id: 'cover.garage', to: null }, { trigger: 'state', entity_id: 'cover.garage', attribute: 'current_position', to: 50 },
+    { trigger: 'state', entity_id: 'cover.garage', to: ['open', 'unavailable'] }, { trigger: 'state', entity_id: 'media_player.tv', to: 'standby' }, { trigger: 'state', entity_id: 'input_select.mode', to: 'input_select.other' }],
+    conditions: [{ condition: 'state', entity_id: 'cover.gone', state: 'opened' }, { condition: 'state', entity_id: 'binary_sensor.door', state: "{{ 'on' }}" }] });
+  check('... none for a sensor (any state), any change, an attribute, unavailable, the state it\'s in now, a helper\'s state, an entity that\'s gone (that\'s Problems\'), or a template', fine.length === 0, fine);
+  const kinds = run({ actions: [{ action: 'input_number.set_value', target: { entity_id: 'number.level' }, data: { value: 2 } }, { action: 'light.turn_on', target: { entity_id: ['light.a', 'group.all', 'switch.fan'] } }] });
+  check('an action handed another kind of entity (input_number.set_value on a number, light.turn_on on a switch)', kinds.length === 2 && kinds.every((x) => x.kind === 'wrong_kind') && kinds.some((x) => x.ent === 'number.level') && kinds.some((x) => x.ent === 'switch.fan'), kinds);
+  const own = run({ actions: [{ action: 'script.flash', data: { entity_id: 'light.a' } }, { action: 'tts.google_translate_say', data: { entity_id: 'media_player.k' } }, { action: 'homeassistant.turn_on', target: { entity_id: 'switch.x' } },
+    { action: 'notify.mobile_app_phone', data: { message: 'x' } }, { action: 'script.turn_on', target: { entity_id: 'script.flash' } }, { action: 'light.turn_on', target: { entity_id: '{{ x }}' } }] });
+  check('... none for a script\'s own fields, a legacy say action, homeassistant\'s actions, a notify action, script.turn_on, or a template', own.length === 0, own);
+  const ids = run({ triggers: [{ trigger: 'state', entity_id: 'binary_sensor.door', to: 'on', id: 'opened' }, { trigger: 'time', at: '07:00' }],
+    conditions: [{ condition: 'trigger', id: ['opened', '1'] }], actions: [{ if: [{ condition: 'trigger', id: 'closed' }], then: [] }] });
+  check('a condition for a trigger ID none of the triggers has (a trigger with no id has its place: "1")', ids.length === 1 && ids[0].kind === 'trigger_id' && ids[0].tid === 'closed' && ids[0].at === 'action', ids);
+  check('... a script has no triggers of its own: not checked', run({ sequence: [{ condition: 'trigger', id: 'x' }] }, 'script.s').length === 0, null);
+  check('a blueprint automation is its blueprint\'s: not checked', run({ use_blueprint: { path: 'x.yaml', input: { to: 'opened' } } }).length === 0, null);
+  const states = { 'group.g': S('group.g', 'on', { entity_id: ['light.a', 'light.gone'] }), 'scene.s': S('scene.s', 'x', { entity_id: ['light.a'] }), 'light.a': S('light.a', 'on') };
+  const gone = findGoneReads({ states, sources: { 'sensor.m': { entities: ['sensor.x', 'light.a'] } }, dashboards: [{ id: 'd', path: 'dash-d', title: 'D', cfg: {} }], dashIds: () => ['light.a', 'sensor.old'] }, (x) => !!states[x]);
+  check('what reads something that\'s gone: a helper\'s source, a group\'s member, a dashboard\'s card; a scene with all its members there isn\'t', gone.map((x) => x.kind + ':' + x.gone.join()).join('|') === 'helper:sensor.x|group:light.gone|dashboard:sensor.old', gone);
+  const bp = findUnusedBlueprints({ automation: { 'a.yaml': { metadata: { name: 'A' } }, 'b.yaml': { metadata: { name: 'B' } }, 'bad.yaml': { error: 'x' } }, script: { 's.yaml': { metadata: { name: 'S' } } } }, [{ use_blueprint: { path: 'a.yaml' } }, null]);
+  check('blueprints nothing uses (one that can\'t be read left out)', bp.map((x) => x.dom + ':' + x.path).join() === 'automation:b.yaml,script:s.yaml', bp);
 }

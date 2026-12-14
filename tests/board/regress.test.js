@@ -6241,3 +6241,40 @@ test('0.32.0 Make this a setting: a linked pair, live changes, Undo, fixed again
   check('0.32.0 Make this a setting: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
+
+// 0.34.0: Home health catches more. What can't work as written
+// (a state a cover is never in, an action handed another kind of entity, a trigger ID no trigger has), every template's
+// traps (Template Studio's, read by Home Assistant's Jinja; Explain opens on the one found), what reads something that's
+// gone (a group's member, a dashboard's card) and a blueprint nothing uses
+test('0.34.0 Home health: what can\'t work as written, templates, what reads what\'s gone, unused blueprints', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  await fake.setState('sensor.t', '25', { friendly_name: 'T' });
+  fake.autos.hg_a = { alias: 'HG door', triggers: [{ trigger: 'state', entity_id: 'cover.garage_door', to: 'opened', id: 'door' }],
+    conditions: [{ condition: 'trigger', id: 'gate' }], actions: [{ action: 'input_number.set_value', target: { entity_id: 'number.hg_level' }, data: { value: 3 } }] };
+  fake.autos.hg_t = { alias: 'HG warm', triggers: [{ trigger: 'template', value_template: "{{ states('sensor.t') > 20 }}" }], actions: [] };
+  for (const id of ['hg_a', 'hg_t']) await fake._automationSaved(id);
+  await fake.setState('group.hg_lights', 'on', { friendly_name: 'HG lights', entity_id: ['light.bed_light', 'light.hg_gone'] });
+  fake.dashCfgs = { '': { views: [{ cards: [{ type: 'tile', entity: 'sensor.hg_old_sensor' }, { type: 'tile', entity: 'light.bed_light' }] }] } };
+  await until(() => el(page, (b) => (b._hass.states['automation.hg_door'] && b._hass.states['automation.hg_warm'] && b._hass.states['group.hg_lights']) || null), 20000);
+
+  await fbq(page, '.lfoot [data-act="hh-open"]').click();
+  await fbq(page, '.modal .hhdlg .fbsec[data-key="logic"]').waitFor({ timeout: 20000 });
+  const text = (key) => el(page, (b, k) => { const x = b._$.modal.querySelector(`.fbsec[data-key="${k}"]`); return x ? x.textContent.replace(/\s+/g, ' ') : ''; }, key);
+  const logic = await text('logic');
+  check('0.34.0 a state a cover is never in, with the one it likely meant', /HG door waits for Garage Door to be "opened": did you mean "open"\?/.test(logic), logic);
+  check('0.34.0 ... an action handed another kind of entity', /input_number\.set_value is handed .*a number entity, so it does nothing there/.test(logic), logic);
+  check('0.34.0 ... a condition for a trigger ID none of its triggers has', /trigger ID "gate", which none of its triggers has/.test(logic), logic);
+  const tpl = await until(async () => { const x = await text('tpl'); return /HG warm/.test(x) ? x : null; }, 20000);
+  check('0.34.0 every template read by Home Assistant\'s Jinja: a state compared with a number is found', /HG warm/.test(tpl) && /text/.test(tpl), tpl);
+  const gone = await text('gone');
+  check('0.34.0 what reads something that\'s gone: a group\'s member, a dashboard\'s card', /The group HG lights has a member that's gone/.test(gone) && /light\.hg_gone/.test(gone) && /shows an entity that's gone/.test(gone) && /sensor\.hg_old_sensor/.test(gone) && !/light\.bed_light/.test(gone), gone);
+  const orph = await text('orph');
+  check('0.34.0 a blueprint nothing uses is listed with the helpers nothing uses', /blueprint nothing uses/.test(orph), orph);
+  // Explain opens on the template found, its trap there
+  await fbq(page, '.modal .fbsec[data-key="tpl"] [data-act="hh-explain"]').first().click();
+  const ex = await until(() => el(page, (b) => (b._tx && b._tx.traps && b._tx.traps.length && b._tx.traps.map((t) => t.id)) || null), 15000).catch(() => null);
+  check('0.34.0 Explain opens on the template, with its trap', !!ex && ex.includes('text_vs_number'), ex);
+  check('0.34.0 Home health: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});

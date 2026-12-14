@@ -22551,6 +22551,168 @@
    "t": "Template"
   }
  },
+ "trap_text_math": {
+  "ok": true,
+  "source": "{{ states('sensor.t') + 5 }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    28,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "l": 1,
+       "left": {
+        "args": [
+         {
+          "l": 1,
+          "s": [
+           10,
+           20
+          ],
+          "t": "Const",
+          "value": "sensor.t"
+         }
+        ],
+        "dyn_args": null,
+        "dyn_kwargs": null,
+        "kwargs": [],
+        "l": 1,
+        "node": {
+         "ctx": "load",
+         "l": 1,
+         "name": "states",
+         "s": [
+          3,
+          9
+         ],
+         "t": "Name"
+        },
+        "s": [
+         3,
+         21
+        ],
+        "t": "Call"
+       },
+       "right": {
+        "l": 1,
+        "s": [
+         24,
+         25
+        ],
+        "t": "Const",
+        "value": 5
+       },
+       "s": [
+        3,
+        25
+       ],
+       "t": "Add"
+      }
+     ],
+     "s": [
+      3,
+      25
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    28
+   ],
+   "t": "Template"
+  }
+ },
+ "trap_text_math_mul": {
+  "ok": true,
+  "source": "{{ states('sensor.n') * 2 }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    28,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "l": 1,
+       "left": {
+        "args": [
+         {
+          "l": 1,
+          "s": [
+           10,
+           20
+          ],
+          "t": "Const",
+          "value": "sensor.n"
+         }
+        ],
+        "dyn_args": null,
+        "dyn_kwargs": null,
+        "kwargs": [],
+        "l": 1,
+        "node": {
+         "ctx": "load",
+         "l": 1,
+         "name": "states",
+         "s": [
+          3,
+          9
+         ],
+         "t": "Name"
+        },
+        "s": [
+         3,
+         21
+        ],
+        "t": "Call"
+       },
+       "right": {
+        "l": 1,
+        "s": [
+         24,
+         25
+        ],
+        "t": "Const",
+        "value": 2
+       },
+       "s": [
+        3,
+        25
+       ],
+       "t": "Mul"
+      }
+     ],
+     "s": [
+      3,
+      25
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    28
+   ],
+   "t": "Template"
+  }
+ },
  "trap_text_vs_number": {
   "ok": true,
   "source": "{{ states('sensor.t') > 20 }}",

@@ -20,6 +20,8 @@
  "trap_no_default_fn": "{{ float(states('sensor.u')) * 2 }}",
  "trap_text_vs_number": "{{ states('sensor.t') > 20 }}",
  "trap_text_eq_number": "{{ 'yes' if states('sensor.n') == 3 else 'no' }}",
+ "trap_text_math": "{{ states('sensor.t') + 5 }}",
+ "trap_text_math_mul": "{{ states('sensor.n') * 2 }}",
  "trap_states_dot": "{{ states.sensor.gone.state }}",
  "trap_states_dot_attr": "{{ states.light.gone.attributes.brightness }}",
  "trap_not_a_list": "{{ states.light | selectattr('state', 'eq', 'on') | count }}",

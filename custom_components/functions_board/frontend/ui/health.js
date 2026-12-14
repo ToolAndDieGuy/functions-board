@@ -1,4 +1,10 @@
-import { P, T, ORPHAN_DOMAINS, btn, unhtml, dialog, dialogFoot, errText, esc, findConfigIssues, findConflicts, findOrphans, findProblems, findRunIssues, row, section } from '../lib/index.js';
+import { P, T, ENTITY_RE, ORPHAN_DOMAINS, btn, unhtml, dialog, dialogFoot, errText, esc, findConfigIssues, findConflicts, findGoneReads, findLogicIssues, findOrphans, findProblems, findRunIssues, findUnusedBlueprints, row, section, tplFields, tplPlace, tplTraps } from '../lib/index.js';
+
+// (0.34.0) the template traps Home health lists across the home: what stops a template or makes it wrong (not the notes,
+// and not a missing default, which Template Studio says where you're writing one)
+const HH_TRAPS = new Set(['text_vs_number', 'text_eq_number', 'text_math', 'unknown', 'limited', 'not_a_list', 'immutable', 'states_dot', 'no_entity']);
+// how many templates are read at once, and at most
+const TPL_AT_ONCE = 6, TPL_MAX = 1500;
 
 export const healthPart = {
     /* ======================================================================================================
@@ -10,6 +16,10 @@ export const healthPart = {
        Read only: every action opens Home Assistant's own page or the function. Nothing here says something is safe
        to remove.
        Owns _hh (PARTS): { busy, err, res, run }; run: { i, n, label, stop, done: [{ label, failed, unsure, ok }] }.
+       0.34.0: what can't work as written (a trigger id no
+       trigger has, an action handed another kind of entity, a state an entity is never in: findLogicIssues), every
+       template's traps (Template Studio's own, parsed by Home Assistant), what reads something that's gone (groups,
+       scenes, helpers' sources, dashboards: findGoneReads) and blueprints nothing uses.
        ====================================================================================================== */
     async _hhOpen() {
       const r = { busy: true, err: '', res: null, run: null };
@@ -43,7 +53,19 @@ export const healthPart = {
       if (!live()) return;
       const byItem = new Map(Object.keys(states).filter((k) => k.startsWith('automation.') && states[k].attributes && states[k].attributes.id).map((k) => [String(states[k].attributes.id), k]));
       const runs = findRunIssues(Array.isArray(traces) ? traces : [], (i) => byItem.get(String(i)) || null);
-      r.res = { conflicts, orphans, config, broken, runs, looked: read.looked };
+      // (0.34.0) what can't work as written, what reads something that's gone, blueprints nothing uses
+      const logicIssues = findLogicIssues(read.logic.filter((x) => x.cfg), { state: (id) => states[id] || null });
+      const exists = (id) => !!states[id] || this._entMap.has(id);
+      const gone = findGoneReads({ states, sources: read.sources, dashboards: read.dashboards, isGroup: (id) => { const e = this._entMap.get(id); return !!(e && e.platform === 'group'); },
+        dashIds: (cfg) => [...new Set(JSON.stringify(cfg || {}).match(ENTITY_RE) || [])] }, exists);
+      const bps = {};
+      for (const dom of ['automation', 'script']) bps[dom] = await this._ws({ type: 'blueprint/list', domain: dom }, { optional: 'without the blueprints, unused ones aren\'t looked for', fallback: {} });
+      if (!live()) return;
+      const blueprints = findUnusedBlueprints(bps, read.logic.map((x) => x.cfg));
+      r.res = { conflicts, orphans, config, broken, runs, logicIssues, gone, blueprints, tpl: null, looked: read.looked };
+      if (live()) { r.busy = false; this._hhDraw(); }
+      // every template's traps: each read by Home Assistant's own Jinja, a few at a time
+      r.res.tpl = await this._hhTemplates(read.logic, live);
     },
     // the functions an item is in
     _hhFns(id) {
@@ -63,7 +85,7 @@ export const healthPart = {
       r.more = new Map();
       if (r.busy && !r.res) body = `<p class="muted" role="status">${T('hh_reading')}</p>`;
       else if (!r.res) body = '';
-      else body = this._hhRunSec() + this._hhConflictSec() + this._hhOrphanSec() + this._hhConfigSec() + this._hhRunsSec();
+      else body = this._hhRunSec() + this._hhConflictSec() + this._hhLogicSec() + this._hhTplSec() + this._hhGoneSec() + this._hhOrphanSec() + this._hhConfigSec() + this._hhRunsSec();
       m.innerHTML = dialog({ help: 'home-health',
         cls: 'hhdlg', icon: 'mdi:heart-pulse', title: T('hh_title'), lead: T('hh_lead'), wide: true,
         body: (r.err ? `<p class="lgerr" role="alert">${esc(r.err)}</p>` : '') + `<div class="hhbody">${body}</div>`,
@@ -156,6 +178,78 @@ export const healthPart = {
       })).join('') : this._hhNone(T('hh_conf_none')));
       return section({ key: 'conf', title: this._hhHead(T('hh_conf_title'), list.length), body });
     },
+    // ---- (0.34.0) what can't work as written
+    _hhLogicSec() {
+      const list = this._hh.res.logicIssues || [], nm = (k) => esc(this._nameOf(k));
+      const where = { trigger: T('hh_at_trigger'), condition: T('hh_at_condition'), action: T('hh_at_action') };
+      const body = `<p class="vnote">${T('hh_logic_note')}</p>` + (list.length ? list.map((x, i) => {
+        let title;
+        if (x.kind === 'never_state') title = x.near ? T('hh_never_near', { name: nm(x.id), ent: esc(this._nameOf(x.ent)), v: esc(x.value), near: esc(x.near) })
+          : x.opts ? T('hh_never_opts', { name: nm(x.id), ent: esc(this._nameOf(x.ent)), v: esc(x.value) }) : T('hh_never', { name: nm(x.id), ent: esc(this._nameOf(x.ent)), v: esc(x.value) });
+        else if (x.kind === 'wrong_kind') title = T('hh_wrong_kind', { name: nm(x.id), action: esc(x.action), ent: esc(this._nameOf(x.ent)), dom: esc(x.ent.split('.')[0]) });
+        else title = T('hh_trigger_id', { name: nm(x.id), tid: esc(x.tid) });
+        return row({ key: 'lg-' + i + '-' + x.kind + '-' + x.id, cls: 'hhrow', lead: `<ha-icon icon="${x.kind === 'never_state' ? 'mdi:help-rhombus-outline' : x.kind === 'wrong_kind' ? 'mdi:swap-horizontal' : 'mdi:identifier'}"></ha-icon>`,
+          title, sub: esc(`${where[x.at] || ''} · ${this._hhWhere(x.id)}`),
+          actions: [btn({ kind: 'text', act: 'hh-edit', icon: 'mdi:pencil-outline', text: T('hh_open_ha'), data: { key: x.id } })] });
+      }).join('') : this._hhNone(T('hh_logic_none')));
+      return section({ key: 'logic', title: this._hhHead(T('hh_logic_title'), list.length), body });
+    },
+    // ---- (0.34.0) every template's traps (Template Studio's own), each read by Home Assistant's Jinja
+    async _hhTemplates(logic, live) {
+      const all = [];
+      logic.forEach((x) => { if (x.cfg && !x.cfg.use_blueprint) tplFields(x.cfg).forEach((f) => all.push({ id: x.id, f })); });
+      const texts = [...new Set(all.map((x) => x.f.template))].slice(0, TPL_MAX), parsed = new Map();
+      for (let i = 0; i < texts.length; i += TPL_AT_ONCE) {
+        const part = texts.slice(i, i + TPL_AT_ONCE);
+        const got = await Promise.all(part.map((t) => this._ws({ type: 'functions_board/template_parse', template: t }, { optional: 'a template that can\'t be read is left out of the list', fallback: null })));
+        if (!live()) return null;
+        part.forEach((t, j) => parsed.set(t, got[j]));
+      }
+      const exists = (id) => !!this._hass.states[id] || this._entMap.has(id), out = [];
+      all.forEach(({ id, f }) => {
+        const p = parsed.get(f.template);
+        if (!p || !p.ok) return;
+        const traps = tplTraps(p, { limited: !!f.limited, exists }).filter((t) => HH_TRAPS.has(t.id));
+        if (traps.length) out.push({ id, place: f.place, path: f.path, template: f.template, limited: !!f.limited, traps });
+      });
+      return { list: out, n: texts.length, of: all.length };
+    },
+    _hhTplSec() {
+      const t = this._hh.res.tpl;
+      if (!t) return section({ key: 'tpl', title: T('hh_tpl_title'), body: `<p class="muted" role="status">${T('hh_tpl_reading')}</p>` });
+      const nm = (k) => esc(this._nameOf(k));
+      this._hh.tplRows = t.list;
+      const body = `<p class="vnote">${P('hh_tpl_note', t.n)}</p>` + (t.list.length ? t.list.map((x, i) => row({
+        key: 'tpl-' + i + '-' + x.id, cls: 'hhrow', lead: `<ha-icon icon="${x.traps.some((y) => y.sev === 'error') ? 'mdi:alert-circle' : 'mdi:code-braces'}"></ha-icon>`,
+        title: T('hh_tpl_row', { name: nm(x.id), place: esc(tplPlace(x.path)) }),
+        sub: x.traps.map((y) => esc(unhtml(y.text))).join(' · '),
+        actions: [btn({ kind: 'text', act: 'hh-explain', icon: 'mdi:code-braces', text: T('hh_tpl_explain'), data: { i } })],
+        more: this._hhMoreBtn('tpl-' + i, [{ act: 'hh-edit', icon: 'mdi:pencil-outline', text: T('prob_edit', { name: this._nameOf(x.id) }), data: { key: x.id } }], T('hh_tpl_title')),
+      })).join('') : this._hhNone(T('hh_tpl_none')));
+      return section({ key: 'tpl', title: this._hhHead(T('hh_tpl_title'), t.list.length), body });
+    },
+    // Explain, on the template as it is in its automation (its traps there, with their fixes)
+    _hhExplain(i) {
+      const x = this._hh && this._hh.tplRows && this._hh.tplRows[+i];
+      if (!x) return;
+      this._closeModal();
+      this._txOpen({ key: x.id, name: this._nameOf(x.id), sources: [{ place: tplPlace(x.path), template: x.template, limited: x.limited }] });
+    },
+    // ---- (0.34.0) what reads something that's gone
+    _hhGoneSec() {
+      const list = this._hh.res.gone || [];
+      const body = `<p class="vnote">${T('hh_gone_note')}</p>` + (list.length ? list.map((x, i) => {
+        const ids = x.gone.slice(0, 6).join(', ') + (x.gone.length > 6 ? T('and_more', { n: x.gone.length - 6 }) : '');
+        const who = x.kind === 'dashboard' ? esc(x.title) : esc(this._nameOf(x.who));
+        const title = x.kind === 'dashboard' ? P('hh_gone_dash', x.gone.length, { name: who }) : x.kind === 'scene' ? P('hh_gone_scene', x.gone.length, { name: who })
+          : x.kind === 'group' ? P('hh_gone_group', x.gone.length, { name: who }) : P('hh_gone_helper', x.gone.length, { name: who });
+        const act = x.kind === 'dashboard' ? btn({ kind: 'text', act: 'hh-dash', icon: 'mdi:view-dashboard-outline', text: T('hh_gone_open_dash'), data: { path: x.path } })
+          : x.kind === 'scene' ? btn({ kind: 'text', act: 'hh-edit', icon: 'mdi:pencil-outline', text: T('hh_open_ha'), data: { key: x.who } })
+            : btn({ kind: 'text', act: 'hh-settings', icon: 'mdi:cog-outline', text: T('hh_settings'), data: { key: x.who } });
+        return row({ key: 'gone-' + i + '-' + x.who, cls: 'hhrow', lead: '<ha-icon icon="mdi:link-off"></ha-icon>', title, sub: esc(ids) + (x.kind === 'dashboard' ? '' : ' · ' + esc(this._hhWhere(x.who))), actions: [act] });
+      }).join('') : this._hhNone(T('hh_gone_none')));
+      return section({ key: 'gone', title: this._hhHead(T('hh_gone_title'), list.length), body });
+    },
     // ---- helpers nothing uses
     _hhOrphanSec() {
       const { orphans, looked } = this._hh.res;
@@ -164,7 +258,14 @@ export const healthPart = {
         key: 'orph-' + id, cls: 'hhrow', lead: '<ha-icon icon="mdi:link-variant-off"></ha-icon>', title: `<b>${esc(this._nameOf(id))}</b> <small>${esc(id)}</small>`, sub: esc(this._hhWhere(id)),
         actions: [btn({ kind: 'text', act: 'hh-settings', icon: 'mdi:cog-outline', text: T('hh_settings'), data: { key: id } })].concat(this._hhFns(id).length ? [btn({ kind: 'text', act: 'hh-go', icon: 'mdi:crosshairs-gps', text: T('prob_show'), data: { key: id, label: this._hhFns(id)[0] } })] : []),
       })).join('') : this._hhNone(T('hh_orphan_none')));
-      return section({ key: 'orph', title: this._hhHead(T('hh_orphan_title'), orphans.length), body });
+      // (0.34.0) blueprints nothing uses
+      const bp = this._hh.res.blueprints || [];
+      const bpBody = bp.length ? `<h5 class="hhsub">${P('hh_bp_title', bp.length)}</h5>` + bp.map((b) => row({
+        key: 'bp-' + b.dom + '-' + b.path, cls: 'hhrow', lead: '<ha-icon icon="mdi:file-document-outline"></ha-icon>', title: `<b>${esc(b.name)}</b> <small>${esc(b.path)}</small>`,
+        sub: esc(b.dom === 'script' ? T('hh_bp_script') : T('hh_bp_auto')),
+        actions: [btn({ kind: 'text', act: 'hh-bps', icon: 'mdi:open-in-new', text: T('hh_bp_open') })],
+      })).join('') : '';
+      return section({ key: 'orph', title: this._hhHead(T('hh_orphan_title'), orphans.length + bp.length), body: body + bpBody });
     },
     // ---- configuration
     _hhConfigSec() {
@@ -205,6 +306,14 @@ export const healthPart = {
       this._closeModal();
       if (!this._model) { const id = this._itemId(n); if (id) { this._goTo(`/config/${n.domain}/${traces ? 'trace' : 'edit'}/${encodeURIComponent(id)}`); return; } }
       if (traces) this._openTraces(n); else this._openItem(n, true);
+    },
+    _hhDash(path) {
+      this._closeModal();
+      this._goTo('/' + String(path || 'lovelace').replace(/^\/+/, ''));
+    },
+    _hhBlueprints() {
+      this._closeModal();
+      this._goTo('/config/blueprint/dashboard');
     },
     _hhSettings(key) {
       this._closeModal();

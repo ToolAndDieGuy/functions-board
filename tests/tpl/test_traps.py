@@ -29,6 +29,8 @@ CASES = {
     "trap_no_default_fn": ("no_default", TemplateError, "0"),
     "trap_text_vs_number": ("text_vs_number", TemplateError, "True"),
     "trap_text_eq_number": ("text_eq_number", "no", "yes"),
+    "trap_text_math": ("text_math", TemplateError, "30.0"),
+    "trap_text_math_mul": ("text_math", "33", "6.0"),
     "trap_states_dot": ("states_dot", "", "unknown"),
     "trap_states_dot_attr": ("states_dot", TemplateError, "None"),
     "trap_not_a_list": ("not_a_list", TemplateError, "1"),
