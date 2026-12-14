@@ -6340,6 +6340,7 @@ test('0.36.0 Labels: alike merged and undone, taken off, unused deleted, a funct
   // delete one nothing has
   await el(page, (b) => b._lmGo('list'));
   await fbq(page, `.modal .fbsec[data-key="unused"] [data-act="lm-del"][data-lid="${unused}"]`).click();
+  await fbq(page, '.modal [data-act="lm-del-go"]:not([disabled])').click();
   await until(() => !fake.labels.some((l) => l.label_id === unused) || null, 15000);
   check('0.36.0 a label nothing has, deleted', !fake.labels.some((l) => l.label_id === unused), null);
   // a function's label can't be merged away
@@ -6348,5 +6349,43 @@ test('0.36.0 Labels: alike merged and undone, taken off, unused deleted, a funct
   const off = await el(page, (b) => { const x = b._$.modal.querySelector('[data-act="lm-merge-go"]'); return !!x && x.disabled && /function's label/.test(b._$.modal.textContent); });
   check('0.36.0 a function\'s label is never merged away', off, null);
   check('0.36.0 Labels: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+// 0.36.1 (a bug hunt on the label manager): a label an automation targets isn't merged away (B01), a hidden
+// function's label is protected (B02), and an area isn't given a function's label (B13)
+test('0.36.1 Labels: what refers to a label, a hidden function, an area on a function\'s label', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  const mk = async (name) => (await ws(page, { type: 'config/label_registry/create', name })).label_id;
+  const old = await mk('HG old'), neu = await mk('HG new'), hid = await mk('HG hidden fn');
+  await ws(page, { type: 'config/entity_registry/update', entity_id: 'light.bed_light', labels: [old] });
+  fake.autos.hg_tgt = { alias: 'HG targets', triggers: [{ trigger: 'state', entity_id: 'light.ceiling_lights' }], actions: [{ action: 'light.turn_off', target: { label_id: old } }] };
+  await fake._automationSaved('hg_tgt');
+  await until(() => el(page, (b, ids) => ids.every((x) => b._labelMap.has(x)) || null, [old, neu, hid]), 15000);
+  await el(page, (b) => b._loadRegistries());
+  // B01: merge refused while an automation targets the label, and it says which
+  await el(page, (b) => b._lmOpen());
+  await el(page, (b, a) => b._lmGo('merge', a[0]).then(() => { b._lm.into = a[1]; b._lmDraw(); }), [old, neu]);
+  const mtext = await until(async () => { const t = await el(page, (b) => b._$.modal.textContent.replace(/\s+/g, ' ')); return /refer/.test(t) && !/Reading what refers/.test(t) ? t : null; }, 20000);
+  const off = await el(page, (b) => { const x = b._$.modal.querySelector('[data-act="lm-merge-go"]'); return !!x && x.disabled; });
+  check('0.36.1 B01 a label an automation refers to: merge refused, the automation named', off && /HG targets/.test(mtext) && /targets it/.test(mtext), mtext);
+  const writes = fake.calls ? fake.calls.filter((c) => /label_registry\/delete/.test(c.type || '')).length : 0;
+  await el(page, (b) => b._lmMergeGo());
+  check('0.36.1 B01 ... and asked anyway, nothing changed', fake.labels.some((l) => l.label_id === old) && (fake.entities.get('light.bed_light').labels || []).join() === old, { labels: fake.labels.map((l) => l.label_id), writes });
+  // B02: a hidden function's label (its layout kept) is a function's, not a plain label
+  await el(page, (b, l) => { b._data.layouts[l] = { nodes: {} }; }, hid);
+  await el(page, (b) => b._lmGo('list'));
+  const tagged = await el(page, (b, l) => { const r = b._$.modal.querySelector(`[data-key="lbl-${l}"]`); return r ? r.textContent : ''; }, hid);
+  const unused = await el(page, (b) => { const x = b._$.modal.querySelector('.fbsec[data-key="unused"]'); return x ? x.textContent : ''; });
+  await el(page, (b, l) => b._lmGo('merge', l), hid);
+  const hidOff = await until(() => el(page, (b) => { const x = b._$.modal.querySelector('[data-act="lm-merge-go"]'); return x && x.disabled && /function's label/.test(b._$.modal.textContent) ? true : null; }), 15000);
+  check('0.36.1 B02 a hidden function\'s label: tagged, not listed as nothing has it, never merged away', /Hidden function/.test(tagged) && !/HG hidden fn/.test(unused) && hidOff, { tagged, unused });
+  // B13: an area isn't given a function's label; an entity picked with it is
+  const fl = await el(page, (b) => b._data.functions[0]);
+  await el(page, (b, l) => { b._lmGo('one', l); b._lm.add = { area_id: ['kitchen'], entity_id: ['light.kitchen_lights'] }; return b._lmAdd(); }, fl);
+  await until(() => (fake.entities.get('light.kitchen_lights').labels || []).includes(fl) || null, 15000);
+  const said = await el(page, (b) => b._lm.err);
+  check('0.36.1 B13 an area isn\'t given a function\'s label (said so), the entity picked with it is', !(fake.areas.find((a) => a.area_id === 'kitchen').labels || []).includes(fl) && /area/.test(said), { said, area: fake.areas.find((a) => a.area_id === 'kitchen').labels });
+  check('0.36.1 Labels: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });

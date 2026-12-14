@@ -1,4 +1,4 @@
-export const VERSION = '0.36.0';
+export const VERSION = '0.36.1';
 export const REPO_URL = 'https://github.com/ToolAndDieGuy/functions-board';
 // (0.33.0) a page of the documentation (docs/<page>.md, '#anchor' allowed), for the version installed: a plain link
 // on the project page, as REPO_URL is. tests/static.test.js holds every one to a page and heading that exist.
@@ -3179,7 +3179,7 @@ export const STR = {
     lm_alike_row: '"{a}" is alike to "{b}"',
     lm_merge_into: 'Merge into {name}',
     lm_unused_title: 'Labels nothing has',
-    lm_unused_note: 'No automation, script, scene, helper, entity, device or area has these. A function\'s label is never listed here.',
+    lm_unused_note: 'No automation, script, scene, helper, entity, device or area has these. Delete first reads whether anything refers to the label itself. A function\'s label is never listed here.',
     lm_all_title: 'Every label',
     lm_find: 'Find a label',
     lm_find_none: 'No label has that in its name.',
@@ -3189,7 +3189,27 @@ export const STR = {
     lm_open: 'What has it',
     lm_more_a: 'More for {name}',
     lm_merge: 'Merge into another label…',
-    lm_fn_no_merge: 'This is a function\'s label: its layout, pins and checks belong to it. Merge another label into it instead, or delete the function first.',
+    lm_fn_no_merge: 'This is a function\'s label, on the list or hidden: its layout, pins, checks and versions belong to it. Merge another label into it instead, or delete the function first.',
+    lm_fn_hidden: 'Hidden function',
+    lm_checking: 'Reading what refers to this label…',
+    lm_incomplete: 'Some automations, scripts or versions couldn\'t be read, so it can\'t be told whether anything refers to this label. Nothing is changed until they can.',
+    lm_refd: { one: '1 automation, script or dashboard refers to this label itself. It would stop reaching anything, so nothing is changed. Change it to another label first.', other: '{n} automations, scripts or dashboards refer to this label itself. They would stop reaching anything, so nothing is changed. Change them to another label first.' },
+    lm_refs_none: 'No automation, script or dashboard refers to this label itself.',
+    lm_refs_title: 'What refers to this label',
+    lm_refs_note: 'These name "{name}" itself (a target, a template or a dashboard card), not something that has it.',
+    lm_ref_target: 'targets it',
+    lm_ref_template: 'names it in a template',
+    lm_ref_dash: 'a dashboard names it',
+    lm_ref_dash_name: 'Dashboard {name}',
+    lm_alike_plural: '"{a}" may be the plural of "{b}"',
+    lm_one_fn_areas: 'An area isn\'t added to a function\'s label: the board draws entities and devices, not areas.',
+    lm_del_held: 'Something has this label now. Take it off first.',
+    lm_del_say: 'Deletes "{name}". Nothing has it now; what refers to it is read first.',
+    lm_del_title: 'Delete {name}',
+    lm_part_step: 'Part of: {text}',
+    lm_part: '{text}: {done} of {n} done, then it stopped ({err}). Undo takes back what was done.',
+    lm_undo_done: 'Undo what was done',
+    lm_add_area_fn: { one: '1 area wasn\'t given a function\'s label: the board draws entities and devices, not areas.', other: '{n} areas weren\'t given a function\'s label: the board draws entities and devices, not areas.' },
     lm_fn_open: 'Open the function',
     lm_fn_make: 'Make it a function',
     lm_fn_made: '{name} is a function now',

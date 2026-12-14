@@ -5899,31 +5899,6 @@
   "expect": "given it back under its new id"
  },
  {
-  "name": "labels: a merge drops the label instead of moving it (0.36.0)",
-  "file": "custom_components/functions_board/frontend/lib/labels.js",
-  "find": "  const moved = (labels) => { const l = (labels || []).filter((x) => x !== from); if (!l.includes(into)) l.push(into); return l; };",
-  "replace": "  const moved = (labels) => (labels || []).filter((x) => x !== from);",
-  "suite": "labels",
-  "expect": "a merge: everything with the label gets the other"
- },
- {
-  "name": "labels: a plural not alike (0.36.0)",
-  "file": "custom_components/functions_board/frontend/lib/labels.js",
-  "find": "  return k.length > 3 ? k.replace(/(?:es|s)$/, '') : k;",
-  "replace": "  return k;",
-  "suite": "labels",
-  "expect": "labels alike"
- },
- {
-  "name": "labels ui: a function's label offered for merging away (0.36.0)",
-  "file": "custom_components/functions_board/frontend/ui/labels.js",
-  "find": "      const why = u.fn ? T('lm_fn_no_merge') : !into ? T('lm_merge_why') : '';",
-  "replace": "      const why = !into ? T('lm_merge_why') : '';",
-  "suite": "board-regress",
-  "only": "0.36.0",
-  "expect": "never merged away"
- },
- {
   "name": "labels ui: a merge leaves the old label (0.36.0)",
   "file": "custom_components/functions_board/frontend/ui/labels.js",
   "find": "        await rec.registry('label', 'delete', { label_id: from });\n",
@@ -5931,5 +5906,80 @@
   "suite": "board-regress",
   "only": "0.36.0",
   "expect": "the old label deleted"
+ },
+ {
+  "name": "recorder: a label move written from the list read before, not fresh (0.36.1, B03)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "    const apply = async (plus, minus) => {\n      const e = await this._entry(reg, key, true);",
+  "replace": "    const apply = async (plus, minus) => {\n      const e = was;",
+  "suite": "recorder",
+  "expect": "undo takes back only the move, keeping both"
+ },
+ {
+  "name": "recorder: a label something has deleted anyway (0.36.1, B04)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "    if (n) throw Object.assign(new Error(`label \"${lab.name || lid}\" is on ${n} item${n === 1 ? '' : 's'} now, so it wasn't deleted`), { code: 'label_in_use' });",
+  "replace": "",
+  "suite": "recorder",
+  "expect": "B04 a label something has is never deleted"
+ },
+ {
+  "name": "recorder: a label changed elsewhere deleted on redo (0.36.1, B04)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "    if (JSON.stringify(labelLook(lab)) !== JSON.stringify(labelLook(fields))) {",
+  "replace": "    if (false) {",
+  "suite": "recorder",
+  "expect": "and isn't deleted"
+ },
+ {
+  "name": "recorder: a label that isn't there deleted before refusing (0.36.1, B15)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "      if (!was) throw new Error(`a recorder can't take back deleting label ${data.label_id}: it isn't there`);",
+  "replace": "      if (!was) { await this.w.registry('label', 'delete', { label_id: data.label_id }); throw new Error('gone'); }",
+  "suite": "recorder",
+  "expect": "isn't there is refused before anything is written"
+ },
+ {
+  "name": "labels: a plural not alike (0.36.1)",
+  "file": "custom_components/functions_board/frontend/lib/labels.js",
+  "find": "  if (/s$/.test(k) && !/(ss|us|is)$/.test(k)) return k.slice(0, -1);",
+  "replace": "",
+  "suite": "labels",
+  "expect": "maybe a plural"
+ },
+ {
+  "name": "labels: a target naming the label not counted (0.36.1, B01)",
+  "file": "custom_components/functions_board/frontend/lib/labels.js",
+  "find": "    if ((x.refs || []).some((r) => r.ref === 'label:' + lid)) add(x.id, 'target');",
+  "replace": "",
+  "suite": "labels",
+  "expect": "what refers to a label"
+ },
+ {
+  "name": "labels ui: a function's label offered for merging away (0.36.1)",
+  "file": "custom_components/functions_board/frontend/ui/labels.js",
+  "find": "      if (u.fn || (c && c.lid === u.label_id && c.versions)) return T('lm_fn_no_merge');",
+  "replace": "      if (c && c.lid === u.label_id && c.versions) return T('lm_fn_no_merge');",
+  "suite": "board-regress",
+  "only": "0.36",
+  "expect": "never merged away"
+ },
+ {
+  "name": "labels ui: a label something refers to merged anyway (0.36.1, B01)",
+  "file": "custom_components/functions_board/frontend/ui/labels.js",
+  "find": "      if (c.refs.length) return P('lm_refd', new Set(c.refs.map((r) => r.who)).size);",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.36.1",
+  "expect": "a label an automation refers to"
+ },
+ {
+  "name": "labels ui: a hidden function's label treated as plain (0.36.1, B02)",
+  "file": "custom_components/functions_board/frontend/ui/labels.js",
+  "find": "      if (this._data.layouts[lid] || ",
+  "replace": "      if (false && this._data.layouts[lid] || ",
+  "suite": "board-regress",
+  "only": "0.36.1",
+  "expect": "hidden function"
  }
 ]

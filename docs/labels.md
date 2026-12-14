@@ -22,14 +22,18 @@ opens it.
 
 ## Labels alike by name
 
-Labels whose names differ only in case, spaces, punctuation or a plural ("Garage", "garage", "Garage-Doors" and
-"Garage doors"). Often one was meant. Each row offers **Merge into** the one that holds the most (a function's label
-first).
+Labels whose names differ only in case, spaces or punctuation ("Garage doors" and "garage-doors"), in any language.
+Often one was meant. A name that may be an English plural of another ("Garages" and "Garage") is listed as **may be the
+plural of**: only a guess. Each row offers **Merge into** the one that holds the most (a function's label first); it
+opens the merge, which checks first (below).
 
 ## Labels nothing has
 
 Labels no automation, script, scene, helper, entity, device or area has, each with **Delete**. A function's label is
-never listed here, even when the function is empty.
+never listed here, even when the function is empty or hidden.
+
+**Delete** first reads whether anything refers to the label itself (see [Merging labels](#merging-labels)), and deletes
+it only when nothing does and nothing has it at that moment.
 
 ## A label's holders
 
@@ -40,7 +44,11 @@ never listed here, even when the function is empty.
   label picked there isn't labelled itself. An entity set up in YAML has no registry entry, so it can't have labels:
   the board says which.
 
-When the label is a function's, what you add joins the function and what you take off leaves it.
+When the label is a function's, what you add joins the function and what you take off leaves it. An area isn't given a
+function's label: the board draws entities and devices, not areas, so it wouldn't join the function.
+
+Labels are added and taken off one item at a time, each read fresh just before, so a label someone gave the item
+meanwhile is kept.
 
 ## Merging labels
 
@@ -48,8 +56,24 @@ When the label is a function's, what you add joins the function and what you tak
 merge into. Everything with the first label gets the second instead, then the first is deleted. If the label merged
 into is a function's, what had the first joins it.
 
-A function's label can't be merged away: its layout, pins and checks belong to it. Merge another label into it
-instead, or delete the function first ([Building and editing](building.md)).
+Before anything changes, the board reads every automation, script and dashboard for what **refers to the label
+itself**, not to something that has it:
+
+- a target or condition naming it (`target: label_id: …`);
+- a template naming it by its id or its name (`label_entities('…')`, `'…' in labels(…)`);
+- a dashboard card naming it.
+
+Moving everything to another label wouldn't change those: they'd go on naming a label that's gone, and stop reaching
+anything. So while anything refers to it, the merge (and a delete) is refused and lists what does; change those to the
+other label first. If some automation, script or version couldn't be read, it's refused too, because it can't be told.
+It's read again just before the change.
+
+A function's label can't be merged away or deleted here, whether the function is on the list or hidden: its layout,
+pins, checks and versions belong to it. Merge another label into it instead, or delete the function first
+([Building and editing](building.md)).
+
+If a change stops partway (Home Assistant refused one step), the board says how much was done and why it stopped, and
+Undo takes back what was done.
 
 ## Functions and labels
 
@@ -59,6 +83,8 @@ manager's Labels tab does); **Open the function** opens one that already is.
 ## What it changes
 
 Labels only: what has a label, and deleting a label (when merging, or one nothing has). Organize only mode allows
-these. Each change is **one Undo**: undoing a merge makes the deleted label again with its name, icon and color, and
-gives it back to everything that had it. The board takes a snapshot before its first change, as always
+these. Each change is **one Undo**: undoing a merge makes the deleted label again with its name, icon, color and
+description, and gives it back to everything that had it. A label is only ever deleted (by a merge, a delete, or Redo)
+while nothing has it and it's as it was; if someone gave it to something, or changed it, since, Redo is refused and
+nothing is deleted. The board takes a snapshot before its first change, as always
 ([Snapshots and Undo](snapshots.md)).

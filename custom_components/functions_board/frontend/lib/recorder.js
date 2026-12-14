@@ -14,6 +14,10 @@ import { errText } from './writer.js';
 const norm = (v) => (Array.isArray(v) && v.every((x) => typeof x === 'string') ? [...v].sort() : v);
 const ID_KEY = { entity: 'entity_id', device: 'device_id', area: 'area_id', floor: 'floor_id', label: 'label_id' };
 
+// a label's own settings, as compared and made again
+const LABEL_FIELDS = ['name', 'icon', 'color', 'description'];
+const labelLook = (l) => (l ? Object.fromEntries(LABEL_FIELDS.map((k) => [k, l[k] ?? null])) : 'gone');
+
 export class Recorder {
   // w: the write gateway; link: the board's Link (reads only); opt: { state(entity_id) } the state the board holds
   constructor(w, link, opt = {}) {
@@ -99,18 +103,21 @@ export class Recorder {
     }
     // (0.36.0) a label deleted (Home Assistant takes it off everything that has it, so a merge moves those first):
     // taken back by making it again with its name, icon, color and description, under a new id that the rest of the
-    // change set follows (this.ids); made again by deleting it under the id it has then
+    // change set follows (this.ids); made again by deleting it under the id it has then. (0.36.1) Deleted only while
+    // nothing has it and it's as it was: checked from a fresh read at the moment it's deleted, the first time and on
+    // every redo, so a holder added meanwhile (here or elsewhere) is never stripped of it
     if (op === 'delete' && reg === 'label') {
       const was = await this._entry('label', data, true);
       if (!was) throw new Error(`a recorder can't take back deleting label ${data.label_id}: it isn't there`);
+      const fields = Object.fromEntries(LABEL_FIELDS.filter((k) => was[k] != null).map((k) => [k, was[k]]));
+      await this._labelFree(data.label_id, fields);
       const result = await this.w.registry('label', 'delete', { label_id: data.label_id });
       const old = data.label_id, cur = () => (this.ids.has(old) ? this.ids.get(old) : old);
-      const fields = Object.fromEntries(['name', 'icon', 'color', 'description'].filter((k) => was[k] != null).map((k) => [k, was[k]]));
       return this._push({
         result,
         undo: async () => { const again = await this.w.registry('label', 'create', fields); this.ids.set(old, again.label_id); },
-        redo: () => this.w.registry('label', 'delete', { label_id: cur() }),
-        now: async () => ((await this._entry('label', { label_id: cur() })) ? 'there' : 'gone'), before: 'there', after: 'gone',
+        redo: async () => { await this._labelFree(cur(), fields); return this.w.registry('label', 'delete', { label_id: cur() }); },
+        now: async () => labelLook(await this._entry('label', { label_id: cur() })), before: labelLook(fields), after: 'gone',
       });
     }
     if (op === 'create' && (reg === 'label' || reg === 'category')) {
@@ -118,7 +125,11 @@ export class Recorder {
       const s = {
         result: made,
         id: reg === 'label' ? made.label_id : made.category_id,
-        undo: () => this.w.registry(reg, 'delete', reg === 'label' ? { label_id: s.id } : { scope: data.scope, category_id: s.id }),
+        // (0.36.1) a label made is taken back only while nothing has it and it's as it was made
+        undo: async () => {
+          if (reg === 'label') await this._labelFree(s.id, data);
+          return this.w.registry(reg, 'delete', reg === 'label' ? { label_id: s.id } : { scope: data.scope, category_id: s.id });
+        },
         redo: async () => { const again = await this.w.registry(reg, 'create', data); s.id = reg === 'label' ? again.label_id : again.category_id; },
         now: async () => ((await this._entry(reg, reg === 'label' ? { label_id: s.id } : { scope: data.scope, category_id: s.id })) ? 'there' : 'gone'),
         before: 'gone', after: 'there',
@@ -126,6 +137,51 @@ export class Recorder {
       return this._push(s);
     }
     throw new Error(`a recorder can't take back ${reg} ${op}`);
+  }
+  // (0.36.1) labels added to or taken off a registry entry (entity, device or area) as a change, not as a list: each
+  // time it's applied (now, on undo, on redo) the entry is read fresh and only these labels change, so labels given
+  // to it meanwhile, here or elsewhere, are kept. Only what actually changes is recorded (a label it already had
+  // isn't taken off by undo); null, and nothing written, when nothing would change
+  async relabel(reg, id, add = [], remove = []) {
+    const key = { [ID_KEY[reg]]: id };
+    const was = await this._entry(reg, key, true);
+    if (!was) throw Object.assign(new Error(`${reg} ${id} isn't there, so its labels weren't changed`), { code: 'gone' });
+    const had = new Set(was.labels || []);
+    const adds = add.filter((x) => !had.has(x)), rems = remove.filter((x) => had.has(x));
+    if (!adds.length && !rems.length) return null;
+    const apply = async (plus, minus) => {
+      const e = await this._entry(reg, key, true);
+      if (!e) throw Object.assign(new Error(`${reg} ${id} isn't there, so its labels weren't changed`), { code: 'gone' });
+      const P = this._ids(plus), M = new Set(this._ids(minus));
+      const labels = (e.labels || []).filter((x) => !M.has(x));
+      P.forEach((x) => { if (!labels.includes(x)) labels.push(x); });
+      if (labels.length === (e.labels || []).length && labels.every((x) => (e.labels || []).includes(x))) return null;
+      return this.w.registry(reg, 'update', Object.assign({}, key, { labels }));
+    };
+    const result = await apply(adds, rems);
+    // compared on these labels only: has each, or not
+    const look = (labels) => Object.fromEntries(this._ids(adds.concat(rems)).map((x) => [x, (labels || []).includes(x)]));
+    const step = {
+      result,
+      undo: () => apply(rems, adds),
+      redo: () => apply(adds, rems),
+      now: async () => { const e = await this._entry(reg, key); return e ? look(e.labels) : null; },
+    };
+    Object.defineProperty(step, 'before', { enumerable: true, get: () => look(this._ids(rems)) });
+    Object.defineProperty(step, 'after', { enumerable: true, get: () => look(this._ids(adds)) });
+    return this._push(step);
+  }
+  // (0.36.1) a label may be deleted only while nothing has it (entities, devices, areas: read now) and it's as it was
+  // (its name, icon, color and description); otherwise refused, nothing deleted
+  async _labelFree(lid, fields) {
+    const lab = await this._entry('label', { label_id: lid }, true);
+    if (!lab) throw Object.assign(new Error(`label ${lid} isn't there`), { code: 'gone' });
+    if (JSON.stringify(labelLook(lab)) !== JSON.stringify(labelLook(fields))) {
+      throw Object.assign(new Error(`label "${lab.name || lid}" was changed somewhere else, so it wasn't deleted`), { code: 'changed_elsewhere' });
+    }
+    const lists = await Promise.all(['entity', 'device', 'area'].map((r) => this._read(true, `the ${r} registry`, () => this.link.ask({ type: `config/${r}_registry/list` }, { optional: 'read to compare, nothing changed' }))));
+    const n = lists.reduce((sum, list) => sum + (list || []).filter((x) => (x.labels || []).includes(lid)).length, 0);
+    if (n) throw Object.assign(new Error(`label "${lab.name || lid}" is on ${n} item${n === 1 ? '' : 's'} now, so it wasn't deleted`), { code: 'label_in_use' });
   }
   async helper(dom, op, data) {
     const hid = data[dom + '_id'];
