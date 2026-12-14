@@ -165,6 +165,7 @@ The page opens on a short welcome. **Import from my setup** lists the systems it
 
 The integration starts in **Organize only** mode. Creating a function creates a label (and, when importing, files
 pieces with no category under one with the function's name); adding or removing a piece adds or removes that label;
+the **Labels** tool adds or takes off a label, merges one label into another and deletes a label nothing has;
 **Pause** turns the function's automations off and on (and **Turn off** does it for one quiet automation). It never
 edits or deletes automations, scripts, helpers or devices. It raises a Repair when a function's automations or scripts use something
 that's gone.
@@ -204,7 +205,7 @@ asks Home Assistant to render templates. It never calls a service, fires an even
 
 ## Feedback
 
-This is an early release (v0.35.0), and what would help most is hearing how it does in a real home:
+This is an early release (v0.36.0), and what would help most is hearing how it does in a real home:
 
 - What did **Import** get right or wrong about your setup?
 - Did the board show something you didn't know about your own automations (a problem, a loop, a reason one didn't

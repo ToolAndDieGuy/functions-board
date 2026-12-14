@@ -3151,6 +3151,20 @@ export class FunctionsBoard extends HTMLElement {
           'hh-fn': (el) => { this._hhFn(el.dataset.label); },
           'hh-more': (el) => { this._hhMoreMenu(el); },
         },
+        labels: {
+          'lm-open': () => { this._lmOpen(); },
+          'lm-one': (el) => { this._lmGo('one', el.dataset.lid); },
+          'lm-back': () => { this._lmGo('list'); },
+          'lm-more': (el) => { this._lmMoreMenu(el); },
+          'lm-merge': (el) => { this._closeMenu(); this._lmGo('merge', el.dataset.lid, el.dataset.into); },
+          'lm-merge-go': () => this._lmMergeGo(),
+          'lm-del': (el) => this._lmDelete(el.dataset.lid),
+          'lm-off': () => this._lmOff(),
+          'lm-add': () => this._lmAdd(),
+          'lm-fn-make': (el) => { this._closeMenu(); this._lmFnMake(el.dataset.lid); },
+          'lm-fn-open': (el) => { this._closeMenu(); this._lmFnOpen(el.dataset.lid); },
+          'lm-ha': () => { this._closeMenu(); this._lmHa(); },
+        },
         snaps: {
           'snap-open': () => { this._snapOpen(); },
           'snap-take': () => this._snapTake(),
@@ -3203,12 +3217,12 @@ export class FunctionsBoard extends HTMLElement {
     // a field changed: each part looks at it in turn, and the first that knows it handles it
     _onChange(e) {
       const t = e.target;
-      if (this._snapsChange(t) || this._tuneChange(t) || this._diagChange(t) || this._verChange(t) || this._twChange(t) || this._repChange(t) || this._bldChange(t) || this._sbxChange(t) || this._testChange(t) || this._arwChange(t) || this._fnChange(t) || this._mgrChange(t)) return;
+      if (this._lmChange(t) || this._snapsChange(t) || this._tuneChange(t) || this._diagChange(t) || this._verChange(t) || this._twChange(t) || this._repChange(t) || this._bldChange(t) || this._sbxChange(t) || this._testChange(t) || this._arwChange(t) || this._fnChange(t) || this._mgrChange(t)) return;
     }
     // typed into: the same, for what each part reads as it's typed
     _onInput(e) {
       const t = e.target;
-      if (this._twInput(t) || this._tuneInput(t) || this._txInput(t) || this._repInput(t) || this._bldInput(t) || this._testChange(t) || this._arwInput(t) || this._mgrInput(t) || this._findInput(t) || this._fnInput(t) || this._noteInput(t)) return;
+      if (this._lmInput(t) || this._twInput(t) || this._tuneInput(t) || this._txInput(t) || this._repInput(t) || this._bldInput(t) || this._testChange(t) || this._arwInput(t) || this._mgrInput(t) || this._findInput(t) || this._fnInput(t) || this._noteInput(t)) return;
     }
     // a note on the board, typed into
     _noteInput(t) {
@@ -4038,13 +4052,14 @@ export class FunctionsBoard extends HTMLElement {
       }
       return { ids, made };
     }
-    _closeModal() { this._twClosed(); this._txClosed(); this._repClosed(); this._snapClosed(); this._hhClosed(); this._$.modal.hidden = true; this._$.modal.innerHTML = ''; this._editing = null; this._arwDone(); this._tst = null; }
+    _closeModal() { this._twClosed(); this._txClosed(); this._repClosed(); this._snapClosed(); this._hhClosed(); this._lmClosed(); this._$.modal.hidden = true; this._$.modal.innerHTML = ''; this._editing = null; this._arwDone(); this._tst = null; }
     // what the board changes in Home Assistant, in this install's mode (also in strings.json and the README)
     _promise() {
       const full = this._full();
       const li = [
         T('creating_a_function_creates_a'),
         T('adding_or_removing_a_piece'),
+        T('lm_promise'),
         T('pause_and_resume_turn_the'),
         T('pq_promise'),
         T('missing_promise'),

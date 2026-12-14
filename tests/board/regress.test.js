@@ -6300,3 +6300,53 @@ test('0.35.0 Home health: an attribute an entity hasn\'t had in the recorder\'s 
   check('0.35.0 Home health attributes: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
+
+// 0.36.0: the label manager. Labels alike by name merged (an entity's and an area's label moved, the old label
+// deleted), the merge undone in one step (the label made again, under a new id, given back to both), a label taken off
+// what has it, a label nothing has deleted, and a function's label never merged away
+test('0.36.0 Labels: alike merged and undone, taken off, unused deleted, a function\'s label kept', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  const mk = async (name) => (await ws(page, { type: 'config/label_registry/create', name })).label_id;
+  const porch = await mk('HG Porch'), dash = await mk('hg-porch'), unused = await mk('HG unused');
+  await ws(page, { type: 'config/entity_registry/update', entity_id: 'light.ceiling_lights', labels: [porch] });
+  await ws(page, { type: 'config/entity_registry/update', entity_id: 'light.kitchen_lights', labels: [porch] });
+  await ws(page, { type: 'config/entity_registry/update', entity_id: 'light.bed_light', labels: [dash] });
+  await ws(page, { type: 'config/area_registry/update', area_id: 'kitchen', labels: [dash] });
+  await until(() => el(page, (b, ids) => ids.every((x) => b._labelMap.has(x)) || null, [porch, dash, unused]), 15000);
+  await el(page, (b) => b._loadRegistries());
+  await fbq(page, '.lfoot [data-act="lm-open"]').click();
+  const text = (key) => el(page, (b, k) => { const x = b._$.modal.querySelector(`.fbsec[data-key="${k}"]`); return x ? x.textContent.replace(/\s+/g, ' ') : ''; }, key);
+  const alike = await until(async () => { const x = await text('alike'); return /hg-porch/.test(x) ? x : null; }, 15000);
+  check('0.36.0 labels alike by name, the one with fewer merged into the one with more', /"hg-porch" is alike to "HG Porch"/.test(alike) && /hg-porch: 1 other entity, 1 area · HG Porch: 2 other entities/.test(alike), alike);
+  check('0.36.0 a label nothing has is listed', /HG unused/.test(await text('unused')), await text('unused'));
+  // merge, from the row
+  await fbq(page, `.modal .fbsec[data-key="alike"] [data-act="lm-merge"][data-lid="${dash}"]`).click();
+  await fbq(page, '.modal [data-act="lm-merge-go"]:not([disabled])').click();
+  await until(() => (!fake.labels.some((l) => l.label_id === dash) && (fake.entities.get('light.bed_light').labels || []).includes(porch)) || null, 15000);
+  check('0.36.0 merged: the entity and the area have the label merged into, the old label deleted',
+    (fake.entities.get('light.bed_light').labels || []).join() === porch && fake.areas.find((a) => a.area_id === 'kitchen').labels.join() === porch && !fake.labels.some((l) => l.name === 'hg-porch'),
+    { ent: fake.entities.get('light.bed_light').labels, area: fake.areas.find((a) => a.area_id === 'kitchen').labels });
+  check('0.36.0 ... then the label merged into is open, with what has it now', /HG Porch/.test(await el(page, (b) => { const h = b._$.modal.querySelector('#fbdlgtitle'); return h ? h.textContent : ''; })) && /bed_light/.test(await el(page, (b) => b._$.modal.textContent)), null);
+  await el(page, (b) => b._undo());
+  const back = await until(() => { const l = fake.labels.find((x) => x.name === 'hg-porch'); return l && (fake.entities.get('light.bed_light').labels || []).includes(l.label_id) ? l : null; }, 15000).catch(() => null);
+  check('0.36.0 one Undo: the label made again (its id from its name, so often the same), given back to the entity and the area in place of the other',
+    !!back && fake.entities.get('light.bed_light').labels.join() === back.label_id && fake.areas.find((a) => a.area_id === 'kitchen').labels.join() === back.label_id, { back, labels: fake.labels.map((l) => l.name) });
+  // take a label off
+  await el(page, (b, l) => b._lmGo('one', l), porch);
+  await fbq(page, '.modal .lmpick[data-id="light.kitchen_lights"]').check();
+  await fbq(page, '.modal [data-act="lm-off"]:not([disabled])').click();
+  await until(() => !(fake.entities.get('light.kitchen_lights').labels || []).includes(porch) || null, 15000);
+  check('0.36.0 taken off what was ticked only', (fake.entities.get('light.ceiling_lights').labels || []).includes(porch), fake.entities.get('light.ceiling_lights').labels);
+  // delete one nothing has
+  await el(page, (b) => b._lmGo('list'));
+  await fbq(page, `.modal .fbsec[data-key="unused"] [data-act="lm-del"][data-lid="${unused}"]`).click();
+  await until(() => !fake.labels.some((l) => l.label_id === unused) || null, 15000);
+  check('0.36.0 a label nothing has, deleted', !fake.labels.some((l) => l.label_id === unused), null);
+  // a function's label can't be merged away
+  const fl = await el(page, (b) => b._data.functions[0]);
+  await el(page, (b, l) => b._lmGo('merge', l), fl);
+  const off = await el(page, (b) => { const x = b._$.modal.querySelector('[data-act="lm-merge-go"]'); return !!x && x.disabled && /function's label/.test(b._$.modal.textContent); });
+  check('0.36.0 a function\'s label is never merged away', off, null);
+  check('0.36.0 Labels: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});

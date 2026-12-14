@@ -466,6 +466,13 @@ label; American English; the toolbar keeps its words.
   `ATTR_AT_ONCE` entities a call; `attrSeen`, `findAttrIssues`), never one in `lib/attrs.js` (`COMMON_ATTRS`,
   `DOMAIN_ATTRS`, `UNRECORDED_ATTRS`, generated from Home Assistant's code by `scripts/gen_entity_attrs.py`, `--check`
   weekly), nor an entity with no history, recorded without attributes (`MATCH_ALL`) or in one state all along.
+- **Labels** (0.36.0, `lib/labels.js`, `ui/labels.js`, part `labels`, owns `_lm`; the list's Tools): `labelUsage` (every
+  label's holders by `LABEL_KINDS`, from the registries the board holds), `labelsAlike` (`labelKey`: case, spaces,
+  punctuation and a plural's s aside), `mergeWrites`, `labelWrite`. Views `list` | `one` (holders with ticks, Home
+  Assistant's target picker to add) | `merge`. Every change through a recorder (`_lmWrite`: the gateway's
+  `ready('labels', 'organise')`, then one step). The Recorder takes back a label's delete (`registry('label',
+  'delete')`: made again with its fields, and `this.ids` maps the old id to the new one for every labels list in the
+  change set, so a merge's relabels undo onto it). A function's label is never merged away or deleted there.
 - **Why?** (0.26.0, `ui/cause.js`, part `cause`, owns `_cz`; a box's More, drawer mode `cause`; named apart from the
   debugger's "why did or didn't it run", `_renderWhy`): a box's changes (or runs) of the last 24 hours from
   `logbook/get_events`, the one picked followed back by `causeChain` (`lib/cause.js`). What a real logbook writes, and

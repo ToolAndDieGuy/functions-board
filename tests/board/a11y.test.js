@@ -190,6 +190,14 @@ test('a11y', async ({ browser }) => {
     await el(page, (b) => b._hhOpen()); await fbq(page, '.modal .hhdlg .fbsec[data-key="runs"]').waitFor({ timeout: 10000 });
     await audit(page, 'home health', found);
     await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
+    // 0.36.0: the label manager: the list, a label's holders (one ticked), merging
+    await el(page, (b) => b._lmOpen()); await fbq(page, '.modal .lmdlg .fbsec[data-key="all"]').waitFor({ timeout: 10000 });
+    await audit(page, 'labels', found);
+    await el(page, (b) => b._lmGo('one', b._data.functions[0])); await fbq(page, '.modal .lmdlg .lmpick').first().check();
+    await audit(page, 'labels: a label', found);
+    await el(page, (b) => b._lmGo('merge', (b._labels.find((x) => !b._data.functions.includes(x.label_id)) || b._labels[0]).label_id));
+    await audit(page, 'labels: merge', found);
+    await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
     // 0.26.0: Why?, with a chain from a change back to a person, a run among it
     { const now = Date.now() / 1000, fake = current.fake;
       fake.logbook = [

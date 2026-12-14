@@ -123,6 +123,12 @@ trigger ID no trigger has, an attribute the entity hasn't had in its history), e
 uses, configuration and runs across the whole home, and **Check every function** after an update.
 [Home health](home-health.md)
 
+## Labels
+
+Every label with what has it across every kind, labels alike by name, labels nothing has, adding a label to more or
+taking it off, merging one label into another, and making a label a function. One Undo each.
+[Labels](labels.md)
+
 ## Replacing an entity or a device
 
 When a device dies or an entity is renamed, **Replace…** changes everything that used the old one. [Replace](replace.md)
