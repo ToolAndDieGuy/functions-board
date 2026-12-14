@@ -46,7 +46,7 @@ function pretend(o = {}) {
     { entity_id: 'script.left_over', platform: 'script', unique_id: 'left_over' },
   ].concat(Array.from({ length: o.many || 0 }, (_, i) => ({ entity_id: 'automation.a' + i, platform: 'automation', unique_id: 'a' + i })));
   const clock = { t: 1000 };
-  return { calls, live, clock, snaps: new HomeSnapshots(link, { ok: () => o.ok !== false, entities: () => ents, loaded: (id) => id !== 'script.left_over', now: () => clock.t }) };
+  return { calls, live, clock, snaps: new HomeSnapshots(link, Object.assign({ ok: () => o.ok !== false, entities: () => ents, loaded: (id) => id !== 'script.left_over', now: () => clock.t }, o.state ? { state: o.state, probe: o.probe } : {})) };
 }
 const refused = async (p) => { try { await p; return null; } catch (e) { return e; } };
 
@@ -196,5 +196,28 @@ const refused = async (p) => { try { await p; return null; } catch (e) { return 
     const { snaps } = pretend();
     await snaps.gather();
     check('gather: no stored config (a 404) is not a failed read', snaps.missed.length === 0, snaps.missed);
+  }
+  {
+    // (0.36.2, D01) a snapshot missing an automation never stands for a write: refused, nothing kept, the write refused
+    const { snaps, calls } = pretend({ failApi: (p) => p === 'config/automation/config/1001' });
+    const e = await refused(snaps.beforeWrite({ kind: 'automation.save' }));
+    const sent = calls.map((c) => c.a[0] && c.a[0].type);
+    check('D01 a snapshot that couldn\'t read an automation: refused, so the write is refused (no_snapshot), and nothing was kept',
+      e && e.code === 'no_snapshot' && e.cause && e.cause.code === 'incomplete' && !sent.includes('functions_board/snapshot_take'), { e: e && e.message, sent });
+    const e2 = await refused(snaps.take('named', { name: 'x' }));
+    check('D01 ... a named one too', e2 && e2.code === 'incomplete', e2 && e2.message);
+  }
+  {
+    // (0.36.2, D31) not known whether snapshots can be kept: asked again before the write; still not known, refused
+    let asked = 0;
+    const { snaps } = pretend({ state: () => 'unknown', probe: async () => { asked++; return 'unknown'; } });
+    const e = await refused(snaps.beforeWrite({ kind: 'automation.save' }));
+    check('D31 not known whether snapshots can be kept: asked again, and still not known, the write is refused', e && e.code === 'no_snapshot' && asked === 1, e && e.message);
+    let st = 'unknown';
+    const p2 = pretend({ state: () => st, probe: async () => { st = 'yes'; return 'yes'; } });
+    const r = await p2.snaps.beforeWrite({ kind: 'automation.save' });
+    check('D31 ... asked again and it can: the snapshot is taken', !!(r && r.snapshot), r);
+    const p3 = pretend({ state: () => 'no' });
+    check('D31 ... a Home Assistant that keeps none: no snapshot, the write goes on', (await p3.snaps.beforeWrite({ kind: 'x' })) === null, null);
   }
 })();

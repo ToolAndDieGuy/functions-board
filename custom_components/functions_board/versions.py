@@ -201,8 +201,9 @@ class Versions:
             if old_id == active_id:
                 self.active.pop(label, None)
         snaps[vid] = snapshot
-        self._save()
+        # (0.36.2, D02) the snapshot before the list that names it
         self._save_blobs(label)
+        self._save()
         return {**version, "snapshot": snapshot}, None
 
     def overwrite(self, label: str, vid: str, by: str, snapshot: dict[str, Any], print_: str) -> tuple[dict[str, Any] | None, str | None]:
@@ -219,8 +220,9 @@ class Versions:
             return None, "full"
         v.update({"print": print_, "size": size, "at": int(time.time() * 1000), "by": by, "auto": False})
         self._blobs.setdefault(label, {})[vid] = snapshot
-        self._save()
+        # (0.36.2, D02) the snapshot before the list that names it
         self._save_blobs(label)
+        self._save()
         return {**v, "snapshot": snapshot}, None
 
     def set_active(self, label: str, vid: str | None, print_: str = "") -> bool:
@@ -267,8 +269,9 @@ class Versions:
                 self.active.pop(label, None)
             if (snaps := self._blobs.get(label)) is not None:
                 snaps.pop(vid, None)
-        self._save()
+        # (0.36.2, D02) the snapshot before the list that names it
         self._save_blobs(label)
+        self._save()
         return True
 
     def counts(self) -> dict[str, Any]:

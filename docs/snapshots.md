@@ -35,8 +35,17 @@ sections).
 
 **When something changed elsewhere.** Before undoing, the board reads what's there now. If what a step changed has been
 changed since (in Home Assistant's editor, on another board, by another person), Undo says so ("changed since,
-somewhere else") and offers **Undo anyway**, rather than silently writing over that change. If it can't read something,
-it refuses rather than guess.
+somewhere else") and offers **Undo anyway**, rather than silently writing over that change. If it can't read something
+(the connection dropped, a time limit), it refuses rather than guess, says it couldn't tell, and offers **Undo anyway**
+the same way: a read that failed is never taken to mean "not there".
+
+**When an Undo stops partway.** A step that made several changes is taken back one change at a time. If Home Assistant
+refuses one, the board says how far it got ("stopped after 1 of 3") and keeps the step in Undo: the changes already
+taken back stay so, and pressing **Undo** again carries on with the rest. Redo works the same way.
+
+**When Home Assistant doesn't answer.** A change whose answer never comes (a time limit, the connection lost) may have
+been made anyway. The board reads what's there: made, it's an ordinary step you can undo; not made, nothing is
+recorded; if even that can't be read, it says it doesn't know, and keeps the step so Undo can put back what was there.
 
 The last 50 steps are kept until you leave the page. For anything older, use a snapshot.
 
@@ -57,7 +66,10 @@ Each item is kept once, however many snapshots hold it, so a snapshot that chang
 
 - **On opening**: a few seconds after the board opens (kept only when something changed since the newest one).
 - **Before a change**: before the first change the board makes in a session. If it can't be taken, the change isn't
-  made. The one taken on opening counts as this one when nothing was heard to change since and it's under two minutes
+  made. If anything couldn't be read while taking it (an automation whose config didn't come back), it isn't taken
+  either, and the change isn't made: a snapshot missing what the change touches couldn't put it back. If the board
+  can't tell whether this Home Assistant keeps snapshots (the question failed), it asks again before the change, and
+  doesn't make it while it still can't tell. The one taken on opening counts as this one when nothing was heard to change since and it's under two minutes
   old. While a change waits for a snapshot, the board says "Taking a snapshot of your home before the first change…", and the button you
   pressed stays busy until it's done.
 - **When you open Home Assistant's editor** from the board on something made in the UI: in the background, if the
@@ -65,7 +77,12 @@ Each item is kept once, however many snapshots hold it, so a snapshot that chang
 - **Named**: when you take one ([below](#taking-a-named-snapshot)).
 - **Before putting one back**: a snapshot of how things are now, so a put-back can be put back too.
 
-Taking a snapshot changes nothing in Home Assistant.
+Taking a snapshot changes nothing in Home Assistant. A snapshot is on disk, its items first and then the index naming
+them, before the change it stands for goes ahead. If Home Assistant stopped between the two, the snapshot isn't
+offered afterwards (its items weren't all kept), rather than offered and failing to put back.
+
+Snapshots are kept in the integration's shared store. A board set up to keep its data per person takes none; there,
+Undo is the way back.
 
 ## The Snapshots dialog
 

@@ -47,6 +47,10 @@ export class HomeSnapshots {
   constructor(link, opt = {}) {
     this.link = link;
     this.ok = opt.ok || (() => true);
+    // (0.36.2, D31) whether snapshots can be kept: 'yes', 'no' (this Home Assistant keeps none) or 'unknown' (the
+    // question failed); probe() asks again. Without these, ok() decides
+    this.state = opt.state || (() => (this.ok() ? 'yes' : 'no'));
+    this.probe = opt.probe || null;
     this.entities = opt.entities || (() => []);
     this.loaded = opt.loaded || (() => true);
     this.now = opt.now || (() => Date.now());
@@ -61,6 +65,12 @@ export class HomeSnapshots {
   // ---- what the board reads (nothing is changed). (0.23.1) A read that fails for any reason but "not there" (a time
   // limit, an error) is tried once more; one still failing is in this.missed, not taken as absent
   async gather() {
+    const { items, missed } = await this._gather();
+    this.missed = missed;
+    return items;
+  }
+  // (0.36.2) what was read and what couldn't be, for this gather alone (two at once don't share what they missed)
+  async _gather() {
     const items = {}, ents = this.entities() || [];
     const jobs = [];
     // not there (no stored config, a helper domain not set up): nothing; anything else is a read that failed
@@ -104,9 +114,8 @@ export class HomeSnapshots {
     };
     const again = await run(jobs);
     const still = again.length ? await run(again.map((x) => x.j)) : [];
-    this.missed = still.map((x) => x.n);
     // in a fixed order, whatever order the answers came in
-    return Object.fromEntries(Object.keys(items).sort().map((k) => [k, items[k]]));
+    return { items: Object.fromEntries(Object.keys(items).sort().map((k) => [k, items[k]])), missed: still.map((x) => x.n) };
   }
 
   // ---- what's there now, read the same way, for a restore to compare with (nothing is kept)
@@ -121,8 +130,12 @@ export class HomeSnapshots {
   }
 
   // ---- taking one: reason 'open' | 'write' | 'named'; o: { name, desc, cause }
+  // (0.36.2, D01) refused when anything couldn't be read: a snapshot missing an automation can't put that automation
+  // back, so it must never stand for the write that changes it (or for anything else)
   async take(reason, o = {}) {
-    const items = await this.gather();
+    const { items, missed } = await this._gather();
+    this.missed = missed;
+    if (missed.length) throw Object.assign(new Error(`${missed.length} item${missed.length === 1 ? '' : 's'} couldn't be read from Home Assistant just now (${missed.slice(0, 3).join(', ')}${missed.length > 3 ? ', …' : ''}), so a snapshot couldn't hold them`), { code: 'incomplete', missed });
     let token;
     for (const part of snapParts(items)) {
       const r = await this.link.ask(Object.assign({ type: 'functions_board/snapshot_part', items: part }, token ? { token } : {}));
@@ -165,7 +178,12 @@ export class HomeSnapshots {
   // ---- the write gateway's hook: the first write of this session waits for a snapshot, and every write asked
   // while it's taken waits for the same one; if it can't be taken, the write doesn't happen (asked again next time)
   async beforeWrite(what) {
-    if (!this.ok()) return null;
+    // (0.36.2, D31) snapshots this Home Assistant can't keep: none, and the write goes on (as the docs say); not known
+    // whether it can (the question failed): asked again, and still not known, the write doesn't happen
+    let st = this.state();
+    if (st === 'unknown' && this.probe) st = await this.probe();
+    if (st === 'no') return null;
+    if (st !== 'yes') throw Object.assign(new Error('whether a snapshot can be taken couldn\'t be read from Home Assistant, so nothing was changed'), { code: 'no_snapshot' });
     if (!this._first && this._failed && this.now() - this._failed.at < SNAP_RETRY_MS) throw this._failed.error;
     if (!this._first) {
       this._first = this._stands().then((r) => r || this.take('write', { cause: what && what.kind })).catch((e) => {

@@ -1,4 +1,4 @@
-export const VERSION = '0.36.1';
+export const VERSION = '0.36.2';
 export const REPO_URL = 'https://github.com/ToolAndDieGuy/functions-board';
 // (0.33.0) a page of the documentation (docs/<page>.md, '#anchor' allowed), for the version installed: a plain link
 // on the project page, as REPO_URL is. tests/static.test.js holds every one to a page and heading that exist.
@@ -1324,6 +1324,9 @@ export const STR = {
     redo_shift_z: 'Redo: {text} ({key}+Shift+Z)',
     nothing_to_redo: 'Nothing to redo',
     changed_since_somewhere_else: '{text}: changed since, somewhere else.',
+    undo_cant_check: '"{text}" wasn\'t done: whether it was changed somewhere else since couldn\'t be read ({message}).',
+    undo_partial: '{dir} of "{text}" stopped after {done} of {n} ({message}). {dir} again to try the rest.',
+    undo_again: 'It\'s still there to try again.',
     undo_anyway: 'Undo anyway',
     redo_anyway: 'Redo anyway',
     undone: 'Undone: ',

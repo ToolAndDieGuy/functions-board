@@ -4175,8 +4175,8 @@
  {
   "name": "undo: a step refused for no snapshot is dropped (0.22.2)",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "          if (e && e.code === 'no_snapshot') from.push(st);\n",
-  "replace": "",
+  "find": "          if ((e && e.code === 'no_snapshot') || st.resumable) from.push(st);\n",
+  "replace": "          if (st.resumable) from.push(st);\n",
   "suite": "board-regress",
   "only": "0.22.2 an Undo refused",
   "expect": "0.22.2 Undo refused for no snapshot: the step is still there"
@@ -4547,16 +4547,16 @@
  {
   "name": "recorder: a read that failed taken as new (0.23.1)",
   "file": "custom_components/functions_board/frontend/lib/recorder.js",
-  "find": "      if (!strict) return null;\n",
-  "replace": "      return null;\n",
+  "find": "      if (!strict) throw Object.assign(new Error(`${what} couldn't be read to check it (${errText(e)})`), { code: 'unreadable', cause: e });\n      throw",
+  "replace": "      if (!strict) throw Object.assign(new Error(`${what} couldn't be read to check it (${errText(e)})`), { code: 'unreadable', cause: e });\n      return null;\n      throw",
   "suite": "recorder",
   "expect": "saveConfig: a read that fails"
  },
  {
   "name": "gather: a failed read taken as absent (0.23.1)",
   "file": "custom_components/functions_board/frontend/lib/homesnap.js",
-  "find": "    const again = await run(jobs);\n    const still = again.length ? await run(again.map((x) => x.j)) : [];\n    this.missed = still.map((x) => x.n);",
-  "replace": "    await run(jobs);\n    this.missed = [];",
+  "find": "    const again = await run(jobs);\n    const still = again.length ? await run(again.map((x) => x.j)) : [];",
+  "replace": "    await run(jobs);\n    const still = [];",
   "suite": "homesnap",
   "expect": "gather: one failing twice is named in missed"
  },
@@ -5981,5 +5981,54 @@
   "suite": "board-regress",
   "only": "0.36.1",
   "expect": "hidden function"
+ },
+ {
+  "name": "recorder: a check whose read failed taken as not there (0.36.2, D15)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "      if (!strict) throw Object.assign(new Error(`${what} couldn't be read to check it (${errText(e)})`), { code: 'unreadable', cause: e });\n",
+  "replace": "      if (!strict) return null;\n",
+  "suite": "recorder",
+  "expect": "D15 a check whose read failed"
+ },
+ {
+  "name": "recorder: a write made but its answer lost isn't recorded (0.36.2, B05)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "      if (!unsure(e)) throw e;\n",
+  "replace": "      throw e;\n",
+  "suite": "recorder",
+  "expect": "B05 made, answer lost"
+ },
+ {
+  "name": "recorder: an undo that stopped partway starts over (0.36.2, B05)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "      s.back = dir === 'undo';\n",
+  "replace": "",
+  "suite": "recorder",
+  "expect": "undo again carries on with the rest only"
+ },
+ {
+  "name": "homesnap: a snapshot missing an automation stands for a write (0.36.2, D01)",
+  "file": "custom_components/functions_board/frontend/lib/homesnap.js",
+  "find": "    if (missed.length) throw Object.assign(new Error(`${missed.length} item",
+  "replace": "    if (false) throw Object.assign(new Error(`${missed.length} item",
+  "suite": "homesnap",
+  "expect": "D01"
+ },
+ {
+  "name": "homesnap: snapshots not known to be kept taken as none (0.36.2, D31)",
+  "file": "custom_components/functions_board/frontend/lib/homesnap.js",
+  "find": "    if (st !== 'yes') throw Object.assign(new Error('whether a snapshot can be taken",
+  "replace": "    if (st !== 'yes') return null;\n    if (false) throw Object.assign(new Error('whether a snapshot can be taken",
+  "suite": "homesnap",
+  "expect": "D31"
+ },
+ {
+  "name": "undo: a check that throws taken as unchanged (0.36.2, D15)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "          try { ok = await st.check(dir); } catch (e) { ok = false; why = e; }",
+  "replace": "          try { ok = await st.check(dir); } catch (e) { ok = true; }",
+  "suite": "board-regress",
+  "only": "0.36.2",
+  "expect": "0.36.2 an Undo whose check can't read"
  }
 ]

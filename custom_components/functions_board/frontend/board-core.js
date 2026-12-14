@@ -40,10 +40,10 @@ export class FunctionsBoard extends HTMLElement {
       // before a write and marks what the board holds stale (_ws, _api and _svc refuse a write)
       // snapshots of the whole home (0.22.0): one on opening the board, and one before the first write of a session
       // (the gateway's hook: the write waits for it, and doesn't happen without it)
-      this._snapOK = false; this._snapOpened = false;
+      this._snapOK = false; this._snapOpened = false; this._snapState = 'no';
       // the board's own data, kept and shared (0.22.0): every write of it through BoardSync
       this._sync = new BoardSync(this._ha, { key: STORE, client: () => this._client(), wrote: () => this._snaps && this._snaps.heard() });
-      this._snaps = new HomeSnapshots(this._ha, { ok: () => this._snapOK, entities: () => this._ents, loaded: (id) => !!(this._hass && this._hass.states[id]) });
+      this._snaps = new HomeSnapshots(this._ha, { ok: () => this._snapOK, state: () => this._snapState, probe: () => this._snapProbe(), entities: () => this._ents, loaded: (id) => !!(this._hass && this._hass.states[id]) });
       this._w = new Writer(this._ha, { clock: this._clock, can: (level) => level === 'organise' || this._full(), changed: (keys) => keys.forEach((k) => this._store && this._store.changed(k)), onWrite: (phase, what) => this._ew.saved(phase, what), before: (what) => this._beforeWrite(what) });
       // the side drawer (0.24.0, lib/drawer.js): one thing open in it, each mode's leaving in one place; and Home
       // Assistant's editor watched while the board has it open, for Undo (1c, 0.23.0)
@@ -207,12 +207,20 @@ export class FunctionsBoard extends HTMLElement {
       this._storeMode = this._sync.mode;
       this._fbMode = r.fbMode;
       this._migrated = r.migrated;
-      if (this._storeMode === 'shared') {
-        // (0.22.0: an integration that keeps snapshots answers this)
-        const sn = await this._ws({ type: 'functions_board/snapshots' }, { optional: 'integrations before 0.22.0 keep no snapshots', fallback: null });
-        this._snapOK = !!(sn && Array.isArray(sn.snapshots));
-      }
+      if (this._storeMode === 'shared') await this._snapProbe();
       return r.data;
+    }
+    // (0.22.0: an integration that keeps snapshots answers this) (0.36.2, D31) one that doesn't know the question keeps
+    // none ('no'); a question that failed another way is 'unknown', asked again before a write, which waits for it
+    async _snapProbe() {
+      if (this._storeMode !== 'shared') { this._snapState = 'no'; this._snapOK = false; return 'no'; }
+      let st = 'unknown';
+      try {
+        const sn = await this._ws({ type: 'functions_board/snapshots' }, { optional: 'integrations before 0.22.0 keep no snapshots' });
+        st = sn && Array.isArray(sn.snapshots) ? 'yes' : 'unknown';
+      } catch (e) { st = e && e.code === 'unknown_command' ? 'no' : 'unknown'; }
+      this._snapState = st; this._snapOK = st === 'yes';
+      return st;
     }
     _client() { if (!this._cid) this._cid = uid() + uid(); return this._cid; }
     _full() { return this._fbMode === 'full'; }
@@ -3929,10 +3937,13 @@ export class FunctionsBoard extends HTMLElement {
       const navBefore = this._navGen || 0;
       try {
         if (st.check && !this._confirmStep) {
-          let ok = true;
-          try { ok = await st.check(dir); } catch (e) { ok = true; }
+          // (0.36.2, D15) a check that couldn't read refuses like one that found a change: it couldn't tell, and going
+          // ahead on a guess could put back something over a change made elsewhere
+          let ok = true, why = null;
+          try { ok = await st.check(dir); } catch (e) { ok = false; why = e; }
           if (!ok) {
-            this._toast(T('changed_since_somewhere_else', { text: st.text }), [{ text: dir === 'undo' ? T('undo_anyway') : T('redo_anyway'), fn: () => { this._confirmStep = true; this._step(from, to, dir).finally(() => { this._confirmStep = false; }); } }]);
+            const msg = why ? T('undo_cant_check', { text: st.text, message: errText(why) }) : T('changed_since_somewhere_else', { text: st.text });
+            this._toast(msg, [{ text: dir === 'undo' ? T('undo_anyway') : T('redo_anyway'), fn: () => { this._confirmStep = true; this._step(from, to, dir).finally(() => { this._confirmStep = false; }); } }]);
             return;
           }
         }
@@ -3942,9 +3953,12 @@ export class FunctionsBoard extends HTMLElement {
           to.push(st);
           this._toast((dir === 'undo' ? T('undone') : T('redone')) + st.text);
         } catch (e) {
-          // no snapshot before it: nothing was changed, so the step stays where it was, to try again
-          if (e && e.code === 'no_snapshot') from.push(st);
-          this._toast(T('could_not', { dir, text: st.text, message: errText(e) }));
+          // no snapshot before it: nothing was changed, so the step stays where it was, to try again. (0.36.2, B05) a
+          // recorder's step stays too, whatever stopped it: each of its writes knows whether it's been taken back, so
+          // doing it again carries on with the rest (and says how far it got)
+          if ((e && e.code === 'no_snapshot') || st.resumable) from.push(st);
+          if (e && e.partial && e.partial.done) this._toast(T('undo_partial', { dir: dir === 'undo' ? T('undo') : T('redo'), text: st.text, done: e.partial.done, n: e.partial.n, message: errText(e) }));
+          else this._toast(T('could_not', { dir, text: st.text, message: errText(e) }) + (st.resumable ? ' ' + T('undo_again') : ''));
         }
       } finally { this._undoBusy = false; this._renderUndo(); }
       this._renderList();

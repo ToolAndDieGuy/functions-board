@@ -14,7 +14,14 @@ function home() {
     calls: [],
   };
   const w = {
-    saveConfig: async (dom, id, cfg) => { h.calls.push(['save', dom, id]); h.cfg[dom + '/' + id] = JSON.parse(JSON.stringify(cfg)); },
+    saveConfig: async (dom, id, cfg) => {
+      h.calls.push(['save', dom, id]);
+      // (0.36.2) h.saveFails: Home Assistant says no; h.saveLost: made, but the answer never comes; h.saveDropped: not made, no answer
+      if (h.saveFails && h.saveFails(id)) throw { code: 'invalid_format', message: 'Message malformed' };
+      if (h.saveDropped) throw Object.assign(new Error('no answer in 60 s'), { code: 'timeout' });
+      h.cfg[dom + '/' + id] = JSON.parse(JSON.stringify(cfg));
+      if (h.saveLost) throw Object.assign(new Error('no answer in 60 s'), { code: 'timeout' });
+    },
     deleteConfig: async (dom, id) => { h.calls.push(['delete', dom, id]); delete h.cfg[dom + '/' + id]; },
     registry: async (reg, op, data) => {
       h.calls.push(['registry', reg, op]);
@@ -48,13 +55,13 @@ function home() {
     // as Home Assistant answers: a config that isn't there is a 404; h.readFails makes a GET fail another way
     api: async (m, path) => {
       const k = path.replace(/^config\/(\w+)\/config\//, '$1/');
-      if (m === 'GET' && h.readFails) throw Object.assign(new Error('no answer in 60 s'), { code: 'timeout' });
+      if (m === 'GET' && h.readFails && (h.readFails === true || h.readFails())) throw Object.assign(new Error('no answer in 60 s'), { code: 'timeout' });
       if (m === 'GET' && !h.cfg[k]) throw { error: 'Response error: 404', status_code: 404, body: { message: 'Resource not found' } };
       return h.cfg[k] ? JSON.parse(JSON.stringify(h.cfg[k])) : null;
     },
     ask: async (msg) => {
       if (msg.type === 'config/entity_registry/get') return h.ents[msg.entity_id] ? JSON.parse(JSON.stringify(h.ents[msg.entity_id])) : null;
-      if (msg.type === 'config/label_registry/list') return JSON.parse(JSON.stringify(h.labels));
+      if (msg.type === 'config/label_registry/list') { if (h.listFails) throw Object.assign(new Error('connection lost'), { code: 3 }); return JSON.parse(JSON.stringify(h.labels)); }
       if (msg.type === 'config/entity_registry/list') return JSON.parse(JSON.stringify(Object.values(h.ents)));
       if (msg.type === 'config/device_registry/list') return JSON.parse(JSON.stringify(h.devs || []));
       if (msg.type === 'config/area_registry/list') return JSON.parse(JSON.stringify(h.areas || []));
@@ -119,6 +126,65 @@ function home() {
     await s.undo(); await s.redo();
     check('step(): the board\'s undo step, with what its own data does on undo and redo', s.label === 'garage' && s.text === 'rename' && undone === 1 && redone === 1 && typeof s.check === 'function' && await s.check('undo'), null);
   }
+  {
+    // (0.36.2, D15) a check that can't read: never "not there", so never passes
+    const h = home();
+    h.labels.push({ label_id: 'spare', name: 'Spare' });
+    const r = h.rec();
+    await r.registry('label', 'delete', { label_id: 'spare' });
+    h.listFails = true;
+    let threw = null;
+    try { await r.unchanged('undo'); } catch (e) { threw = e; }
+    check('D15 a check whose read failed (the connection lost) says it couldn\'t tell, not that the label is gone', !!threw && threw.code === 'unreadable', threw);
+  }
+  {
+    // (0.36.2, B05) a write made but its answer lost: read back, so it's recorded and Undo takes it back
+    const h = home(), r = h.rec();
+    h.saveLost = true;
+    let res = 'threw';
+    try { res = await r.saveConfig('automation', '1', { id: '1', alias: 'Made' }); } catch (e) { res = e; }
+    check('B05 made, answer lost: done, recorded', res === undefined && r.steps.length === 1 && h.cfg['automation/1'].alias === 'Made', r.steps.length);
+    h.saveLost = false;
+    await r.undo();
+    check('... and Undo takes it back', h.cfg['automation/1'].alias === 'Before', h.cfg['automation/1']);
+    const h2 = home(), r2 = h2.rec();
+    h2.saveDropped = true;
+    let threw = null;
+    try { await r2.saveConfig('automation', '1', { id: '1', alias: 'Made' }); } catch (e) { threw = e; }
+    check('B05 not made, no answer: the error stands, nothing recorded', !!threw && threw.code === 'timeout' && r2.steps.length === 0, { threw, n: r2.steps.length });
+    const h3 = home(), r3 = h3.rec();
+    let reads = 0;
+    h3.saveLost = true; h3.readFails = () => ++reads > 1;   // read before writing, then not
+    threw = null;
+    try { await r3.saveConfig('automation', '1', { id: '1', alias: 'Made' }); } catch (e) { threw = e; }
+    check('B05 no answer and it can\'t be read back: unknown, said so, and recorded so Undo can put it back', !!threw && threw.code === 'unknown_outcome' && r3.steps.length === 1, { threw, n: r3.steps.length });
+    const h4 = home(), r4 = h4.rec();
+    h4.saveFails = () => true;
+    threw = null;
+    try { await r4.saveConfig('automation', '1', { id: '1', alias: 'Made' }); } catch (e) { threw = e; }
+    check('B05 Home Assistant saying no isn\'t read back: the error stands, nothing recorded', !!threw && threw.code === 'invalid_format' && r4.steps.length === 0 && !h4.calls.some((c) => c[0] === 'get'), threw);
+  }
+  {
+    // (0.36.2, B05) an undo of three writes that stops at the second: the first stays taken back, the rest as they were;
+    // undo again carries on with the rest
+    const h = home();
+    h.cfg['automation/2'] = { id: '2', alias: 'B0' }; h.cfg['automation/3'] = { id: '3', alias: 'C0' };
+    const r = h.rec();
+    await r.saveConfig('automation', '1', { id: '1', alias: 'A1' });
+    await r.saveConfig('automation', '2', { id: '2', alias: 'B1' });
+    await r.saveConfig('automation', '3', { id: '3', alias: 'C1' });
+    h.saveFails = (id) => id === '2';
+    let threw = null;
+    try { await r.undo(); } catch (e) { threw = e; }
+    check('B05 undo stopped partway: how far it got, the third taken back, the rest as they were',
+      !!threw && threw.partial && threw.partial.done === 1 && threw.partial.n === 3 && h.cfg['automation/3'].alias === 'C0' && h.cfg['automation/2'].alias === 'B1' && h.cfg['automation/1'].alias === 'A1', { threw, cfg: h.cfg });
+    check('... and unchanged since, each where it is now', await r.unchanged('undo'), null);
+    h.saveFails = null;
+    await r.undo();
+    check('... undo again carries on with the rest only', h.cfg['automation/1'].alias === 'Before' && h.cfg['automation/2'].alias === 'B0' && h.calls.filter((c) => c[0] === 'save' && c[2] === '3').length === 2, h.calls);
+    await r.redo();
+    check('... redo then makes all three again', h.cfg['automation/1'].alias === 'A1' && h.cfg['automation/2'].alias === 'B1' && h.cfg['automation/3'].alias === 'C1', h.cfg);
+  }
 })();
 
 // 0.22.0: every undo step a recorder's: notes for what changes some other way, wrap() for a compound step
@@ -126,7 +192,7 @@ function home() {
   const h = { on: true, calls: [] };
   const r = new Recorder({}, {});
   r.note({ now: async () => h.on, before: false, after: true, undo: async () => { h.on = false; h.calls.push('undo'); }, redo: async () => { h.on = true; h.calls.push('redo'); } });
-  check('note: checked by its now/before/after', await r.unchanged('undo') && !(await r.unchanged('redo')), null);
+  check('note: checked by its now/before/after (changed elsewhere: not unchanged)', await r.unchanged('undo') && (h.on = false, !(await r.unchanged('undo'))) && (h.on = true, true), null);
   await r.undo();
   check('note: undone with its own undo, then ready to redo', !h.on && await r.unchanged('redo'), h);
   const r2 = new Recorder({}, {});

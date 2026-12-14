@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import time
 import uuid
 from typing import Any
@@ -42,6 +43,8 @@ from .const import (
     MIN_SNAP_KEEP,
 )
 from .storage import Kept
+
+_LOGGER = logging.getLogger(__name__)
 
 # snapshots being sent at once by one person (parts not yet taken)
 MAX_PENDING = 4
@@ -97,6 +100,7 @@ class Snapshots:
         # (0.23.1) each kept item's size in bytes, by its hash: an item never changes under its hash, so it's measured
         # once rather than serialized again on every list, prune and space check
         self._sizes: dict[str, int] = {}
+        self._repaired = False
 
     # ---- storage
     @staticmethod
@@ -130,7 +134,27 @@ class Snapshots:
         return n
 
     async def _load(self) -> tuple[dict[str, Any], dict[str, Any]]:
-        return await self.index.load(self._clean_index), await self.blobs.load(self._clean_blobs)
+        index, blobs = await self.index.load(self._clean_index), await self.blobs.load(self._clean_blobs)
+        if not self._repaired:
+            self._repaired = True
+            self._repair(index, blobs)
+        return index, blobs
+
+    def _repair(self, index: dict[str, Any], blobs: dict[str, Any]) -> None:
+        """(0.36.2, D02) The two files agree: a snapshot whose items aren't all kept (Home Assistant stopped between
+        writing the index and the items) can't be put back, so it isn't offered; items and maps no snapshot holds go."""
+        broken = {
+            s["id"] for s in index["snapshots"]
+            if not isinstance(blobs["maps"].get(s["id"]), dict) or any(h not in blobs["items"] for h in blobs["maps"][s["id"]].values())
+        }
+        known = {s["id"] for s in index["snapshots"]}
+        orphans = {sid for sid in blobs["maps"] if sid not in known}
+        if not broken and not orphans:
+            return
+        _LOGGER.warning("Functions Board: %d snapshot(s) whose items weren't all kept were let go", len(broken))
+        self._drop(index, blobs, broken | orphans)
+        self.index.save()
+        self.blobs.save()
 
     async def metas(self) -> list[dict[str, Any]]:
         """Every snapshot's description, oldest first."""
@@ -348,8 +372,11 @@ class Snapshots:
                 self._drop(index, blobs, {sid})
                 return None, False, "full"
             self._drop(index, blobs, drop)
-            self.index.save()
-            self.blobs.save()
+            # (0.36.2, D02) on disk before it's said to be kept: the items first, then the index that names them, so a
+            # stop between the two leaves items no snapshot names (let go on the next start), never a snapshot without
+            # its items; the write it stands for waits for this
+            await self.blobs.save_now(blobs)
+            await self.index.save_now(index)
             return {k: meta.get(k) for k in META}, True, None
 
     def _to_drop(self, index: dict[str, Any], blobs: dict[str, Any], *, new_sid: str | None = None) -> set[str]:
