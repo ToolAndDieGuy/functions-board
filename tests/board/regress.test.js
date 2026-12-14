@@ -6556,6 +6556,36 @@ test('0.36.5 Template Studio replaces the template it was pointed at, found by w
   await ctx.close();
 });
 
+test('0.36.8 Home health with Node-RED switched on: its flows read now, and an old or failed read means nothing is called unused', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  await fake.setState('input_boolean.nr_only', 'off', { friendly_name: 'Used by a flow only' });
+  await until(() => el(page, (b) => !!b._hass.states['input_boolean.nr_only'] || null), 10000);
+  const orphans = async () => {
+    await el(page, (b) => { b._closeModal(); });
+    await fbq(page, '.lfoot [data-act="hh-open"]').click();
+    await fbq(page, '.modal .hhdlg .fbsec[data-key="orph"]').waitFor({ timeout: 20000 });
+    return el(page, (b) => b._$.modal.querySelector('.fbsec[data-key="orph"]').textContent.replace(/\s+/g, ' '));
+  };
+  // Node-RED's own integration isn't set up; the board's switch is on and the app is there, but only an older read is
+  // kept (Node-RED not let in just now), from before a flow used the helper
+  await el(page, (b) => { b._data.ui.nodered = true; b._nrCache = { at: Date.now() + 3600000, base: '/api/hassio_ingress/abc/', slug: 'abc_nodered', need: true, err: 'as of yesterday', groups: [] }; });
+  const old = await orphans();
+  check('0.36.8 (C05) with the switch on and only an older read of Node-RED\'s flows, no helper is called unused, and it says to open Node-RED',
+    !/Used by a flow only/.test(old) && /open Node-RED once/i.test(old), old);
+  // a read just made: what nothing uses is listed
+  await el(page, (b) => { b._nrCache = { at: Date.now() + 3600000, base: '/api/hassio_ingress/abc/', slug: 'abc_nodered', groups: [] }; });
+  const fresh = await orphans();
+  check('0.36.8 (C05) with a read just made, a helper nothing uses is listed', /Used by a flow only/.test(fresh), fresh);
+  // a read older than a minute is made again for the whole home (the fake has no Supervisor: it answers that)
+  await el(page, (b) => { b._nrCache = { at: Date.now() - 120000, base: '/api/hassio_ingress/abc/', slug: 'abc_nodered', groups: [] }; });
+  await orphans();
+  const again = await el(page, (b) => b._nrCache && b._nrCache.at > Date.now() - 60000);
+  check('0.36.8 (C05) a Node-RED read older than a minute is read again for Home health', again, again);
+  check('0.36.8 nothing unknown asked', fake.unknown.length === 0, fake.unknown);
+  await ctx.close();
+});
+
 test('0.36.7 a save that fails is tried again by itself, and at once when the connection comes back', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
   const label = await openFn(page, /garage/i);

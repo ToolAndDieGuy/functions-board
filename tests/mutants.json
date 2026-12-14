@@ -6381,7 +6381,7 @@
  {
   "name": "templates: names and descriptions taken as templates (0.36.6, D34)",
   "file": "custom_components/functions_board/frontend/lib/tpl/fields.js",
-  "find": "    if (path.length && NOT_RENDERED.has(path[path.length - 1])) return;",
+  "find": "    if (path.length === 1 && k === 'fields') return;\n    if (NOT_RENDERED.has(k) && !path.slice(0, -1).some((x) => RENDERED_ALL.has(x))) return;",
   "replace": "",
   "suite": "tpl",
   "expect": "D34"
@@ -6451,5 +6451,47 @@
   "suite": "board-regress",
   "only": "0\\.36\\.7",
   "expect": "as soon as the connection is back"
+ },
+ {
+  "name": "restore: a helper's stored options posted to its form as they are (0.36.8, C01)",
+  "file": "custom_components/functions_board/frontend/lib/restore.js",
+  "find": "await w.flowWrite(id, (schema) => entryAnswers(schema, t.options));",
+  "replace": "await w.flowWrite(id, Object.assign({}, t.options));",
+  "suite": "restore",
+  "expect": "0\\.36\\.8 \\(C01\\) a template helper is answered"
+ },
+ {
+  "name": "restore: an empty setting sent to a helper's form (0.36.8, C01)",
+  "file": "custom_components/functions_board/frontend/lib/restore.js",
+  "find": "    } else if (has(opts[f.name])) out[f.name] = opts[f.name];",
+  "replace": "    } else if (f.name in opts) out[f.name] = opts[f.name];",
+  "suite": "restore",
+  "expect": "0\\.36\\.8 \\(C01\\) a group without"
+ },
+ {
+  "name": "tplFields: description skipped wherever it is (0.36.8, C04)",
+  "file": "custom_components/functions_board/frontend/lib/tpl/fields.js",
+  "find": "    if (NOT_RENDERED.has(k) && !path.slice(0, -1).some((x) => RENDERED_ALL.has(x))) return;",
+  "replace": "    if (NOT_RENDERED.has(k)) return;",
+  "suite": "tpl",
+  "expect": "0\\.36\\.8 \\(C04\\)"
+ },
+ {
+  "name": "board: an old Node-RED read counted as complete without its own integration (0.36.8, C05)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      const nrMissed = !nrFresh && (nrCompanion || (nrOn && !!(nr && nr.slug)));",
+  "replace": "      const nrMissed = !nrFresh && nrCompanion;",
+  "suite": "board-regress",
+  "only": "0\\.36\\.8",
+  "expect": "only an older read"
+ },
+ {
+  "name": "board: the whole home takes Node-RED's flows from whenever they were last read (0.36.8, C05)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      const nr = nrOn ? await this._nodered() : this._nrState(), groups",
+  "replace": "      const nr = this._nrState(), groups",
+  "suite": "board-regress",
+  "only": "0\\.36\\.8",
+  "expect": "read again for Home health"
  }
 ]

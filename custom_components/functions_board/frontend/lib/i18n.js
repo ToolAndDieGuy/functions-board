@@ -1,4 +1,4 @@
-export const VERSION = '0.36.7';
+export const VERSION = '0.36.8';
 export const REPO_URL = 'https://github.com/ToolAndDieGuy/functions-board';
 // (0.33.0) a page of the documentation (docs/<page>.md, '#anchor' allowed), for the version installed: a plain link
 // on the project page, as REPO_URL is. tests/static.test.js holds every one to a page and heading that exist.
@@ -3318,6 +3318,7 @@ export const STR = {
     hh_missed_helpers: 'what helpers read',
     hh_missed_dash: { one: '{n} dashboard', other: '{n} dashboards' },
     hh_missed_nr: 'Node-RED\'s flows (switch on Layout → Show → Show Node-RED flows to have them read)',
+    hh_missed_nr_read: 'Node-RED\'s flows (they couldn\'t be read just now: open Node-RED once from the board, then try again)',
     hh_missed_some: 'something',
     hh_orphan_none: 'Every helper is used by something the board looked through.',
     hh_looked_logic: { one: '{n} automation or script', other: '{n} automations and scripts' },

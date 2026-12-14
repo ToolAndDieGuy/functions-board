@@ -132,6 +132,8 @@ A few things to know:
 
 - A helper set up through a form that's gone since can only be made again in Home Assistant (**Settings → Helpers**):
   it's listed under **Make again in Home Assistant**.
+- A helper set up through a form that changed since gets its settings back through that same form, as you'd fill it
+  in: only what the form asks for, and a setting that was empty is cleared.
 - A label made again gets a new ID, and everything that wore the old one, functions included, wears the new one.
 - A helper made again gets its old entity ID back.
 - A device's or an area's labels come back, not its name or area: those are Home Assistant's own settings, and one

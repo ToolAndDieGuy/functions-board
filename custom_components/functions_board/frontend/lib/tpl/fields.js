@@ -21,11 +21,16 @@ export function tplPlace(path) {
 
 // (0.36.6, D34) text Home Assistant never renders: names and descriptions (an automation's, a step's), and a script's
 // field definitions (their names, descriptions and examples)
-const NOT_RENDERED = new Set(['alias', 'description', 'fields']);
+// (0.36.8, C04) only where they are that: inside what an action is given (its data, target, an event's data) or a
+// variables block, every key is rendered, whatever it's called (a calendar event's description, a variable named alias)
+const NOT_RENDERED = new Set(['alias', 'description']);
+const RENDERED_ALL = new Set(['data', 'data_template', 'service_data', 'target', 'event_data', 'variables', 'trigger_variables']);
 export function tplFields(cfg) {
   const out = [];
   (function walk(v, path) {
-    if (path.length && NOT_RENDERED.has(path[path.length - 1])) return;
+    const k = path[path.length - 1];
+    if (path.length === 1 && k === 'fields') return;
+    if (NOT_RENDERED.has(k) && !path.slice(0, -1).some((x) => RENDERED_ALL.has(x))) return;
     if (typeof v === 'string') {
       if (TPL.test(v)) out.push({ path, template: v, place: tplPlace(path), limited: path[0] === 'trigger_variables' });
       return;

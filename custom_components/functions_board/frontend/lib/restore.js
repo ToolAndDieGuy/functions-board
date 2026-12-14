@@ -145,7 +145,9 @@ export async function restoreApply(steps, w, ctx = {}) {
         else if (s.how === 'make') { const r = await w.helper(dom, 'create', Object.assign({}, t.cfg)); if (r && r.id != null) made[dom + ':' + hid] = String(r.id); }
         else await w.helper(dom, 'delete', { [dom + '_id']: hid });
       } else if (s.kind === 'entry') {
-        if (s.how === 'options') await w.flowWrite(id, Object.assign({}, t.options));
+        // (0.36.8, C01) answered through the form's own fields: what Home Assistant keeps with them (a template's
+        // template_type, a group's group_type, a threshold's empty limits) isn't a field, and the form refuses it
+        if (s.how === 'options') await w.flowWrite(id, (schema) => entryAnswers(schema, t.options));
         else await w.deleteEntry(id);
       } else if (s.kind === 'entity') {
         // the entity now: by its id, or (made again) by what it's made from, which may have a new entity id
@@ -205,6 +207,23 @@ export async function restoreApply(steps, w, ctx = {}) {
     }
   }
   return { done, failed, skipped, made, notes };
+}
+
+// (0.36.8, C01) a setup-flow helper's stored options as answers to its options form: only the fields the form has (a
+// folded section's under the section's name, as Home Assistant keeps them, or at the top for an older entry), and no
+// empty one; Home Assistant clears an optional field left out, so a setting that was empty comes back empty
+export function entryAnswers(schema, options) {
+  const opts = options && typeof options === 'object' ? options : {}, out = {};
+  const has = (v) => v !== undefined && v !== null;
+  (schema || []).forEach((f) => {
+    if (!f || !f.name) return;
+    if (f.type === 'expandable' && Array.isArray(f.schema)) {
+      const sec = opts[f.name] && typeof opts[f.name] === 'object' ? opts[f.name] : {}, inner = {};
+      f.schema.forEach((x) => { if (!x || !x.name) return; const v = has(sec[x.name]) ? sec[x.name] : opts[x.name]; if (has(v)) inner[x.name] = v; });
+      if (Object.keys(inner).length) out[f.name] = inner;
+    } else if (has(opts[f.name])) out[f.name] = opts[f.name];
+  });
+  return out;
 }
 
 // (0.36.3, D04) a config with the labels made again under new ids put in where Home Assistant types a label (label_id,
