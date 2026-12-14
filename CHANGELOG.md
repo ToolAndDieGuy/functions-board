@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.36.9 (2026-12-14)
+
+### Improved (from a bug hunt of 0.36.6: an old page, the disk, and merging labels)
+- **A page left open across an update says so.** After the integration is updated and Home Assistant restarted, a tab
+  or the phone app already showing the board kept running the old version without a word. Now it says which version
+  is installed and offers **Reload**, and says it again after any other message until the page is reloaded.
+- **Snapshots and saved versions are synced to the disk as they're written**, so a power cut right after a change can't
+  leave the snapshot before it missing or empty.
+- **A snapshot that couldn't be written isn't said to be kept.** Home Assistant logs a write that fails (the disk full
+  or read-only) and carries on; the board took that as kept and went ahead with the change. Now the snapshot is let go,
+  the change it was for doesn't happen, and the board says why.
+
+### Fixed
+- **Merging a label into a function's label leaves areas out, and says so.** An area isn't given a function's label
+  (the board draws entities and devices, not areas), but a merge gave it to them. Now the merge says which areas are
+  left out; they have the merged label taken off and don't get the function's.
+
 ## 0.36.8 (2026-12-14)
 
 ### Fixed (from a bug hunt of 0.36.6: Put back, and what's read)

@@ -6493,5 +6493,48 @@
   "suite": "board-regress",
   "only": "0\\.36\\.8",
   "expect": "read again for Home health"
+ },
+ {
+  "name": "labels: a merge into a function's label gives it to areas (0.36.9, C06)",
+  "file": "custom_components/functions_board/frontend/ui/labels.js",
+  "find": "await rec.relabel(h.reg, h.id, intoFn && h.reg === 'area' ? [] : [into], [from]); }",
+  "replace": "await rec.relabel(h.reg, h.id, [into], [from]); }",
+  "suite": "board-regress",
+  "only": "0\\.36\\.9",
+  "expect": "the area has neither label"
+ },
+ {
+  "name": "board: a page older than the integration says nothing (0.36.9, S1)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      this._staleV = v && v !== VERSION ? v : null;",
+  "replace": "      this._staleV = null;",
+  "suite": "board-regress",
+  "only": "0\\.36\\.9 a page older",
+  "expect": "offers Reload"
+ },
+ {
+  "name": "board: the reload notice isn't said again after another message (0.36.9, S1)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "t.hidden = true; this._toastActs = []; this._staleShow(); });",
+  "replace": "t.hidden = true; this._toastActs = []; });",
+  "suite": "board-regress",
+  "only": "0\\.36\\.9 a page older",
+  "expect": "said again"
+ },
+ {
+  "name": "Python: a store write that failed isn't noted, so a snapshot is said kept (0.36.9, S3)",
+  "file": "custom_components/functions_board/storage.py",
+  "find": "        except Exception as err:\n            self.failed = err\n            raise",
+  "replace": "        except Exception:\n            raise",
+  "suite": "backend",
+  "expect": "test_a_snapshot_that_cant_be_written_is_not_kept"
+ },
+ {
+  "name": "Python: snapshots written without syncing to the disk (0.36.9, S3)",
+  "file": "custom_components/functions_board/snapshots.py",
+  "find": "        self.index = Kept(hass, \"snapshots\", atomic=True)",
+  "replace": "        self.index = Kept(hass, \"snapshots\")",
+  "suite": "backend",
+  "expect": "test_a_snapshot_that_cant_be_written_is_not_kept"
  }
 ]

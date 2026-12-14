@@ -66,6 +66,8 @@ export class BoardSync {
     this.perLayout = !!r.revs;
     this.revs = Object.assign({}, r.revs || {});
     this.fnRev = r.fn_rev != null ? r.fn_rev : null;
+    // (0.36.9, S1) the integration's version: a page older than it was left open across an update
+    this.version = r.version || null;
     let shared = (r && r.data) || {}, migrated = false;
     const chRes = await this.link.ask({ type: 'functions_board/checks' }, { optional: 'older integrations keep saved checks inside each layout', fallback: null });
     this.sepChecks = !!(chRes && chRes.checks && typeof chRes.checks === 'object');
@@ -249,6 +251,7 @@ export class BoardSync {
     if (this.mode !== 'shared') return null;
     const r = await this.link.ask({ type: 'functions_board/get' });
     const s2 = (r && r.data) || {}, revs = (r && r.revs) || {};
+    if (r && r.version) this.version = r.version;
     const fns = Array.isArray(s2.functions) ? s2.functions.filter((f) => typeof f === 'string') : [];
     if (JSON.stringify(d.functions) === this.last.fns || !this.perLayout) { d.functions = fns; this.last.fns = JSON.stringify(fns); if (r && r.fn_rev != null) this.fnRev = r.fn_rev; }
     const remote = s2.layouts && typeof s2.layouts === 'object' ? s2.layouts : {};

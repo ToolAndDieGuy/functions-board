@@ -230,6 +230,12 @@ export const labelsPart = {
       if (into) {
         say = `<p class="vnote">${P('lm_merge_say', u.n, { from: esc(u.name), into: esc(into.name) })}</p>`;
         if (into.fn) say += `<p class="vnote">${T('lm_merge_into_fn', { into: esc(into.name) })}</p>`;
+        // (0.36.9, C06) an area isn't given a function's label (B13): it's left out of the merge, said here
+        const areas = into.fn ? u.by.area : [];
+        if (areas.length) {
+          const names = areas.map((a) => { const x = this._areaMap.get(a.slice(5)); return (x && x.name) || a.slice(5); });
+          say += `<div class="dwarn" role="note"><ha-icon icon="mdi:alert-outline"></ha-icon><div><p>${esc(P('lm_merge_areas', areas.length, { from: u.name, into: into.name, list: names.slice(0, 5).join(', ') + (names.length > 5 ? ', …' : '') }))}</p></div></div>`;
+        }
       }
       const body = btn({ kind: 'text', act: 'lm-back', icon: 'mdi:arrow-left', text: T('lm_back') }) + pick + say + this._lmRefsHtml(u);
       const why = this._lmBlock(u) || (!into ? T('lm_merge_why') : '');
@@ -317,7 +323,9 @@ export const labelsPart = {
       const fromName = this._lmName(from), intoName = this._lmName(into);
       const ids = LABEL_KINDS.flatMap((k) => u.by[k]);
       const ok = await this._lmWrite(T('lm_merge_step', { from: fromName, into: intoName }), ids.length + 1, async (rec) => {
-        for (const id of ids) { const h = holderOf(id); await rec.relabel(h.reg, h.id, [into], [from]); }
+        // (0.36.9, C06) into a function's label: an area isn't given it (B13), only has the merged label taken off
+        const intoFn = !!this._lmFnState(into);
+        for (const id of ids) { const h = holderOf(id); await rec.relabel(h.reg, h.id, intoFn && h.reg === 'area' ? [] : [into], [from]); }
         await rec.registry('label', 'delete', { label_id: from });
       });
       if (ok && this._lm === g) this._lmGo('one', into);

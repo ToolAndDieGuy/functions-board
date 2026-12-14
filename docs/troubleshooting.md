@@ -110,7 +110,8 @@ you choose.
 Before its first change in a session, the board takes a [snapshot](snapshots.md) of everything it can change. On a big
 home that can take a few seconds ("Taking a snapshot of your home before the first change…"); the button stays busy until
 it's done. If the snapshot can't be taken (storage full, an error), the change isn't made, and the board says so: try
-again, or delete old snapshots in **Tools → Snapshots**.
+again, or delete old snapshots in **Tools → Snapshots**. If Home Assistant couldn't write the snapshot to its storage
+(the disk full or read-only), it says that instead: free some space first.
 
 ## "Could not save the layout"
 
@@ -130,7 +131,8 @@ them.
 
 ## After updating, the board looks wrong
 
-- Reload the browser page (an old copy of the board may still be open in a tab).
+- Reload the browser page (an old copy of the board may still be open in a tab). From 0.36.9 the board says so
+  itself: "Functions Board 0.37.0 is installed, but this page is still running 0.36.9", with a **Reload** button.
 - Restart Home Assistant if the update asked for it.
 - If Home Assistant itself was updated, run **Home health → Check every function** to replay your saved checks.
 

@@ -14,6 +14,7 @@ from collections.abc import Awaitable, Callable
 from typing import Any
 
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN
@@ -22,12 +23,25 @@ from .const import DOMAIN
 Migrate = Callable[[int, int, Any], Awaitable[Any]]
 
 
-class _Store(Store[Any]):
-    """Home Assistant's store, with the migration a Kept was given."""
+class WriteFailed(HomeAssistantError):
+    """(0.36.9, S3) A store couldn't be written (the disk full or read-only): what was asked to be kept isn't."""
 
-    def __init__(self, hass: HomeAssistant, version: int, key: str, minor_version: int, migrate: Migrate | None) -> None:
-        super().__init__(hass, version, key, minor_version=minor_version)
+
+class _Store(Store[Any]):
+    """Home Assistant's store, with the migration a Kept was given, and (0.36.9) a write that failed noted: Home
+    Assistant's store logs it and carries on, so save_now would otherwise return as if it had written."""
+
+    def __init__(self, hass: HomeAssistant, version: int, key: str, minor_version: int, migrate: Migrate | None, atomic: bool = False) -> None:
+        super().__init__(hass, version, key, minor_version=minor_version, atomic_writes=atomic)
         self._migrate = migrate
+        self.failed: Exception | None = None
+
+    async def _async_write_data(self, data: dict[str, Any]) -> None:
+        try:
+            await super()._async_write_data(data)
+        except Exception as err:
+            self.failed = err
+            raise
 
     async def _async_migrate_func(self, old_major_version: int, old_minor_version: int, old_data: Any) -> Any:
         if self._migrate is None:
@@ -38,11 +52,15 @@ class _Store(Store[Any]):
 class Kept:
     """One store of the integration's own: `.storage/functions_board` (name "") or `functions_board.<name>`."""
 
-    def __init__(self, hass: HomeAssistant, name: str, version: int = 1, *, minor_version: int = 1, migrate: Migrate | None = None) -> None:
-        """Nothing read yet."""
+    def __init__(
+        self, hass: HomeAssistant, name: str, version: int = 1, *, minor_version: int = 1, migrate: Migrate | None = None, atomic: bool = False
+    ) -> None:
+        """Nothing read yet. atomic (0.36.9, S3): each write synced to the disk before it's moved into place, so a power cut
+        never leaves the file empty or a write behind (for stores whose loss would lose what a person kept on purpose:
+        snapshots and versions; Home Assistant's registries are kept this way)."""
         self.hass = hass
         self.key = f"{DOMAIN}.{name}" if name else DOMAIN
-        self.store = _Store(hass, version, self.key, minor_version, migrate)
+        self.store = _Store(hass, version, self.key, minor_version, migrate, atomic)
         self.lock = asyncio.Lock()
         self._loaded = False
         self.data: Any = None
@@ -65,8 +83,12 @@ class Kept:
         self.store.async_delay_save(data or (lambda: self.data), delay)
 
     async def save_now(self, data: Any) -> None:
-        """Written at once."""
+        """Written at once; WriteFailed if it couldn't be (0.36.9, S3)."""
+        self.store.failed = None
         await self.store.async_save(data)
+        if (err := self.store.failed) is not None:
+            self.store.failed = None
+            raise WriteFailed(f"{self.key} couldn't be written: {err}") from err
 
     async def remove(self) -> None:
         """The file removed, and nothing held."""

@@ -503,6 +503,29 @@ label; American English; the toolbar keeps its words.
   are read 500 at a time; `_tuneMkApply` finds the helper's entity by `unique_id`; `tplFields` skips `NOT_RENDERED`
   keys; dialogs that await check their own element is still the one open (`still()`, `box`); `snapshotYaml` keeps an
   `inputsOnly` blueprint and prefixes every comment line.
+- **Saving the board's own data** (0.36.7, a bug hunt of 0.36.6): `BoardSync.write()` waits for every job and no longer
+  forgets everything on a failure; a failed job puts back only its own `last` entry (`_job(p, undo)` for the person's
+  view, the old one-store write and the per-person store; layouts, the list and checks do it themselves), so
+  `takeRemote` keeps working and the next merge has its base. `_writeFns`/`_writeChecks` hold a conflict's revision in a
+  local until a write lands. `_doSave` keeps a failed save pending and tries again (`save-retry`, `SAVE_RETRY_MS`
+  doubling to `SAVE_RETRY_MAX`; the toast once per streak, `_saveFails`, `save_retry`); `_catchUp()` flushes a pending
+  save.
+- **Put back and what's read** (0.36.8): a setup-flow helper's settings are put back through its form
+  (`entryAnswers(schema, options)` in `lib/restore.js`: only the form's fields, a folded section under its own name, no
+  empty ones), never its stored options (Home Assistant's form refuses `template_type`, `group_type`, empty limits; the
+  fake's `tplopt_` form refuses a key it doesn't have too). `tplFields` skips `alias`/`description` only as a config's or
+  step's own (`RENDERED_ALL`: under `data`, `target`, `event_data`, `variables` … every key is rendered) and `fields`
+  only at a script's top. `_usesRead` reads Node-RED's flows now when the board shows them (`await this._nodered()`);
+  `looked.nrMissed` also when the switch is on and the app's flows weren't freshly read, with `looked.nrWhy` ('off' |
+  'read') for Home health's words.
+- **An old page, the disk, merging** (0.36.9): `functions_board/get` gives the integration's `version` (`BoardData.version`,
+  set in `async_setup_entry`; `None` before an entry); `BoardSync.version` from `load()`/`takeRemote()`; core's
+  `_staleCheck()` (after boot and in `_onShared`) keeps `_staleV` and `_staleShow()` a kept toast (`'stale'`, `stale_page`,
+  Reload) shown again whenever another toast goes (its timeout, a toast button, `_toastOff`); a kept toast wins. The fake
+  answers `version: fake.intVersion || VERSION`. `Kept(..., atomic=True)` for the snapshot and version stores
+  (Home Assistant's `atomic_writes`); `_Store._async_write_data` notes a failure (`failed`) and `save_now` raises
+  `WriteFailed`, so `Snapshots.take` lets the snapshot go and answers `write_failed`. A merge into a function's label
+  gives areas no label (only `from` taken off) and says so (`lm_merge_areas`, a `.dwarn` in the merge view).
 - **Labels** (0.36.0, `lib/labels.js`, `ui/labels.js`, part `labels`, owns `_lm`; the list's Tools): `labelUsage` (every
   label's holders by `LABEL_KINDS`, from the registries the board holds), `labelsAlike` (`labelKey`: case, spaces,
   punctuation and a plural's s aside), `mergeWrites`, `labelWrite`. Views `list` | `one` (holders with ticks, Home

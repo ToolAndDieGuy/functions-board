@@ -72,7 +72,8 @@ class Versions:
     def __init__(self, hass: HomeAssistant) -> None:
         """Nothing loaded yet."""
         self.hass = hass
-        self.store = Kept(hass, "versions", STORAGE_VERSION)
+        # (0.36.9, S3) synced to the disk before they're moved into place, as snapshots are
+        self.store = Kept(hass, "versions", STORAGE_VERSION, atomic=True)
         self.by_label: dict[str, list[dict[str, Any]]] = {}
         # label → {"id": version id, "print": the function's fingerprint when it was made from that version}
         self.active: dict[str, dict[str, str]] = {}
@@ -81,7 +82,7 @@ class Versions:
 
     def _blob_store(self, label: str) -> Kept:
         if (st := self._blob_stores.get(label)) is None:
-            st = Kept(self.hass, f"versions.{_blob_key(label)}", STORAGE_VERSION)
+            st = Kept(self.hass, f"versions.{_blob_key(label)}", STORAGE_VERSION, atomic=True)
             self._blob_stores[label] = st
         return st
 
