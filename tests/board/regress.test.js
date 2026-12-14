@@ -6577,6 +6577,151 @@ test('0.36.9 Labels: merging into a function\'s label leaves areas out, and the 
   await ctx.close();
 });
 
+// 0.36.11: one way to change things (lib/change.js). The arrow editor, the notification builder and deleting a function
+// each skipped a step Tune's save has: saving only over what was read, an id nothing has, an undo step for what was done.
+test('0.36.11 the arrow editor saves only over the config it read; changed elsewhere meanwhile, it says so and saves nothing', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await setMode(page, 'full');
+  await openFn(page, /garage/i);
+  const e = await el(page, (b) => { const x = b._model.edges.find((y) => /^automation\./.test(y.to) && y.role === 'condition' && b._arrowEnds(y)); return x && { id: x.id, ends: b._arrowEnds(x) }; });
+  const oid = fake.entities.get(e.ends.owner).unique_id;
+  await el(page, (b, id) => { b._arrowRemoveDialog(id); }, e.id);
+  await fbq(page, '.modal .arefs').waitFor({ timeout: 8000 });
+  // meanwhile the automation gets a description and another action somewhere else
+  const cfg = JSON.parse(JSON.stringify(fake.autos[oid]));
+  cfg.description = 'edited elsewhere'; cfg.actions = (cfg.actions || []).concat([{ action: 'input_boolean.turn_on', target: { entity_id: 'input_boolean.added_elsewhere' } }]);
+  fake.autos[oid] = cfg; await fake._automationSaved(oid);
+  const stack = await el(page, (b) => b._undoStack.length);
+  await fbq(page, '.modal [data-act="arw-save"]').click();
+  const said = await until(() => el(page, (b) => { const v = b._$.modal.querySelector('.aval'); return (v && v.textContent) || null; }), 8000);
+  const now = fake.autos[oid];
+  check('0.36.11 (J03) an arrow removed over a config changed elsewhere: nothing saved, the other edit kept, said in the dialog, no undo step',
+    now.description === 'edited elsewhere' && JSON.stringify(now.actions).includes('added_elsewhere') && /changed somewhere else/.test(said) && (await el(page, (b) => b._undoStack.length)) === stack && (await el(page, (b) => !b._$.modal.hidden)), { said, now });
+  // opened again, on the config as it is now: it saves, the other edit still there, one undo step
+  await el(page, (b) => b._closeModal());
+  await el(page, (b, id) => { b._arrowRemoveDialog(id); }, e.id);
+  await fbq(page, '.modal .arefs').waitFor({ timeout: 8000 });
+  await fbq(page, '.modal [data-act="arw-save"]').click();
+  await until(() => el(page, (b) => b._$.modal.hidden || null), 8000);
+  const after = fake.autos[oid];
+  check('0.36.11 (J03) opened again it saves over the config as it is now: the arrow gone, the other edit still there, one undo step',
+    after.description === 'edited elsewhere' && JSON.stringify(after.actions).includes('added_elsewhere') && !JSON.stringify(after.conditions || []).includes(e.ends.other) && (await el(page, (b) => b._undoStack.length)) === stack + 1, after);
+  await ctx.close();
+});
+
+test('0.36.11 a new notification never takes the id of a script whose entity id was renamed', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await setMode(page, 'full');
+  await openFn(page, /garage/i);
+  // script.close_garage renamed in Home Assistant: its config stays under close_garage (its unique id)
+  const old = fake.entities.get('script.close_garage'), st = fake.states.get('script.close_garage'), was = JSON.stringify(fake.scripts.close_garage);
+  fake.entities.delete('script.close_garage'); fake.states.delete('script.close_garage');
+  old.entity_id = 'script.shut_the_garage'; st.entity_id = 'script.shut_the_garage';
+  fake.entities.set(old.entity_id, old); fake.states.set(st.entity_id, st);
+  await fake.push(); await fake.emit('entity_registry_updated', { action: 'update', entity_id: 'script.shut_the_garage', old_entity_id: 'script.close_garage', changes: { entity_id: 'script.close_garage' } });
+  // (0.36.11, J05) the rename is followed: the board reads the registry again by itself
+  const followed = await until(() => el(page, (b) => (!b._entMap.has('script.close_garage') && b._entMap.has('script.shut_the_garage') && b._model && b._model.nodes.has('script.shut_the_garage')) || null), 15000).catch(() => null);
+  check('0.36.11 (J05) an entity id renamed in Home Assistant is followed: the box is the renamed one, without another change', !!followed, await el(page, (b) => ({ old: b._entMap.has('script.close_garage'), neu: b._entMap.has('script.shut_the_garage') })));
+  const id = await el(page, (b) => b._bldNewId('Close garage'));
+  check('0.36.11 (J02) a new script named as the renamed one was gets an id of its own', id === 'close_garage_2', id);
+  await el(page, (b) => b._bldNew());
+  await fbq(page, '.modal .nbdlg').waitFor({ timeout: 8000 });
+  await fbq(page, '.modal input[name="nbname"]').fill('Close garage');
+  await fbq(page, '.modal [name="nbmsg"]').fill('Door');
+  await fbq(page, '.modal input[name="nbph"]').first().check();
+  await fbq(page, '.modal [data-act="nb-save"]').click();
+  await until(() => fake.scripts.close_garage_2 || null, 8000);
+  check('0.36.11 (J02) saved, it is a script of its own; the renamed script\'s config is as it was', JSON.stringify(fake.scripts.close_garage) === was && /notify/.test(JSON.stringify(fake.scripts.close_garage_2)), Object.keys(fake.scripts));
+  // and should an id be in use all the same (made elsewhere in the moment between), the save refuses it
+  const r = await el(page, async (b) => { const rec = b._rec(); try { await rec.saveConfig('script', 'close_garage', { alias: 'x', sequence: [] }, { on: null }); return 'saved'; } catch (e) { return e.code; } });
+  check('0.36.11 (J02) a new config over an id in use is refused by the recorder (taken)', r === 'taken' && JSON.stringify(fake.scripts.close_garage) === was, r);
+  await ctx.close();
+});
+
+test('0.36.11 a function deleted with its items, the label\'s delete failing: what was deleted is an undo step, and the message says so', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await setMode(page, 'full');
+  const lid = await openFn(page, /garage/i);
+  page.allowFail = [/config\/label_registry\/delete/];
+  const before = [...fake.entities.values()].filter((e) => (e.labels || []).includes(lid)).map((e) => e.entity_id);
+  const stack = await el(page, (b) => b._undoStack.length);
+  fake.answers = { 'config/label_registry/delete': () => { throw { code: 'unknown_error', message: 'Connection lost' }; } };
+  await el(page, (b, l) => { b._deleteFnDialog(l, true); }, lid);
+  await until(() => el(page, (b) => { const g = b._$.modal.querySelector('[data-act="del-go"]'); return (g && !g.disabled) || null; }), 15000);
+  await el(page, (b) => { window.__said = []; new MutationObserver(() => { if (!b._$.toast.hidden) window.__said.push(b._$.toast.textContent); }).observe(b._$.toast, { childList: true, subtree: true, attributes: true }); });
+  const go = fbq(page, '.modal [data-act="del-go"]');
+  await go.click(); await sleep(300); if (await go.count()) await go.click().catch(() => {});
+  await until(() => el(page, (b) => b._$.modal.hidden || null), 15000);
+  const gone = before.filter((id) => !fake.entities.has(id)), said = (await page.evaluate(() => window.__said)).join(' | ');
+  const st = await el(page, (b, l) => ({ stack: b._undoStack.length, top: (b._undoStack[b._undoStack.length - 1] || {}).text, listed: b._data.functions.includes(l) }), lid);
+  check('0.36.11 (J04) the label\'s delete failed after items were deleted: the function stays, the message says items were deleted, and that is an undo step',
+    gone.length >= 3 && st.listed && fake.labels.some((l) => l.label_id === lid) && st.stack === stack + 1 && /deleted, but the function itself could not be/.test(said) && /Undo/.test(said), { gone, st, said });
+  fake.answers = {};
+  await el(page, (b) => b._undo());
+  await until(() => (gone.every((id) => fake.entities.has(id) || [...fake.entities.values()].some((e) => e.entity_id.split('.')[0] === id.split('.')[0] && (e.labels || []).includes(lid))) && [...fake.entities.values()].filter((e) => (e.labels || []).includes(lid)).length >= before.length) || null, 15000).catch(() => null);
+  const back = [...fake.entities.values()].filter((e) => (e.labels || []).includes(lid)).map((e) => e.entity_id);
+  check('0.36.11 (J04) Undo puts the deleted items back, with the function\'s label', back.length === before.length && Object.keys(fake.autos).length >= 3, { before, back });
+  await ctx.close();
+});
+
+test('0.36.11 the delete dialog says when it couldn\'t read, and offers to try again; an area renamed is followed', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await setMode(page, 'full');
+  await openFn(page, /garage/i);
+  page.allowFail = [/config\/entity_registry\/list/];
+  await page.evaluate(() => { window.__rej = []; window.addEventListener('unhandledrejection', (ev) => window.__rej.push(String((ev.reason && (ev.reason.message || ev.reason.code)) || ev.reason))); });
+  fake.answers = { 'config/entity_registry/list': () => { throw { code: 'timeout', message: 'Timed out' }; } };
+  await el(page, (b) => { b._store.changed('reg'); });
+  await fbq(page, '[data-act="fn-menu"]').first().click();
+  await fbq(page, '.menu [data-act="fnm-del"]').click();
+  const said = await until(() => el(page, (b) => { const w = b._$.modal.querySelector('.dwarn'); return (w && w.textContent) || null; }), 8000).catch(() => null);
+  check('0.36.11 (J06) a read failing while the delete dialog opens: it says it couldn\'t read, with Try again, and nothing is left unhandled',
+    /Could not read/.test(said || '') && (await el(page, (b) => !!b._$.modal.querySelector('[data-act="fnm-del"]'))) && (await page.evaluate(() => window.__rej)).length === 0, { said, rej: await page.evaluate(() => window.__rej) });
+  fake.answers = {};
+  await fbq(page, '.modal [data-act="fnm-del"]').click();
+  await fbq(page, '.modal [data-act="del-go"]').waitFor({ timeout: 15000 });
+  check('0.36.11 (J06) Try again reads and shows the dialog', true);
+  await el(page, (b) => b._closeModal());
+  // (J05) an area renamed in Home Assistant: the registries are read again
+  const n0 = fake.calls.filter((c) => c.type === 'config/area_registry/list').length;
+  fake.areas[0].name = 'Renamed area';
+  await fake.emit('area_registry_updated', { action: 'update', area_id: fake.areas[0].area_id });
+  await until(() => el(page, (b, id) => ((b._areaMap.get(id) || {}).name === 'Renamed area') || null, fake.areas[0].area_id), 10000).catch(() => null);
+  check('0.36.11 (J05) an area renamed in Home Assistant is followed', (await el(page, (b, id) => (b._areaMap.get(id) || {}).name, fake.areas[0].area_id)) === 'Renamed area' && fake.calls.filter((c) => c.type === 'config/area_registry/list').length > n0);
+  await ctx.close();
+});
+
+test('0.36.11 Make this a setting: the helper made but its entity not found in time is still an undo step', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  const lid = await openFn(page, /garage/i);
+  const A = 'automation.fb_set7_a';
+  await addPiece(page, fake, A, { alias: 'Porch light off', triggers: [{ trigger: 'state', entity_id: 'binary_sensor.movement_backyard', to: 'off', for: '00:05:00' }],
+    actions: [{ action: 'light.turn_off', target: { entity_id: 'light.bed_light' } }] }, [lid]);
+  await el(page, (bb) => { bb._store.changed('reg'); bb._store.changed('cfg:'); return bb._reload(); });
+  await until(() => el(page, (bb, a) => (bb._model && bb._model.nodes.has(a)) || null, A), 8000);
+  const sig = await el(page, async (bb, a) => { const t = await bb._tuneItem(bb._model.nodes.get(a)); return bb._tuneModel(t).fields.find((x) => /#for$/.test(x.f.sig)).f.sig; }, A);
+  await el(page, (bb, [l, a, s]) => { bb._layout(l).pins = [{ k: a, sig: s }]; bb._undoStack = []; bb._redoStack = []; bb._renderUndo(); }, [lid, A, sig]);
+  const ua = Object.keys(fake.autos).find((k) => fake.autos[k].alias === 'Porch light off');
+  await fbq(page, '.tools [data-act="fn-tune"]').click();
+  await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._$.drawer.querySelector('[data-act="tune-mkset"]')) || null), 8000);
+  await fbq(page, '.drawer [data-act="tune-mkset"]').first().click();
+  await until(() => el(page, (bb) => bb._$.drawer.querySelector('.tmk')), 5000);
+  await el(page, (bb) => { const i = bb._$.drawer.querySelector('.tmkf [data-f="name"]'); i.value = 'Lost setting'; i.dispatchEvent(new Event('input', { bubbles: true, composed: true })); });
+  // Home Assistant makes the helper, but its registry entry doesn't show in time
+  await el(page, (bb) => { bb._w.find = async () => null; });
+  const helpers = () => (fake.helperLists.input_number || []).filter((x) => x.name === 'Lost setting').length;
+  await fbq(page, '.drawer [data-act="tune-mk-ok"]').click();
+  await until(() => helpers() === 1 || null, 8000);
+  await until(() => el(page, (bb) => bb._undoStack.length || null), 8000).catch(() => null);
+  const st = await el(page, (bb) => ({ stack: bb._undoStack.length, top: (bb._undoStack[bb._undoStack.length - 1] || {}).text }));
+  check('0.36.11 (J07) the helper was made and the automation left alone: that is an undo step', helpers() === 1 && fake.autos[ua].triggers[0].for === '00:05:00' && st.stack === 1 && /Lost setting/.test(st.top || ''), st);
+  await el(page, (bb) => bb._undo());
+  await until(() => helpers() === 0 || null, 8000).catch(() => null);
+  check('0.36.11 (J07) ... and Undo takes the helper back', helpers() === 0, fake.helperLists.input_number);
+  await ctx.close();
+});
+
 test('0.36.10 after the connection comes back, the next change takes a snapshot of how things are now', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
   const takes = () => fake.calls.filter((c) => c.type === 'functions_board/snapshot_take' && c.msg.reason === 'write').length;

@@ -23,6 +23,12 @@ const NOTHING = Symbol('not read');
 const LABEL_FIELDS = ['name', 'icon', 'color', 'description'];
 const labelLook = (l) => (l ? Object.fromEntries(LABEL_FIELDS.map((k) => [k, l[k] ?? null])) : 'gone');
 
+// a write made on what the caller read (`on`): refused when that isn't what's there now
+function onCheck(what, now, on) {
+  if (on == null) { if (now) throw Object.assign(new Error(`${what} is there already, so nothing new was saved over it`), { code: 'taken' }); return; }
+  if (!now || canon(now) !== canon(on)) throw Object.assign(new Error(`${what} was changed somewhere else since it was read; nothing was saved over it`), { code: 'stale' });
+}
+
 export class Recorder {
   // w: the write gateway; link: the board's Link (reads only); opt: { state(entity_id) } the state the board holds
   constructor(w, link, opt = {}) {
@@ -86,10 +92,16 @@ export class Recorder {
     });
   }
   _push(s) { this.steps.push(s); return s.result; }
+  // what's stored now for a write of lib/change.js ({ dom, id } a config; { helper, id } a helper), read strictly
+  read(w) { return w.helper ? this._helper(w.helper, w.id, true) : this._cfg(w.dom, w.id, true); }
 
   // ---- writes, recorded
-  async saveConfig(dom, id, cfg) {
+  // opt.on (0.36.11): what the caller built `cfg` on, as it read it. The write is refused when what's stored isn't that
+  // any more (code `stale`: someone changed it meanwhile, and saving would undo their change), or, with on: null (a new
+  // one), when something is stored under the id already (code `taken`). It's the same read the undo is made from.
+  async saveConfig(dom, id, cfg, opt = {}) {
     const before = await this._cfg(dom, id, true);
+    if ('on' in opt) onCheck(`${dom} ${id}`, before, opt.on);
     return this._written({
       undo: () => (before ? this.w.saveConfig(dom, id, before) : this.w.deleteConfig(dom, id)),
       redo: () => this.w.saveConfig(dom, id, cfg),
@@ -198,10 +210,11 @@ export class Recorder {
     const n = lists.reduce((sum, list) => sum + (list || []).filter((x) => (x.labels || []).includes(lid)).length, 0);
     if (n) throw Object.assign(new Error(`label "${lab.name || lid}" is on ${n} item${n === 1 ? '' : 's'} now, so it wasn't deleted`), { code: 'label_in_use' });
   }
-  async helper(dom, op, data) {
+  async helper(dom, op, data, opt = {}) {
     const hid = data[dom + '_id'];
     if (op === 'update') {
       const was = await this._helper(dom, hid, true);
+      if ('on' in opt) onCheck(`${dom} ${hid}`, was, opt.on);
       if (!was) throw new Error(`a recorder can't take back an update of ${dom} ${hid}: it isn't there`);
       const before = was ? Object.assign({}, was, { [dom + '_id']: hid }) : null;
       if (before) delete before.id;

@@ -107,6 +107,18 @@ What that step changed has been changed since, in Home Assistant's editor, on an
 **Undo anyway** writes the step's "before" over that change; leaving it keeps what's there now. Nothing is written until
 you choose.
 
+## "… was changed somewhere else since this opened"
+
+A dialog or the Tune panel read an automation, script or helper when it opened, and builds what it saves on that. If
+the same thing was changed elsewhere before you pressed Save, saving would undo that change, so nothing is saved.
+Close the dialog and open it again: it then works on what's there now. In the Tune panel, **Discard** and make the
+change again.
+
+## "… deleted, but the function itself could not be"
+
+You deleted a function with its items, the items were deleted, and then Home Assistant refused or didn't answer when
+the label was deleted. The function is still on the list. **Undo** puts the items back; or delete the function again.
+
 ## A change waits for a snapshot, or is refused
 
 Before its first change in a session, the board takes a [snapshot](snapshots.md) of everything it can change. On a big

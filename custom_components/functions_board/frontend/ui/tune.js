@@ -1,4 +1,4 @@
-import { actSummary, btn, canon, condSummary, durLike, durParts, durSecs, errText, esc, fmtDiffDur, helpBtn, HELPER_TUNE, helperAttrs, humanize, linkSets, P, panelBuckets, pathKey, pinIndex, presetMatch, row, section, seg, settingFixed, settingHelper, settingPlan, settingRef, settingSlug, settingValue, T, tag, toggle, toList, trigSummary, TUNE_MODES, tuneBpFields, tuneEdits, tuneGet, tuneHelperFields, tuneKindOf, tuneLike, tuneNorm, tunePut, tuneSame, tuneSet, tuneSteps, tuneToggle, uid } from '../lib/index.js';
+import { actSummary, applyChanges, btn, canon, condSummary, durLike, durParts, durSecs, errText, esc, fmtDiffDur, helpBtn, HELPER_TUNE, helperAttrs, humanize, linkSets, P, panelBuckets, pathKey, pinIndex, presetMatch, row, section, seg, settingFixed, settingHelper, settingPlan, settingRef, settingSlug, settingValue, T, tag, toggle, toList, trigSummary, TUNE_MODES, tuneBpFields, tuneEdits, tuneGet, tuneHelperFields, tuneKindOf, tuneLike, tuneNorm, tunePut, tuneSame, tuneSet, tuneSteps, tuneToggle, uid } from '../lib/index.js';
 
 // what a Replace can take on (a step naming one of these opens Replace on it)
 const BROKEN = new Set(['e_missing', 'e_notloaded', 'e_disabled', 'e_unavail', 'd_missing', 'd_disabled']);
@@ -971,15 +971,17 @@ export const tunePart = {
         await this._label(eid, c.label, true, true, rec);
         for (const [k, cfg] of this._tuneMkConfigs(eid)) {
           const t = this._tuneItemOf(k);
-          await rec.saveConfig(t.dom, t.id, cfg);
+          await rec.saveConfig(t.dom, t.id, cfg, { on: t.base });
           t.base = cfg; t.draft = cfg;
           saved++;
         }
       } catch (e) { err = e; }
-      if (eid) this._history(rec.step({ label: c.label, text: T('set_step', { name }) }));
+      // (0.36.11, J07) whenever anything was written, the helper alone included: its entity not found in time left it
+      // there with no step to take it back
+      if (rec.steps.length) this._history(rec.step({ label: c.label, text: T('set_step', { name }) }));
       S.mk = null;
       if (S.cur === c && this._dw.is('tune')) this._tuneDraw();
-      if (err) this._toast(T('set_err', { name, e: errText(err) }), eid ? [{ text: T('undo'), fn: () => this._undo() }] : []);
+      if (err) this._toast(T('set_err', { name, e: errText(err) }), rec.steps.length ? [{ text: T('undo'), fn: () => this._undo() }] : []);
       else this._toast(P('set_done', saved, { name }), [{ text: T('undo'), fn: () => this._undo() }]);
       this._configChanged();
     },
@@ -1005,7 +1007,7 @@ export const tunePart = {
         }
         for (const [k, cfg] of cfgs) {
           const t = this._tuneItemOf(k);
-          await rec.saveConfig(t.dom, t.id, cfg);
+          await rec.saveConfig(t.dom, t.id, cfg, { on: t.base });
           t.base = cfg; t.draft = cfg;
           done++;
         }
@@ -1225,22 +1227,18 @@ export const tunePart = {
       if (!c || !this._full()) return;
       const items = c.items.filter((t) => this._tuneDirty(t));
       if (!items.length || items.some((t) => t.stale)) return;
+      // (0.36.11) through the one way to change things (lib/change.js), which is what this save always did: any place
+      // moved, nothing written; a write that fails stops the rest, and what was written is one undo step
       const rec = this._rec();
+      const noId = (x) => { const d = Object.assign({}, x); delete d.id; return d; };
+      const writes = items.map((t) => (t.kind === 'helper' ? { helper: t.dom, id: t.id, on: t.base, to: noId(t.draft), name: t.name, t } : { dom: t.dom, id: t.id, on: t.base, to: t.draft, name: t.name, t }));
       let err = null, failed = null;
       try {
-        const now = await Promise.all(items.map((t) => this._tuneRead(t)));
-        const moved = items.filter((t, i) => !now[i] || canon(now[i]) !== canon(t.base));
-        if (moved.length) { moved.forEach((t) => { t.stale = true; }); if (S.cur === c) this._tuneDraw(); return; }
-        for (const t of items) {
-          failed = t;
-          if (t.kind === 'helper') {
-            const data = Object.assign({}, t.draft);
-            delete data.id;
-            data[t.dom + '_id'] = t.id;
-            await rec.helper(t.dom, 'update', data);
-          } else await rec.saveConfig(t.dom, t.id, t.draft);
-          t.saved = t.draft;
-        }
+        const r = await applyChanges(rec, writes);
+        r.stale.forEach((w) => { w.t.stale = true; });
+        if (r.stale.length && !r.done.length) { if (S.cur === c) this._tuneDraw(); return; }
+        r.done.forEach((w) => { w.t.saved = w.t.draft; });
+        if (r.failed && !r.stale.length) { err = r.error; failed = r.failed.t; }
       } catch (e) { err = e; }
       const done = items.filter((t) => t.saved);
       if (done.length) {

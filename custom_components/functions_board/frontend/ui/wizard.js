@@ -1736,7 +1736,7 @@ export const wizardPart = {
         }
         const cfg = tplPut(before, where, made.state, as === 'variable' || as === 'replace' ? null : name, isScript);
         const rec = this._rec();
-        await rec.saveConfig(dom, cfgId, cfg);
+        await rec.saveConfig(dom, cfgId, cfg, { on: before });
         this._store.changed('cfg:');
         this._closeModal();
         this._tsw = null;

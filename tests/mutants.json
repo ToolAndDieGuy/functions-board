@@ -368,8 +368,8 @@
  {
   "name": "rules: a quick node suite left out of CI",
   "file": ".github/workflows/validate.yml",
-  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames|drawer|tune$|uses|health|cause|impact|bundles|labels'",
-  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames|drawer|tune$|uses|health|cause|impact|bundles|labels'",
+  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames|drawer|tune$|uses|health|cause|impact|bundles|labels|change'",
+  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames|drawer|tune$|uses|health|cause|impact|bundles|labels|change'",
   "suite": "static",
   "expect": "every quick node suite runs in CI"
  },
@@ -3785,8 +3785,8 @@
  {
   "name": "gateway: a write in a part's own file (0.22.0)",
   "file": "custom_components/functions_board/frontend/ui/builders.js",
-  "find": "try { await rec.saveConfig('script', oid, cfg); setSpec(spec); }",
-  "replace": "try { await this._api('POST', `config/script/config/${encodeURIComponent(oid)}`, cfg); setSpec(spec); }",
+  "find": "      setSpec(spec);\n      let labelled = null;",
+  "replace": "      await this._api('POST', `config/script/config/${encodeURIComponent(oid)}`, cfg); setSpec(spec);\n      let labelled = null;",
   "suite": "static",
   "expect": "no change to Home Assistant is written past the write gateway"
  },
@@ -4780,8 +4780,8 @@
  {
   "name": "tune panel: Save writes over a change made elsewhere (0.24.0)",
   "file": "custom_components/functions_board/frontend/ui/tune.js",
-  "find": "        if (moved.length) { moved.forEach((t) => { t.stale = true; }); if (S.cur === c) this._tuneDraw(); return; }",
-  "replace": "",
+  "find": "        const r = await applyChanges(rec, writes);\n        r.stale.forEach((w) => { w.t.stale = true; });",
+  "replace": "        for (const w of writes) w.on = await rec.read(w);\n        const r = await applyChanges(rec, writes);\n        r.stale.forEach((w) => { w.t.stale = true; });",
   "suite": "board-regress",
   "only": "0.24.0 Tune panel: edit in place",
   "expect": "Save reads what's stored first"
@@ -4868,9 +4868,9 @@
  },
  {
   "name": "tune: a helper saved without its id (0.24.0)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
-  "find": "            data[t.dom + '_id'] = t.id;",
-  "replace": "",
+  "file": "custom_components/functions_board/frontend/lib/change.js",
+  "find": "Object.assign({}, w.to, { [w.helper + '_id']: w.id })",
+  "replace": "Object.assign({}, w.to)",
   "suite": "board-regress",
   "only": "0.24.0 Tune: More",
   "expect": "Save updates the helper"
@@ -6634,5 +6634,108 @@
   "replace": "return row({ key: s.key, lead: box, title: s.name, sub: esc(what), label: s.how !== 'manual' });",
   "suite": "static",
   "expect": "goes through esc\\(\\) or html"
+ },
+ {
+  "name": "recorder: a config built on something changed since is written anyway (0.36.11, J03)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "  if (!now || canon(now) !== canon(on)) throw Object.assign(",
+  "replace": "  if (false) throw Object.assign(",
+  "suite": "change",
+  "expect": "1 a config built on what has changed since is refused"
+ },
+ {
+  "name": "board: the arrow editor saves over a change made elsewhere (0.36.11, J03)",
+  "file": "custom_components/functions_board/frontend/ui/arrows.js",
+  "find": "try { r = await this._apply([{ dom, id, on: before, to: after, name: n.name }], { label, text }); }",
+  "replace": "try { r = await this._apply([{ dom, id, on: await this._readStoredConfig(dom, id), to: after, name: n.name }], { label, text }); }",
+  "suite": "board-regress",
+  "only": "0\\.36\\.11 the arrow editor",
+  "expect": "\\(J03\\) an arrow removed over a config changed elsewhere"
+ },
+ {
+  "name": "recorder: a new config written over an id in use (0.36.11, J02)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "  if (on == null) { if (now) throw Object.assign(",
+  "replace": "  if (on == null) { if (false) throw Object.assign(",
+  "suite": "change",
+  "expect": "1 a new config whose id is in use is refused"
+ },
+ {
+  "name": "change: a place that moved doesn't stop the others being written (0.36.11)",
+  "file": "custom_components/functions_board/frontend/lib/change.js",
+  "find": "  writes.forEach((w, i) => { if (changeMoved(w, now[i])) (w.on == null ? out.taken : out.stale).push(w); });",
+  "replace": "  writes.forEach((w, i) => { if (changeMoved(w, now[i]) && i === 0) (w.on == null ? out.taken : out.stale).push(w); });",
+  "suite": "change",
+  "expect": "2 one place moved: nothing at all is written"
+ },
+ {
+  "name": "change: a write that fails doesn't stop the rest (0.36.11)",
+  "file": "custom_components/functions_board/frontend/lib/change.js",
+  "find": "      out.failed = w; out.error = e;\n      break;",
+  "replace": "      out.failed = w; out.error = e;",
+  "suite": "change",
+  "expect": "2 a write that fails stops the rest"
+ },
+ {
+  "name": "board: a new script's id is checked against entity ids only (0.36.11, J02)",
+  "file": "custom_components/functions_board/frontend/ui/builders.js",
+  "find": "this._entMap.has('script.' + id) || keys.has(id)) id = base",
+  "replace": "this._entMap.has('script.' + id)) id = base",
+  "suite": "board-regress",
+  "only": "0\\.36\\.11 a new notification",
+  "expect": "\\(J02\\) a new script named as the renamed one"
+ },
+ {
+  "name": "board: items deleted before a label's delete failed are no undo step (0.36.11, J04)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "        const gone = st.items;\n        if (gone.length) {",
+  "replace": "        const gone = st.items;\n        if (false) {",
+  "suite": "board-regress",
+  "only": "0\\.36\\.11 a function deleted",
+  "expect": "\\(J04\\) the label's delete failed"
+ },
+ {
+  "name": "board: an entity id renamed isn't followed (0.36.11, J05)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "onBoard(id) || onBoard(d.old_entity_id) ||",
+  "replace": "onBoard(id) ||",
+  "suite": "board-regress",
+  "only": "0\\.36\\.11 a new notification",
+  "expect": "\\(J05\\) an entity id renamed"
+ },
+ {
+  "name": "board: an area renamed isn't followed (0.36.11, J05)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "        c.subscribeEvents(reload, 'area_registry_updated'),",
+  "replace": "        c.subscribeEvents(() => this._snaps.heard(), 'area_registry_updated'),",
+  "suite": "board-regress",
+  "only": "0\\.36\\.11 the delete dialog",
+  "expect": "\\(J05\\) an area renamed"
+ },
+ {
+  "name": "board: the delete dialog says nothing when it can't read (0.36.11, J06)",
+  "file": "custom_components/functions_board/frontend/ui/functions.js",
+  "find": "        if (still()) m.innerHTML = dialog({ help: 'where-used#before-you-delete', icon: 'mdi:delete-outline', wide: true, title: T('delete_2', { name: esc(name) }), body: html`",
+  "replace": "        if (false) m.innerHTML = dialog({ help: 'where-used#before-you-delete', icon: 'mdi:delete-outline', wide: true, title: T('delete_2', { name: esc(name) }), body: html`",
+  "suite": "board-regress",
+  "only": "0\\.36\\.11 the delete dialog",
+  "expect": "\\(J06\\) a read failing"
+ },
+ {
+  "name": "board: a setting's helper made with no step when its entity isn't found (0.36.11, J07)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "      if (rec.steps.length) this._history(rec.step({ label: c.label, text: T('set_step', { name }) }));",
+  "replace": "      if (eid) this._history(rec.step({ label: c.label, text: T('set_step', { name }) }));",
+  "suite": "board-regress",
+  "only": "0\\.36\\.11 Make this",
+  "expect": "\\(J07\\) the helper was made"
+ },
+ {
+  "name": "static: a config saved by a view without what it was built on (0.36.11)",
+  "file": "custom_components/functions_board/frontend/ui/wizard.js",
+  "find": "        await rec.saveConfig(dom, cfgId, cfg, { on: before });",
+  "replace": "        await rec.saveConfig(dom, cfgId, cfg);",
+  "suite": "static",
+  "expect": "saved over what it read"
  }
 ]

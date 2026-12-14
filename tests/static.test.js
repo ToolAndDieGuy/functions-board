@@ -661,3 +661,16 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
   check('a button\'s text is plain text, escaped by the button: no caller escapes or un-escapes it by hand', byHand.length === 0 && /markup != null \? markup : esc\(text\)/.test(kit), byHand);
   check('a name in a component\'s HTML argument (a row\'s title, a dialog\'s lead…) goes through esc() or html`…`', bare.length === 0, bare);
 }
+
+// 0.36.11 (J02, J03) one way to change things: a config saved from the board's views is saved over what its tool read.
+// Every recorder save in a view names that (`{ on: … }`, checked by the Recorder on the read it takes its undo from),
+// or goes through applyChanges (lib/change.js), which does. The arrow editor saved over whatever was there, and the
+// notification builder over another script's config.
+{
+  const bare = [];
+  boardFiles.forEach((f) => {
+    for (const m of f.text.matchAll(/\brec\.saveConfig\(([^\n]*)/g)) if (!/\{ on: /.test(m[1])) bare.push(`${f.rel}:${f.text.slice(0, m.index).split('\n').length}`);
+  });
+  const change = readFront('lib/change.js');
+  check('every config a view saves through a recorder is saved over what it read (on), or through applyChanges', bare.length === 0 && /rec\.saveConfig\(w\.dom, w\.id, w\.to, \{ on: w\.on \}\)/.test(change), bare);
+}

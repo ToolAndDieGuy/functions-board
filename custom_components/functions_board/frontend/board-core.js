@@ -1,4 +1,4 @@
-import { VERSION, actionMap, labelsGone, ago, analyze, anchor, arrowGeo, BADGES, BoardSync, bothWays, btn, buildUses, bundledGraph, canon, CAPTURE_KEY, clash, cleanCheck, cleanLayout, clearOf, clock, Clock, COLG, conflictProblems, cssColor, DEFS, dialog, dialogFoot, docUrl, Drawer, drawnLong, edgeGeom, EditorWatch, errText, esc, EXACT_RE, extent, fill, findBundles, findConflicts, findFunctions, findProblems, fitInFrame, focusSet, frameKeys, frameMembers, FULL_ONLY_TEST, helpBtn, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HomeSnapshots, HOP, ICONS, impactOf, inside, isSection, isWrite, LANG, layered, lessMotion, Link, longArrows, loopEdges, markProblems, morph, NH, NOTIFY_EVENTS, NW, orthoAll, orthoSides, P, portYs, PROTO, Recorder, regSig, restoreApply, restorePlan, ROLE_RANK, roundPath, ROWG, SAME_ORIGIN, SAVE_RETRY_MAX, SAVE_RETRY_MS, SBX_PRESS, setCurved, setDomains, setLang, shorten, sides, Store, STORE, STYLE, T, TARGET_KEYS, TGT_RE, toList, toLoose, TPL_RE, trayGrid, trayRects, TYPE, uid, VER_HELPERS, VER_OK_ACTS, WARM_MS, Writer, XH, XW } from './lib/index.js';
+import { VERSION, actionMap, applyChanges, labelsGone, ago, analyze, anchor, arrowGeo, BADGES, BoardSync, bothWays, btn, buildUses, bundledGraph, canon, CAPTURE_KEY, clash, cleanCheck, cleanLayout, clearOf, clock, Clock, COLG, conflictProblems, cssColor, DEFS, dialog, dialogFoot, docUrl, Drawer, drawnLong, edgeGeom, EditorWatch, errText, esc, EXACT_RE, extent, fill, findBundles, findConflicts, findFunctions, findProblems, fitInFrame, focusSet, frameKeys, frameMembers, FULL_ONLY_TEST, helpBtn, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HomeSnapshots, HOP, ICONS, impactOf, inside, isSection, isWrite, LANG, layered, lessMotion, Link, longArrows, loopEdges, markProblems, morph, NH, NOTIFY_EVENTS, NW, orthoAll, orthoSides, P, portYs, PROTO, Recorder, regSig, restoreApply, restorePlan, ROLE_RANK, roundPath, ROWG, SAME_ORIGIN, SAVE_RETRY_MAX, SAVE_RETRY_MS, SBX_PRESS, setCurved, setDomains, setLang, shorten, sides, Store, STORE, STYLE, T, TARGET_KEYS, TGT_RE, toList, toLoose, TPL_RE, trayGrid, trayRects, TYPE, uid, VER_HELPERS, VER_OK_ACTS, WARM_MS, Writer, XH, XW } from './lib/index.js';
 
 let REG = null, DESC = null;
 
@@ -588,7 +588,9 @@ export class FunctionsBoard extends HTMLElement {
         c.subscribeEvents((ev) => { const d = (ev && ev.data) || {}, ch = d.changes || {}; if (d.action !== 'update' || 'labels' in ch || 'name_by_user' in ch || 'area_id' in ch) reload(); }, 'device_registry_updated'),
         c.subscribeEvents(reload, 'label_registry_updated'),
         // (0.22.2) what a snapshot holds and nothing else here listens for: the snapshot on opening is older than it
-        c.subscribeEvents(() => this._snaps.heard(), 'area_registry_updated'),
+        // (0.36.11, J05) an area or a floor renamed, made or removed: the boxes that name it, and what a target reaches
+        c.subscribeEvents(reload, 'area_registry_updated'),
+        c.subscribeEvents(reload, 'floor_registry_updated'),
         c.subscribeEvents(() => this._snaps.heard(), 'category_registry_updated'),
         c.subscribeEvents(() => { this._configChanged(); this._ew.heard('scene'); }, 'scene_reloaded'),
         c.subscribeEvents((ev) => this._onRun(ev), 'automation_triggered'),
@@ -665,7 +667,9 @@ export class FunctionsBoard extends HTMLElement {
       if (id && /^(automation|script)\./.test(id)) this._store.changed('cfg:' + id);
       // every change to the registry makes what's held older than it (as of now waits for the reload)
       this._store.changed('reg');
-      const relevant = d.action !== 'update' || (this._model && this._model.nodes.has(id)) || (d.changes && 'labels' in d.changes);
+      // (0.36.11, J05) an entity id renamed: the event names the new id, and the one on the board in old_entity_id
+      const onBoard = (k) => !!(k && this._model && this._model.nodes.has(k));
+      const relevant = d.action !== 'update' || onBoard(id) || onBoard(d.old_entity_id) || (d.changes && 'labels' in d.changes);
       if (relevant) this._clock.after('reg', 1200, () => this._reload().then(() => this._verRefresh()));
     }
 
@@ -3851,6 +3855,22 @@ export class FunctionsBoard extends HTMLElement {
     _saveCfg(dom, id, cfg) {
       return this._w.saveConfig(dom, id, cfg);
     }
+    // (0.36.11) one way to change things (lib/change.js): each write only over what its tool read, nothing written when
+    // any place has moved. Whatever was written is an undo step, also when a later write failed. Gives applyChanges'
+    // result, with the recorder
+    async _apply(writes, step, rec = this._rec()) {
+      const r = await applyChanges(rec, writes);
+      if (r.done.length) { this._history(rec.step(step)); this._store.changed('cfg:'); }
+      return Object.assign(r, { rec });
+    }
+    // what to say when it wasn't all done; null when it was
+    _applyWhy(r) {
+      const nm = (w) => w.name || w.id;
+      if (r.taken.length) return T('chg_taken', { name: nm(r.taken[0]), id: r.taken[0].id });
+      if (r.stale.length) return (r.done.length ? P('chg_part', r.done.length, { name: nm(r.failed) }) + ' ' : '') + T('chg_stale', { name: r.stale.map(nm).join(', ') });
+      if (r.failed) return (r.done.length ? P('chg_part', r.done.length, { name: nm(r.failed) }) + ' ' : '') + T('chg_failed', { name: nm(r.failed), e: errText(r.error) });
+      return null;
+    }
 
     /* ---------- keyboard and screen readers (4.8) ---------- */
     // what each box is wired to, in words, for its accessible description
@@ -4383,11 +4403,32 @@ export class FunctionsBoard extends HTMLElement {
         st.items = r.done;
         if (r.failed.length) this._toast(T('some_items_could_not_be', { failed: r.failed.join('; ') }));
       }
-      // 2. the categories (Home Assistant un-files whatever is still in them)
+      // 2. the label (Home Assistant takes it off every entity, device and area)
+      // (0.36.11, J04) if that fails, the function stays as it is, but its items above are deleted all the same: that
+      // much is an undo step of its own, and the message says what was and wasn't done. Before, the failure was all
+      // that was said ("Could not delete"), and nothing could take the items back but a snapshot.
+      try { await this._w.registry('label', 'delete', { label_id: label }); } catch (e) {
+        const gone = st.items;
+        if (gone.length) {
+          this._history(this._rec().wrap({
+            label, text: T('fn_del_items_step', { count: P('n_items', gone.length), name }),
+            check: async () => true,
+            undo: async () => { const back = await this._restoreItems(gone); gone.splice(0, gone.length, ...back); },
+            redo: async () => {
+              const plan = [];
+              for (const p of gone) { const again = await this._howDelete(p.id); if (again.can) plan.push(again); }
+              const r = await this._deleteItems(plan);
+              gone.splice(0, gone.length, ...r.done);
+            },
+          }));
+          this._store.changed('cfg:');
+        }
+        this._toast(gone.length ? T('fn_del_part', { count: P('n_items', gone.length), name, e: errText(e) }) : T('could_not_delete_2', { message: errText(e) }), gone.some((p) => p.undo) ? [{ text: T('undo'), fn: () => this._undo() }] : []);
+        return;
+      }
+      // 3. the categories (Home Assistant un-files whatever is still in them), the layout, and saved checks
       for (const c of st.cats) await this._w.registry('category', 'delete', { scope: c.scope, category_id: c.id }, { fallback: null });
-      // 3. the label (Home Assistant takes it off every entity, device and area), the layout, and saved checks
       const savedChecks = this._checksOf(label).map((c) => JSON.parse(JSON.stringify(c)));
-      await this._w.registry('label', 'delete', { label_id: label });
       this._takeOff(label);
       delete this._data.layouts[label];
       this._setChecks(label, []);
