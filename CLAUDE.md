@@ -390,8 +390,7 @@ label; American English; the toolbar keeps its words.
   never ticked; `restoreApply` saves configs through `relabelConfig` (a label made again: `label_id` remapped, a template
   quoting the old id in `notes`, `label_template`) and returns `{ done, failed, skipped, made, notes }`; `_snapGo` reads
   now again after `takeNow` and stops on `restoreStale` (re-planned, `snap_rs_stale`). Replace (`ui/replace.js`) lists a
-  `replaceInConfig` `conflicts` item by hand (`reason: 'conflict'`), re-reads each item before writing (`_repStale`,
-  against `it.before`), and rewrites layouts and checks only when every chosen item was written; `replaceInLayout` covers
+  `replaceInConfig` `conflicts` item by hand (`reason: 'conflict'`), hands its items to `applyChanges` (0.36.12; each over `it.before`, any changed since the scan: nothing written, `rep_stale_all`), and rewrites layouts and checks only when every chosen item was written; `replaceInLayout` covers
   pins (and their `sig`), presets and sections. Versions' Make active marks the version active only with no failures
   (`fail()`, `ver_restored_part`). A deleted item's Undo (`_restoreItems`) and Versions' Make active (its configs and helpers; what joins or leaves the function and what was added since stay Versions' own) go through the same engine; `res.made` gives a helper made again its new id. A snapshot downloads as YAML (`homeYaml` in `lib/snapshot_yaml.js`, package layout; what has no YAML is named in a comment).
 - **The drawer** (0.24.0, `lib/drawer.js`, `this._dw`): one thing open in the side drawer at a time. Every opener calls
@@ -546,7 +545,7 @@ label; American English; the toolbar keeps its words.
   the rest (`done`, `failed`, `error`). Core's `_apply(writes, step)` records the step whenever anything was written and
   `_applyWhy(r)` words what wasn't. On it: the arrow editor, the notification builder and recipes (`b.base`, read with
   `_readStoredConfig` when they open), Tune's save, Make this a setting and Make it fixed again, Template Studio's "into
-  an automation". A static rule: every `rec.saveConfig(` in a view names `{ on: … }`. `_bldNewId` also avoids every
+  an automation". 0.36.12: a third write `{ entry, to, on, name }` (a setup-flow helper's settings: the Recorder's `flowWrite(entry, body, { on })` against its options form's values), the first reads `READ_AT_ONCE` (16) at a time, and Replace is on it (all or nothing on a stale item, where 0.36.3 skipped the one and wrote the rest). Template Studio's Update of a helper too (`tw.on`, the form's values read when it opened). Off it on purpose: the restore engine (Put back, Make active: what was kept is written as kept, problems and all, past failures) and label changes (`Recorder.relabel` applies add/remove to a fresh read). A static rule: every `rec.saveConfig(` in a view names `{ on: … }`. `_bldNewId` also avoids every
   script's `unique_id` (a renamed script keeps its config under its first id). `_runFnDelete` deletes the label before
   the categories and, if that fails, records the deleted items as a step of their own (`fn_del_part`). `_onRegistry`
   follows `old_entity_id`; areas, floors and a device's own `name` reload. `_deleteFnDialog` catches a failed read

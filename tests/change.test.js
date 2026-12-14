@@ -13,6 +13,8 @@ function home() {
   const w = {
     saveConfig: async (dom, id, cfg) => { h.calls.push(`save ${dom}/${id}`); if (h.fail && h.fail(dom, id)) throw { code: 'invalid_format', message: 'Message malformed' }; h.cfg[dom + '/' + id] = clone(cfg); },
     deleteConfig: async (dom, id) => { h.calls.push(`delete ${dom}/${id}`); delete h.cfg[dom + '/' + id]; },
+    flowRead: async (id) => { h.calls.push(`flowRead ${id}`); h.reading = (h.reading || 0) + 1; h.most = Math.max(h.most || 0, h.reading); await null; h.reading--; return h.entries && h.entries[id] ? { values: clone(h.entries[id]) } : null; },
+    flowWrite: async (id, body) => { h.calls.push(`flowWrite ${id}`); h.entries[id] = clone(body); return {}; },
     helper: async (dom, op, data) => { h.calls.push(`helper ${op}`); Object.assign(h.helpers[dom].find((x) => x.id === data[dom + '_id']), Object.fromEntries(Object.entries(data).filter(([k]) => k !== dom + '_id'))); return {}; },
   };
   const link = {
@@ -93,5 +95,33 @@ const code = async (p) => { try { await p; return null; } catch (e) { return e.c
     rec.read = async (w) => { const x = await read(w); if (!n++) h.cfg['automation/1'].description = 'in the moment between'; return x; };
     const r = await applyChanges(rec, [{ dom: 'automation', id: '1', on: a, to: Object.assign({}, a, { alias: 'A' }) }]);
     check('2 changed in the moment between the look and the write: still refused, by the read the undo is made from', r.done.length === 0 && r.stale.length === 1 && h.cfg['automation/1'].alias === 'One' && h.calls.length === 0, { r, calls: h.calls });
+  }
+  // 3 (0.36.12) a setup-flow helper's settings, by its config entry: Replace's third kind of write
+  {
+    const h = home(); h.entries = { e1: { state: "{{ states('light.a') }}" }, e2: { entity_id: 'light.a' } };
+    const read = clone(h.entries.e1), rec = h.rec();
+    const r = await applyChanges(rec, [{ entry: 'e1', to: { state: "{{ states('light.b') }}" }, on: read, name: 'T' }, { dom: 'automation', id: '1', to: { id: '1', alias: 'One', actions: [1] }, on: clone(h.cfg['automation/1']), name: 'One' }]);
+    const wrote = h.entries.e1.state;
+    await rec.undo();
+    check('3 a setup-flow helper\'s settings are written over what was read, with a config, and Undo puts both back', r.done.length === 2 && /light\.b/.test(wrote) && /light\.a/.test(h.entries.e1.state) && h.cfg['automation/1'].actions.length === 0, { r, e: h.entries });
+  }
+  {
+    const h = home(); h.entries = { e1: { entity_id: 'light.a' } };
+    const read = clone(h.entries.e1);
+    h.entries.e1.entity_id = 'light.c';
+    const r = await applyChanges(h.rec(), [{ dom: 'automation', id: '1', to: { id: '1', alias: 'Mine' }, on: clone(h.cfg['automation/1']), name: 'One' }, { entry: 'e1', to: { entity_id: 'light.b' }, on: read, name: 'G' }]);
+    check('3 its settings changed since they were read: stale, and nothing at all is written, the config neither', r.stale.length === 1 && r.stale[0].name === 'G' && !r.done.length && h.entries.e1.entity_id === 'light.c' && h.cfg['automation/1'].alias === 'One' && !h.calls.some((c) => /^(save|flowWrite)/.test(c)), { r, calls: h.calls });
+    const h2 = home(); h2.entries = {};
+    const r2 = await applyChanges(h2.rec(), [{ entry: 'gone', to: { a: 1 }, on: { a: 0 }, name: 'Gone' }]);
+    check('3 settings that can\'t be read are never what a tool built on: stale, nothing written', r2.stale.length === 1 && !h2.calls.some((c) => /^flowWrite/.test(c)), r2);
+    const c = await code(h.rec().flowWrite('e1', { entity_id: 'light.b' }, { on: read }));
+    check('3 the Recorder itself refuses settings built on what has changed (stale) before writing', c === 'stale' && h.entries.e1.entity_id === 'light.c', c);
+  }
+  {
+    const h = home(); h.entries = {};
+    const writes = Array.from({ length: 60 }, (_, i) => { h.entries['e' + i] = { v: i }; return { entry: 'e' + i, to: { v: -i }, on: { v: i }, name: 'E' + i }; });
+    h.entries.e59.v = 'moved';
+    const r = await applyChanges(h.rec(), writes);
+    check('3 many places are read 16 at a time, every one of them, before anything is written', h.most === 16 && r.stale.length === 1 && r.stale[0].name === 'E59' && h.calls.filter((c) => /^flowRead/.test(c)).length === 60 && !r.done.length, { most: h.most, stale: r.stale.map((w) => w.name) });
   }
 })();

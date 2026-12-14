@@ -132,6 +132,9 @@ and says, in words:
 Only what's ticked is changed, through Home Assistant's own APIs, and a snapshot of how things are now is taken first,
 so a put-back can be put back too. **Put back N changes** does it, and says how many it put back and what couldn't be.
 
+What's put back is what was saved, problems and all: an automation that named an entity that's gone is put back naming
+it, and [Problems](problems.md) says so afterwards. A version's **Make active** does the same.
+
 A few things to know:
 
 - A helper set up through a form that's gone since can only be made again in Home Assistant (**Settings → Helpers**):

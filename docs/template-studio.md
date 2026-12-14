@@ -147,6 +147,10 @@ Undo takes back what Template Studio made.
 studio writes from them: opening never changes it. A helper with several actions, or one edited by hand, opens in Home
 Assistant instead.
 
+If the helper's settings are changed somewhere else while the studio has it open (in Home Assistant's own dialog, or
+on another board), **Update** saves nothing over them and says so: close the studio and open the helper again to work
+on it as it is now.
+
 ## On a phone
 
 The questions are one outline, top to bottom, with Home Assistant's live value kept at the top.

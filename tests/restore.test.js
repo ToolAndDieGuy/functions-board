@@ -203,3 +203,15 @@ function pretendWriter(o = {}) {
       && JSON.stringify(old) === '{"state":"{{ 1 }}","advanced_options":{"availability":"{{ x }}"}}', { grp, thr, old });
   }
 })();
+
+// 0.36.12: what's put back is what was saved, problems and all. A config that named an entity that's gone (then or
+// now) is written exactly as it was kept; it's Problems that says so afterwards, not the restore that leaves it out.
+(async () => {
+  const cfg = { id: 'b1', alias: 'Broken then', triggers: [{ trigger: 'state', entity_id: 'binary_sensor.gone_long_ago', to: 'on' }], actions: [{ action: 'nothing.at_all', target: { entity_id: 'light.never_was' } }] };
+  const target = { 'automation:automation.broken_then': { dom: 'automation', entity_id: 'automation.broken_then', id: 'b1', cfg } };
+  const now = { 'automation:automation.broken_then': { dom: 'automation', entity_id: 'automation.broken_then', id: 'b1', cfg: { id: 'b1', alias: 'Mended since', triggers: [], actions: [] } } };
+  const plan = restorePlan(target, now), w = pretendWriter();
+  const r = await restoreApply(plan, w);
+  const saved = w.calls.find((c) => c[0] === 'saveConfig');
+  check('apply: a config kept with problems (an entity and an action that don\'t exist) is ticked and put back exactly as kept', plan.length === 1 && plan[0].tick && r.failed.length === 0 && !!saved && JSON.stringify(saved[3]) === JSON.stringify(cfg), { plan, r, calls: w.calls });
+})();

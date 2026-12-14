@@ -2600,7 +2600,26 @@ test('0.17.0 Recipes gallery: Template Studio\'s goals and the automation recipe
   await until(() => el(page, (b) => (b._tsw && b._tsw.key && b._tsw) || null), 8000);
   const back = await el(page, (b) => ({ key: b._tsw.key, entryId: b._tsw.entryId, spec: b._tsw.spec, save: b._$.modal.querySelector('[data-act="tw-save"]').textContent }));
   check('0.17.0 Edit reopens the helper in the studio, as the same spec, to update it', back.key === createdId && !!back.entryId && back.spec.combine === 'any' && back.spec.missing === 'unavailable' && /Update/.test(back.save), back);
-  await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
+  // (0.36.12) its settings changed in Home Assistant's own dialog while the studio is open: Update saves nothing over them
+  const tplEntry = fake.helperEntries.find((e) => e.entry_id === back.entryId);
+  const wasState = tplEntry.options.state;
+  tplEntry.options.device_class = 'door';
+  page.allowFail = [/./];
+  await until(() => fbq(page, '.twdlg [data-act="tw-save"]').isEnabled().then((x) => x || null), 8000);
+  await fbq(page, '.twdlg [data-act="tw-save"]').click();
+  await until(() => el(page, (b) => (!b._tsw || (!b._tsw.busy && b._tsw.err)) || null), 10000);
+  const stale = await el(page, (b) => ({ err: (b._tsw && b._tsw.err) || '', open: !!b._tsw && !b._$.modal.hidden }));
+  check('0.36.12 Template Studio: a helper whose settings changed elsewhere since it was opened isn\'t saved over, and the studio says so',
+    stale.open && /changed somewhere else since this opened/.test(stale.err) && tplEntry.options.device_class === 'door' && tplEntry.options.state === wasState, stale);
+  page.allowFail = null;
+  if (stale.open) await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
+  // opened again, it is built on what's there now, and Update saves
+  await el(page, (b, k) => { b._tsw = null; return b._openItem(b._model.nodes.get(k)); }, createdId);
+  await until(() => el(page, (b) => (b._tsw && b._tsw.key && b._tsw.on) || null), 8000);
+  await until(() => fbq(page, '.twdlg [data-act="tw-save"]').isEnabled().then((x) => x || null), 8000);
+  await fbq(page, '.twdlg [data-act="tw-save"]').click();
+  await until(() => el(page, (b) => b._$.modal.hidden || null), 15000);
+  check('0.36.12 ... opened again on what is there now, Update saves, the change made elsewhere kept', (await el(page, (b) => !b._tsw)) && tplEntry.options.device_class === 'door' && tplEntry.options.state === wasState, tplEntry.options);
   // edited by hand: Edit opens Home Assistant's own editor, not the studio
   fake.sources[createdId].templates.state = require('../tpl/corpus.json').hand_garage;
   fake.sources[createdId].rule.state = require('../tpl/corpus.json').hand_garage;
@@ -6462,13 +6481,45 @@ test('0.36.3 Replace: what changed since the scan isn\'t written over, two made 
   fake.autos[cfgId].alias = 'Edited elsewhere';
   page.allowFail = [/./];
   await fbq(page, '.repdlg [data-act="rep-apply"]').click();
-  await until(() => el(page, (b) => b._$.modal.hidden || null), 10000);
+  // (0.36.12) through the one way to change things: one item changed since the scan, and nothing at all is changed
+  await until(() => el(page, (b) => (b._rep && !b._rep.busy && b._rep.err) || null), 10000);
   check('0.36.3 (D07) the automation changed since the scan is left as it is now: not written over with what the scan made',
     fake.autos[cfgId].alias === 'Edited elsewhere' && JSON.stringify(fake.autos[cfgId]).includes('light.bed_light'), fake.autos[cfgId]);
   const layAfter = await el(page, (b, l) => JSON.stringify(b._data.layouts[l].nodes), garage);
   check('0.36.3 ... and with it not changed, the function\'s layout still names the bed light', plan.lay > 0 && layAfter === layBefore && layAfter.includes('light.bed_light'), { lay: plan.lay, layBefore, layAfter });
-  check('0.36.3 ... the other automation, unchanged since the scan, was changed', JSON.stringify(fake.autos.fbfb_other_bed).includes('light.ceiling_lights'), fake.autos.fbfb_other_bed);
+  const said = await el(page, (b) => ({ open: !b._$.modal.hidden, text: b._$.modal.textContent.replace(/\s+/g, ' '), steps: b._hist ? b._hist.length : null }));
+  check('0.36.12 Replace: with one item changed since the scan nothing is changed, the other automation neither, and the dialog stays open saying to scan again',
+    !JSON.stringify(fake.autos.fbfb_other_bed).includes('light.ceiling_lights') && said.open && /changed somewhere else since the scan/.test(said.text) && /Scan again/.test(said.text), { other: fake.autos.fbfb_other_bed, said: said.text.slice(-300) });
   check('0.36.3 ... the scene too, untouched', fake.sceneCfgs.both.entities['light.bed_light'].state === 'on');
+  // scanned again, it is built on the edit and everything goes
+  await el(page, (b) => { b._store.changed('cfg:'); return b._repScan(); });
+  await until(() => el(page, (b) => (b._rep && !b._rep.scanning && b._rep.plan && !b._rep.err) || null), 10000);
+  await fbq(page, '.repdlg [data-act="rep-apply"]').click();
+  await until(() => el(page, (b) => b._$.modal.hidden || null), 10000);
+  check('0.36.12 ... scanned again, both automations are changed, the edit made elsewhere kept',
+    fake.autos[cfgId].alias === 'Edited elsewhere' && !JSON.stringify(fake.autos[cfgId]).includes('light.bed_light') && JSON.stringify(fake.autos.fbfb_other_bed).includes('light.ceiling_lights'), [fake.autos[cfgId], fake.autos.fbfb_other_bed]);
+  await el(page, (b) => b._undo());
+  await fake.idle(400);
+  check('0.36.12 ... and Undo puts both back in one step',
+    JSON.stringify(fake.autos[cfgId]).includes('light.bed_light') && !JSON.stringify(fake.autos.fbfb_other_bed).includes('light.ceiling_lights') && fake.autos[cfgId].alias === 'Edited elsewhere', [fake.autos[cfgId], fake.autos.fbfb_other_bed]);
+
+  // a write Home Assistant refuses stops the rest: the board's layout and checks stay with the old entity
+  const layMid = await el(page, (b, l) => JSON.stringify(b._data.layouts[l].nodes), garage);
+  const api0 = fake.api.bind(fake);
+  fake.api = async (method, p, body) => { if (method === 'POST' && p === 'config/automation/config/fbfb_other_bed') throw Object.assign(new Error('Refused'), { code: 'home_assistant_error' }); return api0(method, p, body); };
+  await el(page, (b) => { b._store.changed('cfg:'); b._repOpen({ from: 'light.bed_light' }); });
+  await el(page, (b) => b._repPick('rep_to_ent', 'light.ceiling_lights'));
+  await fbq(page, '.repdlg [data-act="rep-scope"][data-v="home"]').click();
+  await until(() => el(page, (b) => (b._rep && !b._rep.scanning && b._rep.plan && b._rep.plan.items.length >= 2) || null), 10000);
+  await fbq(page, '.repdlg [data-act="rep-apply"]').click();
+  await until(() => el(page, (b) => b._$.modal.hidden || null), 10000);
+  await fake.idle(400);
+  fake.api = api0;
+  const layFail = await el(page, (b, l) => JSON.stringify(b._data.layouts[l].nodes), garage);
+  check('0.36.12 ... a write refused by Home Assistant: that automation is as it was, and the function\'s layout still names the bed light',
+    !JSON.stringify(fake.autos.fbfb_other_bed).includes('light.ceiling_lights') && layFail === layMid && layFail.includes('light.bed_light'), { layMid, layFail });
+  await el(page, (b) => b._undo());
+  await fake.idle(400);
 
   // (D18) Make active where a part can't be put back: done, said, and the version isn't marked active
   const snap = await el(page, (b, l) => b._verSnapshot(l), garage);

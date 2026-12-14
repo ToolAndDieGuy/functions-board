@@ -92,8 +92,11 @@ export class Recorder {
     });
   }
   _push(s) { this.steps.push(s); return s.result; }
-  // what's stored now for a write of lib/change.js ({ dom, id } a config; { helper, id } a helper), read strictly
-  read(w) { return w.helper ? this._helper(w.helper, w.id, true) : this._cfg(w.dom, w.id, true); }
+  // what's stored now for a write of lib/change.js ({ dom, id } a config; { helper, id } a helper), read strictly;
+  // { entry } a setup-flow helper's settings as its options form gives them (null when the form can't be read, which
+  // is never what a tool built on)
+  read(w) { return w.entry ? this._flowValues(w.entry) : w.helper ? this._helper(w.helper, w.id, true) : this._cfg(w.dom, w.id, true); }
+  async _flowValues(entryId) { const r = await this.w.flowRead(entryId, { optional: 'read to compare, nothing changed', fallback: null }); return r ? r.values : null; }
 
   // ---- writes, recorded
   // opt.on (0.36.11): what the caller built `cfg` on, as it read it. The write is refused when what's stored isn't that
@@ -260,12 +263,14 @@ export class Recorder {
       now: async () => states(), before: was, after: Object.fromEntries(ids.map((id) => [id, to])),
     });
   }
-  async flowWrite(entryId, body) {
+  // opt.on (0.36.12): the form's values the caller built `body` on, checked as saveConfig's is
+  async flowWrite(entryId, body, opt = {}) {
     const was = await this.w.flowRead(entryId, { optional: 'read to take it back, nothing changed', fallback: null });
     // (0.22.2) settings it couldn't read it couldn't put back: refused before writing
     if (!was) throw new Error(`a recorder can't take back the settings of ${entryId}: they couldn't be read`);
+    if ('on' in opt) onCheck(`the settings of ${entryId}`, was.values, opt.on);
     const result = await this.w.flowWrite(entryId, body);
-    const values = async () => { const r = await this.w.flowRead(entryId, { optional: 'read to compare, nothing changed', fallback: null }); return r ? r.values : null; };
+    const values = () => this._flowValues(entryId);
     const after = await values();
     return this._push({
       result,

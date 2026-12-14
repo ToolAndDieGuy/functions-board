@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.36.12 (2026-12-14)
+
+### Changed
+- **Replace changes everything or nothing when something was edited since the scan.** Before, an automation, script,
+  scene or helper edited elsewhere after the scan was skipped and the rest were changed, which left the old entity in
+  one place and the new one everywhere else. Now nothing is changed and the dialog names what moved: scan again and
+  it's built on the edit. If Home Assistant refuses one item, the ones after it are left alone and Undo takes back what
+  was done. Replace now saves through the same path as the arrow editor, the builders, Tune and Template Studio.
+
+### Fixed
+- **Template Studio's Update no longer saves over a change made elsewhere.** A helper whose settings were changed in
+  Home Assistant's own dialog, or on another board, while the studio had it open was saved over with what the studio
+  read when it opened. Update now saves nothing and says so; open the helper again to work on it as it is now.
+
 ## 0.36.11 (2026-12-14)
 
 ### Fixed (from an audit of the board's own code, 0.36.10)
