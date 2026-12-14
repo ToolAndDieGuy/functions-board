@@ -23,6 +23,9 @@ class HAError extends Error { constructor(code, message) { super(message); this.
 // a device trigger as a key: its settings, keys sorted (as tests/board/capture.js records capabilities)
 const trigKey = (t) => JSON.stringify(t, (k, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.keys(v).sort().map((x) => [x, v[x]])) : v));
 
+// the fields of a template helper's options form (below, the tplopt_ flows)
+const TPL_OPT_FIELDS = new Set(['state', 'unit_of_measurement', 'device_class', 'state_class', 'device_id', 'additional_options']);
+
 let SNAPSHOT = null;
 const snapshot = () => (SNAPSHOT || (SNAPSHOT = JSON.parse(fs.readFileSync(SNAP, 'utf8'))));
 
@@ -682,6 +685,10 @@ class FakeHA {
     if ((m = p.match(/^config\/config_entries\/options\/flow\/(tplopt_[a-f0-9]+)$/)) && method === 'POST') {
       const entry = (this._tplOptFlows || {})[m[1]];
       if (!entry) throw new HAError('unknown_flow', 'Flow not found');
+      // (0.36.8) as Home Assistant: the answers are checked against the form, and a key it doesn't have is refused
+      // (data_entry_flow.py: data_schema(user_input), answered 400)
+      const extra = Object.keys(body || {}).filter((k) => !TPL_OPT_FIELDS.has(k));
+      if (extra.length) throw new HAError('invalid_data', `extra keys not allowed @ data['${extra[0]}']`);
       Object.assign(entry.options, clone(body || {}));
       const ent = [...this.entities.values()].find((e) => e.config_entry_id === entry.entry_id);
       if (ent && this.sources[ent.entity_id]) {

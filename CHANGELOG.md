@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.36.8 (2026-12-14)
+
+### Fixed (from a bug hunt of 0.36.6: Put back, and what's read)
+- **Put back restores a helper set up in Settings.** Putting a snapshot back sent a template, group or threshold
+  helper's stored settings to its form as they were kept, with what Home Assistant keeps beside them (its kind, an
+  empty limit), and the form refused them, so that step always failed. Now it's answered through the form's own
+  fields, as you'd fill it in.
+- **Templates in an action's description are found again.** 0.36.6 stopped reading names and descriptions as
+  templates, but also skipped any template under a key called `description`, `alias` or `fields` wherever it was: a
+  calendar event's or a to-do's description, a variable with that name. Explain, Home health and Template Studio see
+  them again; an automation's or a step's own name and description still aren't templates.
+- **Home health reads Node-RED's flows now, not whenever a function was last opened.** With Node-RED shown on the
+  board, the whole home (Home health, Where used, deleting, the label manager) reads its flows again (a read is kept a
+  minute). If they can't be read just now, or only an older read is kept, no helper is called unused, whether or not
+  Node-RED's own integration is set up, and it says to open Node-RED once.
+
 ## 0.36.7 (2026-12-14)
 
 ### Fixed (from a bug hunt of 0.36.6: saving the board's own data)

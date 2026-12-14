@@ -4209,7 +4209,11 @@ export class FunctionsBoard extends HTMLElement {
       }
       const dashboards = o.dash ? await this._readDashboards() : [];
       if (!live()) return null;
-      const nr = this._nrState(), groups = (nr && nr.groups) || [];
+      // (0.36.8, C05) with the board's Node-RED switched on, its flows are read now (a read is kept a minute), not
+      // taken from whenever a function last opened
+      const nrOn = this._data.ui.nodered === true;
+      const nr = nrOn ? await this._nodered() : this._nrState(), groups = (nr && nr.groups) || [];
+      if (!live()) return null;
       const uses = buildUses({
         logic, reached: (r) => this._reached(r), states: this._hass.states, known,
         isGroup: (id) => { const e = this._entMap.get(id); return !!(e && e.platform === 'group'); },
@@ -4218,8 +4222,12 @@ export class FunctionsBoard extends HTMLElement {
       const read = logic.filter((x) => x.cfg).length, dashMissed = (dashboards && dashboards.missed) || 0;
       // (0.36.6, D30) Node-RED's integration is set up, but its flows weren't read just now (the board's Node-RED is off,
       // it couldn't be reached, or only an older read is kept): what they use isn't known
-      const nrMissed = !!(this._hass.config && (this._hass.config.components || []).includes('nodered')) && !(nr && !nr.err && Array.isArray(nr.groups));
-      const looked = { logic: ids.length, read, helpers: helpersOk, nodered: groups.length > 0, nrMissed, dashboards: o.dash ? dashboards.length : null, dashMissed };
+      // (0.36.8, C05) and, with the switch on, the Node-RED app is there but its flows weren't read just now (a read that
+      // failed, or only one kept from earlier), whether or not Node-RED's own integration is set up
+      const nrFresh = !!(nr && !nr.err && !nr.need && Array.isArray(nr.groups));
+      const nrCompanion = !!(this._hass.config && (this._hass.config.components || []).includes('nodered'));
+      const nrMissed = !nrFresh && (nrCompanion || (nrOn && !!(nr && nr.slug)));
+      const looked = { logic: ids.length, read, helpers: helpersOk, nodered: groups.length > 0, nrMissed, nrWhy: nrMissed ? (nrOn ? 'read' : 'off') : null, dashboards: o.dash ? dashboards.length : null, dashMissed };
       looked.complete = read === ids.length && (this._storeMode !== 'shared' || helpersOk) && !dashMissed && !nrMissed;
       return { uses, logic, dashboards, sources, looked };
     }

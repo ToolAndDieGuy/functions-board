@@ -92,7 +92,10 @@ Steps that ask for something that can't happen, read from each automation's and 
 ## Templates
 
 Every template in your automations and scripts is read by Home Assistant's own Jinja and checked as
-[Template Studio](template-studio.md) checks one, for what stops it with an error or makes it give the wrong answer:
+[Template Studio](template-studio.md) checks one, for what stops it with an error or makes it give the wrong answer.
+That's every template Home Assistant renders: whatever an action is given (a calendar event's description included)
+and every variable; not an automation's or a step's own name and description, or a script's field definitions, which
+it never renders. It looks for:
 
 - a state compared with a number (`states('sensor.t') > 20`: a state is text, so that's an error, and `== 3` is never
   true), or used in arithmetic (`states('sensor.t') + 5` is an error, and `* 2` repeats the text);
@@ -119,7 +122,8 @@ helper, group, scene, Node-RED flow or dashboard names**. It says what it looked
 the helpers that read others, groups and scenes, 1 dashboard").
 
 If anything that could use a helper couldn't be read (an automation's config, what helpers read, a dashboard, or
-Node-RED's flows when Node-RED's integration is set up and the board hasn't read them), no helper is listed: it says what couldn't be read instead. Open Home health again to try again. Deleting something (its dialog's
+Node-RED's flows when they weren't read just now: Node-RED's integration is set up and the board's Node-RED is off, or
+it's on and the flows couldn't be read, or only an older read is kept), no helper is listed: it says what couldn't be read instead. Open Home health again to try again. Deleting something (its dialog's
 **What uses it**) says the same, and keeps what it can't be sure about.
 
 You may still use one by hand, or another integration may, so it never says one is safe to remove. Before deleting
@@ -148,7 +152,7 @@ From the last few runs Home Assistant keeps of each automation:
 
 ## What it reads
 
-Every automation's and script's config, what derived helpers read, the Node-RED groups last read (when you show them),
+Every automation's and script's config, what derived helpers read, Node-RED's flows (read again when you show them),
 your dashboards' configs, your blueprints, every template (parsed by Home Assistant's Jinja, never rendered), and the
 traces Home Assistant keeps of automations' runs, and the last ten days of the recorder's history of the entities
 whose attributes automations and scripts read (every recorded change, so an attribute that showed only for a moment is

@@ -189,6 +189,20 @@ const { tplCompile, tplCleanSpec, tplDecompile } = lib;
   check('0.36.6 (D34) names, descriptions and a script\'s field definitions aren\'t templates; a step\'s data and trigger variables are (those limited)',
     fs.map((f) => f.template).join('|') === '{{ 10 }}|{{ 2 }}' && fs[1].limited && !fs[0].limited, fs.map((f) => f.path.join('.')));
 }
+// ---- 0.36.8 (C04) a key named description, alias or fields inside what an action is given is rendered
+{
+  const { tplFields } = lib;
+  const cfg = { alias: 'Bins {{ x }}', description: 'about {{ x }}', actions: [
+    { alias: 'step {{ x }}', action: 'calendar.create_event', target: { entity_id: 'calendar.home' }, data: { summary: 'S {{ 1 }}', description: 'D {{ 2 }}' } },
+    { action: 'todo.add_item', target: { entity_id: 'todo.list' }, data: { item: 'x', description: '{{ 3 }}' } },
+    { action: 'script.say', data: { alias: '{{ 4 }}', fields: '{{ 5 }}' } },
+    { variables: { description: '{{ 6 }}' } },
+    { event: 'tell', event_data: { description: '{{ 7 }}' } },
+  ] };
+  const got = tplFields(cfg).map((f) => f.template).join('|');
+  check('0.36.8 (C04) a calendar event\'s or a to-do\'s description, an action\'s data named alias or fields, a variable named description, an event\'s data: all found; the automation\'s and the step\'s own names still not',
+    got === 'S {{ 1 }}|D {{ 2 }}|{{ 3 }}|{{ 4 }}|{{ 5 }}|{{ 6 }}|{{ 7 }}', got);
+}
 
 // ---- the helper a template is saved as (tplHelper): its form for Home Assistant's flow, and the same as YAML
 {

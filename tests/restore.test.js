@@ -1,6 +1,6 @@
 // The restore engine (0.22.0, lib/restore.js): a snapshot against what's there now, planned in steps a person can
 // check, carried out through the write gateway. Run: node --test tests/restore.test.js
-const { restorePlan, restoreApply, canon } = require('./lib/board-lib');
+const { restorePlan, restoreApply, canon, entryAnswers } = require('./lib/board-lib');
 const { check } = require('./lib/check');
 
 const A = (alias, id = '1001') => ({ dom: 'automation', entity_id: 'automation.garage_left_open', id, cfg: { id, alias } });
@@ -183,5 +183,23 @@ function pretendWriter(o = {}) {
     check('D19 ... and only its labels are written: its name and area as they are now', call && JSON.stringify(call[3]) === JSON.stringify({ device_id: 'd1', labels: ['fn'] }), call);
     const same = restorePlan({ 'device:d1': { labels: ['fn'], name_by_user: 'Old' } }, { 'device:d1': { labels: ['fn'], name_by_user: 'Renamed since' } });
     check('D19 ... a device renamed since but labelled the same: nothing to put back', same.length === 0, same);
+  }
+  // ---- 0.36.8 (C01) a setup-flow helper's settings put back through its form's own fields
+  {
+    const t = { 'entry:e1': { domain: 'template', title: 'Door', options: { template_type: 'sensor', name: 'Door', state: '{{ 1 }}', unit_of_measurement: 'W', advanced_options: { availability: '{{ true }}' } } } };
+    const n = { 'entry:e1': { domain: 'template', title: 'Door', options: { template_type: 'sensor', name: 'Door', state: '{{ 2 }}', unit_of_measurement: 'W', device_class: 'power' } } };
+    const w = pretendWriter();
+    await restoreApply(restorePlan(t, n), w, {});
+    const call = w.calls.find((c) => c[0] === 'flowWrite');
+    const form = [{ name: 'state' }, { name: 'unit_of_measurement' }, { name: 'device_class' }, { name: 'state_class' }, { name: 'device_id' }, { name: 'advanced_options', type: 'expandable', schema: [{ name: 'availability' }] }];
+    const ans = call && (typeof call[2] === 'function' ? call[2](form) : call[2]);
+    check('0.36.8 (C01) a template helper is answered with its form\'s fields only: no template_type or name; its folded section under its own name; a field empty then left out (cleared)',
+      JSON.stringify(ans) === JSON.stringify({ state: '{{ 1 }}', unit_of_measurement: 'W', advanced_options: { availability: '{{ true }}' } }), ans);
+    const grp = entryAnswers([{ name: 'entities' }, { name: 'hide_members' }, { name: 'all' }], { group_type: 'binary_sensor', name: 'Doors', entities: ['binary_sensor.a'], hide_members: false, all: true });
+    const thr = entryAnswers([{ name: 'hysteresis' }, { name: 'lower' }, { name: 'upper' }, { name: 'entity_id' }], { name: 'Hot', entity_id: 'sensor.t', lower: null, upper: 25, hysteresis: 1 });
+    const old = entryAnswers([{ name: 'state' }, { name: 'advanced_options', type: 'expandable', schema: [{ name: 'availability' }] }], { state: '{{ 1 }}', availability: '{{ x }}' });
+    check('0.36.8 (C01) a group without its group_type (false kept); a threshold without its empty limit; an older entry\'s setting found for its section',
+      JSON.stringify(grp) === '{"entities":["binary_sensor.a"],"hide_members":false,"all":true}' && JSON.stringify(thr) === '{"hysteresis":1,"upper":25,"entity_id":"sensor.t"}'
+      && JSON.stringify(old) === '{"state":"{{ 1 }}","advanced_options":{"availability":"{{ x }}"}}', { grp, thr, old });
   }
 })();
