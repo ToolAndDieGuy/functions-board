@@ -42,10 +42,20 @@ export function causesOf(refs, cfg) {
   });
   toList(cfg && (cfg.triggers || cfg.trigger)).forEach((t) => {
     if (!t || (t.trigger || t.platform) !== 'time') return;
-    toList(t.at).forEach((at) => { if (typeof at === 'string' && /^\d{1,2}:\d{2}/.test(at)) out.push({ key: 'time@' + at.slice(0, 5).padStart(5, '0'), to: null }); });
+    toList(t.at).forEach((at) => { const k = timeKey(at); if (k) out.push({ key: k, to: null }); });
   });
   return out;
 }
+// (0.36.4, B10) a time as Home Assistant reads it (H:MM or H:MM:SS, its own cv.time), to the second: 7:30 and 07:30:00
+// are one time, 07:30:00 and 07:30:45 two. An entity's time (at: input_datetime.x) or anything else isn't one
+export function timeKey(at) {
+  const m = typeof at === 'string' && /^\s*(\d{1,2}):(\d{2})(?::(\d{2}))?\s*$/.exec(at);
+  if (!m || +m[1] > 23 || +m[2] > 59 || +(m[3] || 0) > 59) return null;
+  return 'time@' + [m[1], m[2], m[3] || '0'].map((x) => String(+x).padStart(2, '0')).join(':');
+}
+// (0.36.4, B09) a blueprint's automation or script as only its inputs (Home Assistant couldn't fill it in): nothing to
+// read. One the board read filled in (blueprint/substitute) is read like any other
+export const inputsOnly = (cfg) => !!(cfg && cfg.use_blueprint) && !['triggers', 'trigger', 'actions', 'action', 'sequence', 'conditions', 'condition'].some((k) => k in cfg);
 const overlap = (a, b) => a.key === b.key && (!a.to || !b.to || [...a.to].some((x) => b.to.has(x)));
 
 // logic: [{ id, refs, cfg }] (automations; scripts have no triggers of their own and are left out); reached(ref) → the
@@ -171,7 +181,7 @@ export function findLogicIssues(items, ctx) {
   const out = [], seen = new Set();
   const push = (f) => { const k = JSON.stringify(f); if (!seen.has(k)) { seen.add(k); out.push(f); } };
   (items || []).forEach(({ id, cfg }) => {
-    if (!cfg || typeof cfg !== 'object' || cfg.use_blueprint) return;
+    if (!cfg || typeof cfg !== 'object' || inputsOnly(cfg)) return;
     const auto = id.startsWith('automation.');
     const trigs = list(cfg.triggers || cfg.trigger);
     // a trigger's id is its own, or its place in the list ("0", "1" …) when it has none
@@ -251,11 +261,12 @@ export function findGoneReads(o, exists) {
 
 // ---- (0.34.0) blueprints nothing uses: each one's path, against the automations' and scripts' use_blueprint
 // bps: { automation: { path: meta }, script: { path: meta } } (blueprint/list); cfgs: every config read
-export function findUnusedBlueprints(bps, cfgs) {
-  const used = new Set((cfgs || []).filter((c) => c && c.use_blueprint && c.use_blueprint.path).map((c) => c.use_blueprint.path));
+// items: [{ id, cfg }]. (0.36.4, D13) by domain and path: an automation blueprint and a script blueprint can share a path
+export function findUnusedBlueprints(bps, items) {
+  const used = new Set((items || []).filter((x) => x && x.id && x.cfg && x.cfg.use_blueprint && x.cfg.use_blueprint.path).map((x) => x.id.split('.')[0] + '|' + x.cfg.use_blueprint.path));
   const out = [];
   ['automation', 'script'].forEach((dom) => Object.entries((bps && bps[dom]) || {}).forEach(([path, b]) => {
-    if (!used.has(path) && !(b && b.error)) out.push({ dom, path, name: (b && b.metadata && b.metadata.name) || path });
+    if (!used.has(dom + '|' + path) && !(b && b.error)) out.push({ dom, path, name: (b && b.metadata && b.metadata.name) || path });
   }));
   return out.sort((a, b) => (a.dom + a.path < b.dom + b.path ? -1 : 1));
 }
@@ -276,7 +287,7 @@ export function attrRefs(items) {
   const out = [], seen = new Set();
   const push = (r) => { const k = r.id + '|' + r.ent + '|' + r.attr + '|' + r.at; if (!seen.has(k)) { seen.add(k); out.push(r); } };
   (items || []).forEach(({ id, cfg }) => {
-    if (!cfg || typeof cfg !== 'object' || cfg.use_blueprint) return;
+    if (!cfg || typeof cfg !== 'object' || inputsOnly(cfg)) return;
     (function walk(v, at, inTrig) {
       if (typeof v === 'string') {
         if (!TPL_RE.test(v)) return;

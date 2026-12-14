@@ -31,7 +31,7 @@ const act = (action, entity_id, data) => ({ action, target: { entity_id }, ...(d
     auto('automation.same', { triggers: [{ trigger: 'time', at: '07:00' }], actions: [act('climate.set_temperature', 'climate.living', { temperature: 21 })] }),
   ];
   const v = findConflicts(vals);
-  check('different values at the same time are a conflict (07:00 and 07:00:00 are the same time)', v.length === 2 && v.every((x) => x.how === 'values' && x.cause === 'time@07:00'), v);
+  check('different values at the same time are a conflict (07:00 and 07:00:00 are the same time)', v.length === 2 && v.every((x) => x.how === 'values' && x.cause === 'time@07:00:00'), v);
   check('... the same value twice isn\'t', !v.some((x) => [x.a.who, x.b.who].sort().join() === 'automation.same,automation.warm'), v);
   const tpl = [
     auto('automation.t1', { triggers: [st('sensor.x', 'on')], actions: [act('input_number.set_value', 'input_number.n', { value: '{{ 3 }}' })] }),
@@ -137,7 +137,7 @@ const act = (action, entity_id, data) => ({ action, target: { entity_id }, ...(d
   const states = { 'group.g': S('group.g', 'on', { entity_id: ['light.a', 'light.gone'] }), 'scene.s': S('scene.s', 'x', { entity_id: ['light.a'] }), 'light.a': S('light.a', 'on') };
   const gone = findGoneReads({ states, sources: { 'sensor.m': { entities: ['sensor.x', 'light.a'] } }, dashboards: [{ id: 'd', path: 'dash-d', title: 'D', cfg: {} }], dashIds: () => ['light.a', 'sensor.old'] }, (x) => !!states[x]);
   check('what reads something that\'s gone: a helper\'s source, a group\'s member, a dashboard\'s card; a scene with all its members there isn\'t', gone.map((x) => x.kind + ':' + x.gone.join()).join('|') === 'helper:sensor.x|group:light.gone|dashboard:sensor.old', gone);
-  const bp = findUnusedBlueprints({ automation: { 'a.yaml': { metadata: { name: 'A' } }, 'b.yaml': { metadata: { name: 'B' } }, 'bad.yaml': { error: 'x' } }, script: { 's.yaml': { metadata: { name: 'S' } } } }, [{ use_blueprint: { path: 'a.yaml' } }, null]);
+  const bp = findUnusedBlueprints({ automation: { 'a.yaml': { metadata: { name: 'A' } }, 'b.yaml': { metadata: { name: 'B' } }, 'bad.yaml': { error: 'x' } }, script: { 's.yaml': { metadata: { name: 'S' } } } }, [{ id: 'automation.x', cfg: { use_blueprint: { path: 'a.yaml' } } }, null]);
   check('blueprints nothing uses (one that can\'t be read left out)', bp.map((x) => x.dom + ':' + x.path).join() === 'automation:b.yaml,script:s.yaml', bp);
 }
 
@@ -170,4 +170,19 @@ const act = (action, entity_id, data) => ({ action, target: { entity_id }, ...(d
       && got.find((x) => x.attr === 'batery').has.join() === 'battery,mode,unit_of_measurement', got);
   const none = run([['sensor.t', 'battery'], ['sensor.t', 'mode'], ['sensor.t', 'friendly_name'], ['light.k', 'transition'], ['light.k', 'effect_list'], ['sensor.u', 'x'], ['switch.s', 'y'], ['sensor.v', 'x'], ['sensor.gone', 'x']]);
   check('... none for one it has had or has now, any entity\'s, its kind\'s own, one kept out of the recorder, one recorded without attributes, one in one state all along, one with no history, one that\'s gone', none.length === 0, none);
+}
+
+// ---- 0.36.4 (an independent bug hunt and audit: health that tells the truth)
+{
+  const { timeKey, findUnusedBlueprints, findLogicIssues, attrRefs, inputsOnly } = lib;
+  check('B10 one time however it\'s written: 7:30, 07:30 and 07:30:00 alike', ['7:30', '07:30', '07:30:00', ' 7:30:00'].every((t) => timeKey(t) === 'time@07:30:00'), ['7:30', '07:30:00'].map(timeKey));
+  check('B10 ... seconds count: 07:30:45 isn\'t 07:30', timeKey('07:30:45') === 'time@07:30:45', null);
+  check('B10 ... an entity\'s time or nonsense isn\'t a time', [timeKey('input_datetime.wake'), timeKey('25:00'), timeKey('7:3'), timeKey('7:30:00x'), timeKey(null)].every((x) => x === null), null);
+  const bp = findUnusedBlueprints({ automation: { 'shared.yaml': { metadata: { name: 'A' } } }, script: { 'shared.yaml': { metadata: { name: 'S' } } } }, [{ id: 'automation.x', cfg: { use_blueprint: { path: 'shared.yaml' } } }]);
+  check('D13 an automation using its blueprint doesn\'t count for the script blueprint at the same path', bp.map((x) => x.dom + ':' + x.path).join() === 'script:shared.yaml', bp);
+  const filled = { alias: 'From a blueprint', use_blueprint: { path: 'p.yaml', input: {} }, triggers: [{ trigger: 'state', entity_id: 'binary_sensor.door', to: 'opne' }], actions: [] };
+  const states = { 'binary_sensor.door': { state: 'off', attributes: {} } };
+  check('B09 a blueprint automation filled in is read like any other: a state it\'s never in found', findLogicIssues([{ id: 'automation.bp', cfg: filled }], { state: (id) => states[id] || null }).length === 1 && !inputsOnly(filled), null);
+  check('B09 ... and its attributes too', attrRefs([{ id: 'automation.bp', cfg: Object.assign({}, filled, { conditions: [{ condition: 'state', entity_id: 'light.a', attribute: 'brightnes', state: '1' }] }) }]).length === 1, null);
+  check('B09 ... one Home Assistant couldn\'t fill in (only its inputs) isn\'t read', inputsOnly({ use_blueprint: { path: 'p.yaml' }, alias: 'x' }) && findLogicIssues([{ id: 'automation.bp', cfg: { use_blueprint: { path: 'p.yaml', input: { to: 'opne' } } } }], { state: () => null }).length === 0, null);
 }

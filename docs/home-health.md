@@ -34,7 +34,9 @@ sent to your devices.
 - When it's done, it lists the functions with a check that failed (or couldn't tell), each with **Problems**, or says
   every check passed.
 - It remembers when it last finished and on which Home Assistant version ("Last checked yesterday, on Home Assistant
-  2026.12.1").
+  2026.12.1"), with how many functions had a check that failed, couldn't tell, or couldn't be replayed. "Every check
+  passed" means exactly that. A run remembered by an older version of the board counted only failures, so it says what
+  else it found isn't known.
 
 **Do it after Home Assistant updates.** When the board sees that Home Assistant's version has changed since every
 function was last checked, the **Home health** button in Tools gets a dot, and the dialog says "Home Assistant was
@@ -116,6 +118,10 @@ Toggles, numbers, texts, dropdowns, dates, buttons, counters, timers and schedul
 helper, group, scene, Node-RED flow or dashboard names**. It says what it looked through ("13 automations and scripts,
 the helpers that read others, groups and scenes, 1 dashboard").
 
+If anything that could use a helper couldn't be read (an automation's config, what helpers read, a dashboard), no helper
+is listed: it says what couldn't be read instead. Open Home health again to try again. Deleting something (its dialog's
+**What uses it**) says the same, and keeps what it can't be sure about.
+
 You may still use one by hand, or another integration may, so it never says one is safe to remove. Before deleting
 one, look at [Where used](where-used.md).
 
@@ -145,6 +151,10 @@ From the last few runs Home Assistant keeps of each automation:
 Every automation's and script's config, what derived helpers read, the Node-RED groups last read (when you show them),
 your dashboards' configs, your blueprints, every template (parsed by Home Assistant's Jinja, never rendered), and the
 traces Home Assistant keeps of automations' runs, and the last ten days of the recorder's history of the entities
-whose attributes automations and scripts read. It reads them once when it opens;
+whose attributes automations and scripts read (every recorded change, so an attribute that showed only for a moment is
+seen; one not seen is reported as not seen in that time, not as impossible). Always what Home Assistant has now, even
+with a version's tab open. What couldn't be read (a template Home Assistant didn't answer for, part of the history,
+the traces) or was past a limit (1,500 templates, 1,000 entities' history) is said in its section, never taken as
+clear. A blueprint automation is read as Home Assistant fills it in. It reads them once when it opens;
 close and open it again to read them anew. It changes nothing. The board keeps, for you only, when every function was
 last checked and on which Home Assistant version.

@@ -119,6 +119,8 @@ export const problemsPart = {
       if (!expect.length) { m.querySelector('.dval').textContent = T('chk_pick_one'); return; }
       const c = cleanCheck({ id: uid(), name: m.querySelector('input[name="ckname"]').value.trim() || T('chk_default'), at: g.rec.at, start: g.rec.start, items: g.rec.items, steps: g.rec.steps, answers: g.rec.answers, expect });
       if (!c) { m.querySelector('.dval').textContent = T('chk_cant'); return; }
+      // (0.36.4, D23) over what a check may hold: not saved cut short, said
+      if (c.cut) { m.querySelector('.dval').textContent = T('chk_too_big', { what: c.cut.join(', ') }); return; }
       const label = g.label;
       this._setChecks(label, this._checksOf(label).concat([c]));
       this._save();
@@ -230,6 +232,7 @@ export const problemsPart = {
       this._checkEditRead();
       const c = cleanCheck(Object.assign({}, d.c, { name: (d.c.name || '').trim() || T('chk_default') }));
       if (!c) { m.querySelector('.dval').textContent = T('chk_cant'); return; }
+      if (c.cut) { m.querySelector('.dval').textContent = T('chk_too_big', { what: c.cut.join(', ') }); return; }
       const label = this._data.ui.current;
       this._setChecks(label, this._checksOf(label).map((x) => (x.id === d.id ? c : x)));
       const r = this._checkRes.get(label); if (r) r.res.delete(d.id);
@@ -284,6 +287,7 @@ export const problemsPart = {
       if (!o || typeof o !== 'object' || o.functions_board_check !== 1) { say(T('chk_import_bad')); return; }
       const c = cleanCheck(Object.assign({}, o, { id: uid() }));
       if (!c) { say(T('chk_cant')); return; }
+      if (c.cut) { say(T('chk_too_big', { what: c.cut.join(', ') })); return; }
       const label = this._data.ui.current;
       this._setChecks(label, this._checksOf(label).concat([c]));
       this._save();
@@ -295,10 +299,13 @@ export const problemsPart = {
     // replay checks on the function's current configs; results kept until the configs change. given: the configs
     // the scan already read (another function's)
     async _runChecks(label, ids, force, given) {
+      // (0.36.4, D28) → { n, done, failed, unsure }: how many it was asked to replay and how many it did, from this
+      // replay's own results (a caller counting a whole run needs to know what didn't run)
       const list = this._checksOf(label).filter((c) => !ids || ids.includes(c.id));
-      if (!list.length || this._ver) return;
+      const sum = (rec) => { const xs = list.map((c) => rec && rec.res.get(c.id)).filter(Boolean); return { n: list.length, done: xs.length, failed: xs.filter((x) => !x.ok && !x.unsure).length, unsure: xs.filter((x) => !x.ok && x.unsure).length }; };
+      if (!list.length || this._ver) return { n: list.length, done: 0, failed: 0, unsure: 0 };
       const gen = this._cfgGen || 0, have = this._checkRes.get(label);
-      if (!force && have && have.gen === gen && list.every((c) => have.res.has(c.id))) return;
+      if (!force && have && have.gen === gen && list.every((c) => have.res.has(c.id))) return sum(have);
       const members = this._ents.filter((e) => (e.labels || []).includes(label)).map((e) => e.entity_id).filter((e) => /^(automation|script)\./.test(e));
       const cfgOf = new Map((given || []).map((x) => [x.id, x.cfg]));
       const itemsFor = async (c) => {
@@ -336,6 +343,7 @@ export const problemsPart = {
       this._checkRes.set(label, rec);
       this._applyCheckProblems(label);
       if (this._sbx && this._sbx.label === label) this._renderChecks();
+      return sum(rec);
     },
     _checkProblems(label) {
       const r = this._checkRes.get(label), out = [];

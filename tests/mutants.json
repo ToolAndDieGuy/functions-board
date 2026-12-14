@@ -5022,8 +5022,8 @@
  {
   "name": "health: 07:00 and 07:00:00 not the same time (0.25.0)",
   "file": "custom_components/functions_board/frontend/lib/health.js",
-  "find": "out.push({ key: 'time@' + at.slice(0, 5).padStart(5, '0'), to: null })",
-  "replace": "out.push({ key: 'time@' + at, to: null })",
+  "find": "  return 'time@' + [m[1], m[2], m[3] || '0'].map((x) => String(+x).padStart(2, '0')).join(':');",
+  "replace": "  return 'time@' + at.trim();",
   "suite": "health",
   "expect": "07:00 and 07:00:00"
  },
@@ -5852,7 +5852,7 @@
  {
   "name": "home health: the attributes read not checked (0.35.0)",
   "file": "custom_components/functions_board/frontend/ui/health.js",
-  "find": "      const list = findAttrIssues(refs, attrSeen(hist), { state: (id) => states[id] || null });",
+  "find": "      const list = findAttrIssues(refs.filter((x) => !unread.has(x.ent)), attrSeen(hist), { state: (id) => states[id] || null });",
   "replace": "      const list = [];",
   "suite": "board-regress",
   "only": "0.35.0",
@@ -6106,5 +6106,121 @@
   "suite": "board-regress",
   "only": "0.36.3",
   "expect": "0.36.3 .D18. a version put back only in part"
+ },
+ {
+  "name": "health: a time's seconds dropped (0.36.4, B10)",
+  "file": "custom_components/functions_board/frontend/lib/health.js",
+  "find": "[m[1], m[2], m[3] || '0']",
+  "replace": "[m[1], m[2], '0']",
+  "suite": "health",
+  "expect": "B10 ... seconds count"
+ },
+ {
+  "name": "health: a blueprint's filled-in config left unread (0.36.4, B09)",
+  "file": "custom_components/functions_board/frontend/lib/health.js",
+  "find": "export const inputsOnly = (cfg) => !!(cfg && cfg.use_blueprint) && !['triggers', 'trigger', 'actions', 'action', 'sequence', 'conditions', 'condition'].some((k) => k in cfg);",
+  "replace": "export const inputsOnly = (cfg) => !!(cfg && cfg.use_blueprint);",
+  "suite": "health",
+  "expect": "B09 a blueprint automation filled in"
+ },
+ {
+  "name": "health: blueprints by path alone, not domain (0.36.4, D13)",
+  "file": "custom_components/functions_board/frontend/lib/health.js",
+  "find": "    if (!used.has(dom + '|' + path) && !(b && b.error))",
+  "replace": "    if (![...used].some((u) => u.endsWith('|' + path)) && !(b && b.error))",
+  "suite": "health",
+  "expect": "D13 an automation using its blueprint"
+ },
+ {
+  "name": "checks: doesn't run about something not there passes (0.36.4, D08)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "    if (!eng.items.has(x.id)) gap('missing', { id: x.id });\n    else if",
+  "replace": "    if (false) gap('missing', { id: x.id });\n    else if",
+  "suite": "sandbox",
+  "expect": "D08 ... though nothing ran it"
+ },
+ {
+  "name": "checks: an unfollowed trigger ignored (0.36.4, D25)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "    else if (eng.unfollowed && eng.unfollowed.has(x.id)) gap('trigger', { id: x.id });",
+  "replace": "",
+  "suite": "sandbox",
+  "expect": "D25 ... about one with a trigger"
+ },
+ {
+  "name": "checks: a template that read the real house ignored (0.36.4, D25)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "    if (e.partly && e.partly.length) gap('partly', { id: e.key, what: [].concat(e.partly).join(', ') });",
+  "replace": "",
+  "suite": "sandbox",
+  "expect": "D25 a template that read the real house"
+ },
+ {
+  "name": "checks: an unknown device action ignored (0.36.4, D25)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "ents: ['device:' + a.device_id], unknown: true, gap: 'action' });",
+  "replace": "ents: ['device:' + a.device_id], unknown: true });",
+  "suite": "sandbox",
+  "expect": "D25 a device action it doesn.t know"
+ },
+ {
+  "name": "checks: captured empty attributes filled from now (0.36.4, D10)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "{ state: v.state, attributes: v.attributes || {}, last_changed: when, last_updated: when }",
+  "replace": "{ state: v.state, attributes: Object.keys(v.attributes || {}).length ? v.attributes : (o.states[k] || {}).attributes || {}, last_changed: when, last_updated: when }",
+  "suite": "sandbox",
+  "expect": "D10 a state captured with no attributes"
+ },
+ {
+  "name": "checks: a check cut to the limits replayed as whole (0.36.4, D23)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "  if (c.cut && c.cut.length) gap('cut', { what: c.cut.join(', ') });",
+  "replace": "",
+  "suite": "sandbox",
+  "expect": "D23 ... and is unsure when replayed"
+ },
+ {
+  "name": "sandbox: raw blocks rewritten (0.36.4, D17)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "    if (ch === '%' && /^[-+]?\\s*raw\\s*[-+]?$/.test(raw.slice(next + 2, end))) {",
+  "replace": "    if (false) {",
+  "suite": "sandbox",
+  "expect": "D17. text inside raw"
+ },
+ {
+  "name": "Home health: an old run's no failures taken as a pass (0.36.4, B07)",
+  "file": "custom_components/functions_board/frontend/ui/health.js",
+  "find": "          : last.v !== 2 ? T('hh_run_old') :",
+  "replace": "          : last.v !== 2 ? T('hh_run_all_ok') :",
+  "suite": "board-regress",
+  "only": "0.36.4",
+  "expect": "0.36.4 ... a run kept by an older version"
+ },
+ {
+  "name": "Home health: a run's unsure checks not kept (0.36.4, B07)",
+  "file": "custom_components/functions_board/frontend/ui/health.js",
+  "find": "failed: count('failed'), unsure: count('unsure'), notrun: count('notrun') };",
+  "replace": "failed: count('failed'), unsure: 0, notrun: 0 };",
+  "suite": "board-regress",
+  "only": "0.36.4",
+  "expect": "0.36.4 ... and it.s kept as such"
+ },
+ {
+  "name": "uses: a read that missed something taken as complete (0.36.4, B08)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      looked.complete = read === ids.length && (this._storeMode !== 'shared' || (helpersOk && !helpersCapped)) && !dashMissed;",
+  "replace": "      looked.complete = true;",
+  "suite": "board-regress",
+  "only": "0.36.4",
+  "expect": "0.36.4 .B08. an automation that couldn"
+ },
+ {
+  "name": "uses: the whole home read from a version tab (0.36.4, D27)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "(o.cfg ? o.cfg(e) : this._liveConfig(e))",
+  "replace": "(o.cfg ? o.cfg(e) : this._fetchConfig(e))",
+  "suite": "board-regress",
+  "only": "0.36.4",
+  "expect": "0.36.4 .D27."
  }
 ]

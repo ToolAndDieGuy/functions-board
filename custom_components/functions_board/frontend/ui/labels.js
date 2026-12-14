@@ -51,7 +51,7 @@ export const labelsPart = {
       if (!live()) return null;
       chk.refs = labelRefs(lid, this._lmName(lid), read.logic, read.dashboards);
       chk.versions = vs && Array.isArray(vs.versions) ? vs.versions.length : 0;
-      chk.incomplete = read.looked.read < read.looked.logic || !vs;
+      chk.incomplete = !read.looked.complete || !vs;
       chk.busy = false;
       this._lmDraw();
       return chk;

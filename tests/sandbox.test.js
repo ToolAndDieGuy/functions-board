@@ -427,6 +427,41 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     check('checks: a question it has no answer for makes it unsure, never a pass', !r6.ok && !!r6.unsure, r6);
     check('checks: nothing to replay or nothing expected isn\'t a check', cleanCheck({ id: 'x', steps: [], expect: [{ k: 'ran', id: 'a.b' }] }) === null && cleanCheck({ id: 'x', steps: [{ op: 'next' }], expect: [] }) === null);
     check('checks: it keeps which automations and scripts took part, and nothing else in that list', JSON.stringify(cleanCheck({ id: 'x', items: ['automation.a', 'script.b', 'light.c', 5, 'automation.BAD id'], steps: [{ op: 'next' }], expect: [{ k: 'ran', id: 'automation.a' }] }).items) === '["automation.a","script.b"]');
+    // ---- 0.36.4 (an independent audit): a check passes only on what the sandbox followed
+    {
+      const D = { 'automation.watch': { triggers: [{ trigger: 'state', entity_id: 'input_boolean.go', to: 'on' }], conditions: [], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.porch' } }] } };
+      const st = { 'input_boolean.go': S('off'), 'light.porch': S('off'), 'automation.watch': S('on'), 'sensor.t': { state: '5', attributes: { secret_new: 42 } } };
+      const oo = (cfgs, tpl) => ({ states: st, items: Object.entries(cfgs).map(([id, cfg]) => ({ id, cfg })), tz: TZ, tpl: tpl || ((t, v, e) => stubTpl(e)(t, v)), name: (id) => id, condText: () => 'condition' });
+      const neg = cleanCheck({ id: 'n1', at: at('20:00'), start: {}, steps: [{ op: 'run', id: 'automation.missing' }], expect: [{ k: 'notran', id: 'automation.missing' }] });
+      const rm = await runCheck(neg, oo({}));
+      check('D08 "doesn\'t run" about an automation that isn\'t there is unsure, never a pass', !rm.ok && /isn.t there/.test(rm.unsure || ''), rm);
+      const rm2 = await runCheck(cleanCheck({ id: 'n1b', at: at('20:00'), start: {}, steps: [{ op: 'next' }], expect: [{ k: 'notran', id: 'automation.missing' }] }), oo({}));
+      check('D08 ... though nothing ran it in the check: what isn\'t there can\'t be said not to run', !rm2.ok && rm2.gaps.some((g) => g.why === 'missing'), rm2.gaps);
+      const UNF = { 'automation.watch': Object.assign({}, D['automation.watch'], { triggers: [{ trigger: 'geo_location', source: 'x', zone: 'zone.home', event: 'enter' }] }) };
+      const ru = await runCheck(cleanCheck({ id: 'n2', at: at('20:00'), start: {}, steps: [{ op: 'next' }], expect: [{ k: 'notran', id: 'automation.watch' }] }), oo(UNF));
+      check('D25 ... about one with a trigger the sandbox doesn\'t follow: unsure', !ru.ok && ru.gaps.some((g) => g.why === 'trigger'), ru.gaps);
+      const ok = await runCheck(cleanCheck({ id: 'n3', at: at('20:00'), start: {}, steps: [{ op: 'next' }], expect: [{ k: 'notran', id: 'automation.watch' }] }), oo(D));
+      check('D08 ... and one that\'s there, followed and not started: a pass', ok.ok && !ok.unsure, ok);
+      const TPL = { 'automation.watch': Object.assign({}, D['automation.watch'], { conditions: [{ condition: 'template', value_template: '{{ x }}' }] }) };
+      const rp = await runCheck(cleanCheck({ id: 'n4', at: at('20:00'), start: {}, steps: [{ op: 'set', id: 'input_boolean.go', state: 'on' }], expect: [{ k: 'ran', id: 'automation.watch' }] }),
+        oo(TPL, () => Promise.resolve({ ok: true, value: true, partly: ['sensor.outside'] })));
+      check('D25 a template that read the real house makes it unsure, though what it expected happened', !rp.ok && rp.res[0].ok && /read Home Assistant itself/.test(rp.unsure), rp.unsure);
+      const DEV = { 'automation.watch': Object.assign({}, D['automation.watch'], { actions: [{ device_id: 'd1', domain: 'mystery', type: 'beep' }] }) };
+      const rd = await runCheck(cleanCheck({ id: 'n5', at: at('20:00'), start: {}, steps: [{ op: 'set', id: 'input_boolean.go', state: 'on' }], expect: [{ k: 'ran', id: 'automation.watch' }] }), oo(DEV));
+      check('D25 a device action it doesn\'t know: unsure', !rd.ok && rd.gaps.some((g) => g.why === 'action'), rd.gaps);
+      // D10: captured with no attributes, the sensor has none in the replay, though it has some now
+      let seen = null;
+      const peek = (t, v, e) => { seen = e.get('sensor.t'); return Promise.resolve({ ok: true, value: true, partly: [] }); };
+      const TP2 = { 'automation.watch': Object.assign({}, D['automation.watch'], { conditions: [{ condition: 'template', value_template: '{{ y }}' }] }) };
+      await runCheck(cleanCheck({ id: 'n6', at: at('20:00'), start: { 'sensor.t': { state: '3', attributes: {} } }, steps: [{ op: 'set', id: 'input_boolean.go', state: 'on' }], expect: [{ k: 'ran', id: 'automation.watch' }] }), oo(TP2, peek));
+      check('D10 a state captured with no attributes is replayed with none (not today\'s), at the check\'s own time', seen && seen.state === '3' && !('secret_new' in (seen.attributes || {})) && seen.last_changed === new Date(at('20:00')).toISOString(), seen);
+      // D23: over a limit, the cut is kept, and it can't pass
+      const long = cleanCheck({ id: 'n7', at: at('20:00'), start: {}, steps: Array.from({ length: 101 }, () => ({ op: 'next' })), expect: [{ k: 'notran', id: 'automation.watch' }] });
+      check('D23 a check over a limit keeps that it was cut', long.steps.length === 100 && JSON.stringify(long.cut) === '["steps"]', long.cut);
+      const rl = await runCheck(long, oo(D));
+      check('D23 ... and is unsure when replayed, never a pass', !rl.ok && /was cut/.test(rl.unsure), rl.unsure);
+      check('D23 ... one within the limits has no cut', !('cut' in cleanCheck({ id: 'n8', steps: [{ op: 'next' }], expect: [{ k: 'ran', id: 'a.b' }] })), null);
+    }
     check('checks: steps and expectations it doesn\'t know are dropped', cleanCheck({ id: 'x', steps: [{ op: 'next' }, { op: 'shell', cmd: 'rm' }], expect: [{ k: 'ran', id: 'a.b' }, { k: 'eval', id: 'x' }] }).steps.length === 1);
   }
 
@@ -1095,6 +1130,9 @@ const st = (sb, id) => (sb.get(id) || {}).state;
       rw2.text === "{{ 'states' }} and {{ \"closest\" }} and {{ fb_obj('light.kitchen').state }}" && rw2.leftovers.length === 0, rw2);
     const rw3 = sbxRewrite("{{ closest(zone.home) }}");
     check('0.13.2 sbxRewrite still flags real closest() in leftovers', rw3.leftovers.includes('closest'), rw3);
+    const rwr = sbxRewrite("{% raw %}{{ states('sensor.a') }}{% endraw %} then {{ states('sensor.b') }} {%- raw -%}\n{% if is_state('x.y','on') %}{%- endraw %}");
+    check('0.36.4 (D17) text inside raw … endraw is kept exactly as written; what follows is rewritten',
+      rwr.text === "{% raw %}{{ states('sensor.a') }}{% endraw %} then {{ fb_states('sensor.b') }} {%- raw -%}\n{% if is_state('x.y','on') %}{%- endraw %}", rwr.text);
 
     // MQTT cover position: JSON 0, non-zero range (10..90), inverted range (100..0)
     const mqCov = make(
