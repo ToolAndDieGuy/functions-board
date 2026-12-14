@@ -591,3 +591,73 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
   });
   check('no local name hides one of the components the file imports from lib/kit.js', hidden.length === 0, hidden);
 }
+
+// 0.36.11 (J01) names in the components' text. A button's `text` is plain text that lib/kit.js escapes, so it is never
+// escaped (or un-escaped) by hand: five buttons showed a name as markup because their callers forgot to, and one
+// because unhtml() undid it. The components' other text arguments are still HTML: a name in one goes through esc() or
+// an html`…` template, never as it is.
+{
+  const args = (text, re) => {
+    const out = [];
+    for (let m; (m = re.exec(text));) {
+      let i = m.index + m[0].length, d = 1;
+      const s = i;
+      while (i < text.length && d) {
+        const c = text[i];
+        if (c === '{' || c === '(' || c === '[') d++;
+        else if (c === '}' || c === ')' || c === ']') d--;
+        else if (c === "'" || c === '"') { i++; while (text[i] !== c) { if (text[i] === '\\') i++; i++; } }
+        else if (c === '`') { i++; let dd = 0; while (text[i] !== '`' || dd) { if (text[i] === '\\') i++; else if (text[i] === '$' && text[i + 1] === '{') { dd++; i++; } else if (text[i] === '}' && dd) dd--; i++; } }
+        i++;
+      }
+      out.push({ fn: m[1], body: text.slice(s, i - 1), line: text.slice(0, m.index).split('\n').length });
+    }
+    return out;
+  };
+  // an argument's own expression: from `key:` to the next comma at its level
+  const valueOf = (body, key) => {
+    const m = new RegExp(`(?:^|[,{\\s])${key}:\\s*`).exec(body);
+    if (!m) return null;
+    let v = '', d = 0;
+    for (let i = m.index + m[0].length; i < body.length; i++) {
+      const c = body[i];
+      if (c === "'" || c === '"' || c === '`') { const q = c; v += c; i++; while (body[i] !== q) { if (body[i] === '\\') { v += body[i]; i++; } v += body[i]; i++; } v += q; continue; }
+      if ('{(['.includes(c)) d++;
+      if ('})]'.includes(c)) d--;
+      if ((c === ',' && d === 0) || d < 0) break;
+      v += c;
+    }
+    return v.trim();
+  };
+  // what's left of an expression once everything escaped is taken out: esc(…) calls and html`…` templates
+  const unescaped = (v) => {
+    let out = '', i = 0;
+    while (i < v.length) {
+      const call = /^(esc\(|html`)/.exec(v.slice(i));
+      if (!call || (i && /[\w.]/.test(v[i - 1]))) { out += v[i++]; continue; }
+      i += call[0].length;
+      if (call[0] === 'html`') { let dd = 0; while (i < v.length && (v[i] !== '`' || dd)) { if (v[i] === '$' && v[i + 1] === '{') dd++; else if (v[i] === '}' && dd) dd--; i++; } i++; continue; }
+      let d = 1;
+      while (i < v.length && d) { if (v[i] === '(') d++; else if (v[i] === ')') d--; i++; }
+    }
+    return out;
+  };
+  const NAME = /_nameOf\(|_fnName\(|_boxName\(|humanize\(|_tuneWord\(|\.(name|alias|title|friendly_name|description|name_by_user)\b(?!\()/;
+  const RAW = { row: ['lead', 'title', 'sub', 'meta'], dialog: ['title', 'lead'], dialogOpen: ['title', 'lead'], dialogFoot: ['reason'], field: ['label', 'hint'], section: ['title'] };
+  const byHand = [], bare = [];
+  boardFiles.forEach((f) => {
+    args(f.text, /\b(btn)\(\{|\b(?:primary): \{/g).forEach((c) => {
+      const v = valueOf(c.body, 'text');
+      if (v && /\b(esc|unhtml)\(/.test(v)) byHand.push(`${f.rel}:${c.line} text: ${v.slice(0, 90)}`);
+    });
+    args(f.text, /\b(row|dialog|dialogOpen|dialogFoot|field|section)\(\{/g).forEach((c) => {
+      (RAW[c.fn] || []).forEach((k) => {
+        const v = valueOf(c.body, k);
+        if (v && NAME.test(unescaped(v))) bare.push(`${f.rel}:${c.line} ${c.fn}.${k}: ${v.slice(0, 90)}`);
+      });
+    });
+  });
+  const kit = readFront('lib/kit.js');
+  check('a button\'s text is plain text, escaped by the button: no caller escapes or un-escapes it by hand', byHand.length === 0 && /markup != null \? markup : esc\(text\)/.test(kit), byHand);
+  check('a name in a component\'s HTML argument (a row\'s title, a dialog\'s lead…) goes through esc() or html`…`', bare.length === 0, bare);
+}

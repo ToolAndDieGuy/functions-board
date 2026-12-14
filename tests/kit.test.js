@@ -1,13 +1,23 @@
 // The board's components (0.21.0, lib/kit.js; docs/design.md). Run: node --test tests/kit.test.js
 // What each makes, and the rules it refuses to break: kinds of button, a named icon button, two actions at most on
 // a footer's left or a row, one primary, a reason spoken with a primary that's off, attributes escaped.
-const { btn, dialog, dialogFoot, seg, tabs, field, row, tag, section, toggle } = require('./lib/board-lib');
+const { btn, dialog, dialogFoot, seg, tabs, field, row, tag, section, toggle, html, raw } = require('./lib/board-lib');
 const { check } = require('./lib/check');
 const throws = (fn) => { try { fn(); return false; } catch (e) { return true; } };
 
 {
   const b = btn({ kind: 'primary', text: 'Save', act: 'x-save', data: { id: 'a"b' } });
   check('btn: a primary is a button of its kind, with its action and data escaped', /^<button type="button" class="fbb fbb-primary" data-act="x-save" data-id="a&quot;b"><span>Save<\/span><\/button>$/.test(b), b);
+  // 0.36.11 (J01): a button's text is plain text; a name with markup in it is shown, not made into elements
+  check('btn: its text is plain text, escaped by the button; markup goes in html', /<span>Edit a&lt;b&gt; &amp; &quot;c&quot;<\/span>/.test(btn({ text: 'Edit a<b> & "c"' }))
+    && /<span><b>x<\/b><\/span>/.test(btn({ html: '<b>x</b>' })) && /<span>Go<\/span>/.test(dialogFoot({ primary: { act: 'go', text: 'Go' } })) && /&lt;i&gt;/.test(dialogFoot({ primary: { act: 'go', text: '<i>' } })));
+  {
+    const n = 'a<b> & "c" \'d\'';
+    const out = String(html`<p title="${n}">${n}</p>${raw('<u>k</u>')}${html`<i>${n}</i>`}${[html`<s>1</s>`, n]}${null}${false}${0}`);
+    check('html`…`: every value is escaped unless it is markup already (raw, another html`…`, a list of them); nothing for null or false',
+      out === '<p title="a&lt;b&gt; &amp; &quot;c&quot; &#39;d&#39;">a&lt;b&gt; &amp; &quot;c&quot; &#39;d&#39;</p><u>k</u><i>a&lt;b&gt; &amp; &quot;c&quot; &#39;d&#39;</i><s>1</s>a&lt;b&gt; &amp; &quot;c&quot; &#39;d&#39;0', out);
+    check('html`…`: what it gives goes into a component as it is', /<span class="fbrt"><b>a&lt;b&gt;/.test(row({ title: html`<b>${n}</b>` })), row({ title: html`<b>${n}</b>` }));
+  }
   check('btn: no kind it doesn\'t know', throws(() => btn({ kind: 'big', text: 'x' })));
   check('btn: an icon button needs a name, which is its tooltip and spoken', throws(() => btn({ kind: 'icon', icon: 'mdi:close' }))
     && /title="Close" aria-label="Close"/.test(btn({ kind: 'icon', icon: 'mdi:close', label: 'Close' })) && !/<span>/.test(btn({ kind: 'icon', icon: 'mdi:close', label: 'Close', text: 'x' })));

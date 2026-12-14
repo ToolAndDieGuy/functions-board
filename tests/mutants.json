@@ -320,7 +320,7 @@
  {
   "name": "rules: a board test file left out of run.sh's board suites",
   "file": "tests/run.sh",
-  "find": "BOARD=\"smoke a11y layout regress snapshots leak draw gallery\"",
+  "find": "BOARD=\"smoke a11y layout regress snapshots leak draw gallery hostile\"",
   "replace": "BOARD=\"smoke a11y layout regress snapshots leak draw\"",
   "suite": "static",
   "expect": "every test file in tests/board is a board suite"
@@ -6593,5 +6593,46 @@
   "replace": "delete layouts[k]; delete checks[k]; out.changed = true;",
   "suite": "labels",
   "expect": "named for its versions"
+ },
+ {
+  "name": "kit: a button's text goes in as markup (0.36.11, J01)",
+  "file": "custom_components/functions_board/frontend/lib/kit.js",
+  "find": "markup != null ? markup : esc(text)",
+  "replace": "markup != null ? markup : text",
+  "suite": "kit",
+  "expect": "its text is plain text, escaped by the button"
+ },
+ {
+  "name": "board: a button's text goes in as markup, a name made into elements (0.36.11, J01)",
+  "file": "custom_components/functions_board/frontend/lib/kit.js",
+  "find": "markup != null ? markup : esc(text)",
+  "replace": "markup != null ? markup : text",
+  "suite": "board-hostile",
+  "only": "the buttons that showed",
+  "expect": "H2 Problems"
+ },
+ {
+  "name": "kit: html`…` leaves its values as they are (0.36.11)",
+  "file": "custom_components/functions_board/frontend/lib/kit.js",
+  "find": "Array.isArray(v) ? v.map(put).join('') : esc(v));",
+  "replace": "Array.isArray(v) ? v.map(put).join('') : String(v));",
+  "suite": "kit",
+  "expect": "every value is escaped unless it is markup already"
+ },
+ {
+  "name": "static: a button's text escaped by hand goes unseen (0.36.11, J01)",
+  "file": "custom_components/functions_board/frontend/ui/replace.js",
+  "find": "title: id, text: this._nameOf(id)",
+  "replace": "title: id, text: esc(this._nameOf(id))",
+  "suite": "static",
+  "expect": "a button's text is plain text"
+ },
+ {
+  "name": "static: a name bare in a row's title goes unseen (0.36.11, J01)",
+  "file": "custom_components/functions_board/frontend/ui/snaps.js",
+  "find": "return row({ key: s.key, lead: box, title: esc(name), sub: esc(what), label: s.how !== 'manual' });",
+  "replace": "return row({ key: s.key, lead: box, title: s.name, sub: esc(what), label: s.how !== 'manual' });",
+  "suite": "static",
+  "expect": "goes through esc\\(\\) or html"
  }
 ]

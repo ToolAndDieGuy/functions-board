@@ -1,10 +1,23 @@
 // The board's components (docs/design.md, 0.21.0): one markup for each kind of control, so every view looks and
 // behaves alike. Pure functions returning HTML; their styles are the "components" block in styles.js.
 //
-// Text arguments (text, title, lead, reason, body…) are HTML, as T() gives it: a caller escapes names it puts in
-// them. Attribute values (act, icon, tooltips, data-*) are escaped here.
+// A button's `text` is plain text, escaped here (0.36.11: it was HTML, and five callers put a name in it unescaped);
+// markup for a button goes in `html`. The other text arguments (title, lead, reason, body, a row's parts…) are still
+// HTML: write them with html`…` below, which escapes every value it's given. Attribute values (act, icon, tooltips,
+// data-*) are escaped here.
 import { T, docUrl } from './i18n.js';
 import { esc } from './constants.js';
+
+// html`<b>${name}</b>`: a template's values are escaped unless they say they're markup already (raw(…), what another
+// html`…` gave, or a list of those). So a name can't become markup by being forgotten: leaving it alone is the safe way.
+export class Markup extends String {}
+export const raw = (s) => new Markup(s == null ? '' : s);
+const put = (v) => (v == null || v === false || v === true ? '' : v instanceof Markup ? String(v) : Array.isArray(v) ? v.map(put).join('') : esc(v));
+export function html(strings, ...vals) {
+  let out = strings[0];
+  for (let i = 0; i < vals.length; i++) out += put(vals[i]) + strings[i + 1];
+  return new Markup(out);
+}
 
 const KINDS = new Set(['primary', 'secondary', 'text', 'danger', 'icon']);
 const dataAttrs = (data) => Object.entries(data || {}).filter(([, v]) => v != null).map(([k, v]) => ` data-${k}="${esc(v)}"`).join('');
@@ -12,7 +25,7 @@ const dataAttrs = (data) => Object.entries(data || {}).filter(([, v]) => v != nu
 // A button. kind: primary (filled; one per dialog at most), secondary (outlined), text, danger (outlined red; filled
 // on its confirm step with `confirm: true`) or icon (its name in `label`, shown as a tooltip and spoken).
 // `reason` says why a disabled button is off: it's shown beside it by dialogFoot, and spoken with the button.
-export function btn({ text = '', act, icon, kind = 'secondary', disabled = false, title, label, data, cls = '', id, describedby, confirm = false } = {}) {
+export function btn({ text = '', html: markup, act, icon, kind = 'secondary', disabled = false, title, label, data, cls = '', id, describedby, confirm = false } = {}) {
   if (!KINDS.has(kind)) throw new Error(`btn: no kind ${kind}`);
   const name = kind === 'icon' ? (label || title) : label;
   if (kind === 'icon' && !name) throw new Error('btn: an icon button needs a label');
@@ -21,7 +34,7 @@ export function btn({ text = '', act, icon, kind = 'secondary', disabled = false
     + (act ? ` data-act="${esc(act)}"` : '') + dataAttrs(data) + (id ? ` id="${esc(id)}"` : '')
     + (tip ? ` title="${esc(tip)}"` : '') + (name ? ` aria-label="${esc(name)}"` : '')
     + (describedby ? ` aria-describedby="${esc(describedby)}"` : '') + (disabled ? ' disabled' : '') + '>'
-    + (icon ? `<ha-icon icon="${esc(icon)}"></ha-icon>` : '') + (kind !== 'icon' && text ? `<span>${text}</span>` : '') + '</button>';
+    + (icon ? `<ha-icon icon="${esc(icon)}"></ha-icon>` : '') + (kind !== 'icon' && (markup != null || text) ? `<span>${markup != null ? markup : esc(text)}</span>` : '') + '</button>';
 }
 
 // Help (0.33.0): an icon link, beside a dialog's or the drawer's ✕, to the documentation's page for what's open

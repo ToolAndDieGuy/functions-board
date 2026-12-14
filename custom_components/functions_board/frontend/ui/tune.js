@@ -469,7 +469,7 @@ export const tunePart = {
       const name = first.p.name || this._tuneLabel(first.e.t, f0);
       const ctl = this._tuneField(first.e.t, f0, ro, P('tune_link_n', mem.length), name, id);
       const places = mem.map(({ p, e }, i) => `<li data-key="${esc(p.k + '|' + p.sig)}"><span>${esc(this._tuneFnCtx(e.t, e.x))}</span>${same ? '' : `<span class="tlv">${esc(this._tuneVal(e.x.f, vals[i]))}</span>`}</li>`).join('');
-      const off = same ? '' : `<div class="tlinkoff">${tag(T('tune_out_of_step'), 'amber')}${btn({ kind: 'text', act: 'tune-link-same', data: { link: id }, text: esc(T('tune_link_same', { v: this._tuneVal(f0, vals[0]) })), disabled: ro })}</div>`;
+      const off = same ? '' : `<div class="tlinkoff">${tag(T('tune_out_of_step'), 'amber')}${btn({ kind: 'text', act: 'tune-link-same', data: { link: id }, text: T('tune_link_same', { v: this._tuneVal(f0, vals[0]) }), disabled: ro })}</div>`;
       return `<div class="tlink${same ? '' : ' oos'}" data-key="${esc('link|' + id)}">${ctl}<ul class="tlinks" aria-label="${esc(T('tune_link_places', { what: name }))}">${places}</ul>${off}</div>`;
     },
     _tuneLinkMembers(link) {
@@ -509,7 +509,7 @@ export const tunePart = {
       const S = this._tuneState(), ps = this._tunePanel(c.label).presets || [], vo = this._tuneValueOf(ents);
       const chips = ps.map((p) => {
         const on = presetMatch(p, vo);
-        return btn({ kind: 'secondary', act: 'tune-pre', cls: 'tpre' + (on ? ' on' : ''), data: { id: p.id }, icon: on ? 'mdi:check-circle' : 'mdi:playlist-check', text: esc(p.name || T('tune_pre_unnamed')), title: on ? T('tune_pre_on_t') : T('tune_pre_t') })
+        return btn({ kind: 'secondary', act: 'tune-pre', cls: 'tpre' + (on ? ' on' : ''), data: { id: p.id }, icon: on ? 'mdi:check-circle' : 'mdi:playlist-check', text: p.name || T('tune_pre_unnamed'), title: on ? T('tune_pre_on_t') : T('tune_pre_t') })
           .replace('<button ', `<button aria-haspopup="menu" aria-describedby="${on ? 'tpreon' : ''}" `).replace(' aria-describedby=""', '');
       }).join('');
       const can = this._tunePresetVals(c).length > 0;
@@ -754,7 +754,7 @@ export const tunePart = {
       const bad = ents.filter((k) => broken.has(k));
       const acts = [
         ...r.tpls.map((x) => btn({ kind: 'text', act: 'tune-tpl', data: { k: t.key, p: pathKey(x.path) }, icon: 'mdi:code-braces', text: T('tune_explain', { what: this._tuneWord(x.key) }) })),
-        ...bad.map((k) => btn({ kind: 'text', act: 'tune-rep', data: { ref: k }, icon: 'mdi:swap-horizontal-bold', text: T('tune_replace', { name: esc(this._boxName(k)) }) })),
+        ...bad.map((k) => btn({ kind: 'text', act: 'tune-rep', data: { ref: k }, icon: 'mdi:swap-horizontal-bold', text: T('tune_replace', { name: this._boxName(k) }) })),
       ];
       const tags = (r.on ? '' : tag(T('tune_off'), 'neutral')) + (bad.length ? tag(T('tune_missing'), 'red') : '');
       return `<div class="tstep d${Math.min(r.depth, 4)}${r.on ? '' : ' off'}" data-key="${esc(pathKey(r.path))}"${hk ? ` data-hk="${esc(hk)}"` : ''}>`
