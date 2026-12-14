@@ -100,4 +100,21 @@ const settle = async () => { for (let i = 0; i < 5; i++) await new Promise((r) =
     store.load('reg');
     check('S7 ... and isn\'t shared by the next load', asks.length === 2);
   }
+  // 0.36.5 (D14) a fact made stale while it was read is read again before asOfNow answers
+  {
+    const { store, asks, tick } = pretend();
+    const p = store.asOfNow('reg'); tick(5);
+    store.changed('reg'); tick(5);
+    asks[0].resolve('before the change'); await settle();
+    check('D14 asOfNow doesn\'t answer with what was read before a change it heard meanwhile: it asks again', asks.length === 2, asks.length);
+    asks[1].resolve('after the change'); await settle();
+    check('D14 ... and answers with that', (await p) === 'after the change', null);
+    tick(5); store.changed('reg'); tick(5);
+    const q = store.asOfNow('reg');
+    let n = 0, err = null;
+    q.catch((e) => { err = e; });
+    while (asks.length < 7 && n++ < 10) { tick(5); store.changed('reg'); tick(5); asks[asks.length - 1].resolve('churn ' + n); await settle(); }
+    await settle();
+    check('D14 ... while it keeps changing, it gives up with an error, never the stale answer', err && err.code === 'still_changing', err && err.code);
+  }
 })();

@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.36.5 (2026-12-14)
+
+### Fixed (from an independent bug hunt and audit: two people, and edits elsewhere)
+- **Two boards adding functions or checks at once both keep theirs.** The functions list and each function's checks
+  now have revisions, as layouts do: a board writing from an older read is told, puts its own changes on what's stored
+  and writes again. Before, the second save replaced the first. A check both boards edited keeps the first edit, and
+  the second board says so.
+- **Template Studio replaces the template you picked**, found by what it says. Before, an automation edited meanwhile
+  could have a different template replaced.
+- **Undo for edits in Home Assistant's editor keeps working after a read that failed.** Before, one failed read
+  stopped it for that item.
+- **A config or the registries read while they changed are read again** before they're used.
+- **Why? picks the run at or before a change**, not a later run of the same automation.
+- **Tune and Make this a setting keep parts of a second** (half a second stays half a second).
+- **Folded sections**: two kinds of arrow between the same boxes no longer share an id.
+- **A check keeps no variables for an automation's run**: Home Assistant runs an automation with none.
+- **Template Studio and Explain place every part right after an emoji.** Positions were off by one after a character
+  outside the basic set.
+
 ## 0.36.4 (2026-12-14)
 
 ### Fixed (from an independent bug hunt and audit: checks and Home health that tell the truth)

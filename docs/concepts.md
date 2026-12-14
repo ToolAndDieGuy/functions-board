@@ -139,7 +139,9 @@ The board's data is kept by the integration in Home Assistant's own storage, and
 
 - **Shared** (everyone sees the same): which labels are functions, box positions, frames, notes, sections and their
   pieces, test buttons and monitors, pinned values in Tune, dismissed problems, saved checks and saved versions. When
-  another administrator changes a layout, your board takes it in.
+  another administrator changes a layout, your board takes it in. Two boards adding or removing functions, or adding
+  and editing checks, at the same time both keep their changes; a check both changed keeps the first change, and the
+  second board says so.
 - **Yours alone**: what the board shows (the **Layout → Show** switches, the arrow kinds and how far a selection
   lights up), sections you've folded, the Key open or closed, zoom and where you are, folded sections in the sandbox
   and Tune, the debugger's time span, and the choices dialogs remember.

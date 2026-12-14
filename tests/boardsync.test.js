@@ -12,13 +12,24 @@ function pretend(o = {}) {
       st.calls.push(m.type + (m.label ? ':' + m.label : ''));
       if (st.fail && /set/.test(m.type)) throw new Error('offline');
       switch (m.type) {
-        case 'functions_board/get': if (st.noIntegration) throw new Error('unknown command'); return { data: JSON.parse(JSON.stringify(st.data)), revs: Object.assign({}, st.revs), mode: 'full' };
-        case 'functions_board/checks': return m.label ? { checks: st.checks[m.label] || [] } : { checks: JSON.parse(JSON.stringify(st.checks)) };
+        case 'functions_board/get': if (st.noIntegration) throw new Error('unknown command'); return { data: JSON.parse(JSON.stringify(st.data)), revs: Object.assign({}, st.revs), mode: 'full', fn_rev: st.fnRev || 0 };
+        case 'functions_board/checks': return m.label ? { checks: st.checks[m.label] || [], rev: (st.checkRevs || {})[m.label] || 0 } : { checks: JSON.parse(JSON.stringify(st.checks)), revs: Object.assign({}, st.checkRevs || {}) };
         case 'frontend/get_user_data': return { value: st.user[m.key] || null };
         case 'frontend/set_user_data': st.user[m.key] = m.value; return null;
         case 'functions_board/set': st.data = m.data; return null;
-        case 'functions_board/set_functions': st.data.functions = m.functions; return null;
-        case 'functions_board/set_checks': st.checks[m.label] = m.checks; return null;
+        case 'functions_board/set_functions': {
+          st.sent = m; st.fnRev = st.fnRev || 0;
+          if (m.rev != null && m.rev !== st.fnRev) return { conflict: true, rev: st.fnRev, functions: st.data.functions.slice() };
+          st.data.functions = m.functions; st.fnRev++;
+          return { rev: st.fnRev };
+        }
+        case 'functions_board/set_checks': {
+          st.sentChecks = m; st.checkRevs = st.checkRevs || {};
+          const cur = st.checkRevs[m.label] || 0;
+          if (m.rev != null && m.rev !== cur) return { conflict: true, rev: cur, checks: JSON.parse(JSON.stringify(st.checks[m.label] || [])) };
+          st.checks[m.label] = m.checks; st.checkRevs[m.label] = cur + 1;
+          return { rev: cur + 1 };
+        }
         case 'functions_board/set_layout': {
           if (st.gate) await st.gate;
           if (st.conflict === m.label) return { conflict: true, rev: 9, layout: { nodes: { theirs: { x: 5, y: 5 } } } };
@@ -113,4 +124,31 @@ const writes = (st) => st.calls.filter((c) => /set/.test(c));
   data.ui = Object.assign({}, data.ui || {}, { current: 'garage', list: false });
   await sync.write(data);
   check('... but not for its own view', st.wrote === 1, st.wrote);
+  // 0.36.5 (B06) two boards add a function each: this one writes with the revision it read, is told another board saved
+  // since, puts its own change on what's stored and writes again
+  {
+    const { st, sync } = pretend();
+    const loaded = await sync.load(), d = loaded.data;
+    sync.markSaved(d);
+    st.data.functions = ['garage', 'porch']; st.fnRev = 1;  // another board added porch meanwhile
+    d.functions = ['garage', 'shed'];
+    const out = await sync.write(d);
+    check('B06 the functions list is written with the revision this board read; told of another board\'s save, it writes again with both', st.sent.rev === 1 && JSON.stringify(st.data.functions) === '["garage","porch","shed"]', st.sent);
+    check('B06 ... and this board takes the list stored (and says it changed)', JSON.stringify(d.functions) === '["garage","porch","shed"]' && out.some((c) => c.kind === 'functions'), { d: d.functions, out });
+    const chk = (id, name) => ({ id, name: name || 'C ' + id, at: 1, start: {}, items: [], steps: [{ op: 'next' }], answers: [], expect: [{ k: 'ran', id: 'automation.x' }] });
+    d.checks = { garage: [chk('k1')] };
+    await sync.write(d);
+    st.checks.garage = [chk('k1'), chk('k2')]; st.checkRevs.garage++;  // another board added k2
+    d.checks.garage = [chk('k1'), chk('k3')];
+    const out2 = await sync.write(d);
+    check('B06 a function\'s checks: another board\'s new check is kept and taken in, with this one\'s',
+      st.checks.garage.map((c) => c.id).join() === 'k1,k2,k3' && d.checks.garage.map((c) => c.id).join() === 'k1,k2,k3' && out2.some((c) => c.kind === 'checks' && c.label === 'garage'), { stored: st.checks.garage.map((c) => c.id), d: d.checks.garage.map((c) => c.id) });
+    st.checks.garage = [chk('k1', 'Theirs'), chk('k2'), chk('k3')]; st.checkRevs.garage++;  // both edit k1
+    d.checks.garage = [chk('k1', 'Mine'), chk('k2'), chk('k3')];
+    const out3 = await sync.write(d);
+    check('B06 ... one both edited keeps the other board\'s, and is named', st.checks.garage[0].name === 'Theirs' && (out3.find((c) => c.kind === 'checks') || {}).ids.join() === 'k1', { stored: st.checks.garage[0].name, out3 });
+    const n = st.calls.length;
+    await sync.write(d);
+    check('B06 ... and what it took in isn\'t written again', st.calls.length === n, st.calls.slice(n));
+  }
 })();

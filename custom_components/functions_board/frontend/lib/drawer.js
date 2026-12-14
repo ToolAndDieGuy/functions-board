@@ -78,7 +78,9 @@ export class EditorWatch {
     const w = { key, dom, id, name: name || id, label, external: !!external, closing: false, before: null, last: null, st: null, step: null, chain: Promise.resolve() };
     this.watches.set(key, w);
     w.ready = (async () => {
-      const cfg = await this.read(dom, id);
+      // (0.36.5, D20) what's stored when the editor opened couldn't be read: nothing to put back, so nothing is watched
+      let cfg;
+      try { cfg = await this.read(dom, id); } catch (e) { if (this.watches.get(key) === w) this.watches.delete(key); return; }
       if (this.watches.get(key) !== w) return;
       if (!cfg) { this.watches.delete(key); return; }  // nothing stored to put back (YAML): nothing recorded
       w.before = cfg; w.last = cfg;
@@ -99,11 +101,14 @@ export class EditorWatch {
     this.watches.forEach((w) => { if (!dom || w.dom === dom) all.push(this._queue(w)); });
     return Promise.all(all);
   }
+  // (0.36.5, D20) a look that fails (a read that couldn't be made) is that look's failure only: the queue goes on, and
+  // the next look compares with the last config it did read, so no step is made up from a guess
   _queue(w, dropAfter = false) {
-    w.chain = w.chain.then(() => this._check(w)).then(() => {
+    const run = w.chain.then(() => this._check(w));
+    w.chain = run.then(() => {}, () => {}).then(() => {
       if (dropAfter && w.closing && !w.external && this.watches.get(w.key) === w) this.watches.delete(w.key);
     });
-    return w.chain;
+    return w.chain.then(() => run);
   }
   // the gateway's report of a write (Writer.onWrite): phase start, ok or error; what = { kind, dom, id, cfg }
   saved(phase, what) {

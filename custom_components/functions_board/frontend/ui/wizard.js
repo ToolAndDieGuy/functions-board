@@ -1432,7 +1432,13 @@ export const wizardPart = {
       else if (t.name === 'tw_auto') {
         tw.auto = v; tw.autoCfg = null; tw.autoErr = ''; tw.place = -1; this._twDraw();
         if (v) this._twReadAutoCfg(v).then((r) => { if (this._tsw === tw && tw.auto === v) { tw.autoCfg = r.cfg || null; tw.autoErr = r.err || ''; this._twDraw(); } });
-      } else if (t.name === 'tw_place') { tw.place = v === '' ? -1 : +v; this._twDraw(); }
+      } else if (t.name === 'tw_place') {
+        tw.place = v === '' ? -1 : +v;
+        // (0.36.5, D22) the template picked, by where it is and what it says: found again by that, never by its number
+        const f = tw.place >= 0 && tw.autoCfg ? tplFields(tw.autoCfg)[tw.place] : null;
+        tw.placeOf = f ? { path: f.path, template: f.template } : null;
+        this._twDraw();
+      }
       else if (t.name === 'tw_attr') this._twSet((s) => { s.src = Object.assign({}, s.src, { attr: v || undefined }); });
       else if (t.name === 'tw_json') this._twSet((s) => { s.src = Object.assign({}, s.src, { json: t.checked || undefined }); });
       else if (t.name === 'tw_time_only') this._twSet((s) => { if (t.checked) s.timeOnly = true; else delete s.timeOnly; });
@@ -1716,8 +1722,18 @@ export const wizardPart = {
         const read = await this._twReadAutoCfg(key);
         if (read.err) throw new Error(read.err);
         const { cfg: before, cfgId, dom, isScript } = read;
-        const fields = as === 'replace' ? tplFields(before) : [];
-        const where = { as, name: tw.varName.trim() || slugify(name) || 'value', path: as === 'replace' && fields[tw.place] ? fields[tw.place].path : null };
+        const where = { as, name: tw.varName.trim() || slugify(name) || 'value', path: null };
+        if (as === 'replace') {
+          // (0.36.5, D22) the template picked, in the config as it is now: at its place, or (moved by an edit since) the one
+          // template saying the same; anything else is asked again, never a different template replaced
+          const fields = tplFields(before), pick = tw.placeOf;
+          const same = pick ? fields.filter((f) => f.template === pick.template) : [];
+          const at = pick && same.find((f) => JSON.stringify(f.path) === JSON.stringify(pick.path));
+          const found = at || (same.length === 1 ? same[0] : null);
+          if (!found) { tw.place = -1; tw.placeOf = null; tw.autoCfg = before; throw new Error(T('tw_place_moved')); }
+          where.path = found.path;
+          where.was = found.template;
+        }
         const cfg = tplPut(before, where, made.state, as === 'variable' || as === 'replace' ? null : name, isScript);
         const rec = this._rec();
         await rec.saveConfig(dom, cfgId, cfg);

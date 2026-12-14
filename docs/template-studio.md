@@ -129,7 +129,9 @@ In **Full manager**:
 - **Straight into an automation**: a yes or no as a **condition** (the automation runs only while it's true), a
   **trigger** (it starts when it becomes true) or a **wait** before its actions; anything as a **variable** its actions
   read by name, or **in place of a template** the automation already has. The function's own automations come first in
-  the list. It's saved through Home Assistant's config API, and Undo takes it out.
+  the list. It's saved through Home Assistant's config API, and Undo takes it out. The template you picked to replace
+  is found again by what it says when it's saved: if the automation was edited meanwhile and it can't be told which
+  one it is, nothing is changed and you're asked to pick it again.
 - **YAML, for what only YAML can make**: remembering what happened needs a trigger-based template, which Home Assistant
   makes only from YAML. The studio writes that YAML with an id to find it by; you paste it into `configuration.yaml`
   (or a package), and **Reload and find it** reloads Home Assistant's templates and adds the new helper to the

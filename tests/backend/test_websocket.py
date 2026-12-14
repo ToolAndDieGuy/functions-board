@@ -18,7 +18,7 @@ async def test_get_and_set_layout_with_revisions(hass: HomeAssistant, hass_ws_cl
     ws = await hass_ws_client(hass)
     await ws.send_json_auto_id({"type": "functions_board/get"})
     res = await ws.receive_json()
-    assert res["success"] and res["result"] == {"data": {}, "revs": {}, "mode": "organise"}
+    assert res["success"] and res["result"] == {"data": {}, "revs": {}, "mode": "organise", "fn_rev": 0}
     lay = {"nodes": {"light.a": {"x": 1, "y": 2}}, "frames": [{"id": "f1", "title": "F"}], "notes": []}
     await ws.send_json_auto_id({"type": "functions_board/set_layout", "label": "garage", "layout": lay, "rev": 0, "client": "a"})
     res = await ws.receive_json()
@@ -442,3 +442,31 @@ async def test_versions_two_saves_at_once_keep_both(hass: HomeAssistant, hass_st
     for vid in ("old", a, b):
         got = await store.async_get("f", vid)
         assert got is not None and got["snapshot"] is not None, (vid, sorted(store._blobs["f"]))  # noqa: SLF001
+
+
+async def test_a_board_writing_from_an_older_read_is_told(hass: HomeAssistant, hass_ws_client) -> None:
+    """0.36.5 (B06): the functions list and each function's checks have revisions, as layouts do: a write from an older
+    revision lands nothing and is answered with what's stored (the board then puts its changes on it). A write without
+    one (an older board) still lands."""
+    await _ready(hass)
+    a, b = await hass_ws_client(hass), await hass_ws_client(hass)
+
+    async def call(ws, **m):
+        await ws.send_json_auto_id(m)
+        res = await ws.receive_json()
+        assert res["success"], res
+        return res["result"]
+
+    assert (await call(a, type="functions_board/get"))["fn_rev"] == 0
+    assert await call(a, type="functions_board/set_functions", functions=["garage", "porch"], rev=0) == {"rev": 1}
+    got = await call(b, type="functions_board/set_functions", functions=["garage", "shed"], rev=0)
+    assert got == {"conflict": True, "rev": 1, "functions": ["garage", "porch"]}
+    assert await call(b, type="functions_board/set_functions", functions=["garage", "porch", "shed"], rev=1) == {"rev": 2}
+    assert await call(a, type="functions_board/set_functions", functions=["garage"]) == {"rev": 3}
+
+    c = lambda cid: {"id": cid, "name": "C", "at": 1, "steps": [{"op": "next"}], "expect": [{"k": "ran", "id": "automation.x"}]}  # noqa: E731
+    assert await call(a, type="functions_board/set_checks", label="garage", checks=[c("k1")], rev=0) == {"rev": 1}
+    got = await call(b, type="functions_board/set_checks", label="garage", checks=[c("k2")], rev=0)
+    assert got["conflict"] and got["rev"] == 1 and [x["id"] for x in got["checks"]] == ["k1"]
+    assert (await call(b, type="functions_board/checks", label="garage"))["rev"] == 1
+    assert (await call(b, type="functions_board/checks"))["revs"] == {"garage": 1}

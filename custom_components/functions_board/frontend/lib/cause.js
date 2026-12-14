@@ -44,10 +44,17 @@ export function originOf(row) {
 }
 
 // the latest row of `rows` at or before `t` (ms), allowing `slack` ms for rows written in the same moment
+// (0.36.5, D21) one at or before `t` first; only with none, the earliest within the slack after (two writes of one
+// moment can be logged a little out of order), so a later run of the same automation is never taken for the cause
 function latest(rows, t, pred, slack = 500) {
-  let best = null;
-  (rows || []).forEach((r) => { if (pred(r) && ms(r) <= t + slack && (!best || ms(r) >= ms(best))) best = r; });
-  return best;
+  let best = null, after = null;
+  (rows || []).forEach((r) => {
+    if (!pred(r)) return;
+    const at = ms(r);
+    if (at <= t) { if (!best || at >= ms(best)) best = r; }
+    else if (at <= t + slack && (!after || at < ms(after))) after = r;
+  });
+  return best || after;
 }
 
 // The chain of causes of a change or a run, newest first.

@@ -261,6 +261,9 @@ try { cfgs.push(['recipe motion light', motionLightAutomation({ motion: 'binary_
   check('settingValue: the value as the helper holds it', settingValue(plans.for, '00:05:00') === 5 && settingValue(plans.delay, { seconds: 45 }) === 45 && settingValue(plans.at, '7:30') === '07:30:00', null);
   const set = settingOf('for', ref) || { as: 'min', fb: 5 };
   check('settingFixed: the helper\'s value back as a fixed value (a duration as HH:MM:SS, as Home Assistant\'s editor writes it)', settingFixed(set, '10.0') === '00:10:00' && settingFixed(settingOf('count', "{{ states('input_number.c') | int(3) }}"), '4.0') === 4, null);
+  check('0.36.5 (D11) a part of a second kept: half a second written back as half a second, and the helper steps by a tenth',
+    durLike(0.5, '00:00:00') === '00:00:00.5' && durLike(durSecs('00:00:01.25'), '00:00:00') === '00:00:01.25' && durLike(0.001, '00:00:00') === '00:00:00.001' && durLike(60, '00:00') === '00:01'
+    && settingFixed({ as: 's', fb: 1 }, '0.5') === '00:00:00.5' && settingHelper({ dom: 'input_number', as: 's' }, 0.5, 'x').step === 0.1, [durLike(0.5, '00:00:00'), settingFixed({ as: 's', fb: 1 }, '0.5'), settingHelper({ dom: 'input_number', as: 's' }, 0.5, 'x').step]);
   check('... with the helper unavailable, the value it falls back to; a time helper with no time, nothing', settingFixed(set, 'unavailable') === '00:05:00' && settingFixed({ as: 'time' }, 'unknown') === null && settingFixed({ as: 'time' }, '06:45:00') === '06:45:00', null);
   check('settingSlug: a helper\'s id from its name, as Home Assistant makes it', settingSlug('Door open for: Garage!') === 'door_open_for_garage' && settingSlug('Café 2') === 'cafe_2', null);
 }

@@ -42,6 +42,9 @@ export function mergeInto(edges, into) {
     if (!x) { x = { id: from + '>' + to, from, to, role: e.role, of: [] }; byId.set(id, x); out.push(x); }
     x.of.push(e);
   });
+  // (0.36.5, D12) two merged arrows between the same two boxes (different kinds) get ids of their own, as bundles' do
+  const ids = new Map();
+  out.forEach((e) => { if (!e.of) return; const n = (ids.get(e.id) || 0) + 1; ids.set(e.id, n); if (n > 1) e.id += '#' + e.role; });
   return out;
 }
 // how many of each kind a section holds: [[kind, n]] in the order kinds first appear. kindOf(key) gives the kind

@@ -96,6 +96,10 @@ class BoardData:
     versions: Versions | None = None
     snapshots: Snapshots | None = None
     checks: Checks | None = None
+    # (0.36.5) saves of the functions list and of each function's checks, so a board writing from an older read is told
+    # and puts its changes on what's stored (kept in memory: after a restart a board's older count only means it merges)
+    fn_rev: int = 0
+    check_revs: dict[str, int] = field(default_factory=dict)
 
     def stored(self) -> dict[str, Any]:
         """The store's contents."""

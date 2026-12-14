@@ -917,7 +917,8 @@ test('0.10.0 a config read before a save isn\'t taken for the saved one', async 
   await fake._automationSaved(id);
   const old = await el(page, () => window.__fbRead.then((c) => c && c.alias));
   const now = await el(page, (b, k) => b._fetchConfig(k).then((c) => c && c.alias), K);
-  check('0.10.0 the read asked before the save answers what was there then', !!old && old !== 'Garage: saved since', old);
+  // (0.36.5, D14: a read made stale while it was in flight is read again, so what's asked as of now is as of now)
+  check('0.36.5 (D14) a read asked before a save that lands meanwhile is read again: it answers what\'s there now', old === 'Garage: saved since', old);
   check('0.10.0 ... but isn\'t kept as the current config: the next read has the saved one', now === 'Garage: saved since', { old, now });
   check('0.10.0 config before a save: no errors', page.logs.length === 0, page.logs);
 });
@@ -6521,5 +6522,36 @@ test('0.36.4 Home health tells the truth: a check that couldn\'t tell isn\'t a p
   }, [autoKey, garage]);
   check('0.36.4 (D27) a version tab\'s own reads are the version\'s; the whole home\'s are what\'s there now', got.ver === 'As the version had it' && got.whole && got.whole.alias === fake.autos[cfgId].alias, got);
   check('0.36.4 nothing unknown asked', fake.unknown.length === 0, fake.unknown);
+  await ctx.close();
+});
+
+test('0.36.5 Template Studio replaces the template it was pointed at, found by what it says, never by its number', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await setMode(page, 'full');
+  const garage = await openFn(page, /garage/i);
+  const autoKey = await el(page, (b) => [...b._model.nodes.keys()].find((k) => k.startsWith('automation.')));
+  const cfgId = fake.states.get(autoKey).attributes.id;
+  fake.autos[cfgId].actions.push({ action: 'light.turn_on', target: { entity_id: 'light.bed_light' }, data: { brightness: '{{ 10 }}' } });
+  fake.autos[cfgId].actions.push({ action: 'light.turn_on', target: { entity_id: 'light.ceiling_lights' }, data: { brightness: '{{ 20 }}' } });
+  delete fake.autoByEntity[autoKey];
+  await el(page, (b) => b._store.changed('cfg:'));
+  await el(page, (b) => b._twOpen({ goal: 'yesno' }));
+  await fbq(page, '.twdlg [data-act="tw-by"][data-by="entities"]').click();
+  await fbq(page, '.twdlg input[name="tw_eflt"]').fill('cover.garage_door');
+  await fbq(page, '.twdlg [data-act="tw-ent"][data-k="cover.garage_door"]').click();
+  await fbq(page, '.twdlg input[name="tw_state_add"]').fill('open');
+  await fbq(page, '.twdlg input[name="tw_state_add"]').press('Enter');
+  await el(page, async (b, k) => { const tw = b._tsw; tw.dest = 'automation'; tw.auto = k; tw.as = 'replace'; tw.autoCfg = (await b._twReadAutoCfg(k)).cfg; b._twDraw(); }, autoKey);
+  const opts = await el(page, (b) => [...b._$.modal.querySelectorAll('select[name="tw_place"] option')].map((o) => [o.value, o.textContent]));
+  const pick = opts.find(([, t]) => /\{\{ 20 \}\}/.test(t));
+  await fbq(page, '.twdlg select[name="tw_place"]').selectOption(pick[0]);
+  // edited elsewhere after picking: an action put first, so every place moves down one
+  fake.autos[cfgId].actions.unshift({ action: 'light.turn_on', target: { entity_id: 'light.kitchen_lights' }, data: { brightness: '{{ 30 }}' } });
+  await fbq(page, '.twdlg [data-act="tw-save"]').click();
+  await until(() => el(page, (b) => b._$.modal.hidden || null), 10000);
+  const acts = fake.autos[cfgId].actions.map((a) => (a.data || {}).brightness).filter(Boolean);
+  check('0.36.5 (D22) moved by an edit since, the template picked ({{ 20 }}) is the one replaced; the one now at its old place is untouched',
+    acts.includes('{{ 30 }}') && acts.includes('{{ 10 }}') && !acts.includes('{{ 20 }}') && acts.length === 3, acts);
+  check('0.36.5 nothing unknown asked', fake.unknown.length === 0 && page.logs.length === 0, { unknown: fake.unknown, logs: page.logs });
   await ctx.close();
 });

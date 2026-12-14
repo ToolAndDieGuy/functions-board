@@ -154,4 +154,20 @@ const { check } = require('./lib/check');
     check('EditorWatch: never waits for the snapshot (people open the editor just to read)', raced === 'ready', raced);
     if (resolve) resolve();
   }
+  // 0.36.5 (D20) a read that fails doesn't stop the watch: the next look reads again and records the change
+  {
+    let cfg = A1, fail = false, reads = 0;
+    const steps = [];
+    const ew = new EditorWatch({ read: async () => { reads++; if (fail) throw Object.assign(new Error('lost'), { code: 'connection_lost' }); return cfg; }, save: async () => {}, record: (r) => { steps.push(r); return { live: () => true, top: () => true, drop() {}, amend() {} }; } });
+    const w = ew.watch('automation', '1', {}); await w.ready;
+    cfg = Object.assign({}, A1, { alias: 'Edited' }); fail = true;
+    let e1 = null;
+    await ew.heard('automation').catch((e) => { e1 = e; });
+    fail = false;
+    await ew.heard('automation').catch(() => {});
+    check('D20 a look whose read failed is that look\'s failure; the next one reads again and records the edit', e1 && reads === 3 && steps.length === 1, { reads, steps: steps.length });
+    const ew2 = new EditorWatch({ read: async () => { throw new Error('down'); }, save: async () => {}, record: () => ({}) });
+    const w2 = ew2.watch('automation', '2', {}); await w2.ready;
+    check('D20 ... what was stored when the editor opened couldn\'t be read: not watched (no step made up)', !ew2.get('automation:2'), null);
+  }
 })();
