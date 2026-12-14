@@ -79,7 +79,9 @@ Each item is kept once, however many snapshots hold it, so a snapshot that chang
 
 Taking a snapshot changes nothing in Home Assistant. A snapshot is on disk, its items first and then the index naming
 them, before the change it stands for goes ahead. If Home Assistant stopped between the two, the snapshot isn't
-offered afterwards (its items weren't all kept), rather than offered and failing to put back.
+offered afterwards (its items weren't all kept), rather than offered and failing to put back. Snapshots and saved
+versions are synced to the disk as they're written, so a power cut right after doesn't lose them, and a snapshot Home
+Assistant couldn't write (the disk full or read-only) isn't said to be kept: the change it was for doesn't go ahead.
 
 Snapshots are kept in the integration's shared store. A board set up to keep its data per person takes none; there,
 Undo is the way back.

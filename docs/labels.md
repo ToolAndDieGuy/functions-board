@@ -54,7 +54,9 @@ meanwhile is kept.
 
 **More → Merge into another label…** on a label, or **Merge into** on a row of labels alike: choose the label to
 merge into. Everything with the first label gets the second instead, then the first is deleted. If the label merged
-into is a function's, what had the first joins it.
+into is a function's, what had the first joins it, except areas: an area isn't given a function's label (the board
+draws entities and devices, not areas). The merge says which areas are left out; they have the first label taken off
+and don't get the function's.
 
 Before anything changes, the board reads every automation, script and dashboard for what **refers to the label
 itself**, not to something that has it:

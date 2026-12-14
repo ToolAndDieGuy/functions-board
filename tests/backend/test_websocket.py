@@ -18,7 +18,7 @@ async def test_get_and_set_layout_with_revisions(hass: HomeAssistant, hass_ws_cl
     ws = await hass_ws_client(hass)
     await ws.send_json_auto_id({"type": "functions_board/get"})
     res = await ws.receive_json()
-    assert res["success"] and res["result"] == {"data": {}, "revs": {}, "mode": "organise", "fn_rev": 0}
+    assert res["success"] and res["result"] == {"data": {}, "revs": {}, "mode": "organise", "fn_rev": 0, "version": None}
     lay = {"nodes": {"light.a": {"x": 1, "y": 2}}, "frames": [{"id": "f1", "title": "F"}], "notes": []}
     await ws.send_json_auto_id({"type": "functions_board/set_layout", "label": "garage", "layout": lay, "rev": 0, "client": "a"})
     res = await ws.receive_json()

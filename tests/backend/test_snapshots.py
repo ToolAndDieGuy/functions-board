@@ -382,3 +382,35 @@ async def test_a_snapshot_whose_items_were_not_all_kept_is_let_go(hass: HomeAssi
     sid = got["result"]["snapshot"]["id"]
     assert sid in hass_storage["functions_board.snapshots.items"]["data"]["maps"]
     assert any(s["id"] == sid for s in hass_storage["functions_board.snapshots"]["data"]["snapshots"])
+
+
+async def test_a_snapshot_that_cant_be_written_is_not_kept(hass: HomeAssistant, hass_ws_client, hass_storage, monkeypatch) -> None:
+    """(0.36.9, S3) Home Assistant's store logs a write that fails (the disk full or read-only) and carries on: the
+    snapshot isn't said to be kept, the board is told why, and the ones kept before stay. Snapshots and versions are
+    written synced to the disk."""
+    from homeassistant.helpers.storage import Store
+    from homeassistant.util.file import WriteError
+
+    await _ready(hass)
+    ws = await hass_ws_client(hass)
+    first = (await _take(ws, _guest(1)))["result"]["snapshot"]["id"]
+    real = Store._async_write_data
+
+    async def full(self, data):
+        if self.key.startswith("functions_board.snapshots"):
+            raise WriteError("No space left on device")
+        return await real(self, data)
+
+    monkeypatch.setattr(Store, "_async_write_data", full)
+    res = await _take(ws, _guest(2), reason="write", what="automation.save")
+    assert not res["success"] and res["error"]["code"] == "write_failed" and "disk" in res["error"]["message"], res
+    monkeypatch.setattr(Store, "_async_write_data", real)
+    await ws.send_json_auto_id({"type": "functions_board/snapshots"})
+    assert [s["id"] for s in (await ws.receive_json())["result"]["snapshots"]] == [first]
+    snaps = hass.data["functions_board"].snapshots
+    assert set(snaps.blobs.data["maps"]) == {first}
+    versions = hass.data["functions_board"].versions
+    # (where Home Assistant keeps the choice: on the store, or since 2026.12 on its file writer)
+    atomic = lambda st: getattr(st, "_atomic_writes", None) or getattr(getattr(st, "_io", None), "_atomic_writes", None)  # noqa: E731
+    assert atomic(snaps.index.store) and atomic(snaps.blobs.store) and atomic(versions.store.store)
+    assert not atomic(hass.data["functions_board"].store.store)

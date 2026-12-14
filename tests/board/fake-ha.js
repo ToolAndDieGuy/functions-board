@@ -26,6 +26,9 @@ const trigKey = (t) => JSON.stringify(t, (k, v) => (v && typeof v === 'object' &
 // the fields of a template helper's options form (below, the tplopt_ flows)
 const TPL_OPT_FIELDS = new Set(['state', 'unit_of_measurement', 'device_class', 'state_class', 'device_id', 'additional_options']);
 
+// (0.36.9) the integration's version functions_board/get gives: the board's own unless a test says otherwise (intVersion)
+const BOARD_VERSION = require('../lib/board-lib').VERSION;
+
 let SNAPSHOT = null;
 const snapshot = () => (SNAPSHOT || (SNAPSHOT = JSON.parse(fs.readFileSync(SNAP, 'utf8'))));
 
@@ -383,7 +386,7 @@ class FakeHA {
       case 'blueprint/list': return m.domain === 'automation' ? clone(BLUEPRINTS) : {};
       case 'blueprint/substitute': if (this.bpSubstitute) return this.bpSubstitute(m); throw new HAError('not_found', 'Blueprint not found');
       // the integration's own commands (websocket.py)
-      case 'functions_board/get': this._admin(); return { data: clone(this.store.data), revs: clone(this.store.revs), mode: this.store.mode, fn_rev: this.fnRev || 0 };
+      case 'functions_board/get': this._admin(); return { data: clone(this.store.data), revs: clone(this.store.revs), mode: this.store.mode, fn_rev: this.fnRev || 0, version: this.intVersion || BOARD_VERSION };
       case 'functions_board/set': {
         this._admin();
         const data = clone(m.data); delete data.revs;

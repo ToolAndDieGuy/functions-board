@@ -1,4 +1,4 @@
-import { actionMap, ago, analyze, anchor, arrowGeo, BADGES, BoardSync, bothWays, btn, buildUses, bundledGraph, canon, CAPTURE_KEY, clash, cleanCheck, cleanLayout, clearOf, clock, Clock, COLG, conflictProblems, cssColor, DEFS, dialog, dialogFoot, docUrl, Drawer, drawnLong, edgeGeom, EditorWatch, errText, esc, EXACT_RE, extent, fill, findBundles, findConflicts, findFunctions, findProblems, fitInFrame, focusSet, frameKeys, frameMembers, FULL_ONLY_TEST, helpBtn, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HomeSnapshots, HOP, ICONS, impactOf, inside, isSection, isWrite, LANG, layered, lessMotion, Link, longArrows, loopEdges, markProblems, morph, NH, NOTIFY_EVENTS, NW, orthoAll, orthoSides, P, portYs, PROTO, Recorder, regSig, restoreApply, restorePlan, ROLE_RANK, roundPath, ROWG, SAME_ORIGIN, SAVE_RETRY_MAX, SAVE_RETRY_MS, SBX_PRESS, setCurved, setDomains, setLang, shorten, sides, Store, STORE, STYLE, T, TARGET_KEYS, TGT_RE, toList, toLoose, TPL_RE, trayGrid, trayRects, TYPE, uid, VER_HELPERS, VER_OK_ACTS, WARM_MS, Writer, XH, XW } from './lib/index.js';
+import { VERSION, actionMap, ago, analyze, anchor, arrowGeo, BADGES, BoardSync, bothWays, btn, buildUses, bundledGraph, canon, CAPTURE_KEY, clash, cleanCheck, cleanLayout, clearOf, clock, Clock, COLG, conflictProblems, cssColor, DEFS, dialog, dialogFoot, docUrl, Drawer, drawnLong, edgeGeom, EditorWatch, errText, esc, EXACT_RE, extent, fill, findBundles, findConflicts, findFunctions, findProblems, fitInFrame, focusSet, frameKeys, frameMembers, FULL_ONLY_TEST, helpBtn, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HomeSnapshots, HOP, ICONS, impactOf, inside, isSection, isWrite, LANG, layered, lessMotion, Link, longArrows, loopEdges, markProblems, morph, NH, NOTIFY_EVENTS, NW, orthoAll, orthoSides, P, portYs, PROTO, Recorder, regSig, restoreApply, restorePlan, ROLE_RANK, roundPath, ROWG, SAME_ORIGIN, SAVE_RETRY_MAX, SAVE_RETRY_MS, SBX_PRESS, setCurved, setDomains, setLang, shorten, sides, Store, STORE, STYLE, T, TARGET_KEYS, TGT_RE, toList, toLoose, TPL_RE, trayGrid, trayRects, TYPE, uid, VER_HELPERS, VER_OK_ACTS, WARM_MS, Writer, XH, XW } from './lib/index.js';
 
 let REG = null, DESC = null;
 
@@ -300,6 +300,7 @@ export class FunctionsBoard extends HTMLElement {
         // the board data is as new as this question: registries asked before it delete nothing it names
         this._store.put('data', true, asked);
         if (r && r.fbMode) this._fbMode = r.fbMode;
+        this._staleCheck();
         this._renderList();
         if (this._data.ui.current && this._data.functions.includes(this._data.ui.current)) this._open(this._data.ui.current, true);
       } catch (e) { /* keep what we have */ }
@@ -356,9 +357,20 @@ export class FunctionsBoard extends HTMLElement {
       t.innerHTML = `<span>${esc(msg)}</span>` + this._toastActs.map((a, i) => `<button data-act="toast-act" data-i="${i}">${esc(a.text)}</button>`).join('');
       t.hidden = false;
       if (keep) this._clock.cancel('toast');
-      else this._clock.after('toast', this._toastActs.length ? 9000 : 4500, () => { t.hidden = true; this._toastActs = []; });
+      else this._clock.after('toast', this._toastActs.length ? 9000 : 4500, () => { t.hidden = true; this._toastActs = []; this._staleShow(); });
     }
-    _toastOff(keep) { if (this._toastKeep === keep) { this._toastKeep = null; this._$.toast.hidden = true; } }
+    // (0.36.9, S1) a page older than the integration (left open across an update and restart): said until it's
+    // reloaded, and back after any other message. Before, only the console said so, and only for an old dashboard card
+    _staleCheck() {
+      const v = this._sync.version;
+      this._staleV = v && v !== VERSION ? v : null;
+      this._staleShow();
+    }
+    _staleShow() {
+      if (!this._staleV || this._toastKeep) return;  // (a message kept on purpose, this one included, stays)
+      this._toast(T('stale_page', { v: this._staleV, mine: VERSION }), [{ text: T('stale_reload'), fn: () => location.reload() }], 'stale');
+    }
+    _toastOff(keep) { if (this._toastKeep === keep) { this._toastKeep = null; this._$.toast.hidden = true; this._staleShow(); } }
     // the write gateway's hook (0.22.1): the first write waits for a snapshot of the home; if that takes a moment, the
     // board says so until it's done
     async _beforeWrite(what) {
@@ -502,6 +514,7 @@ export class FunctionsBoard extends HTMLElement {
         const cur = want && this._data.functions.includes(want) ? want : this._data.functions.includes(this._data.ui.current) ? this._data.ui.current : this._data.functions[0];
         if (cur) await this._open(cur, false, { replace: true });
         else { this._renderHeader(); this._setEmpty(); }
+        this._staleCheck();
         this._resumeCapture();
         if (this._regWarm) this._clock.after('warm', 600, () => this._refreshWarm());
         // a snapshot on opening the board, once the page is up (kept only if something changed since the newest)
@@ -3242,8 +3255,9 @@ export class FunctionsBoard extends HTMLElement {
           'redo': () => { this._redo(); },
           'toast-act': (el) => {
             const t = this._toastActs[+el.dataset.i];
-            this._$.toast.hidden = true; this._toastActs = [];
+            this._$.toast.hidden = true; this._toastActs = []; this._toastKeep = null;
             if (t) t.fn();
+            this._staleShow();
           },
         },
       };

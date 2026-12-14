@@ -100,6 +100,8 @@ class BoardData:
     # and puts its changes on what's stored (kept in memory: after a restart a board's older count only means it merges)
     fn_rev: int = 0
     check_revs: dict[str, int] = field(default_factory=dict)
+    # (0.36.9, S1) the integration's version this run serves, so a page left open from before an update can tell
+    version: str | None = None
 
     def stored(self) -> dict[str, Any]:
         """The store's contents."""
@@ -186,6 +188,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     board = hass.data[DATA_KEY]
     board.mode = entry.options.get(CONF_MODE, MODE_ORGANISE)
     version = str((await async_get_integration(hass, DOMAIN)).version)
+    board.version = version
     cache = Path(hass.config.cache_path(DOMAIN))
     digest, copy = await hass.async_add_executor_job(_frontend_snapshot, cache, set(board.static_digests))
     if digest not in board.static_digests:

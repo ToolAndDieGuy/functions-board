@@ -42,7 +42,7 @@ from .const import (
     MAX_SNAPS_NAMED_BYTES,
     MIN_SNAP_KEEP,
 )
-from .storage import Kept
+from .storage import Kept, WriteFailed
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -93,8 +93,9 @@ class Snapshots:
     def __init__(self, hass: HomeAssistant) -> None:
         """Nothing read yet."""
         self.hass = hass
-        self.index = Kept(hass, "snapshots")
-        self.blobs = Kept(hass, "snapshots.items")
+        # (0.36.9, S3) synced to the disk before they're moved into place
+        self.index = Kept(hass, "snapshots", atomic=True)
+        self.blobs = Kept(hass, "snapshots.items", atomic=True)
         # parts the board is sending: token → {"user", "at", "items", "size"}
         self._pending: dict[str, dict[str, Any]] = {}
         # (0.23.1) each kept item's size in bytes, by its hash: an item never changes under its hash, so it's measured
@@ -151,7 +152,8 @@ class Snapshots:
         orphans = {sid for sid in blobs["maps"] if sid not in known}
         if not broken and not orphans:
             return
-        _LOGGER.warning("Functions Board: %d snapshot(s) whose items weren't all kept were let go", len(broken))
+        if broken:
+            _LOGGER.warning("Functions Board: %d snapshot(s) whose items weren't all kept were let go", len(broken))
         self._drop(index, blobs, broken | orphans)
         self.index.save()
         self.blobs.save()
@@ -375,8 +377,17 @@ class Snapshots:
             # (0.36.2, D02) on disk before it's said to be kept: the items first, then the index that names them, so a
             # stop between the two leaves items no snapshot names (let go on the next start), never a snapshot without
             # its items; the write it stands for waits for this
-            await self.blobs.save_now(blobs)
-            await self.index.save_now(index)
+            # (0.36.9, S3) a write that failed (the disk full or read-only) isn't a snapshot kept: it's let go and said, so
+            # the write it was to stand for doesn't happen (a stop between the two is _repair's, as before)
+            try:
+                await self.blobs.save_now(blobs)
+                await self.index.save_now(index)
+            except WriteFailed as err:
+                _LOGGER.warning("Functions Board: a snapshot couldn't be kept: %s", err)
+                self._drop(index, blobs, {sid})
+                self.blobs.save()
+                self.index.save()
+                return None, False, "write_failed"
             return {k: meta.get(k) for k in META}, True, None
 
     def _to_drop(self, index: dict[str, Any], blobs: dict[str, Any], *, new_sid: str | None = None) -> set[str]:

@@ -6556,6 +6556,42 @@ test('0.36.5 Template Studio replaces the template it was pointed at, found by w
   await ctx.close();
 });
 
+test('0.36.9 Labels: merging into a function\'s label leaves areas out, and the dialog says so', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  const fl = await el(page, (b) => b._data.functions[0]);
+  const from = (await ws(page, { type: 'config/label_registry/create', name: 'HG merge me' })).label_id;
+  await ws(page, { type: 'config/entity_registry/update', entity_id: 'light.bed_light', labels: [from] });
+  await ws(page, { type: 'config/area_registry/update', area_id: 'kitchen', labels: [from] });
+  await until(() => el(page, (b, l) => b._labelMap.has(l) || null, from), 15000);
+  await el(page, (b) => b._loadRegistries());
+  await el(page, (b) => b._lmOpen());
+  await el(page, (b, a) => b._lmGo('merge', a[0]).then(() => { b._lm.into = a[1]; b._lmDraw(); }), [from, fl]);
+  const said = await until(() => el(page, (b) => { const w = b._$.modal.querySelector('.dwarn'); const go = b._$.modal.querySelector('[data-act="lm-merge-go"]'); return w && go && !go.disabled ? w.textContent.replace(/\s+/g, ' ') : null; }), 20000);
+  check('0.36.9 (C06) into a function\'s label: the merge is allowed, and says the area with the label is left out', /Kitchen/.test(said) && /left out/.test(said), said);
+  await fbq(page, '.modal [data-act="lm-merge-go"]:not([disabled])').click();
+  await until(() => !fake.labels.some((l) => l.label_id === from) || null, 15000);
+  const area = fake.areas.find((a) => a.area_id === 'kitchen').labels || [], ent = fake.entities.get('light.bed_light').labels || [];
+  check('0.36.9 (C06) merged: the entity has the function\'s label; the area has neither label; the merged label is deleted',
+    ent.includes(fl) && !area.includes(fl) && !area.includes(from) && !fake.labels.some((l) => l.label_id === from), { ent, area });
+  check('0.36.9 Labels: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+test('0.36.9 a page older than the integration says to reload, and says it again after other messages', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  const toast = () => el(page, (b) => (b._$.toast.hidden ? '' : b._$.toast.textContent.replace(/\s+/g, ' ')));
+  check('0.36.9 (S1) the same version: nothing said', !/Reload/.test(await toast()), await toast());
+  fake.intVersion = '99.0.0';
+  await page.evaluate(() => window.__fbReconnect());
+  const said = await until(async () => { const t = await toast(); return /99\.0\.0/.test(t) ? t : null; }, 10000);
+  check('0.36.9 (S1) updated while the page was open: it says which version is installed and offers Reload', /99\.0\.0/.test(said) && /Reload/.test(said), said);
+  await el(page, (b) => b._toast('Something else happened'));
+  const back = await until(async () => { const t = await toast(); return /99\.0\.0/.test(t) ? t : null; }, 10000);
+  check('0.36.9 (S1) ... another message comes and goes, and it\'s said again', /Reload/.test(back), back);
+  check('0.36.9 nothing unknown asked', fake.unknown.length === 0 && page.logs.length === 0, { unknown: fake.unknown, logs: page.logs });
+  await ctx.close();
+});
+
 test('0.36.8 Home health with Node-RED switched on: its flows read now, and an old or failed read means nothing is called unused', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
   await openFn(page, /garage/i);

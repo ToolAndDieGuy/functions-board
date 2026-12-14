@@ -1,4 +1,4 @@
-export const VERSION = '0.36.8';
+export const VERSION = '0.36.9';
 export const REPO_URL = 'https://github.com/ToolAndDieGuy/functions-board';
 // (0.33.0) a page of the documentation (docs/<page>.md, '#anchor' allowed), for the version installed: a plain link
 // on the project page, as REPO_URL is. tests/static.test.js holds every one to a page and heading that exist.
@@ -144,6 +144,8 @@ export const STR = {
     the_functions_board_needs_an: 'The Functions board needs an administrator account',
     it_reads_automation_and_script: 'It reads automation and script configs and changes labels and categories, which Home Assistant only lets administrators do.',
     could_not_save_the_layout: 'Could not save the layout: {message}',
+    stale_page: 'Functions Board {v} is installed, but this page is still running {mine}. Reload the page to use it.',
+    stale_reload: 'Reload',
     save_retry: 'It\'s tried again by itself while this page is open.',
     was_rearranged_on_another_board: '{fnName} was rearranged on another board at the same moment; showing that version.',
     the_functions_board_couldn_t: 'The Functions board couldn\'t start',
@@ -3276,6 +3278,7 @@ export const STR = {
     lm_merge_why: 'Choose the label to merge into.',
     lm_merge_say: { one: 'The 1 item with "{from}" gets "{into}" instead, and "{from}" is deleted. One Undo puts it all back.', other: 'The {n} items with "{from}" get "{into}" instead, and "{from}" is deleted. One Undo puts it all back.' },
     lm_merge_into_fn: '"{into}" is a function: they join it.',
+    lm_merge_areas: { one: 'The area {list} is left out: an area isn\'t given a function\'s label (the board draws entities and devices, not areas). It has "{from}" taken off and doesn\'t get "{into}".', other: 'The {n} areas {list} are left out: an area isn\'t given a function\'s label (the board draws entities and devices, not areas). They have "{from}" taken off and don\'t get "{into}".' },
     lm_merge_go: 'Merge into {into}',
     lm_merge_step: 'Merge {from} into {into}',
     lm_del_step: 'Delete the label {name}',

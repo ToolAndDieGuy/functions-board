@@ -130,10 +130,11 @@ def ws_get(
     connection: websocket_api.ActiveConnection,
     msg: dict[str, Any],
 ) -> None:
-    """The shared functions list and layouts, each layout's revision, and the mode."""
+    """The shared functions list and layouts, each layout's revision, the mode, and (0.36.9) the integration's version,
+    so a page older than it can say to reload."""
     board = _board(hass)
     connection.send_result(
-        msg["id"], {"data": board.data, "revs": board.revs, "mode": board.mode, "fn_rev": board.fn_rev}
+        msg["id"], {"data": board.data, "revs": board.revs, "mode": board.mode, "fn_rev": board.fn_rev, "version": board.version}
     )
 
 
@@ -698,6 +699,7 @@ SNAP_WHY = {
     "full": "Snapshots are full — delete one to make room",
     "bad_reason": "Unknown reason",
     "bad_policy": "Keep count must be a whole number from 1 to 100",
+    "write_failed": "The snapshot couldn't be written to Home Assistant's storage (is the disk full?), so it isn't kept",
 }
 
 
