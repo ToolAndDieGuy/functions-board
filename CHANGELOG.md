@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.30.1 (2026-12-13)
+
+### Fixed
+- **The sandbox goes in Home Assistant's order in more cases.** When two runs wake at the same moment, one woken inside a
+  branch (a choose, an if, a sequence step, a repeat or a parallel step) now goes on after one woken at the top, as in
+  Home Assistant; the next run of a queued automation starts just after the one before it ends, not at once; and
+  something a run started by an MQTT message changes is passed on at once, as for an event. Found by the weekly
+  comparison with Home Assistant's own core on random homes.
+- Undo of a deleted item right after deleting it no longer says it changed somewhere else when Home Assistant's news of
+  the delete hasn't reached the board yet.
+
 ## 0.30.0 (2026-12-13)
 
 ### Added

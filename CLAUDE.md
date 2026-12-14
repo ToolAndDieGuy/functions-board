@@ -290,7 +290,12 @@ label; American English; the toolbar keeps its words.
   before the next trigger. Only the waits listening when a change happened hear it (`_listening`), and a wait it
   satisfies goes on after the handing out. In general (0.11.3) a run that awaits (woken from a delay or a wait,
   after `mqtt.publish`, restarted while the old run stops) goes on only after the work in hand: the handing out,
-  or every timer due at that moment, which `advance` runs as one round (`_later`). `tests/diff` holds all of this
+  or every timer due at that moment, which `advance` runs as one round (`_later`). 0.30.1 (#128): turns of the loop
+  are counted where Home Assistant's tasks hand back (`_yield`): a nested sequence that waited (`_nest`: a choose's or
+  an if's branch, a sequence step, a repeat's pass) `NEST_TURNS` (3), a parallel step's branches `PAR_TURNS` (2) more,
+  an MQTT publish `PUB_TURNS` (4); the next queued run starts through `_later`; an MQTT message's triggers are handed
+  out like an event's (`evOut`). The diff harness's mocked broker hands a publish back on the loop's next turn
+  (`_broker_echo_later`), as a broker does, not inside the publish. `tests/diff` holds all of this
   to Home Assistant's core: when it finds a difference, put the smallest scenario that shows it in
   `tests/diff/corpus.js` with the fix, and a check in `tests/sandbox.test.js`.
   Helpers that follow what they read (0.11.2): `functions_board/sources` gives a template, min/max, threshold or

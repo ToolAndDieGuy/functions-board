@@ -106,6 +106,18 @@ def _derived(derived: dict) -> dict:
 _COMMAND = ("switch", "lock", "select", "number", "light")
 
 
+def _broker_echo_later(hass: HomeAssistant, monkeypatch) -> None:
+    """(#128) A broker hands a published message back over the network, after what Home Assistant has in hand; the
+    mocked one hands it back inside the publish, so a condition looked at later in the same handing out saw what a
+    home's never would. Here it comes back on the loop's next turn instead (the steps' own messages are unchanged)."""
+    from pytest_homeassistant import plugins
+
+    def echo(h, topic, payload, qos=0, retain=False, properties=None):
+        h.loop.call_soon(lambda: async_fire_mqtt_message(h, topic, payload, qos, retain, properties=properties))
+
+    monkeypatch.setattr(plugins, "async_fire_mqtt_message", echo)
+
+
 async def _mqtt(hass: HomeAssistant, mqtt_mock_entry, ents: dict) -> None:
     """The scenario's MQTT entities, by discovery, in its order; then their rules, as functions_board/sources says."""
     await mqtt_mock_entry()
@@ -270,9 +282,10 @@ def _say(step: dict) -> str:
 
 
 @pytest.mark.parametrize("sc", DATA["scenarios"], ids=[s["name"].replace(" ", "_") for s in DATA["scenarios"]])
-async def test_scenario(hass: HomeAssistant, freezer, mock_hass_config: None, mqtt_mock_entry, sc: dict) -> None:
+async def test_scenario(hass: HomeAssistant, freezer, mock_hass_config: None, mqtt_mock_entry, monkeypatch, sc: dict) -> None:
     """The sandbox does what Home Assistant does, step by step."""
     assert not sc.get("error"), sc.get("error")
+    _broker_echo_later(hass, monkeypatch)
     core = await _run_core(hass, freezer, mqtt_mock_entry, sc, DATA["start"], DATA["tz"])
     diffs = []
     for i, (step, a, b) in enumerate(zip(sc["steps"], sc["sandbox"], core)):

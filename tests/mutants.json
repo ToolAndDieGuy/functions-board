@@ -1360,8 +1360,8 @@
  {
   "name": "coverage: a choose option taken isn't marked",
   "file": "custom_components/functions_board/frontend/lib/sandbox.js",
-  "find": "if (r.ok) { if (opt && typeof opt === 'object') this.hit.add(opt); return this._seq(opt.sequence, run); }",
-  "replace": "if (r.ok) { return this._seq(opt.sequence, run); }",
+  "find": "if (r.ok) { if (opt && typeof opt === 'object') this.hit.add(opt); return this._nest(opt.sequence, run); }",
+  "replace": "if (r.ok) { return this._nest(opt.sequence, run); }",
   "suite": "sandbox",
   "expect": "the choose option taken"
  },
@@ -1830,7 +1830,7 @@
  {
   "name": "sandbox awaits: a run that published goes on at once",
   "file": "custom_components/functions_board/frontend/lib/sandbox.js",
-  "find": "data.payload != null ? data.payload : data.payload_template, cid); await this._yield(run); return; }",
+  "find": "data.payload != null ? data.payload : data.payload_template, cid); for (let i = 0; i < PUB_TURNS; i++) await this._yield(run); return; }",
   "replace": "data.payload != null ? data.payload : data.payload_template, cid); return; }",
   "suite": "sandbox",
   "expect": "a run that published is still running"
@@ -5616,5 +5616,61 @@
   "suite": "board-regress",
   "only": "0.30.0 sections",
   "expect": "Auto-arrange inside it keeps its own places and moves nothing on the whole board"
+ },
+ {
+  "name": "sandbox: a branch that waited hands its end back at once (0.30.1, #128)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "const NEST_TURNS = 3;",
+  "replace": "const NEST_TURNS = 0;",
+  "suite": "sandbox",
+  "expect": "0.30.1 a run woken inside a branch goes on after one woken at the top"
+ },
+ {
+  "name": "sandbox: a branch costs its turns even when it didn't wait (0.30.1, #128)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "if ((run.parks || 0) !== p && !run.cancelled) for",
+  "replace": "if (!run.cancelled) for",
+  "suite": "sandbox",
+  "expect": "0.30.1 ... a branch that didn't wait costs nothing"
+ },
+ {
+  "name": "sandbox: a queued run starts as the one before ends (0.30.1, #128)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "this._later(() => { if (!this.halted) this._start(it, v, c, o); });",
+  "replace": "this._start(it, v, c, o);",
+  "suite": "sandbox",
+  "expect": "0.30.1 a queued run starts a turn after the one before it ends"
+ },
+ {
+  "name": "sandbox: a change an MQTT-started run makes waits for the message's handing out (0.30.1, #128)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "      // an MQTT message isn't a change being handed out: a change a run it started makes is handed out at once, as\n      // for an event (#128, found by the differential test)\n      this.evOut = (this.evOut || 0) + 1;",
+  "replace": "      this.evOut = (this.evOut || 0);",
+  "suite": "sandbox",
+  "expect": "0.30.1 a change a run an MQTT message started makes is handed out at once"
+ },
+ {
+  "name": "sandbox: a parallel step's branches hand back as a sequence's do (0.30.1, #128)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "const PAR_TURNS = 2;",
+  "replace": "const PAR_TURNS = 0;",
+  "suite": "diff",
+  "expect": "so_a_parallel_branch_goes_on_after_a_sequence"
+ },
+ {
+  "name": "sandbox: an MQTT publish waits one turn (0.30.1, #128)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "const PUB_TURNS = 4;",
+  "replace": "const PUB_TURNS = 1;",
+  "suite": "diff",
+  "expect": "an_MQTT_publish_waits_longer_than_one_level"
+ },
+ {
+  "name": "diff harness: the mocked broker hands a publish back inside it (0.30.1, #128)",
+  "file": "tests/diff/test_diff.py",
+  "find": "    _broker_echo_later(hass, monkeypatch)\n",
+  "replace": "",
+  "suite": "diff",
+  "expect": "a_message_a_run_publishes_comes_back_from_the_broker"
  }
 ]

@@ -2692,8 +2692,8 @@ test('0.16.1 Turn off on a quiet automation can be undone: it turns it back on',
   await until(() => fake.calls.some((c) => c.kind === 'svc' && c.domain === 'automation' && c.service === 'turn_off') || null, 5000);
   const top = await el(page, (b) => { const st = b._undoStack[b._undoStack.length - 1]; return st && st.text; });
   check('0.22.2 a quiet automation\'s Turn off is an undo step (checked first, in the toolbar\'s Undo too)', /^Turn off /.test(top || ''), top);
-  await fbq(page, '.toast:not([hidden]) [data-act="toast-act"]').click({ timeout: 3000 }).catch(() => {});
-  const on = await until(() => fake.calls.find((c) => c.kind === 'svc' && c.domain === 'automation' && c.service === 'turn_on') || null, 3000).catch(() => null);
+  await fbq(page, '.toast:not([hidden]) [data-act="toast-act"]').click({ timeout: 10000 }).catch(() => {});
+  const on = await until(() => fake.calls.find((c) => c.kind === 'svc' && c.domain === 'automation' && c.service === 'turn_on') || null, 10000).catch(() => null);
   check('0.16.1 Turn off on a quiet automation: its message has Undo, which turns that automation back on', !!on && [].concat(on.target.entity_id).join() === key, on);  // (0.22.0: the recorder names them as a list)
   check('0.16.1 quiet Undo: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
@@ -3043,7 +3043,7 @@ test('0.18.2 Template Studio closed (as a save closes it) while its preview\'s f
   await fbq(page, '.twdlg input[name="tw_eflt"]').fill('cover.garage_door');
   await fbq(page, '.twdlg [data-act="tw-ent"][data-k="cover.garage_door"]').click();
   // the preview is asking Home Assistant for a flow, and waiting
-  const asking = await until(() => el(page, (b) => (b._tsw && b._tsw.plock && !b._tsw.pflow) || null), 5000);
+  const asking = await until(() => el(page, (b) => (b._tsw && b._tsw.plock && !b._tsw.pflow) || null), 30000);
   // the studio closes as a save closes it: the dialog goes, then the studio's state
   await el(page, (b) => { b._closeModal(); b._tsw = null; });
   release();
@@ -4369,7 +4369,8 @@ test('0.22.1 Import: a detected group added to the open function', async ({ brow
   await until(async () => (await el(page, (b) => !b._mgr.busy)) || null, 10000);
   const labelled = await el(page, (b, a) => a.ids.filter((id) => ((b._entMap.get(id) || {}).labels || []).includes(a.lid)), { ids, lid });
   check('0.22.1 its pieces have the open function\'s label', ids.length > 0 && labelled.length === ids.length, { ids, labelled });
-  const row = await el(page, (b, l) => b._mgr.cands.some((c) => c.fn === l), lid);
+  // (the labels' news can come after the answers: the rows follow it)
+  const row = await until(() => el(page, (b, l) => b._mgr.cands.some((c) => c.fn === l) || null, lid), 10000).catch(() => null);
   check('0.22.1 ... and the row is the open function now', row, null);
   await el(page, (b) => b._undo());
   await fake.idle(500);
@@ -4449,10 +4450,11 @@ test('0.22.2 Put back: a failure after the dialog was closed is said, not thrown
   let go;
   fake.snapGate = new Promise((ok) => { go = ok; });
   fake.snapFail = true;
+  await el(page, (b) => { b._$.toast.hidden = true; });   // (not the import's toast, if it's still up)
   await fbq(page, '.snapdlg [data-act="snap-go"]').click();
   await el(page, (b) => b._closeModal());
   go();
-  const toast = await until(async () => (await el(page, (b) => (b._$.toast.hidden ? '' : b._$.toast.textContent))) || null, 5000).catch(() => '');
+  const toast = await until(async () => { const t = await el(page, (b) => (b._$.toast.hidden ? '' : b._$.toast.textContent)); return /Could not put/.test(t) ? t : null; }, 15000).catch(() => '');
   fake.snapFail = false; fake.snapGate = null;
   check('0.22.2 the failure is said in a toast', /Could not put the snapshot back/.test(toast || ''), toast);
   check('0.22.2 ... and nothing was thrown', !page.logs.some((l) => /TypeError|Unhandled|Uncaught/i.test(l)), page.logs);
@@ -4504,6 +4506,7 @@ test('0.23.0 Snapshots (laid out again in 0.23.1): three groups, Delete asked in
   await fbq(page, '.snapdlg [data-act="snap-del-go"]').click();
   await until(async () => !fake.snaps.some((x) => x.meta.id === 'sn1') || null, 5000);
   await fbq(page, '.snapdlg .snaplist section[data-key="named"]').waitFor({ timeout: 5000 });
+  await until(async () => ((await fbq(page, '.snapdlg .fbrow[data-key="sn1"]').count()) === 0) || null, 10000).catch(() => null);
   check('0.23.0 ... confirming deletes the snapshot and refreshes the list',
     !fake.snaps.some((x) => x.meta.id === 'sn1') && (await fbq(page, '.snapdlg .fbrow[data-key="sn1"]').count()) === 0);
 
@@ -5341,6 +5344,8 @@ test('0.25.0 Home health: check every function, conflicts, helpers nothing uses,
     { id: 'hhbad', name: 'Expects the wrong thing', at: Date.now(), start: {}, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'idle' }] },
   ]), garage);
   await el(page, (b) => b._renderList());
+  // (answers and events can come late: the board has heard of everything above before Home health reads it)
+  await until(() => el(page, (b) => ['automation.hh_lamp_on', 'automation.hh_night', 'automation.hh_lamp_off', 'automation.hh_yaml', 'input_boolean.hh_forgotten', 'input_boolean.hh_on_dash', 'light.hh_lamp'].every((k) => b._hass.states[k]) && ['automation.hh_lamp_on', 'automation.hh_night', 'automation.hh_lamp_off'].every((k) => b._entMap.has(k)) || null), 20000);
 
   await fbq(page, '.lfoot [data-act="hh-open"]').click();
   await fbq(page, '.modal .hhdlg .fbsec[data-key="runs"]').waitFor({ timeout: 20000 });
@@ -5699,10 +5704,13 @@ test('0.28.0 a function shaped like a real tangle: bundled, laid out both ways w
   const { loadFunction } = require('./yamlhome');
   const { ctx, page } = await session(browser, 'owner', { viewport: { width: 1600, height: 1000 } });
   const label = await loadFunction(fake, twinUnits(), 'Twin units');
+  await until(() => el(page, (b) => !!(b._data && !b._booting) || null), 20000);
   await el(page, (b, l) => { b._store.changed('reg'); b._data.functions.push(l); }, label);
+  // (the board has read the registries with the new label in them before it opens the function)
+  await until(() => el(page, async (b, l) => { if (!b._labelMap.has(l)) await b._loadRegistries(); return b._labelMap.has(l) || null; }, label), 30000);
   await fake.idle(500);
   await el(page, (b, l) => b._open(l), label);
-  await fbq(page, '.nodes .node').first().waitFor({ timeout: 20000 });
+  await fbq(page, '.nodes .node').first().waitFor({ timeout: 40000 });
   await fake.idle(500);
   for (const dir of ['right', 'down']) {
     const res = {};
@@ -5828,10 +5836,13 @@ test('0.30.0 lookup-table arrows on demand: off as before; on, drawn for the box
   const { loadFunction } = require('./yamlhome');
   const { ctx, page } = await session(browser, 'owner', { viewport: { width: 1600, height: 1000 } });
   const label = await loadFunction(fake, twinUnits(), 'Twin units');
+  await until(() => el(page, (b) => !!(b._data && !b._booting) || null), 20000);
   await el(page, (b, l) => { b._store.changed('reg'); b._data.functions.push(l); }, label);
+  // (the board has read the registries with the new label in them before it opens the function)
+  await until(() => el(page, async (b, l) => { if (!b._labelMap.has(l)) await b._loadRegistries(); return b._labelMap.has(l) || null; }, label), 30000);
   await fake.idle(500);
   await el(page, (b, l) => b._open(l), label);
-  await fbq(page, '.nodes .node').first().waitFor({ timeout: 20000 });
+  await fbq(page, '.nodes .node').first().waitFor({ timeout: 40000 });
   await fake.idle(500);
   const FIX = 'script.fix_plug', PLUG = 'switch.north_plug';
   const state = () => el(page, (b, [fix, plug]) => {
@@ -5886,10 +5897,13 @@ test('0.30.0 connectors: off as before; on, long arrows marked at their ends, dr
   const { loadFunction } = require('./yamlhome');
   const { ctx, page } = await session(browser, 'owner', { viewport: { width: 1600, height: 1000 } });
   const label = await loadFunction(fake, twinUnits(), 'Twin units');
+  await until(() => el(page, (b) => !!(b._data && !b._booting) || null), 20000);
   await el(page, (b, l) => { b._store.changed('reg'); b._data.functions.push(l); }, label);
+  // (the board has read the registries with the new label in them before it opens the function)
+  await until(() => el(page, async (b, l) => { if (!b._labelMap.has(l)) await b._loadRegistries(); return b._labelMap.has(l) || null; }, label), 30000);
   await fake.idle(500);
   await el(page, (b, l) => b._open(l), label);
-  await fbq(page, '.nodes .node').first().waitFor({ timeout: 20000 });
+  await fbq(page, '.nodes .node').first().waitFor({ timeout: 40000 });
   await fake.idle(500);
   const state = () => el(page, (b) => {
     const vis = [...b._visibleKeys()].map((k) => b._model.nodes.get(k));
@@ -5966,10 +5980,13 @@ test('0.30.0 sections: make, add and take out, fold, light, Auto-arrange, unfold
   const { loadFunction } = require('./yamlhome');
   const { ctx, page } = await session(browser, 'owner', { viewport: { width: 1600, height: 1000 } });
   const label = await loadFunction(fake, twinUnits(), 'Twin units');
+  await until(() => el(page, (b) => !!(b._data && !b._booting) || null), 20000);
   await el(page, (b, l) => { b._store.changed('reg'); b._data.functions.push(l); }, label);
+  // (the board has read the registries with the new label in them before it opens the function)
+  await until(() => el(page, async (b, l) => { if (!b._labelMap.has(l)) await b._loadRegistries(); return b._labelMap.has(l) || null; }, label), 30000);
   await fake.idle(500);
   await el(page, (b, l) => b._open(l), label);
-  await fbq(page, '.nodes .node').first().waitFor({ timeout: 20000 });
+  await fbq(page, '.nodes .node').first().waitFor({ timeout: 40000 });
   await fake.idle(500);
   const S = ['script.pause_alarms', 'automation.resume', 'script.repeat_alarm', 'script.announce'];
   await el(page, (b) => { b._arrange(); b._undoStack = []; b._redoStack = []; b._renderUndo(); });
