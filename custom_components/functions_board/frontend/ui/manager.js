@@ -88,16 +88,16 @@ export const managerPart = {
           left: [btn({ kind: 'text', act: 'mgr-rescan', icon: 'mdi:refresh', text: T('rescan'), disabled: g.scanning || g.busy }),
             btn({ kind: 'text', act: 'mgr-selall', text: n && n === avail ? T('select_none') : T('select_all'), disabled: !avail || g.busy })],
           cancel: 'close',
-          primary: { act: 'mgr-import-sel', text: g.busy ? T('importing_2') : n ? esc(P('mgr_import_n', n)) : T('import_selected'), disabled: !n || g.busy },
+          primary: { act: 'mgr-import-sel', text: g.busy ? T('importing_2') : n ? P('mgr_import_n', n) : T('import_selected'), disabled: !n || g.busy },
           reason: !g.busy && !n ? T('mgr_why_detect') : '',
         });
       }
       if (g.tab === 'labels') {
         const n = g.lsel.size;
-        return dialogFoot({ cancel: 'close', primary: { act: 'mgr-labels-add', text: n ? esc(P('mgr_labels_n', n)) : T('add_as_functions_2'), disabled: !n }, reason: n ? '' : T('mgr_why_labels') });
+        return dialogFoot({ cancel: 'close', primary: { act: 'mgr-labels-add', text: n ? P('mgr_labels_n', n) : T('add_as_functions_2'), disabled: !n }, reason: n ? '' : T('mgr_why_labels') });
       }
       const n = this._pick.size, to = g.target === '__new' ? (String(g.newName || '').trim() || T('a_new_function')) : this._fnName(g.target);
-      return dialogFoot({ cancel: 'close', primary: { act: 'mgr-pick-add', text: n ? T('add_to_4', { n: esc(P('n_items', n)), to: esc(to) }) : T('add'), disabled: !n }, reason: n ? '' : T('mgr_why_pick') });
+      return dialogFoot({ cancel: 'close', primary: { act: 'mgr-pick-add', text: n ? T('add_to_4', { n: P('n_items', n), to }) : T('add'), disabled: !n }, reason: n ? '' : T('mgr_why_pick') });
     },
     _mgrFootRefresh() { const f = this._$.modal.querySelector('.mgr .dft'); if (f && this._mgr) f.outerHTML = this._mgrFoot(); },
 

@@ -8,7 +8,7 @@
 #   sh tests/run.sh --only PATTERN   only the suites whose names match (a grep -E pattern), e.g. 'static|e2e-ui'
 #   --size                           also the size test (1,000 automations; slow)
 # Suites: selftest static wiring import problems sandbox builder tpl replace kit ver_diff snapshot_yaml clock link store writer homesnap restore recorder boardsync frames drawer tune uses health cause impact bundles labels backend diff tplha | board-smoke board-a11y board-layout board-regress
-# board-snapshots board-leak board-draw board-gallery
+# board-snapshots board-leak board-draw board-gallery board-hostile
 # (the board on the fake Home Assistant) | with --ha: apitest e2e-isolation e2e-contract e2e-ui e2e-regress
 # e2e-tools e2e-sync e2e-sandbox e2e-versions e2e-builder e2e-privacy (e2e-size). Exits 1 if anything failed.
 cd "$(dirname "$0")/.."
@@ -63,7 +63,7 @@ want diff && pysuite diff tests/diff -q -c tests/diff/pytest.ini --rootdir tests
 want tplha && pysuite tplha tests/tpl -q -c tests/tpl/pytest.ini --rootdir tests/tpl
 
 # the board on the fake Home Assistant (layer 3): every suite at once, one test per core
-BOARD="smoke a11y layout regress snapshots leak draw gallery"
+BOARD="smoke a11y layout regress snapshots leak draw gallery hostile"
 BW=""
 for b in $BOARD; do want "board-$b" && BW="$BW board-$b"; done
 if [ -n "$BW" ]; then

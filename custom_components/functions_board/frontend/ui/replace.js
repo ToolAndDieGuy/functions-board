@@ -382,7 +382,7 @@ export const replacePart = {
         what = this._repBrokenHtml() + `<div class="reppick">${fromBox}<div class="reppickx">${pool}${typeBtn(r.manualFrom, T('rep_manual_id'))}</div></div>`;
         const gone = r.fromEnt && (!(this._hass.states[r.fromEnt] || this._entMap.has(r.fromEnt)) || (r.broken || []).some((b) => b.ref === r.fromEnt));
         const sugg = gone && !r.toEnt ? suggestReplacements(r.fromEnt, this._ents.filter((e) => !e.disabled_by && this._hass.states[e.entity_id])) : [];
-        const suggHtml = sugg.length ? `<div class="repsugg"><span class="replab">${T('rep_sugg')}</span>${sugg.map((id) => btn({ kind: 'secondary', act: 'rep-sugg', data: { v: id }, title: id, text: esc(this._nameOf(id)), cls: 'repsuggb' })).join('')}</div>` : '';
+        const suggHtml = sugg.length ? `<div class="repsugg"><span class="replab">${T('rep_sugg')}</span>${sugg.map((id) => btn({ kind: 'secondary', act: 'rep-sugg', data: { v: id }, title: id, text: this._nameOf(id), cls: 'repsuggb' })).join('')}</div>` : '';
         const diffDom = EXACT_RE.test(r.fromEnt) && EXACT_RE.test(r.toEnt) && r.fromEnt.split('.')[0] !== r.toEnt.split('.')[0];
         withHtml = suggHtml + field({ label: T('rep_to_ent'), control: this._repSlot('rep_to_ent', 'entity', r.toEnt, T('rep_to_ent')) })
           + (diffDom ? `<div class="warnbox"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${T('rep_diff_dom', { from: esc(r.fromEnt.split('.')[0]), to: esc(r.toEnt.split('.')[0]) })}</span></div>` : '');

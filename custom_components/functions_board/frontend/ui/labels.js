@@ -123,7 +123,7 @@ export const labelsPart = {
           key: 'alike-' + how + '-' + u.label_id, cls: 'lmrow', lead: '<ha-icon icon="mdi:label-variant-outline"></ha-icon>',
           title: (how === 'same' ? T('lm_alike_row', { a: esc(u.name), b: esc(keep.name) }) : T('lm_alike_plural', { a: esc(u.name), b: esc(keep.name) })),
           sub: esc(`${u.name}: ${this._lmCounts(u)} · ${keep.name}: ${this._lmCounts(keep)}`),
-          actions: u.fn ? [] : [btn({ kind: 'text', act: 'lm-merge', icon: 'mdi:call-merge', text: T('lm_merge_into', { name: esc(keep.name) }), data: { lid: u.label_id, into: keep.label_id } })],
+          actions: u.fn ? [] : [btn({ kind: 'text', act: 'lm-merge', icon: 'mdi:call-merge', text: T('lm_merge_into', { name: keep.name }), data: { lid: u.label_id, into: keep.label_id } })],
           meta: this._lmFnTag(u),
         })).join('');
       }).join('');
@@ -171,12 +171,12 @@ export const labelsPart = {
         })).join(''),
       })).join('');
       const add = section({ key: 'add', title: T('lm_add_title'), body: `<p class="vnote">${T('lm_add_note', { name: esc(u.name) })}</p><div class="selbox lmadd"></div>`
-        + `<div class="lmaddgo">${btn({ kind: 'secondary', act: 'lm-add', icon: 'mdi:plus', text: T('lm_add_go', { name: esc(u.name) }), disabled: !this._lmAddIds().length || g.busy })}</div>` });
+        + `<div class="lmaddgo">${btn({ kind: 'secondary', act: 'lm-add', icon: 'mdi:plus', text: T('lm_add_go', { name: u.name }), disabled: !this._lmAddIds().length || g.busy })}</div>` });
       const n = g.sel.size;
       const body = btn({ kind: 'text', act: 'lm-back', icon: 'mdi:arrow-left', text: T('lm_back') })
         + (u.fn ? `<p class="vnote">${T('lm_one_fn', { name: esc(u.name) })} ${T('lm_one_fn_areas')}</p>` : '')
         + (groups || `<p class="muted hhnone">${T('lm_nothing')}</p>`) + add;
-      const foot = dialogFoot({ cancel: 'close', primary: { act: 'lm-off', icon: 'mdi:label-off-outline', text: n ? esc(P('lm_off_n', n, { name: u.name })) : T('lm_off'), disabled: !n || g.busy }, reason: n ? '' : T('lm_off_why') });
+      const foot = dialogFoot({ cancel: 'close', primary: { act: 'lm-off', icon: 'mdi:label-off-outline', text: n ? P('lm_off_n', n, { name: u.name }) : T('lm_off'), disabled: !n || g.busy }, reason: n ? '' : T('lm_off_why') });
       return { body, foot, title: esc(u.name), lead: esc(this._lmCounts(u)), help: 'labels#a-labels-holders' };
     },
     // Home Assistant's own target picker for what to add (entities, devices, areas)
@@ -239,7 +239,7 @@ export const labelsPart = {
       }
       const body = btn({ kind: 'text', act: 'lm-back', icon: 'mdi:arrow-left', text: T('lm_back') }) + pick + say + this._lmRefsHtml(u);
       const why = this._lmBlock(u) || (!into ? T('lm_merge_why') : '');
-      const foot = dialogFoot({ cancel: 'cancel', primary: { act: 'lm-merge-go', icon: 'mdi:call-merge', text: into ? T('lm_merge_go', { into: esc(into.name) }) : T('lm_merge'), disabled: !!why || g.busy }, reason: why });
+      const foot = dialogFoot({ cancel: 'cancel', primary: { act: 'lm-merge-go', icon: 'mdi:call-merge', text: into ? T('lm_merge_go', { into: into.name }) : T('lm_merge'), disabled: !!why || g.busy }, reason: why });
       return { body, foot, title: T('lm_merge_title', { name: esc(u.name) }), lead: esc(this._lmCounts(u)), help: 'labels#merging-labels' };
     },
     // ---- delete a label (0.36.1: its own view, so what refers to it is read first)
