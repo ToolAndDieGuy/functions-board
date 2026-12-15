@@ -368,8 +368,8 @@
  {
   "name": "rules: a quick node suite left out of CI",
   "file": ".github/workflows/validate.yml",
-  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames|drawer|tune$|uses|health|cause|impact|bundles|labels|change|router|home$|loose|tpltrue|outline'",
-  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames|drawer|tune$|uses|health|cause|impact|bundles|labels|change|router|home$|loose|tpltrue|outline'",
+  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames|drawer|tune$|uses|health|cause|impact|bundles|labels|change|router|home$|loose|tpltrue|outline|timeline'",
+  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames|drawer|tune$|uses|health|cause|impact|bundles|labels|change|router|home$|loose|tpltrue|outline|timeline'",
   "suite": "static",
   "expect": "every quick node suite runs in CI"
  },
@@ -7702,5 +7702,165 @@
   "suite": "board-regress",
   "only": "0.37.0 The list",
   "expect": "0.37.0 ... in the same pass that updates the boxes"
+ },
+ {
+  "name": "timeline: a run that timed out reads as skipped (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/timeline.js",
+  "find": "const WARN = new Set(['aborted', 'timeout', 'failed_wait']);",
+  "replace": "const WARN = new Set(['aborted', 'failed_wait']);",
+  "suite": "timeline",
+  "expect": "its tone is how it ended"
+ },
+ {
+  "name": "timeline: an error beside finished reads as fine (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/timeline.js",
+  "find": "return errOf(r) ? 'err' : !x || x === 'finished' ? 'ok'",
+  "replace": "return !x || x === 'finished' ? 'ok' : errOf(r) ? 'err'",
+  "suite": "timeline",
+  "expect": "its tone is how it ended"
+ },
+ {
+  "name": "timeline: a run that didn't fire reads as still going (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/timeline.js",
+  "find": "e.nt ? 'muted' : !e.exec && e.state === 'running' ? 'run' : endOf(e);",
+  "replace": "!e.exec && e.state === 'running' ? 'run' : endOf(e);",
+  "suite": "timeline",
+  "expect": "a run's tone: still going, didn't fire, an error, finished"
+ },
+ {
+  "name": "timeline: a watch row is no test (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/timeline.js",
+  "find": "test: 'test', watch: 'test', note: 'note' };",
+  "replace": "test: 'test', note: 'note' };",
+  "suite": "timeline",
+  "expect": "the debugger's rows by kind"
+ },
+ {
+  "name": "timeline: a failed check reads as passed (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/timeline.js",
+  "find": "kind === 'cond' ? (e.ok ? 'ok' : 'muted') : ''",
+  "replace": "kind === 'cond' ? 'ok' : ''",
+  "suite": "timeline",
+  "expect": "a check that passed and one that didn't"
+ },
+ {
+  "name": "timeline: the sandbox's cause is dropped (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/timeline.js",
+  "find": "cause: e.cause != null ? e.cause : null, from: e };",
+  "replace": "cause: null, from: e };",
+  "suite": "timeline",
+  "expect": "each row carries its cause"
+ },
+ {
+  "name": "timeline: a Why? step names the one before it as its cause (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/timeline.js",
+  "find": "cause: i + 1 < all.length ? 'cz:' + (i + 1) : null",
+  "replace": "cause: i > 0 ? 'cz:' + (i - 1) : null",
+  "suite": "timeline",
+  "expect": "chain as rows: a change, a run, a change, a person"
+ },
+ {
+  "name": "timeline: a tab drops the notes (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/timeline.js",
+  "find": "!kinds || r.kind === 'note' || kinds.includes(r.kind));",
+  "replace": "!kinds || kinds.includes(r.kind));",
+  "suite": "timeline",
+  "expect": "a tab keeps its kinds and every note"
+ },
+ {
+  "name": "timeline: a note counts in a tab (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/timeline.js",
+  "find": "real = (rows || []).filter((r) => r.kind !== 'note');",
+  "replace": "real = (rows || []);",
+  "suite": "timeline",
+  "expect": "the tabs count what each keeps"
+ },
+ {
+  "name": "timeline: a chain reads newest first (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/timeline.js",
+  "find": "{ out.unshift(cur); seen.add(cur.id); cur = cur.cause",
+  "replace": "{ out.push(cur); seen.add(cur.id); cur = cur.cause",
+  "suite": "timeline",
+  "expect": "what led to a row, oldest first"
+ },
+ {
+  "name": "timeline: a loop of causes never ends (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/timeline.js",
+  "find": "while (cur && !seen.has(cur.id) && out.length < max)",
+  "replace": "while (cur && out.length < max)",
+  "suite": "timeline",
+  "expect": "a cause that is gone ends the chain there, a loop ends it"
+ },
+ {
+  "name": "timeline: the debugger takes a run after the change as its cause (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/timeline.js",
+  "find": "x.kind === 'note' || x.t > before.t + 150) continue;",
+  "replace": "x.kind === 'note') continue;",
+  "suite": "timeline",
+  "expect": "of an automation's runs, the latest one before the change"
+ },
+ {
+  "name": "timeline: what triggered a run is looked for ten minutes back (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/timeline.js",
+  "find": "&& x.key === src, cur, 60000); }",
+  "replace": "&& x.key === src, cur); }",
+  "suite": "timeline",
+  "expect": "what triggered a run is looked for within a minute before it"
+ },
+ {
+  "name": "timeline: a person's change takes any old call as its cause (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/timeline.js",
+  "find": "(x.ents || []).includes(cur.key)), cur, 5000);",
+  "replace": "(x.ents || []).includes(cur.key)), cur);",
+  "suite": "timeline",
+  "expect": "a change a person made with no call or test just before it stands alone"
+ },
+ {
+  "name": "timeline: the same box twice in a row lights twice (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/timeline.js",
+  "find": "&& has(s.key) && keys[keys.length - 1] !== s.key) keys.push(s.key); });",
+  "replace": "&& has(s.key)) keys.push(s.key); });",
+  "suite": "timeline",
+  "expect": "the boxes in the order they light"
+ },
+ {
+  "name": "timeline: what isn't on the board lights (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/timeline.js",
+  "find": "if (s && s.key && has(s.key) && keys",
+  "replace": "if (s && s.key && keys",
+  "suite": "timeline",
+  "expect": "the boxes in the order they light"
+ },
+ {
+  "name": "timeline: an arrow is found only the way it points (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/timeline.js",
+  "find": "(x.from === a && x.to === b) || (x.from === b && x.to === a));",
+  "replace": "(x.from === a && x.to === b));",
+  "suite": "timeline",
+  "expect": "and the arrow for each move, either way round"
+ },
+ {
+  "name": "timeline: a run's path lights from the first step (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/timeline.js",
+  "find": "if (i >= lit.keys.length && run) {",
+  "replace": "if (run) {",
+  "suite": "timeline",
+  "expect": "at the end a run's own path lights with it, and not before"
+ },
+ {
+  "name": "timeline: the arrow to the newest box isn't lit (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/timeline.js",
+  "find": "edges = new Set(lit.edges.slice(0, i - 1).filter(Boolean));",
+  "replace": "edges = new Set(lit.edges.slice(0, i - 2).filter(Boolean));",
+  "suite": "timeline",
+  "expect": "lit so far: one box and no arrow"
+ },
+ {
+  "name": "timeline: stepping wraps round the ends (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/timeline.js",
+  "find": "Math.max(0, at - 1)) : dir === 'forward' ? (at < 0 ? 0 : Math.min(of - 1, at + 1))",
+  "replace": "(at + of - 1) % of) : dir === 'forward' ? (at < 0 ? 0 : (at + 1) % of)",
+  "suite": "timeline",
+  "expect": "it stops at the ends"
  }
 ]
