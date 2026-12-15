@@ -3453,6 +3453,7 @@ export const STR = {
     ol_n_of: '{n} of {total}',
     ol_none: 'Nothing in this function matches "{q}".',
     ol_more_probs: { one: 'and {n} more', other: 'and {n} more' },
+    ol_help: 'the list',
     ol_rows_a: 'The pieces of this function. Up and Down move between them, Space selects one, Enter opens it.',
     tt_title: 'Not true in a while',
     tt_reading: 'Reading when each template was last true…',

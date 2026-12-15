@@ -350,6 +350,8 @@ Related, not in this function. Select it to add it."
                 option value="problems" | Problems first
                 option value="recent" | Newest first
             span.muted.oln role="status" | 10 pieces
+            a.dhelp.fbb.fbb-icon aria-label="Help: the list (opens the documentation in a new tab)" href="https://github.com/ToolAndDieGuy/functions-board/blob/v<version>/docs/board.md#the-list" title="Help: the list (opens the documentation in a new tab)"
+              ha-icon icon="mdi:help-circle-outline"
           div.olbody aria-label="The pieces of this function. Up and Down move between them, Space selects one, Enter opens it." role="group"
             section.olsec aria-label="Inputs" data-key="g-in"
               h3.olh

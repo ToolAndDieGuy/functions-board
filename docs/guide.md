@@ -187,7 +187,7 @@ Templates from plain questions, any template explained step by step, and recipes
 
 **Import** finds the systems already in your setup. [Import](import.md)
 
-On a phone the board works the same, with the toolbar along the bottom. [On a phone](board.md#on-a-phone-or-a-narrow-screen)
+On a phone a function opens as [a list](board.md#the-list) (its board is one tap away), with the toolbar along the bottom. [On a phone](board.md#on-a-phone-or-a-narrow-screen)
 
 <table>
 <tr>

@@ -1621,6 +1621,8 @@ export class FunctionsBoard extends HTMLElement {
           this._prev.set(k, st.last_changed);
         }
       });
+      // (0.37.0) the list's rows say what the boxes say, in the same pass
+      this._olStates();
       if (this._sel) {
         const t = this._$.nodebar.querySelector('button[data-act="toggle"]'), st = this._hass.states[this._sel];
         if (t && st && t.dataset.state !== st.state) this._renderNodebar();

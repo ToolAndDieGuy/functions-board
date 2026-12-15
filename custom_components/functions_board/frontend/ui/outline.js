@@ -1,4 +1,4 @@
-import { OUTLINE_SORTS, P, T, btn, esc, outlineFind, outlineGroups, outlineSections, outlineSort, seg } from '../lib/index.js';
+import { OUTLINE_SORTS, P, T, btn, esc, helpBtn, outlineFind, outlineGroups, outlineSections, outlineSort, seg } from '../lib/index.js';
 
 /* The outline.
 
@@ -79,7 +79,7 @@ export const outlinePart = {
       const names = { role: T('ol_sort_role'), name: T('ol_sort_name'), problems: T('ol_sort_problems'), recent: T('ol_sort_recent') };
       const head = `<div class="olhead"><div class="olfind"><ha-icon icon="mdi:magnify"></ha-icon><input class="olq" type="search" placeholder="${T('ol_find')}" aria-label="${T('ol_find')}" value="${esc(S.q)}"></div>`
         + `<label class="olsortl"><span class="srt">${T('ol_sort_a')}</span><select class="olsort" aria-label="${T('ol_sort_a')}">${OUTLINE_SORTS.map((k) => `<option value="${k}"${k === S.sort ? ' selected' : ''}>${names[k]}</option>`).join('')}</select></label>`
-        + `<span class="oln muted" role="status">${esc(rows.length === all.length ? P('ol_n', all.length) : T('ol_n_of', { n: rows.length, total: all.length }))}</span></div>`;
+        + `<span class="oln muted" role="status">${esc(rows.length === all.length ? P('ol_n', all.length) : T('ol_n_of', { n: rows.length, total: all.length }))}</span>${helpBtn('board#the-list', T('ol_help'))}</div>`;
       const list = (rs) => `<ul class="ollist">${rs.map((r) => this._olRowHtml(r, S.rove)).join('')}</ul>`;
       const title = { in: [T('ol_g_in'), T('ol_g_in_t')], logic: [T('ol_g_logic'), T('ol_g_logic_t')], mid: [T('ol_g_mid'), T('ol_g_mid_t')], out: [T('ol_g_out'), T('ol_g_out_t')], loose: [T('ol_g_loose'), T('ol_g_loose_t')], related: [T('ol_g_related'), T('ol_g_related_t')] };
       let body;

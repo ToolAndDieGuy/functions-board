@@ -7607,8 +7607,19 @@ test('0.37.0 The list: a function as rows under what each piece is to it, the bo
   // it follows the states, as the boxes do
   const before = await el(page, (b) => b._$.outline.querySelector('.olrow[data-key="input_boolean.garage_auto_close"] .olsub').textContent);
   await fake.setState('input_boolean.garage_auto_close', before.includes('on') ? 'off' : 'on');
-  const after = await until(() => el(page, (b, was) => { const t = b._$.outline.querySelector('.olrow[data-key="input_boolean.garage_auto_close"] .olsub').textContent; return t !== was ? { t, box: b._els.get('input_boolean.garage_auto_close').querySelector('.sub').textContent } : null; }, before), 8000).catch(() => null);
+  // (read at the moment the box has it: the row is kept up by the same pass, not by a later redraw)
+  const after = await until(() => el(page, (b, was) => { const box = b._els.get('input_boolean.garage_auto_close').querySelector('.sub').textContent; return box !== was ? { box, t: b._$.outline.querySelector('.olrow[data-key="input_boolean.garage_auto_close"] .olsub').textContent } : null; }, before), 8000).catch(() => null);
   check('0.37.0 a state that changes is on its row at once, the same as on its box', !!after && after.t === after.box && after.t !== before, { before, after });
+  const pass = await el(page, (b) => {
+    const k = 'timer.garage_open', st = b._hass.states[k], was = b._$.outline.querySelector(`.olrow[data-key="${k}"] .olsub`).textContent;
+    b._hass = Object.assign({}, b._hass, { states: Object.assign({}, b._hass.states, { [k]: Object.assign({}, st, { state: st.state === 'idle' ? 'active' : 'idle' }) }) });
+    b._refreshStates();
+    const r = { was, box: b._els.get(k).querySelector('.sub').textContent, row: b._$.outline.querySelector(`.olrow[data-key="${k}"] .olsub`).textContent };
+    b._hass = Object.assign({}, b._hass, { states: Object.assign({}, b._hass.states, { [k]: st }) });
+    b._refreshStates();
+    return r;
+  });
+  check('0.37.0 ... in the same pass that updates the boxes (not waiting for the board to be drawn again)', pass.row === pass.box && pass.row !== pass.was, pass);
   check('0.37.0 The list: no errors, nothing unknown asked', page.logs.length === 0 && fake.unknown.length === 0, { logs: page.logs, unknown: fake.unknown });
 
   // a narrow board opens on the list, and has a choice of its own

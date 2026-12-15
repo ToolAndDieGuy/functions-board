@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **A function as a list.** **Board | List**, beside a function's name, switches between the boxes and arrows and the
+  same pieces as rows: inputs, logic, what's in the middle, outputs, what isn't wired, and what's related. Each row
+  has the piece's state, what it's wired to in a sentence, and its first problem. Select a row and the box's own
+  actions (Edit, Tune, Runs, More) open in it. Find and four orders (by what it does, by name, problems first,
+  newest first). It works with the keyboard and a screen reader.
+- **A phone opens a function as its list**, which reads better there than a graph you pan. Board is one tap away,
+  and the choice is remembered separately for a phone, a wide screen and a dashboard card (which stays on Board).
+
+### Changed
+- **Organize only** in a function's header is its icon alone on a board narrower than about 1250 px (its words stay
+  in the left column's foot and in its tooltip), to make room for the new switch.
+
 ## 0.37.0b1 (2026-12-15)
 
 ### Added

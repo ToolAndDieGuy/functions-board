@@ -7465,7 +7465,7 @@
   "find": "isLogic(n) && n.kind !== 'outside' ? 'logic'",
   "replace": "isLogic(n) ? 'logic'",
   "suite": "outline",
-  "expect": "an outside item (named by the logic, without the label) is an input, an output or in the middle like a member"
+  "expect": "is an input, an output or in the middle like a member"
  },
  {
   "name": "outline: an outside item only something related uses is called not wired (0.37.0)",
@@ -7584,7 +7584,7 @@
   "replace": "        if (sub && !sub.textContent) sub.textContent = s.text;\n        el.classList.toggle('off', !!s.off);",
   "suite": "board-regress",
   "only": "0.37.0 The list",
-  "expect": "0.37.0 a state that changes is on its row at once"
+  "expect": "0.37.0 ... in the same pass that updates the boxes"
  },
  {
   "name": "outline: the row of the box selected isn't marked (0.37.0)",
@@ -7693,5 +7693,14 @@
   "suite": "board-regress",
   "only": "0.37.0 The list",
   "expect": "0.37.0 an outside item says it isn't in the function"
+ },
+ {
+  "name": "outline: the rows wait for the board to be drawn again (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      // (0.37.0) the list's rows say what the boxes say, in the same pass\n      this._olStates();\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.37.0 The list",
+  "expect": "0.37.0 ... in the same pass that updates the boxes"
  }
 ]
