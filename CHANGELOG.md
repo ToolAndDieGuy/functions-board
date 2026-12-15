@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- **The Runs list reads like the debugger's rows**: when a run started, what ran and how it ended on one line, and what
+  started it under that, colored by how it ended. It is the first of the board's lists to move onto one shared
+  timeline; the debugger, Why? and the sandbox's log follow.
+
 ## 0.37.0b2 (2026-12-15)
 
 ### Added

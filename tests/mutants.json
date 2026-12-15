@@ -7862,5 +7862,50 @@
   "replace": "(at + of - 1) % of) : dir === 'forward' ? (at < 0 ? 0 : (at + 1) % of)",
   "suite": "timeline",
   "expect": "it stops at the ends"
+ },
+ {
+  "name": "timeline: a row doesn't show how it ended (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/timeline.js",
+  "find": "${TONE[r.tone] ? ' ' + TONE[r.tone] : ''}",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.37.0 The timeline",
+  "expect": "0.37.0 its tone is how it ended"
+ },
+ {
+  "name": "timeline: a run's row leaves out what started it (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/debug.js",
+  "find": "sub: r.trigger || (r.domain === 'script' ? 'started' : '') });",
+  "replace": "sub: '' });",
+  "suite": "board-regress",
+  "only": "0.37.0 The timeline",
+  "expect": "0.37.0 a row says what ran and how it ended, then what started it"
+ },
+ {
+  "name": "timeline: a run's row leaves out how it ended (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/debug.js",
+  "find": "main: `${n ? n.name : r.item_id} · ${o.text.charAt(0).toLowerCase() + o.text.slice(1)}`,",
+  "replace": "main: `${n ? n.name : r.item_id}`,",
+  "suite": "board-regress",
+  "only": "0.37.0 The timeline",
+  "expect": "0.37.0 a row says what ran and how it ended, then what started it"
+ },
+ {
+  "name": "timeline: a run's row is not the run's to click (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/debug.js",
+  "find": "attrs: ` data-run=\"${i}\" data-key=\"${esc(r.key)}\" title=\"${esc(o.text)}\"`,",
+  "replace": "attrs: ` data-key=\"${esc(r.key)}\" title=\"${esc(o.text)}\"`,",
+  "suite": "board-regress",
+  "only": "0.37.0 The timeline",
+  "expect": "0.37.0 a click on a row still lights that run on the board"
+ },
+ {
+  "name": "timeline: the runs keep their old rows (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/debug.js",
+  "find": "return this._tlRowHtml(tlFromRun(r, i), { cls: 'run',",
+  "replace": "return this._tlRowHtml({ kind: 'other', tone: '' }, { cls: 'run',",
+  "suite": "board-regress",
+  "only": "0.37.0 The timeline",
+  "expect": "0.37.0 every stored run is a timeline row"
  }
 ]
