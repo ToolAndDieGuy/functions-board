@@ -207,7 +207,7 @@ test('home', async ({ browser }) => {
   await snap(page, 'home');
   // Home health as a page: its tabs, the one section in sight
   await fbq(page, '.lnav [data-act="hh-open"]').click();
-  await until(() => el(page, (b) => (b._hh && b._hh.res && b._hh.res.tpl && b._hh.res.attr) || null), 20000);
+  await until(() => el(page, (b) => (b._hh && b._hh.res && b._hh.res.tpl && b._hh.res.attr && b._hh.res.truth) || null), 20000);
   await snap(page, 'home health');
   // (0.37.0) Labels, Snapshots (with none kept yet) and Replace as pages
   await fbq(page, '.lnav [data-act="lm-open"]').click();

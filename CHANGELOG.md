@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Added
+- **Templates not true in a while**, in Home health's Templates tab and in a function's Problems: a template binary
+  sensor that hasn't been on, or an automation no template trigger has started, in a week and again in a month. It's
+  an observation, not an error, so each can be dismissed: at a week until it has been a month, at a month until its
+  template is edited. Dismissals are shared. The week is read from what Home Assistant already keeps; for the month
+  the integration now listens and keeps when each was last true (entity IDs and times, in its own storage; it changes
+  nothing). The month counts from this version on. Restart Home Assistant after updating for this part to show.
+
 ### Changed
 - **The board opens on Home.** A card for each function: what's in it, when it last ran, and one tag when it needs
   you (a problem, or paused). The ones that need you come first. A click opens the function. A link or bookmark to a

@@ -23,7 +23,7 @@ export const PARTS = {
   replace: { owns: ['_rep'], table: 'replace' },
   snaps: { owns: ['_snr'], table: 'snaps' },
   tune: { owns: ['_tune'], table: 'tune' },
-  health: { owns: ['_hh', '_hhSum', '_hhSumBusy'], table: 'health' },
+  health: { owns: ['_hh', '_hhSum', '_hhSumBusy', '_hhTrueKept', '_hhTrueBusy'], table: 'health' },
   cause: { owns: ['_cz'], table: 'cause' },
   sections: { owns: ['_secView'], table: 'sections' },
   labels: { owns: ['_lm'], table: 'labels' },

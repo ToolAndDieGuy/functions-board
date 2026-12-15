@@ -397,6 +397,8 @@ async def async_build(
         # the list of saved versions of every function, without their snapshots
         "versions": {lab: versions.list(lab) for lab in versions.by_label} if versions else {},
         "nodered": board.nodered.kept if board.nodered else None,
+        # (0.37.0) when templates were last true (tplwatch.py): how many it watches, never which
+        "template_watch": board.tplwatch.counts() if board.tplwatch else None,
     }
     if label is not None:
         out["function"] = label

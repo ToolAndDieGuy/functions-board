@@ -192,6 +192,17 @@ test('a11y', async ({ browser }) => {
     await audit(page, 'home health', found);
     await fbq(page, '.page .hhtabs [data-v="orph"]').click(); await page.waitForTimeout(300);
     await audit(page, 'home health, helpers nothing uses', found);
+    // (0.37.0) the Templates tab, with one not true in a while and one dismissed
+    { const now = Date.now() / 1000, f = current.fake;
+      await f.setState('binary_sensor.a11y_quiet', 'off', { friendly_name: 'A11y quiet' }); await f.setState('binary_sensor.a11y_done', 'off', { friendly_name: 'A11y done' });
+      f.tplWatch = { since: now - 40 * 86400, sensors: { 'binary_sensor.a11y_quiet': { first: now - 40 * 86400, on: null }, 'binary_sensor.a11y_done': { first: now - 40 * 86400, on: null } }, autos: {}, dismissed: {} };
+      await el(page, (b) => b._hhOpen('tpl'));
+      await until(() => el(page, (b) => (b._hh && b._hh.res && b._hh.res.truth && b._hh.res.truth.list.length === 2) || null), 20000);
+      await fbq(page, '.page .fbsec[data-key="true"] .fbrow[data-key="tt-sensor|binary_sensor.a11y_done"] [data-act="tt-dismiss"]').click();
+      await until(() => el(page, (b) => b._hh.res.truth.dismissed.length === 1 || null), 8000);
+      await el(page, (b) => { b._$.page.querySelector('.ttdis').open = true; b._$.toast.hidden = true; });
+      await audit(page, 'home health, templates not true in a while', found);
+      f.tplWatch = null; await f.removeState('binary_sensor.a11y_quiet'); await f.removeState('binary_sensor.a11y_done'); }
     await el(page, (b) => b._pageToBoard());
     // 0.36.0: the label manager: the list, a label's holders (one ticked), merging
     await el(page, (b) => b._lmOpen()); await fbq(page, '.page .lmdlg .fbsec[data-key="all"]').waitFor({ timeout: 10000 });

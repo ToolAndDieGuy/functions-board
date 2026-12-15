@@ -7060,6 +7060,128 @@ test('0.37.0 Template Studio is a page: what is being made stays under a dialog 
   await ctx.close();
 });
 
+test('0.37.0 Templates not true in a while: a week from the recorder, a month from what the integration kept, each with its dismissal', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  const garage = await openFn(page, /garage/i);
+  const C = require('../tpl/corpus.json');
+  const now = Date.now() / 1000, DAY = 86400;
+  const sensor = async (id, name, state, tpl) => { await fake.setState(id, state, { friendly_name: name }); fake.sources[id] = { entities: [], domains: [], all: false, how: 'template', rule: { kind: 'template', state: tpl } }; };
+  await sensor('binary_sensor.fb37_never', 'FB37 never', 'off', C.count_on);
+  await sensor('binary_sensor.fb37_busy', 'FB37 busy', 'off', C.count_on);
+  await sensor('binary_sensor.fb37_week', 'FB37 week', 'off', C.count_on);
+  await sensor('binary_sensor.fb37_new', 'FB37 new', 'off', C.count_on);
+  await sensor('binary_sensor.fb37_hist', 'FB37 history', 'off', C.count_on);
+  await sensor('binary_sensor.fb37_on_now', 'FB37 on now', 'on', C.count_on);
+  await sensor('binary_sensor.fb37_rec', 'FB37 recorded', 'off', C.count_on);
+  // (two in the registry since long ago, which the integration has only watched for two days)
+  const proto = [...fake.entities.values()].find((e) => e.entity_id.startsWith('input_boolean.')) || [...fake.entities.values()][0];
+  for (const id of ['binary_sensor.fb37_new', 'binary_sensor.fb37_rec']) fake.entities.set(id, Object.assign({}, proto, { entity_id: id, id: 'reg_' + id, unique_id: 'u_' + id, platform: 'template', config_entry_id: null, device_id: null, labels: [], categories: {}, name: null, original_name: id, created_at: now - 400 * DAY, modified_at: now - 400 * DAY }));
+  await fake.push();
+  await el(page, (b) => { b._store.changed('reg'); return b._loadRegistries(); });
+  await until(() => el(page, (b) => (b._entMap.get('binary_sensor.fb37_rec') || {}).created_at || null), 10000);
+  // an automation only a template starts, and a garage automation given a template trigger beside its own
+  fake.autos.fb37_t = { alias: 'FB37 warm', triggers: [{ trigger: 'template', value_template: C.trap_text_vs_number }], actions: [] };
+  await fake._automationSaved('fb37_t');
+  const gid = Object.keys(fake.autos).find((k) => /left open/i.test(fake.autos[k].alias || ''));
+  fake.autos[gid] = Object.assign({}, fake.autos[gid], { triggers: [].concat(fake.autos[gid].triggers || fake.autos[gid].trigger || [], [{ trigger: 'template', value_template: C.trap_text_vs_number }]) });
+  await fake._automationSaved(gid);
+  const gAuto = await el(page, (b, id) => Object.keys(b._hass.states).find((k) => k.startsWith('automation.') && b._hass.states[k].attributes.id === id), gid);
+  await until(() => el(page, (b) => (b._hass.states['automation.fb37_warm'] && b._hass.states['binary_sensor.fb37_on_now']) || null), 15000);
+  // what the integration has kept: watching for 40 days; the recorder's week for the one it has watched two days
+  fake.tplWatch = { since: now - 40 * DAY, dismissed: {},
+    sensors: { 'binary_sensor.fb37_never': { first: now - 40 * DAY, on: null }, 'binary_sensor.fb37_busy': { first: now - 40 * DAY, on: now - 3600 },
+      'binary_sensor.fb37_week': { first: now - 40 * DAY, on: now - 8 * DAY }, 'binary_sensor.fb37_new': { first: now - 2 * DAY, on: null },
+      'binary_sensor.fb37_hist': { first: now - 40 * DAY, on: null }, 'binary_sensor.fb37_on_now': { first: now - 40 * DAY, on: now - 35 * DAY },
+      'binary_sensor.fb37_rec': { first: now - 2 * DAY, on: null } },
+    autos: { 'automation.fb37_warm': { first: now - 40 * DAY, fired: null }, [gAuto]: { first: now - 40 * DAY, fired: null } } };
+  fake.history = (from, to, ids) => Object.fromEntries(ids.map((id) => [id, id === 'binary_sensor.fb37_hist' ? [{ s: 'off', lu: from / 1000 }, { s: 'on', lu: now - 3 * DAY }, { s: 'off', lu: now - 3 * DAY + 60 }]
+    : id === 'binary_sensor.fb37_new' ? [] : [{ s: 'off', lu: from / 1000 }]]));
+
+  await fbq(page, '.lnav [data-act="hh-open"]').click();
+  const sec = () => el(page, (b) => { const x = b._$.page.querySelector('.fbsec[data-key="true"]'); return x ? { text: x.textContent.replace(/\s+/g, ' '), rows: [...x.querySelectorAll(':scope > .fbrow')].map((r) => ({ key: r.dataset.key, text: r.textContent.replace(/\s+/g, ' '), acts: [...r.querySelectorAll('[data-act]')].map((a) => a.textContent.trim()) })), dis: [...x.querySelectorAll('.ttdis .fbrow')].map((r) => r.dataset.key) } : null; });
+  const first = (await until(async () => { const x = await sec(); return x && x.rows.length ? x : null; }, 25000).catch(() => null)) || await sec();
+  const row = (x, id) => x.rows.find((r) => r.key.endsWith(id)) || { text: '', acts: [] };
+  const keys = first.rows.map((r) => r.key.replace(/^tt-/, ''));
+  check('0.37.0 Home health\'s Templates tab lists the templates not true in a while: sensors not on and automations no template has started, the month ones first',
+    keys.length === 5 && keys.slice().sort().join() === ['sensor|binary_sensor.fb37_never', 'sensor|binary_sensor.fb37_week', 'sensor|binary_sensor.fb37_rec', 'trigger|automation.fb37_warm', 'trigger|' + gAuto].sort().join()
+    && keys.slice(0, 2).every((k) => /fb37_warm|fb37_never/.test(k)) && keys.slice(2).every((k) => !/fb37_warm|fb37_never/.test(k)), keys);
+  check('0.37.0 one the integration has watched for two days is judged by the recorder\'s week: a week, on day one', /FB37 recorded hasn't been on in over a week/.test(row(first, 'fb37_rec').text), row(first, 'fb37_rec'));
+  check('0.37.0 ... not one true lately, one on now, nor one the recorder shows was on this week', !keys.some((k) => /fb37_busy|fb37_on_now|fb37_hist/.test(k)), keys);
+  check('0.37.0 ... nor one made long ago that neither the integration nor the recorder has watched for a week (nothing can be said yet)', !keys.some((k) => /fb37_new/.test(k)), keys);
+  check('0.37.0 a row says what and how long, and when it was last true',
+    /FB37 never hasn't been on in over a month/.test(row(first, 'fb37_never').text) && /Not true as far back as Home Assistant has kept/.test(row(first, 'fb37_never').text)
+    && /FB37 week hasn't been on in over a week/.test(row(first, 'fb37_week').text) && /Last true 8 d/.test(row(first, 'fb37_week').text)
+    && /No template trigger has started FB37 warm in over a month/.test(row(first, 'automation.fb37_warm').text), first.rows.map((r) => r.text));
+  check('0.37.0 its Dismiss says what it does: at a week, ask again at a month; at a month, until edited',
+    row(first, 'fb37_week').acts.join('|') === 'Explain|Ask again at a month' && row(first, 'fb37_never').acts.join('|') === 'Explain|Dismiss until edited', [row(first, 'fb37_week').acts, row(first, 'fb37_never').acts]);
+  const tabN = await el(page, (b) => { const t = b._$.page.querySelector('.hhtabs [data-v="tpl"]'); return t ? t.textContent.replace(/\s+/g, ' ') : ''; });
+  // (a wide board shows the tabs alone: the one list to pick from is the narrow board's)
+  const pick = await el(page, (b) => ({ tabs: getComputedStyle(b._$.page.querySelector('.hhtabs')).display, pick: getComputedStyle(b._$.page.querySelector('.hhpick')).display }));
+  check('0.37.0 on a wide board Home health shows its tabs and not the narrow board\'s list to pick from', pick.tabs !== 'none' && pick.pick === 'none', pick);
+  check('0.37.0 ... and the tab counts them with the templates to look at', (await el(page, (b) => b._hh.res.tpl && b._hh.res.truth && (b._hhSum.n.tpl === b._hh.res.tpl.list.length + 5))) === true, tabN);
+  // dismissed at a week: kept by the integration at that level, quiet, and said so
+  await fbq(page, '.page .hhtabs [data-v="tpl"]').click();
+  await fbq(page, '.page .fbsec[data-key="true"] .fbrow[data-key="tt-sensor|binary_sensor.fb37_week"] [data-act="tt-dismiss"]').click();
+  await toastSaid(page, /Dismissed FB37 week until it has been a month/);
+  const d1 = fake.tplWatch.dismissed['sensor|binary_sensor.fb37_week'], s1 = await sec();
+  check('0.37.0 dismissed at a week, it is kept by the integration as a week\'s dismissal, with the template it was for', d1 && d1.level === 'week' && typeof d1.sig === 'string' && d1.sig.length > 3, d1);
+  check('0.37.0 ... and it leaves the list for the dismissed ones, saying until when', !s1.rows.some((r) => /fb37_week/.test(r.key)) && s1.dis.join() === 'tt-sensor|binary_sensor.fb37_week' && /1 dismissed/.test(s1.text) && /Dismissed until it has been a month/.test(s1.text), s1);
+  // dismissed at a month: until its template is edited
+  await fbq(page, '.page .fbsec[data-key="true"] .fbrow[data-key="tt-sensor|binary_sensor.fb37_never"] [data-act="tt-dismiss"]').click();
+  await toastSaid(page, /Dismissed FB37 never until its template is edited/);
+  check('0.37.0 dismissed at a month, it is kept as a month\'s dismissal', (fake.tplWatch.dismissed['sensor|binary_sensor.fb37_never'] || {}).level === 'month' && (await sec()).dis.length === 2, fake.tplWatch.dismissed);
+  // brought back
+  await el(page, (b) => { b._$.page.querySelector('.ttdis').open = true; });
+  await fbq(page, '.page .ttdis .fbrow[data-key="tt-sensor|binary_sensor.fb37_week"] [data-act="tt-back"]').click();
+  await toastSaid(page, /Brought back FB37 week/);
+  check('0.37.0 Bring back lets the dismissal go: listed again', !fake.tplWatch.dismissed['sensor|binary_sensor.fb37_week'] && (await sec()).rows.some((r) => /fb37_week/.test(r.key)), await sec());
+  // its template edited: the month's dismissal no longer stands
+  fake.sources['binary_sensor.fb37_never'].rule.state = C.trap_text_vs_number;
+  await fbq(page, '.lnav [data-act="hh-open"]').click();
+  const again = (await until(async () => { const x = await sec(); return x && x.rows.some((r) => /fb37_never/.test(r.key)) ? x : null; }, 25000).catch(() => null)) || await sec();
+  check('0.37.0 its template edited, one dismissed at a month is listed again', again.rows.some((r) => /fb37_never/.test(r.key)) && !again.dis.some((k) => /fb37_never/.test(k)), again);
+  // Explain on a row: its template, in Explain
+  await fbq(page, '.page .hhtabs [data-v="tpl"]').click();
+  await fbq(page, '.page .fbsec[data-key="true"] .fbrow[data-key="tt-trigger|automation.fb37_warm"] [data-act="tt-explain"]').click();
+  await fbq(page, '.modal .txdlg textarea[name="txtpl"]').waitFor({ timeout: 8000 });
+  check('0.37.0 Explain on a row opens its template', (await el(page, (b) => b._tx && b._tx.text)) === C.trap_text_vs_number);
+  await el(page, (b) => b._closeModal());
+  // another board dismisses one: this page follows
+  fake.tplWatch.dismissed['trigger|automation.fb37_warm'] = { level: 'month', sig: await el(page, (b) => b._hh.res.truth.list.find((x) => x.id === 'automation.fb37_warm').sig), at: now };
+  await fake.notifyStore({ what: 'tplwatch', client: 'another-board' });
+  const theirs = (await until(async () => { const x = await sec(); return x && x.dis.some((k) => /fb37_warm/.test(k)) ? x : null; }, 15000).catch(() => null)) || await sec();
+  check('0.37.0 a dismissal made on another board shows here without asking', theirs.dis.some((k) => /fb37_warm/.test(k)) && !theirs.rows.some((r) => /fb37_warm/.test(r.key)), theirs);
+
+  // in the function's Problems: its own, worth a look, with the same dismissal; not counted as a problem
+  await openFn(page, /garage/i);
+  const before = await el(page, (b, l) => JSON.stringify(b._probCount(l)), garage);
+  await el(page, (b) => b._openProblems());
+  const prob = await until(() => el(page, (b) => { const x = b._$.drawer.querySelector('.ptrue'); return x ? { text: x.textContent.replace(/\s+/g, ' '), rows: [...x.querySelectorAll('.fbrow')].map((r) => r.dataset.key) } : null; }), 15000).catch(() => null);
+  check('0.37.0 the function\'s Problems lists its own templates not true in a while, and only its own', !!prob && prob.rows.join() === 'tt-trigger|' + gAuto && /Not true in a while/.test(prob.text) && /No template trigger has started/.test(prob.text), prob);
+  check('0.37.0 ... worth a look, not a problem: the function\'s count is as it was', (await el(page, (b, l) => JSON.stringify(b._probCount(l)), garage)) === before, before);
+  await fbq(page, '.drawer .ptrue [data-act="tt-dismiss"]').click();
+  await toastSaid(page, /Dismissed .* until/);
+  check('0.37.0 ... dismissed there, it is the same shared dismissal, and it leaves the drawer', ['week', 'month'].includes((fake.tplWatch.dismissed['trigger|' + gAuto] || {}).level) && (await el(page, (b) => !b._$.drawer.querySelector('.ptrue'))), fake.tplWatch.dismissed);
+  // an automation with another trigger too, run this week: the logbook says whether a template started it
+  delete fake.tplWatch.dismissed['trigger|' + gAuto];
+  await fake.setState(gAuto, 'on', Object.assign({}, (await el(page, (b, k) => b._hass.states[k].attributes, gAuto)), { last_triggered: new Date((now - DAY) * 1000).toISOString() }));
+  fake.logbook = [{ when: now - DAY, entity_id: gAuto, domain: 'automation', name: 'x', source: 'state of cover.garage_door' }];
+  await el(page, (b) => { b._hhTrueKept = null; b._hhTruePrime(); });
+  const stillQuiet = await until(() => el(page, (b, k) => (b._hhTrueKept && !b._hhTrueBusy && b._hhTrueKept.list.some((x) => x.id === k)) || null, gAuto), 15000).catch(() => false);
+  check('0.37.0 an automation that ran this week from another trigger still hasn\'t been started by its template: the logbook is asked, and it stays listed', stillQuiet === true && fake.calls.some((c) => c.type === 'logbook/get_events' && (c.msg.entity_ids || []).includes(gAuto)));
+  fake.logbook = [{ when: now - DAY, entity_id: gAuto, domain: 'automation', name: 'x', source: 'sensor.t via template' }];
+  await el(page, (b) => { b._hhTrueKept = null; b._hhTruePrime(); });
+  const fired = await until(() => el(page, (b, k) => (b._hhTrueKept && !b._hhTrueBusy && !b._hhTrueKept.list.some((x) => x.id === k)) || null, gAuto), 15000).catch(() => false);
+  check('0.37.0 ... and one the logbook shows a template started this week isn\'t', fired === true);
+  // an integration not yet restarted after the update has no such command: the part says so, nothing fails
+  fake.tplWatchOff = true;
+  await fbq(page, '.lnav [data-act="hh-open"]').click();
+  const off = await until(async () => { const x = await sec(); return x && /Restart Home Assistant/.test(x.text) ? x.text : null; }, 25000).catch(() => null);
+  check('0.37.0 with an integration from before this (updated, not restarted), the part says to restart, and nothing else fails', !!off && page.logs.length === 0, { off, logs: page.logs });
+  check('0.37.0 nothing unknown asked (not true in a while)', fake.unknown.length === 0, fake.unknown);
+  await ctx.close();
+});
+
 test('0.37.0 with no functions yet there is no Home: the welcome, as before', async ({ browser, fake }) => {
   const { ctx, page } = await session(browser);
   const st = await el(page, (b) => ({ page: !!b._page, hidden: b._$.page.hidden, wel: !!b._$.empty.querySelector('.welcome'), nav: !!b._$.list.querySelector('.lnav [data-act="go-home"]') }));

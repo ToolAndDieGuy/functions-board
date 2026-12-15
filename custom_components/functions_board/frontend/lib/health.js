@@ -371,7 +371,7 @@ export function healthCounts(res) {
   return {
     conf: len(r.conflicts),
     logic: len(r.logicIssues) + (r.attr ? len(r.attr.list) : 0),
-    tpl: r.tpl ? len(r.tpl.list) : null,
+    tpl: r.tpl ? len(r.tpl.list) + (r.truth ? len(r.truth.list) : 0) : null,
     gone: len(r.gone),
     orph: len(r.orphans) + len(r.blueprints),
     cfg: len(r.config) + len(r.broken),

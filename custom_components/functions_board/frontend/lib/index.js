@@ -11,6 +11,7 @@ export * from './change.js';
 export * from './router.js';
 export * from './home.js';
 export * from './loose.js';
+export * from './tpltrue.js';
 export * from './boardsync.js';
 export * from './homesnap.js';
 export * from './restore.js';

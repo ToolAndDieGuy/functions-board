@@ -275,13 +275,15 @@ export class FunctionsBoard extends HTMLElement {
       if (this._storeMode !== 'shared' || !this._data) return;
       if (d.what === 'mode') { this._fbMode = d.mode === 'full' ? 'full' : 'organise'; this._$.board.classList.toggle('full', this._fbMode === 'full'); this._renderHeader(); this._renderNodebar(); return; }
       if (d.client && d.client === this._client()) return;
-      if (d.what !== 'versions' && d.what !== 'nodered') this._snaps.heard();
+      if (d.what !== 'versions' && d.what !== 'nodered' && d.what !== 'tplwatch') this._snaps.heard();
       // another board read Node-RED: one showing older flows takes the new ones (only with Node-RED switched on)
       if (d.what === 'versions') { if (this._dw.state && this._dw.state.mode === 'versions' && d.label === this._data.ui.current) this._renderVersions(); return; }
       if (d.what === 'nodered') {
         this._nrTheirs();
         return;
       }
+      // (0.37.0) another board dismissed a template that hasn't been true, or brought one back
+      if (d.what === 'tplwatch') { this._hhTrueTheirs(); return; }
       if (d.what === 'checks' && this._sync.sepChecks && d.label) {
         try {
           if (await this._sync.takeRemoteChecks(this._data, d.label) && d.label === this._data.ui.current) { this._renderChecks(); this._checksSoon(d.label); }
@@ -3289,6 +3291,9 @@ export class FunctionsBoard extends HTMLElement {
           'hh-traces': (el) => { this._hhEdit(el.dataset.key, true); },
           'hh-settings': (el) => { this._hhSettings(el.dataset.key); },
           'hh-explain': (el) => { this._hhExplain(el.dataset.i); },
+          'tt-explain': (el) => { this._hhTrueExplain(el.dataset.k); },
+          'tt-dismiss': (el) => this._hhTrueDismiss(el.dataset.k, false),
+          'tt-back': (el) => this._hhTrueDismiss(el.dataset.k, true),
           'hh-dash': (el) => { this._hhDash(el.dataset.path); },
           'hh-bps': () => { this._hhBlueprints(); },
           'hh-go': (el) => { this._hhGo(el.dataset.key, el.dataset.label); },

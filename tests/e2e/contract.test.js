@@ -144,6 +144,21 @@ test('the fake answers like the real Home Assistant', async () => {
   const names = (e) => ['globals', 'filters', 'tests'].map((k) => Object.entries(e[k] || {}).map(([n, x]) => `${k}:${n}:${x.limited}`).sort().join(' '));
   check('contract: ... and its templates have what the catalogue has (or: venv314/bin/python scripts/gen_template_catalog.py)',
     JSON.stringify(names(envf)) === JSON.stringify(names(envr)) || process.env.FB_HA === 'beta', { onlyReal: names(envr).map((x, i) => x.split(' ').filter((y) => !names(envf)[i].split(' ').includes(y))) });
+  // (0.37.0) when templates were last true (tplwatch.py): what's kept, a dismissal, one brought back, a key refused
+  const [twf, twr] = await both({ type: 'functions_board/template_watch' });
+  check('contract: what the integration has kept of templates being true has the same parts', Object.keys(twf).sort().join() === Object.keys(twr).sort().join() && typeof twr.now === 'number' && typeof twr.since === 'number'
+    && [twr.sensors, twr.autos, twr.dismissed].every((x) => x && typeof x === 'object' && !Array.isArray(x)), { fake: Object.keys(twf), real: Object.keys(twr) });
+  const seen = Object.values(twr.autos)[0];
+  check('contract: ... and the real one has noted every automation with when it first saw it', Object.keys(twr.autos).length > 0 && seen && typeof seen.first === 'number' && 'fired' in seen, Object.keys(twr.autos).slice(0, 3));
+  const [df, dr] = await both({ type: 'functions_board/template_watch_dismiss', key: 'trigger|automation.contract_one', level: 'week', sig: 'abc', client: 'c1' });
+  check('contract: a dismissal is answered with every dismissal kept, the same in both', JSON.stringify(Object.keys(df.dismissed)) === JSON.stringify(Object.keys(dr.dismissed)) && df.dismissed['trigger|automation.contract_one'].level === dr.dismissed['trigger|automation.contract_one'].level
+    && dr.dismissed['trigger|automation.contract_one'].sig === 'abc', [df, dr]);
+  const [bf, br] = await both({ type: 'functions_board/template_watch_dismiss', key: 'trigger|automation.contract_one' });
+  check('contract: ... and brought back, it is gone from both', !('trigger|automation.contract_one' in bf.dismissed) && !('trigger|automation.contract_one' in br.dismissed), [bf, br]);
+  const refused = async (run) => { try { await run(); return null; } catch (e) { return (e && e.code) || (String(e && e.message).match(/"code":"([a-z_]+)"/) || [])[1] || 'threw'; } };
+  const badMsg = { type: 'functions_board/template_watch_dismiss', key: 'not a key', level: 'week' };
+  const [xf, xr] = [await refused(() => fake.ws(Object.assign({}, badMsg))), await refused(() => ha.ws(badMsg))];
+  check('contract: a key that names nothing of its kind is refused by both, with the same code', xf === 'bad_key' && xr === 'bad_key', [xf, xr]);
   // an automation saved and read back through the REST API
   const cfg = { alias: 'Contract automation', triggers: [{ trigger: 'event', event_type: 'contract' }], actions: [] };
   await fake.api('POST', 'config/automation/config/fbcontract1', cfg); await ha.rest('POST', 'config/automation/config/fbcontract1', cfg);
