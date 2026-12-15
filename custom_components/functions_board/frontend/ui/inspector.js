@@ -1,19 +1,46 @@
-import { actSummary, btn, clock, condSummary, errText, esc, helpBtn, inspKind, inspRemember, inspTabs, OUTCOME, P, section, T, tabs, tag, toList, trigSummary } from '../lib/index.js';
+import { actSummary, btn, clock, condSummary, errText, esc, helpBtn, inspActions, inspKind, inspRemember, inspTab, inspTabs, OUTCOME, P, section, T, tabs, tag, toList, trigSummary } from '../lib/index.js';
 
 // how many triggers, checks or steps Overview says in words before "and N more"
 const OV_FEW = 4;
+// what of a box's More may be a button beside Edit at the panel's head, most wanted first; the rest stay in its More
+const INSP_MORE = ['toggle', 'test'];
 
 export const inspectorPart = {
     /* ======================================================================================================
        part: inspector: the panel beside the board as one thing about one box (0.37.0, the rebuild's fourth phase;
        its rules are lib/inspector.js). A box's views are tabs of that box: Overview (here), Tune (ui/tune.js), History
-       (ui/debug.js, narrowed to it) and Uses (Where used, ui/tools.js). Each view draws the same row of tabs under
-       its head (_inspTabsHtml) and says which box and tab it is (_inspAt); a tab picked opens its view for that box
-       (_inspGo). Owns _insp (PARTS): { key (the box the panel is about), last (the tab last used, by kind of box),
+       (ui/debug.js, narrowed to it) and Uses (Where used, ui/tools.js). Each view draws the same thing under its head
+       (_inspBarHtml: the box's actions, where its floating bar was, then the row of tabs) and says which box and tab
+       it is (_inspAt); a tab picked opens its view for that box (_inspGo). The panel follows the selection
+       (_inspFollow). Owns _insp (PARTS): { key (the box the panel is about), last (the tab last used, by kind of box),
        seq, ov (Overview: { key, cfg (undefined while it's read, null when there is none), err }) }.
        ====================================================================================================== */
-    _inspState() { return this._insp || (this._insp = { key: null, last: {}, seq: 0, ov: null }); },
+    _inspState() { return this._insp || (this._insp = { key: null, last: {}, seq: 0, ov: null, asked: false }); },
     _inspTabsOf(n) { return inspTabs(n, { tune: this._canTune(n), state: !!this._hass.states[n.key] }); },
+    // A box's actions for the panel's head: its buttons (Edit first, then the one or two used most of what it has)
+    // and its More, with what's left. A test button's, a monitor's and the sandbox's are all buttons.
+    _inspActs(n) {
+      const head = this._nodeActs(n).map(([act, icon, text, off, attrs]) => ({ act, icon, text, off: off || null, attrs: attrs || '' }));
+      if (n.kind === 'tool' || this._sbxOn()) return { main: head, more: [] };
+      // Where used is the Uses tab
+      const items = this._nodeMoreItems(n).filter((x) => x.act !== 'impact');
+      const all = head.concat(items.filter((x) => !x.sep && x.act).map((x) => ({ act: x.act, icon: x.icon, text: x.text, off: x.disabled ? x.title || ' ' : null, attrs: '', item: x })));
+      // Edit (or what the box has in its place) first, then the one or two used most of what its More has
+      const main = inspActions(all, (head[0] ? [head[0].act] : []).concat(INSP_MORE), 2).main, taken = new Set(main.map((m) => m.item).filter(Boolean));
+      // the menu keeps its groups; a group emptied leaves no line
+      const more = items.filter((x) => !taken.has(x)).filter((x, i, l) => !x.sep || (i > 0 && i < l.length - 1 && !l[i - 1].sep));
+      return { main, more };
+    },
+    // the row of actions: only for the box that's selected (what they act on)
+    _inspActsHtml(n) {
+      if (!n || n.key !== this._sel) return '';
+      const a = this._inspActs(n), sbx = this._sbxOn();
+      if (!a.main.length && !a.more.length) return '';
+      const b = (x, i) => `<button type="button" class="fbb ${i === 0 && !sbx && n.kind !== 'tool' ? 'fbb-primary' : 'fbb-secondary'}" data-act="${esc(x.act)}" ${x.attrs}${x.off ? ` disabled${x.off.trim() ? ` title="${esc(x.off)}"` : ''}` : ''}><ha-icon icon="${esc(x.icon)}"></ha-icon><span>${esc(x.text)}</span></button>`;
+      return `<div class="iacts" role="group" aria-label="${esc(T('insp_acts_a', { name: n.name }))}">${a.main.map(b).join('')}`
+        + (a.more.length ? `<button type="button" class="fbb fbb-icon" data-act="node-more" aria-haspopup="menu" aria-label="${esc(T('more_btn'))}" title="${esc(T('more_btn'))}"><ha-icon icon="mdi:dots-horizontal"></ha-icon></button>` : '')
+        + (sbx ? `<span class="nbsbx">${T('sbx_bar_note')}</span>` : '') + '</div>';
+    },
     // the row of tabs for the box a view is about, with `tab` the one showing; '' for what has the one view
     _inspTabsHtml(key, tab) {
       const n = key && this._model && this._model.nodes.get(key);
@@ -22,6 +49,75 @@ export const inspectorPart = {
       if (list.length < 2 || !list.includes(tab)) return '';
       const W = { overview: T('insp_overview'), tune: T('tune_btn'), history: T('lens_history'), uses: T('insp_uses') };
       return `<div class="itabs" data-tid="itabs">${tabs({ act: 'insp-tab', value: tab, label: T('insp_tabs_a', { name: n.name }), items: list.map((t) => [t, W[t]]) })}</div>`;
+    },
+    // what every view of a box has under its head: the box's actions, then its tabs
+    _inspBarInner(key, tab) { return this._inspActsHtml(key && this._model && this._model.nodes.get(key)) + this._inspTabsHtml(key, tab); },
+    _inspBarHtml(key, tab) { return `<div class="ibar" data-tid="ibar" data-tab="${esc(tab)}">${this._inspBarInner(key, tab)}</div>`; },
+    // the selection or a state changed: the actions shown follow (Turn off becomes Turn on; under the Sandbox lens,
+    // the box selected has the sandbox's own actions at the top of the sandbox)
+    _inspBarRefresh() {
+      const st = this._dw && this._dw.state, d = this._$ && this._$.drawer;
+      if (!st || !d) return;
+      // under a lens the panel is the lens's: the box selected has its actions in a row at the top of it (History
+      // narrowed to one box is that box's tab, with the whole bar)
+      const h = d.querySelector('.ibarh'), lens = this._lensOf() !== 'now';
+      if (h) {
+        const n = lens && this._sel && this._model && this._model.nodes.get(this._sel);
+        this._put(h, n ? `<span class="nbname">${esc(n.name)}</span>${this._inspActsHtml(n)}` : '');
+      }
+      if (lens) return;
+      const bar = d.querySelector('.ibar');
+      if (bar) this._put(bar, this._inspBarInner(this._inspState().key, bar.dataset.tab));
+    },
+    // Tab from the selected box or row goes to the box's actions in the panel (its first button, else its tab)
+    _inspFocus() {
+      const d = this._$.drawer, S = this._inspState();
+      if (d.hidden || !this._dw.state || S.key !== this._sel) return false;
+      const b = d.querySelector('.iacts button:not([disabled]), .itabs [role="tab"][aria-selected="true"]');
+      if (!b) return false;
+      b.focus();
+      return true;
+    },
+    // The panel follows the selection (a click on a box or a row, the keyboard): a box selected opens its panel, on
+    // the tab last used on its kind; the selection let go closes a box's panel. A lens that's on keeps the panel, and
+    // so does what would be lost (Home Assistant's editor, Tune with changes not saved).
+    // asked: the person selected it themselves (a click, a key); otherwise the selection changed some other way
+    _inspFollow(asked) {
+      const S = this._inspState();
+      S.asked = S.asked || !!asked;
+      this._clock.after('insp', 120, () => { const a = S.asked; S.asked = false; this._inspShow(a); });
+    },
+    // the drawer is showing a box's panel now
+    _inspBox() {
+      const st = this._dw.state, mode = st && st.mode;
+      return mode === 'overview' || mode === 'impact' || (mode === 'tune' && !!st.key) || (mode === 'debug' && !!this._dbgOnly());
+    },
+    // ... and it is the selected box's
+    _inspOn() { return this._inspBox() && this._inspState().key === this._sel; },
+    // a box's panel is narrower than a lens or Home Assistant's editor: it opens on every box picked, and the board
+    // keeps most of its room
+    _inspWidth() { const d = this._$ && this._$.drawer; if (d) d.classList.toggle('ipanel', !!this._dw.state && this._inspBox()); },
+    // asked (the default: a test or a caller that stands for the person's click): it opens for the selection, also
+    // in place of what else is open. Not asked: only a box's panel that is open follows.
+    _inspShow(asked = true) {
+      this._clock.cancel('insp');
+      if (!this._model || this._page || this._linking) return;
+      const S = this._inspState(), st = this._dw.state, mode = st && st.mode;
+      S.asked = false;
+      // (Home Assistant's editor is held; a trace or another of its pages isn't an edit to lose)
+      if (this._lensOf() !== 'now' || (mode === 'frame' && !!st.edKey) || (mode === 'tune' && (asked ? this._tuneHolds() : this._tuneUnsaved()))) { this._inspBarRefresh(); return; }
+      const box = this._inspBox();
+      const n = this._sel && this._model.nodes.get(this._sel);
+      if (!n) { if (box) this._closeDrawer(); return; }
+      if (box && S.key === n.key) { this._inspBarRefresh(); return; }
+      if (!box && !asked) return;
+      // it opens beside the board without taking the focus from it (the keyboard is still on the boxes)
+      if (!st) this._drawerNoFocus = true;
+      S.key = n.key;
+      this._inspGo(inspTab(this._inspTabsOf(n), null, S.last[inspKind(n)]));
+      this._clock.after('insp-nf', 0, () => { this._drawerNoFocus = false; });
+      // the box picked stays in sight beside its panel
+      if (!this._olOn()) this._clock.frame('insp-see', () => { if (this._sel === n.key) this._showBox(n.key); });
     },
     // a view saying which box and tab it is: the tabs' buttons act on that box, and the tab is the one last used on
     // its kind
@@ -95,7 +191,7 @@ export const inspectorPart = {
       const probs = n.prob ? this._probTitle(key).split('\n').filter(Boolean) : [];
       const probBox = probs.length ? section({ key: 'ovprob', title: P('ov_probs', probs.length), body: `<ul class="ovprobs p-${esc(n.prob)}">${probs.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>${btn({ kind: 'text', act: 'problems', icon: 'mdi:alert-outline', text: T('ov_probs_open') })}` }) : '';
       this._put(d, `<div class="dhead"><span class="dtitle">${esc(n.name)}</span>${helpBtn('board#the-panel', T('insp_help'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>`
-        + this._inspTabsHtml(key, 'overview')
+        + this._inspBarHtml(key, 'overview')
         + `<div class="ovw"><dl class="ovkv">${rows.join('')}</dl>${probBox}</div>`);
     },
 };

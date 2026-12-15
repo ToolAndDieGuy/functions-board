@@ -1,4 +1,4 @@
-style {131041 chars, #4b586f28}
+style {131658 chars, #dafbe14f}
 div.board.m-panel.pc.tracing
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -348,7 +348,7 @@ Related, not in this function. Select it to add it."
           div.flow
           div.notes
           svg.links aria-hidden="true"
-        div.outline data-act="ol-bg" hidden
+        div.outline data-act="ol-bg" hidden style="right: #;"
         div.empty hidden
           div.welcome
             ha-icon icon="mdi:sitemap-outline"
@@ -374,20 +374,7 @@ Related, not in this function. Select it to add it."
           button data-act="hint-x" title="Dismiss" | ×
         div.frameov hidden
         div.framebar aria-label="Selected frame actions" hidden role="toolbar"
-        div.nodebar role="toolbar" style="max-width: #; left: #; top: #;"
-          span.nbname | Garage: left open
-          button data-act="open" title="Edit"
-            ha-icon icon="mdi:pencil-outline"
-            span | Edit
-          button data-act="tune" title="Tune"
-            ha-icon icon="mdi:tune-variant"
-            span | Tune
-          button data-act="runs-item" title="Runs"
-            ha-icon icon="mdi:history"
-            span | Runs
-          button aria-haspopup="menu" data-act="node-more" title="More"
-            ha-icon icon="mdi:dots-horizontal"
-            span | More
+        div.nodebar hidden role="toolbar"
         div.lh hidden title="Drag onto another box to connect them, or click and then click the other box"
         div.edgebar hidden
         div.zoom
@@ -408,6 +395,47 @@ Related, not in this function. Select it to add it."
         div.toast aria-live="polite" hidden role="status"
           span | Imported 3 functions
           button data-act="toast-act" data-i="0" | Undo
-      div.drawer hidden role="complementary"
+      div.drawer.ipanel aria-label="Garage: left open" role="complementary"
+        div.dhead
+          span.dtitle | Garage: left open
+          a.dhelp.fbb.fbb-icon aria-label="Help: the panel (opens the documentation in a new tab)" href="https://github.com/ToolAndDieGuy/functions-board/blob/v<version>/docs/board.md#the-panel" title="Help: the panel (opens the documentation in a new tab)"
+            ha-icon icon="mdi:help-circle-outline"
+          button.fbb.fbb-icon aria-label="Close" data-act="close" title="Close" type="button"
+            ha-icon icon="mdi:close"
+        div.ibar data-tab="overview" data-tid="ibar"
+          div.iacts aria-label="What you can do with Garage: left open" role="group"
+            button.fbb.fbb-primary data-act="open" type="button"
+              ha-icon icon="mdi:pencil-outline"
+              span | Edit
+            button.fbb.fbb-secondary data-act="toggle" type="button"
+              ha-icon icon="mdi:pause-circle-outline"
+              span | Turn off
+            button.fbb.fbb-secondary data-act="test" disabled title="Tests need Full manager: switch it on in the Functions Board integration's options" type="button"
+              ha-icon icon="mdi:flask-outline"
+              span | Test
+            button.fbb.fbb-icon aria-haspopup="menu" aria-label="More" data-act="node-more" title="More" type="button"
+              ha-icon icon="mdi:dots-horizontal"
+          div.itabs data-tid="itabs"
+            div.fbtabs aria-label="About Garage: left open" role="tablist"
+              button.on aria-selected="true" data-act="insp-tab" data-v="overview" role="tab" type="button" | Overview
+              button aria-selected="false" data-act="insp-tab" data-v="tune" role="tab" type="button" | Tune
+              button aria-selected="false" data-act="insp-tab" data-v="history" role="tab" type="button" | History
+              button aria-selected="false" data-act="insp-tab" data-v="uses" role="tab" type="button" | Uses
+        div.ovw
+          dl.ovkv
+            dt | Now
+            dd | On · ran never
+            dt | Starts when
+            dd
+              span.ovl | the event timer.finished
+            dt | Checks
+            dd
+              span.ovl | Garage Door is open
+            dt | Then
+            dd
+              span.ovl | persistent_notification.create
+              span.ovl | an if, then
+            dt | Wired
+            dd | Set off by timer.finished, Garage open timer. Checks Garage Door, Garage auto-close. Changes persistent_notification.create. Runs Close garage.
       div.page hidden
   div.modal hidden

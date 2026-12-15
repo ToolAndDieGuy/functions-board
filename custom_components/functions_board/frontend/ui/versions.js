@@ -99,7 +99,8 @@ export const versionsPart = {
       this._dw.open('versions');
       const d = this._$.drawer;
       d.hidden = false;
-      this._put(d, `<div class="dhead"><span class="dtitle">${T('ver_title', { fnName: esc(this._fnName(label)) })}</span>${helpBtn('versions', T('ver_button'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div><div class="vers"><div class="vnote">${T('ver_note')}</div><div class="vlist"><div class="muted pad">${T('ver_reading')}</div></div></div>`);
+      this._put(d, `<div class="dhead"><span class="dtitle">${T('ver_title', { fnName: esc(this._fnName(label)) })}</span>${helpBtn('versions', T('ver_button'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div><div class="ibarh"></div><div class="vers"><div class="vnote">${T('ver_note')}</div><div class="vlist"><div class="muted pad">${T('ver_reading')}</div></div></div>`);
+      this._inspBarRefresh();
       this._fitLitbar();
       await this._renderVersions();
     },

@@ -49,7 +49,7 @@ every page, and [Getting started](getting-started.md) is the place to begin.
   it runs, colored by what they do. [Arrows](concepts.md#arrows)
 - **Laid out for you**, left to right or top to bottom, with Auto-arrange, frames, notes and boxes kept in place.
   [Layout](board.md#layout)
-- **Click a box** to light up its chain; its bar has Edit, Tune, Runs and More. [The box's bar](board.md#the-boxs-bar)
+- **Click a box** to light up its chain; the panel beside the board opens on it, with its actions and its Overview, Tune, History and Uses tabs. [The panel](board.md#the-panel)
 - **Live**: states on every box, runs as they happen, failures and unavailable entities flagged.
 - **Build from the board**: new automations, scripts and helpers in Home Assistant's own editors, arrows drawn to add
   triggers, checks and calls, recipes and the notification builder. [Building and editing](building.md)

@@ -1,4 +1,4 @@
-style {131041 chars, #4b586f28}
+style {131658 chars, #dafbe14f}
 div.board.m-panel.pc
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -365,20 +365,7 @@ Related, not in this function. Select it to add it."
           button data-act="hint-x" title="Dismiss" | ×
         div.frameov hidden
         div.framebar aria-label="Selected frame actions" hidden role="toolbar"
-        div.nodebar hidden role="toolbar" style="max-width: #; left: #; top: #;"
-          span.nbname | Garage: left open
-          button data-act="open" title="Edit"
-            ha-icon icon="mdi:pencil-outline"
-            span | Edit
-          button data-act="tune" title="Tune"
-            ha-icon icon="mdi:tune-variant"
-            span | Tune
-          button data-act="runs-item" title="Runs"
-            ha-icon icon="mdi:history"
-            span | Runs
-          button aria-haspopup="menu" data-act="node-more" title="More"
-            ha-icon icon="mdi:dots-horizontal"
-            span | More
+        div.nodebar hidden role="toolbar"
         div.lh hidden title="Drag onto another box to connect them, or click and then click the other box"
         div.edgebar hidden
         div.zoom
@@ -399,7 +386,7 @@ Related, not in this function. Select it to add it."
         div.toast aria-live="polite" hidden role="status"
           span | Imported 3 functions
           button data-act="toast-act" data-i="0" | Undo
-      div.drawer hidden role="complementary"
+      div.drawer aria-label="Garage: left open" hidden role="complementary"
       div.page hidden
   div.modal hidden
   div.menu role="menu" style="max-height: #; top: #; left: #;"

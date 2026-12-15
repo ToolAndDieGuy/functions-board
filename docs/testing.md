@@ -92,7 +92,7 @@ marked, and its page says from what version to what.
 
 ## Tests
 
-**More → Test** on a box (**Full manager**) writes a test: something done to the function, in the sandbox or in your
+**Test** on a selected box (**Full manager**; at the top of [its panel](board.md#the-panel), or under **⋯ More**) writes a test: something done to the function, in the sandbox or in your
 home:
 
 - **Change** a helper (turn a toggle on, set a number, press a button, start a timer);

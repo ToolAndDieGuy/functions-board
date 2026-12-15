@@ -8,6 +8,17 @@
   its trace a click away, what it's wired to, and its problems. A box has the tabs that fit it. While a box's History
   tab shows, the toolbar's lens stays on Now.
 
+### Changed
+- **Selecting a box opens the panel on it, and the bar that floated over the box is gone.** The box's actions are at
+  the top of the panel: Edit, Turn off or Test where it has them, and the rest under **⋯ More**. Tune and Runs are the
+  panel's tabs now, and Where used is its **Uses** tab. Select another box and the panel moves to it, on the tab you
+  last used for that kind of piece; let go of the selection and it closes. A lens, Home Assistant's editor and Tune
+  with unsaved changes keep the panel as it is. The same in the list: a selected row opens the panel instead of
+  growing a row of buttons. Under a lens (History, Sandbox, Versions) the selected box's actions are a row at the top
+  of the lens; in the Sandbox they are its sandbox actions.
+- Home Assistant's own history of an entity moved from the box's bar to **More → History in Home Assistant**.
+- **Escape** with a box selected and its panel open clears the selection and closes the panel in one press.
+
 ## 0.37.0b3 (2026-12-15)
 
 ### Added

@@ -904,6 +904,16 @@ i.fsn{font-style:normal;display:inline-block;min-width:16px;height:16px;padding:
 .dhead .rec.on i{background:var(--fb-red);animation:blink 1.6s ease-in-out infinite}
 @keyframes blink{50%{opacity:.35}}
 .dbg{flex:1;display:flex;flex-direction:column;min-height:0}
+.drawer.ipanel{width:min(480px,46%)}
+.board.compact .drawer.ipanel{width:100%}
+.ibar{flex:none;display:flex;flex-direction:column}
+.iacts{display:flex;align-items:center;gap:var(--fb-s2);flex-wrap:wrap;padding:var(--fb-s2) var(--fb-s3)}
+.ibarh{flex:none;display:flex;align-items:center;gap:var(--fb-s1);flex-wrap:wrap;border-bottom:1px solid var(--divider-color)}
+.ibarh .iacts{padding:var(--fb-s1) var(--fb-s2);gap:var(--fb-s1)}
+.ibarh .fbb{min-height:var(--fb-h-dense);padding:0 var(--fb-s3);font-size:var(--fb-t-sm)}
+.ibarh .nbsbx{display:none}
+.ibarh:empty{display:none}
+.ibarh .nbname{padding-left:var(--fb-s3)}
 .itabs{flex:none;padding:0 var(--fb-s2)}
 .itabsh{flex:none}
 .ovw{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:var(--fb-s4);padding:var(--fb-s3) var(--fb-s4)}

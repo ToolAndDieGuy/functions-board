@@ -132,23 +132,8 @@ export const outlinePart = {
       this._olPad();
     },
     // the box's bar, in the list: inside the selected row, under its words (the row makes room for it)
-    _olBar() {
-      const bar = this._$.nodebar, ol = this._$.outline;
-      const row = !bar.hidden && this._sel ? [...ol.querySelectorAll('.olrow')].find((el) => el.dataset.key === this._sel) : null;
-      ol.querySelectorAll('.olrow').forEach((el) => { if (el !== row && el.style.paddingBottom) el.style.paddingBottom = ''; });
-      if (!row) { bar.style.visibility = bar.hidden ? '' : 'hidden'; return; }
-      const vr = this._$.vp.getBoundingClientRect();
-      bar.style.maxWidth = Math.max(160, row.clientWidth - 24) + 'px';
-      bar.style.left = '0px';
-      const bh = bar.offsetHeight;
-      row.style.paddingBottom = (bh + 14) + 'px';
-      const rr = row.getBoundingClientRect(), or = ol.querySelector('.olbody').getBoundingClientRect();
-      const top = rr.bottom - vr.top - bh - 6;
-      bar.style.left = (rr.left - vr.left + 12) + 'px';
-      bar.style.top = top + 'px';
-      // a row scrolled out of sight takes its bar with it
-      bar.style.visibility = top < or.top - vr.top || top + bh > vr.height ? 'hidden' : '';
-    },
+    // (phase 4) a row has no bar of its own: the box's actions are in the panel
+    _olBar() { this._$.outline.querySelectorAll('.olrow').forEach((el) => { if (el.style.paddingBottom) el.style.paddingBottom = ''; }); },
     // beside an open drawer (it lies over the board's right side on a wide board), the list keeps to what's left
     _olFit() {
       const ol = this._$.outline, gap = this._compact ? 0 : this._$.vp.clientWidth - this._openWidth();
@@ -190,6 +175,7 @@ export const outlinePart = {
       if (this._ol) this._ol.rove = key;
       this._$.outline.querySelectorAll('.olrow').forEach((el) => { el.tabIndex = el.dataset.key === key ? 0 : -1; });
       this._select(this._sel === key ? null : key);
+      this._inspFollow(true);
     },
     // the keys on a row: Up and Down (Home, End) move between rows, Space selects, Enter opens it as a box's does
     _olKeyOn(e, t) {
@@ -203,6 +189,8 @@ export const outlinePart = {
       }
       if (e.key === 'Enter') { e.preventDefault(); const n = this._model.nodes.get(t.dataset.key); if (n) this._editOrOpen(n); return true; }
       if (e.key === ' ') { e.preventDefault(); this._olPick(t.dataset.key); return true; }
+      // from the selected row, Tab goes to its actions in the panel
+      if (e.key === 'Tab' && !e.shiftKey && t.dataset.key === this._sel && this._inspFocus()) { e.preventDefault(); return true; }
       return false;
     },
 };

@@ -4451,7 +4451,7 @@
  {
   "name": "frames: clicking frame border does not select unselected frame (0.23.0)",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "        if (!d.moved) { if (d.borderFrame) this._selectFrame(d.borderFrame); else { this._select(null); this._clickAway(); } }",
+  "find": "        if (!d.moved) { if (d.borderFrame) this._selectFrame(d.borderFrame); else { this._select(null); this._clickAway(); this._inspFollow(true); } }",
   "replace": "        if (!d.moved) { this._select(null); }",
   "suite": "board-regress",
   "only": "0.23.0 Frames",
@@ -4751,13 +4751,13 @@
   "expect": "on, and off when it can't be changed"
  },
  {
-  "name": "box bar: no Tune on an automation (0.24.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "      if (this._canTune(n)) acts.push(['tune', 'mdi:tune-variant', T('tune_btn')]);",
-  "replace": "",
+  "name": "panel: no Tune tab on an automation (0.24.0, 0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "_inspTabsOf(n) { return inspTabs(n, { tune: this._canTune(n), state: !!this._hass.states[n.key] }); },",
+  "replace": "_inspTabsOf(n) { return inspTabs(n, { tune: false, state: !!this._hass.states[n.key] }); },",
   "suite": "board-regress",
   "only": "0.24.0 Tune panel: edit in place",
-  "expect": "the box's bar is Edit, Tune, Runs and More"
+  "expect": "a box's actions are the panel's"
  },
  {
   "name": "tune panel: Try in sandbox runs what's saved (0.24.0)",
@@ -4825,7 +4825,7 @@
  {
   "name": "drawer: a click on the board's empty space leaves the drawer open (0.23.2)",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "else { this._select(null); this._clickAway(); }",
+  "find": "else { this._select(null); this._clickAway(); this._inspFollow(true); }",
   "replace": "else { this._select(null); }",
   "suite": "board-regress",
   "only": "0.23.2 click away",
@@ -4972,9 +4972,9 @@
  },
  {
   "name": "box bar: Edit's reason for being off dropped (0.24.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "mk(acts.map(([a, i, t, off]) => [a, i, t, off || null,",
-  "replace": "mk(acts.map(([a, i, t, off]) => [a, i, t, null,",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "${x.off ? ` disabled${x.off.trim() ? ` title=\"${esc(x.off)}\"` : ''}` : ''}>",
+  "replace": "${x.off ? ` disabled` : ''}>",
   "suite": "board-regress",
   "only": "nothing to change keeps Edit",
   "expect": "Edit stays on its bar"
@@ -5394,8 +5394,8 @@
  {
   "name": "Quick Tune: a click beside the drawer drops unsaved changes (0.29.0)",
   "file": "custom_components/functions_board/frontend/ui/tune.js",
-  "find": "      if (!c || !c.items.some((t) => this._tuneDirty(t))) return false;",
-  "replace": "      if (!c || c) return false;",
+  "find": "      if (!this._tuneUnsaved()) return false;",
+  "replace": "      if (true) return false;",
   "suite": "board-regress",
   "only": "0.29.0",
   "expect": "a click beside the drawer with an unsaved change: Tune stays open and says why"
@@ -7551,15 +7551,6 @@
   "expect": "0.37.0 List shows the function as rows"
  },
  {
-  "name": "outline: the bar lies over the row's words (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/outline.js",
-  "find": "      row.style.paddingBottom = (bh + 14) + 'px';\n",
-  "replace": "",
-  "suite": "board-regress",
-  "only": "0.37.0 The list",
-  "expect": "0.37.0 a row clicked is its box selected"
- },
- {
   "name": "outline: the wheel over the list zooms the board (0.37.0)",
   "file": "custom_components/functions_board/frontend/board-core.js",
   "find": "    _onWheel(e) {\n      if (e.target.closest('.outline')) return;\n",
@@ -7652,7 +7643,7 @@
  {
   "name": "outline: a click beside the rows keeps the selection (0.37.0)",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "'ol-bg': () => { if (this._sel) this._select(null); },",
+  "find": "'ol-bg': () => { if (this._sel) { this._select(null); this._inspFollow(true); } },",
   "replace": "'ol-bg': () => {},",
   "suite": "board-regress",
   "only": "0.37.0 The list",
@@ -8181,7 +8172,7 @@
   "replace": "if (false) {",
   "suite": "board-regress",
   "only": "0.37.0 History: the lenses",
-  "expect": "0.37.0 a box's Runs is History narrowed to that piece"
+  "expect": "0.37.0 ... another box selected, its History takes the place"
  },
  {
   "name": "history: Show the whole function keeps the one piece (0.37.0)",
@@ -8441,20 +8432,20 @@
  {
   "name": "panel: Tune on a box has no tabs (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/tune.js",
-  "find": "        + this._inspTabsHtml(t.key, 'tune')\n",
+  "find": "        + this._inspBarHtml(t.key, 'tune')\n",
   "replace": "",
   "suite": "board-regress",
   "only": "0.37.0 The panel: a box",
   "expect": "0.37.0 Tune on a box opens in the panel with that box's tabs"
  },
  {
-  "name": "panel: a tab opens for no box (0.37.0)",
+  "name": "panel: Tune isn't kept as the tab last used (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/tune.js",
   "find": "      this._inspAt(n.key, 'tune');\n",
   "replace": "",
   "suite": "board-regress",
-  "only": "0.37.0 The panel: a box",
-  "expect": "0.37.0 Tune on a box opens in the panel with that box's tabs"
+  "only": "0.37.0 The list",
+  "expect": "0.37.0 selected again, the panel opens on the tab last used on that kind of box"
  },
  {
   "name": "panel: every box has every tab (0.37.0)",
@@ -8513,8 +8504,8 @@
  {
   "name": "panel: the History lens keeps a box's tabs (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/debug.js",
-  "find": "if (it) this._put(it, g.only ? this._inspTabsHtml(g.only, 'history') : '');",
-  "replace": "if (it && g.only) this._put(it, this._inspTabsHtml(g.only, 'history'));",
+  "find": "if (it) this._put(it, g.only ? this._inspBarHtml(g.only, 'history') : '');",
+  "replace": "if (it && g.only) this._put(it, this._inspBarHtml(g.only, 'history'));",
   "suite": "board-regress",
   "only": "0.37.0 The panel: a box",
   "expect": "0.37.0 ... Show the whole function is the History lens"
@@ -8522,7 +8513,7 @@
  {
   "name": "panel: Where used has no tabs (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/tools.js",
-  "find": "        + this._inspTabsHtml(key, 'uses')\n",
+  "find": "        + this._inspBarHtml(key, 'uses')\n",
   "replace": "",
   "suite": "board-regress",
   "only": "0.37.0 The panel: a box",
@@ -8563,5 +8554,157 @@
   "suite": "board-regress",
   "only": "0.37.0 The panel: a box",
   "expect": "0.37.0 the tab last used is kept by kind of box"
+ },
+ {
+  "name": "panel: a box selected opens no panel (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "        if (!d.moved) { this._select(d.n.key); this._inspFollow(true); }\n",
+  "replace": "        if (!d.moved) { this._select(d.n.key); }\n",
+  "suite": "board-regress",
+  "only": "0.37.0 The panel follows",
+  "expect": "0.37.0 a box clicked on the board opens its panel"
+ },
+ {
+  "name": "panel: opened by the selection it takes the focus from the board (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "      if (!st) this._drawerNoFocus = true;\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.37.0 The list",
+  "expect": "0.37.0 ... opened by the selection, the panel leaves the focus"
+ },
+ {
+  "name": "panel: a lens gives way to a box selected (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "if (this._lensOf() !== 'now' || (mode === 'frame' && !!st.edKey)",
+  "replace": "if ((mode === 'frame' && !!st.edKey)",
+  "suite": "board-regress",
+  "only": "0.37.0 The panel follows",
+  "expect": "0.37.0 a lens that's on keeps the panel"
+ },
+ {
+  "name": "panel: the selection let go leaves the box's panel open (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "if (!n) { if (box) this._closeDrawer(); return; }",
+  "replace": "if (!n) return;",
+  "suite": "board-regress",
+  "only": "0.37.0 The panel follows",
+  "expect": "0.37.0 the selection let go closes its panel"
+ },
+ {
+  "name": "panel: the selection let go closes what isn't a box's (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "if (!n) { if (box) this._closeDrawer(); return; }",
+  "replace": "if (!n) { this._closeDrawer(); return; }",
+  "suite": "board-regress",
+  "only": "0.37.0 The panel follows",
+  "expect": "0.37.0 ... but not the function's own"
+ },
+ {
+  "name": "panel: Tune with changes not saved gives way to another box (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": " || (mode === 'tune' && (asked ? this._tuneHolds() : this._tuneUnsaved()))) { this._inspBarRefresh(); return; }",
+  "replace": ") { this._inspBarRefresh(); return; }",
+  "suite": "board-regress",
+  "only": "0.37.0 The panel follows",
+  "expect": "0.37.0 Tune with changes not saved keeps the panel"
+ },
+ {
+  "name": "panel: the tab last used on a kind isn't the one opened (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "this._inspGo(inspTab(this._inspTabsOf(n), null, S.last[inspKind(n)]));",
+  "replace": "this._inspGo(inspTab(this._inspTabsOf(n), null, null));",
+  "suite": "board-regress",
+  "only": "0.37.0 The list",
+  "expect": "0.37.0 selected again, the panel opens on the tab last used"
+ },
+ {
+  "name": "panel: Where used is in More as well as a tab (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "const items = this._nodeMoreItems(n).filter((x) => x.act !== 'impact');",
+  "replace": "const items = this._nodeMoreItems(n);",
+  "suite": "board-regress",
+  "only": "0.24.0 Tune: More menu",
+  "expect": "0.24.0 More on an automation"
+ },
+ {
+  "name": "panel: the actions shown are another box's (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "if (!n || n.key !== this._sel) return '';",
+  "replace": "if (!n) return '';",
+  "suite": "board-regress",
+  "only": "0.37.0 The panel follows",
+  "expect": "0.37.0 the panel's actions are the selected box's"
+ },
+ {
+  "name": "panel: Tab from the selected box doesn't reach its actions (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "if (e.key === 'Tab' && !e.shiftKey && k === this._sel && this._inspFocus()) { e.preventDefault(); return true; }",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.37.0 The panel follows",
+  "expect": "0.37.0 Tab from the selected box goes to its actions"
+ },
+ {
+  "name": "panel: under the Sandbox lens a box has no actions (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "      if (h) {\n        const n = lens && this._sel",
+  "replace": "      if (h && false) {\n        const n = lens && this._sel",
+  "suite": "board-regress",
+  "only": "0.37.0 The panel follows",
+  "expect": "0.37.0 under the Sandbox lens the box selected has the sandbox's actions"
+ },
+ {
+  "name": "panel: the selection changed some other way opens a panel over what is open (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "      if (!box && !asked) return;\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.37.0 The panel follows",
+  "expect": "0.37.0 a box selected from Problems"
+ },
+ {
+  "name": "panel: Escape closes the panel and keeps the box selected (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "        else if (this._sel && this._inspOn()) { this._select(null); this._inspShow(); }\n",
+  "replace": "",
+  "suite": "board-a11y",
+  "expect": "K3 Escape lets it go"
+ },
+ {
+  "name": "panel: a box's panel is as wide as a lens (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "d.classList.toggle('ipanel', !!this._dw.state && this._inspBox());",
+  "replace": "d.classList.toggle('ipanel', false);",
+  "suite": "board-regress",
+  "only": "0.37.0 The panel follows",
+  "expect": "0.37.0 ... the panel is narrow"
+ },
+ {
+  "name": "panel: a box selected under the History lens has no actions (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/debug.js",
+  "find": "</div><div class=\"ibarh\"></div><div class=\"itabsh\"></div>",
+  "replace": "</div><div class=\"itabsh\"></div>",
+  "suite": "board-regress",
+  "only": "0.37.0 The panel follows",
+  "expect": "0.37.0 ... the box selected under a lens has its actions in a row at the top of the lens"
+ },
+ {
+  "name": "panel: a box selected under the Versions lens has no actions (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "</div><div class=\"ibarh\"></div><div class=\"vers\">",
+  "replace": "</div><div class=\"vers\">",
+  "suite": "board-regress",
+  "only": "0.37.0 The panel follows",
+  "expect": "0.37.0 ... the same under Versions"
+ },
+ {
+  "name": "panel: the lens's row of actions stays when the selection is let go (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "const n = lens && this._sel && this._model && this._model.nodes.get(this._sel);\n        this._put(h,",
+  "replace": "const n = lens && (this._sel || this._inspState().key) && this._model && this._model.nodes.get(this._sel || this._inspState().key);\n        this._put(h,",
+  "suite": "board-regress",
+  "only": "0.37.0 The panel follows",
+  "expect": "0.37.0 ... the selection let go, the row is empty and the lens stays"
  }
 ]

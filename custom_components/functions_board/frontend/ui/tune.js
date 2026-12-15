@@ -149,7 +149,7 @@ export const tunePart = {
     _tuneLoading(title, key) {
       const d = this._$.drawer;
       d.hidden = false;
-      this._put(d, `<div class="dhead"><span class="dtitle">${esc(title)}</span>${helpBtn('tune', T('tune_btn'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>${this._inspTabsHtml(key, 'tune')}<div class="tune"><div class="muted pad">${T('reading_configs')}</div></div>`);
+      this._put(d, `<div class="dhead"><span class="dtitle">${esc(title)}</span>${helpBtn('tune', T('tune_btn'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>${this._inspBarHtml(key, 'tune')}<div class="tune"><div class="muted pad">${T('reading_configs')}</div></div>`);
       this._fitLitbar();
     },
     // ---- words
@@ -300,9 +300,10 @@ export const tunePart = {
       if (t.kind === 'helper') this._moreInfo(t.key, 'history'); else this._openDebug({ key: t.key, tab: 'run' });
     },
     // a click on the board beside the drawer: with unsaved changes Tune stays open and says why (✕ still closes it)
+    // Tune is open with changes not saved (said quietly: nothing is shown)
+    _tuneUnsaved() { const c = this._tune && this._tune.cur; return !!c && c.items.some((t) => this._tuneDirty(t)); },
     _tuneHolds() {
-      const c = this._tune && this._tune.cur;
-      if (!c || !c.items.some((t) => this._tuneDirty(t))) return false;
+      if (!this._tuneUnsaved()) return false;
       this._toast(T('tune_hold'));
       const st = this._$.drawer.querySelector('.tfoot [data-act="tune-review"]');
       if (st) st.focus();
@@ -318,7 +319,7 @@ export const tunePart = {
       if (c.mode === 'fn') { this._tuneDrawFn(); return; }
       const t = c.items[0], close = btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') });
       if (!t.base) {
-        this._put(d, `<div class="dhead"><span class="dtitle">${esc(t.name)}</span>${helpBtn('tune', T('tune_btn'))}${close}</div>${this._inspTabsHtml(t.key, 'tune')}<div class="tune"><p class="tnote">${T('tune_unreadable')}</p>${btn({ act: 'tune-ha', text: T('tune_open_ha'), icon: 'mdi:home-assistant' })}</div>`);
+        this._put(d, `<div class="dhead"><span class="dtitle">${esc(t.name)}</span>${helpBtn('tune', T('tune_btn'))}${close}</div>${this._inspBarHtml(t.key, 'tune')}<div class="tune"><p class="tnote">${T('tune_unreadable')}</p>${btn({ act: 'tune-ha', text: T('tune_open_ha'), icon: 'mdi:home-assistant' })}</div>`);
         return;
       }
       if (S.cfg && !t.ro) { this._tuneDrawCfg(t); return; }
@@ -348,7 +349,7 @@ export const tunePart = {
         }, open.logic));
       }
       this._put(d, `<div class="dhead"><span class="dtitle">${esc(t.name)}</span>${status}${helpBtn('tune', T('tune_btn'))}${close}</div>`
-        + this._inspTabsHtml(t.key, 'tune')
+        + this._inspBarHtml(t.key, 'tune')
         + `<div class="tune">${nav}${this._tuneNotes(t)}${secs[0]}${secs.length > 1 ? `<div class="tfolds">${secs.slice(1).join('')}</div>` : ''}</div><footer class="dft tfoot"></footer>`);
       this._tuneFoot();
       if (!off) this._tuneMount();

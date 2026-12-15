@@ -170,7 +170,7 @@ test('9.2 an event is fired with the data its trigger expects; kept as a button;
   check('9.2 redo puts it back', await el(page, (b, k) => b._model.nodes.has(k), tool.key));
   // editing it
   await select(page, tool.key);
-  await fbq(page, '.nodebar [data-act="tool-del"]').click();
+  await barAct(page, 'tool-del');
   await page.waitForTimeout(1500);
   check('9.2 Remove deletes the button', !((await store(page)).layouts[lid].tools || []).length);
   check('9.2 no errors', page.logs.length === 0, page.logs);
@@ -652,7 +652,8 @@ test('4.8 keyboard and screen readers: boxes are named buttons, arrow keys follo
   await page.keyboard.press(' ');
   check('4.8 Space shows or hides its actions', await el(page, (b, k) => b._sel !== k, r2));
   await page.keyboard.press(' ');
-  check('4.8 and again', await el(page, (b, k) => b._sel === k && !b._$.nodebar.hidden, r2));
+  check('4.8 and again (0.37.0: its actions are then in the panel)', await el(page, (b, k) => b._sel === k, r2) && await until(() => el(page, (b, k) => (b._insp && b._insp.key === k && !!b._$.drawer.querySelector('.iacts')) || null, r2), 5000).catch(() => false));
+  await el(page, (b) => { b._select(null); b._inspShow(); });
   // a dialog: focus goes in, stays in, and comes back
   await fbq(page, '.title [data-act="fn-menu"]').focus();
   await fbq(page, '.title [data-act="fn-menu"]').press('Enter');

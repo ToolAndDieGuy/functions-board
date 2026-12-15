@@ -47,7 +47,7 @@ export class FunctionsBoard extends HTMLElement {
       this._w = new Writer(this._ha, { clock: this._clock, can: (level) => level === 'organise' || this._full(), changed: (keys) => keys.forEach((k) => this._store && this._store.changed(k)), onWrite: (phase, what) => this._ew.saved(phase, what), before: (what) => this._beforeWrite(what) });
       // the side drawer (0.24.0, lib/drawer.js): one thing open in it, each mode's leaving in one place; and Home
       // Assistant's editor watched while the board has it open, for Undo (1c, 0.23.0)
-      this._dw = new Drawer({ show: () => this._lensDraw(), onError: (e, mode) => console.warn(`Functions Board: leaving the ${mode} drawer failed`, e) })
+      this._dw = new Drawer({ show: () => { this._lensDraw(); this._inspWidth(); }, onError: (e, mode) => console.warn(`Functions Board: leaving the ${mode} drawer failed`, e) })
         .mode('debug', { leave: () => this._dbgStop() })
         .mode('sandbox', { leave: () => { this._sbxEnd(); this._testCondsSoon(0); } })
         .mode('tune', { leave: (st, next) => this._tuneLeave(st, next) })
@@ -1627,8 +1627,8 @@ export class FunctionsBoard extends HTMLElement {
       // (0.37.0) the list's rows say what the boxes say, in the same pass
       this._olStates();
       if (this._sel) {
-        const t = this._$.nodebar.querySelector('button[data-act="toggle"]'), st = this._hass.states[this._sel];
-        if (t && st && t.dataset.state !== st.state) this._renderNodebar();
+        // the panel's actions say what the box's state allows (Turn off, Turn on)
+        this._inspBarRefresh();
       }
       this._renderPause();
       // the checks' results follow the states they read (9.3); the debugger lists what the logbook leaves out (9.4)
@@ -1835,6 +1835,9 @@ export class FunctionsBoard extends HTMLElement {
       this._applyFocus();
       if (this._dw.state && this._dw.state.mode === 'debug') this._renderWhy();
       if (this._sbxOn() && this._sel && !this._sel.includes(':') && this._sbx.eng.get(this._sel)) this._sbxPick(this._sel);
+      // the panel keeps to the selection: a box's panel moves with it and closes when it's let go (a click or a key
+      // on a box also opens it: _inspFollow(true) where those are handled)
+      this._inspFollow(false);
     }
     _applyFocus() {
       this._computeFocus();
@@ -1869,19 +1872,24 @@ export class FunctionsBoard extends HTMLElement {
       this._clock.after('live', 2600, () => this._drawEdges());
     }
 
+    // (0.37.0, the rebuild's fourth phase) A box has no floating bar: its actions are the panel's (ui/inspector.js).
+    // What is drawn here is only the handle to draw an arrow from; the panel's own row of actions follows the
+    // selection and the states (_inspBarRefresh).
     _renderNodebar() {
-      const bar = this._$.nodebar, m = this._model, n = m && this._sel ? m.nodes.get(this._sel) : null;
-      this._$.lh.hidden = true;
-      if (!n) { bar.hidden = true; if (this._olOn()) this._olBar(); return; }
-      const mk = (list) => list.map(([a, i, t, off, data]) => `<button data-act="${a}" ${data || ''} ${off ? `disabled title="${esc(off)}"` : `title="${esc(t)}"`}><ha-icon icon="${i}"></ha-icon><span>${esc(t)}</span></button>`).join('');
+      this._$.nodebar.hidden = true;
+      this._positionNodebar();
+      this._inspBarRefresh();
+    }
+    // A box's own actions, in the order they're used: [act, icon, text, off (why it's off), attributes]. A test
+    // button's and a monitor's are their own; under the Sandbox lens a box has the sandbox's; otherwise Edit (Home
+    // Assistant's own editor or page). Tune, History and Uses are the panel's tabs, and the rest is its More
+    // (_nodeMoreItems).
+    _nodeActs(n) {
       if (n.kind === 'tool') {
         const tid = `data-tid="${esc(n.tool.id)}"`, inj = n.tool.type === 'inject', full = this._full() ? null : FULL_ONLY_TEST;
-        this._put(bar, `<span class="nbname">${esc(n.name)}</span>` + mk(inj
+        return inj
           ? [['tool-run', 'mdi:play', T('run_2'), null, tid], ['tool-edit', 'mdi:pencil-outline', T('edit_2'), full, tid], ['tool-del', 'mdi:delete-outline', T('remove'), null, tid]]
-          : [['mon-clear', 'mdi:broom', T('clear'), null, tid], ['tool-del', 'mdi:delete-outline', T('remove'), null, tid]]));
-        bar.hidden = false;
-        this._positionNodebar();
-        return;
+          : [['mon-clear', 'mdi:broom', T('clear'), null, tid], ['tool-del', 'mdi:delete-outline', T('remove'), null, tid]];
       }
       if (this._sbxOn()) {
         const b = [], eng = this._sbx.eng;
@@ -1896,14 +1904,8 @@ export class FunctionsBoard extends HTMLElement {
         }
         if (n.key.startsWith('event:')) b.push(['sbx-firebox', 'mdi:lightning-bolt-outline', T('sbx_fire_here')]);
         if (this._canTest(n)) b.push(['test', 'mdi:flask-outline', T('sbx_test_here')]);
-        this._put(bar, `<span class="nbname">${esc(n.name)}</span>` + mk(b) + `<span class="nbsbx">${T('sbx_bar_note')}</span>`);
-        bar.hidden = false;
-        this._positionNodebar();
-        return;
+        return b;
       }
-      // by how often it's used (0.24.0): Edit (Home Assistant's own editor or page), Tune, Runs or History, then More
-      // with the rest, chosen for what the box is (_nodeMore)
-      const st = this._hass.states[n.key];
       const logic = n.domain === 'automation' || n.domain === 'script';
       const ent = !n.key.includes(':') || n.domain === 'device';
       const acts = [];
@@ -1916,13 +1918,7 @@ export class FunctionsBoard extends HTMLElement {
         if (ed) acts.push(['edit', 'mdi:pencil-outline', T('edit_2'), ed.off || null]);
         else if (ent) acts.push(['open', 'mdi:information-outline', T('details')]);
       }
-      if (this._canTune(n)) acts.push(['tune', 'mdi:tune-variant', T('tune_btn')]);
-      if (logic && st) acts.push(['runs-item', 'mdi:history', T('runs')]);
-      else if (st && !n.key.includes(':')) acts.push(['history', 'mdi:chart-line', T('history_btn')]);
-      if (this._nodeMoreItems(n).length) acts.push(['node-more', 'mdi:dots-horizontal', T('more_btn')]);
-      this._put(bar, `<span class="nbname">${esc(n.name)}</span>` + mk(acts.map(([a, i, t, off]) => [a, i, t, off || null, a === 'node-more' ? 'aria-haspopup="menu"' : ''])));
-      bar.hidden = false;
-      this._positionNodebar();
+      return acts;
     }
     // the box's More menu: what's used less often, only what applies to this box, in groups: understand it, try it,
     // change it, where it sits on the board, delete it
@@ -1942,6 +1938,8 @@ export class FunctionsBoard extends HTMLElement {
       cx.slice(0, 8).forEach((c) => groups[0].push({ act: 'cx-go', data: { k: c.k }, icon: c.out ? 'mdi:arrow-expand-right' : 'mdi:arrow-collapse-right', text: c.out ? T('cx_go_to', { name: this._boxName(c.k) }) : T('cx_go_from', { name: this._boxName(c.k) }) }));
       if (cx.length > 8) groups[0].push({ icon: 'mdi:dots-horizontal', text: P('cx_more', cx.length - 8), disabled: true });
       if (!logic && n.domain !== 'device' && ent && n.kind !== 'nodered' && this._editOf(n)) groups[0].push({ act: 'open', icon: 'mdi:information-outline', text: T('details') });
+      // (0.37.0) Home Assistant's own history of an entity: the panel's History tab is the board's
+      if (!logic && st && !n.key.includes(':')) groups[0].push({ act: 'history', icon: 'mdi:chart-line', text: T('history_ha') });
       if (this._canTest(n)) groups[1].push({ act: 'test', icon: 'mdi:flask-outline', text: T('test_2'), disabled: !full, title: full ? undefined : FULL_ONLY_TEST });
       if (n.domain === 'automation' && st) groups[1].push(this._watching(n.key) ? { act: 'watch', icon: 'mdi:eye-off-outline', text: T('stop_watching') } : { act: 'watch', icon: 'mdi:eye-outline', text: T('watch_triggers') });
       if (/^(event|nact):/.test(n.key) || (n.key.startsWith('mqtt:') && (this._hass.config.components || []).includes('mqtt'))) groups[1].push({ act: 'monitor', icon: 'mdi:monitor-eye', text: T('monitor') });
@@ -1960,30 +1958,19 @@ export class FunctionsBoard extends HTMLElement {
     _nodeMore(anchor) {
       const n = this._model && this._model.nodes.get(this._sel);
       if (!n) return;
-      const items = this._nodeMoreItems(n);
+      // what the panel doesn't show as a button
+      const items = this._inspActs(n).more;
       if (items.length) this._menu(anchor, items, n.name);
     }
     _positionNodebar() {
-      const bar = this._$.nodebar;
-      // in the list (0.37.0) the bar is the selected row's
-      if (this._olOn()) { this._$.lh.hidden = true; this._olBar(); return; }
-      if (bar.hidden || !this._model) return;
-      const n = this._model.nodes.get(this._sel);
-      if (!n) return;
-      // the bar sits above the box (translateY(-100%)); keep all of it inside the board, beside an open drawer:
-      // it wraps onto a second line when it doesn't fit. Measure it at the left edge: placed near the right edge,
-      // it would shrink to the room left there and be measured too narrow.
-      const W = this._openWidth();
-      bar.style.maxWidth = Math.max(160, W - 12) + 'px';
-      bar.style.left = '0px';
-      const v = this._view, H = this._$.vp.clientHeight, bw = bar.offsetWidth, bh = bar.offsetHeight;
-      bar.style.left = Math.max(6, Math.min(n.x * v.k + v.x, W - bw - 6)) + 'px';
-      bar.style.top = Math.max(bh + 6, Math.min(n.y * v.k + v.y - 8, H - 6)) + 'px';
-      // the handle to draw an arrow from (7.5), on the box's right edge
-      const lh = this._$.lh, show = this._full() && this._canLink(n);
+      // the handle to draw an arrow from (7.5), on the selected box's right edge (not in the list, which has no arrows)
+      const lh = this._$.lh, n = this._model && this._sel && !this._olOn() ? this._model.nodes.get(this._sel) : null;
+      const show = !!n && this._full() && this._canLink(n);
       lh.hidden = !show;
+      if (!show) return;
       // out by the right edge, or the bottom one top to bottom
-      if (show) { const V = this._vert(); lh.style.left = ((V ? n.x + n.w / 2 : n.x + n.w) * v.k + v.x) + 'px'; lh.style.top = ((V ? n.y + n.h : n.y + n.h / 2) * v.k + v.y) + 'px'; }
+      const v = this._view, V = this._vert();
+      lh.style.left = ((V ? n.x + n.w / 2 : n.x + n.w) * v.k + v.x) + 'px'; lh.style.top = ((V ? n.y + n.h : n.y + n.h / 2) * v.k + v.y) + 'px';
     }
     // Selected frame overlay (0.23.0): only the selected frame's handles and title bar rise above .nodes (in .vp
     // screen space, fixed size at any zoom); the frame body stays in .frames so clicks inside still hit boxes
@@ -2766,12 +2753,12 @@ export class FunctionsBoard extends HTMLElement {
       this._dropHold(d);
       const label = this._model && this._model.label, L = label && this._layout(label);
       if (d.type === 'node') {
-        if (!d.moved) this._select(d.n.key);
+        if (!d.moved) { this._select(d.n.key); this._inspFollow(true); }
         else { this._freeze(L); this._nodesOf(L)[d.n.key] = { x: d.n.x, y: d.n.y }; this._save(); this._drawEdges(); this._layoutStep(label, d.before, T('move', { name: d.n.name })); this._secAsk(d.n); }
       } else if (d.type === 'tray') {
         if (d.moved) { this._freeze(L); const N = this._nodesOf(L); d.items.forEach((it) => { N[it.n.key] = { x: it.n.x, y: it.n.y }; }); this._save(); this._drawEdges(); this._layoutStep(label, d.before, P('move_n_boxes', d.items.length)); }
       } else if (d.type === 'pan') {
-        if (!d.moved) { if (d.borderFrame) this._selectFrame(d.borderFrame); else { this._select(null); this._clickAway(); } } else { this._fitNext = null; this._saveView(); }
+        if (!d.moved) { if (d.borderFrame) this._selectFrame(d.borderFrame); else { this._select(null); this._clickAway(); this._inspFollow(true); } } else { this._fitNext = null; this._saveView(); }
       } else if (d.type === 'frame') {
         if (d.moved) this._frameDragAt = Date.now();
         if (!d.moved) {
@@ -3019,8 +3006,6 @@ export class FunctionsBoard extends HTMLElement {
           'add': (el, { a }) => this._nodeAction(a, el),
           'delete': (el, { a }) => { this._nodeAction(a, el); },
           'node-more': (el) => { this._nodeMore(el); },
-          'tune': () => { const n = this._model && this._model.nodes.get(this._sel); if (n) this._openTune(n); },
-          'runs-item': () => { if (this._sel) this._openDebug({ key: this._sel, tab: 'run' }); },
           'history': () => { if (this._sel) this._moreInfo(this._sel, 'history'); },
           'hl': (el) => { const at = this._menuAt(el, 'layout-menu'); if (this._menuEl && this._menuAnchor === at && at === el) this._closeMenu(); else this._hlMenu(at); },
           'hl-mode': (el) => { this._setHl({ mode: el.dataset.mode }); },
@@ -3294,7 +3279,7 @@ export class FunctionsBoard extends HTMLElement {
           'ol-view': (el) => { this._olSet(el.dataset.v); },
           'ol-row': (el) => { this._olPick(el.dataset.key); },
           'ol-clear': () => { this._olClear(); },
-          'ol-bg': () => { if (this._sel) this._select(null); },
+          'ol-bg': () => { if (this._sel) { this._select(null); this._inspFollow(true); } },
         },
         inspector: {
           'insp-tab': (el) => { this._inspGo(el.dataset.v); },
@@ -3513,9 +3498,11 @@ export class FunctionsBoard extends HTMLElement {
         else if (this._linking) { this._endLink(); this._$.toast.hidden = true; }
         else if (this._selEdge) this._clearEdgeSel();
         else if (this._lit) this._clearLit();
+        // a box's panel is the selection's: Escape lets the box go, and its panel with it
+        else if (this._sel && this._inspOn()) { this._select(null); this._inspShow(); }
         else if (this._dw.state) this._closeDrawer();
         else if (this._selFrame) this._selectFrame(null);
-        else this._select(null);
+        else { this._select(null); this._inspFollow(true); }
       }
     }
 
@@ -4090,16 +4077,18 @@ export class FunctionsBoard extends HTMLElement {
       if (dirs[e.key]) {
         e.preventDefault();
         const to = this._navFrom(k, dirs[e.key]);
-        if (to) { this._select(to); this._rove(to); this._showBox(to); const el = this._els.get(to); if (el) el.focus(); }
+        if (to) { this._select(to); this._inspFollow(true); this._rove(to); this._showBox(to); const el = this._els.get(to); if (el) el.focus(); }
         return true;
       }
       if (e.key === 'Enter') { e.preventDefault(); const n = this._model.nodes.get(k); if (n) this._editOrOpen(n); return true; }
       if (e.key === ' ') {
         e.preventDefault();
         this._select(this._sel === k ? null : k);
-        // then Tab reaches the box's actions
+        this._inspFollow(true);
+        // then Tab reaches the box's actions, in the panel
         return true;
       }
+      if (e.key === 'Tab' && !e.shiftKey && k === this._sel && this._inspFocus()) { e.preventDefault(); return true; }
       return false;
     }
 

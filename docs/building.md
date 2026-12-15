@@ -51,7 +51,7 @@ Assistant altogether, see [Deleting](#deleting).)
 
 ## Editing in Home Assistant's editor
 
-**Edit** on a box's bar, a double-click, or **Enter** opens what you selected in Home Assistant's own editor, in the
+**Edit** at the top of a selected box's [panel](board.md#the-panel), a double-click, or **Enter** opens what you selected in Home Assistant's own editor, in the
 drawer beside the board:
 
 - an automation, script or scene: its editor, as under **Settings → Automations & scenes**;

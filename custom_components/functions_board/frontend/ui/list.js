@@ -64,7 +64,7 @@ export const listPart = {
       if (!to) return false;
       if (this._compact) this._listOpen = false;
       this._closeDrawer();
-      if (to === this._data.ui.current && this._model && this._model.nodes.has(key)) { this._pageToBoard(); this._select(key); this._centerOn(key); this._renderList(); return true; }
+      if (to === this._data.ui.current && this._model && this._model.nodes.has(key)) { this._pageToBoard(); this._select(key); this._inspFollow(true); this._centerOn(key); this._renderList(); return true; }
       this._pendingSelect = key;
       this._open(to);
       return true;
