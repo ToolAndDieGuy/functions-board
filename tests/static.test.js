@@ -447,7 +447,7 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
 
 // 0.10.0: the views a person works in are drawn in place (this._put, morph())
 {
-  const whole = [...cls.matchAll(/(?<![\w.$])(d|bar|this\._\$\.(?:list|nodes|legend|drawer|title|nodebar))\.innerHTML\s*=/g)].map((m) => m[1]);
+  const whole = [...cls.matchAll(/(?<![\w.$])(d|bar|this\._\$\.(?:list|nodes|legend|drawer|title))\.innerHTML\s*=/g)].map((m) => m[1]);
   check('the list, header, boxes, bar, Key and drawer are drawn in place (_put), not replaced (innerHTML)', whole.length === 0 && (cls.match(/this\._put\(/g) || []).length >= 25, whole);
 }
 

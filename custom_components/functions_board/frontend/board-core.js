@@ -434,7 +434,6 @@ export class FunctionsBoard extends HTMLElement {
       <div class="cardhint" hidden><ha-icon icon="mdi:information-outline"></ha-icon><span>${T('this_card_works_best_in')}</span><button data-act="hint-x" title="${T('dismiss')}">&times;</button></div>
       <div class="frameov" hidden></div>
       <div class="framebar" role="toolbar" aria-label="${T('frame_actions')}" hidden></div>
-      <div class="nodebar" role="toolbar" hidden></div>
       <div class="lh" hidden title="${T('drag_onto_another_box_to')}"></div>
       <div class="edgebar" hidden></div>
       <div class="zoom"><button data-act="zoomout" title="${T('zoom_out')}">&minus;</button><button data-act="fit" title="${T('fit_everything')}"><ha-icon icon="mdi:fit-to-screen-outline"></ha-icon></button><button data-act="zoomin" title="${T('zoom_in')}">+</button></div>
@@ -458,7 +457,7 @@ export class FunctionsBoard extends HTMLElement {
       this._$ = {
         board: q('.board'), list: q('.list'), title: q('.title'), urtop: q('.urtop'), tools: q('.tools'), pause: q('.pause'), vp: q('.vp'),
         world: q('.world'), frames: q('.frames'), trays: q('.trays'), edges: q('.edges'), nodes: q('.nodes'), notes: q('.notes'),
-        empty: q('.empty'), frameov: q('.frameov'), framebar: q('.framebar'), nodebar: q('.nodebar'), legend: q('.legend'), loading: q('.loading'), toast: q('.toast'),
+        empty: q('.empty'), frameov: q('.frameov'), framebar: q('.framebar'), legend: q('.legend'), loading: q('.loading'), toast: q('.toast'),
         drawer: q('.drawer'), page: q('.page'), stage: q('.stage'), modal: q('.modal'), cardhint: q('.cardhint'), litbar: q('.litbar'), ttip: q('.ttip'),
         edgebar: q('.edgebar'), links: q('.links'), lh: q('.lh'), sbxpill: q('.sbxpill'), flow: q('.flow'), flowx: q('.flowx'), vtabs: q('.vtabs'), secbar: q('.secbar'), outline: q('.outline'), viewsw: q('.viewsw'), shgrip: q('.shgrip'),
       };
@@ -479,8 +478,6 @@ export class FunctionsBoard extends HTMLElement {
       vp.addEventListener('pointerdown', (e) => this._onDown(e));
       vp.addEventListener('pointermove', (e) => { if (this._linking && !this._linking.drag) this._linkMove(e); });
       vp.addEventListener('wheel', (e) => this._onWheel(e), { passive: false });
-      // (0.37.0) the list scrolls inside the board: the selected row's bar goes with it
-      this._$.outline.addEventListener('scroll', () => this._olScroll(), { capture: true, passive: true });
       // holding a finger on a box to move it must not open the phone's own menu; and when the phone says it's a long
       // press (it buzzes then), the box is picked up at that moment, whatever HOLD_MS says (0.13.0)
       vp.addEventListener('contextmenu', (e) => { if (this._drag && this._drag.touch) { e.preventDefault(); this._lift(this._drag); } });
@@ -863,7 +860,6 @@ export class FunctionsBoard extends HTMLElement {
       this._$.edges.innerHTML = '';
       this._$.frameov.hidden = true;
       this._$.framebar.hidden = true;
-      this._$.nodebar.hidden = true;
       this._els = new Map();
       this._olApply(true);
     }
@@ -1882,7 +1878,6 @@ export class FunctionsBoard extends HTMLElement {
     // What is drawn here is only the handle to draw an arrow from; the panel's own row of actions follows the
     // selection and the states (_inspBarRefresh).
     _renderNodebar() {
-      this._$.nodebar.hidden = true;
       this._positionNodebar();
       this._inspBarRefresh();
     }
@@ -2618,7 +2613,7 @@ export class FunctionsBoard extends HTMLElement {
           return;
         }
       }
-      if (e.target.closest('button, select, input, textarea, .nodebar, .framebar, .edgebar, .zoom, .legend, .toast, .litbar, .flow .ghost, .flow .fnum')) return;
+      if (e.target.closest('button, select, input, textarea, .framebar, .edgebar, .zoom, .legend, .toast, .litbar, .flow .ghost, .flow .fnum')) return;
       this._pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       this._listen(true);
       if (this._pointers.size === 2) {

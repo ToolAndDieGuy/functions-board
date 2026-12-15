@@ -42,7 +42,6 @@ export const outlinePart = {
       this._olSwitch();
       if (on) this._olDraw();
       else this._put(this._$.outline, '');
-      this._$.nodebar.style.visibility = '';
       if (!quiet) this._renderNodebar();
     },
     // the rows: every piece the board shows (the Show menu's choices and an open section apply), but no test button
@@ -131,16 +130,12 @@ export const outlinePart = {
       if (S) { S.sel = this._sel || null; S.now = (lit && lit.now) || null; }
       this._olPad();
     },
-    // the box's bar, in the list: inside the selected row, under its words (the row makes room for it)
-    // (phase 4) a row has no bar of its own: the box's actions are in the panel
-    _olBar() { this._$.outline.querySelectorAll('.olrow').forEach((el) => { if (el.style.paddingBottom) el.style.paddingBottom = ''; }); },
     // beside an open drawer (it lies over the board's right side on a wide board), the list keeps to what's left
     _olFit() {
       const ol = this._$.outline, gap = this._compact ? 0 : this._$.vp.clientWidth - this._openWidth();
       const r = gap > 0 ? gap + 'px' : '';
       if (ol.style.right !== r) ol.style.right = r;
       this._olPad();
-      if (this._olOn()) this._olBar();
     },
     // room under the last row for the bar of what is lit, so it never hides a row
     _olPad() {
@@ -150,7 +145,6 @@ export const outlinePart = {
       const pad = sheet ? sheet + 'px' : this._olOn() && !b.hidden && !b.classList.contains('covered') ? b.offsetHeight + 24 + 'px' : '';
       if (this._$.outline.style.paddingBottom !== pad) this._$.outline.style.paddingBottom = pad;
     },
-    _olScroll() { if (this._olOn() && !this._$.nodebar.hidden) this._olBar(); },
     // typed into the find field, or another order picked
     _olInput(t) {
       if (!t.classList || !t.classList.contains('olq')) return false;

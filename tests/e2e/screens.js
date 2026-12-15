@@ -156,12 +156,16 @@ const drawerWidth = (page, w) => el(page, (b, w) => { b._$.drawer.style.width = 
   await shot(page, 'key', pad(await rect(page, '.legend'), 12));
   await key(page, false);
 
-  // a box clicked: its chain lit, its bar of actions and tools (the list closed, for room)
+  // a box clicked: its chain lit, and its panel beside the board with its actions and tabs (the list closed, for room)
   await list(page, false);
-  await el(page, (b, k) => b._select(k), LEFT);
+  await el(page, (b, k) => { b._select(k); b._inspShow(); }, LEFT);
+  await fbq(page, '.drawer .iacts').waitFor({ timeout: 8000 });
+  await el(page, (b) => b._inspGo('overview'));
+  await fbq(page, '.drawer .ovw').waitFor({ timeout: 8000 });
   await frame(page, [START, CLOSED, TIMER, LEFT, CLOSE, AUTO], 1.3);
   await page.waitForTimeout(600);
   await shot(page, 'focus', await rect(page, '.main'));
+  await el(page, (b) => { b._closeDrawer(); });
 
   // the Arrows menu: how far a selection lights, which arrows show, the live checks
   await el(page, (b) => b._select(null));
@@ -271,12 +275,14 @@ const drawerWidth = (page, w) => el(page, (b, w) => { b._$.drawer.style.width = 
     const phone = await session(browser, 'owner', { mobile: true });
     await phone.page.goto(BASE + '/functions/' + garage);
     await ready(phone.page);
-    // (0.37.0) a phone opens a function as its list, with a row selected and the box's bar in it
+    // (0.37.0) a phone opens a function as its list; a row tapped has its panel as a sheet over the list
     await fbq(phone.page, '.outline .olrow').first().waitFor({ timeout: 15000 });
     await phone.page.waitForTimeout(1000);
-    await board(phone.page).evaluate((b, k) => b._select(k), TIMER);
+    await board(phone.page).evaluate((b, k) => { b._select(k); b._inspShow(); }, TIMER);
+    await fbq(phone.page, '.drawer.sheet .iacts').waitFor({ timeout: 8000 });
     await phone.page.waitForTimeout(800);
     await shot(phone.page, 'phone');
+    await board(phone.page).evaluate((b) => { b._closeDrawer(); b._select(null); });
     // the studio on a phone: the questions as one column, the live value kept in view
     if (!only || only.test('studio-phone')) {
       await board(phone.page).evaluate((b) => b._twOpen({ goal: 'sun' }));

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.37.0b4 (2026-12-15)
 
 ### Added
 - **A box's Tune, History and Where used are tabs of one panel**, with a new **Overview** first: what the box is and
@@ -17,25 +17,10 @@
   what you tapped still in sight above it; tap another row and the panel moves to it. The grip at its top goes to the
   whole screen and back (a tap, Enter, or a drag up), and dragged far down it closes. The function's own panel is a
   sheet too. The lenses and Home Assistant's editor still fill the screen.
-
-### Changed
-- **Selecting a box opens the panel on it, and the bar that floated over the box is gone.** The box's actions are at
-  the top of the panel: Edit, Turn off or Test where it has them, and the rest under **⋯ More**. Tune and Runs are the
-  panel's tabs now, and Where used is its **Uses** tab. Select another box and the panel moves to it, on the tab you
-  last used for that kind of piece; let go of the selection and it closes. A lens, Home Assistant's editor and Tune
-  with unsaved changes keep the panel as it is. The same in the list: a selected row opens the panel instead of
-  growing a row of buttons. Under a lens (History, Sandbox, Versions) the selected box's actions are a row at the top
-  of the lens; in the Sandbox they are its sandbox actions.
-- Home Assistant's own history of an entity moved from the box's bar to **More → History in Home Assistant**.
-- **Escape** with a box selected and its panel open clears the selection and closes the panel in one press.
-
-## 0.37.0b3 (2026-12-15)
-
-### Added
 - **A function as a list.** **Board | List**, beside a function's name, switches between the boxes and arrows and the
   same pieces as rows: inputs, logic, what's in the middle, outputs, what isn't wired, and what's related. Each row
-  has the piece's state, what it's wired to in a sentence, and its first problem. Select a row and the box's own
-  actions (Edit, Tune, Runs, More) open in it. Find and four orders (by what it does, by name, problems first,
+  has the piece's state, what it's wired to in a sentence, and its first problem. Select a row and its panel opens
+  beside the list, as a selected box's does. Find and four orders (by what it does, by name, problems first,
   newest first). It works with the keyboard and a screen reader.
 - **A phone opens a function as its list**, which reads better there than a graph you pan. Board is one tap away,
   and the choice is remembered separately for a phone, a wide screen and a dashboard card (which stays on Board).
@@ -47,12 +32,21 @@
   nothing). The month counts from this version on. Restart Home Assistant after updating for this part to show.
 
 ### Changed
+- **Selecting a box opens the panel on it, and the bar that floated over the box is gone.** The box's actions are at
+  the top of the panel: Edit, Turn off or Test where it has them, and the rest under **⋯ More**. Tune and Runs are the
+  panel's tabs now, and Where used is its **Uses** tab. Select another box and the panel moves to it, on the tab you
+  last used for that kind of piece; let go of the selection and it closes. A lens, Home Assistant's editor and Tune
+  with unsaved changes keep the panel as it is. The same in the list: a selected row opens the panel instead of
+  growing a row of buttons. Under a lens (History, Sandbox, Versions) the selected box's actions are a row at the top
+  of the lens; in the Sandbox they are its sandbox actions.
+- Home Assistant's own history of an entity moved from the box's bar to **More → History in Home Assistant**.
+- **Escape** with a box selected and its panel open clears the selection and closes the panel in one press.
 - **The toolbar has lenses: Now, History, Sandbox, Versions.** They take the place of Runs, Debug, Sandbox and
   Versions, and say what the board is showing of the function. Press one to open it; press it again, or **Now**, to go
   back to the board as it is. **Tune** stays a button of its own.
 - **Runs and Debug are one list: History.** What ran and what changed, newest first, with what caused each step. It
   follows along live while it's open, with a **Pause** so the list holds still while you read. Its **Runs** tab also
-  lists the earlier runs Home Assistant still keeps, however old. **Runs** on a box's bar opens History on that one
+  lists the earlier runs Home Assistant still keeps, however old. A box's **History** tab is History on that one
   piece. A run's row says when it started, what ran and how it ended, and what started it under that.
 - **A row you pick can be stepped back from.** The arrows over the list go back along what led to it, showing each
   moment on the board at once, and **Why? Follow it further back** carries on across functions as far as the logbook
