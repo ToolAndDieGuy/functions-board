@@ -18,6 +18,8 @@ export const problemsPart = {
       if (this._data) this._olApply();
       this._placeUndo(c);
       this._barRoom();
+      // what is lit keeps to the board the drawer leaves, at this width too
+      this._clock.frame('litfit', () => this._fitLitbar());
       this._renderList(); this._renderLegend();
       if (this._model && this._data) {
         // the board changed size class (window resized, phone rotated): use that size's own view

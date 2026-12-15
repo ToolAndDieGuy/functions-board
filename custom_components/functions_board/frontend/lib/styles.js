@@ -119,6 +119,10 @@ button{font:inherit;color:inherit}
 .olrow:hover{border-color:color-mix(in srgb,var(--primary-color) 50%,var(--divider-color))}
 .olrow:focus-visible{outline:2px solid var(--primary-color);outline-offset:1px}
 .olrow.sel{border-color:var(--primary-color);box-shadow:inset 0 0 0 1px var(--primary-color)}
+.olrow.lit{border-color:var(--fb-blue);box-shadow:inset var(--fb-s1) 0 0 var(--fb-blue)}
+.olrow.now{box-shadow:inset var(--fb-s1) 0 0 var(--fb-blue),inset 0 0 0 1px var(--fb-blue)}
+.olrow.unlit{background:none;border-style:dashed}
+.olrow.unlit .olname{color:var(--secondary-text-color);font-weight:normal}
 .olrow .ic{--mdc-icon-size:20px;color:var(--secondary-text-color)}
 .olrow .olt{display:flex;flex-direction:column;min-width:0}
 .olrow .olname{font-size:var(--fb-t-md);font-weight:var(--fb-w-strong);overflow-wrap:anywhere}
@@ -609,9 +613,17 @@ svg path.e.prob{stroke:var(--error-color,#db4437);stroke-dasharray:5 4}
 .hhdlg .fbsec .fbb{align-self:flex-start}
 .cause{display:flex;flex-direction:column;gap:var(--fb-s4);padding:var(--fb-s3) var(--fb-s4);overflow:auto;flex:1;min-height:0}
 .cause .vnote{margin:0}
-.cause .czlist{display:flex;flex-direction:column;gap:var(--fb-s1);max-height:240px;overflow:auto}
-.cause .czchain{display:flex;flex-direction:column}
-.cause .czarr{display:flex;justify-content:center;color:var(--secondary-text-color);--mdc-icon-size:16px}
+.cause .czlist{display:flex;flex-direction:column;max-height:240px;overflow:auto;border:1px solid var(--divider-color);border-radius:var(--fb-r2)}
+.cause .czchain{display:flex;flex-direction:column;border:1px solid var(--divider-color);border-radius:var(--fb-r2);overflow:hidden}
+.cause .dbrow{grid-template-columns:124px 18px 1fr}
+.cause .dbrow:last-child{border-bottom:0}
+.cause .dbrow .dm b{white-space:normal;overflow-wrap:anywhere}
+.cause .czacts{display:flex;flex-wrap:wrap;gap:var(--fb-s2);padding:var(--fb-s1) var(--fb-s3) var(--fb-s2);border-bottom:1px solid var(--divider-color);background:color-mix(in srgb,var(--primary-color) 14%,transparent)}
+.cause .czacts:last-child{border-bottom:0}
+.board.compact .cause .dbrow{grid-template-columns:76px 18px 1fr}
+.litbar.covered{display:none}
+.tlbar{display:flex;align-items:center;gap:var(--fb-s1)}
+.tlbar .tlpos{font-size:var(--fb-t-sm);color:var(--secondary-text-color);font-variant-numeric:tabular-nums;padding:0 var(--fb-s2)}
 .cause .fbsec .fbb{align-self:flex-start}
 .impprev{align-items:flex-start}
 .impprev p{margin:0}

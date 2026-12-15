@@ -6,6 +6,15 @@
 - **The Runs list reads like the debugger's rows**: when a run started, what ran and how it ended on one line, and what
   started it under that, colored by how it ended. It is the first of the board's lists to move onto one shared
   timeline; the debugger, Why? and the sandbox's log follow.
+- **Why? is something you step through.** What caused a change is a list of steps with the change itself picked.
+  **Step back** goes to what caused it, and on to where it began; the board shows that moment, with what led to the
+  step lit and nothing after it. A step's trace and its function are under it while it's picked.
+- **In the List, a moment picked marks the rows that led to it** and fades the rest, for a run, a step of the debugger,
+  the sandbox or Why?. The bar that names what's lit no longer covers the last rows.
+
+### Fixed
+- **On a phone, the bar that names what's lit no longer sits on top of the drawer.** It waits under the drawer and is
+  there when the drawer closes.
 
 ## 0.37.0b2 (2026-12-15)
 

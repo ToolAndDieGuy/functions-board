@@ -3298,6 +3298,11 @@ export class FunctionsBoard extends HTMLElement {
         cause: {
           'cause': () => { this._openCause(this._sel); },
           'cause-pick': (el) => { this._causePick(+el.dataset.i); },
+          'cause-step': (el) => { this._causeAt(+el.dataset.i); },
+          'tl-first': (el) => { this._tlGo(el.dataset.tl, 'first'); },
+          'tl-back': (el) => { this._tlGo(el.dataset.tl, 'back'); },
+          'tl-fwd': (el) => { this._tlGo(el.dataset.tl, 'forward'); },
+          'tl-last': (el) => { this._tlGo(el.dataset.tl, 'last'); },
           'cause-on': () => { this._causeOn(); },
           'cause-light': () => { this._causeLight(); },
           'cause-trace': (el) => { this._causeTrace(el.dataset.key, el.dataset.rid); },
@@ -3917,8 +3922,11 @@ export class FunctionsBoard extends HTMLElement {
       return d && !d.hidden && this._dw.state ? Math.max(200, W - d.offsetWidth) : W;
     }
     _fitLitbar() {
-      const r = (12 + this._$.vp.clientWidth - this._openWidth()) + 'px', b = this._$.litbar, vt = this._$.vtabs;
+      const r = (12 + this._$.vp.clientWidth - this._openWidth()) + 'px', b = this._$.litbar, vt = this._$.vtabs, d = this._$.drawer;
       if (b && !b.hidden) b.style.right = r;
+      // (0.37.0) a drawer that leaves no board to see (a phone) covers what is lit too: the bar waits under it, and is
+      // there when the drawer closes
+      if (b) b.classList.toggle('covered', !!(d && !d.hidden && this._dw.state && this._$.vp.clientWidth - d.offsetWidth < 200));
       // the version tabs and their banner keep to the part of the board the drawer leaves free too
       if (vt) vt.style.right = r;
       if (this._selFrame) this._positionFrame();

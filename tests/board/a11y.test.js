@@ -247,6 +247,12 @@ test('a11y', async ({ browser }) => {
       await el(page, (b) => b._openCause('timer.garage_open'));
       await fbq(page, '.drawer .cause .czchain').waitFor({ timeout: 8000 });
       await audit(page, 'why', found);
+      // (0.37.0) a step back along it: the step's actions under it, what led to it lit, on the board and in the list
+      await fbq(page, '.drawer .tlbar [data-act="tl-back"]').click();
+      await audit(page, 'why, a step back', found);
+      await el(page, (b) => b._olSet('list'));
+      await audit(page, 'the list, a moment lit', found);
+      await el(page, (b) => { b._olSet('board'); b._clearLit(); });
       await el(page, (b) => b._closeDrawer()); }
     // 0.17.0: Template Studio's explainer, with steps and traps (one with a fix)
     await el(page, (b, t) => b._txOpen({ template: t }), require('../tpl/corpus.json').trap_not_a_list);

@@ -5594,9 +5594,46 @@ test('0.26.0 Why? on a box: its changes, and what caused one, back to a person, 
   // the older change: its device did it
   await fbq(page, '.drawer [data-act="cause-pick"][data-i="1"]').click();
   await until(() => el(page, (b) => (b._cz.at === 1 && b._cz.chain) || null), 5000);
+  check('0.37.0 picking another change takes what the last chain lit off the board', await el(page, (b) => !b._lit && b._$.litbar.hidden));
   check('0.26.0 picking an older change explains that one: its own device or integration', /Garage open timer's own device or integration/.test(await text()), await text());
   await fbq(page, '.drawer [data-act="cause-pick"][data-i="0"]').click();
   await until(() => el(page, (b) => (b._cz.at === 0 && b._cz.chain) || null), 5000);
+  // (0.37.0) the chain is a timeline: it opens on the change asked about, the last of its steps in time
+  const stepAt = () => el(page, (b) => ({ step: b._cz.step, pos: b._$.drawer.querySelector('.tlbar .tlpos').textContent.replace(/\s+/g, ' ').trim(), on: [...b._$.drawer.querySelectorAll('.czchain .dbrow.on')].map((x) => x.dataset.i).join(),
+    off: [...b._$.drawer.querySelectorAll('.tlbar button:disabled')].map((x) => x.dataset.act).join(), acts: [...b._$.drawer.querySelectorAll('.czchain .czacts [data-act]')].map((x) => x.dataset.act).join(),
+    lit: b._lit ? [...b._lit.keys].sort().join() : '', now: b._lit ? b._lit.now : '', focus: (b.shadowRoot.activeElement && b.shadowRoot.activeElement.dataset.act) || '' }));
+  const s0 = await stepAt();
+  check('0.37.0 Why? is a timeline: its steps are the timeline\'s rows, the change asked about picked, step 4 of 4', await el(page, (b) => b._$.drawer.querySelectorAll('.czchain .dbrow[data-act="cause-step"]').length === 4 && [...b._$.drawer.querySelectorAll('.czchain .dbrow')].map((x) => x.className.match(/k-(\w+)/)[1]).join() === 'state,run,state,user')
+    && s0.step === 0 && s0.on === '0' && /^Step 4 of 4/.test(s0.pos), s0);
+  check('0.37.0 ... at the newest step there is no stepping forward, and picking it lit nothing by itself', s0.off === 'tl-fwd,tl-last' && s0.lit === '', s0);
+  check('0.37.0 ... a step has no time when the logbook gave it none (the person), and the rest have theirs', await el(page, (b) => [...b._$.drawer.querySelectorAll('.czchain .dbrow .rt')].map((x) => (x.textContent.trim() ? 't' : '-')).join('') === 'ttt-'));
+  // a step back: the run that changed it; the board shows that moment
+  await fbq(page, '.drawer .tlbar [data-act="tl-back"]').click();
+  const s1 = await stepAt();
+  check('0.37.0 Step back goes to what caused it: the run, step 3 of 4, what it can open under it', s1.step === 1 && s1.on === '1' && /^Step 3 of 4/.test(s1.pos) && s1.acts === 'cause-trace,cause-go' && s1.off === '', s1);
+  check('0.37.0 ... the board lights what led to that step, the step itself as now, and nothing after it', s1.lit === 'automation.garage_start_open_timer,cover.garage_door' && s1.now === 'automation.garage_start_open_timer', s1);
+  check('0.37.0 ... said with its number for a screen reader', await el(page, (b) => /Step 3 of 4: Garage: start open timer ran/.test(b._$.drawer.querySelector('.tlbar .tlpos').textContent)));
+  await fbq(page, '.drawer .tlbar [data-act="tl-first"]').click();
+  const s2 = await stepAt();
+  check('0.37.0 First step is where it began: the person, step 1 of 4; nothing of it is a box, so nothing stays lit', s2.step === 3 && /^Step 1 of 4/.test(s2.pos) && s2.off === 'tl-first,tl-back' && s2.lit === '', s2);
+  check('0.37.0 ... the focus stays on the bar, on the button that leads away from that end', s2.focus === 'tl-fwd', s2);
+  await fbq(page, '.drawer .tlbar [data-act="tl-fwd"]').click();
+  const s3 = await stepAt();
+  check('0.37.0 Step forward from there: the door\'s change, lit alone as now', s3.step === 2 && s3.lit === 'cover.garage_door' && s3.now === 'cover.garage_door' && s3.focus === 'tl-fwd', s3);
+  await fbq(page, '.drawer .tlbar [data-act="tl-last"]').click();
+  const s4 = await stepAt();
+  check('0.37.0 Last step: the change asked about, everything that led to it lit', s4.step === 0 && s4.lit === 'automation.garage_start_open_timer,cover.garage_door,timer.garage_open' && s4.now === 'timer.garage_open' && s4.focus === 'tl-back', s4);
+  // a row picked by hand is the same step
+  await fbq(page, '.drawer .czchain [data-act="cause-step"][data-i="1"]').click();
+  const s5 = await stepAt();
+  check('0.37.0 a step picked in the list is the same as stepping to it', s5.step === 1 && /^Step 3 of 4/.test(s5.pos) && s5.now === 'automation.garage_start_open_timer', s5);
+  // in the list view, the rows that led to the moment are marked and the rest fade
+  await el(page, (b) => b._olSet('list'));
+  const marks = await el(page, (b) => { const of = (c) => [...b._$.outline.querySelectorAll('.olrow.' + c)].map((x) => x.dataset.key).sort().join(); return { lit: of('lit'), now: of('now'), unlit: b._$.outline.querySelectorAll('.olrow.unlit').length, all: b._$.outline.querySelectorAll('.olrow').length, cur: [...b._$.outline.querySelectorAll('.olrow[aria-current="step"]')].map((x) => x.dataset.key).join() }; });
+  check('0.37.0 in the list, the rows that led to the moment are marked, the step itself as now, and the rest fade', marks.lit === 'automation.garage_start_open_timer,cover.garage_door' && marks.now === 'automation.garage_start_open_timer' && marks.cur === marks.now && marks.unlit === marks.all - 2 && marks.all > 3, marks);
+  await fbq(page, '.litbar [data-act="lit-clear"]').click();
+  check('0.37.0 ... and cleared, no row is marked or faded', await el(page, (b) => !b._lit && b._$.outline.querySelectorAll('.olrow.lit, .olrow.unlit, .olrow.now, .olrow[aria-current]').length === 0));
+  await el(page, (b) => b._olSet('board'));
   // the run's trace, at that run
   await fbq(page, '.drawer [data-act="cause-trace"]').click();
   const url = await until(() => el(page, (b) => (b._dw.state && b._dw.state.mode === 'frame' && b._dw.state.url) || null), 5000);
@@ -5611,6 +5648,19 @@ test('0.26.0 Why? on a box: its changes, and what caused one, back to a person, 
   await el(page, (b) => b._causePick(0));
   await until(() => el(page, (b) => (b._cz.chain && !b._cz.busy) || null), 5000);
   check('0.26.0 ... a trace no longer kept: the run is still there, said so, from its source', /its trace isn't kept any more/.test(await text()) && await el(page, (b) => b._cz.chain[1] && b._cz.chain[1].key === 'cover.garage_door'), await text());
+  // (0.37.0) on a phone the drawer covers the board: what is lit waits under it, and is there when it closes
+  await el(page, (b) => b._openCause('timer.garage_open'));
+  await until(() => el(page, (b) => (b._cz && !b._cz.logic && b._cz.chain && !b._cz.busy) || null), 8000);
+  await fbq(page, '.drawer .tlbar [data-act="tl-back"]').click();
+  await page.setViewportSize({ width: 412, height: 860 });
+  await until(() => el(page, (b) => b._compact && b._$.litbar.classList.contains('covered')), 5000);
+  const ph = await el(page, (b) => ({ lit: !!b._lit, hidden: b._$.litbar.hidden, shown: b._$.litbar.offsetHeight > 0, steps: b._$.drawer.querySelectorAll('.czchain .dbrow').length }));
+  check('0.37.0 on a phone, where the drawer leaves no board, the bar of what is lit waits under the drawer', ph.lit && !ph.hidden && !ph.shown && ph.steps === 4, ph);
+  await el(page, (b) => b._closeDrawer());
+  const pc = await until(() => el(page, (b) => (b._$.litbar.offsetHeight > 0 ? { h: b._$.litbar.offsetHeight, list: b._olOn(), pad: parseFloat(b._$.outline.style.paddingBottom) || 0, lit: b._$.outline.querySelectorAll('.olrow.lit').length } : null)), 5000).catch(() => null);
+  check('0.37.0 ... the drawer closed, it is there over the list, which leaves room for it under its last row', !!pc && pc.list && pc.pad >= pc.h && pc.lit === 2, pc);
+  await el(page, (b) => b._clearLit());
+  check('0.37.0 ... and cleared, the list takes the room back', await el(page, (b) => b._$.outline.style.paddingBottom === ''));
   check('0.26.0 Why?: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
