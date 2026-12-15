@@ -76,11 +76,8 @@ Above the board: the function's icon and name, then
 | **Add** | a new automation, script or helper (made in Home Assistant's own editor and added to the function when you save), a template helper from Template Studio, existing automations, scripts and helpers, or something from a recipe ([Building and editing](building.md)) |
 | **Undo**, **Redo** | take back, or do again, what the board did ([Undo and Redo](#undo-and-redo)) |
 | **Layout** | a frame, a note, Auto-arrange, which way the function flows, the Arrows menu, and what the board shows ([Layout](#layout)) |
-| **Runs** | every run of every automation and script in the function, newest first ([Debugging](debugging.md#runs)) |
+| **Now**, **History**, **Sandbox**, **Versions** | the lenses: what the board shows of the function. **Now** is the function as it is. **History** is what ran and what changed, newest first, what caused each step, and why something did or didn't run ([Debugging](debugging.md#history)). **Sandbox** tries the function on a copy of its states, with its own clock ([The sandbox](sandbox.md)). **Versions** saves the function as it is, compares, tries and makes one active ([Versions](versions.md)). Press the lens that's showing again, or **Now**, to go back |
 | **Tune** | the function's control panel: its pinned values in groups, linked values, presets and settings ([The function editor](tune.md#the-function-editor)) |
-| **Debug** | the debugger: what happens in the function, live, what caused each step, and why something did or didn't run ([Debugging](debugging.md#the-debugger)) |
-| **Sandbox** | try the function on a copy of its states, with its own clock ([The sandbox](sandbox.md)) |
-| **Versions** | save the function as it is, compare, try and make active ([Versions](versions.md)) |
 | **Pause** / **Resume** | turn off every automation in the function that's on now, and stop their runs; Resume turns only those back on |
 
 **Pause** is a function-wide off switch, for working on a system without it acting meanwhile. It remembers which
@@ -88,9 +85,9 @@ automations were on, so **Resume** doesn't turn on one you had off on purpose. W
 it would change your real automations, and the sandbox is for trying things without that. With Pause on, [Watch
 triggers](debugging.md#watch-triggers) shows what would have fired: a dry run.
 
-The panels the toolbar opens (Runs, Tune, Debug, Sandbox, Versions, and Problems, Where used, Why?) appear in a
+The panels the toolbar opens (History, Sandbox, Versions, Tune, and Problems, Where used, Why?) appear in a
 drawer beside the board, one at a time. A click on the board's empty space
-closes it, except the sandbox, the debugger and Home Assistant's editor, which stay open until you close them, so
+closes it, except the sandbox, History and Home Assistant's editor, which stay open until you close them, so
 nothing is lost; Tune stays open while it has changes not saved.
 
 ## Board or List
@@ -127,7 +124,7 @@ Test buttons and monitors live on the board only. What **Layout → Show** hides
   changed last).
 - With the keyboard: **Up** and **Down** (and **Home**, **End**) move between rows, **Space** selects, **Tab** then
   reaches the row's actions.
-- **A moment picked** (a run in [Runs](debugging.md#runs), a step of the debugger, the sandbox or
+- **A moment picked** (a row of [History](debugging.md#history), a step of the sandbox or
   [Why?](debugging.md#why-is-it-on)) marks the rows that led to it, the newest of them as the step it is at, and fades
   the rest, as the board lights its boxes. **Clear**, on the bar that names the steps, lets go.
 

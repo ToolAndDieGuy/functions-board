@@ -5199,8 +5199,8 @@
  {
   "name": "debugger: always 15 minutes back (0.26.0)",
   "file": "custom_components/functions_board/frontend/ui/debug.js",
-  "find": "logbook: null, back: this._dbgBack() }; },",
-  "replace": "logbook: null, back: DBG_BACK }; },",
+  "find": "logbook: null, back: this._dbgBack(), only: null,",
+  "replace": "logbook: null, back: DBG_BACK, only: null,",
   "suite": "board-regress",
   "only": "0.26.0 the debugger",
   "expect": "24 hours picked"
@@ -7709,7 +7709,7 @@
   "find": "const WARN = new Set(['aborted', 'timeout', 'failed_wait']);",
   "replace": "const WARN = new Set(['aborted', 'failed_wait']);",
   "suite": "timeline",
-  "expect": "its tone is how it ended"
+  "expect": "how a run ended, from Home Assistant's own word for it"
  },
  {
   "name": "timeline: an error beside finished reads as fine (0.37.0)",
@@ -7717,7 +7717,7 @@
   "find": "return errOf(r) ? 'err' : !x || x === 'finished' ? 'ok'",
   "replace": "return !x || x === 'finished' ? 'ok' : errOf(r) ? 'err'",
   "suite": "timeline",
-  "expect": "its tone is how it ended"
+  "expect": "how a run ended, from Home Assistant's own word for it"
  },
  {
   "name": "timeline: a run that didn't fire reads as still going (0.37.0)",
@@ -7869,53 +7869,17 @@
   "find": "${TONE[r.tone] ? ' ' + TONE[r.tone] : ''}",
   "replace": "",
   "suite": "board-regress",
-  "only": "0.37.0 The timeline",
+  "only": "0.37.0 History: the lenses",
   "expect": "0.37.0 its tone is how it ended"
- },
- {
-  "name": "timeline: a run's row leaves out what started it (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/debug.js",
-  "find": "sub: r.trigger || (r.domain === 'script' ? 'started' : '') });",
-  "replace": "sub: '' });",
-  "suite": "board-regress",
-  "only": "0.37.0 The timeline",
-  "expect": "0.37.0 a row says what ran and how it ended, then what started it"
- },
- {
-  "name": "timeline: a run's row leaves out how it ended (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/debug.js",
-  "find": "main: `${n ? n.name : r.item_id} · ${o.text.charAt(0).toLowerCase() + o.text.slice(1)}`,",
-  "replace": "main: `${n ? n.name : r.item_id}`,",
-  "suite": "board-regress",
-  "only": "0.37.0 The timeline",
-  "expect": "0.37.0 a row says what ran and how it ended, then what started it"
- },
- {
-  "name": "timeline: a run's row is not the run's to click (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/debug.js",
-  "find": "attrs: ` data-run=\"${i}\" data-key=\"${esc(r.key)}\" title=\"${esc(o.text)}\"`,",
-  "replace": "attrs: ` data-key=\"${esc(r.key)}\" title=\"${esc(o.text)}\"`,",
-  "suite": "board-regress",
-  "only": "0.37.0 The timeline",
-  "expect": "0.37.0 a click on a row still lights that run on the board"
- },
- {
-  "name": "timeline: the runs keep their old rows (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/debug.js",
-  "find": "return this._tlRowHtml(tlFromRun(r, i), { cls: 'run',",
-  "replace": "return this._tlRowHtml({ kind: 'other', tone: '' }, { cls: 'run',",
-  "suite": "board-regress",
-  "only": "0.37.0 The timeline",
-  "expect": "0.37.0 every stored run is a timeline row"
  },
  {
   "name": "timeline: a logbook line loses the logbook's mark (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/debug.js",
-  "find": "cls: row.kind === e.kind ? '' : 'k-' + e.kind,",
-  "replace": "cls: '',",
+  "find": "cls: [row.kind === e.kind ? '' : 'k-' + e.kind, e.old ? 'old' : '']",
+  "replace": "cls: ['', e.old ? 'old' : '']",
   "suite": "board-regress",
-  "only": "0.37.0 The timeline",
-  "expect": "0.37.0 the debugger's rows are timeline rows too"
+  "only": "0.37.0 History: the lenses",
+  "expect": "0.37.0 History's rows are the timeline's"
  },
  {
   "name": "timeline: the debugger's run that didn't fire reads as finished (0.37.0)",
@@ -7923,8 +7887,8 @@
   "find": "const tone = kind !== 'run' ? '' : e.nt ? 'muted' :",
   "replace": "const tone = kind !== 'run' ? '' :",
   "suite": "board-regress",
-  "only": "0.37.0 The timeline",
-  "expect": "0.37.0 ... a run's tone the same as in Runs"
+  "only": "0.37.0 History: the lenses",
+  "expect": "0.37.0 ... a run's tone: an error red"
  },
  {
   "name": "why: stepping back goes the wrong way along the chain (0.37.0)",
@@ -8119,5 +8083,167 @@
   "suite": "board-regress",
   "only": "0.37.0 The timeline: the sandbox",
   "expect": "0.37.0 ... colored as before"
+ },
+ {
+  "name": "lenses: History isn't shown as the lens while it's open (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "m === 'debug' || m === 'cause' || (m === 'frame' && st.back) ? 'history' : 'now';",
+  "replace": "m === 'cause' || (m === 'frame' && st.back) ? 'history' : 'now';",
+  "suite": "board-regress",
+  "only": "0.37.0 History: the lenses",
+  "expect": "0.37.0 History opens in the drawer and is the lens showing"
+ },
+ {
+  "name": "lenses: Why? isn't under the History lens (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "m === 'debug' || m === 'cause' || (m === 'frame' && st.back) ? 'history' : 'now';",
+  "replace": "m === 'debug' || (m === 'frame' && st.back) ? 'history' : 'now';",
+  "suite": "board-regress",
+  "only": "0.37.0 History: the lenses",
+  "expect": "0.37.0 Why. asked of a row opens Why. for that piece"
+ },
+ {
+  "name": "lenses: the lens showing, pressed again, stays (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "if (v === 'now' || v === cur) { if (cur !== 'now') this._closeDrawer(); return; }",
+  "replace": "if (v === 'now') { if (cur !== 'now') this._closeDrawer(); return; }",
+  "suite": "board-regress",
+  "only": "0.37.0 History: the lenses",
+  "expect": "0.37.0 the lens showing, pressed again, goes back to Now"
+ },
+ {
+  "name": "lenses: Now doesn't close the lens open (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "if (v === 'now' || v === cur) { if (cur !== 'now') this._closeDrawer(); return; }",
+  "replace": "if (v === 'now' || v === cur) { if (cur !== 'now' && v === cur) this._closeDrawer(); return; }",
+  "suite": "board-regress",
+  "only": "0.37.0 History: the lenses",
+  "expect": "0.37.0 Versions is a lens too, and Now closes it"
+ },
+ {
+  "name": "history: the earlier stored runs show among everything (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/debug.js",
+  "find": "return !e.old || tab === 'run' || !!only;",
+  "replace": "return true;",
+  "suite": "board-regress",
+  "only": "0.37.0 History: the lenses",
+  "expect": "0.37.0 All shows what its reach holds"
+ },
+ {
+  "name": "history: the earlier stored runs are left out of Runs (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/debug.js",
+  "find": "upd = { state: r.state, exec: r.script_execution, err: r.error || null, nt: !!r.not_triggered, old: t < from };",
+  "replace": "upd = { state: r.state, exec: r.script_execution, err: r.error || null, nt: !!r.not_triggered, old: t < from }; if (t < from) return;",
+  "suite": "board-regress",
+  "only": "0.37.0 History: the lenses",
+  "expect": "0.37.0 All shows what its reach holds"
+ },
+ {
+  "name": "history: oldest first (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/debug.js",
+  "find": "&& this._dbgShown(e, cur)).reverse();",
+  "replace": "&& this._dbgShown(e, cur));",
+  "suite": "board-regress",
+  "only": "0.37.0 History: the lenses",
+  "expect": "0.37.0 Runs lists every stored run, newest first"
+ },
+ {
+  "name": "history: no line before the earlier runs (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/debug.js",
+  "find": "(i === firstOld ? `<div class=\"dbrow note dbold\"",
+  "replace": "(false ? `<div class=\"dbrow note dbold\"",
+  "suite": "board-regress",
+  "only": "0.37.0 History: the lenses",
+  "expect": "0.37.0 Runs lists every stored run, newest first"
+ },
+ {
+  "name": "history: narrowed to a piece, it shows every piece's (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/debug.js",
+  "find": "if (only && e.kind !== 'note' && e.key !== only &&",
+  "replace": "if (false && e.kind !== 'note' && e.key !== only &&",
+  "suite": "board-regress",
+  "only": "0.37.0 History: the lenses",
+  "expect": "0.37.0 a box's Runs is History narrowed to that piece"
+ },
+ {
+  "name": "history: a box's Runs doesn't go to the runs (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/debug.js",
+  "find": "if (o.tab && DBG_FILTERS[o.tab]) this._dbgFlt = o.tab;",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.37.0 History: the lenses",
+  "expect": "0.37.0 a box's Runs is History narrowed to that piece"
+ },
+ {
+  "name": "history: narrowing leaves History and opens it again (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/debug.js",
+  "find": "if (this._dw.is('debug') && this._dbg && this._dbg.label === label && this._$.drawer.querySelector('.dtl')) {",
+  "replace": "if (false) {",
+  "suite": "board-regress",
+  "only": "0.37.0 History: the lenses",
+  "expect": "0.37.0 a box's Runs is History narrowed to that piece"
+ },
+ {
+  "name": "history: Show the whole function keeps the one piece (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/debug.js",
+  "find": "if (g && g.only) { g.only = null; this._renderDbg(); }",
+  "replace": "if (g && g.only) { this._renderDbg(); }",
+  "suite": "board-regress",
+  "only": "0.37.0 History: the lenses",
+  "expect": "0.37.0 ... Show the whole function is everything again"
+ },
+ {
+  "name": "history: a pause ends when the page comes back (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/debug.js",
+  "find": "this._dbg && !this._dbg.rec && !this._dbg.paused) this._dbgStart(); },",
+  "replace": "this._dbg && !this._dbg.rec) this._dbgStart(); },",
+  "suite": "board-regress",
+  "only": "0.37.0 History: the lenses",
+  "expect": "0.37.0 ... and a pause is the person's"
+ },
+ {
+  "name": "history: Pause doesn't stop it following (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/debug.js",
+  "find": "if (g.rec) { g.paused = true; this._dbgStop(false, T('hist_paused_note')); this._renderDbg(); }",
+  "replace": "if (g.rec) { g.paused = true; this._renderDbg(); }",
+  "suite": "board-regress",
+  "only": "0.37.0 History: the lenses",
+  "expect": "0.37.0 Pause: nothing is added while it is paused"
+ },
+ {
+  "name": "history: a step back forgets the chain it is stepping along (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/debug.js",
+  "find": "g.chain = steps.map((x) => x.id);\n      this._renderDbg();",
+  "replace": "g.chain = [id];\n      this._renderDbg();",
+  "suite": "board-regress",
+  "only": "0.37.0 History: the lenses",
+  "expect": "0.37.0 a row picked: what led to it is its chain"
+ },
+ {
+  "name": "history: a step of the bar replays the chain, not that moment at once (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/debug.js",
+  "find": "else this._lightSteps(steps, null, { atOnce: true });",
+  "replace": "else this._lightSteps(g.chain.map((i) => g.byId.get(i)), null, { atOnce: true });",
+  "suite": "board-regress",
+  "only": "0.37.0 History: the lenses",
+  "expect": "0.37.0 Step back goes to what led to it, on the same list"
+ },
+ {
+  "name": "history: Why. asked of a row comes back to History narrowed, not as it was (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/cause.js",
+  "find": "if (z) this._openDebug(z.back ? { keep: true } : { key: z.key });",
+  "replace": "if (z) this._openDebug({ key: z.key });",
+  "suite": "board-regress",
+  "only": "0.37.0 History: the lenses",
+  "expect": "0.37.0 ... and back is History as it was left"
+ },
+ {
+  "name": "history: Clear on the lit bar leaves the row's step bar (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "this._dbgSel = null; if (this._dbg) this._dbg.chain = null; this._renderDbg(); },",
+  "replace": "this._dbgSel = null; this._renderDbg(); },",
+  "suite": "board-regress",
+  "only": "0.37.0 History: the lenses",
+  "expect": "0.37.0 Clear lets go of the row and its step bar"
  }
 ]

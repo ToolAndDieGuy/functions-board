@@ -33,6 +33,7 @@ export const timelinePart = {
     _tlGo(which, dir) {
       if (which === 'cause') this._causeGo(dir);
       else if (which === 'flow') this._flowStep(dir);
+      else if (which === 'dbg') this._dbgStep(dir);
       const own = this.shadowRoot.querySelector(`.tlbar [data-tl="${which}"]`), bar = own && own.closest('.tlbar');
       if (!bar) return;
       const act = { first: 'tl-first', back: 'tl-back', forward: 'tl-fwd', last: 'tl-last' }, away = { first: 'forward', back: 'forward', forward: 'back', last: 'back' };

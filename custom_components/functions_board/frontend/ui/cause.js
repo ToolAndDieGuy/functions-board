@@ -11,15 +11,18 @@ export const causePart = {
        else its source), across functions and as far as the logbook goes, to a person, a device, a time or an event. Read
        only. The chain is a timeline (0.37.0): stepping back goes to what caused the step picked, and the board lights
        what led to it where its steps are boxes; the step picked opens its function or its trace.
-       Owns _cz (PARTS): { key, logic, list, at, chain, step (the chain's step picked), lit (this chain lit the board),
+       It is part of the History lens: its ← goes back to History. Owns _cz (PARTS): { key, logic, list, at, chain,
+       step (the chain's step picked), lit (this chain lit the board), back (History as it was left),
        busy, err, users, rows (a read's answers, by entity and window) }.
        ====================================================================================================== */
-    async _openCause(key) {
+    // o.at (ms): the change or run nearest that moment is the one picked (Why? asked of a row of History), else the
+    // newest. o.back: History is as it was left, to go back to.
+    async _openCause(key, o = {}) {
       const n = key && this._model && this._model.nodes.get(key);
       if (!n || !this._hass.states[key]) return;
       this._capture = null;
       const logic = n.domain === 'automation' || n.domain === 'script';
-      const z = this._cz = { key, logic, list: null, at: 0, chain: null, step: 0, lit: false, busy: true, err: '', users: (this._cz && this._cz.users) || null, rows: new Map() };
+      const z = this._cz = { key, logic, list: null, at: 0, chain: null, step: 0, lit: false, busy: true, err: '', back: !!o.back, users: (this._cz && this._cz.users) || null, rows: new Map() };
       this._dw.open('cause', { key });
       this._$.drawer.hidden = false;
       this._causeDraw();
@@ -28,7 +31,18 @@ export const causePart = {
       if (this._cz !== z) return;
       z.list = rows.filter((r) => (logic ? isRunRow(r) : r.state != null && !isRunRow(r))).sort((a, b) => b.when - a.when).slice(0, CZ_FEW);
       if (!z.users) this._ws({ type: 'config/auth/list' }, { optional: 'names of people are a nicety', fallback: [] }).then((us) => { if (this._cz === z) { z.users = new Map((us || []).map((u) => [u.id, u.name])); this._causeDraw(); } });
-      await this._causePick(0);
+      // asked of a moment: the row nearest it, when one is within two seconds
+      let i = 0;
+      if (o.at && z.list.length) {
+        const d = z.list.map((r) => Math.abs(r.when * 1000 - o.at)), best = d.indexOf(Math.min(...d));
+        if (d[best] <= 2000) i = best;
+      }
+      await this._causePick(i);
+    },
+    // back to History: as it was left when Why? was asked there, else that of this piece
+    _causeBack() {
+      const z = this._cz;
+      if (z) this._openDebug(z.back ? { keep: true } : { key: z.key });
     },
     // a box's logbook rows in a window (ms), read once per window
     async _causeRows(ent, from, to) {
@@ -180,7 +194,7 @@ export const causePart = {
         }
       }
       const listSec = z.list && z.list.length ? section({ key: 'list', title: z.logic ? P('cz_runs_n', z.list.length) : P('cz_changes_n', z.list.length), body: list }) : list;
-      this._put(d, `<div class="dhead"><span class="dtitle">${title}</span>${helpBtn('debugging#why-is-it-on', T('cz_help'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>`
+      this._put(d, `<div class="dhead">${btn({ kind: 'icon', act: 'cause-back', icon: 'mdi:arrow-left', label: T('back_to_runs') })}<span class="dtitle">${title}</span>${helpBtn('debugging#why-is-it-on', T('cz_help'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>`
         + `<div class="cause"><p class="vnote">${z.logic ? T('cz_lead_run') : T('cz_lead')}</p>${listSec}${chain}</div>`);
     },
     // the chain on the board, oldest first, as far as its steps are boxes in the open function

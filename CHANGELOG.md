@@ -3,18 +3,26 @@
 ## Unreleased
 
 ### Changed
-- **The Runs list reads like the debugger's rows**: when a run started, what ran and how it ended on one line, and what
-  started it under that, colored by how it ended. It is the first of the board's lists to move onto one shared
-  timeline; the debugger, Why? and the sandbox's log follow.
+- **The toolbar has lenses: Now, History, Sandbox, Versions.** They take the place of Runs, Debug, Sandbox and
+  Versions, and say what the board is showing of the function. Press one to open it; press it again, or **Now**, to go
+  back to the board as it is. **Tune** stays a button of its own.
+- **Runs and Debug are one list: History.** What ran and what changed, newest first, with what caused each step. It
+  follows along live while it's open, with a **Pause** so the list holds still while you read. Its **Runs** tab also
+  lists the earlier runs Home Assistant still keeps, however old. **Runs** on a box's bar opens History on that one
+  piece. A run's row says when it started, what ran and how it ended, and what started it under that.
+- **A row you pick can be stepped back from.** The arrows over the list go back along what led to it, showing each
+  moment on the board at once, and **Why? Follow it further back** carries on across functions as far as the logbook
+  goes. Why? has a way back to History as you left it.
 - **Why? is something you step through.** What caused a change is a list of steps with the change itself picked.
   **Step back** goes to what caused it, and on to where it began; the board shows that moment, with what led to the
   step lit and nothing after it. A step's trace and its function are under it while it's picked.
 - **The sandbox's steps go by the same step bar**: first, back, forward and last, where it had back and forward. Its
-  log is drawn by the same rows as Runs, the debugger and Why?, colored as before.
-- **In the List, a moment picked marks the rows that led to it** and fades the rest, for a run, a step of the debugger,
-  the sandbox or Why?. The bar that names what's lit no longer covers the last rows.
+  log is drawn by the same rows as History and Why?, colored as before.
+- **In the List, a moment picked marks the rows that led to it** and fades the rest, for a row of History, a step
+  of the sandbox or Why?. The bar that names what's lit no longer covers the last rows.
 
 ### Fixed
+- **A note in the debugger's list ("Recording again") could sit under the row after it.** Notes take their own line.
 - **On a phone, the bar that names what's lit no longer sits on top of the drawer.** It waits under the drawer and is
   there when the drawer closes.
 

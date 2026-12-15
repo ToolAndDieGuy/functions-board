@@ -129,7 +129,7 @@ The integration's options decide what the board may change in your Home Assistan
 - **Full manager**: also saves from the board's own tools (Tune, the arrow editor, the builders, Template Studio),
   deletes, runs tests that change your home, makes versions active, puts snapshots back and replaces entities.
 
-Either way, the sandbox, the debugger, Problems, Home health, Where used and Why? only read.
+Either way, the sandbox, History, Problems, Home health, Where used and Why? only read.
 [Getting started](getting-started.md#what-the-board-may-change-organize-only-and-full-manager) has the table, and
 [What it changes](what-it-changes.md) the full list.
 
@@ -145,7 +145,7 @@ The board's data is kept by the integration in Home Assistant's own storage, and
   boards save meanwhile are still taken in (["Could not save the layout"](troubleshooting.md#could-not-save-the-layout)).
 - **Yours alone**: what the board shows (the **Layout → Show** switches, the arrow kinds and how far a selection
   lights up), sections you've folded, the Key open or closed, zoom and where you are, folded sections in the sandbox
-  and Tune, the debugger's time span, and the choices dialogs remember.
+  and Tune, History's time span, and the choices dialogs remember.
 
 ## Undo, snapshots and versions
 

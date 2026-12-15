@@ -30,7 +30,7 @@ have installed.
 
 ## Finding out what happened, and what's wrong
 
-- [Debugging](debugging.md): Runs, the debugger, why an automation did or didn't run, why something is on,
+- [Debugging](debugging.md): History (every run and change, live), why an automation did or didn't run, why something is on,
   traces, Watch triggers, live checks and monitor boxes.
 - [Problems and quiet automations](problems.md): what's missing or can't work in a function, dismissing and
   ignoring, automations that never run, and the Repairs Home Assistant shows.

@@ -67,7 +67,7 @@ If it's still wrong, please [report it](#reporting-a-problem) with the automatio
 - Home Assistant keeps only the last few runs of each automation and script (five by default; `trace: stored_traces:`
   in its YAML keeps more).
 - An automation in YAML without an `id` keeps no runs.
-- The debugger's history comes from the logbook: an entity the recorder leaves out has none. Widen **From the last**
+- History comes from the logbook: an entity the recorder leaves out has none. Widen **From the last**
   for older events.
 
 ## The import grouped things wrongly

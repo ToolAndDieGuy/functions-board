@@ -104,7 +104,7 @@ marked, and its page says from what version to what.
 
 The dialog says what will happen before it does. **Tests change your Home Assistant for real**: whatever reacts to the
 change runs, and a test can't be undone. The first test of a session asks you to confirm, and each test is written to
-the logbook (so the [debugger](debugging.md#the-debugger) and [Why?](debugging.md#why-is-it-on) show "by a test").
+the logbook (so [History](debugging.md#history) and [Why?](debugging.md#why-is-it-on) show "by a test").
 
 While the [sandbox](sandbox.md) is open, Test acts on the sandbox instead, and nothing reaches your home.
 

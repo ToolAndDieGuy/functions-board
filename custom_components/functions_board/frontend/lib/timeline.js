@@ -1,5 +1,6 @@
-// The timeline (0.37.0, the rebuild's third phase): one model for every list of what happened: the stored runs, the
-// debugger's rows, a Why? chain and the sandbox's log. Pure. A row is { id, t, kind, key, tone, cause, from }:
+// The timeline (0.37.0, the rebuild's third phase): one model for every list of what happened: History's rows (the
+// logbook, the traces and the stored runs), a Why? chain and the sandbox's log. Pure. A row is
+// { id, t, kind, key, tone, cause, from }:
 //   kind   state | run | call | event | test | cond | wait | note | user | other (TL_KINDS)
 //   key    the piece it is about (a box's key), or null
 //   tone   '' | 'ok' | 'err' | 'warn' (aborted, timed out, a warning) | 'run' (going: started, still running, paused) |
@@ -19,11 +20,6 @@ const endOf = (r) => { const x = r && (r.script_execution || r.exec); return err
 
 // ---- each source's entries as rows
 
-// a stored run (trace/list, with the box's key put on it)
-export function tlFromRun(r, i) {
-  return { id: 'run:' + (r.run_id != null ? r.domain + ':' + r.item_id + ':' + r.run_id : i), t: Date.parse((r.timestamp && r.timestamp.start) || '') || 0, kind: 'run', key: r.key || null,
-    tone: r.state === 'running' ? 'run' : endOf(r), cause: null, from: r };
-}
 // a row of the debugger (ui/debug.js: state, run, call, log, test, watch, note)
 const DBG_KIND = { state: 'state', log: 'state', run: 'run', call: 'call', test: 'test', watch: 'test', note: 'note' };
 export function tlFromDebug(e) {

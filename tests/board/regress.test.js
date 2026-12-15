@@ -769,13 +769,13 @@ test('0.9.1 focus goes back to what opened a dialog or the drawer, even when the
   await page.keyboard.press('Escape');
   const back = await until(async () => { const f = await focused(); return f === 'about' ? f : null; }, 3000);
   check('0.9.1 a dialog gives focus back to its button, though the list was redrawn while it was open', back === 'about', await focused());
-  await fbq(page, '.tools [data-act="runs"]').focus();
+  await fbq(page, '.tools [data-act="lens"][data-v="history"]').focus();
   await page.keyboard.press('Enter');
   await fbq(page, '.drawer .dhead').waitFor({ timeout: 5000 }); await page.waitForTimeout(200);
   await el(page, (b) => b._renderHeader());
   await page.keyboard.press('Escape');
-  const back2 = await until(async () => { const f = await focused(); return f === 'runs' ? f : null; }, 3000);
-  check('0.9.1 ... and so does the drawer, though the toolbar was redrawn', back2 === 'runs', await focused());
+  const back2 = await until(async () => { const f = await focused(); return f === 'lens' ? f : null; }, 3000);
+  check('0.9.1 ... and so does the drawer, though the toolbar was redrawn', back2 === 'lens' && await el(page, (b) => b.shadowRoot.activeElement.dataset.v === 'history'), await focused());
   check('0.9.1 focus back: no errors', page.logs.length === 0, page.logs);
 });
 
@@ -1051,7 +1051,7 @@ test('0.11.3 versions: a version is made active, never overwritten but by Save; 
     await fbq(page, '.modal [data-act="ver-save"]').click();
     await until(async () => (await rows()).some((r) => r.name === name) || null, 8000);
   };
-  await fbq(page, '.tools [data-act="versions"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="versions"]').click();
   await fbq(page, '.drawer .vlist .vrow').first().waitFor({ timeout: 10000 });
   await newVersion('Good');
   await setAlias('Garage: left open (broken)', { actions: [] });
@@ -1404,7 +1404,7 @@ test('0.11.1 the sandbox finds the device box of what an action on a device chan
   const D = 'device:' + dev;
   await until(() => el(page, (b, [d, l]) => { if (b._model && b._model.nodes.has(d)) return true; b._open(l, true); return null; }, [D, garage]), 12000, 700);
   check('0.11.1 the device is a box on the board and its entity is not', await el(page, (b, d) => b._model.nodes.has(d) && !b._model.nodes.has('climate.heatpump'), D));
-  await fbq(page, '.tools [data-act="sandbox"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
   await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
   await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });
   await fbq(page, '.drawer .sbent').selectOption('cover.garage_door');
@@ -1469,7 +1469,7 @@ test('0.11.1 a trigger that starts both ways: a problem, said in the sandbox wit
   check('0.11.1 ... with Dismiss and Ignore for good (in sight or in its ⋯ menu, 0.21.0)', row.acts.includes('pdis') && row.acts.includes('pdis-ever'), row);
   // the sandbox says it when it happens, with Dismiss
   await el(page, (b) => b._closeDrawer());
-  await fbq(page, '.tools [data-act="sandbox"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
   await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
   await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });
   const setDoor = async (v) => {
@@ -1547,7 +1547,7 @@ test('0.11.1 the sandbox: what the automations read, with values either side of 
   await ws(page, { type: 'config/entity_registry/update', entity_id: 'script.fb_open_to', labels: [garage] });
   await el(page, (b) => b._store.changed('reg'));
   await until(() => el(page, (b, l) => { if (b._model && b._model.nodes.has('automation.fb_boot') && b._model.nodes.has('automation.fb_co2_high') && b._model.nodes.has('script.fb_open_to')) return true; b._open(l, true); return null; }, garage), 15000, 700);
-  await fbq(page, '.tools [data-act="sandbox"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
   await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
   await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });
   const D = (fn, arg) => el(page, fn, arg);
@@ -1612,7 +1612,7 @@ test('0.11.1 the sandbox: what the automations read, with values either side of 
 test('0.11.2 the sandbox: summaries, variables, undo and again, states, step-through, breakpoints, how a device answers, what if, the clock at speed, the explorer and coverage', async ({ browser, fake }) => {
   const { page } = await imported(browser);
   await openFn(page, /garage/i);
-  await fbq(page, '.tools [data-act="sandbox"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
   await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
   await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });
   const D = (fn, arg) => el(page, fn, arg);
@@ -1731,7 +1731,7 @@ test('0.11.2 the sandbox: a helper follows what it reads, by the rule functions_
   await until(() => el(page, (b, h) => !!(b._model && b._model.nodes.has(h) && b._src.get(h)) || null, HOT), 10000);
   // a config changed just now: the board let go of what helpers read, and the sandbox starts before it asks again
   await el(page, (b) => { b._src = new Map(); });
-  await fbq(page, '.tools [data-act="sandbox"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
   await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
   await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });
   const said = await el(page, (b) => b._sbx.eng.log.filter((e) => e.kind === 'note').map((e) => e.text).join(' | '));
@@ -1782,7 +1782,7 @@ test('0.11.2 the sandbox, whole home: the automations outside the function that 
   await addPiece(page, fake, 'automation.fb_far', { alias: 'Far away', mode: 'single', triggers: [{ trigger: 'state', entity_id: 'input_boolean.fb_far', to: 'on' }], conditions: [], actions: [{ action: 'input_boolean.turn_off', target: { entity_id: 'input_boolean.fb_far' } }] });
   await fake.idle(400);
   await openFn(page, /garage/i);
-  await fbq(page, '.tools [data-act="sandbox"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
   // the intro offers it
   check('0.11.2 the sandbox\'s intro offers whole home', await fbq(page, '.modal input[name="sbxwhole"]').count() === 1);
   await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
@@ -1820,7 +1820,7 @@ test('0.11.2 saved checks: edit one (name, step order and values, what it expect
       steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }],
       expect: [{ k: 'state', id: 'timer.garage_open', state: 'active' }, { k: 'ran', id: 'automation.garage_start_open_timer' }] }];
   }, garage);
-  await fbq(page, '.tools [data-act="sandbox"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
   await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
   await fbq(page, '.drawer .sbchk [data-act="chk-edit"]').click();
   // the set step up, its value changed; the time step's seconds changed; one expectation out, one added
@@ -1880,7 +1880,7 @@ test('0.11.2 the sandbox: replay a period from history, and how it compares with
       'automation.garage_closed_stop_timer': [{ s: 'on', a: { last_triggered: iso(from - 24 * H) }, lu: from / 1000 }, { s: 'on', a: { last_triggered: iso(from + 2 * H) }, lu: (from + 2 * H) / 1000 }],
     };
   };
-  await fbq(page, '.tools [data-act="sandbox"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
   await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
   await fbq(page, '.drawer .sbctl .sbhist').waitFor({ timeout: 10000 });
   const D = (fn, arg) => el(page, fn, arg);
@@ -1911,7 +1911,7 @@ test('0.11.2 the sandbox: a notification\'s buttons to press, and the messages Z
   for (const id of ['automation.fb_ask_close', 'automation.fb_on_close', 'automation.fb_z2m', 'automation.fb_frigate']) await ws(page, { type: 'config/entity_registry/update', entity_id: id, labels: [garage] });
   await fake.idle(400);
   await until(() => el(page, (b) => (b._model && b._model.nodes.has('automation.fb_on_close')) || null), 10000);
-  await fbq(page, '.tools [data-act="sandbox"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
   await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
   await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });
   const D = (fn, arg) => el(page, fn, arg);
@@ -2043,7 +2043,7 @@ test('0.11.3 versions: Save is there when no version is noted as the one made (s
   const garage = await openFn(page, /garage/i);
   const LEFT = 'automation.garage_left_open', aid = fake.states.get(LEFT).attributes.id;
   const rows = () => el(page, (b) => [...b._$.drawer.querySelectorAll('.vlist .vrow')].map((r) => ({ id: r.dataset.id || null, name: r.querySelector('.vh b').textContent, on: r.classList.contains('on'), save: !!r.querySelector('[data-act="ver-over"]') })));
-  await fbq(page, '.tools [data-act="versions"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="versions"]').click();
   await fbq(page, '.drawer .vlist .vrow').first().waitFor({ timeout: 10000 });
   await fbq(page, '.drawer [data-act="ver-new"]').first().click();
   await fbq(page, '.modal input[name="vname"]').fill('Old');
@@ -2083,7 +2083,7 @@ test('0.11.3 versions: deleting one offers to delete what only it has from Home 
   await api(page, 'POST', `config/script/config/${OID}`, { alias: 'Only in a version', sequence: [{ delay: 1 }] });
   await until(() => el(page, (b, k) => !!b._entMap.get(k) || null, KEY), 10000);
   await label(true);
-  await fbq(page, '.tools [data-act="versions"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="versions"]').click();
   await fbq(page, '.drawer .vlist .vrow').first().waitFor({ timeout: 10000 });
   await saveAs('With it');
   await label(false);
@@ -2122,7 +2122,7 @@ test('0.13.0 the sandbox\'s Press row: every trigger of the function\'s devices,
   await fake.idle(400);
   await until(() => el(page, (b) => (b._model && b._model.nodes.has('automation.fb_remote_on') && b._model.nodes.has('automation.fb_keypad_held')) || null), 10000);
   fake.calls.length = 0;
-  await fbq(page, '.tools [data-act="sandbox"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
   await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
   await fbq(page, '.drawer .sbctl .sbpress').waitFor({ timeout: 10000 });
   const asked = fake.calls.filter((c) => /^(device_automation|mqtt\/device)/.test(c.type)).map((c) => c.type + ':' + (c.msg.device_id || (c.msg.trigger || {}).device_id));
@@ -2160,7 +2160,7 @@ test('0.13.0 the sandbox\'s Z-Wave row: a value the automations listen for, repo
   await fake.idle(400);
   await until(() => el(page, (b) => (b._model && b._model.nodes.has('automation.fb_lock_secured') && b._model.nodes.has('automation.fb_lock_jammed')) || null), 10000);
   fake.calls.length = 0;
-  await fbq(page, '.tools [data-act="sandbox"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
   await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
   await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });
   check('0.13.0 the board asks for the lock\'s values', fake.calls.some((c) => c.type === 'functions_board/zwave_values' && c.msg.device_id === lock));
@@ -2228,7 +2228,7 @@ test('0.13.0 touch: a box lifts at a phone\'s long-press (half a second, or when
 test('0.13.1 the sandbox\'s controls in sections under headers, each folded away and kept so', async ({ browser }) => {
   const { ctx, page } = await imported(browser);
   await openFn(page, /garage/i);
-  await fbq(page, '.tools [data-act="sandbox"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
   await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
   await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });
   await until(() => el(page, (b) => (b._sbx && !b._sbx.busy) || null), 15000);
@@ -2268,7 +2268,7 @@ test('0.13.2 audit fixes: durations, drawer back/focus, check steps, s_missing, 
   const garage = await openFn(page, /garage/i);
 
   // 1 & 4 & 11 & Issue #72: durations, zwave/behave step text, history banner clearing, _sbxOn guard
-  await fbq(page, '.tools [data-act="sandbox"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
   await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
   await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });
   await until(() => el(page, (b) => (b._sbx && b._sbx.eng && !b._sbx.busy) || null), 15000);
@@ -2304,7 +2304,7 @@ test('0.13.2 audit fixes: durations, drawer back/focus, check steps, s_missing, 
   await fbq(page, '.drawer [data-act="close"]').click();
 
   // 3: _drawerBack vs _drawerFocusBack collision (Trace Back button & focus restoration)
-  const dbgBtn = fbq(page, '.tools [data-act="debug"]');
+  const dbgBtn = fbq(page, '.tools [data-act="lens"][data-v="history"]');
   await dbgBtn.focus();
   await dbgBtn.click();
   await fbq(page, '.drawer .dbg').waitFor({ timeout: 10000 });
@@ -2312,13 +2312,13 @@ test('0.13.2 audit fixes: durations, drawer back/focus, check steps, s_missing, 
     b._litRun = { e: { key: 'automation.garage_auto_close', run: { domain: 'automation', item_id: 'garage_auto_close', run_id: 'r1' } }, tr: null };
     b._openLitTrace();
   });
-  check('0.13.2 Trace opened from Debug sets _drawerBack to debug while keeping _drawerFocusBack as DOM element',
-    await el(page, (b) => b._drawerBack === 'debug' && b._drawerFocusBack instanceof Element));
+  check('0.13.2 Trace opened from Debug has a way back (0.37.0: the frame says so itself) while keeping _drawerFocusBack as DOM element',
+    await el(page, (b) => b._dw.state.mode === 'frame' && b._dw.state.back === true && b._lensOf() === 'history' && b._drawerFocusBack instanceof Element));
   await fbq(page, '.drawer [data-act="back"]').click();
   check('0.13.2 Trace Back button returns to Debug drawer', await el(page, (b) => b._dw.state && b._dw.state.mode === 'debug'));
   await fbq(page, '.drawer [data-act="close"]').click();
   check('0.13.2 closing drawer restores focus to the button that opened it',
-    await el(page, (b) => b.shadowRoot.activeElement && b.shadowRoot.activeElement.dataset && b.shadowRoot.activeElement.dataset.act === 'debug'));
+    await el(page, (b) => b.shadowRoot.activeElement && b.shadowRoot.activeElement.dataset && b.shadowRoot.activeElement.dataset.act === 'lens' && b.shadowRoot.activeElement.dataset.v === 'history'));
 
   // 11: _dbgCall accepts floor_id/label_id and keeps rapid same-second live repeat calls
   await dbgBtn.click();
@@ -2688,7 +2688,7 @@ test('0.16.0 Board Intelligence: Never-Fired Automations, Impact Inspector, Plai
   await el(page, (b) => b._closeDrawer());
 
   // 3. Plain-English Version Diffs: save version v1, modify automation delay/mode, open Compare & Restore dialogs
-  await fbq(page, '.tools [data-act="versions"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="versions"]').click();
   await fbq(page, '.drawer [data-act="ver-new"]').first().click();
   await fbq(page, '.modal input[name="vname"]').fill('Baseline v1');
   await fbq(page, '.modal [data-act="ver-save"]').click();
@@ -2964,11 +2964,11 @@ test('0.18.0 layout: one toolbar row (Add, Undo, Redo, Layout, the inspect tools
   const garage = await openFn(page, /garage/i);
   await page.waitForTimeout(600);
   // the toolbar
-  const acts = await fbq(page, '.tools').evaluate((t) => [...t.querySelectorAll('button')].filter((b) => !b.hidden).map((b) => b.dataset.act));
+  const acts = await fbq(page, '.tools').evaluate((t) => [...t.querySelectorAll('button')].filter((b) => !b.hidden).map((b) => (b.dataset.act === 'lens' ? 'lens:' + b.dataset.v : b.dataset.act)));
   const bar = await fbq(page, '.bar').evaluate((b) => b.getBoundingClientRect().height);
   // (0.24.0: Tune joined, after Runs)
-  check('0.18.0 the toolbar: Add, Undo, Redo, Layout, Runs, Tune, Debug, Sandbox, Versions, Pause, on one row at 1400 px',
-    JSON.stringify(acts) === JSON.stringify(['add-menu', 'undo', 'redo', 'layout-menu', 'runs', 'fn-tune', 'debug', 'sandbox', 'versions', 'pause']) && bar < 64, { acts, bar });
+  check('0.18.0 the toolbar: Add, Undo, Redo, Layout, the lenses (0.37.0: Now, History, Sandbox, Versions), Tune, Pause, on one row at 1400 px',
+    JSON.stringify(acts) === JSON.stringify(['add-menu', 'undo', 'redo', 'layout-menu', 'lens:now', 'lens:history', 'lens:sandbox', 'lens:versions', 'fn-tune', 'pause']) && bar < 64, { acts, bar });
   await fbq(page, '.tools [data-act="add-menu"]').click();
   const add = await fbq(page, '.menu').evaluate((m) => [...m.querySelectorAll('[data-act]')].map((b) => b.dataset.act));
   check('0.18.0 Add: automation, script, helper, template helper, what you have, a recipe', JSON.stringify(add) === JSON.stringify(['new-automation', 'new-script', 'new-helper', 'tw-open', 'add-existing', 'recipes']), add);
@@ -3028,10 +3028,10 @@ test('0.18.1 phone: the bottom bar\'s menus open above it, and a panel ends abov
   await page.keyboard.press('Escape');
   // a phone's gesture bar makes the bar taller (its safe area): the board makes room for all of it
   await el(page, (b) => { b._$.tools.style.paddingBottom = '40px'; b._barRoom(); });
-  await fbq(page, '.tools [data-act="runs"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="history"]').click();
   await fbq(page, '.drawer').waitFor({ timeout: 8000 });
   const [d, t] = [await box('.drawer'), await box('.tools')];
-  check('0.18.1 a panel (Runs) ends above the bottom bar, however tall the phone makes it, so its last lines can be read', d.bottom <= t.top + 1, { d, t });
+  check('0.18.1 a panel (History) ends above the bottom bar, however tall the phone makes it, so its last lines can be read', d.bottom <= t.top + 1, { d, t });
   await ctx.close();
 });
 
@@ -3338,7 +3338,7 @@ test('0.19.0 phone: Sandbox with every section expanded and overflowing panels (
   await page.waitForTimeout(800);
 
   // 1. Sandbox: open and expand every control section
-  await fbq(page, '.tools [data-act="sandbox"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
   await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
   await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });
   await el(page, (b) => {
@@ -3381,19 +3381,13 @@ test('0.19.0 phone: Sandbox with every section expanded and overflowing panels (
     return { drawerBottom: Math.round(dr.bottom), toolsTop: Math.round(tr.top), scBottom: Math.round(sr.bottom), moved };
   }, [scrollerSel]);
 
-  await fbq(page, '.tools [data-act="runs"]').click();
-  await fbq(page, '.drawer .runs').waitFor({ timeout: 5000 });
-  const runsInfo = await checkPanel(null, '.runs');
-  check('0.19.0 phone Runs panel scrolls above the bottom bar when overflowing',
-    runsInfo.drawerBottom <= runsInfo.toolsTop + 1 && runsInfo.scBottom <= runsInfo.toolsTop + 1 && runsInfo.moved > 0, runsInfo);
-
-  await fbq(page, '.tools [data-act="debug"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="history"]').click();
   await fbq(page, '.drawer .dtl').waitFor({ timeout: 5000 });
   const dbgInfo = await checkPanel(null, '.dtl');
-  check('0.19.0 phone Debug panel scrolls above the bottom bar when overflowing',
+  check('0.19.0 phone History panel scrolls above the bottom bar when overflowing',
     dbgInfo.drawerBottom <= dbgInfo.toolsTop + 1 && dbgInfo.scBottom <= dbgInfo.toolsTop + 1 && dbgInfo.moved > 0, dbgInfo);
 
-  await fbq(page, '.tools [data-act="versions"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="versions"]').click();
   await fbq(page, '.drawer .vers').waitFor({ timeout: 5000 });
   const verInfo = await checkPanel(null, '.vers');
   check('0.19.0 phone Versions panel scrolls above the bottom bar when overflowing',
@@ -3934,9 +3928,11 @@ test('0.21.0 the toolbar keeps its words at every width', async ({ browser }) =>
   const { ctx, page } = await imported(browser);
   await openFn(page, /garage/i);
   const look = () => el(page, (b) => {
-    const t = b._$.tools, shown = (a) => { const s = t.querySelector(`[data-act="${a}"] span`); return !!s && getComputedStyle(s).display !== 'none' && s.getBoundingClientRect().width > 0; };
+    // (0.37.0) a lens is named by what it shows: lens:history
+    const sel = (a) => (a.startsWith('lens:') ? `[data-act="lens"][data-v="${a.slice(5)}"]` : `[data-act="${a}"]`);
+    const t = b._$.tools, shown = (a) => { const s = t.querySelector(sel(a) + ' span'); return !!s && getComputedStyle(s).display !== 'none' && s.getBoundingClientRect().width > 0; };
     const top = (a) => { const x = b._$.urtop.querySelector(`[data-act="${a}"]`); return !!x && x.getBoundingClientRect().width > 0 && x.getBoundingClientRect().bottom <= b._$.title.getBoundingClientRect().bottom + 4; };
-    return { acts: Object.fromEntries(['add-menu', 'undo', 'redo', 'layout-menu', 'runs', 'fn-tune', 'debug', 'sandbox', 'versions'].map((a) => [a, shown(a)])), over: t.scrollWidth - t.clientWidth, compact: b._$.board.classList.contains('compact'), top: top('undo') && top('redo') };
+    return { acts: Object.fromEntries(['add-menu', 'undo', 'redo', 'layout-menu', 'lens:now', 'lens:history', 'lens:sandbox', 'lens:versions', 'fn-tune'].map((a) => [a, shown(a)])), over: t.scrollWidth - t.clientWidth, compact: b._$.board.classList.contains('compact'), top: top('undo') && top('redo') };
   });
   const all = (l, but = []) => Object.entries(l.acts).every(([a, v]) => v === !but.includes(a));
   await page.setViewportSize({ width: 1600, height: 860 });
@@ -4126,7 +4122,7 @@ test('0.21.0 Problems: two actions in sight, the rest in a ⋯ menu that closes 
 test('0.21.0 Sandbox controls: sentence-case sections, labels above, buttons, half the drawer at most', async ({ browser }) => {
   const { ctx, page } = await imported(browser);
   await openFn(page, /garage/i);
-  await fbq(page, '.tools [data-act="sandbox"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
   await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
   await fbq(page, '.drawer .sbctl .sbsec').first().waitFor({ timeout: 8000 });
   const c = await el(page, (b) => {
@@ -4164,7 +4160,7 @@ test('0.21.0 Builders: Try in sandbox on the left, Save says why it is off in Or
 test('0.21.0 Drawers: named header buttons, Debug\'s filters are tabs', async ({ browser }) => {
   const { ctx, page } = await imported(browser);
   await openFn(page, /garage/i);
-  await fbq(page, '.tools [data-act="debug"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="history"]').click();
   await fbq(page, '.drawer .dflt [role="tab"]').first().waitFor({ timeout: 8000 });
   const d = await el(page, (b) => { const x = b._$.drawer; return { named: [...x.querySelectorAll('.dhead .fbb-icon')].map((y) => y.getAttribute('aria-label')), tabs: [...x.querySelectorAll('.dflt [role="tab"]')].map((y) => y.dataset.v + (y.getAttribute('aria-selected') === 'true' ? '*' : '')) }; });
   check('0.21.0 Drawers: the header\'s buttons are named icon buttons, Close among them', d.named.length >= 2 && d.named.every(Boolean) && d.named.includes('Close'), d);
@@ -5251,8 +5247,8 @@ test('0.24.0 Tune: More menu, a helper\'s settings, pins and the function\'s Tun
   check('0.24.0 a UI helper\'s bar: Edit (its settings), Tune, History, More', tbar.join() === 'edit,tune,history,node-more', tbar);
   await el(page, (bb, k) => bb._select(k), K);
   await fbq(page, '.nodebar [data-act="runs-item"]').click();
-  const runs = await until(() => el(page, (bb) => (bb._dw.is('runs') && { key: bb._dw.state.key, title: bb._$.drawer.querySelector('.dtitle').textContent }) || null), 5000);
-  check('0.24.0 Runs on an automation\'s bar lists its own runs', runs.key === K && /Hall motion off/.test(runs.title), runs);
+  const runs = await until(() => el(page, (bb) => (bb._dw.is('debug') && bb._dbg && bb._dbg.only && { key: bb._dbg.only, tab: bb._dbgFlt, only: bb._$.drawer.querySelector('.donly').textContent }) || null), 5000);
+  check('0.24.0 Runs on an automation\'s bar lists its own runs (0.37.0: History, narrowed to it, on its Runs)', runs.key === K && runs.tab === 'run' && /Hall motion off/.test(runs.only), runs);
 
   // Tune on the helper: its settings, the duration in its own form, tried in the sandbox, saved and undone
   await el(page, (bb, k) => bb._select(k), TM);
@@ -5668,7 +5664,7 @@ test('0.26.0 Why? on a box: its changes, and what caused one, back to a person, 
 test('0.26.0 the debugger reads as far back as picked: 15 minutes to 24 hours, kept for next time', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
   await openFn(page, /garage/i);
-  await fbq(page, '.tools [data-act="debug"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="history"]').click();
   await fbq(page, '.drawer .dback [data-act="dbg-back"]').first().waitFor();
   const backAsked = () => { const xs = [...fake.subs.values()].filter((v) => v.msg.type === 'logbook/event_stream'); const x = xs[xs.length - 1]; return x ? Math.round((Date.now() - Date.parse(x.msg.start_time)) / 60000) : null; };
   const on = () => el(page, (b) => (b._$.drawer.querySelector('.dback [aria-checked="true"]') || {}).textContent || '');
@@ -5679,7 +5675,7 @@ test('0.26.0 the debugger reads as far back as picked: 15 minutes to 24 hours, k
   check('0.26.0 ... 24 hours picked: the logbook is read from 24 hours back', (await on()) === '24 hours' && Math.abs(backAsked() - 1440) <= 1, { on: await on(), back: backAsked() });
   check('0.26.0 ... and kept for next time (per person)', await el(page, (b) => b._data.ui.dbgBack === 1440));
   await el(page, (b) => b._closeDrawer());
-  await fbq(page, '.tools [data-act="debug"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="history"]').click();
   await fbq(page, '.drawer .dback [data-act="dbg-back"]').first().waitFor();
   check('0.26.0 ... the debugger opened again reads 24 hours back', (await on()) === '24 hours', await on());
   check('0.26.0 the debugger\'s reach: no errors', page.logs.length === 0, page.logs);
@@ -5692,7 +5688,7 @@ test('0.25.0 the sandbox never shows the board\'s live condition marks, even bef
   const e = await el(page, (b) => { const x = b._model.edges.find((y) => y.conds && y.conds.length); return x && x.id; });
   await el(page, (b, id) => { b._cond = new Map([[id, { ok: true, items: [] }]]); b._drawEdges(); }, e);
   check('0.25.0 outside the sandbox, a live condition mark is drawn', await el(page, (b) => b.shadowRoot.querySelectorAll('g.cres:not(.sbxc)').length > 0));
-  await fbq(page, '.tools [data-act="sandbox"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
   await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
   await until(() => el(page, (b) => b._sbxOn() || null), 8000);
   await el(page, (b, id) => { b._cond = new Map([[id, { ok: true, items: [] }]]); b._drawEdges(); }, e);
@@ -5951,7 +5947,7 @@ test('0.29.0 Quick Tune: Configure pins, orders and names values; the folds; cli
   await fbq(page, '.drawer .dhead [data-act="tune-cfg-back"]').click();
   check('0.29.0 ... and Tune shows the values worth tuning again', (await view()).head === 'Values worth tuning', null);
   await fbq(page, '.drawer .tnav [data-act="tune-runs"]').click();
-  const runs = await until(() => el(page, (bb) => (bb._dw.is('runs') && bb._dw.state.key) || null), 5000).catch(() => null);
+  const runs = await until(() => el(page, (bb) => (bb._dw.is('debug') && bb._dbg && bb._dbgFlt === 'run' && bb._dbg.only) || null), 5000).catch(() => null);
   check('0.29.0 Runs in the panel lists the automation\'s own runs', runs === K, runs);
   check('0.29.0 Quick Tune: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
@@ -7692,7 +7688,7 @@ test('0.37.0 The list: a function as rows under what each piece is to it, the bo
 test('0.37.0 The timeline: the sandbox\'s log is its rows, colored as before, and the steps of what you did go by its step bar', async ({ browser }) => {
   const { ctx, page } = await imported(browser);
   await openFn(page, /garage/i);
-  await fbq(page, '.tools [data-act="sandbox"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
   await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
   await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });
   await until(() => el(page, (b) => (b._sbx && !b._sbx.busy) || null), 15000);
@@ -7727,7 +7723,7 @@ test('0.37.0 The timeline: the sandbox\'s log is its rows, colored as before, an
   await ctx.close();
 });
 
-test('0.37.0 The timeline: the stored runs are its rows, each saying what ran, how it ended and what started it, and a click still lights the run', async ({ browser, fake }) => {
+test('0.37.0 History: the lenses, one list newest first, its Runs with the earlier stored runs, narrowed to a piece, paused, and stepped back along what led to a row', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
   await openFn(page, /garage/i);
   const ids = await el(page, (b) => Object.fromEntries(['automation.garage_left_open', 'automation.garage_start_open_timer', 'automation.garage_closed_stop_timer'].map((k) => [k, b._hass.states[k].attributes.id])));
@@ -7735,41 +7731,107 @@ test('0.37.0 The timeline: the stored runs are its rows, each saying what ran, h
   const run = (eid, min, o) => Object.assign({ domain: 'automation', item_id: ids[eid], run_id: 'r' + min, state: 'stopped', script_execution: 'finished', timestamp: { start: at(min), finish: at(min) }, trigger: 'state of cover.garage_door' }, o);
   fake.traces = [run('automation.garage_start_open_timer', 50, {}), run('automation.garage_left_open', 40, { script_execution: 'error', error: 'Door not reachable' }), run('automation.garage_left_open', 30, { script_execution: 'failed_conditions' }),
     run('automation.garage_closed_stop_timer', 20, { script_execution: 'timeout' }), run('automation.garage_start_open_timer', 10, { state: 'running', script_execution: null })];
-  await fbq(page, '.tools [data-act="runs"]').click();
-  const rows = await until(() => el(page, (b) => { const r = [...b._$.drawer.querySelectorAll('.runs .run')]; return r.length === 5 ? r.map((x) => ({ cls: x.className, key: x.dataset.key, run: x.dataset.run, t: x.querySelector('.rt').textContent, icon: (x.querySelector('ha-icon') || { getAttribute: () => null }).getAttribute('icon'), main: x.querySelector('.dm b').textContent, sub: (x.querySelector('.dm span') || {}).textContent || '', cols: getComputedStyle(x).gridTemplateColumns.split(' ').length, old: x.querySelectorAll('.rn,.ro').length })) : null; }), 10000).catch(() => null);
-  check('0.37.0 every stored run is a timeline row, newest first, with its time, the run icon and its box\'s key', !!rows && rows.every((r) => /\bdbrow\b/.test(r.cls) && /\bk-run\b/.test(r.cls) && r.icon === 'mdi:play-circle-outline' && r.t && r.cols === 3 && r.old === 0)
-    && rows.map((r) => r.key).join() === 'automation.garage_start_open_timer,automation.garage_closed_stop_timer,automation.garage_left_open,automation.garage_left_open,automation.garage_start_open_timer', rows);
-  check('0.37.0 a row says what ran and how it ended, then what started it', !!rows && rows[4].main === 'Garage: start open timer · finished' && /Garage: left open · error: Door not reachable/.test(rows[3].main) && /conditions not met/.test(rows[2].main) && /timed out/.test(rows[1].main) && /running/.test(rows[0].main)
-    && rows.every((r) => r.sub === 'state of cover.garage_door'), rows && rows.map((r) => [r.main, r.sub]));
-  check('0.37.0 its tone is how it ended: still going, timed out, not met, an error, finished', !!rows && /\bblue\b/.test(rows[0].cls) && /\bamber\b/.test(rows[1].cls) && /\bmuted\b/.test(rows[2].cls) && /\bred\b/.test(rows[3].cls) && !/\b(red|blue|amber|muted)\b/.test(rows[4].cls), rows && rows.map((r) => r.cls));
-  await fbq(page, '.drawer .runs .run').nth(4).click();
-  const lit = await until(() => el(page, (b) => (b._lit && !b._$.litbar.hidden ? { keys: [...b._lit.keys], on: [...b._$.drawer.querySelectorAll('.runs .run.on')].map((x) => x.dataset.run), bar: b._$.litbar.textContent } : null)), 10000).catch(() => null);
-  check('0.37.0 a click on a row still lights that run on the board, and marks the row', !!lit && lit.keys.includes('automation.garage_start_open_timer') && lit.on.join() === '4', lit);
+  page.allowFail = (page.allowFail || []).concat([/trace\/get/]);
+  // the lenses
+  const lens = () => el(page, (b) => ({ words: [...b._$.tools.querySelectorAll('.lens:not([hidden])')].map((x) => x.textContent.trim()).join(), on: [...b._$.tools.querySelectorAll('.lens[aria-pressed="true"]')].map((x) => x.dataset.v).join(), old: b._$.tools.querySelectorAll('[data-act="runs"],[data-act="debug"],[data-act="sandbox"],[data-act="versions"]').length, tune: b._$.tools.querySelectorAll('[data-act="fn-tune"]').length, mode: b._dw.state ? b._dw.state.mode : null }));
+  const l0 = await lens();
+  check('0.37.0 the toolbar has the lenses Now, History, Sandbox and Versions where Runs, Debug, Sandbox and Versions were; Tune stays a button; Now is the one showing', l0.words === 'Now,History,Sandbox,Versions' && l0.on === 'now' && l0.old === 0 && l0.tune === 1 && l0.mode === null, l0);
+  await fbq(page, '.tools [data-act="lens"][data-v="history"]').click();
+  await until(() => el(page, (b) => (b._dw.state && b._dw.state.mode === 'debug' && b._dbg && b._dbg.byId.has('run:r50')) || null), 10000);
+  const l1 = await lens();
+  const head = await el(page, (b) => ({ title: b._$.drawer.querySelector('.dtitle').textContent, live: b._$.drawer.querySelector('.rec .rect').textContent, on: b._$.drawer.querySelector('.rec').classList.contains('on'), pause: b._$.drawer.querySelector('.dpause button').getAttribute('aria-label') }));
+  check('0.37.0 History opens in the drawer and is the lens showing', l1.on === 'history' && l1.mode === 'debug' && /^History · Garage/.test(head.title), { l1, head });
+  check('0.37.0 ... following live, with a Pause', head.live === 'Following live' && head.on && /^Pause/.test(head.pause), head);
+  // one list, newest first; the stored runs from before its reach only among the runs
+  const list = () => el(page, (b) => [...b._$.drawer.querySelectorAll('.dtl .dbrow')].map((x) => ({ id: x.dataset.id || (x.classList.contains('dbold') ? 'OLD' : 'note'), cls: x.className, key: x.dataset.key, t: x.querySelector('.rt').textContent, main: (x.querySelector('.dm b') || x.querySelector('.dm')).textContent, sub: (x.querySelector('.dm span') || {}).textContent || '' })));
+  const tabN = () => el(page, (b) => Object.fromEntries([...b._$.drawer.querySelectorAll('.dflt [role="tab"]')].map((x) => [x.dataset.v, +x.querySelector('.fbn').textContent])));
+  const all = await list(), n0 = await tabN();
+  check('0.37.0 All shows what its reach holds (the last 15 minutes): the run from ten minutes ago, none of the earlier ones', all.filter((r) => /^run:/.test(r.id)).map((r) => r.id).join() === 'run:r10' && n0.all === 1 && n0.run === 5, { all: all.map((r) => r.id), n0 });
+  await fbq(page, '.drawer .dflt [data-act="dbg-flt"][data-v="run"]').click();
+  const runs = await list();
+  check('0.37.0 Runs lists every stored run, newest first, the earlier ones Home Assistant still keeps under a line saying so', runs.map((r) => r.id).join() === 'run:r10,OLD,run:r20,run:r30,run:r40,run:r50' && /Earlier runs Home Assistant still keeps, from before the last 15 min/.test(runs[1].main), runs.map((r) => r.id + ' ' + r.main));
+  const R = Object.fromEntries(runs.map((r) => [r.id, r]));
+  check('0.37.0 a row says what ran and how it ended, then what started it', R['run:r50'].main === 'Garage: start open timer · finished' && /Garage: left open · error: Door not reachable/.test(R['run:r40'].main) && /conditions not met/i.test(R['run:r30'].main + R['run:r30'].sub) && /timed out/.test(R['run:r20'].main) && /running/.test(R['run:r10'].main)
+    && /state of cover\.garage_door/.test(R['run:r50'].sub) && runs.filter((r) => r.id !== 'OLD').every((r) => /\bk-run\b/.test(r.cls) && r.t), runs.map((r) => [r.main, r.sub]));
+  check('0.37.0 its tone is how it ended: still going, timed out, an error, finished', /\bblue\b/.test(R['run:r10'].cls) && /\bamber\b/.test(R['run:r20'].cls) && /\bred\b/.test(R['run:r40'].cls) && !/\b(red|blue|amber|muted)\b/.test(R['run:r50'].cls), runs.map((r) => r.cls));
+  await fbq(page, '.drawer .dtl .dbrow[data-id="run:r50"]').click();
+  const lit = await until(() => el(page, (b) => (b._lit && !b._$.litbar.hidden ? { keys: [...b._lit.keys], on: [...b._$.drawer.querySelectorAll('.dtl .dbrow.on')].map((x) => x.dataset.id), step: b._$.drawer.querySelector('.dstep').hidden ? null : b._$.drawer.querySelector('.dstep .tlpos').textContent.trim(), why: b._$.drawer.querySelectorAll('.dstep [data-act="dbg-why"]').length } : null)), 10000).catch(() => null);
+  check('0.37.0 a click on a run lights it on the board and marks its row; the step bar and Why? come with it', !!lit && lit.keys.includes('automation.garage_start_open_timer') && lit.on.join() === 'run:r50' && /^Step 1 of 1/.test(lit.step) && lit.why === 1, lit);
+  // a box's Runs: History narrowed to that piece
+  await fbq(page, '.drawer .dflt [data-act="dbg-flt"][data-v="all"]').click();
   await el(page, (b) => b._select('automation.garage_left_open'));
   await barAct(page, 'runs-item');
-  const one = await until(() => el(page, (b) => (b._dw.state && b._dw.state.key ? [...b._$.drawer.querySelectorAll('.runs .run')].map((x) => x.dataset.key) : null)), 10000).catch(() => null);
-  check('0.37.0 a box\'s Runs is the same list narrowed to it', !!one && one.length === 2 && one.every((k) => k === 'automation.garage_left_open'), one);
-  // the debugger's rows are the same rows
-  await fbq(page, '.tools [data-act="debug"]').click();
-  await until(() => el(page, (b) => (b._dw.state && b._dw.state.mode === 'debug' && b._dbg) || null), 10000);
-  const dbg = await el(page, (b) => {
-    const t = Date.now();
+  await until(() => el(page, (b) => (b._dbg && b._dbg.only === 'automation.garage_left_open') || null), 10000);
+  const one = await list(), only = await el(page, (b) => ({ text: b._$.drawer.querySelector('.donly').textContent, hidden: b._$.drawer.querySelector('.donly').hidden, tab: b._dbgFlt }));
+  check('0.37.0 a box\'s Runs is History narrowed to that piece, on its runs', one.filter((r) => /^run:/.test(r.id)).map((r) => r.id).join() === 'run:r30,run:r40' && one.filter((r) => r.key).every((r) => r.key === 'automation.garage_left_open') && !one.some((r) => r.id === 'note') && !only.hidden && /Only Garage: left open/.test(only.text) && only.tab === 'run', { one: one.map((r) => r.id), only });
+  await fbq(page, '.drawer .donly [data-act="dbg-all"]').click();
+  const back = await list();
+  check('0.37.0 ... Show the whole function is everything again', back.filter((r) => /^run:/.test(r.id)).length === 5 && await el(page, (b) => b._$.drawer.querySelector('.donly').hidden && !b._dbg.only), back.map((r) => r.id));
+  // rows of every kind, newest first
+  await fbq(page, '.drawer .dflt [data-act="dbg-flt"][data-v="all"]').click();
+  const dbg = await el(page, (b, id) => {
+    const t = Date.now(), rn = (x) => ({ domain: 'automation', item_id: id, run_id: x });
     b._dbgAdd({ id: 'st:fb37', kind: 'state', t: t - 5000, key: 'cover.garage_door', state: 'open', by: { kind: 'user', text: 'Someone' } });
-    b._dbgAdd({ id: 'run:fb37a', kind: 'run', t: t - 4000, key: 'automation.garage_start_open_timer', src: 'state of cover.garage_door', state: 'stopped', exec: 'finished' });
-    b._dbgAdd({ id: 'run:fb37b', kind: 'run', t: t - 3000, key: 'automation.garage_left_open', state: 'stopped', exec: 'error', err: 'Door not reachable' });
-    b._dbgAdd({ id: 'run:fb37c', kind: 'run', t: t - 2500, key: 'automation.garage_left_open', nt: true });
+    b._dbgAdd({ id: 'run:fb37a', kind: 'run', t: t - 4000, key: 'automation.garage_start_open_timer', src: 'state of cover.garage_door', state: 'stopped', exec: 'finished', run: rn('fb37a') });
+    b._dbgAdd({ id: 'run:fb37b', kind: 'run', t: t - 3000, key: 'automation.garage_left_open', state: 'stopped', exec: 'error', err: 'Door not reachable', run: rn('fb37b') });
+    b._dbgAdd({ id: 'run:fb37c', kind: 'run', t: t - 2500, key: 'automation.garage_left_open', nt: true, run: rn('fb37c') });
     b._dbgAdd({ id: 'log:fb37', kind: 'log', t: t - 2000, key: 'cover.garage_door', text: 'Garage Door was opened' });
     b._dbgAdd({ id: 'call:fb37', kind: 'call', t: t - 1000, svc: 'cover.close_cover', ents: ['cover.garage_door'] });
     b._renderDbg();
-    const of = (id) => { const x = [...b._$.drawer.querySelectorAll('.dtl .dbrow')].find((r) => r.dataset.id === id); return x ? { tag: x.tagName, cls: x.className, act: x.dataset.act, key: x.dataset.key, icon: x.querySelector('ha-icon').getAttribute('icon'), main: x.querySelector('.dm b').textContent, sub: (x.querySelector('.dm span') || {}).textContent || '', t: x.querySelector('.rt').textContent } : null; };
-    return { st: of('st:fb37'), ok: of('run:fb37a'), err: of('run:fb37b'), nt: of('run:fb37c'), log: of('log:fb37'), call: of('call:fb37') };
-  });
-  check('0.37.0 the debugger\'s rows are timeline rows too: a change, a run, a logbook line (a change, still marked as the logbook\'s) and a call, each picked by its own id',
+    const rows = [...b._$.drawer.querySelectorAll('.dtl .dbrow')], of = (i) => { const x = rows.find((r) => r.dataset.id === i); return x ? { tag: x.tagName, cls: x.className, act: x.dataset.act, key: x.dataset.key, icon: x.querySelector('ha-icon').getAttribute('icon'), main: x.querySelector('.dm b').textContent, sub: (x.querySelector('.dm span') || {}).textContent || '', t: x.querySelector('.rt').textContent } : null; };
+    return { st: of('st:fb37'), ok: of('run:fb37a'), err: of('run:fb37b'), nt: of('run:fb37c'), log: of('log:fb37'), call: of('call:fb37'), order: rows.map((r) => r.dataset.id).filter((x) => /fb37|r10/.test(x || '')).join() };
+  }, ids['automation.garage_start_open_timer']);
+  check('0.37.0 History\'s rows are the timeline\'s: a change, a run, a logbook line (a change, still marked as the logbook\'s) and a call, each picked by its own id',
     dbg.st && /\bk-state\b/.test(dbg.st.cls) && dbg.st.act === 'dbg-pick' && dbg.st.key === 'cover.garage_door' && /Garage Door → /.test(dbg.st.main) && /Someone/.test(dbg.st.sub) && !!dbg.st.t
     && /\bk-run\b/.test(dbg.ok.cls) && /Garage: start open timer · finished/.test(dbg.ok.main) && /\bk-state\b/.test(dbg.log.cls) && /\bk-log\b/.test(dbg.log.cls) && /\bk-call\b/.test(dbg.call.cls) && /cover.close_cover → Garage Door/.test(dbg.call.main), dbg);
-  check('0.37.0 ... a run\'s tone the same as in Runs: an error red, one that didn\'t fire grayed, one that finished plain', /\bred\b/.test(dbg.err.cls) && /\bmuted\b/.test(dbg.nt.cls) && !/\b(red|muted|blue|amber)\b/.test(dbg.ok.cls) && !/\b(red|muted|blue|amber)\b/.test(dbg.st.cls), [dbg.err.cls, dbg.nt.cls, dbg.ok.cls]);
-  await el(page, (b) => b._closeDrawer());
-  page.allowFail = (page.allowFail || []).concat([/trace\/get/]);
-  check('0.37.0 The timeline (runs): nothing unknown asked', fake.unknown.length === 0, fake.unknown);
+  check('0.37.0 ... a run\'s tone: an error red, one that didn\'t fire grayed, one that finished plain', /\bred\b/.test(dbg.err.cls) && /\bmuted\b/.test(dbg.nt.cls) && !/\b(red|muted|blue|amber)\b/.test(dbg.ok.cls) && !/\b(red|muted|blue|amber)\b/.test(dbg.st.cls), [dbg.err.cls, dbg.nt.cls, dbg.ok.cls]);
+  check('0.37.0 ... newest first', dbg.order === 'call:fb37,log:fb37,run:fb37c,run:fb37b,run:fb37a,st:fb37,run:r10', dbg.order);
+  // a row picked, and a step back along what led to it
+  const stepAt = () => el(page, (b) => { const s = b._$.drawer.querySelector('.dstep'); return { sel: b._dbgSel, chain: b._dbg.chain && b._dbg.chain.join(), pos: s.hidden ? null : s.querySelector('.tlpos').textContent.replace(/\s+/g, ' ').trim(), off: [...s.querySelectorAll('.tlbar button:disabled')].map((x) => x.dataset.act).join(), on: [...b._$.drawer.querySelectorAll('.dtl .dbrow.on')].map((x) => x.dataset.id).join(), lit: b._lit ? [...b._lit.keys].sort().join() : '', now: b._lit ? b._lit.now : '', focus: (b.shadowRoot.activeElement && b.shadowRoot.activeElement.dataset.act) || '' }; });
+  await fbq(page, '.drawer .dtl .dbrow[data-id="run:fb37a"]').click();
+  await until(() => el(page, (b) => (b._lit && b._lit.keys.has('automation.garage_start_open_timer')) || null), 8000).catch(() => null);
+  const s0 = await stepAt();
+  check('0.37.0 a row picked: what led to it is its chain (the door\'s change, then the run), and it is the last step of it', s0.sel === 'run:fb37a' && s0.chain === 'st:fb37,run:fb37a' && /^Step 2 of 2: Garage: start open timer · finished/.test(s0.pos) && s0.off === 'tl-fwd,tl-last' && s0.on === 'run:fb37a', s0);
+  await fbq(page, '.drawer .dstep [data-act="tl-back"]').click();
+  const s1 = await stepAt();
+  check('0.37.0 Step back goes to what led to it, on the same list: the door\'s change, its row picked, that moment lit at once', s1.sel === 'st:fb37' && /^Step 1 of 2: Garage Door → /.test(s1.pos) && s1.on === 'st:fb37' && s1.lit === 'cover.garage_door' && s1.now === 'cover.garage_door' && s1.off === 'tl-first,tl-back' && s1.focus === 'tl-fwd', s1);
+  check('0.37.0 ... the chain stays the one of the row first picked, so there is a way forward again', s1.chain === 'st:fb37,run:fb37a', s1);
+  await fbq(page, '.drawer .dstep [data-act="tl-fwd"]').click();
+  await until(() => el(page, (b) => (b._dbgSel === 'run:fb37a' && b._lit && b._lit.keys.has('automation.garage_start_open_timer')) || null), 8000).catch(() => null);
+  const s2 = await stepAt();
+  check('0.37.0 Step forward comes back to the run, the door and the run lit', s2.sel === 'run:fb37a' && ['automation.garage_start_open_timer', 'cover.garage_door'].every((k) => s2.lit.split(',').includes(k)), s2);
+  await fbq(page, '.litbar [data-act="lit-clear"]').click();
+  check('0.37.0 Clear lets go of the row and its step bar', await el(page, (b) => !b._dbgSel && !b._dbg.chain && b._$.drawer.querySelector('.dstep').hidden && !b._lit));
+  // Pause, and following again
+  await fbq(page, '.drawer .dpause [data-act="dbg-pause"]').click();
+  const p1 = await el(page, (b) => { const n0 = b._dbg.entries.length; b._dbgNote({ kind: 'test', t: Date.now(), text: 'while paused' }); return { rec: b._dbg.rec, live: b._$.drawer.querySelector('.rec .rect').textContent, on: b._$.drawer.querySelector('.rec').classList.contains('on'), btn: b._$.drawer.querySelector('.dpause button').getAttribute('aria-label'), added: b._dbg.entries.length - n0, note: b._dbg.entries[b._dbg.entries.length - 1].text }; });
+  check('0.37.0 Pause: nothing is added while it is paused, and it says so', !p1.rec && p1.live === 'Paused' && !p1.on && /^Follow live again/.test(p1.btn) && p1.added === 0 && p1.note === 'Paused', p1);
+  await el(page, (b) => b._dbgResume());
+  check('0.37.0 ... and a pause is the person\'s: coming back to the page doesn\'t end it', await el(page, (b) => !b._dbg.rec && b._dbg.paused));
+  await fbq(page, '.drawer .dpause [data-act="dbg-pause"]').click();
+  await until(() => el(page, (b) => b._dbg.rec || null), 5000).catch(() => null);
+  const p2 = await el(page, (b) => { const n0 = b._dbg.entries.length; b._dbgNote({ kind: 'test', t: Date.now(), text: 'following' }); b._renderDbg(); return { rec: b._dbg.rec, live: b._$.drawer.querySelector('.rec .rect').textContent, added: b._dbg.entries.length - n0, again: b._dbg.entries.some((e) => e.kind === 'note' && e.text === 'Following again') }; });
+  check('0.37.0 Follow live again: it adds what happens again, and says where it took up', p2.rec && p2.live === 'Following live' && p2.added === 1 && p2.again, p2);
+  // Why? from a row, and back to History as it was
+  await fbq(page, '.drawer .dflt [data-act="dbg-flt"][data-v="state"]').click();
+  await fbq(page, '.drawer .dtl .dbrow[data-id="st:fb37"]').click();
+  await fbq(page, '.drawer .dstep [data-act="dbg-why"]').click();
+  await until(() => el(page, (b) => (b._dw.state && b._dw.state.mode === 'cause' && b._cz && b._cz.list) || null), 8000);
+  const w = await el(page, (b) => ({ key: b._cz.key, back: b._$.drawer.querySelectorAll('.dhead [data-act="cause-back"]').length, lens: [...b._$.tools.querySelectorAll('.lens[aria-pressed="true"]')].map((x) => x.dataset.v).join() }));
+  check('0.37.0 Why? asked of a row opens Why? for that piece, still under the History lens, with a way back', w.key === 'cover.garage_door' && w.back === 1 && w.lens === 'history', w);
+  await fbq(page, '.drawer .dhead [data-act="cause-back"]').click();
+  await until(() => el(page, (b) => (b._dw.state && b._dw.state.mode === 'debug') || null), 8000);
+  check('0.37.0 ... and back is History as it was left: the same tab, the same rows', await el(page, (b) => b._dbgFlt === 'state' && !b._dbg.only && b._dbg.byId.has('st:fb37') && !!b._$.drawer.querySelector('.dtl .dbrow[data-id="st:fb37"]')));
+  // the lens showing pressed again, or Now, is the board as it is
+  await fbq(page, '.tools [data-act="lens"][data-v="history"]').click();
+  const l2 = await lens();
+  check('0.37.0 the lens showing, pressed again, goes back to Now', l2.on === 'now' && l2.mode === null, l2);
+  await fbq(page, '.tools [data-act="lens"][data-v="versions"]').click();
+  await until(() => el(page, (b) => (b._dw.state && b._dw.state.mode === 'versions') || null), 8000);
+  const l3 = await lens();
+  await fbq(page, '.tools [data-act="lens"][data-v="now"]').click();
+  const l4 = await lens();
+  check('0.37.0 Versions is a lens too, and Now closes it', l3.on === 'versions' && l4.on === 'now' && l4.mode === null, { l3, l4 });
+  check('0.37.0 History: nothing unknown asked', fake.unknown.length === 0, fake.unknown);
   await ctx.close();
 });

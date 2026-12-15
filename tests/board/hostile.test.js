@@ -161,14 +161,20 @@ T_('hostile names: the tour', async ({ browser }) => {
   await closeAll(page);
   await step(page, 'delete function dialog', async () => { await el(page, (b, l) => b._deleteFnDialog(l, true), lid); await page.waitForTimeout(600); });
   await closeAll(page);
-  for (const act of ['runs', 'debug', 'versions']) {
-    await step(page, act + ' drawer', async () => { await fbq(page, `[data-act="${act}"]`).first().click(); await fbq(page, '.drawer .dhead').waitFor({ timeout: 5000 }); await page.waitForTimeout(700); });
+  // (0.37.0) the lenses: History (its list, and its runs with a row picked) and Versions
+  for (const act of ['history', 'versions']) {
+    await step(page, act + ' drawer', async () => { await fbq(page, `.tools [data-act="lens"][data-v="${act}"]`).click(); await fbq(page, '.drawer .dhead').waitFor({ timeout: 5000 }); await page.waitForTimeout(700); });
+    if (act === 'history') await step(page, 'history, a row picked', async () => {
+      await el(page, (b) => { const k = [...b._model.nodes.keys()].find((x) => b._hass.states[x] && !x.includes(':')); b._dbgAdd({ id: 'st:hostile', kind: 'state', t: Date.now() - 1000, key: k, state: 'on', by: { kind: 'user', text: b._boxName(k) } }); b._renderDbg(); });
+      await fbq(page, '.drawer .dtl .dbrow[data-id="st:hostile"]').click(); await page.waitForTimeout(500);
+      await fbq(page, '.drawer .dflt [data-act="dbg-flt"][data-v="run"]').click(); await page.waitForTimeout(300);
+    });
     await closeAll(page);
   }
   for (const key of keys) {
     await step(page, 'tune ' + key, async () => { const ok = await el(page, (b, k) => { const nd = b._model.nodes.get(k); if (!b._canTune(nd)) return false; b._openTune(nd); return true; }, key); if (ok) { await page.waitForTimeout(500); await fbq(page, '.drawer [data-act="tune-cfg"]').first().click({ timeout: 800 }).catch(() => {}); } });
     await closeAll(page);
-    await step(page, 'runs ' + key, async () => { await el(page, (b, k) => b._openRuns && b._openRuns(k), key); await page.waitForTimeout(350); });
+    await step(page, 'runs ' + key, async () => { await el(page, (b, k) => b._openDebug({ key: k, tab: 'run' }), key); await page.waitForTimeout(350); });
     await closeAll(page);
     await step(page, 'why ' + key, async () => { await el(page, (b, k) => { b._openCause(k); }, key); await page.waitForTimeout(400); });
     await closeAll(page);
@@ -180,7 +186,7 @@ T_('hostile names: the tour', async ({ browser }) => {
   await step(page, 'fn tune', async () => { await fbq(page, '[data-act="fn-tune"]').first().click(); await page.waitForTimeout(600); });
   await closeAll(page);
   await step(page, 'sandbox', async () => {
-    await fbq(page, '.tools [data-act="sandbox"]').click();
+    await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
     await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
     await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });
     await until(() => el(page, (b) => (b._sbx && !b._sbx.busy) || null), 15000);

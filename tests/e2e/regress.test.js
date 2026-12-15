@@ -637,7 +637,7 @@ test('0.7.1 sandbox flow view: closing the sandbox mid-flow leaves nothing behin
   const { page } = await imported(browser);
   await openFn(page, /garage/i);
   await el(page, (b) => { b._data.ui.sbxIntro = false; });
-  await fbq(page, '.tools [data-act="sandbox"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
   await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });
   await el(page, (b) => b._sbxDo((e) => e.userSet('cover.garage_door', 'open')));
   const mid = await until(() => el(page, (b) => (b._flow && b._$.litbar.classList.contains('flowbar') && b._$.flow.querySelector('.fnum') ? true : null)), 6000);
@@ -661,7 +661,7 @@ test('0.9.0 saved checks: a sandbox run kept with what should come of it, replay
   const lid = await openFn(page, /garage/i);
   const DOOR = 'cover.garage_door', AUTO = 'input_boolean.garage_auto_close';
   const script0 = await api(page, 'GET', 'config/script/config/close_garage');
-  await fbq(page, '.tools [data-act="sandbox"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
   await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
   await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });
   const idle = () => until(() => el(page, (b) => (b._sbx && !b._sbx.busy) || null), 20000);

@@ -9,7 +9,7 @@ every page, and [Getting started](getting-started.md) is the place to begin.
   entity / device, Template Studio), then your functions, with **Find** for anything in them and **+** for a new
   function. At its foot, Help and diagnostics and the board's mode. [The board](board.md#the-function-list)
 - **A function's header**: its name, the mode, the problems and quiet chips, and **⋮** (edit, hide, delete). Then the
-  toolbar: **Add**, **Undo**, **Redo**, **Layout**, **Runs**, **Tune**, **Debug**, **Sandbox**, **Versions**, **Pause**.
+  toolbar: **Add**, **Undo**, **Redo**, **Layout**, the lenses **Now**, **History**, **Sandbox** and **Versions**, **Tune**, **Pause**.
   [The toolbar](board.md#the-toolbar)
 - **On a narrow screen** the list opens from the list button and the toolbar is a bar along the bottom.
   [On a phone](board.md#on-a-phone-or-a-narrow-screen)
@@ -53,7 +53,7 @@ every page, and [Getting started](getting-started.md) is the place to begin.
 - **Live**: states on every box, runs as they happen, failures and unavailable entities flagged.
 - **Build from the board**: new automations, scripts and helpers in Home Assistant's own editors, arrows drawn to add
   triggers, checks and calls, recipes and the notification builder. [Building and editing](building.md)
-- **Find out what happened**: Runs, the debugger, why it did or didn't run, why something is on. [Debugging](debugging.md)
+- **Find out what happened**: History, why it did or didn't run, why something is on. [Debugging](debugging.md)
 - **Try it safely** in the sandbox, keep runs as checks, save versions. [The sandbox](sandbox.md)
 - **Find what's wrong**: problems, quiet automations, Home health, Where used. [Problems](problems.md)
 
@@ -90,10 +90,10 @@ helper the automation reads, so it can be changed live from Tune or a dashboard.
 
 ## Debugging
 
-**Runs** lists every run in the function; **Debug** shows what happens live and what caused each step, and why an
-automation did or didn't run; **Why?** follows a change back to whoever or whatever caused it.
+**History** lists what ran and what changed in the function, newest first, follows along live, and says what caused
+each step and why an automation did or didn't run; **Why?** follows a change back to whoever or whatever caused it.
 
-![The Debug panel answering "Garage: left open: why did or didn't it run?"](images/why.png)
+![History answering "Garage: left open: why did or didn't it run?"](images/why.png)
 
 [Debugging](debugging.md)
 

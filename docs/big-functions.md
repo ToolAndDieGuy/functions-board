@@ -40,7 +40,7 @@ boxes; or three alike that share arrows with two or more boxes. A box wired even
 - **One arrow** for each thing they share, drawn thicker and marked with how many arrows it stands for.
 
 **Nothing is hidden.** Every arrow a member has is one of the bundle's: pointing at a box in the tray traces the tray's
-arrow, selecting it lights it, and the debugger, the sandbox and live runs light it just as they would the box's own.
+arrow, selecting it lights it, and History, the sandbox and live runs light it just as they would the box's own.
 A problem or a live run on any member marks the tray's arrow. A tray's arrow carries no ✓ or ✕: turn bundles off
 for the function to see each member's checks.
 
@@ -102,7 +102,7 @@ an arrow at its two ends instead of drawing it across, like the off-sheet connec
 - One drawn far against the flow where the boxes are now (across the fold of a wide function, or because you moved a
   box) is a connector too.
 - **It's drawn when it matters**: while either end is selected, while a chain that runs through it is lit, and while a
-  run from the debugger or the sandbox uses it.
+  run from History or the sandbox uses it.
 - The box's **More** lists where its long arrows go (**Go to …**) and come from (**Go from …**); each takes you to the
   box at the other end.
 - A box with only long arrows is grouped as such, rather than as having no arrows.

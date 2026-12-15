@@ -38,7 +38,7 @@ test('versions', async ({ browser }) => {
   await until(() => el(page, (b, k) => b._model && b._model.nodes.has(k) || null, hEnt), 10000);
 
   // the drawer: nothing saved yet
-  await fbq(page, '.tools [data-act="versions"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="versions"]').click();
   await fbq(page, '.drawer .vlist .vrow.cur').waitFor({ timeout: 10000 });
   check('Versions opens a drawer: what\'s there now, active, not saved yet', /not saved as a version/.test(await fbq(page, '.drawer .vlist .vrow.cur').textContent()) && (await vlist(page)).length === 0);
 
@@ -104,7 +104,7 @@ test('versions', async ({ browser }) => {
 
   // restore (Full manager): what was added since is turned off this time
   await setMode(page, 'full');
-  await fbq(page, '.tools [data-act="versions"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="versions"]').click();
   await until(async () => (await vlist(page)).some((x) => x.id === vid && x.restore) || null, 10000);
   await fbq(page, `.drawer [data-act="ver-restore"][data-id="${vid}"]`).click();
   await fbq(page, '.modal .vrdlg').waitFor({ timeout: 15000 });
@@ -231,7 +231,7 @@ test('0.11.3 going back to a good version', async ({ browser }) => {
   await setMode(page, 'full');
   const label = await el(page, (b) => b._data.ui.current);
   const original = await api(page, 'GET', `config/automation/config/${LEFT_ID}`);
-  await fbq(page, '.tools [data-act="versions"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="versions"]').click();
   await fbq(page, '.drawer .vlist .vrow.cur').waitFor({ timeout: 10000 });
   const saveAs = async (name) => {
     const n = (await vlist(page)).length;

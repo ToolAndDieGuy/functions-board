@@ -94,7 +94,7 @@ with another (it offers where two may be one system, and says why) or separate i
 
 ## Debugging
 
-- **Why didn't it run?** Select an automation and the debugger lists its last runs and, for each one that stopped,
+- **Why didn't it run?** Select an automation with History open and it lists its last runs and, for each one that stopped,
   the condition that failed and the value it saw.
 - **What caused each step:** a run's chain lit on the board, with what set off each part.
 - **Live checks on the arrows:** a cross on every condition that would fail right now.
@@ -102,7 +102,7 @@ with another (it offers where two may be one system, and says why) or separate i
   that lists the events it hears.
 - **Watch triggers** on any automation, with its **Traces** a click away.
 
-![The Debug panel answering "Garage: left open: why did or didn't it run?": conditions not met, Garage Door is open (it was closed, needs open)](https://raw.githubusercontent.com/ToolAndDieGuy/functions-board/main/docs/images/why.png)
+![History answering "Garage: left open: why did or didn't it run?": conditions not met, Garage Door is open (it was closed, needs open)](https://raw.githubusercontent.com/ToolAndDieGuy/functions-board/main/docs/images/why.png)
 
 ## Everything else
 
@@ -178,7 +178,7 @@ except tests and deleting a helper that an integration set up.
 
 Before the board changes anything, it keeps a **snapshot** of what it can change (automations, scripts, scenes and helpers made in the UI, labels, categories and its own data), which **Snapshots** in the list's tools can put back, changing only what you tick.
 
-In either mode, the sandbox, the debugger, Why?, the problems check and Home health only read. The full list:
+In either mode, the sandbox, History, Why?, the problems check and Home health only read. The full list:
 [what it changes, and privacy](docs/what-it-changes.md).
 
 ## Privacy

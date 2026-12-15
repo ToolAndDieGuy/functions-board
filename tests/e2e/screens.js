@@ -180,7 +180,7 @@ const drawerWidth = (page, w) => el(page, (b, w) => { b._$.drawer.style.width = 
   await list(page, false);
 
   // Test on the garage door: a simulated state, kept on the board as a button; the debugger records it
-  await fbq(page, '[data-act="debug"]').first().click();
+  await fbq(page, '[data-act="lens"][data-v="history"]').first().click();
   await until(() => el(page, (b) => b._dbg && b._dbg.rec), 5000);
   await page.waitForTimeout(1500);
   await fbq(page, '.drawer [data-act="dbg-clear"]').click();
@@ -296,7 +296,7 @@ const drawerWidth = (page, w) => el(page, (b, w) => { b._$.drawer.style.width = 
   // the sandbox: auto-close on and the door opened, in the sandbox only; Next runs the clock to the timer
   // finishing, and what that sets off plays on the board (here at its last step, the door closing)
   if (!only || only.test('sandbox')) {
-    await fbq(page, '.tools [data-act="sandbox"]').click();
+    await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
     await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
     await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });
     await drawerWidth(page, 600);
@@ -392,7 +392,7 @@ const drawerWidth = (page, w) => el(page, (b, w) => { b._$.drawer.style.width = 
       await fbq(page, '.modal [data-act="ver-save"]').click();
       await until(() => el(page, (b, n) => b._$.drawer.querySelectorAll('.vlist .vrow:not(.cur)').length > n || null, n), 10000);
     };
-    await fbq(page, '.tools [data-act="versions"]').click();
+    await fbq(page, '.tools [data-act="lens"][data-v="versions"]').click();
     await fbq(page, '.drawer .vlist .vrow.cur').waitFor({ timeout: 10000 });
     await drawerWidth(page, 560);
     await save('Reminder only', 'A note after 15 minutes open; closes only with auto-close on.');

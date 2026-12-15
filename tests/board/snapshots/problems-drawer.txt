@@ -1,4 +1,4 @@
-style {129294 chars, #b78ff3a4}
+style {130382 chars, #3070ad02}
 div.board.m-panel.pc
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -105,21 +105,23 @@ div.board.m-panel.pc
           ha-icon icon="mdi:view-dashboard-edit-outline"
           span | Layout
         span.sep
-        button.sec data-act="runs" title="Every run of every automation and script in this function, newest first"
-          ha-icon icon="mdi:timeline-clock-outline"
-          span | Runs
+        span.lenses aria-label="What the board shows" role="group"
+          button.lens.on.sec aria-pressed="true" data-act="lens" data-v="now" title="Now: the function as it is, with live states"
+            ha-icon icon="mdi:eye-outline"
+            span | Now
+          button.lens.sec aria-pressed="false" data-act="lens" data-v="history" title="History: what ran and what changed in this function, newest first, what caused each step, and why something did or didn't run"
+            ha-icon icon="mdi:timeline-clock-outline"
+            span | History
+          button.lens.sec aria-pressed="false" data-act="lens" data-v="sandbox" title="Sandbox: try the function on a copy of its states. Nothing is sent to your devices."
+            ha-icon icon="mdi:flask-outline"
+            span | Sandbox
+          button.lens.sec.vonly aria-pressed="false" data-act="lens" data-v="versions" title="Versions: save this function as it is, compare, try a saved version in the sandbox, and make one active"
+            ha-icon icon="mdi:history"
+            span | Versions
+        span.sep
         button.sec data-act="fn-tune" title="The values pinned in this function, from all its parts, to change and try together"
           ha-icon icon="mdi:tune-variant"
           span | Tune
-        button.sec data-act="debug" title="Debugger: what happens in this function, live, what caused each step, and why something did or didn't run"
-          ha-icon icon="mdi:bug-outline"
-          span | Debug
-        button.sec data-act="sandbox" title="Sandbox: try the function on a copy of its states. Nothing is sent to your devices."
-          ha-icon icon="mdi:flask-outline"
-          span | Sandbox
-        button.sec.vonly data-act="versions" title="Versions: save this function as it is, compare, try a saved version in the sandbox, and make one active"
-          ha-icon icon="mdi:history"
-          span | Versions
         button.pause.sec data-act="pause" data-sig="4/4/-" title="Turn off the 4 automations that are on now and stop their runs; Resume turns only those back on"
           ha-icon icon="mdi:pause-circle-outline"
           span | Pause

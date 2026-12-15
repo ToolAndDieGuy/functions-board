@@ -49,7 +49,7 @@ markup of its own.
    the primary tint, `role="radiogroup"`; the arrow keys move along it. Entity/Device, This function/Whole home,
    Guided/Custom, 30/90 days.
 5. **Tabs**, for switching between views of one thing: underlined, `role="tablist"`, a count in the tab's label
-   where it helps. Import, the sandbox's lower panel, Debug's All/Changes/Runs.
+   where it helps. Import, the sandbox's lower panel, History's All/Changes/Runs.
 6. **Filter chips**, only for filters that add up: Import's kinds.
 7. **Field.** Label above, `--fb-h-form` tall, the theme's field colors. A native `<select>` for short fixed
    choices. **Every entity, device, area or label pick is Home Assistant's own picker (`ha-selector`)**, in every
@@ -90,7 +90,8 @@ acts on and how often it's used.
 - **Why?** (0.26.0) is the first item of a box's More (understand): "Why is it {state}?", or "What started it?" on an
   automation or script. It's a drawer (mode `cause`), as Where used is: a question about one box, answered beside it.
 - **The function** (the toolbar): Add, Undo and Redo, Layout (what goes where, and **Show**: what the board shows),
-  Runs, Tune (the function's pinned values), Debug, Sandbox, Versions, Pause. The toolbar keeps its words.
+  the lenses (Now, History, Sandbox, Versions: what the board shows of the function, one at a time), Tune (the
+  function's pinned values), Pause. The toolbar keeps its words.
 - **One box** (its bar, when selected): what's used most, as buttons, in this order: **Edit** (Home Assistant's own
   editor or settings), **Tune** (when there's something to tune), **Runs** or **History**, then **More**. More holds
   the rest in groups (understand it, try it, change it, its place on the board, delete it) and only what applies to
@@ -98,7 +99,7 @@ acts on and how often it's used.
   than Runs.
 - **One thing at a time beside the board** (the drawer, `lib/drawer.js`): opening one closes the last; a click on the
   board's empty space closes it, unless that would lose what the board can't keep (Home Assistant's editor, a sandbox,
-  the debugger's recording, Tune with changes not saved).
+  History following live, Tune with changes not saved).
 - **Tune** (0.29.0, Quick Tune): what's changed most first, the rest folded. A value is a row: its label (bold) with
   the step it's in under it, its control on the right (stacked on a phone, and for long text); one control per value
   anywhere in the panel. Choosing what shows first is its own view (**Configure**, with ← and Done), not pins on every
