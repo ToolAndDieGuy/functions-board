@@ -1,9 +1,9 @@
-import { btn, clock, clockShort, dialogOpen, errText, esc, FULL_ONLY_TEST, helpBtn, NO_MONITOR, OUTCOME, P, parseLoose, scalar, shorten, T, TARGET_KEYS, TEST_WARN, TGT_RE, toList, TPL_RE, whyStopped, XW } from '../lib/index.js';
+import { btn, clock, clockShort, dialog, dialogFoot, dialogOpen, errText, esc, FULL_ONLY_TEST, helpBtn, NO_MONITOR, OUTCOME, P, parseLoose, scalar, shorten, T, TARGET_KEYS, TEST_WARN, TGT_RE, toList, TPL_RE, whyStopped, XW } from '../lib/index.js';
 
 export const toolsPart = {
     /* ======================================================================================================
        part: tools: the developer tools on the board: test steps, monitors, watched triggers, the messages drawer Owns
-       _pendingTest, _tw, _monSubs, _monData, _monCount, _monKind, _testLog, _testOk, _msgs, _impactTok (PARTS): only its own
+       _pendingTest, _tw, _monSubs, _monData, _monCount, _monKind, _testLog, _msgs, _impactTok (PARTS): only its own
        methods use them; the other parts ask its methods.
        ====================================================================================================== */
     // keep a box in place: Auto-arrange (and an import's) leaves it where it is
@@ -79,7 +79,7 @@ export const toolsPart = {
       const spec = t.specs.find((s) => s.id === t.pick) || t.specs[0];
       const m = this._$.modal;
       m.hidden = false;
-      m.innerHTML = `${dialogOpen({ help: 'testing#tests', cls: 'tdlg', icon: 'mdi:test-tube', title: `${T('test_4', { name: esc(n.name) })}` })}${t.specs.length > 1 ? `<div class="tchoice">${t.specs.map((s) => `<button class="chip ${s.id === spec.id ? 'on' : ''}" data-act="test-pick" data-id="${esc(s.id)}">${esc(s.text)}</button>`).join('')}</div>` : `<div class="tone">${esc(spec.text)}</div>`}${spec.fields.length ? `<div class="tfields">${spec.fields.map((f, i) => this._fieldHTML(f, i, t.vals)).join('')}</div>` : ''}<div class="hint twhat"></div>${this._testOk ? '' : `<div class="warnbox"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${esc(TEST_WARN)}</span></div>`}${t.toolId ? '' : `<label class="chk"><input type="checkbox" name="keep">${T('keep_this_test_on_the')}</label>`}</div><footer class="dft"><div class="dftl">${t.toolId ? `<button type="button" class="fbb fbb-text" data-act="test-save"><span>${T('save')}</span></button>` : ''}</div><div class="dftr"><button type="button" class="fbb fbb-text" data-act="modal-cancel"><span>${T('cancel')}</span></button><button type="button" class="fbb fbb-primary" data-act="test-run"><span>${T('run_test')}</span></button></div></footer></div>`;
+      m.innerHTML = `${dialogOpen({ help: 'testing#tests', cls: 'tdlg', icon: 'mdi:test-tube', title: `${T('test_4', { name: esc(n.name) })}` })}${t.specs.length > 1 ? `<div class="tchoice">${t.specs.map((s) => `<button class="chip ${s.id === spec.id ? 'on' : ''}" data-act="test-pick" data-id="${esc(s.id)}">${esc(s.text)}</button>`).join('')}</div>` : `<div class="tone">${esc(spec.text)}</div>`}${spec.fields.length ? `<div class="tfields">${spec.fields.map((f, i) => this._fieldHTML(f, i, t.vals)).join('')}</div>` : ''}<div class="hint twhat"></div>${this._sbxOn() ? `<div class="okbox"><ha-icon icon="mdi:flask-outline"></ha-icon><span>${T('test_in_sbx')}</span></div>` : `<div class="warnbox"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${esc(TEST_WARN)}</span></div>`}${t.toolId ? '' : `<label class="chk"><input type="checkbox" name="keep">${T('keep_this_test_on_the')}</label>`}</div>${this._testFoot(!!t.toolId)}</div>`;
       this._mountFields(spec);
       this._testWhat();
     },
@@ -175,7 +175,20 @@ export const toolsPart = {
       };
       el.textContent = (test ? this._describeTest(test) + '. ' : '') + (extra[spec.kind] || '');
     },
-    async _testRunDlg(saveOnly) {
+    // (0.37.0) A test belongs to the sandbox. Under the Sandbox lens there is one way to run it: there. Anywhere else
+    // the main button tries it in the sandbox (opening it), and Run for real is the other, said to change the home.
+    _testFoot(saved) {
+      const save = saved ? [btn({ kind: 'text', act: 'test-save', text: T('save') })] : [];
+      if (this._sbxOn()) return dialogFoot({ left: save, primary: { act: 'test-run', text: T('test_try') } });
+      return dialogFoot({ left: save.concat([btn({ kind: 'danger', act: 'test-run', text: T('test_for_real') })]), primary: { act: 'test-run-sbx', text: T('test_try') } });
+    },
+    // in the sandbox, opened for it when it isn't (its opening dialog is skipped: the person just chose the sandbox)
+    async _testTry(test) {
+      if (!this._sbxOn()) await this._openSandbox();
+      if (this._sbxOn() && this._sbx && !this._sbx.busy) return this._sbxTest(test);
+      return false;
+    },
+    async _testRunDlg(saveOnly, sbx) {
       const t = this._tst;
       if (!t) return;
       const spec = t.specs.find((s) => s.id === t.pick) || t.specs[0];
@@ -188,7 +201,8 @@ export const toolsPart = {
       else if (keep) this._keepTest(test);
       this._tst = null;
       this._closeModal();
-      if (!saveOnly) await this._doTest(test);
+      if (saveOnly) return;
+      if (sbx) await this._testTry(test); else await this._doTest(test);
     },
     async _execTest(t) {
       const id = t.target;
@@ -214,7 +228,6 @@ export const toolsPart = {
     async _doTest(test) {
       if (this._sbxOn()) return this._sbxTest(test);
       if (!this._full()) { this._toast(FULL_ONLY_TEST); return false; }
-      this._testOk = true;
       let err = null;
       try { await this._execTest(test); } catch (e) { err = errText(e); }
       this._logTest(test, err);
@@ -258,28 +271,32 @@ export const toolsPart = {
       this._save(); this._syncTools(); this._place(); this._render();
       this._layoutStep(label, before, T('remove_a_box'));
     },
+    // (0.37.0) Under the Sandbox lens a test button acts on the sandbox, at once: nothing there changes the home, so it
+    // needs no Full manager and no question. Anywhere else it asks first, every time: try it there, or run it for real.
     async _toolRun(id) {
       const t = this._toolById(id);
       if (!t || t.type !== 'inject') return;
-      if (!this._full()) { this._toast(FULL_ONLY_TEST); return; }
       const k = t.test.target;
       if (!this._model.nodes.has(k) && !this._hass.states[k] && !/^(event|mqtt|nact|svc):/.test(k)) { this._toast(T('what_this_test_changes_is')); return; }
       const el = this._els.get('tool:' + id);
       if (el) { el.classList.remove('pulse'); void el.offsetWidth; el.classList.add('pulse'); }
-      if (!this._testOk) { this._confirmTest(t.test); return; }
-      await this._doTest(t.test);
+      if (this._sbxOn()) { await this._sbxTest(t.test); return; }
+      this._confirmTest(t.test);
     },
-    // the first test of a session, from a kept test button: say what tests do, once
+    // a test button pressed outside the sandbox: what it would do, and the two ways to do it
     _confirmTest(test) {
       this._pendingTest = test;
-      const m = this._$.modal;
+      const m = this._$.modal, full = this._full();
       m.hidden = false;
-      m.innerHTML = `${dialogOpen({ help: 'testing#tests', title: `${T('run_this_test_2')}` })}<div class="tone">${esc(this._describeTest(test))}</div><div class="warnbox"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${esc(TEST_WARN)}</span></div><div class="hint">${T('the_board_asks_once_per')}</div></div><footer class="dft"><div class="dftr"><button type="button" class="fbb fbb-text" data-act="modal-cancel"><span>${T('cancel')}</span></button><button type="button" class="fbb fbb-primary" data-act="test-confirm"><span>${T('run_test')}</span></button></div></footer></div>`;
+      m.innerHTML = dialog({ help: 'testing#tests', icon: 'mdi:test-tube', title: T('test_how_title'), lead: esc(this._describeTest(test)),
+        body: `<div class="okbox"><ha-icon icon="mdi:flask-outline"></ha-icon><span>${T('test_how_try')}</span></div>`
+          + `<div class="warnbox"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${esc(TEST_WARN)}${full ? '' : ' ' + esc(FULL_ONLY_TEST) + '.'}</span></div>`,
+        foot: dialogFoot({ left: [btn({ kind: 'danger', act: 'test-confirm', text: T('test_for_real'), disabled: !full, title: full ? undefined : FULL_ONLY_TEST })], primary: { act: 'test-sbx', text: T('test_try') } }) });
     },
     _toolHTML(n) {
       const t = n.tool, pos = `left:${n.x}px;top:${n.y}px;width:${n.w}px;height:${n.h}px`;
       if (t.type === 'inject') {
-        return `<div class="node tool t-inj" data-key="${esc(n.key)}" role="button" tabindex="-1" style="${pos}"><button class="tplay" data-act="tool-run" data-tid="${esc(t.id)}" title="${esc(this._full() ? T('run_this_test') : FULL_ONLY_TEST)}"><ha-icon icon="mdi:play"></ha-icon></button>`
+        return `<div class="node tool t-inj" data-key="${esc(n.key)}" role="button" tabindex="-1" style="${pos}"><button class="tplay" data-act="tool-run" data-tid="${esc(t.id)}" title="${esc(T('run_this_test'))}"><ha-icon icon="mdi:play"></ha-icon></button>`
           + `<div class="txt"><div class="name">${esc(n.name)}</div><div class="sub"></div></div></div>`;
       }
       return `<div class="node tool t-mon" data-key="${esc(n.key)}" role="button" tabindex="-1" style="${pos}"><div class="mhead"><ha-icon icon="mdi:monitor-eye"></ha-icon><span class="name">${esc(n.name)}</span><span class="mcnt"></span></div>`
