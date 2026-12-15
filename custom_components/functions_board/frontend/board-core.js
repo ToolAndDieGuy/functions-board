@@ -1828,6 +1828,7 @@ export class FunctionsBoard extends HTMLElement {
     }
     _select(key) {
       if (key) this._secReveal(key);
+      const was = this._sel;
       this._sel = key && this._model && this._model.nodes.has(key) ? key : null;
       if (this._selFrame) this._selectFrame(null);
       // a selected box's arrows stay traced through the shared lines they're on (how a touch screen traces them)
@@ -1839,7 +1840,7 @@ export class FunctionsBoard extends HTMLElement {
       if (this._sbxOn() && this._sel && !this._sel.includes(':') && this._sbx.eng.get(this._sel)) this._sbxPick(this._sel);
       // the panel keeps to the selection: a box's panel moves with it and closes when it's let go (a click or a key
       // on a box also opens it: _inspFollow(true) where those are handled)
-      this._inspFollow(false);
+      this._inspFollow(false, was);
     }
     _applyFocus() {
       this._computeFocus();

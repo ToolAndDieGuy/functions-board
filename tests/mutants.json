@@ -8585,8 +8585,8 @@
  {
   "name": "panel: the selection let go leaves the box's panel open (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/inspector.js",
-  "find": "if (!n) { if (box) this._closeDrawer(); return; }",
-  "replace": "if (!n) return;",
+  "find": "if (box && own !== false) this._closeDrawer(); else this._inspBarRefresh(); return; }",
+  "replace": "this._inspBarRefresh(); return; }",
   "suite": "board-regress",
   "only": "0.37.0 The panel follows",
   "expect": "0.37.0 the selection let go closes its panel"
@@ -8594,8 +8594,8 @@
  {
   "name": "panel: the selection let go closes what isn't a box's (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/inspector.js",
-  "find": "if (!n) { if (box) this._closeDrawer(); return; }",
-  "replace": "if (!n) { this._closeDrawer(); return; }",
+  "find": "if (box && own !== false) this._closeDrawer(); else this._inspBarRefresh(); return; }",
+  "replace": "this._closeDrawer(); return; }",
   "suite": "board-regress",
   "only": "0.37.0 The panel follows",
   "expect": "0.37.0 ... but not the function's own"
@@ -8657,7 +8657,7 @@
  {
   "name": "panel: the selection changed some other way opens a panel over what is open (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/inspector.js",
-  "find": "      if (!box && !asked) return;\n",
+  "find": "      if (!asked && (!box || own === false)) { this._inspBarRefresh(); return; }\n",
   "replace": "",
   "suite": "board-regress",
   "only": "0.37.0 The panel follows",
@@ -8814,5 +8814,23 @@
   "suite": "board-regress",
   "only": "0.37.0 The panel follows",
   "expect": "0.37.0 ... the selection let go, the row is empty and the lens stays"
+ },
+ {
+  "name": "panel: a selection changing behind another box's panel closes it (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "if (box && own !== false) this._closeDrawer(); else this._inspBarRefresh(); return; }",
+  "replace": "if (box) this._closeDrawer(); else this._inspBarRefresh(); return; }",
+  "suite": "board-regress",
+  "only": "0.37.0 The panel follows",
+  "expect": "0.37.0 a box's Tune opened for a box that isn't the selection stays"
+ },
+ {
+  "name": "panel: a box's Tune opened just after its selection was let go is closed (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "S.own = this._inspBox() && S.key === was;",
+  "replace": "S.own = true;",
+  "suite": "board-regress",
+  "only": "0.37.0 The panel follows",
+  "expect": "0.37.0 a box's Tune opened right after the selection was let go stays"
  }
 ]

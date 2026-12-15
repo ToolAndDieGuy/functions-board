@@ -7988,7 +7988,7 @@ test('0.37.0 The panel follows the selection: a box clicked opens its panel, the
   const K = 'automation.garage_left_open', D = 'cover.garage_door';
   const at = () => el(page, (b) => ({ mode: b._dw.state ? b._dw.state.mode : null, key: b._insp ? b._insp.key : null, sel: b._sel, acts: [...b._$.drawer.querySelectorAll('.iacts button[data-act]')].map((x) => x.dataset.act).join(), float: !b._$.nodebar.hidden,
     inPanel: !!(b.shadowRoot.activeElement && b.shadowRoot.activeElement.closest('.drawer')), focus: (b.shadowRoot.activeElement && (b.shadowRoot.activeElement.dataset.key || b.shadowRoot.activeElement.dataset.act)) || '' }));
-  const shown = (k) => until(() => el(page, (b, key) => (b._dw.state && b._insp && b._insp.key === key && b._$.drawer.querySelector('.ibar') ? true : null), k), 8000).catch(() => null);
+  const shown = (k) => until(() => el(page, (b, key) => (b._dw.state && b._inspBox() && b._insp.key === key && b._$.drawer.querySelector('.ibar .iacts') ? true : null), k), 8000).catch(() => null);
   // a click on a box
   await fbq(page, `.nodes .node[data-key="${K}"]`).click();
   await shown(K);
@@ -8029,6 +8029,24 @@ test('0.37.0 The panel follows the selection: a box clicked opens its panel, the
   await el(page, (b) => { b._select(null); b._inspShow(); });
   const c2 = await at();
   check('0.37.0 ... but not the function\'s own (Problems stays)', c2.mode === 'problems', c2);
+  // a box's Tune opened some other way, for a box that isn't the one selected (back from the sandbox, say): a
+  // selection changing behind it neither closes nor moves it
+  await el(page, (b) => { b._closeDrawer(); b._select(null); });
+  await el(page, (b, k) => b._select(k), D);
+  await page.waitForTimeout(300);
+  await el(page, (b, k) => b._openTune(b._model.nodes.get(k)), K);
+  await until(() => el(page, (b) => (b._dw.is('tune') && b._$.drawer.querySelector('.tune .tvals, .tune .tstep')) || null), 8000);
+  await el(page, (b) => b._select(null));
+  await page.waitForTimeout(400);
+  const o1 = await at();
+  check('0.37.0 a box\'s Tune opened for a box that isn\'t the selection stays when the selection changes behind it', o1.mode === 'tune' && o1.key === K && o1.sel === null, o1);
+  // ... nor one opened a moment after a click on the board's empty space (the wait for the selection to settle goes
+  // by what was open when it changed, not by what has opened since)
+  await el(page, (b) => { b._closeDrawer(); });
+  await el(page, (b, k) => { b._select(null); b._inspFollow(true); b._openTune(b._model.nodes.get(k)); }, K);
+  await page.waitForTimeout(500);
+  const o2 = await at();
+  check('0.37.0 a box\'s Tune opened right after the selection was let go stays', o2.mode === 'tune' && o2.key === K, o2);
   // selected from Problems (Show): Problems stays; a click on the box itself opens its panel
   await el(page, (b) => b._closeDrawer());
   await el(page, (b) => b._openProblems());
@@ -8039,7 +8057,8 @@ test('0.37.0 The panel follows the selection: a box clicked opens its panel, the
   await el(page, (b, ks) => b._frameKeys(ks), [K, D]);
   await fbq(page, `.nodes .node[data-key="${K}"]`).click();
   await shown(K);
-  check('0.37.0 a box clicked while Problems shows: the panel is the box\'s', (await at()).mode === 'overview');
+  const c4 = await at();
+  check('0.37.0 a box clicked while Problems shows: the panel is the box\'s', c4.key === K && c4.sel === K && /^(overview|tune)$/.test(c4.mode), c4);
   // a lens keeps the panel
   await fbq(page, '.tools [data-act="lens"][data-v="history"]').click();
   await until(() => el(page, (b) => (b._dw.is('debug') && b._dbg) || null), 8000);
