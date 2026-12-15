@@ -26,7 +26,7 @@ test('versions', async ({ browser }) => {
   await reset(page);
   await importAll(page);
   await page.goto(BASE + '/functions');
-  await fbq(page, '.nodes .node').first().waitFor({ timeout: 20000 });
+  await fbq(page, '.page .hcard, .nodes .node').first().waitFor({ timeout: 20000 });
   await openFn(page, /garage/i);
   const label = await el(page, (b) => b._data.ui.current);
   const original = await api(page, 'GET', `config/automation/config/${LEFT_ID}`);
@@ -226,7 +226,7 @@ test('0.11.3 going back to a good version', async ({ browser }) => {
   await reset(page);
   await importAll(page);
   await page.goto(BASE + '/functions');
-  await fbq(page, '.nodes .node').first().waitFor({ timeout: 20000 });
+  await fbq(page, '.page .hcard, .nodes .node').first().waitFor({ timeout: 20000 });
   await openFn(page, /garage/i);
   await setMode(page, 'full');
   const label = await el(page, (b) => b._data.ui.current);

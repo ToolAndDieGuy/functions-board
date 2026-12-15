@@ -197,6 +197,21 @@ test('the drawers', async ({ browser }) => {
   await ctx.close();
 });
 
+// (0.37.0) Home: what the board opens on, wide and on a phone
+test('home', async ({ browser }) => {
+  const { page, ctx } = await garage(browser);
+  await fbq(page, '.lnav [data-act="go-home"]').click();
+  await until(() => el(page, (b) => (b._page && b._page.page === 'home') || null), 5000);
+  await snap(page, 'home');
+  check('S no errors (home)', page.logs.length === 0, page.logs);
+  await ctx.close();
+  const ph = await garage(browser, { viewport: { width: 390, height: 844 } });
+  await el(ph.page, (b) => b._showPage({ page: 'home', parts: [] }));
+  await snap(ph.page, 'home phone');
+  check('S no errors (home, phone)', ph.page.logs.length === 0, ph.page.logs);
+  await ph.ctx.close();
+});
+
 test('problems', async ({ browser }) => {
   const { page, ctx } = await garage(browser);
   // a box that points at an entity that isn't there, in the garage function

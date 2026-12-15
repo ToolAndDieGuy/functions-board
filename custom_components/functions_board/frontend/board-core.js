@@ -1,4 +1,4 @@
-import { VERSION, actionMap, applyChanges, labelsGone, ago, analyze, anchor, arrowGeo, BADGES, BoardSync, bothWays, btn, buildUses, bundledGraph, canon, CAPTURE_KEY, clash, cleanCheck, cleanLayout, clearOf, clock, Clock, COLG, conflictProblems, cssColor, DEFS, dialog, dialogFoot, docUrl, Drawer, drawnLong, edgeGeom, EditorWatch, errText, esc, EXACT_RE, extent, fill, findBundles, findConflicts, findFunctions, findProblems, fitInFrame, focusSet, frameKeys, frameMembers, FULL_ONLY_TEST, helpBtn, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HomeSnapshots, HOP, ICONS, impactOf, inside, isSection, isWrite, LANG, layered, lessMotion, Link, longArrows, loopEdges, markProblems, morph, NH, NOTIFY_EVENTS, NW, orthoAll, orthoSides, P, portYs, PROTO, Recorder, regSig, restoreApply, restorePlan, ROLE_RANK, roundPath, ROWG, SAME_ORIGIN, SAVE_RETRY_MAX, SAVE_RETRY_MS, SBX_PRESS, setCurved, setDomains, setLang, shorten, sides, Store, STORE, STYLE, T, TARGET_KEYS, TGT_RE, toList, toLoose, TPL_RE, trayGrid, trayRects, TYPE, uid, VER_HELPERS, VER_OK_ACTS, WARM_MS, Writer, XH, XW } from './lib/index.js';
+import { VERSION, actionMap, applyChanges, parseRoute, routePath, labelsGone, ago, analyze, anchor, arrowGeo, BADGES, BoardSync, bothWays, btn, buildUses, bundledGraph, canon, CAPTURE_KEY, clash, cleanCheck, cleanLayout, clearOf, clock, Clock, COLG, conflictProblems, cssColor, DEFS, dialog, dialogFoot, docUrl, Drawer, drawnLong, edgeGeom, EditorWatch, errText, esc, EXACT_RE, extent, fill, findBundles, findConflicts, findFunctions, findProblems, fitInFrame, focusSet, frameKeys, frameMembers, FULL_ONLY_TEST, helpBtn, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HomeSnapshots, HOP, ICONS, impactOf, inside, isSection, isWrite, LANG, layered, lessMotion, Link, longArrows, loopEdges, markProblems, morph, NH, NOTIFY_EVENTS, NW, orthoAll, orthoSides, P, portYs, PROTO, Recorder, regSig, restoreApply, restorePlan, ROLE_RANK, roundPath, ROWG, SAME_ORIGIN, SAVE_RETRY_MAX, SAVE_RETRY_MS, SBX_PRESS, setCurved, setDomains, setLang, shorten, sides, Store, STORE, STYLE, T, TARGET_KEYS, TGT_RE, toList, toLoose, TPL_RE, trayGrid, trayRects, TYPE, uid, VER_HELPERS, VER_OK_ACTS, WARM_MS, Writer, XH, XW } from './lib/index.js';
 
 let REG = null, DESC = null;
 
@@ -440,6 +440,7 @@ export class FunctionsBoard extends HTMLElement {
       <div class="toast" role="status" aria-live="polite" hidden></div>
     </div>
     <div class="drawer" hidden></div>
+    <div class="page" hidden></div>
     </div>
   </section>
   <div class="modal" hidden></div>
@@ -449,7 +450,7 @@ export class FunctionsBoard extends HTMLElement {
         board: q('.board'), list: q('.list'), title: q('.title'), urtop: q('.urtop'), tools: q('.tools'), pause: q('.pause'), vp: q('.vp'),
         world: q('.world'), frames: q('.frames'), trays: q('.trays'), edges: q('.edges'), nodes: q('.nodes'), notes: q('.notes'),
         empty: q('.empty'), frameov: q('.frameov'), framebar: q('.framebar'), nodebar: q('.nodebar'), legend: q('.legend'), loading: q('.loading'), toast: q('.toast'),
-        drawer: q('.drawer'), modal: q('.modal'), cardhint: q('.cardhint'), litbar: q('.litbar'), ttip: q('.ttip'),
+        drawer: q('.drawer'), page: q('.page'), stage: q('.stage'), modal: q('.modal'), cardhint: q('.cardhint'), litbar: q('.litbar'), ttip: q('.ttip'),
         edgebar: q('.edgebar'), links: q('.links'), lh: q('.lh'), sbxpill: q('.sbxpill'), flow: q('.flow'), flowx: q('.flowx'), vtabs: q('.vtabs'), secbar: q('.secbar'),
       };
       // the shadow root outlives a rebuild in another language (_relang): it keeps its listeners
@@ -512,7 +513,10 @@ export class FunctionsBoard extends HTMLElement {
         const want = this._mode() === 'panel' ? this._routeLabel() : null;
         if (want && !this._data.functions.includes(want)) this._toast(T('there_s_no_function_on_2', { want }));
         const cur = want && this._data.functions.includes(want) ? want : this._data.functions.includes(this._data.ui.current) ? this._data.ui.current : this._data.functions[0];
-        if (cur) await this._open(cur, false, { replace: true });
+        // (0.37.0) the panel opened at its own address, with no function named, opens on Home; an address that names
+        // a function opens it, as before. With no functions yet there is no Home: the welcome is shown.
+        if (this._mode() === 'panel' && !want && this._data.functions.length) { this._renderHeader(); this._setEmpty(); this._showPage({ page: 'home', parts: [] }, { replace: true }); }
+        else if (cur) await this._open(cur, false, { replace: true });
         else { this._renderHeader(); this._setEmpty(); }
         this._staleCheck();
         this._resumeCapture();
@@ -679,6 +683,9 @@ export class FunctionsBoard extends HTMLElement {
       // asked for a moment earlier, when a box's problems changed, opened it again over the one they'd gone to, so the
       // title's menu deleted the wrong function)
       if (keep && this._data.ui.current && this._data.ui.current !== label) return;
+      // (0.37.0) a function built again while a page shows, with none drawn under it, waits until it's opened
+      if (keep && this._page && !this._model) return;
+      if (!keep && this._page) this._leavePage();
       const navGen = keep ? (this._navGen || 0) : (this._navGen = (this._navGen || 0) + 1);
       if (this._ver && this._ver.label !== label) { this._ver = null; this._$.board.classList.remove('vview'); }
       if (this._sbx && this._sbx.label !== label) this._closeDrawer();
@@ -730,25 +737,68 @@ export class FunctionsBoard extends HTMLElement {
       this._clock.every('conds-tick', 30000, () => { if (document.visibilityState === 'visible' && this.isConnected) this._testConds(); });
       this._dbgFollow(label);
     }
-    _routeLabel() {
-      const m = String((this._route && this._route.path) || '').match(/^\/([^/?#]+)/);
-      return m ? decodeURIComponent(m[1]) : null;
-    }
+    _routeNow() { return parseRoute(this._route && this._route.path); }
+    _routeLabel() { const r = this._routeNow(); return r.kind === 'fn' ? r.label : null; }
     _followRoute() {
-      const want = this._routeLabel();
-      if (!want) { if (this._data.ui.current) this._pushRoute(this._data.ui.current, true); return; }
-      if (want === this._data.ui.current) return;
+      const r = this._routeNow(), want = r.kind === 'fn' ? r.label : null;
+      // (0.37.0) the bare address is Home; a page's address is that page (one this board doesn't draw yet is Home)
+      if (!want) {
+        if (r.kind === 'lost') this._toast(T('page_lost', { what: r.what }));
+        if (!this._data.functions.length) { if (this._data.ui.current) this._pushRoute(this._data.ui.current, true); return; }
+        const known = r.kind === 'page' && !!this._pageDraw(r.page), to = known ? { page: r.page, parts: r.parts } : { page: 'home', parts: [] };
+        // (the address the board itself just wrote comes back here: the page is showing already)
+        // (an address that named nothing is put right even then)
+        const here = this._page && this._page.page === to.page && JSON.stringify(this._page.parts) === JSON.stringify(to.parts);
+        if (here) { if (!known && r.kind !== 'home') this._pagePush(this._page, true); return; }
+        this._showPage(to, { fromRoute: known || r.kind === 'home', replace: true });
+        return;
+      }
+      if (want === this._data.ui.current && !this._page) return;
       if (this._data.functions.includes(want)) { this._closeDrawer(); this._open(want, false, { fromRoute: true }); }
-      else { this._toast(T('there_s_no_function_on', { want })); this._pushRoute(this._data.ui.current, true); }
+      else { this._toast(T('there_s_no_function_on', { want })); if (this._page) this._pagePush(this._page, true); else this._pushRoute(this._data.ui.current, true); }
     }
-    _pushRoute(label, replace) {
+    _pushPath(tail, replace) {
       // (a board in a page with no address of its own, about:blank, has no route to keep: the browser refuses one)
-      if (this._mode() !== 'panel' || !label || !this.isConnected || location.protocol === 'about:') return;
-      const path = ((this._route && this._route.prefix) || '/functions') + '/' + encodeURIComponent(label);
+      if (this._mode() !== 'panel' || !this.isConnected || location.protocol === 'about:') return;
+      const path = ((this._route && this._route.prefix) || '/functions') + tail;
       if (location.pathname === path) return;
       history[replace ? 'replaceState' : 'pushState'](null, '', path);
       window.dispatchEvent(new CustomEvent('location-changed', { detail: { replace: !!replace } }));
     }
+    _pushRoute(label, replace) { if (label) this._pushPath(routePath({ kind: 'fn', label }), replace); }
+    _pagePush(pg, replace) { this._pushPath(routePath(pg.page === 'home' ? { kind: 'home' } : { kind: 'page', page: pg.page, parts: pg.parts }), replace); }
+
+    /* ---------- pages (0.37.0): Home, and the whole-home tools as they move out of dialogs ---------- */
+    // what draws a page into the page host, by its name; none: the board has no such page (yet)
+    _pageDraw(name) { return ({ home: () => this._renderHome() })[name] || null; }
+    _pageTitle(name) { return ({ home: { icon: 'mdi:home-outline', text: T('home_title') } })[name] || null; }
+    // show a page over the function's canvas, which stays as it is underneath (and can't be reached meanwhile)
+    _showPage(pg, opt = {}) {
+      if (!this._pageDraw(pg.page)) return;
+      this._closeMenu();
+      this._closeDrawer();
+      if (this._compact) this._listOpen = false;
+      this._page = { page: pg.page, parts: (pg.parts || []).slice() };
+      if (!opt.fromRoute) this._pagePush(this._page, !!opt.replace);
+      this._pageSync();
+    }
+    _leavePage() {
+      if (!this._page) return;
+      this._page = null;
+      this._pageSync();
+    }
+    _pageSync() {
+      const on = !!this._page, $ = this._$;
+      $.board.classList.toggle('onpage', on);
+      $.vp.inert = on;
+      $.drawer.inert = on;
+      $.page.hidden = !on;
+      if (on) { this._pageDraw(this._page.page)(); $.page.scrollTop = 0; } else this._put($.page, '');
+      this._renderHeader();
+      this._renderList();
+    }
+    // the page showing drawn again from what's held now (the list was: counts and names may have changed)
+    _pageRefresh() { if (this._page && !this._$.page.hidden) this._pageDraw(this._page.page)(); }
     _centerOn(key) {
       const n = this._model && this._model.nodes.get(key);
       if (!n) return;
@@ -2054,6 +2104,9 @@ export class FunctionsBoard extends HTMLElement {
       if (vb) vb.hidden = !this._verOK();
       const l = this._labelMap.get(this._data && this._data.ui.current);
       const t = this._$.title;
+      const pt = this._page && this._pageTitle(this._page.page);
+      this._$.urtop.hidden = !!pt;
+      if (pt) { this._put(t, `<ha-icon icon="${esc(pt.icon)}"></ha-icon><div class="tt"><h1 class="ttl">${esc(pt.text)}</h1></div>`); this._$.tools.hidden = true; return; }
       if (!l) { this._put(t, `<span class="muted">${T('functions')}</span>`); this._$.tools.hidden = true; return; }
       this._$.tools.hidden = false;
       this._put(t, `<ha-icon icon="${esc(l.icon || 'mdi:puzzle-outline')}" style="color:${cssColor(l.color)}"></ha-icon><div class="tt"><div class="ttl">${esc(l.name)}</div>${l.description ? `<div class="desc">${esc(l.description)}</div>` : ''}</div>${this._full() ? '' : `<button class="modechip" data-act="mode-info" title="${T('mode_chip_t')}"><ha-icon icon="mdi:shield-lock-outline"></ha-icon>${T('mode_organise')}</button>`}<button class="ib" data-act="fn-menu" data-label="${esc(l.label_id)}" title="${T('hide_or_delete_this_function')}"><ha-icon icon="mdi:dots-vertical"></ha-icon></button>${this._probChip()}`);
@@ -2731,6 +2784,7 @@ export class FunctionsBoard extends HTMLElement {
             else if (this._data) { this._data.ui.list = !this._data.ui.list; this._save(); }
             this._renderList();
           },
+          'go-home': () => { this._showPage({ page: 'home', parts: [] }); },
           'newfn': () => { this._fnModal(null); },
           'fn-goto': (el) => { this._closeModal(); this._open(el.dataset.label); },
           'fn-restore': (el) => this._restoreFn(el.dataset.label),
@@ -4484,7 +4538,9 @@ export class FunctionsBoard extends HTMLElement {
       }));
       await this._loadRegistries();
       this._renderList();
-      if (this._data.ui.current) this._open(this._data.ui.current); else { this._model = null; this._clearWorld(); this._renderHeader(); this._setEmpty(); }
+      // (0.37.0) deleted from a page (Home's column), the page stays; with no functions left there is no Home
+      if (this._page && this._data.functions.length) { if (this._model && this._model.label === st.label) { this._model = null; this._clearWorld(); } this._pageSync(); }
+      else if (this._data.ui.current) this._open(this._data.ui.current); else { this._leavePage(); this._model = null; this._clearWorld(); this._renderHeader(); this._setEmpty(); }
       this._toast(T('deleted', { name, extra: st.items.length ? T('and', { count: P('n_items', st.items.length) }) : '' }), [{ text: T('undo'), fn: () => this._undo() }]);
     }
     async _runFnDeleteQuiet(label, items, cats) {

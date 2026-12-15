@@ -849,10 +849,16 @@ const PAGE_SIDE = `(() => {
   };
   window.__fbAttach = () => {
     const el = document.createElement('functions-board');
-    el.panel = view.panel; el.narrow = false; el.route = { prefix: '/functions', path: '' };
+    el.panel = view.panel; el.narrow = false; el.route = routeNow();
     el.hass = make();
     document.body.appendChild(el);
   };
+  // (0.37.0) the panel's route follows the address, as Home Assistant's own panel resolver hands it on: what comes
+  // after the panel's prefix, again whenever the address changes (the board's own pushes, Back and Forward)
+  const routeNow = () => ({ prefix: '/functions', path: location.pathname.indexOf('/functions') === 0 ? location.pathname.slice('/functions'.length) : '' });
+  const follow = () => { const el = document.querySelector('functions-board'); if (el && location.pathname.indexOf('/functions') === 0) el.route = routeNow(); };
+  window.addEventListener('location-changed', follow);
+  window.addEventListener('popstate', follow);
   // the page starts itself, on the first load and after a reload: Home Assistant's state, then the board
   const start = async () => {
     const v = await window.__fbHA({ kind: 'view' });

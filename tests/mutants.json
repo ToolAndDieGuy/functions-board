@@ -368,8 +368,8 @@
  {
   "name": "rules: a quick node suite left out of CI",
   "file": ".github/workflows/validate.yml",
-  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames|drawer|tune$|uses|health|cause|impact|bundles|labels|change'",
-  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames|drawer|tune$|uses|health|cause|impact|bundles|labels|change'",
+  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames|drawer|tune$|uses|health|cause|impact|bundles|labels|change|router|home$'",
+  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames|drawer|tune$|uses|health|cause|impact|bundles|labels|change|router|home$'",
   "suite": "static",
   "expect": "every quick node suite runs in CI"
  },
@@ -6779,5 +6779,81 @@
   "suite": "board-regress",
   "only": "0.17.0 Recipes",
   "expect": "0.36.12 Template Studio: a helper whose settings changed elsewhere"
+ },
+ {
+  "name": "router: a page the board doesn't have taken as one (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/router.js",
+  "find": "  if (!PAGES.includes(segs[1])) return { kind: 'lost', what: segs[1] };\n",
+  "replace": "",
+  "suite": "router",
+  "expect": "a page the board doesn't have is lost"
+ },
+ {
+  "name": "router: a function named as a page read as that page (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/router.js",
+  "find": "  if (segs[0] !== PAGE_MARK) return { kind: 'fn', label: segs[0] };",
+  "replace": "  if (segs[0] !== PAGE_MARK && !PAGES.includes(segs[0])) return { kind: 'fn', label: segs[0] };\n  if (segs[0] !== PAGE_MARK) return { kind: 'page', page: segs[0], parts: segs.slice(1) };",
+  "suite": "router",
+  "expect": "a function named as a page is still a function"
+ },
+ {
+  "name": "router: a page's parts written without escaping (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/router.js",
+  "find": ".concat(r.parts || []).map((s) => encodeURIComponent(String(s))).join('/')",
+  "replace": ".concat(r.parts || []).map((s) => String(s)).join('/')",
+  "suite": "router",
+  "expect": "every route written as a path reads back as itself"
+ },
+ {
+  "name": "home: paused shown over a check that didn't pass (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/home.js",
+  "find": "  if (c && c.checkBad > 0) return 'check';\n  if (c && c.paused) return 'paused';",
+  "replace": "  if (c && c.paused) return 'paused';\n  if (c && c.checkBad > 0) return 'check';",
+  "suite": "home",
+  "expect": "a check that didn't pass is the tag over paused"
+ },
+ {
+  "name": "home: the oldest run first (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/home.js",
+  "find": "rank(a) - rank(b) || ran(b) - ran(a) ||",
+  "replace": "rank(a) - rank(b) || ran(a) - ran(b) ||",
+  "suite": "home",
+  "expect": "the order: broken, a failing check, paused"
+ },
+ {
+  "name": "pages: the panel's own address opens the last function, not Home (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "        if (this._mode() === 'panel' && !want && this._data.functions.length) {",
+  "replace": "        if (false) {",
+  "suite": "board-regress",
+  "only": "0.37.0 the board opens",
+  "expect": "0.37.0 opened at the panel's own address, the board shows Home"
+ },
+ {
+  "name": "pages: the canvas under a page can still be reached (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      $.vp.inert = on;",
+  "replace": "      $.vp.inert = false;",
+  "suite": "board-regress",
+  "only": "0.37.0 the board opens",
+  "expect": "0.37.0 ... the canvas under the page can't be reached"
+ },
+ {
+  "name": "pages: an address that names nothing left as it is (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "        if (here) { if (!known && r.kind !== 'home') this._pagePush(this._page, true); return; }",
+  "replace": "        if (here) return;",
+  "suite": "board-regress",
+  "only": "0.37.0 the board opens",
+  "expect": "0.37.0 an address that names no page"
+ },
+ {
+  "name": "home: a paused function's card not sorted first (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/home.js",
+  "find": "const cards = homeOrder(this._data.functions.map((lid) => this._homeCard(lid)).filter(Boolean));",
+  "replace": "const cards = this._data.functions.map((lid) => this._homeCard(lid)).filter(Boolean);",
+  "suite": "board-regress",
+  "only": "0.37.0 the board opens",
+  "expect": "0.37.0 a paused function's card comes first"
  }
 ]

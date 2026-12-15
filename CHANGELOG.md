@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- **The board opens on Home.** A card for each function: what's in it, when it last ran, and one tag when it needs
+  you (a problem, or paused). The ones that need you come first. A click opens the function. A link or bookmark to a
+  function still opens that function.
+- **The left column is navigation.** Home, Home health, Labels, Snapshots, Replace and Template Studio are at the top,
+  then your functions, with the mode and Help at the foot. The Tools block is gone.
+- **The browser's Back and Forward work** between Home and your functions.
+
 ## 0.36.12 (2026-12-14)
 
 ### Changed

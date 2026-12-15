@@ -33,7 +33,7 @@ const api = (page, method, p, body) => page.evaluate(([m, p, b]) => document.que
 
 test('0.20.1 Import → Pick items: the list scrolls inside its box, and the hint below it is never covered', async ({ browser }) => {
   const { ctx, page } = await imported(browser);
-  await fbq(page, '.lfoot [data-act="import"]').click();
+  await fbq(page, '.lnav [data-act="import"]').click();
   await fbq(page, '.modal [data-act="mgr-tab"][data-v="pick"]').click();
   await until(() => el(page, (b) => b._$.modal.querySelectorAll('.picks label.pick').length > 20 || null), 10000);
   for (const [w, h, what] of [[1400, 860, 'desktop'], [412, 860, 'phone']]) {
@@ -51,8 +51,8 @@ test('0.20.1 Import → Pick items: the list scrolls inside its box, and the hin
 
 test('0.20.1 Explain a template: from Template Studio (it left the sidebar\'s Tools)', async ({ browser }) => {
   const { ctx, page } = await imported(browser);
-  check('0.20.1 the sidebar\'s Tools no longer list Explain a template', (await fbq(page, '.lfoot [data-act="tx-open"]').count()) === 0);
-  await fbq(page, '.lfoot [data-act="tw-open"]').click();
+  check('0.20.1 the sidebar\'s Tools no longer list Explain a template', (await fbq(page, '.list [data-act="tx-open"]').count()) === 0);
+  await fbq(page, '.lnav [data-act="tw-open"]').click();
   await fbq(page, '.modal .twdlg [data-act="tw-explain-any"]').click();
   await fbq(page, '.modal .txdlg textarea[name="txtpl"]').waitFor({ timeout: 8000 });
   check('0.20.1 Template Studio\'s Explain a template opens Explain, empty, asking for a template', (await el(page, (b) => !!b._tx && b._tx.text === '' && !b._tsw && !b._$.modal.querySelector('.twdlg'))), await el(page, (b) => ({ tx: !!b._tx, tsw: !!b._tsw })));
@@ -2941,11 +2941,12 @@ test('0.18.0 layout: one toolbar row (Add, Undo, Redo, Layout, the inspect tools
   await page.setViewportSize({ width: 1400, height: 900 });
   // before any function is open: the studio and Explain are in the list's Tools
   await el(page, (b) => { b._data.ui.current = null; b._renderList(); });
-  const tools = await fbq(page, '.lfoot .ltools').innerText();
+  const tools = (await fbq(page, '.lnav').innerText()) + '\n' + (await fbq(page, '.lfoot').innerText());
   // (0.20.1: Explain a template moved into Template Studio, Replace entity / device joined in 0.20.0)
-  check('0.18.0 Tools at the foot of the list: Template Studio, Replace entity / device, Import manager, Help and diagnostics', /Template Studio/.test(tools) && /Replace entity/.test(tools) && !/Explain a template/.test(tools) && /Import manager/.test(tools) && /Help and diagnostics/.test(tools), tools);
+  // (0.37.0: the tools are the column's navigation, above the functions; Help and diagnostics stays at the foot)
+  check('0.18.0 Tools in the list: Template Studio, Replace entity / device, Import manager, Help and diagnostics', /Template Studio/.test(tools) && /Replace entity/.test(tools) && !/Explain a template/.test(tools) && /Import manager/.test(tools) && /Help and diagnostics/.test(tools), tools);
   check('0.18.0 ... and the list\'s header has only New (Import is in Tools)', (await fbq(page, '.lhead [data-act="import"]').count()) === 0 && (await fbq(page, '.lhead [data-act="newfn"]').count()) === 1);
-  await fbq(page, '.lfoot [data-act="tw-open"]').click();
+  await fbq(page, '.lnav [data-act="tw-open"]').click();
   await fbq(page, '.modal .twdlg').waitFor({ timeout: 8000 });
   check('0.18.0 the studio opens with no function open, its helper going into none until one is chosen', (await el(page, (b) => b._tsw && b._tsw.fn)) === '');
   await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
@@ -3701,7 +3702,7 @@ test('0.20.0 Replace entity: scope toggle, dry-run preview, YAML notice, Organiz
   }, [garage, chkSpec]);
 
   // 1. Open from sidebar Tools in Organize-only mode: ha-selector mounts, Apply is disabled
-  await fbq(page, '.lfoot [data-act="rep-open"]').click();
+  await fbq(page, '.lnav [data-act="rep-open"]').click();
   await fbq(page, '.modal .repdlg').waitFor({ timeout: 5000 });
   const selCheck = await el(page, (b) => {
     if (!customElements.get('ha-selector')) customElements.define('ha-selector', class extends HTMLElement {});
@@ -5382,7 +5383,7 @@ test('0.25.0 Home health: check every function, conflicts, helpers nothing uses,
   // (answers and events can come late: the board has heard of everything above before Home health reads it)
   await until(() => el(page, (b) => ['automation.hh_lamp_on', 'automation.hh_night', 'automation.hh_lamp_off', 'automation.hh_yaml', 'input_boolean.hh_forgotten', 'input_boolean.hh_on_dash', 'light.hh_lamp'].every((k) => b._hass.states[k]) && ['automation.hh_lamp_on', 'automation.hh_night', 'automation.hh_lamp_off'].every((k) => b._entMap.has(k)) || null), 20000);
 
-  await fbq(page, '.lfoot [data-act="hh-open"]').click();
+  await fbq(page, '.lnav [data-act="hh-open"]').click();
   await fbq(page, '.modal .hhdlg .fbsec[data-key="runs"]').waitFor({ timeout: 20000 });
   const text = (key) => el(page, (b, k) => { const x = b._$.modal.querySelector(`.fbsec[data-key="${k}"]`); return x ? x.textContent.replace(/\s+/g, ' ') : ''; }, key);
   const conf = await text('conf');
@@ -5412,7 +5413,7 @@ test('0.25.0 Home health: check every function, conflicts, helpers nothing uses,
   check('0.25.0 the Tools button is quiet while the version is the same', await el(page, (b) => !b._$.list.querySelector('[data-act="hh-open"].hhstale')));
   await el(page, (b) => { b._data.ui.healthRun.ha = '2020.1.0'; b._renderList(); });
   check('0.25.0 ... and marked, saying why, once Home Assistant was updated', await el(page, (b) => { const x = b._$.list.querySelector('[data-act="hh-open"].hhstale'); return !!x && /updated/.test(x.textContent + x.title); }));
-  await fbq(page, '.lfoot [data-act="hh-open"]').click();
+  await fbq(page, '.lnav [data-act="hh-open"]').click();
   await fbq(page, '.modal .hhdlg .fbsec[data-key="runs"]').waitFor({ timeout: 20000 });
   check('0.25.0 ... and the dialog says from what to what', /updated from 2020.1.0 to/.test(await text('run')), await text('run'));
   // Cancel stops after the function in hand (the other functions get a check each, so there's more to do)
@@ -6296,7 +6297,7 @@ test('0.34.0 Home health: what can\'t work as written, templates, what reads wha
   fake.dashCfgs = { '': { views: [{ cards: [{ type: 'tile', entity: 'sensor.hg_old_sensor' }, { type: 'tile', entity: 'light.bed_light' }] }] } };
   await until(() => el(page, (b) => (b._hass.states['automation.hg_door'] && b._hass.states['automation.hg_warm'] && b._hass.states['group.hg_lights']) || null), 20000);
 
-  await fbq(page, '.lfoot [data-act="hh-open"]').click();
+  await fbq(page, '.lnav [data-act="hh-open"]').click();
   await fbq(page, '.modal .hhdlg .fbsec[data-key="logic"]').waitFor({ timeout: 20000 });
   const text = (key) => el(page, (b, k) => { const x = b._$.modal.querySelector(`.fbsec[data-key="${k}"]`); return x ? x.textContent.replace(/\s+/g, ' ') : ''; }, key);
   const logic = await text('logic');
@@ -6329,7 +6330,7 @@ test('0.35.0 Home health: an attribute an entity hasn\'t had in the recorder\'s 
       { condition: 'state', entity_id: 'light.bed_light', attribute: 'hg_mode', state: 'x' }], actions: [] };
   await fake._automationSaved('hg_attr');
   await until(() => el(page, (b) => b._hass.states['automation.hg_dim'] || null), 20000);
-  await fbq(page, '.lfoot [data-act="hh-open"]').click();
+  await fbq(page, '.lnav [data-act="hh-open"]').click();
   const text = () => el(page, (b) => { const x = b._$.modal.querySelector('.fbsec[data-key="logic"]'); return x ? x.textContent.replace(/\s+/g, ' ') : ''; });
   const logic = await until(async () => { const x = await text(); return /HG dim/.test(x) && !/Reading the recorder/.test(x) ? x : null; }, 20000);
   check('0.35.0 an attribute the light hasn\'t had in its history, with the one it likely meant', /HG dim reads Bed Light's "brightnes" attribute, not seen on it in the last \d+ days: did you mean "brightness"\?/.test(logic), logic);
@@ -6352,7 +6353,7 @@ test('0.36.0 Labels: alike merged and undone, taken off, unused deleted, a funct
   await ws(page, { type: 'config/area_registry/update', area_id: 'kitchen', labels: [dash] });
   await until(() => el(page, (b, ids) => ids.every((x) => b._labelMap.has(x)) || null, [porch, dash, unused]), 15000);
   await el(page, (b) => b._loadRegistries());
-  await fbq(page, '.lfoot [data-act="lm-open"]').click();
+  await fbq(page, '.lnav [data-act="lm-open"]').click();
   const text = (key) => el(page, (b, k) => { const x = b._$.modal.querySelector(`.fbsec[data-key="${k}"]`); return x ? x.textContent.replace(/\s+/g, ' ') : ''; }, key);
   const alike = await until(async () => { const x = await text('alike'); return /hg-porch/.test(x) ? x : null; }, 15000);
   check('0.36.0 labels alike by name, the one with fewer merged into the one with more', /"hg-porch" is alike to "HG Porch"/.test(alike) && /hg-porch: 1 other entity, 1 area · HG Porch: 2 other entities/.test(alike), alike);
@@ -6549,7 +6550,7 @@ test('0.36.4 Home health tells the truth: a check that couldn\'t tell isn\'t a p
   const text = (key) => el(page, (b, k) => { const x = b._$.modal.querySelector(`.fbsec[data-key="${k}"]`); return x ? x.textContent.replace(/\s+/g, ' ') : ''; }, key);
   const open = async () => {
     await el(page, (b) => { b._closeModal(); b._store.changed('cfg:'); });
-    await fbq(page, '.lfoot [data-act="hh-open"]').click();
+    await fbq(page, '.lnav [data-act="hh-open"]').click();
     await fbq(page, '.modal .hhdlg .fbsec[data-key="runs"]').waitFor({ timeout: 20000 });
   };
   // (B07, D08) a check about an automation that isn't there: it can't tell, so it's never a pass
@@ -6651,6 +6652,75 @@ test('0.36.9 Labels: merging into a function\'s label leaves areas out, and the 
 
 // 0.36.11: one way to change things (lib/change.js). The arrow editor, the notification builder and deleting a function
 // each skipped a step Tune's save has: saving only over what was read, an id nothing has, an undo step for what was done.
+test('0.37.0 the board opens on Home: a card per function, what needs you first; addresses, Back and Forward', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  const garage = await openFn(page, /garage/i);
+  const at = () => page.evaluate(() => location.pathname);
+  check('0.37.0 a function\'s address is still its label under the panel\'s (old links keep working)', (await at()) === '/functions/' + garage, await at());
+  // the panel opened at its own address: Home
+  await page.goto('http://fake.ha/functions');
+  await page.waitForFunction(() => { const b = document.querySelector('functions-board'); return !!(b && b._data && !b._booting); }, null, { timeout: 30000 });
+  await until(() => el(page, (b) => (b._page && b._page.page === 'home') || null), 8000);
+  const home = await el(page, (b) => ({
+    shown: !b._$.page.hidden, title: b._$.title.textContent.trim(), cards: [...b._$.page.querySelectorAll('.hcard')].map((c) => c.querySelector('.hcn').textContent),
+    n: b._data.functions.length, tools: b._$.tools.hidden, inert: b._$.vp.inert && b._$.drawer.inert, model: !!b._model,
+    nav: (b._$.list.querySelector('.lnav [aria-current="page"]') || {}).textContent, cur: b._$.list.querySelectorAll('.fn.cur').length,
+  }));
+  check('0.37.0 opened at the panel\'s own address, the board shows Home: a card per function, its name in the bar, the function\'s toolbar away',
+    home.shown && home.title === 'Home' && home.cards.length === home.n && home.n >= 2 && home.tools, home);
+  check('0.37.0 ... Home is the current place in the column, and no function is marked as open', /Home/.test(home.nav || '') && home.cur === 0, home);
+  check('0.37.0 ... the canvas under the page can\'t be reached, and no function was read to draw one', home.inert && !home.model, home);
+  check('0.37.0 ... the address is the panel\'s own', (await at()) === '/functions', await at());
+  // what needs you first: a paused function goes ahead of the quiet ones, wearing its tag
+  const last = home.cards[home.cards.length - 1];
+  await el(page, (b, name) => { const lid = b._data.functions.find((l) => b._labelMap.get(l).name === name); b._data.layouts[lid] = Object.assign({}, b._data.layouts[lid], { paused: [] }); b._renderList(); }, last);
+  const first = await el(page, (b) => { const c = b._$.page.querySelector('.hcard'); return { name: c.querySelector('.hcn').textContent, tag: (c.querySelector('.fbtag') || {}).textContent }; });
+  check('0.37.0 a paused function\'s card comes first, tagged Paused', first.name === last && first.tag === 'Paused', { first, last });
+  // a card opens its function, at its address; Back is Home again, Forward the function
+  await fbq(page, `.page .hcard[data-fn="${garage}"]`).click();
+  await until(() => el(page, (b, l) => (!b._page && b._model && b._model.label === l) || null, garage), 10000);
+  const opened = await el(page, (b) => ({ page: b._$.page.hidden, inert: b._$.vp.inert, tools: b._$.tools.hidden, cur: b._$.list.querySelectorAll('.fn.cur').length }));
+  check('0.37.0 a card opens its function: the page gone, the canvas reachable, its address the function\'s', opened.page && !opened.inert && !opened.tools && opened.cur === 1 && (await at()) === '/functions/' + garage, { opened, at: await at() });
+  await page.goBack();
+  await until(() => el(page, (b) => (b._page && b._page.page === 'home' && !b._$.page.hidden) || null), 8000);
+  check('0.37.0 Back from the function is Home', (await at()) === '/functions' && (await el(page, (b) => b._$.page.querySelectorAll('.hcard').length)) === home.n, await at());
+  await page.goForward();
+  await until(() => el(page, (b, l) => (!b._page && b._data.ui.current === l && b._$.page.hidden) || null, garage), 8000);
+  check('0.37.0 ... and Forward the function again', (await at()) === '/functions/' + garage, await at());
+  // Home from the column
+  await fbq(page, '.lnav [data-act="go-home"]').click();
+  await until(() => el(page, (b) => (b._page && b._page.page === 'home') || null), 5000);
+  check('0.37.0 Home in the column goes there, and the address follows', (await at()) === '/functions', await at());
+  // a function hidden from the column while Home shows: Home stays, a card fewer
+  const other = await el(page, (b, l) => b._data.functions.find((x) => x !== l), garage);
+  await el(page, (b, l) => b._hideFunction(l), other);
+  await until(() => el(page, (b, n) => (b._$.page.querySelectorAll('.hcard').length === n - 1) || null, home.n), 8000).catch(() => null);
+  const after = await el(page, (b) => ({ page: b._page && b._page.page, hidden: b._$.page.hidden, cards: b._$.page.querySelectorAll('.hcard').length }));
+  check('0.37.0 a function hidden while Home shows leaves Home showing, a card fewer', after.page === 'home' && !after.hidden && after.cards === home.n - 1, after);
+  await el(page, (b) => b._undo());
+  await until(() => el(page, (b, n) => (b._data.functions.length === n) || null, home.n), 8000).catch(() => null);
+  await fbq(page, '.lnav [data-act="go-home"]').click();
+  await until(() => el(page, (b) => (b._page && b._page.page === 'home') || null), 5000);
+  // an address that names no page: Home, saying so
+  await page.evaluate(() => { history.pushState(null, '', '/functions/-/nowhere'); window.dispatchEvent(new CustomEvent('location-changed', { detail: {} })); });
+  const lost = await toastSaid(page, /no page "nowhere"/);
+  check('0.37.0 an address that names no page of the board\'s is Home, with a word about it, and the address put right', !!lost && (await at()) === '/functions' && (await el(page, (b) => b._page && b._page.page)) === 'home', { lost, at: await at() });
+  // a reload at a function's address opens that function, not Home
+  await page.goto('http://fake.ha/functions/' + garage);
+  await page.waitForFunction(() => { const b = document.querySelector('functions-board'); return !!(b && b._data && !b._booting); }, null, { timeout: 30000 });
+  check('0.37.0 opened at a function\'s address, the board shows that function', (await el(page, (b) => ({ p: !!b._page, cur: b._data.ui.current, hidden: b._$.page.hidden }))).cur === garage && !(await el(page, (b) => !!b._page)), await at());
+  check('0.37.0 nothing unknown asked', fake.unknown.length === 0, fake.unknown);
+  await ctx.close();
+});
+
+test('0.37.0 with no functions yet there is no Home: the welcome, as before', async ({ browser, fake }) => {
+  const { ctx, page } = await session(browser);
+  const st = await el(page, (b) => ({ page: !!b._page, hidden: b._$.page.hidden, wel: !!b._$.empty.querySelector('.welcome'), nav: !!b._$.list.querySelector('.lnav [data-act="go-home"]') }));
+  check('0.37.0 a board with no functions shows the welcome, not Home, and the column offers no Home', !st.page && st.hidden && st.wel && !st.nav, st);
+  check('0.37.0 nothing unknown asked (no functions)', fake.unknown.length === 0, fake.unknown);
+  await ctx.close();
+});
+
 test('0.36.11 the arrow editor saves only over the config it read; changed elsewhere meanwhile, it says so and saves nothing', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
   await setMode(page, 'full');
@@ -6852,7 +6922,7 @@ test('0.36.8 Home health with Node-RED switched on: its flows read now, and an o
   await until(() => el(page, (b) => !!b._hass.states['input_boolean.nr_only'] || null), 10000);
   const orphans = async () => {
     await el(page, (b) => { b._closeModal(); });
-    await fbq(page, '.lfoot [data-act="hh-open"]').click();
+    await fbq(page, '.lnav [data-act="hh-open"]').click();
     await fbq(page, '.modal .hhdlg .fbsec[data-key="orph"]').waitFor({ timeout: 20000 });
     return el(page, (b) => b._$.modal.querySelector('.fbsec[data-key="orph"]').textContent.replace(/\s+/g, ' '));
   };
@@ -6917,7 +6987,7 @@ test('0.36.6 a delete dialog closed while it reads stays closed; Node-RED\'s flo
   }, autoKey);
   await sleep(100);
   await el(page, (b) => { b._closeModal(); });
-  await fbq(page, '.lfoot [data-act="hh-open"]').click();
+  await fbq(page, '.lnav [data-act="hh-open"]').click();
   await fbq(page, '.modal .hhdlg').waitFor({ timeout: 10000 });
   await el(page, () => window.__fbDel);
   check('0.36.6 (D32) the delete dialog closed while it read isn\'t drawn over the one opened since', await el(page, (b) => !!b._$.modal.querySelector('.hhdlg') && !b._$.modal.querySelector('[data-act="del-go"]')), await el(page, (b) => b._$.modal.textContent.slice(0, 200)));
@@ -6927,7 +6997,7 @@ test('0.36.6 a delete dialog closed while it reads stays closed; Node-RED\'s flo
   await fake.setState('input_boolean.nr_forgotten', 'off', { friendly_name: 'NR forgotten' });
   await until(() => el(page, (b) => !!b._hass.states['input_boolean.nr_forgotten'] || null), 10000);
   await el(page, (b) => { b._hass.config.components = (b._hass.config.components || []).concat(['nodered']); });
-  await fbq(page, '.lfoot [data-act="hh-open"]').click();
+  await fbq(page, '.lnav [data-act="hh-open"]').click();
   await fbq(page, '.modal .hhdlg .fbsec[data-key="orph"]').waitFor({ timeout: 20000 });
   const orph = await el(page, (b) => b._$.modal.querySelector('.fbsec[data-key="orph"]').textContent.replace(/\s+/g, ' '));
   check('0.36.6 (D30) Node-RED\'s flows not read: no helper is called unused, and it says why', !/NR forgotten/.test(orph) && /Node-RED.s flows/.test(orph), orph);
