@@ -34,7 +34,7 @@ test('builder', async ({ browser }) => {
   await reset(page);
   await importAll(page);
   await page.goto(BASE + '/functions');
-  await fbq(page, '.nodes .node').first().waitFor({ timeout: 20000 });
+  await fbq(page, '.page .hcard, .nodes .node').first().waitFor({ timeout: 20000 });
   const garage = await openFn(page, /garage/i);
   await setMode(page, 'full');
   const webhook = phoneWebhook();
@@ -167,7 +167,7 @@ test('recipes: Home Assistant\'s entity picker', async ({ browser }) => {
   await reset(page);
   await importAll(page);
   await page.goto(BASE + '/functions');
-  await fbq(page, '.nodes .node').first().waitFor({ timeout: 20000 });
+  await fbq(page, '.page .hcard, .nodes .node').first().waitFor({ timeout: 20000 });
   await openFn(page, /garage/i);
   await api(page, 'POST', 'states/binary_sensor.movement_backyard', { state: 'off', attributes: { device_class: 'motion', friendly_name: 'Movement backyard' } });
   await el(page, (b) => b._arNew('auto_motion_light'));

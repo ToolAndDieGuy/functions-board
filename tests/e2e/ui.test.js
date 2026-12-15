@@ -62,6 +62,9 @@ test('ui', async ({ browser }) => {
     await fbq(page, '.toast:not([hidden])').waitFor({ timeout: 20000 }).catch(() => {});
     const toast = await fbq(page, '.toast').innerText().catch(() => '');
     check('migration toast shown', /Moved your functions/.test(toast), toast);
+    // (0.37.0) opened at the panel's own address the board shows Home: open the function, as a person would
+    await fbq(page, '.fns .fn').first().click();
+    await fbq(page, '.nodes .node').first().waitFor({ timeout: 20000 });
     await page.waitForTimeout(1500);
     const shared = await ws(page, { type: 'functions_board/get' });
     const L = shared.data.layouts && shared.data.layouts[label.label_id];
@@ -83,6 +86,8 @@ test('ui', async ({ browser }) => {
     const b = await session(browser, 'owner');
     await a.page.goto(BASE + '/functions');
     await b.page.goto(BASE + '/functions');
+    // (0.37.0) each opens on Home: both open the first function
+    await fbq(a.page, '.fns .fn').first().click(); await fbq(b.page, '.fns .fn').first().click();
     await fbq(a.page, '.nodes .node').first().waitFor({ timeout: 20000 });
     await fbq(b.page, '.nodes .node').first().waitFor({ timeout: 20000 });
     const before = await fbq(b.page, '.notes .note').count();

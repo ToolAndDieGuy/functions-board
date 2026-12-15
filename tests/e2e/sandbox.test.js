@@ -14,7 +14,7 @@ test('sandbox', async ({ browser }) => {
   await reset(page);
   await importAll(page);
   await page.goto(BASE + '/functions');
-  await fbq(page, '.nodes .node').first().waitFor({ timeout: 20000 });
+  await fbq(page, '.page .hcard, .nodes .node').first().waitFor({ timeout: 20000 });
   await openFn(page, /garage/i);
   const real0 = await page.evaluate((ids) => Object.fromEntries(ids.map((i) => [i, document.querySelector('home-assistant').hass.states[i].state])), [DOOR, TIMER, AUTO]);
   // everything that could change Home Assistant, from here on
@@ -245,7 +245,7 @@ test('0.11.3 the sandbox: an MQTT entity on the real broker follows its topic, a
   await reset(page);
   await importAll(page);
   await page.goto(BASE + '/functions');
-  await fbq(page, '.nodes .node').first().waitFor({ timeout: 20000 });
+  await fbq(page, '.page .hcard, .nodes .node').first().waitFor({ timeout: 20000 });
   const garage = await openFn(page, /garage/i);
   const api = (m, p, b) => page.evaluate(([m, p, b]) => document.querySelector('home-assistant').hass.callApi(m, p, b), [m, p, b]);
   await api('POST', 'config/automation/config/fbmqtt_says', { alias: 'Garage: say the shed is unlocked', triggers: [{ trigger: 'time', at: '03:00:00' }], actions: [{ action: 'mqtt.publish', data: { topic: TOPIC, payload: 'UNLOCKED' } }] });
@@ -299,7 +299,7 @@ test('0.13.0 the sandbox: a device\'s own triggers on the Press row, an MQTT one
   await reset(page);
   await importAll(page);
   await page.goto(BASE + '/functions');
-  await fbq(page, '.nodes .node').first().waitFor({ timeout: 20000 });
+  await fbq(page, '.page .hcard, .nodes .node').first().waitFor({ timeout: 20000 });
   const garage = await openFn(page, /garage/i);
   const devs = await ws(page, { type: 'config/device_registry/list' });
   const remote = devs.find((d) => d.name === 'Hall remote').id, keypad = devs.find((d) => d.name === 'Scene keypad').id;
@@ -368,7 +368,7 @@ test('0.13.0 the sandbox\'s Z-Wave: what Home Assistant fires when a node really
   await reset(page);
   await importAll(page);
   await page.goto(BASE + '/functions');
-  await fbq(page, '.nodes .node').first().waitFor({ timeout: 20000 });
+  await fbq(page, '.page .hcard, .nodes .node').first().waitFor({ timeout: 20000 });
   const garage = await openFn(page, /garage/i);
   const devs = await ws(page, { type: 'config/device_registry/list' });
   const outlet = devs.find((d) => d.name === 'Garden outlet').id, keypad = devs.find((d) => d.name === 'Scene keypad').id, lock = devs.find((d) => d.name === 'Front door lock').id;
@@ -441,7 +441,7 @@ test('0.20.1 the sandbox\'s 2026.12 button triggers: what Home Assistant gives a
   await reset(page);
   await importAll(page);
   await page.goto(BASE + '/functions');
-  await fbq(page, '.nodes .node').first().waitFor({ timeout: 20000 });
+  await fbq(page, '.page .hcard, .nodes .node').first().waitFor({ timeout: 20000 });
   const garage = await openFn(page, /garage/i);
   const svc = (d, s, data) => page.evaluate(([d, s, data]) => document.querySelector('home-assistant').hass.callService(d, s, data), [d, s, data]);
   const api = (m, p, b) => page.evaluate(([m, p, b]) => document.querySelector('home-assistant').hass.callApi(m, p, b), [m, p, b]);

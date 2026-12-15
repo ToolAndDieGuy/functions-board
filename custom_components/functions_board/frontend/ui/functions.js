@@ -260,8 +260,9 @@ export const functionsPart = {
       });
       this._history(rec.step({ label: null, text: T('hide_2', { name }) }));
       this._renderList();
-      if (this._data.ui.current) this._open(this._data.ui.current);
-      else { this._renderHeader(); this._setEmpty(); }
+      if (this._page && this._data.functions.length) { if (this._model && this._model.label === label) { this._model = null; this._clearWorld(); } this._pageSync(); }
+      else if (this._data.ui.current) this._open(this._data.ui.current);
+      else { this._leavePage(); this._renderHeader(); this._setEmpty(); }
       this._toast(T('hid_its_label_and_items', { name }), [{ text: T('undo'), fn: () => this._undo() }]);
     },
     async _deleteItemDialog(id) {

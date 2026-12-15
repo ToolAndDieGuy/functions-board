@@ -538,7 +538,7 @@ test('2.7 Node-RED flows: off means no request; on, its groups are wired to the 
   page.allowFail.push(/^supervisor\/api$/);  // the test Home Assistant has no apps
   await ws(page, { type: 'frontend/set_user_data', key: 'functions_board_ui', value: null });
   await page.goto(BASE + '/functions');
-  await fbq(page, '.nodes .node').first().waitFor({ timeout: 20000 });
+  await fbq(page, '.page .hcard, .nodes .node').first().waitFor({ timeout: 20000 });
   await openFn(page, /garage/i);
   await page.waitForTimeout(800);
   check('2.7 off by default: nothing is asked of the Supervisor or Node-RED', !page.sent.some((m) => m.type === 'supervisor/api'));

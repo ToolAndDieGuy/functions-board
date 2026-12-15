@@ -45,7 +45,7 @@ test('size', async ({ browser }) => {
     for (const id of ids) await ws(page, { type: 'config/entity_registry/update', entity_id: id, labels: [lab.label_id] });
     await ws(page, { type: 'functions_board/set', data: { v: 1, functions: [lab.label_id], layouts: {} } });
     await page.goto(BASE + '/functions');
-    await page.locator('functions-board .nodes .node').first().waitFor({ timeout: 60000 });
+    await page.locator('functions-board .page .hcard, functions-board .nodes .node').first().waitFor({ timeout: 60000 });
     await page.waitForTimeout(1500);
     const t = await board(page).evaluate(async (b, l) => {
       const times = {};

@@ -6691,6 +6691,16 @@ test('0.37.0 the board opens on Home: a card per function, what needs you first;
   await fbq(page, '.lnav [data-act="go-home"]').click();
   await until(() => el(page, (b) => (b._page && b._page.page === 'home') || null), 5000);
   check('0.37.0 Home in the column goes there, and the address follows', (await at()) === '/functions', await at());
+  // a function hidden from the column while Home shows: Home stays, a card fewer
+  const other = await el(page, (b, l) => b._data.functions.find((x) => x !== l), garage);
+  await el(page, (b, l) => b._hideFunction(l), other);
+  await until(() => el(page, (b, n) => (b._$.page.querySelectorAll('.hcard').length === n - 1) || null, home.n), 8000).catch(() => null);
+  const after = await el(page, (b) => ({ page: b._page && b._page.page, hidden: b._$.page.hidden, cards: b._$.page.querySelectorAll('.hcard').length }));
+  check('0.37.0 a function hidden while Home shows leaves Home showing, a card fewer', after.page === 'home' && !after.hidden && after.cards === home.n - 1, after);
+  await el(page, (b) => b._undo());
+  await until(() => el(page, (b, n) => (b._data.functions.length === n) || null, home.n), 8000).catch(() => null);
+  await fbq(page, '.lnav [data-act="go-home"]').click();
+  await until(() => el(page, (b) => (b._page && b._page.page === 'home') || null), 5000);
   // an address that names no page: Home, saying so
   await page.evaluate(() => { history.pushState(null, '', '/functions/-/nowhere'); window.dispatchEvent(new CustomEvent('location-changed', { detail: {} })); });
   const lost = await toastSaid(page, /no page "nowhere"/);

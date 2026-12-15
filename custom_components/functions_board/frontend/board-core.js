@@ -4538,7 +4538,9 @@ export class FunctionsBoard extends HTMLElement {
       }));
       await this._loadRegistries();
       this._renderList();
-      if (this._data.ui.current) this._open(this._data.ui.current); else { this._model = null; this._clearWorld(); this._renderHeader(); this._setEmpty(); }
+      // (0.37.0) deleted from a page (Home's column), the page stays; with no functions left there is no Home
+      if (this._page && this._data.functions.length) { if (this._model && this._model.label === st.label) { this._model = null; this._clearWorld(); } this._pageSync(); }
+      else if (this._data.ui.current) this._open(this._data.ui.current); else { this._leavePage(); this._model = null; this._clearWorld(); this._renderHeader(); this._setEmpty(); }
       this._toast(T('deleted', { name, extra: st.items.length ? T('and', { count: P('n_items', st.items.length) }) : '' }), [{ text: T('undo'), fn: () => this._undo() }]);
     }
     async _runFnDeleteQuiet(label, items, cats) {
