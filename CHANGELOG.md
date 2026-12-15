@@ -24,6 +24,9 @@
   function's Add menu. It has left the left column. Its groups come under headings (what goes with a function you
   have, new groups, what's on the board), and "Merge into" on a row is "Add to".
 - **On a narrow board Home shows four cards** and offers the rest.
+- **Template Studio is a page.** What you're making stays while it shows: Explain opens over it, and Back to the
+  builder is the studio exactly as you left it (it used to be made again from a copy). Saving puts you on the board of
+  the function the helper went into; opened from a function, the browser's Back is that function.
 - **Labels, Snapshots and Replace are pages** where they were dialogs. A label, its merge and its delete, and a
   snapshot being put back, each have an address, so Back goes up one view and a reload stays where you were. Replace
   keeps what you've picked while its page shows, and puts you back on the function's board when it's done.

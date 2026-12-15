@@ -740,14 +740,14 @@ test('0.17.0 Explain a template: each step\'s value and when it updates, from Ho
   const after = await el(page, (b) => ({ now: b._tx.now, text: b._tx.text }));
   check('0.17.0 Explain: a text compared with a number stops Home Assistant\'s render; fixed, it renders true or false',
     !!before.error && after.text === "{{ states('counter.filter_countdown') | float(0) > 20 }}" && !after.now.error && typeof after.now.result === 'boolean', { before, after });
-  await el(page, (b) => b._closeModal());
+  await el(page, (b) => { b._closeModal(); if (b._page && b._page.page === 'studio') b._pageToBoard(); });
   await ctx.close();
 });
 
 async function pickEnt(page, name, val) {
-  await until(() => el(page, (b, n) => !!b._$.modal.querySelector(`.twdlg .twesel[data-tw-ent="${n}"] ha-selector, .twdlg input[name="${n}"]`) || null, name), 10000);
+  await until(() => el(page, (b, n) => !!b._$.page.querySelector(`.twdlg .twesel[data-tw-ent="${n}"] ha-selector, .twdlg input[name="${n}"]`) || null, name), 10000);
   const usedSel = await el(page, (b, [n, v]) => {
-    const s = b._$.modal.querySelector(`.twdlg .twesel[data-tw-ent="${n}"] ha-selector`);
+    const s = b._$.page.querySelector(`.twdlg .twesel[data-tw-ent="${n}"] ha-selector`);
     if (!s) return false;
     s.dispatchEvent(new CustomEvent('value-changed', { detail: { value: v }, bubbles: true, composed: true }));
     return true;
@@ -764,7 +764,7 @@ test('0.17.0 Template Studio: a switch you control and a number you set, through
   // a switch: on while the filter is due; switching it turns the flag on or off
   await el(page, (b) => b._twOpen({ goal: 'logic' }));
   const mountedSel = await until(() => el(page, (b) => {
-    const s = b._$.modal.querySelector('.twdlg .twesel[data-tw-ent="tw_cid_0"] ha-selector');
+    const s = b._$.page.querySelector('.twdlg .twesel[data-tw-ent="tw_cid_0"] ha-selector');
     return s && s.selector && 'entity' in s.selector ? true : null;
   }), 10000);
   check('0.19.2 Template Studio entity fields mount Home Assistant\'s built-in ha-selector entity picker', mountedSel === true, mountedSel);
@@ -785,7 +785,7 @@ test('0.17.0 Template Studio: a switch you control and a number you set, through
   check('0.17.0 ... Home Assistant makes the switch through its flow; switching it on does what it was told, and its state follows', true);
   const back = await el(page, async (b, i) => (await b._twFromHelper({ key: i, name: 'x' })) && { kind: b._tsw.kind, acts: b._tsw.acts }, sid);
   check('0.17.0 ... reopened in the studio as a switch, its actions read back from its own form', back && back.kind === 'switch' && back.acts.turn_off && back.acts.turn_off.id === 'input_boolean.filter_due', back);
-  await el(page, (b) => b._closeModal());
+  await el(page, (b) => { b._closeModal(); if (b._page && b._page.page === 'studio') b._pageToBoard(); });
   // a number you can set: the counter's value; setting it sets the counter
   await el(page, (b) => b._twOpen({ goal: 'value' }));
   await fbq(page, '.twdlg input[name="tw_eflt"]').fill('counter.filter_countdown');
@@ -919,7 +919,7 @@ test('0.17.0 Template Studio: goals first, Home Assistant\'s value as it\'s buil
   check('0.17.0 ... into the open function, its spec kept to reopen it', (ents.labels || []).includes(label) && (await el(page, (b, [l, i]) => (b._layout(l).builders || {})[i] && b._layout(l).builders[i].kind, [label, id])) === 'blocks', ents.labels);
   const back = await el(page, async (b, i) => (await b._twFromHelper({ key: i, name: 'x' })) && b._tsw.spec, id);
   check('0.17.0 ... and reopened in the studio from Home Assistant\'s tree of its templates', back && back.src.id === num.entity_id && back.cmp && back.cmp.op === 'gt' && back.missing === 'unavailable', back);
-  await el(page, (b) => b._closeModal());
+  await el(page, (b) => { b._closeModal(); if (b._page && b._page.page === 'studio') b._pageToBoard(); });
   check('0.17.0 ... the preview\'s flow is given up when the studio saves', !(await flowOpen()));
   await ctx.close();
 });
@@ -953,7 +953,7 @@ test('0.19.0 Template Studio: select, button, light brightness and cover positio
       selMoved === true && selReflected === true && Array.isArray(selAttrs.options) && selAttrs.options.includes('Away')
       && selBack && selBack.kind === 'select' && /Home/.test(selBack.extra.options || '') && selBack.acts.select_option && selBack.acts.select_option.id === targetSel,
       { selMoved, selReflected, selAttrs, selBack });
-    await el(page, (b) => b._closeModal());
+    await el(page, (b) => { b._closeModal(); if (b._page && b._page.page === 'studio') b._pageToBoard(); });
 
     // 2. Light template helper with level (brightness) + set_level
     await svc(page, 'light', 'turn_on', { entity_id: 'light.bed_light', brightness: 120 });
@@ -979,7 +979,7 @@ test('0.19.0 Template Studio: select, button, light brightness and cover positio
       lightInit === true && lightSetTarget === true && lightSetSelf === true
       && lightBack && lightBack.kind === 'light' && /brightness/.test(lightBack.extra.level || '') && lightBack.acts.set_level && lightBack.acts.set_level.id === 'light.bed_light',
       { lightInit, lightSetTarget, lightSetSelf, lightBack });
-    await el(page, (b) => b._closeModal());
+    await el(page, (b) => { b._closeModal(); if (b._page && b._page.page === 'studio') b._pageToBoard(); });
 
     // 3. Cover template helper with position + set_cover_position
     const covTarget = await page.evaluate(() => Object.keys(document.querySelector('home-assistant').hass.states).find((k) => k.startsWith('cover.') && document.querySelector('home-assistant').hass.states[k].attributes.current_position != null) || null);
@@ -1006,7 +1006,7 @@ test('0.19.0 Template Studio: select, button, light brightness and cover positio
       check('0.19.0 cover helper saves position & set_cover_position to HA, reports current_position, and reopens with position read back',
         covInit === true && covMoved === true && covBack && covBack.kind === 'cover' && /current_position/.test(covBack.extra.position || ''),
         { covInit, covMoved, covBack });
-      await el(page, (b) => b._closeModal());
+      await el(page, (b) => { b._closeModal(); if (b._page && b._page.page === 'studio') b._pageToBoard(); });
     }
 
     // 4. Button template helper with press action
@@ -1036,7 +1036,7 @@ test('0.19.0 Template Studio: select, button, light brightness and cover positio
     const bsBack = bsId && await el(page, async (b, i) => (await b._twFromHelper({ key: i, name: 'x' })) && { delayOn: b._tsw.delayOn, delayOff: b._tsw.delayOff }, bsId);
     check('0.19.0 binary_sensor saves delay_on and delay_off to HA additional_options and reads them back',
       !!bsId && bsBack && bsBack.delayOn === '00:00:15' && bsBack.delayOff === '00:01:00', { bsId, bsBack });
-    await el(page, (b) => b._closeModal());
+    await el(page, (b) => { b._closeModal(); if (b._page && b._page.page === 'studio') b._pageToBoard(); });
 
     // 6. "Other" entity type (event) saved through HA's template config flow and read back
     await el(page, (b) => b._twOpen({ custom: true }));
@@ -1058,7 +1058,7 @@ test('0.19.0 Template Studio: select, button, light brightness and cover positio
     });
     check('0.19.0 existing YAML template helper reopens in Studio in YAML edit mode preserving its unique_id',
       yamlBack && yamlBack.yamlEdit === true && yamlBack.uid === 'furnace_filter_status' && yamlBack.yaml.includes('unique_id: furnace_filter_status'), yamlBack);
-    await el(page, (b) => b._closeModal());
+    await el(page, (b) => { b._closeModal(); if (b._page && b._page.page === 'studio') b._pageToBoard(); });
   } finally {
     await ws(page, { type: 'input_select/delete', input_select_id: madeSel.id }).catch(() => {});
     await ctx.close();

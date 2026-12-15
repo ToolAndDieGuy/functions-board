@@ -34,6 +34,9 @@ async function importAll(page) {
   await lib.fbq(page, '.page [data-act="mgr-import-sel"]').click();
   await lib.until(async () => (await lib.board(page).evaluate((el) => !(el._mgr && el._mgr.busy) && (el._data.functions || []).length)), 15000);
   // (0.37.0) the import done, the first function is open: the manager's page was left for it
+  // the list of functions is saved a moment after the import (the board's saves are debounced, and opening a function
+  // starts the wait again): a test that reads the fake's store right away would find no list in it yet
+  await lib.until(() => ((current.fake.store.data.functions || []).length ? true : null), 10000).catch(() => null);
   // the labels it made set off a reload of the registries: wait until the board has done with it
   await current.fake.idle(500);
 }

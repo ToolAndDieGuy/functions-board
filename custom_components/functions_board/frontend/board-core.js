@@ -777,12 +777,21 @@ export class FunctionsBoard extends HTMLElement {
 
     /* ---------- pages (0.37.0): Home, and the whole-home tools as they move out of dialogs ---------- */
     // what draws a page into the page host, by its name; none: the board has no such page (yet)
-    _pageDraw(name) { return ({ home: () => this._renderHome(), health: () => this._hhPage(), labels: () => this._lmPage(), snapshots: () => this._snapPage(), replace: () => this._repPage(), sort: () => this._mgrPage() })[name] || null; }
+    _pageDraw(name) { return ({ home: () => this._renderHome(), health: () => this._hhPage(), labels: () => this._lmPage(), snapshots: () => this._snapPage(), replace: () => this._repPage(), sort: () => this._mgrPage(), studio: () => this._twPage() })[name] || null; }
     _pageTitle(name) { return ({ home: { icon: 'mdi:home-outline', text: T('home_title') }, health: { icon: 'mdi:heart-pulse', text: T('hh_title') },
       labels: { icon: 'mdi:label-multiple-outline', text: T('lm_title') }, snapshots: { icon: 'mdi:camera-timer', text: T('snap_title') },
-      replace: { icon: 'mdi:swap-horizontal-bold', text: T('rep_h') }, sort: { icon: 'mdi:import', text: T('sort_title') } })[name] || null; }
+      replace: { icon: 'mdi:swap-horizontal-bold', text: T('rep_h') }, sort: { icon: 'mdi:import', text: T('sort_title') },
+      studio: { icon: 'mdi:code-braces-box', text: T('tw_h') } })[name] || null; }
     // what a page stops when it's left, as closing its dialog did (Home health's running check, after the function in hand)
-    _pageLeft(name) { const f = ({ health: () => this._hhClosed(), labels: () => this._lmClosed(), snapshots: () => this._snapClosed(), replace: () => this._repClosed() })[name]; if (f) f(); }
+    _pageLeft(name) { const f = ({ health: () => this._hhClosed(), labels: () => this._lmClosed(), snapshots: () => this._snapClosed(), replace: () => this._repClosed(), studio: () => this._twClosed() })[name]; if (f) f(); }
+    // a page's work done: to the function it was for (the board under the page as it was, if it's that one), else
+    // the function under the page, else Home
+    async _pageDone(label) {
+      const cur = this._data.ui.current, under = !!(cur && this._model && this._data.functions.includes(cur));
+      if (label && this._data.functions.includes(label) && !(under && label === cur)) { await this._open(label); return; }
+      if (under) { this._pageToBoard(); await this._open(cur, true); return; }
+      this._showPage({ page: 'home', parts: [] });
+    }
     // a page's Cancel or Close: up one view (a label from its merge, the list from a label), else Home
     _pageBack() {
       const pg = this._page;
@@ -2881,7 +2890,7 @@ export class FunctionsBoard extends HTMLElement {
           'tw-open': (el) => { if (!this._ver) this._twOpen({ goal: el.dataset.kind || null }); },
           'tw-mode': (el) => { this._twMode(el.dataset.v); },
           // 0.20.1: Explain a template you have, from the studio (it left the sidebar's Tools)
-          'tw-explain-any': () => { this._twClosed(); this._txOpen({}); },
+          'tw-explain-any': () => { this._txOpen({}); },
           'tw-ctype': (el) => { this._twAct('ctype', el); },
           'tw-goal': (el) => { this._twGoal(el.dataset.goal); },
           'tw-goal-change': () => { if (this._tsw) { this._tsw.goalOpen = true; this._twDraw(); } },
@@ -4212,7 +4221,7 @@ export class FunctionsBoard extends HTMLElement {
       }
       return { ids, made };
     }
-    _closeModal() { this._twClosed(); this._txClosed(); this._$.modal.hidden = true; this._$.modal.innerHTML = ''; this._editing = null; this._arwDone(); this._tst = null; }
+    _closeModal() { this._txClosed(); this._$.modal.hidden = true; this._$.modal.innerHTML = ''; this._editing = null; this._arwDone(); this._tst = null; }
     // what the board changes in Home Assistant, in this install's mode (also in strings.json and the README)
     _promise() {
       const full = this._full();

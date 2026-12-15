@@ -1,4 +1,4 @@
-import { OFFSET_MAX, P, SUN_OFFSET_MAX, T, TPL_CATALOG, TPL_KINDS, TPL_OTHER_KINDS, btn, dialog, dialogFoot, errText, esc, norm, seg, slugify, tplAction, tplActionRead, tplCleanSpec, tplCleanTrigger, tplCompile, tplDecompile, tplDurStr, tplFields, tplGoalOf, tplHelper, tplKindsFor, tplOffsetText, tplPut, tplReadOffset, tplSetOf, tplTraps } from '../lib/index.js';
+import { OFFSET_MAX, P, SUN_OFFSET_MAX, T, TPL_CATALOG, TPL_KINDS, TPL_OTHER_KINDS, btn, page, dialogFoot, errText, esc, norm, seg, slugify, tplAction, tplActionRead, tplCleanSpec, tplCleanTrigger, tplCompile, tplDecompile, tplDurStr, tplFields, tplGoalOf, tplHelper, tplKindsFor, tplOffsetText, tplPut, tplReadOffset, tplSetOf, tplTraps } from '../lib/index.js';
 
 // what the person wants the template for, first; each goal starts from a spec the blocks compile
 const GOALS = [
@@ -153,11 +153,16 @@ export const wizardPart = {
        makes (the studio's canvas); on a phone they're one outline, top to bottom. Owns _tsw (PARTS).
        ====================================================================================================== */
 
+    // (0.37.0) Template Studio is a page (/-/studio). What's being made is the page's own (not the address's): it stays
+    // while the page shows, a dialog over it included (Explain), and its preview is given up when the page is left.
     _twOpen(opt = {}) {
       this._closeMenu();
+      // (asked for from a dialog, Explain or the Recipes gallery: that closes; the studio is a page)
+      if (!this._$.modal.hidden) this._closeModal();
       this._twClosed();
       const spec = opt.spec ? tplCleanSpec(opt.spec) : null;
       this._tsw = {
+        start: { goal: opt.goal || null, custom: !!opt.custom, spec: !!spec },
         on: opt.on || null,
         mode: opt.custom ? 'custom' : 'guided',
         customState: opt.customState || '',
@@ -213,12 +218,23 @@ export const wizardPart = {
         autoErr: '',
         place: opt.place != null ? opt.place : -1,
       };
+      this._showPage({ page: 'studio', parts: [] });
+    },
+    // the page drawn: what _twOpen set up, or (arrived by its address) an empty studio; its frame once, then only what's
+    // in it, so the column drawn again leaves a field being typed in, a picker and the preview as they are
+    _twPage() {
+      if (!this._tsw) { this._twOpen({}); return; }
+      const tw = this._tsw;
+      if (tw.shown && this._$.page.querySelector('.twdlg')) return;
+      tw.shown = true;
       this._twShow();
-      if (this._tsw.auto) {
-        const a = this._tsw.auto, tw = this._tsw;
+      this._$.page.scrollTop = 0;
+      if (tw.auto) {
+        const a = tw.auto;
         this._twReadAutoCfg(a).then((r) => { if (this._tsw === tw && tw.auto === a) { tw.autoCfg = r.cfg || null; tw.autoErr = r.err || ''; this._twDraw(); } });
       }
-      if (!spec && !opt.custom && opt.goal && GOALS.some((g) => g.id === opt.goal)) { this._twGoal(opt.goal); return; }
+      const st = tw.start;
+      if (!st.spec && !st.custom && st.goal && GOALS.some((g) => g.id === st.goal)) { this._twGoal(st.goal); return; }
       this._twRun();
     },
 
@@ -365,11 +381,9 @@ export const wizardPart = {
     },
 
     _twShow() {
-      const tw = this._tsw, m = this._$.modal;
+      const tw = this._tsw, m = this._$.page;
       if (!tw) return;
-      m.hidden = false;
-      m.innerHTML = dialog({ help: 'template-studio',
-        cls: 'twdlg', icon: 'mdi:code-braces-box', title: tw.key ? T('tw_h_of', { name: esc(tw.name) }) : T('tw_h'), lead: T('tw_lead'),
+      m.innerHTML = page({ help: 'template-studio', cls: 'twdlg', title: tw.key ? T('tw_h_of', { name: esc(tw.name) }) : '', lead: T('tw_lead'),
         body: `<div class="twmodebar"></div>
           <div class="twgrid">
             <div class="twnowbox" aria-live="polite"></div>
@@ -380,14 +394,14 @@ export const wizardPart = {
         foot: dialogFoot({
           left: [btn({ kind: 'text', act: 'tw-explain', icon: 'mdi:text-box-search-outline', text: T('tw_explain') }),
             btn({ kind: 'text', act: 'tw-sandbox', icon: 'mdi:flask-outline', text: T('tw_try_sandbox'), title: T('tw_try_sandbox_t') })],
-          cancel: 'close', primary: { act: 'tw-save', text: tw.entryId ? T('tw_update') : T('tw_save'), disabled: true }, reason: ' ',
+          cancel: false, primary: { act: 'tw-save', text: tw.entryId ? T('tw_update') : T('tw_save'), disabled: true }, reason: ' ',
         }),
       });
       this._twDraw();
     },
 
     _twDraw() {
-      const tw = this._tsw, m = this._$.modal;
+      const tw = this._tsw, m = this._$.page;
       if (!tw || !m.querySelector('.twdlg')) return;
       // Guided or Custom: a setting of the studio, so a segmented control; Explain any template beside it
       this._put(m.querySelector('.twmodebar'), seg({ act: 'tw-mode', value: tw.mode, label: T('tw_mode_a'), options: [['guided', T('tw_mode_guided')], ['custom', T('tw_mode_custom')]] })
@@ -802,7 +816,7 @@ export const wizardPart = {
       return `<span class="selbox twesel" data-key="es-${esc(name)}" data-tw-ent="${esc(name)}" data-val="${esc(value || '')}" data-ph="${esc(label)}"><input name="${esc(name)}" value="${esc(value || '')}" placeholder="${esc(label)}" aria-label="${esc(aria || label)}"></span>`;
     },
     _twMountSelectors() {
-      const tw = this._tsw, m = this._$.modal;
+      const tw = this._tsw, m = this._$.page;
       if (!tw || !m.querySelector('.twdlg')) return;
       if (!m.querySelector('.twdlg .selbox.twesel[data-tw-ent]')) return;
       const sync = () => {
@@ -1136,7 +1150,7 @@ export const wizardPart = {
       const tw = this._tsw;
       if (!tw || (tw.mode !== 'custom' && !tw.spec)) return;
       const seq = ++tw.seq, made = this._twMade();
-      const live = () => this._tsw === tw && seq === tw.seq && !!this._$.modal.querySelector('.twdlg');
+      const live = () => this._tsw === tw && seq === tw.seq && !!this._$.page.querySelector('.twdlg');
       const r = (t) => this._renderRaw(t).then((v) => ({ result: v }), (e) => ({ error: errText(e) }));
       const ids = (t) => this._renderRaw(`{{ ${t} | map(attribute='entity_id') | list | tojson }}`).then((v) => { try { return typeof v === 'string' ? JSON.parse(v) : v; } catch (e) { return null; } }, () => null);
       const avail = made && ((tw.mode === 'custom' ? tw.customAvail : tw.availOverride) || made.availability);
@@ -1168,7 +1182,7 @@ export const wizardPart = {
       const tw = this._tsw, helper = this._twHelper(made), domain = helper && helper.domain;
       if (!tw || !helper) return;
       // (not while it saves: the save has given up the preview's flow, and a new one would be left open)
-      const live = () => this._tsw === tw && !tw.busy && !!this._$.modal.querySelector('.twdlg');
+      const live = () => this._tsw === tw && !tw.busy && !!this._$.page.querySelector('.twdlg');
       // one preview at a time: a second change waits for the first's flow, so no flow is started twice
       const prev = tw.plock || Promise.resolve();
       let done;
@@ -1571,16 +1585,8 @@ export const wizardPart = {
       if (avail) sources.push({ place: T('ts_src_avail'), template: avail });
       const icon = tw.mode === 'custom' ? tw.customIcon : tw.icon;
       if (icon && /\{\{|\{%/.test(icon)) sources.push({ place: T('ts_src_icon'), template: icon });
-      const snap = {
-        custom: tw.mode === 'custom', customState: tw.customState, customAvail: tw.customAvail, customIcon: tw.customIcon, customType: tw.customType, customYaml: tw.customYaml,
-        useYaml: tw.useYaml, yamlEdit: tw.yamlEdit, delayOn: tw.delayOn, delayOff: tw.delayOff, autoOff: tw.autoOff,
-        spec: tw.spec ? JSON.parse(JSON.stringify(tw.spec)) : null, goal: tw.goal, key: tw.key, entryId: tw.entryId,
-        name: tw.name, unit: tw.unit, dc: tw.dc, sc: tw.sc, icon: tw.icon, availOverride: tw.availOverride, extra: Object.assign({}, tw.extra),
-        attrs: tw.attrs.map((a) => [...a]), trigs: tw.trigs.map((x) => Object.assign({}, x)), dest: tw.dest, fn: tw.fn, kind: tw.kind, acts: tw.acts,
-        nmin: tw.nmin, nmax: tw.nmax, nstep: tw.nstep, uid: tw.uid, auto: tw.auto, as: tw.as, varName: tw.varName, place: tw.place,
-      };
-      this._twClosed();
-      this._txOpen({ name: nameTxt, sources, fromWizard: snap });
+      // (0.37.0) Explain is a dialog over the studio's page: the studio stays as it is under it
+      this._txOpen({ name: nameTxt, sources, fromWizard: true });
     },
     async _twSandbox() {
       const tw = this._tsw, made = this._twMade();
@@ -1612,7 +1618,7 @@ export const wizardPart = {
         derived: { rule: { kind: 'template', state: made.state, availability: avail }, reads },
       };
       await this._twPreviewStop();
-      this._closeModal();
+      this._pageToBoard();
       await this._openSandbox({ extra });
       this._toast(T('tw_sbx_started', { name }));
     },
@@ -1624,7 +1630,7 @@ export const wizardPart = {
 
     // Home Assistant's own template helper flow: a new helper, or the one it reopened (its options flow)
     async _twSave() {
-      const tw = this._tsw, made = this._twMade(), m = this._$.modal;
+      const tw = this._tsw, made = this._twMade(), m = this._$.page;
       if (!tw || !made || !this._full() || tw.busy) return;
       this._clock.cancel('tw-run');
       tw.busy = true;
@@ -1659,10 +1665,8 @@ export const wizardPart = {
           this._save();
         }
         const madeEntry = tw.entryId ? null : entryId;
-        this._closeModal();
-        this._tsw = null;
         this._store.changed('reg');
-        if (label) this._open(label, true);
+        this._pageDone(label);
         if (madeEntry) {
           // (0.22.0: recorded; Redo makes it again from the same answers, labels it and keeps its spec again)
           let madeId = entityId;
@@ -1693,7 +1697,7 @@ export const wizardPart = {
     // a helper only YAML makes (remember what happened): once pasted, Home Assistant reloads its templates and the
     // studio looks for it by the unique_id its YAML gave it
     async _twReloadFind() {
-      const tw = this._tsw, m = this._$.modal;
+      const tw = this._tsw, m = this._$.page;
       tw.busy = true;
       tw.err = '';
       this._twDraw();
@@ -1705,9 +1709,7 @@ export const wizardPart = {
         tw.busy = false;
         if (!found) { tw.err = T('tw_not_found'); if (m.querySelector('.twdlg')) this._twDraw(); return; }
         if (label && !tw.yamlEdit) await this._bldLabel(found.entity_id, label);
-        this._closeModal();
-        this._tsw = null;
-        if (label) this._open(label, true);
+        this._pageDone(label);
         this._toast(tw.yamlEdit ? T('tw_reloaded_ok', { id: found.entity_id }) : T('tw_found', { id: found.entity_id }));
       } catch (e) {
         tw.busy = false;
@@ -1718,7 +1720,7 @@ export const wizardPart = {
 
     // into an automation or script, through Home Assistant's own config API
     async _twToAuto() {
-      const tw = this._tsw, made = this._twMade(), m = this._$.modal;
+      const tw = this._tsw, made = this._twMade(), m = this._$.page;
       if (!tw.auto) return;
       tw.busy = true;
       this._twDraw();
@@ -1743,11 +1745,9 @@ export const wizardPart = {
         const rec = this._rec();
         await rec.saveConfig(dom, cfgId, cfg, { on: before });
         this._store.changed('cfg:');
-        this._closeModal();
-        this._tsw = null;
         const autoName = this._nameOf(key);
         this._history(rec.step({ label, text: T('tw_step_auto', { name: autoName }), onUndo: () => { this._store.changed('cfg:'); }, onRedo: () => { this._store.changed('cfg:'); } }));
-        if (label) this._open(label, true);
+        this._pageDone(label);
         const said = { condition: T('tw_added_condition', { name: autoName }), trigger: T('tw_added_trigger', { name: autoName }), wait: T('tw_added_wait', { name: autoName }), variable: T('tw_added_variable', { name: autoName, v: where.name }), replace: T('tw_added_replace', { name: autoName }) }[as];
         this._toast(said, [{ text: T('undo'), fn: () => this._undo() }]);
       } catch (e) {

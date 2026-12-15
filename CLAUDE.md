@@ -598,6 +598,13 @@ label; American English; the toolbar keeps its words.
   asked, `g.shown`; the column drawn again doesn't redraw it), tabs replace the address; `_mgr` is kept between
   visits. With no functions there is no Home: `_followRoute` leaves a page for the welcome. `docs/home.md` is Home's
   page.
+  **Template Studio as a page** (step 6, `/-/studio`): `_twOpen(opt)` makes `_tsw` (closing whatever dialog asked for
+  it) and shows the page; `_twPage` draws the frame once (`tw.shown`), then the studio's own `_twDraw` does the rest,
+  so the column drawn again leaves fields, pickers and the preview alone. Explain stays a dialog, over the page
+  (`fromWizard: true`; `_txBack` only closes it: the studio under it was never closed, so no snapshot of its state is
+  taken any more). `_closeModal` ends only Explain now; the studio's preview flow is given up by `_pageLeft('studio')`
+  (`_twClosed`). `_pageDone(label)` in core is where a page's finished work lands: the function it was for, else the
+  board under the page, else Home (the studio's three saves use it).
 - **Labels** (0.36.0, `lib/labels.js`, `ui/labels.js`, part `labels`, owns `_lm`; the list's Tools): `labelUsage` (every
   label's holders by `LABEL_KINDS`, from the registries the board holds), `labelsAlike` (`labelKey`: case, spaces,
   punctuation and a plural's s aside), `mergeWrites`, `labelWrite`. Views `list` | `one` (holders with ticks, Home

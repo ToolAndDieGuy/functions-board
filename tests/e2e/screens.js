@@ -221,18 +221,18 @@ const drawerWidth = (page, w) => el(page, (b, w) => { b._$.drawer.style.width = 
     await svc(page, 'cover', 'open_cover', {}, { entity_id: DOOR });
     await until(async () => (await states(page, [DOOR]))[DOOR] === 'open', 15000);
     await el(page, (b) => b._twOpen({ goal: 'since' }));
-    await fbq(page, '.modal .twdlg').waitFor({ timeout: 8000 });
+    await fbq(page, '.page .twdlg').waitFor({ timeout: 8000 });
     await el(page, (b, id) => b._twEnt(id, true), DOOR);
-    await fbq(page, '.modal [data-act="tw-since-state"][data-st="open"]').click();
+    await fbq(page, '.page [data-act="tw-since-state"][data-st="open"]').click();
     // (its first pick is "on", which a cover never is: taken off again)
-    if (await el(page, (b) => (b._tsw.spec.state || []).includes('on'))) await fbq(page, '.modal [data-act="tw-since-state"][data-st="on"]').click();
+    if (await el(page, (b) => (b._tsw.spec.state || []).includes('on'))) await fbq(page, '.page [data-act="tw-since-state"][data-st="on"]').click();
     await page.waitForTimeout(3000);
-    await shot(page, 'studio', pad(await rect(page, '.modal .twdlg'), 12));
+    await shot(page, 'studio', pad(await rect(page, '.page .twdlg'), 12));
     // Explain, on a night-time window the studio wrote
     await el(page, (b) => { b._closeModal(); b._twOpen({ goal: 'window' }); });
-    await fbq(page, '.modal .twdlg').waitFor({ timeout: 8000 });
+    await fbq(page, '.page .twdlg').waitFor({ timeout: 8000 });
     await page.waitForTimeout(1500);
-    await fbq(page, '.modal [data-act="tw-explain"]').click();
+    await fbq(page, '.page [data-act="tw-explain"]').click();
     await fbq(page, '.modal .txdlg').waitFor({ timeout: 8000 });
     await page.waitForTimeout(3000);
     await shot(page, 'explain', pad(await rect(page, '.modal .txdlg'), 12));
@@ -254,7 +254,7 @@ const drawerWidth = (page, w) => el(page, (b, w) => { b._$.drawer.style.width = 
     // the studio on a phone: the questions as one column, the live value kept in view
     if (!only || only.test('studio-phone')) {
       await board(phone.page).evaluate((b) => b._twOpen({ goal: 'sun' }));
-      await fbq(phone.page, '.modal .twdlg').waitFor({ timeout: 8000 });
+      await fbq(phone.page, '.page .twdlg').waitFor({ timeout: 8000 });
       await phone.page.waitForTimeout(3000);
       await shot(phone.page, 'studio-phone');
       await board(phone.page).evaluate((b) => b._closeModal());

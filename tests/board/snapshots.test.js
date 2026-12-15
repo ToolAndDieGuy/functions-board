@@ -227,6 +227,10 @@ test('home', async ({ browser }) => {
   await el(page, (b) => b._openManager('detect'));
   await fbq(page, '.page .mgr .cand').first().waitFor({ timeout: 20000 });
   await snap(page, 'sort into functions');
+  // (step 6) Template Studio as a page: its goals
+  await fbq(page, '.lnav [data-act="tw-open"]').click();
+  await fbq(page, '.page .twdlg .twgoal').first().waitFor({ timeout: 8000 });
+  await snap(page, 'template studio');
   check('S no errors (home)', page.logs.length === 0, page.logs);
   await ctx.close();
   const ph = await garage(browser, { viewport: { width: 390, height: 844 } });

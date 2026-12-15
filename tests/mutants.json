@@ -637,8 +637,8 @@
  {
   "name": "parts: one part reads another's state",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "    _closeModal() { this._twClosed(); this._txClosed(); this._$.modal.hidden = true;",
-  "replace": "    _closeModal() { this._twClosed(); this._txClosed(); if (this._mgr) this._mgr.closed = true; this._$.modal.hidden = true;",
+  "find": "    _closeModal() { this._txClosed(); this._$.modal.hidden = true;",
+  "replace": "    _closeModal() { this._txClosed(); if (this._mgr) this._mgr.closed = true; this._$.modal.hidden = true;",
   "suite": "static",
   "expect": "a part's own state is used only by its own methods"
  },
@@ -6893,8 +6893,8 @@
  {
   "name": "Home health: its look kept after the page is left (0.37.0)",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "    _pageLeft(name) { const f = ({ health: () => this._hhClosed(), labels: () => this._lmClosed(), snapshots: () => this._snapClosed(), replace: () => this._repClosed() })[name]; if (f) f(); }",
-  "replace": "    _pageLeft(name) { const f = ({ labels: () => this._lmClosed(), snapshots: () => this._snapClosed(), replace: () => this._repClosed() })[name]; if (f) f(); }",
+  "find": "    _pageLeft(name) { const f = ({ health: () => this._hhClosed(), labels: () => this._lmClosed(), snapshots: () => this._snapClosed(), replace: () => this._repClosed(), studio: () => this._twClosed() })[name]; if (f) f(); }",
+  "replace": "    _pageLeft(name) { const f = ({ labels: () => this._lmClosed(), snapshots: () => this._snapClosed(), replace: () => this._repClosed(), studio: () => this._twClosed() })[name]; if (f) f(); }",
   "suite": "board-regress",
   "only": "0.25.0 Home health",
   "expect": "0.37.0 leaving the page for the function ended its look"
@@ -7010,8 +7010,8 @@
  {
   "name": "Replace: a dialog closed over its page lets go of what's picked (0.37.0)",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "    _closeModal() { this._twClosed(); this._txClosed(); this._$.modal.hidden",
-  "replace": "    _closeModal() { this._twClosed(); this._txClosed(); this._repClosed(); this._$.modal.hidden",
+  "find": "    _closeModal() { this._txClosed(); this._$.modal.hidden",
+  "replace": "    _closeModal() { this._txClosed(); this._repClosed(); this._$.modal.hidden",
   "suite": "board-regress",
   "only": "0.37.0 Labels, Snapshots",
   "expect": "0.37.0 the column drawn again, and a dialog opened and closed over the page"
@@ -7019,8 +7019,8 @@
  {
   "name": "Replace: what's picked kept after its page is left (0.37.0)",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": ", replace: () => this._repClosed() })[name]; if (f) f(); }",
-  "replace": " })[name]; if (f) f(); }",
+  "find": ", replace: () => this._repClosed(), studio:",
+  "replace": ", studio:",
   "suite": "board-regress",
   "only": "0.37.0 Labels, Snapshots",
   "expect": "0.37.0 leaving the page lets go of what was picked"
@@ -7161,5 +7161,59 @@
   "suite": "board-regress",
   "only": "0.37.0 with no functions yet, the import",
   "expect": "0.37.0 Back from it, with no functions, is the welcome again"
+ },
+ {
+  "name": "Template Studio: its page made again whenever the column is drawn (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/wizard.js",
+  "find": "      if (tw.shown && this._$.page.querySelector('.twdlg')) return;\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.37.0 Template Studio is a page",
+  "expect": "0.37.0 the column drawn again, and a dialog opened and closed over it"
+ },
+ {
+  "name": "Template Studio: a dialog closed over its page ends what was being made (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "    _closeModal() { this._txClosed(); this._$.modal.hidden",
+  "replace": "    _closeModal() { this._twClosed(); this._txClosed(); this._$.modal.hidden",
+  "suite": "board-regress",
+  "only": "0.37.0 Template Studio is a page",
+  "expect": "0.37.0 the column drawn again, and a dialog opened and closed over it"
+ },
+ {
+  "name": "Template Studio: its preview kept after its page is left (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": ", studio: () => this._twClosed() })[name]; if (f) f(); }",
+  "replace": " })[name]; if (f) f(); }",
+  "suite": "board-regress",
+  "only": "0.37.0 Template Studio is a page",
+  "expect": "0.37.0 leaving the page lets go of what was being made"
+ },
+ {
+  "name": "Explain: Back to the builder does nothing (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/explain.js",
+  "find": "    _txBack() { if (this._tx && this._tx.fromWizard) this._closeModal(); },",
+  "replace": "    _txBack() { },",
+  "suite": "board-regress",
+  "only": "0.37.0 Template Studio is a page",
+  "expect": "0.37.0 Back to the builder closes Explain"
+ },
+ {
+  "name": "Template Studio: the dialog that asked for it stays open over its page (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/wizard.js",
+  "find": "      if (!this._$.modal.hidden) this._closeModal();\n      this._twClosed();",
+  "replace": "      this._twClosed();",
+  "suite": "board-regress",
+  "only": "0.37.0 Template Studio is a page",
+  "expect": "0.37.0 a goal picked in the Recipes gallery opens the studio's page on that goal, the gallery closed"
+ },
+ {
+  "name": "pages: work done on a page over a function lands on Home (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      if (under) { this._pageToBoard(); await this._open(cur, true); return; }\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.37.0 Template Studio is a page",
+  "expect": "0.37.0 saved, the studio's page is left for the board of the function it went into"
  }
 ]
