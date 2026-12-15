@@ -9,7 +9,7 @@ Before you change, replace or delete something, find out what uses it. [All the 
 
 ## Where used
 
-**More → Where used** on a box lists everything in your Home Assistant that uses that entity, helper, automation,
+The **Uses** tab of a selected box's [panel](board.md#the-panel) lists everything in your Home Assistant that uses that entity, helper, automation,
 script, scene or device, in the drawer:
 
 - **the functions it's in**;

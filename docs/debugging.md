@@ -64,8 +64,8 @@ The **Runs** tab lists every run of the function's automations and scripts. Unde
 come the **earlier runs Home Assistant still keeps**: it keeps the last few runs of each automation and script (five by
 default), however old. An automation set up in YAML without an `id` keeps no runs at all.
 
-**Runs** on a box's bar opens History on the runs of that one automation or script, with what it changed and what
-called it; **Show the whole function** goes back to everything.
+The **History** tab of a selected box's [panel](board.md#the-panel) is History on the runs of that one automation or
+script, with what it changed and what called it; **Show the whole function** goes back to everything.
 
 ## Why did or didn't it run?
 

@@ -2,7 +2,7 @@
 // shipped in, for what needs no real Home Assistant (moved here from tests/e2e/regress.test.js in 0.9.1; the ones that
 // do need it stay there). FB_ONLY=<pattern> runs only the cases whose names match.
 const path = require('path');
-const { chromium, BASE, SHOTS, session, ws, svc, states, ready, fbq, board, barAct, barItem, until, suite, reset, importAll, openFn, sleep } = require('./helpers');
+const { chromium, BASE, SHOTS, session, ws, svc, states, ready, fbq, board, barAct, barItem, panelFor, moreMenu, until, suite, reset, importAll, openFn, sleep } = require('./helpers');
 const { test: pwTest } = require('./fixtures');
 const only = process.env.FB_ONLY ? new RegExp(process.env.FB_ONLY, 'i') : null;
 const test = (name, fn) => (only && !only.test(name) ? pwTest.skip(name, () => {}) : pwTest(name, fn));
@@ -183,10 +183,11 @@ test('4.1 Fit shows everything on a second press; the action bar stays on screen
     const far = keys.map((k) => [k, b._els.get(k).getBoundingClientRect()]).sort((x, y) => y[1].right - x[1].right)[0][0];
     b._view.x += vp.width - (b._model.nodes.get(far).x * b._view.k + b._view.x) - 30; b._applyView();
     b._select(far);
-    const bar = b._$.nodebar.getBoundingClientRect();
-    return { barRight: bar.right, vpRight: vp.right, barTop: bar.top, vpTop: vp.top };
+    b._inspShow();
+    const acts = b._$.drawer.querySelector('.iacts').getBoundingClientRect(), dr = b._$.drawer.getBoundingClientRect();
+    return { float: !b._$.nodebar.hidden, in: acts.left >= dr.left && acts.right <= dr.right + 1 && acts.width > 0 };
   });
-  check('4.1 the action bar is clamped inside the board', r.barRight <= r.vpRight + 1 && r.barTop >= r.vpTop - 1, r);
+  check('4.1 (0.37.0) a box by the board\'s edge has no floating bar to clamp: its actions are in the panel', !r.float && r.in, r);
   await ctx.close();
 });
 
@@ -1663,7 +1664,7 @@ test('0.11.2 the sandbox: summaries, variables, undo and again, states, step-thr
   // a breakpoint on one automation, from its box
   await D((b) => b._sbxRewind(0)); await settle();
   await D((b) => { b._sel = 'automation.garage_start_open_timer'; b._renderNodebar(); });
-  await D((b) => b._$.nodebar.querySelector('[data-act="sbx-break"]').click());
+  await D((b) => b._$.drawer.querySelector('.ibarh [data-act="sbx-break"]').click());
   await open();
   check('0.11.2 Pause here on a box: that automation pauses', (await D((b) => [b._sbx.eng.paused.size, b._sbx.eng.breaks.has('automation.garage_start_open_timer')])).join() === '1,true');
   await fbq(page, '.drawer [data-act="sbx-continue"]').click(); await settle();
@@ -2681,7 +2682,6 @@ test('0.16.0 Board Intelligence: Never-Fired Automations, Impact Inspector, Plai
 
   // 2. Impact / "Where is this used?" Inspector from box nodebar
   await el(page, (b) => b._select('cover.garage_door'));
-  await fbq(page, '.nodebar [data-act="node-more"]').waitFor({ timeout: 5000 });
   await barAct(page, 'impact');
   await fbq(page, '.drawer .impact .imp-row').first().waitFor({ timeout: 8000 });
   const impText = await fbq(page, '.drawer .impact').innerText();
@@ -5065,14 +5065,15 @@ test('0.24.0 Tune panel: edit in place, Try in sandbox and back, Save and Undo, 
 
   // the box's bar: Edit (Home Assistant's editor), Tune, Runs, More
   await until(() => el(page, (bb, k) => { if (!bb._model || !bb._model.nodes.has(k)) return null; bb._select(k); return true; }, K), 8000);
-  const barActs = await el(page, (bb) => [...bb._$.nodebar.querySelectorAll('button[data-act]')].map((x) => x.dataset.act));
-  check('0.24.0 the box\'s bar is Edit, Tune, Runs and More, nothing else', barActs.join() === 'open,tune,runs-item,node-more', barActs);
-  await fbq(page, '.nodebar [data-act="open"]').click();
+  await panelFor(page);
+  const barActs = await el(page, (bb) => ({ float: !bb._$.nodebar.hidden, acts: [...bb._$.drawer.querySelectorAll('.iacts button[data-act]')].map((x) => x.dataset.act).join(), primary: [...bb._$.drawer.querySelectorAll('.iacts .fbb-primary')].map((x) => x.dataset.act).join(), tabs: [...bb._$.drawer.querySelectorAll('.itabs [role="tab"]')].map((x) => x.dataset.v).join() }));
+  check('0.24.0 (0.37.0) a box\'s actions are the panel\'s: Edit first, the one or two used most, and More; Tune and Runs are its tabs; no bar floats on the box', !barActs.float && /^open,toggle(,test)?,node-more$/.test(barActs.acts) && barActs.primary === 'open' && barActs.tabs === 'overview,tune,history,uses', barActs);
+  await fbq(page, '.drawer .iacts [data-act="open"]').click();
   const edited = await until(() => el(page, (bb) => (bb._dw.is('frame') && bb._dw.state.url) || null), 5000).catch(() => null);
   check('0.24.0 Edit opens Home Assistant\'s editor, as before 0.24.0', /\/config\/automation\/edit\/fbfb_tune/.test(edited || ''), edited);
   await el(page, (bb) => bb._closeDrawer());
   await el(page, (bb, k) => bb._select(k), K);
-  await fbq(page, '.nodebar [data-act="tune"]').click();
+  await barAct(page, 'tune');
   await until(() => el(page, (b) => (b._dw.is('tune') && b._$.drawer.querySelector('.tune .tvals')) || null), 8000);
   const first = await el(page, (b) => ({
     head: (b._$.drawer.querySelector('.tune .tpinned h4') || {}).textContent, title: b._$.drawer.querySelector('.dtitle').textContent,
@@ -5240,22 +5241,26 @@ test('0.24.0 Tune: More menu, a helper\'s settings, pins and the function\'s Tun
 
   // More: the rest, for what the box is
   await el(page, (bb, k) => bb._select(k), K);
-  await fbq(page, '.nodebar [data-act="node-more"]').click();
+  await moreMenu(page);
   const menu = await el(page, (bb) => [...bb._$.board.querySelectorAll('.menu [data-act], .menu .msep')].map((x) => x.dataset.act || '|'));
-  check('0.24.0 More on an automation: traces and Where used, then watch, then turn off, Replace, then keep and remove, then delete, in groups',
-    ['trace', 'impact', 'watch', 'toggle', 'rep-box', 'keep', 'remove', 'delete'].every((a) => menu.includes(a)) && menu.filter((x) => x === '|').length >= 3 && !menu.includes('ts-inspect') && !menu.includes('tune'), menu);
+  check('0.24.0 More on an automation: traces, then watch, Replace, then keep and remove, then delete, in groups (0.37.0: Where used is its Uses tab, Turn off a button)',
+    ['trace', 'watch', 'rep-box', 'keep', 'remove', 'delete'].every((a) => menu.includes(a)) && menu.filter((x) => x === '|').length >= 3 && !menu.includes('ts-inspect') && !menu.includes('tune') && !menu.includes('impact') && !menu.includes('toggle') && menu[0] !== '|' && menu[menu.length - 1] !== '|', menu);
   await page.keyboard.press('Escape');
   await el(page, (bb, k) => bb._select(k), TM);
-  const tbar = await el(page, (bb) => [...bb._$.nodebar.querySelectorAll('button[data-act]')].map((x) => x.dataset.act));
-  check('0.24.0 a UI helper\'s bar: Edit (its settings), Tune, History, More', tbar.join() === 'edit,tune,history,node-more', tbar);
+  await panelFor(page);
+  const tbar = await el(page, (bb) => ({ acts: [...bb._$.drawer.querySelectorAll('.iacts button[data-act]')].map((x) => x.dataset.act).join(), tabs: [...bb._$.drawer.querySelectorAll('.itabs [role="tab"]')].map((x) => x.dataset.v).join() }));
+  await moreMenu(page);
+  const tmenu = await el(page, (bb) => [...bb._$.board.querySelectorAll('.menu [data-act]')].map((x) => x.dataset.act));
+  await page.keyboard.press('Escape');
+  check('0.24.0 (0.37.0) a UI helper\'s panel: Edit (its settings) first and More; Tune and History are tabs; Home Assistant\'s own history is in More', /^edit(,test)?,node-more$/.test(tbar.acts) && tbar.tabs === 'overview,tune,history,uses' && tmenu.includes('history'), { tbar, tmenu });
   await el(page, (bb, k) => bb._select(k), K);
-  await fbq(page, '.nodebar [data-act="runs-item"]').click();
+  await barAct(page, 'runs-item');
   const runs = await until(() => el(page, (bb) => (bb._dw.is('debug') && bb._dbg && bb._dbg.only && { key: bb._dbg.only, tab: bb._dbgFlt, only: bb._$.drawer.querySelector('.donly').textContent }) || null), 5000);
   check('0.24.0 Runs on an automation\'s bar lists its own runs (0.37.0: History, narrowed to it, on its Runs)', runs.key === K && runs.tab === 'run' && /Hall motion off/.test(runs.only), runs);
 
   // Tune on the helper: its settings, the duration in its own form, tried in the sandbox, saved and undone
   await el(page, (bb, k) => bb._select(k), TM);
-  await fbq(page, '.nodebar [data-act="tune"]').click();
+  await barAct(page, 'tune');
   await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._$.drawer.querySelector('.tune .tdur')) || null), 8000);
   const put = (sel, v) => el(page, (bb, [s, val]) => { const i = bb._$.drawer.querySelector(s); if (!i) return false; i.focus(); i.value = val; i.dispatchEvent(new Event('input', { bubbles: true, composed: true })); return true; }, [sel, v]);
   const inp = (k, p, extra = '') => `.tune [data-k="${k}"][data-p='${JSON.stringify(p)}']${extra}`;
@@ -5710,7 +5715,7 @@ test('0.24.0 the box\'s bar: a helper with nothing to change keeps Edit, off wit
   // set up in YAML without a unique ID: no registry entry, no settings to change
   await el(page, (bb, k) => { bb._entMap.delete(k); bb._select(null); bb._select(k); }, hid);
   const off = await barItem(page, 'edit');
-  const why = await el(page, (bb) => { const x = bb._$.nodebar.querySelector('[data-act="edit"]'); return x && x.getAttribute('title'); });
+  const why = await el(page, (bb) => { const x = bb._$.drawer.querySelector('.iacts [data-act="edit"]'); return x && x.getAttribute('title'); });
   check('0.24.0 ... without an ID, Edit stays on its bar, off, and says why', off.count === 1 && off.disabled && /YAML/.test(why || ''), { off, why });
   check('0.24.0 ... and Details is in More', (await barItem(page, 'open')).count === 1);
   check('0.24.0 ... no errors', page.logs.length === 0, page.logs);
@@ -6074,7 +6079,7 @@ test('0.30.0 connectors: off as before; on, long arrows marked at their ends, dr
     return r;
   }, pick);
   check('0.30.0 ... and the chain lit from a box before it follows it too', chain && chain.drawn, chain);
-  await fbq(page, '.nodebar [data-act="node-more"]').click();
+  await moreMenu(page);
   const items = await el(page, (b) => [...b._$.board.querySelectorAll('.menu [data-act="cx-go"]')].map((x) => ({ k: x.dataset.k, t: x.textContent })));
   check('0.30.0 ... More lists where its long arrows go, by name', items.some((x) => x.k === pick.to && /Go to/.test(x.t)), items);
   await fbq(page, `.menu [data-act="cx-go"][data-k="${pick.to}"]`).click();
@@ -6125,7 +6130,7 @@ test('0.30.0 sections: make, add and take out, fold, light, Auto-arrange, unfold
     JSON.stringify(made.members) === JSON.stringify([S[0]]) && /Make a section/.test(made.step) && made.fold && made.open && /1 script/.test(made.tag), made);
   // More on a box: Add to section; the rest added the same way
   await el(page, (b, k) => b._select(k), S[1]);
-  await fbq(page, '.nodebar [data-act="node-more"]').click();
+  await moreMenu(page);
   await fbq(page, '.menu [data-act="sec-add"][data-fid="fsec"]').click();
   await el(page, (b, ks) => ks.forEach((k) => b._secAdd(k, 'fsec')), S.slice(2));
   const added = await el(page, (b) => ({ members: b._layout(b._model.label).frames.find((x) => x.id === 'fsec').section.members, toast: b._$.toast.textContent }));
@@ -6188,7 +6193,7 @@ test('0.30.0 sections: make, add and take out, fold, light, Auto-arrange, unfold
   // a port's More goes to it on the whole board
   const port = await el(page, (b, ks) => [...b._visibleKeys()].find((k) => !ks.includes(k) && !k.includes(':')), S);
   await el(page, (b, k) => b._select(k), port);
-  await fbq(page, '.nodebar [data-act="node-more"]').click();
+  await moreMenu(page);
   await fbq(page, '.menu [data-act="sec-goto"]').click();
   const went = await el(page, () => null).then(() => el(page, (b) => ({ open: b._secViewOn(), sel: b._sel, bar: b._$.secbar.hidden })));
   check('0.30.0 ... a port\'s More shows it on the whole function, selected, with the section closed', !went.open && went.sel === port && went.bar, went);
@@ -7566,28 +7571,36 @@ test('0.37.0 The list: a function as rows under what each piece is to it, the bo
   check('0.37.0 an outside item says it isn\'t in the function; a member doesn\'t', marks.out.includes('Outside') && !marks.member.includes('Outside'), marks);
   check('0.37.0 a piece with a problem says it in its row, in Problems\' own words, and what isn\'t there is marked', !!marks.prob && marks.prob.trim().startsWith(marks.title) && marks.warn, marks);
 
-  // a row selected is the box selected, and the box's bar is in the row
+  // a row selected is the box selected, and its panel opens beside the list (0.37.0, phase 4: the row has no bar)
   const A = 'automation.garage_start_open_timer';
   await fbq(page, `.olrow[data-key="${A}"]`).click();
-  const pick = await el(page, (b, k) => { const r = b._$.outline.querySelector(`.olrow[data-key="${k}"]`).getBoundingClientRect(), bar = b._$.nodebar.getBoundingClientRect(); return { sel: b._sel, pressed: b._$.outline.querySelector(`.olrow[data-key="${k}"]`).getAttribute('aria-pressed'), one: b._$.outline.querySelectorAll('.olrow[aria-pressed="true"]').length,
-    bar: !b._$.nodebar.hidden && b._$.nodebar.style.visibility !== 'hidden', inside: bar.top >= r.top && bar.bottom <= r.bottom + 1 && bar.left >= r.left && bar.right <= r.right, acts: [...b._$.nodebar.querySelectorAll('button')].map((x) => x.dataset.act), under: bar.top >= b._$.outline.querySelector(`.olrow[data-key="${k}"] .olwire`).getBoundingClientRect().bottom - 1 }; }, A);
-  check('0.37.0 a row clicked is its box selected: the row pressed (one at a time), and the box\'s bar inside the row, under its words, with the box\'s own actions',
-    pick.sel === A && pick.pressed === 'true' && pick.one === 1 && pick.bar && pick.inside && pick.under && ['open', 'tune', 'runs-item', 'node-more'].every((a) => pick.acts.includes(a)), pick);
+  const pick = await until(() => el(page, (b, k) => (b._dw.state && b._$.drawer.querySelector('.iacts') ? { sel: b._sel, pressed: b._$.outline.querySelector(`.olrow[data-key="${k}"]`).getAttribute('aria-pressed'), one: b._$.outline.querySelectorAll('.olrow[aria-pressed="true"]').length,
+    float: !b._$.nodebar.hidden, pad: [...b._$.outline.querySelectorAll('.olrow')].filter((r) => r.style.paddingBottom).length, mode: b._dw.state.mode, key: b._insp.key, title: b._$.drawer.querySelector('.dtitle').textContent,
+    acts: [...b._$.drawer.querySelectorAll('.iacts button[data-act]')].map((x) => x.dataset.act), tabs: [...b._$.drawer.querySelectorAll('.itabs [role="tab"]')].map((x) => x.dataset.v).join(), focusInList: !!b.shadowRoot.activeElement && !!b.shadowRoot.activeElement.closest('.outline') } : null), A), 8000).catch(() => null);
+  check('0.37.0 a row clicked is its box selected: the row pressed (one at a time), and the panel opens on that box with its actions and tabs; no bar in the row',
+    !!pick && pick.sel === A && pick.pressed === 'true' && pick.one === 1 && !pick.float && pick.pad === 0 && pick.mode === 'overview' && pick.key === A && pick.title === 'Garage: start open timer' && pick.acts.includes('open') && pick.acts.includes('node-more') && pick.tabs === 'overview,tune,history,uses', pick);
+  check('0.37.0 ... opened by the selection, the panel leaves the focus on the list', !!pick && pick.focusInList, pick);
   await barAct(page, 'tune');
   const tune = await until(() => el(page, (b) => (b._dw.state && b._dw.state.mode === 'tune' ? { right: b._$.outline.style.right, dw: b._$.drawer.offsetWidth, olw: b._$.outline.getBoundingClientRect().width, vp: b._$.vp.clientWidth, sel: b._sel } : null)), 10000).catch(() => null);
-  check('0.37.0 the bar\'s actions act on that piece (Tune opens on it), and beside the open drawer the list keeps to the room left', !!tune && tune.sel === A && parseFloat(tune.right) === tune.dw && Math.abs(tune.olw - (tune.vp - tune.dw)) < 2, tune);
+  check('0.37.0 the panel\'s tabs act on that piece (Tune opens on it), and beside the open panel the list keeps to the room left', !!tune && tune.sel === A && parseFloat(tune.right) === tune.dw && Math.abs(tune.olw - (tune.vp - tune.dw)) < 2, tune);
   await el(page, (b) => b._closeDrawer());
   const shut = await el(page, (b) => ({ right: b._$.outline.style.right, sel: b._sel }));
-  check('0.37.0 the drawer closed, the list has the whole width again, the row still selected', shut.right === '' && shut.sel === A, shut);
+  check('0.37.0 the panel closed, the list has the whole width again, the row still selected', shut.right === '' && shut.sel === A, shut);
   await fbq(page, '.viewsw [data-act="ol-view"][data-v="board"]').click();
-  const back = await el(page, (b, k) => { const n = b._els.get(k), r = n.getBoundingClientRect(), vp = b._$.vp.getBoundingClientRect(); return { ol: b._$.vp.classList.contains('ol'), inert: b._$.world.inert, sel: n.classList.contains('sel'), seen: r.left >= vp.left && r.right <= vp.right && r.top >= vp.top && r.bottom <= vp.bottom, bar: !b._$.nodebar.hidden, vis: b._$.nodebar.style.visibility, kept: b._data.ui.outline.wide }; }, A);
-  check('0.37.0 back on the board the same box is selected and in sight, with its bar, and the board answers the keyboard again', !back.ol && !back.inert && back.sel && back.seen && back.bar && back.vis === '' && back.kept === 'board', back);
+  const back = await el(page, (b, k) => { const n = b._els.get(k), r = n.getBoundingClientRect(), vp = b._$.vp.getBoundingClientRect(); return { ol: b._$.vp.classList.contains('ol'), inert: b._$.world.inert, sel: n.classList.contains('sel'), seen: r.left >= vp.left && r.right <= vp.right && r.top >= vp.top && r.bottom <= vp.bottom, kept: b._data.ui.outline.wide }; }, A);
+  check('0.37.0 back on the board the same box is selected and in sight, and the board answers the keyboard again', !back.ol && !back.inert && back.sel && back.seen && back.kept === 'board', back);
   await fbq(page, '.viewsw [data-act="ol-view"][data-v="list"]').click();
-  const again = await el(page, (b, k) => ({ pressed: b._$.outline.querySelector(`.olrow[data-key="${k}"]`).getAttribute('aria-pressed'), bar: !b._$.nodebar.hidden && b._$.nodebar.style.visibility !== 'hidden' }), A);
-  check('0.37.0 ... and in the list again its row is', again.pressed === 'true' && again.bar, again);
+  const again = await el(page, (b, k) => ({ pressed: b._$.outline.querySelector(`.olrow[data-key="${k}"]`).getAttribute('aria-pressed') }), A);
+  check('0.37.0 ... and in the list again its row is', again.pressed === 'true', again);
+  // selected again from there: the panel is the tab last used on that kind of box (Tune)
   await fbq(page, `.olrow[data-key="${A}"]`).click();
-  const off = await el(page, (b) => ({ sel: b._sel, bar: b._$.nodebar.hidden, pad: [...b._$.outline.querySelectorAll('.olrow')].filter((r) => r.style.paddingBottom).length }));
-  check('0.37.0 the selected row clicked again lets go: no bar, no room kept for one', off.sel === null && off.bar && off.pad === 0, off);
+  await fbq(page, `.olrow[data-key="${A}"]`).click();
+  const re = await until(() => el(page, (b, k) => (b._sel === k && b._dw.state && b._dw.state.mode === 'tune' ? b._insp.key : null), A), 8000).catch(() => null);
+  check('0.37.0 selected again, the panel opens on the tab last used on that kind of box', re === A, re);
+  await fbq(page, `.olrow[data-key="${A}"]`).click();
+  const off = await until(() => el(page, (b) => (!b._dw.state ? { sel: b._sel, pad: [...b._$.outline.querySelectorAll('.olrow')].filter((r) => r.style.paddingBottom).length } : null)), 5000).catch(() => null);
+  check('0.37.0 the selected row clicked again lets go, and its panel closes', !!off && off.sel === null && off.pad === 0, off);
+  await el(page, (b) => { b._insp.last = {}; });
 
   // the list is no canvas: the wheel scrolls it, a drag moves nothing
   const v = await el(page, (b) => Object.assign({}, b._view));
@@ -7627,11 +7640,11 @@ test('0.37.0 The list: a function as rows under what each piece is to it, the bo
   check('0.37.0 one row is in the tab order; Down moves to the next (and it is then the one), End and Home to the last and the first; moving selects nothing',
     keys0.tab === 1 && k1.at === keys0.second && k1.tab.join() === keys0.second && k1.sel === null && k2 === keys0.last && k3 === keys0.first, { keys0, k1, k2, k3 });
   await page.keyboard.press(' ');
-  const k4 = await el(page, (b) => ({ sel: b._sel, bar: !b._$.nodebar.hidden }));
-  check('0.37.0 Space selects the row in focus (its bar is then a Tab away)', k4.sel === keys0.first && k4.bar, k4);
+  const k4 = await until(() => el(page, (b) => (b._dw.state && b._$.drawer.querySelector('.iacts') ? { sel: b._sel, key: b._insp.key, row: !!b.shadowRoot.activeElement && !!b.shadowRoot.activeElement.closest('.olrow') } : null)), 8000).catch(() => null);
+  check('0.37.0 Space selects the row in focus: its panel opens, and the focus stays on the row', !!k4 && k4.sel === keys0.first && k4.key === keys0.first && k4.row, k4);
   await page.keyboard.press('Tab');
-  const k5 = await el(page, (b) => { const a = b.shadowRoot.activeElement; return { inBar: !!(a && a.closest('.nodebar')), act: a && a.dataset.act }; });
-  check('0.37.0 ... Tab goes from the row to its bar\'s first action', k5.inBar && !!k5.act, k5);
+  const k5 = await el(page, (b) => { const a = b.shadowRoot.activeElement; return { inPanel: !!(a && a.closest('.drawer')), tag: a && a.tagName }; });
+  check('0.37.0 ... Tab goes from the row into its panel', k5.inPanel, k5);
   await el(page, (b, k) => b._$.outline.querySelector(`.olrow[data-key="${k}"]`).focus(), A);
   await page.keyboard.press('Enter');
   const k6 = await until(() => el(page, (b) => (b._dw.state && b._dw.state.mode === 'frame' ? { mode: b._dw.state.mode, url: b._dw.state.url || '' } : null)), 10000).catch(() => null);
@@ -7762,11 +7775,18 @@ test('0.37.0 History: the lenses, one list newest first, its Runs with the earli
   check('0.37.0 a click on a run lights it on the board and marks its row; the step bar and Why? come with it', !!lit && lit.keys.includes('automation.garage_start_open_timer') && lit.on.join() === 'run:r50' && /^Step 1 of 1/.test(lit.step) && lit.why === 1, lit);
   // a box's Runs: History narrowed to that piece
   await fbq(page, '.drawer .dflt [data-act="dbg-flt"][data-v="all"]').click();
-  await el(page, (b) => b._select('automation.garage_left_open'));
+  // (phase 4: a lens that's on keeps the panel, so the box's own History is asked from the board as it is)
+  await el(page, (b) => { b._closeDrawer(); b._select('automation.garage_left_open'); });
   await barAct(page, 'runs-item');
   await until(() => el(page, (b) => (b._dbg && b._dbg.only === 'automation.garage_left_open') || null), 10000);
   const one = await list(), only = await el(page, (b) => ({ text: b._$.drawer.querySelector('.donly').textContent, hidden: b._$.drawer.querySelector('.donly').hidden, tab: b._dbgFlt }));
-  check('0.37.0 a box\'s Runs is History narrowed to that piece, on its runs', one.filter((r) => /^run:/.test(r.id)).map((r) => r.id).join() === 'run:r30,run:r40' && one.filter((r) => r.key).every((r) => r.key === 'automation.garage_left_open') && !one.some((r) => r.id === 'note') && !only.hidden && /Only Garage: left open/.test(only.text) && only.tab === 'run', { one: one.map((r) => r.id), only });
+  check('0.37.0 a box\'s Runs is History narrowed to that piece, on its runs', one.filter((r) => /^run:/.test(r.id)).map((r) => r.id).join() === 'run:r30,run:r40' && one.filter((r) => r.key).every((r) => r.key === 'automation.garage_left_open') && !only.hidden && /Only Garage: left open/.test(only.text) && only.tab === 'run', { one: one.map((r) => r.id), only });
+  // another box selected while a box's History shows: History moves to it in place (it isn't closed and opened again)
+  const notes0 = (await list()).filter((r) => r.id === 'note').length;
+  await el(page, (b) => { b._select('automation.garage_start_open_timer'); b._inspShow(); });
+  await until(() => el(page, (b) => (b._dbg && b._dbg.only === 'automation.garage_start_open_timer') || null), 8000);
+  const moved = await list();
+  check('0.37.0 ... another box selected, its History takes the place of the first in the same list, still following', moved.filter((r) => r.id === 'note').length === notes0 && moved.filter((r) => /^run:/.test(r.id)).map((r) => r.id).join() === 'run:r10,run:r50' && await el(page, (b) => b._dbg.rec), moved.map((r) => r.id));
   await fbq(page, '.drawer .donly [data-act="dbg-all"]').click();
   const back = await list();
   check('0.37.0 ... Show the whole function is everything again', back.filter((r) => /^run:/.test(r.id)).length === 5 && await el(page, (b) => b._$.drawer.querySelector('.donly').hidden && !b._dbg.only), back.map((r) => r.id));
@@ -7877,7 +7897,7 @@ test('0.37.0 Test buttons belong to the sandbox: under its lens they act there a
   await el(page, (b) => b._closeDrawer());
   // Organize only: no running for real, and the dialog says why; the sandbox is still there
   await setMode(page, 'organise');
-  check('0.37.0 in Organize only the button on a test box is still on (it can be tried)', await el(page, (b, k) => { b._select(k); const x = b._$.nodebar.querySelector('[data-act="tool-run"]'); return !!x && !x.disabled; }, key));
+  check('0.37.0 in Organize only the button on a test box is still on (it can be tried)', await el(page, (b, k) => { b._select(k); b._inspShow(); const x = b._$.drawer.querySelector('.iacts [data-act="tool-run"]'); return !!x && !x.disabled; }, key));
   await press();
   const d2 = await until(dlgOf, 5000).catch(() => null);
   check('0.37.0 in Organize only, Run for real is off and says why; Try in the sandbox is on', !!d2 && d2.acts === 'test-confirm:off,modal-cancel,test-sbx' && /Tests need Full manager/.test(d2.text), d2);
@@ -7958,5 +7978,102 @@ test('0.37.0 The panel: a box\'s Tune, History and Uses are tabs of that box, wi
   // the tab last used is kept by kind of box
   check('0.37.0 the tab last used is kept by kind of box', await el(page, (b) => b._insp.last.logic === 'uses' && b._insp.last.entity === 'overview' && b._insp.last.other === 'overview'), await el(page, (b) => b._insp.last));
   check('0.37.0 The panel: no errors, nothing unknown asked', page.logs.length === 0 && fake.unknown.length === 0, { logs: page.logs, unknown: fake.unknown });
+  await ctx.close();
+});
+
+test('0.37.0 The panel follows the selection: a box clicked opens its panel, the selection let go closes it, and a lens, the editor and unsaved Tune keep theirs', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  page.allowFail = (page.allowFail || []).concat([/trace\/get/]);
+  const K = 'automation.garage_left_open', D = 'cover.garage_door';
+  const at = () => el(page, (b) => ({ mode: b._dw.state ? b._dw.state.mode : null, key: b._insp ? b._insp.key : null, sel: b._sel, acts: [...b._$.drawer.querySelectorAll('.iacts button[data-act]')].map((x) => x.dataset.act).join(), float: !b._$.nodebar.hidden,
+    inPanel: !!(b.shadowRoot.activeElement && b.shadowRoot.activeElement.closest('.drawer')), focus: (b.shadowRoot.activeElement && (b.shadowRoot.activeElement.dataset.key || b.shadowRoot.activeElement.dataset.act)) || '' }));
+  const shown = (k) => until(() => el(page, (b, key) => (b._dw.state && b._insp && b._insp.key === key && b._$.drawer.querySelector('.ibar') ? true : null), k), 8000).catch(() => null);
+  // a click on a box
+  await fbq(page, `.nodes .node[data-key="${K}"]`).click();
+  await shown(K);
+  const a1 = await at();
+  check('0.37.0 a box clicked on the board opens its panel: Overview, its actions at the top, and no bar on the box', a1.mode === 'overview' && a1.key === K && a1.sel === K && /^open,/.test(a1.acts) && /node-more$/.test(a1.acts) && !a1.float, a1);
+  check('0.37.0 ... and the focus stays on the board', !a1.inPanel, a1);
+  const w1 = await el(page, (b) => { const n = b._els.get(b._sel).getBoundingClientRect(), d = b._$.drawer.getBoundingClientRect(), vp = b._$.vp.getBoundingClientRect(); return { dw: Math.round(d.width), vp: Math.round(vp.width), seen: n.right <= d.left + 1 && n.left >= vp.left - 1 }; });
+  check('0.37.0 ... the panel is narrow (the board keeps most of its room), and the box picked stays in sight beside it', w1.dw <= 480 && w1.dw < w1.vp / 2 && w1.seen, w1);
+  // another box: the panel moves to it
+  await el(page, (b, ks) => b._frameKeys(ks), [K, D]);
+  await fbq(page, `.nodes .node[data-key="${D}"]`).click();
+  await shown(D);
+  const a2 = await at();
+  check('0.37.0 another box clicked: the panel is that box\'s', a2.key === D && a2.sel === D && a2.mode === 'overview', a2);
+  // the selection moved without the panel following (something else selected it): the actions aren't shown for the wrong box
+  await el(page, (b, k) => b._select(k), K);
+  const a3 = await at();
+  check('0.37.0 the panel\'s actions are the selected box\'s: a panel still on another box shows none', a3.key === D && a3.sel === K && a3.acts === '', a3);
+  await el(page, (b) => b._inspShow());
+  await shown(K);
+  // the keyboard: Tab from the selected box goes to its actions; an arrow key moves the selection and the panel follows
+  await el(page, (b, k) => { b._rove(k); b._els.get(k).focus(); }, K);
+  await page.keyboard.press('Tab');
+  const t1 = await at();
+  check('0.37.0 Tab from the selected box goes to its actions in the panel', t1.inPanel && t1.focus === 'open', t1);
+  await el(page, (b, k) => b._els.get(k).focus(), K);
+  await page.keyboard.press('ArrowLeft');
+  const to = await el(page, (b) => b._sel);
+  await shown(to);
+  const t2 = await at();
+  check('0.37.0 an arrow key moves the selection, the panel follows it, and the focus stays on the boxes', !!to && to !== K && t2.key === to && !t2.inPanel && t2.focus === to, { to, t2 });
+  // the selection let go
+  await el(page, (b) => b._select(null));
+  await until(() => el(page, (b) => !b._dw.state || null), 5000).catch(() => null);
+  const c1 = await at();
+  check('0.37.0 the selection let go closes its panel', c1.mode === null && c1.sel === null, c1);
+  await el(page, (b) => b._openProblems());
+  await el(page, (b) => { b._select(null); b._inspShow(); });
+  const c2 = await at();
+  check('0.37.0 ... but not the function\'s own (Problems stays)', c2.mode === 'problems', c2);
+  // selected from Problems (Show): Problems stays; a click on the box itself opens its panel
+  await el(page, (b) => b._closeDrawer());
+  await el(page, (b) => b._openProblems());
+  await el(page, (b, k) => b._select(k), D);
+  await page.waitForTimeout(400);
+  const c3 = await at();
+  check('0.37.0 a box selected from Problems (not by a click on it) leaves Problems open', c3.mode === 'problems' && c3.sel === D, c3);
+  await el(page, (b, ks) => b._frameKeys(ks), [K, D]);
+  await fbq(page, `.nodes .node[data-key="${K}"]`).click();
+  await shown(K);
+  check('0.37.0 a box clicked while Problems shows: the panel is the box\'s', (await at()).mode === 'overview');
+  // a lens keeps the panel
+  await fbq(page, '.tools [data-act="lens"][data-v="history"]').click();
+  await until(() => el(page, (b) => (b._dw.is('debug') && b._dbg) || null), 8000);
+  await el(page, (b, k) => { b._select(k); b._inspShow(); }, D);
+  const l1 = await el(page, (b) => ({ mode: b._dw.state.mode, only: b._dbg.only, lens: b._lensOf() }));
+  check('0.37.0 a lens that\'s on keeps the panel: a box selected under History doesn\'t replace it', l1.mode === 'debug' && !l1.only && l1.lens === 'history', l1);
+  await el(page, (b) => b._closeDrawer());
+  // the Sandbox lens: the box selected has the sandbox's own actions, at the top of the sandbox
+  await el(page, (b) => b._openSandbox());
+  await until(() => el(page, (b) => (b._sbxOn() && b._sbx && !b._sbx.busy) || null), 15000);
+  await el(page, (b, k) => b._select(k), D);
+  const s1 = await until(() => el(page, (b) => { const h = b._$.drawer.querySelector('.ibarh'); return h && h.querySelector('[data-act="sbx-setbox"]') ? { mode: b._dw.state.mode, name: h.querySelector('.nbname').textContent, acts: [...h.querySelectorAll('button[data-act]')].map((x) => x.dataset.act).join(), real: h.querySelectorAll('[data-act="open"], [data-act="edit"], [data-act="node-more"]').length } : null; }), 8000).catch(() => null);
+  check('0.37.0 under the Sandbox lens the box selected has the sandbox\'s actions at the top of the sandbox, not its real ones', !!s1 && s1.mode === 'sandbox' && s1.name === 'Garage Door' && /^sbx-setbox/.test(s1.acts) && s1.real === 0, s1);
+  await el(page, (b) => b._closeDrawer());
+  // Home Assistant's editor is kept; a trace isn't
+  await el(page, (b, k) => { b._select(k); b._inspShow(); }, K);
+  await shown(K);
+  await fbq(page, '.drawer .iacts [data-act="open"]').click();
+  await until(() => el(page, (b) => (b._dw.is('frame') && b._dw.state.edKey) || null), 8000);
+  await el(page, (b, k) => { b._select(k); b._inspShow(); }, D);
+  const e1 = await at();
+  check('0.37.0 Home Assistant\'s editor keeps the panel: another box selected doesn\'t close it', e1.mode === 'frame' && e1.sel === D, e1);
+  await el(page, (b) => b._closeDrawer());
+  // Tune with changes not saved
+  await el(page, (b, k) => { b._select(k); b._inspShow(); }, K);
+  await shown(K);
+  await barAct(page, 'tune');
+  await until(() => el(page, (b) => (b._dw.is('tune') && b._$.drawer.querySelector('.tune .tvals')) || null), 8000);
+  await el(page, (b) => { if (!(b._tune.open || {}).logic) b._tuneFold('logic'); });
+  await fbq(page, '.drawer .tune [data-act="tune-on"]').first().click();
+  await until(() => el(page, (b) => b._tuneDirty(b._tune.cur.items[0]) || null), 5000);
+  await el(page, (b, k) => { b._select(k); b._inspShow(); }, D);
+  const u1 = await el(page, (b) => ({ mode: b._dw.state && b._dw.state.mode, key: b._dw.state && b._dw.state.key, toast: b._$.toast.textContent }));
+  check('0.37.0 Tune with changes not saved keeps the panel, and says why', u1.mode === 'tune' && u1.key === K && /not saved|unsaved|Save or discard/i.test(u1.toast), u1);
+  check('0.37.0 The panel follows the selection: no errors, nothing unknown asked', page.logs.length === 0 && fake.unknown.length === 0, { logs: page.logs, unknown: fake.unknown });
   await ctx.close();
 });

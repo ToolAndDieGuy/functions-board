@@ -1,4 +1,4 @@
-style {131041 chars, #4b586f28}
+style {131658 chars, #dafbe14f}
 div.board.m-panel.pc
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -386,7 +386,7 @@ Related, not in this function. Select it to add it."
         div.toast aria-live="polite" hidden role="status"
           span | Imported 3 functions
           button data-act="toast-act" data-i="0" | Undo
-      div.drawer aria-label="Garage: left open" role="complementary"
+      div.drawer.ipanel aria-label="Garage: left open" role="complementary"
         div.dhead
           span.dtitle | Garage: left open
           span.fbtag.fbtag-green | On
@@ -394,12 +394,13 @@ Related, not in this function. Select it to add it."
             ha-icon icon="mdi:help-circle-outline"
           button.fbb.fbb-icon aria-label="Close" data-act="close" title="Close" type="button"
             ha-icon icon="mdi:close"
-        div.itabs data-tid="itabs"
-          div.fbtabs aria-label="About Garage: left open" role="tablist"
-            button aria-selected="false" data-act="insp-tab" data-v="overview" role="tab" type="button" | Overview
-            button.on aria-selected="true" data-act="insp-tab" data-v="tune" role="tab" type="button" | Tune
-            button aria-selected="false" data-act="insp-tab" data-v="history" role="tab" type="button" | History
-            button aria-selected="false" data-act="insp-tab" data-v="uses" role="tab" type="button" | Uses
+        div.ibar data-tab="tune" data-tid="ibar"
+          div.itabs data-tid="itabs"
+            div.fbtabs aria-label="About Garage: left open" role="tablist"
+              button aria-selected="false" data-act="insp-tab" data-v="overview" role="tab" type="button" | Overview
+              button.on aria-selected="true" data-act="insp-tab" data-v="tune" role="tab" type="button" | Tune
+              button aria-selected="false" data-act="insp-tab" data-v="history" role="tab" type="button" | History
+              button aria-selected="false" data-act="insp-tab" data-v="uses" role="tab" type="button" | Uses
         div.tune
           div.tnav
             button.fbb.fbb-secondary data-act="tune-ha" type="button"

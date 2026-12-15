@@ -1,4 +1,4 @@
-style {131041 chars, #4b586f28}
+style {131658 chars, #dafbe14f}
 div.board.m-panel.pc.sbx
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -398,6 +398,7 @@ Related, not in this function. Select it to add it."
             ha-icon icon="mdi:help-circle-outline"
           button.fbb.fbb-icon aria-label="Close the sandbox: the board shows your home again" data-act="close" title="Close the sandbox: the board shows your home again" type="button"
             ha-icon icon="mdi:close"
+        div.ibarh
         div.dbg.sbx
           div.sbnote | A copy of this function's states, with its own clock. Only the automations and scripts on this board run. Templates are read by Home Assistant from the sandbox's states. Nothing is sent to your devices.
           div.sbask

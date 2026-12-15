@@ -326,7 +326,7 @@ export const debugPart = {
       const ttl = d.querySelector('.dhead .dtitle'), tt = g.only ? this._boxName(g.only) : T('hist_title', { fnName: this._fnName(g.label) });
       if (ttl && ttl.textContent !== tt) ttl.textContent = tt;
       const it = d.querySelector('.itabsh');
-      if (it) this._put(it, g.only ? this._inspTabsHtml(g.only, 'history') : '');
+      if (it) this._put(it, g.only ? this._inspBarHtml(g.only, 'history') : '');
       if (on) { on.hidden = !g.only; this._put(on, g.only ? `<span>${esc(T('hist_only', { name: this._boxName(g.only) }))}</span>${btn({ kind: 'text', act: 'dbg-all', text: T('hist_all') })}` : ''); }
       const F = DBG_FILTERS, cur = F[this._dbgFlt] ? this._dbgFlt : 'all';
       const count = (tab, kinds) => g.entries.filter((e) => e.kind !== 'note' && (!kinds || kinds.includes(e.kind)) && this._dbgShown(e, tab)).length;
@@ -341,6 +341,7 @@ export const debugPart = {
       if (top > 40) box.scrollTop = top + (box.scrollHeight - h0);
       this._dbgStepBar();
       this._lensDraw();
+      this._inspWidth();
     },
     // the one box History is narrowed to (its History tab), or null
     _dbgOnly() { return (this._dbg && this._dw.is('debug') && this._dbg.only) || null; },

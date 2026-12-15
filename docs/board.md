@@ -9,7 +9,7 @@ Every part of the Functions page, from left to right. [All the documentation](RE
 - [A function's header](#a-functions-header)
 - [The toolbar](#the-toolbar)
 - [Selecting a box and following its chain](#selecting-a-box-and-following-its-chain)
-- [The box's bar](#the-boxs-bar)
+- [The panel](#the-panel)
 - [The panel](#the-panel)
 - [The More menu](#the-more-menu)
 - [Clicking an arrow](#clicking-an-arrow)
@@ -116,15 +116,15 @@ sentence ("Set off by Garage Door. Changes Garage open timer."), and its first p
 own words. **Outside** marks a piece the function uses without it carrying the function's label, as most devices are.
 Test buttons and monitors live on the board only. What **Layout → Show** hides on the board is hidden here too.
 
-- **Click a row** to select it. That is the same as selecting its box: [the box's bar](#the-boxs-bar) opens inside the
-  row with **Edit**, **Tune**, **Runs** or **History** and **More**, and switching to Board shows that box selected.
-  Click it again, or beside the rows, to let go.
+- **Click a row** to select it. That is the same as selecting its box: [the panel](#the-panel) opens beside the list
+  on that piece, and switching to Board shows that box selected. Click it again, or beside the rows, to let go.
+  Selecting another row moves the panel to it.
 - **Double-click** a row (or press **Enter**) to edit it, as on a box.
 - **Find in this function** keeps the rows with every word you type, in a name, an entity ID or a kind.
 - **Order**: **By what it does** (the headings), **By name**, **Problems first**, or **Newest first** (what ran or
   changed last).
 - With the keyboard: **Up** and **Down** (and **Home**, **End**) move between rows, **Space** selects, **Tab** then
-  reaches the row's actions.
+  goes into the panel, to the piece's actions.
 - **A moment picked** (a row of [History](debugging.md#history), a step of the sandbox or
   [Why?](debugging.md#why-is-it-on)) marks the rows that led to it, the newest of them as the step it is at, and fades
   the rest, as the board lights its boxes. **Clear**, on the bar that names the steps, lets go.
@@ -133,34 +133,35 @@ Test buttons and monitors live on the board only. What **Layout → Show** hides
 
 **Click a box** (or tab to it and press **Space**) to select it. Everything it depends on and everything it sets off
 lights up; the rest fades, a little more the further away it is. The **Arrows** menu chooses how far it reaches
-([the Arrows menu](#the-arrows-menu)).
+([the Arrows menu](#the-arrows-menu)). [The panel](#the-panel) opens beside the board on the box you selected.
 
 **Point at a box** without clicking to trace its own arrows through the shared lines while the others fade.
 
 **Double-click** a box (or press **Enter** on it) to edit it: Home Assistant's own editor for an automation, script or
 scene, a helper's settings, or the board's own builder for something a builder made.
 
-**Click the board's empty space** (or press **Escape**) to clear the selection.
+**Click the board's empty space** (or press **Escape**) to clear the selection; the box's panel closes with it.
 
-## The box's bar
-
-A selected box gets a bar above it with what you use most:
-
-- **Edit**: Home Assistant's own editor (or a helper's settings), in the drawer beside the board, without leaving it.
-- **Tune**: change its values in place ([Tune](tune.md)). Shown for automations, scripts and UI helpers.
-- **Runs** (an automation or script): [History](debugging.md#history) on its own runs; **History** (anything else):
-  Home Assistant's history of its changes.
-- **More**: everything else that applies to this box ([the More menu](#the-more-menu)).
-
-The bar sits above the box and moves with it; on a narrow board it wraps to a second line.
-
-In Full manager, an automation or script also shows a handle on its right edge (its bottom edge, top to bottom): drag
-it onto another box to [draw an arrow](building.md#drawing-an-arrow).
+In Full manager, a selected automation or script also shows a handle on its right edge (its bottom edge, top to
+bottom): drag it onto another box to [draw an arrow](building.md#drawing-an-arrow).
 
 ## The panel
 
-**Tune**, **Runs** (or **History**) and **Where is this used?** on a box open in the panel beside the board, as tabs of
-that box, so you can go from one to another without going back to the box:
+Selecting a box opens the panel beside the board, on that box. Everything you can do with the box is there; nothing
+floats over the board. Select another box and the panel moves to it, on the tab you last used for that kind of piece;
+let go of the selection (or press the panel's **✕**) and it closes. The panel is narrow, and the board moves the box
+you picked into sight beside it.
+
+At the top, under the box's name, are its actions:
+
+- **Edit**: Home Assistant's own editor (or a helper's settings), in the panel, without leaving the board. For a
+  device, **Device**; for a Node-RED flow, **Open in Node-RED**.
+- **Turn off** / **Turn on** (an automation) and **Test** (Full manager), when the box has them.
+- **⋯ More**: everything else that applies to this box ([the More menu](#the-more-menu)).
+
+With the keyboard, **Tab** from the selected box goes to these actions.
+
+Under them are the box's tabs, so you can go from one to another without going back to the box:
 
 - **Overview**: what the box is and does, in words. For an automation: what starts it, what it checks and what it
   then does (the first few of each), its last run with its trace a click away, what it's wired to on this board, how
@@ -172,6 +173,15 @@ that box, so you can go from one to another without going back to the box:
 A box has the tabs that fit it: one that can't be tuned has no Tune, and an event or a test button has its Overview
 only. While a box's History tab shows, the toolbar's lens stays on **Now**: the History lens is the whole function's.
 
+Some things keep the panel as it is when you select another box, so a click on the board never costs you work:
+
+- **A lens** (History, Sandbox, Versions): the panel is the lens's. In the Sandbox, the selected box's sandbox actions
+  (**Set in the sandbox**, **Run here**, a breakpoint) show at the top of the sandbox.
+- **Home Assistant's editor**, open on a piece: it stays until you close it.
+- **Tune with changes not saved**: it stays until you save or discard them.
+- **Problems** and the other panels you opened yourself stay when the board selects a box for you (**Show** on a
+  problem, a search result); clicking a box yourself moves the panel to it.
+
 ## The More menu
 
 Only what applies to the box you selected is listed, in five groups:
@@ -181,7 +191,8 @@ Only what applies to the box you selected is listed, in five groups:
      follows the change back through Home Assistant's logbook to what caused it ([Why?](debugging.md#why-is-it-on)).
    - **Traces**: Home Assistant's own trace view of an automation or script (one made in the UI).
    - **Template Studio**: explain its templates step by step ([Explain](template-studio.md#explain-a-template)).
-   - **Where used**: everything in your home that uses it ([Where used](where-used.md)).
+   - **History in Home Assistant**: Home Assistant's own history of its changes (anything but an automation or
+     script, whose runs are the **History** tab).
    - **Go to …** / **Go from …**: with [connectors](big-functions.md#connectors) on, the far end of each long arrow.
    - **Details**: the entity's own dialog or settings, as **Edit** opens for an automation.
 2. **Trying it**

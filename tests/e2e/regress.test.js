@@ -1,7 +1,7 @@
 // One check per fixed bug and per new board behaviour, on the real test Home Assistant.
 // Run apitest.py first (tokens). node regress.test.js [filter]   (filter: run only cases whose name matches)
 const path = require('path');
-const { chromium, BASE, SHOTS, session, ws, svc, states, ready, fbq, board, barAct, barItem, until, suite, reset, importAll, openFn, sleep } = require('./lib');
+const { chromium, BASE, SHOTS, session, ws, svc, states, ready, fbq, board, barAct, barItem, panelFor, until, suite, reset, importAll, openFn, sleep } = require('./lib');
 const { test: pwTest } = require('./fixtures');
 const test = (name, fn) => (only && !only.test(name) ? pwTest.skip(name, () => {}) : pwTest(name, fn));
 const { check, done } = suite('regress');
@@ -513,10 +513,11 @@ test('Edit on a helper opens its settings; without an ID, it says why not', asyn
       await until(async () => !(await dialog()), 4000);
     };
     await el(page, (b, k) => b._select(k), hid);
-    const bar = await page.locator('functions-board .nodebar button').allInnerTexts();
-    // (0.24.0: Edit first on the bar, Details in More)
-    check('a helper\'s bar has Edit first, and Details in More', bar[0] === 'Edit' && (await barItem(page, 'open')).count === 1, bar);
-    await fbq(page, '.nodebar [data-act="edit"]').click();
+    // (0.37.0: a box's actions are in its panel: Edit first, Details in More)
+    await panelFor(page);
+    const bar = await page.locator('functions-board .drawer .iacts button').allInnerTexts();
+    check('a helper\'s panel has Edit first, and Details in More', bar[0] === 'Edit' && (await barItem(page, 'open')).count === 1, bar);
+    await fbq(page, '.drawer .iacts [data-act="edit"]').click();
     await until(async () => ((await dialog()) || {}).view === 'settings', 6000);
     check('Edit opens the helper\'s settings', JSON.stringify(await dialog()) === JSON.stringify({ view: 'settings', entity: hid }), await dialog());
     await closeDialog();
@@ -528,7 +529,8 @@ test('Edit on a helper opens its settings; without an ID, it says why not', asyn
     await closeDialog();
     // without a registry entry (set up in YAML without a unique ID) there are no settings to change
     await el(page, (b, k) => { b._entMap.delete(k); b._select(k); }, hid);
-    const ed = fbq(page, '.nodebar [data-act="edit"]');
+    await panelFor(page);
+    const ed = fbq(page, '.drawer .iacts [data-act="edit"]');
     check('without an ID, Edit is off and says why', (await ed.isDisabled()) && /YAML/.test(await ed.getAttribute('title')), await ed.getAttribute('title'));
     check('no errors', page.logs.length === 0, page.logs);
   } finally {

@@ -147,9 +147,11 @@ test('first run and the import manager', async ({ browser }) => {
 test('the garage, a box, the key and the menus', async ({ browser }) => {
   const { page, ctx } = await garage(browser);
   await snap(page, 'garage');
-  await el(page, (b) => b._select('automation.garage_left_open')); await page.waitForTimeout(300);
+  // (0.37.0) a box selected has its panel beside the board: its actions, its tabs, Overview
+  await el(page, (b) => { b._select('automation.garage_left_open'); b._inspShow(); });
+  await fbq(page, '.drawer .iacts').waitFor({ timeout: 5000 }); await page.waitForTimeout(400);
   await snap(page, 'box selected');
-  // (0.37.0) the same function as a list, that row selected with the box's bar in it
+  // (0.37.0) the same function as a list, that row selected with the panel on it
   await fbq(page, '.viewsw [data-act="ol-view"][data-v="list"]').click(); await page.waitForTimeout(300);
   await snap(page, 'garage list');
   await fbq(page, '.viewsw [data-act="ol-view"][data-v="board"]').click(); await page.waitForTimeout(300);

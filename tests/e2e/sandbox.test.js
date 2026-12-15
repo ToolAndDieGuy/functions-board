@@ -187,8 +187,9 @@ test('sandbox', async ({ browser }) => {
 
   // the box bar and tests act on the sandbox
   await el(page, (b, k) => b._select(k), DOOR);
-  const bar = await fbq(page, '.nodebar').textContent();
-  check('the box bar offers sandbox actions, not your real ones', /Set in the sandbox/.test(bar) && !(await fbq(page, '.nodebar [data-act="toggle"]').count()), bar);
+  // (0.37.0: under the Sandbox lens the selected box's actions are at the top of the sandbox)
+  const bar = await fbq(page, '.drawer .ibarh').textContent();
+  check('the box selected has the sandbox\'s actions, not your real ones', /Set in the sandbox/.test(bar) && !(await fbq(page, '.drawer .ibarh [data-act="toggle"]').count()) && !(await fbq(page, '.drawer .ibarh [data-act="open"]').count()), bar);
   await el(page, (b, k) => b._doTest({ kind: 'state', target: k, state: 'off' }), AUTO);
   check('a test goes to the sandbox', await el(page, (b, k) => b._sbx.eng.get(k).state === 'off', AUTO));
   await el(page, (b) => b._pause(b._$.pause));
