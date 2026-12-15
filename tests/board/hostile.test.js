@@ -142,6 +142,8 @@ T_('hostile names: the tour', async ({ browser }) => {
     await fbq(page, '.modal [data-act="modal-cancel"]').first().click().catch(() => {});
     await f.idle(500);
   });
+  // (0.37.0) Home: every function's name and counts in a card
+  await step(page, 'home', async () => { await el(page, (b) => b._showPage({ page: 'home', parts: [] })); await page.waitForTimeout(400); });
   const lid = await openFn(page, /garage/i).catch(() => null);
   await look(page, 'garage');
   const keys = await el(page, (b) => [...b._model.nodes.keys()]);

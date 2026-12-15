@@ -34,6 +34,7 @@ import { tunePart } from './ui/tune.js';
 import { healthPart } from './ui/health.js';
 import { causePart } from './ui/cause.js';
 import { sectionsPart } from './ui/sections.js';
+import { homePart } from './ui/home.js';
 import { labelsPart } from './ui/labels.js';
 
 const loaded = customElements.get('functions-board');
@@ -65,6 +66,7 @@ if (loaded && !loaded.__fbLoader) {
     ['cause', causePart],
     ['sections', sectionsPart],
     ['labels', labelsPart],
+    ['home', homePart],
   ]);
   FunctionsBoard.VERSION = VERSION;
   // (for the drawing test, tests/board/draw.test.js)
