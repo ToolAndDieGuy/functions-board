@@ -18,13 +18,19 @@ build it, so what you see is what your home would give. [All the documentation](
 
 ## Opening it
 
-- **Tools → Template Studio** at the foot of the function list (no function needed);
+- **Template Studio** in the left column (no function needed);
 - **Add → Template helper (Template Studio)…** in a function's toolbar;
 - a goal card in the [recipe gallery](building.md#recipes);
 - **More → Template Studio** on a box that has templates, to explain them;
 - **Edit** on a template helper the studio made.
 
 The studio has three ways in at its top: **Guided builder** (start from a goal), **Custom Jinja**, and **Explain**.
+
+The studio is a page (its address ends `/-/studio`). What you're making stays while the page shows, under a dialog
+too: **Explain** opens over it and **Back to the builder** is the studio as you left it. Leaving the page (Home, a
+function, the browser's Back) lets go of what you were making and of its preview; nothing was saved. Saving puts you
+on the board of the function the helper went into. Opened from a function, the browser's Back is that function as it
+was.
 
 ## Explain a template
 
@@ -148,7 +154,7 @@ studio writes from them: opening never changes it. A helper with several actions
 Assistant instead.
 
 If the helper's settings are changed somewhere else while the studio has it open (in Home Assistant's own dialog, or
-on another board), **Update** saves nothing over them and says so: close the studio and open the helper again to work
+on another board), **Update** saves nothing over them and says so: leave the studio and open the helper again to work
 on it as it is now.
 
 ## On a phone

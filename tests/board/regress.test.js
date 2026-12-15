@@ -53,9 +53,12 @@ test('0.20.1 Explain a template: from Template Studio (it left the sidebar\'s To
   const { ctx, page } = await imported(browser);
   check('0.20.1 the sidebar\'s Tools no longer list Explain a template', (await fbq(page, '.list [data-act="tx-open"]').count()) === 0);
   await fbq(page, '.lnav [data-act="tw-open"]').click();
-  await fbq(page, '.modal .twdlg [data-act="tw-explain-any"]').click();
+  await fbq(page, '.page .twdlg [data-act="tw-explain-any"]').click();
   await fbq(page, '.modal .txdlg textarea[name="txtpl"]').waitFor({ timeout: 8000 });
-  check('0.20.1 Template Studio\'s Explain a template opens Explain, empty, asking for a template', (await el(page, (b) => !!b._tx && b._tx.text === '' && !b._tsw && !b._$.modal.querySelector('.twdlg'))), await el(page, (b) => ({ tx: !!b._tx, tsw: !!b._tsw })));
+  check('0.20.1 Template Studio\'s Explain a template opens Explain, empty, asking for a template', (await el(page, (b) => !!b._tx && b._tx.text === '')), await el(page, (b) => ({ tx: !!b._tx, tsw: !!b._tsw })));
+  // (0.37.0) Explain is a dialog over the studio's page: the studio stays as it was under it, and closing Explain is the studio again
+  await fbq(page, '.modal .txdlg [data-act="modal-cancel"]').first().click();
+  check('0.37.0 Explain opened from the studio leaves the studio as it was under it: closed, the studio is there still', (await el(page, (b) => !b._tx && !!b._tsw && !!b._$.page.querySelector('.twdlg') && b._$.modal.hidden && b._page && b._page.page === 'studio')), await el(page, (b) => ({ tx: !!b._tx, tsw: !!b._tsw, pg: b._page })));
   check('0.20.1 Explain from the studio: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
@@ -2566,9 +2569,9 @@ test('0.17.0 Recipes gallery: Template Studio\'s goals and the automation recipe
   check('0.17.0 Recipes gallery: the studio\'s 14 goals, the notification builder and 2 automations', totalCards === 17 && tplCards === 14, { totalCards, tplCards });
   // a goal card opens the studio on that goal
   await fbq(page, '.modal .rcpcard[data-kind="yesno"]').click();
-  await fbq(page, '.modal .twdlg').waitFor({ timeout: 8000 });
+  await fbq(page, '.page .twdlg').waitFor({ timeout: 8000 });
   check('0.17.0 a goal card opens the studio on its goal; in Organize only, Save is off', (await el(page, (b) => b._tsw.goal)) === 'yesno' && (await fbq(page, '.twdlg [data-act="tw-save"]').isDisabled()));
-  await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
+  await el(page, (b) => { if (b._page) b._pageToBoard(); });
 
   fake.store.mode = 'full';
   await fake.notifyStore({ what: 'mode', mode: 'full', client: '' });
@@ -2586,7 +2589,7 @@ test('0.17.0 Recipes gallery: Template Studio\'s goals and the automation recipe
   check('0.17.0 the studio writes the blocks\' template as it\'s answered (any of them open, unavailable when it can\'t be told)',
     made.state === "{{ expand(['cover.garage_door']) | selectattr('state', 'eq', 'open') | list | count > 0 }}" && /has_value|selectattr\('state', 'in'/.test(made.availability), made);
   await fbq(page, '.twdlg [data-act="tw-save"]').click();
-  await until(() => el(page, (b) => b._$.modal.hidden || null), 15000);
+  await until(() => el(page, (b) => b._$.page.hidden || null), 15000);
   const createdId = 'binary_sensor.garage_anything_open';
   await until(() => el(page, (b, k) => (b._model && b._model.nodes.has(k)) || null, createdId), 15000);
   const saved = await el(page, (b, [l, k]) => (b._data.layouts[l].builders || {})[k], [garage, createdId]);
@@ -2598,7 +2601,7 @@ test('0.17.0 Recipes gallery: Template Studio\'s goals and the automation recipe
   // Edit reopens it in the studio, read back from Home Assistant's parse of its templates
   await el(page, (b, k) => b._openItem(b._model.nodes.get(k)), createdId);
   await until(() => el(page, (b) => (b._tsw && b._tsw.key && b._tsw) || null), 8000);
-  const back = await el(page, (b) => ({ key: b._tsw.key, entryId: b._tsw.entryId, spec: b._tsw.spec, save: b._$.modal.querySelector('[data-act="tw-save"]').textContent }));
+  const back = await el(page, (b) => ({ key: b._tsw.key, entryId: b._tsw.entryId, spec: b._tsw.spec, save: b._$.page.querySelector('[data-act="tw-save"]').textContent }));
   check('0.17.0 Edit reopens the helper in the studio, as the same spec, to update it', back.key === createdId && !!back.entryId && back.spec.combine === 'any' && back.spec.missing === 'unavailable' && /Update/.test(back.save), back);
   // (0.36.12) its settings changed in Home Assistant's own dialog while the studio is open: Update saves nothing over them
   const tplEntry = fake.helperEntries.find((e) => e.entry_id === back.entryId);
@@ -2608,17 +2611,17 @@ test('0.17.0 Recipes gallery: Template Studio\'s goals and the automation recipe
   await until(() => fbq(page, '.twdlg [data-act="tw-save"]').isEnabled().then((x) => x || null), 8000);
   await fbq(page, '.twdlg [data-act="tw-save"]').click();
   await until(() => el(page, (b) => (!b._tsw || (!b._tsw.busy && b._tsw.err)) || null), 10000);
-  const stale = await el(page, (b) => ({ err: (b._tsw && b._tsw.err) || '', open: !!b._tsw && !b._$.modal.hidden }));
+  const stale = await el(page, (b) => ({ err: (b._tsw && b._tsw.err) || '', open: !!b._tsw && !b._$.page.hidden }));
   check('0.36.12 Template Studio: a helper whose settings changed elsewhere since it was opened isn\'t saved over, and the studio says so',
     stale.open && /changed somewhere else since this opened/.test(stale.err) && tplEntry.options.device_class === 'door' && tplEntry.options.state === wasState, stale);
   page.allowFail = null;
-  if (stale.open) await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
+  if (stale.open) await el(page, (b) => { if (b._page) b._pageToBoard(); });
   // opened again, it is built on what's there now, and Update saves
   await el(page, (b, k) => { b._tsw = null; return b._openItem(b._model.nodes.get(k)); }, createdId);
   await until(() => el(page, (b) => (b._tsw && b._tsw.key && b._tsw.on) || null), 8000);
   await until(() => fbq(page, '.twdlg [data-act="tw-save"]').isEnabled().then((x) => x || null), 8000);
   await fbq(page, '.twdlg [data-act="tw-save"]').click();
-  await until(() => el(page, (b) => b._$.modal.hidden || null), 15000);
+  await until(() => el(page, (b) => b._$.page.hidden || null), 15000);
   check('0.36.12 ... opened again on what is there now, Update saves, the change made elsewhere kept', (await el(page, (b) => !b._tsw)) && tplEntry.options.device_class === 'door' && tplEntry.options.state === wasState, tplEntry.options);
   // edited by hand: Edit opens Home Assistant's own editor, not the studio
   fake.sources[createdId].templates.state = require('../tpl/corpus.json').hand_garage;
@@ -2635,7 +2638,7 @@ test('0.17.0 Recipes gallery: Template Studio\'s goals and the automation recipe
   await fbq(page, '.modal input[name="ar_sens"]').first().check();
   await fbq(page, '.modal input[name="ar_lights"]').first().check();
   await fbq(page, '.modal [data-act="ar-save"]').click();
-  await until(() => el(page, (b) => b._$.modal.hidden || null), 15000);
+  await until(() => el(page, (b) => b._$.page.hidden || null), 15000);
   const madeAuto = await until(() => el(page, (b, l) => Object.keys(b._data.layouts[l].builders || {}).find((k) => k.startsWith('automation.')) || null, garage), 10000);
   check('0.15.0 Automation Recipe creates standard HA automation and records builder spec', !!madeAuto, madeAuto);
   await ctx.close();
@@ -2948,9 +2951,9 @@ test('0.18.0 layout: one toolbar row (Add, Undo, Redo, Layout, the inspect tools
   check('0.18.0 Tools in the list: Template Studio, Replace entity / device, Help and diagnostics (Import has left it)', /Template Studio/.test(tools) && /Replace entity/.test(tools) && !/Explain a template/.test(tools) && !/Import/.test(tools) && /Help and diagnostics/.test(tools), tools);
   check('0.18.0 ... and the list\'s header has only New (0.37.0: Import has left the column for Home and a function\'s Add menu)', (await fbq(page, '.list [data-act="import"]').count()) === 0 && (await fbq(page, '.lhead [data-act="newfn"]').count()) === 1);
   await fbq(page, '.lnav [data-act="tw-open"]').click();
-  await fbq(page, '.modal .twdlg').waitFor({ timeout: 8000 });
+  await fbq(page, '.page .twdlg').waitFor({ timeout: 8000 });
   check('0.18.0 the studio opens with no function open, its helper going into none until one is chosen', (await el(page, (b) => b._tsw && b._tsw.fn)) === '');
-  await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
+  await el(page, (b) => b._leavePage());
   const garage = await openFn(page, /garage/i);
   await page.waitForTimeout(600);
   // the toolbar
@@ -3029,7 +3032,7 @@ test('0.18.2 Template Studio: a time offset typed as hours:minutes:seconds (16 h
   const { ctx, page } = await imported(browser);
   await openFn(page, /garage/i);
   await el(page, (b) => b._twOpen({ goal: 'sun' }));
-  await fbq(page, '.modal .twdlg').waitFor({ timeout: 8000 });
+  await fbq(page, '.page .twdlg').waitFor({ timeout: 8000 });
   const tpl = () => el(page, (b) => b._twMade().state);
   const off = fbq(page, '.twdlg input[name="tw_off"]');
   check('0.18.2 the sun goal starts half an hour before sunset, shown as hours:minutes:seconds', (await off.inputValue()) === '0:30:00' && /- timedelta\(minutes=30\)/.test(await tpl()), await off.inputValue());
@@ -3070,7 +3073,7 @@ test('0.18.2 Template Studio closed (as a save closes it) while its preview\'s f
   let release;
   fake.tplFlowGate = new Promise((r) => { release = r; });
   await el(page, (b) => b._twOpen({ goal: 'yesno' }));
-  await fbq(page, '.modal .twdlg').waitFor({ timeout: 8000 });
+  await fbq(page, '.page .twdlg').waitFor({ timeout: 8000 });
   await fbq(page, '.twdlg [data-act="tw-by"][data-by="entities"]').click();
   await fbq(page, '.twdlg input[name="tw_eflt"]').fill('cover.garage_door');
   await fbq(page, '.twdlg [data-act="tw-ent"][data-k="cover.garage_door"]').click();
@@ -3200,11 +3203,11 @@ test('0.18.3 Template Studio edge cases: next_midnight, goal reset of dc, rememb
 
   // 1. Reopening sun helper with next_midnight does not crash; >= 24h sun offset shows inline alert
   await el(page, (b) => b._twOpen({ spec: { src: { by: 'sun' }, combine: 'sun', event: 'next_midnight', offset: -600 } }));
-  await fbq(page, '.modal .twdlg').waitFor({ timeout: 5000 });
+  await fbq(page, '.page .twdlg').waitFor({ timeout: 5000 });
   check('0.18.3 next_midnight renders without crashing', /Solar midnight/i.test(await fbq(page, '.twdlg').innerText()));
-  await fbq(page, '.modal .twdlg input[name="tw_off"]').fill('24:00:00');
-  await fbq(page, '.modal .twdlg input[name="tw_off"]').blur();
-  const sunOverMsg = await fbq(page, '.modal .twdlg .txbadv[role="alert"]').innerText();
+  await fbq(page, '.page .twdlg input[name="tw_off"]').fill('24:00:00');
+  await fbq(page, '.page .twdlg input[name="tw_off"]').blur();
+  const sunOverMsg = await fbq(page, '.page .twdlg .txbadv[role="alert"]').innerText();
   check('0.18.3 sun offset >= 24 h shows inline alert explaining the 24-hour cap', /under 24 hours/i.test(sunOverMsg), sunOverMsg);
 
   // 2. Switching goal resets incompatible device_class (tw.dc)
@@ -3220,7 +3223,7 @@ test('0.18.3 Template Studio edge cases: next_midnight, goal reset of dc, rememb
   await el(page, (b) => { b._twGoal('window'); b._twSet((s) => { s.from = '22:00'; s.to = '22:00'; }); });
   check('0.18.3 window from === to disables Save and shows error',
     (await fbq(page, '.twdlg [data-act="tw-save"]').isDisabled()) && /must be different/i.test(await fbq(page, '.twdlg').innerText()));
-  await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
+  await el(page, (b) => { if (b._page) b._pageToBoard(); });
 
   // 5. Closing Explain modal while _twRead is in flight does NOT reopen the modal
   const res = await el(page, async (b) => {
@@ -3298,7 +3301,7 @@ test('0.19.0 Template Studio: Custom Jinja mode, Guided->Custom->Explain->Back r
 
   // Destination lists scripts alongside automations
   await el(page, (b) => { b._twSet((s) => { s.src = { by: 'entity', id: 'cover.garage_door' }; s.combine = 'text'; }); b._tsw.dest = 'automation'; b._twDraw(); });
-  const hasScript = await el(page, (b) => [...b._$.modal.querySelectorAll('select[name="tw_auto"] option')].some((o) => o.value.startsWith('script.')));
+  const hasScript = await el(page, (b) => [...b._$.page.querySelectorAll('select[name="tw_auto"] option')].some((o) => o.value.startsWith('script.')));
   check('0.19.0 automation/script destination lists scripts alongside automations', hasScript);
 
   // Try in Sandbox injects draft template into existing Sandbox (single simulation engine)
@@ -3410,17 +3413,17 @@ test('0.19.0 Template Studio: binary sensor debounce, Save-as-YAML toggle, YAML 
   await fbq(page, '.twdlg select[name="tw_src_id"]').selectOption('light');
   await fbq(page, '.twdlg [data-key="tw-bs-timing"] > summary').click();
   await el(page, (b) => b._twDraw());
-  const stayedOpen = await el(page, (b) => !!b._$.modal.querySelector('[data-key="tw-bs-timing"]').open);
+  const stayedOpen = await el(page, (b) => !!b._$.page.querySelector('[data-key="tw-bs-timing"]').open);
   check('0.19.0 Studio details panels stay open across live preview redraws', stayedOpen, stayedOpen);
   await fbq(page, '.twdlg input[name="tw_delay_on"]').fill('15');
   await fbq(page, '.twdlg input[name="tw_delay_off"]').fill('00:01:00');
-  const beforeYaml = await el(page, (b) => ({ autoOffInputs: b._$.modal.querySelectorAll('input[name="tw_auto_off"]').length, flow: b._twHelper().flow }));
+  const beforeYaml = await el(page, (b) => ({ autoOffInputs: b._$.page.querySelectorAll('input[name="tw_auto_off"]').length, flow: b._twHelper().flow }));
   await fbq(page, '.twdlg input[name="tw_use_yaml"]').check();
   await fbq(page, '.twdlg input[name="tw_icon"]').fill('mdi:lightbulb-group');
   const afterYaml = await el(page, (b) => ({
-    autoOffOnStateYaml: b._$.modal.querySelectorAll('input[name="tw_auto_off"]').length,
+    autoOffOnStateYaml: b._$.page.querySelectorAll('input[name="tw_auto_off"]').length,
     yaml: b._twYamlText(),
-    saveText: b._$.modal.querySelector('[data-act="tw-save"]').textContent,
+    saveText: b._$.page.querySelector('[data-act="tw-save"]').textContent,
   }));
   check('0.19.0 binary_sensor delay_on/delay_off flow + Save-as-YAML unlocks icon (and keeps auto_off trigger-only)',
     beforeYaml.autoOffInputs === 0 && afterYaml.autoOffOnStateYaml === 0
@@ -3457,7 +3460,7 @@ test('0.19.0 Template Studio: binary sensor debounce, Save-as-YAML toggle, YAML 
       delayOn: b._tsw.delayOn,
       autoOff: b._tsw.autoOff,
       yaml: b._twYamlText(),
-      saveBtn: b._$.modal.querySelector('[data-act="tw-save"]').textContent,
+      saveBtn: b._$.page.querySelector('[data-act="tw-save"]').textContent,
     };
   }, corpusTpl);
   check('0.19.0 reopening a YAML helper preserves unique_id, timing, icon, attributes and uses Reload & verify (no duplicate UI helper)',
@@ -3482,7 +3485,7 @@ test('0.19.1 phone (412x860): Template Studio and Explain stack cleanly without 
     await el(page, (b, id) => b._twOpen({ goal: id }), g);
     await fbq(page, '.twdlg .twgrid').waitFor({ timeout: 5000 });
     const info = await el(page, (b) => {
-      const dlg = b._$.modal.querySelector('.twdlg');
+      const dlg = b._$.page.querySelector('.twdlg');
       const grid = dlg.querySelector('.twgrid');
       const out = dlg.querySelector('.twout');
       const tpl = dlg.querySelector('.twtplbox');
@@ -3507,21 +3510,22 @@ test('0.19.1 phone (412x860): Template Studio and Explain stack cleanly without 
   await el(page, (b, tpl) => b._twOpen({ custom: true, customState: tpl }), C.count_on);
   await fbq(page, '.twdlg .twtplbox .tspane').waitFor({ timeout: 5000 });
   const custInfo = await el(page, (b) => {
-    const dlg = b._$.modal.querySelector('.twdlg');
+    const dlg = b._$.page.querySelector('.twdlg');
     const grid = dlg.querySelector('.twgrid');
     const out = dlg.querySelector('.twout');
     const tpl = dlg.querySelector('.twtplbox');
     const last = out.lastElementChild;
     const outR = out.getBoundingClientRect(), lastR = last.getBoundingClientRect(), tplR = tpl.getBoundingClientRect();
-    const before = grid.scrollTop;
-    grid.scrollTop = 400;
+    // (0.37.0: the studio is a page; on a phone the page scrolls, not a grid inside a dialog)
+    const sc = b._$.page, before = sc.scrollTop;
+    sc.scrollTop = 400;
     return {
       outBottom: Math.round(outR.bottom),
       lastStepBottom: Math.round(lastR.bottom),
       tplTop: Math.round(tplR.top),
       horizOverflow: Math.round(grid.scrollWidth - grid.clientWidth),
       dlgW: Math.round(dlg.getBoundingClientRect().width),
-      moved: grid.scrollTop - before,
+      moved: sc.scrollTop - before,
     };
   });
   if (custInfo.lastStepBottom > custInfo.tplTop + 1 || custInfo.outBottom > custInfo.tplTop + 1 || custInfo.horizOverflow > 2 || custInfo.dlgW > 414 || custInfo.moved <= 0) {
@@ -3535,27 +3539,28 @@ test('0.19.1 phone (412x860): Template Studio and Explain stack cleanly without 
   await el(page, (b) => b._twOpen({ goal: 'sun' }));
   await fbq(page, '.twdlg .twtplbox .tspane').waitFor({ timeout: 5000 });
   const tw = await el(page, (b) => {
-    const grid = b._$.modal.querySelector('.twgrid');
-    const now = b._$.modal.querySelector('.twnowbox');
-    const out = b._$.modal.querySelector('.twout');
-    const tpl = b._$.modal.querySelector('.twtplbox');
+    const grid = b._$.page.querySelector('.twgrid');
+    const now = b._$.page.querySelector('.twnowbox');
+    const out = b._$.page.querySelector('.twout');
+    const tpl = b._$.page.querySelector('.twtplbox');
     const lastStep = out.lastElementChild;
     const outR = out.getBoundingClientRect(), lastR = lastStep.getBoundingClientRect(), tplR = tpl.getBoundingClientRect();
-    const before = grid.scrollTop;
-    grid.scrollTop = 400;
-    const moved = grid.scrollTop - before;
+    // (0.37.0: the studio is a page; on a phone the page scrolls, not a grid inside a dialog)
+    const sc = b._$.page, before = sc.scrollTop;
+    sc.scrollTop = 400;
+    const moved = sc.scrollTop - before;
     return {
       outBottom: Math.round(outR.bottom),
       lastStepBottom: Math.round(lastR.bottom),
       tplTop: Math.round(tplR.top),
       nowBg: getComputedStyle(now).backgroundColor,
-      overflows: grid.scrollHeight > grid.clientHeight,
+      overflows: sc.scrollHeight > sc.clientHeight,
       moved,
     };
   });
   check('0.19.1 phone Template Studio: steps end strictly above the template preview box (no overlap) and the dialog scrolls',
     tw.lastStepBottom <= tw.tplTop + 1 && tw.outBottom <= tw.tplTop + 1 && tw.overflows && tw.moved > 0, tw);
-  await el(page, (b) => b._closeModal());
+  await el(page, (b) => { if (b._page) b._pageToBoard(); });
 
   // 2. Explain a template on phone with a multi-step template
   await el(page, (b) => b._txOpen({}));
@@ -3605,20 +3610,20 @@ test('0.19.2 Studio polish: How long defaults to entity state, Explain formats T
   // 3. Entity pickers in Studio never use broken <datalist id="tw_ids"> and mount ha-selector when defined (surviving redraws)
   await el(page, (b) => b._twOpen({ goal: 'logic' }));
   const noDatalist = await el(page, (b) => ({
-    datalists: b._$.modal.querySelectorAll('datalist').length,
-    listAttrs: b._$.modal.querySelectorAll('[list]').length,
-    slots: b._$.modal.querySelectorAll('.selbox.twesel[data-tw-ent]').length,
+    datalists: b._$.page.querySelectorAll('datalist').length,
+    listAttrs: b._$.page.querySelectorAll('[list]').length,
+    slots: b._$.page.querySelectorAll('.selbox.twesel[data-tw-ent]').length,
   }));
   check('0.19.2 Template Studio uses .twesel selector slots with no broken datalist inputs',
     noDatalist.datalists === 0 && noDatalist.listAttrs === 0 && noDatalist.slots >= 1, noDatalist);
   const selMounted = await el(page, (b) => {
     if (!customElements.get('ha-selector')) customElements.define('ha-selector', class extends HTMLElement {});
     b._twDraw();
-    const s1 = b._$.modal.querySelector('.twdlg .twesel[data-tw-ent="tw_cid_0"] ha-selector');
+    const s1 = b._$.page.querySelector('.twdlg .twesel[data-tw-ent="tw_cid_0"] ha-selector');
     if (!s1) return { mounted: false };
     s1.dispatchEvent(new CustomEvent('value-changed', { detail: { value: 'cover.garage_door' }, bubbles: true, composed: true }));
     b._twDraw();
-    const s2 = b._$.modal.querySelector('.twdlg .twesel[data-tw-ent="tw_cid_0"] ha-selector');
+    const s2 = b._$.page.querySelector('.twdlg .twesel[data-tw-ent="tw_cid_0"] ha-selector');
     return { mounted: true, isEntity: !!(s1.selector && 'entity' in s1.selector), keptAcrossDraw: s1 === s2, val: b._tsw.crows[0].id };
   });
   check('0.19.2 Studio mounts ha-selector ({ entity: {} }), handles value-changed, and preserves it across redraws',
@@ -4017,9 +4022,9 @@ test('0.21.0 Template Studio: segmented mode, questions as sections, one primary
   await fake.notifyStore({ what: 'mode', mode: 'full', client: '' });
   await until(() => el(page, (b) => b._full() || null), 5000);
   await el(page, (b) => b._twOpen({}));
-  await fbq(page, '.modal .twdlg').waitFor({ timeout: 5000 });
+  await fbq(page, '.page .twdlg').waitFor({ timeout: 5000 });
   const look = () => el(page, (b) => {
-    const d = b._$.modal.querySelector('.twdlg'), go = d.querySelector('[data-act="tw-save"]');
+    const d = b._$.page.querySelector('.twdlg'), go = d.querySelector('[data-act="tw-save"]');
     return {
       mode: (d.querySelector('.twmodebar [role="radiogroup"] [aria-checked="true"]') || {}).textContent,
       left: [...d.querySelectorAll('.dftl [data-act]')].map((x) => x.dataset.act),
@@ -6645,13 +6650,13 @@ test('0.36.5 Template Studio replaces the template it was pointed at, found by w
   await fbq(page, '.twdlg input[name="tw_state_add"]').fill('open');
   await fbq(page, '.twdlg input[name="tw_state_add"]').press('Enter');
   await el(page, async (b, k) => { const tw = b._tsw; tw.dest = 'automation'; tw.auto = k; tw.as = 'replace'; tw.autoCfg = (await b._twReadAutoCfg(k)).cfg; b._twDraw(); }, autoKey);
-  const opts = await el(page, (b) => [...b._$.modal.querySelectorAll('select[name="tw_place"] option')].map((o) => [o.value, o.textContent]));
+  const opts = await el(page, (b) => [...b._$.page.querySelectorAll('select[name="tw_place"] option')].map((o) => [o.value, o.textContent]));
   const pick = opts.find(([, t]) => /\{\{ 20 \}\}/.test(t));
   await fbq(page, '.twdlg select[name="tw_place"]').selectOption(pick[0]);
   // edited elsewhere after picking: an action put first, so every place moves down one
   fake.autos[cfgId].actions.unshift({ action: 'light.turn_on', target: { entity_id: 'light.kitchen_lights' }, data: { brightness: '{{ 30 }}' } });
   await fbq(page, '.twdlg [data-act="tw-save"]').click();
-  await until(() => el(page, (b) => b._$.modal.hidden || null), 10000);
+  await until(() => el(page, (b) => b._$.page.hidden || null), 10000);
   const acts = fake.autos[cfgId].actions.map((a) => (a.data || {}).brightness).filter(Boolean);
   check('0.36.5 (D22) moved by an edit since, the template picked ({{ 20 }}) is the one replaced; the one now at its old place is untouched',
     acts.includes('{{ 30 }}') && acts.includes('{{ 10 }}') && !acts.includes('{{ 20 }}') && acts.length === 3, acts);
@@ -6985,6 +6990,72 @@ test('0.37.0 with no functions yet, the import\'s page is over the welcome: Back
   check('0.37.0 the first import done, the first function is open at its address', done.pg === null && done.fns >= 3 && done.at === '/functions/' + done.cur, done);
   check('0.37.0 nothing unknown asked (first import)', fake.unknown.length === 0, fake.unknown);
   await s.ctx.close();
+});
+
+test('0.37.0 Template Studio is a page: what is being made stays under a dialog and a redraw, its preview goes when it is left', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await setMode(page, 'full');
+  const C = require('../tpl/corpus.json');
+  const garage = await openFn(page, /garage/i);
+  const at = () => page.evaluate(() => location.pathname);
+  await fbq(page, '.lnav [data-act="tw-open"]').click();
+  await fbq(page, '.page .twdlg .twgoal').first().waitFor({ timeout: 8000 });
+  const st = await el(page, (b) => ({ modal: b._$.modal.hidden, title: b._$.title.textContent.trim(), nav: (b._$.list.querySelector('.lnav [aria-current="page"]') || {}).textContent, cancel: b._$.page.querySelectorAll('[data-act="modal-cancel"]').length, save: b._$.page.querySelectorAll('.dft [data-act="tw-save"]').length, fn: b._tsw.fn }));
+  check('0.37.0 Template Studio opens as a page at its own address: its name in the bar, its place marked, one primary in its foot and no Close',
+    st.modal && st.title === 'Template Studio' && /Template Studio/.test(st.nav || '') && st.cancel === 0 && st.save === 1 && (await at()) === '/functions/-/studio', { st, at: await at() });
+  check('0.37.0 ... and what it makes still goes into the function it was opened over', st.fn === garage, st.fn);
+  // something being made (a template of its own, in Custom), with its preview's flow open
+  await fbq(page, '.twdlg [data-act="tw-mode"][data-v="custom"]').click();
+  await fbq(page, '.twdlg textarea[name="tw_cstate"]').fill(C.count_on);
+  await until(() => el(page, (b) => (b._tsw && b._tsw.live && b._twMade()) || null), 10000);
+  await until(() => Object.keys(fake._tplFlows || {}).length > 0 || null, 8000).catch(() => null);
+  await el(page, (b) => { b._tsw.mark = 'mine'; b._$.page.querySelector('.twdlg').dataset.same = '1'; b._renderList(); b._aboutModal(); b._closeModal(); });
+  const kept = await el(page, (b) => ({ mark: b._tsw && b._tsw.mark, mode: b._tsw && b._tsw.mode, same: (b._$.page.querySelector('.twdlg') || { dataset: {} }).dataset.same, flows: 0 }));
+  check('0.37.0 the column drawn again, and a dialog opened and closed over it, leave what is being made and its page as they are',
+    kept.mark === 'mine' && kept.mode === 'custom' && kept.same === '1' && Object.keys(fake._tplFlows || {}).length > 0, { kept, flows: Object.keys(fake._tplFlows || {}) });
+  // Explain is a dialog over it; Back to the builder is the studio as it was
+  await fbq(page, '.twdlg [data-act="tw-explain"]:not([disabled])').click();
+  await fbq(page, '.modal .txdlg [data-act="tx-back"]').waitFor({ timeout: 8000 });
+  check('0.37.0 Explain opens over the studio, which stays as it was under it', (await el(page, (b) => !!b._tx && b._tsw && b._tsw.mark === 'mine' && !!b._$.page.querySelector('.twdlg') && b._page && b._page.page === 'studio')));
+  await fbq(page, '.modal .txdlg [data-act="tx-back"]').click();
+  check('0.37.0 Back to the builder closes Explain: the same studio, nothing made again', (await el(page, (b) => !b._tx && b._$.modal.hidden && b._tsw && b._tsw.mark === 'mine' && b._$.page.querySelector('.twdlg').dataset.same === '1')));
+  // leaving the page gives up the preview and what was being made; Back to its address is an empty studio
+  await fbq(page, '.lnav [data-act="go-home"]').click();
+  await until(() => el(page, (b) => (b._page && b._page.page === 'home') || null), 5000);
+  await until(() => Object.keys(fake._tplFlows || {}).length === 0 || null, 8000).catch(() => null);
+  check('0.37.0 leaving the page lets go of what was being made and gives up its preview\'s flow', (await el(page, (b) => b._tsw)) === null && Object.keys(fake._tplFlows || {}).length === 0, Object.keys(fake._tplFlows || {}));
+  await page.goBack();
+  await fbq(page, '.page .twdlg .twgoal').first().waitFor({ timeout: 8000 });
+  check('0.37.0 Back to its address is the studio, empty', (await at()) === '/functions/-/studio' && (await el(page, (b) => b._tsw && !b._tsw.goal && !b._tsw.mark)), await at());
+  // opened from a function's Recipes: the dialog that asked closes, and Back is that function as it was
+  await openFn(page, /garage/i);
+  await fbq(page, '.tools [data-act="add-menu"]').click(); await fbq(page, '.menu [data-act="recipes"]').click();
+  await fbq(page, '.menu [data-act="rcp-gallery"]').click();
+  await fbq(page, '.modal .rcpcard[data-kind="count"]').click();
+  await fbq(page, '.page .twdlg').waitFor({ timeout: 8000 });
+  check('0.37.0 a goal picked in the Recipes gallery opens the studio\'s page on that goal, the gallery closed', (await el(page, (b) => b._$.modal.hidden && b._tsw.goal === 'count' && b._tsw.fn)) === garage && (await at()) === '/functions/-/studio', await at());
+  await page.goBack();
+  await until(() => el(page, (b, l) => (!b._page && b._data.ui.current === l && !!b._model) || null, garage), 8000).catch(() => null);
+  check('0.37.0 ... and Back is the function it was opened from, its board as it was', (await at()) === '/functions/' + garage && (await el(page, (b) => !b._page && !b._tsw && b._$.page.hidden && !b._$.vp.inert)), await at());
+  // saved: back on the board of the function it went into, the helper on it
+  await el(page, (b, tpl) => b._twOpen({ custom: true, customState: tpl, name: 'FB37 lights on' }), C.count_on);
+  await until(() => fbq(page, '.twdlg [data-act="tw-save"]').isEnabled().then((x) => x || null), 10000).catch(() => null);
+  await fbq(page, '.twdlg [data-act="tw-save"]').click();
+  await until(() => el(page, (b) => (!b._page && !b._tsw) || null), 15000).catch(() => null);
+  const saved = await el(page, (b) => ({ pg: b._page, cur: b._data.ui.current, node: !!(b._model && [...b._model.nodes.keys()].some((k) => /fb37_lights_on/.test(k))) }));
+  check('0.37.0 saved, the studio\'s page is left for the board of the function it went into, the new helper on it', saved.pg === null && saved.cur === garage && (await at()) === '/functions/' + garage, { saved, at: await at() });
+  // a reload on its address; a narrow board
+  await page.goto('http://fake.ha/functions/-/studio');
+  await page.waitForFunction(() => { const b = document.querySelector('functions-board'); return !!(b && b._data && !b._booting); }, null, { timeout: 30000 });
+  await fbq(page, '.page .twdlg .twgoal').first().waitFor({ timeout: 10000 });
+  check('0.37.0 a reload on its address opens the studio', (await el(page, (b) => b._page && b._page.page)) === 'studio' && (await at()) === '/functions/-/studio', await at());
+  await page.setViewportSize({ width: 412, height: 844 });
+  await el(page, (b) => { b._twGoal('yesno'); });
+  await page.waitForTimeout(400);
+  const ph = await el(page, (b) => { const pg = b._$.page, r = pg.getBoundingClientRect(), go = pg.querySelector('.dft [data-act="tw-save"]').getBoundingClientRect(); return { over: pg.scrollWidth - pg.clientWidth, go: go.bottom <= r.bottom + 1 && go.top >= r.top && go.right <= r.right + 1, scrolls: pg.scrollHeight > pg.clientHeight }; });
+  check('0.37.0 at 412 px the studio fits across, the page scrolls, and Save stays in sight at its foot', ph.over <= 1 && ph.go && ph.scrolls, ph);
+  check('0.37.0 nothing unknown asked (studio)', fake.unknown.length === 0, fake.unknown);
+  await ctx.close();
 });
 
 test('0.37.0 with no functions yet there is no Home: the welcome, as before', async ({ browser, fake }) => {

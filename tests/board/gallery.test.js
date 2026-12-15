@@ -95,8 +95,6 @@ test('the dialogs on the shared pattern pass the dialog checker, wide and on a p
     'Organize only': ['_modeModal'],
     'save a version': ['_verNewDlg'],
     'import a check': ['_checkImportDlg'],
-    'Template Studio': ['_twOpen', {}],
-    'Template Studio on a goal': ['_twOpen', { goal: 'yesno' }],
     'Explain a template': ['_txOpen', {}],
     'Sandbox': ['_sbxIntro'],
     'Recipes': ['_rcpGallery'],

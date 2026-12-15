@@ -277,10 +277,8 @@ export const explainPart = {
       ed.focus({ preventScroll: false });
       ed.setSelectionRange(a, b);
     },
-    _txBack() {
-      const fw = this._tx && this._tx.fromWizard;
-      if (fw) this._twOpen(fw);
-    },
+    // (0.37.0) Back to the builder: the studio is the page under this dialog, as it was
+    _txBack() { if (this._tx && this._tx.fromWizard) this._closeModal(); },
     async _txToCustom() {
       const tx = this._tx;
       if (!tx) return;
