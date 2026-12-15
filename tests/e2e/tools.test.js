@@ -85,7 +85,8 @@ test('9.2 a helper changes through its own action; the first test asks; each is 
   await select(page, AUTO);
   await barAct(page, 'test');
   await fbq(page, '.modal .tdlg').waitFor({ timeout: 5000 });
-  check('9.2 the second test of the session doesn\'t ask again', (await fbq(page, '.modal .warnbox').count()) === 0);
+  // (0.37.0) the dialog says what running for real means every time, and Try in the sandbox is its main button
+  check('9.2 the second test of the session says the same: Run for real with its warning, Try in the sandbox beside it', (await fbq(page, '.modal .warnbox').count()) === 1 && (await fbq(page, '.modal .fbb-primary[data-act="test-run-sbx"]').count()) === 1 && (await fbq(page, '.modal [data-act="test-run"]').count()) === 1);
   await fbq(page, '.modal [data-act="test-pick"][data-id="off"]').click();
   await fbq(page, '.modal [data-act="test-run"]').click();
   check('9.2 and runs', await until(async () => (await states(page, [AUTO]))[AUTO] === 'off', 5000));
