@@ -8154,3 +8154,82 @@ test('0.37.0 The function\'s panel: Tune, Problems and Checks are tabs of one pa
   check('0.37.0 no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
+
+// (0.37.0, the rebuild's fourth phase, step 7) on a phone the panel is a sheet, two thirds high, over the list or the
+// board: what was tapped stays in sight, its grip goes to the whole screen and back, dragged down it closes
+test('0.37.0 The phone\'s sheet: a row tapped opens the panel two thirds high with the row in sight, the grip for the whole screen, dragged down to close; a lens keeps the whole screen', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  await page.setViewportSize({ width: 412, height: 860 });
+  await openFn(page, /garage/i);
+  await until(() => el(page, (b) => (b._compact && b._olOn()) || null), 8000);
+  const K = 'timer.garage_open', A = 'automation.garage_left_open';
+  const geo = () => el(page, (b) => {
+    const d = b._$.drawer, g = b._$.shgrip, dr = d.getBoundingClientRect(), box = d.parentElement.getBoundingClientRect(), gr = g.getBoundingClientRect();
+    const row = b._$.outline.querySelector('.olrow.sel'), rr = row ? row.getBoundingClientRect() : null, body = b._$.outline.querySelector('.olbody'), br = body ? body.getBoundingClientRect() : null;
+    return { open: !d.hidden && !!b._dw.state, mode: b._dw.state ? b._dw.state.mode : null, sheet: d.classList.contains('sheet'), full: d.classList.contains('full'), part: Math.round(100 * dr.height / box.height), top: Math.round(dr.top),
+      grip: !g.hidden && gr.height >= 24 && gr.width > 300, gtop: Math.round(gr.top), exp: g.getAttribute('aria-expanded'), label: g.getAttribute('aria-label'),
+      row: rr ? [Math.round(rr.top), Math.round(rr.bottom)] : null, body: br ? Math.round(br.top) : null, sel: b._sel, key: b._insp ? b._insp.key : null, foc: b.shadowRoot.activeElement ? (b.shadowRoot.activeElement.dataset.key || b.shadowRoot.activeElement.className) : null };
+  });
+  const settled = async () => { await page.waitForTimeout(450); return geo(); };
+  await fbq(page, `.olrow[data-key="${K}"]`).click();
+  await fbq(page, '.drawer .ibar').waitFor({ timeout: 8000 });
+  const s1 = await settled();
+  check('0.37.0 a row tapped on a phone opens its panel as a sheet, two thirds high, with a grip', s1.open && s1.sheet && !s1.full && s1.part >= 64 && s1.part <= 70 && s1.grip && s1.gtop === s1.top && s1.exp === 'false' && /whole screen/.test(s1.label), s1);
+  check('0.37.0 ... the row tapped is in sight above it, the focus still on the row', s1.row && s1.row[0] >= s1.body - 1 && s1.row[1] <= s1.top && s1.foc === K, s1);
+  // the last row can be scrolled into sight above the sheet
+  const last = await el(page, (b) => { const body = b._$.outline.querySelector('.olbody'), rows = body.querySelectorAll('.olrow'); body.scrollTop = body.scrollHeight; const r = rows[rows.length - 1].getBoundingClientRect(); return { bottom: Math.round(r.bottom), top: Math.round(b._$.drawer.getBoundingClientRect().top) }; });
+  check('0.37.0 ... and the list ends above the sheet: its last row scrolls into sight', last.bottom <= last.top, last);
+  // the grip: the whole screen, and back
+  await fbq(page, '.shgrip').click();
+  const s2 = await settled();
+  check('0.37.0 the grip tapped: the panel takes the whole screen, and says so', s2.sheet && s2.full && s2.part === 100 && s2.exp === 'true' && /smaller/.test(s2.label), s2);
+  await fbq(page, '.shgrip').focus();
+  await page.keyboard.press('Enter');
+  const s3 = await settled();
+  check('0.37.0 ... again (here with Enter): two thirds, the row in sight', s3.sheet && !s3.full && s3.part >= 64 && s3.part <= 70 && s3.row[1] <= s3.top && s3.row[0] >= s3.body - 1, s3);
+  // dragged: up for the whole screen, a little down for two thirds, far down to close
+  const drag = async (dy) => { const g = await geo(); await page.mouse.move(206, g.gtop + 12); await page.mouse.down(); await page.mouse.move(206, g.gtop + 12 + dy / 2, { steps: 4 }); await page.mouse.move(206, g.gtop + 12 + dy, { steps: 4 }); const mid = await geo(); await page.mouse.up(); return mid; };
+  const m1 = await drag(-260);
+  const s4 = await settled();
+  check('0.37.0 the grip dragged up: the sheet follows the finger, and let go high it is the whole screen', m1.part > 85 && s4.full && s4.exp === 'true', { m1, s4 });
+  await drag(240);
+  const s5 = await settled();
+  check('0.37.0 ... dragged part of the way down: two thirds again', s5.sheet && !s5.full && s5.part >= 64 && s5.part <= 70, s5);
+  await drag(420);
+  const s6 = await settled();
+  check('0.37.0 ... dragged far down: the panel closes, the row still selected', !s6.open && !s6.sheet && s6.sel === K && !s6.grip, s6);
+  // another row: the sheet again, on that row
+  await fbq(page, `.olrow[data-key="${K}"]`).click();
+  await el(page, (b, k) => b._$.outline.querySelector(`.olrow[data-key="${k}"]`).scrollIntoView({ block: 'start' }), A);
+  await fbq(page, `.olrow[data-key="${A}"]`).click();
+  await until(() => el(page, (b, k) => (b._insp && b._insp.key === k && b._dw.state) || null, A), 8000);
+  const s7 = await settled();
+  check('0.37.0 another row tapped above the sheet: the panel is that row\'s, still a sheet, the row in sight', s7.open && s7.sheet && !s7.full && s7.key === A && s7.row[1] <= s7.top, s7);
+  // a lens keeps the whole screen (it needs the room), and has no grip
+  await el(page, (b) => b._lensGo('history'));
+  await fbq(page, '.drawer .dtl').waitFor({ timeout: 8000 });
+  const s8 = await settled();
+  check('0.37.0 a lens on a phone keeps the whole screen: no sheet, no grip', s8.open && s8.mode === 'debug' && !s8.sheet && !s8.grip && s8.part === 100, s8);
+  await el(page, (b) => { b._closeDrawer(); b._select(null); });
+  // the function's own panel is a sheet too
+  await el(page, (b) => b._openFnTune());
+  await fbq(page, '.drawer .ibar.ifn').waitFor({ timeout: 8000 });
+  const s9 = await settled();
+  check('0.37.0 the function\'s own panel is a sheet too', s9.open && s9.sheet && !s9.full && s9.grip, s9);
+  await el(page, (b) => b._closeDrawer());
+  // on the board: the box picked is in sight above the sheet
+  await fbq(page, '.viewsw [data-act="ol-view"][data-v="board"]').click();
+  // (the box starts low on the board, where the sheet will lie)
+  await el(page, (b, k) => { const n = b._model.nodes.get(k), v = b._view, r = b._$.vp.getBoundingClientRect(); v.x = r.width / 2 - (n.x + n.w / 2) * v.k; v.y = r.height * 0.75 - (n.y + n.h / 2) * v.k; b._applyView(); }, A);
+  await el(page, (b, k) => { b._select(k); b._inspShow(); }, A);
+  await fbq(page, '.drawer .ibar').waitFor({ timeout: 8000 });
+  await page.waitForTimeout(600);
+  const bx = await el(page, (b, k) => { const n = b._els.get(k).getBoundingClientRect(), d = b._$.drawer.getBoundingClientRect(), vp = b._$.vp.getBoundingClientRect(); return { sheet: b._$.drawer.classList.contains('sheet'), n: [Math.round(n.top), Math.round(n.bottom), Math.round(n.left), Math.round(n.right)], top: Math.round(d.top), vp: [Math.round(vp.top), Math.round(vp.right)] }; }, A);
+  check('0.37.0 on the board of a phone the box picked is in sight above the sheet', bx.sheet && bx.n[0] >= bx.vp[0] && bx.n[1] <= bx.top && bx.n[2] >= 0 && bx.n[3] <= bx.vp[1], bx);
+  // a wide board: beside the board again, never a sheet
+  await page.setViewportSize({ width: 1400, height: 860 });
+  const w = await until(async () => { const g = await geo(); return g.open && !g.sheet ? g : null; }, 5000) || await geo();
+  check('0.37.0 made wide, the panel is beside the board again: no sheet, no grip', w.open && !w.sheet && !w.grip && w.part === 100, w);
+  check('0.37.0 no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});

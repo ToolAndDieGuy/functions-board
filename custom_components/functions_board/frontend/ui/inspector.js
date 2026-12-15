@@ -179,7 +179,80 @@ export const inspectorPart = {
     _inspOn() { return this._inspBox() && this._inspState().key === this._sel; },
     // a box's panel is narrower than a lens or Home Assistant's editor: it opens on every box picked, and the board
     // keeps most of its room
-    _inspWidth() { const d = this._$ && this._$.drawer; if (d) d.classList.toggle('ipanel', !!this._dw.state && this._inspBox()); },
+    _inspWidth() {
+      const d = this._$ && this._$.drawer;
+      if (!d) return;
+      const open = !!this._dw.state, box = open && this._inspBox(), S = this._inspState();
+      d.classList.toggle('ipanel', box);
+      // (step 7) on a narrow board a box's panel and the function's are a sheet over the list or the board, two
+      // thirds high, so what was tapped stays in sight; a lens and Home Assistant's editor keep the whole screen
+      const sheet = !!this._compact && (box || (open && this._inspFn()));
+      if (!sheet) S.full = false;
+      const was = d.classList.contains('sheet');
+      d.classList.toggle('sheet', sheet);
+      d.classList.toggle('full', sheet && !!S.full);
+      if (!sheet) d.style.height = '';
+      const g = this._$.shgrip;
+      g.hidden = !sheet;
+      g.classList.toggle('full', sheet && !!S.full);
+      g.setAttribute('aria-expanded', String(sheet && !!S.full));
+      const word = S.full ? T('sheet_small') : T('sheet_full');
+      if (g.getAttribute('aria-label') !== word) { g.setAttribute('aria-label', word); g.title = word; }
+      if (sheet !== was) { this._olFit(); if (sheet) this._sheetSee(); }
+    },
+    // the row (or box) picked stays in sight above the sheet
+    _sheetSee() {
+      this._clock.frame('sheet-see', () => {
+        const d = this._$.drawer;
+        if (!d.classList.contains('sheet') || !this._sel) return;
+        if (!this._olOn()) { this._showBox(this._sel); return; }
+        const body = this._$.outline.querySelector('.olbody'), picked = body && body.querySelector('.olrow.sel');
+        if (!picked) return;
+        const br = body.getBoundingClientRect(), rr = picked.getBoundingClientRect(), top = d.getBoundingClientRect().top;
+        if (rr.top < br.top || rr.bottom > top) body.scrollTop += rr.top - br.top - 8;
+      });
+    },
+    // the grip: a tap (or Enter) switches between two thirds and the whole screen
+    _sheetToggle() {
+      const S = this._inspState();
+      if (S.dragged) return;
+      S.full = !S.full;
+      this._inspWidth();
+      this._fitLitbar();
+      if (!S.full) this._sheetSee();
+    },
+    // ... dragged, the sheet follows the finger: let go high it takes the whole screen, low it closes, else two thirds
+    _sheetDown(e) {
+      const d = this._$.drawer, g = this._$.shgrip, S = this._inspState();
+      if (!d.classList.contains('sheet') || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      const box = d.parentElement.getBoundingClientRect(), y0 = e.clientY, h0 = d.getBoundingClientRect().height;
+      let moved = false;
+      const at = (ev) => Math.max(0, Math.min(box.height, h0 + (y0 - ev.clientY)));
+      const move = (ev) => {
+        if (!moved && Math.abs(ev.clientY - y0) < 6) return;
+        moved = true;
+        d.classList.add('dragging'); g.classList.add('dragging');
+        d.style.height = at(ev) + 'px';
+        g.style.bottom = at(ev) + 'px';
+      };
+      const up = (ev) => {
+        g.removeEventListener('pointermove', move); g.removeEventListener('pointerup', up); g.removeEventListener('pointercancel', up);
+        d.classList.remove('dragging'); g.classList.remove('dragging');
+        d.style.height = ''; g.style.bottom = '';
+        if (!moved) return;
+        // the click that follows a drag is not a tap on the grip
+        S.dragged = true;
+        this._clock.after('sheet-drag', 0, () => { S.dragged = false; });
+        const part = ev.type === 'pointercancel' ? h0 / box.height : at(ev) / box.height;
+        if (part < 0.4) { this._closeDrawer(); return; }
+        S.full = part > 0.82;
+        this._inspWidth();
+        this._fitLitbar();
+        if (!S.full) this._sheetSee();
+      };
+      try { g.setPointerCapture(e.pointerId); } catch (err) { /* a pointer that's gone: the drag just doesn't follow */ }
+      g.addEventListener('pointermove', move); g.addEventListener('pointerup', up); g.addEventListener('pointercancel', up);
+    },
     // asked (the default: a test or a caller that stands for the person's click): it opens for the selection, also
     // in place of what else is open. Not asked: only a box's panel that is open follows.
     _inspShow(asked = true) {

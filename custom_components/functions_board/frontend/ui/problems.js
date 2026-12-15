@@ -18,6 +18,8 @@ export const problemsPart = {
       if (this._data) this._olApply();
       this._placeUndo(c);
       this._barRoom();
+      // (0.37.0) a narrow board's panel is a sheet; a wide one's is beside the board
+      this._inspWidth();
       // what is lit keeps to the board the drawer leaves, at this width too
       this._clock.frame('litfit', () => this._fitLitbar());
       this._renderList(); this._renderLegend();

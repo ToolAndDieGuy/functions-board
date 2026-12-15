@@ -144,7 +144,10 @@ export const outlinePart = {
     },
     // room under the last row for the bar of what is lit, so it never hides a row
     _olPad() {
-      const b = this._$.litbar, pad = this._olOn() && !b.hidden && !b.classList.contains('covered') ? b.offsetHeight + 24 + 'px' : '';
+      const b = this._$.litbar, d = this._$.drawer;
+      // (a phone's sheet covers the foot of the list: the rows end above it, so the last can be scrolled into sight)
+      const sheet = this._olOn() && d.classList.contains('sheet') && !d.classList.contains('full') && !d.hidden ? d.offsetHeight : 0;
+      const pad = sheet ? sheet + 'px' : this._olOn() && !b.hidden && !b.classList.contains('covered') ? b.offsetHeight + 24 + 'px' : '';
       if (this._$.outline.style.paddingBottom !== pad) this._$.outline.style.paddingBottom = pad;
     },
     _olScroll() { if (this._olOn() && !this._$.nodebar.hidden) this._olBar(); },

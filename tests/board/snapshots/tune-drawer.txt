@@ -1,4 +1,4 @@
-style {132274 chars, #a589028e}
+style {133465 chars, #f3493dd1}
 div.board.m-panel.pc
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -448,5 +448,7 @@ Related, not in this function. Select it to add it."
               span.dreason | Nothing changed yet
               button.fbb.fbb-primary aria-describedby="tunewhy" data-act="tune-save" disabled type="button"
                 span | Save
+      button.shgrip aria-expanded="false" aria-label="Make the panel the whole screen" data-act="sheet-size" hidden title="Make the panel the whole screen" type="button"
+        i
       div.page hidden
   div.modal hidden

@@ -22,6 +22,7 @@ The board works with the keyboard alone and with screen readers, in dark and lig
 | **Up**, **Down**, **Home**, **End** on a row of [the list](board.md#the-list) | move between rows (nothing is selected by moving) |
 | **Space** on a row | select it (or clear the selection); **Tab** then reaches its actions in the panel |
 | **Enter** on a row | edit it, as on a box |
+| **Enter** or **Space** on the grip of a phone's sheet | the panel takes the whole screen, or goes back to two thirds (dragging is never the only way) |
 | **Enter** or **Space** on a folded section | select it and move to its bar |
 | **1** to **6**, **0** | with a box selected: how many arrows away the highlight reaches (0 is all) |
 | **Escape** | go back a step: close a menu, then a dialog, cancel drawing an arrow, clear a selected arrow, clear a lit run, clear the selected box when the panel is its own (the panel closes with it), close the drawer, clear the selected frame, then clear the selected box |

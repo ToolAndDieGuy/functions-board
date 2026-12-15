@@ -906,6 +906,18 @@ i.fsn{font-style:normal;display:inline-block;min-width:16px;height:16px;padding:
 .dbg{flex:1;display:flex;flex-direction:column;min-height:0}
 .drawer.ipanel{width:min(480px,46%)}
 .board.compact .drawer.ipanel{width:100%}
+/* (0.37.0) a phone's panel is a sheet: two thirds high over the list or the board, its grip dragged up for the whole
+   screen and down to close */
+.shgrip{display:none}
+.board.compact .drawer.sheet{top:auto;height:67%;padding-top:var(--fb-s5);border-left:0;border-top:1px solid var(--divider-color);border-radius:var(--fb-r2) var(--fb-r2) 0 0;transition:height .18s ease}
+.board.compact .drawer.sheet.full{height:100%;border-radius:0}
+.board.compact .drawer.sheet.dragging{transition:none}
+.board.compact .shgrip:not([hidden]){display:flex;position:absolute;z-index:7;left:0;right:0;bottom:67%;height:var(--fb-s5);margin-bottom:calc(-1 * var(--fb-s5));align-items:center;justify-content:center;padding:0;border:0;background:none;cursor:grab;touch-action:none;transition:bottom .18s ease}
+.board.compact .shgrip.full{bottom:100%}
+.board.compact .shgrip.dragging{transition:none;cursor:grabbing}
+.shgrip i{width:36px;height:4px;border-radius:var(--fb-r-pill);background:var(--secondary-text-color)}
+.shgrip:focus-visible i{outline:2px solid var(--primary-color);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.board.compact .drawer.sheet,.board.compact .shgrip{transition:none}}
 .ibar{flex:none;display:flex;flex-direction:column}
 .iacts{display:flex;align-items:center;gap:var(--fb-s2);flex-wrap:wrap;padding:var(--fb-s2) var(--fb-s3)}
 .ibarh{flex:none;display:flex;align-items:center;gap:var(--fb-s1);flex-wrap:wrap;border-bottom:1px solid var(--divider-color)}

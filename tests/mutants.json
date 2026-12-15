@@ -8674,8 +8674,8 @@
  {
   "name": "panel: a box's panel is as wide as a lens (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/inspector.js",
-  "find": "d.classList.toggle('ipanel', !!this._dw.state && this._inspBox());",
-  "replace": "d.classList.toggle('ipanel', false);",
+  "find": "      d.classList.toggle('ipanel', box);\n",
+  "replace": "      d.classList.toggle('ipanel', false);\n",
   "suite": "board-regress",
   "only": "0.37.0 The panel follows",
   "expect": "0.37.0 ... the panel is narrow"
@@ -8814,5 +8814,122 @@
   "suite": "board-regress",
   "only": "0.37.0 The panel follows",
   "expect": "0.37.0 ... the selection let go, the row is empty and the lens stays"
+ },
+ {
+  "name": "sheet: a phone's panel takes the whole screen (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "const sheet = !!this._compact && ",
+  "replace": "const sheet = false && ",
+  "suite": "board-regress",
+  "only": "0.37.0 The phone's sheet",
+  "expect": "0.37.0 a row tapped on a phone opens its panel as a sheet"
+ },
+ {
+  "name": "sheet: the function's panel isn't one (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "(box || (open && this._inspFn()));",
+  "replace": "box;",
+  "suite": "board-regress",
+  "only": "0.37.0 The phone's sheet",
+  "expect": "0.37.0 the function's own panel is a sheet too"
+ },
+ {
+  "name": "sheet: a lens is one too (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "const sheet = !!this._compact && (box || (open && this._inspFn()));",
+  "replace": "const sheet = !!this._compact && open;",
+  "suite": "board-regress",
+  "only": "0.37.0 The phone's sheet",
+  "expect": "0.37.0 a lens on a phone keeps the whole screen"
+ },
+ {
+  "name": "sheet: on a wide board too (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "const sheet = !!this._compact && (box",
+  "replace": "const sheet = (box",
+  "suite": "board-regress",
+  "only": "0.37.0 The phone's sheet",
+  "expect": "0.37.0 made wide, the panel is beside the board again"
+ },
+ {
+  "name": "sheet: the row tapped is left under the sheet (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "        if (rr.top < br.top || rr.bottom > top) body.scrollTop += rr.top - br.top - 8;\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.37.0 The phone's sheet",
+  "expect": "0.37.0 ... the row tapped is in sight above it"
+ },
+ {
+  "name": "sheet: the list runs on under the sheet (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/outline.js",
+  "find": "const pad = sheet ? sheet + 'px' : ",
+  "replace": "const pad = false ? sheet + 'px' : ",
+  "suite": "board-regress",
+  "only": "0.37.0 The phone's sheet",
+  "expect": "0.37.0 ... and the list ends above the sheet"
+ },
+ {
+  "name": "sheet: the grip tapped does nothing (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "      S.full = !S.full;\n      this._inspWidth();",
+  "replace": "      this._inspWidth();",
+  "suite": "board-regress",
+  "only": "0.37.0 The phone's sheet",
+  "expect": "0.37.0 the grip tapped: the panel takes the whole screen"
+ },
+ {
+  "name": "sheet: a drag is also a tap on the grip (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "      if (S.dragged) return;\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.37.0 The phone's sheet",
+  "expect": "0.37.0 the grip dragged up"
+ },
+ {
+  "name": "sheet: dragged far down it stays open (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "        if (part < 0.4) { this._closeDrawer(); return; }\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.37.0 The phone's sheet",
+  "expect": "0.37.0 ... dragged far down: the panel closes"
+ },
+ {
+  "name": "sheet: dragged up it stays two thirds (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "        S.full = part > 0.82;",
+  "replace": "        S.full = false;",
+  "suite": "board-regress",
+  "only": "0.37.0 The phone's sheet",
+  "expect": "0.37.0 the grip dragged up"
+ },
+ {
+  "name": "sheet: the sheet doesn't follow the finger (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "        d.style.height = at(ev) + 'px';\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.37.0 The phone's sheet",
+  "expect": "0.37.0 the grip dragged up"
+ },
+ {
+  "name": "sheet: the grip doesn't say what it is at (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "      g.setAttribute('aria-expanded', String(sheet && !!S.full));\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.37.0 The phone's sheet",
+  "expect": "0.37.0 the grip tapped: the panel takes the whole screen"
+ },
+ {
+  "name": "sheet: on the board the box picked is left under it (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "const v = this._view, W = this._openWidth(), H = this._openHeight();",
+  "replace": "const v = this._view, W = this._openWidth(), H = this._$.vp.clientHeight;",
+  "suite": "board-regress",
+  "only": "0.37.0 The phone's sheet",
+  "expect": "0.37.0 on the board of a phone the box picked is in sight above the sheet"
  }
 ]

@@ -344,7 +344,11 @@ On a phone, a tablet or a small dashboard column the board works the same, laid 
 - Pages stack into one column, with their main button in a bar at the foot.
 - The toolbar is a bar along the bottom.
 - On the board: swipe to move around; pinch to zoom; hold a box for half a second to move it.
-- Drawers and dialogs fill the screen.
+- **The panel is a sheet.** Tap a row (or a box) and its [panel](#the-panel) comes up from the bottom, two thirds of
+  the screen high, with what you tapped still in sight above it. Tap another row above the sheet and the panel moves to
+  it. The grip at the sheet's top: tap it (or drag it up) for the whole screen, tap again (or drag part of the way
+  down) for two thirds, drag it far down to close. The function's own panel (Tune, Problems, Checks) is a sheet too.
+- The lenses (History, Sandbox, Versions), Home Assistant's editor and dialogs fill the screen.
 - In the Home Assistant app, Home Assistant's editors open full screen, and Back returns to the board.
 
 ![The Garage function on a phone, with its toolbar along the bottom](images/phone.png)

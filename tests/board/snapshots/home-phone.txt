@@ -1,4 +1,4 @@
-style {132274 chars, #a589028e}
+style {133465 chars, #f3493dd1}
 div.board.compact.m-panel.nolist.onpage.pc style="--fb-barh: #;"
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -520,6 +520,8 @@ Related, not in this function. Select it to add it."
           span | Imported 3 functions
           button data-act="toast-act" data-i="0" | Undo
       div.drawer hidden role="complementary"
+      button.shgrip aria-expanded="false" aria-label="Make the panel the whole screen" data-act="sheet-size" hidden title="Make the panel the whole screen" type="button"
+        i
       div.page
         div.home.pg
           header.hmhd

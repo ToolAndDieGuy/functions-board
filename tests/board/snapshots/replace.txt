@@ -1,4 +1,4 @@
-style {132274 chars, #a589028e}
+style {133465 chars, #f3493dd1}
 div.board.m-panel.onpage.pc
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -382,6 +382,8 @@ Related, not in this function. Select it to add it."
           span | Imported 3 functions
           button data-act="toast-act" data-i="0" | Undo
       div.drawer hidden role="complementary"
+      button.shgrip aria-expanded="false" data-act="sheet-size" hidden type="button"
+        i
       div.page
         div.fbpage.repdlg aria-describedby="fbpglead"
           header.phd

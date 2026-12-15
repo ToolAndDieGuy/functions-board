@@ -3532,6 +3532,8 @@ export const STR = {
     test_in_sbx: 'The sandbox is open: this runs there, on its copy of the states. Nothing is sent to your devices.',
     insp_acts_a: 'What you can do with {name}',
     insp_overview: 'Overview',
+    sheet_full: 'Make the panel the whole screen',
+    sheet_small: 'Make the panel smaller',
     insp_checks: 'Checks',
     insp_checks_lead: 'What you did in the sandbox and what came of it, kept and replayed on this function whenever it changes. A check that fails joins Problems.',
     insp_checks_none: 'No saved checks yet. Open the sandbox, do something to the function, then <b>Save as a check</b>.',
