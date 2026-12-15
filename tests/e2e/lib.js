@@ -169,7 +169,8 @@ async function openFn(page, re) {
   const l = labels.find((x) => re.test(x.name));
   if (!l) throw new Error('no label matching ' + re);
   await board(page).evaluate((el, id) => el._open(id), l.label_id);
-  await fbq(page, '.nodes .node').first().waitFor({ timeout: 15000 });
+  // (the boxes are there under the list too, where a narrow board opens on it: 0.37.0)
+  await fbq(page, '.nodes .node').first().waitFor({ state: 'attached', timeout: 15000 });
   await page.waitForTimeout(600);
   return l.label_id;
 }

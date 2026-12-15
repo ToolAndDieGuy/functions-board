@@ -1,4 +1,4 @@
-style {123372 chars, #c1fbaca3}
+style {128078 chars, #261fadb3}
 div.board.m-panel.pc
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -71,10 +71,19 @@ div.board.m-panel.pc
         ha-icon icon="mdi:garage-lock" style="color:var(--indigo-color, indigo)"
         div.tt
           div.ttl | Garage
-        button.modechip data-act="mode-info" title="This board organizes only: it doesn't edit, delete or test. What that means, and how to change it" | Organize only
+        button.modechip data-act="mode-info" title="This board organizes only: it doesn't edit, delete or test. What that means, and how to change it"
           ha-icon icon="mdi:shield-lock-outline"
+          span | Organize only
         button.ib data-act="fn-menu" data-label="garage" title="Hide or delete this function"
           ha-icon icon="mdi:dots-vertical"
+      div.viewsw
+        div.fbseg.olsw aria-label="How this function is shown" role="radiogroup"
+          button.on aria-checked="true" data-act="ol-view" data-v="board" role="radio" title="The function as boxes and arrows" type="button"
+            ha-icon icon="mdi:sitemap-outline"
+            span | Board
+          button aria-checked="false" data-act="ol-view" data-v="list" role="radio" title="The function as a list: every piece with its state, what it's wired to and its problems" type="button"
+            ha-icon icon="mdi:view-list-outline"
+            span | List
       div.urtop aria-label="Undo and redo" role="group"
       div.tools aria-label="Function tools" role="toolbar"
         button.addbtn aria-haspopup="menu" data-act="add-menu" title="Add an automation, script, helper or template helper, bring in what you have, or build from a recipe"
@@ -328,6 +337,7 @@ Related, not in this function. Select it to add it."
           div.flow
           div.notes
           svg.links aria-hidden="true"
+        div.outline data-act="ol-bg" hidden
         div.empty hidden
           div.welcome
             ha-icon icon="mdi:sitemap-outline"

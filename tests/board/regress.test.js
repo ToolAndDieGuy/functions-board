@@ -17,6 +17,8 @@ async function imported(browser, opts) {
   return s;
 }
 const el = (page, fn, arg) => board(page).evaluate(fn, arg);
+// (0.37.0) a narrow board opens on the list: a test about the canvas there asks for the board, as a person would
+const onBoard = (page) => el(page, (b) => b._olSet('board'));
 // (0.36.11) a person presses Undo after the board says a change is done, never before it has heard the answer: a test
 // waits the same way (the newest undo step named so; the toast saying so; the state the board holds), not for the
 // fake Home Assistant to have the change, which under jitter is earlier
@@ -168,6 +170,7 @@ test('1.1 Resume leaves off what was off before Pause', async ({ browser }) => {
 test('4.1 Fit shows everything on a second press; the action bar stays on screen', async ({ browser }) => {
   const { ctx, page } = await imported(browser, { viewport: { width: 760, height: 560 } });
   await openFn(page, /morning/i);
+  await onBoard(page);
   await el(page, (b) => { b._view.k = 1; b._fit(); });
   const k1 = await el(page, (b) => b._view.k);
   await fbq(page, '[data-act="fit"]').click();
@@ -343,6 +346,7 @@ test('Phase 7: highlight modes, filters, nearest sides, new boxes by their neigh
 test('0.5.4 touch: a box moves only after a hold; a quick swipe pans', async ({ browser }) => {
   const { ctx, page } = await imported(browser, { mobile: true });
   await openFn(page, /garage/i);
+  await onBoard(page);
   const cdp = await ctx.newCDPSession(page);
   const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
   const swipe = async (x, y, dx, hold) => {
@@ -2182,6 +2186,7 @@ test('0.13.0 the sandbox\'s Z-Wave row: a value the automations listen for, repo
 test('0.13.0 touch: a box lifts at a phone\'s long-press (half a second, or when the phone says so) and buzzes as Home Assistant does', async ({ browser }) => {
   const { ctx, page } = await imported(browser, { mobile: true });
   await openFn(page, /garage/i);
+  await onBoard(page);
   const cdp = await ctx.newCDPSession(page);
   const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
   const key = GARAGE[1];
@@ -7479,5 +7484,157 @@ test('0.36.6 a delete dialog closed while it reads stays closed; Node-RED\'s flo
   const orph = await el(page, (b) => b._$.page.querySelector('.fbsec[data-key="orph"]').textContent.replace(/\s+/g, ' '));
   check('0.36.6 (D30) Node-RED\'s flows not read: no helper is called unused, and it says why', !/NR forgotten/.test(orph) && /Node-RED.s flows/.test(orph), orph);
   check('0.36.6 nothing unknown asked', fake.unknown.length === 0, fake.unknown);
+  await ctx.close();
+});
+
+test('0.37.0 The list: a function as rows under what each piece is to it, the box\'s bar in the row, find, order, the keyboard, and a narrow board opening on it', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  // one of its automations changes a light that isn't there: a problem on that automation
+  const gid = Object.keys(fake.autos).find((k) => /left open/i.test(fake.autos[k].alias || ''));
+  fake.autos[gid] = Object.assign({}, fake.autos[gid], { actions: [].concat(fake.autos[gid].actions || fake.autos[gid].action || [], [{ action: 'light.turn_on', target: { entity_id: 'light.fb38_gone' } }]) });
+  await fake._automationSaved(gid);
+  await until(() => el(page, (b) => (b._model && b._model.nodes.has('light.fb38_gone')) || null), 15000);
+  const view = () => el(page, (b) => ({ ol: b._$.vp.classList.contains('ol'), hidden: b._$.outline.hidden, inert: b._$.world.inert, sw: (b._$.viewsw.querySelector('[aria-checked="true"]') || {}).dataset, kept: b._data.ui.outline || null, rows: b._$.outline.querySelectorAll('.olrow').length }));
+  const v0 = await view();
+  check('0.37.0 a wide board opens on the board, as ever, with the switch saying so', !v0.ol && v0.hidden && !v0.inert && v0.sw && v0.sw.v === 'board' && !v0.kept, v0);
+  await fbq(page, '.viewsw [data-act="ol-view"][data-v="list"]').click();
+  const v1 = await view();
+  const want = await el(page, (b) => [...b._visibleKeys()].filter((k) => !k.startsWith('tool:')).length);
+  check('0.37.0 List shows the function as rows, one for every piece on the board; the board is underneath, out of the keyboard\'s reach; the choice is kept for a wide board',
+    v1.ol && !v1.hidden && v1.inert && v1.sw.v === 'list' && v1.rows === want && want >= 9 && v1.kept && v1.kept.wide === 'list' && !v1.kept.narrow, { v1, want });
+  const secs = await el(page, (b) => [...b._$.outline.querySelectorAll('.olsec')].map((s) => ({ g: s.dataset.key, h: s.querySelector('.olh span').textContent, n: +s.querySelector('.olh .fbn').textContent, rows: [...s.querySelectorAll('.olrow')].map((r) => r.dataset.key) })));
+  const sec = (g) => secs.find((s) => s.g === 'g-' + g) || { rows: [] };
+  check('0.37.0 the headings in reading order, each with its count', secs.map((s) => s.h).join() === 'Inputs,Logic,In the middle,Outputs,Related' && secs.every((s) => s.n === s.rows.length), secs.map((s) => [s.h, s.n]));
+  check('0.37.0 what it only reads is an input; its automations and scripts are the logic; what it changes and reads is in the middle; what it only changes is an output; a related automation is beside it',
+    sec('in').rows.includes('input_boolean.garage_auto_close') && GARAGE.every((k) => sec('logic').rows.includes(k)) && sec('logic').rows.includes('script.close_garage')
+    && sec('mid').rows.includes('timer.garage_open') && sec('mid').rows.includes('cover.garage_door') && sec('out').rows.includes('light.fb38_gone') && sec('related').rows.some((k) => /restart/.test(k)), secs);
+  const same = await el(page, (b) => [...b._$.outline.querySelectorAll('.olrow')].map((r) => { const k = r.dataset.key, box = b._els.get(k), sub = box && box.querySelector('.sub'); return { k, row: r.querySelector('.olsub').textContent, box: sub ? sub.textContent : null, name: r.querySelector('.olname').textContent, bname: box && box.querySelector('.name').textContent, wire: (r.querySelector('.olwire') || {}).textContent || '', conn: b._conn.get(k) || '' }; }));
+  check('0.37.0 a row says what its box says: the same name and the same state line (one model: they can\'t disagree)', same.every((x) => x.name === x.bname && (x.box === null || x.row === x.box)) && same.some((x) => /ran/.test(x.row)), same.filter((x) => x.name !== x.bname || (x.box !== null && x.row !== x.box)));
+  check('0.37.0 ... and what it is wired to, in the words the board speaks', same.every((x) => (x.conn ? x.wire === x.conn + '.' : x.wire === '')) && same.filter((x) => x.wire).length >= 8, same.map((x) => [x.k, x.wire]));
+  const marks = await el(page, (b) => { const r = (k) => b._$.outline.querySelector(`.olrow[data-key="${k}"]`); return { out: [...r('cover.garage_door').querySelectorAll('.oltag')].map((t) => t.textContent), member: [...r('timer.garage_open').querySelectorAll('.oltag')].map((t) => t.textContent),
+    prob: (r(Object.keys(b._hass.states).find((k) => /left_open/.test(k))).querySelector('.olprob') || {}).textContent || '', title: b._probTitle(Object.keys(b._hass.states).find((k) => /left_open/.test(k))).split('\n')[0], warn: r('light.fb38_gone').classList.contains('warn') }; });
+  check('0.37.0 an outside item says it isn\'t in the function; a member doesn\'t', marks.out.includes('Outside') && !marks.member.includes('Outside'), marks);
+  check('0.37.0 a piece with a problem says it in its row, in Problems\' own words, and what isn\'t there is marked', !!marks.prob && marks.prob.trim().startsWith(marks.title) && marks.warn, marks);
+
+  // a row selected is the box selected, and the box's bar is in the row
+  const A = 'automation.garage_start_open_timer';
+  await fbq(page, `.olrow[data-key="${A}"]`).click();
+  const pick = await el(page, (b, k) => { const r = b._$.outline.querySelector(`.olrow[data-key="${k}"]`).getBoundingClientRect(), bar = b._$.nodebar.getBoundingClientRect(); return { sel: b._sel, pressed: b._$.outline.querySelector(`.olrow[data-key="${k}"]`).getAttribute('aria-pressed'), one: b._$.outline.querySelectorAll('.olrow[aria-pressed="true"]').length,
+    bar: !b._$.nodebar.hidden && b._$.nodebar.style.visibility !== 'hidden', inside: bar.top >= r.top && bar.bottom <= r.bottom + 1 && bar.left >= r.left && bar.right <= r.right, acts: [...b._$.nodebar.querySelectorAll('button')].map((x) => x.dataset.act), under: bar.top >= b._$.outline.querySelector(`.olrow[data-key="${k}"] .olwire`).getBoundingClientRect().bottom - 1 }; }, A);
+  check('0.37.0 a row clicked is its box selected: the row pressed (one at a time), and the box\'s bar inside the row, under its words, with the box\'s own actions',
+    pick.sel === A && pick.pressed === 'true' && pick.one === 1 && pick.bar && pick.inside && pick.under && ['open', 'tune', 'runs-item', 'node-more'].every((a) => pick.acts.includes(a)), pick);
+  await barAct(page, 'tune');
+  const tune = await until(() => el(page, (b) => (b._dw.state && b._dw.state.mode === 'tune' ? { right: b._$.outline.style.right, dw: b._$.drawer.offsetWidth, olw: b._$.outline.getBoundingClientRect().width, vp: b._$.vp.clientWidth, sel: b._sel } : null)), 10000).catch(() => null);
+  check('0.37.0 the bar\'s actions act on that piece (Tune opens on it), and beside the open drawer the list keeps to the room left', !!tune && tune.sel === A && parseFloat(tune.right) === tune.dw && Math.abs(tune.olw - (tune.vp - tune.dw)) < 2, tune);
+  await el(page, (b) => b._closeDrawer());
+  const shut = await el(page, (b) => ({ right: b._$.outline.style.right, sel: b._sel }));
+  check('0.37.0 the drawer closed, the list has the whole width again, the row still selected', shut.right === '' && shut.sel === A, shut);
+  await fbq(page, '.viewsw [data-act="ol-view"][data-v="board"]').click();
+  const back = await el(page, (b, k) => { const n = b._els.get(k), r = n.getBoundingClientRect(), vp = b._$.vp.getBoundingClientRect(); return { ol: b._$.vp.classList.contains('ol'), inert: b._$.world.inert, sel: n.classList.contains('sel'), seen: r.left >= vp.left && r.right <= vp.right && r.top >= vp.top && r.bottom <= vp.bottom, bar: !b._$.nodebar.hidden, vis: b._$.nodebar.style.visibility, kept: b._data.ui.outline.wide }; }, A);
+  check('0.37.0 back on the board the same box is selected and in sight, with its bar, and the board answers the keyboard again', !back.ol && !back.inert && back.sel && back.seen && back.bar && back.vis === '' && back.kept === 'board', back);
+  await fbq(page, '.viewsw [data-act="ol-view"][data-v="list"]').click();
+  const again = await el(page, (b, k) => ({ pressed: b._$.outline.querySelector(`.olrow[data-key="${k}"]`).getAttribute('aria-pressed'), bar: !b._$.nodebar.hidden && b._$.nodebar.style.visibility !== 'hidden' }), A);
+  check('0.37.0 ... and in the list again its row is', again.pressed === 'true' && again.bar, again);
+  await fbq(page, `.olrow[data-key="${A}"]`).click();
+  const off = await el(page, (b) => ({ sel: b._sel, bar: b._$.nodebar.hidden, pad: [...b._$.outline.querySelectorAll('.olrow')].filter((r) => r.style.paddingBottom).length }));
+  check('0.37.0 the selected row clicked again lets go: no bar, no room kept for one', off.sel === null && off.bar && off.pad === 0, off);
+
+  // the list is no canvas: the wheel scrolls it, a drag moves nothing
+  const v = await el(page, (b) => Object.assign({}, b._view));
+  const rc = await el(page, (b) => { const r = b._$.outline.querySelector('.olbody').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+  await page.mouse.move(rc.x, rc.y); await page.mouse.wheel(0, 240);
+  await page.mouse.down(); await page.mouse.move(rc.x + 90, rc.y + 40, { steps: 4 }); await page.mouse.up();
+  const v2 = await el(page, (b) => Object.assign({ drag: !!b._drag }, b._view));
+  check('0.37.0 the wheel and a drag over the list leave the board\'s zoom and place alone', v2.k === v.k && v2.x === v.x && v2.y === v.y && !v2.drag, { v, v2 });
+
+  // find, and the order
+  await fbq(page, '.outline .olq').fill('TIMER garage');
+  const found = await until(() => el(page, (b) => { const rows = [...b._$.outline.querySelectorAll('.olrow')]; return rows.length < 10 ? { keys: rows.map((r) => r.dataset.key), n: b._$.outline.querySelector('.oln').textContent, focus: b.shadowRoot.activeElement && b.shadowRoot.activeElement.className } : null; }), 5000).catch(() => null);
+  check('0.37.0 Find keeps the rows with every word typed (in a name or an entity ID, case aside), says how many of how many, and the field keeps the focus as the rows change',
+    !!found && found.keys.length >= 3 && found.keys.every((k) => /timer/.test(k)) && new RegExp('^' + found.keys.length + ' of ' + want + '$').test(found.n) && found.focus === 'olq', found);
+  await fbq(page, '.outline .olq').fill('zzz nothing');
+  const none = await until(() => el(page, (b) => (b._$.outline.querySelector('.olnone') ? { text: b._$.outline.querySelector('.olnone').textContent, rows: b._$.outline.querySelectorAll('.olrow').length } : null)), 5000).catch(() => null);
+  check('0.37.0 nothing found says so, with a way back', !!none && none.rows === 0 && /Nothing in this function matches "zzz nothing"/.test(none.text), none);
+  await fbq(page, '.outline [data-act="ol-clear"]').click();
+  const cleared = await el(page, (b) => ({ rows: b._$.outline.querySelectorAll('.olrow').length, q: b._$.outline.querySelector('.olq').value, focus: b.shadowRoot.activeElement && b.shadowRoot.activeElement.className, n: b._$.outline.querySelector('.oln').textContent }));
+  check('0.37.0 Clear brings every row back, with the focus in the field', cleared.rows === want && cleared.q === '' && cleared.focus === 'olq' && cleared.n === want + ' pieces', cleared);
+  await fbq(page, '.outline .olsort').selectOption('name');
+  const byName = await el(page, (b) => ({ heads: b._$.outline.querySelectorAll('.olh').length, names: [...b._$.outline.querySelectorAll('.olname')].map((x) => x.textContent) }));
+  check('0.37.0 By name is one list, A to Z, with no headings', byName.heads === 0 && byName.names.length === want && byName.names.join('|') === byName.names.slice().sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })).join('|'), byName);
+  await fbq(page, '.outline .olsort').selectOption('problems');
+  const byProb = await el(page, (b) => [...b._$.outline.querySelectorAll('.olrow')].map((r) => !!r.querySelector('.olprob')));
+  check('0.37.0 Problems first puts the pieces with a problem at the top', byProb[0] === true && byProb.lastIndexOf(true) < byProb.indexOf(false), byProb);
+  await fbq(page, '.outline .olsort').selectOption('role');
+
+  // the keyboard: one row in the tab order, Up and Down move, Space selects, Enter opens as a box's does
+  const keys0 = await el(page, (b) => { const rows = [...b._$.outline.querySelectorAll('.olrow')]; rows[0].focus(); return { tab: rows.filter((r) => r.tabIndex === 0).length, first: rows[0].dataset.key, second: rows[1].dataset.key, last: rows[rows.length - 1].dataset.key }; });
+  await page.keyboard.press('ArrowDown');
+  const k1 = await el(page, (b) => ({ at: b.shadowRoot.activeElement.dataset.key, tab: [...b._$.outline.querySelectorAll('.olrow')].filter((r) => r.tabIndex === 0).map((r) => r.dataset.key), sel: b._sel }));
+  await page.keyboard.press('End');
+  const k2 = await el(page, (b) => b.shadowRoot.activeElement.dataset.key);
+  await page.keyboard.press('Home');
+  const k3 = await el(page, (b) => b.shadowRoot.activeElement.dataset.key);
+  check('0.37.0 one row is in the tab order; Down moves to the next (and it is then the one), End and Home to the last and the first; moving selects nothing',
+    keys0.tab === 1 && k1.at === keys0.second && k1.tab.join() === keys0.second && k1.sel === null && k2 === keys0.last && k3 === keys0.first, { keys0, k1, k2, k3 });
+  await page.keyboard.press(' ');
+  const k4 = await el(page, (b) => ({ sel: b._sel, bar: !b._$.nodebar.hidden }));
+  check('0.37.0 Space selects the row in focus (its bar is then a Tab away)', k4.sel === keys0.first && k4.bar, k4);
+  await page.keyboard.press('Tab');
+  const k5 = await el(page, (b) => { const a = b.shadowRoot.activeElement; return { inBar: !!(a && a.closest('.nodebar')), act: a && a.dataset.act }; });
+  check('0.37.0 ... Tab goes from the row to its bar\'s first action', k5.inBar && !!k5.act, k5);
+  await el(page, (b, k) => b._$.outline.querySelector(`.olrow[data-key="${k}"]`).focus(), A);
+  await page.keyboard.press('Enter');
+  const k6 = await until(() => el(page, (b) => (b._dw.state && b._dw.state.mode === 'frame' ? { mode: b._dw.state.mode, url: b._dw.state.url || '' } : null)), 10000).catch(() => null);
+  check('0.37.0 Enter opens the piece as its box\'s does: Home Assistant\'s editor for an automation', !!k6 && /automation/.test(k6.url), k6);
+  await el(page, (b) => b._closeDrawer());
+
+  // a double-click opens too; a click beside the rows lets go; a page has no switch
+  await fbq(page, `.olrow[data-key="${A}"]`).dblclick();
+  const dbl = await until(() => el(page, (b) => (b._dw.state && b._dw.state.mode === 'frame' ? { url: b._dw.state.url || '', sel: b._sel } : null)), 10000).catch(() => null);
+  check('0.37.0 a double-click on a row opens it too, and leaves it selected', !!dbl && /automation/.test(dbl.url) && dbl.sel === A, dbl);
+  await el(page, (b) => b._closeDrawer());
+  await fbq(page, '.outline .oln').click();
+  check('0.37.0 a click beside the rows lets the selection go', (await el(page, (b) => b._sel)) === null);
+  await fbq(page, '.lnav [data-act="go-home"]').click();
+  await until(() => el(page, (b) => (b._page && b._page.page === 'home') || null), 5000);
+  const onHome = await el(page, (b) => ({ sw: b._$.viewsw.hidden, tools: b._$.tools.hidden }));
+  await page.goBack();
+  await until(() => el(page, (b) => (!b._page && b._model) || null), 10000);
+  const offHome = await el(page, (b) => ({ sw: b._$.viewsw.hidden, ol: b._$.vp.classList.contains('ol'), rows: b._$.outline.querySelectorAll('.olrow').length }));
+  check('0.37.0 a page has no Board and List switch (it is the function\'s); back on the function it is there, with the list as it was', onHome.sw && onHome.tools && !offHome.sw && offHome.ol && offHome.rows === want, { onHome, offHome });
+
+  // it follows the states, as the boxes do
+  const before = await el(page, (b) => b._$.outline.querySelector('.olrow[data-key="input_boolean.garage_auto_close"] .olsub').textContent);
+  await fake.setState('input_boolean.garage_auto_close', before.includes('on') ? 'off' : 'on');
+  // (read at the moment the box has it: the row is kept up by the same pass, not by a later redraw)
+  const after = await until(() => el(page, (b, was) => { const box = b._els.get('input_boolean.garage_auto_close').querySelector('.sub').textContent; return box !== was ? { box, t: b._$.outline.querySelector('.olrow[data-key="input_boolean.garage_auto_close"] .olsub').textContent } : null; }, before), 8000).catch(() => null);
+  check('0.37.0 a state that changes is on its row at once, the same as on its box', !!after && after.t === after.box && after.t !== before, { before, after });
+  const pass = await el(page, (b) => {
+    const k = 'timer.garage_open', st = b._hass.states[k], was = b._$.outline.querySelector(`.olrow[data-key="${k}"] .olsub`).textContent;
+    b._hass = Object.assign({}, b._hass, { states: Object.assign({}, b._hass.states, { [k]: Object.assign({}, st, { state: st.state === 'idle' ? 'active' : 'idle' }) }) });
+    b._refreshStates();
+    const r = { was, box: b._els.get(k).querySelector('.sub').textContent, row: b._$.outline.querySelector(`.olrow[data-key="${k}"] .olsub`).textContent };
+    b._hass = Object.assign({}, b._hass, { states: Object.assign({}, b._hass.states, { [k]: st }) });
+    b._refreshStates();
+    return r;
+  });
+  check('0.37.0 ... in the same pass that updates the boxes (not waiting for the board to be drawn again)', pass.row === pass.box && pass.row !== pass.was, pass);
+  check('0.37.0 The list: no errors, nothing unknown asked', page.logs.length === 0 && fake.unknown.length === 0, { logs: page.logs, unknown: fake.unknown });
+
+  // a narrow board opens on the list, and has a choice of its own
+  await page.setViewportSize({ width: 412, height: 844 });
+  await until(() => el(page, (b) => b._compact || null), 5000);
+  const n0 = await view();
+  check('0.37.0 a narrow board opens on the list until told otherwise (the wide board\'s choice is its own)', n0.ol && !n0.hidden && n0.sw.v === 'list' && n0.rows === want && n0.kept.wide === 'list' && !n0.kept.narrow, n0);
+  await fbq(page, '.viewsw [data-act="ol-view"][data-v="board"]').click();
+  const n1 = await view();
+  check('0.37.0 Board on a narrow board is kept for narrow boards only', !n1.ol && n1.kept.narrow === 'board' && n1.kept.wide === 'list', n1);
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await until(() => el(page, (b) => !b._compact || null), 5000);
+  const w1 = await view();
+  check('0.37.0 ... and wide again, the wide board\'s own choice shows', w1.ol && w1.sw.v === 'list', w1);
+  const kept = (await ws(page, { type: 'frontend/get_user_data', key: 'functions_board_ui' }).catch(() => null));
+  check('0.37.0 the choices are the person\'s own, kept with their view of the board', await until(async () => { const d = await ws(page, { type: 'frontend/get_user_data', key: 'functions_board_ui' }).catch(() => null); const o = d && d.value && d.value.ui && d.value.ui.outline; return o && o.wide === 'list' && o.narrow === 'board' ? true : null; }, 8000).catch(() => false), kept);
   await ctx.close();
 });

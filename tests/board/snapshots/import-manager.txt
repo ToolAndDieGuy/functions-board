@@ -1,4 +1,4 @@
-style {123372 chars, #c1fbaca3}
+style {128078 chars, #261fadb3}
 div.board.firstrun.m-panel.onpage
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -45,6 +45,7 @@ div.board.firstrun.m-panel.onpage
         ha-icon icon="mdi:import"
         div.tt
           h1.ttl | Sort into functions
+      div.viewsw hidden
       div.urtop aria-label="Undo and redo" hidden role="group"
       div.tools aria-label="Function tools" hidden role="toolbar"
         button.addbtn aria-haspopup="menu" data-act="add-menu" title="Add an automation, script, helper or template helper, bring in what you have, or build from a recipe"
@@ -88,6 +89,7 @@ div.board.firstrun.m-panel.onpage
           div.flow
           div.notes
           svg.links aria-hidden="true"
+        div.outline data-act="ol-bg" hidden
         div.empty.wel
           div.welcome
             ha-icon icon="mdi:sitemap-outline"

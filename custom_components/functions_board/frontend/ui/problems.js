@@ -14,6 +14,8 @@ export const problemsPart = {
       if (c === !!this._compact) { this._barRoom(); return; }
       this._compact = c; this._listOpen = false; this._legendOpen = false;
       this._$.board.classList.toggle('compact', c);
+      // (0.37.0) a narrow board has its own choice of board or list
+      if (this._data) this._olApply();
       this._placeUndo(c);
       this._barRoom();
       this._renderList(); this._renderLegend();

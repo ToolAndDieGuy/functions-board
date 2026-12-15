@@ -149,6 +149,10 @@ test('the garage, a box, the key and the menus', async ({ browser }) => {
   await snap(page, 'garage');
   await el(page, (b) => b._select('automation.garage_left_open')); await page.waitForTimeout(300);
   await snap(page, 'box selected');
+  // (0.37.0) the same function as a list, that row selected with the box's bar in it
+  await fbq(page, '.viewsw [data-act="ol-view"][data-v="list"]').click(); await page.waitForTimeout(300);
+  await snap(page, 'garage list');
+  await fbq(page, '.viewsw [data-act="ol-view"][data-v="board"]').click(); await page.waitForTimeout(300);
   await el(page, (b) => b._select(null)); await page.waitForTimeout(200);
   await fbq(page, '[data-act="legend"]').first().click(); await page.waitForTimeout(300);
   await snap(page, 'key');
@@ -277,7 +281,10 @@ test('light mode, a phone, and not an admin', async ({ browser }) => {
   await snap(page, 'garage light');
   await ctx.close();
   ({ page, ctx } = await garage(browser, { mobile: true, viewport: undefined }));
+  // (0.37.0: a phone opens on the list; its board is a tap away)
   await snap(page, 'garage phone');
+  await fbq(page, '.viewsw [data-act="ol-view"][data-v="board"]').click(); await page.waitForTimeout(400);
+  await snap(page, 'garage phone board');
   await ctx.close();
   current.fake.admin = false;
   ({ page, ctx } = await freshBoard(browser, Object.assign({ reset: false }, STILL)));

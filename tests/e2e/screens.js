@@ -138,6 +138,16 @@ const drawerWidth = (page, w) => el(page, (b, w) => { b._$.drawer.style.width = 
   await page.mouse.move(W - 2, H - 2);
   await page.waitForTimeout(800);
   await shot(page, 'board', hero);
+  // (0.37.0) the same function as a list
+  try {
+    await el(page, (b) => b._olSet('list'));
+    await fbq(page, '.outline .olrow').first().waitFor({ timeout: 8000 });
+    await el(page, (b, k) => b._select(k), TIMER);
+    await page.waitForTimeout(600);
+    await shot(page, 'list', await rect(page, '.main'));
+    await el(page, (b) => { b._select(null); b._olSet('board'); });
+    await page.waitForTimeout(400);
+  } catch (e) { console.log('list picture skipped: ' + e.message); }
   await list(page, true);
 
   // the Key: what boxes, arrows and marks mean
@@ -261,10 +271,11 @@ const drawerWidth = (page, w) => el(page, (b, w) => { b._$.drawer.style.width = 
     const phone = await session(browser, 'owner', { mobile: true });
     await phone.page.goto(BASE + '/functions/' + garage);
     await ready(phone.page);
-    await fbq(phone.page, '.nodes .node').first().waitFor({ timeout: 15000 });
+    // (0.37.0) a phone opens a function as its list, with a row selected and the box's bar in it
+    await fbq(phone.page, '.outline .olrow').first().waitFor({ timeout: 15000 });
     await phone.page.waitForTimeout(1000);
-    await board(phone.page).evaluate((b, k) => { b._fit(); b._centerOn(k); }, TIMER);
-    await phone.page.waitForTimeout(1200);
+    await board(phone.page).evaluate((b, k) => b._select(k), TIMER);
+    await phone.page.waitForTimeout(800);
     await shot(phone.page, 'phone');
     // the studio on a phone: the questions as one column, the live value kept in view
     if (!only || only.test('studio-phone')) {

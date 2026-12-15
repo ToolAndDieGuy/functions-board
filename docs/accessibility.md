@@ -19,6 +19,9 @@ The board works with the keyboard alone and with screen readers, in dark and lig
 | **← → ↑ ↓** on a box | move to the next box: left and right follow the arrows (what it comes from, what it leads to), up and down the nearest box that way |
 | **Space** on a box | select it (or clear the selection), lighting its chain |
 | **Enter** on a box | edit it (Home Assistant's editor, a helper's settings, or its builder) |
+| **Up**, **Down**, **Home**, **End** on a row of [the list](board.md#the-list) | move between rows (nothing is selected by moving) |
+| **Space** on a row | select it (or clear the selection); **Tab** then reaches its actions |
+| **Enter** on a row | edit it, as on a box |
 | **Enter** or **Space** on a folded section | select it and move to its bar |
 | **1** to **6**, **0** | with a box selected: how many arrows away the highlight reaches (0 is all) |
 | **Escape** | go back a step: close a menu, then a dialog, cancel drawing an arrow, clear a selected arrow, clear a lit run, close the drawer, clear the selected frame, then clear the selected box |

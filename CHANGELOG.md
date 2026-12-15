@@ -1,8 +1,15 @@
 # Changelog
 
-## 0.37.0b1 (2026-12-15)
+## 0.37.0b2 (2026-12-15)
 
 ### Added
+- **A function as a list.** **Board | List**, beside a function's name, switches between the boxes and arrows and the
+  same pieces as rows: inputs, logic, what's in the middle, outputs, what isn't wired, and what's related. Each row
+  has the piece's state, what it's wired to in a sentence, and its first problem. Select a row and the box's own
+  actions (Edit, Tune, Runs, More) open in it. Find and four orders (by what it does, by name, problems first,
+  newest first). It works with the keyboard and a screen reader.
+- **A phone opens a function as its list**, which reads better there than a graph you pan. Board is one tap away,
+  and the choice is remembered separately for a phone, a wide screen and a dashboard card (which stays on Board).
 - **Templates not true in a while**, in Home health's Templates tab and in a function's Problems: a template binary
   sensor that hasn't been on, or an automation no template trigger has started, in a week and again in a month. It's
   an observation, not an error, so each can be dismissed: at a week until it has been a month, at a month until its
@@ -42,6 +49,8 @@
 - **On a phone, Sort into functions wraps a group's row** where it ran off the side.
 - **Home has a help link**, and the documentation has a page for it. The documentation now says where everything is
   in the left column.
+- **Organize only** in a function's header is its icon alone on a board narrower than about 1250 px (its words stay
+  in the left column's foot and in its tooltip), to make room for the new switch.
 
 ### Fixed
 - **A reload on a page opened Home.** Opened at a page's own address (Home health, say), the board now shows that

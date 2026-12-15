@@ -368,8 +368,8 @@
  {
   "name": "rules: a quick node suite left out of CI",
   "file": ".github/workflows/validate.yml",
-  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames|drawer|tune$|uses|health|cause|impact|bundles|labels|change|router|home$|loose|tpltrue'",
-  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames|drawer|tune$|uses|health|cause|impact|bundles|labels|change|router|home$|loose|tpltrue'",
+  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames|drawer|tune$|uses|health|cause|impact|bundles|labels|change|router|home$|loose|tpltrue|outline'",
+  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames|drawer|tune$|uses|health|cause|impact|bundles|labels|change|router|home$|loose|tpltrue|outline'",
   "suite": "static",
   "expect": "every quick node suite runs in CI"
  },
@@ -7434,5 +7434,273 @@
   "suite": "board-regress",
   "only": "0.25.0 Home health: check every",
   "expect": "0.37.0 a section's address is a word, not the board's own short name for it"
+ },
+ {
+  "name": "outline: a test button's arrow counts toward a piece's heading (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/outline.js",
+  "find": "return !!n && n.kind !== 'tool' && !RELATED.has(n.kind); };",
+  "replace": "return !!n && !RELATED.has(n.kind); };",
+  "suite": "outline",
+  "expect": "a piece none of the function's own arrows touch is not wired"
+ },
+ {
+  "name": "outline: a related automation's arrow counts toward a piece's heading (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/outline.js",
+  "find": "return !!n && n.kind !== 'tool' && !RELATED.has(n.kind); };",
+  "replace": "return !!n && n.kind !== 'tool'; };",
+  "suite": "outline",
+  "expect": "a piece none of the function's own arrows touch is not wired"
+ },
+ {
+  "name": "outline: what is changed and read is called an input (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/outline.js",
+  "find": "reads.has(n.key) && fed.has(n.key) ? 'mid' :",
+  "replace": "reads.has(n.key) && fed.has(n.key) ? 'in' :",
+  "suite": "outline",
+  "expect": "what it both changes and reads is in the middle"
+ },
+ {
+  "name": "outline: an outside script is the function's logic (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/outline.js",
+  "find": "isLogic(n) && n.kind !== 'outside' ? 'logic'",
+  "replace": "isLogic(n) ? 'logic'",
+  "suite": "outline",
+  "expect": "is an input, an output or in the middle like a member"
+ },
+ {
+  "name": "outline: an outside item only something related uses is called not wired (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/outline.js",
+  "find": ": n.kind === 'outside' ? 'related' : 'loose');",
+  "replace": ": 'loose');",
+  "suite": "outline",
+  "expect": "what is on the board beside the function comes under Related"
+ },
+ {
+  "name": "outline: names sorted as text, 10 before 9 (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/outline.js",
+  "find": "{ numeric: true, sensitivity: 'base' }",
+  "replace": "{ numeric: false, sensitivity: 'base' }",
+  "suite": "outline",
+  "expect": "by name: A to Z with case aside and numbers as numbers"
+ },
+ {
+  "name": "outline: problems first puts them last (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/outline.js",
+  "find": "(b.prob || 0) - (a.prob || 0) ||",
+  "replace": "(a.prob || 0) - (b.prob || 0) ||",
+  "suite": "outline",
+  "expect": "problems first: errors, then what's worth a look"
+ },
+ {
+  "name": "outline: what has no time is newest (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/outline.js",
+  "find": "(b.at == null ? -Infinity : b.at) - (a.at == null ? -Infinity : a.at)",
+  "replace": "(b.at == null ? Infinity : b.at) - (a.at == null ? Infinity : a.at)",
+  "suite": "outline",
+  "expect": "newest first: by when each last changed or ran"
+ },
+ {
+  "name": "outline: a search finds any word typed, not every (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/outline.js",
+  "find": "return words.every((w) => hay.includes(w)); });",
+  "replace": "return words.some((w) => hay.includes(w)); });",
+  "suite": "outline",
+  "expect": "a search finds every word typed"
+ },
+ {
+  "name": "outline: a search doesn't look in the entity ID (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/outline.js",
+  "find": "(String(r.name) + ' ' + String(r.key) + ' ' + String(r.text || ''))",
+  "replace": "(String(r.name) + ' ' + String(r.text || ''))",
+  "suite": "outline",
+  "expect": "a search finds every word typed"
+ },
+ {
+  "name": "outline: empty headings shown (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/outline.js",
+  "find": ".filter((s) => s.rows.length);",
+  "replace": ";",
+  "suite": "outline",
+  "expect": "under their headings: each heading with its rows in order, none empty"
+ },
+ {
+  "name": "outline: a narrow board opens on the board (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/outline.js",
+  "find": ": this._olKey() === 'narrow' ? 'list' : 'board';",
+  "replace": ": 'board';",
+  "suite": "board-regress",
+  "only": "0.37.0 The list",
+  "expect": "0.37.0 a narrow board opens on the list until told otherwise"
+ },
+ {
+  "name": "outline: one choice for every width (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/outline.js",
+  "find": "u.outline = Object.assign({}, u.outline, { [this._olKey()]: v });",
+  "replace": "u.outline = { wide: v, narrow: v, card: v };",
+  "suite": "board-regress",
+  "only": "0.37.0 The list",
+  "expect": "0.37.0 Board on a narrow board is kept for narrow boards only"
+ },
+ {
+  "name": "outline: the board under the list still takes the keyboard (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/outline.js",
+  "find": "      this._$.world.inert = want;\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.37.0 The list",
+  "expect": "0.37.0 List shows the function as rows"
+ },
+ {
+  "name": "outline: the bar lies over the row's words (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/outline.js",
+  "find": "      row.style.paddingBottom = (bh + 14) + 'px';\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.37.0 The list",
+  "expect": "0.37.0 a row clicked is its box selected"
+ },
+ {
+  "name": "outline: the wheel over the list zooms the board (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "    _onWheel(e) {\n      if (e.target.closest('.outline')) return;\n",
+  "replace": "    _onWheel(e) {\n",
+  "suite": "board-regress",
+  "only": "0.37.0 The list",
+  "expect": "0.37.0 the wheel and a drag over the list leave the board's zoom and place alone"
+ },
+ {
+  "name": "outline: a drag over the list pans the board (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      // the list is no canvas: nothing in it pans, drags or draws an arrow\n      if (e.target.closest('.outline')) return;\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.37.0 The list",
+  "expect": "0.37.0 the wheel and a drag over the list leave the board's zoom and place alone"
+ },
+ {
+  "name": "outline: the rows don't follow the states (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/outline.js",
+  "find": "        if (sub && sub.textContent !== s.text) sub.textContent = s.text;\n        el.classList.toggle('off', !!s.off);",
+  "replace": "        if (sub && !sub.textContent) sub.textContent = s.text;\n        el.classList.toggle('off', !!s.off);",
+  "suite": "board-regress",
+  "only": "0.37.0 The list",
+  "expect": "0.37.0 ... in the same pass that updates the boxes"
+ },
+ {
+  "name": "outline: the row of the box selected isn't marked (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      this._drawEdges();\n      this._olMark();\n      this._renderNodebar();",
+  "replace": "      this._drawEdges();\n      this._renderNodebar();",
+  "suite": "board-regress",
+  "only": "0.37.0 The list",
+  "expect": "0.37.0 a row clicked is its box selected"
+ },
+ {
+  "name": "outline: the list lies under an open drawer (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      if (this._selFrame) this._positionFrame();\n      this._olFit();\n",
+  "replace": "      if (this._selFrame) this._positionFrame();\n",
+  "suite": "board-regress",
+  "only": "0.37.0 The list",
+  "expect": "0.37.0 the bar's actions act on that piece"
+ },
+ {
+  "name": "outline: Space on a row does nothing (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/outline.js",
+  "find": "if (e.key === ' ') { e.preventDefault(); this._olPick(t.dataset.key); return true; }",
+  "replace": "if (e.key === ' ') { e.preventDefault(); return true; }",
+  "suite": "board-regress",
+  "only": "0.37.0 The list",
+  "expect": "0.37.0 Space selects the row in focus"
+ },
+ {
+  "name": "outline: Enter on a row does nothing (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/outline.js",
+  "find": "if (e.key === 'Enter') { e.preventDefault(); const n = this._model.nodes.get(t.dataset.key); if (n) this._editOrOpen(n); return true; }",
+  "replace": "if (e.key === 'Enter') { e.preventDefault(); return true; }",
+  "suite": "board-regress",
+  "only": "0.37.0 The list",
+  "expect": "0.37.0 Enter opens the piece as its box's does"
+ },
+ {
+  "name": "outline: moving between rows selects each (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/outline.js",
+  "find": "this._ol.rove = to.dataset.key; to.focus(); }",
+  "replace": "this._ol.rove = to.dataset.key; to.focus(); this._select(to.dataset.key); }",
+  "suite": "board-regress",
+  "only": "0.37.0 The list",
+  "expect": "0.37.0 one row is in the tab order"
+ },
+ {
+  "name": "outline: Clear leaves the focus nowhere (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/outline.js",
+  "find": "      const q = this._$.outline.querySelector('.olq');\n      if (q) q.focus();\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.37.0 The list",
+  "expect": "0.37.0 Clear brings every row back"
+ },
+ {
+  "name": "outline: a double-click on a row does nothing (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "if (n) { if (this._sel !== n.key) this._select(n.key); this._editOrOpen(n); } return; }",
+  "replace": "return; }",
+  "suite": "board-regress",
+  "only": "0.37.0 The list",
+  "expect": "0.37.0 a double-click on a row opens it too"
+ },
+ {
+  "name": "outline: a click beside the rows keeps the selection (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "'ol-bg': () => { if (this._sel) this._select(null); },",
+  "replace": "'ol-bg': () => {},",
+  "suite": "board-regress",
+  "only": "0.37.0 The list",
+  "expect": "0.37.0 a click beside the rows lets the selection go"
+ },
+ {
+  "name": "outline: the switch shows on a page (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      this._$.viewsw.hidden = !!pt || !l;\n",
+  "replace": "      this._$.viewsw.hidden = !l;\n",
+  "suite": "board-regress",
+  "only": "0.37.0 The list",
+  "expect": "0.37.0 a page has no Board and List switch"
+ },
+ {
+  "name": "outline: the row's words aren't the board's (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/outline.js",
+  "find": "      const wired = this._conn && this._conn.get(n.key);\n",
+  "replace": "      const wired = n.name;\n",
+  "suite": "board-regress",
+  "only": "0.37.0 The list",
+  "expect": "0.37.0 ... and what it is wired to, in the words the board speaks"
+ },
+ {
+  "name": "outline: a problem isn't said in its row (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/outline.js",
+  "find": "      const probs = n.prob ? this._probTitle(n.key).split('\\n').filter(Boolean) : [];\n",
+  "replace": "      const probs = [];\n",
+  "suite": "board-regress",
+  "only": "0.37.0 The list",
+  "expect": "0.37.0 a piece with a problem says it in its row"
+ },
+ {
+  "name": "outline: an outside item isn't marked (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/outline.js",
+  "find": "(n.kind === 'outside' ? `<span class=\"oltag olout\"",
+  "replace": "(n.kind === 'never' ? `<span class=\"oltag olout\"",
+  "suite": "board-regress",
+  "only": "0.37.0 The list",
+  "expect": "0.37.0 an outside item says it isn't in the function"
+ },
+ {
+  "name": "outline: the rows wait for the board to be drawn again (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      // (0.37.0) the list's rows say what the boxes say, in the same pass\n      this._olStates();\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.37.0 The list",
+  "expect": "0.37.0 ... in the same pass that updates the boxes"
  }
 ]

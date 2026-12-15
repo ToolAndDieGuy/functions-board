@@ -93,6 +93,41 @@ drawer beside the board, one at a time. A click on the board's empty space
 closes it, except the sandbox, the debugger and Home Assistant's editor, which stay open until you close them, so
 nothing is lost; Tune stays open while it has changes not saved.
 
+## Board or List
+
+A function has two views, and the switch between them is beside its name: **Board** (the boxes and arrows) and
+**List**. Both show the same pieces, read from the same place, so they never disagree. The choice is yours alone, and
+kept separately for a wide board, a narrow one and a dashboard card. A wide board opens on Board; **a phone opens on
+List**.
+
+### The list
+
+Every piece the board shows is a row, under what it is to the function:
+
+| Heading | What comes under it |
+|---|---|
+| **Inputs** | what the function only reads: what starts it and what it checks |
+| **Logic** | its automations and scripts |
+| **In the middle** | what it both changes and reads: a timer one automation starts and another waits for |
+| **Outputs** | what it only changes or runs |
+| **Not wired** | in the function, with none of its arrows |
+| **Related** | not in the function: related automations and Node-RED flows that use its pieces |
+
+A row has the piece's name and kind, the state line its box has ("On · ran 5 minutes ago"), what it's wired to in a
+sentence ("Set off by Garage Door. Changes Garage open timer."), and its first problem in [Problems](problems.md)'
+own words. **Outside** marks a piece the function uses without it carrying the function's label, as most devices are.
+Test buttons and monitors live on the board only. What **Layout → Show** hides on the board is hidden here too.
+
+- **Click a row** to select it. That is the same as selecting its box: [the box's bar](#the-boxs-bar) opens inside the
+  row with **Edit**, **Tune**, **Runs** or **History** and **More**, and switching to Board shows that box selected.
+  Click it again, or beside the rows, to let go.
+- **Double-click** a row (or press **Enter**) to edit it, as on a box.
+- **Find in this function** keeps the rows with every word you type, in a name, an entity ID or a kind.
+- **Order**: **By what it does** (the headings), **By name**, **Problems first**, or **Newest first** (what ran or
+  changed last).
+- With the keyboard: **Up** and **Down** (and **Home**, **End**) move between rows, **Space** selects, **Tab** then
+  reaches the row's actions.
+
 ## Selecting a box and following its chain
 
 **Click a box** (or tab to it and press **Space**) to select it. Everything it depends on and everything it sets off
@@ -258,10 +293,12 @@ steps are kept until you leave the page. More: [Snapshots and Undo](snapshots.md
 
 On a phone, a tablet or a small dashboard column the board works the same, laid out for the space:
 
+- A function opens on its [list](#the-list), which reads better at this width than a graph you have to pan. **Board**,
+  beside the function's name, shows the boxes and arrows.
 - The left column opens from the list button at the top left and closes when you pick a page or a function.
 - Pages stack into one column, with their main button in a bar at the foot.
 - The toolbar is a bar along the bottom.
-- Swipe to move around; pinch to zoom; hold a box for half a second to move it.
+- On the board: swipe to move around; pinch to zoom; hold a box for half a second to move it.
 - Drawers and dialogs fill the screen.
 - In the Home Assistant app, Home Assistant's editors open full screen, and Back returns to the board.
 
