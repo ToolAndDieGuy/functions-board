@@ -1,4 +1,4 @@
-style {133465 chars, #f3493dd1}
+style {132710 chars, #26e08559}
 div.board.m-panel.pc
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -411,7 +411,6 @@ Related, not in this function. Select it to add it."
           button data-act="hint-x" title="Dismiss" | ×
         div.frameov hidden
         div.framebar aria-label="Selected frame actions" hidden role="toolbar"
-        div.nodebar hidden role="toolbar"
         div.lh hidden title="Drag onto another box to connect them, or click and then click the other box"
         div.edgebar hidden
         div.zoom

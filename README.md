@@ -20,10 +20,11 @@ cross on an arrow is a check that fails right now.
 
 ![The Garage function: the garage door starts a timer, the timer finishing runs "Garage: left open", which checks auto-close and calls the "Close garage" script, which closes the door. Arrows are colored by what they do; crosses on them show checks that fail right now.](https://raw.githubusercontent.com/ToolAndDieGuy/functions-board/main/docs/images/board.png)
 
-**Click a box to follow its chain.** Everything it depends on and everything it sets off lights up, and its bar holds
-what you can do with it, starting with **Edit** in Home Assistant's own editor.
+**Click a box to follow its chain.** Everything it depends on and everything it sets off lights up, and a panel opens
+beside the board on that box: what you can do with it, starting with **Edit** in Home Assistant's own editor, and
+what it does, its values, its history and what uses it as tabs.
 
-![Clicking "Garage: left open" lights up its chain, with a bar of actions above it: Edit, Traces, Turn off, Remove, Delete, Keep in place, Test, Watch triggers and Connect](https://raw.githubusercontent.com/ToolAndDieGuy/functions-board/main/docs/images/focus.png)
+![Clicking "Garage: left open" lights up its chain and opens its panel beside the board: Edit, Turn off and Test at the top, then Overview, Tune, History and Uses](https://raw.githubusercontent.com/ToolAndDieGuy/functions-board/main/docs/images/focus.png)
 
 - **Change the wiring by drawing.** Draw an arrow from one box to another to add a trigger, a condition or an action;
   the board shows what it will write first, and **Undo** takes it back.
@@ -118,7 +119,7 @@ with another (it offers where two may be one system, and says why) or separate i
 5. **Node-RED:** your flows beside the rest of a function, read only.
 6. **Diagnostics** you choose to anonymize, every time, for bug reports.
 
-![The Garage board on a phone, with its toolbar along the bottom](https://raw.githubusercontent.com/ToolAndDieGuy/functions-board/main/docs/images/phone.png)
+![The Garage function on a phone as a list, a row's panel as a sheet over it, the toolbar along the bottom](https://raw.githubusercontent.com/ToolAndDieGuy/functions-board/main/docs/images/phone.png)
 
 [The documentation](docs/README.md) has all of it, a page for each part, and the **?** in every panel of the board
 opens the page for that part.
@@ -205,7 +206,7 @@ asks Home Assistant to render templates. It never calls a service, fires an even
 
 ## Feedback
 
-This is an early release (v0.37.0b3), and what would help most is hearing how it does in a real home:
+This is an early release (v0.37.0b4), and what would help most is hearing how it does in a real home:
 
 - What did **Import** get right or wrong about your setup?
 - Did the board show something you didn't know about your own automations (a problem, a loop, a reason one didn't

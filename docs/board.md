@@ -86,10 +86,9 @@ automations were on, so **Resume** doesn't turn on one you had off on purpose. W
 it would change your real automations, and the sandbox is for trying things without that. With Pause on, [Watch
 triggers](debugging.md#watch-triggers) shows what would have fired: a dry run.
 
-The panels the toolbar opens (History, Sandbox, Versions, Tune, and Problems, Where used, Why?) appear in a
-drawer beside the board, one at a time. A click on the board's empty space
-closes it, except the sandbox, History and Home Assistant's editor, which stay open until you close them, so
-nothing is lost; Tune stays open while it has changes not saved.
+What the toolbar opens (the lenses, Tune) appears in [the panel](#the-panel) beside the board, one thing at a time.
+A click on the board's empty space closes it, except the sandbox, History and Home Assistant's editor, which stay
+open until you close them, so nothing is lost; Tune stays open while it has changes not saved.
 
 ## Board or List
 
@@ -351,7 +350,7 @@ On a phone, a tablet or a small dashboard column the board works the same, laid 
 - The lenses (History, Sandbox, Versions), Home Assistant's editor and dialogs fill the screen.
 - In the Home Assistant app, Home Assistant's editors open full screen, and Back returns to the board.
 
-![The Garage function on a phone, with its toolbar along the bottom](images/phone.png)
+![The Garage function on a phone as a list, a row's panel as a sheet over it, the toolbar along the bottom](images/phone.png)
 
 ## As a dashboard card
 

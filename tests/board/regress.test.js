@@ -185,7 +185,7 @@ test('4.1 Fit shows everything on a second press; the action bar stays on screen
     b._select(far);
     b._inspShow();
     const acts = b._$.drawer.querySelector('.iacts').getBoundingClientRect(), dr = b._$.drawer.getBoundingClientRect();
-    return { float: !b._$.nodebar.hidden, in: acts.left >= dr.left && acts.right <= dr.right + 1 && acts.width > 0 };
+    return { float: !!b.shadowRoot.querySelector('.nodebar'), in: acts.left >= dr.left && acts.right <= dr.right + 1 && acts.width > 0 };
   });
   check('4.1 (0.37.0) a box by the board\'s edge has no floating bar to clamp: its actions are in the panel', !r.float && r.in, r);
   await ctx.close();
@@ -5066,7 +5066,7 @@ test('0.24.0 Tune panel: edit in place, Try in sandbox and back, Save and Undo, 
   // the box's bar: Edit (Home Assistant's editor), Tune, Runs, More
   await until(() => el(page, (bb, k) => { if (!bb._model || !bb._model.nodes.has(k)) return null; bb._select(k); return true; }, K), 8000);
   await panelFor(page);
-  const barActs = await el(page, (bb) => ({ float: !bb._$.nodebar.hidden, acts: [...bb._$.drawer.querySelectorAll('.iacts button[data-act]')].map((x) => x.dataset.act).join(), primary: [...bb._$.drawer.querySelectorAll('.iacts .fbb-primary')].map((x) => x.dataset.act).join(), tabs: [...bb._$.drawer.querySelectorAll('.itabs [role="tab"]')].map((x) => x.dataset.v).join() }));
+  const barActs = await el(page, (bb) => ({ float: !!bb.shadowRoot.querySelector('.nodebar'), acts: [...bb._$.drawer.querySelectorAll('.iacts button[data-act]')].map((x) => x.dataset.act).join(), primary: [...bb._$.drawer.querySelectorAll('.iacts .fbb-primary')].map((x) => x.dataset.act).join(), tabs: [...bb._$.drawer.querySelectorAll('.itabs [role="tab"]')].map((x) => x.dataset.v).join() }));
   check('0.24.0 (0.37.0) a box\'s actions are the panel\'s: Edit first, the one or two used most, and More; Tune and Runs are its tabs; no bar floats on the box', !barActs.float && /^open,toggle(,test)?,node-more$/.test(barActs.acts) && barActs.primary === 'open' && barActs.tabs === 'overview,tune,history,uses', barActs);
   await fbq(page, '.drawer .iacts [data-act="open"]').click();
   const edited = await until(() => el(page, (bb) => (bb._dw.is('frame') && bb._dw.state.url) || null), 5000).catch(() => null);
@@ -7575,7 +7575,7 @@ test('0.37.0 The list: a function as rows under what each piece is to it, the bo
   const A = 'automation.garage_start_open_timer';
   await fbq(page, `.olrow[data-key="${A}"]`).click();
   const pick = await until(() => el(page, (b, k) => (b._dw.state && b._$.drawer.querySelector('.iacts') ? { sel: b._sel, pressed: b._$.outline.querySelector(`.olrow[data-key="${k}"]`).getAttribute('aria-pressed'), one: b._$.outline.querySelectorAll('.olrow[aria-pressed="true"]').length,
-    float: !b._$.nodebar.hidden, pad: [...b._$.outline.querySelectorAll('.olrow')].filter((r) => r.style.paddingBottom).length, mode: b._dw.state.mode, key: b._insp.key, title: b._$.drawer.querySelector('.dtitle').textContent,
+    float: !!b.shadowRoot.querySelector('.nodebar'), pad: [...b._$.outline.querySelectorAll('.olrow')].filter((r) => r.style.paddingBottom).length, mode: b._dw.state.mode, key: b._insp.key, title: b._$.drawer.querySelector('.dtitle').textContent,
     acts: [...b._$.drawer.querySelectorAll('.iacts button[data-act]')].map((x) => x.dataset.act), tabs: [...b._$.drawer.querySelectorAll('.itabs [role="tab"]')].map((x) => x.dataset.v).join(), focusInList: !!b.shadowRoot.activeElement && !!b.shadowRoot.activeElement.closest('.outline') } : null), A), 8000).catch(() => null);
   check('0.37.0 a row clicked is its box selected: the row pressed (one at a time), and the panel opens on that box with its actions and tabs; no bar in the row',
     !!pick && pick.sel === A && pick.pressed === 'true' && pick.one === 1 && !pick.float && pick.pad === 0 && pick.mode === 'overview' && pick.key === A && pick.title === 'Garage: start open timer' && pick.acts.includes('open') && pick.acts.includes('node-more') && pick.tabs === 'overview,tune,history,uses', pick);
@@ -7986,7 +7986,7 @@ test('0.37.0 The panel follows the selection: a box clicked opens its panel, the
   await openFn(page, /garage/i);
   page.allowFail = (page.allowFail || []).concat([/trace\/get/]);
   const K = 'automation.garage_left_open', D = 'cover.garage_door';
-  const at = () => el(page, (b) => ({ mode: b._dw.state ? b._dw.state.mode : null, key: b._insp ? b._insp.key : null, sel: b._sel, acts: [...b._$.drawer.querySelectorAll('.iacts button[data-act]')].map((x) => x.dataset.act).join(), float: !b._$.nodebar.hidden,
+  const at = () => el(page, (b) => ({ mode: b._dw.state ? b._dw.state.mode : null, key: b._insp ? b._insp.key : null, sel: b._sel, acts: [...b._$.drawer.querySelectorAll('.iacts button[data-act]')].map((x) => x.dataset.act).join(), float: !!b.shadowRoot.querySelector('.nodebar'),
     inPanel: !!(b.shadowRoot.activeElement && b.shadowRoot.activeElement.closest('.drawer')), focus: (b.shadowRoot.activeElement && (b.shadowRoot.activeElement.dataset.key || b.shadowRoot.activeElement.dataset.act)) || '' }));
   const shown = (k) => until(() => el(page, (b, key) => (b._dw.state && b._inspBox() && b._insp.key === key && b._$.drawer.querySelector('.ibar .iacts') ? true : null), k), 8000).catch(() => null);
   // a click on a box

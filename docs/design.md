@@ -92,14 +92,19 @@ acts on and how often it's used.
 - **The function** (the toolbar): Add, Undo and Redo, Layout (what goes where, and **Show**: what the board shows),
   the lenses (Now, History, Sandbox, Versions: what the board shows of the function, one at a time), Tune (the
   function's pinned values), Pause. The toolbar keeps its words.
-- **One box** (its bar, when selected): what's used most, as buttons, in this order: **Edit** (Home Assistant's own
-  editor or settings), **Tune** (when there's something to tune), **Runs** or **History**, then **More**. More holds
-  the rest in groups (understand it, try it, change it, its place on the board, delete it) and only what applies to
-  that box; a template action only where there's a template. A new box action goes in More unless it's used more often
-  than Runs.
-- **One thing at a time beside the board** (the drawer, `lib/drawer.js`): opening one closes the last; a click on the
-  board's empty space closes it, unless that would lose what the board can't keep (Home Assistant's editor, a sandbox,
-  History following live, Tune with changes not saved).
+- **One box** (the panel, when it's selected; 0.37.0): nothing floats over the board. Selecting a box opens the panel
+  beside the board on it (a sheet on a phone). At its top, the box's actions: **Edit** (Home Assistant's own editor or
+  settings) first, then at most two more (**Turn off**, **Test**), then **⋯ More**. More holds the rest in groups
+  (understand it, try it, change it, its place on the board, delete it) and only what applies to that box; a template
+  action only where there's a template. Under the actions, the box's tabs, only those that fit it: **Overview**,
+  **Tune**, **History**, **Uses**. A new box action goes in More; a new view of a box is a tab.
+- **The function's own panel** (asked for: Tune in the toolbar, the problems chip): the function's name, and **Tune**,
+  **Problems**, **Checks** as tabs, with counts. Under a lens the panel is the lens's, and a selected box has its
+  actions in a small row at the lens's top.
+- **One thing at a time beside the board** (the panel; underneath, the drawer of `lib/drawer.js`): opening one closes
+  the last; a click on the board's empty space closes it, unless that would lose what the board can't keep (Home
+  Assistant's editor, a sandbox, History following live, Tune with changes not saved). A box's panel follows the
+  selection: it moves to the box picked and closes when the selection is let go; what's kept above is never moved.
 - **Tune** (0.29.0, Quick Tune): what's changed most first, the rest folded. A value is a row: its label (bold) with
   the step it's in under it, its control on the right (stacked on a phone, and for long text); one control per value
   anywhere in the panel. Choosing what shows first is its own view (**Configure**, with ← and Done), not pins on every
@@ -111,8 +116,8 @@ acts on and how often it's used.
 - **Sections** (0.30.0): a section is a frame the person made into one, with its own list of pieces; the board never
   adds to or takes from the list by itself (it asks, after a drag). What's shared (the list, the frame) is an Undo step;
   how one person looks at it (folded, open) is theirs and isn't. A folded section is a box like any other (focus,
-  Enter, the bar, lit, problems); an open one is the board narrowed to it, with a bar back, never a dialog.
-- **Discoverable, not loud:** a feature is found where its object is (a box's bar, the toolbar, the left column), with
+  Enter, its panel, lit, problems); an open one is the board narrowed to it, with a bar back, never a dialog.
+- **Discoverable, not loud:** a feature is found where its object is (a box's panel, the toolbar, the left column), with
   a tooltip and a lead line that says what it does and what it changes. Something that needs a step first (Node-RED
   letting the board in) says so when you switch it on, with the way to do it, rather than waiting to be found.
 - **Interaction:** a button that starts a change is busy until it's done; a change asks first only when it can't be
