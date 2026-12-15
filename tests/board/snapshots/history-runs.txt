@@ -403,6 +403,7 @@ Related, not in this function. Select it to add it."
             ha-icon icon="mdi:help-circle-outline"
           button.fbb.fbb-icon aria-label="Close" data-act="close" title="Close" type="button"
             ha-icon icon="mdi:close"
+        div.ibarh
         div.itabsh
         div.dbg
           div.dback

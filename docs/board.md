@@ -175,8 +175,9 @@ only. While a box's History tab shows, the toolbar's lens stays on **Now**: the 
 
 Some things keep the panel as it is when you select another box, so a click on the board never costs you work:
 
-- **A lens** (History, Sandbox, Versions): the panel is the lens's. In the Sandbox, the selected box's sandbox actions
-  (**Set in the sandbox**, **Run here**, a breakpoint) show at the top of the sandbox.
+- **A lens** (History, Sandbox, Versions): the panel is the lens's. The selected box's actions show in a row at the
+  top of the lens, so Edit and **⋯ More** are still a click away; in the Sandbox they are its sandbox actions
+  (**Set in the sandbox**, **Run here**, a breakpoint).
 - **Home Assistant's editor**, open on a piece: it stays until you close it.
 - **Tune with changes not saved**: it stays until you save or discard them.
 - **Problems** and the other panels you opened yourself stay when the board selects a box for you (**Show** on a

@@ -8648,8 +8648,8 @@
  {
   "name": "panel: under the Sandbox lens a box has no actions (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/inspector.js",
-  "find": "if (h) this._put(h, n ? `<span class=\"nbname\">${esc(n.name)}</span>${this._inspActsHtml(n)}` : '');",
-  "replace": "if (h) this._put(h, '');",
+  "find": "      if (h) {\n        const n = lens && this._sel",
+  "replace": "      if (h && false) {\n        const n = lens && this._sel",
   "suite": "board-regress",
   "only": "0.37.0 The panel follows",
   "expect": "0.37.0 under the Sandbox lens the box selected has the sandbox's actions"
@@ -8679,5 +8679,32 @@
   "suite": "board-regress",
   "only": "0.37.0 The panel follows",
   "expect": "0.37.0 ... the panel is narrow"
+ },
+ {
+  "name": "panel: a box selected under the History lens has no actions (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/debug.js",
+  "find": "</div><div class=\"ibarh\"></div><div class=\"itabsh\"></div>",
+  "replace": "</div><div class=\"itabsh\"></div>",
+  "suite": "board-regress",
+  "only": "0.37.0 The panel follows",
+  "expect": "0.37.0 ... the box selected under a lens has its actions in a row at the top of the lens"
+ },
+ {
+  "name": "panel: a box selected under the Versions lens has no actions (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "</div><div class=\"ibarh\"></div><div class=\"vers\">",
+  "replace": "</div><div class=\"vers\">",
+  "suite": "board-regress",
+  "only": "0.37.0 The panel follows",
+  "expect": "0.37.0 ... the same under Versions"
+ },
+ {
+  "name": "panel: the lens's row of actions stays when the selection is let go (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "const n = lens && this._sel && this._model && this._model.nodes.get(this._sel);\n        this._put(h,",
+  "replace": "const n = lens && (this._sel || this._inspState().key) && this._model && this._model.nodes.get(this._sel || this._inspState().key);\n        this._put(h,",
+  "suite": "board-regress",
+  "only": "0.37.0 The panel follows",
+  "expect": "0.37.0 ... the selection let go, the row is empty and the lens stays"
  }
 ]
