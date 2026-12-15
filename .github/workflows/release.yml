@@ -3,6 +3,12 @@ name: Release
 # When a new version reaches main and every check on it has passed, tag it and publish the GitHub release that
 # HACS installs from, with that version's CHANGELOG section as its notes. A version only goes out once: if its tag
 # exists already, nothing happens. To leave a change unreleased, don't change the version (scripts/bump.js).
+#
+# A pre-release (a version ending a1, b1, rc1 …, as 0.37.0b1): started by hand from the branch it is on (Actions →
+# Release → Run workflow → that branch). It is published marked as a pre-release and never as the latest, so HACS
+# offers it only to a home whose "Pre-release" switch for this integration is on. It goes out only when Validate
+# has passed on that very commit. A branch can publish nothing but a pre-release; a pre-release version that
+# reaches main is published as a pre-release too.
 
 on:
   workflow_run:
@@ -13,15 +19,16 @@ on:
 
 permissions:
   contents: write
+  actions: read
 
 jobs:
   release:
     name: Tag and publish
     runs-on: ubuntu-latest
-    # after a successful Validate run of a push to main (not a pull request's, not a failed one); by hand, only from
-    # main (started from another branch, it would tag and publish that branch)
+    # after a successful Validate run of a push to main (not a pull request's, not a failed one); or by hand: from
+    # main as that, from another branch only for a pre-release (the first step refuses anything else)
     if: >-
-      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      github.event_name == 'workflow_dispatch' ||
       (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main')
     steps:
       - uses: actions/checkout@v4
@@ -30,6 +37,8 @@ jobs:
           fetch-depth: 0
       - name: The version, and whether it's out already
         id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           # only the tip of main: if more was merged while these checks ran, that push's own run releases it
           if [ "${{ github.event_name }}" = "workflow_run" ] && [ "$(git rev-parse origin/main)" != "$(git rev-parse HEAD)" ]; then
@@ -37,6 +46,15 @@ jobs:
           fi
           v=$(python3 -c 'import json; print(json.load(open("custom_components/functions_board/manifest.json"))["version"])')
           echo "version=$v" >> "$GITHUB_OUTPUT"
+          # a version ending a1, b1, rc1 … is a pre-release, wherever it is published from
+          if printf '%s' "$v" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(a|b|rc)[0-9]+$'; then pre=yes; else pre=no; fi
+          echo "pre=$pre" >> "$GITHUB_OUTPUT"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ github.ref }}" != "refs/heads/main" ]; then
+            # from a branch: only a pre-release, and only of a commit Validate has passed on
+            if [ "$pre" != "yes" ]; then echo "::error::$v is not a pre-release version (0.37.0b1), and only main publishes a release"; exit 1; fi
+            passed=$(gh run list --workflow validate.yml --commit "$(git rev-parse HEAD)" --json conclusion --jq '[.[] | select(.conclusion == "success")] | length')
+            if [ "${passed:-0}" -lt 1 ]; then echo "::error::Validate has not passed on $(git rev-parse --short HEAD) yet: wait for it, then run this again"; exit 1; fi
+          fi
           if git rev-parse -q --verify "refs/tags/v$v" >/dev/null; then echo "out=yes" >> "$GITHUB_OUTPUT"; echo "v$v is out already"; else echo "out=no" >> "$GITHUB_OUTPUT"; fi
       - name: Its notes, from the CHANGELOG
         if: steps.v.outputs.out == 'no'
@@ -58,4 +76,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           v="${{ steps.v.outputs.version }}"
-          gh release create "v$v" --target "$(git rev-parse HEAD)" --title "$v" --notes-file notes.md --latest
+          if [ "${{ steps.v.outputs.pre }}" = "yes" ]; then
+            gh release create "v$v" --target "$(git rev-parse HEAD)" --title "$v" --notes-file notes.md --prerelease --latest=false
+          else
+            gh release create "v$v" --target "$(git rev-parse HEAD)" --title "$v" --notes-file notes.md --latest
+          fi
