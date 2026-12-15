@@ -147,7 +147,8 @@ A selected box gets a bar above it with what you use most:
 
 - **Edit**: Home Assistant's own editor (or a helper's settings), in the drawer beside the board, without leaving it.
 - **Tune**: change its values in place ([Tune](tune.md)). Shown for automations, scripts and UI helpers.
-- **Runs** (an automation or script): its own runs; **History** (anything else): its changes.
+- **Runs** (an automation or script): [History](debugging.md#history) on its own runs; **History** (anything else):
+  Home Assistant's history of its changes.
 - **More**: everything else that applies to this box ([the More menu](#the-more-menu)).
 
 The bar sits above the box and moves with it; on a narrow board it wraps to a second line.

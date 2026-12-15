@@ -1,6 +1,21 @@
 # Changelog
 
-## Unreleased
+## 0.37.0b3 (2026-12-15)
+
+### Added
+- **A function as a list.** **Board | List**, beside a function's name, switches between the boxes and arrows and the
+  same pieces as rows: inputs, logic, what's in the middle, outputs, what isn't wired, and what's related. Each row
+  has the piece's state, what it's wired to in a sentence, and its first problem. Select a row and the box's own
+  actions (Edit, Tune, Runs, More) open in it. Find and four orders (by what it does, by name, problems first,
+  newest first). It works with the keyboard and a screen reader.
+- **A phone opens a function as its list**, which reads better there than a graph you pan. Board is one tap away,
+  and the choice is remembered separately for a phone, a wide screen and a dashboard card (which stays on Board).
+- **Templates not true in a while**, in Home health's Templates tab and in a function's Problems: a template binary
+  sensor that hasn't been on, or an automation no template trigger has started, in a week and again in a month. It's
+  an observation, not an error, so each can be dismissed: at a week until it has been a month, at a month until its
+  template is edited. Dismissals are shared. The week is read from what Home Assistant already keeps; for the month
+  the integration now listens and keeps when each was last true (entity IDs and times, in its own storage; it changes
+  nothing). The month counts from this version on. Restart Home Assistant after updating for this part to show.
 
 ### Changed
 - **The toolbar has lenses: Now, History, Sandbox, Versions.** They take the place of Runs, Debug, Sandbox and
@@ -24,30 +39,6 @@
   log is drawn by the same rows as History and Why?, colored as before.
 - **In the List, a moment picked marks the rows that led to it** and fades the rest, for a row of History, a step
   of the sandbox or Why?. The bar that names what's lit no longer covers the last rows.
-
-### Fixed
-- **A note in the debugger's list ("Recording again") could sit under the row after it.** Notes take their own line.
-- **On a phone, the bar that names what's lit no longer sits on top of the drawer.** It waits under the drawer and is
-  there when the drawer closes.
-
-## 0.37.0b2 (2026-12-15)
-
-### Added
-- **A function as a list.** **Board | List**, beside a function's name, switches between the boxes and arrows and the
-  same pieces as rows: inputs, logic, what's in the middle, outputs, what isn't wired, and what's related. Each row
-  has the piece's state, what it's wired to in a sentence, and its first problem. Select a row and the box's own
-  actions (Edit, Tune, Runs, More) open in it. Find and four orders (by what it does, by name, problems first,
-  newest first). It works with the keyboard and a screen reader.
-- **A phone opens a function as its list**, which reads better there than a graph you pan. Board is one tap away,
-  and the choice is remembered separately for a phone, a wide screen and a dashboard card (which stays on Board).
-- **Templates not true in a while**, in Home health's Templates tab and in a function's Problems: a template binary
-  sensor that hasn't been on, or an automation no template trigger has started, in a week and again in a month. It's
-  an observation, not an error, so each can be dismissed: at a week until it has been a month, at a month until its
-  template is edited. Dismissals are shared. The week is read from what Home Assistant already keeps; for the month
-  the integration now listens and keeps when each was last true (entity IDs and times, in its own storage; it changes
-  nothing). The month counts from this version on. Restart Home Assistant after updating for this part to show.
-
-### Changed
 - **The board opens on Home.** A card for each function: what's in it, when it last ran, and one tag when it needs
   you (a problem, or paused). The ones that need you come first. A click opens the function. A link or bookmark to a
   function still opens that function.
@@ -83,6 +74,9 @@
   in the left column's foot and in its tooltip), to make room for the new switch.
 
 ### Fixed
+- **A note in the debugger's list ("Recording again") could sit under the row after it.** Notes take their own line.
+- **On a phone, the bar that names what's lit no longer sits on top of the drawer.** It waits under the drawer and is
+  there when the drawer closes.
 - **A reload on a page opened Home.** Opened at a page's own address (Home health, say), the board now shows that
   page.
 - **Home health's "Last checked" said a day in the year 58924.** The run's time was read as seconds where it is kept
