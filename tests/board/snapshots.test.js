@@ -297,6 +297,11 @@ test('light mode, a phone, and not an admin', async ({ browser }) => {
   ({ page, ctx } = await garage(browser, { mobile: true, viewport: undefined }));
   // (0.37.0: a phone opens on the list; its board is a tap away)
   await snap(page, 'garage phone');
+  // (0.37.0) a row tapped: its panel as a sheet over the list
+  await fbq(page, '.olrow[data-key="automation.garage_left_open"]').click();
+  await fbq(page, '.drawer.sheet .iacts').waitFor({ timeout: 5000 }); await page.waitForTimeout(500);
+  await snap(page, 'phone sheet');
+  await el(page, (b) => { b._closeDrawer(); b._select(null); }); await page.waitForTimeout(300);
   await fbq(page, '.viewsw [data-act="ol-view"][data-v="board"]').click(); await page.waitForTimeout(400);
   await snap(page, 'garage phone board');
   await ctx.close();

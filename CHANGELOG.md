@@ -13,6 +13,11 @@
   (passes, fails with what it expected and found, or couldn't be told), **Run** and **Replay** beside it and edit,
   share and delete in its menu. Until now saved checks were listed only inside the sandbox.
 
+- **On a phone the panel is a sheet.** Tap a row or a box and its panel comes up two thirds of the screen high, with
+  what you tapped still in sight above it; tap another row and the panel moves to it. The grip at its top goes to the
+  whole screen and back (a tap, Enter, or a drag up), and dragged far down it closes. The function's own panel is a
+  sheet too. The lenses and Home Assistant's editor still fill the screen.
+
 ### Changed
 - **Selecting a box opens the panel on it, and the bar that floated over the box is gone.** The box's actions are at
   the top of the panel: Edit, Turn off or Test where it has them, and the rest under **⋯ More**. Tune and Runs are the

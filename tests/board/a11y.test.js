@@ -91,8 +91,16 @@ test('a11y', async ({ browser }) => {
     await page.setViewportSize({ width: 412, height: 860 }); await page.waitForTimeout(500);
     await el(page, (b) => b._select('cover.garage_door')); await page.waitForTimeout(300);
     await audit(page, 'list on a narrow board', found);
+    // (0.37.0) the row's panel as a phone's sheet, two thirds high and the whole screen
+    await el(page, (b) => b._inspShow());
+    await fbq(page, '.drawer.sheet .ibar').waitFor({ timeout: 5000 }); await page.waitForTimeout(500);
+    await audit(page, 'the sheet on a narrow board', found);
+    await fbq(page, '.shgrip').click(); await page.waitForTimeout(400);
+    await audit(page, 'the sheet, the whole screen', found);
+    await fbq(page, '.shgrip').click(); await page.waitForTimeout(300);
     await page.setViewportSize({ width: 1400, height: 860 }); await page.waitForTimeout(500);
     await el(page, (b) => b._select(null));
+    await until(() => el(page, (b) => !b._dw.state || null), 5000);
     await fbq(page, '.viewsw [data-act="ol-view"][data-v="board"]').click(); await page.waitForTimeout(300);
     // 0.23.0: selected frame overlay (8 handles + floating toolbar, and Move frame alone active state)
     await el(page, (b) => b._addFrame()); await page.waitForTimeout(300);

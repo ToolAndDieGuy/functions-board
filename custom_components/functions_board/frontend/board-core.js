@@ -448,6 +448,7 @@ export class FunctionsBoard extends HTMLElement {
       <div class="toast" role="status" aria-live="polite" hidden></div>
     </div>
     <div class="drawer" hidden></div>
+    <button type="button" class="shgrip" data-act="sheet-size" aria-expanded="false" hidden><i></i></button>
     <div class="page" hidden></div>
     </div>
   </section>
@@ -459,7 +460,7 @@ export class FunctionsBoard extends HTMLElement {
         world: q('.world'), frames: q('.frames'), trays: q('.trays'), edges: q('.edges'), nodes: q('.nodes'), notes: q('.notes'),
         empty: q('.empty'), frameov: q('.frameov'), framebar: q('.framebar'), nodebar: q('.nodebar'), legend: q('.legend'), loading: q('.loading'), toast: q('.toast'),
         drawer: q('.drawer'), page: q('.page'), stage: q('.stage'), modal: q('.modal'), cardhint: q('.cardhint'), litbar: q('.litbar'), ttip: q('.ttip'),
-        edgebar: q('.edgebar'), links: q('.links'), lh: q('.lh'), sbxpill: q('.sbxpill'), flow: q('.flow'), flowx: q('.flowx'), vtabs: q('.vtabs'), secbar: q('.secbar'), outline: q('.outline'), viewsw: q('.viewsw'),
+        edgebar: q('.edgebar'), links: q('.links'), lh: q('.lh'), sbxpill: q('.sbxpill'), flow: q('.flow'), flowx: q('.flowx'), vtabs: q('.vtabs'), secbar: q('.secbar'), outline: q('.outline'), viewsw: q('.viewsw'), shgrip: q('.shgrip'),
       };
       // the shadow root outlives a rebuild in another language (_relang): it keeps its listeners
       if (!this._rootOn) {
@@ -473,6 +474,8 @@ export class FunctionsBoard extends HTMLElement {
         r.addEventListener('keydown', (e) => this._onKey(e));
       }
       const vp = this._$.vp;
+      // (0.37.0) a phone's panel is a sheet: its grip is dragged up for the whole screen, down to close
+      this._$.shgrip.addEventListener('pointerdown', (e) => this._sheetDown(e));
       vp.addEventListener('pointerdown', (e) => this._onDown(e));
       vp.addEventListener('pointermove', (e) => { if (this._linking && !this._linking.drag) this._linkMove(e); });
       vp.addEventListener('wheel', (e) => this._onWheel(e), { passive: false });
@@ -851,7 +854,7 @@ export class FunctionsBoard extends HTMLElement {
       if (!n) return;
       // the middle of the part of the board the drawer leaves visible
       const r = this._$.vp.getBoundingClientRect(), v = this._view;
-      v.x = this._openWidth() / 2 - (n.x + n.w / 2) * v.k; v.y = r.height / 2 - (n.y + n.h / 2) * v.k;
+      v.x = this._openWidth() / 2 - (n.x + n.w / 2) * v.k; v.y = Math.min(r.height, this._openHeight()) / 2 - (n.y + n.h / 2) * v.k;
       this._applyView();
     }
 
@@ -3287,6 +3290,7 @@ export class FunctionsBoard extends HTMLElement {
         inspector: {
           'insp-tab': (el) => { if (el.closest('.ifn')) this._inspFnGo(el.dataset.v); else this._inspGo(el.dataset.v); },
           'chk-more': (el) => { this._chkMoreMenu(el); },
+          'sheet-size': () => { this._sheetToggle(); },
         },
         cause: {
           'cause': () => { this._openCause(this._sel); },
@@ -3867,7 +3871,7 @@ export class FunctionsBoard extends HTMLElement {
     _showBox(key) {
       const n = this._model && this._model.nodes.get(key);
       if (!n) return;
-      const v = this._view, W = this._openWidth(), H = this._$.vp.clientHeight;
+      const v = this._view, W = this._openWidth(), H = this._openHeight();
       const x = n.x * v.k + v.x, y = n.y * v.k + v.y, w = n.w * v.k, h = n.h * v.k;
       const vr = this._$.vp.getBoundingClientRect(), lr = this._$.legend.getBoundingClientRect();
       const lx = lr.left - vr.left, ly = lr.top - vr.top, under = lr.width && x < lx + lr.width && x + w > lx && y < ly + lr.height && y + h > ly;
@@ -3935,7 +3939,14 @@ export class FunctionsBoard extends HTMLElement {
     // the part of the board the drawer leaves visible
     _openWidth() {
       const W = this._$.vp.clientWidth, d = this._$.drawer;
-      return d && !d.hidden && this._dw.state ? Math.max(200, W - d.offsetWidth) : W;
+      // (a phone's sheet lies under the board, not beside it)
+      return d && !d.hidden && this._dw.state && !d.classList.contains('sheet') ? Math.max(200, W - d.offsetWidth) : W;
+    }
+    // the height of the board a phone's sheet leaves in sight
+    _openHeight() {
+      const vp = this._$.vp, H = vp.clientHeight, d = this._$.drawer;
+      if (!d || d.hidden || !this._dw.state || !d.classList.contains('sheet')) return H;
+      return Math.max(80, Math.min(H, d.getBoundingClientRect().top - vp.getBoundingClientRect().top));
     }
     _fitLitbar() {
       const r = (12 + this._$.vp.clientWidth - this._openWidth()) + 'px', b = this._$.litbar, vt = this._$.vtabs, d = this._$.drawer;

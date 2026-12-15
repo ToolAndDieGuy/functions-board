@@ -1,4 +1,4 @@
-style {132274 chars, #a589028e}
+style {133465 chars, #f3493dd1}
 div.board.m-panel.pc
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -430,5 +430,7 @@ Related, not in this function. Select it to add it."
           div.dstep hidden
           div.dtl
             div.muted.pad | Nothing in this time. Whatever happens to this function's automations, scripts, helpers and devices shows here while History is open.
+      button.shgrip aria-expanded="false" aria-label="Make the panel the whole screen" data-act="sheet-size" hidden title="Make the panel the whole screen" type="button"
+        i
       div.page hidden
   div.modal hidden
