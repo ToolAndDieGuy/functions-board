@@ -55,9 +55,10 @@ export function dialog({ cls = '', icon, title, lead, body = '', foot = '', wide
 // bar; here are its lead line, the ? to its help page, the body (the same rules as a dialog's: sections, rows, fields)
 // and, when it has a main action, a foot that stays in sight. `cls` keeps the tool's own class, so what looked for
 // it in a dialog finds it in the page.
-export function page({ cls = '', lead, body = '', foot = '', help } = {}) {
+// A view under a page's first (a label under Labels) names itself in `title` (HTML) and has the way up in `back` (a button).
+export function page({ cls = '', title, back = '', lead, body = '', foot = '', help } = {}) {
   return `<div class="fbpage${cls ? ' ' + cls : ''}"${lead ? ' aria-describedby="fbpglead"' : ''}>`
-    + `<header class="phd">${lead ? `<p class="dlead" id="fbpglead">${lead}</p>` : '<span></span>'}${help ? helpBtn(help, T('help_this_page')) : ''}</header>`
+    + `<header class="phd"><div class="phl">${back}${title ? `<h2 class="pgh">${title}</h2>` : ''}${lead ? `<p class="dlead" id="fbpglead">${lead}</p>` : ''}</div>${help ? helpBtn(help, T('help_this_page')) : ''}</header>`
     + `<div class="dbd">${body}</div>${foot}</div>`;
 }
 

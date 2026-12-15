@@ -515,7 +515,13 @@ export class FunctionsBoard extends HTMLElement {
         const cur = want && this._data.functions.includes(want) ? want : this._data.functions.includes(this._data.ui.current) ? this._data.ui.current : this._data.functions[0];
         // (0.37.0) the panel opened at its own address, with no function named, opens on Home; an address that names
         // a function opens it, as before. With no functions yet there is no Home: the welcome is shown.
-        if (this._mode() === 'panel' && !want && this._data.functions.length) { this._renderHeader(); this._setEmpty(); this._showPage({ page: 'home', parts: [] }, { replace: true }); }
+        // A page's own address (a reload on it, a link to it) opens that page; one that names no page is Home, saying so.
+        if (this._mode() === 'panel' && !want && this._data.functions.length) {
+          const r = this._routeNow(), known = r.kind === 'page' && !!this._pageDraw(r.page);
+          if (r.kind === 'lost') this._toast(T('page_lost', { what: r.what }));
+          this._renderHeader(); this._setEmpty();
+          this._showPage(known ? { page: r.page, parts: r.parts } : { page: 'home', parts: [] }, { fromRoute: known, replace: true });
+        }
         else if (cur) await this._open(cur, false, { replace: true });
         else { this._renderHeader(); this._setEmpty(); }
         this._staleCheck();
@@ -770,10 +776,18 @@ export class FunctionsBoard extends HTMLElement {
 
     /* ---------- pages (0.37.0): Home, and the whole-home tools as they move out of dialogs ---------- */
     // what draws a page into the page host, by its name; none: the board has no such page (yet)
-    _pageDraw(name) { return ({ home: () => this._renderHome(), health: () => this._hhPage() })[name] || null; }
-    _pageTitle(name) { return ({ home: { icon: 'mdi:home-outline', text: T('home_title') }, health: { icon: 'mdi:heart-pulse', text: T('hh_title') } })[name] || null; }
+    _pageDraw(name) { return ({ home: () => this._renderHome(), health: () => this._hhPage(), labels: () => this._lmPage(), snapshots: () => this._snapPage(), replace: () => this._repPage() })[name] || null; }
+    _pageTitle(name) { return ({ home: { icon: 'mdi:home-outline', text: T('home_title') }, health: { icon: 'mdi:heart-pulse', text: T('hh_title') },
+      labels: { icon: 'mdi:label-multiple-outline', text: T('lm_title') }, snapshots: { icon: 'mdi:camera-timer', text: T('snap_title') },
+      replace: { icon: 'mdi:swap-horizontal-bold', text: T('rep_h') } })[name] || null; }
     // what a page stops when it's left, as closing its dialog did (Home health's running check, after the function in hand)
-    _pageLeft(name) { const f = ({ health: () => this._hhClosed() })[name]; if (f) f(); }
+    _pageLeft(name) { const f = ({ health: () => this._hhClosed(), labels: () => this._lmClosed(), snapshots: () => this._snapClosed(), replace: () => this._repClosed() })[name]; if (f) f(); }
+    // a page's Cancel or Close: up one view (a label from its merge, the list from a label), else Home
+    _pageBack() {
+      const pg = this._page;
+      if (!pg) return;
+      if (pg.parts.length) this._showPage({ page: pg.page, parts: pg.parts.slice(0, -1) }); else this._showPage({ page: 'home', parts: [] });
+    }
     // from a page to the function's board under it, at its address (for an action that happens on the board)
     _pageToBoard() {
       if (!this._page) return;
@@ -3313,7 +3327,8 @@ export class FunctionsBoard extends HTMLElement {
         // dialogs, the toast, undo
         dialogs: {
           'fn-rename': () => { const i = this._$.modal.querySelector('input[name=name]'), c = this._$.modal.querySelector('.clash'); if (c) c.remove(); if (i) { i.focus(); i.select(); } },
-          'modal-cancel': () => { this._closeModal(); },
+          // (0.37.0) in a page's foot it is the way back: there is no dialog to close
+          'modal-cancel': (el) => { if (el.closest('.page')) this._pageBack(); else this._closeModal(); },
           'modal-save': () => this._saveFn(),
           'about': () => { this._aboutModal(); },
           'diag': (el) => { this._diagModal(el.dataset.ver || null); },
@@ -4193,7 +4208,7 @@ export class FunctionsBoard extends HTMLElement {
       }
       return { ids, made };
     }
-    _closeModal() { this._twClosed(); this._txClosed(); this._repClosed(); this._snapClosed(); this._lmClosed(); this._$.modal.hidden = true; this._$.modal.innerHTML = ''; this._editing = null; this._arwDone(); this._tst = null; }
+    _closeModal() { this._twClosed(); this._txClosed(); this._$.modal.hidden = true; this._$.modal.innerHTML = ''; this._editing = null; this._arwDone(); this._tst = null; }
     // what the board changes in Home Assistant, in this install's mode (also in strings.json and the README)
     _promise() {
       const full = this._full();

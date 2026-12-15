@@ -97,12 +97,12 @@ test('0.20.1 Replace as a person would: broken entities first, likely replacemen
   await el(page, (b) => b._repOpen({}));
   await until(() => el(page, (b) => (b._rep && b._rep.broken && b._rep.broken.length) || null), 8000);
   const broken = await el(page, (b) => b._rep.broken.map((x) => [x.ref, x.kind]));
-  const rows = await el(page, (b) => [...b._$.modal.querySelectorAll('.repbroken [data-act="rep-broken"]')].map((x) => x.dataset.v));
+  const rows = await el(page, (b) => [...b._$.page.querySelectorAll('.repbroken [data-act="rep-broken"]')].map((x) => x.dataset.v));
   check('0.20.1 Replace lists what\'s broken first: the missing sensor and the deleted entity (by its registry ID), with buttons to pick them',
     broken.some(([r, k]) => r === 'sensor.kitchen_temp' && k === 'missing') && broken.some(([r, k]) => r === DEL && k === 'deleted') && rows.includes('sensor.kitchen_temp') && rows.includes(DEL), { broken, rows });
   // 2. picking the missing one: the rename it most likely was is offered
   await fbq(page, '.repbroken [data-act="rep-broken"][data-v="sensor.kitchen_temp"]').click();
-  const sugg = await el(page, (b) => [...b._$.modal.querySelectorAll('[data-act="rep-sugg"]')].map((x) => x.dataset.v));
+  const sugg = await el(page, (b) => [...b._$.page.querySelectorAll('[data-act="rep-sugg"]')].map((x) => x.dataset.v));
   check('0.20.1 ... picking the missing sensor offers its likely rename to replace it with', sugg[0] === 'sensor.kitchen_temperature', sugg);
   await fbq(page, '[data-act="rep-sugg"][data-v="sensor.kitchen_temperature"]').click();
   await fbq(page, '.repdlg [data-act="rep-scope"][data-v="home"]').click();
@@ -112,7 +112,7 @@ test('0.20.1 Replace as a person would: broken entities first, likely replacemen
     plan.items.some(([k, id]) => k === 'automation' && id === autoKey) && plan.items.some(([k, id]) => k === 'scene' && id === 'scene.evening') && plan.items.some(([k, id]) => k === 'helper' && id === 'sensor.warm_rooms')
     && plan.manual.some(([k, id]) => k === 'scene' && id === 'scene.yaml_night') && plan.manual.some(([k, id, why]) => k === 'dashboard' && why === 'dashboard'), plan);
   await fbq(page, '.repdlg [data-act="rep-apply"]').click();
-  await until(() => el(page, (b) => b._$.modal.hidden || null), 10000);
+  await until(() => el(page, (b) => (!b._page || b._page.page !== 'replace') || null), 10000);
   check('0.20.1 ... applied: the scene and the group now use the new sensor', JSON.stringify(fake.sceneCfgs.sc1).includes('sensor.kitchen_temperature') && !JSON.stringify(fake.sceneCfgs.sc1).includes('kitchen_temp"')
     && fake.helperEntries.find((e) => e.entry_id === 'grp1').options.entities.includes('sensor.kitchen_temperature'), { scene: fake.sceneCfgs.sc1, grp: fake.helperEntries.find((e) => e.entry_id === 'grp1').options });
   check('0.20.1 ... and the dashboard is left as it was (the board never writes dashboards)', JSON.stringify(fake.dashCfgs).includes('sensor.kitchen_temp"'));
@@ -125,7 +125,7 @@ test('0.20.1 Replace as a person would: broken entities first, likely replacemen
   check('0.20.1 Device mode on a removed device: the deleted entity\'s registry ID becomes a row, mapped to the new device\'s motion sensor', JSON.stringify(ghost) === JSON.stringify([[DEL, 'binary_sensor.hall_motion_2']]), ghost);
   await until(() => el(page, (b) => (b._rep && !b._rep.scanning && b._rep.plan && b._rep.plan.items.length) || null), 10000);
   await fbq(page, '.repdlg [data-act="rep-apply"]').click();
-  await until(() => el(page, (b) => b._$.modal.hidden || null), 10000);
+  await until(() => el(page, (b) => (!b._page || b._page.page !== 'replace') || null), 10000);
   const dt = fake.autos[cfgId].triggers.find((t) => t.trigger === 'device');
   check('0.20.1 ... applied: the device trigger names the new device and the new sensor\'s registry ID, as Home Assistant\'s editor would', dt.device_id === 'dev_new_motion' && dt.entity_id === 'ccccddddeeeeffff0000111122223333', dt);
   check('0.20.1 Replace as a person would: no errors, nothing unknown asked', page.logs.length === 0 && fake.unknown.length === 0, { logs: page.logs, unknown: fake.unknown });
@@ -3703,21 +3703,21 @@ test('0.20.0 Replace entity: scope toggle, dry-run preview, YAML notice, Organiz
 
   // 1. Open from sidebar Tools in Organize-only mode: ha-selector mounts, Apply is disabled
   await fbq(page, '.lnav [data-act="rep-open"]').click();
-  await fbq(page, '.modal .repdlg').waitFor({ timeout: 5000 });
+  await fbq(page, '.page .repdlg').waitFor({ timeout: 5000 });
   const selCheck = await el(page, (b) => {
     if (!customElements.get('ha-selector')) customElements.define('ha-selector', class extends HTMLElement {});
     b._repDraw();
-    const s1 = b._$.modal.querySelector('.repdlg .repesel[data-rep-sel="rep_from_ent"] ha-selector');
-    const s2 = b._$.modal.querySelector('.repdlg .repesel[data-rep-sel="rep_to_ent"] ha-selector');
+    const s1 = b._$.page.querySelector('.repdlg .repesel[data-rep-sel="rep_from_ent"] ha-selector');
+    const s2 = b._$.page.querySelector('.repdlg .repesel[data-rep-sel="rep_to_ent"] ha-selector');
     if (!s1 || !s2) return { ok: false };
     const initFromInc = s1.selector && s1.selector.entity && s1.selector.entity.include_entities;
     const initToInc = s2.selector && s2.selector.entity && s2.selector.entity.include_entities;
     // 0.21.0: typing an ID is a text button under the picker (it was a checkbox)
-    const chkRow = !!b._$.modal.querySelector('.repdlg .reppick [data-act="rep-manual"]');
+    const chkRow = !!b._$.page.querySelector('.repdlg .reppick [data-act="rep-manual"]');
     s1.dispatchEvent(new CustomEvent('value-changed', { detail: { value: 'cover.garage_door' }, bubbles: true, composed: true }));
     s2.dispatchEvent(new CustomEvent('value-changed', { detail: { value: 'cover.garage_door_new' }, bubbles: true, composed: true }));
     b._repDraw();
-    const s1After = b._$.modal.querySelector('.repdlg .repesel[data-rep-sel="rep_from_ent"] ha-selector');
+    const s1After = b._$.page.querySelector('.repdlg .repesel[data-rep-sel="rep_from_ent"] ha-selector');
     return {
       ok: true,
       entitySel: !!(s1.selector && 'entity' in s1.selector),
@@ -3734,7 +3734,7 @@ test('0.20.0 Replace entity: scope toggle, dry-run preview, YAML notice, Organiz
   // Toggle Old entity pool to All entities and verify include_entities clears on the live selector
   await fbq(page, '.repdlg [data-act="rep-pool"][data-which="from"][data-v="all"]').click();
   const afterAll = await el(page, (b) => {
-    const s1 = b._$.modal.querySelector('.repdlg .repesel[data-rep-sel="rep_from_ent"] ha-selector');
+    const s1 = b._$.page.querySelector('.repdlg .repesel[data-rep-sel="rep_from_ent"] ha-selector');
     return s1 && s1.selector && s1.selector.entity ? !('include_entities' in s1.selector.entity) : false;
   });
   check('0.20.0 Toggling Old entity pool to All entities removes include_entities filter from ha-selector', afterAll === true, afterAll);
@@ -3748,7 +3748,7 @@ test('0.20.0 Replace entity: scope toggle, dry-run preview, YAML notice, Organiz
     layouts: b._rep.plan.layouts.length,
     checks: b._rep.plan.checks.length,
     labels: b._rep.plan.labels.length,
-    applyDisabled: b._$.modal.querySelector('[data-act="rep-apply"]').disabled,
+    applyDisabled: b._$.page.querySelector('[data-act="rep-apply"]').disabled,
   }));
   check('0.20.0 Current function scope finds UI automations + template helper + layout + check + label, flags YAML, excludes outside automation, and disables Apply in Organize-only mode',
     fnPlan.items.includes('binary_sensor.garage_status_helper') && fnPlan.items.some((id) => id.startsWith('automation.'))
@@ -3763,16 +3763,16 @@ test('0.20.0 Replace entity: scope toggle, dry-run preview, YAML notice, Organiz
   check('0.20.0 Whole home scope includes automations outside the current function', homeIds.includes('automation.outside_garage_watch'), homeIds);
 
   // Switch back to Current function and enable Full manager mode, then Apply
-  await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
+  await el(page, (b) => b._pageToBoard());
   await setMode(page, 'full');
   await el(page, (b) => b._repOpen({ from: 'cover.garage_door', scope: 'fn' }));
-  await fbq(page, '.modal .repdlg').waitFor({ timeout: 5000 });
+  await fbq(page, '.page .repdlg').waitFor({ timeout: 5000 });
   await el(page, (b) => { b._repPick('rep_to_ent', 'cover.garage_door_new'); });
   await repScanned(page);
   await until(() => el(page, (b) => (b._rep && !b._rep.scanning && b._rep.plan) || null), 8000);
   const firstAutoId = await el(page, (b) => b._rep.plan.items.find((x) => x.kind === 'automation').cfgId);
   await fbq(page, '.repdlg [data-act="rep-apply"]').click();
-  await until(() => el(page, (b) => b._$.modal.hidden || null), 10000);
+  await until(() => el(page, (b) => (!b._page || b._page.page !== 'replace') || null), 10000);
 
   const afterApply = await el(page, (b, l) => ({
     nodeMoved: !!(b._layout(l).nodes['cover.garage_door_new'] && !b._layout(l).nodes['cover.garage_door']),
@@ -3820,19 +3820,19 @@ test('0.20.0 Replace device & broken-entity suggestions: Problems drawer, Impact
   await fbq(page, '.pchip').click();
   await fbq(page, '.drawer [data-act="prob-replace"][data-ref="sensor.dead_old_sensor"]').waitFor({ timeout: 8000 });
   await fbq(page, '.drawer [data-act="prob-replace"][data-ref="sensor.dead_old_sensor"]').click();
-  await fbq(page, '.modal .repdlg').waitFor({ timeout: 5000 });
+  await fbq(page, '.page .repdlg').waitFor({ timeout: 5000 });
   const fromMissing = await el(page, (b) => ({ fromEnt: b._rep.fromEnt, manualFrom: b._rep.manualFrom, mode: b._rep.mode }));
   check('0.20.0 Problems drawer shows Replace… on missing entity and pre-fills manual-ID mode with that missing ID',
     fromMissing.mode === 'entity' && fromMissing.fromEnt === 'sensor.dead_old_sensor' && fromMissing.manualFrom === true, fromMissing);
-  await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
+  await el(page, (b) => b._pageToBoard());
 
   // 2. Impact drawer exposes Replace… chip pre-filled with the inspected entity
   await el(page, (b) => b._openImpact('cover.garage_door'));
   await fbq(page, '.drawer [data-act="imp-replace"][data-ref="cover.garage_door"]').waitFor({ timeout: 8000 });
   await fbq(page, '.drawer [data-act="imp-replace"][data-ref="cover.garage_door"]').click();
-  await fbq(page, '.modal .repdlg').waitFor({ timeout: 5000 });
+  await fbq(page, '.page .repdlg').waitFor({ timeout: 5000 });
   check('0.20.0 Impact drawer Replace… pre-fills the inspected entity', (await el(page, (b) => b._rep && b._rep.fromEnt)) === 'cover.garage_door');
-  await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
+  await el(page, (b) => b._pageToBoard());
 
   // 3. Device mode: two devices with matching entities + automation referencing device_id & entity_id
   fake.devices.push(
@@ -3860,11 +3860,11 @@ test('0.20.0 Replace device & broken-entity suggestions: Problems drawer, Impact
   await el(page, async (b, l) => { b._store.changed('reg'); b._store.changed('cfg:'); await b._loadRegistries(); await b._open(l, true); }, garage);
 
   await el(page, (b) => b._repOpen({ mode: 'device', from: 'dev_plug_old' }));
-  await fbq(page, '.modal .repdlg').waitFor({ timeout: 5000 });
+  await fbq(page, '.page .repdlg').waitFor({ timeout: 5000 });
   const devMount = await el(page, (b) => {
     if (!customElements.get('ha-selector')) customElements.define('ha-selector', class extends HTMLElement {});
     b._repDraw();
-    const s = b._$.modal.querySelector('.repdlg .repesel[data-rep-sel="rep_to_dev"] ha-selector');
+    const s = b._$.page.querySelector('.repdlg .repesel[data-rep-sel="rep_to_dev"] ha-selector');
     if (s) s.dispatchEvent(new CustomEvent('value-changed', { detail: { value: 'dev_plug_new' }, bubbles: true, composed: true }));
     else b._repPick('rep_to_dev', 'dev_plug_new');
     return { isDevSel: !!(s && s.selector && 'device' in s.selector), rows: b._rep.devRows.map((x) => [x.oldId, x.newId]) };
@@ -3876,7 +3876,7 @@ test('0.20.0 Replace device & broken-entity suggestions: Problems drawer, Impact
   await repScanned(page);
   await until(() => el(page, (b) => (b._rep && !b._rep.scanning && b._rep.plan) || null), 8000);
   await fbq(page, '.repdlg [data-act="rep-apply"]').click();
-  await until(() => el(page, (b) => b._$.modal.hidden || null), 10000);
+  await until(() => el(page, (b) => (!b._page || b._page.page !== 'replace') || null), 10000);
   const autoAfterDev = JSON.stringify(fake.autos[cfgId]);
   check('0.20.0 Device replace swaps both device_id and mapped entity_id in automation config',
     autoAfterDev.includes('dev_plug_new') && !autoAfterDev.includes('dev_plug_old') && autoAfterDev.includes('switch.new_plug'), autoAfterDev);
@@ -3884,13 +3884,13 @@ test('0.20.0 Replace device & broken-entity suggestions: Problems drawer, Impact
   // 4. Phone viewport (412x860): Replace dialog stacks cleanly with no horizontal overflow
   await page.setViewportSize({ width: 412, height: 860 });
   await el(page, (b) => b._repOpen({ mode: 'device', from: 'dev_plug_new' }));
-  await fbq(page, '.modal .repdlg').waitFor({ timeout: 5000 });
+  await fbq(page, '.page .repdlg').waitFor({ timeout: 5000 });
   const mob = await el(page, (b) => {
-    const dlg = b._$.modal.querySelector('.repdlg');
+    const dlg = b._$.page.querySelector('.repdlg');
     return { overflow: dlg.scrollWidth - dlg.clientWidth, w: Math.round(dlg.getBoundingClientRect().width) };
   });
   check('0.20.0 phone viewport: Replace dialog fits cleanly with no horizontal overflow', mob.overflow <= 2 && mob.w <= 412, mob);
-  await el(page, (b) => b._closeModal());
+  await el(page, (b) => b._pageToBoard());
   // 5. _renderRaw drops its subscription only once when an error event arrives before subscribeMessage resolves
   const unsubOnce = await el(page, async (b) => {
     let unsubs = 0;
@@ -3963,9 +3963,9 @@ test('0.21.0 Replace: the job in order, one primary that says why it is off, no 
   await fake.notifyStore({ what: 'mode', mode: 'full', client: '' });
   await until(() => el(page, (b) => b._full() || null), 5000);
   await el(page, (b) => b._repOpen({}));
-  await fbq(page, '.modal .repdlg').waitFor({ timeout: 5000 });
+  await fbq(page, '.page .repdlg').waitFor({ timeout: 5000 });
   const first = await el(page, (b) => {
-    const d = b._$.modal.querySelector('.repdlg'), go = d.querySelector('[data-act="rep-apply"]');
+    const d = b._$.page.querySelector('.repdlg'), go = d.querySelector('[data-act="rep-apply"]');
     return {
       sections: [...d.querySelectorAll('.repbody > .fbsec > h4')].map((h) => h.textContent),
       mode: d.querySelector('.repmode [role="radiogroup"] [aria-checked="true"]').textContent,
@@ -3977,16 +3977,16 @@ test('0.21.0 Replace: the job in order, one primary that says why it is off, no 
   check('0.21.0 Replace: Replace is off and says why until both are picked', first.off && /Pick both/.test(first.why), first);
   await el(page, (b) => { b._repPick('rep_from_ent', 'cover.garage_door'); b._repPick('rep_to_ent', 'cover.garage_door_new'); });
   await repScanned(page);
-  const order = await el(page, (b) => [...b._$.modal.querySelectorAll('.repbody > .fbsec > h4')].map((h) => h.textContent).join('|'));
+  const order = await el(page, (b) => [...b._$.page.querySelectorAll('.repbody > .fbsec > h4')].map((h) => h.textContent).join('|'));
   check('0.21.0 Replace: What changes comes last, once both are picked', order === "What's being replaced|Replace with|Where|What changes", order);
   const after = await el(page, (b) => {
-    const d = b._$.modal.querySelector('.repdlg'), go = d.querySelector('[data-act="rep-apply"]');
+    const d = b._$.page.querySelector('.repdlg'), go = d.querySelector('[data-act="rep-apply"]');
     return { off: go.disabled, text: go.textContent, why: d.querySelector('#fbdlgwhy').textContent, pair: (d.querySelector('.reppair') || {}).textContent || '', rows: d.querySelectorAll('.repsec label.fbrow input[name="rep_item_chk"]').length };
   });
   check('0.21.0 Replace: once it has looked, the one primary says how many places, the pair is shown, each place a row with its tick',
     !after.off && /^Replace in \d+ places?$/.test(after.text) && after.why === '' && after.rows > 0 && /^\s*cover\.garage_door\s+cover\.garage_door_new\s*$/.test(after.pair), after);
-  await el(page, (b) => b._$.modal.querySelectorAll('input[name="rep_item_chk"]').forEach((i) => { if (i.checked) i.click(); }));
-  const none = await el(page, (b) => ({ off: b._$.modal.querySelector('[data-act="rep-apply"]').disabled, why: b._$.modal.querySelector('#fbdlgwhy').textContent }));
+  await el(page, (b) => b._$.page.querySelectorAll('input[name="rep_item_chk"]').forEach((i) => { if (i.checked) i.click(); }));
+  const none = await el(page, (b) => ({ off: b._$.page.querySelector('[data-act="rep-apply"]').disabled, why: b._$.page.querySelector('#fbdlgwhy').textContent }));
   check('0.21.0 Replace: nothing ticked, Replace is off and says so', none.off && /Tick at least one/.test(none.why), none);
   check('0.21.0 Replace: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
@@ -4265,7 +4265,7 @@ test('0.22.0 Snapshots: put one back, only what\'s ticked', async ({ browser, fa
   await el(page, (b) => b._snapOpen());
   await fbq(page, `.snapdlg [data-act="snap-plan"][data-id="${id}"]`).click();
   await fbq(page, '.snapdlg .snaptick').first().waitFor({ timeout: 10000 });
-  const rows = await el(page, (b) => [...b._$.modal.querySelectorAll('.snapdlg .fbrow')].map((r) => ({ t: r.querySelector('.fbrt').textContent, s: r.querySelector('.fbrs').textContent, on: !!(r.querySelector('.snaptick') || {}).checked })));
+  const rows = await el(page, (b) => [...b._$.page.querySelectorAll('.snapdlg .fbrow')].map((r) => ({ t: r.querySelector('.fbrt').textContent, s: r.querySelector('.fbrs').textContent, on: !!(r.querySelector('.snaptick') || {}).checked })));
   const renamed = rows.find((r) => /Renamed since|left open/i.test(r.t)), added = rows.find((r) => /Added since/.test(r.t));
   check('0.22.0 the plan says, in words, what changed since (ticked) and what was added since (not ticked)', renamed && renamed.on && /changed since/.test(renamed.s) && added && !added.on && /delete it/.test(added.s), rows);
   const before = (fake.snaps || []).length;
@@ -4487,7 +4487,7 @@ test('0.22.2 Put back: a failure after the dialog was closed is said, not thrown
   fake.snapFail = true;
   await el(page, (b) => { b._$.toast.hidden = true; });   // (not the import's toast, if it's still up)
   await fbq(page, '.snapdlg [data-act="snap-go"]').click();
-  await el(page, (b) => b._closeModal());
+  await el(page, (b) => b._pageToBoard());   // (0.37.0: the page left, as the dialog was closed)
   go();
   const toast = await until(async () => { const t = await el(page, (b) => (b._$.toast.hidden ? '' : b._$.toast.textContent)); return /Could not put/.test(t) ? t : null; }, 15000).catch(() => '');
   fake.snapFail = false; fake.snapGate = null;
@@ -4515,23 +4515,23 @@ test('0.23.0 Snapshots (laid out again in 0.23.1): three groups, Delete asked in
   ];
   await el(page, (b) => b._snapOpen());
   await fbq(page, '.snapdlg .snaplist section.snapgrp').first().waitFor({ timeout: 8000 });
-  const groups = await el(page, (b) => [...b._$.modal.querySelectorAll('.snaplist > section.snapgrp')].map((s) => ({
+  const groups = await el(page, (b) => [...b._$.page.querySelectorAll('.snaplist > section.snapgrp')].map((s) => ({
     key: s.dataset.key, head: s.querySelector('h4').textContent, rows: [...s.querySelectorAll('.fbrow')].map((r) => r.dataset.key),
   })));
   check('0.23.0 Snapshots dialog shows three separate groups in order: Named, Before a change, On opening',
     groups.map((g) => g.key).join() === 'named,write,open' && groups[0].rows.join() === 'sn1'
     && groups[1].rows.join() === 'sw2,sw1' && groups[2].rows.join() === 'so3,so2,so1', groups);
   // 0.23.1: what an automatic snapshot came before, in words (never the gateway's code)
-  const subs = await el(page, (b) => [...b._$.modal.querySelectorAll('.snaplist section[data-key="write"] .fbrs')].map((x) => x.textContent));
+  const subs = await el(page, (b) => [...b._$.page.querySelectorAll('.snaplist section[data-key="write"] .fbrs')].map((x) => x.textContent));
   check('0.23.1 Before a change rows say what they came before in words, not internal codes',
     subs.some((t) => /Before saving an automation/.test(t)) && subs.some((t) => /Before making a label/.test(t)) && !subs.some((t) => /\w\.\w/.test(t.split('·')[0])), subs);
   // 0.23.1: each row: Put back… and a quiet delete icon; the red is only on the confirm
-  const rowActs = await el(page, (b) => [...b._$.modal.querySelectorAll('.fbrow[data-key="sn1"] [data-act]')].map((x) => x.dataset.act + ':' + [...x.classList].filter((c) => /fbb-/.test(c)).join('/')));
+  const rowActs = await el(page, (b) => [...b._$.page.querySelectorAll('.fbrow[data-key="sn1"] [data-act]')].map((x) => x.dataset.act + ':' + [...x.classList].filter((c) => /fbb-/.test(c)).join('/')));
   check('0.23.1 a row has Put back… and a delete icon (not a red button)', rowActs.join() === 'snap-plan:fbb-text,snap-del:fbb-icon', rowActs);
 
   // Delete: asked in the row itself, naming it and saying it can't be undone; nothing goes before confirming
   await fbq(page, '.snapdlg [data-act="snap-del"][data-id="sn1"]').click();
-  const ask = await el(page, (b) => { const r = b._$.modal.querySelector('.fbrow.snapdel'); return r ? { key: r.dataset.key, text: r.textContent, focus: b.shadowRoot.activeElement && b.shadowRoot.activeElement.dataset.act } : null; });
+  const ask = await el(page, (b) => { const r = b._$.page.querySelector('.fbrow.snapdel'); return r ? { key: r.dataset.key, text: r.textContent, focus: b.shadowRoot.activeElement && b.shadowRoot.activeElement.dataset.act } : null; });
   check('0.23.0 Delete opens a confirmation that names the snapshot and says it can\'t be undone',
     ask && ask.key === 'sn1' && /Before rewiring/.test(ask.text) && /can't be undone/i.test(ask.text) && ask.focus === 'snap-del-go', ask);
   check('0.23.0 ... nothing is deleted before confirming', fake.snaps.some((x) => x.meta.id === 'sn1'));
@@ -4547,15 +4547,15 @@ test('0.23.0 Snapshots (laid out again in 0.23.1): three groups, Delete asked in
 
   // how many to keep: in the group's heading; a smaller number asks first, saying how many go
   const sel = '.snapdlg section[data-key="open"] .snapkeep select';
-  check('0.23.0 Retention: the group offers 1 to 100, and nothing below 1', await el(page, (b) => [...b._$.modal.querySelector('section[data-key="open"] .snapkeep select').options].every((o) => +o.value >= 1 && +o.value <= 100)));
+  check('0.23.0 Retention: the group offers 1 to 100, and nothing below 1', await el(page, (b) => [...b._$.page.querySelector('section[data-key="open"] .snapkeep select').options].every((o) => +o.value >= 1 && +o.value <= 100)));
   await fbq(page, sel).selectOption('1');
-  const retAsk = await el(page, (b) => { const a = b._$.modal.querySelector('section[data-key="open"] .snapask'); return a ? a.textContent : ''; });
+  const retAsk = await el(page, (b) => { const a = b._$.page.querySelector('section[data-key="open"] .snapask'); return a ? a.textContent : ''; });
   check('0.23.0 Retention settings: first Save asks to confirm the prune count before deleting anything',
     /deletes the 2 oldest snapshots taken on opening/.test(retAsk) && /Delete 2/.test(retAsk) && fake.snaps.filter((x) => x.meta.reason === 'open').length === 3, { retAsk });
   await fbq(page, '.snapdlg [data-act="snap-ret-go"]').click();
   await until(async () => (fake.snapPolicy && fake.snapPolicy.keep_open === 1) || null, 5000);
   await fbq(page, '.snapdlg .snaplist section[data-key="open"]').waitFor({ timeout: 8000 });
-  const afterRet = { openIds: fake.snaps.filter((x) => x.meta.reason === 'open').map((x) => x.meta.id), policy: fake.snapPolicy, shown: await el(page, (b) => b._$.modal.querySelector('section[data-key="open"] .snapkeep select').value) };
+  const afterRet = { openIds: fake.snaps.filter((x) => x.meta.reason === 'open').map((x) => x.meta.id), policy: fake.snapPolicy, shown: await el(page, (b) => b._$.page.querySelector('section[data-key="open"] .snapkeep select').value) };
   check('0.23.0 Retention settings: confirming prunes oldest On opening snapshots at once and updates the policy',
     afterRet.openIds.join() === 'so3' && afterRet.policy.keep_open === 1 && afterRet.shown === '1', afterRet);
   await fbq(page, '.snapdlg section[data-key="write"] .snapkeep select').selectOption('30');
@@ -5345,7 +5345,7 @@ test('0.23.2 click away closes the drawer; Node-RED\'s page; an unchanged snapsh
   const two = { a, b: await el(page, (bb) => bb._snaps.take('open')) };
   check('0.23.2 an On opening snapshot of an unchanged home isn\'t kept twice, but is marked checked', two.a.stored && !two.b.stored && two.b.snapshot.id === two.a.snapshot.id && two.b.snapshot.checked >= two.a.snapshot.at, two);
   await el(page, (bb) => bb._snapOpen());
-  const rowText = await until(() => el(page, (bb, id) => { const r = bb._$.modal.querySelector(`.snapdlg [data-key="${id}"]`); return (r && r.textContent) || null; }, two.a.snapshot.id), 5000).catch(() => '');
+  const rowText = await until(() => el(page, (bb, id) => { const r = bb._$.page.querySelector(`.snapdlg [data-key="${id}"]`); return (r && r.textContent) || null; }, two.a.snapshot.id), 5000).catch(() => '');
   check('0.23.2 ... and the Snapshots dialog says it was checked, unchanged', /unchanged when checked/.test(rowText || ''), rowText);
   check('0.23.2 click away, Node-RED, checked: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
@@ -6383,33 +6383,33 @@ test('0.36.0 Labels: alike merged and undone, taken off, unused deleted, a funct
   await until(() => el(page, (b, ids) => ids.every((x) => b._labelMap.has(x)) || null, [porch, dash, unused]), 15000);
   await el(page, (b) => b._loadRegistries());
   await fbq(page, '.lnav [data-act="lm-open"]').click();
-  const text = (key) => el(page, (b, k) => { const x = b._$.modal.querySelector(`.fbsec[data-key="${k}"]`); return x ? x.textContent.replace(/\s+/g, ' ') : ''; }, key);
+  const text = (key) => el(page, (b, k) => { const x = b._$.page.querySelector(`.fbsec[data-key="${k}"]`); return x ? x.textContent.replace(/\s+/g, ' ') : ''; }, key);
   const alike = await until(async () => { const x = await text('alike'); return /hg-porch/.test(x) ? x : null; }, 15000);
   check('0.36.0 labels alike by name, the one with fewer merged into the one with more', /"hg-porch" is alike to "HG Porch"/.test(alike) && /hg-porch: 1 other entity, 1 area · HG Porch: 2 other entities/.test(alike), alike);
   check('0.36.0 a label nothing has is listed', /HG unused/.test(await text('unused')), await text('unused'));
   // merge, from the row
-  await fbq(page, `.modal .fbsec[data-key="alike"] [data-act="lm-merge"][data-lid="${dash}"]`).click();
-  await fbq(page, '.modal [data-act="lm-merge-go"]:not([disabled])').click();
+  await fbq(page, `.page .fbsec[data-key="alike"] [data-act="lm-merge"][data-lid="${dash}"]`).click();
+  await fbq(page, '.page [data-act="lm-merge-go"]:not([disabled])').click();
   await until(() => (!fake.labels.some((l) => l.label_id === dash) && (fake.entities.get('light.bed_light').labels || []).includes(porch)) || null, 15000);
   check('0.36.0 merged: the entity and the area have the label merged into, the old label deleted',
     (fake.entities.get('light.bed_light').labels || []).join() === porch && fake.areas.find((a) => a.area_id === 'kitchen').labels.join() === porch && !fake.labels.some((l) => l.name === 'hg-porch'),
     { ent: fake.entities.get('light.bed_light').labels, area: fake.areas.find((a) => a.area_id === 'kitchen').labels });
-  await until(() => el(page, (b) => { const h = b._$.modal.querySelector('#fbdlgtitle'); return (h && /HG Porch/.test(h.textContent) && /bed_light/.test(b._$.modal.textContent)) || null; }), 10000).catch(() => null);
-  check('0.36.0 ... then the label merged into is open, with what has it now', /HG Porch/.test(await el(page, (b) => { const h = b._$.modal.querySelector('#fbdlgtitle'); return h ? h.textContent : ''; })) && /bed_light/.test(await el(page, (b) => b._$.modal.textContent)), null);
+  await until(() => el(page, (b) => { const h = b._$.page.querySelector('.pgh'); return (h && /HG Porch/.test(h.textContent) && /bed_light/.test(b._$.page.textContent)) || null; }), 10000).catch(() => null);
+  check('0.36.0 ... then the label merged into is open, with what has it now', /HG Porch/.test(await el(page, (b) => { const h = b._$.page.querySelector('.pgh'); return h ? h.textContent : ''; })) && /bed_light/.test(await el(page, (b) => b._$.page.textContent)), null);
   await el(page, (b) => b._undo());
   const back = await until(() => { const l = fake.labels.find((x) => x.name === 'hg-porch'); return l && (fake.entities.get('light.bed_light').labels || []).includes(l.label_id) ? l : null; }, 15000).catch(() => null);
   check('0.36.0 one Undo: the label made again (its id from its name, so often the same), given back to the entity and the area in place of the other',
     !!back && fake.entities.get('light.bed_light').labels.join() === back.label_id && fake.areas.find((a) => a.area_id === 'kitchen').labels.join() === back.label_id, { back, labels: fake.labels.map((l) => l.name) });
   // take a label off
   await el(page, (b, l) => b._lmGo('one', l), porch);
-  await fbq(page, '.modal .lmpick[data-id="light.kitchen_lights"]').check();
-  await fbq(page, '.modal [data-act="lm-off"]:not([disabled])').click();
+  await fbq(page, '.page .lmpick[data-id="light.kitchen_lights"]').check();
+  await fbq(page, '.page [data-act="lm-off"]:not([disabled])').click();
   await until(() => !(fake.entities.get('light.kitchen_lights').labels || []).includes(porch) || null, 15000);
   check('0.36.0 taken off what was ticked only', (fake.entities.get('light.ceiling_lights').labels || []).includes(porch), fake.entities.get('light.ceiling_lights').labels);
   // delete one nothing has
   await el(page, (b) => b._lmGo('list'));
-  await fbq(page, `.modal .fbsec[data-key="unused"] [data-act="lm-del"][data-lid="${unused}"]`).click();
-  await fbq(page, '.modal [data-act="lm-del-go"]:not([disabled])').click();
+  await fbq(page, `.page .fbsec[data-key="unused"] [data-act="lm-del"][data-lid="${unused}"]`).click();
+  await fbq(page, '.page [data-act="lm-del-go"]:not([disabled])').click();
   await until(() => !fake.labels.some((l) => l.label_id === unused) || null, 15000);
   check('0.36.0 a label nothing has, deleted', !fake.labels.some((l) => l.label_id === unused), null);
   // a function's label can't be merged away
@@ -6417,7 +6417,7 @@ test('0.36.0 Labels: alike merged and undone, taken off, unused deleted, a funct
   // (0.36.11) once the board is done with the delete (it draws the list again when it has heard the answer)
   await until(() => el(page, (b, u) => (b._lm && !b._lm.busy && !b._labelMap.has(u)) || null, unused), 10000).catch(() => null);
   await el(page, (b, l) => b._lmGo('merge', l), fl);
-  const off = await until(() => el(page, (b) => { const x = b._$.modal.querySelector('[data-act="lm-merge-go"]'); return (!!x && x.disabled && /function's label/.test(b._$.modal.textContent)) || null; }), 10000).catch(() => false);
+  const off = await until(() => el(page, (b) => { const x = b._$.page.querySelector('[data-act="lm-merge-go"]'); return (!!x && x.disabled && /function's label/.test(b._$.page.textContent)) || null; }), 10000).catch(() => false);
   check('0.36.0 a function\'s label is never merged away', off, null);
   check('0.36.0 Labels: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
@@ -6437,8 +6437,8 @@ test('0.36.1 Labels: what refers to a label, a hidden function, an area on a fun
   // B01: merge refused while an automation targets the label, and it says which
   await el(page, (b) => b._lmOpen());
   await el(page, (b, a) => b._lmGo('merge', a[0]).then(() => { b._lm.into = a[1]; b._lmDraw(); }), [old, neu]);
-  const mtext = await until(async () => { const t = await el(page, (b) => b._$.modal.textContent.replace(/\s+/g, ' ')); return /refer/.test(t) && !/Reading what refers/.test(t) ? t : null; }, 20000);
-  const off = await el(page, (b) => { const x = b._$.modal.querySelector('[data-act="lm-merge-go"]'); return !!x && x.disabled; });
+  const mtext = await until(async () => { const t = await el(page, (b) => b._$.page.textContent.replace(/\s+/g, ' ')); return /refer/.test(t) && !/Reading what refers/.test(t) ? t : null; }, 20000);
+  const off = await el(page, (b) => { const x = b._$.page.querySelector('[data-act="lm-merge-go"]'); return !!x && x.disabled; });
   check('0.36.1 B01 a label an automation refers to: merge refused, the automation named', off && /HG targets/.test(mtext) && /targets it/.test(mtext), mtext);
   const writes = fake.calls ? fake.calls.filter((c) => /label_registry\/delete/.test(c.type || '')).length : 0;
   await el(page, (b) => b._lmMergeGo());
@@ -6446,10 +6446,10 @@ test('0.36.1 Labels: what refers to a label, a hidden function, an area on a fun
   // B02: a hidden function's label (its layout kept) is a function's, not a plain label
   await el(page, (b, l) => { b._data.layouts[l] = { nodes: {} }; }, hid);
   await el(page, (b) => b._lmGo('list'));
-  const tagged = await el(page, (b, l) => { const r = b._$.modal.querySelector(`[data-key="lbl-${l}"]`); return r ? r.textContent : ''; }, hid);
-  const unused = await el(page, (b) => { const x = b._$.modal.querySelector('.fbsec[data-key="unused"]'); return x ? x.textContent : ''; });
+  const tagged = await el(page, (b, l) => { const r = b._$.page.querySelector(`[data-key="lbl-${l}"]`); return r ? r.textContent : ''; }, hid);
+  const unused = await el(page, (b) => { const x = b._$.page.querySelector('.fbsec[data-key="unused"]'); return x ? x.textContent : ''; });
   await el(page, (b, l) => b._lmGo('merge', l), hid);
-  const hidOff = await until(() => el(page, (b) => { const x = b._$.modal.querySelector('[data-act="lm-merge-go"]'); return x && x.disabled && /function's label/.test(b._$.modal.textContent) ? true : null; }), 15000);
+  const hidOff = await until(() => el(page, (b) => { const x = b._$.page.querySelector('[data-act="lm-merge-go"]'); return x && x.disabled && /function's label/.test(b._$.page.textContent) ? true : null; }), 15000);
   check('0.36.1 B02 a hidden function\'s label: tagged, not listed as nothing has it, never merged away', /Hidden function/.test(tagged) && !/HG hidden fn/.test(unused) && hidOff, { tagged, unused });
   // B13: an area isn't given a function's label; an entity picked with it is
   const fl = await el(page, (b) => b._data.functions[0]);
@@ -6506,7 +6506,7 @@ test('0.36.3 Replace: what changed since the scan isn\'t written over, two made 
   await until(() => el(page, (b) => (b._rep && !b._rep.scanning && b._rep.plan) || null), 10000);
   const plan = await el(page, (b) => ({ items: b._rep.plan.items.map((x) => x.id), manual: b._rep.plan.manual.map((x) => [x.id, x.reason]), lay: b._rep.plan.layouts.length }));
   check('0.36.3 (D06) a scene that would set one light two ways is listed to change by hand, not written', plan.manual.some(([id, why]) => id === 'scene.both_lights' && why === 'conflict') && !plan.items.includes('scene.both_lights')
-    && /would become one/.test(await el(page, (b) => b._$.modal.textContent)), plan);
+    && /would become one/.test(await el(page, (b) => b._$.page.textContent)), plan);
   // edited in Home Assistant's editor after the scan (D07)
   fake.autos[cfgId].alias = 'Edited elsewhere';
   page.allowFail = [/./];
@@ -6517,7 +6517,7 @@ test('0.36.3 Replace: what changed since the scan isn\'t written over, two made 
     fake.autos[cfgId].alias === 'Edited elsewhere' && JSON.stringify(fake.autos[cfgId]).includes('light.bed_light'), fake.autos[cfgId]);
   const layAfter = await el(page, (b, l) => JSON.stringify(b._data.layouts[l].nodes), garage);
   check('0.36.3 ... and with it not changed, the function\'s layout still names the bed light', plan.lay > 0 && layAfter === layBefore && layAfter.includes('light.bed_light'), { lay: plan.lay, layBefore, layAfter });
-  const said = await el(page, (b) => ({ open: !b._$.modal.hidden, text: b._$.modal.textContent.replace(/\s+/g, ' '), steps: b._hist ? b._hist.length : null }));
+  const said = await el(page, (b) => ({ open: !!(b._page && b._page.page === 'replace'), text: b._$.page.textContent.replace(/\s+/g, ' '), steps: b._hist ? b._hist.length : null }));
   check('0.36.12 Replace: with one item changed since the scan nothing is changed, the other automation neither, and the dialog stays open saying to scan again',
     !JSON.stringify(fake.autos.fbfb_other_bed).includes('light.ceiling_lights') && said.open && /changed somewhere else since the scan/.test(said.text) && /Scan again/.test(said.text), { other: fake.autos.fbfb_other_bed, said: said.text.slice(-300) });
   check('0.36.3 ... the scene too, untouched', fake.sceneCfgs.both.entities['light.bed_light'].state === 'on');
@@ -6525,7 +6525,7 @@ test('0.36.3 Replace: what changed since the scan isn\'t written over, two made 
   await el(page, (b) => { b._store.changed('cfg:'); return b._repScan(); });
   await until(() => el(page, (b) => (b._rep && !b._rep.scanning && b._rep.plan && !b._rep.err) || null), 10000);
   await fbq(page, '.repdlg [data-act="rep-apply"]').click();
-  await until(() => el(page, (b) => b._$.modal.hidden || null), 10000);
+  await until(() => el(page, (b) => (!b._page || b._page.page !== 'replace') || null), 10000);
   check('0.36.12 ... scanned again, both automations are changed, the edit made elsewhere kept',
     fake.autos[cfgId].alias === 'Edited elsewhere' && !JSON.stringify(fake.autos[cfgId]).includes('light.bed_light') && JSON.stringify(fake.autos.fbfb_other_bed).includes('light.ceiling_lights'), [fake.autos[cfgId], fake.autos.fbfb_other_bed]);
   await el(page, (b) => b._undo());
@@ -6542,7 +6542,7 @@ test('0.36.3 Replace: what changed since the scan isn\'t written over, two made 
   await fbq(page, '.repdlg [data-act="rep-scope"][data-v="home"]').click();
   await until(() => el(page, (b) => (b._rep && !b._rep.scanning && b._rep.plan && b._rep.plan.items.length >= 2) || null), 10000);
   await fbq(page, '.repdlg [data-act="rep-apply"]').click();
-  await until(() => el(page, (b) => b._$.modal.hidden || null), 10000);
+  await until(() => el(page, (b) => (!b._page || b._page.page !== 'replace') || null), 10000);
   await fake.idle(400);
   fake.api = api0;
   const layFail = await el(page, (b, l) => JSON.stringify(b._data.layouts[l].nodes), garage);
@@ -6668,9 +6668,9 @@ test('0.36.9 Labels: merging into a function\'s label leaves areas out, and the 
   await el(page, (b) => b._loadRegistries());
   await el(page, (b) => b._lmOpen());
   await el(page, (b, a) => b._lmGo('merge', a[0]).then(() => { b._lm.into = a[1]; b._lmDraw(); }), [from, fl]);
-  const said = await until(() => el(page, (b) => { const w = b._$.modal.querySelector('.dwarn'); const go = b._$.modal.querySelector('[data-act="lm-merge-go"]'); return w && go && !go.disabled ? w.textContent.replace(/\s+/g, ' ') : null; }), 20000);
+  const said = await until(() => el(page, (b) => { const w = b._$.page.querySelector('.dwarn'); const go = b._$.page.querySelector('[data-act="lm-merge-go"]'); return w && go && !go.disabled ? w.textContent.replace(/\s+/g, ' ') : null; }), 20000);
   check('0.36.9 (C06) into a function\'s label: the merge is allowed, and says the area with the label is left out', /Kitchen/.test(said) && /left out/.test(said), said);
-  await fbq(page, '.modal [data-act="lm-merge-go"]:not([disabled])').click();
+  await fbq(page, '.page [data-act="lm-merge-go"]:not([disabled])').click();
   await until(() => !fake.labels.some((l) => l.label_id === from) || null, 15000);
   const area = fake.areas.find((a) => a.area_id === 'kitchen').labels || [], ent = fake.entities.get('light.bed_light').labels || [];
   check('0.36.9 (C06) merged: the entity has the function\'s label; the area has neither label; the merged label is deleted',
@@ -6743,6 +6743,128 @@ test('0.37.0 the board opens on Home: a card per function, what needs you first;
   await page.waitForFunction(() => { const b = document.querySelector('functions-board'); return !!(b && b._data && !b._booting); }, null, { timeout: 30000 });
   check('0.37.0 opened at a function\'s address, the board shows that function', (await el(page, (b) => ({ p: !!b._page, cur: b._data.ui.current, hidden: b._$.page.hidden }))).cur === garage && !(await el(page, (b) => !!b._page)), await at());
   check('0.37.0 nothing unknown asked', fake.unknown.length === 0, fake.unknown);
+  await ctx.close();
+});
+
+test('0.37.0 Labels, Snapshots and Replace are pages: each view an address, Back and Forward, what\'s picked kept, narrow', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  page.allowFail = [/^functions_board\/snapshot_take$/];
+  const garage = await openFn(page, /garage/i);
+  const at = () => page.evaluate(() => location.pathname);
+  const on = (name, n) => until(() => el(page, (b, [nm, k]) => (b._page && b._page.page === nm && (k == null || b._page.parts.length === k)) || null, [name, n == null ? null : n]), 8000).catch(() => null);
+  const mk = async (name) => (await ws(page, { type: 'config/label_registry/create', name })).label_id;
+  const porch = await mk('HG Porch'), dash = await mk('hg-porch');
+  await ws(page, { type: 'config/entity_registry/update', entity_id: 'light.ceiling_lights', labels: [porch] });
+  await ws(page, { type: 'config/entity_registry/update', entity_id: 'light.bed_light', labels: [dash] });
+  await until(() => el(page, (b, ids) => ids.every((x) => b._labelMap.has(x)) || null, [porch, dash]), 15000);
+  await el(page, (b) => b._loadRegistries());
+
+  // Labels: the list, a label, its merge, each an address; no dialog
+  await fbq(page, '.lnav [data-act="lm-open"]').click();
+  await fbq(page, '.page .lmdlg .fbsec[data-key="all"]').waitFor({ timeout: 10000 });
+  const lm = await el(page, (b) => ({ modal: b._$.modal.hidden, title: b._$.title.textContent.trim(), nav: (b._$.list.querySelector('.lnav [aria-current="page"]') || {}).textContent, inert: b._$.vp.inert }));
+  check('0.37.0 Labels opens as a page at its own address, not a dialog: its name in the bar, its place marked in the column',
+    lm.modal && lm.title === 'Labels' && /Labels/.test(lm.nav || '') && lm.inert && (await at()) === '/functions/-/labels', { lm, at: await at() });
+  await el(page, (b, l) => b._lmGo('one', l), dash);
+  await fbq(page, '.page .lmdlg .lmpick').first().waitFor({ timeout: 8000 });
+  check('0.37.0 a label is an address under it, named in a heading on the page', (await at()) === '/functions/-/labels/' + dash && /hg-porch/.test(await fbq(page, '.page .pgh').innerText()), await at());
+  await el(page, (b, l) => { b._lmGo('merge', l); }, dash);
+  await on('labels', 2);
+  check('0.37.0 ... and its merge under that', (await at()) === '/functions/-/labels/' + dash + '/merge', await at());
+  await fbq(page, '.page .dft [data-act="modal-cancel"]').click();
+  await on('labels', 1);
+  check('0.37.0 Cancel in a page\'s foot goes up one view (the label), with nothing closed', (await at()) === '/functions/-/labels/' + dash && (await fbq(page, '.page .lmdlg .lmpick').count()) > 0, await at());
+  await page.goBack();
+  await on('labels', 2);
+  check('0.37.0 Back is the merge again', (await at()) === '/functions/-/labels/' + dash + '/merge' && (await fbq(page, '.page [data-act="lm-merge-go"]').count()) === 1, await at());
+  await page.goBack(); await on('labels', 1);
+  await page.goBack(); await on('labels', 0);
+  check('0.37.0 ... then the label, then the list', (await at()) === '/functions/-/labels' && (await fbq(page, '.page .lmdlg .fbsec[data-key="all"]').count()) === 1, await at());
+  // opened at a merge's address (a reload, a link): the view, with what refers to the label read as from the list
+  await page.goto('http://fake.ha/functions/-/labels/' + dash + '/merge');
+  await page.waitForFunction(() => { const b = document.querySelector('functions-board'); return !!(b && b._data && !b._booting); }, null, { timeout: 30000 });
+  const mrg = await until(() => el(page, (b) => { const go = b._$.page.querySelector('[data-act="lm-merge-go"]'); return (go && b._lm && b._lm.chk && !b._lm.chk.busy && { view: b._lm.view, lid: b._lm.lid }) || null; }), 20000).catch(() => null);
+  check('0.37.0 opened at a merge\'s address, the board shows that merge and has read what refers to the label', !!mrg && mrg.view === 'merge' && mrg.lid === dash, mrg || await el(page, (b) => ({ at: location.pathname, pg: b._page, lm: b._lm && { view: b._lm.view, lid: b._lm.lid, chk: b._lm.chk }, has: [...b._labelMap.keys()], toast: b._$.toast.textContent })));
+  // a label that's gone: the list, saying so, the address put right
+  await page.evaluate(() => { history.pushState(null, '', '/functions/-/labels/not_a_label'); window.dispatchEvent(new CustomEvent('location-changed', { detail: {} })); });
+  const gone = await toastSaid(page, /no label "not_a_label"/);
+  check('0.37.0 a label that isn\'t there is the list of labels, with a word about it and the address put right', !!gone && (await at()) === '/functions/-/labels' && (await el(page, (b) => b._lm && b._lm.view)) === 'list', { gone, at: await at() });
+
+  // Snapshots: the list, and putting one back at its id
+  await openFn(page, /garage/i);
+  await el(page, async (b) => { b._fbMode = 'full'; await b._snaps.take('named', { name: 'Before the change' }); });
+  const sid = fake.snaps[fake.snaps.length - 1].meta.id;
+  await el(page, async (b, aid) => { const cfg = Object.assign({}, await b._api('GET', `config/automation/config/${aid}`), { alias: 'Renamed since' }); await b._w.saveConfig('automation', aid, cfg); }, Object.keys(fake.autos).find((k) => /left open/i.test(fake.autos[k].alias || '')));
+  await fbq(page, '.lnav [data-act="snap-open"]').click();
+  await fbq(page, `.page .snapdlg [data-act="snap-plan"][data-id="${sid}"]`).waitFor({ timeout: 10000 });
+  check('0.37.0 Snapshots opens as a page at its own address', (await el(page, (b) => b._$.modal.hidden && b._$.title.textContent.trim())) === 'Snapshots' && (await at()) === '/functions/-/snapshots', await at());
+  await fbq(page, `.page .snapdlg [data-act="snap-plan"][data-id="${sid}"]`).click();
+  await fbq(page, '.page .snapdlg .snaptick').first().waitFor({ timeout: 10000 }).catch(() => null);
+  check('0.37.0 putting one back is an address under it, the snapshot named in a heading with what would change listed', (await at()) === '/functions/-/snapshots/' + sid && (await fbq(page, '.page .snaptick').count()) > 0 && /Put back/.test(await fbq(page, '.page .pgh').innerText().catch(() => '')), await at());
+  await page.goBack();
+  await fbq(page, '.page .snapdlg .snaplist section.snapgrp').first().waitFor({ timeout: 8000 }).catch(() => null);
+  check('0.37.0 Back is the list of snapshots', (await at()) === '/functions/-/snapshots' && (await fbq(page, '.page .snaptick').count()) === 0 && (await fbq(page, '.page .snapdlg .snaplist section.snapgrp').count()) > 0, await at());
+  await page.goForward();
+  await fbq(page, '.page .snapdlg .snaptick').first().waitFor({ timeout: 10000 }).catch(() => null);
+  check('0.37.0 Forward makes the plan again', (await at()) === '/functions/-/snapshots/' + sid && (await el(page, (b) => !!(b._snr && b._snr.plan && b._snr.plan.length))), await at());
+  // opened at a snapshot's address: its plan, named once the list is read
+  await page.goto('http://fake.ha/functions/-/snapshots/' + sid);
+  await page.waitForFunction(() => { const b = document.querySelector('functions-board'); return !!(b && b._data && !b._booting); }, null, { timeout: 30000 });
+  await fbq(page, '.page .snapdlg .snaptick').first().waitFor({ timeout: 15000 });
+  const named = await until(async () => { const t = await fbq(page, '.page .pgh').innerText(); return /today|yesterday|\d/i.test(t) ? t : null; }, 8000).catch(() => null);
+  check('0.37.0 opened at a snapshot\'s address, the board shows its plan and says which snapshot', !!named, named);
+  await el(page, (b) => { b._fbMode = 'full'; b._snapDraw(); });
+  const histBefore = await page.evaluate(() => history.length);
+  await fbq(page, '.page .snapdlg [data-act="snap-go"]:not([disabled])').click();
+  await until(async () => ((await at()) === '/functions/-/snapshots' && (await fbq(page, '.page .snapdlg .snaplist section.snapgrp').count()) > 0) || null, 15000).catch(() => null);
+  check('0.37.0 put back, the page is the list again (its address in the plan\'s place, so Back isn\'t the plan just carried out)',
+    (await at()) === '/functions/-/snapshots' && (await el(page, (b) => !!(b._snr && b._snr.view === 'list' && b._snr.list))) && /Renamed since/.test(JSON.stringify(fake.autos)) === false
+      && (await page.evaluate(() => history.length)) === histBefore, { at: await at(), histBefore, now: await page.evaluate(() => history.length) });
+
+  // Replace: a page; what's picked is the page's own and stays while it shows
+  await openFn(page, /garage/i);
+  await el(page, (b) => { b._fbMode = 'full'; });
+  await el(page, (b) => b._repOpen({ from: 'cover.garage_door' }));
+  await fbq(page, '.page .repdlg .repbody').waitFor({ timeout: 8000 });
+  const rep = await el(page, (b) => ({ modal: b._$.modal.hidden, title: b._$.title.textContent.trim(), from: b._rep && b._rep.fromEnt, cancel: b._$.page.querySelectorAll('[data-act="modal-cancel"]').length, go: b._$.page.querySelectorAll('.dft [data-act="rep-apply"]').length }));
+  check('0.37.0 Replace opens as a page at its own address with what was asked for picked, one primary in its foot and no Cancel',
+    rep.modal && rep.title === 'Replace entity or device' && rep.from === 'cover.garage_door' && rep.cancel === 0 && rep.go === 1 && (await at()) === '/functions/-/replace', { rep, at: await at() });
+  await el(page, (b) => { b._$.page.querySelector('.repdlg').dataset.same = '1'; b._renderList(); b._aboutModal(); b._closeModal(); });
+  const kept = await el(page, (b) => ({ from: b._rep && b._rep.fromEnt, same: (b._$.page.querySelector('.repdlg') || { dataset: {} }).dataset.same }));
+  check('0.37.0 the column drawn again, and a dialog opened and closed over the page, leave what\'s picked and the page as they are', kept.from === 'cover.garage_door' && kept.same === '1', kept);
+  await fbq(page, '.lnav [data-act="go-home"]').click();
+  await on('home');
+  check('0.37.0 leaving the page lets go of what was picked', (await el(page, (b) => b._rep)) === null);
+  await page.goBack();
+  await fbq(page, '.page .repdlg .repbody').waitFor({ timeout: 8000 });
+  check('0.37.0 ... and Back to its address is Replace with nothing picked', (await at()) === '/functions/-/replace' && (await el(page, (b) => b._rep && b._rep.fromEnt)) === '', await at());
+
+  // narrow: each page fits, its foot's button in sight
+  await page.setViewportSize({ width: 412, height: 844 });
+  const fits = [];
+  for (const [name, open, sel] of [
+    ['labels', (b) => b._lmOpen(), '.page .lmdlg .fbsec'], ['a label', [(b, l) => b._lmGo('one', l), dash], '.page .lmdlg .lmpick'], ['merge', [(b, l) => { b._lmGo('merge', l); }, dash], '.page [data-act="lm-merge-go"]'],
+    ['snapshots', (b) => { b._snapOpen(); }, '.page .snapdlg .snaplist section.snapgrp'], ['replace', (b) => b._repOpen({ from: 'cover.garage_door' }), '.page .repdlg .repbody'],
+  ]) {
+    if (Array.isArray(open)) await el(page, open[0], open[1]); else await el(page, open);
+    await fbq(page, sel).first().waitFor({ timeout: 10000 });
+    await page.waitForTimeout(150);
+    const m = await el(page, (b) => {
+      const pg = b._$.page, r = pg.getBoundingClientRect(), go = pg.querySelector('.dft .fbb-primary');
+      const out = [...pg.querySelectorAll('.fbpage *')].filter((x) => { const q = x.getBoundingClientRect(); return q.width > 0 && (q.right > r.right + 1 || q.left < r.left - 1) && !x.closest('.snaplist,.repbody table,[style*="overflow"]'); }).slice(0, 3).map((x) => x.className || x.tagName);
+      const g = go && go.getBoundingClientRect();
+      return { over: pg.scrollWidth - pg.clientWidth, out, go: !go || (g.bottom <= r.bottom + 1 && g.top >= r.top && g.right <= r.right + 1) };
+    });
+    fits.push(Object.assign({ name }, m));
+  }
+  check('0.37.0 at 412 px every one of these pages fits across, with nothing reaching past its edge', fits.every((f) => f.over <= 1 && !f.out.length), fits);
+  check('0.37.0 ... and a page\'s primary button stays in sight at its foot', fits.every((f) => f.go), fits);
+  // a reload on a page's address opens that page (not Home)
+  await page.goto('http://fake.ha/functions/-/health/runs');
+  await page.waitForFunction(() => { const b = document.querySelector('functions-board'); return !!(b && b._data && !b._booting); }, null, { timeout: 30000 });
+  const re = await el(page, (b) => ({ pg: b._page, at: location.pathname }));
+  check('0.37.0 a reload on a page\'s address opens that page, at that address', re.pg && re.pg.page === 'health' && re.pg.parts.join() === 'runs' && re.at === '/functions/-/health/runs', re);
+  check('0.37.0 nothing unknown asked (pages)', fake.unknown.length === 0, fake.unknown);
   await ctx.close();
 });
 

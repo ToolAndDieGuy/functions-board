@@ -194,13 +194,22 @@ test('a11y', async ({ browser }) => {
     await audit(page, 'home health, helpers nothing uses', found);
     await el(page, (b) => b._pageToBoard());
     // 0.36.0: the label manager: the list, a label's holders (one ticked), merging
-    await el(page, (b) => b._lmOpen()); await fbq(page, '.modal .lmdlg .fbsec[data-key="all"]').waitFor({ timeout: 10000 });
+    await el(page, (b) => b._lmOpen()); await fbq(page, '.page .lmdlg .fbsec[data-key="all"]').waitFor({ timeout: 10000 });
     await audit(page, 'labels', found);
-    await el(page, (b) => b._lmGo('one', b._data.functions[0])); await fbq(page, '.modal .lmdlg .lmpick').first().check();
+    await el(page, (b) => b._lmGo('one', b._data.functions[0])); await fbq(page, '.page .lmdlg .lmpick').first().check();
     await audit(page, 'labels: a label', found);
     await el(page, (b) => b._lmGo('merge', (b._labels.find((x) => !b._data.functions.includes(x.label_id)) || b._labels[0]).label_id));
     await audit(page, 'labels: merge', found);
-    await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
+    // 0.37.0: Snapshots (the list, putting one back) and Replace as pages
+    await el(page, async (b) => { await b._snaps.take('named', { name: 'Before' }); b._snapOpen(); });
+    await fbq(page, '.page .snapdlg [data-act="snap-plan"]').first().waitFor({ timeout: 10000 });
+    await audit(page, 'snapshots', found);
+    await fbq(page, '.page .snapdlg [data-act="snap-plan"]').first().click();
+    await until(() => el(page, (b) => (b._snr && b._snr.view === 'plan' && b._snr.plan) || null), 10000);
+    await audit(page, 'snapshots: put back', found);
+    await el(page, (b) => b._repOpen({ from: 'cover.garage_door' })); await fbq(page, '.page .repdlg .repbody').waitFor({ timeout: 8000 }); await page.waitForTimeout(400);
+    await audit(page, 'replace', found);
+    await el(page, (b) => b._pageToBoard());
     // 0.26.0: Why?, with a chain from a change back to a person, a run among it
     { const now = Date.now() / 1000, fake = current.fake;
       fake.logbook = [

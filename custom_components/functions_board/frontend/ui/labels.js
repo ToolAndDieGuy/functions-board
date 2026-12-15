@@ -1,4 +1,4 @@
-import { P, T, LABEL_KINDS, btn, dialog, dialogFoot, errText, esc, field, holderOf, labelRefs, labelUsage, labelsAlike, row, section, tag } from '../lib/index.js';
+import { P, T, LABEL_KINDS, btn, page, dialogFoot, errText, esc, field, holderOf, labelRefs, labelUsage, labelsAlike, row, section, tag } from '../lib/index.js';
 
 export const labelsPart = {
     /* ======================================================================================================
@@ -17,9 +17,20 @@ export const labelsPart = {
        Owns _lm (PARTS): { view: list | one | merge | del, lid, into, q, sel: Set, add: { entity_id, device_id, area_id },
        busy, err, chk: { lid, busy, refs, incomplete, versions } }.
        ====================================================================================================== */
-    _lmOpen(lid) {
-      this._lm = { view: lid ? 'one' : 'list', lid: lid || null, into: '', q: '', sel: new Set(), add: null, busy: false, err: '' };
+    // (0.37.0) Labels is a page (/-/labels), a label, its merge and its delete each an address under it
+    _lmOpen(lid) { this._showPage({ page: 'labels', parts: lid ? [lid] : [] }); },
+    // the page drawn from its address: the list, a label (/<id>), its merge (/<id>/merge) or delete (/<id>/delete)
+    _lmPage() {
+      const [lid, sub] = this._page.parts;
+      // (a label that's gone: the list, at the list's address, saying so)
+      if (lid && !this._labelMap.has(lid)) { this._toast(T('lm_gone', { id: lid })); this._showPage({ page: 'labels', parts: [] }, { replace: true }); return; }
+      const view = !lid ? 'list' : sub === 'merge' ? 'merge' : sub === 'delete' ? 'del' : 'one';
+      const g = this._lm || (this._lm = { view: 'list', lid: null, into: '', q: '', sel: new Set(), add: null, busy: false, err: '' });
+      const moved = g.view !== view || g.lid !== (lid || null);
+      if (moved) Object.assign(g, { view, lid: lid || null, into: view === 'merge' ? g.into : '', sel: new Set(), add: null, err: '' });
       this._lmDraw();
+      // (arrived by its address, Back or Forward: what refers to the label is read as _lmGo reads it)
+      if (moved && (view === 'merge' || view === 'del') && this._labelMap.has(lid) && !(g.chk && g.chk.lid === lid)) this._ha.quiet(this._lmCheck(lid), 'what it finds, or couldn\'t read, is said in the view', null);
     },
     _lmClosed() { this._lm = null; },
     // what every label holds, from the registries the board holds
@@ -93,17 +104,18 @@ export const labelsPart = {
       return parts.length ? parts.join(', ') : T('lm_nothing');
     },
     _lmDraw() {
-      const g = this._lm, m = this._$.modal;
-      if (!g) return;
-      m.hidden = false;
+      const g = this._lm, m = this._$.page;
+      if (!g || !this._page || this._page.page !== 'labels') return;
       const use = this._lmUsage();
       let body = '', foot = '', title = T('lm_title'), lead = T('lm_lead'), help = 'labels';
       if (g.view === 'one' && this._labelMap.has(g.lid)) ({ body, foot, title, lead, help } = this._lmOne(use.find((u) => u.label_id === g.lid)));
       else if (g.view === 'merge' && this._labelMap.has(g.lid)) ({ body, foot, title, lead, help } = this._lmMerge(use));
       else if (g.view === 'del' && this._labelMap.has(g.lid)) ({ body, foot, title, lead, help } = this._lmDel(use.find((u) => u.label_id === g.lid)));
-      else { g.view = 'list'; body = this._lmList(use); foot = dialogFoot({ cancel: 'close' }); }
-      m.innerHTML = dialog({ help, cls: 'lmdlg', icon: 'mdi:label-multiple-outline', title, lead, wide: true,
-        body: (g.err ? `<p class="lgerr" role="alert">${esc(g.err)}</p>` : '') + `<div class="lmbody">${body}</div>`, foot });
+      else { g.view = 'list'; body = this._lmList(use); }
+      // (a view under the list names what it is about: the dialog's title was that)
+      const sub = g.view !== 'list';
+      this._put(m, page({ help, cls: 'lmdlg', lead, title: sub ? title : '', back: sub ? btn({ kind: 'text', act: 'lm-back', icon: 'mdi:arrow-left', text: T('lm_back') }) : '',
+        body: (g.err ? `<p class="lgerr" role="alert">${esc(g.err)}</p>` : '') + `<div class="lmbody">${body}</div>`, foot }));
       if (g.view === 'one') this._lmMountPicker();
     },
     // ---- the list
@@ -173,15 +185,15 @@ export const labelsPart = {
       const add = section({ key: 'add', title: T('lm_add_title'), body: `<p class="vnote">${T('lm_add_note', { name: esc(u.name) })}</p><div class="selbox lmadd"></div>`
         + `<div class="lmaddgo">${btn({ kind: 'secondary', act: 'lm-add', icon: 'mdi:plus', text: T('lm_add_go', { name: u.name }), disabled: !this._lmAddIds().length || g.busy })}</div>` });
       const n = g.sel.size;
-      const body = btn({ kind: 'text', act: 'lm-back', icon: 'mdi:arrow-left', text: T('lm_back') })
+      const body = ''
         + (u.fn ? `<p class="vnote">${T('lm_one_fn', { name: esc(u.name) })} ${T('lm_one_fn_areas')}</p>` : '')
         + (groups || `<p class="muted hhnone">${T('lm_nothing')}</p>`) + add;
-      const foot = dialogFoot({ cancel: 'close', primary: { act: 'lm-off', icon: 'mdi:label-off-outline', text: n ? P('lm_off_n', n, { name: u.name }) : T('lm_off'), disabled: !n || g.busy }, reason: n ? '' : T('lm_off_why') });
+      const foot = dialogFoot({ cancel: false, primary: { act: 'lm-off', icon: 'mdi:label-off-outline', text: n ? P('lm_off_n', n, { name: u.name }) : T('lm_off'), disabled: !n || g.busy }, reason: n ? '' : T('lm_off_why') });
       return { body, foot, title: esc(u.name), lead: esc(this._lmCounts(u)), help: 'labels#a-labels-holders' };
     },
     // Home Assistant's own target picker for what to add (entities, devices, areas)
     _lmMountPicker() {
-      const g = this._lm, box = this._$.modal.querySelector('.lmadd');
+      const g = this._lm, box = this._$.page.querySelector('.lmadd');
       if (!box) return;
       const mount = () => {
         let sel = box.firstElementChild && box.firstElementChild.tagName === 'HA-SELECTOR' ? box.firstElementChild : null;
@@ -195,7 +207,7 @@ export const labelsPart = {
             if (this._lm !== g) return;
             g.add = v;
             sel.value = v;
-            const b = this._$.modal.querySelector('[data-act="lm-add"]');
+            const b = this._$.page.querySelector('[data-act="lm-add"]');
             if (b) b.disabled = !this._lmAddIds().length || g.busy;
           });
           box.appendChild(sel);
@@ -217,7 +229,7 @@ export const labelsPart = {
       if (!g) return;
       if (t.checked) g.sel.add(t.dataset.id); else g.sel.delete(t.dataset.id);
       this._lmDraw();
-      const again = this._$.modal.querySelector(`.lmpick[data-id="${CSS.escape(t.dataset.id)}"]`);
+      const again = this._$.page.querySelector(`.lmpick[data-id="${CSS.escape(t.dataset.id)}"]`);
       if (again) again.focus();
     },
     // ---- merge one label into another
@@ -237,7 +249,7 @@ export const labelsPart = {
           say += `<div class="dwarn" role="note"><ha-icon icon="mdi:alert-outline"></ha-icon><div><p>${esc(P('lm_merge_areas', areas.length, { from: u.name, into: into.name, list: names.slice(0, 5).join(', ') + (names.length > 5 ? ', …' : '') }))}</p></div></div>`;
         }
       }
-      const body = btn({ kind: 'text', act: 'lm-back', icon: 'mdi:arrow-left', text: T('lm_back') }) + pick + say + this._lmRefsHtml(u);
+      const body = pick + say + this._lmRefsHtml(u);
       const why = this._lmBlock(u) || (!into ? T('lm_merge_why') : '');
       const foot = dialogFoot({ cancel: 'cancel', primary: { act: 'lm-merge-go', icon: 'mdi:call-merge', text: into ? T('lm_merge_go', { into: into.name }) : T('lm_merge'), disabled: !!why || g.busy }, reason: why });
       return { body, foot, title: T('lm_merge_title', { name: esc(u.name) }), lead: esc(this._lmCounts(u)), help: 'labels#merging-labels' };
@@ -245,7 +257,7 @@ export const labelsPart = {
     // ---- delete a label (0.36.1: its own view, so what refers to it is read first)
     _lmDel(u) {
       const g = this._lm, why = u.n ? T('lm_del_held') : this._lmBlock(u);
-      const body = btn({ kind: 'text', act: 'lm-back', icon: 'mdi:arrow-left', text: T('lm_back') }) + `<p class="vnote">${T('lm_del_say', { name: esc(u.name) })}</p>` + this._lmRefsHtml(u);
+      const body = `<p class="vnote">${T('lm_del_say', { name: esc(u.name) })}</p>` + this._lmRefsHtml(u);
       const foot = dialogFoot({ cancel: 'cancel', primary: { act: 'lm-del-go', icon: 'mdi:delete-outline', text: T('lm_delete'), disabled: !!why || g.busy, kind: 'danger' }, reason: why });
       return { body, foot, title: T('lm_del_title', { name: esc(u.name) }), lead: esc(this._lmCounts(u)), help: 'labels#labels-nothing-has' };
     },
@@ -261,7 +273,7 @@ export const labelsPart = {
       this._clock.after('lmq', 150, () => {
         if (!this._lm) return;
         this._lmDraw();
-        const q = this._$.modal.querySelector('.lmq');
+        const q = this._$.page.querySelector('.lmq');
         if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); }
       });
       return true;
@@ -269,8 +281,9 @@ export const labelsPart = {
     _lmGo(view, lid, into) {
       const g = this._lm;
       if (!g) return;
-      Object.assign(g, { view, lid: lid || g.lid, into: into || '', sel: new Set(), add: null, err: '' });
-      this._lmDraw();
+      Object.assign(g, { view, lid: view === 'list' ? null : lid || g.lid, into: into || '', sel: new Set(), add: null, err: '', chk: null });
+      // (0.37.0) each view is an address: the list, a label, its merge, its delete
+      this._showPage({ page: 'labels', parts: view === 'list' ? [] : view === 'one' ? [g.lid] : [g.lid, view === 'del' ? 'delete' : 'merge'] });
       if (view === 'merge' || view === 'del') return this._lmCheck(g.lid);
       return null;
     },

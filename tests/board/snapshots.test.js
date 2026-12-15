@@ -207,6 +207,20 @@ test('home', async ({ browser }) => {
   await fbq(page, '.lnav [data-act="hh-open"]').click();
   await until(() => el(page, (b) => (b._hh && b._hh.res && b._hh.res.tpl && b._hh.res.attr) || null), 20000);
   await snap(page, 'home health');
+  // (0.37.0) Labels, Snapshots (with none kept yet) and Replace as pages
+  await fbq(page, '.lnav [data-act="lm-open"]').click();
+  await fbq(page, '.page .lmdlg .fbsec[data-key="all"]').waitFor({ timeout: 10000 });
+  await snap(page, 'labels');
+  await el(page, (b) => b._lmGo('one', b._data.functions[0]));
+  await fbq(page, '.page .lmdlg .pgh').waitFor({ timeout: 8000 });
+  await snap(page, 'labels: a label');
+  await fbq(page, '.lnav [data-act="snap-open"]').click();
+  await until(() => el(page, (b) => (b._snr && b._snr.list) || null), 10000);
+  await snap(page, 'snapshots');
+  await fbq(page, '.lnav [data-act="rep-open"]').click();
+  await fbq(page, '.page .repdlg .repbody').waitFor({ timeout: 8000 });
+  await until(() => el(page, (b) => (b._rep && b._rep.broken) || null), 10000).catch(() => null);
+  await snap(page, 'replace');
   check('S no errors (home)', page.logs.length === 0, page.logs);
   await ctx.close();
   const ph = await garage(browser, { viewport: { width: 390, height: 844 } });

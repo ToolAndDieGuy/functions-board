@@ -16,8 +16,13 @@
   Home looks at the whole home by itself a moment after it opens; templates and attributes, which take longer, are
   counted once Home health has been opened.
 - **A function's card says how its saved checks did** in the last Check every function.
+- **Labels, Snapshots and Replace are pages** where they were dialogs. A label, its merge and its delete, and a
+  snapshot being put back, each have an address, so Back goes up one view and a reload stays where you were. Replace
+  keeps what you've picked while its page shows, and puts you back on the function's board when it's done.
 
 ### Fixed
+- **A reload on a page opened Home.** Opened at a page's own address (Home health, say), the board now shows that
+  page.
 - **Home health's "Last checked" said a day in the year 58924.** The run's time was read as seconds where it is kept
   in milliseconds.
 

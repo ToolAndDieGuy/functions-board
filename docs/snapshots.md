@@ -6,7 +6,7 @@ few steps and snapshots for the rest, anything the board did can be taken back. 
 - [Undo and Redo](#undo-and-redo)
 - [What a snapshot holds](#what-a-snapshot-holds)
 - [When snapshots are taken](#when-snapshots-are-taken)
-- [The Snapshots dialog](#the-snapshots-dialog)
+- [The Snapshots page](#the-snapshots-page)
 - [Taking a named snapshot](#taking-a-named-snapshot)
 - [How many are kept](#how-many-are-kept)
 - [Putting one back](#putting-one-back)
@@ -88,9 +88,9 @@ Assistant couldn't write (the disk full or read-only) isn't said to be kept: the
 Snapshots are kept in the integration's shared store. A board set up to keep its data per person takes none; there,
 Undo is the way back.
 
-## The Snapshots dialog
+## The Snapshots page
 
-**Tools → Snapshots** at the foot of the function list. At the top, a box to name one and **Take** it. Then three
+**Snapshots** in the left column opens a page (its address ends `/-/snapshots`, so it can be bookmarked). At the top, a box to name one and **Take** it. Then three
 groups, newest first:
 
 - **Named**: the ones you took ("3 of 25").
@@ -121,7 +121,8 @@ of each. Named snapshots are never pruned.
 
 ## Putting one back
 
-**Put back…** (Full manager) compares the snapshot with how things are now ("Comparing it with how things are now…")
+**Put back…** (Full manager) opens the snapshot at an address of its own (`/-/snapshots/<id>`; **Back** is the list
+again) and compares the snapshot with how things are now ("Comparing it with how things are now…")
 and says, in words:
 
 - what **changed since** (ticked): put back as it was;

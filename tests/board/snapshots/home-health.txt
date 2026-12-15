@@ -1,4 +1,4 @@
-style {120313 chars, #dae904eb}
+style {121282 chars, #a1cebb25}
 div.board.m-panel.onpage.pc
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -377,7 +377,8 @@ Related, not in this function. Select it to add it."
       div.page
         div.fbpage.hhdlg aria-describedby="fbpglead"
           header.phd
-            p.dlead | What's worth a look across the whole home. None of it is an error by itself, and nothing here means something is safe to remove.
+            div.phl
+              p.dlead | What's worth a look across the whole home. None of it is an error by itself, and nothing here means something is safe to remove.
             a.dhelp.fbb.fbb-icon aria-label="Help: this page (opens the documentation in a new tab)" href="https://github.com/ToolAndDieGuy/functions-board/blob/v<version>/docs/home-health.md" title="Help: this page (opens the documentation in a new tab)"
               ha-icon icon="mdi:help-circle-outline"
           div.dbd

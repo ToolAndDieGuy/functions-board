@@ -576,6 +576,16 @@ label; American English; the toolbar keeps its words.
   `_hhOpen` while it shows looks again. Home's card reads `_hhSummary()` (`_hhSum`: the page's own look, or
   `_hhPrime`'s light one, `_hhLoad(r, { light })`: no templates, no history) and `_hhRunLine()`; `healthRun.fns` keeps
   how each function's checks did (`_hhRunOf`), for its card's `check` tag.
+  **Labels, Snapshots and Replace as pages** (step 4): `page()` takes `title` and `back` for a view under a page's
+  first; a page's foot is `dialogFoot` (`cancel: false` where the way back is at the top), and `modal-cancel` inside
+  `.page` is `_pageBack()` (up one view, else Home). Labels: `_lmPage` reads the view from the address (`[]`, `[lid]`,
+  `[lid, 'merge' | 'delete']`; a label that's gone is the list, with a toast), `_lmGo` sets the state and navigates,
+  and arriving by address reads what refers to the label as `_lmGo` does. Snapshots: `_snapPage` (`[id]` is Put back:
+  `_snapPlanLoad`; put back, the list takes the plan's place in history). Replace: `_repState(opt)` makes the state,
+  `_repOpen` shows the page, `_repPage` draws the frame once (`_rep.shown`) and then only `_repDraw`, so the column
+  drawn again keeps the pickers; what's picked is the page's (not the address's) and goes when the page is left
+  (`_pageLeft`), never when a dialog over it closes (`_closeModal` ends only Template Studio and Explain now). Opened at
+  a page's address (a reload), boot shows that page.
 - **Labels** (0.36.0, `lib/labels.js`, `ui/labels.js`, part `labels`, owns `_lm`; the list's Tools): `labelUsage` (every
   label's holders by `LABEL_KINDS`, from the registries the board holds), `labelsAlike` (`labelKey`: case, spaces,
   punctuation and a plural's s aside), `mergeWrites`, `labelWrite`. Views `list` | `one` (holders with ticks, Home
