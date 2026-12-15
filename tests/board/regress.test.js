@@ -7835,3 +7835,61 @@ test('0.37.0 History: the lenses, one list newest first, its Runs with the earli
   check('0.37.0 History: nothing unknown asked', fake.unknown.length === 0, fake.unknown);
   await ctx.close();
 });
+
+test('0.37.0 Test buttons belong to the sandbox: under its lens they act there at once; anywhere else they ask first, Try in the sandbox or Run for real', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await setMode(page, 'full');
+  await openFn(page, /garage/i);
+  const key = await el(page, (b) => { b._keepTest({ kind: 'state', target: 'cover.garage_door', state: 'open' }); return [...b._model.nodes.keys()].find((k) => k.startsWith('tool:')); });
+  const tid = key.slice(5);
+  const real = () => fake.calls.filter((c) => c.kind === 'api' && c.method === 'POST' && /^states\/cover\.garage_door/.test(c.path)).length;
+  const press = () => el(page, (b, id) => { b._toolRun(id); }, tid);
+  const dlgOf = () => el(page, (b) => { const m = b._$.modal; if (m.hidden || !m.querySelector('.dlg')) return null; return { title: m.querySelector('#fbdlgtitle').textContent, text: m.textContent.replace(/\s+/g, ' '), primary: [...m.querySelectorAll('.fbb-primary')].map((x) => x.dataset.act + ':' + x.textContent.trim()).join(), acts: [...m.querySelectorAll('footer [data-act]')].map((x) => x.dataset.act + (x.disabled ? ':off' : '')).join(), warn: m.querySelectorAll('.warnbox').length, ok: m.querySelectorAll('.okbox').length }; });
+  // on the board as it is: the button asks first
+  await fbq(page, `.node[data-key="${key}"] [data-act="tool-run"]`).click();
+  const d1 = await until(dlgOf, 5000).catch(() => null);
+  check('0.37.0 a test button pressed outside the sandbox asks first: what it would do, Try in the sandbox as the main button, Run for real beside it, and what each means', !!d1 && /Try it, or run it for real/.test(d1.title) && /Garage Door/.test(d1.text) && d1.primary === 'test-sbx:Try in the sandbox' && d1.acts === 'test-confirm,modal-cancel,test-sbx' && d1.warn === 1 && d1.ok === 1, d1);
+  check('0.37.0 ... and nothing has been done yet', real() === 0 && await el(page, (b) => !b._sbxOn()));
+  // Try in the sandbox
+  await fbq(page, '.modal [data-act="test-sbx"]').click();
+  const sb = await until(() => el(page, (b) => (b._sbxOn() && b._sbx && !b._sbx.busy && b._sbx.eng.log.some((e) => e.kind === 'state' && e.key === 'cover.garage_door' && e.to === 'open') ? { lens: b._lensOf(), door: b._sbx.eng.get('cover.garage_door').state, home: b._hass.states['cover.garage_door'].state, modal: b._$.modal.hidden } : null)), 15000).catch(() => null);
+  check('0.37.0 Try in the sandbox opens the Sandbox lens, without its opening dialog, and does it there: the door opens in the sandbox only', !!sb && sb.lens === 'sandbox' && sb.door === 'open' && sb.home !== 'open' && sb.modal && real() === 0, sb);
+  // under the Sandbox lens: at once, no question
+  const n0 = await el(page, (b) => b._sbx.eng.log.length);
+  await press();
+  const again = await until(() => el(page, (b, n) => (!b._sbx.busy && b._sbx.eng.log.length > n ? { modal: b._$.modal.hidden } : null), n0), 8000).catch(() => null);
+  check('0.37.0 under the Sandbox lens the button acts on the sandbox at once, with no question, and nothing is sent', !!again && again.modal && real() === 0, again);
+  // the dialog that writes a test says the same: with the sandbox open there is one way to run it
+  await el(page, (b) => b._testDialog('cover.garage_door'));
+  const c1 = await until(dlgOf, 5000).catch(() => null);
+  check('0.37.0 Test… with the sandbox open: its one button tries it there, and says nothing is sent', !!c1 && c1.primary === 'test-run:Try in the sandbox' && !/test-run-sbx/.test(c1.acts) && c1.ok === 1 && c1.warn === 0, c1);
+  await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
+  await el(page, (b) => b._closeDrawer());
+  await el(page, (b) => b._testDialog('cover.garage_door'));
+  const c2 = await until(dlgOf, 5000).catch(() => null);
+  check('0.37.0 Test… on the board as it is: Try in the sandbox is the main button, Run for real the other, with what it means', !!c2 && c2.primary === 'test-run-sbx:Try in the sandbox' && /(^|,)test-run(,|$)/.test(c2.acts) && c2.warn === 1 && /Run for real/.test(c2.text), c2);
+  await fbq(page, '.modal [data-act="test-run-sbx"]').click();
+  const sb2 = await until(() => el(page, (b) => (b._sbxOn() && b._sbx && !b._sbx.busy && b._sbx.eng.log.some((e) => e.key === 'cover.garage_door') ? true : null)), 15000).catch(() => null);
+  check('0.37.0 ... and its Try in the sandbox opens the sandbox and runs it there (the door as it is, set again: the sandbox says so)', !!sb2 && real() === 0);
+  await el(page, (b) => b._closeDrawer());
+  // Organize only: no running for real, and the dialog says why; the sandbox is still there
+  await setMode(page, 'organise');
+  check('0.37.0 in Organize only the button on a test box is still on (it can be tried)', await el(page, (b, k) => { b._select(k); const x = b._$.nodebar.querySelector('[data-act="tool-run"]'); return !!x && !x.disabled; }, key));
+  await press();
+  const d2 = await until(dlgOf, 5000).catch(() => null);
+  check('0.37.0 in Organize only, Run for real is off and says why; Try in the sandbox is on', !!d2 && d2.acts === 'test-confirm:off,modal-cancel,test-sbx' && /Tests need Full manager/.test(d2.text), d2);
+  await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
+  // Run for real, in Full manager: done, and asked again the next time
+  await setMode(page, 'full');
+  await press();
+  await until(dlgOf, 5000);
+  await fbq(page, '.modal [data-act="test-confirm"]').click();
+  const sent = await until(() => (real() === 1 ? el(page, (b) => ({ home: b._hass.states['cover.garage_door'].state, toast: b._$.toast.textContent, modal: b._$.modal.hidden, sbx: b._sbxOn() })) : null), 8000).catch(() => null);
+  check('0.37.0 Run for real does it in Home Assistant, and says so', !!sent && sent.modal && !sent.sbx && /Test sent/.test(sent.toast), sent);
+  await press();
+  const d3 = await until(dlgOf, 5000).catch(() => null);
+  check('0.37.0 ... and the next press asks again: running for real is never one click', !!d3 && d3.primary === 'test-sbx:Try in the sandbox' && real() === 1, d3);
+  await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
+  check('0.37.0 Test buttons: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});

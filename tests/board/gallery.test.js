@@ -97,6 +97,7 @@ test('the dialogs on the shared pattern pass the dialog checker, wide and on a p
     'import a check': ['_checkImportDlg'],
     'Explain a template': ['_txOpen', {}],
     'Sandbox': ['_sbxIntro'],
+    'a test button pressed': ['_confirmTest', { kind: 'state', target: 'cover.garage_door', state: 'open' }],
     'Recipes': ['_rcpGallery'],
     'New notification': ['_bldNew'],
     'Left open recipe': ['_arNew', 'auto_left_open'],

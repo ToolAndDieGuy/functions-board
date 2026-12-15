@@ -10,7 +10,7 @@ export const PARTS = {
   functions: { owns: ['_watch', '_fnIcon', '_fnColor'], table: 'create' },
   manager: { owns: ['_mgr', '_pick'], table: 'manager' },
   problems: { owns: ['_probs', '_checkRes', '_probScanning', '_chkEdit', '_probMore'], table: 'problems' },
-  tools: { owns: ['_pendingTest', '_tw', '_monSubs', '_monData', '_monCount', '_monKind', '_testLog', '_testOk', '_msgs', '_impactTok'], table: 'tools' },
+  tools: { owns: ['_pendingTest', '_tw', '_monSubs', '_monData', '_monCount', '_monKind', '_testLog', '_msgs', '_impactTok'], table: 'tools' },
   debug: { owns: ['_dbg', '_dbgSel', '_dbgFlt', '_dbgSeq'], table: 'debug' },
   arrows: { owns: ['_arw', '_tt'], table: 'arrows' },
   sandbox: { owns: [], table: 'sandbox' },

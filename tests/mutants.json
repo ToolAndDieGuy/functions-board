@@ -8245,5 +8245,77 @@
   "suite": "board-regress",
   "only": "0.37.0 History: the lenses",
   "expect": "0.37.0 Clear lets go of the row and its step bar"
+ },
+ {
+  "name": "tests: a test button outside the sandbox runs for real at a click (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tools.js",
+  "find": "      if (this._sbxOn()) { await this._sbxTest(t.test); return; }\n      this._confirmTest(t.test);",
+  "replace": "      if (this._sbxOn()) { await this._sbxTest(t.test); return; }\n      await this._doTest(t.test);",
+  "suite": "board-regress",
+  "only": "0.37.0 Test buttons belong",
+  "expect": "0.37.0 a test button pressed outside the sandbox asks first"
+ },
+ {
+  "name": "tests: under the Sandbox lens a test button still asks (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tools.js",
+  "find": "      if (this._sbxOn()) { await this._sbxTest(t.test); return; }\n      this._confirmTest(t.test);",
+  "replace": "      this._confirmTest(t.test);",
+  "suite": "board-regress",
+  "only": "0.37.0 Test buttons belong",
+  "expect": "0.37.0 under the Sandbox lens the button acts on the sandbox at once"
+ },
+ {
+  "name": "tests: Try in the sandbox shows the sandbox's opening dialog and does nothing (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tools.js",
+  "find": "      if (!this._sbxOn()) await this._openSandbox();\n      if (this._sbxOn() && this._sbx && !this._sbx.busy) return this._sbxTest(test);",
+  "replace": "      if (!this._sbxOn()) { this._sbxIntro(); return false; }\n      if (this._sbxOn() && this._sbx && !this._sbx.busy) return this._sbxTest(test);",
+  "suite": "board-regress",
+  "only": "0.37.0 Test buttons belong",
+  "expect": "0.37.0 Try in the sandbox opens the Sandbox lens"
+ },
+ {
+  "name": "tests: Run for real is on in Organize only (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tools.js",
+  "find": "text: T('test_for_real'), disabled: !full, title:",
+  "replace": "text: T('test_for_real'), disabled: false, title:",
+  "suite": "board-regress",
+  "only": "0.37.0 Test buttons belong",
+  "expect": "0.37.0 in Organize only, Run for real is off"
+ },
+ {
+  "name": "tests: the dialog's main button runs for real (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tools.js",
+  "find": "primary: { act: 'test-sbx', text: T('test_try') } }) });",
+  "replace": "primary: { act: 'test-confirm', text: T('test_try') } }) });",
+  "suite": "board-regress",
+  "only": "0.37.0 Test buttons belong",
+  "expect": "0.37.0 a test button pressed outside the sandbox asks first"
+ },
+ {
+  "name": "tests: a test box's button is off in Organize only (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "? [['tool-run', 'mdi:play', T('run_2'), null, tid],",
+  "replace": "? [['tool-run', 'mdi:play', T('run_2'), full, tid],",
+  "suite": "board-regress",
+  "only": "0.37.0 Test buttons belong",
+  "expect": "0.37.0 in Organize only the button on a test box is still on"
+ },
+ {
+  "name": "tests: Test… with the sandbox open offers to run for real (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tools.js",
+  "find": "if (this._sbxOn()) return dialogFoot({ left: save, primary: { act: 'test-run', text: T('test_try') } });",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.37.0 Test buttons belong",
+  "expect": "0.37.0 Test… with the sandbox open"
+ },
+ {
+  "name": "tests: Test…'s Try in the sandbox runs for real (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "'test-run-sbx': () => this._testRunDlg(false, true),",
+  "replace": "'test-run-sbx': () => this._testRunDlg(false),",
+  "suite": "board-regress",
+  "only": "0.37.0 Test buttons belong",
+  "expect": "0.37.0 ... and its Try in the sandbox opens the sandbox"
  }
 ]

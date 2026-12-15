@@ -13,6 +13,10 @@
 - **A row you pick can be stepped back from.** The arrows over the list go back along what led to it, showing each
   moment on the board at once, and **Why? Follow it further back** carries on across functions as far as the logbook
   goes. Why? has a way back to History as you left it.
+- **Test buttons belong to the sandbox.** Under the Sandbox lens a test button acts on the sandbox, at once. Anywhere
+  else it asks first, every time: **Try in the sandbox**, which opens the sandbox and does it there, or **Run for
+  real**. The Test dialog has the same two buttons. Before, the board warned once per session and after that a click
+  ran the test in your home. Trying a test in the sandbox works in Organize only too.
 - **Why? is something you step through.** What caused a change is a list of steps with the change itself picked.
   **Step back** goes to what caused it, and on to where it began; the board shows that moment, with what led to the
   step lit and nothing after it. A step's trace and its function are under it while it's picked.

@@ -1877,7 +1877,7 @@ export class FunctionsBoard extends HTMLElement {
       if (n.kind === 'tool') {
         const tid = `data-tid="${esc(n.tool.id)}"`, inj = n.tool.type === 'inject', full = this._full() ? null : FULL_ONLY_TEST;
         this._put(bar, `<span class="nbname">${esc(n.name)}</span>` + mk(inj
-          ? [['tool-run', 'mdi:play', T('run_2'), full, tid], ['tool-edit', 'mdi:pencil-outline', T('edit_2'), full, tid], ['tool-del', 'mdi:delete-outline', T('remove'), null, tid]]
+          ? [['tool-run', 'mdi:play', T('run_2'), null, tid], ['tool-edit', 'mdi:pencil-outline', T('edit_2'), full, tid], ['tool-del', 'mdi:delete-outline', T('remove'), null, tid]]
           : [['mon-clear', 'mdi:broom', T('clear'), null, tid], ['tool-del', 'mdi:delete-outline', T('remove'), null, tid]]));
         bar.hidden = false;
         this._positionNodebar();
@@ -3065,8 +3065,10 @@ export class FunctionsBoard extends HTMLElement {
           'test': () => { if (this._sel) this._testDialog(this._sel); },
           'test-pick': (el) => { if (this._tst) { this._tst.pick = el.dataset.id; this._tst.bad = null; this._renderTestDlg(); } },
           'test-run': () => this._testRunDlg(false),
+          'test-run-sbx': () => this._testRunDlg(false, true),
           'test-save': () => this._testRunDlg(true),
           'test-confirm': () => { const t = this._pendingTest; this._pendingTest = null; this._closeModal(); if (t) this._doTest(t); },
+          'test-sbx': () => { const t = this._pendingTest; this._pendingTest = null; this._closeModal(); if (t) return this._testTry(t); },
           'tool-run': (el) => this._toolRun(el.dataset.tid),
           'tool-edit': (el) => { const t = this._toolById(el.dataset.tid); if (t && t.type === 'inject') this._testDialog(t.test.target, t.id); },
           'tool-del': (el) => { this._delTool(el.dataset.tid); },

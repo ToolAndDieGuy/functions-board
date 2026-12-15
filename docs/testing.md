@@ -16,7 +16,7 @@ Three ways to test a function, from safest to most real. [All the documentation]
 |---|---|---|---|
 | [Saved checks](#saved-checks) | never | yes, replayed after every change | making sure a function keeps doing what it should |
 | [Watch triggers](#watch-triggers-a-dry-run) | never | no | seeing what would fire in real life, without running it |
-| [Tests](#tests) and [test buttons](#test-buttons) | **yes** (Full manager) | buttons are | trying the real thing: a real notification to a real phone, a real light |
+| [Tests](#tests) and [test buttons](#test-buttons) | **yes** when run for real (Full manager); never when tried in the sandbox | buttons are | trying the real thing: a real notification to a real phone, a real light |
 
 Start with the [sandbox](sandbox.md) and saved checks. Use a test when you need to see a device actually respond.
 
@@ -92,7 +92,8 @@ marked, and its page says from what version to what.
 
 ## Tests
 
-**More → Test** on a box (**Full manager**) does something real to your home, now:
+**More → Test** on a box (**Full manager**) writes a test: something done to the function, in the sandbox or in your
+home:
 
 - **Change** a helper (turn a toggle on, set a number, press a button, start a timer);
 - **Simulate a state**: set an entity's state in Home Assistant as if a device reported it (the box gets a dashed blue
@@ -102,19 +103,29 @@ marked, and its page says from what version to what.
 - **Send a test notification**;
 - **Run it**: run an automation (**Check its conditions first**, or not) or a script.
 
-The dialog says what will happen before it does. **Tests change your Home Assistant for real**: whatever reacts to the
-change runs, and a test can't be undone. The first test of a session asks you to confirm, and each test is written to
-the logbook (so [History](debugging.md#history) and [Why?](debugging.md#why-is-it-on) show "by a test").
+The dialog says what will happen before it does, and has two ways to do it:
 
-While the [sandbox](sandbox.md) is open, Test acts on the sandbox instead, and nothing reaches your home.
+- **Try in the sandbox**, its main button, opens the [sandbox](sandbox.md) and does it there, on a copy of the
+  function's states. You see what it would set off, and nothing reaches your home.
+- **Run for real** does it in Home Assistant. **A test run for real changes your home**: whatever reacts to the change
+  runs, and it can't be undone. Each one is written to the logbook (so [History](debugging.md#history) and
+  [Why?](debugging.md#why-is-it-on) show "by a test").
+
+While the sandbox is open, the dialog has the one button: the test runs there.
 
 ![The Test dialog for Garage Door: simulate the state open, with a warning that tests change Home Assistant for real and a box to keep the test on the board](images/test.png)
 
 ## Test buttons
 
 Tick **Keep this test on the board as a button** in the Test dialog to keep it. The button sits on the board, wired to
-what it tests; click its ▶ to run it again. Test buttons belong to the function's layout, so everyone sees them; a
-button runs only in Full manager, or in the sandbox.
+what it tests. Test buttons belong to the function's layout, so everyone sees them.
+
+Click a button's ▶ to run its test:
+
+- **Under the Sandbox lens** it acts on the sandbox, at once.
+- **Anywhere else it asks first**, every time: **Try in the sandbox** (which opens the sandbox and does it there) or
+  **Run for real**. Running for real needs Full manager; trying in the sandbox doesn't, so a test button is useful in
+  Organize only too.
 
 ![A test button "Garage Door → open (simulated)" wired to the garage door, and a monitor box listing a timer.finished event](images/tools.png)
 
