@@ -30,7 +30,7 @@ between administrators.
 
 ## Saving a version
 
-**Versions** in the toolbar opens the drawer. **Save as a version** asks for a name ("Winter timings", "Before the new
+**Versions**, one of the toolbar's lenses, opens the drawer. **Save as a version** asks for a name ("Winter timings", "Before the new
 sensor") and an optional description of what's different about it.
 
 Save one before you change things. A saved version changes only when you save over it on purpose.

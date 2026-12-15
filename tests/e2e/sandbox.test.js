@@ -23,14 +23,14 @@ test('sandbox', async ({ browser }) => {
   page.sent.length = 0;
   const changing = () => page.sent.filter((m) => /^(call_service|fire_event|execute_script)$/.test(m.type)).concat(changes);
 
-  await fbq(page, '.tools [data-act="sandbox"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
   // a dialog first, every time: what it's for and what it can't do, to click through
   await fbq(page, '.modal .sbxdlg').waitFor({ timeout: 5000 });
   const intro = await fbq(page, '.modal .sbxdlg').textContent();
   check('opening the sandbox shows what it is for, that nothing reaches your home, and its limits', /rehearsal/.test(intro) && /Nothing here reaches your home/.test(intro) && (await fbq(page, '.modal .sbxl li').count()) === 9 && /doesn't prove/.test(intro), intro.slice(0, 120));
   await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
   check('Cancel: no sandbox', await el(page, (b) => !b._sbx && !b._$.board.classList.contains('sbx')));
-  await fbq(page, '.tools [data-act="sandbox"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
   await fbq(page, '.modal [data-act="sbx-start"]').click();
   await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });
   // don't show it again: ticked, the next opening goes straight in; the i shows it any time, and unticking brings it back
@@ -41,7 +41,7 @@ test('sandbox', async ({ browser }) => {
   await fbq(page, '.modal [data-act="sbx-start"]').click();
   check('... closing it leaves the sandbox open', await el(page, (b) => b._sbxOn()));
   await fbq(page, '.drawer [data-act="close"]').click();
-  await fbq(page, '.tools [data-act="sandbox"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
   await page.waitForTimeout(600);
   check('"don\'t show this again": the sandbox opens straight away', (await fbq(page, '.modal .sbxdlg').count()) === 0 && await el(page, (b) => b._sbxOn()));
   await until(async () => (await ws(page, { type: 'frontend/get_user_data', key: 'functions_board_ui' })).value?.ui?.sbxIntro === false || null, 4000);
@@ -265,7 +265,7 @@ test('0.11.3 the sandbox: an MQTT entity on the real broker follows its topic, a
   const changes = [];
   page.on('request', (r) => { if (r.method() === 'POST' && /\/api\/(states|services|events)\//.test(r.url())) changes.push(r.url()); });
   page.sent.length = 0;
-  await fbq(page, '.tools [data-act="sandbox"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
   await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
   await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });
   const settle = () => until(() => el(page, (b) => (b._sbx && !b._sbx.busy) || null), 10000);
@@ -319,7 +319,7 @@ test('0.13.0 the sandbox: a device\'s own triggers on the Press row, an MQTT one
   const changes = [];
   page.on('request', (r) => { if (r.method() === 'POST' && /\/api\/(states|services|events)\//.test(r.url())) changes.push(r.url()); });
   page.sent.length = 0;
-  await fbq(page, '.tools [data-act="sandbox"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
   await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
   await fbq(page, '.drawer .sbctl .sbpress').waitFor({ timeout: 10000 });
   const settle = () => until(() => el(page, (b) => (b._sbx && !b._sbx.busy) || null), 10000);
@@ -410,7 +410,7 @@ test('0.13.0 the sandbox\'s Z-Wave: what Home Assistant fires when a node really
   await until(() => el(page, (b, a) => { if (b._model && a.every((k) => b._model.nodes.has(k))) return true; b._store.changed('reg'); b._open(b._data.ui.current, true); return null; }, ents), 20000, 1500);
   // the sandbox: the same reports, from the Z-Wave row's engine; nothing sent from here on
   page.sent.length = 0;
-  await fbq(page, '.tools [data-act="sandbox"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
   await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
   await fbq(page, '.drawer .sbctl .sbzw').waitFor({ timeout: 10000 });
   const run = (dev, id, v) => el(page, async (b, a) => { await b._sbx.eng.userZwave(a.dev, a.id, a.v); }, { dev, id, v });
@@ -486,7 +486,7 @@ test('0.20.1 the sandbox\'s 2026.12 button triggers: what Home Assistant gives a
     await until(() => el(page, (b, a) => { if (b._model && a.every((k) => b._model.nodes.has(k))) return true; b._store.changed('reg'); b._open(b._data.ui.current, true); return null; }, ents), 20000, 1500);
     // the sandbox: the same presses, nothing sent
     page.sent.length = 0;
-    await fbq(page, '.tools [data-act="sandbox"]').click();
+    await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
     await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
     await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });
     const press = (attrs, ms) => el(page, async (b, a) => { const e = b._sbx.eng, s = e.get(a.k); await e.userSet(a.k, e.iso(), Object.assign({}, s.attributes, a.attrs)); if (a.ms) await e.advance(a.ms); }, { k: BTN, attrs, ms });

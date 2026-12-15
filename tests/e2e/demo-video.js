@@ -240,7 +240,7 @@ const caption = (page, text) => page.evaluate((t) => {
     mark('start');
     await caption(page, 'New: a <b>Sandbox</b>. Try a function out on a copy of its states.<br>Nothing it does reaches your home.');
     await page.waitForTimeout(3800);
-    await clickSel('.tools [data-act="sandbox"]', 900);
+    await clickSel('.tools [data-act="lens"][data-v="sandbox"]', 900);
     await fbq(page, '.modal .sbxdlg').waitFor({ timeout: 5000 });
     await caption(page, null);
     await page.waitForTimeout(3600);
@@ -341,7 +341,7 @@ const caption = (page, text) => page.evaluate((t) => {
 
   // 5: the debugger looks back over the last 15 minutes: why did the alarm arm?
   await caption(page, '<b>Debug</b> shows what happened and what caused it.');
-  await clickSel('[data-act="debug"]', 800);
+  await clickSel('[data-act="lens"][data-v="history"]', 800);
   await until(() => el(page, (b) => b._dbg && b._dbg.entries && b._dbg.entries.length), 8000);
   await frame(null, 1.0, 40);
   await page.waitForTimeout(2600);

@@ -220,7 +220,7 @@ export const toolsPart = {
       this._logTest(test, err);
       const text = this._describeTest(test);
       if (err) this._toast(T('test_failed', { text, err }));
-      else this._toast(T('test_sent_tests_can_t', { text }), this._dw.state && this._dw.state.mode === 'debug' ? [] : [{ text: T('debug_2'), fn: () => this._openDebug() }]);
+      else this._toast(T('test_sent_tests_can_t', { text }), this._dw.state && this._dw.state.mode === 'debug' ? [] : [{ text: T('lens_history'), fn: () => this._openDebug() }]);
       return !err;
     },
     // this session's own test steps since a time (the debugger lists them)

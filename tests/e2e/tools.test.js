@@ -301,7 +301,7 @@ test('9.3 Watch triggers pulses the trigger arrow while the automation is off; n
 test('9.3 a monitor box lists the latest events of one type', async ({ browser }) => {
   const { ctx, page } = await imported(browser);
   const lid = await openFn(page, /garage/i);
-  await fbq(page, '[data-act="debug"]').click();
+  await fbq(page, '[data-act="lens"][data-v="history"]').click();
   await fbq(page, '.drawer [data-act="dbg-mon"]').click();
   await fbq(page, '.modal input[name="topic"]').fill('fb_test_event');
   await fbq(page, '.modal [data-act="mon-make"]').click();
@@ -333,7 +333,7 @@ test('9.4 the debugger: a change, the run it set off, what that run changed; the
   const { ctx, page } = await imported(browser);
   await rest(page);
   await openFn(page, /garage/i);
-  await fbq(page, '[data-act="debug"]').click();
+  await fbq(page, '[data-act="lens"][data-v="history"]').click();
   check('9.4 the debug panel opens and records', await until(() => el(page, (b) => b._dbg && b._dbg.rec), 5000));
   await svc(page, 'cover', 'open_cover', {}, { entity_id: DOOR });
   const find = (pred) => el(page, (b, src) => { const f = new Function('e', 'return ' + src); const e = b._dbg.entries.slice().reverse().find((x) => f(x)); return e ? { id: e.id, kind: e.kind, key: e.key, by: e.by, src: e.src } : null; }, pred);
@@ -365,7 +365,7 @@ test('9.4 why didn\'t it run: the condition that stopped it, named', async ({ br
   const { ctx, page } = await imported(browser);
   await rest(page);
   await openFn(page, /garage/i);
-  await fbq(page, '[data-act="debug"]').click();
+  await fbq(page, '[data-act="lens"][data-v="history"]').click();
   await until(() => el(page, (b) => b._dbg && b._dbg.rec), 5000);
   await ws(page, { type: 'fire_event', event_type: 'timer.finished', event_data: { entity_id: TIMER } });
   const row = await until(() => el(page, (b, k) => { const e = b._dbg.entries.slice().reverse().find((x) => x.kind === 'run' && x.key === k && x.why); return e ? e.why : null; }, LEFT), 12000);
@@ -377,7 +377,7 @@ test('9.4 why didn\'t it run: the condition that stopped it, named', async ({ br
   await ctx.close();
 });
 
-test('4.5 a run from the Runs list lights its path, with its trace a click away', async ({ browser }) => {
+test('4.5 a run in History lights its path, with its trace a click away', async ({ browser }) => {
   const { ctx, page } = await imported(browser);
   await rest(page);
   await svc(page, 'cover', 'open_cover', {}, { entity_id: DOOR });
@@ -385,21 +385,23 @@ test('4.5 a run from the Runs list lights its path, with its trace a click away'
   await ws(page, { type: 'fire_event', event_type: 'timer.finished', event_data: { entity_id: TIMER } });
   await page.waitForTimeout(1500);
   await openFn(page, /garage/i);
-  await fbq(page, '[data-act="runs"]').click();
-  await fbq(page, '.drawer .run').first().waitFor({ timeout: 8000 });
-  const i = await el(page, (b, k) => b._runs.findIndex((r) => r.key === k && r.script_execution === 'finished'), LEFT);
-  await fbq(page, `.drawer .run[data-run="${i}"]`).click();
-  await until(() => el(page, (b) => !!b._lit), 5000);
-  await page.waitForTimeout(1500);
+  // (0.37.0) the Runs list is History's Runs tab
+  await fbq(page, '[data-act="lens"][data-v="history"]').click();
+  await fbq(page, '.drawer .dflt [data-act="dbg-flt"][data-v="run"]').click();
+  const id = await until(() => el(page, (b, k) => { const e = b._dbg && b._dbg.entries.slice().reverse().find((x) => x.kind === 'run' && x.key === k && x.exec === 'finished'); return e ? e.id : null; }, LEFT), 15000);
+  await fbq(page, `.drawer .dtl .dbrow[data-id="${id}"]`).click();
+  // (0.37.0) History lights what led to the run first (the door, the timer), a box at a time, and the run's own path at
+  // the end of it: wait for the run itself to be reached
+  await until(() => el(page, (b, k) => (b._lit && b._lit.now === k && [...b._lit.edges].some((e) => e.startsWith(k + '>'))) || null, LEFT), 15000).catch(() => null);
   const lit = await el(page, (b) => ({ keys: [...b._lit.keys], edges: [...b._lit.edges] }));
   check('4.5 the trigger arrow it fired on lights', lit.edges.includes('event:timer.finished>' + LEFT) || lit.edges.includes(TIMER + '>' + LEFT), lit);
   check('4.5 and the arrows to what it called', lit.edges.includes(LEFT + '>svc:persistent_notification.create'), lit);
-  check('4.5 the Runs list stays open', await el(page, (b) => b._dw.state && b._dw.state.mode === 'runs'));
+  check('4.5 History stays open, on its runs', await el(page, (b) => b._dw.state && b._dw.state.mode === 'debug' && b._dbgFlt === 'run'));
   check('4.5 the bar shows when and how it ended', /Finished/.test(await fbq(page, '.litbar').textContent()));
   await fbq(page, '.litbar [data-act="lit-trace"]').click();
   check('4.5 Open trace opens Home Assistant\'s trace in the drawer', await until(() => el(page, (b) => b._dw.state && b._dw.state.mode === 'frame' && /\/trace\/2002\?run_id=/.test(b._dw.state.url)), 3000));
   await fbq(page, '.drawer [data-act="back"]').click();
-  check('4.5 Back returns to the Runs list', await until(() => el(page, (b) => b._dw.state && b._dw.state.mode === 'runs'), 3000));
+  check('4.5 Back returns to History as it was', await until(() => el(page, (b) => b._dw.state && b._dw.state.mode === 'debug' && b._dbgFlt === 'run'), 3000));
   await rest(page);
   await svc(page, 'persistent_notification', 'dismiss_all');
   check('4.5 no errors', page.logs.length === 0, page.logs);

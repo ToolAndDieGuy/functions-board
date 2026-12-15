@@ -172,10 +172,15 @@ test('the garage, a box, the key and the menus', async ({ browser }) => {
 
 test('the drawers', async ({ browser }) => {
   const { page, ctx } = await garage(browser);
-  for (const act of ['runs', 'debug', 'versions']) {
-    await fbq(page, `[data-act="${act}"]`).first().click();
+  // (0.37.0) the lenses: History (Runs and Debug before it) and Versions
+  for (const act of ['history', 'versions']) {
+    await fbq(page, `.tools [data-act="lens"][data-v="${act}"]`).click();
     await fbq(page, '.drawer .dhead').waitFor({ timeout: 5000 }); await page.waitForTimeout(800);
     await snap(page, act + ' drawer');
+    if (act === 'history') {
+      await fbq(page, '.drawer .dflt [data-act="dbg-flt"][data-v="run"]').click(); await page.waitForTimeout(300);
+      await snap(page, 'history runs');
+    }
     await closeAll(page); await page.waitForTimeout(200);
   }
   // 0.24.0 the Tune panel (Edit on an automation)
@@ -183,7 +188,7 @@ test('the drawers', async ({ browser }) => {
   await fbq(page, '.drawer .tune .tvals').first().waitFor({ timeout: 8000 }); await page.waitForTimeout(400);
   await snap(page, 'tune drawer');
   await closeAll(page); await page.waitForTimeout(200);
-  await fbq(page, '.tools [data-act="sandbox"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
   await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
   await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });
   await until(() => el(page, (b) => (b._sbx && !b._sbx.busy) || null), 15000);

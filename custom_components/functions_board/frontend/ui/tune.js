@@ -295,7 +295,7 @@ export const tunePart = {
     _tuneRuns() {
       const c = this._tune && this._tune.cur, t = c && c.items[0];
       if (!t) return;
-      if (t.kind === 'helper') this._moreInfo(t.key, 'history'); else this._openRuns(t.key);
+      if (t.kind === 'helper') this._moreInfo(t.key, 'history'); else this._openDebug({ key: t.key, tab: 'run' });
     },
     // a click on the board beside the drawer: with unsaved changes Tune stays open and says why (✕ still closes it)
     _tuneHolds() {

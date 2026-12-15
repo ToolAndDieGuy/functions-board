@@ -43,7 +43,7 @@ Use it to:
 
 ## Opening it
 
-**Sandbox** in the toolbar. Each time it opens, a short dialog says what it's for and what it can't show you; tick
+**Sandbox**, one of the toolbar's lenses. Each time it opens, a short dialog says what it's for and what it can't show you; tick
 **Don't show this again** to skip it (the **ⓘ** in the sandbox's heading shows it any time). The same dialog has
 **Whole home** ([Settings](#settings)).
 

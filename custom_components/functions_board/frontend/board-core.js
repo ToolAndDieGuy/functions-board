@@ -47,7 +47,7 @@ export class FunctionsBoard extends HTMLElement {
       this._w = new Writer(this._ha, { clock: this._clock, can: (level) => level === 'organise' || this._full(), changed: (keys) => keys.forEach((k) => this._store && this._store.changed(k)), onWrite: (phase, what) => this._ew.saved(phase, what), before: (what) => this._beforeWrite(what) });
       // the side drawer (0.24.0, lib/drawer.js): one thing open in it, each mode's leaving in one place; and Home
       // Assistant's editor watched while the board has it open, for Undo (1c, 0.23.0)
-      this._dw = new Drawer({ onError: (e, mode) => console.warn(`Functions Board: leaving the ${mode} drawer failed`, e) })
+      this._dw = new Drawer({ show: () => this._lensDraw(), onError: (e, mode) => console.warn(`Functions Board: leaving the ${mode} drawer failed`, e) })
         .mode('debug', { leave: () => this._dbgStop() })
         .mode('sandbox', { leave: () => { this._sbxEnd(); this._testCondsSoon(0); } })
         .mode('tune', { leave: (st, next) => this._tuneLeave(st, next) })
@@ -414,11 +414,14 @@ export class FunctionsBoard extends HTMLElement {
         <button class="ib" data-act="redo" title="${T('redo')}" disabled><ha-icon icon="mdi:redo"></ha-icon><span>${T('redo')}</span></button>
         <button class="sec" data-act="layout-menu" title="${T('layout_menu_t')}" aria-haspopup="menu"><ha-icon icon="mdi:view-dashboard-edit-outline"></ha-icon><span>${T('layout_menu')}</span></button>
         <span class="sep"></span>
-        <button class="sec" data-act="runs" title="${T('every_run_of_every_automation')}"><ha-icon icon="mdi:timeline-clock-outline"></ha-icon><span>${T('runs')}</span></button>
+        <span class="lenses" role="group" aria-label="${T('lens_a')}">
+          <button class="sec lens on" data-act="lens" data-v="now" aria-pressed="true" title="${T('lens_now_t')}"><ha-icon icon="mdi:eye-outline"></ha-icon><span>${T('lens_now')}</span></button>
+          <button class="sec lens" data-act="lens" data-v="history" aria-pressed="false" title="${T('lens_history_t')}"><ha-icon icon="mdi:timeline-clock-outline"></ha-icon><span>${T('lens_history')}</span></button>
+          <button class="sec lens" data-act="lens" data-v="sandbox" aria-pressed="false" title="${T('sbx_button_t')}"><ha-icon icon="mdi:flask-outline"></ha-icon><span>${T('sbx_button')}</span></button>
+          <button class="sec lens vonly" data-act="lens" data-v="versions" aria-pressed="false" title="${T('ver_button_t')}"><ha-icon icon="mdi:history"></ha-icon><span>${T('ver_button')}</span></button>
+        </span>
+        <span class="sep"></span>
         <button class="sec" data-act="fn-tune" title="${T('tune_fn_btn_t')}"><ha-icon icon="mdi:tune-variant"></ha-icon><span>${T('tune_btn')}</span></button>
-        <button class="sec" data-act="debug" title="${T('debugger_what_happens_in_this')}"><ha-icon icon="mdi:bug-outline"></ha-icon><span>${T('debug_2')}</span></button>
-        <button class="sec" data-act="sandbox" title="${T('sbx_button_t')}"><ha-icon icon="mdi:flask-outline"></ha-icon><span>${T('sbx_button')}</span></button>
-        <button class="sec vonly" data-act="versions" title="${T('ver_button_t')}"><ha-icon icon="mdi:history"></ha-icon><span>${T('ver_button')}</span></button>
         <button data-act="pause" class="pause sec" hidden></button>
       </div>
     </header>
@@ -2150,7 +2153,7 @@ export class FunctionsBoard extends HTMLElement {
     }
 
     _renderHeader() {
-      const vb = this._$.tools && this._$.tools.querySelector('[data-act="versions"]');
+      const vb = this._$.tools && this._$.tools.querySelector('[data-act="lens"][data-v="versions"]');
       if (vb) vb.hidden = !this._verOK();
       const l = this._labelMap.get(this._data && this._data.ui.current);
       const t = this._$.title;
@@ -2803,7 +2806,6 @@ export class FunctionsBoard extends HTMLElement {
         this._open(el.dataset.fn);
         return;
       }
-      if (el.dataset.run != null) { this._openRun(+el.dataset.run); return; }
       const a = el.dataset.act, label = this._data && this._data.ui.current;
       const need = () => { if (!label) { this._toast(T('create_or_pick_a_function')); return false; } return true; };
       if (a && this._ver && !VER_OK_ACTS.test(a)) { this._toast(T('ver_readonly')); return; }
@@ -3018,7 +3020,7 @@ export class FunctionsBoard extends HTMLElement {
           'delete': (el, { a }) => { this._nodeAction(a, el); },
           'node-more': (el) => { this._nodeMore(el); },
           'tune': () => { const n = this._model && this._model.nodes.get(this._sel); if (n) this._openTune(n); },
-          'runs-item': () => { if (this._sel) this._openRuns(this._sel); },
+          'runs-item': () => { if (this._sel) this._openDebug({ key: this._sel, tab: 'run' }); },
           'history': () => { if (this._sel) this._moreInfo(this._sel, 'history'); },
           'hl': (el) => { const at = this._menuAt(el, 'layout-menu'); if (this._menuEl && this._menuAnchor === at && at === el) this._closeMenu(); else this._hlMenu(at); },
           'hl-mode': (el) => { this._setHl({ mode: el.dataset.mode }); },
@@ -3083,7 +3085,7 @@ export class FunctionsBoard extends HTMLElement {
         },
         // the side drawer
         drawer: {
-          'runs': (el, { need }) => { if (need()) this._openRuns(); },
+          'lens': (el, { need }) => { if (need()) this._lensGo(el.dataset.v); },
           'close': () => { this._closeDrawer(); },
           'newtab': () => {
             if (this._dw.state && this._dw.state.url) {
@@ -3093,8 +3095,7 @@ export class FunctionsBoard extends HTMLElement {
               window.open(this._dw.state.url, '_blank');
             }
           },
-          'refresh': () => { this._openRuns(this._dw.state && this._dw.state.key); },
-          'back': () => { if (this._drawerBack === 'debug') this._openDebug(); else this._openRuns(); },
+          'back': () => { this._openDebug({ keep: true }); },
         },
         // the Tune panel (0.24.0)
         tune: {
@@ -3171,14 +3172,16 @@ export class FunctionsBoard extends HTMLElement {
         },
         // the debugger and a run followed on the board
         debug: {
-          'debug': (el, { need }) => { if (need()) { if (this._dw.state && this._dw.state.mode === 'debug') this._closeDrawer(); else this._openDebug(); } },
+          'dbg-pause': () => { this._dbgPause(); },
+          'dbg-all': () => { this._dbgAll(); },
+          'dbg-why': () => { this._dbgWhy(); },
           'dbg-mon': () => { this._monitorDlg(); },
-          'dbg-clear': () => { if (this._dbg) { this._dbg.entries = []; this._dbg.byId = new Map(); this._dbg.cleared = Date.now(); this._dbgSel = null; this._renderDbg(); } },
-          'dbg-flt': (el) => { this._dbgFlt = el.dataset.v; this._dbgScrolled = false; this._renderDbg(); },
+          'dbg-clear': () => { if (this._dbg) { this._dbg.entries = []; this._dbg.byId = new Map(); this._dbg.cleared = Date.now(); this._dbg.chain = null; this._dbgSel = null; this._renderDbg(); } },
+          'dbg-flt': (el) => { this._dbgFlt = el.dataset.v; this._renderDbg(); const tl = this._$.drawer.querySelector('.dtl'); if (tl) tl.scrollTop = 0; },
           'dbg-back': (el) => { this._dbgSetBack(el.dataset.v); },
           'dbg-pick': (el) => { this._dbgPick(el.dataset.id); },
           'why-run': (el) => { this._showRun({ kind: 'run', key: el.dataset.key, t: Date.now(), run: { domain: 'automation', item_id: el.dataset.item, run_id: el.dataset.rid } }, null); },
-          'lit-clear': () => { this._clearLit(); this._dbgSel = null; this._renderDbg(); },
+          'lit-clear': () => { this._clearLit(); this._dbgSel = null; if (this._dbg) this._dbg.chain = null; this._renderDbg(); },
           'lit-replay': () => { if (this._litSteps) this._lightSteps(this._litSteps, this._litRun); },
           'flow-go': (el) => { this._flowGo(+el.dataset.i, true); },
           'flow-play': () => { this._flowPlay(); },
@@ -3188,7 +3191,6 @@ export class FunctionsBoard extends HTMLElement {
         },
         // versions
         versions: {
-          'versions': (el, { need }) => { if (need()) { if (this._dw.state && this._dw.state.mode === 'versions') this._closeDrawer(); else this._openVersions(); } },
           'ver-new': () => { this._verNewDlg(); },
           'ver-save': () => { this._verSave(); },
           'ver-over': () => { this._verOverDlg(); },
@@ -3209,7 +3211,6 @@ export class FunctionsBoard extends HTMLElement {
         },
         // the sandbox (Phase 10): the drawer's own buttons work only while it's open
         sandbox: {
-          'sandbox': (el, { need }) => { if (need()) { if (this._sbxOn()) this._closeDrawer(); else if (this._data.ui.sbxIntro === false) this._openSandbox(); else this._sbxIntro(); } },
           'sbx-start': () => {
             // "don't show this again" is yours alone (saved with your display settings); the i in the drawer shows it again
             const skip = this._$.modal.querySelector('input[name="sbxskip"]'), whole = this._$.modal.querySelector('input[name="sbxwhole"]');
@@ -3302,6 +3303,7 @@ export class FunctionsBoard extends HTMLElement {
           'tl-fwd': (el) => { this._tlGo(el.dataset.tl, 'forward'); },
           'tl-last': (el) => { this._tlGo(el.dataset.tl, 'last'); },
           'cause-on': () => { this._causeOn(); },
+          'cause-back': () => { this._causeBack(); },
           'cause-light': () => { this._causeLight(); },
           'cause-trace': (el) => { this._causeTrace(el.dataset.key, el.dataset.rid); },
           'cause-go': (el) => { this._findGo(el.dataset.key, el.dataset.label); },
@@ -3662,7 +3664,7 @@ export class FunctionsBoard extends HTMLElement {
       const ed = this._watchEditor(url, title, inApp);
       if (inApp) { this._goTo(url, opt.capture); return; }
       if (!opt.capture) this._capture = null;
-      this._dw.open('frame', { url, title, edKey: ed ? ed.key : null });
+      this._dw.open('frame', { url, title, edKey: ed ? ed.key : null, back: !!opt.back });
       const d = this._$.drawer;
       d.hidden = false;
       this._put(d, `<div class="dhead">${opt.back ? `${btn({ kind: 'icon', act: 'back', icon: 'mdi:arrow-left', label: T('back_to_runs') })}` : ''}<span class="dtitle">${esc(title)}</span>${opt.capture && this._capture ? `<span class="dcap" title="${T('anything_you_create_here_gets', { fnName: esc(this._fnName(this._capture.label)) })}">${T('saves_into', { fnName: esc(this._fnName(this._capture.label)) })}</span>` : ''}${btn({ kind: 'icon', act: 'newtab', icon: 'mdi:open-in-new', label: T('open_in_a_new_tab') })}${helpBtn('building#editing-in-home-assistants-editor', T('help_editor'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div><iframe title="${esc(title)}" src="${esc(url)}"></iframe>`);
@@ -3672,7 +3674,6 @@ export class FunctionsBoard extends HTMLElement {
       const d = this._$.drawer;
       this._dw.close();
       d.hidden = true; this._put(d, '');
-      this._drawerBack = null;
       this._endCapture();
       this._hover(null);
       this._nrBack();
@@ -3720,7 +3721,6 @@ export class FunctionsBoard extends HTMLElement {
       this._pulse(k);
       this._clock.after('runs', 2500, async () => {
         await this._loadRuns();
-        if (this._dw.state && this._dw.state.mode === 'runs') this._renderRuns();
       });
     }
     // states worth offering for a simulated change: what the function's triggers wait for first
@@ -3914,6 +3914,27 @@ export class FunctionsBoard extends HTMLElement {
       });
     }
     _fitK(R) { const a = this._flowArea(); return Math.min((a.W - 2 * a.pad) / Math.max(1, R.x1 - R.x0), (a.H - 2 * a.pad) / Math.max(1, R.y1 - R.y0)); }
+    // ---- the lenses (0.37.0, the rebuild's third phase): what the board is showing of the function. Now: as it is.
+    // History: what ran and what changed (the drawer's debug mode, and Why? and a run's trace opened from it).
+    // Sandbox: what would happen. Versions: what it was. A lens is the drawer's mode, so there is nothing to keep.
+    _lensOf() {
+      const st = this._dw.state, m = st && st.mode;
+      return m === 'sandbox' ? 'sandbox' : m === 'versions' ? 'versions' : m === 'debug' || m === 'cause' || (m === 'frame' && st.back) ? 'history' : 'now';
+    }
+    // a lens pressed: the one showing pressed again, or Now, is back to the board as it is
+    _lensGo(v) {
+      const cur = this._lensOf();
+      if (v === 'now' || v === cur) { if (cur !== 'now') this._closeDrawer(); return; }
+      if (v === 'history') this._openDebug();
+      else if (v === 'sandbox') { if (this._data.ui.sbxIntro === false) this._openSandbox(); else this._sbxIntro(); }
+      else if (v === 'versions') this._openVersions();
+    }
+    _lensDraw() {
+      const t = this._$ && this._$.tools;
+      if (!t) return;
+      const cur = this._lensOf();
+      t.querySelectorAll('.lens').forEach((b) => { const on = b.dataset.v === cur; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+    }
     // the part of the board the drawer leaves visible
     _openWidth() {
       const W = this._$.vp.clientWidth, d = this._$.drawer;

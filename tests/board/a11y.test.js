@@ -116,12 +116,35 @@ test('a11y', async ({ browser }) => {
     await audit(page, 'bundle tray, Keep as frame focused', found);
     await el(page, (b, l) => b._open(l), lid);
     await fbq(page, '.nodes .node[data-key="cover.garage_door"]').waitFor({ timeout: 10000 });
-    for (const act of ['debug', 'runs', 'versions']) {
-      await fbq(page, `[data-act="${act}"]`).first().click();
-      await fbq(page, '.drawer .dhead').waitFor({ timeout: 5000 }); await page.waitForTimeout(1200);
-      await audit(page, act, found);
-      await el(page, (b) => b._closeDrawer());
-    }
+    // (0.37.0) the lenses. History: rows of every kind, a row picked (its step bar and Why?), one piece's runs with
+    // the earlier ones under their line, paused. Then Versions.
+    await fbq(page, '.tools [data-act="lens"][data-v="history"]').click();
+    await fbq(page, '.drawer .dtl').waitFor({ timeout: 5000 }); await page.waitForTimeout(1200);
+    await el(page, (b) => {
+      const t = Date.now(), rn = (x) => ({ domain: 'automation', item_id: 'x', run_id: x });
+      b._dbgAdd({ id: 'st:a11y', kind: 'state', t: t - 5000, key: 'cover.garage_door', state: 'open', by: { kind: 'user', text: 'Someone' } });
+      b._dbgAdd({ id: 'run:a11y1', kind: 'run', t: t - 4000, key: 'automation.garage_left_open', state: 'stopped', exec: 'error', err: 'Door not reachable', run: rn('a1') });
+      b._dbgAdd({ id: 'run:a11y2', kind: 'run', t: t - 3500, key: 'automation.garage_left_open', nt: true, run: rn('a2') });
+      b._dbgAdd({ id: 'run:a11y3', kind: 'run', t: t - 3000, key: 'automation.garage_left_open', state: 'running', run: rn('a3') });
+      b._dbgAdd({ id: 'run:a11y4', kind: 'run', t: t - 2500, key: 'automation.garage_left_open', state: 'stopped', exec: 'timeout', run: rn('a4') });
+      b._dbgAdd({ id: 'run:a11yold', kind: 'run', t: t - 30 * 3600000, key: 'automation.garage_left_open', state: 'stopped', exec: 'finished', old: true, run: rn('a5') });
+      b._dbgAdd({ id: 'call:a11y', kind: 'call', t: t - 1000, svc: 'cover.close_cover', ents: ['cover.garage_door'] });
+      b._renderDbg();
+    });
+    await audit(page, 'history', found);
+    await fbq(page, '.drawer .dtl .dbrow[data-id="st:a11y"]').click();
+    await fbq(page, '.drawer .dstep .tlbar').waitFor({ timeout: 5000 }); await page.waitForTimeout(900);
+    await audit(page, 'history, a row picked', found);
+    await el(page, (b) => { b._clearLit(); b._openDebug({ key: 'automation.garage_left_open', tab: 'run' }); });
+    await fbq(page, '.drawer .dtl .dbold').waitFor({ timeout: 5000 });
+    await audit(page, 'history, one piece and its runs', found);
+    await fbq(page, '.drawer .dpause [data-act="dbg-pause"]').click(); await page.waitForTimeout(300);
+    await audit(page, 'history, paused', found);
+    await el(page, (b) => b._closeDrawer());
+    await fbq(page, '.tools [data-act="lens"][data-v="versions"]').click();
+    await fbq(page, '.drawer .dhead').waitFor({ timeout: 5000 }); await page.waitForTimeout(1200);
+    await audit(page, 'versions', found);
+    await el(page, (b) => b._closeDrawer());
     // 0.24.0 the Tune panel, with a step switched off and a value edited; 0.29.0 both folds open, then Configure
     await el(page, (b) => b._openTune(b._model.nodes.get('automation.garage_left_open')));
     await fbq(page, '.drawer .tune .tvals').first().waitFor({ timeout: 8000 });
@@ -169,7 +192,7 @@ test('a11y', async ({ browser }) => {
     await el(page, (b) => { b._tuneMkBack(); b._tune.open = {}; b._closeDrawer(); b._fbMode = b.__mode; delete b.__mode; });
     await el(page, (b, l) => b._open(l), lid);
     await fbq(page, '.nodes .node[data-key="cover.garage_door"]').waitFor({ timeout: 10000 });
-    await fbq(page, '.tools [data-act="sandbox"]').click();
+    await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
     await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
     await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });
     await fbq(page, '.drawer .sbent').selectOption('cover.garage_door');
@@ -352,13 +375,13 @@ test('a11y', async ({ browser }) => {
   const after = await until(async () => { const f = await focused(page); return f && f.act ? f : null; }, 2000);
   check('K5 Escape closes it and focus goes back to the button that opened it', (await el(page, (b) => b._$.modal.hidden)) && !!after && after.act === 'about', after);
   // a drawer opened from the toolbar: focus back to that button
-  await fbq(page, '[data-act="runs"]').first().focus();
+  await fbq(page, '[data-act="lens"][data-v="history"]').first().focus();
   await page.keyboard.press('Enter');
-  await fbq(page, '.drawer .runs').waitFor({ timeout: 5000 }); await page.waitForTimeout(300);
+  await fbq(page, '.drawer .dtl').waitFor({ timeout: 5000 }); await page.waitForTimeout(300);
   const inRuns = await focused(page);
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   const fromRuns = await focused(page);
-  check('K6 a drawer opened from the toolbar takes focus, and Escape gives it back to that button', !!inRuns && inRuns.inDrawer && !!fromRuns && fromRuns.act === 'runs', { inRuns, fromRuns });
+  check('K6 a drawer opened from the toolbar takes focus, and Escape gives it back to that button', !!inRuns && inRuns.inDrawer && !!fromRuns && fromRuns.act === 'lens', { inRuns, fromRuns });
 
   // N: what's read out
   const names = await el(page, (b) => [...b.shadowRoot.querySelectorAll('.nodes .node')].map((n) => ({ label: n.getAttribute('aria-label') || '', name: (n.querySelector('.name') || {}).textContent || '' })));
@@ -378,7 +401,7 @@ test('a11y', async ({ browser }) => {
 
   // M: less motion
   const flowAt = async () => {
-    await fbq(page, '.tools [data-act="sandbox"]').click();
+    await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
     await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
     await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });
     await fbq(page, '.drawer .sbent').selectOption('cover.garage_door');

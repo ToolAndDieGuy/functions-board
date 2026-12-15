@@ -66,7 +66,7 @@ The board works with the keyboard alone and with screen readers, in dark and lig
 ## Less motion
 
 If your system asks for less motion, the board's animations stop: running boxes don't pulse, steps in the sandbox and
-the debugger don't animate along their arrows, and views don't glide.
+History don't animate along their arrows, and views don't glide.
 
 ## How it's held to this
 

@@ -1,23 +1,15 @@
-import { btn, clock, clockShort, DBG_BACK, DBG_BACKS, DBG_FILTERS, DBG_ICON, DBG_MAX, DBG_QUIET, esc, helpBtn, OUTCOME, P, runPath, seg, T, tabs, tlDebugChain, tlFromDebug, tlFromRun, toList, trigVar, whyStopped } from '../lib/index.js';
+import { btn, clock, clockShort, DBG_BACK, DBG_BACKS, DBG_FILTERS, DBG_ICON, DBG_MAX, DBG_QUIET, esc, helpBtn, OUTCOME, P, runPath, seg, T, tabs, tlDebugChain, tlFromDebug, tlStep, toList, trigVar, whyStopped } from '../lib/index.js';
 
 export const debugPart = {
     /* ======================================================================================================
-       part: debug: the debugger and the runs: recording, the timeline, why a run did or didn't happen Owns _dbg,
-       _dbgSel, _dbgFlt, _dbgScrolled, _dbgSeq (PARTS): only its own methods use them; the other parts ask its
-       methods.
+       part: debug: History (0.37.0; the debugger and the Runs list before it): what ran and what changed in the open
+       function, newest first, from Home Assistant's logbook and traces. It follows along live while it's open (with a
+       Pause), reaches back as far as picked, and its Runs tab also lists the stored runs from before that. It can be
+       narrowed to one piece (a box's Runs). A row picked lights what led to it, and the step bar goes back along that
+       chain; Why? follows a row further back than this (ui/cause.js). Owns _dbg, _dbgSel, _dbgFlt, _dbgSeq (PARTS):
+       only its own methods use them; the other parts ask its methods.
        ====================================================================================================== */
-    // key (0.24.0): one automation's or script's runs, from its box's bar
-    async _openRuns(key) {
-      this._capture = null;
-      const n = key && this._model && this._model.nodes.get(key);
-      this._dw.open('runs', n ? { key } : {});
-      const d = this._$.drawer;
-      d.hidden = false;
-      this._put(d, `<div class="dhead"><span class="dtitle">${n ? T('runs_of', { name: esc(n.name), fnName: esc(this._fnName(this._data.ui.current)) }) : T('runs_3', { fnName: esc(this._fnName(this._data.ui.current)) })}</span>${btn({ kind: 'icon', act: 'refresh', icon: 'mdi:refresh', label: T('refresh') })}${helpBtn('debugging#runs', T('runs'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div><div class="runs"><div class="muted pad">${T('loading')}</div></div>`);
-      this._fitLitbar();
-      await this._loadRuns();
-      this._renderRuns();
-    },
+    // the stored runs of the function's automations and scripts (the boxes' "its last run failed" marks read them)
     async _loadRuns() {
       const m = this._model;
       if (!m) return;
@@ -42,34 +34,10 @@ export const debugPart = {
       this._errKeys = new Set([...latest.values()].filter((r) => r.error || r.script_execution === 'error').map((r) => r.key));
       this._refreshStates();
     },
-    _renderRuns() {
-      const box = this._$.drawer.querySelector('.runs');
-      if (!box) return;
-      const key = this._dw.state && this._dw.state.key;
-      const runs = this._runs.map((r, i) => [r, i]).filter(([r]) => !key || r.key === key).slice(0, 100);
-      const all = key ? `<div class="pad">${btn({ kind: 'text', act: 'runs', text: T('runs_all') })}</div>` : '';
-      if (!runs.length) { this._put(box, `<div class="muted pad">${key ? T('runs_none_item') : T('no_stored_runs_yet_for')}</div>${all}`); return; }
-      // (0.37.0) each stored run is a row of the timeline, as a run is in the debugger: what ran and how it ended, then
-      // what started it
-      this._put(box, `${key ? all : `<div class="muted pad small">${T('every_automation_and_script_in')}</div>`}${runs.map(([r, i]) => {
-          const n = this._model && this._model.nodes.get(r.key), o = OUTCOME(r);
-          return this._tlRowHtml(tlFromRun(r, i), { cls: 'run', attrs: ` data-run="${i}" data-key="${esc(r.key)}" title="${esc(o.text)}"`, time: clock(r.timestamp && r.timestamp.start), icon: DBG_ICON.run,
-            main: `${n ? n.name : r.item_id} · ${o.text.charAt(0).toLowerCase() + o.text.slice(1)}`, sub: r.trigger || (r.domain === 'script' ? 'started' : '') });
-        }).join('')}`);
-    },
-    // a run lights its path on the board (4.5); its trace is a click away in the bar
-    _openRun(i) {
-      const r = this._runs[i];
-      if (!r) return;
-      this._$.drawer.querySelectorAll('.run.on').forEach((x) => x.classList.remove('on'));
-      const row = this._$.drawer.querySelector(`.run[data-run="${i}"]`);
-      if (row) row.classList.add('on');
-      this._showRun({ kind: 'run', key: r.key, t: Date.parse((r.timestamp && r.timestamp.start) || '') || Date.now(), run: { domain: r.domain, item_id: r.item_id, run_id: r.run_id } }, null);
-    },
-
     // ---- the function debugger (9.4): a timeline of what happens to the function while the panel is open, with
     // what caused each step. Picking a step lights the chain that led to it on the board, one step at a time.
-    _dbgNew(label) { return { label, rec: false, entries: [], byId: new Map(), subs: [], poll: null, since: Date.now(), users: new Map(), seen: null, ents: new Set(), logbook: null, back: this._dbgBack() }; },
+    // only: the piece it is narrowed to; chain: the ids that led to the row first picked, oldest first; paused: by the person
+    _dbgNew(label) { return { label, rec: false, entries: [], byId: new Map(), subs: [], poll: null, since: Date.now(), users: new Map(), seen: null, ents: new Set(), logbook: null, back: this._dbgBack(), only: null, chain: null, paused: false }; },
     // how far back the timeline starts (0.26.0): the person's choice, 15 minutes unless they picked another
     _dbgBack() { const m = this._data && this._data.ui && this._data.ui.dbgBack; return DBG_BACKS.includes(m) ? m * 60000 : DBG_BACK; },
     _dbgSetBack(v) {
@@ -77,25 +45,47 @@ export const debugPart = {
       if (!DBG_BACKS.includes(m)) return;
       if (m * 60000 === DBG_BACK) delete this._data.ui.dbgBack; else this._data.ui.dbgBack = m;
       this._save();
+      const only = this._dbg && this._dbg.only;
       this._dbgStop(true);
       this._dbg = null;
-      this._openDebug();
+      this._openDebug({ key: only });
     },
     _dbgBackWords(min) { return min >= 60 ? P('dbg_back_h', min / 60) : P('dbg_back_min', min); },
-    async _openDebug() {
+    // o.key: narrowed to one piece (a box's Runs); o.tab: the tab to show; o.keep: as it was left (back from a trace)
+    async _openDebug(o = {}) {
       const label = this._data.ui.current;
       if (!label || !this._model) return;
       this._capture = null;
+      const narrow = (g) => {
+        if (o.keep) return;
+        g.only = o.key && this._model.nodes.has(o.key) ? o.key : null;
+        if (o.tab && DBG_FILTERS[o.tab]) this._dbgFlt = o.tab;
+      };
+      // open already on this function: only what it shows changes (it isn't left and opened again)
+      if (this._dw.is('debug') && this._dbg && this._dbg.label === label && this._$.drawer.querySelector('.dtl')) { narrow(this._dbg); this._renderDbg(); this._renderWhy(); return; }
       this._dw.open('debug');
       const d = this._$.drawer;
       d.hidden = false;
-      this._put(d, `<div class="dhead"><span class="dtitle">${T('debug', { fnName: esc(this._fnName(label)) })}</span><span class="rec" title="${T('the_debugger_records_while_this')}"><i></i>${T('recording')}</span>${btn({ kind: 'icon', act: 'dbg-mon', icon: 'mdi:monitor-eye', label: T('add_a_monitor_box_the') })}${btn({ kind: 'icon', act: 'dbg-clear', icon: 'mdi:broom', label: T('clear_the_timeline') })}${helpBtn('debugging#the-debugger', T('debug_2'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div><div class="dbg"><div class="dback"></div><div class="dflt"></div><div class="dwhy" hidden></div><div class="dtl"><div class="muted pad">${T('dbg_reading', { span: this._dbgBackWords(this._dbgBack() / 60000) })}</div></div></div>`);
+      this._put(d, `<div class="dhead"><span class="dtitle">${T('hist_title', { fnName: esc(this._fnName(label)) })}</span><span class="rec" role="status"><i></i><span class="rect"></span></span><span class="dpause"></span>${btn({ kind: 'icon', act: 'dbg-mon', icon: 'mdi:monitor-eye', label: T('add_a_monitor_box_the') })}${btn({ kind: 'icon', act: 'dbg-clear', icon: 'mdi:broom', label: T('clear_the_timeline') })}${helpBtn('debugging#history', T('lens_history'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div><div class="dbg"><div class="dback"></div><div class="donly" hidden></div><div class="dflt"></div><div class="dwhy" hidden></div><div class="dstep" hidden></div><div class="dtl"><div class="muted pad">${T('dbg_reading', { span: this._dbgBackWords(this._dbgBack() / 60000) })}</div></div></div>`);
       this._fitLitbar();
       if (!this._dbg || this._dbg.label !== label) this._dbg = this._dbgNew(label);
+      const g = this._dbg;
+      narrow(g);
+      // opened, it follows live: a pause is for while it's open
+      g.paused = false;
       await this._dbgStart();
       this._renderDbg();
       this._renderWhy();
     },
+    // Pause: nothing new is added until it follows again (what happened meanwhile is read then, as far back as it reaches)
+    _dbgPause() {
+      const g = this._dbg;
+      if (!g) return;
+      if (g.rec) { g.paused = true; this._dbgStop(false, T('hist_paused_note')); this._renderDbg(); }
+      else { g.paused = false; this._dbgStart().then(() => this._renderDbg()); }
+    },
+    // all of the function again, after one piece's
+    _dbgAll() { const g = this._dbg; if (g && g.only) { g.only = null; this._renderDbg(); } },
     // the function's entities, and the entities behind its devices and its area, floor and label targets
     _dbgEntities() {
       const m = this._model, out = new Set();
@@ -149,17 +139,17 @@ export const debugPart = {
       }
     },
     // back on the page: an open debugger records again
-    _dbgResume() { if (this._dw.state && this._dw.state.mode === 'debug' && this._dbg && !this._dbg.rec) this._dbgStart(); },
+    _dbgResume() { if (this._dw.state && this._dw.state.mode === 'debug' && this._dbg && !this._dbg.rec && !this._dbg.paused) this._dbgStart(); },
     // a note from elsewhere (a test step, a trigger that would fire) while the debugger records this function
     _dbgNote(entry, anyFn) { const g = this._dbg; if (g && g.rec && (anyFn || g.label === (this._model && this._model.label))) this._dbgAdd(entry); },
-    _dbgStop(quiet) {
+    _dbgStop(quiet, why) {
       const g = this._dbg;
       if (!g || !g.rec) return;
       g.rec = false;
       this._clock.cancel('dbg-poll');
       g.subs.forEach((p) => this._ha.drop(p));
       g.subs = [];
-      if (!quiet) this._dbgAdd({ kind: 'note', t: Date.now(), text: T('stopped_recording') });
+      if (!quiet) this._dbgAdd({ kind: 'note', t: Date.now(), text: why || T('stopped_recording') });
     },
     _dbgAdd(e) {
       const g = this._dbg;
@@ -277,8 +267,9 @@ export const debugPart = {
         const from = g.since - g.back;
         lists.flat().forEach((r) => {
           const key = ids.get(r.domain + ':' + r.item_id), t = Date.parse((r.timestamp && r.timestamp.start) || '') || 0;
-          if (!key || t < from) return;
-          const id = 'run:' + r.run_id, e = g.byId.get(id), upd = { state: r.state, exec: r.script_execution, err: r.error || null, nt: !!r.not_triggered };
+          if (!key) return;
+          // (0.37.0) a stored run from before the reach is kept as an earlier run: the Runs tab and one piece's list show it
+          const id = 'run:' + r.run_id, e = g.byId.get(id), upd = { state: r.state, exec: r.script_execution, err: r.error || null, nt: !!r.not_triggered, old: t < from };
           if (e) {
             if (e.state !== upd.state || e.exec !== upd.exec) { Object.assign(e, upd); if (!e.src && r.trigger) e.src = r.trigger; this._dbgExplain(e); this._renderDbgSoon(); }
             return;
@@ -315,25 +306,67 @@ export const debugPart = {
       });
     },
     _renderDbgSoon() { this._clock.once('dbg', 200, () => this._renderDbg()); },
+    // what the list shows of an entry: its piece's when narrowed to one, and an earlier stored run only among the runs
+    _dbgShown(e, tab) {
+      const g = this._dbg, only = g.only;
+      if (only && e.kind !== 'note' && e.key !== only && !(e.ents || []).includes(only) && !(e.by && e.by.key === only)) return false;
+      return !e.old || tab === 'run' || !!only;
+    },
     _renderDbg() {
       const g = this._dbg, d = this._$.drawer;
       if (!g || !this._dw.state || this._dw.state.mode !== 'debug') return;
-      const box = d.querySelector('.dtl'), fl = d.querySelector('.dflt'), rec = d.querySelector('.rec'), bk = d.querySelector('.dback');
+      const box = d.querySelector('.dtl'), fl = d.querySelector('.dflt'), rec = d.querySelector('.rec'), bk = d.querySelector('.dback'), on = d.querySelector('.donly'), ps = d.querySelector('.dpause');
       if (bk) this._put(bk, `<span class="dbkl">${T('dbg_back_label')}</span>` + seg({ act: 'dbg-back', value: String(g.back / 60000), label: T('dbg_back_label'), options: DBG_BACKS.map((m) => [String(m), this._dbgBackWords(m)]) }));
       if (!box) return;
-      if (rec) rec.classList.toggle('on', !!g.rec);
+      if (rec) { rec.classList.toggle('on', !!g.rec); rec.querySelector('.rect').textContent = g.rec ? T('hist_live') : T('hist_paused'); }
+      if (ps) this._put(ps, g.rec ? btn({ kind: 'icon', act: 'dbg-pause', icon: 'mdi:pause', label: T('hist_pause') }) : btn({ kind: 'icon', act: 'dbg-pause', icon: 'mdi:play', label: T('hist_follow') }));
+      if (on) { on.hidden = !g.only; this._put(on, g.only ? `<span>${esc(T('hist_only', { name: this._boxName(g.only) }))}</span>${btn({ kind: 'text', act: 'dbg-all', text: T('hist_all') })}` : ''); }
       const F = DBG_FILTERS, cur = F[this._dbgFlt] ? this._dbgFlt : 'all';
-      const count = (kinds) => g.entries.filter((e) => e.kind !== 'note' && (!kinds || kinds.includes(e.kind))).length;
-      if (fl) fl.innerHTML = tabs({ act: 'dbg-flt', value: cur, label: T('dbg_show_a'), items: Object.entries(F).map(([k, [t, kinds]]) => [k, t, count(kinds)]) });
-      const kinds = F[cur][1], list = g.entries.filter((e) => !kinds || kinds.includes(e.kind) || e.kind === 'note');
-      const atEnd = box.scrollTop + box.clientHeight >= box.scrollHeight - 40;
-      this._put(box, list.length ? list.map((e) => this._dbgRow(e)).join('')
-        : `<div class="muted pad">${T('nothing_yet_whatever_happens_to')}</div>`);
-      if (atEnd || !this._dbgScrolled) { box.scrollTop = box.scrollHeight; this._dbgScrolled = true; }
+      const count = (tab, kinds) => g.entries.filter((e) => e.kind !== 'note' && (!kinds || kinds.includes(e.kind)) && this._dbgShown(e, tab)).length;
+      if (fl) fl.innerHTML = tabs({ act: 'dbg-flt', value: cur, label: T('dbg_show_a'), items: Object.entries(F).map(([k, [t, kinds]]) => [k, t, count(k, kinds)]) });
+      // newest first; the stored runs from before the reach come last, under a line saying so
+      const kinds = F[cur][1], list = g.entries.filter((e) => (!kinds || kinds.includes(e.kind) || e.kind === 'note') && this._dbgShown(e, cur)).reverse();
+      const firstOld = list.findIndex((e) => e.old);
+      const top = box.scrollTop, h0 = box.scrollHeight;
+      this._put(box, list.length ? list.map((e, i) => (i === firstOld ? `<div class="dbrow note dbold" data-tid="old"><span class="rt"></span><span class="dm">${esc(T('hist_earlier', { span: this._dbgBackWords(g.back / 60000) }))}</span></div>` : '') + this._dbgRow(e)).join('')
+        : `<div class="muted pad">${g.only ? T('hist_none_one') : T('nothing_yet_whatever_happens_to')}</div>`);
+      // new rows come in at the top: a list scrolled down stays on what it was showing
+      if (top > 40) box.scrollTop = top + (box.scrollHeight - h0);
+      this._dbgStepBar();
     },
-    _dbgRow(e) {
+    // the step bar of the row picked: back along what led to it (the chain of the row first picked), and Why? for
+    // what goes further back than History does
+    _dbgStepBar() {
+      const g = this._dbg, bar = this._$.drawer.querySelector('.dstep');
+      if (!g || !bar) return;
+      const e = this._dbgSel && g.byId.get(this._dbgSel), chain = e && g.chain && g.chain.includes(e.id) ? g.chain : null;
+      bar.hidden = !chain;
+      if (!chain) { this._put(bar, ''); return; }
+      const why = (e.kind === 'state' || e.kind === 'run') && e.key && this._hass.states[e.key] && this._model && this._model.nodes.has(e.key);
+      this._put(bar, this._tlBarHtml('dbg', tlStep(chain, e.id), this._dbgWords(e).main) + (why ? btn({ kind: 'text', act: 'dbg-why', icon: 'mdi:help-circle-outline', text: T('hist_why') }) : ''));
+    },
+    // a step of the bar: the chain in time order, so back is to what led to the row picked
+    _dbgStep(dir) {
+      const g = this._dbg;
+      if (!g || !g.chain) return;
+      const at = tlStep(g.chain, this._dbgSel, dir), e = at.id != null && g.byId.get(at.id);
+      if (!e || e.id === this._dbgSel) return;
+      this._dbgSel = e.id;
+      this._renderDbg();
+      const row = this._$.drawer.querySelector('.dtl .dbrow.on');
+      if (row) row.scrollIntoView({ block: 'nearest' });
+      const steps = g.chain.slice(0, at.n).map((id) => g.byId.get(id)).filter(Boolean);
+      // that moment on the board at once (no replay): what led to the step, and a run's own path
+      if (e.kind === 'run') this._showRun(e, steps, { atOnce: true }); else this._lightSteps(steps, null, { atOnce: true });
+    },
+    // Why? for the row picked: followed back as far as the logbook goes, across functions
+    _dbgWhy() {
+      const g = this._dbg, e = g && this._dbgSel && g.byId.get(this._dbgSel);
+      if (e && e.key) this._openCause(e.key, { at: e.t, back: true });
+    },
+    // an entry in words
+    _dbgWords(e) {
       const nm = (k) => (k ? this._boxName(k) : '');
-      if (e.kind === 'note') return `<div class="dbrow note"><span class="rt">${esc(clockShort(e.t))}</span><span class="dm">${esc(e.text)}</span></div>`;
       let main = '', sub = '';
       if (e.kind === 'state') { main = `${nm(e.key)} → ${this._fmtState(e.key, e.state)}`; sub = e.by ? T('by', { text: e.by.text }) : ''; }
       else if (e.kind === 'run') {
@@ -342,18 +375,23 @@ export const debugPart = {
         sub = (e.by && (e.by.kind === 'auto' || e.by.kind === 'script') && e.by.key !== e.key ? T('started_by', { text: e.by.text }) : e.src ? T('triggered_by_2', { src: e.src }) : '') + (e.why ? ' · ' + e.why : '');
       } else if (e.kind === 'call') { main = e.svc + (e.ents && e.ents.length ? ' → ' + e.ents.map(nm).join(', ') : ''); sub = e.by ? T('by', { text: e.by.text }) : ''; }
       else { main = e.text || ''; sub = e.by ? T('by', { text: e.by.text }) : e.kind === 'test' ? T('from_this_board') : ''; }
+      return { main, sub };
+    },
+    _dbgRow(e) {
+      if (e.kind === 'note') return `<div class="dbrow note" data-tid="${esc(e.id)}"><span class="rt">${esc(clockShort(e.t))}</span><span class="dm">${esc(e.text)}</span></div>`;
       // (0.37.0) a row of the timeline (ui/timeline.js), its tone from the model; the debugger's own kind stays on it
-      // beside the timeline's (a logbook line is a change, a watch a test)
-      const row = tlFromDebug(e);
-      return this._tlRowHtml(row, { cls: row.kind === e.kind ? '' : 'k-' + e.kind, on: this._dbgSel === e.id, attrs: ` data-act="dbg-pick" data-id="${esc(e.id)}" data-key="${esc(e.key || '')}"`,
-        time: clockShort(e.t), icon: DBG_ICON[e.kind] || 'mdi:circle-small', main, sub });
+      // beside the timeline's (a logbook line is a change, a watch a test). A day that isn't today is said.
+      const row = tlFromDebug(e), w = this._dbgWords(e);
+      return this._tlRowHtml(row, { cls: [row.kind === e.kind ? '' : 'k-' + e.kind, e.old ? 'old' : ''].filter(Boolean).join(' '), on: this._dbgSel === e.id, attrs: ` data-act="dbg-pick" data-id="${esc(e.id)}" data-key="${esc(e.key || '')}"`,
+        time: clock(new Date(e.t).toISOString()), icon: DBG_ICON[e.kind] || 'mdi:circle-small', main: w.main, sub: w.sub });
     },
     async _dbgPick(id) {
       const g = this._dbg, e = g && g.byId.get(id);
       if (!e) return;
       this._dbgSel = id;
-      this._renderDbg();
       const steps = this._dbgChain(e);
+      g.chain = steps.map((x) => x.id);
+      this._renderDbg();
       if (e.kind === 'run') await this._showRun(e, steps);
       else this._lightSteps(steps);
     },
@@ -361,7 +399,7 @@ export const debugPart = {
     // what led to a row, oldest first (0.37.0: the rule is the timeline's, lib/timeline.js)
     _dbgChain(e0) { return tlDebugChain(this._dbg ? this._dbg.entries : [], e0); },
     // a run on the board (4.5): its trigger arrow and the arrows to what it actually called, with its trace a click away
-    async _showRun(e, steps) {
+    async _showRun(e, steps, o) {
       const r = e.run;
       let tr = null;
       try { tr = await this._ws({ type: 'trace/get', domain: r.domain, item_id: r.item_id, run_id: r.run_id }); }
@@ -375,7 +413,7 @@ export const debugPart = {
         const before = this._dbg.entries.slice().reverse().find((x) => x.kind === 'state' && x.key === from && x.t <= e.t + 150 && e.t - x.t < 60000);
         if (before) chain = this._dbgChain(before).concat([e]);
       }
-      this._lightSteps(chain, { keys: path.keys, edges: path.edges, e, tr });
+      this._lightSteps(chain, { keys: path.keys, edges: path.edges, e, tr }, o);
     },
 
 };

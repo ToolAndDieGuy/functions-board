@@ -1491,7 +1491,8 @@ export const sandboxPart = {
         default: this._toast(T('sbx_no_test')); return false;
       }
     },
-    _lightSteps(steps, run) {
+    // o.atOnce: everything lit at once, with no replay (a step along a timeline)
+    _lightSteps(steps, run, o) {
       const m = this._model;
       if (!m) return;
       // (0.37.0) which boxes light, in what order, and the arrow for each move: the timeline's rule (lib/timeline.js)
@@ -1500,7 +1501,7 @@ export const sandboxPart = {
       if (!keys.length && !(run && run.keys.length)) { this._toast(T('nothing_in_this_step_is')); return; }
       this._sel = null;
       this._frameKeys(keys.concat(run ? run.keys : []));
-      let i = 0;
+      let i = o && o.atOnce ? Math.max(0, keys.length - 1) : 0;
       const tick = () => {
         const at = tlLitAt(lit, i + 1, run);
         i = at.at;
@@ -1532,7 +1533,6 @@ export const sandboxPart = {
     _openLitTrace() {
       const run = this._litRun, r = run && run.e && run.e.run;
       if (!r) return;
-      this._drawerBack = this._dw.state && this._dw.state.mode === 'debug' ? 'debug' : 'runs';
       this._openDrawer(`/config/${r.domain}/trace/${encodeURIComponent(r.item_id)}?run_id=${encodeURIComponent(r.run_id)}`,
         T('trace', { boxName: this._boxName(run.e.key), extra: run.tr ? ' · ' + clock(run.tr.timestamp && run.tr.timestamp.start) : '' }), { back: true });
     },

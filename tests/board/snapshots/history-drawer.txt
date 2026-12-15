@@ -1,4 +1,4 @@
-style {129294 chars, #b78ff3a4}
+style {130382 chars, #3070ad02}
 div.board.m-panel.pc
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -100,21 +100,23 @@ div.board.m-panel.pc
           ha-icon icon="mdi:view-dashboard-edit-outline"
           span | Layout
         span.sep
-        button.sec data-act="runs" title="Every run of every automation and script in this function, newest first"
-          ha-icon icon="mdi:timeline-clock-outline"
-          span | Runs
+        span.lenses aria-label="What the board shows" role="group"
+          button.lens.sec aria-pressed="false" data-act="lens" data-v="now" title="Now: the function as it is, with live states"
+            ha-icon icon="mdi:eye-outline"
+            span | Now
+          button.lens.on.sec aria-pressed="true" data-act="lens" data-v="history" title="History: what ran and what changed in this function, newest first, what caused each step, and why something did or didn't run"
+            ha-icon icon="mdi:timeline-clock-outline"
+            span | History
+          button.lens.sec aria-pressed="false" data-act="lens" data-v="sandbox" title="Sandbox: try the function on a copy of its states. Nothing is sent to your devices."
+            ha-icon icon="mdi:flask-outline"
+            span | Sandbox
+          button.lens.sec.vonly aria-pressed="false" data-act="lens" data-v="versions" title="Versions: save this function as it is, compare, try a saved version in the sandbox, and make one active"
+            ha-icon icon="mdi:history"
+            span | Versions
+        span.sep
         button.sec data-act="fn-tune" title="The values pinned in this function, from all its parts, to change and try together"
           ha-icon icon="mdi:tune-variant"
           span | Tune
-        button.sec data-act="debug" title="Debugger: what happens in this function, live, what caused each step, and why something did or didn't run"
-          ha-icon icon="mdi:bug-outline"
-          span | Debug
-        button.sec data-act="sandbox" title="Sandbox: try the function on a copy of its states. Nothing is sent to your devices."
-          ha-icon icon="mdi:flask-outline"
-          span | Sandbox
-        button.sec.vonly data-act="versions" title="Versions: save this function as it is, compare, try a saved version in the sandbox, and make one active"
-          ha-icon icon="mdi:history"
-          span | Versions
         button.pause.sec data-act="pause" data-sig="3/3/-" title="Turn off the 3 automations that are on now and stop their runs; Resume turns only those back on"
           ha-icon icon="mdi:pause-circle-outline"
           span | Pause
@@ -384,16 +386,20 @@ Related, not in this function. Select it to add it."
         div.toast aria-live="polite" hidden role="status"
           span | Imported 3 functions
           button data-act="toast-act" data-i="0" | Undo
-      div.drawer aria-label="Debug · Garage" role="complementary"
+      div.drawer aria-label="History · Garage" role="complementary"
         div.dhead
-          span.dtitle | Debug · Garage
-          span.on.rec title="The debugger records while this panel is open" | Recording
+          span.dtitle | History · Garage
+          span.on.rec role="status"
             i
+            span.rect | Following live
+          span.dpause
+            button.fbb.fbb-icon aria-label="Pause: stop adding what happens now" data-act="dbg-pause" title="Pause: stop adding what happens now" type="button"
+              ha-icon icon="mdi:pause"
           button.fbb.fbb-icon aria-label="Add a monitor box: the latest events of one type, or MQTT messages" data-act="dbg-mon" title="Add a monitor box: the latest events of one type, or MQTT messages" type="button"
             ha-icon icon="mdi:monitor-eye"
           button.fbb.fbb-icon aria-label="Clear the timeline" data-act="dbg-clear" title="Clear the timeline" type="button"
             ha-icon icon="mdi:broom"
-          a.dhelp.fbb.fbb-icon aria-label="Help: Debug (opens the documentation in a new tab)" href="https://github.com/ToolAndDieGuy/functions-board/blob/v<version>/docs/debugging.md#the-debugger" title="Help: Debug (opens the documentation in a new tab)"
+          a.dhelp.fbb.fbb-icon aria-label="Help: History (opens the documentation in a new tab)" href="https://github.com/ToolAndDieGuy/functions-board/blob/v<version>/docs/debugging.md#history" title="Help: History (opens the documentation in a new tab)"
             ha-icon icon="mdi:help-circle-outline"
           button.fbb.fbb-icon aria-label="Close" data-act="close" title="Close" type="button"
             ha-icon icon="mdi:close"
@@ -405,6 +411,7 @@ Related, not in this function. Select it to add it."
               button aria-checked="false" data-act="dbg-back" data-v="60" role="radio" type="button" | <dur>
               button aria-checked="false" data-act="dbg-back" data-v="360" role="radio" type="button" | <dur>
               button aria-checked="false" data-act="dbg-back" data-v="1440" role="radio" type="button" | <dur>
+          div.donly hidden
           div.dflt
             div.fbtabs aria-label="Show" role="tablist"
               button.on aria-selected="true" data-act="dbg-flt" data-v="all" role="tab" type="button" | All
@@ -418,7 +425,8 @@ Related, not in this function. Select it to add it."
               button aria-selected="false" data-act="dbg-flt" data-v="test" role="tab" type="button" | Tests
                 span.fbn | 0
           div.dwhy hidden
+          div.dstep hidden
           div.dtl
-            div.muted.pad | Nothing yet. Whatever happens to this function's automations, scripts, helpers and devices shows here while this panel is open.
+            div.muted.pad | Nothing in this time. Whatever happens to this function's automations, scripts, helpers and devices shows here while History is open.
       div.page hidden
   div.modal hidden

@@ -215,6 +215,10 @@ button{font:inherit;color:inherit}
 .ttl{font-size:var(--fb-t-lg);font-weight:var(--fb-w-strong);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .desc{font-size:var(--fb-t-sm);color:var(--secondary-text-color);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:44vw}
 .tools{display:flex;align-items:center;gap:2px;flex-wrap:wrap}
+.tools .lenses{display:inline-flex;align-items:center;gap:2px}
+.board.compact .bar .tools .lenses{display:contents}
+.tools .lens.on{background:color-mix(in srgb,var(--primary-color) 14%,transparent);color:var(--fb-primary-ink);box-shadow:inset 0 -2px 0 var(--primary-color)}
+.tools .lens.on ha-icon{color:inherit}
 /* the toolbar's, the list's and the box bar's buttons: dense, on the scale (0.21.0) */
 .tools button,.lhead button,.ib,.dhead button:not(.fbb),.zoom button,.nodebar button{display:inline-flex;align-items:center;gap:var(--fb-s2);min-height:var(--fb-h-dense);padding:0 var(--fb-s2);border:1px solid transparent;border-radius:var(--fb-r1);background:none;cursor:pointer;font-size:var(--fb-t-md);color:var(--primary-text-color);white-space:nowrap}
 .tools button:hover,.lhead button:hover,.ib:hover,.dhead button:not(.fbb):hover,.zoom button:hover,.nodebar button:hover{background:var(--secondary-background-color)}
@@ -901,6 +905,12 @@ i.fsn{font-style:normal;display:inline-block;min-width:16px;height:16px;padding:
 @keyframes blink{50%{opacity:.35}}
 .dbg{flex:1;display:flex;flex-direction:column;min-height:0}
 .dflt{flex:none;padding:0 var(--fb-s2)}
+.donly{flex:none;display:flex;align-items:center;gap:var(--fb-s2);flex-wrap:wrap;padding:var(--fb-s2) var(--fb-s3) 0;font-size:var(--fb-t-md)}
+.donly[hidden],.dstep[hidden]{display:none}
+.donly>span{font-weight:var(--fb-w-strong)}
+.dstep{flex:none;display:flex;align-items:center;gap:var(--fb-s2);flex-wrap:wrap;padding:var(--fb-s1) var(--fb-s3);border-bottom:1px solid var(--divider-color);background:color-mix(in srgb,var(--primary-color) 8%,transparent)}
+.dhead .dpause{display:inline-flex;margin-right:auto}
+.dhead .rec{margin-right:0}
 .dback{flex:none;display:flex;align-items:center;gap:var(--fb-s2);padding:var(--fb-s2) var(--fb-s3) 0;font-size:var(--fb-t-sm);color:var(--secondary-text-color)}
 .dwhy{padding:var(--fb-s2) var(--fb-s3);border-bottom:1px solid var(--divider-color);background:var(--secondary-background-color);max-height:40%;overflow:auto}
 .dwhy .wh{font-size:var(--fb-t-md);margin-bottom:var(--fb-s1)}
@@ -915,7 +925,9 @@ i.fsn{font-style:normal;display:inline-block;min-width:16px;height:16px;padding:
 .dbrow .dm,.wrow .dm{display:flex;flex-direction:column;min-width:0}
 .dbrow .dm b,.wrow .dm b{font-weight:var(--fb-w-strong);overflow:hidden;text-overflow:ellipsis}
 .dbrow .dm span,.wrow .dm span{color:var(--secondary-text-color);font-size:var(--fb-t-sm)}
-.dbrow.note{grid-template-columns:76px 1fr;cursor:default;color:var(--secondary-text-color);font-style:italic}
+.dbrow.note{position:static;grid-template-columns:76px 1fr;cursor:default;color:var(--secondary-text-color);font-style:italic;border:0;border-bottom:1px solid var(--divider-color);border-radius:0;background:none;box-shadow:none}
+.dbrow.dbold{grid-template-columns:1fr;background:var(--secondary-background-color)}
+.dbrow.dbold .rt{display:none}
 .dbrow.red .dm b,.wrow.red .dm b{color:var(--fb-red-ink)}.dbrow.muted .dm b,.wrow.muted .dm b{color:var(--secondary-text-color)}
 .dbrow.amber .dm b,.wrow.amber .dm b{color:var(--fb-amber-ink)}.dbrow.blue .dm b{color:var(--fb-blue-ink)}
 .dbrow.k-test ha-icon,.dbrow.k-watch ha-icon{color:var(--fb-blue-ink)}

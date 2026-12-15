@@ -1,18 +1,7 @@
 // The timeline (0.37.0, lib/timeline.js): every list of what happened as one kind of row; the tabs; what led to a
 // row; what a chain lights on the board; stepping through a list.
-const { tlFromRun, tlFromDebug, tlFromSandbox, tlFromCause, tlFilter, tlCounts, tlChain, tlDebugChain, tlLit, tlLitAt, tlStep, TL_KINDS, TL_FILTERS } = require('./lib/board-lib');
+const { tlFromDebug, tlFromSandbox, tlFromCause, tlFilter, tlCounts, tlChain, tlDebugChain, tlLit, tlLitAt, tlStep, TL_KINDS, TL_FILTERS } = require('./lib/board-lib');
 const { check } = require('./lib/check');
-
-{
-  // stored runs, as trace/list gives them (with the box's key put on)
-  const at = '2026-12-01T19:42:10.000Z';
-  const run = (o) => Object.assign({ domain: 'automation', item_id: '2001', run_id: 'r1', key: 'automation.left_open', timestamp: { start: at }, state: 'stopped', script_execution: 'finished' }, o);
-  const rows = [run({}), run({ run_id: 'r2', state: 'running', script_execution: null }), run({ run_id: 'r3', script_execution: 'error', error: 'boom' }), run({ run_id: 'r4', script_execution: 'failed_conditions' }),
-    run({ run_id: 'r5', script_execution: 'timeout' }), run({ run_id: 'r6', script_execution: 'finished', error: 'late' }), run({ run_id: 'r7', script_execution: 'failed_single' })].map(tlFromRun);
-  check('a stored run is a run row about its box, at the time it started, with an id of its own', rows[0].kind === 'run' && rows[0].key === 'automation.left_open' && rows[0].t === Date.parse(at) && new Set(rows.map((r) => r.id)).size === 7 && rows[0].from.run_id === 'r1', rows[0]);
-  check('its tone is how it ended: finished, still going, an error (also one reported beside "finished"), conditions not met or skipped, timed out', rows.map((r) => r.tone).join() === 'ok,run,err,muted,warn,err,muted', rows.map((r) => r.tone));
-  check('a run with no time or id still makes a row', (() => { const r = tlFromRun({ domain: 'script', item_id: 'x', key: null }, 4); return r.id === 'run:4' && r.t === 0 && r.key === null && r.tone === 'ok'; })());
-}
 
 {
   // the debugger's rows
@@ -23,6 +12,8 @@ const { check } = require('./lib/check');
   check('the debugger\'s rows by kind: a change (and a logbook line about one), a run, a call, a test (and a watch), a note; anything else is other',
     rows.map((r) => r.kind).join() === 'state,run,run,run,run,call,state,test,test,note,other' && rows.every((r) => TL_KINDS.includes(r.kind)), rows.map((r) => r.kind));
   check('a run\'s tone: still going, didn\'t fire, an error, finished; other rows have none', rows.slice(1, 5).map((r) => r.tone).join() === 'run,muted,err,ok' && rows[0].tone === '' && rows[5].tone === '', rows.map((r) => r.tone));
+  const ends = [{ exec: 'timeout' }, { exec: 'failed_conditions' }, { exec: 'finished', err: 'late' }, { exec: 'failed_single' }, { exec: 'aborted' }].map((o, i) => tlFromDebug(Object.assign({ id: 'run:e' + i, kind: 'run', t: 30 + i, key: 'automation.a', state: 'stopped' }, o)));
+  check('how a run ended, from Home Assistant\'s own word for it: timed out or aborted warns, conditions not met or skipped is muted, an error reported beside "finished" is an error', ends.map((r) => r.tone).join() === 'warn,muted,err,muted,warn', ends.map((r) => r.tone));
   check('a row keeps its id, time and box, and its own entry for the words', rows[0].id === 'st:1' && rows[0].t === 10 && rows[0].key === 'cover.door' && rows[0].from === d[0] && rows[5].key === null);
   const n = tlCounts(rows);
   check('the tabs count what each keeps, a note in none: all, runs, changes, actions, tests', n.all === 10 && n.run === 4 && n.state === 2 && n.call === 1 && n.test === 2 && Object.keys(n).join() === Object.keys(TL_FILTERS).join(), n);
