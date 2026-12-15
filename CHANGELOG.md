@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **A box's Tune, History and Where used are tabs of one panel**, with a new **Overview** first: what the box is and
+  does, in words. For an automation that is what starts it, what it checks and what it then does, its last run with
+  its trace a click away, what it's wired to, and its problems. A box has the tabs that fit it. While a box's History
+  tab shows, the toolbar's lens stays on Now.
+
 ## 0.37.0b3 (2026-12-15)
 
 ### Added

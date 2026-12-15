@@ -7896,3 +7896,67 @@ test('0.37.0 Test buttons belong to the sandbox: under its lens they act there a
   check('0.37.0 Test buttons: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
+
+test('0.37.0 The panel: a box\'s Tune, History and Uses are tabs of that box, with Overview saying what it does in words', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  page.allowFail = (page.allowFail || []).concat([/trace\/get/]);
+  const K = 'automation.garage_left_open';
+  const id = await el(page, (b, k) => b._hass.states[k].attributes.id, K);
+  fake.traces = [{ domain: 'automation', item_id: id, run_id: 'ov1', state: 'stopped', script_execution: 'finished', timestamp: { start: new Date(Date.now() - 3600000).toISOString() }, trigger: 'event timer.finished' }];
+  await el(page, (b) => b._loadRuns());
+  const tabsOf = () => el(page, (b) => { const t = b._$.drawer.querySelector('.itabs'); return { mode: b._dw.state ? b._dw.state.mode : null, tabs: t ? [...t.querySelectorAll('[role="tab"]')].map((x) => x.dataset.v).join() : null, on: t ? [...t.querySelectorAll('[role="tab"][aria-selected="true"]')].map((x) => x.dataset.v).join() : null, title: (b._$.drawer.querySelector('.dtitle') || {}).textContent, lens: b._lensOf(), key: b._insp && b._insp.key }; });
+  // Tune from the box's bar: the panel has the box's tabs, on Tune
+  await el(page, (b, k) => b._select(k), K);
+  await barAct(page, 'tune');
+  await fbq(page, '.drawer .tune .tvals').first().waitFor({ timeout: 8000 });
+  const t1 = await tabsOf();
+  check('0.37.0 Tune on a box opens in the panel with that box\'s tabs, on Tune: Overview, Tune, History, Uses', t1.mode === 'tune' && t1.tabs === 'overview,tune,history,uses' && t1.on === 'tune' && t1.key === K, t1);
+  // Overview
+  await fbq(page, '.drawer .itabs [data-act="insp-tab"][data-v="overview"]').click();
+  await until(() => el(page, (b) => (b._dw.is('overview') && b._insp.ov && b._insp.ov.cfg) || null), 8000);
+  const t2 = await tabsOf();
+  const ov = await el(page, (b) => { const d = b._$.drawer, kv = Object.fromEntries([...d.querySelectorAll('.ovkv dt')].map((x) => [x.textContent, x.nextElementSibling.textContent.replace(/\s+/g, ' ').trim()])); return { kv, trace: [...d.querySelectorAll('.ovkv [data-act="cause-trace"]')].map((x) => x.dataset.rid).join(), inputs: d.querySelectorAll('.ovw input, .ovw select, .ovw textarea').length }; });
+  check('0.37.0 Overview is a tab of the same box, titled with its name', t2.mode === 'overview' && t2.on === 'overview' && t2.tabs === 'overview,tune,history,uses' && t2.title === 'Garage: left open' && t2.key === K, t2);
+  check('0.37.0 Overview says what it does in words: what starts it, what it checks, what it then does', /timer\.finished/.test(ov.kv['Starts when'] || '') && /Garage Door/.test(ov.kv['Checks'] || '') && !!ov.kv['Then'] && !!ov.kv['Now'], ov.kv);
+  check('0.37.0 ... its last run, with its trace a click away, and what it is wired to on this board', /^Finished · /.test(ov.kv['Last run'] || '') && ov.trace === 'ov1' && /Set off by/.test(ov.kv['Wired'] || ''), ov);
+  check('0.37.0 ... and it is read only', ov.inputs === 0);
+  // History: the History list narrowed to the box; the lens stays on Now
+  await fbq(page, '.drawer .itabs [data-act="insp-tab"][data-v="history"]').click();
+  await until(() => el(page, (b, k) => (b._dw.is('debug') && b._dbg && b._dbg.only === k && b._$.drawer.querySelector('.itabs')) || null, K), 8000);
+  const t3 = await tabsOf(), h = await el(page, (b) => ({ flt: b._dbgFlt, only: b._dbg.only }));
+  check('0.37.0 History is that box\'s History: the list narrowed to it, on its runs, titled with its name', t3.mode === 'debug' && t3.on === 'history' && h.only === K && h.flt === 'run' && t3.title === 'Garage: left open', { t3, h });
+  check('0.37.0 ... and the toolbar\'s lens stays on Now: the History lens is the whole function\'s', t3.lens === 'now' && await el(page, (b) => [...b._$.tools.querySelectorAll('.lens[aria-pressed="true"]')].map((x) => x.dataset.v).join() === 'now'), t3);
+  await fbq(page, '.drawer .donly [data-act="dbg-all"]').click();
+  const t3b = await tabsOf();
+  check('0.37.0 ... Show the whole function is the History lens: the box\'s tabs go, the title is the function\'s', t3b.tabs === null && /^History · Garage/.test(t3b.title) && t3b.lens === 'history', t3b);
+  await el(page, (b, k) => b._openDebug({ key: k, tab: 'run' }), K);
+  await until(() => el(page, (b) => (b._$.drawer.querySelector('.itabs [data-v="uses"]')) || null), 8000);
+  // Uses
+  await fbq(page, '.drawer .itabs [data-act="insp-tab"][data-v="uses"]').click();
+  await until(() => el(page, (b) => (b._dw.is('impact') && b._$.drawer.querySelector('.itabs')) || null), 8000);
+  const t4 = await tabsOf();
+  check('0.37.0 Uses is Where used, for the same box', t4.mode === 'impact' && t4.on === 'uses' && t4.tabs === 'overview,tune,history,uses' && t4.key === K, t4);
+  // the History lens from there is the whole function again, with no tabs
+  await fbq(page, '.tools [data-act="lens"][data-v="history"]').click();
+  await until(() => el(page, (b) => (b._dw.is('debug') && b._dbg && !b._dbg.only) || null), 8000);
+  const t5 = await tabsOf();
+  check('0.37.0 the History lens is the whole function: no box\'s tabs, its own title', t5.lens === 'history' && t5.tabs === null && /^History · Garage/.test(t5.title), t5);
+  await el(page, (b) => b._closeDrawer());
+  // a box with fewer tabs: an entity has no Tune unless it can be tuned; an event has its Overview only (no row of tabs)
+  await el(page, (b) => b._openImpact('cover.garage_door'));
+  await until(() => el(page, (b) => (b._dw.is('impact') && b._$.drawer.querySelector('.itabs')) || null), 8000);
+  const t6 = await tabsOf();
+  check('0.37.0 a box has the tabs that fit it: the door can\'t be tuned, so it has no Tune', t6.tabs === 'overview,history,uses' && t6.on === 'uses', t6);
+  await fbq(page, '.drawer .itabs [data-act="insp-tab"][data-v="overview"]').click();
+  await until(() => el(page, (b) => b._dw.is('overview') || null), 8000);
+  const ov2 = await el(page, (b) => Object.fromEntries([...b._$.drawer.querySelectorAll('.ovkv dt')].map((x) => [x.textContent, x.nextElementSibling.textContent.replace(/\s+/g, ' ').trim()])));
+  check('0.37.0 an entity\'s Overview: what it is now and what it is wired to, no steps', !!ov2['Now'] && /Outside/.test(ov2['Now']) && !!ov2['Wired'] && !('Then' in ov2) && !('Starts when' in ov2), ov2);
+  await el(page, (b) => b._openOverview('event:timer.finished'));
+  const t7 = await tabsOf();
+  check('0.37.0 an event has its Overview only, so no row of tabs', t7.mode === 'overview' && t7.tabs === null && t7.title === 'timer.finished', t7);
+  // the tab last used is kept by kind of box
+  check('0.37.0 the tab last used is kept by kind of box', await el(page, (b) => b._insp.last.logic === 'uses' && b._insp.last.entity === 'overview' && b._insp.last.other === 'overview'), await el(page, (b) => b._insp.last));
+  check('0.37.0 The panel: no errors, nothing unknown asked', page.logs.length === 0 && fake.unknown.length === 0, { logs: page.logs, unknown: fake.unknown });
+  await ctx.close();
+});

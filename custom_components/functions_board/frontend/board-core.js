@@ -3296,6 +3296,9 @@ export class FunctionsBoard extends HTMLElement {
           'ol-clear': () => { this._olClear(); },
           'ol-bg': () => { if (this._sel) this._select(null); },
         },
+        inspector: {
+          'insp-tab': (el) => { this._inspGo(el.dataset.v); },
+        },
         cause: {
           'cause': () => { this._openCause(this._sel); },
           'cause-pick': (el) => { this._causePick(+el.dataset.i); },
@@ -3921,7 +3924,8 @@ export class FunctionsBoard extends HTMLElement {
     // Sandbox: what would happen. Versions: what it was. A lens is the drawer's mode, so there is nothing to keep.
     _lensOf() {
       const st = this._dw.state, m = st && st.mode;
-      return m === 'sandbox' ? 'sandbox' : m === 'versions' ? 'versions' : m === 'debug' || m === 'cause' || (m === 'frame' && st.back) ? 'history' : 'now';
+      // (History narrowed to one box is that box's History tab, not the lens)
+      return m === 'sandbox' ? 'sandbox' : m === 'versions' ? 'versions' : (m === 'debug' && !this._dbgOnly()) || m === 'cause' || (m === 'frame' && st.back) ? 'history' : 'now';
     }
     // a lens pressed: the one showing pressed again, or Now, is back to the board as it is
     _lensGo(v) {

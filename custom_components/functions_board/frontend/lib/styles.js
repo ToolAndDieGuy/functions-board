@@ -904,6 +904,15 @@ i.fsn{font-style:normal;display:inline-block;min-width:16px;height:16px;padding:
 .dhead .rec.on i{background:var(--fb-red);animation:blink 1.6s ease-in-out infinite}
 @keyframes blink{50%{opacity:.35}}
 .dbg{flex:1;display:flex;flex-direction:column;min-height:0}
+.itabs{flex:none;padding:0 var(--fb-s2)}
+.itabsh{flex:none}
+.ovw{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:var(--fb-s4);padding:var(--fb-s3) var(--fb-s4)}
+.ovkv{display:grid;grid-template-columns:minmax(72px,max-content) minmax(0,1fr);gap:var(--fb-s2) var(--fb-s3);margin:0;font-size:var(--fb-t-md)}
+.ovkv dt{color:var(--secondary-text-color)}
+.ovkv dd{margin:0;min-width:0;overflow-wrap:anywhere}
+.ovkv .ovl{display:block}
+.ovprobs{margin:0 0 var(--fb-s2);padding-left:var(--fb-s5);font-size:var(--fb-t-md)}
+.ovprobs.p-error{color:var(--fb-red-ink)}.ovprobs.p-warn,.ovprobs.p-warning,.ovprobs.p-info{color:var(--fb-amber-ink)}
 .dflt{flex:none;padding:0 var(--fb-s2)}
 .donly{flex:none;display:flex;align-items:center;gap:var(--fb-s2);flex-wrap:wrap;padding:var(--fb-s2) var(--fb-s3) 0;font-size:var(--fb-t-md)}
 .donly[hidden],.dstep[hidden]{display:none}

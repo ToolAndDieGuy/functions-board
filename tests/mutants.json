@@ -8087,7 +8087,7 @@
  {
   "name": "lenses: History isn't shown as the lens while it's open (0.37.0)",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "m === 'debug' || m === 'cause' || (m === 'frame' && st.back) ? 'history' : 'now';",
+  "find": "(m === 'debug' && !this._dbgOnly()) || m === 'cause' || (m === 'frame' && st.back) ? 'history' : 'now';",
   "replace": "m === 'cause' || (m === 'frame' && st.back) ? 'history' : 'now';",
   "suite": "board-regress",
   "only": "0.37.0 History: the lenses",
@@ -8096,8 +8096,8 @@
  {
   "name": "lenses: Why? isn't under the History lens (0.37.0)",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "m === 'debug' || m === 'cause' || (m === 'frame' && st.back) ? 'history' : 'now';",
-  "replace": "m === 'debug' || (m === 'frame' && st.back) ? 'history' : 'now';",
+  "find": "(m === 'debug' && !this._dbgOnly()) || m === 'cause' || (m === 'frame' && st.back) ? 'history' : 'now';",
+  "replace": "(m === 'debug' && !this._dbgOnly()) || (m === 'frame' && st.back) ? 'history' : 'now';",
   "suite": "board-regress",
   "only": "0.37.0 History: the lenses",
   "expect": "0.37.0 Why. asked of a row opens Why. for that piece"
@@ -8437,5 +8437,131 @@
   "replace": "more: list.slice() };",
   "suite": "inspector",
   "expect": "a box's buttons: Edit first"
+ },
+ {
+  "name": "panel: Tune on a box has no tabs (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "        + this._inspTabsHtml(t.key, 'tune')\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.37.0 The panel: a box",
+  "expect": "0.37.0 Tune on a box opens in the panel with that box's tabs"
+ },
+ {
+  "name": "panel: a tab opens for no box (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "      this._inspAt(n.key, 'tune');\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.37.0 The panel: a box",
+  "expect": "0.37.0 Tune on a box opens in the panel with that box's tabs"
+ },
+ {
+  "name": "panel: every box has every tab (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "_inspTabsOf(n) { return inspTabs(n, { tune: this._canTune(n), state: !!this._hass.states[n.key] }); },",
+  "replace": "_inspTabsOf(n) { return inspTabs(n, { tune: true, state: true }); },",
+  "suite": "board-regress",
+  "only": "0.37.0 The panel: a box",
+  "expect": "0.37.0 a box has the tabs that fit it"
+ },
+ {
+  "name": "panel: a box with one view still gets a row of tabs (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "if (list.length < 2 || !list.includes(tab)) return '';",
+  "replace": "if (!list.includes(tab)) return '';",
+  "suite": "board-regress",
+  "only": "0.37.0 The panel: a box",
+  "expect": "0.37.0 an event has its Overview only"
+ },
+ {
+  "name": "panel: the History tab is the whole function's History (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "else if (tab === 'history') this._openDebug({ key: n.key, tab: inspKind(n) === 'logic' ? 'run' : 'all' });",
+  "replace": "else if (tab === 'history') this._openDebug({ tab: inspKind(n) === 'logic' ? 'run' : 'all' });",
+  "suite": "board-regress",
+  "only": "0.37.0 The panel: a box",
+  "expect": "0.37.0 History is that box's History"
+ },
+ {
+  "name": "panel: an automation's History tab doesn't open on its runs (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "tab: inspKind(n) === 'logic' ? 'run' : 'all' });",
+  "replace": "tab: 'all' });",
+  "suite": "board-regress",
+  "only": "0.37.0 The panel: a box",
+  "expect": "0.37.0 History is that box's History"
+ },
+ {
+  "name": "panel: a box's History tab is shown as the History lens (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "(m === 'debug' && !this._dbgOnly()) || m === 'cause'",
+  "replace": "m === 'debug' || m === 'cause'",
+  "suite": "board-regress",
+  "only": "0.37.0 The panel: a box",
+  "expect": "0.37.0 ... and the toolbar's lens stays on Now"
+ },
+ {
+  "name": "panel: History narrowed keeps the function's title (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/debug.js",
+  "find": "tt = g.only ? this._boxName(g.only) : T('hist_title', { fnName: this._fnName(g.label) });",
+  "replace": "tt = T('hist_title', { fnName: this._fnName(g.label) });",
+  "suite": "board-regress",
+  "only": "0.37.0 The panel: a box",
+  "expect": "0.37.0 History is that box's History"
+ },
+ {
+  "name": "panel: the History lens keeps a box's tabs (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/debug.js",
+  "find": "if (it) this._put(it, g.only ? this._inspTabsHtml(g.only, 'history') : '');",
+  "replace": "if (it && g.only) this._put(it, this._inspTabsHtml(g.only, 'history'));",
+  "suite": "board-regress",
+  "only": "0.37.0 The panel: a box",
+  "expect": "0.37.0 ... Show the whole function is the History lens"
+ },
+ {
+  "name": "panel: Where used has no tabs (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tools.js",
+  "find": "        + this._inspTabsHtml(key, 'uses')\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.37.0 The panel: a box",
+  "expect": "0.37.0 Uses is Where used, for the same box"
+ },
+ {
+  "name": "panel: Overview leaves out what starts an automation (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "if (n.domain === 'automation') row(T('ov_starts'),",
+  "replace": "if (false) row(T('ov_starts'),",
+  "suite": "board-regress",
+  "only": "0.37.0 The panel: a box",
+  "expect": "0.37.0 Overview says what it does in words"
+ },
+ {
+  "name": "panel: Overview's last run has no way to its trace (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "data: { key, rid: r.run_id } })}`);",
+  "replace": "data: { key } })}`);",
+  "suite": "board-regress",
+  "only": "0.37.0 The panel: a box",
+  "expect": "0.37.0 ... its last run, with its trace a click away"
+ },
+ {
+  "name": "panel: Overview shows another box's last run (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "const r = (this._runs || []).find((x) => x.key === key);",
+  "replace": "const r = (this._runs || []).find((x) => x.key !== key);",
+  "suite": "board-regress",
+  "only": "0.37.0 The panel: a box",
+  "expect": "0.37.0 ... its last run, with its trace a click away"
+ },
+ {
+  "name": "panel: the tab last used isn't kept (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "if (n) S.last = inspRemember(S.last, n, tab);",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.37.0 The panel: a box",
+  "expect": "0.37.0 the tab last used is kept by kind of box"
  }
 ]

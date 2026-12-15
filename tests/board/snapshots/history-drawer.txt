@@ -1,4 +1,4 @@
-style {130382 chars, #3070ad02}
+style {131041 chars, #4b586f28}
 div.board.m-panel.pc
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -403,6 +403,7 @@ Related, not in this function. Select it to add it."
             ha-icon icon="mdi:help-circle-outline"
           button.fbb.fbb-icon aria-label="Close" data-act="close" title="Close" type="button"
             ha-icon icon="mdi:close"
+        div.itabsh
         div.dbg
           div.dback
             span.dbkl | From the last
