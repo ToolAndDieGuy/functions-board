@@ -2381,6 +2381,9 @@ test('0.13.2 audit fixes: durations, drawer back/focus, check steps, s_missing, 
     bldCheck.nextId === 'garage_alert_2' && /label|blank/i.test(bldCheck.whyBlank || ''), bldCheck);
 
   // 7: _verSnapshot uses reg.unique_id for renamed scripts
+  // (the script planted here is one Home Assistant doesn't have: a background read of the function's members that
+  // starts while it's planted and asks after it's taken away is told so, which is this test's doing, not the board's)
+  page.allowFail = (page.allowFail || []).concat([/script\/config failed \(not_found\)/]);
   const renamedSnap = await el(page, async (b) => {
     const k = 'script.renamed_alias';
     b._ents.push({ entity_id: k, unique_id: 'orig_script_uid', platform: 'script', labels: [b._data.ui.current] });
