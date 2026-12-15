@@ -8046,7 +8046,17 @@ test('0.37.0 The panel follows the selection: a box clicked opens its panel, the
   await el(page, (b, k) => { b._select(k); b._inspShow(); }, D);
   const l1 = await el(page, (b) => ({ mode: b._dw.state.mode, only: b._dbg.only, lens: b._lensOf() }));
   check('0.37.0 a lens that\'s on keeps the panel: a box selected under History doesn\'t replace it', l1.mode === 'debug' && !l1.only && l1.lens === 'history', l1);
-  await el(page, (b) => b._closeDrawer());
+  // ... and its actions are a row at the top of the lens (nothing floats over the board any more)
+  const l2 = await el(page, (b) => { const h = b._$.drawer.querySelector('.ibarh'); if (!h) return { none: true }; return { name: (h.querySelector('.nbname') || {}).textContent, acts: [...h.querySelectorAll('.iacts button[data-act]')].map((x) => x.dataset.act).join(), tabs: !!b._$.drawer.querySelector('.itabs') }; });
+  check('0.37.0 ... the box selected under a lens has its actions in a row at the top of the lens, without tabs', l2.name === 'Garage Door' && /^open|^edit/.test(l2.acts) && /node-more$/.test(l2.acts) && !l2.tabs, l2);
+  await el(page, (b) => b._select(null));
+  check('0.37.0 ... the selection let go, the row is empty and the lens stays', await el(page, (b) => { const h = b._$.drawer.querySelector('.ibarh'); return b._dw.is('debug') && !!h && !h.children.length; }));
+  await fbq(page, '.tools [data-act="lens"][data-v="versions"]').click();
+  await fbq(page, '.drawer .vers').waitFor({ timeout: 8000 });
+  await el(page, (b, k) => b._select(k), K);
+  const l3 = await until(() => el(page, (b) => { const h = b._$.drawer.querySelector('.ibarh'); return h && h.querySelector('.iacts') ? { mode: b._dw.state.mode, acts: [...h.querySelectorAll('.iacts button[data-act]')].map((x) => x.dataset.act).join() } : null; }), 5000);
+  check('0.37.0 ... the same under Versions', !!l3 && l3.mode === 'versions' && /^open,/.test(l3.acts), l3);
+  await el(page, (b) => { b._select(null); b._closeDrawer(); });
   // the Sandbox lens: the box selected has the sandbox's own actions, at the top of the sandbox
   await el(page, (b) => b._openSandbox());
   await until(() => el(page, (b) => (b._sbxOn() && b._sbx && !b._sbx.busy) || null), 15000);

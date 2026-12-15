@@ -19,7 +19,8 @@
   panel's tabs now, and Where used is its **Uses** tab. Select another box and the panel moves to it, on the tab you
   last used for that kind of piece; let go of the selection and it closes. A lens, Home Assistant's editor and Tune
   with unsaved changes keep the panel as it is. The same in the list: a selected row opens the panel instead of
-  growing a row of buttons. In the Sandbox, the selected box's sandbox actions are at the top of the sandbox.
+  growing a row of buttons. Under a lens (History, Sandbox, Versions) the selected box's actions are a row at the top
+  of the lens; in the Sandbox they are its sandbox actions.
 - Home Assistant's own history of an entity moved from the box's bar to **More → History in Home Assistant**.
 - **Escape** with a box selected and its panel open clears the selection and closes the panel in one press.
 

@@ -141,11 +141,14 @@ export const inspectorPart = {
     _inspBarRefresh() {
       const st = this._dw && this._dw.state, d = this._$ && this._$.drawer;
       if (!st || !d) return;
-      if (st.mode === 'sandbox') {
-        const h = d.querySelector('.ibarh'), n = this._sel && this._model && this._model.nodes.get(this._sel);
-        if (h) this._put(h, n ? `<span class="nbname">${esc(n.name)}</span>${this._inspActsHtml(n)}` : '');
-        return;
+      // under a lens the panel is the lens's: the box selected has its actions in a row at the top of it (History
+      // narrowed to one box is that box's tab, with the whole bar)
+      const h = d.querySelector('.ibarh'), lens = this._lensOf() !== 'now';
+      if (h) {
+        const n = lens && this._sel && this._model && this._model.nodes.get(this._sel);
+        this._put(h, n ? `<span class="nbname">${esc(n.name)}</span>${this._inspActsHtml(n)}` : '');
       }
+      if (lens) return;
       const bar = d.querySelector('.ibar');
       if (bar) this._put(bar, this._inspBarInner(this._inspState().key, bar.dataset.tab));
     },
