@@ -165,10 +165,13 @@ export const inspectorPart = {
     // the tab last used on its kind; the selection let go closes a box's panel. A lens that's on keeps the panel, and
     // so does what would be lost (Home Assistant's editor, Tune with changes not saved).
     // asked: the person selected it themselves (a click, a key); otherwise the selection changed some other way
-    _inspFollow(asked) {
+    // was: what was selected before. Whether the panel open then was that selection's own is noted now (from the
+    // first change of a burst), not when the wait is over: a panel opened meanwhile is not the one that was let go
+    _inspFollow(asked, was) {
       const S = this._inspState();
       S.asked = S.asked || !!asked;
-      this._clock.after('insp', 120, () => { const a = S.asked; S.asked = false; this._inspShow(a); });
+      if (!('own' in S) && was !== undefined) S.own = this._inspBox() && S.key === was;
+      this._clock.after('insp', 120, () => { const a = S.asked, o = S.own; S.asked = false; delete S.own; this._inspShow(a, o); });
     },
     // the drawer is showing a box's panel now
     _inspBox() {
@@ -255,18 +258,22 @@ export const inspectorPart = {
     },
     // asked (the default: a test or a caller that stands for the person's click): it opens for the selection, also
     // in place of what else is open. Not asked: only a box's panel that is open follows.
-    _inspShow(asked = true) {
+    _inspShow(asked = true, own) {
       this._clock.cancel('insp');
       if (!this._model || this._page || this._linking) return;
       const S = this._inspState(), st = this._dw.state, mode = st && st.mode;
       S.asked = false;
+      delete S.own;
       // (Home Assistant's editor is held; a trace or another of its pages isn't an edit to lose)
       if (this._lensOf() !== 'now' || (mode === 'frame' && !!st.edKey) || (mode === 'tune' && (asked ? this._tuneHolds() : this._tuneUnsaved()))) { this._inspBarRefresh(); return; }
       const box = this._inspBox();
       const n = this._sel && this._model.nodes.get(this._sel);
-      if (!n) { if (box) this._closeDrawer(); return; }
+      // only the selection's own panel is closed or moved by the selection changing (own: it was, when it changed):
+      // one opened for another box some other way (back from the sandbox to a box's Tune, say), or opened since, is
+      // not the panel that was let go
+      if (!n) { if (box && own !== false) this._closeDrawer(); else this._inspBarRefresh(); return; }
       if (box && S.key === n.key) { this._inspBarRefresh(); return; }
-      if (!box && !asked) return;
+      if (!asked && (!box || own === false)) { this._inspBarRefresh(); return; }
       // it opens beside the board without taking the focus from it (the keyboard is still on the boxes)
       if (!st) this._drawerNoFocus = true;
       S.key = n.key;
