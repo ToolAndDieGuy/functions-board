@@ -368,8 +368,8 @@
  {
   "name": "rules: a quick node suite left out of CI",
   "file": ".github/workflows/validate.yml",
-  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames|drawer|tune$|uses|health|cause|impact|bundles|labels|change|router|home$'",
-  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames|drawer|tune$|uses|health|cause|impact|bundles|labels|change|router|home$'",
+  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames|drawer|tune$|uses|health|cause|impact|bundles|labels|change|router|home$|loose'",
+  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames|drawer|tune$|uses|health|cause|impact|bundles|labels|change|router|home$|loose'",
   "suite": "static",
   "expect": "every quick node suite runs in CI"
  },
@@ -7032,5 +7032,134 @@
   "replace": "${back}${lead ? `<p class=\"dlead\" id=\"fbpglead\">${lead}</p>` : ''}${title ? `<h2 class=\"pgh\">${title}</h2>` : ''}</div>",
   "suite": "kit",
   "expect": "page: a view under it has the way up first"
+ },
+ {
+  "name": "loose: what a function's own automations run or switch isn't wired to it (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/loose.js",
+  "find": "    (users.get(id) || new Map()).forEach((rs, by) => (inFn.get(by) || []).forEach((fn) => all.push({ fn, how: rs.has('call') ? 'ran' : 'switched', via: by })));\n",
+  "replace": "",
+  "suite": "loose",
+  "expect": "a script a function's automation runs is wired to it"
+ },
+ {
+  "name": "loose: the weakest tie to a function said, not the strongest (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/loose.js",
+  "find": "if (RANK[t.how] < RANK[g.best.how]) g.best = t;",
+  "replace": "if (RANK[t.how] > RANK[g.best.how]) g.best = t;",
+  "suite": "loose",
+  "expect": "several ties to one function are one, the strongest said"
+ },
+ {
+  "name": "loose: a helper others use too goes along (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/loose.js",
+  "find": "&& users.get(ref).size === 1);",
+  "replace": "&& users.get(ref).size >= 1);",
+  "suite": "loose",
+  "expect": "a helper or scene only it uses goes along; one another automation uses too"
+ },
+ {
+  "name": "loose: a helper a function has goes along (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/loose.js",
+  "find": " && !(fnsOf(ref) || []).length && users.get(ref).size === 1);",
+  "replace": " && users.get(ref).size === 1);",
+  "suite": "loose",
+  "expect": "a helper or scene only it uses goes along; one another automation uses too"
+ },
+ {
+  "name": "loose: tied by a device it only changes (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/loose.js",
+  "find": "      const d = rs.has('trigger') && devOf(ref);\n      if (d && starts.has(d))",
+  "replace": "      const d = devOf(ref);\n      if (d && starts.has(d))",
+  "suite": "loose",
+  "expect": "... but not by only changing something on that device"
+ },
+ {
+  "name": "loose: the wired ones not first (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/loose.js",
+  "find": "  return out.filter((x) => x.suggest).concat(out.filter((x) => !x.suggest));",
+  "replace": "  return out;",
+  "suite": "loose",
+  "expect": "the wired ones come first"
+ },
+ {
+  "name": "Home: Add to labels the automation alone, not the helpers only it uses (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/home.js",
+  "find": "      const ids = [id].concat(it ? it.with.filter((w) => this._canLabel(w) && !this._fnsOfKey(w).length) : []);",
+  "replace": "      const ids = [id];",
+  "suite": "board-regress",
+  "only": "0.37.0 Home: Not in",
+  "expect": "0.37.0 Add to Garage puts the function's label on it and on the helper only it uses"
+ },
+ {
+  "name": "Home: what no function has isn't read again when automations are made (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/home.js",
+  "find": "      if (!this._loose || (!this._loose.busy && this._loose.key !== this._looseKey())) this._clock.once(",
+  "replace": "      if (!this._loose) this._clock.once(",
+  "suite": "board-regress",
+  "only": "0.37.0 Home: Not in",
+  "expect": "0.37.0 automations made since appear without asking"
+ },
+ {
+  "name": "Home: every automation no function has listed at once (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/home.js",
+  "find": "      const MAX = 10, shown = L.all ? list : list.slice(0, MAX);",
+  "replace": "      const MAX = 10, shown = list;",
+  "suite": "board-regress",
+  "only": "0.37.0 Home: Not in",
+  "expect": "0.37.0 automations made since appear without asking"
+ },
+ {
+  "name": "Home: a narrow board shows every card (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/home.js",
+  "find": "      const FEW = 4, few = this._compact && !this._homeFnsAll && cards.length > FEW;",
+  "replace": "      const FEW = 4, few = false;",
+  "suite": "board-regress",
+  "only": "0.37.0 Home: Not in",
+  "expect": "0.37.0 on a narrow board Home shows four cards"
+ },
+ {
+  "name": "Sort into functions: another tab asked for while it shows isn't drawn (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/manager.js",
+  "find": "      if (this._$.page.querySelector('.mgr') && g.shown === tab) return;",
+  "replace": "      if (this._$.page.querySelector('.mgr') && (g.shown === tab || g.tab === tab)) return;",
+  "suite": "board-regress",
+  "only": "0.37.0 Home: Not in",
+  "expect": "0.37.0 asked for Pick items while it shows"
+ },
+ {
+  "name": "Sort into functions: a tab is a new place in history (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "          'mgr-tab': (el) => { this._showPage({ page: 'sort', parts: el.dataset.v === 'detect' ? [] : [el.dataset.v] }, { replace: true }); },",
+  "replace": "          'mgr-tab': (el) => { this._showPage({ page: 'sort', parts: el.dataset.v === 'detect' ? [] : [el.dataset.v] }); },",
+  "suite": "board-regress",
+  "only": "0.37.0 Home: Not in",
+  "expect": "0.37.0 a tab is an address in the same place in history"
+ },
+ {
+  "name": "Sort into functions: items added from a function's Add menu leave you on the page (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/manager.js",
+  "find": "      if (here) { this._pageToBoard(); await this._open(label, true); } else await this._open(label);",
+  "replace": "      if (here) await this._open(label, true);",
+  "suite": "board-regress",
+  "only": "0.37.0 Home: Not in",
+  "expect": "0.37.0 ... and adding goes back to that function's board"
+ },
+ {
+  "name": "Sort into functions: what's on the board not apart from the rest (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/manager.js",
+  "find": "(c.fn ? (c.missing.length ? 'wired' : 'done') :",
+  "replace": "(c.fn ? 'wired' :",
+  "suite": "board-regress",
+  "only": "0.37.0 Home: Not in",
+  "expect": "0.37.0 its groups are under headings"
+ },
+ {
+  "name": "pages: with no functions, Back from the import's page leaves it showing (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "        if (!this._data.functions.length && !known) { if (this._page) this._leavePage(); else if (this._data.ui.current) this._pushRoute(this._data.ui.current, true); return; }",
+  "replace": "        if (!this._data.functions.length && !known) { if (this._data.ui.current) this._pushRoute(this._data.ui.current, true); return; }",
+  "suite": "board-regress",
+  "only": "0.37.0 with no functions yet, the import",
+  "expect": "0.37.0 Back from it, with no functions, is the welcome again"
  }
 ]

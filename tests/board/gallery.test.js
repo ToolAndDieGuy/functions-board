@@ -98,7 +98,6 @@ test('the dialogs on the shared pattern pass the dialog checker, wide and on a p
     'Template Studio': ['_twOpen', {}],
     'Template Studio on a goal': ['_twOpen', { goal: 'yesno' }],
     'Explain a template': ['_txOpen', {}],
-    'Import': ['_openManager', 'detect'],
     'Sandbox': ['_sbxIntro'],
     'Recipes': ['_rcpGallery'],
     'New notification': ['_bldNew'],

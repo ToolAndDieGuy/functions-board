@@ -155,12 +155,11 @@ async function freshBoard(browser, opts = {}) {
 async function importAll(page) {
   await page.goto(BASE + '/functions');
   await fbq(page, '.empty.wel [data-act="import"]').click();
-  await fbq(page, '.modal [data-act="mgr-import-one"]').first().waitFor({ timeout: 20000 });
-  await fbq(page, '.modal [data-act="mgr-selall"]').click();
-  await fbq(page, '.modal [data-act="mgr-import-sel"]').click();
+  await fbq(page, '.page [data-act="mgr-import-one"]').first().waitFor({ timeout: 20000 });
+  await fbq(page, '.page [data-act="mgr-selall"]').click();
+  await fbq(page, '.page [data-act="mgr-import-sel"]').click();
   await until(async () => (await board(page).evaluate((el) => !(el._mgr && el._mgr.busy) && (el._data.functions || []).length)), 15000);
   await page.waitForTimeout(800);
-  await fbq(page, '.modal [data-act="modal-cancel"]').first().click().catch(() => {});
   await page.waitForTimeout(500);
 }
 

@@ -29,11 +29,11 @@ async function freshBoard(browser, opts = {}) {
 // Import every group the manager detects, as a first-time user would, then close the manager.
 async function importAll(page) {
   await lib.fbq(page, '.empty.wel [data-act="import"]').click();
-  await lib.fbq(page, '.modal [data-act="mgr-import-one"]').first().waitFor({ timeout: 20000 });
-  await lib.fbq(page, '.modal [data-act="mgr-selall"]').click();
-  await lib.fbq(page, '.modal [data-act="mgr-import-sel"]').click();
+  await lib.fbq(page, '.page [data-act="mgr-import-one"]').first().waitFor({ timeout: 20000 });
+  await lib.fbq(page, '.page [data-act="mgr-selall"]').click();
+  await lib.fbq(page, '.page [data-act="mgr-import-sel"]').click();
   await lib.until(async () => (await lib.board(page).evaluate((el) => !(el._mgr && el._mgr.busy) && (el._data.functions || []).length)), 15000);
-  await lib.fbq(page, '.modal [data-act="modal-cancel"]').first().click().catch(() => {});
+  // (0.37.0) the import done, the first function is open: the manager's page was left for it
   // the labels it made set off a reload of the registries: wait until the board has done with it
   await current.fake.idle(500);
 }

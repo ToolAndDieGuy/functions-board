@@ -33,14 +33,14 @@ const api = (page, method, p, body) => page.evaluate(([m, p, b]) => document.que
 
 test('0.20.1 Import → Pick items: the list scrolls inside its box, and the hint below it is never covered', async ({ browser }) => {
   const { ctx, page } = await imported(browser);
-  await fbq(page, '.lnav [data-act="import"]').click();
-  await fbq(page, '.modal [data-act="mgr-tab"][data-v="pick"]').click();
-  await until(() => el(page, (b) => b._$.modal.querySelectorAll('.picks label.pick').length > 20 || null), 10000);
+  await el(page, (b) => b._openManager('detect'));
+  await fbq(page, '.page [data-act="mgr-tab"][data-v="pick"]').click();
+  await until(() => el(page, (b) => b._$.page.querySelectorAll('.picks label.pick').length > 20 || null), 10000);
   for (const [w, h, what] of [[1400, 860, 'desktop'], [412, 860, 'phone']]) {
     await page.setViewportSize({ width: w, height: h });
     await page.waitForTimeout(300);
     const g = await el(page, (b) => {
-      const p = b._$.modal.querySelector('.picks'), hint = b._$.modal.querySelector('.mbody .hint'), r = p.getBoundingClientRect();
+      const p = b._$.page.querySelector('.picks'), hint = b._$.page.querySelector('.mbody .hint'), r = p.getBoundingClientRect();
       return { overflow: getComputedStyle(p).overflowY, scrolls: p.scrollHeight > p.clientHeight + 1, boxBottom: Math.round(r.bottom), hintTop: Math.round(hint.getBoundingClientRect().top), h: Math.round(r.height) };
     });
     check(`0.20.1 Pick items (${what}): the list is its own scroller, at least 200 px tall, ending above the hint`,
@@ -1119,10 +1119,10 @@ async function addPiece(page, fake, id, config, labels = []) {
 }
 const rows = (page) => el(page, (b) => b._mgr.cands.map((c) => ({ name: c.name, key: c.key, members: c.members, parts: c.parts.length, offers: c.offers.length, fn: c.fn })));
 const rowWith = async (page, id) => (await rows(page)).find((c) => c.members.includes(id));
-const card = (page, r) => fbq(page, `.modal .cand[data-key="${r.key}"]`);
+const card = (page, r) => fbq(page, `.page .cand[data-key="${r.key}"]`);
 async function openImport(page) {
   await fbq(page, '.empty.wel [data-act="import"]').click();
-  await fbq(page, '.modal [data-act="mgr-import-one"]').first().waitFor({ timeout: 20000 });
+  await fbq(page, '.page [data-act="mgr-import-one"]').first().waitFor({ timeout: 20000 });
 }
 
 test('0.11.0 the import offers to merge groups that may be one system, says why, and separates them again', async ({ browser, fake }) => {
@@ -1209,8 +1209,8 @@ test('0.11.0 the import reads Node-RED flows while the board does: a flow\'s scr
   check('0.11.0 Node-RED off: the scripts no flow of Home Assistant\'s runs are in no group', !(await rowWith(page, 'script.fb_pond_fill_on')));
   // the board reads Node-RED (its switch on), and a flow runs both scripts
   await el(page, (b, g) => { b._data.ui.nodered = true; b._nrCache = { at: Date.now() + 3600000, base: '/api/hassio_ingress/abc/', slug: 'abc_nodered', groups: [g] }; }, nrGroup);
-  await fbq(page, '.modal [data-act="mgr-rescan"]').click();
-  await fbq(page, '.modal [data-act="mgr-import-one"]').first().waitFor({ timeout: 20000 });
+  await fbq(page, '.page [data-act="mgr-rescan"]').click();
+  await fbq(page, '.page [data-act="mgr-import-one"]').first().waitFor({ timeout: 20000 });
   const r = await rowWith(page, 'script.fb_pond_fill_on');
   check('0.11.0 Node-RED on: the two scripts the flow runs are one group', r && r.members.includes('script.fb_pond_fill_off') && !r.members.some((x) => x.startsWith('nr:')), r);
   if (!r) return;
@@ -1219,7 +1219,7 @@ test('0.11.0 the import reads Node-RED flows while the board does: a flow\'s scr
   check('0.11.0 the flow is listed with the group, and its tab is disabled', /Pond level/.test(flow) && /Pond flows, which is disabled/.test(flow), flow);
   await card(page, r).locator('[data-act="mgr-import-one"]').click();
   await until(() => el(page, (b) => !b._mgr.busy && b._data.functions.length >= 1), 15000);
-  await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
+  await el(page, (b) => b._pageToBoard());
   await fake.idle(400);
   const box = await until(() => el(page, (b) => {
     const n = b._model && b._model.nodes.get('nr:t1:a1'), d = b.shadowRoot.querySelector('.node[data-key="nr:t1:a1"]');
@@ -2944,8 +2944,9 @@ test('0.18.0 layout: one toolbar row (Add, Undo, Redo, Layout, the inspect tools
   const tools = (await fbq(page, '.lnav').innerText()) + '\n' + (await fbq(page, '.lfoot').innerText());
   // (0.20.1: Explain a template moved into Template Studio, Replace entity / device joined in 0.20.0)
   // (0.37.0: the tools are the column's navigation, above the functions; Help and diagnostics stays at the foot)
-  check('0.18.0 Tools in the list: Template Studio, Replace entity / device, Import manager, Help and diagnostics', /Template Studio/.test(tools) && /Replace entity/.test(tools) && !/Explain a template/.test(tools) && /Import manager/.test(tools) && /Help and diagnostics/.test(tools), tools);
-  check('0.18.0 ... and the list\'s header has only New (Import is in Tools)', (await fbq(page, '.lhead [data-act="import"]').count()) === 0 && (await fbq(page, '.lhead [data-act="newfn"]').count()) === 1);
+  // (0.37.0, step 5: Import left the column: Home's "Sort them into functions" and a function's Add menu open it)
+  check('0.18.0 Tools in the list: Template Studio, Replace entity / device, Help and diagnostics (Import has left it)', /Template Studio/.test(tools) && /Replace entity/.test(tools) && !/Explain a template/.test(tools) && !/Import/.test(tools) && /Help and diagnostics/.test(tools), tools);
+  check('0.18.0 ... and the list\'s header has only New (0.37.0: Import has left the column for Home and a function\'s Add menu)', (await fbq(page, '.list [data-act="import"]').count()) === 0 && (await fbq(page, '.lhead [data-act="newfn"]').count()) === 1);
   await fbq(page, '.lnav [data-act="tw-open"]').click();
   await fbq(page, '.modal .twdlg').waitFor({ timeout: 8000 });
   check('0.18.0 the studio opens with no function open, its helper going into none until one is chosen', (await el(page, (b) => b._tsw && b._tsw.fn)) === '');
@@ -4065,16 +4066,16 @@ test('0.21.0 Explain: no primary in Organize only, one that edits it in Full man
 test('0.21.0 Import: tabs, one primary that counts and says why it is off', async ({ browser }) => {
   const { ctx, page } = await session(browser);
   await fbq(page, '.empty.wel [data-act="import"]').click();
-  await fbq(page, '.modal [data-act="mgr-import-one"]').first().waitFor({ timeout: 20000 });
+  await fbq(page, '.page [data-act="mgr-import-one"]').first().waitFor({ timeout: 20000 });
   const look = () => el(page, (b) => {
-    const d = b._$.modal.querySelector('.mgr'), go = d.querySelector('.dft [data-act="mgr-import-sel"]');
+    const d = b._$.page.querySelector('.mgr'), go = d.querySelector('.dft [data-act="mgr-import-sel"]');
     return { tabs: [...d.querySelectorAll('.fbtabs [role="tab"]')].map((x) => x.textContent + (x.getAttribute('aria-selected') === 'true' ? '*' : '')),
       prim: d.querySelectorAll('.fbb-primary, button.primary').length, off: go.disabled, text: go.textContent, why: (d.querySelector('#fbdlgwhy') || {}).textContent || '' };
   });
   const a = await look();
   check('0.21.0 Import: Detected functions, Labels and Pick items are tabs, the first chosen', a.tabs.join('|') === 'Detected functions*|Labels|Pick items', a);
   check('0.21.0 Import: nothing ticked, its one primary is off and says why', a.prim === 1 && a.off && /Tick the functions/.test(a.why), a);
-  await fbq(page, '.modal input[data-csel]').first().check();
+  await fbq(page, '.page input[data-csel]').first().check();
   const b = await look();
   check('0.21.0 Import: one ticked, the primary says how many', b.prim === 1 && !b.off && b.text === 'Import 1 function' && b.why === '', b);
   check('0.21.0 Import: no errors', page.logs.length === 0, page.logs);
@@ -4396,11 +4397,11 @@ test('0.22.1 Import: a detected group added to the open function', async ({ brow
   const { ctx, page } = await session(browser);
   const lid = await el(page, async (b) => { const st = await b._createFn({ name: 'Target', icon: 'mdi:target' }); await b._loadRegistries(); await b._open(st.lid); return st.lid; });
   await el(page, (b) => b._openManager('detect'));
-  await fbq(page, '.modal [data-act="mgr-import-one"]').first().waitFor({ timeout: 20000 });
-  const title = await el(page, (b) => { const x = b._$.modal.querySelector('[data-act="mgr-to-open"]'); return x && x.getAttribute('title'); });
+  await fbq(page, '.page [data-act="mgr-import-one"]').first().waitFor({ timeout: 20000 });
+  const title = await el(page, (b) => { const x = b._$.page.querySelector('[data-act="mgr-to-open"]'); return x && x.getAttribute('title'); });
   check('0.22.1 each detected row offers to add its pieces to the open function, by name', /Add these pieces to Target/.test(title || ''), title);
   const ids = await el(page, (b) => { const c = b._mgr.cands[0]; return c.members.filter((id) => c.keep.has(id) && b._canLabel(id)); });
-  if (title) await fbq(page, '.modal [data-act="mgr-to-open"]').first().click();
+  if (title) await fbq(page, '.page [data-act="mgr-to-open"]').first().click();
   await until(async () => (await el(page, (b) => !b._mgr.busy)) || null, 10000);
   const labelled = await el(page, (b, a) => a.ids.filter((id) => ((b._entMap.get(id) || {}).labels || []).includes(a.lid)), { ids, lid });
   check('0.22.1 its pieces have the open function\'s label', ids.length > 0 && labelled.length === ids.length, { ids, labelled });
@@ -6866,6 +6867,124 @@ test('0.37.0 Labels, Snapshots and Replace are pages: each view an address, Back
   check('0.37.0 a reload on a page\'s address opens that page, at that address', re.pg && re.pg.page === 'health' && re.pg.parts.join() === 'runs' && re.at === '/functions/-/health/runs', re);
   check('0.37.0 nothing unknown asked (pages)', fake.unknown.length === 0, fake.unknown);
   await ctx.close();
+});
+
+test('0.37.0 Home: Not in any function yet, a function suggested only by wiring, Add to…, and Sort into functions as a page', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  const garage = await openFn(page, /garage/i);
+  const at = () => page.evaluate(() => location.pathname);
+  // a helper of the garage function to wire to, and a helper nothing else uses
+  const piece = await el(page, (b, l) => (b._ents.find((e) => (e.labels || []).includes(l) && /^(timer|input_|counter)/.test(e.entity_id)) || {}).entity_id, garage);
+  await ws(page, { type: 'input_boolean/create', name: 'FB37 quiet mode' });
+  await until(() => page.evaluate(() => !!document.querySelector('home-assistant').hass.states['input_boolean.fb37_quiet_mode']), 10000);
+  const mkAuto = (id, alias, cfg) => api(page, 'POST', `config/automation/config/${id}`, Object.assign({ alias, triggers: [{ trigger: 'time', at: '03:00:00' }], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.kitchen_lights' } }] }, cfg));
+  await mkAuto('fb37wired', 'FB37 follows the garage', { triggers: [{ trigger: 'state', entity_id: piece }], conditions: [{ condition: 'state', entity_id: 'input_boolean.fb37_quiet_mode', state: 'off' }] });
+  await mkAuto('fb37alone', 'FB37 on its own', {});
+  await mkAuto('fb37name', 'Garage: FB37 only the name', {});
+  await until(() => page.evaluate(() => ['automation.fb37_follows_the_garage', 'automation.fb37_on_its_own', 'automation.garage_fb37_only_the_name'].every((k) => document.querySelector('home-assistant').hass.states[k])), 10000);
+  await fbq(page, '.lnav [data-act="go-home"]').click();
+  const rowsNow = () => el(page, (b) => [...b._$.page.querySelectorAll('.hloose .fbrow')].map((r) => ({ id: r.dataset.key, text: r.textContent.replace(/\s+/g, ' '), acts: [...r.querySelectorAll('[data-act]')].map((x) => x.dataset.act + (x.dataset.label ? ':' + x.dataset.label : '')) })));
+  const rows = await until(async () => { const r = await rowsNow(); return r.length >= 3 ? r : null; }, 15000).catch(() => rowsNow());
+  const row = (id) => rows.find((r) => r.id === id) || { text: '', acts: [] };
+  check('0.37.0 Home lists the automations no function has, a moment after it shows', ['automation.fb37_follows_the_garage', 'automation.fb37_on_its_own', 'automation.garage_fb37_only_the_name'].every((k) => rows.some((r) => r.id === k)), rows.map((r) => r.id));
+  const pieceName = await el(page, (b, k) => b._nameOf(k), piece);
+  check('0.37.0 one wired to a piece of a function says which piece and how, offers that function, and comes first',
+    rows[0] && rows[0].id === 'automation.fb37_follows_the_garage' && row('automation.fb37_follows_the_garage').text.includes('Starts from ' + pieceName + ', in Garage') && row('automation.fb37_follows_the_garage').acts.join() === 'home-add-to:' + garage + ',home-add', rows[0]);
+  check('0.37.0 ... and says what goes along with it: the helper only it uses', /with 1 helper or scene only it uses/.test(row('automation.fb37_follows_the_garage').text), row('automation.fb37_follows_the_garage').text);
+  check('0.37.0 one wired to no function is offered none: only Add to…', /Not wired to a piece of any function/.test(row('automation.fb37_on_its_own').text) && row('automation.fb37_on_its_own').acts.join() === 'home-add', row('automation.fb37_on_its_own'));
+  check('0.37.0 a name like a function\'s suggests nothing', /Not wired/.test(row('automation.garage_fb37_only_the_name').text) && row('automation.garage_fb37_only_the_name').acts.join() === 'home-add', row('automation.garage_fb37_only_the_name'));
+  // Add to <the function>: its label on it and on the helper only it uses, one Undo step, in Organize only
+  const mode = await el(page, (b) => b._fbMode), steps0 = await el(page, (b) => b._undoStack.length);
+  await fbq(page, '.hloose .fbrow[data-key="automation.fb37_follows_the_garage"] [data-act="home-add-to"]').click();
+  const said = await toastSaid(page, /Added FB37 follows the garage to Garage/);
+  const lab = async (k) => ((await regEntry(page, k)) || {}).labels || [];
+  check('0.37.0 Add to Garage puts the function\'s label on it and on the helper only it uses, in Organize only, and says so with Undo',
+    mode !== 'full' && (await lab('automation.fb37_follows_the_garage')).includes(garage) && (await lab('input_boolean.fb37_quiet_mode')).includes(garage) && /with 1 helper/.test(said || '') && /Undo/.test(said || ''), { mode, said });
+  check('0.37.0 ... as one step, and its row leaves the list at once', (await el(page, (b) => b._undoStack.length)) === steps0 + 1 && !(await rowsNow()).some((r) => r.id === 'automation.fb37_follows_the_garage'), await rowsNow());
+  await el(page, (b) => b._undo());
+  const back = await until(async () => ((await rowsNow()).some((r) => r.id === 'automation.fb37_follows_the_garage') ? true : null), 15000).catch(() => false);
+  check('0.37.0 Undo takes both labels off, and it is listed again without asking', back && !(await lab('automation.fb37_follows_the_garage')).includes(garage) && !(await lab('input_boolean.fb37_quiet_mode')).includes(garage),
+    { back, a: await lab('automation.fb37_follows_the_garage'), h: await lab('input_boolean.fb37_quiet_mode'), rows: (await rowsNow()).map((r) => r.id), toast: await el(page, (b) => b._$.toast.textContent) });
+  // Add to…: any function, suggestion or not
+  await fbq(page, '.hloose .fbrow[data-key="automation.fb37_on_its_own"] [data-act="home-add"]').click();
+  const menu = await el(page, (b) => [...b.shadowRoot.querySelectorAll('.menu [data-act="home-add-to"]')].map((x) => x.textContent.trim()));
+  const fnNames = await el(page, (b) => b._data.functions.map((l) => b._fnName(l)));
+  check('0.37.0 Add to… lists every function', menu.length === fnNames.length && fnNames.every((n) => menu.includes(n)), { menu, fnNames });
+  const morning = await el(page, (b) => b._data.functions.find((l) => /morning/i.test(b._fnName(l))));
+  await fbq(page, `.menu [data-act="home-add-to"][data-label="${morning}"]`).click();
+  await toastSaid(page, /Added FB37 on its own to Morning/);
+  check('0.37.0 ... and the one picked gets it', (await lab('automation.fb37_on_its_own')).includes(morning), await lab('automation.fb37_on_its_own'));
+  // a new one appears by itself; more than ten are the first ten and Show all
+  const n0 = (await rowsNow()).length, N = n0 + 11;
+  for (let i = 0; i < 11; i++) await mkAuto('fb37more' + i, 'FB37 more ' + String(i).padStart(2, '0'), {});
+  const many = await until(async () => { const n = await el(page, (b) => { const m = b._$.page.querySelector('[data-act="home-loose-all"]'); return m ? { rows: b._$.page.querySelectorAll('.hloose .fbrow').length, more: m.textContent.trim(), head: b._$.page.querySelector('.hloose .hsh').textContent.replace(/\s+/g, ' ') } : null; }); return n && new RegExp('Show all ' + N + '$').test(n.more) ? n : null; }, 20000).catch(() => null);
+  check('0.37.0 automations made since appear without asking; more than ten are the first ten and Show all N', !!many && many.rows === 10 && n0 < 10 && new RegExp(N + ' automations and scripts').test(many.head), { many, n0 });
+  await fbq(page, '.hloose [data-act="home-loose-all"]').click();
+  check('0.37.0 Show all lists them all', (await rowsNow()).length === N, (await rowsNow()).length);
+  // Sort them into functions: the import manager as a page, its tabs as addresses
+  await fbq(page, '.hloose [data-act="home-sort"]').click();
+  await fbq(page, '.page .mgr .mbody .cand').first().waitFor({ timeout: 20000 });
+  const mg = await el(page, (b) => ({ modal: b._$.modal.hidden, title: b._$.title.textContent.trim(), heads: [...b._$.page.querySelectorAll('.mgr .mgh')].map((h) => h.dataset.k), close: b._$.page.querySelectorAll('.mgr [data-act="modal-cancel"]').length, nav: b._$.list.querySelectorAll('.lnav [data-act="import"]').length }));
+  check('0.37.0 Sort them into functions opens the import manager as a page at its own address, with no Close, and the column has no Import', mg.modal && mg.title === 'Sort into functions' && mg.close === 0 && mg.nav === 0 && (await at()) === '/functions/-/sort', { mg, at: await at() });
+  check('0.37.0 its groups are under headings: what\'s on the board apart from the rest', mg.heads.includes('done') && mg.heads.join() === ['wired', 'new', 'done'].filter((k) => mg.heads.includes(k)).join(), mg.heads);
+  const hist = await page.evaluate(() => history.length);
+  await fbq(page, '.page .mgr [data-act="mgr-tab"][data-v="labels"]').click();
+  await until(async () => ((await at()) === '/functions/-/sort/labels') || null, 5000).catch(() => null);
+  check('0.37.0 a tab is an address in the same place in history', (await at()) === '/functions/-/sort/labels' && (await page.evaluate(() => history.length)) === hist && (await el(page, (b) => b._mgr.tab)) === 'labels', await at());
+  // asked for another tab while it shows (as a function's Add menu asks for Pick items): that tab is drawn
+  await el(page, (b, l) => b._openManager('pick', l), garage);
+  check('0.37.0 asked for Pick items while it shows, the page draws that tab', (await at()) === '/functions/-/sort/pick' && (await fbq(page, '.page .mgr .picks').count()) === 1, await at());
+  await page.goBack();
+  await until(async () => ((await at()) === '/functions/-/sort/labels') || null, 5000).catch(() => null);
+  await page.goBack();
+  await until(() => el(page, (b) => (b._page && b._page.page === 'home') || null), 8000).catch(() => null);
+  check('0.37.0 Back from it is Home', (await at()) === '/functions' && (await el(page, (b) => b._page && b._page.page)) === 'home', await at());
+  // Pick items from a function's Add menu: the page's Pick items tab, and adding lands on that function
+  await openFn(page, /garage/i);
+  await fbq(page, '.tools [data-act="add-menu"]').click(); await fbq(page, '.menu [data-act="add-existing"]').click();
+  await until(() => el(page, (b) => b._$.page.querySelectorAll('.picks label.pick').length > 5 || null), 10000);
+  check('0.37.0 Add existing items from a function opens the Pick items tab at its address', (await at()) === '/functions/-/sort/pick' && (await el(page, (b) => b._mgr.target)) === garage, await at());
+  await fbq(page, '.page .picks input[data-pick="automation.fb37_more_00"]').check().catch(() => null);
+  await fbq(page, '.page [data-act="mgr-pick-add"]:not([disabled])').click();
+  await until(() => el(page, (b, l) => (!b._page && b._data.ui.current === l) || null, garage), 10000).catch(() => null);
+  check('0.37.0 ... and adding goes back to that function\'s board, with the piece on it', (await at()) === '/functions/' + garage && (await lab('automation.fb37_more_00')).includes(garage) && (await el(page, (b) => !!b._model && b._model.nodes.has('automation.fb37_more_00'))), await at());
+  // a narrow board: one row that opens the list; four cards, then the rest on asking
+  await el(page, (b) => { for (let i = 0; i < 3; i++) b._data.functions.push(b._labels.find((l) => !b._data.functions.includes(l.label_id)) ? b._labels.find((l) => !b._data.functions.includes(l.label_id)).label_id : null); b._data.functions = b._data.functions.filter(Boolean); });
+  for (const n of ['FB37 A', 'FB37 B', 'FB37 C']) await ws(page, { type: 'config/label_registry/create', name: n });
+  await until(() => el(page, (b) => b._labels.filter((l) => /^FB37 /.test(l.name)).length === 3 || null), 10000);
+  await el(page, (b) => { b._labels.filter((l) => /^FB37 /.test(l.name)).forEach((l) => { if (!b._data.functions.includes(l.label_id)) b._data.functions.push(l.label_id); }); });
+  await page.setViewportSize({ width: 412, height: 844 });
+  await el(page, (b) => b._showPage({ page: 'home', parts: [] }));
+  const ph = await until(() => el(page, (b) => { const o = b._$.page.querySelector('[data-act="home-loose-open"]'); return o ? { cards: b._$.page.querySelectorAll('.hcard').length, all: (b._$.page.querySelector('[data-act="home-fns-all"]') || {}).textContent, rows: b._$.page.querySelectorAll('.hloose .fbrow').length, n: b._data.functions.length } : null; }), 15000).catch(() => null);
+  check('0.37.0 on a narrow board Home shows four cards and offers the rest, and what no function has is one row that opens the list', !!ph && ph.cards === 4 && ph.n > 4 && new RegExp('Show all ' + ph.n).test(ph.all || '') && ph.rows === 0, ph);
+  await fbq(page, '.page [data-act="home-loose-open"]').click();
+  await fbq(page, '.page [data-act="home-fns-all"]').click();
+  const ph2 = await el(page, (b) => ({ cards: b._$.page.querySelectorAll('.hcard').length, rows: b._$.page.querySelectorAll('.hloose .fbrow').length, over: b._$.page.scrollWidth - b._$.page.clientWidth }));
+  check('0.37.0 ... both open in place, and the page still fits across', ph2.cards === ph.n && ph2.rows > 0 && ph2.over <= 1, ph2);
+  check('0.37.0 nothing unknown asked (not in any function)', fake.unknown.length === 0, fake.unknown);
+  await ctx.close();
+});
+
+test('0.37.0 with no functions yet, the import\'s page is over the welcome: Back shows the welcome again', async ({ browser, fake }) => {
+  const s = await session(browser, 'owner');
+  const page = s.page;
+  await fbq(page, '.empty.wel [data-act="import"]').click();
+  await fbq(page, '.page [data-act="mgr-import-one"]').first().waitFor({ timeout: 20000 });
+  const open = await el(page, (b) => ({ pg: b._page && b._page.page, at: location.pathname, inert: b._$.vp.inert }));
+  check('0.37.0 from the welcome, Import opens the Sort into functions page at its address', open.pg === 'sort' && open.at === '/functions/-/sort' && open.inert, open);
+  await page.goBack();
+  await until(() => el(page, (b) => (!b._page) || null), 8000).catch(() => null);
+  const back = await el(page, (b) => ({ pg: b._page, hidden: b._$.page.hidden, wel: !!b.shadowRoot.querySelector('.empty.wel [data-act="import"]'), inert: b._$.vp.inert }));
+  check('0.37.0 Back from it, with no functions, is the welcome again (there is no Home yet)', back.pg === null && back.hidden && back.wel && !back.inert, back);
+  await page.goForward();
+  await until(() => el(page, (b) => (b._page && b._page.page === 'sort') || null), 8000).catch(() => null);
+  await fbq(page, '.page [data-act="mgr-selall"]').click();
+  await fbq(page, '.page [data-act="mgr-import-sel"]').click();
+  await until(() => el(page, (b) => (!b._page && b._model && b._data.functions.length >= 3) || null), 20000).catch(() => null);
+  const done = await el(page, (b) => ({ pg: b._page, fns: b._data.functions.length, cur: b._data.ui.current, at: location.pathname }));
+  check('0.37.0 the first import done, the first function is open at its address', done.pg === null && done.fns >= 3 && done.at === '/functions/' + done.cur, done);
+  check('0.37.0 nothing unknown asked (first import)', fake.unknown.length === 0, fake.unknown);
+  await s.ctx.close();
 });
 
 test('0.37.0 with no functions yet there is no Home: the welcome, as before', async ({ browser, fake }) => {

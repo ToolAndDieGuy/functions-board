@@ -16,6 +16,8 @@ have installed.
 
 ## Using the board
 
+- [Home](home.md): what the board opens on: what's worth a look, a card per function, what no function has yet,
+  and the pages and their addresses.
 - [The board](board.md): the function list, the toolbar, a box's bar and its **More** menu, following a chain,
   the Key, layout, frames and notes, moving around, the keyboard, phones and the dashboard card.
 - [Big functions](big-functions.md): bundles, lookup tables, connectors and sections, for functions with dozens

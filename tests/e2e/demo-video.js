@@ -45,7 +45,7 @@ async function setup(browser) {
   await rest(page);
   await page.goto(BASE + '/functions');
   await fbq(page, '.empty.wel [data-act="import"]').click();
-  await fbq(page, '.modal [data-act="mgr-import-one"]').first().waitFor({ timeout: 20000 });
+  await fbq(page, '.page [data-act="mgr-import-one"]').first().waitFor({ timeout: 20000 });
   const cands = await el(page, (b) => b._mgr.cands.map((c) => ({ name: c.name, icon: c.icon, color: c.color, members: c.members })));
   // the import finds Away mode and Garage as one group (Secure the house calls Close garage); the demo keeps them apart
   const groups = [];
@@ -57,7 +57,7 @@ async function setup(browser) {
   }
   for (const g of groups) await el(page, (b, g) => b._importGroup(g.name, g.icon, g.color, g.ids, false, null), g);
   await page.waitForTimeout(1500);
-  await fbq(page, '.modal [data-act="modal-cancel"]').first().click().catch(() => {});
+  await el(page, (b) => { if (b._page) b._leavePage(); });
   const entries = await ws(page, { type: 'config_entries/get', domain: 'functions_board' });
   const flow = await api(page, 'POST', 'config/config_entries/options/flow', { handler: entries[0].entry_id });
   await api(page, 'POST', 'config/config_entries/options/flow/' + flow.flow_id, { mode: 'full', card: false });

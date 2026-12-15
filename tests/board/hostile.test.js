@@ -132,18 +132,17 @@ T_('hostile names: the tour', async ({ browser }) => {
   await look(page, 'first run');
   await step(page, 'import manager', async () => {
     await fbq(page, '.empty.wel [data-act="import"]').click();
-    await fbq(page, '.modal [data-act="mgr-import-one"]').first().waitFor({ timeout: 20000 });
-    await fbq(page, '.modal [data-act="mgr-expand"]').first().click().catch(() => {});
+    await fbq(page, '.page [data-act="mgr-import-one"]').first().waitFor({ timeout: 20000 });
+    await fbq(page, '.page [data-act="mgr-expand"]').first().click().catch(() => {});
   });
   await step(page, 'imported', async () => {
-    await fbq(page, '.modal [data-act="mgr-selall"]').click();
-    await fbq(page, '.modal [data-act="mgr-import-sel"]').click();
+    await fbq(page, '.page [data-act="mgr-selall"]').click();
+    await fbq(page, '.page [data-act="mgr-import-sel"]').click();
     await until(async () => (await el(page, (b) => !(b._mgr && b._mgr.busy) && (b._data.functions || []).length)), 15000);
-    await fbq(page, '.modal [data-act="modal-cancel"]').first().click().catch(() => {});
     await f.idle(500);
   });
   // (0.37.0) Home: every function's name and counts in a card
-  await step(page, 'home', async () => { await el(page, (b) => b._showPage({ page: 'home', parts: [] })); await page.waitForTimeout(400); });
+  await step(page, 'home', async () => { await el(page, (b) => b._showPage({ page: 'home', parts: [] })); await until(() => el(page, (b) => (b._loose && b._loose.list && !b._loose.busy) || null), 20000).catch(() => null); await page.waitForTimeout(400); });
   const lid = await openFn(page, /garage/i).catch(() => null);
   await look(page, 'garage');
   const keys = await el(page, (b) => [...b._model.nodes.keys()]);

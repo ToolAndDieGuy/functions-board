@@ -1,4 +1,4 @@
-import { P, T, TGT_RE, analyze, btn, cssColor, dialog, dialogFoot, errText, esc, tabs } from '../lib/index.js';
+import { P, T, TGT_RE, analyze, btn, cssColor, dialogFoot, errText, esc, page, tabs } from '../lib/index.js';
 
 export const managerPart = {
     /* ======================================================================================================
@@ -26,7 +26,7 @@ export const managerPart = {
       if (t.hasAttribute('data-ptarget')) { g.target = t.value; this._renderManager(); return true; }
       if (t.dataset.pick) {
         if (t.checked) this._pick.add(t.dataset.pick); else this._pick.delete(t.dataset.pick);
-        const c = this._$.modal.querySelector('.chip[data-ptype="selected"] span');
+        const c = this._$.page.querySelector('.chip[data-ptype="selected"] span');
         if (c) c.textContent = this._pick.size;
         this._mgrFootRefresh();
         return true;
@@ -40,33 +40,47 @@ export const managerPart = {
       if (g && t.hasAttribute('data-pnew')) { g.newName = t.value; this._mgrFootRefresh(); return true; }
       return false;
     },
-    _openManager(tab, target) {
+    _mgrState() {
+      // parts, offers: the import's grouping (_cluster); joins: the parts merged, as keys "i,j" (fixed: ones made because
+      // the parts are one function already); names: rows renamed, by key; drop: pieces unticked
       if (!this._mgr) {
-        // parts, offers: the import's grouping (_cluster); joins: the parts merged, as keys "i,j" (fixed: ones made because
-        // the parts are one function already); names: rows renamed, by key; drop: pieces unticked
         this._mgr = { tab: 'detect', cands: null, parts: null, offers: [], joins: new Set(), fixed: new Set(), names: new Map(), drop: new Set(),
           scanning: false, expanded: new Set(), sel: new Set(), lsel: new Set(), cats: true, busy: false, target: null, newName: '', q: '', ptype: 'all', pshow: 200, pdiag: false };
       }
-      const g = this._mgr;
+      return this._mgr;
+    },
+    // (0.37.0) the import manager is a page, Sort into functions (/-/sort; its Labels and Pick items tabs /labels and
+    // /pick). What's ticked, merged and renamed is kept between visits, as it was between openings of the dialog.
+    _openManager(tab, target) {
+      const g = this._mgrState();
       g.tab = tab || g.tab;
       // Pick items adds to the function on screen: every opening starts from it, never from an earlier visit
       g.target = target || this._data.ui.current || '__new';
       if (g.target !== '__new' && !this._data.functions.includes(g.target)) g.target = '__new';
       this._pick = new Set();
-      this._renderManager();
-      if (g.tab === 'detect' && !g.cands && !g.scanning) this._scanFunctions();
+      this._showPage({ page: 'sort', parts: g.tab === 'detect' ? [] : [g.tab] });
+    },
+    // the page drawn from its address: which tab
+    _mgrPage() {
+      const g = this._mgrState(), want = this._page.parts[0], tab = want === 'labels' || want === 'pick' ? want : 'detect';
+      if (g.target == null) { g.target = this._data.ui.current && this._data.functions.includes(this._data.ui.current) ? this._data.ui.current : '__new'; }
+      if (g.target !== '__new' && !this._data.functions.includes(g.target)) g.target = '__new';
+      if (!this._pick) this._pick = new Set();
+      // (already showing this tab: its own actions draw it again; the list drawn again doesn't, as it didn't the dialog)
+      if (this._$.page.querySelector('.mgr') && g.shown === tab) return;
+      g.tab = tab;
+      if (tab === 'detect' && !g.cands && !g.scanning && !g.error) this._scanFunctions(); else this._renderManager();
     },
     _renderManager() {
-      const g = this._mgr, m = this._$.modal;
-      if (!g) return;
+      const g = this._mgr, m = this._$.page;
+      if (!g || !this._page || this._page.page !== 'sort') return;
       const old = m.querySelector('.mbody'), top = old ? old.scrollTop : 0;
-      m.hidden = false;
       const tabItems = [['detect', T('detected_functions')], ['labels', T('labels')], ['pick', T('pick_items')]];
       const body = g.tab === 'detect' ? this._mgrDetect() : g.tab === 'labels' ? this._mgrLabels() : this._mgrPick();
       // filing under categories is an option of Detected functions: it sits under the list, above the footer
       const opts = g.tab === 'detect' ? `<label class="chk mcats"><input type="checkbox" data-mcats ${g.cats ? 'checked' : ''}>${T('file_imported_pieces_under_a')}</label>` : '';
-      m.innerHTML = dialog({ help: 'import',
-        cls: 'mgr', icon: 'mdi:import', title: T('import_2'), lead: T('mgr_lead'),
+      g.shown = g.tab;
+      m.innerHTML = page({ help: 'import', cls: 'mgr', lead: T('mgr_lead'),
         body: tabs({ act: 'mgr-tab', value: g.tab, label: T('mgr_tabs_a'), items: tabItems }) + `<div class="mbody">${body}</div>${opts}`,
         foot: this._mgrFoot(),
       });
@@ -87,19 +101,19 @@ export const managerPart = {
         return dialogFoot({
           left: [btn({ kind: 'text', act: 'mgr-rescan', icon: 'mdi:refresh', text: T('rescan'), disabled: g.scanning || g.busy }),
             btn({ kind: 'text', act: 'mgr-selall', text: n && n === avail ? T('select_none') : T('select_all'), disabled: !avail || g.busy })],
-          cancel: 'close',
+          cancel: false,
           primary: { act: 'mgr-import-sel', text: g.busy ? T('importing_2') : n ? P('mgr_import_n', n) : T('import_selected'), disabled: !n || g.busy },
           reason: !g.busy && !n ? T('mgr_why_detect') : '',
         });
       }
       if (g.tab === 'labels') {
         const n = g.lsel.size;
-        return dialogFoot({ cancel: 'close', primary: { act: 'mgr-labels-add', text: n ? P('mgr_labels_n', n) : T('add_as_functions_2'), disabled: !n }, reason: n ? '' : T('mgr_why_labels') });
+        return dialogFoot({ cancel: false, primary: { act: 'mgr-labels-add', text: n ? P('mgr_labels_n', n) : T('add_as_functions_2'), disabled: !n }, reason: n ? '' : T('mgr_why_labels') });
       }
       const n = this._pick.size, to = g.target === '__new' ? (String(g.newName || '').trim() || T('a_new_function')) : this._fnName(g.target);
-      return dialogFoot({ cancel: 'close', primary: { act: 'mgr-pick-add', text: n ? T('add_to_4', { n: P('n_items', n), to }) : T('add'), disabled: !n }, reason: n ? '' : T('mgr_why_pick') });
+      return dialogFoot({ cancel: false, primary: { act: 'mgr-pick-add', text: n ? T('add_to_4', { n: P('n_items', n), to }) : T('add'), disabled: !n }, reason: n ? '' : T('mgr_why_pick') });
     },
-    _mgrFootRefresh() { const f = this._$.modal.querySelector('.mgr .dft'); if (f && this._mgr) f.outerHTML = this._mgrFoot(); },
+    _mgrFootRefresh() { const f = this._$.page.querySelector('.mgr .dft'); if (f && this._mgr) f.outerHTML = this._mgrFoot(); },
 
     _mgrDetect() {
       const g = this._mgr;
@@ -108,7 +122,12 @@ export const managerPart = {
       if (!g.cands) return '';
       if (!g.cands.length) return `<div class="muted pad">${T('no_groups_found_groups_show')}</div>`;
       const s = g.stats, cv = s.cover;
-      return `<div class="hint mintro"><b>${T('of_and_of_are_in', { a: cv.a[0], a2: P('n_automations', cv.a[1]), s: cv.s[0], s2: P('n_scripts', cv.s[1]) })}</b> ${T('traced_and_each_group_below', { automations: P('n_automations', s.automations), scripts: P('n_scripts', s.scripts) })}</div>${g.cands.map((c, i) => this._candHTML(c, i)).join('')}${this._leftHTML()}`;
+      // (0.37.0) two headings where there was one list: the groups that go with a function you have (pieces it's
+      // missing, or a new group the import offers to merge with it), then the new groups; what's on the board last
+      const kind = (c) => (c.fn ? (c.missing.length ? 'wired' : 'done') : (c.offers || []).some((o) => o.rows.some((r) => g.cands[r] && g.cands[r].fn)) ? 'wired' : 'new');
+      const of = (k) => g.cands.map((c, i) => (kind(c) === k ? this._candHTML(c, i) : '')).join('');
+      const groups = [['wired', T('mgr_h_wired')], ['new', T('mgr_h_new')], ['done', T('mgr_h_done')]].map(([k, h]) => { const rows = of(k); return rows ? `<h4 class="mgh" data-k="${k}">${h}</h4>${rows}` : ''; }).join('');
+      return `<div class="hint mintro"><b>${T('of_and_of_are_in', { a: cv.a[0], a2: P('n_automations', cv.a[1]), s: cv.s[0], s2: P('n_scripts', cv.s[1]) })}</b> ${T('traced_and_each_group_below', { automations: P('n_automations', s.automations), scripts: P('n_scripts', s.scripts) })}</div>${groups}${this._leftHTML()}`;
     },
     // automations and scripts in no group and no function, each two clicks from a function (3.2)
     _leftHTML() {
@@ -120,8 +139,6 @@ export const managerPart = {
     _leftAddMenu(btn, id) {
       if (!this._data.functions.length) { this._leftNew(id); return; }
       this._menu(btn, this._data.functions.map((l) => ({ act: 'left-to', data: { id, label: l }, icon: (this._labelMap.get(l) || {}).icon || 'mdi:puzzle-outline', text: this._fnName(l) })), T('add_to_2'));
-      // the manager is a modal: show the menu above it
-      if (this._menuEl) this._menuEl.style.zIndex = 40;
     },
     async _leftTo(id, label) {
       this._closeMenu();
@@ -129,7 +146,7 @@ export const managerPart = {
       if (!r.done.length) { this._toast(T('could_not_add_2', { why: (r.skipped[0] || {}).why })); return; }
       this._mgr.left = this._mgr.left.filter((x) => x !== id);
       this._renderManager();
-      this._toast(T('added_to_2', { nameOf: this._nameOf(id), fnName: this._fnName(label) }), [{ text: T('undo'), fn: () => this._undo() }, { text: T('go_there'), fn: () => { this._closeModal(); this._open(label); } }]);
+      this._toast(T('added_to_2', { nameOf: this._nameOf(id), fnName: this._fnName(label) }), [{ text: T('undo'), fn: () => this._undo() }, { text: T('go_there'), fn: () => { this._open(label); } }]);
     },
     async _leftNew(id) {
       const g = this._mgr, base = this._suggestName([id]);
@@ -141,7 +158,7 @@ export const managerPart = {
         await this._loadRegistries();
         this._renderList();
         this._renderManager();
-        this._toast(T('created', { name }), [{ text: T('undo'), fn: () => this._undo() }, { text: T('go_there'), fn: () => { this._closeModal(); this._open(r.label); } }]);
+        this._toast(T('created', { name }), [{ text: T('undo'), fn: () => this._undo() }, { text: T('go_there'), fn: () => { this._open(r.label); } }]);
       } catch (e) { this._toast(T('could_not_create', { message: errText(e) })); }
     },
     _candHTML(c, i) {
@@ -162,24 +179,30 @@ export const managerPart = {
       return `<div class="cand ${done ? 'done' : ''}" data-key="${esc(c.key)}"><div class="crow"><input type="checkbox" data-csel="${i}" ${g.sel.has(i) ? 'checked' : ''} ${done || g.busy ? 'disabled' : ''} title="${T('select_for_import_selected')}"><ha-icon icon="${esc(c.icon)}"></ha-icon><input class="cname" data-cname="${i}" value="${esc(c.name)}" ${lock ? 'disabled' : ''} title="${c.fn ? T('already_a_function') : T('function_name_click_to_rename')}"><span class="ccount">${esc(this._countText(c.members.filter((id) => c.keep.has(id))))}${c.fn && c.missing.length ? T('not_in_it_yet', { count: c.missing.length }) : ''}</span>${over ? `<span class="csrc">${over}</span>` : ''}<span class="csrc">${src}</span><button class="ib" data-act="mgr-merge-menu" data-ci="${i}" ${into && !g.busy ? '' : 'disabled'} title="${T('merge_into')}"><ha-icon icon="mdi:call-merge"></ha-icon></button>${toOpen}<button class="ib" data-act="mgr-expand" data-ci="${i}" title="${T('the_pieces', { extra: open ? T('hide') : T('show') })}"><ha-icon icon="${open ? 'mdi:chevron-up' : 'mdi:chevron-down'}"></ha-icon></button>${act}</div>${made || offers ? `<div class="cmerge">${made}${offers}</div>` : ''}${open ? `<div class="cmem">${c.members.map((id) => this._memRow(i, c, id)).join('')}${nr}</div>` : ''}</div>`;
     },
 
+    // every automation's and script's refs, as the import groups by them: Map(id -> Map(ref -> Set(role))). Shared with
+    // Home's "Not in any function yet" (which reads what Home Assistant holds now, never a version tab's configs).
+    async _scanRoles(read) {
+      await this._loadRegistries();
+      const ids = this._logicIds();
+      const cfgs = await Promise.all(ids.map((e) => read(e)));
+      const an = ids.map((id, i) => (cfgs[i] ? analyze(cfgs[i], id.startsWith('script.'), (x) => this._known(x)) : null));
+      await this._resolveTargets(an.flatMap((a) => (a ? a.refs.map((r) => r.ref).filter((r) => TGT_RE.test(r)) : [])));
+      const roles = new Map();
+      ids.forEach((id, i) => {
+        if (!an[i]) return;
+        const m = new Map(), put = (ref, role) => { if (ref === id) return; if (!m.has(ref)) m.set(ref, new Set()); m.get(ref).add(role); };
+        // an area, floor or label target groups by the entities it covers, not the target itself (2.2)
+        an[i].refs.forEach((r) => { if (TGT_RE.test(r.ref)) this._targetEntities(r.ref, r).forEach((e) => put(e, r.role)); else put(r.ref, r.role); });
+        roles.set(id, m);
+      });
+      return { ids, roles };
+    },
     async _scanFunctions() {
       const g = this._mgr;
       g.scanning = true; g.error = null; g.sel = new Set(); g.expanded = new Set();
       this._renderManager();
       try {
-        await this._loadRegistries();
-        const ids = this._logicIds();
-        const cfgs = await Promise.all(ids.map((e) => this._fetchConfig(e)));
-        const an = ids.map((id, i) => (cfgs[i] ? analyze(cfgs[i], id.startsWith('script.'), (x) => this._known(x)) : null));
-        await this._resolveTargets(an.flatMap((a) => (a ? a.refs.map((r) => r.ref).filter((r) => TGT_RE.test(r)) : [])));
-        const roles = new Map();
-        ids.forEach((id, i) => {
-          if (!an[i]) return;
-          const m = new Map(), put = (ref, role) => { if (ref === id) return; if (!m.has(ref)) m.set(ref, new Set()); m.get(ref).add(role); };
-          // an area, floor or label target groups by the entities it covers, not the target itself (2.2)
-          an[i].refs.forEach((r) => { if (TGT_RE.test(r.ref)) this._targetEntities(r.ref, r).forEach((e) => put(e, r.role)); else put(r.ref, r.role); });
-          roles.set(id, m);
-        });
+        const { ids, roles } = await this._scanRoles((e) => this._fetchConfig(e));
         const cats = await this._catGroups();
         // the Node-RED flows (only while the board reads Node-RED): what they trigger on, check, change and run
         const nr = await this._nodered();
@@ -187,7 +210,7 @@ export const managerPart = {
         this._mgrRecluster();
       } catch (e) { g.error = errText(e); g.cands = null; }
       g.scanning = false;
-      if (this._mgr === g && !this._$.modal.hidden && this._$.modal.querySelector('.mgr')) this._renderManager();
+      if (this._mgr === g) this._renderManager();
     },
     _mgrRecluster() {
       const g = this._mgr, ids = g.ids;
@@ -288,7 +311,7 @@ export const managerPart = {
       this._mgrCands();
       this._renderManager();
       const i = g.cands.findIndex((c) => c.parts.includes(first));
-      const el = i >= 0 && this._$.modal.querySelector(`.cand[data-key="${g.cands[i].key}"] .crow`);
+      const el = i >= 0 && this._$.page.querySelector(`.cand[data-key="${g.cands[i].key}"] .crow`);
       const to = el && (el.querySelector('input.cname:not([disabled])') || el.querySelector('button'));
       if (to) to.focus();
     },
@@ -298,8 +321,6 @@ export const managerPart = {
       const items = g.cands.map((x, j) => ({ x, j })).filter(({ x, j }) => j !== i && !(x.fn && c.fn))
         .map(({ x }) => ({ act: 'mgr-merge-to', data: { a: c.parts[0], b: x.parts[0] }, icon: x.icon, text: x.name }));
       this._menu(btn, items, T('merge_into_2'));
-      // the manager is a modal: show the menu above it
-      if (this._menuEl) this._menuEl.style.zIndex = 40;
     },
     // the function open on the board, if any: Detected functions can add a row's pieces to it
     _mgrOpenFn() { const l = this._data && this._data.ui.current; return l && this._data.functions.includes(l) ? l : null; },
@@ -322,7 +343,7 @@ export const managerPart = {
       await this._loadRegistries();
       if (g.parts) this._mgrCands();
       this._renderList();
-      if (this._$.modal.querySelector('.mgr')) this._renderManager();
+      this._renderManager();
       if (!r) return;
       if (!r.done.length) { this._toast(T('could_not_add_2', { why: (r.skipped[0] || {}).why })); return; }
       this._toast(T('added_to', { count: P('n_items', r.done.length), fnName: this._fnName(to), extra: r.skipped.length ? T('skipped', { count: P('n_items', r.skipped.length), why: r.skipped[0].why }) : '' }), [{ text: T('undo'), fn: () => this._undo() }]);
@@ -373,7 +394,7 @@ export const managerPart = {
       // (0.36.11) the import is done either way: a read that fails here is tried again by the reload its labels set off
       await this._ha.quiet(this._loadRegistries(), 'the registries after an import; the registry events it set off read them again', null);
       this._renderList();
-      if (this._$.modal.querySelector('.mgr')) this._renderManager();
+      this._renderManager();
       if (done.length) {
         const names = done.map((l) => this._fnName(l));
         const msg = (done.length === 1 ? T('imported_2', { names: names[0] }) : T('imported', { count: P('n_functions', done.length) }))
@@ -447,7 +468,7 @@ export const managerPart = {
       return rows;
     },
     _renderPicks(q) {
-      const g = this._mgr, m = this._$.modal, box = m.querySelector('.picks'), chips = m.querySelector('.pchips');
+      const g = this._mgr, m = this._$.page, box = m.querySelector('.picks'), chips = m.querySelector('.pchips');
       if (!box || !g) return;
       if (q != null) g.q = q;
       const target = g.target !== '__new' ? g.target : null;
@@ -498,16 +519,14 @@ export const managerPart = {
       } catch (e) { g.busy = false; this._toast(T('could_not_add', { message: errText(e) })); return; }
       g.busy = false;
       this._pick = new Set();
-      this._closeModal();
       await this._loadRegistries();
       this._renderList();
-      const here = label === this._data.ui.current;
+      // (0.37.0) done on a page: to the function they were added to
+      const here = label === this._data.ui.current && !!this._model;
       const msg = T('added_to', { count: P('n_items', res.done.length), fnName: this._fnName(label), extra: res.skipped.length ? T('skipped', { count: P('n_items', res.skipped.length), why: res.skipped[0].why }) : '' });
       const acts = [];
       if (res.done.length) acts.push({ text: T('undo'), fn: () => this._undo() });
-      if (!here || !this._model) acts.push({ text: T('go_there'), fn: () => this._open(label) });
-      if (!this._model) this._open(label);
-      else if (here) this._open(label, true);
+      if (here) { this._pageToBoard(); await this._open(label, true); } else await this._open(label);
       this._toast(msg, acts);
     },
 

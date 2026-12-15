@@ -1,4 +1,4 @@
-import { HEALTH_TABS, P, T, ago, btn, cssColor, esc, homeOrder, homeTag, html, raw, tag } from '../lib/index.js';
+import { HEALTH_TABS, P, T, ago, btn, cssColor, errText, esc, homeOrder, homeTag, html, looseItems, raw, row, tag } from '../lib/index.js';
 
 /* The Home page.
 
@@ -47,6 +47,85 @@ export const homePart = {
         + (checks ? btn({ kind: 'secondary', act: 'home-run', icon: 'mdi:flask-outline', text: T('home_run') }) : '')
         + btn({ kind: 'primary', act: 'hh-open', icon: 'mdi:heart-pulse', text: T('home_open_health') }) + '</div></section>';
     },
+    // Not in any function yet (lib/loose.js): the automations and scripts no function has, each with the function it's
+    // wired to, if any, and a way into any function. Read a moment after Home shows, from the import's own scan of what
+    // Home Assistant holds now; kept until what it was made from changes (which automations and scripts there are, whose
+    // they are, a config saved) or ten minutes pass. Owns _loose (PARTS): { key, at, list, busy, all, open }.
+    _looseKey() { return this._logicIds().map((id) => id + ':' + this._fnsOfKey(id).join('+')).sort().join('|') + '#' + (this._cfgGen || 0); },
+    _loosePrime() {
+      const L = this._loose, key = this._looseKey();
+      if (L && (L.busy || (L.list && L.key === key && Date.now() - L.at < 600000))) return;
+      const job = this._loose = { key, at: Date.now(), list: L ? L.list : null, busy: true, all: !!(L && L.all), open: !!(L && L.open) };
+      this._ha.quiet(this._looseRead(job), 'Home lists what could be read; with nothing read it leaves the part out', null);
+    },
+    async _looseRead(job) {
+      try {
+        const { ids, roles } = await this._scanRoles((e) => this._ha.quiet(this._liveConfig(e), 'a config that can\'t be read is an automation listed with no wiring known', null));
+        const devOf = (k) => (k.startsWith('device:') ? k.slice(7) : (this._entMap.get(k) || {}).device_id || null);
+        const sorted = ids.slice().sort((a, b) => String(this._nameOf(a)).localeCompare(String(this._nameOf(b))));
+        job.list = looseItems(sorted, roles, (k) => this._fnsOfKey(k), devOf);
+        job.key = this._looseKey(); job.at = Date.now();
+      } finally {
+        job.busy = false;
+        if (this._loose === job) this._pageRefresh();
+      }
+    },
+    // what ties an item to a function, in words: which piece, and how
+    _looseLine(x) {
+      const t = x.suggest;
+      if (!t) return T('loose_none');
+      const fn = this._fnName(t.fn), via = t.via.startsWith('device:') ? ((this._devMap.get(t.via.slice(7)) || {}).name_by_user || (this._devMap.get(t.via.slice(7)) || {}).name || T('device')) : this._nameOf(t.via);
+      const line = t.how === 'starts' ? T('loose_starts', { via, fn }) : t.how === 'runs' ? T('loose_runs', { via, fn }) : t.how === 'changes' ? T('loose_changes', { via, fn })
+        : t.how === 'checks' ? T('loose_checks', { via, fn }) : t.how === 'ran' ? T('loose_ran', { via, fn }) : t.how === 'switched' ? T('loose_switched', { via, fn })
+          : T('loose_device', { via, fn, by: this._nameOf(t.by) });
+      return line + (x.ties.length > 1 ? ' ' + T('loose_also', { list: x.ties.slice(1).map((o) => this._fnName(o.fn)).join(', ') }) : '');
+    },
+    _homeLoose() {
+      const L = this._loose;
+      const head = (n, extra) => `<div class="hsh"><h2 id="fbhomeloose">${T('loose_title')}</h2>${n ? `<span class="muted">${esc(P('loose_n', n))}</span>` : ''}</div>${extra || ''}`;
+      if (!L || !L.list) return L && L.busy ? `<section class="hsec hloose" aria-labelledby="fbhomeloose">${head(0, `<p class="muted" role="status">${T('loose_reading')}</p>`)}</section>` : '';
+      // (one given a function since, or gone, leaves at once: the list is read again a moment later)
+      const list = L.list.filter((x) => this._hass.states[x.id] && !this._fnsOfKey(x.id).length);
+      if (!list.length) return '';
+      const sort = btn({ kind: 'secondary', act: 'home-sort', icon: 'mdi:import', text: T('loose_sort'), title: T('loose_sort_t') });
+      // a narrow board: one row that opens the list
+      if (this._compact && !L.open) {
+        return `<section class="hsec hloose" aria-labelledby="fbhomeloose">${head(list.length)}<div class="hlfoot">${btn({ kind: 'secondary', act: 'home-loose-open', text: T('loose_show') })}${sort}</div></section>`;
+      }
+      const MAX = 10, shown = L.all ? list : list.slice(0, MAX);
+      const rows = shown.map((x) => {
+        const can = this._canLabel(x.id), why = can ? '' : T('no_unique_id_add_id_2'), st = this._hass.states[x.id];
+        const sub = [this._tagOf(x.id), this._looseLine(x), x.with.length ? P('loose_with', x.with.length) : ''].filter(Boolean).join(' · ');
+        const acts = [];
+        if (x.suggest) acts.push(btn({ kind: 'secondary', act: 'home-add-to', text: T('loose_add_fn', { fn: this._fnName(x.suggest.fn) }), data: { id: x.id, label: x.suggest.fn }, disabled: !can, title: why }));
+        acts.push(btn({ kind: 'text', act: 'home-add', text: T('loose_add'), data: { id: x.id }, disabled: !can, title: why }));
+        return row({ key: x.id, lead: html`<ha-icon icon="${(st && st.attributes.icon) || (x.id.startsWith('script.') ? 'mdi:script-text-outline' : 'mdi:robot-outline')}"></ha-icon>`, title: esc(this._nameOf(x.id)), sub: esc(sub), actions: acts });
+      }).join('');
+      const more = list.length > MAX ? btn({ kind: 'text', act: 'home-loose-all', text: L.all ? T('loose_fewer') : T('loose_all', { n: list.length }) }) : '';
+      return `<section class="hsec hloose" aria-labelledby="fbhomeloose">${head(list.length, `<p class="muted hllead">${T('loose_lead')}</p>`)}<div class="hlrows">${rows}</div><div class="hlfoot">${more}${sort}</div></section>`;
+    },
+    // Add to… on a row: any function
+    _homeAddMenu(el) {
+      const id = el.dataset.id;
+      this._menu(el, this._data.functions.map((l) => ({ act: 'home-add-to', data: { id, label: l }, icon: (this._labelMap.get(l) || {}).icon || 'mdi:puzzle-outline', text: this._fnName(l) })), T('add_to_2'));
+    },
+    // the function's label on it and on the helpers and scenes only it uses (its category by the manager's rule): one step
+    async _homeAddTo(id, label) {
+      this._closeMenu();
+      const L = this._loose, it = L && L.list && L.list.find((x) => x.id === id);
+      const ids = [id].concat(it ? it.with.filter((w) => this._canLabel(w) && !this._fnsOfKey(w).length) : []);
+      let r;
+      try { r = await this._labelMany(ids, label, true); } catch (e) { this._toast(T('could_not_add', { message: errText(e) })); return; }
+      if (!r.done.includes(id)) { this._toast(T('could_not_add_2', { why: (r.skipped[0] || {}).why })); return; }
+      // (its row goes by itself: the list leaves out what a function has, and has it back if this is undone)
+      await this._ha.quiet(this._loadRegistries(), 'the registries after a label; the registry event it set off reads them again', null);
+      this._renderList();
+      const extra = r.done.length - 1;
+      this._toast(extra > 0 ? T('loose_added_with', { name: this._nameOf(id), fn: this._fnName(label), n: P('loose_with_n', extra) }) : T('added_to_2', { nameOf: this._nameOf(id), fnName: this._fnName(label) }),
+        [{ text: T('undo'), fn: () => this._undo() }, { text: T('go_there'), fn: () => { this._open(label); } }]);
+    },
+    _homeFnsShow() { this._homeFnsAll = true; this._pageRefresh(); },
+    _homeLooseShow(k) { if (this._loose) { this._loose[k] = !this._loose[k]; this._pageRefresh(); } },
     _renderHome() {
       const pg = this._$.page;
       if (!pg || !this._page || this._page.page !== 'home') return;
@@ -55,8 +134,14 @@ export const homePart = {
         + html`<span class="hcw">${c.what || T('home_empty_fn')}</span><span class="hcf"><span>${c.ran == null ? T('home_never') : T('home_ran', { t: ago(new Date(c.ran).toISOString()) })}</span><span>${!c.checks ? T('home_no_checks') : c.checkRan && !c.checkBad ? P('home_checks_ok', c.checks) : P('home_checks', c.checks)}</span></span></button>`;
       // a look at the whole home for the card above, a moment after Home shows (once; kept ten minutes)
       if (!this._hhSummary()) this._clock.once('hh-prime', 3000, () => { if (this._page && this._page.page === 'home') this._hhPrime(); });
+      // what no function has yet, a moment after that (and again when what it was made from has changed)
+      if (!this._loose || (!this._loose.busy && this._loose.key !== this._looseKey())) this._clock.once('loose-prime', this._loose ? 1500 : 3500, () => { if (this._page && this._page.page === 'home') this._loosePrime(); });
+      // a narrow board: four cards, then the rest on asking
+      const FEW = 4, few = this._compact && !this._homeFnsAll && cards.length > FEW;
       this._put(pg, `<div class="pg home"><p class="pglead">${T('home_lead')}</p>` + this._homeLook()
         + `<section class="hsec" aria-labelledby="fbhomefns"><div class="hsh"><h2 id="fbhomefns">${T('functions')}</h2><span class="muted">${esc(P('home_fns_n', cards.length))}</span></div>`
-        + `<div class="hcards">${cards.map(card).join('')}</div></section></div>`);
+        + `<div class="hcards">${(few ? cards.slice(0, FEW) : cards).map(card).join('')}</div>`
+        + (few ? `<div class="hlfoot">${btn({ kind: 'text', act: 'home-fns-all', text: T('home_fns_all', { n: cards.length }) })}</div>` : '') + '</section>'
+        + this._homeLoose() + '</div>');
     },
 };

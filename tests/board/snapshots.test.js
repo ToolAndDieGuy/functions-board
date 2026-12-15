@@ -138,7 +138,7 @@ test('first run and the import manager', async ({ browser }) => {
   await current.fake.idle(500);
   await snap(page, 'first run');
   await fbq(page, '.empty.wel [data-act="import"]').click();
-  await fbq(page, '.modal [data-act="mgr-import-one"]').first().waitFor({ timeout: 20000 });
+  await fbq(page, '.page [data-act="mgr-import-one"]').first().waitFor({ timeout: 20000 });
   await snap(page, 'import manager');
   check('S no errors (first run)', page.logs.length === 0, page.logs);
   await ctx.close();
@@ -202,6 +202,8 @@ test('home', async ({ browser }) => {
   const { page, ctx } = await garage(browser);
   await fbq(page, '.lnav [data-act="go-home"]').click();
   await until(() => el(page, (b) => (b._page && b._page.page === 'home') || null), 5000);
+  // (step 5) with what no function has yet listed: it's read a moment after Home shows
+  await until(() => el(page, (b) => (b._loose && b._loose.list && !b._loose.busy && b._hhSum) || null), 20000);
   await snap(page, 'home');
   // Home health as a page: its tabs, the one section in sight
   await fbq(page, '.lnav [data-act="hh-open"]').click();
@@ -221,10 +223,15 @@ test('home', async ({ browser }) => {
   await fbq(page, '.page .repdlg .repbody').waitFor({ timeout: 8000 });
   await until(() => el(page, (b) => (b._rep && b._rep.broken) || null), 10000).catch(() => null);
   await snap(page, 'replace');
+  // (step 5) Sort into functions: the import manager as a page, with functions on the board
+  await el(page, (b) => b._openManager('detect'));
+  await fbq(page, '.page .mgr .cand').first().waitFor({ timeout: 20000 });
+  await snap(page, 'sort into functions');
   check('S no errors (home)', page.logs.length === 0, page.logs);
   await ctx.close();
   const ph = await garage(browser, { viewport: { width: 390, height: 844 } });
   await el(ph.page, (b) => b._showPage({ page: 'home', parts: [] }));
+  await until(() => el(ph.page, (b) => (b._loose && b._loose.list && !b._loose.busy && b._hhSum) || null), 20000);
   await snap(ph.page, 'home phone');
   check('S no errors (home, phone)', ph.page.logs.length === 0, ph.page.logs);
   await ph.ctx.close();

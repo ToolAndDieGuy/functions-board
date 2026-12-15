@@ -58,16 +58,16 @@ test('3.1 import skips a piece without a unique ID and still finishes', async ({
   await svc(page, 'automation', 'reload');
   await page.goto(BASE + '/functions');
   await fbq(page, '.empty.wel [data-act="import"]').click();
-  await fbq(page, '.modal [data-act="mgr-import-one"]').first().waitFor({ timeout: 20000 });
+  await fbq(page, '.page [data-act="mgr-import-one"]').first().waitFor({ timeout: 20000 });
   const g = await el(page, (b) => { const c = b._mgr.cands.find((x) => x.members.includes('automation.garage_restart_timer_when_reopened')); return c && { name: c.name, i: b._mgr.cands.indexOf(c), kept: c.keep.has('automation.garage_restart_timer_when_reopened'), n: c.members.length }; });
   check('3.1 the id-less automation is in the Garage group but not ticked', g && !g.kept, g);
   if (g) {
-    await fbq(page, `.modal [data-act="mgr-expand"][data-ci="${g.i}"]`).click();
-    const row = await fbq(page, '.modal .mrow.nolab').first().innerText().catch(() => '');
+    await fbq(page, `.page [data-act="mgr-expand"][data-ci="${g.i}"]`).click();
+    const row = await fbq(page, '.page .mrow.nolab').first().innerText().catch(() => '');
     check('3.1 the row says why it cannot be added', /no unique ID/.test(row), row);
   }
-  await fbq(page, '.modal [data-act="mgr-selall"]').click();
-  await fbq(page, '.modal [data-act="mgr-import-sel"]').click();
+  await fbq(page, '.page [data-act="mgr-selall"]').click();
+  await fbq(page, '.page [data-act="mgr-import-sel"]').click();
   await until(() => el(page, (b) => !b._mgr.busy && b._data.functions.length >= 3), 15000);
   await page.waitForTimeout(500);
   const toast = await fbq(page, '.toast').innerText().catch(() => '');
@@ -103,17 +103,17 @@ test('1.7 a running script keeps its box layout', async ({ browser }) => {
 test('1.8 Existing adds to the function on screen', async ({ browser }) => {
   const { ctx, page } = await imported(browser);
   const a = await openFn(page, /filter/i);
-  await fbq(page, '.list [data-act="import"]').first().click();     // the manager opened on function A...
+  await el(page, (b) => b._openManager('detect'));     // the manager opened on function A...
   await page.waitForTimeout(800);
-  await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
+  await el(page, (b) => b._pageToBoard());
   const b = await openFn(page, /garage/i);                           // ...then the user moves to B
   await fbq(page, '.tools [data-act="add-menu"]').click(); await fbq(page, '.menu [data-act="add-existing"]').click();
-  await fbq(page, '.modal .search').fill('vacation');
+  await fbq(page, '.page .search').fill('vacation');
   await page.waitForTimeout(400);
-  await fbq(page, '.modal [data-pick="input_boolean.vacation_mode"]').check();
-  const btn = await fbq(page, '.modal [data-act="mgr-pick-add"]').innerText();
+  await fbq(page, '.page [data-pick="input_boolean.vacation_mode"]').check();
+  const btn = await fbq(page, '.page [data-act="mgr-pick-add"]').innerText();
   check('1.8 the Add button names the target function', /Add 1 item to Garage/i.test(btn), btn);
-  await fbq(page, '.modal [data-act="mgr-pick-add"]').click();
+  await fbq(page, '.page [data-act="mgr-pick-add"]').click();
   await page.waitForTimeout(1500);
   const e = await regEntry(page, 'input_boolean.vacation_mode');
   check('1.8 the item gets B\'s label, not A\'s', e.labels.includes(b) && !e.labels.includes(a), e.labels);
@@ -405,23 +405,26 @@ test('3.2 leftovers and coverage; 3.3 device chains (0.11.0: a name that says th
   await page.goto(BASE + '/'); await ready(page); await reset(page);
   await page.goto(BASE + '/functions');
   await fbq(page, '.empty.wel [data-act="import"]').click();
-  await fbq(page, '.modal [data-act="mgr-import-one"]').first().waitFor({ timeout: 20000 });
-  const intro = await fbq(page, '.modal .mintro').innerText();
+  await fbq(page, '.page [data-act="mgr-import-one"]').first().waitFor({ timeout: 20000 });
+  const intro = await fbq(page, '.page .mintro').innerText();
   check('3.2 coverage line', /\d+ of \d+ automations and \d+ of \d+ scripts are in a group or a function/.test(intro), intro);
-  await fbq(page, '.modal [data-act="mgr-left"]').click();
-  const left = await page.locator('functions-board .modal .lrow2').allInnerTexts();
+  await fbq(page, '.page [data-act="mgr-left"]').click();
+  const left = await page.locator('functions-board .page .lrow2').allInnerTexts();
   check('3.2 the lone automation is listed (the kitchen speaker is Morning\'s, by its name, since 0.11.0)', left.some((t) => /Backyard motion light/.test(t)) && !left.some((t) => /kitchen speaker/i.test(t)), left);
   // 0.11.0: no device checkbox; "Morning: …" says both are one system (a device alone is an offer to merge, on the fake)
   const g0 = await el(page, (b) => b._mgr.cands.find((c) => c.members.includes('automation.morning_lights_and_blinds')).members);
   check('3.3 the speaker automation is in the Morning group: both names say Morning', g0.includes('automation.morning_kitchen_speaker_on_with_the_lights'), g0);
-  check('3.3 no device checkbox any more', !(await fbq(page, '.modal [data-mdev]').count()));
+  check('3.3 no device checkbox any more', !(await fbq(page, '.page [data-mdev]').count()));
   // import everything, then add the blueprint automation from the leftovers in two clicks
-  await fbq(page, '.modal [data-act="mgr-selall"]').click();
-  await fbq(page, '.modal [data-act="mgr-import-sel"]').click();
+  await fbq(page, '.page [data-act="mgr-selall"]').click();
+  await fbq(page, '.page [data-act="mgr-import-sel"]').click();
   await until(() => el(page, (b) => !b._mgr.busy && b._data.functions.length >= 3), 15000);
   await page.waitForTimeout(800);
-  if (!(await fbq(page, '.modal .lrow2').count())) await fbq(page, '.modal [data-act="mgr-left"]').click();
-  const row = page.locator('functions-board .modal .lrow2', { hasText: 'Backyard motion light' });
+  // (0.37.0: the first import done, the manager's page was left for the first function: open it again)
+  await el(page, (b) => b._openManager('detect'));
+  await fbq(page, '.page .mintro').waitFor({ timeout: 15000 });
+  if (!(await fbq(page, '.page .lrow2').count())) await fbq(page, '.page [data-act="mgr-left"]').click();
+  const row = page.locator('functions-board .page .lrow2', { hasText: 'Backyard motion light' });
   await row.locator('[data-act="left-add"]').click();
   await fbq(page, '.menu [data-act="left-to"]').first().click();
   await page.waitForTimeout(1200);
