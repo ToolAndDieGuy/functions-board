@@ -79,7 +79,8 @@ better.
 
 ## A function disappeared
 
-- It was **hidden**: **Tools → Import manager → Labels** brings it back.
+- It was **hidden**: [Sort into functions](import.md) → **Labels** brings it back (from Home, or a function's **Add**
+  menu).
 - Its **label was deleted** in Home Assistant: a function is a label, so it leaves the list. Its layout and saved
   checks are kept for 30 days: make a label with the same name again (in Home Assistant, or by putting back a
   [snapshot](snapshots.md)) and the function comes back with them. After 30 days they go, with its saved versions.
@@ -124,7 +125,7 @@ the label was deleted. The function is still on the list. **Undo** puts the item
 Before its first change in a session, the board takes a [snapshot](snapshots.md) of everything it can change. On a big
 home that can take a few seconds ("Taking a snapshot of your home before the first change…"); the button stays busy until
 it's done. If the snapshot can't be taken (storage full, an error), the change isn't made, and the board says so: try
-again, or delete old snapshots in **Tools → Snapshots**. If Home Assistant couldn't write the snapshot to its storage
+again, or delete old snapshots on the **Snapshots** page. If Home Assistant couldn't write the snapshot to its storage
 (the disk full or read-only), it says that instead: free some space first.
 
 ## "Could not save the layout"
@@ -159,7 +160,7 @@ be deleted by hand.
 
 ## The diagnostics file
 
-**Tools → Help and diagnostics → Diagnostics…** makes a file to attach to an issue or a forum post. Nothing is sent
+**Help and diagnostics → Diagnostics…** (at the foot of the left column) makes a file to attach to an issue or a forum post. Nothing is sent
 anywhere: it's made by your Home Assistant and saved on this device, and you decide where it goes.
 
 You must choose, every time (nothing is ticked to start):

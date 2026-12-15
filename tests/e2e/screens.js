@@ -100,6 +100,21 @@ const drawerWidth = (page, w) => el(page, (b, w) => { b._$.drawer.style.width = 
   await el(page, (b) => { if (b._page) b._leavePage(); });
   await setMode(page, 'full');
 
+  // (0.37.0) Home, once its look at the whole home is there, and Home health's page
+  try {
+    await el(page, (b) => b._showPage({ page: 'home', parts: [] }));
+    await fbq(page, '.page .hcards').waitFor({ timeout: 10000 });
+    await until(() => el(page, (b) => !!b._hhSummary() && !!(b._loose && b._loose.list)), 30000);
+    await page.mouse.move(W - 2, H - 2);
+    await page.waitForTimeout(600);
+    await shot(page, 'home', await rect(page, null));
+    await el(page, (b) => b._showPage({ page: 'health', parts: [] }));
+    await until(() => el(page, (b) => !!(b._hh && b._hh.res && b._hh.res.tpl && b._hh.res.truth)), 60000);
+    await page.waitForTimeout(600);
+    await shot(page, 'home-health', await rect(page, null));
+    await el(page, (b) => { if (b._page) b._leavePage(); });
+  } catch (e) { console.log('home pictures skipped: ' + e.message); }
+
   // the Garage function, with the live checks on its arrows
   const labels = await ws(page, { type: 'config/label_registry/list' });
   const garage = labels.find((l) => /garage/i.test(l.name)).label_id;

@@ -77,10 +77,10 @@ markup of its own.
 The board has grown capable; the hard part now is keeping it calm. Every action has one obvious home, chosen by what it
 acts on and how often it's used.
 
-- **The whole home** (the list's Tools): Template Studio, Replace, Snapshots, Home health (0.25.0), the Import manager,
-  Help and diagnostics. Things that aren't about one function. What's wrong splits the same way: **Problems** is the
-  open function's (its header chip, its drawer), **Home health** is the whole home's (a dialog in sections, read once
-  when it opens); Problems links to Home health. A Tools button is marked (a dot, with its reason spoken and in its
+- **The whole home** (the left column's pages, 0.37.0: Home, Home health, Labels, Snapshots, Replace, Template Studio;
+  Help and diagnostics at its foot; Sort into functions from Home). Things that aren't about one function. What's wrong splits the same way: **Problems** is the
+  open function's (its header chip, its drawer), **Home health** is the whole home's (a page in sections, read once
+  when it opens); Problems links to Home health. A button in the column is marked (a dot, with its reason spoken and in its
   tooltip) only when something there wants doing now: Home health's when Home Assistant has changed version since
   every function was last checked.
 - **Menus from a dialog** (a row's ⋮) open above the dialog (`.menu.overmodal`).
@@ -111,7 +111,7 @@ acts on and how often it's used.
   adds to or takes from the list by itself (it asks, after a drag). What's shared (the list, the frame) is an Undo step;
   how one person looks at it (folded, open) is theirs and isn't. A folded section is a box like any other (focus,
   Enter, the bar, lit, problems); an open one is the board narrowed to it, with a bar back, never a dialog.
-- **Discoverable, not loud:** a feature is found where its object is (a box's bar, the toolbar, the list's Tools), with
+- **Discoverable, not loud:** a feature is found where its object is (a box's bar, the toolbar, the left column), with
   a tooltip and a lead line that says what it does and what it changes. Something that needs a step first (Node-RED
   letting the board in) says so when you switch it on, with the way to do it, rather than waiting to be found.
 - **Interaction:** a button that starts a change is busy until it's done; a change asks first only when it can't be

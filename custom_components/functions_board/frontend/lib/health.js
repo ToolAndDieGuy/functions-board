@@ -366,15 +366,20 @@ export function findAttrIssues(refs, seen, ctx) {
 // `logic` counts the attribute findings only once the history has been read. Home's card and the page's tabs both
 // count with this, so they can't disagree.
 export const HEALTH_TABS = ['conf', 'logic', 'tpl', 'gone', 'orph', 'cfg', 'runs'];
+// each section's word in the page's address (/-/health/conflicts): what a link or a bookmark carries, so never renamed
+export const HEALTH_ADDR = { conf: 'conflicts', logic: 'steps', tpl: 'templates', gone: 'gone', orph: 'unused', cfg: 'configuration', runs: 'runs' };
+export const healthTabOf = (word) => HEALTH_TABS.find((k) => HEALTH_ADDR[k] === word) || null;
 export function healthCounts(res) {
   const r = res || {}, len = (x) => (Array.isArray(x) ? x.length : 0);
   return {
     conf: len(r.conflicts),
     logic: len(r.logicIssues) + (r.attr ? len(r.attr.list) : 0),
-    tpl: r.tpl ? len(r.tpl.list) : null,
+    tpl: r.tpl ? len(r.tpl.list) + (r.truth ? len(r.truth.list) : 0) : null,
     gone: len(r.gone),
     orph: len(r.orphans) + len(r.blueprints),
     cfg: len(r.config) + len(r.broken),
     runs: len(r.runs),
+    // (0.37.0) templates not true in a while, alone: Home's light look counts these before the traps are read
+    truth: r.truth ? len(r.truth.list) : null,
   };
 }

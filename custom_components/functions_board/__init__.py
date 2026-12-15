@@ -36,6 +36,7 @@ from .missing import MissingRefs
 from .nodered import NodeRedKept
 from .snapshots import Snapshots
 from .storage import Kept
+from .tplwatch import TemplateWatch
 from .versions import Versions
 from .const import (
     BOARD_FILE,
@@ -96,6 +97,8 @@ class BoardData:
     versions: Versions | None = None
     snapshots: Snapshots | None = None
     checks: Checks | None = None
+    # (0.37.0) when templates were last true: template binary sensors turning on, automations started by a template trigger
+    tplwatch: TemplateWatch | None = None
     # (0.36.5) saves of the functions list and of each function's checks, so a board writing from an older read is told
     # and puts its changes on what's stored (kept in memory: after a restart a board's older count only means it merges)
     fn_rev: int = 0
@@ -143,6 +146,8 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     await checks.async_load()
     if checks.migrate_from_layouts(hass.data[DATA_KEY].data.get("layouts")):
         hass.data[DATA_KEY].save()
+    hass.data[DATA_KEY].tplwatch = watch = TemplateWatch(hass)
+    await watch.async_load()
     _clear_old_repairs(hass)
     websocket.async_register(hass)
     return True
@@ -222,6 +227,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         board.missing.stop()
     board.missing = MissingRefs(hass, lambda: board.data)
     board.missing.start()
+    # when templates are true, kept from now on (0.37.0): it listens only while the integration is set up
+    if board.tplwatch:
+        board.tplwatch.stop()
+        board.tplwatch.start()
     return True
 
 
@@ -266,4 +275,6 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     if board.missing:
         board.missing.stop()
         board.missing = None
+    if board.tplwatch:
+        board.tplwatch.stop()
     return True

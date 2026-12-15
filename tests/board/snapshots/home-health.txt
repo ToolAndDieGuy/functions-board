@@ -1,4 +1,4 @@
-style {122911 chars, #7ea74b82}
+style {123372 chars, #c1fbaca3}
 div.board.m-panel.onpage.pc
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -424,6 +424,10 @@ Related, not in this function. Select it to add it."
                   span.hhn | 0
                 p.vnote | The 0 templates in automations and scripts, read by Home Assistant's own Jinja and checked as Template Studio checks one: what stops them with an error, or makes them give the wrong answer.
                 p.hhnone.muted | Nothing found in any template.
+                section.fbsec data-key="true"
+                  h4 | Not true in a while
+                    span.hhn | 0
+                  p.hhnone.muted | Your home has no template binary sensors or template triggers.
               section.fbsec.hhpanel aria-label="Reading what's gone" data-key="gone" hidden role="tabpanel"
                 h4 | Reading what's gone
                   span.hhn | 0

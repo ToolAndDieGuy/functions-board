@@ -1,0 +1,235 @@
+"""0.37.0: when templates were last true, kept by the integration (tplwatch.py).
+
+A template binary sensor turning on and an automation started by a template trigger are what it listens for; it
+keeps when, and when it first saw each, in its own store; it changes nothing in Home Assistant. The diagnostics file
+says how many it watches, never which.
+"""
+
+from __future__ import annotations
+
+from datetime import timedelta
+import json
+
+from homeassistant.core import HomeAssistant
+from homeassistant.setup import async_setup_component
+from homeassistant.util import dt as dt_util
+
+from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
+
+DOMAIN = "functions_board"
+
+
+async def _settle(hass: HomeAssistant, seconds: int = 11) -> None:
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=seconds))
+    await hass.async_block_till_done()
+
+
+async def _home(hass: HomeAssistant) -> None:
+    hass.states.async_set("input_boolean.door", "off")
+    hass.states.async_set("sensor.temp", "18")
+    # a binary sensor that is no template's: never watched
+    hass.states.async_set("binary_sensor.plain", "off")
+    assert await async_setup_component(hass, "http", {})
+    assert await async_setup_component(hass, "template", {"template": [
+        {"binary_sensor": [
+            {"name": "Door open", "unique_id": "tw_door", "state": "{{ is_state('input_boolean.door', 'on') }}"},
+            {"name": "No id", "state": "{{ states('sensor.temp') | float(0) > 30 }}"},
+        ]},
+        {"sensor": [{"name": "Not a binary", "state": "{{ states('sensor.temp') }}"}]},
+    ]})
+    assert await async_setup_component(hass, "automation", {"automation": [
+        {"id": "tw_hot", "alias": "When hot", "triggers": [{"trigger": "template", "value_template": "{{ states('sensor.temp') | float(0) > 25 }}"}], "actions": []},
+        {"id": "tw_state", "alias": "On the door", "triggers": [{"trigger": "state", "entity_id": "input_boolean.door", "to": "on"}], "actions": []},
+    ]})
+    entry = MockConfigEntry(domain=DOMAIN, data={}, options={})
+    entry.add_to_hass(hass)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    await _settle(hass)
+
+
+def _watch(hass: HomeAssistant):
+    return hass.data[DOMAIN].tplwatch
+
+
+async def test_watches_template_binary_sensors_and_template_triggers(hass: HomeAssistant, hass_ws_client) -> None:
+    await _home(hass)
+    seen = _watch(hass).seen()
+    # every template binary sensor (with a unique id or without), no other binary sensor or template entity
+    assert set(seen["sensors"]) == {"binary_sensor.door_open", "binary_sensor.no_id"}
+    assert all(v["on"] is None and v["first"] > 0 for v in seen["sensors"].values())
+    # every automation, none fired yet
+    assert set(seen["autos"]) == {"automation.when_hot", "automation.on_the_door"}
+    assert all(v["fired"] is None for v in seen["autos"].values())
+    assert seen["since"] > 0 and seen["now"] >= seen["since"] and seen["dismissed"] == {}
+
+    # the sensor turns on: when is kept; turning off changes nothing
+    hass.states.async_set("input_boolean.door", "on")
+    await hass.async_block_till_done()
+    on = _watch(hass).seen()["sensors"]["binary_sensor.door_open"]["on"]
+    assert on is not None and on >= seen["since"]
+    hass.states.async_set("input_boolean.door", "off")
+    await hass.async_block_till_done()
+    assert _watch(hass).seen()["sensors"]["binary_sensor.door_open"]["on"] == on
+    assert _watch(hass).seen()["sensors"]["binary_sensor.no_id"]["on"] is None
+    hass.states.async_set("binary_sensor.plain", "on")
+    await hass.async_block_till_done()
+    assert "binary_sensor.plain" not in _watch(hass).seen()["sensors"]
+    # (the state trigger's automation ran, but not from a template: not counted)
+    assert _watch(hass).seen()["autos"]["automation.on_the_door"]["fired"] is None
+
+    # the template trigger fires: the automation's time is kept; the sensor with no unique id turns on too
+    hass.states.async_set("sensor.temp", "31")
+    await hass.async_block_till_done()
+    now = _watch(hass).seen()
+    assert now["autos"]["automation.when_hot"]["fired"] is not None
+    assert now["sensors"]["binary_sensor.no_id"]["on"] is not None
+
+    # the board reads it over the websocket (admins only)
+    ws = await hass_ws_client(hass)
+    await ws.send_json_auto_id({"type": "functions_board/template_watch"})
+    res = (await ws.receive_json())["result"]
+    assert set(res) == {"now", "since", "sensors", "autos", "dismissed"} and res["autos"]["automation.when_hot"]["fired"] is not None
+
+
+async def test_a_sensor_on_when_first_seen_counts_as_true_and_gone_ones_are_let_go(hass: HomeAssistant) -> None:
+    hass.states.async_set("input_boolean.door", "on")
+    await _home(hass)
+    hass.states.async_set("input_boolean.door", "on")
+    await hass.async_block_till_done()
+    assert _watch(hass).seen()["sensors"]["binary_sensor.door_open"]["on"] is not None
+    # an automation that's gone (not in the registry, no state) is let go at the next look; one made since is noted
+    hass.states.async_set("automation.passing", "on")
+    hass.bus.async_fire("automation_reloaded")
+    await hass.async_block_till_done()
+    await _settle(hass)
+    assert "automation.passing" in _watch(hass).seen()["autos"]
+    hass.states.async_remove("automation.passing")
+    hass.bus.async_fire("automation_reloaded")
+    await hass.async_block_till_done()
+    await _settle(hass)
+    assert "automation.passing" not in _watch(hass).seen()["autos"]
+    assert "automation.when_hot" in _watch(hass).seen()["autos"]
+
+
+async def test_one_removed_is_let_go_at_once_and_one_renamed_keeps_its_times(hass: HomeAssistant) -> None:
+    """Deleted and made again under the same entity ID within the ten seconds before the next look, a sensor or an
+    automation is a new one: nothing of the old one's times is kept (a real-HA test's second attempt read the first's)."""
+    from homeassistant.helpers import entity_registry as er
+
+    await _home(hass)
+    hass.states.async_set("input_boolean.door", "on")
+    hass.states.async_set("sensor.temp", "40")
+    await hass.async_block_till_done()
+    seen = _watch(hass).seen()
+    assert seen["sensors"]["binary_sensor.door_open"]["on"] is not None
+    assert seen["autos"]["automation.when_hot"]["fired"] is not None
+    reg = er.async_get(hass)
+    # renamed: what was kept goes with it (since when it has been watched, above all)
+    first = seen["sensors"]["binary_sensor.door_open"]["first"]
+    reg.async_update_entity("binary_sensor.door_open", new_entity_id="binary_sensor.door_ajar")
+    await hass.async_block_till_done()
+    seen = _watch(hass).seen()
+    assert "binary_sensor.door_open" not in seen["sensors"]
+    assert seen["sensors"]["binary_sensor.door_ajar"]["on"] is not None
+    assert seen["sensors"]["binary_sensor.door_ajar"]["first"] == first
+    # removed: let go before any look (no time has passed)
+    reg.async_remove("binary_sensor.door_ajar")
+    reg.async_remove("automation.when_hot")
+    await hass.async_block_till_done()
+    seen = _watch(hass).seen()
+    assert "binary_sensor.door_ajar" not in seen["sensors"]
+    assert "automation.when_hot" not in seen["autos"]
+    assert "automation.on_the_door" in seen["autos"]
+
+
+async def test_dismissals_are_kept_shared_and_validated(hass: HomeAssistant, hass_ws_client, hass_read_only_access_token) -> None:
+    await _home(hass)
+    ws = await hass_ws_client(hass)
+    heard = []
+    await ws.send_json_auto_id({"type": "functions_board/subscribe"})
+    assert (await ws.receive_json())["success"]
+
+    await ws.send_json_auto_id({"type": "functions_board/template_watch_dismiss", "key": "sensor|binary_sensor.door_open", "level": "week", "sig": "abc", "client": "c1"})
+    for _ in range(2):
+        msg = await ws.receive_json()
+        if msg["type"] == "event":
+            heard.append(msg["event"])
+        else:
+            assert msg["success"] and msg["result"]["dismissed"]["sensor|binary_sensor.door_open"]["level"] == "week"
+    # every board is told (with who did it), so another board shows it dismissed too
+    assert heard == [{"what": "tplwatch", "client": "c1"}]
+    kept = _watch(hass).seen()["dismissed"]["sensor|binary_sensor.door_open"]
+    assert kept["level"] == "week" and kept["sig"] == "abc" and kept["at"] > 0
+
+    # at a month it's dismissed again, with the template it was dismissed for
+    await ws.send_json_auto_id({"type": "functions_board/template_watch_dismiss", "key": "sensor|binary_sensor.door_open", "level": "month", "sig": "def"})
+    msgs = [await ws.receive_json(), await ws.receive_json()]
+    assert _watch(hass).seen()["dismissed"]["sensor|binary_sensor.door_open"]["level"] == "month"
+    # brought back: no level
+    await ws.send_json_auto_id({"type": "functions_board/template_watch_dismiss", "key": "sensor|binary_sensor.door_open"})
+    msgs = [await ws.receive_json(), await ws.receive_json()]
+    assert any(m.get("success") for m in msgs) and _watch(hass).seen()["dismissed"] == {}
+
+    # what isn't a key of its own kind, or a level it has, is refused
+    await ws.send_json_auto_id({"type": "functions_board/template_watch_dismiss", "key": "nonsense", "level": "week"})
+    res = await ws.receive_json()
+    assert not res["success"] and res["error"]["code"] == "bad_key"
+    await ws.send_json_auto_id({"type": "functions_board/template_watch_dismiss", "key": "trigger|automation.when_hot", "level": "year"})
+    assert not (await ws.receive_json())["success"]
+
+    # not without an admin login
+    ro = await hass_ws_client(hass, hass_read_only_access_token)
+    for msg in ({"type": "functions_board/template_watch"}, {"type": "functions_board/template_watch_dismiss", "key": "trigger|automation.when_hot", "level": "week"}):
+        await ro.send_json_auto_id(msg)
+        res = await ro.receive_json()
+        assert not res["success"] and res["error"]["code"] == "unauthorized"
+    assert _watch(hass).seen()["dismissed"] == {}
+
+
+async def test_kept_across_a_restart_and_only_in_its_own_store(hass: HomeAssistant, hass_storage) -> None:
+    await _home(hass)
+    hass.states.async_set("sensor.temp", "31")
+    await hass.async_block_till_done()
+    assert _watch(hass).dismiss("trigger|automation.when_hot", "month", "s1") is None
+    # written a while after it changes, not at each change
+    assert "functions_board.tplwatch" not in hass_storage
+    await _settle(hass, 31)
+    stored = hass_storage["functions_board.tplwatch"]["data"]
+    assert stored["autos"]["automation.when_hot"]["fired"] is not None and stored["dismissed"]["trigger|automation.when_hot"]["level"] == "month"
+    since = stored["since"]
+
+    # read again as a restart reads it: the same facts, the same start; what's damaged is left out
+    from custom_components.functions_board.tplwatch import TemplateWatch, _clean  # noqa: PLC0415
+
+    again = TemplateWatch(hass)
+    await again.async_load()
+    assert again.data["since"] == since and again.data["autos"]["automation.when_hot"]["fired"] == stored["autos"]["automation.when_hot"]["fired"]
+    cleaned = _clean({"since": "x", "sensors": {"binary_sensor.a": {"first": 5, "on": "never"}, 7: {}, "binary_sensor.b": {"on": 5}}, "autos": [], "dismissed": {"bad": {"level": "week"}, "sensor|binary_sensor.a": {"level": "nope"}, "trigger|automation.a": {"level": "week", "sig": 3}}}, 100.0)
+    assert cleaned["since"] == 100.0 and cleaned["sensors"] == {"binary_sensor.a": {"first": 5.0, "on": None}} and cleaned["autos"] == {}
+    assert list(cleaned["dismissed"]) == ["trigger|automation.a"] and cleaned["dismissed"]["trigger|automation.a"]["sig"] == "3"
+
+
+async def test_diagnostics_say_how_many_never_which(hass: HomeAssistant, hass_ws_client) -> None:
+    await _home(hass)
+    _watch(hass).dismiss("sensor|binary_sensor.door_open", "week", "canary-sig-5521")
+    ws = await hass_ws_client(hass)
+    for anonymise in (True, False):
+        await ws.send_json_auto_id({"type": "functions_board/diagnostics", "anonymise": anonymise})
+        out = (await ws.receive_json())["result"]
+        tw = out["template_watch"]
+        assert tw["sensors"] == 2 and tw["automations"] == 2 and tw["dismissed"] == 1 and set(tw) == {"since", "sensors", "automations", "dismissed"}
+        assert "canary-sig-5521" not in json.dumps(out) and "door_open" not in json.dumps(tw)
+
+
+async def test_stops_listening_when_unloaded(hass: HomeAssistant) -> None:
+    await _home(hass)
+    entry = hass.config_entries.async_entries(DOMAIN)[0]
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()
+    before = json.dumps(_watch(hass).seen()["sensors"], sort_keys=True)
+    hass.states.async_set("input_boolean.door", "on")
+    hass.states.async_set("sensor.temp", "40")
+    await hass.async_block_till_done()
+    assert json.dumps(_watch(hass).seen()["sensors"], sort_keys=True) == before
+    assert _watch(hass).seen()["autos"]["automation.when_hot"]["fired"] is None

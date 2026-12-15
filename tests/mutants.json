@@ -368,8 +368,8 @@
  {
   "name": "rules: a quick node suite left out of CI",
   "file": ".github/workflows/validate.yml",
-  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames|drawer|tune$|uses|health|cause|impact|bundles|labels|change|router|home$|loose'",
-  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames|drawer|tune$|uses|health|cause|impact|bundles|labels|change|router|home$|loose'",
+  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames|drawer|tune$|uses|health|cause|impact|bundles|labels|change|router|home$|loose|tpltrue'",
+  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames|drawer|tune$|uses|health|cause|impact|bundles|labels|change|router|home$|loose|tpltrue'",
   "suite": "static",
   "expect": "every quick node suite runs in CI"
  },
@@ -6859,8 +6859,8 @@
  {
   "name": "health counts: templates not read counted as none (0.37.0)",
   "file": "custom_components/functions_board/frontend/lib/health.js",
-  "find": "    tpl: r.tpl ? len(r.tpl.list) : null,",
-  "replace": "    tpl: r.tpl ? len(r.tpl.list) : 0,",
+  "find": "    tpl: r.tpl ? len(r.tpl.list) + (r.truth ? len(r.truth.list) : 0) : null,",
+  "replace": "    tpl: r.tpl ? len(r.tpl.list) + (r.truth ? len(r.truth.list) : 0) : 0,",
   "suite": "health",
   "expect": "0.37.0 counts: templates not read yet are not counted"
  },
@@ -6884,8 +6884,8 @@
  {
   "name": "Home health: a tab is a new place in history (0.37.0)",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "          'hh-tab': (el) => { this._showPage({ page: 'health', parts: [el.dataset.v] }, { replace: true }); },",
-  "replace": "          'hh-tab': (el) => { this._showPage({ page: 'health', parts: [el.dataset.v] }); },",
+  "find": "          'hh-tab': (el) => { this._showPage({ page: 'health', parts: [HEALTH_ADDR[el.dataset.v]] }, { replace: true }); },",
+  "replace": "          'hh-tab': (el) => { this._showPage({ page: 'health', parts: [HEALTH_ADDR[el.dataset.v]] }); },",
   "suite": "board-regress",
   "only": "0.25.0 Home health",
   "expect": "0.37.0 another tab is another address in the same place in history"
@@ -6918,10 +6918,10 @@
   "expect": "0.37.0 the last run's time is said as a time of this year"
  },
  {
-  "name": "Home: its light look reads the templates and the history too (0.37.0)",
+  "name": "Home: its light look reads the template traps and the attributes too (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/health.js",
-  "find": "      if (o.light) return;\n",
-  "replace": "",
+  "find": "if (o.light) { r.res.truth = await this._hhTrueRead(read.logic, live); return; }",
+  "replace": "if (o.light) { r.res.truth = await this._hhTrueRead(read.logic, live); }",
   "suite": "board-regress",
   "only": "0.37.0 the board opens",
   "expect": "0.37.0 ... and that look made no page"
@@ -7215,5 +7215,224 @@
   "suite": "board-regress",
   "only": "0.37.0 Template Studio is a page",
   "expect": "0.37.0 saved, the studio's page is left for the board of the function it went into"
+ },
+ {
+  "name": "tpltrue: one made days ago counted (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/tpltrue.js",
+  "find": "  if (existed >= TRUE_WEEK && (x.recorded || watched >= TRUE_WEEK) && quiet >= TRUE_WEEK) return 'week';",
+  "replace": "  if ((x.recorded || watched >= TRUE_WEEK) && quiet >= TRUE_WEEK) return 'week';",
+  "suite": "tpltrue",
+  "expect": "made three days ago: nothing yet"
+ },
+ {
+  "name": "tpltrue: a month said of what was watched for days (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/tpltrue.js",
+  "find": "  if (existed >= TRUE_MONTH && watched >= TRUE_MONTH && quiet >= TRUE_MONTH) return 'month';",
+  "replace": "  if (existed >= TRUE_MONTH && quiet >= TRUE_MONTH) return 'month';",
+  "suite": "tpltrue",
+  "expect": "... and not a month: nothing kept watch that long"
+ },
+ {
+  "name": "tpltrue: a week said with nothing having watched (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/tpltrue.js",
+  "find": "(x.recorded || watched >= TRUE_WEEK) && quiet >= TRUE_WEEK",
+  "replace": "quiet >= TRUE_WEEK",
+  "suite": "tpltrue",
+  "expect": "old, watched for two days, and the recorder has nothing on it"
+ },
+ {
+  "name": "tpltrue: a week's dismissal still stands at a month (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/tpltrue.js",
+  "find": "d.level === 'month' ? d.sig === x.sig : level === 'week'",
+  "replace": "d.level === 'month' ? d.sig === x.sig : true",
+  "suite": "tpltrue",
+  "expect": "... and at a month it is asked again"
+ },
+ {
+  "name": "tpltrue: a month's dismissal outlives an edit (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/tpltrue.js",
+  "find": "d.level === 'month' ? d.sig === x.sig : level === 'week'",
+  "replace": "d.level === 'month' ? true : level === 'week'",
+  "suite": "tpltrue",
+  "expect": "... its template edited, it is listed again"
+ },
+ {
+  "name": "tpltrue: a sensor still on taken as last on when it turned on (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/tpltrue.js",
+  "find": "const next = rows[i + 1], t = next ? (next.lc != null ? next.lc : next.lu) * 1000 : now;",
+  "replace": "const next = rows[i + 1], t = next ? (next.lc != null ? next.lc : next.lu) * 1000 : r.lu * 1000;",
+  "suite": "tpltrue",
+  "expect": "still on: now"
+ },
+ {
+  "name": "tpltrue: a trigger switched off counted (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/tpltrue.js",
+  "find": "  const on = list.filter((t) => t.enabled !== false);",
+  "replace": "  const on = list;",
+  "suite": "tpltrue",
+  "expect": "a trigger switched off isn't counted"
+ },
+ {
+  "name": "not true in a while: any run of an automation taken as its template firing (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/health.js",
+  "find": "tt.only && ran ? ran : 0",
+  "replace": "ran ? ran : 0",
+  "suite": "board-regress",
+  "only": "0.37.0 Templates not true",
+  "expect": "0.37.0 an automation that ran this week from another trigger still hasn't been started by its template"
+ },
+ {
+  "name": "not true in a while: any run in the logbook taken as a template's (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/health.js",
+  "find": "typeof r.source === 'string' && r.source.endsWith(VIA_TEMPLATE)",
+  "replace": "typeof r.source === 'string'",
+  "suite": "board-regress",
+  "only": "0.37.0 Templates not true",
+  "expect": "0.37.0 an automation that ran this week from another trigger still hasn't been started by its template"
+ },
+ {
+  "name": "not true in a while: a sensor on now listed (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/health.js",
+  "find": "states[id].state === 'on' ? now : 0) || null;",
+  "replace": "0) || null;",
+  "suite": "board-regress",
+  "only": "0.37.0 Templates not true",
+  "expect": "0.37.0 ... not one true lately, one on now"
+ },
+ {
+  "name": "not true in a while: the recorder's week not read (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/health.js",
+  "find": "lastOnFrom(rows, now) || 0, ",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.37.0 Templates not true",
+  "expect": "0.37.0 ... not one true lately, one on now"
+ },
+ {
+  "name": "not true in a while: a function's Problems lists every function's (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/health.js",
+  "find": "      return k && !k.off ? k.list.filter((x) => this._fnsOfKey(x.id).includes(label)) : [];",
+  "replace": "      return k && !k.off ? k.list : [];",
+  "suite": "board-regress",
+  "only": "0.37.0 Templates not true",
+  "expect": "0.37.0 the function's Problems lists its own templates not true in a while, and only its own"
+ },
+ {
+  "name": "not true in a while: a week's dismissal kept as a month's (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/health.js",
+  "find": "back ? {} : { level: x.level, sig: x.sig });",
+  "replace": "back ? {} : { level: 'month', sig: x.sig });",
+  "suite": "board-regress",
+  "only": "0.37.0 Templates not true",
+  "expect": "0.37.0 dismissed at a week, it is kept by the integration as a week's dismissal"
+ },
+ {
+  "name": "not true in a while: another board's dismissal not followed (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      if (d.what === 'tplwatch') { this._hhTrueTheirs(); return; }",
+  "replace": "      if (d.what === 'tplwatch') return;",
+  "suite": "board-regress",
+  "only": "0.37.0 Templates not true",
+  "expect": "0.37.0 a dismissal made on another board shows here"
+ },
+ {
+  "name": "Python: any run of an automation kept as its template firing (0.37.0)",
+  "file": "custom_components/functions_board/tplwatch.py",
+  "find": "        if not isinstance(eid, str) or not isinstance(source, str) or not source.endswith(VIA_TEMPLATE):",
+  "replace": "        if not isinstance(eid, str):",
+  "suite": "backend",
+  "expect": "test_watches_template_binary_sensors_and_template_triggers"
+ },
+ {
+  "name": "Python: every binary sensor watched, template or not (0.37.0)",
+  "file": "custom_components/functions_board/tplwatch.py",
+  "find": "            \"sensors\": {e for e in hass.states.async_entity_ids(\"binary_sensor\") if self._is_template(e)},",
+  "replace": "            \"sensors\": set(hass.states.async_entity_ids(\"binary_sensor\")),",
+  "suite": "backend",
+  "expect": "test_a_sensor_on_when_first_seen|test_watches_template_binary_sensors"
+ },
+ {
+  "name": "Python: the template watch keeps listening after it is unloaded (0.37.0)",
+  "file": "custom_components/functions_board/__init__.py",
+  "find": "    if board.tplwatch:\n        board.tplwatch.stop()\n    return True",
+  "replace": "    return True",
+  "suite": "backend",
+  "expect": "test_stops_listening_when_unloaded"
+ },
+ {
+  "name": "Python: the template watch written at every change (0.37.0)",
+  "file": "custom_components/functions_board/tplwatch.py",
+  "find": "        self.store.save(self._to_store, SAVE_AFTER)",
+  "replace": "        self.store.save(self._to_store, 0)",
+  "suite": "backend",
+  "expect": "test_kept_across_a_restart_and_only_in_its_own_store"
+ },
+ {
+  "name": "Python: the diagnostics name what the template watch watches (0.37.0)",
+  "file": "custom_components/functions_board/diagnostics.py",
+  "find": "\"template_watch\": board.tplwatch.counts() if board.tplwatch else None,",
+  "replace": "\"template_watch\": board.tplwatch.seen() if board.tplwatch else None,",
+  "suite": "backend",
+  "expect": "test_diagnostics_say_how_many_never_which"
+ },
+ {
+  "name": "styles: a page's fields make Home health show its phone picker on a wide board (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/styles.js",
+  "find": ".hhpick,.fbpage label.hhpick{display:none}",
+  "replace": ".hhpick{display:none}",
+  "suite": "board-regress",
+  "only": "0.37.0 Templates not true",
+  "expect": "0.37.0 on a wide board Home health shows its tabs and not the narrow board's list"
+ },
+ {
+  "name": "health: Home's light look leaves out the templates not true in a while (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/health.js",
+  "find": "if (o.light) { r.res.truth = await this._hhTrueRead(read.logic, live); return; }",
+  "replace": "if (o.light) return;",
+  "suite": "board-regress",
+  "only": "0.37.0 Templates not true",
+  "expect": "0.37.0 Home's light look counts the templates not true in a while by themselves: the traps aren't read yet, and no number stands for them"
+ },
+ {
+  "name": "home: the light look's own count stands in for every template to look at (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/home.js",
+  "find": "k === 'tpl' && early ? P('home_n_true', sum.n.truth)",
+  "replace": "k === 'tpl' && early ? P('home_n_tpl', sum.n.truth)",
+  "suite": "board-regress",
+  "only": "0.37.0 Templates not true",
+  "expect": "0.37.0 Home's light look counts the templates not true in a while by themselves: the traps aren't read yet, and no number stands for them"
+ },
+ {
+  "file": "custom_components/functions_board/tplwatch.py",
+  "suite": "backend",
+  "name": "tplwatch: an entity removed keeps what was kept until the next look (0.37.0)",
+  "find": "if action == \"remove\":",
+  "replace": "if action == \"removed\":",
+  "expect": "test_one_removed_is_let_go_at_once_and_one_renamed_keeps_its_times"
+ },
+ {
+  "file": "custom_components/functions_board/tplwatch.py",
+  "suite": "backend",
+  "name": "tplwatch: an entity renamed leaves its times under the old entity ID (0.37.0)",
+  "find": "kept.setdefault(eid, kept.pop(old))",
+  "replace": "kept.setdefault(eid, {\"first\": time.time(), \"on\": None, \"fired\": None})",
+  "expect": "test_one_removed_is_let_go_at_once_and_one_renamed_keeps_its_times"
+ },
+ {
+  "name": "health: a section's address is the board's own short name for it (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/health.js",
+  "find": "export const healthTabOf = (word) => HEALTH_TABS.find((k) => HEALTH_ADDR[k] === word) || null;",
+  "replace": "export const healthTabOf = (word) => HEALTH_TABS.find((k) => HEALTH_ADDR[k] === word || k === word) || null;",
+  "suite": "health",
+  "expect": "0.37.0 addresses: every section has a word of its own"
+ },
+ {
+  "name": "health: a tab chosen writes its short name into the address (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "'hh-tab': (el) => { this._showPage({ page: 'health', parts: [HEALTH_ADDR[el.dataset.v]] }, { replace: true }); },",
+  "replace": "'hh-tab': (el) => { this._showPage({ page: 'health', parts: [el.dataset.v] }, { replace: true }); },",
+  "suite": "board-regress",
+  "only": "0.25.0 Home health: check every",
+  "expect": "0.37.0 a section's address is a word, not the board's own short name for it"
  }
 ]

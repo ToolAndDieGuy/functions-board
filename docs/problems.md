@@ -10,6 +10,7 @@ you: the automation just stops doing its job. The board looks for that, and more
 - [Dismissing a problem](#dismissing-a-problem)
 - [Ignoring for good](#ignoring-for-good)
 - [Quiet automations](#quiet-automations)
+- [Templates not true in a while](#templates-not-true-in-a-while)
 - [Repairs in Home Assistant](#repairs-in-home-assistant)
 - [Fixing a problem](#fixing-a-problem)
 
@@ -98,6 +99,14 @@ ran ("Last ran 45 days ago", or "Has never run") and:
 
 Nothing here is broken; it may just not be needed. When an automation last ran is what Home Assistant keeps
 (`last_triggered`), so one that hasn't run since it was made says **Has never run**.
+
+## Templates not true in a while
+
+Under the quiet automations, the problems list shows the function's own templates that Home Assistant hasn't seen true
+in a week or a month: a template binary sensor that hasn't been on, or an automation no template trigger has started.
+Worth a look, never an error, and not counted with the function's problems. Each has **Explain** and the same
+dismissal as in [Home health](home-health.md#templates-not-true-in-a-while), where the whole home's are listed and how
+it's worked out is explained. They're read in the background when the list opens, so they can appear a moment after it.
 
 ## Repairs in Home Assistant
 

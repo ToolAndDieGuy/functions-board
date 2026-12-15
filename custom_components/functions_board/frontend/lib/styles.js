@@ -67,6 +67,7 @@ button{font:inherit;color:inherit}
 .page[hidden]{display:none}
 .pg{max-width:1040px;margin:0 auto;display:flex;flex-direction:column;gap:var(--fb-s5)}
 .pglead{margin:0;font-size:var(--fb-t-md);color:var(--secondary-text-color)}
+.hmhd{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--fb-s3)}
 .hsec{display:flex;flex-direction:column;gap:var(--fb-s3)}
 .hsh{display:flex;align-items:baseline;justify-content:space-between;gap:var(--fb-s2);flex-wrap:wrap}
 .hsh h2{margin:0;font-size:var(--fb-t-lg);font-weight:var(--fb-w-strong)}
@@ -87,6 +88,9 @@ button{font:inherit;color:inherit}
 .board.compact .fbpage.mgr .dbd,.board.compact .fbpage.mgr .mbody{overflow:visible}
 .board.compact .fbpage.mgr .dft{position:sticky}
 .board.compact .fbpage.mgr .picks{max-height:60vh}
+.board.compact .fbpage.mgr .crow{flex-wrap:wrap}
+.board.compact .fbpage.mgr .crow .cname{flex-basis:60%}
+.board.compact .fbpage.mgr .crow .csrc{white-space:normal}
 .board.compact .hloose .fbrow{flex-wrap:wrap}
 .board.compact .hloose .fbra{flex-basis:100%;justify-content:flex-end}
 .hcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:var(--fb-s3)}
@@ -115,10 +119,13 @@ button{font:inherit;color:inherit}
 .board.compact .fbpage .dreason{order:-1;flex-basis:100%;text-align:left}
 .board.compact .fbpage .dftr{display:contents}
 .hhtabs{margin-top:var(--fb-s2)}
-.hhpick{display:none}
+.hhpick,.fbpage label.hhpick{display:none}
 .hhpick select{width:100%;height:var(--fb-h-form);padding:0 var(--fb-s3);border-radius:var(--fb-r1);border:1px solid var(--divider-color);background:var(--card-background-color);color:inherit;font:inherit;font-size:var(--fb-t-lg)}
 .hhpanel>h4{display:none}
-@container (max-width:640px){.fbpage .hhtabs{display:none}.fbpage .hhpick{display:block}}
+.ttdis{margin-top:var(--fb-s2)}
+.ttdis>summary{cursor:pointer;font-size:var(--fb-t-md);color:var(--secondary-text-color);margin-bottom:var(--fb-s2)}
+.ptrue{margin-top:var(--fb-s3)}
+@container (max-width:640px){.fbpage .hhtabs{display:none}.fbpage label.hhpick{display:block}}
 .hlook{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--fb-s4);padding:var(--fb-s4);background:var(--card-background-color);border:1px solid var(--divider-color);border-radius:var(--fb-r2)}
 .hlt{display:flex;flex-direction:column;gap:var(--fb-s2);flex:1 1 420px;min-width:0}
 .hlt h2{margin:0;font-size:var(--fb-t-lg);font-weight:var(--fb-w-strong)}

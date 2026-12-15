@@ -1,6 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.37.0b1 (2026-12-15)
+
+### Added
+- **Templates not true in a while**, in Home health's Templates tab and in a function's Problems: a template binary
+  sensor that hasn't been on, or an automation no template trigger has started, in a week and again in a month. It's
+  an observation, not an error, so each can be dismissed: at a week until it has been a month, at a month until its
+  template is edited. Dismissals are shared. The week is read from what Home Assistant already keeps; for the month
+  the integration now listens and keeps when each was last true (entity IDs and times, in its own storage; it changes
+  nothing). The month counts from this version on. Restart Home Assistant after updating for this part to show.
 
 ### Changed
 - **The board opens on Home.** A card for each function: what's in it, when it last ran, and one tag when it needs
@@ -13,8 +21,8 @@
   point at "Home health, conflicts". On a phone the tabs are one list to pick from. Choosing Home health again while
   it shows looks again.
 - **Home's "Worth a look"** has Home health's counts, each a way into its section, and the last Check every function.
-  Home looks at the whole home by itself a moment after it opens; templates and attributes, which take longer, are
-  counted once Home health has been opened.
+  Home looks at the whole home by itself a moment after it opens; template traps and attributes, which take longer,
+  are counted once Home health has been opened.
 - **A function's card says how its saved checks did** in the last Check every function.
 - **Home lists what no function has yet**: your automations and scripts without a function, each saying what it's
   wired to. A function is suggested only when the automation's own configuration is wired to a piece of it (never
@@ -30,6 +38,10 @@
 - **Labels, Snapshots and Replace are pages** where they were dialogs. A label, its merge and its delete, and a
   snapshot being put back, each have an address, so Back goes up one view and a reload stays where you were. Replace
   keeps what you've picked while its page shows, and puts you back on the function's board when it's done.
+
+- **On a phone, Sort into functions wraps a group's row** where it ran off the side.
+- **Home has a help link**, and the documentation has a page for it. The documentation now says where everything is
+  in the left column.
 
 ### Fixed
 - **A reload on a page opened Home.** Opened at a page's own address (Home health, say), the board now shows that

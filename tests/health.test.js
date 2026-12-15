@@ -189,12 +189,18 @@ const act = (action, entity_id, data) => ({ action, target: { entity_id }, ...(d
 
 // (0.37.0) how many each of Home health's sections has to say: the page's tabs and Home's card count with it
 {
-  const { healthCounts, HEALTH_TABS } = require('./lib/board-lib');
+  const { healthCounts, HEALTH_TABS, HEALTH_ADDR, healthTabOf } = require('./lib/board-lib');
   const res = { conflicts: [1, 2], logicIssues: [1], attr: null, tpl: null, gone: [1, 2, 3], orphans: [1], blueprints: [1, 2], config: [1], broken: [1, 2], runs: [] };
   const n = healthCounts(res);
-  check('0.37.0 counts: one per tab, in the tabs\' order', JSON.stringify(Object.keys(n)) === JSON.stringify(HEALTH_TABS) && HEALTH_TABS.length === 7, Object.keys(n));
+  check('0.37.0 counts: one per tab, in the tabs\' order', JSON.stringify(Object.keys(n).slice(0, 7)) === JSON.stringify(HEALTH_TABS) && HEALTH_TABS.length === 7, Object.keys(n));
+  check('0.37.0 counts: the templates not true in a while are also counted by themselves, for Home before the traps are read (null until read)',
+    n.truth === null && healthCounts(Object.assign({}, res, { truth: { list: [1, 2] } })).truth === 2 && healthCounts(Object.assign({}, res, { truth: { list: [1, 2] } })).tpl === null
+    && healthCounts(Object.assign({}, res, { tpl: { list: [1] }, truth: { list: [1, 2] } })).tpl === 3, n);
   check('0.37.0 counts: conflicts, what\'s gone, runs as listed; helpers with blueprints; configuration with broken references', n.conf === 2 && n.gone === 3 && n.runs === 0 && n.orph === 3 && n.cfg === 3, n);
   check('0.37.0 counts: templates not read yet are not counted (null, never 0)', n.tpl === null && healthCounts(Object.assign({}, res, { tpl: { list: [] } })).tpl === 0 && healthCounts(Object.assign({}, res, { tpl: { list: [1, 2] } })).tpl === 2, n);
   check('0.37.0 counts: the attribute findings join what can\'t work as written once the history is read', n.logic === 1 && healthCounts(Object.assign({}, res, { attr: { list: [1, 2] } })).logic === 3, n);
-  check('0.37.0 counts: nothing looked at is zeros, and templates still not counted', JSON.stringify(healthCounts(null)) === JSON.stringify({ conf: 0, logic: 0, tpl: null, gone: 0, orph: 0, cfg: 0, runs: 0 }), healthCounts(null));
+  check('0.37.0 addresses: every section has a word of its own, read back to its section; a word no section has is none (the first with something to say shows)',
+    HEALTH_TABS.every((k) => /^[a-z]+$/.test(HEALTH_ADDR[k]) && healthTabOf(HEALTH_ADDR[k]) === k) && new Set(HEALTH_TABS.map((k) => HEALTH_ADDR[k])).size === 7
+    && HEALTH_ADDR.conf === 'conflicts' && HEALTH_ADDR.tpl === 'templates' && healthTabOf('orph') === null && healthTabOf(undefined) === null && healthTabOf(false) === null, HEALTH_ADDR);
+  check('0.37.0 counts: nothing looked at is zeros, and templates still not counted', JSON.stringify(healthCounts(null)) === JSON.stringify({ conf: 0, logic: 0, tpl: null, gone: 0, orph: 0, cfg: 0, runs: 0, truth: null }), healthCounts(null));
 }

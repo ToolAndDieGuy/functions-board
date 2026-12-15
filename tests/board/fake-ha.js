@@ -423,6 +423,24 @@ class FakeHA {
         return Object.fromEntries(ids.filter((k) => (h && h[k]) || this.states.has(k)).map((k) => [k, h && h[k] ? clone(h[k])
           : [Object.assign({ s: this.states.get(k).state, lu: from / 1000 }, m.no_attributes ? {} : { a: clone(this.states.get(k).attributes || {}) })]]));
       }
+      // (0.37.0) when templates were last true, as the integration keeps it (tplwatch.py): a test sets fake.tplWatch
+      // ({ since, sensors, autos, dismissed }, times in seconds); with none set, it has watched nothing yet
+      case 'functions_board/template_watch': {
+        this._admin();
+        // (an integration from before 0.37.0, updated and not yet restarted, has no such command)
+        if (this.tplWatchOff) throw new HAError('unknown_command', 'Unknown command.');
+        const w = this.tplWatch || {};
+        return clone({ now: Date.now() / 1000, since: w.since || Date.now() / 1000, sensors: w.sensors || {}, autos: w.autos || {}, dismissed: w.dismissed || {} });
+      }
+      case 'functions_board/template_watch_dismiss': {
+        this._admin();
+        if (!/^(sensor|trigger)\|[a-z0-9_]+\.[a-z0-9_]+$/.test(m.key)) throw new HAError('bad_key', 'That can\'t be dismissed');
+        const w = this.tplWatch || (this.tplWatch = {});
+        w.dismissed = w.dismissed || {};
+        if (m.level) w.dismissed[m.key] = { level: m.level, sig: String(m.sig || '').slice(0, 64), at: Date.now() / 1000 }; else delete w.dismissed[m.key];
+        await this.notifyStore({ what: 'tplwatch', client: m.client || '' });
+        return { dismissed: clone(w.dismissed) };
+      }
       case 'functions_board/sources': this._admin(); return { sources: Object.fromEntries((m.entity_ids || []).filter((k) => this.sources[k]).map((k) => [k, clone(this.sources[k])])) };
       case 'functions_board/zwave_values': this._admin(); return clone(this.zwave[m.device_id] || null);
       // Template Studio (0.17.0): Home Assistant's own parse of a template, as tests/tpl/make_parsed.py recorded it for
