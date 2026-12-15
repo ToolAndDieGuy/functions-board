@@ -1,4 +1,4 @@
-import { btn, clock, clockShort, DBG_BACK, DBG_BACKS, DBG_FILTERS, DBG_ICON, DBG_MAX, DBG_QUIET, esc, helpBtn, OUTCOME, P, runPath, seg, T, tabs, tlDebugChain, tlFromRun, toList, trigVar, whyStopped } from '../lib/index.js';
+import { btn, clock, clockShort, DBG_BACK, DBG_BACKS, DBG_FILTERS, DBG_ICON, DBG_MAX, DBG_QUIET, esc, helpBtn, OUTCOME, P, runPath, seg, T, tabs, tlDebugChain, tlFromDebug, tlFromRun, toList, trigVar, whyStopped } from '../lib/index.js';
 
 export const debugPart = {
     /* ======================================================================================================
@@ -334,16 +334,19 @@ export const debugPart = {
     _dbgRow(e) {
       const nm = (k) => (k ? this._boxName(k) : '');
       if (e.kind === 'note') return `<div class="dbrow note"><span class="rt">${esc(clockShort(e.t))}</span><span class="dm">${esc(e.text)}</span></div>`;
-      let main = '', sub = '', cls = '';
+      let main = '', sub = '';
       if (e.kind === 'state') { main = `${nm(e.key)} → ${this._fmtState(e.key, e.state)}`; sub = e.by ? T('by', { text: e.by.text }) : ''; }
       else if (e.kind === 'run') {
         const o = e.nt ? { text: T('didn_t_fire_2'), cls: 'muted' } : !e.exec && e.state === 'running' ? { text: T('running'), cls: 'blue' } : OUTCOME({ state: e.state, script_execution: e.exec, error: e.err });
-        main = `${nm(e.key)} · ${o.text.charAt(0).toLowerCase() + o.text.slice(1)}`; cls = o.cls;
+        main = `${nm(e.key)} · ${o.text.charAt(0).toLowerCase() + o.text.slice(1)}`;
         sub = (e.by && (e.by.kind === 'auto' || e.by.kind === 'script') && e.by.key !== e.key ? T('started_by', { text: e.by.text }) : e.src ? T('triggered_by_2', { src: e.src }) : '') + (e.why ? ' · ' + e.why : '');
       } else if (e.kind === 'call') { main = e.svc + (e.ents && e.ents.length ? ' → ' + e.ents.map(nm).join(', ') : ''); sub = e.by ? T('by', { text: e.by.text }) : ''; }
       else { main = e.text || ''; sub = e.by ? T('by', { text: e.by.text }) : e.kind === 'test' ? T('from_this_board') : ''; }
-      return `<button class="dbrow k-${e.kind} ${cls} ${this._dbgSel === e.id ? 'on' : ''}" data-act="dbg-pick" data-id="${esc(e.id)}" data-key="${esc(e.key || '')}">`
-        + `<span class="rt">${esc(clockShort(e.t))}</span><ha-icon icon="${DBG_ICON[e.kind] || 'mdi:circle-small'}"></ha-icon><span class="dm"><b>${esc(main)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}</span></button>`;
+      // (0.37.0) a row of the timeline (ui/timeline.js), its tone from the model; the debugger's own kind stays on it
+      // beside the timeline's (a logbook line is a change, a watch a test)
+      const row = tlFromDebug(e);
+      return this._tlRowHtml(row, { cls: row.kind === e.kind ? '' : 'k-' + e.kind, on: this._dbgSel === e.id, attrs: ` data-act="dbg-pick" data-id="${esc(e.id)}" data-key="${esc(e.key || '')}"`,
+        time: clockShort(e.t), icon: DBG_ICON[e.kind] || 'mdi:circle-small', main, sub });
     },
     async _dbgPick(id) {
       const g = this._dbg, e = g && g.byId.get(id);

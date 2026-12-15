@@ -7661,6 +7661,26 @@ test('0.37.0 The timeline: the stored runs are its rows, each saying what ran, h
   await barAct(page, 'runs-item');
   const one = await until(() => el(page, (b) => (b._dw.state && b._dw.state.key ? [...b._$.drawer.querySelectorAll('.runs .run')].map((x) => x.dataset.key) : null)), 10000).catch(() => null);
   check('0.37.0 a box\'s Runs is the same list narrowed to it', !!one && one.length === 2 && one.every((k) => k === 'automation.garage_left_open'), one);
+  // the debugger's rows are the same rows
+  await fbq(page, '.tools [data-act="debug"]').click();
+  await until(() => el(page, (b) => (b._dw.state && b._dw.state.mode === 'debug' && b._dbg) || null), 10000);
+  const dbg = await el(page, (b) => {
+    const t = Date.now();
+    b._dbgAdd({ id: 'st:fb37', kind: 'state', t: t - 5000, key: 'cover.garage_door', state: 'open', by: { kind: 'user', text: 'Someone' } });
+    b._dbgAdd({ id: 'run:fb37a', kind: 'run', t: t - 4000, key: 'automation.garage_start_open_timer', src: 'state of cover.garage_door', state: 'stopped', exec: 'finished' });
+    b._dbgAdd({ id: 'run:fb37b', kind: 'run', t: t - 3000, key: 'automation.garage_left_open', state: 'stopped', exec: 'error', err: 'Door not reachable' });
+    b._dbgAdd({ id: 'run:fb37c', kind: 'run', t: t - 2500, key: 'automation.garage_left_open', nt: true });
+    b._dbgAdd({ id: 'log:fb37', kind: 'log', t: t - 2000, key: 'cover.garage_door', text: 'Garage Door was opened' });
+    b._dbgAdd({ id: 'call:fb37', kind: 'call', t: t - 1000, svc: 'cover.close_cover', ents: ['cover.garage_door'] });
+    b._renderDbg();
+    const of = (id) => { const x = [...b._$.drawer.querySelectorAll('.dtl .dbrow')].find((r) => r.dataset.id === id); return x ? { tag: x.tagName, cls: x.className, act: x.dataset.act, key: x.dataset.key, icon: x.querySelector('ha-icon').getAttribute('icon'), main: x.querySelector('.dm b').textContent, sub: (x.querySelector('.dm span') || {}).textContent || '', t: x.querySelector('.rt').textContent } : null; };
+    return { st: of('st:fb37'), ok: of('run:fb37a'), err: of('run:fb37b'), nt: of('run:fb37c'), log: of('log:fb37'), call: of('call:fb37') };
+  });
+  check('0.37.0 the debugger\'s rows are timeline rows too: a change, a run, a logbook line (a change, still marked as the logbook\'s) and a call, each picked by its own id',
+    dbg.st && /\bk-state\b/.test(dbg.st.cls) && dbg.st.act === 'dbg-pick' && dbg.st.key === 'cover.garage_door' && /Garage Door → /.test(dbg.st.main) && /Someone/.test(dbg.st.sub) && !!dbg.st.t
+    && /\bk-run\b/.test(dbg.ok.cls) && /Garage: start open timer · finished/.test(dbg.ok.main) && /\bk-state\b/.test(dbg.log.cls) && /\bk-log\b/.test(dbg.log.cls) && /\bk-call\b/.test(dbg.call.cls) && /cover.close_cover → Garage Door/.test(dbg.call.main), dbg);
+  check('0.37.0 ... a run\'s tone the same as in Runs: an error red, one that didn\'t fire grayed, one that finished plain', /\bred\b/.test(dbg.err.cls) && /\bmuted\b/.test(dbg.nt.cls) && !/\b(red|muted|blue|amber)\b/.test(dbg.ok.cls) && !/\b(red|muted|blue|amber)\b/.test(dbg.st.cls), [dbg.err.cls, dbg.nt.cls, dbg.ok.cls]);
+  await el(page, (b) => b._closeDrawer());
   page.allowFail = (page.allowFail || []).concat([/trace\/get/]);
   check('0.37.0 The timeline (runs): nothing unknown asked', fake.unknown.length === 0, fake.unknown);
   await ctx.close();
