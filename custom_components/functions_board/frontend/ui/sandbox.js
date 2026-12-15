@@ -1,4 +1,4 @@
-import { analyze, anchor, btn, clock, condText, dialog, dialogFoot, ENTITY_RE, errText, esc, EXACT_RE, fill, flowCrossings, flowPath, fmtDur, fmtDurLong, helpBtn, lessMotion, localAt, OUTCOME, P, parseHMS, parseLoose, runCheck, Sandbox, SBX_OTHER, SBX_PRELUDE, SBX_PRESS, SBX_RAW, sbxCompare, sbxCoverage, sbxDevFields, sbxDevPressable, sbxDoStep, sbxExplore, sbxHistory, sbxKnownPayloads, sbxNum, sbxPayloadFor, sbxPressAttrs, sbxPressHits, sbxPressKey, sbxPyEq, sbxRewrite, sbxTopic, sbxZwCoerce, shorten, SVC_RE, T, toList, tzParts, unhtml, WD, tlLit, tlLitAt } from '../lib/index.js';
+import { analyze, anchor, btn, clock, condText, dialog, dialogFoot, ENTITY_RE, errText, esc, EXACT_RE, fill, flowCrossings, flowPath, fmtDur, fmtDurLong, helpBtn, lessMotion, localAt, OUTCOME, P, parseHMS, parseLoose, runCheck, Sandbox, SBX_OTHER, SBX_PRELUDE, SBX_PRESS, SBX_RAW, sbxCompare, sbxCoverage, sbxDevFields, sbxDevPressable, sbxDoStep, sbxExplore, sbxHistory, sbxKnownPayloads, sbxNum, sbxPayloadFor, sbxPressAttrs, sbxPressHits, sbxPressKey, sbxPyEq, sbxRewrite, sbxTopic, sbxZwCoerce, shorten, SVC_RE, T, toList, tzParts, unhtml, WD, tlFromSandbox, tlLit, tlLitAt, tlStep } from '../lib/index.js';
 
 export const sandboxPart = {
     /* ======================================================================================================
@@ -1174,13 +1174,20 @@ export const sandboxPart = {
       };
       this._clock.frame('follow', step);
     },
+    // a step of the bar (the timeline's: first, back, forward, last) along the flow's steps
+    _flowStep(dir) {
+      const f = this._flow;
+      if (!f) return;
+      const at = tlStep(f.steps.map((x, i) => i), f.at, dir);
+      if (at.id != null && at.id !== f.at) this._flowGo(at.id, true);
+    },
     _flowBar() {
       const f = this._flow, b = this._$.litbar;
       if (!f) return;
       const cur = f.steps[f.at], ct = { main: this._flowText(cur.e), sub: this._sbxText(cur.e).sub };
       const chips = f.steps.map((s, i) => { const t = this._flowText(s.e); return `<button class="lstep fstep ${i <= f.at ? 'on' : ''} ${i === f.at ? 'cur' : ''}" data-act="flow-go" data-i="${i}" title="${esc(t)}"><i class="fsn">${i + 1}</i>${esc(shorten(t, 34))}</button>`; }).join('<span class="larr">→</span>');
       b.classList.add('flowbar');
-      b.innerHTML = `<div class="fhead"><button data-act="flow-prev" title="${T('sbx_step_prev')}" ${f.at <= 0 ? 'disabled' : ''}><ha-icon icon="mdi:chevron-left"></ha-icon></button><button data-act="flow-next" title="${T('sbx_step_next')}" ${f.at >= f.steps.length - 1 ? 'disabled' : ''}><ha-icon icon="mdi:chevron-right"></ha-icon></button><span class="fpos">${esc(T('sbx_flow_n', { n: f.at + 1, total: f.steps.length }))}</span><span class="fcur" title="${esc(ct.main + (ct.sub ? '\n' + ct.sub : ''))}">${esc(ct.main)}</span><button data-act="flow-play">${T('replay')}</button>${this._sbx && f.act && f.act.step0 != null ? `<button data-act="flow-undo" title="${T('sbx_flow_undo_t')}">${T('sbx_flow_undo')}</button>` : ''}<button data-act="lit-clear">${T('clear')}</button></div><div class="fsteps">${chips}</div>`;
+      b.innerHTML = `<div class="fhead">${this._tlBarHtml('flow', { n: f.at + 1, of: f.steps.length }, ct.main)}<span class="fcur" title="${esc(ct.main + (ct.sub ? '\n' + ct.sub : ''))}">${esc(ct.main)}</span><span class="fbtns"><button data-act="flow-play">${T('replay')}</button>${this._sbx && f.act && f.act.step0 != null ? `<button data-act="flow-undo" title="${T('sbx_flow_undo_t')}">${T('sbx_flow_undo')}</button>` : ''}<button data-act="lit-clear">${T('clear')}</button></span></div><div class="fsteps">${chips}</div>`;
       b.hidden = false;
       this._litSteps = null; this._litRun = null;
       this._fitLitbar();
@@ -1248,20 +1255,21 @@ export const sandboxPart = {
       svg.innerHTML = arr.join('');
       if (f && f.anim) svg.querySelectorAll('animateMotion').forEach((x) => { try { x.beginElement(); } catch (er) { /* no SMIL */ } });
     },
+    // an entry in words (its color is its row's tone: tlFromSandbox)
     _sbxText(e) {
       const nm = (k) => (k ? this._boxName(k) : ''), g = this._sbx, by = (x) => g && g.eng.log.find((y) => y.id === x);
       switch (e.kind) {
         case 'state': return { main: `${nm(e.key)} → ${this._fmtState(e.key, e.to)}`, sub: [e.from != null ? T('sbx_was', { s: this._fmtState(e.key, e.from) }) : '', e.by === 'you' ? T('sbx_by_you') : e.follows ? T('sbx_follows', { name: nm(e.follows) }) : (by(e.cause) && by(e.cause).kind === 'call' ? T('sbx_by', { name: nm(by(e.cause).key) }) : '')].filter(Boolean).join(' · ') };
         case 'did': return { main: e.text, sub: T('sbx_by_you') };
-        case 'pause': return { main: e.text, sub: this._boxName(e.key), cls: 'blue' };
+        case 'pause': return { main: e.text, sub: this._boxName(e.key) };
         case 'event': return { main: T('sbx_event_x', { type: e.text }), sub: e.by === 'you' ? T('sbx_by_you') : (by(e.cause) && by(e.cause).key ? T('sbx_by', { name: nm(by(e.cause).key) }) : '') };
-        case 'trigger': return { main: T('sbx_triggered', { name: nm(e.key) }), sub: e.ent ? `${nm(e.ent)} → ${this._fmtState(e.ent, e.to)}` : e.text, cls: 'blue' };
-        case 'cond': return { main: `${e.text}: ${e.ok ? T('sbx_true') : T('sbx_false')}`, sub: e.why || '', cls: e.ok ? '' : 'red' };
-        case 'call': return { main: `${e.svc}${e.ents && e.ents.length ? ' → ' + e.ents.map(nm).join(', ') : ''}`, sub: e.msg ? T('sbx_msg') : e.unknown ? T('sbx_unknown') : nm(e.key), cls: e.unknown && !e.msg ? 'amber' : '' };
+        case 'trigger': return { main: T('sbx_triggered', { name: nm(e.key) }), sub: e.ent ? `${nm(e.ent)} → ${this._fmtState(e.ent, e.to)}` : e.text };
+        case 'cond': return { main: `${e.text}: ${e.ok ? T('sbx_true') : T('sbx_false')}`, sub: e.why || '' };
+        case 'call': return { main: `${e.svc}${e.ents && e.ents.length ? ' → ' + e.ents.map(nm).join(', ') : ''}`, sub: e.msg ? T('sbx_msg') : e.unknown ? T('sbx_unknown') : nm(e.key) };
         case 'mqtt': return { main: `MQTT ${e.text}${e.payload ? ': ' + shorten(e.payload, 60) : ''}`, sub: e.by === 'you' ? T('sbx_by_you') : (by(e.cause) && by(e.cause).key ? T('sbx_by', { name: nm(by(e.cause).key) }) : '') };
-        case 'run': return { main: `${nm(e.key)} · ${({ stopped: T('sbx_out_stopped'), cancelled: T('sbx_out_cancelled'), error: T('sbx_out_error') })[e.outcome] || T('sbx_out_finished')}`, sub: e.why || '', cls: e.outcome === 'error' ? 'red' : e.outcome === 'finished' ? '' : 'muted' };
-        case 'ask': return { main: e.text, sub: e.answer === undefined ? T('sbx_waiting_you') : T('sbx_you_said', { a: typeof e.answer === 'boolean' ? (e.answer ? T('sbx_true') : T('sbx_false')) : JSON.stringify(e.answer) }), cls: 'amber' };
-        default: return { main: e.text || '', sub: '', cls: e.warn ? 'amber' : '' };
+        case 'run': return { main: `${nm(e.key)} · ${({ stopped: T('sbx_out_stopped'), cancelled: T('sbx_out_cancelled'), error: T('sbx_out_error') })[e.outcome] || T('sbx_out_finished')}`, sub: e.why || '' };
+        case 'ask': return { main: e.text, sub: e.answer === undefined ? T('sbx_waiting_you') : T('sbx_you_said', { a: typeof e.answer === 'boolean' ? (e.answer ? T('sbx_true') : T('sbx_false')) : JSON.stringify(e.answer) }) };
+        default: return { main: e.text || '', sub: '' };
       }
     },
     _renderSbx() {
@@ -1329,14 +1337,18 @@ export const sandboxPart = {
       if (atEnd || !g.scrolled) { box.scrollTop = box.scrollHeight; g.scrolled = true; }
       this._paintFlow();
     },
-    // one row of the timeline
+    // one row of the timeline (0.37.0: a row of the board's one timeline, its kind and tone from lib/timeline.js; the
+    // sandbox's own kind stays on it as a class where it says more: a press, a trigger, an MQTT message, a pause)
     _sbxRow(e, eng, g, fl, fnum, icon) {
       const t = this._sbxText(e), p = tzParts(e.t, eng.tz), tm = `${String(p.h).padStart(2, '0')}:${String(p.mi).padStart(2, '0')}:${String(p.s).padStart(2, '0')}`;
       const ic = e.kind === 'cond' ? (e.ok ? 'mdi:check-circle-outline' : 'mdi:close-circle-outline') : e.msg ? 'mdi:message-text-outline' : icon[e.kind] || 'mdi:circle-small';
       const partly = e.partly && e.partly.length ? `<span class="sbpart">${T('sbx_partly', { what: e.partly.map((x) => ({ states: T('sbx_reads_states'), closest: T('sbx_reads_places'), distance: T('sbx_reads_places'), state_translated: T('sbx_reads_translated') })[x] || T('sbx_reads_other')).join(', ') })}</span>` : '';
-      const fn = fnum.get(e.id), inf = fl && e.id >= fl.act.a && e.id <= fl.act.b;
-      if (e.pk && !this._ver) return `<div class="dbrow k-${e.kind} ${t.cls || ''}" data-id="${e.id}"><span class="rt">${tm}</span><ha-icon icon="${ic}"></ha-icon><span class="dm"><b>${esc(t.main)}</b><span class="sbpk"><button data-act="sbx-pdis" data-k="${esc(e.pk)}" title="${T('sbx_pdis_t')}"><ha-icon icon="mdi:eye-off-outline"></ha-icon>${T('prob_dismiss')}</button></span></span></div>`;
-      return `<button class="dbrow k-${e.kind} ${t.cls || ''} ${g.sel === e.id ? 'on' : ''}${inf ? ' fin' : ''}" data-act="sbx-pick" data-id="${e.id}"><span class="rt">${fn ? `<i class="fsn">${fn}</i>` : ''}${tm}</span><ha-icon icon="${ic}"></ha-icon><span class="dm"><b>${esc(t.main)}</b>${t.sub ? `<span>${esc(t.sub)}</span>` : ''}${partly}</span></button>`;
+      const fn = fnum.get(e.id), inf = fl && e.id >= fl.act.a && e.id <= fl.act.b, row = tlFromSandbox(e), own = row.kind === e.kind ? '' : 'k-' + e.kind;
+      // a note about a problem the board knows holds its own button, so it's a row that isn't pressed
+      if (e.pk && !this._ver) return this._tlRowHtml(row, { plain: true, time: tm, icon: ic, main: t.main, cls: own, attrs: ` data-id="${e.id}"`,
+        extra: `<span class="sbpk"><button data-act="sbx-pdis" data-k="${esc(e.pk)}" title="${T('sbx_pdis_t')}"><ha-icon icon="mdi:eye-off-outline"></ha-icon>${T('prob_dismiss')}</button></span>` });
+      return this._tlRowHtml(row, { time: tm, lead: fn ? `<i class="fsn">${fn}</i>` : '', icon: ic, main: t.main, sub: t.sub, extra: partly, on: g.sel === e.id,
+        cls: [own, inf ? 'fin' : ''].filter(Boolean).join(' '), attrs: ` data-act="sbx-pick" data-id="${e.id}"` });
     },
     // ---- the variables at the row you picked (0.11.2): the trigger, repeat, wait and response variables, as they were
     _sbxVarsPane() {

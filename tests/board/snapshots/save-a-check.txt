@@ -1,4 +1,4 @@
-style {129061 chars, #acec6efb}
+style {129294 chars, #b78ff3a4}
 div.board.m-panel.pc.sbx
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -387,15 +387,22 @@ Related, not in this function. Select it to add it."
           ha-icon icon="mdi:flask-outline"
         div.flowbar.litbar style="right: #;"
           div.fhead
-            button data-act="flow-prev" title="Previous step"
-              ha-icon icon="mdi:chevron-left"
-            button data-act="flow-next" disabled title="Next step"
-              ha-icon icon="mdi:chevron-right"
-            span.fpos | Step 10 of 10
+            div.tlbar aria-label="Steps" data-key="tlbar" role="group"
+              button.fbb.fbb-icon aria-label="First step" data-act="tl-first" data-tl="flow" title="First step" type="button"
+                ha-icon icon="mdi:page-first"
+              button.fbb.fbb-icon aria-label="Step back" data-act="tl-back" data-tl="flow" title="Step back" type="button"
+                ha-icon icon="mdi:chevron-left"
+              span.tlpos role="status" | Step 10 of 10
+                span.srt | : Garage: restart timer when reopened · finished
+              button.fbb.fbb-icon aria-label="Step forward" data-act="tl-fwd" data-tl="flow" disabled title="Step forward" type="button"
+                ha-icon icon="mdi:chevron-right"
+              button.fbb.fbb-icon aria-label="Last step" data-act="tl-last" data-tl="flow" disabled title="Last step" type="button"
+                ha-icon icon="mdi:page-last"
             span.fcur title="Garage: restart timer when reopened · finished" | Garage: restart timer when reopened · finished
-            button data-act="flow-play" | Replay
-            button data-act="flow-undo" title="Undo this and everything after it" | Back to before this
-            button data-act="lit-clear" | Clear
+            span.fbtns
+              button data-act="flow-play" | Replay
+              button data-act="flow-undo" title="Undo this and everything after it" | Back to before this
+              button data-act="lit-clear" | Clear
           div.fsteps
             button.fstep.lstep.on data-act="flow-go" data-i="0" title="Garage Door → open" | Garage Door → open
               i.fsn | 1
@@ -649,7 +656,7 @@ Related, not in this function. Select it to add it."
               span.dm
                 b | Garage Door → open
                 span | was closed · by you
-            button.blue.dbrow.fin.k-trigger data-act="sbx-pick" data-id="2"
+            button.blue.dbrow.fin.k-run.k-trigger data-act="sbx-pick" data-id="2"
               span.rt | <time>
                 i.fsn | 2
               ha-icon icon="mdi:play-circle-outline"
@@ -676,7 +683,7 @@ Related, not in this function. Select it to add it."
               ha-icon icon="mdi:flag-checkered"
               span.dm
                 b | Garage: start open timer · finished
-            button.blue.dbrow.fin.k-trigger data-act="sbx-pick" data-id="6"
+            button.blue.dbrow.fin.k-run.k-trigger data-act="sbx-pick" data-id="6"
               span.rt | <time>
                 i.fsn | 6
               ha-icon icon="mdi:play-circle-outline"

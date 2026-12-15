@@ -7689,6 +7689,44 @@ test('0.37.0 The list: a function as rows under what each piece is to it, the bo
   await ctx.close();
 });
 
+test('0.37.0 The timeline: the sandbox\'s log is its rows, colored as before, and the steps of what you did go by its step bar', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  await fbq(page, '.tools [data-act="sandbox"]').click();
+  await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
+  await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });
+  await until(() => el(page, (b) => (b._sbx && !b._sbx.busy) || null), 15000);
+  await fbq(page, '.drawer .sbent').selectOption('cover.garage_door');
+  await fbq(page, '.drawer .sbval-sel').selectOption('open');
+  await fbq(page, '.drawer [data-act="sbx-set"]').click();
+  await until(() => el(page, (b) => (b._sbx && !b._sbx.busy && b._flow && b._flow.at === b._flow.steps.length - 1) || null), 15000);
+  const rows = await el(page, (b) => [...b._$.drawer.querySelectorAll('.sbtl .dbrow')].map((r) => { const e = b._sbx.eng.log.find((x) => String(x.id) === r.dataset.id); return { kind: e.kind, ok: e.ok, cls: r.className.replace(/\s+/g, ' ').trim(), tag: r.tagName, n: !!r.querySelector('.rt .fsn') }; }));
+  const of = (k) => rows.filter((r) => r.kind === k), has = (r, ...cs) => cs.every((c) => r.cls.split(' ').includes(c));
+  check('0.37.0 the sandbox\'s log is drawn as the timeline\'s rows: a change, what set it off, its checks and its actions', rows.length > 4 && rows.every((r) => has(r, 'dbrow')) && of('state').length > 0 && of('trigger').length > 0 && of('call').length > 0, rows.map((r) => r.kind + ' | ' + r.cls));
+  check('0.37.0 ... each with its kind from the one model, and the sandbox\'s own kind where it says more (a trigger is a run starting)', of('state').every((r) => has(r, 'k-state')) && of('trigger').every((r) => has(r, 'k-run', 'k-trigger')) && of('call').every((r) => has(r, 'k-call') && !has(r, 'k-did')), rows.map((r) => r.cls));
+  check('0.37.0 ... colored as before: a start blue, a check not met red and one met not, a plain change none', of('trigger').every((r) => has(r, 'blue')) && of('cond').every((r) => (r.ok ? !has(r, 'red') : has(r, 'red'))) && of('state').every((r) => !/\b(blue|red|amber|muted)\b/.test(r.cls)), rows.map((r) => r.cls));
+  check('0.37.0 ... the steps of what you did numbered in their rows', rows.filter((r) => r.n).length === await el(page, (b) => b._flow.steps.length) && rows.every((r) => r.tag === 'BUTTON'), rows.filter((r) => r.n).length);
+  // the step bar is the timeline's
+  const bar = () => el(page, (b) => { const f = b._flow, t = b._$.litbar.querySelector('.tlbar'); return { at: f.at, n: f.steps.length, pos: t ? t.querySelector('.tlpos').textContent.replace(/\s+/g, ' ').trim() : null, off: t ? [...t.querySelectorAll('button:disabled')].map((x) => x.dataset.act).join() : null,
+    acts: t ? [...t.querySelectorAll('button')].map((x) => x.dataset.act + ':' + x.dataset.tl).join() : null, on: (b._$.drawer.querySelector('.sbtl .dbrow.on') || { dataset: {} }).dataset.id, cur: String(f.steps[f.at].e.id), focus: (b.shadowRoot.activeElement && b.shadowRoot.activeElement.dataset.act) || '' }; });
+  const b0 = await bar();
+  check('0.37.0 the steps of what you did go by the timeline\'s step bar: first, back, forward, last, at the last step', b0.acts === 'tl-first:flow,tl-back:flow,tl-fwd:flow,tl-last:flow' && b0.n > 2 && new RegExp('^Step ' + b0.n + ' of ' + b0.n).test(b0.pos) && b0.off === 'tl-fwd,tl-last', b0);
+  await fbq(page, '.litbar .tlbar [data-act="tl-back"]').click();
+  const b1 = await bar();
+  check('0.37.0 Step back: one step earlier, its row picked in the log', b1.at === b0.n - 2 && b1.on === b1.cur && b1.off === '' && b1.focus === 'tl-back', b1);
+  await fbq(page, '.litbar .tlbar [data-act="tl-first"]').click();
+  const b2 = await bar();
+  check('0.37.0 First step: the first, where there is no stepping back, the focus on the way forward', b2.at === 0 && /^Step 1 of /.test(b2.pos) && b2.off === 'tl-first,tl-back' && b2.focus === 'tl-fwd' && b2.on === b2.cur, b2);
+  await fbq(page, '.litbar .tlbar [data-act="tl-fwd"]').click();
+  const b3 = await bar();
+  check('0.37.0 Step forward: the second', b3.at === 1 && /^Step 2 of /.test(b3.pos), b3);
+  await fbq(page, '.litbar .tlbar [data-act="tl-last"]').click();
+  const b4 = await bar();
+  check('0.37.0 Last step: the last again', b4.at === b4.n - 1 && b4.off === 'tl-fwd,tl-last' && b4.focus === 'tl-back', b4);
+  check('0.37.0 The sandbox on the timeline: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
 test('0.37.0 The timeline: the stored runs are its rows, each saying what ran, how it ended and what started it, and a click still lights the run', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
   await openFn(page, /garage/i);

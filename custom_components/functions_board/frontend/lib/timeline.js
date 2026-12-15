@@ -2,7 +2,8 @@
 // debugger's rows, a Why? chain and the sandbox's log. Pure. A row is { id, t, kind, key, tone, cause, from }:
 //   kind   state | run | call | event | test | cond | wait | note | user | other (TL_KINDS)
 //   key    the piece it is about (a box's key), or null
-//   tone   '' | 'ok' | 'err' | 'warn' (aborted, timed out) | 'run' (still going) | 'muted' (didn't fire, was skipped)
+//   tone   '' | 'ok' | 'err' | 'warn' (aborted, timed out, a warning) | 'run' (going: started, still running, paused) |
+//          'muted' (didn't fire, was skipped, stopped)
 //   cause  the id of the row that led to it, when its source says so (the sandbox does), else null
 //   from   the source's own entry, for the words (each view writes its own sentences)
 import { srcKey } from './wiring.js';
@@ -30,11 +31,24 @@ export function tlFromDebug(e) {
   const tone = kind !== 'run' ? '' : e.nt ? 'muted' : !e.exec && e.state === 'running' ? 'run' : endOf(e);
   return { id: e.id, t: e.t || 0, kind, key: e.key || null, tone, cause: null, from: e };
 }
-// an entry of the sandbox's log (lib/sandbox.js: its cause is the entry that led to it)
-const SBX_KIND = { state: 'state', trigger: 'run', call: 'call', did: 'call', event: 'event', mqtt: 'event', cond: 'cond', pause: 'wait', wait: 'wait', delay: 'wait', note: 'note' };
+// an entry of the sandbox's log (lib/sandbox.js: its cause is the entry that led to it). What you did there is a
+// person's doing; a trigger is a run starting and a run its end; a question waits for you. The tone is the color the
+// sandbox gives the row: going (a start, a pause), failed (a check not met, a run that ended in an error), a warning
+// (a warned note, an action it doesn't know, a question) and muted (a run stopped or cancelled).
+const SBX_KIND = { state: 'state', trigger: 'run', run: 'run', call: 'call', did: 'user', event: 'event', mqtt: 'event', cond: 'cond', pause: 'wait', wait: 'wait', delay: 'wait', ask: 'wait', note: 'note' };
+const sbxTone = (e) => {
+  switch (e.kind) {
+    case 'trigger': case 'pause': return 'run';
+    case 'cond': return e.ok ? 'ok' : 'err';
+    case 'call': return e.unknown && !e.msg ? 'warn' : '';
+    case 'run': return e.outcome === 'error' ? 'err' : !e.outcome || e.outcome === 'finished' ? 'ok' : 'muted';
+    case 'ask': return 'warn';
+    case 'state': case 'did': case 'event': case 'mqtt': return '';
+    default: return e.warn ? 'warn' : '';
+  }
+};
 export function tlFromSandbox(e) {
-  const kind = SBX_KIND[e.kind] || 'other';
-  return { id: e.id, t: e.t || 0, kind, key: e.key || null, tone: e.warn ? 'err' : kind === 'cond' ? (e.ok ? 'ok' : 'muted') : '', cause: e.cause != null ? e.cause : null, from: e };
+  return { id: e.id, t: e.t || 0, kind: SBX_KIND[e.kind] || 'other', key: e.key || null, tone: sbxTone(e), cause: e.cause != null ? e.cause : null, from: e };
 }
 // a step of a Why? chain (lib/cause.js, newest first: each step's cause is the one after it)
 const CZ_KIND = { state: 'state', run: 'run', user: 'user', action: 'call', device: 'other', event: 'event', trigger: 'other', gone: 'note', more: 'note' };
