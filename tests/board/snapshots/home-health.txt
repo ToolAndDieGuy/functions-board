@@ -1,4 +1,4 @@
-style {123118 chars, #6443f888}
+style {123372 chars, #c1fbaca3}
 div.board.m-panel.onpage.pc
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -427,8 +427,7 @@ Related, not in this function. Select it to add it."
                 section.fbsec data-key="true"
                   h4 | Not true in a while
                     span.hhn | 0
-                  p.vnote | The 0 template binary sensors and template triggers in your home, and when Home Assistant last saw each true. Not an error: a smoke alarm's is meant to stay false. Dismiss the ones that are fine.
-                  p.hhnone.muted | Every one has been true lately, or hasn't been watched for a week yet.
+                  p.hhnone.muted | Your home has no template binary sensors or template triggers.
               section.fbsec.hhpanel aria-label="Reading what's gone" data-key="gone" hidden role="tabpanel"
                 h4 | Reading what's gone
                   span.hhn | 0

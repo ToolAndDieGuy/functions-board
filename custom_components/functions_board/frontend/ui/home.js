@@ -1,4 +1,4 @@
-import { HEALTH_TABS, P, T, ago, btn, cssColor, errText, esc, homeOrder, homeTag, html, looseItems, raw, row, tag } from '../lib/index.js';
+import { HEALTH_TABS, P, T, ago, btn, cssColor, errText, esc, helpBtn, homeOrder, homeTag, html, looseItems, raw, row, tag } from '../lib/index.js';
 
 /* The Home page.
 
@@ -36,8 +36,10 @@ export const homePart = {
     _homeLook() {
       const sum = this._hhSummary(), run = this._hhRunLine(), stale = this._hhStale();
       const say = { conf: (n) => P('home_n_conf', n), logic: (n) => P('home_n_logic', n), tpl: (n) => P('home_n_tpl', n), gone: (n) => P('home_n_gone', n), orph: (n) => P('home_n_orph', n), cfg: (n) => P('home_n_cfg', n), runs: (n) => P('home_n_runs', n) };
-      const some = sum ? HEALTH_TABS.filter((k) => sum.n[k] > 0) : [];
-      const tags = some.map((k) => `<button class="hlk fbtag fbtag-${k === 'orph' ? 'blue' : 'amber'}" data-act="home-look" data-v="${k}">${esc(say[k](sum.n[k]))}</button>`).join('');
+      // before the traps are read (the light look), the templates not true in a while are counted by themselves
+      const early = !!sum && sum.n.tpl == null && sum.n.truth > 0;
+      const some = sum ? HEALTH_TABS.filter((k) => sum.n[k] > 0 || (k === 'tpl' && early)) : [];
+      const tags = some.map((k) => `<button class="hlk fbtag fbtag-${k === 'orph' ? 'blue' : 'amber'}" data-act="home-look" data-v="${k}">${esc(k === 'tpl' && early ? P('home_n_true', sum.n.truth) : say[k](sum.n[k]))}</button>`).join('');
       const state = !sum ? `<span class="muted" role="status">${T('home_look_reading')}</span>`
         : some.length ? `<div class="hlks">${tags}</div>` : `<span class="muted">${sum.complete ? T('home_look_none') : T('home_look_none_part')}</span>`;
       const note = sum ? `<span class="muted hlnote">${esc(T('home_look_as_of', { t: ago(new Date(sum.at).toISOString()) }))}${sum.full ? '' : ' ' + T('home_look_light')}</span>` : '';
@@ -138,7 +140,7 @@ export const homePart = {
       if (!this._loose || (!this._loose.busy && this._loose.key !== this._looseKey())) this._clock.once('loose-prime', this._loose ? 1500 : 3500, () => { if (this._page && this._page.page === 'home') this._loosePrime(); });
       // a narrow board: four cards, then the rest on asking
       const FEW = 4, few = this._compact && !this._homeFnsAll && cards.length > FEW;
-      this._put(pg, `<div class="pg home"><p class="pglead">${T('home_lead')}</p>` + this._homeLook()
+      this._put(pg, `<div class="pg home"><header class="hmhd"><p class="pglead">${T('home_lead')}</p>${helpBtn('home', T('help_this_page'))}</header>` + this._homeLook()
         + `<section class="hsec" aria-labelledby="fbhomefns"><div class="hsh"><h2 id="fbhomefns">${T('functions')}</h2><span class="muted">${esc(P('home_fns_n', cards.length))}</span></div>`
         + `<div class="hcards">${(few ? cards.slice(0, FEW) : cards).map(card).join('')}</div>`
         + (few ? `<div class="hlfoot">${btn({ kind: 'text', act: 'home-fns-all', text: T('home_fns_all', { n: cards.length }) })}</div>` : '') + '</section>'

@@ -34,7 +34,7 @@ and helpers under a category**, they're filed under its category too.
 
 ## Adding what you already have
 
-- **Add → Existing automations, scripts, helpers…** opens the [Import manager](import.md#pick-items) at **Pick items**,
+- **Add → Existing automations, scripts, helpers…** opens [Sort into functions](import.md#pick-items) at **Pick items**,
   aimed at this function: search, tick what belongs, and add it.
 - **Find** in the function list: search for anything, then **Add to…** a function ([Finding
   anything](board.md#finding-anything)).

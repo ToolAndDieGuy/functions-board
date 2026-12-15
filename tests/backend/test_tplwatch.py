@@ -112,6 +112,37 @@ async def test_a_sensor_on_when_first_seen_counts_as_true_and_gone_ones_are_let_
     assert "automation.when_hot" in _watch(hass).seen()["autos"]
 
 
+async def test_one_removed_is_let_go_at_once_and_one_renamed_keeps_its_times(hass: HomeAssistant) -> None:
+    """Deleted and made again under the same entity ID within the ten seconds before the next look, a sensor or an
+    automation is a new one: nothing of the old one's times is kept (a real-HA test's second attempt read the first's)."""
+    from homeassistant.helpers import entity_registry as er
+
+    await _home(hass)
+    hass.states.async_set("input_boolean.door", "on")
+    hass.states.async_set("sensor.temp", "40")
+    await hass.async_block_till_done()
+    seen = _watch(hass).seen()
+    assert seen["sensors"]["binary_sensor.door_open"]["on"] is not None
+    assert seen["autos"]["automation.when_hot"]["fired"] is not None
+    reg = er.async_get(hass)
+    # renamed: what was kept goes with it (since when it has been watched, above all)
+    first = seen["sensors"]["binary_sensor.door_open"]["first"]
+    reg.async_update_entity("binary_sensor.door_open", new_entity_id="binary_sensor.door_ajar")
+    await hass.async_block_till_done()
+    seen = _watch(hass).seen()
+    assert "binary_sensor.door_open" not in seen["sensors"]
+    assert seen["sensors"]["binary_sensor.door_ajar"]["on"] is not None
+    assert seen["sensors"]["binary_sensor.door_ajar"]["first"] == first
+    # removed: let go before any look (no time has passed)
+    reg.async_remove("binary_sensor.door_ajar")
+    reg.async_remove("automation.when_hot")
+    await hass.async_block_till_done()
+    seen = _watch(hass).seen()
+    assert "binary_sensor.door_ajar" not in seen["sensors"]
+    assert "automation.when_hot" not in seen["autos"]
+    assert "automation.on_the_door" in seen["autos"]
+
+
 async def test_dismissals_are_kept_shared_and_validated(hass: HomeAssistant, hass_ws_client, hass_read_only_access_token) -> None:
     await _home(hass)
     ws = await hass_ws_client(hass)

@@ -6884,8 +6884,8 @@
  {
   "name": "Home health: a tab is a new place in history (0.37.0)",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "          'hh-tab': (el) => { this._showPage({ page: 'health', parts: [el.dataset.v] }, { replace: true }); },",
-  "replace": "          'hh-tab': (el) => { this._showPage({ page: 'health', parts: [el.dataset.v] }); },",
+  "find": "          'hh-tab': (el) => { this._showPage({ page: 'health', parts: [HEALTH_ADDR[el.dataset.v]] }, { replace: true }); },",
+  "replace": "          'hh-tab': (el) => { this._showPage({ page: 'health', parts: [HEALTH_ADDR[el.dataset.v]] }); },",
   "suite": "board-regress",
   "only": "0.25.0 Home health",
   "expect": "0.37.0 another tab is another address in the same place in history"
@@ -6918,10 +6918,10 @@
   "expect": "0.37.0 the last run's time is said as a time of this year"
  },
  {
-  "name": "Home: its light look reads the templates and the history too (0.37.0)",
+  "name": "Home: its light look reads the template traps and the attributes too (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/health.js",
-  "find": "      if (o.light) return;\n",
-  "replace": "",
+  "find": "if (o.light) { r.res.truth = await this._hhTrueRead(read.logic, live); return; }",
+  "replace": "if (o.light) { r.res.truth = await this._hhTrueRead(read.logic, live); }",
   "suite": "board-regress",
   "only": "0.37.0 the board opens",
   "expect": "0.37.0 ... and that look made no page"
@@ -7383,5 +7383,56 @@
   "suite": "board-regress",
   "only": "0.37.0 Templates not true",
   "expect": "0.37.0 on a wide board Home health shows its tabs and not the narrow board's list"
+ },
+ {
+  "name": "health: Home's light look leaves out the templates not true in a while (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/health.js",
+  "find": "if (o.light) { r.res.truth = await this._hhTrueRead(read.logic, live); return; }",
+  "replace": "if (o.light) return;",
+  "suite": "board-regress",
+  "only": "0.37.0 Templates not true",
+  "expect": "0.37.0 Home's light look counts the templates not true in a while by themselves: the traps aren't read yet, and no number stands for them"
+ },
+ {
+  "name": "home: the light look's own count stands in for every template to look at (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/home.js",
+  "find": "k === 'tpl' && early ? P('home_n_true', sum.n.truth)",
+  "replace": "k === 'tpl' && early ? P('home_n_tpl', sum.n.truth)",
+  "suite": "board-regress",
+  "only": "0.37.0 Templates not true",
+  "expect": "0.37.0 Home's light look counts the templates not true in a while by themselves: the traps aren't read yet, and no number stands for them"
+ },
+ {
+  "file": "custom_components/functions_board/tplwatch.py",
+  "suite": "backend",
+  "name": "tplwatch: an entity removed keeps what was kept until the next look (0.37.0)",
+  "find": "if action == \"remove\":",
+  "replace": "if action == \"removed\":",
+  "expect": "test_one_removed_is_let_go_at_once_and_one_renamed_keeps_its_times"
+ },
+ {
+  "file": "custom_components/functions_board/tplwatch.py",
+  "suite": "backend",
+  "name": "tplwatch: an entity renamed leaves its times under the old entity ID (0.37.0)",
+  "find": "kept.setdefault(eid, kept.pop(old))",
+  "replace": "kept.setdefault(eid, {\"first\": time.time(), \"on\": None, \"fired\": None})",
+  "expect": "test_one_removed_is_let_go_at_once_and_one_renamed_keeps_its_times"
+ },
+ {
+  "name": "health: a section's address is the board's own short name for it (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/health.js",
+  "find": "export const healthTabOf = (word) => HEALTH_TABS.find((k) => HEALTH_ADDR[k] === word) || null;",
+  "replace": "export const healthTabOf = (word) => HEALTH_TABS.find((k) => HEALTH_ADDR[k] === word || k === word) || null;",
+  "suite": "health",
+  "expect": "0.37.0 addresses: every section has a word of its own"
+ },
+ {
+  "name": "health: a tab chosen writes its short name into the address (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "'hh-tab': (el) => { this._showPage({ page: 'health', parts: [HEALTH_ADDR[el.dataset.v]] }, { replace: true }); },",
+  "replace": "'hh-tab': (el) => { this._showPage({ page: 'health', parts: [el.dataset.v] }, { replace: true }); },",
+  "suite": "board-regress",
+  "only": "0.25.0 Home health: check every",
+  "expect": "0.37.0 a section's address is a word, not the board's own short name for it"
  }
 ]

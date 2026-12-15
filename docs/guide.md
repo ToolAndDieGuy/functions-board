@@ -5,9 +5,9 @@ every page, and [Getting started](getting-started.md) is the place to begin.
 
 ## Where things are
 
-- **The function list** (left): your functions, **Find** for anything in them, **+** for a new function. At its foot,
-  **Tools**: Template Studio, Replace entity / device, Snapshots, Home health, the Import manager, and Help and
-  diagnostics, with the board's mode. [The board](board.md#the-function-list)
+- **The left column**: [Home](home.md) and the pages for the whole home (Home health, Labels, Snapshots, Replace
+  entity / device, Template Studio), then your functions, with **Find** for anything in them and **+** for a new
+  function. At its foot, Help and diagnostics and the board's mode. [The board](board.md#the-function-list)
 - **A function's header**: its name, the mode, the problems and quiet chips, and **⋮** (edit, hide, delete). Then the
   toolbar: **Add**, **Undo**, **Redo**, **Layout**, **Runs**, **Tune**, **Debug**, **Sandbox**, **Versions**, **Pause**.
   [The toolbar](board.md#the-toolbar)
@@ -191,7 +191,7 @@ On a phone the board works the same, with the toolbar along the bottom. [On a ph
 
 <table>
 <tr>
-<td width="70%" valign="top"><img src="images/import.png" alt="The import manager listing Garage, Furnace filter and Morning"></td>
+<td width="70%" valign="top"><img src="images/import.png" alt="Sort into functions listing Garage, Furnace filter and Morning"></td>
 <td width="30%" valign="top"><img src="images/phone.png" alt="The Garage function on a phone"></td>
 </tr>
 </table>

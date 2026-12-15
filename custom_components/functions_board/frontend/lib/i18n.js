@@ -1,4 +1,4 @@
-export const VERSION = '0.36.12';
+export const VERSION = '0.37.0b1';
 export const REPO_URL = 'https://github.com/ToolAndDieGuy/functions-board';
 // (0.33.0) a page of the documentation (docs/<page>.md, '#anchor' allowed), for the version installed: a plain link
 // on the project page, as REPO_URL is. tests/static.test.js holds every one to a page and heading that exist.
@@ -1314,10 +1314,11 @@ export const STR = {
     home_look_none: 'Home health found nothing worth a look.',
     home_look_none_part: 'Home health found nothing worth a look in what it could read. Not everything could be read.',
     home_look_as_of: 'As of {t}.',
-    home_look_light: 'Templates and attributes are counted once Home health has been opened.',
+    home_look_light: 'Template traps and attributes are counted once Home health has been opened.',
     home_n_conf: { one: '{n} conflict', other: '{n} conflicts' },
     home_n_logic: { one: '{n} step that can\'t work as written', other: '{n} steps that can\'t work as written' },
     home_n_tpl: { one: '{n} template to look at', other: '{n} templates to look at' },
+    home_n_true: { one: '{n} template not true in a while', other: '{n} templates not true in a while' },
     home_n_gone: { one: '{n} reading what\'s gone', other: '{n} reading what\'s gone' },
     home_n_orph: { one: '{n} helper or blueprint nothing uses', other: '{n} helpers or blueprints nothing uses' },
     home_n_cfg: { one: '{n} in configuration', other: '{n} in configuration' },
@@ -3427,6 +3428,7 @@ export const STR = {
     tt_reading: 'Reading when each template was last true…',
     tt_off: 'Restart Home Assistant to finish updating Functions Board: this part needs the new version running.',
     tt_note: { one: 'The {n} template binary sensor or template trigger in your home, and when Home Assistant last saw it true. Not an error: a smoke alarm\'s is meant to stay false. Dismiss the ones that are fine.', other: 'The {n} template binary sensors and template triggers in your home, and when Home Assistant last saw each true. Not an error: a smoke alarm\'s is meant to stay false. Dismiss the ones that are fine.' },
+    tt_zero: 'Your home has no template binary sensors or template triggers.',
     tt_none: 'Every one has been true lately, or hasn\'t been watched for a week yet.',
     tt_missed: { one: '{n} couldn\'t be read from Home Assistant\'s history, so it is judged only by what Functions Board has kept itself.', other: '{n} couldn\'t be read from Home Assistant\'s history, so they are judged only by what Functions Board has kept itself.' },
     tt_sensor_week: '<b>{name}</b> hasn\'t been on in over a week',

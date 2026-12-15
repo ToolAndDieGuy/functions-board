@@ -101,7 +101,7 @@ class TemplateWatch:
         self._unsubs.append(hass.bus.async_listen(EVENT_STATE_CHANGED, self._on_state, event_filter=self._state_matters))
         self._unsubs.append(hass.bus.async_listen(EVENT_AUTOMATION_TRIGGERED, self._on_fired))
         self._unsubs.append(hass.bus.async_listen(EVENT_AUTOMATION_RELOADED, self._soon))
-        self._unsubs.append(hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, self._soon, event_filter=self._registry_matters))
+        self._unsubs.append(hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, self._on_registry, event_filter=self._registry_matters))
         if hass.is_running:
             self._soon()
         else:
@@ -179,6 +179,23 @@ class TemplateWatch:
                 changed = True
         if changed:
             self._save()
+
+    @callback
+    def _on_registry(self, event: Event) -> None:
+        """One removed is let go at once (another made under its entity ID a moment later is a new one, with nothing
+        kept of the old); one renamed keeps what was kept under its new entity ID. Then a look, as for any change."""
+        action, eid, changed = event.data.get("action"), event.data.get("entity_id"), False
+        for part in ("sensors", "autos"):
+            kept = self.data[part]
+            if action == "remove":
+                changed = kept.pop(eid, None) is not None or changed
+            elif action == "update" and (old := event.data.get("old_entity_id")) and old != eid and old in kept:
+                kept.setdefault(eid, kept.pop(old))
+                kept.pop(old, None)
+                changed = True
+        if changed:
+            self._save()
+        self._soon()
 
     @staticmethod
     @callback

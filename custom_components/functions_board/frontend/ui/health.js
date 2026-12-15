@@ -1,4 +1,4 @@
-import { P, T, ENTITY_RE, HEALTH_TABS, TRUE_WEEK, VIA_TEMPLATE, ago, lastOnFrom, notTrue, templateTriggers, tplSig, ORPHAN_DOMAINS, btn, unhtml, healthCounts, page, tabs, errText, esc, findConfigIssues, findConflicts, attrRefs, attrSeen, findAttrIssues, findGoneReads, findLogicIssues, findOrphans, findProblems, findRunIssues, findUnusedBlueprints, inputsOnly, row, section, tplFields, tplPlace, tplTraps } from '../lib/index.js';
+import { P, T, ENTITY_RE, HEALTH_ADDR, HEALTH_TABS, healthTabOf, TRUE_WEEK, VIA_TEMPLATE, ago, lastOnFrom, notTrue, templateTriggers, tplSig, ORPHAN_DOMAINS, btn, unhtml, healthCounts, page, tabs, errText, esc, findConfigIssues, findConflicts, attrRefs, attrSeen, findAttrIssues, findGoneReads, findLogicIssues, findOrphans, findProblems, findRunIssues, findUnusedBlueprints, inputsOnly, row, section, tplFields, tplPlace, tplTraps } from '../lib/index.js';
 
 // (0.34.0) the template traps Home health lists across the home: what stops a template or makes it wrong (not the notes,
 // and not a missing default, which Template Studio says where you're writing one)
@@ -28,7 +28,7 @@ export const healthPart = {
        ====================================================================================================== */
     // (0.37.0) Home health is a page (/-/health, a section as its next part): opening it goes there
     // (asked for again while it shows, it looks again: what closing and opening the dialog did)
-    _hhOpen(tab) { if (this._page && this._page.page === 'health') this._hhClosed(); this._showPage({ page: 'health', parts: tab ? [tab] : [] }); },
+    _hhOpen(tab) { if (this._page && this._page.page === 'health') this._hhClosed(); this._showPage({ page: 'health', parts: HEALTH_ADDR[tab] ? [HEALTH_ADDR[tab]] : [] }); },
     // the page drawn: a look starts when it's shown, and is kept while it shows (a tab is only what's in sight)
     _hhPage() {
       if (this._hh) { this._hhDraw(); return; }
@@ -48,12 +48,12 @@ export const healthPart = {
     },
     // the tab in sight: the one the address names, else the first with something to say
     _hhTab(n) {
-      const want = this._page && this._page.page === 'health' && this._page.parts[0];
-      if (HEALTH_TABS.includes(want)) return want;
+      const want = healthTabOf(this._page && this._page.page === 'health' && this._page.parts[0]);
+      if (want) return want;
       return HEALTH_TABS.find((k) => n && n[k] > 0) || HEALTH_TABS[0];
     },
     // (0.37.0) what Home says of the whole home: the counts of the newest look this session (the page's own, or a
-    // light one made for Home: no templates, no history), and when. null until there is one.
+    // light one made for Home: no template traps, no attributes), and when. null until there is one.
     _hhSummary() { return this._hhSum || null; },
     _hhPrime() {
       if (this._hhSumBusy || (this._hhSum && Date.now() - this._hhSum.at < 600000)) return;
@@ -111,7 +111,9 @@ export const healthPart = {
       const blueprints = findUnusedBlueprints(bps, read.logic);
       r.res = { conflicts, orphans, config, broken, runs, runsMissed: !Array.isArray(traces), logicIssues, gone, blueprints, tpl: null, attr: null, truth: null, looked: read.looked };
       r.logic = read.logic;
-      if (o.light) return;
+      // Home's light look counts the templates not true in a while too (the listener's times and a week of the sensors'
+      // history: a few calls); the traps and the attributes wait for the page
+      if (o.light) { r.res.truth = await this._hhTrueRead(read.logic, live); return; }
       if (live()) { r.busy = false; this._hhDraw(); }
       // every template's traps (each read by Home Assistant's own Jinja, a few at a time), and (0.35.0) the attributes
       // read held to the recorder's history: each drawn when it's ready
@@ -156,7 +158,7 @@ export const healthPart = {
     },
     _healthChange(t) {
       if (!t.classList || !t.classList.contains('hhsel')) return false;
-      this._showPage({ page: 'health', parts: [t.value] }, { replace: true });
+      this._showPage({ page: 'health', parts: [HEALTH_ADDR[t.value]] }, { replace: true });
       return true;
     },
     // a row's ⋮: the rest of its actions, kept until the dialog is drawn again (as Problems keeps its rows')
@@ -411,6 +413,7 @@ export const healthPart = {
       if (!r) return section({ key: 'true', title: T('tt_title'), body: `<p class="muted" role="status">${T('tt_reading')}</p>` });
       if (r.off) return section({ key: 'true', title: T('tt_title'), body: `<p class="muted">${T('tt_off')}</p>` });
       const dis = r.dismissed.length ? `<details class="ttdis"><summary>${esc(P('tt_dismissed_n', r.dismissed.length))}</summary>${r.dismissed.map((x) => this._hhTrueRow(x, 'health', true)).join('')}</details>` : '';
+      if (!r.n) return section({ key: 'true', title: this._hhHead(T('tt_title'), 0), body: this._hhNone(T('tt_zero')) });
       const body = `<p class="vnote">${P('tt_note', r.n)}</p>` + (r.missed ? `<p class="hhbad" role="status">${esc(P('tt_missed', r.missed))}</p>` : '')
         + (r.list.length ? r.list.map((x) => this._hhTrueRow(x, 'health', false)).join('') : this._hhNone(T('tt_none'))) + dis;
       return section({ key: 'true', title: this._hhHead(T('tt_title'), r.list.length), body });

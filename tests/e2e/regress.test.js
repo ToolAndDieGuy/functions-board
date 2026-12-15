@@ -1222,12 +1222,13 @@ test('0.37.0 Templates not true in a while: the integration hears a real templat
   await openFn(page, /garage/i);
   const SRC = 'input_boolean.vacation_mode';
   await svc(page, 'input_boolean', 'turn_off', {}, { entity_id: SRC });
+  // (names of this attempt's own: a second attempt must not read what the first left in the integration)
+  const id = 'fb37_tw_' + Date.now().toString(36);
   const f0 = await api(page, 'POST', 'config/config_entries/flow', { handler: 'template' });
   const f1 = await api(page, 'POST', `config/config_entries/flow/${f0.flow_id}`, { next_step_id: 'binary_sensor' });
-  await api(page, 'POST', `config/config_entries/flow/${f1.flow_id}`, { name: 'FB37 away', state: `{{ is_state('${SRC}', 'on') }}` });
-  const id = 'fb37_tw_' + Date.now().toString(36);
-  await api(page, 'POST', 'config/automation/config/' + id, { alias: 'FB37 when away', triggers: [{ trigger: 'template', value_template: `{{ is_state('${SRC}', 'on') }}` }], actions: [] });
-  const SENSOR = 'binary_sensor.fb37_away', AUTO = 'automation.fb37_when_away';
+  await api(page, 'POST', `config/config_entries/flow/${f1.flow_id}`, { name: 'Away ' + id, state: `{{ is_state('${SRC}', 'on') }}` });
+  await api(page, 'POST', 'config/automation/config/' + id, { alias: 'When away ' + id, triggers: [{ trigger: 'template', value_template: `{{ is_state('${SRC}', 'on') }}` }], actions: [] });
+  const SENSOR = 'binary_sensor.away_' + id, AUTO = 'automation.when_away_' + id;
   await until(() => page.evaluate(([a, b]) => { const s = document.querySelector('home-assistant').hass.states; return (s[a] && s[b]) || null; }, [SENSOR, AUTO]), 20000);
   const watch = () => ws(page, { type: 'functions_board/template_watch' });
   // noted a moment after they appear (the integration looks ten seconds after something changes), not true yet
@@ -1241,8 +1242,11 @@ test('0.37.0 Templates not true in a while: the integration hears a real templat
   check('0.37.0 real HA: when the template turns true, the sensor\'s turning on and the automation\'s start by its template trigger are both kept',
     !!heard && heard.sensors[SENSOR].on >= heard.sensors[SENSOR].first && heard.autos[AUTO].fired >= heard.autos[AUTO].first && heard.now >= heard.autos[AUTO].fired, heard && { s: heard.sensors[SENSOR], a: heard.autos[AUTO] });
   // what Home Assistant itself writes for that run: the source the board reads from the logbook
-  const rows = await ws(page, { type: 'logbook/get_events', start_time: new Date(Date.now() - 600000).toISOString(), entity_ids: [AUTO] });
-  check('0.37.0 real HA: the run\'s source in the logbook ends "via template", as the board reads it', rows.some((r) => r.entity_id === AUTO && typeof r.source === 'string' && / via template$/.test(r.source)), rows.map((r) => r.source));
+  // (the recorder writes every few seconds: the row is there a moment after the run)
+  const via = (rows) => rows.some((r) => r.entity_id === AUTO && typeof r.source === 'string' && / via template$/.test(r.source));
+  const rows = (await until(async () => { const r = await ws(page, { type: 'logbook/get_events', start_time: new Date(Date.now() - 600000).toISOString(), entity_ids: [AUTO] }); return via(r) ? r : null; }, 30000, 500))
+    || await ws(page, { type: 'logbook/get_events', start_time: new Date(Date.now() - 600000).toISOString(), entity_ids: [AUTO] });
+  check('0.37.0 real HA: the run\'s source in the logbook ends "via template", as the board reads it', via(rows), rows.map((r) => r.source));
   // Home health reads it all and lists neither (both were just true)
   await fbq(page, '.lnav [data-act="hh-open"]').click();
   const truth = await until(() => el(page, (b) => (b._hh && b._hh.res && b._hh.res.truth) || null), 60000).catch(() => null);

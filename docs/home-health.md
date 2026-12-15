@@ -1,7 +1,7 @@
 # Home health
 
-**Home health**, in the list's **Tools**, is what's worth a look across the whole home, where [Problems](problems.md)
-shows one function. None of it is an error by itself, and nothing in it means something is safe to remove.
+**Home health**, in the left column, is what's worth a look across the whole home, where [Problems](problems.md)
+shows one function. [Home](home.md) shows its counts. None of it is an error by itself, and nothing in it means something is safe to remove.
 [All the documentation](README.md).
 
 - [Opening it](#opening-it)
@@ -18,8 +18,10 @@ shows one function. None of it is an error by itself, and nothing in it means so
 
 ## Opening it
 
-**Tools → Home health** opens a dialog in sections. It reads everything once when it opens ("Looking through every
-automation, script, helper, flow and dashboard…") and changes nothing. Each line has:
+**Home health** in the left column opens its page (its address ends `/-/health`). Its sections are tabs, each with its
+count and an address of its own (`/-/health/conflicts`, `/-/health/templates`), so a link or a bookmark can point at
+one; on a phone the tabs are one list. It reads everything once when it opens ("Looking through every automation, script, helper, flow and
+dashboard…") and changes nothing. Pressing **Home health** again while it shows looks again. Each line has:
 
 - **Show** or **Problems**: the item on its function's board, or that function's problems;
 - **Open**, **Edit**, **Settings** or **Runs**: Home Assistant's own page for that item;
@@ -40,7 +42,7 @@ sent to your devices.
   else it found isn't known.
 
 **Do it after Home Assistant updates.** When the board sees that Home Assistant's version has changed since every
-function was last checked, the **Home health** button in Tools gets a dot, and the dialog says "Home Assistant was
+function was last checked, **Home health** in the left column gets a dot, and the page says "Home Assistant was
 updated from 2026.12.1 to 2026.12.2 since every function was last checked."
 
 A function with no saved checks has nothing to check. [Testing](testing.md) explains how to make good ones.

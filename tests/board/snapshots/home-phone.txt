@@ -1,4 +1,4 @@
-style {123118 chars, #6443f888}
+style {123372 chars, #c1fbaca3}
 div.board.compact.m-panel.nolist.onpage.pc style="--fb-barh: #;"
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -373,14 +373,17 @@ Related, not in this function. Select it to add it."
       div.drawer hidden role="complementary"
       div.page
         div.home.pg
-          p.pglead | Every function in this home, the ones that need you first.
+          header.hmhd
+            p.pglead | Every function in this home, the ones that need you first.
+            a.dhelp.fbb.fbb-icon aria-label="Help: this page (opens the documentation in a new tab)" href="https://github.com/ToolAndDieGuy/functions-board/blob/v<version>/docs/home.md" title="Help: this page (opens the documentation in a new tab)"
+              ha-icon icon="mdi:help-circle-outline"
           section.hlook aria-labelledby="fbhomelook"
             div.hlt
               h2 | Worth a look
               div.hlks
                 button.fbtag.fbtag-blue.hlk data-act="home-look" data-v="orph" | 1 helper or blueprint nothing uses
                 button.fbtag.fbtag-amber.hlk data-act="home-look" data-v="cfg" | 1 in configuration
-              span.hlnote.muted | As of <dur>. Templates and attributes are counted once Home health has been opened.
+              span.hlnote.muted | As of <dur>. Template traps and attributes are counted once Home health has been opened.
             div.hla
               button.fbb.fbb-primary data-act="hh-open" type="button"
                 ha-icon icon="mdi:heart-pulse"

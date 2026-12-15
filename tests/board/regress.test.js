@@ -5436,10 +5436,11 @@ test('0.25.0 Home health: check every function, conflicts, helpers nothing uses,
     tab.at === '/functions/-/health/runs' && tab.sel && tab.sel.v === 'runs' && tab.shown.join() === 'runs' && tab.title === 'Home health' && tab.tabs === 7 && tab.pick, tab);
   const hist = await page.evaluate(() => history.length);
   await fbq(page, '.page .hhtabs [data-v="orph"]').click();
-  await until(() => el(page, (b) => (b._page.parts[0] === 'orph') || null), 5000);
+  await until(() => el(page, (b) => (b._page.parts[0] === 'unused') || null), 5000);
   const tab2 = await el(page, (b) => ({ at: location.pathname, shown: [...b._$.page.querySelectorAll('.hhpanel:not([hidden])')].map((x) => x.dataset.key), kept: !!(b._hh && b._hh.res) }));
+  check('0.37.0 a section\'s address is a word, not the board\'s own short name for it', tab2.at === '/functions/-/health/unused' && !/orph/.test(tab2.at), tab2.at);
   check('0.37.0 another tab is another address in the same place in history, with the look kept (nothing read again)',
-    tab2.at === '/functions/-/health/orph' && tab2.shown.join() === 'orph' && tab2.kept && (await page.evaluate(() => history.length)) === hist, { tab2, hist });
+    tab2.at === '/functions/-/health/unused' && tab2.shown.join() === 'orph' && tab2.kept && (await page.evaluate(() => history.length)) === hist, { tab2, hist });
   await page.goBack();
   await until(() => el(page, (b) => (b._page && b._page.page === 'home') || null), 8000);
   check('0.37.0 Back from Home health is Home, and its look is let go', await el(page, (b) => !b._hh && location.pathname === '/functions'));
@@ -6347,7 +6348,7 @@ test('0.34.0 Home health: what can\'t work as written, templates, what reads wha
   const orph = await text('orph');
   check('0.34.0 a blueprint nothing uses is listed with the helpers nothing uses', /blueprint nothing uses/.test(orph), orph);
   // Explain opens on the template found, its trap there
-  await el(page, (b) => b._showPage({ page: 'health', parts: ['tpl'] }, { replace: true }));
+  await el(page, (b) => b._showPage({ page: 'health', parts: ['templates'] }, { replace: true }));
   await fbq(page, '.page .fbsec[data-key="tpl"] [data-act="hh-explain"]').first().click();
   const ex = await until(() => el(page, (b) => (b._tx && b._tx.traps && b._tx.traps.length && b._tx.traps.map((t) => t.id)) || null), 15000).catch(() => null);
   check('0.34.0 Explain opens on the template, with its trap', !!ex && ex.includes('text_vs_number'), ex);
@@ -7096,6 +7097,13 @@ test('0.37.0 Templates not true in a while: a week from the recorder, a month fr
     autos: { 'automation.fb37_warm': { first: now - 40 * DAY, fired: null }, [gAuto]: { first: now - 40 * DAY, fired: null } } };
   fake.history = (from, to, ids) => Object.fromEntries(ids.map((id) => [id, id === 'binary_sensor.fb37_hist' ? [{ s: 'off', lu: from / 1000 }, { s: 'on', lu: now - 3 * DAY }, { s: 'off', lu: now - 3 * DAY + 60 }]
     : id === 'binary_sensor.fb37_new' ? [] : [{ s: 'off', lu: from / 1000 }]]));
+
+  // Home's light look counts them by themselves, before the traps are read, and its tag opens the Templates section
+  await el(page, (b) => { b._hhSum = null; b._hhTrueKept = null; return b._showPage({ page: 'home', parts: [] }); });
+  await el(page, (b) => b._hhPrime());
+  const early = (await until(() => el(page, (b) => { const t = b._$.page.querySelector('.hlook [data-act="home-look"][data-v="tpl"]'); return t ? { text: t.textContent, n: b._hhSum.n, kept: b._hhTrueKept ? b._hhTrueKept.list.length : -1 } : null; }), 20000).catch(() => null)) || { text: '', n: {}, kept: -1 };
+  check('0.37.0 Home\'s light look counts the templates not true in a while by themselves: the traps aren\'t read yet, and no number stands for them',
+    early.n.tpl === null && early.n.truth === early.kept && early.kept >= 3 && early.text === early.kept + ' templates not true in a while', JSON.stringify(early));
 
   await fbq(page, '.lnav [data-act="hh-open"]').click();
   const sec = () => el(page, (b) => { const x = b._$.page.querySelector('.fbsec[data-key="true"]'); return x ? { text: x.textContent.replace(/\s+/g, ' '), rows: [...x.querySelectorAll(':scope > .fbrow')].map((r) => ({ key: r.dataset.key, text: r.textContent.replace(/\s+/g, ' '), acts: [...r.querySelectorAll('[data-act]')].map((a) => a.textContent.trim()) })), dis: [...x.querySelectorAll('.ttdis .fbrow')].map((r) => r.dataset.key) } : null; });

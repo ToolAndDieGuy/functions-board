@@ -24,15 +24,18 @@ Every part of the Functions page, from left to right. [All the documentation](RE
 
 ## The function list
 
-The column on the left lists your functions. Each row has the function's icon and color, its name, what it holds
+The column on the left starts with [Home](home.md) and the pages for the whole home: [Home health](home-health.md),
+[Labels](labels.md), [Snapshots](snapshots.md), [Replace entity / device](replace.md) and
+[Template Studio](template-studio.md). Each is a page with its own address, so the browser's Back and Forward work and
+a page can be bookmarked. Under them the column lists your functions; only that part scrolls. Each row has the function's icon and color, its name, what it holds
 ("3 automations · 1 script · 2 helpers") and, when it has any, a red count of its [problems](problems.md). Click a
 row to open the function; the one open is highlighted.
 
 - **+** at the top makes a [new function](getting-started.md#or-start-a-function-by-hand).
 - **⋮** on a row (point at it to see it) opens the function's menu:
   - **Edit name, icon, color**: changes the Home Assistant label behind it (and its description).
-  - **Hide from board**: takes the function off the list. Its label, everything in it and its layout stay; **Import →
-    Labels** brings it back, and Undo does too.
+  - **Hide from board**: takes the function off the list. Its label, everything in it and its layout stay; [Sort into
+    functions](import.md) → **Labels** brings it back, and Undo does too.
   - **Delete function…** (Full manager): deletes the label and the layout; the items stay where they are, without the
     label.
   - **Delete function and its items…** (Full manager): also deletes its automations, scripts and helpers, after
@@ -41,10 +44,8 @@ row to open the function; the one open is highlighted.
 
 At the foot of the list:
 
-- **Tools**: [Template Studio](template-studio.md), [Replace entity / device](replace.md),
-  [Snapshots](snapshots.md), [Home health](home-health.md), the [Import manager](import.md), and **Help and
-  diagnostics** (what the board changes, where its data is kept, links to this documentation, and the
-  [diagnostics file](troubleshooting.md#the-diagnostics-file)).
+- **Help and diagnostics**: what the board changes, where its data is kept, links to this documentation, and the
+  [diagnostics file](troubleshooting.md#the-diagnostics-file).
 - The board's version, and its mode. In Organize only, **Organize only: change** explains the difference and opens
   the integration's options.
 
@@ -257,7 +258,8 @@ steps are kept until you leave the page. More: [Snapshots and Undo](snapshots.md
 
 On a phone, a tablet or a small dashboard column the board works the same, laid out for the space:
 
-- The function list opens from the list button at the top left and closes when you pick a function.
+- The left column opens from the list button at the top left and closes when you pick a page or a function.
+- Pages stack into one column, with their main button in a bar at the foot.
 - The toolbar is a bar along the bottom.
 - Swipe to move around; pinch to zoom; hold a box for half a second to move it.
 - Drawers and dialogs fill the screen.

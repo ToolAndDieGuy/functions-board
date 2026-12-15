@@ -87,8 +87,8 @@ of [versions](versions.md) and [snapshots](snapshots.md).
 
 [Home health](home-health.md) has **Check every function**: it replays every function's saved checks, one function
 after another, and lists the functions with a check that failed, couldn't tell, or couldn't be replayed. Do it after Home Assistant updates. When the board sees
-that Home Assistant's version has changed since every function was last checked, the **Home health** button in Tools is
-marked, and the dialog says from what version to what.
+that Home Assistant's version has changed since every function was last checked, **Home health** in the left column is
+marked, and its page says from what version to what.
 
 ## Tests
 

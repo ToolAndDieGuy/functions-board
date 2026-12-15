@@ -22,8 +22,9 @@ With no functions yet there is no Home: the board shows the welcome, and [Import
 templates to look at, what reads something that's gone, helpers and blueprints nothing uses, configuration, runs.
 
 - Home looks at the whole home by itself a moment after it shows, and says when ("As of 2 minutes ago").
-- Templates and attributes take longer to read, so they're counted only once Home health has been opened. Home never
-  shows a number it hasn't worked out.
+- Template traps and attributes take longer to read, so they're counted only once Home health has been opened. Until
+  then Home counts the [templates not true in a while](home-health.md#templates-not-true-in-a-while) by themselves.
+  Home never shows a number it hasn't worked out.
 - **Check every function** runs every function's saved checks, and the line beside it says how the last run did.
 - None of it is an error by itself, and nothing here means something is safe to remove.
 

@@ -199,7 +199,8 @@ label; American English; the toolbar keeps its words.
 - **Versions**: `node scripts/bump.js X.Y.Z` updates the manifest, the board's `VERSION` and the CHANGELOG
   heading (it writes today's UTC date; fix it to the local date if they differ). Each release gets a CHANGELOG
   entry written for users. Changes not yet given a version go under `## Unreleased` at the top of the CHANGELOG;
-  `bump.js` turns that into the version's entry.
+  `bump.js` turns that into the version's entry, and a pre-release's entry into the next pre-release's or the release's
+  (one entry for 0.37.0b1, 0.37.0b2 and 0.37.0, with what was written under `## Unreleased` since at its top).
 - **Releases are automatic** (`.github/workflows/release.yml`): when a push to `main` passes Validate and the
   manifest's version has no tag yet, it tags `vX.Y.Z` and publishes the GitHub release HACS installs from, with
   that version's CHANGELOG section as the notes. So bump the version only when you mean to release, and in a
@@ -576,7 +577,7 @@ label; American English; the toolbar keeps its words.
   the look when the page shows and keeps it while it does; `_hhDraw` draws every section and shows one
   (`HEALTH_TABS`, `healthCounts(res)` in `lib/health.js`; `hh-tab` and the phone's `.hhsel` replace the address);
   `_hhOpen` while it shows looks again. Home's card reads `_hhSummary()` (`_hhSum`: the page's own look, or
-  `_hhPrime`'s light one, `_hhLoad(r, { light })`: no templates, no history) and `_hhRunLine()`; `healthRun.fns` keeps
+  `_hhPrime`'s light one, `_hhLoad(r, { light })`: no template traps, no attributes) and `_hhRunLine()`; `healthRun.fns` keeps
   how each function's checks did (`_hhRunOf`), for its card's `check` tag.
   **Labels, Snapshots and Replace as pages** (step 4): `page()` takes `title` and `back` for a view under a page's
   first; a page's foot is `dialogFoot` (`cancel: false` where the way back is at the top), and `modal-cancel` inside
@@ -608,7 +609,8 @@ label; American English; the toolbar keeps its words.
   board under the page, else Home (the studio's three saves use it).
   **Templates not true in a while** (step 7): `tplwatch.py` (`TemplateWatch`, `.storage/functions_board.tplwatch`
   through `Kept`): it only listens (a template binary sensor turning on, `automation_triggered` whose `source` ends
-  " via template"; a look at which there are 10 s after a registry change or an automation reload), keeps `since`,
+  " via template"; a look at which there are 10 s after a registry change or an automation reload; one removed from the registry is
+  let go at once and one renamed keeps its times, `_on_registry`), keeps `since`,
   `sensors {first, on}`, `autos {first, fired}` and the shared `dismissed {key: {level, sig, at}}`, writes at most
   every 30 s, and is in the diagnostics as counts only. `functions_board/template_watch` and
   `/template_watch_dismiss` (a `tplwatch` notice to other boards). `lib/tpltrue.js` is the rule, pure:
@@ -619,7 +621,8 @@ label; American English; the toolbar keeps its words.
   the logbook's runs "via template" for one with other triggers that ran this week; kept in `_hhTrueKept` for
   Problems (`_hhTruePrime`, `_hhTrueOf(label)`, the `.ptrue` section under the quiet automations). Rows `tt-explain`,
   `tt-dismiss`, `tt-back`. An integration from before this (updated, not restarted) has no such command: the part says
-  to restart. They count in the Templates tab's number; Home's light look doesn't read them.
+  to restart. They count in the Templates tab's number; Home's light look reads them too and, until the traps are read, Home counts
+  them by themselves (`healthCounts`' `truth`, `home_n_true`).
 - **Labels** (0.36.0, `lib/labels.js`, `ui/labels.js`, part `labels`, owns `_lm`; the list's Tools): `labelUsage` (every
   label's holders by `LABEL_KINDS`, from the registries the board holds), `labelsAlike` (`labelKey`: case, spaces,
   punctuation and a plural's s aside), `mergeWrites`, `labelWrite`. Views `list` | `one` (holders with ticks, Home
