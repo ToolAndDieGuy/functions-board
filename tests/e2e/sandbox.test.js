@@ -131,7 +131,7 @@ test('sandbox', async ({ browser }) => {
   });
   check('0.7.1 temporary boxes don\'t sit on the board\'s boxes', ghostClear);
   // stepping: back one, a row in the timeline, and the box it's at
-  await fbq(page, '.litbar [data-act="flow-prev"]').click();
+  await fbq(page, '.litbar [data-act="tl-back"]').click();
   const back = await el(page, (b) => { const f = b._flow, on = b._$.drawer.querySelector('.sbtl .dbrow.on'); return { at: f.at, n: f.steps.length, row: on && +on.dataset.id === f.steps[f.at].e.id }; });
   check('0.7.1 ◀ goes back a step, and the timeline follows', back.at === back.n - 2 && back.row, back);
   const trigId = await el(page, (b) => b._flow.steps.find((s) => s.e.kind === 'trigger' && s.e.key === 'automation.garage_left_open').e.id);
@@ -140,7 +140,7 @@ test('sandbox', async ({ browser }) => {
   check('0.7.1 clicking a row in the timeline goes to that step on the board', jumped.cur === trigId && /left open triggered/.test(jumped.bar) && jumped.now === 'automation.garage_left_open', jumped);
   // the view follows the steps: moved far off, going to a step brings its boxes back into view
   await el(page, (b) => { b._view = { k: 1, x: -20000, y: -20000 }; b._applyView(); });
-  await fbq(page, '.litbar [data-act="flow-next"]').click();
+  await fbq(page, '.litbar [data-act="tl-fwd"]').click();
   await page.waitForTimeout(700);
   const seen = await el(page, (b) => {
     const s = b._flow.steps[b._flow.at], k = s.box || s.links[0].b, n = k[0] === '~' ? b._$.flow.querySelector(`.ghost[data-g="${CSS.escape(k)}"]`) : b._els.get(k);

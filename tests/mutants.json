@@ -7738,10 +7738,10 @@
  {
   "name": "timeline: a failed check reads as passed (0.37.0)",
   "file": "custom_components/functions_board/frontend/lib/timeline.js",
-  "find": "kind === 'cond' ? (e.ok ? 'ok' : 'muted') : ''",
-  "replace": "kind === 'cond' ? 'ok' : ''",
+  "find": "case 'cond': return e.ok ? 'ok' : 'err';",
+  "replace": "case 'cond': return 'ok';",
   "suite": "timeline",
-  "expect": "a check that passed and one that didn't"
+  "expect": "by tone, as the sandbox colors them"
  },
  {
   "name": "timeline: the sandbox's cause is dropped (0.37.0)",
@@ -8042,5 +8042,82 @@
   "suite": "board-regress",
   "only": "0.26.0 Why",
   "expect": "0.37.0 ... the drawer closed, it is there over the list"
+ },
+ {
+  "name": "timeline: what you did in the sandbox reads as an action called (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/timeline.js",
+  "find": "call: 'call', did: 'user',",
+  "replace": "call: 'call', did: 'call',",
+  "suite": "timeline",
+  "expect": "the sandbox's log by kind"
+ },
+ {
+  "name": "timeline: a warned note of the sandbox has no tone (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/timeline.js",
+  "find": "default: return e.warn ? 'warn' : '';",
+  "replace": "default: return '';",
+  "suite": "timeline",
+  "expect": "by tone, as the sandbox colors them"
+ },
+ {
+  "name": "timeline: a sandbox run that failed reads as finished (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/timeline.js",
+  "find": "case 'run': return e.outcome === 'error' ? 'err' :",
+  "replace": "case 'run': return e.outcome === 'error' ? 'ok' :",
+  "suite": "timeline",
+  "expect": "a run's end is a run"
+ },
+ {
+  "name": "timeline: an action the sandbox doesn't know isn't warned (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/timeline.js",
+  "find": "case 'call': return e.unknown && !e.msg ? 'warn' : '';",
+  "replace": "case 'call': return '';",
+  "suite": "timeline",
+  "expect": "a run's end is a run"
+ },
+ {
+  "name": "sandbox: its rows lose the sandbox's own kind (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "find": "own = row.kind === e.kind ? '' : 'k-' + e.kind;",
+  "replace": "own = '';",
+  "suite": "board-regress",
+  "only": "0.37.0 The timeline: the sandbox",
+  "expect": "0.37.0 ... each with its kind from the one model"
+ },
+ {
+  "name": "sandbox: the steps of what you did aren't numbered in their rows (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "find": "lead: fn ? `<i class=\"fsn\">${fn}</i>` : '', icon: ic,",
+  "replace": "lead: '', icon: ic,",
+  "suite": "board-regress",
+  "only": "0.37.0 The timeline: the sandbox",
+  "expect": "0.37.0 ... the steps of what you did numbered"
+ },
+ {
+  "name": "sandbox: the step bar's steps go nowhere (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "find": "if (at.id != null && at.id !== f.at) this._flowGo(at.id, true);",
+  "replace": "if (at.id != null && at.id !== f.at) this._flowGo(f.at, true);",
+  "suite": "board-regress",
+  "only": "0.37.0 The timeline: the sandbox",
+  "expect": "0.37.0 Step back: one step earlier"
+ },
+ {
+  "name": "timeline: the step bar hands the sandbox's steps to nobody (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/timeline.js",
+  "find": "else if (which === 'flow') this._flowStep(dir);",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.37.0 The timeline: the sandbox",
+  "expect": "0.37.0 Step back: one step earlier"
+ },
+ {
+  "name": "timeline: a row's tone gives it no color (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/timeline.js",
+  "find": "${TONE[r.tone] ? ' ' + TONE[r.tone] : ''}${o.cls ? ' ' + o.cls : ''}${o.on ? ' on' : ''}\"${o.attrs || ''}>`",
+  "replace": "${o.cls ? ' ' + o.cls : ''}${o.on ? ' on' : ''}\"${o.attrs || ''}>`",
+  "suite": "board-regress",
+  "only": "0.37.0 The timeline: the sandbox",
+  "expect": "0.37.0 ... colored as before"
  }
 ]

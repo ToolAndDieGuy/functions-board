@@ -9,10 +9,13 @@ import { btn, esc, T } from '../lib/index.js';
 const TONE = { err: 'red', warn: 'amber', run: 'blue', muted: 'muted' };
 export const timelinePart = {
     // r: a timeline row (lib/timeline.js). o: { time, icon, main, sub, on, cls, attrs } - the words and the time as the
-    // list writes them, whether it's the one picked, and what the list needs on the button (its action, its ids)
+    // list writes them, whether it's the one picked, and what the list needs on the button (its action, its ids).
+    // A list with more to say: lead (markup before the time: a step's number), extra (markup under the words: a
+    // caveat, a button of the row's own), plain (a row that isn't pressed: a div, so it can hold a button).
     _tlRowHtml(r, o) {
-      return `<button class="dbrow k-${esc(r.kind)}${TONE[r.tone] ? ' ' + TONE[r.tone] : ''}${o.cls ? ' ' + o.cls : ''}${o.on ? ' on' : ''}"${o.attrs || ''}>`
-        + `<span class="rt">${esc(o.time)}</span><ha-icon icon="${esc(o.icon)}"></ha-icon><span class="dm"><b>${esc(o.main)}</b>${o.sub ? `<span>${esc(o.sub)}</span>` : ''}</span></button>`;
+      const tag = o.plain ? 'div' : 'button';
+      return `<${tag} class="dbrow k-${esc(r.kind)}${TONE[r.tone] ? ' ' + TONE[r.tone] : ''}${o.cls ? ' ' + o.cls : ''}${o.on ? ' on' : ''}"${o.attrs || ''}>`
+        + `<span class="rt">${o.lead || ''}${esc(o.time)}</span><ha-icon icon="${esc(o.icon)}"></ha-icon><span class="dm"><b>${esc(o.main)}</b>${o.sub ? `<span>${esc(o.sub)}</span>` : ''}${o.extra || ''}</span></${tag}>`;
     },
     // which: whose list it steps (_tlGo hands the step to it). at: { n, of } as tlStep gives it, in time order: back is
     // towards what came first. A button at its end is off. what: the step picked in words, spoken with its number.
@@ -29,7 +32,8 @@ export const timelinePart = {
     // pressed is off now (an end was reached), it goes to the one that leads away from that end.
     _tlGo(which, dir) {
       if (which === 'cause') this._causeGo(dir);
-      const bar = this._$.drawer.querySelector('.tlbar');
+      else if (which === 'flow') this._flowStep(dir);
+      const own = this.shadowRoot.querySelector(`.tlbar [data-tl="${which}"]`), bar = own && own.closest('.tlbar');
       if (!bar) return;
       const act = { first: 'tl-first', back: 'tl-back', forward: 'tl-fwd', last: 'tl-last' }, away = { first: 'forward', back: 'forward', forward: 'back', last: 'back' };
       const b = bar.querySelector(`[data-act="${act[dir]}"]`), to = b && b.disabled ? bar.querySelector(`[data-act="${act[away[dir]]}"]`) : b;

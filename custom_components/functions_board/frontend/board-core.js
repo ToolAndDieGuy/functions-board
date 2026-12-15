@@ -3181,8 +3181,6 @@ export class FunctionsBoard extends HTMLElement {
           'lit-clear': () => { this._clearLit(); this._dbgSel = null; this._renderDbg(); },
           'lit-replay': () => { if (this._litSteps) this._lightSteps(this._litSteps, this._litRun); },
           'flow-go': (el) => { this._flowGo(+el.dataset.i, true); },
-          'flow-prev': () => { if (this._flow) this._flowGo(this._flow.at - 1, true); },
-          'flow-next': () => { if (this._flow) this._flowGo(this._flow.at + 1, true); },
           'flow-play': () => { this._flowPlay(); },
           'flow-undo': () => { if (this._flow && this._flow.act && this._sbx) this._sbxRewind(this._flow.act.step0); },
           'flow-ghost': (el) => { const f = this._flow, i = f ? f.steps.findIndex((x) => x.box === el.dataset.g || x.links.some((l) => l.a === el.dataset.g || l.b === el.dataset.g)) : -1; if (i >= 0) this._flowGo(i, true); },

@@ -821,10 +821,13 @@ circle.fdot{fill:var(--fb-blue);stroke:var(--card-background-color);stroke-width
 .flow .fwait ha-icon{--mdc-icon-size:13px}
 .flow .fsay{position:absolute;transform:translate(-50%,-100%);width:max-content;max-width:380px;padding:var(--fb-s1) var(--fb-s2);border-radius:var(--fb-r1);box-sizing:border-box;background:var(--card-background-color);border:1.5px solid color-mix(in srgb,var(--fb-blue) 35%,transparent);color:var(--primary-text-color);font-size:var(--fb-t-sm);line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:var(--fb-e1);pointer-events:auto;z-index:3}
 .litbar.flowbar{flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:var(--fb-s2)}
-.litbar.flowbar .fhead{display:flex;align-items:center;gap:var(--fb-s2);min-width:0}
-.litbar.flowbar .fhead .fcur{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:var(--fb-w-strong)}
-.litbar.flowbar .fhead .fpos{color:var(--secondary-text-color);white-space:nowrap}
-.litbar.flowbar .fhead button{padding:var(--fb-s1) var(--fb-s2);display:inline-flex;align-items:center}
+.litbar.flowbar .fhead{display:flex;align-items:center;gap:var(--fb-s1) var(--fb-s2);min-width:0;flex-wrap:wrap}
+.litbar.flowbar .fhead .fcur{flex:1 1 90px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:var(--fb-w-strong)}
+.litbar.flowbar .fhead button{padding:var(--fb-s1) var(--fb-s2);display:inline-flex;align-items:center;white-space:nowrap}
+.litbar.flowbar .fhead .fbtns{display:flex;align-items:center;gap:var(--fb-s2);margin-left:auto}
+.litbar .tlbar{flex:none}
+.litbar .tlbar .tlpos{white-space:nowrap}
+.litbar.flowbar .fhead .tlbar button.fbb-icon{padding:0;border:0;border-radius:var(--fb-r-pill)}
 .litbar.flowbar .fsteps{display:flex;flex-wrap:nowrap;align-items:center;gap:2px;overflow-x:auto;padding-bottom:var(--fb-s1)}
 .litbar.flowbar .fsteps .larr{flex:none}
 .litbar button.fstep{flex:none;white-space:nowrap;border:0;padding:2px var(--fb-s2);border-radius:var(--fb-r1);background:none;font-size:var(--fb-t-sm);color:var(--secondary-text-color);display:inline-flex;align-items:center;gap:var(--fb-s1)}

@@ -186,7 +186,8 @@ Whatever you do is played on the board step by step:
 - a state trigger with From and no To that fires on a change *into* a state it lists under From (`from: [off, on]`
   fires both ways) is pointed out in the timeline, with **Dismiss** beside it.
 
-The bar under the board steps through it: **◀ ▶**, **Replay** (play it again), **Back to before this** (the sandbox
+The bar under the board steps through it: **first**, **back**, **forward** and **last** (the same step bar as
+[Why?](debugging.md#why-is-it-on)), with where you are ("Step 9 of 10"), **Replay** (play it again), **Back to before this** (the sandbox
 as it was before the step you're on) and **Clear**. Clicking a row in the drawer goes to that step.
 
 ## Timeline, States, Explore and Coverage

@@ -35,9 +35,14 @@ const { check } = require('./lib/check');
     { id: 4, t: 100, kind: 'call', key: 'automation.start', cause: 2 }, { id: 5, t: 100, kind: 'state', key: 'timer.open', to: 'active', cause: 4 }, { id: 6, t: 100, kind: 'cond', key: 'automation.left', cause: 5, ok: false },
     { id: 7, t: 100, kind: 'note', warn: true, text: 'stopped' }, { id: 8, t: 400, kind: 'event', key: 'event:timer.finished', cause: 5 }, { id: 9, t: 400, kind: 'mqtt', key: 'mqtt:a/b', cause: 8 }, { id: 10, t: 400, kind: 'pause', key: 'automation.left', cause: 8 }, { id: 11, t: 400, kind: 'did', key: 'device:x', by: 'you' }];
   const rows = log.map(tlFromSandbox);
-  check('the sandbox\'s log by kind: a change, a start (a run), a check, an action (and a press), an event (and an MQTT message), a wait, a note',
-    rows.map((r) => r.kind).join() === 'state,run,cond,call,state,cond,note,event,event,wait,call', rows.map((r) => r.kind));
-  check('a check that passed and one that didn\'t, and a warning, by tone', rows[2].tone === 'ok' && rows[5].tone === 'muted' && rows[6].tone === 'err' && rows[0].tone === '');
+  check('the sandbox\'s log by kind: a change, a start (a run), a check, an action, an event (and an MQTT message), a wait, a note, and what you did as a person\'s doing',
+    rows.map((r) => r.kind).join() === 'state,run,cond,call,state,cond,note,event,event,wait,user', rows.map((r) => r.kind));
+  check('by tone, as the sandbox colors them: a check met and one not met, a warned note, a start and a pause as going, a plain change none',
+    rows[2].tone === 'ok' && rows[5].tone === 'err' && rows[6].tone === 'warn' && rows[1].tone === 'run' && rows[9].tone === 'run' && rows[0].tone === '' && rows[10].tone === '', rows.map((r) => r.tone));
+  const more = [{ id: 20, kind: 'run', key: 'automation.a', outcome: 'finished' }, { id: 21, kind: 'run', key: 'automation.a', outcome: 'error' }, { id: 22, kind: 'run', key: 'automation.a', outcome: 'stopped' }, { id: 23, kind: 'call', svc: 'x.y', unknown: true },
+    { id: 24, kind: 'call', svc: 'notify.me', unknown: true, msg: 'hi' }, { id: 25, kind: 'ask', text: 'Did it open?' }, { id: 26, kind: 'note', text: 'plain' }, { id: 27, kind: 'state', key: 'light.a', warn: true }].map(tlFromSandbox);
+  check('a run\'s end is a run: finished, failed, stopped; an action it doesn\'t know warns unless it is a message; a question waits for you, as a warning; a note that isn\'t warned has no tone',
+    more.map((r) => r.kind + ':' + r.tone).join() === 'run:ok,run:err,run:muted,call:warn,call:,wait:warn,note:,state:', more.map((r) => r.kind + ':' + r.tone));
   check('each row carries its cause (none for what you did yourself)', rows[0].cause === null && rows[4].cause === 4 && rows[8].cause === 8 && rows[10].cause === null);
   const ch = tlChain(rows, 9).map((r) => r.id);
   check('what led to a row, oldest first, by the rows\' own causes: the door, the start, its action, the timer, its event, the message', ch.join() === '1,2,4,5,8,9', ch);
