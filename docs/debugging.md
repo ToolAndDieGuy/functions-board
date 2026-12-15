@@ -30,8 +30,10 @@ Finding out what a function did, and why. Everything here only reads: nothing on
 
 ## Runs
 
-**Runs** in the toolbar lists every run of every automation and script in the function, newest first: when it ran,
-what started it, and whether it finished, stopped (its conditions weren't met) or failed.
+**Runs** in the toolbar lists every run of every automation and script in the function, newest first. Each row reads
+as a row of the debugger does: when it ran, what ran and how it ended ("Garage: left open · finished", "· conditions not
+met", "· error: …"), and under that what started it. A run that failed is red, one still going blue, one that timed out
+amber, and one that didn't get past its conditions is grayed.
 
 - **Pick a run** and the arrows it actually used light up on the board, one step at a time, with a bar under the board
   to step through them (◀ ▶) or replay them.

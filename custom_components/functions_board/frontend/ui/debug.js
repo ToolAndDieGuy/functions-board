@@ -1,4 +1,4 @@
-import { btn, clock, clockShort, DBG_BACK, DBG_BACKS, DBG_FILTERS, DBG_ICON, DBG_MAX, DBG_QUIET, esc, helpBtn, OUTCOME, P, runPath, seg, T, tabs, tlDebugChain, toList, trigVar, whyStopped } from '../lib/index.js';
+import { btn, clock, clockShort, DBG_BACK, DBG_BACKS, DBG_FILTERS, DBG_ICON, DBG_MAX, DBG_QUIET, esc, helpBtn, OUTCOME, P, runPath, seg, T, tabs, tlDebugChain, tlFromRun, toList, trigVar, whyStopped } from '../lib/index.js';
 
 export const debugPart = {
     /* ======================================================================================================
@@ -49,11 +49,12 @@ export const debugPart = {
       const runs = this._runs.map((r, i) => [r, i]).filter(([r]) => !key || r.key === key).slice(0, 100);
       const all = key ? `<div class="pad">${btn({ kind: 'text', act: 'runs', text: T('runs_all') })}</div>` : '';
       if (!runs.length) { this._put(box, `<div class="muted pad">${key ? T('runs_none_item') : T('no_stored_runs_yet_for')}</div>${all}`); return; }
+      // (0.37.0) each stored run is a row of the timeline, as a run is in the debugger: what ran and how it ended, then
+      // what started it
       this._put(box, `${key ? all : `<div class="muted pad small">${T('every_automation_and_script_in')}</div>`}${runs.map(([r, i]) => {
           const n = this._model && this._model.nodes.get(r.key), o = OUTCOME(r);
-          return `<button class="run ${o.cls}" data-run="${i}" data-key="${esc(r.key)}"><span class="rt">${esc(clock(r.timestamp && r.timestamp.start))}</span>`
-            + `<span class="rn"><b>${esc(n ? n.name : r.item_id)}</b><span>${esc(r.trigger || (r.domain === 'script' ? 'started' : ''))}</span></span>`
-            + `<span class="ro" title="${esc(o.text)}">${esc(o.text)}</span></button>`;
+          return this._tlRowHtml(tlFromRun(r, i), { cls: 'run', attrs: ` data-run="${i}" data-key="${esc(r.key)}" title="${esc(o.text)}"`, time: clock(r.timestamp && r.timestamp.start), icon: DBG_ICON.run,
+            main: `${n ? n.name : r.item_id} · ${o.text.charAt(0).toLowerCase() + o.text.slice(1)}`, sub: r.trigger || (r.domain === 'script' ? 'started' : '') });
         }).join('')}`);
     },
     // a run lights its path on the board (4.5); its trace is a click away in the bar

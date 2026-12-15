@@ -7638,3 +7638,30 @@ test('0.37.0 The list: a function as rows under what each piece is to it, the bo
   check('0.37.0 the choices are the person\'s own, kept with their view of the board', await until(async () => { const d = await ws(page, { type: 'frontend/get_user_data', key: 'functions_board_ui' }).catch(() => null); const o = d && d.value && d.value.ui && d.value.ui.outline; return o && o.wide === 'list' && o.narrow === 'board' ? true : null; }, 8000).catch(() => false), kept);
   await ctx.close();
 });
+
+test('0.37.0 The timeline: the stored runs are its rows, each saying what ran, how it ended and what started it, and a click still lights the run', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const ids = await el(page, (b) => Object.fromEntries(['automation.garage_left_open', 'automation.garage_start_open_timer', 'automation.garage_closed_stop_timer'].map((k) => [k, b._hass.states[k].attributes.id])));
+  const at = (min) => new Date(Date.now() - min * 60000).toISOString();
+  const run = (eid, min, o) => Object.assign({ domain: 'automation', item_id: ids[eid], run_id: 'r' + min, state: 'stopped', script_execution: 'finished', timestamp: { start: at(min), finish: at(min) }, trigger: 'state of cover.garage_door' }, o);
+  fake.traces = [run('automation.garage_start_open_timer', 50, {}), run('automation.garage_left_open', 40, { script_execution: 'error', error: 'Door not reachable' }), run('automation.garage_left_open', 30, { script_execution: 'failed_conditions' }),
+    run('automation.garage_closed_stop_timer', 20, { script_execution: 'timeout' }), run('automation.garage_start_open_timer', 10, { state: 'running', script_execution: null })];
+  await fbq(page, '.tools [data-act="runs"]').click();
+  const rows = await until(() => el(page, (b) => { const r = [...b._$.drawer.querySelectorAll('.runs .run')]; return r.length === 5 ? r.map((x) => ({ cls: x.className, key: x.dataset.key, run: x.dataset.run, t: x.querySelector('.rt').textContent, icon: (x.querySelector('ha-icon') || { getAttribute: () => null }).getAttribute('icon'), main: x.querySelector('.dm b').textContent, sub: (x.querySelector('.dm span') || {}).textContent || '', cols: getComputedStyle(x).gridTemplateColumns.split(' ').length, old: x.querySelectorAll('.rn,.ro').length })) : null; }), 10000).catch(() => null);
+  check('0.37.0 every stored run is a timeline row, newest first, with its time, the run icon and its box\'s key', !!rows && rows.every((r) => /\bdbrow\b/.test(r.cls) && /\bk-run\b/.test(r.cls) && r.icon === 'mdi:play-circle-outline' && r.t && r.cols === 3 && r.old === 0)
+    && rows.map((r) => r.key).join() === 'automation.garage_start_open_timer,automation.garage_closed_stop_timer,automation.garage_left_open,automation.garage_left_open,automation.garage_start_open_timer', rows);
+  check('0.37.0 a row says what ran and how it ended, then what started it', !!rows && rows[4].main === 'Garage: start open timer · finished' && /Garage: left open · error: Door not reachable/.test(rows[3].main) && /conditions not met/.test(rows[2].main) && /timed out/.test(rows[1].main) && /running/.test(rows[0].main)
+    && rows.every((r) => r.sub === 'state of cover.garage_door'), rows && rows.map((r) => [r.main, r.sub]));
+  check('0.37.0 its tone is how it ended: still going, timed out, not met, an error, finished', !!rows && /\bblue\b/.test(rows[0].cls) && /\bamber\b/.test(rows[1].cls) && /\bmuted\b/.test(rows[2].cls) && /\bred\b/.test(rows[3].cls) && !/\b(red|blue|amber|muted)\b/.test(rows[4].cls), rows && rows.map((r) => r.cls));
+  await fbq(page, '.drawer .runs .run').nth(4).click();
+  const lit = await until(() => el(page, (b) => (b._lit && !b._$.litbar.hidden ? { keys: [...b._lit.keys], on: [...b._$.drawer.querySelectorAll('.runs .run.on')].map((x) => x.dataset.run), bar: b._$.litbar.textContent } : null)), 10000).catch(() => null);
+  check('0.37.0 a click on a row still lights that run on the board, and marks the row', !!lit && lit.keys.includes('automation.garage_start_open_timer') && lit.on.join() === '4', lit);
+  await el(page, (b) => b._select('automation.garage_left_open'));
+  await barAct(page, 'runs-item');
+  const one = await until(() => el(page, (b) => (b._dw.state && b._dw.state.key ? [...b._$.drawer.querySelectorAll('.runs .run')].map((x) => x.dataset.key) : null)), 10000).catch(() => null);
+  check('0.37.0 a box\'s Runs is the same list narrowed to it', !!one && one.length === 2 && one.every((k) => k === 'automation.garage_left_open'), one);
+  page.allowFail = (page.allowFail || []).concat([/trace\/get/]);
+  check('0.37.0 The timeline (runs): nothing unknown asked', fake.unknown.length === 0, fake.unknown);
+  await ctx.close();
+});
