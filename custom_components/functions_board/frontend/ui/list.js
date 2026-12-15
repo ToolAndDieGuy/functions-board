@@ -30,9 +30,9 @@ export const listPart = {
       this._put(this._$.list, `<nav class="lnav" aria-label="${T('nav_a')}">`
         + (this._data.functions.length ? nv('data-act="go-home"', 'mdi:home-outline', T('home_title'), T('home_nav_t'), '', on('home')) : '')
         + nv('data-act="hh-open"', 'mdi:heart-pulse', T('hh_btn'), stale ? T('hh_btn_stale_t') : T('hh_btn_t'), stale ? `<span class="hhdot" aria-hidden="true"></span><span class="srt">${T('hh_btn_stale')}</span>` : '', (stale ? ' hhstale' : '') + on('health'))
-        + nv('data-act="lm-open"', 'mdi:label-multiple-outline', T('lm_btn'), T('lm_btn_t'))
-        + nv('data-act="snap-open"', 'mdi:camera-timer', T('snap_btn'), T('snap_btn_t'))
-        + nv('data-act="rep-open"', 'mdi:swap-horizontal-bold', T('rep_menu_btn'), T('rep_menu_t'))
+        + nv('data-act="lm-open"', 'mdi:label-multiple-outline', T('lm_btn'), T('lm_btn_t'), '', on('labels'))
+        + nv('data-act="snap-open"', 'mdi:camera-timer', T('snap_btn'), T('snap_btn_t'), '', on('snapshots'))
+        + nv('data-act="rep-open"', 'mdi:swap-horizontal-bold', T('rep_menu_btn'), T('rep_menu_t'), '', on('replace'))
         + nv('data-act="tw-open"', 'mdi:code-braces-box', T('tw_menu_btn'), T('tw_menu_t'))
         + nv('data-act="import"', 'mdi:import', T('import_manager'), T('import_find_the_functions_already'))
         + `</nav><div class="lhead"><span>${T('functions')}</span><span><button data-act="newfn" title="${T('new_empty_function')}"><ha-icon icon="mdi:plus"></ha-icon></button></span></div>`

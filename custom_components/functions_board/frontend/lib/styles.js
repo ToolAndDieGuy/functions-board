@@ -84,6 +84,18 @@ button{font:inherit;color:inherit}
 .fbpage .phd{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--fb-s3)}
 .fbpage .phd .dlead{margin:0;max-width:680px;font-size:var(--fb-t-md);color:var(--secondary-text-color)}
 .fbpage .dbd{display:flex;flex-direction:column;gap:var(--fb-s4);padding:0;overflow:visible}
+.fbpage .phl{display:flex;flex-direction:column;align-items:flex-start;gap:var(--fb-s2);min-width:0}
+.fbpage .pgh{margin:0;font-size:var(--fb-t-xl);font-weight:var(--fb-w-strong)}
+.fbpage .dbd p{margin:0}
+.fbpage .lmbody{display:flex;flex-direction:column;gap:var(--fb-s4)}
+.fbpage .dft{position:sticky;bottom:0;display:flex;align-items:center;gap:var(--fb-s2);margin:0;padding:var(--fb-s3) 0;background:var(--primary-background-color);border-top:1px solid var(--divider-color)}
+.fbpage .dftl{display:flex;gap:var(--fb-s1);margin-right:auto}
+.fbpage .dftr{display:flex;align-items:center;gap:var(--fb-s2);margin-left:auto}
+.fbpage .dreason{font-size:var(--fb-t-sm);color:var(--secondary-text-color);text-align:right}
+.fbpage .dreason:empty{display:none}
+.board.compact .fbpage .dft{flex-wrap:wrap}
+.board.compact .fbpage .dreason{order:-1;flex-basis:100%;text-align:left}
+.board.compact .fbpage .dftr{display:contents}
 .hhtabs{margin-top:var(--fb-s2)}
 .hhpick{display:none}
 .hhpick select{width:100%;height:var(--fb-h-form);padding:0 var(--fb-s3);border-radius:var(--fb-r1);border:1px solid var(--divider-color);background:var(--card-background-color);color:inherit;font:inherit;font-size:var(--fb-t-lg)}
@@ -149,7 +161,7 @@ button{font:inherit;color:inherit}
 /* arrows coloured by what they mean (prototype): sets off, changes, runs a script; checks and reads stay grey */
 .board{--fb-trig:#d95926;--fb-act:#3987e5;--fb-call:#199e70}
 .board.light{--fb-trig:#eb6834;--fb-act:#2a78d6;--fb-call:#1baf7a}
-.board.light,.modal.light{--fb-amber-ink:#8a5a00;--fb-red-ink:#c0392b;--fb-blue-ink:#1f62b5;--fb-primary-ink:color-mix(in srgb,var(--primary-color) 72%,#000)}
+.board.light,.modal.light{--fb-amber-ink:#8a5a00;--fb-red-ink:#b3261e;--fb-blue-ink:#1f62b5;--fb-primary-ink:color-mix(in srgb,var(--primary-color) 72%,#000)}
 .board.pc .edges path.role-trigger{stroke:var(--fb-trig);stroke-width:2.2}
 .board.pc .edges path.role-action{stroke:var(--fb-act);stroke-width:1.8}
 .board.pc .edges path.role-call{stroke:var(--fb-call);stroke-width:2.4;stroke-dasharray:none}
@@ -404,7 +416,7 @@ label.fbrow{cursor:pointer}
 .nbdlg .aval{color:var(--fb-red-ink)}
 .dlg h3{margin:0;font-size:var(--fb-t-xl);font-weight:var(--fb-w-strong)}
 .dlg label{display:flex;flex-direction:column;gap:var(--fb-s1);font-size:var(--fb-t-sm);color:var(--secondary-text-color)}
-.dlg input:not([type=checkbox]),.dlg select{padding:var(--fb-s2) var(--fb-s3);border-radius:var(--fb-r1);border:1px solid var(--divider-color);background:var(--primary-background-color);color:var(--primary-text-color);font:inherit;font-size:var(--fb-t-lg)}
+.dlg input:not([type=checkbox]),.dlg select,.fbpage input:not([type=checkbox]),.fbpage select{padding:var(--fb-s2) var(--fb-s3);border-radius:var(--fb-r1);border:1px solid var(--divider-color);background:var(--primary-background-color);color:var(--primary-text-color);font:inherit;font-size:var(--fb-t-lg)}
 .row{display:grid;grid-template-columns:1fr 1fr;gap:var(--fb-s3)}
 .dlg label.chk{flex-direction:row;align-items:center;gap:var(--fb-s2);font-size:var(--fb-t-md);color:var(--primary-text-color)}
 .dlg.diag .dwarn{color:var(--warning-color,#b26a00)}

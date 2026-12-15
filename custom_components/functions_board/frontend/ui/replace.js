@@ -1,4 +1,4 @@
-import { EXACT_RE, P, REGID_RE, T, analyze, applyChanges, btn, canon, dialog, dialogFoot, errText, esc, field, ghostDeviceRefs, replaceInChecks, replaceInConfig, replaceInLayout, replaceInText, row, section, seg, suggestDeviceMapping, suggestReplacements, tag } from '../lib/index.js';
+import { EXACT_RE, P, REGID_RE, T, analyze, applyChanges, btn, canon, page, dialogFoot, errText, esc, field, ghostDeviceRefs, replaceInChecks, replaceInConfig, replaceInLayout, replaceInText, row, section, seg, suggestDeviceMapping, suggestReplacements, tag } from '../lib/index.js';
 
 // 0.20.1: helpers set up in Settings whose options name entities (read and written through their options flow)
 const REP_HELPERS = new Set(['template', 'group', 'min_max', 'threshold', 'derivative', 'utility_meter', 'integration', 'statistics', 'switch_as_x', 'trend', 'filter', 'history_stats', 'mold_indicator', 'generic_thermostat', 'generic_hygrostat']);
@@ -28,6 +28,11 @@ export const replacePart = {
 
     _repOpen(opt = {}) {
       this._closeMenu();
+      this._rep = this._repState(opt);
+      // (0.37.0) Replace is a page (/-/replace); what's picked is the page's, not the address's
+      this._showPage({ page: 'replace', parts: [] });
+    },
+    _repState(opt = {}) {
       const curFn = this._model && this._data && this._data.ui.current ? this._data.ui.current : '';
       const rawFrom = String(opt.from || '').trim();
       const isDev = opt.mode === 'device' || rawFrom.startsWith('device:');
@@ -36,7 +41,7 @@ export const replacePart = {
       const entExists = fromEnt && (!!(this._hass && this._hass.states[fromEnt]) || this._entMap.has(fromEnt));
       const devExists = fromDev && this._devMap.has(fromDev);
       const fnEnts = curFn ? this._repFnEntities(curFn) : [];
-      this._rep = {
+      return {
         mode: isDev ? 'device' : 'entity',
         scope: opt.scope === 'home' || !curFn ? 'home' : 'fn',
         fn: curFn,
@@ -60,6 +65,13 @@ export const replacePart = {
         seq: 0,
         _selLoading: false,
       };
+    },
+    // the page drawn: what _repOpen set up, or (arrived by its address) an empty one for the whole home or the
+    // function under it; drawn again in place while it shows, so a pick or a ticked row stays as it is
+    _repPage() {
+      if (!this._rep) this._rep = this._repState({});
+      if (this._rep.shown && this._$.page.querySelector('.repdlg')) { this._repDraw(); return; }
+      this._rep.shown = true;
       this._repShow();
       this._repBrokenScan();
     },
@@ -216,13 +228,11 @@ export const replacePart = {
     },
 
     _repShow() {
-      const r = this._rep, m = this._$.modal;
+      const r = this._rep, m = this._$.page;
       if (!r) return;
-      m.hidden = false;
-      m.innerHTML = dialog({ help: 'replace',
-        cls: 'repdlg', wide: true, icon: 'mdi:swap-horizontal-bold', title: T('rep_h'), lead: T('rep_lead'),
+      m.innerHTML = page({ help: 'replace', cls: 'repdlg', lead: T('rep_lead'),
         body: `<div class="repmode"></div><div class="repbody"></div><div class="aval" role="alert"></div>`,
-        foot: dialogFoot({ primary: { act: 'rep-apply', text: T('rep_apply'), disabled: true }, reason: T('rep_why_pick') }),
+        foot: dialogFoot({ cancel: false, primary: { act: 'rep-apply', text: T('rep_apply'), disabled: true }, reason: T('rep_why_pick') }),
       });
       this._repDraw();
     },
@@ -232,7 +242,7 @@ export const replacePart = {
     },
 
     _repMountSelectors() {
-      const r = this._rep, m = this._$.modal;
+      const r = this._rep, m = this._$.page;
       if (!r || !m.querySelector('.repdlg')) return;
       if (!m.querySelector('.repdlg .selbox.repesel[data-rep-sel]')) return;
       const sync = () => {
@@ -353,7 +363,7 @@ export const replacePart = {
       if (a === 'manual') {
         if (r.mode === 'device') r.manualDev = !r.manualDev; else r.manualFrom = !r.manualFrom;
         this._repDraw();
-        const i = this._$.modal.querySelector(r.mode === 'device' ? 'input[name="rep_from_dev"]' : 'input[name="rep_from_ent"]');
+        const i = this._$.page.querySelector(r.mode === 'device' ? 'input[name="rep_from_dev"]' : 'input[name="rep_from_ent"]');
         if (i) i.focus();
         return;
       }
@@ -367,7 +377,7 @@ export const replacePart = {
     // The dialog in the order of the job (0.21.0): what's being replaced (what's broken first), what replaces it, where,
     // then what changes. It looks as soon as both are picked; nothing changes until Replace is pressed.
     _repDraw() {
-      const r = this._rep, m = this._$.modal;
+      const r = this._rep, m = this._$.page;
       if (!r || !m.querySelector('.repdlg')) return;
       this._put(m.querySelector('.repmode'), seg({ act: 'rep-mode', value: r.mode, label: T('rep_mode_a'), options: [['entity', T('rep_mode_entity')], ['device', T('rep_mode_device')]] }));
 
@@ -747,7 +757,8 @@ export const replacePart = {
         }));
       }
 
-      this._closeModal();
+      // (0.37.0) done: to the function's board it was opened over (where the replaced pieces show), else Home
+      if (this._page && this._page.page === 'replace') { if (this._data.ui.current && this._model) this._pageToBoard(); else this._showPage({ page: 'home', parts: [] }); }
       this._store.changed('cfg:');
       this._store.changed('reg');
       this._grefs = null;

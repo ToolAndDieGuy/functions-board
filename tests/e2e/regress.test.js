@@ -1077,7 +1077,7 @@ test('0.20.0 Replace entity / device: native ha-selector mounts, rewrites a real
 
     await el(page, (b, o) => b._repOpen({ from: o, scope: 'fn' }), oldEnt);
     const mountedEnt = await until(() => el(page, (b) => {
-      const s = b._$.modal.querySelector('.repdlg .repesel[data-rep-sel="rep_to_ent"] ha-selector');
+      const s = b._$.page.querySelector('.repdlg .repesel[data-rep-sel="rep_to_ent"] ha-selector');
       return s && s.selector && 'entity' in s.selector ? true : null;
     }), 10000);
     check('0.20.0 Replace dialog mounts Home Assistant\'s native ha-selector entity picker', mountedEnt === true, mountedEnt);
@@ -1085,7 +1085,7 @@ test('0.20.0 Replace entity / device: native ha-selector mounts, rewrites a real
     // Switch briefly to Device mode to verify ha-selector device picker also mounts
     await fbq(page, '.repdlg [data-act="rep-mode"][data-v="device"]').click();
     const mountedDev = await until(() => el(page, (b) => {
-      const s = b._$.modal.querySelector('.repdlg .repesel[data-rep-sel="rep_from_dev"] ha-selector');
+      const s = b._$.page.querySelector('.repdlg .repesel[data-rep-sel="rep_from_dev"] ha-selector');
       return s && s.selector && 'device' in s.selector ? true : null;
     }), 10000);
     check('0.20.0 Device mode mounts Home Assistant\'s native ha-selector device picker', mountedDev === true, mountedDev);
@@ -1093,8 +1093,8 @@ test('0.20.0 Replace entity / device: native ha-selector mounts, rewrites a real
     // Back to Entity mode, pick target via ha-selector value-changed, scan, apply, and verify live HA config + Undo
     await fbq(page, '.repdlg [data-act="rep-mode"][data-v="entity"]').click();
     await el(page, (b, [o, n]) => {
-      const s1 = b._$.modal.querySelector('.repdlg .repesel[data-rep-sel="rep_from_ent"] ha-selector');
-      const s2 = b._$.modal.querySelector('.repdlg .repesel[data-rep-sel="rep_to_ent"] ha-selector');
+      const s1 = b._$.page.querySelector('.repdlg .repesel[data-rep-sel="rep_from_ent"] ha-selector');
+      const s2 = b._$.page.querySelector('.repdlg .repesel[data-rep-sel="rep_to_ent"] ha-selector');
       if (s1) s1.dispatchEvent(new CustomEvent('value-changed', { detail: { value: o }, bubbles: true, composed: true }));
       if (s2) s2.dispatchEvent(new CustomEvent('value-changed', { detail: { value: n }, bubbles: true, composed: true }));
     }, [oldEnt, newEnt]);
@@ -1104,7 +1104,7 @@ test('0.20.0 Replace entity / device: native ha-selector mounts, rewrites a real
     check('0.20.0 Dry-run scan finds the live automation referencing cover.garage_door', hitAuto === true, hitAuto);
 
     await fbq(page, '.repdlg [data-act="rep-apply"]').click();
-    await until(() => el(page, (b) => b._$.modal.hidden || null), 15000);
+    await until(() => el(page, (b) => (!b._page || b._page.page !== 'replace') || null), 15000);
     const updated = await until(async () => {
       const c = (await ws(page, { type: 'automation/config', entity_id: auto })).config;
       return JSON.stringify(c).includes(newEnt) ? c : null;

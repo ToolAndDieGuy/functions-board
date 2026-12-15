@@ -113,7 +113,7 @@ async function look(page, name) {
   if (errs.length || rej.length) seen.errors[name] = [...errs, ...rej.map((r) => 'unhandled: ' + r)].slice(0, 6);
 }
 const step = async (page, name, fn) => { try { await fn(); } catch (e) { seen.errors[name + ' (the tour\'s own step)'] = [String(e.message).split('\n')[0].slice(0, 200)]; } await look(page, name); };
-const closeAll = (page) => el(page, (b) => { if (b._closeMenu) b._closeMenu(); if (b._dw.state) b._closeDrawer(); if (!b._$.modal.hidden) b._closeModal(); });
+const closeAll = (page) => el(page, (b) => { if (b._closeMenu) b._closeMenu(); if (b._dw.state) b._closeDrawer(); if (!b._$.modal.hidden) b._closeModal(); if (b._page) b._pageToBoard(); });
 const made = async (page) => (await page.evaluate(() => window.__xss)).map((h) => `${where[+h.tag.slice(4)] || h.tag} in ${h.path.slice(0, 120)}`);
 async function hostileBoard(browser) {
   const { FakeHA } = require('./fake-ha');
