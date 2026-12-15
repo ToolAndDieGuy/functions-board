@@ -30,7 +30,7 @@ export const PARTS = {
   home: { owns: ['_loose', '_homeFnsAll'] },
   outline: { owns: ['_ol'], table: 'outline' },
   timeline: { owns: [] },
-  inspector: { owns: ['_insp'], table: 'inspector' },
+  inspector: { owns: ['_insp', '_chkMore'], table: 'inspector' },
 };
 
 // the board's action tables (one per view) as one map from a data-act name to its handler; a name in two tables

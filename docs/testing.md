@@ -59,14 +59,20 @@ entity has today doesn't creep into an old check.
 values of 4,000 characters. One that's bigger isn't saved cut short: the board says what's over, so you can make it
 shorter.
 
-**Managing checks.** The sandbox drawer lists the function's checks, each with:
+**Managing checks.** The function's own panel has a **Checks** tab, beside Tune and Problems
+([the function's panel](board.md#the-functions-own-panel)): open it with **Tune** in the toolbar or the problems chip,
+then **Checks**. It lists the function's checks, each with how it did on the configs as they are now (passes, fails
+with what it expected and found, or couldn't be told with why), and:
 
-- **Replay**: play it in the sandbox.
-- **Edit**: its name, the order and values of its steps, and what it expects.
-- **Share**: the check as text, to copy.
-- delete.
+- **Run**: run it now.
+- **Replay**: play it in the sandbox, step by step.
+- in its **⋮** menu: **Edit** (its name, the order and values of its steps, and what it expects), **Share** (the check
+  as text, to copy) and **Delete**.
 
-**Import** (beside **Save as a check**) adds a check someone shared, keeping only what a check can hold. A shared check
+Above the list: **Run all**, **Record one in the sandbox** (opens the sandbox, where a check is made), and **Import**.
+The sandbox lists the same checks under its controls, with the same actions as icons.
+
+**Import** adds a check someone shared, keeping only what a check can hold. A shared check
 names the entities it uses and the states it starts from: share it only where those names are fine to show.
 
 Checks are kept by the integration (`.storage/functions_board.checks`), shared between administrators, and are part

@@ -7988,7 +7988,7 @@ test('0.37.0 The panel follows the selection: a box clicked opens its panel, the
   const K = 'automation.garage_left_open', D = 'cover.garage_door';
   const at = () => el(page, (b) => ({ mode: b._dw.state ? b._dw.state.mode : null, key: b._insp ? b._insp.key : null, sel: b._sel, acts: [...b._$.drawer.querySelectorAll('.iacts button[data-act]')].map((x) => x.dataset.act).join(), float: !b._$.nodebar.hidden,
     inPanel: !!(b.shadowRoot.activeElement && b.shadowRoot.activeElement.closest('.drawer')), focus: (b.shadowRoot.activeElement && (b.shadowRoot.activeElement.dataset.key || b.shadowRoot.activeElement.dataset.act)) || '' }));
-  const shown = (k) => until(() => el(page, (b, key) => (b._dw.state && b._insp && b._insp.key === key && b._$.drawer.querySelector('.ibar') ? true : null), k), 8000).catch(() => null);
+  const shown = (k) => until(() => el(page, (b, key) => (b._dw.state && b._inspBox() && b._insp.key === key && b._$.drawer.querySelector('.ibar .iacts') ? true : null), k), 8000).catch(() => null);
   // a click on a box
   await fbq(page, `.nodes .node[data-key="${K}"]`).click();
   await shown(K);
@@ -8029,6 +8029,24 @@ test('0.37.0 The panel follows the selection: a box clicked opens its panel, the
   await el(page, (b) => { b._select(null); b._inspShow(); });
   const c2 = await at();
   check('0.37.0 ... but not the function\'s own (Problems stays)', c2.mode === 'problems', c2);
+  // a box's Tune opened some other way, for a box that isn't the one selected (back from the sandbox, say): a
+  // selection changing behind it neither closes nor moves it
+  await el(page, (b) => { b._closeDrawer(); b._select(null); });
+  await el(page, (b, k) => b._select(k), D);
+  await page.waitForTimeout(300);
+  await el(page, (b, k) => b._openTune(b._model.nodes.get(k)), K);
+  await until(() => el(page, (b) => (b._dw.is('tune') && b._$.drawer.querySelector('.tune .tvals, .tune .tstep')) || null), 8000);
+  await el(page, (b) => b._select(null));
+  await page.waitForTimeout(400);
+  const o1 = await at();
+  check('0.37.0 a box\'s Tune opened for a box that isn\'t the selection stays when the selection changes behind it', o1.mode === 'tune' && o1.key === K && o1.sel === null, o1);
+  // ... nor one opened a moment after a click on the board's empty space (the wait for the selection to settle goes
+  // by what was open when it changed, not by what has opened since)
+  await el(page, (b) => { b._closeDrawer(); });
+  await el(page, (b, k) => { b._select(null); b._inspFollow(true); b._openTune(b._model.nodes.get(k)); }, K);
+  await page.waitForTimeout(500);
+  const o2 = await at();
+  check('0.37.0 a box\'s Tune opened right after the selection was let go stays', o2.mode === 'tune' && o2.key === K, o2);
   // selected from Problems (Show): Problems stays; a click on the box itself opens its panel
   await el(page, (b) => b._closeDrawer());
   await el(page, (b) => b._openProblems());
@@ -8039,7 +8057,8 @@ test('0.37.0 The panel follows the selection: a box clicked opens its panel, the
   await el(page, (b, ks) => b._frameKeys(ks), [K, D]);
   await fbq(page, `.nodes .node[data-key="${K}"]`).click();
   await shown(K);
-  check('0.37.0 a box clicked while Problems shows: the panel is the box\'s', (await at()).mode === 'overview');
+  const c4 = await at();
+  check('0.37.0 a box clicked while Problems shows: the panel is the box\'s', c4.key === K && c4.sel === K && /^(overview|tune)$/.test(c4.mode), c4);
   // a lens keeps the panel
   await fbq(page, '.tools [data-act="lens"][data-v="history"]').click();
   await until(() => el(page, (b) => (b._dw.is('debug') && b._dbg) || null), 8000);
@@ -8085,5 +8104,72 @@ test('0.37.0 The panel follows the selection: a box clicked opens its panel, the
   const u1 = await el(page, (b) => ({ mode: b._dw.state && b._dw.state.mode, key: b._dw.state && b._dw.state.key, toast: b._$.toast.textContent }));
   check('0.37.0 Tune with changes not saved keeps the panel, and says why', u1.mode === 'tune' && u1.key === K && /not saved|unsaved|Save or discard/i.test(u1.toast), u1);
   check('0.37.0 The panel follows the selection: no errors, nothing unknown asked', page.logs.length === 0 && fake.unknown.length === 0, { logs: page.logs, unknown: fake.unknown });
+  await ctx.close();
+});
+
+// (0.37.0, the rebuild's fourth phase, step 5) the function's own panel: Tune, Problems and Checks are its tabs
+test('0.37.0 The function\'s panel: Tune, Problems and Checks are tabs of one panel under the function\'s name, the saved checks listed with how each does', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  const garage = await openFn(page, /garage/i);
+  const K = 'automation.garage_left_open';
+  await el(page, (b, label) => b._setChecks(label, [
+    { id: 'fpok', name: 'Door left open starts the timer', at: Date.now(), start: {}, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'active' }] },
+    { id: 'fpbad', name: 'Expects the wrong thing', at: Date.now(), start: {}, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'idle' }] },
+  ]), garage);
+  const at = () => el(page, (b) => { const d = b._$.drawer, t = d.querySelector('.ibar.ifn .itabs'); return { mode: b._dw.state ? b._dw.state.mode : null, title: (d.querySelector('.dtitle') || {}).textContent,
+    tabs: t ? [...t.querySelectorAll('[role="tab"]')].map((x) => x.dataset.v + (x.getAttribute('aria-selected') === 'true' ? '*' : '') + (x.querySelector('.fbn') ? '(' + x.querySelector('.fbn').textContent + ')' : '')).join() : null,
+    wide: !d.classList.contains('ipanel'), acts: d.querySelectorAll('.iacts').length }; });
+  const tab = (v) => fbq(page, `.drawer .ibar.ifn [data-act="insp-tab"][data-v="${v}"]`).click();
+  // the toolbar's Tune: the function's panel on Tune
+  await fbq(page, '.tools [data-act="fn-tune"]').click();
+  await fbq(page, '.drawer .tune .tfnlead').waitFor({ timeout: 8000 });
+  const t1 = await at();
+  check('0.37.0 the toolbar\'s Tune opens the function\'s panel on Tune: the function\'s name, and Tune, Problems, Checks as tabs', t1.mode === 'tune' && t1.title === 'Garage' && /^tune\*,problems/.test(t1.tabs) && /checks\(2\)$/.test(t1.tabs), t1);
+  check('0.37.0 ... at the drawer\'s full width, with no box\'s actions', t1.wide && t1.acts === 0, t1);
+  // Checks: each saved check, how it does on the configs as they are, and what it can do
+  await tab('checks');
+  const rows = () => el(page, (b) => [...b._$.drawer.querySelectorAll('.fchk .ckr')].map((r) => ({ id: r.dataset.key, cls: r.className.replace(/.*(ck-\w+).*/, '$1'), name: r.querySelector('.ckn').textContent, how: r.querySelector('.ckhow').textContent, acts: [...r.querySelectorAll('button[data-act]')].map((x) => x.dataset.act).join() })));
+  const c1 = (await until(async () => { const r = await rows(); return r.length === 2 && r.every((x) => x.cls !== 'ck-none') ? r : null; }, 15000)) || (await rows());
+  const t2 = await at();
+  check('0.37.0 the Checks tab lists the function\'s saved checks, each run on the configs as they are', t2.mode === 'checks' && /checks\*\(2\)$/.test(t2.tabs) && c1.length === 2 && c1[0].cls === 'ck-ok' && c1[1].cls === 'ck-bad', { t2, c1 });
+  check('0.37.0 ... how each did in words (the icon is not the only sign), a failed one with what it expected and found', /^Passes/.test(c1[0].how) && /^Fails on the current configs: .*Garage open timer/.test(c1[1].how), c1);
+  check('0.37.0 ... each with Run and Replay in sight and the rest in its menu', c1.every((x) => x.acts === 'chk-run,chk-replay,chk-more'), c1);
+  // the one that fails is a problem: the Problems tab counts it
+  const t2b = (await until(async () => { const v = await at(); return /problems\(1\)/.test(v.tabs) ? v : null; }, 8000)) || (await at());
+  check('0.37.0 a check that fails is counted on the Problems tab', /problems\(1\)/.test(t2b.tabs), t2b);
+  await fbq(page, '.drawer .fchk [data-act="chk-more"][data-id="fpbad"]').click();
+  const menu = await el(page, (b) => [...b._$.board.querySelectorAll('.menu [data-act]')].map((x) => x.dataset.act).join());
+  check('0.37.0 a check\'s menu has Edit, Share and Delete', menu === 'chk-edit,chk-export,chk-del', menu);
+  await fbq(page, '.menu [data-act="chk-del"]').click();
+  const c2 = (await until(async () => { const r = await rows(); return r.length === 1 ? r : null; }, 5000)) || (await rows());
+  const t3 = (await until(async () => { const v = await at(); return /checks\*\(1\)$/.test(v.tabs) && !/problems\(/.test(v.tabs) ? v : null; }, 8000)) || (await at());
+  check('0.37.0 deleted there, the list and both tabs\' counts follow', c2.length === 1 && c2[0].id === 'ck-fpok' && /checks\*\(1\)$/.test(t3.tabs) && !/problems\(/.test(t3.tabs), { c2, t3 });
+  const btns = await el(page, (b) => [...b._$.drawer.querySelectorAll('.fchead button')].map((x) => x.dataset.act + (x.dataset.v ? ':' + x.dataset.v : '')).join());
+  check('0.37.0 above the list: Run all, Record one in the sandbox, Import', btns === 'chk-run,lens:sandbox,chk-import', btns);
+  // Problems: the same panel, the tab beside it
+  await tab('problems');
+  await fbq(page, '.drawer .probs').waitFor({ timeout: 5000 });
+  const t4 = await at();
+  check('0.37.0 the Problems tab is the function\'s Problems, under the same name and tabs', t4.mode === 'problems' && t4.title === 'Garage' && /problems\*/.test(t4.tabs), t4);
+  await tab('tune');
+  await fbq(page, '.drawer .tune .tfnlead').waitFor({ timeout: 8000 });
+  check('0.37.0 ... and Tune from there is the function\'s Tune again', (await at()).mode === 'tune' && await el(page, (b) => !!b._dw.state.fn));
+  // a version shown on the board has no saved checks of its own: no Checks tab there
+  const vt = await el(page, (b) => { const v = b._ver; b._ver = { id: 'x' }; const t = b._inspFnTabs().join(); b._ver = v; return t; });
+  check('0.37.0 a version shown on the board has Tune and Problems, no Checks tab', vt === 'tune,problems', vt);
+  // a box clicked: the panel is the box's; let go: closed (the function's panel is only there when asked for)
+  await el(page, (b, ks) => b._frameKeys(ks), [K]);
+  await fbq(page, `.nodes .node[data-key="${K}"]`).click();
+  const b1 = await until(() => el(page, (b, k) => (b._insp && b._insp.key === k && b._$.drawer.querySelector('.iacts') && !b._$.drawer.querySelector('.ibar.ifn') ? { mode: b._dw.state.mode, narrow: b._$.drawer.classList.contains('ipanel') } : null), K), 8000).catch(() => null);
+  check('0.37.0 a box clicked while the function\'s panel shows: the panel is the box\'s, narrow', !!b1 && b1.narrow, b1);
+  // with no saved checks, the tab says how to make one
+  await el(page, (b) => { b._select(null); });
+  await el(page, (b, label) => { b._setChecks(label, []); b._openChecks(); }, garage);
+  const none = await el(page, (b) => ({ text: b._$.drawer.querySelector('.fchk').textContent, btns: [...b._$.drawer.querySelectorAll('.fchead button')].map((x) => x.dataset.act).join(), tabs: [...b._$.drawer.querySelectorAll('.ibar.ifn [role="tab"]')].map((x) => x.textContent).join() }));
+  check('0.37.0 with no saved checks the tab says how to make one, and has no Run all or count', /No saved checks yet/.test(none.text) && none.btns === 'lens,chk-import' && none.tabs === 'Tune,Problems,Checks', none);
+  await fbq(page, '.drawer .fchead [data-act="lens"]').click();
+  await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
+  check('0.37.0 Record one in the sandbox opens the Sandbox lens', await until(() => el(page, (b) => (b._lensOf() === 'sandbox') || null), 8000).catch(() => false));
+  check('0.37.0 no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });

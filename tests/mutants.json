@@ -8522,8 +8522,8 @@
  {
   "name": "panel: Overview leaves out what starts an automation (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/inspector.js",
-  "find": "if (n.domain === 'automation') row(T('ov_starts'),",
-  "replace": "if (false) row(T('ov_starts'),",
+  "find": "if (n.domain === 'automation') kv(T('ov_starts'),",
+  "replace": "if (false) kv(T('ov_starts'),",
   "suite": "board-regress",
   "only": "0.37.0 The panel: a box",
   "expect": "0.37.0 Overview says what it does in words"
@@ -8585,8 +8585,8 @@
  {
   "name": "panel: the selection let go leaves the box's panel open (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/inspector.js",
-  "find": "if (!n) { if (box) this._closeDrawer(); return; }",
-  "replace": "if (!n) return;",
+  "find": "if (box && own !== false) this._closeDrawer(); else this._inspBarRefresh(); return; }",
+  "replace": "this._inspBarRefresh(); return; }",
   "suite": "board-regress",
   "only": "0.37.0 The panel follows",
   "expect": "0.37.0 the selection let go closes its panel"
@@ -8594,8 +8594,8 @@
  {
   "name": "panel: the selection let go closes what isn't a box's (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/inspector.js",
-  "find": "if (!n) { if (box) this._closeDrawer(); return; }",
-  "replace": "if (!n) { this._closeDrawer(); return; }",
+  "find": "if (box && own !== false) this._closeDrawer(); else this._inspBarRefresh(); return; }",
+  "replace": "this._closeDrawer(); return; }",
   "suite": "board-regress",
   "only": "0.37.0 The panel follows",
   "expect": "0.37.0 ... but not the function's own"
@@ -8657,7 +8657,7 @@
  {
   "name": "panel: the selection changed some other way opens a panel over what is open (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/inspector.js",
-  "find": "      if (!box && !asked) return;\n",
+  "find": "      if (!asked && (!box || own === false)) { this._inspBarRefresh(); return; }\n",
   "replace": "",
   "suite": "board-regress",
   "only": "0.37.0 The panel follows",
@@ -8679,6 +8679,114 @@
   "suite": "board-regress",
   "only": "0.37.0 The panel follows",
   "expect": "0.37.0 ... the panel is narrow"
+ },
+ {
+  "name": "fn panel: the function's Tune has no tabs (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "        + this._inspFnBarHtml('tune')\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.37.0 The function's panel",
+  "expect": "0.37.0 the toolbar's Tune opens the function's panel on Tune"
+ },
+ {
+  "name": "fn panel: Problems has no tabs (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "        + this._inspFnBarHtml('problems')\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.37.0 The function's panel",
+  "expect": "0.37.0 the Problems tab is the function's Problems"
+ },
+ {
+  "name": "fn panel: a tab of the function's is taken for a box's (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "if (el.closest('.ifn')) this._inspFnGo(el.dataset.v); else this._inspGo(el.dataset.v);",
+  "replace": "this._inspGo(el.dataset.v);",
+  "suite": "board-regress",
+  "only": "0.37.0 The function's panel",
+  "expect": "0.37.0 the Checks tab lists the function's saved checks"
+ },
+ {
+  "name": "fn panel: Checks doesn't run the checks (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "      this._runChecks(label);\n      this._fitLitbar();",
+  "replace": "      this._fitLitbar();",
+  "suite": "board-regress",
+  "only": "0.37.0 The function's panel",
+  "expect": "0.37.0 the Checks tab lists the function's saved checks"
+ },
+ {
+  "name": "fn panel: the Problems tab's count doesn't follow the checks (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "      else this._inspFnRefresh();\n    },\n    // a check played",
+  "replace": "    },\n    // a check played",
+  "suite": "board-regress",
+  "only": "0.37.0 The function's panel",
+  "expect": "0.37.0 deleted there, the list and both tabs' counts follow"
+ },
+ {
+  "name": "fn panel: a failed check doesn't say what it expected (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "const i = how === 'bad' && r.res ? r.res.findIndex((x) => !x.ok) : -1;",
+  "replace": "const i = -1;",
+  "suite": "board-regress",
+  "only": "0.37.0 The function's panel",
+  "expect": "0.37.0 ... how each did in words"
+ },
+ {
+  "name": "fn panel: Run all with no checks (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "        + (list.length ? btn({ kind: 'text', act: 'chk-run', icon: 'mdi:play-box-multiple-outline'",
+  "replace": "        + (true ? btn({ kind: 'text', act: 'chk-run', icon: 'mdi:play-box-multiple-outline'",
+  "suite": "board-regress",
+  "only": "0.37.0 The function's panel",
+  "expect": "0.37.0 with no saved checks the tab says how to make one"
+ },
+ {
+  "name": "fn panel: no count of checks on the tab (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "nc = this._ver ? 0 : this._checksOf(label).length;",
+  "replace": "nc = 0;",
+  "suite": "board-regress",
+  "only": "0.37.0 The function's panel",
+  "expect": "0.37.0 the toolbar's Tune opens the function's panel on Tune"
+ },
+ {
+  "name": "fn panel: the Checks list isn't drawn again when a check goes (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "      // (0.37.0) the function's Checks tab lists them too\n      this._checksDraw();\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.37.0 The function's panel",
+  "expect": "0.37.0 deleted there, the list and both tabs' counts follow"
+ },
+ {
+  "name": "fn panel: a version has a Checks tab (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "return inspTabs(null).filter((t) => t !== 'checks' || !this._ver);",
+  "replace": "return inspTabs(null);",
+  "suite": "board-regress",
+  "only": "0.37.0 The function's panel",
+  "expect": "0.37.0 a version shown on the board has Tune and Problems"
+ },
+ {
+  "name": "fn panel: a check's menu is empty (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "      if (items.length) this._menu(el, items);\n    },\n",
+  "replace": "      if (!items.length) this._menu(el, items);\n    },\n",
+  "suite": "board-regress",
+  "only": "0.37.0 The function's panel",
+  "expect": "0.37.0 a check's menu has Edit, Share and Delete"
+ },
+ {
+  "name": "fn panel: how a check did is an icon only (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "sub: `<span class=\"ckhow\">${esc(WORD[how])}${why ? `: ${why}` : ''}</span>",
+  "replace": "sub: `<span class=\"ckhow\">${why ? `: ${why}` : ''}</span>",
+  "suite": "board-regress",
+  "only": "0.37.0 The function's panel",
+  "expect": "0.37.0 ... how each did in words"
  },
  {
   "name": "panel: a box selected under the History lens has no actions (0.37.0)",
@@ -8706,5 +8814,23 @@
   "suite": "board-regress",
   "only": "0.37.0 The panel follows",
   "expect": "0.37.0 ... the selection let go, the row is empty and the lens stays"
+ },
+ {
+  "name": "panel: a selection changing behind another box's panel closes it (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "if (box && own !== false) this._closeDrawer(); else this._inspBarRefresh(); return; }",
+  "replace": "if (box) this._closeDrawer(); else this._inspBarRefresh(); return; }",
+  "suite": "board-regress",
+  "only": "0.37.0 The panel follows",
+  "expect": "0.37.0 a box's Tune opened for a box that isn't the selection stays"
+ },
+ {
+  "name": "panel: a box's Tune opened just after its selection was let go is closed (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "S.own = this._inspBox() && S.key === was;",
+  "replace": "S.own = true;",
+  "suite": "board-regress",
+  "only": "0.37.0 The panel follows",
+  "expect": "0.37.0 a box's Tune opened right after the selection was let go stays"
  }
 ]

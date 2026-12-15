@@ -173,6 +173,22 @@ Under them are the box's tabs, so you can go from one to another without going b
 A box has the tabs that fit it: one that can't be tuned has no Tune, and an event or a test button has its Overview
 only. While a box's History tab shows, the toolbar's lens stays on **Now**: the History lens is the whole function's.
 
+### The function's own panel
+
+With no box selected, **Tune** in the toolbar and the problems chip in the function's header open the panel on the
+function itself, under its name, with three tabs:
+
+- **Tune**: the function's control panel, the values pinned from all its parts
+  ([the function editor](tune.md#the-function-editor)).
+- **Problems**, with how many there are ([Problems](problems.md)).
+- **Checks**, with how many are saved: each saved check with how it does on the function as it is now, **Run**,
+  **Replay** in the sandbox, and edit, share and delete in its menu ([Saved checks](testing.md#saved-checks)).
+
+It is only there when you ask for it: its **✕** (or a click on the board's empty space) closes it, and clicking a box
+moves the panel to that box. A version shown on the board has no Checks tab.
+
+### What keeps the panel
+
 Some things keep the panel as it is when you select another box, so a click on the board never costs you work:
 
 - **A lens** (History, Sandbox, Versions): the panel is the lens's. The selected box's actions show in a row at the

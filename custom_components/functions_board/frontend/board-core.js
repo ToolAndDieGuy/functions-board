@@ -262,6 +262,7 @@ export class FunctionsBoard extends HTMLElement {
           if (c.ids.length) this._toast(P('chk_both_changed', c.ids.length, { fnName: this._fnName(c.label) }));
           if (this._clearCheckRes) this._clearCheckRes(c.label);
           if (this._sbx && this._sbx.label === c.label) this._renderChecks();
+          else this._checksDraw();
           continue;
         }
         // another board saved this function's layout since this one read it: its version won
@@ -734,6 +735,7 @@ export class FunctionsBoard extends HTMLElement {
       this._renderHeader();
       this._checksSoon(label);
       if (this._dw.state && this._dw.state.mode === 'problems') this._openProblems(!!this._dw.state.dismissed);
+      else this._inspFnRefresh();
       this._place();
       this._render();
       if (!keep && !this._viewFor(label)) this._fit();
@@ -1826,6 +1828,7 @@ export class FunctionsBoard extends HTMLElement {
     }
     _select(key) {
       if (key) this._secReveal(key);
+      const was = this._sel;
       this._sel = key && this._model && this._model.nodes.has(key) ? key : null;
       if (this._selFrame) this._selectFrame(null);
       // a selected box's arrows stay traced through the shared lines they're on (how a touch screen traces them)
@@ -1837,7 +1840,7 @@ export class FunctionsBoard extends HTMLElement {
       if (this._sbxOn() && this._sel && !this._sel.includes(':') && this._sbx.eng.get(this._sel)) this._sbxPick(this._sel);
       // the panel keeps to the selection: a box's panel moves with it and closes when it's let go (a click or a key
       // on a box also opens it: _inspFollow(true) where those are handled)
-      this._inspFollow(false);
+      this._inspFollow(false, was);
     }
     _applyFocus() {
       this._computeFocus();
@@ -3282,7 +3285,8 @@ export class FunctionsBoard extends HTMLElement {
           'ol-bg': () => { if (this._sel) { this._select(null); this._inspFollow(true); } },
         },
         inspector: {
-          'insp-tab': (el) => { this._inspGo(el.dataset.v); },
+          'insp-tab': (el) => { if (el.closest('.ifn')) this._inspFnGo(el.dataset.v); else this._inspGo(el.dataset.v); },
+          'chk-more': (el) => { this._chkMoreMenu(el); },
         },
         cause: {
           'cause': () => { this._openCause(this._sel); },

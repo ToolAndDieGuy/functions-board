@@ -25,7 +25,7 @@ it's live. **Tune** does that in place, without opening an editor. [All the docu
 ## Opening Tune
 
 - The **Tune** tab of [the panel](board.md#the-panel) a selected box opens: one automation, script or helper.
-- **Tune** in the toolbar opens [the function editor](#the-function-editor): the function's control panel, with the values pinned across all its parts.
+- **Tune** in the toolbar opens [the function editor](#the-function-editor): the function's control panel, with the values pinned across all its parts. It is the **Tune** tab of [the function's own panel](board.md#the-functions-own-panel), beside Problems and Checks.
 
 Tune opens in the drawer beside the board. It works in either mode, but saving needs Full manager.
 
