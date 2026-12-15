@@ -1,4 +1,4 @@
-import { analyze, anchor, btn, clock, condText, dialog, dialogFoot, ENTITY_RE, errText, esc, EXACT_RE, fill, flowCrossings, flowPath, fmtDur, fmtDurLong, helpBtn, lessMotion, localAt, OUTCOME, P, parseHMS, parseLoose, runCheck, Sandbox, SBX_OTHER, SBX_PRELUDE, SBX_PRESS, SBX_RAW, sbxCompare, sbxCoverage, sbxDevFields, sbxDevPressable, sbxDoStep, sbxExplore, sbxHistory, sbxKnownPayloads, sbxNum, sbxPayloadFor, sbxPressAttrs, sbxPressHits, sbxPressKey, sbxPyEq, sbxRewrite, sbxTopic, sbxZwCoerce, shorten, SVC_RE, T, toList, tzParts, unhtml, WD } from '../lib/index.js';
+import { analyze, anchor, btn, clock, condText, dialog, dialogFoot, ENTITY_RE, errText, esc, EXACT_RE, fill, flowCrossings, flowPath, fmtDur, fmtDurLong, helpBtn, lessMotion, localAt, OUTCOME, P, parseHMS, parseLoose, runCheck, Sandbox, SBX_OTHER, SBX_PRELUDE, SBX_PRESS, SBX_RAW, sbxCompare, sbxCoverage, sbxDevFields, sbxDevPressable, sbxDoStep, sbxExplore, sbxHistory, sbxKnownPayloads, sbxNum, sbxPayloadFor, sbxPressAttrs, sbxPressHits, sbxPressKey, sbxPyEq, sbxRewrite, sbxTopic, sbxZwCoerce, shorten, SVC_RE, T, toList, tzParts, unhtml, WD, tlLit, tlLitAt } from '../lib/index.js';
 
 export const sandboxPart = {
     /* ======================================================================================================
@@ -1482,22 +1482,17 @@ export const sandboxPart = {
     _lightSteps(steps, run) {
       const m = this._model;
       if (!m) return;
-      const keys = [], edges = [];
-      steps.forEach((s) => { if (s.key && m.nodes.has(s.key) && keys[keys.length - 1] !== s.key) keys.push(s.key); });
-      for (let i = 1; i < keys.length; i++) {
-        const a = keys[i - 1], b = keys[i], e = m.edges.find((x) => (x.from === a && x.to === b) || (x.from === b && x.to === a));
-        edges.push(e ? e.id : null);
-      }
+      // (0.37.0) which boxes light, in what order, and the arrow for each move: the timeline's rule (lib/timeline.js)
+      const lit = tlLit(steps, (k) => m.nodes.has(k), m.edges), keys = lit.keys;
       this._clock.cancel('lit');
       if (!keys.length && !(run && run.keys.length)) { this._toast(T('nothing_in_this_step_is')); return; }
       this._sel = null;
       this._frameKeys(keys.concat(run ? run.keys : []));
       let i = 0;
       const tick = () => {
-        i = Math.min(i + 1, Math.max(keys.length, 1));
-        const ks = new Set(keys.slice(0, i)), es = new Set(edges.slice(0, i - 1).filter(Boolean));
-        if (i >= keys.length && run) { run.keys.forEach((k) => ks.add(k)); run.edges.forEach((x) => es.add(x)); }
-        this._lit = { keys: ks, edges: es, now: keys[i - 1] || null };
+        const at = tlLitAt(lit, i + 1, run);
+        i = at.at;
+        this._lit = { keys: at.keys, edges: at.edges, now: at.now };
         this._applyFocus();
         this._litBar(steps, i, run);
         if (i < keys.length) this._clock.after('lit', 650, tick);

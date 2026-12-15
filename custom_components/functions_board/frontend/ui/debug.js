@@ -1,4 +1,4 @@
-import { btn, clock, clockShort, DBG_BACK, DBG_BACKS, DBG_FILTERS, DBG_ICON, DBG_MAX, DBG_QUIET, esc, helpBtn, OUTCOME, P, runPath, seg, srcKey, T, tabs, toList, trigVar, whyStopped } from '../lib/index.js';
+import { btn, clock, clockShort, DBG_BACK, DBG_BACKS, DBG_FILTERS, DBG_ICON, DBG_MAX, DBG_QUIET, esc, helpBtn, OUTCOME, P, runPath, seg, T, tabs, tlDebugChain, toList, trigVar, whyStopped } from '../lib/index.js';
 
 export const debugPart = {
     /* ======================================================================================================
@@ -354,29 +354,8 @@ export const debugPart = {
       else this._lightSteps(steps);
     },
     // what led to a step, as far back as the timeline goes: a change was made by a run, a run was set off by a change
-    _dbgChain(e0) {
-      const g = this._dbg, steps = [e0], seen = new Set([e0.id]);
-      if (!g) return steps;
-      const last = (pred, before, within) => {
-        for (let i = g.entries.length - 1; i >= 0; i--) {
-          const x = g.entries[i];
-          if (x === before || seen.has(x.id) || x.kind === 'note' || x.t > before.t + 150) continue;
-          if (before.t - x.t > (within || 600000)) break;
-          if (pred(x)) return x;
-        }
-        return null;
-      };
-      let cur = e0;
-      for (let n = 0; n < 12 && cur; n++) {
-        let prev = null;
-        if (cur.by && (cur.by.kind === 'auto' || cur.by.kind === 'script') && cur.by.key && cur.by.key !== cur.key) prev = last((x) => x.kind === 'run' && x.key === cur.by.key, cur);
-        if (!prev && cur.kind === 'run') { const src = srcKey(cur.src); if (src) prev = last((x) => (x.kind === 'state' || x.kind === 'test' || x.kind === 'call') && x.key === src, cur, 60000); }
-        if (!prev && cur.kind === 'state' && cur.by && cur.by.kind === 'user') prev = last((x) => (x.kind === 'test' || x.kind === 'call') && (x.key === cur.key || (x.ents || []).includes(cur.key)), cur, 5000);
-        if (!prev) break;
-        steps.unshift(prev); seen.add(prev.id); cur = prev;
-      }
-      return steps;
-    },
+    // what led to a row, oldest first (0.37.0: the rule is the timeline's, lib/timeline.js)
+    _dbgChain(e0) { return tlDebugChain(this._dbg ? this._dbg.entries : [], e0); },
     // a run on the board (4.5): its trigger arrow and the arrows to what it actually called, with its trace a click away
     async _showRun(e, steps) {
       const r = e.run;
