@@ -7,6 +7,11 @@
   does, in words. For an automation that is what starts it, what it checks and what it then does, its last run with
   its trace a click away, what it's wired to, and its problems. A box has the tabs that fit it. While a box's History
   tab shows, the toolbar's lens stays on Now.
+- **The function has a panel of its own: Tune, Problems and Checks as tabs** under the function's name. Tune in the
+  toolbar and the problems chip open it; the tabs carry the number of problems and of saved checks.
+- **A Checks tab**: the function's saved checks in one list, each with how it does on the function as it is now
+  (passes, fails with what it expected and found, or couldn't be told), **Run** and **Replay** beside it and edit,
+  share and delete in its menu. Until now saved checks were listed only inside the sandbox.
 
 ### Changed
 - **Selecting a box opens the panel on it, and the bar that floated over the box is gone.** The box's actions are at

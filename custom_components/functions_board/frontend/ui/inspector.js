@@ -1,4 +1,4 @@
-import { actSummary, btn, clock, condSummary, errText, esc, helpBtn, inspActions, inspKind, inspRemember, inspTab, inspTabs, OUTCOME, P, section, T, tabs, tag, toList, trigSummary } from '../lib/index.js';
+import { actSummary, btn, clock, condSummary, errText, esc, helpBtn, inspActions, inspKind, inspRemember, inspTab, inspTabs, OUTCOME, P, row, section, T, tabs, tag, toList, trigSummary, unhtml } from '../lib/index.js';
 
 // how many triggers, checks or steps Overview says in words before "and N more"
 const OV_FEW = 4;
@@ -50,6 +50,89 @@ export const inspectorPart = {
       const W = { overview: T('insp_overview'), tune: T('tune_btn'), history: T('lens_history'), uses: T('insp_uses') };
       return `<div class="itabs" data-tid="itabs">${tabs({ act: 'insp-tab', value: tab, label: T('insp_tabs_a', { name: n.name }), items: list.map((t) => [t, W[t]]) })}</div>`;
     },
+    // ---- the function's own panel (nothing selected): Tune, Problems and Checks as its tabs
+    // the tabs it has now: a version shown on the board has no saved checks of its own
+    _inspFnTabs() { return inspTabs(null).filter((t) => t !== 'checks' || !this._ver); },
+    // the row of tabs every view of the function's panel has under its head, `tab` the one showing
+    _inspFnBarInner(tab) {
+      const label = this._data.ui.current, list = this._inspFnTabs();
+      if (!label || !this._model || !list.includes(tab)) return '';
+      const np = (this._model.problems || []).length, nc = this._ver ? 0 : this._checksOf(label).length;
+      const W = { tune: [T('tune_btn')], problems: [T('prob_chip_h'), np || null], checks: [T('insp_checks'), nc || null] };
+      return `<div class="itabs" data-tid="itabs">${tabs({ act: 'insp-tab', value: tab, label: T('insp_tabs_a', { name: this._fnName(label) }), items: list.map((t) => [t].concat(W[t])) })}</div>`;
+    },
+    _inspFnBarHtml(tab) { return `<div class="ibar ifn" data-tid="ibar" data-tab="${esc(tab)}">${this._inspFnBarInner(tab)}</div>`; },
+    // a tab of the function's picked
+    _inspFnGo(tab) {
+      if (!this._inspFnTabs().includes(tab)) return;
+      const S = this._inspState();
+      S.key = null;
+      S.last = inspRemember(S.last, null, tab);
+      if (tab === 'tune') this._openFnTune();
+      else if (tab === 'problems') this._openProblems();
+      else this._openChecks();
+    },
+    // the drawer is showing the function's own panel
+    _inspFn() { const st = this._dw.state, mode = st && st.mode; return mode === 'problems' || mode === 'checks' || (mode === 'tune' && !!st.fn); },
+    // the counts on its tabs follow (a problem dismissed, a check saved or deleted)
+    _inspFnRefresh() {
+      const d = this._$ && this._$.drawer, bar = d && this._dw.state && d.querySelector('.ibar.ifn');
+      if (bar) this._put(bar, this._inspFnBarInner(bar.dataset.tab));
+    },
+
+    // ---- Checks: the function's saved checks, each with how it did on the configs as they are now
+    _openChecks() {
+      const label = this._data.ui.current;
+      if (!label || !this._model || this._ver) return;
+      this._closeMenu();
+      this._capture = null;
+      this._dw.open('checks', { fn: label });
+      const d = this._$.drawer;
+      d.hidden = false;
+      this._put(d, `<div class="dhead"><span class="dtitle">${esc(this._fnName(label))}</span>${helpBtn('testing#saved-checks', T('insp_checks'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>`
+        + this._inspFnBarHtml('checks') + '<div class="fchk"></div>');
+      this._checksDraw();
+      // how each does now (kept for the configs as they are; asked again only when they've changed)
+      this._runChecks(label);
+      this._fitLitbar();
+    },
+    _checksDraw() {
+      const d = this._$.drawer, box = this._dw.is('checks') && d.querySelector('.fchk'), label = this._data.ui.current;
+      if (!box) return;
+      const list = this._checksOf(label), res = this._checkResOf(label);
+      this._chkMore = new Map();
+      const one = (c) => {
+        const r = res.get(c.id), how = !r ? 'none' : r.unsure ? 'unsure' : r.ok ? 'ok' : 'bad';
+        const WORD = { none: T('chk_not_run'), unsure: T('chk_unsure_w'), ok: T('chk_passes'), bad: T('chk_fails') }, ICON = { none: 'mdi:circle-outline', unsure: 'mdi:help-circle-outline', ok: 'mdi:check-circle', bad: 'mdi:close-circle' };
+        const i = how === 'bad' && r.res ? r.res.findIndex((x) => !x.ok) : -1;
+        const why = how === 'unsure' ? esc(r.unsure) : i >= 0 ? this._expText(c.expect[i], r.res[i].got) : '';
+        this._chkMore.set(c.id, [
+          { act: 'chk-edit', icon: 'mdi:pencil-outline', text: T('edit_2'), data: { id: c.id } },
+          { act: 'chk-export', icon: 'mdi:export-variant', text: T('chk_share'), data: { id: c.id } },
+          { sep: true },
+          { act: 'chk-del', icon: 'mdi:delete-outline', text: T('delete_3'), data: { id: c.id } },
+        ]);
+        return row({
+          key: 'ck-' + c.id, cls: `ckr ck-${how}`, lead: `<ha-icon icon="${ICON[how]}" aria-hidden="true"></ha-icon>`,
+          title: `<span class="ckn">${esc(c.name)}</span>`,
+          sub: `<span class="ckhow">${esc(WORD[how])}${why ? `: ${why}` : ''}</span><span class="cksteps1">${esc(c.steps.map((x) => unhtml(this._chkStepText(x))).join(' → '))}</span>`,
+          actions: [btn({ kind: 'text', act: 'chk-run', icon: 'mdi:play-circle-outline', text: T('run_2'), data: { id: c.id }, title: T('chk_run_t'), label: T('chk_run_a', { name: c.name }) }),
+            btn({ kind: 'text', act: 'chk-replay', icon: 'mdi:movie-open-play-outline', text: T('replay'), data: { id: c.id }, title: T('chk_replay_t'), label: T('chk_replay_a', { name: c.name }) })],
+          more: btn({ kind: 'icon', act: 'chk-more', icon: 'mdi:dots-vertical', data: { id: c.id }, label: T('chk_more_a', { name: c.name }) }),
+        });
+      };
+      const head = `<div class="fchead"><p class="fclead">${T('insp_checks_lead')}</p><div class="fcbtns">`
+        + (list.length ? btn({ kind: 'text', act: 'chk-run', icon: 'mdi:play-box-multiple-outline', text: T('chk_run_all'), title: T('chk_run_all_t') }) : '')
+        + btn({ kind: 'text', act: 'lens', icon: 'mdi:flask-outline', text: T('insp_checks_rec'), data: { v: 'sandbox' }, title: T('insp_checks_rec_t') })
+        + btn({ kind: 'text', act: 'chk-import', icon: 'mdi:import', text: T('chk_import_b'), title: T('chk_import_t') }) + '</div></div>';
+      this._put(box, head + (list.length ? list.map(one).join('') : `<p class="muted pad">${T('insp_checks_none')}</p>`));
+      this._inspFnRefresh();
+    },
+    _chkMoreMenu(el) {
+      const items = (this._chkMore && this._chkMore.get(el.dataset.id)) || [];
+      if (items.length) this._menu(el, items);
+    },
+
     // what every view of a box has under its head: the box's actions, then its tabs
     _inspBarInner(key, tab) { return this._inspActsHtml(key && this._model && this._model.nodes.get(key)) + this._inspTabsHtml(key, tab); },
     _inspBarHtml(key, tab) { return `<div class="ibar" data-tid="ibar" data-tab="${esc(tab)}">${this._inspBarInner(key, tab)}</div>`; },
@@ -164,27 +247,27 @@ export const inspectorPart = {
       const n = this._model && this._model.nodes.get(o.key);
       if (!n) return;
       const key = n.key, kind = inspKind(n), s = this._status(n), label = this._model.label;
-      const rows = [], row = (k, v) => rows.push(`<dt>${esc(k)}</dt><dd>${v}</dd>`);
+      const rows = [], kv = (k, v) => rows.push(`<dt>${esc(k)}</dt><dd>${v}</dd>`);
       const lines = (x) => x.lines.map((l) => `<span class="ovl">${esc(l)}</span>`).join('') + (x.more ? `<span class="ovl muted">${esc(P('ov_more', x.more))}</span>` : '');
-      row(T('ov_state'), `${esc(s.text)}${n.kind === 'outside' ? ' ' + tag(T('ol_outside')) : ''}`);
+      kv(T('ov_state'), `${esc(s.text)}${n.kind === 'outside' ? ' ' + tag(T('ol_outside')) : ''}`);
       if (kind === 'logic') {
-        if (o.cfg === undefined) row(T('ov_does'), `<span class="muted" role="status">${T('reading_configs')}</span>`);
-        else if (!o.cfg) row(T('ov_does'), `<span class="muted">${esc(o.err || T('ov_no_config'))}</span>`);
-        else if (o.cfg.use_blueprint) row(T('ov_does'), esc(T('ov_blueprint', { path: (o.cfg.use_blueprint && o.cfg.use_blueprint.path) || '' })));
+        if (o.cfg === undefined) kv(T('ov_does'), `<span class="muted" role="status">${T('reading_configs')}</span>`);
+        else if (!o.cfg) kv(T('ov_does'), `<span class="muted">${esc(o.err || T('ov_no_config'))}</span>`);
+        else if (o.cfg.use_blueprint) kv(T('ov_does'), esc(T('ov_blueprint', { path: (o.cfg.use_blueprint && o.cfg.use_blueprint.path) || '' })));
         else {
           const L = this._ovLogic(o.cfg);
-          if (n.domain === 'automation') row(T('ov_starts'), L.trig.n ? lines(L.trig) : `<span class="muted">${T('ov_no_trig')}</span>`);
-          if (L.cond.n) row(T('ov_checks'), lines(L.cond));
-          row(T('ov_then'), L.act.n ? lines(L.act) : `<span class="muted">${T('ov_no_act')}</span>`);
+          if (n.domain === 'automation') kv(T('ov_starts'), L.trig.n ? lines(L.trig) : `<span class="muted">${T('ov_no_trig')}</span>`);
+          if (L.cond.n) kv(T('ov_checks'), lines(L.cond));
+          kv(T('ov_then'), L.act.n ? lines(L.act) : `<span class="muted">${T('ov_no_act')}</span>`);
         }
         // its newest stored run, with its trace a click away
         const r = (this._runs || []).find((x) => x.key === key);
-        if (r) row(T('ov_last_run'), `${esc(OUTCOME(r).text)} · ${esc(clock(r.timestamp && r.timestamp.start))} ${btn({ kind: 'text', act: 'cause-trace', icon: 'mdi:timeline-clock-outline', text: T('cz_trace'), data: { key, rid: r.run_id } })}`);
+        if (r) kv(T('ov_last_run'), `${esc(OUTCOME(r).text)} · ${esc(clock(r.timestamp && r.timestamp.start))} ${btn({ kind: 'text', act: 'cause-trace', icon: 'mdi:timeline-clock-outline', text: T('cz_trace'), data: { key, rid: r.run_id } })}`);
       }
       const wired = this._conn && this._conn.get(key);
-      if (wired) row(T('ov_wired'), esc(wired) + '.');
+      if (wired) kv(T('ov_wired'), esc(wired) + '.');
       const pins = this._tunePins(label).filter((p) => p.k === key).length;
-      if (pins && this._canTune(n)) row(T('ov_pinned'), `${esc(P('ov_pins', pins))} ${btn({ kind: 'text', act: 'insp-tab', text: T('tune_btn'), data: { v: 'tune' } })}`);
+      if (pins && this._canTune(n)) kv(T('ov_pinned'), `${esc(P('ov_pins', pins))} ${btn({ kind: 'text', act: 'insp-tab', text: T('tune_btn'), data: { v: 'tune' } })}`);
       const probs = n.prob ? this._probTitle(key).split('\n').filter(Boolean) : [];
       const probBox = probs.length ? section({ key: 'ovprob', title: P('ov_probs', probs.length), body: `<ul class="ovprobs p-${esc(n.prob)}">${probs.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>${btn({ kind: 'text', act: 'problems', icon: 'mdi:alert-outline', text: T('ov_probs_open') })}` }) : '';
       this._put(d, `<div class="dhead"><span class="dtitle">${esc(n.name)}</span>${helpBtn('board#the-panel', T('insp_help'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>`

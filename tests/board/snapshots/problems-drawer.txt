@@ -1,4 +1,4 @@
-style {131658 chars, #dafbe14f}
+style {132274 chars, #a589028e}
 div.board.m-panel.pc
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -432,13 +432,20 @@ Related, not in this function. Select it to add it."
         div.toast aria-live="polite" hidden role="status"
           span | Imported 3 functions
           button data-act="toast-act" data-i="0" | Undo
-      div.drawer aria-label="Problems: Garage" role="complementary"
+      div.drawer aria-label="Garage" role="complementary"
         div.dhead
-          span.dtitle | Problems: Garage
+          span.dtitle | Garage
           a.dhelp.fbb.fbb-icon aria-label="Help: Problems (opens the documentation in a new tab)" href="https://github.com/ToolAndDieGuy/functions-board/blob/v<version>/docs/problems.md" title="Help: Problems (opens the documentation in a new tab)"
             ha-icon icon="mdi:help-circle-outline"
           button.fbb.fbb-icon aria-label="Close" data-act="close" title="Close" type="button"
             ha-icon icon="mdi:close"
+        div.ibar.ifn data-tab="problems" data-tid="ibar"
+          div.itabs data-tid="itabs"
+            div.fbtabs aria-label="About Garage" role="tablist"
+              button aria-selected="false" data-act="insp-tab" data-v="tune" role="tab" type="button" | Tune
+              button.on aria-selected="true" data-act="insp-tab" data-v="problems" role="tab" type="button" | Problems
+                span.fbn | 1
+              button aria-selected="false" data-act="insp-tab" data-v="checks" role="tab" type="button" | Checks
         div.probs
           div.vnote | Home Assistant doesn't warn when something an automation uses is renamed or removed; the automation just stops doing its job. This lists what this function's automations and scripts point at that isn't there or can't work right now. Red stops something working; amber may be on purpose.
           div.fbrow.p-error.prow data-key="p-e_missing|cover.garage_door_gone"

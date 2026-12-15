@@ -913,6 +913,15 @@ i.fsn{font-style:normal;display:inline-block;min-width:16px;height:16px;padding:
 .ibarh .fbb{min-height:var(--fb-h-dense);padding:0 var(--fb-s3);font-size:var(--fb-t-sm)}
 .ibarh .nbsbx{display:none}
 .ibarh:empty{display:none}
+.fchk{flex:1;min-height:0;overflow:auto;padding:var(--fb-s3) var(--fb-s4);display:flex;flex-direction:column;gap:var(--fb-s2)}
+.fchead{display:flex;flex-direction:column;gap:var(--fb-s2);padding-bottom:var(--fb-s2)}
+.fcbtns{display:flex;flex-wrap:wrap;gap:var(--fb-s2)}
+.fclead{margin:0;font-size:var(--fb-t-md);color:var(--secondary-text-color)}
+.ckr .cksteps1{display:block}
+.ckr.ck-ok .fbrl{color:var(--success-color,#43a047)}
+.ckr.ck-bad .fbrl,.ckr.ck-bad .ckhow{color:var(--fb-red-ink)}
+.ckr.ck-unsure .fbrl,.ckr.ck-unsure .ckhow{color:var(--fb-amber-ink)}
+.ckr.ck-none .fbrl{color:var(--secondary-text-color)}
 .ibarh .nbname{padding-left:var(--fb-s3)}
 .itabs{flex:none;padding:0 var(--fb-s2)}
 .itabsh{flex:none}

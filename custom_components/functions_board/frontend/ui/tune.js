@@ -130,7 +130,7 @@ export const tunePart = {
       this._closeMenu();
       this._capture = null;
       const st = this._dw.open('tune', { fn: label });
-      this._tuneLoading(T('tune_fn_title', { fnName: this._fnName(label) }));
+      this._tuneLoading(this._fnName(label));
       const seq = ++S.seq;
       const keys = [...new Set(this._tunePins(label).map((p) => p.k))].filter((k) => this._model.nodes.has(k) && this._canTune(this._model.nodes.get(k)));
       const items = await Promise.all(keys.map((k) => this._tuneItem(this._model.nodes.get(k))));
@@ -149,7 +149,7 @@ export const tunePart = {
     _tuneLoading(title, key) {
       const d = this._$.drawer;
       d.hidden = false;
-      this._put(d, `<div class="dhead"><span class="dtitle">${esc(title)}</span>${helpBtn('tune', T('tune_btn'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>${this._inspBarHtml(key, 'tune')}<div class="tune"><div class="muted pad">${T('reading_configs')}</div></div>`);
+      this._put(d, `<div class="dhead"><span class="dtitle">${esc(title)}</span>${helpBtn('tune', T('tune_btn'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>${key ? this._inspBarHtml(key, 'tune') : this._inspFnBarHtml('tune')}<div class="tune"><div class="muted pad">${T('reading_configs')}</div></div>`);
       this._fitLitbar();
     },
     // ---- words
@@ -456,7 +456,8 @@ export const tunePart = {
       const notes = buckets.some((b) => b.k) ? '' : c.items.map((t) => this._tuneNotes(t, true)).join('');
       const cfg = btn({ kind: 'text', act: 'tune-cfg', icon: 'mdi:tune-variant', text: T('tune_cfg'), title: T('tune_fn_cfg_t') });
       const body = secs.some(Boolean) ? secs.join('') : `<p class="muted">${T('tune_fn_none')}</p>`;
-      this._put(d, `<div class="dhead"><span class="dtitle">${esc(T('tune_fn_title', { fnName: this._fnName(c.label) }))}</span>${helpBtn('tune#the-function-editor', T('tune_btn'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>`
+      this._put(d, `<div class="dhead"><span class="dtitle">${esc(this._fnName(c.label))}</span>${helpBtn('tune#the-function-editor', T('tune_btn'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>`
+        + this._inspFnBarHtml('tune')
         + `<div class="tune"><div class="tsech tfnlead"><p class="tlead">${T('tune_fn_lead')}</p>${cfg}</div>${pins.length ? this._tunePresetsHtml(c, ents) : ''}${notes}${body}</div><footer class="dft tfoot"></footer>`);
       this._tuneFoot();
       this._tuneMount();

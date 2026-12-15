@@ -82,6 +82,8 @@ export const problemsPart = {
       return out;
     },
     _renderChecks(soft) {
+      // (0.37.0) the function's Checks tab lists them too
+      this._checksDraw();
       const box = this._$.drawer.querySelector('.sbchk'), g = this._sbx;
       if (!box || !g) return;
       const label = g.label, list = this._ver ? [] : this._checksOf(label), have = this._checkRes.get(label) || {}, res = have.res || new Map();
@@ -145,6 +147,8 @@ export const problemsPart = {
     },
     _checksSoon(label) { this._clock.after('checks', 400, () => this._runChecks(label)); },
     _clearCheckRes(label) { this._checkRes.delete(label); },
+    // how each of a function's checks did on the configs as they are (check id → result), for the Checks tab
+    _checkResOf(label) { const h = this._checkRes.get(label); return (h && h.res) || new Map(); },
     _checkCovered(label, k) {
       if (!k.startsWith('c_')) return true;
       const ci = k.indexOf('|check:'), cid = ci > 0 ? k.slice(ci + 7) : '';
@@ -347,6 +351,7 @@ export const problemsPart = {
       this._checkRes.set(label, rec);
       this._applyCheckProblems(label);
       if (this._sbx && this._sbx.label === label) this._renderChecks();
+      else this._checksDraw();
       return sum(rec);
     },
     _checkProblems(label) {
@@ -372,6 +377,8 @@ export const problemsPart = {
       this._noteProblems(label, m.problems);
       this._renderHeader();
       if (this._dw.state && this._dw.state.mode === 'problems') this._openProblems(!!this._dw.state.dismissed);
+      // (0.37.0) the count on the function's Problems tab follows, whichever of its tabs shows
+      else this._inspFnRefresh();
     },
     // a check played in the sandbox, step by step on the board: its states, its clock, its steps, its answers
     async _checkReplay(id) {
@@ -638,7 +645,9 @@ export const problemsPart = {
       if (!dismissed && !this._ver) this._hhTruePrime();
       const emptyMsg = dismissed ? (qState.hidden.length ? '' : `<div class="muted pad">${T('prob_none_dismissed')}</div>`) : `<div class="muted pad">${T('prob_none')}</div>`;
       const home = !dismissed && !this._ver ? `<div class="pother"><button class="lnk" data-act="hh-open"><ha-icon icon="mdi:heart-pulse"></ha-icon>${T('prob_home_health')}</button></div>` : '';
-      this._put(d, `<div class="dhead"><span class="dtitle">${dismissed ? T('prob_dismissed_title', { fnName: esc(this._fnName(label)) }) : T('prob_title', { fnName: esc(this._fnName(label)) })}</span>${helpBtn('problems', T('prob_chip_h'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>`
+      // (0.37.0) Problems is a tab of the function's own panel, under the function's name
+      this._put(d, `<div class="dhead"><span class="dtitle">${dismissed ? T('prob_dismissed_title', { fnName: esc(this._fnName(label)) }) : esc(this._fnName(label))}</span>${helpBtn('problems', T('prob_chip_h'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>`
+        + this._inspFnBarHtml('problems')
         + `<div class="probs"><div class="vnote">${dismissed ? T('prob_dismissed_note') : T('prob_note')}</div>${ps.length ? ps.map(probRow).join('') : emptyMsg}${other ? `<div class="pother">${other}</div>` : ''}${quietSec}${trueSec}${home}</div>`);
       this._fitLitbar && this._fitLitbar();
     },

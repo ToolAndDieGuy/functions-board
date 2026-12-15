@@ -262,6 +262,7 @@ export class FunctionsBoard extends HTMLElement {
           if (c.ids.length) this._toast(P('chk_both_changed', c.ids.length, { fnName: this._fnName(c.label) }));
           if (this._clearCheckRes) this._clearCheckRes(c.label);
           if (this._sbx && this._sbx.label === c.label) this._renderChecks();
+          else this._checksDraw();
           continue;
         }
         // another board saved this function's layout since this one read it: its version won
@@ -734,6 +735,7 @@ export class FunctionsBoard extends HTMLElement {
       this._renderHeader();
       this._checksSoon(label);
       if (this._dw.state && this._dw.state.mode === 'problems') this._openProblems(!!this._dw.state.dismissed);
+      else this._inspFnRefresh();
       this._place();
       this._render();
       if (!keep && !this._viewFor(label)) this._fit();
@@ -3282,7 +3284,8 @@ export class FunctionsBoard extends HTMLElement {
           'ol-bg': () => { if (this._sel) { this._select(null); this._inspFollow(true); } },
         },
         inspector: {
-          'insp-tab': (el) => { this._inspGo(el.dataset.v); },
+          'insp-tab': (el) => { if (el.closest('.ifn')) this._inspFnGo(el.dataset.v); else this._inspGo(el.dataset.v); },
+          'chk-more': (el) => { this._chkMoreMenu(el); },
         },
         cause: {
           'cause': () => { this._openCause(this._sel); },
