@@ -962,6 +962,8 @@ test('0.10.0 an automation turned off after the board was built becomes a warnin
 // reaches the board), and a function made on another board (no store message reaches it)
 async function missWhileAway(page, fake) {
   const K = 'automation.garage_left_open', cfg = fake.autoByEntity[K];
+  // (said plainly when the fake isn't as this needs it: the config it reads, the list the board has saved)
+  if (!cfg || !Array.isArray(cfg.triggers) || !Array.isArray(fake.store.data.functions)) throw new Error('missWhileAway: ' + JSON.stringify({ cfg: cfg ? Object.keys(cfg) : null, store: Object.keys(fake.store.data || {}) }));
   fake.autoByEntity[K] = Object.assign({}, cfg, { triggers: cfg.triggers.concat([{ trigger: 'state', entity_id: 'binary_sensor.movement_backyard', to: 'on' }]) });
   const lid = 'fb_while_away';
   fake.labels.push({ label_id: lid, name: 'Made while away', icon: 'mdi:star', color: null, description: null, created_at: Date.now() / 1000, modified_at: Date.now() / 1000 });
