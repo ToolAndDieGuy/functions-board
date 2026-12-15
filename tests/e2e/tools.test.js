@@ -394,8 +394,9 @@ test('4.5 a run in History lights its path, with its trace a click away', async 
   await fbq(page, '.drawer .dflt [data-act="dbg-flt"][data-v="run"]').click();
   const id = await until(() => el(page, (b, k) => { const e = b._dbg && b._dbg.entries.slice().reverse().find((x) => x.kind === 'run' && x.key === k && x.exec === 'finished'); return e ? e.id : null; }, LEFT), 15000);
   await fbq(page, `.drawer .dtl .dbrow[data-id="${id}"]`).click();
-  await until(() => el(page, (b) => !!b._lit), 5000);
-  await page.waitForTimeout(1500);
+  // (0.37.0) History lights what led to the run first (the door, the timer), a box at a time, and the run's own path at
+  // the end of it: wait for the run itself to be reached
+  await until(() => el(page, (b, k) => (b._lit && b._lit.now === k && [...b._lit.edges].some((e) => e.startsWith(k + '>'))) || null, LEFT), 15000).catch(() => null);
   const lit = await el(page, (b) => ({ keys: [...b._lit.keys], edges: [...b._lit.edges] }));
   check('4.5 the trigger arrow it fired on lights', lit.edges.includes('event:timer.finished>' + LEFT) || lit.edges.includes(TIMER + '>' + LEFT), lit);
   check('4.5 and the arrows to what it called', lit.edges.includes(LEFT + '>svc:persistent_notification.create'), lit);
