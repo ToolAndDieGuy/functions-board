@@ -7907,5 +7907,23 @@
   "suite": "board-regress",
   "only": "0.37.0 The timeline",
   "expect": "0.37.0 every stored run is a timeline row"
+ },
+ {
+  "name": "timeline: a logbook line loses the logbook's mark (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/debug.js",
+  "find": "cls: row.kind === e.kind ? '' : 'k-' + e.kind,",
+  "replace": "cls: '',",
+  "suite": "board-regress",
+  "only": "0.37.0 The timeline",
+  "expect": "0.37.0 the debugger's rows are timeline rows too"
+ },
+ {
+  "name": "timeline: the debugger's run that didn't fire reads as finished (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/timeline.js",
+  "find": "const tone = kind !== 'run' ? '' : e.nt ? 'muted' :",
+  "replace": "const tone = kind !== 'run' ? '' :",
+  "suite": "board-regress",
+  "only": "0.37.0 The timeline",
+  "expect": "0.37.0 ... a run's tone the same as in Runs"
  }
 ]
