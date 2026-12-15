@@ -9,6 +9,17 @@
 - **The left column is navigation.** Home, Home health, Labels, Snapshots, Replace and Template Studio are at the top,
   then your functions, with the mode and Help at the foot. The Tools block is gone.
 - **The browser's Back and Forward work** between Home and your functions.
+- **Home health is a page.** Its sections are tabs with their counts, each with an address of its own, so a link can
+  point at "Home health, conflicts". On a phone the tabs are one list to pick from. Choosing Home health again while
+  it shows looks again.
+- **Home's "Worth a look"** has Home health's counts, each a way into its section, and the last Check every function.
+  Home looks at the whole home by itself a moment after it opens; templates and attributes, which take longer, are
+  counted once Home health has been opened.
+- **A function's card says how its saved checks did** in the last Check every function.
+
+### Fixed
+- **Home health's "Last checked" said a day in the year 58924.** The run's time was read as seconds where it is kept
+  in milliseconds.
 
 ## 0.36.12 (2026-12-14)
 

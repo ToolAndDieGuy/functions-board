@@ -360,3 +360,21 @@ export function findAttrIssues(refs, seen, ctx) {
   });
   return out.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : a.ent < b.ent ? -1 : a.ent > b.ent ? 1 : a.attr < b.attr ? -1 : 1));
 }
+
+// (0.37.0) Home health's sections in the order of its tabs, and how many each has to say, from one look's results
+// (`res`, as ui/health.js keeps it). `tpl` is null until the templates have been read (slow: only on the page), and
+// `logic` counts the attribute findings only once the history has been read. Home's card and the page's tabs both
+// count with this, so they can't disagree.
+export const HEALTH_TABS = ['conf', 'logic', 'tpl', 'gone', 'orph', 'cfg', 'runs'];
+export function healthCounts(res) {
+  const r = res || {}, len = (x) => (Array.isArray(x) ? x.length : 0);
+  return {
+    conf: len(r.conflicts),
+    logic: len(r.logicIssues) + (r.attr ? len(r.attr.list) : 0),
+    tpl: r.tpl ? len(r.tpl.list) : null,
+    gone: len(r.gone),
+    orph: len(r.orphans) + len(r.blueprints),
+    cfg: len(r.config) + len(r.broken),
+    runs: len(r.runs),
+  };
+}

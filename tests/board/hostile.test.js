@@ -253,9 +253,9 @@ T_('hostile names: the buttons that showed a name as markup', async ({ browser, 
   await until(() => el(page, (b) => (b._hh && b._hh.res) || null), 20000);
   await page.waitForTimeout(600);
   const res = await el(page, (b) => ({ conflicts: b._hh.res.conflicts.length, broken: b._hh.res.broken.length }));
-  const hw = await words(page, '.modal [data-act="hh-edit"]');
+  const hw = await words(page, '.page [data-act="hh-edit"]');
   check('H2 Home health: a conflict\'s and a broken config\'s "Edit {name}" show the name as text', res.conflicts >= 1 && res.broken >= 1 && (await els(page)).length === 0 && hw.filter((t) => t.includes('<xss-1')).length >= 2, { res, hw, made: await els(page) });
-  await el(page, (b) => b._closeModal());
+  await el(page, (b) => b._pageToBoard());
   // Why?: the chip for an item in another function, whose label has markup in its name
   const other = f.labels.find((l) => l.label_id !== lid);
   other.name += PAY;

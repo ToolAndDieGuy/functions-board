@@ -186,3 +186,15 @@ const act = (action, entity_id, data) => ({ action, target: { entity_id }, ...(d
   check('B09 ... and its attributes too', attrRefs([{ id: 'automation.bp', cfg: Object.assign({}, filled, { conditions: [{ condition: 'state', entity_id: 'light.a', attribute: 'brightnes', state: '1' }] }) }]).length === 1, null);
   check('B09 ... one Home Assistant couldn\'t fill in (only its inputs) isn\'t read', inputsOnly({ use_blueprint: { path: 'p.yaml' }, alias: 'x' }) && findLogicIssues([{ id: 'automation.bp', cfg: { use_blueprint: { path: 'p.yaml', input: { to: 'opne' } } } }], { state: () => null }).length === 0, null);
 }
+
+// (0.37.0) how many each of Home health's sections has to say: the page's tabs and Home's card count with it
+{
+  const { healthCounts, HEALTH_TABS } = require('./lib/board-lib');
+  const res = { conflicts: [1, 2], logicIssues: [1], attr: null, tpl: null, gone: [1, 2, 3], orphans: [1], blueprints: [1, 2], config: [1], broken: [1, 2], runs: [] };
+  const n = healthCounts(res);
+  check('0.37.0 counts: one per tab, in the tabs\' order', JSON.stringify(Object.keys(n)) === JSON.stringify(HEALTH_TABS) && HEALTH_TABS.length === 7, Object.keys(n));
+  check('0.37.0 counts: conflicts, what\'s gone, runs as listed; helpers with blueprints; configuration with broken references', n.conf === 2 && n.gone === 3 && n.runs === 0 && n.orph === 3 && n.cfg === 3, n);
+  check('0.37.0 counts: templates not read yet are not counted (null, never 0)', n.tpl === null && healthCounts(Object.assign({}, res, { tpl: { list: [] } })).tpl === 0 && healthCounts(Object.assign({}, res, { tpl: { list: [1, 2] } })).tpl === 2, n);
+  check('0.37.0 counts: the attribute findings join what can\'t work as written once the history is read', n.logic === 1 && healthCounts(Object.assign({}, res, { attr: { list: [1, 2] } })).logic === 3, n);
+  check('0.37.0 counts: nothing looked at is zeros, and templates still not counted', JSON.stringify(healthCounts(null)) === JSON.stringify({ conf: 0, logic: 0, tpl: null, gone: 0, orph: 0, cfg: 0, runs: 0 }), healthCounts(null));
+}

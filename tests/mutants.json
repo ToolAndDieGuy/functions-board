@@ -637,8 +637,8 @@
  {
   "name": "parts: one part reads another's state",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "    _closeModal() { this._twClosed(); this._txClosed(); this._repClosed(); this._snapClosed(); this._hhClosed(); this._lmClosed(); this._$.modal.hidden = true;",
-  "replace": "    _closeModal() { this._twClosed(); this._txClosed(); this._repClosed(); this._snapClosed(); this._hhClosed(); this._lmClosed(); if (this._mgr) this._mgr.closed = true; this._$.modal.hidden = true;",
+  "find": "    _closeModal() { this._twClosed(); this._txClosed(); this._repClosed(); this._snapClosed(); this._lmClosed(); this._$.modal.hidden = true;",
+  "replace": "    _closeModal() { this._twClosed(); this._txClosed(); this._repClosed(); this._snapClosed(); this._lmClosed(); if (this._mgr) this._mgr.closed = true; this._$.modal.hidden = true;",
   "suite": "static",
   "expect": "a part's own state is used only by its own methods"
  },
@@ -6182,8 +6182,8 @@
  {
   "name": "Home health: an old run's no failures taken as a pass (0.36.4, B07)",
   "file": "custom_components/functions_board/frontend/ui/health.js",
-  "find": "          : last.v !== 2 ? T('hh_run_old') :",
-  "replace": "          : last.v !== 2 ? T('hh_run_all_ok') :",
+  "find": "        : last.v !== 2 ? T('hh_run_old') :",
+  "replace": "        : last.v !== 2 ? T('hh_run_all_ok') :",
   "suite": "board-regress",
   "only": "0.36.4",
   "expect": "0.36.4 ... a run kept by an older version"
@@ -6191,8 +6191,8 @@
  {
   "name": "Home health: a run's unsure checks not kept (0.36.4, B07)",
   "file": "custom_components/functions_board/frontend/ui/health.js",
-  "find": "failed: count('failed'), unsure: count('unsure'), notrun: count('notrun') };",
-  "replace": "failed: count('failed'), unsure: 0, notrun: 0 };",
+  "find": "failed: count('failed'), unsure: count('unsure'), notrun: count('notrun'), fns };",
+  "replace": "failed: count('failed'), unsure: 0, notrun: 0, fns };",
   "suite": "board-regress",
   "only": "0.36.4",
   "expect": "0.36.4 ... and it.s kept as such"
@@ -6855,5 +6855,75 @@
   "suite": "board-regress",
   "only": "0.37.0 the board opens",
   "expect": "0.37.0 a paused function's card comes first"
+ },
+ {
+  "name": "health counts: templates not read counted as none (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/health.js",
+  "find": "    tpl: r.tpl ? len(r.tpl.list) : null,",
+  "replace": "    tpl: r.tpl ? len(r.tpl.list) : 0,",
+  "suite": "health",
+  "expect": "0.37.0 counts: templates not read yet are not counted"
+ },
+ {
+  "name": "health counts: blueprints nothing uses left out of their tab's count (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/health.js",
+  "find": "    orph: len(r.orphans) + len(r.blueprints),",
+  "replace": "    orph: len(r.orphans),",
+  "suite": "health",
+  "expect": "0.37.0 counts: conflicts, what's gone, runs as listed"
+ },
+ {
+  "name": "Home health: every section in sight at once, whatever the tab (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/health.js",
+  "find": "${k === cur ? '' : ' hidden'}",
+  "replace": "${''}",
+  "suite": "board-regress",
+  "only": "0.25.0 Home health",
+  "expect": "0.37.0 a count on Home opens Home health on that section"
+ },
+ {
+  "name": "Home health: a tab is a new place in history (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "          'hh-tab': (el) => { this._showPage({ page: 'health', parts: [el.dataset.v] }, { replace: true }); },",
+  "replace": "          'hh-tab': (el) => { this._showPage({ page: 'health', parts: [el.dataset.v] }); },",
+  "suite": "board-regress",
+  "only": "0.25.0 Home health",
+  "expect": "0.37.0 another tab is another address in the same place in history"
+ },
+ {
+  "name": "Home health: its look kept after the page is left (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "    _pageLeft(name) { const f = ({ health: () => this._hhClosed() })[name]; if (f) f(); }",
+  "replace": "    _pageLeft(name) { const f = ({})[name]; if (f) f(); }",
+  "suite": "board-regress",
+  "only": "0.25.0 Home health",
+  "expect": "0.37.0 leaving the page for the function ended its look"
+ },
+ {
+  "name": "Home health: how each function did not kept with the run (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/health.js",
+  "find": "notrun: count('notrun'), fns };",
+  "replace": "notrun: count('notrun') };",
+  "suite": "board-regress",
+  "only": "0.25.0 Home health",
+  "expect": "0.37.0 the run keeps how each function did"
+ },
+ {
+  "name": "Home health: the last run's time read as seconds (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/health.js",
+  "find": "when: esc(this._snapWhen(last.at / 1000))",
+  "replace": "when: esc(this._snapWhen(last.at))",
+  "suite": "board-regress",
+  "only": "0.25.0 Home health",
+  "expect": "0.37.0 the last run's time is said as a time of this year"
+ },
+ {
+  "name": "Home: its light look reads the templates and the history too (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/health.js",
+  "find": "      if (o.light) return;\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.37.0 the board opens",
+  "expect": "0.37.0 ... and that look made no page"
  }
 ]

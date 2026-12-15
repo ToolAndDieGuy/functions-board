@@ -203,6 +203,10 @@ test('home', async ({ browser }) => {
   await fbq(page, '.lnav [data-act="go-home"]').click();
   await until(() => el(page, (b) => (b._page && b._page.page === 'home') || null), 5000);
   await snap(page, 'home');
+  // Home health as a page: its tabs, the one section in sight
+  await fbq(page, '.lnav [data-act="hh-open"]').click();
+  await until(() => el(page, (b) => (b._hh && b._hh.res && b._hh.res.tpl && b._hh.res.attr) || null), 20000);
+  await snap(page, 'home health');
   check('S no errors (home)', page.logs.length === 0, page.logs);
   await ctx.close();
   const ph = await garage(browser, { viewport: { width: 390, height: 844 } });

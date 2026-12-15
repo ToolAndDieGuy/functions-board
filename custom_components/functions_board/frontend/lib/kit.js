@@ -51,6 +51,16 @@ export function helpBtn(where, what) {
 export function dialog({ cls = '', icon, title, lead, body = '', foot = '', wide = false, help } = {}) {
   return dialogOpen({ cls, icon, title, lead, wide, help }) + `${body}</div>${foot}</div>`;
 }
+// A page (0.37.0): a whole-home tool in the board's main area, where a wide dialog was. Its title is in the board's
+// bar; here are its lead line, the ? to its help page, the body (the same rules as a dialog's: sections, rows, fields)
+// and, when it has a main action, a foot that stays in sight. `cls` keeps the tool's own class, so what looked for
+// it in a dialog finds it in the page.
+export function page({ cls = '', lead, body = '', foot = '', help } = {}) {
+  return `<div class="fbpage${cls ? ' ' + cls : ''}"${lead ? ' aria-describedby="fbpglead"' : ''}>`
+    + `<header class="phd">${lead ? `<p class="dlead" id="fbpglead">${lead}</p>` : '<span></span>'}${help ? helpBtn(help, T('help_this_page')) : ''}</header>`
+    + `<div class="dbd">${body}</div>${foot}</div>`;
+}
+
 // The dialog's start, up to its body (which the caller closes with </div>, then the footer and </div>): for a
 // dialog put together piece by piece. dialog() is this, the body, the footer.
 export function dialogOpen({ cls = '', icon, title, lead, wide = false, help } = {}) {
