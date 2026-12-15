@@ -66,6 +66,23 @@ test('a11y', async ({ browser }) => {
     await fbq(page, '[data-act="legend"]').first().click();
     await el(page, (b) => b._select('cover.garage_door')); await page.waitForTimeout(400);
     await audit(page, 'selected box', found);
+    // (0.37.0) the list: the same function as rows, a row selected with the box's bar in it, a search with nothing found,
+    // and narrow (where it's what a board opens on)
+    await fbq(page, '.viewsw [data-act="ol-view"][data-v="list"]').click(); await page.waitForTimeout(400);
+    await audit(page, 'list, a row selected', found);
+    await el(page, (b) => b._select(null));
+    await fbq(page, '.outline .olsort').selectOption('problems'); await page.waitForTimeout(200);
+    await audit(page, 'list, problems first', found);
+    await fbq(page, '.outline .olq').fill('zzz'); await page.waitForTimeout(300);
+    await audit(page, 'list, nothing found', found);
+    await fbq(page, '.outline [data-act="ol-clear"]').click();
+    await fbq(page, '.outline .olsort').selectOption('role');
+    await page.setViewportSize({ width: 412, height: 860 }); await page.waitForTimeout(500);
+    await el(page, (b) => b._select('cover.garage_door')); await page.waitForTimeout(300);
+    await audit(page, 'list on a narrow board', found);
+    await page.setViewportSize({ width: 1400, height: 860 }); await page.waitForTimeout(500);
+    await el(page, (b) => b._select(null));
+    await fbq(page, '.viewsw [data-act="ol-view"][data-v="board"]').click(); await page.waitForTimeout(300);
     // 0.23.0: selected frame overlay (8 handles + floating toolbar, and Move frame alone active state)
     await el(page, (b) => b._addFrame()); await page.waitForTimeout(300);
     await audit(page, 'selected frame', found);

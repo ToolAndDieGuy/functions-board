@@ -405,6 +405,7 @@ export class FunctionsBoard extends HTMLElement {
       <button class="ib hamenu" data-act="hamenu" title="${T('home_assistant_menu')}"><ha-icon icon="mdi:menu"></ha-icon></button>
       <button class="ib" data-act="togglelist" title="${T('show_or_hide_the_list')}"><ha-icon icon="mdi:format-list-bulleted"></ha-icon></button>
       <div class="title"></div>
+      <div class="viewsw" hidden></div>
       <div class="urtop" role="group" aria-label="${T('undo_redo_group')}"></div>
       <div class="tools" role="toolbar" aria-label="${T('function_tools')}">
         <button class="addbtn" data-act="add-menu" title="${T('add_menu_t')}" aria-haspopup="menu"><ha-icon icon="mdi:plus"></ha-icon><span>${T('add_menu')}</span></button>
@@ -424,6 +425,7 @@ export class FunctionsBoard extends HTMLElement {
     <div class="stage">
     <div class="vp">
       <div class="world"><div class="frames"></div><div class="trays"></div><svg class="edges" aria-hidden="true"></svg><svg class="flowx" aria-hidden="true"></svg><div class="nodes" role="group" aria-label="${T('boxes_arrow_keys_follow_the')}"></div><div class="flow"></div><div class="notes"></div><svg class="links" aria-hidden="true"></svg></div>
+      <div class="outline" data-act="ol-bg" hidden></div>
       <div class="empty" hidden></div>
       <div class="cardhint" hidden><ha-icon icon="mdi:information-outline"></ha-icon><span>${T('this_card_works_best_in')}</span><button data-act="hint-x" title="${T('dismiss')}">&times;</button></div>
       <div class="frameov" hidden></div>
@@ -453,7 +455,7 @@ export class FunctionsBoard extends HTMLElement {
         world: q('.world'), frames: q('.frames'), trays: q('.trays'), edges: q('.edges'), nodes: q('.nodes'), notes: q('.notes'),
         empty: q('.empty'), frameov: q('.frameov'), framebar: q('.framebar'), nodebar: q('.nodebar'), legend: q('.legend'), loading: q('.loading'), toast: q('.toast'),
         drawer: q('.drawer'), page: q('.page'), stage: q('.stage'), modal: q('.modal'), cardhint: q('.cardhint'), litbar: q('.litbar'), ttip: q('.ttip'),
-        edgebar: q('.edgebar'), links: q('.links'), lh: q('.lh'), sbxpill: q('.sbxpill'), flow: q('.flow'), flowx: q('.flowx'), vtabs: q('.vtabs'), secbar: q('.secbar'),
+        edgebar: q('.edgebar'), links: q('.links'), lh: q('.lh'), sbxpill: q('.sbxpill'), flow: q('.flow'), flowx: q('.flowx'), vtabs: q('.vtabs'), secbar: q('.secbar'), outline: q('.outline'), viewsw: q('.viewsw'),
       };
       // the shadow root outlives a rebuild in another language (_relang): it keeps its listeners
       if (!this._rootOn) {
@@ -470,6 +472,8 @@ export class FunctionsBoard extends HTMLElement {
       vp.addEventListener('pointerdown', (e) => this._onDown(e));
       vp.addEventListener('pointermove', (e) => { if (this._linking && !this._linking.drag) this._linkMove(e); });
       vp.addEventListener('wheel', (e) => this._onWheel(e), { passive: false });
+      // (0.37.0) the list scrolls inside the board: the selected row's bar goes with it
+      this._$.outline.addEventListener('scroll', () => this._olScroll(), { capture: true, passive: true });
       // holding a finger on a box to move it must not open the phone's own menu; and when the phone says it's a long
       // press (it buzzes then), the box is picked up at that moment, whatever HOLD_MS says (0.13.0)
       vp.addEventListener('contextmenu', (e) => { if (this._drag && this._drag.touch) { e.preventDefault(); this._lift(this._drag); } });
@@ -853,6 +857,7 @@ export class FunctionsBoard extends HTMLElement {
       this._$.framebar.hidden = true;
       this._$.nodebar.hidden = true;
       this._els = new Map();
+      this._olApply(true);
     }
 
     async _fetchConfig(entityId) {
@@ -1464,6 +1469,8 @@ export class FunctionsBoard extends HTMLElement {
       this._conn = this._connText();
       this._rove(this._sel || (this._roveKey && vis.has(this._roveKey) ? this._roveKey : [...vis][0]));
       this._applyView();
+      // (0.37.0) the same model as a list, when that's the view chosen
+      this._olApply(true);
       this._refreshStates();
       this._applyFocus();
       this._setEmpty();
@@ -1838,6 +1845,7 @@ export class FunctionsBoard extends HTMLElement {
         el.style.opacity = d > 1 ? String(Math.max(0.55, 1 - (d - 1) * 0.12)) : '';
       });
       this._drawEdges();
+      this._olMark();
       this._renderNodebar();
     }
     _hover(key) {
@@ -1859,7 +1867,7 @@ export class FunctionsBoard extends HTMLElement {
     _renderNodebar() {
       const bar = this._$.nodebar, m = this._model, n = m && this._sel ? m.nodes.get(this._sel) : null;
       this._$.lh.hidden = true;
-      if (!n) { bar.hidden = true; return; }
+      if (!n) { bar.hidden = true; if (this._olOn()) this._olBar(); return; }
       const mk = (list) => list.map(([a, i, t, off, data]) => `<button data-act="${a}" ${data || ''} ${off ? `disabled title="${esc(off)}"` : `title="${esc(t)}"`}><ha-icon icon="${i}"></ha-icon><span>${esc(t)}</span></button>`).join('');
       if (n.kind === 'tool') {
         const tid = `data-tid="${esc(n.tool.id)}"`, inj = n.tool.type === 'inject', full = this._full() ? null : FULL_ONLY_TEST;
@@ -1952,6 +1960,8 @@ export class FunctionsBoard extends HTMLElement {
     }
     _positionNodebar() {
       const bar = this._$.nodebar;
+      // in the list (0.37.0) the bar is the selected row's
+      if (this._olOn()) { this._$.lh.hidden = true; this._olBar(); return; }
       if (bar.hidden || !this._model) return;
       const n = this._model.nodes.get(this._sel);
       if (!n) return;
@@ -2144,10 +2154,12 @@ export class FunctionsBoard extends HTMLElement {
       const t = this._$.title;
       const pt = this._page && this._pageTitle(this._page.page);
       this._$.urtop.hidden = !!pt;
+      this._$.viewsw.hidden = !!pt || !l;
       if (pt) { this._put(t, `<ha-icon icon="${esc(pt.icon)}"></ha-icon><div class="tt"><h1 class="ttl">${esc(pt.text)}</h1></div>`); this._$.tools.hidden = true; return; }
       if (!l) { this._put(t, `<span class="muted">${T('functions')}</span>`); this._$.tools.hidden = true; return; }
       this._$.tools.hidden = false;
-      this._put(t, `<ha-icon icon="${esc(l.icon || 'mdi:puzzle-outline')}" style="color:${cssColor(l.color)}"></ha-icon><div class="tt"><div class="ttl">${esc(l.name)}</div>${l.description ? `<div class="desc">${esc(l.description)}</div>` : ''}</div>${this._full() ? '' : `<button class="modechip" data-act="mode-info" title="${T('mode_chip_t')}"><ha-icon icon="mdi:shield-lock-outline"></ha-icon>${T('mode_organise')}</button>`}<button class="ib" data-act="fn-menu" data-label="${esc(l.label_id)}" title="${T('hide_or_delete_this_function')}"><ha-icon icon="mdi:dots-vertical"></ha-icon></button>${this._probChip()}`);
+      this._olSwitch();
+      this._put(t, `<ha-icon icon="${esc(l.icon || 'mdi:puzzle-outline')}" style="color:${cssColor(l.color)}"></ha-icon><div class="tt"><div class="ttl">${esc(l.name)}</div>${l.description ? `<div class="desc">${esc(l.description)}</div>` : ''}</div>${this._full() ? '' : `<button class="modechip" data-act="mode-info" title="${T('mode_chip_t')}"><ha-icon icon="mdi:shield-lock-outline"></ha-icon><span>${T('mode_organise')}</span></button>`}<button class="ib" data-act="fn-menu" data-label="${esc(l.label_id)}" title="${T('hide_or_delete_this_function')}"><ha-icon icon="mdi:dots-vertical"></ha-icon></button>${this._probChip()}`);
       this._renderPause();
     }
 
@@ -2558,6 +2570,8 @@ export class FunctionsBoard extends HTMLElement {
     }
     _onDown(e) {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
+      // the list is no canvas: nothing in it pans, drags or draws an arrow
+      if (e.target.closest('.outline')) return;
       // drawing an arrow (7.5): from the handle by dragging, or by clicking the other box
       if (e.target.closest('.lh') && this._sel) {
         this._pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -2771,6 +2785,7 @@ export class FunctionsBoard extends HTMLElement {
       } else if ((d.type === 'resize' || d.type === 'note') && d.moved) { this._save(); if (d.type === 'resize') this._positionFrame(); this._layoutStep(label, d.before, d.type === 'resize' ? T('resize_frame') : T('move_note')); }
     }
     _onWheel(e) {
+      if (e.target.closest('.outline')) return;
       e.preventDefault();
       this._zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)));
     }
@@ -3272,6 +3287,12 @@ export class FunctionsBoard extends HTMLElement {
           'sec-close': () => { this._secClose(); },
           'sec-goto': () => { this._closeMenu(); if (this._sel) this._secLeaveTo(this._sel); },
         },
+        outline: {
+          'ol-view': (el) => { this._olSet(el.dataset.v); },
+          'ol-row': (el) => { this._olPick(el.dataset.key); },
+          'ol-clear': () => { this._olClear(); },
+          'ol-bg': () => { if (this._sel) this._select(null); },
+        },
         cause: {
           'cause': () => { this._openCause(this._sel); },
           'cause-pick': (el) => { this._causePick(+el.dataset.i); },
@@ -3369,12 +3390,12 @@ export class FunctionsBoard extends HTMLElement {
     // a field changed: each part looks at it in turn, and the first that knows it handles it
     _onChange(e) {
       const t = e.target;
-      if (this._healthChange(t) || this._lmChange(t) || this._snapsChange(t) || this._tuneChange(t) || this._diagChange(t) || this._verChange(t) || this._twChange(t) || this._repChange(t) || this._bldChange(t) || this._sbxChange(t) || this._testChange(t) || this._arwChange(t) || this._fnChange(t) || this._mgrChange(t)) return;
+      if (this._olChange(t) || this._healthChange(t) || this._lmChange(t) || this._snapsChange(t) || this._tuneChange(t) || this._diagChange(t) || this._verChange(t) || this._twChange(t) || this._repChange(t) || this._bldChange(t) || this._sbxChange(t) || this._testChange(t) || this._arwChange(t) || this._fnChange(t) || this._mgrChange(t)) return;
     }
     // typed into: the same, for what each part reads as it's typed
     _onInput(e) {
       const t = e.target;
-      if (this._lmInput(t) || this._twInput(t) || this._tuneInput(t) || this._txInput(t) || this._repInput(t) || this._bldInput(t) || this._testChange(t) || this._arwInput(t) || this._mgrInput(t) || this._findInput(t) || this._fnInput(t) || this._noteInput(t)) return;
+      if (this._olInput(t) || this._lmInput(t) || this._twInput(t) || this._tuneInput(t) || this._txInput(t) || this._repInput(t) || this._bldInput(t) || this._testChange(t) || this._arwInput(t) || this._mgrInput(t) || this._findInput(t) || this._fnInput(t) || this._noteInput(t)) return;
     }
     // a note on the board, typed into
     _noteInput(t) {
@@ -3384,6 +3405,8 @@ export class FunctionsBoard extends HTMLElement {
       return true;
     }
     _onDbl(e) {
+      const rowEl = e.target.closest('.olrow');
+      if (rowEl && this._model) { const n = this._model.nodes.get(rowEl.dataset.key); if (n) { if (this._sel !== n.key) this._select(n.key); this._editOrOpen(n); } return; }
       const nodeEl = e.target.closest('.node');
       if (nodeEl && this._model) {
         const n = this._model.nodes.get(nodeEl.dataset.key);
@@ -3447,7 +3470,7 @@ export class FunctionsBoard extends HTMLElement {
         return;
       }
       e._fbDone = true;
-      if (this._model && this._boxKey(e, t)) return;
+      if (this._model && (this._olKeyOn(e, t) || this._boxKey(e, t))) return;
       this._hotkey(e);
     }
     // keys pressed while focus is outside the board (after a click on the canvas, focus is on the page)
@@ -3897,6 +3920,7 @@ export class FunctionsBoard extends HTMLElement {
       // the version tabs and their banner keep to the part of the board the drawer leaves free too
       if (vt) vt.style.right = r;
       if (this._selFrame) this._positionFrame();
+      this._olFit();
     }
     // bring boxes into the visible part of the board, zooming out only when they don't fit
     _frameKeys(keys, extra) {
