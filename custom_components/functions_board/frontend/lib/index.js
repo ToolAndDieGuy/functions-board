@@ -13,6 +13,7 @@ export * from './home.js';
 export * from './loose.js';
 export * from './outline.js';
 export * from './timeline.js';
+export * from './inspector.js';
 export * from './tpltrue.js';
 export * from './boardsync.js';
 export * from './homesnap.js';

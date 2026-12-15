@@ -368,8 +368,8 @@
  {
   "name": "rules: a quick node suite left out of CI",
   "file": ".github/workflows/validate.yml",
-  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames|drawer|tune$|uses|health|cause|impact|bundles|labels|change|router|home$|loose|tpltrue|outline|timeline'",
-  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames|drawer|tune$|uses|health|cause|impact|bundles|labels|change|router|home$|loose|tpltrue|outline|timeline'",
+  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames|drawer|tune$|uses|health|cause|impact|bundles|labels|change|router|home$|loose|tpltrue|outline|timeline|inspector'",
+  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames|drawer|tune$|uses|health|cause|impact|bundles|labels|change|router|home$|loose|tpltrue|outline|timeline|inspector'",
   "suite": "static",
   "expect": "every quick node suite runs in CI"
  },
@@ -8317,5 +8317,125 @@
   "suite": "board-regress",
   "only": "0.37.0 Test buttons belong",
   "expect": "0.37.0 ... and its Try in the sandbox opens the sandbox"
+ },
+ {
+  "name": "inspector: selecting a box takes the panel from a lens (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/inspector.js",
+  "find": "if (INSP_LENSES.includes(lens)) return { kind: 'lens', lens };",
+  "replace": "if (INSP_LENSES.includes(lens) && !sel) return { kind: 'lens', lens };",
+  "suite": "inspector",
+  "expect": "a lens that's on keeps the panel"
+ },
+ {
+  "name": "inspector: the function's panel opens by itself (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/inspector.js",
+  "find": "return fn ? { kind: 'fn' } : null;",
+  "replace": "return { kind: 'fn' };",
+  "suite": "inspector",
+  "expect": "nothing selected, no lens, nothing asked"
+ },
+ {
+  "name": "inspector: the function's panel wins over a box selected (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/inspector.js",
+  "find": "  if (sel) return { kind: 'box', key: sel };\n  return fn ? { kind: 'fn' } : null;",
+  "replace": "  if (fn) return { kind: 'fn' };\n  return sel ? { kind: 'box', key: sel } : null;",
+  "suite": "inspector",
+  "expect": "a box selected wins over the function's panel"
+ },
+ {
+  "name": "inspector: a device isn't an entity's kind (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/inspector.js",
+  "find": "if (n.domain === 'device' || (key && !key.includes(':'))) return 'entity';",
+  "replace": "if (key && !key.includes(':')) return 'entity';",
+  "suite": "inspector",
+  "expect": "the kinds of box"
+ },
+ {
+  "name": "inspector: Tune is a tab of what can't be tuned (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/inspector.js",
+  "find": "if (o.tune) tabs.push('tune');",
+  "replace": "tabs.push('tune');",
+  "suite": "inspector",
+  "expect": "one that can't be tuned has no Tune"
+ },
+ {
+  "name": "inspector: History is a tab of what has no state (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/inspector.js",
+  "find": "if (o.state) tabs.push('history');",
+  "replace": "tabs.push('history');",
+  "suite": "inspector",
+  "expect": "one that can't be tuned has no Tune"
+ },
+ {
+  "name": "inspector: an event has an entity's tabs (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/inspector.js",
+  "find": "if (k === 'tool' || k === 'other') return tabs;",
+  "replace": "if (k === 'tool') return tabs;",
+  "suite": "inspector",
+  "expect": "an event, a flow and a test button have their Overview only"
+ },
+ {
+  "name": "inspector: the tab last used beats the one asked for (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/inspector.js",
+  "find": "return t.includes(ask) ? ask : t.includes(last) ? last : t[0] || null;",
+  "replace": "return t.includes(last) ? last : t.includes(ask) ? ask : t[0] || null;",
+  "suite": "inspector",
+  "expect": "the tab asked for, when the subject has it"
+ },
+ {
+  "name": "inspector: the tab last used is forgotten (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/inspector.js",
+  "find": "return t.includes(ask) ? ask : t.includes(last) ? last : t[0] || null;",
+  "replace": "return t.includes(ask) ? ask : t[0] || null;",
+  "suite": "inspector",
+  "expect": "else the one last used on this kind"
+ },
+ {
+  "name": "inspector: one kind's tab is every kind's (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/inspector.js",
+  "find": "return Object.assign({}, rec, { [k]: tab });",
+  "replace": "return Object.assign({}, rec, { logic: tab, entity: tab, fn: tab });",
+  "suite": "inspector",
+  "expect": "the tab last used is kept by kind of subject"
+ },
+ {
+  "name": "inspector: a tab the kind doesn't have is kept (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/inspector.js",
+  "find": "if (!all.includes(tab)) return rec || {};",
+  "replace": "",
+  "suite": "inspector",
+  "expect": "a tab the kind doesn't have isn't kept"
+ },
+ {
+  "name": "inspector: a lens closes when the selection is let go (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/inspector.js",
+  "find": "return subject.kind === 'lens' || !!o.dirty || !!o.editor;",
+  "replace": "return !!o.dirty || !!o.editor;",
+  "suite": "inspector",
+  "expect": "a lens stays until it is left"
+ },
+ {
+  "name": "inspector: Tune with changes not saved closes with the selection (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/inspector.js",
+  "find": "return subject.kind === 'lens' || !!o.dirty || !!o.editor;",
+  "replace": "return subject.kind === 'lens' || !!o.editor;",
+  "suite": "inspector",
+  "expect": "Tune with changes not saved stays"
+ },
+ {
+  "name": "inspector: a box's buttons come in the menu's order, not Edit first (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/inspector.js",
+  "find": "const shown = want.map((a) => list.find((x) => x.act === a)).filter(Boolean).slice(0, room + 1);",
+  "replace": "const shown = list.filter((x) => want.includes(x.act)).slice(0, room + 1);",
+  "suite": "inspector",
+  "expect": "a box's buttons: Edit first"
+ },
+ {
+  "name": "inspector: a button is also in the menu (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/inspector.js",
+  "find": "more: list.filter((x) => !shown.includes(x)) };",
+  "replace": "more: list.slice() };",
+  "suite": "inspector",
+  "expect": "a box's buttons: Edit first"
  }
 ]
