@@ -141,6 +141,11 @@ test('a11y', async ({ browser }) => {
     await fbq(page, '.drawer .dpause [data-act="dbg-pause"]').click(); await page.waitForTimeout(300);
     await audit(page, 'history, paused', found);
     await el(page, (b) => b._closeDrawer());
+    // (0.37.0) the panel: a box's Overview, with its row of tabs
+    await el(page, (b) => b._openOverview('automation.garage_left_open'));
+    await fbq(page, '.drawer .ovw').waitFor({ timeout: 5000 }); await page.waitForTimeout(700);
+    await audit(page, 'the panel, Overview', found);
+    await el(page, (b) => b._closeDrawer());
     await fbq(page, '.tools [data-act="lens"][data-v="versions"]').click();
     await fbq(page, '.drawer .dhead').waitFor({ timeout: 5000 }); await page.waitForTimeout(1200);
     await audit(page, 'versions', found);

@@ -59,6 +59,8 @@ export const debugPart = {
       const narrow = (g) => {
         if (o.keep) return;
         g.only = o.key && this._model.nodes.has(o.key) ? o.key : null;
+        // narrowed to one box it is that box's History tab
+        if (g.only) this._inspAt(g.only, 'history');
         if (o.tab && DBG_FILTERS[o.tab]) this._dbgFlt = o.tab;
       };
       // open already on this function: only what it shows changes (it isn't left and opened again)
@@ -66,7 +68,7 @@ export const debugPart = {
       this._dw.open('debug');
       const d = this._$.drawer;
       d.hidden = false;
-      this._put(d, `<div class="dhead"><span class="dtitle">${T('hist_title', { fnName: esc(this._fnName(label)) })}</span><span class="rec" role="status"><i></i><span class="rect"></span></span><span class="dpause"></span>${btn({ kind: 'icon', act: 'dbg-mon', icon: 'mdi:monitor-eye', label: T('add_a_monitor_box_the') })}${btn({ kind: 'icon', act: 'dbg-clear', icon: 'mdi:broom', label: T('clear_the_timeline') })}${helpBtn('debugging#history', T('lens_history'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div><div class="dbg"><div class="dback"></div><div class="donly" hidden></div><div class="dflt"></div><div class="dwhy" hidden></div><div class="dstep" hidden></div><div class="dtl"><div class="muted pad">${T('dbg_reading', { span: this._dbgBackWords(this._dbgBack() / 60000) })}</div></div></div>`);
+      this._put(d, `<div class="dhead"><span class="dtitle">${T('hist_title', { fnName: esc(this._fnName(label)) })}</span><span class="rec" role="status"><i></i><span class="rect"></span></span><span class="dpause"></span>${btn({ kind: 'icon', act: 'dbg-mon', icon: 'mdi:monitor-eye', label: T('add_a_monitor_box_the') })}${btn({ kind: 'icon', act: 'dbg-clear', icon: 'mdi:broom', label: T('clear_the_timeline') })}${helpBtn('debugging#history', T('lens_history'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div><div class="itabsh"></div><div class="dbg"><div class="dback"></div><div class="donly" hidden></div><div class="dflt"></div><div class="dwhy" hidden></div><div class="dstep" hidden></div><div class="dtl"><div class="muted pad">${T('dbg_reading', { span: this._dbgBackWords(this._dbgBack() / 60000) })}</div></div></div>`);
       this._fitLitbar();
       if (!this._dbg || this._dbg.label !== label) this._dbg = this._dbgNew(label);
       const g = this._dbg;
@@ -320,6 +322,11 @@ export const debugPart = {
       if (!box) return;
       if (rec) { rec.classList.toggle('on', !!g.rec); rec.querySelector('.rect').textContent = g.rec ? T('hist_live') : T('hist_paused'); }
       if (ps) this._put(ps, g.rec ? btn({ kind: 'icon', act: 'dbg-pause', icon: 'mdi:pause', label: T('hist_pause') }) : btn({ kind: 'icon', act: 'dbg-pause', icon: 'mdi:play', label: T('hist_follow') }));
+      // narrowed to one box, it is that box's: its name is the title, as on its other tabs
+      const ttl = d.querySelector('.dhead .dtitle'), tt = g.only ? this._boxName(g.only) : T('hist_title', { fnName: this._fnName(g.label) });
+      if (ttl && ttl.textContent !== tt) ttl.textContent = tt;
+      const it = d.querySelector('.itabsh');
+      if (it) this._put(it, g.only ? this._inspTabsHtml(g.only, 'history') : '');
       if (on) { on.hidden = !g.only; this._put(on, g.only ? `<span>${esc(T('hist_only', { name: this._boxName(g.only) }))}</span>${btn({ kind: 'text', act: 'dbg-all', text: T('hist_all') })}` : ''); }
       const F = DBG_FILTERS, cur = F[this._dbgFlt] ? this._dbgFlt : 'all';
       const count = (tab, kinds) => g.entries.filter((e) => e.kind !== 'note' && (!kinds || kinds.includes(e.kind)) && this._dbgShown(e, tab)).length;
@@ -333,7 +340,10 @@ export const debugPart = {
       // new rows come in at the top: a list scrolled down stays on what it was showing
       if (top > 40) box.scrollTop = top + (box.scrollHeight - h0);
       this._dbgStepBar();
+      this._lensDraw();
     },
+    // the one box History is narrowed to (its History tab), or null
+    _dbgOnly() { return (this._dbg && this._dw.is('debug') && this._dbg.only) || null; },
     // the step bar of the row picked: back along what led to it (the chain of the row first picked), and Why? for
     // what goes further back than History does
     _dbgStepBar() {

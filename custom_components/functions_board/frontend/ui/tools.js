@@ -537,11 +537,12 @@ export const toolsPart = {
       if (!n) return;
       this._capture = null;
       this._dw.open('impact', { key });
+      this._inspAt(key, 'uses');
       const d = this._$.drawer;
       d.hidden = false;
       const tok = this._impactTok = (this._impactTok || 0) + 1;
       const title = T('imp_title', { name: esc(n.name) });
-      this._put(d, `<div class="dhead"><span class="dtitle">${title}</span>${helpBtn('where-used', T('imp_btn'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div><div class="impact"><div class="muted pad">${T('imp_reading')}</div></div>`);
+      this._put(d, `<div class="dhead"><span class="dtitle">${title}</span>${helpBtn('where-used', T('imp_btn'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>${this._inspTabsHtml(key, 'uses')}<div class="impact"><div class="muted pad">${T('imp_reading')}</div></div>`);
       this._fitLitbar && this._fitLitbar();
 
       const isDev = key.startsWith('device:');
@@ -601,6 +602,7 @@ export const toolsPart = {
         ? `<div class="imp-sec"><h4>${T('imp_sec_dash')} (${dashHits.length})</h4>${dashHits.map((x) => `<div class="imp-row"><div class="imp-top"><span class="tag">${T('imp_dash_tag')}</span><b>${esc(x.title)}</b></div><div class="imp-acts"><button class="chip" data-act="impact-dash" data-path="${esc(x.path || 'lovelace')}"><ha-icon icon="mdi:open-in-new"></ha-icon>${T('imp_dash_open')}</button></div></div>`).join('')}</div>` : '';
 
       this._put(d, `<div class="dhead"><span class="dtitle">${title}</span>${helpBtn('where-used', T('imp_btn'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>`
+        + this._inspTabsHtml(key, 'uses')
         + `<div class="impact"><div class="imp-sum"><span>${esc(sumText)}</span>${this._ver ? '' : `<button class="chip" data-act="imp-replace" data-ref="${esc(key)}"><ha-icon icon="mdi:swap-horizontal-bold"></ha-icon>${T('rep_btn')}</button>`}</div>${secFns}${secLogic}${secHelpers}${secGroups}${secNr}${secDash}</div>`);
     },
     // what an automation reaches the item through: "the Garage area", "the Downstairs floor", "the Night label", "its device"

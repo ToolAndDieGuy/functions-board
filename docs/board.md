@@ -10,6 +10,7 @@ Every part of the Functions page, from left to right. [All the documentation](RE
 - [The toolbar](#the-toolbar)
 - [Selecting a box and following its chain](#selecting-a-box-and-following-its-chain)
 - [The box's bar](#the-boxs-bar)
+- [The panel](#the-panel)
 - [The More menu](#the-more-menu)
 - [Clicking an arrow](#clicking-an-arrow)
 - [The Arrows menu](#the-arrows-menu)
@@ -155,6 +156,21 @@ The bar sits above the box and moves with it; on a narrow board it wraps to a se
 
 In Full manager, an automation or script also shows a handle on its right edge (its bottom edge, top to bottom): drag
 it onto another box to [draw an arrow](building.md#drawing-an-arrow).
+
+## The panel
+
+**Tune**, **Runs** (or **History**) and **Where is this used?** on a box open in the panel beside the board, as tabs of
+that box, so you can go from one to another without going back to the box:
+
+- **Overview**: what the box is and does, in words. For an automation: what starts it, what it checks and what it
+  then does (the first few of each), its last run with its trace a click away, what it's wired to on this board, how
+  many of its values are pinned, and its problems. Read only.
+- **Tune**: its values ([Tune](tune.md)).
+- **History**: [History](debugging.md#history) on that one piece: its runs, what it changed and what changed it.
+- **Uses**: where it's used, and what a change to it would reach ([Where used](where-used.md)).
+
+A box has the tabs that fit it: one that can't be tuned has no Tune, and an event or a test button has its Overview
+only. While a box's History tab shows, the toolbar's lens stays on **Now**: the History lens is the whole function's.
 
 ## The More menu
 
