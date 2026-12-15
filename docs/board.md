@@ -127,6 +127,9 @@ Test buttons and monitors live on the board only. What **Layout → Show** hides
   changed last).
 - With the keyboard: **Up** and **Down** (and **Home**, **End**) move between rows, **Space** selects, **Tab** then
   reaches the row's actions.
+- **A moment picked** (a run in [Runs](debugging.md#runs), a step of the debugger, the sandbox or
+  [Why?](debugging.md#why-is-it-on)) marks the rows that led to it, the newest of them as the step it is at, and fades
+  the rest, as the board lights its boxes. **Clear**, on the bar that names the steps, lets go.
 
 ## Selecting a box and following its chain
 

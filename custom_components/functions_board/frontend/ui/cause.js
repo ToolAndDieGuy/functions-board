@@ -1,4 +1,4 @@
-import { btn, causeChain, clock, esc, helpBtn, isRunRow, P, row, section, T } from '../lib/index.js';
+import { btn, causeChain, clock, esc, helpBtn, isRunRow, P, section, T, tlFromCause, tlLit, tlLitAt, tlStep } from '../lib/index.js';
 
 // how far back a box's changes and runs are listed, and how many
 const CZ_BACK = 24 * 3600 * 1000, CZ_FEW = 12;
@@ -9,15 +9,17 @@ export const causePart = {
        script's run. Its changes (or runs) of the last 24 hours from the logbook; the one picked followed back through
        what caused it (lib/cause.js: each change's origin in the logbook, each run's trace while Home Assistant keeps it,
        else its source), across functions and as far as the logbook goes, to a person, a device, a time or an event. Read
-       only. The chain lights up on the board where its steps are boxes; each step opens its function or its trace.
-       Owns _cz (PARTS): { key, logic, list, at, chain, busy, err, users, rows (a read's answers, by entity and window) }.
+       only. The chain is a timeline (0.37.0): stepping back goes to what caused the step picked, and the board lights
+       what led to it where its steps are boxes; the step picked opens its function or its trace.
+       Owns _cz (PARTS): { key, logic, list, at, chain, step (the chain's step picked), lit (this chain lit the board),
+       busy, err, users, rows (a read's answers, by entity and window) }.
        ====================================================================================================== */
     async _openCause(key) {
       const n = key && this._model && this._model.nodes.get(key);
       if (!n || !this._hass.states[key]) return;
       this._capture = null;
       const logic = n.domain === 'automation' || n.domain === 'script';
-      const z = this._cz = { key, logic, list: null, at: 0, chain: null, busy: true, err: '', users: (this._cz && this._cz.users) || null, rows: new Map() };
+      const z = this._cz = { key, logic, list: null, at: 0, chain: null, step: 0, lit: false, busy: true, err: '', users: (this._cz && this._cz.users) || null, rows: new Map() };
       this._dw.open('cause', { key });
       this._$.drawer.hidden = false;
       this._causeDraw();
@@ -48,7 +50,9 @@ export const causePart = {
     },
     async _causeFrom(start) {
       const z = this._cz;
-      z.busy = true; z.chain = null; z.err = '';
+      z.busy = true; z.chain = null; z.err = ''; z.step = 0;
+      // what an earlier chain lit isn't this one's
+      if (z.lit) { z.lit = false; this._clearLit(); }
       this._causeDraw();
       let chain = null;
       try {
@@ -78,33 +82,82 @@ export const causePart = {
       if (fns.includes(cur)) return [btn({ kind: 'text', act: 'cause-go', icon: 'mdi:crosshairs-gps', text: T('prob_show'), data: { key: k, label: cur } })];
       return fns.slice(0, 1).map((l) => btn({ kind: 'text', act: 'cause-go', icon: 'mdi:sitemap-outline', text: T('cz_in_fn', { fn: this._fnName(l) }), data: { key: k, label: l } }));
     },
-    // a step in words
-    _causeStep(s, i) {
-      const nm = (k) => esc(this._causeName(k)), when = (t) => (t ? esc(clock(new Date(t).toISOString())) : '');
-      let icon = 'mdi:circle-small', title = '', sub = '', acts = [];
+    // a step in words: its icon, what happened, the line under it, and what can be done from it
+    _causeWords(s) {
+      const nm = (k) => this._causeName(k);
+      let icon = 'mdi:circle-small', main = '', sub = '', acts = [];
       if (s.kind === 'state') {
         icon = 'mdi:swap-horizontal';
-        title = T('cz_changed', { name: nm(s.key), state: esc(this._fmtState(s.key, s.state)) });
-        sub = when(s.t);
+        main = T('cz_changed', { name: nm(s.key), state: this._fmtState(s.key, s.state) });
         acts = this._causeWhere(s.key);
       } else if (s.kind === 'run') {
         icon = s.key.startsWith('script.') ? 'mdi:script-text-outline' : 'mdi:robot-outline';
-        title = s.t ? T('cz_ran', { name: nm(s.key) }) : T('cz_ran_before', { name: nm(s.key) });
-        const trig = s.trig && s.trig.entity ? T('cz_trig_state', { name: nm(s.trig.entity), state: esc(s.trig.to == null ? '' : this._fmtState(s.trig.entity, s.trig.to)) })
-          : s.source && s.source !== 'started' ? T('cz_trig', { source: esc(s.source) }) : '';
-        sub = [when(s.t), trig, s.run && !s.kept ? T('cz_not_kept') : ''].filter(Boolean).join(' · ');
+        main = s.t ? T('cz_ran', { name: nm(s.key) }) : T('cz_ran_before', { name: nm(s.key) });
+        const trig = s.trig && s.trig.entity ? T('cz_trig_state', { name: nm(s.trig.entity), state: s.trig.to == null ? '' : this._fmtState(s.trig.entity, s.trig.to) })
+          : s.source && s.source !== 'started' ? T('cz_trig', { source: s.source }) : '';
+        sub = [trig, s.run && !s.kept ? T('cz_not_kept') : ''].filter(Boolean).join(' · ');
         acts = (s.kept && s.run ? [btn({ kind: 'text', act: 'cause-trace', icon: 'mdi:timeline-clock-outline', text: T('cz_trace'), data: { key: s.key, rid: s.run.run_id } })] : []).concat(this._causeWhere(s.key)).slice(0, 2);
       } else if (s.kind === 'user') {
         icon = 'mdi:account';
         const who = this._causeUser(s.user), Who = who.charAt(0).toUpperCase() + who.slice(1);
-        title = s.svc ? T('cz_user_svc', { who: esc(Who), svc: esc(s.svc) }) : T('cz_user', { who: esc(Who) });
-      } else if (s.kind === 'action') { icon = 'mdi:play-circle-outline'; title = T('cz_action', { svc: esc(s.svc || '?') }); }
-      else if (s.kind === 'device') { icon = 'mdi:chip'; title = T('cz_device', { name: nm(s.key) }); }
-      else if (s.kind === 'event') { icon = 'mdi:lightning-bolt-outline'; title = T('cz_event', { event: esc(s.event) }); }
-      else if (s.kind === 'trigger') { icon = 'mdi:clock-outline'; title = T('cz_started_by', { source: esc(s.source || '?') }); }
-      else if (s.kind === 'gone') { icon = 'mdi:history'; title = T('cz_gone', { name: nm(s.key) }); }
-      else if (s.kind === 'more') { icon = 'mdi:dots-horizontal'; title = T('cz_more'); acts = [btn({ kind: 'text', act: 'cause-on', icon: 'mdi:arrow-left', text: T('cz_more_btn') })]; }
-      return row({ key: 'cz-' + i, cls: 'czrow cz-' + s.kind, lead: `<ha-icon icon="${icon}"></ha-icon>`, title, sub, actions: acts });
+        main = s.svc ? T('cz_user_svc', { who: Who, svc: s.svc }) : T('cz_user', { who: Who });
+      } else if (s.kind === 'action') { icon = 'mdi:play-circle-outline'; main = T('cz_action', { svc: s.svc || '?' }); }
+      else if (s.kind === 'device') { icon = 'mdi:chip'; main = T('cz_device', { name: nm(s.key) }); }
+      else if (s.kind === 'event') { icon = 'mdi:lightning-bolt-outline'; main = T('cz_event', { event: s.event }); }
+      else if (s.kind === 'trigger') { icon = 'mdi:clock-outline'; main = T('cz_started_by', { source: s.source || '?' }); }
+      else if (s.kind === 'gone') { icon = 'mdi:history'; main = T('cz_gone', { name: nm(s.key) }); }
+      else if (s.kind === 'more') { icon = 'mdi:dots-horizontal'; main = T('cz_more'); acts = [btn({ kind: 'text', act: 'cause-on', icon: 'mdi:arrow-left', text: T('cz_more_btn') })]; }
+      return { icon, main, sub, acts };
+    },
+    // (0.37.0) The chain is a timeline: its steps are the timeline's rows, newest first, one of them picked (the
+    // change asked about, to begin with). What can be done from a step is under it while it's the one picked (a
+    // chain that goes further back always offers to follow it).
+    _causeChainHtml() {
+      const z = this._cz, rows = tlFromCause(z.chain), at = tlStep(rows.map((r) => r.id).reverse(), 'cz:' + z.step);
+      const words = rows.map((r) => this._causeWords(r.from));
+      const list = rows.map((r, i) => {
+        const w = words[i], on = i === z.step;
+        return this._tlRowHtml(r, { time: r.t ? clock(new Date(r.t).toISOString()) : '', icon: w.icon, main: w.main, sub: w.sub, on, cls: 'czrow cz-' + r.from.kind,
+          attrs: ` type="button" data-act="cause-step" data-i="${i}" data-key="cz-${i}" aria-pressed="${on}"` })
+          + (w.acts.length && (on || r.from.kind === 'more') ? `<div class="czacts" data-key="cza-${i}">${w.acts.join('')}</div>` : '');
+      }).join('');
+      return this._tlBarHtml('cause', at, words[z.step] ? words[z.step].main : '') + `<div class="czchain">${list}</div>`;
+    },
+    // a step of the bar: the chain in time order, so back is to what caused the step picked
+    _causeGo(dir) {
+      const z = this._cz;
+      if (!z || !z.chain || z.busy) return;
+      const at = tlStep(tlFromCause(z.chain).map((r) => r.id).reverse(), 'cz:' + z.step, dir);
+      if (at.id != null) this._causeAt(+at.id.slice(3));
+    },
+    // pick a step of the chain (0: the change asked about); the board shows that moment
+    _causeAt(i) {
+      const z = this._cz;
+      if (!z || !z.chain || !z.chain[i] || z.busy) return;
+      z.step = i;
+      this._causeDraw();
+      this._causeShow();
+    },
+    // the chain's steps that can be boxes, oldest first
+    _causeSteps(chain) {
+      return chain.filter((s) => (s.kind === 'state' || s.kind === 'run') && s.key).slice().reverse().map((s) => ({ kind: s.kind, key: s.key, state: s.state, t: s.t || 0 }));
+    },
+    // The moment picked, on the board: what led to it lit at once (no replay), the step itself as "now". Steps that
+    // aren't boxes of the open function light nothing; with none lit, what was lit goes.
+    _causeShow() {
+      const z = this._cz, m = this._model;
+      if (!z || !z.chain || !m) return;
+      const all = this._causeSteps(z.chain), upto = this._causeSteps(z.chain.slice(z.step)).length;
+      const lit = tlLit(all.slice(0, upto), (k) => m.nodes.has(k), m.edges);
+      this._clock.cancel('lit');
+      if (!lit.keys.length) { if (z.lit) this._clearLit(); z.lit = false; return; }
+      const at = tlLitAt(lit, lit.keys.length);
+      if (!z.lit) this._frameKeys(this._causeSteps(z.chain).map((s) => s.key));
+      z.lit = true;
+      this._sel = null;
+      this._lit = { keys: at.keys, edges: at.edges, now: at.now };
+      this._applyFocus();
+      this._litBar(all, upto);
     },
     _causeDraw() {
       const z = this._cz, d = this._$.drawer;
@@ -115,15 +168,14 @@ export const causePart = {
       if (!z.list) list = `<div class="muted pad">${T('cz_reading')}</div>`;
       else if (!z.list.length) list = `<div class="muted pad">${z.logic ? T('cz_no_runs') : T('cz_no_changes')}</div>`;
       else {
-        list = `<div class="czlist" role="group" aria-label="${z.logic ? T('cz_runs_h') : T('cz_changes_h')}">${z.list.map((r, i) => row({
-          key: 'czp-' + i, act: 'cause-pick', data: { i }, pressed: i === z.at, cls: 'czpick',
-          title: esc(z.logic ? T('cz_run_row', { time: clock(new Date(r.when * 1000).toISOString()) }) : `${this._fmtState(z.key, r.state)} · ${clock(new Date(r.when * 1000).toISOString())}`),
-          sub: z.logic && r.source ? esc(r.source) : '',
-        })).join('')}</div>`;
+        list = `<div class="czlist" role="group" aria-label="${z.logic ? T('cz_runs_h') : T('cz_changes_h')}">${z.list.map((r, i) => this._tlRowHtml(
+          { kind: z.logic ? 'run' : 'state', tone: '' },
+          { time: clock(new Date(r.when * 1000).toISOString()), icon: z.logic ? 'mdi:play-outline' : 'mdi:swap-horizontal', main: z.logic ? T('cz_run_row') : this._fmtState(z.key, r.state),
+            sub: z.logic && r.source ? r.source : '', on: i === z.at, cls: 'czpick', attrs: ` type="button" data-act="cause-pick" data-i="${i}" data-key="czp-${i}" aria-pressed="${i === z.at}"` })).join('')}</div>`;
         if (z.busy) chain = `<div class="muted pad" role="status">${T('cz_following')}</div>`;
         else if (z.err) chain = `<p class="lgerr" role="alert">${esc(z.err)}</p>`;
         else if (z.chain) {
-          chain = section({ key: 'chain', title: T('cz_chain_h'), body: `<p class="vnote">${T('cz_chain_note')}</p><div class="czchain">${z.chain.map((s, i) => this._causeStep(s, i)).join('<div class="czarr" aria-hidden="true"><ha-icon icon="mdi:arrow-up"></ha-icon></div>')}</div>`
+          chain = section({ key: 'chain', title: T('cz_chain_h'), body: `<p class="vnote">${T('cz_chain_note')}</p>${this._causeChainHtml()}`
             + (z.chain.some((s) => s.key && this._model && this._model.nodes.has(s.key)) ? btn({ kind: 'secondary', act: 'cause-light', icon: 'mdi:lightbulb-on-outline', text: T('cz_light') }) : '') });
         }
       }
@@ -135,8 +187,8 @@ export const causePart = {
     _causeLight() {
       const z = this._cz;
       if (!z || !z.chain) return;
-      const steps = z.chain.filter((s) => (s.kind === 'state' || s.kind === 'run') && s.key).slice().reverse().map((s) => ({ kind: s.kind, key: s.key, state: s.state, t: s.t || 0 }));
-      this._lightSteps(steps);
+      z.lit = true;
+      this._lightSteps(this._causeSteps(z.chain));
     },
     _causeTrace(key, runId) {
       const n = (this._model && this._model.nodes.get(key)) || this._mkNode(key, 'outside'), id = this._itemId(n);

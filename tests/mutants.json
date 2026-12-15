@@ -7925,5 +7925,122 @@
   "suite": "board-regress",
   "only": "0.37.0 The timeline",
   "expect": "0.37.0 ... a run's tone the same as in Runs"
+ },
+ {
+  "name": "why: stepping back goes the wrong way along the chain (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/cause.js",
+  "find": "const at = tlStep(tlFromCause(z.chain).map((r) => r.id).reverse(), 'cz:' + z.step, dir);",
+  "replace": "const at = tlStep(tlFromCause(z.chain).map((r) => r.id), 'cz:' + z.step, dir);",
+  "suite": "board-regress",
+  "only": "0.26.0 Why",
+  "expect": "0.37.0 Step back goes to what caused it"
+ },
+ {
+  "name": "why: a step picked lights the whole chain, not what led to it (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/cause.js",
+  "find": "upto = this._causeSteps(z.chain.slice(z.step)).length;",
+  "replace": "upto = this._causeSteps(z.chain).length;",
+  "suite": "board-regress",
+  "only": "0.26.0 Why",
+  "expect": "0.37.0 ... the board lights what led to that step"
+ },
+ {
+  "name": "why: a step with no box leaves the last step's light on (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/cause.js",
+  "find": "if (!lit.keys.length) { if (z.lit) this._clearLit(); z.lit = false; return; }",
+  "replace": "if (!lit.keys.length) return;",
+  "suite": "board-regress",
+  "only": "0.26.0 Why",
+  "expect": "0.37.0 First step is where it began"
+ },
+ {
+  "name": "why: every step shows its actions, picked or not (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/cause.js",
+  "find": "(w.acts.length && (on || r.from.kind === 'more')",
+  "replace": "(w.acts.length && (true || r.from.kind === 'more')",
+  "suite": "board-regress",
+  "only": "0.26.0 Why",
+  "expect": "0.37.0 Step back goes to what caused it"
+ },
+ {
+  "name": "why: a step the logbook gave no time is given one (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/cause.js",
+  "find": "time: r.t ? clock(new Date(r.t).toISOString()) : '', icon: w.icon",
+  "replace": "time: clock(new Date(r.t).toISOString()), icon: w.icon",
+  "suite": "board-regress",
+  "only": "0.26.0 Why",
+  "expect": "0.37.0 ... a step has no time"
+ },
+ {
+  "name": "why: another change picked, the last chain stays lit (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/cause.js",
+  "find": "if (z.lit) { z.lit = false; this._clearLit(); }",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.26.0 Why",
+  "expect": "0.37.0 picking another change takes what the last chain lit off"
+ },
+ {
+  "name": "timeline: the step bar's Back is never off (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/timeline.js",
+  "find": "label: T('tl_back'), disabled: lo,",
+  "replace": "label: T('tl_back'), disabled: false,",
+  "suite": "board-regress",
+  "only": "0.26.0 Why",
+  "expect": "0.37.0 First step is where it began"
+ },
+ {
+  "name": "timeline: at an end the focus is left on a button that is off (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/timeline.js",
+  "find": "to = b && b.disabled ? bar.querySelector(`[data-act=\"${act[away[dir]]}\"]`) : b;",
+  "replace": "to = b;",
+  "suite": "board-regress",
+  "only": "0.26.0 Why",
+  "expect": "0.37.0 ... the focus stays on the bar"
+ },
+ {
+  "name": "timeline: the step's words aren't spoken with its number (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/timeline.js",
+  "find": "${what ? `<span class=\"srt\">",
+  "replace": "${what && false ? `<span class=\"srt\">",
+  "suite": "board-regress",
+  "only": "0.26.0 Why",
+  "expect": "0.37.0 ... said with its number"
+ },
+ {
+  "name": "list: the rows that didn't lead to the moment don't fade (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/outline.js",
+  "find": "el.classList.toggle('unlit', !!lit && !lit.keys.has(k));",
+  "replace": "el.classList.toggle('unlit', false);",
+  "suite": "board-regress",
+  "only": "0.26.0 Why",
+  "expect": "0.37.0 in the list, the rows that led to the moment"
+ },
+ {
+  "name": "list: a row stays marked as the current step after it's cleared (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/outline.js",
+  "find": "if (isNow) el.setAttribute('aria-current', 'step'); else el.removeAttribute('aria-current');",
+  "replace": "if (isNow) el.setAttribute('aria-current', 'step');",
+  "suite": "board-regress",
+  "only": "0.26.0 Why",
+  "expect": "0.37.0 ... and cleared, no row is marked or faded"
+ },
+ {
+  "name": "lit: a drawer covering the whole board doesn't cover the bar of what is lit (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "this._$.vp.clientWidth - d.offsetWidth < 200));",
+  "replace": "this._$.vp.clientWidth - d.offsetWidth < 0));",
+  "suite": "board-regress",
+  "only": "0.26.0 Why",
+  "expect": "0.37.0 on a phone, where the drawer leaves no board"
+ },
+ {
+  "name": "list: no room is left under the last row for the bar of what is lit (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/outline.js",
+  "find": "? b.offsetHeight + 24 + 'px' : '';",
+  "replace": "? '' : '';",
+  "suite": "board-regress",
+  "only": "0.26.0 Why",
+  "expect": "0.37.0 ... the drawer closed, it is there over the list"
  }
 ]

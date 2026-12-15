@@ -111,16 +111,25 @@ export const outlinePart = {
     // the row of the box selected: pressed, in sight when the selection is new, with room under it for the bar
     _olMark() {
       if (!this._olOn()) return;
-      const S = this._ol;
-      let row = null;
+      const S = this._ol, lit = this._lit;
+      let row = null, now = null;
       this._$.outline.querySelectorAll('.olrow').forEach((el) => {
-        const on = el.dataset.key === this._sel;
+        const k = el.dataset.key, on = k === this._sel, isNow = !!lit && lit.now === k;
         if (el.getAttribute('aria-pressed') !== String(on)) el.setAttribute('aria-pressed', String(on));
         el.classList.toggle('sel', on);
+        // a moment picked on a timeline (a run, a step of the debugger, the sandbox or Why?): the rows that led to it
+        // are marked, the newest of them as now, and the rest fade
+        el.classList.toggle('lit', !!lit && lit.keys.has(k));
+        el.classList.toggle('unlit', !!lit && !lit.keys.has(k));
+        el.classList.toggle('now', isNow);
+        if (isNow) el.setAttribute('aria-current', 'step'); else el.removeAttribute('aria-current');
         if (on) row = el;
+        if (isNow) now = el;
       });
-      if (row && S && S.sel !== this._sel) row.scrollIntoView({ block: 'nearest' });
-      if (S) S.sel = this._sel || null;
+      if (now && S && S.now !== lit.now) now.scrollIntoView({ block: 'nearest' });
+      else if (row && S && S.sel !== this._sel) row.scrollIntoView({ block: 'nearest' });
+      if (S) { S.sel = this._sel || null; S.now = (lit && lit.now) || null; }
+      this._olPad();
     },
     // the box's bar, in the list: inside the selected row, under its words (the row makes room for it)
     _olBar() {
@@ -145,7 +154,13 @@ export const outlinePart = {
       const ol = this._$.outline, gap = this._compact ? 0 : this._$.vp.clientWidth - this._openWidth();
       const r = gap > 0 ? gap + 'px' : '';
       if (ol.style.right !== r) ol.style.right = r;
+      this._olPad();
       if (this._olOn()) this._olBar();
+    },
+    // room under the last row for the bar of what is lit, so it never hides a row
+    _olPad() {
+      const b = this._$.litbar, pad = this._olOn() && !b.hidden && !b.classList.contains('covered') ? b.offsetHeight + 24 + 'px' : '';
+      if (this._$.outline.style.paddingBottom !== pad) this._$.outline.style.paddingBottom = pad;
     },
     _olScroll() { if (this._olOn() && !this._$.nodebar.hidden) this._olBar(); },
     // typed into the find field, or another order picked

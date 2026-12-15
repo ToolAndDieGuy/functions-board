@@ -99,10 +99,18 @@ it?** on an automation or script, opens **Why?** in the drawer.
 It goes across functions and as far back as the logbook keeps. A long chain stops after a while with **Follow it
 further**.
 
+The chain is a list of steps, and one step is picked: the change you asked about, to begin with. **Step back** (the
+arrows over the list, or a click on a step) goes to what caused it, and so on to where it began; **Step forward** comes
+back. The function you have open shows that moment: what led to the step is lit, the step itself marked, and nothing
+after it. In the [list](board.md#the-list) the rows that led to it are marked and the rest fade.
+
+What a step can open is under it while it's picked:
+
 - **Its trace** on a run opens Home Assistant's trace at that very run, while Home Assistant still keeps it (the last few
   runs). An older run is still named, from the logbook, with "its trace isn't kept any more".
-- **In {function}**: a step in another function opens that function.
-- **Light it up on the board** plays the chain on the function you have open, as far as its steps are boxes there.
+- **Show**, or **In {function}**: the step's box on this board, or the function it is in.
+
+**Light it up on the board** plays the whole chain on the function you have open, as far as its steps are boxes there.
 
 Why? only reads Home Assistant's logbook and traces. An entity the recorder leaves out has no logbook, and Why? says so.
 
