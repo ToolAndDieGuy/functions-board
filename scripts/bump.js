@@ -5,7 +5,8 @@ const fs = require('fs');
 const path = require('path');
 
 const ver = process.argv[2];
-if (!/^\d+\.\d+\.\d+([.-][0-9A-Za-z.]+)?$/.test(ver || '')) { console.error('usage: node scripts/bump.js <version>'); process.exit(2); }
+// (a pre-release is written as Home Assistant's own: 0.37.0b1, 0.37.0rc1; release.yml publishes it as one)
+if (!/^\d+\.\d+\.\d+((a|b|rc)\d+|[.-][0-9A-Za-z.]+)?$/.test(ver || '')) { console.error('usage: node scripts/bump.js <version>'); process.exit(2); }
 const root = path.join(__dirname, '..');
 const edit = (rel, fn) => {
   const p = path.join(root, rel), before = fs.readFileSync(p, 'utf8'), after = fn(before);

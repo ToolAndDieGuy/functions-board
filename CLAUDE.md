@@ -201,6 +201,10 @@ label; American English; the toolbar keeps its words.
   that version's CHANGELOG section as the notes. So bump the version only when you mean to release, and in a
   stack of PRs bump only in the last one (the others write under `## Unreleased`). It releases only the tip of
   `main`, so quick merges in a row release once.
+  **A pre-release** (a version ending `a1`, `b1`, `rc1`: `node scripts/bump.js 0.37.0b1`) is published by hand from the
+  branch it is on (Actions → Release → Run workflow → that branch), marked as a pre-release and never as latest, and
+  only once Validate has passed on that commit. HACS offers it only to a home whose Pre-release switch for the
+  integration is on. A branch can publish nothing else.
   Work on branches with PRs; stacked PRs merge in order.
 - CI (`.github/workflows/validate.yml`) runs the layers as parallel jobs on every push (`tests/README.md`, "In
   CI"): the HACS action, hassfest, the quick tests, the backend tests, the board on the fake, and the real-HA suites
