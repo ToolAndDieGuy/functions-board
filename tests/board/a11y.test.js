@@ -187,9 +187,12 @@ test('a11y', async ({ browser }) => {
       await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
     }
     // 0.25.0: Home health, with what the test home has (its helpers nothing uses, its configuration)
-    await el(page, (b) => b._hhOpen()); await fbq(page, '.modal .hhdlg .fbsec[data-key="runs"]').waitFor({ timeout: 10000 });
+    // (0.37.0: a page, its sections as tabs; on a tab with rows, and back to the board after)
+    await el(page, (b) => b._hhOpen()); await fbq(page, '.page .hhdlg .fbsec[data-key="runs"]').waitFor({ state: 'attached', timeout: 10000 });
     await audit(page, 'home health', found);
-    await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
+    await fbq(page, '.page .hhtabs [data-v="orph"]').click(); await page.waitForTimeout(300);
+    await audit(page, 'home health, helpers nothing uses', found);
+    await el(page, (b) => b._pageToBoard());
     // 0.36.0: the label manager: the list, a label's holders (one ticked), merging
     await el(page, (b) => b._lmOpen()); await fbq(page, '.modal .lmdlg .fbsec[data-key="all"]').waitFor({ timeout: 10000 });
     await audit(page, 'labels', found);

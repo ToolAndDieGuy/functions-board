@@ -568,6 +568,14 @@ label; American English; the toolbar keeps its words.
   the order (`homeOrder`). The left column (`ui/list.js`) is navigation: `.lnav` (Home and the tools), the functions,
   `.lfoot` (Help, the mode). The fake's panel route follows the address (`routeNow`, on `location-changed` and
   `popstate`), as Home Assistant's panel resolver hands it on.
+  **Home health as a page** (step 3): `/-/health[/<section>]`; `page()` in the kit is a page's frame (lead, help,
+  body; the tool keeps its class, `.hhdlg`); `_pageLeft(name)` is what a page stops when it's left (`_closeModal` no
+  longer ends Home health's look), `_pageToBoard()` goes from a page to the function's board under it. `_hhPage` starts
+  the look when the page shows and keeps it while it does; `_hhDraw` draws every section and shows one
+  (`HEALTH_TABS`, `healthCounts(res)` in `lib/health.js`; `hh-tab` and the phone's `.hhsel` replace the address);
+  `_hhOpen` while it shows looks again. Home's card reads `_hhSummary()` (`_hhSum`: the page's own look, or
+  `_hhPrime`'s light one, `_hhLoad(r, { light })`: no templates, no history) and `_hhRunLine()`; `healthRun.fns` keeps
+  how each function's checks did (`_hhRunOf`), for its card's `check` tag.
 - **Labels** (0.36.0, `lib/labels.js`, `ui/labels.js`, part `labels`, owns `_lm`; the list's Tools): `labelUsage` (every
   label's holders by `LABEL_KINDS`, from the registries the board holds), `labelsAlike` (`labelKey`: case, spaces,
   punctuation and a plural's s aside), `mergeWrites`, `labelWrite`. Views `list` | `one` (holders with ticks, Home

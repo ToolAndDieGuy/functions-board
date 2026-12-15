@@ -1,4 +1,4 @@
-import { P, T, ENTITY_RE, ORPHAN_DOMAINS, btn, unhtml, dialog, dialogFoot, errText, esc, findConfigIssues, findConflicts, attrRefs, attrSeen, findAttrIssues, findGoneReads, findLogicIssues, findOrphans, findProblems, findRunIssues, findUnusedBlueprints, inputsOnly, row, section, tplFields, tplPlace, tplTraps } from '../lib/index.js';
+import { P, T, ENTITY_RE, HEALTH_TABS, ORPHAN_DOMAINS, btn, unhtml, healthCounts, page, tabs, errText, esc, findConfigIssues, findConflicts, attrRefs, attrSeen, findAttrIssues, findGoneReads, findLogicIssues, findOrphans, findProblems, findRunIssues, findUnusedBlueprints, inputsOnly, row, section, tplFields, tplPlace, tplTraps } from '../lib/index.js';
 
 // (0.34.0) the template traps Home health lists across the home: what stops a template or makes it wrong (not the notes,
 // and not a missing default, which Template Studio says where you're writing one)
@@ -23,21 +23,62 @@ export const healthPart = {
        template's traps (Template Studio's own, parsed by Home Assistant), what reads something that's gone (groups,
        scenes, helpers' sources, dashboards: findGoneReads) and blueprints nothing uses.
        ====================================================================================================== */
-    async _hhOpen() {
-      const r = { busy: true, err: '', res: null, run: null };
-      this._hh = r;
+    // (0.37.0) Home health is a page (/-/health, a section as its next part): opening it goes there
+    // (asked for again while it shows, it looks again: what closing and opening the dialog did)
+    _hhOpen(tab) { if (this._page && this._page.page === 'health') this._hhClosed(); this._showPage({ page: 'health', parts: tab ? [tab] : [] }); },
+    // the page drawn: a look starts when it's shown, and is kept while it shows (a tab is only what's in sight)
+    _hhPage() {
+      if (this._hh) { this._hhDraw(); return; }
+      const r = this._hh = { busy: true, err: '', res: null, run: null };
       this._hhDraw();
-      try { await this._hhLoad(r); } catch (e) { if (this._hh === r) r.err = errText(e); }
-      if (this._hh !== r) return;
-      r.busy = false;
-      this._hhDraw();
+      const look = async () => {
+        try { await this._hhLoad(r); } catch (e) { if (this._hh === r) r.err = errText(e); }
+        if (this._hh !== r) return;
+        r.busy = false;
+        this._hhDraw();
+      };
+      this._ha.quiet(look(), 'a failed look is said on the page', null);
     },
     _hhClosed() {
       if (this._hh && this._hh.run) this._hh.run.stop = true;
       this._hh = null;
     },
-    async _hhLoad(r) {
-      const live = () => this._hh === r;
+    // the tab in sight: the one the address names, else the first with something to say
+    _hhTab(n) {
+      const want = this._page && this._page.page === 'health' && this._page.parts[0];
+      if (HEALTH_TABS.includes(want)) return want;
+      return HEALTH_TABS.find((k) => n && n[k] > 0) || HEALTH_TABS[0];
+    },
+    // (0.37.0) what Home says of the whole home: the counts of the newest look this session (the page's own, or a
+    // light one made for Home: no templates, no history), and when. null until there is one.
+    _hhSummary() { return this._hhSum || null; },
+    _hhPrime() {
+      if (this._hhSumBusy || (this._hhSum && Date.now() - this._hhSum.at < 600000)) return;
+      this._hhSumBusy = true;
+      const look = async () => {
+        try {
+          const r = { res: null };
+          await this._hhLoad(r, { light: true });
+          if (r.res && !(this._hhSum && this._hhSum.full)) { this._hhSum = { at: Date.now(), n: healthCounts(r.res), complete: !!r.res.looked.complete, full: false }; this._pageRefresh(); }
+        } finally { this._hhSumBusy = false; }
+      };
+      this._ha.soft(look(), 'Home\'s look at the whole home', null);
+    },
+    // the sentence on the last Check every function, for the page and for Home ('' when none was kept)
+    _hhRunLine() {
+      const last = this._data.ui.healthRun;
+      if (!last) return '';
+      // (0.36.4, B07) a run kept before 0.36.4 counted only failures: what else it found isn't known, so it's not called a pass
+      // (0.37.0: the run's time is kept in milliseconds and the snapshots' wording takes seconds: it said a day in the
+      // year 58924)
+      return `${T('hh_run_last', { when: esc(this._snapWhen(last.at / 1000)), ha: esc(last.ha || '?') })} ${last.failed ? P('hh_run_failed_n', last.failed)
+        : last.v !== 2 ? T('hh_run_old') : last.unsure || last.notrun ? P('hh_run_unsure_fns', last.unsure + last.notrun) : T('hh_run_all_ok')}`;
+    },
+    // how a function's saved checks did in that run: { failed, unsure, notrun } (null: not in it, or none kept)
+    _hhRunOf(label) { const last = this._data.ui.healthRun; return (last && last.fns && last.fns[label]) || null; },
+    async _hhLoad(r, o = {}) {
+      // (0.37.0) o.light: the look Home asks for, with no page: the same reads, without the slow ones
+      const live = o.light ? () => true : () => this._hh === r;
       const read = await this._usesRead({ dash: true, live });
       if (!read || !live()) return;
       const states = this._hass.states;
@@ -66,6 +107,7 @@ export const healthPart = {
       if (!live()) return;
       const blueprints = findUnusedBlueprints(bps, read.logic);
       r.res = { conflicts, orphans, config, broken, runs, runsMissed: !Array.isArray(traces), logicIssues, gone, blueprints, tpl: null, attr: null, looked: read.looked };
+      if (o.light) return;
       if (live()) { r.busy = false; this._hhDraw(); }
       // every template's traps (each read by Home Assistant's own Jinja, a few at a time), and (0.35.0) the attributes
       // read held to the recorder's history: each drawn when it's ready
@@ -85,19 +127,32 @@ export const healthPart = {
       return fns.length ? T('hh_in', { fns: fns.map((l) => this._fnName(l)).join(', ') }) : T('hh_in_none');
     },
     _hhDraw() {
-      const r = this._hh, m = this._$.modal;
-      if (!r) return;
-      m.hidden = false;
+      const r = this._hh, pg = this._$.page;
+      if (!r || !this._page || this._page.page !== 'health') return;
       let body;
       r.more = new Map();
       if (r.busy && !r.res) body = `<p class="muted" role="status">${T('hh_reading')}</p>`;
       else if (!r.res) body = '';
-      else body = this._hhRunSec() + this._hhConflictSec() + this._hhLogicSec() + this._hhTplSec() + this._hhGoneSec() + this._hhOrphanSec() + this._hhConfigSec() + this._hhRunsSec();
-      m.innerHTML = dialog({ help: 'home-health',
-        cls: 'hhdlg', icon: 'mdi:heart-pulse', title: T('hh_title'), lead: T('hh_lead'), wide: true,
-        body: (r.err ? `<p class="lgerr" role="alert">${esc(r.err)}</p>` : '') + `<div class="hhbody">${body}</div>`,
-        foot: dialogFoot({ cancel: 'close' }),
-      });
+      else {
+        // (0.37.0) Check every function above; then the sections as tabs, one in sight. Every section is drawn (a tab
+        // only shows it), so switching is at once and a count never disagrees with its list.
+        const n = healthCounts(r.res), cur = this._hhTab(n);
+        this._hhSum = { at: Date.now(), n, complete: !!r.res.looked.complete, full: true };
+        const title = { conf: T('hh_conf_title'), logic: T('hh_logic_title'), tpl: T('hh_tpl_title'), gone: T('hh_gone_title'), orph: T('hh_orphan_title'), cfg: T('hh_cfg_title'), runs: T('hh_runs_title') };
+        const secs = { conf: this._hhConflictSec(), logic: this._hhLogicSec(), tpl: this._hhTplSec(), gone: this._hhGoneSec(), orph: this._hhOrphanSec(), cfg: this._hhConfigSec(), runs: this._hhRunsSec() };
+        const panel = (k) => secs[k].replace('<section class="fbsec"', `<section class="fbsec hhpanel" role="tabpanel" aria-label="${esc(unhtml(title[k]))}"${k === cur ? '' : ' hidden'}`);
+        body = this._hhRunSec()
+          + tabs({ act: 'hh-tab', value: cur, label: T('hh_title'), cls: 'hhtabs', items: HEALTH_TABS.map((k) => [k, title[k], n[k]]) })
+          + `<label class="hhpick"><span class="srt">${T('hh_pick_a')}</span><select class="hhsel" aria-label="${T('hh_pick_a')}">${HEALTH_TABS.map((k) => `<option value="${k}"${k === cur ? ' selected' : ''}>${esc(unhtml(title[k]))}${n[k] != null ? ` (${n[k]})` : ''}</option>`).join('')}</select></label>`
+          + HEALTH_TABS.map(panel).join('');
+      }
+      this._put(pg, page({ help: 'home-health', cls: 'hhdlg', lead: T('hh_lead'),
+        body: (r.err ? `<p class="lgerr" role="alert">${esc(r.err)}</p>` : '') + `<div class="hhbody">${body}</div>` }));
+    },
+    _healthChange(t) {
+      if (!t.classList || !t.classList.contains('hhsel')) return false;
+      this._showPage({ page: 'health', parts: [t.value] }, { replace: true });
+      return true;
     },
     // a row's ⋮: the rest of its actions, kept until the dialog is drawn again (as Problems keeps its rows')
     _hhMoreBtn(k, items, what) {
@@ -122,9 +177,7 @@ export const healthPart = {
           + btn({ kind: 'secondary', act: 'hh-run-stop', icon: 'mdi:stop', text: run.stop ? T('hh_run_stopping') : T('hh_run_stop'), disabled: run.stop });
       } else {
         if (last && last.ha && ver && last.ha !== ver) body += `<p class="hhnew">${T('hh_run_updated', { was: esc(last.ha), now: esc(ver) })}</p>`;
-        // (0.36.4, B07) a run kept before 0.36.4 counted only failures: what else it found isn't known, so it's not called a pass
-        if (last && !run) body += `<p class="muted">${T('hh_run_last', { when: esc(this._snapWhen ? this._snapWhen(last.at) : new Date(last.at).toLocaleString()), ha: esc(last.ha || '?') })} ${last.failed ? P('hh_run_failed_n', last.failed)
-          : last.v !== 2 ? T('hh_run_old') : last.unsure || last.notrun ? P('hh_run_unsure_fns', last.unsure + last.notrun) : T('hh_run_all_ok')}</p>`;
+        if (last && !run) body += `<p class="muted">${this._hhRunLine()}</p>`;
         body += btn({ kind: 'primary', act: 'hh-run', icon: 'mdi:flask-outline', text: P('hh_run_btn', withChecks.length) });
       }
       if (run) {
@@ -164,7 +217,9 @@ export const healthPart = {
       run.cancelled = run.done.length < run.n;
       if (!run.cancelled) {
         const count = (k) => run.done.filter((x) => x[k]).length;
-        this._data.ui.healthRun = { v: 2, at: Date.now(), ha: (this._hass.config && this._hass.config.version) || '', n: run.n, failed: count('failed'), unsure: count('unsure'), notrun: count('notrun') };
+        // (0.37.0) and how each function did, for its card on Home (a board before 0.37.0 ignores it)
+        const fns = Object.fromEntries(run.done.map((x) => [x.label, { failed: x.failed, unsure: x.unsure, notrun: x.notrun }]));
+        this._data.ui.healthRun = { v: 2, at: Date.now(), ha: (this._hass.config && this._hass.config.version) || '', n: run.n, failed: count('failed'), unsure: count('unsure'), notrun: count('notrun'), fns };
         this._save();
         this._renderList();
       }
@@ -347,10 +402,12 @@ export const healthPart = {
       }).join('') : this._hh.res.runsMissed ? `<p class="hhbad" role="status">${esc(T('hh_runs_missed'))}</p>` : this._hhNone(T('hh_runs_none')));
       return section({ key: 'runs', title: this._hhHead(T('hh_runs_title'), list.length), body });
     },
-    // ---- actions: Home Assistant's own pages, or the function (the dialog closes first)
+    // ---- actions: Home Assistant's own pages, or the function (the page gives way first)
     _hhEdit(key, traces) {
       const n = (this._model && this._model.nodes.get(key)) || this._mkNode(key, 'outside');
       this._closeModal();
+      // (0.37.0) Home Assistant's editor opens beside the function's board: the page gives way to it
+      if (this._model) this._pageToBoard();
       if (!this._model) { const id = this._itemId(n); if (id) { this._goTo(`/config/${n.domain}/${traces ? 'trace' : 'edit'}/${encodeURIComponent(id)}`); return; } }
       if (traces) this._openTraces(n); else this._openItem(n, true);
     },
@@ -372,7 +429,7 @@ export const healthPart = {
     },
     async _hhFn(label) {
       this._closeModal();
-      if (this._data.ui.current !== label) await this._open(label);
+      if (this._data.ui.current !== label || !this._model) await this._open(label); else this._pageToBoard();
       this._openProblems();
     },
 };

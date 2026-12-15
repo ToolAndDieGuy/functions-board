@@ -1,4 +1,4 @@
-style {118820 chars, #e0c6d968}
+style {120313 chars, #dae904eb}
 div.board.m-panel.onpage.pc
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -377,6 +377,17 @@ Related, not in this function. Select it to add it."
       div.page
         div.home.pg
           p.pglead | Every function in this home, the ones that need you first.
+          section.hlook aria-labelledby="fbhomelook"
+            div.hlt
+              h2 | Worth a look
+              div.hlks
+                button.fbtag.fbtag-blue.hlk data-act="home-look" data-v="orph" | 1 helper or blueprint nothing uses
+                button.fbtag.fbtag-amber.hlk data-act="home-look" data-v="cfg" | 1 in configuration
+              span.hlnote.muted | As of <dur>. Templates and attributes are counted once Home health has been opened.
+            div.hla
+              button.fbb.fbb-primary data-act="hh-open" type="button"
+                ha-icon icon="mdi:heart-pulse"
+                span | Open Home health
           section.hsec aria-labelledby="fbhomefns"
             div.hsh
               h2 | Functions

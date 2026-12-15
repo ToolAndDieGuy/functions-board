@@ -5384,8 +5384,8 @@ test('0.25.0 Home health: check every function, conflicts, helpers nothing uses,
   await until(() => el(page, (b) => ['automation.hh_lamp_on', 'automation.hh_night', 'automation.hh_lamp_off', 'automation.hh_yaml', 'input_boolean.hh_forgotten', 'input_boolean.hh_on_dash', 'light.hh_lamp'].every((k) => b._hass.states[k]) && ['automation.hh_lamp_on', 'automation.hh_night', 'automation.hh_lamp_off'].every((k) => b._entMap.has(k)) || null), 20000);
 
   await fbq(page, '.lnav [data-act="hh-open"]').click();
-  await fbq(page, '.modal .hhdlg .fbsec[data-key="runs"]').waitFor({ timeout: 20000 });
-  const text = (key) => el(page, (b, k) => { const x = b._$.modal.querySelector(`.fbsec[data-key="${k}"]`); return x ? x.textContent.replace(/\s+/g, ' ') : ''; }, key);
+  await fbq(page, '.page .hhdlg .fbsec[data-key="runs"]').waitFor({ state: 'attached', timeout: 20000 });
+  const text = (key) => el(page, (b, k) => { const x = b._$.page.querySelector(`.fbsec[data-key="${k}"]`); return x ? x.textContent.replace(/\s+/g, ' ') : ''; }, key);
   const conf = await text('conf');
   check('0.25.0 Home health: two automations starting from the same motion and pulling the lamp two ways are a conflict', /HH lamp \(light\.hh_lamp\) may be pulled two ways/.test(conf) && /HH lamp on turns it on/.test(conf) && /HH night turns it off/.test(conf) && /HH motion changes to/.test(conf), conf);
   check('0.25.0 ... the usual on and off from different causes isn\'t', !/HH lamp off/.test(conf), conf);
@@ -5400,21 +5400,49 @@ test('0.25.0 Home health: check every function, conflicts, helpers nothing uses,
 
   // check every function: progress, then the function that needs a look
   check('0.25.0 Check every function: offered for the functions with saved checks', /Check 1 function/.test(await text('run')), await text('run'));
-  await fbq(page, '.modal [data-act="hh-run"]').click();
+  await fbq(page, '.page [data-act="hh-run"]').click();
   await until(() => el(page, (b) => (b._hh && b._hh.run && b._hh.run.end) || null), 20000);
   const run = await text('run');
   check('0.25.0 ... the garage needs a look: one check failed', /1 function needs a look/.test(run) && /Garage/.test(run) && /1 check failed/.test(run), run);
   check('0.25.0 ... the run is kept with the Home Assistant version it ran on', await el(page, (b) => !!(b._data.ui.healthRun && b._data.ui.healthRun.ha && b._data.ui.healthRun.failed === 1)));
   check('0.25.0 ... and the failure is on the garage\'s Problems too', await el(page, (b, l) => b._checkProblems(l).some((p) => p.kind === 'c_failed'), garage));
-  await fbq(page, '.modal [data-act="hh-fn"]').click();
+  await fbq(page, '.page [data-act="hh-fn"]').click();
   check('0.25.0 ... its Problems open from there', await until(() => el(page, (b) => (b._dw.state && b._dw.state.mode === 'problems') || null), 5000).catch(() => false));
+
+  // (0.37.0) Home says it too: the garage's card first with its check to look at, and Home health's counts as ways in
+  check('0.37.0 the run keeps how each function did, for its card on Home', await el(page, (b, l) => { const f = (b._data.ui.healthRun.fns || {})[l]; return !!f && f.failed === 1 && f.unsure === 0; }, garage));
+  check('0.37.0 leaving the page for the function ended its look', await el(page, (b) => !b._hh && !b._page));
+  await fbq(page, '.lnav [data-act="go-home"]').click();
+  await until(() => el(page, (b) => (b._page && b._page.page === 'home' && b._$.page.querySelector('.hlook')) || null), 5000);
+  const hm = await el(page, (b) => { const c = b._$.page.querySelector('.hcard'); return { first: c.querySelector('.hcn').textContent, tag: (c.querySelector('.fbtag') || {}).textContent, foot: c.querySelector('.hcf').textContent,
+    look: b._$.page.querySelector('.hlook').textContent.replace(/\s+/g, ' '), tags: [...b._$.page.querySelectorAll('.hlook .hlk')].map((x) => [x.dataset.v, x.textContent]) }; });
+  check('0.37.0 Home: the function whose check failed is first, tagged (a failed check is one of its problems), its checks not called passed', /Garage/.test(hm.first) && hm.tag === '1 problem' && /saved checks?$/.test(hm.foot), hm);
+  check('0.37.0 the last run\'s time is said as a time of this year (it read milliseconds as seconds: the year 58924)', /Last checked/.test(hm.look) && !/\d{5}/.test(hm.look), hm.look);
+  check('0.37.0 Home: Worth a look has Home health\'s counts from the look just made, each a way into its section, and the last run',
+    hm.tags.some(([k, t]) => k === 'conf' && /^\d+ conflicts?$/.test(t)) && /1 function had a check fail/.test(hm.look) && !/counted once Home health has been opened/.test(hm.look), hm);
+  await fbq(page, '.page .hlook .hlk[data-v="runs"]').click();
+  await until(() => el(page, (b) => (b._page && b._page.page === 'health' && b._hh && b._hh.res) || null), 20000);
+  const tab = await el(page, (b) => ({ at: location.pathname, sel: (b._$.page.querySelector('.hhtabs [aria-selected="true"]') || {}).dataset, shown: [...b._$.page.querySelectorAll('.hhpanel:not([hidden])')].map((x) => x.dataset.key),
+    title: b._$.title.textContent.trim(), tabs: b._$.page.querySelectorAll('.hhtabs [role="tab"]').length, pick: !!b._$.page.querySelector('.hhsel') }));
+  check('0.37.0 a count on Home opens Home health on that section: its address, its tab chosen, only its section in sight',
+    tab.at === '/functions/-/health/runs' && tab.sel && tab.sel.v === 'runs' && tab.shown.join() === 'runs' && tab.title === 'Home health' && tab.tabs === 7 && tab.pick, tab);
+  const hist = await page.evaluate(() => history.length);
+  await fbq(page, '.page .hhtabs [data-v="orph"]').click();
+  await until(() => el(page, (b) => (b._page.parts[0] === 'orph') || null), 5000);
+  const tab2 = await el(page, (b) => ({ at: location.pathname, shown: [...b._$.page.querySelectorAll('.hhpanel:not([hidden])')].map((x) => x.dataset.key), kept: !!(b._hh && b._hh.res) }));
+  check('0.37.0 another tab is another address in the same place in history, with the look kept (nothing read again)',
+    tab2.at === '/functions/-/health/orph' && tab2.shown.join() === 'orph' && tab2.kept && (await page.evaluate(() => history.length)) === hist, { tab2, hist });
+  await page.goBack();
+  await until(() => el(page, (b) => (b._page && b._page.page === 'home') || null), 8000);
+  check('0.37.0 Back from Home health is Home, and its look is let go', await el(page, (b) => !b._hh && location.pathname === '/functions'));
+  await openFn(page, /garage/i);
 
   // Home Assistant updated since: the Tools button says so
   check('0.25.0 the Tools button is quiet while the version is the same', await el(page, (b) => !b._$.list.querySelector('[data-act="hh-open"].hhstale')));
   await el(page, (b) => { b._data.ui.healthRun.ha = '2020.1.0'; b._renderList(); });
   check('0.25.0 ... and marked, saying why, once Home Assistant was updated', await el(page, (b) => { const x = b._$.list.querySelector('[data-act="hh-open"].hhstale'); return !!x && /updated/.test(x.textContent + x.title); }));
   await fbq(page, '.lnav [data-act="hh-open"]').click();
-  await fbq(page, '.modal .hhdlg .fbsec[data-key="runs"]').waitFor({ timeout: 20000 });
+  await fbq(page, '.page .hhdlg .fbsec[data-key="runs"]').waitFor({ state: 'attached', timeout: 20000 });
   check('0.25.0 ... and the dialog says from what to what', /updated from 2020.1.0 to/.test(await text('run')), await text('run'));
   // Cancel stops after the function in hand (the other functions get a check each, so there's more to do)
   await el(page, (b, g) => b._data.functions.filter((l) => l !== g).forEach((l) => b._setChecks(l, [{ id: 'hhmore', name: 'Time passes', at: Date.now(), start: {}, items: [], answers: [], steps: [{ op: 'advance', ms: 1000 }], expect: [] }])), garage);
@@ -5422,7 +5450,7 @@ test('0.25.0 Home health: check every function, conflicts, helpers nothing uses,
   await until(() => el(page, (b) => (b._hh && b._hh.run && b._hh.run.end) || null), 20000);
   check('0.25.0 Cancel stops after the function in hand, and says so', /Cancelled after/.test(await text('run')) && await el(page, (b) => b._data.ui.healthRun.ha === '2020.1.0'), await text('run'));
   // a conflict row's other side is in its ⋮, above the dialog; choosing it opens Home Assistant's editor
-  await fbq(page, '.modal .fbsec[data-key="conf"] [data-act="hh-more"]').click();
+  await fbq(page, '.page .fbsec[data-key="conf"] [data-act="hh-more"]').click();
   await fbq(page, '.menu [data-act="hh-edit"]').click({ timeout: 3000 }).catch(() => {});
   await until(() => el(page, (b) => (b._$.modal.hidden && b._dw.state && b._dw.state.mode === 'frame') || null), 5000);
   const opened = await el(page, (b) => (b._dw.state && b._dw.state.url) || JSON.stringify({ hidden: b._$.modal.hidden, st: b._dw.state, menu: !!b._menuEl }));
@@ -6298,8 +6326,8 @@ test('0.34.0 Home health: what can\'t work as written, templates, what reads wha
   await until(() => el(page, (b) => (b._hass.states['automation.hg_door'] && b._hass.states['automation.hg_warm'] && b._hass.states['group.hg_lights']) || null), 20000);
 
   await fbq(page, '.lnav [data-act="hh-open"]').click();
-  await fbq(page, '.modal .hhdlg .fbsec[data-key="logic"]').waitFor({ timeout: 20000 });
-  const text = (key) => el(page, (b, k) => { const x = b._$.modal.querySelector(`.fbsec[data-key="${k}"]`); return x ? x.textContent.replace(/\s+/g, ' ') : ''; }, key);
+  await fbq(page, '.page .hhdlg .fbsec[data-key="logic"]').waitFor({ state: 'attached', timeout: 20000 });
+  const text = (key) => el(page, (b, k) => { const x = b._$.page.querySelector(`.fbsec[data-key="${k}"]`); return x ? x.textContent.replace(/\s+/g, ' ') : ''; }, key);
   const logic = await text('logic');
   check('0.34.0 a state a cover is never in, with the one it likely meant', /HG door waits for Garage Door to be "opened": did you mean "open"\?/.test(logic), logic);
   check('0.34.0 ... an action handed another kind of entity', /input_number\.set_value is handed .*a number entity, so it does nothing there/.test(logic), logic);
@@ -6311,7 +6339,8 @@ test('0.34.0 Home health: what can\'t work as written, templates, what reads wha
   const orph = await text('orph');
   check('0.34.0 a blueprint nothing uses is listed with the helpers nothing uses', /blueprint nothing uses/.test(orph), orph);
   // Explain opens on the template found, its trap there
-  await fbq(page, '.modal .fbsec[data-key="tpl"] [data-act="hh-explain"]').first().click();
+  await el(page, (b) => b._showPage({ page: 'health', parts: ['tpl'] }, { replace: true }));
+  await fbq(page, '.page .fbsec[data-key="tpl"] [data-act="hh-explain"]').first().click();
   const ex = await until(() => el(page, (b) => (b._tx && b._tx.traps && b._tx.traps.length && b._tx.traps.map((t) => t.id)) || null), 15000).catch(() => null);
   check('0.34.0 Explain opens on the template, with its trap', !!ex && ex.includes('text_vs_number'), ex);
   check('0.34.0 Home health: no errors', page.logs.length === 0, page.logs);
@@ -6331,7 +6360,7 @@ test('0.35.0 Home health: an attribute an entity hasn\'t had in the recorder\'s 
   await fake._automationSaved('hg_attr');
   await until(() => el(page, (b) => b._hass.states['automation.hg_dim'] || null), 20000);
   await fbq(page, '.lnav [data-act="hh-open"]').click();
-  const text = () => el(page, (b) => { const x = b._$.modal.querySelector('.fbsec[data-key="logic"]'); return x ? x.textContent.replace(/\s+/g, ' ') : ''; });
+  const text = () => el(page, (b) => { const x = b._$.page.querySelector('.fbsec[data-key="logic"]'); return x ? x.textContent.replace(/\s+/g, ' ') : ''; });
   const logic = await until(async () => { const x = await text(); return /HG dim/.test(x) && !/Reading the recorder/.test(x) ? x : null; }, 20000);
   check('0.35.0 an attribute the light hasn\'t had in its history, with the one it likely meant', /HG dim reads Bed Light's "brightnes" attribute, not seen on it in the last \d+ days: did you mean "brightness"\?/.test(logic), logic);
   check('0.35.0 ... one it never had and nothing like it, with what it has had', /"hg_mode" attribute, not seen on it in the last \d+ days of history/.test(logic) && /It has had: brightness, color_mode, [^·]*hg_scene/.test(logic), logic);
@@ -6547,11 +6576,11 @@ test('0.36.4 Home health tells the truth: a check that couldn\'t tell isn\'t a p
   const { ctx, page } = await imported(browser);
   await setMode(page, 'full');
   const garage = await openFn(page, /garage/i);
-  const text = (key) => el(page, (b, k) => { const x = b._$.modal.querySelector(`.fbsec[data-key="${k}"]`); return x ? x.textContent.replace(/\s+/g, ' ') : ''; }, key);
+  const text = (key) => el(page, (b, k) => { const x = b._$.page.querySelector(`.fbsec[data-key="${k}"]`); return x ? x.textContent.replace(/\s+/g, ' ') : ''; }, key);
   const open = async () => {
     await el(page, (b) => { b._closeModal(); b._store.changed('cfg:'); });
     await fbq(page, '.lnav [data-act="hh-open"]').click();
-    await fbq(page, '.modal .hhdlg .fbsec[data-key="runs"]').waitFor({ timeout: 20000 });
+    await fbq(page, '.page .hhdlg .fbsec[data-key="runs"]').waitFor({ state: 'attached', timeout: 20000 });
   };
   // (B07, D08) a check about an automation that isn't there: it can't tell, so it's never a pass
   await el(page, (b, label) => b._setChecks(label, [
@@ -6560,7 +6589,7 @@ test('0.36.4 Home health tells the truth: a check that couldn\'t tell isn\'t a p
   await fake.setState('input_boolean.hh_forgotten', 'off', { friendly_name: 'HH forgotten' });
   await until(() => el(page, (b) => !!b._hass.states['input_boolean.hh_forgotten'] || null), 10000);
   await open();
-  await fbq(page, '.modal [data-act="hh-run"]').click();
+  await fbq(page, '.page [data-act="hh-run"]').click();
   await until(() => el(page, (b) => (b._hh && b._hh.run && b._hh.run.end) || null), 20000);
   const run = await text('run');
   check('0.36.4 (B07) a function whose check couldn\'t tell needs a look', /1 function needs a look/.test(run) && /1 check couldn.t tell/.test(run), run);
@@ -6671,6 +6700,10 @@ test('0.37.0 the board opens on Home: a card per function, what needs you first;
   check('0.37.0 ... Home is the current place in the column, and no function is marked as open', /Home/.test(home.nav || '') && home.cur === 0, home);
   check('0.37.0 ... the canvas under the page can\'t be reached, and no function was read to draw one', home.inert && !home.model, home);
   check('0.37.0 ... the address is the panel\'s own', (await at()) === '/functions', await at());
+  // a light look at the whole home for the card, a moment after Home shows: counted, and said to be the light one
+  const look = await until(() => el(page, (b) => (b._hhSum && b._$.page.querySelector('.hlook .hlnote') && b._$.page.querySelector('.hlook').textContent.replace(/\s+/g, ' ')) || null), 15000).catch(() => null);
+  check('0.37.0 Home looks at the whole home by itself: Worth a look says as of when, and that templates and attributes wait for the page', !!look && /As of/.test(look) && /counted once Home health has been opened/.test(look) && /Open Home health/.test(look), look);
+  check('0.37.0 ... and that look made no page, kept no look of the page\'s own, and read no template (not counted, not asked)', (await el(page, (b) => !b._hh && b._hhSum.full === false && b._hhSum.n.tpl === null)) && !fake.calls.some((c) => c.type === 'functions_board/template_parse'), fake.calls.filter((c) => /template/.test(c.type || '')).length);
   // what needs you first: a paused function goes ahead of the quiet ones, wearing its tag
   const last = home.cards[home.cards.length - 1];
   await el(page, (b, name) => { const lid = b._data.functions.find((l) => b._labelMap.get(l).name === name); b._data.layouts[lid] = Object.assign({}, b._data.layouts[lid], { paused: [] }); b._renderList(); }, last);
@@ -6923,8 +6956,8 @@ test('0.36.8 Home health with Node-RED switched on: its flows read now, and an o
   const orphans = async () => {
     await el(page, (b) => { b._closeModal(); });
     await fbq(page, '.lnav [data-act="hh-open"]').click();
-    await fbq(page, '.modal .hhdlg .fbsec[data-key="orph"]').waitFor({ timeout: 20000 });
-    return el(page, (b) => b._$.modal.querySelector('.fbsec[data-key="orph"]').textContent.replace(/\s+/g, ' '));
+    await fbq(page, '.page .hhdlg .fbsec[data-key="orph"]').waitFor({ state: 'attached', timeout: 20000 });
+    return el(page, (b) => b._$.page.querySelector('.fbsec[data-key="orph"]').textContent.replace(/\s+/g, ' '));
   };
   // Node-RED's own integration isn't set up; the board's switch is on and the app is there, but only an older read is
   // kept (Node-RED not let in just now), from before a flow used the helper
@@ -6988,9 +7021,9 @@ test('0.36.6 a delete dialog closed while it reads stays closed; Node-RED\'s flo
   await sleep(100);
   await el(page, (b) => { b._closeModal(); });
   await fbq(page, '.lnav [data-act="hh-open"]').click();
-  await fbq(page, '.modal .hhdlg').waitFor({ timeout: 10000 });
+  await fbq(page, '.page .hhdlg').waitFor({ timeout: 10000 });
   await el(page, () => window.__fbDel);
-  check('0.36.6 (D32) the delete dialog closed while it read isn\'t drawn over the one opened since', await el(page, (b) => !!b._$.modal.querySelector('.hhdlg') && !b._$.modal.querySelector('[data-act="del-go"]')), await el(page, (b) => b._$.modal.textContent.slice(0, 200)));
+  check('0.36.6 (D32) the delete dialog closed while it read isn\'t drawn over the one opened since', await el(page, (b) => !!b._$.page.querySelector('.hhdlg') && !b._$.modal.querySelector('[data-act="del-go"]')), await el(page, (b) => b._$.modal.textContent.slice(0, 200)));
   await el(page, (b) => { b._closeModal(); });
 
   // (D30) Node-RED's integration is set up, but the board hasn't read its flows: no helper is called unused
@@ -6998,8 +7031,8 @@ test('0.36.6 a delete dialog closed while it reads stays closed; Node-RED\'s flo
   await until(() => el(page, (b) => !!b._hass.states['input_boolean.nr_forgotten'] || null), 10000);
   await el(page, (b) => { b._hass.config.components = (b._hass.config.components || []).concat(['nodered']); });
   await fbq(page, '.lnav [data-act="hh-open"]').click();
-  await fbq(page, '.modal .hhdlg .fbsec[data-key="orph"]').waitFor({ timeout: 20000 });
-  const orph = await el(page, (b) => b._$.modal.querySelector('.fbsec[data-key="orph"]').textContent.replace(/\s+/g, ' '));
+  await fbq(page, '.page .hhdlg .fbsec[data-key="orph"]').waitFor({ state: 'attached', timeout: 20000 });
+  const orph = await el(page, (b) => b._$.page.querySelector('.fbsec[data-key="orph"]').textContent.replace(/\s+/g, ' '));
   check('0.36.6 (D30) Node-RED\'s flows not read: no helper is called unused, and it says why', !/NR forgotten/.test(orph) && /Node-RED.s flows/.test(orph), orph);
   check('0.36.6 nothing unknown asked', fake.unknown.length === 0, fake.unknown);
   await ctx.close();

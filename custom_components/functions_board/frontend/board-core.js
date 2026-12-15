@@ -770,30 +770,42 @@ export class FunctionsBoard extends HTMLElement {
 
     /* ---------- pages (0.37.0): Home, and the whole-home tools as they move out of dialogs ---------- */
     // what draws a page into the page host, by its name; none: the board has no such page (yet)
-    _pageDraw(name) { return ({ home: () => this._renderHome() })[name] || null; }
-    _pageTitle(name) { return ({ home: { icon: 'mdi:home-outline', text: T('home_title') } })[name] || null; }
+    _pageDraw(name) { return ({ home: () => this._renderHome(), health: () => this._hhPage() })[name] || null; }
+    _pageTitle(name) { return ({ home: { icon: 'mdi:home-outline', text: T('home_title') }, health: { icon: 'mdi:heart-pulse', text: T('hh_title') } })[name] || null; }
+    // what a page stops when it's left, as closing its dialog did (Home health's running check, after the function in hand)
+    _pageLeft(name) { const f = ({ health: () => this._hhClosed() })[name]; if (f) f(); }
+    // from a page to the function's board under it, at its address (for an action that happens on the board)
+    _pageToBoard() {
+      if (!this._page) return;
+      this._leavePage();
+      if (this._data.ui.current) this._pushRoute(this._data.ui.current);
+    }
     // show a page over the function's canvas, which stays as it is underneath (and can't be reached meanwhile)
     _showPage(pg, opt = {}) {
       if (!this._pageDraw(pg.page)) return;
       this._closeMenu();
       this._closeDrawer();
       if (this._compact) this._listOpen = false;
+      const was = this._page && this._page.page;
+      if (was && was !== pg.page) this._pageLeft(was);
       this._page = { page: pg.page, parts: (pg.parts || []).slice() };
       if (!opt.fromRoute) this._pagePush(this._page, !!opt.replace);
-      this._pageSync();
+      this._pageSync(was !== pg.page);
     }
     _leavePage() {
       if (!this._page) return;
+      const was = this._page.page;
       this._page = null;
+      this._pageLeft(was);
       this._pageSync();
     }
-    _pageSync() {
+    _pageSync(top) {
       const on = !!this._page, $ = this._$;
       $.board.classList.toggle('onpage', on);
       $.vp.inert = on;
       $.drawer.inert = on;
       $.page.hidden = !on;
-      if (on) { this._pageDraw(this._page.page)(); $.page.scrollTop = 0; } else this._put($.page, '');
+      if (on) { if (top) this._put($.page, ''); this._pageDraw(this._page.page)(); if (top) $.page.scrollTop = 0; } else this._put($.page, '');
       this._renderHeader();
       this._renderList();
     }
@@ -3241,6 +3253,9 @@ export class FunctionsBoard extends HTMLElement {
         },
         health: {
           'hh-open': () => { this._hhOpen(); },
+          'hh-tab': (el) => { this._showPage({ page: 'health', parts: [el.dataset.v] }, { replace: true }); },
+          'home-look': (el) => { this._hhOpen(el.dataset.v); },
+          'home-run': () => { this._hhOpen(); this._hhRun(); },
           'hh-run': () => { this._hhRun(); },
           'hh-run-stop': () => { this._hhRunStop(); },
           'hh-edit': (el) => { this._hhEdit(el.dataset.key, false); },
@@ -3321,7 +3336,7 @@ export class FunctionsBoard extends HTMLElement {
     // a field changed: each part looks at it in turn, and the first that knows it handles it
     _onChange(e) {
       const t = e.target;
-      if (this._lmChange(t) || this._snapsChange(t) || this._tuneChange(t) || this._diagChange(t) || this._verChange(t) || this._twChange(t) || this._repChange(t) || this._bldChange(t) || this._sbxChange(t) || this._testChange(t) || this._arwChange(t) || this._fnChange(t) || this._mgrChange(t)) return;
+      if (this._healthChange(t) || this._lmChange(t) || this._snapsChange(t) || this._tuneChange(t) || this._diagChange(t) || this._verChange(t) || this._twChange(t) || this._repChange(t) || this._bldChange(t) || this._sbxChange(t) || this._testChange(t) || this._arwChange(t) || this._fnChange(t) || this._mgrChange(t)) return;
     }
     // typed into: the same, for what each part reads as it's typed
     _onInput(e) {
@@ -4178,7 +4193,7 @@ export class FunctionsBoard extends HTMLElement {
       }
       return { ids, made };
     }
-    _closeModal() { this._twClosed(); this._txClosed(); this._repClosed(); this._snapClosed(); this._hhClosed(); this._lmClosed(); this._$.modal.hidden = true; this._$.modal.innerHTML = ''; this._editing = null; this._arwDone(); this._tst = null; }
+    _closeModal() { this._twClosed(); this._txClosed(); this._repClosed(); this._snapClosed(); this._lmClosed(); this._$.modal.hidden = true; this._$.modal.innerHTML = ''; this._editing = null; this._arwDone(); this._tst = null; }
     // what the board changes in Home Assistant, in this install's mode (also in strings.json and the README)
     _promise() {
       const full = this._full();
