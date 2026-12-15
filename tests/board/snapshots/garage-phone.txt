@@ -1,4 +1,4 @@
-style {121282 chars, #a1cebb25}
+style {122591 chars, #33f2ec4}
 div.board.compact.m-panel.nolist.pc style="--fb-barh: #;"
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -20,9 +20,6 @@ div.board.compact.m-panel.nolist.pc style="--fb-barh: #;"
       button.lbtn data-act="tw-open" title="Make a template helper by saying what you want to know: how many, whether any or all, which ones, a number from several sensors, or whether one is above a line."
         ha-icon icon="mdi:code-braces-box"
         span.lbt | Template Studio
-      button.lbtn data-act="import" title="Import: find the functions already in your setup, or add labels and items"
-        ha-icon icon="mdi:import"
-        span.lbt | Import manager
     div.lhead
       span | Functions
       span
@@ -368,7 +365,7 @@ Related, not in this function. Select it to add it."
           button.lgt data-act="legend" | Key
             ha-icon icon="mdi:map-legend"
         div.loading hidden | Reading configs…
-        div.vtabs hidden
+        div.vtabs hidden style="right: #;"
         div.secbar aria-label="Section open" hidden role="navigation"
         div.sbxpill hidden | Sandbox: nothing here changes your home
           ha-icon icon="mdi:flask-outline"

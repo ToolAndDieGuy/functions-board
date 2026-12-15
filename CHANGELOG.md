@@ -16,6 +16,14 @@
   Home looks at the whole home by itself a moment after it opens; templates and attributes, which take longer, are
   counted once Home health has been opened.
 - **A function's card says how its saved checks did** in the last Check every function.
+- **Home lists what no function has yet**: your automations and scripts without a function, each saying what it's
+  wired to. A function is suggested only when the automation's own configuration is wired to a piece of it (never
+  from a name), and every row has **Add to…** for any function. Adding is the function's label, on it and on the
+  helpers and scenes only it uses, as one Undo step. New automations appear there by themselves.
+- **The import manager is a page, Sort into functions**, opened from Home ("Sort them into functions") and from a
+  function's Add menu. It has left the left column. Its groups come under headings (what goes with a function you
+  have, new groups, what's on the board), and "Merge into" on a row is "Add to".
+- **On a narrow board Home shows four cards** and offers the rest.
 - **Labels, Snapshots and Replace are pages** where they were dialogs. A label, its merge and its delete, and a
   snapshot being put back, each have an address, so Back goes up one view and a reload stays where you were. Replace
   keeps what you've picked while its page shows, and puts you back on the function's board when it's done.

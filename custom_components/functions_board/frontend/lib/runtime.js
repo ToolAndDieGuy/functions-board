@@ -27,7 +27,7 @@ export const PARTS = {
   cause: { owns: ['_cz'], table: 'cause' },
   sections: { owns: ['_secView'], table: 'sections' },
   labels: { owns: ['_lm'], table: 'labels' },
-  home: { owns: [] },
+  home: { owns: ['_loose', '_homeFnsAll'] },
 };
 
 // the board's action tables (one per view) as one map from a data-act name to its handler; a name in two tables

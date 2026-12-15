@@ -244,24 +244,25 @@ test('a11y', async ({ browser }) => {
     await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
     // (0.37.0) Home: the page over the canvas, the column's navigation with its current place
     await fbq(page, '.lnav [data-act="go-home"]').click(); await page.waitForTimeout(600);
+    await until(() => el(page, (b) => (b._loose && b._loose.list && !b._loose.busy) || null), 20000).catch(() => null);
     await audit(page, 'home', found);
     await fbq(page, '.fns .fn').first().click(); await page.waitForTimeout(1200);
-    await fbq(page, '.lnav [data-act="import"]').click(); await page.waitForTimeout(1500);
+    await el(page, (b) => b._openManager('detect')); await page.waitForTimeout(1500);
     await audit(page, 'import', found);
-    await fbq(page, '.modal [data-act="modal-cancel"]').first().click().catch(() => {});
+    await el(page, (b) => b._pageToBoard());
     // 0.11.0: a group the import offers to merge with the garage, then merged (what it's made from, Separate)
     const BED = [['fba11ybed1', 'Bedtime: lights out', [{ action: 'light.turn_off', target: { entity_id: 'light.bed_light' } }, { action: 'lock.lock', target: { entity_id: 'lock.front_door' } }, { action: 'automation.turn_on', target: { entity_id: 'automation.garage_left_open' } }]],
       ['fba11ybed2', 'Bedtime: bedside glow', [{ action: 'light.turn_on', target: { entity_id: 'light.ceiling_lights' } }]]];
     for (const [id, alias, actions] of BED) await api(page, 'POST', `config/automation/config/${id}`, { alias, triggers: [{ trigger: 'time', at: '22:30:00' }], actions });
     await until(() => page.evaluate(() => !!document.querySelector('home-assistant').hass.states['automation.bedtime_bedside_glow']), 10000);
-    await fbq(page, '.lnav [data-act="import"]').click();
-    await fbq(page, '.modal [data-act="mgr-rescan"]').click();
-    await fbq(page, '.modal [data-act="mgr-merge"]').first().waitFor({ timeout: 20000 });
+    await el(page, (b) => b._openManager('detect'));
+    await fbq(page, '.page [data-act="mgr-rescan"]').click();
+    await fbq(page, '.page [data-act="mgr-merge"]').first().waitFor({ timeout: 20000 });
     await audit(page, 'import, a merge offered', found);
-    await fbq(page, '.modal [data-act="mgr-merge"]').first().click();
-    await fbq(page, '.modal .cmade').first().waitFor();
+    await fbq(page, '.page [data-act="mgr-merge"]').first().click();
+    await fbq(page, '.page .cmade').first().waitFor();
     await audit(page, 'import, merged', found);
-    await fbq(page, '.modal [data-act="modal-cancel"]').first().click().catch(() => {});
+    await el(page, (b) => b._pageToBoard());
     page.allowFail.push(/^automation\/config$/);
     for (const [id] of BED) await api(page, 'DELETE', `config/automation/config/${id}`).catch(() => {});
     await api(page, 'DELETE', `config/automation/config/${PID}`).catch(() => {});

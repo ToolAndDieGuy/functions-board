@@ -89,15 +89,15 @@ const drawerWidth = (page, w) => el(page, (b, w) => { b._$.drawer.style.width = 
   // import: the groups found on a fresh setup, with Garage open
   await page.goto(BASE + '/functions');
   await fbq(page, '.empty.wel [data-act="import"]').click();
-  await fbq(page, '.modal [data-act="mgr-import-one"]').first().waitFor({ timeout: 20000 });
+  await fbq(page, '.page [data-act="mgr-import-one"]').first().waitFor({ timeout: 20000 });
   const gi = await el(page, (b) => b._mgr.cands.findIndex((c) => /garage/i.test(c.name)));
-  await fbq(page, `.modal [data-act="mgr-expand"][data-ci="${gi}"]`).click();
-  await shot(page, 'import', await rect(page, '.modal .dlg.mgr'));
-  await fbq(page, '.modal [data-act="mgr-selall"]').click();
-  await fbq(page, '.modal [data-act="mgr-import-sel"]').click();
+  await fbq(page, `.page [data-act="mgr-expand"][data-ci="${gi}"]`).click();
+  await shot(page, 'import', await rect(page, '.page .mgr'));
+  await fbq(page, '.page [data-act="mgr-selall"]').click();
+  await fbq(page, '.page [data-act="mgr-import-sel"]').click();
   await until(async () => (await el(page, (b) => !(b._mgr && b._mgr.busy) && (b._data.functions || []).length)), 15000);
   await page.waitForTimeout(800);
-  await fbq(page, '.modal [data-act="modal-cancel"]').first().click().catch(() => {});
+  await el(page, (b) => { if (b._page) b._leavePage(); });
   await setMode(page, 'full');
 
   // the Garage function, with the live checks on its arrows

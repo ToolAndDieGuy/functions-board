@@ -1,5 +1,5 @@
-style {121282 chars, #a1cebb25}
-div.board.firstrun.m-panel
+style {122591 chars, #33f2ec4}
+div.board.firstrun.m-panel.onpage
   aside.list
     nav.lnav aria-label="Functions Board"
       button.lbtn data-act="hh-open" title="What's worth a look across the whole home: checks, conflicts, helpers nothing uses, configuration, runs"
@@ -17,9 +17,6 @@ div.board.firstrun.m-panel
       button.lbtn data-act="tw-open" title="Make a template helper by saying what you want to know: how many, whether any or all, which ones, a number from several sensors, or whether one is above a line."
         ha-icon icon="mdi:code-braces-box"
         span.lbt | Template Studio
-      button.lbtn data-act="import" title="Import: find the functions already in your setup, or add labels and items"
-        ha-icon icon="mdi:import"
-        span.lbt | Import manager
     div.lhead
       span | Functions
       span
@@ -45,8 +42,10 @@ div.board.firstrun.m-panel
       button.ib data-act="togglelist" title="Show or hide the list of functions"
         ha-icon icon="mdi:format-list-bulleted"
       div.title
-        span.muted | Functions
-      div.urtop aria-label="Undo and redo" role="group"
+        ha-icon icon="mdi:import"
+        div.tt
+          h1.ttl | Sort into functions
+      div.urtop aria-label="Undo and redo" hidden role="group"
       div.tools aria-label="Function tools" hidden role="toolbar"
         button.addbtn aria-haspopup="menu" data-act="add-menu" title="Add an automation, script, helper or template helper, bring in what you have, or build from a recipe"
           ha-icon icon="mdi:plus"
@@ -126,7 +125,7 @@ div.board.firstrun.m-panel
           button.lgt data-act="legend" | Key
             ha-icon icon="mdi:map-legend"
         div.loading hidden | Reading configs…
-        div.vtabs hidden
+        div.vtabs hidden style="right: #;"
         div.secbar aria-label="Section open" hidden role="navigation"
         div.sbxpill hidden | Sandbox: nothing here changes your home
           ha-icon icon="mdi:flask-outline"
@@ -134,82 +133,77 @@ div.board.firstrun.m-panel
         div.ttip hidden
         div.toast aria-live="polite" hidden role="status"
       div.drawer hidden role="complementary"
-      div.page hidden
-  div.modal
-    div.dlg.fbdlg.mgr aria-describedby="fbdlglead" aria-labelledby="fbdlgtitle" aria-modal="true" role="dialog"
-      header.dhd
-        ha-icon.dico icon="mdi:import"
-        div.dtt
-          h3 | Import
-          p.dlead | Puts a Home Assistant label on the pieces of each function you pick, and a category if you tick it. Nothing else changes.
-        a.dhelp.fbb.fbb-icon aria-label="Help: this dialog (opens the documentation in a new tab)" href="https://github.com/ToolAndDieGuy/functions-board/blob/v<version>/docs/import.md" title="Help: this dialog (opens the documentation in a new tab)"
-          ha-icon icon="mdi:help-circle-outline"
-        button.dx.fbb.fbb-icon aria-label="Close" data-act="modal-cancel" title="Close" type="button"
-          ha-icon icon="mdi:close"
-      div.dbd
-        div.fbtabs aria-label="Import from" role="tablist"
-          button.on aria-selected="true" data-act="mgr-tab" data-v="detect" role="tab" type="button" | Detected functions
-          button aria-selected="false" data-act="mgr-tab" data-v="labels" role="tab" type="button" | Labels
-          button aria-selected="false" data-act="mgr-tab" data-v="pick" role="tab" type="button" | Pick items
-        div.mbody
-          div.hint.mintro | Traced 9 automations and 4 scripts. Each group below is a set of automations, scripts and helpers that trigger, change or call each other, start from the same device or are named as one system (with the Node-RED flows that use them, while the board reads Node-RED), and what you filed under the same category. Where two groups may be one system, a group offers to merge them and says why; a merged group shows what it's made from and can be separated again. Rename a group, open it to untick pieces that don't belong, then import it, or tick several and import them together. Helpers that many unrelated automations use (mode flags, shared notification scripts) don't join groups.
-            b | 8 of 9 automations and 3 of 4 scripts are in a group or a function.
-          div.cand data-key="0"
-            div.crow
-              input data-csel="0" title="Select for Import selected" type="checkbox" ·value="on" ·checked=false
-              ha-icon icon="mdi:garage-lock"
-              input.cname data-cname="0" title="Function name (click to rename)" value="Garage" ·value="Garage"
-              span.ccount | 3 automations · 1 script · 2 helpers
-              span.csrc | from the wiring
-              button.ib data-act="mgr-merge-menu" data-ci="0" title="Merge into another group"
-                ha-icon icon="mdi:call-merge"
-              button.ib data-act="mgr-expand" data-ci="0" title="Show the pieces"
-                ha-icon icon="mdi:chevron-down"
-              button.go data-act="mgr-import-one" data-ci="0" | Import
-          div.cand data-key="1"
-            div.crow
-              input data-csel="1" title="Select for Import selected" type="checkbox" ·value="on" ·checked=false
-              ha-icon icon="mdi:calendar-clock"
-              input.cname data-cname="1" title="Function name (click to rename)" value="Furnace filter" ·value="Furnace filter"
-              span.ccount | 2 automations · 1 script · 2 helpers
-              span.csrc | from the wiring
-              button.ib data-act="mgr-merge-menu" data-ci="1" title="Merge into another group"
-                ha-icon icon="mdi:call-merge"
-              button.ib data-act="mgr-expand" data-ci="1" title="Show the pieces"
-                ha-icon icon="mdi:chevron-down"
-              button.go data-act="mgr-import-one" data-ci="1" | Import
-          div.cand data-key="2"
-            div.crow
-              input data-csel="2" title="Select for Import selected" type="checkbox" ·value="on" ·checked=false
-              ha-icon icon="mdi:airplane"
-              input.cname data-cname="2" title="Function name (click to rename)" value="Morning" ·value="Morning"
-              span.ccount | 2 automations · 1 script · 2 helpers
-              span.csrc | from the wiring
-              button.ib data-act="mgr-merge-menu" data-ci="2" title="Merge into another group"
-                ha-icon icon="mdi:call-merge"
-              button.ib data-act="mgr-expand" data-ci="2" title="Show the pieces"
-                ha-icon icon="mdi:chevron-down"
-              button.go data-act="mgr-import-one" data-ci="2" | Import
-          div.cand.left
-            div.crow
+      div.page
+        div.fbpage.mgr aria-describedby="fbpglead"
+          header.phd
+            div.phl
+              p.dlead | Puts a Home Assistant label on the pieces of each function you pick, and a category if you tick it. Nothing else changes.
+            a.dhelp.fbb.fbb-icon aria-label="Help: this page (opens the documentation in a new tab)" href="https://github.com/ToolAndDieGuy/functions-board/blob/v<version>/docs/import.md" title="Help: this page (opens the documentation in a new tab)"
               ha-icon icon="mdi:help-circle-outline"
-              span.cname.static | Not in any function
-              span.ccount | 1 automation · 1 script
-              span.csrc | no wiring or category ties them to a group
-              button.ib data-act="mgr-left" title="Show them"
-                ha-icon icon="mdi:chevron-down"
-        label.chk.mcats | File imported pieces under a category named after their function (pieces that already have one keep it)
-          input checked data-mcats type="checkbox" ·value="on" ·checked=true
-      footer.dft
-        div.dftl
-          button.fbb.fbb-text data-act="mgr-rescan" type="button"
-            ha-icon icon="mdi:refresh"
-            span | Rescan
-          button.fbb.fbb-text data-act="mgr-selall" type="button"
-            span | Select all
-        div.dftr
-          span.dreason | Tick the functions to import.
-          button.fbb.fbb-text data-act="modal-cancel" type="button"
-            span | Close
-          button.fbb.fbb-primary aria-describedby="fbdlgwhy" data-act="mgr-import-sel" disabled type="button"
-            span | Import selected
+          div.dbd
+            div.fbtabs aria-label="Import from" role="tablist"
+              button.on aria-selected="true" data-act="mgr-tab" data-v="detect" role="tab" type="button" | Detected functions
+              button aria-selected="false" data-act="mgr-tab" data-v="labels" role="tab" type="button" | Labels
+              button aria-selected="false" data-act="mgr-tab" data-v="pick" role="tab" type="button" | Pick items
+            div.mbody
+              div.hint.mintro | Traced 9 automations and 4 scripts. Each group below is a set of automations, scripts and helpers that trigger, change or call each other, start from the same device or are named as one system (with the Node-RED flows that use them, while the board reads Node-RED), and what you filed under the same category. Where two groups may be one system, a group offers to merge them and says why; a merged group shows what it's made from and can be separated again. Rename a group, open it to untick pieces that don't belong, then import it, or tick several and import them together. Helpers that many unrelated automations use (mode flags, shared notification scripts) don't join groups.
+                b | 8 of 9 automations and 3 of 4 scripts are in a group or a function.
+              h4.mgh data-k="new" | New groups
+              div.cand data-key="0"
+                div.crow
+                  input data-csel="0" title="Select for Import selected" type="checkbox" ·value="on" ·checked=false
+                  ha-icon icon="mdi:garage-lock"
+                  input.cname data-cname="0" title="Function name (click to rename)" value="Garage" ·value="Garage"
+                  span.ccount | 3 automations · 1 script · 2 helpers
+                  span.csrc | from the wiring
+                  button.ib data-act="mgr-merge-menu" data-ci="0" title="Add to another group or function…"
+                    ha-icon icon="mdi:call-merge"
+                  button.ib data-act="mgr-expand" data-ci="0" title="Show the pieces"
+                    ha-icon icon="mdi:chevron-down"
+                  button.go data-act="mgr-import-one" data-ci="0" | Import
+              div.cand data-key="1"
+                div.crow
+                  input data-csel="1" title="Select for Import selected" type="checkbox" ·value="on" ·checked=false
+                  ha-icon icon="mdi:calendar-clock"
+                  input.cname data-cname="1" title="Function name (click to rename)" value="Furnace filter" ·value="Furnace filter"
+                  span.ccount | 2 automations · 1 script · 2 helpers
+                  span.csrc | from the wiring
+                  button.ib data-act="mgr-merge-menu" data-ci="1" title="Add to another group or function…"
+                    ha-icon icon="mdi:call-merge"
+                  button.ib data-act="mgr-expand" data-ci="1" title="Show the pieces"
+                    ha-icon icon="mdi:chevron-down"
+                  button.go data-act="mgr-import-one" data-ci="1" | Import
+              div.cand data-key="2"
+                div.crow
+                  input data-csel="2" title="Select for Import selected" type="checkbox" ·value="on" ·checked=false
+                  ha-icon icon="mdi:airplane"
+                  input.cname data-cname="2" title="Function name (click to rename)" value="Morning" ·value="Morning"
+                  span.ccount | 2 automations · 1 script · 2 helpers
+                  span.csrc | from the wiring
+                  button.ib data-act="mgr-merge-menu" data-ci="2" title="Add to another group or function…"
+                    ha-icon icon="mdi:call-merge"
+                  button.ib data-act="mgr-expand" data-ci="2" title="Show the pieces"
+                    ha-icon icon="mdi:chevron-down"
+                  button.go data-act="mgr-import-one" data-ci="2" | Import
+              div.cand.left
+                div.crow
+                  ha-icon icon="mdi:help-circle-outline"
+                  span.cname.static | Not in any function
+                  span.ccount | 1 automation · 1 script
+                  span.csrc | no wiring or category ties them to a group
+                  button.ib data-act="mgr-left" title="Show them"
+                    ha-icon icon="mdi:chevron-down"
+            label.chk.mcats | File imported pieces under a category named after their function (pieces that already have one keep it)
+              input checked data-mcats type="checkbox" ·value="on" ·checked=true
+          footer.dft
+            div.dftl
+              button.fbb.fbb-text data-act="mgr-rescan" type="button"
+                ha-icon icon="mdi:refresh"
+                span | Rescan
+              button.fbb.fbb-text data-act="mgr-selall" type="button"
+                span | Select all
+            div.dftr
+              span.dreason | Tick the functions to import.
+              button.fbb.fbb-primary aria-describedby="fbdlgwhy" data-act="mgr-import-sel" disabled type="button"
+                span | Import selected
+  div.modal hidden

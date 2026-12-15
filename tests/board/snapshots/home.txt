@@ -1,4 +1,4 @@
-style {121282 chars, #a1cebb25}
+style {122591 chars, #33f2ec4}
 div.board.m-panel.onpage.pc
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -20,9 +20,6 @@ div.board.m-panel.onpage.pc
       button.lbtn data-act="tw-open" title="Make a template helper by saying what you want to know: how many, whether any or all, which ones, a number from several sensors, or whether one is above a line."
         ha-icon icon="mdi:code-braces-box"
         span.lbt | Template Studio
-      button.lbtn data-act="import" title="Import: find the functions already in your setup, or add labels and items"
-        ha-icon icon="mdi:import"
-        span.lbt | Import manager
     div.lhead
       span | Functions
       span
@@ -417,4 +414,43 @@ Related, not in this function. Select it to add it."
                 span.hcf
                   span | No runs yet
                   span | No checks yet
+          section.hloose.hsec aria-labelledby="fbhomeloose"
+            div.hsh
+              h2 | Not in any function yet
+              span.muted | 3 automations and scripts
+            p.hllead.muted | Automations and scripts no function has. Adding one puts the function's label on it; nothing else changes.
+            div.hlrows
+              div.fbrow data-key="automation.garage_restart_timer_when_reopened"
+                span.fbrl
+                  ha-icon icon="mdi:robot-outline"
+                span.fbrm
+                  span.fbrt | Garage: restart timer when reopened
+                  span.fbrs | Automation · Changes Garage open timer, in Garage.
+                span.fbra
+                  button.fbb.fbb-secondary data-act="home-add-to" data-id="automation.garage_restart_timer_when_reopened" data-label="garage" disabled title="No unique ID: add id: to its YAML" type="button"
+                    span | Add to Garage
+                  button.fbb.fbb-text data-act="home-add" data-id="automation.garage_restart_timer_when_reopened" disabled title="No unique ID: add id: to its YAML" type="button"
+                    span | Add to…
+              div.fbrow data-key="automation.backyard_motion_light"
+                span.fbrl
+                  ha-icon icon="mdi:robot-outline"
+                span.fbrm
+                  span.fbrt | Backyard motion light
+                  span.fbrs | Automation · Not wired to a piece of any function
+                span.fbra
+                  button.fbb.fbb-text data-act="home-add" data-id="automation.backyard_motion_light" type="button"
+                    span | Add to…
+              div.fbrow data-key="script.slow_demo"
+                span.fbrl
+                  ha-icon icon="mdi:timer-sand"
+                span.fbrm
+                  span.fbrt | Test: wait <dur>
+                  span.fbrs | Script · Not wired to a piece of any function
+                span.fbra
+                  button.fbb.fbb-text data-act="home-add" data-id="script.slow_demo" type="button"
+                    span | Add to…
+            div.hlfoot
+              button.fbb.fbb-secondary data-act="home-sort" title="Groups the import finds in your automations and scripts, to make functions of many at once" type="button"
+                ha-icon icon="mdi:import"
+                span | Sort them into functions
   div.modal hidden

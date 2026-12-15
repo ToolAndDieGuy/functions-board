@@ -750,8 +750,9 @@ export class FunctionsBoard extends HTMLElement {
       // (0.37.0) the bare address is Home; a page's address is that page (one this board doesn't draw yet is Home)
       if (!want) {
         if (r.kind === 'lost') this._toast(T('page_lost', { what: r.what }));
-        if (!this._data.functions.length) { if (this._data.ui.current) this._pushRoute(this._data.ui.current, true); return; }
         const known = r.kind === 'page' && !!this._pageDraw(r.page), to = known ? { page: r.page, parts: r.parts } : { page: 'home', parts: [] };
+        // with no functions yet there is no Home: the welcome, under whatever page was showing (Sort into functions)
+        if (!this._data.functions.length && !known) { if (this._page) this._leavePage(); else if (this._data.ui.current) this._pushRoute(this._data.ui.current, true); return; }
         // (the address the board itself just wrote comes back here: the page is showing already)
         // (an address that named nothing is put right even then)
         const here = this._page && this._page.page === to.page && JSON.stringify(this._page.parts) === JSON.stringify(to.parts);
@@ -776,10 +777,10 @@ export class FunctionsBoard extends HTMLElement {
 
     /* ---------- pages (0.37.0): Home, and the whole-home tools as they move out of dialogs ---------- */
     // what draws a page into the page host, by its name; none: the board has no such page (yet)
-    _pageDraw(name) { return ({ home: () => this._renderHome(), health: () => this._hhPage(), labels: () => this._lmPage(), snapshots: () => this._snapPage(), replace: () => this._repPage() })[name] || null; }
+    _pageDraw(name) { return ({ home: () => this._renderHome(), health: () => this._hhPage(), labels: () => this._lmPage(), snapshots: () => this._snapPage(), replace: () => this._repPage(), sort: () => this._mgrPage() })[name] || null; }
     _pageTitle(name) { return ({ home: { icon: 'mdi:home-outline', text: T('home_title') }, health: { icon: 'mdi:heart-pulse', text: T('hh_title') },
       labels: { icon: 'mdi:label-multiple-outline', text: T('lm_title') }, snapshots: { icon: 'mdi:camera-timer', text: T('snap_title') },
-      replace: { icon: 'mdi:swap-horizontal-bold', text: T('rep_h') } })[name] || null; }
+      replace: { icon: 'mdi:swap-horizontal-bold', text: T('rep_h') }, sort: { icon: 'mdi:import', text: T('sort_title') } })[name] || null; }
     // what a page stops when it's left, as closing its dialog did (Home health's running check, after the function in hand)
     _pageLeft(name) { const f = ({ health: () => this._hhClosed(), labels: () => this._lmClosed(), snapshots: () => this._snapClosed(), replace: () => this._repClosed() })[name]; if (f) f(); }
     // a page's Cancel or Close: up one view (a label from its merge, the list from a label), else Home
@@ -2811,6 +2812,12 @@ export class FunctionsBoard extends HTMLElement {
             this._renderList();
           },
           'go-home': () => { this._showPage({ page: 'home', parts: [] }); },
+          'home-add': (el) => { this._homeAddMenu(el); },
+          'home-add-to': (el) => this._homeAddTo(el.dataset.id, el.dataset.label),
+          'home-loose-all': () => { this._homeLooseShow('all'); },
+          'home-loose-open': () => { this._homeLooseShow('open'); },
+          'home-fns-all': () => { this._homeFnsShow(); },
+          'home-sort': () => { this._openManager('detect'); },
           'newfn': () => { this._fnModal(null); },
           'fn-goto': (el) => { this._closeModal(); this._open(el.dataset.label); },
           'fn-restore': (el) => this._restoreFn(el.dataset.label),
@@ -2933,11 +2940,8 @@ export class FunctionsBoard extends HTMLElement {
         manager: {
           'add-existing': (el, { label }) => { this._openManager('pick', label || '__new'); },
           'import': () => { this._openManager('detect'); },
-          'mgr-tab': (el) => {
-            const g = this._mgr;
-            g.tab = el.dataset.v;
-            if (g.tab === 'detect' && !g.cands && !g.scanning) this._scanFunctions(); else this._renderManager();
-          },
+          // (0.37.0) a tab is an address, in the same place in history
+          'mgr-tab': (el) => { this._showPage({ page: 'sort', parts: el.dataset.v === 'detect' ? [] : [el.dataset.v] }, { replace: true }); },
           'mgr-left': () => { this._mgr.leftOpen = !this._mgr.leftOpen; this._renderManager(); },
           'mgr-merge': (el) => { const o = this._mgr.offers[+el.dataset.o]; if (o) this._mgrJoin(o.parts.join(',')); },
           'mgr-merge-menu': (el) => { this._mgrMergeMenu(el, +el.dataset.ci); },
