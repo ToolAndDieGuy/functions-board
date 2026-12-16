@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.37.0b10 (2026-12-16)
 
 ### Added
 - **Edit: a helper set up through a form opens as Home Assistant's own options form.** A template, a group, a
@@ -13,28 +13,6 @@
   Undo puts the blueprint back.
 - **Edit: drag a step** by its grip among the steps beside it.
 - **Edit: a script's icon and a helper's icon**, with Home Assistant's own icon picker.
-
-### Changed
-- **Edit: the name, description and run mode are always there**, under **Settings** after the steps. They were behind
-  "Add a value not listed". With Queued or Parallel, how many runs at once is there to set (Home Assistant's 10
-  unless you set another).
-- **Open in Home Assistant** reads **Home Assistant** on the button (it says the whole of it to a screen reader and on
-  hover), so a box's actions fit on one line. A helper that has an Edit tab has the same button in place of its old
-  Edit, and a double-click on it opens the board's Edit.
-- A blueprint's input shown with Home Assistant's own picker is kept while you work (it was made again at every
-  redraw), and what the picker says before you touch it is not taken as a change: an input that is a list of actions
-  fills in defaults when it opens.
-
-### Fixed
-- **An MQTT trigger saved by Home Assistant 2026.12's editor lost its arrow.** That editor writes the trigger's topic
-  and payload under `options`, where older ones wrote them on the trigger itself (Home Assistant runs both). The board
-  read only the older place, so such a trigger had no arrow from its topic's box, the sandbox didn't start it from a
-  message, and Compare called it a different trigger. Both forms are read now. The sandbox is held to Home
-  Assistant's own core on it.
-
-## 0.37.0b9 (2026-12-16)
-
-### Added
 - **Edit: any step, in Home Assistant's own editor, where the step is.** What was Tune is now **Edit**, and it is no
   longer only for values. Each step of an automation or script still reads as a sentence with its numbers and times
   to change in place; the arrow at its start opens it **as Home Assistant's own editor for that step**, in the panel:
@@ -84,6 +62,15 @@
   nothing). The month counts from this version on. Restart Home Assistant after updating for this part to show.
 
 ### Changed
+- **Edit: the name, description and run mode are always there**, under **Settings** after the steps. They were behind
+  "Add a value not listed". With Queued or Parallel, how many runs at once is there to set (Home Assistant's 10
+  unless you set another).
+- **Open in Home Assistant** reads **Home Assistant** on the button (it says the whole of it to a screen reader and on
+  hover), so a box's actions fit on one line. A helper that has an Edit tab has the same button in place of its old
+  Edit, and a double-click on it opens the board's Edit.
+- A blueprint's input shown with Home Assistant's own picker is kept while you work (it was made again at every
+  redraw), and what the picker says before you touch it is not taken as a change: an input that is a list of actions
+  fills in defaults when it opens.
 - **Edit and Open in Home Assistant.** The button that opens Home Assistant's editor for the whole automation is now
   **Open in Home Assistant** (its icon alone on a phone), and is no longer the panel's main button. Double-click or
   Enter on an automation or script opens the board's own Edit. A script a builder made still opens its builder.
@@ -207,6 +194,11 @@
   in the left column's foot and in its tooltip), to make room for the new switch.
 
 ### Fixed
+- **An MQTT trigger saved by Home Assistant 2026.12's editor lost its arrow.** That editor writes the trigger's topic
+  and payload under `options`, where older ones wrote them on the trigger itself (Home Assistant runs both). The board
+  read only the older place, so such a trigger had no arrow from its topic's box, the sandbox didn't start it from a
+  message, and Compare called it a different trigger. Both forms are read now. The sandbox is held to Home
+  Assistant's own core on it.
 - **On a phone the header ran off the screen's edge**: Board | List and Undo, Redo were pushed out of sight by the Home
   Assistant app's menu button or a long name. They now go on a line of their own under the name when there isn't room.
 - **Home health strung a row down the page a letter at a time** once it had read everything: a row with a long button
