@@ -13,7 +13,7 @@
  */
 import { VERSION, STR, T, setLang, morph } from './lib/index.js';
 import { FunctionsBoard } from './board-core.js';
-import { mixParts } from './ui/mix.js';
+import { mixParts, traceParts } from './ui/mix.js';
 import { listPart } from './ui/list.js';
 import { functionsPart } from './ui/functions.js';
 import { managerPart } from './ui/manager.js';
@@ -80,6 +80,9 @@ if (loaded && !loaded.__fbLoader) {
   // the words, so a translation can be tried from the browser console: add a table, e.g.
   // customElements.get('functions-board').STR.de = { ... }, and the page switches at its next update
   FunctionsBoard.STR = STR;
+  // the trace (ui/mix.js): FunctionsBoard.trace((from, to, method) => …, board) reports every call from one part of
+  // the board into another until the function it returns is called; for tests, and for finding out what a click reaches
+  FunctionsBoard.trace = (sink, board) => traceParts(FunctionsBoard, sink, board);
   if (!customElements.get('functions-board')) {
     customElements.define('functions-board', FunctionsBoard);
   } else if (customElements.get('functions-board').__fbLoader) {

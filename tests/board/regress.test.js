@@ -6069,6 +6069,62 @@ test('0.37.0 Tune: sentences with knobs, units, one-field durations, not listed,
   await ctx.close();
 });
 
+// 0.37.0 the registry (lib/registry.js): the map of what every part of the board uses of the others is read from the
+// code; the trace says the same from the running board. With it on, a tour of the board's views reports each call
+// from one part into another in order, and every call a part makes is one the map has; turned off, the methods are
+// the board's own again
+test('0.37.0 The registry: the trace reports calls between parts in order, and every call a part makes at run time is in the map', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { USES, PARTS, CORE } = require('../../custom_components/functions_board/frontend/lib/registry.js');
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const K = 'automation.garage_left_open';
+  const plain = await el(page, (b) => b._openTune === b.constructor.prototype._openTune && !!b.constructor.partOf && b.constructor.partOf.get('_openTune'));
+  // Tune opened on a box, traced
+  const one = await el(page, async (b, k) => {
+    const seen = [], own = b.constructor.prototype._openTune;
+    const off = b.constructor.trace((from, to, m) => seen.push(`${from}>${to}.${m}`), b);
+    const wrapped = b.constructor.prototype._openTune !== own;
+    b._select(k);
+    await b._openTune(b._model.nodes.get(k));
+    off();
+    const n = seen.length;
+    b._closeDrawer(); b._select(null);
+    return { seen, n, after: seen.length, wrapped, back: b.constructor.prototype._openTune === own };
+  }, K);
+  const at = (x) => one.seen.indexOf(x);
+  check('0.37.0 the board knows which part each method is in', plain === 'tune', plain);
+  check('0.37.0 the trace reports each call from one part into another, in order: Tune asks the panel where it is, then for its bar, and core for what it knows',
+    at('tune>inspector._inspAt') >= 0 && at('tune>inspector._inspBarHtml') > at('tune>inspector._inspAt') && one.seen.some((x) => /^tune>core\./.test(x)) && one.seen.every((x) => /^[a-z]+>[a-z]+\._\w+$/.test(x) && x.split('>')[0] !== x.split('>')[1].split('.')[0]), one.seen.slice(0, 30));
+  check('0.37.0 ... only while it is on: turned off, nothing more is reported and the methods are the board\'s own again', one.wrapped && one.back && one.after === one.n && one.n > 5, { n: one.n, after: one.after, wrapped: one.wrapped, back: one.back });
+  // a tour with the trace on: a box's tabs, the function's panel, the lenses, Home and its pages
+  const tour = await el(page, async (b, k) => {
+    const seen = new Set(), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const off = b.constructor.trace((from, to, m) => seen.add(`${from}>${to}.${m}`), b);
+    try {
+      b._select(k); b._inspShow(true); await wait(300);
+      for (const t of ['tune', 'history', 'uses', 'overview']) { const x = b._$.drawer.querySelector(`[data-act="insp-tab"][data-v="${t}"]`); if (x) { x.click(); await wait(350); } }
+      b._closeDrawer(); b._select(null);
+      await b._openFnTune(); await wait(200);
+      b._openProblems(); await wait(200);
+      b._openChecks(); await wait(200);
+      b._closeDrawer();
+      b._olSet('list'); await wait(200); b._olSet('board'); await wait(200);
+      for (const v of ['history', 'versions', 'now']) { b._lensGo(v); await wait(350); }
+      b._showPage('health'); await wait(500);
+      b._showPage('labels'); await wait(300);
+      b._showPage('snaps'); await wait(300);
+    } finally { off(); }
+    return [...seen];
+  }, K);
+  const offered = (p) => (p === 'core' ? CORE.offers : (PARTS[p] || {}).offers) || [];
+  const fromParts = tour.filter((x) => !x.startsWith('core>'));
+  const unknown = fromParts.filter((x) => { const [from, rest] = x.split('>'), [to, m] = rest.split('.'); return !((USES[from] || {})[to] || []).includes(m) || !offered(to).includes(m); });
+  check('0.37.0 every call a part made into another during a tour of the board is in the map (its use logged, the method offered)', fromParts.length > 60 && new Set(fromParts.map((x) => x.split('>')[0])).size >= 8 && unknown.length === 0, { n: fromParts.length, parts: new Set(fromParts.map((x) => x.split('>')[0])).size, unknown: unknown.slice(0, 10) });
+  check('0.37.0 The registry: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
 // 0.30.0 lookup-table arrows on demand (Layout → Show, off unless turned on): an arrow that only comes from a script's
 // or automation's variables table is drawn for the box selected; the board marks what looks things up and what's
 // looked up; Auto-arrange makes no room for them, so a function built on lookup tables gets smaller
