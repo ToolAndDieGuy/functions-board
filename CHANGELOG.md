@@ -3,6 +3,24 @@
 ## Unreleased
 
 ### Added
+- **Explain: what a template needs from a run.** A template that reads `trigger`, `this`, a value that came in or a
+  script's fields no longer shows a red "undefined". Explain says it has a value only while it runs, and gives it one:
+  **Use its last run** takes the values from the newest run Home Assistant kept for that automation or script, and
+  **Type them** takes values you write. The template and each step are then worked out with them.
+- **Explain: What if…** Try each entity a template reads as unavailable, one at a time, or one entity in a state you
+  type, and see what the template gives. Home Assistant works it out; nothing in your home changes.
+- **Template Studio: Explain beside Custom Jinja.** As you type: the sentence, each step's value, what it needs from a
+  run, What if, and the traps with fixes that change your template. The availability template is checked too.
+- **Template Studio: Home Assistant's own editor and pickers.** Templates are written in Home Assistant's template
+  editor (colors, entity names as you type, find, full screen), in Custom Jinja and in Explain. Entities, labels,
+  areas, floors and a state to compare with are picked in Home Assistant's pickers. A trigger-based helper's triggers
+  are Home Assistant's trigger editor, and an action can be Home Assistant's action editor (**More steps…**).
+- **Template Studio says when Home Assistant has a helper made for the goal** (a Group, "Combine the state of several
+  sensors", a Threshold), with the way to set one up.
+- **Template Studio: back from Custom Jinja to the questions** reads your template into answers when it is one they
+  make; one they can't make is kept under Custom Jinja, and the studio says so. It used to show the template from
+  before your changes without a word.
+- **A template helper's Edit tab** has **Edit in Template Studio** and **Explain** above Home Assistant's form.
 - **Explain catches four more traps**, each proven against Home Assistant itself: an attribute in a sum or compared
   with a number (`state_attr('light.porch', 'brightness') / 255` stops whenever the light is off), `default(0)` after
   `state_attr` (it does nothing for none), `map('float')` with no default, and a note that `last_changed` starts again
@@ -12,6 +30,8 @@
   making is there when you return, with Start over to clear it.
 
 ### Changed
+- Template Studio's goals are in four short lists, by what you get. On a phone, Explain puts the sentence and the value
+  before the traps.
 - **Custom Jinja's result type follows the template.** A template that gives true or false is "On or off", a number is
   "A number", until you pick a type yourself. It was always Text.
 - Explain says `is_state('x', ['open', 'opening'])` as "is one of", and no longer puts one function's description in

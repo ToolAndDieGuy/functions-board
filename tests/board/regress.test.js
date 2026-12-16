@@ -3587,14 +3587,13 @@ test('0.19.1 phone (412x860): Template Studio and Explain stack cleanly without 
   await until(() => el(page, (b) => (b._tx && b._tx.ex && b._tx.ex.ok) || null), 8000);
   const tx = await el(page, (b) => {
     const grid = b._$.modal.querySelector('.txgrid');
-    const left = b._$.modal.querySelector('.txleft');
-    const right = b._$.modal.querySelector('.txright');
-    const lLast = left.lastElementChild;
-    const lR = left.getBoundingClientRect(), lLastR = lLast.getBoundingClientRect(), rR = right.getBoundingClientRect();
-    return { leftBottom: Math.round(lR.bottom), lLastBottom: Math.round(lLastR.bottom), rightTop: Math.round(rR.top), scrollH: grid.scrollHeight, clientH: grid.clientHeight };
+    // (0.37.0 rc2) on a phone the four parts are one column in this order: the template, what it gives, the traps, the steps
+    const q = (c) => b._$.modal.querySelector(c).getBoundingClientRect();
+    const ed = q('.txedwrap'), sum = q('.txsumbox'), traps = q('.txtraps'), steps = q('.txstepbox');
+    return { leftBottom: Math.round(ed.bottom), lLastBottom: Math.round(ed.bottom), rightTop: Math.round(sum.top), order: ed.bottom <= sum.top + 1 && sum.bottom <= traps.top + 1 && traps.bottom <= steps.top + 1, scrollH: grid.scrollHeight, clientH: grid.clientHeight };
   });
   check('0.19.1 phone Explain: editor pane ends strictly above the explanation pane (no overlap)',
-    tx.lLastBottom <= tx.rightTop + 1 && tx.leftBottom <= tx.rightTop + 1, tx);
+    tx.lLastBottom <= tx.rightTop + 1 && tx.leftBottom <= tx.rightTop + 1 && tx.order, tx);
   await el(page, (b) => b._closeModal());
   check('0.19.1 phone Studio and Explain: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
@@ -9062,6 +9061,14 @@ test('0.37.0 Template Studio, mended: the template Explain was on is the one rep
   await el(page, (b) => b._undo());
   await until(() => el(page, async (b, k) => { await b._regNow(); return (b._entMap.get(k) || {}).name !== 'Garage is open' || null; }, madeId), 10000);
   check('0.37.0 (rc2) a saved studio leaves nothing kept; a helper\'s new name is saved with its Update, and Undo takes it back', held0 === null && named === 'Garage is open', { held0, named });
+  // ---- a template helper's Edit tab leads to the studio
+  await el(page, (b, k) => { b._select(k); return b._openTune(b._model.nodes.get(k)); }, madeId);
+  const link = await until(() => el(page, (b) => { const x = b._$.drawer.querySelector('.tune .ttpl'); return x ? [...x.querySelectorAll('[data-act]')].map((y) => y.dataset.act) : null; }), 10000).catch(() => null);
+  if (link) await fbq(page, '.drawer .tune .ttpl [data-act="tw-from-box"]').click();
+  await until(() => el(page, (b, k) => (b._tsw && b._tsw.key === k && b._page && b._page.page === 'studio') || null, madeId), 10000).catch(() => null);
+  check('0.37.0 (rc2) a template helper\'s Edit tab has the way to Template Studio and to Explain, above Home Assistant\'s own form',
+    JSON.stringify(link) === JSON.stringify(['tw-from-box', 'ts-inspect']) && (await el(page, (b, k) => !!b._tsw && b._tsw.key === k && b._tsw.goal === 'yesno', madeId)), link);
+  await el(page, (b) => { if (b._page) b._pageToBoard(); });
   check('0.37.0 (rc2) nothing unknown asked', fake.unknown.length === 0, { unknown: fake.unknown });
   await ctx.close();
 });
@@ -9084,5 +9091,112 @@ test('0.37.0 Template Studio on a phone: the live value stays in sight while the
   });
   check('0.37.0 (rc2) on a phone the value is pinned to the top of the page as it scrolls, as one slim bar',
     m.tall && m.scrolled > 300 && m.top >= -1 && m.top <= 2 && m.bottom > 20 && m.head === 'none', m);
+  await ctx.close();
+});
+
+test('0.37.0 Template Studio, wider: Explain beside Custom Jinja with its fixes, the goals in groups, the helper made for a goal, back to the questions, values typed for a run, Home Assistant\'s pickers', async ({ browser, fake }) => {
+  const C = require('../tpl/corpus.json'), PRESETS = require('../tpl/presets.json');
+  const { ctx, page } = await imported(browser);
+  await setMode(page, 'full');
+  await openFn(page, /garage/i);
+  page.allowFail = [/render_template|templates are rendered|start_preview|template preview/];
+
+  // ---- the goals under what they give
+  await el(page, (b) => b._twOpen({}));
+  await fbq(page, '.page .twdlg .twgoal').first().waitFor({ timeout: 8000 });
+  const groups = await el(page, (b) => [...b._$.page.querySelectorAll('.twdlg .twgg')].map((g) => [g.querySelector('.twggh').textContent, g.querySelectorAll('.twgoal').length]));
+  check('0.37.0 (rc2) the fourteen goals are four short lists, by what they give', JSON.stringify(groups) === JSON.stringify([['Yes or no', 4], ['A number', 3], ['Words', 3], ['A time', 4]]), groups);
+
+  // ---- Custom Jinja: what Explain says of it, beside it, with the fix
+  await el(page, (b, t) => b._twOpen({ custom: true, customState: t }), C.trap_attr_math);
+  await fbq(page, '.twdlg .txin [data-act="tw-fix"]').first().waitFor({ timeout: 8000 }).catch(() => null);
+  const side = await el(page, (b) => { const p = b._$.page.querySelector('.twdlg .txin'); if (!p) return {}; return { sum: (p.querySelector('.txsum') || {}).textContent || '', steps: p.querySelectorAll('.txsteps li').length, traps: b._tsw.cx.traps.filter((t) => t.id === 'attr_math').length, twice: !!b._$.page.querySelector('.twdlg .twtplbox .twcode'), left: b._$.page.querySelectorAll('.twdlg .twout .txtrap').length }; });
+  check('0.37.0 (rc2) Custom Jinja has Explain beside it (the sentence, each step, what to look at), not the template written out again',
+    /color_temp attribute of .* divided by 2/.test(side.sum) && side.steps >= 1 && side.traps === 1 && !side.twice && side.left === 0, side);
+  if (side.sum) await fbq(page, '.twdlg .txin [data-act="tw-fix"]').first().click();
+  await until(() => el(page, (b, t) => (b._tsw.customState === t && b._tsw.cx.parsed && b._tsw.cx.parsed.source === t) || null, C.attr_math_fixed), 8000).catch(() => null);
+  const fixed = await el(page, (b) => ({ state: b._tsw.customState, traps: !b._tsw.cx ? -1 : b._tsw.cx.traps.filter((t) => t.id === 'attr_math').length, box: b._$.page.querySelector('.twdlg textarea[name="tw_cstate"]').value }));
+  check('0.37.0 (rc2) ... and a trap\'s fix is made to the template being written, in its box too', fixed.state === C.attr_math_fixed && fixed.traps === 0 && fixed.box === C.attr_math_fixed, fixed);
+
+  // ---- back to the questions: with what was written when they make it; else it stays Jinja, and says so
+  const spec = PRESETS.count_open_label.spec;
+  const text = await el(page, (b, sp) => { b._twOpen({ spec: sp }); return b._twMade().state; }, spec);
+  await el(page, (b, t) => b._twOpen({ custom: true, customState: t }), text);
+  await fbq(page, '.twdlg [data-act="tw-mode"][data-v="guided"]').click();
+  await until(() => el(page, (b) => b._tsw.mode === 'guided' || null), 8000).catch(() => null);
+  const read = await el(page, (b) => ({ mode: b._tsw.mode, goal: b._tsw.goal, by: b._tsw.spec && b._tsw.spec.src.by, id: b._tsw.spec && b._tsw.spec.src.id }));
+  await el(page, (b, t) => b._twOpen({ custom: true, customState: t }), C.namespace);
+  await fbq(page, '.twdlg [data-act="tw-mode"][data-v="guided"]').click();
+  await until(() => el(page, (b) => /still under Custom Jinja/.test((b._$.toast || {}).textContent || '') || null), 8000).catch(() => null);
+  const stays = await el(page, (b) => ({ mode: b._tsw.mode, kept: b._tsw.customState, toast: (b._$.toast || {}).textContent || '' }));
+  check('0.37.0 (rc2) Guided builder from Custom Jinja reads the template into answers when the questions make it; one they don\'t is kept under Custom Jinja, and says so',
+    read.mode === 'guided' && read.goal === 'count' && read.by === 'label' && read.id === 'windows' && stays.mode === 'guided' && stays.kept === C.namespace && /still under Custom Jinja/.test(stays.toast), { read, stays });
+
+  // ---- Explain: what only a run gives it, typed
+  await el(page, (b) => { if (b._page) b._pageToBoard(); });
+  await el(page, (b, t) => b._txOpen({ template: t }), C.trigger);
+  await fbq(page, '.txdlg .txneed [data-act="tx-vars-type"]').waitFor({ timeout: 8000 });
+  const need0 = await el(page, (b) => ({ needs: b._tx.ex.needs, said: b._$.modal.querySelector('.txneed').textContent, run: !!b._$.modal.querySelector('[data-act="tx-vars-run"]'), probe: JSON.stringify(b._tx.ex.steps).includes('"run":true') }));
+  await fbq(page, '.txdlg .txneed [data-act="tx-vars-type"]').click();
+  await fbq(page, '.txdlg textarea[name="txvars"]').waitFor({ timeout: 5000 });
+  const start = await fbq(page, '.txdlg textarea[name="txvars"]').inputValue();
+  await fbq(page, '.txdlg textarea[name="txvars"]').fill('{ "trigger": { "to_state": { "state": "open" } } }');
+  await until(() => el(page, (b) => (b._tx.vars && b._tx.vars.trigger && !JSON.stringify(b._tx.ex.steps).includes('"run":true')) || null), 8000).catch(() => null);
+  const need1 = await el(page, (b) => ({ vars: b._tx.vars, note: b._$.modal.querySelector('.txneed').textContent, run: JSON.stringify(b._tx.ex.steps).includes('"run":true') }));
+  check('0.37.0 (rc2) Explain says what a template needs from a run (trigger), and takes values typed for it: its steps are then worked out',
+    JSON.stringify(need0.needs) === '["trigger"]' && /It reads trigger/.test(need0.said) && !need0.run && need0.probe && /"to_state"/.test(start)
+    && need1.vars.trigger.to_state.state === 'open' && /Using the values you typed/.test(need1.note) && !need1.run, { need0, start, need1 });
+  await el(page, (b) => b._closeModal());
+
+  // ---- Home Assistant's own pickers once it has them (a stand-in here): nothing it says before it's touched is an answer
+  await page.evaluate(() => { if (!customElements.get('ha-selector')) customElements.define('ha-selector', class extends HTMLElement {}); });
+  await el(page, (b) => b._twOpen({ goal: 'number' }));
+  await el(page, (b) => b._twBy('entities'));
+  await until(() => el(page, (b) => !!b._$.page.querySelector('.twdlg .selbox[data-tw-sel="tw_pick_many"] ha-selector') || null), 8000).catch(() => null);
+  const pk = await el(page, (b) => {
+    const box = b._$.page.querySelector('.twdlg .selbox[data-tw-sel="tw_pick_many"]'), sel = box && box.firstElementChild;
+    if (!sel) return null;
+    const say = (v) => sel.dispatchEvent(new CustomEvent('value-changed', { detail: { value: v }, bubbles: true, composed: true }));
+    say(['sensor.a']);
+    const early = JSON.stringify(b._tsw.spec.src.ids);
+    box.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    const given = ['counter.filter_countdown', 'input_number.garage_minutes'];
+    say(given);
+    given.push('x.mutated');
+    return { selector: sel.selector, early, ids: b._tsw.spec.src.ids, chips: b._$.page.querySelectorAll('.twdlg [data-act="tw-ent"]').length };
+  });
+  await until(() => el(page, (b) => !!b._$.page.querySelector('.twdlg .twbetter') || null), 5000).catch(() => null);
+  const better = await el(page, (b) => { const x = b._$.page.querySelector('.twdlg .twbetter [data-act="tw-better"]'); return x ? x.dataset.v : null; });
+  check('0.37.0 (rc2) entities are picked in Home Assistant\'s picker: what it says before it is touched is no answer, after it is, kept as a copy',
+    !!pk && pk.selector.entity.multiple === true && pk.early === '[]' && JSON.stringify(pk.ids) === JSON.stringify(['counter.filter_countdown', 'input_number.garage_minutes']) && pk.chips === 0, pk);
+  check('0.37.0 (rc2) a number from several sensors: Home Assistant has a helper made for that, said with the way to it', better === 'min_max', better);
+  // Custom Jinja, trigger-based: Home Assistant's own trigger editor, any trigger it has
+  await el(page, (b, t) => b._twOpen({ custom: true, customState: t, customYaml: true }), C.attr_math_fixed);
+  await until(() => el(page, (b) => !!b._$.page.querySelector('.twdlg .selbox[data-tw-sel="tw_trigs"] ha-selector') || null), 8000).catch(() => null);
+  const tr = await el(page, (b) => {
+    const box = b._$.page.querySelector('.twdlg .selbox[data-tw-sel="tw_trigs"]'), sel = box && box.firstElementChild;
+    if (!sel) return null;
+    box.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    sel.dispatchEvent(new CustomEvent('value-changed', { detail: { value: [{ trigger: 'zone', entity_id: 'person.a', zone: 'zone.home', event: 'enter' }] }, bubbles: true, composed: true }));
+    return { selector: sel.selector, made: b._twMade().triggers, yaml: b._twHelper().yaml };
+  });
+  check('0.37.0 (rc2) Custom Jinja, trigger-based: the triggers are Home Assistant\'s own editor\'s, written into the YAML as it gave them',
+    !!tr && !!tr.selector.trigger && tr.made.length === 1 && tr.made[0].trigger === 'zone' && /trigger: zone/.test(tr.yaml) && /zone: zone\.home/.test(tr.yaml), tr);
+  // a switch's action: an entity and its action, or Home Assistant's own action editor for more steps
+  await el(page, (b) => { b._twOpen({ goal: 'above' }); b._twSet((s) => { s.src = { by: 'entity', id: 'counter.filter_countdown' }; }); b._twAct2('kind', { dataset: { v: 'switch' } }); b._twActSet('turn_on', 'id', 'input_boolean.filter_due'); });
+  await fbq(page, '.twdlg [data-act="tw-act-steps"][data-v="turn_on"]').waitFor({ timeout: 8000 });
+  await fbq(page, '.twdlg [data-act="tw-act-steps"][data-v="turn_on"]').click();
+  await until(() => el(page, (b) => !!b._$.page.querySelector('.twdlg .selbox[data-tw-sel="tw_araw_turn_on"] ha-selector') || null), 8000).catch(() => null);
+  const ac = await el(page, (b) => {
+    const box = b._$.page.querySelector('.twdlg .selbox[data-tw-sel="tw_araw_turn_on"]'), sel = box && box.firstElementChild;
+    if (!sel) return null;
+    const first = JSON.parse(JSON.stringify(sel.value || null));
+    box.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    sel.dispatchEvent(new CustomEvent('value-changed', { detail: { value: [...(first || []), { delay: '00:00:05' }] }, bubbles: true, composed: true }));
+    return { selector: sel.selector, first, flow: b._twHelper().flow.turn_on };
+  });
+  check('0.37.0 (rc2) More steps on an action opens Home Assistant\'s action editor on what the entity and its action made; its steps are the helper\'s',
+    !!ac && !!ac.selector.action && Array.isArray(ac.first) && ac.first.length === 1 && /input_boolean\.turn_on/.test(JSON.stringify(ac.first)) && ac.flow.length === 2 && ac.flow[1].delay === '00:00:05', ac);
+  check('0.37.0 (rc2) nothing unknown asked', fake.unknown.length === 0, { unknown: fake.unknown });
   await ctx.close();
 });

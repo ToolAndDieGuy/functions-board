@@ -1,4 +1,4 @@
-style {140043 chars, #eac30285}
+style {142604 chars, #70fb01fd}
 div.board.m-panel.onpage.pc
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -409,77 +409,89 @@ Related, not in this function. Select it to add it."
               ol.twout aria-label="The questions, in order"
                 li.fbsec.twstep data-key="step1"
                   h4.twq | What do you want to know?
-                  div.twgoals
-                    button.chip.twgoal aria-pressed="false" data-act="tw-goal" data-goal="count"
-                      ha-icon icon="mdi:counter"
-                      span
-                        b | How many
-                        small | How many lights are on, windows open, people home
-                    button.chip.twgoal aria-pressed="false" data-act="tw-goal" data-goal="yesno"
-                      ha-icon icon="mdi:check-decagram-outline"
-                      span
-                        b | Whether any, all or none
-                        small | Is any window open? Are all the doors locked?
-                    button.chip.twgoal aria-pressed="false" data-act="tw-goal" data-goal="names"
-                      ha-icon icon="mdi:format-list-bulleted"
-                      span
-                        b | Which ones
-                        small | The names of the windows that are open
-                    button.chip.twgoal aria-pressed="false" data-act="tw-goal" data-goal="number"
-                      ha-icon icon="mdi:sigma"
-                      span
-                        b | A number from several
-                        small | The average temperature, the total power
-                    button.chip.twgoal aria-pressed="false" data-act="tw-goal" data-goal="value"
-                      ha-icon icon="mdi:numeric"
-                      span
-                        b | One sensor, cleaned up
-                        small | Rounded, and unknown rather than a made-up 0
-                    button.chip.twgoal aria-pressed="false" data-act="tw-goal" data-goal="above"
-                      ha-icon icon="mdi:arrow-collapse-up"
-                      span
-                        b | Above or below a line
-                        small | Is it warmer than 25? Is the battery under 20?
-                    button.chip.twgoal aria-pressed="false" data-act="tw-goal" data-goal="words"
-                      ha-icon icon="mdi:message-text-outline"
-                      span
-                        b | Put it into words
-                        small | Open or Closed for on and off; Low, OK or High for a number
-                    button.chip.twgoal aria-pressed="false" data-act="tw-goal" data-goal="since"
-                      ha-icon icon="mdi:timer-sand"
-                      span
-                        b | How long
-                        small | How long the door has been open, the heat on
-                    button.chip.twgoal aria-pressed="false" data-act="tw-goal" data-goal="until"
-                      ha-icon icon="mdi:calendar-clock"
-                      span
-                        b | Time until a date
-                        small | Days until the next bin day, hours since the last backup
-                    button.chip.twgoal aria-pressed="false" data-act="tw-goal" data-goal="window"
-                      ha-icon icon="mdi:clock-time-four-outline"
-                      span
-                        b | A time of day
-                        small | Is it night? Is it a working hour on a weekday?
-                    button.chip.twgoal aria-pressed="false" data-act="tw-goal" data-goal="logic"
-                      ha-icon icon="mdi:set-center"
-                      span
-                        b | Several things at once
-                        small | Is everyone home and the door locked?
-                    button.chip.twgoal aria-pressed="false" data-act="tw-goal" data-goal="message"
-                      ha-icon icon="mdi:text-box-edit-outline"
-                      span
-                        b | A sentence with values
-                        small | Kitchen is 21° and the heat is on
-                    button.chip.twgoal aria-pressed="false" data-act="tw-goal" data-goal="sun"
-                      ha-icon icon="mdi:weather-sunset"
-                      span
-                        b | Offset from sunrise or sunset
-                        small | <dur> before the next sunset, <dur> after it: a time for a trigger
-                    button.chip.twgoal aria-pressed="false" data-act="tw-goal" data-goal="remember"
-                      ha-icon icon="mdi:history"
-                      span
-                        b | Remember when it happens
-                        small | When the door last opened; the temperature when the heat came on
+                  div.twggs
+                    div.twgg data-key="gg-bool"
+                      div.twggh | Yes or no
+                      div.twgoals
+                        button.chip.twgoal aria-pressed="false" data-act="tw-goal" data-goal="yesno"
+                          ha-icon icon="mdi:check-decagram-outline"
+                          span
+                            b | Whether any, all or none
+                            small | Is any window open? Are all the doors locked?
+                        button.chip.twgoal aria-pressed="false" data-act="tw-goal" data-goal="above"
+                          ha-icon icon="mdi:arrow-collapse-up"
+                          span
+                            b | Above or below a line
+                            small | Is it warmer than 25? Is the battery under 20?
+                        button.chip.twgoal aria-pressed="false" data-act="tw-goal" data-goal="window"
+                          ha-icon icon="mdi:clock-time-four-outline"
+                          span
+                            b | A time of day
+                            small | Is it night? Is it a working hour on a weekday?
+                        button.chip.twgoal aria-pressed="false" data-act="tw-goal" data-goal="logic"
+                          ha-icon icon="mdi:set-center"
+                          span
+                            b | Several things at once
+                            small | Is everyone home and the door locked?
+                    div.twgg data-key="gg-number"
+                      div.twggh | A number
+                      div.twgoals
+                        button.chip.twgoal aria-pressed="false" data-act="tw-goal" data-goal="count"
+                          ha-icon icon="mdi:counter"
+                          span
+                            b | How many
+                            small | How many lights are on, windows open, people home
+                        button.chip.twgoal aria-pressed="false" data-act="tw-goal" data-goal="number"
+                          ha-icon icon="mdi:sigma"
+                          span
+                            b | A number from several
+                            small | The average temperature, the total power
+                        button.chip.twgoal aria-pressed="false" data-act="tw-goal" data-goal="value"
+                          ha-icon icon="mdi:numeric"
+                          span
+                            b | One sensor, cleaned up
+                            small | Rounded, and unknown rather than a made-up 0
+                    div.twgg data-key="gg-text"
+                      div.twggh | Words
+                      div.twgoals
+                        button.chip.twgoal aria-pressed="false" data-act="tw-goal" data-goal="names"
+                          ha-icon icon="mdi:format-list-bulleted"
+                          span
+                            b | Which ones
+                            small | The names of the windows that are open
+                        button.chip.twgoal aria-pressed="false" data-act="tw-goal" data-goal="words"
+                          ha-icon icon="mdi:message-text-outline"
+                          span
+                            b | Put it into words
+                            small | Open or Closed for on and off; Low, OK or High for a number
+                        button.chip.twgoal aria-pressed="false" data-act="tw-goal" data-goal="message"
+                          ha-icon icon="mdi:text-box-edit-outline"
+                          span
+                            b | A sentence with values
+                            small | Kitchen is 21° and the heat is on
+                    div.twgg data-key="gg-time"
+                      div.twggh | A time
+                      div.twgoals
+                        button.chip.twgoal aria-pressed="false" data-act="tw-goal" data-goal="since"
+                          ha-icon icon="mdi:timer-sand"
+                          span
+                            b | How long
+                            small | How long the door has been open, the heat on
+                        button.chip.twgoal aria-pressed="false" data-act="tw-goal" data-goal="until"
+                          ha-icon icon="mdi:calendar-clock"
+                          span
+                            b | Time until a date
+                            small | Days until the next bin day, hours since the last backup
+                        button.chip.twgoal aria-pressed="false" data-act="tw-goal" data-goal="sun"
+                          ha-icon icon="mdi:weather-sunset"
+                          span
+                            b | Offset from sunrise or sunset
+                            small | <dur> before the next sunset, <dur> after it: a time for a trigger
+                        button.chip.twgoal aria-pressed="false" data-act="tw-goal" data-goal="remember"
+                          ha-icon icon="mdi:history"
+                          span
+                            b | Remember when it happens
+                            small | When the door last opened; the temperature when the heat came on
               div.twtplbox
             div.aval role="alert"
           footer.dft

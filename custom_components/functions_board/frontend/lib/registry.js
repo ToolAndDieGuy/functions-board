@@ -65,7 +65,7 @@ export const PARTS = {
     offers: ['_clearLit', '_devIdsIn', '_devOfEnt', '_devTrigs', '_entOfReg', '_flowArea', '_flowGo', '_flowPlay',
       '_flowStep', '_lightSteps', '_litBar', '_openLitTrace', '_openSandbox', '_paintFlow', '_readDevTrig', '_readZw',
       '_renderSbx', '_sbxAction', '_sbxDo', '_sbxIntro', '_sbxOn', '_sbxPick', '_sbxRec', '_sbxRewind', '_sbxStep',
-      '_sbxTest', '_sbxTpl', '_sbxValOpts', '_sceneCfg', '_zwDevIds', '_zwFor'],
+      '_sbxTest', '_sbxTpl', '_sbxTplIf', '_sbxValOpts', '_sceneCfg', '_zwDevIds', '_zwFor'],
   },
   builders: {
     owns: ['_bld'],
@@ -73,11 +73,11 @@ export const PARTS = {
   },
   explain: {
     owns: ['_tx'],
-    offers: ['_txClosed', '_txOpen'],
+    offers: ['_txAnalyse', '_txClosed', '_txOpen', '_txStepsHtml', '_txSumHtml', '_txTrapsHtml'],
   },
   wizard: {
     owns: ['_tsw', '_twHeld'],
-    offers: ['_twClosed', '_twFromHelper', '_twOpen', '_twRead'],
+    offers: ['_twClosed', '_twCx', '_twCxRun', '_twFromHelper', '_twOpen', '_twRead'],
   },
   versions: {
     owns: ['_verPending', '_verUrlDone', '_verSnaps', '_verDelPlan', '_verCmp'],
@@ -250,8 +250,10 @@ export const USES = {
     versions: ['_verList', '_verSnapshot', '_verWhen'],
   },
   explain: {
-    core: ['_closeMenu', '_closeModal', '_fetchConfig', '_full', '_nameOf', '_put', '_renderRaw', '_toast', '_ws'],
-    wizard: ['_twFromHelper', '_twOpen', '_twRead'],
+    core: ['_closeMenu', '_closeModal', '_ensureSelector', '_fetchConfig', '_full', '_nameOf', '_put', '_renderRaw',
+      '_toast', '_ws'],
+    sandbox: ['_sbxTplIf'],
+    wizard: ['_twCx', '_twCxRun', '_twFromHelper', '_twOpen', '_twRead'],
   },
   functions: {
     core: ['_addMenu', '_api', '_categories', '_clearWorld', '_closeMenu', '_closeModal', '_ensureSelector',
@@ -412,7 +414,7 @@ export const USES = {
     core: ['_api', '_closeDrawer', '_closeMenu', '_closeModal', '_ensureSelector', '_fetchConfig', '_full',
       '_history', '_layout', '_nameOf', '_pageDone', '_pageToBoard', '_put', '_rec', '_regNow', '_renderRaw', '_save',
       '_showPage', '_toast', '_undo', '_ws'],
-    explain: ['_txOpen'],
+    explain: ['_txAnalyse', '_txOpen', '_txStepsHtml', '_txSumHtml', '_txTrapsHtml'],
     list: ['_fnName'],
     sandbox: ['_openSandbox'],
   },

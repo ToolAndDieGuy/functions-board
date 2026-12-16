@@ -121,6 +121,8 @@ export function tplExplain(parsed, opts) {
   const src = parsed.source || '';
   const tags = parsed.tags || [];
   const nameOf = typeof o.nameOf === 'function' ? o.nameOf : () => null;
+  // (0.37.0) names given a value for this look (a run's trigger, values typed in): a step that reads only those has a value
+  const have = new Set(o.have || []);
   let count = 0;
   const known = new Map(); // a top-level name set so far → whether its value is known before the template runs
   const ent = (id) => { const n = nameOf(id); return n && n !== id ? `${n} (${id})` : id; };
@@ -566,6 +568,7 @@ export function tplExplain(parsed, opts) {
     let run = false, unknown = false;
     names.forEach((name) => {
       if (known.has(name)) { if (!known.get(name)) run = true; return; }
+      if (have.has(name)) return;
       if (RUN_VAR[name]) { run = true; return; }
       if (!isGlobal(name)) unknown = true;
     });
@@ -767,7 +770,18 @@ export function tplExplain(parsed, opts) {
   const root = parsed.tree;
   const cx = { top: true, local: false, locals: new Set(), anchor: 0, depth: 0 };
   const steps = (root.body || []).flatMap((n) => stmt(n, cx, 0));
-  return { ok: true, steps, summary: summarize(root, steps), sets: [...known.keys()] };
+  // (0.37.0) what it reads that only a run gives it (trigger, this, value …), and names nothing in it sets (a script's
+  // fields, an automation's variables): Explain asks for those
+  const made = new Set();
+  (function sets(x) {
+    if (!x || typeof x !== 'object') return;
+    if (Array.isArray(x)) { x.forEach(sets); return; }
+    if (x.t === 'Name' && x.ctx !== 'load') made.add(x.name);
+    if (x.t === 'Macro') { made.add(x.name); (x.args || []).forEach((a) => made.add(a.name)); }
+    kids(x).forEach(sets);
+  })(parsed.tree);
+  const needs = [...free(parsed.tree, null)].filter((n) => !made.has(n) && (RUN_VAR[n] || !isGlobal(n)) && !['loop', 'caller', 'varargs', 'kwargs', 'true', 'false', 'none', 'True', 'False', 'None'].includes(n));
+  return { ok: true, steps, summary: summarize(root, steps), sets: [...known.keys()], needs };
 }
 
 // one sentence for the whole template: what it gives

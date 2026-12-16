@@ -502,6 +502,17 @@ export const sandboxPart = {
         return { ok: true, value: raw ? String(v).slice(SBX_RAW.length, -SBX_RAW.length) : v, partly: rw.leftovers };
       } catch (e) { return { ok: false, err: errText(e) }; }
     },
+    // (0.37.0) a template worked out by Home Assistant as though some entities were in other states (Explain's What
+    // if): the same stand-ins, with no sandbox open. states: { entity_id: { state, attributes, last_changed, last_updated } }
+    async _sbxTplIf(t, states, vars) {
+      if (this._asFn == null) this._asFn = await this._renderRaw('{%- macro m(returns) -%}{%- do returns(1) -%}{%- endmacro -%}{{ (m | as_function)() }}', {}).then((v) => String(v) === '1', () => false);
+      if (!this._asFn) return { ok: false, err: T('sbx_needs_newer') };
+      const rw = sbxRewrite(t);
+      let variables = {};
+      try { variables = JSON.parse(JSON.stringify(vars || {})); } catch (e) { /* only what can be sent */ }
+      Object.assign(variables, { fb_s: states, fb_t: new Date().toISOString() });
+      try { return { ok: true, value: await this._renderRaw(SBX_PRELUDE + rw.text, variables), partly: rw.leftovers }; } catch (e) { return { ok: false, err: errText(e) }; }
+    },
     // what the sandbox can't know, answered by you
     _sbxAsk(q) {
       const g = this._sbx;

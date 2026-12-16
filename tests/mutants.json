@@ -3494,8 +3494,8 @@
  {
   "name": "explain: a picked tab shows the other tab's explanation while it's read (0.20.1)",
   "file": "custom_components/functions_board/frontend/ui/explain.js",
-  "find": "      tx.parsed = null; tx.ex = null; tx.traps = []; tx.values = {}; tx.errors = {}; tx.now = null; tx.listeners = null;\n      this._txShow();",
-  "replace": "      this._txShow();",
+  "find": "      tx.parsed = null; tx.ex = null; tx.traps = []; tx.values = {}; tx.errors = {}; tx.now = null; tx.listeners = null;\n      tx.wi = null;\n      this._txShow();",
+  "replace": "      tx.wi = null;\n      this._txShow();",
   "suite": "board-regress",
   "only": "0.17.0 Explain a template",
   "expect": "never shows the other tab"
@@ -10629,5 +10629,122 @@
   "replace": "          if (false) return T('tpl_is_state_one_of'",
   "suite": "tpl",
   "expect": "a list of states is"
+ },
+ {
+  "name": "studio: a goal left out of its group (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/wizard.js",
+  "find": "[['bool', ['yesno', 'above', 'window', 'logic']],",
+  "replace": "[['bool', ['yesno', 'above', 'window']],",
+  "suite": "board-regress",
+  "only": "0.37.0 Template Studio, wider",
+  "expect": "the fourteen goals are four short lists"
+ },
+ {
+  "name": "studio: Custom Jinja without Explain beside it (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/wizard.js",
+  "find": "      const cx = tw.mode === 'custom' ? tw.cx : null;",
+  "replace": "      const cx = null;",
+  "suite": "board-regress",
+  "only": "0.37.0 Template Studio, wider",
+  "expect": "Custom Jinja has Explain beside it"
+ },
+ {
+  "name": "studio: a trap's fix changes nothing (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/wizard.js",
+  "find": "else tw.customState = tplFix(p.source, t.fix.edits);",
+  "replace": "else tw.customState = p.source;",
+  "suite": "board-regress",
+  "only": "0.37.0 Template Studio, wider",
+  "expect": "a trap.s fix is made to the template"
+ },
+ {
+  "name": "studio: Jinja the questions can't make is dropped without a word (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/wizard.js",
+  "find": "          if (!spec) { this._toast(T('tw_cant_answers')); return; }",
+  "replace": "          if (!spec) return;",
+  "suite": "board-regress",
+  "only": "0.37.0 Template Studio, wider",
+  "expect": "Guided builder from Custom Jinja reads"
+ },
+ {
+  "name": "explain: values given for a run don't make its steps known (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/tpl/explain.js",
+  "find": "      if (have.has(name)) return;\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.37.0 Template Studio, wider",
+  "expect": "Explain says what a template needs from a run"
+ },
+ {
+  "name": "studio: a picker's first words taken as an answer (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/wizard.js",
+  "find": "              if (!box._fbTouched) return;\n              const raw = e.detail ? e.detail.value : undefined;",
+  "replace": "              const raw = e.detail ? e.detail.value : undefined;",
+  "suite": "board-regress",
+  "only": "0.37.0 Template Studio, wider",
+  "expect": "entities are picked in Home Assistant.s picker"
+ },
+ {
+  "name": "studio: no word of the helper made for a goal (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/wizard.js",
+  "find": "      else if (tw.goal === 'number' && plain && s.src.by === 'entities' &&",
+  "replace": "      else if (false &&",
+  "suite": "board-regress",
+  "only": "0.37.0 Template Studio, wider",
+  "expect": "a number from several sensors"
+ },
+ {
+  "name": "studio: Home Assistant's triggers cleaned as the board's own (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/wizard.js",
+  "find": "tw.trigs = Array.isArray(v) ? v : []; tw.trigsRaw = true;",
+  "replace": "tw.trigs = Array.isArray(v) ? v : [];",
+  "suite": "board-regress",
+  "only": "0.37.0 Template Studio, wider",
+  "expect": "Custom Jinja, trigger-based"
+ },
+ {
+  "name": "studio: More steps starts from nothing (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/wizard.js",
+  "find": "        tw.acts[v] = { raw: JSON.parse(JSON.stringify(have)) };",
+  "replace": "        tw.acts[v] = { raw: [] };",
+  "suite": "board-regress",
+  "only": "0.37.0 Template Studio, wider",
+  "expect": "More steps on an action"
+ },
+ {
+  "name": "Edit: a template helper's tab has no way to the studio (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "      const tplEntry = t.kind === 'entry' && (this._entMap.get(t.key) || {}).platform === 'template' && this._sel === t.key;",
+  "replace": "      const tplEntry = false;",
+  "suite": "board-regress",
+  "only": "0.37.0 Template Studio, mended",
+  "expect": "a template helper.s Edit tab has the way"
+ },
+ {
+  "name": "explain: a run's values not taken from its trace (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/explain.js",
+  "find": "        .forEach((x) => Object.assign(vars, x.changed_variables));",
+  "replace": "        .forEach(() => {});",
+  "suite": "e2e-regress",
+  "only": "0.37.0 Template Studio on the real one",
+  "expect": "Use its last run gives it that run.s trigger"
+ },
+ {
+  "name": "explain: What if asks about another entity (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/explain.js",
+  "find": "      return { [id]: { state: String(state), attributes: gone ?",
+  "replace": "      return { ['x_' + id]: { state: String(state), attributes: gone ?",
+  "suite": "e2e-regress",
+  "only": "0.37.0 Template Studio on the real one",
+  "expect": "What if gives the result"
+ },
+ {
+  "name": "studio: Custom Jinja's type stays Text (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/wizard.js",
+  "find": "        tw.customType = t;\n      }\n",
+  "replace": "      }\n",
+  "suite": "e2e-regress",
+  "only": "0.37.0 Template Studio on the real one",
+  "expect": "the result type follows what it gives"
  }
 ]
