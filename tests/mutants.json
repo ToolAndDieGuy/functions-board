@@ -179,7 +179,7 @@
  },
  {
   "name": "board: Bring back does nothing",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
   "find": "'pdis-back': (el) => { this._probDismiss(el.dataset.k, 'back'); },",
   "replace": "'pdis-back': () => {},",
   "suite": "board-regress",
@@ -548,7 +548,7 @@
  },
  {
   "name": "actions: a button's action has no handler",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/manager.js",
   "find": "          'mgr-more': () => { this._mgr.pshow = (this._mgr.pshow || 200) + 200; this._renderPicks(); },\n",
   "replace": "",
   "suite": "static",
@@ -556,7 +556,7 @@
  },
  {
   "name": "actions: a handler no button names",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/manager.js",
   "find": "          'mgr-more': () => { this._mgr.pshow = (this._mgr.pshow || 200) + 200; this._renderPicks(); },\n",
   "replace": "          'mgr-more': () => { this._mgr.pshow = (this._mgr.pshow || 200) + 200; this._renderPicks(); },\n          'never-named': () => {},\n",
   "suite": "static",
@@ -564,7 +564,7 @@
  },
  {
   "name": "actions: an action in two tables",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/manager.js",
   "find": "          'mgr-more': () => { this._mgr.pshow = (this._mgr.pshow || 200) + 200; this._renderPicks(); },\n",
   "replace": "          'mgr-more': () => { this._mgr.pshow = (this._mgr.pshow || 200) + 200; this._renderPicks(); },\n          'undo': () => {},\n",
   "suite": "static",
@@ -645,8 +645,8 @@
  {
   "name": "parts: two parts own the same state",
   "file": "custom_components/functions_board/frontend/lib/registry.js",
-  "find": "    owns: ['_findQ'], table: 'list',",
-  "replace": "    owns: ['_findQ', '_mgr'], table: 'list',",
+  "find": "    owns: ['_findQ'],",
+  "replace": "    owns: ['_findQ', '_mgr'],",
   "suite": "static",
   "expect": "no state is owned by two parts"
  },
@@ -1128,7 +1128,7 @@
  },
  {
   "name": "problems: Ignore for good does nothing",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
   "find": "'pdis-ever': (el) => { this._probDismiss(el.dataset.k, 'ever'); },",
   "replace": "'pdis-ever': () => {},",
   "suite": "board-regress",
@@ -2376,7 +2376,7 @@
  },
  {
   "name": "board: a folded sandbox section isn't kept",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
   "find": "            if (shut.size) this._data.ui.sbxShut = [...shut]; else delete this._data.ui.sbxShut;\n",
   "replace": "",
   "suite": "board-regress",
@@ -6865,7 +6865,7 @@
  },
  {
   "name": "Home health: a tab is a new place in history (0.37.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/health.js",
   "find": "          'hh-tab': (el) => { this._showPage({ page: 'health', parts: [HEALTH_ADDR[el.dataset.v]] }, { replace: true }); },",
   "replace": "          'hh-tab': (el) => { this._showPage({ page: 'health', parts: [HEALTH_ADDR[el.dataset.v]] }); },",
   "suite": "board-regress",
@@ -6874,9 +6874,9 @@
  },
  {
   "name": "Home health: its look kept after the page is left (0.37.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "    _pageLeft(name) { const f = ({ health: () => this._hhClosed(), labels: () => this._lmClosed(), snapshots: () => this._snapClosed(), replace: () => this._repClosed(), studio: () => this._twClosed() })[name]; if (f) f(); }",
-  "replace": "    _pageLeft(name) { const f = ({ labels: () => this._lmClosed(), snapshots: () => this._snapClosed(), replace: () => this._repClosed(), studio: () => this._twClosed() })[name]; if (f) f(); }",
+  "file": "custom_components/functions_board/frontend/ui/health.js",
+  "find": ", left: () => this._hhClosed() } },",
+  "replace": " } },",
   "suite": "board-regress",
   "only": "0.25.0 Home health",
   "expect": "0.37.0 leaving the page for the function ended its look"
@@ -7000,9 +7000,9 @@
  },
  {
   "name": "Replace: what's picked kept after its page is left (0.37.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": ", replace: () => this._repClosed(), studio:",
-  "replace": ", studio:",
+  "file": "custom_components/functions_board/frontend/ui/replace.js",
+  "find": ", left: () => this._repClosed() } },",
+  "replace": " } },",
   "suite": "board-regress",
   "only": "0.37.0 Labels, Snapshots",
   "expect": "0.37.0 leaving the page lets go of what was picked"
@@ -7091,13 +7091,13 @@
   "expect": "0.37.0 automations made since appear without asking"
  },
  {
-  "name": "Home: a narrow board shows every card (0.37.0)",
+  "name": "Home: a narrow board shows only four cards (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/home.js",
-  "find": "      const FEW = 4, few = this._compact && !this._homeFnsAll && cards.length > FEW;",
-  "replace": "      const FEW = 4, few = false;",
+  "find": "        + `<div class=\"hcards\">${cards.map(card).join('')}</div></section>`",
+  "replace": "        + `<div class=\"hcards\">${(this._compact ? cards.slice(0, 4) : cards).map(card).join('')}</div></section>`",
   "suite": "board-regress",
-  "only": "0.37.0 Home: Not in",
-  "expect": "0.37.0 on a narrow board Home shows four cards"
+  "only": "0.37.0 Home: Not in any",
+  "expect": "on a narrow board Home shows every function"
  },
  {
   "name": "Sort into functions: another tab asked for while it shows isn't drawn (0.37.0)",
@@ -7110,7 +7110,7 @@
  },
  {
   "name": "Sort into functions: a tab is a new place in history (0.37.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/manager.js",
   "find": "          'mgr-tab': (el) => { this._showPage({ page: 'sort', parts: el.dataset.v === 'detect' ? [] : [el.dataset.v] }, { replace: true }); },",
   "replace": "          'mgr-tab': (el) => { this._showPage({ page: 'sort', parts: el.dataset.v === 'detect' ? [] : [el.dataset.v] }); },",
   "suite": "board-regress",
@@ -7164,9 +7164,9 @@
  },
  {
   "name": "Template Studio: its preview kept after its page is left (0.37.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": ", studio: () => this._twClosed() })[name]; if (f) f(); }",
-  "replace": " })[name]; if (f) f(); }",
+  "file": "custom_components/functions_board/frontend/ui/wizard.js",
+  "find": ", left: () => this._twClosed() } },",
+  "replace": " } },",
   "suite": "board-regress",
   "only": "0.37.0 Template Studio is a page",
   "expect": "0.37.0 leaving the page lets go of what was being made"
@@ -7410,7 +7410,7 @@
  },
  {
   "name": "health: a tab chosen writes its short name into the address (0.37.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/health.js",
   "find": "'hh-tab': (el) => { this._showPage({ page: 'health', parts: [HEALTH_ADDR[el.dataset.v]] }, { replace: true }); },",
   "replace": "'hh-tab': (el) => { this._showPage({ page: 'health', parts: [el.dataset.v] }, { replace: true }); },",
   "suite": "board-regress",
@@ -7624,7 +7624,7 @@
  },
  {
   "name": "outline: a click beside the rows keeps the selection (0.37.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/outline.js",
   "find": "'ol-bg': () => { if (this._sel) { this._select(null); this._inspFollow(true); } },",
   "replace": "'ol-bg': () => {},",
   "suite": "board-regress",
@@ -8212,7 +8212,7 @@
  },
  {
   "name": "history: Clear on the lit bar leaves the row's step bar (0.37.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/debug.js",
   "find": "this._dbgSel = null; if (this._dbg) this._dbg.chain = null; this._renderDbg(); },",
   "replace": "this._dbgSel = null; this._renderDbg(); },",
   "suite": "board-regress",
@@ -8284,7 +8284,7 @@
  },
  {
   "name": "tests: Test…'s Try in the sandbox runs for real (0.37.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/tools.js",
   "find": "'test-run-sbx': () => this._testRunDlg(false, true),",
   "replace": "'test-run-sbx': () => this._testRunDlg(false),",
   "suite": "board-regress",
@@ -8682,7 +8682,7 @@
  },
  {
   "name": "fn panel: a tab of the function's is taken for a box's (0.37.0)",
-  "file": "custom_components/functions_board/frontend/board-core.js",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
   "find": "if (el.closest('.ifn')) this._inspFnGo(el.dataset.v); else this._inspGo(el.dataset.v);",
   "replace": "this._inspGo(el.dataset.v);",
   "suite": "board-regress",
@@ -9815,5 +9815,159 @@
   "suite": "board-regress",
   "only": "0.37.0 The registry",
   "expect": "the board knows which part each method is in"
+ },
+ {
+  "name": "plugs: core names a part for a field it hears (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      this._plugs().some((p) => p.change && p.change(t));",
+  "replace": "      if (this._tuneChange(t)) return;\n      this._plugs().some((p) => p.change && p.change(t));",
+  "suite": "static",
+  "expect": "core asks the parts' plugs"
+ },
+ {
+  "name": "plugs: the parts' tables aren't joined (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      this._plugs().forEach((p) => { if (p.actions) tables[p.part] = p.actions; });",
+  "replace": "      void 0;",
+  "suite": "static",
+  "expect": "found the action tables: core's own, and one in each part's plug"
+ },
+ {
+  "name": "plugs: core's _init makes a part's state (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      this._sim = new Map(); this._simAt = new Map();",
+  "replace": "      this._tune = null; this._sim = new Map(); this._simAt = new Map();",
+  "suite": "static",
+  "expect": "a part's own state is used only by its own code"
+ },
+ {
+  "name": "plugs: a part's state isn't made (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/sections.js",
+  "find": "        state: () => { this._secView = null; },",
+  "replace": "        state: () => {},",
+  "suite": "board-regress",
+  "only": "0.37.0 The registry",
+  "expect": "each part plugs itself into the board"
+ },
+ {
+  "name": "plugs: a part's page isn't found (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "    _pageOf(name) { const g = this._plugs().find((x) => x.pages && x.pages[name]); return g ? g.pages[name] : null; }",
+  "replace": "    _pageOf(name) { const g = this._plugs().find((x) => x.pages && x.pages[name] && name !== 'labels'); return g ? g.pages[name] : null; }",
+  "suite": "board-regress",
+  "only": "0.37.0 The registry",
+  "expect": "and its pages: Home health, Labels and Snapshots"
+ },
+ {
+  "name": "plugs: what a part ends when the drawer leaves its mode isn't asked (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "        Object.entries(g.leave || {}).forEach(([mode, leave]) => this._dw.mode(mode, { leave }));",
+  "replace": "        void g.leave;",
+  "suite": "board-regress",
+  "only": "0.24.0 Tune panel: edit in place",
+  "expect": "closing with unsaved changes keeps them"
+ },
+ {
+  "name": "off: the automations on are counted as off (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/home.js",
+  "find": "  return { n: ids.length, off: ids.filter((id) => !isOn(id)).length };",
+  "replace": "  return { n: ids.length, off: ids.filter((id) => isOn(id)).length };",
+  "suite": "home",
+  "expect": "how many of a function.s automations are off is counted"
+ },
+ {
+  "name": "off: all off is said as a count (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/home.js",
+  "find": "  return off >= n ? P('home_off_all', n) : T('home_off', { k: off, n });",
+  "replace": "  return T('home_off', { k: off, n });",
+  "suite": "home",
+  "expect": "all of them off is said so"
+ },
+ {
+  "name": "off: the count is said over paused (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/home.js",
+  "find": "  if (c && c.paused) return 'paused';\n  if (c && c.off > 0 && c.autos > 0) return 'off';",
+  "replace": "  if (c && c.off > 0 && c.autos > 0) return 'off';\n  if (c && c.paused) return 'paused';",
+  "suite": "home",
+  "expect": "paused \\(the board.s own Pause, still in effect\\) is said over the count"
+ },
+ {
+  "name": "off: no tag for automations off (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/home.js",
+  "find": "  if (c && c.off > 0 && c.autos > 0) return 'off';",
+  "replace": "  if (c && c.off > 0 && c.autos > 0) return null;",
+  "suite": "home",
+  "expect": "some automations off is the tag when nothing else is"
+ },
+ {
+  "name": "off: a card with automations off goes ahead of the rest (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/home.js",
+  "find": "return t && t !== 'off' ? HOME_TAGS.indexOf(t) : HOME_TAGS.length; };",
+  "replace": "return t ? HOME_TAGS.indexOf(t) : HOME_TAGS.length; };",
+  "suite": "home",
+  "expect": "automations off is a fact, not something pressing"
+ },
+ {
+  "name": "off: the header's count isn't kept in step (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "    _renderPause() {\n      this._renderOff();",
+  "replace": "    _renderPause() {",
+  "suite": "board-regress",
+  "only": "0.37.0 How many automations are off",
+  "expect": "kept in step with the Pause button as states change"
+ },
+ {
+  "name": "off: the header counts the automations still on (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "const ids = p.ids.filter((id) => this._hass.states[id]), off = ids.filter((id) => !this._isOn(id));",
+  "replace": "const ids = p.ids.filter((id) => this._hass.states[id]), off = ids.filter((id) => this._isOn(id));",
+  "suite": "board-regress",
+  "only": "0.37.0 How many automations are off",
+  "expect": "one turned off \\(in Home Assistant, not by the board\\)"
+ },
+ {
+  "name": "off: the list of which are off has no heading (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "data: { k: id } })), T('off_menu'));",
+  "replace": "data: { k: id } })));",
+  "suite": "board-regress",
+  "only": "0.37.0 How many automations are off",
+  "expect": "the count opens a list of which are off"
+ },
+ {
+  "name": "off: picking one doesn't go to its box (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "          'off-pick': (el) => { this._closeMenu(); this._cxGo(el.dataset.k); },",
+  "replace": "          'off-pick': () => { this._closeMenu(); },",
+  "suite": "board-regress",
+  "only": "0.37.0 How many automations are off",
+  "expect": "and picking one goes to its box"
+ },
+ {
+  "name": "off: the Home card's tag is amber (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/home.js",
+  "find": "      if (t === 'off') return tag(esc(offWords(c.off, c.autos)), 'neutral');",
+  "replace": "      if (t === 'off') return tag(esc(offWords(c.off, c.autos)), 'amber');",
+  "suite": "board-regress",
+  "only": "0.37.0 How many automations are off",
+  "expect": "its Home card says the same count, in neutral"
+ },
+ {
+  "name": "off: the Home card counts every automation as on (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/home.js",
+  "find": "autos: autos.n, off: autos.off,",
+  "replace": "autos: autos.n, off: 0,",
+  "suite": "board-regress",
+  "only": "0.37.0 How many automations are off",
+  "expect": "its Home card says the same count, in neutral"
+ },
+ {
+  "name": "off: a version tab says how many are off (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      const p = this._ver ? null : this._pauseState();\n      if (!p) return null;\n      const ids",
+  "replace": "      const p = this._pauseState();\n      if (!p) return null;\n      const ids",
+  "suite": "board-regress",
+  "only": "0.37.0 How many automations are off",
+  "expect": "a version tab says nothing of it"
  }
 ]

@@ -7,6 +7,19 @@ import { OUTLINE_SORTS, P, T, btn, esc, helpBtn, outlineFind, outlineGroups, out
        builds and nothing else, so the two can't disagree; a row selected is the box selected (_sel), and the box's bar
        is the row's (it moves into the row). Owns _ol: { q, sort, rove, sel, label }. */
 export const outlinePart = {
+    // what this part plugs into the board (core's _plugs() says what each piece is for)
+    plug() {
+      return {
+        actions: {
+          'ol-view': (el) => { this._olSet(el.dataset.v); },
+          'ol-row': (el) => { this._olPick(el.dataset.key); },
+          'ol-clear': () => { this._olClear(); },
+          'ol-bg': () => { if (this._sel) { this._select(null); this._inspFollow(true); } },
+        },
+        change: (t) => this._olChange(t),
+        input: (t) => this._olInput(t),
+      };
+    },
     // which view of a function shows, 'board' or 'list': kept per person, apart for a wide board, a narrow one and a
     // dashboard card. A narrow board (a phone) opens on the list until told otherwise.
     _olKey() { return this._mode() === 'card' ? 'card' : this._compact ? 'narrow' : 'wide'; },

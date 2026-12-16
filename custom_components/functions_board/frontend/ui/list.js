@@ -5,6 +5,38 @@ export const listPart = {
        part: list: the list of functions: drawing it, its search and its menus Owns _findQ (PARTS): only its own
        methods use them; the other parts ask its methods.
        ====================================================================================================== */
+    // what this part plugs into the board (core's _plugs() says what each piece is for)
+    plug() {
+      return {
+        // the list of functions and its menus
+        actions: {
+          'togglelist': () => {
+            if (this._compact) this._listOpen = !this._listOpen;
+            else if (this._data) { this._data.ui.list = !this._data.ui.list; this._save(); }
+            this._renderList();
+          },
+          'go-home': () => { this._showPage({ page: 'home', parts: [] }); },
+          'newfn': () => { this._fnModal(null); },
+          'fn-goto': (el) => { this._closeModal(); this._open(el.dataset.label); },
+          'fn-restore': (el) => this._restoreFn(el.dataset.label),
+          'hamenu': () => { this.dispatchEvent(new Event('hass-toggle-menu', { bubbles: true, composed: true })); },
+          'find-x': () => { this._findClear(); },
+          'find-go': (el) => { if (!this._findGo(el.dataset.key)) this._findAdd(el, el.dataset.key); },
+          'find-in': (el) => { this._findGo(el.dataset.key, el.dataset.label); },
+          'find-add': (el) => { this._findAdd(el, el.dataset.key); },
+          'find-to': (el) => this._findTo(el.dataset.key, el.dataset.label),
+          'left-add': (el) => { this._leftAddMenu(el, el.dataset.id); },
+          'left-to': (el) => this._leftTo(el.dataset.id, el.dataset.label),
+          'left-new': (el) => this._leftNew(el.dataset.id),
+          'fn-menu': (el) => { this._fnMenu(el, el.dataset.label); },
+          'fnm-edit': (el) => { this._closeMenu(); this._fnModal(el.dataset.label); },
+          'fnm-hide': (el) => { this._closeMenu(); this._hideFunction(el.dataset.label); },
+          'fnm-del': (el) => { this._closeMenu(); this._deleteFnDialog(el.dataset.label, false); },
+          'fnm-delall': (el) => { this._closeMenu(); this._deleteFnDialog(el.dataset.label, true); },
+        },
+        input: (t) => this._findInput(t),
+      };
+    },
     _fnName(label) { const l = this._labelMap.get(label); return l ? l.name : label; },
 
     // the list's search, typed into

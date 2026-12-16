@@ -6,6 +6,79 @@ export const sandboxPart = {
        (PARTS): only its own methods use them; the other parts ask its methods.
        ====================================================================================================== */
 
+    // what this part plugs into the board (core's _plugs() says what each piece is for)
+    plug() {
+      return {
+        // the sandbox (Phase 10): the drawer's own buttons work only while it's open
+        actions: {
+          'sbx-start': () => {
+            // "don't show this again" is yours alone (saved with your display settings); the i in the drawer shows it again
+            const skip = this._$.modal.querySelector('input[name="sbxskip"]'), whole = this._$.modal.querySelector('input[name="sbxwhole"]');
+            if (skip) { if (skip.checked) this._data.ui.sbxIntro = false; else delete this._data.ui.sbxIntro; }
+            // whole home changes what runs: an open sandbox starts again with it
+            const was = !!this._data.ui.sbxWhole;
+            if (whole) { if (whole.checked) this._data.ui.sbxWhole = true; else delete this._data.ui.sbxWhole; }
+            if (skip || whole) this._save();
+            if (this._sbxOn() && was !== !!this._data.ui.sbxWhole) this._ha.soft(this._sbxReset(), 'starting the sandbox again (whole home)', null);
+            this._closeModal();
+            if (!this._sbxOn()) this._openSandbox();
+          },
+          'sbx-about': () => { this._sbxIntro(); },
+          // a section's header folds it away or opens it (0.13.1); what's picked in its fields stays as it was
+          'sbx-sec': (el) => {
+            const k = el.dataset.k, shut = new Set(this._data.ui.sbxShut || []), open = shut.has(k);
+            if (open) shut.delete(k); else shut.add(k);
+            if (shut.size) this._data.ui.sbxShut = [...shut]; else delete this._data.ui.sbxShut;
+            this._save();
+            el.setAttribute('aria-expanded', open ? 'true' : 'false');
+            const b = this._$.drawer.querySelector('#sbsecb-' + k);
+            if (b) b.hidden = !open;
+          },
+          'sbx-set': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
+          'sbx-fire': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
+          'sbx-run': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
+          'sbx-mqtt': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
+          'sbx-next': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
+          'sbx-press': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
+          'sbx-zw': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
+          'sbx-ha': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
+          'sbx-hook': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
+          'sbx-tag': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
+          'sbx-cal': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
+          'sbx-say': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
+          'sbx-advby': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
+          'sbx-jump': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
+          'sbx-to': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
+          'sbx-pick': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
+          'sbx-tab': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
+          'sbx-stepone': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
+          'sbx-continue': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
+          'sbx-again': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
+          'sbx-undo': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
+          'sbx-whatif': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
+          'sbx-behave': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
+          'sbx-st-set': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
+          'sbx-st-reset': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
+          'sbx-nact': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
+          'sbx-history': () => { if (!this._sbxOn()) return; const s = this._$.drawer.querySelector('.sbhist'); this._ha.soft(this._sbxHistory(s ? s.value : 'night'), 'replaying from history', null); },
+          'sbx-explore': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
+          'sbx-ex-stop': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
+          'sbx-ex-show': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
+          'sbx-cov-run': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
+          'sbx-vars-close': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
+          'sbx-break': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
+          'sbx-setv': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
+          'sbx-pdis': (el) => { this._probDismiss(el.dataset.k, 'off'); },
+          'sbx-reset': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
+          'sbx-ans': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
+          'sbx-setbox': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
+          'sbx-runbox': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
+          'sbx-firebox': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
+        },
+        change: (t) => this._sbxChange(t),
+        leave: { sandbox: () => { this._sbxEnd(); this._testCondsSoon(0); } },
+      };
+    },
     _sbxOn() { return !!(this._sbx && this._sbx.eng && this._dw.state && this._dw.state.mode === 'sandbox'); },
     // every time it opens: what the sandbox is for, and everything it can't do, to click through
     _sbxIntro() {

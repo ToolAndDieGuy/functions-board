@@ -11,6 +11,28 @@ export const replacePart = {
        dry-run preview, YAML/Node-RED flagging, and single-click Undo. Owns _rep (PARTS).
        ====================================================================================================== */
 
+    // what this part plugs into the board (core's _plugs() says what each piece is for)
+    plug() {
+      return {
+        state: () => { this._rep = null; },
+        actions: {
+          'rep-open': () => { this._repOpen({}); },
+          'rep-box': () => { if (this._sel) this._repOpen({ from: this._sel }); },
+          'rep-mode': (el) => { this._repAct('mode', el); },
+          'rep-scope': (el) => { this._repAct('scope', el); },
+          'rep-pool': (el) => { this._repAct('pool', el); },
+          'rep-broken': (el) => { this._repAct('broken', el); },
+          'rep-sugg': (el) => { this._repAct('sugg', el); },
+          'rep-manual': (el) => { this._repAct('manual', el); },
+          'rep-apply': () => this._repApply(),
+          'prob-replace': (el) => { this._repOpen({ from: el.dataset.ref }); },
+          'imp-replace': (el) => { this._repOpen({ from: el.dataset.ref }); },
+        },
+        change: (t) => this._repChange(t),
+        input: (t) => this._repInput(t),
+        pages: { replace: { draw: () => this._repPage(), title: () => ({ icon: 'mdi:swap-horizontal-bold', text: T('rep_h') }), left: () => this._repClosed() } },
+      };
+    },
     _repFnEntities(fn) {
       const lid = fn != null ? fn : (this._rep && this._rep.fn);
       if (!lid) return [];

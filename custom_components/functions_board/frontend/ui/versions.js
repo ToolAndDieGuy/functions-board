@@ -5,6 +5,32 @@ export const versionsPart = {
        part: versions: saved versions: the drawer, a version's tab, comparing, restoring Owns _verPending, _verUrlDone,
        _verSnaps, _verDelPlan, _verCmp (PARTS): only its own methods use them; the other parts ask its methods.
        ====================================================================================================== */
+    // what this part plugs into the board (core's _plugs() says what each piece is for)
+    plug() {
+      return {
+        // versions
+        actions: {
+          'ver-new': () => { this._verNewDlg(); },
+          'ver-save': () => { this._verSave(); },
+          'ver-over': () => { this._verOverDlg(); },
+          'ver-over-go': () => { this._verOver(); },
+          'ver-open': (el) => { this._verOpenTab(el.dataset.id); },
+          'ver-compare': (el) => { this._verCompareDlg(el.dataset.id); },
+          'ver-sbx': (el) => { this._verOpenTab(el.dataset.id, true); },
+          'ver-sbx-cur': () => { this._verTrySandbox(); },
+          'ver-restore': (el) => { this._verRestore(el.dataset.id); },
+          'ver-restore-go': () => this._verRestoreGo(),
+          'ver-edit': (el) => { this._verEditDlg(el.dataset.id); },
+          'ver-edit-save': () => { this._verEditSave(); },
+          'ver-del': (el) => { this._verDelDlg(el.dataset.id); },
+          'ver-del-go': () => { this._verDel(); },
+          'vtab': (el) => { this._verView(el.dataset.id || null); },
+          'vtab-x': (el) => { this._verCloseTab(el.dataset.id); },
+          'vtab-win': (el) => { window.open(location.pathname + '?version=' + encodeURIComponent(el.dataset.id), '_blank', 'noopener'); },
+        },
+        change: (t) => this._verChange(t),
+      };
+    },
     // top to bottom (the function's layout says so)
     _vert() { return !!(this._model && this._layout(this._model.label).dir === 'down'); },
     /* ---------- Sandbox (Phase 10): the drawer, the controls, the timeline ---------- */

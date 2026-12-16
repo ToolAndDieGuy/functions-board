@@ -10,6 +10,12 @@ export const diagnosticsPart = {
        start with, and nothing can be made until one is), and may add a snapshot of the open function as it is
        now and any of its saved versions; or, instead, have the open function as Home Assistant YAML (0.16.2: what
        0.16.0's Share as YAML package was for, with the same anonymiser as the rest of the file). */
+    // what this part plugs into the board (core's _plugs() says what each piece is for)
+    plug() {
+      return {
+        change: (t) => this._diagChange(t),
+      };
+    },
     // diagnostics: anonymised or real names, one of the two, never both and never neither
     _diagChange(t) {
       if (t.name === 'dyaml') {

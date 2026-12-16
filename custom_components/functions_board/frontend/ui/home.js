@@ -1,4 +1,4 @@
-import { ago, btn, cssColor, errText, esc, HEALTH_TABS, helpBtn, homeOrder, homePaused, homeTag, html, looseItems, P, raw, row, T, tag } from '../lib/index.js';
+import { ago, btn, cssColor, errText, esc, HEALTH_TABS, helpBtn, homeOff, homeOrder, homePaused, homeTag, html, looseItems, offWords, P, raw, row, T, tag } from '../lib/index.js';
 
 /* The Home page.
 
@@ -6,6 +6,19 @@ import { ago, btn, cssColor, errText, esc, HEALTH_TABS, helpBtn, homeOrder, home
        (lib/home.js). It reads only what the board already holds: the registries, the states, Problems' counts and the
        layouts. A click on a card opens the function (data-fn, as a row of the list does). */
 export const homePart = {
+    // what this part plugs into the board (core's _plugs() says what each piece is for)
+    plug() {
+      return {
+        actions: {
+          'home-add': (el) => { this._homeAddMenu(el); },
+          'home-add-to': (el) => this._homeAddTo(el.dataset.id, el.dataset.label),
+          'home-loose-all': () => { this._homeLooseShow('all'); },
+          'home-loose-open': () => { this._homeLooseShow('open'); },
+          'home-sort': () => { this._openManager('detect'); },
+        },
+        pages: { home: { draw: () => this._renderHome(), title: () => ({ icon: 'mdi:home-outline', text: T('home_title') }) } },
+      };
+    },
     // what a function's card says, from what's held
     _homeCard(lid) {
       const l = this._labelMap.get(lid);
@@ -16,10 +29,12 @@ export const homePart = {
         .map((e) => { const st = this._hass.states[e.entity_id]; return st && st.attributes ? Date.parse(st.attributes.last_triggered || '') : NaN; })
         .filter((t) => isFinite(t));
       const L = this._data.layouts[lid], got = this._checksOf(lid).length ? this._hhRunOf(lid) : null;
+      // its automations Home Assistant has a state for (one disabled in the registry has none, and isn't counted)
+      const autos = homeOff(mem.map((e) => e.entity_id).filter((id) => id.startsWith('automation.') && this._hass.states[id]), (id) => this._isOn(id));
       return {
         label: lid, name: l.name || lid, icon: l.icon || 'mdi:puzzle-outline', color: l.color,
         what: [this._countText(mem.map((e) => e.entity_id)), devs ? P('n_devices', devs) : ''].filter(Boolean).join(' · '),
-        probs: this._probCount(lid), checkBad: got ? got.failed + got.unsure + got.notrun : 0, checkRan: !!got, paused: homePaused(L && L.paused, (id) => this._isOn(id)),
+        probs: this._probCount(lid), checkBad: got ? got.failed + got.unsure + got.notrun : 0, checkRan: !!got, paused: homePaused(L && L.paused, (id) => this._isOn(id)), autos: autos.n, off: autos.off,
         ran: runs.length ? Math.max(...runs) : null, checks: this._checksOf(lid).length,
       };
     },
@@ -28,6 +43,7 @@ export const homePart = {
       if (t === 'problem') return tag(esc(P('home_probs', c.probs.e)), 'red');
       if (t === 'check') return tag(esc(P('home_check_bad', c.checkBad)), 'amber');
       if (t === 'paused') return tag(T('home_paused'), 'amber');
+      if (t === 'off') return tag(esc(offWords(c.off, c.autos)), 'neutral');
       return '';
     },
     // Worth a look: what Home health counted in its newest look this session (it makes a light one for Home when there
@@ -126,7 +142,6 @@ export const homePart = {
       this._toast(extra > 0 ? T('loose_added_with', { name: this._nameOf(id), fn: this._fnName(label), n: P('loose_with_n', extra) }) : T('added_to_2', { nameOf: this._nameOf(id), fnName: this._fnName(label) }),
         [{ text: T('undo'), fn: () => this._undo() }, { text: T('go_there'), fn: () => { this._open(label); } }]);
     },
-    _homeFnsShow() { this._homeFnsAll = true; this._pageRefresh(); },
     _homeLooseShow(k) { if (this._loose) { this._loose[k] = !this._loose[k]; this._pageRefresh(); } },
     _renderHome() {
       const pg = this._$.page;
@@ -138,12 +153,10 @@ export const homePart = {
       if (!this._hhSummary()) this._clock.once('hh-prime', 3000, () => { if (this._page && this._page.page === 'home') this._hhPrime(); });
       // what no function has yet, a moment after that (and again when what it was made from has changed)
       if (!this._loose || (!this._loose.busy && this._loose.key !== this._looseKey())) this._clock.once('loose-prime', this._loose ? 1500 : 3500, () => { if (this._page && this._page.page === 'home') this._loosePrime(); });
-      // a narrow board: four cards, then the rest on asking
-      const FEW = 4, few = this._compact && !this._homeFnsAll && cards.length > FEW;
       this._put(pg, `<div class="pg home"><header class="hmhd"><p class="pglead">${T('home_lead')}</p>${helpBtn('home', T('help_this_page'))}</header>` + this._homeLook()
         + `<section class="hsec" aria-labelledby="fbhomefns"><div class="hsh"><h2 id="fbhomefns">${T('functions')}</h2><span class="muted">${esc(P('home_fns_n', cards.length))}</span></div>`
-        + `<div class="hcards">${(few ? cards.slice(0, FEW) : cards).map(card).join('')}</div>`
-        + (few ? `<div class="hlfoot">${btn({ kind: 'text', act: 'home-fns-all', text: T('home_fns_all', { n: cards.length }) })}</div>` : '') + '</section>'
+        // (b8) every function's card, on a phone too: the page scrolls, nothing is behind a button
+        + `<div class="hcards">${cards.map(card).join('')}</div></section>`
         + this._homeLoose() + '</div>');
     },
 };

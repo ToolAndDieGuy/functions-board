@@ -15,6 +15,28 @@ export const snapsPart = {
        Owns _snr (PARTS): { view: 'list' | 'plan', list, policy, usage, busy, err, draft, delId, all, ret, id,
        when, plan }.
        ====================================================================================================== */
+    // what this part plugs into the board (core's _plugs() says what each piece is for)
+    plug() {
+      return {
+        state: () => { this._snr = null; },
+        actions: {
+          'snap-open': () => { this._snapOpen(); },
+          'snap-take': () => this._snapTake(),
+          'snap-del': (el) => { this._snapDel(el.dataset.id); },
+          'snap-del-no': () => { this._snapDelNo(); },
+          'snap-del-go': () => this._snapDelGo(),
+          'snap-all': (el) => { this._snapAll(el.dataset.grp); },
+          'snap-ret-no': () => { this._snapRetNo(); },
+          'snap-ret-go': () => this._snapRetGo(),
+          'snap-plan': (el) => { this._snapPlan(el.dataset.id); },
+          'snap-yaml': (el) => { this._snapYaml(el.dataset.id); },
+          'snap-back': () => { this._snapBack(); },
+          'snap-go': () => this._snapGo(),
+        },
+        change: (t) => this._snapsChange(t),
+        pages: { snapshots: { draw: () => this._snapPage(), title: () => ({ icon: 'mdi:camera-timer', text: T('snap_title') }), left: () => this._snapClosed() } },
+      };
+    },
     // (0.37.0) Snapshots is a page (/-/snapshots); putting one back is an address under it (/<id>)
     _snapOpen() { this._showPage({ page: 'snapshots', parts: [] }); return (this._snr && this._snr.loading) || Promise.resolve(); },
     _snapPage() {

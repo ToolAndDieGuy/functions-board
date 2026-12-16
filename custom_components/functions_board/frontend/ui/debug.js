@@ -9,6 +9,32 @@ export const debugPart = {
        chain; Why? follows a row further back than this (ui/cause.js). Owns _dbg, _dbgSel, _dbgFlt, _dbgSeq (PARTS):
        only its own methods use them; the other parts ask its methods.
        ====================================================================================================== */
+    // what this part plugs into the board (core's _plugs() says what each piece is for)
+    plug() {
+      return {
+        state: () => { this._dbg = null; this._dbgSeq = 0; },
+        // the debugger and a run followed on the board
+        actions: {
+          'dbg-pause': () => { this._dbgPause(); },
+          'dbg-all': () => { this._dbgAll(); },
+          'dbg-why': () => { this._dbgWhy(); },
+          'dbg-mon': () => { this._monitorDlg(); },
+          'dbg-clear': () => { if (this._dbg) { this._dbg.entries = []; this._dbg.byId = new Map(); this._dbg.cleared = Date.now(); this._dbg.chain = null; this._dbgSel = null; this._renderDbg(); } },
+          'dbg-flt': (el) => { this._dbgFlt = el.dataset.v; this._renderDbg(); const tl = this._$.drawer.querySelector('.dtl'); if (tl) tl.scrollTop = 0; },
+          'dbg-back': (el) => { this._dbgSetBack(el.dataset.v); },
+          'dbg-pick': (el) => { this._dbgPick(el.dataset.id); },
+          'why-run': (el) => { this._showRun({ kind: 'run', key: el.dataset.key, t: Date.now(), run: { domain: 'automation', item_id: el.dataset.item, run_id: el.dataset.rid } }, null); },
+          'lit-clear': () => { this._clearLit(); this._dbgSel = null; if (this._dbg) this._dbg.chain = null; this._renderDbg(); },
+          'lit-replay': () => { if (this._litSteps) this._lightSteps(this._litSteps, this._litRun); },
+          'flow-go': (el) => { this._flowGo(+el.dataset.i, true); },
+          'flow-play': () => { this._flowPlay(); },
+          'flow-undo': () => { if (this._flow && this._flow.act && this._sbx) this._sbxRewind(this._flow.act.step0); },
+          'flow-ghost': (el) => { const f = this._flow, i = f ? f.steps.findIndex((x) => x.box === el.dataset.g || x.links.some((l) => l.a === el.dataset.g || l.b === el.dataset.g)) : -1; if (i >= 0) this._flowGo(i, true); },
+          'lit-trace': () => { this._openLitTrace(); },
+        },
+        leave: { debug: () => this._dbgStop() },
+      };
+    },
     // the stored runs of the function's automations and scripts (the boxes' "its last run failed" marks read them)
     async _loadRuns() {
       const m = this._model;

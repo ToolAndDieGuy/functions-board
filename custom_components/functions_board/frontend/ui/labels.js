@@ -17,6 +17,29 @@ export const labelsPart = {
        Owns _lm (PARTS): { view: list | one | merge | del, lid, into, q, sel: Set, add: { entity_id, device_id, area_id },
        busy, err, chk: { lid, busy, refs, incomplete, versions } }.
        ====================================================================================================== */
+    // what this part plugs into the board (core's _plugs() says what each piece is for)
+    plug() {
+      return {
+        actions: {
+          'lm-open': () => { this._lmOpen(); },
+          'lm-one': (el) => { this._lmGo('one', el.dataset.lid); },
+          'lm-back': () => { this._lmGo('list'); },
+          'lm-more': (el) => { this._lmMoreMenu(el); },
+          'lm-merge': (el) => { this._closeMenu(); this._lmGo('merge', el.dataset.lid, el.dataset.into); },
+          'lm-merge-go': () => this._lmMergeGo(),
+          'lm-del': (el) => { this._closeMenu(); this._lmGo('del', el.dataset.lid); },
+          'lm-del-go': () => this._lmDeleteGo(),
+          'lm-off': () => this._lmOff(),
+          'lm-add': () => this._lmAdd(),
+          'lm-fn-make': (el) => { this._closeMenu(); this._lmFnMake(el.dataset.lid); },
+          'lm-fn-open': (el) => { this._closeMenu(); this._lmFnOpen(el.dataset.lid); },
+          'lm-ha': () => { this._closeMenu(); this._lmHa(); },
+        },
+        change: (t) => this._lmChange(t),
+        input: (t) => this._lmInput(t),
+        pages: { labels: { draw: () => this._lmPage(), title: () => ({ icon: 'mdi:label-multiple-outline', text: T('lm_title') }), left: () => this._lmClosed() } },
+      };
+    },
     // (0.37.0) Labels is a page (/-/labels), a label, its merge and its delete each an address under it
     _lmOpen(lid) { this._showPage({ page: 'labels', parts: lid ? [lid] : [] }); },
     // the page drawn from its address: the list, a label (/<id>), its merge (/<id>/merge) or delete (/<id>/delete)

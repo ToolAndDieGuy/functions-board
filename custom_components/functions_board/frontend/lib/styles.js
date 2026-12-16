@@ -1165,6 +1165,11 @@ button:focus-visible,.chip:focus-visible,.mi:focus-visible{outline:2px solid var
 /* 0.16.0: quiet automations, impact inspector, plain-English version diff, share package */
 .pqchip{display:inline-flex;align-items:center;gap:var(--fb-s1);padding:var(--fb-s1) var(--fb-s2);border-radius:var(--fb-r2);border:1px solid var(--divider-color);background:var(--secondary-background-color);color:var(--secondary-text-color);font-size:var(--fb-t-sm);cursor:pointer;flex:none}
 .pqchip:hover{color:var(--primary-text-color);border-color:var(--primary-color)}
+/* 0.37.0: how many of the function's automations are off, beside its name (a fact, in neutral) */
+.offslot{display:contents}
+.offchip{display:inline-flex;align-items:center;gap:var(--fb-s1);height:26px;padding:0 var(--fb-s3);border-radius:var(--fb-r2);border:1px solid var(--divider-color);background:none;color:var(--secondary-text-color);font:inherit;font-size:var(--fb-t-sm);cursor:pointer;margin-left:var(--fb-s2);white-space:nowrap;flex:none}
+.offchip:hover{color:var(--primary-text-color);border-color:var(--primary-color)}
+.offchip ha-icon{--mdc-icon-size:16px}
 .pqchip ha-icon{--mdc-icon-size:14px}
 .pquiet{margin-top:var(--fb-s4);padding-top:var(--fb-s3);border-top:1px solid var(--divider-color)}
 .pqhead{display:flex;align-items:center;justify-content:space-between;gap:var(--fb-s2);flex-wrap:wrap;padding:0 var(--fb-s3) var(--fb-s2)}

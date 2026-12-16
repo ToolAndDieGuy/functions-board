@@ -6098,8 +6098,8 @@ test('0.37.0 The registry: the trace reports calls between parts in order, and e
     at('tune>inspector._inspAt') >= 0 && at('tune>inspector._inspBarHtml') > at('tune>inspector._inspAt') && one.seen.some((x) => /^tune>core\./.test(x)) && one.seen.every((x) => /^[a-z]+>[a-z]+\._\w+$/.test(x) && x.split('>')[0] !== x.split('>')[1].split('.')[0]), one.seen.slice(0, 30));
   check('0.37.0 ... only while it is on: turned off, nothing more is reported and the methods are the board\'s own again', one.wrapped && one.back && one.after === one.n && one.n > 5, { n: one.n, after: one.after, wrapped: one.wrapped, back: one.back });
   // a tour with the trace on: a box's tabs, the function's panel, the lenses, Home and its pages
-  const tour = await el(page, async (b, k) => {
-    const seen = new Set(), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  let tour = await el(page, async (b, k) => {
+    const seen = new Set(), shown = [], wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const off = b.constructor.trace((from, to, m) => seen.add(`${from}>${to}.${m}`), b);
     try {
       b._select(k); b._inspShow(true); await wait(300);
@@ -6111,16 +6111,22 @@ test('0.37.0 The registry: the trace reports calls between parts in order, and e
       b._closeDrawer();
       b._olSet('list'); await wait(200); b._olSet('board'); await wait(200);
       for (const v of ['history', 'versions', 'now']) { b._lensGo(v); await wait(350); }
-      b._showPage('health'); await wait(500);
-      b._showPage('labels'); await wait(300);
-      b._showPage('snaps'); await wait(300);
+      for (const pg of ['health', 'labels', 'snapshots']) { b._showPage({ page: pg, parts: [] }); await wait(pg === 'health' ? 500 : 300); shown.push(b._page && b._page.page === pg && !b._$.page.hidden && !!b._$.page.firstElementChild && b._$.title.textContent.trim()); }
     } finally { off(); }
-    return [...seen];
+    return { seen: [...seen], shown };
   }, K);
+  const pages = tour.shown;
+  tour = tour.seen;
   const offered = (p) => (p === 'core' ? CORE.offers : (PARTS[p] || {}).offers) || [];
   const fromParts = tour.filter((x) => !x.startsWith('core>'));
   const unknown = fromParts.filter((x) => { const [from, rest] = x.split('>'), [to, m] = rest.split('.'); return !((USES[from] || {})[to] || []).includes(m) || !offered(to).includes(m); });
   check('0.37.0 every call a part made into another during a tour of the board is in the map (its use logged, the method offered)', fromParts.length > 60 && new Set(fromParts.map((x) => x.split('>')[0])).size >= 8 && unknown.length === 0, { n: fromParts.length, parts: new Set(fromParts.map((x) => x.split('>')[0])).size, unknown: unknown.slice(0, 10) });
+  // 0.37.0 (b8) each part plugs itself in: its state, its buttons, its pages. Core names none of them
+  const plugged = await el(page, (b) => ({ n: b._plugs().length, parts: b._plugs().every((g) => typeof g.part === 'string'), state: ['_tune', '_probs', '_checkRes', '_watch', '_pick', '_tw', '_monSubs', '_testLog', '_secView', '_dbgSeq'].filter((k) => b[k] === undefined),
+    tables: Object.keys(b._actionTables()).join(), mine: typeof b.plug }));
+  check('0.37.0 each part plugs itself into the board: its state is made when the board starts, and its buttons\' table is under its own name beside core\'s three',
+    plugged.n >= 20 && plugged.parts && plugged.state.length === 0 && /^canvas,drawer,dialogs,/.test(plugged.tables) && /\btune\b/.test(plugged.tables) && /\bfunctions\b/.test(plugged.tables) && plugged.mine === 'undefined', plugged);
+  check('0.37.0 ... and its pages: Home health, Labels and Snapshots are found from their parts, each with its title', pages.length === 3 && pages.every((x) => typeof x === 'string' && x.length > 3) && new Set(pages).size === 3, pages);
   check('0.37.0 The registry: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
@@ -7179,19 +7185,18 @@ test('0.37.0 Home: Not in any function yet, a function suggested only by wiring,
   await fbq(page, '.page [data-act="mgr-pick-add"]:not([disabled])').click();
   await until(() => el(page, (b, l) => (!b._page && b._data.ui.current === l) || null, garage), 10000).catch(() => null);
   check('0.37.0 ... and adding goes back to that function\'s board, with the piece on it', (await at()) === '/functions/' + garage && (await lab('automation.fb37_more_00')).includes(garage) && (await el(page, (b) => !!b._model && b._model.nodes.has('automation.fb37_more_00'))), await at());
-  // a narrow board: one row that opens the list; four cards, then the rest on asking
+  // a narrow board: one row that opens the list; every function's card (b8: the page scrolls, nothing behind a button)
   await el(page, (b) => { for (let i = 0; i < 3; i++) b._data.functions.push(b._labels.find((l) => !b._data.functions.includes(l.label_id)) ? b._labels.find((l) => !b._data.functions.includes(l.label_id)).label_id : null); b._data.functions = b._data.functions.filter(Boolean); });
   for (const n of ['FB37 A', 'FB37 B', 'FB37 C']) await ws(page, { type: 'config/label_registry/create', name: n });
   await until(() => el(page, (b) => b._labels.filter((l) => /^FB37 /.test(l.name)).length === 3 || null), 10000);
   await el(page, (b) => { b._labels.filter((l) => /^FB37 /.test(l.name)).forEach((l) => { if (!b._data.functions.includes(l.label_id)) b._data.functions.push(l.label_id); }); });
   await page.setViewportSize({ width: 412, height: 844 });
   await el(page, (b) => b._showPage({ page: 'home', parts: [] }));
-  const ph = await until(() => el(page, (b) => { const o = b._$.page.querySelector('[data-act="home-loose-open"]'); return o ? { cards: b._$.page.querySelectorAll('.hcard').length, all: (b._$.page.querySelector('[data-act="home-fns-all"]') || {}).textContent, rows: b._$.page.querySelectorAll('.hloose .fbrow').length, n: b._data.functions.length } : null; }), 15000).catch(() => null);
-  check('0.37.0 on a narrow board Home shows four cards and offers the rest, and what no function has is one row that opens the list', !!ph && ph.cards === 4 && ph.n > 4 && new RegExp('Show all ' + ph.n).test(ph.all || '') && ph.rows === 0, ph);
+  const ph = await until(() => el(page, (b) => { const o = b._$.page.querySelector('[data-act="home-loose-open"]'); const pg = b._$.page, last = [...pg.querySelectorAll('.hcard')].pop(); return o ? { cards: pg.querySelectorAll('.hcard').length, more: pg.querySelectorAll('.hsec .hlfoot button, [data-act="home-fns-all"]').length - pg.querySelectorAll('.hloose .hlfoot button').length, rows: pg.querySelectorAll('.hloose .fbrow').length, n: b._data.functions.length, scrolls: pg.scrollHeight > pg.clientHeight + 40, below: last.getBoundingClientRect().top > pg.getBoundingClientRect().bottom } : null; }), 15000).catch(() => null);
+  check('0.37.0 on a narrow board Home shows every function\'s card, with no button to ask for the rest: the page scrolls to them; what no function has is one row that opens the list', !!ph && ph.n > 4 && ph.cards === ph.n && ph.more === 0 && ph.scrolls && ph.below && ph.rows === 0, ph);
   await fbq(page, '.page [data-act="home-loose-open"]').click();
-  await fbq(page, '.page [data-act="home-fns-all"]').click();
   const ph2 = await el(page, (b) => ({ cards: b._$.page.querySelectorAll('.hcard').length, rows: b._$.page.querySelectorAll('.hloose .fbrow').length, over: b._$.page.scrollWidth - b._$.page.clientWidth }));
-  check('0.37.0 ... both open in place, and the page still fits across', ph2.cards === ph.n && ph2.rows > 0 && ph2.over <= 1, ph2);
+  check('0.37.0 ... that list opens in place, and the page still fits across', ph2.cards === ph.n && ph2.rows > 0 && ph2.over <= 1, ph2);
   check('0.37.0 nothing unknown asked (not in any function)', fake.unknown.length === 0, fake.unknown);
   await ctx.close();
 });
@@ -8602,13 +8607,58 @@ test('0.37.0 On a phone: Board | List and Undo stay in sight, a row\'s words kee
     const tagOf = () => b._homeTagHtml(b._homeCard(l)).replace(/<[^>]+>/g, '');
     const off = new Set(); b._isOn = (id) => !off.has(id) && isOn(id);
     const r = {};
+    r.n = autos.filter((id) => b._hass.states[id]).length; r.none = tagOf();
     off.add(autos[0]); delete L.paused; r.someOff = tagOf();
     L.paused = autos.slice(0, 2); off.add(autos[1]); r.paused = tagOf();
     off.delete(autos[1]); r.oneBack = tagOf();
+    delete L.paused; autos.forEach((id) => off.add(id)); r.all = tagOf();
     b._isOn = isOn; if (was === undefined) delete L.paused; else L.paused = was;
     return r;
   }, garage);
-  check('0.37.0 a function with an automation off is not called paused; one the board\'s Pause turned off is; one of those on again, it isn\'t', pz.someOff === '' && pz.paused === 'Paused' && pz.oneBack === '', pz);
+  check('0.37.0 a function with an automation off is not called paused: its card says how many are off; one the board\'s Pause turned off is Paused; one of those on again, it is a count again',
+    pz.n >= 2 && pz.none === '' && pz.someOff === `1 of ${pz.n} automations off` && pz.paused === 'Paused' && pz.oneBack === `1 of ${pz.n} automations off`, pz);
+  check('0.37.0 ... and all of them off (not by the board\'s Pause) is said so, still not as paused', pz.all === `All ${pz.n} automations off`, pz);
   check('0.37.0 no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+test('0.37.0 How many automations are off: a count beside the function\'s name, which they are, and never "paused"', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  const garage = await el(page, (b) => b._data.ui.current);
+  const autos = await el(page, (b) => [...b._model.nodes.values()].filter((n) => n.kind === 'member' && n.domain === 'automation' && b._hass.states[n.key]).map((n) => n.key));
+  const chip = () => el(page, (b) => { const c = b._$.title.querySelector('.offchip'); return c ? c.textContent.trim() : ''; });
+  check('0.37.0 with every automation on, nothing is said beside the function\'s name', autos.length >= 2 && (await chip()) === '' && (await el(page, (b) => !!b._$.title.querySelector('.offslot'))), autos);
+  await fake.setState(autos[0], 'off');
+  const one = await until(async () => (await chip()) || null, 10000).catch(() => null);
+  check('0.37.0 one turned off (in Home Assistant, not by the board): the count shows beside the name, as it happens', one === `1 of ${autos.length} automations off`, one);
+  const step = await el(page, (b, id) => { const isOn = b._isOn.bind(b), rh = b._renderHeader; let drawn = 0; b._renderHeader = function () { drawn++; return rh.call(this); };
+    const read = () => (b._$.title.querySelector('.offchip') || {}).textContent;
+    b._isOn = (x) => x !== id && isOn(x); b._renderPause(); const two = read();
+    b._isOn = isOn; b._renderPause(); const back = read(); delete b._renderHeader;
+    return { two, back, drawn }; }, autos[1]);
+  check('0.37.0 ... kept in step with the Pause button as states change, without the header being drawn again', step.two === `2 of ${autos.length} automations off` && step.back === one && step.drawn === 0, step);
+  const inVer = await el(page, (b) => { const v = b._ver; b._ver = { label: '-' }; const r = b._offState(); b._ver = v; return r; });
+  check('0.37.0 a version tab says nothing of it (it shows what was saved, not what is on now)', inVer === null, inVer);
+  const pb = await el(page, (b) => ({ text: b._$.pause.textContent.trim(), paused: !!b._layout(b._data.ui.current).paused }));
+  check('0.37.0 ... the toolbar still offers Pause (for the ones still on): the function isn\'t called paused', pb.text === 'Pause' && !pb.paused, pb);
+  await fbq(page, '.title [data-act="off-list"]').click();
+  const menu = await until(() => el(page, (b) => (b._menuEl ? { title: (b._menuEl.querySelector('.mtitle') || {}).textContent, items: [...b._menuEl.querySelectorAll('[data-act="off-pick"]')].map((x) => x.dataset.k), names: [...b._menuEl.querySelectorAll('[data-act="off-pick"]')].map((x) => x.textContent.trim()) } : null)), 5000);
+  check('0.37.0 the count opens a list of which are off, by name', menu.title === 'Turned off' && menu.items.join() === autos[0] && menu.names[0].length > 2 && !/^automation\./.test(menu.names[0]), menu);
+  await el(page, (b) => b._menuEl.querySelector('[data-act="off-pick"]').click());
+  const sel = await until(() => el(page, (b, k) => (b._sel === k && !b._menuEl) || null, autos[0]), 5000).catch(() => null);
+  check('0.37.0 ... and picking one goes to its box', sel === true, sel);
+  await el(page, (b) => { b._showPage({ page: 'home', parts: [] }); });
+  const card = await until(() => el(page, (b, l) => { const c = b._$.page.querySelector(`.hcard[data-fn="${l}"] .fbtag`); return c ? { text: c.textContent, cls: c.className } : null; }, garage), 10000).catch(() => null);
+  check('0.37.0 its Home card says the same count, in neutral (not amber, not Paused)', !!card && card.text === one && /fbtag-neutral/.test(card.cls), card);
+  await el(page, (b, l) => b._open(l), garage);
+  await until(() => el(page, (b) => (!b._page && !!b._model) || null), 10000);
+  for (const id of autos.slice(1)) await fake.setState(id, 'off');
+  const all = await until(async () => { const t = await chip(); return /^All /.test(t) ? t : null; }, 10000).catch(() => null);
+  check('0.37.0 all of them off is said so', all === `All ${autos.length} automations off`, all);
+  for (const id of autos) await fake.setState(id, 'on');
+  const none = await until(async () => ((await chip()) === '' ? true : null), 10000).catch(() => null);
+  check('0.37.0 back on, the count goes', none === true, await chip());
+  check('0.37.0 nothing unknown asked (automations off)', fake.unknown.length === 0, fake.unknown);
+  check('0.37.0 no errors (automations off)', page.logs.length === 0, page.logs);
   await ctx.close();
 });

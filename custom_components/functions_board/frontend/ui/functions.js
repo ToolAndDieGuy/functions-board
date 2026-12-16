@@ -5,6 +5,28 @@ export const functionsPart = {
        part: functions: making, editing, hiding and deleting functions; labelling what's made in the editor drawer
        Owns _watch, _fnIcon, _fnColor (PARTS): only its own methods use them; the other parts ask its methods.
        ====================================================================================================== */
+    // what this part plugs into the board (core's _plugs() says what each piece is for)
+    plug() {
+      return {
+        state: () => { this._watch = new Map(); },
+        // making new things for the open function
+        actions: {
+          'new-automation': (el, { need }) => { if (need()) this._create('automation'); },
+          'new-script': (el, { need }) => { if (need()) this._create('script'); },
+          'new-helper': (el, { need }) => { if (need()) { const at = this._menuAt(el, 'add-menu'); if (this._menuEl && this._menuAnchor === at && at === el) this._closeMenu(); else this._helperMenu(at); } },
+          'add-menu': (el, { need }) => { if (need()) { if (this._menuEl && this._menuAnchor === el) this._closeMenu(); else this._addMenu(el); } },
+          'layout-menu': (el, { need }) => { if (need() && this._model) { if (this._menuEl && this._menuAnchor === el) this._closeMenu(); else this._layoutMenu(el); } },
+          'mode-info': () => { this._modeModal(); },
+          'mode-go': () => { this._closeModal(); this._goOptions(); },
+          'mk-helper': (el, { need }) => { if (need()) this._create('helper', el.dataset.domain, el.dataset.name); },
+          'mk-scene': (el, { need }) => { if (need()) this._create('scene'); },
+          'mk-more': () => { this._helperMoreMenu(); },
+          'mk-back': () => { this._helperMenu(this._menuAnchor); },
+        },
+        change: (t) => this._fnChange(t),
+        input: (t) => this._fnInput(t),
+      };
+    },
     // something was created in the editor drawer: give it the function's label and keep an eye on it
     // something just made in the editor drawer, labelled and watched for a while (its id may change)
     _isWatched(id) { return this._watch.has(id); },
