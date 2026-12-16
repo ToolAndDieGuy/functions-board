@@ -454,7 +454,9 @@ export const tunePart = {
       const loose = m.fields.filter((x) => !x.r && shows(x)), own = t.kind === 'helper' ? loose : loose.filter((x) => !x.set), sets = t.kind === 'helper' ? [] : loose.filter((x) => x.set);
       const list = (xs) => `<div class="tvals">${xs.map((x) => this._tuneField(t, x.f, off, '', '', '', off ? '' : this._tunePinBtn(t, x.f, c.label, this._tuneLabel(t, x.f)))).join('')}</div>`;
       if (own.length) secs.push(`<section class="fbsec town" data-key="own">${list(own)}</section>`);
-      if (t.kind === 'entry') secs.push(`<section class="fbsec tentry" data-key="entry"><div class="selbox tformbox" data-key="form" data-form="${esc(t.key)}"></div></section>`);
+      // (0.37.0) a template helper: the studio and Explain are a step away from its own form
+      const tplEntry = t.kind === 'entry' && (this._entMap.get(t.key) || {}).platform === 'template' && this._sel === t.key;
+      if (t.kind === 'entry') secs.push(`<section class="fbsec tentry" data-key="entry">${tplEntry ? `<div class="twrow ttpl">${btn({ kind: 'text', act: 'tw-from-box', icon: 'mdi:code-braces-box', text: T('tw_open_studio') })}${btn({ kind: 'text', act: 'ts-inspect', icon: 'mdi:text-box-search-outline', text: T('tw_explain') })}</div>` : ''}<div class="selbox tformbox" data-key="form" data-form="${esc(t.key)}"></div></section>`);
       if (m.st && m.st.bp) secs.push(this._tuneBpHtml(t, off));
       if (sets.length) secs.push(`<section class="fbsec tsets" data-key="sets"><h4>${T('tune_s_settings')}</h4>${list(sets)}</section>`);
       const knobs = m.fields.some((x) => shows(x)), hidden = m.fields.some((x) => !shows(x));

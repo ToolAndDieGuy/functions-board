@@ -1,4 +1,117 @@
 {
+ "attr_math_fixed": {
+  "ok": true,
+  "source": "{{ state_attr('light.porch', 'color_temp') | float(0) / 2 }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    60,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "l": 1,
+       "left": {
+        "args": [
+         {
+          "l": 1,
+          "s": [
+           51,
+           52
+          ],
+          "t": "Const",
+          "value": 0
+         }
+        ],
+        "dyn_args": null,
+        "dyn_kwargs": null,
+        "kwargs": [],
+        "l": 1,
+        "name": "float",
+        "node": {
+         "args": [
+          {
+           "l": 1,
+           "s": [
+            14,
+            27
+           ],
+           "t": "Const",
+           "value": "light.porch"
+          },
+          {
+           "l": 1,
+           "s": [
+            29,
+            41
+           ],
+           "t": "Const",
+           "value": "color_temp"
+          }
+         ],
+         "dyn_args": null,
+         "dyn_kwargs": null,
+         "kwargs": [],
+         "l": 1,
+         "node": {
+          "ctx": "load",
+          "l": 1,
+          "name": "state_attr",
+          "s": [
+           3,
+           13
+          ],
+          "t": "Name"
+         },
+         "s": [
+          3,
+          42
+         ],
+         "t": "Call"
+        },
+        "s": [
+         3,
+         53
+        ],
+        "t": "Filter"
+       },
+       "right": {
+        "l": 1,
+        "s": [
+         56,
+         57
+        ],
+        "t": "Const",
+        "value": 2
+       },
+       "s": [
+        3,
+        57
+       ],
+       "t": "Div"
+      }
+     ],
+     "s": [
+      3,
+      57
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    60
+   ],
+   "t": "Template"
+  }
+ },
  "attrs": {
   "ok": true,
   "source": "{{ state_attr('climate.hall', 'current_temperature') }} {{ states.light.porch.attributes.brightness }} {{ states.light.porch.attributes['color_mode'] }}",
@@ -204,6 +317,70 @@
    "s": [
     0,
     152
+   ],
+   "t": "Template"
+  }
+ },
+ "avail_has_value": {
+  "ok": true,
+  "source": "{{ has_value('sensor.kitchen_temp') }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    38,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "args": [
+        {
+         "l": 1,
+         "s": [
+          13,
+          34
+         ],
+         "t": "Const",
+         "value": "sensor.kitchen_temp"
+        }
+       ],
+       "dyn_args": null,
+       "dyn_kwargs": null,
+       "kwargs": [],
+       "l": 1,
+       "node": {
+        "ctx": "load",
+        "l": 1,
+        "name": "has_value",
+        "s": [
+         3,
+         12
+        ],
+        "t": "Name"
+       },
+       "s": [
+        3,
+        35
+       ],
+       "t": "Call"
+      }
+     ],
+     "s": [
+      3,
+      35
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    38
    ],
    "t": "Template"
   }
