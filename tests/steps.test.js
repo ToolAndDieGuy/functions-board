@@ -1,6 +1,6 @@
 // A step handed to Home Assistant's own editor and its answer put back (0.37.0, lib/steps.js)
 const { check } = require('./lib/check');
-const { stepTake, stepPut, stepAdd, stepMove, stepCanMove, stepSame, STEP_SELECTOR, tuneEdits } = require('./lib/board-lib');
+const { stepTake, stepPut, stepAdd, stepMove, stepMoveTo, stepCanMove, stepSame, STEP_SELECTOR, tuneEdits } = require('./lib/board-lib');
 
 const T1 = { trigger: 'state', entity_id: 'binary_sensor.motion', to: 'on' };
 const T2 = { trigger: 'time', at: '07:00:00' };
@@ -71,4 +71,11 @@ check('a step is handed over as a list of one (the very object), and nothing whe
   check('a template condition written as a bare string, handed back written out, is no edit either', stepSame(cfg, ['conditions', 0], [{ condition: 'template', value_template: '{{ is_state("light.porch", "on") }}' }])
     && !stepSame(cfg, ['conditions', 0], [{ condition: 'template', value_template: '{{ false }}' }]) && !stepSame(cfg, ['conditions', 0], [{ condition: 'template', value_template: '{{ is_state("light.porch", "on") }}', enabled: false }]));
   check('none back, or two, is an edit', !stepSame(cfg, ['conditions', 1], []) && !stepSame(cfg, ['conditions', 1], [cfg.conditions[1], cfg.conditions[1]]));
+}
+{
+  // dragged: a step put at another place among the steps beside it
+  const d = stepMoveTo(base, base, ['actions', 0], 2);
+  check('a step dragged to the end goes there, the others closing up in their order', d.actions[0] === A2 && d.actions[1] === A3 && d.actions[2] === A1 && d.triggers === base.triggers, d.actions);
+  check('... and dragged back, the stored order is the stored list again', stepMoveTo(d, base, ['actions', 2], 0).actions === base.actions);
+  check('dropped where it is, off the list, or one written without a list: nothing moves', stepMoveTo(base, base, ['actions', 1], 1) === null && stepMoveTo(base, base, ['actions', 1], 3) === null && stepMoveTo(base, base, ['actions', 1], -1) === null && stepMoveTo({ trigger: T1 }, { trigger: T1 }, ['trigger'], 0) === null);
 }

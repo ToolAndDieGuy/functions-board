@@ -1,9 +1,11 @@
-import { actSummary, applyChanges, btn, canon, condSummary, diffConfigs, DUR_UNIT, durLike, durOne, durParts, durSecs, errText, esc, fmtDiffDur, helpBtn, HELPER_TUNE, helperAttrs, humanize, linkSets, P, panelBuckets, pathKey, pinIndex, presetMatch, row, SEC_KIND, section, seg, settingFixed, settingHelper, settingPlan, settingRef, settingSlug, settingValue, STEP_SELECTOR, stepAdd, stepCanMove, stepMove, stepPut, stepSame, stepTake, T, tag, toList, trigSummary, TUNE_MODES, tuneBpFields, tuneEdits, tuneGet, tuneHelperFields, tuneKindOf, tuneLike, tuneLine, tuneLineParts, tuneMain, tuneNorm, tuneOffered, tunePut, tuneSame, tuneSet, tuneSteps, tuneToggle, tuneUnit, uid } from '../lib/index.js';
+import { actSummary, applyChanges, btn, canon, condSummary, diffConfigs, DUR_UNIT, durLike, durOne, durParts, durSecs, errText, esc, fmtDiffDur, flowValues, helpBtn, HELPER_TUNE, HELPER_PLATFORMS, helperAttrs, humanize, linkSets, P, panelBuckets, pathKey, pinIndex, presetMatch, row, SEC_KIND, section, seg, settingFixed, settingHelper, settingPlan, settingRef, settingSlug, settingValue, STEP_SELECTOR, stepAdd, stepCanMove, stepMove, stepMoveTo, stepPut, stepSame, stepTake, T, tag, toList, trigSummary, TUNE_MODES, tuneBpFields, tuneEdits, tuneGet, tuneHelperFields, tuneKindOf, tuneLike, tuneLine, tuneLineParts, tuneMain, tuneNorm, tuneOffered, tunePut, tuneSame, tuneSet, tuneSteps, tuneToggle, tuneUnit, uid } from '../lib/index.js';
 
 // how many of a part's values the function's Tune shows before any is pinned
 const TUNE_MAIN = 4;
 // how many steps and values the function's Find lists at most
 const FIND_MAX = 12;
+// a step that has others beside it in a list can be dragged among them
+const stepCanDrag = (cfg, path) => stepCanMove(cfg, path, -1) || stepCanMove(cfg, path, 1);
 // a copy of a step (or any plain value) to hand to Home Assistant's own elements
 const copy = (v) => (v && typeof v === 'object' ? JSON.parse(JSON.stringify(v)) : v);
 // the translations Home Assistant's own step editor reads its words from (its pages load them when they open)
@@ -16,7 +18,7 @@ const FIELD_WORDS = {
   for: () => T('tune_f_for'), delay: () => T('tune_f_delay'), timeout: () => T('tune_f_timeout'), above: () => T('tune_f_above'), below: () => T('tune_f_below'),
   to: () => T('tune_f_to'), from: () => T('tune_f_from'), state: () => T('tune_f_state'), at: () => T('tune_f_at'), after: () => T('tune_f_after'),
   before: () => T('tune_f_before'), offset: () => T('tune_f_offset'), count: () => T('tune_f_count'), alias: () => T('tune_f_alias'), description: () => T('tune_f_desc'),
-  mode: () => T('tune_f_mode'), max: () => T('tune_f_max'), value_template: () => T('tune_f_tpl'), wait_template: () => T('tune_f_wait_tpl'),
+  mode: () => T('tune_f_mode'), max: () => T('tune_f_max'), icon: () => T('tune_f_icon'), value_template: () => T('tune_f_tpl'), wait_template: () => T('tune_f_wait_tpl'),
 };
 // a helper's settings, as its Home Assistant dialog names them
 const HELPER_WORDS = {
@@ -100,6 +102,8 @@ export const tunePart = {
           'tune-step': (el) => { this._tuneStepMenu(el); },
           'tune-st-open': (el) => { this._tuneStepToggle(el); },
           'tune-st-pin': (el) => { this._closeMenu(); this._tunePin(el); },
+          'tune-bp-ask': (el) => { this._tune.take = this._tune.take === el.dataset.k ? null : el.dataset.k; this._tuneDraw(); },
+          'tune-bp-take': (el) => this._tuneBpTake(el),
           'tune-st-up': (el) => { this._tuneStepDo(el, 'up'); },
           'tune-st-down': (el) => { this._tuneStepDo(el, 'down'); },
           'tune-st-dup': (el) => { this._tuneStepDo(el, 'dup'); },
@@ -138,14 +142,23 @@ export const tunePart = {
     _canTune(n) {
       if (!n || n.kind === 'nodered' || n.kind === 'tool' || n.key.includes(':')) return false;
       if (n.domain === 'automation' || n.domain === 'script') return true;
-      return !!HELPER_TUNE[n.domain] && this._entMap.has(n.key);
+      return (!!HELPER_TUNE[n.domain] && this._entMap.has(n.key)) || !!this._tuneEntryOf(n);
+    },
+    // (0.37.0b10) a helper set up through a form in Settings (a template, a group, a threshold …): its entry's id. Its
+    // settings are edited in Home Assistant's own options form for it, here
+    _tuneEntryOf(n) {
+      const reg = n && !n.key.includes(':') ? this._entMap.get(n.key) : null;
+      return reg && reg.config_entry_id && HELPER_PLATFORMS.has(reg.platform) && !HELPER_TUNE[n.domain] ? reg.config_entry_id : null;
     },
     // ---- reading what's tuned
     async _tuneHelperRead(dom, id) {
       const list = await this._ws({ type: dom + '/list' }, { optional: 'a helper\'s settings, read to tune them', fallback: null });
       return (list || []).find((x) => String(x.id) === String(id)) || null;
     },
-    _tuneRead(t) { return t.kind === 'helper' ? this._tuneHelperRead(t.dom, t.id) : this._readStoredConfig(t.dom, t.id); },
+    _tuneRead(t) {
+      if (t.kind === 'entry') return this._w.flowRead(t.entry, { optional: 'a helper\'s settings, read again to see if they changed elsewhere', fallback: null }).then((r) => (r ? r.values : null));
+      return t.kind === 'helper' ? this._tuneHelperRead(t.dom, t.id) : this._readStoredConfig(t.dom, t.id);
+    },
     // one component, with its unsaved changes from before if there are any (over what they were made on: changed since,
     // it's stale and can't be saved over the new config)
     async _tuneItem(n) {
@@ -159,6 +172,14 @@ export const tunePart = {
         if (!base && !ro) { base = await this._fetchConfig(n.key); ro = 'yaml'; }
         const meta = base && base.use_blueprint ? await this._tuneBlueprint(dom, base.use_blueprint.path) : null;
         t = { key: n.key, kind: 'logic', dom, id, name: n.name, base, draft: base, ro, meta, stale: false, bp: !!(base && base.use_blueprint) };
+      } else if (this._tuneEntryOf(n)) {
+        // its options form, opened to read it and given up (nothing changes): the form's fields and what they hold
+        const entry = this._tuneEntryOf(n), reg = this._entMap.get(n.key);
+        const f = this._ver ? null : await this._w.flowOpen({ entryId: entry }, { optional: 'a helper whose options form can\'t be opened says so in its panel', fallback: null });
+        if (f) await this._w.flowClose(f);
+        const form = !!f && f.step && f.step.type === 'form' && Array.isArray(f.schema) && f.schema.length > 0;
+        const base = form ? flowValues(f.schema).values : null;
+        t = { key: n.key, kind: 'entry', dom: reg.platform, id: entry, entry, name: n.name, base, draft: base, schema: form ? f.schema : null, step: form ? f.step.step_id : '', ro: null, meta: null, stale: false, bp: false, why: f && !form ? 'pages' : '' };
       } else {
         const reg = this._entMap.get(n.key), id = reg && reg.unique_id;
         let base = id ? await this._tuneHelperRead(dom, id) : null, ro = this._ver ? 'version' : null;
@@ -207,7 +228,8 @@ export const tunePart = {
       const st = this._dw.open('tune', { fn: label });
       this._tuneLoading(this._fnName(label));
       const seq = ++S.seq;
-      const keys = [...this._model.nodes.values()].filter((n) => this._canTune(n)).map((n) => n.key);
+      // (a setup-flow helper's form is opened only in its own Edit: reading it means opening its options flow)
+      const keys = [...this._model.nodes.values()].filter((n) => this._canTune(n) && !this._tuneEntryOf(n)).map((n) => n.key);
       const items = await Promise.all(keys.map((k) => this._tuneItem(this._model.nodes.get(k))));
       if (!this._dw.current(st) || seq !== S.seq) return;
       S.cur = { mode: 'fn', label, items: items.filter((t) => t.base) };
@@ -261,7 +283,7 @@ export const tunePart = {
     },
     _tuneWord(key) { return FIELD_WORDS[key] ? FIELD_WORDS[key]() : humanize(key); },
     _tuneLabel(t, f) {
-      if (f.kind === 'bp') return f.name;
+      if (f.kind === 'bp' && f.name) return f.name;
       if (t.kind === 'helper') return HELPER_WORDS[f.key] ? HELPER_WORDS[f.key]() : humanize(f.key);
       const svf = f.svc && this._tuneSvc(f.svc);
       return (svf && svf.field(f.key)) || this._tuneWord(f.key);
@@ -270,6 +292,7 @@ export const tunePart = {
     // setting, a blueprint's input or a helper's; ctx: that step's sentence; set: a setting (name, description, mode);
     // off: its step is switched off)
     _tuneModel(t) {
+      if (t.kind === 'entry') return { st: null, rows: [], fields: [] };
       if (t.kind === 'helper') return { st: null, rows: [], fields: tuneHelperFields(t.dom, t.draft).map((f) => ({ f, r: null, ctx: '', set: f.key === 'name', off: false })) };
       const st = tuneSteps(t.draft, t.dom), rows = [], fields = st.settings.map((f) => ({ f, r: null, ctx: '', set: true, off: false }));
       st.groups.forEach((g) => g.rows.forEach((r) => { if (r.head) return; rows.push(r); const ctx = this._tuneSentence(r); r.fields.forEach((f) => fields.push({ f, r, ctx, set: false, off: !r.on })); }));
@@ -372,7 +395,9 @@ export const tunePart = {
     // whether a value (a model entry) is shown in its component's Tune
     _tuneShows(t, label) {
       const pins = new Set(this._tunePins(label).filter((p) => p.k === t.key).map((p) => p.sig)), extra = this._tuneExtra(t.key);
-      return (x) => (x.r ? tuneOffered(x.f) : !x.set) || (!!x.f.sig && pins.has(x.f.sig)) || extra.has(pathKey(x.f.path)) || this._tuneEdited(t, x.f);
+      // (0.37.0b10) what has no step of its own is always in view: a blueprint's inputs, a helper's settings, and the
+      // part's own name, description and run mode (those were behind "not listed")
+      return (x) => (x.r ? tuneOffered(x.f) : true) || (!!x.f.sig && pins.has(x.f.sig)) || extra.has(pathKey(x.f.path)) || this._tuneEdited(t, x.f);
     },
     _tuneLineO(t) {
       const low = (s) => { const w = String(s); return w.charAt(0).toLowerCase() + w.slice(1); };
@@ -400,7 +425,7 @@ export const tunePart = {
       if (c.mode === 'fn') { this._tuneDrawFn(); return; }
       const t = c.items[0], close = btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') });
       if (!t.base) {
-        this._put(d, `<div class="dhead"><span class="dtitle">${esc(t.name)}</span>${helpBtn('edit', T('tune_btn'))}${close}</div>${this._inspBarHtml(t.key, 'tune')}<div class="tune"><p class="tnote">${T('tune_unreadable')}</p>${btn({ act: 'tune-ha', text: T('tune_open_ha'), icon: 'mdi:home-assistant' })}</div>`);
+        this._put(d, `<div class="dhead"><span class="dtitle">${esc(t.name)}</span>${helpBtn('edit', T('tune_btn'))}${close}</div>${this._inspBarHtml(t.key, 'tune')}<div class="tune"><p class="tnote">${t.why === 'pages' ? T('tune_entry_pages') : T('tune_unreadable')}</p>${btn({ act: 'tune-ha', text: T('tune_open_ha'), icon: 'mdi:home-assistant' })}</div>`);
         return;
       }
       const off = !!t.ro, m = this._tuneModel(t), shows = this._tuneShows(t, c.label);
@@ -410,7 +435,7 @@ export const tunePart = {
       // what it does, step by step, with its values in place
       if (m.st && !m.st.bp) {
         const broken = new Map(((this._model && this._model.problems) || []).filter((p) => BROKEN.has(p.kind)).map((p) => [p.ref, p]));
-        const byF = new Map(m.fields.map((x) => [x.f, x])), o = { shown: (f) => shows(byF.get(f)), off, pins: !off, steps: !off, label: c.label, broken };
+        const byF = new Map(m.fields.map((x) => [x.f, x])), o = { shown: (f) => shows(byF.get(f)), off, pins: !off, steps: !off, drag: !off, label: c.label, broken };
         m.st.groups.forEach((g) => {
           // a step open as Home Assistant's own editor stands for what's inside it too (the editor shows that itself)
           let under = -1;
@@ -429,9 +454,11 @@ export const tunePart = {
       const loose = m.fields.filter((x) => !x.r && shows(x)), own = t.kind === 'helper' ? loose : loose.filter((x) => !x.set), sets = t.kind === 'helper' ? [] : loose.filter((x) => x.set);
       const list = (xs) => `<div class="tvals">${xs.map((x) => this._tuneField(t, x.f, off, '', '', '', off ? '' : this._tunePinBtn(t, x.f, c.label, this._tuneLabel(t, x.f)))).join('')}</div>`;
       if (own.length) secs.push(`<section class="fbsec town" data-key="own">${list(own)}</section>`);
+      if (t.kind === 'entry') secs.push(`<section class="fbsec tentry" data-key="entry"><div class="selbox tformbox" data-key="form" data-form="${esc(t.key)}"></div></section>`);
+      if (m.st && m.st.bp) secs.push(this._tuneBpHtml(t, off));
       if (sets.length) secs.push(`<section class="fbsec tsets" data-key="sets"><h4>${T('tune_s_settings')}</h4>${list(sets)}</section>`);
       const knobs = m.fields.some((x) => shows(x)), hidden = m.fields.some((x) => !shows(x));
-      const lead = off ? '' : `<p class="tsub tleadl">${knobs ? T('tune_lead') : T('tune_none_vals')}</p>`;
+      const lead = off ? '' : `<p class="tsub tleadl">${t.kind === 'entry' ? T('tune_entry_lead') : t.kind === 'helper' ? T('tune_helper_lead') : m.st && m.st.bp ? T('tune_bp_lead') : knobs ? T('tune_lead') : T('tune_none_vals')}</p>`;
       const add = !off && hidden ? `<div class="tadd">${btn({ kind: 'text', act: 'tune-add', icon: 'mdi:plus', data: { k: t.key }, text: T('tune_add_val'), title: T('tune_add_val_t') })}</div>` : '';
       // a pin whose value isn't there any more
       const gone = off ? [] : this._tunePinsOf(t, m, c.label).gone;
@@ -440,7 +467,7 @@ export const tunePart = {
         + this._inspBarHtml(t.key, 'tune')
         + `<div class="tune tone1">${this._tuneNotes(t)}${lead}${secs.join('')}${lost}${add}</div><footer class="dft tfoot"></footer>`);
       this._tuneFoot();
-      if (!off) this._tuneMount();
+      if (!off) { this._tuneMount(); this._tuneDragOn(); }
     },
     // a component's pins, each found again by what it is: { pinned: [{ f, ctx, set, off, name, pin }], gone: [pin] }
     _tunePinsOf(t, m, label) {
@@ -473,10 +500,105 @@ export const tunePart = {
       const ents = this._tuneEnts(r.node), hk = ents.find((k) => this._model && this._model.nodes.has(k)) || '';
       const bad = o.broken ? ents.filter((k) => o.broken.has(k)) : [];
       const tags = (r.on ? '' : tag(T('tune_off'), 'neutral')) + (bad.length ? tag(T('tune_missing'), 'red') : '');
-      const more = this._tuneStepItems(t, r, o.label, bad).length ? btn({ kind: 'icon', act: 'tune-step', icon: 'mdi:dots-vertical', cls: 'tmore', data: { k: t.key, p: pathKey(r.path) }, label: T('tune_step_more', { step: plain }) }) : '';
+      const more = !o.nomenu && this._tuneStepItems(t, r, o.label, bad).length ? btn({ kind: 'icon', act: 'tune-step', icon: 'mdi:dots-vertical', cls: 'tmore', data: { k: t.key, p: pathKey(r.path) }, label: T('tune_step_more', { step: plain }) }) : '';
       // (0.37.0) the step opens as Home Assistant's own editor, in place
+      // (0.37.0b10) dragged by its grip among the steps beside it (the menu's Move up and Move down for the keyboard)
+      const grip = o.steps && o.drag && stepCanDrag(t.draft, r.path) ? `<button class="tgrip tsgrip" type="button" tabindex="-1" aria-hidden="true" title="${esc(T('tune_drag_t2'))}"><ha-icon icon="mdi:drag-vertical"></ha-icon></button>` : '';
+      const dg = grip ? ` data-drag="${esc(t.key + '|' + pathKey(r.path.slice(0, -1)))}" data-di="${r.path[r.path.length - 1]}"` : '';
       const open = o.steps ? btn({ kind: 'icon', act: 'tune-st-open', icon: 'mdi:chevron-right', cls: 'topen', data: { k: t.key, p: pathKey(r.path) }, label: T('tune_step_open', { step: plain }) }).replace('<button ', '<button aria-expanded="false" ') : '';
-      return `<div class="tline d${Math.min(r.depth, 4)}${r.on ? '' : ' off'}${n ? '' : ' quiet'}${open ? ' opens' : ''}" data-key="${esc(pathKey(r.path))}"${hk ? ` data-hk="${esc(hk)}"` : ''}>${open}<span class="tlt">${text}</span>${tags}${more}</div>`;
+      return `<div class="tline d${Math.min(r.depth, 4)}${r.on ? '' : ' off'}${n ? '' : ' quiet'}${open ? ' opens' : ''}${grip ? ' drags' : ''}" data-key="${esc(pathKey(r.path))}"${hk ? ` data-hk="${esc(hk)}"` : ''}${dg}>${grip}${open}<span class="tlt">${text}</span>${tags}${more}</div>`;
+    },
+    // ---- a blueprint automation (0.37.0b10): what it does with its inputs as they are now, as Home Assistant fills the
+    // blueprint in (read only: the steps are the blueprint's), and Take control, which makes it an automation of its own
+    _tuneBpDone(t) {
+      const S = this._tuneState(), bp = t.draft.use_blueprint || {}, key = canon([bp.path, bp.input || {}]);
+      if (!S.bpd) S.bpd = new Map();
+      let d = S.bpd.get(t.key);
+      if (d && d.key === key) return d;
+      d = { key, cfg: null, busy: true };
+      S.bpd.set(t.key, d);
+      this._ws({ type: 'blueprint/substitute', domain: t.dom, path: bp.path, input: bp.input || {} }, { optional: 'a blueprint with an input missing can\'t be filled in yet: its panel says so', fallback: null }).then((r) => {
+        d.busy = false;
+        d.cfg = r && r.substituted_config && typeof r.substituted_config === 'object' ? r.substituted_config : null;
+        if (S.bpd.get(t.key) === d && S.cur && S.cur.items.includes(t) && this._dw.is('tune')) this._tuneDraw();
+      });
+      return d;
+    },
+    _tuneBpHtml(t, off) {
+      const S = this._tuneState(), d = this._tuneBpDone(t);
+      let body;
+      if (d.busy) body = `<p class="muted">${T('tune_bp_reading')}</p>`;
+      else if (!d.cfg) body = `<p class="tnote">${T('tune_bp_cant')}</p>`;
+      else {
+        const tt = { key: t.key, kind: 'logic', dom: t.dom, ro: 'bp', base: d.cfg, draft: d.cfg, name: t.name };
+        body = tuneSteps(d.cfg, t.dom).groups.map((g) => {
+          const rows = g.rows.map((r) => (r.head ? this._tuneHeadHtml(r) : this._tuneLineHtml(tt, r, { shown: () => false, off: true, pins: false, steps: false, nomenu: true, label: null }))).join('');
+          return rows ? `<h5 class="tbph">${SECS[g.sec][0]()}</h5><div class="tlines">${rows}</div>` : '';
+        }).join('');
+      }
+      let take = '';
+      if (!off && d.cfg) {
+        take = S.take === t.key
+          ? `<div class="tbpask" role="group" aria-label="${T('tune_bp_take')}"><p class="tnote">${T('tune_bp_take_t')}</p><div class="tcacts">${btn({ act: 'tune-bp-take', data: { k: t.key }, text: T('tune_bp_take'), disabled: !this._full(), title: this._full() ? '' : T('tune_why_full') })}${btn({ kind: 'text', act: 'tune-bp-ask', data: { k: t.key }, text: T('cancel') })}</div></div>`
+          : `<div class="tcacts">${btn({ kind: 'text', act: 'tune-bp-ask', icon: 'mdi:hand-back-left-outline', data: { k: t.key }, text: T('tune_bp_take_ask') })}</div>`;
+      }
+      return `<section class="fbsec tbpd" data-key="bpd"><h4>${T('tune_bp_does')}</h4><p class="tsub">${T('tune_bp_does_t')}</p>${body}${take}</section>`;
+    },
+    // Take control: the automation saved as what the blueprint makes of its inputs now (unsaved input changes included),
+    // its name and description kept, no longer tied to the blueprint. One step for Undo, only over what was read
+    async _tuneBpTake(el) {
+      const S = this._tuneState(), c = S.cur, t = this._tuneItemOf(el.dataset.k);
+      if (!c || !t || !t.bp || t.ro || !this._full()) return;
+      const d = this._tuneBpDone(t);
+      if (!d.cfg) return;
+      const head = {};
+      ['id', 'alias', 'description'].forEach((k) => { if (t.draft[k] !== undefined) head[k] = t.draft[k]; });
+      const to = Object.assign({}, head, d.cfg, head);
+      let r;
+      try { r = await this._apply([{ dom: t.dom, id: t.id, on: t.base, to, name: t.name }], { label: c.label, text: T('tune_bp_take_step', { name: t.name }) }); } catch (e) { r = { error: e, done: [], stale: [], taken: [] }; }
+      const why = r.error && !r.done.length ? T('tune_save_err', { name: t.name, e: errText(r.error) }) : this._applyWhy(r);
+      if (why) { if (r.stale.length) { t.stale = true; if (S.cur === c) this._tuneDraw(); } this._toast(why); return; }
+      S.take = null; S.drafts.delete(t.key); S.bpd.delete(t.key);
+      this._toast(T('tune_bp_taken', { name: t.name }), [{ text: T('undo'), fn: () => this._undo() }]);
+      this._configChanged();
+      // read again: it is an automation of its own now, with its steps to edit
+      if (S.cur === c && this._dw.is('tune')) { S.cur = null; this._tuneReopen(c.mode === 'fn' ? '@fn' : t.key); }
+    },
+    // ---- a setup-flow helper's settings (0.37.0b10): Home Assistant's own options form for it (ha-form with the flow's
+    // schema), handed a copy of the values and labelled from the integration's own translations
+    async _tuneFormReady(t) {
+      if (!(await this._ensureSelector()) || !customElements.get('ha-form')) return false;
+      const S = this._tuneState(), h = this._hass;
+      if (!S.fwords) S.fwords = new Map();
+      if (!S.fwords.has(t.dom)) S.fwords.set(t.dom, this._ha.quiet((async () => { if (h.loadBackendTranslation) for (const c of ['options', 'config', 'selector']) await h.loadBackendTranslation(c, t.dom); })(), 'the words of a helper\'s own options form: without them its fields are named by their keys', null));
+      await S.fwords.get(t.dom);
+      return true;
+    },
+    _tuneFormMount(box) {
+      const t = this._tuneItemOf(box.dataset.form);
+      if (!t || t.kind !== 'entry' || !t.base) return;
+      const say = (k) => { try { return (this._hass.localize && this._hass.localize(k)) || ''; } catch (e) { return ''; } };
+      const pre = [`component.${t.dom}.options.step.${t.step}`, `component.${t.dom}.config.step.${t.step}`, `component.${t.dom}.config.step.user`];
+      const word = (kind) => (fld, data, o) => {
+        const sec = o && o.path && o.path[0];
+        const keys = fld.type === 'expandable' ? (kind === 'data' ? pre.map((p) => `${p}.sections.${fld.name}.name`) : pre.map((p) => `${p}.sections.${fld.name}.description`))
+          : pre.map((p) => (sec ? `${p}.sections.${sec}.${kind}.${fld.name}` : `${p}.${kind}.${fld.name}`));
+        for (const k of keys) { const w = say(k); if (w) return w; }
+        return kind === 'data' ? humanize(fld.name) : '';
+      };
+      const el = this._tuneSelIn(box, 'form|' + t.key, null, (frm, v) => {
+        const it = this._tuneItemOf(box.dataset.form);
+        if (!it || it.ro || !box._fbTouched) return;
+        const now = copy(v);
+        it.draft = canon(now) === canon(it.base) ? it.base : now;
+        frm._fbGave = canon(it.draft); frm.data = v;
+        this._tuneFoot();
+      }, 'ha-form');
+      el.schema = t.schema; el.computeLabel = word('data'); el.computeHelper = word('data_description'); el.disabled = !!t.ro || !!t.stale;
+      // (a choice's own words: component.<integration>.selector.<key>, as Home Assistant's flow dialog reads them)
+      el.localizeValue = (key) => say(`component.${t.dom}.selector.${key}`);
+      const give = canon(t.draft);
+      if (el._fbGave !== give) { el._fbGave = give; el.data = copy(t.draft); }
     },
     // ---- a step as Home Assistant's own editor (0.37.0; lib/steps.js says what is handed over and where its answer goes)
     _tuneOpen(key) { const S = this._tuneState(); if (!S.open.has(key)) S.open.set(key, new Set()); return S.open.get(key); },
@@ -543,11 +665,11 @@ export const tunePart = {
     },
     _tuneStepAt(s) { const a = s.indexOf('|'), b = s.lastIndexOf('|'); return { k: s.slice(0, a), path: JSON.parse(s.slice(a + 1, b)), sec: s.slice(b + 1) }; },
     // a selector in a box, kept while the box stands for the same thing (the drawing keeps a mounted selector)
-    _tuneSelIn(box, what, selector, onValue) {
-      let el = box.firstElementChild && box.firstElementChild.tagName === 'HA-SELECTOR' && box._fbFor === what ? box.firstElementChild : null;
+    _tuneSelIn(box, what, selector, onValue, name = 'ha-selector') {
+      let el = box.firstElementChild && box.firstElementChild.localName === name && box._fbFor === what ? box.firstElementChild : null;
       if (!el) {
-        el = document.createElement('ha-selector');
-        el.selector = selector;
+        el = document.createElement(name);
+        if (selector) el.selector = selector;
         el.addEventListener('value-changed', (e) => { e.stopPropagation(); onValue(el, e.detail.value); });
         // what the editor says before anyone has touched it is its own housekeeping, not an edit
         if (!box._fbHeard) { box._fbHeard = true; ['pointerdown', 'keydown'].forEach((ev) => box.addEventListener(ev, () => { box._fbTouched = true; }, true)); }
@@ -641,10 +763,11 @@ export const tunePart = {
       this._$.drawer.querySelectorAll('.tune .tgrip').forEach((g) => { if (g._fbDrag) return; g._fbDrag = true; g.addEventListener('pointerdown', (e) => this._tuneDragStart(e, g)); });
     },
     _tuneDragStart(e, g) {
-      const host = g.closest('[data-pin]');
+      // what's pinned in the function's panel among itself; a step among the steps of its own list
+      const host = g.closest('[data-pin], [data-drag]'), grp = host && host.dataset.drag;
       if (e.button || !host) return;
       e.preventDefault();
-      const all = () => [...this._$.drawer.querySelectorAll('.tune [data-pin]')], clear = () => all().forEach((x) => x.classList.remove('tdropa', 'tdropb'));
+      const all = () => [...this._$.drawer.querySelectorAll(grp ? '.tune [data-drag]' : '.tune [data-pin]')].filter((x) => !grp || x.dataset.drag === grp), clear = () => all().forEach((x) => x.classList.remove('tdropa', 'tdropb'));
       let over = null, after = false;
       const move = (ev) => {
         clear();
@@ -657,11 +780,26 @@ export const tunePart = {
       const end = (ev) => {
         ['pointermove', 'pointerup', 'pointercancel'].forEach((n, i) => g.removeEventListener(n, i ? end : move));
         host.classList.remove('tdrag'); clear();
-        if (over && ev.type === 'pointerup') this._tunePinDrop(host.dataset.pin, over.dataset.pin, after);
+        if (!over || ev.type !== 'pointerup') return;
+        if (grp) this._tuneStepDrop(grp, +host.dataset.di, +over.dataset.di, after);
+        else this._tunePinDrop(host.dataset.pin, over.dataset.pin, after);
       };
       try { g.setPointerCapture(e.pointerId); } catch (err) { /* a pointer that's gone: the drag ends at once */ }
       host.classList.add('tdrag');
       g.addEventListener('pointermove', move); g.addEventListener('pointerup', end); g.addEventListener('pointercancel', end);
+    },
+    // a step let go before or after another of its list: moved there in the unsaved changes (places change, so open
+    // editors and values added for this visit are let go, as for the menu's Move up and Move down)
+    _tuneStepDrop(grp, from, over, after) {
+      const at = grp.indexOf('|'), t = this._tuneItemOf(grp.slice(0, at)), list = JSON.parse(grp.slice(at + 1));
+      if (!t || t.ro) return;
+      let to = over + (after ? 1 : 0);
+      if (from < to) to--;
+      const next = stepMoveTo(t.draft, t.base, list.concat(from), to);
+      if (!next) return;
+      t.draft = next;
+      this._tuneOpen(t.key).clear(); this._tuneExtra(t.key).clear();
+      this._tuneDraw();
     },
     // one pinned thing put before or after another (taking its group): one layout step
     _tunePinDrop(from, to, after) {
@@ -1218,7 +1356,8 @@ export const tunePart = {
         return `<div class="tfld tbpf tw${ed}" ${fp}>${labp}<span class="selbox" data-bp="${esc(t.key + '|' + pk)}"${lk}>${ctl}</span>${f.desc ? `<span class="fbh">${esc(f.desc)}</span>` : ''}</div>`;
       }
       let ctl;
-      if (f.kind === 'number') ctl = `<input type="number" step="any" class="tnum" ${attrs} value="${esc(v == null ? '' : v)}" aria-label="${word}">`;
+      // (what Home Assistant uses where none is written: how many runs at once)
+      if (f.kind === 'number') ctl = `<input type="number" step="any" class="tnum" ${attrs} value="${esc(v == null ? (f.dflt == null ? '' : f.dflt) : v)}" aria-label="${word}">`;
       else if (f.kind === 'time') ctl = `<input type="time" step="1" ${attrs} value="${esc(String(v).replace(/^(\d):/, '0$1:'))}" aria-label="${word}">`;
       else if (f.kind === 'desc') ctl = `<textarea rows="2" ${attrs} placeholder="${T('tune_desc_ph')}" aria-label="${word}">${esc(v || '')}</textarea>`;
       else if (f.kind === 'lines') ctl = `<textarea rows="4" ${attrs} aria-label="${word}">${esc(toList(v).join('\n'))}</textarea>`;
@@ -1460,6 +1599,7 @@ export const tunePart = {
       const m = this._tuneModel(t), out = [], seen = new Set();
       // (0.37.0) steps added, deleted, moved, or changed in a way that isn't one of the panel's values (Home Assistant's
       // editor can do all of that): said step by step, in the words Versions compares with
+      if (t.kind === 'entry') return diffConfigs(t.base, t.draft, 'helper', {}).map((x) => x.text);
       const bySteps = () => {
         const said = diffConfigs(t.base, t.draft, t.dom, { name: (k) => this._boxName(k) }).map((x) => x.text);
         return said.length === 1 && said[0] === T('vd_other_changed') ? [T('tune_rv_order')] : said;
@@ -1492,7 +1632,7 @@ export const tunePart = {
       const n = changes.length, ro = items.length === 1 && items[0].ro, stale = items.some((t) => t.stale);
       const why = ro === 'yaml' ? T('tune_why_yaml') : ro === 'version' ? T('tune_why_version') : stale ? T('tune_why_stale') : !n ? T('tune_why_none') : !this._full() ? T('tune_why_full') : '';
       const left = [];
-      if (!ro && items.length) left.push(btn({ kind: 'text', act: 'tune-try', icon: 'mdi:flask-outline', text: T('tune_try') }));
+      if (!ro && items.some((t) => t.kind !== 'entry')) left.push(btn({ kind: 'text', act: 'tune-try', icon: 'mdi:flask-outline', text: T('tune_try') }));
       if (n || stale) left.push(btn({ kind: 'text', act: 'tune-discard', text: T('tune_discard') }));
       const open = S.review && n > 0;
       // what else uses what's changed (0.27.0, the uses engine): read once when Review opens, kept a minute
@@ -1520,22 +1660,31 @@ export const tunePart = {
     // Home Assistant's own selectors for a blueprint's inputs, once they're loaded
     _tuneMount() {
       const c = this._tune.cur, d = this._$.drawer, steps = !!d.querySelector('.selbox[data-step], .selbox[data-add]');
+      d.querySelectorAll('.selbox[data-form]').forEach((box) => { const t = this._tuneItemOf(box.dataset.form); if (t) this._tuneFormReady(t).then((ok) => { if (this._tune.cur !== c || !this._dw.is('tune') || !box.isConnected) return; if (ok) this._tuneFormMount(box); else if (!box.firstElementChild) box.innerHTML = `<p class="tnote">${T('tune_step_nosel')}</p>`; }); });
       if (!steps && !d.querySelector('.selbox[data-bp]')) return;
-      (steps ? this._tuneStepReady() : this._ensureSelector()).then((ok) => {
+      this._tuneStepReady().then((ok) => {
         if (this._tune.cur !== c || !this._dw.is('tune')) return;
         // without Home Assistant's editor a step says so, and its line is one click back
         if (!ok) { d.querySelectorAll('.selbox[data-step]').forEach((box) => { if (!box.firstElementChild) box.innerHTML = `<p class="tnote">${T('tune_step_nosel')}</p>`; }); return; }
         d.querySelectorAll('.selbox[data-step]').forEach((box) => this._tuneStepMount(box));
         d.querySelectorAll('.selbox[data-add]').forEach((box) => this._tuneAddMount(box));
-        this._$.drawer.querySelectorAll('.selbox[data-bp]').forEach((box) => {
-          const at = box.dataset.bp.indexOf('|'), t = this._tuneItemOf(box.dataset.bp.slice(0, at)), f = t && this._tuneFieldOf(t, box.dataset.bp.slice(at + 1));
-          if (!f || !f.selector) return;
-          const el = document.createElement('ha-selector');
-          // (a copy of a list or a mapping: a selector may change what it's handed in place)
-          el.hass = this._hass; el.selector = f.selector; el.label = f.name; el.value = copy(tuneGet(t.draft, f.path));
-          if (el.value === undefined) el.value = copy(f.dflt);
-          el.addEventListener('value-changed', (e) => { e.stopPropagation(); el.value = e.detail.value; this._tuneSet(t, f, e.detail.value, box.dataset.link); });
-          box.innerHTML = ''; box.appendChild(el); box.dataset.mounted = '1';
+        d.querySelectorAll('.selbox[data-bp]').forEach((box) => {
+          const at = box.dataset.bp.indexOf('|'), find = () => { const t = this._tuneItemOf(box.dataset.bp.slice(0, at)), f = t && this._tuneFieldOf(t, box.dataset.bp.slice(at + 1)); return f && f.selector ? { t, f } : null; };
+          const x = find();
+          if (!x) return;
+          // kept while the box stands for the same input (0.37.0b10), handed a copy, and what it says before anyone has
+          // touched it is its own housekeeping: an input that is a list of actions fills in defaults when it opens
+          const el = this._tuneSelIn(box, 'bp|' + box.dataset.bp + '|' + canon(x.f.selector), x.f.selector, (sel, v) => {
+            const y = find();
+            if (!y || !box._fbTouched) return;
+            const now = v === '' && y.f.key === 'icon' && !y.f.name ? undefined : copy(v);
+            sel._fbGave = canon(now === undefined ? y.f.dflt : now); sel.value = v;
+            this._tuneSet(y.t, y.f, now, box.dataset.link);
+          });
+          el.label = x.f.name || '';
+          const want = tuneGet(x.t.draft, x.f.path), give = canon(want === undefined ? x.f.dflt : want);
+          if (el._fbGave !== give) { el._fbGave = give; el.value = copy(want === undefined ? x.f.dflt : want); }
+          box.dataset.mounted = '1';
         });
       });
     },
@@ -1545,6 +1694,8 @@ export const tunePart = {
       if (!t || t.ro) return;
       t.draft = tunePut(t.draft, t.base, f.path, v, f.dflt);
       this._tuneFoot();
+      // a blueprint's input changed: what it does with them is read again, a moment after the last change
+      if (t.bp && f.kind === 'bp' && f.name !== undefined) this._clock.after('tune-bp', 700, () => { if (this._tune.cur && this._tune.cur.items.includes(t) && this._dw.is('tune')) this._tuneDraw(); });
     },
     // typed into: a value's field
     _tuneInput(el) {
@@ -1644,6 +1795,7 @@ export const tunePart = {
       const items = c.items.filter((t) => t.base && !t.ro && (c.mode === 'one' || this._tuneDirty(t)));
       const extras = [];
       for (const t of items) {
+        if (t.kind === 'entry') continue;
         if (t.kind === 'helper') {
           const st = this._hass.states[t.key];
           if (st) extras.push({ id: t.key, state: Object.assign({}, st, { attributes: Object.assign({}, st.attributes, helperAttrs(t.dom, t.draft)) }) });
@@ -1673,7 +1825,7 @@ export const tunePart = {
       // moved, nothing written; a write that fails stops the rest, and what was written is one undo step
       const rec = this._rec();
       const noId = (x) => { const d = Object.assign({}, x); delete d.id; return d; };
-      const writes = items.map((t) => (t.kind === 'helper' ? { helper: t.dom, id: t.id, on: t.base, to: noId(t.draft), name: t.name, t } : { dom: t.dom, id: t.id, on: t.base, to: t.draft, name: t.name, t }));
+      const writes = items.map((t) => (t.kind === 'entry' ? { entry: t.entry, on: t.base, to: t.draft, name: t.name, t } : t.kind === 'helper' ? { helper: t.dom, id: t.id, on: t.base, to: noId(t.draft), name: t.name, t } : { dom: t.dom, id: t.id, on: t.base, to: t.draft, name: t.name, t }));
       let err = null, failed = null;
       try {
         const r = await applyChanges(rec, writes);

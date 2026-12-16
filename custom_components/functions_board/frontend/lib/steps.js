@@ -52,6 +52,14 @@ export function stepMove(draft, base, path, dir) {
   next.splice(to, 0, next.splice(last, 1)[0]);
   return tunePut(draft, base, at, next);
 }
+// a step put at another place among the steps beside it (to: the index it should have afterwards); null when it can't
+export function stepMoveTo(draft, base, path, to) {
+  const last = path[path.length - 1], at = path.slice(0, -1), was = tuneGet(draft, at);
+  if (!isNum(last) || !Array.isArray(was) || !Number.isInteger(to) || to < 0 || to >= was.length || to === last) return null;
+  const next = was.slice();
+  next.splice(to, 0, next.splice(last, 1)[0]);
+  return tunePut(draft, base, at, next);
+}
 export const stepCanMove = (cfg, path, dir) => { const last = path[path.length - 1], was = tuneGet(cfg, path.slice(0, -1)); return isNum(last) && Array.isArray(was) && last + dir >= 0 && last + dir < was.length; };
 
 // whether an answer changes anything (the selector also answers when it only rewrites a step's shorthand: a template

@@ -4860,8 +4860,8 @@
  {
   "name": "tune: no Tune for a UI helper (0.24.0)",
   "file": "custom_components/functions_board/frontend/ui/tune.js",
-  "find": "      return !!HELPER_TUNE[n.domain] && this._entMap.has(n.key);",
-  "replace": "      return false;",
+  "find": "      return (!!HELPER_TUNE[n.domain] && this._entMap.has(n.key)) || !!this._tuneEntryOf(n);",
+  "replace": "      return !!this._tuneEntryOf(n);",
   "suite": "board-regress",
   "only": "0.24.0 Tune: More",
   "expect": "a UI helper's panel"
@@ -4964,8 +4964,8 @@
  {
   "name": "box bar: a helper with nothing to change loses Edit (0.24.0)",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "        if (ed) acts.push(['edit', 'mdi:pencil-outline', T('edit_2'), ed.off || null]);",
-  "replace": "        if (ed && !ed.off) acts.push(['edit', 'mdi:pencil-outline', T('edit_2')]);",
+  "find": "        if (ed) acts.push(this._canTune(n) && !ed.off ?",
+  "replace": "        if (ed && !ed.off) acts.push(this._canTune(n) && !ed.off ?",
   "suite": "board-regress",
   "only": "nothing to change keeps Edit",
   "expect": "Edit stays on its bar"
@@ -9443,8 +9443,8 @@
  {
   "name": "tune rework: everything in a step shown without asking (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/tune.js",
-  "find": "return (x) => (x.r ? tuneOffered(x.f) : !x.set) ||",
-  "replace": "return (x) => (x.r ? true : !x.set) ||",
+  "find": "return (x) => (x.r ? tuneOffered(x.f) : true) ||",
+  "replace": "return (x) => (x.r ? true : true) ||",
   "suite": "board-regress",
   "only": "0.37.0 Tune: sentences",
   "expect": "a text \\(the effect\\) is not offered"
@@ -9569,7 +9569,7 @@
  {
   "name": "fn tune: only the parts with pins are read (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/tune.js",
-  "find": "const keys = [...this._model.nodes.values()].filter((n) => this._canTune(n)).map((n) => n.key);",
+  "find": "const keys = [...this._model.nodes.values()].filter((n) => this._canTune(n) && !this._tuneEntryOf(n)).map((n) => n.key);",
   "replace": "const keys = [...new Set(this._tunePins(label).map((p) => p.k))].filter((k) => this._model.nodes.has(k));",
   "suite": "board-regress",
   "only": "0.37.0 Tune: sentences",
@@ -9614,8 +9614,8 @@
  {
   "name": "tune rework: a step with nothing to tune isn't quiet (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/tune.js",
-  "find": "${r.on ? '' : ' off'}${n ? '' : ' quiet'}${open ? ' opens' : ''}\" data-key=",
-  "replace": "${r.on ? '' : ' off'}${open ? ' opens' : ''}\" data-key=",
+  "find": "${r.on ? '' : ' off'}${n ? '' : ' quiet'}${open ? ' opens' : ''}${grip ? ' drags' : ''}\" data-key=",
+  "replace": "${r.on ? '' : ' off'}${open ? ' opens' : ''}${grip ? ' drags' : ''}\" data-key=",
   "suite": "board-regress",
   "only": "0.24.0 Tune panel: edit in place",
   "expect": "a step with nothing to tune is a quiet line"
@@ -9659,8 +9659,8 @@
  {
   "name": "tune rework: one set up in YAML has pins (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/tune.js",
-  "find": "off, pins: !off, steps: !off, label: c.label, broken };",
-  "replace": "off, pins: true, steps: !off, label: c.label, broken };",
+  "find": "off, pins: !off, steps: !off, drag: !off, label: c.label, broken };",
+  "replace": "off, pins: true, steps: !off, drag: !off, label: c.label, broken };",
   "suite": "board-regress",
   "only": "0.24.0 Tune panel: a blueprint",
   "expect": "marked Read only, with no pins"
@@ -10029,8 +10029,8 @@
  {
   "name": "Edit: a line has no way to open its step (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/tune.js",
-  "find": "o = { shown: (f) => shows(byF.get(f)), off, pins: !off, steps: !off, label: c.label, broken };",
-  "replace": "o = { shown: (f) => shows(byF.get(f)), off, pins: !off, steps: false, label: c.label, broken };",
+  "find": "o = { shown: (f) => shows(byF.get(f)), off, pins: !off, steps: !off, drag: !off, label: c.label, broken };",
+  "replace": "o = { shown: (f) => shows(byF.get(f)), off, pins: !off, steps: false, drag: !off, label: c.label, broken };",
   "suite": "board-regress",
   "only": "0.37.0 Edit: a step opens",
   "expect": "every step.s line has a way to open it"
@@ -10182,8 +10182,8 @@
  {
   "name": "Edit: Enter on an automation opens Home Assistant's editor (0.37.0)",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "&& n.kind !== 'nodered' && !this._bldHas(n.key) && this._canTune(n)) { if (this._sel !== n.key)",
-  "replace": "&& n.kind === 'nodered' && !this._bldHas(n.key) && this._canTune(n)) { if (this._sel !== n.key)",
+  "find": "if (n.kind !== 'nodered' && n.kind !== 'tool' && !this._bldHas(n.key) && this._canTune(n)) { if (this._sel !== n.key)",
+  "replace": "if (n.kind === 'nodered' && n.kind !== 'tool' && !this._bldHas(n.key) && this._canTune(n)) { if (this._sel !== n.key)",
   "suite": "board-regress",
   "only": "0.37.0 The list",
   "expect": "Enter opens the piece as its box"
@@ -10191,8 +10191,8 @@
  {
   "name": "Edit: Open in Home Assistant is the main button (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/inspector.js",
-  "find": "&& !(x.act === 'open' && tab) ? 'fbb-primary' : 'fbb-secondary'}${x.act",
-  "replace": "? 'fbb-primary' : 'fbb-secondary'}${x.act",
+  "find": "&& n.kind !== 'tool' && !ha(x) ? 'fbb-primary' : 'fbb-secondary'}",
+  "replace": "&& n.kind !== 'tool' ? 'fbb-primary' : 'fbb-secondary'}",
   "suite": "board-regress",
   "only": "0.24.0 Tune panel",
   "expect": "Open in Home Assistant \\(no longer the main one"
@@ -10261,5 +10261,252 @@
   "replace": "node.topic || '', node.event || '',",
   "suite": "tune",
   "expect": "MQTT triggers with their topic under options keep their own identity"
+ },
+ {
+  "name": "rest: the most runs at once only where one is written (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/tune.js",
+  "find": "  else if (cfg.max === undefined && (cfg.mode === 'queued' || cfg.mode === 'parallel')) set.fields.push(",
+  "replace": "  else if (cfg.max === undefined && cfg.mode === 'never') set.fields.push(",
+  "suite": "tune",
+  "expect": "a queued or parallel automation with no max written still has one to set"
+ },
+ {
+  "name": "rest: a script has no icon to set (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/tune.js",
+  "find": "  if (dom === 'script' && (cfg.icon === undefined || typeof cfg.icon === 'string')) set.fields.push(",
+  "replace": "  if (dom === 'never' && (cfg.icon === undefined || typeof cfg.icon === 'string')) set.fields.push(",
+  "suite": "tune",
+  "expect": "a script has its icon to set"
+ },
+ {
+  "name": "rest: a helper's icon is lost from its settings (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/tune.js",
+  "find": "value: item.icon || undefined, selector: { icon: {} }, dflt: '', sig: 'h#icon' });",
+  "replace": "value: undefined, selector: { icon: {} }, dflt: '', sig: 'h#icon' });",
+  "suite": "tune",
+  "expect": "a helper has its icon to set, with what it has"
+ },
+ {
+  "name": "rest: a step dragged goes one place too far (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/steps.js",
+  "find": "  next.splice(to, 0, next.splice(last, 1)[0]);\n  return tunePut(draft, base, at, next);\n}\nexport const stepCanMove",
+  "replace": "  next.splice(to + 1, 0, next.splice(last, 1)[0]);\n  return tunePut(draft, base, at, next);\n}\nexport const stepCanMove",
+  "suite": "steps",
+  "expect": "dragged back, the stored order is the stored list again"
+ },
+ {
+  "name": "rest: a step dropped where it is counts as a move (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/steps.js",
+  "find": "|| to < 0 || to >= was.length || to === last) return null;",
+  "replace": "|| to < 0 || to >= was.length) return null;",
+  "suite": "steps",
+  "expect": "dropped where it is, off the list"
+ },
+ {
+  "name": "rest: the name and run mode are behind not listed again (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "return (x) => (x.r ? tuneOffered(x.f) : true) ||",
+  "replace": "return (x) => (x.r ? tuneOffered(x.f) : !x.set) ||",
+  "suite": "board-regress",
+  "only": "0.37.0 Tune: sentences",
+  "expect": "its name, description and run mode are always under Settings"
+ },
+ {
+  "name": "rest: the most runs at once shows empty (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "value=\"${esc(v == null ? (f.dflt == null ? '' : f.dflt) : v)}\" aria-label=\"${word}\">`;",
+  "replace": "value=\"${esc(v == null ? '' : v)}\" aria-label=\"${word}\">`;",
+  "suite": "board-regress",
+  "only": "0.37.0 Tune: sentences",
+  "expect": "queued or parallel: how many runs at once is there to set"
+ },
+ {
+  "name": "rest: every step has a grip (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "const grip = o.steps && o.drag && stepCanDrag(t.draft, r.path) ?",
+  "replace": "const grip = o.steps && o.drag ?",
+  "suite": "board-regress",
+  "only": "0.37.0 Edit, the rest",
+  "expect": "a step with others beside it has a grip"
+ },
+ {
+  "name": "rest: a step dropped after another lands before it (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "      let to = over + (after ? 1 : 0);\n      if (from < to) to--;",
+  "replace": "      let to = over;\n      if (from < to) to--;",
+  "suite": "board-regress",
+  "only": "0.37.0 Edit, the rest",
+  "expect": "dragged by its grip to the end of its list"
+ },
+ {
+  "name": "rest: a step can be dropped into another list (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": ".filter((x) => !grp || x.dataset.drag === grp), clear",
+  "replace": ".filter(() => true), clear",
+  "suite": "board-regress",
+  "only": "0.37.0 Edit, the rest",
+  "expect": "a step is dragged only among the steps of its own list"
+ },
+ {
+  "name": "rest: a blueprint automation doesn't say what it does (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "      if (m.st && m.st.bp) secs.push(this._tuneBpHtml(t, off));",
+  "replace": "      void m;",
+  "suite": "board-regress",
+  "only": "0.37.0 Edit, the rest",
+  "expect": "a blueprint automation says What it does under its inputs"
+ },
+ {
+  "name": "rest: What it does has its steps to open (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "{ shown: () => false, off: true, pins: false, steps: false, nomenu: true, label: null }",
+  "replace": "{ shown: () => false, off: true, pins: false, steps: true, nomenu: true, label: null }",
+  "suite": "board-regress",
+  "only": "0.37.0 Edit, the rest",
+  "expect": "a blueprint automation says What it does under its inputs"
+ },
+ {
+  "name": "rest: What it does isn't read again when an input changes (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "      if (t.bp && f.kind === 'bp' && f.name !== undefined) this._clock.after('tune-bp', 700,",
+  "replace": "      if (t.bp && f.kind === 'never' && f.name !== undefined) this._clock.after('tune-bp', 700,",
+  "suite": "board-regress",
+  "only": "0.37.0 Edit, the rest",
+  "expect": "an input changed: What it does is read again"
+ },
+ {
+  "name": "rest: Take control at one click (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "          'tune-bp-ask': (el) => { this._tune.take = this._tune.take === el.dataset.k ? null : el.dataset.k; this._tuneDraw(); },",
+  "replace": "          'tune-bp-ask': (el) => this._tuneBpTake(el),",
+  "suite": "board-regress",
+  "only": "0.37.0 Edit, the rest",
+  "expect": "Take control asks first"
+ },
+ {
+  "name": "rest: Take control keeps the blueprint (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "      const to = Object.assign({}, head, d.cfg, head);",
+  "replace": "      const to = Object.assign({}, t.draft, d.cfg, head);",
+  "suite": "board-regress",
+  "only": "0.37.0 Edit, the rest",
+  "expect": "Take control saves what the blueprint made of its inputs"
+ },
+ {
+  "name": "rest: Take control loses the automation's name (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "      ['id', 'alias', 'description'].forEach((k) => { if (t.draft[k] !== undefined) head[k] = t.draft[k]; });",
+  "replace": "      ['id'].forEach((k) => { if (t.draft[k] !== undefined) head[k] = t.draft[k]; });",
+  "suite": "board-regress",
+  "only": "0.37.0 Edit, the rest",
+  "expect": "Take control saves what the blueprint made of its inputs"
+ },
+ {
+  "name": "rest: a blueprint's picker is taken at its word before a touch (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "            if (!y || !box._fbTouched) return;",
+  "replace": "            if (!y) return;",
+  "suite": "board-regress",
+  "only": "0.37.0 Edit, the rest",
+  "expect": "a blueprint.s input in Home Assistant.s own picker"
+ },
+ {
+  "name": "rest: a blueprint's picker is handed the board's own object (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "if (el._fbGave !== give) { el._fbGave = give; el.value = copy(want === undefined ? x.f.dflt : want); }",
+  "replace": "if (el._fbGave !== give) { el._fbGave = give; el.value = want === undefined ? x.f.dflt : want; }",
+  "suite": "board-regress",
+  "only": "0.37.0 Edit, the rest",
+  "expect": "a blueprint.s input in Home Assistant.s own picker"
+ },
+ {
+  "name": "rest: an icon cleared is saved as an empty one (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "const now = v === '' && y.f.key === 'icon' && !y.f.name ? undefined : copy(v);",
+  "replace": "const now = copy(v);",
+  "suite": "board-regress",
+  "only": "0.37.0 Edit, the rest",
+  "expect": "cleared in the picker it is no icon"
+ },
+ {
+  "name": "rest: a setup-flow helper has no Edit (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "      return (!!HELPER_TUNE[n.domain] && this._entMap.has(n.key)) || !!this._tuneEntryOf(n);",
+  "replace": "      return (!!HELPER_TUNE[n.domain] && this._entMap.has(n.key));",
+  "suite": "board-regress",
+  "only": "0.37.0 Edit, the rest",
+  "expect": "a helper set up through a form in Settings has an Edit tab"
+ },
+ {
+  "name": "rest: the options flow read is left open (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "        if (f) await this._w.flowClose(f);",
+  "replace": "        void f;",
+  "suite": "board-regress",
+  "only": "0.37.0 Edit, the rest",
+  "expect": "reading the form opened its options flow and gave it up again"
+ },
+ {
+  "name": "rest: the form is handed the board's own values (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "if (el._fbGave !== give) { el._fbGave = give; el.data = copy(t.draft); }",
+  "replace": "if (el._fbGave !== give) { el._fbGave = give; el.data = t.draft; }",
+  "suite": "board-regress",
+  "only": "0.37.0 Edit, the rest",
+  "expect": "a helper set up through a form in Settings has an Edit tab"
+ },
+ {
+  "name": "rest: the form is taken at its word before a touch (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "        if (!it || it.ro || !box._fbTouched) return;",
+  "replace": "        if (!it || it.ro) return;",
+  "suite": "board-regress",
+  "only": "0.37.0 Edit, the rest",
+  "expect": "what the form says before a touch is no edit"
+ },
+ {
+  "name": "rest: a setup-flow helper is saved as a config (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "(t.kind === 'entry' ? { entry: t.entry, on: t.base, to: t.draft, name: t.name, t } : t.kind === 'helper' ?",
+  "replace": "(t.kind === 'never' ? { entry: t.entry, on: t.base, to: t.draft, name: t.name, t } : t.kind === 'helper' ?",
+  "suite": "board-regress",
+  "only": "0.37.0 Edit, the rest",
+  "expect": "Save answers the helper.s own options form"
+ },
+ {
+  "name": "rest: the function's Edit opens every helper's form (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": ".filter((n) => this._canTune(n) && !this._tuneEntryOf(n)).map((n) => n.key);",
+  "replace": ".filter((n) => this._canTune(n)).map((n) => n.key);",
+  "suite": "board-regress",
+  "only": "0.37.0 Edit, the rest",
+  "expect": "the function.s own Edit reads no helper.s form"
+ },
+ {
+  "name": "rest: a helper's Open in Home Assistant is the main button (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "ha = (x) => tab && (x.act === 'open' || x.act === 'edit') && n.domain !== 'device'",
+  "replace": "ha = (x) => tab && x.act === 'open' && n.domain !== 'device'",
+  "suite": "board-regress",
+  "only": "0.37.0 Edit, the rest",
+  "expect": "a helper with an Edit tab has Home Assistant.s own dialog as Open in Home Assistant"
+ },
+ {
+  "name": "rest: a double-click on a helper opens Home Assistant's dialog (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "if (n.kind !== 'nodered' && n.kind !== 'tool' && !this._bldHas(n.key) && this._canTune(n)) { if (this._sel !== n.key)",
+  "replace": "if ((n.domain === 'automation' || n.domain === 'script') && n.kind !== 'nodered' && !this._bldHas(n.key) && this._canTune(n)) { if (this._sel !== n.key)",
+  "suite": "board-regress",
+  "only": "0.37.0 Edit, the rest",
+  "expect": "a double-click on a helper opens its Edit"
+ },
+ {
+  "name": "rest: the form's choices aren't in Home Assistant's words (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "      el.localizeValue = (key) => say(`component.${t.dom}.selector.${key}`);",
+  "replace": "      el.localizeValue = undefined;",
+  "suite": "board-regress",
+  "only": "0.37.0 Edit, the rest",
+  "expect": "a helper set up through a form in Settings has an Edit tab"
  }
 ]

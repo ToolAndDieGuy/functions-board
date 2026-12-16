@@ -5106,8 +5106,8 @@ test('0.24.0 Tune panel: edit in place, Try in sandbox and back, Save and Undo, 
     first.heads.join('|') === 'When|Only if|Then' && first.lines.length === 5 && first.lines[0] === 'Movement Backyard has been off for []' && /closed/i.test(first.lines[1]) && first.lines[3] === 'Wait []' && /Bed light, brightness pct \[\]$/i.test(first.lines[4]), first);
   check('0.37.0 ... a control where each number and time is, in the order it happens, each with a pin after it and its unit; a step with nothing to tune is a quiet line',
     first.knobs.join() === [['triggers', 0, 'for'], ['actions', 1, 'delay'], ['actions', 2, 'data', 'brightness_pct']].map((x) => JSON.stringify(x)).join() && first.pins === 'false,false,false' && first.quiet === 2 && first.unit === '%', first);
-  check('0.37.0 ... its name and status at the top; none of the buttons the panel has already, no folds, no Configure, no step switches, its name and run mode not listed until asked for',
-    first.title === 'Bed light: motion off' && first.status === 'On' && first.old === 0 && !first.frame && first.add && first.sets === 0 && /Change a value where it is/.test(first.lead), first);
+  check('0.37.0 ... its name and status at the top; none of the buttons the panel has already, no folds, no Configure, no step switches; its name, description and run mode under Settings (b10: always there)',
+    first.title === 'Bed light: motion off' && first.status === 'On' && first.old === 0 && !first.frame && first.add && first.sets === 4 && /Change a value where it is/.test(first.lead), first);
   check('0.24.0 ... Save is off until something changes, and says why', first.save && /Nothing changed/.test(first.why), first);
 
   // a duration (the trigger's for), a step switched off (the condition), a service's number (brightness)
@@ -5211,9 +5211,9 @@ test('0.24.0 Tune panel: a blueprint\'s inputs, and one set up in YAML', async (
   await editBox(page, BP);
   await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._$.drawer.querySelector('.tune .tbpf')) || null), 8000);
   const v = await el(page, (bb) => ({ note: (bb._$.drawer.querySelector('.tune .tnote') || {}).textContent, labels: [...bb._$.drawer.querySelectorAll('.tune .town .tbpf .fbl')].map((x) => x.textContent), pins: bb._$.drawer.querySelectorAll('.tune .town .tbpf [data-act="tune-pin"]').length,
-    lines: bb._$.drawer.querySelectorAll('.tune .tline, .tune .tgrp').length, sets: bb._$.drawer.querySelectorAll('.tune .tsets').length, add: !!bb._$.drawer.querySelector('.tune [data-act="tune-add"]') }));
-  check('0.24.0 (0.37.0) a blueprint automation shows its inputs (named by the blueprint), a pin on each; its name and description are there to be added; no steps',
-    /Motion-activated Light/.test(v.note) && v.labels.includes('Wait time') && v.pins === v.labels.length && v.lines === 0 && v.sets === 0 && v.add, v);
+    lines: bb._$.drawer.querySelectorAll('.tune .tline, .tune .tgrp').length, own: bb._$.drawer.querySelectorAll('.tune .tgrp, .tune .tline [data-act="tune-st-open"], .tune .taddbox').length, sets: bb._$.drawer.querySelectorAll('.tune .tsets').length, add: !!bb._$.drawer.querySelector('.tune [data-act="tune-add"]') }));
+  check('0.24.0 (0.37.0) a blueprint automation shows its inputs (named by the blueprint), a pin on each; its name and description under Settings; no steps of its own to change',
+    /Motion-activated Light/.test(v.note) && v.labels.includes('Wait time') && v.pins === v.labels.length && v.own === 0 && v.sets === 1 && !v.add, v);
   await el(page, (bb) => { const i = bb._$.drawer.querySelector(`.tune [data-p='${JSON.stringify(['use_blueprint', 'input', 'no_motion_wait'])}']`); const t = bb._tuneItemOf(i.dataset.k); bb._tuneSet(t, bb._tuneFieldOf(t, i.dataset.p), 300); });
   await fbq(page, '.drawer [data-act="tune-try"]').click();
   await until(() => el(page, (bb) => (bb._dw.is('sandbox') && bb._sbx && bb._sbx.eng) || null), 10000);
@@ -5288,7 +5288,7 @@ test('0.24.0 Tune: More menu, a helper\'s settings, pins and the function\'s Tun
   const hd = await el(page, (bb) => bb._tune.cur.items[0].draft);
   check('0.24.0 a helper\'s duration is tuned, written as it was ("00:10:00")', hd.duration === '00:10:00' && hd.name === 'Tune timer', hd);
   const hv = await el(page, (bb) => ({ rows: [...bb._$.drawer.querySelectorAll('.tune .town .tfld')].map((x) => x.dataset.fp.split('|')[1]), cfg: !!bb._$.drawer.querySelector('[data-act="tune-cfg"]'), pins: bb._$.drawer.querySelectorAll('.tune .town [data-act="tune-pin"]').length }));
-  check('0.37.0 a helper\'s Tune is its settings, a pin on each (its name is there to be added); no Configure screen', hv.rows.join() === '["duration"],["restore"]' && hv.pins === 2 && !hv.cfg, hv);
+  check('0.37.0 a helper\'s Tune is its settings, a pin on each (b10: its name and its icon among them); no Configure screen', hv.rows.join() === '["name"],["duration"],["restore"],["icon"]' && hv.pins === 4 && !hv.cfg, hv);
   await fbq(page, `.drawer .tune [data-act="tune-pin"][data-k="${TM}"][data-sig="h#duration"]`).click();
   const pinned1 = await el(page, (bb, k) => { const x = bb._$.drawer.querySelector(`.tune [data-act="tune-pin"][data-k="${k}"][data-sig="h#duration"]`); return { pressed: x.getAttribute('aria-pressed'), on: x.classList.contains('on'), focus: bb.shadowRoot.activeElement === x, draft: bb._tune.cur.items[0].draft.duration }; }, TM);
   check('0.37.0 a pin is pressed where the value is: it says so, keeps the focus, and what was typed stays', pinned1.pressed === 'true' && pinned1.on && pinned1.focus && pinned1.draft === '00:10:00', pinned1);
@@ -5959,8 +5959,8 @@ test('0.37.0 Tune: sentences with knobs, units, one-field durations, not listed,
   // not listed: what else the automation has, a step's values first then its own settings; picked, it's in its place
   await fbq(page, '.drawer .tune [data-act="tune-add"]').click();
   const menu = await el(page, (bb) => ({ title: bb._menuEl.querySelector('.mtitle').textContent, items: [...bb._menuEl.children].slice(1).map((x) => (x.classList.contains('msep') ? '|' : x.textContent)) }));
-  check('0.37.0 Add a value not listed: the states and texts in its steps, said by their step, then its name, description and run mode',
-    menu.title === 'Add a value not listed…' && menu.items.join(';') === 'Movement Backyard turns on: the state it changes to;Turn on Bed Light: effect;|;Name;Description;If it\'s started again while running', menu);
+  check('0.37.0 Add a value not listed: the states and texts in its steps, said by their step (b10: its name, description and run mode are always under Settings)',
+    menu.title === 'Add a value not listed…' && menu.items.join(';') === 'Movement Backyard turns on: the state it changes to;Turn on Bed Light: effect', menu);
   await el(page, (bb, p) => bb._menuEl.querySelector(`[data-act="tune-add-val"][data-p='${p}']`).click(), P(['triggers', 0, 'to']));
   const added = await el(page, (bb, s) => { const i = bb._$.drawer.querySelector(s); return i ? { v: i.value, focus: bb.shadowRoot.activeElement === i, text: i.closest('.tk').classList.contains('ttextk') } : null; }, inp(K, ['triggers', 0, 'to']));
   const tl2 = await lineOf(['triggers', 0]);
@@ -5968,10 +5968,18 @@ test('0.37.0 Tune: sentences with knobs, units, one-field durations, not listed,
   await put(inp(K, ['triggers', 0, 'to']), 'off');
   check('0.37.0 ... and it is changed like any other', (await draft(K)).triggers[0].to === 'off', null);
   await el(page, (bb) => bb._tuneDiscard());
+  const sets = await el(page, (bb) => ({ head: (bb._$.drawer.querySelector('.tune .tsets h4') || {}).textContent, rows: [...bb._$.drawer.querySelectorAll('.tune .tsets .tfld')].map((x) => x.dataset.fp.split('|')[1]), pin: bb._$.drawer.querySelectorAll('.tune .tsets [data-act="tune-pin"]').length, after: !!bb._$.drawer.querySelector('.tune .tgrp ~ .tsets') }));
+  check('0.37.0 (b10) its name, description and run mode are always under Settings, after its steps, each with a pin of its own', sets.head === 'Settings' && sets.rows.join() === '["alias"],["description"],["mode"]' && sets.pin === 3 && sets.after, sets);
+  // the run mode set to queued: how many at once appears (Home Assistant's 10), and written only when it isn't 10
+  await el(page, (bb, k) => { const b = [...bb._$.drawer.querySelectorAll('.tune .tsets [data-act="tune-choice"]')].find((x) => x.dataset.v === 'queued'); b.click(); }, K);
+  const mx = await el(page, (bb, k) => { const i = bb._$.drawer.querySelector(`.tune .tsets [data-p='["max"]']`); return { v: i && i.value, draft: bb._tuneItemOf(k).draft }; }, K);
+  check('0.37.0 (b10) queued or parallel: how many runs at once is there to set, 10 as Home Assistant has it, and no key is written for 10', mx.v === '10' && mx.draft.mode === 'queued' && !('max' in mx.draft), mx);
+  await put(inp(K, ['max']), '3');
+  check('0.37.0 ... another number is written', (await draft(K)).max === 3, await draft(K));
+  await el(page, (bb) => bb._tuneDiscard());
+  // a text added from "not listed" and left unpinned (it isn't listed again next time, below)
   await fbq(page, '.drawer .tune [data-act="tune-add"]').click();
-  await el(page, (bb) => bb._menuEl.querySelector(`[data-act="tune-add-val"][data-p='["alias"]']`).click());
-  const sets = await el(page, (bb) => ({ head: (bb._$.drawer.querySelector('.tune .tsets h4') || {}).textContent, rows: [...bb._$.drawer.querySelectorAll('.tune .tsets .tfld')].map((x) => x.dataset.fp.split('|')[1]), pin: bb._$.drawer.querySelectorAll('.tune .tsets [data-act="tune-pin"]').length }));
-  check('0.37.0 ... its name, added, is under Settings with a pin of its own', sets.head === 'Settings' && sets.rows.join() === '["alias"]' && sets.pin === 1, sets);
+  await el(page, (bb, p) => bb._menuEl.querySelector(`[data-act="tune-add-val"][data-p='${p}']`).click(), P(['actions', 0, 'data', 'effect']));
 
   // a pin on each value: pressed in place, one layout step, the focus kept; a value added and pinned stays shown
   const pinSel = (k, re) => el(page, (bb, [key, r]) => (([...bb._$.drawer.querySelectorAll(`.tune [data-act="tune-pin"][data-k="${key}"]`)].find((b) => new RegExp(r).test(b.dataset.sig)) || {}).dataset || {}).sig, [k, re]);
@@ -5984,8 +5992,8 @@ test('0.37.0 Tune: sentences with knobs, units, one-field durations, not listed,
   await el(page, (bb) => { bb._closeDrawer(); bb._tune.extra.clear(); });
   await editBox(page, K);
   await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._$.drawer.querySelector('.tune .tlines')) || null), 8000);
-  const again = await el(page, (bb, [a, b]) => ({ to: !!bb._$.drawer.querySelector(a), name: !!bb._$.drawer.querySelector(b), sets: bb._$.drawer.querySelectorAll('.tune .tsets').length }), [inp(K, ['triggers', 0, 'to']), inp(K, ['alias'])]);
-  check('0.37.0 a value added and pinned is shown from then on; one added and not pinned is not listed again next time', again.to && !again.name && again.sets === 0, again);
+  const again = await el(page, (bb, [a, b]) => ({ to: !!bb._$.drawer.querySelector(a), name: !!bb._$.drawer.querySelector(b), sets: bb._$.drawer.querySelectorAll('.tune .tsets').length }), [inp(K, ['triggers', 0, 'to']), inp(K, ['actions', 0, 'data', 'effect'])]);
+  check('0.37.0 a value added and pinned is shown from then on; one added and not pinned is not listed again next time', again.to && !again.name && again.sets === 1, again);
   await fbq(page, `.drawer .tune [data-act="tune-pin"][data-sig="${toSig}"]`).click();
   check('0.37.0 ... pressed again, it is unpinned (and not listed again, unless it was changed)', (await pins()).join() === K + '|' + dSig && !(await el(page, (bb, s) => !!bb._$.drawer.querySelector(s), inp(K, ['triggers', 0, 'to']))), await pins());
 
@@ -8818,5 +8826,139 @@ test('0.37.0 Edit: a step opens as Home Assistant\'s own editor in place; steps 
   check('0.37.0 a pinned module is dragged by its grip to where it should go (the place marked as it moves): one layout step', !!dg && dg.ps.join() === [hit.sig, SIG].join() && /Order of pinned/.test(dg.step) && /tdrag\|tdropa/.test(mark), { dg, mark });
   check('0.37.0 Edit: nothing unknown asked', fake.unknown.length === 0, fake.unknown);
   check('0.37.0 Edit: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+// (0.37.0b10) Edit, the rest: a step dragged among the steps beside it; a blueprint automation's "What it does" and Take
+// control; a helper's icon; a helper set up through a form in Settings, edited in Home Assistant's own form for it.
+// Home Assistant's selector and form are stood in for (they keep what they're handed, the test answers through them).
+test('0.37.0 Edit, the rest: a step dragged; a blueprint\'s What it does and Take control; a helper\'s icon; a setup-flow helper in Home Assistant\'s own form', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  const lid = await openFn(page, /garage/i);
+  await page.evaluate(() => { for (const n of ['ha-selector', 'ha-form']) if (!customElements.get(n)) customElements.define(n, class extends HTMLElement {}); });
+  const K = 'automation.fb_rest', BP = 'automation.backyard_motion_light', G = 'sensor.fb_warmest';
+  const A = [{ action: 'light.turn_on', target: { entity_id: 'light.bed_light' } }, { delay: '00:02:00' }, { action: 'light.turn_off', target: { entity_id: 'light.bed_light' } }];
+  await addPiece(page, fake, K, { alias: 'Rest', triggers: [{ trigger: 'state', entity_id: 'binary_sensor.movement_backyard', to: 'on' }, { trigger: 'time', at: '07:00:00' }], conditions: [{ condition: 'state', entity_id: 'cover.garage_door', state: 'closed' }], actions: A }, [lid]);
+  fake.entities.get(BP).labels = (fake.entities.get(BP).labels || []).concat(lid);
+  const made = await fake._helper('timer', 'create', { name: 'Rest timer', duration: '00:05:00', restore: false });
+  const TM = 'timer.' + made.id;
+  fake.entities.get(TM).labels = [lid];
+  fake.helperEntries.push({ entry_id: 'fbmm1', domain: 'min_max', title: 'Warmest', options: { entity_ids: ['sensor.kitchen_temp', 'sensor.outside_temperature'], type: 'max', round_digits: 1 } });
+  fake.entities.set(G, Object.assign({}, fake.entities.get(TM), { entity_id: G, unique_id: 'fbmm1', platform: 'min_max', config_entry_id: 'fbmm1', original_name: 'Warmest', labels: [lid], id: 'r_fbmm1' }));
+  await fake.setState(G, '21', { friendly_name: 'Warmest' });
+  const asked = [];
+  fake.bpSubstitute = (m) => { asked.push(m); if (m.input.no_motion_wait === 'bad') throw Object.assign(new Error('Missing input'), { code: 'unknown_error' }); return { substituted_config: { triggers: [{ trigger: 'state', entity_id: m.input.motion_entity, from: 'off', to: 'on' }], actions: [{ action: 'light.turn_on', target: m.input.light_target }, { delay: m.input.no_motion_wait }], mode: 'restart' } }; };
+  await el(page, (bb) => { bb._store.changed('reg'); bb._store.changed('cfg:'); return bb._reload(); });
+  await until(() => el(page, (bb, ks) => (bb._model && ks.every((k) => bb._model.nodes.has(k))) || null, [K, BP, TM, G]), 8000);
+  await el(page, (bb) => { bb._undoStack = []; bb._redoStack = []; bb._renderUndo(); });
+  const P = (x) => JSON.stringify(x);
+  const foot = () => el(page, (bb) => bb._$.drawer.querySelector('.tfoot').textContent.replace(/\s+/g, ' ').trim());
+  const draftOf = (k) => el(page, (bb, key) => bb._tuneItemOf(key).draft, k);
+  const answer = (q, value, touch = true) => el(page, (bb, [s, v, t]) => { const b = bb._$.drawer.querySelector(s), e = b && b.firstElementChild; if (!e) return false; if (t) e.dispatchEvent(new Event('pointerdown', { bubbles: true, composed: true })); e.dispatchEvent(new CustomEvent('value-changed', { detail: { value: v }, bubbles: true, composed: true })); return true; }, [q, value, touch]);
+
+  // ---- a step dragged by its grip among the steps of its list
+  await editBox(page, K);
+  await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._$.drawer.querySelector('.tune .tlines')) || null), 8000);
+  const grips = await el(page, (bb) => [...bb._$.drawer.querySelectorAll('.tune .tline')].map((x) => { const g = x.querySelector('.tsgrip'), r = g && g.getBoundingClientRect(), w = x.getBoundingClientRect(); return { key: x.dataset.key, grip: !!g, x: r ? r.left + r.width / 2 : 0, y: r ? r.top + r.height / 2 : 0, top: w.top, bottom: w.bottom }; }));
+  const ga = grips.filter((g) => /^\["actions"/.test(g.key));
+  check('0.37.0 (b10) a step with others beside it has a grip; one alone in its list (the only condition) has none', ga.length === 3 && ga.every((g) => g.grip) && grips.find((g) => g.key === P(['triggers', 0])).grip && grips.find((g) => g.key === P(['conditions', 0])).grip === false, grips);
+  await page.mouse.move(ga[0].x, ga[0].y);
+  await page.mouse.down();
+  await page.mouse.move(ga[0].x, ga[2].bottom - 3, { steps: 6 });
+  const mark = await el(page, (bb) => [...bb._$.drawer.querySelectorAll('.tune .tline')].map((x) => (x.classList.contains('tdrag') ? 'drag' : x.classList.contains('tdropa') ? 'after' : x.classList.contains('tdropb') ? 'before' : '-')).join());
+  await page.mouse.up();
+  const moved = (await draftOf(K)).actions.map((a) => a.action || 'delay');
+  check('0.37.0 (b10) dragged by its grip to the end of its list (where it will go marked as it moves), the step is there in the unsaved changes; the trigger is no place to drop it', moved.join() === 'delay,light.turn_off,light.turn_on' && mark === '-,-,-,drag,-,after' && /change/.test(await foot()), { moved, mark });
+  // ... and only among the steps of its own list: over a trigger (which has a grip of its own), nothing is marked and nothing moves
+  const g2 = await el(page, (bb) => [...bb._$.drawer.querySelectorAll('.tune .tline')].map((x) => { const g = x.querySelector('.tsgrip'), r = g && g.getBoundingClientRect(), w = x.getBoundingClientRect(); return { key: x.dataset.key, x: r ? r.left + r.width / 2 : 0, y: r ? r.top + r.height / 2 : 0, mid: w.top + w.height / 2 }; }));
+  const from = g2.find((g) => /^\["actions",1\]/.test(g.key)), trig = g2.find((g) => /^\["triggers",0/.test(g.key));
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x, trig.mid, { steps: 6 });
+  const mark2 = await el(page, (bb) => [...bb._$.drawer.querySelectorAll('.tune .tgrp[data-key="triggers"] .tline')].some((t) => t.classList.contains('tdropa') || t.classList.contains('tdropb')));
+  await page.mouse.up();
+  check('0.37.0 (b10) a step is dragged only among the steps of its own list: over the trigger nothing is marked, and let go there nothing moves', !mark2 && (await draftOf(K)).actions.map((x) => x.action || 'delay').join() === moved.join() && (await draftOf(K)).triggers[0].trigger === 'state', { mark2, now: (await draftOf(K)).actions });
+  await el(page, (bb) => bb._tuneDiscard());
+
+  // ---- a blueprint automation: what it does with its inputs, and Take control
+  await editBox(page, BP);
+  const b0 = await until(() => el(page, (bb) => { const s = bb._$.drawer.querySelector('.tune .tbpd'); return s && s.querySelector('.tline') ? { heads: [...s.querySelectorAll('.tbph')].map((x) => x.textContent), lines: [...s.querySelectorAll('.tline .tlt')].map((x) => x.textContent), ctl: s.querySelectorAll('.tline input, .tline select, .tline [data-act="tune-pin"], .tline [data-act="tune-step"], .tline [data-act="tune-st-open"], .tsgrip').length, take: (s.querySelector('[data-act="tune-bp-ask"]') || {}).textContent, lead: bb._$.drawer.querySelector('.tune .tleadl').textContent } : null; }), 8000).catch(() => null);
+  check('0.37.0 (b10) a blueprint automation says What it does under its inputs: the blueprint filled in by Home Assistant, as sentences, nothing in them to change', !!b0 && b0.heads.join() === 'When,Then' && b0.lines.length === 3 && /Wait/.test(b0.lines[2]) && b0.ctl === 0 && /Take control/.test(b0.take) && /Change its inputs/.test(b0.lead) && asked.length === 1, { b0, asked: asked.length });
+  // an input changed: what it does is read again with it
+  const n0 = asked.length;
+  await el(page, (bb, [k, p]) => { const t = bb._tuneItemOf(k); bb._tuneSet(t, bb._tuneFieldOf(t, p), 300); }, [BP, JSON.stringify(['use_blueprint', 'input', 'no_motion_wait'])]);
+  const b1 = await until(() => el(page, (bb) => { const l = [...bb._$.drawer.querySelectorAll('.tune .tbpd .tline .tlt')].map((x) => x.textContent); return /5 min/.test(l[2] || '') ? l : null; }), 6000).catch(() => null);
+  check('0.37.0 (b10) an input changed: What it does is read again with it, a moment after', !!b1 && asked.length === n0 + 1 && asked[asked.length - 1].input.no_motion_wait === 300, { b1, n: asked.length });
+  // Take control: asked first, then the automation saved as what the blueprint makes of its inputs now, its name kept
+  await fbq(page, '.drawer .tune [data-act="tune-bp-ask"]').click();
+  const ask = await el(page, (bb) => { const a = bb._$.drawer.querySelector('.tune .tbpask'); return a ? { text: a.querySelector('.tnote').textContent, go: !!a.querySelector('[data-act="tune-bp-take"]:not([disabled])'), cancel: !!a.querySelector('[data-act="tune-bp-ask"]') } : null; });
+  check('0.37.0 (b10) Take control asks first, saying what it means (no longer tied to the blueprint, unsaved input changes included, Undo puts it back)', !!ask && /no longer tied to the blueprint/.test(ask.text) && /Undo/.test(ask.text) && ask.go && ask.cancel && !!fake.autos['4001'].use_blueprint, ask);
+  await fbq(page, '.drawer .tune [data-act="tune-bp-take"]').click();
+  const tk = await until(() => el(page, (bb) => (bb._undoStack.length && bb._dw.is('tune') && bb._$.drawer.querySelector('.tune .tgrp .tline [data-act="tune-st-open"]') ? { step: bb._undoStack[bb._undoStack.length - 1].text, groups: bb._$.drawer.querySelectorAll('.tune .tgrp').length, bpd: !!bb._$.drawer.querySelector('.tune .tbpd'), toast: bb._$.toast.textContent } : null)), 8000).catch(() => null);
+  const st = fake.autos['4001'];
+  check('0.37.0 (b10) Take control saves what the blueprint made of its inputs (the unsaved one included) as the automation\'s own steps, its id and name kept, the blueprint let go', !!st && !st.use_blueprint && st.id === '4001' && typeof st.alias === 'string' && st.alias.length > 0 && st.actions[1].delay === 300 && st.mode === 'restart' && st.triggers.length === 1, st);
+  check('0.37.0 ... one Undo step named for it, and its Edit opens again with its steps to change', !!tk && /Take control of/.test(tk.step) && tk.groups === 3 && !tk.bpd && /an automation of its own now/.test(tk.toast), tk);
+  await el(page, (bb) => bb._undo());
+  await until(() => (fake.autos['4001'].use_blueprint ? true : null), 6000).catch(() => null);
+  check('0.37.0 ... and Undo puts the blueprint back, with the inputs it had', !!fake.autos['4001'].use_blueprint && fake.autos['4001'].use_blueprint.input.no_motion_wait !== 300 && !fake.autos['4001'].actions, fake.autos['4001']);
+  // a blueprint's input shown with Home Assistant's own picker: handed a copy, and nothing it says before a touch is an edit
+  await el(page, (bb) => bb._closeDrawer());
+  await editBox(page, BP);
+  const bsel = `.tune .selbox[data-bp='${BP}|${JSON.stringify(['use_blueprint', 'input', 'light_target'])}']`;
+  await until(() => el(page, (bb, s) => { const b = bb._$.drawer.querySelector(s); return (b && b.firstElementChild && b.firstElementChild.localName === 'ha-selector') || null; }, bsel), 8000);
+  const own = await el(page, (bb, [s, k]) => { const e = bb._$.drawer.querySelector(s).firstElementChild, t = bb._tuneItemOf(k); return e.value !== t.draft.use_blueprint.input.light_target && JSON.stringify(e.value) === JSON.stringify(t.draft.use_blueprint.input.light_target); }, [bsel, BP]);
+  await answer(bsel, { entity_id: 'light.kitchen_lights' }, false);
+  const quiet = await el(page, (bb, k) => { const t = bb._tuneItemOf(k); return t.draft === t.base; }, BP);
+  await answer(bsel, { entity_id: 'light.kitchen_lights' });
+  check('0.37.0 (b10) a blueprint\'s input in Home Assistant\'s own picker: handed a copy, what the picker says before a touch is no edit, and after one it is', own && quiet && (await draftOf(BP)).use_blueprint.input.light_target.entity_id === 'light.kitchen_lights' && /1 change/.test(await foot()), { own, quiet });
+  await el(page, (bb) => bb._tuneDiscard());
+
+  // ---- a helper's icon, with Home Assistant's own icon picker
+  await el(page, (bb, k) => { bb._closeDrawer(); bb._select(null); const e = bb._els.get(k); e.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, composed: true })); }, TM);
+  const dbl = await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._tune.cur ? { key: bb._tune.cur.items[0].key, sel: bb._sel } : null)), 8000).catch(() => null);
+  check('0.37.0 (b10) a double-click on a helper opens its Edit, as on an automation', !!dbl && dbl.key === TM && dbl.sel === TM, dbl);
+  const hbtn = await el(page, (bb) => { const b = bb._$.drawer.querySelector('.iacts [data-act="edit"]'); return b ? { text: b.textContent.trim(), cls: b.className, title: b.title, aria: b.getAttribute('aria-label') } : null; });
+  check('0.37.0 (b10) a helper with an Edit tab has Home Assistant\'s own dialog as Open in Home Assistant: named so, said in full, not the main button', !!hbtn && hbtn.text === 'Home Assistant' && hbtn.title === 'Open in Home Assistant' && hbtn.aria === 'Open in Home Assistant' && /fbb-ha/.test(hbtn.cls) && !/fbb-primary/.test(hbtn.cls), hbtn);
+  await editBox(page, TM);
+  const isel = `.tune .selbox[data-bp='${TM}|${JSON.stringify(['icon'])}']`;
+  await until(() => el(page, (bb, s) => { const b = bb._$.drawer.querySelector(s); return (b && b.firstElementChild && b.firstElementChild.localName === 'ha-selector') || null; }, isel), 8000);
+  const ic0 = await el(page, (bb, s) => { const b = bb._$.drawer.querySelector(s), e = b.firstElementChild; return { sel: Object.keys(e.selector)[0], label: b.closest('.tfld').querySelector('.fbl').textContent, lead: bb._$.drawer.querySelector('.tune .tleadl').textContent }; }, isel);
+  await answer(isel, 'mdi:timer-sand');
+  await fbq(page, '.drawer [data-act="tune-save"]').click();
+  await until(() => ((fake.helperLists.timer.find((x) => x.id === made.id) || {}).icon === 'mdi:timer-sand' ? true : null), 6000).catch(() => null);
+  check('0.37.0 (b10) a helper has its icon among its settings, with Home Assistant\'s own icon picker; saved with the rest through its own update', ic0.sel === 'icon' && ic0.label === 'Icon' && /as in its Home Assistant dialog/.test(ic0.lead) && fake.helperLists.timer.find((x) => x.id === made.id).icon === 'mdi:timer-sand' && fake.helperLists.timer.find((x) => x.id === made.id).duration === '00:05:00', { ic0, item: fake.helperLists.timer.find((x) => x.id === made.id) });
+  await until(() => el(page, (bb) => (!bb._tuneDirty(bb._tune.cur.items[0])) || null), 5000);
+  await answer(isel, '');
+  check('0.37.0 ... and cleared in the picker it is no icon (never an empty one)', !('icon' in (await draftOf(TM))) && /1 change/.test(await foot()), await draftOf(TM));
+  await el(page, (bb) => bb._tuneDiscard());
+
+  // ---- a helper set up through a form in Settings: Home Assistant's own options form for it
+  const tabs = await el(page, (bb, k) => { bb._select(k); bb._inspShow(); return bb._inspTabsOf(bb._model.nodes.get(k)); }, G);
+  await editBox(page, G);
+  const fsel = `.tune .selbox[data-form='${G}']`;
+  await until(() => el(page, (bb, s) => { const b = bb._$.drawer.querySelector(s); return (b && b.firstElementChild && b.firstElementChild.localName === 'ha-form') || null; }, fsel), 8000);
+  const f0 = await el(page, (bb, [s, k]) => { const e = bb._$.drawer.querySelector(s).firstElementChild, t = bb._tuneItemOf(k); return { names: (e.schema || []).map((x) => x.name), data: JSON.parse(JSON.stringify(e.data)), copy: e.data !== t.draft, label: e.computeLabel({ name: 'round_digits' }), lv: typeof e.localizeValue, lead: bb._$.drawer.querySelector('.tune .tleadl').textContent, try: !!bb._$.drawer.querySelector('[data-act="tune-try"]'), kind: t.kind }; }, [fsel, G]);
+  check('0.37.0 (b10) a helper set up through a form in Settings has an Edit tab: Home Assistant\'s own options form for it, with the form\'s fields and a copy of what they hold', tabs.includes('tune') && f0.kind === 'entry' && f0.names.join() === 'entity_ids,type,round_digits' && f0.data.type === 'max' && f0.data.round_digits === 1 && f0.copy && f0.label === 'Round digits' && f0.lv === 'function' && /own form/.test(f0.lead) && !f0.try, { tabs, f0 });
+  check('0.37.0 ... reading the form opened its options flow and gave it up again: nothing left open', Object.keys(fake._hlpFlows || {}).length === 0 && /Nothing changed yet/.test(await foot()), Object.keys(fake._hlpFlows || {}));
+  await answer(fsel, { entity_ids: ['sensor.kitchen_temp', 'sensor.outside_temperature'], type: 'min', round_digits: 1 }, false);
+  const fq = await el(page, (bb, k) => { const t = bb._tuneItemOf(k); return t.draft === t.base; }, G);
+  await answer(fsel, { entity_ids: ['sensor.kitchen_temp', 'sensor.outside_temperature'], type: 'min', round_digits: 1 });
+  await fbq(page, '.drawer .tfoot [data-act="tune-review"]').click();
+  const frv = await el(page, (bb) => [...bb._$.drawer.querySelectorAll('.trev li:not(.trimp)')].map((x) => x.textContent));
+  check('0.37.0 (b10) what the form says before a touch is no edit; a change made in it is the unsaved change, said in Review', fq && (await draftOf(G)).type === 'min' && frv.length === 1 && /Type/.test(frv[0]) && /max/.test(frv[0]) && /min/.test(frv[0]), { fq, frv });
+  await fbq(page, '.drawer [data-act="tune-save"]').click();
+  const fs = await until(() => el(page, (bb) => (bb._undoStack.length && /Edit Warmest/.test(bb._undoStack[bb._undoStack.length - 1].text) ? bb._undoStack[bb._undoStack.length - 1].text : null)), 8000).catch(() => null);
+  const opt = () => fake.helperEntries.find((e) => e.entry_id === 'fbmm1').options;
+  check('0.37.0 (b10) Save answers the helper\'s own options form with it (through the gateway): one Undo step', !!fs && opt().type === 'min' && opt().round_digits === 1 && opt().entity_ids.length === 2, { fs, opt: opt() });
+  await el(page, (bb) => bb._undo());
+  await until(() => (opt().type === 'max' ? true : null), 6000).catch(() => null);
+  check('0.37.0 ... and Undo answers it with what it had', opt().type === 'max', opt());
+  // the function's own Edit doesn't open every helper's form
+  await el(page, (bb) => { bb._select(null); return bb._openFnTune(); });
+  await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._tune.cur && bb._tune.cur.mode === 'fn') || null), 8000);
+  check('0.37.0 (b10) the function\'s own Edit reads no helper\'s form (that would open its options flow): a setup-flow helper is edited in its own panel', await el(page, (bb, k) => !bb._tune.cur.items.some((t) => t.key === k || t.kind === 'entry'), G), null);
+  check('0.37.0 Edit, the rest: nothing unknown asked', fake.unknown.length === 0, fake.unknown);
+  check('0.37.0 Edit, the rest: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
