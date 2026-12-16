@@ -21289,12 +21289,12 @@
  },
  "nested_fn": {
   "ok": true,
-  "source": "{{ device_attr(device_id('light.porch'), 'name') }}",
+  "source": "{{ min(max(states('sensor.t') | float(0), 2), 30) }}",
   "spans": true,
   "tags": [
    [
     0,
-    51,
+    52,
     "out"
    ]
   ],
@@ -21308,13 +21308,68 @@
         {
          "args": [
           {
+           "args": [
+            {
+             "l": 1,
+             "s": [
+              38,
+              39
+             ],
+             "t": "Const",
+             "value": 0
+            }
+           ],
+           "dyn_args": null,
+           "dyn_kwargs": null,
+           "kwargs": [],
+           "l": 1,
+           "name": "float",
+           "node": {
+            "args": [
+             {
+              "l": 1,
+              "s": [
+               18,
+               28
+              ],
+              "t": "Const",
+              "value": "sensor.t"
+             }
+            ],
+            "dyn_args": null,
+            "dyn_kwargs": null,
+            "kwargs": [],
+            "l": 1,
+            "node": {
+             "ctx": "load",
+             "l": 1,
+             "name": "states",
+             "s": [
+              11,
+              17
+             ],
+             "t": "Name"
+            },
+            "s": [
+             11,
+             29
+            ],
+            "t": "Call"
+           },
+           "s": [
+            11,
+            40
+           ],
+           "t": "Filter"
+          },
+          {
            "l": 1,
            "s": [
-            25,
-            38
+            42,
+            43
            ],
            "t": "Const",
-           "value": "light.porch"
+           "value": 2
           }
          ],
          "dyn_args": null,
@@ -21324,27 +21379,27 @@
          "node": {
           "ctx": "load",
           "l": 1,
-          "name": "device_id",
+          "name": "max",
           "s": [
-           15,
-           24
+           7,
+           10
           ],
           "t": "Name"
          },
          "s": [
-          15,
-          39
+          7,
+          44
          ],
          "t": "Call"
         },
         {
          "l": 1,
          "s": [
-          41,
-          47
+          46,
+          48
          ],
          "t": "Const",
-         "value": "name"
+         "value": 30
         }
        ],
        "dyn_args": null,
@@ -21354,23 +21409,23 @@
        "node": {
         "ctx": "load",
         "l": 1,
-        "name": "device_attr",
+        "name": "min",
         "s": [
          3,
-         14
+         6
         ],
         "t": "Name"
        },
        "s": [
         3,
-        48
+        49
        ],
        "t": "Call"
       }
      ],
      "s": [
       3,
-      48
+      49
      ],
      "t": "Output"
     }
@@ -21378,7 +21433,7 @@
    "l": 1,
    "s": [
     0,
-    51
+    52
    ],
    "t": "Template"
   }

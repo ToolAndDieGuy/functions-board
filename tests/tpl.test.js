@@ -48,7 +48,7 @@ const flat = (k) => tplSteps(ex(k).steps);
   check('0.17.0 a filter in a sum shows what it applies to: (a + b) / 2 | round(1) rounds only the 2',
     /divided by \(2, then rounded to one decimal place\)/.test(ex('precedence').summary), ex('precedence').summary);
   check('0.37.0 a list of states is "one of" them; a function inside another is said by its name, its words kept for the outer one',
-    /is one of “on”, “unavailable”\.$/.test(ex('is_state_list').summary) && /^Gives device_attr\(device_id\(“light\.porch”\), “name”\): a detail of a device/.test(ex('nested_fn').summary), [ex('is_state_list').summary, ex('nested_fn').summary]);
+    /is one of “on”, “unavailable”\.$/.test(ex('is_state_list').summary) && /^Gives min\(max\(.*, 2\), 30\): the smallest of the values\.$/.test(ex('nested_fn').summary), [ex('is_state_list').summary, ex('nested_fn').summary]);
   const co = flat('count_on');
   check('0.17.0 a name set before is known, so its value shows; the test inside select is said in words',
     co.some((s) => s.text === 'then keeping each one that has the state “on”') && co.some((s) => s.text === 'Writes n (set above)' && s.probe), co.map((s) => s.text));

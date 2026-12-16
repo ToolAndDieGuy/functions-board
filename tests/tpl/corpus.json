@@ -40,5 +40,5 @@
  "trap_map_default": "{{ [states('sensor.a'), states('sensor.u')] | map('float') | sum }}",
  "trap_last_changed": "{{ states.light.porch.last_changed is not none }}",
  "is_state_list": "{{ is_state('light.porch', ['on', 'unavailable']) }}",
- "nested_fn": "{{ device_attr(device_id('light.porch'), 'name') }}"
+ "nested_fn": "{{ min(max(states('sensor.t') | float(0), 2), 30) }}"
 }
