@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.37.0b5 (2026-12-16)
+## 0.37.0b5 (2026-12-15)
 
 ### Added
 - **A box's Tune, History and Where used are tabs of one panel**, with a new **Overview** first: what the box is and
