@@ -15,6 +15,25 @@ export const causePart = {
        step (the chain's step picked), lit (this chain lit the board), back (History as it was left),
        busy, err, users, rows (a read's answers, by entity and window) }.
        ====================================================================================================== */
+    // what this part plugs into the board (core's _plugs() says what each piece is for)
+    plug() {
+      return {
+        actions: {
+          'cause': () => { this._openCause(this._sel); },
+          'cause-pick': (el) => { this._causePick(+el.dataset.i); },
+          'cause-step': (el) => { this._causeAt(+el.dataset.i); },
+          'tl-first': (el) => { this._tlGo(el.dataset.tl, 'first'); },
+          'tl-back': (el) => { this._tlGo(el.dataset.tl, 'back'); },
+          'tl-fwd': (el) => { this._tlGo(el.dataset.tl, 'forward'); },
+          'tl-last': (el) => { this._tlGo(el.dataset.tl, 'last'); },
+          'cause-on': () => { this._causeOn(); },
+          'cause-back': () => { this._causeBack(); },
+          'cause-light': () => { this._causeLight(); },
+          'cause-trace': (el) => { this._causeTrace(el.dataset.key, el.dataset.rid); },
+          'cause-go': (el) => { this._findGo(el.dataset.key, el.dataset.label); },
+        },
+      };
+    },
     // o.at (ms): the change or run nearest that moment is the one picked (Why? asked of a row of History), else the
     // newest. o.back: History is as it was left, to go back to.
     async _openCause(key, o = {}) {

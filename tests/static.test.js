@@ -165,6 +165,8 @@ check('no ingress session is made, and no ingress cookie written', ingress.lengt
   for (const f of boardFiles) {
     for (const m of f.text.matchAll(/^ {4}(get |set |static |async )?([_a-zA-Z$][\w$]*)\s*\([^)]*\)\s*\{/gm)) {
       const k = (m[1] === 'get ' || m[1] === 'set ' ? m[1] : '') + m[2];
+      // (a part's plug() isn't a method of the board: each part has one, and core collects them)
+      if (k === 'plug' && f.part !== 'core') continue;
       seen.set(k, (seen.get(k) || 0) + 1);
     }
   }
@@ -439,10 +441,18 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
 // 0.10.0: what every button does is in one table per view (_actionTables): every action a button, a menu item or the
 // box's bar names has a handler there, and every handler there is used. And an undo step is made in one place.
 {
-  const t0 = coreSrc.indexOf('    _actionTables() {'), t1 = coreSrc.indexOf('\n    }\n', t0), tables = coreSrc.slice(t0, t1);
+  // (0.37.0) a part's table is in its own plug() (ui/<part>.js, `actions: {`); core keeps its own (the canvas, the
+  // drawer, dialogs) in _actionTables(), which joins them all
+  const t0 = coreSrc.indexOf('    _actionTables() {'), t1 = coreSrc.indexOf('\n    }\n', t0), coreTables = coreSrc.slice(t0, t1);
+  const partTables = uiFiles.map((f) => { const a = f.text.indexOf('\n        actions: {\n'), p0 = f.text.indexOf('\n    plug() {\n'); return a > p0 && p0 > 0 ? { part: f.rel.slice(3, -3), text: f.text.slice(a, f.text.indexOf('\n        },\n', a)) } : null; }).filter(Boolean);
+  const tables = coreTables + partTables.map((x) => x.text).join('\n');
   const handled = [...tables.matchAll(/^ {10}'([a-z0-9-]+)': /gm)].map((m) => m[1]);
-  const views = [...tables.matchAll(/^ {8}([a-z]+): \{$/gm)].map((m) => m[1]);
-  check('found the action tables, one per view', t0 > 0 && views.length >= 8 && handled.length > 140, { views, handled: handled.length });
+  const views = [...coreTables.matchAll(/^ {8}([a-z]+): \{$/gm)].map((m) => m[1]).concat(partTables.map((x) => x.part));
+  check('found the action tables: core\'s own, and one in each part\'s plug() that has buttons', t0 > 0 && views.join().startsWith('canvas,drawer,dialogs,') && partTables.length >= 18 && handled.length > 140
+    && uiFiles.every((f) => (f.text.match(/\n {8}actions: \{\n/g) || []).length <= 1) && /this\._plugs\(\)\.forEach\(\(p\) => \{ if \(p\.actions\) tables\[p\.part\] = p\.actions; \}\);/.test(coreTables), { views, handled: handled.length });
+  // nothing in core names a part for what it plugs in: no part's table, state, field handler or page is listed there
+  const byName = [/_(?:ol|health|lm|snaps|tune|diag|ver|tw|rep|bld|sbx|arw|fn|mgr|tx)(?:Change|Input)\(/, /\.mode\('(?:debug|sandbox|tune)'/, /_pageDraw\(name\) \{ return \(\{/].filter((re) => re.test(coreSrc)).map(String);
+  check('core asks the parts\' plugs (state, actions, change, input, leave, pages) and names no part for them', byName.length === 0 && /_plugs\(\) \{ return this\._plugList/.test(coreSrc) && /BoardClass\.plugs = plugs;/.test(readFront('ui/mix.js')), byName);
   const named = new Set([
     ...[...cls.matchAll(/data-act="([a-z0-9-]+)"/g)].map((m) => m[1]),
     ...[...cls.matchAll(/\bact: '([a-z0-9-]+)'/g)].map((m) => m[1]),
@@ -477,19 +487,19 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
   const { PARTS } = require(path.join(FRONT, 'lib', 'registry.js'));
   const owner = new Map();
   Object.entries(PARTS).forEach(([p, d]) => d.owns.forEach((f) => owner.set(f, p)));
-  const tablePart = new Map(Object.entries(PARTS).filter(([, d]) => d.table).map(([p, d]) => [d.table, p]));
   const bad = [], outside = [], seenParts = new Set();
   for (const f of boardFiles) {
     const lines = f.text.split('\n');
-    let part = null, method = null, table = null;
+    let part = null, method = null;
     lines.forEach((l, i) => {
       const h = /^ {7}part: ([a-z]+):/.exec(l);
       if (h) { part = h[1]; seenParts.add(part); return; }
       const m = /^ {4}(?:async |get |set |static )?([_a-zA-Z$][\w$]*)\s*\([^)]*\)\s*\{/.exec(l);
-      if (m) { method = m[1]; table = null; if (!part || part !== f.part) outside.push(`${f.rel}:${method}`); }
-      if (method === '_actionTables') { const t = /^ {8}([a-z]+): \{$/.exec(l); if (t) table = t[1]; }
-      if (!method || method === '_init' || method === '_relang' || method === 'constructor') return;
-      const who = method === '_actionTables' && table ? tablePart.get(table) || 'core' : part;
+      if (m) { method = m[1]; if (!part || part !== f.part) outside.push(`${f.rel}:${method}`); }
+      // (0.37.0: a part's state is made in its own plug(), so core's _init has no leave to touch it; _relang clears
+      // every part's by deleting whatever the board holds)
+      if (!method || method === '_relang' || method === 'constructor') return;
+      const who = part;
       for (const x of l.matchAll(/this\.(_[a-zA-Z$][\w$]*)\b(?!\s*\()/g)) {
         const o = owner.get(x[1]);
         if (o && o !== who) bad.push(`${x[1]} (${o}'s) in ${method} (${who}), ${f.rel}:${i + 1}`);
@@ -497,7 +507,7 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
     });
   }
   check('the board\'s class is in parts, every method in one, each part in PARTS (or core)', outside.length === 0 && seenParts.has('core') && Object.keys(PARTS).every((p) => seenParts.has(p)) && [...seenParts].every((p) => p === 'core' || PARTS[p]), { outside, seenParts: [...seenParts] });
-  check('a part\'s own state is used only by its own methods and its view\'s actions', bad.length === 0, bad.slice(0, 10));
+  check('a part\'s own state is used only by its own code (its methods and its plug: core\'s _init included)', bad.length === 0, bad.slice(0, 10));
   const twice = [...owner.keys()].filter((f) => Object.values(PARTS).filter((d) => d.owns.includes(f)).length > 1);
   check('no state is owned by two parts', twice.length === 0, twice);
 }
@@ -510,7 +520,7 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
 {
   const { PARTS, CORE, USES, LIBS, SERVICES, MAKES, CYCLES } = require(path.join(FRONT, 'lib', 'registry.js'));
   const { scanParts, scanLibs, cycles, boardFiles: readBoard } = require('./lib/depscan');
-  const scan = scanParts(readBoard(), PARTS), libs = scanLibs();
+  const scan = scanParts(readBoard()), libs = scanLibs();
   const offers = (p) => (p === 'core' ? CORE.offers : (PARTS[p] || {}).offers) || [];
   const names = ['core', ...Object.keys(PARTS)];
   check('the registry names every part, each with what it owns and offers', Object.values(PARTS).every((d) => Array.isArray(d.owns) && Array.isArray(d.offers)) && Array.isArray(CORE.offers) && scan.partOf.size > 1000 && scan.sites.length > 800, { methods: scan.partOf.size, uses: scan.sites.length });

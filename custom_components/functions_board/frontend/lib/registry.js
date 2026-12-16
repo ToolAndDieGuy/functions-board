@@ -3,11 +3,9 @@
 
    The board's class is in parts (0.10.0): each a block of its methods under a "part:" heading, in its own ui/<part>.js
    (core in board-core.js). For each part:
-     owns    its own state: used only by its own methods and by its view's action table; _init declares every piece
-             of state and _relang clears it. What no part owns is core's shared state (the store and its maps, the
-             open function and its model, the board's modes, the page).
-     table   its view's action table in core's _actionTables(): what its buttons do. A table's handlers are the
-             part's own code.
+     owns    its own state: used only by its own code (its plug() makes it when the board starts; _relang clears
+             it). What no part owns is core's shared state (the store and its maps, the open function and its
+             model, the board's modes, the page).
      offers  its public surface, written by hand: the methods another part (or core) may use. Anything else is the
              part's own business and can change freely.
    CORE.offers is core's surface for the parts, the same way.
@@ -17,74 +15,74 @@
 
    tests/static.test.js holds all of it on every push: a part uses only what another offers; everything offered is
    used; USES and LIBS are what the code does. So a new dependency is two visible lines in this file (the method
-   offered, the use logged), a new module is its file and its entry here, and what a change can reach is read off the
-   map. Nothing loads this file in the browser: it is for people, the tests and the tools.
+   offered, the use logged), and what a change can reach is read off the map. A new part is its own file (with its
+   plug(): its state, its buttons' actions, what it hears, its pages), its line where the parts are mixed in
+   (functions-board.js) and its entry here; nothing in core names it. Nothing loads this file in the browser: it is for people, the tests and the tools.
 
    Adding a use of another part's method: if it isn't offered yet, add it to that part's offers (think first: is it
    meant for others?), then run  node scripts/gen_registry.js.  Removing the last use of an offered method: take it
    out of offers. */
 export const PARTS = {
   list: {
-    owns: ['_findQ'], table: 'list',
-    offers: ['_findClear', '_findGo', '_findInput', '_fnName', '_renderList'],
+    owns: ['_findQ'],
+    offers: ['_findClear', '_findGo', '_fnName', '_renderList'],
   },
   functions: {
-    owns: ['_watch', '_fnIcon', '_fnColor'], table: 'create',
+    owns: ['_watch', '_fnIcon', '_fnColor'],
     offers: ['_captureMatch', '_captured', '_deleteFnDialog', '_deleteGo', '_deleteItemDialog', '_deleteItems',
-      '_dropCategories', '_endCapture', '_fnChange', '_fnInput', '_fnModal', '_hideFunction', '_isWatched', '_label',
-      '_labelCount', '_labelMany', '_labelStep', '_resumeCapture', '_rewatch', '_saveFn', '_takeOff', '_unlabel'],
+      '_dropCategories', '_endCapture', '_fnModal', '_hideFunction', '_isWatched', '_label', '_labelCount',
+      '_labelMany', '_labelStep', '_resumeCapture', '_rewatch', '_saveFn', '_takeOff', '_unlabel'],
   },
   manager: {
-    owns: ['_mgr', '_pick'], table: 'manager',
-    offers: ['_leftAddMenu', '_leftNew', '_leftTo', '_mgrChange', '_mgrInput', '_mgrPage', '_openManager',
-      '_pickIcon', '_pickIndex', '_scanRoles'],
+    owns: ['_mgr', '_pick'],
+    offers: ['_leftAddMenu', '_leftNew', '_leftTo', '_openManager', '_pickIcon', '_pickIndex', '_scanRoles'],
   },
   problems: {
-    owns: ['_probs', '_checkRes', '_probScanning', '_chkEdit', '_probMore'], table: 'problems',
+    owns: ['_probs', '_checkRes', '_probScanning', '_chkEdit', '_probMore'],
     offers: ['_applyCheckProblems', '_checkCompact', '_checkName', '_checkResOf', '_checkStart', '_checksSoon',
       '_chkStepText', '_clearCheckRes', '_conflictText', '_noteProblems', '_openProblems', '_probBadge', '_probChip',
       '_probCount', '_probCtx', '_probDismiss', '_probSig', '_probText', '_probTitle', '_renderChecks', '_runChecks',
       '_scanProblems', '_splitProbs'],
   },
   tools: {
-    owns: ['_pendingTest', '_tw', '_monSubs', '_monData', '_monCount', '_monKind', '_testLog', '_msgs', '_impactTok'], table: 'tools',
+    owns: ['_pendingTest', '_tw', '_monSubs', '_monData', '_monCount', '_monKind', '_testLog', '_msgs', '_impactTok'],
     offers: ['_canTest', '_condTitle', '_monitorDlg', '_mountFields', '_openImpact', '_renderMons', '_renderWhy',
-      '_startMonitors', '_stopMonitors', '_stopWatches', '_testChange', '_testConds', '_testCondsSoon', '_testDialog',
-      '_testsSince', '_toolHTML', '_toolNodes', '_watchDrawer', '_watchModal', '_watching'],
+      '_startMonitors', '_stopMonitors', '_stopWatches', '_testConds', '_testCondsSoon', '_testDialog', '_testsSince',
+      '_toolHTML', '_toolNodes', '_watchDrawer', '_watchModal', '_watching'],
   },
   debug: {
-    owns: ['_dbg', '_dbgSel', '_dbgFlt', '_dbgSeq'], table: 'debug',
+    owns: ['_dbg', '_dbgSel', '_dbgFlt', '_dbgSeq'],
     offers: ['_dbgFollow', '_dbgNote', '_dbgOnly', '_dbgResume', '_dbgStates', '_dbgStep', '_dbgStop', '_loadRuns',
       '_openDebug', '_showRun'],
   },
   arrows: {
-    owns: ['_arw', '_tt'], table: 'arrows',
-    offers: ['_arwChange', '_arwDone', '_arwInput', '_clearEdgeSel', '_edgeHover', '_edgeHoverEnd', '_edgeTitle',
-      '_endLink', '_linkDialog', '_linkMove', '_linkPreview', '_startLink', '_ttPointerMove', '_ttPointerOut'],
+    owns: ['_arw', '_tt'],
+    offers: ['_arwDone', '_clearEdgeSel', '_edgeHover', '_edgeHoverEnd', '_edgeTitle', '_endLink', '_linkDialog',
+      '_linkMove', '_linkPreview', '_startLink', '_ttPointerMove', '_ttPointerOut'],
   },
   sandbox: {
-    owns: [], table: 'sandbox',
+    owns: [],
     offers: ['_clearLit', '_devIdsIn', '_devOfEnt', '_devTrigs', '_entOfReg', '_flowArea', '_flowGo', '_flowPlay',
       '_flowStep', '_lightSteps', '_litBar', '_openLitTrace', '_openSandbox', '_paintFlow', '_readDevTrig', '_readZw',
-      '_renderSbx', '_sbxAction', '_sbxChange', '_sbxDo', '_sbxEnd', '_sbxIntro', '_sbxOn', '_sbxPick', '_sbxRec',
-      '_sbxRewind', '_sbxStep', '_sbxTest', '_sbxTpl', '_sbxValOpts', '_sceneCfg', '_zwDevIds', '_zwFor'],
+      '_renderSbx', '_sbxAction', '_sbxDo', '_sbxIntro', '_sbxOn', '_sbxPick', '_sbxRec', '_sbxRewind', '_sbxStep',
+      '_sbxTest', '_sbxTpl', '_sbxValOpts', '_sceneCfg', '_zwDevIds', '_zwFor'],
   },
   builders: {
-    owns: ['_bld'], table: 'builders',
-    offers: ['_bldChange', '_bldEdit', '_bldEntry', '_bldHas', '_bldInput', '_bldLabel'],
+    owns: ['_bld'],
+    offers: ['_bldEdit', '_bldEntry', '_bldHas', '_bldLabel'],
   },
   explain: {
-    owns: ['_tx'], table: 'explain',
-    offers: ['_txClosed', '_txInput', '_txOpen'],
+    owns: ['_tx'],
+    offers: ['_txClosed', '_txOpen'],
   },
   wizard: {
-    owns: ['_tsw'], table: 'wizard',
-    offers: ['_twChange', '_twClosed', '_twFromHelper', '_twInput', '_twOpen', '_twPage', '_twRead'],
+    owns: ['_tsw'],
+    offers: ['_twClosed', '_twFromHelper', '_twOpen', '_twRead'],
   },
   versions: {
-    owns: ['_verPending', '_verUrlDone', '_verSnaps', '_verDelPlan', '_verCmp'], table: 'versions',
-    offers: ['_openVersions', '_renderVersions', '_renderVtabs', '_restoreFn', '_verCfg', '_verChange', '_verFromUrl',
-      '_verList', '_verMembers', '_verOK', '_verRefresh', '_verSnapshot', '_verWhen', '_vert'],
+    owns: ['_verPending', '_verUrlDone', '_verSnaps', '_verDelPlan', '_verCmp'],
+    offers: ['_openVersions', '_renderVersions', '_renderVtabs', '_restoreFn', '_verCfg', '_verFromUrl', '_verList',
+      '_verMembers', '_verOK', '_verRefresh', '_verSnapshot', '_verWhen', '_vert'],
   },
   nodered: {
     owns: ['_nrCache', '_nrWait'],
@@ -92,54 +90,54 @@ export const PARTS = {
   },
   diagnostics: {
     owns: [],
-    offers: ['_aboutModal', '_diagChange', '_diagGo', '_diagModal'],
+    offers: ['_aboutModal', '_diagGo', '_diagModal'],
   },
   replace: {
-    owns: ['_rep'], table: 'replace',
-    offers: ['_repChange', '_repClosed', '_repInput', '_repOpen', '_repPage'],
+    owns: ['_rep'],
+    offers: ['_repOpen'],
   },
   snaps: {
-    owns: ['_snr'], table: 'snaps',
-    offers: ['_snapClosed', '_snapPage', '_snapWhen', '_snapsChange'],
+    owns: ['_snr'],
+    offers: ['_snapWhen'],
   },
   tune: {
-    owns: ['_tune'], table: 'tune',
-    offers: ['_canTune', '_openFnTune', '_openTune', '_tuneChange', '_tuneDraw', '_tuneHolds', '_tuneInput',
-      '_tuneLeave', '_tunePins', '_tunePresetCancel', '_tunePresetOk', '_tuneRefresh', '_tuneUnsaved'],
+    owns: ['_tune'],
+    offers: ['_canTune', '_openFnTune', '_openTune', '_tuneDraw', '_tuneHolds', '_tunePins', '_tunePresetCancel',
+      '_tunePresetOk', '_tuneRefresh', '_tuneUnsaved'],
   },
   health: {
-    owns: ['_hh', '_hhSum', '_hhSumBusy', '_hhTrueKept', '_hhTrueBusy'], table: 'health',
-    offers: ['_healthChange', '_hhClosed', '_hhPage', '_hhPrime', '_hhRunLine', '_hhRunOf', '_hhStale', '_hhSummary',
-      '_hhTruePrime', '_hhTrueProbHtml', '_hhTrueTheirs'],
+    owns: ['_hh', '_hhSum', '_hhSumBusy', '_hhTrueKept', '_hhTrueBusy'],
+    offers: ['_hhPrime', '_hhRunLine', '_hhRunOf', '_hhStale', '_hhSummary', '_hhTruePrime', '_hhTrueProbHtml',
+      '_hhTrueTheirs'],
   },
   cause: {
-    owns: ['_cz'], table: 'cause',
+    owns: ['_cz'],
     offers: ['_causeGo', '_openCause'],
   },
   sections: {
-    owns: ['_secView'], table: 'sections',
+    owns: ['_secView'],
     offers: ['_secAsk', '_secBarHtml', '_secFoldedIds', '_secFrameHtml', '_secFrameShown', '_secFrames', '_secInto',
       '_secIsPort', '_secMark', '_secMerge', '_secMoreItems', '_secName', '_secRect', '_secReveal', '_secSize',
       '_secTrays', '_secViewKeys', '_secViewOn', '_secViewReset', '_secViewStore'],
   },
   labels: {
-    owns: ['_lm'], table: 'labels',
-    offers: ['_lmChange', '_lmClosed', '_lmInput', '_lmPage'],
+    owns: ['_lm'],
+    offers: [],
   },
   home: {
     owns: ['_loose', '_homeFnsAll'],
-    offers: ['_homeAddMenu', '_homeAddTo', '_homeFnsShow', '_homeLooseShow', '_renderHome'],
+    offers: ['_homeAddMenu', '_homeAddTo', '_homeFnsShow', '_homeLooseShow'],
   },
   outline: {
-    owns: ['_ol'], table: 'outline',
-    offers: ['_olApply', '_olChange', '_olFit', '_olInput', '_olKeyOn', '_olMark', '_olOn', '_olStates', '_olSwitch'],
+    owns: ['_ol'],
+    offers: ['_olApply', '_olFit', '_olKeyOn', '_olMark', '_olOn', '_olStates', '_olSwitch'],
   },
   timeline: {
     owns: [],
     offers: ['_tlBarHtml', '_tlGo', '_tlRowHtml'],
   },
   inspector: {
-    owns: ['_insp', '_chkMore'], table: 'inspector',
+    owns: ['_insp', '_chkMore'],
     offers: ['_checksDraw', '_checksHtml', '_inspActs', '_inspAt', '_inspBarHtml', '_inspBarRefresh',
       '_inspFnBarHtml', '_inspFnRefresh', '_inspFocus', '_inspFollow', '_inspOn', '_inspShow', '_inspWidth',
       '_sheetDown'],
@@ -204,42 +202,37 @@ export const USES = {
     timeline: ['_tlBarHtml', '_tlGo', '_tlRowHtml'],
   },
   core: {
-    arrows: ['_arwChange', '_arwDone', '_arwInput', '_clearEdgeSel', '_edgeHover', '_edgeHoverEnd', '_edgeTitle',
-      '_endLink', '_linkDialog', '_linkMove', '_startLink', '_ttPointerMove', '_ttPointerOut'],
-    builders: ['_bldChange', '_bldEdit', '_bldHas', '_bldInput'],
+    arrows: ['_arwDone', '_clearEdgeSel', '_edgeHover', '_edgeHoverEnd', '_edgeTitle', '_endLink', '_linkDialog',
+      '_linkMove', '_startLink', '_ttPointerMove', '_ttPointerOut'],
+    builders: ['_bldEdit', '_bldHas'],
     debug: ['_dbgFollow', '_dbgOnly', '_dbgResume', '_dbgStates', '_dbgStop', '_loadRuns', '_openDebug'],
-    diagnostics: ['_aboutModal', '_diagChange', '_diagGo', '_diagModal'],
-    explain: ['_txClosed', '_txInput'],
+    diagnostics: ['_aboutModal', '_diagGo', '_diagModal'],
+    explain: ['_txClosed'],
     functions: ['_captureMatch', '_captured', '_deleteGo', '_deleteItemDialog', '_deleteItems', '_dropCategories',
-      '_endCapture', '_fnChange', '_fnInput', '_isWatched', '_label', '_labelCount', '_labelStep', '_resumeCapture',
-      '_rewatch', '_saveFn', '_takeOff', '_unlabel'],
-    health: ['_healthChange', '_hhClosed', '_hhPage', '_hhTrueTheirs'],
-    home: ['_renderHome'],
+      '_endCapture', '_isWatched', '_label', '_labelCount', '_labelStep', '_resumeCapture', '_rewatch', '_saveFn',
+      '_takeOff', '_unlabel'],
+    health: ['_hhTrueTheirs'],
     inspector: ['_checksDraw', '_inspActs', '_inspBarRefresh', '_inspFnRefresh', '_inspFocus', '_inspFollow',
       '_inspOn', '_inspShow', '_inspWidth', '_sheetDown'],
-    labels: ['_lmChange', '_lmClosed', '_lmInput', '_lmPage'],
-    list: ['_findClear', '_findInput', '_fnName', '_renderList'],
-    manager: ['_mgrChange', '_mgrInput', '_mgrPage', '_pickIcon'],
+    list: ['_findClear', '_fnName', '_renderList'],
+    manager: ['_pickIcon'],
     nodered: ['_nodered', '_nrBack', '_nrNodes', '_nrState', '_nrTheirs', '_openNodeRed'],
-    outline: ['_olApply', '_olChange', '_olFit', '_olInput', '_olKeyOn', '_olMark', '_olOn', '_olStates', '_olSwitch'],
+    outline: ['_olApply', '_olFit', '_olKeyOn', '_olMark', '_olOn', '_olStates', '_olSwitch'],
     problems: ['_applyCheckProblems', '_checkCompact', '_checkName', '_checksSoon', '_clearCheckRes', '_noteProblems',
       '_openProblems', '_probChip', '_probCtx', '_probSig', '_probTitle', '_renderChecks', '_scanProblems',
       '_splitProbs'],
-    replace: ['_repChange', '_repClosed', '_repInput', '_repPage'],
     sandbox: ['_clearLit', '_flowArea', '_openSandbox', '_paintFlow', '_readDevTrig', '_readZw', '_sbxAction',
-      '_sbxChange', '_sbxEnd', '_sbxIntro', '_sbxOn', '_sbxPick', '_sbxValOpts'],
+      '_sbxIntro', '_sbxOn', '_sbxPick', '_sbxValOpts'],
     sections: ['_secAsk', '_secBarHtml', '_secFoldedIds', '_secFrameHtml', '_secFrameShown', '_secFrames', '_secInto',
       '_secIsPort', '_secMark', '_secMerge', '_secMoreItems', '_secName', '_secRect', '_secReveal', '_secSize',
       '_secTrays', '_secViewKeys', '_secViewOn', '_secViewReset', '_secViewStore'],
-    snaps: ['_snapClosed', '_snapPage', '_snapsChange'],
     tools: ['_canTest', '_condTitle', '_renderMons', '_renderWhy', '_startMonitors', '_stopMonitors', '_stopWatches',
-      '_testChange', '_testConds', '_testCondsSoon', '_testDialog', '_toolHTML', '_toolNodes', '_watchDrawer',
-      '_watchModal', '_watching'],
-    tune: ['_tuneChange', '_tuneDraw', '_tuneHolds', '_tuneInput', '_tuneLeave', '_tunePresetCancel', '_tunePresetOk',
-      '_tuneRefresh'],
-    versions: ['_openVersions', '_renderVersions', '_renderVtabs', '_verCfg', '_verChange', '_verFromUrl',
-      '_verMembers', '_verOK', '_verRefresh', '_vert'],
-    wizard: ['_twChange', '_twClosed', '_twInput', '_twPage'],
+      '_testConds', '_testCondsSoon', '_testDialog', '_toolHTML', '_toolNodes', '_watchDrawer', '_watchModal',
+      '_watching'],
+    tune: ['_tuneDraw', '_tuneHolds', '_tunePresetCancel', '_tunePresetOk', '_tuneRefresh'],
+    versions: ['_openVersions', '_renderVersions', '_renderVtabs', '_verCfg', '_verFromUrl', '_verMembers', '_verOK',
+      '_verRefresh', '_vert'],
+    wizard: ['_twClosed'],
   },
   debug: {
     cause: ['_openCause'],
@@ -363,6 +356,7 @@ export const USES = {
     list: ['_fnName'],
     problems: ['_checkStart', '_chkStepText', '_probDismiss', '_renderChecks', '_runChecks'],
     timeline: ['_tlBarHtml', '_tlRowHtml'],
+    tools: ['_testCondsSoon'],
     versions: ['_vert'],
   },
   sections: {

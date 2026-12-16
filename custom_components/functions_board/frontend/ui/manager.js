@@ -7,6 +7,42 @@ export const managerPart = {
        ====================================================================================================== */
 
     /* ---------- import manager: detected functions, labels, pick items ---------- */
+    // what this part plugs into the board (core's _plugs() says what each piece is for)
+    plug() {
+      return {
+        state: () => { this._pick = new Set(); },
+        // the import manager
+        actions: {
+          'add-existing': (el, { label }) => { this._openManager('pick', label || '__new'); },
+          'import': () => { this._openManager('detect'); },
+          // (0.37.0) a tab is an address, in the same place in history
+          'mgr-tab': (el) => { this._showPage({ page: 'sort', parts: el.dataset.v === 'detect' ? [] : [el.dataset.v] }, { replace: true }); },
+          'mgr-left': () => { this._mgr.leftOpen = !this._mgr.leftOpen; this._renderManager(); },
+          'mgr-merge': (el) => { const o = this._mgr.offers[+el.dataset.o]; if (o) this._mgrJoin(o.parts.join(',')); },
+          'mgr-merge-menu': (el) => { this._mgrMergeMenu(el, +el.dataset.ci); },
+          'mgr-to-open': (el) => this._mgrToOpen(+el.dataset.ci),
+          'mgr-merge-to': (el) => { this._closeMenu(); this._mgrJoin(el.dataset.a + ',' + el.dataset.b); },
+          'mgr-split': (el) => { const c = this._mgr.cands[+el.dataset.ci]; if (c) this._mgrJoin(c.key, true); },
+          'mgr-expand': (el) => { const x = this._mgr.expanded, i = +el.dataset.ci; if (x.has(i)) x.delete(i); else x.add(i); this._renderManager(); },
+          'mgr-import-one': (el) => this._mgrImport([+el.dataset.ci]),
+          'mgr-import-sel': () => this._mgrImport([...this._mgr.sel]),
+          'mgr-selall': () => {
+            const g = this._mgr, avail = (g.cands || []).map((c, i) => (c.fn && !c.missing.length ? -1 : i)).filter((i) => i >= 0);
+            g.sel = g.sel.size === avail.length ? new Set() : new Set(avail);
+            this._renderManager();
+          },
+          'mgr-rescan': () => { this._mgr.cands = null; this._scanFunctions(); },
+          'mgr-labels-add': () => this._mgrLabelsAdd(),
+          'mgr-pick-add': () => this._mgrPickAdd(),
+          'mgr-ptype': (el) => { this._mgr.ptype = el.dataset.ptype; this._mgr.pshow = 200; this._renderPicks(); },
+          'mgr-more': () => { this._mgr.pshow = (this._mgr.pshow || 200) + 200; this._renderPicks(); },
+          'mgr-pickall': () => { (this._mgr.pshownKeys || []).forEach((k) => this._pick.add(k)); this._renderPicks(); this._mgrFootRefresh(); },
+        },
+        change: (t) => this._mgrChange(t),
+        input: (t) => this._mgrInput(t),
+        pages: { sort: { draw: () => this._mgrPage(), title: () => ({ icon: 'mdi:import', text: T('sort_title') }) } },
+      };
+    },
     // the import manager's fields: groups and members ticked, the picks, the options
     _mgrChange(t) {
       const g = this._mgr;

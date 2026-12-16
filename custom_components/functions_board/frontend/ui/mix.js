@@ -5,8 +5,12 @@ export function mixParts(BoardClass, parts) {
   for (const name of Object.getOwnPropertyNames(proto)) {
     if (name !== 'constructor') seen.set(name, 'core');
   }
+  // each part's plug(): what it plugs into the board (its state, its actions, what it hears, its pages). It isn't a
+  // method of the board: core makes each once for a board and asks them (_plugs())
+  const plugs = [];
   for (const [partName, methods] of parts) {
     for (const key of Object.getOwnPropertyNames(methods)) {
+      if (key === 'plug') { plugs.push([partName, methods.plug]); continue; }
       if (seen.has(key)) {
         throw new Error(`FunctionsBoard method ${key} is defined in both ${seen.get(key)} and ${partName}`);
       }
@@ -16,6 +20,7 @@ export function mixParts(BoardClass, parts) {
   }
   // which part each method is in (for the trace below)
   BoardClass.partOf = seen;
+  BoardClass.plugs = plugs;
 }
 
 // The trace (0.37.0, the registry): while it is on, every call that goes from one part into another is handed to

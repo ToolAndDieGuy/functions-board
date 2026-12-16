@@ -6,6 +6,45 @@ export const toolsPart = {
        _pendingTest, _tw, _monSubs, _monData, _monCount, _monKind, _testLog, _msgs, _impactTok (PARTS): only its own
        methods use them; the other parts ask its methods.
        ====================================================================================================== */
+    // what this part plugs into the board (core's _plugs() says what each piece is for)
+    plug() {
+      return {
+        state: () => { this._tw = new Map(); this._monSubs = new Map(); this._monData = new Map(); this._monCount = new Map(); this._testLog = []; },
+        // the developer tools (Phase 9)
+        actions: {
+          'impact': () => { if (this._sel) this._openImpact(this._sel); },
+          'impact-go': (el) => { this._findGo(el.dataset.key, el.dataset.label); },
+          'impact-ha': (el) => { this._impactOpenHA(el.dataset.key); },
+          'impact-dash': (el) => { this._goTo('/' + el.dataset.path); },
+          'messages': () => { if (this._sel) this._openMessages(this._sel); },
+          'msg-run': (el) => { const x = (this._msgs || [])[+el.dataset.i]; if (x) this._showRun({ kind: 'run', key: x.from, t: x.t, run: x.run }, null); },
+          'test': () => { if (this._sel) this._testDialog(this._sel); },
+          'test-pick': (el) => { if (this._tst) { this._tst.pick = el.dataset.id; this._tst.bad = null; this._renderTestDlg(); } },
+          'test-run': () => this._testRunDlg(false),
+          'test-run-sbx': () => this._testRunDlg(false, true),
+          'test-save': () => this._testRunDlg(true),
+          'test-confirm': () => { const t = this._pendingTest; this._pendingTest = null; this._closeModal(); if (t) this._doTest(t); },
+          'test-sbx': () => { const t = this._pendingTest; this._pendingTest = null; this._closeModal(); if (t) return this._testTry(t); },
+          'tool-run': (el) => this._toolRun(el.dataset.tid),
+          'tool-edit': (el) => { const t = this._toolById(el.dataset.tid); if (t && t.type === 'inject') this._testDialog(t.test.target, t.id); },
+          'tool-del': (el) => { this._delTool(el.dataset.tid); },
+          'mon-clear': (el) => { this._monData.delete(el.dataset.tid); this._monCount.delete(el.dataset.tid); this._renderMon(el.dataset.tid); },
+          'watch': () => { if (this._sel) this._toggleWatch(this._sel); },
+          'keep': () => { if (this._sel) this._toggleKeep(this._sel); },
+          'monitor': () => { if (this._sel) this._monitorFor(this._sel); },
+          'mon-kind': (el) => {
+            this._monKind = el.dataset.k === 'mqtt' ? 'mqtt' : 'event';
+            this._$.modal.querySelectorAll('[data-act="mon-kind"]').forEach((b) => b.classList.toggle('on', b === el));
+            const l = this._$.modal.querySelector('.mlab'), i = this._$.modal.querySelector('input[name=topic]');
+            if (l) l.textContent = this._monKind === 'mqtt' ? T('mqtt_topic_and_work') : T('event_type');
+            if (i) { i.placeholder = this._monKind === 'mqtt' ? 'zigbee2mqtt/hall_button/action' : 'mobile_app_notification_action'; i.setAttribute('list', this._monKind === 'mqtt' ? '' : 'fbevtypes'); i.focus(); }
+          },
+          'mon-make': () => { this._monitorMake(); },
+        },
+        change: (t) => this._testChange(t),
+        input: (t) => this._testChange(t),
+      };
+    },
     // keep a box in place: Auto-arrange (and an import's) leaves it where it is
     _toggleKeep(key) {
       const m = this._model, n = m && m.nodes.get(key);

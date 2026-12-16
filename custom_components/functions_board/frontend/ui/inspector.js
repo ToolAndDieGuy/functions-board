@@ -15,6 +15,16 @@ export const inspectorPart = {
        (_inspFollow). Owns _insp (PARTS): { key (the box the panel is about), last (the tab last used, by kind of box),
        seq, ov (Overview: { key, cfg (undefined while it's read, null when there is none), err }) }.
        ====================================================================================================== */
+    // what this part plugs into the board (core's _plugs() says what each piece is for)
+    plug() {
+      return {
+        actions: {
+          'insp-tab': (el) => { if (el.closest('.ifn')) this._inspFnGo(el.dataset.v); else this._inspGo(el.dataset.v); },
+          'chk-more': (el) => { this._chkMoreMenu(el); },
+          'sheet-size': () => { this._sheetToggle(); },
+        },
+      };
+    },
     _inspState() { return this._insp || (this._insp = { key: null, last: {}, seq: 0, ov: null, asked: false }); },
     _inspTabsOf(n) { return inspTabs(n, { tune: this._canTune(n), state: !!this._hass.states[n.key] }); },
     // A box's actions for the panel's head: its buttons (Edit first, then the one or two used most of what it has)

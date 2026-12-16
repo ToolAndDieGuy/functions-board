@@ -10,6 +10,24 @@ export const explainPart = {
        other. Changes made here are to try things: nothing is saved. Owns _tx (PARTS).
        ====================================================================================================== */
 
+    // what this part plugs into the board (core's _plugs() says what each piece is for)
+    plug() {
+      return {
+        state: () => { this._tx = null; },
+        // Template Studio (0.17.0): Explain
+        actions: {
+          'ts-inspect': () => { if (this._sel) this._txFromBox(this._sel); },
+          'tx-src': (el) => { this._txPick(+el.dataset.v); },
+          'tx-fix': (el) => { this._txFix(+el.dataset.i); },
+          'tx-copy': () => { this._txCopy(); },
+          'tx-hi': (el) => { this._txHi(el.dataset.span); },
+          'tx-back': () => { this._txBack(); },
+          'tx-custom': () => { this._txToCustom(); },
+          'tx-studio': () => { const tx = this._tx; if (tx && tx.key) this._twFromHelper({ key: tx.key, name: tx.name }); },
+        },
+        input: (t) => this._txInput(t),
+      };
+    },
     _txOpen(opt = {}) {
       this._closeMenu();
       const sources = (opt.sources || []).filter((s) => s && typeof s.template === 'string');

@@ -26,6 +26,33 @@ export const healthPart = {
        template's traps (Template Studio's own, parsed by Home Assistant), what reads something that's gone (groups,
        scenes, helpers' sources, dashboards: findGoneReads) and blueprints nothing uses.
        ====================================================================================================== */
+    // what this part plugs into the board (core's _plugs() says what each piece is for)
+    plug() {
+      return {
+        actions: {
+          'hh-open': () => { this._hhOpen(); },
+          'hh-tab': (el) => { this._showPage({ page: 'health', parts: [HEALTH_ADDR[el.dataset.v]] }, { replace: true }); },
+          'home-look': (el) => { this._hhOpen(el.dataset.v); },
+          'home-run': () => { this._hhOpen(); this._hhRun(); },
+          'hh-run': () => { this._hhRun(); },
+          'hh-run-stop': () => { this._hhRunStop(); },
+          'hh-edit': (el) => { this._hhEdit(el.dataset.key, false); },
+          'hh-traces': (el) => { this._hhEdit(el.dataset.key, true); },
+          'hh-settings': (el) => { this._hhSettings(el.dataset.key); },
+          'hh-explain': (el) => { this._hhExplain(el.dataset.i); },
+          'tt-explain': (el) => { this._hhTrueExplain(el.dataset.k); },
+          'tt-dismiss': (el) => this._hhTrueDismiss(el.dataset.k, false),
+          'tt-back': (el) => this._hhTrueDismiss(el.dataset.k, true),
+          'hh-dash': (el) => { this._hhDash(el.dataset.path); },
+          'hh-bps': () => { this._hhBlueprints(); },
+          'hh-go': (el) => { this._hhGo(el.dataset.key, el.dataset.label); },
+          'hh-fn': (el) => { this._hhFn(el.dataset.label); },
+          'hh-more': (el) => { this._hhMoreMenu(el); },
+        },
+        change: (t) => this._healthChange(t),
+        pages: { health: { draw: () => this._hhPage(), title: () => ({ icon: 'mdi:heart-pulse', text: T('hh_title') }), left: () => this._hhClosed() } },
+      };
+    },
     // (0.37.0) Home health is a page (/-/health, a section as its next part): opening it goes there
     // (asked for again while it shows, it looks again: what closing and opening the dialog did)
     _hhOpen(tab) { if (this._page && this._page.page === 'health') this._hhClosed(); this._showPage({ page: 'health', parts: HEALTH_ADDR[tab] ? [HEALTH_ADDR[tab]] : [] }); },

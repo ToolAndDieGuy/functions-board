@@ -5,7 +5,9 @@
 //   node scripts/gen_registry.js          rewrite the block between the two marks
 //   node scripts/gen_registry.js --check  say what differs, and exit 1 if anything does (tests/static.test.js holds
 //                                         the same, on every push)
-// What a part offers (PARTS[part].offers, CORE.offers) is written by hand: this never touches it.
+//   node scripts/gen_registry.js --prune  also take out of each part's offers what no other part uses any more
+// What a part offers (PARTS[part].offers, CORE.offers) is written by hand: without --prune this never touches it, and
+// it never adds to it (offering a method to the others is a decision).
 const fs = require('fs');
 const path = require('path');
 const { FRONT, boardFiles, scanParts, scanLibs } = require('../tests/lib/depscan');
@@ -24,8 +26,8 @@ function wrap(names, indent, first) {
   lines.push(line);
   return lines.join('\n');
 }
-function block(PARTS) {
-  const { uses } = scanParts(boardFiles(), PARTS), libs = scanLibs();
+function block() {
+  const { uses } = scanParts(boardFiles()), libs = scanLibs();
   let s = OPEN + 'export const USES = {\n';
   Object.keys(uses).forEach((p) => {
     s += `  ${p}: {\n`;
@@ -40,8 +42,21 @@ function block(PARTS) {
 async function main() {
   const text = fs.readFileSync(FILE, 'utf8'), a = text.indexOf(OPEN), b = text.indexOf(CLOSE);
   if (a < 0 || b < a) { console.error('registry.js has lost its marks'); process.exit(2); }
-  const { PARTS } = await import(FILE);
-  const next = text.slice(0, a) + block(PARTS) + text.slice(b + CLOSE.length);
+  const { PARTS, CORE } = await import(FILE);
+  let head = text.slice(0, a);
+  if (process.argv.includes('--prune')) {
+    const { sites, partOf } = scanParts(boardFiles()), used = new Set(sites.map((x) => x.to + '.' + x.method));
+    const names = [...Object.keys(PARTS), 'core'], lists = names.map((p) => (p === 'core' ? CORE.offers : PARTS[p].offers));
+    let n = 0, gone = 0;
+    head = head.replace(/^( {2,4})offers: \[[^\]]*\],$/gm, (all, ind) => {
+      const p = names[n], keep = lists[n].filter((m) => partOf.get(m) === p && used.has(p + '.' + m));
+      gone += lists[n].length - keep.length; n++;
+      return wrap(keep, ind + '  ', `${ind}offers: [`) + '],';
+    });
+    if (n !== names.length) { console.error('registry.js: could not find every offers list'); process.exit(2); }
+    console.log(`registry.js: ${gone} offered methods no longer used were taken out`);
+  }
+  const next = head + block() + text.slice(b + CLOSE.length);
   if (process.argv.includes('--check')) {
     if (next === text) { console.log('registry.js is what the code does'); return; }
     const was = text.split('\n'), now = next.split('\n');

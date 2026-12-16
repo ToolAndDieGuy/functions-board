@@ -6,6 +6,32 @@ export const arrowsPart = {
        _arw, _tt (PARTS): only its own methods use them; the other parts ask its methods.
        ====================================================================================================== */
 
+    // what this part plugs into the board (core's _plugs() says what each piece is for)
+    plug() {
+      return {
+        // the arrow editor (7.5)
+        actions: {
+          'edge': (el, { ev }) => { this._edgeClick(el.dataset.e, ev); },
+          'connect': () => { if (this._sel) this._startLink(this._sel, false); },
+          'arw-remove': () => { this._arrowRemoveDialog(this._selEdge); },
+          'arw-open': () => {
+            const e = this._model && this._model.edges.find((x) => x.id === this._selEdge), ends = e && this._arrowEnds(e), n = ends && this._model.nodes.get(ends.owner);
+            this._clearEdgeSel();
+            if (n) this._openItem(n);
+          },
+          'arw-edit': (el) => { const n = this._model && this._model.nodes.get(el.dataset.key); this._closeModal(); if (n) this._openItem(n); },
+          'arw-save': () => this._arwSave(),
+          'lnk-pick': (el) => { if (this._arw) { this._arw.pick = +el.dataset.i; this._renderLinkDlg(); } },
+          'nr-open': () => { this._closeMenu(); this._openNodeRed(); },
+          'nr-tog': () => { this._closeMenu(); this._nrSet(this._data.ui.nodered !== true); },
+          'cx-go': (el) => { this._closeMenu(); this._cxGo(el.dataset.k); },
+          'show-tog': (el) => { this._closeMenu(); const u = Object.assign({}, this._data.ui, this._model ? this._flt(this._model.label) : {}); this._setShow(el.dataset.tog, !u[el.dataset.tog]); },
+          'lnk-kind': (el) => { if (this._arw) { this._arw.pick = Math.max(0, this._arw.choices.findIndex((c) => c.kind === el.dataset.k)); this._renderLinkDlg(); } },
+        },
+        change: (t) => this._arwChange(t),
+        input: (t) => this._arwInput(t),
+      };
+    },
     _edgeTitle(e) {
       const a = this._model.nodes.get(e.from), b = this._model.nodes.get(e.to);
       if (e.role === 'tool') return a.kind === 'tool' ? T('tests_2', { name: a.name, name2: b.name }) : T('lists', { name: b.name, name2: a.name });

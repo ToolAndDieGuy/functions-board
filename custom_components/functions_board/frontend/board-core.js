@@ -20,12 +20,11 @@ export class FunctionsBoard extends HTMLElement {
     _init() {
       this._data = null; this._model = null;
       this._labels = []; this._ents = []; this._devs = [];
-      this._probs = new Map(); this._checkRes = new Map();
       this._entMap = new Map(); this._devMap = new Map(); this._labelMap = new Map(); this._regIdMap = new Map();
       this._view = { x: 40, y: 40, k: 1 };
       this._sel = null; this._focus = null; this._focusEdges = new Set(); this._els = new Map();
       this._drag = null; this._pointers = new Map(); this._live = new Map(); this._prev = new Map();
-      this._capture = null; this._runs = []; this._errKeys = new Set(); this._pick = new Set();
+      this._capture = null; this._runs = []; this._errKeys = new Set();
       this._unsubs = []; this._clock = new Clock(); this._token = 0;
       // every call to Home Assistant (0.10.0): through the link, which orders, times and reports them (the only
       // place the board reaches this._hass's own calls)
@@ -58,9 +57,6 @@ export class FunctionsBoard extends HTMLElement {
         onError: (e) => console.warn('Functions Board: the layout worker can\'t be used here; big functions are laid out on the page', (e && e.message) || e),
       });
       this._dw = new Drawer({ show: () => { this._lensDraw(); this._inspWidth(); }, onError: (e, mode) => console.warn(`Functions Board: leaving the ${mode} drawer failed`, e) })
-        .mode('debug', { leave: () => this._dbgStop() })
-        .mode('sandbox', { leave: () => { this._sbxEnd(); this._testCondsSoon(0); } })
-        .mode('tune', { leave: (st, next) => this._tuneLeave(st, next) })
         .mode('frame', {
           leave: (st, next) => {
             // the editor watch ends, unless the same item's editor opens again; whatever was saved there shows at once
@@ -86,17 +82,32 @@ export class FunctionsBoard extends HTMLElement {
         subscribeEvents: (cb, type, o) => this._ha.sub({ type: 'subscribe_events', event_type: type }, cb, o),
         onReady: (cb) => this._ha.ready(cb),
       }; this._booting = false;
-      this._watch = new Map(); this._toastActs = [];
+      this._toastActs = [];
       // what the board knows of Home Assistant, each fact with the time it was asked (0.10.0): the registries ('reg'),
       // configs ('cfg:<entity id>'), and the time of the shared board data ('data')
       this._store = new Store((key) => (key === 'reg' ? this._fetchRegistries() : key.startsWith('cfg:') ? this._readConfig(key.slice(4)) : key.startsWith('dtrig:') ? this._readDevTrig(key.slice(6)) : key.startsWith('zw:') ? this._readZw(key.slice(3)) : Promise.reject(new Error('the store has no way to read ' + key))));
       this._undoStack = []; this._redoStack = [];
       this._tgt = new Map(); this._src = new Map();
       // developer tools (Phase 9): simulated states, trigger watches, check results, monitors, the debugger
-      this._sim = new Map(); this._simAt = new Map(); this._tw = new Map(); this._cond = new Map(); this._liveE = new Map();
-      this._monSubs = new Map(); this._monData = new Map(); this._monCount = new Map();
-      this._testLog = []; this._testOk = false; this._bld = null; this._tx = null; this._tsw = null; this._rep = null; this._snr = null; this._tune = { cur: null, drafts: new Map(), bps: new Map(), extra: new Map(), seq: 0 }; this._dbg = null; this._dbgSeq = 0; this._lit = null; this._navGen = 0; this._selFrame = null; this._frameAlone = false; this._secView = null;
+      this._sim = new Map(); this._simAt = new Map(); this._cond = new Map(); this._liveE = new Map();
+      this._testOk = false; this._lit = null; this._navGen = 0; this._selFrame = null; this._frameAlone = false;
+      // each part's own state, and what ends when the drawer leaves one of its modes
+      this._plugs().forEach((g) => {
+        if (g.state) g.state();
+        Object.entries(g.leave || {}).forEach(([mode, leave]) => this._dw.mode(mode, { leave }));
+      });
     }
+    // Every part's plug (0.37.0), made once for this board. A part's plug() (in its own ui/<part>.js; ui/mix.js
+    // collects them as the parts are mixed in) returns any of:
+    //   state    () => its own state, made when the board starts and again when the language changes
+    //   actions  what its buttons do: a data-act name to its handler (see _actionTables)
+    //   change, input  (t) => a field changed, or was typed into: true when it was this part's
+    //   leave    { mode: (state, next) => … } what ends when the drawer leaves a mode
+    //   pages    { name: { draw, title, left } } its pages (left: what stops when the page is left)
+    // Core asks these and never names a part for them, so a new part is its own file, its line where the parts are
+    // mixed in (functions-board.js) and its entry in the map (lib/registry.js).
+    _plugs() { return this._plugList || (this._plugList = (this.constructor.plugs || []).map(([part, make]) => Object.assign({ part }, make.call(this)))); }
+    _pageOf(name) { const g = this._plugs().find((x) => x.pages && x.pages[name]); return g ? g.pages[name] : null; }
     // the user picked another language (4.9): stop what runs, save what is pending, and build the page again
     // as on a fresh visit. What Home Assistant set and Undo's steps stay; everything else starts over.
     _relang() {
@@ -806,13 +817,10 @@ export class FunctionsBoard extends HTMLElement {
 
     /* ---------- pages (0.37.0): Home, and the whole-home tools as they move out of dialogs ---------- */
     // what draws a page into the page host, by its name; none: the board has no such page (yet)
-    _pageDraw(name) { return ({ home: () => this._renderHome(), health: () => this._hhPage(), labels: () => this._lmPage(), snapshots: () => this._snapPage(), replace: () => this._repPage(), sort: () => this._mgrPage(), studio: () => this._twPage() })[name] || null; }
-    _pageTitle(name) { return ({ home: { icon: 'mdi:home-outline', text: T('home_title') }, health: { icon: 'mdi:heart-pulse', text: T('hh_title') },
-      labels: { icon: 'mdi:label-multiple-outline', text: T('lm_title') }, snapshots: { icon: 'mdi:camera-timer', text: T('snap_title') },
-      replace: { icon: 'mdi:swap-horizontal-bold', text: T('rep_h') }, sort: { icon: 'mdi:import', text: T('sort_title') },
-      studio: { icon: 'mdi:code-braces-box', text: T('tw_h') } })[name] || null; }
+    _pageDraw(name) { const pg = this._pageOf(name); return pg ? pg.draw : null; }
+    _pageTitle(name) { const pg = this._pageOf(name); return pg ? pg.title() : null; }
     // what a page stops when it's left, as closing its dialog did (Home health's running check, after the function in hand)
-    _pageLeft(name) { const f = ({ health: () => this._hhClosed(), labels: () => this._lmClosed(), snapshots: () => this._snapClosed(), replace: () => this._repClosed(), studio: () => this._twClosed() })[name]; if (f) f(); }
+    _pageLeft(name) { const pg = this._pageOf(name); if (pg && pg.left) pg.left(); }
     // a page's work done: to the function it was for (the board under the page as it was, if it's that one), else
     // the function under the page, else Home
     async _pageDone(label) {
@@ -2937,166 +2945,7 @@ export class FunctionsBoard extends HTMLElement {
        function's label, need() (false, with a toast, when no function is open) and the click. Static rules: every
        data-act in the source has a handler here, and every handler here is used. */
     _actionTables() {
-      return {
-        // the list of functions and its menus
-        list: {
-          'togglelist': () => {
-            if (this._compact) this._listOpen = !this._listOpen;
-            else if (this._data) { this._data.ui.list = !this._data.ui.list; this._save(); }
-            this._renderList();
-          },
-          'go-home': () => { this._showPage({ page: 'home', parts: [] }); },
-          'home-add': (el) => { this._homeAddMenu(el); },
-          'home-add-to': (el) => this._homeAddTo(el.dataset.id, el.dataset.label),
-          'home-loose-all': () => { this._homeLooseShow('all'); },
-          'home-loose-open': () => { this._homeLooseShow('open'); },
-          'home-fns-all': () => { this._homeFnsShow(); },
-          'home-sort': () => { this._openManager('detect'); },
-          'newfn': () => { this._fnModal(null); },
-          'fn-goto': (el) => { this._closeModal(); this._open(el.dataset.label); },
-          'fn-restore': (el) => this._restoreFn(el.dataset.label),
-          'hamenu': () => { this.dispatchEvent(new Event('hass-toggle-menu', { bubbles: true, composed: true })); },
-          'find-x': () => { this._findClear(); },
-          'find-go': (el) => { if (!this._findGo(el.dataset.key)) this._findAdd(el, el.dataset.key); },
-          'find-in': (el) => { this._findGo(el.dataset.key, el.dataset.label); },
-          'find-add': (el) => { this._findAdd(el, el.dataset.key); },
-          'find-to': (el) => this._findTo(el.dataset.key, el.dataset.label),
-          'left-add': (el) => { this._leftAddMenu(el, el.dataset.id); },
-          'left-to': (el) => this._leftTo(el.dataset.id, el.dataset.label),
-          'left-new': (el) => this._leftNew(el.dataset.id),
-          'fn-menu': (el) => { this._fnMenu(el, el.dataset.label); },
-          'fnm-edit': (el) => { this._closeMenu(); this._fnModal(el.dataset.label); },
-          'fnm-hide': (el) => { this._closeMenu(); this._hideFunction(el.dataset.label); },
-          'fnm-del': (el) => { this._closeMenu(); this._deleteFnDialog(el.dataset.label, false); },
-          'fnm-delall': (el) => { this._closeMenu(); this._deleteFnDialog(el.dataset.label, true); },
-        },
-        // making new things for the open function
-        create: {
-          'new-automation': (el, { need }) => { if (need()) this._create('automation'); },
-          'new-script': (el, { need }) => { if (need()) this._create('script'); },
-          'new-helper': (el, { need }) => { if (need()) { const at = this._menuAt(el, 'add-menu'); if (this._menuEl && this._menuAnchor === at && at === el) this._closeMenu(); else this._helperMenu(at); } },
-          'add-menu': (el, { need }) => { if (need()) { if (this._menuEl && this._menuAnchor === el) this._closeMenu(); else this._addMenu(el); } },
-          'layout-menu': (el, { need }) => { if (need() && this._model) { if (this._menuEl && this._menuAnchor === el) this._closeMenu(); else this._layoutMenu(el); } },
-          'mode-info': () => { this._modeModal(); },
-          'mode-go': () => { this._closeModal(); this._goOptions(); },
-          'mk-helper': (el, { need }) => { if (need()) this._create('helper', el.dataset.domain, el.dataset.name); },
-          'mk-scene': (el, { need }) => { if (need()) this._create('scene'); },
-          'mk-more': () => { this._helperMoreMenu(); },
-          'mk-back': () => { this._helperMenu(this._menuAnchor); },
-        },
-        // the builders & 12-Recipes Gallery (0.11.3 / 0.15.0)
-        builders: {
-          'recipes': (el, { need }) => { if (need()) { const at = this._menuAt(el, 'add-menu'); if (this._menuEl && this._menuAnchor === at && at === el) this._closeMenu(); else this._bldMenu(at); } },
-          'rcp-gallery': (el, { need }) => { if (need() && !this._ver) this._rcpGallery(); },
-          'rcp-cat': (el) => { if (this._bld && this._bld.mode === 'gallery') { this._bld.cat = el.dataset.v; this._rcpGalleryShow(); } },
-          'nb-new': (el, { need }) => { if (need() && !this._ver) this._bldNew(); },
-          'nb-add-btn': () => { this._bldButton(true); },
-          'nb-del-btn': (el) => { this._bldButton(false, +el.dataset.i); },
-          'nb-save': () => this._bldSave(),
-          'nb-try': () => { this._bldTry(); },
-          'nb-ha': () => { this._bldHA(); },
-          'ar-new': (el, { need }) => { if (need() && !this._ver) this._arNew(el.dataset.kind); },
-          'ar-save': () => this._arSave(),
-          'ar-try': () => { this._arTry(); },
-          'ar-ha': () => { this._arHA(); },
-        },
-        // Template Studio (0.17.0): Explain
-        explain: {
-          'ts-inspect': () => { if (this._sel) this._txFromBox(this._sel); },
-          'tx-src': (el) => { this._txPick(+el.dataset.v); },
-          'tx-fix': (el) => { this._txFix(+el.dataset.i); },
-          'tx-copy': () => { this._txCopy(); },
-          'tx-hi': (el) => { this._txHi(el.dataset.span); },
-          'tx-back': () => { this._txBack(); },
-          'tx-custom': () => { this._txToCustom(); },
-          'tx-studio': () => { const tx = this._tx; if (tx && tx.key) this._twFromHelper({ key: tx.key, name: tx.name }); },
-        },
-        wizard: {
-          'tw-open': (el) => { if (!this._ver) this._twOpen({ goal: el.dataset.kind || null }); },
-          'tw-mode': (el) => { this._twMode(el.dataset.v); },
-          // 0.20.1: Explain a template you have, from the studio (it left the sidebar's Tools)
-          'tw-explain-any': () => { this._txOpen({}); },
-          'tw-ctype': (el) => { this._twAct('ctype', el); },
-          'tw-goal': (el) => { this._twGoal(el.dataset.goal); },
-          'tw-goal-change': () => { if (this._tsw) { this._tsw.goalOpen = true; this._twDraw(); } },
-          'tw-by': (el) => { this._twBy(el.dataset.by); },
-          'tw-ent': (el) => { this._twEnt(el.dataset.k, el.dataset.one === '1'); },
-          'tw-showall': (el) => { this._twAct('showall', el); },
-          'tw-src-tog': (el) => { this._twAct('src-tog', el); },
-          'tw-ex-del': (el) => { this._twAct('ex-del', el); },
-          'tw-state': (el) => { this._twState(el.dataset.st); },
-          'tw-neg': (el) => { this._twAct('neg', el); },
-          'tw-pick': (el) => { this._twAct('pick', el); },
-          'tw-sort': (el) => { this._twAct('sort', el); },
-          'tw-combine': (el) => { this._twCombine(el.dataset.c); },
-          'tw-math': (el) => { this._twAct('math', el); },
-          'tw-swap': (el) => { this._twAct('swap', el); },
-          'tw-missing': (el) => { this._twMissing(el.dataset.m); },
-          'tw-cmp-off': () => { this._twCmpOff(); },
-          'tw-row-add': () => { this._twRowAdd(); },
-          'tw-kind': (el) => { this._twAct2('kind', el); },
-          'tw-act-clear': (el) => { this._twAct2('act-clear', el); },
-          'tw-sun': (el) => { this._twAct2('sun', el); },
-          'tw-rem-to': (el) => { this._twAct2('rem-to', el); },
-          'tw-rem-keep': (el) => { this._twAct2('rem-keep', el); },
-          'tw-rm-mode': (el) => { this._twAct2('rm-mode', el); },
-          'tw-rm-kind': (el) => { this._twAct2('rm-kind', el); },
-          'tw-num': (el) => { this._twAct('num', el); },
-          'tw-unit': (el) => { this._twAct('unit', el); },
-          'tw-dir': (el) => { this._twAct('dir', el); },
-          'tw-out': (el) => { this._twAct('out', el); },
-          'tw-since-any': (el) => { this._twAct('since-any', el); },
-          'tw-since-state': (el) => { this._twAct('since-state', el); },
-          'tw-scale': (el) => { this._twAct('scale', el); },
-          'tw-day': (el) => { this._twAct('day', el); },
-          'tw-month': (el) => { this._twAct('month', el); },
-          'tw-weekend': (el) => { this._twAct('weekend', el); },
-          'tw-op': (el) => { this._twAct('op', el); },
-          'tw-crow-add': (el) => { this._twAct('crow-add', el); },
-          'tw-grp-add': (el) => { this._twAct('grp-add', el); },
-          'tw-crow-del': (el) => { this._twAct('crow-del', el); },
-          'tw-mrow-add': (el) => { this._twAct('mrow-add', el); },
-          'tw-mrow-del': (el) => { this._twAct('mrow-del', el); },
-          'tw-attr-add': (el) => { this._twAct('attr-add', el); },
-          'tw-attr-del': (el) => { this._twAct('attr-del', el); },
-          'tw-trig-add': (el) => { this._twAct('trig-add', el); },
-          'tw-trig-del': (el) => { this._twAct('trig-del', el); },
-          'tw-row-del': (el) => { this._twRowDel(+el.dataset.i); },
-          'tw-wmode': (el) => { this._twWmode(el.dataset.v); },
-          'tw-dest': (el) => { if (this._tsw) { this._tsw.dest = el.dataset.v; this._twDraw(); } },
-          'tw-as': (el) => { if (this._tsw) { this._tsw.as = el.dataset.v; this._twDraw(); } },
-          'tw-explain': () => { this._twExplain(); },
-          'tw-sandbox': () => { this._twSandbox(); },
-          'tw-yaml': () => { this._twYaml(); },
-          'tw-save': () => this._twSave(),
-        },
-        // the import manager
-        manager: {
-          'add-existing': (el, { label }) => { this._openManager('pick', label || '__new'); },
-          'import': () => { this._openManager('detect'); },
-          // (0.37.0) a tab is an address, in the same place in history
-          'mgr-tab': (el) => { this._showPage({ page: 'sort', parts: el.dataset.v === 'detect' ? [] : [el.dataset.v] }, { replace: true }); },
-          'mgr-left': () => { this._mgr.leftOpen = !this._mgr.leftOpen; this._renderManager(); },
-          'mgr-merge': (el) => { const o = this._mgr.offers[+el.dataset.o]; if (o) this._mgrJoin(o.parts.join(',')); },
-          'mgr-merge-menu': (el) => { this._mgrMergeMenu(el, +el.dataset.ci); },
-          'mgr-to-open': (el) => this._mgrToOpen(+el.dataset.ci),
-          'mgr-merge-to': (el) => { this._closeMenu(); this._mgrJoin(el.dataset.a + ',' + el.dataset.b); },
-          'mgr-split': (el) => { const c = this._mgr.cands[+el.dataset.ci]; if (c) this._mgrJoin(c.key, true); },
-          'mgr-expand': (el) => { const x = this._mgr.expanded, i = +el.dataset.ci; if (x.has(i)) x.delete(i); else x.add(i); this._renderManager(); },
-          'mgr-import-one': (el) => this._mgrImport([+el.dataset.ci]),
-          'mgr-import-sel': () => this._mgrImport([...this._mgr.sel]),
-          'mgr-selall': () => {
-            const g = this._mgr, avail = (g.cands || []).map((c, i) => (c.fn && !c.missing.length ? -1 : i)).filter((i) => i >= 0);
-            g.sel = g.sel.size === avail.length ? new Set() : new Set(avail);
-            this._renderManager();
-          },
-          'mgr-rescan': () => { this._mgr.cands = null; this._scanFunctions(); },
-          'mgr-labels-add': () => this._mgrLabelsAdd(),
-          'mgr-pick-add': () => this._mgrPickAdd(),
-          'mgr-ptype': (el) => { this._mgr.ptype = el.dataset.ptype; this._mgr.pshow = 200; this._renderPicks(); },
-          'mgr-more': () => { this._mgr.pshow = (this._mgr.pshow || 200) + 200; this._renderPicks(); },
-          'mgr-pickall': () => { (this._mgr.pshownKeys || []).forEach((k) => this._pick.add(k)); this._renderPicks(); this._mgrFootRefresh(); },
-        },
+      const tables = {
         // the board: header tools, the boxes, the view
         canvas: {
           'hint-x': () => { this._data.ui.hintOff = true; this._save(); this._applyMode(); },
@@ -3137,56 +2986,6 @@ export class FunctionsBoard extends HTMLElement {
           'hl-curved': () => { this._data.ui.curved = this._data.ui.curved !== true; this._save(); this._placeSoon(() => { this._place(); this._render(); }); this._refreshHl(); },
           'hl-cond': () => { this._data.ui.condres = this._data.ui.condres === false; this._save(); this._testConds(); this._refreshHl(); },
         },
-        // the arrow editor (7.5)
-        arrows: {
-          'edge': (el, { ev }) => { this._edgeClick(el.dataset.e, ev); },
-          'connect': () => { if (this._sel) this._startLink(this._sel, false); },
-          'arw-remove': () => { this._arrowRemoveDialog(this._selEdge); },
-          'arw-open': () => {
-            const e = this._model && this._model.edges.find((x) => x.id === this._selEdge), ends = e && this._arrowEnds(e), n = ends && this._model.nodes.get(ends.owner);
-            this._clearEdgeSel();
-            if (n) this._openItem(n);
-          },
-          'arw-edit': (el) => { const n = this._model && this._model.nodes.get(el.dataset.key); this._closeModal(); if (n) this._openItem(n); },
-          'arw-save': () => this._arwSave(),
-          'lnk-pick': (el) => { if (this._arw) { this._arw.pick = +el.dataset.i; this._renderLinkDlg(); } },
-          'nr-open': () => { this._closeMenu(); this._openNodeRed(); },
-          'nr-tog': () => { this._closeMenu(); this._nrSet(this._data.ui.nodered !== true); },
-          'cx-go': (el) => { this._closeMenu(); this._cxGo(el.dataset.k); },
-          'show-tog': (el) => { this._closeMenu(); const u = Object.assign({}, this._data.ui, this._model ? this._flt(this._model.label) : {}); this._setShow(el.dataset.tog, !u[el.dataset.tog]); },
-          'lnk-kind': (el) => { if (this._arw) { this._arw.pick = Math.max(0, this._arw.choices.findIndex((c) => c.kind === el.dataset.k)); this._renderLinkDlg(); } },
-        },
-        // the developer tools (Phase 9)
-        tools: {
-          'impact': () => { if (this._sel) this._openImpact(this._sel); },
-          'impact-go': (el) => { this._findGo(el.dataset.key, el.dataset.label); },
-          'impact-ha': (el) => { this._impactOpenHA(el.dataset.key); },
-          'impact-dash': (el) => { this._goTo('/' + el.dataset.path); },
-          'messages': () => { if (this._sel) this._openMessages(this._sel); },
-          'msg-run': (el) => { const x = (this._msgs || [])[+el.dataset.i]; if (x) this._showRun({ kind: 'run', key: x.from, t: x.t, run: x.run }, null); },
-          'test': () => { if (this._sel) this._testDialog(this._sel); },
-          'test-pick': (el) => { if (this._tst) { this._tst.pick = el.dataset.id; this._tst.bad = null; this._renderTestDlg(); } },
-          'test-run': () => this._testRunDlg(false),
-          'test-run-sbx': () => this._testRunDlg(false, true),
-          'test-save': () => this._testRunDlg(true),
-          'test-confirm': () => { const t = this._pendingTest; this._pendingTest = null; this._closeModal(); if (t) this._doTest(t); },
-          'test-sbx': () => { const t = this._pendingTest; this._pendingTest = null; this._closeModal(); if (t) return this._testTry(t); },
-          'tool-run': (el) => this._toolRun(el.dataset.tid),
-          'tool-edit': (el) => { const t = this._toolById(el.dataset.tid); if (t && t.type === 'inject') this._testDialog(t.test.target, t.id); },
-          'tool-del': (el) => { this._delTool(el.dataset.tid); },
-          'mon-clear': (el) => { this._monData.delete(el.dataset.tid); this._monCount.delete(el.dataset.tid); this._renderMon(el.dataset.tid); },
-          'watch': () => { if (this._sel) this._toggleWatch(this._sel); },
-          'keep': () => { if (this._sel) this._toggleKeep(this._sel); },
-          'monitor': () => { if (this._sel) this._monitorFor(this._sel); },
-          'mon-kind': (el) => {
-            this._monKind = el.dataset.k === 'mqtt' ? 'mqtt' : 'event';
-            this._$.modal.querySelectorAll('[data-act="mon-kind"]').forEach((b) => b.classList.toggle('on', b === el));
-            const l = this._$.modal.querySelector('.mlab'), i = this._$.modal.querySelector('input[name=topic]');
-            if (l) l.textContent = this._monKind === 'mqtt' ? T('mqtt_topic_and_work') : T('event_type');
-            if (i) { i.placeholder = this._monKind === 'mqtt' ? 'zigbee2mqtt/hall_button/action' : 'mobile_app_notification_action'; i.setAttribute('list', this._monKind === 'mqtt' ? '' : 'fbevtypes'); i.focus(); }
-          },
-          'mon-make': () => { this._monitorMake(); },
-        },
         // the side drawer
         drawer: {
           'lens': (el, { need }) => { if (need()) this._lensGo(el.dataset.v); },
@@ -3200,285 +2999,6 @@ export class FunctionsBoard extends HTMLElement {
             }
           },
           'back': () => { this._openDebug({ keep: true }); },
-        },
-        // the Tune panel (0.24.0)
-        tune: {
-          'tune-on': (el) => { this._tuneOn(el); },
-          'tune-choice': (el) => { this._tuneChoice(el); },
-          'tune-pin': (el) => { this._tunePin(el); },
-          'tune-open': (el) => { this._tuneReopen(el.dataset.k); },
-          'tune-review': () => { this._tuneReview(); },
-          'fn-tune': (el, { need }) => { if (need()) { if (this._dw.is('tune') && this._dw.state.fn) this._closeDrawer(); else this._openFnTune(); } },
-          'tune-tpl': (el) => { this._tuneExplain(el); },
-          'tune-rep': (el) => { this._closeMenu(); this._repOpen({ from: el.dataset.ref }); },
-          'tune-ha': () => { this._tuneHA(); },
-          'tune-try': () => this._tuneTry(),
-          'tune-discard': () => { this._tuneDiscard(); },
-          'tune-save': () => this._tuneSave(),
-          'tune-back': () => { this._tuneReopen(this._dw.state && this._dw.state.tune); },
-          'tune-cfg': () => { this._tuneCfg(true); },
-          'tune-cfg-back': () => { this._tuneCfg(false); },
-          'tune-cfg-reset': () => { this._tunePinReset(); },
-          'tune-up': (el) => { this._tunePinMove(el, -1); },
-          'tune-down': (el) => { this._tunePinMove(el, 1); },
-          'tune-step': (el) => { this._tuneStepMenu(el); },
-          'tune-add': (el) => { this._tuneAddMenu(el); },
-          'tune-add-val': (el) => { this._tuneAddVal(el); },
-          'tune-link-same': (el) => { this._tuneLinkSame(el); },
-          'tune-unlink': (el) => { this._tuneUnlink(el); },
-          'tune-pre': (el) => { this._tunePresetMenu(el); },
-          'tune-pre-new': () => { this._tunePresetNew(); },
-          'tune-pre-ok': () => { this._tunePresetOk(); },
-          'tune-pre-cancel': () => { this._tunePresetCancel(); },
-          'tune-pre-apply': (el) => { this._tunePresetApply(el.dataset.id); },
-          'tune-pre-update': (el) => { this._tunePresetUpdate(el.dataset.id); },
-          'tune-pre-rename': (el) => { this._tunePresetRename(el.dataset.id); },
-          'tune-pre-del': (el) => { this._tunePresetDel(el.dataset.id); },
-          'tune-gadd': () => { this._tuneGroupAdd(); },
-          'tune-gsec': () => { this._tuneGroupSecs(); },
-          'tune-gup': (el) => { this._tuneGroupMove(el, -1); },
-          'tune-gdown': (el) => { this._tuneGroupMove(el, 1); },
-          'tune-gdel': (el) => { this._tuneGroupDel(el); },
-          'tune-mkset': (el) => { this._tuneMk(el); },
-          'tune-mk-back': () => { this._tuneMkBack(); },
-          'tune-mk-try': () => this._tuneMkTry(),
-          'tune-mk-ok': () => this._tuneMkApply(),
-          'tune-unset': (el) => this._tuneUnset(el),
-        },
-        // problems and saved checks
-        problems: {
-          'chk-save': () => { this._checkSaveDlg(); },
-          'chk-save-go': () => { this._checkSaveGo(); },
-          'chk-run': (el) => { this._runChecks(this._data.ui.current, el.dataset.id ? [el.dataset.id] : null, true); },
-          'chk-replay': (el) => { this._checkReplay(el.dataset.id); },
-          'chk-del': (el) => { this._checkDel(el.dataset.id); },
-          'chk-edit': (el) => { this._checkEditDlg(el.dataset.id); },
-          'chk-edit-go': () => { this._checkEditGo(); },
-          'chk-st-up': (el) => { this._checkEditMove(+el.dataset.i, -1); },
-          'chk-st-down': (el) => { this._checkEditMove(+el.dataset.i, 1); },
-          'chk-st-del': (el) => { this._checkEditDrop('steps', +el.dataset.i); },
-          'chk-x-del': (el) => { this._checkEditDrop('expect', +el.dataset.i); },
-          'chk-x-add': () => { this._checkEditAdd(); },
-          'chk-export': (el) => { this._checkExport(el.dataset.id); },
-          'chk-copy': () => { this._checkCopy(); },
-          'chk-import': () => { this._checkImportDlg(); },
-          'chk-import-go': () => { this._checkImportGo(); },
-          'problems': (el) => { if (this._dw.state && this._dw.state.mode === 'problems' && !this._dw.state.dismissed && !el.closest('.drawer')) this._closeDrawer(); else this._openProblems(); },
-          'pdis-list': (el) => { if (this._dw.state && this._dw.state.mode === 'problems' && this._dw.state.dismissed && !el.closest('.drawer')) this._closeDrawer(); else this._openProblems(true); },
-          'prob-more': (el) => { this._probMoreMenu(el); },
-          'pdis': (el) => { this._probDismiss(el.dataset.k, 'off'); },
-          'pdis-back': (el) => { this._probDismiss(el.dataset.k, 'back'); },
-          'pdis-ever': (el) => { this._probDismiss(el.dataset.k, 'ever'); },
-          'pdis-unever': () => { this._probDismiss(null, 'unever'); },
-          'prob-go': (el) => { const k = el.dataset.key; if (this._model && this._model.nodes.has(k)) { this._select(k); this._centerOn(k); } },
-          'prob-open': (el) => { const n = this._model && this._model.nodes.get(el.dataset.key); if (n) this._openItem(n); },
-          'pquiet-days': (el) => { this._setQuietDays(+el.dataset.v); },
-          'pquiet-off': (el) => this._quietTurnOff(el.dataset.key),
-        },
-        // the debugger and a run followed on the board
-        debug: {
-          'dbg-pause': () => { this._dbgPause(); },
-          'dbg-all': () => { this._dbgAll(); },
-          'dbg-why': () => { this._dbgWhy(); },
-          'dbg-mon': () => { this._monitorDlg(); },
-          'dbg-clear': () => { if (this._dbg) { this._dbg.entries = []; this._dbg.byId = new Map(); this._dbg.cleared = Date.now(); this._dbg.chain = null; this._dbgSel = null; this._renderDbg(); } },
-          'dbg-flt': (el) => { this._dbgFlt = el.dataset.v; this._renderDbg(); const tl = this._$.drawer.querySelector('.dtl'); if (tl) tl.scrollTop = 0; },
-          'dbg-back': (el) => { this._dbgSetBack(el.dataset.v); },
-          'dbg-pick': (el) => { this._dbgPick(el.dataset.id); },
-          'why-run': (el) => { this._showRun({ kind: 'run', key: el.dataset.key, t: Date.now(), run: { domain: 'automation', item_id: el.dataset.item, run_id: el.dataset.rid } }, null); },
-          'lit-clear': () => { this._clearLit(); this._dbgSel = null; if (this._dbg) this._dbg.chain = null; this._renderDbg(); },
-          'lit-replay': () => { if (this._litSteps) this._lightSteps(this._litSteps, this._litRun); },
-          'flow-go': (el) => { this._flowGo(+el.dataset.i, true); },
-          'flow-play': () => { this._flowPlay(); },
-          'flow-undo': () => { if (this._flow && this._flow.act && this._sbx) this._sbxRewind(this._flow.act.step0); },
-          'flow-ghost': (el) => { const f = this._flow, i = f ? f.steps.findIndex((x) => x.box === el.dataset.g || x.links.some((l) => l.a === el.dataset.g || l.b === el.dataset.g)) : -1; if (i >= 0) this._flowGo(i, true); },
-          'lit-trace': () => { this._openLitTrace(); },
-        },
-        // versions
-        versions: {
-          'ver-new': () => { this._verNewDlg(); },
-          'ver-save': () => { this._verSave(); },
-          'ver-over': () => { this._verOverDlg(); },
-          'ver-over-go': () => { this._verOver(); },
-          'ver-open': (el) => { this._verOpenTab(el.dataset.id); },
-          'ver-compare': (el) => { this._verCompareDlg(el.dataset.id); },
-          'ver-sbx': (el) => { this._verOpenTab(el.dataset.id, true); },
-          'ver-sbx-cur': () => { this._verTrySandbox(); },
-          'ver-restore': (el) => { this._verRestore(el.dataset.id); },
-          'ver-restore-go': () => this._verRestoreGo(),
-          'ver-edit': (el) => { this._verEditDlg(el.dataset.id); },
-          'ver-edit-save': () => { this._verEditSave(); },
-          'ver-del': (el) => { this._verDelDlg(el.dataset.id); },
-          'ver-del-go': () => { this._verDel(); },
-          'vtab': (el) => { this._verView(el.dataset.id || null); },
-          'vtab-x': (el) => { this._verCloseTab(el.dataset.id); },
-          'vtab-win': (el) => { window.open(location.pathname + '?version=' + encodeURIComponent(el.dataset.id), '_blank', 'noopener'); },
-        },
-        // the sandbox (Phase 10): the drawer's own buttons work only while it's open
-        sandbox: {
-          'sbx-start': () => {
-            // "don't show this again" is yours alone (saved with your display settings); the i in the drawer shows it again
-            const skip = this._$.modal.querySelector('input[name="sbxskip"]'), whole = this._$.modal.querySelector('input[name="sbxwhole"]');
-            if (skip) { if (skip.checked) this._data.ui.sbxIntro = false; else delete this._data.ui.sbxIntro; }
-            // whole home changes what runs: an open sandbox starts again with it
-            const was = !!this._data.ui.sbxWhole;
-            if (whole) { if (whole.checked) this._data.ui.sbxWhole = true; else delete this._data.ui.sbxWhole; }
-            if (skip || whole) this._save();
-            if (this._sbxOn() && was !== !!this._data.ui.sbxWhole) this._ha.soft(this._sbxReset(), 'starting the sandbox again (whole home)', null);
-            this._closeModal();
-            if (!this._sbxOn()) this._openSandbox();
-          },
-          'sbx-about': () => { this._sbxIntro(); },
-          // a section's header folds it away or opens it (0.13.1); what's picked in its fields stays as it was
-          'sbx-sec': (el) => {
-            const k = el.dataset.k, shut = new Set(this._data.ui.sbxShut || []), open = shut.has(k);
-            if (open) shut.delete(k); else shut.add(k);
-            if (shut.size) this._data.ui.sbxShut = [...shut]; else delete this._data.ui.sbxShut;
-            this._save();
-            el.setAttribute('aria-expanded', open ? 'true' : 'false');
-            const b = this._$.drawer.querySelector('#sbsecb-' + k);
-            if (b) b.hidden = !open;
-          },
-          'sbx-set': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-fire': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-run': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-mqtt': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-next': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-press': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-zw': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-ha': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-hook': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-tag': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-cal': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-say': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-advby': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-jump': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-to': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-pick': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-tab': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-stepone': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-continue': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-again': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-undo': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-whatif': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-behave': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-st-set': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-st-reset': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-nact': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-history': () => { if (!this._sbxOn()) return; const s = this._$.drawer.querySelector('.sbhist'); this._ha.soft(this._sbxHistory(s ? s.value : 'night'), 'replaying from history', null); },
-          'sbx-explore': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-ex-stop': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-ex-show': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-cov-run': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-vars-close': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-break': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-setv': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-pdis': (el) => { this._probDismiss(el.dataset.k, 'off'); },
-          'sbx-reset': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-ans': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-setbox': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-runbox': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-firebox': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-        },
-        // replace entity / device (0.20.0)
-        // snapshots (0.22.0)
-        sections: {
-          'sec-make': (el) => { this._secMake(el.dataset.fid); },
-          'sec-unmake': (el) => { this._secUnmake(el.dataset.fid); },
-          'sec-fold': (el) => { this._secFold(el.dataset.fid, true); },
-          'sec-unfold': (el) => { this._secFold(el.dataset.fid, false); },
-          'sec-add': (el) => { this._closeMenu(); if (this._sel) this._secAdd(this._sel, el.dataset.fid); },
-          'sec-out': () => { this._closeMenu(); if (this._sel) this._secOut(this._sel); },
-          'sec-open': (el) => { this._secOpen(el.dataset.fid); },
-          'sec-close': () => { this._secClose(); },
-          'sec-goto': () => { this._closeMenu(); if (this._sel) this._secLeaveTo(this._sel); },
-        },
-        outline: {
-          'ol-view': (el) => { this._olSet(el.dataset.v); },
-          'ol-row': (el) => { this._olPick(el.dataset.key); },
-          'ol-clear': () => { this._olClear(); },
-          'ol-bg': () => { if (this._sel) { this._select(null); this._inspFollow(true); } },
-        },
-        inspector: {
-          'insp-tab': (el) => { if (el.closest('.ifn')) this._inspFnGo(el.dataset.v); else this._inspGo(el.dataset.v); },
-          'chk-more': (el) => { this._chkMoreMenu(el); },
-          'sheet-size': () => { this._sheetToggle(); },
-        },
-        cause: {
-          'cause': () => { this._openCause(this._sel); },
-          'cause-pick': (el) => { this._causePick(+el.dataset.i); },
-          'cause-step': (el) => { this._causeAt(+el.dataset.i); },
-          'tl-first': (el) => { this._tlGo(el.dataset.tl, 'first'); },
-          'tl-back': (el) => { this._tlGo(el.dataset.tl, 'back'); },
-          'tl-fwd': (el) => { this._tlGo(el.dataset.tl, 'forward'); },
-          'tl-last': (el) => { this._tlGo(el.dataset.tl, 'last'); },
-          'cause-on': () => { this._causeOn(); },
-          'cause-back': () => { this._causeBack(); },
-          'cause-light': () => { this._causeLight(); },
-          'cause-trace': (el) => { this._causeTrace(el.dataset.key, el.dataset.rid); },
-          'cause-go': (el) => { this._findGo(el.dataset.key, el.dataset.label); },
-        },
-        health: {
-          'hh-open': () => { this._hhOpen(); },
-          'hh-tab': (el) => { this._showPage({ page: 'health', parts: [HEALTH_ADDR[el.dataset.v]] }, { replace: true }); },
-          'home-look': (el) => { this._hhOpen(el.dataset.v); },
-          'home-run': () => { this._hhOpen(); this._hhRun(); },
-          'hh-run': () => { this._hhRun(); },
-          'hh-run-stop': () => { this._hhRunStop(); },
-          'hh-edit': (el) => { this._hhEdit(el.dataset.key, false); },
-          'hh-traces': (el) => { this._hhEdit(el.dataset.key, true); },
-          'hh-settings': (el) => { this._hhSettings(el.dataset.key); },
-          'hh-explain': (el) => { this._hhExplain(el.dataset.i); },
-          'tt-explain': (el) => { this._hhTrueExplain(el.dataset.k); },
-          'tt-dismiss': (el) => this._hhTrueDismiss(el.dataset.k, false),
-          'tt-back': (el) => this._hhTrueDismiss(el.dataset.k, true),
-          'hh-dash': (el) => { this._hhDash(el.dataset.path); },
-          'hh-bps': () => { this._hhBlueprints(); },
-          'hh-go': (el) => { this._hhGo(el.dataset.key, el.dataset.label); },
-          'hh-fn': (el) => { this._hhFn(el.dataset.label); },
-          'hh-more': (el) => { this._hhMoreMenu(el); },
-        },
-        labels: {
-          'lm-open': () => { this._lmOpen(); },
-          'lm-one': (el) => { this._lmGo('one', el.dataset.lid); },
-          'lm-back': () => { this._lmGo('list'); },
-          'lm-more': (el) => { this._lmMoreMenu(el); },
-          'lm-merge': (el) => { this._closeMenu(); this._lmGo('merge', el.dataset.lid, el.dataset.into); },
-          'lm-merge-go': () => this._lmMergeGo(),
-          'lm-del': (el) => { this._closeMenu(); this._lmGo('del', el.dataset.lid); },
-          'lm-del-go': () => this._lmDeleteGo(),
-          'lm-off': () => this._lmOff(),
-          'lm-add': () => this._lmAdd(),
-          'lm-fn-make': (el) => { this._closeMenu(); this._lmFnMake(el.dataset.lid); },
-          'lm-fn-open': (el) => { this._closeMenu(); this._lmFnOpen(el.dataset.lid); },
-          'lm-ha': () => { this._closeMenu(); this._lmHa(); },
-        },
-        snaps: {
-          'snap-open': () => { this._snapOpen(); },
-          'snap-take': () => this._snapTake(),
-          'snap-del': (el) => { this._snapDel(el.dataset.id); },
-          'snap-del-no': () => { this._snapDelNo(); },
-          'snap-del-go': () => this._snapDelGo(),
-          'snap-all': (el) => { this._snapAll(el.dataset.grp); },
-          'snap-ret-no': () => { this._snapRetNo(); },
-          'snap-ret-go': () => this._snapRetGo(),
-          'snap-plan': (el) => { this._snapPlan(el.dataset.id); },
-          'snap-yaml': (el) => { this._snapYaml(el.dataset.id); },
-          'snap-back': () => { this._snapBack(); },
-          'snap-go': () => this._snapGo(),
-        },
-        replace: {
-          'rep-open': () => { this._repOpen({}); },
-          'rep-box': () => { if (this._sel) this._repOpen({ from: this._sel }); },
-          'rep-mode': (el) => { this._repAct('mode', el); },
-          'rep-scope': (el) => { this._repAct('scope', el); },
-          'rep-pool': (el) => { this._repAct('pool', el); },
-          'rep-broken': (el) => { this._repAct('broken', el); },
-          'rep-sugg': (el) => { this._repAct('sugg', el); },
-          'rep-manual': (el) => { this._repAct('manual', el); },
-          'rep-apply': () => this._repApply(),
-          'prob-replace': (el) => { this._repOpen({ from: el.dataset.ref }); },
-          'imp-replace': (el) => { this._repOpen({ from: el.dataset.ref }); },
         },
         // dialogs, the toast, undo
         dialogs: {
@@ -3503,16 +3023,19 @@ export class FunctionsBoard extends HTMLElement {
           },
         },
       };
+      // each part's own table, under the part's name
+      this._plugs().forEach((p) => { if (p.actions) tables[p.part] = p.actions; });
+      return tables;
     }
     // a field changed: each part looks at it in turn, and the first that knows it handles it
     _onChange(e) {
       const t = e.target;
-      if (this._olChange(t) || this._healthChange(t) || this._lmChange(t) || this._snapsChange(t) || this._tuneChange(t) || this._diagChange(t) || this._verChange(t) || this._twChange(t) || this._repChange(t) || this._bldChange(t) || this._sbxChange(t) || this._testChange(t) || this._arwChange(t) || this._fnChange(t) || this._mgrChange(t)) return;
+      this._plugs().some((p) => p.change && p.change(t));
     }
     // typed into: the same, for what each part reads as it's typed
     _onInput(e) {
       const t = e.target;
-      if (this._olInput(t) || this._lmInput(t) || this._twInput(t) || this._tuneInput(t) || this._txInput(t) || this._repInput(t) || this._bldInput(t) || this._testChange(t) || this._arwInput(t) || this._mgrInput(t) || this._findInput(t) || this._fnInput(t) || this._noteInput(t)) return;
+      if (!this._plugs().some((p) => p.input && p.input(t))) this._noteInput(t);
     }
     // a note on the board, typed into
     _noteInput(t) {

@@ -7,6 +7,9 @@
   the board's code: what each part offers the others, and a log, written from the code, of what each uses. The tests
   hold the code to it, so a new dependency between two parts is a visible line in a change. Nothing changes on
   screen, and the browser never loads the file.
+- **Under the hood: each part of the board plugs itself in.** What a part's buttons do, the state it keeps, the fields
+  it listens to and its pages now live in that part's own file; the core no longer lists them (about 500 lines moved
+  out of it). Nothing changes on screen.
 
 ## 0.37.0b7 (2026-12-15)
 

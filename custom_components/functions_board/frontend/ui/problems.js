@@ -5,6 +5,42 @@ export const problemsPart = {
        part: problems: problems and saved checks: counting, the drawer, dismissing, replaying checks Owns _probs,
        _checkRes, _probScanning, _chkEdit (PARTS): only its own methods use them; the other parts ask its methods.
        ====================================================================================================== */
+    // what this part plugs into the board (core's _plugs() says what each piece is for)
+    plug() {
+      return {
+        state: () => { this._probs = new Map(); this._checkRes = new Map(); },
+        // problems and saved checks
+        actions: {
+          'chk-save': () => { this._checkSaveDlg(); },
+          'chk-save-go': () => { this._checkSaveGo(); },
+          'chk-run': (el) => { this._runChecks(this._data.ui.current, el.dataset.id ? [el.dataset.id] : null, true); },
+          'chk-replay': (el) => { this._checkReplay(el.dataset.id); },
+          'chk-del': (el) => { this._checkDel(el.dataset.id); },
+          'chk-edit': (el) => { this._checkEditDlg(el.dataset.id); },
+          'chk-edit-go': () => { this._checkEditGo(); },
+          'chk-st-up': (el) => { this._checkEditMove(+el.dataset.i, -1); },
+          'chk-st-down': (el) => { this._checkEditMove(+el.dataset.i, 1); },
+          'chk-st-del': (el) => { this._checkEditDrop('steps', +el.dataset.i); },
+          'chk-x-del': (el) => { this._checkEditDrop('expect', +el.dataset.i); },
+          'chk-x-add': () => { this._checkEditAdd(); },
+          'chk-export': (el) => { this._checkExport(el.dataset.id); },
+          'chk-copy': () => { this._checkCopy(); },
+          'chk-import': () => { this._checkImportDlg(); },
+          'chk-import-go': () => { this._checkImportGo(); },
+          'problems': (el) => { if (this._dw.state && this._dw.state.mode === 'problems' && !this._dw.state.dismissed && !el.closest('.drawer')) this._closeDrawer(); else this._openProblems(); },
+          'pdis-list': (el) => { if (this._dw.state && this._dw.state.mode === 'problems' && this._dw.state.dismissed && !el.closest('.drawer')) this._closeDrawer(); else this._openProblems(true); },
+          'prob-more': (el) => { this._probMoreMenu(el); },
+          'pdis': (el) => { this._probDismiss(el.dataset.k, 'off'); },
+          'pdis-back': (el) => { this._probDismiss(el.dataset.k, 'back'); },
+          'pdis-ever': (el) => { this._probDismiss(el.dataset.k, 'ever'); },
+          'pdis-unever': () => { this._probDismiss(null, 'unever'); },
+          'prob-go': (el) => { const k = el.dataset.key; if (this._model && this._model.nodes.has(k)) { this._select(k); this._centerOn(k); } },
+          'prob-open': (el) => { const n = this._model && this._model.nodes.get(el.dataset.key); if (n) this._openItem(n); },
+          'pquiet-days': (el) => { this._setQuietDays(+el.dataset.v); },
+          'pquiet-off': (el) => this._quietTurnOff(el.dataset.key),
+        },
+      };
+    },
     _checkCompact() {
       // narrow board (phone, small dashboard column): the list becomes a drawer over the board, closed by default.
       // A detached or hidden board reports width 0: that says nothing about its size, so keep the mode.

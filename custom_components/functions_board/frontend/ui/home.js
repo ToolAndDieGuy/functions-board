@@ -6,6 +6,12 @@ import { ago, btn, cssColor, errText, esc, HEALTH_TABS, helpBtn, homeOrder, home
        (lib/home.js). It reads only what the board already holds: the registries, the states, Problems' counts and the
        layouts. A click on a card opens the function (data-fn, as a row of the list does). */
 export const homePart = {
+    // what this part plugs into the board (core's _plugs() says what each piece is for)
+    plug() {
+      return {
+        pages: { home: { draw: () => this._renderHome(), title: () => ({ icon: 'mdi:home-outline', text: T('home_title') }) } },
+      };
+    },
     // what a function's card says, from what's held
     _homeCard(lid) {
       const l = this._labelMap.get(lid);

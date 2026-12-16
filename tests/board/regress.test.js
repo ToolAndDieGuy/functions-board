@@ -6098,8 +6098,8 @@ test('0.37.0 The registry: the trace reports calls between parts in order, and e
     at('tune>inspector._inspAt') >= 0 && at('tune>inspector._inspBarHtml') > at('tune>inspector._inspAt') && one.seen.some((x) => /^tune>core\./.test(x)) && one.seen.every((x) => /^[a-z]+>[a-z]+\._\w+$/.test(x) && x.split('>')[0] !== x.split('>')[1].split('.')[0]), one.seen.slice(0, 30));
   check('0.37.0 ... only while it is on: turned off, nothing more is reported and the methods are the board\'s own again', one.wrapped && one.back && one.after === one.n && one.n > 5, { n: one.n, after: one.after, wrapped: one.wrapped, back: one.back });
   // a tour with the trace on: a box's tabs, the function's panel, the lenses, Home and its pages
-  const tour = await el(page, async (b, k) => {
-    const seen = new Set(), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  let tour = await el(page, async (b, k) => {
+    const seen = new Set(), shown = [], wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const off = b.constructor.trace((from, to, m) => seen.add(`${from}>${to}.${m}`), b);
     try {
       b._select(k); b._inspShow(true); await wait(300);
@@ -6111,16 +6111,22 @@ test('0.37.0 The registry: the trace reports calls between parts in order, and e
       b._closeDrawer();
       b._olSet('list'); await wait(200); b._olSet('board'); await wait(200);
       for (const v of ['history', 'versions', 'now']) { b._lensGo(v); await wait(350); }
-      b._showPage('health'); await wait(500);
-      b._showPage('labels'); await wait(300);
-      b._showPage('snaps'); await wait(300);
+      for (const pg of ['health', 'labels', 'snapshots']) { b._showPage({ page: pg, parts: [] }); await wait(pg === 'health' ? 500 : 300); shown.push(b._page && b._page.page === pg && !b._$.page.hidden && !!b._$.page.firstElementChild && b._$.title.textContent.trim()); }
     } finally { off(); }
-    return [...seen];
+    return { seen: [...seen], shown };
   }, K);
+  const pages = tour.shown;
+  tour = tour.seen;
   const offered = (p) => (p === 'core' ? CORE.offers : (PARTS[p] || {}).offers) || [];
   const fromParts = tour.filter((x) => !x.startsWith('core>'));
   const unknown = fromParts.filter((x) => { const [from, rest] = x.split('>'), [to, m] = rest.split('.'); return !((USES[from] || {})[to] || []).includes(m) || !offered(to).includes(m); });
   check('0.37.0 every call a part made into another during a tour of the board is in the map (its use logged, the method offered)', fromParts.length > 60 && new Set(fromParts.map((x) => x.split('>')[0])).size >= 8 && unknown.length === 0, { n: fromParts.length, parts: new Set(fromParts.map((x) => x.split('>')[0])).size, unknown: unknown.slice(0, 10) });
+  // 0.37.0 (b8) each part plugs itself in: its state, its buttons, its pages. Core names none of them
+  const plugged = await el(page, (b) => ({ n: b._plugs().length, parts: b._plugs().every((g) => typeof g.part === 'string'), state: ['_tune', '_probs', '_checkRes', '_watch', '_pick', '_tw', '_monSubs', '_testLog', '_secView', '_dbgSeq'].filter((k) => b[k] === undefined),
+    tables: Object.keys(b._actionTables()).join(), mine: typeof b.plug }));
+  check('0.37.0 each part plugs itself into the board: its state is made when the board starts, and its buttons\' table is under its own name beside core\'s three',
+    plugged.n >= 20 && plugged.parts && plugged.state.length === 0 && /^canvas,drawer,dialogs,/.test(plugged.tables) && /\btune\b/.test(plugged.tables) && /\bfunctions\b/.test(plugged.tables) && plugged.mine === 'undefined', plugged);
+  check('0.37.0 ... and its pages: Home health, Labels and Snapshots are found from their parts, each with its title', pages.length === 3 && pages.every((x) => typeof x === 'string' && x.length > 3) && new Set(pages).size === 3, pages);
   check('0.37.0 The registry: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
