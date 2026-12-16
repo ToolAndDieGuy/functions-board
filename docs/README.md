@@ -24,7 +24,8 @@ have installed.
   of boxes.
 - [Building and editing](building.md): adding automations, scripts and helpers, editing in Home Assistant's own
   editors, drawing arrows, recipes, the notification builder, Pause, and deleting.
-- [Tune](tune.md): change delays, thresholds, times and helper settings in place, try them in the sandbox,
+- [Edit](edit.md): change a delay or a threshold in place, or open any step in Home Assistant's own editor where
+  it is; add, move and delete steps; pin what you change most to the function's own panel; try it in the sandbox,
   and save only what you changed.
 - [Import](import.md): finding the functions already in your setup.
 

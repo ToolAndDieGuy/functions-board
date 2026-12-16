@@ -37,7 +37,7 @@ Point at it: the tooltip says why. Usually:
 - **"Full manager only"**: the board is in Organize only. **Settings → Devices & services → Functions Board →
   Configure** changes it ([the two modes](concepts.md#the-two-modes)).
 - **Pause is off while the sandbox is open**: close the sandbox first.
-- **Save is off in Tune**: something changed somewhere else since you opened it ([Tune](tune.md#save)), or nothing has
+- **Save is off in Edit**: something changed somewhere else since you opened it ([Edit](edit.md#save)), or nothing has
   changed.
 - **A dialog's main button is off**: the dialog says what it still needs ("Give it a name first", "Tick at least one").
 - **Read only**: the item is set up in YAML, or you're looking at a saved version's tab.
@@ -114,9 +114,9 @@ you choose.
 
 ## "… was changed somewhere else since this opened"
 
-A dialog or the Tune panel read an automation, script or helper when it opened, and builds what it saves on that. If
+A dialog or the Edit panel read an automation, script or helper when it opened, and builds what it saves on that. If
 the same thing was changed elsewhere before you pressed Save, saving would undo that change, so nothing is saved.
-Close the dialog and open it again: it then works on what's there now. In the Tune panel, **Discard** and make the
+Close the dialog and open it again: it then works on what's there now. In the Edit panel, **Discard** and make the
 change again.
 
 ## "… deleted, but the function itself could not be"

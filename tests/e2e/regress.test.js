@@ -1296,3 +1296,92 @@ test('0.37.0 Off the page: Home Assistant serves the board\'s worker, and its la
   check('0.37.0 real HA: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
+
+// (0.37.0b9) Edit: a step opens as Home Assistant's own editor, in place. What the board assumes of that editor is held
+// here on the real one: it loads with its labels, opening changes nothing (for every step in the differential corpus),
+// an edit made in it comes back as a step Home Assistant takes, and the automation saved from it runs.
+const deepAll = (root, sel, acc = [], n = 0) => { if (!root || n > 12) return acc; for (const x of root.querySelectorAll('*')) { if (x.matches(sel)) acc.push(x); if (x.shadowRoot) deepAll(x.shadowRoot, sel, acc, n + 1); } return acc; };
+test('0.37.0 Edit: Home Assistant\'s own editor for a step, on the real one: its labels, opening changes nothing, an edit made there is saved and the automation runs on it', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  await setMode(page, 'full');
+  const lid = await openFn(page, /garage/i);
+  const mk = async (type, name, more) => { const r = await ws(page, Object.assign({ type: type + '/create', name }, more || {})); return type + '.' + r.id; };
+  const IN = await mk('input_boolean', 'Edit In'), OUT = await mk('input_boolean', 'Edit Out'), OTHER = await mk('input_boolean', 'Edit Other');
+  const id = 'fbed' + Date.now(), A = 'automation.edit_test', TPL = '{{ true }}';
+  // (a helper made again under a name it had before starts as it was left: off, whatever an earlier run did)
+  await svc(page, 'input_boolean', 'turn_off', { entity_id: [IN, OUT, OTHER] });
+  await until(async () => { const st = await states(page, [IN, OUT]); return st[IN] === 'off' && st[OUT] === 'off' ? true : null; }, 8000);
+  const CFG = { alias: 'Edit test', triggers: [{ trigger: 'state', entity_id: IN, to: 'on' }], conditions: [TPL], actions: [{ action: 'input_boolean.turn_on', target: { entity_id: OUT } }, { delay: '00:00:01' }] };
+  await api(page, 'POST', 'config/automation/config/' + id, CFG);
+  await until(() => page.evaluate((k) => !!document.querySelector('home-assistant').hass.states[k], A), 8000);
+  const reg = await regEntry(page, A);
+  await ws(page, { type: 'config/entity_registry/update', entity_id: A, labels: [...new Set([...(reg.labels || []), lid])] });
+  await until(() => el(page, (b, k) => (b._model && b._model.nodes.has(k)) || null, A), 10000);
+  await el(page, (b, k) => { b._select(k); return b._openTune(b._model.nodes.get(k)); }, A);
+  await fbq(page, '.drawer .tune .taddbox ha-selector').first().waitFor({ state: 'attached', timeout: 20000 });
+  const adds = await until(() => el(page, (b) => { const t = [...b._$.drawer.querySelectorAll('.tune .taddbox')].map((x) => x.textContent + [...(x.firstElementChild.shadowRoot ? x.firstElementChild.shadowRoot.querySelectorAll('*') : [])].length); return t.length === 3 ? t.length : null; }), 8000).catch(() => null);
+  const addWords = await page.evaluate((fn) => { const deepAll = eval(fn), all = deepAll; const fb = all(document.querySelector('home-assistant').shadowRoot, 'functions-board')[0]; return [...fb._$.drawer.querySelectorAll('.tune .taddbox')].map((x) => all(x.firstElementChild.shadowRoot, 'ha-button').map((y) => y.textContent.trim()).filter(Boolean).join()); }, '(' + deepAll.toString() + ')');
+  check('0.37.0 real HA: under When, Only if and Then is Home Assistant\'s own Add, in its own words', adds === 3 && /trigger/i.test(addWords[0]) && /condition/i.test(addWords[1]) && /action/i.test(addWords[2]), addWords);
+  // every step opened
+  await el(page, (b) => { [...b._$.drawer.querySelectorAll('.tune .tline [data-act="tune-st-open"]')].forEach((x) => { b._tuneOpen(x.dataset.k).add(x.dataset.p); }); b._tuneDraw(); });
+  await fbq(page, '.drawer .tune .tstepbox ha-selector').first().waitFor({ state: 'attached', timeout: 20000 });
+  const rows = await until(() => page.evaluate((fn) => { const deepAll = eval(fn), all = deepAll; const fb = all(document.querySelector('home-assistant').shadowRoot, 'functions-board')[0]; const boxes = [...fb._$.drawer.querySelectorAll('.tune .tstepbox')]; const r = boxes.map((x) => { const p = all(x.firstElementChild.shadowRoot || x, 'ha-expansion-panel')[0]; return p ? { open: !!p.expanded, text: all(x.firstElementChild.shadowRoot, 'ha-automation-trigger-editor, ha-automation-condition-editor, ha-automation-action-editor').length } : null; }); window.__fbRows = r; return r.length === 4 && r.every((y) => y && y.open && y.text > 0) ? r : null; }, '(' + deepAll.toString() + ')'), 20000).catch(() => null);
+  check('0.37.0 real HA: each step opened is Home Assistant\'s own row for it, opened for you, with its editor inside', !!rows && rows.length === 4, rows || await page.evaluate(() => window.__fbRows));
+  const labels = await page.evaluate((fn) => { const deepAll = eval(fn), all = deepAll; const fb = all(document.querySelector('home-assistant').shadowRoot, 'functions-board')[0]; const box = fb._$.drawer.querySelector('.tune .tstepbox'); const txt = []; const walk = (root) => { for (const n of root.childNodes) { if (n.nodeType === 3 && n.textContent.trim()) txt.push(n.textContent.trim()); else if (n.nodeType === 1 && n.localName !== 'style') { if (n.shadowRoot) walk(n.shadowRoot); walk(n); } } }; walk(box.firstElementChild.shadowRoot); return txt.join(' | ').slice(0, 1500); }, '(' + deepAll.toString() + ')');
+  check('0.37.0 real HA: its fields are labelled in Home Assistant\'s own words (the board loaded them)', /Entity/.test(labels) && /For/.test(labels) && !/ui\.panel\.config/.test(labels), labels);
+  await sleep(1500);
+  const quiet = await el(page, (b, k) => { const t = b._tuneItemOf(k); return { same: t.draft === t.base, foot: b._$.drawer.querySelector('.tfoot').textContent }; }, A);
+  check('0.37.0 real HA: opening every step changed nothing (the bare template condition included)', quiet.same && /Nothing changed yet/.test(quiet.foot), quiet);
+  // an edit made in Home Assistant's editor: the trigger's entity picked through... its own state control ("Is not" on To)
+  const box0 = fbq(page, '.drawer .tune .tstepbox').first();
+  await box0.getByText('Is not').nth(1).click();
+  const d1 = await until(() => el(page, (b, k) => { const t = b._tuneItemOf(k), x = (t.draft.triggers || [])[0]; return t.draft !== t.base ? { trig: x, cond: t.draft.conditions[0], acts: t.draft.actions === t.base.actions, foot: b._$.drawer.querySelector('.tfoot').textContent } : null; }, A), 8000).catch(() => null);
+  check('0.37.0 real HA: an edit made in it comes back as that one step, changed as Home Assistant writes it; the steps not touched are the very objects read', !!d1 && Array.isArray(d1.trig.not_to) && d1.trig.not_to[0] === 'on' && d1.trig.to === undefined && d1.cond === TPL && d1.acts && /1 change|2 changes/.test(d1.foot), d1);
+  const ok = d1 ? await ws(page, { type: 'validate_config', triggers: [d1.trig] }) : null;
+  check('0.37.0 real HA: Home Assistant takes the step as it came back', !!ok && ok.triggers.valid === true, ok);
+  // saved through the board's one way to change things, and it runs on what was saved
+  await fbq(page, '.drawer [data-act="tune-save"]').click();
+  const stored = await until(async () => { const c = await api(page, 'GET', 'config/automation/config/' + id); return c.triggers[0].not_to ? c : null; }, 10000).catch(() => api(page, 'GET', 'config/automation/config/' + id));
+  await sleep(800);
+  check('0.37.0 real HA: saved, Home Assistant has the step as edited and the rest exactly as it was written (the bare template still bare)', !!stored && JSON.stringify(stored.triggers[0].not_to) === '["on"]' && stored.conditions[0] === TPL && JSON.stringify(stored.actions) === JSON.stringify(CFG.actions), stored);
+  await svc(page, 'input_boolean', 'turn_on', { entity_id: IN });
+  await sleep(1200);
+  const s1 = (await states(page, [OUT]))[OUT];
+  await svc(page, 'input_boolean', 'turn_off', { entity_id: IN });
+  const s2 = await until(async () => ((await states(page, [OUT]))[OUT] === 'on' ? 'on' : null), 8000).catch(() => null);
+  check('0.37.0 real HA: the automation runs on it: turning on no longer starts it ("is not on"), turning off does', s1 === 'off' && s2 === 'on', { s1, s2 });
+  await el(page, (b) => b._undo());
+  const back = await until(async () => { const c = await api(page, 'GET', 'config/automation/config/' + id); return c.triggers[0].to === 'on' ? c : null; }, 8000).catch(() => null);
+  check('0.37.0 real HA: Undo puts the automation back as it was written', !!back && JSON.stringify(back.triggers) === JSON.stringify(CFG.triggers), back);
+
+  // what the board assumes of the editor, for every step in the differential corpus: handed a step and left alone, it
+  // says nothing back, or only what the board knows to be no edit (the same step; a bare template written out)
+  const corpus = require('../diff/corpus');
+  const list = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);
+  const seen = new Set(), steps = [];
+  for (const sc of corpus) for (const cfg of Object.values(sc.automations || {})) for (const [sec, v] of [['trigger', cfg.triggers || cfg.trigger], ['condition', cfg.conditions || cfg.condition], ['action', cfg.actions || cfg.action || cfg.sequence]]) for (const x of list(v)) { const k = sec + JSON.stringify(x); if (!seen.has(k)) { seen.add(k); steps.push([sec, x]); } }
+  const said = await el(page, async (b, steps) => {
+    const host = document.createElement('div'); host.style.cssText = 'position:fixed;left:0;top:0;width:600px;height:400px;overflow:auto;opacity:0;pointer-events:none';
+    b.shadowRoot.appendChild(host);
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms)), out = [];
+    for (let i = 0; i < steps.length; i += 40) {
+      host.innerHTML = '';
+      steps.slice(i, i + 40).forEach(([sec, v], j) => { const e = document.createElement('ha-selector'); e.hass = b._hass; e.selector = { [sec]: {} }; e.value = [v]; e.addEventListener('value-changed', (ev) => { ev.stopPropagation(); out.push({ i: i + j, now: JSON.parse(JSON.stringify(ev.detail.value)) }); }); host.appendChild(e); });
+      await wait(2500);
+    }
+    host.remove();
+    return out;
+  }, steps);
+  const { stepSame } = require('../lib/board-lib');
+  const edits = said.filter((x) => !stepSame({ s: [steps[x.i][1]] }, ['s', 0], x.now)).map((x) => ({ was: steps[x.i][1], now: x.now }));
+  // The editor's own housekeeping when it opens a step, as known on 2026.12: an MQTT trigger's topic moved under
+  // options, and an action given its fields' defaults (data: { stop_actions: true }). The board takes nothing the
+  // editor says before someone has touched the step (the board suite holds that), so neither is an edit; anything
+  // else coming back unasked would be news, and fails here
+  const mqtt = (e) => e.was && e.was.trigger === 'mqtt' && e.now.length === 1 && e.now[0].options && e.now[0].options.topic === e.was.topic;
+  const dflt = (e) => e.was && typeof e.was.action === 'string' && e.now.length === 1 && e.now[0].action === e.was.action && JSON.stringify(e.now[0].target) === JSON.stringify(e.was.target) && Object.keys(e.now[0]).every((k) => k === 'data' || JSON.stringify(e.now[0][k]) === JSON.stringify(e.was[k])) && Object.entries(e.was.data || {}).every(([k, v]) => JSON.stringify(e.now[0].data[k]) === JSON.stringify(v));
+  const news = edits.filter((e) => !mqtt(e) && !dflt(e));
+  check(`0.37.0 real HA: every step of the differential corpus (${steps.length}) handed to Home Assistant's editor and left alone says nothing back but its known housekeeping (an MQTT topic moved under options, an action given its defaults)`, steps.length > 100 && news.length === 0, news.slice(0, 5));
+  check('0.37.0 real HA Edit: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});

@@ -5,7 +5,7 @@ Before you change, replace or delete something, find out what uses it. [All the 
 - [Where used](#where-used)
 - [What it looks through](#what-it-looks-through)
 - [Before you delete](#before-you-delete)
-- [When Tune and Versions ask](#when-tune-and-versions-ask)
+- [When Edit and Versions ask](#when-edit-and-versions-ask)
 
 ## Where used
 
@@ -54,11 +54,11 @@ the board, and the dialog says what will refer to something that's gone once you
 Every delete is an Undo step, and before the session's first change the board keeps a [snapshot](snapshots.md) that has
 everything it removes. Devices are never deleted.
 
-## When Tune and Versions ask
+## When Edit and Versions ask
 
 The same look through your home is used elsewhere:
 
-- [Tune](tune.md#review)'s **Review** names what else uses a value you changed ("Garage open timer is also used by Porch
+- [Edit](edit.md#review)'s **Review** names what else uses a value you changed ("Garage open timer is also used by Porch
   light at night").
 - [Making a version active](versions.md#making-a-version-active) warns when what it writes back is shared with something
   outside the function, so it changes there too.

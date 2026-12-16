@@ -9,7 +9,7 @@ every page, and [Getting started](getting-started.md) is the place to begin.
   entity / device, Template Studio), then your functions, with **Find** for anything in them and **+** for a new
   function. At its foot, Help and diagnostics and the board's mode. [The board](board.md#the-function-list)
 - **A function's header**: its name, the mode, the problems and quiet chips, and **⋮** (edit, hide, delete). Then the
-  toolbar: **Add**, **Undo**, **Redo**, **Layout**, the lenses **Now**, **History**, **Sandbox** and **Versions**, **Tune**, **Pause**.
+  toolbar: **Add**, **Undo**, **Redo**, **Layout**, the lenses **Now**, **History**, **Sandbox** and **Versions**, **Edit**, **Pause**.
   [The toolbar](board.md#the-toolbar)
 - **On a narrow screen** the list opens from the list button and the toolbar is a bar along the bottom.
   [On a phone](board.md#on-a-phone-or-a-narrow-screen)
@@ -49,7 +49,7 @@ every page, and [Getting started](getting-started.md) is the place to begin.
   it runs, colored by what they do. [Arrows](concepts.md#arrows)
 - **Laid out for you**, left to right or top to bottom, with Auto-arrange, frames, notes and boxes kept in place.
   [Layout](board.md#layout)
-- **Click a box** to light up its chain; the panel beside the board opens on it, with its actions and its Overview, Tune, History and Uses tabs. [The panel](board.md#the-panel)
+- **Click a box** to light up its chain; the panel beside the board opens on it, with its actions and its Overview, Edit, History and Uses tabs. [The panel](board.md#the-panel)
 - **Live**: states on every box, runs as they happen, failures and unavailable entities flagged.
 - **Build from the board**: new automations, scripts and helpers in Home Assistant's own editors, arrows drawn to add
   triggers, checks and calls, recipes and the notification builder. [Building and editing](building.md)
@@ -81,13 +81,15 @@ More: [Getting started, a five-minute tour](getting-started.md#a-five-minute-tou
 
 ## Tuning an automation
 
-**Tune** shows an automation as what it does, in sentences, with a control where each delay, threshold, time or level
-is. Change one in place, see what else uses it, try it in the sandbox, and save only what you changed. Pin the values
-you change most. The toolbar's Tune is the function's own: what you pinned (in groups of your own, with **linked
-values**, one control for the same value in several places, and **presets**, named sets of values applied as one
-step), then each other part's main values. **Make this a setting** moves a value into a
-helper the automation reads, so it can be changed live from Tune or a dashboard. [Tune](tune.md),
-[The function's Tune](tune.md#the-functions-tune), [Make this a setting](tune.md#make-this-a-setting)
+**Edit** shows an automation as what it does, in sentences, with a control where each delay, threshold, time or level
+is. Change one in place, or open a step: it becomes Home Assistant's own editor for that step, where its sentence was,
+to pick another device, change a condition, or anything else. Add, move, duplicate and delete steps. See what else
+uses what you changed, try it in the sandbox, and save only what you changed. Pin the values and steps you change
+most. The toolbar's Edit is the function's own: what you pinned (found by typing, dragged into order, in groups of
+your own, with **linked values**, one control for the same value in several places, and **presets**, named sets of
+values applied as one step), then each other part's main values. **Make this a setting** moves a value into a
+helper the automation reads, so it can be changed live from Edit or a dashboard. [Edit](edit.md),
+[The function's Edit](edit.md#the-functions-edit), [Make this a setting](edit.md#make-this-a-setting)
 
 ## Debugging
 

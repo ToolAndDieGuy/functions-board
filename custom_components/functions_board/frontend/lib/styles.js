@@ -1207,7 +1207,30 @@ button:focus-visible,.chip:focus-visible,.mi:focus-visible{outline:2px solid var
 .tpin{flex:none;width:28px;height:28px}
 .tpin ha-icon{--mdc-icon-size:16px}
 .tpin.on{color:var(--fb-primary-ink)}
+/* 0.37.0: on a narrow board Open in Home Assistant is its icon (its words are still said), so a box's actions keep one line */
+.board.compact .iacts .fbb-ha{position:relative}
+.board.compact .iacts .fbb-ha span{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .tline .tmore{flex:none;align-self:flex-start}
+/* 0.37.0: a step opens as Home Assistant's own editor, in place */
+.tline.opens{padding-left:var(--fb-s1)}
+.tline .topen{flex:none;align-self:flex-start}
+.tstep{display:flex;flex-direction:column;gap:var(--fb-s1);padding:var(--fb-s2)}
+.tstep .tstepbox{min-width:0}
+.tstepft{display:flex;justify-content:flex-end;gap:var(--fb-s2)}
+.tfind{display:flex;align-items:center;gap:var(--fb-s2);height:var(--fb-h-form);padding:0 var(--fb-s3);border:1px solid var(--divider-color);border-radius:var(--fb-r2);background:var(--card-background-color);color:var(--secondary-text-color)}
+.tfind input{flex:1;min-width:0;border:0;background:none;color:var(--primary-text-color);font:inherit;outline:none}
+.tfind:focus-within{border-color:var(--primary-color)}
+.tfind ha-icon{--mdc-icon-size:18px}
+.tpinw{display:flex;align-items:flex-start;gap:var(--fb-s1)}
+.tpinw>:not(.tgrip){flex:1;min-width:0}
+.tgrip{flex:none;width:var(--fb-h-dense);height:var(--fb-h-form);display:inline-flex;align-items:center;justify-content:center;border:0;background:none;color:var(--secondary-text-color);cursor:grab;touch-action:none;border-radius:var(--fb-r1)}
+.tgrip:hover{color:var(--primary-text-color)}
+.tgrip ha-icon{--mdc-icon-size:18px}
+.tpinw.tdrag{opacity:1;background:var(--secondary-background-color)}
+.tpinw.tdropb{box-shadow:0 -2px 0 var(--primary-color)}
+.tpinw.tdropa{box-shadow:0 2px 0 var(--primary-color)}
+.tmod>.tline,.tmod>.tstep{border:1px solid var(--divider-color);border-radius:var(--fb-r2)}
+.taddbox{min-height:var(--fb-h-form)}
 .tflp{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--fb-s2)}
 .tvc{display:flex;flex-direction:column;padding:var(--fb-s2) var(--fb-s2) var(--fb-s2) var(--fb-s4)}
 .tvh{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--fb-s1) var(--fb-s2);font-size:var(--fb-t-sm);color:var(--secondary-text-color)}

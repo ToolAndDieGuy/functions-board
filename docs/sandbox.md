@@ -35,7 +35,7 @@ moves and no notification is sent. It works the same in Organize only and Full m
 
 Use it to:
 
-- check a change before you rely on it (Tune's **Try in sandbox** opens it with your unsaved change);
+- check a change before you rely on it (Edit's **Try in sandbox** opens it with your unsaved change);
 - see why something didn't happen;
 - walk through a chain that takes hours in real life ("left open for 15 minutes, then close it" is a click);
 - understand a function you didn't write;
@@ -56,7 +56,7 @@ While the sandbox is open:
 
 **✕** closes it, and the board shows your home again.
 
-Other ways in: **Try in sandbox** in [Tune](tune.md#try-in-sandbox), the [notification builder](building.md#the-notification-builder),
+Other ways in: **Try in sandbox** in [Edit](edit.md#try-in-sandbox), the [notification builder](building.md#the-notification-builder),
 a [recipe](building.md#recipes) or [Template Studio](template-studio.md); **Try in sandbox** on a saved
 [version](versions.md); and **Replay** on a [saved check](#saved-checks).
 

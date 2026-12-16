@@ -1973,7 +1973,7 @@ export class FunctionsBoard extends HTMLElement {
       const ent = !n.key.includes(':') || n.domain === 'device';
       const acts = [];
       if (n.kind === 'nodered') acts.push(['open', 'mdi:sitemap', T('open_in_node_red')]);
-      else if (logic || n.domain === 'device') acts.push(['open', n.domain === 'device' ? 'mdi:devices' : 'mdi:pencil-outline', n.domain === 'device' ? T('device') : T('edit_2')]);
+      else if (logic || n.domain === 'device') acts.push(['open', n.domain === 'device' ? 'mdi:devices' : 'mdi:open-in-new', n.domain === 'device' ? T('device') : T('open_in_ha')]);
       else {
         // a helper or scene with nothing to change (set up in YAML without an ID) keeps Edit, off with the reason
         // (Details is then in More)
@@ -3240,6 +3240,9 @@ export class FunctionsBoard extends HTMLElement {
     }
     // double-click and Enter: edit what can be edited, otherwise open it
     _editOrOpen(n) {
+      // (0.37.0) an automation or a script opens in the board's own Edit (one a builder made, in its builder);
+      // Home Assistant's editor is the panel's Open in Home Assistant
+      if ((n.domain === 'automation' || n.domain === 'script') && n.kind !== 'nodered' && !this._bldHas(n.key) && this._canTune(n)) { if (this._sel !== n.key) this._select(n.key); this._openTune(n); return; }
       const ed = n.domain === 'automation' || n.domain === 'script' ? null : this._editOf(n);
       if (ed && !ed.off) this._editItem(n); else this._openItem(n);
     }

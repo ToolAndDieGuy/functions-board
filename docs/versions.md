@@ -55,7 +55,7 @@ Once you change something (boxes moved included), the top row says **Unsaved cha
 
 - Its board is drawn from the saved configs. Boxes that have changed since, or are only in that version, are marked,
   and a banner counts what changed ("Changed since: 2. Only in this version: 1. Added since: 1.").
-- Nothing on the tab can change your home, and moving boxes there isn't saved. Tune is read only.
+- Nothing on the tab can change your home, and moving boxes there isn't saved. Edit is read only.
 - **Problems** in a version's tab shows every problem, dismissed ones too.
 - The tab's **↗** opens it in a new window, to see it beside what's there now.
 

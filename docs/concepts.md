@@ -114,7 +114,7 @@ for you alone. Both start on.
 The board reads everything, wherever it was made. What it can change depends on where it lives:
 
 - **Made in Home Assistant's UI** (stored in `automations.yaml`, `scripts.yaml`, `scenes.yaml` or Home Assistant's own
-  storage): the board can open it in Home Assistant's editor, tune it, draw arrows into it, version it, keep it in
+  storage): the board can open it in Home Assistant's editor, edit it, draw arrows into it, version it, keep it in
   snapshots and, in Full manager, save changes to it.
 - **Set up in your own YAML files or packages**: the board reads it and shows it, but anything that would write it is
   read only, and says so. You change it in its file. An automation in YAML without an `id` has no record of its runs
@@ -126,7 +126,7 @@ The integration's options decide what the board may change in your Home Assistan
 
 - **Organize only** (where it starts): labels and categories, Pause and Resume, and turning off a quiet automation.
   It never edits, saves over or deletes your automations, scripts or helpers.
-- **Full manager**: also saves from the board's own tools (Tune, the arrow editor, the builders, Template Studio),
+- **Full manager**: also saves from the board's own tools (Edit, the arrow editor, the builders, Template Studio),
   deletes, runs tests that change your home, makes versions active, puts snapshots back and replaces entities.
 
 Either way, the sandbox, History, Problems, Home health, Where used and Why? only read.
@@ -138,21 +138,21 @@ Either way, the sandbox, History, Problems, Home health, Where used and Why? onl
 The board's data is kept by the integration in Home Assistant's own storage, and shared between administrators:
 
 - **Shared** (everyone sees the same): which labels are functions, box positions, frames, notes, sections and their
-  pieces, test buttons and monitors, pinned values in Tune, dismissed problems, saved checks and saved versions. When
+  pieces, test buttons and monitors, pinned values in Edit, dismissed problems, saved checks and saved versions. When
   another administrator changes a layout, your board takes it in. Two boards adding or removing functions, or adding
   and editing checks, at the same time both keep their changes; a check both changed keeps the first change, and the
   second board says so. A save that fails (the connection dropped) is tried again by itself, and changes other
   boards save meanwhile are still taken in (["Could not save the layout"](troubleshooting.md#could-not-save-the-layout)).
 - **Yours alone**: what the board shows (the **Layout → Show** switches, the arrow kinds and how far a selection
   lights up), sections you've folded, the Key open or closed, zoom and where you are, folded sections in the sandbox
-  and Tune, History's time span, and the choices dialogs remember.
+  and Edit, History's time span, and the choices dialogs remember.
 
 ## Undo, snapshots and versions
 
 Three ways back, for different jobs:
 
 - **Undo and Redo** (in the toolbar) take back what the board just did: moving boxes, making or deleting things,
-  saving from Tune or the arrow editor, Pause, even saves made in Home Assistant's editor opened from the board. If
+  saving from Edit or the arrow editor, Pause, even saves made in Home Assistant's editor opened from the board. If
   something changed somewhere else since, Undo says so instead of writing over it.
 - **Snapshots** of everything the board can change are taken automatically before it changes anything, and you can
   take named ones. **Put back…** compares one with how things are now and changes only what you tick.
