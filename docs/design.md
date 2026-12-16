@@ -68,7 +68,8 @@ markup of its own.
     phone's editors: the same two buttons, `_placeUndo`), so the bar keeps room for the rest; a button asking "are
     you sure?" covers the bar with its question.
 12. **Toast, menu.** As they are, on the scale.
-13. **Switch** (0.24.0), for something on or off at once (a step in the Tune panel): a button with `role="switch"` and
+13. **Switch** (0.24.0), for something on or off at once (a step in Tune had one until 0.37.0 moved it into the step's
+    menu; no view uses one now, and the gallery keeps it): a button with `role="switch"` and
     `aria-checked`, always named (spoken and as its tooltip), filled with the primary color when on. In a menu, an
     on/off item is a `menuitemcheckbox` with a check (Layout → Show).
 
@@ -105,10 +106,14 @@ acts on and how often it's used.
   the last; a click on the board's empty space closes it, unless that would lose what the board can't keep (Home
   Assistant's editor, a sandbox, History following live, Tune with changes not saved). A box's panel follows the
   selection: it moves to the box picked and closes when the selection is let go; what's kept above is never moved.
-- **Tune** (0.29.0, Quick Tune): what's changed most first, the rest folded. A value is a row: its label (bold) with
-  the step it's in under it, its control on the right (stacked on a phone, and for long text); one control per value
-  anywhere in the panel. Choosing what shows first is its own view (**Configure**, with ← and Done), not pins on every
-  value. Folds are text buttons with `aria-expanded` and draw their content only when open.
+- **Tune** (0.37.0, the rework): an automation reads as what it does. **When**, **Only if** and **Then**, each step a
+  sentence, with a control *in the sentence* where a number or a time is, its unit after it, and a pin after each
+  control (a pressed button, `aria-pressed`). A step with nothing to change is a quieter line. What's used less often
+  is in the step's ⋮ menu (switch it off, Explain, Replace, Make this a setting), never a second row of buttons. A
+  value with no step (a blueprint's input, a helper's setting, the name) is a row: its label, its control, its pin.
+  Tune offers numbers and times; anything else is added from one menu at the foot. A duration is one number and its
+  unit. No folds, no Configure screen for a component; Tune doesn't repeat the panel's buttons. The function's Tune is
+  never empty: what's pinned, then each other part's main values. One control per value anywhere in the panel.
 - **The Key** only explains the board's marks. Switches don't go in it.
 - **Bundles** (0.28.0): what the board works out for itself (a tray around boxes wired alike) is drawn quieter than
   what the person made: a tray is a light outline with a small heading, a frame a dashed one with its own name. A tray

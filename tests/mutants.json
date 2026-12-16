@@ -4864,7 +4864,7 @@
   "replace": "      return false;",
   "suite": "board-regress",
   "only": "0.24.0 Tune: More",
-  "expect": "a UI helper's bar"
+  "expect": "a UI helper's panel"
  },
  {
   "name": "tune: a helper saved without its id (0.24.0)",
@@ -5397,7 +5397,7 @@
   "find": "      if (!this._tuneUnsaved()) return false;",
   "replace": "      if (true) return false;",
   "suite": "board-regress",
-  "only": "0.29.0",
+  "only": "0.37.0 Tune: sentences",
   "expect": "a click beside the drawer with an unsaved change: Tune stays open and says why"
  },
  {
@@ -5406,35 +5406,17 @@
   "find": "        [pins[i], pins[j]] = [pins[j], pins[i]];",
   "replace": "        void j;",
   "suite": "board-regress",
-  "only": "0.29.0",
-  "expect": "moved down: the order kept in the function's layout"
- },
- {
-  "name": "Quick Tune: every value suggested, not its numbers first (0.29.0)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
-  "find": "      const num = vals.filter((x) => ['duration', 'number', 'time', 'setting'].includes(x.f.kind));",
-  "replace": "      const num = vals;",
-  "suite": "board-regress",
-  "only": "0.29.0",
-  "expect": "nothing pinned: the values worth tuning, in the order they come"
+  "only": "0.37.0 Tune: sentences",
+  "expect": "Arrange: a pinned value moved up under its heading"
  },
  {
   "name": "Quick Tune: a pin's name not shown (0.29.0)",
   "file": "custom_components/functions_board/frontend/ui/tune.js",
-  "find": "Object.assign({}, entry.get(f), { name: p.name || '', pin: p })",
-  "replace": "Object.assign({}, entry.get(f), { name: '', pin: p })",
+  "find": "name: p.name || '', ctx }) });",
+  "replace": "name: '', ctx }) });",
   "suite": "board-regress",
-  "only": "0.29.0",
-  "expect": "Quick Tune shows the pins in their order with their names"
- },
- {
-  "name": "Quick Tune: More values shows a value already shown above (0.29.0)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
-  "find": "      const rest = m.fields.filter((x) => !shown.has(x.f));",
-  "replace": "      const rest = m.fields.slice();",
-  "suite": "board-regress",
-  "only": "0.29.0",
-  "expect": "More values: the rest of the values, each control once in the panel"
+  "only": "0.37.0 Tune: sentences",
+  "expect": "a pinned value named in Arrange shows its name over its sentence"
  },
  {
   "name": "cleanLayout: a pin's name dropped (0.29.0)",
@@ -9329,5 +9311,385 @@
   "suite": "board-regress",
   "only": "0.37.0 On a phone",
   "expect": "0.37.0 on a phone, in the app, with a long name"
+ },
+ {
+  "name": "tune rework: a text is offered without being asked (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/tune.js",
+  "find": "['duration', 'number', 'time', 'setting'].includes(f.kind);",
+  "replace": "['duration', 'number', 'time', 'setting', 'text'].includes(f.kind);",
+  "suite": "tune",
+  "expect": "Tune offers numbers and times"
+ },
+ {
+  "name": "tune rework: what an action acts on is a value (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/tune.js",
+  "find": "else if (typeof v === 'string' && !DATA_TARGETS.includes(key)) push(",
+  "replace": "else if (typeof v === 'string') push(",
+  "suite": "tune",
+  "expect": "an action's texts are values too"
+ },
+ {
+  "name": "tune rework: a fade ranked as how long (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/tune.js",
+  "find": "if (kind === 'duration' && k !== 'transition') return 'long';",
+  "replace": "if (kind === 'duration') return 'long';",
+  "suite": "tune",
+  "expect": "rank: how long, a threshold"
+ },
+ {
+  "name": "tune rework: main values in file order among the times (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/tune.js",
+  "find": "const where = (x) => (tuneRank(x.f) !== 'long' ? 0 : inActs(x.r) ? 0 : x.r.sec === 'trigger' ? 1 : 2);",
+  "replace": "const where = () => 0;",
+  "suite": "tune",
+  "expect": "main values: among the times"
+ },
+ {
+  "name": "tune rework: a step switched off has main values (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/tune.js",
+  "find": "if (!r.head && r.on !== false) (r.fields || [])",
+  "replace": "if (!r.head) (r.fields || [])",
+  "suite": "tune",
+  "expect": "a step switched off has none"
+ },
+ {
+  "name": "tune rework: an attribute's threshold given the sensor's unit (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/tune.js",
+  "find": "&& !node.attribute && !node.value_template ? (unitOf",
+  "replace": "&& !node.value_template ? (unitOf",
+  "suite": "tune",
+  "expect": "units: the sensor's own on a threshold"
+ },
+ {
+  "name": "tune rework: any duration as one number of seconds (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/tune.js",
+  "find": "return secs < 3600 ? { u: 's', n: secs } : null;",
+  "replace": "return { u: 's', n: secs };",
+  "suite": "tune",
+  "expect": "a duration as one number and a unit"
+ },
+ {
+  "name": "tune rework: a state that has lasted not said so (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/tune.js",
+  "find": "if (st != null && !(key === 'to' && node.from != null)) {",
+  "replace": "if (st == null) {",
+  "suite": "tune",
+  "expect": "a step as a sentence: a state that has lasted"
+ },
+ {
+  "name": "tune rework: a fade said under its YAML word (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/tune.js",
+  "find": "s += x.key === 'transition' ? T('tl_over', { v }) :",
+  "replace": "s += x.key === 'transition!' ? T('tl_over', { v }) :",
+  "suite": "tune",
+  "expect": "an action with its values after it"
+ },
+ {
+  "name": "tune rework: a named step loses its name (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/tune.js",
+  "find": "if (isObj(node) && !(r.sec === 'action' && node.alias)) {",
+  "replace": "if (isObj(node)) {",
+  "suite": "tune",
+  "expect": "a step the person named keeps its name"
+ },
+ {
+  "name": "tune rework: a value not shown dropped from its sentence (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/tune.js",
+  "find": "if (!shown(fs[i])) return o.text ? o.text(fs[i]) : String(fs[i].value);",
+  "replace": "if (!shown(fs[i])) return null;",
+  "suite": "tune",
+  "expect": "one value shown of several"
+ },
+ {
+  "name": "tune rework: a sentence of its own with no control in it (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/tune.js",
+  "find": "if (s != null && knobs > n) return s;",
+  "replace": "if (s != null) return s;",
+  "suite": "tune",
+  "expect": "with none of a sentence's own values shown"
+ },
+ {
+  "name": "tune rework: a state shown said as the state it comes from (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/tune.js",
+  "find": ": to ? T('tl_t_to', { name, to }) :",
+  "replace": ": to ? T('tl_t_from', { name, from: to }) :",
+  "suite": "tune",
+  "expect": "has its place: a state in the sentence"
+ },
+ {
+  "name": "tune rework: how long left out when it isn't shown (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/tune.js",
+  "find": "if (!forSaid && fs.some((f) => f.key === 'for')) s =",
+  "replace": "if (!forSaid && has('for')) s =",
+  "suite": "tune",
+  "expect": "the state alone shown"
+ },
+ {
+  "name": "tune rework: a line's empty parts kept (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/tune.js",
+  "find": ".filter((x) => 'i' in x || x.text);",
+  "replace": ";",
+  "suite": "tune",
+  "expect": "a line's parts: its words and its places"
+ },
+ {
+  "name": "tune rework: a value placed twice in its sentence (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/tune.js",
+  "find": "    used.add(i); knobs++;",
+  "replace": "    knobs++;",
+  "suite": "tune",
+  "expect": "each has exactly one place"
+ },
+ {
+  "name": "tune rework: everything in a step shown without asking (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "return (x) => (x.r ? tuneOffered(x.f) : !x.set) ||",
+  "replace": "return (x) => (x.r ? true : !x.set) ||",
+  "suite": "board-regress",
+  "only": "0.37.0 Tune: sentences",
+  "expect": "a text \\(the effect\\) is not offered"
+ },
+ {
+  "name": "tune rework: no unit after a number (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "aria-label=\"${word}\">${unit ? `<span class=\"tu\">${esc(unit)}</span>` : ''}`);",
+  "replace": "aria-label=\"${word}\">`);",
+  "suite": "board-regress",
+  "only": "0.37.0 Tune: sentences",
+  "expect": "units where they are known"
+ },
+ {
+  "name": "tune rework: a step's menu has no Explain (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "r.tpls.forEach((x) => items.push({ act: 'tune-tpl', data: { k, p: pathKey(x.path) }, icon: 'mdi:code-braces',",
+  "replace": "[].forEach((x) => items.push({ act: 'tune-tpl', data: { k, p: pathKey(x.path) }, icon: 'mdi:code-braces',",
+  "suite": "board-regress",
+  "only": "0.37.0 Tune: sentences",
+  "expect": "a step's menu: switch it off, explain its template"
+ },
+ {
+  "name": "tune rework: a time always set to the second (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "<input type=\"time\"${sec ? ' step=\"1\"' : ''} ${attrs}",
+  "replace": "<input type=\"time\" step=\"1\" ${attrs}",
+  "suite": "board-regress",
+  "only": "0.37.0 Tune: sentences",
+  "expect": "a time of day is set to the minute"
+ },
+ {
+  "name": "tune rework: a duration's unit ignored (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "set(durLike(num('n') * (DUR_UNIT[g.querySelector('[data-u=\"unit\"]').value] || 1), was));",
+  "replace": "set(durLike(num('n'), was));",
+  "suite": "board-regress",
+  "only": "0.37.0 Tune: sentences",
+  "expect": "a duration's unit changed keeps its number"
+ },
+ {
+  "name": "tune rework: not listed puts the settings first (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "steps.concat(steps.length && sets.length ? [{ sep: true }] : [], sets)",
+  "replace": "sets.concat(steps)",
+  "suite": "board-regress",
+  "only": "0.37.0 Tune: sentences",
+  "expect": "Add a value not listed: the states and texts"
+ },
+ {
+  "name": "tune rework: a value added doesn't get the focus (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "      if (i) i.focus();\n    },\n    // a value's control by itself",
+  "replace": "    },\n    // a value's control by itself",
+  "suite": "board-regress",
+  "only": "0.37.0 Tune: sentences",
+  "expect": "picked, the state is a control in its step"
+ },
+ {
+  "name": "tune rework: a setting added isn't shown (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "      if (sets.length) secs.push(",
+  "replace": "      if (sets.length > 9) secs.push(",
+  "suite": "board-regress",
+  "only": "0.37.0 Tune: sentences",
+  "expect": "its name, added, is under Settings"
+ },
+ {
+  "name": "tune rework: a pin never says it's pressed (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": ".replace('<button ', `<button aria-pressed=\"${on}\" `);",
+  "replace": ".replace('<button ', `<button aria-pressed=\"false\" `);",
+  "suite": "board-regress",
+  "only": "0.37.0 Tune: sentences",
+  "expect": "a pin is pressed where the value is: kept in the function's layout"
+ },
+ {
+  "name": "tune rework: a value pinned but not offered isn't shown (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": " || (!!x.f.sig && pins.has(x.f.sig)) || ",
+  "replace": " || ",
+  "suite": "board-regress",
+  "only": "0.37.0 Tune: sentences",
+  "expect": "a value added and pinned is shown from then on"
+ },
+ {
+  "name": "tune rework: two steps alike have no pin and no reason (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "if (!f.sig) return btn({ kind: 'icon', icon: 'mdi:pin-off-outline', cls: 'tpin', label: T('tune_cfg_twins'), disabled: true });",
+  "replace": "if (!f.sig) return '';",
+  "suite": "board-regress",
+  "only": "0.37.0 Tune: sentences",
+  "expect": "two steps alike can't be pinned, and say why"
+ },
+ {
+  "name": "fn tune: a part set up in YAML listed with the other parts (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "&& !mine.has(t.key) && t.ro !== 'yaml').map(",
+  "replace": "&& !mine.has(t.key)).map(",
+  "suite": "board-regress",
+  "only": "0.37.0 Tune: sentences",
+  "expect": "a part set up in YAML is left to its own Tune"
+ },
+ {
+  "name": "fn tune: no headings between what's pinned and the rest (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "const both = secs.length && rest.length;",
+  "replace": "const both = false;",
+  "suite": "board-regress",
+  "only": "0.37.0 Tune: sentences",
+  "expect": "the function's Tune: Pinned"
+ },
+ {
+  "name": "fn tune: a part with pins listed again under the other parts (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "c.items.filter((t) => t.base && !mine.has(t.key) && ",
+  "replace": "c.items.filter((t) => t.base && ",
+  "suite": "board-regress",
+  "only": "0.37.0 Tune: sentences",
+  "expect": "a value pinned from the function's Tune joins Pinned"
+ },
+ {
+  "name": "fn tune: only the parts with pins are read (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "const keys = [...this._model.nodes.values()].filter((n) => this._canTune(n)).map((n) => n.key);",
+  "replace": "const keys = [...new Set(this._tunePins(label).map((p) => p.k))].filter((k) => this._model.nodes.has(k));",
+  "suite": "board-regress",
+  "only": "0.37.0 Tune: sentences",
+  "expect": "another part's main values, each with a pin"
+ },
+ {
+  "name": "fn tune: every value of a part shown, not its main four (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "const TUNE_MAIN = 4;",
+  "replace": "const TUNE_MAIN = 9;",
+  "suite": "board-regress",
+  "only": "0.37.0 Tune: sentences",
+  "expect": "nothing pinned: the function's Tune is each part's main values"
+ },
+ {
+  "name": "fn tune: Arrange names a value by its YAML word (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "          const word = this._tuneSay(e.t, e.x);",
+  "replace": "          const word = this._tuneLabel(e.t, e.x.f);",
+  "suite": "board-regress",
+  "only": "0.37.0 Tune: sentences",
+  "expect": "Arrange names each pinned value by its sentence"
+ },
+ {
+  "name": "fn tune: Add values lists YAML words (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "title: esc(this._tuneSay(t, x)), sub: esc(x.set",
+  "replace": "title: esc(this._tuneLabel(t, x.f)), sub: esc(x.set",
+  "suite": "board-regress",
+  "only": "0.37.0 Tune: sentences",
+  "expect": "Add values lists a part's values not pinned yet by their sentences"
+ },
+ {
+  "name": "tune rework: Make this a setting offered in Organize only (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "else if (full && settingPlan(f) && shows({ f, r }))",
+  "replace": "else if (settingPlan(f) && shows({ f, r }))",
+  "suite": "board-regress",
+  "only": "0.37.0 Tune: sentences",
+  "expect": "Organize only: a step's menu has no Make this a setting"
+ },
+ {
+  "name": "tune rework: a step with nothing to tune isn't quiet (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "${r.on ? '' : ' off'}${n ? '' : ' quiet'}\" data-key=",
+  "replace": "${r.on ? '' : ' off'}\" data-key=",
+  "suite": "board-regress",
+  "only": "0.24.0 Tune panel: edit in place",
+  "expect": "a step with nothing to tune is a quiet line"
+ },
+ {
+  "name": "tune rework: a duration always three fields (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "const secs = durSecs(v) || 0, one = durOne(secs);",
+  "replace": "const secs = durSecs(v) || 0, one = null;",
+  "suite": "board-regress",
+  "only": "0.24.0 Tune panel: edit in place",
+  "expect": "a duration is one number and its unit"
+ },
+ {
+  "name": "tune rework: a step can't be switched off (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "if (r.toggle && !t.ro) items.push({ act: 'tune-on',",
+  "replace": "if (r.toggle && t.ro) items.push({ act: 'tune-on',",
+  "suite": "board-regress",
+  "only": "0.24.0 Tune panel: edit in place",
+  "expect": "a step is switched off from its own menu"
+ },
+ {
+  "name": "tune rework: a step switched off isn't said Off (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "const tags = (r.on ? '' : tag(T('tune_off'), 'neutral')) + ",
+  "replace": "const tags = ",
+  "suite": "board-regress",
+  "only": "0.24.0 Tune panel: edit in place",
+  "expect": "the step off said Off"
+ },
+ {
+  "name": "tune rework: a blueprint's inputs and a helper's settings have no pin (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "this._tuneField(t, x.f, off, '', '', '', off ? '' : this._tunePinBtn(t, x.f, c.label, this._tuneLabel(t, x.f)))).join('')}</div>`;\n      if (own.length)",
+  "replace": "this._tuneField(t, x.f, off, '', '', '', '')).join('')}</div>`;\n      if (own.length)",
+  "suite": "board-regress",
+  "only": "0.24.0 Tune panel: a blueprint",
+  "expect": "a blueprint automation shows its inputs"
+ },
+ {
+  "name": "tune rework: one set up in YAML has pins (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "off, pins: !off, label: c.label, broken };",
+  "replace": "off, pins: true, label: c.label, broken };",
+  "suite": "board-regress",
+  "only": "0.24.0 Tune panel: a blueprint",
+  "expect": "marked Read only, with no pins"
+ },
+ {
+  "name": "tune rework: a helper's name listed with its settings (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "({ f, r: null, ctx: '', set: f.key === 'name', off: false }))",
+  "replace": "({ f, r: null, ctx: '', set: false, off: false }))",
+  "suite": "board-regress",
+  "only": "0.24.0 Tune: More menu",
+  "expect": "a helper's Tune is its settings"
+ },
+ {
+  "name": "fn tune: a pinned value shown as a labelled field, not its sentence (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "      if (!x.r) return this._tuneField(t, x.f, !!t.ro || x.off, o.ctx || '', o.name || '', '', pin);",
+  "replace": "      if (true) return this._tuneField(t, x.f, !!t.ro || x.off, o.ctx || '', o.name || '', '', pin);",
+  "suite": "board-regress",
+  "only": "0.24.0 Tune: More menu",
+  "expect": "Tune in the toolbar: the function's pinned values"
+ },
+ {
+  "name": "tune rework: pointing at a step lights nothing (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "(x.classList.contains('tline') ? x.dataset.hk : x.dataset.key)",
+  "replace": "(x.classList.contains('tline') ? null : x.dataset.key)",
+  "suite": "board-regress",
+  "only": "0.37.0 Tune: sentences",
+  "expect": "pointing at a step lights the box it names"
  }
 ]

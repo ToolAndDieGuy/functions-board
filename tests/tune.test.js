@@ -267,3 +267,79 @@ try { cfgs.push(['recipe motion light', motionLightAutomation({ motion: 'binary_
   check('... with the helper unavailable, the value it falls back to; a time helper with no time, nothing', settingFixed(set, 'unavailable') === '00:05:00' && settingFixed({ as: 'time' }, 'unknown') === null && settingFixed({ as: 'time' }, '06:45:00') === '06:45:00', null);
   check('settingSlug: a helper\'s id from its name, as Home Assistant makes it', settingSlug('Door open for: Garage!') === 'door_open_for_garage' && settingSlug('Café 2') === 'cafe_2', null);
 }
+
+// ---- sentences with knobs (0.37.0, the Tune rework): what's offered, the order, units, one-field durations, a step
+// as a sentence with a place for each value
+{
+  const { tuneOffered, tuneRank, tuneMain, tuneUnit, durOne, DUR_UNIT, tuneLine, tuneLineParts, TUNE_SLOT, trigSummary, condSummary, actSummary } = lib;
+  const NAMES = { 'binary_sensor.m': 'Porch motion', 'sensor.lux': 'Porch brightness', 'light.p': 'Porch light' };
+  const nm = (k) => NAMES[k] || k;
+  const cfg = { alias: 'Porch light at night',
+    triggers: [{ trigger: 'state', entity_id: 'binary_sensor.m', to: 'on', for: '00:00:05' }, { trigger: 'time', at: '07:00:00' }, { trigger: 'numeric_state', entity_id: 'sensor.lux', above: 2, below: 30 }],
+    conditions: [{ condition: 'numeric_state', entity_id: 'sensor.lux', below: 30 }, { condition: 'time', after: '17:30:00', before: '23:30:00' }, { condition: 'state', entity_id: 'light.p', state: 'off', for: { minutes: 3 } }, { condition: 'time', after: '08:00:00', weekday: ['mon'] }],
+    actions: [{ action: 'light.turn_on', target: { entity_id: 'light.p' }, data: { brightness_pct: 60, transition: 2, color_temp_kelvin: 2700, effect: 'none', entity_id: 'light.p' } },
+      { wait_for_trigger: [{ trigger: 'state', entity_id: 'binary_sensor.m', to: 'off', for: { minutes: 3 } }], timeout: '00:15:00' },
+      { delay: { minutes: 2 } }, { alias: 'Hold on', delay: 90 }, { repeat: { count: 3, sequence: [{ delay: 1 }] } },
+      { action: 'notify.phone', data: { message: 'Light off', title: '{{ now() }}' } }, { wait_for_trigger: [{ trigger: 'time', at: '08:00:00' }, { trigger: 'time', at: '09:00:00' }] },
+      { enabled: false, delay: 30 }] };
+  const st = tuneSteps(cfg, 'automation'), rows = st.groups.flatMap((g) => g.rows), R = (sec, i) => st.groups.find((g) => g.sec === sec).rows.filter((r) => !r.head && r.depth === 0)[i];
+  const say = (r) => (r.sec === 'trigger' ? trigSummary(r.node, nm) : r.sec === 'condition' ? condSummary(r.node, nm) : actSummary(r.node, nm));
+  const o = { say, name: nm, label: (f) => f.key, text: (f) => String(f.value) };
+  // a line with each place written as [key]
+  const line = (r, shown = tuneOffered) => tuneLine(r, shown, o).split(TUNE_SLOT).map((x, i) => (i % 2 ? `[${r.fields[+x].key}]` : x)).join('');
+  const all = rows.filter((r) => !r.head).flatMap((r) => r.fields);
+  const F = (r, key) => r.fields.find((f) => f.key === key);
+
+  check('0.37.0 Tune offers numbers and times; a state, a text, the name and the run mode are there to be added', all.filter(tuneOffered).every((f) => ['duration', 'number', 'time'].includes(f.kind))
+    && !tuneOffered(F(R('triggers', 0), 'to')) && !tuneOffered(F(R('actions', 0), 'effect')) && st.settings.every((f) => !tuneOffered(f) || f.key === 'max') && tuneOffered({ kind: 'setting', of: 'duration' }) && !tuneOffered(null), all.map((f) => f.key + ':' + f.kind));
+  check('0.37.0 an action\'s texts are values too (a message, an effect), never what it acts on, and a template is left to Explain',
+    !!F(R('actions', 0), 'effect') && F(R('actions', 0), 'effect').kind === 'text' && !F(R('actions', 0), 'entity_id') && !!F(R('actions', 5), 'message') && !F(R('actions', 5), 'title') && R('actions', 5).tpls.length === 1, R('actions', 5));
+  check('0.37.0 rank: how long, a threshold, a time of day, a level, then any other number (a fade is not "how long")',
+    tuneRank(F(R('triggers', 0), 'for')) === 'long' && tuneRank(F(R('actions', 2), 'delay')) === 'long' && tuneRank(F(R('actions', 1), 'timeout')) === 'long' && tuneRank(F(R('conditions', 0), 'below')) === 'threshold'
+    && tuneRank(F(R('conditions', 1), 'after')) === 'clock' && tuneRank(F(R('actions', 0), 'brightness_pct')) === 'level' && tuneRank(F(R('actions', 0), 'transition')) === 'other' && tuneRank(F(R('actions', 0), 'color_temp_kelvin')) === 'other'
+    && tuneRank({ kind: 'setting', of: 'duration', key: 'for' }) === 'long' && tuneRank({ kind: 'duration', key: 'transition' }) === 'other', null);
+  const main = tuneMain(rows, 4).map((x) => `${x.r.sec}:${x.f.key}=${JSON.stringify(x.f.value)}`);
+  check('0.37.0 main values: among the times, what it does first (a wait\'s limit, how long motion must be off, a delay), then what starts it, then what it checks',
+    JSON.stringify(main) === JSON.stringify(['action:timeout="00:15:00"', 'trigger:for={"minutes":3}', 'action:delay={"minutes":2}', 'action:delay=90']), main);
+  const main9 = tuneMain(rows, 99).map((x) => x.f.key);
+  check('... then the trigger\'s and the condition\'s "for", thresholds, times of day, levels, the rest; a step switched off has none',
+    main9.join() === 'timeout,for,delay,delay,delay,for,for,above,below,below,at,after,before,after,at,at,brightness_pct,transition,color_temp_kelvin,count' && tuneMain(rows, 99).every((x) => x.r.on !== false) && tuneMain(null).length === 0, main9.join());
+  check('0.37.0 units: the sensor\'s own on a threshold, % on a percentage, s on a fade, K on a color temperature; none on an attribute\'s threshold or a plain number',
+    tuneUnit(F(R('conditions', 0), 'below'), R('conditions', 0).node, () => 'lx') === 'lx' && tuneUnit({ key: 'below' }, { entity_id: 'sensor.x', attribute: 'y' }, () => 'lx') === '' && tuneUnit({ key: 'above' }, { entity_id: ['a', 'b'] }, () => 'lx') === ''
+    && tuneUnit({ key: 'below' }, { entity_id: 'sensor.x' }, null) === '' && tuneUnit({ key: 'brightness_pct' }) === '%' && tuneUnit({ key: 'position' }) === '%' && tuneUnit({ key: 'transition' }) === 's' && tuneUnit({ key: 'color_temp_kelvin' }) === 'K' && tuneUnit({ key: 'count' }) === '', null);
+  const d1 = (x) => JSON.stringify(durOne(x));
+  check('0.37.0 a duration as one number and a unit: whole hours, whole minutes, seconds under an hour, a part of a second under a minute; else none',
+    d1(5) === '{"u":"s","n":5}' && d1(0) === '{"u":"s","n":0}' && d1(90) === '{"u":"s","n":90}' && d1(180) === '{"u":"m","n":3}' && d1(3600) === '{"u":"h","n":1}' && d1(5400) === '{"u":"m","n":90}' && d1(0.5) === '{"u":"s","n":0.5}'
+    && durOne(3661) === null && durOne(61.5) === null && durOne(-1) === null && durOne('5') === null && durOne(NaN) === null && DUR_UNIT.h === 3600 && DUR_UNIT.m === 60 && DUR_UNIT.s === 1, [d1(90), d1(5400), d1(3661)]);
+
+  check('0.37.0 a step as a sentence: a state that has lasted, a threshold, a time, a window', line(R('triggers', 0)) === 'Porch motion has been on for [for]' && line(R('triggers', 1)) === 'At [at]'
+    && line(R('triggers', 2)) === 'Porch brightness comes between [above] and [below]' && line(R('conditions', 0)) === 'Porch brightness is below [below]' && line(R('conditions', 1)) === 'Between [after] and [before]'
+    && line(R('conditions', 2)) === 'Porch light has been off for [for]', [0, 1, 2].map((i) => line(R('triggers', i))).concat([0, 1, 2].map((i) => line(R('conditions', i)))));
+  check('... an action with its values after it (a fade is "over"), a wait with its limit, a delay, a repeat', line(R('actions', 0)) === 'light.turn_on on Porch light, brightness_pct [brightness_pct], over [transition], color_temp_kelvin [color_temp_kelvin]'
+    && line(R('actions', 1)) === 'Wait until this happens, [timeout] at most' && line(R('actions', 2)) === 'Wait [delay]' && line(R('actions', 4)) === 'Repeat [count] times' && line(R('actions', 6)) === 'Wait until one of these happens',
+    [0, 1, 2, 4, 6].map((i) => line(R('actions', i))));
+  check('... a step the person named keeps its name, and one with nothing shown is its own sentence', line(R('actions', 3)) === 'Hold on, delay [delay]' && line(R('actions', 5)) === say(R('actions', 5)) && line(R('conditions', 3)) === 'After [after], on mon' && !line(R('actions', 5)).includes('['),
+    [line(R('actions', 3)), line(R('actions', 5)), line(R('conditions', 3))]);
+  const only = (r, key) => line(r, (f) => f.key === key);
+  check('0.37.0 one value shown of several: the others are said in words in the same sentence', only(R('conditions', 1), 'after') === 'Between [after] and 23:30:00' && only(R('conditions', 1), 'before') === 'Between 17:30:00 and [before]'
+    && only(R('triggers', 2), 'below') === 'Porch brightness comes between 2 and [below]' && only(R('actions', 0), 'transition') === 'light.turn_on on Porch light, over [transition]', [only(R('conditions', 1), 'after'), only(R('triggers', 2), 'below'), only(R('actions', 0), 'transition')]);
+  check('... and with none of a sentence\'s own values shown, the step\'s own words stand', only(R('conditions', 1), 'nothing') === say(R('conditions', 1)) && only(R('actions', 2), 'nothing') === say(R('actions', 2)) && only(R('triggers', 1), 'x') === say(R('triggers', 1)), only(R('conditions', 1), 'nothing'));
+  const withState = (r) => line(r, (f) => tuneOffered(f) || f.key === 'to' || f.key === 'state' || f.key === 'effect');
+  check('0.37.0 a value added from "not listed" has its place: a state in the sentence ("changes to", "is"), "for" still said; a text after its action', withState(R('triggers', 0)) === 'Porch motion changes to [to] for [for]' && withState(R('conditions', 2)) === 'Porch light is [state] for [for]'
+    && withState(R('actions', 0)).endsWith(', effect [effect]'), [withState(R('triggers', 0)), withState(R('conditions', 2))]);
+  check('... the state alone shown: how long it must last is said in words; a trigger from one state to another', only(R('triggers', 0), 'to') === 'Porch motion changes to [to] for 00:00:05' && only(R('conditions', 2), 'for') === 'Porch light has been off for [for]'
+    && tuneLine(tuneSteps({ triggers: [{ trigger: 'state', entity_id: 'light.p', from: 'off', to: 'on' }], actions: [] }, 'automation').groups[0].rows[0], () => true, o).split(TUNE_SLOT).length === 5
+    && line(tuneSteps({ triggers: [{ trigger: 'state', entity_id: 'light.p', from: 'off', to: 'on', for: 5 }], actions: [] }, 'automation').groups[0].rows[0]) === say({ sec: 'trigger', node: { trigger: 'state', entity_id: 'light.p', from: 'off', to: 'on' } }) + ' for [for]', only(R('triggers', 0), 'to'));
+  check('0.37.0 a line\'s parts: its words and its places in order', JSON.stringify(tuneLineParts('Between ' + TUNE_SLOT + '0' + TUNE_SLOT + ' and ' + TUNE_SLOT + '1' + TUNE_SLOT)) === JSON.stringify([{ text: 'Between ' }, { i: 0 }, { text: ' and ' }, { i: 1 }])
+    && JSON.stringify(tuneLineParts(TUNE_SLOT + '2' + TUNE_SLOT + ' x')) === JSON.stringify([{ i: 2 }, { text: ' x' }]) && JSON.stringify(tuneLineParts('plain')) === JSON.stringify([{ text: 'plain' }]), null);
+  // every place is one of the step's values, each at most once, over the diff corpus and the garage
+  let bad = null, n = 0;
+  const each = (c, dom) => tuneSteps(c, dom).groups.forEach((g) => g.rows.forEach((r) => {
+    if (r.head) return;
+    const ps = tuneLineParts(tuneLine(r, () => true, o)).filter((p) => 'i' in p).map((p) => p.i);
+    n++;
+    if (new Set(ps).size !== ps.length || ps.length !== r.fields.length || ps.some((i) => !r.fields[i])) bad = bad || { r: r.node, ps };
+  }));
+  cfgs.forEach(([, c, dom]) => each(c, dom));
+  check('0.37.0 with every value shown, each has exactly one place in its step\'s sentence (the corpus, the garage)', !bad && n > 50, { bad, n });
+}

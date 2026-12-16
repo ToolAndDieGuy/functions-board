@@ -172,7 +172,7 @@ T_('hostile names: the tour', async ({ browser }) => {
     await closeAll(page);
   }
   for (const key of keys) {
-    await step(page, 'tune ' + key, async () => { const ok = await el(page, (b, k) => { const nd = b._model.nodes.get(k); if (!b._canTune(nd)) return false; b._openTune(nd); return true; }, key); if (ok) { await page.waitForTimeout(500); await fbq(page, '.drawer [data-act="tune-cfg"]').first().click({ timeout: 800 }).catch(() => {}); } });
+    await step(page, 'tune ' + key, async () => { const ok = await el(page, (b, k) => { const nd = b._model.nodes.get(k); if (!b._canTune(nd)) return false; b._openTune(nd); return true; }, key); if (ok) { await page.waitForTimeout(500); await el(page, (b) => { const t = b._tune.cur && b._tune.cur.items[0]; if (!t || !t.base) return; b._tuneModel(t).fields.forEach((x) => b._tuneExtra(t.key).add(JSON.stringify(x.f.path))); b._tuneDraw(); const m = b._$.drawer.querySelector('.tune [data-act="tune-step"]'); if (m) m.click(); }); await page.waitForTimeout(200); await el(page, (b) => { b._closeMenu(); const a = b._$.drawer.querySelector('.tune [data-act="tune-add"]'); if (a) a.click(); }); await page.waitForTimeout(150); await el(page, (b) => b._closeMenu()); } });
     await closeAll(page);
     await step(page, 'runs ' + key, async () => { await el(page, (b, k) => b._openDebug({ key: k, tab: 'run' }), key); await page.waitForTimeout(350); });
     await closeAll(page);
@@ -276,8 +276,9 @@ T_('hostile names: the buttons that showed a name as markup', async ({ browser, 
   await el(page, (b, id) => b._openTune(b._model.nodes.get(id)), eid);
   await fbq(page, '.drawer .tune').first().waitFor({ timeout: 8000 });
   await page.waitForTimeout(400);
-  for (const fold of await fbq(page, '.drawer [data-act="tune-fold"]').all()) { if ((await fold.getAttribute('aria-expanded')) !== 'true') await fold.click().catch(() => {}); await page.waitForTimeout(250); }
-  const tw = await words(page, '.drawer [data-act="tune-tpl"]');
+  // (0.37.0) Explain is in the step's menu
+  await el(page, (b) => { for (const x of b._$.drawer.querySelectorAll('.tune [data-act="tune-step"]')) { x.click(); if (b._menuEl && b._menuEl.querySelector('[data-act="tune-tpl"]')) return; b._closeMenu(); } });
+  const tw = await words(page, '.menu [data-act="tune-tpl"]');
   check('H2 Tune: "Explain {key}" shows the key as text', (await els(page)).length === 0 && tw.some((t) => t.includes('<xss-1')), { tw, made: await els(page) });
   await ctx.close();
 });

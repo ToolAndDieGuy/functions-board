@@ -1,4 +1,4 @@
-style {134361 chars, #5e19b2c2}
+style {136273 chars, #986d1b8f}
 div.board.m-panel.pc
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -404,43 +404,47 @@ Related, not in this function. Select it to add it."
               button.on aria-selected="true" data-act="insp-tab" data-v="tune" role="tab" type="button" | Tune
               button aria-selected="false" data-act="insp-tab" data-v="history" role="tab" type="button" | History
               button aria-selected="false" data-act="insp-tab" data-v="uses" role="tab" type="button" | Uses
-        div.tune
-          div.tnav
-            button.fbb.fbb-secondary data-act="tune-ha" type="button"
-              ha-icon icon="mdi:home-assistant"
-              span | Edit in Home Assistant
-            button.fbb.fbb-secondary data-act="tune-runs" type="button"
-              ha-icon icon="mdi:history"
-              span | Runs
-          section.fbsec.tpinned data-key="pinned"
-            div.tsech
-              h4 | Values worth tuning
-              button.fbb.fbb-text data-act="tune-cfg" title="Choose which values show first, and in what order" type="button"
-                ha-icon icon="mdi:tune-variant"
-                span | Configure
-            p.tsub | Picked from what it does. Choose your own with Configure.
-            div.tvals
-              div.tfld.ttext.tw data-fp="automation.garage_left_open|["conditions",0,"state"]"
-                span.tfl
-                  span.fbl | Is
-                  span.tctx | Garage Door is open
-                span.fbfld
-                  input aria-label="Is" data-k="automation.garage_left_open" data-p="["conditions",0,"state"]" value="open" ·value="open"
-              div.tfld.ttext.tw data-fp="automation.garage_left_open|["actions",1,"if",0,"state"]"
-                span.tfl
-                  span.fbl | Is
-                  span.tctx | Garage auto-close is on
-                span.fbfld
-                  input aria-label="Is" data-k="automation.garage_left_open" data-p="["actions",1,"if",0,"state"]" value="on" ·value="on"
-          div.tfolds
-            section.tfold data-key="more"
-              button.fbb.fbb-text.tfoldb aria-expanded="false" data-act="tune-fold" data-v="more" type="button"
-                ha-icon icon="mdi:chevron-right"
-                span | 3 more values
-            section.tfold data-key="logic"
-              button.fbb.fbb-text.tfoldb aria-expanded="false" data-act="tune-fold" data-v="logic" type="button"
-                ha-icon icon="mdi:chevron-right"
-                span | What it does
+        div.tone1.tune
+          p.tleadl.tsub | Nothing here is a number or a time. Add a value not listed, or edit it in Home Assistant.
+          section.fbsec.tgrp data-key="triggers"
+            h4 | When
+            div.tlines
+              div.d0.quiet.tline data-key="["triggers",0]"
+                span.tlt | The event timer.finished
+                button.fbb.fbb-icon.tmore aria-label="More for: The event timer.finished" data-act="tune-step" data-k="automation.garage_left_open" data-p="["triggers",0]" title="More for: The event timer.finished" type="button"
+                  ha-icon icon="mdi:dots-vertical"
+          section.fbsec.tgrp data-key="conditions"
+            h4 | Only if
+            div.tlines
+              div.d0.quiet.tline data-hk="cover.garage_door" data-key="["conditions",0]"
+                span.tlt | Garage Door is open
+                button.fbb.fbb-icon.tmore aria-label="More for: Garage Door is open" data-act="tune-step" data-k="automation.garage_left_open" data-p="["conditions",0]" title="More for: Garage Door is open" type="button"
+                  ha-icon icon="mdi:dots-vertical"
+          section.fbsec.tgrp data-key="actions"
+            h4 | Then
+            div.tlines
+              div.d0.quiet.tline data-key="["actions",0]"
+                span.tlt | Create
+                button.fbb.fbb-icon.tmore aria-label="More for: Create" data-act="tune-step" data-k="automation.garage_left_open" data-p="["actions",0]" title="More for: Create" type="button"
+                  ha-icon icon="mdi:dots-vertical"
+              div.d0.quiet.tline data-key="["actions",1]"
+                span.tlt | An if, then
+                button.fbb.fbb-icon.tmore aria-label="More for: An if, then" data-act="tune-step" data-k="automation.garage_left_open" data-p="["actions",1]" title="More for: An if, then" type="button"
+                  ha-icon icon="mdi:dots-vertical"
+              div.d1.thd | If
+              div.d1.quiet.tline data-hk="input_boolean.garage_auto_close" data-key="["actions",1,"if",0]"
+                span.tlt | Garage auto-close is on
+                button.fbb.fbb-icon.tmore aria-label="More for: Garage auto-close is on" data-act="tune-step" data-k="automation.garage_left_open" data-p="["actions",1,"if",0]" title="More for: Garage auto-close is on" type="button"
+                  ha-icon icon="mdi:dots-vertical"
+              div.d1.thd | Then
+              div.d1.quiet.tline data-key="["actions",1,"then",0]"
+                span.tlt | Close garage
+                button.fbb.fbb-icon.tmore aria-label="More for: Close garage" data-act="tune-step" data-k="automation.garage_left_open" data-p="["actions",1,"then",0]" title="More for: Close garage" type="button"
+                  ha-icon icon="mdi:dots-vertical"
+          div.tadd
+            button.fbb.fbb-text data-act="tune-add" data-k="automation.garage_left_open" title="A state, a text, the name, the description or how it runs: anything else here that can be changed" type="button"
+              ha-icon icon="mdi:plus"
+              span | Add a value not listed…
         footer.dft.tfoot
           div.tfrow
             div.dftl
