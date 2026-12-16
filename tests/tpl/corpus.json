@@ -33,5 +33,12 @@
  "trap_no_entity": "{{ states('sensor.nope') }}",
  "home_filter_status": "{{ states('counter.filter_countdown') }} days{{ ' (due)' if is_state('input_boolean.filter_due', 'on') else '' }}",
  "fixed_not_a_list": "{{ states.light | selectattr('state', 'eq', 'on') | list | count }}",
- "hand_garage": "{{ states('cover.garage_door') in ['open', 'opening'] }}"
+ "hand_garage": "{{ states('cover.garage_door') in ['open', 'opening'] }}",
+ "trap_attr_math": "{{ state_attr('light.porch', 'color_temp') / 2 }}",
+ "trap_attr_cmp": "{{ state_attr('light.porch', 'color_temp') > 100 }}",
+ "trap_default_none": "{{ state_attr('light.porch', 'color_temp') | default(5) + 1 }}",
+ "trap_map_default": "{{ [states('sensor.a'), states('sensor.u')] | map('float') | sum }}",
+ "trap_last_changed": "{{ states.light.porch.last_changed is not none }}",
+ "is_state_list": "{{ is_state('light.porch', ['on', 'unavailable']) }}",
+ "nested_fn": "{{ min(max(states('sensor.t') | float(0), 2), 30) }}"
 }

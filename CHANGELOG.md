@@ -1,5 +1,38 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **Explain catches four more traps**, each proven against Home Assistant itself: an attribute in a sum or compared
+  with a number (`state_attr('light.porch', 'brightness') / 255` stops whenever the light is off), `default(0)` after
+  `state_attr` (it does nothing for none), `map('float')` with no default, and a note that `last_changed` starts again
+  when Home Assistant restarts. The first three have a one-click fix. Home health's Templates tab lists the first and
+  third across the whole home.
+- **Template Studio keeps what you haven't saved.** Leave for another page, or go Back, and the template you were
+  making is there when you return, with Start over to clear it.
+
+### Changed
+- **Custom Jinja's result type follows the template.** A template that gives true or false is "On or off", a number is
+  "A number", until you pick a type yourself. It was always Text.
+- Explain says `is_state('x', ['open', 'opening'])` as "is one of", and no longer puts one function's description in
+  the middle of another's.
+
+### Fixed
+- **Template Studio: editing an automation's template from Explain didn't save.** It said the template had changed
+  since you picked it. Opened from Home health or Edit on one template of several, it also had the automation's first
+  template selected to replace. The right one is selected now and saves at once.
+- **Template Studio: Try in sandbox threw the template away.** The sandbox now has a back arrow to the studio, as you
+  left it.
+- **Template Studio: renaming a helper did nothing.** A new name is saved with Update, with Undo.
+- **Template Studio on a phone: the live value scrolled away** with the questions. It stays at the top again, as one
+  slim line.
+- **Template Studio: an attribute with a space, a hyphen or an accented letter couldn't be read** ("Battery Level",
+  "last-seen"): the choice snapped back to the state, and in "Several things at once" the row vanished. The same for a
+  key inside an attribute.
+- Template Studio: the page scrolled into empty space under the questions on a wide screen; a failed save wasn't in
+  the error color and called an automation a "Template helper"; labels sat above their checkboxes; Custom Jinja's
+  "Things to look at" had lost their boxes and colors.
+
 ## 0.37.0rc1 (2026-12-16)
 
 ### Added

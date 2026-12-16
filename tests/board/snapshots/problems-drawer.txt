@@ -1,4 +1,4 @@
-style {139243 chars, #e10e4186}
+style {140043 chars, #eac30285}
 div.board.m-panel.pc
   aside.list
     nav.lnav aria-label="Functions Board"

@@ -107,6 +107,9 @@ it never renders. It looks for:
   be looked up);
 - a filtered list counted before it's made a list, a list or mapping changed in place, `states.light.porch.state`
   (an error while the entity isn't loaded), and an entity it names that isn't there.
+- an attribute in a sum or compared with a number (`state_attr('light.porch', 'brightness') / 255`: an error whenever
+  the attribute is none, as a light's brightness is while it's off), and `map('float')` with no default (an error at
+  the first member with no value).
 
 A missing default (`| float` without one) isn't listed here: Template Studio says so where you write one. **Explain**
 on a row opens the template, its trap marked, with the fix Template Studio offers. Reading every template takes a

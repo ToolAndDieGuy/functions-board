@@ -50,6 +50,11 @@ was.
   - `select`, `reject` or `map` used as a list before it's made one;
   - reading every state in the home, which Home Assistant renders again at most once a minute;
   - a function, filter or test this Home Assistant doesn't have, or one a limited template can't use;
+  - an attribute in a sum or compared with a number (`state_attr('light.porch', 'brightness') / 255`), which stops the
+    template whenever the attribute is none: a light that's off has no brightness;
+  - `default(0)` after `state_attr`, which does nothing for none (it only stands in for what isn't defined);
+  - `map('float')` with no default, which stops at the first member with no value;
+  - `last_changed`, which starts again when Home Assistant restarts (a note: nothing to fix in the template);
   - an entity that isn't in Home Assistant (renamed, or removed?).
 
 An automation's or script's templates each get a tab, named by where they are ("Trigger 1", "Action 2 › data ›
@@ -98,7 +103,8 @@ template in Home Assistant's own idioms. Beside the questions, Home Assistant an
 The studio asks only what the goal needs:
 
 - **What it reads**: a label, an area, a floor, all of a kind, a group, or the entities you pick, narrowed to one kind
-  or device class if you like.
+  or device class if you like. An attribute can be read in place of the state, whatever it is called ("Battery
+  Level", "last-seen").
 - **Which states count** (on, open, home, or your own).
 - **What to do when one can't be told** (unavailable or unknown): leave it out, make the helper unavailable, or count it
   as 0.
@@ -121,7 +127,8 @@ Under the value, a time also shows as Home Assistant keeps it (ISO).
 ## Custom Jinja
 
 For anything the goals don't cover: write your own template, with the same live value from Home Assistant, the same
-**Things to look at**, and the same ways of saving.
+**Things to look at**, and the same ways of saving. The result type (text, a number, on or off, a date and time) follows
+what the template gives until you pick one.
 
 ## Where it goes
 
@@ -143,14 +150,20 @@ In **Full manager**:
   (or a package), and **Reload and find it** reloads Home Assistant's templates and adds the new helper to the
   function. The studio never writes your YAML files.
 
-**Try in sandbox** tries an unsaved template in the function's [sandbox](sandbox.md).
+**Try in sandbox** tries an unsaved template in the function's [sandbox](sandbox.md). The sandbox's back arrow brings
+you back to the studio as you left it.
+
+**Nothing unsaved is lost by leaving.** Go to another page, or Back, and the template you were making is there when
+you open Template Studio again, with **Start over** to clear it. Saving, or opening the studio on something else,
+lets it go.
 
 Undo takes back what Template Studio made.
 
 ## Opening it again
 
 **Edit** on a helper's box opens it in the studio again, with your answers, as long as its template is still what the
-studio writes from them: opening never changes it. A helper with several actions, or one edited by hand, opens in Home
+studio writes from them: opening never changes it. A new name typed there is saved with **Update**, as the
+helper's name. A helper with several actions, or one edited by hand, opens in Home
 Assistant instead.
 
 If the helper's settings are changed somewhere else while the studio has it open (in Home Assistant's own dialog, or

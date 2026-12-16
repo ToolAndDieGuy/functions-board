@@ -7264,10 +7264,19 @@ test('0.37.0 Template Studio is a page: what is being made stays under a dialog 
   await fbq(page, '.lnav [data-act="go-home"]').click();
   await until(() => el(page, (b) => (b._page && b._page.page === 'home') || null), 5000);
   await until(() => Object.keys(fake._tplFlows || {}).length === 0 || null, 8000).catch(() => null);
-  check('0.37.0 leaving the page lets go of what was being made and gives up its preview\'s flow', (await el(page, (b) => b._tsw)) === null && Object.keys(fake._tplFlows || {}).length === 0, Object.keys(fake._tplFlows || {}));
+  check('0.37.0 leaving the page gives up its preview\'s flow (rc2: what was being made is kept for coming back to)', (await el(page, (b) => b._tsw)) === null && Object.keys(fake._tplFlows || {}).length === 0, Object.keys(fake._tplFlows || {}));
   await page.goBack();
+  await fbq(page, '.page .twdlg textarea[name="tw_cstate"]').waitFor({ timeout: 8000 });
+  check('0.37.0 Back to its address is the studio with what was being made (rc2)', (await at()) === '/functions/-/studio' && (await el(page, (b) => b._tsw && b._tsw.mark === 'mine' && b._tsw.customState)) === C.count_on, await at());
+  // the column's Template Studio is the same one while something is kept; Start over (the toast) empties it
+  await fbq(page, '.lnav [data-act="go-home"]').click();
+  await until(() => el(page, (b) => (b._page && b._page.page === 'home') || null), 5000);
+  await fbq(page, '.lnav [data-act="tw-open"]').click();
+  await fbq(page, '.page .twdlg textarea[name="tw_cstate"]').waitFor({ timeout: 8000 });
+  const again = await el(page, (b) => b._tsw && b._tsw.mark);
+  await el(page, (b) => b._twOpen({}));
   await fbq(page, '.page .twdlg .twgoal').first().waitFor({ timeout: 8000 });
-  check('0.37.0 Back to its address is the studio, empty', (await at()) === '/functions/-/studio' && (await el(page, (b) => b._tsw && !b._tsw.goal && !b._tsw.mark)), await at());
+  check('0.37.0 (rc2) the column opens the one kept; asked for anew, the studio is empty', again === 'mine' && (await el(page, (b) => b._tsw && !b._tsw.goal && !b._tsw.mark && b._twHeld === null)), again);
   // opened from a function's Recipes: the dialog that asked closes, and Back is that function as it was
   await openFn(page, /garage/i);
   await fbq(page, '.tools [data-act="add-menu"]').click(); await fbq(page, '.menu [data-act="recipes"]').click();
@@ -8960,5 +8969,120 @@ test('0.37.0 Edit, the rest: a step dragged; a blueprint\'s What it does and Tak
   check('0.37.0 (b10) the function\'s own Edit reads no helper\'s form (that would open its options flow): a setup-flow helper is edited in its own panel', await el(page, (bb, k) => !bb._tune.cur.items.some((t) => t.key === k || t.kind === 'entry'), G), null);
   check('0.37.0 Edit, the rest: nothing unknown asked', fake.unknown.length === 0, fake.unknown);
   check('0.37.0 Edit, the rest: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+test('0.37.0 Template Studio, mended: the template Explain was on is the one replaced; an unsaved template is kept; a new name is saved; what to look at in Custom Jinja', async ({ browser, fake }) => {
+  const C = require('../tpl/corpus.json');
+  const { ctx, page } = await imported(browser);
+  await setMode(page, 'full');
+  const garage = await openFn(page, /garage/i);
+  const autoKey = await el(page, (b) => [...b._model.nodes.keys()].find((k) => k.startsWith('automation.')));
+  const cfgId = fake.states.get(autoKey).attributes.id;
+  fake.autos[cfgId].actions.push({ action: 'persistent_notification.create', data: { message: C.trap_attr_math } });
+  fake.autos[cfgId].actions.push({ action: 'persistent_notification.create', data: { title: C.is_state_list } });
+  delete fake.autoByEntity[autoKey];
+  await el(page, (b) => b._store.changed('cfg:'));
+  page.allowFail = [/render_template|templates are rendered/];
+
+  // ---- Explain on one template of several (as Home health and Edit open it), then Edit as Jinja
+  await el(page, (b, k) => b._txFromBox(k), autoKey);
+  await until(() => el(page, (b) => (b._tx && b._tx.sources.length >= 2) || null), 8000);
+  await el(page, (b, [k, t]) => { const one = b._tx.sources.find((s) => s.template === t); b._txOpen({ key: k, name: b._nameOf(k), sources: [one] }); }, [autoKey, C.is_state_list]);
+  await fbq(page, '.txdlg [data-act="tx-custom"]').click();
+  await fbq(page, '.page .twdlg').waitFor({ timeout: 8000 });
+  await until(() => el(page, (b) => (b._tsw && b._tsw.autoCfg) || null), 8000);
+  const at = await el(page, (b) => { const s = b._$.page.querySelector('select[name="tw_place"]'); return { picked: s && s.selectedIndex >= 0 ? s.options[s.selectedIndex].textContent : '', of: b._tsw.placeOf && b._tsw.placeOf.template, why: b._$.page.querySelector('#fbdlgwhy').textContent }; });
+  check('0.37.0 (rc2) from Explain on one template of several, the studio has that template picked to replace, not the automation\'s first',
+    at.picked.includes("is_state('light.porch'") && at.of === C.is_state_list && at.why === '', at);
+  await fbq(page, '.twdlg textarea[name="tw_cstate"]').fill(C.nested_fn);
+  await until(() => fbq(page, '.twdlg [data-act="tw-save"]').isEnabled().then((x) => x || null), 8000);
+  await fbq(page, '.twdlg [data-act="tw-save"]').click();
+  await until(() => el(page, (b) => b._$.page.hidden || (b._tsw && b._tsw.err) || null), 10000);
+  const acts = fake.autos[cfgId].actions.map((a) => a.data || {});
+  check('0.37.0 (rc2) ... and Save replaces it at once, with nothing to pick again; the other template is as it was',
+    acts.some((d) => d.title === C.nested_fn) && acts.some((d) => d.message === C.trap_attr_math) && !(await el(page, (b) => b._tsw && b._tsw.err)), { acts, err: await el(page, (b) => b._tsw && b._tsw.err) });
+
+  // ---- Custom Jinja: what to look at is set out as in Explain; a label beside its box; a failed save looks like one
+  await openFn(page, /garage/i);
+  await el(page, (b, t) => b._twOpen({ custom: true, customState: t }), C.trap_attr_math);
+  await fbq(page, '.twdlg .txtrap').first().waitFor({ timeout: 8000 });
+  const look = await el(page, (b) => {
+    const p = b._$.page, trap = p.querySelector('.txtrap'), sev = trap.querySelector('.txsev'), lab = p.querySelector('input[name="tw_cyaml"]').closest('label');
+    b._tsw.err = 'Not saved'; b._twDraw();
+    const aval = p.querySelector('.aval');
+    return { border: getComputedStyle(trap).borderTopStyle, sev: getComputedStyle(sev).color, text: getComputedStyle(trap.lastElementChild).color, said: trap.textContent, dir: getComputedStyle(lab).flexDirection, err: getComputedStyle(aval).color, q: getComputedStyle(p.querySelector('.twq')).color };
+  });
+  check('0.37.0 (rc2) Custom Jinja\'s traps are boxed and colored as Explain\'s are (an attribute in a sum is one of them)', look.border === 'solid' && look.sev !== look.text && /gives none while/.test(look.said), look);
+  check('0.37.0 (rc2) a checkbox sits beside its words, and a failed save is in the error color', look.dir === 'row' && look.err !== look.q, look);
+
+  // ---- an unsaved template is kept: across Try in sandbox (with a way back), and across another page
+  await el(page, (b) => b._twOpen({ goal: 'value' }));
+  await el(page, (b) => { b._twSet((s) => { s.src = { by: 'entity', id: 'cover.garage_door' }; s.combine = 'text'; }); b._tsw.name = 'Draft door words'; b._twDraw(); });
+  await until(() => el(page, (b) => !!b._twMade() || null), 5000);
+  const flat = await el(page, (b) => ({ sh: b._$.page.scrollHeight, ch: b._$.page.clientHeight, done: b._$.page.querySelectorAll('.twdone').length }));
+  check('0.37.0 (rc2) the page is as tall as its frame: the marks for answered questions don\'t stretch it', flat.done > 1 && flat.sh <= flat.ch + 1, flat);
+  await fbq(page, '.twdlg [data-act="tw-sandbox"]').click();
+  await until(() => el(page, (b) => (b._sbxOn() && b._sbx.eng) || null), 10000);
+  const inSbx = await el(page, (b) => ({ page: !!b._page, back: !!b._$.drawer.querySelector('.dhead [data-act="tw-back"]'), held: !!b._twHeld }));
+  if (inSbx.back) await fbq(page, '.drawer .dhead [data-act="tw-back"]').click(); else await el(page, (b) => { b._closeDrawer(); b._showPage({ page: 'studio', parts: [] }); });
+  await fbq(page, '.page .twdlg').waitFor({ timeout: 8000 });
+  const backAt = await el(page, (b) => ({ name: b._tsw.name, id: b._tsw.spec && b._tsw.spec.src.id, combine: b._tsw.spec && b._tsw.spec.combine, sbx: b._sbxOn() }));
+  check('0.37.0 (rc2) Try in sandbox keeps the template: the sandbox has a way back, and the studio is as it was left',
+    !inSbx.page && inSbx.back && inSbx.held && backAt.name === 'Draft door words' && backAt.id === 'cover.garage_door' && backAt.combine === 'text' && !backAt.sbx, { inSbx, backAt });
+  await el(page, (b) => b._showPage({ page: 'home', parts: [] }));
+  await el(page, (b) => b._showPage({ page: 'studio', parts: [] }));
+  await fbq(page, '.page .twdlg').waitFor({ timeout: 8000 });
+  const again = await el(page, (b) => ({ name: b._tsw.name, toast: (b._$.toast && b._$.toast.textContent) || '' }));
+  await el(page, (b) => b._twOpen({}));
+  const fresh = await el(page, (b) => ({ spec: b._tsw.spec, held: b._twHeld }));
+  check('0.37.0 (rc2) ... and across another page, with Start over; asked for anew, the studio is empty',
+    again.name === 'Draft door words' && /unsaved template is back/.test(again.toast) && /Start over/.test(again.toast) && fresh.spec === null && fresh.held === null, { again, fresh });
+
+  // ---- a helper's new name is saved with its Update
+  await el(page, (b) => b._twOpen({ goal: 'yesno' }));
+  await fbq(page, '.twdlg [data-act="tw-by"][data-by="entities"]').click();
+  await fbq(page, '.twdlg input[name="tw_eflt"]').fill('cover.garage_door');
+  await fbq(page, '.twdlg [data-act="tw-ent"][data-k="cover.garage_door"]').click();
+  await fbq(page, '.twdlg input[name="tw_state_add"]').fill('open');
+  await fbq(page, '.twdlg input[name="tw_state_add"]').press('Enter');
+  await fbq(page, '.twdlg input[name="tw_name"]').fill('Garage door open');
+  await fbq(page, '.twdlg [data-act="tw-save"]').click();
+  await until(() => el(page, (b) => b._$.page.hidden || null), 15000);
+  const madeId = 'binary_sensor.garage_door_open';
+  await until(() => el(page, (b, k) => (b._model && b._model.nodes.has(k)) || null, madeId), 15000);
+  const held0 = await el(page, (b) => b._twHeld);
+  await el(page, (b, k) => b._twFromHelper({ key: k, name: 'Garage door open' }), madeId);
+  await until(() => el(page, (b) => (b._tsw && b._tsw.key && b._tsw.on) || null), 8000);
+  await fbq(page, '.twdlg input[name="tw_name"]').fill('Garage is open');
+  await until(() => fbq(page, '.twdlg [data-act="tw-save"]').isEnabled().then((x) => x || null), 8000);
+  await fbq(page, '.twdlg [data-act="tw-save"]').click();
+  await until(() => el(page, (b) => b._$.page.hidden || null), 15000);
+  const named = await el(page, async (b, k) => { await b._regNow(); return (b._entMap.get(k) || {}).name; }, madeId);
+  await el(page, (b) => b._undo());
+  await until(() => el(page, async (b, k) => { await b._regNow(); return (b._entMap.get(k) || {}).name !== 'Garage is open' || null; }, madeId), 10000);
+  check('0.37.0 (rc2) a saved studio leaves nothing kept; a helper\'s new name is saved with its Update, and Undo takes it back', held0 === null && named === 'Garage is open', { held0, named });
+  check('0.37.0 (rc2) nothing unknown asked', fake.unknown.length === 0, { unknown: fake.unknown });
+  await ctx.close();
+});
+
+test('0.37.0 Template Studio on a phone: the live value stays in sight while the questions scroll', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser, { mobile: true });
+  await setMode(page, 'full');
+  await openFn(page, /garage/i);
+  page.allowFail = [/render_template|templates are rendered|start_preview|template preview/];
+  await el(page, (b) => b._twOpen({ goal: 'count' }));
+  await el(page, (b) => { b._twSet((s) => { s.src = { by: 'domain', domain: 'light' }; }); });
+  await until(() => el(page, (b) => !!b._twMade() || null), 5000);
+  const m = await el(page, async (b) => {
+    const p = b._$.page, now = p.querySelector('.twnowbox');
+    const tall = p.scrollHeight > p.clientHeight + 200;
+    p.scrollTop = 600;
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const r = now.getBoundingClientRect(), pr = p.getBoundingClientRect();
+    return { tall, top: Math.round(r.top - pr.top), bottom: Math.round(r.bottom - pr.top), scrolled: p.scrollTop, head: getComputedStyle(now.querySelector('.tsphead')).display, h: Math.round(r.height) };
+  });
+  check('0.37.0 (rc2) on a phone the value is pinned to the top of the page as it scrolls, as one slim bar',
+    m.tall && m.scrolled > 300 && m.top >= -1 && m.top <= 2 && m.bottom > 20 && m.head === 'none', m);
   await ctx.close();
 });

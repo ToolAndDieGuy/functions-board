@@ -1774,7 +1774,7 @@ export const tunePart = {
       if (!t) return;
       const p = JSON.parse(el.dataset.p), tpl = tuneGet(t.draft, p);
       if (typeof tpl !== 'string') return;
-      this._txOpen({ key: t.key, name: t.name, sources: [{ place: this._tuneWord(p[p.length - 1]), template: tpl, limited: false }] });
+      this._txOpen({ key: t.key, name: t.name, sources: [{ place: this._tuneWord(p[p.length - 1]), template: tpl, limited: false, path: p }] });
     },
     // Open in Home Assistant: its editor for an automation or script, its settings for a helper
     _tuneHA() {
