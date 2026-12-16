@@ -86,6 +86,10 @@ automations were on, so **Resume** doesn't turn on one you had off on purpose. W
 it would change your real automations, and the sandbox is for trying things without that. With Pause on, [Watch
 triggers](debugging.md#watch-triggers) shows what would have fired: a dry run.
 
+When some of the function's automations are off, however they came to be, a gray count beside its name says how
+many (**3 of 10 automations off**). Click it for the list of which; picking one goes to its box. It isn't shown in a
+saved version's tab, which shows what was saved, not what is on now.
+
 What the toolbar opens (the lenses, Tune) appears in [the panel](#the-panel) beside the board, one thing at a time.
 A click on the board's empty space closes it, except the sandbox, History and Home Assistant's editor, which stay
 open until you close them, so nothing is lost; Tune stays open while it has changes not saved.

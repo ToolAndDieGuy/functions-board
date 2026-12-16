@@ -16,12 +16,6 @@ export const listPart = {
             this._renderList();
           },
           'go-home': () => { this._showPage({ page: 'home', parts: [] }); },
-          'home-add': (el) => { this._homeAddMenu(el); },
-          'home-add-to': (el) => this._homeAddTo(el.dataset.id, el.dataset.label),
-          'home-loose-all': () => { this._homeLooseShow('all'); },
-          'home-loose-open': () => { this._homeLooseShow('open'); },
-          'home-fns-all': () => { this._homeFnsShow(); },
-          'home-sort': () => { this._openManager('detect'); },
           'newfn': () => { this._fnModal(null); },
           'fn-goto': (el) => { this._closeModal(); this._open(el.dataset.label); },
           'fn-restore': (el) => this._restoreFn(el.dataset.label),

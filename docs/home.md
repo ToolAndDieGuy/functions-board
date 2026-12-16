@@ -38,9 +38,12 @@ A card for each function: its name and icon, what's in it, when it last ran, how
 - **Paused** (amber): the board's own **Pause** turned its automations off, and they are all still off. A function
   with some automations off for your own reasons is not called paused, and once one that Pause turned off is on again
   the tag goes (the toolbar still offers **Resume** for the rest).
+- **3 of 10 automations off** (gray): how many of its automations are turned off right now, whoever turned them off.
+  It is a count, not a warning: one may be off for the season, or left off after trying something. All of them off
+  reads **All 10 automations off**. An automation disabled in Home Assistant's own settings isn't counted.
 
-The ones with a tag come first, in that order, then the rest by newest run. A click opens the function. On a narrow
-board Home shows four cards and **Show all N functions**.
+The ones with a red or amber tag come first, in that order, then the rest by newest run; the gray count moves no
+card. A click opens the function. Every function has its card here on a phone too: the page scrolls.
 
 ## Not in any function yet
 

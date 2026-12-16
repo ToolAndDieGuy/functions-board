@@ -1,4 +1,4 @@
-style {136273 chars, #986d1b8f}
+style {136843 chars, #c64d3592}
 div.board.compact.m-panel.nolist.pc style="--fb-barh: #;"
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -79,6 +79,7 @@ div.board.compact.m-panel.nolist.pc style="--fb-barh: #;"
           span | Organize only
         button.ib data-act="fn-menu" data-label="garage" title="Hide or delete this function"
           ha-icon icon="mdi:dots-vertical"
+        span.offslot data-sig
       div.barx
         div.viewsw
           div.fbseg.olsw aria-label="How this function is shown" role="radiogroup"

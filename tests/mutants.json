@@ -7091,13 +7091,13 @@
   "expect": "0.37.0 automations made since appear without asking"
  },
  {
-  "name": "Home: a narrow board shows every card (0.37.0)",
+  "name": "Home: a narrow board shows only four cards (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/home.js",
-  "find": "      const FEW = 4, few = this._compact && !this._homeFnsAll && cards.length > FEW;",
-  "replace": "      const FEW = 4, few = false;",
+  "find": "        + `<div class=\"hcards\">${cards.map(card).join('')}</div></section>`",
+  "replace": "        + `<div class=\"hcards\">${(this._compact ? cards.slice(0, 4) : cards).map(card).join('')}</div></section>`",
   "suite": "board-regress",
-  "only": "0.37.0 Home: Not in",
-  "expect": "0.37.0 on a narrow board Home shows four cards"
+  "only": "0.37.0 Home: Not in any",
+  "expect": "on a narrow board Home shows every function"
  },
  {
   "name": "Sort into functions: another tab asked for while it shows isn't drawn (0.37.0)",
@@ -9866,5 +9866,108 @@
   "suite": "board-regress",
   "only": "0.24.0 Tune panel: edit in place",
   "expect": "closing with unsaved changes keeps them"
+ },
+ {
+  "name": "off: the automations on are counted as off (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/home.js",
+  "find": "  return { n: ids.length, off: ids.filter((id) => !isOn(id)).length };",
+  "replace": "  return { n: ids.length, off: ids.filter((id) => isOn(id)).length };",
+  "suite": "home",
+  "expect": "how many of a function.s automations are off is counted"
+ },
+ {
+  "name": "off: all off is said as a count (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/home.js",
+  "find": "  return off >= n ? P('home_off_all', n) : T('home_off', { k: off, n });",
+  "replace": "  return T('home_off', { k: off, n });",
+  "suite": "home",
+  "expect": "all of them off is said so"
+ },
+ {
+  "name": "off: the count is said over paused (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/home.js",
+  "find": "  if (c && c.paused) return 'paused';\n  if (c && c.off > 0 && c.autos > 0) return 'off';",
+  "replace": "  if (c && c.off > 0 && c.autos > 0) return 'off';\n  if (c && c.paused) return 'paused';",
+  "suite": "home",
+  "expect": "paused \\(the board.s own Pause, still in effect\\) is said over the count"
+ },
+ {
+  "name": "off: no tag for automations off (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/home.js",
+  "find": "  if (c && c.off > 0 && c.autos > 0) return 'off';",
+  "replace": "  if (c && c.off > 0 && c.autos > 0) return null;",
+  "suite": "home",
+  "expect": "some automations off is the tag when nothing else is"
+ },
+ {
+  "name": "off: a card with automations off goes ahead of the rest (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/home.js",
+  "find": "return t && t !== 'off' ? HOME_TAGS.indexOf(t) : HOME_TAGS.length; };",
+  "replace": "return t ? HOME_TAGS.indexOf(t) : HOME_TAGS.length; };",
+  "suite": "home",
+  "expect": "automations off is a fact, not something pressing"
+ },
+ {
+  "name": "off: the header's count isn't kept in step (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "    _renderPause() {\n      this._renderOff();",
+  "replace": "    _renderPause() {",
+  "suite": "board-regress",
+  "only": "0.37.0 How many automations are off",
+  "expect": "kept in step with the Pause button as states change"
+ },
+ {
+  "name": "off: the header counts the automations still on (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "const ids = p.ids.filter((id) => this._hass.states[id]), off = ids.filter((id) => !this._isOn(id));",
+  "replace": "const ids = p.ids.filter((id) => this._hass.states[id]), off = ids.filter((id) => this._isOn(id));",
+  "suite": "board-regress",
+  "only": "0.37.0 How many automations are off",
+  "expect": "one turned off \\(in Home Assistant, not by the board\\)"
+ },
+ {
+  "name": "off: the list of which are off has no heading (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "data: { k: id } })), T('off_menu'));",
+  "replace": "data: { k: id } })));",
+  "suite": "board-regress",
+  "only": "0.37.0 How many automations are off",
+  "expect": "the count opens a list of which are off"
+ },
+ {
+  "name": "off: picking one doesn't go to its box (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "          'off-pick': (el) => { this._closeMenu(); this._cxGo(el.dataset.k); },",
+  "replace": "          'off-pick': () => { this._closeMenu(); },",
+  "suite": "board-regress",
+  "only": "0.37.0 How many automations are off",
+  "expect": "and picking one goes to its box"
+ },
+ {
+  "name": "off: the Home card's tag is amber (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/home.js",
+  "find": "      if (t === 'off') return tag(esc(offWords(c.off, c.autos)), 'neutral');",
+  "replace": "      if (t === 'off') return tag(esc(offWords(c.off, c.autos)), 'amber');",
+  "suite": "board-regress",
+  "only": "0.37.0 How many automations are off",
+  "expect": "its Home card says the same count, in neutral"
+ },
+ {
+  "name": "off: the Home card counts every automation as on (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/home.js",
+  "find": "autos: autos.n, off: autos.off,",
+  "replace": "autos: autos.n, off: 0,",
+  "suite": "board-regress",
+  "only": "0.37.0 How many automations are off",
+  "expect": "its Home card says the same count, in neutral"
+ },
+ {
+  "name": "off: a version tab says how many are off (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      const p = this._ver ? null : this._pauseState();\n      if (!p) return null;\n      const ids",
+  "replace": "      const p = this._pauseState();\n      if (!p) return null;\n      const ids",
+  "suite": "board-regress",
+  "only": "0.37.0 How many automations are off",
+  "expect": "a version tab says nothing of it"
  }
 ]
