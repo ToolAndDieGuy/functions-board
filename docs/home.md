@@ -37,7 +37,7 @@ A card for each function: its name and icon, what's in it, when it last ran, how
 - **N checks to look at** (amber): a saved check failed, was unsure or couldn't run.
 - **Paused** (amber): the board's own **Pause** turned its automations off, and they are all still off. A function
   with some automations off for your own reasons is not called paused, and once one that Pause turned off is on again
-  the tag goes (the toolbar still offers **Resume** for the rest).
+  the tag goes (the toolbar then says **Partly on**, with the way to turn the rest back on).
 - **3 of 10 automations off** (gray): how many of its automations are turned off right now, whoever turned them off.
   It is a count, not a warning: one may be off for the season, or left off after trying something. All of them off
   reads **All 10 automations off**. An automation disabled in Home Assistant's own settings isn't counted.

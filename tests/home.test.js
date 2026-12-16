@@ -1,6 +1,6 @@
 // The Home page's rules (0.37.0, lib/home.js). Run: node --test tests/home.test.js
 //   one tag a card, the most pressing; the cards' order
-const { homeTag, homeOrder, homePaused, homeOff, offWords } = require('./lib/board-lib');
+const { homeTag, homeOrder, homePaused, homeOff, offWords, snapOn, onState } = require('./lib/board-lib');
 const { check } = require('./lib/check');
 const c = (name, o = {}) => Object.assign({ label: name.toLowerCase(), name, probs: null, checkBad: 0, paused: false, ran: null }, o);
 
@@ -43,4 +43,21 @@ check('worth a look alone is no tag (Problems says it on the function\'s page)',
     && homeTag(c('A', { off: 1, autos: 2, checkBad: 1 })) === 'check' && homeTag(c('A', { off: 1, autos: 2, probs: { e: 1, w: 0 } })) === 'problem');
   const got = homeOrder([c('Some off', { off: 1, autos: 3, ran: 1 }), c('Runs', { ran: 9 }), c('Paused', { paused: true, off: 2, autos: 2 }), c('Broken', { probs: { e: 1, w: 0 } })]).map((x) => x.name).join(', ');
   check('automations off is a fact, not something pressing: its card keeps its place among the rest (by newest run)', got === 'Broken, Paused, Runs, Some off', got);
+}
+{
+  // (0.37.0) where a function's automations stand against what's defined for them
+  const now = (a, b, c) => ({ 'automation.a': a, 'automation.b': b, 'automation.c': c });
+  const ref = snapOn({ items: { 'automation.a': { dom: 'automation', on: true }, 'automation.b': { dom: 'automation', on: false }, 'automation.c': { dom: 'automation', on: true }, 'script.s': { dom: 'script', on: true }, 'automation.old': { dom: 'automation' } } });
+  check('0.37.0 a version says which automations were on (only automations, only where it says)', JSON.stringify(ref) === '{"automation.a":true,"automation.b":false,"automation.c":true}' && snapOn({ items: { 'automation.a': { dom: 'automation' } } }) === null && snapOn(null) === null, ref);
+  check('0.37.0 all on is on, whatever a version says', onState(now(true, true, true), null, ref).state === 'on' && onState(now(true, true, true), ['automation.a'], null).state === 'on');
+  const paused = onState(now(false, false, false), ['automation.a', 'automation.c'], ref);
+  check('0.37.0 paused is the board\'s own Pause still as it left things: all off, and what it turned off still off', paused.state === 'paused' && paused.back.join() === 'automation.a,automation.c', paused);
+  const stale = onState(now(true, false, false), ['automation.a', 'automation.c'], null);
+  check('0.37.0 one turned back on by hand since: no longer paused, but partly on, with what Pause turned off still to bring back', stale.state === 'partly' && stale.back.join() === 'automation.c' && stale.on === 1 && stale.off === 2, stale);
+  const saved = onState(now(true, false, true), null, ref), part = onState(now(false, false, true), null, ref);
+  check('0.37.0 some off as a saved version has them is that version\'s arrangement; otherwise partly on, with what it takes to be as the version',
+    saved.state === 'saved' && saved.toRef.on.length === 0 && part.state === 'partly' && part.toRef.on.join() === 'automation.a' && part.toRef.off.length === 0
+    && onState(now(true, true, false), null, ref).toRef.off.join() === 'automation.b', { saved, part });
+  check('0.37.0 with no version that says, some off is partly on; all off with no Pause is too', onState(now(true, false, true), null, null).state === 'partly' && onState(now(false, false, false), null, null).state === 'partly'
+    && onState(now(false, false, false), null, snapOn({ items: { 'automation.x': { dom: 'automation', on: true } } })).toRef === null);
 }

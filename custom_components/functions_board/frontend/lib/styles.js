@@ -1238,6 +1238,9 @@ button:focus-visible,.chip:focus-visible,.mi:focus-visible{outline:2px solid var
 .board.compact .iacts .fbb-ha{position:relative}
 .board.compact .iacts .fbb-ha span{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .tline .tmore{flex:none;align-self:flex-start}
+/* 0.37.0: a line's pin is the last thing on it, so the pins are one column down the right edge */
+.tline>.tpin,.tstepft>.tpin{align-self:flex-start;width:var(--fb-h-dense);height:var(--fb-h-dense)}
+.tstepft>.tpin{align-self:center}
 /* 0.37.0: a step opens as Home Assistant's own editor, in place */
 .tline.opens{padding-left:var(--fb-s1)}
 .tline.drags{padding-left:0}
@@ -1272,6 +1275,8 @@ button:focus-visible,.chip:focus-visible,.mi:focus-visible{outline:2px solid var
 .tvh .fbl{font-size:var(--fb-t-md);font-weight:var(--fb-w-strong);color:var(--primary-text-color)}
 .tvals>.tline{padding-left:var(--fb-s4);padding-right:var(--fb-s2)}
 .tune .tsup{margin:var(--fb-s2) 0 0;font-size:var(--fb-t-sm);font-weight:var(--fb-w-strong);color:var(--secondary-text-color);text-transform:uppercase;letter-spacing:.04em}
+.tune .tsugh{margin-top:var(--fb-s2)}
+.tune .tsugh .tsup{margin:0}
 .tadd{display:flex;margin-left:calc(-1 * var(--fb-s2))}
 .tune .tsech{display:flex;align-items:center;justify-content:space-between;gap:var(--fb-s2);margin-bottom:var(--fb-s1)}
 .tune .tsech h4{margin:0}

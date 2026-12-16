@@ -342,9 +342,11 @@ export function diffSnapshots(fromSnap, toSnap, opts = {}) {
       items.push({ key: k, name: label, status: 'added', lines: [{ kind: 'added', area: 'member', text: T('vd_item_added', { name: label }) }] });
     } else if (inA && !inB) {
       items.push({ key: k, name: label, status: 'removed', lines: [{ kind: 'removed', area: 'member', text: T('vd_item_removed', { name: label }) }] });
-    } else if (itA && itB && itA.cfg && itB.cfg && canon(itA.cfg) !== canon(itB.cfg)) {
-      const lines = diffConfigs(itA.cfg, itB.cfg, itB.dom || itA.dom || k.split('.')[0], { name: nm });
-      items.push({ key: k, name: label, status: 'changed', lines });
+    } else if (itA && itB) {
+      const lines = itA.cfg && itB.cfg && canon(itA.cfg) !== canon(itB.cfg) ? diffConfigs(itA.cfg, itB.cfg, itB.dom || itA.dom || k.split('.')[0], { name: nm }) : [];
+      // (0.37.0) an automation on in one and off in the other, where both say
+      if (typeof itA.on === 'boolean' && typeof itB.on === 'boolean' && itA.on !== itB.on) lines.push({ kind: 'changed', area: 'on', text: itB.on ? T('vd_on') : T('vd_off') });
+      if (lines.length) items.push({ key: k, name: label, status: 'changed', lines });
     }
   }
   const stripView = (L) => { if (!L || typeof L !== 'object') return null; const c = Object.assign({}, L); delete c.view; delete c.dismissed; delete c.checks; return c; };

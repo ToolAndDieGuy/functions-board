@@ -100,3 +100,11 @@ check('diffSnapshots detects added, removed, changed items and layout change',
   const d = diffConfigs(a, b, 'automation');
   check('an MQTT trigger rewritten with its topic under options is the same trigger (said as updated, not removed and added), and one added is named by its topic', d.filter((x) => x.kind === 'added').length === 1 && /home\/door/.test(d.find((x) => x.kind === 'added').text) && !d.some((x) => x.kind === 'removed'), d);
 }
+// (0.37.0) which automations are on is part of a version
+{
+  const cfg = { alias: 'Gate', triggers: [], actions: [] };
+  const it = (on) => ({ members: ['automation.gate'], items: { 'automation.gate': Object.assign({ dom: 'automation', id: 'g', name: 'Gate', cfg }, on === undefined ? {} : { on }) } });
+  const off = diffSnapshots(it(true), it(false)), on = diffSnapshots(it(false), it(true));
+  check('0.37.0 an automation on in one version and off in the other is said, by itself (its config the same)', off.items.length === 1 && off.items[0].lines.length === 1 && off.items[0].lines[0].text === 'Turned off' && on.items[0].lines[0].text === 'Turned on', { off, on });
+  check('0.37.0 ... and nothing is said where a version doesn\'t say (one saved before versions kept it)', diffSnapshots(it(undefined), it(false)).items.length === 0 && diffSnapshots(it(true), it(true)).items.length === 0);
+}

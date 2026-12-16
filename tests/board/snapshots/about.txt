@@ -1,4 +1,4 @@
-style {142604 chars, #70fb01fd}
+style {142904 chars, #458fa6b4}
 div.board.m-panel.pc
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -122,7 +122,7 @@ div.board.m-panel.pc
         button.sec data-act="fn-tune" title="This function's pinned steps and values, from all its parts, to change and try together"
           ha-icon icon="mdi:tune-variant"
           span | Edit
-        button.pause.sec data-act="pause" data-sig="3/3/-" title="Turn off the 3 automations that are on now and stop their runs; Resume turns only those back on"
+        button.pause.sec data-act="pause" data-mode="pause" data-sig="pause/3/3/0/on/" title="Turn off the 3 automations that are on now and stop their runs; Resume turns only those back on"
           ha-icon icon="mdi:pause-circle-outline"
           span | Pause
     div.stage

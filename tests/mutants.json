@@ -9551,8 +9551,8 @@
  {
   "name": "fn tune: no headings between what's pinned and the rest (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/tune.js",
-  "find": "const both = secs.length && rest.length;",
-  "replace": "const both = false;",
+  "find": "(secs.length && restAll.length ? `<h3 class=\"tsup\">",
+  "replace": "(false ? `<h3 class=\"tsup\">",
   "suite": "board-regress",
   "only": "0.37.0 Tune: sentences",
   "expect": "the function's Tune: Pinned"
@@ -9910,8 +9910,8 @@
  {
   "name": "off: the header's count isn't kept in step (0.37.0)",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "    _renderPause() {\n      this._renderOff();",
-  "replace": "    _renderPause() {",
+  "find": "      this._renderOff();\n      if (!s || !s.n) { b.hidden = true; return; }",
+  "replace": "      if (!s || !s.n) { b.hidden = true; return; }",
   "suite": "board-regress",
   "only": "0.37.0 How many automations are off",
   "expect": "kept in step with the Pause button as states change"
@@ -10117,13 +10117,13 @@
   "expect": "Duplicate puts a copy of its own"
  },
  {
-  "name": "Edit: a step's menu doesn't offer to pin it (0.37.0)",
+  "name": "Edit: an open step's foot has no pin (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/tune.js",
-  "find": "        if (r.sig && this._tuneStepSigs(t).get(r.sig) === 1) { const on = this._tunePinned(label, k, r.sig); items.push(",
-  "replace": "        if (r.sig && this._tuneStepSigs(t).get(r.sig) === 2) { const on = this._tunePinned(label, k, r.sig); items.push(",
+  "find": "pin = label !== null ? this._tuneLinePin(t, r, [], label, plain, 'step') : '';",
+  "replace": "pin = '';",
   "suite": "board-regress",
   "only": "0.37.0 Edit: a step opens",
-  "expect": "a step.s menu: Edit this step first, pin it"
+  "expect": "Pin this step keeps the step by what it is"
  },
  {
   "name": "Edit: a pinned step isn't a module in the function's Edit (0.37.0)",
@@ -10746,5 +10746,92 @@
   "suite": "e2e-regress",
   "only": "0.37.0 Template Studio on the real one",
   "expect": "the result type follows what it gives"
+ },
+ {
+  "name": "pause: paused whenever a Pause is remembered (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/home.js",
+  "find": "back.length && back.length === paused.filter((k) => k in now).length ? 'paused'",
+  "replace": "Array.isArray(paused) && paused.length ? 'paused'",
+  "suite": "home",
+  "expect": "one turned back on by hand since"
+ },
+ {
+  "name": "pause: as a version has them is not told from partly on (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/home.js",
+  "find": ": asRef ? 'saved' : 'partly';",
+  "replace": ": 'partly';",
+  "suite": "home",
+  "expect": "some off as a saved version has them"
+ },
+ {
+  "name": "versions: which automations are on isn't kept (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "if (st && (st.state === 'on' || st.state === 'off')) items[k].on = st.state === 'on';",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.37.0 Pause and Resume stand",
+  "expect": "a version remembers which automations were on"
+ },
+ {
+  "name": "versions: Make active leaves on and off as they are (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "        try { await this._w.service('automation', svc, { entity_id: ids }); }",
+  "replace": "        try { await 0; }",
+  "suite": "board-regress",
+  "only": "0.37.0 Pause and Resume stand",
+  "expect": "and does: the automations are on and off as the version has them"
+ },
+ {
+  "name": "pause: partly on is called Pause (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "s.state === 'on' || (s.state === 'saved' && s.on > 0) ? 'pause' : 'menu'",
+  "replace": "s.on > 0 ? 'pause' : 'menu'",
+  "suite": "board-regress",
+  "only": "0.37.0 Pause and Resume stand",
+  "expect": "one turned off by hand, with no version saved"
+ },
+ {
+  "name": "pause: as in the version turns everything on (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "on = s.toRef.on; off = s.toRef.off;",
+  "replace": "on = offNow; off = [];",
+  "suite": "board-regress",
+  "only": "0.37.0 Pause and Resume stand",
+  "expect": "as saved in the version: only what differs is switched"
+ },
+ {
+  "name": "versions: on and off isn't said in a comparison (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/ver_diff.js",
+  "find": "if (typeof itA.on === 'boolean' && typeof itB.on === 'boolean' && itA.on !== itB.on) lines.push(",
+  "replace": "if (false) lines.push(",
+  "suite": "ver_diff",
+  "expect": "an automation on in one version and off in the other"
+ },
+ {
+  "name": "fn Edit: Hide suggestions hides nothing (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "const rest = sug ? restAll : [];",
+  "replace": "const rest = restAll;",
+  "suite": "board-regress",
+  "only": "0.37.0 Tune: sentences",
+  "expect": "Hide suggestions leaves only what is pinned"
+ },
+ {
+  "name": "Edit: a line's pin isn't the last thing on it (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "${tags}${more}${pin}</div>`;",
+  "replace": "${tags}${pin}${more}</div>`;",
+  "suite": "board-regress",
+  "only": "0.24.0 Tune panel",
+  "expect": "every line has one pin, at its right edge"
+ },
+ {
+  "name": "Edit: a step with no value has no pin (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "if (can && (only === 'step' || out.length !== 1 || on)) out.push(",
+  "replace": "if (can && (only === 'step' || on)) out.push(",
+  "suite": "board-regress",
+  "only": "0.24.0 Tune panel",
+  "expect": "every line has one pin, at its right edge"
  }
 ]

@@ -58,8 +58,8 @@ An automation or script reads as what it does, with the values you can change in
   fade, K on a color temperature.
 - **A duration is one number and its unit** (s, min or h). One that needs more (1 h 1 min 1 s) keeps three fields.
 - A step with nothing to change is still a line, quieter, so the automation reads whole.
-- An **arrow** at the start of each step [opens it](#opening-a-step-home-assistants-own-editor), a **pin** after each
-  value, and **⋮** at the end of a step for [its menu](#a-steps-menu).
+- An **arrow** at the start of each step [opens it](#opening-a-step-home-assistants-own-editor); at its right edge,
+  **⋮** for [its menu](#a-steps-menu) and then its **pin**, so the pins are one column down the side.
 - Under each of When, Only if and Then: Home Assistant's own **Add** button.
 
 Point at a step and the box it names lights up on the board. At the top: its name and whether it's on (or **Read
@@ -96,10 +96,16 @@ for good, **pin it**. A value you changed stays in view until it's saved or disc
 
 ## Pinning a value or a step
 
-Press the **pin** after a value to pin it, and again to unpin it. **Pin this step** (in the step's menu, or under the
-step when it's open) pins the whole step. What's pinned shows at the top of [the function's Edit](#the-functions-edit),
-so the handful of things you change most are in one place: a value as its control, a step as a module that opens to
-Home Assistant's editor there.
+Every line has one **pin**, the last thing on it, at the right edge:
+
+- a line with one value: the pin pins that value, and unpins it when pressed again;
+- a line with no value to change: the pin pins the step;
+- a line with more than one value: the pin opens a short list (each value, and the step itself) to pin or unpin;
+- an open step: its pin, at the right of the foot beside **Done**, pins the whole step.
+
+The pin is filled while anything of its line is pinned. What's pinned shows at the top of
+[the function's Edit](#the-functions-edit), so the handful of things you change most are in one place: a value as its
+control, a step as a module that opens to Home Assistant's editor there.
 
 - Each press is kept at once, and is a step for the toolbar's **Undo**.
 - Pins belong to the function, so everyone using the board sees the same ones.
@@ -144,7 +150,6 @@ function with them, and **Discard changes** takes them all back.
 **⋮** at the end of a step holds what's used less often:
 
 - **Edit this step**: [open it](#opening-a-step-home-assistants-own-editor).
-- **Pin this step** (or unpin it).
 - **Switch this step off** (or on). It sets `enabled: false` on the step, as Home Assistant's own editor does
   ("Disable"): it stays in the config, marked **Off**, and does nothing until you switch it back on. Use it to try an
   automation without one of its steps, or to stop a reminder for a while without losing it.
@@ -198,7 +203,8 @@ and helpers, in one place. Change what you need, try it in the sandbox, save. It
   sentence with its pin pressed. A pinned **step** is a module: its sentence with its values, and its arrow opens it to
   Home Assistant's editor right there, so you can pick another device or change a condition without leaving the
   function's panel.
-- **From the other parts**: for every part with nothing pinned, its **main values**, four at most, each with a pin. Edit
+- **From the other parts** (**Suggested**, with nothing pinned): for every part with nothing pinned, its **main
+  values**, four at most, each with a pin. Edit
   picks them in this order: how long (what the automation does first: a delay, a wait's limit; then what starts it;
   then what it checks), thresholds, times of day, levels, then any other number. For a blueprint automation they are
   its first inputs; for a helper, a timer's duration or a counter's start.
@@ -206,6 +212,10 @@ and helpers, in one place. Change what you need, try it in the sandbox, save. It
 
 With nothing pinned, it shows each part's main values and says so. A part set up in YAML has nothing to change here, so
 it's left to its own Edit, where it's shown read only.
+
+The suggestions are the board's guess at what matters, made without knowing what the function is for. **Hide
+suggestions** beside their heading leaves only what you pinned (and Find, to pin more); **Show** brings them back. It
+is kept for you, for that function, and changes nothing for anyone else.
 
 ### Find
 
