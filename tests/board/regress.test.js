@@ -5847,11 +5847,14 @@ test('0.28.0 a function shaped like a real tangle: bundled, laid out both ways w
   for (const dir of ['right', 'down']) {
     const res = {};
     for (const on of [false, true]) {
-      const s = await el(page, (b, [dir, on]) => {
+      // (0.37.0: a function this size is laid out off the page: Auto-arrange is done when its promise is, and the
+      // arrows when their routes are in)
+      const s = await el(page, async (b, [dir, on]) => {
         const L = b._layout(b._model.label);
         if (dir === 'down') L.dir = 'down'; else delete L.dir;
         b._setFlt(b._model.label, 'bundles', on);
-        b._arrange();
+        await b._arrange();
+        await new Promise((r) => { const c = () => (b._routeWant || b._layFlight.size ? setTimeout(c, 10) : r()); c(); });
         return { trays: (b._trays || []).length, drawn: b._ortho.ids.length, all: b._visEdges().length };
       }, [dir, on]);
       s.r = await board(page).evaluate(routeCheck, { min: 16 });
@@ -8249,6 +8252,127 @@ test('0.37.0 The phone\'s sheet: a row tapped opens the panel two thirds high wi
   await page.setViewportSize({ width: 1400, height: 860 });
   const w = await until(async () => { const g = await geo(); return g.open && !g.sheet ? g : null; }, 5000) || await geo();
   check('0.37.0 made wide, the panel is beside the board again: no sheet, no grip', w.open && !w.sheet && !w.grip && w.part === 100, w);
+  check('0.37.0 no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+// (0.37.0, the rebuild's fifth phase) a big function's layout and routes are worked out off the page, and every
+// layout and set of routes is kept by what it was worked out from. The test home's functions are small, so the worker
+// is forced on for them here (_offMode 'always'); a usual function never makes one
+test('0.37.0 Off the page: a big function\'s layout and routes come from the worker and are the page\'s own, the board says it is laying out, results are kept, the newest ask wins, and a worker that can\'t start changes nothing', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  const garage = await openFn(page, /garage/i);
+  await onBoard(page);
+  const snap = () => el(page, (b) => ({ pos: [...b._model.nodes.values()].map((n) => [n.key, n.x, n.y]).sort((a, c) => a[0].localeCompare(c[0])), routes: b._ortho ? b._ortho.ids.map((id, i) => [id, b._ortho.routes[i]]).sort((a, c) => a[0].localeCompare(c[0])) : null, paths: b._$.edges.querySelectorAll('path.e').length }));
+  const quiet = () => until(() => el(page, (b) => (!b._routeWant && !b._layFlight.size && !b._$.edges.classList.contains('stale') && b._$.loading.hidden) || null), 15000);
+  // as ever: a usual function is worked out on the page, at once, and no worker is made
+  const usual = await el(page, (b) => ({ worker: !!b._off._w, broken: b._off.broken, mode: b._offMode, kept: [b._lays.size > 0, b._ways.size > 0] }));
+  check('0.37.0 a usual function is laid out on the page as ever: no worker is made', !usual.worker && !usual.broken && usual.mode === 'auto', usual);
+  check('0.37.0 ... and its layout and routes are kept by what they were worked out from', usual.kept[0] && usual.kept[1], usual);
+  const own = await snap();
+  // drawn again with nothing moved: nothing is worked out again
+  const again = await el(page, (b) => { let n = 0; const lr = b._lays.set.bind(b._lays), wr = b._ways.set.bind(b._ways); b._lays.set = (k, v) => { n++; return lr(k, v); }; b._ways.set = (k, v) => { n++; return wr(k, v); }; b._place(); b._render(); b._lays.set = lr; b._ways.set = wr; return n; });
+  check('0.37.0 placed and drawn again with nothing changed, neither is worked out again', again === 0 && JSON.stringify(await snap()) === JSON.stringify(own), again);
+
+  // the worker forced on: the same function opened again with nothing kept
+  const jobs = await el(page, (b) => { b._offMode = 'always'; b._lays.clear(); b._ways.clear(); window.__jobs = []; const run = b._off.run.bind(b._off); b._off.run = (kind, job, o) => { window.__jobs.push(kind); return run(kind, job, o); }; return window.__jobs; });
+  const seen = await el(page, async (b, label) => {
+    // (noted as it happens: the worker answers a small function in a moment)
+    const s = { texts: new Set(), stale: false, boxesKept: 0 };
+    const lw = b._layWait.bind(b);
+    b._layWait = (on) => { lw(on); if (on) { s.texts.add(b._$.loading.hidden ? '' : b._$.loading.textContent); s.boxesKept = b._$.nodes.querySelectorAll('.node').length; } };
+    const mo = new MutationObserver((recs) => { if (recs.some((r) => /\bstale\b/.test(r.oldValue || '')) || b._$.edges.classList.contains('stale')) s.stale = true; });
+    mo.observe(b._$.edges, { attributes: true, attributeFilter: ['class'], attributeOldValue: true });
+    await b._open(label, true);
+    await new Promise((r) => { const c = () => (b._routeWant ? setTimeout(c, 5) : r()); c(); });
+    await new Promise((r) => setTimeout(r, 20));
+    mo.disconnect(); b._layWait = lw;
+    return { texts: [...s.texts], stale: s.stale, boxesKept: s.boxesKept, worker: !!b._off._w, broken: b._off.broken, jobs: window.__jobs.slice() };
+  }, garage);
+  await quiet();
+  const far = await snap();
+  check('0.37.0 opened with the worker: the layout and the routes are asked of it, and it is the board\'s own module', seen.worker && !seen.broken && seen.jobs.includes('lay') && seen.jobs.includes('route'), seen);
+  check('0.37.0 ... the board says it is laying out, and what was on it stays until the new layout is in', seen.texts.some((t) => /Laying out/.test(t)) && seen.boxesKept >= own.pos.length, seen);
+  check('0.37.0 ... the layout it gives is the page\'s own: every box where it was', JSON.stringify(far.pos) === JSON.stringify(own.pos), { far: far.pos.slice(0, 3), own: own.pos.slice(0, 3) });
+  check('0.37.0 ... and so are the arrows: the same routes, all drawn, none left dimmed', JSON.stringify(far.routes) === JSON.stringify(own.routes) && far.paths === own.paths && far.paths > 0, { far: far.paths, own: own.paths });
+  check('0.37.0 ... the old arrows were dimmed while the new routes were on their way', seen.stale, seen);
+
+  // kept: the same function placed and drawn again asks the worker nothing
+  const n1 = await el(page, (b) => { const n = window.__jobs.length; b._place(); b._render(); return [n, window.__jobs.length, !!b._routeWant, b._layWarm()]; });
+  check('0.37.0 placed and drawn again: nothing is asked of the worker, nothing to wait for', n1[0] === n1[1] && !n1[2] && n1[3] === null, n1);
+
+  // Auto-arrange: asked of the worker when its layout isn't kept, its button busy meanwhile, one Undo step
+  await el(page, (b, label) => { const L = b._layout(label); const k = [...b._model.nodes.keys()].find((x) => x.startsWith('automation.')); L.nodes[k] = { x: 900, y: 700 }; b._place(); b._render(); b._lays.clear(); }, garage);
+  await quiet();
+  // (what the board says while it waits is noted as it happens: the worker answers a small function in a moment)
+  const before = await el(page, (b) => { window.__waits = []; const lw = b._layWait.bind(b); b._layWait = (on) => { lw(on); window.__waits.push([on, b._$.loading.hidden, b._$.loading.textContent]); }; return { jobs: window.__jobs.length }; });
+  await fbq(page, '.tools [data-act="layout-menu"]').click();
+  await fbq(page, '.menu [data-act="arr-go"]').click();
+  await until(() => el(page, () => window.__waits.length >= 2 || null), 10000);
+  await quiet();
+  const arr = await snap();
+  const mid = await el(page, () => ({ waits: window.__waits, jobs: window.__jobs.length }));
+  check('0.37.0 Auto-arrange asks the worker for a layout that isn\'t kept, saying so meanwhile', mid.waits.length === 2 && mid.waits[0][0] === true && mid.waits[0][1] === false && /Laying out/.test(mid.waits[0][2]) && mid.waits[1][0] === false && mid.waits[1][1] === true && mid.jobs > before.jobs, mid);
+  check('0.37.0 ... and the boxes end where Auto-arrange puts them', JSON.stringify(arr.pos) === JSON.stringify(own.pos), null);
+  await el(page, (b) => b._undo());
+  await quiet();
+  const und = await el(page, (b, label) => Object.keys(b._layout(label).nodes || {}).length, garage);
+  check('0.37.0 ... as one step: Undo puts the moved box back', und === 1, und);
+  await el(page, (b) => b._redo());
+  await quiet();
+
+  // the newest ask wins: boxes moved twice before any routes are in are drawn once, where they are now
+  const drag = await el(page, async (b) => {
+    const n = [...b._model.nodes.values()].find((x) => x.key.startsWith('automation.')), n0 = window.__jobs.length;
+    let draws = 0; const mo = new MutationObserver(() => { draws++; }); mo.observe(b._$.edges, { childList: true });
+    n.x += 30; b._drawEdges(); const w1 = b._routeWant;
+    n.x += 30; b._drawEdges(); const w2 = b._routeWant;
+    n.x += 30; b._drawEdges(); const w3 = b._routeWant;
+    const stale = b._$.edges.classList.contains('stale');
+    await new Promise((r) => { const c = () => (b._routeWant ? setTimeout(c, 5) : r()); c(); });
+    await new Promise((r) => setTimeout(r, 50));
+    mo.disconnect();
+    // what the page itself works out for the boxes where they are now
+    const far = JSON.stringify(b._ortho.routes);
+    b._offMode = 'never'; b._ways.clear(); b._drawEdges();
+    const same = JSON.stringify(b._ortho.routes) === far;
+    b._offMode = 'always';
+    return { asks: window.__jobs.length - n0, differ: w1 !== w2 && w2 !== w3 && !!w3, stale, draws, same, staleAfter: b._$.edges.classList.contains('stale') };
+  });
+  check('0.37.0 a box moved three times before its routes are in: the arrows dim, and are drawn once, as the page would draw them for where the box is now', drag.differ && drag.asks === 3 && drag.stale && !drag.staleAfter && drag.draws === 1 && drag.same, drag);
+
+  // another function opened: while its routes are on their way, the arrows kept are not the last function's
+  const other = await el(page, async (b, g) => {
+    const l = b._data.functions.find((x) => x !== g);
+    await b._open(l);
+    const r = { pending: !!b._routeWant, ortho: b._ortho === null, paths: b._$.edges.querySelectorAll('path.e').length };
+    await new Promise((res) => { const c = () => (b._routeWant ? setTimeout(c, 5) : res()); c(); });
+    r.after = b._ortho && b._ortho.ids.length; r.drawn = b._$.edges.querySelectorAll('path.e').length;
+    await b._open(g);
+    await new Promise((res) => { const c = () => (b._routeWant ? setTimeout(c, 5) : res()); c(); });
+    return r;
+  }, garage);
+  check('0.37.0 another function opened: until its routes are in, no arrows of the last one are kept or shown; then its own are', other.pending && other.ortho && other.paths === 0 && other.after > 0 && other.drawn === other.after, other);
+  await quiet();
+  // the board taken off the page lets the worker go; back, it makes a new one when asked
+  const off = await el(page, (b) => { const w = b._off._w, host = b.parentNode; host.removeChild(b); const gone = !b._off._w && b._off.idle; host.appendChild(b); return { had: !!w, gone }; });
+  check('0.37.0 the board off the page lets the worker go', off.had && off.gone, off);
+  await page.waitForTimeout(600);
+  await quiet();
+
+  // a worker that can't be made: everything is worked out on the page, as before, and said once
+  const warns = [];
+  page.on('console', (m) => { if (m.type() === 'warning') warns.push(m.text()); });
+  const fall = await el(page, async (b, label) => {
+    b._off.stop(); b._off._make = () => { throw new Error('no workers in this browser'); };
+    b._lays.clear(); b._ways.clear();
+    await b._open(label, true);
+    return { broken: b._off.broken, warm: b._layWarm(), on: b._offOn() };
+  }, garage);
+  await quiet();
+  const here = await snap();
+  check('0.37.0 a worker that can\'t be made: the function is laid out on the page, the same, and it isn\'t tried again', fall.broken && !fall.on && fall.warm === null && JSON.stringify(here.pos) === JSON.stringify(own.pos) && here.paths === own.paths, fall);
+  check('0.37.0 ... said once in the console, not as an error', warns.filter((t) => /layout worker/.test(t)).length === 1, warns);
   check('0.37.0 no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });

@@ -189,8 +189,28 @@ const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/[^\n
 
 // A1: no way to reach another computer but Home Assistant's own connection; one fetch, guarded to a path here
 // Static relative ES imports (import ... from './...' or '../...') are allowed; dynamic import() is forbidden in main board modules
-const netApis = code.match(/\bnew\s+(WebSocket|EventSource|Worker|SharedWorker|XMLHttpRequest|Image|Audio)\b|sendBeacon|importScripts|\bimport\s*\(|\bsrc="(?!\$\{esc\(url\)\}")|setAttribute\(\s*'src'|navigator\.share|RTCPeerConnection|WebTransport/g) || [];
-check('A1 no network APIs (WebSocket, EventSource, workers, XHR, beacons, dynamic import, image or iframe loads)', netApis.length === 0, netApis);
+// (0.37.0) one worker is allowed, written exactly so: the board's own module beside it (lib/layworker.js), for a big
+// function's layout and routes. A1b holds it, and everything it loads, to no network API at all.
+const WORKER = "new Worker(new URL('./lib/layworker.js', import.meta.url), { type: 'module' })";
+const netApis = code.split(WORKER).join('').match(/\bnew\s+(WebSocket|EventSource|Worker|SharedWorker|XMLHttpRequest|Image|Audio)\b|sendBeacon|importScripts|\bimport\s*\(|\bsrc="(?!\$\{esc\(url\)\}")|setAttribute\(\s*'src'|navigator\.share|RTCPeerConnection|WebTransport|import\.meta|new\s+URL\s*\(/g) || [];
+check('A1 no network APIs (WebSocket, EventSource, workers but the board\'s own one, XHR, beacons, dynamic import, image or iframe loads)', netApis.length === 0 && code.split(WORKER).length === 2, { netApis, workers: code.split(WORKER).length - 1 });
+{
+  // what the worker is: its own file and every module that reaches (static relative imports only)
+  const LIBDIR = path.join(__dirname, '..', 'custom_components', 'functions_board', 'frontend', 'lib');
+  const strip = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/[^\n]*/g, '$1');
+  const seen = new Map(), todo = ['layworker.js'];
+  while (todo.length) {
+    const f = todo.pop();
+    if (seen.has(f)) continue;
+    const t = strip(fs.readFileSync(path.join(LIBDIR, f), 'utf8'));
+    seen.set(f, t);
+    for (const m of t.matchAll(/\bfrom\s+['"]\.\/([A-Za-z0-9_/-]+\.js)['"]/g)) todo.push(m[1]);
+  }
+  const bad = [...seen].flatMap(([f, t]) => (t.match(/\bfetch\s*\(|XMLHttpRequest|WebSocket|EventSource|importScripts|\bimport\s*\(|sendBeacon|new\s+Worker|indexedDB|caches\.|BroadcastChannel|navigator\./g) || []).map((x) => f + ': ' + x));
+  const w = seen.get('layworker.js');
+  check('A1b the board\'s worker and every module it loads use no network API, storage or channel: it is given data and answers data',
+    bad.length === 0 && [...seen.keys()].every((f) => !f.includes('/') || f.startsWith('tpl/')) && /self\.onmessage\s*=/.test(w) && (w.match(/postMessage/g) || []).length === 2 && !seen.has('link.js') && !seen.has('writer.js'), { bad, files: [...seen.keys()] });
+}
 const badImports = [...code.matchAll(/\b(?:import|export)\b[^\n;]*\bfrom\s+['"]([^'"]+)['"]/g)].map((m) => m[1]).filter((p) => !/^\.\.?\/[A-Za-z0-9_./-]+\.js$/.test(p));
 check('A1 all ES module imports are local relative .js paths', badImports.length === 0, badImports);
 const fetches = code.match(/(?<![\w.])fetch\s*\([^)]*\)/g) || [];
@@ -388,7 +408,7 @@ check('A4 MQTT: the board listens; a message is published only by the person\'s 
 const GLOBAL = new Set(('if for while switch catch function return typeof await new super import export async void delete in of with '
     + 'String Object Array Promise Math JSON Number Boolean Date Set Map WeakMap WeakSet WeakRef RegExp Error TypeError Symbol BigInt Intl '
     + 'encodeURIComponent decodeURIComponent parseInt parseFloat isNaN isFinite structuredClone queueMicrotask fetch Blob URL '
-    + 'URLSearchParams ResizeObserver MutationObserver IntersectionObserver CustomEvent Event KeyboardEvent PointerEvent DOMParser AbortController TextEncoder TextDecoder Image Proxy Reflect Function Uint8Array ArrayBuffer DataView Float64Array Int32Array getComputedStyle matchMedia requestAnimationFrame atob btoa alert confirm prompt escape unescape sbx calc var rgba rgb hsl hsla translate translateX translateY rotate scale matrix color-mix mix url drop-shadow min max clamp cubic-bezier steps attr not is where has nth-child').split(/\s+/));
+    + 'URLSearchParams Worker ResizeObserver MutationObserver IntersectionObserver CustomEvent Event KeyboardEvent PointerEvent DOMParser AbortController TextEncoder TextDecoder Image Proxy Reflect Function Uint8Array ArrayBuffer DataView Float64Array Int32Array getComputedStyle matchMedia requestAnimationFrame atob btoa alert confirm prompt escape unescape sbx calc var rgba rgb hsl hsla translate translateX translateY rotate scale matrix color-mix mix url drop-shadow min max clamp cubic-bezier steps attr not is where has nth-child').split(/\s+/));
   const out = [];
   for (const rel of files) {
     let t = fs.readFileSync(path.join(FRONT, rel), 'utf8');

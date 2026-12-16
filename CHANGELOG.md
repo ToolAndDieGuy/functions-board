@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- **A big function no longer freezes the page.** A function with over a hundred boxes and arrows is laid out beside the
+  page, not on it: opening it, Auto-arrange, switching direction and the Layout → Show switches say **Laying out a big
+  function…** while the toolbar, the list and the board keep answering, and what was on the board stays until the new
+  layout is in. Dragging a box in a big function is smooth: the arrows dim, and are drawn again when their new routes
+  are in. A usual function is laid out at once, as ever.
+- **Nothing is laid out twice.** For every function, a layout and its arrows' routes are kept while the page is open by
+  what they were worked out from. Going back to a function opened earlier, or drawing one again after a change that
+  moves nothing, is immediate. Before, each was worked out again every time.
+- The three switches in Layout → Show (bundles, lookup tables, connectors) stay as they are, kept per function.
+
+### Privacy
+- The board now starts one worker: its own code, served by your Home Assistant beside the rest of the board. It is
+  handed boxes' sizes and arrows and hands back places; it sees nothing else and reaches nothing. The checks that hold
+  the board to "no network code" now also hold the worker, and everything it loads, to that.
+
 ## 0.37.0b4 (2026-12-15)
 
 ### Added

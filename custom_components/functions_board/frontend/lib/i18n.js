@@ -3532,6 +3532,7 @@ export const STR = {
     test_in_sbx: 'The sandbox is open: this runs there, on its copy of the states. Nothing is sent to your devices.',
     insp_acts_a: 'What you can do with {name}',
     insp_overview: 'Overview',
+    laying_out: 'Laying out a big function…',
     sheet_full: 'Make the panel the whole screen',
     sheet_small: 'Make the panel smaller',
     insp_checks: 'Checks',

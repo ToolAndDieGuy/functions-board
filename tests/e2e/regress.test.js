@@ -1260,3 +1260,30 @@ test('0.37.0 Templates not true in a while: the integration hears a real templat
   await ctx.close();
 });
 
+
+// (0.37.0, the rebuild's fifth phase) the board's worker on a real Home Assistant: served by the integration beside
+// the rest of the board, it starts, and the layout and routes it gives are the page's own. The test home's functions
+// are small, so the worker is forced on for this one.
+test('0.37.0 Off the page: Home Assistant serves the board\'s worker, and its layout and routes are the page\'s own', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  const garage = await openFn(page, /garage/i);
+  await el(page, (b) => b._olSet('board'));
+  const warns = [];
+  page.on('console', (m) => { if (m.type() === 'warning' && /layout worker/.test(m.text())) warns.push(m.text()); });
+  const snap = () => el(page, (b) => ({ pos: [...b._model.nodes.values()].map((n) => [n.key, n.x, n.y]).sort((a, c) => a[0].localeCompare(c[0])), routes: b._ortho ? b._ortho.ids.map((id, i) => [id, b._ortho.routes[i]]).sort((a, c) => a[0].localeCompare(c[0])) : null }));
+  const own = await snap();
+  const usual = await el(page, (b) => ({ worker: !!b._off._w, broken: b._off.broken }));
+  check('0.37.0 real HA: a usual function makes no worker', !usual.worker && !usual.broken, usual);
+  const far = await el(page, async (b, label) => {
+    b._offMode = 'always'; b._lays.clear(); b._ways.clear();
+    const asked = []; const run = b._off.run.bind(b._off); b._off.run = (kind, job, o) => { asked.push(kind); return run(kind, job, o); };
+    await b._open(label, true);
+    await new Promise((r) => { const c = () => (b._routeWant || b._layFlight.size ? setTimeout(c, 10) : r()); c(); });
+    return { asked, worker: !!b._off._w, broken: b._off.broken, mode: b._offMode };
+  }, garage);
+  check('0.37.0 real HA: the worker starts from the integration\'s own static path and is asked the layout and the routes', far.worker && !far.broken && far.mode === 'always' && far.asked.includes('lay') && far.asked.includes('route') && warns.length === 0, { far, warns });
+  const got = await snap();
+  check('0.37.0 real HA: the layout and the routes it gives are the page\'s own', JSON.stringify(got.pos) === JSON.stringify(own.pos) && JSON.stringify(got.routes) === JSON.stringify(own.routes) && got.routes.length > 0, { pos: got.pos.length, routes: got.routes && got.routes.length });
+  check('0.37.0 real HA: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
