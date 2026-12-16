@@ -143,7 +143,11 @@ test('the fake answers like the real Home Assistant', async () => {
   const [envf, envr] = await both({ type: 'functions_board/template_env' });
   const names = (e) => ['globals', 'filters', 'tests'].map((k) => Object.entries(e[k] || {}).map(([n, x]) => `${k}:${n}:${x.limited}`).sort().join(' '));
   check('contract: ... and its templates have what the catalogue has (or: venv314/bin/python scripts/gen_template_catalog.py)',
-    JSON.stringify(names(envf)) === JSON.stringify(names(envr)) || process.env.FB_HA === 'beta', { onlyReal: names(envr).map((x, i) => x.split(' ').filter((y) => !names(envf)[i].split(' ').includes(y))) });
+    // (on the oldest Home Assistant the board supports, the catalogue, made from the newest, may name what that one
+    // doesn't have yet: there Custom Jinja's list can offer a function Home Assistant then says it doesn't know. It
+    // must still have nothing the catalogue lacks.)
+    JSON.stringify(names(envf)) === JSON.stringify(names(envr)) || process.env.FB_HA === 'beta'
+    || (process.env.FB_HA === 'min' && names(envr).every((x, i) => x.split(' ').every((y) => !y || names(envf)[i].split(' ').includes(y)))), { onlyReal: names(envr).map((x, i) => x.split(' ').filter((y) => !names(envf)[i].split(' ').includes(y))), onlyCatalogue: names(envf).map((x, i) => x.split(' ').filter((y) => !names(envr)[i].split(' ').includes(y))) });
   // (0.37.0) when templates were last true (tplwatch.py): what's kept, a dismissal, one brought back, a key refused
   const [twf, twr] = await both({ type: 'functions_board/template_watch' });
   check('contract: what the integration has kept of templates being true has the same parts', Object.keys(twf).sort().join() === Object.keys(twr).sort().join() && typeof twr.now === 'number' && typeof twr.since === 'number'

@@ -11,8 +11,11 @@ export function morphId(n) {
   const ids = MORPH_IDS.map((a) => n.getAttribute(a)).filter((v) => v != null);
   return n.tagName + (ids.length ? '|' + MORPH_IDS.map((a) => n.getAttribute(a) || '').join('|') : '');
 }
-export function morphAttrs(old, nu) {
-  for (const a of [...old.attributes]) if (!nu.hasAttribute(a.name) && !(old.tagName === 'DETAILS' && a.name === 'open')) old.removeAttribute(a.name);
+// (0.37.0rc3) the element with focus keeps a tabindex its new HTML doesn't give it: a heading the board put the focus
+// on (the drawer's title, made focusable for that) would stop being focusable when drawn again, and the focus would
+// go nowhere
+export function morphAttrs(old, nu, focused) {
+  for (const a of [...old.attributes]) if (!nu.hasAttribute(a.name) && !(old.tagName === 'DETAILS' && a.name === 'open') && !(old === focused && a.name === 'tabindex')) old.removeAttribute(a.name);
   for (const a of [...nu.attributes]) if (old.getAttribute(a.name) !== a.value) old.setAttribute(a.name, a.value);
 }
 export function morphField(old, focused) {
@@ -42,7 +45,7 @@ export function morphChildren(old, nu, focused) {
       take(o);
       el = o;
       if (n.nodeType === 1) {
-        morphAttrs(o, n);
+        morphAttrs(o, n, focused);
         // an <svg>'s content, and an element of another namespace, put whole
         if (o.namespaceURI !== n.namespaceURI || /\/svg$/.test(o.namespaceURI || '')) { if (o.innerHTML !== n.innerHTML) o.innerHTML = n.innerHTML; }
         else if (o.classList.contains('selbox') && o.firstElementChild && o.firstElementChild.tagName === 'HA-SELECTOR') { /* keep mounted HA selector across redraws */ }

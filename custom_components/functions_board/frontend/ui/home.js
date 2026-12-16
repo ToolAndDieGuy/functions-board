@@ -82,7 +82,10 @@ export const homePart = {
         const devOf = (k) => (k.startsWith('device:') ? k.slice(7) : (this._entMap.get(k) || {}).device_id || null);
         const sorted = ids.slice().sort((a, b) => String(this._nameOf(a)).localeCompare(String(this._nameOf(b))));
         job.list = looseItems(sorted, roles, (k) => this._fnsOfKey(k), devOf);
-        job.key = this._looseKey(); job.at = Date.now();
+        // (0.37.0rc3) the list is of what there was when the look began (job.key, from _loosePrime): an automation made
+        // while it was being read changes the key, and Home looks again. Taking the key from now, as this did, called a
+        // list that lacked it up to date for ten minutes
+        job.at = Date.now();
       } finally {
         job.busy = false;
         if (this._loose === job) this._pageRefresh();

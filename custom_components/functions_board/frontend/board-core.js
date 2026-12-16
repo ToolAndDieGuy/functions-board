@@ -140,7 +140,7 @@ export class FunctionsBoard extends HTMLElement {
       this._$.modal.classList.toggle('light', light);
       if (hass.user && !hass.user.is_admin) { this._renderNoAdmin(); return; }
       if (!this._data) { if (!this._booting) this._boot(); return; }
-      this._clock.once('states', 1000, () => this._refreshStates());
+      this._clock.once('states', 1000, () => { this._cfgLate(); this._refreshStates(); });
       this._clock.once('probscan', 60000, () => this._scanProblems());
     }
     get hass() { return this._hass; }
@@ -506,7 +506,7 @@ export class FunctionsBoard extends HTMLElement {
       // holding a finger on a box to move it must not open the phone's own menu; and when the phone says it's a long
       // press (it buzzes then), the box is picked up at that moment, whatever HOLD_MS says (0.13.0)
       vp.addEventListener('contextmenu', (e) => { if (this._drag && this._drag.touch) { e.preventDefault(); this._lift(this._drag); } });
-      this._$.drawer.addEventListener('mouseover', (e) => { const x = e.target.closest('.run, .dbrow, .wrow, .tline'); this._hover(x ? (x.classList.contains('tline') ? x.dataset.hk : x.dataset.key) || null : null); });
+      this._$.drawer.addEventListener('mouseover', (e) => { const x = e.target.closest('.run, .dbrow, .wrow, .tline'); this._hover(x ? (x.classList.contains('tline') ? (x.dataset.hk || '').split(' ').find((k) => this._model && this._model.nodes.has(k)) : x.dataset.key) || null : null); });
       // hovering an arrow that comes from a template shows the template's value right now (9.3)
       const ed = this._$.edges;
       ed.addEventListener('pointerover', (e) => { const p = e.target.closest('path.hit'); if (p) this._edgeHover(p.dataset.e, e); });
@@ -901,14 +901,26 @@ export class FunctionsBoard extends HTMLElement {
     // that is never taken as current (the store)
     // (0.36.5) if it kept changing while it was read, the newest read is given: these reads are for showing and analysing;
     // what writes reads Home Assistant itself just before (the Recorder, restore, Replace)
+    // (0.37.0rc3) A piece seen in the registry before it had a state is read as having no config (_readConfig), and
+    // the store keeps that answer a minute. Once its state is there the answer is out of date: it is asked again.
+    _cfgSeen(entityId) {
+      if (!this._noState || !this._noState.has(entityId) || !this._hass.states[entityId]) return false;
+      this._noState.delete(entityId);
+      this._store.changed('cfg:' + entityId);
+      return true;
+    }
+    // (from the states' own tick, just before the boxes follow their states: a box that has a state now is built
+    // again there, and reads its config afresh)
+    _cfgLate() { if (this._noState && this._noState.size) [...this._noState].forEach((id) => this._cfgSeen(id)); }
     async _liveConfig(entityId) {
+      this._cfgSeen(entityId);
       try { return await this._store.asOfNow('cfg:' + entityId, 60000); }
       catch (e) { if (e && e.code === 'still_changing') return this._store.get('cfg:' + entityId); throw e; }
     }
     async _readConfig(entityId) {
       // one in the registry that isn't loaded (left over, disabled, its YAML gone) has no config to read: Home
       // Assistant answers not_found, which would be reported as a failure every time (the problems list shows it)
-      if (!this._hass.states[entityId]) return null;
+      if (!this._hass.states[entityId]) { (this._noState || (this._noState = new Set())).add(entityId); return null; }
       const d = entityId.split('.')[0];
       let cfg = null;
       try { const r = await this._ws({ type: d + '/config', entity_id: entityId }, { optional: 'reported below unless it was deleted while it was read' }); cfg = r && r.config ? r.config : null; }

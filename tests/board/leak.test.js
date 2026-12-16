@@ -77,7 +77,9 @@ test('the board opened and closed 50 times', async ({ browser }) => {
   await page.waitForTimeout(300);
   // only what the board's own code set (the fake's page side and Playwright set some of their own)
   const after = await page.evaluate(() => {
-    const T = window.__fbT, mine = (w) => /functions-board\.js/.test(w);
+    // (0.37.0rc3: the board's modules are served under /fb/ here; this looked for functions-board.js, the one file the
+    // board was before 0.16.0, so since then nothing counted as the board's and L2 and L3 could not fail)
+    const T = window.__fbT, mine = (w) => /\/fb\//.test(w);
     return {
       intervals: [...T.live.values()].filter((t) => t.kind === 'interval' && mine(t.w)).map((t) => t.ms + ' ms ' + t.w),
       fired: [...new Set(T.fired.filter(mine))],

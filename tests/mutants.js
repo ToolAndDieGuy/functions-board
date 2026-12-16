@@ -41,6 +41,7 @@ for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { restore(); proc
 
 const all = JSON.parse(fs.readFileSync(path.join(__dirname, 'mutants.json'), 'utf8'));
 const realHA = (m) => /^(apitest|e2e-)/.test(m.suite);
+const served = (m) => /^custom_components\//.test(m.file);
 const picked = all.filter((m) => (!pat || new RegExp(pat).test(m.name)) && (ha || !realHA(m)));
 const list = shard ? picked.filter((m, i) => i % shard[1] === shard[0] - 1) : picked;
 say(`${list.length} of ${all.length} mutants` + (shard ? ` (part ${shard[0]} of ${shard[1]})` : '') + (ha ? '' : ' (not the real-Home Assistant ones: --ha)'));
@@ -64,7 +65,10 @@ for (const m of list) {
   const out = path.join(work, m.suite + '-' + cases.length);
   let r;
   try {
-    r = spawnSync('sh', ['tests/run.sh', ...(realHA(m) ? ['--ha', '--keep'] : []), '--only', `^${m.suite}$`], {
+    // (0.37.0rc3) Home Assistant serves the board from a copy it makes when it starts (never the files as they are
+    // now), so a break in the board's own files is only on the page of a Home Assistant started after it: such a
+    // mutant gets a fresh one. Until this, every real-Home Assistant mutant in the board's files passed unseen.
+    r = spawnSync('sh', ['tests/run.sh', ...(realHA(m) ? (served(m) ? ['--ha'] : ['--ha', '--keep']) : []), '--only', `^${m.suite}$`], {
       cwd: root, encoding: 'utf8',
       env: Object.assign({}, process.env, { FB_OUT: out, FB_RETRIES: '0', FB_ONLY: m.only || '', FB_QUARANTINE: path.join(work, 'none.json') }),
     });
@@ -79,7 +83,8 @@ for (const m of list) {
   cases.push({ name, ok, detail, ms: Date.now() - t0 });
   say(`${ok ? 'CAUGHT' : 'MISSED'} ${m.name} (${((Date.now() - t0) / 1000).toFixed(0)} s)${detail ? '  -- ' + detail : '  by: ' + hit.slice(0, 2).join('; ').slice(0, 240)}`);
   if (ok) fs.rmSync(out, { recursive: true, force: true });
-  if (m.fresh && realHA(m)) fresh();
+  // ... and the one after it must not be served the broken copy
+  if ((m.fresh || served(m)) && realHA(m)) fresh();
 }
 write(path.join(R, 'mutants.xml'), 'mutants', cases);
 const missed = cases.filter((c) => !c.ok).length;
