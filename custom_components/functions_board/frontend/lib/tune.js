@@ -3,7 +3,7 @@
 // model of the board's own. A step or key this doesn't know passes through untouched (the same object), and a value
 // set back to what it was is the original again, so a config with nothing changed saves exactly as it was read.
 // Not here on purpose: adding, moving or deleting steps, and raw YAML. Home Assistant's editor does those.
-import { canon } from './constants.js';
+import { canon, trigFlat } from './constants.js';
 import { T } from './i18n.js';
 import { settingOf } from './setting.js';
 
@@ -117,7 +117,7 @@ export function stepIdent(node, sec) {
   if (node.id != null && sec === 'trigger') return 'id=' + node.id;
   if (typeof node.alias === 'string' && node.alias) return 'alias=' + node.alias;
   const kind = node.trigger || node.platform || (sec !== 'action' && node.condition) || node.action || node.service || STEP_KINDS.find((k) => k in node) || (node.condition && 'condition:' + node.condition) || '?';
-  return [sec, kind, ents(node), node.event_type || '', node.topic || '', node.event || '', node.at && typeof node.at === 'string' && !/^\d/.test(node.at) ? node.at : ''].join('|');
+  return [sec, kind, ents(node), node.event_type || '', (sec === 'trigger' ? trigFlat(node) : node).topic || '', node.event || '', node.at && typeof node.at === 'string' && !/^\d/.test(node.at) ? node.at : ''].join('|');
 }
 function step(path, sec, depth, node, psig) {
   const o = isObj(node);

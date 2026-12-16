@@ -343,3 +343,10 @@ try { cfgs.push(['recipe motion light', motionLightAutomation({ motion: 'binary_
   cfgs.forEach(([, c, dom]) => each(c, dom));
   check('0.37.0 with every value shown, each has exactly one place in its step\'s sentence (the corpus, the garage)', !bad && n > 50, { bad, n });
 }
+
+// two MQTT triggers on different topics, written with options (Home Assistant 2026.12's editor), are told apart
+{
+  const st = lib.tuneSteps({ triggers: [{ trigger: 'mqtt', options: { topic: 'a/1' } }, { trigger: 'mqtt', options: { topic: 'a/2' } }], actions: [] }, 'automation');
+  const sigs = st.groups[0].rows.map((r) => r.sig);
+  check('MQTT triggers with their topic under options keep their own identity by topic (so each can be pinned)', sigs.length === 2 && sigs[0] !== sigs[1] && /a\/1/.test(sigs[0]) && /a\/2/.test(sigs[1]), sigs);
+}

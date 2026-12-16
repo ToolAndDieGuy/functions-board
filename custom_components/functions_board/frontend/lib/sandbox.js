@@ -1,4 +1,4 @@
-import { ENTITY_RE, EXACT_RE, SAFE_ID, SBX_PRESS, TPL_RE, canon, shorten, toList } from './constants.js';
+import { ENTITY_RE, EXACT_RE, SAFE_ID, SBX_PRESS, TPL_RE, canon, shorten, toList, trigFlat } from './constants.js';
 import { P, T } from './i18n.js';
 import { canonJSON } from './builders.js';
 
@@ -954,7 +954,9 @@ export class Sandbox {
   // a list of triggers, a device one on an entity as the trigger it stands for, an MQTT device one as the MQTT
   // trigger it is (0.13.0); the same object each time
   _asTrigs(list) {
-    return toList(list).filter((t) => t && typeof t === 'object').map((t) => {
+    return toList(list).filter((t) => t && typeof t === 'object').map((t0) => {
+      // (an MQTT trigger with its settings under options, as Home Assistant's editor writes one since 2026.12: read flat)
+      const t = trigFlat(t0);
       if ((t.trigger || t.platform) !== 'device') return t;
       if (!this.devT.has(t)) this.devT.set(t, sbxDevTrig(t, this.o.entityOf) || sbxDevMqtt(t, this.o.devMqtt) || sbxDevZwave(t) || t);
       return this.devT.get(t);

@@ -93,3 +93,10 @@ check('diffSnapshots detects added, removed, changed items and layout change',
   const t2 = diffConfigs(sunA, sunC, 'automation').map((l) => l.text).join(' | ');
   check('0.16.2 a sun offset as a mapping or seconds reads as a duration', /-45 min/.test(t1) && /-30 min/.test(t1) && /\+15 min/.test(t2) && !/object/.test(t1 + t2), [t1, t2]);
 }
+
+// an MQTT trigger as Home Assistant's editor writes it since 2026.12 (its topic under options) is the same trigger
+{
+  const a = { triggers: [{ trigger: 'mqtt', topic: 'home/gate' }], actions: [] }, b = { triggers: [{ trigger: 'mqtt', options: { topic: 'home/gate' } }, { trigger: 'mqtt', options: { topic: 'home/door' } }], actions: [] };
+  const d = diffConfigs(a, b, 'automation');
+  check('an MQTT trigger rewritten with its topic under options is the same trigger (said as updated, not removed and added), and one added is named by its topic', d.filter((x) => x.kind === 'added').length === 1 && /home\/door/.test(d.find((x) => x.kind === 'added').text) && !d.some((x) => x.kind === 'removed'), d);
+}
