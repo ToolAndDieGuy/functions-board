@@ -1,27 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.37.0b8 (2026-12-16)
 
 ### Added
 - **How many automations are off.** A function with some of its automations turned off says so in plain numbers: "3 of
   10 automations off" on its Home card and beside its name on its board, where a click lists which ones and goes to
   the one you pick. It is a count, not a warning, and it is never called paused: "Paused" is only the board's own
   Pause while it is still in effect.
-
-### Changed
-- **Home on a phone shows every function.** The cards are all there and the page scrolls; "Show all N functions" is
-  gone.
-- **Under the hood: the board's parts say what they offer each other.** One file (`lib/registry.js`) is the map of
-  the board's code: what each part offers the others, and a log, written from the code, of what each uses. The tests
-  hold the code to it, so a new dependency between two parts is a visible line in a change. Nothing changes on
-  screen, and the browser never loads the file.
-- **Under the hood: each part of the board plugs itself in.** What a part's buttons do, the state it keeps, the fields
-  it listens to and its pages now live in that part's own file; the core no longer lists them (about 500 lines moved
-  out of it). Nothing changes on screen.
-
-## 0.37.0b7 (2026-12-15)
-
-### Added
 - **A box's Tune, History and Where used are tabs of one panel**, with a new **Overview** first: what the box is and
   does, in words. For an automation that is what starts it, what it checks and what it then does, its last run with
   its trace a click away, what it's wired to, and its problems. A box has the tabs that fit it. While a box's History
@@ -51,6 +36,15 @@
   nothing). The month counts from this version on. Restart Home Assistant after updating for this part to show.
 
 ### Changed
+- **Home on a phone shows every function.** The cards are all there and the page scrolls; "Show all N functions" is
+  gone.
+- **Under the hood: the board's parts say what they offer each other.** One file (`lib/registry.js`) is the map of
+  the board's code: what each part offers the others, and a log, written from the code, of what each uses. The tests
+  hold the code to it, so a new dependency between two parts is a visible line in a change. Nothing changes on
+  screen, and the browser never loads the file.
+- **Under the hood: each part of the board plugs itself in.** What a part's buttons do, the state it keeps, the fields
+  it listens to and its pages now live in that part's own file; the core no longer lists them (about 500 lines moved
+  out of it). Nothing changes on screen.
 - **Tune reads as what the automation does.** An automation's or script's Tune is now its steps as sentences under
   **When**, **Only if** and **Then**, with a control in the sentence wherever there is a number or a time: "Porch motion
   has been off for [3 min]", "Porch brightness is below [30] lx", "Between [5:30 PM] and [11:30 PM]", "Wait [2 min]".
