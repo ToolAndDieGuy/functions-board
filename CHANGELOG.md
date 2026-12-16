@@ -1,24 +1,6 @@
 # Changelog
 
-## Unreleased
-
-### Changed
-- **A big function no longer freezes the page.** A function with over a hundred boxes and arrows is laid out beside the
-  page, not on it: opening it, Auto-arrange, switching direction and the Layout → Show switches say **Laying out a big
-  function…** while the toolbar, the list and the board keep answering, and what was on the board stays until the new
-  layout is in. Dragging a box in a big function is smooth: the arrows dim, and are drawn again when their new routes
-  are in. A usual function is laid out at once, as ever.
-- **Nothing is laid out twice.** For every function, a layout and its arrows' routes are kept while the page is open by
-  what they were worked out from. Going back to a function opened earlier, or drawing one again after a change that
-  moves nothing, is immediate. Before, each was worked out again every time.
-- The three switches in Layout → Show (bundles, lookup tables, connectors) stay as they are, kept per function.
-
-### Privacy
-- The board now starts one worker: its own code, served by your Home Assistant beside the rest of the board. It is
-  handed boxes' sizes and arrows and hands back places; it sees nothing else and reaches nothing. The checks that hold
-  the board to "no network code" now also hold the worker, and everything it loads, to that.
-
-## 0.37.0b4 (2026-12-15)
+## 0.37.0b5 (2026-12-16)
 
 ### Added
 - **A box's Tune, History and Where used are tabs of one panel**, with a new **Overview** first: what the box is and
@@ -50,6 +32,15 @@
   nothing). The month counts from this version on. Restart Home Assistant after updating for this part to show.
 
 ### Changed
+- **A big function no longer freezes the page.** A function with over a hundred boxes and arrows is laid out beside the
+  page, not on it: opening it, Auto-arrange, switching direction and the Layout → Show switches say **Laying out a big
+  function…** while the toolbar, the list and the board keep answering, and what was on the board stays until the new
+  layout is in. Dragging a box in a big function is smooth: the arrows dim, and are drawn again when their new routes
+  are in. A usual function is laid out at once, as ever.
+- **Nothing is laid out twice.** For every function, a layout and its arrows' routes are kept while the page is open by
+  what they were worked out from. Going back to a function opened earlier, or drawing one again after a change that
+  moves nothing, is immediate. Before, each was worked out again every time.
+- The three switches in Layout → Show (bundles, lookup tables, connectors) stay as they are, kept per function.
 - **Selecting a box opens the panel on it, and the bar that floated over the box is gone.** The box's actions are at
   the top of the panel: Edit, Turn off or Test where it has them, and the rest under **⋯ More**. Tune and Runs are the
   panel's tabs now, and Where used is its **Uses** tab. Select another box and the panel moves to it, on the tab you
@@ -122,6 +113,11 @@
   page.
 - **Home health's "Last checked" said a day in the year 58924.** The run's time was read as seconds where it is kept
   in milliseconds.
+
+### Privacy
+- The board now starts one worker: its own code, served by your Home Assistant beside the rest of the board. It is
+  handed boxes' sizes and arrows and hands back places; it sees nothing else and reaches nothing. The checks that hold
+  the board to "no network code" now also hold the worker, and everything it loads, to that.
 
 ## 0.36.12 (2026-12-14)
 
