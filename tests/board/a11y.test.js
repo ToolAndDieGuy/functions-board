@@ -240,7 +240,7 @@ test('a11y', async ({ browser }) => {
       return { out, dim: root.querySelectorAll('.node.dim').length };
     });
     check(`X2 no words on a box are faded with opacity, the sandbox's faded boxes included (${light ? 'light' : 'dark'})`, faded.dim > 0 && faded.out.length === 0, faded);
-    await fbq(page, '.drawer [data-act="chk-save"]').click(); await fbq(page, '.modal .ckdlg').waitFor();
+    await fbq(page, '.drawer .sbrec [data-act="chk-save"]').click(); await fbq(page, '.modal .ckdlg').waitFor();
     await audit(page, 'save a check', found);
     await fbq(page, '.modal [data-act="modal-cancel"]').first().click(); await el(page, (b) => b._closeDrawer());
     // 0.11.3: the notification builder, with a button

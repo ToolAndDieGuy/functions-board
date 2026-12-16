@@ -26,7 +26,9 @@ export const STYLE = `
   --fb-h-dense:32px;--fb-h-form:40px;
   /* white text on a fill, the shade fills are darkened with, and the success color */
   --fb-on-fill:#fff;--fb-shade:#000;--fb-scrim:rgba(0,0,0,.4);--fb-green:var(--success-color,#43a047);
-  --fb-e1:0 2px 8px rgba(0,0,0,.24);--fb-e2:0 8px 28px rgba(0,0,0,.34)}
+  --fb-e1:0 2px 8px rgba(0,0,0,.24);--fb-e2:0 8px 28px rgba(0,0,0,.34);
+  /* (0.37.0) the edge of what stays put over what scrolls under it: cast down by a pinned head, up by a pinned foot */
+  --fb-pin-down:0 6px 8px -4px rgba(0,0,0,.5);--fb-pin-up:0 -6px 8px -4px rgba(0,0,0,.5)}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 button{font:inherit;color:inherit}
@@ -200,7 +202,13 @@ button{font:inherit;color:inherit}
 .board.compact .bar .tools .sep{display:none}
 .board.compact{--fb-barh:calc(52px + env(safe-area-inset-bottom,0px))}
 .board.compact .stage{margin-bottom:var(--fb-barh)}
-.board.compact .bar{flex-wrap:nowrap}
+.board.compact .bar{flex-wrap:wrap}
+/* (0.37.0) Board | List and Undo, Redo stay whole and in sight on a narrow board: beside the name when there is room,
+   on a line of their own under it when there isn't (the Home Assistant app's menu button, a long name, a problems
+   chip). Before, the line ran off the screen's right edge */
+.barx{display:contents}
+.board.compact .barx{display:flex;align-items:center;gap:var(--fb-s2);flex:none;margin-left:auto}
+.board.compact .bar .title{min-width:0;flex:1 1 150px}
 .lfoot select{width:100%;padding:var(--fb-s2);border-radius:var(--fb-r1);border:1px solid var(--divider-color);background:var(--card-background-color);color:inherit;font:inherit;font-size:var(--fb-t-md)}
 .ver{font-size:var(--fb-t-xs);color:var(--secondary-text-color)}
 .main{position:relative;flex:1;display:flex;flex-direction:column;min-width:0;container-type:inline-size}
@@ -458,8 +466,14 @@ button{font:inherit;color:inherit}
 .fbrow.fbpick:focus-visible{outline:2px solid var(--primary-color);outline-offset:1px}
 label.fbrow{cursor:pointer}
 .dlg label.fbrow,.fbpage label.fbrow{flex-direction:row;align-items:center;gap:var(--fb-s3);font-size:inherit;color:var(--primary-text-color)}
-.fbrl,.fbrx,.fbra{flex:none;display:flex;align-items:center;gap:var(--fb-s1)}
-.fbrm{flex:1;min-width:0;display:flex;flex-direction:column}
+.fbrl,.fbrx,/* (0.37.0) a row's words always have room: where its tags and buttons would leave them less than a dozen letters wide
+   (a phone, a narrow panel), those go to a line of their own under the words, at its right. Before, the words were
+   squeezed to nothing and the row ran down the page a letter at a time */
+.fbrow{flex-wrap:wrap}
+.fbra{flex:none;display:flex;align-items:center;gap:var(--fb-s1);margin-left:auto;max-width:100%}
+.fbra .fbb{min-width:0}
+.fbra .fbb>span{overflow:hidden;text-overflow:ellipsis}
+.fbrm{flex:1 1 12em;min-width:0;display:flex;flex-direction:column}
 .fbrt{font-size:var(--fb-t-md);font-weight:var(--fb-w-strong);overflow-wrap:anywhere}
 .fbrs{font-size:var(--fb-t-sm);color:var(--secondary-text-color);overflow-wrap:anywhere}
 .fbtag{display:inline-flex;align-items:center;padding:2px var(--fb-s2);border-radius:var(--fb-r-pill);background:var(--secondary-background-color);color:var(--secondary-text-color);font-size:var(--fb-t-xs);font-weight:var(--fb-w-strong);white-space:nowrap}
@@ -552,16 +566,12 @@ svg path.e.prob{stroke:var(--error-color,#db4437);stroke-dasharray:5 4}
 .pchip ha-icon{--mdc-icon-size:16px}
 .pchip.p-error{color:var(--fb-red-ink)}
 .pchip.p-warn{color:var(--fb-amber-ink)}
-.sbchk{flex:none;max-height:22%;overflow-y:auto;padding:var(--fb-s2) var(--fb-s3) 2px;display:flex;flex-direction:column;gap:var(--fb-s1)}
-.sbchk .ckhead{display:flex;align-items:center;gap:var(--fb-s2);font-size:var(--fb-t-sm);color:var(--secondary-text-color)}
-.sbchk .ckhead span{flex:1}
-.sbchk .ckhead .chip ha-icon{--mdc-icon-size:16px;margin-right:var(--fb-s1)}
-.sbchk .ckrow{display:flex;align-items:center;gap:var(--fb-s2);font-size:var(--fb-t-md)}
-.sbchk .ckname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sbchk .ckst{width:16px;text-align:center;font-weight:var(--fb-w-strong)}
-.sbchk .ckst.ok{color:var(--success-color,#43a047)}
-.sbchk .ckst.bad{color:var(--error-color,#db4437)}
-.sbchk .ckst.unsure{color:var(--warning-color,#b26a00)}
+.sbrec .sbsave ha-icon{--mdc-icon-size:16px;margin-right:var(--fb-s1)}
+/* a narrow board: the sandbox's controls leave the timeline most of the screen (its note is behind the i button) */
+.board.compact .sbx .sbnote{display:none}
+.board.compact .sbx .sbctl{max-height:36%}
+.board.compact .sbtabs{overflow-x:auto}
+.sbtabs .fbn{margin-left:var(--fb-s1)}
 .dlg.ckdlg .cksteps{margin:0;padding-left:calc(var(--fb-s1) * 5);font-size:var(--fb-t-md)}
 .dlg.ckdlg .cked li{display:flex;align-items:center;gap:var(--fb-s2);margin:var(--fb-s1) 0}
 .dlg.ckdlg .cked .cket{flex:1;min-width:0}
@@ -919,6 +929,14 @@ i.fsn{font-style:normal;display:inline-block;min-width:16px;height:16px;padding:
 .ibarh .fbb{min-height:var(--fb-h-dense);padding:0 var(--fb-s3);font-size:var(--fb-t-sm)}
 .ibarh .nbsbx{display:none}
 .ibarh:empty{display:none}
+/* (0.37.0) pinned or scrolling, at a glance: whatever stays put while a list scrolls under it has a solid ground and
+   casts a soft edge onto the list; a foot casts it upward. One rule for every such place: a panel's head, actions and
+   tabs, History's and the sandbox's bars over their timeline, the list view's find and order, the left column's
+   pages over the functions, a page's foot */
+.drawer>.dhead,.drawer>.ibar,.drawer>.ibarh,.drawer>.itabsh,.dbg>*:not(.dtl):not(.sbvp),.olhead,.lnav,.twdlg .twnowbox{position:relative;z-index:1;background:var(--card-background-color);box-shadow:var(--fb-pin-down)}
+.drawer>.dft,.dbg>.sbvp,.lfoot,.fbpage .dft{position:relative;z-index:1;box-shadow:var(--fb-pin-up)}
+.drawer>.dft,.dbg>.sbvp,.lfoot{background:var(--card-background-color)}
+.fbpage .dft{position:sticky}
 .fchk{flex:1;min-height:0;overflow:auto;padding:var(--fb-s3) var(--fb-s4);display:flex;flex-direction:column;gap:var(--fb-s2)}
 .fchead{display:flex;flex-direction:column;gap:var(--fb-s2);padding-bottom:var(--fb-s2)}
 .fcbtns{display:flex;flex-wrap:wrap;gap:var(--fb-s2)}

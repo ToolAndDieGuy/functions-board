@@ -8,6 +8,14 @@
 // homeOrder(cards) -> a sorted copy: by that same urgency, then the newest run first (never run last), then by name.
 export const HOME_TAGS = ['problem', 'check', 'paused'];
 
+// A function is paused while the board's own Pause is in effect: it turned automations off (list: the ones it turned
+// off, as the layout keeps them) and they are all still off. Automations someone has off on purpose are not a pause,
+// and once one the Pause turned off is on again the function is running, whatever the others do: Resume is still
+// offered for those, but the function isn't called paused.
+export function homePaused(list, isOn) {
+  return Array.isArray(list) && list.length > 0 && list.every((id) => !isOn(id));
+}
+
 export function homeTag(c) {
   if (c && c.probs && c.probs.e > 0) return 'problem';
   if (c && c.checkBad > 0) return 'check';

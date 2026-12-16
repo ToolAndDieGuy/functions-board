@@ -29,6 +29,9 @@ export const listPart = {
       const nv = (act, icon, text, title, extra = '', cls = '') => `<button class="lbtn${cls}" ${act} title="${title}"><ha-icon icon="${icon}"></ha-icon><span class="lbt">${text}</span>${extra}</button>`;
       this._put(this._$.list, `<nav class="lnav" aria-label="${T('nav_a')}">`
         + (this._data.functions.length ? nv('data-act="go-home"', 'mdi:home-outline', T('home_title'), T('home_nav_t'), '', on('home')) : '')
+        // (the import, always a click away: it left the column in phase 1 and was then only on Home while something
+        // was unsorted, and in a function's Add menu)
+        + nv('data-act="import"', 'mdi:import', T('sort_title'), T('sort_nav_t'), '', on('sort'))
         + nv('data-act="hh-open"', 'mdi:heart-pulse', T('hh_btn'), stale ? T('hh_btn_stale_t') : T('hh_btn_t'), stale ? `<span class="hhdot" aria-hidden="true"></span><span class="srt">${T('hh_btn_stale')}</span>` : '', (stale ? ' hhstale' : '') + on('health'))
         + nv('data-act="lm-open"', 'mdi:label-multiple-outline', T('lm_btn'), T('lm_btn_t'), '', on('labels'))
         + nv('data-act="snap-open"', 'mdi:camera-timer', T('snap_btn'), T('snap_btn_t'), '', on('snapshots'))

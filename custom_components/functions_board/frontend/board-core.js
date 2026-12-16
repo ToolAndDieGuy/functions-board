@@ -418,8 +418,10 @@ export class FunctionsBoard extends HTMLElement {
       <button class="ib hamenu" data-act="hamenu" title="${T('home_assistant_menu')}"><ha-icon icon="mdi:menu"></ha-icon></button>
       <button class="ib" data-act="togglelist" title="${T('show_or_hide_the_list')}"><ha-icon icon="mdi:format-list-bulleted"></ha-icon></button>
       <div class="title"></div>
-      <div class="viewsw" hidden></div>
-      <div class="urtop" role="group" aria-label="${T('undo_redo_group')}"></div>
+      <div class="barx">
+        <div class="viewsw" hidden></div>
+        <div class="urtop" role="group" aria-label="${T('undo_redo_group')}"></div>
+      </div>
       <div class="tools" role="toolbar" aria-label="${T('function_tools')}">
         <button class="addbtn" data-act="add-menu" title="${T('add_menu_t')}" aria-haspopup="menu"><ha-icon icon="mdi:plus"></ha-icon><span>${T('add_menu')}</span></button>
         <span class="sep"></span>

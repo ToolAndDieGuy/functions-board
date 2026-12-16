@@ -677,7 +677,7 @@ test('0.9.0 saved checks: a sandbox run kept with what should come of it, replay
   await fbq(page, '.drawer [data-act="sbx-next"]').click();
   await idle();
   check('0.9.0 the sandbox ran it: the door closed there', (await el(page, (b, k) => b._sbx.eng.get(k).state, DOOR)) === 'closed');
-  await fbq(page, '.drawer [data-act="chk-save"]').click();
+  await fbq(page, '.drawer .sbrec [data-act="chk-save"]').click();
   await fbq(page, '.modal .ckdlg').waitFor({ timeout: 5000 });
   const dlg = await el(page, (b) => ({ steps: [...b._$.modal.querySelectorAll('.cksteps li')].map((l) => l.textContent), x: [...b._$.modal.querySelectorAll('input[name="ckx"]')].map((c) => [c.parentNode.textContent, c.checked]) }));
   check('0.9.0 the dialog lists the steps you took', dlg.steps.length === 3 && /Set .*Auto.*on/i.test(dlg.steps[0]) && /Set Garage Door to open/.test(dlg.steps[1]) && /Clock to what/.test(dlg.steps[2]), dlg.steps);
@@ -686,7 +686,7 @@ test('0.9.0 saved checks: a sandbox run kept with what should come of it, replay
   await fbq(page, '.modal [data-act="chk-save-go"]').click();
   const saved = await until(async () => { const r = await ws(page, { type: 'functions_board/checks', label: lid }); return r && (r.checks || []).length ? r.checks : null; }, 8000);
   check('0.9.0 it\'s kept in the function\'s checks store (shared, synced, separate from layout)', !!saved && saved[0].name === 'Left open: closes itself' && saved[0].steps.length === 3 && saved[0].start[DOOR].state === 'closed' && !((await store(page)).layouts[lid] || {}).checks, saved && saved[0]);
-  const pass = await until(() => el(page, (b) => { const r = b.shadowRoot.querySelector('.sbchk .ckst'); return r && (r.classList.contains('ok') || r.classList.contains('bad')) ? r.className : null; }), 20000);
+  const pass = await until(() => el(page, (b) => { const r = b.shadowRoot.querySelector('.sbchk .ckr'); return r && (r.classList.contains('ck-ok') || r.classList.contains('ck-bad')) ? r.className.replace('ck-', '') : null; }), 20000);
   check('0.9.0 it runs straight away and passes', /ok/.test(pass || ''), pass);
   // someone breaks the script: the check fails, and the function shows it as a problem
   await api(page, 'POST', 'config/script/config/close_garage', Object.assign({}, script0, { sequence: script0.sequence.filter((x) => x.action !== 'cover.close_cover') }));

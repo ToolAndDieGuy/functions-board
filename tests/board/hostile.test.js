@@ -197,7 +197,7 @@ T_('hostile names: the tour', async ({ browser }) => {
     await fbq(page, '.drawer [data-act="sbx-set"]').click();
     await until(() => el(page, (b) => (b._sbx && !b._sbx.busy) || null), 15000); await page.waitForTimeout(600);
   });
-  await step(page, 'save a check', async () => { await fbq(page, '.drawer [data-act="chk-save"]').click(); await fbq(page, '.modal .ckdlg').waitFor(); });
+  await step(page, 'save a check', async () => { await fbq(page, '.drawer .sbrec [data-act="chk-save"]').click(); await fbq(page, '.modal .ckdlg').waitFor(); });
   await closeAll(page);
   await step(page, 'home health', async () => { await el(page, (b) => b._hhOpen && b._hhOpen()); await page.waitForTimeout(2500); });
   await closeAll(page);

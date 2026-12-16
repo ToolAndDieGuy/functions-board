@@ -70,7 +70,7 @@ with what it expected and found, or couldn't be told with why), and:
   as text, to copy) and **Delete**.
 
 Above the list: **Run all**, **Record one in the sandbox** (opens the sandbox, where a check is made), and **Import**.
-The sandbox lists the same checks under its controls, with the same actions as icons.
+The sandbox has the same list as its own **Checks** tab, beside the timeline, with **Save as a check** at its top.
 
 **Import** adds a check someone shared, keeping only what a check can hold. A shared check
 names the entities it uses and the states it starts from: share it only where those names are fine to show.

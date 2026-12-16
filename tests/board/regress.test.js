@@ -1823,7 +1823,9 @@ test('0.11.2 saved checks: edit one (name, step order and values, what it expect
   }, garage);
   await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
   await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
-  await fbq(page, '.drawer .sbchk [data-act="chk-edit"]').click();
+  // (0.37.0: the sandbox's checks are a tab of their own; a check's Edit, Share and Delete are in its menu)
+  const chkMenu = async (act) => { await fbq(page, '.drawer .sbtabs [data-tab="chk"]').click(); await fbq(page, '.drawer .sbchk [data-act="chk-more"]').first().click(); await fbq(page, `.menu [data-act="${act}"]`).click(); };
+  await chkMenu('chk-edit');
   // the set step up, its value changed; the time step's seconds changed; one expectation out, one added
   await fbq(page, '.modal [data-act="chk-st-up"][data-i="1"]').click();
   const first = await fbq(page, '.modal .cked li >> nth=0').innerText();
@@ -1845,7 +1847,7 @@ test('0.11.2 saved checks: edit one (name, step order and values, what it expect
     && c.steps[0].op === 'set' && c.steps[0].state === 'opening' && c.steps[1].op === 'advance' && c.steps[1].ms === 120000
     && c.expect.length === 2 && c.expect[0].k === 'state' && c.expect[0].id === 'timer.garage_open' && c.expect[1].id === 'cover.garage_door' && c.expect[1].state === 'opening', c);
   // share: the check as text, without its id
-  await fbq(page, '.drawer .sbchk [data-act="chk-export"]').click();
+  await chkMenu('chk-export');
   const text = await fbq(page, '.modal textarea.ckjson').inputValue();
   const o = JSON.parse(text);
   check('0.11.2 Share gives the check as text, marked as one, without its id', o.functions_board_check === 1 && !('id' in o) && o.name === 'Door open, timer on' && o.steps.length === 2, o);
@@ -2959,7 +2961,7 @@ test('0.18.0 layout: one toolbar row (Add, Undo, Redo, Layout, the inspect tools
   // (0.37.0: the tools are the column's navigation, above the functions; Help and diagnostics stays at the foot)
   // (0.37.0, step 5: Import left the column: Home's "Sort them into functions" and a function's Add menu open it)
   check('0.18.0 Tools in the list: Template Studio, Replace entity / device, Help and diagnostics (Import has left it)', /Template Studio/.test(tools) && /Replace entity/.test(tools) && !/Explain a template/.test(tools) && !/Import/.test(tools) && /Help and diagnostics/.test(tools), tools);
-  check('0.18.0 ... and the list\'s header has only New (0.37.0: Import has left the column for Home and a function\'s Add menu)', (await fbq(page, '.list [data-act="import"]').count()) === 0 && (await fbq(page, '.lhead [data-act="newfn"]').count()) === 1);
+  check('0.18.0 ... and the list\'s header has only New (0.37.0: the import is Sort into functions, among the pages above it)', (await fbq(page, '.lhead [data-act="import"]').count()) === 0 && (await fbq(page, '.lnav [data-act="import"]').count()) === 1 && (await fbq(page, '.lhead [data-act="newfn"]').count()) === 1);
   await fbq(page, '.lnav [data-act="tw-open"]').click();
   await fbq(page, '.page .twdlg').waitFor({ timeout: 8000 });
   check('0.18.0 the studio opens with no function open, its helper going into none until one is chosen', (await el(page, (b) => b._tsw && b._tsw.fn)) === '');
@@ -3934,7 +3936,7 @@ test('0.21.0 the toolbar keeps its words at every width', async ({ browser }) =>
     // (0.37.0) a lens is named by what it shows: lens:history
     const sel = (a) => (a.startsWith('lens:') ? `[data-act="lens"][data-v="${a.slice(5)}"]` : `[data-act="${a}"]`);
     const t = b._$.tools, shown = (a) => { const s = t.querySelector(sel(a) + ' span'); return !!s && getComputedStyle(s).display !== 'none' && s.getBoundingClientRect().width > 0; };
-    const top = (a) => { const x = b._$.urtop.querySelector(`[data-act="${a}"]`); return !!x && x.getBoundingClientRect().width > 0 && x.getBoundingClientRect().bottom <= b._$.title.getBoundingClientRect().bottom + 4; };
+    const top = (a) => { const x = b._$.urtop.querySelector(`[data-act="${a}"]`); return !!x && x.getBoundingClientRect().width > 0 && x.getBoundingClientRect().bottom <= b._$.title.parentElement.getBoundingClientRect().bottom + 1 && x.getBoundingClientRect().right <= b._$.board.clientWidth; };
     return { acts: Object.fromEntries(['add-menu', 'undo', 'redo', 'layout-menu', 'lens:now', 'lens:history', 'lens:sandbox', 'lens:versions', 'fn-tune'].map((a) => [a, shown(a)])), over: t.scrollWidth - t.clientWidth, compact: b._$.board.classList.contains('compact'), top: top('undo') && top('redo') };
   });
   const all = (l, but = []) => Object.entries(l.acts).every(([a, v]) => v === !but.includes(a));
@@ -3952,7 +3954,7 @@ test('0.21.0 the toolbar keeps its words at every width', async ({ browser }) =>
     const ph = await look();
     // (0.24.0: Undo and Redo moved to the top beside the name, so the bar has room for Tune)
     check(`0.21.0 phone (${w} px): the words sit under the icons, Undo and Redo as icons, nothing scrolled out of sight`, ph.compact && all(ph, ['undo', 'redo']) && ph.over <= 0, ph);
-    check(`0.24.0 phone (${w} px): Undo and Redo at the top beside the function's name`, ph.top, ph);
+    check(`0.24.0 phone (${w} px): Undo and Redo at the top with the function's name (0.37.0: on a line under it when there's no room beside it), inside the screen`, ph.top, ph);
   }
   await fbq(page, '.tools [data-act="pause"]').click();
   const ask = await el(page, (b) => { const t = b._$.tools, p = t.querySelector('[data-act="pause"]'), r = p.getBoundingClientRect(), tr = t.getBoundingClientRect();
@@ -6777,9 +6779,9 @@ test('0.37.0 the board opens on Home: a card per function, what needs you first;
   check('0.37.0 ... and that look made no page, kept no look of the page\'s own, and read no template (not counted, not asked)', (await el(page, (b) => !b._hh && b._hhSum.full === false && b._hhSum.n.tpl === null)) && !fake.calls.some((c) => c.type === 'functions_board/template_parse'), fake.calls.filter((c) => /template/.test(c.type || '')).length);
   // what needs you first: a paused function goes ahead of the quiet ones, wearing its tag
   const last = home.cards[home.cards.length - 1];
-  await el(page, (b, name) => { const lid = b._data.functions.find((l) => b._labelMap.get(l).name === name); b._data.layouts[lid] = Object.assign({}, b._data.layouts[lid], { paused: [] }); b._renderList(); }, last);
+  await el(page, (b, name) => { const lid = b._data.functions.find((l) => b._labelMap.get(l).name === name); const auto = b._ents.find((e) => (e.labels || []).includes(lid) && e.entity_id.startsWith('automation.')).entity_id, isOn = b._isOn.bind(b); b._isOn = (id) => id !== auto && isOn(id); b._data.layouts[lid] = Object.assign({}, b._data.layouts[lid], { paused: [auto] }); b._renderList(); }, last);
   const first = await el(page, (b) => { const c = b._$.page.querySelector('.hcard'); return { name: c.querySelector('.hcn').textContent, tag: (c.querySelector('.fbtag') || {}).textContent }; });
-  check('0.37.0 a paused function\'s card comes first, tagged Paused', first.name === last && first.tag === 'Paused', { first, last });
+  check('0.37.0 a paused function\'s card (the board\'s Pause turned its automation off, and it still is) comes first, tagged Paused', first.name === last && first.tag === 'Paused', { first, last });
   // a card opens its function, at its address; Back is Home again, Forward the function
   await fbq(page, `.page .hcard[data-fn="${garage}"]`).click();
   await until(() => el(page, (b, l) => (!b._page && b._model && b._model.label === l) || null, garage), 10000);
@@ -6995,7 +6997,7 @@ test('0.37.0 Home: Not in any function yet, a function suggested only by wiring,
   await fbq(page, '.hloose [data-act="home-sort"]').click();
   await fbq(page, '.page .mgr .mbody .cand').first().waitFor({ timeout: 20000 });
   const mg = await el(page, (b) => ({ modal: b._$.modal.hidden, title: b._$.title.textContent.trim(), heads: [...b._$.page.querySelectorAll('.mgr .mgh')].map((h) => h.dataset.k), close: b._$.page.querySelectorAll('.mgr [data-act="modal-cancel"]').length, nav: b._$.list.querySelectorAll('.lnav [data-act="import"]').length }));
-  check('0.37.0 Sort them into functions opens the import manager as a page at its own address, with no Close, and the column has no Import', mg.modal && mg.title === 'Sort into functions' && mg.close === 0 && mg.nav === 0 && (await at()) === '/functions/-/sort', { mg, at: await at() });
+  check('0.37.0 Sort them into functions opens the import manager as a page at its own address, with no Close; the column has it too, as a page', mg.modal && mg.title === 'Sort into functions' && mg.close === 0 && mg.nav === 1 && (await at()) === '/functions/-/sort', { mg, at: await at() });
   check('0.37.0 its groups are under headings: what\'s on the board apart from the rest', mg.heads.includes('done') && mg.heads.join() === ['wired', 'new', 'done'].filter((k) => mg.heads.includes(k)).join(), mg.heads);
   const hist = await page.evaluate(() => history.length);
   await fbq(page, '.page .mgr [data-act="mgr-tab"][data-v="labels"]').click();
@@ -8373,6 +8375,81 @@ test('0.37.0 Off the page: a big function\'s layout and routes come from the wor
   const here = await snap();
   check('0.37.0 a worker that can\'t be made: the function is laid out on the page, the same, and it isn\'t tried again', fall.broken && !fall.on && fall.warm === null && JSON.stringify(here.pos) === JSON.stringify(own.pos) && here.paths === own.paths, fall);
   check('0.37.0 ... said once in the console, not as an error', warns.filter((t) => /layout worker/.test(t)).length === 1, warns);
+  check('0.37.0 no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+// (0.37.0) from the first evening on a phone: the header runs off no edge, a row's words are never squeezed to nothing,
+// the sandbox's saved checks are a tab, pinned parts have an edge, paused means the board's Pause, the import is in
+// the left column
+test('0.37.0 On a phone: Board | List and Undo stay in sight, a row\'s words keep their room, the sandbox\'s checks are a tab, paused is the board\'s own Pause, and Sort into functions is in the column', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const garage = await openFn(page, /garage/i);
+  await until(() => el(page, (b) => (b._compact && b._olOn()) || null), 8000);
+  // the header, as in the Home Assistant app (its menu button shows) with a long name
+  const hdr = await el(page, (b, l) => {
+    b._$.board.classList.add('m-panel', 'narrow'); b._labelMap.get(l).name = 'Garage door and driveway lights'; b._renderHeader();
+    const w = b._$.board.clientWidth, r = (x) => x.getBoundingClientRect();
+    const out = { w, sw: [Math.round(r(b._$.viewsw).left), Math.round(r(b._$.viewsw).right)], ur: [Math.round(r(b._$.urtop).left), Math.round(r(b._$.urtop).right)], name: Math.round(r(b._$.title.querySelector('.ttl')).width), over: b._$.title.parentElement.scrollWidth - b._$.title.parentElement.clientWidth };
+    b._$.board.classList.remove('m-panel', 'narrow'); b._labelMap.get(l).name = 'Garage'; b._renderHeader();
+    return out;
+  }, garage);
+  check('0.37.0 on a phone, in the app, with a long name: Board | List and Undo, Redo are whole and inside the screen, nothing runs off its edge', hdr.sw[0] >= 0 && hdr.sw[1] <= hdr.w && hdr.ur[0] >= 0 && hdr.ur[1] <= hdr.w && hdr.over <= 0, hdr);
+  check('0.37.0 ... and the name has the line to itself', hdr.name >= 150, hdr);
+  // Home health: a conflict's row (long words, a long button, a menu) keeps its words readable
+  const st = (entity_id, to) => ({ trigger: 'state', entity_id, to });
+  const lamp = (svc) => ({ action: 'light.' + svc, target: { entity_id: 'light.hh_lamp' } });
+  fake.autos.hh_on = { alias: 'Kitchen under-cabinet lights on with motion', triggers: [st('binary_sensor.hh_motion', 'on')], actions: [lamp('turn_on')] };
+  fake.autos.hh_night = { alias: 'Kitchen lights off at night when nobody is up', triggers: [st('binary_sensor.hh_motion', 'on')], actions: [lamp('turn_off')] };
+  for (const id of ['hh_on', 'hh_night']) await fake._automationSaved(id);
+  await fake.setState('light.hh_lamp', 'off', { friendly_name: 'Kitchen under-cabinet lamp' });
+  await fake.setState('binary_sensor.hh_motion', 'off', { friendly_name: 'Kitchen motion sensor' });
+  await until(() => el(page, (b) => ['automation.hh_on', 'automation.hh_night', 'light.hh_lamp'].every((k) => b._hass.states[k]) || null), 15000);
+  await el(page, (b) => b._hhOpen());
+  const row = await until(() => el(page, (b) => { const r = b._$.page.querySelector('.fbsec[data-key="conf"] .fbrow'); if (!r) return null; const m = r.querySelector('.fbrm').getBoundingClientRect(), a = r.querySelector('.fbra').getBoundingClientRect(), bx = r.getBoundingClientRect(); return { words: Math.round(m.width), h: Math.round(bx.height), under: a.top >= m.bottom - 1, inside: a.right <= bx.right + 1 && a.left >= bx.left - 1 }; }), 30000);
+  check('0.37.0 Home health on a phone: a conflict\'s words keep their room, its buttons on a line of their own under them', !!row && row.words >= 200 && row.h < 600 && row.under && row.inside, row);
+  await el(page, (b) => b._open(b._data.ui.current));
+  await fbq(page, '.outline .olrow').first().waitFor({ timeout: 15000 });
+  // the left column has the import again
+  const nav = await el(page, (b) => [...b._$.list.querySelectorAll('.lnav [data-act]')].map((x) => x.dataset.act));
+  check('0.37.0 Sort into functions (the import) is in the left column, after Home', nav.indexOf('import') === nav.indexOf('go-home') + 1 && nav.includes('hh-open'), nav);
+  // the sandbox: saved checks are a tab; Save as a check is beside Undo once something was done
+  await el(page, (b, label) => b._setChecks(label, [{ id: 'phok', name: 'Door left open starts the timer', at: 1, start: {}, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'active' }] }]), garage);
+  await el(page, (b) => b._lensGo('sandbox'));
+  await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
+  await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });
+  await until(() => el(page, (b) => (b._sbx && !b._sbx.busy) || null), 15000);
+  const sb0 = await el(page, (b) => { const d = b._$.drawer, t = d.querySelector('.sbtabs [data-tab="chk"]'), p = d.querySelector('.sbchk'); return { tab: t && t.textContent, pane: !!p && p.getAttribute('role') === 'tabpanel' && p.hidden, pinned: !!d.querySelector('.sbctl ~ .sbchk:not(.dtl)'), save: d.querySelectorAll('.sbrec [data-act="chk-save"]').length, note: getComputedStyle(d.querySelector('.sbnote')).display }; });
+  check('0.37.0 the sandbox\'s saved checks are a tab with their number, not a block pinned over the timeline', /Checks\s*1/.test(sb0.tab) && sb0.pane && !sb0.pinned, sb0);
+  check('0.37.0 ... nothing to save yet, no Save as a check beside Undo; on a phone the sandbox\'s note is behind its i button', sb0.save === 0 && sb0.note === 'none', sb0);
+  await fbq(page, '.drawer .sbent').selectOption('cover.garage_door');
+  await fbq(page, '.drawer .sbval-sel').selectOption('open');
+  await fbq(page, '.drawer [data-act="sbx-set"]').click();
+  await until(() => el(page, (b) => (b._sbx && !b._sbx.busy && b._sbx.rec && b._sbx.rec.steps.length) || null), 15000);
+  const tl = await until(() => el(page, (b) => { const d = b._$.drawer, s = d.querySelector('.sbrec [data-act="chk-save"]'), t = d.querySelector('.sbtl').getBoundingClientRect(), dr = d.getBoundingClientRect(); return s ? { save: !s.disabled, part: Math.round(100 * t.height / dr.height) } : null; }), 8000);
+  check('0.37.0 something done: Save as a check is beside Undo, and the timeline has a good part of the screen', !!tl && tl.save && tl.part >= 30, tl);
+  await fbq(page, '.drawer .sbtabs [data-tab="chk"]').click();
+  const cks = await until(() => el(page, (b) => { const p = b._$.drawer.querySelector('.sbchk'), r = p.querySelector('.ckr'); return r && !r.classList.contains('ck-none') ? { shown: !p.hidden, cls: r.className, words: Math.round(r.querySelector('.fbrm').getBoundingClientRect().width), btns: [...p.querySelectorAll('.fchead button')].map((x) => x.dataset.act + (x.disabled ? '-' : '')).join(), acts: [...r.querySelectorAll('button[data-act]')].map((x) => x.dataset.act).join() } : null; }), 15000);
+  check('0.37.0 the Checks tab lists each check with how it does now, Run and Replay, and Save as a check, Run all and Import above', !!cks && cks.shown && /ck-ok/.test(cks.cls) && cks.btns === 'chk-save,chk-run,chk-import' && cks.acts === 'chk-run,chk-replay,chk-more', cks);
+  check('0.37.0 ... a check\'s words keep their room on a phone: its buttons go under them', !!cks && cks.words >= 220, cks);
+  // what stays put has a solid ground and casts an edge onto what scrolls under it
+  const pin = await el(page, (b) => { const cs = (q) => { const x = b._$.drawer.querySelector(q); return x ? getComputedStyle(x) : null; }; const t = cs('.sbtabs'), h = cs('.dhead'); return { tabs: t && t.boxShadow !== 'none' && t.position === 'relative', head: h && h.boxShadow !== 'none', pane: cs('.sbchk').boxShadow }; });
+  check('0.37.0 the parts that stay put (the head, the tabs) cast an edge onto what scrolls under them; the scrolling part casts none', pin.tabs && pin.head && pin.pane === 'none', pin);
+  await el(page, (b) => b._closeDrawer());
+  // paused: only the board's own Pause, still in effect
+  const pz = await el(page, (b, l) => {
+    const autos = [...b._model.nodes.values()].filter((n) => n.kind === 'member' && n.domain === 'automation').map((n) => n.key), L = b._layout(l), was = L.paused, isOn = b._isOn.bind(b);
+    const tagOf = () => b._homeTagHtml(b._homeCard(l)).replace(/<[^>]+>/g, '');
+    const off = new Set(); b._isOn = (id) => !off.has(id) && isOn(id);
+    const r = {};
+    off.add(autos[0]); delete L.paused; r.someOff = tagOf();
+    L.paused = autos.slice(0, 2); off.add(autos[1]); r.paused = tagOf();
+    off.delete(autos[1]); r.oneBack = tagOf();
+    b._isOn = isOn; if (was === undefined) delete L.paused; else L.paused = was;
+    return r;
+  }, garage);
+  check('0.37.0 a function with an automation off is not called paused; one the board\'s Pause turned off is; one of those on again, it isn\'t', pz.someOff === '' && pz.paused === 'Paused' && pz.oneBack === '', pz);
   check('0.37.0 no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });

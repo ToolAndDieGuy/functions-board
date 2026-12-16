@@ -1,10 +1,13 @@
-style {132842 chars, #f882f6cb}
+style {134361 chars, #5e19b2c2}
 div.board.m-panel.onpage.pc
   aside.list
     nav.lnav aria-label="Functions Board"
       button.lbtn data-act="go-home" title="Every function in this home, and what needs you first"
         ha-icon icon="mdi:home-outline"
         span.lbt | Home
+      button.lbtn data-act="import" title="The import: find what belongs together in your home and make functions of it, or add pieces to the functions you have"
+        ha-icon icon="mdi:import"
+        span.lbt | Sort into functions
       button.cur.lbtn aria-current="page" data-act="hh-open" title="What's worth a look across the whole home: checks, conflicts, helpers nothing uses, configuration, runs"
         ha-icon icon="mdi:heart-pulse"
         span.lbt | Home health
@@ -71,15 +74,16 @@ div.board.m-panel.onpage.pc
         ha-icon icon="mdi:heart-pulse"
         div.tt
           h1.ttl | Home health
-      div.viewsw hidden
-        div.fbseg.olsw aria-label="How this function is shown" role="radiogroup"
-          button.on aria-checked="true" data-act="ol-view" data-v="board" role="radio" title="The function as boxes and arrows" type="button"
-            ha-icon icon="mdi:sitemap-outline"
-            span | Board
-          button aria-checked="false" data-act="ol-view" data-v="list" role="radio" title="The function as a list: every piece with its state, what it's wired to and its problems" type="button"
-            ha-icon icon="mdi:view-list-outline"
-            span | List
-      div.urtop aria-label="Undo and redo" hidden role="group"
+      div.barx
+        div.viewsw hidden
+          div.fbseg.olsw aria-label="How this function is shown" role="radiogroup"
+            button.on aria-checked="true" data-act="ol-view" data-v="board" role="radio" title="The function as boxes and arrows" type="button"
+              ha-icon icon="mdi:sitemap-outline"
+              span | Board
+            button aria-checked="false" data-act="ol-view" data-v="list" role="radio" title="The function as a list: every piece with its state, what it's wired to and its problems" type="button"
+              ha-icon icon="mdi:view-list-outline"
+              span | List
+        div.urtop aria-label="Undo and redo" hidden role="group"
       div.tools aria-label="Function tools" hidden role="toolbar"
         button.addbtn aria-haspopup="menu" data-act="add-menu" title="Add an automation, script, helper or template helper, bring in what you have, or build from a recipe"
           ha-icon icon="mdi:plus"

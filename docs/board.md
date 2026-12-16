@@ -26,7 +26,7 @@ Every part of the Functions page, from left to right. [All the documentation](RE
 ## The function list
 
 The column on the left starts with [Home](home.md) and the pages for the whole home: [Home health](home-health.md),
-[Labels](labels.md), [Snapshots](snapshots.md), [Replace entity / device](replace.md) and
+[Sort into functions](import.md) (the import), [Labels](labels.md), [Snapshots](snapshots.md), [Replace entity / device](replace.md) and
 [Template Studio](template-studio.md). Each is a page with its own address, so the browser's Back and Forward work and
 a page can be bookmarked. Under them the column lists your functions; only that part scrolls. Each row has the function's icon and color, its name, what it holds
 ("3 automations · 1 script · 2 helpers") and, when it has any, a red count of its [problems](problems.md). Click a
@@ -340,6 +340,9 @@ On a phone, a tablet or a small dashboard column the board works the same, laid 
 - A function opens on its [list](#the-list), which reads better at this width than a graph you have to pan. **Board**,
   beside the function's name, shows the boxes and arrows.
 - The left column opens from the list button at the top left and closes when you pick a page or a function.
+- **Board | List** and **Undo**, **Redo** sit beside the function's name when there's room, and on a line of their own
+  under it when there isn't (in the Home Assistant app, or with a long name), so none of them runs off the screen.
+- A row's words always keep their room: where its buttons would squeeze them, the buttons go on a line under the words.
 - Pages stack into one column, with their main button in a bar at the foot.
 - The toolbar is a bar along the bottom.
 - On the board: swipe to move around; pinch to zoom; hold a box for half a second to move it.

@@ -17,6 +17,7 @@ if you tick it, categories) on your items: nothing else changes. [All the docume
 ## Opening it
 
 - **Import from my setup** on the first-run welcome;
+- **Sort into functions** in the left column, always there;
 - **Sort them into functions** under [Not in any function yet](home.md#not-in-any-function-yet) on Home;
 - **Add → Existing automations, scripts, helpers…** in a function's toolbar (opens at [Pick items](#pick-items)).
 

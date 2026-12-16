@@ -76,7 +76,7 @@ Below that, the controls are grouped under five headers, each shown only when th
 Click a header to fold it away; folded headers stay folded next time, for you. Every list offers what fits the
 function first, with **Other…** for anything else.
 
-Then come **Again** (repeat a recent action), **Undo**, the saved checks with **Save as a check**, and the four tabs:
+Then come **Again** (repeat a recent action), **Undo** and **Save as a check** (once you've done something), and the tabs, the saved **Checks** among them:
 [Timeline, States, Explore and Coverage](#timeline-states-explore-and-coverage).
 
 ## Change something
@@ -235,8 +235,10 @@ The board replays every check on the function's current configs whenever they ch
 A check that stops passing becomes a red **problem** saying what happened instead. It's a regression test for a part of
 your home, and like the sandbox it never touches your devices.
 
-Each check has **Replay** (play it in the sandbox, step by step), **Edit** (its name, the order and values of its steps,
-and what it expects), **Share** (as text to copy) and delete. **Import** beside **Save as a check** adds one someone
+The sandbox's **Checks** tab lists the function's checks, each with how it does on the configs as they are now. Each
+has **Run**, **Replay** (play it in the sandbox, step by step) and, in its **⋮** menu, **Edit** (its name, the order
+and values of its steps, and what it expects), **Share** (as text to copy) and **Delete**. **Import**, at the top of
+the tab beside **Save as a check** and **Run all**, adds one someone
 pasted, keeping only what a check can hold. A shared check names the entities it uses and the states it starts from,
 so share it only where those names are fine to show.
 
