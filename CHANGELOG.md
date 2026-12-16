@@ -1,35 +1,6 @@
 # Changelog
 
-## Unreleased
-
-### Changed
-- **Tune reads as what the automation does.** An automation's or script's Tune is now its steps as sentences under
-  **When**, **Only if** and **Then**, with a control in the sentence wherever there is a number or a time: "Porch motion
-  has been off for [3 min]", "Porch brightness is below [30] lx", "Between [5:30 PM] and [11:30 PM]", "Wait [2 min]".
-  It replaces the list of values under words such as *For*, *Below* and *Brightness pct*, the "values worth tuning" it
-  picked in file order, and the folded "More values" and "What it does".
-- **Units, and one field for a duration.** A value's unit is said after it where it's known (the sensor's own on a
-  threshold, % on a percentage, s on a fade, K on a color temperature). A duration is one number and its unit (s, min
-  or h) rather than always hours, minutes and seconds; one that needs all three keeps them. A time of day is set to the
-  minute unless it has seconds.
-- **Tune offers numbers and times; everything else is one click away.** A state a trigger waits for, a text an action
-  sends, the automation's name, description and run mode are no longer in the list. **Add a value not listed…** at the
-  foot lists them, each said by its step; picked, its control appears where it belongs, and a pin keeps it there.
-- **A pin after each value**, pressed to pin it and again to unpin it, where the value is. A component's Configure
-  screen is gone. Two steps exactly alike can't be told apart, and their pins say so.
-- **A step's menu (⋮)** holds what's used less often: switch the step off or on (a step that is off says **Off**),
-  explain its template, replace something missing, make a value a setting or fixed again. Every step no longer carries
-  a switch.
-- **The function's Tune is never empty.** Under what you pinned it shows each other part's **main values**, four at
-  most, each with a pin: how long first (what the automation does, then what starts it, then what it checks), then
-  thresholds, times of day, levels and other numbers. **All its values** beside a part's name opens that part's own
-  Tune. A pinned value is shown in its step's sentence.
-- **Arrange** (was Configure) lays out the function's pinned values. It names each by its sentence with the value
-  marked ("Wait [2 min]", "Between 17:30 and [23:30]") rather than by a YAML word, and its Add values lists every value
-  of a part, listed or not.
-- Tune no longer repeats the panel's **Edit** and **Runs** buttons.
-
-## 0.37.0b6 (2026-12-15)
+## 0.37.0b7 (2026-12-15)
 
 ### Added
 - **A box's Tune, History and Where used are tabs of one panel**, with a new **Overview** first: what the box is and
@@ -61,6 +32,31 @@
   nothing). The month counts from this version on. Restart Home Assistant after updating for this part to show.
 
 ### Changed
+- **Tune reads as what the automation does.** An automation's or script's Tune is now its steps as sentences under
+  **When**, **Only if** and **Then**, with a control in the sentence wherever there is a number or a time: "Porch motion
+  has been off for [3 min]", "Porch brightness is below [30] lx", "Between [5:30 PM] and [11:30 PM]", "Wait [2 min]".
+  It replaces the list of values under words such as *For*, *Below* and *Brightness pct*, the "values worth tuning" it
+  picked in file order, and the folded "More values" and "What it does".
+- **Units, and one field for a duration.** A value's unit is said after it where it's known (the sensor's own on a
+  threshold, % on a percentage, s on a fade, K on a color temperature). A duration is one number and its unit (s, min
+  or h) rather than always hours, minutes and seconds; one that needs all three keeps them. A time of day is set to the
+  minute unless it has seconds.
+- **Tune offers numbers and times; everything else is one click away.** A state a trigger waits for, a text an action
+  sends, the automation's name, description and run mode are no longer in the list. **Add a value not listed…** at the
+  foot lists them, each said by its step; picked, its control appears where it belongs, and a pin keeps it there.
+- **A pin after each value**, pressed to pin it and again to unpin it, where the value is. A component's Configure
+  screen is gone. Two steps exactly alike can't be told apart, and their pins say so.
+- **A step's menu (⋮)** holds what's used less often: switch the step off or on (a step that is off says **Off**),
+  explain its template, replace something missing, make a value a setting or fixed again. Every step no longer carries
+  a switch.
+- **The function's Tune is never empty.** Under what you pinned it shows each other part's **main values**, four at
+  most, each with a pin: how long first (what the automation does, then what starts it, then what it checks), then
+  thresholds, times of day, levels and other numbers. **All its values** beside a part's name opens that part's own
+  Tune. A pinned value is shown in its step's sentence.
+- **Arrange** (was Configure) lays out the function's pinned values. It names each by its sentence with the value
+  marked ("Wait [2 min]", "Between 17:30 and [23:30]") rather than by a YAML word, and its Add values lists every value
+  of a part, listed or not.
+- Tune no longer repeats the panel's **Edit** and **Runs** buttons.
 - **The sandbox's saved checks are a tab of their own**, beside Timeline, States, Explore and Coverage, with their
   number on it and the same list as the function's Checks tab. They were a block pinned over the timeline. **Save as a
   check** is beside **Undo** once you've done something, and at the top of the tab.
