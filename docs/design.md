@@ -68,7 +68,7 @@ markup of its own.
     phone's editors: the same two buttons, `_placeUndo`), so the bar keeps room for the rest; a button asking "are
     you sure?" covers the bar with its question.
 12. **Toast, menu.** As they are, on the scale.
-13. **Switch** (0.24.0), for something on or off at once (a step in Tune had one until 0.37.0 moved it into the step's
+13. **Switch** (0.24.0), for something on or off at once (a step in Edit had one until 0.37.0 moved it into the step's
     menu; no view uses one now, and the gallery keeps it): a button with `role="switch"` and
     `aria-checked`, always named (spoken and as its tooltip), filled with the primary color when on. In a menu, an
     on/off item is a `menuitemcheckbox` with a check (Layout → Show).
@@ -86,34 +86,38 @@ acts on and how often it's used.
   every function was last checked.
 - **Menus from a dialog** (a row's ⋮) open above the dialog (`.menu.overmodal`).
 - **Impact Preview** (0.27.0): before something is deleted or changed, what it reaches, from the uses engine, in the
-  place the decision is made (the delete dialog, Tune's Review), grouped by function, as an amber note
+  place the decision is made (the delete dialog, Edit's Review), grouped by function, as an amber note
   (`_impactHtml`). It names what will be affected and never says something is safe.
 - **Why?** (0.26.0) is the first item of a box's More (understand): "Why is it {state}?", or "What started it?" on an
   automation or script. It's a drawer (mode `cause`), as Where used is: a question about one box, answered beside it.
 - **The function** (the toolbar): Add, Undo and Redo, Layout (what goes where, and **Show**: what the board shows),
-  the lenses (Now, History, Sandbox, Versions: what the board shows of the function, one at a time), Tune (the
+  the lenses (Now, History, Sandbox, Versions: what the board shows of the function, one at a time), Edit (the
   function's pinned values), Pause. The toolbar keeps its words.
 - **One box** (the panel, when it's selected; 0.37.0): nothing floats over the board. Selecting a box opens the panel
   beside the board on it (a sheet on a phone). At its top, the box's actions: **Edit** (Home Assistant's own editor or
   settings) first, then at most two more (**Turn off**, **Test**), then **⋯ More**. More holds the rest in groups
   (understand it, try it, change it, its place on the board, delete it) and only what applies to that box; a template
   action only where there's a template. Under the actions, the box's tabs, only those that fit it: **Overview**,
-  **Tune**, **History**, **Uses**. A new box action goes in More; a new view of a box is a tab.
-- **The function's own panel** (asked for: Tune in the toolbar, the problems chip): the function's name, and **Tune**,
+  **Edit**, **History**, **Uses**. A new box action goes in More; a new view of a box is a tab.
+- **The function's own panel** (asked for: Edit in the toolbar, the problems chip): the function's name, and **Edit**,
   **Problems**, **Checks** as tabs, with counts. Under a lens the panel is the lens's, and a selected box has its
   actions in a small row at the lens's top.
 - **One thing at a time beside the board** (the panel; underneath, the drawer of `lib/drawer.js`): opening one closes
   the last; a click on the board's empty space closes it, unless that would lose what the board can't keep (Home
-  Assistant's editor, a sandbox, History following live, Tune with changes not saved). A box's panel follows the
+  Assistant's editor, a sandbox, History following live, Edit with changes not saved). A box's panel follows the
   selection: it moves to the box picked and closes when the selection is let go; what's kept above is never moved.
-- **Tune** (0.37.0, the rework): an automation reads as what it does. **When**, **Only if** and **Then**, each step a
+- **Edit** (0.37.0; called Edit until then): an automation reads as what it does. **When**, **Only if** and **Then**, each step a
   sentence, with a control *in the sentence* where a number or a time is, its unit after it, and a pin after each
   control (a pressed button, `aria-pressed`). A step with nothing to change is a quieter line. What's used less often
   is in the step's ⋮ menu (switch it off, Explain, Replace, Make this a setting), never a second row of buttons. A
   value with no step (a blueprint's input, a helper's setting, the name) is a row: its label, its control, its pin.
-  Tune offers numbers and times; anything else is added from one menu at the foot. A duration is one number and its
-  unit. No folds, no Configure screen for a component; Tune doesn't repeat the panel's buttons. The function's Tune is
+  Edit offers numbers and times; anything else is added from one menu at the foot. A duration is one number and its
+  unit. No folds, no Configure screen for a component; Edit doesn't repeat the panel's buttons. The function's Edit is
   never empty: what's pinned, then each other part's main values. One control per value anywhere in the panel.
+  **A step opens as Home Assistant's own editor for it, in place** (its trigger, condition and action selectors, a
+  list of one): the board writes no step editor of its own, so a step is edited here exactly as it is there. Closed,
+  a step is the board's sentence; open, it is Home Assistant's row, with **Done** under it. Adding a step is Home
+  Assistant's own Add button under the section. A pinned step is a module in the function's Edit, opened the same way.
 - **The Key** only explains the board's marks. Switches don't go in it.
 - **Bundles** (0.28.0): what the board works out for itself (a tray around boxes wired alike) is drawn quieter than
   what the person made: a tray is a light outline with a small heading, a frame a dashed one with its own name. A tray

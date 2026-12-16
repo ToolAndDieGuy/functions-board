@@ -24,7 +24,7 @@ cross on an arrow is a check that fails right now.
 beside the board on that box: what you can do with it, starting with **Edit** in Home Assistant's own editor, and
 what it does, its values, its history and what uses it as tabs.
 
-![Clicking "Garage: left open" lights up its chain and opens its panel beside the board: Edit, Turn off and Test at the top, then Overview, Tune, History and Uses](https://raw.githubusercontent.com/ToolAndDieGuy/functions-board/main/docs/images/focus.png)
+![Clicking "Garage: left open" lights up its chain and opens its panel beside the board: Open in Home Assistant, Turn off and Test at the top, then Overview, Edit, History and Uses](https://raw.githubusercontent.com/ToolAndDieGuy/functions-board/main/docs/images/focus.png)
 
 - **Change the wiring by drawing.** Draw an arrow from one box to another to add a trigger, a condition or an action;
   the board shows what it will write first, and **Undo** takes it back.
@@ -172,8 +172,8 @@ edits or deletes automations, scripts, helpers or devices. It raises a Repair wh
 that's gone.
 
 **Full manager**, an option in the integration's settings, also lets the board delete things, edit the wiring, run
-tests that change your home for real, make a saved version active, and save what the Tune panel, the notification builder,
-Template Studio and the recipes make (Tune's **Make this a setting** makes a helper the automation reads, and sets its value
+tests that change your home for real, make a saved version active, and save what the Edit panel, the notification builder,
+Template Studio and the recipes make (Edit's **Make this a setting** makes a helper the automation reads, and sets its value
 when you change it), always through Home Assistant's own APIs. Every change is shown before it happens, and **Undo** takes it back,
 except tests and deleting a helper that an integration set up.
 

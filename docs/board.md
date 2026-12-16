@@ -78,7 +78,7 @@ Above the board: the function's icon and name, then
 | **Undo**, **Redo** | take back, or do again, what the board did ([Undo and Redo](#undo-and-redo)) |
 | **Layout** | a frame, a note, Auto-arrange, which way the function flows, the Arrows menu, and what the board shows ([Layout](#layout)) |
 | **Now**, **History**, **Sandbox**, **Versions** | the lenses: what the board shows of the function. **Now** is the function as it is. **History** is what ran and what changed, newest first, what caused each step, and why something did or didn't run ([Debugging](debugging.md#history)). **Sandbox** tries the function on a copy of its states, with its own clock ([The sandbox](sandbox.md)). **Versions** saves the function as it is, compares, tries and makes one active ([Versions](versions.md)). Press the lens that's showing again, or **Now**, to go back |
-| **Tune** | what you pinned (in groups, with linked values and presets), then each other part's main values ([The function's Tune](tune.md#the-functions-tune)) |
+| **Edit** | the steps and values you pinned (in groups, with linked values and presets), then each other part's main values ([The function's Edit](edit.md#the-functions-edit)) |
 | **Pause** / **Resume** | turn off every automation in the function that's on now, and stop their runs; Resume turns only those back on |
 
 **Pause** is a function-wide off switch, for working on a system without it acting meanwhile. It remembers which
@@ -90,9 +90,9 @@ When some of the function's automations are off, however they came to be, a gray
 many (**3 of 10 automations off**). Click it for the list of which; picking one goes to its box. It isn't shown in a
 saved version's tab, which shows what was saved, not what is on now.
 
-What the toolbar opens (the lenses, Tune) appears in [the panel](#the-panel) beside the board, one thing at a time.
+What the toolbar opens (the lenses, Edit) appears in [the panel](#the-panel) beside the board, one thing at a time.
 A click on the board's empty space closes it, except the sandbox, History and Home Assistant's editor, which stay
-open until you close them, so nothing is lost; Tune stays open while it has changes not saved.
+open until you close them, so nothing is lost; Edit stays open while it has changes not saved.
 
 ## Board or List
 
@@ -169,20 +169,21 @@ Under them are the box's tabs, so you can go from one to another without going b
 - **Overview**: what the box is and does, in words. For an automation: what starts it, what it checks and what it
   then does (the first few of each), its last run with its trace a click away, what it's wired to on this board, how
   many of its values are pinned, and its problems. Read only.
-- **Tune**: its values ([Tune](tune.md)).
+- **Edit**: what it does, step by step, to change: a value in place, or a step in Home Assistant's own editor
+  ([Edit](edit.md)).
 - **History**: [History](debugging.md#history) on that one piece: its runs, what it changed and what changed it.
 - **Uses**: where it's used, and what a change to it would reach ([Where used](where-used.md)).
 
-A box has the tabs that fit it: one that can't be tuned has no Tune, and an event or a test button has its Overview
+A box has the tabs that fit it: one that can't be edited here has no Edit, and an event or a test button has its Overview
 only. While a box's History tab shows, the toolbar's lens stays on **Now**: the History lens is the whole function's.
 
 ### The function's own panel
 
-With no box selected, **Tune** in the toolbar and the problems chip in the function's header open the panel on the
+With no box selected, **Edit** in the toolbar and the problems chip in the function's header open the panel on the
 function itself, under its name, with three tabs:
 
-- **Tune**: the function's control panel, the values pinned from all its parts
-  ([the function's Tune](tune.md#the-functions-tune)).
+- **Edit**: the function's control panel, the steps and values pinned from all its parts
+  ([the function's Edit](edit.md#the-functions-edit)).
 - **Problems**, with how many there are ([Problems](problems.md)).
 - **Checks**, with how many are saved: each saved check with how it does on the function as it is now, **Run**,
   **Replay** in the sandbox, and edit, share and delete in its menu ([Saved checks](testing.md#saved-checks)).
@@ -198,7 +199,7 @@ Some things keep the panel as it is when you select another box, so a click on t
   top of the lens, so Edit and **⋯ More** are still a click away; in the Sandbox they are its sandbox actions
   (**Set in the sandbox**, **Run here**, a breakpoint).
 - **Home Assistant's editor**, open on a piece: it stays until you close it.
-- **Tune with changes not saved**: it stays until you save or discard them.
+- **Edit with changes not saved**: it stays until you save or discard them.
 - **Problems** and the other panels you opened yourself stay when the board selects a box for you (**Show** on a
   problem, a search result); clicking a box yourself moves the panel to it.
 
@@ -330,7 +331,7 @@ The board remembers where you were in each function, for you.
 
 **Undo** and **Redo** in the toolbar (or **Ctrl+Z**, **Ctrl+Shift+Z** and **Ctrl+Y**; **⌘** on a Mac) take back and
 redo what the board did in this session: moving boxes and frames, making and deleting functions and items, adding and
-removing pieces, saving from Tune, the arrow editor and the builders, Pause and Resume, Replace, imports, and saves made
+removing pieces, saving from Edit, the arrow editor and the builders, Pause and Resume, Replace, imports, and saves made
 in Home Assistant's editor opened from the board. Point at Undo to see what it will undo.
 
 If what a step changed has been changed somewhere else since (in Home Assistant's editor, on another board), Undo says
@@ -353,7 +354,7 @@ On a phone, a tablet or a small dashboard column the board works the same, laid 
 - **The panel is a sheet.** Tap a row (or a box) and its [panel](#the-panel) comes up from the bottom, two thirds of
   the screen high, with what you tapped still in sight above it. Tap another row above the sheet and the panel moves to
   it. The grip at the sheet's top: tap it (or drag it up) for the whole screen, tap again (or drag part of the way
-  down) for two thirds, drag it far down to close. The function's own panel (Tune, Problems, Checks) is a sheet too.
+  down) for two thirds, drag it far down to close. The function's own panel (Edit, Problems, Checks) is a sheet too.
 - The lenses (History, Sandbox, Versions), Home Assistant's editor and dialogs fill the screen.
 - In the Home Assistant app, Home Assistant's editors open full screen, and Back returns to the board.
 

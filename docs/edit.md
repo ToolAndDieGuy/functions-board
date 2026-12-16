@@ -1,16 +1,24 @@
-# Tune
+# Edit
 
 Most of looking after a home isn't writing new automations. It's changing a delay from 5 minutes to 10, nudging a
-threshold, making a timer longer, or switching off one step for a while, and wanting to know what that does before
-it's live. **Tune** does that in place, without opening an editor. [All the documentation](README.md).
+threshold, picking another light, adding a condition, or switching off one step for a while, and wanting to know what
+that does before it's live. **Edit** does that on the board: the small changes in place, and anything else in Home
+Assistant's own editor for that one step, opened where the step is. [All the documentation](README.md).
 
-- [Opening Tune](#opening-tune)
-- [What Tune shows](#what-tune-shows)
-- [What can be tuned](#what-can-be-tuned)
+Edit was called Tune before 0.37.0. What was **Edit** then (Home Assistant's editor for the whole automation) is
+**Open in Home Assistant** now.
+
+- [Opening Edit](#opening-edit)
+- [What Edit shows](#what-edit-shows)
+- [What is shown as a value](#what-is-shown-as-a-value)
 - [A value that isn't listed](#a-value-that-isnt-listed)
-- [Pinning a value](#pinning-a-value)
+- [Pinning a value or a step](#pinning-a-value-or-a-step)
+- [Opening a step: Home Assistant's own editor](#opening-a-step-home-assistants-own-editor)
+- [Adding, moving, duplicating and deleting steps](#adding-moving-duplicating-and-deleting-steps)
 - [A step's menu](#a-steps-menu)
-- [The function's Tune](#the-functions-tune)
+- [The function's Edit](#the-functions-edit)
+  - [Find](#find)
+  - [Drag into order](#drag-into-order)
   - [Arrange](#arrange)
   - [Linked values](#linked-values)
   - [Presets](#presets)
@@ -21,18 +29,20 @@ it's live. **Tune** does that in place, without opening an editor. [All the docu
 - [Try in sandbox](#try-in-sandbox)
 - [Save](#save)
 - [Changes not saved yet](#changes-not-saved-yet)
-- [What Tune doesn't do](#what-tune-doesnt-do)
+- [What Edit doesn't do](#what-edit-doesnt-do)
 
-## Opening Tune
+## Opening Edit
 
-- The **Tune** tab of [the panel](board.md#the-panel) a selected box opens: one automation, script or helper.
-- **Tune** in the toolbar opens [the function's Tune](#the-functions-tune): what you pinned across all its parts, then
-  each other part's main values. It is the **Tune** tab of [the function's own panel](board.md#the-functions-own-panel),
+- The **Edit** tab of [the panel](board.md#the-panel) a selected box opens: one automation, script or helper.
+  Double-click an automation or script (or press Enter on it) and it opens there.
+- **Edit** in the toolbar opens [the function's Edit](#the-functions-edit): what you pinned across all its parts, then
+  each other part's main values. It is the **Edit** tab of [the function's own panel](board.md#the-functions-own-panel),
   beside Problems and Checks.
 
-Tune opens in the drawer beside the board (a sheet on a phone). It works in either mode, but saving needs Full manager.
+Edit opens in the drawer beside the board (a sheet on a phone). It works in either mode, but saving needs Full manager.
+**Open in Home Assistant**, at the top of a box's panel, is Home Assistant's own editor for the whole automation.
 
-## What Tune shows
+## What Edit shows
 
 An automation or script reads as what it does, with the values you can change in place:
 
@@ -45,17 +55,19 @@ An automation or script reads as what it does, with the values you can change in
   fade, K on a color temperature.
 - **A duration is one number and its unit** (s, min or h). One that needs more (1 h 1 min 1 s) keeps three fields.
 - A step with nothing to change is still a line, quieter, so the automation reads whole.
-- A **pin** after each value, and **⋮** at the end of a step for [its menu](#a-steps-menu).
+- An **arrow** at the start of each step [opens it](#opening-a-step-home-assistants-own-editor), a **pin** after each
+  value, and **⋮** at the end of a step for [its menu](#a-steps-menu).
+- Under each of When, Only if and Then: Home Assistant's own **Add** button.
 
 Point at a step and the box it names lights up on the board. At the top: its name and whether it's on (or **Read
-only**). Edit, Turn off and Runs are the panel's own, above the tabs.
+only**). Open in Home Assistant, Turn off and Test are the panel's own, above the tabs.
 
 A **blueprint automation** shows its inputs, each under the blueprint's own name with its own picker. A **helper** shows
 its settings.
 
-## What can be tuned
+## What is shown as a value
 
-Shown without asking, because they are what gets tuned:
+Shown as controls in the sentences without asking, because they are what gets changed most:
 
 - **How long**: a trigger's or condition's *for*, a delay, how long a wait gives up after.
 - **Thresholds**: above and below.
@@ -67,8 +79,7 @@ Shown without asking, because they are what gets tuned:
   options, a text's length and pattern, a date and time's parts.
 
 Each value is written back the way it was written: a delay of `00:05:00` stays that form, and `{ minutes: 5 }` stays a
-mapping. A template is shown, not tuned: **Explain** it from the step's menu, or open it in Home Assistant's editor or
-Template Studio.
+mapping. A template is shown, not a control: **Explain** it from the step's menu, or open its step.
 
 ## A value that isn't listed
 
@@ -83,49 +94,96 @@ Pick one and its control appears where it belongs: in its step's sentence, or un
 for as long as the page is open. To keep it there for good, **pin it**. A value you changed stays in view until it's
 saved or discarded.
 
-## Pinning a value
+## Pinning a value or a step
 
-Press the **pin** after a value to pin it, and again to unpin it. A pinned value shows at the top of
-[the function's Tune](#the-functions-tune), so the handful of values you change most are in one place.
+Press the **pin** after a value to pin it, and again to unpin it. **Pin this step** (in the step's menu, or under the
+step when it's open) pins the whole step. What's pinned shows at the top of [the function's Edit](#the-functions-edit),
+so the handful of things you change most are in one place: a value as its control, a step as a module that opens to
+Home Assistant's editor there.
 
 - Each press is kept at once, and is a step for the toolbar's **Undo**.
 - Pins belong to the function, so everyone using the board sees the same ones.
 - A pin follows its step by what the step is (its name, or what kind of step it is and what it acts on), so it stays on
-  the right value when steps are added or moved and values change.
+  the right value when steps are added or moved and values change. When you change what a step is in its editor (pick
+  another entity, say), its pins go with it; Discard puts them back, and Undo of the save does too.
 - Two steps exactly alike can't be pinned apart: their pins are off and say so, until you give one a name (an alias) in
   Home Assistant's editor.
-- A pinned value whose step is gone is listed at the foot so you can unpin it.
+- A pinned step or value whose step is gone is listed at the foot so you can unpin it.
+
+## Opening a step: Home Assistant's own editor
+
+The arrow at the start of a step (or **Edit this step** in its menu) opens the step **as Home Assistant's own editor for
+it**, where its sentence was: the same pickers for entities, devices, areas and states, the same fields, the same
+choices as in **Settings → Automations**, and the same menu on the step (its own **Edit in YAML** included). A choose,
+an if or a repeat opens with the steps inside it.
+
+- **Opening a step changes nothing.** Only what you do in it counts.
+- What you change is put in that step's place as your unsaved change. The count beside **Save** goes up, and
+  [Review](#review) says it.
+- A step you changed there is written as Home Assistant's editor writes it today (an entity as a list, say). Steps you
+  didn't open are saved exactly as they were read.
+- **Done** under the step (or Home Assistant's own arrow on it) closes it back to its sentence.
+- Deleted or duplicated from Home Assistant's own menu on the step, it is deleted or duplicated in your unsaved changes.
+
+It is Home Assistant's editor, so it follows Home Assistant: a new kind of trigger or a changed field shows up here when
+it does there. If it can't be loaded, the step says so, and **Open in Home Assistant** still works.
+
+## Adding, moving, duplicating and deleting steps
+
+- **Add trigger**, **Add condition** and **Add action** under each section are Home Assistant's own: its dialog picks
+  the kind of step, and what it makes is added at the end of the section, open, ready to fill in.
+- A step's menu has **Move up**, **Move down**, **Duplicate** and **Delete this step**.
+
+All of it is your unsaved change until you save: **Review** lists steps added and removed, **Try in sandbox** runs the
+function with them, and **Discard changes** takes them all back.
 
 ## A step's menu
 
 **⋮** at the end of a step holds what's used less often:
 
+- **Edit this step**: [open it](#opening-a-step-home-assistants-own-editor).
+- **Pin this step** (or unpin it).
 - **Switch this step off** (or on). It sets `enabled: false` on the step, as Home Assistant's own editor does
   ("Disable"): it stays in the config, marked **Off**, and does nothing until you switch it back on. Use it to try an
   automation without one of its steps, or to stop a reminder for a while without losing it.
 - **Explain** a template in the step ([Template Studio](template-studio.md#explain-a-template)).
 - **Replace…** something the step names that's gone ([Replace](replace.md)).
 - **Make … a setting**, or **Make … fixed again** ([below](#make-this-a-setting)).
+- **Move up**, **Move down**, **Duplicate**, **Delete this step**.
 
-## The function's Tune
+## The function's Edit
 
-**Tune** in the toolbar is the function's own: the delays, thresholds and times of all its automations, scripts and
-helpers in one place. Change what you need, try it in the sandbox, save. It is never empty:
+**Edit** in the toolbar is the function's own: the steps and values you care about, from all its automations, scripts
+and helpers, in one place. Change what you need, try it in the sandbox, save. It is never empty:
 
-- **Pinned**: the values you pinned, each in its step's sentence, under the part it's in (or in groups of your own),
-  with its pin pressed. Press the pin to unpin it.
-- **From the other parts**: for every part with nothing pinned, its **main values**, four at most, each with a pin. Tune
+- **Pinned**: what you pinned, under the part it's in (or in groups of your own). A pinned **value** is in its step's
+  sentence with its pin pressed. A pinned **step** is a module: its sentence with its values, and its arrow opens it to
+  Home Assistant's editor right there, so you can pick another device or change a condition without leaving the
+  function's panel.
+- **From the other parts**: for every part with nothing pinned, its **main values**, four at most, each with a pin. Edit
   picks them in this order: how long (what the automation does first: a delay, a wait's limit; then what starts it;
   then what it checks), thresholds, times of day, levels, then any other number. For a blueprint automation they are
   its first inputs; for a helper, a timer's duration or a counter's start.
-- **All its values** beside a part's name opens that part's own Tune.
+- **All of it** beside a part's name opens that part's own Edit.
 
 With nothing pinned, it shows each part's main values and says so. A part set up in YAML has nothing to change here, so
-it's left to its own Tune, where it's shown read only.
+it's left to its own Edit, where it's shown read only.
+
+### Find
+
+Type in **Find a step or a value in this function to pin** at the top: it lists the steps and values of every part
+that match (by their words, or a step by its part's name), each with the part it's in and a **Pin**. Pin one and it
+joins what's pinned at once.
+
+### Drag into order
+
+With two or more pinned, each has a **grip** at its start. Drag it up or down; a line shows where it will go. Dropped
+beside something in a group, it joins that group. One step for the toolbar's **Undo**. Arrange (below) has arrows for
+the same, for the keyboard.
 
 ### Arrange
 
-**Arrange** at the top lays out what's pinned. The layout belongs to the function, so everyone using the board sees the
+**Arrange** at the top lays out what's pinned, steps and values alike. The layout belongs to the function, so everyone using the board sees the
 same, and every change is a step for the toolbar's **Undo**.
 
 - **Groups**: **Add a group** and name it (Evenings, Away, Safety…), move groups up and down, delete one (its values
@@ -140,7 +198,7 @@ same, and every change is a step for the toolbar's **Undo**.
 ### Linked values
 
 Some values should always match: the same delay written in three automations, or one threshold that two automations
-check. **Link** a value to another one in Arrange and Tune shows them as **one control** that sets every place
+check. **Link** a value to another one in Arrange and Edit shows them as **one control** that sets every place
 ("Linked: 3 places", with the places listed under it). Each place keeps the way it was written: a delay written as
 `00:10:00` stays a string, one written as `minutes: 10` stays a mapping, and one written as `600` stays seconds.
 
@@ -170,7 +228,7 @@ the same without the board.
 
 A value written into an automation can only be changed by editing the automation. **Make … a setting** (in
 [its step's menu](#a-steps-menu), or the knob beside a linked value; Full manager) moves it into a **helper** of its own that the automation reads, so you can change it
-from Tune, a dashboard, a voice assistant or another automation, without editing the automation.
+from Edit, a dashboard, a voice assistant or another automation, without editing the automation.
 
 It's offered only where Home Assistant can read a helper:
 
@@ -198,7 +256,7 @@ yet), so the automation goes on as it did. A **linked value** becomes one helper
 
 ### A setting changes live
 
-A setting shows in Tune as its helper's value, marked **Live**, with "Setting: *its name*" beside it. Change it and let
+A setting shows in Edit as its helper's value, marked **Live**, with "Setting: *its name*" beside it. Change it and let
 go (or leave the field), and it's set at once in your home with the helper's own action, as a dashboard would (Full
 manager). Each change is a step for the toolbar's **Undo**. A setting isn't part of **Save**, presets or Review: it has
 no unsaved state. In a version's tab it's shown, not changed.
@@ -216,6 +274,8 @@ The count of changes beside **Save** opens **Review**, which lists what changes,
 
 - "Motion stops · For: 5 min → 10 min"
 - "Garage door is closed: switched off"
+- "Added action: Turn on Porch light", "Removed trigger: Garage door opens" (steps added, removed, or changed into
+  something else in their editor are said step by step, in the words [Versions](versions.md) compares with)
 
 and what else uses what you changed ("Garage open timer is also used by Porch light at night"), so a helper changed for
 one automation doesn't surprise another. That list comes from the same look through your home as
@@ -226,31 +286,34 @@ one automation doesn't surprise another. That list comes from the same look thro
 **Try in sandbox** opens the [sandbox](sandbox.md) with your changes in place of what's saved: an automation's or
 script's new config, a blueprint filled in by Home Assistant from your new inputs, a helper's new settings as its
 state. See what the function would do before anything changes in your home. The **←** at the top of the sandbox comes
-back to Tune, with your changes as you left them.
+back to Edit, with your changes as you left them.
 
 ## Save
 
 **Save** (Full manager) writes only what you changed. Every other step and key is saved exactly as it was read,
-including ones the board doesn't know about, and an unedited config would save byte for byte the same.
+including ones the board doesn't know about, and an unedited config would save byte for byte the same. A step you
+changed in Home Assistant's editor is saved as that editor wrote it.
 
 - Several parts saved together are **one step** for the toolbar's **Undo**.
 - The [snapshot](snapshots.md) before the session's first change is taken, as for any change.
-- Before writing, Tune reads each part again. If something changed somewhere else since you opened it (in Home
+- Before writing, Edit reads each part again. If something changed somewhere else since you opened it (in Home
   Assistant's editor, on another board), **Save** is off and says which, rather than writing over that change. Close
-  and reopen Tune to start from what's there now.
+  and reopen Edit to start from what's there now.
 - An automation or script is saved through Home Assistant's own config API (rewriting `automations.yaml` or
   `scripts.yaml` as its editor does); a helper through Home Assistant's own helper update.
 
 ## Changes not saved yet
 
-Closing Tune with changes not saved keeps them, and says so, with a way back: open Tune on the same box again and
-they're still there, until you save or discard them. A click on the board beside Tune doesn't close it while you have
+Closing Edit with changes not saved keeps them, and says so, with a way back: open Edit on the same box again and
+they're still there, until you save or discard them. A click on the board beside Edit doesn't close it while you have
 changes: it says so, and **✕** still closes it (keeping them).
 
-## What Tune doesn't do
+## What Edit doesn't do
 
-- **Add, move or delete steps**, or edit YAML: that's Home Assistant's editor's job. **Edit**, at the top of the panel,
-  takes you there.
+- **Make a new automation or script**: the toolbar's **Add** does that.
+- **Show the whole config as YAML**: a step's own menu has Home Assistant's **Edit in YAML** for that step, and **Open
+  in Home Assistant** has it for the whole automation.
+- **A blueprint automation's steps**: they are the blueprint's. Its inputs are here.
 - **Change something set up in YAML**: it's shown as it is, read only, and changed in its file.
-- **Change a saved version**: in a version's tab, Tune is read only. [Versions](versions.md) has its own way to make a
+- **Change a saved version**: in a version's tab, Edit is read only. [Versions](versions.md) has its own way to make a
   version active.

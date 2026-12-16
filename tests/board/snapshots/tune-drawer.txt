@@ -1,4 +1,4 @@
-style {136843 chars, #c64d3592}
+style {138700 chars, #16b73af6}
 div.board.m-panel.pc
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -119,9 +119,9 @@ div.board.m-panel.pc
             ha-icon icon="mdi:history"
             span | Versions
         span.sep
-        button.sec data-act="fn-tune" title="The values pinned in this function, from all its parts, to change and try together"
+        button.sec data-act="fn-tune" title="This function's pinned steps and values, from all its parts, to change and try together"
           ha-icon icon="mdi:tune-variant"
-          span | Tune
+          span | Edit
         button.pause.sec data-act="pause" data-sig="3/3/-" title="Turn off the 3 automations that are on now and stop their runs; Resume turns only those back on"
           ha-icon icon="mdi:pause-circle-outline"
           span | Pause
@@ -394,7 +394,7 @@ Related, not in this function. Select it to add it."
         div.dhead
           span.dtitle | Garage: left open
           span.fbtag.fbtag-green | On
-          a.dhelp.fbb.fbb-icon aria-label="Help: Tune (opens the documentation in a new tab)" href="https://github.com/ToolAndDieGuy/functions-board/blob/v<version>/docs/tune.md" title="Help: Tune (opens the documentation in a new tab)"
+          a.dhelp.fbb.fbb-icon aria-label="Help: Edit (opens the documentation in a new tab)" href="https://github.com/ToolAndDieGuy/functions-board/blob/v<version>/docs/edit.md" title="Help: Edit (opens the documentation in a new tab)"
             ha-icon icon="mdi:help-circle-outline"
           button.fbb.fbb-icon aria-label="Close" data-act="close" title="Close" type="button"
             ha-icon icon="mdi:close"
@@ -402,46 +402,61 @@ Related, not in this function. Select it to add it."
           div.itabs data-tid="itabs"
             div.fbtabs aria-label="About Garage: left open" role="tablist"
               button aria-selected="false" data-act="insp-tab" data-v="overview" role="tab" type="button" | Overview
-              button.on aria-selected="true" data-act="insp-tab" data-v="tune" role="tab" type="button" | Tune
+              button.on aria-selected="true" data-act="insp-tab" data-v="tune" role="tab" type="button" | Edit
               button aria-selected="false" data-act="insp-tab" data-v="history" role="tab" type="button" | History
               button aria-selected="false" data-act="insp-tab" data-v="uses" role="tab" type="button" | Uses
         div.tone1.tune
-          p.tleadl.tsub | Nothing here is a number or a time. Add a value not listed, or edit it in Home Assistant.
+          p.tleadl.tsub | Open a step to change it in Home Assistant's own editor, or add one below.
           section.fbsec.tgrp data-key="triggers"
             h4 | When
             div.tlines
-              div.d0.quiet.tline data-key="["triggers",0]"
+              div.d0.opens.quiet.tline data-key="["triggers",0]"
+                button.fbb.fbb-icon.topen aria-expanded="false" aria-label="Edit this step: The event timer.finished" data-act="tune-st-open" data-k="automation.garage_left_open" data-p="["triggers",0]" title="Edit this step: The event timer.finished" type="button"
+                  ha-icon icon="mdi:chevron-right"
                 span.tlt | The event timer.finished
                 button.fbb.fbb-icon.tmore aria-label="More for: The event timer.finished" data-act="tune-step" data-k="automation.garage_left_open" data-p="["triggers",0]" title="More for: The event timer.finished" type="button"
                   ha-icon icon="mdi:dots-vertical"
+            div.selbox.taddbox data-add="automation.garage_left_open|["triggers"]|trigger" data-key="add|triggers"
           section.fbsec.tgrp data-key="conditions"
             h4 | Only if
             div.tlines
-              div.d0.quiet.tline data-hk="cover.garage_door" data-key="["conditions",0]"
+              div.d0.opens.quiet.tline data-hk="cover.garage_door" data-key="["conditions",0]"
+                button.fbb.fbb-icon.topen aria-expanded="false" aria-label="Edit this step: Garage Door is open" data-act="tune-st-open" data-k="automation.garage_left_open" data-p="["conditions",0]" title="Edit this step: Garage Door is open" type="button"
+                  ha-icon icon="mdi:chevron-right"
                 span.tlt | Garage Door is open
                 button.fbb.fbb-icon.tmore aria-label="More for: Garage Door is open" data-act="tune-step" data-k="automation.garage_left_open" data-p="["conditions",0]" title="More for: Garage Door is open" type="button"
                   ha-icon icon="mdi:dots-vertical"
+            div.selbox.taddbox data-add="automation.garage_left_open|["conditions"]|condition" data-key="add|conditions"
           section.fbsec.tgrp data-key="actions"
             h4 | Then
             div.tlines
-              div.d0.quiet.tline data-key="["actions",0]"
+              div.d0.opens.quiet.tline data-key="["actions",0]"
+                button.fbb.fbb-icon.topen aria-expanded="false" aria-label="Edit this step: Create" data-act="tune-st-open" data-k="automation.garage_left_open" data-p="["actions",0]" title="Edit this step: Create" type="button"
+                  ha-icon icon="mdi:chevron-right"
                 span.tlt | Create
                 button.fbb.fbb-icon.tmore aria-label="More for: Create" data-act="tune-step" data-k="automation.garage_left_open" data-p="["actions",0]" title="More for: Create" type="button"
                   ha-icon icon="mdi:dots-vertical"
-              div.d0.quiet.tline data-key="["actions",1]"
+              div.d0.opens.quiet.tline data-key="["actions",1]"
+                button.fbb.fbb-icon.topen aria-expanded="false" aria-label="Edit this step: An if, then" data-act="tune-st-open" data-k="automation.garage_left_open" data-p="["actions",1]" title="Edit this step: An if, then" type="button"
+                  ha-icon icon="mdi:chevron-right"
                 span.tlt | An if, then
                 button.fbb.fbb-icon.tmore aria-label="More for: An if, then" data-act="tune-step" data-k="automation.garage_left_open" data-p="["actions",1]" title="More for: An if, then" type="button"
                   ha-icon icon="mdi:dots-vertical"
               div.d1.thd | If
-              div.d1.quiet.tline data-hk="input_boolean.garage_auto_close" data-key="["actions",1,"if",0]"
+              div.d1.opens.quiet.tline data-hk="input_boolean.garage_auto_close" data-key="["actions",1,"if",0]"
+                button.fbb.fbb-icon.topen aria-expanded="false" aria-label="Edit this step: Garage auto-close is on" data-act="tune-st-open" data-k="automation.garage_left_open" data-p="["actions",1,"if",0]" title="Edit this step: Garage auto-close is on" type="button"
+                  ha-icon icon="mdi:chevron-right"
                 span.tlt | Garage auto-close is on
                 button.fbb.fbb-icon.tmore aria-label="More for: Garage auto-close is on" data-act="tune-step" data-k="automation.garage_left_open" data-p="["actions",1,"if",0]" title="More for: Garage auto-close is on" type="button"
                   ha-icon icon="mdi:dots-vertical"
               div.d1.thd | Then
-              div.d1.quiet.tline data-key="["actions",1,"then",0]"
+              div.d1.opens.quiet.tline data-key="["actions",1,"then",0]"
+                button.fbb.fbb-icon.topen aria-expanded="false" aria-label="Edit this step: Close garage" data-act="tune-st-open" data-k="automation.garage_left_open" data-p="["actions",1,"then",0]" title="Edit this step: Close garage" type="button"
+                  ha-icon icon="mdi:chevron-right"
                 span.tlt | Close garage
                 button.fbb.fbb-icon.tmore aria-label="More for: Close garage" data-act="tune-step" data-k="automation.garage_left_open" data-p="["actions",1,"then",0]" title="More for: Close garage" type="button"
                   ha-icon icon="mdi:dots-vertical"
+            div.selbox.taddbox data-add="automation.garage_left_open|["actions"]|action" data-key="add|actions"
           div.tadd
             button.fbb.fbb-text data-act="tune-add" data-k="automation.garage_left_open" title="A state, a text, the name, the description or how it runs: anything else here that can be changed" type="button"
               ha-icon icon="mdi:plus"

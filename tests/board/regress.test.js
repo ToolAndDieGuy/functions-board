@@ -5082,7 +5082,7 @@ test('0.24.0 Tune panel: edit in place, Try in sandbox and back, Save and Undo, 
   await until(() => el(page, (bb, k) => { if (!bb._model || !bb._model.nodes.has(k)) return null; bb._select(k); return true; }, K), 8000);
   await panelFor(page);
   const barActs = await el(page, (bb) => ({ float: !!bb.shadowRoot.querySelector('.nodebar'), acts: [...bb._$.drawer.querySelectorAll('.iacts button[data-act]')].map((x) => x.dataset.act).join(), primary: [...bb._$.drawer.querySelectorAll('.iacts .fbb-primary')].map((x) => x.dataset.act).join(), tabs: [...bb._$.drawer.querySelectorAll('.itabs [role="tab"]')].map((x) => x.dataset.v).join() }));
-  check('0.24.0 (0.37.0) a box\'s actions are the panel\'s: Edit first, the one or two used most, and More; Tune and Runs are its tabs; no bar floats on the box', !barActs.float && /^open,toggle(,test)?,node-more$/.test(barActs.acts) && barActs.primary === 'open' && barActs.tabs === 'overview,tune,history,uses', barActs);
+  check('0.24.0 (0.37.0) a box\'s actions are the panel\'s: Open in Home Assistant (no longer the main one: Edit is a tab), the one or two used most, and More; Edit and Runs are its tabs; no bar floats on the box', !barActs.float && /^open,toggle(,test)?,node-more$/.test(barActs.acts) && barActs.primary === '' && barActs.tabs === 'overview,tune,history,uses', barActs);
   await fbq(page, '.drawer .iacts [data-act="open"]').click();
   const edited = await until(() => el(page, (bb) => (bb._dw.is('frame') && bb._dw.state.url) || null), 5000).catch(() => null);
   check('0.24.0 Edit opens Home Assistant\'s editor, as before 0.24.0', /\/config\/automation\/edit\/fbfb_tune/.test(edited || ''), edited);
@@ -5116,14 +5116,14 @@ test('0.24.0 Tune panel: edit in place, Try in sandbox and back, Save and Undo, 
   const dur0 = await el(page, (bb, sel) => { const g = bb._$.drawer.querySelector(sel).closest('.tdur'), n = g.querySelector('[data-u="n"]'), u = g.querySelector('[data-u="unit"]'); return { one: g.classList.contains('tdone'), n: n && n.value, unit: u && u.value, boxes: g.querySelectorAll('input').length }; }, inp(['triggers', 0, 'for']));
   check('0.37.0 a duration is one number and its unit (0.24.0: always hours, minutes and seconds)', dur0.one && dur0.n === '5' && dur0.unit === 'm' && dur0.boxes === 1 && await put(inp(['triggers', 0, 'for'], '[data-u="n"]'), '10'), dur0);
   const cm = await stepMenu(page, ['conditions', 0]);
-  check('0.37.0 a step is switched off from its own menu (0.24.0: a switch on every step)', cm.length === 1 && cm[0].act === 'tune-on' && /Switch this step off/.test(cm[0].text), cm);
+  check('0.37.0 a step is switched off from its own menu (0.24.0: a switch on every step)', cm.filter((x) => x.act === 'tune-on').length === 1 && /Switch this step off/.test(cm.find((x) => x.act === 'tune-on').text), cm);
   await stepAct(page, ['conditions', 0], 'tune-on');
   await until(() => el(page, (bb) => (bb._tune.cur && bb._tune.cur.items[0].draft.conditions[0].enabled === false) || null), 3000);
   check('0.24.0 a service\'s number is tuned in place', await put(inp(['actions', 2, 'data', 'brightness_pct']), '60'), null);
   const mid = await el(page, (bb) => ({ draft: bb._tune.cur.items[0].draft, count: (bb._$.drawer.querySelector('.tfoot .tcount') || {}).textContent, save: bb._$.drawer.querySelector('[data-act="tune-save"]').disabled, ed: bb._$.drawer.querySelectorAll('.tune .tk.ed').length, off: bb._$.drawer.querySelectorAll('.tune .tline.off').length, tag: (bb._$.drawer.querySelector('.tune .tline.off .fbtag') || {}).textContent, menu: null }));
   mid.menu = await stepMenu(page, ['conditions', 0]);
   check('0.24.0 ... each written the way it was (a "HH:MM:SS" duration stays one), the switch as enabled: false', mid.draft.triggers[0].for === '00:10:00' && mid.draft.conditions[0].enabled === false && mid.draft.actions[2].data.brightness_pct === 60, mid.draft);
-  check('0.24.0 ... the count of changes, Save on, what\'s edited marked, the step off said Off with the way to switch it on again', /3 changes/.test(mid.count) && !mid.save && mid.ed === 2 && mid.off === 1 && mid.tag === 'Off' && /Switch this step on/.test(mid.menu[0].text), mid);
+  check('0.24.0 ... the count of changes, Save on, what\'s edited marked, the step off said Off with the way to switch it on again', /3 changes/.test(mid.count) && !mid.save && mid.ed === 2 && mid.off === 1 && mid.tag === 'Off' && /Switch this step on/.test((mid.menu.find((x) => x.act === 'tune-on') || {}).text), mid);
 
   // Try in sandbox: the unsaved values run; ← comes back with them
   await fbq(page, '.drawer [data-act="tune-try"]').click();
@@ -5150,7 +5150,7 @@ test('0.24.0 Tune panel: edit in place, Try in sandbox and back, Save and Undo, 
   const want = JSON.parse(stored0); want.triggers[0].for = '00:10:00'; want.conditions[0].enabled = false; want.actions[2].data.brightness_pct = 60;
   check('0.24.0 Save writes what changed and everything else exactly as it was read (keys, their order, the mapping delay)', JSON.stringify(fake.autos[uid]) === JSON.stringify(want), fake.autos[uid]);
   const after = await until(() => el(page, (bb) => (bb._undoStack.length && !bb._tune.drafts.size && { top: bb._undoStack[bb._undoStack.length - 1].text, n: bb._undoStack.length, save: bb._$.drawer.querySelector('[data-act="tune-save"]').disabled }) || null), 5000);
-  check('0.24.0 ... one undo step, named for it; the panel shows no changes now', !!after && after.n === 1 && /Tune Bed light: motion off/.test(after.top) && after.save, after);
+  check('0.24.0 ... one undo step, named for it; the panel shows no changes now', !!after && after.n === 1 && /Edit Bed light: motion off/.test(after.top) && after.save, after);
   await el(page, (bb) => bb._undo());
   await until(() => (JSON.stringify(fake.autos[uid]) === stored0) || null, 8000);
   check('0.24.0 Undo puts the saved config back exactly', JSON.stringify(fake.autos[uid]) === stored0, fake.autos[uid]);
@@ -5292,7 +5292,7 @@ test('0.24.0 Tune: More menu, a helper\'s settings, pins and the function\'s Tun
   await fbq(page, `.drawer .tune [data-act="tune-pin"][data-k="${TM}"][data-sig="h#duration"]`).click();
   const pinned1 = await el(page, (bb, k) => { const x = bb._$.drawer.querySelector(`.tune [data-act="tune-pin"][data-k="${k}"][data-sig="h#duration"]`); return { pressed: x.getAttribute('aria-pressed'), on: x.classList.contains('on'), focus: bb.shadowRoot.activeElement === x, draft: bb._tune.cur.items[0].draft.duration }; }, TM);
   check('0.37.0 a pin is pressed where the value is: it says so, keeps the focus, and what was typed stays', pinned1.pressed === 'true' && pinned1.on && pinned1.focus && pinned1.draft === '00:10:00', pinned1);
-  check('0.24.0 a value pinned is kept in the function\'s layout (shared), and undoable', await el(page, (bb, [l, k]) => (bb._layout(l).pins || []).some((p) => p.k === k && p.sig === 'h#duration') && /Pin a value/.test(bb._undoStack[bb._undoStack.length - 1].text), [lid, TM]), null);
+  check('0.24.0 a value pinned is kept in the function\'s layout (shared), and undoable', await el(page, (bb, [l, k]) => (bb._layout(l).pins || []).some((p) => p.k === k && p.sig === 'h#duration') && /Pin a step or a value/.test(bb._undoStack[bb._undoStack.length - 1].text), [lid, TM]), null);
   await fbq(page, '.drawer [data-act="tune-try"]').click();
   await until(() => el(page, (bb) => (bb._dw.is('sandbox') && bb._sbx && bb._sbx.eng) || null), 10000);
   const sbt = await el(page, (bb, k) => (bb._sbx.eng.get(k) || {}).attributes, TM);
@@ -5322,7 +5322,7 @@ test('0.24.0 Tune: More menu, a helper\'s settings, pins and the function\'s Tun
   const fnv = await el(page, (bb) => ({ secs: [...bb._$.drawer.querySelectorAll('.tune .tfn h4')].map((h) => h.textContent), fields: bb._$.drawer.querySelectorAll('.tune .tfn .tfld, .tune .tfn .tvc').length, lines: [...bb._$.drawer.querySelectorAll('.tune .tfn .tvc .tlt')].map((x) => [...x.childNodes].map((n) => (n.nodeType === 3 ? n.textContent : '[]')).join('')),
     pins: [...bb._$.drawer.querySelectorAll('.tune .tfn [data-act="tune-pin"]')].map((x) => x.getAttribute('aria-pressed')).join(), sup: bb._$.drawer.querySelectorAll('.tune .tsup').length, open: [...bb._$.drawer.querySelectorAll('.tune .tfn [data-act="tune-open"]')].map((x) => x.textContent).join('|') }));
   check('0.24.0 (0.37.0) Tune in the toolbar: the function\'s pinned values, a section per part with the way to all its values, each value in its step\'s sentence with its pin pressed', fnv.secs.join('|') === 'Tune timer|Hall motion off' && fnv.fields === 3
-    && fnv.lines.join('|') === 'Movement Backyard has been off for []|Turn on Bed Light, brightness pct []' && fnv.pins === 'true,true,true' && fnv.sup === 0 && fnv.open === 'All its values|All its values', fnv);
+    && fnv.lines.join('|') === 'Movement Backyard has been off for []|Turn on Bed Light, brightness pct []' && fnv.pins === 'true,true,true' && fnv.sup === 0 && fnv.open === 'All of it|All of it', fnv);
   await put(inp(K, ['triggers', 0, 'for'], '[data-u="n"]'), '15');
   await put(inp(TM, ['duration'], '[data-u="n"]'), '20');
   await fbq(page, '.drawer [data-act="tune-review"]').click();
@@ -5336,7 +5336,7 @@ test('0.24.0 Tune: More menu, a helper\'s settings, pins and the function\'s Tun
   await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._dw.state.fn && bb._tune.cur && bb._tune.cur.items.filter((t) => bb._tuneDirty(t)).length === 2) || null), 8000);
   await fbq(page, '.drawer [data-act="tune-save"]').click();
   await until(() => (fake.autos[uid].triggers[0].for === '00:15:00' && item().duration === '00:20:00') || null, 8000);
-  const st1 = await until(() => el(page, (bb) => (bb._undoStack.length && /Tune 2 parts of Garage/.test(bb._undoStack[bb._undoStack.length - 1].text) && bb._undoStack[bb._undoStack.length - 1].text) || null), 5000).catch(() => null);
+  const st1 = await until(() => el(page, (bb) => (bb._undoStack.length && /Edit 2 parts of Garage/.test(bb._undoStack[bb._undoStack.length - 1].text) && bb._undoStack[bb._undoStack.length - 1].text) || null), 5000).catch(() => null);
   check('0.24.0 ... saved together, as one Undo step', !!st1 && fake.autos[uid].triggers[0].for === '00:15:00' && item().duration === '00:20:00', { st1, a: fake.autos[uid].triggers[0], t: item() });
   await el(page, (bb) => bb._undo());
   await until(() => (fake.autos[uid].triggers[0].for === '00:05:00' && item().duration === '00:05:00') || null, 8000);
@@ -5937,8 +5937,10 @@ test('0.37.0 Tune: sentences with knobs, units, one-field durations, not listed,
   const hov = await el(page, (bb, sel) => { const x = bb._$.drawer.querySelector(sel); x.querySelector('.tlt').dispatchEvent(new MouseEvent('mouseover', { bubbles: true, composed: true })); return { hk: x.dataset.hk, hov: bb._hov }; }, tline(['triggers', 0]));
   check('0.37.0 pointing at a step lights the box it names on the board', hov.hk === 'binary_sensor.movement_backyard' && hov.hov === hov.hk, hov);
   const tm = await stepMenu(page, ['conditions', 2]), wm = await stepMenu(page, ['actions', 1]);
+  // (b9) a step's menu also has what is done to the step itself (edit, pin, move, duplicate, delete): those have their own case
+  const own = (m) => m.filter((x) => !/^tune-st-/.test(x.act)).map((x) => x.act).join();
   check('0.37.0 a step\'s menu: switch it off, explain its template; a value that Home Assistant can read from a helper can be made a setting',
-    tm.map((x) => x.act).join() === 'tune-on,tune-tpl' && /Explain/.test(tm[1].text) && wm.map((x) => x.act).join() === 'tune-on,tune-mkset' && /Make .* a setting/.test(wm[1].text), { tm, wm });
+    own(tm) === 'tune-on,tune-tpl' && /Explain/.test(tm.find((x) => x.act === 'tune-tpl').text) && own(wm) === 'tune-on,tune-mkset' && /Make .* a setting/.test(wm.find((x) => x.act === 'tune-mkset').text), { tm, wm });
 
   // a time to the minute, written back with its seconds; a duration's unit changed; hours, minutes and seconds only when it needs them
   const t0 = await el(page, (bb, s) => { const i = bb._$.drawer.querySelector(s); return { v: i.value, step: i.getAttribute('step'), type: i.type }; }, inp(K, ['conditions', 1, 'after']));
@@ -5978,7 +5980,7 @@ test('0.37.0 Tune: sentences with knobs, units, one-field durations, not listed,
   await fbq(page, `.drawer .tune [data-act="tune-pin"][data-sig="${toSig}"]`).click();
   const p1 = await el(page, (bb, [l, s]) => { const x = bb._$.drawer.querySelector(`.tune [data-act="tune-pin"][data-sig="${s}"]`); return { pressed: x.getAttribute('aria-pressed'), label: x.getAttribute('aria-label'), focus: bb.shadowRoot.activeElement === x, n: bb._undoStack.length, step: bb._undoStack[bb._undoStack.length - 1].text, stored: (bb._layout(l).pins || []).map((p) => p.sig) }; }, [lid, toSig]);
   check('0.37.0 a pin is pressed where the value is: kept in the function\'s layout, one Undo step each, the focus on it, named for the value and its step',
-    p1.pressed === 'true' && p1.focus && p1.n === 2 && /Pin a value/.test(p1.step) && p1.stored.join() === [dSig, toSig].join() && /^Pin To: Movement Backyard turns on/.test(p1.label), p1);
+    p1.pressed === 'true' && p1.focus && p1.n === 2 && /Pin a step or a value/.test(p1.step) && p1.stored.join() === [dSig, toSig].join() && /^Pin To: Movement Backyard turns on/.test(p1.label), p1);
   await el(page, (bb) => { bb._closeDrawer(); bb._tune.extra.clear(); });
   await editBox(page, K);
   await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._$.drawer.querySelector('.tune .tlines')) || null), 8000);
@@ -6012,7 +6014,7 @@ test('0.37.0 Tune: sentences with knobs, units, one-field durations, not listed,
   await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._dw.state.fn && bb._$.drawer.querySelector('.tune .tfn')) || null), 8000);
   const f1 = await fnView(), s1 = (k) => f1.secs.find((s) => s.key === k);
   check('0.37.0 the function\'s Tune: Pinned (the part it is in, its value in its sentence, the pin pressed), then From the other parts',
-    f1.sup.join('|') === 'Pinned|From the other parts' && f1.secs.length === 2 && s1(K) && !s1(K).part && s1(K).lines.join('|') === 'Wait []' && s1(K).pins === '1' && s1(K).open === 'All its values' && /What you pinned/.test(f1.lead), f1);
+    f1.sup.join('|') === 'Pinned|From the other parts' && f1.secs.length === 2 && s1(K) && !s1(K).part && s1(K).lines.join('|') === 'Wait []' && s1(K).pins === '1' && s1(K).open === 'All of it' && /What you pinned/.test(f1.lead), f1);
   check('0.37.0 ... another part\'s main values, each with a pin (two steps alike with none); a part set up in YAML is left to its own Tune',
     s1('part|' + K2) && s1('part|' + K2).name === 'Hall fan' && s1('part|' + K2).lines.join('|') === 'Wait []|Wait []|Movement Backyard has been off for []' && s1('part|' + K2).pins === 'xx0' && !f1.secs.some((s) => /yaml/i.test(s.key)), f1.secs);
   // pinned from there: it joins Pinned, the focus with it
@@ -6063,7 +6065,7 @@ test('0.37.0 Tune: sentences with knobs, units, one-field durations, not listed,
   await editBox(page, K);
   await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._$.drawer.querySelector('.tune .tlines')) || null), 8000);
   const om = await stepMenu(page, ['actions', 1]);
-  check('0.37.0 Organize only: a step\'s menu has no Make this a setting', om.map((x) => x.act).join() === 'tune-on', om);
+  check('0.37.0 Organize only: a step\'s menu has no Make this a setting', om.filter((x) => !/^tune-st-/.test(x.act)).map((x) => x.act).join() === 'tune-on', om);
   await el(page, (bb) => { bb._fbMode = 'full'; });
   check('0.37.0 Tune: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
@@ -6410,7 +6412,7 @@ test('0.31.0 function editor: add values, groups, linked values, presets', async
     await fbq(page, `.drawer .tfcfg [data-act="tune-pin"][data-k="${k}"][data-sig="${sig}"]`).click();
   }
   const pins0 = await dw((bb, l) => bb._layout(l).pins || [], lid);
-  check('0.31.0 Configure → Add values pins values from any part of the function, each a layout step', pins0.length === 2 && pins0[0].k === A && pins0[1].k === B && /Pin a value/.test(await lastStep()), pins0);
+  check('0.31.0 Configure → Add values pins values from any part of the function, each a layout step', pins0.length === 2 && pins0[0].k === A && pins0[1].k === B && /Pin a step or a value/.test(await lastStep()), pins0);
 
   // a group, named, with a value put in it
   await fbq(page, '.drawer [data-act="tune-gadd"]').click();
@@ -7816,14 +7818,14 @@ test('0.37.0 The list: a function as rows under what each piece is to it, the bo
   check('0.37.0 ... Tab goes from the row into its panel', k5.inPanel, k5);
   await el(page, (b, k) => b._$.outline.querySelector(`.olrow[data-key="${k}"]`).focus(), A);
   await page.keyboard.press('Enter');
-  const k6 = await until(() => el(page, (b) => (b._dw.state && b._dw.state.mode === 'frame' ? { mode: b._dw.state.mode, url: b._dw.state.url || '' } : null)), 10000).catch(() => null);
-  check('0.37.0 Enter opens the piece as its box\'s does: Home Assistant\'s editor for an automation', !!k6 && /automation/.test(k6.url), k6);
+  const k6 = await until(() => el(page, (b) => (b._dw.is('tune') && b._tune.cur && b._tune.cur.mode === 'one' ? { key: b._tune.cur.items[0].key, tab: (b._$.drawer.querySelector('.itabs [aria-selected="true"]') || {}).textContent } : null)), 10000).catch(() => null);
+  check('0.37.0 Enter opens the piece as its box\'s does: the board\'s own Edit for an automation (b9; Home Assistant\'s editor is Open in Home Assistant)', !!k6 && k6.key === A && /Edit/.test(k6.tab || ''), k6);
   await el(page, (b) => b._closeDrawer());
 
   // a double-click opens too; a click beside the rows lets go; a page has no switch
   await fbq(page, `.olrow[data-key="${A}"]`).dblclick();
-  const dbl = await until(() => el(page, (b) => (b._dw.state && b._dw.state.mode === 'frame' ? { url: b._dw.state.url || '', sel: b._sel } : null)), 10000).catch(() => null);
-  check('0.37.0 a double-click on a row opens it too, and leaves it selected', !!dbl && /automation/.test(dbl.url) && dbl.sel === A, dbl);
+  const dbl = await until(() => el(page, (b) => (b._dw.is('tune') && b._tune.cur ? { key: b._tune.cur.items[0].key, sel: b._sel } : null)), 10000).catch(() => null);
+  check('0.37.0 a double-click on a row opens it too, and leaves it selected', !!dbl && dbl.key === A && dbl.sel === A, dbl);
   await el(page, (b) => b._closeDrawer());
   await fbq(page, '.outline .oln').click();
   check('0.37.0 a click beside the rows lets the selection go', (await el(page, (b) => b._sel)) === null);
@@ -8335,7 +8337,7 @@ test('0.37.0 The function\'s panel: Tune, Problems and Checks are tabs of one pa
   await el(page, (b) => { b._select(null); });
   await el(page, (b, label) => { b._setChecks(label, []); b._openChecks(); }, garage);
   const none = await el(page, (b) => ({ text: b._$.drawer.querySelector('.fchk').textContent, btns: [...b._$.drawer.querySelectorAll('.fchead button')].map((x) => x.dataset.act).join(), tabs: [...b._$.drawer.querySelectorAll('.ibar.ifn [role="tab"]')].map((x) => x.textContent).join() }));
-  check('0.37.0 with no saved checks the tab says how to make one, and has no Run all or count', /No saved checks yet/.test(none.text) && none.btns === 'lens,chk-import' && none.tabs === 'Tune,Problems,Checks', none);
+  check('0.37.0 with no saved checks the tab says how to make one, and has no Run all or count', /No saved checks yet/.test(none.text) && none.btns === 'lens,chk-import' && none.tabs === 'Edit,Problems,Checks', none);
   await fbq(page, '.drawer .fchead [data-act="lens"]').click();
   await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
   check('0.37.0 Record one in the sandbox opens the Sandbox lens', await until(() => el(page, (b) => (b._lensOf() === 'sandbox') || null), 8000).catch(() => false));
@@ -8660,5 +8662,161 @@ test('0.37.0 How many automations are off: a count beside the function\'s name, 
   check('0.37.0 back on, the count goes', none === true, await chip());
   check('0.37.0 nothing unknown asked (automations off)', fake.unknown.length === 0, fake.unknown);
   check('0.37.0 no errors (automations off)', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+// (0.37.0b9) Edit: a step opens as Home Assistant's own editor, in place. Home Assistant's selector is stood in for here
+// (it keeps what it's handed, and the test answers through it); tests/e2e/regress.test.js has the real one.
+test('0.37.0 Edit: a step opens as Home Assistant\'s own editor in place; steps added, moved, duplicated and deleted; a pinned step is a module in the function\'s Edit, found and dragged', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  const lid = await openFn(page, /garage/i);
+  await page.evaluate(() => { if (!customElements.get('ha-selector')) customElements.define('ha-selector', class extends HTMLElement {}); });
+  const K = 'automation.fb_ed', uid = 'fbfb_ed', TPL = '{{ is_state("cover.garage_door", "closed") }}';
+  const CFG = { alias: 'Porch light: evening', mode: 'single',
+    triggers: [{ trigger: 'state', entity_id: 'binary_sensor.movement_backyard', to: 'on' }],
+    conditions: [TPL],
+    actions: [{ action: 'light.turn_on', target: { entity_id: 'light.bed_light' }, data: { brightness_pct: 30 } }, { delay: '00:02:00' }, { action: 'light.turn_off', target: { entity_id: 'light.bed_light' } }] };
+  await addPiece(page, fake, K, CFG, [lid]);
+  await el(page, (bb) => { bb._store.changed('reg'); bb._store.changed('cfg:'); return bb._reload(); });
+  await until(() => el(page, (bb, k) => (bb._model && bb._model.nodes.has(k)) || null, K), 8000);
+  await el(page, (bb) => { bb._undoStack = []; bb._redoStack = []; bb._renderUndo(); });
+  const P = (x) => JSON.stringify(x);
+  const draft = () => el(page, (bb, k) => bb._tuneItemOf(k).draft, K);
+  const foot = () => el(page, (bb) => bb._$.drawer.querySelector('.tfoot').textContent.replace(/\s+/g, ' ').trim());
+  const open = (p) => el(page, (bb, [k, pk]) => { const x = [...bb._$.drawer.querySelectorAll('.tune .tline [data-act="tune-st-open"]')].find((y) => y.dataset.k === k && y.dataset.p === pk); if (x) x.click(); return !!x; }, [K, P(p)]);
+  // the stand-in's box for a step (by its path) or a section's Add (by its key), and an answer given through it
+  const boxOf = (p) => `.tune .selbox[data-step='${K}|${P(p)}|${p[0] === 'triggers' ? 'trigger' : p[0] === 'conditions' ? 'condition' : 'action'}']`;
+  const addOf = (sec, kind) => `.tune .selbox[data-add='${K}|${P([sec])}|${kind}']`;
+  const sel = (q) => el(page, (bb, s) => { const b = bb._$.drawer.querySelector(s), e = b && b.firstElementChild; return e && e.localName === 'ha-selector' ? { kind: Object.keys(e.selector || {})[0], value: e.value === undefined ? null : JSON.parse(JSON.stringify(e.value)), narrow: e.narrow, hass: !!e.hass } : null; }, q);
+  const answer = (q, value, touch = true) => el(page, (bb, [s, v, t]) => { const b = bb._$.drawer.querySelector(s), e = b && b.firstElementChild; if (!e) return false; if (t) e.dispatchEvent(new Event('pointerdown', { bubbles: true, composed: true })); window.__fbAnswer = v; e.dispatchEvent(new CustomEvent('value-changed', { detail: { value: v }, bubbles: true, composed: true })); return true; }, [q, value, touch]);
+
+  await editBox(page, K);
+  await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._$.drawer.querySelector('.tune .taddbox ha-selector')) || null), 6000).catch(() => null);
+  const v0 = await el(page, (bb) => ({ lines: bb._$.drawer.querySelectorAll('.tune .tline').length, ways: [...bb._$.drawer.querySelectorAll('.tune .tline [data-act="tune-st-open"]')].map((x) => x.getAttribute('aria-expanded') + ':' + /^Edit this step: /.test(x.getAttribute('aria-label'))).join(), lead: bb._$.drawer.querySelector('.tleadl').textContent, tab: (bb._$.drawer.querySelector('.itabs [aria-selected="true"]') || {}).textContent.trim() }));
+  check('0.37.0 Edit (was Tune): every step\'s line has a way to open it, named for the step, and the lead says so', v0.lines === 5 && v0.ways === Array(5).fill('false:true').join() && /open a step/.test(v0.lead) && v0.tab === 'Edit', v0);
+  const adds = [await sel(addOf('triggers', 'trigger')), await sel(addOf('conditions', 'condition')), await sel(addOf('actions', 'action'))];
+  check('0.37.0 under each section is Home Assistant\'s own Add: its trigger, condition and action selectors, handed nothing', adds.every(Boolean) && adds.map((a) => a.kind).join() === 'trigger,condition,action' && adds.every((a) => Array.isArray(a.value) && a.value.length === 0 && a.hass), adds);
+
+  // a step opened: Home Assistant's editor for it, handed the step itself, in the line's place
+  await open(['actions', 1]);
+  await until(() => sel(boxOf(['actions', 1])), 5000);
+  const o1 = await el(page, (bb, [s, k, l]) => { const b = bb._$.drawer.querySelector(s), e = b.firstElementChild, t = bb._tuneItemOf(k), a = bb.shadowRoot.activeElement; return { kind: Object.keys(e.selector)[0], own: e.value.length === 1 && e.value[0] !== t.draft.actions[1] && JSON.stringify(e.value[0]) === JSON.stringify(t.draft.actions[1]), line: !!bb._$.drawer.querySelector(l), same: t.draft === t.base, done: a && a.dataset.act === 'tune-st-open' && a.textContent.trim(), exp: a && a.getAttribute('aria-expanded'), lines: bb._$.drawer.querySelectorAll('.tune .tline').length }; }, [boxOf(['actions', 1]), K, tline(['actions', 1])]);
+  check('0.37.0 a step opens as Home Assistant\'s own editor where its line was: its action selector, handed a copy of the step as a list of one (the editor changes what it is handed), the focus on Done', o1.kind === 'action' && o1.own && !o1.line && o1.lines === 4 && o1.done === 'Done' && o1.exp === 'true', o1);
+  check('0.37.0 ... opening changes nothing', o1.same && /Nothing changed yet/.test(await foot()), await foot());
+  await el(page, (bb, s) => { bb._$.drawer.querySelector(s).firstElementChild.value[0].data = {}; }, boxOf(['actions', 1]));
+  check('0.37.0 ... and what the editor does to the step it was handed (Home Assistant\'s adds data: {} to an action in place) never reaches what was read', (await el(page, (bb, k) => { const t = bb._tuneItemOf(k); return t.draft === t.base && !('data' in t.base.actions[1]); }, K)), await draft());
+  await answer(boxOf(['actions', 1]), [{ delay: '00:09:00' }], false);
+  check('0.37.0 what the editor says before anyone has touched it is its own housekeeping: not an edit', (await el(page, (bb, k) => { const t = bb._tuneItemOf(k); return t.draft === t.base; }, K)) && /Nothing changed yet/.test(await foot()), await draft());
+  await answer(boxOf(['actions', 1]), [{ delay: '00:05:00' }]);
+  const e1 = await el(page, (bb, [s, k]) => { const t = bb._tuneItemOf(k), e = bb._$.drawer.querySelector(s).firstElementChild; return { delay: t.draft.actions[1].delay, kept: t.draft.actions[0] === t.base.actions[0] && t.draft.actions[2] === t.base.actions[2] && t.draft.triggers === t.base.triggers, base: t.base.actions[1].delay, shown: e.value[0].delay }; }, [boxOf(['actions', 1]), K]);
+  check('0.37.0 an edit made in it is put in the step\'s place: that step changed, every other the same object, the editor still there with its answer', e1.delay === '00:05:00' && e1.kept && e1.base === '00:02:00' && e1.shown === '00:05:00' && /1 change/.test(await foot()), e1);
+  await page.evaluate(() => { window.__fbAnswer[0].alias = 'changed after answering'; });
+  check('0.37.0 ... the editor going on to change what it answered with doesn\'t change the board\'s unsaved step (it kept a copy)', (await draft()).actions[1].alias === undefined, (await draft()).actions[1]);
+  await fbq(page, '.drawer .tfoot [data-act="tune-review"]').click();
+  const rv1 = await el(page, (bb) => [...bb._$.drawer.querySelectorAll('.trev li:not(.trimp)')].map((x) => x.textContent));
+  check('0.37.0 ... and Review says it', rv1.length === 1 && /5 min/.test(rv1[0]) && /2 min/.test(rv1[0]), rv1);
+  await fbq(page, '.drawer .tfoot [data-act="tune-review"]').click();
+  // an edit that isn't one of the panel's own values (the trigger's To made "is not"): said step by step, never "Another value"
+  await open(['triggers', 0]);
+  await until(() => sel(boxOf(['triggers', 0])), 5000);
+  await answer(boxOf(['triggers', 0]), [{ trigger: 'state', entity_id: 'binary_sensor.movement_backyard', not_to: ['on'] }]);
+  await fbq(page, '.drawer .tfoot [data-act="tune-review"]').click();
+  const rv0 = await el(page, (bb) => [...bb._$.drawer.querySelectorAll('.trev li:not(.trimp)')].map((x) => x.textContent));
+  check('0.37.0 an edit made in the editor that isn\'t one of the panel\'s values is said step by step in Review, not as Another value', rv0.length >= 2 && !rv0.some((x) => /Another value/.test(x)) && rv0.some((x) => /trigger/i.test(x)), rv0);
+  await fbq(page, '.drawer .tfoot [data-act="tune-review"]').click();
+  await answer(boxOf(['triggers', 0]), [CFG.triggers[0]]);
+  check('0.37.0 ... and set back in the editor to what was stored, that step is the stored one again', (await el(page, (bb, k) => { const t = bb._tuneItemOf(k); return t.draft.triggers === t.base.triggers; }, K)) && /1 change/.test(await foot()), await foot());
+  await el(page, (bb, s) => bb._$.drawer.querySelector(s).closest('.tstep').querySelector('[data-act="tune-st-open"]').click(), boxOf(['triggers', 0]));
+  // a template condition written as a bare string, handed back written out: no edit
+  await open(['conditions', 0]);
+  await until(() => sel(boxOf(['conditions', 0])), 5000);
+  await answer(boxOf(['conditions', 0]), [{ condition: 'template', value_template: TPL }]);
+  check('0.37.0 a template condition written as a bare string and handed back written out is no edit', (await draft()).conditions[0] === TPL && /1 change/.test(await foot()), (await draft()).conditions);
+  // Done: its line again, saying what it is now
+  await el(page, (bb, s) => bb._$.drawer.querySelector(s).closest('.tstep').querySelector('[data-act="tune-st-open"]').click(), boxOf(['actions', 1]));
+  const d1 = await el(page, (bb, l) => { const x = bb._$.drawer.querySelector(l), a = bb.shadowRoot.activeElement; return x ? { n: (x.querySelector('[data-u="n"]') || {}).value, focus: !!a && a.dataset.act === 'tune-st-open' && x.contains(a) } : null; }, tline(['actions', 1]));
+  check('0.37.0 Done is its line again, with what it is now, the focus on its way in', !!d1 && d1.n === '5' && d1.focus, d1);
+
+  // Add: what Home Assistant's dialog made goes at the section's end, open
+  await answer(addOf('actions', 'action'), [{ action: 'light.toggle', target: { entity_id: 'light.bed_light' } }]);
+  await until(() => sel(boxOf(['actions', 3])), 4000).catch(() => null);
+  const a1 = { d: await draft(), add: await sel(addOf('actions', 'action')), now: await sel(boxOf(['actions', 3])) };
+  check('0.37.0 a step added through Home Assistant\'s own Add goes at the end of its section, open, and Add is empty again', a1.d.actions.length === 4 && a1.d.actions[3].action === 'light.toggle' && a1.add.value.length === 0 && !!a1.now && a1.now.value[0].action === 'light.toggle', a1);
+  // the step's own menu: move, duplicate, delete
+  await el(page, (bb, s) => bb._$.drawer.querySelector(s).closest('.tstep').querySelector('[data-act="tune-st-open"]').click(), boxOf(['actions', 3]));
+  const m0 = (await stepMenu(page, ['actions', 0])).map((x) => x.act), m3 = (await stepMenu(page, ['actions', 3])).map((x) => x.act), mt = (await stepMenu(page, ['triggers', 0])).map((x) => x.act);
+  check('0.37.0 a step\'s menu: Edit this step first, pin it, then move (only the ways it can go), duplicate and delete', m0[0] === 'tune-st-open' && m0.includes('tune-st-pin') && m0.includes('tune-st-down') && !m0.includes('tune-st-up') && m3.includes('tune-st-up') && !m3.includes('tune-st-down') && !mt.includes('tune-st-up') && !mt.includes('tune-st-down') && m0.slice(-2).join() === 'tune-st-dup,tune-st-del', { m0, m3, mt });
+  await stepAct(page, ['actions', 3], 'tune-st-up');
+  const mv = (await draft()).actions.map((a) => a.action || 'delay');
+  check('0.37.0 Move up changes places with the step before', mv.join() === 'light.turn_on,delay,light.toggle,light.turn_off', mv);
+  await stepAct(page, ['actions', 2], 'tune-st-dup');
+  const dp = await el(page, (bb, k) => { const a = bb._tuneItemOf(k).draft.actions; return { n: a.length, twin: JSON.stringify(a[2]) === JSON.stringify(a[3]) && a[2] !== a[3] }; }, K);
+  check('0.37.0 Duplicate puts a copy of its own straight after it', dp.n === 5 && dp.twin, dp);
+  await stepAct(page, ['actions', 3], 'tune-st-del');
+  await stepAct(page, ['actions', 2], 'tune-st-del');
+  const dl = (await draft()).actions.map((a) => a.action || 'delay');
+  check('0.37.0 Delete takes the step out', dl.join() === 'light.turn_on,delay,light.turn_off', dl);
+  // deleted, or duplicated, inside Home Assistant's editor (its own menu): none back, or two
+  await open(['actions', 2]);
+  await until(() => sel(boxOf(['actions', 2])), 5000);
+  await answer(boxOf(['actions', 2]), [CFG.actions[2], { action: 'light.toggle', target: { entity_id: 'light.bed_light' } }]);
+  await until(async () => ((await draft()).actions.length === 4) || null, 5000);
+  await answer(boxOf(['actions', 2]), []);
+  await until(async () => ((await draft()).actions.length === 3) || null, 5000);
+  const hd = { acts: (await draft()).actions.map((a) => a.action || 'delay'), box: await sel(boxOf(['actions', 2])), lines: await el(page, (bb) => bb._$.drawer.querySelectorAll('.tune .tline').length) };
+  check('0.37.0 two back from the editor (duplicated there) are both put in; none back (deleted there) takes the step out and its editor goes', hd.acts.join() === 'light.turn_on,delay,light.toggle' && hd.box === null && hd.lines === 5, hd);
+  await fbq(page, '.drawer .tfoot [data-act="tune-review"]').click();
+  const rv2 = await el(page, (bb) => [...bb._$.drawer.querySelectorAll('.trev li:not(.trimp)')].map((x) => x.textContent));
+  check('0.37.0 Review says steps added and removed step by step, in the words Versions compares with', rv2.some((x) => /^Added action: /.test(x)) && rv2.some((x) => /^Removed action: /.test(x)) && !rv2.some((x) => /Another value/.test(x)), rv2);
+  // saved through the one way to change things: what the draft is, one Undo step
+  const want = await draft();
+  await fbq(page, '.drawer [data-act="tune-save"]').click();
+  const sv = await until(() => el(page, (bb) => (bb._undoStack.length && !bb._tune.drafts.size && bb._undoStack[bb._undoStack.length - 1].text) || null), 5000).catch(() => null);
+  check('0.37.0 Save writes the draft as it is, the bare template condition as it was read; one Undo step, named Edit', JSON.stringify(fake.autos[uid]) === JSON.stringify(want) && fake.autos[uid].conditions[0] === TPL && /^Edit Porch light: evening/.test(sv || ''), { sv, got: fake.autos[uid] });
+
+  // a step pinned whole: kept by what it is, in the function's layout
+  await stepAct(page, ['triggers', 0], 'tune-st-pin');
+  const SIG = 'trigger|state|binary_sensor.movement_backyard||||';
+  const pn = await el(page, (bb, l) => ({ pins: (bb._layout(l).pins || []).map((p) => p.k + '|' + p.sig), step: bb._undoStack[bb._undoStack.length - 1].text }), lid);
+  check('0.37.0 Pin this step keeps the step by what it is (its kind and what it acts on), one layout step', pn.pins.join() === K + '|' + SIG && /Pin a step or a value/.test(pn.step) && /Unpin this step/.test((await stepMenu(page, ['triggers', 0])).find((x) => x.act === 'tune-st-pin').text), pn);
+  // the function's Edit: the pinned step is a module there, and opens to Home Assistant's editor the same way
+  await el(page, (bb) => { bb._select(null); return bb._openFnTune(); });
+  await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._tune.cur && bb._tune.cur.mode === 'fn' && bb._$.drawer.querySelector('.tune .tmod')) || null), 6000).catch(() => null);
+  const fm = await el(page, (bb) => { const m = bb._$.drawer.querySelector('.tune .tmod'); return !m ? {} : { text: m.querySelector('.tlt').textContent, way: !!m.querySelector('[data-act="tune-st-open"]'), find: !!bb._$.drawer.querySelector('.tune .tfindq'), tab: (bb._$.drawer.querySelector('.itabs [aria-selected="true"]') || {}).textContent.trim() }; });
+  check('0.37.0 the function\'s Edit shows a pinned step as a module: its sentence, with the way to open it; and a Find box', /Movement Backyard/.test(fm.text) && fm.way && fm.find && fm.tab === 'Edit', fm);
+  await el(page, (bb) => bb._$.drawer.querySelector('.tune .tmod [data-act="tune-st-open"]').click());
+  await until(() => sel(boxOf(['triggers', 0])), 5000);
+  // picking another entity there changes what the step is: its pin follows it, and comes back when the changes are discarded
+  await answer(boxOf(['triggers', 0]), [{ trigger: 'state', entity_id: ['cover.garage_door'], to: 'on' }]);
+  const SIG2 = 'trigger|state|cover.garage_door||||';
+  const rk = await el(page, (bb, l) => (bb._layout(l).pins || []).map((p) => p.sig), lid);
+  check('0.37.0 a pinned step changed into something else in the function\'s Edit (another entity picked) keeps its pin: the pin follows it', rk.join() === SIG2 && /\d changes?/.test(await foot()), { rk, foot: await foot() });
+  await el(page, (bb, s) => bb._$.drawer.querySelector(s).closest('.tstep').querySelector('[data-act="tune-st-open"]').click(), boxOf(['triggers', 0]));
+  const still = await el(page, (bb) => { const m = bb._$.drawer.querySelector('.tune .tmod'); return m ? m.querySelector('.tlt').textContent : null; });
+  check('0.37.0 ... so its module is still there, saying what it is now', /Garage Door/.test(still || ''), still);
+  await fbq(page, '.drawer [data-act="tune-discard"]').click();
+  const bk = await el(page, (bb, l) => ({ sigs: (bb._layout(l).pins || []).map((p) => p.sig), text: (bb._$.drawer.querySelector('.tune .tmod .tlt') || {}).textContent }), lid);
+  check('0.37.0 ... and Discard puts the pin back on what the step was', bk.sigs.join() === SIG && /Movement Backyard/.test(bk.text || ''), bk);
+
+  // Find: a step or a value of any part, pinned from the results
+  await el(page, (bb) => { const i = bb._$.drawer.querySelector('.tune .tfindq'); i.focus(); i.value = 'bed light'; i.dispatchEvent(new Event('input', { bubbles: true, composed: true })); });
+  const found = await until(() => el(page, (bb) => { const r = [...bb._$.drawer.querySelectorAll('.tune .tfound .fbrow')]; return r.length ? r.map((x) => ({ text: x.querySelector('.fbrm').textContent.replace(/\s+/g, ' ').trim(), btn: x.querySelector('[data-act="tune-pin"]').textContent.trim(), k: x.querySelector('[data-act="tune-pin"]').dataset.k, sig: x.querySelector('[data-act="tune-pin"]').dataset.sig })) : null; }), 5000).catch(() => null);
+  const hit = (found || []).find((x) => x.k === K && /^action\|light\.turn_on/.test(x.sig) && !x.sig.includes('#'));
+  check('0.37.0 Find lists the function\'s steps and values that match what is typed, each with the part it is in and a Pin', !!hit && /Bed Light/i.test(hit.text) && /Porch light: evening/.test(hit.text) && hit.btn === 'Pin' && found.every((x) => /bed light/i.test(x.text)), found);
+  await el(page, (bb, sig) => [...bb._$.drawer.querySelectorAll('.tune .tfound [data-act="tune-pin"]')].find((x) => x.dataset.sig === sig).click(), hit.sig);
+  const p2 = await until(() => el(page, (bb, l) => { const ps = (bb._layout(l).pins || []).map((p) => p.sig); return ps.length === 2 ? { ps, mods: bb._$.drawer.querySelectorAll('.tune .tmod').length, grips: bb._$.drawer.querySelectorAll('.tune .tpinw .tgrip').length, q: bb._$.drawer.querySelector('.tune .tfindq').value } : null; }, lid), 5000).catch(() => null);
+  check('0.37.0 ... pinned from there it is a module too (what was typed stays), and with two pinned each has a grip', !!p2 && p2.ps.join() === [SIG, hit.sig].join() && p2.mods === 2 && p2.grips === 2 && p2.q === 'bed light', p2);
+  // dragged into order by its grip
+  const g = await el(page, (bb) => [...bb._$.drawer.querySelectorAll('.tune .tpinw')].map((x) => { const r = x.querySelector('.tgrip').getBoundingClientRect(), w = x.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, bottom: w.bottom, top: w.top }; }));
+  await page.mouse.move(g[0].x, g[0].y);
+  await page.mouse.down();
+  await page.mouse.move(g[0].x, g[1].bottom - 3, { steps: 6 });
+  const mark = await el(page, (bb) => [...bb._$.drawer.querySelectorAll('.tune .tpinw')].map((x) => x.className.replace('tpinw', '').trim()).join('|'));
+  await page.mouse.up();
+  const dg = await until(() => el(page, (bb, l) => { const ps = (bb._layout(l).pins || []).map((p) => p.sig); return ps[1] && !ps[1].startsWith('action') ? { ps, step: bb._undoStack[bb._undoStack.length - 1].text } : null; }, lid), 5000).catch(() => null);
+  check('0.37.0 a pinned module is dragged by its grip to where it should go (the place marked as it moves): one layout step', !!dg && dg.ps.join() === [hit.sig, SIG].join() && /Order of pinned/.test(dg.step) && /tdrag\|tdropa/.test(mark), { dg, mark });
+  check('0.37.0 Edit: nothing unknown asked', fake.unknown.length === 0, fake.unknown);
+  check('0.37.0 Edit: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });

@@ -59,8 +59,8 @@ entity has today doesn't creep into an old check.
 values of 4,000 characters. One that's bigger isn't saved cut short: the board says what's over, so you can make it
 shorter.
 
-**Managing checks.** The function's own panel has a **Checks** tab, beside Tune and Problems
-([the function's panel](board.md#the-functions-own-panel)): open it with **Tune** in the toolbar or the problems chip,
+**Managing checks.** The function's own panel has a **Checks** tab, beside Edit and Problems
+([the function's panel](board.md#the-functions-own-panel)): open it with **Edit** in the toolbar or the problems chip,
 then **Checks**. It lists the function's checks, each with how it did on the configs as they are now (passes, fails
 with what it expected and found, or couldn't be told with why), and:
 

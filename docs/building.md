@@ -105,7 +105,7 @@ Tick what to remove; it shows the change, and saves it the way Home Assistant's 
 
 Drawing and removing an arrow save only over the config the dialog read when it opened. If the automation was changed
 somewhere else meanwhile (Home Assistant's editor, another board), the dialog says so and saves nothing: close it and
-open it again to work on the automation as it is now. The recipes and the Tune panel do the same.
+open it again to work on the automation as it is now. The recipes and the Edit panel do the same.
 
 If the arrow comes from something the board can't change this way (a helper's own settings, a template, a target
 reached through an area), the dialog says so and offers to open the editor.

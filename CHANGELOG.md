@@ -1,5 +1,33 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- **Edit: any step, in Home Assistant's own editor, where the step is.** What was Tune is now **Edit**, and it is no
+  longer only for values. Each step of an automation or script still reads as a sentence with its numbers and times
+  to change in place; the arrow at its start opens it **as Home Assistant's own editor for that step**, in the panel:
+  the same pickers for entities, devices and states, the same fields and choices as in Settings → Automations. Pick
+  another light, change a condition, edit a choose with the steps inside it. Opening a step changes nothing; what you
+  do in it is your unsaved change, with Review, Try in sandbox, Save, the snapshot and Undo as before. Steps you
+  didn't open are saved exactly as they were read.
+- **Add, move, duplicate and delete steps.** Under When, Only if and Then is Home Assistant's own **Add** button (its
+  dialog picks the kind of step). A step's menu has Move up, Move down, Duplicate and Delete. Review lists steps added
+  and removed in the words Versions compares with.
+- **Pin a whole step to the function's Edit.** A pinned step is a module in the function's own panel: its sentence
+  with its values, and it opens to Home Assistant's editor right there, so a device can be picked or a condition
+  changed from the function's panel. A pin follows its step when you change what the step is.
+- **Find, and drag into order.** The function's Edit has a **Find** box: type to list every step and value in the
+  function that matches, and pin from the results. What's pinned is dragged into order by its grip (Arrange keeps the
+  arrows, names, groups and links).
+
+### Changed
+- **Edit and Open in Home Assistant.** The button that opens Home Assistant's editor for the whole automation is now
+  **Open in Home Assistant** (its icon alone on a phone), and is no longer the panel's main button. Double-click or
+  Enter on an automation or script opens the board's own Edit. A script a builder made still opens its builder.
+- A blueprint automation's inputs with a list or a mapping (its actions, say) are handed to Home Assistant's picker as
+  a copy. Home Assistant's action editor changes what it is handed in place, which could make Save say "Changed
+  somewhere else since" on an automation nobody had touched.
+
 ## 0.37.0b8 (2026-12-16)
 
 ### Added
@@ -7,11 +35,11 @@
   10 automations off" on its Home card and beside its name on its board, where a click lists which ones and goes to
   the one you pick. It is a count, not a warning, and it is never called paused: "Paused" is only the board's own
   Pause while it is still in effect.
-- **A box's Tune, History and Where used are tabs of one panel**, with a new **Overview** first: what the box is and
+- **A box's Edit (called Tune until now), History and Where used are tabs of one panel**, with a new **Overview** first: what the box is and
   does, in words. For an automation that is what starts it, what it checks and what it then does, its last run with
   its trace a click away, what it's wired to, and its problems. A box has the tabs that fit it. While a box's History
   tab shows, the toolbar's lens stays on Now.
-- **The function has a panel of its own: Tune, Problems and Checks as tabs** under the function's name. Tune in the
+- **The function has a panel of its own: Edit, Problems and Checks as tabs** under the function's name. Edit in the
   toolbar and the problems chip open it; the tabs carry the number of problems and of saved checks.
 - **A Checks tab**: the function's saved checks in one list, each with how it does on the function as it is now
   (passes, fails with what it expected and found, or couldn't be told), **Run** and **Replay** beside it and edit,
@@ -45,7 +73,7 @@
 - **Under the hood: each part of the board plugs itself in.** What a part's buttons do, the state it keeps, the fields
   it listens to and its pages now live in that part's own file; the core no longer lists them (about 500 lines moved
   out of it). Nothing changes on screen.
-- **Tune reads as what the automation does.** An automation's or script's Tune is now its steps as sentences under
+- **Edit reads as what the automation does.** An automation's or script's Edit is now its steps as sentences under
   **When**, **Only if** and **Then**, with a control in the sentence wherever there is a number or a time: "Porch motion
   has been off for [3 min]", "Porch brightness is below [30] lx", "Between [5:30 PM] and [11:30 PM]", "Wait [2 min]".
   It replaces the list of values under words such as *For*, *Below* and *Brightness pct*, the "values worth tuning" it
@@ -54,7 +82,7 @@
   threshold, % on a percentage, s on a fade, K on a color temperature). A duration is one number and its unit (s, min
   or h) rather than always hours, minutes and seconds; one that needs all three keeps them. A time of day is set to the
   minute unless it has seconds.
-- **Tune offers numbers and times; everything else is one click away.** A state a trigger waits for, a text an action
+- **Edit offers numbers and times; everything else is one click away.** A state a trigger waits for, a text an action
   sends, the automation's name, description and run mode are no longer in the list. **Add a value not listed…** at the
   foot lists them, each said by its step; picked, its control appears where it belongs, and a pin keeps it there.
 - **A pin after each value**, pressed to pin it and again to unpin it, where the value is. A component's Configure
@@ -62,14 +90,14 @@
 - **A step's menu (⋮)** holds what's used less often: switch the step off or on (a step that is off says **Off**),
   explain its template, replace something missing, make a value a setting or fixed again. Every step no longer carries
   a switch.
-- **The function's Tune is never empty.** Under what you pinned it shows each other part's **main values**, four at
+- **The function's Edit is never empty.** Under what you pinned it shows each other part's **main values**, four at
   most, each with a pin: how long first (what the automation does, then what starts it, then what it checks), then
   thresholds, times of day, levels and other numbers. **All its values** beside a part's name opens that part's own
-  Tune. A pinned value is shown in its step's sentence.
+  Edit. A pinned value is shown in its step's sentence.
 - **Arrange** (was Configure) lays out the function's pinned values. It names each by its sentence with the value
   marked ("Wait [2 min]", "Between 17:30 and [23:30]") rather than by a YAML word, and its Add values lists every value
   of a part, listed or not.
-- Tune no longer repeats the panel's **Edit** and **Runs** buttons.
+- Edit (the tab) no longer repeats the panel's own buttons.
 - **The sandbox's saved checks are a tab of their own**, beside Timeline, States, Explore and Coverage, with their
   number on it and the same list as the function's Checks tab. They were a block pinned over the timeline. **Save as a
   check** is beside **Undo** once you've done something, and at the top of the tab.
@@ -89,9 +117,9 @@
   moves nothing, is immediate. Before, each was worked out again every time.
 - The three switches in Layout → Show (bundles, lookup tables, connectors) stay as they are, kept per function.
 - **Selecting a box opens the panel on it, and the bar that floated over the box is gone.** The box's actions are at
-  the top of the panel: Edit, Turn off or Test where it has them, and the rest under **⋯ More**. Tune and Runs are the
-  panel's tabs now, and Where used is its **Uses** tab. Select another box and the panel moves to it, on the tab you
-  last used for that kind of piece; let go of the selection and it closes. A lens, Home Assistant's editor and Tune
+  the top of the panel: Open in Home Assistant, Turn off or Test where it has them, and the rest under **⋯ More**. Edit
+  and Runs are the panel's tabs now, and Where used is its **Uses** tab. Select another box and the panel moves to it, on the tab you
+  last used for that kind of piece; let go of the selection and it closes. A lens, Home Assistant's editor and Edit
   with unsaved changes keep the panel as it is. The same in the list: a selected row opens the panel instead of
   growing a row of buttons. Under a lens (History, Sandbox, Versions) the selected box's actions are a row at the top
   of the lens; in the Sandbox they are its sandbox actions.
@@ -99,7 +127,7 @@
 - **Escape** with a box selected and its panel open clears the selection and closes the panel in one press.
 - **The toolbar has lenses: Now, History, Sandbox, Versions.** They take the place of Runs, Debug, Sandbox and
   Versions, and say what the board is showing of the function. Press one to open it; press it again, or **Now**, to go
-  back to the board as it is. **Tune** stays a button of its own.
+  back to the board as it is. **Edit** stays a button of its own.
 - **Runs and Debug are one list: History.** What ran and what changed, newest first, with what caused each step. It
   follows along live while it's open, with a **Pause** so the list holds still while you read. Its **Runs** tab also
   lists the earlier runs Home Assistant still keeps, however old. A box's **History** tab is History on that one

@@ -20,9 +20,9 @@ this session. Point at Undo to see what it will undo ("Undo: Turn off Garage: le
 
 Almost everything the board does is a step:
 
-- moving boxes, frames and notes; Auto-arrange; changing the direction; making and changing sections; pins in Tune;
+- moving boxes, frames and notes; Auto-arrange; changing the direction; making and changing sections; pins in Edit;
 - making, renaming, hiding and deleting functions; adding and removing pieces; an import;
-- saving from Tune, the arrow editor, the notification builder, recipes and Template Studio;
+- saving from Edit, the arrow editor, the notification builder, recipes and Template Studio;
 - Pause, Resume and turning an automation off or on;
 - Replace; making a version active; putting a snapshot back;
 - deleting automations, scripts, scenes and helpers;

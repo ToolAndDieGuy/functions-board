@@ -68,7 +68,7 @@ As soon as both are picked, the board looks by itself ("Scanning automations, sc
   settings Home Assistant only lets you change by setting the helper up again. Also anything where the old and the new
   would become one with different values, like a scene that sets both lights, each its own way: replacing would lose
   one of them, so you decide which stays.
-- The boxes' places, Tune's pinned values, the function editor's presets and sections follow the replacement too.
+- The boxes' places, Edit's pinned values, the function editor's presets and sections follow the replacement too.
 
 ## Replacing
 

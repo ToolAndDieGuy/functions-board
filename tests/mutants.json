@@ -368,8 +368,8 @@
  {
   "name": "rules: a quick node suite left out of CI",
   "file": ".github/workflows/validate.yml",
-  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames|drawer|tune$|uses|health|cause|impact|bundles|labels|change|router|home$|loose|tpltrue|outline|timeline|inspector|laywork|offload'",
-  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames|drawer|tune$|uses|health|cause|impact|bundles|labels|change|router|home$|loose|tpltrue|outline|timeline|inspector|laywork|offload'",
+  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames|drawer|tune$|steps|uses|health|cause|impact|bundles|labels|change|router|home$|loose|tpltrue|outline|timeline|inspector|laywork|offload'",
+  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames|drawer|tune$|steps|uses|health|cause|impact|bundles|labels|change|router|home$|loose|tpltrue|outline|timeline|inspector|laywork|offload'",
   "suite": "static",
   "expect": "every quick node suite runs in CI"
  },
@@ -4771,7 +4771,7 @@
  {
   "name": "tune panel: closing drops unsaved changes (0.24.0)",
   "file": "custom_components/functions_board/frontend/ui/tune.js",
-  "find": "      kept.forEach((t) => S.drafts.set(t.key, { base: t.base, draft: t.draft }));",
+  "find": "      kept.forEach((t) => S.drafts.set(t.key, { base: t.base, draft: t.draft, rekeys: t.rekeys }));",
   "replace": "",
   "suite": "board-regress",
   "only": "0.24.0 Tune panel: edit in place",
@@ -5412,8 +5412,8 @@
  {
   "name": "Quick Tune: a pin's name not shown (0.29.0)",
   "file": "custom_components/functions_board/frontend/ui/tune.js",
-  "find": "name: p.name || '', ctx }) });",
-  "replace": "name: '', ctx }) });",
+  "find": "parts.push({ v: wrap(this._tuneValHtml(e.t, e.x, { label: c.label, name: p.name || '', ctx }),",
+  "replace": "parts.push({ v: wrap(this._tuneValHtml(e.t, e.x, { label: c.label, name: '', ctx }),",
   "suite": "board-regress",
   "only": "0.37.0 Tune: sentences",
   "expect": "a pinned value named in Arrange shows its name over its sentence"
@@ -5753,14 +5753,14 @@
  {
   "name": "docs: a help link to a heading that isn't there (0.33.0)",
   "file": "custom_components/functions_board/frontend/ui/tune.js",
-  "find": "helpBtn('tune#make-this-a-setting', T('set_title'))",
-  "replace": "helpBtn('tune#make-a-setting', T('set_title'))",
+  "find": "helpBtn('edit#make-this-a-setting', T('set_title'))",
+  "replace": "helpBtn('edit#make-a-setting', T('set_title'))",
   "suite": "static",
   "expect": "docs: every help link names a page of docs/ and a heading on it"
  },
  {
   "name": "docs: a heading renamed under its links (0.33.0)",
-  "file": "docs/tune.md",
+  "file": "docs/edit.md",
   "find": "### Linked values\n",
   "replace": "### Values linked\n",
   "suite": "static",
@@ -9614,8 +9614,8 @@
  {
   "name": "tune rework: a step with nothing to tune isn't quiet (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/tune.js",
-  "find": "${r.on ? '' : ' off'}${n ? '' : ' quiet'}\" data-key=",
-  "replace": "${r.on ? '' : ' off'}\" data-key=",
+  "find": "${r.on ? '' : ' off'}${n ? '' : ' quiet'}${open ? ' opens' : ''}\" data-key=",
+  "replace": "${r.on ? '' : ' off'}${open ? ' opens' : ''}\" data-key=",
   "suite": "board-regress",
   "only": "0.24.0 Tune panel: edit in place",
   "expect": "a step with nothing to tune is a quiet line"
@@ -9659,8 +9659,8 @@
  {
   "name": "tune rework: one set up in YAML has pins (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/tune.js",
-  "find": "off, pins: !off, label: c.label, broken };",
-  "replace": "off, pins: true, label: c.label, broken };",
+  "find": "off, pins: !off, steps: !off, label: c.label, broken };",
+  "replace": "off, pins: true, steps: !off, label: c.label, broken };",
   "suite": "board-regress",
   "only": "0.24.0 Tune panel: a blueprint",
   "expect": "marked Read only, with no pins"
@@ -9969,5 +9969,249 @@
   "suite": "board-regress",
   "only": "0.37.0 How many automations are off",
   "expect": "a version tab says nothing of it"
+ },
+ {
+  "name": "steps: an answer of one replaces the list (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/steps.js",
+  "find": "  next.splice(last, 1, ...items);\n  return tunePut(draft, base, at, next);",
+  "replace": "  return tunePut(draft, base, at, items);",
+  "suite": "steps",
+  "expect": "one step back: it takes the step.s place"
+ },
+ {
+  "name": "steps: none back leaves the step (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/steps.js",
+  "find": "  next.splice(last, 1, ...items);\n  return tunePut(draft, base, at, next);",
+  "replace": "  if (items.length) next.splice(last, 1, ...items);\n  return tunePut(draft, base, at, next);",
+  "suite": "steps",
+  "expect": "none back: the step is deleted"
+ },
+ {
+  "name": "steps: a step written without a list is made a list (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/steps.js",
+  "find": "return tunePut(draft, base, path, items.length === 1 ? items[0] : items);",
+  "replace": "return tunePut(draft, base, path, items);",
+  "suite": "steps",
+  "expect": "a step written without a list stays written that way"
+ },
+ {
+  "name": "steps: a step added goes first (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/steps.js",
+  "find": "asList(tuneGet(draft, secPath)).concat(items));",
+  "replace": "items.concat(asList(tuneGet(draft, secPath))));",
+  "suite": "steps",
+  "expect": "a step added goes at the end of its section"
+ },
+ {
+  "name": "steps: the last can move down (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/steps.js",
+  "find": "  if (!isNum(last) || !Array.isArray(was) || to < 0 || to >= was.length) return null;",
+  "replace": "  if (!isNum(last) || !Array.isArray(was) || to < 0) return null;",
+  "suite": "steps",
+  "expect": "the first can.t go up, the last can.t go down"
+ },
+ {
+  "name": "steps: a bare template written out is an edit (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/steps.js",
+  "find": "it.condition === 'template' && it.value_template === was && Object.keys(it).length === 2;",
+  "replace": "it.condition === 'never' && it.value_template === was && Object.keys(it).length === 2;",
+  "suite": "steps",
+  "expect": "a template condition written as a bare string, handed back written out, is no edit either"
+ },
+ {
+  "name": "steps: a written-out template with more on it is no edit (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/steps.js",
+  "find": "it.value_template === was && Object.keys(it).length === 2;",
+  "replace": "it.value_template === was;",
+  "suite": "steps",
+  "expect": "a template condition written as a bare string, handed back written out, is no edit either"
+ },
+ {
+  "name": "Edit: a line has no way to open its step (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "o = { shown: (f) => shows(byF.get(f)), off, pins: !off, steps: !off, label: c.label, broken };",
+  "replace": "o = { shown: (f) => shows(byF.get(f)), off, pins: !off, steps: false, label: c.label, broken };",
+  "suite": "board-regress",
+  "only": "0.37.0 Edit: a step opens",
+  "expect": "every step.s line has a way to open it"
+ },
+ {
+  "name": "Edit: no Add under a section (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "          const add = off ? '' : `<div class=\"selbox taddbox\"",
+  "replace": "          const add = !off ? '' : `<div class=\"selbox taddbox\"",
+  "suite": "board-regress",
+  "only": "0.37.0 Edit: a step opens",
+  "expect": "under each section is Home Assistant.s own Add"
+ },
+ {
+  "name": "Edit: the editor is handed the board's own step (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "if (el._fbGave !== give) { el._fbGave = give; el.value = copy(want); }",
+  "replace": "if (el._fbGave !== give) { el._fbGave = give; el.value = want; }",
+  "suite": "board-regress",
+  "only": "0.37.0 Edit: a step opens",
+  "expect": "handed a copy of the step as a list of one"
+ },
+ {
+  "name": "Edit: an answer before a touch is an edit (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "      if (!t || t.ro || !box._fbTouched || stepSame(t.draft, at.path, items)) return;",
+  "replace": "      if (!t || t.ro || stepSame(t.draft, at.path, items)) return;",
+  "suite": "board-regress",
+  "only": "0.37.0 Edit: a step opens",
+  "expect": "before anyone has touched it is its own housekeeping"
+ },
+ {
+  "name": "Edit: a bare template written out is an edit in the panel (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "      if (!t || t.ro || !box._fbTouched || stepSame(t.draft, at.path, items)) return;",
+  "replace": "      if (!t || t.ro || !box._fbTouched) return;",
+  "suite": "board-regress",
+  "only": "0.37.0 Edit: a step opens",
+  "expect": "a template condition written as a bare string and handed back written out is no edit"
+ },
+ {
+  "name": "Edit: the editor isn't told its answer (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "el.value = items; this._tuneFoot();\n        return;",
+  "replace": "this._tuneFoot();\n        return;",
+  "suite": "board-regress",
+  "only": "0.37.0 Edit: a step opens",
+  "expect": "an edit made in it is put in the step.s place"
+ },
+ {
+  "name": "Edit: Review says Another value for an edit made in the editor (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "      if (other && t.kind !== 'helper') return bySteps();",
+  "replace": "      void bySteps;",
+  "suite": "board-regress",
+  "only": "0.37.0 Edit: a step opens",
+  "expect": "said step by step in Review, not as Another value"
+ },
+ {
+  "name": "Edit: what Add made isn't opened (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "        this._tuneOpen(it.key).add(pathKey(Array.isArray(now) ? at.path.concat(now.length - 1) : at.path));",
+  "replace": "        void now;",
+  "suite": "board-regress",
+  "only": "0.37.0 Edit: a step opens",
+  "expect": "a step added through Home Assistant.s own Add goes at the end"
+ },
+ {
+  "name": "Edit: Move up moves down (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "const next = what === 'up' ? stepMove(t.draft, t.base, path, -1)",
+  "replace": "const next = what === 'up' ? stepMove(t.draft, t.base, path, 1)",
+  "suite": "board-regress",
+  "only": "0.37.0 Edit: a step opens",
+  "expect": "Move up changes places with the step before"
+ },
+ {
+  "name": "Edit: a duplicate is the same object (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "stepPut(t.draft, t.base, path, [node, JSON.parse(JSON.stringify(node))])",
+  "replace": "stepPut(t.draft, t.base, path, [node, node])",
+  "suite": "board-regress",
+  "only": "0.37.0 Edit: a step opens",
+  "expect": "Duplicate puts a copy of its own"
+ },
+ {
+  "name": "Edit: a step's menu doesn't offer to pin it (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "        if (r.sig && this._tuneStepSigs(t).get(r.sig) === 1) { const on = this._tunePinned(label, k, r.sig); items.push(",
+  "replace": "        if (r.sig && this._tuneStepSigs(t).get(r.sig) === 2) { const on = this._tunePinned(label, k, r.sig); items.push(",
+  "suite": "board-regress",
+  "only": "0.37.0 Edit: a step opens",
+  "expect": "a step.s menu: Edit this step first, pin it"
+ },
+ {
+  "name": "Edit: a pinned step isn't a module in the function's Edit (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "          if (st) { parts.push({ v: wrap(this._tuneModHtml(",
+  "replace": "          if (st && !st) { parts.push({ v: wrap(this._tuneModHtml(",
+  "suite": "board-regress",
+  "only": "0.37.0 Edit: a step opens",
+  "expect": "shows a pinned step as a module"
+ },
+ {
+  "name": "Edit: a pin doesn't follow its step (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "this._tuneStepSigs(t).get(now.sig) === 1 && this._tuneRekey(t, was.sig, now.sig)) (t.rekeys",
+  "replace": "this._tuneStepSigs(t).get(now.sig) === 1 && false) (t.rekeys",
+  "suite": "board-regress",
+  "only": "0.37.0 Edit: a step opens",
+  "expect": "keeps its pin: the pin follows it"
+ },
+ {
+  "name": "Edit: Discard leaves the pin on what the step became (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "(t.rekeys || []).slice().reverse().forEach(([a, b]) => this._tuneRekey(t, b, a)); delete t.rekeys; this._tuneOpen(t.key).clear(); });",
+  "replace": "delete t.rekeys; this._tuneOpen(t.key).clear(); });",
+  "suite": "board-regress",
+  "only": "0.37.0 Edit: a step opens",
+  "expect": "and Discard puts the pin back"
+ },
+ {
+  "name": "Edit: Find lists what doesn't match (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "(text.toLowerCase().includes(q) || (byName && t.name.toLowerCase().includes(q)))) hits.push(",
+  "replace": "(true || (byName && t.name.toLowerCase().includes(q)))) hits.push(",
+  "suite": "board-regress",
+  "only": "0.37.0 Edit: a step opens",
+  "expect": "Find lists the function.s steps and values that match"
+ },
+ {
+  "name": "Edit: a drag drops before where it was let go (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "        pins.splice(j + (after ? 1 : 0), 0, p);",
+  "replace": "        pins.splice(j, 0, p);",
+  "suite": "board-regress",
+  "only": "0.37.0 Edit: a step opens",
+  "expect": "a pinned module is dragged by its grip"
+ },
+ {
+  "name": "Edit: one pinned alone has a grip, two have none (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "const wrap = (html, what) => (pins.length > 1 ? `<div class=\"tpinw\"",
+  "replace": "const wrap = (html, what) => (pins.length === 1 ? `<div class=\"tpinw\"",
+  "suite": "board-regress",
+  "only": "0.37.0 Edit: a step opens",
+  "expect": "with two pinned each has a grip"
+ },
+ {
+  "name": "Edit: Enter on an automation opens Home Assistant's editor (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "&& n.kind !== 'nodered' && !this._bldHas(n.key) && this._canTune(n)) { if (this._sel !== n.key)",
+  "replace": "&& n.kind === 'nodered' && !this._bldHas(n.key) && this._canTune(n)) { if (this._sel !== n.key)",
+  "suite": "board-regress",
+  "only": "0.37.0 The list",
+  "expect": "Enter opens the piece as its box"
+ },
+ {
+  "name": "Edit: Open in Home Assistant is the main button (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "&& !(x.act === 'open' && tab) ? 'fbb-primary' : 'fbb-secondary'}${x.act",
+  "replace": "? 'fbb-primary' : 'fbb-secondary'}${x.act",
+  "suite": "board-regress",
+  "only": "0.24.0 Tune panel",
+  "expect": "Open in Home Assistant \\(no longer the main one"
+ },
+ {
+  "name": "steps: a bare template condition is handed over bare (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/steps.js",
+  "find": "  return [sec === 'condition' && typeof v === 'string' ? { condition: 'template', value_template: v } : v];",
+  "replace": "  return [v];",
+  "suite": "steps",
+  "expect": "a template condition written as a bare string is handed over written out"
+ },
+ {
+  "name": "Edit: the editor's answer is kept as the editor's own objects (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "t.draft = stepPut(t.draft, t.base, at.path, copy(items));",
+  "replace": "t.draft = stepPut(t.draft, t.base, at.path, items);",
+  "suite": "board-regress",
+  "only": "0.37.0 Edit: a step opens",
+  "expect": "the editor going on to change what it answered with"
  }
 ]
