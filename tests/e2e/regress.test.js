@@ -1453,6 +1453,9 @@ test('0.37.0 Template Studio on the real one: Home Assistant\'s own editor and p
   const lid = await openFn(page, /garage/i);
   const haIn = (sel) => el(page, (b, s) => { const box = b._$.page.querySelector(s) || b._$.modal.querySelector(s); return !!(box && box.firstElementChild && box.firstElementChild.tagName === 'HA-SELECTOR'); }, sel);
   // ---- Custom Jinja: Home Assistant's template editor, with what Explain says of it beside it
+  // (the light off, so its colour temperature is none whatever an earlier test left it as)
+  await svc(page, 'light', 'turn_off', { entity_id: 'light.bed_light' });
+  await until(() => page.evaluate(() => { const st = document.querySelector('home-assistant').hass.states['light.bed_light']; return (st && st.state === 'off' && st.attributes.color_temp_kelvin == null) || null; }), 10000).catch(() => null);
   await el(page, (b) => b._twOpen({ custom: true, customState: "{{ state_attr('light.bed_light', 'color_temp_kelvin') / 100 > 20 }}" }));
   await until(() => haIn('.twdlg .selbox[data-tw-sel="tw_cstate"]').then((x) => x || null), 20000).catch(() => null);
   await until(() => el(page, (b) => (b._$.page.querySelector('.twdlg .txin [data-act="tw-fix"]') && b._$.page.querySelector('.twdlg .txin .txsteps li')) || null), 15000).catch(() => null);
@@ -1513,9 +1516,10 @@ test('0.37.0 Template Studio on the real one: Home Assistant\'s own editor and p
     JSON.stringify(x0.needs) === '["trigger"]' && !!x0.now.error && /only while it runs/.test(x0.said) && !x0.bad && x0.ed, x0);
   await fbq(page, '.txdlg [data-act="tx-vars-run"]').click();
   const x1 = await until(() => el(page, (b) => (b._tx.vars && b._tx.now && !b._tx.now.error ? { now: b._tx.now.result, note: b._tx.varsNote, vals: Object.values(b._tx.values).map((v) => v.text) } : null)), 15000).catch(() => null);
-  const to = was === 'on' ? 'off' : 'on';
+  // (the counter as it is now: an earlier test may have counted it down)
+  const to = was === 'on' ? 'off' : 'on', count = Number((await states(page, ['counter.filter_countdown']))['counter.filter_countdown']);
   check('0.37.0 (rc2) real HA: Use its last run gives it that run\'s trigger: the whole template and each step have their values',
-    !!x1 && x1.now === `${to} and 91.0` && /Using the values of its run at/.test(x1.note) && x1.vals.includes(to), { x1, to });
+    !!x1 && x1.now === `${to} and ${(count + 1).toFixed(1)}` && /Using the values of its run at/.test(x1.note) && x1.vals.includes(to), { x1, to, count });
   await el(page, (b) => b._closeModal());
   await svc(page, 'input_boolean', 'turn_' + was, { entity_id: 'input_boolean.garage_auto_close' });
   check('0.37.0 (rc2) real HA Template Studio: no errors', page.logs.length === 0, page.logs);
