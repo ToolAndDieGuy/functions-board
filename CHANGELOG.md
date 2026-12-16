@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.37.0b9 (2026-12-16)
 
 ### Added
 - **Edit: any step, in Home Assistant's own editor, where the step is.** What was Tune is now **Edit**, and it is no
@@ -19,18 +19,6 @@
 - **Find, and drag into order.** The function's Edit has a **Find** box: type to list every step and value in the
   function that matches, and pin from the results. What's pinned is dragged into order by its grip (Arrange keeps the
   arrows, names, groups and links).
-
-### Changed
-- **Edit and Open in Home Assistant.** The button that opens Home Assistant's editor for the whole automation is now
-  **Open in Home Assistant** (its icon alone on a phone), and is no longer the panel's main button. Double-click or
-  Enter on an automation or script opens the board's own Edit. A script a builder made still opens its builder.
-- A blueprint automation's inputs with a list or a mapping (its actions, say) are handed to Home Assistant's picker as
-  a copy. Home Assistant's action editor changes what it is handed in place, which could make Save say "Changed
-  somewhere else since" on an automation nobody had touched.
-
-## 0.37.0b8 (2026-12-16)
-
-### Added
 - **How many automations are off.** A function with some of its automations turned off says so in plain numbers: "3 of
   10 automations off" on its Home card and beside its name on its board, where a click lists which ones and goes to
   the one you pick. It is a count, not a warning, and it is never called paused: "Paused" is only the board's own
@@ -64,6 +52,12 @@
   nothing). The month counts from this version on. Restart Home Assistant after updating for this part to show.
 
 ### Changed
+- **Edit and Open in Home Assistant.** The button that opens Home Assistant's editor for the whole automation is now
+  **Open in Home Assistant** (its icon alone on a phone), and is no longer the panel's main button. Double-click or
+  Enter on an automation or script opens the board's own Edit. A script a builder made still opens its builder.
+- A blueprint automation's inputs with a list or a mapping (its actions, say) are handed to Home Assistant's picker as
+  a copy. Home Assistant's action editor changes what it is handed in place, which could make Save say "Changed
+  somewhere else since" on an automation nobody had touched.
 - **Home on a phone shows every function.** The cards are all there and the page scrolls; "Show all N functions" is
   gone.
 - **Under the hood: the board's parts say what they offer each other.** One file (`lib/registry.js`) is the map of
