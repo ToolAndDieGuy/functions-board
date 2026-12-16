@@ -1,4 +1,4 @@
-style {138700 chars, #16b73af6}
+style {139243 chars, #e10e4186}
 div.board.m-panel.pc.tracing
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -546,9 +546,9 @@ Related, not in this function. Select it to add it."
             ha-icon icon="mdi:close"
         div.ibar data-tab="overview" data-tid="ibar"
           div.iacts aria-label="What you can do with Garage: left open" role="group"
-            button.fbb.fbb-ha.fbb-secondary data-act="open" title="Open in Home Assistant" type="button"
+            button.fbb.fbb-ha.fbb-secondary aria-label="Open in Home Assistant" data-act="open" title="Open in Home Assistant" type="button"
               ha-icon icon="mdi:open-in-new"
-              span | Open in Home Assistant
+              span | Home Assistant
             button.fbb.fbb-secondary data-act="toggle" type="button"
               ha-icon icon="mdi:pause-circle-outline"
               span | Turn off

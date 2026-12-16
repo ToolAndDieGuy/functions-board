@@ -239,7 +239,11 @@ export function tuneSteps(cfg, dom) {
   set.fields.push({ path: ['description'], kind: 'desc', key: 'description', value: typeof cfg.description === 'string' ? cfg.description : '', dflt: '', sig: 'set#description' });
   if (isObj(cfg.use_blueprint)) { out.bp = true; out.settings = set.fields; return out; }
   set.fields.push({ path: ['mode'], kind: 'mode', key: 'mode', value: TUNE_MODES.includes(cfg.mode) ? cfg.mode : 'single', dflt: 'single', sig: 'set#mode' });
+  // how many runs at once: what it has, or (0.37.0) Home Assistant's 10 where the mode takes one and none is written
   if (typeof cfg.max === 'number') set.fields.push({ path: ['max'], kind: 'number', key: 'max', value: cfg.max, sig: 'set#max' });
+  else if (cfg.max === undefined && (cfg.mode === 'queued' || cfg.mode === 'parallel')) set.fields.push({ path: ['max'], kind: 'number', key: 'max', value: 10, dflt: 10, sig: 'set#max' });
+  // a script's icon (0.37.0), with Home Assistant's own icon picker
+  if (dom === 'script' && (cfg.icon === undefined || typeof cfg.icon === 'string')) set.fields.push({ path: ['icon'], kind: 'bp', key: 'icon', value: cfg.icon, selector: { icon: {} }, dflt: '', sig: 'set#icon' });
   out.settings = set.fields;
   if (dom === 'script') {
     const a = []; acts(cfg.sequence, ['sequence'], 0, a);
@@ -312,6 +316,8 @@ export function tuneHelperFields(dom, item) {
     if (kind === 'duration' && v != null && durSecs(v) == null) return;
     out.push({ path: [key], kind, key, value: v, opts, sig: 'h#' + key, dflt: kind === 'bool' ? false : undefined });
   });
+  // its icon (0.37.0), with Home Assistant's own icon picker
+  if (item.icon === undefined || item.icon === null || typeof item.icon === 'string') out.push({ path: ['icon'], kind: 'bp', key: 'icon', value: item.icon || undefined, selector: { icon: {} }, dflt: '', sig: 'h#icon' });
   return out;
 }
 // the state attributes a helper's settings show as (what the sandbox reads)

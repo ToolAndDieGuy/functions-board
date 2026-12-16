@@ -83,7 +83,10 @@ More: [Getting started, a five-minute tour](getting-started.md#a-five-minute-tou
 
 **Edit** shows an automation as what it does, in sentences, with a control where each delay, threshold, time or level
 is. Change one in place, or open a step: it becomes Home Assistant's own editor for that step, where its sentence was,
-to pick another device, change a condition, or anything else. Add, move, duplicate and delete steps. See what else
+to pick another device, change a condition, or anything else. Add, move (drag), duplicate and delete steps; its name,
+description and run mode are under them. A blueprint automation shows its inputs and what it does with them, and
+**Take control** makes it an automation of its own. A helper set up through a form opens as Home Assistant's own
+options form. See what else
 uses what you changed, try it in the sandbox, and save only what you changed. Pin the values and steps you change
 most. The toolbar's Edit is the function's own: what you pinned (found by typing, dragged into order, in groups of
 your own, with **linked values**, one control for the same value in several places, and **presets**, named sets of

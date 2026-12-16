@@ -1213,10 +1213,18 @@ button:focus-visible,.chip:focus-visible,.mi:focus-visible{outline:2px solid var
 .tline .tmore{flex:none;align-self:flex-start}
 /* 0.37.0: a step opens as Home Assistant's own editor, in place */
 .tline.opens{padding-left:var(--fb-s1)}
+.tline.drags{padding-left:0}
+.tline .tsgrip{align-self:flex-start;width:20px;margin-right:calc(-1 * var(--fb-s1))}
+.tline.tdrag{background:var(--secondary-background-color)}
+.tline.tdropb{box-shadow:inset 0 2px 0 var(--primary-color)}
+.tline.tdropa{box-shadow:inset 0 -2px 0 var(--primary-color)}
 .tline .topen{flex:none;align-self:flex-start}
 .tstep{display:flex;flex-direction:column;gap:var(--fb-s1);padding:var(--fb-s2)}
 .tstep .tstepbox{min-width:0}
 .tstepft{display:flex;justify-content:flex-end;gap:var(--fb-s2)}
+.tbph{margin:var(--fb-s2) 0 var(--fb-s1);font-size:var(--fb-t-sm);font-weight:var(--fb-w-strong);color:var(--secondary-text-color)}
+.tbpask{display:flex;flex-direction:column;gap:var(--fb-s2)}
+.tformbox{display:block;min-height:var(--fb-h-form)}
 .tfind{display:flex;align-items:center;gap:var(--fb-s2);height:var(--fb-h-form);padding:0 var(--fb-s3);border:1px solid var(--divider-color);border-radius:var(--fb-r2);background:var(--card-background-color);color:var(--secondary-text-color)}
 .tfind input{flex:1;min-width:0;border:0;background:none;color:var(--primary-text-color);font:inherit;outline:none}
 .tfind:focus-within{border-color:var(--primary-color)}

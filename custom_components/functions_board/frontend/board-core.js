@@ -1973,12 +1973,13 @@ export class FunctionsBoard extends HTMLElement {
       const ent = !n.key.includes(':') || n.domain === 'device';
       const acts = [];
       if (n.kind === 'nodered') acts.push(['open', 'mdi:sitemap', T('open_in_node_red')]);
-      else if (logic || n.domain === 'device') acts.push(['open', n.domain === 'device' ? 'mdi:devices' : 'mdi:open-in-new', n.domain === 'device' ? T('device') : T('open_in_ha')]);
+      else if (logic || n.domain === 'device') acts.push(['open', n.domain === 'device' ? 'mdi:devices' : 'mdi:open-in-new', n.domain === 'device' ? T('device') : T('open_in_ha_short')]);
       else {
         // a helper or scene with nothing to change (set up in YAML without an ID) keeps Edit, off with the reason
         // (Details is then in More)
         const ed = this._editOf(n);
-        if (ed) acts.push(['edit', 'mdi:pencil-outline', T('edit_2'), ed.off || null]);
+        // (0.37.0b10) a helper with the board's own Edit a tab away: this one opens its settings in Home Assistant
+        if (ed) acts.push(this._canTune(n) && !ed.off ? ['edit', 'mdi:open-in-new', T('open_in_ha_short'), null] : ['edit', 'mdi:pencil-outline', T('edit_2'), ed.off || null]);
         else if (ent) acts.push(['open', 'mdi:information-outline', T('details')]);
       }
       return acts;
@@ -3242,7 +3243,8 @@ export class FunctionsBoard extends HTMLElement {
     _editOrOpen(n) {
       // (0.37.0) an automation or a script opens in the board's own Edit (one a builder made, in its builder);
       // Home Assistant's editor is the panel's Open in Home Assistant
-      if ((n.domain === 'automation' || n.domain === 'script') && n.kind !== 'nodered' && !this._bldHas(n.key) && this._canTune(n)) { if (this._sel !== n.key) this._select(n.key); this._openTune(n); return; }
+      // (b10: a helper with settings to edit here, too)
+      if (n.kind !== 'nodered' && n.kind !== 'tool' && !this._bldHas(n.key) && this._canTune(n)) { if (this._sel !== n.key) this._select(n.key); this._openTune(n); return; }
       const ed = n.domain === 'automation' || n.domain === 'script' ? null : this._editOf(n);
       if (ed && !ed.off) this._editItem(n); else this._openItem(n);
     }

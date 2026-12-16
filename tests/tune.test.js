@@ -165,7 +165,7 @@ try { cfgs.push(['recipe motion light', motionLightAutomation({ motion: 'binary_
   check('stepIdent: an alias wins over what the step does', stepIdent({ alias: 'Porch on', action: 'light.turn_on' }, 'action') === 'alias=Porch on', null);
   check('pinIndex: identities to fields, the unpinnable left out', pinIndex([{ sig: 'a' }, { sig: null }]).size === 1, null);
   const hf = tuneHelperFields('timer', { id: 't', name: 'T', duration: '00:05:00', restore: true });
-  check('tuneHelperFields: a helper\'s settings by kind, with identities', hf.map((f) => f.key).join() === 'name,duration,restore' && hf.every((f) => /^h#/.test(f.sig)), hf);
+  check('tuneHelperFields: a helper\'s settings by kind, with identities', hf.map((f) => f.key).join() === 'name,duration,restore,icon' && hf.every((f) => /^h#/.test(f.sig)), hf);
   check('... none for a kind without settings to tune', tuneHelperFields('input_boolean', { name: 'x' }).length === 0, null);
   check('helperAttrs: as the helper\'s state shows them (a timer\'s duration as H:MM:SS)', helperAttrs('timer', { duration: '00:10:00' }).duration === '0:10:00' && helperAttrs('counter', { step: 2, maximum: 9 }).maximum === 9, null);
   const ed = tuneEdits({ duration: '00:05:00', name: 'T' }, tunePut({ duration: '00:05:00', name: 'T' }, { duration: '00:05:00', name: 'T' }, ['duration'], durLike(600, '00:05:00')));
@@ -349,4 +349,16 @@ try { cfgs.push(['recipe motion light', motionLightAutomation({ motion: 'binary_
   const st = lib.tuneSteps({ triggers: [{ trigger: 'mqtt', options: { topic: 'a/1' } }, { trigger: 'mqtt', options: { topic: 'a/2' } }], actions: [] }, 'automation');
   const sigs = st.groups[0].rows.map((r) => r.sig);
   check('MQTT triggers with their topic under options keep their own identity by topic (so each can be pinned)', sigs.length === 2 && sigs[0] !== sigs[1] && /a\/1/.test(sigs[0]) && /a\/2/.test(sigs[1]), sigs);
+}
+
+// 0.37.0 (b10): what has no step of its own. The most runs at once where the mode takes one, a script's icon, a helper's icon
+{
+  const q = lib.tuneSteps({ alias: 'Q', mode: 'queued', triggers: [], actions: [] }, 'automation').settings, mx = q.find((f) => f.key === 'max');
+  check('a queued or parallel automation with no max written still has one to set: Home Assistant\'s 10, and set to 10 it takes no key', !!mx && mx.value === 10 && mx.dflt === 10 && mx.kind === 'number'
+    && !lib.tuneSteps({ alias: 'S', mode: 'single', triggers: [], actions: [] }, 'automation').settings.some((f) => f.key === 'max')
+    && !('max' in lib.tunePut({ mode: 'queued' }, { mode: 'queued' }, ['max'], 10, 10)) && lib.tunePut({ mode: 'queued' }, { mode: 'queued' }, ['max'], 5, 10).max === 5, q);
+  const sc = lib.tuneSteps({ alias: 'S', sequence: [] }, 'script').settings, ic = sc.find((f) => f.key === 'icon');
+  check('a script has its icon to set, with Home Assistant\'s icon picker; an automation has none (its icon is the entity\'s)', !!ic && ic.kind === 'bp' && !!ic.selector.icon && ic.sig === 'set#icon' && !lib.tuneSteps({ alias: 'A', triggers: [], actions: [] }, 'automation').settings.some((f) => f.key === 'icon'), sc);
+  const hi = lib.tuneHelperFields('input_number', { id: 'n', name: 'N', min: 0, max: 5, icon: 'mdi:knob' }).find((f) => f.key === 'icon');
+  check('a helper has its icon to set, with what it has', !!hi && hi.value === 'mdi:knob' && !!hi.selector.icon && hi.sig === 'h#icon', hi);
 }

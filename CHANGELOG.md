@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+### Added
+- **Edit: a helper set up through a form opens as Home Assistant's own options form.** A template, a group, a
+  min/max, a threshold, a derivative, a utility meter and the like now have an Edit tab: the same fields and words as
+  Settings → Helpers → Options, in the panel. Opening it changes nothing; Save answers that form, as one step for
+  Undo.
+- **Edit: a blueprint automation says what it does, and Take control.** Under its inputs is **What it does**: the
+  blueprint filled in with the inputs as they are now, by Home Assistant, as sentences. **Take control…** makes it an
+  automation of its own, as Home Assistant's own editor offers, so every step can then be changed here. Unlike there,
+  Undo puts the blueprint back.
+- **Edit: drag a step** by its grip among the steps beside it.
+- **Edit: a script's icon and a helper's icon**, with Home Assistant's own icon picker.
+
+### Changed
+- **Edit: the name, description and run mode are always there**, under **Settings** after the steps. They were behind
+  "Add a value not listed". With Queued or Parallel, how many runs at once is there to set (Home Assistant's 10
+  unless you set another).
+- **Open in Home Assistant** reads **Home Assistant** on the button (it says the whole of it to a screen reader and on
+  hover), so a box's actions fit on one line. A helper that has an Edit tab has the same button in place of its old
+  Edit, and a double-click on it opens the board's Edit.
+- A blueprint's input shown with Home Assistant's own picker is kept while you work (it was made again at every
+  redraw), and what the picker says before you touch it is not taken as a change: an input that is a list of actions
+  fills in defaults when it opens.
+
 ### Fixed
 - **An MQTT trigger saved by Home Assistant 2026.12's editor lost its arrow.** That editor writes the trigger's topic
   and payload under `options`, where older ones wrote them on the trigger itself (Home Assistant runs both). The board

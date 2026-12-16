@@ -1385,3 +1385,64 @@ test('0.37.0 Edit: Home Assistant\'s own editor for a step, on the real one: its
   check('0.37.0 real HA Edit: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
+
+// (0.37.0b10) Edit, the rest, on the real Home Assistant: a helper set up through a form in Settings is edited in Home
+// Assistant's own options form for it (labelled in its words, changed through its own field, saved by answering its
+// options flow, Undo); a blueprint automation says what it does and Take control makes it an automation of its own.
+test('0.37.0 Edit, the rest, on the real one: a setup-flow helper in Home Assistant\'s own options form; a blueprint\'s What it does and Take control', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  await setMode(page, 'full');
+  const lid = await openFn(page, /garage/i);
+  const label = async (id) => { const reg = await regEntry(page, id); await ws(page, { type: 'config/entity_registry/update', entity_id: id, labels: [...new Set([...(reg.labels || []), lid])] }); await until(() => el(page, (b, k) => (b._model && b._model.nodes.has(k)) || null, id), 10000); };
+  // a min/max helper, made as Settings makes one
+  const nums = await page.evaluate(() => Object.values(document.querySelector('home-assistant').hass.states).filter((s) => s.entity_id.startsWith('sensor.') && isFinite(parseFloat(s.state))).map((s) => s.entity_id).slice(0, 2));
+  const f0 = await api(page, 'POST', 'config/config_entries/flow', { handler: 'min_max', show_advanced_options: false });
+  const made = await api(page, 'POST', 'config/config_entries/flow/' + f0.flow_id, { name: 'Edit warmest', entity_ids: nums, type: 'max', round_digits: 2 });
+  const entry = made.result.entry_id, G = 'sensor.edit_warmest';
+  await until(() => page.evaluate((k) => !!document.querySelector('home-assistant').hass.states[k], G), 10000);
+  await label(G);
+  await el(page, (b, k) => { b._select(k); return b._openTune(b._model.nodes.get(k)); }, G);
+  await fbq(page, '.drawer .tune .tformbox ha-form').first().waitFor({ state: 'attached', timeout: 20000 });
+  await sleep(2000);
+  const words = await page.evaluate((fn) => { const deepAll = eval(fn); const fb = deepAll(document.querySelector('home-assistant').shadowRoot, 'functions-board')[0]; const box = fb._$.drawer.querySelector('.tune .tformbox'); const txt = []; const walk = (root) => { for (const n of root.childNodes) { if (n.nodeType === 3 && n.textContent.trim()) txt.push(n.textContent.trim()); else if (n.nodeType === 1 && n.localName !== 'style') { if (n.shadowRoot) walk(n.shadowRoot); walk(n); } } }; walk(box.firstElementChild.shadowRoot); const t = fb._tuneItemOf(fb._tune.cur.items[0].key); return { text: txt.join(' | ').slice(0, 800), names: (t.schema || []).map((x) => x.name), kind: t.kind, same: t.draft === t.base, base: t.base, foot: fb._$.drawer.querySelector('.tfoot').textContent }; }, '(' + deepAll.toString() + ')');
+  check('0.37.0 real HA: a min/max helper\'s Edit is Home Assistant\'s own options form: its fields, labelled in Home Assistant\'s own words (not by their keys)', words.kind === 'entry' && words.names.includes('round_digits') && words.names.includes('type') && words.text.length > 20 && !/round_digits|entity_ids/.test(words.text), words);
+  check('0.37.0 real HA: opening the form changed nothing, and it holds what the helper has', words.same && words.base.type === 'max' && +words.base.round_digits === 2 && /Nothing changed yet/.test(words.foot), words);
+  // a change made in the form itself: the precision, typed into its own number field
+  const num = fbq(page, '.drawer .tune .tformbox').locator('input[type="number"], input[inputmode="decimal"], input[inputmode="numeric"]').last();
+  await num.click();
+  await page.keyboard.press('Control+A');
+  await page.keyboard.type('0');
+  await page.keyboard.press('Tab');
+  const d1 = await until(() => el(page, (b, k) => { const t = b._tuneItemOf(k); return t.draft !== t.base ? { draft: t.draft, foot: b._$.drawer.querySelector('.tfoot').textContent } : null; }, G), 8000).catch(() => null);
+  check('0.37.0 real HA: a change typed into the form\'s own field is the unsaved change', !!d1 && +d1.draft.round_digits === 0 && d1.draft.type === 'max' && /1 change/.test(d1.foot), d1);
+  await fbq(page, '.drawer [data-act="tune-save"]').click();
+  const read = () => el(page, (b, e) => b._w.flowRead(e, { optional: 'read by the test', fallback: null }).then((r) => r && r.values), entry);
+  const s1 = await until(async () => { const v = await read(); return v && +v.round_digits === 0 ? v : null; }, 10000).catch(() => null);
+  check('0.37.0 real HA: Save answers the helper\'s options form: Home Assistant has the new precision, the rest as it was', !!s1 && s1.type === 'max' && JSON.stringify(s1.entity_ids) === JSON.stringify(nums), s1);
+  await sleep(800);
+  await el(page, (b) => b._undo());
+  const s2 = await until(async () => { const v = await read(); return v && +v.round_digits === 2 ? v : null; }, 10000).catch(() => null);
+  check('0.37.0 real HA: Undo answers it with what it had', !!s2, s2);
+
+  // a blueprint automation: what it does, as Home Assistant fills its blueprint in; Take control
+  const BP = 'automation.backyard_motion_light', bid = '4001';
+  const before = await api(page, 'GET', 'config/automation/config/' + bid);
+  await label(BP);
+  await el(page, (b, k) => { b._select(k); return b._openTune(b._model.nodes.get(k)); }, BP);
+  const does = await until(() => el(page, (b) => { const s = b._$.drawer.querySelector('.tune .tbpd'); const l = s ? [...s.querySelectorAll('.tline .tlt')].map((x) => x.textContent) : []; return l.length ? l : null; }), 15000).catch(() => null);
+  check('0.37.0 real HA: a blueprint automation says what it does, from Home Assistant\'s own filling in of its blueprint', !!before.use_blueprint && !!does && does.length >= 2, { does, bp: before.use_blueprint && before.use_blueprint.path });
+  await fbq(page, '.drawer .tune [data-act="tune-bp-ask"]').click();
+  await fbq(page, '.drawer .tune [data-act="tune-bp-take"]').click();
+  const own = await until(async () => { const c = await api(page, 'GET', 'config/automation/config/' + bid); return c.use_blueprint ? null : c; }, 10000).catch(() => null);
+  const ok = own ? await ws(page, { type: 'validate_config', triggers: own.triggers || own.trigger, actions: own.actions || own.action }) : null;
+  const st = (await states(page, [BP]))[BP];
+  check('0.37.0 real HA: Take control saves it as an automation of its own that Home Assistant takes and loads: its steps, its name, no blueprint', !!own && (own.alias === before.alias) && !!(own.triggers || own.trigger) && !!(own.actions || own.action) && !!ok && ok.triggers.valid && ok.actions.valid && (st === 'on' || st === 'off'), { own, ok, st });
+  const steps = await until(() => el(page, (b) => (b._dw.is('tune') && b._$.drawer.querySelectorAll('.tune .tgrp .tline [data-act="tune-st-open"]').length) || null), 10000).catch(() => null);
+  check('0.37.0 real HA: ... and its Edit then has its steps to open and change', steps >= 2, steps);
+  await sleep(800);
+  await el(page, (b) => b._undo());
+  const back = await until(async () => { const c = await api(page, 'GET', 'config/automation/config/' + bid); return c.use_blueprint ? c : null; }, 10000).catch(() => null);
+  check('0.37.0 real HA: Undo puts the blueprint back, with its inputs', !!back && JSON.stringify(back.use_blueprint) === JSON.stringify(before.use_blueprint), back);
+  check('0.37.0 real HA Edit, the rest: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});

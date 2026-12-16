@@ -47,8 +47,8 @@ export const inspectorPart = {
       const a = this._inspActs(n), sbx = this._sbxOn();
       if (!a.main.length && !a.more.length) return '';
       // (0.37.0) with the board's own Edit a tab away, Home Assistant's editor is one more action, not the main one
-      const tab = (n.domain === 'automation' || n.domain === 'script') && this._inspTabsOf(n).includes('tune');
-      const b = (x, i) => `<button type="button" class="fbb ${i === 0 && !sbx && n.kind !== 'tool' && !(x.act === 'open' && tab) ? 'fbb-primary' : 'fbb-secondary'}${x.act === 'open' && tab ? ' fbb-ha' : ''}"${x.act === 'open' && tab && !x.off ? ` title="${esc(x.text)}"` : ''} data-act="${esc(x.act)}" ${x.attrs}${x.off ? ` disabled${x.off.trim() ? ` title="${esc(x.off)}"` : ''}` : ''}><ha-icon icon="${esc(x.icon)}"></ha-icon><span>${esc(x.text)}</span></button>`;
+      const tab = this._inspTabsOf(n).includes('tune'), ha = (x) => tab && (x.act === 'open' || x.act === 'edit') && n.domain !== 'device' && n.kind !== 'nodered';
+      const b = (x, i) => `<button type="button" class="fbb ${i === 0 && !sbx && n.kind !== 'tool' && !ha(x) ? 'fbb-primary' : 'fbb-secondary'}${ha(x) ? ' fbb-ha' : ''}"${ha(x) && !x.off ? ` title="${esc(T('open_in_ha'))}" aria-label="${esc(T('open_in_ha'))}"` : ''} data-act="${esc(x.act)}" ${x.attrs}${x.off ? ` disabled${x.off.trim() ? ` title="${esc(x.off)}"` : ''}` : ''}><ha-icon icon="${esc(x.icon)}"></ha-icon><span>${esc(x.text)}</span></button>`;
       return `<div class="iacts" role="group" aria-label="${esc(T('insp_acts_a', { name: n.name }))}">${a.main.map(b).join('')}`
         + (a.more.length ? `<button type="button" class="fbb fbb-icon" data-act="node-more" aria-haspopup="menu" aria-label="${esc(T('more_btn'))}" title="${esc(T('more_btn'))}"><ha-icon icon="mdi:dots-horizontal"></ha-icon></button>` : '')
         + (sbx ? `<span class="nbsbx">${T('sbx_bar_note')}</span>` : '') + '</div>';

@@ -16,6 +16,9 @@ Edit was called Tune before 0.37.0. What was **Edit** then (Home Assistant's edi
 - [Opening a step: Home Assistant's own editor](#opening-a-step-home-assistants-own-editor)
 - [Adding, moving, duplicating and deleting steps](#adding-moving-duplicating-and-deleting-steps)
 - [A step's menu](#a-steps-menu)
+- [Settings: name, description, run mode](#settings-name-description-run-mode)
+- [A blueprint automation](#a-blueprint-automation)
+- [A helper](#a-helper)
 - [The function's Edit](#the-functions-edit)
   - [Find](#find)
   - [Drag into order](#drag-into-order)
@@ -62,8 +65,8 @@ An automation or script reads as what it does, with the values you can change in
 Point at a step and the box it names lights up on the board. At the top: its name and whether it's on (or **Read
 only**). Open in Home Assistant, Turn off and Test are the panel's own, above the tabs.
 
-A **blueprint automation** shows its inputs, each under the blueprint's own name with its own picker. A **helper** shows
-its settings.
+Under the steps is **Settings**: its name, description and run mode. A [blueprint automation](#a-blueprint-automation)
+shows its inputs and what it does with them. A [helper](#a-helper) shows its settings.
 
 ## What is shown as a value
 
@@ -85,14 +88,11 @@ mapping. A template is shown, not a control: **Explain** it from the step's menu
 
 Everything else that can be changed is one click away. **Add a value not listed…** at the foot lists it:
 
-- in a step: the **state** a trigger waits for or a condition checks, a sun trigger's offset, a **text** an action sends
-  (a message, a title, an option, an effect), each said by its step;
-- the automation's own **name**, **description**, and what happens **if it's started again while running** (and the most
-  runs at once, when it has that).
+- the **state** a trigger waits for or a condition checks, a sun trigger's offset, a **text** an action sends
+  (a message, a title, an option, an effect), each said by its step.
 
-Pick one and its control appears where it belongs: in its step's sentence, or under **Settings** at the foot. It stays
-for as long as the page is open. To keep it there for good, **pin it**. A value you changed stays in view until it's
-saved or discarded.
+Pick one and its control appears in its step's sentence. It stays for as long as the page is open. To keep it there
+for good, **pin it**. A value you changed stays in view until it's saved or discarded.
 
 ## Pinning a value or a step
 
@@ -133,6 +133,8 @@ it does there. If it can't be loaded, the step says so, and **Open in Home Assis
 - **Add trigger**, **Add condition** and **Add action** under each section are Home Assistant's own: its dialog picks
   the kind of step, and what it makes is added at the end of the section, open, ready to fill in.
 - A step's menu has **Move up**, **Move down**, **Duplicate** and **Delete this step**.
+- A step with others beside it has a **grip** at its start: drag it up or down among them. A line shows where it will
+  go. (A step moves within its own list: a trigger among the triggers, a step of an if among that if's steps.)
 
 All of it is your unsaved change until you save: **Review** lists steps added and removed, **Try in sandbox** runs the
 function with them, and **Discard changes** takes them all back.
@@ -150,6 +152,42 @@ function with them, and **Discard changes** takes them all back.
 - **Replace…** something the step names that's gone ([Replace](replace.md)).
 - **Make … a setting**, or **Make … fixed again** ([below](#make-this-a-setting)).
 - **Move up**, **Move down**, **Duplicate**, **Delete this step**.
+
+## Settings: name, description, run mode
+
+Under an automation's or script's steps, always there:
+
+- its **name** and **description**;
+- **If it's started again while running**: Single, Restart, Queued or Parallel, as in Home Assistant's own "Change
+  mode". With Queued or Parallel, **how many runs at once** appears (Home Assistant's 10 unless you set another);
+- for a script, its **icon**, with Home Assistant's own icon picker.
+
+Each has a pin, like any value.
+
+## A blueprint automation
+
+An automation made from a blueprint has no steps of its own to change: they are the blueprint's. Its Edit shows:
+
+- its **inputs**, each under the blueprint's own name with Home Assistant's own picker for it;
+- **What it does**: the blueprint filled in with the inputs as they are now, by Home Assistant itself, as the same
+  sentences any automation reads as. Change an input and it is read again a moment later. It is shown, not changed;
+- **Take control…** (Full manager): makes it an automation of its own. It asks first. The steps shown are saved into
+  the automation (your unsaved input changes included), its name and description stay, and it is no longer tied to
+  the blueprint, so a later change to the blueprint won't reach it. Then every step can be changed here. It is what
+  **Take control** in Home Assistant's own editor does, with one difference: the toolbar's **Undo** puts the blueprint
+  back.
+
+## A helper
+
+- **A helper made under Settings → Helpers with its own dialog** (a number, a text, a dropdown, a date and time, a
+  counter, a timer): its settings as in that dialog, and its **icon** with Home Assistant's own icon picker. Saved
+  through Home Assistant's own helper update.
+- **A helper set up through a form** (a template, a group, a min/max, a threshold, a derivative, a utility meter and
+  the like): **Home Assistant's own options form for it**, in the panel, with the same fields and the same words as
+  **Settings → Devices & services → Helpers → Options**. Opening it changes nothing; **Save** answers that form, as one
+  step for the toolbar's **Undo**, and only over what was read. It has no Try in sandbox. A helper whose options are
+  on more than one page says so and is opened in Home Assistant. The function's own Edit doesn't list these helpers:
+  each is edited in its own panel.
 
 ## The function's Edit
 
@@ -313,7 +351,9 @@ changes: it says so, and **✕** still closes it (keeping them).
 - **Make a new automation or script**: the toolbar's **Add** does that.
 - **Show the whole config as YAML**: a step's own menu has Home Assistant's **Edit in YAML** for that step, and **Open
   in Home Assistant** has it for the whole automation.
-- **A blueprint automation's steps**: they are the blueprint's. Its inputs are here.
+- **Change a blueprint automation's steps** while it is tied to its blueprint: they are the blueprint's.
+  [Take control](#a-blueprint-automation) first.
+- **A scene**: Home Assistant's scene editor captures what your devices are doing, which only it can do.
 - **Change something set up in YAML**: it's shown as it is, read only, and changed in its file.
 - **Change a saved version**: in a version's tab, Edit is read only. [Versions](versions.md) has its own way to make a
   version active.
