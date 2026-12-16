@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.37.0b10 (2026-12-16)
+## 0.37.0rc1 (2026-12-16)
 
 ### Added
 - **Edit: a helper set up through a form opens as Home Assistant's own options form.** A template, a group, a
