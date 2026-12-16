@@ -67,6 +67,9 @@ async function snapshot() {
   const [ents, devs, areas] = await ws({ type: 'config/entity_registry/list' }, { type: 'config/device_registry/list' }, { type: 'config/area_registry/list' });
   const reg = {
     ents: Object.fromEntries(ents.map((e) => [e.entity_id, fields(e, ENT_FIELDS)])),
+    // each entry's own id with its entity id: a test that renames an entity leaves it under another entity id, and the
+    // next suite on this Home Assistant looks for the old one (the weekly run's seven failures in e2e-tools)
+    entIds: Object.fromEntries(ents.map((e) => [e.id, e.entity_id])),
     devs: Object.fromEntries(devs.map((d) => [d.id, fields(d, DEV_FIELDS)])),
     areas: areas.map((a) => a.area_id),
     helpers: await helperIds(),
@@ -121,7 +124,14 @@ async function restore(snap) {
     for (const d of HELPERS) for (const id of nowHelpers[d]) if (!R.helpers[d].includes(id)) { await ws({ type: d + '/delete', [d + '_id']: id }).catch(() => {}); done.push(`deleted ${d} ${id}`); }
     for (const x of states) if (x.entity_id.startsWith('scene.') && x.attributes.id && !R.scenes.includes(x.attributes.id)) { await rest('DELETE', 'config/scene/config/' + encodeURIComponent(x.attributes.id)).catch(() => {}); done.push('deleted scene ' + x.attributes.id); }
     if (R.entries) for (const e of await ws({ type: 'config_entries/get' })) if (!R.entries.includes(e.entry_id) && ENTRY_HELPERS.has(e.domain)) { await rest('DELETE', 'config/config_entries/entry/' + encodeURIComponent(e.entry_id)).catch(() => {}); done.push(`deleted ${e.domain} helper ${e.title}`); }
-    const [ents, devs] = await ws({ type: 'config/entity_registry/list' }, { type: 'config/device_registry/list' });
+    let [ents, devs] = await ws({ type: 'config/entity_registry/list' }, { type: 'config/device_registry/list' });
+    // an entity renamed by the test gets its entity id back first (its other fields are put back under it below)
+    let renamed = 0;
+    for (const e of ents) {
+      const id0 = R.entIds && R.entIds[e.id];
+      if (id0 && id0 !== e.entity_id) { await ws({ type: 'config/entity_registry/update', entity_id: e.entity_id, new_entity_id: id0 }).then(() => { renamed++; done.push(`renamed ${e.entity_id} back to ${id0}`); }).catch(() => {}); }
+    }
+    if (renamed) { await new Promise((r) => setTimeout(r, 500)); ents = await ws({ type: 'config/entity_registry/list' }); }
     for (const e of ents) {
       const was = R.ents[e.entity_id];
       if (was && !same(fields(e, ENT_FIELDS), was)) { await ws(Object.assign({ type: 'config/entity_registry/update', entity_id: e.entity_id }, was)).catch(() => {}); done.push('put back the registry entry of ' + e.entity_id); }

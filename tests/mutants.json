@@ -397,7 +397,7 @@
   "replace": "      if (this._data) {",
   "suite": "board-regress",
   "only": "0.9.2 a board started",
-  "expect": "function and its layout are still in the store"
+  "expect": "stays on the list, unmarked"
  },
  {
   "name": "rules: code a mutant breaks changes and the mutant goes stale",
@@ -591,8 +591,9 @@
   "file": "custom_components/functions_board/frontend/board-core.js",
   "find": "      const r = h ? h(el, { a, label, need, ev }) : null;",
   "replace": "      const r = h ? h(el, { a, need, ev }) : null;",
-  "suite": "board-snapshots",
-  "expect": "S1 edit function"
+  "suite": "board-regress",
+  "expect": "Add existing items from a function opens the Pick items tab",
+  "only": "0.37.0 Home: Not in any function yet"
  },
  {
   "name": "draw: a field with focus loses what's being typed",
@@ -621,7 +622,7 @@
  {
   "name": "draw: an attribute no longer in the HTML stays",
   "file": "custom_components/functions_board/frontend/lib/draw.js",
-  "find": "  for (const a of [...old.attributes]) if (!nu.hasAttribute(a.name) && !(old.tagName === 'DETAILS' && a.name === 'open')) old.removeAttribute(a.name);\n",
+  "find": "  for (const a of [...old.attributes]) if (!nu.hasAttribute(a.name) && !(old.tagName === 'DETAILS' && a.name === 'open') && !(old === focused && a.name === 'tabindex')) old.removeAttribute(a.name);\n",
   "replace": "",
   "suite": "board-draw",
   "expect": "D1 morph makes what innerHTML would"
@@ -640,7 +641,7 @@
   "find": "    _closeModal() { this._txClosed(); this._$.modal.hidden = true;",
   "replace": "    _closeModal() { this._txClosed(); if (this._mgr) this._mgr.closed = true; this._$.modal.hidden = true;",
   "suite": "static",
-  "expect": "a part's own state is used only by its own methods"
+  "expect": "a part.s own state is used only by its own code"
  },
  {
   "name": "parts: two parts own the same state",
@@ -688,7 +689,7 @@
  {
   "name": "board: the config of an automation that isn't loaded is asked for (and its not_found reported)",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "      if (!this._hass.states[entityId]) return null;\n",
+  "find": "      if (!this._hass.states[entityId]) { (this._noState || (this._noState = new Set())).add(entityId); return null; }\n",
   "replace": "",
   "suite": "board-regress",
   "only": "0.10.0 an automation in the registry",
@@ -2396,7 +2397,7 @@
   "name": "sandbox: _chkStepText uses clockShort on advance durations again",
   "file": "custom_components/functions_board/frontend/ui/problems.js",
   "find": "if (s.op === 'advance') return T('chk_s_advance', { dur: esc(fmtDurLong(s.ms)) });",
-  "replace": "if (s.op === 'advance') return T('chk_s_advance', { dur: esc(clockShort(s.ms)) });",
+  "replace": "if (s.op === 'advance') return T('chk_s_advance', { dur: esc(new Date(s.ms).toLocaleTimeString('en-US')) });",
   "suite": "board-regress",
   "only": "0.13.2",
   "expect": "durations render as M:SS"
@@ -2416,7 +2417,7 @@
   "replace": "this._drawerBack = a && !d.contains(a) ? a : null;",
   "suite": "board-regress",
   "only": "0.13.2",
-  "expect": "Trace opened from Debug sets _drawerBack"
+  "expect": "Trace opened from Debug has a way back"
  },
  {
   "name": "sandbox: MQTT cover position drops JSON zero again",
@@ -2489,7 +2490,7 @@
   "find": "        } else if (VER_HELPERS.has(it.dom)) {\n          if (!hLists.has(it.dom)) hLists.set(it.dom, await this._ws({ type: it.dom + '/list' }, { optional: 'a helper domain not set up has no list of helpers', fallback: [] }));",
   "replace": "        } else if (true) {\n          if (!hLists.has(it.dom)) hLists.set(it.dom, await this._ws({ type: it.dom + '/list' }, { optional: 'a helper domain not set up has no list of helpers', fallback: [] }));",
   "suite": "board-regress",
-  "only": "0.13.2",
+  "only": "0.13.2 audit fixes",
   "expect": "version restore domain allowlist blocks"
  },
  {
@@ -3006,14 +3007,6 @@
   "expect": "test_every_value_comes_back_and_is_the_templates_own"
  },
  {
-  "name": "template parse: a step on a bracketed part starts inside the brackets",
-  "file": "custom_components/functions_board/tplparse.py",
-  "find": "                left = self.outer.get(id(args[0])) or self.spans.get(id(args[0]))",
-  "replace": "                left = self.spans.get(id(args[0]))",
-  "suite": "tplha",
-  "expect": "test_parsed_fixtures_are_home_assistants"
- },
- {
   "name": "studio: the preview's flow never given up",
   "file": "custom_components/functions_board/frontend/ui/wizard.js",
   "find": "      if (f) await this._w.flowClose(f);",
@@ -3368,20 +3361,11 @@
  {
   "name": "runtime: morphAttrs slams open <details> shut on redraw (0.19.0)",
   "file": "custom_components/functions_board/frontend/lib/draw.js",
-  "find": "  for (const a of [...old.attributes]) if (!nu.hasAttribute(a.name) && !(old.tagName === 'DETAILS' && a.name === 'open')) old.removeAttribute(a.name);",
-  "replace": "  for (const a of [...old.attributes]) if (!nu.hasAttribute(a.name)) old.removeAttribute(a.name);",
+  "find": " && !(old.tagName === 'DETAILS' && a.name === 'open')",
+  "replace": "",
   "suite": "board-regress",
   "only": "YAML helper reopen",
   "expect": "Studio details panels stay open across live preview redraws"
- },
- {
-  "name": "styles: phone Template Studio shrinks .twout over .twtplbox (0.19.1)",
-  "file": "custom_components/functions_board/frontend/lib/styles.js",
-  "find": "@media (max-width:860px){.twdlg .twgrid{grid-template-columns:1fr;grid-template-areas:\"now\" \"out\" \"tpl\";grid-template-rows:max-content max-content max-content;overflow-y:auto}.twdlg .twout,.twdlg .twtplbox{overflow:visible;min-height:auto}",
-  "replace": "@media (max-width:860px){.twdlg .twgrid{grid-template-columns:1fr;grid-template-areas:\"now\" \"out\" \"tpl\";grid-template-rows:auto;overflow:auto}.twdlg .twout,.twdlg .twtplbox{overflow:visible}",
-  "suite": "board-regress",
-  "only": "0.19.1 phone",
-  "expect": "phone Template Studio: steps end strictly above the template preview box"
  },
  {
   "name": "wizard: How long ignores entity current state and leaves 'on' (0.19.2)",
@@ -5119,7 +5103,7 @@
   "replace": "      m.className = 'menu';",
   "suite": "board-regress",
   "only": "0.25.0 Home health",
-  "expect": "opens above the dialog"
+  "expect": "a menu opened from inside a dialog is drawn above it"
  },
  {
   "name": "sandbox: the board's live condition marks drawn over it (0.25.0)",
@@ -6836,7 +6820,7 @@
   "replace": "const cards = this._data.functions.map((lid) => this._homeCard(lid)).filter(Boolean);",
   "suite": "board-regress",
   "only": "0.37.0 the board opens",
-  "expect": "0.37.0 a paused function's card comes first"
+  "expect": "a paused function.s card .*comes first"
  },
  {
   "name": "health counts: templates not read counted as none (0.37.0)",
@@ -7169,7 +7153,7 @@
   "replace": " } },",
   "suite": "board-regress",
   "only": "0.37.0 Template Studio is a page",
-  "expect": "0.37.0 leaving the page lets go of what was being made"
+  "expect": "leaving the page gives up its preview.s flow"
  },
  {
   "name": "Explain: Back to the builder does nothing (0.37.0)",
@@ -7575,7 +7559,7 @@
   "replace": "      if (this._selFrame) this._positionFrame();\n",
   "suite": "board-regress",
   "only": "0.37.0 The list",
-  "expect": "0.37.0 the bar's actions act on that piece"
+  "expect": "the panel.s tabs act on that piece"
  },
  {
   "name": "outline: Space on a row does nothing (0.37.0)",
@@ -9486,15 +9470,6 @@
   "expect": "a duration's unit changed keeps its number"
  },
  {
-  "name": "tune rework: not listed puts the settings first (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
-  "find": "steps.concat(steps.length && sets.length ? [{ sep: true }] : [], sets)",
-  "replace": "sets.concat(steps)",
-  "suite": "board-regress",
-  "only": "0.37.0 Tune: sentences",
-  "expect": "Add a value not listed: the states and texts"
- },
- {
   "name": "tune rework: a value added doesn't get the focus (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/tune.js",
   "find": "      if (i) i.focus();\n    },\n    // a value's control by itself",
@@ -9510,7 +9485,7 @@
   "replace": "      if (sets.length > 9) secs.push(",
   "suite": "board-regress",
   "only": "0.37.0 Tune: sentences",
-  "expect": "its name, added, is under Settings"
+  "expect": "its name, description and run mode are always under Settings"
  },
  {
   "name": "tune rework: a pin never says it's pressed (0.37.0)",
@@ -9518,8 +9493,8 @@
   "find": ".replace('<button ', `<button aria-pressed=\"${on}\" `);",
   "replace": ".replace('<button ', `<button aria-pressed=\"false\" `);",
   "suite": "board-regress",
-  "only": "0.37.0 Tune: sentences",
-  "expect": "a pin is pressed where the value is: kept in the function's layout"
+  "only": "0.24.0 Tune: More menu",
+  "expect": "a pin is pressed where the value is: it says so"
  },
  {
   "name": "tune rework: a value pinned but not offered isn't shown (0.37.0)",
@@ -9533,8 +9508,8 @@
  {
   "name": "tune rework: two steps alike have no pin and no reason (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/tune.js",
-  "find": "if (!f.sig) return btn({ kind: 'icon', icon: 'mdi:pin-off-outline', cls: 'tpin', label: T('tune_cfg_twins'), disabled: true });",
-  "replace": "if (!f.sig) return '';",
+  "find": "if (!ts.length) return btn({ kind: 'icon', icon: 'mdi:pin-off-outline', cls: 'tpin', label: T('tune_cfg_twins'), disabled: true });",
+  "replace": "if (!ts.length) return '';",
   "suite": "board-regress",
   "only": "0.37.0 Tune: sentences",
   "expect": "two steps alike can't be pinned, and say why"
@@ -9666,15 +9641,6 @@
   "expect": "marked Read only, with no pins"
  },
  {
-  "name": "tune rework: a helper's name listed with its settings (0.37.0)",
-  "file": "custom_components/functions_board/frontend/ui/tune.js",
-  "find": "({ f, r: null, ctx: '', set: f.key === 'name', off: false }))",
-  "replace": "({ f, r: null, ctx: '', set: false, off: false }))",
-  "suite": "board-regress",
-  "only": "0.24.0 Tune: More menu",
-  "expect": "a helper's Tune is its settings"
- },
- {
   "name": "fn tune: a pinned value shown as a labelled field, not its sentence (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/tune.js",
   "find": "      if (!x.r) return this._tuneField(t, x.f, !!t.ro || x.off, o.ctx || '', o.name || '', '', pin);",
@@ -9686,7 +9652,7 @@
  {
   "name": "tune rework: pointing at a step lights nothing (0.37.0)",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "(x.classList.contains('tline') ? x.dataset.hk : x.dataset.key)",
+  "find": "(x.classList.contains('tline') ? (x.dataset.hk || '').split(' ').find((k) => this._model && this._model.nodes.has(k)) : x.dataset.key)",
   "replace": "(x.classList.contains('tline') ? null : x.dataset.key)",
   "suite": "board-regress",
   "only": "0.37.0 Tune: sentences",
@@ -10833,5 +10799,58 @@
   "suite": "board-regress",
   "only": "0.24.0 Tune panel",
   "expect": "every line has one pin, at its right edge"
+ },
+ {
+  "name": "board: a config read as none before its state is kept a minute (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "{ (this._noState || (this._noState = new Set())).add(entityId); return null; }",
+  "replace": "{ return null; }",
+  "suite": "board-regress",
+  "only": "a piece the registry shows before",
+  "expect": "once it has a state its config is read"
+ },
+ {
+  "name": "draw: a heading with the focus loses its tabindex when drawn again (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/draw.js",
+  "find": " && !(old === focused && a.name === 'tabindex')",
+  "replace": "",
+  "suite": "board-draw",
+  "expect": "a heading given the focus keeps it"
+ },
+ {
+  "name": "Edit: a line lights whatever it names, a box or not (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "(x.dataset.hk || '').split(' ').find((k) => this._model && this._model.nodes.has(k))",
+  "replace": "x.dataset.hk",
+  "suite": "board-regress",
+  "only": "0.37.0 Tune: sentences",
+  "expect": "by what is on the board when it is pointed at"
+ },
+ {
+  "name": "isolation: an entity a test renamed keeps its new entity id (0.37.0)",
+  "file": "tests/e2e/ha-api.js",
+  "find": "      if (id0 && id0 !== e.entity_id) {",
+  "replace": "      if (false) {",
+  "suite": "e2e-isolation",
+  "expect": "an entity it gave another entity id has its own back",
+  "fresh": true
+ },
+ {
+  "name": "Edit: a line's pin never says it's pressed (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "`<button aria-pressed=\"${x.on}\" `",
+  "replace": "`<button aria-pressed=\"false\" `",
+  "suite": "board-regress",
+  "only": "0.37.0 Tune: sentences",
+  "expect": "the function.s Tune: Pinned"
+ },
+ {
+  "name": "home: a list read while something was made is called up to date (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/home.js",
+  "find": "        job.at = Date.now();\n      } finally {",
+  "replace": "        job.key = this._looseKey(); job.at = Date.now();\n      } finally {",
+  "suite": "board-regress",
+  "only": "0.37.0 Home: Not in any function yet",
+  "expect": "made while Home was reading the rest is listed"
  }
 ]

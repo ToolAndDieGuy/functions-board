@@ -505,7 +505,9 @@ export const tunePart = {
       }).join('');
       // (0.37.0) one pin a line, always at its right edge
       const pin = o.pins ? this._tuneLinePin(t, r, o.pin === 'step' ? [] : fs, o.label, plain, o.pin) : '';
-      const ents = this._tuneEnts(r.node), hk = ents.find((k) => this._model && this._model.nodes.has(k)) || '';
+      // (0.37.0rc3: every entity the step names; which of them is a box is settled when the line is pointed at, since
+      // the board may not have drawn them all yet when the panel is)
+      const ents = this._tuneEnts(r.node), hk = ents.join(' ');
       const bad = o.broken ? ents.filter((k) => o.broken.has(k)) : [];
       const tags = (r.on ? '' : tag(T('tune_off'), 'neutral')) + (bad.length ? tag(T('tune_missing'), 'red') : '');
       const more = !o.nomenu && this._tuneStepItems(t, r, o.label, bad).length ? btn({ kind: 'icon', act: 'tune-step', icon: 'mdi:dots-vertical', cls: 'tmore', data: { k: t.key, p: pathKey(r.path) }, label: T('tune_step_more', { step: plain }) }) : '';

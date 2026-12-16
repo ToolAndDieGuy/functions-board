@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- **The keyboard's focus was lost when Edit opened from a box** (Enter, or a double-click) and the automation's config
+  had to be read first, which is the usual case. The focus now stays on the panel's title, so Tab goes on from there.
+- **A new automation or script could be read as having no config for up to a minute**, when the board saw it in Home
+  Assistant's registry a moment before it had a state: its arrows were missing, and Versions' Make active said it
+  couldn't be read. Its config is asked again as soon as its state is there.
+- **Home: an automation made while Home was still reading the others** was left out of "Not in any function yet" for up
+  to ten minutes. Home looks again when that read is done.
+- Edit: pointing at a step lights the box it names also when that box was drawn after the panel.
+
 ## 0.37.0rc2 (2026-12-16)
 
 

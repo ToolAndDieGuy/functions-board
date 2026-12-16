@@ -45,6 +45,14 @@ test('morph', async ({ browser }) => {
     const m = box.querySelector('[data-label="morning"]');
     morph(box, '<button data-act="fn-menu" data-label="morning">m</button>');
     out.d2b = box.firstElementChild === m;
+    // D2c: a heading made focusable to take the focus (the drawer's title) is still focused after it is drawn again
+    morph(box, '<div class="dhead"><span class="dtitle">Reading</span></div><p>wait</p>');
+    const h = box.querySelector('.dtitle'); h.tabIndex = -1; h.focus();
+    morph(box, '<div class="dhead"><span class="dtitle">Garage</span><button data-act="close">x</button></div><section>all of it</section>');
+    out.d2c = { same: box.querySelector('.dtitle') === h, focus: root.activeElement === h, text: h.textContent };
+    h.blur();
+    morph(box, '<div class="dhead"><span class="dtitle">Garage</span></div>');
+    out.d2c.after = h.hasAttribute('tabindex');
     // D3: form fields
     morph(box, '<input name="a" value="one"><input name="b" value="two"><input type="checkbox" name="c" checked><select name="s"><option value="x">x</option><option value="y" selected>y</option></select><textarea name="t">t1</textarea>');
     const a = box.querySelector('[name=a]'), b = box.querySelector('[name=b]'), c = box.querySelector('[name=c]'), sel = box.querySelector('select'), ta = box.querySelector('textarea');
@@ -63,6 +71,7 @@ test('morph', async ({ browser }) => {
   check('D2 an element still there is the same element, though moved and changed', r.d2.sameOne && r.d2.sameTwo && r.d2.order === 'two,zero,one' && r.d2.text === '2!' && r.d2.cls === 'moved', r.d2);
   check('D2 ... it keeps focus, its scrolled place and a listener put on it', r.d2.focus && r.d2.scroll === 120 && r.d2.heard === 1, r.d2);
   check('D2 buttons alike but for what they\'re for (data-label) are told apart', r.d2b === true);
+  check('D2 a heading given the focus keeps it when it is drawn again (its tabindex stays while it has the focus, and goes after)', r.d2c.same && r.d2c.focus && r.d2c.text === 'Garage' && r.d2c.after === false, r.d2c);
   check('D3 a form field without focus gets the value its HTML gives it (as innerHTML would)', r.d3.a === 'one' && r.d3.c === true && r.d3.s === 'y' && r.d3.t === 't1' && r.d3.same, r.d3);
   check('D3 ... the one with focus keeps what\'s being typed', r.d3.b === 'typed in b', r.d3);
   check('D4 an <svg>\'s content is put whole, in the SVG namespace', r.d4.shown && r.d4.ns === 'http://www.w3.org/2000/svg', r.d4);

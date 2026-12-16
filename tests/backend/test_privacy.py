@@ -108,7 +108,7 @@ async def _fill(hass: HomeAssistant, ws, home: dict[str, str]) -> str:
         "pins": [{"k": "automation.bramblewood_left_open", "sig": f"trigger|state|{home['door']}#for", "name": "Bramblewood quiet time"}],
         # the notification builder's spec (0.11.3): what it says, who gets it, a phone by its mobile app action, a tag
         "builders": {"script.bramblewood_notify": {"kind": "notify", "spec": {
-            "title": "Bramblewood", "message": NOTE, "say": "Sam, the bramblewood door is open", "tag": "bramblewood",
+            "title": "Bramblewood", "message": NOTE, "say": "Sam, the bramblewood door is open, the side gate too", "tag": "bramblewood",
             "phones": [{"svc": "mobile_app_bramblewood_phone", "os": "ios", "name": "Bramblewood phone"}],
             "people": [{"id": "person.bramblewood_sam", "away": True, "phones": [{"svc": "mobile_app_bramblewood_pixel", "os": "android", "name": "Bramblewood pixel"}]}],
             "speakers": ["media_player.bramblewood_kitchen"], "tts": "tts.bramblewood_voice",
@@ -148,6 +148,8 @@ async def test_anonymised_diagnostics_keep_shape_not_names(hass: HomeAssistant, 
     dump = json.dumps(d)
     import re as _re  # noqa: PLC0415
     assert _leaks(dump) == [], [m.group(0) for m in _re.finditer(r".{0,60}bramblewood.{0,30}", dump, _re.I)][:8]
+    # (what the builder says aloud is someone's own words, whole: not only the names in it)
+    assert "the side gate too" not in dump
     assert home["device"] not in dump and home["area"] not in dump and home["label"] not in dump
     # a recipe's words go, its shape stays (0.16.1)
     assert "elspeth" not in dump.lower(), [l for l in dump.splitlines() if "lspeth" in l][:3]
