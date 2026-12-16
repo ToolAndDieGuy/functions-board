@@ -644,9 +644,9 @@
  },
  {
   "name": "parts: two parts own the same state",
-  "file": "custom_components/functions_board/frontend/lib/runtime.js",
-  "find": "  list: { owns: ['_findQ'], table: 'list' },",
-  "replace": "  list: { owns: ['_findQ', '_mgr'], table: 'list' },",
+  "file": "custom_components/functions_board/frontend/lib/registry.js",
+  "find": "    owns: ['_findQ'], table: 'list',",
+  "replace": "    owns: ['_findQ', '_mgr'], table: 'list',",
   "suite": "static",
   "expect": "no state is owned by two parts"
  },
@@ -9691,5 +9691,129 @@
   "suite": "board-regress",
   "only": "0.37.0 Tune: sentences",
   "expect": "pointing at a step lights the box it names"
+ },
+ {
+  "name": "registry: a part uses what another doesn't offer (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "      this._inspAt(n.key, 'tune');",
+  "replace": "      this._inspAt(n.key, 'tune'); this._inspTabsOf(n);",
+  "suite": "static",
+  "expect": "a part uses only what another part \\(or core\\) offers"
+ },
+ {
+  "name": "registry: a part offers what nobody uses (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/registry.js",
+  "find": "    offers: ['_captureMatch',",
+  "replace": "    offers: ['_aNobody', '_captureMatch',",
+  "suite": "static",
+  "expect": "everything a part offers is a method of its own that another part uses"
+ },
+ {
+  "name": "registry: what a part offers out of order (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/registry.js",
+  "find": "    offers: ['_captureMatch', '_captured',",
+  "replace": "    offers: ['_captured', '_captureMatch',",
+  "suite": "static",
+  "expect": "what a part offers is listed in order, each once"
+ },
+ {
+  "name": "registry: the log misses a use (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/registry.js",
+  "find": "    cause: ['_causeGo'],\n    debug: ['_dbgStep'],",
+  "replace": "    debug: ['_dbgStep'],",
+  "suite": "static",
+  "expect": "USES in lib/registry.js is what the code does"
+ },
+ {
+  "name": "registry: a new use not logged (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/timeline.js",
+  "find": "this._causeGo(",
+  "replace": "this._causeGo( this._causeBack && ",
+  "suite": "static",
+  "expect": "USES in lib/registry.js is what the code does"
+ },
+ {
+  "name": "registry: the library's imports log is stale (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/registry.js",
+  "find": "  'link': ['clock'],",
+  "replace": "  'link': [],",
+  "suite": "static",
+  "expect": "LIBS in lib/registry.js is what the library imports"
+ },
+ {
+  "name": "registry: an import cycle not named (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/registry.js",
+  "find": "export const CYCLES = [['setting', 'tune']];",
+  "replace": "export const CYCLES = [];",
+  "suite": "static",
+  "expect": "the library has no import cycle but the ones the registry names"
+ },
+ {
+  "name": "registry: a UI part imports another part (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/timeline.js",
+  "find": "import { btn, esc, T } from '../lib/index.js';\n",
+  "replace": "import { btn, esc, T } from '../lib/index.js';\nimport { tunePart } from './tune.js';\n",
+  "suite": "static",
+  "expect": "a UI part imports the library's index and nothing else"
+ },
+ {
+  "name": "registry: a service made in a part (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/snaps.js",
+  "find": "    _snapOpen() { this._showPage(",
+  "replace": "    _snapOpen() { void new Clock(); this._showPage(",
+  "suite": "static",
+  "expect": "the services are made in core's wiring and nowhere else"
+ },
+ {
+  "name": "registry: a method reached by a computed name (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "      this._inspAt(n.key, 'tune');",
+  "replace": "      this['_inspAt'](n.key, 'tune');",
+  "suite": "static",
+  "expect": "no method of the board is reached by a computed name"
+ },
+ {
+  "name": "registry: the board loads the registry (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/index.js",
+  "find": "export * from './runtime.js';",
+  "replace": "export * from './runtime.js';\nexport * from './registry.js';",
+  "suite": "static",
+  "expect": "nothing loads the registry in the browser"
+ },
+ {
+  "name": "trace: a part's calls to itself reported (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/mix.js",
+  "find": "      if (from && from !== part) sink(from, part, name);",
+  "replace": "      if (from) sink(from, part, name);",
+  "suite": "board-regress",
+  "only": "0.37.0 The registry",
+  "expect": "the trace reports each call from one part into another, in order"
+ },
+ {
+  "name": "trace: turned off, it goes on (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/mix.js",
+  "find": "  return () => { undo.forEach((u) => u()); undo.length = 0; };",
+  "replace": "  return () => {};",
+  "suite": "board-regress",
+  "only": "0.37.0 The registry",
+  "expect": "only while it is on"
+ },
+ {
+  "name": "trace: what a service calls back is the caller's (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/mix.js",
+  "find": "      v[name] = function (...args) { stack.push('core'); try { return fn.apply(this, args); } finally { stack.pop(); } };",
+  "replace": "      v[name] = fn;",
+  "suite": "board-regress",
+  "only": "0.37.0 The registry",
+  "expect": "every call a part made into another during a tour of the board is in the map"
+ },
+ {
+  "name": "trace: the board doesn't know its parts (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/mix.js",
+  "find": "  BoardClass.partOf = seen;",
+  "replace": "  BoardClass.partOf = new Map();",
+  "suite": "board-regress",
+  "only": "0.37.0 The registry",
+  "expect": "the board knows which part each method is in"
  }
 ]

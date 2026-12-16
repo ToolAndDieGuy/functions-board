@@ -474,7 +474,7 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
 // 0.10.0 & Phase 3: the board's parts (PARTS): each part lives in its own ui/<part>.js file (core in board-core.js),
 // and each part's own state is used only by its own methods (and by its view's action table)
 {
-  const { PARTS } = require('./lib/board-lib');
+  const { PARTS } = require(path.join(FRONT, 'lib', 'registry.js'));
   const owner = new Map();
   Object.entries(PARTS).forEach(([p, d]) => d.owns.forEach((f) => owner.set(f, p)));
   const tablePart = new Map(Object.entries(PARTS).filter(([, d]) => d.table).map(([p, d]) => [d.table, p]));
@@ -500,6 +500,55 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
   check('a part\'s own state is used only by its own methods and its view\'s actions', bad.length === 0, bad.slice(0, 10));
   const twice = [...owner.keys()].filter((f) => Object.values(PARTS).filter((d) => d.owns.includes(f)).length > 1);
   check('no state is owned by two parts', twice.length === 0, twice);
+}
+
+// 0.37.0 the registry (lib/registry.js): the board's map. Every part says what it offers the others (its public
+// surface, by hand); what each uses of the others is logged there by scripts/gen_registry.js. The code is held to
+// both: a use of something not offered fails, an offer nobody uses fails, and a log that isn't what the code does
+// fails. The library's imports are logged the same way, with its cycles named; the services are made in core's
+// wiring only. (tests/lib/depscan.js reads the code for this and for the generator.)
+{
+  const { PARTS, CORE, USES, LIBS, SERVICES, MAKES, CYCLES } = require(path.join(FRONT, 'lib', 'registry.js'));
+  const { scanParts, scanLibs, cycles, boardFiles: readBoard } = require('./lib/depscan');
+  const scan = scanParts(readBoard(), PARTS), libs = scanLibs();
+  const offers = (p) => (p === 'core' ? CORE.offers : (PARTS[p] || {}).offers) || [];
+  const names = ['core', ...Object.keys(PARTS)];
+  check('the registry names every part, each with what it owns and offers', Object.values(PARTS).every((d) => Array.isArray(d.owns) && Array.isArray(d.offers)) && Array.isArray(CORE.offers) && scan.partOf.size > 1000 && scan.sites.length > 800, { methods: scan.partOf.size, uses: scan.sites.length });
+  const notOffered = scan.sites.filter((x) => !offers(x.to).includes(x.method)).map((x) => `${x.from} uses ${x.to}'s ${x.method} (${x.at}): not in what ${x.to} offers`);
+  check('a part uses only what another part (or core) offers: its public surface in lib/registry.js', notOffered.length === 0, notOffered.slice(0, 10));
+  const used = new Set(scan.sites.map((x) => x.to + '.' + x.method));
+  const stale = names.flatMap((p) => offers(p).filter((m) => scan.partOf.get(m) !== p || !used.has(p + '.' + m)).map((m) => `${p} offers ${m}: ${scan.partOf.get(m) !== p ? 'not a method of its own' : 'nothing else uses it'}`));
+  check('everything a part offers is a method of its own that another part uses (a surface no wider than it is used)', stale.length === 0, stale.slice(0, 10));
+  const untidy = names.filter((p) => offers(p).some((m, i, a) => i && a[i - 1] >= m));
+  check('what a part offers is listed in order, each once', untidy.length === 0, untidy);
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const drift = [];
+  new Set([...Object.keys(USES), ...Object.keys(scan.uses)]).forEach((p) => new Set([...Object.keys(USES[p] || {}), ...Object.keys(scan.uses[p] || {})]).forEach((t) => {
+    const a = (USES[p] || {})[t] || [], b = (scan.uses[p] || {})[t] || [];
+    b.filter((m) => !a.includes(m)).forEach((m) => drift.push(`${p} uses ${t}'s ${m}: not in the log`));
+    a.filter((m) => !b.includes(m)).forEach((m) => drift.push(`${p} no longer uses ${t}'s ${m}: still in the log`));
+  }));
+  check('USES in lib/registry.js is what the code does: every use one part makes of another, by name (node scripts/gen_registry.js rewrites it)', same(USES, scan.uses), drift.slice(0, 10));
+  const libDrift = [...new Set([...Object.keys(LIBS), ...Object.keys(libs)])].filter((m) => !same(LIBS[m], libs[m])).map((m) => `${m}: logged ${JSON.stringify(LIBS[m])}, imports ${JSON.stringify(libs[m])}`);
+  check('LIBS in lib/registry.js is what the library imports, module by module (node scripts/gen_registry.js rewrites it)', same(LIBS, libs), libDrift.slice(0, 10));
+  const cyc = cycles(libs), newCyc = cyc.filter((c) => !CYCLES.some((k) => same(k, c))), goneCyc = CYCLES.filter((k) => !cyc.some((c) => same(k, c)));
+  check('the library has no import cycle but the ones the registry names, and names none it no longer has', newCyc.length === 0 && goneCyc.length === 0, { newCyc, goneCyc });
+  // a UI part and core import the library's index and nothing else; the library never imports the board's class
+  const imports = (text) => [...text.matchAll(/^import\b[^'"\n]*?from\s+'([^']+)'/gm)].map((m) => m[1]);
+  const wrongUi = uiFiles.filter((f) => !same(imports(f.text), ['../lib/index.js'])).map((f) => f.rel);
+  const libUp = Object.entries(libs).filter(([, d]) => d.some((x) => x.startsWith('../') || /board-core|functions-board/.test(x))).map(([m]) => m);
+  check('a UI part imports the library\'s index and nothing else (never core or another part); core the same; the library imports neither',
+    wrongUi.length === 0 && same(imports(coreSrc), ['./lib/index.js']) && libUp.length === 0, { wrongUi, core: imports(coreSrc), libUp });
+  // the services: made in core's wiring (_init, and _rec for a Recorder), nowhere else
+  const made = [];
+  allFiles.forEach((f) => { for (const m of f.text.replace(/^\s*\/\/.*$/gm, '').matchAll(/\bnew (\w+)\(/g)) if (SERVICES.includes(m[1])) made.push([f.rel, m[1]]); });
+  const elsewhere = made.filter(([rel, cl]) => rel !== 'board-core.js' && !((MAKES[rel.replace(/^lib\//, '').replace(/\.js$/, '')] || []).includes(cl))).map((x) => x.join(': new '));
+  const i0 = coreSrc.indexOf('    _init() {'), i1 = coreSrc.indexOf('\n    }\n', i0), wiring = coreSrc.slice(i0, i1);
+  const outside = SERVICES.filter((cl) => cl !== 'Recorder' && (coreSrc.match(new RegExp('\\bnew ' + cl + '\\(', 'g')) || []).length !== (wiring.match(new RegExp('\\bnew ' + cl + '\\(', 'g')) || []).length);
+  check('the services are made in core\'s wiring and nowhere else (a default of a service\'s own is named in MAKES)', elsewhere.length === 0 && outside.length === 0 && i0 > 0 && SERVICES.every((cl) => made.some((x) => x[1] === cl)), { elsewhere, outside });
+  check('no method of the board is reached by a computed name (so the map reads every use)', !/this\[[^\]]+\]\s*\(/.test(cls), null);
+  const loads = mainFiles.filter((f) => f.rel !== 'lib/registry.js' && /registry\.js/.test(f.text.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, ''))).map((f) => f.rel);
+  check('nothing loads the registry in the browser: it is for people, the tests and the tools', loads.length === 0, loads);
 }
 
 // 0.10.0: every mutant's text is in its file exactly once, checked on every push

@@ -40,7 +40,8 @@ tests of its logic in Node (layer 2) and mutants that break each rule (`tests/mu
 | The write gateway (0.22.0) | `class Writer`, `this._w` | every change to Home Assistant through it (`_ws` and `_api` refuse one; the board has no `_svc`); Full manager checked there; the hook before a write; one driver for setup flows; create-and-find | `writer.test.js`; the rules; regress cases (0.22.0) |
 | Actions | `_actionTables()` | every action named by a button has a handler, every handler is named, none in two tables; one place makes undo steps | the rules; the snapshots |
 | Drawing | `morph()`, `this._put` | the working views drawn in place | `board/draw.test.js`; the focus regress cases |
-| Parts | `PARTS`, `part:` blocks | every method in a part; no part uses another's state | the rules |
+| Parts | `PARTS` in `lib/registry.js`, `part:` blocks | every method in a part; no part uses another's state | the rules |
+| The registry (0.37.0) | `lib/registry.js`: what each part offers (by hand) and uses (`USES`, written by `scripts/gen_registry.js`), the library's imports (`LIBS`) | a part uses only what another offers; nothing offered that isn't used; the log is what the code does; no import cycle but the ones named; a UI part imports the library's index only; the services made in core's wiring only; no method reached by a computed name | the rules (`tests/lib/depscan.js` reads the code); a regress case: the trace (`FunctionsBoard.trace`) on a tour of the board reports no call a part makes that the map lacks |
 
 Before a build like this one goes onto a real Home Assistant, `scripts/compare-builds.js` builds every function there
 with the installed board and the new one, side by side, and their counts must match.

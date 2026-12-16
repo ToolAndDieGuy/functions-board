@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- **Under the hood: the board's parts say what they offer each other.** One file (`lib/registry.js`) is the map of
+  the board's code: what each part offers the others, and a log, written from the code, of what each uses. The tests
+  hold the code to it, so a new dependency between two parts is a visible line in a change. Nothing changes on
+  screen, and the browser never loads the file.
+
 ## 0.37.0b7 (2026-12-15)
 
 ### Added
