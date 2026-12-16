@@ -1,28 +1,6 @@
 # Changelog
 
-## Unreleased
-
-### Fixed (from a first evening with the pre-release on a phone)
-- **On a phone the header ran off the screen's edge**: Board | List and Undo, Redo were pushed out of sight by the Home
-  Assistant app's menu button or a long name. They now go on a line of their own under the name when there isn't room.
-- **Home health strung a row down the page a letter at a time** once it had read everything: a row with a long button
-  left its words no room. A row's words now always keep their room, everywhere; its buttons go under them when needed.
-- **A function was called Paused when it wasn't**: Home said so for any function the board's Pause had ever been used
-  on and not resumed, even with its automations on again. Paused now means the board's own Pause turned automations off
-  and they are all still off.
-
-### Changed
-- **The sandbox's saved checks are a tab of their own**, beside Timeline, States, Explore and Coverage, with their
-  number on it and the same list as the function's Checks tab. They were a block pinned over the timeline. **Save as a
-  check** is beside **Undo** once you've done something, and at the top of the tab.
-- **On a phone the sandbox leaves the timeline most of the screen**: its explanation is behind the **i** button and its
-  controls take about a third.
-- **What stays put now looks it**: wherever a head, a row of tabs or a foot stays in place while a list scrolls under
-  it, it has a solid ground and casts a soft edge onto the list.
-- **Sort into functions (the import) is back in the left column**, always there. It had been reachable only from Home
-  while something was unsorted, and from a function's Add menu.
-
-## 0.37.0b5 (2026-12-15)
+## 0.37.0b6 (2026-12-15)
 
 ### Added
 - **A box's Tune, History and Where used are tabs of one panel**, with a new **Overview** first: what the box is and
@@ -54,6 +32,15 @@
   nothing). The month counts from this version on. Restart Home Assistant after updating for this part to show.
 
 ### Changed
+- **The sandbox's saved checks are a tab of their own**, beside Timeline, States, Explore and Coverage, with their
+  number on it and the same list as the function's Checks tab. They were a block pinned over the timeline. **Save as a
+  check** is beside **Undo** once you've done something, and at the top of the tab.
+- **On a phone the sandbox leaves the timeline most of the screen**: its explanation is behind the **i** button and its
+  controls take about a third.
+- **What stays put now looks it**: wherever a head, a row of tabs or a foot stays in place while a list scrolls under
+  it, it has a solid ground and casts a soft edge onto the list.
+- **Sort into functions (the import) is back in the left column**, always there. It had been reachable only from Home
+  while something was unsorted, and from a function's Add menu.
 - **A big function no longer freezes the page.** A function with over a hundred boxes and arrows is laid out beside the
   page, not on it: opening it, Auto-arrange, switching direction and the Layout → Show switches say **Laying out a big
   function…** while the toolbar, the list and the board keep answering, and what was on the board stays until the new
@@ -128,6 +115,13 @@
   in the left column's foot and in its tooltip), to make room for the new switch.
 
 ### Fixed
+- **On a phone the header ran off the screen's edge**: Board | List and Undo, Redo were pushed out of sight by the Home
+  Assistant app's menu button or a long name. They now go on a line of their own under the name when there isn't room.
+- **Home health strung a row down the page a letter at a time** once it had read everything: a row with a long button
+  left its words no room. A row's words now always keep their room, everywhere; its buttons go under them when needed.
+- **A function was called Paused when it wasn't**: Home said so for any function the board's Pause had ever been used
+  on and not resumed, even with its automations on again. Paused now means the board's own Pause turned automations off
+  and they are all still off.
 - **A note in the debugger's list ("Recording again") could sit under the row after it.** Notes take their own line.
 - **On a phone, the bar that names what's lit no longer sits on top of the drawer.** It waits under the drawer and is
   there when the drawer closes.
