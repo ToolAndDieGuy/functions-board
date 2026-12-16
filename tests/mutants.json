@@ -368,8 +368,8 @@
  {
   "name": "rules: a quick node suite left out of CI",
   "file": ".github/workflows/validate.yml",
-  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames|drawer|tune$|uses|health|cause|impact|bundles|labels|change|router|home$|loose|tpltrue|outline|timeline|inspector'",
-  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames|drawer|tune$|uses|health|cause|impact|bundles|labels|change|router|home$|loose|tpltrue|outline|timeline|inspector'",
+  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames|drawer|tune$|uses|health|cause|impact|bundles|labels|change|router|home$|loose|tpltrue|outline|timeline|inspector|laywork|offload'",
+  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames|drawer|tune$|uses|health|cause|impact|bundles|labels|change|router|home$|loose|tpltrue|outline|timeline|inspector|laywork|offload'",
   "suite": "static",
   "expect": "every quick node suite runs in CI"
  },
@@ -5308,8 +5308,8 @@
  {
   "name": "bundles: not laid out as one box (0.28.0)",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "      const G = bundledGraph(keys, edges, B), grids = new Map(B.map((b) => [b.id, trayGrid(b.members, size, vert)]));\n      const auto = layered(G.keys, G.edges, (k) => grids.get(k) || size(k), (k) => (grids.has(k) ? '' : kind(k)), vert);",
-  "replace": "      const G = { keys, edges }, grids = new Map(B.map((b) => [b.id, trayGrid(b.members, size, vert)]));\n      const auto = layered(G.keys, G.edges, (k) => grids.get(k) || size(k), (k) => (grids.has(k) ? '' : kind(k)), vert);",
+  "find": "      const G = bundledGraph(keys, edges, B), grids = new Map(B.map((b) => [b.id, trayGrid(b.members, size, vert)]));\n      return {",
+  "replace": "      const G = { keys, edges }, grids = new Map(B.map((b) => [b.id, trayGrid(b.members, size, vert)]));\n      return {",
   "suite": "board-layout",
   "only": "fan-in left",
   "expect": "the helpers read alike are a grid in a tray"
@@ -5603,8 +5603,8 @@
  {
   "name": "sections: Auto-arrange in a section moves the whole board (0.30.0)",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "if (this._secViewOn()) { this._secViewReset(); this._place();",
-  "replace": "if (this._secViewOn()) { this._secViewReset(); this._layout(label).nodes = {}; this._place();",
+  "find": "if (this._secViewOn()) { this._secViewReset(); return this._placeSoon(() => { this._place(); ",
+  "replace": "if (this._secViewOn()) { this._secViewReset(); this._layout(label).nodes = {}; return this._placeSoon(() => { this._place(); ",
   "suite": "board-regress",
   "only": "0.30.0 sections",
   "expect": "Auto-arrange inside it keeps its own places and moves nothing on the whole board"
@@ -8949,5 +8949,297 @@
   "suite": "board-regress",
   "only": "0.37.0 The panel follows",
   "expect": "0.37.0 a box's Tune opened right after the selection was let go stays"
+ },
+ {
+  "name": "jobs: an arrow's services stay behind (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/laywork.js",
+  "find": "if (e.svcs !== undefined) o.svcs = e.svcs; ",
+  "replace": "",
+  "suite": "laywork",
+  "expect": "an arrow's services go with it"
+ },
+ {
+  "name": "jobs: the headings stay behind (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/laywork.js",
+  "find": "kinds: keys.map((k) => (kindOf ? kindOf(k) || '' : '')),",
+  "replace": "kinds: keys.map(() => ''),",
+  "suite": "laywork",
+  "expect": "another size, another arrow, another heading"
+ },
+ {
+  "name": "jobs: curved arrows aren't set where the job runs (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/laywork.js",
+  "find": "  setCurved(job.curved); setStyle(job.style);",
+  "replace": "  setStyle(null);",
+  "suite": "laywork",
+  "expect": "a job packed with curved arrows is laid out with them wherever it runs"
+ },
+ {
+  "name": "jobs: the place a job ran in keeps the job's switches (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/laywork.js",
+  "find": "finally { setCurved(was); setStyle(null); }",
+  "replace": "finally { setStyle(null); }",
+  "suite": "laywork",
+  "expect": "also when the job was the other way round"
+ },
+ {
+  "name": "jobs: a box is sent once for every arrow (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/laywork.js",
+  "find": "if (!ids.has(b)) { ids.set(b, list.length);",
+  "replace": "if (true) { ids.set(b, list.length);",
+  "suite": "laywork",
+  "expect": "a routes job has each box once"
+ },
+ {
+  "name": "jobs: the layout's waypoints are left out of the routes (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/laywork.js",
+  "find": "(sd[0] === 'r' && sd[1] === 'l' && way.get(e)) || null",
+  "replace": "null",
+  "suite": "laywork",
+  "expect": "an arrow with a waypoint from the layout goes by it"
+ },
+ {
+  "name": "jobs: the page's arrows keep the ends they had (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/laywork.js",
+  "find": "g.s = [s0, s1]; g.fa = fa; g.fb = fb;",
+  "replace": "g.fa = fa; g.fb = fb;",
+  "suite": "laywork",
+  "expect": "an arrow whose ends the router turned to other sides"
+ },
+ {
+  "name": "jobs: a result read isn't the latest used (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/laywork.js",
+  "find": "    this._m.delete(key); this._m.set(key, v);\n    return v;\n  }\n  set(key, v) {",
+  "replace": "    return v;\n  }\n  set(key, v) {",
+  "suite": "laywork",
+  "expect": "past its size the least lately used goes"
+ },
+ {
+  "name": "jobs: results are kept without end (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/laywork.js",
+  "find": "while (this._m.size > this.max)",
+  "replace": "while (false)",
+  "suite": "laywork",
+  "expect": "past its size the least lately used goes"
+ },
+ {
+  "name": "jobs: a layout is big one arrow later (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/laywork.js",
+  "find": "job.keys.length + job.edges.length >= LAY_ASYNC",
+  "replace": "job.keys.length + job.edges.length > LAY_ASYNC",
+  "suite": "laywork",
+  "expect": "a layout is big from"
+ },
+ {
+  "name": "jobs: the waypoints come back as a list (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/laywork.js",
+  "find": "res[p] = v.map ? new Map(v.map) : v.val;",
+  "replace": "res[p] = v.map ? v.map : v.val;",
+  "suite": "laywork",
+  "expect": "the layout it gives back is a Map like layered's"
+ },
+ {
+  "name": "jobs: hops come back as lists (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/laywork.js",
+  "find": "dots: r.dots, tags: new Map(r.tags), hops: r.hops.map((m) => new Map(m)) };",
+  "replace": "dots: r.dots, tags: new Map(r.tags), hops: r.hops };",
+  "suite": "laywork",
+  "expect": "hops come back as the Maps"
+ },
+ {
+  "name": "offload: a job waiting in a slot stays when a newer one comes (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/offload.js",
+  "find": "        if (old >= 0) this._queue.splice(old, 1)[0].resolve(undefined);\n",
+  "replace": "",
+  "suite": "offload",
+  "expect": "a job waiting in a slot gives way"
+ },
+ {
+  "name": "offload: every job goes to the worker at once (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/offload.js",
+  "find": "    if (this._now || !this._queue.length) return;",
+  "replace": "    if (!this._queue.length) return;",
+  "suite": "offload",
+  "expect": "the first job goes to the worker"
+ },
+ {
+  "name": "offload: an answer that is nobody's is taken (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/offload.js",
+  "find": "if (w !== this._w || !it || !d || d.id !== it.id) return;",
+  "replace": "if (!it || !d) return;",
+  "suite": "offload",
+  "expect": "an answer that names another job"
+ },
+ {
+  "name": "offload: a worker that died is made again (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/offload.js",
+  "find": "if (!this.broken) { this.broken = true; this._onError(e, 'worker'); }",
+  "replace": "if (!this.broken) { this._onError(e, 'worker'); }",
+  "suite": "offload",
+  "expect": "it is let go, said once, and not made again"
+ },
+ {
+  "name": "offload: what a dead worker had is never answered (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/offload.js",
+  "find": "    all.forEach((it) => this._here(it));",
+  "replace": "",
+  "suite": "offload",
+  "expect": "the worker died: what was in it and what waited is done here"
+ },
+ {
+  "name": "offload: stop leaves the worker running (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/offload.js",
+  "find": "    this._now = null; this._queue = [];\n    if (this._w) { try { this._w.terminate(); } catch (e) { /* already gone */ } this._w = null; }\n    all.forEach((it) => it.resolve(undefined));",
+  "replace": "    this._now = null; this._queue = [];\n    this._w = null;\n    all.forEach((it) => it.resolve(undefined));",
+  "suite": "offload",
+  "expect": "stopped: the worker is let go"
+ },
+ {
+  "name": "offload: stop leaves what was asked unanswered (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/offload.js",
+  "find": "    all.forEach((it) => it.resolve(undefined));",
+  "replace": "",
+  "suite": "offload",
+  "expect": "stopped: the worker is let go and nothing is left asked"
+ },
+ {
+  "name": "offload: a job that throws there is answered as done (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/offload.js",
+  "find": "if (d.ok) it.resolve(d.res); else it.reject(new Error(d.error || 'the work failed'));",
+  "replace": "it.resolve(d.res);",
+  "suite": "offload",
+  "expect": "a job that throws in the worker rejects"
+ },
+ {
+  "name": "off the page: a layout isn't kept (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "const r = this._lays.get(key) || this._lays.set(key, layRun(c.job));",
+  "replace": "const r = layRun(c.job);",
+  "suite": "board-regress",
+  "expect": "0.37.0 ... and its layout and routes are kept",
+  "only": "0.37.0 Off the page"
+ },
+ {
+  "name": "off the page: routes aren't kept (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "if (!kept) kept = this._ways.set(jk, routeRun(job));",
+  "replace": "if (!kept) kept = routeRun(job);",
+  "suite": "board-regress",
+  "expect": "0.37.0 ... and its layout and routes are kept",
+  "only": "0.37.0 Off the page"
+ },
+ {
+  "name": "off the page: a usual function goes to the worker (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "_layIsBig(job) { return this._offMode === 'always' || layBig(job); }",
+  "replace": "_layIsBig(job) { return !!job; }",
+  "suite": "board-regress",
+  "expect": "0.37.0 a usual function is laid out on the page as ever",
+  "only": "0.37.0 Off the page"
+ },
+ {
+  "name": "off the page: a function opens without waiting for its layout (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      if (warm) { this._layWait(true); await warm; this._layWait(false); }\n",
+  "replace": "",
+  "suite": "board-regress",
+  "expect": "0.37.0 ... the board says it is laying out",
+  "only": "0.37.0 Off the page"
+ },
+ {
+  "name": "off the page: big routes are worked out on the page (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "        if (!kept && this._routeIsBig(job) && this._offOn()) {\n",
+  "replace": "        if (false) {\n",
+  "suite": "board-regress",
+  "expect": "0.37.0 opened with the worker: the layout and the routes are asked of it",
+  "only": "0.37.0 Off the page"
+ },
+ {
+  "name": "off the page: arrows waiting for routes aren't dimmed (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      this._routeWant = key;\n      this._$.edges.classList.add('stale');",
+  "replace": "      this._routeWant = key;",
+  "suite": "board-regress",
+  "expect": "0.37.0 ... the old arrows were dimmed",
+  "only": "0.37.0 Off the page"
+ },
+ {
+  "name": "off the page: arrows stay dimmed (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "        this._$.edges.classList.remove('stale');\n",
+  "replace": "",
+  "suite": "board-regress",
+  "expect": "0.37.0 a box moved three times",
+  "only": "0.37.0 Off the page"
+ },
+ {
+  "name": "off the page: an older answer is drawn (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "        if (this._routeWant !== key) return;\n        this._routeWant = null;",
+  "replace": "        this._routeWant = null;",
+  "suite": "board-regress",
+  "expect": "0.37.0 a box moved three times",
+  "only": "0.37.0 Off the page"
+ },
+ {
+  "name": "off the page: the worker outlives the board on the page (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      this._off.stop(); this._layFlight.clear(); this._routeWant = null;",
+  "replace": "      this._layFlight.clear(); this._routeWant = null;",
+  "suite": "board-regress",
+  "expect": "0.37.0 the board off the page lets the worker go",
+  "only": "0.37.0 Off the page"
+ },
+ {
+  "name": "off the page: Auto-arrange lays a big function out on the page (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      const m = this._model, w = this._layWarm();\n      if (!w) return then();",
+  "replace": "      const m = this._model, w = null;\n      if (!w) return then();",
+  "suite": "board-regress",
+  "expect": "0.37.0 Auto-arrange asks the worker",
+  "only": "0.37.0 Off the page"
+ },
+ {
+  "name": "off the page: a worker that failed is asked again (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "_offOn() { return !this._off.broken && this._offMode !== 'never'; }",
+  "replace": "_offOn() { return this._offMode !== 'never'; }",
+  "suite": "board-regress",
+  "expect": "0.37.0 a worker that can't be made",
+  "only": "0.37.0 Off the page"
+ },
+ {
+  "name": "rules: the worker fetches (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/layworker.js",
+  "find": "const RUN = { lay: layRun, route: routeRun };",
+  "replace": "const RUN = { lay: layRun, route: routeRun }; fetch('/api/');",
+  "suite": "static",
+  "expect": "A1b the board's worker"
+ },
+ {
+  "name": "rules: a worker written another way (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "make: () => new Worker(new URL('./lib/layworker.js', import.meta.url), { type: 'module' }),",
+  "replace": "make: () => new Worker(new URL('./lib/layworker.js', import.meta.url), { type: 'module', credentials: 'include' }),",
+  "suite": "static",
+  "expect": "A1 no network APIs"
+ },
+ {
+  "name": "offload: a worker let go can still answer (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/offload.js",
+  "find": "if (w !== this._w || !it || !d || d.id !== it.id) return;",
+  "replace": "if (!it || !d || d.id !== it.id) return;",
+  "suite": "offload",
+  "expect": "even one that names the new worker's job"
+ },
+ {
+  "name": "off the page: the last function's routes are kept while a new one's are on their way (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "          if (this._orthoFor !== m.label) { this._ortho = null; this._$.edges.innerHTML = ''; }\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.37.0 Off the page",
+  "expect": "0.37.0 another function opened"
  }
 ]

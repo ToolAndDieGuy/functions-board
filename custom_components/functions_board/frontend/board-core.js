@@ -1,4 +1,4 @@
-import { VERSION, HEALTH_ADDR, actionMap, applyChanges, parseRoute, routePath, labelsGone, ago, analyze, anchor, arrowGeo, BADGES, BoardSync, bothWays, btn, buildUses, bundledGraph, canon, CAPTURE_KEY, clash, cleanCheck, cleanLayout, clearOf, clock, Clock, COLG, conflictProblems, cssColor, DEFS, dialog, dialogFoot, docUrl, Drawer, drawnLong, edgeGeom, EditorWatch, errText, esc, EXACT_RE, extent, fill, findBundles, findConflicts, findFunctions, findProblems, fitInFrame, focusSet, frameKeys, frameMembers, FULL_ONLY_TEST, helpBtn, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HomeSnapshots, HOP, ICONS, impactOf, inside, isSection, isWrite, LANG, layered, lessMotion, Link, longArrows, loopEdges, markProblems, morph, NH, NOTIFY_EVENTS, NW, orthoAll, orthoSides, P, portYs, PROTO, Recorder, regSig, restoreApply, restorePlan, ROLE_RANK, roundPath, ROWG, SAME_ORIGIN, SAVE_RETRY_MAX, SAVE_RETRY_MS, SBX_PRESS, setCurved, setDomains, setLang, shorten, sides, Store, STORE, STYLE, T, TARGET_KEYS, TGT_RE, toList, toLoose, TPL_RE, trayGrid, trayRects, TYPE, uid, VER_HELPERS, VER_OK_ACTS, WARM_MS, Writer, XH, XW } from './lib/index.js';
+import { VERSION, HEALTH_ADDR, actionMap, applyChanges, parseRoute, routePath, labelsGone, ago, analyze, anchor, arrowGeo, BADGES, BoardSync, bothWays, btn, buildUses, bundledGraph, canon, CAPTURE_KEY, clash, cleanCheck, cleanLayout, clearOf, clock, Clock, COLG, conflictProblems, cssColor, DEFS, dialog, dialogFoot, docUrl, Drawer, drawnLong, edgeGeom, EditorWatch, errText, esc, EXACT_RE, extent, fill, findBundles, findConflicts, findFunctions, findProblems, fitInFrame, focusSet, frameKeys, frameMembers, FULL_ONLY_TEST, helpBtn, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HomeSnapshots, HOP, ICONS, impactOf, inside, isSection, isWrite, LANG, lessMotion, Link, longArrows, loopEdges, markProblems, morph, NH, NOTIFY_EVENTS, NW, orthoSides, P, portYs, PROTO, Recorder, regSig, restoreApply, restorePlan, ROLE_RANK, roundPath, ROWG, SAME_ORIGIN, SAVE_RETRY_MAX, SAVE_RETRY_MS, SBX_PRESS, setCurved, setDomains, setLang, shorten, sides, Store, STORE, STYLE, T, TARGET_KEYS, TGT_RE, toList, toLoose, TPL_RE, trayGrid, trayRects, TYPE, uid, VER_HELPERS, VER_OK_ACTS, WARM_MS, Writer, XH, XW, JobCache, Offload, jobKey, layBig, layPack, layRun, layUnpack, routeApply, routeBig, routePack, routeRun } from './lib/index.js';
 
 let REG = null, DESC = null;
 
@@ -47,6 +47,16 @@ export class FunctionsBoard extends HTMLElement {
       this._w = new Writer(this._ha, { clock: this._clock, can: (level) => level === 'organise' || this._full(), changed: (keys) => keys.forEach((k) => this._store && this._store.changed(k)), onWrite: (phase, what) => this._ew.saved(phase, what), before: (what) => this._beforeWrite(what) });
       // the side drawer (0.24.0, lib/drawer.js): one thing open in it, each mode's leaving in one place; and Home
       // Assistant's editor watched while the board has it open, for Undo (1c, 0.23.0)
+      // (0.37.0, the rebuild's fifth phase) a big function's layout and its arrows' routes are worked out off the
+      // page's thread, and every layout and set of routes is kept by what it was worked out from (lib/laywork.js,
+      // lib/offload.js). The worker is the board's own module beside this one; it is given plain data and reaches nothing.
+      this._lays = new JobCache(8); this._ways = new JobCache(6);
+      this._layFlight = new Map(); this._routeWant = null; this._offMode = 'auto';
+      this._off = new Offload({
+        make: () => new Worker(new URL('./lib/layworker.js', import.meta.url), { type: 'module' }),
+        local: (kind, job) => (kind === 'lay' ? layRun(job) : routeRun(job)),
+        onError: (e) => console.warn('Functions Board: the layout worker can\'t be used here; big functions are laid out on the page', (e && e.message) || e),
+      });
       this._dw = new Drawer({ show: () => { this._lensDraw(); this._inspWidth(); }, onError: (e, mode) => console.warn(`Functions Board: leaving the ${mode} drawer failed`, e) })
         .mode('debug', { leave: () => this._dbgStop() })
         .mode('sandbox', { leave: () => { this._sbxEnd(); this._testCondsSoon(0); } })
@@ -172,6 +182,8 @@ export class FunctionsBoard extends HTMLElement {
       window.removeEventListener('keydown', this._winKeyFn);
       // Home Assistant removes the page when another sidebar entry opens: stop everything that keeps running
       this._unsubscribe(); this._listen(false);
+      // (the worker with them: what it was asked is asked again when the board is back)
+      this._off.stop(); this._layFlight.clear(); this._routeWant = null;
       if (this._ro) this._ro.disconnect();
       window.removeEventListener('pagehide', this._flushNow);
       document.removeEventListener('visibilitychange', this._flushNow);
@@ -267,7 +279,7 @@ export class FunctionsBoard extends HTMLElement {
         }
         // another board saved this function's layout since this one read it: its version won
         this._toast(T('was_rearranged_on_another_board', { fnName: this._fnName(c.label) }));
-        if (this._model && this._model.label === c.label) { this._place(); this._render(); }
+        if (this._model && this._model.label === c.label) this._placeSoon(() => { this._place(); this._render(); });
       }
     }
     async _onShared(msg) {
@@ -727,6 +739,10 @@ export class FunctionsBoard extends HTMLElement {
       let model = null;
       const st0 = this._hass.states;
       try { model = await this._buildModel(label); } catch (e) { this._toast(T('could_not_read_this_function', { message: e.message || e })); }
+      // (0.37.0) a big function's layout is worked out off the page before it's shown: the page answers meanwhile,
+      // and what was on the board stays there
+      const warm = model && this._data.ui.current === label && (this._navGen || 0) === navGen ? this._layWarmFor(model) : null;
+      if (warm) { this._layWait(true); await warm; this._layWait(false); }
       this._$.loading.hidden = true;
       if (!model || this._data.ui.current !== label || (this._navGen || 0) !== navGen) return;
       model.probSig = this._probSig(model, st0);
@@ -1340,7 +1356,8 @@ export class FunctionsBoard extends HTMLElement {
       return r + ':' + String(n.name).toLowerCase();
     }
 
-    _place() {
+    // what _place lays out, read from the model and the layout (nothing changed): also asked ahead of it (_layWarm)
+    _placeIn() {
       setCurved(this._data.ui.curved === true);
       const m = this._model, L = this._layout(m.label), vis = this._visibleKeys();
       // test buttons and monitor boxes (Phase 9) take no part in the layout: adding one moves nothing else
@@ -1354,7 +1371,12 @@ export class FunctionsBoard extends HTMLElement {
       const around = saved.length && fresh.length && saved.every((k) => keep.has(k));
       const V = L.dir === 'down';
       const E2 = into.size ? this._secMerge(E, into) : E, freshS = new Set(fresh.concat(secIds));
-      const lay = (around ? fresh : keys.filter((k) => !into.has(k))).concat(secIds), auto = this._layered(lay, E2.filter((e) => !around || (freshS.has(e.from) && freshS.has(e.to))), V);
+      const lay = (around ? fresh : keys.filter((k) => !into.has(k))).concat(secIds), layE = E2.filter((e) => !around || (freshS.has(e.from) && freshS.has(e.to)));
+      return { m, L, tools, E, keys, into, secIds, P, saved, fresh, keep, around, V, E2, lay, layE };
+    }
+    _place() {
+      const { m, L, tools, E, keys, into, secIds, P, saved, fresh, around, V, lay, layE } = this._placeIn();
+      const auto = this._layered(lay, layE, V);
       let dx = 0, dy = 0;
       if (around) {
         const sz = (k) => m.nodes.get(k), kb = saved.map((k) => [P[k].x, P[k].y, P[k].x + sz(k).w, P[k].y + sz(k).h]);
@@ -1640,6 +1662,21 @@ export class FunctionsBoard extends HTMLElement {
       this._dbgStates();
     }
 
+    // a big function's routes asked of the worker. The newest ask wins: one still waiting its turn gives way to it,
+    // and an answer that isn't the newest's is kept but not drawn
+    _routeAsk(key, job) {
+      if (this._routeWant === key) return;
+      this._routeWant = key;
+      this._$.edges.classList.add('stale');
+      this._ha.soft(this._off.run('route', job, { slot: 'route' }), 'arrows', false).then((res) => {
+        if (res) this._ways.set(key, res);
+        // (it failed there: worked out here from now on, where its error shows as it always did)
+        else if (res === false) this._offMode = 'never';
+        if (this._routeWant !== key) return;
+        this._routeWant = null;
+        if (res !== undefined && this._model && this.isConnected) this._drawEdges();
+      });
+    }
     _drawEdges() {
       const m = this._model;
       if (!m) { this._$.edges.innerHTML = ''; return; }
@@ -1673,7 +1710,22 @@ export class FunctionsBoard extends HTMLElement {
       let dots = [];
       const chev = [];
       if (PR.ortho) {
-        const r = orthoAll(geo, (e, sd) => this._routeFor(e, sd), boxes);
+        // (0.37.0) the routes as a job (lib/laywork.js), kept by what they were worked out from: drawn again with
+        // nothing moved, they aren't worked out again. A big function's are worked out off the page: the arrows
+        // drawn stay, dimmed, until the new ones are in (_routeAsk draws again then)
+        const job = routePack(geo, (e) => this._routeFor(e, ['r', 'l']), boxes), jk = jobKey(job);
+        let kept = this._ways.get(jk);
+        if (!kept && this._routeIsBig(job) && this._offOn()) {
+          // (arrows drawn for another function are not this one's to keep meanwhile)
+          if (this._orthoFor !== m.label) { this._ortho = null; this._$.edges.innerHTML = ''; }
+          this._routeAsk(jk, job);
+          return;
+        }
+        if (!kept) kept = this._ways.set(jk, routeRun(job));
+        this._routeWant = null;
+        this._$.edges.classList.remove('stale');
+        const r = routeApply(geo, kept);
+        this._orthoFor = m.label;
         this._ortho = { ids: geo.map((g) => g.e.id), routes: r.routes, owners: r.owners, hops: r.hops.map((m) => [...m]), boxes: geo.map((g) => [g.e.from, g.e.to]), vert: V };
         geo.forEach((g, i) => { const rp = roundPath(r.routes[i], r.hops[i]); g.gm = { d: rp.d, mx: rp.mid[0], my: rp.mid[1] }; });
         // a bus's dots light with it
@@ -2336,15 +2388,72 @@ export class FunctionsBoard extends HTMLElement {
     // the automatic layout with each bundle laid out as one box (its tray, its boxes in a grid in it), its boxes then
     // put in their places
     _layered(keys, edges, vert) {
+      const c = this._layCall(keys, edges, vert), key = jobKey(c.job);
+      // (0.37.0) kept by what it was worked out from: the same boxes, arrows, sizes and switches are not laid out twice
+      const r = this._lays.get(key) || this._lays.set(key, layRun(c.job));
+      return c.done(layUnpack(r));
+    }
+    // the layout a call comes to, as a job (lib/laywork.js), and what to make of its answer
+    _layCall(keys, edges, vert) {
       const m = this._model, size = (k) => m.nodes.get(k) || this._secSize(k), kind = (k) => (m.nodes.has(k) ? this._kindHead(k) : ''), B = this._bundlesOf(keys, edges);
-      if (!B.length) return layered(keys, edges, size, kind, vert);
+      if (!B.length) return { job: layPack(keys, edges, size, kind, vert), done: (auto) => auto };
       const G = bundledGraph(keys, edges, B), grids = new Map(B.map((b) => [b.id, trayGrid(b.members, size, vert)]));
-      const auto = layered(G.keys, G.edges, (k) => grids.get(k) || size(k), (k) => (grids.has(k) ? '' : kind(k)), vert);
-      B.forEach((b) => {
-        const p = auto.get(b.id), g = grids.get(b.id);
-        if (p) b.members.forEach((k) => { const [gx, gy] = g.at.get(k); auto.set(k, { x: p.x + gx, y: p.y + gy }); });
+      return {
+        job: layPack(G.keys, G.edges, (k) => grids.get(k) || size(k), (k) => (grids.has(k) ? '' : kind(k)), vert),
+        done: (auto) => {
+          B.forEach((b) => {
+            const p = auto.get(b.id), g = grids.get(b.id);
+            if (p) b.members.forEach((k) => { const [gx, gy] = g.at.get(k); auto.set(k, { x: p.x + gx, y: p.y + gy }); });
+          });
+          return auto;
+        },
+      };
+    }
+    // ---- big functions: the layout worked out off the page first (0.37.0)
+    // the worker may be used (it hasn't failed here; a test can say never, or always for a small function too)
+    _offOn() { return !this._off.broken && this._offMode !== 'never'; }
+    _layIsBig(job) { return this._offMode === 'always' || layBig(job); }
+    _routeIsBig(job) { return this._offMode === 'always' || routeBig(job); }
+    // a job's layout asked of the worker, unless it is kept, small, or already on its way: a promise that it's kept
+    // (the page's own call then finds it), or null when there is nothing to wait for
+    _layAhead(job) {
+      const key = jobKey(job);
+      if (this._lays.has(key) || !this._layIsBig(job) || !this._offOn()) return null;
+      if (this._layFlight.has(key)) return this._layFlight.get(key);
+      const p = this._ha.soft(this._off.run('lay', job), 'layout', false).then((r) => {
+        this._layFlight.delete(key);
+        if (r) this._lays.set(key, r);
+        // (it failed there: it is worked out here from now on, where its error shows as it always did)
+        else if (r === false) this._offMode = 'never';
       });
-      return auto;
+      this._layFlight.set(key, p);
+      return p;
+    }
+    // what _place is about to lay out, asked ahead: null when it needs no waiting for
+    _layWarm() {
+      if (!this._model || !this._offOn()) return null;
+      const i = this._placeIn();
+      return this._layAhead(this._layCall(i.lay, i.layE, i.V).job);
+    }
+    // ... for a model about to be shown (the open function's stays on the board meanwhile)
+    _layWarmFor(model) {
+      const was = this._model;
+      this._model = model;
+      try { return this._layWarm(); } finally { this._model = was; }
+    }
+    // place the boxes (then: _place and what follows it) now, or, when a big layout has to be worked out first, once
+    // it is in; the board answers meanwhile. A promise while it waits (its button is busy), so nothing asked twice.
+    _placeSoon(then) {
+      const m = this._model, w = this._layWarm();
+      if (!w) return then();
+      this._layWait(true);
+      return w.then(() => { this._layWait(false); if (this._model === m && this.isConnected) return then(); return undefined; });
+    }
+    _layWait(on) {
+      this._layWaits = Math.max(0, (this._layWaits || 0) + (on ? 1 : -1));
+      const el = this._$.loading, busy = this._layWaits > 0;
+      if (busy) { el.textContent = T('laying_out'); el.hidden = false; }
+      else if (el.textContent !== T('reading_configs')) { el.textContent = T('reading_configs'); el.hidden = true; }
     }
     // the trays as the boxes are now, and the arrows with each tray's members' arrows as one
     _bundleArrows(E) {
@@ -2449,10 +2558,13 @@ export class FunctionsBoard extends HTMLElement {
     _arrange() {
       const label = this._model.label, before = this._snap(label);
       // a section open: its own places laid out again, nothing on the whole board moves
-      if (this._secViewOn()) { this._secViewReset(); this._place(); this._freeze(this._layout(label)); this._render(); this._fit(); this._save(); this._layoutStep(label, before, T('arrange')); return; }
+      // (0.37.0: a big function is laid out off the page first, _placeSoon; its button is busy meanwhile)
+      if (this._secViewOn()) { this._secViewReset(); return this._placeSoon(() => { this._place(); this._freeze(this._layout(label)); this._render(); this._fit(); this._save(); this._layoutStep(label, before, T('arrange')); }); }
       this._arrangeData(label);
-      this._place(); this._render(); this._fit(); this._save();
-      this._layoutStep(label, before, T('arrange'));
+      return this._placeSoon(() => {
+        this._place(); this._render(); this._fit(); this._save();
+        this._layoutStep(label, before, T('arrange'));
+      });
     }
     // Layout: frames and notes, auto-arrange and which way the function flows, what the arrows light up
     _layoutMenu(btn) {
@@ -2492,7 +2604,7 @@ export class FunctionsBoard extends HTMLElement {
       if (this._model) this._setFlt(this._model.label, key, on);
       else { this._data.ui[key] = on; this._save(); }
       if (key === 'suggest') this._open(this._data.ui.current, true);
-      else if (this._model) { this._place(); this._render(); }
+      else if (this._model) this._placeSoon(() => { this._place(); this._render(); });
       // lookups on: the boxes stay where they are until Auto-arrange lays them out without those arrows
       if (key === 'lookups' || key === 'connectors') this._renderLegend();
       if (key === 'connectors' && on && this._model && this._longIds().size) this._toast(T('connectors_on'), [{ text: T('auto_arrange_now'), fn: () => this._arrange() }]);
@@ -2537,9 +2649,11 @@ export class FunctionsBoard extends HTMLElement {
       L.dir = want;
       L.keep = [];
       L.nodes = {};
-      this._place(); this._render(); this._fit(); this._save();
-      this._layoutStep(label, before, want === 'down' ? T('flow_top_to_bottom') : T('flow_left_to_right'));
-      this._toast(kept ? P('flow_switched_kept', kept) : T('flow_switched'), [{ text: T('undo'), fn: () => this._undo() }]);
+      return this._placeSoon(() => {
+        this._place(); this._render(); this._fit(); this._save();
+        this._layoutStep(label, before, want === 'down' ? T('flow_top_to_bottom') : T('flow_left_to_right'));
+        this._toast(kept ? P('flow_switched_kept', kept) : T('flow_switched'), [{ text: T('undo'), fn: () => this._undo() }]);
+      });
     }
 
     // moving a box by hand keeps every other box where it is now too: the function is arranged by hand from then
@@ -2987,9 +3101,9 @@ export class FunctionsBoard extends HTMLElement {
           'frame': (el, { need }) => { if (need() && this._model) this._addFrame(); },
           'note': (el, { need }) => { if (need() && this._model) this._addNote(); },
           // undoable, so no second click to confirm it
-          'arr-go': () => { this._closeMenu(); if (this._model) this._arrange(); },
+          'arr-go': () => { this._closeMenu(); return this._model ? this._arrange() : undefined; },
           'bdl-frame': (el) => this._bundleFrame(el.dataset.bid),
-          'arr-dir': (el) => { this._closeMenu(); if (this._model) this._setDir(el.dataset.dir); },
+          'arr-dir': (el) => { this._closeMenu(); return this._model ? this._setDir(el.dataset.dir) : undefined; },
           'pause': (el) => { this._pause(el); },
           'zoomin': () => { this._zoomCenter(1.2); },
           'zoomout': () => { this._zoomCenter(1 / 1.2); },
@@ -3011,14 +3125,14 @@ export class FunctionsBoard extends HTMLElement {
           'hl': (el) => { const at = this._menuAt(el, 'layout-menu'); if (this._menuEl && this._menuAnchor === at && at === el) this._closeMenu(); else this._hlMenu(at); },
           'hl-mode': (el) => { this._setHl({ mode: el.dataset.mode }); },
           'hl-depth': (el) => { this._setHl({ depth: +el.dataset.depth, mode: ['chain', 'off'].includes((this._data.ui.hl || {}).mode || 'chain') ? 'both' : this._data.ui.hl.mode }); },
-          'hl-flt': (el) => { if (this._model) { const f = this._flt(this._model.label), k = el.dataset.key; this._setFlt(this._model.label, k, !f[k]); if (k === 'suggest') this._open(this._model.label, true); else { this._place(); this._render(); } this._renderLegend(); this._refreshHl(); } },
+          'hl-flt': (el) => { if (this._model) { const f = this._flt(this._model.label), k = el.dataset.key; this._setFlt(this._model.label, k, !f[k]); if (k === 'suggest') this._open(this._model.label, true); else this._placeSoon(() => { this._place(); this._render(); }); this._renderLegend(); this._refreshHl(); } },
           'frame-alone': () => { this._toggleFrameAlone(); },
           'frame-arrange': (el) => { this._arrangeFrame(el.dataset.fid); },
           'frame-rename': () => { this._renameFrame(); },
           'fdel': (el) => { this._delFrame(el.dataset.fid); },
           'ndel': (el) => { this._delNote(el.dataset.nid); },
           // the routes change with the style, and so does the automatic layout's spacing for them
-          'hl-curved': () => { this._data.ui.curved = this._data.ui.curved !== true; this._save(); this._place(); this._render(); this._refreshHl(); },
+          'hl-curved': () => { this._data.ui.curved = this._data.ui.curved !== true; this._save(); this._placeSoon(() => { this._place(); this._render(); }); this._refreshHl(); },
           'hl-cond': () => { this._data.ui.condres = this._data.ui.condres === false; this._save(); this._testConds(); this._refreshHl(); },
         },
         // the arrow editor (7.5)
@@ -4187,8 +4301,8 @@ export class FunctionsBoard extends HTMLElement {
         this._data.ui.current = target;
         if (!target) { this._model = null; this._clearWorld(); this._renderHeader(); this._setEmpty(); }
         else if (!this._model || this._model.label !== target) await this._open(target, false);
-        else { this._renderHeader(); this._place(); this._render(); }
-      } else if (this._model) { this._place(); this._render(); }
+        else { this._renderHeader(); this._placeSoon(() => { this._place(); this._render(); }); }
+      } else if (this._model) this._placeSoon(() => { this._place(); this._render(); });
     }
     // layout steps: moving boxes, Arrange, frames and notes restore the function's previous layout
     _snap(label) { const L = this._layout(label); return JSON.stringify({ nodes: L.nodes, frames: L.frames, notes: L.notes, tools: L.tools || [], keep: L.keep || [], dir: L.dir || 'right', pins: L.pins || [], panel: L.panel || null }); }

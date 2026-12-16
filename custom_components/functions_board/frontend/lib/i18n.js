@@ -1,4 +1,4 @@
-export const VERSION = '0.37.0b4';
+export const VERSION = '0.37.0b5';
 export const REPO_URL = 'https://github.com/ToolAndDieGuy/functions-board';
 // (0.33.0) a page of the documentation (docs/<page>.md, '#anchor' allowed), for the version installed: a plain link
 // on the project page, as REPO_URL is. tests/static.test.js holds every one to a page and heading that exist.
@@ -3532,6 +3532,7 @@ export const STR = {
     test_in_sbx: 'The sandbox is open: this runs there, on its copy of the states. Nothing is sent to your devices.',
     insp_acts_a: 'What you can do with {name}',
     insp_overview: 'Overview',
+    laying_out: 'Laying out a big function…',
     sheet_full: 'Make the panel the whole screen',
     sheet_small: 'Make the panel smaller',
     insp_checks: 'Checks',

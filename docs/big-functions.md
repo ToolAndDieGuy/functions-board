@@ -10,6 +10,7 @@ together they roughly halve the size of a big board. [All the documentation](REA
 - [Connectors](#connectors)
 - [Sections](#sections)
 - [More room where arrows squeeze](#more-room-where-arrows-squeeze)
+- [A big function stays quick](#a-big-function-stays-quick)
 
 ## Which tool for which problem
 
@@ -162,3 +163,24 @@ The bar at the top (the function's name, then the section's) takes you back.
 Auto-arrange also widens the board where arrows had to squeeze: between columns, and between rows where arrows run back
 across the function. Arrows leaving one side of a small box start at least 10 px apart. If two arrows into one small
 box still end up close together, a connector or a lookup table usually frees the side.
+
+## A big function stays quick
+
+Laying a function out and finding its arrows' routes takes longer the bigger and more tangled it is: nothing you'd
+notice for a usual function, a second or more for one with over a hundred boxes and arrows. Three things keep the
+board answering:
+
+- **A big function is laid out off the page.** Opening it, **Auto-arrange**, switching the flow's direction and the
+  **Layout → Show** switches say **Laying out a big function…** while the work is done beside the page, not on it. The
+  toolbar, the list and the rest of the board keep answering meanwhile, and what was on the board stays until the new
+  layout is in.
+- **Dragging a box stays smooth.** In a big function the boxes move at once; the arrows dim while their new routes are
+  worked out, and are drawn again when they're in (when you pause or let go).
+- **Nothing is worked out twice.** A layout, and a set of routes, is kept for as long as the page is open by what it
+  was worked out from: the same boxes, arrows and switches. Going back to a function you opened earlier, or drawing
+  one again after something that doesn't move its boxes, is immediate.
+
+A usual function never notices any of this: it is laid out at once, as ever. If your browser can't run the board's
+worker, big functions are laid out on the page as before; nothing else changes.
+
+Still worked out on the page: Auto-arrange in a function that has frames, and folding a section.

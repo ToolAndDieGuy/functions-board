@@ -228,6 +228,8 @@ button{font:inherit;color:inherit}
   background-image:radial-gradient(var(--fb-dot) 1px,transparent 1px);background-size:22px 22px}
 .world{position:absolute;left:0;top:0;transform-origin:0 0}
 .edges{position:absolute;left:0;top:0;width:1px;height:1px;overflow:visible;pointer-events:none}
+/* (0.37.0) a big function's arrows while new routes are worked out off the page: the old ones, dimmed */
+.edges.stale{opacity:.45}
 .edges path.e{fill:none;stroke:var(--fb-edge);stroke-width:1.6;pointer-events:stroke;transition:opacity .15s}
 .edges path.role-trigger{stroke-width:2.6}
 .edges path.role-call{stroke-width:2.6;stroke-dasharray:10 3}

@@ -80,7 +80,10 @@ export function edgeGeom(a, b, o = {}) {
 // window.__fbStyle overrides any of it (for comparing styles in tests).
 export let CURVED = false;
 export function setCurved(v) { CURVED = !!v; }
-export const PROTO = () => Object.assign({ color: 1, ortho: !CURVED, align: 1, bands: 1, pack: 1 }, (typeof window !== 'undefined' && window.__fbStyle) || {});
+// (0.37.0) a job done away from the page (lib/laywork.js) brings the page's switches with it
+let STYLE = null;
+export function setStyle(o) { STYLE = o || null; }
+export const PROTO = () => Object.assign({ color: 1, ortho: !CURVED, align: 1, bands: 1, pack: 1 }, (typeof window !== 'undefined' && window.__fbStyle) || {}, STYLE || {});
 // SEP: the least room between two arrows that run side by side
 export const STUB = 18, SEP = 16, RAD = 14, HOP = 5;
 // right side to left side whenever the boxes stand apart sideways (a target to the left is reached round the

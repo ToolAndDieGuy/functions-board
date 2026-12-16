@@ -93,6 +93,10 @@ better.
 - **Show related suggestions** reads every automation to find the related ones: turn it off for a function that doesn't
   need it.
 - Big functions read better with [bundles, lookup tables, connectors and sections](big-functions.md).
+- **"Laying out a big function…"**: a function with over a hundred boxes and arrows is laid out beside the page, so the
+  board keeps answering meanwhile. A very tangled one can take several seconds the first time; after that its layout is
+  kept while the page stays open ([how](big-functions.md#a-big-function-stays-quick)). Bundles, connectors and folded
+  sections make the layout smaller, and so quicker.
 - The board is tested with 1,000 automations; if yours is much slower, please report it with a diagnostics file.
 
 ## The sandbox did something my home wouldn't
