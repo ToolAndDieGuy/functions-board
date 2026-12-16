@@ -86,22 +86,17 @@ export const problemsPart = {
     _renderChecks(soft) {
       // (0.37.0) the function's Checks tab lists them too
       this._checksDraw();
-      const box = this._$.drawer.querySelector('.sbchk'), g = this._sbx;
+      // (0.37.0) in the sandbox they are a tab of their own, beside the timeline, with their number on it (Save as a
+      // check is also beside Undo, under what was just done)
+      const d = this._$.drawer, box = d.querySelector('.sbchk'), g = this._sbx;
       if (!box || !g) return;
-      const label = g.label, list = this._ver ? [] : this._checksOf(label), have = this._checkRes.get(label) || {}, res = have.res || new Map();
-      const can = !this._ver && !!g.rec && g.rec.steps.length > 0, sig = [list.length, can, have.at || 0].join('|');
+      const label = g.label, list = this._ver ? [] : this._checksOf(label), have = this._checkRes.get(label) || {};
+      const can = !this._ver && !!g.rec && g.rec.steps.length > 0, sig = [list.map((c) => c.id + c.name).join(), can, have.at || 0].join('|');
+      const tab = d.querySelector('.sbtabs [data-tab="chk"]');
+      if (tab) { tab.hidden = !!this._ver; const n = tab.querySelector('.fbn'); if (n) { n.textContent = list.length || ''; n.hidden = !list.length; } }
       if (soft && box.dataset.sig === sig) return;
       box.dataset.sig = sig;
-      const mark = (c) => {
-        const r = res.get(c.id);
-        if (r) {
-          if (r.unsure) return `<span class="ckst unsure" title="${esc(r.unsure)}">?</span>`;
-          return r.ok ? `<span class="ckst ok" title="${T('chk_passes')}">&#10003;</span>` : `<span class="ckst bad" title="${T('chk_fails')}">&#10005;</span>`;
-        }
-        return `<span class="ckst muted" title="${T('chk_not_run')}">·</span>`;
-      };
-      const ckRow = (c) => `<div class="ckrow" data-id="${esc(c.id)}">${mark(c)}<span class="ckname" title="${esc(c.steps.map((x) => unhtml(this._chkStepText(x))).join(' → '))}">${esc(c.name)}</span><button class="ib" data-act="chk-run" data-id="${esc(c.id)}" title="${T('chk_run_t')}"><ha-icon icon="mdi:play-circle-outline"></ha-icon></button><button class="ib" data-act="chk-replay" data-id="${esc(c.id)}" title="${T('chk_replay_t')}"><ha-icon icon="mdi:movie-open-play-outline"></ha-icon></button><button class="ib" data-act="chk-edit" data-id="${esc(c.id)}" title="${T('chk_edit_t')}"><ha-icon icon="mdi:pencil-outline"></ha-icon></button><button class="ib" data-act="chk-export" data-id="${esc(c.id)}" title="${T('chk_export_t')}"><ha-icon icon="mdi:export-variant"></ha-icon></button><button class="ib" data-act="chk-del" data-id="${esc(c.id)}" title="${T('chk_del_t')}"><ha-icon icon="mdi:delete-outline"></ha-icon></button></div>`;
-      this._put(box, this._ver ? '' : `<div class="ckhead"><span>${P('chk_n', list.length)}</span>${list.length ? `<button class="ib" data-act="chk-run" title="${T('chk_run_all_t')}"><ha-icon icon="mdi:play-box-multiple-outline"></ha-icon></button>` : ''}<button class="chip" data-act="chk-save"${can ? '' : ' disabled'} title="${can ? T('chk_save_t') : T('chk_save_none')}"><ha-icon icon="mdi:content-save-check-outline"></ha-icon>${T('chk_save')}</button><button class="ib" data-act="chk-import" title="${T('chk_import_t')}"><ha-icon icon="mdi:import"></ha-icon></button></div>${list.map(ckRow).join('')}`);
+      this._put(box, this._ver ? '' : this._checksHtml(label, { sandbox: true, can }));
     },
     _checkSaveDlg() {
       const g = this._sbx;

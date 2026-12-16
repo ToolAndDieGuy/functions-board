@@ -35,7 +35,7 @@ export const sandboxPart = {
       this._clearLit(true);
       const d = this._$.drawer;
       d.hidden = false;
-      this._put(d, `<div class="dhead">${opt.tune ? btn({ kind: 'icon', act: 'tune-back', icon: 'mdi:arrow-left', label: T('tune_back') }) : ''}<span class="dtitle">${T('sbx_title', { fnName: esc(this._fnName(label) + (this._ver ? ' · ' + this._ver.name : '')) })}</span><span class="sbclock"></span>${btn({ kind: 'icon', act: 'sbx-about', icon: 'mdi:information-outline', label: T('sbx_about_t') })}${btn({ kind: 'icon', act: 'sbx-reset', icon: 'mdi:restore', label: T('sbx_reset_t') })}${helpBtn('sandbox', T('sbx_button'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('sbx_close_t') })}</div><div class="ibarh"></div><div class="dbg sbx"><div class="sbnote">${T('sbx_note')}</div><div class="sbask"></div><div class="sbctl"></div><div class="sbrec"></div><div class="sbchk"></div><div class="sbdue"></div><div class="sbtabs" role="tablist" aria-label="${T('sbx_tabs')}"><button role="tab" data-act="sbx-tab" data-tab="tl" aria-selected="true">${T('sbx_tab_tl')}</button><button role="tab" data-act="sbx-tab" data-tab="st" aria-selected="false">${T('sbx_tab_st')}</button><button role="tab" data-act="sbx-tab" data-tab="ex" aria-selected="false">${T('sbx_tab_ex')}</button><button role="tab" data-act="sbx-tab" data-tab="cov" aria-selected="false">${T('sbx_tab_cov')}</button></div><div class="sbhp" hidden></div><div class="dtl sbtl" role="tabpanel"><div class="muted pad">${T('reading_configs')}</div></div><div class="sbvp" hidden></div><div class="dtl sbpane sbst" role="tabpanel" hidden></div><div class="dtl sbpane sbex" role="tabpanel" hidden></div><div class="dtl sbpane sbcov" role="tabpanel" hidden></div></div>`);
+      this._put(d, `<div class="dhead">${opt.tune ? btn({ kind: 'icon', act: 'tune-back', icon: 'mdi:arrow-left', label: T('tune_back') }) : ''}<span class="dtitle">${T('sbx_title', { fnName: esc(this._fnName(label) + (this._ver ? ' · ' + this._ver.name : '')) })}</span><span class="sbclock"></span>${btn({ kind: 'icon', act: 'sbx-about', icon: 'mdi:information-outline', label: T('sbx_about_t') })}${btn({ kind: 'icon', act: 'sbx-reset', icon: 'mdi:restore', label: T('sbx_reset_t') })}${helpBtn('sandbox', T('sbx_button'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('sbx_close_t') })}</div><div class="ibarh"></div><div class="dbg sbx"><div class="sbnote">${T('sbx_note')}</div><div class="sbask"></div><div class="sbctl"></div><div class="sbrec"></div><div class="sbdue"></div><div class="sbtabs" role="tablist" aria-label="${T('sbx_tabs')}"><button role="tab" data-act="sbx-tab" data-tab="tl" aria-selected="true">${T('sbx_tab_tl')}</button><button role="tab" data-act="sbx-tab" data-tab="st" aria-selected="false">${T('sbx_tab_st')}</button><button role="tab" data-act="sbx-tab" data-tab="ex" aria-selected="false">${T('sbx_tab_ex')}</button><button role="tab" data-act="sbx-tab" data-tab="cov" aria-selected="false">${T('sbx_tab_cov')}</button><button role="tab" data-act="sbx-tab" data-tab="chk" aria-selected="false">${T('insp_checks')}<span class="fbn" hidden></span></button></div><div class="sbhp" hidden></div><div class="dtl sbtl" role="tabpanel"><div class="muted pad">${T('reading_configs')}</div></div><div class="sbvp" hidden></div><div class="dtl sbpane sbst" role="tabpanel" hidden></div><div class="dtl sbpane sbex" role="tabpanel" hidden></div><div class="dtl sbpane sbcov" role="tabpanel" hidden></div><div class="dtl sbpane sbchk fchk" role="tabpanel" hidden></div></div>`);
       this._$.board.classList.add('sbx');
       this._$.sbxpill.hidden = false;
       this._fitLitbar();
@@ -1306,7 +1306,9 @@ export const sandboxPart = {
       if (rec) {
         const seen = new Set(), last = [];
         for (let i = g.rec.steps.length - 1; i >= 0 && last.length < 5; i--) { const st = g.rec.steps[i], t = unhtml(this._chkStepText(st)); if (st.op === 'behave' || seen.has(t)) continue; seen.add(t); last.push([i, t]); }
-        this._put(rec, g.rec.steps.length ? `<span class="muted">${T('sbx_again')}</span>` + last.map(([i, t]) => `<button class="chip" data-act="sbx-again" data-i="${i}" data-key="again-${esc(t)}" title="${esc(T('sbx_again_t', { what: t }))}">${esc(shorten(t, 36))}</button>`).join('') + `<button class="chip" data-act="sbx-undo" title="${T('sbx_undo_t')}"><ha-icon icon="mdi:undo"></ha-icon>${T('sbx_undo')}</button>` : '');
+        this._put(rec, g.rec.steps.length ? `<span class="muted">${T('sbx_again')}</span>` + last.map(([i, t]) => `<button class="chip" data-act="sbx-again" data-i="${i}" data-key="again-${esc(t)}" title="${esc(T('sbx_again_t', { what: t }))}">${esc(shorten(t, 36))}</button>`).join('') + `<button class="chip" data-act="sbx-undo" title="${T('sbx_undo_t')}"><ha-icon icon="mdi:undo"></ha-icon>${T('sbx_undo')}</button>`
+          // (0.37.0) what was just done can be kept as a check from here; the checks themselves are a tab of their own
+          + (this._ver ? '' : `<button class="chip sbsave" data-act="chk-save" data-key="save" title="${T('chk_save_t')}"><ha-icon icon="mdi:content-save-check-outline"></ha-icon>${T('chk_save')}</button>`) : '');
         rec.querySelectorAll('button').forEach((b) => { b.disabled = !!g.busy; });
       }
       // how a replay from history compares, over the timeline
@@ -1314,10 +1316,12 @@ export const sandboxPart = {
       if (hp) { const h = this._sbxHistPane(); hp.hidden = !h || (g.tab || 'tl') !== 'tl'; this._put(hp, h); }
       // the tabs: the timeline, the states, the explorer, coverage
       d.querySelectorAll('.sbtabs [role="tab"]').forEach((b) => { const on = b.dataset.tab === (g.tab || 'tl'); b.setAttribute('aria-selected', on ? 'true' : 'false'); b.tabIndex = on ? 0 : -1; });
-      [['tl', '.sbtl'], ['st', '.sbst'], ['ex', '.sbex'], ['cov', '.sbcov']].forEach(([k, q]) => { const p = d.querySelector(q); if (p) p.hidden = (g.tab || 'tl') !== k; });
+      [['tl', '.sbtl'], ['st', '.sbst'], ['ex', '.sbex'], ['cov', '.sbcov'], ['chk', '.sbchk']].forEach(([k, q]) => { const p = d.querySelector(q); if (p) p.hidden = (g.tab || 'tl') !== k; });
       if (g.tab === 'st') this._sbxStates();
       if (g.tab === 'ex') this._sbxExPane();
       if (g.tab === 'cov') this._sbxCovPane();
+      // (its checks say how each does on the configs as they are: asked once, kept until a config changes)
+      if (g.tab === 'chk' && !this._ver) this._runChecks(g.label);
       this._sbxVarsPane();
       this._sbxCovPaint();
       if (!box) return;

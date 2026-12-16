@@ -99,6 +99,12 @@ export const inspectorPart = {
     _checksDraw() {
       const d = this._$.drawer, box = this._dw.is('checks') && d.querySelector('.fchk'), label = this._data.ui.current;
       if (!box) return;
+      this._put(box, this._checksHtml(label));
+      this._inspFnRefresh();
+    },
+    // a function's saved checks as rows, with what can be done above them. o.sandbox: listed in the sandbox's own
+    // Checks tab, where one is saved (o.can: something was done there to save)
+    _checksHtml(label, o = {}) {
       const list = this._checksOf(label), res = this._checkResOf(label);
       this._chkMore = new Map();
       const one = (c) => {
@@ -121,12 +127,12 @@ export const inspectorPart = {
           more: btn({ kind: 'icon', act: 'chk-more', icon: 'mdi:dots-vertical', data: { id: c.id }, label: T('chk_more_a', { name: c.name }) }),
         });
       };
-      const head = `<div class="fchead"><p class="fclead">${T('insp_checks_lead')}</p><div class="fcbtns">`
+      const head = `<div class="fchead"><p class="fclead">${o.sandbox ? T('sbx_checks_lead') : T('insp_checks_lead')}</p><div class="fcbtns">`
+        + (o.sandbox ? btn({ kind: 'text', act: 'chk-save', icon: 'mdi:content-save-check-outline', text: T('chk_save'), disabled: !o.can, title: o.can ? T('chk_save_t') : T('chk_save_none') }) : '')
         + (list.length ? btn({ kind: 'text', act: 'chk-run', icon: 'mdi:play-box-multiple-outline', text: T('chk_run_all'), title: T('chk_run_all_t') }) : '')
-        + btn({ kind: 'text', act: 'lens', icon: 'mdi:flask-outline', text: T('insp_checks_rec'), data: { v: 'sandbox' }, title: T('insp_checks_rec_t') })
+        + (o.sandbox ? '' : btn({ kind: 'text', act: 'lens', icon: 'mdi:flask-outline', text: T('insp_checks_rec'), data: { v: 'sandbox' }, title: T('insp_checks_rec_t') }))
         + btn({ kind: 'text', act: 'chk-import', icon: 'mdi:import', text: T('chk_import_b'), title: T('chk_import_t') }) + '</div></div>';
-      this._put(box, head + (list.length ? list.map(one).join('') : `<p class="muted pad">${T('insp_checks_none')}</p>`));
-      this._inspFnRefresh();
+      return head + (list.length ? list.map(one).join('') : `<p class="muted pad">${o.sandbox ? T('sbx_checks_none') : T('insp_checks_none')}</p>`);
     },
     _chkMoreMenu(el) {
       const items = (this._chkMore && this._chkMore.get(el.dataset.id)) || [];

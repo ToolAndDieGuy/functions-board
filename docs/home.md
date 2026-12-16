@@ -35,7 +35,9 @@ A card for each function: its name and icon, what's in it, when it last ran, how
 
 - **N problems** (red): something it uses is broken or gone. See [Problems](problems.md).
 - **N checks to look at** (amber): a saved check failed, was unsure or couldn't run.
-- **Paused** (amber).
+- **Paused** (amber): the board's own **Pause** turned its automations off, and they are all still off. A function
+  with some automations off for your own reasons is not called paused, and once one that Pause turned off is on again
+  the tag goes (the toolbar still offers **Resume** for the rest).
 
 The ones with a tag come first, in that order, then the rest by newest run. A click opens the function. On a narrow
 board Home shows four cards and **Show all N functions**.

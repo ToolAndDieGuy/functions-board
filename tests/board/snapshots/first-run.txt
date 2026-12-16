@@ -1,7 +1,10 @@
-style {132842 chars, #f882f6cb}
+style {134361 chars, #5e19b2c2}
 div.board.firstrun.m-panel
   aside.list
     nav.lnav aria-label="Functions Board"
+      button.lbtn data-act="import" title="The import: find what belongs together in your home and make functions of it, or add pieces to the functions you have"
+        ha-icon icon="mdi:import"
+        span.lbt | Sort into functions
       button.lbtn data-act="hh-open" title="What's worth a look across the whole home: checks, conflicts, helpers nothing uses, configuration, runs"
         ha-icon icon="mdi:heart-pulse"
         span.lbt | Home health
@@ -43,8 +46,9 @@ div.board.firstrun.m-panel
         ha-icon icon="mdi:format-list-bulleted"
       div.title
         span.muted | Functions
-      div.viewsw hidden
-      div.urtop aria-label="Undo and redo" role="group"
+      div.barx
+        div.viewsw hidden
+        div.urtop aria-label="Undo and redo" role="group"
       div.tools aria-label="Function tools" hidden role="toolbar"
         button.addbtn aria-haspopup="menu" data-act="add-menu" title="Add an automation, script, helper or template helper, bring in what you have, or build from a recipe"
           ha-icon icon="mdi:plus"

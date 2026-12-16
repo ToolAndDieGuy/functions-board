@@ -9241,5 +9241,93 @@
   "suite": "board-regress",
   "only": "0.37.0 Off the page",
   "expect": "0.37.0 another function opened"
+ },
+ {
+  "name": "phone: the name is squeezed beside the switch (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/styles.js",
+  "find": ".board.compact .bar{flex-wrap:wrap}",
+  "replace": ".board.compact .bar{flex-wrap:nowrap}",
+  "suite": "board-regress",
+  "expect": "0.37.0 ... and the name has the line to itself",
+  "only": "0.37.0 On a phone"
+ },
+ {
+  "name": "phone: a row's words are squeezed to nothing (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/styles.js",
+  "find": ".fbrm{flex:1 1 12em;min-width:0;",
+  "replace": ".fbrm{flex:1;min-width:0;",
+  "suite": "board-regress",
+  "expect": "0.37.0 ... a check's words keep their room on a phone",
+  "only": "0.37.0 On a phone"
+ },
+ {
+  "name": "phone: the import is not in the left column (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/list.js",
+  "find": "        + nv('data-act=\"import\"', 'mdi:import', T('sort_title'), T('sort_nav_t'), '', on('sort'))\n",
+  "replace": "",
+  "suite": "board-regress",
+  "expect": "0.37.0 Sort into functions",
+  "only": "0.37.0 On a phone"
+ },
+ {
+  "name": "phone: the Checks tab has no number (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "n.textContent = list.length || '';",
+  "replace": "n.textContent = '';",
+  "suite": "board-regress",
+  "expect": "0.37.0 the sandbox's saved checks are a tab with their number",
+  "only": "0.37.0 On a phone"
+ },
+ {
+  "name": "phone: no Save as a check beside Undo (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "find": "          + (this._ver ? '' : `<button class=\"chip sbsave\"",
+  "replace": "          + (true ? '' : `<button class=\"chip sbsave\"",
+  "suite": "board-regress",
+  "expect": "0.37.0 something done: Save as a check is beside Undo",
+  "only": "0.37.0 On a phone"
+ },
+ {
+  "name": "phone: what stays put casts no edge (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/styles.js",
+  "find": ".twdlg .twnowbox{position:relative;z-index:1;background:var(--card-background-color);box-shadow:var(--fb-pin-down)}",
+  "replace": ".twdlg .twnowbox{position:relative;z-index:1;background:var(--card-background-color)}",
+  "suite": "board-regress",
+  "expect": "0.37.0 the parts that stay put",
+  "only": "0.37.0 On a phone"
+ },
+ {
+  "name": "phone: a function with one of its paused automations on again is still called paused (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/home.js",
+  "find": "paused: homePaused(L && L.paused, (id) => this._isOn(id)),",
+  "replace": "paused: !!(L && Array.isArray(L.paused)),",
+  "suite": "board-regress",
+  "expect": "0.37.0 a function with an automation off is not called paused",
+  "only": "0.37.0 On a phone"
+ },
+ {
+  "name": "phone: paused whatever is on again (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/home.js",
+  "find": "list.length > 0 && list.every((id) => !isOn(id));",
+  "replace": "list.length > 0;",
+  "suite": "home",
+  "expect": "once one of those is on again"
+ },
+ {
+  "name": "phone: a Pause that turned nothing off is a pause (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/home.js",
+  "find": "Array.isArray(list) && list.length > 0 && ",
+  "replace": "Array.isArray(list) && ",
+  "suite": "home",
+  "expect": "a Pause that turned nothing off is no pause"
+ },
+ {
+  "name": "phone: the header runs off the screen's edge (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/styles.js",
+  "find": ".board.compact .barx{display:flex;align-items:center;gap:var(--fb-s2);flex:none;margin-left:auto}\n.board.compact .bar .title{min-width:0;flex:1 1 150px}",
+  "replace": ".board.compact .barx{display:flex;align-items:center;gap:var(--fb-s2);flex:none;margin-left:auto}\n.board.compact .bar{flex-wrap:nowrap}",
+  "suite": "board-regress",
+  "only": "0.37.0 On a phone",
+  "expect": "0.37.0 on a phone, in the app, with a long name"
  }
 ]

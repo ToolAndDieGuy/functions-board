@@ -201,7 +201,7 @@ test('the drawers', async ({ browser }) => {
   await until(() => el(page, (b) => (b._sbx && !b._sbx.busy) || null), 15000); await page.waitForTimeout(600);
   // the sandbox log shows the sandbox's own clock: the steps, not when they ran
   await snap(page, 'sandbox after a change');
-  await fbq(page, '.drawer [data-act="chk-save"]').click(); await fbq(page, '.modal .ckdlg').waitFor();
+  await fbq(page, '.drawer .sbrec [data-act="chk-save"]').click(); await fbq(page, '.modal .ckdlg').waitFor();
   await snap(page, 'save a check');
   await closeAll(page);
   check('S no errors (drawers)', page.logs.length === 0, page.logs);
