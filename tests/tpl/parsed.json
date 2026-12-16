@@ -1585,6 +1585,504 @@
    "t": "Template"
   }
  },
+ "block_attr_hyphen_cond": {
+  "ok": true,
+  "source": "{{ is_state_attr('light.porch', 'last-seen', 'today') }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    56,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "args": [
+        {
+         "l": 1,
+         "s": [
+          17,
+          30
+         ],
+         "t": "Const",
+         "value": "light.porch"
+        },
+        {
+         "l": 1,
+         "s": [
+          32,
+          43
+         ],
+         "t": "Const",
+         "value": "last-seen"
+        },
+        {
+         "l": 1,
+         "s": [
+          45,
+          52
+         ],
+         "t": "Const",
+         "value": "today"
+        }
+       ],
+       "dyn_args": null,
+       "dyn_kwargs": null,
+       "kwargs": [],
+       "l": 1,
+       "node": {
+        "ctx": "load",
+        "l": 1,
+        "name": "is_state_attr",
+        "s": [
+         3,
+         16
+        ],
+        "t": "Name"
+       },
+       "s": [
+        3,
+        53
+       ],
+       "t": "Call"
+      }
+     ],
+     "s": [
+      3,
+      53
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    56
+   ],
+   "t": "Template"
+  }
+ },
+ "block_attr_spaced": {
+  "ok": true,
+  "source": "{{ state_attr('light.porch', 'Battery Level') | float(none) }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    62,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "args": [
+        {
+         "l": 1,
+         "s": [
+          54,
+          58
+         ],
+         "t": "Const",
+         "value": null
+        }
+       ],
+       "dyn_args": null,
+       "dyn_kwargs": null,
+       "kwargs": [],
+       "l": 1,
+       "name": "float",
+       "node": {
+        "args": [
+         {
+          "l": 1,
+          "s": [
+           14,
+           27
+          ],
+          "t": "Const",
+          "value": "light.porch"
+         },
+         {
+          "l": 1,
+          "s": [
+           29,
+           44
+          ],
+          "t": "Const",
+          "value": "Battery Level"
+         }
+        ],
+        "dyn_args": null,
+        "dyn_kwargs": null,
+        "kwargs": [],
+        "l": 1,
+        "node": {
+         "ctx": "load",
+         "l": 1,
+         "name": "state_attr",
+         "s": [
+          3,
+          13
+         ],
+         "t": "Name"
+        },
+        "s": [
+         3,
+         45
+        ],
+        "t": "Call"
+       },
+       "s": [
+        3,
+        59
+       ],
+       "t": "Filter"
+      }
+     ],
+     "s": [
+      3,
+      59
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    62
+   ],
+   "t": "Template"
+  }
+ },
+ "block_attr_spaced_avail": {
+  "ok": true,
+  "source": "{{ state_attr('light.porch', 'Battery Level') is not none }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    60,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "l": 1,
+       "node": {
+        "args": [],
+        "dyn_args": null,
+        "dyn_kwargs": null,
+        "kwargs": [],
+        "l": 1,
+        "name": "none",
+        "node": {
+         "args": [
+          {
+           "l": 1,
+           "s": [
+            14,
+            27
+           ],
+           "t": "Const",
+           "value": "light.porch"
+          },
+          {
+           "l": 1,
+           "s": [
+            29,
+            44
+           ],
+           "t": "Const",
+           "value": "Battery Level"
+          }
+         ],
+         "dyn_args": null,
+         "dyn_kwargs": null,
+         "kwargs": [],
+         "l": 1,
+         "node": {
+          "ctx": "load",
+          "l": 1,
+          "name": "state_attr",
+          "s": [
+           3,
+           13
+          ],
+          "t": "Name"
+         },
+         "s": [
+          3,
+          45
+         ],
+         "t": "Call"
+        },
+        "t": "Test"
+       },
+       "s": [
+        3,
+        57
+       ],
+       "t": "Not"
+      }
+     ],
+     "s": [
+      3,
+      57
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    60
+   ],
+   "t": "Template"
+  }
+ },
+ "block_attr_spaced_set": {
+  "ok": true,
+  "source": "{{ expand(['light.porch']) | selectattr('attributes.Battery Level', 'defined') | map(attribute='attributes.Battery Level') | map('float', none) | reject('none') | list | average(default=none) }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    194,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "args": [],
+       "dyn_args": null,
+       "dyn_kwargs": null,
+       "kwargs": [
+        {
+         "key": "default",
+         "l": 1,
+         "t": "Keyword",
+         "value": {
+          "l": 1,
+          "s": [
+           186,
+           190
+          ],
+          "t": "Const",
+          "value": null
+         }
+        }
+       ],
+       "l": 1,
+       "name": "average",
+       "node": {
+        "args": [],
+        "dyn_args": null,
+        "dyn_kwargs": null,
+        "kwargs": [],
+        "l": 1,
+        "name": "list",
+        "node": {
+         "args": [
+          {
+           "l": 1,
+           "s": [
+            153,
+            159
+           ],
+           "t": "Const",
+           "value": "none"
+          }
+         ],
+         "dyn_args": null,
+         "dyn_kwargs": null,
+         "kwargs": [],
+         "l": 1,
+         "name": "reject",
+         "node": {
+          "args": [
+           {
+            "l": 1,
+            "s": [
+             129,
+             136
+            ],
+            "t": "Const",
+            "value": "float"
+           },
+           {
+            "l": 1,
+            "s": [
+             138,
+             142
+            ],
+            "t": "Const",
+            "value": null
+           }
+          ],
+          "dyn_args": null,
+          "dyn_kwargs": null,
+          "kwargs": [],
+          "l": 1,
+          "name": "map",
+          "node": {
+           "args": [],
+           "dyn_args": null,
+           "dyn_kwargs": null,
+           "kwargs": [
+            {
+             "key": "attribute",
+             "l": 1,
+             "t": "Keyword",
+             "value": {
+              "l": 1,
+              "s": [
+               95,
+               121
+              ],
+              "t": "Const",
+              "value": "attributes.Battery Level"
+             }
+            }
+           ],
+           "l": 1,
+           "name": "map",
+           "node": {
+            "args": [
+             {
+              "l": 1,
+              "s": [
+               40,
+               66
+              ],
+              "t": "Const",
+              "value": "attributes.Battery Level"
+             },
+             {
+              "l": 1,
+              "s": [
+               68,
+               77
+              ],
+              "t": "Const",
+              "value": "defined"
+             }
+            ],
+            "dyn_args": null,
+            "dyn_kwargs": null,
+            "kwargs": [],
+            "l": 1,
+            "name": "selectattr",
+            "node": {
+             "args": [
+              {
+               "items": [
+                {
+                 "l": 1,
+                 "s": [
+                  11,
+                  24
+                 ],
+                 "t": "Const",
+                 "value": "light.porch"
+                }
+               ],
+               "l": 1,
+               "s": [
+                10,
+                25
+               ],
+               "t": "List"
+              }
+             ],
+             "dyn_args": null,
+             "dyn_kwargs": null,
+             "kwargs": [],
+             "l": 1,
+             "node": {
+              "ctx": "load",
+              "l": 1,
+              "name": "expand",
+              "s": [
+               3,
+               9
+              ],
+              "t": "Name"
+             },
+             "s": [
+              3,
+              26
+             ],
+             "t": "Call"
+            },
+            "s": [
+             3,
+             78
+            ],
+            "t": "Filter"
+           },
+           "s": [
+            3,
+            122
+           ],
+           "t": "Filter"
+          },
+          "s": [
+           3,
+           143
+          ],
+          "t": "Filter"
+         },
+         "s": [
+          3,
+          160
+         ],
+         "t": "Filter"
+        },
+        "s": [
+         3,
+         167
+        ],
+        "t": "Filter"
+       },
+       "s": [
+        3,
+        191
+       ],
+       "t": "Filter"
+      }
+     ],
+     "s": [
+      3,
+      191
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    194
+   ],
+   "t": "Template"
+  }
+ },
  "block_average_area": {
   "ok": true,
   "source": "{{ expand(area_entities('hall')) | map(attribute='state') | map('float', none) | reject('none') | list | average(default=none) | round(1, default=none) }}",
@@ -9740,6 +10238,435 @@
    "s": [
     0,
     93
+   ],
+   "t": "Template"
+  }
+ },
+ "block_path_spaced": {
+  "ok": true,
+  "source": "{% set _src = state_attr('light.porch', 'data') %}{% set _src = _src.get('air quality') if _src is mapping else none %}{% set _src = _src.get('pm-25') if _src is mapping else none %}{{ _src | float(none) }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    50,
+    "stmt"
+   ],
+   [
+    50,
+    119,
+    "stmt"
+   ],
+   [
+    119,
+    182,
+    "stmt"
+   ],
+   [
+    182,
+    206,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "node": {
+      "args": [
+       {
+        "l": 1,
+        "s": [
+         25,
+         38
+        ],
+        "t": "Const",
+        "value": "light.porch"
+       },
+       {
+        "l": 1,
+        "s": [
+         40,
+         46
+        ],
+        "t": "Const",
+        "value": "data"
+       }
+      ],
+      "dyn_args": null,
+      "dyn_kwargs": null,
+      "kwargs": [],
+      "l": 1,
+      "node": {
+       "ctx": "load",
+       "l": 1,
+       "name": "state_attr",
+       "s": [
+        14,
+        24
+       ],
+       "t": "Name"
+      },
+      "s": [
+       14,
+       47
+      ],
+      "t": "Call"
+     },
+     "s": [
+      3,
+      47
+     ],
+     "t": "Assign",
+     "target": {
+      "ctx": "store",
+      "l": 1,
+      "name": "_src",
+      "s": [
+       7,
+       11
+      ],
+      "t": "Name"
+     }
+    },
+    {
+     "l": 1,
+     "node": {
+      "expr1": {
+       "args": [
+        {
+         "l": 1,
+         "s": [
+          73,
+          86
+         ],
+         "t": "Const",
+         "value": "air quality"
+        }
+       ],
+       "dyn_args": null,
+       "dyn_kwargs": null,
+       "kwargs": [],
+       "l": 1,
+       "node": {
+        "attr": "get",
+        "ctx": "load",
+        "l": 1,
+        "node": {
+         "ctx": "load",
+         "l": 1,
+         "name": "_src",
+         "s": [
+          64,
+          68
+         ],
+         "t": "Name"
+        },
+        "s": [
+         64,
+         72
+        ],
+        "t": "Getattr"
+       },
+       "s": [
+        64,
+        87
+       ],
+       "t": "Call"
+      },
+      "expr2": {
+       "l": 1,
+       "s": [
+        112,
+        116
+       ],
+       "t": "Const",
+       "value": null
+      },
+      "l": 1,
+      "s": [
+       64,
+       116
+      ],
+      "t": "CondExpr",
+      "test": {
+       "args": [],
+       "dyn_args": null,
+       "dyn_kwargs": null,
+       "kwargs": [],
+       "l": 1,
+       "name": "mapping",
+       "node": {
+        "ctx": "load",
+        "l": 1,
+        "name": "_src",
+        "s": [
+         91,
+         95
+        ],
+        "t": "Name"
+       },
+       "s": [
+        91,
+        106
+       ],
+       "t": "Test"
+      }
+     },
+     "s": [
+      53,
+      116
+     ],
+     "t": "Assign",
+     "target": {
+      "ctx": "store",
+      "l": 1,
+      "name": "_src",
+      "s": [
+       57,
+       61
+      ],
+      "t": "Name"
+     }
+    },
+    {
+     "l": 1,
+     "node": {
+      "expr1": {
+       "args": [
+        {
+         "l": 1,
+         "s": [
+          142,
+          149
+         ],
+         "t": "Const",
+         "value": "pm-25"
+        }
+       ],
+       "dyn_args": null,
+       "dyn_kwargs": null,
+       "kwargs": [],
+       "l": 1,
+       "node": {
+        "attr": "get",
+        "ctx": "load",
+        "l": 1,
+        "node": {
+         "ctx": "load",
+         "l": 1,
+         "name": "_src",
+         "s": [
+          133,
+          137
+         ],
+         "t": "Name"
+        },
+        "s": [
+         133,
+         141
+        ],
+        "t": "Getattr"
+       },
+       "s": [
+        133,
+        150
+       ],
+       "t": "Call"
+      },
+      "expr2": {
+       "l": 1,
+       "s": [
+        175,
+        179
+       ],
+       "t": "Const",
+       "value": null
+      },
+      "l": 1,
+      "s": [
+       133,
+       179
+      ],
+      "t": "CondExpr",
+      "test": {
+       "args": [],
+       "dyn_args": null,
+       "dyn_kwargs": null,
+       "kwargs": [],
+       "l": 1,
+       "name": "mapping",
+       "node": {
+        "ctx": "load",
+        "l": 1,
+        "name": "_src",
+        "s": [
+         154,
+         158
+        ],
+        "t": "Name"
+       },
+       "s": [
+        154,
+        169
+       ],
+       "t": "Test"
+      }
+     },
+     "s": [
+      122,
+      179
+     ],
+     "t": "Assign",
+     "target": {
+      "ctx": "store",
+      "l": 1,
+      "name": "_src",
+      "s": [
+       126,
+       130
+      ],
+      "t": "Name"
+     }
+    },
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "args": [
+        {
+         "l": 1,
+         "s": [
+          198,
+          202
+         ],
+         "t": "Const",
+         "value": null
+        }
+       ],
+       "dyn_args": null,
+       "dyn_kwargs": null,
+       "kwargs": [],
+       "l": 1,
+       "name": "float",
+       "node": {
+        "ctx": "load",
+        "l": 1,
+        "name": "_src",
+        "s": [
+         185,
+         189
+        ],
+        "t": "Name"
+       },
+       "s": [
+        185,
+        203
+       ],
+       "t": "Filter"
+      }
+     ],
+     "s": [
+      185,
+      203
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    206
+   ],
+   "t": "Template"
+  }
+ },
+ "block_path_spaced_avail": {
+  "ok": true,
+  "source": "{{ state_attr('light.porch', 'data') is not none }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    51,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "l": 1,
+       "node": {
+        "args": [],
+        "dyn_args": null,
+        "dyn_kwargs": null,
+        "kwargs": [],
+        "l": 1,
+        "name": "none",
+        "node": {
+         "args": [
+          {
+           "l": 1,
+           "s": [
+            14,
+            27
+           ],
+           "t": "Const",
+           "value": "light.porch"
+          },
+          {
+           "l": 1,
+           "s": [
+            29,
+            35
+           ],
+           "t": "Const",
+           "value": "data"
+          }
+         ],
+         "dyn_args": null,
+         "dyn_kwargs": null,
+         "kwargs": [],
+         "l": 1,
+         "node": {
+          "ctx": "load",
+          "l": 1,
+          "name": "state_attr",
+          "s": [
+           3,
+           13
+          ],
+          "t": "Name"
+         },
+         "s": [
+          3,
+          36
+         ],
+         "t": "Call"
+        },
+        "t": "Test"
+       },
+       "s": [
+        3,
+        48
+       ],
+       "t": "Not"
+      }
+     ],
+     "s": [
+      3,
+      48
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    51
    ],
    "t": "Template"
   }
@@ -19299,6 +20226,98 @@
    "t": "Template"
   }
  },
+ "is_state_list": {
+  "ok": true,
+  "source": "{{ is_state('light.porch', ['on', 'unavailable']) }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    52,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "args": [
+        {
+         "l": 1,
+         "s": [
+          12,
+          25
+         ],
+         "t": "Const",
+         "value": "light.porch"
+        },
+        {
+         "items": [
+          {
+           "l": 1,
+           "s": [
+            28,
+            32
+           ],
+           "t": "Const",
+           "value": "on"
+          },
+          {
+           "l": 1,
+           "s": [
+            34,
+            47
+           ],
+           "t": "Const",
+           "value": "unavailable"
+          }
+         ],
+         "l": 1,
+         "s": [
+          27,
+          48
+         ],
+         "t": "List"
+        }
+       ],
+       "dyn_args": null,
+       "dyn_kwargs": null,
+       "kwargs": [],
+       "l": 1,
+       "node": {
+        "ctx": "load",
+        "l": 1,
+        "name": "is_state",
+        "s": [
+         3,
+         11
+        ],
+        "t": "Name"
+       },
+       "s": [
+        3,
+        49
+       ],
+       "t": "Call"
+      }
+     ],
+     "s": [
+      3,
+      49
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    52
+   ],
+   "t": "Template"
+  }
+ },
  "list_dict": {
   "ok": true,
   "source": "{{ {'on': 'Open', 'off': 'Closed'}.get(states('binary_sensor.door'), 'Unknown') }} {{ [1, 2, 3] | sum }} {{ x[1:3] }}",
@@ -20264,6 +21283,102 @@
    "s": [
     0,
     104
+   ],
+   "t": "Template"
+  }
+ },
+ "nested_fn": {
+  "ok": true,
+  "source": "{{ device_attr(device_id('light.porch'), 'name') }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    51,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "args": [
+        {
+         "args": [
+          {
+           "l": 1,
+           "s": [
+            25,
+            38
+           ],
+           "t": "Const",
+           "value": "light.porch"
+          }
+         ],
+         "dyn_args": null,
+         "dyn_kwargs": null,
+         "kwargs": [],
+         "l": 1,
+         "node": {
+          "ctx": "load",
+          "l": 1,
+          "name": "device_id",
+          "s": [
+           15,
+           24
+          ],
+          "t": "Name"
+         },
+         "s": [
+          15,
+          39
+         ],
+         "t": "Call"
+        },
+        {
+         "l": 1,
+         "s": [
+          41,
+          47
+         ],
+         "t": "Const",
+         "value": "name"
+        }
+       ],
+       "dyn_args": null,
+       "dyn_kwargs": null,
+       "kwargs": [],
+       "l": 1,
+       "node": {
+        "ctx": "load",
+        "l": 1,
+        "name": "device_attr",
+        "s": [
+         3,
+         14
+        ],
+        "t": "Name"
+       },
+       "s": [
+        3,
+        48
+       ],
+       "t": "Call"
+      }
+     ],
+     "s": [
+      3,
+      48
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    51
    ],
    "t": "Template"
   }
@@ -21310,6 +22425,306 @@
    "t": "Template"
   }
  },
+ "trap_attr_cmp": {
+  "ok": true,
+  "source": "{{ state_attr('light.porch', 'color_temp') > 100 }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    51,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "expr": {
+        "args": [
+         {
+          "l": 1,
+          "s": [
+           14,
+           27
+          ],
+          "t": "Const",
+          "value": "light.porch"
+         },
+         {
+          "l": 1,
+          "s": [
+           29,
+           41
+          ],
+          "t": "Const",
+          "value": "color_temp"
+         }
+        ],
+        "dyn_args": null,
+        "dyn_kwargs": null,
+        "kwargs": [],
+        "l": 1,
+        "node": {
+         "ctx": "load",
+         "l": 1,
+         "name": "state_attr",
+         "s": [
+          3,
+          13
+         ],
+         "t": "Name"
+        },
+        "s": [
+         3,
+         42
+        ],
+        "t": "Call"
+       },
+       "l": 1,
+       "ops": [
+        {
+         "expr": {
+          "l": 1,
+          "s": [
+           45,
+           48
+          ],
+          "t": "Const",
+          "value": 100
+         },
+         "l": null,
+         "op": "gt",
+         "t": "Operand"
+        }
+       ],
+       "s": [
+        3,
+        48
+       ],
+       "t": "Compare"
+      }
+     ],
+     "s": [
+      3,
+      48
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    51
+   ],
+   "t": "Template"
+  }
+ },
+ "trap_attr_math": {
+  "ok": true,
+  "source": "{{ state_attr('light.porch', 'color_temp') / 2 }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    49,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "l": 1,
+       "left": {
+        "args": [
+         {
+          "l": 1,
+          "s": [
+           14,
+           27
+          ],
+          "t": "Const",
+          "value": "light.porch"
+         },
+         {
+          "l": 1,
+          "s": [
+           29,
+           41
+          ],
+          "t": "Const",
+          "value": "color_temp"
+         }
+        ],
+        "dyn_args": null,
+        "dyn_kwargs": null,
+        "kwargs": [],
+        "l": 1,
+        "node": {
+         "ctx": "load",
+         "l": 1,
+         "name": "state_attr",
+         "s": [
+          3,
+          13
+         ],
+         "t": "Name"
+        },
+        "s": [
+         3,
+         42
+        ],
+        "t": "Call"
+       },
+       "right": {
+        "l": 1,
+        "s": [
+         45,
+         46
+        ],
+        "t": "Const",
+        "value": 2
+       },
+       "s": [
+        3,
+        46
+       ],
+       "t": "Div"
+      }
+     ],
+     "s": [
+      3,
+      46
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    49
+   ],
+   "t": "Template"
+  }
+ },
+ "trap_default_none": {
+  "ok": true,
+  "source": "{{ state_attr('light.porch', 'color_temp') | default(5) + 1 }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    62,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "l": 1,
+       "left": {
+        "args": [
+         {
+          "l": 1,
+          "s": [
+           53,
+           54
+          ],
+          "t": "Const",
+          "value": 5
+         }
+        ],
+        "dyn_args": null,
+        "dyn_kwargs": null,
+        "kwargs": [],
+        "l": 1,
+        "name": "default",
+        "node": {
+         "args": [
+          {
+           "l": 1,
+           "s": [
+            14,
+            27
+           ],
+           "t": "Const",
+           "value": "light.porch"
+          },
+          {
+           "l": 1,
+           "s": [
+            29,
+            41
+           ],
+           "t": "Const",
+           "value": "color_temp"
+          }
+         ],
+         "dyn_args": null,
+         "dyn_kwargs": null,
+         "kwargs": [],
+         "l": 1,
+         "node": {
+          "ctx": "load",
+          "l": 1,
+          "name": "state_attr",
+          "s": [
+           3,
+           13
+          ],
+          "t": "Name"
+         },
+         "s": [
+          3,
+          42
+         ],
+         "t": "Call"
+        },
+        "s": [
+         3,
+         55
+        ],
+        "t": "Filter"
+       },
+       "right": {
+        "l": 1,
+        "s": [
+         58,
+         59
+        ],
+        "t": "Const",
+        "value": 1
+       },
+       "s": [
+        3,
+        59
+       ],
+       "t": "Add"
+      }
+     ],
+     "s": [
+      3,
+      59
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    62
+   ],
+   "t": "Template"
+  }
+ },
  "trap_filter_binds": {
   "ok": true,
   "source": "{{ (states('sensor.a') | float(0) + states('sensor.b') | float(0)) / 2 | round(1) }}",
@@ -21753,6 +23168,95 @@
    "t": "Template"
   }
  },
+ "trap_last_changed": {
+  "ok": true,
+  "source": "{{ states.light.porch.last_changed is not none }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    49,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "l": 1,
+       "node": {
+        "args": [],
+        "dyn_args": null,
+        "dyn_kwargs": null,
+        "kwargs": [],
+        "l": 1,
+        "name": "none",
+        "node": {
+         "attr": "last_changed",
+         "ctx": "load",
+         "l": 1,
+         "node": {
+          "attr": "porch",
+          "ctx": "load",
+          "l": 1,
+          "node": {
+           "attr": "light",
+           "ctx": "load",
+           "l": 1,
+           "node": {
+            "ctx": "load",
+            "l": 1,
+            "name": "states",
+            "s": [
+             3,
+             9
+            ],
+            "t": "Name"
+           },
+           "s": [
+            3,
+            15
+           ],
+           "t": "Getattr"
+          },
+          "s": [
+           3,
+           21
+          ],
+          "t": "Getattr"
+         },
+         "s": [
+          3,
+          34
+         ],
+         "t": "Getattr"
+        },
+        "t": "Test"
+       },
+       "s": [
+        3,
+        46
+       ],
+       "t": "Not"
+      }
+     ],
+     "s": [
+      3,
+      46
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    49
+   ],
+   "t": "Template"
+  }
+ },
  "trap_limited": {
   "ok": true,
   "source": "{{ states('sensor.a') }}",
@@ -21813,6 +23317,148 @@
    "s": [
     0,
     24
+   ],
+   "t": "Template"
+  }
+ },
+ "trap_map_default": {
+  "ok": true,
+  "source": "{{ [states('sensor.a'), states('sensor.u')] | map('float') | sum }}",
+  "spans": true,
+  "tags": [
+   [
+    0,
+    67,
+    "out"
+   ]
+  ],
+  "tree": {
+   "body": [
+    {
+     "l": 1,
+     "nodes": [
+      {
+       "args": [],
+       "dyn_args": null,
+       "dyn_kwargs": null,
+       "kwargs": [],
+       "l": 1,
+       "name": "sum",
+       "node": {
+        "args": [
+         {
+          "l": 1,
+          "s": [
+           50,
+           57
+          ],
+          "t": "Const",
+          "value": "float"
+         }
+        ],
+        "dyn_args": null,
+        "dyn_kwargs": null,
+        "kwargs": [],
+        "l": 1,
+        "name": "map",
+        "node": {
+         "items": [
+          {
+           "args": [
+            {
+             "l": 1,
+             "s": [
+              11,
+              21
+             ],
+             "t": "Const",
+             "value": "sensor.a"
+            }
+           ],
+           "dyn_args": null,
+           "dyn_kwargs": null,
+           "kwargs": [],
+           "l": 1,
+           "node": {
+            "ctx": "load",
+            "l": 1,
+            "name": "states",
+            "s": [
+             4,
+             10
+            ],
+            "t": "Name"
+           },
+           "s": [
+            4,
+            22
+           ],
+           "t": "Call"
+          },
+          {
+           "args": [
+            {
+             "l": 1,
+             "s": [
+              31,
+              41
+             ],
+             "t": "Const",
+             "value": "sensor.u"
+            }
+           ],
+           "dyn_args": null,
+           "dyn_kwargs": null,
+           "kwargs": [],
+           "l": 1,
+           "node": {
+            "ctx": "load",
+            "l": 1,
+            "name": "states",
+            "s": [
+             24,
+             30
+            ],
+            "t": "Name"
+           },
+           "s": [
+            24,
+            42
+           ],
+           "t": "Call"
+          }
+         ],
+         "l": 1,
+         "s": [
+          3,
+          43
+         ],
+         "t": "List"
+        },
+        "s": [
+         3,
+         58
+        ],
+        "t": "Filter"
+       },
+       "s": [
+        3,
+        64
+       ],
+       "t": "Filter"
+      }
+     ],
+     "s": [
+      3,
+      64
+     ],
+     "t": "Output"
+    }
+   ],
+   "l": 1,
+   "s": [
+    0,
+    67
    ],
    "t": "Template"
   }

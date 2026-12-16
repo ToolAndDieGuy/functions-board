@@ -2,7 +2,7 @@ import { P, T, ENTITY_RE, HEALTH_ADDR, HEALTH_TABS, healthTabOf, TRUE_WEEK, VIA_
 
 // (0.34.0) the template traps Home health lists across the home: what stops a template or makes it wrong (not the notes,
 // and not a missing default, which Template Studio says where you're writing one)
-const HH_TRAPS = new Set(['text_vs_number', 'text_eq_number', 'text_math', 'unknown', 'limited', 'not_a_list', 'immutable', 'states_dot', 'no_entity']);
+const HH_TRAPS = new Set(['text_vs_number', 'text_eq_number', 'text_math', 'unknown', 'limited', 'not_a_list', 'immutable', 'states_dot', 'no_entity', 'attr_math', 'map_default']);
 // how many templates are read at once, and at most
 const TPL_AT_ONCE = 6, TPL_MAX = 1500;
 // (0.35.0) the attributes read: the recorder's last ten days (its default keep), a few entities at a time
@@ -519,7 +519,7 @@ export const healthPart = {
       const x = this._hh && this._hh.tplRows && this._hh.tplRows[+i];
       if (!x) return;
       this._closeModal();
-      this._txOpen({ key: x.id, name: this._nameOf(x.id), sources: [{ place: tplPlace(x.path), template: x.template, limited: x.limited }] });
+      this._txOpen({ key: x.id, name: this._nameOf(x.id), sources: [{ place: tplPlace(x.path), template: x.template, limited: x.limited, path: x.path }] });
     },
     // ---- (0.34.0) what reads something that's gone
     _hhGoneSec() {

@@ -76,7 +76,7 @@ export const PARTS = {
     offers: ['_txClosed', '_txOpen'],
   },
   wizard: {
-    owns: ['_tsw'],
+    owns: ['_tsw', '_twHeld'],
     offers: ['_twClosed', '_twFromHelper', '_twOpen', '_twRead'],
   },
   versions: {
@@ -409,9 +409,9 @@ export const USES = {
   },
   wizard: {
     builders: ['_bldEntry', '_bldLabel'],
-    core: ['_api', '_closeMenu', '_closeModal', '_ensureSelector', '_fetchConfig', '_full', '_history', '_layout',
-      '_nameOf', '_pageDone', '_pageToBoard', '_put', '_rec', '_regNow', '_renderRaw', '_save', '_showPage', '_toast',
-      '_undo', '_ws'],
+    core: ['_api', '_closeDrawer', '_closeMenu', '_closeModal', '_ensureSelector', '_fetchConfig', '_full',
+      '_history', '_layout', '_nameOf', '_pageDone', '_pageToBoard', '_put', '_rec', '_regNow', '_renderRaw', '_save',
+      '_showPage', '_toast', '_undo', '_ws'],
     explain: ['_txOpen'],
     list: ['_fnName'],
     sandbox: ['_openSandbox'],

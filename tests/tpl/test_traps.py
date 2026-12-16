@@ -40,9 +40,14 @@ CASES = {
     "trap_limited": ("limited", TemplateError, None),
     "trap_no_entity": ("no_entity", "unknown", None),
     "trap_all_states": ("all_states", "1", None),
+    "trap_attr_math": ("attr_math", TemplateError, "0.0"),
+    "trap_attr_cmp": ("attr_math", TemplateError, "False"),
+    "trap_default_none": ("default_none", TemplateError, "6"),
+    "trap_map_default": ("map_default", TemplateError, "1.0"),
+    "trap_last_changed": ("last_changed", "True", None),
 }
 # where the studio may find a trap outside the trap examples, and which
-ELSEWHERE = {"precedence": {"filter_binds"}, "attrs": {"states_dot"}}
+ELSEWHERE = {"precedence": {"filter_binds"}, "attrs": {"states_dot"}, "time": {"last_changed"}}
 
 
 @pytest.fixture

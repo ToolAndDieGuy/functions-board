@@ -57,8 +57,11 @@ const COMBINE = new Set(['count', 'any', 'all', 'none', 'names', 'sum', 'average
 // what each source can be made into, the first being what it starts as
 const FOR_SRC = { entity: ['value', 'words', 'since', 'until', 'text', 'remember'], clock: ['window'], conds: ['logic'], message: ['message'], sun: ['sun'] };
 const SUN_EVENTS = ['next_rising', 'next_setting', 'next_dawn', 'next_dusk', 'next_noon', 'next_midnight'];
-const ATTR_RE = /^[A-Za-z0-9_]+$/;
-const PATH_RE = /^[A-Za-z0-9_.\[\]]+$/;
+// (0.37.0) an attribute's name is whatever the integration called it ("Battery Level", "last-seen"): any text on one
+// line but a dot, which Jinja's attribute paths split on (selectattr('attributes.x'))
+const ATTR_RE = /^(?=.*\S)[^.\n\r\t]{1,80}$/;
+// (0.37.0) a key in a path may have a hyphen or a space ("last-seen", "air quality"); dots and brackets divide it
+const PATH_RE = /^[^\n\r\t'"\\{}%]{1,120}$/;
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 const HMS_RE = /^\d{1,3}:[0-5]\d:[0-5]\d$/;
 const UNIT_S = { min: 60, h: 3600, d: 86400 };
@@ -431,10 +434,10 @@ const stateTest = (st, keep, field = 'state') => (st.length === 1
 // safe path traversal preamble for nested/JSON single-entity reads
 function parsePathSegs(path) {
   const segs = [];
-  for (const m of String(path || '').matchAll(/([A-Za-z0-9_]+)|\[(\d+)\]/g)) {
+  for (const m of String(path || '').matchAll(/([^.\[\]]+)|\[(\d+)\]/g)) {
     if (m[2] !== undefined) segs.push(+m[2]);
     else if (/^\d+$/.test(m[1])) segs.push(+m[1]);
-    else segs.push(m[1]);
+    else if (m[1].trim()) segs.push(m[1].trim());
   }
   return segs;
 }

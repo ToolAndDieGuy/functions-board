@@ -21,6 +21,8 @@ const SUN_EVENTS = ['next_rising', 'next_setting', 'next_dawn', 'next_dusk', 'ne
 const WEEK = [0, 1, 2, 3, 4, 5, 6];
 const MONTHS = [[1, 'Jan'], [2, 'Feb'], [3, 'Mar'], [4, 'Apr'], [5, 'May'], [6, 'Jun'], [7, 'Jul'], [8, 'Aug'], [9, 'Sep'], [10, 'Oct'], [11, 'Nov'], [12, 'Dec']];
 const SKIP_ATTRS = new Set(['friendly_name', 'icon', 'entity_picture', 'supported_features', 'device_class', 'unit_of_measurement', 'state_class', 'attribution', 'restored', 'editable', 'id', 'entity_id', 'assumed_state']);
+// a kind of entity as a heading: Lights, Binary sensors
+const kindName = (d) => { const p = String(d || '').replace(/_/g, ' '); return p ? p.charAt(0).toUpperCase() + p.slice(1) + (p.endsWith('s') ? '' : 's') : ''; };
 const pretty = (st) => { const x = String(st).replace(/_/g, ' '); return x.charAt(0).toUpperCase() + x.slice(1); };
 const SET_BY = ['label', 'area', 'floor', 'domain', 'group', 'entities'];
 const NUM_COMBINE = ['average', 'sum', 'median', 'min', 'max'];
@@ -156,9 +158,10 @@ export const wizardPart = {
     // what this part plugs into the board (core's _plugs() says what each piece is for)
     plug() {
       return {
-        state: () => { this._tsw = null; },
+        state: () => { this._tsw = null; this._twHeld = null; },
         actions: {
-          'tw-open': (el) => { if (!this._ver) this._twOpen({ goal: el.dataset.kind || null }); },
+          // (0.37.0) asked for with no goal while an unsaved one is kept: that one, with Start over
+          'tw-open': (el) => { if (this._ver) return; if (!el.dataset.kind && this._twHeld) this._showPage({ page: 'studio', parts: [] }); else this._twOpen({ goal: el.dataset.kind || null }); },
           'tw-mode': (el) => { this._twMode(el.dataset.v); },
           // 0.20.1: Explain a template you have, from the studio (it left the sidebar's Tools)
           'tw-explain-any': () => { this._txOpen({}); },
@@ -215,6 +218,8 @@ export const wizardPart = {
           'tw-sandbox': () => { this._twSandbox(); },
           'tw-yaml': () => { this._twYaml(); },
           'tw-save': () => this._twSave(),
+          // (0.37.0) from the sandbox back to the template being made
+          'tw-back': () => { this._closeDrawer(); this._showPage({ page: 'studio', parts: [] }); },
         },
         change: (t) => this._twChange(t),
         input: (t) => this._twInput(t),
@@ -228,6 +233,8 @@ export const wizardPart = {
       // (asked for from a dialog, Explain or the Recipes gallery: that closes; the studio is a page)
       if (!this._$.modal.hidden) this._closeModal();
       this._twClosed();
+      // (asked for anew: the one kept from before goes)
+      this._twHeld = null;
       const spec = opt.spec ? tplCleanSpec(opt.spec) : null;
       this._tsw = {
         start: { goal: opt.goal || null, custom: !!opt.custom, spec: !!spec },
@@ -237,6 +244,8 @@ export const wizardPart = {
         customAvail: opt.customAvail || '',
         customIcon: opt.customIcon || '',
         customType: opt.customType || 'text',
+        // (0.37.0) the result type follows what the template gives until the person picks one
+        typeAuto: !opt.customType,
         customYaml: !!opt.customYaml,
         useYaml: !!(opt.useYaml || opt.yamlEdit),
         yamlEdit: !!opt.yamlEdit,
@@ -255,6 +264,7 @@ export const wizardPart = {
         key: opt.key || null,
         entryId: opt.entryId || null,
         name: opt.name || '',
+        name0: opt.name || '',
         unit: opt.unit || '',
         dc: opt.dc || '',
         sc: opt.sc || '',
@@ -285,12 +295,22 @@ export const wizardPart = {
         autoCfg: null,
         autoErr: '',
         place: opt.place != null ? opt.place : -1,
+        // (0.37.0) the template it is to replace, by where it is and what it says (found once the automation is read)
+        placeOf: opt.placeOf || null,
       };
       this._showPage({ page: 'studio', parts: [] });
     },
     // the page drawn: what _twOpen set up, or (arrived by its address) an empty studio; its frame once, then only what's
     // in it, so the column drawn again leaves a field being typed in, a picker and the preview as they are
     _twPage() {
+      // (0.37.0) left without saving (Try in sandbox, another page, Back): what was being made is here again
+      const held = !this._tsw && this._twHeld;
+      if (held) {
+        this._twHeld = null;
+        this._tsw = held;
+        Object.assign(held, { shown: false, busy: false, err: '', preview: null, start: { goal: null, custom: held.mode === 'custom', spec: true } });
+        this._toast(T('tw_restored'), [{ text: T('tw_start_over'), fn: () => this._twOpen({}) }]);
+      }
       if (!this._tsw) { this._twOpen({}); return; }
       const tw = this._tsw;
       if (tw.shown && this._$.page.querySelector('.twdlg')) return;
@@ -299,11 +319,25 @@ export const wizardPart = {
       this._$.page.scrollTop = 0;
       if (tw.auto) {
         const a = tw.auto;
-        this._twReadAutoCfg(a).then((r) => { if (this._tsw === tw && tw.auto === a) { tw.autoCfg = r.cfg || null; tw.autoErr = r.err || ''; this._twDraw(); } });
+        this._twReadAutoCfg(a).then((r) => {
+          if (this._tsw !== tw || tw.auto !== a) return;
+          tw.autoCfg = r.cfg || null; tw.autoErr = r.err || '';
+          if (tw.placeOf && tw.autoCfg) tw.place = this._twPlaceAt(tplFields(tw.autoCfg), tw.placeOf);
+          this._twDraw();
+        });
       }
       const st = tw.start;
       if (!st.spec && !st.custom && st.goal && GOALS.some((g) => g.id === st.goal)) { this._twGoal(st.goal); return; }
-      this._twRun();
+      // (a preview being given up by the leaving goes first)
+      Promise.resolve(tw.stopping).then(() => { if (this._tsw === tw) this._twRun(); });
+    },
+    // which of an automation's templates is the one picked: at its place, or the only one saying the same; else none
+    _twPlaceAt(fields, pick) {
+      if (!pick) return -1;
+      const same = fields.map((f, i) => [f, i]).filter(([f]) => f.template === pick.template);
+      const at = pick.path ? same.find(([f]) => JSON.stringify(f.path) === JSON.stringify(pick.path)) : null;
+      const found = at || (same.length === 1 ? same[0] : null);
+      return found ? found[1] : -1;
     },
 
     async _twReadAutoCfg(key) {
@@ -547,7 +581,7 @@ export const wizardPart = {
       const tw = this._tsw, made = this._twMade();
       const types = [['text', T('tw_type_text')], ['number', T('tw_type_number')], ['bool', T('tw_type_bool')], ['timestamp', T('tw_type_time')], ['action', T('tw_k_button')]];
       const typeChips = `<div class="twchips">${types.map(([v, l]) => `<button class="chip${(tw.kind === 'button' ? 'action' : tw.customType) === v ? ' on' : ''}" aria-pressed="${(tw.kind === 'button' ? 'action' : tw.customType) === v ? 'true' : 'false'}" data-act="tw-ctype" data-v="${v}">${l}</button>`).join('')}</div>`;
-      const catFns = Object.keys(TPL_CATALOG.globals).slice(0, 20).map((f) => [f + '()', `{{ ${f}() }}`]);
+      const catFns = Object.keys(TPL_CATALOG.globals).sort().map((f) => [f + '()', `{{ ${f}() }}`]);
       const snips = `<div class="twrow"><select name="tw_snip" aria-label="${esc(T('tw_custom_ins'))}"><option value="">${T('tw_custom_ins')}</option>${SNIPPETS.concat(catFns).map(([l, code]) => `<option value="${esc(code)}">${esc(l)}</option>`).join('')}</select></div>`;
       const trapsHtml = tw.customTraps.length
         ? `<div class="txtraps">${tw.customTraps.map((t, i) => `<div class="txtrap ${t.sev}" data-key="ctrap${i}"><span class="txsev">${esc(t.sev === 'error' ? T('tx_sev_error') : t.sev === 'warn' ? T('tx_sev_warn') : T('tx_sev_note'))}</span><span>${esc(t.text)}</span></div>`).join('')}</div>` : '';
@@ -826,7 +860,7 @@ export const wizardPart = {
       const rows = tw.trigs.map((tr, i) => {
         const k = tr.trigger || tr.platform || 'state';
         let f = '';
-        if (k === 'state') f = `${this._twEntBox(`tw_tr_ent_${i}`, tr.entity_id || '', T('tw_entity_ph'))}<input name="tw_tr_to_${i}" value="${esc(tr.to || '')}" placeholder="to" class="twnum-in">`;
+        if (k === 'state') f = `${this._twEntBox(`tw_tr_ent_${i}`, tr.entity_id || '', T('tw_entity_ph'))}<input name="tw_tr_to_${i}" value="${esc(tr.to || '')}" placeholder="${esc(T('tw_ph_to'))}" aria-label="${esc(T('tw_ph_to'))}" class="twnum-in">`;
         else if (k === 'numeric_state') f = `${this._twEntBox(`tw_tr_ent_${i}`, tr.entity_id || '', T('tw_entity_ph'))}<input name="tw_tr_abv_${i}" type="number" step="any" value="${esc(tr.above ?? '')}" placeholder=">" class="twnum-in">`;
         else if (k === 'time') f = `<input name="tw_tr_at_${i}" value="${esc(tr.at || '00:00:00')}" placeholder="00:00:00" class="twoff-in">`;
         else if (k === 'time_pattern') f = `<input name="tw_tr_min_${i}" value="${esc(tr.minutes || '/5')}" placeholder="/5" class="twnum-in">`;
@@ -933,7 +967,7 @@ export const wizardPart = {
       } else if (k === 'num') {
         body = `${this._twEntBox(`tw_cid_${key}`, r.id || '', T('tw_entity_ph'))}<select name="tw_cop_${key}">${OP_LIST.map((o) => `<option value="${o}"${(r.op || 'gt') === o ? ' selected' : ''}>${opWords(o)}</option>`).join('')}</select><input name="tw_cval_${key}" type="number" step="any" value="${esc(String(r.value ?? ''))}" placeholder="0" class="twnum-in">`;
       } else if (k === 'attr') {
-        body = `${this._twEntBox(`tw_cid_${key}`, r.id || '', T('tw_entity_ph'))}<input name="tw_cat_${key}" value="${esc(r.attr || '')}" placeholder="attr" class="twnum-in"><select name="tw_cnot_${key}"><option value=""${!r.not ? ' selected' : ''}>${T('tw_is')}</option><option value="1"${r.not ? ' selected' : ''}>${T('tw_is_not')}</option></select><input name="tw_cval_${key}" value="${esc(String(r.value ?? ''))}" placeholder="val" class="twnum-in">`;
+        body = `${this._twEntBox(`tw_cid_${key}`, r.id || '', T('tw_entity_ph'))}<input name="tw_cat_${key}" value="${esc(r.attr || '')}" placeholder="${esc(T('tw_ph_attr'))}" aria-label="${esc(T('tw_ph_attr'))}" class="twnum-in"><select name="tw_cnot_${key}"><option value=""${!r.not ? ' selected' : ''}>${T('tw_is')}</option><option value="1"${r.not ? ' selected' : ''}>${T('tw_is_not')}</option></select><input name="tw_cval_${key}" value="${esc(String(r.value ?? ''))}" placeholder="${esc(T('tw_ph_val'))}" aria-label="${esc(T('tw_ph_val'))}" class="twnum-in">`;
       } else if (k === 'cmp2') {
         body = `${this._twEntBox(`tw_ca_${key}`, r.a || '', T('tw_slot_a'))}<select name="tw_cop_${key}">${OP_LIST.map((o) => `<option value="${o}"${(r.op || 'gt') === o ? ' selected' : ''}>${opWords(o)}</option>`).join('')}</select>${this._twEntBox(`tw_cb_${key}`, r.b || '', T('tw_slot_b'))}`;
       } else if (k === 'window') {
@@ -1158,7 +1192,7 @@ export const wizardPart = {
         : src.by === 'label' ? ((this._labelMap.get(src.id || (src.ids && src.ids[0])) || {}).name || src.id || (src.ids || []).join(', '))
           : src.by === 'area' ? ((this._areaMap.get(src.id || (src.ids && src.ids[0])) || {}).name || src.id || (src.ids || []).join(', '))
             : src.by === 'floor' ? ((this._floorMap.get(src.id || (src.ids && src.ids[0])) || {}).name || src.id || (src.ids || []).join(', '))
-              : src.by === 'domain' ? (src.domains ? src.domains.join('/') : src.domain) : src.by === 'group' ? this._nameOf(src.id || (src.ids && src.ids[0])) : T('tw_picked');
+              : src.by === 'domain' ? (src.domains ? src.domains.map(kindName).join(', ') : kindName(src.domain)) : src.by === 'group' ? this._nameOf(src.id || (src.ids && src.ids[0])) : T('tw_picked');
       return nameGuess(tw.goal, what || '', (s.state || []).join('/'), s) || T('tw_name_ph');
     },
 
@@ -1175,7 +1209,7 @@ export const wizardPart = {
       const big = pv && !pv.error
         ? `<code class="twval">${esc(this._twPreviewText(pv, made.type))}</code>`
         : `${val(l && l.state, made.type)}${unit && l && l.state && !l.state.error && l.state.result != null ? ` <span class="muted">${esc(unit)}</span>` : ''}`;
-      const pvHtml = !pv ? '' : pv.error ? `<div class="hint txbadv">${T('tw_preview_cant')} ${esc(pv.error)}</div>` : `<div class="hint">${T('tw_preview_h')}</div>`;
+      const pvHtml = !pv ? '' : pv.error ? `<div class="hint txbadv">${T('tw_preview_cant')} ${esc(pv.error)}</div>` : `<div class="hint twpvh">${T('tw_preview_h')}</div>`;
       const custBtn = tw.mode === 'guided' ? btn({ kind: 'text', act: 'tw-mode', data: { v: 'customize' }, icon: 'mdi:pencil-outline', text: T('tw_customize'), cls: 'twcust' }) : '';
       return [`<div class="tspane">
           <div class="tsphead"><span>${T('tw_now_h')}</span></div>
@@ -1193,7 +1227,7 @@ export const wizardPart = {
     _twIsoHtml(type, pv, l) {
       if (type !== 'timestamp') return '';
       const raw = pv && !pv.error ? pv.state : l && l.state && !l.state.error ? l.state.result : null;
-      return raw && !Number.isNaN(+new Date(raw)) ? `<div class="hint">${T('tw_iso_now')} <code class="twiso">${esc(String(raw))}</code></div>` : '';
+      return raw && !Number.isNaN(+new Date(raw)) ? `<div class="hint twisoh">${T('tw_iso_now')} <code class="twiso">${esc(String(raw))}</code></div>` : '';
     },
     _twPreviewText(pv, type) {
       const st = pv.state;
@@ -1235,12 +1269,18 @@ export const wizardPart = {
       ]);
       if (!live()) return;
       tw.live = made ? { state, avail: av } : null;
+      // (0.37.0) Custom Jinja: the result type is what Home Assistant gave, until the person says
+      if (tw.mode === 'custom' && tw.typeAuto && tw.kind !== 'button' && state && !state.error) {
+        const r = state.result, t = typeof r === 'boolean' ? 'bool' : (typeof r === 'number' || (typeof r === 'string' && isNum(r))) ? 'number'
+          : typeof r === 'string' && /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(r) && !Number.isNaN(+new Date(r)) ? 'timestamp' : 'text';
+        tw.customType = t;
+      }
       tw.members = members || (made && tw.spec && tw.spec.src.by === 'entity' ? [tw.spec.src.id] : null);
       tw.all = all || tw.members;
       tw.customTraps = parsed && parsed.ok ? tplTraps(parsed, { exists: (id) => !!this._hass.states[id] || this._entMap.has(id) }) : [];
       this._twDraw();
-      const k = this._twKind();
-      if (made && this._full() && !this._twIsYaml(made) && !(TPL_KINDS[k] && TPL_KINDS[k].noPreview)) this._twPreview(made);
+      const k = this._twKind(), made2 = this._twMade();
+      if (made2 && this._full() && !this._twIsYaml(made2) && !(TPL_KINDS[k] && TPL_KINDS[k].noPreview)) this._twPreview(made2);
       else if (tw.pflow || tw.punsub || tw.preview || tw.plock) { tw.preview = null; this._twDraw(); this._twPreviewStop(false, tw); }
     },
 
@@ -1300,7 +1340,9 @@ export const wizardPart = {
       this._clock.cancel('tw-draw');
       const tw = this._tsw;
       this._tsw = null;
-      if (tw && (tw.pflow || tw.punsub || tw.plock)) this._twPreviewStop(false, tw);
+      if (tw) tw.stopping = tw.pflow || tw.punsub || tw.plock ? this._twPreviewStop(false, tw) : null;
+      // (0.37.0) something made and not saved is kept for coming back to (the page again, or the sandbox's back arrow)
+      if (tw && !tw.saved && (tw.mode === 'custom' ? (tw.customState || '').trim() : tw.spec)) this._twHeld = tw;
     },
 
     // ---- the person's answers
@@ -1367,6 +1409,7 @@ export const wizardPart = {
           tw.customAvail = tw.availOverride || made.availability || '';
           tw.customIcon = tw.icon || '';
           tw.customType = made.type || 'text';
+          tw.typeAuto = false;
           tw.customYaml = !!made.yaml;
           if (made.triggers) tw.trigs = made.triggers.map((x) => Object.assign({}, x));
           else if (made.trigger) tw.trigs = [Object.assign({}, made.trigger)];
@@ -1383,6 +1426,7 @@ export const wizardPart = {
       const v = el.dataset.v;
       if (a === 'showall') { tw.showAll = true; this._twDraw(); return; }
       if (a === 'ctype') {
+        tw.typeAuto = false;
         if (v === 'action') { tw.kind = 'button'; tw.customType = 'action'; }
         else { if (tw.kind === 'button') tw.kind = null; tw.customType = v; }
         this._twChanged(true);
@@ -1515,7 +1559,7 @@ export const wizardPart = {
       else if (t.name === 'tw_sc') { tw.sc = v; this._twDraw(); }
       else if (t.name === 'tw_fn') { tw.fn = v; this._twDraw(); }
       else if (t.name === 'tw_auto') {
-        tw.auto = v; tw.autoCfg = null; tw.autoErr = ''; tw.place = -1; this._twDraw();
+        tw.auto = v; tw.autoCfg = null; tw.autoErr = ''; tw.place = -1; tw.placeOf = null; this._twDraw();
         if (v) this._twReadAutoCfg(v).then((r) => { if (this._tsw === tw && tw.auto === v) { tw.autoCfg = r.cfg || null; tw.autoErr = r.err || ''; this._twDraw(); } });
       } else if (t.name === 'tw_place') {
         tw.place = v === '' ? -1 : +v;
@@ -1687,7 +1731,7 @@ export const wizardPart = {
       };
       await this._twPreviewStop();
       this._pageToBoard();
-      await this._openSandbox({ extra });
+      await this._openSandbox({ extra, studio: true });
       this._toast(T('tw_sbx_started', { name }));
     },
     _twYamlText() { return this._twHelper().yaml; },
@@ -1718,6 +1762,9 @@ export const wizardPart = {
           // (0.36.12) over the settings it opened on: changed since (Home Assistant's own dialog, another board),
           // nothing is saved over them
           await rec.flowWrite(entryId, (schema) => this._twBody(schema, wanted, helper.availability, true), tw.on ? { on: tw.on } : {});
+          // (0.37.0) a new name: the options form has no place for one, so it is the entity's own name
+          const named = tw.name.trim();
+          if (entityId && named && named !== (tw.name0 || '').trim()) await rec.registry('entity', 'update', { entity_id: entityId, name: named });
         } else {
           const fin = await rec.flowCreate('template', domain, (schema) => this._twBody(schema, wanted, helper.availability));
           entryId = (fin.result && fin.result.entry_id) || null;
@@ -1734,6 +1781,7 @@ export const wizardPart = {
         }
         const madeEntry = tw.entryId ? null : entryId;
         this._store.changed('reg');
+        tw.saved = true;
         this._pageDone(label);
         if (madeEntry) {
           // (0.22.0: recorded; Redo makes it again from the same answers, labels it and keeps its spec again)
@@ -1777,6 +1825,7 @@ export const wizardPart = {
         tw.busy = false;
         if (!found) { tw.err = T('tw_not_found'); if (m.querySelector('.twdlg')) this._twDraw(); return; }
         if (label && !tw.yamlEdit) await this._bldLabel(found.entity_id, label);
+        tw.saved = true;
         this._pageDone(label);
         this._toast(tw.yamlEdit ? T('tw_reloaded_ok', { id: found.entity_id }) : T('tw_found', { id: found.entity_id }));
       } catch (e) {
@@ -1801,10 +1850,7 @@ export const wizardPart = {
         if (as === 'replace') {
           // (0.36.5, D22) the template picked, in the config as it is now: at its place, or (moved by an edit since) the one
           // template saying the same; anything else is asked again, never a different template replaced
-          const fields = tplFields(before), pick = tw.placeOf;
-          const same = pick ? fields.filter((f) => f.template === pick.template) : [];
-          const at = pick && same.find((f) => JSON.stringify(f.path) === JSON.stringify(pick.path));
-          const found = at || (same.length === 1 ? same[0] : null);
+          const fields = tplFields(before), found = fields[this._twPlaceAt(fields, tw.placeOf)] || null;
           if (!found) { tw.place = -1; tw.placeOf = null; tw.autoCfg = before; throw new Error(T('tw_place_moved')); }
           where.path = found.path;
           where.was = found.template;
@@ -1815,12 +1861,13 @@ export const wizardPart = {
         this._store.changed('cfg:');
         const autoName = this._nameOf(key);
         this._history(rec.step({ label, text: T('tw_step_auto', { name: autoName }), onUndo: () => { this._store.changed('cfg:'); }, onRedo: () => { this._store.changed('cfg:'); } }));
+        tw.saved = true;
         this._pageDone(label);
         const said = { condition: T('tw_added_condition', { name: autoName }), trigger: T('tw_added_trigger', { name: autoName }), wait: T('tw_added_wait', { name: autoName }), variable: T('tw_added_variable', { name: autoName, v: where.name }), replace: T('tw_added_replace', { name: autoName }) }[as];
         this._toast(said, [{ text: T('undo'), fn: () => this._undo() }]);
       } catch (e) {
         tw.busy = false;
-        tw.err = e && e.code === 'stale' ? T('chg_stale', { name: this._twHelper().flow.name }) : T('ts_not_saved', { e: errText(e) });
+        tw.err = e && e.code === 'stale' ? T('chg_stale', { name: this._nameOf(key) }) : T('tw_auto_not_saved', { name: this._nameOf(key), e: errText(e) });
         if (m.querySelector('.twdlg')) this._twDraw();
       }
     },

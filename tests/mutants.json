@@ -3110,8 +3110,8 @@
  {
   "name": "studio: a preview still starting when a save closes the studio is left open, as in 0.18.1 (0.18.2)",
   "file": "custom_components/functions_board/frontend/ui/wizard.js",
-  "find": "    async _twPreviewStop(locked, tw = this._tsw) {\n      if (!tw) return;\n      if (!locked && tw.plock) await tw.plock;\n      if (tw.punsub) { const u = tw.punsub; tw.punsub = null; this._ha.drop(u); }\n      const f = tw.pflow;\n      tw.pflow = null;\n      tw.preview = null;\n      if (f) await this._w.flowClose(f);\n    },\n    // the studio closed: its preview and the flow behind it go\n    // (a preview still starting counts: its flow is given up once it's made)\n    _twClosed() {\n      this._clock.cancel('tw-run');\n      this._clock.cancel('tw-draw');\n      const tw = this._tsw;\n      this._tsw = null;\n      if (tw && (tw.pflow || tw.punsub || tw.plock)) this._twPreviewStop(false, tw);\n    },\n",
-  "replace": "    async _twPreviewStop(locked) {\n      const tw = this._tsw;\n      if (!tw) return;\n      if (!locked && tw.plock) await tw.plock;\n      if (tw.punsub) { const u = tw.punsub; tw.punsub = null; this._ha.drop(u); }\n      const f = tw.pflow;\n      tw.pflow = null;\n      tw.preview = null;\n      if (f) await this._w.flowClose(f);\n    },\n    // the studio closed: its preview and the flow behind it go\n    // (a preview still starting counts: its flow is given up once it's made)\n    _twClosed() {\n      this._clock.cancel('tw-run');\n      this._clock.cancel('tw-draw');\n      const tw = this._tsw;\n      this._tsw = null;\n      if (tw && (tw.pflow || tw.punsub)) this._twPreviewStop(false, tw);\n    },\n",
+  "find": "    async _twPreviewStop(locked, tw = this._tsw) {\n      if (!tw) return;\n      if (!locked && tw.plock) await tw.plock;\n      if (tw.punsub) { const u = tw.punsub; tw.punsub = null; this._ha.drop(u); }\n      const f = tw.pflow;\n      tw.pflow = null;\n      tw.preview = null;\n      if (f) await this._w.flowClose(f);\n    },\n    // the studio closed: its preview and the flow behind it go\n    // (a preview still starting counts: its flow is given up once it's made)\n    _twClosed() {\n      this._clock.cancel('tw-run');\n      this._clock.cancel('tw-draw');\n      const tw = this._tsw;\n      this._tsw = null;\n      if (tw) tw.stopping = tw.pflow || tw.punsub || tw.plock ? this._twPreviewStop(false, tw) : null;\n",
+  "replace": "    async _twPreviewStop(locked) {\n      const tw = this._tsw;\n      if (!tw) return;\n      if (!locked && tw.plock) await tw.plock;\n      if (tw.punsub) { const u = tw.punsub; tw.punsub = null; this._ha.drop(u); }\n      const f = tw.pflow;\n      tw.pflow = null;\n      tw.preview = null;\n      if (f) await this._w.flowClose(f);\n    },\n    // the studio closed: its preview and the flow behind it go\n    // (a preview still starting counts: its flow is given up once it's made)\n    _twClosed() {\n      this._clock.cancel('tw-run');\n      this._clock.cancel('tw-draw');\n      const tw = this._tsw;\n      this._tsw = null;\n      if (tw) tw.stopping = tw.pflow || tw.punsub ? this._twPreviewStop(false, tw) : null;\n",
   "suite": "board-regress",
   "only": "0.18.2",
   "expect": "given up once Home Assistant makes it"
@@ -6256,8 +6256,8 @@
  {
   "name": "Template Studio: the place found by its number (0.36.5, D22)",
   "file": "custom_components/functions_board/frontend/ui/wizard.js",
-  "find": "          const found = at || (same.length === 1 ? same[0] : null);",
-  "replace": "          const found = tplFields(before)[tw.place];",
+  "find": "          const fields = tplFields(before), found = fields[this._twPlaceAt(fields, tw.placeOf)] || null;",
+  "replace": "          const fields = tplFields(before), found = fields[tw.place] || null;",
   "suite": "board-regress",
   "only": "0.36.5",
   "expect": "0.36.5 .D22."
@@ -10508,5 +10508,126 @@
   "suite": "board-regress",
   "only": "0.37.0 Edit, the rest",
   "expect": "a helper set up through a form in Settings has an Edit tab"
+ },
+ {
+  "name": "studio: Explain hands over no template to replace (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/explain.js",
+  "find": "        placeOf: isAuto && src.place ? { path: src.path || null, template: src.template } : null,",
+  "replace": "        placeOf: null,",
+  "suite": "board-regress",
+  "only": "0.37.0 Template Studio, mended",
+  "expect": "from Explain on one template of several"
+ },
+ {
+  "name": "studio: an unsaved template isn't kept on leaving (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/wizard.js",
+  "find": "(tw.customState || '').trim() : tw.spec)) this._twHeld = tw;",
+  "replace": "(tw.customState || '').trim() : tw.spec)) this._twHeld = null;",
+  "suite": "board-regress",
+  "only": "0.37.0 Template Studio, mended",
+  "expect": "Try in sandbox keeps the template"
+ },
+ {
+  "name": "studio: a saved helper is kept as if unsaved (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/wizard.js",
+  "find": "        this._store.changed('reg');\n        tw.saved = true;\n",
+  "replace": "        this._store.changed('reg');\n",
+  "suite": "board-regress",
+  "only": "0.37.0 Template Studio, mended",
+  "expect": "a saved studio leaves nothing kept"
+ },
+ {
+  "name": "studio: a helper's new name isn't saved (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/wizard.js",
+  "find": "if (entityId && named && named !== (tw.name0 || '').trim()) await",
+  "replace": "if (false) await",
+  "suite": "board-regress",
+  "only": "0.37.0 Template Studio, mended",
+  "expect": "a helper.s new name is saved"
+ },
+ {
+  "name": "studio: the sandbox has no way back to it (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "find": ": opt.studio ? btn({ kind: 'icon', act: 'tw-back', icon: 'mdi:arrow-left', label: T('tw_back_studio') }) : ''}",
+  "replace": ": ''}",
+  "suite": "board-regress",
+  "only": "0.37.0 Template Studio, mended",
+  "expect": "Try in sandbox keeps the template"
+ },
+ {
+  "name": "studio: the answered marks stretch the page (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/styles.js",
+  "find": ";position:relative}\n.twdlg .aval{color:var(--fb-red-ink)",
+  "replace": "}\n.twdlg .aval{color:var(--fb-red-ink)",
+  "suite": "board-regress",
+  "only": "0.37.0 Template Studio, mended",
+  "expect": "the page is as tall as its frame"
+ },
+ {
+  "name": "studio: a failed save in plain text (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/styles.js",
+  "find": ".twdlg .aval{color:var(--fb-red-ink);font-size",
+  "replace": ".twdlg .aval{font-size",
+  "suite": "board-regress",
+  "only": "0.37.0 Template Studio, mended",
+  "expect": "a checkbox sits beside its words"
+ },
+ {
+  "name": "studio: Custom Jinja's traps unstyled (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/styles.js",
+  "find": ".txdlg .txtrap,.twdlg .txtrap{display:flex",
+  "replace": ".txdlg .txtrap{display:flex",
+  "suite": "board-regress",
+  "only": "0.37.0 Template Studio, mended",
+  "expect": "traps are boxed and colored"
+ },
+ {
+  "name": "studio: on a phone the value scrolls away (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/styles.js",
+  "find": ".board.compact .fbpage.twdlg .twgrid{overflow:visible}",
+  "replace": ".board.compact .fbpage.twdlg .twgrid{overflow-y:auto}",
+  "suite": "board-regress",
+  "only": "0.37.0 Template Studio on a phone",
+  "expect": "on a phone the value is pinned"
+ },
+ {
+  "name": "traps: an attribute in a sum isn't one (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/tpl/lint.js",
+  "find": "        if (!readsAttr(st) || !st.s || isConst(other, 'string')) return;",
+  "replace": "        return;",
+  "suite": "tpl",
+  "expect": "each trap is found"
+ },
+ {
+  "name": "traps: default() after state_attr isn't one (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/tpl/lint.js",
+  "find": "(n.name === 'default' || n.name === 'd') && readsAttr(n.node)",
+  "replace": "(n.name === 'default' || n.name === 'd') && false",
+  "suite": "tpl",
+  "expect": "each trap is found"
+ },
+ {
+  "name": "traps: map('float') gets no default (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/tpl/lint.js",
+  "find": "edits: [{ from: n.args[0].s[1], to: n.args[0].s[1], text: ', 0' }] } });",
+  "replace": "edits: [{ from: n.args[0].s[1], to: n.args[0].s[1], text: '' }] } });",
+  "suite": "tpl",
+  "expect": "0.37.0 fixes"
+ },
+ {
+  "name": "blocks: an attribute's name held to letters again (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/tpl/blocks.js",
+  "find": "const ATTR_RE = /^(?=.*\\S)[^.\\n\\r\\t]{1,80}$/;",
+  "replace": "const ATTR_RE = /^[A-Za-z0-9_]+$/;",
+  "suite": "tpl",
+  "expect": "an attribute with a space"
+ },
+ {
+  "name": "explain: a list of states read as one state (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/tpl/explain.js",
+  "find": "          if (s0 && a[1] && (a[1].t === 'List' || a[1].t === 'Tuple') && (a[1].items || []).length) return T('tpl_is_state_one_of'",
+  "replace": "          if (false) return T('tpl_is_state_one_of'",
+  "suite": "tpl",
+  "expect": "a list of states is"
  }
 ]

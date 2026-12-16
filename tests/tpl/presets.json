@@ -1050,5 +1050,61 @@
   },
   "timestamp": true,
   "yaml": true
+ },
+ "attr_spaced": {
+  "spec": {
+   "src": {
+    "by": "entity",
+    "id": "light.porch",
+    "attr": "Battery Level"
+   }
+  },
+  "state": "87.0",
+  "availability": "True"
+ },
+ "attr_spaced_set": {
+  "spec": {
+   "src": {
+    "by": "entities",
+    "ids": [
+     "light.porch"
+    ]
+   },
+   "combine": "average",
+   "attr": "Battery Level"
+  },
+  "state": "87.0",
+  "reads": false
+ },
+ "attr_hyphen_cond": {
+  "spec": {
+   "src": {
+    "by": "conds",
+    "conds": [
+     {
+      "kind": "attr",
+      "id": "light.porch",
+      "attr": "last-seen",
+      "value": "today"
+     }
+    ]
+   },
+   "combine": "logic"
+  },
+  "state": "True",
+  "reads": false
+ },
+ "path_spaced": {
+  "spec": {
+   "src": {
+    "by": "entity",
+    "id": "light.porch",
+    "attr": "data",
+    "path": "air quality.pm-25"
+   }
+  },
+  "state": "4.0",
+  "availability": "True",
+  "reads": false
  }
 }

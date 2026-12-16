@@ -61,7 +61,7 @@ export const explainPart = {
       if (!n) return;
       if (n.domain === 'automation' || n.domain === 'script') {
         const cfg = await this._fetchConfig(key);
-        const found = tplFields(cfg).map((f) => ({ place: f.place, template: f.template, limited: f.limited }));
+        const found = tplFields(cfg).map((f) => ({ place: f.place, template: f.template, limited: f.limited, path: f.path }));
         if (!found.length) { this._toast(T('ts_no_tpl_in_item', { name: n.name })); return; }
         this._txOpen({ key, name: n.name, sources: found });
         return;
@@ -332,7 +332,8 @@ export const explainPart = {
         customState: state,
         customAvail: avail,
         customIcon: icon || meta.icon || '',
-        customType: ctype,
+        // (0.37.0) an automation's template, or one pasted: the type is what it gives
+        customType: isAuto || !tx.key ? undefined : ctype,
         customYaml: !!meta.triggered,
         useYaml: isYamlHelper,
         yamlEdit: isYamlHelper,
@@ -353,7 +354,9 @@ export const explainPart = {
         dest: isAuto ? 'automation' : 'helper',
         auto: isAuto ? tx.key : '',
         as: isAuto && src.place ? 'replace' : 'condition',
-        place: isAuto && src.place ? tx.idx : -1,
+        // (0.37.0) the template being replaced is this one, by where it is (when Explain knows) and what it says as
+        // saved: never Explain's own number for it, which isn't the automation's
+        placeOf: isAuto && src.place ? { path: src.path || null, template: src.template } : null,
       });
     },
     _txInput(t) {

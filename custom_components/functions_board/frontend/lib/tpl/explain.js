@@ -217,6 +217,7 @@ export function tplExplain(parsed, opts) {
         if (n.node && n.node.t === 'Getattr' && isClause(n.node)) return n.node.attr === 'first' ? T('tpl_lc_not_first') : T('tpl_lc_not_last');
         if (n.node && n.node.t === 'Call' && n.node.node && n.node.node.t === 'Name' && isClause(n.node)) {
           const a = n.node.args || [], s0 = strArg(a[0]);
+          if (n.node.node.name === 'is_state' && a[1] && (a[1].t === 'List' || a[1].t === 'Tuple') && (a[1].items || []).length) return T('tpl_is_state_none_of', { name: ent(s0), states: a[1].items.map((x) => inline(x, cx)).join(', ') });
           if (n.node.node.name === 'is_state') return T('tpl_is_not_state', { name: ent(s0), state: a[1] ? inline(a[1], cx) : '' });
           if (n.node.node.name === 'has_value') return T('tpl_has_no_value', { name: ent(s0) });
         }
@@ -332,7 +333,11 @@ export function tplExplain(parsed, opts) {
       const s0 = strArg(a[0]);
       switch (fn.name) {
         case 'states': if (s0 && ENTITY_RE.test(s0)) return T('tpl_states', { name: ent(s0) }); break;
-        case 'is_state': if (s0) return T('tpl_is_state', { name: ent(s0), state: a[1] ? inline(a[1], cx) : '' }); break;
+        case 'is_state':
+          // (0.37.0) a list of states: any one of them
+          if (s0 && a[1] && (a[1].t === 'List' || a[1].t === 'Tuple') && (a[1].items || []).length) return T('tpl_is_state_one_of', { name: ent(s0), states: a[1].items.map((x) => inline(x, cx)).join(', ') });
+          if (s0) return T('tpl_is_state', { name: ent(s0), state: a[1] ? inline(a[1], cx) : '' });
+          break;
         case 'state_attr': if (s0 && strArg(a[1])) return T('tpl_state_attr', { attr: strArg(a[1]), name: ent(s0) }); break;
         case 'is_state_attr': if (s0 && strArg(a[1])) return T('tpl_is_state_attr', { attr: strArg(a[1]), name: ent(s0), value: a[2] ? inline(a[2], cx) : '' }); break;
         case 'has_value': if (s0) return T('tpl_has_value', { name: ent(s0) }); break;
@@ -375,7 +380,9 @@ export function tplExplain(parsed, opts) {
         default: break;
       }
       if (TPL_CATALOG.globals[fn.name]) {
-        const args = argsOf(n, cx);
+        // (0.37.0) a function inside another's brackets is said by its name alone: its words would land mid-sentence
+        const args = argsOf(n, Object.assign({}, cx, { inFn: true }));
+        if (cx.inFn) return `${fn.name}(${args})`;
         return args ? T('tpl_fn_of', { fn: fn.name, args, words: tplWord('globals', fn.name) }) : T('tpl_fn', { fn: fn.name, words: tplWord('globals', fn.name) });
       }
       return T('tpl_call', { fn: fn.name, args: argsOf(n, cx) });
