@@ -157,7 +157,9 @@ test('1.1 Resume leaves off what was off before Pause', async ({ browser }) => {
   await svc(page, 'automation', 'turn_off', {}, { entity_id: GARAGE[2] });
   await page.waitForTimeout(1500);
   const pause = fbq(page, '[data-act="pause"]');
-  await pause.click(); await page.waitForTimeout(250); await pause.click();
+  // (0.37.0) with one off already and no version that says so, the function is partly on: Pause is among the choices
+  await pause.click();
+  await fbq(page, '.menu [data-act="on-pause"]').click();
   await until(async () => Object.values(await states(page, GARAGE)).every((x) => x === 'off'), 5000);
   await until(async () => ((await store(page)).layouts[lid] || {}).paused, 4000);
   const L = (await store(page)).layouts[lid];
@@ -165,8 +167,11 @@ test('1.1 Resume leaves off what was off before Pause', async ({ browser }) => {
   check('1.1 button says Resume while paused', /Resume/.test(await pause.textContent()));
   await svc(page, 'automation', 'turn_on', {}, { entity_id: GARAGE[0] });  // someone turns one back on by hand
   await page.waitForTimeout(1500);
-  check('1.1 still Resume after one is switched on by hand', /Resume/.test(await pause.textContent()));
-  await pause.click(); await page.waitForTimeout(250); await pause.click();
+  // (0.37.0) Resume stands for the Pause as it left things: with one of those on again, the function is partly on, and
+  // what Pause turned off and is still off is one of the choices
+  check('1.1 one switched back on by hand: no longer Resume, but Partly on', /Partly on/.test(await pause.textContent()), await pause.textContent());
+  await pause.click();
+  await fbq(page, '.menu [data-act="on-back"]').click();
   await page.waitForTimeout(2500);
   const st = await states(page, GARAGE);
   check('1.1 Resume turns on only those it turned off', st[GARAGE[0]] === 'on' && st[GARAGE[1]] === 'on' && st[GARAGE[2]] === 'off', st);
@@ -5094,7 +5099,7 @@ test('0.24.0 Tune panel: edit in place, Try in sandbox and back, Save and Undo, 
     heads: [...b._$.drawer.querySelectorAll('.tune .tgrp h4')].map((h) => h.textContent),
     lines: [...b._$.drawer.querySelectorAll('.tune .tline')].map((x) => [...x.querySelector('.tlt').childNodes].map((n) => (n.nodeType === 3 ? n.textContent : '[]')).join('')),
     knobs: [...b._$.drawer.querySelectorAll('.tune .tline .tk')].map((x) => x.dataset.fp.split('|')[1]),
-    quiet: b._$.drawer.querySelectorAll('.tune .tline.quiet').length, pins: [...b._$.drawer.querySelectorAll('.tune .tline .tkp [data-act="tune-pin"]')].map((x) => x.getAttribute('aria-pressed')).join(),
+    quiet: b._$.drawer.querySelectorAll('.tune .tline.quiet').length, pins: [...b._$.drawer.querySelectorAll('.tune .tline')].map((x) => { const l = x.lastElementChild; return l.matches('.tpin[data-act="tune-pin"]') ? l.getAttribute('aria-pressed') : 'none'; }).join(), inline: b._$.drawer.querySelectorAll('.tune .tline .tlt .tpin').length,
     unit: (b._$.drawer.querySelector('.tune .tline .tnumk .tu') || {}).textContent, lead: (b._$.drawer.querySelector('.tune .tleadl') || {}).textContent,
     save: (b._$.drawer.querySelector('[data-act="tune-save"]') || {}).disabled, why: (b._$.drawer.querySelector('.tfoot .dreason') || {}).textContent,
     old: b._$.drawer.querySelectorAll('.tune .tnav, .tune [data-act="tune-fold"], .tune [data-act="tune-cfg"], .tune [data-act="tune-runs"], .tune [data-act="tune-ha"], .tune .tstep, .tune .fbsw').length,
@@ -5103,8 +5108,9 @@ test('0.24.0 Tune panel: edit in place, Try in sandbox and back, Save and Undo, 
   // 0.37.0 (the Tune rework): the automation read as sentences, its numbers and times controls in them
   check('0.37.0 Tune reads as what it does: When, Only if and Then, each step a sentence (0.29.0: a list of values under YAML\'s words)',
     first.heads.join('|') === 'When|Only if|Then' && first.lines.length === 5 && first.lines[0] === 'Movement Backyard has been off for []' && /closed/i.test(first.lines[1]) && first.lines[3] === 'Wait []' && /Bed light, brightness pct \[\]$/i.test(first.lines[4]), first);
-  check('0.37.0 ... a control where each number and time is, in the order it happens, each with a pin after it and its unit; a step with nothing to tune is a quiet line',
-    first.knobs.join() === [['triggers', 0, 'for'], ['actions', 1, 'delay'], ['actions', 2, 'data', 'brightness_pct']].map((x) => JSON.stringify(x)).join() && first.pins === 'false,false,false' && first.quiet === 2 && first.unit === '%', first);
+  // (0.37.0rc2) one pin a line, the last thing on it (a column down the right edge), none inside the sentence
+  check('0.37.0 ... a control where each number and time is, in the order it happens, with its unit; every line has one pin, at its right edge; a step with nothing to tune is a quiet line',
+    first.knobs.join() === [['triggers', 0, 'for'], ['actions', 1, 'delay'], ['actions', 2, 'data', 'brightness_pct']].map((x) => JSON.stringify(x)).join() && first.pins === 'false,false,false,false,false' && first.inline === 0 && first.quiet === 2 && first.unit === '%', first);
   check('0.37.0 ... its name and status at the top; none of the buttons the panel has already, no folds, no Configure, no step switches; its name, description and run mode under Settings (b10: always there)',
     first.title === 'Bed light: motion off' && first.status === 'On' && first.old === 0 && !first.frame && first.add && first.sets === 4 && /Change a value where it is/.test(first.lead), first);
   check('0.24.0 ... Save is off until something changes, and says why', first.save && /Nothing changed/.test(first.why), first);
@@ -5981,19 +5987,25 @@ test('0.37.0 Tune: sentences with knobs, units, one-field durations, not listed,
   await el(page, (bb, p) => bb._menuEl.querySelector(`[data-act="tune-add-val"][data-p='${p}']`).click(), P(['actions', 0, 'data', 'effect']));
 
   // a pin on each value: pressed in place, one layout step, the focus kept; a value added and pinned stays shown
-  const pinSel = (k, re) => el(page, (bb, [key, r]) => (([...bb._$.drawer.querySelectorAll(`.tune [data-act="tune-pin"][data-k="${key}"]`)].find((b) => new RegExp(r).test(b.dataset.sig)) || {}).dataset || {}).sig, [k, re]);
+  // (0.37.0rc2) a line has one pin, at its right edge: with one value it pins that value; with more (the trigger's
+  // For and To here) it opens the list of what the line has to pin
+  const pinSel = (k, re) => el(page, (bb, [key, r]) => [...bb._$.drawer.querySelectorAll(`.tune [data-act="tune-pin"][data-k="${key}"]`)].map((b) => b.dataset.sig).concat(...[...bb._$.drawer.querySelectorAll(`.tune [data-act="tune-pins"][data-k="${key}"]`)].map((b) => JSON.parse(b.dataset.s))).find((x) => new RegExp(r).test(x)), [k, re]);
+  const pinClick = async (sig) => {
+    const direct = await el(page, (bb, x) => { const b = [...bb._$.drawer.querySelectorAll('.tune [data-act="tune-pin"]')].find((y) => y.dataset.sig === x); if (b) { b.click(); return true; } [...bb._$.drawer.querySelectorAll('.tune [data-act="tune-pins"]')].find((y) => JSON.parse(y.dataset.s).includes(x)).click(); return false; }, sig);
+    if (!direct) await el(page, (bb, x) => [...bb._menuEl.querySelectorAll('[data-act="tune-st-pin"]')].find((y) => y.dataset.sig === x).click(), sig);
+    return direct;
+  };
   const dSig = await pinSel(K, '#delay$'), bSig = await pinSel(K, 'brightness_pct$'), toSig = await pinSel(K, '#to$');
-  await fbq(page, `.drawer .tune [data-act="tune-pin"][data-sig="${dSig}"]`).click();
-  await fbq(page, `.drawer .tune [data-act="tune-pin"][data-sig="${toSig}"]`).click();
-  const p1 = await el(page, (bb, [l, s]) => { const x = bb._$.drawer.querySelector(`.tune [data-act="tune-pin"][data-sig="${s}"]`); return { pressed: x.getAttribute('aria-pressed'), label: x.getAttribute('aria-label'), focus: bb.shadowRoot.activeElement === x, n: bb._undoStack.length, step: bb._undoStack[bb._undoStack.length - 1].text, stored: (bb._layout(l).pins || []).map((p) => p.sig) }; }, [lid, toSig]);
-  check('0.37.0 a pin is pressed where the value is: kept in the function\'s layout, one Undo step each, the focus on it, named for the value and its step',
-    p1.pressed === 'true' && p1.focus && p1.n === 2 && /Pin a step or a value/.test(p1.step) && p1.stored.join() === [dSig, toSig].join() && /^Pin To: Movement Backyard turns on/.test(p1.label), p1);
+  const direct = [await pinClick(dSig), await pinClick(toSig)];
+  const p1 = await el(page, (bb, [l, s]) => { const x = [...bb._$.drawer.querySelectorAll('.tune [data-act="tune-pins"]')].find((y) => JSON.parse(y.dataset.s).includes(s)); return { on: x.classList.contains('on'), last: x === x.closest('.tline').lastElementChild, menu: x.getAttribute('aria-haspopup'), label: x.getAttribute('aria-label'), focus: bb.shadowRoot.activeElement === x, n: bb._undoStack.length, step: bb._undoStack[bb._undoStack.length - 1].text, stored: (bb._layout(l).pins || []).map((p) => p.sig) }; }, [lid, toSig]);
+  check('0.37.0 a line\'s pin is pressed once something of it is pinned: kept in the function\'s layout, one Undo step each, the focus back on it, named for its step; a line with two values lists them',
+    direct.join() === 'true,false' && p1.on && p1.last && p1.menu === 'menu' && p1.focus && p1.n === 2 && /Pin a step or a value/.test(p1.step) && p1.stored.join() === [dSig, toSig].join() && /Movement Backyard turns on/.test(p1.label), { p1, direct });
   await el(page, (bb) => { bb._closeDrawer(); bb._tune.extra.clear(); });
   await editBox(page, K);
   await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._$.drawer.querySelector('.tune .tlines')) || null), 8000);
   const again = await el(page, (bb, [a, b]) => ({ to: !!bb._$.drawer.querySelector(a), name: !!bb._$.drawer.querySelector(b), sets: bb._$.drawer.querySelectorAll('.tune .tsets').length }), [inp(K, ['triggers', 0, 'to']), inp(K, ['actions', 0, 'data', 'effect'])]);
   check('0.37.0 a value added and pinned is shown from then on; one added and not pinned is not listed again next time', again.to && !again.name && again.sets === 1, again);
-  await fbq(page, `.drawer .tune [data-act="tune-pin"][data-sig="${toSig}"]`).click();
+  await pinClick(toSig);
   check('0.37.0 ... pressed again, it is unpinned (and not listed again, unless it was changed)', (await pins()).join() === K + '|' + dSig && !(await el(page, (bb, s) => !!bb._$.drawer.querySelector(s), inp(K, ['triggers', 0, 'to']))), await pins());
 
   // two steps alike can't be told apart: their pins are off and say why; a long duration keeps its three fields
@@ -6061,8 +6073,22 @@ test('0.37.0 Tune: sentences with knobs, units, one-field durations, not listed,
   await fbq(page, '.drawer .dhead [data-act="tune-cfg-back"]').click();
   const f4 = await fnView(), s4 = (k) => f4.secs.find((s) => s.key === k);
   check('0.37.0 nothing pinned: the function\'s Tune is each part\'s main values (four at most: what it does, what starts it, a threshold, a time, the rest of a window said in words), and says so',
-    (await pins()).length === 0 && f4.sup.length === 0 && /Each part's main values/.test(f4.lead) && f4.secs.length === 2 && f4.secs.every((s) => s.part)
+    (await pins()).length === 0 && f4.sup.join() === 'Suggested' && /Each part's main values/.test(f4.lead) && f4.secs.length === 2 && f4.secs.every((s) => s.part)
     && s4('part|' + K).lines.join('|') === 'Wait []|Movement Backyard has been on for []|Porch brightness is below []|Between [] and 23:30' && s4('part|' + K).pins === '0000', f4);
+  // (0.37.0rc2) the suggestions are the board's guess, out of the function's context: they can be hidden, per function
+  const sugBtn = () => el(page, (bb) => { const b = bb._$.drawer.querySelector('.tune [data-act="tune-sug"]'); return b ? { text: b.textContent.trim(), pressed: b.getAttribute('aria-pressed'), focus: bb.shadowRoot.activeElement === b } : null; });
+  const sb0 = await sugBtn();
+  await fbq(page, '.drawer .tune [data-act="tune-sug"]').click();
+  const f5 = await fnView(), sb1 = await sugBtn(), kept = await el(page, (bb, l) => ({ flt: bb._flt(l).tunesug, other: bb._flt('some_other_function').tunesug, find: !!bb._$.drawer.querySelector('.tune .tfindq') }), lid);
+  check('0.37.0 Hide suggestions leaves only what is pinned (here nothing, and it says so), with Find still there; kept for this function only, and Show brings them back',
+    !!sb0 && sb0.text === 'Hide suggestions' && sb0.pressed === 'false' && f5.secs.length === 0 && /Suggestions hidden: values from 2 other parts/.test(f5.sup.join()) && /Nothing is pinned yet.*suggestions are hidden/.test(f5.lead)
+    && sb1.text === 'Show' && sb1.pressed === 'true' && sb1.focus && kept.flt === false && kept.other === true && kept.find, { sb0, sb1, f5, kept });
+  await el(page, (bb) => { bb._closeDrawer(); return bb._openFnTune(); });
+  await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._dw.state.fn && bb._$.drawer.querySelector('.tune [data-act="tune-sug"]')) || null), 8000);
+  const f6 = await fnView();
+  await fbq(page, '.drawer .tune [data-act="tune-sug"]').click();
+  const f7 = await fnView();
+  check('0.37.0 ... still hidden when the panel is opened again, and back with Show', f6.secs.length === 0 && f7.secs.length === 2 && f7.sup.join() === 'Suggested', { f6, f7 });
   await el(page, (bb) => bb._undo());
   await el(page, (bb) => bb._undo());
   check('0.29.0 Undo takes back Unpin all, then the name', (await pins()).join() === [K + '|' + bSig, K2 + '|' + fSig, K + '|' + dSig].join(), await pins());
@@ -8658,7 +8684,7 @@ test('0.37.0 How many automations are off: a count beside the function\'s name, 
   const inVer = await el(page, (b) => { const v = b._ver; b._ver = { label: '-' }; const r = b._offState(); b._ver = v; return r; });
   check('0.37.0 a version tab says nothing of it (it shows what was saved, not what is on now)', inVer === null, inVer);
   const pb = await el(page, (b) => ({ text: b._$.pause.textContent.trim(), paused: !!b._layout(b._data.ui.current).paused }));
-  check('0.37.0 ... the toolbar still offers Pause (for the ones still on): the function isn\'t called paused', pb.text === 'Pause' && !pb.paused, pb);
+  check('0.37.0 ... the toolbar doesn\'t call the function paused: it is partly on, in no arrangement paused or saved', pb.text === 'Partly on' && !pb.paused, pb);
   await fbq(page, '.title [data-act="off-list"]').click();
   const menu = await until(() => el(page, (b) => (b._menuEl ? { title: (b._menuEl.querySelector('.mtitle') || {}).textContent, items: [...b._menuEl.querySelectorAll('[data-act="off-pick"]')].map((x) => x.dataset.k), names: [...b._menuEl.querySelectorAll('[data-act="off-pick"]')].map((x) => x.textContent.trim()) } : null)), 5000);
   check('0.37.0 the count opens a list of which are off, by name', menu.title === 'Turned off' && menu.items.join() === autos[0] && menu.names[0].length > 2 && !/^automation\./.test(menu.names[0]), menu);
@@ -8762,7 +8788,7 @@ test('0.37.0 Edit: a step opens as Home Assistant\'s own editor in place; steps 
   // the step's own menu: move, duplicate, delete
   await el(page, (bb, s) => bb._$.drawer.querySelector(s).closest('.tstep').querySelector('[data-act="tune-st-open"]').click(), boxOf(['actions', 3]));
   const m0 = (await stepMenu(page, ['actions', 0])).map((x) => x.act), m3 = (await stepMenu(page, ['actions', 3])).map((x) => x.act), mt = (await stepMenu(page, ['triggers', 0])).map((x) => x.act);
-  check('0.37.0 a step\'s menu: Edit this step first, pin it, then move (only the ways it can go), duplicate and delete', m0[0] === 'tune-st-open' && m0.includes('tune-st-pin') && m0.includes('tune-st-down') && !m0.includes('tune-st-up') && m3.includes('tune-st-up') && !m3.includes('tune-st-down') && !mt.includes('tune-st-up') && !mt.includes('tune-st-down') && m0.slice(-2).join() === 'tune-st-dup,tune-st-del', { m0, m3, mt });
+  check('0.37.0 a step\'s menu: Edit this step first, then move (only the ways it can go), duplicate and delete; its pin is on the line, not in here', m0[0] === 'tune-st-open' && !m0.includes('tune-st-pin') && m0.includes('tune-st-down') && !m0.includes('tune-st-up') && m3.includes('tune-st-up') && !m3.includes('tune-st-down') && !mt.includes('tune-st-up') && !mt.includes('tune-st-down') && m0.slice(-2).join() === 'tune-st-dup,tune-st-del', { m0, m3, mt });
   await stepAct(page, ['actions', 3], 'tune-st-up');
   const mv = (await draft()).actions.map((a) => a.action || 'delay');
   check('0.37.0 Move up changes places with the step before', mv.join() === 'light.turn_on,delay,light.toggle,light.turn_off', mv);
@@ -8792,10 +8818,15 @@ test('0.37.0 Edit: a step opens as Home Assistant\'s own editor in place; steps 
   check('0.37.0 Save writes the draft as it is, the bare template condition as it was read; one Undo step, named Edit', JSON.stringify(fake.autos[uid]) === JSON.stringify(want) && fake.autos[uid].conditions[0] === TPL && /^Edit Porch light: evening/.test(sv || ''), { sv, got: fake.autos[uid] });
 
   // a step pinned whole: kept by what it is, in the function's layout
-  await stepAct(page, ['triggers', 0], 'tune-st-pin');
+  // (0.37.0rc2) the step's own pin is at the right edge of its open editor's foot, as a line's is at the line's
+  await stepAct(page, ['triggers', 0], 'tune-st-open');
+  await until(() => el(page, (bb, q) => !!bb._$.drawer.querySelector(q) || null, boxOf(['triggers', 0])), 5000);
+  const ft = await el(page, (bb, q) => { const f = bb._$.drawer.querySelector(q).closest('.tstep').querySelector('.tstepft'), b = f.lastElementChild; const r = { pin: b.matches('.tpin[data-act="tune-pin"]'), label: b.getAttribute('aria-label') || '' }; if (r.pin) b.click(); return r; }, boxOf(['triggers', 0]));
+  await until(() => el(page, (bb, l) => ((bb._layout(l).pins || []).length ? true : null), lid), 5000).catch(() => null);
+  await el(page, (bb, q) => { const x = bb._$.drawer.querySelector(q); if (x) x.closest('.tstep').querySelector('[data-act="tune-st-open"]').click(); }, boxOf(['triggers', 0]));
   const SIG = 'trigger|state|binary_sensor.movement_backyard||||';
-  const pn = await el(page, (bb, l) => ({ pins: (bb._layout(l).pins || []).map((p) => p.k + '|' + p.sig), step: bb._undoStack[bb._undoStack.length - 1].text }), lid);
-  check('0.37.0 Pin this step keeps the step by what it is (its kind and what it acts on), one layout step', pn.pins.join() === K + '|' + SIG && /Pin a step or a value/.test(pn.step) && /Unpin this step/.test((await stepMenu(page, ['triggers', 0])).find((x) => x.act === 'tune-st-pin').text), pn);
+  const pn = await el(page, (bb, [l, q]) => { const b = bb._$.drawer.querySelector(q).lastElementChild; return { pins: (bb._layout(l).pins || []).map((p) => p.k + '|' + p.sig), step: bb._undoStack[bb._undoStack.length - 1].text, on: b.classList.contains('on'), act: b.dataset.act, label: b.getAttribute('aria-label') }; }, [lid, tline(['triggers', 0])]);
+  check('0.37.0 Pin this step keeps the step by what it is (its kind and what it acts on), one layout step; the line\'s pin shows it', ft.pin && /^Pin this step/.test(ft.label) && pn.pins.join() === K + '|' + SIG && /Pin a step or a value/.test(pn.step) && pn.on && (pn.act === 'tune-pins' || /^Unpin this step/.test(pn.label)), { pn, ft });
   // the function's Edit: the pinned step is a module there, and opens to Home Assistant's editor the same way
   await el(page, (bb) => { bb._select(null); return bb._openFnTune(); });
   await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._tune.cur && bb._tune.cur.mode === 'fn' && bb._$.drawer.querySelector('.tune .tmod')) || null), 6000).catch(() => null);
@@ -9198,5 +9229,67 @@ test('0.37.0 Template Studio, wider: Explain beside Custom Jinja with its fixes,
   check('0.37.0 (rc2) More steps on an action opens Home Assistant\'s action editor on what the entity and its action made; its steps are the helper\'s',
     !!ac && !!ac.selector.action && Array.isArray(ac.first) && ac.first.length === 1 && /input_boolean\.turn_on/.test(JSON.stringify(ac.first)) && ac.flow.length === 2 && ac.flow[1].delay === '00:00:05', ac);
   check('0.37.0 (rc2) nothing unknown asked', fake.unknown.length === 0, { unknown: fake.unknown });
+  await ctx.close();
+});
+
+test('0.37.0 Pause and Resume stand on something defined: all on, the board\'s own Pause, or what a saved version says; anything else is partly on', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  const garage = await el(page, (b) => b._data.ui.current);
+  const autos = await el(page, (b) => [...b._model.nodes.values()].filter((n) => n.kind === 'member' && n.domain === 'automation' && b._hass.states[n.key]).map((n) => n.key));
+  const btnNow = () => el(page, (b) => ({ text: b._$.pause.textContent.trim(), menu: b._$.pause.getAttribute('aria-haspopup'), title: b._$.pause.title, paused: b._layout(b._data.ui.current).paused || null }));
+  const says = async (re) => (await until(async () => { const x = await btnNow(); return re.test(x.text) ? x : null; }, 10000).catch(() => null)) || btnNow();
+  const menuNow = async () => { await fbq(page, '[data-act="pause"]').click(); return until(() => el(page, (b) => (b._menuEl ? { title: (b._menuEl.querySelector('.mtitle') || {}).textContent, acts: [...b._menuEl.querySelectorAll('[data-act]')].map((x) => x.dataset.act), words: [...b._menuEl.querySelectorAll('[data-act]')].map((x) => x.textContent.trim()) } : null)), 5000); };
+  const onOff = async () => { const st = await states(page, autos); return autos.map((id) => (st[id] === 'on' ? 1 : 0)).join(''); };
+  const all = await btnNow();
+  check('0.37.0 with every automation on the button is Pause, a plain button', autos.length === 3 && all.text === 'Pause' && !all.menu, { all, autos });
+  await fake.setState(autos[0], 'off');
+  const part = await says(/Partly on/);
+  check('0.37.0 one turned off by hand, with no version saved: the function is partly on, in no defined arrangement, and the button opens the choices', part.text === 'Partly on' && part.menu === 'menu' && /2 of 3 automations are on/.test(part.title) && !part.paused, part);
+  const m1 = await menuNow();
+  check('0.37.0 ... turn on the one that is off, pause the two that are on, or save this as a version (nothing to resume, no version to go by)', m1.title === '2 of 3 automations on' && m1.acts.join() === 'on-all,on-pause,on-save' && m1.words[0] === 'Turn on the one that is off' && m1.words[1] === 'Pause the 2 that are on', m1);
+  // saved as a version: the arrangement is defined
+  await fbq(page, '.menu [data-act="on-save"]').click();
+  await until(() => el(page, (b) => (b._dw.state && b._dw.state.mode === 'versions' && !!b._$.drawer.querySelector('[data-act="ver-new"]')) || null), 10000);
+  await fbq(page, '.drawer [data-act="ver-new"]').first().click();
+  await fbq(page, '.modal input[name="vname"]').fill('Winter');
+  await fbq(page, '.modal [data-act="ver-save"]').click();
+  const saved = await says(/^Pause$/);
+  const kept = (fake.versions[garage] || []).map((v) => autos.map((id) => v.snapshot.items[id] && v.snapshot.items[id].on));
+  const chip = await el(page, (b) => { const c = b._$.title.querySelector('.offchip'); return c ? { text: c.textContent.trim(), title: c.title } : null; });
+  check('0.37.0 a version remembers which automations were on', kept.length === 1 && JSON.stringify(kept[0]) === '[false,true,true]', kept);
+  check('0.37.0 ... and as the version has them, the button is Pause again and the count says "as saved"', saved.text === 'Pause' && !saved.menu && !!chip && chip.text === '1 of 3 automations off, as saved' && /"Winter"/.test(chip.title), { saved, chip });
+  // the board's own Pause, then one turned on by hand
+  const pause = fbq(page, '[data-act="pause"]');
+  await pause.click(); await page.waitForTimeout(250); await pause.click();
+  const res = await says(/^Resume$/);
+  check('0.37.0 Pause turns off the two that were on and remembers them: Resume', res.text === 'Resume' && JSON.stringify((res.paused || []).slice().sort()) === JSON.stringify(autos.slice(1).sort()) && (await onOff()) === '000', res);
+  await fake.setState(autos[1], 'on');
+  await says(/Partly on/);
+  const m2 = await menuNow();
+  check('0.37.0 one of those on again: partly on, with the way back to the version and to what Pause turned off', m2.acts.join() === 'on-all,on-ref,on-back,on-pause,on-save' && m2.words[1] === 'As saved in "Winter": turn on 1' && m2.words[2] === 'Turn back on the one Pause turned off', m2);
+  await fbq(page, '.menu [data-act="on-ref"]').click();
+  const asRef = await says(/^Pause$/);
+  check('0.37.0 ... as saved in the version: only what differs is switched, and the Pause is over', (await onOff()) === '011' && !asRef.paused && asRef.text === 'Pause', { asRef, st: await onOff() });
+  await fbq(page, '[data-act="undo"]').click();
+  const undone = await says(/Partly on/);
+  check('0.37.0 ... one step, which Undo takes back (the Pause remembered again)', (await onOff()) === '010' && Array.isArray(undone.paused) && undone.paused.length === 2, { undone, st: await onOff() });
+  // all off with no Pause is not "paused" either
+  await el(page, (b) => { delete b._liveLayout(b._data.ui.current).paused; b._save(); });
+  await fake.setState(autos[1], 'off');
+  const none = await says(/All off/);
+  check('0.37.0 all off with no Pause to resume says All off, with the choices', none.text === 'All off' && none.menu === 'menu', none);
+  // Make active puts on and off back as the version has it
+  await fake.setState(autos[0], 'on');
+  await says(/Partly on/);
+  const vid = fake.versions[garage][0].id;
+  await setMode(page, 'full');
+  await el(page, (b, id) => { b._verRestore(id); }, vid);
+  const plan = await until(() => el(page, (b) => { const u = b._$.modal.querySelector('.vplan'); return u ? u.textContent : null; }), 10000);
+  check('0.37.0 Make active lists what it turns on and off', /2 are turned on:/.test(plan) && /1 is turned off:/.test(plan), plan);
+  await fbq(page, '.modal [data-act="ver-restore-go"]').click();
+  const made = await until(async () => ((await onOff()) === '011' ? true : null), 10000).catch(() => null);
+  check('0.37.0 ... and does: the automations are on and off as the version has them', made === true && (await says(/^Pause$/)).text === 'Pause', await onOff());
+  check('0.37.0 nothing unknown asked (Pause and versions)', fake.unknown.length === 0, fake.unknown);
+  check('0.37.0 no errors (Pause and versions)', page.logs.length === 0, page.logs);
   await ctx.close();
 });

@@ -103,6 +103,10 @@ export const versionsPart = {
           // only what's in automations.yaml or scripts.yaml can be written back: Home Assistant's editors say the same
           const own = id ? !!(await this._api('GET', `config/${dom}/config/${encodeURIComponent(id)}`, undefined, { optional: 'one set up in YAML has no stored config to read', fallback: null })) : false;
           items[k] = { dom, id, name, cfg, yaml: !own };
+          // (0.37.0) which automations are on is part of the version: Make active puts it back, and the toolbar's
+          // Pause goes by it (lib/home.js onState)
+          const st = dom === 'automation' ? this._hass.states[k] : null;
+          if (st && (st.state === 'on' || st.state === 'off')) items[k].on = st.state === 'on';
         } else if (VER_HELPERS.has(dom)) {
           const reg = this._entMap.get(k), it = (await list(dom)).find((x) => reg && x.id === reg.unique_id);
           if (it) { const cfg = Object.assign({}, it); delete cfg.id; items[k] = { dom, id: it.id, name, cfg }; } else items[k] = { dom, id: null, name, yaml: true };
@@ -135,6 +139,8 @@ export const versionsPart = {
     async _renderVersions() {
       const label = this._data.ui.current, box = this._$.drawer.querySelector('.vlist');
       if (!box || !this._dw.state || this._dw.state.mode !== 'versions') return;
+      // (0.37.0) the toolbar's Pause goes by the version the function is from: read again after a change here
+      this._onRefDrop(label);
       let r;
       try { r = await this._verResolve(label); } catch (e) { this._put(box, `<div class="lgerr">${esc(errText(e))}</div>`); return; }
       if (!this._dw.state || this._dw.state.mode !== 'versions' || label !== this._data.ui.current) return;
@@ -415,6 +421,15 @@ export const versionsPart = {
         const live = this._verLiveKey(k, snap.items && snap.items[k]);
         if (live && (!cur.has(live) || live !== k)) plan.rejoin.push(k);
       });
+      // (0.37.0) the automations to turn on or off to be as the version has them (one made again comes back on)
+      plan.on = []; plan.off = [];
+      Object.entries(snap.items || {}).forEach(([k, it]) => {
+        if (!it || it.dom !== 'automation' || typeof it.on !== 'boolean' || (plan.yaml.includes(k) && !this._verLiveKey(k, it))) return;
+        const live = this._verLiveKey(k, it), st = live && this._hass.states[live];
+        if (!live && !plan.recreate.includes(k)) return;
+        const isOn = st ? st.state === 'on' : true;
+        if (it.on !== isOn) (it.on ? plan.on : plan.off).push(k);
+      });
       plan.added = diff.added;
       plan.missing = Object.keys(snap.devices || {}).filter((d) => !this._devMap.has(d));
       // what's shared (0.11.0): an automation, script or helper added since that's also in another function, or that
@@ -491,7 +506,7 @@ export const versionsPart = {
       }).join('');
       m.hidden = false;
       m.innerHTML = `${dialogOpen({ help: 'versions#making-a-version-active', cls: 'vrdlg', icon: 'mdi:restore', wide: true, title: `${T('ver_restore_h', { name: esc(v.name) })}` })}<p class="dtext">${T('ver_restore_lead', { fnName: esc(this._fnName(p.label)), when: esc(this._verWhen(v.at)) })}</p>`
-        + `<ul class="vplan">${line(plan.write, P('ver_p_write', plan.write.length))}${line(plan.recreate, P('ver_p_recreate', plan.recreate.length))}${line(plan.rejoin, P('ver_p_rejoin', plan.rejoin.length))}${line(plan.same, P('ver_p_same', plan.same.length))}${line(plan.yaml, P('ver_p_yaml', plan.yaml.length))}${snap.layout ? `<li>${T('ver_p_layout')}</li>` : ''}</ul>`
+        + `<ul class="vplan">${line(plan.write, P('ver_p_write', plan.write.length))}${line(plan.recreate, P('ver_p_recreate', plan.recreate.length))}${line(plan.rejoin, P('ver_p_rejoin', plan.rejoin.length))}${line(plan.on, P('ver_p_on', plan.on.length))}${line(plan.off, P('ver_p_off', plan.off.length))}${line(plan.same, P('ver_p_same', plan.same.length))}${line(plan.yaml, P('ver_p_yaml', plan.yaml.length))}${snap.layout ? `<li>${T('ver_p_layout')}</li>` : ''}</ul>`
         + (plan.plainDiff && plan.plainDiff.items.length ? `<h4>${T('ver_restore_changes_h')}</h4>${this._verDiffHtml(plan.plainDiff)}` : '')
         + ((plan.writeShared || []).length ? `<div class="dwarn vwshared"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${T('ver_write_shared', { list: plan.writeShared.map((x) => nm(x.k) + ' (' + esc(x.why) + ')').join(', ') })}</span></div>` : '')
         + (plan.missing.length ? `<h4>${T('ver_dev_h')}</h4><div class="hint">${T('ver_dev_hint')}</div>${devs}` : '')
@@ -638,6 +653,12 @@ export const versionsPart = {
           } else await this._label(k, label, false, false);
         } catch (e) { fail(this._boxName(k) + ': ' + errText(e)); }
       }
+      // (0.37.0) on and off as the version has them
+      for (const [ks, svc] of [[plan.on || [], 'turn_on'], [plan.off || [], 'turn_off']]) {
+        const ids = ks.map(findLive).filter(Boolean);
+        if (!ids.length) continue;
+        try { await this._w.service('automation', svc, { entity_id: ids }); } catch (e) { fail(T('ver_onoff_fail', { e: errText(e) })); }
+      }
       // the board as it was laid out
       if (snap.layout) { this._data.layouts[label] = Object.assign(cleanLayout(JSON.parse(JSON.stringify(snap.layout))) || {}, { view: (this._data.layouts[label] || {}).view || null }); this._save(); }
       // (0.36.6, D32) its dialog is closed only while it's the one open (another opened meanwhile stays)
@@ -659,6 +680,7 @@ export const versionsPart = {
         try { await this._ws({ type: 'functions_board/version_active', label, version_id: v.id, print: verPrint(await this._verSnapshot(label)), client: this._client() }); }
         catch (e) { errs.push(T('ver_not_noted', { e: errText(e) })); }
       }
+      this._onRefDrop(label);
       const undo = back && back.id ? [{ text: T('undo'), fn: () => this._verRestore(back.id) }] : [];
       this._toast(failed.length ? T('ver_restored_part', { name: v.name, n: errs.length, list: errs.slice(0, 3).join('; ') }) : errs.length ? T('ver_restored_errs', { name: v.name, n: errs.length, list: errs.slice(0, 3).join('; ') }) : T('ver_restored', { name: v.name }), undo);
       if (this._dw.state && this._dw.state.mode === 'versions') this._renderVersions();

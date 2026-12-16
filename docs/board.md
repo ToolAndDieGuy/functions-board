@@ -79,7 +79,7 @@ Above the board: the function's icon and name, then
 | **Layout** | a frame, a note, Auto-arrange, which way the function flows, the Arrows menu, and what the board shows ([Layout](#layout)) |
 | **Now**, **History**, **Sandbox**, **Versions** | the lenses: what the board shows of the function. **Now** is the function as it is. **History** is what ran and what changed, newest first, what caused each step, and why something did or didn't run ([Debugging](debugging.md#history)). **Sandbox** tries the function on a copy of its states, with its own clock ([The sandbox](sandbox.md)). **Versions** saves the function as it is, compares, tries and makes one active ([Versions](versions.md)). Press the lens that's showing again, or **Now**, to go back |
 | **Edit** | the steps and values you pinned (in groups, with linked values and presets), then each other part's main values ([The function's Edit](edit.md#the-functions-edit)) |
-| **Pause** / **Resume** | turn off every automation in the function that's on now, and stop their runs; Resume turns only those back on |
+| **Pause** / **Resume** | turn off every automation in the function that's on now, and stop their runs; Resume turns only those back on. It reads **Partly on** or **All off**, and opens the choices, when the automations are in no arrangement you paused or saved ([Pause and Resume](building.md#pause-and-resume)) |
 
 **Pause** is a function-wide off switch, for working on a system without it acting meanwhile. It remembers which
 automations were on, so **Resume** doesn't turn on one you had off on purpose. While the sandbox is open, Pause is off:

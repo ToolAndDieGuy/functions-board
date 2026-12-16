@@ -32,6 +32,32 @@ export function offWords(off, n) {
   return off >= n ? P('home_off_all', n) : T('home_off', { k: off, n });
 }
 
+// (0.37.0) Which of a function's automations a saved version says were on: { entity_id: true | false }, or null when
+// it doesn't say (a version saved before versions kept this).
+export function snapOn(snap) {
+  const out = {};
+  Object.entries((snap && snap.items) || {}).forEach(([k, it]) => { if (it && it.dom === 'automation' && typeof it.on === 'boolean') out[k] = it.on; });
+  return Object.keys(out).length ? out : null;
+}
+// (0.37.0) Where a function's automations stand against what is defined for them. A defined arrangement is: all on;
+// the board's own Pause (what it turned off, all still off); or the one a saved version kept.
+// Anything else is "partly": some off, in no arrangement anyone defined, with nothing for Resume to mean.
+//   now: { id: on? } for the automations Home Assistant has a state for
+//   paused: the ids the board's Pause turned off (still remembered), or null
+//   ref: a saved version's { id: on? } (snapOn), or null
+// → { state: 'on' | 'paused' | 'saved' | 'partly', n, on, off,
+//     back: the ones Pause turned off that are still off, toRef: { on: [...], off: [...] } to be as the version, or null }
+export function onState(now, paused, ref) {
+  const ids = Object.keys(now || {}), off = ids.filter((k) => !now[k]), on = ids.length - off.length;
+  const back = (Array.isArray(paused) ? paused : []).filter((k) => k in now && !now[k]);
+  const shared = ref ? ids.filter((k) => k in ref) : [];
+  const toRef = shared.length ? { on: shared.filter((k) => ref[k] && !now[k]), off: shared.filter((k) => !ref[k] && now[k]) } : null;
+  const asRef = !!toRef && !toRef.on.length && !toRef.off.length;
+  // paused as the Home card says it (homePaused): everything Pause turned off is still off
+  const state = !off.length ? 'on' : back.length && back.length === paused.filter((k) => k in now).length ? 'paused' : asRef ? 'saved' : 'partly';
+  return { state, n: ids.length, on, off: off.length, back, toRef };
+}
+
 export function homeTag(c) {
   if (c && c.probs && c.probs.e > 0) return 'problem';
   if (c && c.checkBad > 0) return 'check';

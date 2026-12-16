@@ -1,4 +1,4 @@
-import { VERSION, HEALTH_ADDR, actionMap, applyChanges, parseRoute, routePath, labelsGone, ago, analyze, anchor, arrowGeo, BADGES, BoardSync, bothWays, btn, buildUses, bundledGraph, canon, CAPTURE_KEY, clash, cleanCheck, cleanLayout, clearOf, clock, Clock, COLG, conflictProblems, cssColor, DEFS, dialog, dialogFoot, docUrl, Drawer, drawnLong, edgeGeom, EditorWatch, errText, esc, EXACT_RE, extent, fill, findBundles, findConflicts, findFunctions, findProblems, fitInFrame, focusSet, frameKeys, frameMembers, FULL_ONLY_TEST, helpBtn, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HomeSnapshots, HOP, ICONS, impactOf, inside, isSection, isWrite, LANG, lessMotion, Link, longArrows, loopEdges, markProblems, morph, NH, NOTIFY_EVENTS, NW, offWords, orthoSides, P, portYs, PROTO, Recorder, regSig, restoreApply, restorePlan, ROLE_RANK, roundPath, ROWG, SAME_ORIGIN, SAVE_RETRY_MAX, SAVE_RETRY_MS, SBX_PRESS, setCurved, setDomains, setLang, shorten, sides, Store, STORE, STYLE, T, TARGET_KEYS, TGT_RE, toList, toLoose, TPL_RE, trayGrid, trayRects, TYPE, uid, VER_HELPERS, VER_OK_ACTS, WARM_MS, Writer, XH, XW, JobCache, Offload, jobKey, layBig, layPack, layRun, layUnpack, routeApply, routeBig, routePack, routeRun } from './lib/index.js';
+import { VERSION, HEALTH_ADDR, actionMap, applyChanges, parseRoute, routePath, labelsGone, ago, analyze, anchor, arrowGeo, BADGES, BoardSync, bothWays, btn, buildUses, bundledGraph, canon, CAPTURE_KEY, clash, cleanCheck, cleanLayout, clearOf, clock, Clock, COLG, conflictProblems, cssColor, DEFS, dialog, dialogFoot, docUrl, Drawer, drawnLong, edgeGeom, EditorWatch, errText, esc, EXACT_RE, extent, fill, findBundles, findConflicts, findFunctions, findProblems, fitInFrame, focusSet, frameKeys, frameMembers, FULL_ONLY_TEST, helpBtn, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HomeSnapshots, HOP, ICONS, impactOf, inside, isSection, isWrite, LANG, lessMotion, Link, longArrows, loopEdges, markProblems, morph, NH, NOTIFY_EVENTS, NW, offWords, onState, snapOn, orthoSides, P, portYs, PROTO, Recorder, regSig, restoreApply, restorePlan, ROLE_RANK, roundPath, ROWG, SAME_ORIGIN, SAVE_RETRY_MAX, SAVE_RETRY_MS, SBX_PRESS, setCurved, setDomains, setLang, shorten, sides, Store, STORE, STYLE, T, TARGET_KEYS, TGT_RE, toList, toLoose, TPL_RE, trayGrid, trayRects, TYPE, uid, VER_HELPERS, VER_OK_ACTS, WARM_MS, Writer, XH, XW, JobCache, Offload, jobKey, layBig, layPack, layRun, layUnpack, routeApply, routeBig, routePack, routeRun } from './lib/index.js';
 
 let REG = null, DESC = null;
 
@@ -1265,6 +1265,8 @@ export class FunctionsBoard extends HTMLElement {
       return { trigger: on('trigger'), condition: on('condition'), source: on('source'), action: on('action'), call: on('call'),
         outside: f.outside != null ? !!f.outside : u.outside !== false, suggest: f.suggest != null ? !!f.suggest : u.suggest !== false,
         bundles: f.bundles != null ? !!f.bundles : u.bundles !== false,
+        // 0.37.0: the function's Edit panel suggests each other part's main values (on unless the person hides them)
+        tunesug: f.tunesug !== false,
         // 0.30.0: a lookup table's arrows drawn only for the box selected (off unless the person turns it on)
         lookups: f.lookups != null ? !!f.lookups : u.lookups === true,
         // 0.30.0: long arrows as references at their two ends (off unless the person turns it on)
@@ -2237,15 +2239,40 @@ export class FunctionsBoard extends HTMLElement {
       const ids = p.ids.filter((id) => this._hass.states[id]), off = ids.filter((id) => !this._isOn(id));
       return off.length ? { n: ids.length, off } : null;
     }
+    // (0.37.0) where the function's automations stand (lib/home.js onState) against what is defined for them: all on,
+    // the board's own Pause, or the version the function was last saved as or made from (which says which were on)
+    _onNow() {
+      const p = this._ver ? null : this._pauseState();
+      if (!p) return null;
+      const now = {}, label = this._model.label, ref = this._onRef && this._onRef.label === label ? this._onRef : null;
+      p.ids.forEach((id) => { if (this._hass.states[id]) now[id] = this._isOn(id); });
+      return Object.assign(onState(now, p.paused, ref && ref.on), { ids: Object.keys(now), ref, label });
+    }
+    // ... that version, read once it's needed (some are off) and again after a version is saved, made active or deleted
+    async _onRefLoad(label) {
+      if (this._onRefBusy === label) return;
+      this._onRefBusy = label;
+      const ref = { label, id: null, name: '', on: null };
+      try {
+        const { vs, made } = await this._verListAll(label), v = (made && vs.find((x) => x.id === made.id)) || vs[vs.length - 1] || null;
+        if (v) Object.assign(ref, { id: v.id, name: v.name, on: snapOn(await this._verSnapOf(label, v)) });
+      } catch (e) { /* its calls reported their own failure: there is no version to go by */ }
+      this._onRefBusy = null;
+      this._onRef = ref;
+      if (this._model && this._model.label === label) this._renderPause();
+    }
+    _onRefDrop(label) { if (this._onRef && this._onRef.label === label) { this._onRef = null; this._renderPause(); } }
+    _offSig(o, s) { return o ? o.off.length + '/' + o.n + (s && s.state === 'saved' ? '/' + s.ref.id : '') : ''; }
     _offChip() {
-      const o = this._offState();
-      return `<span class="offslot" data-sig="${o ? o.off.length + '/' + o.n : ''}">${o ? `<button class="offchip" data-act="off-list" aria-haspopup="menu" title="${T('off_chip_t')}"><ha-icon icon="mdi:power-off"></ha-icon><span>${esc(offWords(o.off.length, o.n))}</span></button>` : ''}</span>`;
+      const o = this._offState(), s = o && this._onNow(), saved = !!s && s.state === 'saved';
+      const words = o ? offWords(o.off.length, o.n) + (saved ? T('off_as_saved') : '') : '';
+      return `<span class="offslot" data-sig="${esc(this._offSig(o, s))}">${o ? `<button class="offchip" data-act="off-list" aria-haspopup="menu" title="${esc(saved ? T('off_chip_saved_t', { name: s.ref.name }) : T('off_chip_t'))}"><ha-icon icon="mdi:power-off"></ha-icon><span>${esc(words)}</span></button>` : ''}</span>`;
     }
     // ... kept in step as automations are turned on and off (from _renderPause, which every state change reaches)
     _renderOff() {
       const slot = this._$.title.querySelector('.offslot');
       if (!slot) return;
-      const o = this._offState(), sig = o ? o.off.length + '/' + o.n : '';
+      const o = this._offState(), sig = this._offSig(o, o && this._onNow());
       if (slot.dataset.sig !== sig) slot.outerHTML = this._offChip();
     }
     // which they are: a menu, each one going to its box
@@ -2253,29 +2280,76 @@ export class FunctionsBoard extends HTMLElement {
       const o = this._offState();
       if (o) this._menu(el, o.off.map((id) => ({ act: 'off-pick', icon: 'mdi:robot-off-outline', text: this._boxName(id), data: { k: id } })), T('off_menu'));
     }
+    // The toolbar's button says what can be done from where the automations stand: Pause while they are all on (or as
+    // a saved version has them, with some on); Resume only while the board's own Pause holds, since that is the one
+    // thing Resume can mean; otherwise (some off in no arrangement anyone defined, or all off with no Pause) it says so
+    // and opens the choices.
+    _pauseMode(s) { return s.state === 'paused' ? 'resume' : s.state === 'on' || (s.state === 'saved' && s.on > 0) ? 'pause' : 'menu'; }
     _renderPause() {
+      const b = this._$.pause, s = this._onNow();
+      // which version to go by is read once some are off
+      if (s && s.off && !s.ref) this._onRefLoad(s.label);
       this._renderOff();
-      const b = this._$.pause, p = this._pauseState();
-      if (!p) { b.hidden = true; return; }
+      if (!s || !s.n) { b.hidden = true; return; }
       b.hidden = false;
       if (b.dataset.confirm) return;
-      // Resume shows while the function is paused, even if someone switched one back on by hand
-      const resume = p.paused ? true : p.on === 0, sig = p.on + '/' + p.total + '/' + (p.paused ? p.paused.length : '-');
+      const mode = this._pauseMode(s), sig = [mode, s.on, s.n, s.back.length, s.state, s.ref ? s.ref.id : ''].join('/');
       if (b.dataset.sig === sig) return;
       b.dataset.sig = sig;
-      b.innerHTML = `<ha-icon icon="${resume ? 'mdi:play-circle-outline' : 'mdi:pause-circle-outline'}"></ha-icon><span>${resume ? T('resume_2') : T('pause')}</span>`;
-      b.title = p.paused ? T('turn_back_on_the_that', { count: P('n_automations', p.paused.length) })
-        : resume ? T('turn_the_in_this_function', { total: P('n_automations', p.total) })
-          : T('turn_off_the_that_are', { on: P('n_automations', p.on) });
+      const icon = mode === 'resume' ? 'mdi:play-circle-outline' : mode === 'pause' ? 'mdi:pause-circle-outline' : s.on ? 'mdi:circle-half-full' : 'mdi:power-off';
+      b.innerHTML = `<ha-icon icon="${icon}"></ha-icon><span>${mode === 'resume' ? T('resume_2') : mode === 'pause' ? T('pause') : s.on ? T('on_partly') : T('on_none')}</span>`;
+      if (mode === 'menu') b.setAttribute('aria-haspopup', 'menu'); else b.removeAttribute('aria-haspopup');
+      b.dataset.mode = mode;
+      b.title = mode === 'resume' ? T('turn_back_on_the_that', { count: P('n_automations', s.back.length) })
+        : mode === 'menu' ? (s.on ? T('on_partly_t', { on: s.on, n: s.n }) : T('on_none_t'))
+          : T('turn_off_the_that_are', { on: P('n_automations', s.on) });
+    }
+    // the choices when the automations are in no defined arrangement: each one a step Undo takes back
+    _onMenu(b, s) {
+      const items = [], to = s.toRef;
+      if (s.off) items.push({ act: 'on-all', icon: 'mdi:play-circle-outline', text: P('on_m_all', s.off) });
+      if (to && (to.on.length || to.off.length)) items.push({ act: 'on-ref', icon: 'mdi:history', text: to.on.length && to.off.length ? T('on_m_ref_both', { name: s.ref.name, on: to.on.length, off: to.off.length }) : to.on.length ? T('on_m_ref_on', { name: s.ref.name, n: to.on.length }) : T('on_m_ref_off', { name: s.ref.name, n: to.off.length }) });
+      if (s.back.length && s.back.length !== s.off) items.push({ act: 'on-back', icon: 'mdi:play-circle-outline', text: P('on_m_back', s.back.length) });
+      if (s.on) items.push({ act: 'on-pause', icon: 'mdi:pause-circle-outline', text: P('on_m_pause', s.on) });
+      if (s.state !== 'saved') items.push({ sep: true }, { act: 'on-save', icon: 'mdi:content-save-outline', text: T('on_m_save') });
+      this._menu(b, items, T('on_menu', { on: s.on, n: s.n }));
+    }
+    async _onDo(what) {
+      this._closeMenu();
+      const s = this._onNow(), label = s && s.label;
+      if (!s) return;
+      if (what === 'save') { this._openVersions(); return; }
+      if (this._sbxOn()) { this._toast(T('sbx_no_pause')); return; }
+      const name = this._fnName(label), L0 = this._layout(label), was = Array.isArray(L0.paused) ? L0.paused.slice() : null;
+      const onNow = s.ids.filter((id) => this._isOn(id)), offNow = s.ids.filter((id) => !this._isOn(id));
+      let on = [], off = [], paused = null, text = '', done = '';
+      if (what === 'all') { on = offNow; text = T('on_all_step', { name }); done = T('turned_on', { total: P('n_automations', on.length) }); }
+      else if (what === 'ref' && s.toRef) { on = s.toRef.on; off = s.toRef.off; text = T('on_ref_step', { name, version: s.ref.name }); done = T('on_ref_done', { version: s.ref.name }); }
+      else if (what === 'back') { on = s.back; text = T('resume', { name }); done = T('resumed_back_on', { count: P('n_automations', on.length) }); }
+      else if (what === 'pause') { off = onNow; paused = [...new Set(s.back.concat(onNow))]; text = T('pause_2', { name }); done = T('paused_off_until_you_resume', { count: P('n_automations', off.length) }); }
+      else return;
+      const set = (v) => { const L = this._liveLayout(label); if (v) L.paused = v; else delete L.paused; this._save(); };
+      try {
+        // (recorded by the gateway: Undo turns back on and off only what this changed)
+        const rec = this._rec();
+        if (on.length) await rec.service('automation', 'turn_on', {}, { entity_id: on });
+        if (off.length) await rec.service('automation', 'turn_off', {}, { entity_id: off });
+        set(paused);
+        this._history(rec.step({ label, text, onUndo: () => set(was), onRedo: () => set(paused) }));
+        this._toast(done);
+      } catch (e) { this._toast(T('failed_3', { message: errText(e) })); }
+      delete this._$.pause.dataset.sig; this._renderPause();
     }
     _pause(b) {
-      const p = this._pauseState(), label = this._data.ui.current;
-      if (!p) return;
+      const s = this._onNow(), label = this._data.ui.current;
+      if (!s) return;
+      const mode = this._pauseMode(s);
+      if (mode === 'menu') { this._onMenu(b, s); return; }
       if (this._sbxOn()) { this._toast(T('sbx_no_pause')); return; }
       const name = this._fnName(label);
       const done = () => { delete b.dataset.sig; this._renderPause(); };
-      if (p.paused) {
-        const ids = p.paused.filter((id) => this._hass.states[id]);
+      if (mode === 'resume') {
+        const ids = s.back;
         this._twoStep(b, T('turn_on_2', { count: P('n_automations', ids.length) }), async () => {
           try {
             // (0.22.0: recorded by the gateway; Undo turns back off only what this turned on)
@@ -2287,8 +2361,8 @@ export class FunctionsBoard extends HTMLElement {
           } catch (e) { this._toast(T('failed_3', { message: errText(e) })); }
           done();
         });
-      } else if (p.on > 0) {
-        const ids = p.ids.filter((id) => this._isOn(id));
+      } else {
+        const ids = s.ids.filter((id) => this._isOn(id));
         this._twoStep(b, T('turn_off_and_stop_runs', { count: P('n_automations', ids.length) }), async () => {
           this._liveLayout(label).paused = ids; this._save();
           try {
@@ -2297,12 +2371,6 @@ export class FunctionsBoard extends HTMLElement {
             this._history(rec.step({ label, text: T('pause_2', { name }), onUndo: () => { delete this._liveLayout(label).paused; this._save(); }, onRedo: () => { this._liveLayout(label).paused = ids; this._save(); } }));
             this._toast(T('paused_off_until_you_resume', { count: P('n_automations', ids.length) }));
           } catch (e) { delete this._liveLayout(label).paused; this._save(); this._toast(T('failed_3', { message: errText(e) })); }
-          done();
-        });
-      } else {
-        // paused before v0.3.1 (no saved list) or switched off by hand: the only choice is all of them
-        this._twoStep(b, T('turn_on_all', { total: P('n_automations', p.total) }), async () => {
-          try { await this._w.service('automation', 'turn_on', {}, { entity_id: p.ids }); this._toast(T('turned_on', { total: P('n_automations', p.total) })); } catch (e) { this._toast(T('failed_3', { message: errText(e) })); }
           done();
         });
       }
@@ -2985,6 +3053,11 @@ export class FunctionsBoard extends HTMLElement {
           'pause': (el) => { this._pause(el); },
           'off-list': (el) => { this._offList(el); },
           'off-pick': (el) => { this._closeMenu(); this._cxGo(el.dataset.k); },
+          'on-all': () => this._onDo('all'),
+          'on-ref': () => this._onDo('ref'),
+          'on-back': () => this._onDo('back'),
+          'on-pause': () => this._onDo('pause'),
+          'on-save': () => { this._onDo('save'); },
           'zoomin': () => { this._zoomCenter(1.2); },
           'zoomout': () => { this._zoomCenter(1 / 1.2); },
           'fit': () => { this._fitPress(); },

@@ -164,6 +164,28 @@ saying the builder made it, and **Edit** on its box opens the builder again unti
 **Pause** in the toolbar turns off every automation in the function that's on now, and stops their runs. **Resume**
 turns only those back on, so one you had off on purpose stays off. It works in either mode, and Undo takes it back.
 
+The button goes by where the function's automations stand against something defined:
+
+| The automations are | The button |
+|---|---|
+| all on | **Pause** |
+| off because Pause turned them off, and still off | **Resume**: turns back on what Pause turned off |
+| on and off as the [version](versions.md) the function was last saved as or made from has them | **Pause** (the count beside the function's name says "as saved") |
+| anything else: some off, in no arrangement you paused or saved | **Partly on** (or **All off**): opens the choices |
+
+**Resume** only shows while it has something definite to mean. Once you turn one of the paused automations back on
+yourself, or with some automations off and no version that says so, the function is **Partly on**, and the button opens
+what you can do from there:
+
+- **Turn on** the ones that are off;
+- **As saved in** the version: turn on and off only what differs from it;
+- **Turn back on** what Pause turned off and is still off;
+- **Pause** the ones that are on (Resume then brings those back);
+- **Save this as a version…**, which makes how they are now the defined arrangement: with one automation off for the
+  season, save a version and the button is plain **Pause** again.
+
+Each choice is one step for Undo.
+
 Use it while you rework a system, or with [Watch triggers](debugging.md#watch-triggers) for a dry run: you see what
 would fire, and nothing runs. While the sandbox is open, Pause is off (the sandbox never changes your real
 automations, and Pause would).

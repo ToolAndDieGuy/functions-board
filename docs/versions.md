@@ -20,6 +20,7 @@ changed in plain sentences, try it in the sandbox, and make it active again. [Al
 A version keeps this function as it is:
 
 - the configs of its automations and scripts;
+- which of its automations are on and which are off;
 - its helpers' settings;
 - what's in it (which items carry its label);
 - the devices its steps use (so a replaced device can be swapped later);
@@ -67,6 +68,7 @@ words:
 - "Waits 15 min instead of 10 min"
 - "Run mode changed from single to restart"
 - a trigger, condition or action added, removed or turned off
+- an automation **Turned on** or **Turned off**
 - a helper's setting changed
 - "The board's layout (where boxes sit, frames, notes) is different too."
 
@@ -87,6 +89,8 @@ A dialog lists every change first (**What will change**):
 - what gets its saved config or settings back;
 - what was deleted since and comes back;
 - what rejoins the function;
+- which automations are turned on and which turned off, to be as the version has them (a version saved before 0.37.0
+  doesn't say, so nothing is switched for it);
 - what's the same already;
 - what's defined in YAML and can't be restored from here;
 - the board's layout comes back too.

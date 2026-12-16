@@ -3,6 +3,17 @@
 ## Unreleased
 
 ### Added
+- **Partly on.** The toolbar's button no longer offers Resume whenever some automations are off. **Resume** shows only
+  while the board's own Pause holds (what it turned off is all still off). **Pause** shows while everything is on, or
+  on and off as the version the function was last saved as or made from has it. Anything else is **Partly on** (or
+  **All off**): the button opens the choices, each one step for Undo: turn on the ones that are off, on and off as the
+  saved version has them, turn back on what Pause turned off, pause the ones that are on, or save this as a version.
+- **Versions remember which automations are on.** **Make active** turns them on and off as the version has them (listed
+  in its dialog first), and **Compare** says "Turned on" or "Turned off". A version saved before this doesn't say, so
+  nothing is switched for it. The count beside the function's name says "as saved" when the automations are as the
+  version has them.
+- **The function's Edit: Hide suggestions.** The values the board suggests from the other parts can be hidden, leaving
+  only what you pinned. Kept for you, for that function.
 - **Explain: what a template needs from a run.** A template that reads `trigger`, `this`, a value that came in or a
   script's fields no longer shows a red "undefined". Explain says it has a value only while it runs, and gives it one:
   **Use its last run** takes the values from the newest run Home Assistant kept for that automation or script, and
@@ -30,6 +41,10 @@
   making is there when you return, with Start over to clear it.
 
 ### Changed
+- **Edit: one pin on every line, at its right edge.** The pins used to sit inside the sentence after each value, and a
+  step's own pin was in its menu. Now each line has one pin, the last thing on it: it pins the line's value, or the step
+  when the line has no value; a line with more than one value lists what it has to pin. An open step's pin is at the
+  right of its foot.
 - Template Studio's goals are in four short lists, by what you get. On a phone, Explain puts the sentence and the value
   before the traps.
 - **Custom Jinja's result type follows the template.** A template that gives true or false is "On or off", a number is
