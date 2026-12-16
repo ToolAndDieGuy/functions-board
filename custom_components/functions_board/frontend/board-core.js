@@ -95,7 +95,7 @@ export class FunctionsBoard extends HTMLElement {
       // developer tools (Phase 9): simulated states, trigger watches, check results, monitors, the debugger
       this._sim = new Map(); this._simAt = new Map(); this._tw = new Map(); this._cond = new Map(); this._liveE = new Map();
       this._monSubs = new Map(); this._monData = new Map(); this._monCount = new Map();
-      this._testLog = []; this._testOk = false; this._bld = null; this._tx = null; this._tsw = null; this._rep = null; this._snr = null; this._tune = { cur: null, drafts: new Map(), bps: new Map(), seq: 0 }; this._dbg = null; this._dbgSeq = 0; this._lit = null; this._navGen = 0; this._selFrame = null; this._frameAlone = false; this._secView = null;
+      this._testLog = []; this._testOk = false; this._bld = null; this._tx = null; this._tsw = null; this._rep = null; this._snr = null; this._tune = { cur: null, drafts: new Map(), bps: new Map(), extra: new Map(), seq: 0 }; this._dbg = null; this._dbgSeq = 0; this._lit = null; this._navGen = 0; this._selFrame = null; this._frameAlone = false; this._secView = null;
     }
     // the user picked another language (4.9): stop what runs, save what is pending, and build the page again
     // as on a fresh visit. What Home Assistant set and Undo's steps stay; everything else starts over.
@@ -495,7 +495,7 @@ export class FunctionsBoard extends HTMLElement {
       // holding a finger on a box to move it must not open the phone's own menu; and when the phone says it's a long
       // press (it buzzes then), the box is picked up at that moment, whatever HOLD_MS says (0.13.0)
       vp.addEventListener('contextmenu', (e) => { if (this._drag && this._drag.touch) { e.preventDefault(); this._lift(this._drag); } });
-      this._$.drawer.addEventListener('mouseover', (e) => { const x = e.target.closest('.run, .dbrow, .wrow, .tstep'); this._hover(x ? (x.classList.contains('tstep') ? x.dataset.hk : x.dataset.key) || null : null); });
+      this._$.drawer.addEventListener('mouseover', (e) => { const x = e.target.closest('.run, .dbrow, .wrow, .tline'); this._hover(x ? (x.classList.contains('tline') ? x.dataset.hk : x.dataset.key) || null : null); });
       // hovering an arrow that comes from a template shows the template's value right now (9.3)
       const ed = this._$.edges;
       ed.addEventListener('pointerover', (e) => { const p = e.target.closest('path.hit'); if (p) this._edgeHover(p.dataset.e, e); });
@@ -3210,19 +3210,20 @@ export class FunctionsBoard extends HTMLElement {
           'tune-review': () => { this._tuneReview(); },
           'fn-tune': (el, { need }) => { if (need()) { if (this._dw.is('tune') && this._dw.state.fn) this._closeDrawer(); else this._openFnTune(); } },
           'tune-tpl': (el) => { this._tuneExplain(el); },
-          'tune-rep': (el) => { this._repOpen({ from: el.dataset.ref }); },
+          'tune-rep': (el) => { this._closeMenu(); this._repOpen({ from: el.dataset.ref }); },
           'tune-ha': () => { this._tuneHA(); },
           'tune-try': () => this._tuneTry(),
           'tune-discard': () => { this._tuneDiscard(); },
           'tune-save': () => this._tuneSave(),
           'tune-back': () => { this._tuneReopen(this._dw.state && this._dw.state.tune); },
-          'tune-runs': () => { this._tuneRuns(); },
           'tune-cfg': () => { this._tuneCfg(true); },
           'tune-cfg-back': () => { this._tuneCfg(false); },
           'tune-cfg-reset': () => { this._tunePinReset(); },
           'tune-up': (el) => { this._tunePinMove(el, -1); },
           'tune-down': (el) => { this._tunePinMove(el, 1); },
-          'tune-fold': (el) => { this._tuneFold(el.dataset.v); },
+          'tune-step': (el) => { this._tuneStepMenu(el); },
+          'tune-add': (el) => { this._tuneAddMenu(el); },
+          'tune-add-val': (el) => { this._tuneAddVal(el); },
           'tune-link-same': (el) => { this._tuneLinkSame(el); },
           'tune-unlink': (el) => { this._tuneUnlink(el); },
           'tune-pre': (el) => { this._tunePresetMenu(el); },

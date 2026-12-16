@@ -81,12 +81,13 @@ More: [Getting started, a five-minute tour](getting-started.md#a-five-minute-tou
 
 ## Tuning an automation
 
-**Tune** changes a delay, a threshold, a time or a helper's setting in place, shows what else uses it, tries it in the
-sandbox, and saves only what you changed. Pin the values you change most. The toolbar's Tune is the function's
-**control panel**: its values in groups of your own, **linked values** (one control for the same value in several
-places), and **presets** (named sets of values, applied as one step). **Make this a setting** moves a value into a
+**Tune** shows an automation as what it does, in sentences, with a control where each delay, threshold, time or level
+is. Change one in place, see what else uses it, try it in the sandbox, and save only what you changed. Pin the values
+you change most. The toolbar's Tune is the function's own: what you pinned (in groups of your own, with **linked
+values**, one control for the same value in several places, and **presets**, named sets of values applied as one
+step), then each other part's main values. **Make this a setting** moves a value into a
 helper the automation reads, so it can be changed live from Tune or a dashboard. [Tune](tune.md),
-[The function editor](tune.md#the-function-editor), [Make this a setting](tune.md#make-this-a-setting)
+[The function's Tune](tune.md#the-functions-tune), [Make this a setting](tune.md#make-this-a-setting)
 
 ## Debugging
 

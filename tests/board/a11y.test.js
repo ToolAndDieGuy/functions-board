@@ -173,17 +173,19 @@ test('a11y', async ({ browser }) => {
     await fbq(page, '.drawer .dhead').waitFor({ timeout: 5000 }); await page.waitForTimeout(1200);
     await audit(page, 'versions', found);
     await el(page, (b) => b._closeDrawer());
-    // 0.24.0 the Tune panel, with a step switched off and a value edited; 0.29.0 both folds open, then Configure
+    // 0.24.0 the Tune panel; 0.37.0 as sentences with knobs: every value shown (those not listed added), a step
+    // switched off from its menu, a value pinned
     await el(page, (b) => b._openTune(b._model.nodes.get('automation.garage_left_open')));
-    await fbq(page, '.drawer .tune .tvals').first().waitFor({ timeout: 8000 });
-    await el(page, (b) => { const o = b._tune.open || {}; if (!o.more) b._tuneFold('more'); if (!o.logic) b._tuneFold('logic'); });
-    await fbq(page, '.drawer .tune [data-act="tune-on"]').first().click(); await page.waitForTimeout(300);
-    await audit(page, 'tune', found);
-    await el(page, (b) => b._tuneCfg(true));
-    await el(page, (b) => { b._$.drawer.querySelector('.tcfg [data-act="tune-pin"][data-sig]').click(); });
+    await fbq(page, '.drawer .tune .tlines').first().waitFor({ timeout: 8000 });
+    await el(page, (b) => { const t = b._tune.cur.items[0]; b._tuneModel(t).fields.forEach((x) => b._tuneExtra(t.key).add(JSON.stringify(x.f.path))); b._tuneDraw(); });
+    await el(page, (b) => b._$.drawer.querySelector('.tune [data-act="tune-step"]').click());
+    await el(page, (b) => b._menuEl.querySelector('[data-act="tune-on"]').click());
+    await el(page, (b) => b._$.drawer.querySelector('.tune [data-act="tune-pin"][data-sig]').click());
     await page.waitForTimeout(300);
-    await audit(page, 'tune configure', found);
-    await el(page, (b) => { b._tunePinReset(); b._tuneCfg(false); b._tuneDiscard(); b._closeDrawer(); });
+    await audit(page, 'tune', found);
+    await el(page, (b) => b._$.drawer.querySelector('.tune [data-act="tune-step"]').click());
+    await audit(page, 'tune, a step\'s menu', found);
+    await el(page, (b) => { b._closeMenu(); const t = b._tune.cur.items[0]; b._tuneExtra(t.key).clear(); b._tuneDiscard(); const L = b._layout(b._model.label); delete L.pins; b._closeDrawer(); });
     // 0.31.0 the function's panel: a group, two values linked out of step, a preset, the preset's name field; then its Configure
     await el(page, async (b) => {
       const n = b._model.nodes.get('automation.garage_left_open'), t = await b._tuneItem(n), m = b._tuneModel(t);
@@ -210,14 +212,16 @@ test('a11y', async ({ browser }) => {
     await el(page, (b, l) => b._open(l), ml);
     await until(() => el(page, (b) => (b._model && b._model.nodes.has('automation.morning_lights_and_blinds')) || null), 10000);
     // (in Full manager, as the knob and the live control are; put back after)
-    await el(page, (b) => { b.__mode = b._fbMode; b._fbMode = 'full'; b._tune.open = { more: true }; return b._openTune(b._model.nodes.get('automation.morning_lights_and_blinds')); });
+    await el(page, (b) => { b.__mode = b._fbMode; b._fbMode = 'full'; return b._openTune(b._model.nodes.get('automation.morning_lights_and_blinds')); });
     await fbq(page, '.drawer .tune .tset .tlive').waitFor({ timeout: 8000 });
-    await fbq(page, '.drawer .tune [data-act="tune-mkset"]').first().waitFor({ timeout: 8000 });
     await audit(page, 'tune with a setting', found);
-    await fbq(page, '.drawer .tune [data-act="tune-mkset"]').first().click();
+    // the step's menu that has Make this a setting, then that view
+    const mk = await el(page, (b) => { for (const x of b._$.drawer.querySelectorAll('.tune [data-act="tune-step"]')) { x.click(); if (b._menuEl && b._menuEl.querySelector('[data-act="tune-mkset"]')) return true; b._closeMenu(); } return false; });
+    if (!mk) found.push('tune with a setting: no step offers Make this a setting');
+    else await el(page, (b) => b._menuEl.querySelector('[data-act="tune-mkset"]').click());
     await fbq(page, '.drawer .tmk .tmkf').waitFor({ timeout: 5000 }); await page.waitForTimeout(300);
     await audit(page, 'make this a setting', found);
-    await el(page, (b) => { b._tuneMkBack(); b._tune.open = {}; b._closeDrawer(); b._fbMode = b.__mode; delete b.__mode; });
+    await el(page, (b) => { b._tuneMkBack(); b._closeDrawer(); b._fbMode = b.__mode; delete b.__mode; });
     await el(page, (b, l) => b._open(l), lid);
     await fbq(page, '.nodes .node[data-key="cover.garage_door"]').waitFor({ timeout: 10000 });
     await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();

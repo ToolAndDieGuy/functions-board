@@ -1179,8 +1179,17 @@ test('0.32.0 Make this a setting: Home Assistant takes the configs, and runs on 
   }, A);
   await fbq(page, '.tools [data-act="fn-tune"]').click();
   for (let i = 0; i < 3; i++) {
-    const btn = await until(() => el(page, (b, a) => { const x = b._dw.is('tune') && !b._tune.mk && b._$.drawer.querySelector(`.tune [data-act="tune-mkset"][data-k="${a}"]`); return x ? x.dataset.p : null; }, A), 15000);
-    await fbq(page, `.drawer [data-act="tune-mkset"][data-p='${btn}']`).click();
+    // (0.37.0) Make this a setting is in a step's menu: the first step of this automation's that still offers it
+    await until(() => el(page, (b, a) => {
+      if (!b._dw.is('tune') || b._tune.mk) return null;
+      for (const x of b._$.drawer.querySelectorAll(`.tune [data-act="tune-step"][data-k="${a}"]`)) {
+        x.click();
+        const it = b._menuEl && b._menuEl.querySelector('[data-act="tune-mkset"]');
+        if (it) { it.click(); return true; }
+        b._closeMenu();
+      }
+      return null;
+    }, A), 15000);
     await until(() => el(page, (b) => (b._tune.mk && !b._$.drawer.querySelector('[data-act="tune-mk-ok"]').disabled) || null), 8000);
     await fbq(page, '.drawer [data-act="tune-mk-ok"]').click();
     await until(() => el(page, (b, n) => (!b._tune.mk && b._$.drawer.querySelectorAll('.tune .tset').length === n) || null, i + 1), 20000);

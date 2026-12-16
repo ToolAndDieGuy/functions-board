@@ -78,7 +78,7 @@ Above the board: the function's icon and name, then
 | **Undo**, **Redo** | take back, or do again, what the board did ([Undo and Redo](#undo-and-redo)) |
 | **Layout** | a frame, a note, Auto-arrange, which way the function flows, the Arrows menu, and what the board shows ([Layout](#layout)) |
 | **Now**, **History**, **Sandbox**, **Versions** | the lenses: what the board shows of the function. **Now** is the function as it is. **History** is what ran and what changed, newest first, what caused each step, and why something did or didn't run ([Debugging](debugging.md#history)). **Sandbox** tries the function on a copy of its states, with its own clock ([The sandbox](sandbox.md)). **Versions** saves the function as it is, compares, tries and makes one active ([Versions](versions.md)). Press the lens that's showing again, or **Now**, to go back |
-| **Tune** | the function's control panel: its pinned values in groups, linked values, presets and settings ([The function editor](tune.md#the-function-editor)) |
+| **Tune** | what you pinned (in groups, with linked values and presets), then each other part's main values ([The function's Tune](tune.md#the-functions-tune)) |
 | **Pause** / **Resume** | turn off every automation in the function that's on now, and stop their runs; Resume turns only those back on |
 
 **Pause** is a function-wide off switch, for working on a system without it acting meanwhile. It remembers which
@@ -178,7 +178,7 @@ With no box selected, **Tune** in the toolbar and the problems chip in the funct
 function itself, under its name, with three tabs:
 
 - **Tune**: the function's control panel, the values pinned from all its parts
-  ([the function editor](tune.md#the-function-editor)).
+  ([the function's Tune](tune.md#the-functions-tune)).
 - **Problems**, with how many there are ([Problems](problems.md)).
 - **Checks**, with how many are saved: each saved check with how it does on the function as it is now, **Run**,
   **Replay** in the sandbox, and edit, share and delete in its menu ([Saved checks](testing.md#saved-checks)).
