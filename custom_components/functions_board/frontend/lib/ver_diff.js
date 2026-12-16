@@ -1,4 +1,4 @@
-import { canon, humanize, shorten, toList } from './constants.js';
+import { canon, humanize, shorten, toList, trigFlat } from './constants.js';
 import { P, T } from './i18n.js';
 
 /* ---------- what changed, in words (0.16.0; worded in 0.16.2) ----------
@@ -68,7 +68,7 @@ export function trigSummary(t, nm) {
   if (kind === 'time_pattern') return T('vd_t_pattern');
   if (kind === 'sun') return t.offset ? T('vd_t_sun_off', { event: t.event || 'sunset', offset: offText(t.offset) }) : T('vd_t_sun', { event: t.event || 'sunset' });
   if (kind === 'event') return T('vd_t_event', { type: valText(t.event_type) });
-  if (kind === 'mqtt') return T('vd_t_mqtt', { topic: t.topic || '' });
+  if (kind === 'mqtt') return T('vd_t_mqtt', { topic: trigFlat(t).topic || '' });
   if (kind === 'template') return T('vd_t_template');
   if (kind === 'homeassistant') return t.event === 'shutdown' ? T('vd_t_ha_stop') : T('vd_t_ha_start');
   if (kind === 'device') return T('vd_t_device', { type: humanize(t.type || t.domain || 'event') });
@@ -80,7 +80,7 @@ function trigKey(t) {
   if (t.id) return 'id:' + t.id;
   const kind = t.trigger || t.platform || '';
   const ent = toList(t.entity_id).join(',');
-  return [kind, ent, t.event_type || '', t.topic || '', t.event || '', t.device_id || ''].join('|');
+  return [kind, ent, t.event_type || '', trigFlat(t).topic || '', t.event || '', t.device_id || ''].join('|');
 }
 
 // what a condition checks, in words ("Auto-close is on")

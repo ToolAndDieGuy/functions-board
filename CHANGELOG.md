@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- **An MQTT trigger saved by Home Assistant 2026.12's editor lost its arrow.** That editor writes the trigger's topic
+  and payload under `options`, where older ones wrote them on the trigger itself (Home Assistant runs both). The board
+  read only the older place, so such a trigger had no arrow from its topic's box, the sandbox didn't start it from a
+  message, and Compare called it a different trigger. Both forms are read now. The sandbox is held to Home
+  Assistant's own core on it.
+
 ## 0.37.0b9 (2026-12-16)
 
 ### Added

@@ -52,6 +52,10 @@ const MQTT = [
     steps: [pub('h/door', 'open'), pub('h/door', 'ajar'), pub('h/door', 'closed'), pub('h/door', ''), pub('h/door', 'open'), pub('h/door', 'None')] },
   { name: 'an MQTT trigger and the entity the same message moves', mqtt: M3, states: mqSt(M3), automations: { a: { triggers: [mqT('h/lvl')], conditions: [{ condition: 'numeric_state', entity_id: 'sensor.lvl', above: 50 }], actions: [inc('counter.c')] } },
     steps: [pub('h/lvl', '60'), pub('h/lvl', '40'), pub('h/lvl', '55')] },
+  // (0.37.0) the trigger as Home Assistant's editor writes it since 2026.12: its topic and payload under options
+  { name: 'an MQTT trigger written with options: its topic, and the payload it waits for', mqtt: M3, states: mqSt(M3),
+    automations: { a: { triggers: [{ trigger: 'mqtt', options: { topic: 'h/lvl' } }], actions: [inc('counter.c')] }, b: { triggers: [{ trigger: 'mqtt', options: { topic: 'h/lvl', payload: '55' } }], actions: [tog('input_boolean.x')] } },
+    steps: [pub('h/lvl', '60'), pub('h/lvl', '55'), pub('h/other', '55'), pub('h/lvl', '55')] },
   { name: 'a state trigger on the entity and an MQTT trigger on its topic, in order', mqtt: M3, states: mqSt(M3),
     automations: { m: { triggers: [mqT('h/lvl')], actions: [tog('input_boolean.x')] }, s: { triggers: [S('sensor.lvl')], conditions: [{ condition: 'state', entity_id: 'input_boolean.x', state: 'on' }], actions: [inc('counter.c')] } },
     steps: [pub('h/lvl', '10'), pub('h/lvl', '20'), pub('h/lvl', '20'), pub('h/lvl', '30')] },

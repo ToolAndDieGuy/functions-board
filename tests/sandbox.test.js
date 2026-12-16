@@ -313,6 +313,15 @@ const st = (sb, id) => (sb.get(id) || {}).state;
     check('MQTT: another payload does not fire it', st(sb, 'light.l') === 'off');
     await sb.userMqtt('zigbee2mqtt/hall/action', 'single');
     check('MQTT: the topic (+ wildcard) and payload it waits for do', st(sb, 'light.l') === 'on');
+    {
+      // the same trigger as Home Assistant's editor writes it since 2026.12: its settings under options
+      const so = make({ 'light.l': S('off') }, { 'automation.o': { triggers: [{ trigger: 'mqtt', options: { topic: 'zigbee2mqtt/+/action', payload: 'single' } }], actions: [{ action: 'light.toggle', target: { entity_id: 'light.l' } }] } });
+      await so.start();
+      await so.userMqtt('zigbee2mqtt/hall/action', 'double');
+      const no = st(so, 'light.l');
+      await so.userMqtt('zigbee2mqtt/hall/action', 'single');
+      check('MQTT: a trigger with its topic and payload under options (Home Assistant 2026.12\'s editor) is started by its message, and only by its payload', no === 'off' && st(so, 'light.l') === 'on', [no, st(so, 'light.l')]);
+    }
     await sb.userEvent('go');
     check('mqtt.publish in an automation reaches the MQTT trigger', st(sb, 'light.l') === 'off' && sb.log.some((e) => e.kind === 'mqtt' && e.cause));
     await sb.userMqtt('home/attic/temp', '{"t": 3}');

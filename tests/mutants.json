@@ -10213,5 +10213,53 @@
   "suite": "board-regress",
   "only": "0.37.0 Edit: a step opens",
   "expect": "the editor going on to change what it answered with"
+ },
+ {
+  "name": "mqtt options: the wiring reads only a flat topic (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/wiring.js",
+  "find": "      const mq = p === 'mqtt' ? trigFlat(node) : node;",
+  "replace": "      const mq = node;",
+  "suite": "wiring",
+  "expect": "an MQTT trigger with its topic under options"
+ },
+ {
+  "name": "mqtt options: the sandbox reads only a flat topic (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "      const t = trigFlat(t0);",
+  "replace": "      const t = t0;",
+  "suite": "sandbox",
+  "expect": "a trigger with its topic and payload under options"
+ },
+ {
+  "name": "mqtt options: a flat copy made anew each time (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/constants.js",
+  "find": "  if (!FLAT.has(t)) FLAT.set(t, Object.assign({}, o, t));\n  return FLAT.get(t);",
+  "replace": "  return Object.assign({}, o, t);",
+  "suite": "wiring",
+  "expect": "trigFlat: an options-form MQTT trigger read flat"
+ },
+ {
+  "name": "mqtt options: options win over the trigger's own keys (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/constants.js",
+  "find": "FLAT.set(t, Object.assign({}, o, t));",
+  "replace": "FLAT.set(t, Object.assign({}, t, o, { trigger: undefined }));",
+  "suite": "wiring",
+  "expect": "trigFlat: an options-form MQTT trigger read flat"
+ },
+ {
+  "name": "mqtt options: compare tells an options-form trigger from its flat self (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/ver_diff.js",
+  "find": "  return [kind, ent, t.event_type || '', trigFlat(t).topic || '', t.event || '', t.device_id || ''].join('|');",
+  "replace": "  return [kind, ent, t.event_type || '', t.topic || '', t.event || '', t.device_id || ''].join('|');",
+  "suite": "ver_diff",
+  "expect": "an MQTT trigger rewritten with its topic under options is the same trigger"
+ },
+ {
+  "name": "mqtt options: two options-form triggers have one identity (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/tune.js",
+  "find": "(sec === 'trigger' ? trigFlat(node) : node).topic || '', node.event || '',",
+  "replace": "node.topic || '', node.event || '',",
+  "suite": "tune",
+  "expect": "MQTT triggers with their topic under options keep their own identity"
  }
 ]
