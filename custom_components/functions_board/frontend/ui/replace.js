@@ -20,6 +20,7 @@ export const replacePart = {
           'rep-box': () => { if (this._sel) this._repOpen({ from: this._sel }); },
           'rep-mode': (el) => { this._repAct('mode', el); },
           'rep-scope': (el) => { this._repAct('scope', el); },
+          'rep-scope-home': () => { this._repAct('scope', { dataset: { v: 'home' } }); },
           'rep-pool': (el) => { this._repAct('pool', el); },
           'rep-broken': (el) => { this._repAct('broken', el); },
           'rep-sugg': (el) => { this._repAct('sugg', el); },
@@ -493,8 +494,10 @@ export const replacePart = {
         sub: esc(`${it.id}${it.hits ? ' · ' + P('rep_hits_n', it.hits) : ''} · ${{ nodered: T('rep_man_nr'), dashboard: T('rep_man_dash'), setting: T('rep_man_setting'), conflict: T('rep_man_conflict', { key: (it.conflicts || []).join(', ') }) }[it.reason] || T('rep_man_yaml')}`),
         meta: tag(esc(kindLbl(it.kind))),
       })).join('');
-      return `<div class="repprev">${pair}<p class="repsum">${esc(P('rep_sum_auto', autoN + boardN))}${p.manual.length ? ' · ' + esc(P('rep_sum_manual', p.manual.length)) : ''}</p>`
-        + (items ? `<div class="repsec"><div class="replab">${T('rep_sec_auto')}</div>${items}</div>` : '')
+      const out = p.outside || [];
+      const outNote = out.length ? `<div class="dwarn repout" role="note"><ha-icon icon="mdi:alert-outline"></ha-icon><div><p>${esc(P('rep_outside', out.length, { fn: this._fnName(r.fn), list: out.slice(0, 4).map((id) => this._nameOf(id)).join(', ') + (out.length > 4 ? ', …' : '') }))}</p>${btn({ kind: 'text', act: 'rep-scope-home', text: T('rep_outside_go') })}</div></div>` : '';
+      return `<div class="repprev">${pair}<p class="repsum">${esc(P('rep_sum_auto', autoN + boardN))}${p.manual.length ? ' · ' + esc(P('rep_sum_manual', p.manual.length)) : ''}</p>${outNote}`
+        + (items ? `<div class="repsec"><div class="replab">${T('rep_sec_auto')}</div><p class="vnote">${T('rep_text_note')}</p>${items}</div>` : '')
         + (boardNotes.length || labelOpts ? `<div class="repsec"><div class="replab">${T('rep_sec_board')}</div>${boardNotes.length ? `<p class="hint">${esc(boardNotes.join(' · '))}</p>` : ''}${labelOpts}</div>` : '')
         + (manual ? `<div class="repsec"><div class="replab">${T('rep_sec_manual')}</div><p class="hint">${T('rep_manual_note')}</p>${manual}</div>` : '')
         + '</div>';
@@ -665,7 +668,16 @@ export const replacePart = {
           });
         });
 
-        r.plan = { items, manual, layouts, checks, labels };
+        // (0.37.0rc3) kept to one function, the automations and scripts outside it that use the same thing are named,
+        // so a replacement isn't left half done without a word
+        let outside = [];
+        if (r.scope === 'fn' && r.fn) {
+          const inScope = new Set(logicIds), rest = this._logicIds().filter((id) => !inScope.has(id));
+          const rc = await Promise.all(rest.map((id) => this._fetchConfig(id)));
+          if (!live()) return;
+          outside = rest.filter((id, i) => rc[i] && replaceInConfig(rc[i], cfgEntityMap, deviceMap, cfgOpts).changed);
+        }
+        r.plan = { items, manual, layouts, checks, labels, outside };
       } catch (e) {
         if (live()) r.err = T('rep_scan_err', { e: errText(e) });
       } finally {

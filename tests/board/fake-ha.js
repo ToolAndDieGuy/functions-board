@@ -161,6 +161,9 @@ class FakeHA {
     });
     // the page's clock starts at that time and runs on; the fake's own times (state changes, events) keep to it
     if (opts.clock) { await page.clock.install({ time: opts.clock }); this.shift = new Date(opts.clock).getTime() - Date.now(); }
+    // the sandbox's controls all at once, as the tests reach each row (a person's default is one thing at a time:
+    // sbxOne asks for that)
+    if (!opts.sbxOne) await page.addInitScript(() => { window.__fbSbxAll = true; });
     if (opts.init) await page.addInitScript(opts.init);
     await page.addInitScript(PAGE_SIDE);
     await page.goto('http://fake.ha/functions' + (opts.route || ''));
@@ -249,7 +252,16 @@ class FakeHA {
   }
   _unknown(what) { this.unknown.push(what); throw new HAError('unknown_command', 'fake Home Assistant: unknown command ' + what); }
   // what the integration adds to a snapshot (the fake: the labels)
-  _snapOwn() { return Object.fromEntries((this.labels || []).map((l) => ['label:' + l.label_id, { name: l.name, icon: l.icon || null, color: l.color || null, description: l.description || null }])); }
+  // (a test can ask for the pieces' registry settings too, as the integration keeps them: snapEntities)
+  _snapOwn() {
+    const out = Object.fromEntries((this.labels || []).map((l) => ['label:' + l.label_id, { name: l.name, icon: l.icon || null, color: l.color || null, description: l.description || null }]));
+    if (this.snapEntities) for (const e of this.entities.values()) {
+      const dom = e.entity_id.split('.')[0], mine = ['automation', 'script', 'scene'].includes(dom) || /^(input_|timer$|counter$|schedule$)/.test(e.platform || '');
+      if (!mine && !(e.labels || []).length && !Object.keys(e.categories || {}).length) continue;
+      out['entity:' + e.entity_id] = { entity_id: e.entity_id, platform: e.platform, unique_id: e.unique_id, config_entry_id: e.config_entry_id || null, name: e.name || null, icon: e.icon || null, area_id: e.area_id || null, labels: (e.labels || []).slice().sort(), categories: Object.assign({}, e.categories || {}), disabled_by: e.disabled_by || null, hidden_by: e.hidden_by || null };
+    }
+    return out;
+  }
   _snapPolicy() { return this.snapPolicy || (this.snapPolicy = { keep_open: 5, keep_write: 20 }); }
   _snapUsage() {
     const snaps = this.snaps || [];
@@ -452,7 +464,8 @@ class FakeHA {
       }
       case 'functions_board/template_env': {
         this._admin();
-        const kind = (k) => Object.fromEntries(Object.entries(TPL_CATALOG[k]).map(([n, e]) => [n, { limited: e.limited }]));
+        // (tplLacks: names an older Home Assistant's templates don't have)
+        const kind = (k) => Object.fromEntries(Object.entries(TPL_CATALOG[k]).filter(([n]) => !(this.tplLacks || []).includes(n)).map(([n, e]) => [n, { limited: e.limited }]));
         return { version: this.ha && this.ha.version ? this.ha.version : TPL_HA_VERSION, globals: kind('globals'), filters: kind('filters'), tests: kind('tests') };
       }
       case 'functions_board/nodered': this._admin(); return { kept: clone(this.nodered) };
@@ -611,7 +624,8 @@ class FakeHA {
     if ((m = p.match(/^config\/automation\/config\/(.+)$/))) {
       const id = decodeURIComponent(m[1]);
       if (method === 'GET') { if (!this.autos[id]) throw new HAError('not_found', 'Resource not found'); return clone(this.autos[id]); }
-      if (method === 'POST') { this.autos[id] = Object.assign({ id }, clone(body)); await this._automationSaved(id); return { result: 'ok' }; }
+      // (a test can hold a save on its way: saveGate, a promise)
+      if (method === 'POST') { if (this.saveGate) await this.saveGate; this.autos[id] = Object.assign({ id }, clone(body)); await this._automationSaved(id); return { result: 'ok' }; }
       if (method === 'DELETE') { if (!this.autos[id]) throw new HAError('not_found', 'Resource not found'); delete this.autos[id]; await this._automationGone(id); return { result: 'ok' }; }
     }
     // a scene made in the editor: what it sets (the sandbox applies it)

@@ -122,7 +122,8 @@ test('privacy', async ({ browser }) => {
   check('real names: what was chosen, all there', real.json.about.anonymised === false && real.text.includes(NOTE) && /cover\.garage_door/.test(real.text) && /Bramblewood before winter/.test(real.text), real.name);
   check('the version\'s Download button opens the same dialog with that version ticked', await (async () => {
     if (!(await el(page, (b) => !!(b._dw.state && b._dw.state.mode === 'versions')))) await fbq(page, '.tools [data-act="lens"][data-v="versions"]').click();
-    await fbq(page, `.drawer [data-act="diag"][data-ver="${vid}"]`).click();
+    await fbq(page, `.drawer [data-act="ver-more"][data-id="${vid}"]`).click();
+    await fbq(page, `.menu [data-act="diag"][data-ver="${vid}"]`).click();
     await fbq(page, '.modal .dlg.diag').waitFor({ timeout: 8000 });
     const r = await el(page, (b, v) => { const c = b._$.modal.querySelector(`input[name="dver"][value="${v}"]`); return !!c && c.checked && !b._$.modal.querySelector('input[name="danon"]').checked && !b._$.modal.querySelector('input[name="dreal"]').checked; }, vid);
     await fbq(page, '.modal [data-act="modal-cancel"]').first().click();

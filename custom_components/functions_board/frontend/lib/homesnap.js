@@ -53,6 +53,8 @@ export class HomeSnapshots {
     this.probe = opt.probe || null;
     this.entities = opt.entities || (() => []);
     this.loaded = opt.loaded || (() => true);
+    // (0.37.0rc3) where a change was made (the function open then), kept with the snapshot taken before it
+    this.where = opt.where || (() => '');
     this.now = opt.now || (() => Date.now());
     this._gen = 0;        // changes heard (heard()): one heard after the open snapshot began makes it stale
     this._opened = null;  // the snapshot taken on opening: { p, gen, at }
@@ -200,7 +202,7 @@ export class HomeSnapshots {
     if (st !== 'yes') throw Object.assign(new Error('whether a snapshot can be taken couldn\'t be read from Home Assistant, so nothing was changed'), { code: 'no_snapshot' });
     if (!this._first && this._failed && this.now() - this._failed.at < SNAP_RETRY_MS) throw this._failed.error;
     if (!this._first) {
-      this._setFirst(this._stands().then((r) => r || this.take('write', { cause: what && what.kind })).catch((e) => {
+      this._setFirst(this._stands().then((r) => r || this.take('write', { cause: what && what.kind, desc: String(this.where() || '').slice(0, 120) })).catch((e) => {
         this._first = null; this._opened = null;
         const err = Object.assign(new Error('a snapshot could not be taken before changing anything: ' + errText(e)), { code: 'no_snapshot', cause: e });
         this._failed = { at: this.now(), error: err };

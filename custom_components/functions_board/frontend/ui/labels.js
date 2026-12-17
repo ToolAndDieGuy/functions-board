@@ -91,9 +91,14 @@ export const labelsPart = {
       return chk;
     },
     // why a merge or a delete of the label can't go ahead, or '' when it can
+    // a function's label (on the list, or hidden with something kept): never merged away or deleted here
+    _lmIsFn(u) {
+      const c = this._lm.chk;
+      return !!(u.fn || (c && c.lid === u.label_id && c.versions));
+    },
     _lmBlock(u) {
       const c = this._lm.chk;
-      if (u.fn || (c && c.lid === u.label_id && c.versions)) return T('lm_fn_no_merge');
+      if (this._lmIsFn(u)) return T('lm_fn_no_merge');
       if (!c || c.lid !== u.label_id || c.busy) return T('lm_checking');
       if (c.incomplete) return T('lm_incomplete');
       if (c.refs.length) return P('lm_refd', new Set(c.refs.map((r) => r.who)).size);
@@ -174,7 +179,8 @@ export const labelsPart = {
         actions: [btn({ kind: 'text', act: 'lm-one', icon: 'mdi:format-list-bulleted', text: T('lm_open'), data: { lid: u.label_id } })],
         more: btn({ kind: 'icon', act: 'lm-more', icon: 'mdi:dots-vertical', data: { lid: u.label_id }, label: T('lm_more_a', { name: u.name }) }),
       })).join('');
-      return `<p class="vnote">${T('lm_note')}</p>`
+      // (0.37.0rc3) with the way to that page, which was only in each label's menu
+      return `<p class="vnote">${T('lm_note')} ${btn({ kind: 'text', act: 'lm-ha', icon: 'mdi:open-in-new', text: T('lm_ha') })}</p>`
         + (alikeRows ? section({ key: 'alike', title: `${T('lm_alike_title')} <span class="hhn">${nAlike}</span>`, body: `<p class="vnote">${T('lm_alike_note')}</p>` + alikeRows }) : '')
         + (unusedRows ? section({ key: 'unused', title: `${T('lm_unused_title')} <span class="hhn">${unused.length}</span>`, body: `<p class="vnote">${T('lm_unused_note')}</p>` + unusedRows }) : '')
         + section({ key: 'all', title: `${T('lm_all_title')} <span class="hhn">${use.length}</span>`, body: find + (allRows || `<p class="muted hhnone">${use.length ? T('lm_find_none') : T('lm_none')}</p>`) });
@@ -260,7 +266,8 @@ export const labelsPart = {
       const g = this._lm, u = use.find((x) => x.label_id === g.lid);
       const others = use.filter((x) => x.label_id !== g.lid).sort((a, b) => a.name.localeCompare(b.name));
       const into = use.find((x) => x.label_id === g.into);
-      const pick = field({ label: T('lm_merge_pick'), control: `<select class="lminto"><option value="">${T('lm_merge_choose')}</option>${others.map((x) => `<option value="${esc(x.label_id)}"${x.label_id === g.into ? ' selected' : ''}>${esc(x.name)}${x.fn ? ' ' + esc(T('lm_fn_paren')) : ''}</option>`).join('')}</select>` });
+      const blocked = this._lmBlock(u);
+      const pick = field({ label: T('lm_merge_pick'), control: `<select class="lminto"${this._lmIsFn(u) ? ' disabled' : ''}><option value="">${T('lm_merge_choose')}</option>${others.map((x) => `<option value="${esc(x.label_id)}"${x.label_id === g.into ? ' selected' : ''}>${esc(x.name)}${x.fn ? ' ' + esc(T('lm_fn_paren')) : ''}</option>`).join('')}</select>` });
       let say = '';
       if (into) {
         say = `<p class="vnote">${P('lm_merge_say', u.n, { from: esc(u.name), into: esc(into.name) })}</p>`;
@@ -273,7 +280,7 @@ export const labelsPart = {
         }
       }
       const body = pick + say + this._lmRefsHtml(u);
-      const why = this._lmBlock(u) || (!into ? T('lm_merge_why') : '');
+      const why = blocked || (!into ? T('lm_merge_why') : '');
       const foot = dialogFoot({ cancel: 'cancel', primary: { act: 'lm-merge-go', icon: 'mdi:call-merge', text: into ? T('lm_merge_go', { into: into.name }) : T('lm_merge'), disabled: !!why || g.busy }, reason: why });
       return { body, foot, title: T('lm_merge_title', { name: esc(u.name) }), lead: esc(this._lmCounts(u)), help: 'labels#merging-labels' };
     },

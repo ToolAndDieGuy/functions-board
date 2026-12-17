@@ -39,7 +39,13 @@ Save one before you change things. A saved version changes only when you save ov
 ## The active version and unsaved changes
 
 The **active** version is the one the function is right now: its automations, scripts, helpers and layout all the same.
-It's pinned at the top of the drawer, marked **active**, with **Save** and **Save as copy**.
+It's pinned at the top of the drawer, marked **active**, with **Save** and **Save as copy**. **Save** is off while
+nothing has changed since it was saved. If only which automations are on differs from it, the row says so, with **As
+this version has them** to switch them back, and Save to keep how they are now.
+
+Every other row says how it differs from now ("2 pieces differ from now", or "The same as now"), worked out for the
+newest twelve. Each row has **Show on the board**, **Compare**, **Try in sandbox** and **Make active**; **⋮** holds
+Rename or describe, Download for debugging and Delete.
 
 Once you change something (boxes moved included), the top row says **Unsaved changes** instead, and how:
 
@@ -52,11 +58,14 @@ Once you change something (boxes moved included), the top row says **Unsaved cha
 
 ## Opening a version
 
-**Open** on a version opens it in a tab beside **Now** (what's there now, always marked):
+**Show on the board** on a version opens it in a tab beside **Now** (what's there now, always marked):
 
 - Its board is drawn from the saved configs. Boxes that have changed since, or are only in that version, are marked,
   and a banner counts what changed ("Changed since: 2. Only in this version: 1. Added since: 1.").
 - Nothing on the tab can change your home, and moving boxes there isn't saved. Edit is read only.
+- An automation shows **On** or **Off** as the version has it, not as it is now.
+- The tabs belong to the board: they aren't shown over a page (Labels, Snapshots) or over a panel that covers the
+  board on a phone.
 - **Problems** in a version's tab shows every problem, dismissed ones too.
 - The tab's **↗** opens it in a new window, to see it beside what's there now.
 
@@ -77,7 +86,8 @@ It reads from the version to the other, so "instead of" is always the newer valu
 ## Trying a version in the sandbox
 
 **Try in sandbox** runs the saved version in the [sandbox](sandbox.md), without making it active: its automations and
-scripts as they were saved, on a copy of your states now.
+scripts as they were saved, on a copy of your states now, with its automations on and off as the version has them
+(the timeline's first line says which are off).
 
 ## Making a version active
 
@@ -115,8 +125,8 @@ saved first is always there.
 
 ## Renaming and deleting
 
-- **Rename or describe** (the pencil): only the saved version's name and description change.
-- **Delete** (the bin): only the saved version is deleted, and nothing in Home Assistant changes, unless you tick
+- **Rename or describe** (under a row's **⋮**): only the saved version's name and description change.
+- **Delete** (under **⋮**): only the saved version is deleted, and nothing in Home Assistant changes, unless you tick
   something below. The dialog lists what **only this version has**: items still in Home Assistant but in no function,
   no other version and used by nothing else. Tick any to delete it from Home Assistant too (Full manager); unticked to
   start.

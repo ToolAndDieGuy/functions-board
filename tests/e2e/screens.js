@@ -77,7 +77,8 @@ const drawerWidth = (page, w) => el(page, (b, w) => { b._$.drawer.style.width = 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const browser = await chromium.launch();
-  const { ctx, page } = await session(browser, 'owner', { viewport: { width: W, height: H }, scale: 2 });
+  // (the sandbox as a person has it: one thing at a time)
+  const { ctx, page } = await session(browser, 'owner', { viewport: { width: W, height: H }, scale: 2, sbxOne: true });
   // on a failure, what the page showed: a screenshot and its text, next to the pictures
   failPage = page;
   page.allowFail = [/^trace\/get$/, /^automation\/config$/];
@@ -266,7 +267,9 @@ const drawerWidth = (page, w) => el(page, (b, w) => { b._$.drawer.style.width = 
     await page.waitForTimeout(3000);
     await shot(page, 'explain', pad(await rect(page, '.modal .txdlg'), 12));
     await page.keyboard.press('Escape');
-    await el(page, (b) => b._closeModal());
+    // (0.37.0: the studio is a page; back to the function's board under it)
+    await el(page, (b) => { b._closeModal(); b._pageToBoard(); });
+    await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').waitFor({ timeout: 8000 });
     await rest(page);
   }
 
@@ -427,6 +430,24 @@ const drawerWidth = (page, w) => el(page, (b, w) => { b._$.drawer.style.width = 
     const vs = await ws(page, { type: 'functions_board/versions', label });
     for (const v of (vs.versions || vs || [])) await ws(page, { type: 'functions_board/version_delete', label, version_id: v.id });
     await el(page, (b) => b._closeDrawer());
+  }
+
+  // (0.37.0) Edit, on an automation with values to change (the furnace filter's): its steps as sentences, each value a
+  // field where it is, a pin on every line; then the garage again
+  if (!only || only.test('edit')) {
+    const furnace = labels.find((l) => /furnace/i.test(l.name)).label_id, DAILY = 'automation.furnace_filter_count_down_daily';
+    await el(page, (b, l) => b._open(l), furnace);
+    await until(() => el(page, (b, k) => (b._model && b._model.nodes.has(k)) || null, DAILY), 15000);
+    await list(page, false);
+    await el(page, (b, k) => { b._select(k); b._inspShow(); }, DAILY);
+    await fbq(page, '.drawer .iacts').waitFor({ timeout: 8000 });
+    await el(page, (b) => b._inspGo('tune'));
+    await fbq(page, '.drawer .tune .tlines').first().waitFor({ timeout: 8000 });
+    await el(page, (b) => b._fit && b._fit());
+    await page.waitForTimeout(900);
+    await shot(page, 'edit', await rect(page, '.main'));
+    await el(page, (b, l) => { b._closeDrawer(); b._select(null); return b._open(l); }, garage);
+    await until(() => el(page, (b, k) => (b._model && b._model.nodes.has(k)) || null, LEFT), 15000);
   }
 
   // as a dashboard card: a sections dashboard with the garage's own tiles in a row and the board below, across the

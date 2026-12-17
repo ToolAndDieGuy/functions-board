@@ -20,7 +20,7 @@ import time
 from typing import Any
 
 from homeassistant.const import EVENT_HOMEASSISTANT_STARTED, EVENT_STATE_CHANGED
-from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
+from homeassistant.core import CALLBACK_TYPE, CoreState, Event, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_component import DATA_INSTANCES
 from homeassistant.helpers.event import async_call_later
@@ -86,6 +86,8 @@ class TemplateWatch:
         self._later: CALLBACK_TYPE | None = None
         self._pending = False
         self._loaded = False
+        # (0.37.0rc3) whether Home Assistant has started: no look at what there is before that
+        self._started = False
 
     async def async_load(self) -> None:
         """Read what's kept (once)."""
@@ -102,13 +104,15 @@ class TemplateWatch:
         self._unsubs.append(hass.bus.async_listen(EVENT_AUTOMATION_TRIGGERED, self._on_fired))
         self._unsubs.append(hass.bus.async_listen(EVENT_AUTOMATION_RELOADED, self._soon))
         self._unsubs.append(hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, self._on_registry, event_filter=self._registry_matters))
-        if hass.is_running:
+        if hass.state is CoreState.running:
+            self._started = True
             self._soon()
         else:
 
             @callback
             def _on_started(_ev: Event) -> None:
                 self._start_unsub = None
+                self._started = True
                 self._soon()
 
             self._start_unsub = hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, _on_started)
@@ -152,6 +156,12 @@ class TemplateWatch:
 
     @callback
     def _soon(self, *_: Any) -> None:
+        # (0.37.0rc3) not while Home Assistant is starting: a registry event from an integration that loads early
+        # would bring a look before the template sensors and automations set up in YAML without an ID are there, and
+        # the look lets go of what has neither a state nor a registry entry. Their times, kept for months, were lost
+        # to a slow start. The look made once it has started sees what there is.
+        if not self._started:
+            return
         if self._later:
             self._later()
         self._later = async_call_later(self.hass, SCAN_AFTER, self._scan)

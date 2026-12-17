@@ -883,9 +883,17 @@ function readSet(ch) {
   if (isF(ch.fs[i], 'selectattr', ['attributes.device_class', 'eq', ch.fs[i] && ch.fs[i].args[2]]) && typeof ch.fs[i].args[2] === 'string') { only.dc = ch.fs[i].args[2]; i++; }
   return { src, only: Object.keys(only).length ? only : null, i };
 }
+// (0.37.0rc3) a set read by an attribute: selectattr('attributes.x', 'defined') first, then everything on that field
+function takeAttr(rest) {
+  const f = rest[0];
+  if (f && f.name === 'selectattr' && !Object.keys(f.kw).length && f.args.length === 2 && f.args[1] === 'defined' && typeof f.args[0] === 'string' && f.args[0].startsWith('attributes.') && f.args[0].length > 11) {
+    return { attr: f.args[0].slice(11), field: f.args[0], rest: rest.slice(1) };
+  }
+  return { field: 'state', rest };
+}
 // selectattr('state', 'eq', x) or selectattr('state', 'in', [..]) (or rejectattr): the states it names
-function readStates(f, name) {
-  if (!f || f.name !== name || Object.keys(f.kw).length || f.args.length !== 3 || f.args[0] !== 'state') return null;
+function readStates(f, name, field = 'state') {
+  if (!f || f.name !== name || Object.keys(f.kw).length || f.args.length !== 3 || f.args[0] !== field) return null;
   if (f.args[1] === 'eq' && typeof f.args[2] === 'string') return [f.args[2]];
   if (f.args[1] === 'in' && Array.isArray(f.args[2]) && f.args[2].length && f.args[2].every((x) => typeof x === 'string')) return f.args[2];
   return null;
@@ -932,16 +940,17 @@ function readNumber(n) {
   }
   const set = readSet({ base: ch.base, fs });
   if (!set) return null;
-  const rest = fs.slice(set.i);
+  const ta = takeAttr(fs.slice(set.i)), rest = ta.rest;
   const base = { src: set.src };
   if (set.only) base.only = set.only;
+  if (ta.attr) base.attr = ta.attr;
   // a count
-  const sel = readStates(rest[0], 'selectattr');
+  const sel = readStates(rest[0], 'selectattr', ta.field);
   if (sel && rest.length === 3 && isF(rest[1], 'list') && isF(rest[2], 'count')) {
     return round ? null : { ...base, state: sel, combine: 'count', missing: 'skip' };
   }
   // a number from every member
-  if (!isF(rest[0], 'map', [], { attribute: 'state' })) return null;
+  if (!isF(rest[0], 'map', [], { attribute: ta.field })) return null;
   let i = 1;
   let missing;
   if (isF(rest[1], 'map', ['float', null]) && isF(rest[2], 'reject', ['none'])) { missing = 'skip'; i = 3; }
@@ -987,12 +996,13 @@ function readState(parsed) {
   if (nc) {
     const set = readSet(nc);
     if (set) {
-      const rest = nc.fs.slice(set.i);
-      const sel = readStates(rest[0], 'selectattr');
+      const ta = takeAttr(nc.fs.slice(set.i)), rest = ta.rest;
+      const sel = readStates(rest[0], 'selectattr', ta.field);
       if (sel && rest.length === 5 && isF(rest[1], 'map', [], { attribute: 'name' }) && isF(rest[2], 'sort') && isF(rest[3], 'join', [', '])
         && isF(rest[4], 'truncate', [255, true, '…', 0])) {
         const s = { src: set.src };
         if (set.only) s.only = set.only;
+        if (ta.attr) s.attr = ta.attr;
         Object.assign(s, { state: sel, combine: 'names', missing: 'skip' });
         if (empty !== undefined) s.empty = empty;
         return s;
@@ -1006,15 +1016,16 @@ function readState(parsed) {
     const ch = chainOf(c.expr);
     const set = ch && readSet(ch);
     if (set) {
-      const rest = ch.fs.slice(set.i);
+      const ta = takeAttr(ch.fs.slice(set.i)), rest = ta.rest;
       const s = { src: set.src };
       if (set.only) s.only = set.only;
+      if (ta.attr) s.attr = ta.attr;
       const tail = rest.length >= 3 && isF(rest[rest.length - 2], 'list') && isF(rest[rest.length - 1], 'count');
-      const sel = tail && rest.length === 3 && readStates(rest[0], 'selectattr');
+      const sel = tail && rest.length === 3 && readStates(rest[0], 'selectattr', ta.field);
       if (sel && c.value === 0 && c.op === 'gt') return { ...s, state: sel, combine: 'any', missing: 'skip' };
       if (sel && c.value === 0 && c.op === 'eq') return { ...s, state: sel, combine: 'none', missing: 'skip' };
       if (tail && c.value === 0 && c.op === 'eq') {
-        if (rest.length === 3 && readStates(rest[0], 'rejectattr')) return { ...s, state: readStates(rest[0], 'rejectattr'), combine: 'all', missing: 'unavailable' };
+        if (rest.length === 3 && readStates(rest[0], 'rejectattr', ta.field)) return { ...s, state: readStates(rest[0], 'rejectattr', ta.field), combine: 'all', missing: 'unavailable' };
         if (rest.length === 4 && isF(rest[0], 'rejectattr', ['state', 'in', NO_VALUE]) && readStates(rest[1], 'rejectattr')) {
           return { ...s, state: readStates(rest[1], 'rejectattr'), combine: 'all', missing: 'skip' };
         }
@@ -1064,6 +1075,31 @@ function readBands(b) {
   return { src: { by: 'entity', id: st.args[0] }, combine: 'words', missing: 'skip', bands, top, other };
 }
 
+// (0.37.0rc3) a path into one entity's value: {% set _src = states('x') %} and a step for each part of the path (and
+// one for JSON). What is left reads as if _src were the value itself; the path is put back on what it reads as.
+const SRC_VAR = '_src';
+function unpath(parsed) {
+  const body = parsed.tree && parsed.tree.t === 'Template' ? parsed.tree.body || [] : [];
+  const mine = (n) => n && n.t === 'Assign' && n.target && n.target.t === 'Name' && n.target.name === SRC_VAR;
+  const pre = body.filter(mine);
+  if (pre.length < 2 || !entOf(pre[0].node)) return null;
+  let json = false;
+  const segs = [];
+  pre.slice(1).forEach((a) => {
+    let got = null;
+    walk(a.node, (n) => {
+      if (got) return;
+      if (n.t === 'Filter' && n.name === 'from_json') got = { json: true };
+      else if (n.t === 'Call' && n.node && n.node.t === 'Getattr' && n.node.attr === 'get' && (n.args || []).length === 1 && typeof lit(n.args[0]) === 'string') got = { seg: lit(n.args[0]) };
+      else if (n.t === 'Getitem' && Number.isInteger(lit(n.arg))) got = { seg: lit(n.arg) };
+    });
+    if (got && got.json) json = true; else if (got) segs.push(got.seg);
+  });
+  const path = segs.map((x, i) => (typeof x === 'number' ? `[${x}]` : (i ? '.' : '') + x)).join('');
+  const put = (n) => (Array.isArray(n) ? n.map(put) : n && typeof n === 'object' ? (n.t === 'Name' && n.name === SRC_VAR ? pre[0].node : Object.fromEntries(Object.entries(n).map(([k, v]) => [k, put(v)]))) : n);
+  return { parsed: { ...parsed, tree: { ...parsed.tree, body: body.filter((n) => !mine(n)).map(put) } }, path, json };
+}
+
 // the spec a template was made from (its state, and its availability or null), or null when the blocks don't make it:
 // the spec compiles to the same template (the same text, spaces aside), so editing it in the blocks changes only what
 // the person changes. What the tree says gives the candidates; the compiled text decides.
@@ -1074,8 +1110,16 @@ export function tplDecompile(stateParsed, availParsed) {
   const s = readState(stateParsed);
   if (s) MISSING.forEach((m) => found.push({ ...s, missing: m }));
   found.push(...moreCandidates(stateParsed));
+  const up = unpath(stateParsed);
+  if (up) {
+    const onPath = (c) => (c && c.src && c.src.by === 'entity' ? { ...c, src: Object.assign({}, c.src, up.path ? { path: up.path } : {}, up.json ? { json: true } : {}) } : null);
+    const s2 = readState(up.parsed);
+    if (s2) MISSING.forEach((m) => found.push(onPath({ ...s2, missing: m })));
+    found.push(...moreCandidates(up.parsed).map(onPath));
+  }
   const want = norm(stateParsed.source), wantA = availParsed ? norm(availParsed.source) : null;
   for (const c of found) {
+    if (!c) continue;
     const clean = tplCleanSpec(c);
     const made = tplCompile(clean);
     if (norm(made.state) === want && (made.availability ? norm(made.availability) : null) === wantA) return clean;
@@ -1187,6 +1231,25 @@ function moreCandidates(parsed) {
   // several states at once
   const conds = nodes.filter((n) => n.t === 'Call' && n.node && n.node.name === 'is_state').map((n) => (n.args || []).map(lit)).filter((a) => a.length === 2 && a.every((x) => typeof x === 'string'));
   if (conds.length) ['and', 'or'].forEach((op) => out.push({ src: { by: 'conds', conds }, combine: 'logic', op }));
+  // (0.37.0rc3) ... and the other things it can ask: is not, an attribute's value, and a group in brackets
+  const b0 = bodyOf(parsed);
+  if (b0 && !b0.set) {
+    const one = (n) => {
+      const not = n && n.t === 'Not', x = not ? n.node : n, c = x && x.t === 'Call' && x.node && x.node.t === 'Name' ? x : null;
+      if (!c || (c.kwargs || []).length || c.dyn_args || c.dyn_kwargs) return null;
+      const a = (c.args || []).map(lit);
+      if (c.node.name === 'is_state' && a.length === 2 && a.every((v) => typeof v === 'string')) return not ? { kind: 'state', id: a[0], state: a[1], not: true } : [a[0], a[1]];
+      if (c.node.name === 'is_state_attr' && a.length === 3 && typeof a[0] === 'string' && typeof a[1] === 'string' && ['string', 'number', 'boolean'].includes(typeof a[2])) return Object.assign({ kind: 'attr', id: a[0], attr: a[1], value: String(a[2]) }, not ? { not: true } : {});
+      return null;
+    };
+    const flat = (n, t) => (n && n.t === t ? [...flat(n.left, t), ...flat(n.right, t)] : [n]);
+    const items = (n, t, depth) => {
+      const got = flat(n, t).map((x) => (x && (x.t === 'And' || x.t === 'Or') ? (depth < 2 ? (() => { const inner = items(x, x.t, depth + 1); return inner ? { kind: 'group', op: x.t === 'Or' ? 'or' : 'and', items: inner } : null; })() : null) : one(x)));
+      return got.every(Boolean) ? got : null;
+    };
+    const e = b0.expr, top = e.t === 'And' || e.t === 'Or' ? e.t : null, list = items(e, top || 'And', 0);
+    if (list) (top ? [top === 'Or' ? 'or' : 'and'] : ['and', 'or']).forEach((op) => out.push({ src: { by: 'conds', conds: list }, combine: 'logic', op }));
+  }
   // a sentence: texts and values joined with ~
   const b = bodyOf(parsed);
   if (b && !b.set && (b.expr.t === 'Concat' || entOf(b.expr) || b.expr.t === 'Const')) {

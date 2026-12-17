@@ -51,6 +51,10 @@ need adjusting.
 
 **In {function}** (only that function's automations, scripts, scenes and helpers) or **Whole home**.
 
+Kept to one function, the plan says when automations or scripts outside it use the same thing ("Also used outside
+Garage, by …"): they are left as they are and will still use the old one. **Replace in the whole home instead** takes
+them in.
+
 With the options:
 
 - **Add the new one to the same functions** (it gets the labels the old one had);
@@ -61,7 +65,7 @@ With the options:
 As soon as both are picked, the board looks by itself ("Scanning automations, scripts and helpers…") and lists:
 
 - **Changed for you**: each automation, script, scene and helper it will change, with how many occurrences, and a tick
-  to leave one out.
+  to leave one out. An entity's id is replaced wherever it is written: in a template, and in a message's own words too.
 - **On the board**: what moves on the board: function labels, board layouts (the box keeps its place) and saved checks
   that name the old one.
 - **To change by hand**: what the board can't change: items defined in YAML, Node-RED flows, dashboard cards, and

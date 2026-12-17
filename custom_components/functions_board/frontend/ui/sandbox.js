@@ -1,4 +1,4 @@
-import { analyze, anchor, btn, clock, condText, dialog, dialogFoot, ENTITY_RE, errText, esc, EXACT_RE, fill, flowCrossings, flowPath, fmtDur, fmtDurLong, helpBtn, lessMotion, localAt, OUTCOME, P, parseHMS, parseLoose, runCheck, Sandbox, SBX_OTHER, SBX_PRELUDE, SBX_PRESS, SBX_RAW, sbxCompare, sbxCoverage, sbxDevFields, sbxDevPressable, sbxDoStep, sbxExplore, sbxHistory, sbxKnownPayloads, sbxNum, sbxPayloadFor, sbxPressAttrs, sbxPressHits, sbxPressKey, sbxPyEq, sbxRewrite, sbxTopic, sbxZwCoerce, shorten, SVC_RE, T, toList, tzParts, unhtml, WD, tlFromSandbox, tlLit, tlLitAt, tlStep } from '../lib/index.js';
+import { humanize, analyze, anchor, btn, clock, condText, dialog, dialogFoot, ENTITY_RE, errText, esc, EXACT_RE, fill, flowCrossings, flowPath, fmtDur, fmtDurLong, helpBtn, lessMotion, localAt, OUTCOME, P, parseHMS, parseLoose, runCheck, Sandbox, SBX_OTHER, SBX_PRELUDE, SBX_PRESS, SBX_RAW, sbxCompare, sbxCoverage, sbxDevFields, sbxDevPressable, sbxDoStep, sbxExplore, sbxHistory, sbxKnownPayloads, sbxNum, sbxPayloadFor, sbxPressAttrs, sbxPressHits, sbxPressKey, sbxPyEq, sbxRewrite, sbxTopic, sbxZwCoerce, shorten, SVC_RE, T, toList, tzParts, unhtml, WD, tlFromSandbox, tlLit, tlLitAt, tlStep } from '../lib/index.js';
 
 export const sandboxPart = {
     /* ======================================================================================================
@@ -72,10 +72,18 @@ export const sandboxPart = {
           'sbx-reset': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
           'sbx-ans': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
           'sbx-setbox': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
+          // (0.37.0rc3) every control at once, or one thing at a time: a person's own setting
+          'sbx-all': () => { if (!this._sbxOn()) return; if (this._sbxAllOn()) delete this._data.ui.sbxAll; else this._data.ui.sbxAll = true; this._save(); this._renderSbxCtl(); this._renderSbx(); const b = this._$.drawer.querySelector('[data-act="sbx-all"]'); if (b) b.focus(); },
+          'sbx-view': (el) => { if (!this._sbxOn()) return; this._sbx.view = el.dataset.v === 'see' ? 'see' : 'do'; this._renderSbx(); const b = this._$.drawer.querySelector(`.sbviews [data-v="${this._sbx.view}"]`); if (b) b.focus(); },
+          'sbx-ramp': () => (this._sbxOn() ? this._sbxRamp() : null),
+          'sbx-redo': () => (this._sbxOn() ? this._sbxRedo(this._sbxKeptNow()) : null),
+          'sbx-edit': () => { if (this._sbxOn()) this._openFnTune(); },
+          'lit-sbx': () => this._sbxFromRun(),
           'sbx-runbox': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
           'sbx-firebox': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
         },
         change: (t) => this._sbxChange(t),
+        input: (t) => { if (t.classList && t.classList.contains('sbentf')) { this._sbxFind(t.value); return true; } return false; },
         leave: { sandbox: () => { this._sbxEnd(); this._testCondsSoon(0); } },
       };
     },
@@ -108,7 +116,7 @@ export const sandboxPart = {
       this._clearLit(true);
       const d = this._$.drawer;
       d.hidden = false;
-      this._put(d, `<div class="dhead">${opt.tune ? btn({ kind: 'icon', act: 'tune-back', icon: 'mdi:arrow-left', label: T('tune_back') }) : opt.studio ? btn({ kind: 'icon', act: 'tw-back', icon: 'mdi:arrow-left', label: T('tw_back_studio') }) : ''}<span class="dtitle">${T('sbx_title', { fnName: esc(this._fnName(label) + (this._ver ? ' · ' + this._ver.name : '')) })}</span><span class="sbclock"></span>${btn({ kind: 'icon', act: 'sbx-about', icon: 'mdi:information-outline', label: T('sbx_about_t') })}${btn({ kind: 'icon', act: 'sbx-reset', icon: 'mdi:restore', label: T('sbx_reset_t') })}${helpBtn('sandbox', T('sbx_button'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('sbx_close_t') })}</div><div class="ibarh"></div><div class="dbg sbx"><div class="sbnote">${T('sbx_note')}</div><div class="sbask"></div><div class="sbctl"></div><div class="sbrec"></div><div class="sbdue"></div><div class="sbtabs" role="tablist" aria-label="${T('sbx_tabs')}"><button role="tab" data-act="sbx-tab" data-tab="tl" aria-selected="true">${T('sbx_tab_tl')}</button><button role="tab" data-act="sbx-tab" data-tab="st" aria-selected="false">${T('sbx_tab_st')}</button><button role="tab" data-act="sbx-tab" data-tab="ex" aria-selected="false">${T('sbx_tab_ex')}</button><button role="tab" data-act="sbx-tab" data-tab="cov" aria-selected="false">${T('sbx_tab_cov')}</button><button role="tab" data-act="sbx-tab" data-tab="chk" aria-selected="false">${T('insp_checks')}<span class="fbn" hidden></span></button></div><div class="sbhp" hidden></div><div class="dtl sbtl" role="tabpanel"><div class="muted pad">${T('reading_configs')}</div></div><div class="sbvp" hidden></div><div class="dtl sbpane sbst" role="tabpanel" hidden></div><div class="dtl sbpane sbex" role="tabpanel" hidden></div><div class="dtl sbpane sbcov" role="tabpanel" hidden></div><div class="dtl sbpane sbchk fchk" role="tabpanel" hidden></div></div>`);
+      this._put(d, `<div class="dhead">${opt.tune ? btn({ kind: 'icon', act: 'tune-back', icon: 'mdi:arrow-left', label: T('tune_back') }) : opt.studio ? btn({ kind: 'icon', act: 'tw-back', icon: 'mdi:arrow-left', label: T('tw_back_studio') }) : ''}<span class="dtitle">${T('sbx_title', { fnName: esc(this._fnName(label) + (this._ver ? ' · ' + this._ver.name : '')) })}</span><span class="sbclock"></span>${btn({ kind: 'icon', act: 'sbx-about', icon: 'mdi:information-outline', label: T('sbx_about_t') })}${btn({ kind: 'icon', act: 'sbx-reset', icon: 'mdi:restore', label: T('sbx_reset_t') })}${helpBtn('sandbox', T('sbx_button'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('sbx_close_t') })}</div><div class="ibarh"></div><div class="dbg sbx"><div class="sbviews" role="tablist" aria-label="${T('sbx_views')}"><button role="tab" data-act="sbx-view" data-v="do" aria-selected="true">${T('sbx_view_do')}</button><button role="tab" data-act="sbx-view" data-v="see" aria-selected="false">${T('sbx_view_see')}</button></div><div class="sbask"></div><div class="sbctl"></div><div class="sbrec"></div><div class="sbdue"></div><div class="sbtabs" role="tablist" aria-label="${T('sbx_tabs')}"><button role="tab" data-act="sbx-tab" data-tab="tl" aria-selected="true">${T('sbx_tab_tl')}</button><button role="tab" data-act="sbx-tab" data-tab="st" aria-selected="false">${T('sbx_tab_st')}</button><button role="tab" data-act="sbx-tab" data-tab="ex" aria-selected="false">${T('sbx_tab_ex')}</button><button role="tab" data-act="sbx-tab" data-tab="cov" aria-selected="false">${T('sbx_tab_cov')}</button><button role="tab" data-act="sbx-tab" data-tab="chk" aria-selected="false">${T('insp_checks')}<span class="fbn" hidden></span></button></div><div class="sbhp" hidden></div><div class="dtl sbtl" role="tabpanel"><div class="muted pad">${T('reading_configs')}</div></div><div class="dtl sbpane sbst" role="tabpanel" hidden></div><div class="dtl sbpane sbex" role="tabpanel" hidden></div><div class="dtl sbpane sbcov" role="tabpanel" hidden></div><div class="dtl sbpane sbchk fchk" role="tabpanel" hidden></div></div>`);
       this._$.board.classList.add('sbx');
       this._$.sbxpill.hidden = false;
       this._fitLitbar();
@@ -144,6 +152,13 @@ export const sandboxPart = {
         if (x.cfg && !states[x.id]) states[x.id] = { entity_id: x.id, state: 'off', attributes: { friendly_name: x.cfg.alias || x.id, mode: x.cfg.mode || 'single' }, last_changed: new Date(now).toISOString(), last_updated: new Date(now).toISOString(), context: {} };
         if (x.state) states[x.id] = x.state;
       });
+      // (0.37.0rc3) a saved version's sandbox starts with its automations on and off as the version has them
+      const verOff = [];
+      if (this._ver && !check) Object.entries((this._ver.snap && this._ver.snap.items) || {}).forEach(([k, it]) => {
+        if (!it || it.dom !== 'automation' || typeof it.on !== 'boolean' || !states[k] || !(states[k].state === 'on' || states[k].state === 'off')) return;
+        if ((states[k].state === 'on') !== it.on) states[k] = Object.assign({}, states[k], { state: it.on ? 'on' : 'off' });
+        if (!it.on) verOff.push(k);
+      });
       if (check) Object.entries(check.start).forEach(([k, v]) => { states[k] = Object.assign({}, states[k] || {}, { state: v.state, attributes: Object.keys(v.attributes || {}).length ? v.attributes : (states[k] || {}).attributes || {} }); });
       g.rec = { at: now, start: this._checkStart(states), items: ids.slice(), steps: [], answers: [] };
       const resolve = (ref) => {
@@ -161,7 +176,8 @@ export const sandboxPart = {
       // and the values of its Z-Wave devices (0.13.0)
       const zw = await this._zwFor(this._zwDevIds(cfgs, this._sbxDevIds(cfgs)));
       if (!dw || this._dw.state !== dw || dw.mode !== 'sandbox') return;
-      const wholeNote = outside.size ? [P('sbx_whole_n', outside.size, { list: [...outside].map((k) => this._boxName(k)).join(', ') })] : [];
+      const wholeNote = (outside.size ? [P('sbx_whole_n', outside.size, { list: [...outside].map((k) => this._boxName(k)).join(', ') })] : [])
+        .concat(verOff.length ? [P('sbx_ver_off', verOff.length, { list: verOff.map((k) => this._boxName(k)).join(', ') })] : []);
       g.opts = {
         states, items: ids.map((id, i) => ({ id, cfg: cfgs[i], outside: outside.has(id) })), now, tz: this._hass.config && this._hass.config.time_zone, haVersion: this._hass.config && this._hass.config.version, notes: wholeNote,
         tpl: (t, v, e, o) => this._sbxTpl(t, v, e, o), ask: (q) => this._sbxAsk(q), resolve, fetch: (id) => this._fetchConfig(id),
@@ -208,6 +224,7 @@ export const sandboxPart = {
       const g = this._sbx;
       // closed while it was still reading: nothing ran yet, but the board wears the sandbox's mark (0.16.2: it stayed)
       if (!g) { this._$.board.classList.remove('sbx'); this._$.sbxpill.hidden = true; return; }
+      this._sbxKeep();
       g.ended = true;
       g.asks.forEach((a) => a.res(false));
       g.asks = [];
@@ -409,10 +426,10 @@ export const sandboxPart = {
       }
       return { from: now - (kind === 'h6' ? 6 : kind === 'h12' ? 12 : 24) * H, to: now };
     },
-    async _sbxHistory(kind) {
+    async _sbxHistory(kind, period) {
       const g = this._sbx;
       if (!g || g.busy || this._ver) return;
-      const { from, to } = this._sbxPeriod(kind), known = (x) => this._known(x), reads = new Set(), writes = new Set();
+      const { from, to } = period || this._sbxPeriod(kind), known = (x) => this._known(x), reads = new Set(), writes = new Set();
       g.opts.items.forEach((it) => {
         if (!it.cfg) return;
         analyze(it.cfg, it.id.startsWith('script.'), known).refs.forEach((r) => {
@@ -461,9 +478,11 @@ export const sandboxPart = {
         + (H.cmp.length ? (diff.length ? `<ul>${diff.map(row).join('')}</ul>` : `<p>${T('sbx_hist_same')}</p>`) + (same.length ? `<p class="muted">${T('sbx_hist_same_list', { list: same.map((x) => nm(x.id)).join(', ') })}</p>` : '') : `<p class="muted">${T('sbx_hist_nothing_to')}</p>`)
         + '</div>';
     },
-    async _sbxReset() {
+    // o.again: what was done is done again on the new one (another set of automations, the same steps)
+    async _sbxReset(o = {}) {
       if (!this._sbx) return;
-      const label = this._sbx.label;
+      const label = this._sbx.label, was = this._sbx.rec ? { steps: this._sbx.rec.steps.slice(), answers: this._sbx.rec.answers.slice() } : null;
+      this._sbxKeep();
       this._sbx.asks.forEach((a) => a.res(false));
       this._sbx.eng.stopAll();
       this._sbx.eng.resumeAll();
@@ -477,6 +496,47 @@ export const sandboxPart = {
       this._renderChecks();
       this._renderSbx();
       this._refreshStates();
+      if (o.again && was && was.steps.length) await this._sbxRedo(was);
+    },
+    // (0.37.0rc3) a session ended (Start over, Close, the sandbox left) can't be got back, so its steps are kept for
+    // the next sandbox of the same function to do again: asked for, never by itself
+    _sbxKeep() {
+      const g = this._sbx;
+      if (g && g.rec && g.rec.steps.length && !g.hist) this._sbxKept = { label: g.label, ver: this._ver ? this._ver.id : '', steps: g.rec.steps.slice(), answers: g.rec.answers.slice() };
+    },
+    _sbxKeptNow() { const k = this._sbxKept, g = this._sbx; return k && g && k.label === g.label && k.ver === (this._ver ? this._ver.id : '') && !g.rec.steps.length ? k : null; },
+    // steps done again on the sandbox as it is (a new one), each a thing done with its sentence
+    async _sbxRedo(k) {
+      const g = this._sbx;
+      if (!g || g.busy || !k) return;
+      this._sbxKept = null;
+      g.pre = k.answers.slice();
+      for (const st of k.steps) { if (this._sbx !== g) return; await this._sbxDo((e) => { this._sbxRec(st); return sbxDoStep(e, st); }); }
+      if (this._sbx === g) this._toast(P('sbx_redone', k.steps.length));
+    },
+    // (0.37.0rc3) a number moved to a value over a time, in ten steps: one thing done, each step recorded
+    async _sbxRamp() {
+      const d = this._$.drawer, g = this._sbx, id = (d.querySelector('.sbramp') || {}).value, to = parseFloat((d.querySelector('.sbrampto') || {}).value), ms = +((d.querySelector('.sbrampms') || {}).value);
+      const from = id && g.eng.get(id) ? parseFloat(g.eng.get(id).state) : NaN;
+      if (!isFinite(from) || !isFinite(to) || !(ms > 0)) { this._toast(T('sbx_ramp_bad')); return; }
+      const N = 10, dec = Math.max((String(g.eng.get(id).state).split('.')[1] || '').length, (String(to).split('.')[1] || '').length, 1);
+      await this._sbxDo(async (e) => {
+        for (let i = 1; i <= N; i++) {
+          const a = { op: 'advance', ms: Math.round(ms / N) }, b = { op: 'set', id, state: (from + (to - from) * i / N).toFixed(dec) };
+          this._sbxRec(a); await sbxDoStep(e, a);
+          this._sbxRec(b); await sbxDoStep(e, b);
+        }
+      });
+      this._sbxPick(id, true);
+    },
+    // (0.37.0rc3) a run picked in History, tried again here: from the home as it was a minute before it, its inputs' real
+    // changes replayed for the quarter of an hour after
+    async _sbxFromRun() {
+      const run = this._litRun, t = run && run.tr && run.tr.timestamp && Date.parse(run.tr.timestamp.start);
+      if (!t || this._ver) return;
+      await this._openSandbox();
+      if (!this._sbxOn()) return;
+      await this._sbxHistory('at', { from: t - 60e3, to: Math.min(Date.now(), t + 15 * 60e3) });
     },
     // Home Assistant renders the template, pointed at the sandbox's states and clock (sbxRewrite)
     // the engine that asks (the open sandbox's, or a saved check's being replayed) is the one whose states are read.
@@ -553,52 +613,70 @@ export const sandboxPart = {
       const topics = new Set([...m.nodes.keys()].filter((k) => k.startsWith('mqtt:')).map((k) => k.slice(5)));
       g.eng.items.forEach((it) => { if (it.kind === 'automation') g.eng._trigs(it).forEach((t) => { if (g.eng._plat(t) === 'mqtt' && t.topic && !/[+#]/.test(t.topic)) topics.add(String(t.topic)); }); });
       const opt = (k) => `<option value="${esc(k)}">${esc(nm(k))}</option>`, o2 = (v, l) => `<option value="${esc(v)}">${esc(l)}</option>`;
-      const row = (label, body) => `<div class="sbrow"><span class="sbl">${label}</span>${body}</div>`;
+      // (0.37.0rc3) one thing at a time: a row has a name of its own, and unless every control is asked for only the
+      // one picked is shown (with the clock, which is always wanted)
+      const all = this._sbxAllOn(), rows = [];
+      const row = (key, label, body) => { rows.push(key); return `<div class="sbrow" data-row="${key}"><span class="sbl">${label}</span>${body}</div>`; };
       // the rows in sections under a header each (0.13.1): what you change, the events you send, runs and replays, the
       // clock, and how the sandbox behaves; a header folds its section away, remembered as your own display setting
       const sec = { change: [], events: [], run: [], time: [], setup: [] };
       const sel = (cls, aria, opts) => `<select class="${cls}" aria-label="${esc(aria)}">${opts}</select>`;
       const entOpts = (read.length && rest.length ? `<optgroup label="${esc(T('sbx_g_read'))}">${read.map(opt).join('')}</optgroup><optgroup label="${esc(T('sbx_g_rest'))}">${rest.map(opt).join('')}</optgroup>` : ents.map(opt).join(''));
-      sec.change.push(row(T('sbx_set'), sel('sbent', T('sbx_entity'), entOpts) + sel('sbattr', T('sbx_attr'), '') + this._sbxField('sbval', [], T('sbx_state')) + `<button type="button" class="fbb fbb-secondary sbgo" data-act="sbx-set">${T('sbx_set_b')}</button>`));
+      // (0.37.0rc3) a long list is found by typing: the field narrows the list under it
+      g.ents = { read, rest };
+      const find = ents.length > 12 ? `<input class="sbentf" type="search" placeholder="${esc(T('sbx_find'))}" aria-label="${esc(T('sbx_find'))}">` : '';
+      sec.change.push(row('set', T('sbx_set'), find + sel('sbent', T('sbx_entity'), entOpts) + sel('sbattr', T('sbx_attr'), '') + this._sbxField('sbval', [], T('sbx_state')) + `<button type="button" class="fbb fbb-secondary sbgo" data-act="sbx-set">${T('sbx_set_b')}</button>`));
+      // (0.37.0rc3) a number that moves: a temperature climbing, a level falling, in ten steps over a time
+      const nums = ents.filter((k) => /^(sensor|input_number|number)\./.test(k) && isFinite(parseFloat(g.eng.get(k).state)));
+      if (nums.length) sec.change.push(row('ramp', T('sbx_ramp'), sel('sbramp', T('sbx_entity'), nums.map(opt).join('')) + `<input class="sbrampto" inputmode="decimal" placeholder="${esc(T('sbx_ramp_to'))}" aria-label="${esc(T('sbx_ramp_to'))}">` + sel('sbrampms', T('sbx_ramp_over'), [[6e5, '10 min'], [18e5, '30 min'], [36e5, '1 h'], [108e5, '3 h'], [432e5, '12 h']].map(([v, l]) => o2(String(v), T('sbx_ramp_over_t', { t: l }))).join('')) + `<button type="button" class="fbb fbb-secondary sbgo" data-act="sbx-ramp">${T('sbx_go')}</button>`));
       // what the automations' triggers press, then (0.13.0) the devices' other triggers, each with its choices
       const used = ins.presses, more = (g.devPress || []).filter((x) => !used.some((u) => u.key === x.key)).map((x) => ({ key: x.key, label: g.eng._pressText(Object.assign({ trigger: 'device' }, x.t)) })).sort((a, b) => a.label.localeCompare(b.label));
       const pOpts = (l) => l.map((x) => o2(x.key, x.label)).join('');
-      if (used.length || more.length) sec.change.push(row(T('sbx_press'), sel('sbpress', T('sbx_press_what'), used.length && more.length ? `<optgroup label="${esc(T('sbx_g_used'))}">${pOpts(used)}</optgroup><optgroup label="${esc(T('sbx_g_devtrig'))}">${pOpts(more)}</optgroup>` : pOpts(used.concat(more))) + '<span class="sbpressx" hidden></span>' + `<button type="button" class="fbb fbb-secondary sbgo" data-act="sbx-press">${T('sbx_press_b')}</button>`));
+      if (used.length || more.length) sec.change.push(row('press', T('sbx_press'), sel('sbpress', T('sbx_press_what'), used.length && more.length ? `<optgroup label="${esc(T('sbx_g_used'))}">${pOpts(used)}</optgroup><optgroup label="${esc(T('sbx_g_devtrig'))}">${pOpts(more)}</optgroup>` : pOpts(used.concat(more))) + '<span class="sbpressx" hidden></span>' + `<button type="button" class="fbb fbb-secondary sbgo" data-act="sbx-press">${T('sbx_press_b')}</button>`));
       // the values of its Z-Wave devices to report (0.13.0)
       const zwl = this._sbxZwList(), zopt = (l) => l.map((x) => o2(x.k, x.l)).join('');
       if (zwl.length) {
         const used = zwl.filter((x) => x.used), rest = zwl.filter((x) => !x.used);
-        sec.change.push(row(T('sbx_zw'), sel('sbzw', T('sbx_zw_what'), used.length && rest.length ? `<optgroup label="${esc(T('sbx_g_zw_used'))}">${zopt(used)}</optgroup><optgroup label="${esc(T('sbx_g_rest'))}">${zopt(rest)}</optgroup>` : zopt(zwl)) + this._sbxField('sbzwv', [], T('sbx_zw_val')) + `<button type="button" class="fbb fbb-secondary sbgo" data-act="sbx-zw">${T('sbx_zw_b')}</button>`));
+        sec.change.push(row('zw', T('sbx_zw'), sel('sbzw', T('sbx_zw_what'), used.length && rest.length ? `<optgroup label="${esc(T('sbx_g_zw_used'))}">${zopt(used)}</optgroup><optgroup label="${esc(T('sbx_g_rest'))}">${zopt(rest)}</optgroup>` : zopt(zwl)) + this._sbxField('sbzwv', [], T('sbx_zw_val')) + `<button type="button" class="fbb fbb-secondary sbgo" data-act="sbx-zw">${T('sbx_zw_b')}</button>`));
       }
-      sec.events.push(row(T('sbx_event'), this._sbxField('sbev', evs.map((x) => ({ v: x, l: x })), T('sbx_event_type')) + this._sbxField('sbevd', [], T('sbx_event_data_ph')) + `<button type="button" class="fbb fbb-secondary sbgo" data-act="sbx-fire">${T('sbx_fire')}</button>`));
+      sec.events.push(row('event', T('sbx_event'), this._sbxField('sbev', evs.map((x) => ({ v: x, l: x })), T('sbx_event_type')) + this._sbxField('sbevd', [], T('sbx_event_data_ph')) + `<button type="button" class="fbb fbb-secondary sbgo" data-act="sbx-fire">${T('sbx_fire')}</button>`));
       const btns = this._sbxButtons();
       g.btnSig = btns.map((x) => x.action).join('|');
-      if (btns.length) sec.events.push(row(T('sbx_nact'), sel('sbnact', T('sbx_nact_what'), btns.map((x) => o2(x.action, x.title === x.action ? x.title : T('sbx_nact_opt', { t: x.title, id: x.action }))).join('')) + `<button type="button" class="fbb fbb-secondary sbgo" data-act="sbx-nact" title="${esc(T('sbx_nact_t'))}">${T('sbx_nact_b')}</button>`));
-      if (topics.size) sec.change.push(row('MQTT', this._sbxField('sbtop', [...topics].map((x) => ({ v: x, l: x })), T('sbx_topic')) + this._sbxField('sbpay', [], T('sbx_payload')) + `<button type="button" class="fbb fbb-secondary sbgo" data-act="sbx-mqtt">${T('sbx_send')}</button>`));
-      if (ins.hooks.length) sec.events.push(row(T('sbx_webhook'), sel('sbhook', T('sbx_webhook'), ins.hooks.map((x) => o2(x.id, x.id)).join('')) + sel('sbhookm', T('sbx_method'), '') + this._sbxField('sbhookd', [{ v: '{}', l: T('sbx_body_empty') }], T('sbx_body_ph')) + `<button type="button" class="fbb fbb-secondary sbgo" data-act="sbx-hook">${T('sbx_call')}</button>`));
-      if (ins.tags.length) sec.events.push(row(T('sbx_tag'), this._sbxField('sbtag', ins.tags.map((x) => ({ v: x, l: x })), T('sbx_tag_id')) + `<button type="button" class="fbb fbb-secondary sbgo" data-act="sbx-tag">${T('sbx_scan')}</button>`));
-      if (ins.cals.length) sec.events.push(row(T('sbx_calendar'), sel('sbcal', T('sbx_calendar'), ins.cals.map((x) => opt(x.id)).join('')) + sel('sbcalev', T('sbx_cal_what'), o2('start', T('sbx_cal_start')) + o2('end', T('sbx_cal_end'))) + this._sbxField('sbcals', [{ v: T('sbx_cal_summary'), l: T('sbx_cal_summary') }], T('sbx_cal_title')) + `<button type="button" class="fbb fbb-secondary sbgo" data-act="sbx-cal">${T('sbx_go')}</button>`));
-      if (ins.says.length) sec.events.push(row(T('sbx_say'), this._sbxField('sbsay', ins.says.map((x) => ({ v: x.v, l: T('sbx_say_as', { s: x.v, name: x.name }) })), T('sbx_sentence')) + `<button type="button" class="fbb fbb-secondary sbgo" data-act="sbx-say">${T('sbx_say_b')}</button>`));
-      if (ins.ha.length) sec.events.push(row(T('sbx_ha'), sel('sbha', T('sbx_ha'), ins.ha.map((x) => o2(x, x === 'shutdown' ? T('sbx_ha_stops') : T('sbx_ha_starts'))).join('')) + `<button type="button" class="fbb fbb-secondary sbgo" data-act="sbx-ha">${T('sbx_go')}</button>`));
-      sec.run.push(row(T('sbx_run'), sel('sbrun', T('sbx_run_what'), runs.map(opt).join('')) + `<select class="sbtrig" aria-label="${T('sbx_as_if')}"></select>` + `<span class="sbvarsw" hidden>${this._sbxField('sbvars', [], T('sbx_vars_ph'))}</span>` + `<label class="sbcb"><input type="checkbox" class="sbconds" checked>${T('sbx_check_conds')}</label>` + `<button type="button" class="fbb fbb-secondary sbgo" data-act="sbx-run">${T('sbx_run_b')}</button>`));
+      if (btns.length) sec.events.push(row('nact', T('sbx_nact'), sel('sbnact', T('sbx_nact_what'), btns.map((x) => o2(x.action, x.title === x.action ? x.title : T('sbx_nact_opt', { t: x.title, id: x.action }))).join('')) + `<button type="button" class="fbb fbb-secondary sbgo" data-act="sbx-nact" title="${esc(T('sbx_nact_t'))}">${T('sbx_nact_b')}</button>`));
+      if (topics.size) sec.change.push(row('mqtt', 'MQTT', this._sbxField('sbtop', [...topics].map((x) => ({ v: x, l: x })), T('sbx_topic')) + this._sbxField('sbpay', [], T('sbx_payload')) + `<button type="button" class="fbb fbb-secondary sbgo" data-act="sbx-mqtt">${T('sbx_send')}</button>`));
+      if (ins.hooks.length) sec.events.push(row('hook', T('sbx_webhook'), sel('sbhook', T('sbx_webhook'), ins.hooks.map((x) => o2(x.id, x.id)).join('')) + sel('sbhookm', T('sbx_method'), '') + this._sbxField('sbhookd', [{ v: '{}', l: T('sbx_body_empty') }], T('sbx_body_ph')) + `<button type="button" class="fbb fbb-secondary sbgo" data-act="sbx-hook">${T('sbx_call')}</button>`));
+      if (ins.tags.length) sec.events.push(row('tag', T('sbx_tag'), this._sbxField('sbtag', ins.tags.map((x) => ({ v: x, l: x })), T('sbx_tag_id')) + `<button type="button" class="fbb fbb-secondary sbgo" data-act="sbx-tag">${T('sbx_scan')}</button>`));
+      if (ins.cals.length) sec.events.push(row('cal', T('sbx_calendar'), sel('sbcal', T('sbx_calendar'), ins.cals.map((x) => opt(x.id)).join('')) + sel('sbcalev', T('sbx_cal_what'), o2('start', T('sbx_cal_start')) + o2('end', T('sbx_cal_end'))) + this._sbxField('sbcals', [{ v: T('sbx_cal_summary'), l: T('sbx_cal_summary') }], T('sbx_cal_title')) + `<button type="button" class="fbb fbb-secondary sbgo" data-act="sbx-cal">${T('sbx_go')}</button>`));
+      if (ins.says.length) sec.events.push(row('say', T('sbx_say'), this._sbxField('sbsay', ins.says.map((x) => ({ v: x.v, l: T('sbx_say_as', { s: x.v, name: x.name }) })), T('sbx_sentence')) + `<button type="button" class="fbb fbb-secondary sbgo" data-act="sbx-say">${T('sbx_say_b')}</button>`));
+      if (ins.ha.length) sec.events.push(row('ha', T('sbx_ha'), sel('sbha', T('sbx_ha'), ins.ha.map((x) => o2(x, x === 'shutdown' ? T('sbx_ha_stops') : T('sbx_ha_starts'))).join('')) + `<button type="button" class="fbb fbb-secondary sbgo" data-act="sbx-ha">${T('sbx_go')}</button>`));
+      sec.run.push(row('run', T('sbx_run'), sel('sbrun', T('sbx_run_what'), runs.map(opt).join('')) + `<select class="sbtrig" aria-label="${T('sbx_as_if')}"></select>` + `<span class="sbvarsw" hidden>${this._sbxField('sbvars', [], T('sbx_vars_ph'))}</span>` + `<label class="sbcb"><input type="checkbox" class="sbconds" checked>${T('sbx_check_conds')}</label>` + `<button type="button" class="fbb fbb-secondary sbgo" data-act="sbx-run">${T('sbx_run_b')}</button>`));
       // what if: a few things at once (0.11.2)
       const presets = this._sbxPresets();
-      sec.run.push(row(T('sbx_whatif'), sel('sbwhat', T('sbx_whatif'), presets.map((x) => o2(x.k, x.l)).join('')) + `<button type="button" class="fbb fbb-secondary sbgo" data-act="sbx-whatif">${T('sbx_go')}</button>`));
+      sec.run.push(row('whatif', T('sbx_whatif'), sel('sbwhat', T('sbx_whatif'), presets.map((x) => o2(x.k, x.l)).join('')) + `<button type="button" class="fbb fbb-secondary sbgo" data-act="sbx-whatif">${T('sbx_go')}</button>`));
       // how a device answers what the automations ask of it (0.11.2)
       const outs = this._sbxOutputs();
-      if (outs.length) sec.setup.push(row(T('sbx_device'), sel('sbdev', T('sbx_device_what'), outs.map(opt).join('')) + sel('sbhow', T('sbx_how'), o2('ok', T('sbx_how_ok')) + o2('slow', T('sbx_how_slow')) + o2('fails', T('sbx_how_fails')) + o2('unavailable', T('sbx_how_unav'))) + this._sbxField('sbms', [[5e3, '5 s'], [15e3, '15 s'], [3e4, '30 s'], [6e4, '1 min'], [3e5, '5 min']].map(([v, l]) => ({ v: String(v), l: T('sbx_after_t', { t: l }), pick: v === 15e3 })), T('sbx_ms_ph'), T('sbx_after_a')) + `<button type="button" class="fbb fbb-secondary sbgo" data-act="sbx-behave">${T('sbx_apply')}</button>`));
+      if (outs.length) sec.setup.push(row('device', T('sbx_device'), sel('sbdev', T('sbx_device_what'), outs.map(opt).join('')) + sel('sbhow', T('sbx_how'), o2('ok', T('sbx_how_ok')) + o2('slow', T('sbx_how_slow')) + o2('fails', T('sbx_how_fails')) + o2('unavailable', T('sbx_how_unav'))) + '<span class="sbmsw" hidden>' + this._sbxField('sbms', [[5e3, '5 s'], [15e3, '15 s'], [3e4, '30 s'], [6e4, '1 min'], [3e5, '5 min']].map(([v, l]) => ({ v: String(v), l: T('sbx_after_t', { t: l }), pick: v === 15e3 })), T('sbx_ms_ph'), T('sbx_after_a')) + '</span>' + `<button type="button" class="fbb fbb-secondary sbgo" data-act="sbx-behave">${T('sbx_apply')}</button>`));
       // step-through: pause before every condition and action (breakpoints: Pause here on a box)
-      sec.run.push(row(T('sbx_replay'), sel('sbhist', T('sbx_replay_when'), [['night', T('sbx_hist_night')], ['h6', T('sbx_hist_h6')], ['h12', T('sbx_hist_h12')], ['h24', T('sbx_hist_h24')]].map(([v, l]) => o2(v, l)).join('')) + `<button type="button" class="fbb fbb-secondary sbgo" data-act="sbx-history" title="${esc(T('sbx_replay_t'))}">${T('sbx_replay_b')}</button>`));
-      sec.setup.push(row(T('sbx_home'), `<label class="sbcb" title="${esc(T('sbx_whole_t'))}"><input type="checkbox" class="sbwhole"${this._data.ui.sbxWhole ? ' checked' : ''}>${T('sbx_whole')}</label>${g.outside.size ? `<span class="muted">${esc(P('sbx_whole_k', g.outside.size))}</span>` : ''}`));
-      sec.setup.push(row(T('sbx_debug'), `<label class="sbcb"><input type="checkbox" class="sbstep"${g.eng.stepping ? ' checked' : ''}>${T('sbx_step_through')}</label><span class="sbbrk muted">${g.eng.breaks.size ? P('sbx_breaks_n', g.eng.breaks.size) : T('sbx_breaks_how')}</span>`));
+      sec.run.push(row('replay', T('sbx_replay'), sel('sbhist', T('sbx_replay_when'), [['night', T('sbx_hist_night')], ['h6', T('sbx_hist_h6')], ['h12', T('sbx_hist_h12')], ['h24', T('sbx_hist_h24')]].map(([v, l]) => o2(v, l)).join('')) + `<button type="button" class="fbb fbb-secondary sbgo" data-act="sbx-history" title="${esc(T('sbx_replay_t'))}">${T('sbx_replay_b')}</button>`));
+      sec.setup.push(row('home', T('sbx_home'), `<label class="sbcb" title="${esc(T('sbx_whole_t'))}"><input type="checkbox" class="sbwhole"${this._data.ui.sbxWhole ? ' checked' : ''}>${T('sbx_whole')}</label>${g.outside.size ? `<span class="muted">${esc(P('sbx_whole_k', g.outside.size))}</span>` : ''}`));
+      // (0.37.0rc3) a value changed and tried again without hunting for the way: Edit has Try in sandbox, and comes back
+      if (!this._ver && !(this._dw.state && (this._dw.state.tune || this._dw.state.studio))) sec.setup.push(row('edit', T('sbx_edit'), `<span class="muted">${esc(T('sbx_edit_note'))}</span><button type="button" class="fbb fbb-secondary sbgo" data-act="sbx-edit">${T('sbx_edit_b')}</button>`));
+      sec.setup.push(row('debug', T('sbx_debug'), `<label class="sbcb"><input type="checkbox" class="sbstep"${g.eng.stepping ? ' checked' : ''}>${T('sbx_step_through')}</label><span class="sbbrk muted">${g.eng.breaks.size ? P('sbx_breaks_n', g.eng.breaks.size) : T('sbx_breaks_how')}</span>`));
       const steps = [[1e3, '1 s'], [1e4, '10 s'], [6e4, '1 min'], [3e5, '5 min'], [6e5, '10 min'], [18e5, '30 min'], [36e5, '1 h'], [108e5, '3 h'], [216e5, '6 h'], [432e5, '12 h'], [864e5, T('sbx_1day')], [6048e5, T('sbx_1week')]];
-      sec.time.push(row(T('sbx_clock'), this._sbxField('sbadv', steps.map(([v, l]) => ({ v: String(v), l: '+' + l, pick: v === 6e4 })), T('sbx_adv_ph'), T('sbx_adv_by')) + `<button type="button" class="fbb fbb-secondary sbgo" data-act="sbx-advby">${T('sbx_advance')}</button>` + `<button type="button" class="fbb fbb-secondary sbgo sbnext" data-act="sbx-next"></button>` + sel('sbspeed', T('sbx_speed'), [[0, T('sbx_speed_0')], [1, '1×'], [10, '10×'], [60, '60×'], [600, '600×']].map(([v, l]) => o2(String(v), l)).join(''))));
-      sec.time.push(row(T('sbx_jump'), this._sbxField('sbjump', [], T('sbx_jump_ph'), T('sbx_jump')) + `<button type="button" class="fbb fbb-secondary sbgo" data-act="sbx-jump">${T('sbx_go')}</button>`));
+      sec.time.push(row('clock', T('sbx_clock'), this._sbxField('sbadv', steps.map(([v, l]) => ({ v: String(v), l: '+' + l, pick: v === 6e4 })), T('sbx_adv_ph'), T('sbx_adv_by')) + `<button type="button" class="fbb fbb-secondary sbgo" data-act="sbx-advby">${T('sbx_advance')}</button>` + `<button type="button" class="fbb fbb-secondary sbgo sbnext" data-act="sbx-next"></button>` + sel('sbspeed', T('sbx_speed'), [[0, T('sbx_speed_0')], [1, '1×'], [10, '10×'], [60, '60×'], [600, '600×']].map(([v, l]) => o2(String(v), l)).join(''))));
+      sec.time.push(row('jump', T('sbx_jump'), this._sbxField('sbjump', [], T('sbx_jump_ph'), T('sbx_jump')) + `<button type="button" class="fbb fbb-secondary sbgo" data-act="sbx-jump">${T('sbx_go')}</button>`));
       const shut = new Set(this._data.ui.sbxShut || []);
       const heads = { change: T('sbx_sec_change'), events: T('sbx_sec_events'), run: T('sbx_sec_run'), time: T('sbx_sec_time'), setup: T('sbx_sec_setup') };
-      this._put(box, Object.keys(sec).filter((k) => sec[k].length).map((k) => `<section class="sbsec" data-key="sec-${k}" aria-labelledby="sbsech-${k}">`
-        + `<h3 class="sbsech"><button id="sbsech-${k}" data-act="sbx-sec" data-k="${k}" aria-expanded="${shut.has(k) ? 'false' : 'true'}" aria-controls="sbsecb-${k}"><ha-icon icon="mdi:chevron-down"></ha-icon>${heads[k]}</button></h3>`
-        + `<div class="sbsecb" id="sbsecb-${k}"${shut.has(k) ? ' hidden' : ''}>${sec[k].join('')}</div></section>`).join(''));
+      const verbs = { set: T('sbx_do_set'), ramp: T('sbx_do_ramp'), press: T('sbx_do_press'), zw: T('sbx_do_zw'), mqtt: T('sbx_do_mqtt'), event: T('sbx_do_event'), nact: T('sbx_do_nact'), hook: T('sbx_do_hook'), tag: T('sbx_do_tag'), cal: T('sbx_do_cal'), say: T('sbx_do_say'), ha: T('sbx_do_ha'), run: T('sbx_do_run'), whatif: T('sbx_do_whatif'), replay: T('sbx_do_replay'), jump: T('sbx_do_jump'), device: T('sbx_do_device'), home: T('sbx_do_home'), edit: T('sbx_do_edit'), debug: T('sbx_do_debug') };
+      if (!rows.includes(g.verb) || g.verb === 'clock') g.verb = rows[0];
+      const inSec = (k) => Object.keys(sec).find((x) => sec[x].some((h) => h.includes(`data-row="${k}"`)));
+      const vopts = Object.keys(sec).map((k) => { const mine = rows.filter((r) => r !== 'clock' && inSec(r) === k); return mine.length ? `<optgroup label="${esc(heads[k])}">${mine.map((r) => `<option value="${r}"${r === g.verb ? ' selected' : ''}>${esc(verbs[r])}</option>`).join('')}</optgroup>` : ''; }).join('');
+      const top = `<div class="sbverbs" data-key="verbs">${all ? '' : `<label class="sbvl"><span>${T('sbx_verb')}</span><select class="sbverb">${vopts}</select></label>`}<button type="button" class="fbb fbb-text" data-act="sbx-all" aria-pressed="${all ? 'true' : 'false'}">${all ? T('sbx_one') : T('sbx_all')}</button></div>`;
+      box.classList.toggle('one', !all);
+      this._put(box, top + Object.keys(sec).filter((k) => sec[k].length).map((k) => { const off = all && shut.has(k); return `<section class="sbsec" data-key="sec-${k}" aria-labelledby="sbsech-${k}">`
+        + `<h3 class="sbsech"><button id="sbsech-${k}" data-act="sbx-sec" data-k="${k}" aria-expanded="${off ? 'false' : 'true'}" aria-controls="sbsecb-${k}"><ha-icon icon="mdi:chevron-down"></ha-icon>${heads[k]}</button></h3>`
+        + `<div class="sbsecb" id="sbsecb-${k}"${off ? ' hidden' : ''}>${sec[k].join('')}</div></section>`; }).join(''));
+      this._sbxVerb(g.verb);
       const spd = box.querySelector('.sbspeed');
       if (spd) spd.value = String(g.speed || 0);
       const pick = this._sel && ents.includes(this._sel) ? this._sel : ents[0];
@@ -610,7 +688,33 @@ export const sandboxPart = {
       this._sbxPayloads();
       this._sbxHookM();
       this._sbxJumps();
+      this._sbxHow();
     },
+    // the entities whose name or id has what was typed, in the Set row's list (all of them again when it's cleared)
+    _sbxFind(q) {
+      const g = this._sbx, sel = this._$.drawer.querySelector('.sbent');
+      if (!g || !g.ents || !sel) return;
+      const want = String(q || '').trim().toLowerCase(), hit = (k) => !want || k.toLowerCase().includes(want) || this._boxName(k).toLowerCase().includes(want);
+      const opt = (k) => `<option value="${esc(k)}">${esc(this._boxName(k))}</option>`, read = g.ents.read.filter(hit), rest = g.ents.rest.filter(hit), was = sel.value;
+      sel.innerHTML = read.length && rest.length ? `<optgroup label="${esc(T('sbx_g_read'))}">${read.map(opt).join('')}</optgroup><optgroup label="${esc(T('sbx_g_rest'))}">${rest.map(opt).join('')}</optgroup>` : read.concat(rest).map(opt).join('');
+      const all = read.concat(rest), pick = all.includes(was) ? was : all[0];
+      if (pick) { sel.value = pick; if (pick !== was) this._sbxPick(pick); }
+    },
+    // (0.37.0rc3) every control at once: a person's own setting (a test asks for it, to reach each row)
+    _sbxAllOn() { return !!(this._data.ui.sbxAll || (typeof window !== 'undefined' && window.__fbSbxAll)); },
+    // the row shown, of one thing at a time (the clock's row stays)
+    _sbxVerb(v, focus, show) {
+      const g = this._sbx, box = this._$.drawer.querySelector('.sbctl');
+      if (!g || !box) return;
+      if (v && box.querySelector(`.sbrow[data-row="${v}"]`)) { g.verb = v; if (show && g.view === 'see') { g.view = 'do'; this._renderSbx(); } }
+      box.querySelectorAll('.sbrow').forEach((r) => r.classList.toggle('on', r.dataset.row === g.verb || r.dataset.row === 'clock'));
+      box.querySelectorAll('.sbsec').forEach((x) => x.classList.toggle('has', !!x.querySelector('.sbrow.on')));
+      const sel = box.querySelector('.sbverb');
+      if (sel && sel.value !== g.verb) sel.value = g.verb;
+      if (focus) { const f = box.querySelector(`.sbrow[data-row="${g.verb}"] select, .sbrow[data-row="${g.verb}"] input, .sbrow[data-row="${g.verb}"] button`); if (f) f.focus(); }
+    },
+    // a device answering late is the only answer with a delay to pick
+    _sbxHow() { const d = this._$.drawer, h = d.querySelector('.sbhow'), w = d.querySelector('.sbmsw'); if (h && w) w.hidden = h.value !== 'slow'; },
     // what if (0.11.2): a few things at once, as steps you could have done one by one
     _sbxPresets() {
       const g = this._sbx, ins = g.ins || { ents: [] }, read = [...new Set(ins.ents.map((x) => x.id))].filter((k) => g.eng.get(k));
@@ -836,13 +940,16 @@ export const sandboxPart = {
     // the sandbox drawer's own fields
     _sbxChange(t) {
       if (!t.classList) return false;
+      if (t.classList.contains('sbverb')) { this._sbxVerb(t.value); return true; }
+      if (t.classList.contains('sbhow')) { this._sbxHow(); return true; }
       if (t.classList.contains('sbent')) { this._sbxPick(t.value); return true; }
       if (t.classList.contains('sbattr')) { this._sbxVals(); return true; }
       if (t.classList.contains('sbrun')) { this._sbxTrigs(); return true; }
       if (t.classList.contains('sbhook')) { this._sbxHookM(); return true; }
       if (t.classList.contains('sbpress')) { this._sbxPressFields(); return true; }
       if (t.classList.contains('sbzw')) { this._sbxZwVals(); return true; }
-      if (t.classList.contains('sbwhole')) { if (t.checked) this._data.ui.sbxWhole = true; else delete this._data.ui.sbxWhole; this._save(); this._ha.soft(this._sbxReset(), 'starting the sandbox again (whole home)', null); return true; }
+      // (0.37.0rc3: it starts again, as it must, with another set of automations; what was done is done again on it)
+      if (t.classList.contains('sbwhole')) { if (t.checked) this._data.ui.sbxWhole = true; else delete this._data.ui.sbxWhole; this._save(); this._ha.soft(this._sbxReset({ again: true }), 'starting the sandbox again (whole home)', null); return true; }
       if (t.classList.contains('sbstep')) { this._sbx.eng.stepping = t.checked; if (!t.checked) { this._sbx.eng.resumeAll(); this._sbxAfterResume(); } return true; }
       if (t.classList.contains('sbspeed')) { this._sbxSpeed(+t.value); return true; }
       if (t.classList.contains('sbstf')) { this._sbx.stf = t.value; this._sbxStates(); return true; }
@@ -872,7 +979,7 @@ export const sandboxPart = {
       // a clock move added to the one before it: going back to before this is going back to before that one
       if (g.rec.steps.length === step0 && step0 > 0 && g.lastAdv === g.rec.steps[step0 - 1]) act.step0 = step0 - 1;
       act.sum = this._sbxSum(act);
-      if (act.b >= act.a) (g.acts = g.acts || []).push(act);
+      if (act.b >= act.a) { (g.acts = g.acts || []).push(act); g.view = 'see'; }
       this._renderSbx();
       this._refreshStates();
       if (act.b >= act.a) this._sbxLight(act.a, true);
@@ -880,7 +987,7 @@ export const sandboxPart = {
     // the box bar's sandbox buttons fill in the drawer's controls; the rest are the drawer's own
     _sbxBox(act, el) {
       const d = this._$.drawer, k = this._sel;
-      if (act === 'sbx-setbox' && k) { this._sbxPick(k); const v = d.querySelector('.sbval-sel'); if (v) v.focus(); return; }
+      if (act === 'sbx-setbox' && k) { this._sbxVerb('set', false, true); this._sbxPick(k); const v = d.querySelector('.sbval-sel'); if (v) v.focus(); return; }
       if (act === 'sbx-runbox' && k) { const r = d.querySelector('.sbrun'); if (r) r.value = k; this._sbxAction('sbx-run', el); return; }
       if (act === 'sbx-break' && k) { const br = this._sbx.eng.breaks; if (br.has(k)) br.delete(k); else br.add(k); this._renderNodebar(); this._renderSbxCtl(); this._toast(br.has(k) ? T('sbx_break_set', { name: this._boxName(k) }) : T('sbx_break_gone', { name: this._boxName(k) })); return; }
       if (act === 'sbx-setv') {
@@ -892,6 +999,7 @@ export const sandboxPart = {
       }
       if (act === 'sbx-firebox' && k) {
         const sel = d.querySelector('.sbev-sel'), inp = d.querySelector('input.sbev'), type = k.slice(6);
+        this._sbxVerb('event', false, true);
         if (sel) { if ([...sel.options].some((o) => o.value === type)) sel.value = type; else { sel.value = SBX_OTHER; if (inp) inp.value = type; } this._sbxOther(sel); this._sbxEvData(); const n = d.querySelector('.sbevd-sel'); if (n) n.focus(); }
         return;
       }
@@ -987,7 +1095,7 @@ export const sandboxPart = {
           this._toast(how === 'ok' ? T('sbx_how_set_ok', { name: this._boxName(id) }) : T('sbx_how_set', { name: this._boxName(id), how: q('.sbhow').selectedOptions[0].textContent }));
           break;
         }
-        case 'sbx-st-set': { this._sbx.tab = 'tl'; this._renderSbx(); this._sbxPick(el.dataset.k); const v = q('.sbval-sel'); if (v) v.focus(); break; }
+        case 'sbx-st-set': { this._sbx.tab = 'tl'; this._renderSbx(); this._sbxVerb('set', false, true); this._sbxPick(el.dataset.k); const v = q('.sbval-sel'); if (v) v.focus(); break; }
         case 'sbx-st-reset': {
           const k = el.dataset.k, real = this._sbx.eng.real[k];
           if (real) this._sbxStep({ op: 'set', id: k, state: real.state, attrs: Object.assign({}, real.attributes || {}) });
@@ -998,7 +1106,7 @@ export const sandboxPart = {
         case 'sbx-ex-stop': this._sbx.exStop = true; break;
         case 'sbx-ex-show': this._sbxExShow(+el.dataset.i); break;
         case 'sbx-cov-run': this._sbxCovRun(); break;
-        case 'sbx-vars-close': this._sbx.sel = null; this._renderSbx(); break;
+        case 'sbx-vars-close': this._sbx.selYou = false; this._renderSbx(); break;
         case 'sbx-advby': {
           const raw = this._sbxVal('sbadv'), ms = /^\d+$/.test(raw) ? +raw : (() => { const at = this._sbxParseWhen(/^\+/.test(raw) ? raw : '+' + raw); return at == null ? null : at - this._sbx.eng.now; })();
           if (!ms || ms <= 0) { this._toast(T('sbx_bad_time')); return; }
@@ -1048,6 +1156,7 @@ export const sandboxPart = {
       const g = this._sbx;
       if (!g) return;
       g.sel = id;
+      g.selYou = !auto;
       const act = (g.acts || []).find((x) => id >= x.a && id <= x.b);
       const f = act && (this._flow && this._flow.act === act ? this._flow : this._flowBuild(act));
       if (!f || !f.steps.length) { if (!auto) this._renderSbx(); return; }
@@ -1238,7 +1347,7 @@ export const sandboxPart = {
       return { x0, y0, x1: Math.max(...rs.map((r) => r.x + r.w)), y1: Math.max(...rs.map((r) => r.y + r.h)) };
     },
     // the part of the board left free by the drawer and the bar along its foot, and the zoom a rectangle fits at
-    _flowArea() { return { W: this._openWidth(), H: this._$.vp.clientHeight - (this._$.litbar.hidden ? 20 : this._$.litbar.offsetHeight + 30), pad: 50 }; },
+    _flowArea() { return { W: this._openWidth(), H: this._openHeight() - (this._$.litbar.hidden ? 20 : this._$.litbar.offsetHeight + 30), pad: 50 }; },
     // a step out of view: glide to it, at the same zoom unless it doesn't fit
     _flowFollow(f, i) {
       let R = this._flowRects(f, [i]);
@@ -1340,6 +1449,14 @@ export const sandboxPart = {
       if (f && f.anim) svg.querySelectorAll('animateMotion').forEach((x) => { try { x.beginElement(); } catch (er) { /* no SMIL */ } });
     },
     // an entry in words (its color is its row's tone: tlFromSandbox)
+    // an action as Home Assistant names it ("Start", "Turn on"), when the frontend has its name
+    _sbxSvc(id) {
+      const [dom, svc] = String(id || '').split('.'), all = this._hass && this._hass.services;
+      if (!svc || !all || !all[dom] || !all[dom][svc]) return '';
+      let name = '';
+      try { name = (this._hass.localize && this._hass.localize(`component.${dom}.services.${svc}.name`)) || ''; } catch (e) { name = ''; }
+      return name || all[dom][svc].name || humanize(svc);
+    },
     _sbxText(e) {
       const nm = (k) => (k ? this._boxName(k) : ''), g = this._sbx, by = (x) => g && g.eng.log.find((y) => y.id === x);
       switch (e.kind) {
@@ -1349,7 +1466,12 @@ export const sandboxPart = {
         case 'event': return { main: T('sbx_event_x', { type: e.text }), sub: e.by === 'you' ? T('sbx_by_you') : (by(e.cause) && by(e.cause).key ? T('sbx_by', { name: nm(by(e.cause).key) }) : '') };
         case 'trigger': return { main: T('sbx_triggered', { name: nm(e.key) }), sub: e.ent ? `${nm(e.ent)} → ${this._fmtState(e.ent, e.to)}` : e.text };
         case 'cond': return { main: `${e.text}: ${e.ok ? T('sbx_true') : T('sbx_false')}`, sub: e.why || '' };
-        case 'call': return { main: `${e.svc}${e.ents && e.ents.length ? ' → ' + e.ents.map(nm).join(', ') : ''}`, sub: e.msg ? T('sbx_msg') : e.unknown ? T('sbx_unknown') : nm(e.key) };
+        // (0.37.0rc3) in a person's words: what would be said, or the action by its name; its id stays in the small print
+        case 'call': {
+          const who = e.ents && e.ents.length ? e.ents.map(nm).join(', ') : '', d = e.data || {}, said = e.msg ? shorten(String(d.title || d.message || ''), 80) : '', sv = this._sbxSvc(e.svc);
+          const main = e.msg && said ? T('sbx_would_say', { text: said }) : sv ? sv + (who ? ': ' + who : '') : `${e.svc}${who ? ' → ' + who : ''}`;
+          return { main, sub: [e.msg || sv ? e.svc : '', e.msg ? T('sbx_msg') : e.unknown ? T('sbx_unknown') : nm(e.key)].filter(Boolean).join(' · ') };
+        }
         case 'mqtt': return { main: `MQTT ${e.text}${e.payload ? ': ' + shorten(e.payload, 60) : ''}`, sub: e.by === 'you' ? T('sbx_by_you') : (by(e.cause) && by(e.cause).key ? T('sbx_by', { name: nm(by(e.cause).key) }) : '') };
         case 'run': return { main: `${nm(e.key)} · ${({ stopped: T('sbx_out_stopped'), cancelled: T('sbx_out_cancelled'), error: T('sbx_out_error') })[e.outcome] || T('sbx_out_finished')}`, sub: e.why || '' };
         case 'ask': return { main: e.text, sub: e.answer === undefined ? T('sbx_waiting_you') : T('sbx_you_said', { a: typeof e.answer === 'boolean' ? (e.answer ? T('sbx_true') : T('sbx_false')) : JSON.stringify(e.answer) }) };
@@ -1361,11 +1483,19 @@ export const sandboxPart = {
       const g = this._sbx, d = this._$.drawer;
       if (!g || !this._sbxOn()) return;
       const eng = g.eng, box = d.querySelector('.sbtl');
+      // (0.37.0rc3) on a phone, one thing at a time is two views: what to do, and what came of it
+      const sx = d.querySelector('.sbx'), split = !!this._compact && !this._sbxAllOn(), see = split && g.view === 'see';
+      if (sx) { sx.classList.toggle('split', split); sx.classList.toggle('v-see', see); sx.classList.toggle('v-do', split && !see); }
+      d.querySelectorAll('.sbviews [role="tab"]').forEach((b) => { const on = (b.dataset.v === 'see') === see; b.setAttribute('aria-selected', on ? 'true' : 'false'); b.tabIndex = on ? 0 : -1; });
       const ck = d.querySelector('.sbclock');
       // the sandbox clock: the day and the time to the second, how far it is from now, and the sun (0.11.1)
       if (ck) {
         const off = eng.now - g.rec.at, sun = eng.get('sun.sun');
-        ck.textContent = this._sbxWhen(eng.now, true);
+        // (0.37.0rc3: and how far it has moved, in sight: it was only in the tip)
+        const mins = Math.round(off / 6e4), far = mins < 1 ? `${Math.round(off / 1000)} s` : mins < 120 ? `${mins} min` : mins < 2880 ? `${Math.round(mins / 60)} h` : `${Math.round(mins / 1440)} d`;
+        // (a phone's header has room for the time, not the day)
+        const txt = this._sbxWhen(eng.now, !this._compact) + (off > 999 ? ' · ' + T('sbx_ahead', { d: far }) : '');
+        if (ck.textContent !== txt) ck.textContent = txt;
         ck.title = T('sbx_clock_t', { d: off > 999 ? fmtDurLong(off) : '0 s', tz: eng.tz || '' }) + (sun ? ' · ' + (sun.state === 'above_horizon' ? T('sbx_sun_up') : T('sbx_sun_down')) : '');
       }
       const nx = d.querySelector('.sbnext'), due = eng.pending();
@@ -1406,7 +1536,6 @@ export const sandboxPart = {
       if (g.tab === 'cov') this._sbxCovPane();
       // (its checks say how each does on the configs as they are: asked once, kept until a config changes)
       if (g.tab === 'chk' && !this._ver) this._runChecks(g.label);
-      this._sbxVarsPane();
       this._sbxCovPaint();
       if (!box) return;
       const icon = { pause: 'mdi:pause-circle-outline', did: 'mdi:gesture-tap', mqtt: 'mdi:access-point', state: 'mdi:swap-horizontal', event: 'mdi:lightning-bolt-outline', trigger: 'mdi:play-circle-outline', cond: 'mdi:help-rhombus-outline', call: 'mdi:arrow-right-bold-outline', run: 'mdi:flag-checkered', wait: 'mdi:timer-sand', note: 'mdi:information-outline', ask: 'mdi:account-question-outline' };
@@ -1418,10 +1547,11 @@ export const sandboxPart = {
       const log = eng.log.filter((e) => !(e.pk && off.has(e.pk)));
       // each thing you did starts with a sentence of what came of it
       const sums = new Map((g.acts || []).filter((a) => a.sum).map((a) => [a.a, a.sum]));
+      const kept = this._sbxKeptNow();
       this._put(box, log.length ? log.map((e) => {
         const sum = sums.has(e.id) ? `<div class="sbsum" data-key="sum-${e.id}"><ha-icon icon="mdi:text-short"></ha-icon><span>${esc(sums.get(e.id))}</span></div>` : '';
-        return sum + this._sbxRow(e, eng, g, fl, fnum, icon);
-      }).join('') : `<div class="muted pad">${T('sbx_empty')}</div>`);
+        return sum + this._sbxRow(e, eng, g, fl, fnum, icon) + (g.sel === e.id && g.selYou && e.vars ? this._sbxVarsHtml(e) : '');
+      }).join('') : `<div class="muted pad">${T('sbx_empty')}${kept ? `<p>${btn({ kind: 'secondary', act: 'sbx-redo', icon: 'mdi:replay', text: P('sbx_redo', kept.steps.length) })}</p>` : ''}</div>`);
       if (atEnd || !g.scrolled) { box.scrollTop = box.scrollHeight; g.scrolled = true; }
       this._paintFlow();
     },
@@ -1439,14 +1569,17 @@ export const sandboxPart = {
         cls: [own, inf ? 'fin' : ''].filter(Boolean).join(' '), attrs: ` data-act="sbx-pick" data-id="${e.id}"` });
     },
     // ---- the variables at the row you picked (0.11.2): the trigger, repeat, wait and response variables, as they were
-    _sbxVarsPane() {
-      const g = this._sbx, box = this._$.drawer.querySelector('.sbvp');
-      if (!g || !box) return;
-      const e = (g.tab || 'tl') === 'tl' && g.sel ? g.eng.log.find((x) => x.id === g.sel) : null;
-      box.hidden = !(e && e.vars);
-      if (box.hidden) { box.innerHTML = ''; return; }
+    // (0.37.0rc3) under the row, so the list it was picked from stays; what started the run in words first, the
+    // variables themselves folded under it when there are such words
+    _sbxVarsHtml(e) {
+      const tr = e.vars && e.vars.trigger, nm = (k) => this._boxName(k);
+      const st = (x) => (x && typeof x === 'object' ? x.state : x);
+      const words = !tr || typeof tr !== 'object' ? ''
+        : tr.entity_id && (tr.to_state || tr.from_state) ? T('sbx_vars_state', { name: nm(tr.entity_id), from: st(tr.from_state) == null ? '—' : this._fmtState(tr.entity_id, st(tr.from_state)), to: st(tr.to_state) == null ? '—' : this._fmtState(tr.entity_id, st(tr.to_state)) })
+          : tr.description ? T('sbx_vars_by', { what: tr.description }) : tr.platform ? T('sbx_vars_by', { what: tr.platform }) : '';
       const txt = JSON.stringify(e.vars, null, 2);
-      this._put(box, `<div class="sbvph"><b>${T('sbx_vars_at')}</b><span class="muted">${esc(this._sbxText(e).main)}</span><button class="chip" data-act="sbx-vars-close" title="${T('close')}"><ha-icon icon="mdi:close"></ha-icon></button></div><pre class="sbvpre" tabindex="0" aria-label="${esc(T('sbx_vars_at'))}">${esc(txt)}</pre>`);
+      return `<div class="sbvp" data-key="vars-${e.id}"><div class="sbvph"><b>${words ? esc(words) : T('sbx_vars_at')}</b><button class="chip" data-act="sbx-vars-close" title="${T('close')}" aria-label="${T('close')}"><ha-icon icon="mdi:close"></ha-icon></button></div>`
+        + `<details class="sbvd"${words ? '' : ' open'}><summary>${T('sbx_vars_all')}</summary><pre class="sbvpre" tabindex="0" aria-label="${esc(T('sbx_vars_at'))}">${esc(txt)}</pre></details></div>`;
     },
     // ---- the states (0.11.2): every entity the sandbox holds that the function reads or shows, as it is here and in
     // your home; set one from here, or put it back
@@ -1463,7 +1596,7 @@ export const sandboxPart = {
       const rows = list.map((k) => {
         const here = eng.get(k), real = eng.real[k], ch = changed(k);
         const diff = attrs(here).filter(([a, v]) => !real || val((real.attributes || {})[a]) !== val(v));
-        return `<details class="sbsr${ch ? ' ch' : ''}" data-key="${esc(k)}"><summary><span class="sbsn">${esc(nm(k))}</span><span class="sbsv">${esc(here.state)}</span>${ch ? `<span class="sbsw">${esc(T('sbx_st_was', { s: real ? real.state : '—' }))}</span>` : ''}</summary>`
+        return `<details class="sbsr${ch ? ' ch' : ''}" data-key="${esc(k)}"><summary><span class="sbsn">${esc(nm(k))}</span><span class="sbsv">${esc(here.state)}</span>${ch ? `<span class="sbsw">${esc(real && String(real.state) === String(here.state) ? (diff.length ? P('sbx_st_attrs', diff.length) : '') : T('sbx_st_was', { s: real ? real.state : '—' }))}</span>` : ''}</summary>`
           + `<div class="sbsd"><code>${esc(k)}</code><button class="chip" data-act="sbx-st-set" data-k="${esc(k)}">${T('sbx_st_set')}</button>${ch ? `<button class="chip" data-act="sbx-st-reset" data-k="${esc(k)}">${T('sbx_st_reset')}</button>` : ''}</div>`
           + `<table class="sbsa"><tbody>${attrs(here).map(([a, v]) => `<tr${diff.some(([x]) => x === a) && ch ? ' class="ch"' : ''}><th>${esc(a)}</th><td>${esc(shorten(val(v), 120))}</td></tr>`).join('')}</tbody></table></details>`;
       });
@@ -1485,7 +1618,7 @@ export const sandboxPart = {
       };
       const flags = x.flags.map((f, i) => `<div class="sbxf k-${f.kind}" data-key="f${i}"><ha-icon icon="${f.kind === 'fight' || f.kind === 'loop' ? 'mdi:alert-outline' : 'mdi:information-outline'}"></ha-icon><span>${esc(flagText(f))}</span>${f.run != null ? `<button class="chip" data-act="sbx-ex-show" data-i="${f.run}">${T('sbx_ex_show')}</button>` : ''}</div>`).join('');
       const runs = x.runs.map((r, i) => `<tr data-key="r${i}"><td>${esc(r.what)}</td><td>${esc(r.started.map(nm).join(', ') || '—')}</td><td>${r.changes.length}</td><td><button class="chip" data-act="sbx-ex-show" data-i="${i}">${T('sbx_ex_show')}</button></td></tr>`).join('');
-      this._put(box, `<div class="pad"><p><b>${esc(P('sbx_ex_done', x.runs.length))}</b> ${x.stopped ? esc(T('sbx_ex_stopped')) : ''}</p>${flags || `<p class="muted">${T('sbx_ex_clean')}</p>`}<details class="sbexr"><summary>${esc(P('sbx_ex_tries', x.runs.length))}</summary><table class="sbsa"><thead><tr><th>${T('sbx_ex_did')}</th><th>${T('sbx_ex_started')}</th><th>${T('sbx_ex_changed')}</th><th></th></tr></thead><tbody>${runs}</tbody></table></details><button class="chip" data-act="sbx-explore"><ha-icon icon="mdi:refresh"></ha-icon>${T('sbx_ex_again')}</button></div>`);
+      this._put(box, `<div class="pad"><p><b>${esc(P('sbx_ex_done', x.runs.length))}</b> ${x.stopped ? esc(T('sbx_ex_stopped')) : ''}</p>${flags ? `<h4 class="sbexh">${esc(P('sbx_ex_flags', x.flags.length))}</h4>` + flags : `<p class="muted">${T('sbx_ex_clean')}</p>`}<details class="sbexr"><summary>${esc(P('sbx_ex_tries', x.runs.length))}</summary><table class="sbsa"><thead><tr><th>${T('sbx_ex_did')}</th><th>${T('sbx_ex_started')}</th><th>${T('sbx_ex_changed')}</th><th></th></tr></thead><tbody>${runs}</tbody></table></details><button class="chip" data-act="sbx-explore"><ha-icon icon="mdi:refresh"></ha-icon>${T('sbx_ex_again')}</button></div>`);
     },
     async _sbxExplore() {
       const g = this._sbx;
@@ -1604,7 +1737,7 @@ export const sandboxPart = {
       const b = this._$.litbar;
       const runPart = run && run.tr ? `<span class="lrun"><b>${esc(this._boxName(run.e.key))}</b> · ${esc(clock(run.tr.timestamp && run.tr.timestamp.start))} · ${esc((run.tr.not_triggered ? { text: T('didn_t_fire') } : OUTCOME(run.tr)).text)}</span>` : '';
       b.classList.remove('flowbar');
-      b.innerHTML = `<div class="lsteps">${steps.map((s, i) => `<span class="lstep ${i < at ? 'on' : ''}">${esc(this._stepText(s))}</span>`).join('<span class="larr">→</span>')}</div><div class="lbtns">${runPart}${steps.length > 1 ? `<button data-act="lit-replay">${T('replay')}</button>` : ''}${run && run.e && run.e.run ? `<button data-act="lit-trace">${T('open_trace')}</button>` : ''}<button data-act="lit-clear">${T('clear')}</button></div>`;
+      b.innerHTML = `<div class="lsteps">${steps.map((s, i) => `<span class="lstep ${i < at ? 'on' : ''}">${esc(this._stepText(s))}</span>`).join('<span class="larr">→</span>')}</div><div class="lbtns">${runPart}${steps.length > 1 ? `<button data-act="lit-replay">${T('replay')}</button>` : ''}${run && run.e && run.e.run ? `<button data-act="lit-trace">${T('open_trace')}</button>` : ''}${run && run.tr && run.tr.timestamp && run.tr.timestamp.start && !this._ver && !this._sbxOn() ? `<button data-act="lit-sbx" title="${esc(T('lit_sbx_t'))}">${T('lit_sbx')}</button>` : ''}<button data-act="lit-clear">${T('clear')}</button></div>`;
       b.hidden = false;
       this._litSteps = steps; this._litRun = run || null;
       this._fitLitbar();

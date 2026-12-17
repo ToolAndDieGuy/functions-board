@@ -593,7 +593,15 @@ export const wizardPart = {
       const tw = this._tsw, made = this._twMade();
       const types = [['text', T('tw_type_text')], ['number', T('tw_type_number')], ['bool', T('tw_type_bool')], ['timestamp', T('tw_type_time')], ['action', T('tw_k_button')]];
       const typeChips = `<div class="twchips">${types.map(([v, l]) => `<button class="chip${(tw.kind === 'button' ? 'action' : tw.customType) === v ? ' on' : ''}" aria-pressed="${(tw.kind === 'button' ? 'action' : tw.customType) === v ? 'true' : 'false'}" data-act="tw-ctype" data-v="${v}">${l}</button>`).join('')}</div>`;
-      const catFns = Object.keys(TPL_CATALOG.globals).sort().map((f) => [f + '()', `{{ ${f}() }}`]);
+      // (0.37.0rc3) the functions this Home Assistant's templates have: the catalogue is made from the newest, so on an
+      // older one it listed a function that one doesn't have. Asked once the list is first shown; until it answers (or
+      // if it can't), the catalogue stands
+      if (!tw.envAsked) {
+        tw.envAsked = true;
+        this._ha.quiet(this._ws({ type: 'functions_board/template_env' }), 'without it the list is the catalogue\'s own', null).then((r) => { if (r && r.globals && this._tsw === tw) { tw.env = r; this._twDraw(); } });
+      }
+      const has = (f) => !tw.env || !!tw.env.globals[f];
+      const catFns = Object.keys(TPL_CATALOG.globals).filter(has).sort().map((f) => [f + '()', `{{ ${f}() }}`]);
       const snips = `<div class="twrow"><select name="tw_snip" aria-label="${esc(T('tw_custom_ins'))}"><option value="">${T('tw_custom_ins')}</option>${SNIPPETS.concat(catFns).map(([l, code]) => `<option value="${esc(code)}">${esc(l)}</option>`).join('')}</select></div>`;
       const isBtn = tw.kind === 'button';
       const editors = `<div class="twform">

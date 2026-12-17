@@ -1,4 +1,7 @@
-import { P, T, btn, page, dialogFoot, errText, esc, homeYaml, restorePlan, restoreApply, restoreStale, row, section } from '../lib/index.js';
+import { P, T, btn, canon, page, dialogFoot, errText, esc, homeYaml, restorePlan, restoreApply, restoreStale, row, section } from '../lib/index.js';
+
+// nothing, an empty list and an empty map are the same setting; a list in any order is the same list
+const norm0 = (v) => (v == null || (Array.isArray(v) && !v.length) || (typeof v === 'object' && !Array.isArray(v) && !Object.keys(v).length) ? null : Array.isArray(v) ? v.slice().sort() : v);
 
 // how many automatic snapshots of a kind to keep: the choices offered (the one set now is added when it's another)
 const SNAP_KEEPS = [1, 2, 3, 5, 10, 15, 20, 30, 50, 100];
@@ -113,7 +116,8 @@ export const snapsPart = {
       }
       // (0.24.0) an automatic one looked at again since, with nothing changed: said so (none is kept twice)
       const checked = s.reason !== 'named' && s.checked && s.checked - s.at > 60 ? T('snap_checked', { when: this._snapWhen(s.checked) }) : '';
-      const sub = [s.reason === 'named' ? this._snapWhen(s.at) : s.reason === 'write' ? this._snapCause(s.cause) : '', checked, P('snap_items', s.count || 0)].filter(Boolean).join(' · ');
+      // (0.37.0rc3) ... and where: the function that was open when the change was made
+      const sub = [s.reason === 'named' ? this._snapWhen(s.at) : s.reason === 'write' ? this._snapCause(s.cause) + (s.desc ? ' ' + T('snap_in_fn', { name: s.desc }) : '') : '', checked, P('snap_items', s.count || 0)].filter(Boolean).join(' · ');
       return row({
         key: s.id, title: esc(this._snapLabel(s)), sub: esc(sub),
         actions: [
@@ -293,9 +297,19 @@ export const snapsPart = {
     },
     _snapStepText(s) {
       const kind = { automation: T('snap_k_automation'), script: T('snap_k_script'), scene: T('snap_k_scene'), helper: T('snap_k_helper'), entry: T('snap_k_entry'), entity: T('snap_k_entity'), device: T('snap_k_device'), area: T('snap_k_area'), label: T('snap_k_label'), category: T('snap_k_category') }[s.kind];
-      const name = s.kind === 'board' ? (s.key === 'board:data' ? T('snap_board_data') : T('snap_board_checks')) : `${kind} ${s.name}`;
-      const what = s.how === 'manual' ? (s.why === 'reused_id' ? T('snap_rs_reused') : T('snap_rs_entry_gone')) : s.change === 'added' ? (s.how === 'registry' ? T('snap_rs_labelled') : T('snap_rs_new')) : s.change === 'gone' ? T('snap_rs_gone') : T('snap_rs_changed');
-      return { name, what };
+      // (0.37.0rc3) an entity by its name, with its id; a category with what it files (one name can be three
+      // categories: of automations, of scripts, of helpers)
+      const id = s.key.slice(s.key.indexOf(':') + 1);
+      const scope = s.kind === 'category' ? { automation: T('snap_sc_automation'), script: T('snap_sc_script'), helpers: T('snap_sc_helpers') }[s.key.split(':')[1]] || '' : '';
+      const name = s.kind === 'board' ? (s.key === 'board:data' ? T('snap_board_data') : T('snap_board_checks'))
+        : s.kind === 'entity' ? `${this._boxName(id)} (${id})` : `${kind} ${s.name}${scope ? ' (' + scope + ')' : ''}`;
+      // ... and of a setting that changed, which: its labels, its name, where it is filed
+      const fields = s.change === 'changed' && s.target && s.now && (s.kind === 'entity' || s.kind === 'device' || s.kind === 'area')
+        ? ['labels', 'categories', 'name', 'icon', 'area_id'].filter((k) => (k in s.target || k in s.now) && canon(norm0(s.target[k])) !== canon(norm0(s.now[k]))) : [];
+      const fw = { labels: T('snap_f_labels'), categories: T('snap_f_categories'), name: T('snap_f_name'), icon: T('snap_f_icon'), area_id: T('snap_f_area') };
+      const what = s.how === 'manual' ? (s.why === 'reused_id' ? T('snap_rs_reused') : T('snap_rs_entry_gone')) : s.change === 'added' ? (s.how === 'registry' ? T('snap_rs_labelled') : T('snap_rs_new')) : s.change === 'gone' ? T('snap_rs_gone')
+        : fields.length ? T('snap_rs_changed_f', { what: fields.map((k) => fw[k]).join(', ') }) : T('snap_rs_changed');
+      return { name, what, kind: s.kind };
     },
     _snapDrawPlan() {
       const r = this._snr, m = this._$.page, full = this._full();
@@ -307,6 +321,18 @@ export const snapsPart = {
         const box = s.how === 'manual' ? '' : `<input type="checkbox" class="snaptick" data-i="${i}"${s.tick ? ' checked' : ''}${full && !r.busy ? '' : ' disabled'}>`;
         return row({ key: s.key, lead: box, title: esc(name), sub: esc(what), label: s.how !== 'manual' });
       };
+      // (0.37.0rc3) five or more alike (the same kind of thing, the same to say of each) are one line with a tick for
+      // them all, opened to see each: one import was eighteen cards
+      const kp = { automation: T('snap_kp_automation'), script: T('snap_kp_script'), scene: T('snap_kp_scene'), helper: T('snap_kp_helper'), entry: T('snap_kp_helper'), entity: T('snap_kp_entity'), device: T('snap_kp_device'), area: T('snap_kp_area'), label: T('snap_kp_label'), category: T('snap_kp_category') };
+      const bunched = (list) => {
+        const by = new Map();
+        list.forEach((x) => { const t = this._snapStepText(x[0]), k = x[0].how === 'manual' || x[0].kind === 'board' ? 'one|' + x[1] : t.kind + '|' + t.what; if (!by.has(k)) by.set(k, { t, xs: [] }); by.get(k).xs.push(x); });
+        return [...by.entries()].map(([k, b]) => {
+          if (b.xs.length < 5) return b.xs.map(([s, i]) => rowOf(s, i)).join('');
+          const on = b.xs.filter(([s]) => s.tick).length;
+          return `<details class="snapgrp" data-key="grp|${esc(k)}"><summary><input type="checkbox" class="snaptick snapgt" data-is="${b.xs.map(([, i]) => i).join(',')}" aria-label="${esc(T('snap_grp_all', { n: b.xs.length, kind: kp[b.t.kind] }))}"${on === b.xs.length ? ' checked' : ''}${full && !r.busy ? '' : ' disabled'}><span class="fbrm"><span class="fbrt">${esc(T('snap_grp', { n: b.xs.length, kind: kp[b.t.kind] }))}</span><span class="fbrs">${esc(b.t.what)}${on && on < b.xs.length ? ' · ' + esc(T('snap_grp_some', { on })) : ''}</span></span></summary>${b.xs.map(([s, i]) => rowOf(s, i)).join('')}</details>`;
+        }).join('');
+      };
       const groups = [
         [T('snap_rs_put'), steps.map((s, i) => [s, i]).filter(([s]) => s.change !== 'added' && s.how !== 'manual')],
         [T('snap_rs_added'), steps.map((s, i) => [s, i]).filter(([s]) => s.change === 'added')],
@@ -315,7 +341,7 @@ export const snapsPart = {
       const body = (r.err ? `<p class="lgerr">${esc(r.err)}</p>` : '')
         + (r.plan == null && !r.err ? `<p class="muted">${T('snap_rs_loading')}</p>` : '')
         + (r.plan && !steps.length ? `<p class="muted">${T('snap_rs_none')}</p>` : '')
-        + groups.map(([title, list], g) => section({ key: 'g' + g, title, body: list.map(([s, i]) => rowOf(s, i)).join('') })).join('');
+        + groups.map(([title, list], g) => section({ key: 'g' + g, title, body: bunched(list) })).join('');
       const n = steps.filter((s) => s.tick && s.how !== 'manual').length;
       const reason = !full ? T('full_manager_only_switch_it') : r.busy ? T('snap_rs_loading') : !n ? T('snap_rs_why_none') : '';
       this._put(m, page({ help: 'snapshots#putting-one-back', cls: 'snapdlg', lead: T('snap_rs_lead'),
@@ -331,6 +357,14 @@ export const snapsPart = {
     _snapsChange(t) {
       if (t.tagName === 'SELECT' && t.dataset && t.dataset.grp && t.closest('.snapdlg')) { this._snapKeep(t.dataset.grp, +t.value); return true; }
       if (!t.classList || !t.classList.contains('snaptick') || !this._snr || !this._snr.plan) return false;
+      // one tick for a bunch of rows alike
+      if (t.classList.contains('snapgt')) {
+        t.dataset.is.split(',').forEach((i) => { const x = this._snr.plan[+i]; if (x && x.how !== 'manual') x.tick = t.checked; });
+        this._snapDrawPlan();
+        const g = [...this._$.page.querySelectorAll('.snapgt')].find((x) => x.dataset.is === t.dataset.is);
+        if (g) g.focus();
+        return true;
+      }
       const s = this._snr.plan[+t.dataset.i];
       if (s) s.tick = t.checked;
       this._snapDrawPlan();

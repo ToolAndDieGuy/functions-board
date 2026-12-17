@@ -158,7 +158,11 @@ with their fixes, which change the template you're writing. The availability tem
 The result type (text, a number, on or off, a date and time) follows what the template gives until you pick one.
 
 **Guided builder** from here reads your template into answers when it's one the questions make (a template the studio
-wrote, with or without your changes to its numbers and names); one they can't make is kept under Custom Jinja, and the studio says so.
+wrote, with or without your changes to its numbers and names; a set read by an attribute, an attribute among several
+things and a path into a value included); one they can't make is kept under Custom Jinja, and the studio says so.
+
+**Insert snippet…** lists ready pieces and the functions this Home Assistant's templates have (an older Home Assistant has
+fewer than the newest).
 
 A trigger-based helper's triggers are edited in Home Assistant's own trigger editor: any trigger it has.
 

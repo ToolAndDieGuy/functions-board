@@ -208,7 +208,10 @@ button{font:inherit;color:inherit}
    chip). Before, the line ran off the screen's right edge */
 .barx{display:contents}
 .board.compact .barx{display:flex;align-items:center;gap:var(--fb-s2);flex:none;margin-left:auto}
-.board.compact .bar .title{min-width:0;flex:1 1 150px}
+.board.compact .bar .title{min-width:0;flex:1 1 150px;flex-wrap:wrap;row-gap:var(--fb-s1)}
+/* 0.37.0rc3: the counts beside the name go under it on a narrow board; they ran off its edge */
+.board.compact .bar .title .offchip,.board.compact .bar .title .pchip{max-width:100%;min-width:0}
+.board.compact .bar .title .offchip span{overflow:hidden;text-overflow:ellipsis}
 .lfoot select{width:100%;padding:var(--fb-s2);border-radius:var(--fb-r1);border:1px solid var(--divider-color);background:var(--card-background-color);color:inherit;font:inherit;font-size:var(--fb-t-md)}
 .ver{font-size:var(--fb-t-xs);color:var(--secondary-text-color)}
 .main{position:relative;flex:1;display:flex;flex-direction:column;min-width:0;container-type:inline-size}
@@ -536,9 +539,10 @@ svg path.e.prob{stroke:var(--error-color,#db4437);stroke-dasharray:5 4}
 .sbrec .chip ha-icon{--mdc-icon-size:14px}
 .sbsum{display:flex;gap:var(--fb-s2);align-items:flex-start;padding:var(--fb-s2) var(--fb-s3) 2px;font-size:var(--fb-t-sm);color:var(--secondary-text-color);border-top:1px solid var(--divider-color)}
 .sbsum ha-icon{--mdc-icon-size:15px;flex:none}
-.sbvp{border-top:1px solid var(--divider-color);max-height:34%;display:flex;flex-direction:column;min-height:0}
-.sbvph{display:flex;gap:var(--fb-s2);align-items:center;padding:var(--fb-s2) var(--fb-s3);font-size:var(--fb-t-sm)}.sbvph .muted{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sbvpre{margin:0;padding:var(--fb-s2) var(--fb-s3) var(--fb-s3);font-size:var(--fb-t-sm);overflow:auto;white-space:pre;font-family:var(--code-font-family,monospace)}
+.sbvp{margin:0 var(--fb-s3) var(--fb-s2) var(--fb-s5);border:1px solid var(--divider-color);border-radius:var(--fb-r1);background:var(--secondary-background-color)}
+.sbvd summary{cursor:pointer;padding:0 var(--fb-s3) var(--fb-s2);font-size:var(--fb-t-sm);color:var(--secondary-text-color)}
+.sbvph{display:flex;gap:var(--fb-s2);align-items:center;padding:var(--fb-s2) var(--fb-s3);font-size:var(--fb-t-sm)}.sbvph b{flex:1;min-width:0;font-weight:var(--fb-w-strong)}
+.sbvpre{margin:0;padding:var(--fb-s2) var(--fb-s3) var(--fb-s3);font-size:var(--fb-t-sm);overflow:auto;max-height:260px;white-space:pre;font-family:var(--code-font-family,monospace)}
 .sbpane{padding-bottom:var(--fb-s3)}
 .sbsf{display:flex;flex-wrap:wrap;gap:var(--fb-s2) var(--fb-s3);align-items:center;padding:var(--fb-s2) var(--fb-s3);font-size:var(--fb-t-sm)}
 .sbsr{border-bottom:1px solid var(--divider-color);font-size:var(--fb-t-md)}
@@ -551,6 +555,7 @@ svg path.e.prob{stroke:var(--error-color,#db4437);stroke-dasharray:5 4}
 .sbsa tr.ch td{color:var(--fb-amber-ink)}
 .sbxf{display:flex;gap:var(--fb-s2);align-items:flex-start;padding:var(--fb-s2) 0;font-size:var(--fb-t-md);border-bottom:1px solid var(--divider-color)}.sbxf ha-icon{--mdc-icon-size:16px;flex:none;color:var(--secondary-text-color)}.sbxf span{flex:1}
 .sbxf.k-fight ha-icon,.sbxf.k-loop ha-icon{color:var(--fb-amber-ink)}
+.sbexh{margin:var(--fb-s3) 0 0;font-size:var(--fb-t-md);font-weight:var(--fb-w-strong)}
 .sbexr{margin:var(--fb-s3) 0}.sbexr summary{cursor:pointer;font-size:var(--fb-t-md)}
 .sbcv{border-bottom:1px solid var(--divider-color);font-size:var(--fb-t-md)}.sbcv summary{padding:var(--fb-s2) var(--fb-s3);cursor:pointer}
 .sbcv ul{list-style:none;margin:0;padding:0 var(--fb-s3) var(--fb-s2)}.sbcv li{padding:2px 0 2px var(--fb-s4);position:relative;font-size:var(--fb-t-sm)}
@@ -568,7 +573,6 @@ svg path.e.prob{stroke:var(--error-color,#db4437);stroke-dasharray:5 4}
 .pchip.p-warn{color:var(--fb-amber-ink)}
 .sbrec .sbsave ha-icon{--mdc-icon-size:16px;margin-right:var(--fb-s1)}
 /* a narrow board: the sandbox's controls leave the timeline most of the screen (its note is behind the i button) */
-.board.compact .sbx .sbnote{display:none}
 .board.compact .sbx .sbctl{max-height:36%}
 .board.compact .sbtabs{overflow-x:auto}
 .sbtabs .fbn{margin-left:var(--fb-s1)}
@@ -766,6 +770,8 @@ svg path.e.prob{stroke:var(--error-color,#db4437);stroke-dasharray:5 4}
 .sbctl .sbf select,.sbctl .sbf input{flex:1 1 auto;min-width:0;max-width:100%}
 .vtabs{position:absolute;left:12px;right:12px;top:10px;z-index:8;display:flex;flex-direction:column;gap:var(--fb-s2);pointer-events:none}
 .vtabs>*{pointer-events:auto}
+/* 0.37.0rc3: a version's tabs belong to the board: not over a page, and not over a panel that covers the board */
+.board.onpage .vtabs,.vtabs.covered{display:none}
 .vtabs:not([hidden])~.sbxpill{top:58px}
 .vtabs .vtrow{display:flex;flex-wrap:wrap;gap:var(--fb-s1);align-self:flex-start;padding:var(--fb-s1);border-radius:var(--fb-r2);background:var(--card-background-color);border:1px solid var(--divider-color);box-shadow:var(--fb-e1)}
 .vtabs .vtab{display:inline-flex;align-items:center;gap:var(--fb-s1);border-radius:var(--fb-r1);font-size:var(--fb-t-md);color:var(--secondary-text-color)}
@@ -794,6 +800,10 @@ svg path.e.prob{stroke:var(--error-color,#db4437);stroke-dasharray:5 4}
 .vers .vauto{font-size:var(--fb-t-xs);padding:0 var(--fb-s2);border-radius:var(--fb-r1);border:1px solid var(--divider-color);color:var(--secondary-text-color)}
 .vers .vdesc{margin-top:var(--fb-s1);white-space:pre-wrap}
 .vers .vm{margin-top:2px;font-size:var(--fb-t-sm);color:var(--secondary-text-color)}
+.vers .vdn{font-size:var(--fb-t-sm);color:var(--secondary-text-color)}
+.vers .vdn:empty{display:none}
+.vers .vonoff{display:flex;align-items:center;flex-wrap:wrap;gap:var(--fb-s1) var(--fb-s2);margin-top:var(--fb-s1);font-size:var(--fb-t-sm);color:var(--fb-amber-ink)}
+.vers .vonoff ha-icon{--mdc-icon-size:16px}
 .vers .vb{display:flex;flex-wrap:wrap;gap:var(--fb-s2);margin-top:var(--fb-s2)}
 .vers .vb button{border:1px solid var(--divider-color);background:none;border-radius:var(--fb-r1);padding:var(--fb-s1) var(--fb-s2);cursor:pointer;display:inline-flex;align-items:center;gap:var(--fb-s1);font-size:var(--fb-t-sm);color:var(--primary-text-color)}
 .vers .vb button.ib{padding:var(--fb-s1) var(--fb-s2)}
@@ -849,7 +859,24 @@ i.fsn{font-style:normal;display:inline-block;min-width:16px;height:16px;padding:
 .dbrow .rt i.fsn{margin-right:var(--fb-s1)}
 .dbrow.fin{box-shadow:inset var(--fb-s1) 0 0 color-mix(in srgb,var(--fb-blue) 55%,transparent)}
 .sbclock{font-variant-numeric:tabular-nums;font-size:var(--fb-t-md);margin-right:var(--fb-s1);padding:2px var(--fb-s2);border-radius:var(--fb-r1);background:var(--secondary-background-color);white-space:nowrap}
-.sbnote{flex:none;padding:var(--fb-s2) var(--fb-s3);font-size:var(--fb-t-sm);color:var(--secondary-text-color);border-bottom:1px solid var(--divider-color)}
+/* (0.37.0rc3) the sandbox's controls, one thing at a time: what to do is picked, its row is shown with the clock's,
+   and the rest waits in the picker; "All controls" is the form as it was */
+.sbverbs{display:flex;align-items:center;gap:var(--fb-s2);flex-wrap:wrap;padding-bottom:var(--fb-s1)}
+.sbvl{display:flex;align-items:center;gap:var(--fb-s2);flex:1 1 220px;min-width:0;font-size:var(--fb-t-md);font-weight:var(--fb-w-strong)}
+.sbvl span{flex:none}
+.sbvl .sbverb{flex:1 1 auto;min-width:0;min-height:var(--fb-h-dense);font:inherit;font-size:var(--fb-t-md);padding:0 var(--fb-s2);border-radius:var(--fb-r1);border:1px solid var(--divider-color);background:var(--card-background-color);color:var(--primary-text-color)}
+.sbverbs>button{margin-left:auto}
+.sbctl.one .sbsech,.sbctl.one .sbrow:not(.on),.sbctl.one .sbsec:not(.has){display:none}
+.sbctl.one .sbsec+.sbsec{border-top:0;padding-top:0}
+.sbctl.one .sbsecb{padding-bottom:var(--fb-s2)}
+.sbrow .sbrampto{flex:0 1 110px}.sbrow .sbentf{flex:1 1 100%}.sbmsw{display:contents}.sbmsw[hidden]{display:none}
+.drawer.sbxd{width:min(620px,50%)}
+.sbviews{display:none}
+.board.compact .sbx.split .sbviews{display:flex;flex:none;border-bottom:1px solid var(--divider-color)}
+.sbviews [role="tab"]{flex:1;min-height:var(--fb-h-form);border:0;border-bottom:2px solid transparent;background:none;font:inherit;font-size:var(--fb-t-md);color:var(--secondary-text-color);cursor:pointer}
+.sbviews [role="tab"][aria-selected="true"]{color:var(--primary-text-color);border-bottom-color:var(--primary-color);font-weight:var(--fb-w-strong)}
+.board.compact .sbx.v-see .sbctl,.board.compact .sbx.v-see .sbrec,.board.compact .sbx.v-see .sbdue,.board.compact .sbx.v-do .sbtabs,.board.compact .sbx.v-do .dtl,.board.compact .sbx.v-do .sbhp{display:none}
+.board.compact .sbx.split .sbctl{max-height:none;flex:1 1 auto}
 .sbctl{flex:0 1 auto;min-height:0;max-height:50%;overflow-y:auto;display:flex;flex-direction:column;gap:2px;padding:var(--fb-s2) var(--fb-s3);border-bottom:1px solid var(--divider-color)}
 .sbsec+.sbsec{border-top:1px solid var(--divider-color);padding-top:2px}
 .sbsech{margin:0;font-size:inherit}
@@ -933,9 +960,9 @@ i.fsn{font-style:normal;display:inline-block;min-width:16px;height:16px;padding:
    casts a soft edge onto the list; a foot casts it upward. One rule for every such place: a panel's head, actions and
    tabs, History's and the sandbox's bars over their timeline, the list view's find and order, the left column's
    pages over the functions, a page's foot */
-.drawer>.dhead,.drawer>.ibar,.drawer>.ibarh,.drawer>.itabsh,.dbg>*:not(.dtl):not(.sbvp),.olhead,.lnav,.twdlg .twnowbox{position:relative;z-index:1;background:var(--card-background-color);box-shadow:var(--fb-pin-down)}
-.drawer>.dft,.dbg>.sbvp,.lfoot,.fbpage .dft{position:relative;z-index:1;box-shadow:var(--fb-pin-up)}
-.drawer>.dft,.dbg>.sbvp,.lfoot{background:var(--card-background-color)}
+.drawer>.dhead,.drawer>.ibar,.drawer>.ibarh,.drawer>.itabsh,.dbg>*:not(.dtl),.olhead,.lnav,.twdlg .twnowbox{position:relative;z-index:1;background:var(--card-background-color);box-shadow:var(--fb-pin-down)}
+.drawer>.dft,.lfoot,.fbpage .dft{position:relative;z-index:1;box-shadow:var(--fb-pin-up)}
+.drawer>.dft,.lfoot{background:var(--card-background-color)}
 .fbpage .dft{position:sticky}
 .fchk{flex:1;min-height:0;overflow:auto;padding:var(--fb-s3) var(--fb-s4);display:flex;flex-direction:column;gap:var(--fb-s2)}
 .fchead{display:flex;flex-direction:column;gap:var(--fb-s2);padding-bottom:var(--fb-s2)}
@@ -1408,4 +1435,9 @@ button:focus-visible,.chip:focus-visible,.mi:focus-visible{outline:2px solid var
 .board.compact .repdlg .repmaprow{flex-wrap:wrap}
 .board.compact .repdlg .repmaprow .fbrx{flex-basis:100%}
 /* 0.23.0: Snapshots dialog: three groups, Delete, Retention settings */
+.snapdlg .snapgrp{border:1px solid var(--divider-color);border-radius:var(--fb-r2)}
+.snapdlg .snapgrp>summary{display:flex;align-items:center;gap:var(--fb-s3);padding:var(--fb-s3) var(--fb-s4);cursor:pointer;list-style:none}
+.snapdlg .snapgrp>summary::after{content:'';margin-left:auto;width:8px;height:8px;border-right:2px solid var(--secondary-text-color);border-bottom:2px solid var(--secondary-text-color);transform:rotate(45deg)}
+.snapdlg .snapgrp[open]>summary::after{transform:rotate(-135deg)}
+.snapdlg .snapgrp>.fbrow{border-radius:0;border-width:1px 0 0}
 .snapdlg .snaptake{display:flex;gap:var(--fb-s2);align-items:stretch}.snapdlg .snaptake input{flex:1;min-width:0}.snapdlg .snaplist{display:flex;flex-direction:column;gap:var(--fb-s5)}.snapdlg .snaphead{display:flex;align-items:center;justify-content:space-between;gap:var(--fb-s3);min-height:var(--fb-h-dense)}.snapdlg .snapside{color:var(--secondary-text-color);font-size:var(--fb-t-md)}.snapdlg .snapkeep{display:inline-flex;flex-direction:row;align-items:center;gap:var(--fb-s2);color:var(--secondary-text-color);font-size:var(--fb-t-md)}.snapdlg .snapkeep select{padding:var(--fb-s1) var(--fb-s2);font-size:var(--fb-t-md)}.snapdlg .snapask{display:flex;align-items:center;flex-wrap:wrap;gap:var(--fb-s2);padding:var(--fb-s2) var(--fb-s3);border:1px solid var(--fb-amber);border-radius:var(--fb-r1);background:color-mix(in srgb,var(--fb-amber) 10%,transparent);color:var(--fb-amber-ink)}.snapdlg .snapask span{flex:1;min-width:12em}.snapdlg .snapask .fbb{flex:none;min-height:var(--fb-h-dense);padding:0 var(--fb-s3)}.snapdlg .fbrow.snapdel{border-color:var(--fb-red);background:color-mix(in srgb,var(--fb-red) 8%,transparent)}.snapdlg .fbrow.snapdel .fbrt{color:var(--fb-red-ink)}.snapdlg .fbrow .fbra .fbb:not(.fbb-icon){min-height:var(--fb-h-dense);padding:0 var(--fb-s3)}.snapdlg .snapgrp>.fbb{align-self:flex-start}.snapdlg .snapspace{margin:0;font-size:var(--fb-t-sm)}.board.compact .snapdlg .fbrow{flex-wrap:wrap}.board.compact .snapdlg .fbrow .fbra{flex-basis:100%;justify-content:flex-end}`;

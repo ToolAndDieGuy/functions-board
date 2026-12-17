@@ -2,7 +2,55 @@
 
 ## Unreleased
 
+### Added
+- **Sandbox: move a number over time.** A sensor or number goes to a value over 10 minutes to 12 hours, in ten steps
+  with the clock moving, so a threshold automation can be rehearsed.
+- **Sandbox: a run in History, tried again.** A run picked in History has Try again in sandbox: it opens as your home
+  was a minute before, and replays what really changed after.
+
+### Changed
+- **The sandbox's panel is one thing at a time.** Pick what to do (change a state, press a button, send an event, run,
+  replay…) and its row is shown, with the clock under it; it was ten rows in five folding sections. **All controls**
+  shows the whole form as before, and is remembered. The panel is narrower, so the board beside it is larger.
+- **The sandbox on a phone** is a sheet with the board and the bar of its steps in sight above it, in two views: Do
+  and See. Replay, Back to before this and the lit path could not be reached on a phone before.
+- Sandbox: a row picked opens what started its run under the row, in words ("Started by Garage Door: closed → open"),
+  with the variables folded; it opened over the list. An action's row reads in words, with its id in small print.
+- Sandbox: the clock says how far it has moved. The explaining paragraph is under the ⓘ only. A device's delay is
+  asked only when it answers late. A long list of entities has a Find field.
+- Sandbox: Whole home starts again, as it must, and now does what you had done again. Start over and Close keep the
+  session's steps, and the next sandbox offers to do them again.
+- Snapshots: a snapshot taken before a change says which function was open.
+- Replace says that an id is replaced inside a message's words too.
+- **Versions: a row is one line.** Show on the board, Compare, Try in sandbox and Make active; rename, download and
+  delete are under ⋮. Each row says how it differs from now. Save on the active version is off until something has
+  changed, and the row says when only which automations are on differs, with the way back.
+- **A saved version's tab and its sandbox show automations on and off as the version has them**, not as they are now.
+- **Snapshots: Put back is shorter and says more.** Rows alike are one line with one tick (one import was eighteen
+  cards). A row names the piece and what changed (its labels, its name, where it is filed), and a category says what
+  it files. The button that opens it reads "What changed since…".
+- **Replace, kept to one function, says what else uses it outside** that function, with Replace in the whole home
+  instead.
+- Labels: Home Assistant's Labels page is a link at the top of the list.
+- A piece's line in the list and on Home reads "Triggered by …" and "Triggers …" (it read "Set off by", which could be taken
+  for what turned it off).
+
 ### Fixed
+- **Edit: a value changed while a save was on its way was taken for saved**, though it was never written (the snapshot
+  before a session's first change can take seconds in a large home). It stays a change to save.
+- **Templates not true in a while: times kept for months could be lost to a slow start.** A template sensor or an
+  automation set up in YAML without an ID was let go when Home Assistant looked before it had loaded. It looks once
+  Home Assistant has started.
+- Template Studio: Custom Jinja's list of functions is this Home Assistant's own (on the oldest supported one it offered
+  functions that one doesn't have).
+- Template Studio reads back a template with a set's attribute, an attribute among several things, or a path into a
+  value (it stayed under Custom Jinja).
+- A saved version's tabs stayed on screen over other pages (Labels, Snapshots), and on a phone lay over the Versions
+  panel.
+- On a phone the count of automations off ran off the edge of the header.
+- Make active listed an automation that is only switched on or off as "the same already" too.
+- The sandbox's States tab said "idle · was idle" for a piece whose attributes changed; it says how many did.
+- Merging a function's label away is refused; its picker is off now too.
 - **The keyboard's focus was lost when Edit opened from a box** (Enter, or a double-click) and the automation's config
   had to be read first, which is the usual case. The focus now stays on the panel's title, so Tab goes on from there.
 - **A new automation or script could be read as having no config for up to a minute**, when the board saw it in Home

@@ -190,7 +190,7 @@ test('the drawers', async ({ browser }) => {
   await fbq(page, '.drawer .tune .tlines').first().waitFor({ timeout: 8000 }); await page.waitForTimeout(400);
   await snap(page, 'tune drawer');
   await closeAll(page); await page.waitForTimeout(200);
-  await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
+  await page.evaluate(() => { window.__fbSbxAll = false; }); await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
   await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
   await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });
   await until(() => el(page, (b) => (b._sbx && !b._sbx.busy) || null), 15000);

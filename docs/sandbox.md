@@ -62,10 +62,21 @@ a [recipe](building.md#recipes) or [Template Studio](template-studio.md); **Try 
 
 ## The drawer
 
-Its heading has the sandbox clock (the day and time to the second), **ⓘ** (what it is), **Start over** (from your home's
-current states) and **✕**.
+Its heading has the sandbox clock (the day and time to the second, and how far it has moved: "15 min ahead"), **ⓘ**
+(what it is), **Start over** (from your home's current states) and **✕**.
 
-Below that, the controls are grouped under five headers, each shown only when the function has something for it:
+Below that is **What to do**: pick one thing, and its row is shown, with the clock's row under it. The rest waits in
+the picker:
+
+- **Change a state**, **Move a number over time**, **Press a button**, **Report a Z-Wave value**, **Send an MQTT message**
+- **Send an event**, a notification's button, a webhook, a tag, a calendar event, a sentence to Assist, Home Assistant
+  starting or stopping
+- **Run an automation or script**, **What if**, **Replay what really happened**
+- **Jump to a time**
+- **How a device answers**, **Include the whole home**, **Change a value and try again**, **Step through**
+
+**All controls** shows every row at once instead, under five headers (kept as a setting of your own; **One thing at a
+time** goes back). The headers, each shown only when the function has something for it:
 
 - **Change something**: Set, Press, Z-Wave, MQTT
 - **Send an event**: an event, a notification's button, a webhook, a tag, a calendar, Assist, Home Assistant
@@ -75,6 +86,13 @@ Below that, the controls are grouped under five headers, each shown only when th
 
 Click a header to fold it away; folded headers stay folded next time, for you. Every list offers what fits the
 function first, with **Other…** for anything else.
+
+**On a phone** the sandbox is a sheet over the lower two thirds of the screen: the board, and the bar of the steps
+being played, stay in sight above it (drag the grip up for the whole screen, down to close). It has two views: **Do**
+(the controls) and **See** (the timeline and the other tabs). Doing something shows See; Do goes back.
+
+**Start over** and closing end a session, but its steps are kept: the next sandbox of the same function offers **Do the
+last session's steps again** in its empty timeline.
 
 Then come **Again** (repeat a recent action), **Undo** and **Save as a check** (once you've done something), and the tabs, the saved **Checks** among them:
 [Timeline, States, Explore and Coverage](#timeline-states-explore-and-coverage).
@@ -90,6 +108,11 @@ Then come **Again** (repeat a recent action), **Undo** and **Save as a check** (
   state it names, with what it would start ("open (now) · starts Garage: start open timer").
 - **State or attribute**: an attribute a trigger reads (a light's brightness, a thermostat's `hvac_action`) can be
   picked beside the state.
+- A long list (more than twelve) has a **Find…** field over it: type part of a name or an id.
+
+**Move a number over time** takes a sensor, a number or an input number to a value over 10 minutes to 12 hours, in ten
+steps with the clock moving between them, so an automation waiting for a temperature to cross a line (or to stay past
+it `for:` a while) can be rehearsed. Each step is recorded, so it can be saved as a check.
 - Type any value with **Other…**.
 
 **Press** a device's own trigger: a remote's button, a scene controller, a ZHA, Z-Wave, Hue, deCONZ or MQTT device
@@ -144,6 +167,9 @@ clock. Then it compares what it did with what really happened:
 A replay needs the recorder and history integrations (Home Assistant has them by default). Up to 2,000 changes are
 replayed. A replay can be saved as a check like anything else.
 
+**From a run in History**: a run picked in [History](debugging.md) has **Try again in sandbox** on its bar. It opens
+the sandbox as your home was a minute before that run and replays what really changed in the quarter of an hour after.
+
 ## Time
 
 The sandbox has its own clock. Delays, timers, `for:` durations, time and sun triggers, time patterns and time
@@ -156,18 +182,19 @@ conditions all run on it. Nothing moves until you move it:
   that runs the clock to it.
 - **Run the clock** lets it run by itself, from real time to 600 times faster; **Clock stopped** stops it.
 
-The clock in the heading shows the day and time, and pointing at it shows how far ahead it is of when the sandbox
-started.
+The clock in the heading shows the day and time and how far ahead it is of when the sandbox started.
 
 ## Settings
 
 **Device** sets how a device answers: by default it does what it's told at once. Make one **slow** (a cover is opening
-first, for as long as you say), **fail** (a lock jams) or go **unavailable**, then **Apply**.
+first, for as long as you say: the time is asked only then), **fail** (a lock jams) or go **unavailable**, then **Apply**.
 
 **Home → Whole home** also runs the automations outside the function that start from what it reads or changes, and the
 ones those reach in turn (up to 200), so you see what else in your home a change sets off. They're drawn beside the
 board as not on it, left out of the function's coverage, and a check saved this way replays them too. Turning it on or
-off starts the sandbox again.
+off starts the sandbox again, with another set of automations, and does what you had done again on it.
+
+**Edit** opens the function's [Edit](edit.md): change a value there and its **Try in sandbox** comes back with it.
 
 **Debug → Step through** makes every run wait before each condition and action until you press **Continue**. **Pause
 here** on an automation's bar does the same for that one automation.
@@ -196,9 +223,13 @@ as it was before the step you're on) and **Clear**. Clicking a row in the drawer
 
 - a sentence over each thing you did ("Motion turned on: Hall light on, timer started", or "Started nothing");
 - every trigger, condition (with why it passed or failed), action, change, message and call;
-- click a line to see a run's variables at that point (`trigger`, `repeat`, `wait`, responses).
+- an action reads in words, with its id in the small print ("Start: Garage open timer · timer.start"; "Would say:
+  Garage left open" for a message);
+- click a line to see, under it, what started its run ("Started by Garage Door: closed → open"), with the run's
+  variables at that point folded below (`trigger`, `repeat`, `wait`, responses).
 
-**States** lists every entity with its state and attributes, the changed ones first ("was off"). Each is editable in
+**States** lists every entity with its state and attributes, the changed ones first ("was off", or "2 attributes
+changed" when the state is the same). Each is editable in
 place (**Set…**), and **Put back** returns it to your home's value.
 
 **Explore** tries everything you could do here, each on its own from the same start: every value Set offers, every
@@ -280,8 +311,9 @@ one it would make. A change that sets off more than 2,000 steps is stopped as a 
 - **Devices answer at once**, unless the Device row says otherwise. Values don't change by themselves: a temperature
   stays where it is until you set it. Helpers worked out from something else (a derivative, a utility meter,
   statistics) stay as they are unless you set them.
-- **Some calls change nothing here**: scenes, device actions and services the sandbox doesn't know are listed as calls
-  it would make, without their effect.
+- **Some calls change nothing here**: device actions and services the sandbox doesn't know are listed as calls
+  it would make, without their effect. A scene made in Home Assistant's editor does set what it holds; one set up in
+  YAML is listed as a call.
 - **Templates that read locations** (`closest()`, `distance()`) read your real home, and are marked *partly real*.
 - **Time only moves when you move it.** Everything else happens at once, so races between automations that depend on
   real timing won't show.

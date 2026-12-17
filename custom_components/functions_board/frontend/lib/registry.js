@@ -80,9 +80,9 @@ export const PARTS = {
     offers: ['_twClosed', '_twCx', '_twCxRun', '_twFromHelper', '_twOpen', '_twRead'],
   },
   versions: {
-    owns: ['_verPending', '_verUrlDone', '_verSnaps', '_verDelPlan', '_verCmp'],
+    owns: ['_verPending', '_verUrlDone', '_verSnaps', '_verDelPlan', '_verCmp', '_verDn', '_verDnGen', '_verOnDrawn'],
     offers: ['_openVersions', '_renderVersions', '_renderVtabs', '_restoreFn', '_verCfg', '_verFromUrl', '_verList',
-      '_verListAll', '_verMembers', '_verOK', '_verRefresh', '_verSnapOf', '_verSnapshot', '_verWhen', '_vert'],
+      '_verListAll', '_verMembers', '_verOK', '_verOnFollow', '_verRefresh', '_verSnapOf', '_verSnapshot', '_verWhen', '_vert'],
   },
   nodered: {
     owns: ['_nrCache', '_nrWait'],
@@ -156,7 +156,8 @@ export const CORE = {
     '_impactRead', '_impactWho', '_importGroup', '_isOn', '_itemId', '_keepTest', '_known', '_layout', '_layoutMenu',
     '_layoutStep', '_leavePage', '_lensDraw', '_lensOf', '_linkKey', '_linkKinds', '_liveConfig', '_liveLayout',
     '_loadRegistries', '_logicIds', '_memRow', '_menu', '_menuAt', '_mkNode', '_mode', '_modeModal', '_moreInfo',
-    '_nameClash', '_nameOf', '_noLabelWhy', '_nodeActs', '_nodeMoreItems', '_onRefDrop', '_open', '_openDrawer', '_openItem',
+    '_nameClash', '_nameOf', '_noLabelWhy', '_nodeActs', '_nodeMoreItems', '_onDo', '_onNow', '_onRefDrop', '_open', '_openDrawer',
+    '_openHeight', '_openItem',
     '_openTraces', '_openWidth', '_ownerCfg', '_pageDone', '_pageRefresh', '_pageSync', '_pageToBoard', '_place',
     '_placeUndo', '_prefill', '_promise', '_put', '_reachPrep', '_reached', '_readStoredConfig', '_rec',
     '_refreshStates', '_regNow', '_render', '_renderHeader', '_renderLegend', '_renderNodebar', '_renderRaw',
@@ -231,7 +232,7 @@ export const USES = {
       '_watching'],
     tune: ['_canTune', '_openTune', '_tuneDraw', '_tuneHolds', '_tunePresetCancel', '_tunePresetOk', '_tuneRefresh'],
     versions: ['_openVersions', '_renderVersions', '_renderVtabs', '_verCfg', '_verFromUrl', '_verListAll',
-      '_verMembers', '_verOK', '_verRefresh', '_verSnapOf', '_vert'],
+      '_verMembers', '_verOK', '_verOnFollow', '_verRefresh', '_verSnapOf', '_vert'],
     wizard: ['_twClosed'],
   },
   debug: {
@@ -352,12 +353,13 @@ export const USES = {
   sandbox: {
     core: ['_api', '_applyFocus', '_applyView', '_boxName', '_centerOn', '_checksOf', '_closeModal', '_drawEdges',
       '_fetchConfig', '_fitK', '_fitLitbar', '_fmtState', '_followRules', '_frameKeys', '_known', '_layout',
-      '_openDrawer', '_openWidth', '_put', '_refreshStates', '_renderLegend', '_renderNodebar', '_renderRaw', '_save',
-      '_saveView', '_stateHints', '_stepText', '_toast', '_visEdges', '_visibleKeys', '_ws'],
+      '_openDrawer', '_openHeight', '_openWidth', '_put', '_refreshStates', '_renderLegend', '_renderNodebar',
+      '_renderRaw', '_save', '_saveView', '_stateHints', '_stepText', '_toast', '_visEdges', '_visibleKeys', '_ws'],
     list: ['_fnName'],
     problems: ['_checkStart', '_chkStepText', '_probDismiss', '_renderChecks', '_runChecks'],
     timeline: ['_tlBarHtml', '_tlRowHtml'],
     tools: ['_testCondsSoon'],
+    tune: ['_openFnTune'],
     versions: ['_vert'],
   },
   sections: {
@@ -367,7 +369,8 @@ export const USES = {
     list: ['_fnName'],
   },
   snaps: {
-    core: ['_cleanLayouts', '_full', '_open', '_put', '_regNow', '_save', '_setChecks', '_showPage', '_toast'],
+    core: ['_boxName', '_cleanLayouts', '_full', '_open', '_put', '_regNow', '_save', '_setChecks', '_showPage',
+      '_toast'],
     list: ['_renderList'],
   },
   timeline: {
@@ -401,9 +404,10 @@ export const USES = {
     sections: ['_secFrames'],
   },
   versions: {
-    core: ['_api', '_boxName', '_client', '_closeDrawer', '_closeModal', '_fitLitbar', '_full', '_globalRefs',
-      '_history', '_howDelete', '_impactFor', '_impactRead', '_layout', '_loadRegistries', '_nameOf', '_onRefDrop',
-      '_open', '_put', '_rec', '_regNow', '_save', '_sharedWhy', '_tagOf', '_toast', '_ws', '_yamlWarn'],
+    core: ['_api', '_boxName', '_client', '_closeDrawer', '_closeMenu', '_closeModal', '_fitLitbar', '_full',
+      '_globalRefs', '_history', '_howDelete', '_impactFor', '_impactRead', '_layout', '_loadRegistries', '_menu',
+      '_nameOf', '_onDo', '_onNow', '_onRefDrop', '_open', '_put', '_rec', '_regNow', '_save', '_sharedWhy', '_tagOf',
+      '_toast', '_ws', '_yamlWarn'],
     functions: ['_deleteItems', '_label', '_takeOff'],
     inspector: ['_inspBarRefresh'],
     list: ['_fnName', '_renderList'],

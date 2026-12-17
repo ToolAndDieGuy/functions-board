@@ -210,6 +210,38 @@ async def test_kept_across_a_restart_and_only_in_its_own_store(hass: HomeAssista
     assert list(cleaned["dismissed"]) == ["trigger|automation.a"] and cleaned["dismissed"]["trigger|automation.a"]["sig"] == "3"
 
 
+async def test_nothing_is_let_go_while_home_assistant_is_starting(hass: HomeAssistant) -> None:
+    """0.37.0rc3: one set up in YAML without an ID has no registry entry; before its integration has loaded it has no
+    state either. A look made then (ten seconds after a registry event from an integration that loaded early) let go of
+    it, and of the times kept for it."""
+    from homeassistant.const import EVENT_HOMEASSISTANT_STARTED  # noqa: PLC0415
+    from homeassistant.core import CoreState  # noqa: PLC0415
+    from homeassistant.helpers import entity_registry as er  # noqa: PLC0415
+
+    from custom_components.functions_board.tplwatch import TemplateWatch  # noqa: PLC0415
+
+    hass.set_state(CoreState.starting)
+    watch = TemplateWatch(hass)
+    watch.data["autos"]["automation.no_id"] = {"first": 1000.0, "fired": 2000.0}
+    watch.data["sensors"]["binary_sensor.no_id"] = {"first": 1000.0, "on": 2000.0}
+    watch.start()
+    # an integration that loads early registers an entity, and automations reload: neither brings a look yet
+    er.async_get(hass).async_get_or_create("binary_sensor", "early", "one")
+    hass.bus.async_fire("automation_reloaded")
+    await hass.async_block_till_done()
+    await _settle(hass)
+    assert watch.data["autos"]["automation.no_id"]["fired"] == 2000.0 and watch.data["sensors"]["binary_sensor.no_id"]["on"] == 2000.0
+    # started, with the automation there and the sensor gone for good: the look keeps the one and lets the other go
+    hass.states.async_set("automation.no_id", "on")
+    hass.set_state(CoreState.running)
+    hass.bus.async_fire(EVENT_HOMEASSISTANT_STARTED)
+    await hass.async_block_till_done()
+    await _settle(hass)
+    assert watch.data["autos"]["automation.no_id"] == {"first": 1000.0, "fired": 2000.0}
+    assert "binary_sensor.no_id" not in watch.data["sensors"]
+    watch.stop()
+
+
 async def test_diagnostics_say_how_many_never_which(hass: HomeAssistant, hass_ws_client) -> None:
     await _home(hass)
     _watch(hass).dismiss("sensor|binary_sensor.door_open", "week", "canary-sig-5521")

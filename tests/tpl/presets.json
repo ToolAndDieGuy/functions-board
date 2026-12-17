@@ -1073,8 +1073,7 @@
    "combine": "average",
    "attr": "Battery Level"
   },
-  "state": "87.0",
-  "reads": false
+  "state": "87.0"
  },
  "attr_hyphen_cond": {
   "spec": {
@@ -1091,8 +1090,7 @@
    },
    "combine": "logic"
   },
-  "state": "True",
-  "reads": false
+  "state": "True"
  },
  "path_spaced": {
   "spec": {
@@ -1104,7 +1102,6 @@
    }
   },
   "state": "4.0",
-  "availability": "True",
-  "reads": false
+  "availability": "True"
  }
 }
