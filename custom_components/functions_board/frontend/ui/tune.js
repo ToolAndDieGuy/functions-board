@@ -1,4 +1,4 @@
-import { isIdentity, actSummary, applyChanges, btn, canon, condSummary, diffConfigs, DUR_UNIT, durLike, durOne, durParts, durSecs, errText, esc, fmtDiffDur, flowValues, helpBtn, HELPER_TUNE, HELPER_PLATFORMS, helperAttrs, humanize, linkSets, P, panelBuckets, pathKey, pinIndex, presetMatch, row, SEC_KIND, section, seg, settingFixed, settingHelper, settingPlan, settingRef, settingSlug, settingValue, STEP_SELECTOR, stepAdd, stepCanMove, stepMove, stepMoveTo, stepPut, stepSame, stepTake, T, tag, toList, trigSummary, TUNE_MODES, tuneBpFields, tuneEdits, tuneGet, tuneHelperFields, tuneKindOf, tuneLike, tuneLine, tuneLineParts, tuneMain, tuneNorm, tuneOffered, tunePut, tuneSame, tuneSet, tuneSteps, tuneToggle, tuneUnit, uid } from '../lib/index.js';
+import { isIdentity, actSummary, applyChanges, btn, canon, condSummary, diffConfigs, DUR_UNIT, durLike, durOne, durParts, durSecs, errText, esc, fmtDiffDur, flowValues, helpBtn, HELPER_TUNE, HELPER_PLATFORMS, helperAttrs, humanize, linkSets, P, panelBuckets, pathKey, pinIndex, presetMatch, row, SEC_KIND, section, seg, settingFixed, settingHelper, settingPlan, settingRef, settingSlug, settingValue, STEP_SELECTOR, stepAdd, stepCanMove, stepMove, stepMoveTo, stepPut, stepSame, stepTake, T, tag, toList, trigSummary, TUNE_MODES, tuneBpFields, tuneEdits, tuneGet, tuneHelperFields, tuneKindOf, tuneLike, tuneLine, tuneLineParts, tuneMain, tuneNorm, tuneOffered, tunePut, tuneSame, tuneSet, tuneSteps, tuneToggle, tuneUnit, uid, sigMoved, tuneCarry } from '../lib/index.js';
 
 // how many of a part's values the function's Tune shows before any is pinned
 const TUNE_MAIN = 4;
@@ -194,6 +194,14 @@ export const tunePart = {
         t = { key: n.key, kind: 'helper', dom, id, name: n.name, base, draft: base, ro, meta: null, stale: false, bp: false };
       }
       if (kept && t.base && !t.ro) { t.draft = kept.draft; if (kept.rekeys) t.rekeys = kept.rekeys; if (canon(kept.base) !== canon(t.base)) { t.stale = true; t.base = kept.base; } }
+      // (0.37.3, N36) pins made before a step's areas, floors and labels were part of what it is: moved, once, to the step
+      // each still stands for alone (none, or more than one: left as it is)
+      if (t.kind === 'logic' && t.base && !this._ver) {
+        const sigs = Object.values(this._data.layouts || {}).flatMap((L) => (L && Array.isArray(L.pins) ? L.pins : []).concat(...((L && L.panel && L.panel.presets) || []).map((pr) => pr.vals || [])))
+          .filter((p) => p && p.k === t.key).map((p) => p.sig);
+        const carry = tuneCarry(t.base, t.dom, sigs);
+        if (carry.length) this._tuneRekey(t.key, carry, { exact: true });
+      }
       return t;
     },
     async _tuneBlueprint(dom, path) {
@@ -304,20 +312,40 @@ export const tunePart = {
     _tuneItemOf(k) { const c = this._tune && this._tune.cur; return c ? c.items.find((t) => t.key === k) || null : null; },
     _tuneFieldOf(t, pk) { const m = t && t.base ? this._tuneModel(t) : null; const x = m && m.fields.find(({ f }) => pathKey(f.path) === pk); return x ? x.f : null; },
     // ---- pins (shared: they belong to the function, in its layout)
-    _tunePins(label) { const L = label && this._layout(label); return (L && L.pins) || []; },
+    // (0.37.3, N39) as they will be once the drafts are saved: a step changed into something else in Edit takes its pins
+    // with it, but only in what's shown until it is saved (held with the draft, written with the save)
+    _tunePins(label) { const L = label && this._layout(label); return this._tuneAhead((L && L.pins) || []); },
     _tunePinned(label, k, sig) { return !!sig && this._tunePins(label).some((p) => p.k === k && p.sig === sig); },
     _tunePinOf(label, k, sig) { return (sig && this._tunePins(label).find((p) => p.k === k && p.sig === sig)) || null; },
     // a pin's change: a layout step (shared, undoable), then drawn again with the focus where it was
     _tunePinEdit(text, fn, focus) { this._tunePanelEdit(text, (pins) => fn(pins), focus); },
     // the function's panel: its groups and presets (a copy to change in _tunePanelEdit)
-    _tunePanel(label) { const L = label && this._layout(label); return (L && L.panel) || {}; },
+    _tunePanel(label) { const L = label && this._layout(label), pn = (L && L.panel) || {}; return pn.presets ? Object.assign({}, pn, { presets: this._tuneAhead(pn.presets, true) }) : pn; },
+    // what each unsaved item's step changes come to (its rekeys: [[from, to], ...]), by item
+    _tunePending() {
+      const S = this._tune, m = new Map();
+      if (!S) return m;
+      (S.cur ? S.cur.items : []).forEach((t) => { if (t.rekeys && t.rekeys.length) m.set(t.key, t.rekeys); });
+      S.drafts.forEach((d, k) => { if (!m.has(k) && d.rekeys && d.rekeys.length) m.set(k, d.rekeys); });
+      return m;
+    },
+    // pins (or presets, whose values are pins) as they read with those: copies where one moves, back: the other way
+    _tuneAhead(list, presets, back) {
+      const pend = this._tunePending();
+      if (!pend.size) return list;
+      const mv = (x) => (pend.has(x.k) && sigMoved(x.sig, pend.get(x.k), { back }) !== x.sig ? Object.assign({}, x, { sig: sigMoved(x.sig, pend.get(x.k), { back }) }) : x);
+      return presets ? list.map((pr) => (Array.isArray(pr.vals) ? Object.assign({}, pr, { vals: pr.vals.map(mv) }) : pr)) : list.map(mv);
+    },
     // a change to the pins or the panel: a layout step; a link left with one pin, or a group gone, goes from the pins
     _tunePanelEdit(text, fn, focus) {
       const c = this._tune.cur, label = c && c.label;
       if (!label) return;
-      const L = this._layout(label), before = this._snap(label), pins = (L.pins || []).map((p) => Object.assign({}, p));
-      const panel = JSON.parse(JSON.stringify({ groups: (L.panel && L.panel.groups) || [], presets: (L.panel && L.panel.presets) || [] }));
+      // (0.37.3, N39) on the pins as shown (an unsaved step change's taken in), kept as they are stored (taken out again)
+      const L = this._layout(label), before = this._snap(label), pins = this._tuneAhead(L.pins || []).map((p) => Object.assign({}, p));
+      const panel = JSON.parse(JSON.stringify({ groups: (L.panel && L.panel.groups) || [], presets: this._tuneAhead((L.panel && L.panel.presets) || [], true) }));
       if (fn(pins, panel) === false) return;
+      this._tuneAhead(pins, false, true).forEach((p, i) => { pins[i] = p; });
+      panel.presets = this._tuneAhead(panel.presets, true, true);
       const sets = linkSets(pins), gs = new Set(panel.groups.map((g) => g.id));
       pins.forEach((p) => { if (p.link && !sets.has(p.link)) delete p.link; if (p.g && !gs.has(p.g)) delete p.g; });
       if (pins.length) L.pins = pins; else delete L.pins;
@@ -657,16 +685,22 @@ export const tunePart = {
     _tuneStepSigs(t) { const n = new Map(); this._tuneModel(t).rows.forEach((r) => { if (r.sig) n.set(r.sig, (n.get(r.sig) || 0) + 1); }); return n; },
     _tuneRowAt(t, path) { const pk = pathKey(path); return this._tuneModel(t).rows.find((r) => pathKey(r.path) === pk) || null; },
     // A pin is kept by what its step is (its kind and what it acts on), so a step changed into something else in the
-    // editor would lose its pin, and its values' pins. They follow it instead: at once in the layout (no step of its
-    // own), taken back if the changes are discarded, and part of the save's undo step once saved
-    _tuneRekey(t, from, to) {
-      const c = this._tune.cur, L = c && c.label && this._layout(c.label);
-      if (!L || !Array.isArray(L.pins) || from === to) return false;
-      const moved = (sig) => (sig === from || ['#', '>', '/'].some((x) => sig.startsWith(from + x)) ? to + sig.slice(from.length) : sig);
-      let any = false;
-      L.pins.forEach((p) => { if (p.k === t.key && moved(p.sig) !== p.sig) { p.sig = moved(p.sig); any = true; } });
-      if (any) this._save();
-      return any;
+    // editor would lose its pin, and its values' pins. They follow it instead.
+    // (0.37.3, N39) Held with the draft (t.rekeys: shown so by _tunePins), written with the save into every function's
+    // layout that pins it, presets included (N19), and taken back by its Undo, whichever function is open then.
+    // key: the item; pairs: [[from, to], ...]; o: sigMoved's (back, exact). → the functions whose layout changed
+    _tuneRekey(key, pairs, o) {
+      const labels = [];
+      Object.entries(this._data.layouts || {}).forEach(([label, L]) => {
+        if (!L) return;
+        let hit = false;
+        const mv = (x) => { if (x && x.k === key) { const s = sigMoved(x.sig, pairs, o); if (s !== x.sig) { x.sig = s; hit = true; } } };
+        (Array.isArray(L.pins) ? L.pins : []).forEach(mv);
+        ((L.panel && Array.isArray(L.panel.presets)) ? L.panel.presets : []).forEach((pr) => (Array.isArray(pr.vals) ? pr.vals : []).forEach(mv));
+        if (hit) labels.push(label);
+      });
+      if (labels.length) this._save();
+      return labels;
     },
     _tuneStepToggle(el) {
       const t = this._tuneItemOf(el.dataset.k), pk = el.dataset.p;
@@ -734,7 +768,10 @@ export const tunePart = {
       if (el._fbNew) { el._fbNew = false; this._tuneRowOpen(el); }
     },
     _tuneStepAnswer(box, el, list) {
-      const at = this._tuneStepAt(box.dataset.step), t = this._tuneItemOf(at.k), items = Array.isArray(list) ? list : [];
+      // (0.37.3, N22) only a list is an answer (none in it: the step deleted there); and only from the editor that is in
+      // its box now: one let go (closed, or its box now another step's) says nothing of the step
+      if (!Array.isArray(list) || el !== box.firstElementChild || !box.isConnected || box._fbFor !== box.dataset.step) return;
+      const at = this._tuneStepAt(box.dataset.step), t = this._tuneItemOf(at.k), items = list;
       if (!t || t.ro || !box._fbTouched || stepSame(t.draft, at.path, items)) return;
       const was = this._tuneRowAt(t, at.path);
       // (a copy again: the editor goes on changing the objects it answered with)
@@ -742,7 +779,7 @@ export const tunePart = {
       // still one step: its editor stays as it is, its pins follow what it has become, and the foot says what changed
       if (items.length === 1) {
         const now = this._tuneRowAt(t, at.path);
-        if (was && now && was.sig && now.sig && was.sig !== now.sig && this._tuneStepSigs(t).get(now.sig) === 1 && this._tuneRekey(t, was.sig, now.sig)) (t.rekeys || (t.rekeys = [])).push([was.sig, now.sig]);
+        if (was && now && was.sig && now.sig && was.sig !== now.sig && this._tuneStepSigs(t).get(now.sig) === 1) (t.rekeys || (t.rekeys = [])).push([was.sig, now.sig]);
         el._fbGave = canon(stepTake(t.draft, at.path, at.sec)); el.value = items; this._tuneFoot();
         return;
       }
@@ -757,7 +794,9 @@ export const tunePart = {
       const at = this._tuneStepAt(box.dataset.add), t = this._tuneItemOf(at.k);
       if (!t) return;
       const el = this._tuneSelIn(box, box.dataset.add, STEP_SELECTOR[at.sec], (sel, list) => {
-        const items = Array.isArray(list) ? list : [], it = this._tuneItemOf(at.k);
+        // (0.37.3, N22) as a step's editor: a list, from the one in this box now
+        if (!Array.isArray(list) || sel !== box.firstElementChild || !box.isConnected || box._fbFor !== box.dataset.add) return;
+        const items = list, it = this._tuneItemOf(at.k);
         if (!it || it.ro || !items.length) return;
         it.draft = stepAdd(it.draft, it.base, at.path, copy(items));
         const now = tuneGet(it.draft, at.path);
@@ -1807,8 +1846,8 @@ export const tunePart = {
       const S = this._tuneState(), c = S.cur;
       if (!c) return;
       c.items.forEach((t) => S.drafts.delete(t.key));
-      // pins that followed a step into what it was changed to go back to what it is
-      c.items.forEach((t) => { (t.rekeys || []).slice().reverse().forEach(([a, b]) => this._tuneRekey(t, b, a)); delete t.rekeys; this._tuneOpen(t.key).clear(); });
+      // pins that followed a step into what it was changed to are back with what it is (they were never written)
+      c.items.forEach((t) => { delete t.rekeys; this._tuneOpen(t.key).clear(); });
       // stale: read what's stored now (let go first, so leaving doesn't keep the changes again)
       if (c.items.some((t) => t.stale)) { S.cur = null; this._tuneReopen(c.mode === 'fn' ? '@fn' : c.items[0].key); return; }
       c.items.forEach((t) => { t.draft = t.base; });
@@ -1883,8 +1922,9 @@ export const tunePart = {
           // (0.37.0rc3) what was written, not the draft as it is by now: a value changed while the save was on its way
           // (the snapshot before a session's first change can take seconds) was taken for saved, and never written
           w.t.saved = w.d;
-          const keys = w.t.rekeys || [], t = w.t;
-          if (keys.length) rec.note({ undo: async () => { keys.slice().reverse().forEach(([a, b]) => this._tuneRekey(t, b, a)); }, redo: async () => { keys.forEach(([a, b]) => this._tuneRekey(t, a, b)); } });
+          // (0.37.3, N39) the pins that follow a changed step, written now with it, in every function pinning it
+          const keys = w.t.rekeys || [], t = w.t, k = t.key;
+          if (keys.length && this._tuneRekey(k, keys).length) rec.note({ undo: async () => { this._tuneRekey(k, keys, { back: true }); }, redo: async () => { this._tuneRekey(k, keys); } });
           delete t.rekeys;
         });
         if (r.failed && !r.stale.length) { err = r.error; failed = r.failed.t; }

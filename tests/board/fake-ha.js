@@ -510,7 +510,8 @@ class FakeHA {
       // the corpus (tests/tpl/corpus.json); what this Home Assistant's templates have, from the catalogue made from it
       case 'functions_board/template_parse': {
         this._admin();
-        const got = TPL_PARSED.get(m.template);
+        // (Home Assistant's Jinja reads \r\n and \r as \n before parsing: so does this)
+        const got = TPL_PARSED.get(m.template) || TPL_PARSED.get(String(m.template).replace(/\r\n?/g, '\n'));
         return got ? clone(got) : this._unknown('functions_board/template_parse of a template not in tests/tpl/corpus.json: ' + String(m.template).slice(0, 60));
       }
       case 'functions_board/template_env': {

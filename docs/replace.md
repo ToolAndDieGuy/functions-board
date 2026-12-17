@@ -65,7 +65,7 @@ With the options:
 As soon as both are picked, the board looks by itself ("Scanning automations, scripts and helpers…") and lists:
 
 - **Changed for you**: each automation, script, scene and helper it will change, with how many occurrences, and a tick
-  to leave one out. An entity's id is replaced wherever it is written: in a template, and in a message's own words too.
+  to leave one out ([Choose places…](#choosing-places) leaves out single places). An entity's id is replaced wherever it is written: in a template, and in a message's own words too.
 - **On the board**: what moves on the board: function labels, board layouts (the box keeps its place) and saved checks
   that name the old one.
 - **To change by hand**: what the board can't change: items defined in YAML, Node-RED flows, dashboard cards, and
@@ -73,6 +73,19 @@ As soon as both are picked, the board looks by itself ("Scanning automations, sc
   would become one with different values, like a scene that sets both lights, each its own way: replacing would lose
   one of them, so you decide which stays.
 - The boxes' places, Edit's pinned values, the function editor's presets and sections follow the replacement too.
+
+## Choosing places
+
+By default the new one takes the old one's place everywhere. To keep the old one in some places (a device that takes
+over part of another's work, say), press **Choose places…** above the list. The dialog lists every place each item uses
+the old one: which trigger, condition or action, in the words Versions uses for it, and what of it (its entity, its
+device, a template or a message). Untick the places that should keep the old one; **Tick all** and **Tick none** do the
+whole list. **Done** takes your choice into the list ("2 of 3 places" beside an item); **Cancel** leaves it as it was.
+An item with every place unticked is left out, as if you had unticked it in the list; ticking it there again ticks all
+its places.
+
+When the replacement is in part (a place or an item left out), the old one is still in use, so the board's layouts and
+saved checks keep it, and **Take the old one's label off** doesn't apply: the old one stays in its functions.
 
 ## Replacing
 

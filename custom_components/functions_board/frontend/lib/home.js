@@ -72,7 +72,8 @@ export function onState(now, paused, ref) {
   const asRef = !!toRef && !toRef.on.length && !toRef.off.length && off.every((k) => k in ref);
   // paused as the Home card says it (homePaused): everything Pause turned off is still off
   const state = !off.length ? 'on' : back.length && back.length === paused.filter((k) => ids.includes(k)).length ? 'paused' : asRef ? 'saved' : 'partly';
-  return { state, n: ids.length, on, off: off.length, na: all.length - ids.length, back, toRef };
+  // (0.37.3, N04) and how many are new since the version (it doesn't have them): as saved, the membership changed
+  return { state, n: ids.length, on, off: off.length, na: all.length - ids.length, back, toRef, added: ref ? ids.filter((k) => !(k in ref)).length : 0 };
 }
 
 export function homeTag(c) {

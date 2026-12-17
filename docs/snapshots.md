@@ -82,7 +82,8 @@ Each item is kept once, however many snapshots hold it, so a snapshot that chang
   old. While a change waits for a snapshot, the board says "Taking a snapshot of your home before the first change…", and the button you
   pressed stays busy until it's done. After the board has heard nothing for a while (it was off the page, the computer
   slept, the connection dropped and came back), its next change takes a new one, so a page left open for days never
-  writes on a snapshot from when it was opened.
+  writes on a snapshot from when it was opened. In a long session, a change made once the snapshot is over half an
+  hour old, with anything changed since (your own edits count), takes a new one too.
 - **When you open Home Assistant's editor** from the board on something made in the UI: in the background, if the
   session has none yet, without making the editor wait.
 - **Named**: when you take one ([below](#taking-a-named-snapshot)).

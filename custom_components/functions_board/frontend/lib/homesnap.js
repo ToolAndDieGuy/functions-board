@@ -23,6 +23,9 @@ export const SNAP_REUSE_MS = 2 * 60 * 1000;
 // after a snapshot before the first write couldn't be taken, the writes asked this soon after are refused with the
 // same reason rather than each gathering the whole home again (0.22.2: a batch of 50 was 50 gathers)
 export const SNAP_RETRY_MS = 15 * 1000;
+// (0.37.3, N09) the session's snapshot before a change is taken again when it is this old and something has changed
+// since (an edit of the board's own counts): a long session doesn't rest on one from its start
+export const SNAP_REFRESH_MS = 30 * 60 * 1000;
 
 // items in parts of at most `max` bytes (as JSON), in their order
 // (0.22.2: counted in UTF-8 bytes, as the integration counts them, not in JavaScript's UTF-16 units)
@@ -231,6 +234,8 @@ export class HomeSnapshots {
     if (st === 'no') return null;
     if (st !== 'yes') throw Object.assign(new Error('whether a snapshot can be taken couldn\'t be read from Home Assistant, so nothing was changed'), { code: 'no_snapshot' });
     if (!this._first && this._failed && this.now() - this._failed.at < SNAP_RETRY_MS) throw this._failed.error;
+    // (0.37.3, N09) over half an hour old, with something changed since it was taken: this change takes one of now
+    if (this._first && this._firstSettled && this.lastAt && this.now() - this.lastAt.at > SNAP_REFRESH_MS && this.lastAt.gen !== this._gen) { this._first = null; this._opened = null; }
     if (!this._first) {
       this._setFirst(this._stands().then((r) => r || this.take('write', { cause: what && what.kind, desc: String(this.where() || '').slice(0, 120) })).catch((e) => {
         this._first = null; this._opened = null;

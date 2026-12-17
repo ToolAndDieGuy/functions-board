@@ -58,19 +58,27 @@ export function replaceInText(text, entityMap) {
 }
 
 // Deep-clone and rewrite an automation, script, or helper config object, counting entity and device hits and noting top-level sections.
+// (0.37.3) hits: every place it is found, { at: the place's key, path, kind: 'entity' | 'device' | 'key' } (a key: a
+// scene's entity written as a key); opts.only (a Set of those keys): only these places are changed, the rest are left
+// naming the old one (Replace's Choose places). Counts and sections are of the places changed.
+export const placeKey = (path) => JSON.stringify(path);
 export function replaceInConfig(cfg, entityMap, deviceMap, opts) {
   const mergedEm = opts && opts.regMap ? Object.assign({}, entityMap, opts.regMap) : entityMap;
   const em = cleanEntityMap(mergedEm), dm = cleanDeviceMap(deviceMap);
   const unmapped = opts && opts.unmappedEntities ? new Set(opts.unmappedEntities) : null;
   let entityHits = 0, deviceHits = 0;
-  const places = new Set(), conflicts = [];
+  const places = new Set(), conflicts = [], hits = [];
+  const only = opts && opts.only instanceof Set ? opts.only : null;
   const hasEm = Object.keys(em).length > 0, hasDm = Object.keys(dm).length > 0;
   if (!cfg || typeof cfg !== 'object' || (!hasEm && !hasDm)) {
-    return { config: cfg, changed: false, entityHits: 0, deviceHits: 0, places: [], conflicts: [] };
+    return { config: cfg, changed: false, entityHits: 0, deviceHits: 0, places: [], conflicts: [], hits: [] };
   }
-  const walk = (v, depth, topKey, propKey) => {
+  // a place found: noted, and changed unless it is one left out
+  const take = (path, kind) => { const at = placeKey(path); hits.push({ at, path, kind }); return !only || only.has(at); };
+  const walk = (v, depth, topKey, propKey, path) => {
     if (typeof v === 'string') {
       if (hasDm && propKey === 'device_id' && dm[v]) {
+        if (!take(path, 'device')) return v;
         deviceHits += 1;
         if (topKey) places.add(topKey);
         return dm[v];
@@ -78,6 +86,7 @@ export function replaceInConfig(cfg, entityMap, deviceMap, opts) {
       if (hasEm) {
         const r = replaceInText(v, em);
         if (r.count) {
+          if (!take(path, 'entity')) return v;
           entityHits += r.count;
           if (topKey) places.add(topKey);
           return r.value;
@@ -85,7 +94,7 @@ export function replaceInConfig(cfg, entityMap, deviceMap, opts) {
       }
       return v;
     }
-    if (Array.isArray(v)) return v.map((x) => walk(x, depth + 1, topKey, propKey === 'device_id' ? 'device_id' : null));
+    if (Array.isArray(v)) return v.map((x, i) => walk(x, depth + 1, topKey, propKey === 'device_id' ? 'device_id' : null, path.concat(i)));
     if (v && typeof v === 'object') {
       const out = {};
       const skipDev = !!(unmapped && unmapped.size && v.device_id && dm[v.device_id] && typeof v.entity_id === 'string' && unmapped.has(v.entity_id.trim()));
@@ -94,12 +103,12 @@ export function replaceInConfig(cfg, entityMap, deviceMap, opts) {
         if (propKey === 'use_blueprint' && k === 'path') { out[k] = val; return; }
         if (k === 'device_id' && skipDev) { out[k] = val; return; }
         const tk = depth === 0 ? k : topKey;
-        const nk = depth > 0 && hasEm && ENT_ID_RE.test(k) && em[k] ? em[k] : k;
+        const nk = depth > 0 && hasEm && ENT_ID_RE.test(k) && em[k] && take(path.concat(k), 'key') ? em[k] : k;
         if (nk !== k) {
           entityHits += 1;
           if (tk) places.add(tk);
         }
-        const nextVal = walk(val, depth + 1, tk, k);
+        const nextVal = walk(val, depth + 1, tk, k, path.concat(k));
         // (0.36.3, D06) two keys become one (a scene's light.a and light.b, replacing a with b): with different
         // values one would be lost, so it's a conflict the review shows and the write refuses; alike, they're one
         if (nk in out && canon(out[nk]) !== canon(nextVal)) conflicts.push({ key: nk, place: tk || nk });
@@ -109,8 +118,8 @@ export function replaceInConfig(cfg, entityMap, deviceMap, opts) {
     }
     return v;
   };
-  const config = walk(cfg, 0, null, null);
-  return { config, changed: entityHits > 0 || deviceHits > 0, entityHits, deviceHits, places: [...places], conflicts };
+  const config = walk(cfg, 0, null, null, []);
+  return { config, changed: entityHits > 0 || deviceHits > 0, entityHits, deviceHits, places: [...places], conflicts, hits };
 }
 
 // Remap a function's layout (node positions, keep/paused lists, builder specs, saved test tools, and stale problem dismissals).

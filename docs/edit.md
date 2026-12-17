@@ -109,11 +109,15 @@ control, a step as a module that opens to Home Assistant's editor there.
 
 - Each press is kept at once, and is a step for the toolbar's **Undo**.
 - Pins belong to the function, so everyone using the board sees the same ones.
-- A pin follows its step by what the step is (its name, or what kind of step it is and what it acts on), so it stays on
-  the right value when steps are added or moved and values change. When you change what a step is in its editor (pick
-  another entity, say), its pins go with it; Discard puts them back, and Undo of the save does too.
+- A pin follows its step by what the step is (its name, or what kind of step it is and what it acts on: its entities,
+  devices, areas, floors and labels), so it stays on the right value when steps are added or moved and values change.
+  When you change what a step is in its editor (pick another entity, say), its pins are shown going with it, and are
+  written when you save, together with the change: in every function that pins it, and the presets that hold its
+  values too. Discard leaves them as they were; Undo of the save puts them back, whichever function is open then.
 - Two steps exactly alike can't be pinned apart: their pins are off and say so, until you give one a name (an alias) in
-  Home Assistant's editor.
+  Home Assistant's editor. Two steps alike but for the area, floor or label they act on are two steps, each with its
+  own pin. A pin made before 0.37.3 on such a step is moved, the first time the part is read, to the step it still
+  stands for alone.
 - A pinned step or value whose step is gone is listed at the foot so you can unpin it.
 
 ## Opening a step: Home Assistant's own editor
