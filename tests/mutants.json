@@ -12763,14 +12763,6 @@
   "expect": "the automation ticked again: the label it needs is ticked"
  },
  {
-  "name": "homesnap: a recovery point deleted still stands (0.37.1, a review: R8)",
-  "file": "custom_components/functions_board/frontend/lib/homesnap.js",
-  "find": "    if (this.lastAt && this.lastAt.id === id) this.lastAt = null;",
-  "replace": "",
-  "suite": "homesnap",
-  "expect": "R8 fresh: the newest deleted here, another is taken"
- },
- {
   "name": "homesnap: a recovery point stands without looking whether it is kept (0.37.1, a review: R8)",
   "file": "custom_components/functions_board/frontend/lib/homesnap.js",
   "find": "    if (this.lastAt && this.lastAt.gen === this._gen && this.lastAt.id && await this._kept(this.lastAt.id)) return { at: this.lastAt.at, kept: true };",

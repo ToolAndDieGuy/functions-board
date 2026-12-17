@@ -213,7 +213,8 @@ async def test_what_a_version_may_hold(hass: HomeAssistant, hass_ws_client) -> N
     good = await call({"type": "functions_board/version_save", "label": "f", "name": "from before", "snapshot": {"members": ["automation.a"], "items": {"automation.a": item}}, "print": "pA"})
     assert good["success"], good
     vid = good["result"]["id"]
-    for bad in ({**item, "on": "false"}, {**item, "cfg": "alias: A"}, {**item, "id": 7}, {**item, "yaml": "yes"}):
+    # (0.37.1, a review) an item with neither a config nor the YAML mark is refused too
+    for bad in ({**item, "on": "false"}, {**item, "cfg": "alias: A"}, {**item, "id": 7}, {**item, "yaml": "yes"}, {"dom": "automation", "id": "1"}, {"dom": "automation", "id": "1", "cfg": None, "yaml": False}):
         res = await call({"type": "functions_board/version_save", "label": "f", "name": "n", "snapshot": {"items": {"automation.a": bad}}})
         assert not res["success"] and res["error"]["code"] == "invalid_format", (bad, res)
         res = await call({"type": "functions_board/version_overwrite", "label": "f", "version_id": vid, "snapshot": {"items": {"automation.a": bad}}, "print": "pX"})

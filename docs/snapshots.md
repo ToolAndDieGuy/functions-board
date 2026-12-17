@@ -90,7 +90,8 @@ Each item is kept once, however many snapshots hold it, so a snapshot that chang
 - **Before putting one back**: a snapshot of how things are now, so a put-back can be put back too.
 - **Before a big change**: making a version active, Replace, deleting a function with its items, and merging or
   deleting a label each take a snapshot of how things are now before they start, unless the newest one the board took
-  is already of now (nothing has changed since). Their dialogs say so, and the message afterwards says when it was
+  is already of now (nothing has changed since) and is still kept (not deleted here or on another board, nor let go
+  to make room). Deleting a version together with what only it had takes one too. Their dialogs say so, and the message afterwards says when it was
   taken ("A snapshot from 11:52 holds how things were before"), so you know which one to put back. Before, the
   snapshot from the session's first change stood for these too, and putting it back also undid everything done in
   between. If it can't be taken, the change doesn't start, and it says why.
@@ -154,6 +155,11 @@ its icon, its area, where it is filed. A category says what it files (of automat
 one name can be three categories. Five or more rows alike are one line ("17 pieces' settings · changed since: its
 labels") with one tick for them all; open it to tick them one by one.
 
+A change that needs another put back first (an automation that names a label made again, say) says so in its row,
+and the two are ticked together: untick the label and the automation is unticked with it; tick the automation and
+the label is ticked too. A line under the list says what else changed. However it is handed over, a change whose
+prerequisite isn't put back isn't made: it is held back.
+
 Only what's ticked is changed, through Home Assistant's own APIs, and a snapshot of how things are now is taken first,
 so a put-back can be put back too. **Put back N changes** does it, and says how many it put back and what couldn't be.
 
@@ -172,7 +178,8 @@ A few things to know:
 - A label made again usually gets its old ID back. If it gets a new one (it had been renamed, so its ID isn't its
   name's), everything that wore the old one, functions included, wears the new one. An automation that names the
   label and is otherwise unchanged is listed too ("names a label that is made again"): only that one field gets the
-  new ID, on the automation as it is at that moment.
+  new ID, on the automation as it is at that moment. The board's own layouts and checks kept under the old ID move
+  to the new one, as they are now; one the board already has under the new ID is left, and the result says so.
 - A helper whose old entity ID is something else's by now comes back under a new one, and says so. An automation in
   the snapshot that names the old ID isn't put back (it would point at the other thing): it's listed under **Not put
   back here**.
@@ -202,7 +209,8 @@ change you ticked is under one heading:
 - **Done**.
 
 **Copy** copies the whole list as text. **Check again** reads what's there now and sorts the list again: a change that
-turns out to be made moves to Done, and one that was not known becomes done or not done. It only reads; to try again,
+turns out to be made moves to Done, and one that was not known becomes done or not done. One that still differs, or
+is now listed to do yourself, is not done. It only reads; to try again,
 open the snapshot and put it back once more (only what still differs is listed).
 
 ## Downloading as YAML

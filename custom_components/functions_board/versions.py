@@ -89,6 +89,10 @@ def snapshot_problem(snapshot: Any) -> str | None:
             return f"bad yaml mark for {key}"
         if "id" in item and item["id"] is not None and not isinstance(item["id"], str):
             return f"bad id for {key}"
+        # (0.37.1, a review: N26) and a new one says what it holds: a config, or that it is set up in YAML (one with
+        # neither was a member left out of a version, which Make active then took for gone)
+        if item.get("cfg") is None and item.get("yaml") is not True:
+            return f"no config for {key}"
     members = snapshot.get("members")
     if members is not None and (not isinstance(members, list) or any(not isinstance(m, str) for m in members)):
         return "snapshot members must be a list of entity ids"
