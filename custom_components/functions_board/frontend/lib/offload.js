@@ -14,9 +14,14 @@
 //
 // A job that throws rejects its own promise (it would throw here too). A worker that fails to start, or dies, is not
 // tried again: everything asked since, and from then on, is done here.
+// (0.37.3, N34) limit (ms) with after(ms, fn) → cancel: a job the worker hasn't answered in that long rejects (it took
+// too long), the worker is let go, and the next job starts in a new one. Without them a worker that never answers held
+// every job after it.
+// the longest a job may be in the worker: a layout of 250 boxes and 750 arrows takes about 15 s
+export const OFF_LIMIT = 90000;
 export class Offload {
-  constructor({ make, local, onError = () => {} } = {}) {
-    this._make = make || null; this._local = local; this._onError = onError;
+  constructor({ make, local, onError = () => {}, limit = 0, after = null } = {}) {
+    this._make = make || null; this._local = local; this._onError = onError; this._limit = limit; this._after = after;
     this._w = null; this._n = 0; this._now = null; this._queue = [];
     this.broken = !make;
   }
@@ -35,6 +40,7 @@ export class Offload {
     });
   }
   stop() {
+    this._unlimit();
     const all = (this._now ? [this._now] : []).concat(this._queue);
     this._now = null; this._queue = [];
     if (this._w) { try { this._w.terminate(); } catch (e) { /* already gone */ } this._w = null; }
@@ -55,18 +61,31 @@ export class Offload {
     }
     const it = this._queue.shift();
     this._now = it;
+    if (this._limit > 0 && this._after) it.cancel = this._after(this._limit, () => this._late(it));
     try { this._w.postMessage({ id: it.id, kind: it.kind, job: it.job }); } catch (e) { this._broke(this._w, e); }
+  }
+  _unlimit() { const it = this._now; if (it && it.cancel) { it.cancel(); it.cancel = null; } }
+  // the job in hand took longer than the limit: it fails, its worker goes, and the next is given a new one
+  _late(it) {
+    if (this._now !== it) return;
+    it.cancel = null;
+    this._now = null;
+    if (this._w) { try { this._w.terminate(); } catch (e) { /* already gone */ } this._w = null; }
+    it.reject(new Error(`the layout worker didn't answer within ${Math.round(this._limit / 1000)} s`));
+    this._next();
   }
   _answer(w, d) {
     const it = this._now;
     // (an answer from a worker let go, or to a job no longer the one in hand, is nobody's)
     if (w !== this._w || !it || !d || d.id !== it.id) return;
+    this._unlimit();
     this._now = null;
     if (d.ok) it.resolve(d.res); else it.reject(new Error(d.error || 'the work failed'));
     this._next();
   }
   _broke(w, e) {
     if (w && w !== this._w) return;
+    this._unlimit();
     const all = (this._now ? [this._now] : []).concat(this._queue);
     this._now = null; this._queue = [];
     if (this._w) { try { this._w.terminate(); } catch (x) { /* already gone */ } this._w = null; }

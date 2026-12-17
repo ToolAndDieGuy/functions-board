@@ -118,17 +118,20 @@ test('the fake answers like the real Home Assistant', async () => {
   const [u1f, u1r] = await both({ type: 'config/entity_registry/update', entity_id: 'cover.garage_door', labels: [l1r.label_id] });
   check('contract: labelling an entity answers in the same shape', !fits(shape(u1f), shape(u1r)).length, fits(shape(u1f), shape(u1r)));
   const lay = { nodes: { 'cover.garage_door': { x: 1, y: 2 } }, frames: [], notes: [] };
-  const [s1f, s1r] = await both({ type: 'functions_board/set_layout', label: 'contract_fn', layout: lay, rev: 0, client: 'c1' });
-  const [s2f, s2r] = await both({ type: 'functions_board/set_layout', label: 'contract_fn', layout: lay, rev: 0, client: 'c2' });
+  // (0.37.3) a label of its own each run: since 0.37.1 a layout's revision outlives the layout (it's never reused), so a
+  // run tried again (CI tries a failed test once more) would start where the first left the real one
+  const CFN = 'contract_fn_' + Date.now().toString(36);
+  const [s1f, s1r] = await both({ type: 'functions_board/set_layout', label: CFN, layout: lay, rev: 0, client: 'c1' });
+  const [s2f, s2r] = await both({ type: 'functions_board/set_layout', label: CFN, layout: lay, rev: 0, client: 'c2' });
   check('contract: a layout saved at its revision, then one saved at a stale revision: the same answers', JSON.stringify([s1f, s2f]) === JSON.stringify([s1r, s2r]), { fake: [s1f, s2f], real: [s1r, s2r] });
   const [gf, gr] = await both({ type: 'functions_board/get' });
-  check('contract: ... and the same store after it', JSON.stringify(gf.data.layouts.contract_fn) === JSON.stringify(gr.data.layouts.contract_fn) && gf.revs.contract_fn === gr.revs.contract_fn, { fake: gf.revs, real: gr.revs });
-  const [vf, vr] = await both({ type: 'functions_board/version_save', label: 'contract_fn', name: 'Contract v1', desc: 'd', snapshot: { items: {} } });
+  check('contract: ... and the same store after it', JSON.stringify(gf.data.layouts[CFN]) === JSON.stringify(gr.data.layouts[CFN]) && gf.revs[CFN] === gr.revs[CFN], { fake: gf.revs, real: gr.revs });
+  const [vf, vr] = await both({ type: 'functions_board/version_save', label: CFN, name: 'Contract v1', desc: 'd', snapshot: { items: {} } });
   check('contract: saving a version answers in the same shape', !fits(shape(vf), shape(vr)).length, fits(shape(vf), shape(vr)));
-  const [lf, lr] = await both({ type: 'functions_board/versions', label: 'contract_fn' });
+  const [lf, lr] = await both({ type: 'functions_board/versions', label: CFN });
   check('contract: ... and the list of versions too', !fits(shape(lf), shape(lr)).length && lf.versions.length === lr.versions.length, [lf, lr]);
-  await both({ type: 'functions_board/version_delete', label: 'contract_fn' });
-  const [nf, nr] = await both({ type: 'functions_board/set_layout', label: 'contract_fn', layout: null });
+  await both({ type: 'functions_board/version_delete', label: CFN });
+  const [nf, nr] = await both({ type: 'functions_board/set_layout', label: CFN, layout: null });
   check('contract: deleting a layout: the same answer', JSON.stringify(nf) === JSON.stringify(nr), [nf, nr]);
   // 0.17.0 Template Studio: every template of the corpus, read by the real Home Assistant, is the parse the fake answers
   // with (tests/tpl/parsed.json), and what its templates have is the catalogue's

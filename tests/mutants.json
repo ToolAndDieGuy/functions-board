@@ -6041,8 +6041,8 @@
  {
   "name": "Replace: the board's data rewritten after a partial failure (0.36.3, D07)",
   "file": "custom_components/functions_board/frontend/ui/replace.js",
-  "find": "      const skipBoard = errs.length > 0 && chosen.length > 0;",
-  "replace": "      const skipBoard = chosen.length > 0 && doneItems.length === 0;",
+  "find": "      const skipBoard = part || (errs.length > 0 && chosen.length > 0);",
+  "replace": "      const skipBoard = part || (chosen.length > 0 && doneItems.length === 0);",
   "suite": "board-regress",
   "only": "0.36.3",
   "expect": "0.36.12 ... a write refused by Home Assistant"
@@ -10103,7 +10103,7 @@
  {
   "name": "Edit: a pin doesn't follow its step (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/tune.js",
-  "find": "this._tuneStepSigs(t).get(now.sig) === 1 && this._tuneRekey(t, was.sig, now.sig)) (t.rekeys",
+  "find": "this._tuneStepSigs(t).get(now.sig) === 1) (t.rekeys",
   "replace": "this._tuneStepSigs(t).get(now.sig) === 1 && false) (t.rekeys",
   "suite": "board-regress",
   "only": "0.37.0 Edit: a step opens",
@@ -10112,8 +10112,8 @@
  {
   "name": "Edit: Discard leaves the pin on what the step became (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/tune.js",
-  "find": "(t.rekeys || []).slice().reverse().forEach(([a, b]) => this._tuneRekey(t, b, a)); delete t.rekeys; this._tuneOpen(t.key).clear(); });",
-  "replace": "delete t.rekeys; this._tuneOpen(t.key).clear(); });",
+  "find": "      c.items.forEach((t) => { delete t.rekeys; this._tuneOpen(t.key).clear(); });",
+  "replace": "      c.items.forEach((t) => { this._tuneOpen(t.key).clear(); });",
   "suite": "board-regress",
   "only": "0.37.0 Edit: a step opens",
   "expect": "and Discard puts the pin back"
@@ -12390,5 +12390,191 @@
   "suite": "board-regress",
   "expect": "more may use it",
   "only": "0.37.1 Home health: a helper the integration"
+ },
+ {
+  "name": "a11y: forced colors take what marks a picked box away (0.37.3)",
+  "file": "custom_components/functions_board/frontend/lib/styles.js",
+  "find": "@media (forced-colors:active){.node.sel,",
+  "replace": "@media (forced-colors:none){.node.sel,",
+  "suite": "board-a11y",
+  "expect": "FC with forced colors"
+ },
+ {
+  "name": "tune: a step's area isn't part of what it is (0.37.3, N36)",
+  "file": "custom_components/functions_board/frontend/lib/tune.js",
+  "find": "  .concat(LEGACY ? [] : WHERE",
+  "replace": "  .concat(true ? [] : WHERE",
+  "suite": "tune",
+  "expect": "N36 two steps alike but for their area"
+ },
+ {
+  "name": "tune: an old pin isn't carried over (0.37.3, N36)",
+  "file": "custom_components/functions_board/frontend/lib/tune.js",
+  "find": "    if (to && to !== sig) out.push([sig, to]);",
+  "replace": "",
+  "suite": "tune",
+  "expect": "N36 an old pin is carried over"
+ },
+ {
+  "name": "edit: an old pin isn't carried over on reading (0.37.3, N36)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "        if (carry.length) this._tuneRekey(t.key, carry, { exact: true });",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.37.3 Edit",
+  "expect": "N36 a pin made before, on a step with an area"
+ },
+ {
+  "name": "edit: pins follow a changed step at once, before it is saved (0.37.3, N39)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "this._tuneStepSigs(t).get(now.sig) === 1) (t.rekeys || (t.rekeys = [])).push([was.sig, now.sig]);",
+  "replace": "this._tuneStepSigs(t).get(now.sig) === 1) { (t.rekeys || (t.rekeys = [])).push([was.sig, now.sig]); this._tuneRekey(t.key, [[was.sig, now.sig]]); }",
+  "suite": "board-regress",
+  "only": "0.37.3 Edit",
+  "expect": "nothing is written to any function"
+ },
+ {
+  "name": "edit: presets don't follow a changed step (0.37.3, N19)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "        ((L.panel && Array.isArray(L.panel.presets)) ? L.panel.presets : []).forEach((pr) => (Array.isArray(pr.vals) ? pr.vals : []).forEach(mv));\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.37.3 Edit",
+  "expect": "the preset naming its value"
+ },
+ {
+  "name": "edit: a changed step's pins are written only where it is open (0.37.3, N39)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "      Object.entries(this._data.layouts || {}).forEach(([label, L]) => {\n        if (!L) return;\n        let hit = false;",
+  "replace": "      Object.entries(this._data.layouts || {}).forEach(([label, L]) => {\n        if (!L || label !== (this._tune.cur && this._tune.cur.label)) return;\n        let hit = false;",
+  "suite": "board-regress",
+  "only": "0.37.3 Edit",
+  "expect": "in every function pinning it"
+ },
+ {
+  "name": "edit: an answer that isn't a list deletes the step (0.37.3, N22)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "      if (!Array.isArray(list) || el !== box.firstElementChild || !box.isConnected || box._fbFor !== box.dataset.step) return;\n      const at = this._tuneStepAt(box.dataset.step), t = this._tuneItemOf(at.k), items = list;",
+  "replace": "      if (el !== box.firstElementChild || !box.isConnected || box._fbFor !== box.dataset.step) return;\n      const at = this._tuneStepAt(box.dataset.step), t = this._tuneItemOf(at.k), items = Array.isArray(list) ? list : [];",
+  "suite": "board-regress",
+  "only": "0.37.3 Edit",
+  "expect": "N22 an answer from the step"
+ },
+ {
+  "name": "edit: an editor let go still answers (0.37.3, N22)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "      if (!Array.isArray(list) || el !== box.firstElementChild || !box.isConnected || box._fbFor !== box.dataset.step) return;",
+  "replace": "      if (!Array.isArray(list)) return;",
+  "suite": "board-regress",
+  "only": "0.37.3 Edit",
+  "expect": "nor an answer from an editor that was let go"
+ },
+ {
+  "name": "tpl: an action on an entity and an area is read as the entity (0.37.3, N20)",
+  "file": "custom_components/functions_board/frontend/lib/tpl/helper.js",
+  "find": "  if (Object.keys(a.target).some((k) => k !== 'entity_id')) return null;\n",
+  "replace": "",
+  "suite": "tpl",
+  "expect": "N20 an action on an entity and an area"
+ },
+ {
+  "name": "tpl: a fraction of a second is dropped (0.37.3, N21)",
+  "file": "custom_components/functions_board/frontend/lib/tpl/helper.js",
+  "find": "s = Math.max(0, +v.seconds || 0);",
+  "replace": "s = Math.max(0, Math.floor(+v.seconds || 0));",
+  "suite": "tpl",
+  "expect": "N21 a fraction of a second is kept"
+ },
+ {
+  "name": "offload: a worker that never answers holds every job (0.37.3, N34)",
+  "file": "custom_components/functions_board/frontend/lib/offload.js",
+  "find": "    if (this._limit > 0 && this._after) it.cancel = this._after(this._limit, () => this._late(it));\n",
+  "replace": "",
+  "suite": "offload",
+  "expect": "N34 a job in the worker has a time limit"
+ },
+ {
+  "name": "offload: a late job's worker is kept (0.37.3, N34)",
+  "file": "custom_components/functions_board/frontend/lib/offload.js",
+  "find": "    if (this._w) { try { this._w.terminate(); } catch (e) { /* already gone */ } this._w = null; }\n    it.reject(",
+  "replace": "    it.reject(",
+  "suite": "offload",
+  "expect": "N34 past it, the job fails"
+ },
+ {
+  "name": "router: an address that names nothing is Home (0.37.3, N37)",
+  "file": "custom_components/functions_board/frontend/lib/router.js",
+  "find": "export const sameRoute = (a, b) => !(a && a.kind === 'lost') && !(b && b.kind === 'lost') && routePath(a) === routePath(b);",
+  "replace": "export const sameRoute = (a, b) => routePath(a) === routePath(b);",
+  "suite": "router",
+  "expect": "N37 an address that names nothing"
+ },
+ {
+  "name": "homesnap: a long session rests on its first snapshot (0.37.3, N09)",
+  "file": "custom_components/functions_board/frontend/lib/homesnap.js",
+  "find": "    if (this._first && this._firstSettled && this.lastAt && this.now() - this.lastAt.at > SNAP_REFRESH_MS && this.lastAt.gen !== this._gen) { this._first = null; this._opened = null; }\n",
+  "replace": "",
+  "suite": "homesnap",
+  "expect": "N09 ... with something changed since"
+ },
+ {
+  "name": "homesnap: refreshed though nothing changed (0.37.3, N09)",
+  "file": "custom_components/functions_board/frontend/lib/homesnap.js",
+  "find": " && this.lastAt.gen !== this._gen) { this._first = null; this._opened = null; }",
+  "replace": ") { this._first = null; this._opened = null; }",
+  "suite": "homesnap",
+  "expect": "N09 half an hour on, with nothing changed"
+ },
+ {
+  "name": "replace: a place not chosen is changed anyway (0.37.3)",
+  "file": "custom_components/functions_board/frontend/lib/replace.js",
+  "find": "  const take = (path, kind) => { const at = placeKey(path); hits.push({ at, path, kind }); return !only || only.has(at); };",
+  "replace": "  const take = (path, kind) => { const at = placeKey(path); hits.push({ at, path, kind }); return true; };",
+  "suite": "replace",
+  "expect": "0.37.3 only the places chosen are changed"
+ },
+ {
+  "name": "replace: a choice of places isn't written (0.37.3)",
+  "file": "custom_components/functions_board/frontend/ui/replace.js",
+  "find": "      return only ? replaceInConfig(it.before, p.maps.em, p.maps.dm, Object.assign({}, p.maps.opts, { only })).config : it.after;",
+  "replace": "      return it.after;",
+  "suite": "board-regress",
+  "only": "0.37.3 Replace",
+  "expect": "Replace in part: the place chosen has the new one"
+ },
+ {
+  "name": "replace: in part, the board's layout still moves to the new one (0.37.3)",
+  "file": "custom_components/functions_board/frontend/ui/replace.js",
+  "find": "      const skipBoard = part || (errs.length > 0 && chosen.length > 0);",
+  "replace": "      const skipBoard = (errs.length > 0 && chosen.length > 0);",
+  "suite": "board-regress",
+  "only": "0.37.3 Replace",
+  "expect": "keeps the old one's box where it was"
+ },
+ {
+  "name": "replace: Cancel keeps the places unticked (0.37.3)",
+  "file": "custom_components/functions_board/frontend/ui/replace.js",
+  "find": "        if (got) { if (t.checked) got.add(t.dataset.at); else got.delete(t.dataset.at); }\n        this._repPlacesDraw();",
+  "replace": "        if (got) { if (t.checked) got.add(t.dataset.at); else got.delete(t.dataset.at); }\n        if (got) { const p = r.plan; if (got.size < (p.items.find((it) => it.id === t.dataset.id).hits || []).length) p.only.set(t.dataset.id, new Set(got)); }\n        this._repPlacesDraw();",
+  "suite": "board-regress",
+  "only": "0.37.3 Replace",
+  "expect": "Cancel leaves the choice"
+ },
+ {
+  "name": "Python: a URL with a user and password in it leaves anonymised (0.37.3)",
+  "file": "custom_components/functions_board/diagnostics.py",
+  "find": "        s = URL.sub(\"[url]\", s)",
+  "replace": "        s = s",
+  "suite": "backend",
+  "expect": "test_anonymiser_covers_credentials_in_urls_and_free_text"
+ },
+ {
+  "name": "home: as saved doesn't say what is new since (0.37.3, N04)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "T('off_as_saved') + (s.added ? P('off_as_saved_new', s.added) : '')",
+  "replace": "T('off_as_saved')",
+  "suite": "board-regress",
+  "only": "0.37.2 on and off",
+  "expect": "N04 as the version has them, with an automation new since"
  }
 ]

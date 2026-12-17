@@ -1,6 +1,6 @@
 // Snapshots of the whole home (0.22.0, class HomeSnapshots in lib/homesnap.js): what the board reads and sends,
 // in parts, and the write gateway's hook before the first write. Run: node --test tests/homesnap.test.js
-const { HomeSnapshots, snapParts, SNAP_AT_ONCE, SNAP_REUSE_MS, SNAP_RETRY_MS } = require('./lib/board-lib');
+const { HomeSnapshots, snapParts, SNAP_AT_ONCE, SNAP_REUSE_MS, SNAP_RETRY_MS, SNAP_REFRESH_MS } = require('./lib/board-lib');
 const { check } = require('./lib/check');
 
 // a Home Assistant with two automations (one from YAML, without a stored config), a script, a UI scene, a helper list
@@ -319,5 +319,24 @@ const refused = async (p) => { try { await p; return null; } catch (e) { return 
     await Promise.all([first, second]);
     const n = slow.calls.filter((c) => c.kind === 'ws' && c.a[0].type === 'functions_board/snapshot_take').length;
     check('0.36.10 (S2) ... one still being taken is left to finish, and stands for the change asked meanwhile', n === 1, n);
+  }
+  // ---- 0.37.3 (N09) the session's snapshot is taken again once it is half an hour old and something changed since
+  {
+    const { snaps, calls, clock } = pretend();
+    const takes = () => calls.filter((c) => c.kind === 'ws' && c.a[0].type === 'functions_board/snapshot_take').length;
+    await snaps.beforeWrite({ kind: 'automation.save' });
+    clock.t += SNAP_REFRESH_MS + 1000;
+    await snaps.beforeWrite({ kind: 'automation.save' });
+    const quiet = takes();
+    snaps.heard();
+    clock.t += 60 * 1000;
+    await snaps.beforeWrite({ kind: 'automation.save' });
+    await snaps.beforeWrite({ kind: 'label.create' });
+    const fresh = takes();
+    snaps.heard();
+    clock.t += 60 * 1000;
+    await snaps.beforeWrite({ kind: 'automation.save' });
+    check('0.37.3 N09 half an hour on, with nothing changed since: the snapshot stands (none taken)', quiet === 1, quiet);
+    check('0.37.3 N09 ... with something changed since: the next change takes one of now, once, and it stands for the changes after it', fresh === 2 && takes() === 2, { fresh, n: takes() });
   }
 })();

@@ -324,9 +324,9 @@ export const USES = {
       '_sbxRec', '_sbxTpl', '_sceneCfg', '_zwDevIds', '_zwFor'],
   },
   replace: {
-    core: ['_api', '_checksOf', '_closeMenu', '_ensureSelector', '_fetchConfig', '_full', '_keep', '_known',
-      '_liveLayout', '_loadRegistries', '_logicIds', '_nameOf', '_open', '_pageToBoard', '_put', '_rec', '_save',
-      '_setChecks', '_showPage', '_snapFresh', '_snapFreshNote', '_toast', '_undo', '_ws'],
+    core: ['_api', '_checksOf', '_closeMenu', '_closeModal', '_ensureSelector', '_fetchConfig', '_full', '_keep',
+      '_known', '_liveLayout', '_loadRegistries', '_logicIds', '_nameOf', '_open', '_pageToBoard', '_put', '_rec',
+      '_save', '_setChecks', '_showPage', '_snapFresh', '_snapFreshNote', '_toast', '_undo', '_ws'],
     functions: ['_label'],
     list: ['_fnName'],
     nodered: ['_nrState'],

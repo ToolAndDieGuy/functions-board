@@ -129,6 +129,13 @@ test('privacy', async ({ browser }) => {
     await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
     return r;
   })());
+  // (0.37.3) the result of a batch done in part, copied: it goes to this browser's clipboard, nowhere else
+  await el(page, (b, n) => b._resultOpen({ title: 'Put back, in part', lead: 'From the snapshot of today.', help: 'snapshots#when-not-all-of-it-is-put-back', check: null,
+    rows: [{ key: 'a', name: n, state: 'not', why: 'Refused' }, { key: 'b', name: 'Garage: left open', state: 'done' }] }), NOTE);
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']).catch(() => {});
+  await fbq(page, '.modal [data-act="res-copy"]').click();
+  await until(() => el(page, (b) => (b._snres && b._snres.said) || null), 5000).catch(() => null);
+  await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
   await page.waitForTimeout(2500);
 
   // C1: what the page asked for

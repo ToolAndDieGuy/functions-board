@@ -42,5 +42,6 @@
  "is_state_list": "{{ is_state('light.porch', ['on', 'unavailable']) }}",
  "nested_fn": "{{ min(max(states('sensor.t') | float(0), 2), 30) }}",
  "attr_math_fixed": "{{ state_attr('light.porch', 'color_temp') | float(0) / 2 }}",
- "avail_has_value": "{{ has_value('sensor.kitchen_temp') }}"
+ "avail_has_value": "{{ has_value('sensor.kitchen_temp') }}",
+ "trap_crlf": "line one\r\n{{ states('sensor.u') | float + 1 }}\r\nline three"
 }

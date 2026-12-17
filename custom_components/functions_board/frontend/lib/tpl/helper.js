@@ -35,19 +35,21 @@ export const tplKindsFor = (type) => Object.keys(TPL_KINDS).filter((k) => !TPL_K
 export function tplDurObj(v) {
   if (v == null || v === '') return null;
   if (typeof v === 'object' && !Array.isArray(v)) {
-    const h = Math.max(0, Math.floor(+v.hours || 0)), m = Math.max(0, Math.floor(+v.minutes || 0)), s = Math.max(0, Math.floor(+v.seconds || 0));
+    // (0.37.3, N21) seconds as written, a fraction too (it was dropped: 1.5 s became 1)
+    const h = Math.max(0, Math.floor(+v.hours || 0)), m = Math.max(0, Math.floor(+v.minutes || 0)), s = Math.max(0, +v.seconds || 0);
     return h || m || s ? { hours: h, minutes: m, seconds: s } : null;
   }
   const str = String(v).trim();
   if (!str || /\{\{|\{%/.test(str)) return null;
   let total = null;
-  const hms = str.match(/^(\d{1,3}):([0-5]?\d):([0-5]?\d)$/);
-  const ms = !hms && str.match(/^(\d{1,3}):([0-5]?\d)$/);
+  const hms = str.match(/^(\d{1,3}):([0-5]?\d):([0-5]?\d(?:\.\d+)?)$/);
+  const ms = !hms && str.match(/^(\d{1,3}):([0-5]?\d(?:\.\d+)?)$/);
   if (hms) total = +hms[1] * 3600 + +hms[2] * 60 + +hms[3];
   else if (ms) total = +ms[1] * 60 + +ms[2];
-  else if (/^\d+$/.test(str)) total = +str;
+  else if (/^\d+(?:\.\d+)?$/.test(str)) total = +str;
   if (!total || total <= 0) return null;
-  return { hours: Math.floor(total / 3600), minutes: Math.floor((total % 3600) / 60), seconds: total % 60 };
+  const whole = Math.floor(total);
+  return { hours: Math.floor(whole / 3600), minutes: Math.floor((whole % 3600) / 60), seconds: Math.round(((whole % 60) + (total - whole)) * 1000) / 1000 };
 }
 export function tplDurStr(v) {
   if (v == null || v === '') return '';
@@ -55,7 +57,9 @@ export function tplDurStr(v) {
   const o = tplDurObj(v);
   if (!o) return '';
   const p = (n) => String(n).padStart(2, '0');
-  return `${p(o.hours)}:${p(o.minutes)}:${p(o.seconds)}`;
+  // (a fraction of a second as written after the seconds: 00:00:01.5)
+  const sec = Math.floor(o.seconds), frac = Math.round((o.seconds - sec) * 1000) / 1000;
+  return `${p(o.hours)}:${p(o.minutes)}:${p(sec)}${frac ? String(frac).slice(1) : ''}`;
 }
 
 // an action list for "do this to that entity" ({ id, service }), with the value/option/position/brightness/code/fan_speed for setter actions
@@ -76,6 +80,9 @@ export function tplActionRead(list) {
   const a = list[0] || {};
   const act = a.action || a.service, t = a.target && a.target.entity_id;
   if (typeof act !== 'string' || typeof t !== 'string' || !act.includes('.') || Object.keys(a).some((k) => !['action', 'service', 'target', 'data', 'metadata'].includes(k))) return null;
+  // (0.37.3, N20) one entity and nothing else: a target with an area, a device or a label too is kept as it was written
+  // (read as the entity alone, it was written back without them)
+  if (Object.keys(a.target).some((k) => k !== 'entity_id')) return null;
   const extra = a.data && Object.entries(a.data).some(([k, v]) => !['value', 'option', 'position', 'brightness', 'code', 'fan_speed'].includes(k) || String(v).trim() !== `{{ ${k} }}`);
   if (extra || act.split('.')[0] !== t.split('.')[0]) return null;
   return { id: t, service: act.split('.')[1] };

@@ -448,3 +448,24 @@ def test_manifest_keeps_it_local() -> None:
     assert m.get("after_dependencies", []) == []
     assert m["iot_class"] == "calculated"
     assert not {"zeroconf", "ssdp", "dhcp", "usb", "bluetooth", "mqtt", "homekit", "cloud"} & set(m)
+
+
+async def test_anonymiser_covers_credentials_in_urls_and_free_text(hass: HomeAssistant, hass_ws_client) -> None:
+    """0.37.3: a user name and password inside a URL, and a person's words in a message, never leave anonymised."""
+    home = await _home(hass)
+    ws = await hass_ws_client(hass)
+    snap = {"members": [], "items": {"automation.a": {"dom": "automation", "id": "1", "name": "A", "cfg": {
+        "alias": "Camera",
+        "triggers": [{"trigger": "state", "entity_id": "binary_sensor.door", "to": "on"}],
+        "actions": [
+            {"action": "rest_command.ping", "data": {"url": "http://canaryuser:canarypass@cam-canary.example.org:8080/snap.jpg"}},
+            {"action": "notify.notify", "data": {"title": "Door", "message": "Call Wilhelmina on 555-0142, the code is 4417"}},
+            {"action": "shell_command.x", "data": {"cmd": "curl https://tok:canarytoken9@api.canary-host.net/v1"}},
+        ],
+    }}}}
+    await ws.send_json_auto_id({"type": "functions_board/diagnostics", "anonymise": True, "label": home["label"], "snapshot": snap})
+    res = await ws.receive_json()
+    assert res["success"], res
+    dump = json.dumps(res["result"])
+    for canary in ("canaryuser", "canarypass", "cam-canary", "canarytoken9", "canary-host", "wilhelmina", "555-0142", "4417"):
+        assert canary not in dump.lower(), (canary, dump)

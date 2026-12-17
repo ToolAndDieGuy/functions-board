@@ -89,7 +89,8 @@
 - **Replace and saved checks.** Replacing a with b in a check that already held both made it one, silently: b's
   starting state won and a's expectation moved onto b. Such a check is now left as it is and listed to record again.
 - **"As saved" only when it is.** An automation added since the version and turned off was counted as the version
-  having it off. It now makes the function **Partly on**.
+  having it off. It now makes the function **Partly on**; one added since and on is said beside "as saved" ("with
+  1 new since").
 - **An unavailable automation isn't counted as off.** It is left out of the count of automations off, said apart
   ("1 unavailable") beside the function's name and on its Home card, and left alone by Pause, Resume and the choices.
 - **History's chain takes the cause at or before what it led to.** A run logged a fraction of a second after a change
@@ -98,6 +99,18 @@
 - **Where used says what it couldn't read.** When an automation, a dashboard, what a helper reads or Node-RED's flows
   couldn't be read, it says which, and doesn't say nothing uses it.
 - **Explain's "Use its last run" says the values are as the run ended**: a variable a step set has its last value.
+- **Edit's pins follow a changed step when it's saved, and everywhere.** Picking another entity in a step's editor
+  moved its pins in the layout at once, before the change was saved, and only in the function open; presets naming
+  its values kept the old step, and an Undo acted on whichever function was open. The pins are now shown following it
+  and written with the save, in every function that pins it, presets included, and its Undo puts them all back.
+- **Two steps alike but for their area can each be pinned.** A step's areas, floors and labels (and the devices it
+  targets) are part of what it is. A pin made before on such a step is moved to the step it still stands for alone.
+- **A step's editor only changes the step with what it means.** An answer that wasn't a list was taken for the step
+  deleted, and one from an editor already closed could reach the step now in its place. Both are ignored.
+- **Template Studio keeps an action on an entity and an area as written.** Read as the entity alone, it was saved
+  back without the area. A fraction of a second in a delay is kept too (1.5 s was saved as 1 s).
+- **A layout the worker never finishes no longer holds every one after it.** After 90 seconds it is given up and big
+  functions are laid out on the page.
 
 ### Changed
 - **Putting a snapshot back, or making a version active, in part.** When something can't be done the result is a list
@@ -107,6 +120,16 @@
   its items, and merging or deleting a label take one first (unless the newest is already of now), and say when.
   Before, the snapshot from the session's first change stood for them, and putting it back undid everything since.
 - Making a version active says what "used elsewhere" was judged on (dashboards aren't looked at there).
+
+### Added
+- **Replace in part: Choose places…** Every place is still changed by default. **Choose places…** lists each place
+  every item uses the old entity or device (which trigger, condition or action, and what of it), to leave some naming
+  the old one, for a device that takes over part of another's work. In part, the board's layouts, saved checks and
+  the old one's labels are left as they are, since it is still in use.
+- **A fresh snapshot in a long session.** A change made once the session's snapshot is over half an hour old, with
+  anything changed since, takes a new one first.
+- **Contrast themes.** With Windows' forced colors, what's selected (a box, a row, a lens, a choice, a tab) is marked
+  by an outline, since the theme takes away the backgrounds and shadows that marked it.
 
 ## 0.37.0 (2026-12-17)
 

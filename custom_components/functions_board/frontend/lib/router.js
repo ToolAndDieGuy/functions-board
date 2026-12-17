@@ -31,5 +31,6 @@ export function routePath(route) {
   return '';
 }
 
-// two routes to the same place (parts in order)
-export const sameRoute = (a, b) => routePath(a) === routePath(b);
+// two routes to the same place (parts in order). (0.37.3, N37) an address that names nothing is no place: it isn't
+// Home, though both are written ''
+export const sameRoute = (a, b) => !(a && a.kind === 'lost') && !(b && b.kind === 'lost') && routePath(a) === routePath(b);

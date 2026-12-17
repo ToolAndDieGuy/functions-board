@@ -58,7 +58,7 @@ check('worth a look alone is no tag (Problems says it on the function\'s page)',
     onState(off2, null, byLive).state === 'partly' && onState(off2, null, byLive).toRef.on.join() === 'automation.a_renamed', [onState(off2, null, byLive), onState(off2, null, old)]);
   // (0.37.2, N04) an automation off that the version doesn't have (added since) is in no arrangement it defined
   const added = { 'automation.a': true, 'automation.b': false, 'automation.c': true, 'automation.new': false };
-  check('0.37.2 N04 an automation added since the version and off: partly on, not "as saved"', onState(added, null, ref).state === 'partly' && onState(Object.assign({}, added, { 'automation.new': true }), null, ref).state === 'saved' && onState(off2, null, old).state === 'partly', [onState(added, null, ref), onState(off2, null, old)]);
+  check('0.37.2 N04 an automation added since the version and off: partly on, not "as saved"', onState(added, null, ref).state === 'partly' && onState(Object.assign({}, added, { 'automation.new': true }), null, ref).state === 'saved' && onState(Object.assign({}, added, { 'automation.new': true }), null, ref).added === 1 && onState(off2, null, old).state === 'partly', [onState(added, null, ref), onState(off2, null, old)]);
   // (0.37.2, N46) one neither on nor off (unavailable) is left out of on and off and counted apart
   const na = onState({ 'automation.a': true, 'automation.b': null }, null, null);
   check('0.37.2 N46 an unavailable automation isn\'t counted as off: all the others on is on, and it is counted as na', na.state === 'on' && na.n === 1 && na.off === 0 && na.na === 1, na);

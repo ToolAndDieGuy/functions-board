@@ -285,3 +285,19 @@ const { check } = require('./lib/check');
   const same = { id: 'k4', name: 'Both the same', start: { 'light.a': { state: 'on' }, 'light.b': { state: 'on' } }, items: [], steps: [], expect: [] };
   check('N17 ... both with the same starting state: no conflict', replaceInChecks([same], { 'light.a': 'light.b' }, {}).conflicts.length === 0);
 }
+// (0.37.3) every place it is found, and only the places chosen changed (Replace's Choose places)
+{
+  const cfg = { id: '1', alias: 'Lamp', triggers: [{ trigger: 'state', entity_id: 'light.a' }], actions: [{ action: 'light.turn_on', target: { entity_id: ['light.a', 'light.c'] } },
+    { action: 'notify.x', data: { message: 'light.a is on' } }, { action: 'light.turn_on', device_id: 'dev1' }] };
+  const all = replaceInConfig(cfg, { 'light.a': 'light.b' }, { dev1: 'dev2' });
+  const at = all.hits.map((h) => h.at + ':' + h.kind);
+  check('0.37.3 every place is noted, with what it is: an entity, in a list, in text, a device', at.join('|') === ['["triggers",0,"entity_id"]:entity', '["actions",0,"target","entity_id",0]:entity', '["actions",1,"data","message"]:entity', '["actions",2,"device_id"]:device'].join('|'), at);
+  const only = new Set([all.hits[1].at, all.hits[3].at]);
+  const some = replaceInConfig(cfg, { 'light.a': 'light.b' }, { dev1: 'dev2' }, { only });
+  check('0.37.3 only the places chosen are changed: the rest keep the old one', some.config.triggers[0].entity_id === 'light.a' && some.config.actions[0].target.entity_id.join() === 'light.b,light.c'
+    && some.config.actions[1].data.message === 'light.a is on' && some.config.actions[2].device_id === 'dev2' && some.entityHits === 1 && some.deviceHits === 1 && some.hits.length === 4, some.config);
+  const none = replaceInConfig(cfg, { 'light.a': 'light.b' }, { dev1: 'dev2' }, { only: new Set() });
+  check('0.37.3 ... none chosen: nothing changed, the places still noted', !none.changed && JSON.stringify(none.config) === JSON.stringify(cfg) && none.hits.length === 4, none);
+  const scene = replaceInConfig({ id: 's', name: 'Eve', entities: { 'light.a': { state: 'on' }, 'light.c': { state: 'off' } } }, { 'light.a': 'light.b' }, {}, { only: new Set() });
+  check('0.37.3 ... a scene\'s entity written as a key is a place of its own, left as it is when not chosen', scene.hits.length === 1 && scene.hits[0].kind === 'key' && 'light.a' in scene.config.entities, scene);
+}
