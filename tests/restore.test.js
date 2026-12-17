@@ -1,6 +1,6 @@
 // The restore engine (0.22.0, lib/restore.js): a snapshot against what's there now, planned in steps a person can
 // check, carried out through the write gateway. Run: node --test tests/restore.test.js
-const { restorePlan, restoreApply, restoreResult, restoreRecheck, canon, entryAnswers } = require('./lib/board-lib');
+const { restorePlan, restoreApply, restoreResult, restoreRecheck, labelsNamed, canon, entryAnswers } = require('./lib/board-lib');
 const { check } = require('./lib/check');
 
 const A = (alias, id = '1001') => ({ dom: 'automation', entity_id: 'automation.garage_left_open', id, cfg: { id, alias } });
@@ -75,8 +75,11 @@ function pretendWriter(o = {}) {
   const ent = got('registry', (c) => c[1] === 'entity' && c[3].entity_id === 'automation.garage_left_open')[0][3];
   check('apply: a category taken off is named with null; one made again by its new id', ent.categories.script === null && ent.categories.automation === 'c1_2', ent.categories);
   check('apply: configs and helpers saved, updated and made through the gateway', got('saveConfig').map((c) => c[1] + ':' + c[2]).sort().join() === 'automation:1001,script:morning' && got('helper', (c) => c[2] === 'update')[0][3].counter_id === 'visits' && got('helper', (c) => c[2] === 'create').length === 1 && got('flowWrite')[0][1] === 'e1', w.calls);
-  const renamed = got('registry', (c) => c[1] === 'entity' && c[3].entity_id === 'input_boolean.guest_mode_2')[0];
-  check('apply: a helper made again (with a new id) gets its entity id and settings back', renamed && renamed[3].new_entity_id === 'input_boolean.guest_mode' && renamed[3].name === 'Guests' && renamed[3].labels.join() === 'garage_2', renamed);
+  // (0.37.1: its entity id at once, before the configs that name it are saved; its settings with the other settings)
+  const renamed = got('registry', (c) => c[1] === 'entity' && c[3].entity_id === 'input_boolean.guest_mode_2')[0], settings = got('registry', (c) => c[1] === 'entity' && c[3].entity_id === 'input_boolean.guest_mode')[0];
+  const at = (f) => w.calls.findIndex(f);
+  check('apply: a helper made again (with a new id) gets its entity id and settings back', renamed && renamed[3].new_entity_id === 'input_boolean.guest_mode' && settings && !('new_entity_id' in settings[3]) && settings[3].name === 'Guests' && settings[3].labels.join() === 'garage_2', { renamed, settings });
+  check('apply (0.37.1): helpers are made, and have their entity ids back, before any config is saved', at((c) => c[0] === 'helper' && c[2] === 'create') < at((c) => c[0] === 'saveConfig') && at((c) => c[0] === 'registry' && c[3].new_entity_id) < at((c) => c[0] === 'saveConfig'), w.calls.map((c) => c.slice(0, 3).join(' ')));
   check('apply: everything ticked done, nothing failed', r.failed.length === 0 && r.done.length === plan.filter((s) => s.tick).length, r);
 
   // ticked by the person: what was added since goes; a failure doesn't stop the rest
@@ -98,7 +101,8 @@ function pretendWriter(o = {}) {
     registry: (reg, op, data, o) => { calls.push(Object.assign({}, data)); return data.new_entity_id ? (o && 'fallback' in o ? Promise.resolve(o.fallback) : Promise.reject(new Error('taken'))) : Promise.resolve({}); },
   };
   const r = await restoreApply(restorePlan(target, {}), w);
-  check('apply: an entity id taken since by another: its settings go back on under the id it has now', r.failed.length === 0 && calls.length === 2 && calls[1].entity_id === 'input_boolean.guest_mode_2' && !('new_entity_id' in calls[1]) && calls[1].name === 'Guests', { r, calls });
+  check('apply: an entity id taken since by another: its settings go back on under the id it has now', r.failed.length === 0 && calls.length === 2 && calls[0].new_entity_id === 'input_boolean.guest_mode' && calls[1].entity_id === 'input_boolean.guest_mode_2' && !('new_entity_id' in calls[1]) && calls[1].name === 'Guests', { r, calls });
+  check('apply (0.37.1): ... and it is said: the helper came back under another entity id', r.notes.length === 1 && r.notes[0].why === 'id_taken' && r.notes[0].id === 'input_boolean.guest_mode' && r.notes[0].now === 'input_boolean.guest_mode_2', r.notes);
 })();
 
 // 0.22.2: a scene made in the UI is registered by the 'homeassistant' platform: gone and saved again, its registry
@@ -235,4 +239,80 @@ function pretendWriter(o = {}) {
   check('result: read again, what was not known is known (made: done), and what still differs is not done', by2.c.state === 'done' && by2.c.checked === true && by2.b.state === 'not' && by2.a.state === 'done' && !by2.a.checked, again);
   const none = restoreRecheck(rows, restorePlan(target, now));
   check('result: read again with nothing made, what was not known is not done', none.find((r) => /\.c$/.test(r.key)).state === 'not' && none.find((r) => /\.a$/.test(r.key)).state === 'done', none);
+})();
+
+// 0.37.1 (N06): the domain is part of who an entity is. A sensor and a binary sensor of one integration with one
+// unique id are two things: the one gone isn't taken for the other under a new name.
+(() => {
+  const reg = (id, extra) => Object.assign({ entity_id: id, platform: 'acme', unique_id: 'p1', name: null, icon: null, area_id: null, labels: [], categories: {} }, extra);
+  const target = { 'entity:sensor.power': reg('sensor.power', { labels: ['garage'] }) };
+  const now = { 'entity:binary_sensor.power_ok': reg('binary_sensor.power_ok') };
+  const plan = restorePlan(target, now), gone = plan.find((s) => s.key === 'entity:sensor.power');
+  check('N06 a binary sensor with the sensor\'s platform and unique id isn\'t the sensor renamed: the sensor is gone', !!gone && gone.change === 'gone' && !gone.now && !plan.some((s) => s.key === 'entity:sensor.power' && s.change === 'changed'), plan.map((s) => [s.key, s.change]));
+  const plan2 = restorePlan(target, { 'entity:sensor.power_w': reg('sensor.power_w') });
+  check('N06 ... while the sensor under a new entity id is the sensor, changed where it is', plan2.length === 1 && plan2[0].key === 'entity:sensor.power' && plan2[0].change === 'changed' && plan2[0].now.entity_id === 'sensor.power_w', plan2.map((s) => [s.key, s.change]));
+})();
+
+// 0.37.1 (N49, N08): what a config names is put back before it, and a config isn't saved naming what couldn't be.
+(async () => {
+  const auto = (id, cfg) => ({ dom: 'automation', entity_id: 'automation.' + id, id, cfg: Object.assign({ id, alias: id, triggers: [] }, cfg) });
+  const helper = { dom: 'input_boolean', id: 'guest', cfg: { name: 'Guest' } };
+  const hreg = { entity_id: 'input_boolean.guest', platform: 'input_boolean', unique_id: 'guest', name: null, icon: null, area_id: null, labels: [], categories: {} };
+  const target = {
+    'helper:input_boolean:guest': helper, 'entity:input_boolean.guest': hreg,
+    'automation:automation.uses': auto('uses', { actions: [{ action: 'light.turn_on', target: { entity_id: 'light.a' } }], conditions: [{ condition: 'state', entity_id: 'input_boolean.guest', state: 'on' }] }),
+    'automation:automation.tpl': auto('tpl', { actions: [{ delay: "{{ 5 if is_state('input_boolean.guest', 'on') else 1 }}" }] }),
+    'automation:automation.other': auto('other', { actions: [{ action: 'light.turn_on', target: { entity_id: 'light.b' } }] }),
+  };
+  const now = { 'automation:automation.uses': auto('uses', { actions: [] }), 'automation:automation.tpl': auto('tpl', { actions: [] }), 'automation:automation.other': auto('other', { actions: [] }) };
+  const plan = restorePlan(target, now), by = (k) => plan.find((s) => s.key === k);
+  check('N49 the plan: a config that names a helper being made again needs it (by a field or a template); one that doesn\'t, doesn\'t', canon(by('automation:automation.uses').needs) === canon(['helper:input_boolean:guest']) && canon(by('automation:automation.tpl').needs) === canon(['helper:input_boolean:guest']) && !by('automation:automation.other').needs, plan.map((s) => [s.key, s.needs]));
+  check('N49 the plan: the helper comes before the configs', plan.findIndex((s) => s.kind === 'helper') < plan.findIndex((s) => s.kind === 'automation'), plan.map((s) => s.key));
+  // the helper can't be made: what names it is left, the rest is put back
+  const w = pretendWriter({ fail: (op) => op === 'helper' });
+  const r = await restoreApply(plan, w);
+  check('N49 the helper not made: the configs that name it are not saved, and said with what they need; the one that doesn\'t is', r.held.map((h) => h.key).sort().join() === 'automation:automation.tpl,automation:automation.uses' && r.held[0].needs.join() === 'helper:input_boolean:guest' && w.calls.filter((c) => c[0] === 'saveConfig').map((c) => c[2]).join() === 'other', { held: r.held, calls: w.calls.map((c) => c.slice(0, 3)) });
+  const rows = restoreResult(plan, r), held = rows.find((x) => x.key === 'automation:automation.uses');
+  check('N49 ... in the result they are left (held), naming what they wait for by its name', held.state === 'held' && held.needs.join() === 'Guest' && rows.find((x) => x.key === 'helper:input_boolean:guest').state === 'not', rows);
+  // made, but its entity id is another's by then: the same
+  const w2 = pretendWriter();
+  w2.registry = (reg, op, data, o) => { w2.calls.push(['registry', reg, op, data]); return data.new_entity_id ? Promise.resolve(o && 'fallback' in o ? o.fallback : {}) : Promise.resolve({}); };
+  w2.find = (t) => Promise.resolve([{ entity_id: 'input_boolean.guest_2', platform: 'input_boolean', unique_id: 'guest_mode_2' }].find(t) || null);
+  const r2 = await restoreApply(restorePlan(target, now), w2);
+  check('N49 the helper made but its entity id refused (taken): what names the old id is not saved pointing at what has it now', r2.held.length === 2 && r2.notes.some((n) => n.why === 'id_taken' && n.now === 'input_boolean.guest_2') && w2.calls.filter((c) => c[0] === 'saveConfig').map((c) => c[2]).join() === 'other', { held: r2.held, notes: r2.notes });
+  // known when the plan is made: another thing has the helper's entity id now
+  const now3 = Object.assign({}, now, { 'entity:input_boolean.guest': Object.assign({}, hreg, { platform: 'template', unique_id: 'zzz' }) });
+  const plan3 = restorePlan(target, now3), u3 = plan3.find((s) => s.key === 'automation:automation.uses'), o3 = plan3.find((s) => s.key === 'automation:automation.other');
+  check('N49 its entity id already another thing\'s when the plan is made: the configs naming it are listed to look at, not ticked; the rest are', u3.how === 'manual' && u3.why === 'needs_id' && u3.tick === false && u3.ids.join() === 'input_boolean.guest' && o3.how === 'save' && o3.tick === true && plan3.find((s) => s.kind === 'helper').idTaken === 'input_boolean.guest', plan3.map((s) => [s.key, s.how, s.why]));
+})();
+
+(async () => {
+  const auto = (id, cfg) => ({ dom: 'automation', entity_id: 'automation.' + id, id, cfg: Object.assign({ id, alias: id, triggers: [] }, cfg) });
+  const byLabel = (extra) => auto('labelled', Object.assign({ actions: [{ action: 'light.turn_off', target: { label_id: ['garage', 'other'] } }] }, extra));
+  const same = auto('quiet', { actions: [{ action: 'light.turn_on', target: { label_id: 'garage' } }], description: 'not changed since' });
+  const ent = { entity_id: 'light.a', platform: 'hue', unique_id: 'a', name: null, icon: null, area_id: null, labels: ['garage', 'other'], categories: {} };
+  const target = { 'label:garage': { name: 'Garage' }, 'label:other': { name: 'Other' }, 'automation:automation.labelled': byLabel(), 'automation:automation.quiet': same, 'entity:light.a': ent };
+  const now = { 'label:other': { name: 'Other' }, 'automation:automation.labelled': byLabel({ description: 'edited' }), 'automation:automation.quiet': same, 'entity:light.a': Object.assign({}, ent, { labels: ['other'] }) };
+  check('labelsNamed: where Home Assistant types a label, one or a list', labelsNamed(byLabel().cfg).sort().join() === 'garage,other' && labelsNamed(same.cfg).join() === 'garage' && labelsNamed({ a: 'garage' }).length === 0);
+  const plan = restorePlan(target, now), quiet = plan.find((s) => s.key === 'automation:automation.quiet');
+  check('N07 the plan lists up front a config not otherwise changed that names a label being made again', !!quiet && quiet.how === 'relabel' && quiet.tick === true && quiet.needs.join() === 'label:garage' && quiet.labelIds.join() === 'garage' && plan.find((s) => s.key === 'automation:automation.labelled').needs.join() === 'label:garage', plan.map((s) => [s.key, s.how, s.needs]));
+  // the label comes back under a new id: the unchanged config gets it, in that field only, on what is there now
+  const w = pretendWriter();
+  const fresh = Object.assign({}, same.cfg, { description: 'edited a moment ago, elsewhere' });
+  const r = await restoreApply(plan, w, { readConfig: async () => fresh });
+  const saved = w.calls.find((c) => c[0] === 'saveConfig' && c[2] === 'quiet');
+  check('N07 the label back under a new id: the config gets it where it names the label, on a fresh read, and nothing else of it is touched', !!saved && saved[3].actions[0].target.label_id === 'garage_2' && saved[3].description === 'edited a moment ago, elsewhere' && r.done.includes('automation:automation.quiet'), saved);
+  // under the same id: nothing is written for it
+  const w0 = pretendWriter();
+  const reg0 = w0.registry;
+  w0.registry = (reg, op, data) => (reg === 'label' && op === 'create' ? (w0.calls.push(['registry', reg, op, data]), Promise.resolve({ label_id: 'garage' })) : reg0(reg, op, data));
+  let reads = 0;
+  const r0 = await restoreApply(restorePlan(target, now), w0, { readConfig: async () => { reads++; return same.cfg; } });
+  check('N07 the label back under its own id: the unchanged config is not read or written at all', reads === 0 && !w0.calls.some((c) => c[0] === 'saveConfig' && c[2] === 'quiet') && r0.done.includes('automation:automation.quiet'), { reads, calls: w0.calls.map((c) => c.slice(0, 3)) });
+  // (N08) the label can't be made: nothing is saved naming it, and it is put on nothing
+  const w8 = pretendWriter({ fail: (op, a) => op === 'registry' && a[0] === 'label' && a[1] === 'create' });
+  const r8 = await restoreApply(restorePlan(target, now), w8, { readConfig: async () => same.cfg });
+  const entCall = w8.calls.find((c) => c[0] === 'registry' && c[1] === 'entity');
+  check('N08 the label not made: the configs that name it are not saved with a label that isn\'t there, and are said', r8.held.map((h) => h.key).sort().join() === 'automation:automation.labelled,automation:automation.quiet' && !w8.calls.some((c) => c[0] === 'saveConfig'), { held: r8.held, calls: w8.calls.map((c) => c.slice(0, 3)) });
+  check('N08 ... and the label is put on nothing (the entity keeps the labels that are there)', !entCall || !(entCall[3].labels || []).includes('garage'), entCall);
 })();

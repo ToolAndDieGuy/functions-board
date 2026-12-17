@@ -49,6 +49,13 @@ check('worth a look alone is no tag (Problems says it on the function\'s page)',
   const now = (a, b, c) => ({ 'automation.a': a, 'automation.b': b, 'automation.c': c });
   const ref = snapOn({ items: { 'automation.a': { dom: 'automation', on: true }, 'automation.b': { dom: 'automation', on: false }, 'automation.c': { dom: 'automation', on: true }, 'script.s': { dom: 'script', on: true }, 'automation.old': { dom: 'automation' } } });
   check('0.37.0 a version says which automations were on (only automations, only where it says)', JSON.stringify(ref) === '{"automation.a":true,"automation.b":false,"automation.c":true}' && snapOn({ items: { 'automation.a': { dom: 'automation' } } }) === null && snapOn(null) === null, ref);
+  // (0.37.1, N35) by the entity ids they have now: one renamed since is the version's still, one gone is left out
+  const live = { 'automation.a': 'automation.a_renamed', 'automation.b': 'automation.b', 'automation.c': null };
+  const byLive = snapOn({ items: { 'automation.a': { dom: 'automation', on: true }, 'automation.b': { dom: 'automation', on: false }, 'automation.c': { dom: 'automation', on: true } } }, (k) => live[k]);
+  check('0.37.1 ... by the entity ids they have now: a renamed one under its new id, a gone one left out', JSON.stringify(byLive) === '{"automation.a_renamed":true,"automation.b":false}', byLive);
+  const off2 = { 'automation.a_renamed': false, 'automation.b': false }, old = snapOn({ items: { 'automation.a': { dom: 'automation', on: true }, 'automation.b': { dom: 'automation', on: false } } });
+  check('0.37.1 ... so one renamed since and switched off is seen to differ from the version, and can be put back as it has it (by its old id it dropped out: "as saved")',
+    onState(off2, null, byLive).state === 'partly' && onState(off2, null, byLive).toRef.on.join() === 'automation.a_renamed' && onState(off2, null, old).state === 'saved', [onState(off2, null, byLive), onState(off2, null, old)]);
   check('0.37.0 all on is on, whatever a version says', onState(now(true, true, true), null, ref).state === 'on' && onState(now(true, true, true), ['automation.a'], null).state === 'on');
   const paused = onState(now(false, false, false), ['automation.a', 'automation.c'], ref);
   check('0.37.0 paused is the board\'s own Pause still as it left things: all off, and what it turned off still off', paused.state === 'paused' && paused.back.join() === 'automation.a,automation.c', paused);

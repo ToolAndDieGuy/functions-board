@@ -368,8 +368,8 @@
  {
   "name": "rules: a quick node suite left out of CI",
   "file": ".github/workflows/validate.yml",
-  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames|drawer|tune$|steps|uses|health|cause|impact|bundles|labels|change|router|home$|loose|tpltrue|outline|timeline|inspector|laywork|offload'",
-  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|restore|recorder|boardsync|frames|drawer|tune$|steps|uses|health|cause|impact|bundles|labels|change|router|home$|loose|tpltrue|outline|timeline|inspector|laywork|offload'",
+  "find": "--only 'selftest|static|wiring|import|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|identity|restore|recorder|boardsync|frames|drawer|tune$|steps|uses|health|cause|impact|bundles|labels|change|router|home$|loose|tpltrue|outline|timeline|inspector|laywork|offload'",
+  "replace": "--only 'selftest|static|wiring|problems|sandbox|builder|tpl$|replace|kit|ver_diff|snapshot_yaml|clock|link|store|writer|homesnap|identity|restore|recorder|boardsync|frames|drawer|tune$|steps|uses|health|cause|impact|bundles|labels|change|router|home$|loose|tpltrue|outline|timeline|inspector|laywork|offload'",
   "suite": "static",
   "expect": "every quick node suite runs in CI"
  },
@@ -2797,7 +2797,7 @@
  {
   "name": "builders: a saved recipe is never found by its id",
   "file": "custom_components/functions_board/frontend/ui/builders.js",
-  "find": "      const e = await this._w.find((x) => x.platform === 'automation' && String(x.unique_id) === String(oid), 6000);\n      return e ? e.entity_id : null;",
+  "find": "      const e = await this._w.find((x) => isIdentity(x, 'automation', 'automation', oid), 6000);\n      return e ? e.entity_id : null;",
   "replace": "      return null;",
   "suite": "board-regress",
   "only": "0.16.2 a recipe tried",
@@ -4142,8 +4142,8 @@
  {
   "name": "restore: renamed since is given its old entity id back (0.22.2)",
   "file": "custom_components/functions_board/frontend/lib/restore.js",
-  "find": "        if (!s.now && eid !== id && s.target) msg.new_entity_id = id;",
-  "replace": "        if (eid !== id && s.target) msg.new_entity_id = id;",
+  "find": "        if (!s.now && eid !== id && s.target && !taken.has(id)) msg.new_entity_id = id;",
+  "replace": "        if (eid !== id && s.target && !taken.has(id)) msg.new_entity_id = id;",
   "suite": "restore",
   "expect": "apply: its config is saved under its id, never deleted, and its settings go on the entity id it has now"
  },
@@ -11473,7 +11473,7 @@
  {
   "name": "result: read again, what still differs is called done (0.37.1)",
   "file": "custom_components/functions_board/frontend/lib/restore.js",
-  "find": "state: still.has(r.key) ? (r.state === 'skipped' ? 'skipped' : 'not') : 'done', checked: true",
+  "find": "state: still.has(r.key) ? (r.state === 'skipped' || r.state === 'held' ? r.state : 'not') : 'done', checked: true",
   "replace": "state: 'done', checked: true",
   "suite": "restore",
   "expect": "result: read again, what was not known is known"
@@ -11489,7 +11489,7 @@
  {
   "name": "put back: a part not done is a toast again (0.37.1)",
   "file": "custom_components/functions_board/frontend/ui/snaps.js",
-  "find": "      if (!res.failed.length && !(res.skipped || []).length) { this._toast(said); return; }",
+  "find": "      if (!res.failed.length && !(res.skipped || []).length && !(res.held || []).length && !(res.notes || []).some((n) => n.why === 'id_taken')) { this._toast(said); return; }",
   "replace": "      if (said) { this._toast(said); return; }",
   "suite": "board-regress",
   "expect": "0.37.1 not all put back: a list",
@@ -11511,5 +11511,220 @@
   "replace": "(anonymise && x.kind !== 'action' ? { at: new Date(x.at).toISOString(), kind: x.kind,",
   "suite": "link",
   "expect": "an action that threw is carried by its name and code"
+ },
+ {
+  "name": "identity: the entity id looked at before who it is (0.37.1, N01)",
+  "file": "custom_components/functions_board/frontend/lib/identity.js",
+  "find": "  if (mine.length === 1) return mine[0].entity_id === key ?",
+  "replace": "  if (there) return { state: 'same', id: key, holder: null };\n  if (mine.length === 1) return mine[0].entity_id === key ?",
+  "suite": "identity",
+  "expect": "renamed, and its old entity id taken by another"
+ },
+ {
+  "name": "identity: what has its old id now is taken for it (0.37.1, N01)",
+  "file": "custom_components/functions_board/frontend/lib/identity.js",
+  "find": "  return there ? { state: 'reused', id: null, holder: key } : { state: 'missing', id: null, holder: null };\n}",
+  "replace": "  return there ? { state: 'same', id: key, holder: null } : { state: 'missing', id: null, holder: null };\n}",
+  "suite": "identity",
+  "expect": "gone, and its entity id another's now"
+ },
+ {
+  "name": "identity: the domain isn't part of who it is (0.37.1, N06)",
+  "file": "custom_components/functions_board/frontend/lib/identity.js",
+  "find": "e && domainOf(e.entity_id) === dom && e.platform === platform",
+  "replace": "e && e.platform === platform",
+  "suite": "identity",
+  "expect": "one unique id in two domains of one integration"
+ },
+ {
+  "name": "identity: the platform isn't part of who it is (0.37.1)",
+  "file": "custom_components/functions_board/frontend/lib/identity.js",
+  "find": "domainOf(e.entity_id) === dom && e.platform === platform && e.unique_id != null",
+  "replace": "domainOf(e.entity_id) === dom && e.unique_id != null",
+  "suite": "identity",
+  "expect": "isIdentity: the domain, the platform and the unique id"
+ },
+ {
+  "name": "identity: one set up in YAML is looked for by an id (0.37.1)",
+  "file": "custom_components/functions_board/frontend/lib/identity.js",
+  "find": "const uid = saved.yaml || saved.id == null || saved.id === '' ? null : String(saved.id);",
+  "replace": "const uid = saved.id == null || saved.id === '' ? null : String(saved.id);",
+  "suite": "identity",
+  "expect": "by its entity id, and said to be by name"
+ },
+ {
+  "name": "identity: two answering to one identity, the first is taken (0.37.1)",
+  "file": "custom_components/functions_board/frontend/lib/identity.js",
+  "find": "  if (mine.length > 1) return { state: 'ambiguous', id: null, holder: null, ids: mine.map((e) => e.entity_id) };\n",
+  "replace": "",
+  "suite": "identity",
+  "expect": "two entities answering to one identity: ambiguous"
+ },
+ {
+  "name": "identity: a part of a longer entity id counts as named (0.37.1)",
+  "file": "custom_components/functions_board/frontend/lib/identity.js",
+  "find": "${esc}($|[^A-Za-z0-9_])`)",
+  "replace": "${esc}`)",
+  "suite": "identity",
+  "expect": "namesId: not a part of a longer id"
+ },
+ {
+  "name": "restore: a sensor and a binary sensor with one unique id are one thing (0.37.1, N06)",
+  "file": "custom_components/functions_board/frontend/lib/restore.js",
+  "find": " && domainOf(k.slice(k.indexOf(':') + 1)) === domainOf(nk.slice(nk.indexOf(':') + 1));",
+  "replace": ";",
+  "suite": "restore",
+  "expect": "N06 a binary sensor with the sensor's platform and unique id isn't the sensor renamed"
+ },
+ {
+  "name": "restore: configs are saved before the helpers they name (0.37.1, N49)",
+  "file": "custom_components/functions_board/frontend/lib/restore.js",
+  "find": "const KINDS = ['label', 'category', 'helper', 'entry', 'automation', 'script', 'scene', 'entity', 'device', 'area', 'board'];",
+  "replace": "const KINDS = ['label', 'category', 'automation', 'script', 'scene', 'helper', 'entry', 'entity', 'device', 'area', 'board'];",
+  "suite": "restore",
+  "expect": "N49 the plan: the helper comes before the configs"
+ },
+ {
+  "name": "restore: a config is saved though what it names wasn't put back (0.37.1, N08, N49)",
+  "file": "custom_components/functions_board/frontend/lib/restore.js",
+  "find": "      if (miss.length) { held.push({ key: s.key, name: s.name, needs: miss }); continue; }",
+  "replace": "",
+  "suite": "restore",
+  "expect": "N49 the helper not made: the configs that name it are not saved"
+ },
+ {
+  "name": "restore: a helper whose entity id was refused isn't held against what names it (0.37.1, N49)",
+  "file": "custom_components/functions_board/frontend/lib/restore.js",
+  "find": "              if (ok === false) { bad.add(s.key); taken.add(s.entity);",
+  "replace": "              if (ok === false) { taken.add(s.entity);",
+  "suite": "restore",
+  "expect": "N49 the helper made but its entity id refused"
+ },
+ {
+  "name": "restore: a config naming an id that is another's now is ticked to save (0.37.1, N49)",
+  "file": "custom_components/functions_board/frontend/lib/restore.js",
+  "find": "    if (taken.length) Object.assign(s, { how: 'manual', why: 'needs_id', tick: false, ids: taken.map((h) => h.idTaken) });\n",
+  "replace": "",
+  "suite": "restore",
+  "expect": "N49 its entity id already another thing's when the plan is made"
+ },
+ {
+  "name": "restore: a template naming the helper isn't seen to need it (0.37.1, N49)",
+  "file": "custom_components/functions_board/frontend/lib/restore.js",
+  "find": ".concat(helperMake.filter((h) => h.entity && namesId(cfg, h.entity)).map((h) => h.key));",
+  "replace": ".concat(helperMake.filter((h) => h.entity && JSON.stringify(cfg).includes('\"' + h.entity + '\"')).map((h) => h.key));",
+  "suite": "restore",
+  "expect": "N49 the plan: a config that names a helper being made again needs it"
+ },
+ {
+  "name": "restore: an unchanged config naming a label made again isn't in the plan (0.37.1, N07)",
+  "file": "custom_components/functions_board/frontend/lib/restore.js",
+  "find": "  if (!labelMake.length) return;\n",
+  "replace": "  if (labelMake.length) return;\n",
+  "suite": "restore",
+  "expect": "N07 the plan lists up front a config not otherwise changed"
+ },
+ {
+  "name": "restore: the label's new id goes into the config as the plan read it (0.37.1, N07)",
+  "file": "custom_components/functions_board/frontend/lib/restore.js",
+  "find": "const cur = ctx.readConfig ? await ctx.readConfig(s.kind, n.id) : n.cfg;",
+  "replace": "const cur = n.cfg;",
+  "suite": "restore",
+  "expect": "N07 the label back under a new id"
+ },
+ {
+  "name": "restore: an unchanged config is read though the label kept its id (0.37.1, N07)",
+  "file": "custom_components/functions_board/frontend/lib/restore.js",
+  "find": "        if (!s.labelIds.some((l) => labels[l] && labels[l] !== l)) { done.push(s.key); continue; }\n",
+  "replace": "",
+  "suite": "restore",
+  "expect": "N07 the label back under its own id"
+ },
+ {
+  "name": "restore: a label that couldn't be made is put on things anyway (0.37.1, N08)",
+  "file": "custom_components/functions_board/frontend/lib/restore.js",
+  "find": "(list || []).filter((l) => !dead.has(l)).map((l) => labels[l] || l);",
+  "replace": "(list || []).map((l) => labels[l] || l);",
+  "suite": "restore",
+  "expect": "N08 ... and the label is put on nothing"
+ },
+ {
+  "name": "restore: a label that failed isn't held against what names it (0.37.1, N08)",
+  "file": "custom_components/functions_board/frontend/lib/restore.js",
+  "find": "      failed.push({ key: s.key, name: s.name, error: errOf(e), unsure: isUnsure(e) });\n      bad.add(s.key);",
+  "replace": "      failed.push({ key: s.key, name: s.name, error: errOf(e), unsure: isUnsure(e) });",
+  "suite": "restore",
+  "expect": "N08 the label not made"
+ },
+ {
+  "name": "home: a version's on and off by the entity ids of then (0.37.1, N35)",
+  "file": "custom_components/functions_board/frontend/lib/home.js",
+  "find": "    const id = liveOf ? liveOf(k, it) : k;\n",
+  "replace": "    const id = k;\n",
+  "suite": "home",
+  "expect": "by the entity ids they have now: a renamed one under its new id"
+ },
+ {
+  "name": "versions: a saved item is whatever has its old entity id (0.37.1, N01)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "    _liveOf(k, it) {\n      const r = this._identOf(k, it);",
+  "replace": "    _liveOf(k, it) {\n      if (this._hass.states[k] || this._entMap.has(k)) return k;\n      const r = this._identOf(k, it);",
+  "suite": "board-regress",
+  "only": "0.37.1 Make active: an automation renamed",
+  "expect": "0.37.1 the other automation is not written over"
+ },
+ {
+  "name": "versions: what has an item's old entity id is passed over as in the version (0.37.1, N01)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "(!ver.has(k) || other.has(k))) };",
+  "replace": "!ver.has(k)) };",
+  "suite": "board-regress",
+  "only": "0.37.1 Make active: an automation renamed",
+  "expect": "0.37.1 the one that has its old entity id now is what it is"
+ },
+ {
+  "name": "versions: what names an id that is another's isn't known when the plan is made (0.37.1, N49)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "      plan.held = plan.taken.length ? plan.write.concat(plan.recreate).filter(",
+  "replace": "      plan.held = plan.taken.length < 0 ? plan.write.concat(plan.recreate).filter(",
+  "suite": "board-regress",
+  "only": "0.37.1 Make active: a helper whose entity id",
+  "expect": "0.37.1 the review says it up front"
+ },
+ {
+  "name": "versions: an id that is another's isn't said in the review (0.37.1, N49)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "        + ((plan.taken || []).length ? `<div class=\"dwarn vtaken\">",
+  "replace": "        + ((plan.taken || []).length < 0 ? `<div class=\"dwarn vtaken\">",
+  "suite": "board-regress",
+  "only": "0.37.1 Make active: a helper whose entity id",
+  "expect": "0.37.1 the review says it up front"
+ },
+ {
+  "name": "versions: a helper back under a new entity id isn't said afterwards (0.37.1, N49)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "      (plan.taken || []).forEach((k) => fail(T('ver_taken', { name: name(k), id: k })));\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.37.1 Make active: a helper whose entity id",
+  "expect": "0.37.1 ... which is said"
+ },
+ {
+  "name": "versions: what was held isn't said afterwards (0.37.1, N49)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "      (plan.held || []).forEach((k) => fail(T('ver_held',",
+  "replace": "      [].forEach((k) => fail(T('ver_held',",
+  "suite": "board-regress",
+  "only": "0.37.1 Make active: a helper whose entity id",
+  "expect": "0.37.1 ... which is said"
+ },
+ {
+  "name": "put back: a config only named for a label's new id isn't said as that (0.37.1, N07)",
+  "file": "custom_components/functions_board/frontend/ui/snaps.js",
+  "find": ": s.how === 'relabel' ? T('snap_rs_relabel') : s.idTaken",
+  "replace": ": s.idTaken",
+  "suite": "board-regress",
+  "only": "0.37.1 Put back: a label back under a new id",
+  "expect": "0.37.1 the review lists the label to make again"
  }
 ]

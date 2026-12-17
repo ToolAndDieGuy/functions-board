@@ -34,9 +34,16 @@ export function offWords(off, n) {
 
 // (0.37.0) Which of a function's automations a saved version says were on: { entity_id: true | false }, or null when
 // it doesn't say (a version saved before versions kept this).
-export function snapOn(snap) {
+// (0.37.1, N35) liveOf(key, item): the entity id it has now, or null when it isn't there. Given, the answer is by
+// those ids: an automation renamed since the version is still the version's (by its old id it dropped out, and the
+// function read "Partly on" for ever); one that is gone is left out.
+export function snapOn(snap, liveOf) {
   const out = {};
-  Object.entries((snap && snap.items) || {}).forEach(([k, it]) => { if (it && it.dom === 'automation' && typeof it.on === 'boolean') out[k] = it.on; });
+  Object.entries((snap && snap.items) || {}).forEach(([k, it]) => {
+    if (!it || it.dom !== 'automation' || typeof it.on !== 'boolean') return;
+    const id = liveOf ? liveOf(k, it) : k;
+    if (id) out[id] = it.on;
+  });
   return Object.keys(out).length ? out : null;
 }
 // (0.37.0) Where a function's automations stand against what is defined for them. A defined arrangement is: all on;

@@ -309,7 +309,8 @@ export const snapsPart = {
       const fields = s.change === 'changed' && s.target && s.now && (s.kind === 'entity' || s.kind === 'device' || s.kind === 'area')
         ? ['labels', 'categories', 'name', 'icon', 'area_id'].filter((k) => (k in s.target || k in s.now) && canon(norm0(s.target[k])) !== canon(norm0(s.now[k]))) : [];
       const fw = { labels: T('snap_f_labels'), categories: T('snap_f_categories'), name: T('snap_f_name'), icon: T('snap_f_icon'), area_id: T('snap_f_area') };
-      const what = s.how === 'manual' ? (s.why === 'reused_id' ? T('snap_rs_reused') : T('snap_rs_entry_gone')) : s.change === 'added' ? (s.how === 'registry' ? T('snap_rs_labelled') : T('snap_rs_new')) : s.change === 'gone' ? T('snap_rs_gone')
+      const what = s.how === 'manual' ? (s.why === 'reused_id' ? T('snap_rs_reused') : s.why === 'needs_id' ? T('snap_rs_needs_id', { id: (s.ids || []).join(', ') }) : T('snap_rs_entry_gone'))
+        : s.how === 'relabel' ? T('snap_rs_relabel') : s.idTaken ? T('snap_rs_id_taken', { id: s.idTaken }) : s.change === 'added' ? (s.how === 'registry' ? T('snap_rs_labelled') : T('snap_rs_new')) : s.change === 'gone' ? T('snap_rs_gone')
         : fields.length ? T('snap_rs_changed_f', { what: fields.map((k) => fw[k]).join(', ') }) : T('snap_rs_changed');
       return { name, what, kind: s.kind };
     },
@@ -391,18 +392,23 @@ export const snapsPart = {
         const rows = of(st);
         if (!rows.length) return '';
         return section({ key: 'res-' + st, title: html`${title} ${raw(tag(String(rows.length), tone))}`,
-          body: (lead ? `<p class="muted">${esc(lead)}</p>` : '') + rows.map((x) => row({ key: x.key, cls: 'resrow', title: html`${x.name}`, sub: html`${[x.why, x.note === 'label_template' ? T('res_note_tpl') : '', x.checked && st === 'done' ? T('res_row_checked') : ''].filter(Boolean).join(' ')}` })).join('') });
+          body: (lead ? `<p class="muted">${esc(lead)}</p>` : '') + rows.map((x) => row({ key: x.key, cls: 'resrow', title: html`${x.name}`, sub: html`${this._resultWhy(x, st)}` })).join('') });
       };
       m.innerHTML = dialog({ cls: 'resdlg', wide: true, icon: 'mdi:clipboard-list-outline', help: r.help, title: esc(r.title), lead: esc(r.lead),
-        body: sec('not', T('res_not'), '', 'red') + sec('unknown', T('res_unknown'), T('res_unknown_lead'), 'amber') + sec('skipped', T('res_skipped'), T('res_skipped_lead'), 'neutral') + sec('done', T('res_done'), '', 'green')
+        body: sec('not', T('res_not'), '', 'red') + sec('unknown', T('res_unknown'), T('res_unknown_lead'), 'amber') + sec('held', T('res_held'), T('res_held_lead'), 'amber') + sec('skipped', T('res_skipped'), T('res_skipped_lead'), 'neutral') + sec('done', T('res_done'), '', 'green')
           + `<p class="dval" role="status">${esc(r.said)}</p>`,
         foot: dialogFoot({ cancel: 'close', left: [btn({ kind: 'text', act: 'res-copy', icon: 'mdi:content-copy', text: T('res_copy') })].concat(r.check ? [btn({ kind: 'text', act: 'res-check', icon: 'mdi:refresh', text: T('res_check'), title: T('res_check_tip') })] : []) }) });
     },
+    // a row's second line: what Home Assistant said, what it waits for, what to check
+    _resultWhy(x, st) {
+      return [x.why, (x.needs || []).length ? T('res_needs', { names: x.needs.join(', ') }) : '', x.note === 'label_template' ? T('res_note_tpl') : x.note === 'id_taken' ? T('res_note_id', { id: x.id, now: x.now }) : '',
+        x.checked && st === 'done' ? T('res_row_checked') : ''].filter(Boolean).join(' ');
+    },
     _resultText() {
-      const r = this._snres, words = { not: T('res_not'), unknown: T('res_unknown'), skipped: T('res_skipped'), done: T('res_done') };
-      return [r.title, r.lead].concat(['not', 'unknown', 'skipped', 'done'].flatMap((st) => {
+      const r = this._snres, words = { not: T('res_not'), unknown: T('res_unknown'), held: T('res_held'), skipped: T('res_skipped'), done: T('res_done') };
+      return [r.title, r.lead].concat(['not', 'unknown', 'held', 'skipped', 'done'].flatMap((st) => {
         const rows = r.rows.filter((x) => x.state === st);
-        return rows.length ? ['', `${words[st]} (${rows.length})`].concat(rows.map((x) => `- ${x.name}${x.why ? ': ' + x.why : ''}`)) : [];
+        return rows.length ? ['', `${words[st]} (${rows.length})`].concat(rows.map((x) => { const why = this._resultWhy(x, st); return `- ${x.name}${why ? ': ' + why : ''}`; })) : [];
       })).join('\n');
     },
     async _resultCopy() {
@@ -453,6 +459,8 @@ export const snapsPart = {
           return;
         }
         res = await restoreApply(steps, this._w, {
+          // (0.37.1) a label's new id goes into a config as that config is now, not as it was when the plan was made
+          readConfig: (dom, cid) => this._api('GET', `config/${dom}/config/${encodeURIComponent(cid)}`),
           setBoard: (d) => { this._data.functions = d.functions.slice(); this._data.layouts = this._cleanLayouts(d.layouts); this._save(); },
           setChecks: (byLabel) => { new Set([...Object.keys(this._data.checks || {}), ...Object.keys(byLabel)]).forEach((l) => this._setChecks(l, byLabel[l] || [])); },
         });
@@ -476,7 +484,7 @@ export const snapsPart = {
         + (notes.length ? ' ' + P('snap_rs_tpl', notes.length, { list: notes.slice(0, 3).join(', ') }) : '');
       // (0.37.1) anything not done, not known or left: all of it in a dialog to read, copy and check again, where
       // the toast named three and was gone
-      if (!res.failed.length && !(res.skipped || []).length) { this._toast(said); return; }
+      if (!res.failed.length && !(res.skipped || []).length && !(res.held || []).length && !(res.notes || []).some((n) => n.why === 'id_taken')) { this._toast(said); return; }
       const id = r.id, meta = (r.list || []).find((x) => x.id === id), when = meta ? this._snapWhen(meta.at) : '';
       this._resultOpen({ title: T('snap_res_title'), lead: T('snap_res_lead', { when }), help: 'snapshots#when-not-all-of-it-is-put-back', rows: restoreResult(steps, res),
         check: async (rows) => { const [snap, now] = await Promise.all([this._snaps.get(id), this._snaps.current()]); return restoreRecheck(rows, restorePlan(snap.items || {}, now)); } });
