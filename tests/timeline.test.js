@@ -71,6 +71,12 @@ const { check } = require('./lib/check');
   check('of an automation\'s runs, the latest one before the change is its cause: not an earlier one, not one after', ids(tlDebugChain(two, two[2])) === 'run:a2,st:x', ids(tlDebugChain(two, two[2])));
   check('a change a person made with no call or test just before it stands alone', ids(tlDebugChain([{ id: 'call:far', kind: 'call', t: 0, ents: ['light.x'] }, { id: 'st:y', kind: 'state', t: 9000, key: 'light.x', by: by('user') }], { id: 'st:y', kind: 'state', t: 9000, key: 'light.x', by: by('user') })) === 'st:y');
   check('nothing recorded: the row alone', ids(tlDebugChain(null, E[1])) === 'st:door' && ids(tlDebugChain([], E[1])) === 'st:door');
+  // (0.37.2, N33) a run logged a moment after the change it made is taken only when there is none at or before, and
+  // then it is a guess
+  const near = [{ id: 'run:b1', kind: 'run', t: 4000, key: 'automation.a' }, { id: 'st:z', kind: 'state', t: 5000, key: 'light.x', by: by('auto', 'automation.a') }, { id: 'run:b2', kind: 'run', t: 5100, key: 'automation.a' }];
+  const c1 = tlDebugChain(near, near[1]), c2 = tlDebugChain(near.slice(1), near[1]);
+  check('0.37.2 N33 the newest run at or before the change is its cause, over one a moment after', ids(c1) === 'run:b1,st:z' && c1.guess.length === 0, [ids(c1), c1.guess]);
+  check('0.37.2 N33 ... one a moment after only when there is none, and said as a guess', ids(c2) === 'run:b2,st:z' && c2.guess.join() === 'run:b2', [ids(c2), c2.guess]);
 }
 
 {

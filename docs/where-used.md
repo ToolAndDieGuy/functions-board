@@ -25,7 +25,9 @@ script, scene or device, in the drawer:
 Each line jumps to that function, opens the automation in Home Assistant, or opens the dashboard.
 
 It only reads, and **it never says something is safe to remove**, because it can't see everything: another integration
-may use it, or you may use it by hand. It says what it looked through.
+may use it, or you may use it by hand. It says what it looked through. When something couldn't be read (an automation,
+a dashboard, what a helper reads, Node-RED's flows), it says which: more may use it there, and nothing found then
+doesn't mean nothing uses it.
 
 ## What it looks through
 

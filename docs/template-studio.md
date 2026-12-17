@@ -48,7 +48,8 @@ was.
   came in (`value`, `value_json`), or a script's fields. Those have no value until it runs, so Explain says so (it
   isn't an error) and offers two ways to give them one: **Use its last run** takes them from the newest run Home
   Assistant kept for that automation or script, and **Type them** takes values you write as JSON, started for you
-  with the shape of each. The template and every step are then worked out with them.
+  with the shape of each. The template and every step are then worked out with them. A run's values are as the run
+  ended: a variable a step set has its last value there, not the one it had when that step ran.
 - **What if…**: how it comes out when something it reads has no value. **Try each one as unavailable** renders the
   template once for each entity it reads, as though that one were unavailable: the quickest way to find the one that
   stops it or makes it give a wrong answer. Below it, pick one entity and type a state to try. Home Assistant works

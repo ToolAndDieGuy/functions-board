@@ -2298,6 +2298,8 @@ export class FunctionsBoard extends HTMLElement {
     }
 
     _isOn(id) { const st = this._hass.states[id]; return !!st && st.state === 'on'; }
+    // (0.37.2, N46) on, off, or neither (null: unavailable, unknown, no state): one that is neither isn't counted as off
+    _onOff(id) { const st = this._hass.states[id]; return st && st.state === 'on' ? true : st && st.state === 'off' ? false : null; }
     _pauseState() {
       const m = this._model;
       if (!m) return null;
@@ -2312,8 +2314,10 @@ export class FunctionsBoard extends HTMLElement {
     _offState() {
       const p = this._ver ? null : this._pauseState();
       if (!p) return null;
-      const ids = p.ids.filter((id) => this._hass.states[id]), off = ids.filter((id) => !this._isOn(id));
-      return off.length ? { n: ids.length, off } : null;
+      // (0.37.2, N46) one unavailable is neither: said apart, not counted as off
+      const ids = p.ids.filter((id) => this._hass.states[id]), known = ids.filter((id) => this._onOff(id) != null);
+      const off = known.filter((id) => !this._onOff(id)), na = ids.filter((id) => this._onOff(id) == null);
+      return off.length || na.length ? { n: known.length, off, na } : null;
     }
     // (0.37.0) where the function's automations stand (lib/home.js onState) against what is defined for them: all on,
     // the board's own Pause, or the version the function was last saved as or made from (which says which were on)
@@ -2321,8 +2325,9 @@ export class FunctionsBoard extends HTMLElement {
       const p = this._ver ? null : this._pauseState();
       if (!p) return null;
       const now = {}, label = this._model.label, ref = this._onRef && this._onRef.label === label ? this._onRef : null;
-      p.ids.forEach((id) => { if (this._hass.states[id]) now[id] = this._isOn(id); });
-      return Object.assign(onState(now, p.paused, ref && ref.on), { ids: Object.keys(now), ref, label });
+      p.ids.forEach((id) => { if (this._hass.states[id]) now[id] = this._onOff(id); });
+      // (ids: the ones on or off, what Pause, Resume and the choices act on; one unavailable is left alone)
+      return Object.assign(onState(now, p.paused, ref && ref.on), { ids: Object.keys(now).filter((k) => now[k] != null), ref, label });
     }
     // ... that version, read once it's needed (some are off) and again after a version is saved, made active or deleted
     async _onRefLoad(label) {
@@ -2339,11 +2344,12 @@ export class FunctionsBoard extends HTMLElement {
       if (this._model && this._model.label === label) this._renderPause();
     }
     _onRefDrop(label) { if (this._onRef && this._onRef.label === label) { this._onRef = null; this._renderPause(); } }
-    _offSig(o, s) { return o ? o.off.length + '/' + o.n + (s && s.state === 'saved' ? '/' + s.ref.id : '') : ''; }
+    _offSig(o, s) { return o ? o.off.length + '/' + o.n + '/' + o.na.length + (s && s.state === 'saved' ? '/' + s.ref.id : '') : ''; }
     _offChip() {
       const o = this._offState(), s = o && this._onNow(), saved = !!s && s.state === 'saved';
-      const words = o ? offWords(o.off.length, o.n) + (saved ? T('off_as_saved') : '') : '';
-      return `<span class="offslot" data-sig="${esc(this._offSig(o, s))}">${o ? `<button class="offchip" data-act="off-list" aria-haspopup="menu" data-short="${esc(o.off.length >= o.n ? T('off_short_all') : T('off_short', { k: o.off.length, n: o.n }))}" title="${esc(saved ? T('off_chip_saved_t', { name: s.ref.name }) : T('off_chip_t'))}"><ha-icon icon="mdi:power-off"></ha-icon><span>${esc(words)}</span></button>` : ''}</span>`;
+      const words = o ? offWords(o.off.length, o.n, o.na.length) + (saved ? T('off_as_saved') : '') : '';
+      const short = !o ? '' : !o.off.length ? P('home_na', o.na.length) : o.off.length >= o.n ? T('off_short_all') : T('off_short', { k: o.off.length, n: o.n });
+      return `<span class="offslot" data-sig="${esc(this._offSig(o, s))}">${o ? `<button class="offchip" data-act="off-list" aria-haspopup="menu" data-short="${esc(short)}" title="${esc(saved ? T('off_chip_saved_t', { name: s.ref.name }) : T('off_chip_t'))}"><ha-icon icon="mdi:power-off"></ha-icon><span>${esc(words)}</span></button>` : ''}</span>`;
     }
     // ... kept in step as automations are turned on and off (from _renderPause, which every state change reaches)
     _renderOff() {
@@ -2357,7 +2363,8 @@ export class FunctionsBoard extends HTMLElement {
     // which they are: a menu, each one going to its box
     _offList(el) {
       const o = this._offState();
-      if (o) this._menu(el, o.off.map((id) => ({ act: 'off-pick', icon: 'mdi:robot-off-outline', text: this._boxName(id), data: { k: id } })), T('off_menu'));
+      if (o) this._menu(el, o.off.map((id) => ({ act: 'off-pick', icon: 'mdi:robot-off-outline', text: this._boxName(id), data: { k: id } }))
+        .concat(o.na.map((id) => ({ act: 'off-pick', icon: 'mdi:help-circle-outline', text: T('off_na_item', { name: this._boxName(id) }), data: { k: id } }))), T('off_menu'));
     }
     // The toolbar's button says what can be done from where the automations stand: Pause while they are all on (or as
     // a saved version has them, with some on); Resume only while the board's own Pause holds, since that is the one
@@ -4264,6 +4271,11 @@ export class FunctionsBoard extends HTMLElement {
       const looked = { logic: ids.length, read, helpers: helpersOk, nodered: groups.length > 0, nrMissed, nrWhy: nrMissed ? (nrOn ? 'read' : 'off') : null, dashboards: o.dash ? dashboards.length : null, dashMissed, srcUnread: srcUnread.length };
       looked.complete = read === ids.length && (this._storeMode !== 'shared' || helpersOk) && !dashMissed && !nrMissed && !srcUnread.length;
       return { uses, logic, dashboards, sources, looked };
+    }
+    // (0.36.4, B08; 0.37.2 for Where used too, N51) what couldn't be read of a _usesRead's look, in words ('' when all was)
+    _lookedMissed(looked) {
+      return [looked.read < looked.logic ? P('hh_missed_logic', looked.logic - looked.read) : '', this._storeMode === 'shared' && !looked.helpers ? T('hh_missed_helpers') : '', looked.srcUnread ? P('hh_missed_src', looked.srcUnread) : '',
+        looked.dashMissed ? P('hh_missed_dash', looked.dashMissed) : '', looked.nrMissed ? (looked.nrWhy === 'read' ? T('hh_missed_nr_read') : T('hh_missed_nr')) : ''].filter(Boolean).join(', ');
     }
     // every dashboard's config, read only (0.25.0; Replace reads them the same way): the default one and those listed.
     // One Home Assistant makes by itself has no config: left out
