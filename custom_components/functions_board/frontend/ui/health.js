@@ -361,7 +361,14 @@ export const healthPart = {
       let missed = 0;
       // the sensors: when each was last on, from the listener, the recorder's week, and now
       const sens = Object.keys(watch.sensors).filter((id) => states[id]).sort();
-      const src = sens.length ? await this._ws({ type: 'functions_board/sources', entity_ids: sens.slice(0, 5000) }, { optional: 'without its template a sensor is still listed, and a dismissal stands for whatever it says', fallback: null }) : null;
+      // (0.37.1) 500 at a time, the command's limit: asked for up to 5,000 at once, a home with more than 500 template
+      // sensors had the whole read refused, and every sensor's template went unread
+      const src = { sources: {} };
+      for (let i = 0; i < sens.length; i += 500) {
+        const r = await this._ws({ type: 'functions_board/sources', entity_ids: sens.slice(i, i + 500) }, { optional: 'without its template a sensor is still listed, and a dismissal stands for whatever it says', fallback: null });
+        if (!live()) return null;
+        Object.assign(src.sources, (r && r.sources) || {});
+      }
       for (let i = 0; i < sens.length; i += TRUE_AT_ONCE) {
         const part = sens.slice(i, i + TRUE_AT_ONCE);
         const got = await this._ws({ type: 'history/history_during_period', start_time: new Date(from).toISOString(), end_time: new Date(now).toISOString(),
@@ -541,7 +548,7 @@ export const healthPart = {
       const { orphans, looked } = this._hh.res;
       const what = [P('hh_looked_logic', looked.read), looked.helpers ? T('hh_looked_helpers') : '', T('hh_looked_groups'), looked.nodered ? T('hh_looked_nr') : '', looked.dashboards ? P('hh_looked_dash', looked.dashboards) : T('hh_looked_dash_none')].filter(Boolean).join(', ');
       // (0.36.4, B08) what couldn't be read: no helper is called unused then
-      const missed = [looked.read < looked.logic ? P('hh_missed_logic', looked.logic - looked.read) : '', this._storeMode === 'shared' && !looked.helpers ? T('hh_missed_helpers') : '',
+      const missed = [looked.read < looked.logic ? P('hh_missed_logic', looked.logic - looked.read) : '', this._storeMode === 'shared' && !looked.helpers ? T('hh_missed_helpers') : '', looked.srcUnread ? P('hh_missed_src', looked.srcUnread) : '',
         looked.dashMissed ? P('hh_missed_dash', looked.dashMissed) : '', looked.nrMissed ? (looked.nrWhy === 'read' ? T('hh_missed_nr_read') : T('hh_missed_nr')) : ''].filter(Boolean).join(', ');
       const body = `<p class="vnote">${T('hh_orphan_note', { what: esc(what) })}</p>` + (!looked.complete ? `<p class="hhbad" role="status">${esc(T('hh_orphan_incomplete', { what: missed || T('hh_missed_some') }))}</p>` : orphans.length ? orphans.map((id) => row({
         key: 'orph-' + id, cls: 'hhrow', lead: '<ha-icon icon="mdi:link-variant-off"></ha-icon>', title: `<b>${esc(this._nameOf(id))}</b> <small>${esc(id)}</small>`, sub: esc(this._hhWhere(id)),

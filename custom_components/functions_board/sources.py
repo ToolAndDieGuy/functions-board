@@ -35,13 +35,31 @@ from homeassistant.helpers.entity_component import DATA_INSTANCES
 from homeassistant.loader import async_get_integrations
 
 
+# (0.37.1, N51) What couldn't be looked into while answering: an entity whose internals raised, or a template entity
+# without the attribute its listeners are read from (a Home Assistant release that moved it). The answer for such
+# an entity is "nothing found", which is not the same as "reads nothing": the board is told which, so it calls
+# nothing unused, and deletes nothing as unshared, on a guess. Set only while async_sources fills its answer (that
+# part has no await, so two calls can't share it).
+_UNREAD: set[str] | None = None
+
+
+def _note(entity_id: str) -> None:
+    if _UNREAD is not None:
+        _UNREAD.add(entity_id)
+
+
 async def async_sources(
     hass: HomeAssistant,
     entity_ids: Iterable[str],
     *,
     include_templates: bool = False,
+    unread: set[str] | None = None,
 ) -> dict[str, Any]:
-    """Map each entity to what it reads; entities with nothing found are left out."""
+    """Map each entity to what it reads; entities with nothing found are left out.
+
+    unread: a set the caller hands in, filled with the entities that couldn't be looked into.
+    """
+    global _UNREAD  # noqa: PLW0603 - a collector for one synchronous pass, see above
     reg = er.async_get(hass)
     comps = hass.data.get(DATA_INSTANCES, {})
     ids = list(entity_ids)
@@ -56,6 +74,25 @@ async def async_sources(
                 entries[entity_id] = config_entry
     helper_domains = await _helper_domains(hass, {e.domain for e in entries.values()})
     out: dict[str, Any] = {}
+    _UNREAD = unread
+    try:
+        _fill(hass, reg, comps, ids, entries, reg_entries, helper_domains, include_templates, out)
+    finally:
+        _UNREAD = None
+    return out
+
+
+def _fill(  # noqa: PLR0913
+    hass: HomeAssistant,
+    reg: er.EntityRegistry,
+    comps: dict[str, Any],
+    ids: list[str],
+    entries: dict[str, Any],
+    reg_entries: dict[str, Any],
+    helper_domains: set[str],
+    include_templates: bool,
+    out: dict[str, Any],
+) -> None:
     for entity_id in ids:
         if (mqtt := _mqtt(comps, entity_id)) is not None:
             out[entity_id] = mqtt
@@ -88,7 +125,6 @@ async def async_sources(
             if tpls:
                 item["templates"] = tpls
             out[entity_id] = item
-    return out
 
 
 _EXTRA_KEYS = (
@@ -203,6 +239,7 @@ def _template_sources(
             tpls["entry_id"] = config_entry.entry_id
         return tpls
     except Exception:  # noqa: BLE001 - private attributes: empty beats a failed request
+        _note(entity_id)
         return None
 
 
@@ -249,6 +286,7 @@ def _rule(comps: dict[str, Any], entity_id: str) -> dict[str, Any] | None:
             if mode in (any, all):
                 return {"kind": "group", "entities": list(entity._entity_ids), "all": mode is all}  # noqa: SLF001
     except Exception:  # noqa: BLE001 - private attributes: no rule beats a failed request
+        _note(entity_id)
         return None
     return None
 
@@ -374,6 +412,7 @@ def _mqtt(comps: dict[str, Any], entity_id: str) -> dict[str, Any] | None:
             return {"entities": [], "domains": [], "all": False, "how": "mqtt", "topics": sorted(set(topics))}
         return {"entities": [], "domains": [], "all": False, "how": "mqtt", "topics": sorted(set(topics)), "rule": rule}
     except Exception:  # noqa: BLE001 - private attributes: no rule beats a failed request
+        _note(entity_id)
         return None
 
 
@@ -397,6 +436,13 @@ def _template_listeners(comps: dict[str, Any], entity_id: str) -> dict[str, Any]
         entity = comp.get_entity(entity_id)
         info = getattr(entity, "_template_result_info", None)
         if info is None:
+            # a template entity that isn't trigger-based keeps what it listens to there: not there, it wasn't read
+            if (
+                entity is not None
+                and type(entity).__module__.startswith("homeassistant.components.template.")
+                and getattr(entity, "coordinator", None) is None
+            ):
+                _note(entity_id)
             return None
         listeners = info.listeners
         return {
@@ -406,6 +452,7 @@ def _template_listeners(comps: dict[str, Any], entity_id: str) -> dict[str, Any]
             "how": "template",
         }
     except Exception:  # noqa: BLE001 - a private attribute: an empty answer beats a failed request
+        _note(entity_id)
         return None
 
 
@@ -485,7 +532,7 @@ def _live_entities(
                 ):
                     raw.append(member_ids)
         except Exception:  # noqa: BLE001 - private attributes: empty beats a failed request
-            pass
+            _note(entity_id)
     if not raw:
         return None
     ents = _named_entities(hass, reg, entity_id, raw, False)
@@ -511,4 +558,5 @@ def _trigger_template(
         found = _named_entities(hass, reg, entity_id, parts, True)
         return {"entities": sorted(found), "domains": [], "all": False, "how": "triggers"}
     except Exception:  # noqa: BLE001 - private attributes: an empty answer beats a failed request
+        _note(entity_id)
         return None

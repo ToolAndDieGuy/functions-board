@@ -86,8 +86,13 @@ some places and not others is worse than one not done. If Home Assistant refuses
 alone, what was changed is one step for Undo, and the function's layout and saved checks stay as they were, so the board
 doesn't name the new one where Home Assistant still uses the old.
 
-**Undo** puts everything back: configs, helper settings and labels. The [snapshot](snapshots.md) taken before the
-session's first change has it all too.
+**Undo** puts everything back: configs, helper settings and labels. Replace also takes a
+[snapshot](snapshots.md) of how things are just before it changes anything, and its message says when; if that can't be
+taken, nothing is changed.
+
+**What couldn't be read.** If Home Assistant doesn't answer for an automation, a helper or a dashboard while Replace
+looks through them, it isn't passed over: it's listed under **To change by hand** as "couldn't be read just now", since
+it may use what you're replacing. Scan again to look once more. Every helper is asked about, however many there are.
 
 ## What it can't change
 

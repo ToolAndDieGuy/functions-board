@@ -3835,7 +3835,7 @@
  {
   "name": "snapshots: configs read for entities not loaded (0.22.0)",
   "file": "custom_components/functions_board/frontend/lib/homesnap.js",
-  "find": "      if (!this.loaded(e.entity_id)) continue;\n",
+  "find": "      if (!this.loaded(e.entity_id) && !e.disabled_by) continue;\n",
   "replace": "",
   "suite": "homesnap",
   "expect": "nor one in the registry that Home Assistant hasn't loaded"
@@ -4555,8 +4555,8 @@
  {
   "name": "current: an incomplete read not refused (0.23.1)",
   "file": "custom_components/functions_board/frontend/lib/homesnap.js",
-  "find": "    if (this.missed.length) throw Object.assign(",
-  "replace": "    if (false) throw Object.assign(",
+  "find": "    if (missed.length) throw Object.assign(new Error(`${missed.length} item${missed.length === 1 ? '' : 's'} couldn't be read from Home Assistant just now (${missed.slice(0, 3).join(', ')}${missed.length > 3 ? ', …' : ''}), so what's",
+  "replace": "    if (false) throw Object.assign(new Error(`${missed.length} item${missed.length === 1 ? '' : 's'} couldn't be read from Home Assistant just now (${missed.slice(0, 3).join(', ')}${missed.length > 3 ? ', …' : ''}), so what's",
   "suite": "homesnap",
   "expect": "current: refused when a read failed"
  },
@@ -5967,16 +5967,16 @@
  {
   "name": "homesnap: a snapshot missing an automation stands for a write (0.36.2, D01)",
   "file": "custom_components/functions_board/frontend/lib/homesnap.js",
-  "find": "    if (missed.length) throw Object.assign(new Error(`${missed.length} item",
-  "replace": "    if (false) throw Object.assign(new Error(`${missed.length} item",
+  "find": "    if (missed.length) throw Object.assign(new Error(`${missed.length} item${missed.length === 1 ? '' : 's'} couldn't be read from Home Assistant just now (${missed.slice(0, 3).join(', ')}${missed.length > 3 ? ', …' : ''}), so a snapshot",
+  "replace": "    if (false) throw Object.assign(new Error(`${missed.length} item${missed.length === 1 ? '' : 's'} couldn't be read from Home Assistant just now (${missed.slice(0, 3).join(', ')}${missed.length > 3 ? ', …' : ''}), so a snapshot",
   "suite": "homesnap",
   "expect": "D01"
  },
  {
   "name": "homesnap: snapshots not known to be kept taken as none (0.36.2, D31)",
   "file": "custom_components/functions_board/frontend/lib/homesnap.js",
-  "find": "    if (st !== 'yes') throw Object.assign(new Error('whether a snapshot can be taken",
-  "replace": "    if (st !== 'yes') return null;\n    if (false) throw Object.assign(new Error('whether a snapshot can be taken",
+  "find": "    if (st !== 'yes') throw Object.assign(new Error('whether a snapshot can be taken couldn\\'t be read from Home Assistant, so nothing was changed'), { code: 'no_snapshot' });\n    if (!this._first && this._failed",
+  "replace": "    if (st !== 'yes') return null;\n    if (!this._first && this._failed",
   "suite": "homesnap",
   "expect": "D31"
  },
@@ -6166,7 +6166,7 @@
  {
   "name": "uses: a read that missed something taken as complete (0.36.4, B08)",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "      looked.complete = read === ids.length && (this._storeMode !== 'shared' || helpersOk) && !dashMissed && !nrMissed;",
+  "find": "      looked.complete = read === ids.length && (this._storeMode !== 'shared' || helpersOk) && !dashMissed && !nrMissed && !srcUnread.length;",
   "replace": "      looked.complete = true;",
   "suite": "board-regress",
   "only": "0.36.4",
@@ -6273,15 +6273,15 @@
  {
   "name": "board sync: another board's checks not merged in (0.36.5, B06)",
   "file": "custom_components/functions_board/frontend/lib/boardsync.js",
-  "find": "        ({ list: mine, ids } = mergeChecks(base, j == null ? [] : JSON.parse(j), checksOf(r.checks)));",
-  "replace": "        ({ list: mine, ids } = { list: checksOf(r.checks), ids: [] });",
+  "find": "        ({ list: mine, ids, back } = mergeChecks(base, j == null ? [] : JSON.parse(j), checksOf(r.checks)));",
+  "replace": "        ({ list: mine, ids, back } = { list: checksOf(r.checks), ids: [], back: [] });",
   "suite": "boardsync",
   "expect": "B06 a function.s checks"
  },
  {
   "name": "board sync: a check both edited taken as this board's (0.36.5, B06)",
   "file": "custom_components/functions_board/frontend/lib/boardsync.js",
-  "find": "    if (n.has(id) && !same(n.get(id), b.get(id))) ids.add(id); else out.set(id, c);",
+  "find": "    if (n.has(id) && !same(n.get(id), b.get(id))) ids.add(id); else { if (!n.has(id)) back.push(id); out.set(id, c); }",
   "replace": "    out.set(id, c);",
   "suite": "boardsync",
   "expect": "B06 ... one both edited"
@@ -6329,8 +6329,8 @@
  {
   "name": "uses: Node-RED's unread flows ignored (0.36.6, D30)",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "&& !dashMissed && !nrMissed;",
-  "replace": "&& !dashMissed;",
+  "find": "&& !dashMissed && !nrMissed && !srcUnread.length;",
+  "replace": "&& !dashMissed && !srcUnread.length;",
   "suite": "board-regress",
   "only": "0.36.6",
   "expect": "0.36.6 .D30."
@@ -11814,5 +11814,190 @@
   "replace": "      if (ctx.still && (CONFIGS.has(s.kind)",
   "suite": "restore",
   "expect": "N38 ... asked only of what was there to go over"
+ },
+ {
+  "name": "homesnap: one switched off in the registry isn't read (0.37.1, N47)",
+  "file": "custom_components/functions_board/frontend/lib/homesnap.js",
+  "find": "      if (!this.loaded(e.entity_id) && !e.disabled_by) continue;",
+  "replace": "      if (!this.loaded(e.entity_id)) continue;",
+  "suite": "homesnap",
+  "expect": "N47 an automation switched off in the registry"
+ },
+ {
+  "name": "homesnap: a config of another shape is kept as read (0.37.1, N47)",
+  "file": "custom_components/functions_board/frontend/lib/homesnap.js",
+  "find": "    const isCfg = (v) => typeof v === 'object' && !Array.isArray(v);",
+  "replace": "    const isCfg = () => true;",
+  "suite": "homesnap",
+  "expect": "N47 a config that comes back as something else than a config"
+ },
+ {
+  "name": "homesnap: a helper list that isn't a list is taken as empty (0.37.1, N47)",
+  "file": "custom_components/functions_board/frontend/lib/homesnap.js",
+  "find": "    const isList = (v) => Array.isArray(v) && v.every(",
+  "replace": "    const isList = (v) => !Array.isArray(v) || v.every(",
+  "suite": "homesnap",
+  "expect": "N47 a helper list that isn't a list"
+ },
+ {
+  "name": "homesnap: a helper with no id is left out without a word (0.37.1, N47)",
+  "file": "custom_components/functions_board/frontend/lib/homesnap.js",
+  "find": "v.every((it) => it && typeof it === 'object' && it.id != null);",
+  "replace": "v.every((it) => it && typeof it === 'object');",
+  "suite": "homesnap",
+  "expect": "N47 ... nor one with a helper that has no id"
+ },
+ {
+  "name": "homesnap: a change heard part way through isn't read again (0.37.1, N47)",
+  "file": "custom_components/functions_board/frontend/lib/homesnap.js",
+  "find": "    if (this._gen !== gen) { gen = this._gen; got = await this._gather(); }",
+  "replace": "",
+  "suite": "homesnap",
+  "expect": "N47 a change heard while a snapshot is read"
+ },
+ {
+  "name": "homesnap: every snapshot is read twice (0.37.1, N47)",
+  "file": "custom_components/functions_board/frontend/lib/homesnap.js",
+  "find": "    if (this._gen !== gen) { gen = this._gen; got = await this._gather(); }",
+  "replace": "    if (this._gen === gen) { gen = this._gen; got = await this._gather(); }",
+  "suite": "homesnap",
+  "expect": "N47 ... and with nothing heard, it is read once"
+ },
+ {
+  "name": "Python: an entity whose internals raised isn't named (0.37.1, N51)",
+  "file": "custom_components/functions_board/sources.py",
+  "find": "    except Exception:  # noqa: BLE001 - a private attribute: an empty answer beats a failed request\n        _note(entity_id)\n",
+  "replace": "    except Exception:  # noqa: BLE001 - a private attribute: an empty answer beats a failed request\n",
+  "suite": "backend",
+  "expect": "test_what_could_not_be_looked_into_is_named"
+ },
+ {
+  "name": "Python: a template entity without its listeners isn't named (0.37.1, N51)",
+  "file": "custom_components/functions_board/sources.py",
+  "find": "                and getattr(entity, \"coordinator\", None) is None\n            ):\n                _note(entity_id)\n",
+  "replace": "                and getattr(entity, \"coordinator\", None) is None\n            ):\n                pass\n",
+  "suite": "backend",
+  "expect": "test_what_could_not_be_looked_into_is_named"
+ },
+ {
+  "name": "boardsync: a check changed here and deleted there comes back without a word (0.37.1, N05)",
+  "file": "custom_components/functions_board/frontend/lib/boardsync.js",
+  "find": "else { if (!n.has(id)) back.push(id); out.set(id, c); }",
+  "replace": "else out.set(id, c);",
+  "suite": "boardsync",
+  "expect": "N05 changed here, deleted on another board"
+ },
+ {
+  "name": "boardsync: a check changed here and deleted there stays deleted (0.37.1, N05)",
+  "file": "custom_components/functions_board/frontend/lib/boardsync.js",
+  "find": "else { if (!n.has(id)) back.push(id); out.set(id, c); }",
+  "replace": "else if (n.has(id)) out.set(id, c);",
+  "suite": "boardsync",
+  "expect": "N05 changed here, deleted on another board"
+ },
+ {
+  "name": "boardsync: the board isn't told when what is stored is its own list (0.37.1, N05)",
+  "file": "custom_components/functions_board/frontend/lib/boardsync.js",
+  "find": "    } else if (merged && back.length) conflicts.push({ kind: 'checks', label, ids, back });",
+  "replace": "    }",
+  "suite": "boardsync",
+  "expect": "N05 ... also when what is stored in the end is this board's own list"
+ },
+ {
+  "name": "replace: a stored config that couldn't be read is called YAML (0.37.1)",
+  "file": "custom_components/functions_board/frontend/ui/replace.js",
+  "find": "          if (got.failed) { unread(dom, id); continue; }\n",
+  "replace": "",
+  "suite": "board-regress",
+  "expect": "0.37.1 an automation whose stored config couldn",
+  "only": "0.37.1 Replace: what couldn"
+ },
+ {
+  "name": "replace: only the first 500 helpers are asked about (0.37.1)",
+  "file": "custom_components/functions_board/frontend/ui/replace.js",
+  "find": "            for (let i = 0; i < all.length; i += 500) {\n              const part = all.slice(i, i + 500);",
+  "replace": "            for (let i = 0; i < all.length; i += 1e9) {\n              const part = all.slice(i, i + 500);",
+  "suite": "board-regress",
+  "expect": "0.37.1 a helper past the first 500",
+  "only": "0.37.1 Replace: what couldn"
+ },
+ {
+  "name": "replace: what the integration couldn't look into is passed over (0.37.1)",
+  "file": "custom_components/functions_board/frontend/ui/replace.js",
+  "find": "              (Array.isArray(res.unread) ? res.unread : []).forEach((x) => notRead.add(x));\n",
+  "replace": "",
+  "suite": "board-regress",
+  "expect": "0.37.1 a helper the integration couldn",
+  "only": "0.37.1 Replace: what couldn"
+ },
+ {
+  "name": "replace: no snapshot of now before it writes (0.37.1, N09)",
+  "file": "custom_components/functions_board/frontend/ui/replace.js",
+  "find": "      try { snapSaid = await this._snapFresh('replace'); } catch (e) { r.busy = false; r.err = errText(e); this._repDraw(); return; }",
+  "replace": "",
+  "suite": "board-regress",
+  "expect": "0.37.1 Replace: the review says",
+  "only": "0.37.1 a snapshot of now"
+ },
+ {
+  "name": "replace: a snapshot that can't be taken doesn't stop it (0.37.1, N09)",
+  "file": "custom_components/functions_board/frontend/ui/replace.js",
+  "find": "      try { snapSaid = await this._snapFresh('replace'); } catch (e) { r.busy = false; r.err = errText(e); this._repDraw(); return; }",
+  "replace": "      try { snapSaid = await this._snapFresh('replace'); } catch (e) { snapSaid = ''; }",
+  "suite": "board-regress",
+  "expect": "0.37.1 no snapshot could be taken",
+  "only": "0.37.1 no snapshot of now"
+ },
+ {
+  "name": "versions: no snapshot of now before Make active (0.37.1, N09)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "      try { snapSaid = await this._snapFresh('version.restore'); } catch (e) { val.textContent = errText(e); goBtn.disabled = false; return; }",
+  "replace": "",
+  "suite": "board-regress",
+  "expect": "0.37.1 Make active: said in its dialog",
+  "only": "0.37.1 a snapshot of now"
+ },
+ {
+  "name": "functions: no snapshot of now before deleting with items (0.37.1, N09)",
+  "file": "custom_components/functions_board/frontend/ui/functions.js",
+  "find": "        try { d.snapSaid = await this._snapFresh('function.delete'); }",
+  "replace": "        try { d.snapSaid = ''; }",
+  "suite": "board-regress",
+  "expect": "0.37.1 deleting a function with its items",
+  "only": "0.37.1 a snapshot of now"
+ },
+ {
+  "name": "health: what template sensors read asked all at once (0.37.1)",
+  "file": "custom_components/functions_board/frontend/ui/health.js",
+  "find": "      for (let i = 0; i < sens.length; i += 500) {\n        const r = await this._ws({ type: 'functions_board/sources', entity_ids: sens.slice(i, i + 500) }",
+  "replace": "      for (let i = 0; i < sens.length; i += 1e9) {\n        const r = await this._ws({ type: 'functions_board/sources', entity_ids: sens.slice(i, i + 5000) }",
+  "suite": "board-regress",
+  "expect": "0.37.1 asked 500 at a time",
+  "only": "0.37.1 templates not true in a while: what more"
+ },
+ {
+  "name": "uses: helpers the integration couldn't look into don't make the read incomplete (0.37.1, N51)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "&& !dashMissed && !nrMissed && !srcUnread.length;",
+  "replace": "&& !dashMissed && !nrMissed;",
+  "suite": "board-regress",
+  "expect": "0.37.1 a helper the integration couldn",
+  "only": "0.37.1 Home health: a helper"
+ },
+ {
+  "name": "homesnap: a recovery point stands though something changed since (0.37.1, N09)",
+  "file": "custom_components/functions_board/frontend/lib/homesnap.js",
+  "find": "    if (this.lastAt && this.lastAt.gen === this._gen) return { at: this.lastAt.at, kept: true };",
+  "replace": "    if (this.lastAt) return { at: this.lastAt.at, kept: true };",
+  "suite": "homesnap",
+  "expect": "N09 fresh: anything heard since, another is taken"
+ },
+ {
+  "name": "homesnap: a recovery point is always taken again (0.37.1, N09)",
+  "file": "custom_components/functions_board/frontend/lib/homesnap.js",
+  "find": "    if (this.lastAt && this.lastAt.gen === this._gen) return { at: this.lastAt.at, kept: true };",
+  "replace": "",
+  "suite": "homesnap",
+  "expect": "N09 fresh: nothing heard to change since, the newest stands"
  }
 ]

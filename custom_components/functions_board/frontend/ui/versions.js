@@ -522,6 +522,8 @@ export const versionsPart = {
       const read = cand.length || plan.write.length ? await this._impactRead(false) : null, mineSet = new Set(mine);
       const impOf = (k) => (read ? this._impactFor(read, [k], mineSet) : null);
       plan.shared = cand.map((k) => ({ k, why: this._sharedWhy({ id: k }, label, mine, impOf(k)) })).filter((x) => x.why);
+      // (0.37.1) said in the dialog: what the sharing was judged on, and whether all of it could be read
+      plan.unread = !!(read && read.looked && !read.looked.complete);
       plan.added = plan.added.filter((k) => !plan.shared.some((x) => x.k === k));
       // and what restore writes back that's also in another function or used elsewhere: it changes there too (a warning)
       plan.writeShared = plan.write.map((k) => ({ k, why: this._sharedWhy({ id: k }, label, mine, impOf(k), true) })).filter((x) => x.why);
@@ -606,12 +608,13 @@ export const versionsPart = {
         + (plan.plainDiff && plan.plainDiff.items.length ? `<h4>${T('ver_restore_changes_h')}</h4>${this._verDiffHtml(plan.plainDiff)}` : '')
         + ((plan.writeShared || []).length ? `<div class="dwarn vwshared"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${T('ver_write_shared', { list: plan.writeShared.map((x) => nm(x.k) + ' (' + esc(x.why) + ')').join(', ') })}</span></div>` : '')
         + (plan.missing.length ? `<h4>${T('ver_dev_h')}</h4><div class="hint">${T('ver_dev_hint')}</div>${devs}` : '')
-        + (addLogic.length || addOther.length || plan.shared.length ? `<h4>${T('ver_added_h')}</h4>${plan.shared.length ? `<div class="hint">${T('ver_added_shared', { list: plan.shared.map((x) => nm(x.k) + ' (' + esc(x.why) + ')').join(', ') })}</div>` : ''}${addLogic.length ? `<div class="vaddlist">${addRows}</div>` : ''}${addOther.length ? `<div class="hint">${T('ver_added_other', { list: addOther.map(nm).join(', ') })}</div>` : ''}` : '')
+        + (addLogic.length || addOther.length || plan.shared.length ? `<h4>${T('ver_added_h')}</h4><div class="hint vscope">${T('ver_shared_scope')}${plan.unread ? ' ' + T('ver_shared_unread') : ''}</div>${plan.shared.length ? `<div class="hint">${T('ver_added_shared', { list: plan.shared.map((x) => nm(x.k) + ' (' + esc(x.why) + ')').join(', ') })}</div>` : ''}${addLogic.length ? `<div class="vaddlist">${addRows}</div>` : ''}${addOther.length ? `<div class="hint">${T('ver_added_other', { list: addOther.map(nm).join(', ') })}</div>` : ''}` : '')
         // a backup of what's there now only when asked for: switching between saved versions shouldn't pile up copies
         // what's there now is kept: when it's already a saved version nothing needs saving; when it isn't, saving it
         // first is ticked (0.11.3: making another version active never loses what's there)
         + (p.savedAs ? `<div class="hint">${T('ver_now_saved_as', { name: esc(p.savedAs.name) })}</div>` : `<label class="chk vbackup"><input type="checkbox" name="vbackup" checked>${T('ver_restore_backup')}</label><div class="hint">${T('ver_restore_unsaved')}</div>`)
         + [...doms].filter((d) => d === 'automation' || d === 'script').map((d) => this._yamlWarn(d)).join('')
+        + this._snapFreshNote()
         + `<div class="aval hint"></div></div><footer class="dft"><div class="dftr"><button type="button" class="fbb fbb-text" data-act="modal-cancel"><span>${T('cancel')}</span></button><button type="button" class="fbb fbb-primary" data-act="ver-restore-go"><span>${T('ver_restore')}</span></button></div></footer></div>`;
       // a replaced device: Home Assistant's own device picker, or a plain list if it isn't loaded
       m.querySelectorAll('.vdevpick').forEach((box) => {
@@ -658,6 +661,9 @@ export const versionsPart = {
           return;
         }
       } catch (e) { val.textContent = errText(e); goBtn.disabled = false; return; }
+      // (0.37.1, N09) a snapshot of now, before anything is written
+      let snapSaid = '';
+      try { snapSaid = await this._snapFresh('version.restore'); } catch (e) { val.textContent = errText(e); goBtn.disabled = false; return; }
       // what's there now is saved first if asked for; otherwise undo goes back to the version it already matches, if any
       let back = p.savedAs;
       if (backup) {
@@ -821,13 +827,13 @@ export const versionsPart = {
       }
       this._onRefDrop(label);
       const undo = back && back.id ? [{ text: T('undo'), fn: () => this._verRestore(back.id) }] : [];
-      this._toast(failed.length ? T('ver_restored_part', { name: v.name, n: errs.length, list: errs.slice(0, 3).join('; ') }) : errs.length ? T('ver_restored_errs', { name: v.name, n: errs.length, list: errs.slice(0, 3).join('; ') }) : T('ver_restored', { name: v.name }), undo);
+      this._toast([failed.length ? T('ver_restored_part', { name: v.name, n: errs.length, list: errs.slice(0, 3).join('; ') }) : errs.length ? T('ver_restored_errs', { name: v.name, n: errs.length, list: errs.slice(0, 3).join('; ') }) : T('ver_restored', { name: v.name }), snapSaid].filter(Boolean).join(' '), undo);
       // (0.37.1) in part: all of it as a list to read, copy and check again (the toast names three and goes)
       if (failed.length) {
         // (a write Home Assistant took for something that then isn't there is one row, the one that says so)
         const mine = restoreResult(steps, res).map((r) => Object.assign(r, { vk: keyOf.get(r.key) || null, name: name(keyOf.get(r.key) || r.key), why: r.state === 'not' && res.failed.some((f) => f.key === r.key && f.code === 'stale') ? T('ver_stale_item') : r.why }))
           .filter((r) => !(r.state === 'done' && unmet.has(r.vk)));
-        this._resultOpen({ title: T('ver_res_title', { name: v.name }), lead: back && back.id ? T('ver_res_lead_back', { back: back.name || '' }) : T('ver_res_lead'), help: 'versions#when-not-all-of-it-is-made-active', rows: rows.concat(mine),
+        this._resultOpen({ title: T('ver_res_title', { name: v.name }), lead: [back && back.id ? T('ver_res_lead_back', { back: back.name || '' }) : T('ver_res_lead'), snapSaid].filter(Boolean).join(' '), help: 'versions#when-not-all-of-it-is-made-active', rows: rows.concat(mine),
           check: async (rs) => {
             await this._loadRegistries();
             const bad = new Map((await this._verVerify(label, snap, plain, map, newIds)).map((x) => [x.k, x.why]));

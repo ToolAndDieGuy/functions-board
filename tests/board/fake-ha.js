@@ -484,7 +484,13 @@ class FakeHA {
         await this.notifyStore({ what: 'tplwatch', client: m.client || '' });
         return { dismissed: clone(w.dismissed) };
       }
-      case 'functions_board/sources': this._admin(); return { sources: Object.fromEntries((m.entity_ids || []).filter((k) => this.sources[k]).map((k) => [k, clone(this.sources[k])])) };
+      case 'functions_board/sources': {
+        this._admin();
+        // (0.37.1) as the integration's schema: at most 500 entities a call (MAX_SOURCES); and those it couldn't look
+        // into (a test's sourcesUnread)
+        if ((m.entity_ids || []).length > 500) throw new HAError('invalid_format', 'length of value must be at most 500 for dictionary value @ data[\'entity_ids\']');
+        return { sources: Object.fromEntries((m.entity_ids || []).filter((k) => this.sources[k]).map((k) => [k, clone(this.sources[k])])), unread: (m.entity_ids || []).filter((k) => (this.sourcesUnread || []).includes(k)) };
+      }
       case 'functions_board/zwave_values': this._admin(); return clone(this.zwave[m.device_id] || null);
       // Template Studio (0.17.0): Home Assistant's own parse of a template, as tests/tpl/make_parsed.py recorded it for
       // the corpus (tests/tpl/corpus.json); what this Home Assistant's templates have, from the catalogue made from it

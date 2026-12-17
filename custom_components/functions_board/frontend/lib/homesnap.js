@@ -76,21 +76,28 @@ export class HomeSnapshots {
     const items = {}, ents = this.entities() || [];
     const jobs = [];
     // not there (no stored config, a helper domain not set up): nothing; anything else is a read that failed
-    const read = (p) => p.then((v) => ({ ok: true, v }), (e) => (isNotFound(e) || (e && e.code === 'unknown_command') ? { ok: true, v: null } : { ok: false, e }));
+    // (0.37.1, N47) and an answer that isn't the shape asked for (a config that isn't an object, a list that isn't
+    // one, a helper with no id) is a read that failed too, not something there with nothing in it
+    const read = (p, shape) => p.then((v) => (v != null && shape && !shape(v) ? { ok: false, e: new Error('not what was asked for') } : { ok: true, v }), (e) => (isNotFound(e) || (e && e.code === 'unknown_command') ? { ok: true, v: null } : { ok: false, e }));
+    const isCfg = (v) => typeof v === 'object' && !Array.isArray(v);
+    const isList = (v) => Array.isArray(v) && v.every((it) => it && typeof it === 'object' && it.id != null);
     for (const e of ents) {
       const dom = String(e.entity_id || '').split('.')[0];
-      if (!this.loaded(e.entity_id)) continue;
+      // (0.37.1, N47) one switched off in Home Assistant's registry has no state, and its config is in the file all
+      // the same: it is read too. Left out, the snapshot taken before a put-back didn't hold it, so a put-back that
+      // wrote its config couldn't itself be put back for it.
+      if (!this.loaded(e.entity_id) && !e.disabled_by) continue;
       // (0.22.0: only what Home Assistant's own editors keep, automations.yaml and scripts.yaml, so everything in a
       // snapshot can be put back; one set up in YAML elsewhere has no stored config and lives in its files)
       if ((dom === 'automation' || dom === 'script') && e.platform === dom && e.unique_id) {
         jobs.push(async () => {
-          const r = await read(this.link.api('GET', `config/${dom}/config/${encodeURIComponent(e.unique_id)}`, undefined, { optional: 'one set up in YAML has no stored config to read' }));
+          const r = await read(this.link.api('GET', `config/${dom}/config/${encodeURIComponent(e.unique_id)}`, undefined, { optional: 'one set up in YAML has no stored config to read' }), isCfg);
           if (r.ok && r.v) items[dom + ':' + e.entity_id] = { dom, entity_id: e.entity_id, id: String(e.unique_id), cfg: r.v };
           return r.ok ? null : e.entity_id;
         });
       } else if (dom === 'scene' && e.platform === 'homeassistant' && e.unique_id) {
         jobs.push(async () => {
-          const r = await read(this.link.api('GET', `config/scene/config/${encodeURIComponent(e.unique_id)}`, undefined, { optional: 'a scene set up in YAML has no stored config' }));
+          const r = await read(this.link.api('GET', `config/scene/config/${encodeURIComponent(e.unique_id)}`, undefined, { optional: 'a scene set up in YAML has no stored config' }), isCfg);
           if (r.ok && r.v) items['scene:' + e.entity_id] = { dom, entity_id: e.entity_id, id: e.unique_id, cfg: r.v };
           return r.ok ? null : e.entity_id;
         });
@@ -98,9 +105,8 @@ export class HomeSnapshots {
     }
     for (const dom of SNAP_HELPERS) {
       jobs.push(async () => {
-        const r = await read(this.link.ask({ type: dom + '/list' }, { optional: 'a helper domain not set up has no list of helpers' }));
+        const r = await read(this.link.ask({ type: dom + '/list' }, { optional: 'a helper domain not set up has no list of helpers' }), isList);
         (r.ok && Array.isArray(r.v) ? r.v : []).forEach((it) => {
-          if (!it || it.id == null) return;
           const cfg = Object.assign({}, it); delete cfg.id;
           items[`helper:${dom}:${it.id}`] = { dom, id: String(it.id), cfg };
         });
@@ -124,8 +130,10 @@ export class HomeSnapshots {
   // (0.23.1) refused when a read failed: an item that just didn't come back would look gone, and putting a snapshot
   // back would write its old config over the one that's there
   async current() {
-    const items = await this.gather();
-    if (this.missed.length) throw Object.assign(new Error(`${this.missed.length} item${this.missed.length === 1 ? '' : 's'} couldn't be read from Home Assistant just now (${this.missed.slice(0, 3).join(', ')}${this.missed.length > 3 ? ', …' : ''}), so what's there now isn't known. Nothing was changed; try again.`), { code: 'incomplete' });
+    // (0.37.1, N47) what this read missed, not what the board's last one did: two at once shared the field
+    const { items, missed } = await this._gather();
+    this.missed = missed;
+    if (missed.length) throw Object.assign(new Error(`${missed.length} item${missed.length === 1 ? '' : 's'} couldn't be read from Home Assistant just now (${missed.slice(0, 3).join(', ')}${missed.length > 3 ? ', …' : ''}), so what's there now isn't known. Nothing was changed; try again.`), { code: 'incomplete' });
     const ids = Object.keys(items).filter((k) => !k.startsWith('helper:')).map((k) => k.slice(k.indexOf(':') + 1));
     const own = await this.link.ask({ type: 'functions_board/snapshot_current', entity_ids: ids });
     return Object.assign({}, items, (own && own.items) || {});
@@ -135,7 +143,11 @@ export class HomeSnapshots {
   // (0.36.2, D01) refused when anything couldn't be read: a snapshot missing an automation can't put that automation
   // back, so it must never stand for the write that changes it (or for anything else)
   async take(reason, o = {}) {
-    const { items, missed } = await this._gather();
+    // (0.37.1, N47) read while nothing was heard to change. A change heard part way (a config saved, a registry
+    // edited) could leave half of it in the snapshot: read once more, and that read stands whatever is heard
+    let gen = this._gen, got = await this._gather();
+    if (this._gen !== gen) { gen = this._gen; got = await this._gather(); }
+    const { items, missed } = got;
     this.missed = missed;
     if (missed.length) throw Object.assign(new Error(`${missed.length} item${missed.length === 1 ? '' : 's'} couldn't be read from Home Assistant just now (${missed.slice(0, 3).join(', ')}${missed.length > 3 ? ', …' : ''}), so a snapshot couldn't hold them`), { code: 'incomplete', missed });
     let token;
@@ -150,7 +162,25 @@ export class HomeSnapshots {
     if (o.cause) msg.what = String(o.cause).slice(0, 100);
     const r = await this.link.ask(msg);
     this.last = r;
+    // (0.37.1) what it is of: nothing heard to change since gen, at this time
+    this.lastAt = { gen, at: this.now(), id: (r && r.snapshot && r.snapshot.id) || null };
     return r;
+  }
+
+  // ---- (0.37.1, N09) a recovery point before a batch that deletes or rewrites many things (Make active, Replace,
+  // deleting a function with its items, merging or deleting a label): a snapshot of how things are now, taken unless
+  // the newest this board took is of now (nothing heard to change since it was read), however young it is. Answers
+  // { at } (when it was taken), or null where this Home Assistant keeps no snapshots; refused (no_snapshot) when it
+  // can't be taken, and the batch doesn't start. Before, the session's first snapshot stood for every later batch,
+  // so putting it back also undid everything done in between.
+  async fresh(cause) {
+    let st = this.state();
+    if (st === 'unknown' && this.probe) st = await this.probe();
+    if (st === 'no') return null;
+    if (st !== 'yes') throw Object.assign(new Error('whether a snapshot can be taken couldn\'t be read from Home Assistant, so nothing was changed'), { code: 'no_snapshot' });
+    if (this.lastAt && this.lastAt.gen === this._gen) return { at: this.lastAt.at, kept: true };
+    try { await this.takeNow(cause); } catch (e) { throw Object.assign(new Error('a snapshot could not be taken before changing anything: ' + errText(e)), { code: 'no_snapshot', cause: e }); }
+    return { at: this.lastAt.at, kept: false };
   }
 
   // ---- something in Home Assistant changed (a registry, a config saved or reloaded, or the board heard nothing for a

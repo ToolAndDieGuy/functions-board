@@ -264,6 +264,19 @@ export class FunctionsBoard extends HTMLElement {
       const r = this._identOf(k, it);
       return r.state === 'same' || r.state === 'renamed' || r.state === 'byname' ? r.id : null;
     }
+    // (0.37.1, N09) a recovery point before a batch that deletes or rewrites many things: a snapshot of now, unless
+    // the newest this board took is of now. Answers the words for the message afterwards ("A snapshot from 11:52
+    // holds how things were"), '' where this Home Assistant keeps no snapshots; throws when none could be taken.
+    // ... said in the confirmation of such a batch, where snapshots are kept
+    _snapFreshNote() { return this._snapState === 'no' ? '' : `<p class="hint snapfirst">${T('snap_fresh_note')}</p>`; }
+    async _snapFresh(cause) {
+      const sn = await this._snaps.fresh(cause);
+      this._snapAt = sn;
+      if (!sn) return '';
+      let when;
+      try { when = new Date(sn.at).toLocaleTimeString(this._hass.language || undefined, { hour: 'numeric', minute: '2-digit' }); } catch (e) { when = new Date(sn.at).toLocaleTimeString(); }
+      return T('snap_fresh_said', { when });
+    }
     _readOnly(call) {
       if (!isWrite(call)) return;
       const e = Object.assign(new Error('a change to Home Assistant made past the write gateway: ' + JSON.stringify(call).slice(0, 120)), { code: 'not_through_gateway' });
@@ -331,7 +344,9 @@ export class FunctionsBoard extends HTMLElement {
         // (0.36.5, B06) the list or a function's checks, stored with another board's changes meanwhile: taken in
         if (c.kind === 'functions') { this._renderList(); continue; }
         if (c.kind === 'checks') {
-          if (c.ids.length) this._toast(P('chk_both_changed', c.ids.length, { fnName: this._fnName(c.label) }));
+          // (0.37.1, N05) and one this board changed that another deleted meanwhile: kept, and said
+          const said = [c.ids.length ? P('chk_both_changed', c.ids.length, { fnName: this._fnName(c.label) }) : '', (c.back || []).length ? P('chk_back_kept', c.back.length, { fnName: this._fnName(c.label) }) : ''].filter(Boolean).join(' ');
+          if (said) this._toast(said);
           if (this._clearCheckRes) this._clearCheckRes(c.label);
           if (this._sbx && this._sbx.label === c.label) this._renderChecks();
           else this._checksDraw();
@@ -4210,6 +4225,9 @@ export class FunctionsBoard extends HTMLElement {
       await this._reachPrep(logic.flatMap((x) => x.refs));
       if (!live()) return null;
       let sources = {}, helpersOk = false;
+      // (0.37.1, N51) helpers the integration couldn't look into (its answer for them is "nothing found", which is
+      // not "reads nothing"): counted, and the read isn't complete, so nothing is called unused or unshared on it
+      const srcUnread = [];
       if (this._storeMode === 'shared') {
         // (0.36.6, D35) every helper's sources, 500 at a time (the command's limit), not only the first 500
         const all = this._ents.filter((e) => HELPER_PLATFORMS.has(e.platform)).map((e) => e.entity_id);
@@ -4217,8 +4235,10 @@ export class FunctionsBoard extends HTMLElement {
         for (let i = 0; i < all.length; i += 500) {
           const r = await this._ws({ type: 'functions_board/sources', entity_ids: all.slice(i, i + 500) }, { fallback: null });
           if (!live()) return null;
-          if (!r) helpersOk = false;
-          Object.assign(sources, (r && r.sources) || {});
+          // (an answer that isn't the shape asked for is no answer)
+          if (!r || !r.sources || typeof r.sources !== 'object' || Array.isArray(r.sources)) { helpersOk = false; continue; }
+          Object.assign(sources, r.sources);
+          if (Array.isArray(r.unread)) srcUnread.push(...r.unread);
         }
       }
       const dashboards = o.dash ? await this._readDashboards() : [];
@@ -4241,8 +4261,8 @@ export class FunctionsBoard extends HTMLElement {
       const nrFresh = !!(nr && !nr.err && !nr.need && Array.isArray(nr.groups));
       const nrCompanion = !!(this._hass.config && (this._hass.config.components || []).includes('nodered'));
       const nrMissed = !nrFresh && (nrCompanion || (nrOn && !!(nr && nr.slug)));
-      const looked = { logic: ids.length, read, helpers: helpersOk, nodered: groups.length > 0, nrMissed, nrWhy: nrMissed ? (nrOn ? 'read' : 'off') : null, dashboards: o.dash ? dashboards.length : null, dashMissed };
-      looked.complete = read === ids.length && (this._storeMode !== 'shared' || helpersOk) && !dashMissed && !nrMissed;
+      const looked = { logic: ids.length, read, helpers: helpersOk, nodered: groups.length > 0, nrMissed, nrWhy: nrMissed ? (nrOn ? 'read' : 'off') : null, dashboards: o.dash ? dashboards.length : null, dashMissed, srcUnread: srcUnread.length };
+      looked.complete = read === ids.length && (this._storeMode !== 'shared' || helpersOk) && !dashMissed && !nrMissed && !srcUnread.length;
       return { uses, logic, dashboards, sources, looked };
     }
     // every dashboard's config, read only (0.25.0; Replace reads them the same way): the default one and those listed.
@@ -4469,7 +4489,7 @@ export class FunctionsBoard extends HTMLElement {
       // (0.37.0) deleted from a page (Home's column), the page stays; with no functions left there is no Home
       if (this._page && this._data.functions.length) { if (this._model && this._model.label === st.label) { this._model = null; this._clearWorld(); } this._pageSync(); }
       else if (this._data.ui.current) this._open(this._data.ui.current); else { this._leavePage(); this._model = null; this._clearWorld(); this._renderHeader(); this._setEmpty(); }
-      this._toast(T('deleted', { name, extra: st.items.length ? T('and', { count: P('n_items', st.items.length) }) : '' }), [{ text: T('undo'), fn: () => this._undo() }]);
+      this._toast([T('deleted', { name, extra: st.items.length ? T('and', { count: P('n_items', st.items.length) }) : '' }), d.snapSaid || ''].filter(Boolean).join(' '), [{ text: T('undo'), fn: () => this._undo() }]);
     }
     async _runFnDeleteQuiet(label, items, cats) {
       if (items.length) await this._deleteItems(items);

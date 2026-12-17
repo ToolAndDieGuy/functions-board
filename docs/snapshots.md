@@ -87,6 +87,12 @@ Each item is kept once, however many snapshots hold it, so a snapshot that chang
   session has none yet, without making the editor wait.
 - **Named**: when you take one ([below](#taking-a-named-snapshot)).
 - **Before putting one back**: a snapshot of how things are now, so a put-back can be put back too.
+- **Before a big change**: making a version active, Replace, deleting a function with its items, and merging or
+  deleting a label each take a snapshot of how things are now before they start, unless the newest one the board took
+  is already of now (nothing has changed since). Their dialogs say so, and the message afterwards says when it was
+  taken ("A snapshot from 11:52 holds how things were before"), so you know which one to put back. Before, the
+  snapshot from the session's first change stood for these too, and putting it back also undid everything done in
+  between. If it can't be taken, the change doesn't start, and it says why.
 
 Taking a snapshot changes nothing in Home Assistant. A snapshot is on disk, its items first and then the index naming
 them, before the change it stands for goes ahead. If Home Assistant stopped between the two, the snapshot isn't

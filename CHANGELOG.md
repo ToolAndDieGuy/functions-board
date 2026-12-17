@@ -56,10 +56,27 @@
 - A button whose action stopped with an error just came back on, and nothing recorded it. It is now in the
   Diagnostics file (anonymised, as the rest) and the browser's console.
 
+- **Nothing is called unused, or deleted as unshared, on a guess.** When Home Assistant keeps a helper's inner
+  workings somewhere the integration doesn't know (an update can move them), its answer for that helper was "reads
+  nothing". It now says it couldn't look, and Home health, the delete dialogs and Make active treat that as not
+  known.
+- **Replace looks at every helper, and lists what it couldn't read.** It asked about the first 500 helpers only, and
+  an automation it couldn't read was either passed over or called "defined in YAML". Templates not true in a while
+  asked about up to 5,000 sensors in one call, which Home Assistant refuses past 500.
+- **Snapshots include automations and scripts switched off in Home Assistant's registry**, and a reply from Home
+  Assistant that isn't what was asked for counts as a failed read. A change heard while a snapshot is being read
+  makes it read once more.
+- **A check you changed while another administrator deleted it** came back without a word. Your change still wins,
+  and now you're told.
+
 ### Changed
 - **Putting a snapshot back, or making a version active, in part.** When something can't be done the result is a list
   you can read, copy and check again, under Not done, Not known (no answer came), Held back, Left as they are and
   Done. It was a message naming the first three, gone in a few seconds.
+- **A snapshot of how things are, before any big change.** Making a version active, Replace, deleting a function with
+  its items, and merging or deleting a label take one first (unless the newest is already of now), and say when.
+  Before, the snapshot from the session's first change stood for them, and putting it back undid everything since.
+- Making a version active says what "used elsewhere" was judged on (dashboards aren't looked at there).
 
 ## 0.37.0 (2026-12-17)
 
