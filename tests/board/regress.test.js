@@ -9325,7 +9325,9 @@ test('0.37.0 Pause and Resume stand on something defined: all on, the board\'s o
   const m2 = await menuNow();
   check('0.37.0 one of those on again: partly on, with the way back to the version and to what Pause turned off', m2.acts.join() === 'on-all,on-ref,on-back,on-pause,on-save' && m2.words[1] === 'As saved in "Winter": turn on 1' && m2.words[2] === 'Turn back on the one Pause turned off', m2);
   await fbq(page, '.menu [data-act="on-ref"]').click();
-  const asRef = await says(/^Pause$/);
+  await says(/^Pause$/);
+  // (the button follows the states at once; what Pause turned off is let go once each switch is seen: under jitter later)
+  const asRef = (await until(async () => { const x = await btnNow(); return x.text === 'Pause' && !x.paused ? x : null; }, 10000).catch(() => null)) || await btnNow();
   check('0.37.0 ... as saved in the version: only what differs is switched, and the Pause is over', (await onOff()) === '011' && !asRef.paused && asRef.text === 'Pause', { asRef, st: await onOff() });
   await fbq(page, '[data-act="undo"]').click();
   const undone = await says(/Partly on/);
@@ -10205,7 +10207,8 @@ test('0.37.1 a snapshot of now before Replace, Make active and deleting a functi
   const note = await el(page, (b) => !!b._$.page.querySelector('.repdlg .snapfirst'));
   await fbq(page, '.repdlg [data-act="rep-apply"]').click();
   await until(() => el(page, (b) => (!b._page || b._page.page !== 'replace') || null), 10000).catch(() => {});
-  const t1 = await toast();
+  // (the message comes once what Replace wrote has been read again: under jitter after the page has gone)
+  const t1 = (await toastSaid(page, /A snapshot from .+ holds how things were/)) || await toast();
   check('0.37.1 Replace: the review says a snapshot is taken first; one of now is taken (the session\'s first no longer stood for it), and the message says when', note && takes().length === n0 + 1 && takes().pop() === 'replace' && /A snapshot from .+ holds how things were/.test(t1), { takes: takes(), t1 });
   // Make active right after: what Replace wrote was heard, so another
   await fake.idle(300);
