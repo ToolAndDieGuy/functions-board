@@ -216,8 +216,12 @@ async def test_anonymised_redacts_numeric_pii_and_codes(hass: HomeAssistant, has
     res = await ws.receive_json()
     assert res["success"], res
     dump = json.dumps(res["result"])
+    # (0.37.1) looked for where they were put: the file's own times (when it was made, since when templates were
+    # watched) are numbers too, and a four-digit canary can turn up in one of them by chance
+    put = json.dumps({"checks": res["result"].get("checks"), "snapshot": res["result"].get("snapshot_now")})
+    assert "[redacted]" in put, put[:600]
     for leaked in ("42.9634", "-85.6681", "9876", "5432"):
-        assert leaked not in dump, (leaked, dump[:600])
+        assert leaked not in put, (leaked, put[:600])
     # non-sensitive numbers stay intact
     assert "180" in dump and "88" in dump
 
