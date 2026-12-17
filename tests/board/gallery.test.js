@@ -95,34 +95,21 @@ test('the dialogs on the shared pattern pass the dialog checker, wide and on a p
     'Organize only': ['_modeModal'],
     'save a version': ['_verNewDlg'],
     'import a check': ['_checkImportDlg'],
-    'Replace': ['_repOpen', {}],
-    'Replace a device': ['_repOpen', { mode: 'device' }],
-    'Template Studio': ['_twOpen', {}],
-    'Template Studio on a goal': ['_twOpen', { goal: 'yesno' }],
     'Explain a template': ['_txOpen', {}],
-    'Import': ['_openManager', 'detect'],
     'Sandbox': ['_sbxIntro'],
+    'a test button pressed': ['_confirmTest', { kind: 'state', target: 'cover.garage_door', state: 'open' }],
     'Recipes': ['_rcpGallery'],
     'New notification': ['_bldNew'],
     'Left open recipe': ['_arNew', 'auto_left_open'],
     'Motion light recipe': ['_arNew', 'auto_motion_light'],
     'About': ['_aboutModal'],
     'Diagnostics': ['_diagModal', null],
-    'Snapshots': ['_snapOpen'],
-    'Snapshots delete': ['_snapOpen', 'delete'],
-    'Home health': ['_hhOpen'],
-    'Labels': ['_lmOpen'],
-    'Labels: a label': ['_lmOpen', '__first'],
-    'Labels: merge': ['_lmOpen', '__merge'],
   };
   for (const w of [1400, 412]) {
     await page.setViewportSize({ width: w, height: w > 500 ? 860 : 844 });
     for (const [name, fn] of Object.entries(open)) {
       await el(page, (b) => b._closeModal());
       await el(page, async (b, [m, ...args]) => {
-        if (m === '_hhOpen') { await b._hhOpen(); return; }
-        if (m === '_lmOpen' && args[0]) { const l = b._labels.find((x) => !b._data.functions.includes(x.label_id)) || b._labels[0]; b._lmOpen(); b._lmGo(args[0] === '__merge' ? 'merge' : 'one', l.label_id); return; }
-        if (m === '_snapOpen' && args[0] === 'delete') { await b._snapOpen(); if (b._snr && b._snr.list && b._snr.list[0]) b._snapDel(b._snr.list[0].id); return; }
         b[m](...args);
       }, fn);
       await page.waitForTimeout(600);

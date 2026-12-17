@@ -1,124 +1,189 @@
 # Functions Board
 
-## What it is
-
-Home Assistant gives you a list of automations, a list of scripts, a list of helpers and a list of devices. But
-nothing in your home is a list: the garage is a door, a timer, an auto-close switch, two automations and a script,
-working together. Functions Board calls that a **function**, and gives each one its own board, wired together from
-the configs you already have. Then it does what Home Assistant can't: shows you what's broken, lets you try a change
-on a copy of your home before it touches the real one, keeps versions you can go back to, and builds templates from
-plain questions.
-
-Nothing new runs your home. Everything on a board is an ordinary Home Assistant automation, script, helper or device,
-right where it was (more in [It's still Home Assistant](#its-still-home-assistant)).
-
-## The board
-
-**One board per job.** Every automation, script, helper and device behind a function, with arrows for what sets off,
-checks, changes and runs what: orange arrows set things off, blue ones change things, aqua ones run a script, and a
-cross on an arrow is a check that fails right now.
-
-![The Garage function: the garage door starts a timer, the timer finishing runs "Garage: left open", which checks auto-close and calls the "Close garage" script, which closes the door. Arrows are colored by what they do; crosses on them show checks that fail right now.](https://raw.githubusercontent.com/ToolAndDieGuy/functions-board/main/docs/images/board.png)
-
-**Click a box to follow its chain.** Everything it depends on and everything it sets off lights up, and its bar holds
-what you can do with it, starting with **Edit** in Home Assistant's own editor.
-
-![Clicking "Garage: left open" lights up its chain, with a bar of actions above it: Edit, Traces, Turn off, Remove, Delete, Keep in place, Test, Watch triggers and Connect](https://raw.githubusercontent.com/ToolAndDieGuy/functions-board/main/docs/images/focus.png)
-
-- **Change the wiring by drawing.** Draw an arrow from one box to another to add a trigger, a condition or an action;
-  the board shows what it will write first, and **Undo** takes it back.
-- **Lay it out your way:** left to right or top to bottom, frames and notes, boxes kept where you put them.
-- **On a phone, as a dashboard card, and with a keyboard or a screen reader.**
-
-![Drawing an arrow from Garage auto-close to "Garage: left open": the board offers what it can add, such as a trigger for auto-close turning on](https://raw.githubusercontent.com/ToolAndDieGuy/functions-board/main/docs/images/connect.png)
-
-## The sandbox
-
-Try a function without touching your home. The [sandbox](docs/sandbox.md) runs it on a copy of your states with its
-own clock: open the door, skip ahead 15 minutes, watch it close, step by step on the board. Templates are worked out
-by Home Assistant itself, from the sandbox's states. Nothing is sent to your devices.
+**The management layer Home Assistant doesn't have.** Home Assistant gives you a list of automations, a list of
+scripts, a list of helpers and a list of devices. But nothing in your home is a list. The garage is a door, a timer,
+an auto-close switch, two automations and a script, working together. Functions Board calls that a **function**, and
+gives every function one place: what it's made of and how it's wired, what's wrong with it, its values to change, a
+copy of your home to try a change on, and versions to go back to.
 
 ![The sandbox on the Garage board: auto-close turned on and the door opened in the sandbox only, then the clock moved on to the timer finishing. Each step lights up on the board in turn: the timer starts, "Garage: left open" runs, auto-close is checked, "Close garage" closes the door.](https://raw.githubusercontent.com/ToolAndDieGuy/functions-board/main/docs/images/sandbox.gif)
 
-- **Change anything** a function reads, press a remote's buttons, send an MQTT message, report a Z-Wave value or fire
-  an event.
-- **Run an automation** as if one of its triggers fired, with or without its conditions.
-- **What if:** a power cut (what the automations read goes unavailable), or a device that answers late.
-- **Replay last night** from your history and see how it compares with what really happened.
+Nothing new runs your home. Everything it shows is an ordinary Home Assistant automation, script, helper, scene or
+device, right where it was. Take the board out and everything keeps running
+([It's still Home Assistant](#its-still-home-assistant)).
+
+## What it does
+
+| You want to… | The board gives you |
+|---|---|
+| see a whole system at once | [a board and a list](#a-function-as-a-board-and-as-a-list) per function, wired from the configs you already have |
+| know what needs attention | [Home](#home) and [Home health](#whats-wrong-found-for-you): what's broken, what conflicts, what can never run |
+| change a delay or a threshold | [Edit](#edit-the-small-changes-in-place): the values in place, any step in Home Assistant's own editor |
+| know what a change does before it's live | [the sandbox](#the-sandbox-try-it-on-a-copy-of-your-home): your home's states, its own clock, nothing sent |
+| go back | [versions](#versions) of a function, [Undo and snapshots](#undo-and-snapshots) of everything the board can change |
+| find out why something did or didn't happen | [History and Why?](#history-and-why) |
+| write a template without Jinja | [Template Studio](#template-studio) |
+| get started without building anything | [the import](#getting-your-home-onto-it), which finds the systems you've already built |
+
+## Home
+
+The board opens on **Home**: a card for each function, the ones that need you first (a problem, a check that fails,
+automations paused or off), then what's worth a look across the whole home, and the automations and scripts no
+function has yet, each with the function it's wired to.
+
+![Home: a card per function with what it's made of, when it last ran and what needs attention; over them, what Home health counted across the whole home; under them, the automations and scripts not in any function yet](https://raw.githubusercontent.com/ToolAndDieGuy/functions-board/main/docs/images/home.png)
+
+## A function, as a board and as a list
+
+**The board** is every automation, script, helper and device behind one job, with arrows for what triggers, checks,
+changes and runs what. Orange arrows trigger, blue ones change things, aqua ones run a script, and a cross on an arrow
+is a check that fails right now.
+
+![The Garage function: the garage door starts a timer, the timer finishing runs "Garage: left open", which checks auto-close and calls the "Close garage" script, which closes the door. Arrows are colored by what they do; crosses on them show checks that fail right now.](https://raw.githubusercontent.com/ToolAndDieGuy/functions-board/main/docs/images/board.png)
+
+**The list** is the same function as rows: each piece with its state, when it last ran, and a sentence of what it's
+wired to ("Triggered by Garage Door. Changes Garage open timer."). It's what a phone opens on, and the quicker read for
+a function with fifty pieces.
+
+![The Garage function as a list: each automation, script and helper a row with its state, when it last ran and what it is wired to](https://raw.githubusercontent.com/ToolAndDieGuy/functions-board/main/docs/images/list.png)
+
+**Click a piece** and its chain lights up (everything it depends on, everything it triggers), and its panel opens
+beside it: **Overview** (what it does, in sentences), **Edit**, **History** and **Uses** (everything that names it,
+before you change or delete it).
+
+![Clicking "Garage: left open" lights up its chain and opens its panel beside the board: Open in Home Assistant, Turn off and Test at the top, then Overview, Edit, History and Uses](https://raw.githubusercontent.com/ToolAndDieGuy/functions-board/main/docs/images/focus.png)
+
+- **Change the wiring by drawing.** Draw an arrow from one box to another to add a trigger, a condition or an action;
+  the board shows what it will write first.
+- **Big functions stay readable:** boxes wired alike are bundled, long arrows become connectors, and parts fold away
+  as sections.
+- **Lay it out your way:** left to right or top to bottom, frames and notes, boxes kept where you put them.
+- **Pause** a function's automations and turn them back on as they were.
+
+## Edit: the small changes in place
+
+Most of looking after a home isn't writing new automations. It's changing a delay from 5 minutes to 10, nudging a
+threshold, picking another light, switching off one step for a while. [Edit](docs/edit.md) does that on the board.
+
+![Edit on "Garage: left open": its steps as sentences, each value a field in place, a pin at the end of every line, and Review, Try in sandbox and Save at the foot](https://raw.githubusercontent.com/ToolAndDieGuy/functions-board/main/docs/images/edit.png)
+
+- **Every value is a field where it's used:** times, durations, numbers, states, entities, the run mode.
+- **Any step opens in Home Assistant's own editor**, in place: add, move, duplicate or delete steps without leaving.
+- **Pin what you change most.** A function's own Edit is its control panel: its pinned values in groups, values
+  linked so they change together, and presets ("Winter", "Guests") that set several at once.
+- **Make this a setting** turns a fixed value into a helper the automation reads, so it can go on a dashboard.
+- **Review** says what will change, in sentences. **Try in sandbox** runs the unsaved values. **Save** is one Undo.
+- What it leaves unedited is saved back byte for byte.
+
+## The sandbox: try it on a copy of your home
+
+The [sandbox](docs/sandbox.md) runs a function on a copy of your states with its own clock: open the door, skip ahead
+15 minutes, watch it close, step by step on the board. Templates are worked out by Home Assistant itself, from the
+sandbox's states. Nothing is sent to your devices.
+
+![The sandbox beside the Garage board: what to do picked from one list, the clock under it, and a timeline of what each thing done led to, in words](https://raw.githubusercontent.com/ToolAndDieGuy/functions-board/main/docs/images/sandbox.png)
+
+- **Do one thing at a time:** change a state, press a remote's button, send an event or an MQTT message, report a
+  Z-Wave value, run an automation as if one of its triggers fired, move the clock.
+- **Move a number over time:** a temperature climbing past a threshold, with the clock moving as it goes.
+- **What if:** a power cut, everyone leaving, a device that answers late or not at all.
+- **Replay what really happened:** last night from your history, or one run picked in History, and how the function's
+  answer compares.
 - **Whole home:** add the automations outside the function that react to what it changes.
 - **Step through** a run, pausing before every condition and action.
-- **Save a run as a check.** It's replayed after every change to the function, and turns red if it stops passing.
+- **Save a run as a check.** It's replayed after every change to the function, and says so when it stops passing.
+- It is held to Home Assistant's own core: the same scenarios are run in both and compared, step by step.
 
-## Version control
+## Versions
 
-Save a function before you change it. Open a saved version in a tab beside what's there now, read what changed in
-plain sentences, try it in the sandbox, and make it active again. Making an old version active shows everything it
-will write first, turns off or deletes what was added since (you choose), and can save what's there now first, so
-you can always go back.
+Save a function before you change it. Each saved [version](docs/versions.md) says how it differs from now; open one in
+a tab beside what's there, read what changed in plain sentences, try it in the sandbox, and make it active again.
+Making a version active shows everything it will write first, puts back which automations were on, and can save
+what's there now first, so you can always go back.
 
-![A saved version, "Reminder only", open in a tab beside Now (active): a banner says it's not active and counts what changed since, and the Versions drawer lists the saved versions, each with Open, Try in sandbox, Restore, edit and delete](https://raw.githubusercontent.com/ToolAndDieGuy/functions-board/main/docs/images/versions.png)
+![A saved version open in a tab beside Now: a banner counts what changed since, and the Versions panel lists the saved versions, each saying how it differs from now](https://raw.githubusercontent.com/ToolAndDieGuy/functions-board/main/docs/images/versions.png)
+
+## What's wrong, found for you
+
+**Problems**, on every function: rename an entity and every automation that used it quietly stops working. Home
+Assistant doesn't say; the board does. Missing and unavailable entities, devices, areas, labels and actions are marked
+on the board, counted on Home, and raised as a Repair in Home Assistant.
+
+**[Home health](docs/home-health.md)**, across the whole home:
+
+![Home health: conflicts, what can't work as written, templates, what's gone, helpers nothing uses, configuration and runs, each a section with what it found](https://raw.githubusercontent.com/ToolAndDieGuy/functions-board/main/docs/images/home-health.png)
+
+- **Conflicts:** two automations giving one light opposite orders from the same cause.
+- **What can't work as written:** a state an entity is never in, an action handed the wrong kind of entity, a trigger
+  ID no trigger has, an attribute the entity has never had.
+- **Templates:** the usual traps (a state used as a number, a filter with no default), and templates that haven't
+  been true in a week or a month.
+- **Helpers nothing uses, blueprints nothing uses, runs that failed.**
+- **Check every function** replays every saved check in the home, for after a Home Assistant update.
+
+## History and Why?
+
+![History answering "Garage: left open: why did or didn't it run?": conditions not met, Garage Door is open (it was closed, needs open)](https://raw.githubusercontent.com/ToolAndDieGuy/functions-board/main/docs/images/why.png)
+
+- **History:** every run and change in a function, live, each run's chain lit on the board.
+- **Why did or didn't it run?** Its last runs and, for each that stopped, the condition that failed and the value it
+  saw.
+- **Why is it on?** A change followed back through the automations that caused it, to a person, a device or a time.
+- **Try again in sandbox** replays a run from History where nothing is sent.
+- **Live checks on the arrows,** test buttons, monitor boxes, and Home Assistant's own traces a click away.
+
+## Undo and snapshots
+
+A change the board makes is one **Undo** step, and Undo says when something changed elsewhere since. Before the first
+change of a session it keeps a **[snapshot](docs/snapshots.md)** of everything it can change (automations, scripts,
+scenes, helpers made in the UI, labels, categories, its own data). A snapshot opens as "what changed since", and puts
+back only what you tick.
 
 ## Template Studio
 
-Templates without writing Jinja. Start from what you want to know, answer a few questions, and the studio writes the
-template in Home Assistant's own idioms, with Home Assistant showing what it gives in your home as you build it.
+Templates without writing Jinja. Start from what you want to know, answer a few questions, and the
+[studio](docs/template-studio.md) writes the template in Home Assistant's own idioms, with Home Assistant showing what
+it gives in your home as you build it.
 
 ![Template Studio building "How long" for the garage door being open: the questions on the left, and on the right the live value from Home Assistant and the template it writes](https://raw.githubusercontent.com/ToolAndDieGuy/functions-board/main/docs/images/studio.png)
 
-- **Guided goals:** how many (windows open, lights on); yes or no (any, all or none); which ones, by name; a number
-  (average, lowest, highest, sum); above or below a line; words for states; how long something has been in a state;
-  time until a date; a time window (overnight, weekdays, weekends, months, or between sunrise and sunset); several
-  conditions (nested AND/OR); a sentence with values in it; an offset from sunrise or sunset; remembering when
-  something happens.
-- **And more:** math between two sensors (watts from volts and amps, a percentage), sets filtered by an attribute,
-  all but some entities, which one is the coldest or has the lowest battery, values from JSON, daily minimum and
-  maximum, counters, and custom triggers.
-- **Saves where it belongs:** a template helper (a sensor or a yes/no sensor; a switch, light, lock, cover, fan,
-  number, select or button you control; an alarm panel, vacuum, weather, image or event), straight into an automation
-  or a script, or YAML for what only YAML can make. It reopens what it made, YAML helpers included.
-- **Custom Jinja** for anything else, with the same live value, checks for the usual traps, and the same saving.
-- **Explain** walks through any template you have, step by step in plain English, with each step's value in your home
-  now. **Try in Sandbox** tries an unsaved template in the function's sandbox.
+- **Goals, not syntax:** how many are open, are any on, which ones, an average, above a line, words for states, how
+  long, time until, a time window, several things at once, a sentence with values in it, an offset from sunset.
+- **Saves where it belongs:** a template helper of any kind, straight into an automation or a script, or YAML for
+  what only YAML can make. It reopens what it made.
+- **Custom Jinja** for anything else, in Home Assistant's own template editor, with the same live value and the same
+  saving.
+- **Explain** reads any template you have in plain English, step by step, with each step's value in your home now and
+  the traps it would fall into later.
 
 ![Explain on a night-time window template: what it gives in plain English, its value now, when it updates, and each step with its value](https://raw.githubusercontent.com/ToolAndDieGuy/functions-board/main/docs/images/explain.png)
 
-![Template Studio on a phone: an offset from sunset, with Home Assistant's live value kept at the top](https://raw.githubusercontent.com/ToolAndDieGuy/functions-board/main/docs/images/studio-phone.png)
+## Getting your home onto it
 
-## Import
-
-The import finds the systems you've already built: from how they're wired, the categories and names you already use,
-the devices they share, and your Node-RED flows. Open a group to untick pieces that don't belong, rename it, merge it
-with another (it offers where two may be one system, and says why) or separate it again, and import it.
+**The import** finds the systems you've already built: from how they're wired, the categories and names you already
+use, the devices they share, and your Node-RED flows. Open a group to untick pieces that don't belong, rename it,
+merge it with another (it offers where two may be one system, and says why), and import it. A function is a label, so
+importing changes nothing but labels.
 
 ![The import listing the systems it found in a test home, each with its pieces, ready to rename, merge or import](https://raw.githubusercontent.com/ToolAndDieGuy/functions-board/main/docs/images/import.png)
 
-## Debugging
+And for keeping it tidy afterwards:
 
-- **Why didn't it run?** Select an automation and the debugger lists its last runs and, for each one that stopped,
-  the condition that failed and the value it saw.
-- **What caused each step:** a run's chain lit on the board, with what set off each part.
-- **Live checks on the arrows:** a cross on every condition that would fail right now.
-- **Tests and monitors:** a test button that sets a state (simulated, or for real in Full manager), and a monitor box
-  that lists the events it hears.
-- **Watch triggers** on any automation, with its **Traces** a click away.
+- **Labels:** every label with everything that has it, labels alike by name, labels nothing has; merge and delete,
+  each one Undo.
+- **Replace entity / device:** a sensor swapped or a device replaced, changed everywhere it's named (automations,
+  scripts, scenes, helpers, the board's own layouts and checks), shown first.
+- **Recipes:** a notification builder (who gets it, how urgent, quiet hours, buttons that do things) that writes an
+  ordinary script, plus door-left-open and motion-light automations.
+- **Node-RED:** your flows beside the rest of a function, read only.
 
-![The Debug panel answering "Garage: left open: why did or didn't it run?": conditions not met, Garage Door is open (it was closed, needs open)](https://raw.githubusercontent.com/ToolAndDieGuy/functions-board/main/docs/images/why.png)
+## On a phone, as a card, with a keyboard
 
-## Everything else
+![The Garage function on a phone as a list, a row's panel as a sheet over it, the toolbar along the bottom](https://raw.githubusercontent.com/ToolAndDieGuy/functions-board/main/docs/images/phone.png)
 
-1. **Problems, found for you.** Rename an entity and every automation that used it quietly stops working; Home
-   Assistant doesn't say, the board does. Missing or unavailable entities, devices, areas, labels and actions are
-   marked on the board and counted in the list, and anything that's gone is raised as a Repair in Home Assistant.
-   Automations that never run, or haven't in a long time, are listed too.
-2. **Where used:** everything that names an entity, script or helper, or reaches it through an area, floor, label or
-   device, before you change or delete it.
-3. **Recipes:** a notification builder (who gets it, how urgent, quiet hours, buttons that do things) that writes an
-   ordinary script, plus door-left-open and motion-light automations.
-4. **Pause** all of a function's automations, and turn them back on, from the board.
-5. **Node-RED:** your flows beside the rest of a function, read only.
-6. **Diagnostics** you choose to anonymize, every time, for bug reports.
-
-![The Garage board on a phone, with its toolbar along the bottom](https://raw.githubusercontent.com/ToolAndDieGuy/functions-board/main/docs/images/phone.png)
+Every page works on a phone, where a function opens as its list and panels are sheets over it. The board is also a
+[dashboard card](docs/board.md#as-a-dashboard-card). Everything is reachable with a keyboard and said to a screen
+reader ([accessibility](docs/accessibility.md)).
 
 [The documentation](docs/README.md) has all of it, a page for each part, and the **?** in every panel of the board
 opens the page for that part.
@@ -159,7 +224,7 @@ Copy `custom_components/functions_board` into the `custom_components` folder of 
 
 [Getting started](docs/getting-started.md) walks through it.
 
-The page opens on a short welcome. **Import from my setup** lists the systems it found; open a group to untick pieces that don't belong, rename it, merge it with another (the import offers where two may be one system, and says why) or separate it again, and import it. Or start a **New function** and build it from the board.
+The page opens on a short welcome. **Import from my setup** lists the systems it found; open a group to untick pieces that don't belong, rename it, merge it with another or separate it again, and import it. Or start a **New function** and build it from the board. From then on the page opens on [Home](#home).
 
 ## What it changes in your Home Assistant
 
@@ -171,14 +236,14 @@ edits or deletes automations, scripts, helpers or devices. It raises a Repair wh
 that's gone.
 
 **Full manager**, an option in the integration's settings, also lets the board delete things, edit the wiring, run
-tests that change your home for real, make a saved version active, and save what the Tune panel, the notification builder,
-Template Studio and the recipes make (Tune's **Make this a setting** makes a helper the automation reads, and sets its value
+tests that change your home for real, make a saved version active, and save what the Edit panel, the notification builder,
+Template Studio and the recipes make (Edit's **Make this a setting** makes a helper the automation reads, and sets its value
 when you change it), always through Home Assistant's own APIs. Every change is shown before it happens, and **Undo** takes it back,
 except tests and deleting a helper that an integration set up.
 
-Before the board changes anything, it keeps a **snapshot** of what it can change (automations, scripts, scenes and helpers made in the UI, labels, categories and its own data), which **Snapshots** in the list's tools can put back, changing only what you tick.
+Before the board changes anything, it keeps a **snapshot** of what it can change (automations, scripts, scenes and helpers made in the UI, labels, categories and its own data), which **Snapshots** in the left column can put back, changing only what you tick.
 
-In either mode, the sandbox, the debugger, Why?, the problems check and Home health only read. The full list:
+In either mode, the sandbox, History, Why?, the problems check and Home health only read. The full list:
 [what it changes, and privacy](docs/what-it-changes.md).
 
 ## Privacy
@@ -200,12 +265,16 @@ made stay, as ordinary labels you can delete under **Settings → Areas, labels 
 **Does the sandbox change anything?** No. It reads (your states, and what it needs to know about your devices) and
 asks Home Assistant to render templates. It never calls a service, fires an event or sets a state.
 
+**How do I know the sandbox is right?** Every scenario in its test corpus is run in the sandbox and in Home
+Assistant's own core, step by step, and the calls and states compared; a thousand random homes are run the same way
+every week. Where it can't follow something (a device action, a service it doesn't know), it says so in the timeline.
+
 **Does it work on a phone, or with a keyboard or a screen reader?** Yes to all three, and as a dashboard card:
 [accessibility](docs/accessibility.md), [the card](docs/board.md#as-a-dashboard-card).
 
 ## Feedback
 
-This is an early release (v0.36.12), and what would help most is hearing how it does in a real home:
+This is an early release (v0.37.0), and what would help most is hearing how it does in a real home:
 
 - What did **Import** get right or wrong about your setup?
 - Did the board show something you didn't know about your own automations (a problem, a loop, a reason one didn't

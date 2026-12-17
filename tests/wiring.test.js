@@ -58,6 +58,14 @@ const finished = (timer) => ({ trigger: 'event', event_type: 'timer.finished', e
   const { edges } = edgesOf({ 'automation.m': { triggers: [{ trigger: 'mqtt', topic: 'home/door' }, { trigger: 'event', event_type: 'my_event' }], actions: [{ event: 'done_event' }] } });
   check('mqtt and event triggers, fired events', ['mqtt:home/door', 'event:my_event'].every((k) => edges.some((e) => e.from === k)) && edges.some((e) => e.to === 'event:done_event'));
   {
+    // Home Assistant's editor writes an MQTT trigger's settings under options since 2026.12 (core takes both forms)
+    const { edges: oe } = edgesOf({ 'automation.o': { triggers: [{ trigger: 'mqtt', options: { topic: 'home/gate', payload: 'open' } }], actions: [{ event: 'x' }] } });
+    check('an MQTT trigger with its topic under options (as Home Assistant\'s editor writes it since 2026.12) is an arrow from the topic\'s box too', oe.some((e) => e.from === 'mqtt:home/gate' && e.to === 'automation.o'), oe);
+    const flat = { trigger: 'mqtt', topic: 'a/b' }, opt = { trigger: 'mqtt', options: { topic: 'a/b', payload: '1' }, id: 'm' }, st = { trigger: 'state', entity_id: 'light.l', options: { topic: 'no' } };
+    const f = lib.trigFlat(opt);
+    check('trigFlat: an options-form MQTT trigger read flat (its own keys kept, the same copy each time); a flat one and any other trigger are themselves', f.topic === 'a/b' && f.payload === '1' && f.id === 'm' && f.trigger === 'mqtt' && lib.trigFlat(opt) === f && opt.topic === undefined && lib.trigFlat(flat) === flat && lib.trigFlat(st) === st && lib.trigFlat(null) === null && lib.trigFlat('x') === 'x', f);
+  }
+  {
     // 0.11.3: a publish goes to its topic's box; a templated topic stays the action's box
     const { edges: pe } = edgesOf({ 'automation.p': { triggers: [], actions: [{ action: 'mqtt.publish', data: { topic: 'home/lock/set', payload: 'LOCK' } }, { action: 'mqtt.publish', data: { topic: "{{ 'home/' ~ x }}", payload: '1' } }] } });
     check('0.11.3 a message published to a topic is an arrow to the topic\'s box; a templated topic the action\'s', pe.some((e) => e.from === 'automation.p' && e.to === 'mqtt:home/lock/set' && e.role === 'action')

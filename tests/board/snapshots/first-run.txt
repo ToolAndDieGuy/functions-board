@@ -1,6 +1,25 @@
-style {116869 chars, #8f776f37}
+style {147857 chars, #f123227}
 div.board.firstrun.m-panel
   aside.list
+    nav.lnav aria-label="Functions Board"
+      button.lbtn data-act="import" title="The import: find what belongs together in your home and make functions of it, or add pieces to the functions you have"
+        ha-icon icon="mdi:import"
+        span.lbt | Sort into functions
+      button.lbtn data-act="hh-open" title="What's worth a look across the whole home: checks, conflicts, helpers nothing uses, configuration, runs"
+        ha-icon icon="mdi:heart-pulse"
+        span.lbt | Home health
+      button.lbtn data-act="lm-open" title="Every label and what has it: merge labels alike, add or take off a label, labels nothing has"
+        ha-icon icon="mdi:label-multiple-outline"
+        span.lbt | Labels
+      button.lbtn data-act="snap-open" title="Snapshots of your home, kept before the board changes anything, and putting one back"
+        ha-icon icon="mdi:camera-timer"
+        span.lbt | Snapshots
+      button.lbtn data-act="rep-open" title="Swap every occurrence of an entity ID or replaced device across a function or your whole home."
+        ha-icon icon="mdi:swap-horizontal-bold"
+        span.lbt | Replace entity / device
+      button.lbtn data-act="tw-open" title="Make a template helper by saying what you want to know: how many, whether any or all, which ones, a number from several sensors, or whether one is above a line."
+        ha-icon icon="mdi:code-braces-box"
+        span.lbt | Template Studio
     div.lhead
       span | Functions
       span
@@ -11,23 +30,10 @@ div.board.firstrun.m-panel
       input.find aria-label="Find anything" placeholder="Find an automation, helper, device…" value ·value=""
     div.fns
       div.muted.pad | No functions yet. Press Import to find the ones already in your setup.
-    div.lfoot aria-label="Tools" role="group"
-      div.lfh | Tools
-      div.ltools
-        button.lbtn data-act="tw-open" title="Make a template helper by saying what you want to know: how many, whether any or all, which ones, a number from several sensors, or whether one is above a line." | Template Studio
-          ha-icon icon="mdi:code-braces-box"
-        button.lbtn data-act="rep-open" title="Swap every occurrence of an entity ID or replaced device across a function or your whole home." | Replace entity / device
-          ha-icon icon="mdi:swap-horizontal-bold"
-        button.lbtn data-act="snap-open" title="Snapshots of your home, kept before the board changes anything, and putting one back" | Snapshots
-          ha-icon icon="mdi:camera-timer"
-        button.lbtn data-act="hh-open" title="What's worth a look across the whole home: checks, conflicts, helpers nothing uses, configuration, runs" | Home health
-          ha-icon icon="mdi:heart-pulse"
-        button.lbtn data-act="lm-open" title="Every label and what has it: merge labels alike, add or take off a label, labels nothing has" | Labels
-          ha-icon icon="mdi:label-multiple-outline"
-        button.lbtn data-act="import" title="Import: find the functions already in your setup, or add labels and items" | Import manager
-          ha-icon icon="mdi:import"
-        button.lbtn data-act="about" title="About, and what the board changes" | Help and diagnostics
-          ha-icon icon="mdi:lifebuoy"
+    div.lfoot
+      button.lbtn data-act="about" title="About, and what the board changes"
+        ha-icon icon="mdi:lifebuoy"
+        span.lbt | Help and diagnostics
       div.ver
         span | Functions board v<version>
         button.lnk data-act="mode-info" | Organize only: change
@@ -40,7 +46,9 @@ div.board.firstrun.m-panel
         ha-icon icon="mdi:format-list-bulleted"
       div.title
         span.muted | Functions
-      div.urtop aria-label="Undo and redo" role="group"
+      div.barx
+        div.viewsw hidden
+        div.urtop aria-label="Undo and redo" role="group"
       div.tools aria-label="Function tools" hidden role="toolbar"
         button.addbtn aria-haspopup="menu" data-act="add-menu" title="Add an automation, script, helper or template helper, bring in what you have, or build from a recipe"
           ha-icon icon="mdi:plus"
@@ -56,21 +64,23 @@ div.board.firstrun.m-panel
           ha-icon icon="mdi:view-dashboard-edit-outline"
           span | Layout
         span.sep
-        button.sec data-act="runs" title="Every run of every automation and script in this function, newest first"
-          ha-icon icon="mdi:timeline-clock-outline"
-          span | Runs
-        button.sec data-act="fn-tune" title="The values pinned in this function, from all its parts, to change and try together"
+        span.lenses aria-label="What the board shows" role="group"
+          button.lens.on.sec aria-pressed="true" data-act="lens" data-v="now" title="Now: the function as it is, with live states"
+            ha-icon icon="mdi:eye-outline"
+            span | Now
+          button.lens.sec aria-pressed="false" data-act="lens" data-v="history" title="History: what ran and what changed in this function, newest first, what caused each step, and why something did or didn't run"
+            ha-icon icon="mdi:timeline-clock-outline"
+            span | History
+          button.lens.sec aria-pressed="false" data-act="lens" data-v="sandbox" title="Sandbox: try the function on a copy of its states. Nothing is sent to your devices."
+            ha-icon icon="mdi:flask-outline"
+            span | Sandbox
+          button.lens.sec.vonly aria-pressed="false" data-act="lens" data-v="versions" title="Versions: save this function as it is, compare, try a saved version in the sandbox, and make one active"
+            ha-icon icon="mdi:history"
+            span | Versions
+        span.sep
+        button.sec data-act="fn-tune" title="This function's pinned steps and values, from all its parts, to change and try together"
           ha-icon icon="mdi:tune-variant"
-          span | Tune
-        button.sec data-act="debug" title="Debugger: what happens in this function, live, what caused each step, and why something did or didn't run"
-          ha-icon icon="mdi:bug-outline"
-          span | Debug
-        button.sec data-act="sandbox" title="Sandbox: try the function on a copy of its states. Nothing is sent to your devices."
-          ha-icon icon="mdi:flask-outline"
-          span | Sandbox
-        button.sec.vonly data-act="versions" title="Versions: save this function as it is, compare, try a saved version in the sandbox, and make one active"
-          ha-icon icon="mdi:history"
-          span | Versions
+          span | Edit
         button.pause.sec data-act="pause" hidden
     div.stage
       div.vp
@@ -83,6 +93,7 @@ div.board.firstrun.m-panel
           div.flow
           div.notes
           svg.links aria-hidden="true"
+        div.outline data-act="ol-bg" hidden
         div.empty.wel
           div.welcome
             ha-icon icon="mdi:sitemap-outline"
@@ -108,7 +119,6 @@ div.board.firstrun.m-panel
           button data-act="hint-x" title="Dismiss" | ×
         div.frameov hidden
         div.framebar aria-label="Selected frame actions" hidden role="toolbar"
-        div.nodebar hidden role="toolbar"
         div.lh hidden title="Drag onto another box to connect them, or click and then click the other box"
         div.edgebar hidden
         div.zoom
@@ -128,4 +138,7 @@ div.board.firstrun.m-panel
         div.ttip hidden
         div.toast aria-live="polite" hidden role="status"
       div.drawer hidden role="complementary"
+      button.shgrip aria-expanded="false" data-act="sheet-size" hidden type="button"
+        i
+      div.page hidden
   div.modal hidden

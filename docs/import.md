@@ -17,10 +17,13 @@ if you tick it, categories) on your items: nothing else changes. [All the docume
 ## Opening it
 
 - **Import from my setup** on the first-run welcome;
-- **Tools → Import manager** at the foot of the function list;
+- **Sort into functions** in the left column, always there;
+- **Sort them into functions** under [Not in any function yet](home.md#not-in-any-function-yet) on Home;
 - **Add → Existing automations, scripts, helpers…** in a function's toolbar (opens at [Pick items](#pick-items)).
 
-It has three tabs (**Import from**): **Detected functions**, **Labels** and **Pick items**.
+It is a page, **Sort into functions**, with three tabs (**Import from**): **Detected functions**, **Labels** and
+**Pick items**. Each tab has an address (`/-/sort`, `/-/sort/labels`, `/-/sort/pick`), and what you've ticked, merged
+and renamed is kept if you leave the page and come back.
 
 ## Detected functions
 
@@ -31,6 +34,9 @@ or a function ("8 of 9 automations and 3 of 4 scripts are in a group or a functi
 Each group shows its name, what it holds ("3 automations · 1 script · 2 helpers") and where it came from (**from the
 wiring**, **from a category**, **category + wiring**, **wiring + Node-RED**, or **Already a function**). Open it to see
 its pieces, each with a tick.
+
+The groups come under headings: **Go with a function you have** (a function missing some of its pieces, or a new
+group the import offers to merge with one), **New groups**, and **On the board**.
 
 **Rescan** traces everything again.
 
@@ -57,7 +63,8 @@ door", "Night check turns Porch light on and off", "Filed under Security".
 - **Rename it**: click its name. That becomes the function's name and label.
 - **Untick pieces** that don't belong. A piece that can't carry a label (a Node-RED flow, an automation with no unique
   ID) says why it isn't added ("No unique ID: add id: to its YAML").
-- **Merge with** the group it suggests, or **Merge into** another group of your choosing.
+- **Merge with** the group it suggests, or **Add to** another group or function of your choosing (the button beside
+  the row's pieces).
 - **Separate** a merged group back into the groups it was made from (**Made from** lists them).
 - **Hide** a group you don't want.
 

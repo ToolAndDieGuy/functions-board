@@ -11,7 +11,7 @@ async function session(browser, who = 'owner', opts = {}) {
   if (!current.fake) throw new Error('board helpers: no fake Home Assistant (use the test from tests/board/fixtures.js)');
   if (who === 'user') current.fake.admin = false;
   const viewport = opts.mobile ? { width: 390, height: 844 } : opts.viewport || { width: 1400, height: 860 };
-  const r = await current.fake.open(browser, { light: opts.light, viewport, reducedMotion: opts.reducedMotion, clock: opts.clock, init: opts.init });
+  const r = await current.fake.open(browser, { light: opts.light, viewport, reducedMotion: opts.reducedMotion, clock: opts.clock, init: opts.init, sbxOne: opts.sbxOne });
   return { ctx: r.ctx, page: r.page };
 }
 // reset(): the board's data back to none, as on the real Home Assistant; freshBoard(): a new fake Home Assistant,
@@ -29,11 +29,14 @@ async function freshBoard(browser, opts = {}) {
 // Import every group the manager detects, as a first-time user would, then close the manager.
 async function importAll(page) {
   await lib.fbq(page, '.empty.wel [data-act="import"]').click();
-  await lib.fbq(page, '.modal [data-act="mgr-import-one"]').first().waitFor({ timeout: 20000 });
-  await lib.fbq(page, '.modal [data-act="mgr-selall"]').click();
-  await lib.fbq(page, '.modal [data-act="mgr-import-sel"]').click();
+  await lib.fbq(page, '.page [data-act="mgr-import-one"]').first().waitFor({ timeout: 20000 });
+  await lib.fbq(page, '.page [data-act="mgr-selall"]').click();
+  await lib.fbq(page, '.page [data-act="mgr-import-sel"]').click();
   await lib.until(async () => (await lib.board(page).evaluate((el) => !(el._mgr && el._mgr.busy) && (el._data.functions || []).length)), 15000);
-  await lib.fbq(page, '.modal [data-act="modal-cancel"]').first().click().catch(() => {});
+  // (0.37.0) the import done, the first function is open: the manager's page was left for it
+  // the list of functions is saved a moment after the import (the board's saves are debounced, and opening a function
+  // starts the wait again): a test that reads the fake's store right away would find no list in it yet
+  await lib.until(() => ((current.fake.store.data.functions || []).length ? true : null), 10000).catch(() => null);
   // the labels it made set off a reload of the registries: wait until the board has done with it
   await current.fake.idle(500);
 }

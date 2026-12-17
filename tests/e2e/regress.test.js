@@ -1,7 +1,7 @@
 // One check per fixed bug and per new board behaviour, on the real test Home Assistant.
 // Run apitest.py first (tokens). node regress.test.js [filter]   (filter: run only cases whose name matches)
 const path = require('path');
-const { chromium, BASE, SHOTS, session, ws, svc, states, ready, fbq, board, barAct, barItem, until, suite, reset, importAll, openFn, sleep } = require('./lib');
+const { chromium, BASE, SHOTS, session, ws, svc, states, ready, fbq, board, barAct, barItem, panelFor, until, suite, reset, importAll, openFn, sleep } = require('./lib');
 const { test: pwTest } = require('./fixtures');
 const test = (name, fn) => (only && !only.test(name) ? pwTest.skip(name, () => {}) : pwTest(name, fn));
 const { check, done } = suite('regress');
@@ -21,6 +21,10 @@ async function imported(browser, opts) {
   return s;
 }
 const el = (page, fn, arg) => board(page).evaluate(fn, arg);
+// (0.37.0) on the real Home Assistant the studio's pickers and editors are Home Assistant's own elements: a test that
+// isn't about them answers through the board, as their value-changed does
+const pickOne = (page, id) => el(page, (b, v) => b._twChange({ name: 'tw_pick_one', value: v }), id);
+const typeTpl = (page, name, text) => el(page, (b, [n, t]) => b._twChange({ name: n, value: t }), [name, text]);
 // Replace looks by itself once both are picked (0.21.0: no Preview button): wait until it has
 const repScanned = (page) => until(() => board(page).evaluate((b) => (b._rep && b._rep.plan && !b._rep.scanning) || null), 15000);
 const store = async (page) => (await ws(page, { type: 'functions_board/get' })).data;
@@ -58,16 +62,16 @@ test('3.1 import skips a piece without a unique ID and still finishes', async ({
   await svc(page, 'automation', 'reload');
   await page.goto(BASE + '/functions');
   await fbq(page, '.empty.wel [data-act="import"]').click();
-  await fbq(page, '.modal [data-act="mgr-import-one"]').first().waitFor({ timeout: 20000 });
+  await fbq(page, '.page [data-act="mgr-import-one"]').first().waitFor({ timeout: 20000 });
   const g = await el(page, (b) => { const c = b._mgr.cands.find((x) => x.members.includes('automation.garage_restart_timer_when_reopened')); return c && { name: c.name, i: b._mgr.cands.indexOf(c), kept: c.keep.has('automation.garage_restart_timer_when_reopened'), n: c.members.length }; });
   check('3.1 the id-less automation is in the Garage group but not ticked', g && !g.kept, g);
   if (g) {
-    await fbq(page, `.modal [data-act="mgr-expand"][data-ci="${g.i}"]`).click();
-    const row = await fbq(page, '.modal .mrow.nolab').first().innerText().catch(() => '');
+    await fbq(page, `.page [data-act="mgr-expand"][data-ci="${g.i}"]`).click();
+    const row = await fbq(page, '.page .mrow.nolab').first().innerText().catch(() => '');
     check('3.1 the row says why it cannot be added', /no unique ID/.test(row), row);
   }
-  await fbq(page, '.modal [data-act="mgr-selall"]').click();
-  await fbq(page, '.modal [data-act="mgr-import-sel"]').click();
+  await fbq(page, '.page [data-act="mgr-selall"]').click();
+  await fbq(page, '.page [data-act="mgr-import-sel"]').click();
   await until(() => el(page, (b) => !b._mgr.busy && b._data.functions.length >= 3), 15000);
   await page.waitForTimeout(500);
   const toast = await fbq(page, '.toast').innerText().catch(() => '');
@@ -103,17 +107,17 @@ test('1.7 a running script keeps its box layout', async ({ browser }) => {
 test('1.8 Existing adds to the function on screen', async ({ browser }) => {
   const { ctx, page } = await imported(browser);
   const a = await openFn(page, /filter/i);
-  await fbq(page, '.list [data-act="import"]').first().click();     // the manager opened on function A...
+  await el(page, (b) => b._openManager('detect'));     // the manager opened on function A...
   await page.waitForTimeout(800);
-  await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
+  await el(page, (b) => b._pageToBoard());
   const b = await openFn(page, /garage/i);                           // ...then the user moves to B
   await fbq(page, '.tools [data-act="add-menu"]').click(); await fbq(page, '.menu [data-act="add-existing"]').click();
-  await fbq(page, '.modal .search').fill('vacation');
+  await fbq(page, '.page .search').fill('vacation');
   await page.waitForTimeout(400);
-  await fbq(page, '.modal [data-pick="input_boolean.vacation_mode"]').check();
-  const btn = await fbq(page, '.modal [data-act="mgr-pick-add"]').innerText();
+  await fbq(page, '.page [data-pick="input_boolean.vacation_mode"]').check();
+  const btn = await fbq(page, '.page [data-act="mgr-pick-add"]').innerText();
   check('1.8 the Add button names the target function', /Add 1 item to Garage/i.test(btn), btn);
-  await fbq(page, '.modal [data-act="mgr-pick-add"]').click();
+  await fbq(page, '.page [data-act="mgr-pick-add"]').click();
   await page.waitForTimeout(1500);
   const e = await regEntry(page, 'input_boolean.vacation_mode');
   check('1.8 the item gets B\'s label, not A\'s', e.labels.includes(b) && !e.labels.includes(a), e.labels);
@@ -405,23 +409,26 @@ test('3.2 leftovers and coverage; 3.3 device chains (0.11.0: a name that says th
   await page.goto(BASE + '/'); await ready(page); await reset(page);
   await page.goto(BASE + '/functions');
   await fbq(page, '.empty.wel [data-act="import"]').click();
-  await fbq(page, '.modal [data-act="mgr-import-one"]').first().waitFor({ timeout: 20000 });
-  const intro = await fbq(page, '.modal .mintro').innerText();
+  await fbq(page, '.page [data-act="mgr-import-one"]').first().waitFor({ timeout: 20000 });
+  const intro = await fbq(page, '.page .mintro').innerText();
   check('3.2 coverage line', /\d+ of \d+ automations and \d+ of \d+ scripts are in a group or a function/.test(intro), intro);
-  await fbq(page, '.modal [data-act="mgr-left"]').click();
-  const left = await page.locator('functions-board .modal .lrow2').allInnerTexts();
+  await fbq(page, '.page [data-act="mgr-left"]').click();
+  const left = await page.locator('functions-board .page .lrow2').allInnerTexts();
   check('3.2 the lone automation is listed (the kitchen speaker is Morning\'s, by its name, since 0.11.0)', left.some((t) => /Backyard motion light/.test(t)) && !left.some((t) => /kitchen speaker/i.test(t)), left);
   // 0.11.0: no device checkbox; "Morning: …" says both are one system (a device alone is an offer to merge, on the fake)
   const g0 = await el(page, (b) => b._mgr.cands.find((c) => c.members.includes('automation.morning_lights_and_blinds')).members);
   check('3.3 the speaker automation is in the Morning group: both names say Morning', g0.includes('automation.morning_kitchen_speaker_on_with_the_lights'), g0);
-  check('3.3 no device checkbox any more', !(await fbq(page, '.modal [data-mdev]').count()));
+  check('3.3 no device checkbox any more', !(await fbq(page, '.page [data-mdev]').count()));
   // import everything, then add the blueprint automation from the leftovers in two clicks
-  await fbq(page, '.modal [data-act="mgr-selall"]').click();
-  await fbq(page, '.modal [data-act="mgr-import-sel"]').click();
+  await fbq(page, '.page [data-act="mgr-selall"]').click();
+  await fbq(page, '.page [data-act="mgr-import-sel"]').click();
   await until(() => el(page, (b) => !b._mgr.busy && b._data.functions.length >= 3), 15000);
   await page.waitForTimeout(800);
-  if (!(await fbq(page, '.modal .lrow2').count())) await fbq(page, '.modal [data-act="mgr-left"]').click();
-  const row = page.locator('functions-board .modal .lrow2', { hasText: 'Backyard motion light' });
+  // (0.37.0: the first import done, the manager's page was left for the first function: open it again)
+  await el(page, (b) => b._openManager('detect'));
+  await fbq(page, '.page .mintro').waitFor({ timeout: 15000 });
+  if (!(await fbq(page, '.page .lrow2').count())) await fbq(page, '.page [data-act="mgr-left"]').click();
+  const row = page.locator('functions-board .page .lrow2', { hasText: 'Backyard motion light' });
   await row.locator('[data-act="left-add"]').click();
   await fbq(page, '.menu [data-act="left-to"]').first().click();
   await page.waitForTimeout(1200);
@@ -510,10 +517,11 @@ test('Edit on a helper opens its settings; without an ID, it says why not', asyn
       await until(async () => !(await dialog()), 4000);
     };
     await el(page, (b, k) => b._select(k), hid);
-    const bar = await page.locator('functions-board .nodebar button').allInnerTexts();
-    // (0.24.0: Edit first on the bar, Details in More)
-    check('a helper\'s bar has Edit first, and Details in More', bar[0] === 'Edit' && (await barItem(page, 'open')).count === 1, bar);
-    await fbq(page, '.nodebar [data-act="edit"]').click();
+    // (0.37.0: a box's actions are in its panel: Edit first, Details in More)
+    await panelFor(page);
+    const bar = await page.locator('functions-board .drawer .iacts button').allInnerTexts();
+    check('a helper\'s panel has Edit first, and Details in More', bar[0] === 'Edit' && (await barItem(page, 'open')).count === 1, bar);
+    await fbq(page, '.drawer .iacts [data-act="edit"]').click();
     await until(async () => ((await dialog()) || {}).view === 'settings', 6000);
     check('Edit opens the helper\'s settings', JSON.stringify(await dialog()) === JSON.stringify({ view: 'settings', entity: hid }), await dialog());
     await closeDialog();
@@ -525,7 +533,8 @@ test('Edit on a helper opens its settings; without an ID, it says why not', asyn
     await closeDialog();
     // without a registry entry (set up in YAML without a unique ID) there are no settings to change
     await el(page, (b, k) => { b._entMap.delete(k); b._select(k); }, hid);
-    const ed = fbq(page, '.nodebar [data-act="edit"]');
+    await panelFor(page);
+    const ed = fbq(page, '.drawer .iacts [data-act="edit"]');
     check('without an ID, Edit is off and says why', (await ed.isDisabled()) && /YAML/.test(await ed.getAttribute('title')), await ed.getAttribute('title'));
     check('no errors', page.logs.length === 0, page.logs);
   } finally {
@@ -634,7 +643,7 @@ test('0.7.1 sandbox flow view: closing the sandbox mid-flow leaves nothing behin
   const { page } = await imported(browser);
   await openFn(page, /garage/i);
   await el(page, (b) => { b._data.ui.sbxIntro = false; });
-  await fbq(page, '.tools [data-act="sandbox"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
   await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });
   await el(page, (b) => b._sbxDo((e) => e.userSet('cover.garage_door', 'open')));
   const mid = await until(() => el(page, (b) => (b._flow && b._$.litbar.classList.contains('flowbar') && b._$.flow.querySelector('.fnum') ? true : null)), 6000);
@@ -658,7 +667,7 @@ test('0.9.0 saved checks: a sandbox run kept with what should come of it, replay
   const lid = await openFn(page, /garage/i);
   const DOOR = 'cover.garage_door', AUTO = 'input_boolean.garage_auto_close';
   const script0 = await api(page, 'GET', 'config/script/config/close_garage');
-  await fbq(page, '.tools [data-act="sandbox"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
   await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
   await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });
   const idle = () => until(() => el(page, (b) => (b._sbx && !b._sbx.busy) || null), 20000);
@@ -672,7 +681,7 @@ test('0.9.0 saved checks: a sandbox run kept with what should come of it, replay
   await fbq(page, '.drawer [data-act="sbx-next"]').click();
   await idle();
   check('0.9.0 the sandbox ran it: the door closed there', (await el(page, (b, k) => b._sbx.eng.get(k).state, DOOR)) === 'closed');
-  await fbq(page, '.drawer [data-act="chk-save"]').click();
+  await fbq(page, '.drawer .sbrec [data-act="chk-save"]').click();
   await fbq(page, '.modal .ckdlg').waitFor({ timeout: 5000 });
   const dlg = await el(page, (b) => ({ steps: [...b._$.modal.querySelectorAll('.cksteps li')].map((l) => l.textContent), x: [...b._$.modal.querySelectorAll('input[name="ckx"]')].map((c) => [c.parentNode.textContent, c.checked]) }));
   check('0.9.0 the dialog lists the steps you took', dlg.steps.length === 3 && /Set .*Auto.*on/i.test(dlg.steps[0]) && /Set Garage Door to open/.test(dlg.steps[1]) && /Clock to what/.test(dlg.steps[2]), dlg.steps);
@@ -681,7 +690,7 @@ test('0.9.0 saved checks: a sandbox run kept with what should come of it, replay
   await fbq(page, '.modal [data-act="chk-save-go"]').click();
   const saved = await until(async () => { const r = await ws(page, { type: 'functions_board/checks', label: lid }); return r && (r.checks || []).length ? r.checks : null; }, 8000);
   check('0.9.0 it\'s kept in the function\'s checks store (shared, synced, separate from layout)', !!saved && saved[0].name === 'Left open: closes itself' && saved[0].steps.length === 3 && saved[0].start[DOOR].state === 'closed' && !((await store(page)).layouts[lid] || {}).checks, saved && saved[0]);
-  const pass = await until(() => el(page, (b) => { const r = b.shadowRoot.querySelector('.sbchk .ckst'); return r && (r.classList.contains('ok') || r.classList.contains('bad')) ? r.className : null; }), 20000);
+  const pass = await until(() => el(page, (b) => { const r = b.shadowRoot.querySelector('.sbchk .ckr'); return r && (r.classList.contains('ck-ok') || r.classList.contains('ck-bad')) ? r.className.replace('ck-', '') : null; }), 20000);
   check('0.9.0 it runs straight away and passes', /ok/.test(pass || ''), pass);
   // someone breaks the script: the check fails, and the function shows it as a problem
   await api(page, 'POST', 'config/script/config/close_garage', Object.assign({}, script0, { sequence: script0.sequence.filter((x) => x.action !== 'cover.close_cover') }));
@@ -729,7 +738,7 @@ test('0.17.0 Explain a template: each step\'s value and when it updates, from Ho
   check('0.17.0 ... the whole template\'s value is shown, and the values are on the screen', got.now && got.now.result != null && !got.now.error && got.shown.length >= 3, got);
   // a trap on the real Home Assistant: as written it stops with an error; fixed, it renders
   const bad = "{{ states('counter.filter_countdown') > 20 }}";
-  await fbq(page, '.modal textarea[name="txtpl"]').fill(bad);
+  await el(page, (b, t) => { b._txEditorSet(b._$.modal.querySelector('.txedbox'), t); b._txInput({ name: 'txtpl', value: t }); }, bad);
   await until(() => el(page, (b) => (b._tx && b._tx.traps.some((t) => t.id === 'text_vs_number') && b._tx.now) || null), 15000);
   const before = await el(page, (b) => b._tx.now);
   await fbq(page, '.modal .txtrap.error [data-act="tx-fix"]').first().click();
@@ -737,14 +746,14 @@ test('0.17.0 Explain a template: each step\'s value and when it updates, from Ho
   const after = await el(page, (b) => ({ now: b._tx.now, text: b._tx.text }));
   check('0.17.0 Explain: a text compared with a number stops Home Assistant\'s render; fixed, it renders true or false',
     !!before.error && after.text === "{{ states('counter.filter_countdown') | float(0) > 20 }}" && !after.now.error && typeof after.now.result === 'boolean', { before, after });
-  await el(page, (b) => b._closeModal());
+  await el(page, (b) => { b._closeModal(); if (b._page && b._page.page === 'studio') b._pageToBoard(); });
   await ctx.close();
 });
 
 async function pickEnt(page, name, val) {
-  await until(() => el(page, (b, n) => !!b._$.modal.querySelector(`.twdlg .twesel[data-tw-ent="${n}"] ha-selector, .twdlg input[name="${n}"]`) || null, name), 10000);
+  await until(() => el(page, (b, n) => !!b._$.page.querySelector(`.twdlg .twesel[data-tw-ent="${n}"] ha-selector, .twdlg input[name="${n}"]`) || null, name), 10000);
   const usedSel = await el(page, (b, [n, v]) => {
-    const s = b._$.modal.querySelector(`.twdlg .twesel[data-tw-ent="${n}"] ha-selector`);
+    const s = b._$.page.querySelector(`.twdlg .twesel[data-tw-ent="${n}"] ha-selector`);
     if (!s) return false;
     s.dispatchEvent(new CustomEvent('value-changed', { detail: { value: v }, bubbles: true, composed: true }));
     return true;
@@ -761,12 +770,12 @@ test('0.17.0 Template Studio: a switch you control and a number you set, through
   // a switch: on while the filter is due; switching it turns the flag on or off
   await el(page, (b) => b._twOpen({ goal: 'logic' }));
   const mountedSel = await until(() => el(page, (b) => {
-    const s = b._$.modal.querySelector('.twdlg .twesel[data-tw-ent="tw_cid_0"] ha-selector');
+    const s = b._$.page.querySelector('.twdlg .twesel[data-tw-ent="tw_cid_0"] ha-selector');
     return s && s.selector && 'entity' in s.selector ? true : null;
   }), 10000);
   check('0.19.2 Template Studio entity fields mount Home Assistant\'s built-in ha-selector entity picker', mountedSel === true, mountedSel);
   await pickEnt(page, 'tw_cid_0', 'input_boolean.filter_due');
-  await fbq(page, '.twdlg input[name="tw_cst_0"]').fill('on');
+  await typeTpl(page, 'tw_cst_0', 'on');
   await fbq(page, '.twdlg [data-act="tw-kind"][data-v="switch"]').click();
   await fbq(page, '.twdlg input[name="tw_name"]').fill('Studio filter switch');
   await pickEnt(page, 'tw_aid_turn_on', 'input_boolean.filter_due');
@@ -782,11 +791,10 @@ test('0.17.0 Template Studio: a switch you control and a number you set, through
   check('0.17.0 ... Home Assistant makes the switch through its flow; switching it on does what it was told, and its state follows', true);
   const back = await el(page, async (b, i) => (await b._twFromHelper({ key: i, name: 'x' })) && { kind: b._tsw.kind, acts: b._tsw.acts }, sid);
   check('0.17.0 ... reopened in the studio as a switch, its actions read back from its own form', back && back.kind === 'switch' && back.acts.turn_off && back.acts.turn_off.id === 'input_boolean.filter_due', back);
-  await el(page, (b) => b._closeModal());
+  await el(page, (b) => { b._closeModal(); if (b._page && b._page.page === 'studio') b._pageToBoard(); });
   // a number you can set: the counter's value; setting it sets the counter
   await el(page, (b) => b._twOpen({ goal: 'value' }));
-  await fbq(page, '.twdlg input[name="tw_eflt"]').fill('counter.filter_countdown');
-  await fbq(page, '.twdlg [data-act="tw-ent"][data-k="counter.filter_countdown"]').click();
+  await pickOne(page, 'counter.filter_countdown');
   await fbq(page, '.twdlg [data-act="tw-kind"][data-v="number"]').click();
   await fbq(page, '.twdlg input[name="tw_name"]').fill('Studio filter days');
   await fbq(page, '.twdlg input[name="tw_nmax"]').fill('90');
@@ -810,8 +818,7 @@ test('0.17.0 Template Studio: a helper only YAML makes is pasted, reloaded and f
   try {
     await svc(page, 'input_boolean', 'turn_off', { entity_id: 'input_boolean.filter_due' });
     await el(page, (b) => b._twOpen({ goal: 'remember' }));
-    await fbq(page, '.twdlg input[name="tw_eflt"]').fill('input_boolean.filter_due');
-    await fbq(page, '.twdlg [data-act="tw-ent"][data-k="input_boolean.filter_due"]').click();
+    await pickOne(page, 'input_boolean.filter_due');
     await fbq(page, '.twdlg [data-act="tw-rem-to"][data-v="on"]').click();
     await fbq(page, '.twdlg input[name="tw_name"]').fill('Studio filter last due');
     const yaml = await el(page, (b) => b._twYamlText());
@@ -887,8 +894,7 @@ test('0.17.0 Template Studio: goals first, Home Assistant\'s value as it\'s buil
   const num = Object.values(st).find((x) => x.entity_id.startsWith('sensor.') && Number.isFinite(+x.state) && x.attributes.unit_of_measurement);
   await el(page, (b) => b._twOpen({}));
   await fbq(page, '.twdlg [data-act="tw-goal"][data-goal="above"]').click();
-  await fbq(page, '.twdlg input[name="tw_eflt"]').fill(num.entity_id);
-  await fbq(page, `.twdlg [data-act="tw-ent"][data-k="${num.entity_id}"]`).click();
+  await pickOne(page, num.entity_id);
   await fbq(page, '.twdlg input[name="tw_val"]').fill(String(+num.state - 1));
   await fbq(page, '.twdlg input[name="tw_name"]').fill('Studio regress above');
   await until(() => el(page, (b) => (b._tsw && b._tsw.live && b._tsw.live.state && b._tsw.live.avail && b._tsw.live) || null), 15000);
@@ -916,7 +922,7 @@ test('0.17.0 Template Studio: goals first, Home Assistant\'s value as it\'s buil
   check('0.17.0 ... into the open function, its spec kept to reopen it', (ents.labels || []).includes(label) && (await el(page, (b, [l, i]) => (b._layout(l).builders || {})[i] && b._layout(l).builders[i].kind, [label, id])) === 'blocks', ents.labels);
   const back = await el(page, async (b, i) => (await b._twFromHelper({ key: i, name: 'x' })) && b._tsw.spec, id);
   check('0.17.0 ... and reopened in the studio from Home Assistant\'s tree of its templates', back && back.src.id === num.entity_id && back.cmp && back.cmp.op === 'gt' && back.missing === 'unavailable', back);
-  await el(page, (b) => b._closeModal());
+  await el(page, (b) => { b._closeModal(); if (b._page && b._page.page === 'studio') b._pageToBoard(); });
   check('0.17.0 ... the preview\'s flow is given up when the studio saves', !(await flowOpen()));
   await ctx.close();
 });
@@ -931,8 +937,7 @@ test('0.19.0 Template Studio: select, button, light brightness and cover positio
     await until(() => page.evaluate((k) => !!document.querySelector('home-assistant').hass.states[k], targetSel), 10000);
     // 1. Select template helper with options + select_option
     await el(page, (b) => b._twOpen({ goal: 'words' }));
-    await fbq(page, '.twdlg input[name="tw_eflt"]').fill(targetSel);
-    await fbq(page, `.twdlg [data-act="tw-ent"][data-k="${targetSel}"]`).click();
+    await pickOne(page, targetSel);
     await fbq(page, '.twdlg [data-act="tw-wmode"][data-v="text"]').click();
     await fbq(page, '.twdlg [data-act="tw-kind"][data-v="select"]').click();
     await fbq(page, '.twdlg input[name="tw_name"]').fill('Studio house mode');
@@ -950,14 +955,14 @@ test('0.19.0 Template Studio: select, button, light brightness and cover positio
       selMoved === true && selReflected === true && Array.isArray(selAttrs.options) && selAttrs.options.includes('Away')
       && selBack && selBack.kind === 'select' && /Home/.test(selBack.extra.options || '') && selBack.acts.select_option && selBack.acts.select_option.id === targetSel,
       { selMoved, selReflected, selAttrs, selBack });
-    await el(page, (b) => b._closeModal());
+    await el(page, (b) => { b._closeModal(); if (b._page && b._page.page === 'studio') b._pageToBoard(); });
 
     // 2. Light template helper with level (brightness) + set_level
     await svc(page, 'light', 'turn_on', { entity_id: 'light.bed_light', brightness: 120 });
     await until(() => page.evaluate(() => (document.querySelector('home-assistant').hass.states['light.bed_light']?.attributes.brightness) === 120 || null), 10000);
     await el(page, (b) => b._twOpen({ goal: 'logic' }));
     await pickEnt(page, 'tw_cid_0', 'light.bed_light');
-    await fbq(page, '.twdlg input[name="tw_cst_0"]').fill('on');
+    await typeTpl(page, 'tw_cst_0', 'on');
     await fbq(page, '.twdlg [data-act="tw-kind"][data-v="light"]').click();
     await fbq(page, '.twdlg input[name="tw_name"]').fill('Studio dim lamp');
     await fbq(page, '.twdlg input[name="tw_ex_level"]').fill("{{ state_attr('light.bed_light', 'brightness') | int(0) }}");
@@ -976,7 +981,7 @@ test('0.19.0 Template Studio: select, button, light brightness and cover positio
       lightInit === true && lightSetTarget === true && lightSetSelf === true
       && lightBack && lightBack.kind === 'light' && /brightness/.test(lightBack.extra.level || '') && lightBack.acts.set_level && lightBack.acts.set_level.id === 'light.bed_light',
       { lightInit, lightSetTarget, lightSetSelf, lightBack });
-    await el(page, (b) => b._closeModal());
+    await el(page, (b) => { b._closeModal(); if (b._page && b._page.page === 'studio') b._pageToBoard(); });
 
     // 3. Cover template helper with position + set_cover_position
     const covTarget = await page.evaluate(() => Object.keys(document.querySelector('home-assistant').hass.states).find((k) => k.startsWith('cover.') && document.querySelector('home-assistant').hass.states[k].attributes.current_position != null) || null);
@@ -985,7 +990,7 @@ test('0.19.0 Template Studio: select, button, light brightness and cover positio
       const p0 = await page.evaluate((k) => document.querySelector('home-assistant').hass.states[k].attributes.current_position, covTarget);
       await el(page, (b) => b._twOpen({ goal: 'logic' }));
       await pickEnt(page, 'tw_cid_0', covTarget);
-      await fbq(page, '.twdlg input[name="tw_cst_0"]').fill('open');
+      await typeTpl(page, 'tw_cst_0', 'open');
       await fbq(page, '.twdlg [data-act="tw-kind"][data-v="cover"]').click();
       await fbq(page, '.twdlg input[name="tw_name"]').fill('Studio shade');
       await fbq(page, '.twdlg input[name="tw_ex_position"]').fill(`{{ state_attr('${covTarget}', 'current_position') | int(0) }}`);
@@ -1003,7 +1008,7 @@ test('0.19.0 Template Studio: select, button, light brightness and cover positio
       check('0.19.0 cover helper saves position & set_cover_position to HA, reports current_position, and reopens with position read back',
         covInit === true && covMoved === true && covBack && covBack.kind === 'cover' && /current_position/.test(covBack.extra.position || ''),
         { covInit, covMoved, covBack });
-      await el(page, (b) => b._closeModal());
+      await el(page, (b) => { b._closeModal(); if (b._page && b._page.page === 'studio') b._pageToBoard(); });
     }
 
     // 4. Button template helper with press action
@@ -1022,7 +1027,7 @@ test('0.19.0 Template Studio: select, button, light brightness and cover positio
     // 5. Binary sensor with delay_on & delay_off saved through HA's template config flow and read back
     await el(page, (b) => b._twOpen({ goal: 'logic' }));
     await pickEnt(page, 'tw_cid_0', 'input_boolean.filter_due');
-    await fbq(page, '.twdlg input[name="tw_cst_0"]').fill('on');
+    await typeTpl(page, 'tw_cst_0', 'on');
     await fbq(page, '.twdlg input[name="tw_name"]').fill('Studio steady filter');
     await fbq(page, '.twdlg [data-key="tw-bs-timing"] > summary').click();
     await fbq(page, '.twdlg input[name="tw_delay_on"]').fill('00:00:15');
@@ -1033,11 +1038,11 @@ test('0.19.0 Template Studio: select, button, light brightness and cover positio
     const bsBack = bsId && await el(page, async (b, i) => (await b._twFromHelper({ key: i, name: 'x' })) && { delayOn: b._tsw.delayOn, delayOff: b._tsw.delayOff }, bsId);
     check('0.19.0 binary_sensor saves delay_on and delay_off to HA additional_options and reads them back',
       !!bsId && bsBack && bsBack.delayOn === '00:00:15' && bsBack.delayOff === '00:01:00', { bsId, bsBack });
-    await el(page, (b) => b._closeModal());
+    await el(page, (b) => { b._closeModal(); if (b._page && b._page.page === 'studio') b._pageToBoard(); });
 
     // 6. "Other" entity type (event) saved through HA's template config flow and read back
     await el(page, (b) => b._twOpen({ custom: true }));
-    await fbq(page, '.twdlg textarea[name="tw_cstate"]').fill("{{ 'single' if is_state('input_boolean.filter_due', 'on') else 'double' }}");
+    await typeTpl(page, 'tw_cstate', "{{ 'single' if is_state('input_boolean.filter_due', 'on') else 'double' }}");
     await fbq(page, '.twdlg [data-key="tw-other"] > summary').click();
     await fbq(page, '.twdlg [data-act="tw-kind"][data-v="event"]').click();
     await fbq(page, '.twdlg input[name="tw_name"]').fill('Studio ring event');
@@ -1055,7 +1060,7 @@ test('0.19.0 Template Studio: select, button, light brightness and cover positio
     });
     check('0.19.0 existing YAML template helper reopens in Studio in YAML edit mode preserving its unique_id',
       yamlBack && yamlBack.yamlEdit === true && yamlBack.uid === 'furnace_filter_status' && yamlBack.yaml.includes('unique_id: furnace_filter_status'), yamlBack);
-    await el(page, (b) => b._closeModal());
+    await el(page, (b) => { b._closeModal(); if (b._page && b._page.page === 'studio') b._pageToBoard(); });
   } finally {
     await ws(page, { type: 'input_select/delete', input_select_id: madeSel.id }).catch(() => {});
     await ctx.close();
@@ -1077,7 +1082,7 @@ test('0.20.0 Replace entity / device: native ha-selector mounts, rewrites a real
 
     await el(page, (b, o) => b._repOpen({ from: o, scope: 'fn' }), oldEnt);
     const mountedEnt = await until(() => el(page, (b) => {
-      const s = b._$.modal.querySelector('.repdlg .repesel[data-rep-sel="rep_to_ent"] ha-selector');
+      const s = b._$.page.querySelector('.repdlg .repesel[data-rep-sel="rep_to_ent"] ha-selector');
       return s && s.selector && 'entity' in s.selector ? true : null;
     }), 10000);
     check('0.20.0 Replace dialog mounts Home Assistant\'s native ha-selector entity picker', mountedEnt === true, mountedEnt);
@@ -1085,7 +1090,7 @@ test('0.20.0 Replace entity / device: native ha-selector mounts, rewrites a real
     // Switch briefly to Device mode to verify ha-selector device picker also mounts
     await fbq(page, '.repdlg [data-act="rep-mode"][data-v="device"]').click();
     const mountedDev = await until(() => el(page, (b) => {
-      const s = b._$.modal.querySelector('.repdlg .repesel[data-rep-sel="rep_from_dev"] ha-selector');
+      const s = b._$.page.querySelector('.repdlg .repesel[data-rep-sel="rep_from_dev"] ha-selector');
       return s && s.selector && 'device' in s.selector ? true : null;
     }), 10000);
     check('0.20.0 Device mode mounts Home Assistant\'s native ha-selector device picker', mountedDev === true, mountedDev);
@@ -1093,8 +1098,8 @@ test('0.20.0 Replace entity / device: native ha-selector mounts, rewrites a real
     // Back to Entity mode, pick target via ha-selector value-changed, scan, apply, and verify live HA config + Undo
     await fbq(page, '.repdlg [data-act="rep-mode"][data-v="entity"]').click();
     await el(page, (b, [o, n]) => {
-      const s1 = b._$.modal.querySelector('.repdlg .repesel[data-rep-sel="rep_from_ent"] ha-selector');
-      const s2 = b._$.modal.querySelector('.repdlg .repesel[data-rep-sel="rep_to_ent"] ha-selector');
+      const s1 = b._$.page.querySelector('.repdlg .repesel[data-rep-sel="rep_from_ent"] ha-selector');
+      const s2 = b._$.page.querySelector('.repdlg .repesel[data-rep-sel="rep_to_ent"] ha-selector');
       if (s1) s1.dispatchEvent(new CustomEvent('value-changed', { detail: { value: o }, bubbles: true, composed: true }));
       if (s2) s2.dispatchEvent(new CustomEvent('value-changed', { detail: { value: n }, bubbles: true, composed: true }));
     }, [oldEnt, newEnt]);
@@ -1104,7 +1109,7 @@ test('0.20.0 Replace entity / device: native ha-selector mounts, rewrites a real
     check('0.20.0 Dry-run scan finds the live automation referencing cover.garage_door', hitAuto === true, hitAuto);
 
     await fbq(page, '.repdlg [data-act="rep-apply"]').click();
-    await until(() => el(page, (b) => b._$.modal.hidden || null), 15000);
+    await until(() => el(page, (b) => (!b._page || b._page.page !== 'replace') || null), 15000);
     const updated = await until(async () => {
       const c = (await ws(page, { type: 'automation/config', entity_id: auto })).config;
       return JSON.stringify(c).includes(newEnt) ? c : null;
@@ -1174,8 +1179,17 @@ test('0.32.0 Make this a setting: Home Assistant takes the configs, and runs on 
   }, A);
   await fbq(page, '.tools [data-act="fn-tune"]').click();
   for (let i = 0; i < 3; i++) {
-    const btn = await until(() => el(page, (b, a) => { const x = b._dw.is('tune') && !b._tune.mk && b._$.drawer.querySelector(`.tune [data-act="tune-mkset"][data-k="${a}"]`); return x ? x.dataset.p : null; }, A), 15000);
-    await fbq(page, `.drawer [data-act="tune-mkset"][data-p='${btn}']`).click();
+    // (0.37.0) Make this a setting is in a step's menu: the first step of this automation's that still offers it
+    await until(() => el(page, (b, a) => {
+      if (!b._dw.is('tune') || b._tune.mk) return null;
+      for (const x of b._$.drawer.querySelectorAll(`.tune [data-act="tune-step"][data-k="${a}"]`)) {
+        x.click();
+        const it = b._menuEl && b._menuEl.querySelector('[data-act="tune-mkset"]');
+        if (it) { it.click(); return true; }
+        b._closeMenu();
+      }
+      return null;
+    }, A), 15000);
     await until(() => el(page, (b) => (b._tune.mk && !b._$.drawer.querySelector('[data-act="tune-mk-ok"]').disabled) || null), 8000);
     await fbq(page, '.drawer [data-act="tune-mk-ok"]').click();
     await until(() => el(page, (b, n) => (!b._tune.mk && b._$.drawer.querySelectorAll('.tune .tset').length === n) || null, i + 1), 20000);
@@ -1207,5 +1221,307 @@ test('0.32.0 Make this a setting: Home Assistant takes the configs, and runs on 
   check('0.32.0 real HA: the condition reads its threshold from the helper (90 now, the level 70: the output stays off)', (await states(page, [OUT]))[OUT] === 'off', await states(page, [IN, OUT, above]));
   check('0.32.0 real HA: no errors', page.logs.length === 0, page.logs);
   await api(page, 'DELETE', 'config/automation/config/' + id);
+  await ctx.close();
+});
+
+// 0.37.0: templates not true in a while, on the real Home Assistant. A template binary sensor made through its setup
+// and an automation with a template trigger: the integration notes both, keeps when the sensor turned on and when the
+// template trigger started the automation, and Home health lists neither as quiet (they were just true); the run's
+// source is what Home Assistant itself writes ("… via template").
+test('0.37.0 Templates not true in a while: the integration hears a real template sensor turn on and a real template trigger fire', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const SRC = 'input_boolean.vacation_mode';
+  await svc(page, 'input_boolean', 'turn_off', {}, { entity_id: SRC });
+  // (names of this attempt's own: a second attempt must not read what the first left in the integration)
+  const id = 'fb37_tw_' + Date.now().toString(36);
+  const f0 = await api(page, 'POST', 'config/config_entries/flow', { handler: 'template' });
+  const f1 = await api(page, 'POST', `config/config_entries/flow/${f0.flow_id}`, { next_step_id: 'binary_sensor' });
+  await api(page, 'POST', `config/config_entries/flow/${f1.flow_id}`, { name: 'Away ' + id, state: `{{ is_state('${SRC}', 'on') }}` });
+  await api(page, 'POST', 'config/automation/config/' + id, { alias: 'When away ' + id, triggers: [{ trigger: 'template', value_template: `{{ is_state('${SRC}', 'on') }}` }], actions: [] });
+  const SENSOR = 'binary_sensor.away_' + id, AUTO = 'automation.when_away_' + id;
+  await until(() => page.evaluate(([a, b]) => { const s = document.querySelector('home-assistant').hass.states; return (s[a] && s[b]) || null; }, [SENSOR, AUTO]), 20000);
+  const watch = () => ws(page, { type: 'functions_board/template_watch' });
+  // noted a moment after they appear (the integration looks ten seconds after something changes), not true yet
+  const noted = await until(async () => { const w = await watch(); return w.sensors[SENSOR] && w.autos[AUTO] ? w : null; }, 30000).catch(() => null);
+  check('0.37.0 real HA: the integration notes a new template binary sensor and a new automation, with when it first saw each',
+    !!noted && noted.sensors[SENSOR].first > 0 && noted.sensors[SENSOR].on === null && noted.autos[AUTO].first > 0 && noted.autos[AUTO].fired === null, noted && { s: noted.sensors[SENSOR], a: noted.autos[AUTO] });
+  check('0.37.0 real HA: ... and only template binary sensors: not an MQTT one, not a template sensor of another kind', !!noted && !Object.keys(noted.sensors).some((k) => /mailbox|furnace_filter_status/.test(k)), noted && Object.keys(noted.sensors));
+  // the template turns true: the sensor's time and the automation's are kept
+  await svc(page, 'input_boolean', 'turn_on', {}, { entity_id: SRC });
+  const heard = await until(async () => { const w = await watch(); return w.sensors[SENSOR].on && w.autos[AUTO].fired ? w : null; }, 15000).catch(() => null);
+  check('0.37.0 real HA: when the template turns true, the sensor\'s turning on and the automation\'s start by its template trigger are both kept',
+    !!heard && heard.sensors[SENSOR].on >= heard.sensors[SENSOR].first && heard.autos[AUTO].fired >= heard.autos[AUTO].first && heard.now >= heard.autos[AUTO].fired, heard && { s: heard.sensors[SENSOR], a: heard.autos[AUTO] });
+  // what Home Assistant itself writes for that run: the source the board reads from the logbook
+  // (the recorder writes every few seconds: the row is there a moment after the run)
+  const via = (rows) => rows.some((r) => r.entity_id === AUTO && typeof r.source === 'string' && / via template$/.test(r.source));
+  const rows = (await until(async () => { const r = await ws(page, { type: 'logbook/get_events', start_time: new Date(Date.now() - 600000).toISOString(), entity_ids: [AUTO] }); return via(r) ? r : null; }, 30000, 500))
+    || await ws(page, { type: 'logbook/get_events', start_time: new Date(Date.now() - 600000).toISOString(), entity_ids: [AUTO] });
+  check('0.37.0 real HA: the run\'s source in the logbook ends "via template", as the board reads it', via(rows), rows.map((r) => r.source));
+  // Home health reads it all and lists neither (both were just true)
+  await fbq(page, '.lnav [data-act="hh-open"]').click();
+  const truth = await until(() => el(page, (b) => (b._hh && b._hh.res && b._hh.res.truth) || null), 60000).catch(() => null);
+  check('0.37.0 real HA: Home health reads what the integration kept and the recorder\'s week, and lists neither as not true in a while',
+    !!truth && !truth.off && truth.n >= 2 && !truth.list.some((x) => x.id === SENSOR || x.id === AUTO), truth && { n: truth.n, list: truth.list.map((x) => x.id), missed: truth.missed });
+  check('0.37.0 real HA: no errors', page.logs.length === 0, page.logs);
+  await svc(page, 'input_boolean', 'turn_off', {}, { entity_id: SRC });
+  await api(page, 'DELETE', 'config/automation/config/' + id);
+  await ctx.close();
+});
+
+
+// (0.37.0, the rebuild's fifth phase) the board's worker on a real Home Assistant: served by the integration beside
+// the rest of the board, it starts, and the layout and routes it gives are the page's own. The test home's functions
+// are small, so the worker is forced on for this one.
+test('0.37.0 Off the page: Home Assistant serves the board\'s worker, and its layout and routes are the page\'s own', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  const garage = await openFn(page, /garage/i);
+  await el(page, (b) => b._olSet('board'));
+  const warns = [];
+  page.on('console', (m) => { if (m.type() === 'warning' && /layout worker/.test(m.text())) warns.push(m.text()); });
+  const snap = () => el(page, (b) => ({ pos: [...b._model.nodes.values()].map((n) => [n.key, n.x, n.y]).sort((a, c) => a[0].localeCompare(c[0])), routes: b._ortho ? b._ortho.ids.map((id, i) => [id, b._ortho.routes[i]]).sort((a, c) => a[0].localeCompare(c[0])) : null }));
+  const own = await snap();
+  const usual = await el(page, (b) => ({ worker: !!b._off._w, broken: b._off.broken }));
+  check('0.37.0 real HA: a usual function makes no worker', !usual.worker && !usual.broken, usual);
+  const far = await el(page, async (b, label) => {
+    b._offMode = 'always'; b._lays.clear(); b._ways.clear();
+    const asked = []; const run = b._off.run.bind(b._off); b._off.run = (kind, job, o) => { asked.push(kind); return run(kind, job, o); };
+    await b._open(label, true);
+    await new Promise((r) => { const c = () => (b._routeWant || b._layFlight.size ? setTimeout(c, 10) : r()); c(); });
+    return { asked, worker: !!b._off._w, broken: b._off.broken, mode: b._offMode };
+  }, garage);
+  check('0.37.0 real HA: the worker starts from the integration\'s own static path and is asked the layout and the routes', far.worker && !far.broken && far.mode === 'always' && far.asked.includes('lay') && far.asked.includes('route') && warns.length === 0, { far, warns });
+  const got = await snap();
+  check('0.37.0 real HA: the layout and the routes it gives are the page\'s own', JSON.stringify(got.pos) === JSON.stringify(own.pos) && JSON.stringify(got.routes) === JSON.stringify(own.routes) && got.routes.length > 0, { pos: got.pos.length, routes: got.routes && got.routes.length });
+  check('0.37.0 real HA: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+// (0.37.0b9) Edit: a step opens as Home Assistant's own editor, in place. What the board assumes of that editor is held
+// here on the real one: it loads with its labels, opening changes nothing (for every step in the differential corpus),
+// an edit made in it comes back as a step Home Assistant takes, and the automation saved from it runs.
+const deepAll = (root, sel, acc = [], n = 0) => { if (!root || n > 12) return acc; for (const x of root.querySelectorAll('*')) { if (x.matches(sel)) acc.push(x); if (x.shadowRoot) deepAll(x.shadowRoot, sel, acc, n + 1); } return acc; };
+test('0.37.0 Edit: Home Assistant\'s own editor for a step, on the real one: its labels, opening changes nothing, an edit made there is saved and the automation runs on it', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  await setMode(page, 'full');
+  const lid = await openFn(page, /garage/i);
+  const mk = async (type, name, more) => { const r = await ws(page, Object.assign({ type: type + '/create', name }, more || {})); return type + '.' + r.id; };
+  const IN = await mk('input_boolean', 'Edit In'), OUT = await mk('input_boolean', 'Edit Out'), OTHER = await mk('input_boolean', 'Edit Other');
+  const id = 'fbed' + Date.now(), A = 'automation.edit_test', TPL = '{{ true }}';
+  // (a helper made again under a name it had before starts as it was left: off, whatever an earlier run did)
+  await svc(page, 'input_boolean', 'turn_off', { entity_id: [IN, OUT, OTHER] });
+  await until(async () => { const st = await states(page, [IN, OUT]); return st[IN] === 'off' && st[OUT] === 'off' ? true : null; }, 8000);
+  const CFG = { alias: 'Edit test', triggers: [{ trigger: 'state', entity_id: IN, to: 'on' }], conditions: [TPL], actions: [{ action: 'input_boolean.turn_on', target: { entity_id: OUT } }, { delay: '00:00:01' }] };
+  await api(page, 'POST', 'config/automation/config/' + id, CFG);
+  await until(() => page.evaluate((k) => !!document.querySelector('home-assistant').hass.states[k], A), 8000);
+  const reg = await regEntry(page, A);
+  await ws(page, { type: 'config/entity_registry/update', entity_id: A, labels: [...new Set([...(reg.labels || []), lid])] });
+  await until(() => el(page, (b, k) => (b._model && b._model.nodes.has(k)) || null, A), 10000);
+  await el(page, (b, k) => { b._select(k); return b._openTune(b._model.nodes.get(k)); }, A);
+  await fbq(page, '.drawer .tune .taddbox ha-selector').first().waitFor({ state: 'attached', timeout: 20000 });
+  const adds = await until(() => el(page, (b) => { const t = [...b._$.drawer.querySelectorAll('.tune .taddbox')].map((x) => x.textContent + [...(x.firstElementChild.shadowRoot ? x.firstElementChild.shadowRoot.querySelectorAll('*') : [])].length); return t.length === 3 ? t.length : null; }), 8000).catch(() => null);
+  const addWords = await page.evaluate((fn) => { const deepAll = eval(fn), all = deepAll; const fb = all(document.querySelector('home-assistant').shadowRoot, 'functions-board')[0]; return [...fb._$.drawer.querySelectorAll('.tune .taddbox')].map((x) => all(x.firstElementChild.shadowRoot, 'ha-button').map((y) => y.textContent.trim()).filter(Boolean).join()); }, '(' + deepAll.toString() + ')');
+  check('0.37.0 real HA: under When, Only if and Then is Home Assistant\'s own Add, in its own words', adds === 3 && /trigger/i.test(addWords[0]) && /condition/i.test(addWords[1]) && /action/i.test(addWords[2]), addWords);
+  // every step opened
+  await el(page, (b) => { [...b._$.drawer.querySelectorAll('.tune .tline [data-act="tune-st-open"]')].forEach((x) => { b._tuneOpen(x.dataset.k).add(x.dataset.p); }); b._tuneDraw(); });
+  await fbq(page, '.drawer .tune .tstepbox ha-selector').first().waitFor({ state: 'attached', timeout: 20000 });
+  const rows = await until(() => page.evaluate((fn) => { const deepAll = eval(fn), all = deepAll; const fb = all(document.querySelector('home-assistant').shadowRoot, 'functions-board')[0]; const boxes = [...fb._$.drawer.querySelectorAll('.tune .tstepbox')]; const r = boxes.map((x) => { const p = all(x.firstElementChild.shadowRoot || x, 'ha-expansion-panel')[0]; return p ? { open: !!p.expanded, text: all(x.firstElementChild.shadowRoot, 'ha-automation-trigger-editor, ha-automation-condition-editor, ha-automation-action-editor').length } : null; }); window.__fbRows = r; return r.length === 4 && r.every((y) => y && y.open && y.text > 0) ? r : null; }, '(' + deepAll.toString() + ')'), 20000).catch(() => null);
+  check('0.37.0 real HA: each step opened is Home Assistant\'s own row for it, opened for you, with its editor inside', !!rows && rows.length === 4, rows || await page.evaluate(() => window.__fbRows));
+  const labels = await page.evaluate((fn) => { const deepAll = eval(fn), all = deepAll; const fb = all(document.querySelector('home-assistant').shadowRoot, 'functions-board')[0]; const box = fb._$.drawer.querySelector('.tune .tstepbox'); const txt = []; const walk = (root) => { for (const n of root.childNodes) { if (n.nodeType === 3 && n.textContent.trim()) txt.push(n.textContent.trim()); else if (n.nodeType === 1 && n.localName !== 'style') { if (n.shadowRoot) walk(n.shadowRoot); walk(n); } } }; walk(box.firstElementChild.shadowRoot); return txt.join(' | ').slice(0, 1500); }, '(' + deepAll.toString() + ')');
+  check('0.37.0 real HA: its fields are labelled in Home Assistant\'s own words (the board loaded them)', /Entity/.test(labels) && /For/.test(labels) && !/ui\.panel\.config/.test(labels), labels);
+  await sleep(1500);
+  const quiet = await el(page, (b, k) => { const t = b._tuneItemOf(k); return { same: t.draft === t.base, foot: b._$.drawer.querySelector('.tfoot').textContent }; }, A);
+  check('0.37.0 real HA: opening every step changed nothing (the bare template condition included)', quiet.same && /Nothing changed yet/.test(quiet.foot), quiet);
+  // an edit made in Home Assistant's editor: the trigger's entity picked through... its own state control ("Is not" on To)
+  const box0 = fbq(page, '.drawer .tune .tstepbox').first();
+  await box0.getByText('Is not').nth(1).click();
+  const d1 = await until(() => el(page, (b, k) => { const t = b._tuneItemOf(k), x = (t.draft.triggers || [])[0]; return t.draft !== t.base ? { trig: x, cond: t.draft.conditions[0], acts: t.draft.actions === t.base.actions, foot: b._$.drawer.querySelector('.tfoot').textContent } : null; }, A), 8000).catch(() => null);
+  check('0.37.0 real HA: an edit made in it comes back as that one step, changed as Home Assistant writes it; the steps not touched are the very objects read', !!d1 && Array.isArray(d1.trig.not_to) && d1.trig.not_to[0] === 'on' && d1.trig.to === undefined && d1.cond === TPL && d1.acts && /1 change|2 changes/.test(d1.foot), d1);
+  const ok = d1 ? await ws(page, { type: 'validate_config', triggers: [d1.trig] }) : null;
+  check('0.37.0 real HA: Home Assistant takes the step as it came back', !!ok && ok.triggers.valid === true, ok);
+  // saved through the board's one way to change things, and it runs on what was saved
+  await fbq(page, '.drawer [data-act="tune-save"]').click();
+  const stored = await until(async () => { const c = await api(page, 'GET', 'config/automation/config/' + id); return c.triggers[0].not_to ? c : null; }, 10000).catch(() => api(page, 'GET', 'config/automation/config/' + id));
+  await sleep(800);
+  check('0.37.0 real HA: saved, Home Assistant has the step as edited and the rest exactly as it was written (the bare template still bare)', !!stored && JSON.stringify(stored.triggers[0].not_to) === '["on"]' && stored.conditions[0] === TPL && JSON.stringify(stored.actions) === JSON.stringify(CFG.actions), stored);
+  await svc(page, 'input_boolean', 'turn_on', { entity_id: IN });
+  await sleep(1200);
+  const s1 = (await states(page, [OUT]))[OUT];
+  await svc(page, 'input_boolean', 'turn_off', { entity_id: IN });
+  const s2 = await until(async () => ((await states(page, [OUT]))[OUT] === 'on' ? 'on' : null), 8000).catch(() => null);
+  check('0.37.0 real HA: the automation runs on it: turning on no longer starts it ("is not on"), turning off does', s1 === 'off' && s2 === 'on', { s1, s2 });
+  await el(page, (b) => b._undo());
+  const back = await until(async () => { const c = await api(page, 'GET', 'config/automation/config/' + id); return c.triggers[0].to === 'on' ? c : null; }, 8000).catch(() => null);
+  check('0.37.0 real HA: Undo puts the automation back as it was written', !!back && JSON.stringify(back.triggers) === JSON.stringify(CFG.triggers), back);
+
+  // what the board assumes of the editor, for every step in the differential corpus: handed a step and left alone, it
+  // says nothing back, or only what the board knows to be no edit (the same step; a bare template written out)
+  const corpus = require('../diff/corpus');
+  const list = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);
+  const seen = new Set(), steps = [];
+  for (const sc of corpus) for (const cfg of Object.values(sc.automations || {})) for (const [sec, v] of [['trigger', cfg.triggers || cfg.trigger], ['condition', cfg.conditions || cfg.condition], ['action', cfg.actions || cfg.action || cfg.sequence]]) for (const x of list(v)) { const k = sec + JSON.stringify(x); if (!seen.has(k)) { seen.add(k); steps.push([sec, x]); } }
+  const said = await el(page, async (b, steps) => {
+    const host = document.createElement('div'); host.style.cssText = 'position:fixed;left:0;top:0;width:600px;height:400px;overflow:auto;opacity:0;pointer-events:none';
+    b.shadowRoot.appendChild(host);
+    const wait = (ms) => new Promise((r) => setTimeout(r, ms)), out = [];
+    for (let i = 0; i < steps.length; i += 40) {
+      host.innerHTML = '';
+      steps.slice(i, i + 40).forEach(([sec, v], j) => { const e = document.createElement('ha-selector'); e.hass = b._hass; e.selector = { [sec]: {} }; e.value = [v]; e.addEventListener('value-changed', (ev) => { ev.stopPropagation(); out.push({ i: i + j, now: JSON.parse(JSON.stringify(ev.detail.value)) }); }); host.appendChild(e); });
+      await wait(2500);
+    }
+    host.remove();
+    return out;
+  }, steps);
+  const { stepSame } = require('../lib/board-lib');
+  const edits = said.filter((x) => !stepSame({ s: [steps[x.i][1]] }, ['s', 0], x.now)).map((x) => ({ was: steps[x.i][1], now: x.now }));
+  // The editor's own housekeeping when it opens a step, as known on 2026.12: an MQTT trigger's topic moved under
+  // options, and an action given its fields' defaults (data: { stop_actions: true }). The board takes nothing the
+  // editor says before someone has touched the step (the board suite holds that), so neither is an edit; anything
+  // else coming back unasked would be news, and fails here
+  const mqtt = (e) => e.was && e.was.trigger === 'mqtt' && e.now.length === 1 && e.now[0].options && e.now[0].options.topic === e.was.topic;
+  const dflt = (e) => e.was && typeof e.was.action === 'string' && e.now.length === 1 && e.now[0].action === e.was.action && JSON.stringify(e.now[0].target) === JSON.stringify(e.was.target) && Object.keys(e.now[0]).every((k) => k === 'data' || JSON.stringify(e.now[0][k]) === JSON.stringify(e.was[k])) && Object.entries(e.was.data || {}).every(([k, v]) => JSON.stringify(e.now[0].data[k]) === JSON.stringify(v));
+  const news = edits.filter((e) => !mqtt(e) && !dflt(e));
+  check(`0.37.0 real HA: every step of the differential corpus (${steps.length}) handed to Home Assistant's editor and left alone says nothing back but its known housekeeping (an MQTT topic moved under options, an action given its defaults)`, steps.length > 100 && news.length === 0, news.slice(0, 5));
+  check('0.37.0 real HA Edit: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+// (0.37.0b10) Edit, the rest, on the real Home Assistant: a helper set up through a form in Settings is edited in Home
+// Assistant's own options form for it (labelled in its words, changed through its own field, saved by answering its
+// options flow, Undo); a blueprint automation says what it does and Take control makes it an automation of its own.
+test('0.37.0 Edit, the rest, on the real one: a setup-flow helper in Home Assistant\'s own options form; a blueprint\'s What it does and Take control', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  await setMode(page, 'full');
+  const lid = await openFn(page, /garage/i);
+  const label = async (id) => { const reg = await regEntry(page, id); await ws(page, { type: 'config/entity_registry/update', entity_id: id, labels: [...new Set([...(reg.labels || []), lid])] }); await until(() => el(page, (b, k) => (b._model && b._model.nodes.has(k)) || null, id), 10000); };
+  // a min/max helper, made as Settings makes one
+  const nums = await page.evaluate(() => Object.values(document.querySelector('home-assistant').hass.states).filter((s) => s.entity_id.startsWith('sensor.') && isFinite(parseFloat(s.state))).map((s) => s.entity_id).slice(0, 2));
+  const f0 = await api(page, 'POST', 'config/config_entries/flow', { handler: 'min_max', show_advanced_options: false });
+  const made = await api(page, 'POST', 'config/config_entries/flow/' + f0.flow_id, { name: 'Edit warmest', entity_ids: nums, type: 'max', round_digits: 2 });
+  const entry = made.result.entry_id, G = 'sensor.edit_warmest';
+  await until(() => page.evaluate((k) => !!document.querySelector('home-assistant').hass.states[k], G), 10000);
+  await label(G);
+  await el(page, (b, k) => { b._select(k); return b._openTune(b._model.nodes.get(k)); }, G);
+  await fbq(page, '.drawer .tune .tformbox ha-form').first().waitFor({ state: 'attached', timeout: 20000 });
+  await sleep(2000);
+  const words = await page.evaluate((fn) => { const deepAll = eval(fn); const fb = deepAll(document.querySelector('home-assistant').shadowRoot, 'functions-board')[0]; const box = fb._$.drawer.querySelector('.tune .tformbox'); const txt = []; const walk = (root) => { for (const n of root.childNodes) { if (n.nodeType === 3 && n.textContent.trim()) txt.push(n.textContent.trim()); else if (n.nodeType === 1 && n.localName !== 'style') { if (n.shadowRoot) walk(n.shadowRoot); walk(n); } } }; walk(box.firstElementChild.shadowRoot); const t = fb._tuneItemOf(fb._tune.cur.items[0].key); return { text: txt.join(' | ').slice(0, 800), names: (t.schema || []).map((x) => x.name), kind: t.kind, same: t.draft === t.base, base: t.base, foot: fb._$.drawer.querySelector('.tfoot').textContent }; }, '(' + deepAll.toString() + ')');
+  check('0.37.0 real HA: a min/max helper\'s Edit is Home Assistant\'s own options form: its fields, labelled in Home Assistant\'s own words (not by their keys)', words.kind === 'entry' && words.names.includes('round_digits') && words.names.includes('type') && words.text.length > 20 && !/round_digits|entity_ids/.test(words.text), words);
+  check('0.37.0 real HA: opening the form changed nothing, and it holds what the helper has', words.same && words.base.type === 'max' && +words.base.round_digits === 2 && /Nothing changed yet/.test(words.foot), words);
+  // a change made in the form itself: the precision, typed into its own number field
+  const num = fbq(page, '.drawer .tune .tformbox').locator('input[type="number"], input[inputmode="decimal"], input[inputmode="numeric"]').last();
+  await num.click();
+  await page.keyboard.press('Control+A');
+  await page.keyboard.type('0');
+  await page.keyboard.press('Tab');
+  const d1 = await until(() => el(page, (b, k) => { const t = b._tuneItemOf(k); return t.draft !== t.base ? { draft: t.draft, foot: b._$.drawer.querySelector('.tfoot').textContent } : null; }, G), 8000).catch(() => null);
+  check('0.37.0 real HA: a change typed into the form\'s own field is the unsaved change', !!d1 && +d1.draft.round_digits === 0 && d1.draft.type === 'max' && /1 change/.test(d1.foot), d1);
+  await fbq(page, '.drawer [data-act="tune-save"]').click();
+  const read = () => el(page, (b, e) => b._w.flowRead(e, { optional: 'read by the test', fallback: null }).then((r) => r && r.values), entry);
+  const s1 = await until(async () => { const v = await read(); return v && +v.round_digits === 0 ? v : null; }, 10000).catch(() => null);
+  check('0.37.0 real HA: Save answers the helper\'s options form: Home Assistant has the new precision, the rest as it was', !!s1 && s1.type === 'max' && JSON.stringify(s1.entity_ids) === JSON.stringify(nums), s1);
+  await sleep(800);
+  await el(page, (b) => b._undo());
+  const s2 = await until(async () => { const v = await read(); return v && +v.round_digits === 2 ? v : null; }, 10000).catch(() => null);
+  check('0.37.0 real HA: Undo answers it with what it had', !!s2, s2);
+
+  // a blueprint automation: what it does, as Home Assistant fills its blueprint in; Take control
+  const BP = 'automation.backyard_motion_light', bid = '4001';
+  const before = await api(page, 'GET', 'config/automation/config/' + bid);
+  await label(BP);
+  await el(page, (b, k) => { b._select(k); return b._openTune(b._model.nodes.get(k)); }, BP);
+  const does = await until(() => el(page, (b) => { const s = b._$.drawer.querySelector('.tune .tbpd'); const l = s ? [...s.querySelectorAll('.tline .tlt')].map((x) => x.textContent) : []; return l.length ? l : null; }), 15000).catch(() => null);
+  check('0.37.0 real HA: a blueprint automation says what it does, from Home Assistant\'s own filling in of its blueprint', !!before.use_blueprint && !!does && does.length >= 2, { does, bp: before.use_blueprint && before.use_blueprint.path });
+  await fbq(page, '.drawer .tune [data-act="tune-bp-ask"]').click();
+  await fbq(page, '.drawer .tune [data-act="tune-bp-take"]').click();
+  const own = await until(async () => { const c = await api(page, 'GET', 'config/automation/config/' + bid); return c.use_blueprint ? null : c; }, 10000).catch(() => null);
+  const ok = own ? await ws(page, { type: 'validate_config', triggers: own.triggers || own.trigger, actions: own.actions || own.action }) : null;
+  const st = (await states(page, [BP]))[BP];
+  check('0.37.0 real HA: Take control saves it as an automation of its own that Home Assistant takes and loads: its steps, its name, no blueprint', !!own && (own.alias === before.alias) && !!(own.triggers || own.trigger) && !!(own.actions || own.action) && !!ok && ok.triggers.valid && ok.actions.valid && (st === 'on' || st === 'off'), { own, ok, st });
+  const steps = await until(() => el(page, (b) => (b._dw.is('tune') && b._$.drawer.querySelectorAll('.tune .tgrp .tline [data-act="tune-st-open"]').length) || null), 10000).catch(() => null);
+  check('0.37.0 real HA: ... and its Edit then has its steps to open and change', steps >= 2, steps);
+  await sleep(800);
+  await el(page, (b) => b._undo());
+  const back = await until(async () => { const c = await api(page, 'GET', 'config/automation/config/' + bid); return c.use_blueprint ? c : null; }, 10000).catch(() => null);
+  check('0.37.0 real HA: Undo puts the blueprint back, with its inputs', !!back && JSON.stringify(back.use_blueprint) === JSON.stringify(before.use_blueprint), back);
+  check('0.37.0 real HA Edit, the rest: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+test('0.37.0 Template Studio on the real one: Home Assistant\'s own editor and pickers, Explain beside Custom Jinja, a run\'s values, What if', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  await setMode(page, 'full');
+  const lid = await openFn(page, /garage/i);
+  const haIn = (sel) => el(page, (b, s) => { const box = b._$.page.querySelector(s) || b._$.modal.querySelector(s); return !!(box && box.firstElementChild && box.firstElementChild.tagName === 'HA-SELECTOR'); }, sel);
+  // ---- Custom Jinja: Home Assistant's template editor, with what Explain says of it beside it
+  // (the light off, so its colour temperature is none whatever an earlier test left it as)
+  await svc(page, 'light', 'turn_off', { entity_id: 'light.bed_light' });
+  await until(() => page.evaluate(() => { const st = document.querySelector('home-assistant').hass.states['light.bed_light']; return (st && st.state === 'off' && st.attributes.color_temp_kelvin == null) || null; }), 10000).catch(() => null);
+  await el(page, (b) => b._twOpen({ custom: true, customState: "{{ state_attr('light.bed_light', 'color_temp_kelvin') / 100 > 20 }}" }));
+  await until(() => haIn('.twdlg .selbox[data-tw-sel="tw_cstate"]').then((x) => x || null), 20000).catch(() => null);
+  await until(() => el(page, (b) => (b._$.page.querySelector('.twdlg .txin [data-act="tw-fix"]') && b._$.page.querySelector('.twdlg .txin .txsteps li')) || null), 15000).catch(() => null);
+  const c0 = await el(page, (b) => { const p = b._$.page; return { sum: (p.querySelector('.txin .txsum') || {}).textContent || '', traps: [...p.querySelectorAll('.txin .txtrap')].map((x) => x.textContent), type: b._tsw.customType, live: b._tsw.live && b._tsw.live.state }; });
+  check('0.37.0 (rc2) real HA: Custom Jinja is Home Assistant\'s own template editor, with the sentence, the steps and the traps of Explain beside it',
+    (await haIn('.twdlg .selbox[data-tw-sel="tw_cstate"]')) && /divided by 100/.test(c0.sum) && c0.traps.some((t) => /gives none while/.test(t)), c0);
+  await fbq(page, '.twdlg .txin [data-act="tw-fix"]').first().click();
+  await until(() => el(page, (b) => (b._tsw.live && b._tsw.live.state && !b._tsw.live.state.error && /float\(0\)/.test(b._tsw.customState)) || null), 15000).catch(() => null);
+  const c1 = await el(page, (b) => ({ state: b._tsw.customState, type: b._tsw.customType, live: b._tsw.live && b._tsw.live.state, traps: b._$.page.querySelectorAll('.txin .txtrap').length }));
+  check('0.37.0 (rc2) real HA: an attribute in a sum stops Home Assistant while the attribute is none; its fix renders, and the result type follows what it gives (on or off)',
+    !!(c0.live && c0.live.error) && c1.state === "{{ state_attr('light.bed_light', 'color_temp_kelvin') | float(0) / 100 > 20 }}" && c1.live && c1.live.result === false && c1.type === 'bool' && c1.traps === 0, { c0: c0.live, c1 });
+  // typed into Home Assistant's editor
+  await fbq(page, '.twdlg .selbox[data-tw-sel="tw_cstate"]').click();
+  await page.keyboard.press('Control+A');
+  await page.keyboard.type("{{ states('counter.filter_countdown') | float(0) + 1 }}");
+  await until(() => el(page, (b) => (b._tsw.live && b._tsw.live.state && typeof b._tsw.live.state.result === 'number' && b._tsw.customType === 'number') || null), 15000).catch(() => null);
+  const c2 = await el(page, (b) => ({ state: b._tsw.customState, type: b._tsw.customType, live: b._tsw.live && b._tsw.live.state }));
+  check('0.37.0 (rc2) real HA: what is typed into Home Assistant\'s editor is the template, rendered as it changes (a number now)',
+    c2.state === "{{ states('counter.filter_countdown') | float(0) + 1 }}" && c2.type === 'number' && typeof c2.live.result === 'number', c2);
+  // What if: each entity it reads as unavailable, worked out by Home Assistant
+  await until(() => el(page, (b) => !!b._$.page.querySelector('.twdlg .txin [data-act="tx-wi-open"]') || null), 10000).catch(() => null);
+  await fbq(page, '.twdlg .txin [data-act="tx-wi-open"]').click();
+  await fbq(page, '.twdlg .txin [data-act="tx-wi-run"]').click();
+  const wi = await until(() => el(page, (b) => { const r = b._tsw.cx && b._tsw.cx.wi && b._tsw.cx.wi.rows; return r && r.length && r.every((x) => x.res) ? r : null; }), 15000).catch(() => null);
+  check('0.37.0 (rc2) real HA: What if gives the result with what it reads unavailable (0 + 1 here), nothing in the home changed',
+    !!wi && wi.length === 1 && wi[0].id === 'counter.filter_countdown' && wi[0].res.ok && wi[0].res.value === 1 && (await states(page, ['counter.filter_countdown']))['counter.filter_countdown'] !== 'unavailable', wi);
+  // back to the questions: this isn't a template they make, so it stays
+  await fbq(page, '.twdlg [data-act="tw-mode"][data-v="guided"]').click();
+  await sleep(1500);
+  check('0.37.0 (rc2) real HA: a template the questions don\'t make is kept under Custom Jinja, and says so', /float\(0\) \+ 1/.test(await el(page, (b) => b._tsw.customState)) && /still under Custom Jinja/.test(await el(page, (b) => (b._$.toast || {}).textContent || '')));
+
+  // ---- the questions: Home Assistant's pickers, and the helper it has for this
+  await el(page, (b) => b._twOpen({ goal: 'number' }));
+  await el(page, (b) => b._twBy('entities'));
+  await until(() => haIn('.twdlg .selbox[data-tw-sel="tw_pick_many"]').then((x) => x || null), 15000).catch(() => null);
+  const picker = await haIn('.twdlg .selbox[data-tw-sel="tw_pick_many"]');
+  await el(page, (b) => b._twChange({ name: 'tw_pick_many', value: ['counter.filter_countdown', 'input_number.garage_minutes'] }));
+  await until(() => el(page, (b) => !!b._$.page.querySelector('.twdlg .twbetter') || null), 8000).catch(() => null);
+  const better = await el(page, (b) => { const x = b._$.page.querySelector('.twdlg .twbetter [data-act="tw-better"]'); return { v: x && x.dataset.v, chips: b._$.page.querySelectorAll('.twdlg [data-act="tw-ent"]').length, made: b._twMade() && b._twMade().state }; });
+  check('0.37.0 (rc2) real HA: entities are picked in Home Assistant\'s own picker; a number from several sensors says Home Assistant has a helper for it',
+    picker && better.chips === 0 && better.v === 'min_max' && /average/.test(better.made || ''), better);
+  await el(page, (b) => { if (b._page) b._pageToBoard(); });
+
+  // ---- Explain: what only a run gives, from the automation's last run
+  const AID = 'fb37_trig', AK = 'automation.fb37_trig';
+  await api(page, 'POST', 'config/automation/config/' + AID, { id: AID, alias: 'FB37 trig', triggers: [{ trigger: 'state', entity_id: 'input_boolean.garage_auto_close' }], actions: [{ action: 'persistent_notification.create', data: { message: "{{ trigger.to_state.state }} and {{ states('counter.filter_countdown') | float(0) + 1 }}" } }] });
+  await until(() => page.evaluate((k) => !!document.querySelector('home-assistant').hass.states[k], AK), 10000);
+  const reg = await regEntry(page, AK);
+  await ws(page, { type: 'config/entity_registry/update', entity_id: AK, labels: [...new Set([...(reg.labels || []), lid])] });
+  await until(() => el(page, (b, k) => (b._model && b._model.nodes.has(k)) || null, AK), 15000);
+  const was = (await states(page, ['input_boolean.garage_auto_close']))['input_boolean.garage_auto_close'];
+  await svc(page, 'input_boolean', 'toggle', { entity_id: 'input_boolean.garage_auto_close' });
+  await until(() => ws(page, { type: 'trace/list', domain: 'automation', item_id: AID }).then((l) => (l && l.length) || null), 10000);
+  await el(page, (b, k) => b._txFromBox(k), AK);
+  await until(() => el(page, (b) => (b._tx && b._tx.now && b._tx.ex) || null), 15000);
+  const x0 = await el(page, (b) => ({ needs: b._tx.ex.needs, now: b._tx.now, said: (b._$.modal.querySelector('.txnow') || {}).textContent || '', bad: !!b._$.modal.querySelector('.txnow.txbadv'), ed: !!b._$.modal.querySelector('.txedbox ha-selector') }));
+  check('0.37.0 (rc2) real HA: a template that reads trigger says it has a value only while it runs (no red error), in Home Assistant\'s editor',
+    JSON.stringify(x0.needs) === '["trigger"]' && !!x0.now.error && /only while it runs/.test(x0.said) && !x0.bad && x0.ed, x0);
+  await fbq(page, '.txdlg [data-act="tx-vars-run"]').click();
+  const x1 = await until(() => el(page, (b) => (b._tx.vars && b._tx.now && !b._tx.now.error ? { now: b._tx.now.result, note: b._tx.varsNote, vals: Object.values(b._tx.values).map((v) => v.text) } : null)), 15000).catch(() => null);
+  // (the counter as it is now: an earlier test may have counted it down)
+  const to = was === 'on' ? 'off' : 'on', count = Number((await states(page, ['counter.filter_countdown']))['counter.filter_countdown']);
+  check('0.37.0 (rc2) real HA: Use its last run gives it that run\'s trigger: the whole template and each step have their values',
+    !!x1 && x1.now === `${to} and ${(count + 1).toFixed(1)}` && /Using the values of its run at/.test(x1.note) && x1.vals.includes(to), { x1, to, count });
+  await el(page, (b) => b._closeModal());
+  await svc(page, 'input_boolean', 'turn_' + was, { entity_id: 'input_boolean.garage_auto_close' });
+  check('0.37.0 (rc2) real HA Template Studio: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });

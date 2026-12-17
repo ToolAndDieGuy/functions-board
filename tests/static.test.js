@@ -165,6 +165,8 @@ check('no ingress session is made, and no ingress cookie written', ingress.lengt
   for (const f of boardFiles) {
     for (const m of f.text.matchAll(/^ {4}(get |set |static |async )?([_a-zA-Z$][\w$]*)\s*\([^)]*\)\s*\{/gm)) {
       const k = (m[1] === 'get ' || m[1] === 'set ' ? m[1] : '') + m[2];
+      // (a part's plug() isn't a method of the board: each part has one, and core collects them)
+      if (k === 'plug' && f.part !== 'core') continue;
       seen.set(k, (seen.get(k) || 0) + 1);
     }
   }
@@ -189,8 +191,28 @@ const code = src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/[^\n
 
 // A1: no way to reach another computer but Home Assistant's own connection; one fetch, guarded to a path here
 // Static relative ES imports (import ... from './...' or '../...') are allowed; dynamic import() is forbidden in main board modules
-const netApis = code.match(/\bnew\s+(WebSocket|EventSource|Worker|SharedWorker|XMLHttpRequest|Image|Audio)\b|sendBeacon|importScripts|\bimport\s*\(|\bsrc="(?!\$\{esc\(url\)\}")|setAttribute\(\s*'src'|navigator\.share|RTCPeerConnection|WebTransport/g) || [];
-check('A1 no network APIs (WebSocket, EventSource, workers, XHR, beacons, dynamic import, image or iframe loads)', netApis.length === 0, netApis);
+// (0.37.0) one worker is allowed, written exactly so: the board's own module beside it (lib/layworker.js), for a big
+// function's layout and routes. A1b holds it, and everything it loads, to no network API at all.
+const WORKER = "new Worker(new URL('./lib/layworker.js', import.meta.url), { type: 'module' })";
+const netApis = code.split(WORKER).join('').match(/\bnew\s+(WebSocket|EventSource|Worker|SharedWorker|XMLHttpRequest|Image|Audio)\b|sendBeacon|importScripts|\bimport\s*\(|\bsrc="(?!\$\{esc\(url\)\}")|setAttribute\(\s*'src'|navigator\.share|RTCPeerConnection|WebTransport|import\.meta|new\s+URL\s*\(/g) || [];
+check('A1 no network APIs (WebSocket, EventSource, workers but the board\'s own one, XHR, beacons, dynamic import, image or iframe loads)', netApis.length === 0 && code.split(WORKER).length === 2, { netApis, workers: code.split(WORKER).length - 1 });
+{
+  // what the worker is: its own file and every module that reaches (static relative imports only)
+  const LIBDIR = path.join(__dirname, '..', 'custom_components', 'functions_board', 'frontend', 'lib');
+  const strip = (t) => t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`\\])\/\/[^\n]*/g, '$1');
+  const seen = new Map(), todo = ['layworker.js'];
+  while (todo.length) {
+    const f = todo.pop();
+    if (seen.has(f)) continue;
+    const t = strip(fs.readFileSync(path.join(LIBDIR, f), 'utf8'));
+    seen.set(f, t);
+    for (const m of t.matchAll(/\bfrom\s+['"]\.\/([A-Za-z0-9_/-]+\.js)['"]/g)) todo.push(m[1]);
+  }
+  const bad = [...seen].flatMap(([f, t]) => (t.match(/\bfetch\s*\(|XMLHttpRequest|WebSocket|EventSource|importScripts|\bimport\s*\(|sendBeacon|new\s+Worker|indexedDB|caches\.|BroadcastChannel|navigator\./g) || []).map((x) => f + ': ' + x));
+  const w = seen.get('layworker.js');
+  check('A1b the board\'s worker and every module it loads use no network API, storage or channel: it is given data and answers data',
+    bad.length === 0 && [...seen.keys()].every((f) => !f.includes('/') || f.startsWith('tpl/')) && /self\.onmessage\s*=/.test(w) && (w.match(/postMessage/g) || []).length === 2 && !seen.has('link.js') && !seen.has('writer.js'), { bad, files: [...seen.keys()] });
+}
 const badImports = [...code.matchAll(/\b(?:import|export)\b[^\n;]*\bfrom\s+['"]([^'"]+)['"]/g)].map((m) => m[1]).filter((p) => !/^\.\.?\/[A-Za-z0-9_./-]+\.js$/.test(p));
 check('A1 all ES module imports are local relative .js paths', badImports.length === 0, badImports);
 const fetches = code.match(/(?<![\w.])fetch\s*\([^)]*\)/g) || [];
@@ -203,7 +225,7 @@ check('A2 the only outside address is the project page', urls.length === 1 && ur
 const repoUses = code.match(/REPO_URL[^\n]{0,24}/g) || [];
 check('A2 ... used only as a plain link, with nothing added to it', repoUses.length >= 2 && repoUses.filter((u) => !/^REPO_URL\s*(=|,|\}|;)/.test(u)).every((u) => /^REPO_URL(\s*\?|\}" target="_blank")/.test(u)), repoUses);
 const opens = code.match(/window\.open\(([^,)]+)/g) || [];
-check('A2 window.open only opens the board\'s or Home Assistant\'s own pages', opens.length > 0 && opens.every((o) => /window\.open\((this\._dw\.state\.url|location\.pathname \+)/.test(o)), opens);
+check('A2 window.open only opens the board\'s or Home Assistant\'s own pages', opens.length > 0 && opens.every((o) => /window\.open\((this\._dw\.state\.url|location\.pathname \+|'\/config\/helpers\/add\?domain=' \+)/.test(o)), opens);
 check('A2 ... and the drawer only takes paths here', /_openDrawer\(url, title, opt = \{\}\) \{\s*if \(!SAME_ORIGIN\.test\(String\(url\)\)\) return;/.test(code), null);
 // (0.33.0) and the documentation's pages, built from REPO_URL by docUrl() for the version installed
 const hrefs = (code.match(/\bhref\s*=\s*["'`]?\$?\{?[^\s>]{0,40}|\.href\s*=\s*[^;]{0,50}/g) || []).filter((h) => !/REPO_URL|URL\.createObjectURL|href="#"|href="\$\{esc\(docUrl\(/.test(h));
@@ -253,7 +275,7 @@ const WS_OK = new Set(('automation/config blueprint/list blueprint/substitute co
   + 'frontend/set_user_data functions_board/checks functions_board/diagnostics functions_board/get functions_board/nodered functions_board/nodered_keep '
   + 'functions_board/set functions_board/set_checks functions_board/set_functions functions_board/set_layout functions_board/sources functions_board/subscribe '
   + 'functions_board/version_active functions_board/version_delete functions_board/version_edit functions_board/version_get functions_board/version_overwrite functions_board/version_save '
-  + 'functions_board/snapshot_current functions_board/snapshot_delete functions_board/snapshot_get functions_board/snapshot_part functions_board/snapshot_settings functions_board/snapshot_take functions_board/snapshots functions_board/template_env functions_board/template_parse functions_board/versions functions_board/zwave_values history/history_during_period logbook/event_stream lovelace/config lovelace/dashboards/list logbook/get_action_calls logbook/get_events manifest/list mqtt/device/debug_info mqtt/subscribe render_template '
+  + 'functions_board/snapshot_current functions_board/snapshot_delete functions_board/snapshot_get functions_board/snapshot_part functions_board/snapshot_settings functions_board/snapshot_take functions_board/snapshots functions_board/template_env functions_board/template_watch functions_board/template_watch_dismiss functions_board/template_parse functions_board/versions functions_board/zwave_values history/history_during_period logbook/event_stream lovelace/config lovelace/dashboards/list logbook/get_action_calls logbook/get_events manifest/list mqtt/device/debug_info mqtt/subscribe render_template '
   + 'script/config subscribe_events subscribe_trigger supervisor/api template/start_preview test_condition trace/get trace/list validate_config').split(' '));
 // Home Assistant's websocket commands without a slash, so a new one is noticed even though it looks like a word
 const WS_PLAIN = /^(render_template|subscribe_trigger|fire_event|call_service|test_condition|validate_config|extract_from_target|execute_script|subscribe_events|get_states|get_config|get_services|get_panels|subscribe_entities|ping)$/;
@@ -388,7 +410,7 @@ check('A4 MQTT: the board listens; a message is published only by the person\'s 
 const GLOBAL = new Set(('if for while switch catch function return typeof await new super import export async void delete in of with '
     + 'String Object Array Promise Math JSON Number Boolean Date Set Map WeakMap WeakSet WeakRef RegExp Error TypeError Symbol BigInt Intl '
     + 'encodeURIComponent decodeURIComponent parseInt parseFloat isNaN isFinite structuredClone queueMicrotask fetch Blob URL '
-    + 'URLSearchParams ResizeObserver MutationObserver IntersectionObserver CustomEvent Event KeyboardEvent PointerEvent DOMParser AbortController TextEncoder TextDecoder Image Proxy Reflect Function Uint8Array ArrayBuffer DataView Float64Array Int32Array getComputedStyle matchMedia requestAnimationFrame atob btoa alert confirm prompt escape unescape sbx calc var rgba rgb hsl hsla translate translateX translateY rotate scale matrix color-mix mix url drop-shadow min max clamp cubic-bezier steps attr not is where has nth-child').split(/\s+/));
+    + 'URLSearchParams Worker ResizeObserver MutationObserver IntersectionObserver CustomEvent Event KeyboardEvent PointerEvent DOMParser AbortController TextEncoder TextDecoder Image Proxy Reflect Function Uint8Array ArrayBuffer DataView Float64Array Int32Array getComputedStyle matchMedia requestAnimationFrame atob btoa alert confirm prompt escape unescape sbx calc var rgba rgb hsl hsla translate translateX translateY rotate scale matrix color-mix mix url drop-shadow min max clamp cubic-bezier steps attr not is where has nth-child').split(/\s+/));
   const out = [];
   for (const rel of files) {
     let t = fs.readFileSync(path.join(FRONT, rel), 'utf8');
@@ -419,10 +441,18 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
 // 0.10.0: what every button does is in one table per view (_actionTables): every action a button, a menu item or the
 // box's bar names has a handler there, and every handler there is used. And an undo step is made in one place.
 {
-  const t0 = coreSrc.indexOf('    _actionTables() {'), t1 = coreSrc.indexOf('\n    }\n', t0), tables = coreSrc.slice(t0, t1);
+  // (0.37.0) a part's table is in its own plug() (ui/<part>.js, `actions: {`); core keeps its own (the canvas, the
+  // drawer, dialogs) in _actionTables(), which joins them all
+  const t0 = coreSrc.indexOf('    _actionTables() {'), t1 = coreSrc.indexOf('\n    }\n', t0), coreTables = coreSrc.slice(t0, t1);
+  const partTables = uiFiles.map((f) => { const a = f.text.indexOf('\n        actions: {\n'), p0 = f.text.indexOf('\n    plug() {\n'); return a > p0 && p0 > 0 ? { part: f.rel.slice(3, -3), text: f.text.slice(a, f.text.indexOf('\n        },\n', a)) } : null; }).filter(Boolean);
+  const tables = coreTables + partTables.map((x) => x.text).join('\n');
   const handled = [...tables.matchAll(/^ {10}'([a-z0-9-]+)': /gm)].map((m) => m[1]);
-  const views = [...tables.matchAll(/^ {8}([a-z]+): \{$/gm)].map((m) => m[1]);
-  check('found the action tables, one per view', t0 > 0 && views.length >= 8 && handled.length > 140, { views, handled: handled.length });
+  const views = [...coreTables.matchAll(/^ {8}([a-z]+): \{$/gm)].map((m) => m[1]).concat(partTables.map((x) => x.part));
+  check('found the action tables: core\'s own, and one in each part\'s plug() that has buttons', t0 > 0 && views.join().startsWith('canvas,drawer,dialogs,') && partTables.length >= 18 && handled.length > 140
+    && uiFiles.every((f) => (f.text.match(/\n {8}actions: \{\n/g) || []).length <= 1) && /this\._plugs\(\)\.forEach\(\(p\) => \{ if \(p\.actions\) tables\[p\.part\] = p\.actions; \}\);/.test(coreTables), { views, handled: handled.length });
+  // nothing in core names a part for what it plugs in: no part's table, state, field handler or page is listed there
+  const byName = [/_(?:ol|health|lm|snaps|tune|diag|ver|tw|rep|bld|sbx|arw|fn|mgr|tx)(?:Change|Input)\(/, /\.mode\('(?:debug|sandbox|tune)'/, /_pageDraw\(name\) \{ return \(\{/].filter((re) => re.test(coreSrc)).map(String);
+  check('core asks the parts\' plugs (state, actions, change, input, leave, pages) and names no part for them', byName.length === 0 && /_plugs\(\) \{ return this\._plugList/.test(coreSrc) && /BoardClass\.plugs = plugs;/.test(readFront('ui/mix.js')), byName);
   const named = new Set([
     ...[...cls.matchAll(/data-act="([a-z0-9-]+)"/g)].map((m) => m[1]),
     ...[...cls.matchAll(/\bact: '([a-z0-9-]+)'/g)].map((m) => m[1]),
@@ -447,29 +477,29 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
 
 // 0.10.0: the views a person works in are drawn in place (this._put, morph())
 {
-  const whole = [...cls.matchAll(/(?<![\w.$])(d|bar|this\._\$\.(?:list|nodes|legend|drawer|title|nodebar))\.innerHTML\s*=/g)].map((m) => m[1]);
+  const whole = [...cls.matchAll(/(?<![\w.$])(d|bar|this\._\$\.(?:list|nodes|legend|drawer|title))\.innerHTML\s*=/g)].map((m) => m[1]);
   check('the list, header, boxes, bar, Key and drawer are drawn in place (_put), not replaced (innerHTML)', whole.length === 0 && (cls.match(/this\._put\(/g) || []).length >= 25, whole);
 }
 
 // 0.10.0 & Phase 3: the board's parts (PARTS): each part lives in its own ui/<part>.js file (core in board-core.js),
 // and each part's own state is used only by its own methods (and by its view's action table)
 {
-  const { PARTS } = require('./lib/board-lib');
+  const { PARTS } = require(path.join(FRONT, 'lib', 'registry.js'));
   const owner = new Map();
   Object.entries(PARTS).forEach(([p, d]) => d.owns.forEach((f) => owner.set(f, p)));
-  const tablePart = new Map(Object.entries(PARTS).filter(([, d]) => d.table).map(([p, d]) => [d.table, p]));
   const bad = [], outside = [], seenParts = new Set();
   for (const f of boardFiles) {
     const lines = f.text.split('\n');
-    let part = null, method = null, table = null;
+    let part = null, method = null;
     lines.forEach((l, i) => {
       const h = /^ {7}part: ([a-z]+):/.exec(l);
       if (h) { part = h[1]; seenParts.add(part); return; }
       const m = /^ {4}(?:async |get |set |static )?([_a-zA-Z$][\w$]*)\s*\([^)]*\)\s*\{/.exec(l);
-      if (m) { method = m[1]; table = null; if (!part || part !== f.part) outside.push(`${f.rel}:${method}`); }
-      if (method === '_actionTables') { const t = /^ {8}([a-z]+): \{$/.exec(l); if (t) table = t[1]; }
-      if (!method || method === '_init' || method === '_relang' || method === 'constructor') return;
-      const who = method === '_actionTables' && table ? tablePart.get(table) || 'core' : part;
+      if (m) { method = m[1]; if (!part || part !== f.part) outside.push(`${f.rel}:${method}`); }
+      // (0.37.0: a part's state is made in its own plug(), so core's _init has no leave to touch it; _relang clears
+      // every part's by deleting whatever the board holds)
+      if (!method || method === '_relang' || method === 'constructor') return;
+      const who = part;
       for (const x of l.matchAll(/this\.(_[a-zA-Z$][\w$]*)\b(?!\s*\()/g)) {
         const o = owner.get(x[1]);
         if (o && o !== who) bad.push(`${x[1]} (${o}'s) in ${method} (${who}), ${f.rel}:${i + 1}`);
@@ -477,9 +507,58 @@ const GLOBAL = new Set(('if for while switch catch function return typeof await 
     });
   }
   check('the board\'s class is in parts, every method in one, each part in PARTS (or core)', outside.length === 0 && seenParts.has('core') && Object.keys(PARTS).every((p) => seenParts.has(p)) && [...seenParts].every((p) => p === 'core' || PARTS[p]), { outside, seenParts: [...seenParts] });
-  check('a part\'s own state is used only by its own methods and its view\'s actions', bad.length === 0, bad.slice(0, 10));
+  check('a part\'s own state is used only by its own code (its methods and its plug: core\'s _init included)', bad.length === 0, bad.slice(0, 10));
   const twice = [...owner.keys()].filter((f) => Object.values(PARTS).filter((d) => d.owns.includes(f)).length > 1);
   check('no state is owned by two parts', twice.length === 0, twice);
+}
+
+// 0.37.0 the registry (lib/registry.js): the board's map. Every part says what it offers the others (its public
+// surface, by hand); what each uses of the others is logged there by scripts/gen_registry.js. The code is held to
+// both: a use of something not offered fails, an offer nobody uses fails, and a log that isn't what the code does
+// fails. The library's imports are logged the same way, with its cycles named; the services are made in core's
+// wiring only. (tests/lib/depscan.js reads the code for this and for the generator.)
+{
+  const { PARTS, CORE, USES, LIBS, SERVICES, MAKES, CYCLES } = require(path.join(FRONT, 'lib', 'registry.js'));
+  const { scanParts, scanLibs, cycles, boardFiles: readBoard } = require('./lib/depscan');
+  const scan = scanParts(readBoard()), libs = scanLibs();
+  const offers = (p) => (p === 'core' ? CORE.offers : (PARTS[p] || {}).offers) || [];
+  const names = ['core', ...Object.keys(PARTS)];
+  check('the registry names every part, each with what it owns and offers', Object.values(PARTS).every((d) => Array.isArray(d.owns) && Array.isArray(d.offers)) && Array.isArray(CORE.offers) && scan.partOf.size > 1000 && scan.sites.length > 800, { methods: scan.partOf.size, uses: scan.sites.length });
+  const notOffered = scan.sites.filter((x) => !offers(x.to).includes(x.method)).map((x) => `${x.from} uses ${x.to}'s ${x.method} (${x.at}): not in what ${x.to} offers`);
+  check('a part uses only what another part (or core) offers: its public surface in lib/registry.js', notOffered.length === 0, notOffered.slice(0, 10));
+  const used = new Set(scan.sites.map((x) => x.to + '.' + x.method));
+  const stale = names.flatMap((p) => offers(p).filter((m) => scan.partOf.get(m) !== p || !used.has(p + '.' + m)).map((m) => `${p} offers ${m}: ${scan.partOf.get(m) !== p ? 'not a method of its own' : 'nothing else uses it'}`));
+  check('everything a part offers is a method of its own that another part uses (a surface no wider than it is used)', stale.length === 0, stale.slice(0, 10));
+  const untidy = names.filter((p) => offers(p).some((m, i, a) => i && a[i - 1] >= m));
+  check('what a part offers is listed in order, each once', untidy.length === 0, untidy);
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const drift = [];
+  new Set([...Object.keys(USES), ...Object.keys(scan.uses)]).forEach((p) => new Set([...Object.keys(USES[p] || {}), ...Object.keys(scan.uses[p] || {})]).forEach((t) => {
+    const a = (USES[p] || {})[t] || [], b = (scan.uses[p] || {})[t] || [];
+    b.filter((m) => !a.includes(m)).forEach((m) => drift.push(`${p} uses ${t}'s ${m}: not in the log`));
+    a.filter((m) => !b.includes(m)).forEach((m) => drift.push(`${p} no longer uses ${t}'s ${m}: still in the log`));
+  }));
+  check('USES in lib/registry.js is what the code does: every use one part makes of another, by name (node scripts/gen_registry.js rewrites it)', same(USES, scan.uses), drift.slice(0, 10));
+  const libDrift = [...new Set([...Object.keys(LIBS), ...Object.keys(libs)])].filter((m) => !same(LIBS[m], libs[m])).map((m) => `${m}: logged ${JSON.stringify(LIBS[m])}, imports ${JSON.stringify(libs[m])}`);
+  check('LIBS in lib/registry.js is what the library imports, module by module (node scripts/gen_registry.js rewrites it)', same(LIBS, libs), libDrift.slice(0, 10));
+  const cyc = cycles(libs), newCyc = cyc.filter((c) => !CYCLES.some((k) => same(k, c))), goneCyc = CYCLES.filter((k) => !cyc.some((c) => same(k, c)));
+  check('the library has no import cycle but the ones the registry names, and names none it no longer has', newCyc.length === 0 && goneCyc.length === 0, { newCyc, goneCyc });
+  // a UI part and core import the library's index and nothing else; the library never imports the board's class
+  const imports = (text) => [...text.matchAll(/^import\b[^'"\n]*?from\s+'([^']+)'/gm)].map((m) => m[1]);
+  const wrongUi = uiFiles.filter((f) => !same(imports(f.text), ['../lib/index.js'])).map((f) => f.rel);
+  const libUp = Object.entries(libs).filter(([, d]) => d.some((x) => x.startsWith('../') || /board-core|functions-board/.test(x))).map(([m]) => m);
+  check('a UI part imports the library\'s index and nothing else (never core or another part); core the same; the library imports neither',
+    wrongUi.length === 0 && same(imports(coreSrc), ['./lib/index.js']) && libUp.length === 0, { wrongUi, core: imports(coreSrc), libUp });
+  // the services: made in core's wiring (_init, and _rec for a Recorder), nowhere else
+  const made = [];
+  allFiles.forEach((f) => { for (const m of f.text.replace(/^\s*\/\/.*$/gm, '').matchAll(/\bnew (\w+)\(/g)) if (SERVICES.includes(m[1])) made.push([f.rel, m[1]]); });
+  const elsewhere = made.filter(([rel, cl]) => rel !== 'board-core.js' && !((MAKES[rel.replace(/^lib\//, '').replace(/\.js$/, '')] || []).includes(cl))).map((x) => x.join(': new '));
+  const i0 = coreSrc.indexOf('    _init() {'), i1 = coreSrc.indexOf('\n    }\n', i0), wiring = coreSrc.slice(i0, i1);
+  const outside = SERVICES.filter((cl) => cl !== 'Recorder' && (coreSrc.match(new RegExp('\\bnew ' + cl + '\\(', 'g')) || []).length !== (wiring.match(new RegExp('\\bnew ' + cl + '\\(', 'g')) || []).length);
+  check('the services are made in core\'s wiring and nowhere else (a default of a service\'s own is named in MAKES)', elsewhere.length === 0 && outside.length === 0 && i0 > 0 && SERVICES.every((cl) => made.some((x) => x[1] === cl)), { elsewhere, outside });
+  check('no method of the board is reached by a computed name (so the map reads every use)', !/this\[[^\]]+\]\s*\(/.test(cls), null);
+  const loads = mainFiles.filter((f) => f.rel !== 'lib/registry.js' && /registry\.js/.test(f.text.replace(/\/\/.*$/gm, '').replace(/\/\*[\s\S]*?\*\//g, ''))).map((f) => f.rel);
+  check('nothing loads the registry in the browser: it is for people, the tests and the tools', loads.length === 0, loads);
 }
 
 // 0.10.0: every mutant's text is in its file exactly once, checked on every push

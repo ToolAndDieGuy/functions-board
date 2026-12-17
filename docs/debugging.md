@@ -4,8 +4,7 @@ Finding out what a function did, and why. Everything here only reads: nothing on
 [All the documentation](README.md).
 
 - [Which tool for which question](#which-tool-for-which-question)
-- [Runs](#runs)
-- [The debugger](#the-debugger)
+- [History](#history)
 - [Why did or didn't it run?](#why-did-or-didnt-it-run)
 - [Why is it on?](#why-is-it-on)
 - [Traces](#traces)
@@ -18,8 +17,8 @@ Finding out what a function did, and why. Everything here only reads: nothing on
 
 | You want to know | Use |
 |---|---|
-| When did this function's automations run, and which arrows did a run use? | [Runs](#runs) |
-| What's happening right now, and what caused each step? | [The debugger](#the-debugger) |
+| When did this function's automations run, and which arrows did a run use? | [History](#history), its [Runs](#runs) tab |
+| What's happening right now, and what caused each step? | [History](#history) |
 | Why didn't my automation run when I expected it to? | [Why did or didn't it run?](#why-did-or-didnt-it-run) |
 | Why is this light on? Who or what turned it on? | [Why is it on?](#why-is-it-on) |
 | Exactly which step of a run did what? | [Traces](#traces) |
@@ -28,43 +27,51 @@ Finding out what a function did, and why. Everything here only reads: nothing on
 | What events or MQTT messages are arriving? | [Monitor boxes](#monitor-boxes) |
 | What would happen if…? | the [sandbox](sandbox.md) |
 
-## Runs
+## History
 
-**Runs** in the toolbar lists every run of every automation and script in the function, newest first: when it ran,
-what started it, and whether it finished, stopped (its conditions weren't met) or failed.
+The toolbar's lenses choose what the board shows of the function: **Now** (as it is, with live states), **History**
+(what ran and what changed), [**Sandbox**](sandbox.md) (what would happen) and [**Versions**](versions.md) (what it
+was). Press a lens to open it; press it again, or **Now**, to go back to the board as it is.
 
-- **Pick a run** and the arrows it actually used light up on the board, one step at a time, with a bar under the board
-  to step through them (◀ ▶) or replay them.
-- **Click a run's trace** to open Home Assistant's own trace for it.
-- **Runs** on a box's bar shows the runs of that one automation or script; **All runs in the function** goes back to
-  all of them.
-- **Refresh** reads them again.
+**History** is one list of what happened in the function, newest first, with what caused each step.
 
-Home Assistant keeps the last few runs of each automation and script (five by default), so Runs shows those. An
-automation set up in YAML without an `id` keeps no runs at all.
-
-## The debugger
-
-**Debug** in the toolbar opens the debugger: a timeline of what happened in the function, with what caused each step.
-
-![The Debug panel beside the board: a simulated state, the run it set off and the timer it started, with the chain lit on the board](images/debug.png)
+![History beside the board: a simulated state, the run it set off and the timer it started, with the chain lit on the board](images/debug.png)
 
 - **From the last**: it starts with the last 15 minutes from Home Assistant's logbook, and you can read 1, 6 or 24 hours
   back instead. The board keeps your choice.
-- **Recording**: while the panel is open it keeps recording what happens: state changes of the function's pieces,
-  runs, service calls and tests. Closing the panel stops it.
-- **Each row** says what happened and what caused it: "triggered by Garage Door changing to open", "started by
-  you", "by a test (simulated)", "by another board", "by its device or integration".
-- **The tabs** filter the timeline: **All**, **Changes**, **Runs**, **Calls** and **Tests**, each with a count.
-- **Pick a row** and the chain that led to it lights up on the board, one step at a time.
+- **Following live**: while it's open it adds what happens as it happens: state changes of the function's pieces, runs,
+  actions called and tests. **Pause** (beside it) stops adding, so the list holds still while you read; **Follow live
+  again** reads what happened meanwhile and carries on. Closing History stops it.
+- **Each row** says when, what happened and what caused it: "Garage: left open · finished", "triggered by Garage Door
+  changing to open", "started by you", "by a test (simulated)", "by another board", "by its device or integration". A
+  run that failed is red, one still going blue, one that timed out amber, and one that didn't get past its conditions is
+  grayed.
+- **The tabs** filter the list: **All**, **Changes**, **Runs**, **Calls** and **Tests**, each with a count.
+- **Pick a row** and the chain that led to it lights up on the board, one step at a time; a run lights the arrows it
+  actually used. In the [list](board.md#the-list) the rows that led to it are marked and the rest fade.
+- **Step back** and **Step forward** (the arrows that appear over the list) go along what led to the row you picked,
+  showing each moment on the board at once. **Why? Follow it further back** opens [Why?](#why-is-it-on) for that
+  row, which follows it across functions and as far back as the logbook goes.
+- **Open trace**, on the bar under the board, opens Home Assistant's own trace of the run picked.
+- **Try again in sandbox**, beside it, opens the [sandbox](sandbox.md#run-and-replay) as your home was a minute before
+  that run, and replays what really changed in the quarter of an hour after: the run again, where nothing is sent.
 - **Clear the timeline** (the broom) starts it empty.
 - **Add a monitor box** (the monitor icon) puts a [monitor box](#monitor-boxes) on the board.
 
-If the logbook isn't available, the timeline lists only the changes the board sees while it's open.
+If the logbook isn't available, History lists only the changes the board sees while it's open.
+
+### Runs
+
+The **Runs** tab lists every run of the function's automations and scripts. Under the runs of the time you're reading
+come the **earlier runs Home Assistant still keeps**: it keeps the last few runs of each automation and script (five by
+default), however old. An automation set up in YAML without an `id` keeps no runs at all.
+
+The **History** tab of a selected box's [panel](board.md#the-panel) is History on the runs of that one automation or
+script, with what it changed and what called it; **Show the whole function** goes back to everything.
 
 ## Why did or didn't it run?
 
-With the debugger open, **select an automation**. The top of the debugger answers "*{automation}*: why did or didn't it
+With History open, **select an automation**. The top of History answers "*{automation}*: why did or didn't it
 run?" from its last runs, as Home Assistant recorded them:
 
 - **Conditions not met**, with the condition that failed and the value it saw: "condition 1 wasn't met: Garage Door is
@@ -74,7 +81,7 @@ run?" from its last runs, as Home Assistant recorded them:
 - **No attempts stored**: Home Assistant stores one each time a trigger fires, so nothing stored means none of its
   triggers fired in the runs it keeps.
 
-![The Debug panel answering "Garage: left open: why did or didn't it run?": conditions not met, Garage Door is open (it was closed, needs open)](images/why.png)
+![History answering "Garage: left open: why did or didn't it run?": conditions not met, Garage Door is open (it was closed, needs open)](images/why.png)
 
 If it didn't appear at all, its trigger didn't fire: check the trigger's arrow, use [Watch triggers](#watch-triggers),
 or try it in the [sandbox](sandbox.md).
@@ -97,17 +104,25 @@ it?** on an automation or script, opens **Why?** in the drawer.
 It goes across functions and as far back as the logbook keeps. A long chain stops after a while with **Follow it
 further**.
 
+The chain is a list of steps, and one step is picked: the change you asked about, to begin with. **Step back** (the
+arrows over the list, or a click on a step) goes to what caused it, and so on to where it began; **Step forward** comes
+back. The function you have open shows that moment: what led to the step is lit, the step itself marked, and nothing
+after it. In the [list](board.md#the-list) the rows that led to it are marked and the rest fade.
+
+What a step can open is under it while it's picked:
+
 - **Its trace** on a run opens Home Assistant's trace at that very run, while Home Assistant still keeps it (the last few
   runs). An older run is still named, from the logbook, with "its trace isn't kept any more".
-- **In {function}**: a step in another function opens that function.
-- **Light it up on the board** plays the chain on the function you have open, as far as its steps are boxes there.
+- **Show**, or **In {function}**: the step's box on this board, or the function it is in.
+
+**Light it up on the board** plays the whole chain on the function you have open, as far as its steps are boxes there.
 
 Why? only reads Home Assistant's logbook and traces. An entity the recorder leaves out has no logbook, and Why? says so.
 
 ## Traces
 
 **More → Traces** on an automation or script made in the UI opens Home Assistant's own trace view for it, where every
-step of a run is shown with its result and variables. The debugger, Runs and Why? link straight to a run's trace.
+step of a run is shown with its result and variables. History and Why? link straight to a run's trace.
 
 ## Watch triggers
 
@@ -131,7 +146,7 @@ A **monitor box** is a box on the board that lists the latest events of one type
 while the function is open: what arrived, when, and its data.
 
 - **More → Monitor** on an event, a notification button or an MQTT topic box adds one wired to it.
-- **Add a monitor box** in the debugger's heading asks which event type or MQTT topic to watch.
+- **Add a monitor box** in History's heading asks which event type or MQTT topic to watch.
 
 Monitor boxes belong to the function's layout and stay until you delete them; they listen only while the function is
 open. They only read.

@@ -47,6 +47,8 @@ const flat = (k) => tplSteps(ex(k).steps);
     && JSON.stringify(flat('number').filter((s) => s.probe).map((s) => s.code)) === JSON.stringify(["states('sensor.kitchen_temp') | float(0) | round(1)", "states('sensor.kitchen_temp')", '| float(0)', '| round(1)']), [num.summary, flat('number').map((s) => s.code)]);
   check('0.17.0 a filter in a sum shows what it applies to: (a + b) / 2 | round(1) rounds only the 2',
     /divided by \(2, then rounded to one decimal place\)/.test(ex('precedence').summary), ex('precedence').summary);
+  check('0.37.0 a list of states is "one of" them; a function inside another is said by its name, its words kept for the outer one',
+    /is one of “on”, “unavailable”\.$/.test(ex('is_state_list').summary) && /^Gives min\(max\(.*, 2\), 30\): the smallest of the values\.$/.test(ex('nested_fn').summary), [ex('is_state_list').summary, ex('nested_fn').summary]);
   const co = flat('count_on');
   check('0.17.0 a name set before is known, so its value shows; the test inside select is said in words',
     co.some((s) => s.text === 'then keeping each one that has the state “on”') && co.some((s) => s.text === 'Writes n (set above)' && s.probe), co.map((s) => s.text));
@@ -82,6 +84,7 @@ const flat = (k) => tplSteps(ex(k).steps);
     trap_filter_binds: 'filter_binds', trap_no_default: 'no_default', trap_no_default_fn: 'no_default', trap_text_vs_number: 'text_vs_number',
     trap_text_eq_number: 'text_eq_number', trap_text_math: 'text_math', trap_text_math_mul: 'text_math', trap_states_dot: 'states_dot', trap_states_dot_attr: 'states_dot', trap_not_a_list: 'not_a_list',
     trap_not_a_list_item: 'not_a_list', trap_all_states: 'all_states', trap_unknown: 'unknown', trap_immutable: 'immutable', trap_limited: 'limited', trap_no_entity: 'no_entity',
+    trap_attr_math: 'attr_math', trap_attr_cmp: 'attr_math', trap_default_none: 'default_none', trap_map_default: 'map_default', trap_last_changed: 'last_changed',
   };
   const missed = Object.entries(want).filter(([k, id]) => !tplTraps(PARSED[k], opts(k)).some((t) => t.id === id));
   check('0.17.0 each trap is found in the template made to show it', missed.length === 0, missed);
@@ -93,8 +96,12 @@ const flat = (k) => tplSteps(ex(k).steps);
     && fixed('trap_states_dot', 'states_dot') === "{{ states('sensor.gone') }}"
     && fixed('trap_immutable', 'immutable') === '{% set ns = namespace(c=0) %}{% for s in states.light %}{% set ns.c = ns.c + 1 %}{% endfor %}{{ ns.c }}');
   const stray = Object.keys(PARSED).filter((k) => !k.startsWith('trap_')).map((k) => [k, tplTraps(PARSED[k], opts(k)).map((t) => t.id)])
-    .filter(([k, ids]) => JSON.stringify(ids) !== JSON.stringify({ precedence: ['filter_binds'], attrs: ['states_dot'] }[k] || []));
+    .filter(([k, ids]) => JSON.stringify(ids) !== JSON.stringify({ precedence: ['filter_binds'], attrs: ['states_dot'], time: ['last_changed'] }[k] || []));
   check('0.17.0 no trap where there is none (the corpus\'s other templates)', stray.length === 0, stray);
+  check('0.37.0 fixes: an attribute as a number before a sum or a comparison, default for none too, a default inside map',
+    fixed('trap_attr_math', 'attr_math') === "{{ state_attr('light.porch', 'color_temp') | float(0) / 2 }}" && fixed('trap_attr_cmp', 'attr_math') === "{{ state_attr('light.porch', 'color_temp') | float(0) > 100 }}"
+    && fixed('trap_default_none', 'default_none') === "{{ state_attr('light.porch', 'color_temp') | default(5, true) + 1 }}"
+    && fixed('trap_map_default', 'map_default') === "{{ [states('sensor.a'), states('sensor.u')] | map('float', 0) | sum }}" && fixed('trap_last_changed', 'last_changed') === null);
   const sev = tplTraps(PARSED.trap_text_vs_number, {});
   check('0.17.0 errors come first, with their place and words', sev[0].sev === 'error' && sev[0].span && /can\'t be compared with a number/.test(sev[0].text), sev);
 }
@@ -125,6 +132,13 @@ const { tplCompile, tplCleanSpec, tplDecompile } = lib;
   const cl = tplCleanSpec({ src: { by: 'entities', ids: ['light.a', 'bad id', 'light.a', 7] }, combine: 'count', state: 'on', cmp: { op: 'gt', value: '0' }, missing: 'zero', round: 2 });
   check('0.17.0 blocks: a spec is cleaned: bad and repeated ids out, a count over 0 is "any", 0 only for numbers, no rounding a yes or no',
     JSON.stringify(cl) === JSON.stringify({ src: { by: 'entities', ids: ['light.a'] }, combine: 'any', state: ['on'], missing: 'skip' }), cl);
+  // (0.37.0) an attribute is named as its integration named it
+  const sp = (attr) => tplCleanSpec({ src: { by: 'entity', id: 'sensor.x', attr } }).src.attr;
+  check('0.37.0 blocks: an attribute with a space, a hyphen or an accent is kept and quoted; one with a dot or a line break is not',
+    sp('Battery Level') === 'Battery Level' && sp('last-seen') === 'last-seen' && sp('température') === 'température' && sp('a.b') === undefined && sp('a\nb') === undefined && sp('   ') === undefined
+    && c(PRESETS.attr_spaced.spec).state === "{{ state_attr('light.porch', 'Battery Level') | float(none) }}"
+    && c(PRESETS.attr_hyphen_cond.spec).state === "{{ is_state_attr('light.porch', 'last-seen', 'today') }}"
+    && c(PRESETS.path_spaced.spec).state.includes("_src.get('air quality')") && c(PRESETS.path_spaced.spec).state.includes("_src.get('pm-25')"), [sp('Battery Level'), c(PRESETS.path_spaced.spec).state]);
   const one = tplCleanSpec({ src: { by: 'entity', id: 'sensor.x' }, combine: 'sum' });
   const dom = tplCleanSpec({ src: { by: 'domain', domain: 'light' }, only: { domain: 'switch', dc: 'outlet' } });
   check('0.17.0 blocks: one entity is its value, unavailable when it can\'t be told; a domain is narrowed only by device class',
@@ -132,7 +146,9 @@ const { tplCompile, tplCleanSpec, tplDecompile } = lib;
 }
 {
   // (a trigger-based helper is YAML: it isn't read back from a helper's templates)
-  const back = Object.entries(PRESETS).filter(([, p]) => !p.yaml).map(([k, p]) => {
+  // (0.37.0rc3: a set's attribute, an attribute among several things and a path into one are read back too; a preset
+  // with `reads: false` would be one that isn't)
+  const back = Object.entries(PRESETS).filter(([, p]) => !p.yaml && p.reads !== false).map(([k, p]) => {
     const got = tplDecompile(PARSED['block_' + k], PARSED['block_' + k + '_avail'] || null);
     return [k, JSON.stringify(got) === JSON.stringify(tplCompile(p.spec).spec), got];
   }).filter((x) => !x[1]);

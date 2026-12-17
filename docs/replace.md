@@ -14,12 +14,14 @@ and Undo puts it all back. [All the documentation](README.md).
 
 ## Opening it
 
-- **Tools → Replace entity / device** at the foot of the function list;
+- **Replace entity / device** in the left column;
 - **More → Replace…** on a box (that entity or device is filled in);
 - **Replace…** on a [problem](problems.md#the-problems-list) about something broken or gone (filled in too).
 
-The dialog reads in the order of the job, top to bottom. It only reads until you press **Replace**, and replacing needs
-Full manager.
+Replace is a page (its address ends `/-/replace`). It reads in the order of the job, top to bottom. It only reads until
+you press **Replace**, and replacing needs Full manager. What you've picked stays while the page shows; leaving the page
+(Home, a function, the browser's Back) lets go of it, and nothing was changed. When a replacement is done you're back on
+the function's board, or on Home if none was open.
 
 ## 1. What's being replaced
 
@@ -27,7 +29,7 @@ Choose **Entity** or **Device**.
 
 **Broken now** comes first: entities that are missing, deleted (known only by the hidden ID Home Assistant's editor
 wrote), not loaded, disabled or unavailable, and devices that are gone, each with how many places use it ("Missing ·
-3 places"). Pick one, and if more are broken, the dialog says so.
+3 places"). Pick one, and if more are broken, the page says so.
 
 Otherwise pick it with Home Assistant's own picker (**Entities to list**: all entities, or only the open function's).
 Home Assistant's picker can't list what's gone, so **Type an ID instead** (or **Type a device ID instead**) takes an ID
@@ -35,7 +37,7 @@ you know.
 
 ## 2. Replace with
 
-Pick the new entity or device. For one that's gone, the dialog suggests likely new ones (**Likely:**), such as an entity
+Pick the new entity or device. For one that's gone, the page suggests likely new ones (**Likely:**), such as an entity
 with the same name on a new device.
 
 **For a device**, its entities are matched old to new (**Its entities, old to new**): the board pairs them by what they
@@ -49,6 +51,10 @@ need adjusting.
 
 **In {function}** (only that function's automations, scripts, scenes and helpers) or **Whole home**.
 
+Kept to one function, the plan says when automations or scripts outside it use the same thing ("Also used outside
+Garage, by …"): they are left as they are and will still use the old one. **Replace in the whole home instead** takes
+them in.
+
 With the options:
 
 - **Add the new one to the same functions** (it gets the labels the old one had);
@@ -59,14 +65,14 @@ With the options:
 As soon as both are picked, the board looks by itself ("Scanning automations, scripts and helpers…") and lists:
 
 - **Changed for you**: each automation, script, scene and helper it will change, with how many occurrences, and a tick
-  to leave one out.
+  to leave one out. An entity's id is replaced wherever it is written: in a template, and in a message's own words too.
 - **On the board**: what moves on the board: function labels, board layouts (the box keeps its place) and saved checks
   that name the old one.
 - **To change by hand**: what the board can't change: items defined in YAML, Node-RED flows, dashboard cards, and
   settings Home Assistant only lets you change by setting the helper up again. Also anything where the old and the new
   would become one with different values, like a scene that sets both lights, each its own way: replacing would lose
   one of them, so you decide which stays.
-- The boxes' places, Tune's pinned values, the function editor's presets and sections follow the replacement too.
+- The boxes' places, Edit's pinned values, the function editor's presets and sections follow the replacement too.
 
 ## Replacing
 
@@ -75,7 +81,7 @@ updated (and which failed, if any). Until there's something to replace, the butt
 see what changes", "Tick at least one place").
 
 Every item is read again just before anything is changed. If one was edited since the scan (in Home Assistant's editor,
-say), nothing at all is changed and the dialog says which: scan again to work on it as it is now. A replacement done in
+say), nothing at all is changed and the page says which: scan again to work on it as it is now. A replacement done in
 some places and not others is worse than one not done. If Home Assistant refuses an item, the ones after it are left
 alone, what was changed is one step for Undo, and the function's layout and saved checks stay as they were, so the board
 doesn't name the new one where Home Assistant still uses the old.

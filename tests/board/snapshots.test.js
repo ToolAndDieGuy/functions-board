@@ -138,7 +138,7 @@ test('first run and the import manager', async ({ browser }) => {
   await current.fake.idle(500);
   await snap(page, 'first run');
   await fbq(page, '.empty.wel [data-act="import"]').click();
-  await fbq(page, '.modal [data-act="mgr-import-one"]').first().waitFor({ timeout: 20000 });
+  await fbq(page, '.page [data-act="mgr-import-one"]').first().waitFor({ timeout: 20000 });
   await snap(page, 'import manager');
   check('S no errors (first run)', page.logs.length === 0, page.logs);
   await ctx.close();
@@ -147,8 +147,14 @@ test('first run and the import manager', async ({ browser }) => {
 test('the garage, a box, the key and the menus', async ({ browser }) => {
   const { page, ctx } = await garage(browser);
   await snap(page, 'garage');
-  await el(page, (b) => b._select('automation.garage_left_open')); await page.waitForTimeout(300);
+  // (0.37.0) a box selected has its panel beside the board: its actions, its tabs, Overview
+  await el(page, (b) => { b._select('automation.garage_left_open'); b._inspShow(); });
+  await fbq(page, '.drawer .iacts').waitFor({ timeout: 5000 }); await page.waitForTimeout(400);
   await snap(page, 'box selected');
+  // (0.37.0) the same function as a list, that row selected with the panel on it
+  await fbq(page, '.viewsw [data-act="ol-view"][data-v="list"]').click(); await page.waitForTimeout(300);
+  await snap(page, 'garage list');
+  await fbq(page, '.viewsw [data-act="ol-view"][data-v="board"]').click(); await page.waitForTimeout(300);
   await el(page, (b) => b._select(null)); await page.waitForTimeout(200);
   await fbq(page, '[data-act="legend"]').first().click(); await page.waitForTimeout(300);
   await snap(page, 'key');
@@ -168,18 +174,23 @@ test('the garage, a box, the key and the menus', async ({ browser }) => {
 
 test('the drawers', async ({ browser }) => {
   const { page, ctx } = await garage(browser);
-  for (const act of ['runs', 'debug', 'versions']) {
-    await fbq(page, `[data-act="${act}"]`).first().click();
+  // (0.37.0) the lenses: History (Runs and Debug before it) and Versions
+  for (const act of ['history', 'versions']) {
+    await fbq(page, `.tools [data-act="lens"][data-v="${act}"]`).click();
     await fbq(page, '.drawer .dhead').waitFor({ timeout: 5000 }); await page.waitForTimeout(800);
     await snap(page, act + ' drawer');
+    if (act === 'history') {
+      await fbq(page, '.drawer .dflt [data-act="dbg-flt"][data-v="run"]').click(); await page.waitForTimeout(300);
+      await snap(page, 'history runs');
+    }
     await closeAll(page); await page.waitForTimeout(200);
   }
   // 0.24.0 the Tune panel (Edit on an automation)
   await el(page, (b) => b._openTune(b._model.nodes.get('automation.garage_left_open')));
-  await fbq(page, '.drawer .tune .tvals').first().waitFor({ timeout: 8000 }); await page.waitForTimeout(400);
+  await fbq(page, '.drawer .tune .tlines').first().waitFor({ timeout: 8000 }); await page.waitForTimeout(400);
   await snap(page, 'tune drawer');
   await closeAll(page); await page.waitForTimeout(200);
-  await fbq(page, '.tools [data-act="sandbox"]').click();
+  await page.evaluate(() => { window.__fbSbxAll = false; }); await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
   await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
   await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });
   await until(() => el(page, (b) => (b._sbx && !b._sbx.busy) || null), 15000);
@@ -190,11 +201,55 @@ test('the drawers', async ({ browser }) => {
   await until(() => el(page, (b) => (b._sbx && !b._sbx.busy) || null), 15000); await page.waitForTimeout(600);
   // the sandbox log shows the sandbox's own clock: the steps, not when they ran
   await snap(page, 'sandbox after a change');
-  await fbq(page, '.drawer [data-act="chk-save"]').click(); await fbq(page, '.modal .ckdlg').waitFor();
+  await fbq(page, '.drawer .sbrec [data-act="chk-save"]').click(); await fbq(page, '.modal .ckdlg').waitFor();
   await snap(page, 'save a check');
   await closeAll(page);
   check('S no errors (drawers)', page.logs.length === 0, page.logs);
   await ctx.close();
+});
+
+// (0.37.0) Home: what the board opens on, wide and on a phone
+test('home', async ({ browser }) => {
+  const { page, ctx } = await garage(browser);
+  await fbq(page, '.lnav [data-act="go-home"]').click();
+  await until(() => el(page, (b) => (b._page && b._page.page === 'home') || null), 5000);
+  // (step 5) with what no function has yet listed: it's read a moment after Home shows
+  await until(() => el(page, (b) => (b._loose && b._loose.list && !b._loose.busy && b._hhSum) || null), 20000);
+  await snap(page, 'home');
+  // Home health as a page: its tabs, the one section in sight
+  await fbq(page, '.lnav [data-act="hh-open"]').click();
+  await until(() => el(page, (b) => (b._hh && b._hh.res && b._hh.res.tpl && b._hh.res.attr && b._hh.res.truth) || null), 20000);
+  await snap(page, 'home health');
+  // (0.37.0) Labels, Snapshots (with none kept yet) and Replace as pages
+  await fbq(page, '.lnav [data-act="lm-open"]').click();
+  await fbq(page, '.page .lmdlg .fbsec[data-key="all"]').waitFor({ timeout: 10000 });
+  await snap(page, 'labels');
+  await el(page, (b) => b._lmGo('one', b._data.functions[0]));
+  await fbq(page, '.page .lmdlg .pgh').waitFor({ timeout: 8000 });
+  await snap(page, 'labels: a label');
+  await fbq(page, '.lnav [data-act="snap-open"]').click();
+  await until(() => el(page, (b) => (b._snr && b._snr.list) || null), 10000);
+  await snap(page, 'snapshots');
+  await fbq(page, '.lnav [data-act="rep-open"]').click();
+  await fbq(page, '.page .repdlg .repbody').waitFor({ timeout: 8000 });
+  await until(() => el(page, (b) => (b._rep && b._rep.broken) || null), 10000).catch(() => null);
+  await snap(page, 'replace');
+  // (step 5) Sort into functions: the import manager as a page, with functions on the board
+  await el(page, (b) => b._openManager('detect'));
+  await fbq(page, '.page .mgr .cand').first().waitFor({ timeout: 20000 });
+  await snap(page, 'sort into functions');
+  // (step 6) Template Studio as a page: its goals
+  await fbq(page, '.lnav [data-act="tw-open"]').click();
+  await fbq(page, '.page .twdlg .twgoal').first().waitFor({ timeout: 8000 });
+  await snap(page, 'template studio');
+  check('S no errors (home)', page.logs.length === 0, page.logs);
+  await ctx.close();
+  const ph = await garage(browser, { viewport: { width: 390, height: 844 } });
+  await el(ph.page, (b) => b._showPage({ page: 'home', parts: [] }));
+  await until(() => el(ph.page, (b) => (b._loose && b._loose.list && !b._loose.busy && b._hhSum) || null), 20000);
+  await snap(ph.page, 'home phone');
+  check('S no errors (home, phone)', ph.page.logs.length === 0, ph.page.logs);
+  await ph.ctx.close();
 });
 
 test('problems', async ({ browser }) => {
@@ -210,6 +265,13 @@ test('problems', async ({ browser }) => {
   await snap(page, 'garage with a problem');
   await fbq(page, '.pchip').click(); await fbq(page, '.drawer .probs .prow').first().waitFor({ timeout: 5000 });
   await snap(page, 'problems drawer');
+  // (0.37.0) the function's Checks tab, beside it: one check that passes and one that fails
+  await el(page, (b) => b._setChecks(b._data.ui.current, [{ id: 'snok', name: 'Door left open starts the timer', at: 1, start: {}, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'active' }] },
+    { id: 'snbad', name: 'Expects the wrong thing', at: 1, start: {}, items: [], answers: [], steps: [{ op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'idle' }] }]));
+  await fbq(page, '.drawer .ibar.ifn [data-act="insp-tab"][data-v="checks"]').click();
+  await until(() => el(page, (b) => { const r = [...b._$.drawer.querySelectorAll('.fchk .ckr')]; return (r.length === 2 && r.every((x) => !x.classList.contains('ck-none'))) || null; }), 15000);
+  await page.waitForTimeout(300);
+  await snap(page, 'checks tab');
   check('S no errors (problems)', page.logs.length === 0, page.logs);
   await ctx.close();
 });
@@ -233,7 +295,15 @@ test('light mode, a phone, and not an admin', async ({ browser }) => {
   await snap(page, 'garage light');
   await ctx.close();
   ({ page, ctx } = await garage(browser, { mobile: true, viewport: undefined }));
+  // (0.37.0: a phone opens on the list; its board is a tap away)
   await snap(page, 'garage phone');
+  // (0.37.0) a row tapped: its panel as a sheet over the list
+  await fbq(page, '.olrow[data-key="automation.garage_left_open"]').click();
+  await fbq(page, '.drawer.sheet .iacts').waitFor({ timeout: 5000 }); await page.waitForTimeout(500);
+  await snap(page, 'phone sheet');
+  await el(page, (b) => { b._closeDrawer(); b._select(null); }); await page.waitForTimeout(300);
+  await fbq(page, '.viewsw [data-act="ol-view"][data-v="board"]').click(); await page.waitForTimeout(400);
+  await snap(page, 'garage phone board');
   await ctx.close();
   current.fake.admin = false;
   ({ page, ctx } = await freshBoard(browser, Object.assign({ reset: false }, STILL)));

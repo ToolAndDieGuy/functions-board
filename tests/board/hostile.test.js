@@ -113,7 +113,7 @@ async function look(page, name) {
   if (errs.length || rej.length) seen.errors[name] = [...errs, ...rej.map((r) => 'unhandled: ' + r)].slice(0, 6);
 }
 const step = async (page, name, fn) => { try { await fn(); } catch (e) { seen.errors[name + ' (the tour\'s own step)'] = [String(e.message).split('\n')[0].slice(0, 200)]; } await look(page, name); };
-const closeAll = (page) => el(page, (b) => { if (b._closeMenu) b._closeMenu(); if (b._dw.state) b._closeDrawer(); if (!b._$.modal.hidden) b._closeModal(); });
+const closeAll = (page) => el(page, (b) => { if (b._closeMenu) b._closeMenu(); if (b._dw.state) b._closeDrawer(); if (!b._$.modal.hidden) b._closeModal(); if (b._page) b._pageToBoard(); });
 const made = async (page) => (await page.evaluate(() => window.__xss)).map((h) => `${where[+h.tag.slice(4)] || h.tag} in ${h.path.slice(0, 120)}`);
 async function hostileBoard(browser) {
   const { FakeHA } = require('./fake-ha');
@@ -132,16 +132,17 @@ T_('hostile names: the tour', async ({ browser }) => {
   await look(page, 'first run');
   await step(page, 'import manager', async () => {
     await fbq(page, '.empty.wel [data-act="import"]').click();
-    await fbq(page, '.modal [data-act="mgr-import-one"]').first().waitFor({ timeout: 20000 });
-    await fbq(page, '.modal [data-act="mgr-expand"]').first().click().catch(() => {});
+    await fbq(page, '.page [data-act="mgr-import-one"]').first().waitFor({ timeout: 20000 });
+    await fbq(page, '.page [data-act="mgr-expand"]').first().click().catch(() => {});
   });
   await step(page, 'imported', async () => {
-    await fbq(page, '.modal [data-act="mgr-selall"]').click();
-    await fbq(page, '.modal [data-act="mgr-import-sel"]').click();
+    await fbq(page, '.page [data-act="mgr-selall"]').click();
+    await fbq(page, '.page [data-act="mgr-import-sel"]').click();
     await until(async () => (await el(page, (b) => !(b._mgr && b._mgr.busy) && (b._data.functions || []).length)), 15000);
-    await fbq(page, '.modal [data-act="modal-cancel"]').first().click().catch(() => {});
     await f.idle(500);
   });
+  // (0.37.0) Home: every function's name and counts in a card
+  await step(page, 'home', async () => { await el(page, (b) => b._showPage({ page: 'home', parts: [] })); await until(() => el(page, (b) => (b._loose && b._loose.list && !b._loose.busy) || null), 20000).catch(() => null); await page.waitForTimeout(400); });
   const lid = await openFn(page, /garage/i).catch(() => null);
   await look(page, 'garage');
   const keys = await el(page, (b) => [...b._model.nodes.keys()]);
@@ -160,14 +161,20 @@ T_('hostile names: the tour', async ({ browser }) => {
   await closeAll(page);
   await step(page, 'delete function dialog', async () => { await el(page, (b, l) => b._deleteFnDialog(l, true), lid); await page.waitForTimeout(600); });
   await closeAll(page);
-  for (const act of ['runs', 'debug', 'versions']) {
-    await step(page, act + ' drawer', async () => { await fbq(page, `[data-act="${act}"]`).first().click(); await fbq(page, '.drawer .dhead').waitFor({ timeout: 5000 }); await page.waitForTimeout(700); });
+  // (0.37.0) the lenses: History (its list, and its runs with a row picked) and Versions
+  for (const act of ['history', 'versions']) {
+    await step(page, act + ' drawer', async () => { await fbq(page, `.tools [data-act="lens"][data-v="${act}"]`).click(); await fbq(page, '.drawer .dhead').waitFor({ timeout: 5000 }); await page.waitForTimeout(700); });
+    if (act === 'history') await step(page, 'history, a row picked', async () => {
+      await el(page, (b) => { const k = [...b._model.nodes.keys()].find((x) => b._hass.states[x] && !x.includes(':')); b._dbgAdd({ id: 'st:hostile', kind: 'state', t: Date.now() - 1000, key: k, state: 'on', by: { kind: 'user', text: b._boxName(k) } }); b._renderDbg(); });
+      await fbq(page, '.drawer .dtl .dbrow[data-id="st:hostile"]').click(); await page.waitForTimeout(500);
+      await fbq(page, '.drawer .dflt [data-act="dbg-flt"][data-v="run"]').click(); await page.waitForTimeout(300);
+    });
     await closeAll(page);
   }
   for (const key of keys) {
-    await step(page, 'tune ' + key, async () => { const ok = await el(page, (b, k) => { const nd = b._model.nodes.get(k); if (!b._canTune(nd)) return false; b._openTune(nd); return true; }, key); if (ok) { await page.waitForTimeout(500); await fbq(page, '.drawer [data-act="tune-cfg"]').first().click({ timeout: 800 }).catch(() => {}); } });
+    await step(page, 'tune ' + key, async () => { const ok = await el(page, (b, k) => { const nd = b._model.nodes.get(k); if (!b._canTune(nd)) return false; b._openTune(nd); return true; }, key); if (ok) { await page.waitForTimeout(500); await el(page, (b) => { const t = b._tune.cur && b._tune.cur.items[0]; if (!t || !t.base) return; b._tuneModel(t).fields.forEach((x) => b._tuneExtra(t.key).add(JSON.stringify(x.f.path))); b._tuneDraw(); const m = b._$.drawer.querySelector('.tune [data-act="tune-step"]'); if (m) m.click(); }); await page.waitForTimeout(200); await el(page, (b) => { b._closeMenu(); const a = b._$.drawer.querySelector('.tune [data-act="tune-add"]'); if (a) a.click(); }); await page.waitForTimeout(150); await el(page, (b) => b._closeMenu()); } });
     await closeAll(page);
-    await step(page, 'runs ' + key, async () => { await el(page, (b, k) => b._openRuns && b._openRuns(k), key); await page.waitForTimeout(350); });
+    await step(page, 'runs ' + key, async () => { await el(page, (b, k) => b._openDebug({ key: k, tab: 'run' }), key); await page.waitForTimeout(350); });
     await closeAll(page);
     await step(page, 'why ' + key, async () => { await el(page, (b, k) => { b._openCause(k); }, key); await page.waitForTimeout(400); });
     await closeAll(page);
@@ -179,7 +186,7 @@ T_('hostile names: the tour', async ({ browser }) => {
   await step(page, 'fn tune', async () => { await fbq(page, '[data-act="fn-tune"]').first().click(); await page.waitForTimeout(600); });
   await closeAll(page);
   await step(page, 'sandbox', async () => {
-    await fbq(page, '.tools [data-act="sandbox"]').click();
+    await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
     await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
     await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });
     await until(() => el(page, (b) => (b._sbx && !b._sbx.busy) || null), 15000);
@@ -190,7 +197,7 @@ T_('hostile names: the tour', async ({ browser }) => {
     await fbq(page, '.drawer [data-act="sbx-set"]').click();
     await until(() => el(page, (b) => (b._sbx && !b._sbx.busy) || null), 15000); await page.waitForTimeout(600);
   });
-  await step(page, 'save a check', async () => { await fbq(page, '.drawer [data-act="chk-save"]').click(); await fbq(page, '.modal .ckdlg').waitFor(); });
+  await step(page, 'save a check', async () => { await fbq(page, '.drawer .sbrec [data-act="chk-save"]').click(); await fbq(page, '.modal .ckdlg').waitFor(); });
   await closeAll(page);
   await step(page, 'home health', async () => { await el(page, (b) => b._hhOpen && b._hhOpen()); await page.waitForTimeout(2500); });
   await closeAll(page);
@@ -251,9 +258,9 @@ T_('hostile names: the buttons that showed a name as markup', async ({ browser, 
   await until(() => el(page, (b) => (b._hh && b._hh.res) || null), 20000);
   await page.waitForTimeout(600);
   const res = await el(page, (b) => ({ conflicts: b._hh.res.conflicts.length, broken: b._hh.res.broken.length }));
-  const hw = await words(page, '.modal [data-act="hh-edit"]');
+  const hw = await words(page, '.page [data-act="hh-edit"]');
   check('H2 Home health: a conflict\'s and a broken config\'s "Edit {name}" show the name as text', res.conflicts >= 1 && res.broken >= 1 && (await els(page)).length === 0 && hw.filter((t) => t.includes('<xss-1')).length >= 2, { res, hw, made: await els(page) });
-  await el(page, (b) => b._closeModal());
+  await el(page, (b) => b._pageToBoard());
   // Why?: the chip for an item in another function, whose label has markup in its name
   const other = f.labels.find((l) => l.label_id !== lid);
   other.name += PAY;
@@ -269,8 +276,9 @@ T_('hostile names: the buttons that showed a name as markup', async ({ browser, 
   await el(page, (b, id) => b._openTune(b._model.nodes.get(id)), eid);
   await fbq(page, '.drawer .tune').first().waitFor({ timeout: 8000 });
   await page.waitForTimeout(400);
-  for (const fold of await fbq(page, '.drawer [data-act="tune-fold"]').all()) { if ((await fold.getAttribute('aria-expanded')) !== 'true') await fold.click().catch(() => {}); await page.waitForTimeout(250); }
-  const tw = await words(page, '.drawer [data-act="tune-tpl"]');
+  // (0.37.0) Explain is in the step's menu
+  await el(page, (b) => { for (const x of b._$.drawer.querySelectorAll('.tune [data-act="tune-step"]')) { x.click(); if (b._menuEl && b._menuEl.querySelector('[data-act="tune-tpl"]')) return; b._closeMenu(); } });
+  const tw = await words(page, '.menu [data-act="tune-tpl"]');
   check('H2 Tune: "Explain {key}" shows the key as text', (await els(page)).length === 0 && tw.some((t) => t.includes('<xss-1')), { tw, made: await els(page) });
   await ctx.close();
 });

@@ -24,8 +24,15 @@ const cl = path.join(root, 'CHANGELOG.md');
 const head = `## ${ver} (${new Date().toISOString().slice(0, 10)})\n\n`;
 let log = fs.existsSync(cl) ? fs.readFileSync(cl, 'utf8') : '# Changelog\n\n';
 if (!log.includes(`## ${ver} `)) {
-  // what earlier PRs of a stack wrote under "## Unreleased" becomes this version's entry
-  if (/^## Unreleased\n/m.test(log)) log = log.replace(/^## Unreleased\n\n?/m, head);
+  // what earlier PRs of a stack wrote under "## Unreleased" becomes this version's entry; so does the entry of a
+  // pre-release of this same version (0.37.0b1 becomes 0.37.0b2, then 0.37.0: one entry, not one per pre-release),
+  // with whatever was written under "## Unreleased" since put at its top
+  const base = ver.replace(/(a|b|rc)\d+$/, ''), pre = new RegExp('^## ' + base.replace(/\./g, '\\.') + '(?:a|b|rc)\\d+ \\(\\d{4}-\\d\\d-\\d\\d\\)\\n\\n?', 'm');
+  if (pre.test(log)) {
+    const un = /^## Unreleased\n\n?([\s\S]*?)(?=^## )/m.exec(log), more = un ? un[1].trim() : '';
+    if (un) log = log.replace(un[0], '');
+    log = log.replace(pre, head + (more ? more + '\n\n' : ''));
+  } else if (/^## Unreleased\n/m.test(log)) log = log.replace(/^## Unreleased\n\n?/m, head);
   else log = log.replace(/^# Changelog\n\n/, '# Changelog\n\n' + head);
   fs.writeFileSync(cl, log);
   console.log('added CHANGELOG.md heading ' + ver);

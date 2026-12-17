@@ -1,5 +1,360 @@
 # Changelog
 
+## 0.37.0 (2026-12-17)
+
+**The board, rebuilt around how it is used.** Nothing changes in what it does to your home: a function is still a
+label, your automations are still Home Assistant's, and every change still goes through Home Assistant's own APIs with
+Undo and a snapshot. What changes is where everything is. Coming from 0.36:
+
+- **It opens on Home**: a card for each function with what needs you first, what's worth a look across the whole
+  home, and the automations and scripts no function has yet.
+- **The tools are pages** with addresses of their own (Home health, Labels, Snapshots, Replace, Sort into functions,
+  Template Studio), in the left column. The browser's Back works.
+- **A function is a board or a list.** The list is what a phone opens on.
+- **Four lenses in the toolbar: Now, History, Sandbox, Versions.** Runs, Debug and Why? are History, on one timeline.
+- **Selecting a piece opens its panel**: Overview, Edit, History, Uses. The bar that floated on a box is gone.
+- **Edit** (it was Tune) changes values in place and opens any step in Home Assistant's own editor, right there.
+- **The sandbox** asks one thing at a time, and on a phone leaves the board in sight.
+- **Versions remember which automations are on.** Pause, Resume and **Partly on** go by that.
+- **Home health** also finds templates that haven't been true in a week or a month.
+
+Restart Home Assistant after updating. Everything below is the detail, newest first.
+
+### Added
+- **Sandbox: move a number over time.** A sensor or number goes to a value over 10 minutes to 12 hours, in ten steps
+  with the clock moving, so a threshold automation can be rehearsed.
+- **Sandbox: a run in History, tried again.** A run picked in History has Try again in sandbox: it opens as your home
+  was a minute before, and replays what really changed after.
+- **Partly on.** The toolbar's button no longer offers Resume whenever some automations are off. **Resume** shows only
+  while the board's own Pause holds (what it turned off is all still off). **Pause** shows while everything is on, or
+  on and off as the version the function was last saved as or made from has it. Anything else is **Partly on** (or
+  **All off**): the button opens the choices, each one step for Undo: turn on the ones that are off, on and off as the
+  saved version has them, turn back on what Pause turned off, pause the ones that are on, or save this as a version.
+- **Versions remember which automations are on.** **Make active** turns them on and off as the version has them (listed
+  in its dialog first), and **Compare** says "Turned on" or "Turned off". A version saved before this doesn't say, so
+  nothing is switched for it. The count beside the function's name says "as saved" when the automations are as the
+  version has them.
+- **The function's Edit: Hide suggestions.** The values the board suggests from the other parts can be hidden, leaving
+  only what you pinned. Kept for you, for that function.
+- **Explain: what a template needs from a run.** A template that reads `trigger`, `this`, a value that came in or a
+  script's fields no longer shows a red "undefined". Explain says it has a value only while it runs, and gives it one:
+  **Use its last run** takes the values from the newest run Home Assistant kept for that automation or script, and
+  **Type them** takes values you write. The template and each step are then worked out with them.
+- **Explain: What if…** Try each entity a template reads as unavailable, one at a time, or one entity in a state you
+  type, and see what the template gives. Home Assistant works it out; nothing in your home changes.
+- **Template Studio: Explain beside Custom Jinja.** As you type: the sentence, each step's value, what it needs from a
+  run, What if, and the traps with fixes that change your template. The availability template is checked too.
+- **Template Studio: Home Assistant's own editor and pickers.** Templates are written in Home Assistant's template
+  editor (colors, entity names as you type, find, full screen), in Custom Jinja and in Explain. Entities, labels,
+  areas, floors and a state to compare with are picked in Home Assistant's pickers. A trigger-based helper's triggers
+  are Home Assistant's trigger editor, and an action can be Home Assistant's action editor (**More steps…**).
+- **Template Studio says when Home Assistant has a helper made for the goal** (a Group, "Combine the state of several
+  sensors", a Threshold), with the way to set one up.
+- **Template Studio: back from Custom Jinja to the questions** reads your template into answers when it is one they
+  make; one they can't make is kept under Custom Jinja, and the studio says so. It used to show the template from
+  before your changes without a word.
+- **A template helper's Edit tab** has **Edit in Template Studio** and **Explain** above Home Assistant's form.
+- **Explain catches four more traps**, each proven against Home Assistant itself: an attribute in a sum or compared
+  with a number (`state_attr('light.porch', 'brightness') / 255` stops whenever the light is off), `default(0)` after
+  `state_attr` (it does nothing for none), `map('float')` with no default, and a note that `last_changed` starts again
+  when Home Assistant restarts. The first three have a one-click fix. Home health's Templates tab lists the first and
+  third across the whole home.
+- **Template Studio keeps what you haven't saved.** Leave for another page, or go Back, and the template you were
+  making is there when you return, with Start over to clear it.
+- **Edit: a helper set up through a form opens as Home Assistant's own options form.** A template, a group, a
+  min/max, a threshold, a derivative, a utility meter and the like now have an Edit tab: the same fields and words as
+  Settings → Helpers → Options, in the panel. Opening it changes nothing; Save answers that form, as one step for
+  Undo.
+- **Edit: a blueprint automation says what it does, and Take control.** Under its inputs is **What it does**: the
+  blueprint filled in with the inputs as they are now, by Home Assistant, as sentences. **Take control…** makes it an
+  automation of its own, as Home Assistant's own editor offers, so every step can then be changed here. Unlike there,
+  Undo puts the blueprint back.
+- **Edit: drag a step** by its grip among the steps beside it.
+- **Edit: a script's icon and a helper's icon**, with Home Assistant's own icon picker.
+- **Edit: any step, in Home Assistant's own editor, where the step is.** What was Tune is now **Edit**, and it is no
+  longer only for values. Each step of an automation or script still reads as a sentence with its numbers and times
+  to change in place; the arrow at its start opens it **as Home Assistant's own editor for that step**, in the panel:
+  the same pickers for entities, devices and states, the same fields and choices as in Settings → Automations. Pick
+  another light, change a condition, edit a choose with the steps inside it. Opening a step changes nothing; what you
+  do in it is your unsaved change, with Review, Try in sandbox, Save, the snapshot and Undo as before. Steps you
+  didn't open are saved exactly as they were read.
+- **Add, move, duplicate and delete steps.** Under When, Only if and Then is Home Assistant's own **Add** button (its
+  dialog picks the kind of step). A step's menu has Move up, Move down, Duplicate and Delete. Review lists steps added
+  and removed in the words Versions compares with.
+- **Pin a whole step to the function's Edit.** A pinned step is a module in the function's own panel: its sentence
+  with its values, and it opens to Home Assistant's editor right there, so a device can be picked or a condition
+  changed from the function's panel. A pin follows its step when you change what the step is.
+- **Find, and drag into order.** The function's Edit has a **Find** box: type to list every step and value in the
+  function that matches, and pin from the results. What's pinned is dragged into order by its grip (Arrange keeps the
+  arrows, names, groups and links).
+- **How many automations are off.** A function with some of its automations turned off says so in plain numbers: "3 of
+  10 automations off" on its Home card and beside its name on its board, where a click lists which ones and goes to
+  the one you pick. It is a count, not a warning, and it is never called paused: "Paused" is only the board's own
+  Pause while it is still in effect.
+- **A box's Edit (called Tune until now), History and Where used are tabs of one panel**, with a new **Overview** first: what the box is and
+  does, in words. For an automation that is what starts it, what it checks and what it then does, its last run with
+  its trace a click away, what it's wired to, and its problems. A box has the tabs that fit it. While a box's History
+  tab shows, the toolbar's lens stays on Now.
+- **The function has a panel of its own: Edit, Problems and Checks as tabs** under the function's name. Edit in the
+  toolbar and the problems chip open it; the tabs carry the number of problems and of saved checks.
+- **A Checks tab**: the function's saved checks in one list, each with how it does on the function as it is now
+  (passes, fails with what it expected and found, or couldn't be told), **Run** and **Replay** beside it and edit,
+  share and delete in its menu. Until now saved checks were listed only inside the sandbox.
+
+- **On a phone the panel is a sheet.** Tap a row or a box and its panel comes up two thirds of the screen high, with
+  what you tapped still in sight above it; tap another row and the panel moves to it. The grip at its top goes to the
+  whole screen and back (a tap, Enter, or a drag up), and dragged far down it closes. The function's own panel is a
+  sheet too. The lenses and Home Assistant's editor still fill the screen.
+- **A function as a list.** **Board | List**, beside a function's name, switches between the boxes and arrows and the
+  same pieces as rows: inputs, logic, what's in the middle, outputs, what isn't wired, and what's related. Each row
+  has the piece's state, what it's wired to in a sentence, and its first problem. Select a row and its panel opens
+  beside the list, as a selected box's does. Find and four orders (by what it does, by name, problems first,
+  newest first). It works with the keyboard and a screen reader.
+- **A phone opens a function as its list**, which reads better there than a graph you pan. Board is one tap away,
+  and the choice is remembered separately for a phone, a wide screen and a dashboard card (which stays on Board).
+- **Templates not true in a while**, in Home health's Templates tab and in a function's Problems: a template binary
+  sensor that hasn't been on, or an automation no template trigger has started, in a week and again in a month. It's
+  an observation, not an error, so each can be dismissed: at a week until it has been a month, at a month until its
+  template is edited. Dismissals are shared. The week is read from what Home Assistant already keeps; for the month
+  the integration now listens and keeps when each was last true (entity IDs and times, in its own storage; it changes
+  nothing). The month counts from this version on. Restart Home Assistant after updating for this part to show.
+
+### Changed
+- **The sandbox's panel is one thing at a time.** Pick what to do (change a state, press a button, send an event, run,
+  replay…) and its row is shown, with the clock under it; it was ten rows in five folding sections. **All controls**
+  shows the whole form as before, and is remembered. The panel is narrower, so the board beside it is larger.
+- **The sandbox on a phone** is a sheet with the board and the bar of its steps in sight above it, in two views: Do
+  and See. Replay, Back to before this and the lit path could not be reached on a phone before.
+- **A phone's header is two clean rows**: the function's name and its menu, then the counts at the left with
+  Board | List, Undo and Redo at the right. Before, the counts wrapped under the name and the buttons beside it sat
+  between its two lines, at four different heights. The count of automations off is shorter there ("1 of 4 off"), and
+  the list's Find, its order and the ? are one line (the ? had a line of its own).
+- Sandbox: a row picked opens what started its run under the row, in words ("Started by Garage Door: closed → open"),
+  with the variables folded; it opened over the list. An action's row reads in words, with its id in small print.
+- Sandbox: the clock says how far it has moved. The explaining paragraph is under the ⓘ only. A device's delay is
+  asked only when it answers late. A long list of entities has a Find field.
+- Sandbox: Whole home starts again, as it must, and now does what you had done again. Start over and Close keep the
+  session's steps, and the next sandbox offers to do them again.
+- Snapshots: a snapshot taken before a change says which function was open.
+- Replace says that an id is replaced inside a message's words too.
+- **Versions: a row is one line.** Show on the board, Compare, Try in sandbox and Make active; rename, download and
+  delete are under ⋮. Each row says how it differs from now. Save on the active version is off until something has
+  changed, and the row says when only which automations are on differs, with the way back.
+- **A saved version's tab and its sandbox show automations on and off as the version has them**, not as they are now.
+- **Snapshots: Put back is shorter and says more.** Rows alike are one line with one tick (one import was eighteen
+  cards). A row names the piece and what changed (its labels, its name, where it is filed), and a category says what
+  it files. The button that opens it reads "What changed since…".
+- **Replace, kept to one function, says what else uses it outside** that function, with Replace in the whole home
+  instead.
+- Labels: Home Assistant's Labels page is a link at the top of the list.
+- A piece's line in the list and on Home reads "Triggered by …" and "Triggers …" (it read "Set off by", which could be taken
+  for what turned it off).
+- **Edit: one pin on every line, at its right edge.** The pins used to sit inside the sentence after each value, and a
+  step's own pin was in its menu. Now each line has one pin, the last thing on it: it pins the line's value, or the step
+  when the line has no value; a line with more than one value lists what it has to pin. An open step's pin is at the
+  right of its foot.
+- Template Studio's goals are in four short lists, by what you get. On a phone, Explain puts the sentence and the value
+  before the traps.
+- **Custom Jinja's result type follows the template.** A template that gives true or false is "On or off", a number is
+  "A number", until you pick a type yourself. It was always Text.
+- Explain says `is_state('x', ['open', 'opening'])` as "is one of", and no longer puts one function's description in
+  the middle of another's.
+- **Edit: the name, description and run mode are always there**, under **Settings** after the steps. They were behind
+  "Add a value not listed". With Queued or Parallel, how many runs at once is there to set (Home Assistant's 10
+  unless you set another).
+- **Open in Home Assistant** reads **Home Assistant** on the button (it says the whole of it to a screen reader and on
+  hover), so a box's actions fit on one line. A helper that has an Edit tab has the same button in place of its old
+  Edit, and a double-click on it opens the board's Edit.
+- A blueprint's input shown with Home Assistant's own picker is kept while you work (it was made again at every
+  redraw), and what the picker says before you touch it is not taken as a change: an input that is a list of actions
+  fills in defaults when it opens.
+- **Edit and Open in Home Assistant.** The button that opens Home Assistant's editor for the whole automation is now
+  **Open in Home Assistant** (its icon alone on a phone), and is no longer the panel's main button. Double-click or
+  Enter on an automation or script opens the board's own Edit. A script a builder made still opens its builder.
+- A blueprint automation's inputs with a list or a mapping (its actions, say) are handed to Home Assistant's picker as
+  a copy. Home Assistant's action editor changes what it is handed in place, which could make Save say "Changed
+  somewhere else since" on an automation nobody had touched.
+- **Home on a phone shows every function.** The cards are all there and the page scrolls; "Show all N functions" is
+  gone.
+- **Under the hood: the board's parts say what they offer each other.** One file (`lib/registry.js`) is the map of
+  the board's code: what each part offers the others, and a log, written from the code, of what each uses. The tests
+  hold the code to it, so a new dependency between two parts is a visible line in a change. Nothing changes on
+  screen, and the browser never loads the file.
+- **Under the hood: each part of the board plugs itself in.** What a part's buttons do, the state it keeps, the fields
+  it listens to and its pages now live in that part's own file; the core no longer lists them (about 500 lines moved
+  out of it). Nothing changes on screen.
+- **Edit reads as what the automation does.** An automation's or script's Edit is now its steps as sentences under
+  **When**, **Only if** and **Then**, with a control in the sentence wherever there is a number or a time: "Porch motion
+  has been off for [3 min]", "Porch brightness is below [30] lx", "Between [5:30 PM] and [11:30 PM]", "Wait [2 min]".
+  It replaces the list of values under words such as *For*, *Below* and *Brightness pct*, the "values worth tuning" it
+  picked in file order, and the folded "More values" and "What it does".
+- **Units, and one field for a duration.** A value's unit is said after it where it's known (the sensor's own on a
+  threshold, % on a percentage, s on a fade, K on a color temperature). A duration is one number and its unit (s, min
+  or h) rather than always hours, minutes and seconds; one that needs all three keeps them. A time of day is set to the
+  minute unless it has seconds.
+- **Edit offers numbers and times; everything else is one click away.** A state a trigger waits for, a text an action
+  sends, the automation's name, description and run mode are no longer in the list. **Add a value not listed…** at the
+  foot lists them, each said by its step; picked, its control appears where it belongs, and a pin keeps it there.
+- **A pin after each value**, pressed to pin it and again to unpin it, where the value is. A component's Configure
+  screen is gone. Two steps exactly alike can't be told apart, and their pins say so.
+- **A step's menu (⋮)** holds what's used less often: switch the step off or on (a step that is off says **Off**),
+  explain its template, replace something missing, make a value a setting or fixed again. Every step no longer carries
+  a switch.
+- **The function's Edit is never empty.** Under what you pinned it shows each other part's **main values**, four at
+  most, each with a pin: how long first (what the automation does, then what starts it, then what it checks), then
+  thresholds, times of day, levels and other numbers. **All its values** beside a part's name opens that part's own
+  Edit. A pinned value is shown in its step's sentence.
+- **Arrange** (was Configure) lays out the function's pinned values. It names each by its sentence with the value
+  marked ("Wait [2 min]", "Between 17:30 and [23:30]") rather than by a YAML word, and its Add values lists every value
+  of a part, listed or not.
+- Edit (the tab) no longer repeats the panel's own buttons.
+- **The sandbox's saved checks are a tab of their own**, beside Timeline, States, Explore and Coverage, with their
+  number on it and the same list as the function's Checks tab. They were a block pinned over the timeline. **Save as a
+  check** is beside **Undo** once you've done something, and at the top of the tab.
+- **On a phone the sandbox leaves the timeline most of the screen**: its explanation is behind the **i** button and its
+  controls take about a third.
+- **What stays put now looks it**: wherever a head, a row of tabs or a foot stays in place while a list scrolls under
+  it, it has a solid ground and casts a soft edge onto the list.
+- **Sort into functions (the import) is back in the left column**, always there. It had been reachable only from Home
+  while something was unsorted, and from a function's Add menu.
+- **A big function no longer freezes the page.** A function with over a hundred boxes and arrows is laid out beside the
+  page, not on it: opening it, Auto-arrange, switching direction and the Layout → Show switches say **Laying out a big
+  function…** while the toolbar, the list and the board keep answering, and what was on the board stays until the new
+  layout is in. Dragging a box in a big function is smooth: the arrows dim, and are drawn again when their new routes
+  are in. A usual function is laid out at once, as ever.
+- **Nothing is laid out twice.** For every function, a layout and its arrows' routes are kept while the page is open by
+  what they were worked out from. Going back to a function opened earlier, or drawing one again after a change that
+  moves nothing, is immediate. Before, each was worked out again every time.
+- The three switches in Layout → Show (bundles, lookup tables, connectors) stay as they are, kept per function.
+- **Selecting a box opens the panel on it, and the bar that floated over the box is gone.** The box's actions are at
+  the top of the panel: Open in Home Assistant, Turn off or Test where it has them, and the rest under **⋯ More**. Edit
+  and Runs are the panel's tabs now, and Where used is its **Uses** tab. Select another box and the panel moves to it, on the tab you
+  last used for that kind of piece; let go of the selection and it closes. A lens, Home Assistant's editor and Edit
+  with unsaved changes keep the panel as it is. The same in the list: a selected row opens the panel instead of
+  growing a row of buttons. Under a lens (History, Sandbox, Versions) the selected box's actions are a row at the top
+  of the lens; in the Sandbox they are its sandbox actions.
+- Home Assistant's own history of an entity moved from the box's bar to **More → History in Home Assistant**.
+- **Escape** with a box selected and its panel open clears the selection and closes the panel in one press.
+- **The toolbar has lenses: Now, History, Sandbox, Versions.** They take the place of Runs, Debug, Sandbox and
+  Versions, and say what the board is showing of the function. Press one to open it; press it again, or **Now**, to go
+  back to the board as it is. **Edit** stays a button of its own.
+- **Runs and Debug are one list: History.** What ran and what changed, newest first, with what caused each step. It
+  follows along live while it's open, with a **Pause** so the list holds still while you read. Its **Runs** tab also
+  lists the earlier runs Home Assistant still keeps, however old. A box's **History** tab is History on that one
+  piece. A run's row says when it started, what ran and how it ended, and what started it under that.
+- **A row you pick can be stepped back from.** The arrows over the list go back along what led to it, showing each
+  moment on the board at once, and **Why? Follow it further back** carries on across functions as far as the logbook
+  goes. Why? has a way back to History as you left it.
+- **Test buttons belong to the sandbox.** Under the Sandbox lens a test button acts on the sandbox, at once. Anywhere
+  else it asks first, every time: **Try in the sandbox**, which opens the sandbox and does it there, or **Run for
+  real**. The Test dialog has the same two buttons. Before, the board warned once per session and after that a click
+  ran the test in your home. Trying a test in the sandbox works in Organize only too.
+- **Why? is something you step through.** What caused a change is a list of steps with the change itself picked.
+  **Step back** goes to what caused it, and on to where it began; the board shows that moment, with what led to the
+  step lit and nothing after it. A step's trace and its function are under it while it's picked.
+- **The sandbox's steps go by the same step bar**: first, back, forward and last, where it had back and forward. Its
+  log is drawn by the same rows as History and Why?, colored as before.
+- **In the List, a moment picked marks the rows that led to it** and fades the rest, for a row of History, a step
+  of the sandbox or Why?. The bar that names what's lit no longer covers the last rows.
+- **The board opens on Home.** A card for each function: what's in it, when it last ran, and one tag when it needs
+  you (a problem, or paused). The ones that need you come first. A click opens the function. A link or bookmark to a
+  function still opens that function.
+- **The left column is navigation.** Home, Home health, Labels, Snapshots, Replace and Template Studio are at the top,
+  then your functions, with the mode and Help at the foot. The Tools block is gone.
+- **The browser's Back and Forward work** between Home and your functions.
+- **Home health is a page.** Its sections are tabs with their counts, each with an address of its own, so a link can
+  point at "Home health, conflicts". On a phone the tabs are one list to pick from. Choosing Home health again while
+  it shows looks again.
+- **Home's "Worth a look"** has Home health's counts, each a way into its section, and the last Check every function.
+  Home looks at the whole home by itself a moment after it opens; template traps and attributes, which take longer,
+  are counted once Home health has been opened.
+- **A function's card says how its saved checks did** in the last Check every function.
+- **Home lists what no function has yet**: your automations and scripts without a function, each saying what it's
+  wired to. A function is suggested only when the automation's own configuration is wired to a piece of it (never
+  from a name), and every row has **Add to…** for any function. Adding is the function's label, on it and on the
+  helpers and scenes only it uses, as one Undo step. New automations appear there by themselves.
+- **The import manager is a page, Sort into functions**, opened from Home ("Sort them into functions") and from a
+  function's Add menu. It has left the left column. Its groups come under headings (what goes with a function you
+  have, new groups, what's on the board), and "Merge into" on a row is "Add to".
+- **On a narrow board Home shows four cards** and offers the rest.
+- **Template Studio is a page.** What you're making stays while it shows: Explain opens over it, and Back to the
+  builder is the studio exactly as you left it (it used to be made again from a copy). Saving puts you on the board of
+  the function the helper went into; opened from a function, the browser's Back is that function.
+- **Labels, Snapshots and Replace are pages** where they were dialogs. A label, its merge and its delete, and a
+  snapshot being put back, each have an address, so Back goes up one view and a reload stays where you were. Replace
+  keeps what you've picked while its page shows, and puts you back on the function's board when it's done.
+
+- **On a phone, Sort into functions wraps a group's row** where it ran off the side.
+- **Home has a help link**, and the documentation has a page for it. The documentation now says where everything is
+  in the left column.
+- **Organize only** in a function's header is its icon alone on a board narrower than about 1250 px (its words stay
+  in the left column's foot and in its tooltip), to make room for the new switch.
+
+### Fixed
+- **Sandbox: a tab picked while it was still starting did nothing.** On a large or slow home the start takes a moment,
+  and the tabs looked dead for that long. The tab picked then is the one it opens on.
+- **Edit: a value changed while a save was on its way was taken for saved**, though it was never written (the snapshot
+  before a session's first change can take seconds in a large home). It stays a change to save.
+- **Templates not true in a while: times kept for months could be lost to a slow start.** A template sensor or an
+  automation set up in YAML without an ID was let go when Home Assistant looked before it had loaded. It looks once
+  Home Assistant has started.
+- Template Studio: Custom Jinja's list of functions is this Home Assistant's own (on the oldest supported one it offered
+  functions that one doesn't have).
+- Template Studio reads back a template with a set's attribute, an attribute among several things, or a path into a
+  value (it stayed under Custom Jinja).
+- A saved version's tabs stayed on screen over other pages (Labels, Snapshots), and on a phone lay over the Versions
+  panel.
+- On a phone the count of automations off ran off the edge of the header.
+- Make active listed an automation that is only switched on or off as "the same already" too.
+- The sandbox's States tab said "idle · was idle" for a piece whose attributes changed; it says how many did.
+- Merging a function's label away is refused; its picker is off now too.
+- **The keyboard's focus was lost when Edit opened from a box** (Enter, or a double-click) and the automation's config
+  had to be read first, which is the usual case. The focus now stays on the panel's title, so Tab goes on from there.
+- **A new automation or script could be read as having no config for up to a minute**, when the board saw it in Home
+  Assistant's registry a moment before it had a state: its arrows were missing, and Versions' Make active said it
+  couldn't be read. Its config is asked again as soon as its state is there.
+- **Home: an automation made while Home was still reading the others** was left out of "Not in any function yet" for up
+  to ten minutes. Home looks again when that read is done.
+- Edit: pointing at a step lights the box it names also when that box was drawn after the panel.
+- **Template Studio: editing an automation's template from Explain didn't save.** It said the template had changed
+  since you picked it. Opened from Home health or Edit on one template of several, it also had the automation's first
+  template selected to replace. The right one is selected now and saves at once.
+- **Template Studio: Try in sandbox threw the template away.** The sandbox now has a back arrow to the studio, as you
+  left it.
+- **Template Studio: renaming a helper did nothing.** A new name is saved with Update, with Undo.
+- **Template Studio on a phone: the live value scrolled away** with the questions. It stays at the top again, as one
+  slim line.
+- **Template Studio: an attribute with a space, a hyphen or an accented letter couldn't be read** ("Battery Level",
+  "last-seen"): the choice snapped back to the state, and in "Several things at once" the row vanished. The same for a
+  key inside an attribute.
+- Template Studio: the page scrolled into empty space under the questions on a wide screen; a failed save wasn't in
+  the error color and called an automation a "Template helper"; labels sat above their checkboxes; Custom Jinja's
+  "Things to look at" had lost their boxes and colors.
+- **An MQTT trigger saved by Home Assistant 2026.12's editor lost its arrow.** That editor writes the trigger's topic
+  and payload under `options`, where older ones wrote them on the trigger itself (Home Assistant runs both). The board
+  read only the older place, so such a trigger had no arrow from its topic's box, the sandbox didn't start it from a
+  message, and Compare called it a different trigger. Both forms are read now. The sandbox is held to Home
+  Assistant's own core on it.
+- **On a phone the header ran off the screen's edge**: Board | List and Undo, Redo were pushed out of sight by the Home
+  Assistant app's menu button or a long name. They now go on a line of their own under the name when there isn't room.
+- **Home health strung a row down the page a letter at a time** once it had read everything: a row with a long button
+  left its words no room. A row's words now always keep their room, everywhere; its buttons go under them when needed.
+- **A function was called Paused when it wasn't**: Home said so for any function the board's Pause had ever been used
+  on and not resumed, even with its automations on again. Paused now means the board's own Pause turned automations off
+  and they are all still off.
+- **A note in the debugger's list ("Recording again") could sit under the row after it.** Notes take their own line.
+- **On a phone, the bar that names what's lit no longer sits on top of the drawer.** It waits under the drawer and is
+  there when the drawer closes.
+- **A reload on a page opened Home.** Opened at a page's own address (Home health, say), the board now shows that
+  page.
+- **Home health's "Last checked" said a day in the year 58924.** The run's time was read as seconds where it is kept
+  in milliseconds.
+
+### Privacy
+- The board now starts one worker: its own code, served by your Home Assistant beside the rest of the board. It is
+  handed boxes' sizes and arrows and hands back places; it sees nothing else and reaches nothing. The checks that hold
+  the board to "no network code" now also hold the worker, and everything it loads, to that.
+
 ## 0.36.12 (2026-12-14)
 
 ### Changed

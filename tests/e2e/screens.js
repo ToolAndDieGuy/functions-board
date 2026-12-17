@@ -77,7 +77,8 @@ const drawerWidth = (page, w) => el(page, (b, w) => { b._$.drawer.style.width = 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const browser = await chromium.launch();
-  const { ctx, page } = await session(browser, 'owner', { viewport: { width: W, height: H }, scale: 2 });
+  // (the sandbox as a person has it: one thing at a time)
+  const { ctx, page } = await session(browser, 'owner', { viewport: { width: W, height: H }, scale: 2, sbxOne: true });
   // on a failure, what the page showed: a screenshot and its text, next to the pictures
   failPage = page;
   page.allowFail = [/^trace\/get$/, /^automation\/config$/];
@@ -89,16 +90,31 @@ const drawerWidth = (page, w) => el(page, (b, w) => { b._$.drawer.style.width = 
   // import: the groups found on a fresh setup, with Garage open
   await page.goto(BASE + '/functions');
   await fbq(page, '.empty.wel [data-act="import"]').click();
-  await fbq(page, '.modal [data-act="mgr-import-one"]').first().waitFor({ timeout: 20000 });
+  await fbq(page, '.page [data-act="mgr-import-one"]').first().waitFor({ timeout: 20000 });
   const gi = await el(page, (b) => b._mgr.cands.findIndex((c) => /garage/i.test(c.name)));
-  await fbq(page, `.modal [data-act="mgr-expand"][data-ci="${gi}"]`).click();
-  await shot(page, 'import', await rect(page, '.modal .dlg.mgr'));
-  await fbq(page, '.modal [data-act="mgr-selall"]').click();
-  await fbq(page, '.modal [data-act="mgr-import-sel"]').click();
+  await fbq(page, `.page [data-act="mgr-expand"][data-ci="${gi}"]`).click();
+  await shot(page, 'import', await rect(page, '.page .mgr'));
+  await fbq(page, '.page [data-act="mgr-selall"]').click();
+  await fbq(page, '.page [data-act="mgr-import-sel"]').click();
   await until(async () => (await el(page, (b) => !(b._mgr && b._mgr.busy) && (b._data.functions || []).length)), 15000);
   await page.waitForTimeout(800);
-  await fbq(page, '.modal [data-act="modal-cancel"]').first().click().catch(() => {});
+  await el(page, (b) => { if (b._page) b._leavePage(); });
   await setMode(page, 'full');
+
+  // (0.37.0) Home, once its look at the whole home is there, and Home health's page
+  try {
+    await el(page, (b) => b._showPage({ page: 'home', parts: [] }));
+    await fbq(page, '.page .hcards').waitFor({ timeout: 10000 });
+    await until(() => el(page, (b) => !!b._hhSummary() && !!(b._loose && b._loose.list)), 30000);
+    await page.mouse.move(W - 2, H - 2);
+    await page.waitForTimeout(600);
+    await shot(page, 'home', await rect(page, null));
+    await el(page, (b) => b._showPage({ page: 'health', parts: [] }));
+    await until(() => el(page, (b) => !!(b._hh && b._hh.res && b._hh.res.tpl && b._hh.res.truth)), 60000);
+    await page.waitForTimeout(600);
+    await shot(page, 'home-health', await rect(page, null));
+    await el(page, (b) => { if (b._page) b._leavePage(); });
+  } catch (e) { console.log('home pictures skipped: ' + e.message); }
 
   // the Garage function, with the live checks on its arrows
   const labels = await ws(page, { type: 'config/label_registry/list' });
@@ -123,6 +139,16 @@ const drawerWidth = (page, w) => el(page, (b, w) => { b._$.drawer.style.width = 
   await page.mouse.move(W - 2, H - 2);
   await page.waitForTimeout(800);
   await shot(page, 'board', hero);
+  // (0.37.0) the same function as a list
+  try {
+    await el(page, (b) => b._olSet('list'));
+    await fbq(page, '.outline .olrow').first().waitFor({ timeout: 8000 });
+    await el(page, (b, k) => b._select(k), TIMER);
+    await page.waitForTimeout(600);
+    await shot(page, 'list', await rect(page, '.main'));
+    await el(page, (b) => { b._select(null); b._olSet('board'); });
+    await page.waitForTimeout(400);
+  } catch (e) { console.log('list picture skipped: ' + e.message); }
   await list(page, true);
 
   // the Key: what boxes, arrows and marks mean
@@ -131,12 +157,16 @@ const drawerWidth = (page, w) => el(page, (b, w) => { b._$.drawer.style.width = 
   await shot(page, 'key', pad(await rect(page, '.legend'), 12));
   await key(page, false);
 
-  // a box clicked: its chain lit, its bar of actions and tools (the list closed, for room)
+  // a box clicked: its chain lit, and its panel beside the board with its actions and tabs (the list closed, for room)
   await list(page, false);
-  await el(page, (b, k) => b._select(k), LEFT);
+  await el(page, (b, k) => { b._select(k); b._inspShow(); }, LEFT);
+  await fbq(page, '.drawer .iacts').waitFor({ timeout: 8000 });
+  await el(page, (b) => b._inspGo('overview'));
+  await fbq(page, '.drawer .ovw').waitFor({ timeout: 8000 });
   await frame(page, [START, CLOSED, TIMER, LEFT, CLOSE, AUTO], 1.3);
   await page.waitForTimeout(600);
   await shot(page, 'focus', await rect(page, '.main'));
+  await el(page, (b) => { b._closeDrawer(); });
 
   // the Arrows menu: how far a selection lights, which arrows show, the live checks
   await el(page, (b) => b._select(null));
@@ -155,7 +185,7 @@ const drawerWidth = (page, w) => el(page, (b, w) => { b._$.drawer.style.width = 
   await list(page, false);
 
   // Test on the garage door: a simulated state, kept on the board as a button; the debugger records it
-  await fbq(page, '[data-act="debug"]').first().click();
+  await fbq(page, '[data-act="lens"][data-v="history"]').first().click();
   await until(() => el(page, (b) => b._dbg && b._dbg.rec), 5000);
   await page.waitForTimeout(1500);
   await fbq(page, '.drawer [data-act="dbg-clear"]').click();
@@ -221,23 +251,25 @@ const drawerWidth = (page, w) => el(page, (b, w) => { b._$.drawer.style.width = 
     await svc(page, 'cover', 'open_cover', {}, { entity_id: DOOR });
     await until(async () => (await states(page, [DOOR]))[DOOR] === 'open', 15000);
     await el(page, (b) => b._twOpen({ goal: 'since' }));
-    await fbq(page, '.modal .twdlg').waitFor({ timeout: 8000 });
+    await fbq(page, '.page .twdlg').waitFor({ timeout: 8000 });
     await el(page, (b, id) => b._twEnt(id, true), DOOR);
-    await fbq(page, '.modal [data-act="tw-since-state"][data-st="open"]').click();
+    await fbq(page, '.page [data-act="tw-since-state"][data-st="open"]').click();
     // (its first pick is "on", which a cover never is: taken off again)
-    if (await el(page, (b) => (b._tsw.spec.state || []).includes('on'))) await fbq(page, '.modal [data-act="tw-since-state"][data-st="on"]').click();
+    if (await el(page, (b) => (b._tsw.spec.state || []).includes('on'))) await fbq(page, '.page [data-act="tw-since-state"][data-st="on"]').click();
     await page.waitForTimeout(3000);
-    await shot(page, 'studio', pad(await rect(page, '.modal .twdlg'), 12));
+    await shot(page, 'studio', pad(await rect(page, '.page .twdlg'), 12));
     // Explain, on a night-time window the studio wrote
     await el(page, (b) => { b._closeModal(); b._twOpen({ goal: 'window' }); });
-    await fbq(page, '.modal .twdlg').waitFor({ timeout: 8000 });
+    await fbq(page, '.page .twdlg').waitFor({ timeout: 8000 });
     await page.waitForTimeout(1500);
-    await fbq(page, '.modal [data-act="tw-explain"]').click();
+    await fbq(page, '.page [data-act="tw-explain"]').click();
     await fbq(page, '.modal .txdlg').waitFor({ timeout: 8000 });
     await page.waitForTimeout(3000);
     await shot(page, 'explain', pad(await rect(page, '.modal .txdlg'), 12));
     await page.keyboard.press('Escape');
-    await el(page, (b) => b._closeModal());
+    // (0.37.0: the studio is a page; back to the function's board under it)
+    await el(page, (b) => { b._closeModal(); b._pageToBoard(); });
+    await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').waitFor({ timeout: 8000 });
     await rest(page);
   }
 
@@ -246,15 +278,18 @@ const drawerWidth = (page, w) => el(page, (b, w) => { b._$.drawer.style.width = 
     const phone = await session(browser, 'owner', { mobile: true });
     await phone.page.goto(BASE + '/functions/' + garage);
     await ready(phone.page);
-    await fbq(phone.page, '.nodes .node').first().waitFor({ timeout: 15000 });
+    // (0.37.0) a phone opens a function as its list; a row tapped has its panel as a sheet over the list
+    await fbq(phone.page, '.outline .olrow').first().waitFor({ timeout: 15000 });
     await phone.page.waitForTimeout(1000);
-    await board(phone.page).evaluate((b, k) => { b._fit(); b._centerOn(k); }, TIMER);
-    await phone.page.waitForTimeout(1200);
+    await board(phone.page).evaluate((b, k) => { b._select(k); b._inspShow(); }, TIMER);
+    await fbq(phone.page, '.drawer.sheet .iacts').waitFor({ timeout: 8000 });
+    await phone.page.waitForTimeout(800);
     await shot(phone.page, 'phone');
+    await board(phone.page).evaluate((b) => { b._closeDrawer(); b._select(null); });
     // the studio on a phone: the questions as one column, the live value kept in view
     if (!only || only.test('studio-phone')) {
       await board(phone.page).evaluate((b) => b._twOpen({ goal: 'sun' }));
-      await fbq(phone.page, '.modal .twdlg').waitFor({ timeout: 8000 });
+      await fbq(phone.page, '.page .twdlg').waitFor({ timeout: 8000 });
       await phone.page.waitForTimeout(3000);
       await shot(phone.page, 'studio-phone');
       await board(phone.page).evaluate((b) => b._closeModal());
@@ -270,7 +305,7 @@ const drawerWidth = (page, w) => el(page, (b, w) => { b._$.drawer.style.width = 
   // the sandbox: auto-close on and the door opened, in the sandbox only; Next runs the clock to the timer
   // finishing, and what that sets off plays on the board (here at its last step, the door closing)
   if (!only || only.test('sandbox')) {
-    await fbq(page, '.tools [data-act="sandbox"]').click();
+    await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
     await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
     await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });
     await drawerWidth(page, 600);
@@ -366,7 +401,7 @@ const drawerWidth = (page, w) => el(page, (b, w) => { b._$.drawer.style.width = 
       await fbq(page, '.modal [data-act="ver-save"]').click();
       await until(() => el(page, (b, n) => b._$.drawer.querySelectorAll('.vlist .vrow:not(.cur)').length > n || null, n), 10000);
     };
-    await fbq(page, '.tools [data-act="versions"]').click();
+    await fbq(page, '.tools [data-act="lens"][data-v="versions"]').click();
     await fbq(page, '.drawer .vlist .vrow.cur').waitFor({ timeout: 10000 });
     await drawerWidth(page, 560);
     await save('Reminder only', 'A note after 15 minutes open; closes only with auto-close on.');
@@ -395,6 +430,24 @@ const drawerWidth = (page, w) => el(page, (b, w) => { b._$.drawer.style.width = 
     const vs = await ws(page, { type: 'functions_board/versions', label });
     for (const v of (vs.versions || vs || [])) await ws(page, { type: 'functions_board/version_delete', label, version_id: v.id });
     await el(page, (b) => b._closeDrawer());
+  }
+
+  // (0.37.0) Edit, on an automation with values to change (the furnace filter's): its steps as sentences, each value a
+  // field where it is, a pin on every line; then the garage again
+  if (!only || only.test('edit')) {
+    const furnace = labels.find((l) => /furnace/i.test(l.name)).label_id, DAILY = 'automation.furnace_filter_count_down_daily';
+    await el(page, (b, l) => b._open(l), furnace);
+    await until(() => el(page, (b, k) => (b._model && b._model.nodes.has(k)) || null, DAILY), 15000);
+    await list(page, false);
+    await el(page, (b, k) => { b._select(k); b._inspShow(); }, DAILY);
+    await fbq(page, '.drawer .iacts').waitFor({ timeout: 8000 });
+    await el(page, (b) => b._inspGo('tune'));
+    await fbq(page, '.drawer .tune .tlines').first().waitFor({ timeout: 8000 });
+    await el(page, (b) => b._fit && b._fit());
+    await page.waitForTimeout(900);
+    await shot(page, 'edit', await rect(page, '.main'));
+    await el(page, (b, l) => { b._closeDrawer(); b._select(null); return b._open(l); }, garage);
+    await until(() => el(page, (b, k) => (b._model && b._model.nodes.has(k)) || null, LEFT), 15000);
   }
 
   // as a dashboard card: a sections dashboard with the garage's own tiles in a row and the board below, across the

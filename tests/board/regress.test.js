@@ -2,7 +2,7 @@
 // shipped in, for what needs no real Home Assistant (moved here from tests/e2e/regress.test.js in 0.9.1; the ones that
 // do need it stay there). FB_ONLY=<pattern> runs only the cases whose names match.
 const path = require('path');
-const { chromium, BASE, SHOTS, session, ws, svc, states, ready, fbq, board, barAct, barItem, until, suite, reset, importAll, openFn, sleep } = require('./helpers');
+const { chromium, BASE, SHOTS, session, ws, svc, states, ready, fbq, board, barAct, barItem, panelFor, moreMenu, until, suite, reset, importAll, openFn, sleep } = require('./helpers');
 const { test: pwTest } = require('./fixtures');
 const only = process.env.FB_ONLY ? new RegExp(process.env.FB_ONLY, 'i') : null;
 const test = (name, fn) => (only && !only.test(name) ? pwTest.skip(name, () => {}) : pwTest(name, fn));
@@ -17,6 +17,8 @@ async function imported(browser, opts) {
   return s;
 }
 const el = (page, fn, arg) => board(page).evaluate(fn, arg);
+// (0.37.0) a narrow board opens on the list: a test about the canvas there asks for the board, as a person would
+const onBoard = (page) => el(page, (b) => b._olSet('board'));
 // (0.36.11) a person presses Undo after the board says a change is done, never before it has heard the answer: a test
 // waits the same way (the newest undo step named so; the toast saying so; the state the board holds), not for the
 // fake Home Assistant to have the change, which under jitter is earlier
@@ -29,18 +31,31 @@ const store = async (page) => (await ws(page, { type: 'functions_board/get' })).
 const regEntry = (page, id) => ws(page, { type: 'config/entity_registry/get', entity_id: id });
 const regWhenThere = async (page, id) => ((await page.evaluate((k) => !!document.querySelector('home-assistant').hass.states[k], id)) ? regEntry(page, id).catch(() => null) : null);
 const hasLabel = async (page, id, label) => { const r = await regWhenThere(page, id); return !!r && (r.labels || []).includes(label); };
+// Tune (0.37.0): a step's menu (its ⋮), then the item in it; a step's line by its path
+const tline = (p) => `.drawer .tune .tline[data-key='${JSON.stringify(p)}']`;
+const stepAct = async (page, p, act, more = '') => {
+  await el(page, (b, sel) => { const x = b._$.drawer.querySelector(sel + ' [data-act="tune-step"]'); if (x) x.click(); }, tline(p));
+  await until(() => el(page, (b, a) => !!(b._menuEl && b._menuEl.querySelector(a)) || null, `[data-act="${act}"]${more}`), 3000);
+  await el(page, (b, a) => b._menuEl.querySelector(a).click(), `[data-act="${act}"]${more}`);
+};
+const stepMenu = async (page, p) => {
+  await el(page, (b, sel) => { const x = b._$.drawer.querySelector(sel + ' [data-act="tune-step"]'); if (x) x.click(); }, tline(p));
+  const items = await el(page, (b) => (b._menuEl ? [...b._menuEl.querySelectorAll('[data-act]')].map((x) => ({ act: x.dataset.act, text: x.textContent, off: x.disabled })) : []));
+  await el(page, (b) => b._closeMenu());
+  return items;
+};
 const api = (page, method, p, body) => page.evaluate(([m, p, b]) => document.querySelector('home-assistant').hass.callApi(m, p, b).catch((e) => { throw new Error(m + ' ' + p + ': ' + JSON.stringify(e)); }), [method, p, body]);
 
 test('0.20.1 Import → Pick items: the list scrolls inside its box, and the hint below it is never covered', async ({ browser }) => {
   const { ctx, page } = await imported(browser);
-  await fbq(page, '.lfoot [data-act="import"]').click();
-  await fbq(page, '.modal [data-act="mgr-tab"][data-v="pick"]').click();
-  await until(() => el(page, (b) => b._$.modal.querySelectorAll('.picks label.pick').length > 20 || null), 10000);
+  await el(page, (b) => b._openManager('detect'));
+  await fbq(page, '.page [data-act="mgr-tab"][data-v="pick"]').click();
+  await until(() => el(page, (b) => b._$.page.querySelectorAll('.picks label.pick').length > 20 || null), 10000);
   for (const [w, h, what] of [[1400, 860, 'desktop'], [412, 860, 'phone']]) {
     await page.setViewportSize({ width: w, height: h });
     await page.waitForTimeout(300);
     const g = await el(page, (b) => {
-      const p = b._$.modal.querySelector('.picks'), hint = b._$.modal.querySelector('.mbody .hint'), r = p.getBoundingClientRect();
+      const p = b._$.page.querySelector('.picks'), hint = b._$.page.querySelector('.mbody .hint'), r = p.getBoundingClientRect();
       return { overflow: getComputedStyle(p).overflowY, scrolls: p.scrollHeight > p.clientHeight + 1, boxBottom: Math.round(r.bottom), hintTop: Math.round(hint.getBoundingClientRect().top), h: Math.round(r.height) };
     });
     check(`0.20.1 Pick items (${what}): the list is its own scroller, at least 200 px tall, ending above the hint`,
@@ -51,11 +66,14 @@ test('0.20.1 Import → Pick items: the list scrolls inside its box, and the hin
 
 test('0.20.1 Explain a template: from Template Studio (it left the sidebar\'s Tools)', async ({ browser }) => {
   const { ctx, page } = await imported(browser);
-  check('0.20.1 the sidebar\'s Tools no longer list Explain a template', (await fbq(page, '.lfoot [data-act="tx-open"]').count()) === 0);
-  await fbq(page, '.lfoot [data-act="tw-open"]').click();
-  await fbq(page, '.modal .twdlg [data-act="tw-explain-any"]').click();
+  check('0.20.1 the sidebar\'s Tools no longer list Explain a template', (await fbq(page, '.list [data-act="tx-open"]').count()) === 0);
+  await fbq(page, '.lnav [data-act="tw-open"]').click();
+  await fbq(page, '.page .twdlg [data-act="tw-explain-any"]').click();
   await fbq(page, '.modal .txdlg textarea[name="txtpl"]').waitFor({ timeout: 8000 });
-  check('0.20.1 Template Studio\'s Explain a template opens Explain, empty, asking for a template', (await el(page, (b) => !!b._tx && b._tx.text === '' && !b._tsw && !b._$.modal.querySelector('.twdlg'))), await el(page, (b) => ({ tx: !!b._tx, tsw: !!b._tsw })));
+  check('0.20.1 Template Studio\'s Explain a template opens Explain, empty, asking for a template', (await el(page, (b) => !!b._tx && b._tx.text === '')), await el(page, (b) => ({ tx: !!b._tx, tsw: !!b._tsw })));
+  // (0.37.0) Explain is a dialog over the studio's page: the studio stays as it was under it, and closing Explain is the studio again
+  await fbq(page, '.modal .txdlg [data-act="modal-cancel"]').first().click();
+  check('0.37.0 Explain opened from the studio leaves the studio as it was under it: closed, the studio is there still', (await el(page, (b) => !b._tx && !!b._tsw && !!b._$.page.querySelector('.twdlg') && b._$.modal.hidden && b._page && b._page.page === 'studio')), await el(page, (b) => ({ tx: !!b._tx, tsw: !!b._tsw, pg: b._page })));
   check('0.20.1 Explain from the studio: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
@@ -97,12 +115,12 @@ test('0.20.1 Replace as a person would: broken entities first, likely replacemen
   await el(page, (b) => b._repOpen({}));
   await until(() => el(page, (b) => (b._rep && b._rep.broken && b._rep.broken.length) || null), 8000);
   const broken = await el(page, (b) => b._rep.broken.map((x) => [x.ref, x.kind]));
-  const rows = await el(page, (b) => [...b._$.modal.querySelectorAll('.repbroken [data-act="rep-broken"]')].map((x) => x.dataset.v));
+  const rows = await el(page, (b) => [...b._$.page.querySelectorAll('.repbroken [data-act="rep-broken"]')].map((x) => x.dataset.v));
   check('0.20.1 Replace lists what\'s broken first: the missing sensor and the deleted entity (by its registry ID), with buttons to pick them',
     broken.some(([r, k]) => r === 'sensor.kitchen_temp' && k === 'missing') && broken.some(([r, k]) => r === DEL && k === 'deleted') && rows.includes('sensor.kitchen_temp') && rows.includes(DEL), { broken, rows });
   // 2. picking the missing one: the rename it most likely was is offered
   await fbq(page, '.repbroken [data-act="rep-broken"][data-v="sensor.kitchen_temp"]').click();
-  const sugg = await el(page, (b) => [...b._$.modal.querySelectorAll('[data-act="rep-sugg"]')].map((x) => x.dataset.v));
+  const sugg = await el(page, (b) => [...b._$.page.querySelectorAll('[data-act="rep-sugg"]')].map((x) => x.dataset.v));
   check('0.20.1 ... picking the missing sensor offers its likely rename to replace it with', sugg[0] === 'sensor.kitchen_temperature', sugg);
   await fbq(page, '[data-act="rep-sugg"][data-v="sensor.kitchen_temperature"]').click();
   await fbq(page, '.repdlg [data-act="rep-scope"][data-v="home"]').click();
@@ -112,7 +130,7 @@ test('0.20.1 Replace as a person would: broken entities first, likely replacemen
     plan.items.some(([k, id]) => k === 'automation' && id === autoKey) && plan.items.some(([k, id]) => k === 'scene' && id === 'scene.evening') && plan.items.some(([k, id]) => k === 'helper' && id === 'sensor.warm_rooms')
     && plan.manual.some(([k, id]) => k === 'scene' && id === 'scene.yaml_night') && plan.manual.some(([k, id, why]) => k === 'dashboard' && why === 'dashboard'), plan);
   await fbq(page, '.repdlg [data-act="rep-apply"]').click();
-  await until(() => el(page, (b) => b._$.modal.hidden || null), 10000);
+  await until(() => el(page, (b) => (!b._page || b._page.page !== 'replace') || null), 10000);
   check('0.20.1 ... applied: the scene and the group now use the new sensor', JSON.stringify(fake.sceneCfgs.sc1).includes('sensor.kitchen_temperature') && !JSON.stringify(fake.sceneCfgs.sc1).includes('kitchen_temp"')
     && fake.helperEntries.find((e) => e.entry_id === 'grp1').options.entities.includes('sensor.kitchen_temperature'), { scene: fake.sceneCfgs.sc1, grp: fake.helperEntries.find((e) => e.entry_id === 'grp1').options });
   check('0.20.1 ... and the dashboard is left as it was (the board never writes dashboards)', JSON.stringify(fake.dashCfgs).includes('sensor.kitchen_temp"'));
@@ -125,7 +143,7 @@ test('0.20.1 Replace as a person would: broken entities first, likely replacemen
   check('0.20.1 Device mode on a removed device: the deleted entity\'s registry ID becomes a row, mapped to the new device\'s motion sensor', JSON.stringify(ghost) === JSON.stringify([[DEL, 'binary_sensor.hall_motion_2']]), ghost);
   await until(() => el(page, (b) => (b._rep && !b._rep.scanning && b._rep.plan && b._rep.plan.items.length) || null), 10000);
   await fbq(page, '.repdlg [data-act="rep-apply"]').click();
-  await until(() => el(page, (b) => b._$.modal.hidden || null), 10000);
+  await until(() => el(page, (b) => (!b._page || b._page.page !== 'replace') || null), 10000);
   const dt = fake.autos[cfgId].triggers.find((t) => t.trigger === 'device');
   check('0.20.1 ... applied: the device trigger names the new device and the new sensor\'s registry ID, as Home Assistant\'s editor would', dt.device_id === 'dev_new_motion' && dt.entity_id === 'ccccddddeeeeffff0000111122223333', dt);
   check('0.20.1 Replace as a person would: no errors, nothing unknown asked', page.logs.length === 0 && fake.unknown.length === 0, { logs: page.logs, unknown: fake.unknown });
@@ -139,16 +157,23 @@ test('1.1 Resume leaves off what was off before Pause', async ({ browser }) => {
   await svc(page, 'automation', 'turn_off', {}, { entity_id: GARAGE[2] });
   await page.waitForTimeout(1500);
   const pause = fbq(page, '[data-act="pause"]');
-  await pause.click(); await page.waitForTimeout(250); await pause.click();
+  // (0.37.0) with one off already and no version that says so, the function is partly on: Pause is among the choices
+  await pause.click();
+  await fbq(page, '.menu [data-act="on-pause"]').click();
   await until(async () => Object.values(await states(page, GARAGE)).every((x) => x === 'off'), 5000);
   await until(async () => ((await store(page)).layouts[lid] || {}).paused, 4000);
   const L = (await store(page)).layouts[lid];
   check('1.1 Pause saves the list of what was on', L && JSON.stringify((L.paused || []).sort()) === JSON.stringify(GARAGE.slice(0, 2).sort()), L && L.paused);
-  check('1.1 button says Resume while paused', /Resume/.test(await pause.textContent()));
+  // (the button follows the states, which the board takes in once a second)
+  await until(async () => /Resume/.test(await pause.textContent()) || null, 5000).catch(() => null);
+  check('1.1 button says Resume while paused', /Resume/.test(await pause.textContent()), await pause.textContent());
   await svc(page, 'automation', 'turn_on', {}, { entity_id: GARAGE[0] });  // someone turns one back on by hand
   await page.waitForTimeout(1500);
-  check('1.1 still Resume after one is switched on by hand', /Resume/.test(await pause.textContent()));
-  await pause.click(); await page.waitForTimeout(250); await pause.click();
+  // (0.37.0) Resume stands for the Pause as it left things: with one of those on again, the function is partly on, and
+  // what Pause turned off and is still off is one of the choices
+  check('1.1 one switched back on by hand: no longer Resume, but Partly on', /Partly on/.test(await pause.textContent()), await pause.textContent());
+  await pause.click();
+  await fbq(page, '.menu [data-act="on-back"]').click();
   await page.waitForTimeout(2500);
   const st = await states(page, GARAGE);
   check('1.1 Resume turns on only those it turned off', st[GARAGE[0]] === 'on' && st[GARAGE[1]] === 'on' && st[GARAGE[2]] === 'off', st);
@@ -165,6 +190,7 @@ test('1.1 Resume leaves off what was off before Pause', async ({ browser }) => {
 test('4.1 Fit shows everything on a second press; the action bar stays on screen', async ({ browser }) => {
   const { ctx, page } = await imported(browser, { viewport: { width: 760, height: 560 } });
   await openFn(page, /morning/i);
+  await onBoard(page);
   await el(page, (b) => { b._view.k = 1; b._fit(); });
   const k1 = await el(page, (b) => b._view.k);
   await fbq(page, '[data-act="fit"]').click();
@@ -177,10 +203,11 @@ test('4.1 Fit shows everything on a second press; the action bar stays on screen
     const far = keys.map((k) => [k, b._els.get(k).getBoundingClientRect()]).sort((x, y) => y[1].right - x[1].right)[0][0];
     b._view.x += vp.width - (b._model.nodes.get(far).x * b._view.k + b._view.x) - 30; b._applyView();
     b._select(far);
-    const bar = b._$.nodebar.getBoundingClientRect();
-    return { barRight: bar.right, vpRight: vp.right, barTop: bar.top, vpTop: vp.top };
+    b._inspShow();
+    const acts = b._$.drawer.querySelector('.iacts').getBoundingClientRect(), dr = b._$.drawer.getBoundingClientRect();
+    return { float: !!b.shadowRoot.querySelector('.nodebar'), in: acts.left >= dr.left && acts.right <= dr.right + 1 && acts.width > 0 };
   });
-  check('4.1 the action bar is clamped inside the board', r.barRight <= r.vpRight + 1 && r.barTop >= r.vpTop - 1, r);
+  check('4.1 (0.37.0) a box by the board\'s edge has no floating bar to clamp: its actions are in the panel', !r.float && r.in, r);
   await ctx.close();
 });
 
@@ -340,6 +367,7 @@ test('Phase 7: highlight modes, filters, nearest sides, new boxes by their neigh
 test('0.5.4 touch: a box moves only after a hold; a quick swipe pans', async ({ browser }) => {
   const { ctx, page } = await imported(browser, { mobile: true });
   await openFn(page, /garage/i);
+  await onBoard(page);
   const cdp = await ctx.newCDPSession(page);
   const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
   const swipe = async (x, y, dx, hold) => {
@@ -762,13 +790,13 @@ test('0.9.1 focus goes back to what opened a dialog or the drawer, even when the
   await page.keyboard.press('Escape');
   const back = await until(async () => { const f = await focused(); return f === 'about' ? f : null; }, 3000);
   check('0.9.1 a dialog gives focus back to its button, though the list was redrawn while it was open', back === 'about', await focused());
-  await fbq(page, '.tools [data-act="runs"]').focus();
+  await fbq(page, '.tools [data-act="lens"][data-v="history"]').focus();
   await page.keyboard.press('Enter');
   await fbq(page, '.drawer .dhead').waitFor({ timeout: 5000 }); await page.waitForTimeout(200);
   await el(page, (b) => b._renderHeader());
   await page.keyboard.press('Escape');
-  const back2 = await until(async () => { const f = await focused(); return f === 'runs' ? f : null; }, 3000);
-  check('0.9.1 ... and so does the drawer, though the toolbar was redrawn', back2 === 'runs', await focused());
+  const back2 = await until(async () => { const f = await focused(); return f === 'lens' ? f : null; }, 3000);
+  check('0.9.1 ... and so does the drawer, though the toolbar was redrawn', back2 === 'lens' && await el(page, (b) => b.shadowRoot.activeElement.dataset.v === 'history'), await focused());
   check('0.9.1 focus back: no errors', page.logs.length === 0, page.logs);
 });
 
@@ -842,6 +870,15 @@ test('0.9.2 a board started on another board\'s registries keeps a function made
   const kept = fake.store.data.layouts[lid], listed = fake.store.data.functions.includes(lid);
   check('0.9.2 the other board\'s function and its layout are still in the store', !!kept && listed && JSON.stringify(kept) === JSON.stringify(layout), { listed, kept });
   check('0.9.2 ... and this board shows it', await until(() => el(page, (b, l) => b._data.functions.includes(l) || null, lid), 5000), await el(page, (b) => b._data.functions));
+  // (0.37.0rc3: the order that rule is for today) another board's save arrives before this board has heard of the new
+  // label: its registries are older than the board data, and nothing is taken off the list on their word
+  const lid2 = 'fb_elsewhere_two';
+  fake.store.data = Object.assign({}, fake.store.data, { functions: fake.store.data.functions.concat([lid2]), layouts: Object.assign({}, fake.store.data.layouts, { [lid2]: layout }) });
+  fake.store.revs = Object.assign({}, fake.store.revs, { [lid2]: 1 });
+  const early = await el(page, async (b, l) => { await b._onShared({ what: 'all' }); b._index(); return { listed: b._data.functions.includes(l), gone: !!(b._data.layouts[l] || {}).gone, newer: b._store.newer('reg', 'data') }; }, lid2);
+  await fake.idle(600);
+  check('0.9.2 a function saved elsewhere whose label this board hasn\'t heard of yet stays on the list, unmarked (registries older than the board data decide nothing)',
+    early.listed && !early.gone && !early.newer && fake.store.data.functions.includes(lid2) && !(fake.store.data.layouts[lid2] || {}).gone, { early, stored: fake.store.data.layouts[lid2] });
   check('0.9.2 warm registries: no errors', page.logs.length === 0, page.logs);
 });
 
@@ -959,6 +996,8 @@ test('0.10.0 an automation turned off after the board was built becomes a warnin
 // reaches the board), and a function made on another board (no store message reaches it)
 async function missWhileAway(page, fake) {
   const K = 'automation.garage_left_open', cfg = fake.autoByEntity[K];
+  // (said plainly when the fake isn't as this needs it: the config it reads, the list the board has saved)
+  if (!cfg || !Array.isArray(cfg.triggers) || !Array.isArray(fake.store.data.functions)) throw new Error('missWhileAway: ' + JSON.stringify({ cfg: cfg ? Object.keys(cfg) : null, store: Object.keys(fake.store.data || {}) }));
   fake.autoByEntity[K] = Object.assign({}, cfg, { triggers: cfg.triggers.concat([{ trigger: 'state', entity_id: 'binary_sensor.movement_backyard', to: 'on' }]) });
   const lid = 'fb_while_away';
   fake.labels.push({ label_id: lid, name: 'Made while away', icon: 'mdi:star', color: null, description: null, created_at: Date.now() / 1000, modified_at: Date.now() / 1000 });
@@ -1042,7 +1081,7 @@ test('0.11.3 versions: a version is made active, never overwritten but by Save; 
     await fbq(page, '.modal [data-act="ver-save"]').click();
     await until(async () => (await rows()).some((r) => r.name === name) || null, 8000);
   };
-  await fbq(page, '.tools [data-act="versions"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="versions"]').click();
   await fbq(page, '.drawer .vlist .vrow').first().waitFor({ timeout: 10000 });
   await newVersion('Good');
   await setAlias('Garage: left open (broken)', { actions: [] });
@@ -1119,10 +1158,10 @@ async function addPiece(page, fake, id, config, labels = []) {
 }
 const rows = (page) => el(page, (b) => b._mgr.cands.map((c) => ({ name: c.name, key: c.key, members: c.members, parts: c.parts.length, offers: c.offers.length, fn: c.fn })));
 const rowWith = async (page, id) => (await rows(page)).find((c) => c.members.includes(id));
-const card = (page, r) => fbq(page, `.modal .cand[data-key="${r.key}"]`);
+const card = (page, r) => fbq(page, `.page .cand[data-key="${r.key}"]`);
 async function openImport(page) {
   await fbq(page, '.empty.wel [data-act="import"]').click();
-  await fbq(page, '.modal [data-act="mgr-import-one"]').first().waitFor({ timeout: 20000 });
+  await fbq(page, '.page [data-act="mgr-import-one"]').first().waitFor({ timeout: 20000 });
 }
 
 test('0.11.0 the import offers to merge groups that may be one system, says why, and separates them again', async ({ browser, fake }) => {
@@ -1209,8 +1248,8 @@ test('0.11.0 the import reads Node-RED flows while the board does: a flow\'s scr
   check('0.11.0 Node-RED off: the scripts no flow of Home Assistant\'s runs are in no group', !(await rowWith(page, 'script.fb_pond_fill_on')));
   // the board reads Node-RED (its switch on), and a flow runs both scripts
   await el(page, (b, g) => { b._data.ui.nodered = true; b._nrCache = { at: Date.now() + 3600000, base: '/api/hassio_ingress/abc/', slug: 'abc_nodered', groups: [g] }; }, nrGroup);
-  await fbq(page, '.modal [data-act="mgr-rescan"]').click();
-  await fbq(page, '.modal [data-act="mgr-import-one"]').first().waitFor({ timeout: 20000 });
+  await fbq(page, '.page [data-act="mgr-rescan"]').click();
+  await fbq(page, '.page [data-act="mgr-import-one"]').first().waitFor({ timeout: 20000 });
   const r = await rowWith(page, 'script.fb_pond_fill_on');
   check('0.11.0 Node-RED on: the two scripts the flow runs are one group', r && r.members.includes('script.fb_pond_fill_off') && !r.members.some((x) => x.startsWith('nr:')), r);
   if (!r) return;
@@ -1219,7 +1258,7 @@ test('0.11.0 the import reads Node-RED flows while the board does: a flow\'s scr
   check('0.11.0 the flow is listed with the group, and its tab is disabled', /Pond level/.test(flow) && /Pond flows, which is disabled/.test(flow), flow);
   await card(page, r).locator('[data-act="mgr-import-one"]').click();
   await until(() => el(page, (b) => !b._mgr.busy && b._data.functions.length >= 1), 15000);
-  await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
+  await el(page, (b) => b._pageToBoard());
   await fake.idle(400);
   const box = await until(() => el(page, (b) => {
     const n = b._model && b._model.nodes.get('nr:t1:a1'), d = b.shadowRoot.querySelector('.node[data-key="nr:t1:a1"]');
@@ -1395,7 +1434,7 @@ test('0.11.1 the sandbox finds the device box of what an action on a device chan
   const D = 'device:' + dev;
   await until(() => el(page, (b, [d, l]) => { if (b._model && b._model.nodes.has(d)) return true; b._open(l, true); return null; }, [D, garage]), 12000, 700);
   check('0.11.1 the device is a box on the board and its entity is not', await el(page, (b, d) => b._model.nodes.has(d) && !b._model.nodes.has('climate.heatpump'), D));
-  await fbq(page, '.tools [data-act="sandbox"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
   await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
   await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });
   await fbq(page, '.drawer .sbent').selectOption('cover.garage_door');
@@ -1460,7 +1499,7 @@ test('0.11.1 a trigger that starts both ways: a problem, said in the sandbox wit
   check('0.11.1 ... with Dismiss and Ignore for good (in sight or in its ⋯ menu, 0.21.0)', row.acts.includes('pdis') && row.acts.includes('pdis-ever'), row);
   // the sandbox says it when it happens, with Dismiss
   await el(page, (b) => b._closeDrawer());
-  await fbq(page, '.tools [data-act="sandbox"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
   await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
   await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });
   const setDoor = async (v) => {
@@ -1538,7 +1577,7 @@ test('0.11.1 the sandbox: what the automations read, with values either side of 
   await ws(page, { type: 'config/entity_registry/update', entity_id: 'script.fb_open_to', labels: [garage] });
   await el(page, (b) => b._store.changed('reg'));
   await until(() => el(page, (b, l) => { if (b._model && b._model.nodes.has('automation.fb_boot') && b._model.nodes.has('automation.fb_co2_high') && b._model.nodes.has('script.fb_open_to')) return true; b._open(l, true); return null; }, garage), 15000, 700);
-  await fbq(page, '.tools [data-act="sandbox"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
   await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
   await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });
   const D = (fn, arg) => el(page, fn, arg);
@@ -1603,7 +1642,7 @@ test('0.11.1 the sandbox: what the automations read, with values either side of 
 test('0.11.2 the sandbox: summaries, variables, undo and again, states, step-through, breakpoints, how a device answers, what if, the clock at speed, the explorer and coverage', async ({ browser, fake }) => {
   const { page } = await imported(browser);
   await openFn(page, /garage/i);
-  await fbq(page, '.tools [data-act="sandbox"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
   await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
   await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });
   const D = (fn, arg) => el(page, fn, arg);
@@ -1654,7 +1693,7 @@ test('0.11.2 the sandbox: summaries, variables, undo and again, states, step-thr
   // a breakpoint on one automation, from its box
   await D((b) => b._sbxRewind(0)); await settle();
   await D((b) => { b._sel = 'automation.garage_start_open_timer'; b._renderNodebar(); });
-  await D((b) => b._$.nodebar.querySelector('[data-act="sbx-break"]').click());
+  await D((b) => b._$.drawer.querySelector('.ibarh [data-act="sbx-break"]').click());
   await open();
   check('0.11.2 Pause here on a box: that automation pauses', (await D((b) => [b._sbx.eng.paused.size, b._sbx.eng.breaks.has('automation.garage_start_open_timer')])).join() === '1,true');
   await fbq(page, '.drawer [data-act="sbx-continue"]').click(); await settle();
@@ -1722,7 +1761,7 @@ test('0.11.2 the sandbox: a helper follows what it reads, by the rule functions_
   await until(() => el(page, (b, h) => !!(b._model && b._model.nodes.has(h) && b._src.get(h)) || null, HOT), 10000);
   // a config changed just now: the board let go of what helpers read, and the sandbox starts before it asks again
   await el(page, (b) => { b._src = new Map(); });
-  await fbq(page, '.tools [data-act="sandbox"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
   await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
   await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });
   const said = await el(page, (b) => b._sbx.eng.log.filter((e) => e.kind === 'note').map((e) => e.text).join(' | '));
@@ -1773,7 +1812,7 @@ test('0.11.2 the sandbox, whole home: the automations outside the function that 
   await addPiece(page, fake, 'automation.fb_far', { alias: 'Far away', mode: 'single', triggers: [{ trigger: 'state', entity_id: 'input_boolean.fb_far', to: 'on' }], conditions: [], actions: [{ action: 'input_boolean.turn_off', target: { entity_id: 'input_boolean.fb_far' } }] });
   await fake.idle(400);
   await openFn(page, /garage/i);
-  await fbq(page, '.tools [data-act="sandbox"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
   // the intro offers it
   check('0.11.2 the sandbox\'s intro offers whole home', await fbq(page, '.modal input[name="sbxwhole"]').count() === 1);
   await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
@@ -1811,9 +1850,11 @@ test('0.11.2 saved checks: edit one (name, step order and values, what it expect
       steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }],
       expect: [{ k: 'state', id: 'timer.garage_open', state: 'active' }, { k: 'ran', id: 'automation.garage_start_open_timer' }] }];
   }, garage);
-  await fbq(page, '.tools [data-act="sandbox"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
   await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
-  await fbq(page, '.drawer .sbchk [data-act="chk-edit"]').click();
+  // (0.37.0: the sandbox's checks are a tab of their own; a check's Edit, Share and Delete are in its menu)
+  const chkMenu = async (act) => { await fbq(page, '.drawer .sbtabs [data-tab="chk"]').click(); await fbq(page, '.drawer .sbchk [data-act="chk-more"]').first().click(); await fbq(page, `.menu [data-act="${act}"]`).click(); };
+  await chkMenu('chk-edit');
   // the set step up, its value changed; the time step's seconds changed; one expectation out, one added
   await fbq(page, '.modal [data-act="chk-st-up"][data-i="1"]').click();
   const first = await fbq(page, '.modal .cked li >> nth=0').innerText();
@@ -1835,7 +1876,7 @@ test('0.11.2 saved checks: edit one (name, step order and values, what it expect
     && c.steps[0].op === 'set' && c.steps[0].state === 'opening' && c.steps[1].op === 'advance' && c.steps[1].ms === 120000
     && c.expect.length === 2 && c.expect[0].k === 'state' && c.expect[0].id === 'timer.garage_open' && c.expect[1].id === 'cover.garage_door' && c.expect[1].state === 'opening', c);
   // share: the check as text, without its id
-  await fbq(page, '.drawer .sbchk [data-act="chk-export"]').click();
+  await chkMenu('chk-export');
   const text = await fbq(page, '.modal textarea.ckjson').inputValue();
   const o = JSON.parse(text);
   check('0.11.2 Share gives the check as text, marked as one, without its id', o.functions_board_check === 1 && !('id' in o) && o.name === 'Door open, timer on' && o.steps.length === 2, o);
@@ -1871,7 +1912,7 @@ test('0.11.2 the sandbox: replay a period from history, and how it compares with
       'automation.garage_closed_stop_timer': [{ s: 'on', a: { last_triggered: iso(from - 24 * H) }, lu: from / 1000 }, { s: 'on', a: { last_triggered: iso(from + 2 * H) }, lu: (from + 2 * H) / 1000 }],
     };
   };
-  await fbq(page, '.tools [data-act="sandbox"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
   await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
   await fbq(page, '.drawer .sbctl .sbhist').waitFor({ timeout: 10000 });
   const D = (fn, arg) => el(page, fn, arg);
@@ -1902,7 +1943,7 @@ test('0.11.2 the sandbox: a notification\'s buttons to press, and the messages Z
   for (const id of ['automation.fb_ask_close', 'automation.fb_on_close', 'automation.fb_z2m', 'automation.fb_frigate']) await ws(page, { type: 'config/entity_registry/update', entity_id: id, labels: [garage] });
   await fake.idle(400);
   await until(() => el(page, (b) => (b._model && b._model.nodes.has('automation.fb_on_close')) || null), 10000);
-  await fbq(page, '.tools [data-act="sandbox"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
   await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
   await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });
   const D = (fn, arg) => el(page, fn, arg);
@@ -2034,7 +2075,7 @@ test('0.11.3 versions: Save is there when no version is noted as the one made (s
   const garage = await openFn(page, /garage/i);
   const LEFT = 'automation.garage_left_open', aid = fake.states.get(LEFT).attributes.id;
   const rows = () => el(page, (b) => [...b._$.drawer.querySelectorAll('.vlist .vrow')].map((r) => ({ id: r.dataset.id || null, name: r.querySelector('.vh b').textContent, on: r.classList.contains('on'), save: !!r.querySelector('[data-act="ver-over"]') })));
-  await fbq(page, '.tools [data-act="versions"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="versions"]').click();
   await fbq(page, '.drawer .vlist .vrow').first().waitFor({ timeout: 10000 });
   await fbq(page, '.drawer [data-act="ver-new"]').first().click();
   await fbq(page, '.modal input[name="vname"]').fill('Old');
@@ -2074,7 +2115,7 @@ test('0.11.3 versions: deleting one offers to delete what only it has from Home 
   await api(page, 'POST', `config/script/config/${OID}`, { alias: 'Only in a version', sequence: [{ delay: 1 }] });
   await until(() => el(page, (b, k) => !!b._entMap.get(k) || null, KEY), 10000);
   await label(true);
-  await fbq(page, '.tools [data-act="versions"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="versions"]').click();
   await fbq(page, '.drawer .vlist .vrow').first().waitFor({ timeout: 10000 });
   await saveAs('With it');
   await label(false);
@@ -2113,7 +2154,7 @@ test('0.13.0 the sandbox\'s Press row: every trigger of the function\'s devices,
   await fake.idle(400);
   await until(() => el(page, (b) => (b._model && b._model.nodes.has('automation.fb_remote_on') && b._model.nodes.has('automation.fb_keypad_held')) || null), 10000);
   fake.calls.length = 0;
-  await fbq(page, '.tools [data-act="sandbox"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
   await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
   await fbq(page, '.drawer .sbctl .sbpress').waitFor({ timeout: 10000 });
   const asked = fake.calls.filter((c) => /^(device_automation|mqtt\/device)/.test(c.type)).map((c) => c.type + ':' + (c.msg.device_id || (c.msg.trigger || {}).device_id));
@@ -2151,7 +2192,7 @@ test('0.13.0 the sandbox\'s Z-Wave row: a value the automations listen for, repo
   await fake.idle(400);
   await until(() => el(page, (b) => (b._model && b._model.nodes.has('automation.fb_lock_secured') && b._model.nodes.has('automation.fb_lock_jammed')) || null), 10000);
   fake.calls.length = 0;
-  await fbq(page, '.tools [data-act="sandbox"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
   await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
   await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });
   check('0.13.0 the board asks for the lock\'s values', fake.calls.some((c) => c.type === 'functions_board/zwave_values' && c.msg.device_id === lock));
@@ -2177,6 +2218,7 @@ test('0.13.0 the sandbox\'s Z-Wave row: a value the automations listen for, repo
 test('0.13.0 touch: a box lifts at a phone\'s long-press (half a second, or when the phone says so) and buzzes as Home Assistant does', async ({ browser }) => {
   const { ctx, page } = await imported(browser, { mobile: true });
   await openFn(page, /garage/i);
+  await onBoard(page);
   const cdp = await ctx.newCDPSession(page);
   const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
   const key = GARAGE[1];
@@ -2218,7 +2260,7 @@ test('0.13.0 touch: a box lifts at a phone\'s long-press (half a second, or when
 test('0.13.1 the sandbox\'s controls in sections under headers, each folded away and kept so', async ({ browser }) => {
   const { ctx, page } = await imported(browser);
   await openFn(page, /garage/i);
-  await fbq(page, '.tools [data-act="sandbox"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
   await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
   await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });
   await until(() => el(page, (b) => (b._sbx && !b._sbx.busy) || null), 15000);
@@ -2229,7 +2271,7 @@ test('0.13.1 the sandbox\'s controls in sections under headers, each folded away
   let s = await secs();
   check('0.13.1 five sections, each under its header', s.map((x) => x.head).join('|') === 'Change something|Send an event|Run and replay|Time|Settings', s);
   const rows = Object.fromEntries(s.map((x) => [x.k, x.rows.join(',')]));
-  check('0.13.1 ... each holding its own rows', rows.change === 'Set' && rows.events === 'Event' && rows.run === 'Run,What if,Replay' && rows.time === 'Clock,Jump to' && rows.setup === 'Device,Home,Debug', rows);
+  check('0.13.1 ... each holding its own rows', rows.change === 'Set' && rows.events === 'Event' && rows.run === 'Run,What if,Replay' && rows.time === 'Clock,Jump to' && rows.setup === 'Device,Home,Edit,Debug', rows);
   check('0.13.1 ... all open at first', s.every((x) => x.open === 'true' && !x.hidden), s);
   const runs = await el(page, (b) => [...b._$.drawer.querySelector('.sbrun').options].map((o) => o.value));
   await fbq(page, '.drawer .sbrun').selectOption(runs[runs.length - 1]);
@@ -2258,7 +2300,7 @@ test('0.13.2 audit fixes: durations, drawer back/focus, check steps, s_missing, 
   const garage = await openFn(page, /garage/i);
 
   // 1 & 4 & 11 & Issue #72: durations, zwave/behave step text, history banner clearing, _sbxOn guard
-  await fbq(page, '.tools [data-act="sandbox"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
   await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
   await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });
   await until(() => el(page, (b) => (b._sbx && b._sbx.eng && !b._sbx.busy) || null), 15000);
@@ -2294,7 +2336,7 @@ test('0.13.2 audit fixes: durations, drawer back/focus, check steps, s_missing, 
   await fbq(page, '.drawer [data-act="close"]').click();
 
   // 3: _drawerBack vs _drawerFocusBack collision (Trace Back button & focus restoration)
-  const dbgBtn = fbq(page, '.tools [data-act="debug"]');
+  const dbgBtn = fbq(page, '.tools [data-act="lens"][data-v="history"]');
   await dbgBtn.focus();
   await dbgBtn.click();
   await fbq(page, '.drawer .dbg').waitFor({ timeout: 10000 });
@@ -2302,13 +2344,13 @@ test('0.13.2 audit fixes: durations, drawer back/focus, check steps, s_missing, 
     b._litRun = { e: { key: 'automation.garage_auto_close', run: { domain: 'automation', item_id: 'garage_auto_close', run_id: 'r1' } }, tr: null };
     b._openLitTrace();
   });
-  check('0.13.2 Trace opened from Debug sets _drawerBack to debug while keeping _drawerFocusBack as DOM element',
-    await el(page, (b) => b._drawerBack === 'debug' && b._drawerFocusBack instanceof Element));
+  check('0.13.2 Trace opened from Debug has a way back (0.37.0: the frame says so itself) while keeping _drawerFocusBack as DOM element',
+    await el(page, (b) => b._dw.state.mode === 'frame' && b._dw.state.back === true && b._lensOf() === 'history' && b._drawerFocusBack instanceof Element));
   await fbq(page, '.drawer [data-act="back"]').click();
   check('0.13.2 Trace Back button returns to Debug drawer', await el(page, (b) => b._dw.state && b._dw.state.mode === 'debug'));
   await fbq(page, '.drawer [data-act="close"]').click();
   check('0.13.2 closing drawer restores focus to the button that opened it',
-    await el(page, (b) => b.shadowRoot.activeElement && b.shadowRoot.activeElement.dataset && b.shadowRoot.activeElement.dataset.act === 'debug'));
+    await el(page, (b) => b.shadowRoot.activeElement && b.shadowRoot.activeElement.dataset && b.shadowRoot.activeElement.dataset.act === 'lens' && b.shadowRoot.activeElement.dataset.v === 'history'));
 
   // 11: _dbgCall accepts floor_id/label_id and keeps rapid same-second live repeat calls
   await dbgBtn.click();
@@ -2371,6 +2413,9 @@ test('0.13.2 audit fixes: durations, drawer back/focus, check steps, s_missing, 
     bldCheck.nextId === 'garage_alert_2' && /label|blank/i.test(bldCheck.whyBlank || ''), bldCheck);
 
   // 7: _verSnapshot uses reg.unique_id for renamed scripts
+  // (the script planted here is one Home Assistant doesn't have: a background read of the function's members that
+  // starts while it's planted and asks after it's taken away is told so, which is this test's doing, not the board's)
+  page.allowFail = (page.allowFail || []).concat([/script\/config failed \(not_found\)/]);
   const renamedSnap = await el(page, async (b) => {
     const k = 'script.renamed_alias';
     b._ents.push({ entity_id: k, unique_id: 'orig_script_uid', platform: 'script', labels: [b._data.ui.current] });
@@ -2405,6 +2450,8 @@ test('0.13.2 audit fixes: durations, drawer back/focus, check steps, s_missing, 
     };
     const sent = [];
     const origWs = b._ws.bind(b);
+    // (0.37.0rc3: in Full manager, or the restore stops at the mode and this proves nothing about the allowlist)
+    const mode0 = b._fbMode; b._fbMode = 'full';
     b._ws = async (msg, o) => {
       if (msg && /^(cloud|config\/auth)\//.test(msg.type || '')) { sent.push(msg.type); return null; }
       if (msg && msg.type === 'functions_board/version_active' && msg.version_id === '0'.repeat(32)) return null;
@@ -2417,14 +2464,14 @@ test('0.13.2 audit fixes: durations, drawer back/focus, check steps, s_missing, 
       b._verPending = { label, v: { id: '0'.repeat(32), name: 'Rogue', snapshot: rogueSnap }, plan: { write: ['cloud.evil'], recreate: ['config/auth.evil'], rejoin: [], shared: [], added: [] }, devmap: {}, savedAs: null };
       b._$.modal.innerHTML = '<div class="dlg"><div class="aval"></div><button data-act="ver-restore-go">Go</button></div>';
       await b._verRestoreGo();
-      return { sent, planWrite: plan.write.length, planRecreate: plan.recreate.length, diffChanged: diff.changed.size };
+      return { sent, planWrite: plan.write.length, planRecreate: plan.recreate.length, diffChanged: diff.changed.size, went: !b._verPending };
     } finally {
-      b._ws = origWs;
+      b._ws = origWs; b._fbMode = mode0;
       b._verPending = null;
     }
   });
   check('0.13.3 version restore domain allowlist blocks non-allowlisted WS commands in diff, plan, and restore',
-    allowRes.sent.length === 0 && allowRes.planWrite === 0 && allowRes.planRecreate === 0 && allowRes.diffChanged === 0, allowRes);
+    allowRes.sent.length === 0 && allowRes.went && allowRes.planWrite === 0 && allowRes.planRecreate === 0 && allowRes.diffChanged === 0, allowRes);
 
   // Phase 2: saved checks are persisted via functions_board/set_checks, never inside functions_board/set_layout
   const chkSep = await el(page, async (b) => {
@@ -2566,9 +2613,9 @@ test('0.17.0 Recipes gallery: Template Studio\'s goals and the automation recipe
   check('0.17.0 Recipes gallery: the studio\'s 14 goals, the notification builder and 2 automations', totalCards === 17 && tplCards === 14, { totalCards, tplCards });
   // a goal card opens the studio on that goal
   await fbq(page, '.modal .rcpcard[data-kind="yesno"]').click();
-  await fbq(page, '.modal .twdlg').waitFor({ timeout: 8000 });
+  await fbq(page, '.page .twdlg').waitFor({ timeout: 8000 });
   check('0.17.0 a goal card opens the studio on its goal; in Organize only, Save is off', (await el(page, (b) => b._tsw.goal)) === 'yesno' && (await fbq(page, '.twdlg [data-act="tw-save"]').isDisabled()));
-  await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
+  await el(page, (b) => { if (b._page) b._pageToBoard(); });
 
   fake.store.mode = 'full';
   await fake.notifyStore({ what: 'mode', mode: 'full', client: '' });
@@ -2586,7 +2633,7 @@ test('0.17.0 Recipes gallery: Template Studio\'s goals and the automation recipe
   check('0.17.0 the studio writes the blocks\' template as it\'s answered (any of them open, unavailable when it can\'t be told)',
     made.state === "{{ expand(['cover.garage_door']) | selectattr('state', 'eq', 'open') | list | count > 0 }}" && /has_value|selectattr\('state', 'in'/.test(made.availability), made);
   await fbq(page, '.twdlg [data-act="tw-save"]').click();
-  await until(() => el(page, (b) => b._$.modal.hidden || null), 15000);
+  await until(() => el(page, (b) => b._$.page.hidden || null), 15000);
   const createdId = 'binary_sensor.garage_anything_open';
   await until(() => el(page, (b, k) => (b._model && b._model.nodes.has(k)) || null, createdId), 15000);
   const saved = await el(page, (b, [l, k]) => (b._data.layouts[l].builders || {})[k], [garage, createdId]);
@@ -2598,7 +2645,7 @@ test('0.17.0 Recipes gallery: Template Studio\'s goals and the automation recipe
   // Edit reopens it in the studio, read back from Home Assistant's parse of its templates
   await el(page, (b, k) => b._openItem(b._model.nodes.get(k)), createdId);
   await until(() => el(page, (b) => (b._tsw && b._tsw.key && b._tsw) || null), 8000);
-  const back = await el(page, (b) => ({ key: b._tsw.key, entryId: b._tsw.entryId, spec: b._tsw.spec, save: b._$.modal.querySelector('[data-act="tw-save"]').textContent }));
+  const back = await el(page, (b) => ({ key: b._tsw.key, entryId: b._tsw.entryId, spec: b._tsw.spec, save: b._$.page.querySelector('[data-act="tw-save"]').textContent }));
   check('0.17.0 Edit reopens the helper in the studio, as the same spec, to update it', back.key === createdId && !!back.entryId && back.spec.combine === 'any' && back.spec.missing === 'unavailable' && /Update/.test(back.save), back);
   // (0.36.12) its settings changed in Home Assistant's own dialog while the studio is open: Update saves nothing over them
   const tplEntry = fake.helperEntries.find((e) => e.entry_id === back.entryId);
@@ -2608,17 +2655,17 @@ test('0.17.0 Recipes gallery: Template Studio\'s goals and the automation recipe
   await until(() => fbq(page, '.twdlg [data-act="tw-save"]').isEnabled().then((x) => x || null), 8000);
   await fbq(page, '.twdlg [data-act="tw-save"]').click();
   await until(() => el(page, (b) => (!b._tsw || (!b._tsw.busy && b._tsw.err)) || null), 10000);
-  const stale = await el(page, (b) => ({ err: (b._tsw && b._tsw.err) || '', open: !!b._tsw && !b._$.modal.hidden }));
+  const stale = await el(page, (b) => ({ err: (b._tsw && b._tsw.err) || '', open: !!b._tsw && !b._$.page.hidden }));
   check('0.36.12 Template Studio: a helper whose settings changed elsewhere since it was opened isn\'t saved over, and the studio says so',
     stale.open && /changed somewhere else since this opened/.test(stale.err) && tplEntry.options.device_class === 'door' && tplEntry.options.state === wasState, stale);
   page.allowFail = null;
-  if (stale.open) await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
+  if (stale.open) await el(page, (b) => { if (b._page) b._pageToBoard(); });
   // opened again, it is built on what's there now, and Update saves
   await el(page, (b, k) => { b._tsw = null; return b._openItem(b._model.nodes.get(k)); }, createdId);
   await until(() => el(page, (b) => (b._tsw && b._tsw.key && b._tsw.on) || null), 8000);
   await until(() => fbq(page, '.twdlg [data-act="tw-save"]').isEnabled().then((x) => x || null), 8000);
   await fbq(page, '.twdlg [data-act="tw-save"]').click();
-  await until(() => el(page, (b) => b._$.modal.hidden || null), 15000);
+  await until(() => el(page, (b) => b._$.page.hidden || null), 15000);
   check('0.36.12 ... opened again on what is there now, Update saves, the change made elsewhere kept', (await el(page, (b) => !b._tsw)) && tplEntry.options.device_class === 'door' && tplEntry.options.state === wasState, tplEntry.options);
   // edited by hand: Edit opens Home Assistant's own editor, not the studio
   fake.sources[createdId].templates.state = require('../tpl/corpus.json').hand_garage;
@@ -2635,7 +2682,7 @@ test('0.17.0 Recipes gallery: Template Studio\'s goals and the automation recipe
   await fbq(page, '.modal input[name="ar_sens"]').first().check();
   await fbq(page, '.modal input[name="ar_lights"]').first().check();
   await fbq(page, '.modal [data-act="ar-save"]').click();
-  await until(() => el(page, (b) => b._$.modal.hidden || null), 15000);
+  await until(() => el(page, (b) => b._$.page.hidden || null), 15000);
   const madeAuto = await until(() => el(page, (b, l) => Object.keys(b._data.layouts[l].builders || {}).find((k) => k.startsWith('automation.')) || null, garage), 10000);
   check('0.15.0 Automation Recipe creates standard HA automation and records builder spec', !!madeAuto, madeAuto);
   await ctx.close();
@@ -2668,7 +2715,6 @@ test('0.16.0 Board Intelligence: Never-Fired Automations, Impact Inspector, Plai
 
   // 2. Impact / "Where is this used?" Inspector from box nodebar
   await el(page, (b) => b._select('cover.garage_door'));
-  await fbq(page, '.nodebar [data-act="node-more"]').waitFor({ timeout: 5000 });
   await barAct(page, 'impact');
   await fbq(page, '.drawer .impact .imp-row').first().waitFor({ timeout: 8000 });
   const impText = await fbq(page, '.drawer .impact').innerText();
@@ -2678,7 +2724,7 @@ test('0.16.0 Board Intelligence: Never-Fired Automations, Impact Inspector, Plai
   await el(page, (b) => b._closeDrawer());
 
   // 3. Plain-English Version Diffs: save version v1, modify automation delay/mode, open Compare & Restore dialogs
-  await fbq(page, '.tools [data-act="versions"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="versions"]').click();
   await fbq(page, '.drawer [data-act="ver-new"]').first().click();
   await fbq(page, '.modal input[name="vname"]').fill('Baseline v1');
   await fbq(page, '.modal [data-act="ver-save"]').click();
@@ -2941,22 +2987,24 @@ test('0.18.0 layout: one toolbar row (Add, Undo, Redo, Layout, the inspect tools
   await page.setViewportSize({ width: 1400, height: 900 });
   // before any function is open: the studio and Explain are in the list's Tools
   await el(page, (b) => { b._data.ui.current = null; b._renderList(); });
-  const tools = await fbq(page, '.lfoot .ltools').innerText();
+  const tools = (await fbq(page, '.lnav').innerText()) + '\n' + (await fbq(page, '.lfoot').innerText());
   // (0.20.1: Explain a template moved into Template Studio, Replace entity / device joined in 0.20.0)
-  check('0.18.0 Tools at the foot of the list: Template Studio, Replace entity / device, Import manager, Help and diagnostics', /Template Studio/.test(tools) && /Replace entity/.test(tools) && !/Explain a template/.test(tools) && /Import manager/.test(tools) && /Help and diagnostics/.test(tools), tools);
-  check('0.18.0 ... and the list\'s header has only New (Import is in Tools)', (await fbq(page, '.lhead [data-act="import"]').count()) === 0 && (await fbq(page, '.lhead [data-act="newfn"]').count()) === 1);
-  await fbq(page, '.lfoot [data-act="tw-open"]').click();
-  await fbq(page, '.modal .twdlg').waitFor({ timeout: 8000 });
+  // (0.37.0: the tools are the column's navigation, above the functions; Help and diagnostics stays at the foot)
+  // (0.37.0, step 5: Import left the column: Home's "Sort them into functions" and a function's Add menu open it)
+  check('0.18.0 Tools in the list: Template Studio, Replace entity / device, Help and diagnostics (Import has left it)', /Template Studio/.test(tools) && /Replace entity/.test(tools) && !/Explain a template/.test(tools) && !/Import/.test(tools) && /Help and diagnostics/.test(tools), tools);
+  check('0.18.0 ... and the list\'s header has only New (0.37.0: the import is Sort into functions, among the pages above it)', (await fbq(page, '.lhead [data-act="import"]').count()) === 0 && (await fbq(page, '.lnav [data-act="import"]').count()) === 1 && (await fbq(page, '.lhead [data-act="newfn"]').count()) === 1);
+  await fbq(page, '.lnav [data-act="tw-open"]').click();
+  await fbq(page, '.page .twdlg').waitFor({ timeout: 8000 });
   check('0.18.0 the studio opens with no function open, its helper going into none until one is chosen', (await el(page, (b) => b._tsw && b._tsw.fn)) === '');
-  await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
+  await el(page, (b) => b._leavePage());
   const garage = await openFn(page, /garage/i);
   await page.waitForTimeout(600);
   // the toolbar
-  const acts = await fbq(page, '.tools').evaluate((t) => [...t.querySelectorAll('button')].filter((b) => !b.hidden).map((b) => b.dataset.act));
+  const acts = await fbq(page, '.tools').evaluate((t) => [...t.querySelectorAll('button')].filter((b) => !b.hidden).map((b) => (b.dataset.act === 'lens' ? 'lens:' + b.dataset.v : b.dataset.act)));
   const bar = await fbq(page, '.bar').evaluate((b) => b.getBoundingClientRect().height);
   // (0.24.0: Tune joined, after Runs)
-  check('0.18.0 the toolbar: Add, Undo, Redo, Layout, Runs, Tune, Debug, Sandbox, Versions, Pause, on one row at 1400 px',
-    JSON.stringify(acts) === JSON.stringify(['add-menu', 'undo', 'redo', 'layout-menu', 'runs', 'fn-tune', 'debug', 'sandbox', 'versions', 'pause']) && bar < 64, { acts, bar });
+  check('0.18.0 the toolbar: Add, Undo, Redo, Layout, the lenses (0.37.0: Now, History, Sandbox, Versions), Tune, Pause, on one row at 1400 px',
+    JSON.stringify(acts) === JSON.stringify(['add-menu', 'undo', 'redo', 'layout-menu', 'lens:now', 'lens:history', 'lens:sandbox', 'lens:versions', 'fn-tune', 'pause']) && bar < 64, { acts, bar });
   await fbq(page, '.tools [data-act="add-menu"]').click();
   const add = await fbq(page, '.menu').evaluate((m) => [...m.querySelectorAll('[data-act]')].map((b) => b.dataset.act));
   check('0.18.0 Add: automation, script, helper, template helper, what you have, a recipe', JSON.stringify(add) === JSON.stringify(['new-automation', 'new-script', 'new-helper', 'tw-open', 'add-existing', 'recipes']), add);
@@ -3016,10 +3064,10 @@ test('0.18.1 phone: the bottom bar\'s menus open above it, and a panel ends abov
   await page.keyboard.press('Escape');
   // a phone's gesture bar makes the bar taller (its safe area): the board makes room for all of it
   await el(page, (b) => { b._$.tools.style.paddingBottom = '40px'; b._barRoom(); });
-  await fbq(page, '.tools [data-act="runs"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="history"]').click();
   await fbq(page, '.drawer').waitFor({ timeout: 8000 });
   const [d, t] = [await box('.drawer'), await box('.tools')];
-  check('0.18.1 a panel (Runs) ends above the bottom bar, however tall the phone makes it, so its last lines can be read', d.bottom <= t.top + 1, { d, t });
+  check('0.18.1 a panel (History) ends above the bottom bar, however tall the phone makes it, so its last lines can be read', d.bottom <= t.top + 1, { d, t });
   await ctx.close();
 });
 
@@ -3027,7 +3075,7 @@ test('0.18.2 Template Studio: a time offset typed as hours:minutes:seconds (16 h
   const { ctx, page } = await imported(browser);
   await openFn(page, /garage/i);
   await el(page, (b) => b._twOpen({ goal: 'sun' }));
-  await fbq(page, '.modal .twdlg').waitFor({ timeout: 8000 });
+  await fbq(page, '.page .twdlg').waitFor({ timeout: 8000 });
   const tpl = () => el(page, (b) => b._twMade().state);
   const off = fbq(page, '.twdlg input[name="tw_off"]');
   check('0.18.2 the sun goal starts half an hour before sunset, shown as hours:minutes:seconds', (await off.inputValue()) === '0:30:00' && /- timedelta\(minutes=30\)/.test(await tpl()), await off.inputValue());
@@ -3068,7 +3116,7 @@ test('0.18.2 Template Studio closed (as a save closes it) while its preview\'s f
   let release;
   fake.tplFlowGate = new Promise((r) => { release = r; });
   await el(page, (b) => b._twOpen({ goal: 'yesno' }));
-  await fbq(page, '.modal .twdlg').waitFor({ timeout: 8000 });
+  await fbq(page, '.page .twdlg').waitFor({ timeout: 8000 });
   await fbq(page, '.twdlg [data-act="tw-by"][data-by="entities"]').click();
   await fbq(page, '.twdlg input[name="tw_eflt"]').fill('cover.garage_door');
   await fbq(page, '.twdlg [data-act="tw-ent"][data-k="cover.garage_door"]').click();
@@ -3108,7 +3156,10 @@ test('0.18.3 phone Pause confirm stays visible; saved version allows Layout (Arr
   await fbq(page, '.modal [data-act="ver-save"]').click();
   await fbq(page, '.drawer [data-act="ver-open"]').first().waitFor({ timeout: 8000 });
   await fbq(page, '.drawer [data-act="ver-open"]').first().click();
-  await fbq(page, '.vtabs .vban').waitFor({ timeout: 8000 });
+  // (0.37.0rc3) on a phone the panel covers the board: "Show on the board" closes it, so the board asked for is shown
+  const shown = await until(() => el(page, (b) => (b._ver && !b._dw.state && getComputedStyle(b._$.vtabs).display !== 'none' && !!b._$.vtabs.querySelector('.vban')) || null), 8000).catch(() => null);
+  check('0.37.0 on a phone, Show on the board closes the Versions panel: the version\'s board and its banner are what\'s shown', shown === true, await el(page, (b) => ({ ver: !!b._ver, dw: b._dw.state && b._dw.state.mode, vt: getComputedStyle(b._$.vtabs).display })));
+  if (!shown) await el(page, (b) => b._closeDrawer());
   await fbq(page, '.tools [data-act="layout-menu"]').click();
   await fbq(page, '.menu [data-act="hl"]').waitFor({ timeout: 2000 }).catch(() => {});
   const layItems = await el(page, (b) => b._menuEl ? [...b._menuEl.querySelectorAll('[data-act]')].map((x) => x.dataset.act) : []);
@@ -3198,11 +3249,11 @@ test('0.18.3 Template Studio edge cases: next_midnight, goal reset of dc, rememb
 
   // 1. Reopening sun helper with next_midnight does not crash; >= 24h sun offset shows inline alert
   await el(page, (b) => b._twOpen({ spec: { src: { by: 'sun' }, combine: 'sun', event: 'next_midnight', offset: -600 } }));
-  await fbq(page, '.modal .twdlg').waitFor({ timeout: 5000 });
+  await fbq(page, '.page .twdlg').waitFor({ timeout: 5000 });
   check('0.18.3 next_midnight renders without crashing', /Solar midnight/i.test(await fbq(page, '.twdlg').innerText()));
-  await fbq(page, '.modal .twdlg input[name="tw_off"]').fill('24:00:00');
-  await fbq(page, '.modal .twdlg input[name="tw_off"]').blur();
-  const sunOverMsg = await fbq(page, '.modal .twdlg .txbadv[role="alert"]').innerText();
+  await fbq(page, '.page .twdlg input[name="tw_off"]').fill('24:00:00');
+  await fbq(page, '.page .twdlg input[name="tw_off"]').blur();
+  const sunOverMsg = await fbq(page, '.page .twdlg .txbadv[role="alert"]').innerText();
   check('0.18.3 sun offset >= 24 h shows inline alert explaining the 24-hour cap', /under 24 hours/i.test(sunOverMsg), sunOverMsg);
 
   // 2. Switching goal resets incompatible device_class (tw.dc)
@@ -3218,7 +3269,7 @@ test('0.18.3 Template Studio edge cases: next_midnight, goal reset of dc, rememb
   await el(page, (b) => { b._twGoal('window'); b._twSet((s) => { s.from = '22:00'; s.to = '22:00'; }); });
   check('0.18.3 window from === to disables Save and shows error',
     (await fbq(page, '.twdlg [data-act="tw-save"]').isDisabled()) && /must be different/i.test(await fbq(page, '.twdlg').innerText()));
-  await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
+  await el(page, (b) => { if (b._page) b._pageToBoard(); });
 
   // 5. Closing Explain modal while _twRead is in flight does NOT reopen the modal
   const res = await el(page, async (b) => {
@@ -3296,7 +3347,7 @@ test('0.19.0 Template Studio: Custom Jinja mode, Guided->Custom->Explain->Back r
 
   // Destination lists scripts alongside automations
   await el(page, (b) => { b._twSet((s) => { s.src = { by: 'entity', id: 'cover.garage_door' }; s.combine = 'text'; }); b._tsw.dest = 'automation'; b._twDraw(); });
-  const hasScript = await el(page, (b) => [...b._$.modal.querySelectorAll('select[name="tw_auto"] option')].some((o) => o.value.startsWith('script.')));
+  const hasScript = await el(page, (b) => [...b._$.page.querySelectorAll('select[name="tw_auto"] option')].some((o) => o.value.startsWith('script.')));
   check('0.19.0 automation/script destination lists scripts alongside automations', hasScript);
 
   // Try in Sandbox injects draft template into existing Sandbox (single simulation engine)
@@ -3326,7 +3377,7 @@ test('0.19.0 phone: Sandbox with every section expanded and overflowing panels (
   await page.waitForTimeout(800);
 
   // 1. Sandbox: open and expand every control section
-  await fbq(page, '.tools [data-act="sandbox"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
   await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
   await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });
   await el(page, (b) => {
@@ -3369,19 +3420,13 @@ test('0.19.0 phone: Sandbox with every section expanded and overflowing panels (
     return { drawerBottom: Math.round(dr.bottom), toolsTop: Math.round(tr.top), scBottom: Math.round(sr.bottom), moved };
   }, [scrollerSel]);
 
-  await fbq(page, '.tools [data-act="runs"]').click();
-  await fbq(page, '.drawer .runs').waitFor({ timeout: 5000 });
-  const runsInfo = await checkPanel(null, '.runs');
-  check('0.19.0 phone Runs panel scrolls above the bottom bar when overflowing',
-    runsInfo.drawerBottom <= runsInfo.toolsTop + 1 && runsInfo.scBottom <= runsInfo.toolsTop + 1 && runsInfo.moved > 0, runsInfo);
-
-  await fbq(page, '.tools [data-act="debug"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="history"]').click();
   await fbq(page, '.drawer .dtl').waitFor({ timeout: 5000 });
   const dbgInfo = await checkPanel(null, '.dtl');
-  check('0.19.0 phone Debug panel scrolls above the bottom bar when overflowing',
+  check('0.19.0 phone History panel scrolls above the bottom bar when overflowing',
     dbgInfo.drawerBottom <= dbgInfo.toolsTop + 1 && dbgInfo.scBottom <= dbgInfo.toolsTop + 1 && dbgInfo.moved > 0, dbgInfo);
 
-  await fbq(page, '.tools [data-act="versions"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="versions"]').click();
   await fbq(page, '.drawer .vers').waitFor({ timeout: 5000 });
   const verInfo = await checkPanel(null, '.vers');
   check('0.19.0 phone Versions panel scrolls above the bottom bar when overflowing',
@@ -3408,17 +3453,17 @@ test('0.19.0 Template Studio: binary sensor debounce, Save-as-YAML toggle, YAML 
   await fbq(page, '.twdlg select[name="tw_src_id"]').selectOption('light');
   await fbq(page, '.twdlg [data-key="tw-bs-timing"] > summary').click();
   await el(page, (b) => b._twDraw());
-  const stayedOpen = await el(page, (b) => !!b._$.modal.querySelector('[data-key="tw-bs-timing"]').open);
+  const stayedOpen = await el(page, (b) => !!b._$.page.querySelector('[data-key="tw-bs-timing"]').open);
   check('0.19.0 Studio details panels stay open across live preview redraws', stayedOpen, stayedOpen);
   await fbq(page, '.twdlg input[name="tw_delay_on"]').fill('15');
   await fbq(page, '.twdlg input[name="tw_delay_off"]').fill('00:01:00');
-  const beforeYaml = await el(page, (b) => ({ autoOffInputs: b._$.modal.querySelectorAll('input[name="tw_auto_off"]').length, flow: b._twHelper().flow }));
+  const beforeYaml = await el(page, (b) => ({ autoOffInputs: b._$.page.querySelectorAll('input[name="tw_auto_off"]').length, flow: b._twHelper().flow }));
   await fbq(page, '.twdlg input[name="tw_use_yaml"]').check();
   await fbq(page, '.twdlg input[name="tw_icon"]').fill('mdi:lightbulb-group');
   const afterYaml = await el(page, (b) => ({
-    autoOffOnStateYaml: b._$.modal.querySelectorAll('input[name="tw_auto_off"]').length,
+    autoOffOnStateYaml: b._$.page.querySelectorAll('input[name="tw_auto_off"]').length,
     yaml: b._twYamlText(),
-    saveText: b._$.modal.querySelector('[data-act="tw-save"]').textContent,
+    saveText: b._$.page.querySelector('[data-act="tw-save"]').textContent,
   }));
   check('0.19.0 binary_sensor delay_on/delay_off flow + Save-as-YAML unlocks icon (and keeps auto_off trigger-only)',
     beforeYaml.autoOffInputs === 0 && afterYaml.autoOffOnStateYaml === 0
@@ -3455,7 +3500,7 @@ test('0.19.0 Template Studio: binary sensor debounce, Save-as-YAML toggle, YAML 
       delayOn: b._tsw.delayOn,
       autoOff: b._tsw.autoOff,
       yaml: b._twYamlText(),
-      saveBtn: b._$.modal.querySelector('[data-act="tw-save"]').textContent,
+      saveBtn: b._$.page.querySelector('[data-act="tw-save"]').textContent,
     };
   }, corpusTpl);
   check('0.19.0 reopening a YAML helper preserves unique_id, timing, icon, attributes and uses Reload & verify (no duplicate UI helper)',
@@ -3480,7 +3525,7 @@ test('0.19.1 phone (412x860): Template Studio and Explain stack cleanly without 
     await el(page, (b, id) => b._twOpen({ goal: id }), g);
     await fbq(page, '.twdlg .twgrid').waitFor({ timeout: 5000 });
     const info = await el(page, (b) => {
-      const dlg = b._$.modal.querySelector('.twdlg');
+      const dlg = b._$.page.querySelector('.twdlg');
       const grid = dlg.querySelector('.twgrid');
       const out = dlg.querySelector('.twout');
       const tpl = dlg.querySelector('.twtplbox');
@@ -3505,21 +3550,22 @@ test('0.19.1 phone (412x860): Template Studio and Explain stack cleanly without 
   await el(page, (b, tpl) => b._twOpen({ custom: true, customState: tpl }), C.count_on);
   await fbq(page, '.twdlg .twtplbox .tspane').waitFor({ timeout: 5000 });
   const custInfo = await el(page, (b) => {
-    const dlg = b._$.modal.querySelector('.twdlg');
+    const dlg = b._$.page.querySelector('.twdlg');
     const grid = dlg.querySelector('.twgrid');
     const out = dlg.querySelector('.twout');
     const tpl = dlg.querySelector('.twtplbox');
     const last = out.lastElementChild;
     const outR = out.getBoundingClientRect(), lastR = last.getBoundingClientRect(), tplR = tpl.getBoundingClientRect();
-    const before = grid.scrollTop;
-    grid.scrollTop = 400;
+    // (0.37.0: the studio is a page; on a phone the page scrolls, not a grid inside a dialog)
+    const sc = b._$.page, before = sc.scrollTop;
+    sc.scrollTop = 400;
     return {
       outBottom: Math.round(outR.bottom),
       lastStepBottom: Math.round(lastR.bottom),
       tplTop: Math.round(tplR.top),
       horizOverflow: Math.round(grid.scrollWidth - grid.clientWidth),
       dlgW: Math.round(dlg.getBoundingClientRect().width),
-      moved: grid.scrollTop - before,
+      moved: sc.scrollTop - before,
     };
   });
   if (custInfo.lastStepBottom > custInfo.tplTop + 1 || custInfo.outBottom > custInfo.tplTop + 1 || custInfo.horizOverflow > 2 || custInfo.dlgW > 414 || custInfo.moved <= 0) {
@@ -3533,27 +3579,28 @@ test('0.19.1 phone (412x860): Template Studio and Explain stack cleanly without 
   await el(page, (b) => b._twOpen({ goal: 'sun' }));
   await fbq(page, '.twdlg .twtplbox .tspane').waitFor({ timeout: 5000 });
   const tw = await el(page, (b) => {
-    const grid = b._$.modal.querySelector('.twgrid');
-    const now = b._$.modal.querySelector('.twnowbox');
-    const out = b._$.modal.querySelector('.twout');
-    const tpl = b._$.modal.querySelector('.twtplbox');
+    const grid = b._$.page.querySelector('.twgrid');
+    const now = b._$.page.querySelector('.twnowbox');
+    const out = b._$.page.querySelector('.twout');
+    const tpl = b._$.page.querySelector('.twtplbox');
     const lastStep = out.lastElementChild;
     const outR = out.getBoundingClientRect(), lastR = lastStep.getBoundingClientRect(), tplR = tpl.getBoundingClientRect();
-    const before = grid.scrollTop;
-    grid.scrollTop = 400;
-    const moved = grid.scrollTop - before;
+    // (0.37.0: the studio is a page; on a phone the page scrolls, not a grid inside a dialog)
+    const sc = b._$.page, before = sc.scrollTop;
+    sc.scrollTop = 400;
+    const moved = sc.scrollTop - before;
     return {
       outBottom: Math.round(outR.bottom),
       lastStepBottom: Math.round(lastR.bottom),
       tplTop: Math.round(tplR.top),
       nowBg: getComputedStyle(now).backgroundColor,
-      overflows: grid.scrollHeight > grid.clientHeight,
+      overflows: sc.scrollHeight > sc.clientHeight,
       moved,
     };
   });
   check('0.19.1 phone Template Studio: steps end strictly above the template preview box (no overlap) and the dialog scrolls',
     tw.lastStepBottom <= tw.tplTop + 1 && tw.outBottom <= tw.tplTop + 1 && tw.overflows && tw.moved > 0, tw);
-  await el(page, (b) => b._closeModal());
+  await el(page, (b) => { if (b._page) b._pageToBoard(); });
 
   // 2. Explain a template on phone with a multi-step template
   await el(page, (b) => b._txOpen({}));
@@ -3561,14 +3608,13 @@ test('0.19.1 phone (412x860): Template Studio and Explain stack cleanly without 
   await until(() => el(page, (b) => (b._tx && b._tx.ex && b._tx.ex.ok) || null), 8000);
   const tx = await el(page, (b) => {
     const grid = b._$.modal.querySelector('.txgrid');
-    const left = b._$.modal.querySelector('.txleft');
-    const right = b._$.modal.querySelector('.txright');
-    const lLast = left.lastElementChild;
-    const lR = left.getBoundingClientRect(), lLastR = lLast.getBoundingClientRect(), rR = right.getBoundingClientRect();
-    return { leftBottom: Math.round(lR.bottom), lLastBottom: Math.round(lLastR.bottom), rightTop: Math.round(rR.top), scrollH: grid.scrollHeight, clientH: grid.clientHeight };
+    // (0.37.0 rc2) on a phone the four parts are one column in this order: the template, what it gives, the traps, the steps
+    const q = (c) => b._$.modal.querySelector(c).getBoundingClientRect();
+    const ed = q('.txedwrap'), sum = q('.txsumbox'), traps = q('.txtraps'), steps = q('.txstepbox');
+    return { leftBottom: Math.round(ed.bottom), lLastBottom: Math.round(ed.bottom), rightTop: Math.round(sum.top), order: ed.bottom <= sum.top + 1 && sum.bottom <= traps.top + 1 && traps.bottom <= steps.top + 1, scrollH: grid.scrollHeight, clientH: grid.clientHeight };
   });
   check('0.19.1 phone Explain: editor pane ends strictly above the explanation pane (no overlap)',
-    tx.lLastBottom <= tx.rightTop + 1 && tx.leftBottom <= tx.rightTop + 1, tx);
+    tx.lLastBottom <= tx.rightTop + 1 && tx.leftBottom <= tx.rightTop + 1 && tx.order, tx);
   await el(page, (b) => b._closeModal());
   check('0.19.1 phone Studio and Explain: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
@@ -3603,20 +3649,20 @@ test('0.19.2 Studio polish: How long defaults to entity state, Explain formats T
   // 3. Entity pickers in Studio never use broken <datalist id="tw_ids"> and mount ha-selector when defined (surviving redraws)
   await el(page, (b) => b._twOpen({ goal: 'logic' }));
   const noDatalist = await el(page, (b) => ({
-    datalists: b._$.modal.querySelectorAll('datalist').length,
-    listAttrs: b._$.modal.querySelectorAll('[list]').length,
-    slots: b._$.modal.querySelectorAll('.selbox.twesel[data-tw-ent]').length,
+    datalists: b._$.page.querySelectorAll('datalist').length,
+    listAttrs: b._$.page.querySelectorAll('[list]').length,
+    slots: b._$.page.querySelectorAll('.selbox.twesel[data-tw-ent]').length,
   }));
   check('0.19.2 Template Studio uses .twesel selector slots with no broken datalist inputs',
     noDatalist.datalists === 0 && noDatalist.listAttrs === 0 && noDatalist.slots >= 1, noDatalist);
   const selMounted = await el(page, (b) => {
     if (!customElements.get('ha-selector')) customElements.define('ha-selector', class extends HTMLElement {});
     b._twDraw();
-    const s1 = b._$.modal.querySelector('.twdlg .twesel[data-tw-ent="tw_cid_0"] ha-selector');
+    const s1 = b._$.page.querySelector('.twdlg .twesel[data-tw-ent="tw_cid_0"] ha-selector');
     if (!s1) return { mounted: false };
     s1.dispatchEvent(new CustomEvent('value-changed', { detail: { value: 'cover.garage_door' }, bubbles: true, composed: true }));
     b._twDraw();
-    const s2 = b._$.modal.querySelector('.twdlg .twesel[data-tw-ent="tw_cid_0"] ha-selector');
+    const s2 = b._$.page.querySelector('.twdlg .twesel[data-tw-ent="tw_cid_0"] ha-selector');
     return { mounted: true, isEntity: !!(s1.selector && 'entity' in s1.selector), keptAcrossDraw: s1 === s2, val: b._tsw.crows[0].id };
   });
   check('0.19.2 Studio mounts ha-selector ({ entity: {} }), handles value-changed, and preserves it across redraws',
@@ -3701,22 +3747,22 @@ test('0.20.0 Replace entity: scope toggle, dry-run preview, YAML notice, Organiz
   }, [garage, chkSpec]);
 
   // 1. Open from sidebar Tools in Organize-only mode: ha-selector mounts, Apply is disabled
-  await fbq(page, '.lfoot [data-act="rep-open"]').click();
-  await fbq(page, '.modal .repdlg').waitFor({ timeout: 5000 });
+  await fbq(page, '.lnav [data-act="rep-open"]').click();
+  await fbq(page, '.page .repdlg').waitFor({ timeout: 5000 });
   const selCheck = await el(page, (b) => {
     if (!customElements.get('ha-selector')) customElements.define('ha-selector', class extends HTMLElement {});
     b._repDraw();
-    const s1 = b._$.modal.querySelector('.repdlg .repesel[data-rep-sel="rep_from_ent"] ha-selector');
-    const s2 = b._$.modal.querySelector('.repdlg .repesel[data-rep-sel="rep_to_ent"] ha-selector');
+    const s1 = b._$.page.querySelector('.repdlg .repesel[data-rep-sel="rep_from_ent"] ha-selector');
+    const s2 = b._$.page.querySelector('.repdlg .repesel[data-rep-sel="rep_to_ent"] ha-selector');
     if (!s1 || !s2) return { ok: false };
     const initFromInc = s1.selector && s1.selector.entity && s1.selector.entity.include_entities;
     const initToInc = s2.selector && s2.selector.entity && s2.selector.entity.include_entities;
     // 0.21.0: typing an ID is a text button under the picker (it was a checkbox)
-    const chkRow = !!b._$.modal.querySelector('.repdlg .reppick [data-act="rep-manual"]');
+    const chkRow = !!b._$.page.querySelector('.repdlg .reppick [data-act="rep-manual"]');
     s1.dispatchEvent(new CustomEvent('value-changed', { detail: { value: 'cover.garage_door' }, bubbles: true, composed: true }));
     s2.dispatchEvent(new CustomEvent('value-changed', { detail: { value: 'cover.garage_door_new' }, bubbles: true, composed: true }));
     b._repDraw();
-    const s1After = b._$.modal.querySelector('.repdlg .repesel[data-rep-sel="rep_from_ent"] ha-selector');
+    const s1After = b._$.page.querySelector('.repdlg .repesel[data-rep-sel="rep_from_ent"] ha-selector');
     return {
       ok: true,
       entitySel: !!(s1.selector && 'entity' in s1.selector),
@@ -3733,7 +3779,7 @@ test('0.20.0 Replace entity: scope toggle, dry-run preview, YAML notice, Organiz
   // Toggle Old entity pool to All entities and verify include_entities clears on the live selector
   await fbq(page, '.repdlg [data-act="rep-pool"][data-which="from"][data-v="all"]').click();
   const afterAll = await el(page, (b) => {
-    const s1 = b._$.modal.querySelector('.repdlg .repesel[data-rep-sel="rep_from_ent"] ha-selector');
+    const s1 = b._$.page.querySelector('.repdlg .repesel[data-rep-sel="rep_from_ent"] ha-selector');
     return s1 && s1.selector && s1.selector.entity ? !('include_entities' in s1.selector.entity) : false;
   });
   check('0.20.0 Toggling Old entity pool to All entities removes include_entities filter from ha-selector', afterAll === true, afterAll);
@@ -3747,7 +3793,7 @@ test('0.20.0 Replace entity: scope toggle, dry-run preview, YAML notice, Organiz
     layouts: b._rep.plan.layouts.length,
     checks: b._rep.plan.checks.length,
     labels: b._rep.plan.labels.length,
-    applyDisabled: b._$.modal.querySelector('[data-act="rep-apply"]').disabled,
+    applyDisabled: b._$.page.querySelector('[data-act="rep-apply"]').disabled,
   }));
   check('0.20.0 Current function scope finds UI automations + template helper + layout + check + label, flags YAML, excludes outside automation, and disables Apply in Organize-only mode',
     fnPlan.items.includes('binary_sensor.garage_status_helper') && fnPlan.items.some((id) => id.startsWith('automation.'))
@@ -3762,16 +3808,16 @@ test('0.20.0 Replace entity: scope toggle, dry-run preview, YAML notice, Organiz
   check('0.20.0 Whole home scope includes automations outside the current function', homeIds.includes('automation.outside_garage_watch'), homeIds);
 
   // Switch back to Current function and enable Full manager mode, then Apply
-  await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
+  await el(page, (b) => b._pageToBoard());
   await setMode(page, 'full');
   await el(page, (b) => b._repOpen({ from: 'cover.garage_door', scope: 'fn' }));
-  await fbq(page, '.modal .repdlg').waitFor({ timeout: 5000 });
+  await fbq(page, '.page .repdlg').waitFor({ timeout: 5000 });
   await el(page, (b) => { b._repPick('rep_to_ent', 'cover.garage_door_new'); });
   await repScanned(page);
   await until(() => el(page, (b) => (b._rep && !b._rep.scanning && b._rep.plan) || null), 8000);
   const firstAutoId = await el(page, (b) => b._rep.plan.items.find((x) => x.kind === 'automation').cfgId);
   await fbq(page, '.repdlg [data-act="rep-apply"]').click();
-  await until(() => el(page, (b) => b._$.modal.hidden || null), 10000);
+  await until(() => el(page, (b) => (!b._page || b._page.page !== 'replace') || null), 10000);
 
   const afterApply = await el(page, (b, l) => ({
     nodeMoved: !!(b._layout(l).nodes['cover.garage_door_new'] && !b._layout(l).nodes['cover.garage_door']),
@@ -3817,21 +3863,21 @@ test('0.20.0 Replace device & broken-entity suggestions: Problems drawer, Impact
 
   await fbq(page, '.pchip').waitFor({ timeout: 8000 });
   await fbq(page, '.pchip').click();
-  await fbq(page, '.drawer [data-act="prob-replace"][data-ref="sensor.dead_old_sensor"]').waitFor({ timeout: 8000 });
-  await fbq(page, '.drawer [data-act="prob-replace"][data-ref="sensor.dead_old_sensor"]').click();
-  await fbq(page, '.modal .repdlg').waitFor({ timeout: 5000 });
-  const fromMissing = await el(page, (b) => ({ fromEnt: b._rep.fromEnt, manualFrom: b._rep.manualFrom, mode: b._rep.mode }));
+  // (no Replace… button is the check failing, not the test stopping before it)
+  const hasRep = await fbq(page, '.drawer [data-act="prob-replace"][data-ref="sensor.dead_old_sensor"]').waitFor({ timeout: 8000 }).then(() => true).catch(() => false);
+  if (hasRep) { await fbq(page, '.drawer [data-act="prob-replace"][data-ref="sensor.dead_old_sensor"]').click(); await fbq(page, '.page .repdlg').waitFor({ timeout: 5000 }).catch(() => null); }
+  const fromMissing = await el(page, (b) => (b._rep ? { fromEnt: b._rep.fromEnt, manualFrom: b._rep.manualFrom, mode: b._rep.mode } : {}));
   check('0.20.0 Problems drawer shows Replace… on missing entity and pre-fills manual-ID mode with that missing ID',
     fromMissing.mode === 'entity' && fromMissing.fromEnt === 'sensor.dead_old_sensor' && fromMissing.manualFrom === true, fromMissing);
-  await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
+  await el(page, (b) => b._pageToBoard());
 
   // 2. Impact drawer exposes Replace… chip pre-filled with the inspected entity
   await el(page, (b) => b._openImpact('cover.garage_door'));
   await fbq(page, '.drawer [data-act="imp-replace"][data-ref="cover.garage_door"]').waitFor({ timeout: 8000 });
   await fbq(page, '.drawer [data-act="imp-replace"][data-ref="cover.garage_door"]').click();
-  await fbq(page, '.modal .repdlg').waitFor({ timeout: 5000 });
+  await fbq(page, '.page .repdlg').waitFor({ timeout: 5000 });
   check('0.20.0 Impact drawer Replace… pre-fills the inspected entity', (await el(page, (b) => b._rep && b._rep.fromEnt)) === 'cover.garage_door');
-  await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
+  await el(page, (b) => b._pageToBoard());
 
   // 3. Device mode: two devices with matching entities + automation referencing device_id & entity_id
   fake.devices.push(
@@ -3859,11 +3905,11 @@ test('0.20.0 Replace device & broken-entity suggestions: Problems drawer, Impact
   await el(page, async (b, l) => { b._store.changed('reg'); b._store.changed('cfg:'); await b._loadRegistries(); await b._open(l, true); }, garage);
 
   await el(page, (b) => b._repOpen({ mode: 'device', from: 'dev_plug_old' }));
-  await fbq(page, '.modal .repdlg').waitFor({ timeout: 5000 });
+  await fbq(page, '.page .repdlg').waitFor({ timeout: 5000 });
   const devMount = await el(page, (b) => {
     if (!customElements.get('ha-selector')) customElements.define('ha-selector', class extends HTMLElement {});
     b._repDraw();
-    const s = b._$.modal.querySelector('.repdlg .repesel[data-rep-sel="rep_to_dev"] ha-selector');
+    const s = b._$.page.querySelector('.repdlg .repesel[data-rep-sel="rep_to_dev"] ha-selector');
     if (s) s.dispatchEvent(new CustomEvent('value-changed', { detail: { value: 'dev_plug_new' }, bubbles: true, composed: true }));
     else b._repPick('rep_to_dev', 'dev_plug_new');
     return { isDevSel: !!(s && s.selector && 'device' in s.selector), rows: b._rep.devRows.map((x) => [x.oldId, x.newId]) };
@@ -3875,7 +3921,7 @@ test('0.20.0 Replace device & broken-entity suggestions: Problems drawer, Impact
   await repScanned(page);
   await until(() => el(page, (b) => (b._rep && !b._rep.scanning && b._rep.plan) || null), 8000);
   await fbq(page, '.repdlg [data-act="rep-apply"]').click();
-  await until(() => el(page, (b) => b._$.modal.hidden || null), 10000);
+  await until(() => el(page, (b) => (!b._page || b._page.page !== 'replace') || null), 10000);
   const autoAfterDev = JSON.stringify(fake.autos[cfgId]);
   check('0.20.0 Device replace swaps both device_id and mapped entity_id in automation config',
     autoAfterDev.includes('dev_plug_new') && !autoAfterDev.includes('dev_plug_old') && autoAfterDev.includes('switch.new_plug'), autoAfterDev);
@@ -3883,13 +3929,13 @@ test('0.20.0 Replace device & broken-entity suggestions: Problems drawer, Impact
   // 4. Phone viewport (412x860): Replace dialog stacks cleanly with no horizontal overflow
   await page.setViewportSize({ width: 412, height: 860 });
   await el(page, (b) => b._repOpen({ mode: 'device', from: 'dev_plug_new' }));
-  await fbq(page, '.modal .repdlg').waitFor({ timeout: 5000 });
+  await fbq(page, '.page .repdlg').waitFor({ timeout: 5000 });
   const mob = await el(page, (b) => {
-    const dlg = b._$.modal.querySelector('.repdlg');
+    const dlg = b._$.page.querySelector('.repdlg');
     return { overflow: dlg.scrollWidth - dlg.clientWidth, w: Math.round(dlg.getBoundingClientRect().width) };
   });
   check('0.20.0 phone viewport: Replace dialog fits cleanly with no horizontal overflow', mob.overflow <= 2 && mob.w <= 412, mob);
-  await el(page, (b) => b._closeModal());
+  await el(page, (b) => b._pageToBoard());
   // 5. _renderRaw drops its subscription only once when an error event arrives before subscribeMessage resolves
   const unsubOnce = await el(page, async (b) => {
     let unsubs = 0;
@@ -3920,9 +3966,11 @@ test('0.21.0 the toolbar keeps its words at every width', async ({ browser }) =>
   const { ctx, page } = await imported(browser);
   await openFn(page, /garage/i);
   const look = () => el(page, (b) => {
-    const t = b._$.tools, shown = (a) => { const s = t.querySelector(`[data-act="${a}"] span`); return !!s && getComputedStyle(s).display !== 'none' && s.getBoundingClientRect().width > 0; };
-    const top = (a) => { const x = b._$.urtop.querySelector(`[data-act="${a}"]`); return !!x && x.getBoundingClientRect().width > 0 && x.getBoundingClientRect().bottom <= b._$.title.getBoundingClientRect().bottom + 4; };
-    return { acts: Object.fromEntries(['add-menu', 'undo', 'redo', 'layout-menu', 'runs', 'fn-tune', 'debug', 'sandbox', 'versions'].map((a) => [a, shown(a)])), over: t.scrollWidth - t.clientWidth, compact: b._$.board.classList.contains('compact'), top: top('undo') && top('redo') };
+    // (0.37.0) a lens is named by what it shows: lens:history
+    const sel = (a) => (a.startsWith('lens:') ? `[data-act="lens"][data-v="${a.slice(5)}"]` : `[data-act="${a}"]`);
+    const t = b._$.tools, shown = (a) => { const s = t.querySelector(sel(a) + ' span'); return !!s && getComputedStyle(s).display !== 'none' && s.getBoundingClientRect().width > 0; };
+    const top = (a) => { const x = b._$.urtop.querySelector(`[data-act="${a}"]`); return !!x && x.getBoundingClientRect().width > 0 && x.getBoundingClientRect().bottom <= b._$.title.parentElement.getBoundingClientRect().bottom + 1 && x.getBoundingClientRect().right <= b._$.board.clientWidth; };
+    return { acts: Object.fromEntries(['add-menu', 'undo', 'redo', 'layout-menu', 'lens:now', 'lens:history', 'lens:sandbox', 'lens:versions', 'fn-tune'].map((a) => [a, shown(a)])), over: t.scrollWidth - t.clientWidth, compact: b._$.board.classList.contains('compact'), top: top('undo') && top('redo') };
   });
   const all = (l, but = []) => Object.entries(l.acts).every(([a, v]) => v === !but.includes(a));
   await page.setViewportSize({ width: 1600, height: 860 });
@@ -3939,7 +3987,7 @@ test('0.21.0 the toolbar keeps its words at every width', async ({ browser }) =>
     const ph = await look();
     // (0.24.0: Undo and Redo moved to the top beside the name, so the bar has room for Tune)
     check(`0.21.0 phone (${w} px): the words sit under the icons, Undo and Redo as icons, nothing scrolled out of sight`, ph.compact && all(ph, ['undo', 'redo']) && ph.over <= 0, ph);
-    check(`0.24.0 phone (${w} px): Undo and Redo at the top beside the function's name`, ph.top, ph);
+    check(`0.24.0 phone (${w} px): Undo and Redo at the top with the function's name (0.37.0: on a line under it when there's no room beside it), inside the screen`, ph.top, ph);
   }
   await fbq(page, '.tools [data-act="pause"]').click();
   const ask = await el(page, (b) => { const t = b._$.tools, p = t.querySelector('[data-act="pause"]'), r = p.getBoundingClientRect(), tr = t.getBoundingClientRect();
@@ -3962,9 +4010,9 @@ test('0.21.0 Replace: the job in order, one primary that says why it is off, no 
   await fake.notifyStore({ what: 'mode', mode: 'full', client: '' });
   await until(() => el(page, (b) => b._full() || null), 5000);
   await el(page, (b) => b._repOpen({}));
-  await fbq(page, '.modal .repdlg').waitFor({ timeout: 5000 });
+  await fbq(page, '.page .repdlg').waitFor({ timeout: 5000 });
   const first = await el(page, (b) => {
-    const d = b._$.modal.querySelector('.repdlg'), go = d.querySelector('[data-act="rep-apply"]');
+    const d = b._$.page.querySelector('.repdlg'), go = d.querySelector('[data-act="rep-apply"]');
     return {
       sections: [...d.querySelectorAll('.repbody > .fbsec > h4')].map((h) => h.textContent),
       mode: d.querySelector('.repmode [role="radiogroup"] [aria-checked="true"]').textContent,
@@ -3976,16 +4024,16 @@ test('0.21.0 Replace: the job in order, one primary that says why it is off, no 
   check('0.21.0 Replace: Replace is off and says why until both are picked', first.off && /Pick both/.test(first.why), first);
   await el(page, (b) => { b._repPick('rep_from_ent', 'cover.garage_door'); b._repPick('rep_to_ent', 'cover.garage_door_new'); });
   await repScanned(page);
-  const order = await el(page, (b) => [...b._$.modal.querySelectorAll('.repbody > .fbsec > h4')].map((h) => h.textContent).join('|'));
+  const order = await el(page, (b) => [...b._$.page.querySelectorAll('.repbody > .fbsec > h4')].map((h) => h.textContent).join('|'));
   check('0.21.0 Replace: What changes comes last, once both are picked', order === "What's being replaced|Replace with|Where|What changes", order);
   const after = await el(page, (b) => {
-    const d = b._$.modal.querySelector('.repdlg'), go = d.querySelector('[data-act="rep-apply"]');
+    const d = b._$.page.querySelector('.repdlg'), go = d.querySelector('[data-act="rep-apply"]');
     return { off: go.disabled, text: go.textContent, why: d.querySelector('#fbdlgwhy').textContent, pair: (d.querySelector('.reppair') || {}).textContent || '', rows: d.querySelectorAll('.repsec label.fbrow input[name="rep_item_chk"]').length };
   });
   check('0.21.0 Replace: once it has looked, the one primary says how many places, the pair is shown, each place a row with its tick',
     !after.off && /^Replace in \d+ places?$/.test(after.text) && after.why === '' && after.rows > 0 && /^\s*cover\.garage_door\s+cover\.garage_door_new\s*$/.test(after.pair), after);
-  await el(page, (b) => b._$.modal.querySelectorAll('input[name="rep_item_chk"]').forEach((i) => { if (i.checked) i.click(); }));
-  const none = await el(page, (b) => ({ off: b._$.modal.querySelector('[data-act="rep-apply"]').disabled, why: b._$.modal.querySelector('#fbdlgwhy').textContent }));
+  await el(page, (b) => b._$.page.querySelectorAll('input[name="rep_item_chk"]').forEach((i) => { if (i.checked) i.click(); }));
+  const none = await el(page, (b) => ({ off: b._$.page.querySelector('[data-act="rep-apply"]').disabled, why: b._$.page.querySelector('#fbdlgwhy').textContent }));
   check('0.21.0 Replace: nothing ticked, Replace is off and says so', none.off && /Tick at least one/.test(none.why), none);
   check('0.21.0 Replace: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
@@ -4015,9 +4063,9 @@ test('0.21.0 Template Studio: segmented mode, questions as sections, one primary
   await fake.notifyStore({ what: 'mode', mode: 'full', client: '' });
   await until(() => el(page, (b) => b._full() || null), 5000);
   await el(page, (b) => b._twOpen({}));
-  await fbq(page, '.modal .twdlg').waitFor({ timeout: 5000 });
+  await fbq(page, '.page .twdlg').waitFor({ timeout: 5000 });
   const look = () => el(page, (b) => {
-    const d = b._$.modal.querySelector('.twdlg'), go = d.querySelector('[data-act="tw-save"]');
+    const d = b._$.page.querySelector('.twdlg'), go = d.querySelector('[data-act="tw-save"]');
     return {
       mode: (d.querySelector('.twmodebar [role="radiogroup"] [aria-checked="true"]') || {}).textContent,
       left: [...d.querySelectorAll('.dftl [data-act]')].map((x) => x.dataset.act),
@@ -4064,16 +4112,16 @@ test('0.21.0 Explain: no primary in Organize only, one that edits it in Full man
 test('0.21.0 Import: tabs, one primary that counts and says why it is off', async ({ browser }) => {
   const { ctx, page } = await session(browser);
   await fbq(page, '.empty.wel [data-act="import"]').click();
-  await fbq(page, '.modal [data-act="mgr-import-one"]').first().waitFor({ timeout: 20000 });
+  await fbq(page, '.page [data-act="mgr-import-one"]').first().waitFor({ timeout: 20000 });
   const look = () => el(page, (b) => {
-    const d = b._$.modal.querySelector('.mgr'), go = d.querySelector('.dft [data-act="mgr-import-sel"]');
+    const d = b._$.page.querySelector('.mgr'), go = d.querySelector('.dft [data-act="mgr-import-sel"]');
     return { tabs: [...d.querySelectorAll('.fbtabs [role="tab"]')].map((x) => x.textContent + (x.getAttribute('aria-selected') === 'true' ? '*' : '')),
       prim: d.querySelectorAll('.fbb-primary, button.primary').length, off: go.disabled, text: go.textContent, why: (d.querySelector('#fbdlgwhy') || {}).textContent || '' };
   });
   const a = await look();
   check('0.21.0 Import: Detected functions, Labels and Pick items are tabs, the first chosen', a.tabs.join('|') === 'Detected functions*|Labels|Pick items', a);
   check('0.21.0 Import: nothing ticked, its one primary is off and says why', a.prim === 1 && a.off && /Tick the functions/.test(a.why), a);
-  await fbq(page, '.modal input[data-csel]').first().check();
+  await fbq(page, '.page input[data-csel]').first().check();
   const b = await look();
   check('0.21.0 Import: one ticked, the primary says how many', b.prim === 1 && !b.off && b.text === 'Import 1 function' && b.why === '', b);
   check('0.21.0 Import: no errors', page.logs.length === 0, page.logs);
@@ -4112,7 +4160,7 @@ test('0.21.0 Problems: two actions in sight, the rest in a ⋯ menu that closes 
 test('0.21.0 Sandbox controls: sentence-case sections, labels above, buttons, half the drawer at most', async ({ browser }) => {
   const { ctx, page } = await imported(browser);
   await openFn(page, /garage/i);
-  await fbq(page, '.tools [data-act="sandbox"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
   await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
   await fbq(page, '.drawer .sbctl .sbsec').first().waitFor({ timeout: 8000 });
   const c = await el(page, (b) => {
@@ -4150,7 +4198,7 @@ test('0.21.0 Builders: Try in sandbox on the left, Save says why it is off in Or
 test('0.21.0 Drawers: named header buttons, Debug\'s filters are tabs', async ({ browser }) => {
   const { ctx, page } = await imported(browser);
   await openFn(page, /garage/i);
-  await fbq(page, '.tools [data-act="debug"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="history"]').click();
   await fbq(page, '.drawer .dflt [role="tab"]').first().waitFor({ timeout: 8000 });
   const d = await el(page, (b) => { const x = b._$.drawer; return { named: [...x.querySelectorAll('.dhead .fbb-icon')].map((y) => y.getAttribute('aria-label')), tabs: [...x.querySelectorAll('.dflt [role="tab"]')].map((y) => y.dataset.v + (y.getAttribute('aria-selected') === 'true' ? '*' : '')) }; });
   check('0.21.0 Drawers: the header\'s buttons are named icon buttons, Close among them', d.named.length >= 2 && d.named.every(Boolean) && d.named.includes('Close'), d);
@@ -4264,7 +4312,7 @@ test('0.22.0 Snapshots: put one back, only what\'s ticked', async ({ browser, fa
   await el(page, (b) => b._snapOpen());
   await fbq(page, `.snapdlg [data-act="snap-plan"][data-id="${id}"]`).click();
   await fbq(page, '.snapdlg .snaptick').first().waitFor({ timeout: 10000 });
-  const rows = await el(page, (b) => [...b._$.modal.querySelectorAll('.snapdlg .fbrow')].map((r) => ({ t: r.querySelector('.fbrt').textContent, s: r.querySelector('.fbrs').textContent, on: !!(r.querySelector('.snaptick') || {}).checked })));
+  const rows = await el(page, (b) => [...b._$.page.querySelectorAll('.snapdlg .fbrow')].map((r) => ({ t: r.querySelector('.fbrt').textContent, s: r.querySelector('.fbrs').textContent, on: !!(r.querySelector('.snaptick') || {}).checked })));
   const renamed = rows.find((r) => /Renamed since|left open/i.test(r.t)), added = rows.find((r) => /Added since/.test(r.t));
   check('0.22.0 the plan says, in words, what changed since (ticked) and what was added since (not ticked)', renamed && renamed.on && /changed since/.test(renamed.s) && added && !added.on && /delete it/.test(added.s), rows);
   const before = (fake.snaps || []).length;
@@ -4395,11 +4443,11 @@ test('0.22.1 Import: a detected group added to the open function', async ({ brow
   const { ctx, page } = await session(browser);
   const lid = await el(page, async (b) => { const st = await b._createFn({ name: 'Target', icon: 'mdi:target' }); await b._loadRegistries(); await b._open(st.lid); return st.lid; });
   await el(page, (b) => b._openManager('detect'));
-  await fbq(page, '.modal [data-act="mgr-import-one"]').first().waitFor({ timeout: 20000 });
-  const title = await el(page, (b) => { const x = b._$.modal.querySelector('[data-act="mgr-to-open"]'); return x && x.getAttribute('title'); });
+  await fbq(page, '.page [data-act="mgr-import-one"]').first().waitFor({ timeout: 20000 });
+  const title = await el(page, (b) => { const x = b._$.page.querySelector('[data-act="mgr-to-open"]'); return x && x.getAttribute('title'); });
   check('0.22.1 each detected row offers to add its pieces to the open function, by name', /Add these pieces to Target/.test(title || ''), title);
   const ids = await el(page, (b) => { const c = b._mgr.cands[0]; return c.members.filter((id) => c.keep.has(id) && b._canLabel(id)); });
-  if (title) await fbq(page, '.modal [data-act="mgr-to-open"]').first().click();
+  if (title) await fbq(page, '.page [data-act="mgr-to-open"]').first().click();
   await until(async () => (await el(page, (b) => !b._mgr.busy)) || null, 10000);
   const labelled = await el(page, (b, a) => a.ids.filter((id) => ((b._entMap.get(id) || {}).labels || []).includes(a.lid)), { ids, lid });
   check('0.22.1 its pieces have the open function\'s label', ids.length > 0 && labelled.length === ids.length, { ids, labelled });
@@ -4486,7 +4534,7 @@ test('0.22.2 Put back: a failure after the dialog was closed is said, not thrown
   fake.snapFail = true;
   await el(page, (b) => { b._$.toast.hidden = true; });   // (not the import's toast, if it's still up)
   await fbq(page, '.snapdlg [data-act="snap-go"]').click();
-  await el(page, (b) => b._closeModal());
+  await el(page, (b) => b._pageToBoard());   // (0.37.0: the page left, as the dialog was closed)
   go();
   const toast = await until(async () => { const t = await el(page, (b) => (b._$.toast.hidden ? '' : b._$.toast.textContent)); return /Could not put/.test(t) ? t : null; }, 15000).catch(() => '');
   fake.snapFail = false; fake.snapGate = null;
@@ -4514,23 +4562,23 @@ test('0.23.0 Snapshots (laid out again in 0.23.1): three groups, Delete asked in
   ];
   await el(page, (b) => b._snapOpen());
   await fbq(page, '.snapdlg .snaplist section.snapgrp').first().waitFor({ timeout: 8000 });
-  const groups = await el(page, (b) => [...b._$.modal.querySelectorAll('.snaplist > section.snapgrp')].map((s) => ({
+  const groups = await el(page, (b) => [...b._$.page.querySelectorAll('.snaplist > section.snapgrp')].map((s) => ({
     key: s.dataset.key, head: s.querySelector('h4').textContent, rows: [...s.querySelectorAll('.fbrow')].map((r) => r.dataset.key),
   })));
   check('0.23.0 Snapshots dialog shows three separate groups in order: Named, Before a change, On opening',
     groups.map((g) => g.key).join() === 'named,write,open' && groups[0].rows.join() === 'sn1'
     && groups[1].rows.join() === 'sw2,sw1' && groups[2].rows.join() === 'so3,so2,so1', groups);
   // 0.23.1: what an automatic snapshot came before, in words (never the gateway's code)
-  const subs = await el(page, (b) => [...b._$.modal.querySelectorAll('.snaplist section[data-key="write"] .fbrs')].map((x) => x.textContent));
+  const subs = await el(page, (b) => [...b._$.page.querySelectorAll('.snaplist section[data-key="write"] .fbrs')].map((x) => x.textContent));
   check('0.23.1 Before a change rows say what they came before in words, not internal codes',
     subs.some((t) => /Before saving an automation/.test(t)) && subs.some((t) => /Before making a label/.test(t)) && !subs.some((t) => /\w\.\w/.test(t.split('·')[0])), subs);
   // 0.23.1: each row: Put back… and a quiet delete icon; the red is only on the confirm
-  const rowActs = await el(page, (b) => [...b._$.modal.querySelectorAll('.fbrow[data-key="sn1"] [data-act]')].map((x) => x.dataset.act + ':' + [...x.classList].filter((c) => /fbb-/.test(c)).join('/')));
+  const rowActs = await el(page, (b) => [...b._$.page.querySelectorAll('.fbrow[data-key="sn1"] [data-act]')].map((x) => x.dataset.act + ':' + [...x.classList].filter((c) => /fbb-/.test(c)).join('/')));
   check('0.23.1 a row has Put back… and a delete icon (not a red button)', rowActs.join() === 'snap-plan:fbb-text,snap-del:fbb-icon', rowActs);
 
   // Delete: asked in the row itself, naming it and saying it can't be undone; nothing goes before confirming
   await fbq(page, '.snapdlg [data-act="snap-del"][data-id="sn1"]').click();
-  const ask = await el(page, (b) => { const r = b._$.modal.querySelector('.fbrow.snapdel'); return r ? { key: r.dataset.key, text: r.textContent, focus: b.shadowRoot.activeElement && b.shadowRoot.activeElement.dataset.act } : null; });
+  const ask = await el(page, (b) => { const r = b._$.page.querySelector('.fbrow.snapdel'); return r ? { key: r.dataset.key, text: r.textContent, focus: b.shadowRoot.activeElement && b.shadowRoot.activeElement.dataset.act } : null; });
   check('0.23.0 Delete opens a confirmation that names the snapshot and says it can\'t be undone',
     ask && ask.key === 'sn1' && /Before rewiring/.test(ask.text) && /can't be undone/i.test(ask.text) && ask.focus === 'snap-del-go', ask);
   check('0.23.0 ... nothing is deleted before confirming', fake.snaps.some((x) => x.meta.id === 'sn1'));
@@ -4546,15 +4594,15 @@ test('0.23.0 Snapshots (laid out again in 0.23.1): three groups, Delete asked in
 
   // how many to keep: in the group's heading; a smaller number asks first, saying how many go
   const sel = '.snapdlg section[data-key="open"] .snapkeep select';
-  check('0.23.0 Retention: the group offers 1 to 100, and nothing below 1', await el(page, (b) => [...b._$.modal.querySelector('section[data-key="open"] .snapkeep select').options].every((o) => +o.value >= 1 && +o.value <= 100)));
+  check('0.23.0 Retention: the group offers 1 to 100, and nothing below 1', await el(page, (b) => [...b._$.page.querySelector('section[data-key="open"] .snapkeep select').options].every((o) => +o.value >= 1 && +o.value <= 100)));
   await fbq(page, sel).selectOption('1');
-  const retAsk = await el(page, (b) => { const a = b._$.modal.querySelector('section[data-key="open"] .snapask'); return a ? a.textContent : ''; });
+  const retAsk = await el(page, (b) => { const a = b._$.page.querySelector('section[data-key="open"] .snapask'); return a ? a.textContent : ''; });
   check('0.23.0 Retention settings: first Save asks to confirm the prune count before deleting anything',
     /deletes the 2 oldest snapshots taken on opening/.test(retAsk) && /Delete 2/.test(retAsk) && fake.snaps.filter((x) => x.meta.reason === 'open').length === 3, { retAsk });
   await fbq(page, '.snapdlg [data-act="snap-ret-go"]').click();
   await until(async () => (fake.snapPolicy && fake.snapPolicy.keep_open === 1) || null, 5000);
   await fbq(page, '.snapdlg .snaplist section[data-key="open"]').waitFor({ timeout: 8000 });
-  const afterRet = { openIds: fake.snaps.filter((x) => x.meta.reason === 'open').map((x) => x.meta.id), policy: fake.snapPolicy, shown: await el(page, (b) => b._$.modal.querySelector('section[data-key="open"] .snapkeep select').value) };
+  const afterRet = { openIds: fake.snaps.filter((x) => x.meta.reason === 'open').map((x) => x.meta.id), policy: fake.snapPolicy, shown: await el(page, (b) => b._$.page.querySelector('section[data-key="open"] .snapkeep select').value) };
   check('0.23.0 Retention settings: confirming prunes oldest On opening snapshots at once and updates the policy',
     afterRet.openIds.join() === 'so3' && afterRet.policy.keep_open === 1 && afterRet.shown === '1', afterRet);
   await fbq(page, '.snapdlg section[data-key="write"] .snapkeep select').selectOption('30');
@@ -5052,45 +5100,51 @@ test('0.24.0 Tune panel: edit in place, Try in sandbox and back, Save and Undo, 
 
   // the box's bar: Edit (Home Assistant's editor), Tune, Runs, More
   await until(() => el(page, (bb, k) => { if (!bb._model || !bb._model.nodes.has(k)) return null; bb._select(k); return true; }, K), 8000);
-  const barActs = await el(page, (bb) => [...bb._$.nodebar.querySelectorAll('button[data-act]')].map((x) => x.dataset.act));
-  check('0.24.0 the box\'s bar is Edit, Tune, Runs and More, nothing else', barActs.join() === 'open,tune,runs-item,node-more', barActs);
-  await fbq(page, '.nodebar [data-act="open"]').click();
+  await panelFor(page);
+  const barActs = await el(page, (bb) => ({ float: !!bb.shadowRoot.querySelector('.nodebar'), acts: [...bb._$.drawer.querySelectorAll('.iacts button[data-act]')].map((x) => x.dataset.act).join(), primary: [...bb._$.drawer.querySelectorAll('.iacts .fbb-primary')].map((x) => x.dataset.act).join(), tabs: [...bb._$.drawer.querySelectorAll('.itabs [role="tab"]')].map((x) => x.dataset.v).join() }));
+  check('0.24.0 (0.37.0) a box\'s actions are the panel\'s: Open in Home Assistant (no longer the main one: Edit is a tab), the one or two used most, and More; Edit and Runs are its tabs; no bar floats on the box', !barActs.float && /^open,toggle(,test)?,node-more$/.test(barActs.acts) && barActs.primary === '' && barActs.tabs === 'overview,tune,history,uses', barActs);
+  await fbq(page, '.drawer .iacts [data-act="open"]').click();
   const edited = await until(() => el(page, (bb) => (bb._dw.is('frame') && bb._dw.state.url) || null), 5000).catch(() => null);
   check('0.24.0 Edit opens Home Assistant\'s editor, as before 0.24.0', /\/config\/automation\/edit\/fbfb_tune/.test(edited || ''), edited);
   await el(page, (bb) => bb._closeDrawer());
   await el(page, (bb, k) => bb._select(k), K);
-  await fbq(page, '.nodebar [data-act="tune"]').click();
-  await until(() => el(page, (b) => (b._dw.is('tune') && b._$.drawer.querySelector('.tune .tvals')) || null), 8000);
+  await barAct(page, 'tune');
+  await until(() => el(page, (b) => (b._dw.is('tune') && b._$.drawer.querySelector('.tune .tlines')) || null), 8000);
   const first = await el(page, (b) => ({
-    head: (b._$.drawer.querySelector('.tune .tpinned h4') || {}).textContent, title: b._$.drawer.querySelector('.dtitle').textContent,
-    status: (b._$.drawer.querySelector('.dhead .fbtag') || {}).textContent,
-    vals: [...b._$.drawer.querySelectorAll('.tune .tpinned .tfld')].map((x) => x.dataset.fp.split('|')[1]),
-    ctx: (b._$.drawer.querySelector('.tune .tpinned .tctx') || {}).textContent,
-    steps: b._$.drawer.querySelectorAll('.tune .tstep').length, folds: [...b._$.drawer.querySelectorAll('.tune [data-act="tune-fold"]')].map((x) => x.dataset.v + ':' + x.getAttribute('aria-expanded')),
+    title: b._$.drawer.querySelector('.dtitle').textContent, status: (b._$.drawer.querySelector('.dhead .fbtag') || {}).textContent,
+    heads: [...b._$.drawer.querySelectorAll('.tune .tgrp h4')].map((h) => h.textContent),
+    lines: [...b._$.drawer.querySelectorAll('.tune .tline')].map((x) => [...x.querySelector('.tlt').childNodes].map((n) => (n.nodeType === 3 ? n.textContent : '[]')).join('')),
+    knobs: [...b._$.drawer.querySelectorAll('.tune .tline .tk')].map((x) => x.dataset.fp.split('|')[1]),
+    quiet: b._$.drawer.querySelectorAll('.tune .tline.quiet').length, pins: [...b._$.drawer.querySelectorAll('.tune .tline')].map((x) => { const l = x.lastElementChild; return l.matches('.tpin[data-act="tune-pin"]') ? l.getAttribute('aria-pressed') : 'none'; }).join(), inline: b._$.drawer.querySelectorAll('.tune .tline .tlt .tpin').length,
+    unit: (b._$.drawer.querySelector('.tune .tline .tnumk .tu') || {}).textContent, lead: (b._$.drawer.querySelector('.tune .tleadl') || {}).textContent,
     save: (b._$.drawer.querySelector('[data-act="tune-save"]') || {}).disabled, why: (b._$.drawer.querySelector('.tfoot .dreason') || {}).textContent,
-    ha: !!b._$.drawer.querySelector('.tune .tnav [data-act="tune-ha"]'), runs: !!b._$.drawer.querySelector('.tune .tnav [data-act="tune-runs"]'), frame: !!b._$.drawer.querySelector('iframe'),
+    old: b._$.drawer.querySelectorAll('.tune .tnav, .tune [data-act="tune-fold"], .tune [data-act="tune-cfg"], .tune [data-act="tune-runs"], .tune [data-act="tune-ha"], .tune .tstep, .tune .fbsw').length,
+    frame: !!b._$.drawer.querySelector('iframe'), add: !!b._$.drawer.querySelector('.tune [data-act="tune-add"]'), sets: b._$.drawer.querySelectorAll('.tune .tsets, .tune .tfld').length,
   }));
-  // 0.29.0 Quick Tune: nothing pinned, the values worth tuning (its times, durations and numbers) first; the rest folded
-  check('0.29.0 Tune opens on the values worth tuning (nothing pinned): its durations and numbers, each with its step under it',
-    first.head === 'Values worth tuning' && first.vals.join() === [['triggers', 0, 'for'], ['actions', 1, 'delay'], ['actions', 2, 'data', 'brightness_pct']].map((x) => JSON.stringify(x)).join() && /Movement Backyard/.test(first.ctx), first);
-  check('0.29.0 ... its name and status at the top, Edit in Home Assistant and Runs under it, More values and What it does folded',
-    first.title === 'Bed light: motion off' && first.status === 'On' && first.ha && first.runs && !first.frame && first.steps === 0 && first.folds.join() === 'more:false,logic:false', first);
+  // 0.37.0 (the Tune rework): the automation read as sentences, its numbers and times controls in them
+  check('0.37.0 Tune reads as what it does: When, Only if and Then, each step a sentence (0.29.0: a list of values under YAML\'s words)',
+    first.heads.join('|') === 'When|Only if|Then' && first.lines.length === 5 && first.lines[0] === 'Movement Backyard has been off for []' && /closed/i.test(first.lines[1]) && first.lines[3] === 'Wait []' && /Bed light, brightness pct \[\]$/i.test(first.lines[4]), first);
+  // (0.37.0rc2) one pin a line, the last thing on it (a column down the right edge), none inside the sentence
+  check('0.37.0 ... a control where each number and time is, in the order it happens, with its unit; every line has one pin, at its right edge; a step with nothing to tune is a quiet line',
+    first.knobs.join() === [['triggers', 0, 'for'], ['actions', 1, 'delay'], ['actions', 2, 'data', 'brightness_pct']].map((x) => JSON.stringify(x)).join() && first.pins === 'false,false,false,false,false' && first.inline === 0 && first.quiet === 2 && first.unit === '%', first);
+  check('0.37.0 ... its name and status at the top; none of the buttons the panel has already, no folds, no Configure, no step switches; its name, description and run mode under Settings (b10: always there)',
+    first.title === 'Bed light: motion off' && first.status === 'On' && first.old === 0 && !first.frame && first.add && first.sets === 4 && /Change a value where it is/.test(first.lead), first);
   check('0.24.0 ... Save is off until something changes, and says why', first.save && /Nothing changed/.test(first.why), first);
-  await fbq(page, '.drawer [data-act="tune-fold"][data-v="logic"]').click();
-  const logic = await until(() => el(page, (b) => (b._$.drawer.querySelectorAll('.tune .tstep').length && { steps: b._$.drawer.querySelectorAll('.tune .tstep').length, heads: [...b._$.drawer.querySelectorAll('.tune .tgrp h5')].map((h) => h.textContent), sentence: b._$.drawer.querySelector('.tune .tstep .tst').textContent, vals: b._$.drawer.querySelectorAll('.tune .tstep input').length }) || null), 3000);
-  check('0.29.0 What it does: each step in words under When, Only if and Then, switches and no second copy of the values',
-    logic.steps === 5 && logic.heads.join('|') === 'When|Only if|Then' && /off/i.test(logic.sentence) && logic.vals === 0, logic);
 
   // a duration (the trigger's for), a step switched off (the condition), a service's number (brightness)
   const inp = (pathArr, extra = '') => `.tune [data-p='${JSON.stringify(pathArr)}']${extra}`;
   const put = (sel, v) => el(page, (bb, [s, val]) => { const i = bb._$.drawer.querySelector(s); if (!i) return false; i.focus(); i.value = val; i.dispatchEvent(new Event('input', { bubbles: true, composed: true })); return true; }, [sel, v]);
-  check('0.24.0 a duration is three fields (h, min, s)', await put(inp(['triggers', 0, 'for'], '[data-u="m"]'), '10'), null);
-  await fbq(page, `.drawer .tune [data-act="tune-on"][data-p='${JSON.stringify(['conditions', 0])}']`).click();
+  const dur0 = await el(page, (bb, sel) => { const g = bb._$.drawer.querySelector(sel).closest('.tdur'), n = g.querySelector('[data-u="n"]'), u = g.querySelector('[data-u="unit"]'); return { one: g.classList.contains('tdone'), n: n && n.value, unit: u && u.value, boxes: g.querySelectorAll('input').length }; }, inp(['triggers', 0, 'for']));
+  check('0.37.0 a duration is one number and its unit (0.24.0: always hours, minutes and seconds)', dur0.one && dur0.n === '5' && dur0.unit === 'm' && dur0.boxes === 1 && await put(inp(['triggers', 0, 'for'], '[data-u="n"]'), '10'), dur0);
+  const cm = await stepMenu(page, ['conditions', 0]);
+  check('0.37.0 a step is switched off from its own menu (0.24.0: a switch on every step)', cm.filter((x) => x.act === 'tune-on').length === 1 && /Switch this step off/.test(cm.find((x) => x.act === 'tune-on').text), cm);
+  await stepAct(page, ['conditions', 0], 'tune-on');
   await until(() => el(page, (bb) => (bb._tune.cur && bb._tune.cur.items[0].draft.conditions[0].enabled === false) || null), 3000);
   check('0.24.0 a service\'s number is tuned in place', await put(inp(['actions', 2, 'data', 'brightness_pct']), '60'), null);
-  const mid = await el(page, (bb) => ({ draft: bb._tune.cur.items[0].draft, count: (bb._$.drawer.querySelector('.tfoot .tcount') || {}).textContent, save: bb._$.drawer.querySelector('[data-act="tune-save"]').disabled, ed: bb._$.drawer.querySelectorAll('.tune .tfld.ed').length, off: bb._$.drawer.querySelectorAll('.tune .tstep.off').length }));
+  const mid = await el(page, (bb) => ({ draft: bb._tune.cur.items[0].draft, count: (bb._$.drawer.querySelector('.tfoot .tcount') || {}).textContent, save: bb._$.drawer.querySelector('[data-act="tune-save"]').disabled, ed: bb._$.drawer.querySelectorAll('.tune .tk.ed').length, off: bb._$.drawer.querySelectorAll('.tune .tline.off').length, tag: (bb._$.drawer.querySelector('.tune .tline.off .fbtag') || {}).textContent, menu: null }));
+  mid.menu = await stepMenu(page, ['conditions', 0]);
   check('0.24.0 ... each written the way it was (a "HH:MM:SS" duration stays one), the switch as enabled: false', mid.draft.triggers[0].for === '00:10:00' && mid.draft.conditions[0].enabled === false && mid.draft.actions[2].data.brightness_pct === 60, mid.draft);
-  check('0.24.0 ... the count of changes, Save on, what\'s edited marked, the step off shown dashed', /3 changes/.test(mid.count) && !mid.save && mid.ed === 2 && mid.off === 1, mid);
+  check('0.24.0 ... the count of changes, Save on, what\'s edited marked, the step off said Off with the way to switch it on again', /3 changes/.test(mid.count) && !mid.save && mid.ed === 2 && mid.off === 1 && mid.tag === 'Off' && /Switch this step on/.test((mid.menu.find((x) => x.act === 'tune-on') || {}).text), mid);
 
   // Try in sandbox: the unsaved values run; ← comes back with them
   await fbq(page, '.drawer [data-act="tune-try"]').click();
@@ -5100,7 +5154,7 @@ test('0.24.0 Tune panel: edit in place, Try in sandbox and back, Save and Undo, 
   check('0.24.0 ... with a way back to the changes, and no "not saved" toast for its own sandbox', sb.back && !/aren't saved/.test(sb.toast), sb);
   await fbq(page, '.drawer [data-act="tune-back"]').click();
   await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._$.drawer.querySelector('.tune .tdur')) || null), 8000);
-  const back = await el(page, (bb) => ({ draft: bb._tune.cur.items[0].draft, count: (bb._$.drawer.querySelector('.tfoot .tcount') || {}).textContent, m: bb._$.drawer.querySelector('.tune .tdur [data-u="m"]').value }));
+  const back = await el(page, (bb) => ({ draft: bb._tune.cur.items[0].draft, count: (bb._$.drawer.querySelector('.tfoot .tcount') || {}).textContent, m: bb._$.drawer.querySelector('.tune .tdur [data-u="n"]').value }));
   check('0.24.0 ... ← brings the panel back with the changes as they were', back.draft.triggers[0].for === '00:10:00' && /3 changes/.test(back.count) && back.m === '10', back);
 
   // closed with changes: kept, and said so; opened again, they're there
@@ -5117,16 +5171,16 @@ test('0.24.0 Tune panel: edit in place, Try in sandbox and back, Save and Undo, 
   const want = JSON.parse(stored0); want.triggers[0].for = '00:10:00'; want.conditions[0].enabled = false; want.actions[2].data.brightness_pct = 60;
   check('0.24.0 Save writes what changed and everything else exactly as it was read (keys, their order, the mapping delay)', JSON.stringify(fake.autos[uid]) === JSON.stringify(want), fake.autos[uid]);
   const after = await until(() => el(page, (bb) => (bb._undoStack.length && !bb._tune.drafts.size && { top: bb._undoStack[bb._undoStack.length - 1].text, n: bb._undoStack.length, save: bb._$.drawer.querySelector('[data-act="tune-save"]').disabled }) || null), 5000);
-  check('0.24.0 ... one undo step, named for it; the panel shows no changes now', !!after && after.n === 1 && /Tune Bed light: motion off/.test(after.top) && after.save, after);
+  check('0.24.0 ... one undo step, named for it; the panel shows no changes now', !!after && after.n === 1 && /Edit Bed light: motion off/.test(after.top) && after.save, after);
   await el(page, (bb) => bb._undo());
   await until(() => (JSON.stringify(fake.autos[uid]) === stored0) || null, 8000);
   check('0.24.0 Undo puts the saved config back exactly', JSON.stringify(fake.autos[uid]) === stored0, fake.autos[uid]);
   await fake.emit('automation_reloaded', {});
-  const followed = await until(() => el(page, (bb) => (bb._tune.cur && bb._tune.cur.items[0].base.triggers[0].for === '00:05:00' && bb._$.drawer.querySelector('.tune .tdur [data-u="m"]').value === '5') || null), 6000).catch(() => null);
+  const followed = await until(() => el(page, (bb) => (bb._tune.cur && bb._tune.cur.items[0].base.triggers[0].for === '00:05:00' && bb._$.drawer.querySelector('.tune .tdur [data-u="n"]').value === '5') || null), 6000).catch(() => null);
   check('0.24.0 ... and the panel follows what\'s stored', !!followed, await el(page, (bb) => bb._tune.cur && bb._tune.cur.items[0].base.triggers[0]));
 
   // a change made elsewhere while changes are pending: never saved over
-  await put(inp(['actions', 1, 'delay'], '[data-u="s"]'), '45');
+  await put(inp(['actions', 1, 'delay'], '[data-u="n"]'), '45');
   await api(page, 'POST', 'config/automation/config/' + uid, Object.assign({}, JSON.parse(stored0), { alias: 'Bed light: changed elsewhere' }));
   await fake.emit('automation_reloaded', {});
   const stale = await until(() => el(page, (bb) => (bb._tune.cur && bb._tune.cur.items[0].stale && { note: (bb._$.drawer.querySelector('.tune .twarn') || {}).textContent, save: bb._$.drawer.querySelector('[data-act="tune-save"]').disabled }) || null), 6000).catch(() => null);
@@ -5136,7 +5190,7 @@ test('0.24.0 Tune panel: edit in place, Try in sandbox and back, Save and Undo, 
   check('0.24.0 ... Discard shows what\'s stored now', !!fresh, fresh);
   check('0.24.0 ... nothing was saved over it', fake.autos[uid].alias === 'Bed light: changed elsewhere' && fake.autos[uid].actions[1].delay.seconds === 30, fake.autos[uid]);
   // and one changed elsewhere with nothing heard of it (no reload event): Save looks before it writes
-  await put(inp(['actions', 1, 'delay'], '[data-u="s"]'), '50');
+  await put(inp(['actions', 1, 'delay'], '[data-u="n"]'), '50');
   fake.autos[uid] = Object.assign({}, JSON.parse(JSON.stringify(fake.autos[uid])), { alias: 'Bed light: changed unheard' });
   await fbq(page, '.drawer [data-act="tune-save"]').click();
   const unheard = await until(() => el(page, (bb) => (bb._tune.cur && bb._tune.cur.items[0].stale) || null), 6000).catch(() => null);
@@ -5146,15 +5200,15 @@ test('0.24.0 Tune panel: edit in place, Try in sandbox and back, Save and Undo, 
 
   // Organize only: tune and try, not save
   await el(page, (bb) => { bb._fbMode = 'organise'; });
-  await put(inp(['triggers', 0, 'for'], '[data-u="m"]'), '7');
+  await put(inp(['triggers', 0, 'for'], '[data-u="n"]'), '7');
   const org = await el(page, (bb) => ({ save: bb._$.drawer.querySelector('[data-act="tune-save"]').disabled, why: (bb._$.drawer.querySelector('.tfoot .dreason') || {}).textContent, tryOn: !!bb._$.drawer.querySelector('[data-act="tune-try"]') }));
   check('0.24.0 Organize only: Try in sandbox still there, Save off with the reason', org.save && /Full manager/.test(org.why) && org.tryOn, org);
   await el(page, (bb) => { bb._fbMode = 'full'; bb._tuneDiscard(); });
 
-  // Open in Home Assistant: the editor in the drawer; nothing pending, no toast
-  await fbq(page, '.drawer .tnav [data-act="tune-ha"]').click();
+  // Edit, the panel's own (0.37.0: Tune has no second one): the editor in the drawer; nothing pending, no toast
+  await fbq(page, '.drawer .iacts [data-act="open"]').click();
   const ha = await until(() => el(page, (bb) => (bb._dw.is('frame') && { url: bb._dw.state.url, toast: bb._$.toast.hidden ? '' : bb._$.toast.textContent }) || null), 5000);
-  check('0.24.0 Open in Home Assistant opens its editor in the drawer, watched for Undo', /\/config\/automation\/edit\/fbfb_tune/.test(ha.url) && !/aren't saved/.test(ha.toast) && !!(await el(page, (bb) => !!bb._ew.get('automation:fbfb_tune'))), ha);
+  check('0.24.0 (0.37.0) Edit from Tune opens Home Assistant\'s editor in the drawer, watched for Undo', /\/config\/automation\/edit\/fbfb_tune/.test(ha.url) && !/aren't saved/.test(ha.toast) && !!(await el(page, (bb) => !!bb._ew.get('automation:fbfb_tune'))), ha);
   // 0.24.0's drawer service: Problems opened over the editor ends its watch (it stayed on before)
   await el(page, (bb) => bb._openProblems());
   await until(() => el(page, (bb) => !bb._ew.get('automation:fbfb_tune') || null), 4000).catch(() => null);
@@ -5177,8 +5231,10 @@ test('0.24.0 Tune panel: a blueprint\'s inputs, and one set up in YAML', async (
   fake.bpSubstitute = (m) => { asked.push(m); return { substituted_config: { triggers: [{ trigger: 'state', entity_id: m.input.motion_entity, from: 'off', to: 'on' }], actions: [{ action: 'light.turn_on', target: m.input.light_target }, { delay: m.input.no_motion_wait }], mode: 'restart' } }; };
   await editBox(page, BP);
   await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._$.drawer.querySelector('.tune .tbpf')) || null), 8000);
-  const v = await el(page, (bb) => ({ note: (bb._$.drawer.querySelector('.tune .tnote') || {}).textContent, labels: [...bb._$.drawer.querySelectorAll('.tune .tpinned .tbpf .fbl')].map((x) => x.textContent), folds: [...bb._$.drawer.querySelectorAll('.tune [data-act="tune-fold"]')].map((x) => x.dataset.v) }));
-  check('0.24.0 a blueprint automation shows its inputs (named by the blueprint) first, its settings folded, no steps', /Motion-activated Light/.test(v.note) && v.labels.includes('Wait time') && v.folds.join() === 'more', v);
+  const v = await el(page, (bb) => ({ note: (bb._$.drawer.querySelector('.tune .tnote') || {}).textContent, labels: [...bb._$.drawer.querySelectorAll('.tune .town .tbpf .fbl')].map((x) => x.textContent), pins: bb._$.drawer.querySelectorAll('.tune .town .tbpf [data-act="tune-pin"]').length,
+    lines: bb._$.drawer.querySelectorAll('.tune .tline, .tune .tgrp').length, own: bb._$.drawer.querySelectorAll('.tune .tgrp, .tune .tline [data-act="tune-st-open"], .tune .taddbox').length, sets: bb._$.drawer.querySelectorAll('.tune .tsets').length, add: !!bb._$.drawer.querySelector('.tune [data-act="tune-add"]') }));
+  check('0.24.0 (0.37.0) a blueprint automation shows its inputs (named by the blueprint), a pin on each; its name and description under Settings; no steps of its own to change',
+    /Motion-activated Light/.test(v.note) && v.labels.includes('Wait time') && v.pins === v.labels.length && v.own === 0 && v.sets === 1 && !v.add, v);
   await el(page, (bb) => { const i = bb._$.drawer.querySelector(`.tune [data-p='${JSON.stringify(['use_blueprint', 'input', 'no_motion_wait'])}']`); const t = bb._tuneItemOf(i.dataset.k); bb._tuneSet(t, bb._tuneFieldOf(t, i.dataset.p), 300); });
   await fbq(page, '.drawer [data-act="tune-try"]').click();
   await until(() => el(page, (bb) => (bb._dw.is('sandbox') && bb._sbx && bb._sbx.eng) || null), 10000);
@@ -5198,11 +5254,10 @@ test('0.24.0 Tune panel: a blueprint\'s inputs, and one set up in YAML', async (
   await el(page, (bb) => { bb._store.changed('reg'); bb._store.changed('cfg:'); return bb._reload(); });
   await until(() => el(page, (bb, k) => (bb._model && bb._model.nodes.has(k)) || null, Y), 8000);
   await editBox(page, Y);
-  await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._tune.cur && bb._tune.cur.items[0].ro && bb._$.drawer.querySelector('.tune .tvals')) || null), 8000);
-  await el(page, (bb) => { if (!(bb._tune.open || {}).logic) bb._tuneFold('logic'); });
-  const y = await el(page, (bb) => ({ cfg: !!bb._$.drawer.querySelector('[data-act="tune-cfg"]'), status: (bb._$.drawer.querySelector('.dhead .fbtag') || {}).textContent, note: (bb._$.drawer.querySelector('.tune .tnote') || {}).textContent, save: bb._$.drawer.querySelector('[data-act="tune-save"]').disabled, why: (bb._$.drawer.querySelector('.tfoot .dreason') || {}).textContent, tryOn: !!bb._$.drawer.querySelector('[data-act="tune-try"]'), off: [...bb._$.drawer.querySelectorAll('.tune input, .tune .fbsw')].every((x) => x.disabled) }));
-  check('0.24.0 one set up in YAML is shown, said so, every field and switch off, no Try, Save off with the reason', /Set up in YAML/.test(y.note) && y.save && /YAML/.test(y.why) && !y.tryOn && y.off, y);
-  check('0.29.0 ... marked Read only, with no Configure', y.status === 'Read only' && !y.cfg, y);
+  await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._tune.cur && bb._tune.cur.items[0].ro && bb._$.drawer.querySelector('.tune .tlines')) || null), 8000);
+  const y = await el(page, (bb) => ({ cfg: bb._$.drawer.querySelectorAll('.tune [data-act="tune-pin"], .tune [data-act="tune-add"], .tune [data-act="tune-step"]').length, knobs: bb._$.drawer.querySelectorAll('.tune .tline .tk').length, status: (bb._$.drawer.querySelector('.dhead .fbtag') || {}).textContent, note: (bb._$.drawer.querySelector('.tune .tnote') || {}).textContent, save: bb._$.drawer.querySelector('[data-act="tune-save"]').disabled, why: (bb._$.drawer.querySelector('.tfoot .dreason') || {}).textContent, tryOn: !!bb._$.drawer.querySelector('[data-act="tune-try"]'), off: [...bb._$.drawer.querySelectorAll('.tune input, .tune select')].every((x) => x.disabled) }));
+  check('0.24.0 one set up in YAML is shown, said so, every field off, no Try, Save off with the reason', /Set up in YAML/.test(y.note) && y.save && /YAML/.test(y.why) && !y.tryOn && y.off && y.knobs === 1, y);
+  check('0.29.0 (0.37.0) ... marked Read only, with no pins, nothing to add and no step to switch', y.status === 'Read only' && y.cfg === 0, y);
   check('0.24.0 blueprint and YAML: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
@@ -5227,32 +5282,38 @@ test('0.24.0 Tune: More menu, a helper\'s settings, pins and the function\'s Tun
 
   // More: the rest, for what the box is
   await el(page, (bb, k) => bb._select(k), K);
-  await fbq(page, '.nodebar [data-act="node-more"]').click();
+  await moreMenu(page);
   const menu = await el(page, (bb) => [...bb._$.board.querySelectorAll('.menu [data-act], .menu .msep')].map((x) => x.dataset.act || '|'));
-  check('0.24.0 More on an automation: traces and Where used, then watch, then turn off, Replace, then keep and remove, then delete, in groups',
-    ['trace', 'impact', 'watch', 'toggle', 'rep-box', 'keep', 'remove', 'delete'].every((a) => menu.includes(a)) && menu.filter((x) => x === '|').length >= 3 && !menu.includes('ts-inspect') && !menu.includes('tune'), menu);
+  check('0.24.0 More on an automation: traces, then watch, Replace, then keep and remove, then delete, in groups (0.37.0: Where used is its Uses tab, Turn off a button)',
+    ['trace', 'watch', 'rep-box', 'keep', 'remove', 'delete'].every((a) => menu.includes(a)) && menu.filter((x) => x === '|').length >= 3 && !menu.includes('ts-inspect') && !menu.includes('tune') && !menu.includes('impact') && !menu.includes('toggle') && menu[0] !== '|' && menu[menu.length - 1] !== '|', menu);
   await page.keyboard.press('Escape');
   await el(page, (bb, k) => bb._select(k), TM);
-  const tbar = await el(page, (bb) => [...bb._$.nodebar.querySelectorAll('button[data-act]')].map((x) => x.dataset.act));
-  check('0.24.0 a UI helper\'s bar: Edit (its settings), Tune, History, More', tbar.join() === 'edit,tune,history,node-more', tbar);
+  await panelFor(page);
+  const tbar = await el(page, (bb) => ({ acts: [...bb._$.drawer.querySelectorAll('.iacts button[data-act]')].map((x) => x.dataset.act).join(), tabs: [...bb._$.drawer.querySelectorAll('.itabs [role="tab"]')].map((x) => x.dataset.v).join() }));
+  await moreMenu(page);
+  const tmenu = await el(page, (bb) => [...bb._$.board.querySelectorAll('.menu [data-act]')].map((x) => x.dataset.act));
+  await page.keyboard.press('Escape');
+  check('0.24.0 (0.37.0) a UI helper\'s panel: Edit (its settings) first and More; Tune and History are tabs; Home Assistant\'s own history is in More', /^edit(,test)?,node-more$/.test(tbar.acts) && tbar.tabs === 'overview,tune,history,uses' && tmenu.includes('history'), { tbar, tmenu });
   await el(page, (bb, k) => bb._select(k), K);
-  await fbq(page, '.nodebar [data-act="runs-item"]').click();
-  const runs = await until(() => el(page, (bb) => (bb._dw.is('runs') && { key: bb._dw.state.key, title: bb._$.drawer.querySelector('.dtitle').textContent }) || null), 5000);
-  check('0.24.0 Runs on an automation\'s bar lists its own runs', runs.key === K && /Hall motion off/.test(runs.title), runs);
+  await barAct(page, 'runs-item');
+  const runs = await until(() => el(page, (bb) => (bb._dw.is('debug') && bb._dbg && bb._dbg.only && bb._$.drawer.querySelector('.donly').textContent && { key: bb._dbg.only, tab: bb._dbgFlt, only: bb._$.drawer.querySelector('.donly').textContent }) || null), 8000);
+  check('0.24.0 Runs on an automation\'s bar lists its own runs (0.37.0: History, narrowed to it, on its Runs)', runs.key === K && runs.tab === 'run' && /Hall motion off/.test(runs.only), runs);
 
   // Tune on the helper: its settings, the duration in its own form, tried in the sandbox, saved and undone
   await el(page, (bb, k) => bb._select(k), TM);
-  await fbq(page, '.nodebar [data-act="tune"]').click();
+  await barAct(page, 'tune');
   await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._$.drawer.querySelector('.tune .tdur')) || null), 8000);
   const put = (sel, v) => el(page, (bb, [s, val]) => { const i = bb._$.drawer.querySelector(s); if (!i) return false; i.focus(); i.value = val; i.dispatchEvent(new Event('input', { bubbles: true, composed: true })); return true; }, [sel, v]);
   const inp = (k, p, extra = '') => `.tune [data-k="${k}"][data-p='${JSON.stringify(p)}']${extra}`;
-  await put(inp(TM, ['duration'], '[data-u="m"]'), '10');
+  await put(inp(TM, ['duration'], '[data-u="n"]'), '10');
   const hd = await el(page, (bb) => bb._tune.cur.items[0].draft);
   check('0.24.0 a helper\'s duration is tuned, written as it was ("00:10:00")', hd.duration === '00:10:00' && hd.name === 'Tune timer', hd);
-  await fbq(page, '.drawer [data-act="tune-cfg"]').click();
-  await fbq(page, `.drawer .tcfg [data-act="tune-pin"][data-k="${TM}"][data-sig="h#duration"]`).click();
-  await fbq(page, '.drawer .tfoot [data-act="tune-cfg-back"]').click();
-  check('0.24.0 a value pinned is kept in the function\'s layout (shared), and undoable', await el(page, (bb, [l, k]) => (bb._layout(l).pins || []).some((p) => p.k === k && p.sig === 'h#duration') && /Pin a value/.test(bb._undoStack[bb._undoStack.length - 1].text), [lid, TM]), null);
+  const hv = await el(page, (bb) => ({ rows: [...bb._$.drawer.querySelectorAll('.tune .town .tfld')].map((x) => x.dataset.fp.split('|')[1]), cfg: !!bb._$.drawer.querySelector('[data-act="tune-cfg"]'), pins: bb._$.drawer.querySelectorAll('.tune .town [data-act="tune-pin"]').length }));
+  check('0.37.0 a helper\'s Tune is its settings, a pin on each (b10: its name and its icon among them); no Configure screen', hv.rows.join() === '["name"],["duration"],["restore"],["icon"]' && hv.pins === 4 && !hv.cfg, hv);
+  await fbq(page, `.drawer .tune [data-act="tune-pin"][data-k="${TM}"][data-sig="h#duration"]`).click();
+  const pinned1 = await el(page, (bb, k) => { const x = bb._$.drawer.querySelector(`.tune [data-act="tune-pin"][data-k="${k}"][data-sig="h#duration"]`); return { pressed: x.getAttribute('aria-pressed'), on: x.classList.contains('on'), focus: bb.shadowRoot.activeElement === x, draft: bb._tune.cur.items[0].draft.duration }; }, TM);
+  check('0.37.0 a pin is pressed where the value is: it says so, keeps the focus, and what was typed stays', pinned1.pressed === 'true' && pinned1.on && pinned1.focus && pinned1.draft === '00:10:00', pinned1);
+  check('0.24.0 a value pinned is kept in the function\'s layout (shared), and undoable', await el(page, (bb, [l, k]) => (bb._layout(l).pins || []).some((p) => p.k === k && p.sig === 'h#duration') && /Pin a step or a value/.test(bb._undoStack[bb._undoStack.length - 1].text), [lid, TM]), null);
   await fbq(page, '.drawer [data-act="tune-try"]').click();
   await until(() => el(page, (bb) => (bb._dw.is('sandbox') && bb._sbx && bb._sbx.eng) || null), 10000);
   const sbt = await el(page, (bb, k) => (bb._sbx.eng.get(k) || {}).attributes, TM);
@@ -5270,9 +5331,8 @@ test('0.24.0 Tune: More menu, a helper\'s settings, pins and the function\'s Tun
 
   // pins in the automation, then the function's Tune with both parts
   await editBox(page, K);
-  await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._$.drawer.querySelector('.tune .tvals')) || null), 8000);
-  await fbq(page, '.drawer [data-act="tune-cfg"]').click();
-  const sigs = await el(page, (bb) => [...bb._$.drawer.querySelectorAll('.tcfg [data-act="tune-pin"]')].map((b) => b.dataset.sig));
+  await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._$.drawer.querySelector('.tune .tlines')) || null), 8000);
+  const sigs = await el(page, (bb) => [...bb._$.drawer.querySelectorAll('.tune .tline [data-act="tune-pin"]')].map((b) => b.dataset.sig));
   const forSig = sigs.find((x) => /#for$/.test(x)), briSig = sigs.find((x) => /#data\.brightness_pct$/.test(x));
   check('0.24.0 a value\'s pin names its step by what it is, not where it is or its value', !!forSig && !!briSig && !/\d+>|"0"|00:05/.test(forSig) && /binary_sensor\.movement_backyard/.test(forSig), sigs);
   await fbq(page, `.drawer [data-act="tune-pin"][data-sig="${forSig}"]`).click();
@@ -5280,10 +5340,12 @@ test('0.24.0 Tune: More menu, a helper\'s settings, pins and the function\'s Tun
   await el(page, (bb) => bb._closeDrawer());
   await fbq(page, '.tools [data-act="fn-tune"]').click();
   await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._dw.state.fn && bb._$.drawer.querySelectorAll('.tune .tfn').length === 2) || null), 8000);
-  const fnv = await el(page, (bb) => ({ secs: [...bb._$.drawer.querySelectorAll('.tune .tfn h4')].map((h) => h.textContent), fields: bb._$.drawer.querySelectorAll('.tune .tfn .tfld').length, labels: [...bb._$.drawer.querySelectorAll('.tune .tfn .tfl')].map((x) => [...x.children].map((c) => c.textContent).join(' / ')) }));
-  check('0.24.0 Tune in the toolbar: the function\'s pinned values, a section per part, each value said with its step', fnv.secs.join('|') === 'Tune timer|Hall motion off' && fnv.fields === 3 && fnv.labels.some((x) => /^For \/ Movement Backyard/.test(x)), fnv);
-  await put(inp(K, ['triggers', 0, 'for'], '[data-u="m"]'), '15');
-  await put(inp(TM, ['duration'], '[data-u="m"]'), '20');
+  const fnv = await el(page, (bb) => ({ secs: [...bb._$.drawer.querySelectorAll('.tune .tfn h4')].map((h) => h.textContent), fields: bb._$.drawer.querySelectorAll('.tune .tfn .tfld, .tune .tfn .tvc').length, lines: [...bb._$.drawer.querySelectorAll('.tune .tfn .tvc .tlt')].map((x) => [...x.childNodes].map((n) => (n.nodeType === 3 ? n.textContent : '[]')).join('')),
+    pins: [...bb._$.drawer.querySelectorAll('.tune .tfn [data-act="tune-pin"]')].map((x) => x.getAttribute('aria-pressed')).join(), sup: bb._$.drawer.querySelectorAll('.tune .tsup').length, open: [...bb._$.drawer.querySelectorAll('.tune .tfn [data-act="tune-open"]')].map((x) => x.textContent).join('|') }));
+  check('0.24.0 (0.37.0) Tune in the toolbar: the function\'s pinned values, a section per part with the way to all its values, each value in its step\'s sentence with its pin pressed', fnv.secs.join('|') === 'Tune timer|Hall motion off' && fnv.fields === 3
+    && fnv.lines.join('|') === 'Movement Backyard has been off for []|Turn on Bed Light, brightness pct []' && fnv.pins === 'true,true,true' && fnv.sup === 0 && fnv.open === 'All of it|All of it', fnv);
+  await put(inp(K, ['triggers', 0, 'for'], '[data-u="n"]'), '15');
+  await put(inp(TM, ['duration'], '[data-u="n"]'), '20');
   await fbq(page, '.drawer [data-act="tune-review"]').click();
   const rev = await el(page, (bb) => ({ n: bb._$.drawer.querySelector('[data-act="tune-review"]').textContent, items: [...bb._$.drawer.querySelectorAll('.trev li')].map((x) => x.textContent) }));
   check('0.24.0 Review: what changes, in words, before saving', /2 changes/.test(rev.n) && rev.items.some((x) => /Hall motion off: .*For: 5 min → 15 min/.test(x)) && rev.items.some((x) => /Tune timer: Duration: 5 min → 20 min/.test(x)), rev);
@@ -5292,10 +5354,10 @@ test('0.24.0 Tune: More menu, a helper\'s settings, pins and the function\'s Tun
   const both = await el(page, (bb, [a, b]) => ({ cfg: (bb._sbx.eng.items.get(a) || {}).cfg, t: (bb._sbx.eng.get(b) || {}).attributes, back: !!bb._$.drawer.querySelector('[data-act="tune-back"]') }), [K, TM]);
   check('0.24.0 ... tried together in the sandbox', both.cfg && both.cfg.triggers[0].for === '00:15:00' && both.t && both.t.duration === '0:20:00' && both.back, both);
   await fbq(page, '.drawer [data-act="tune-back"]').click();
-  await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._dw.state.fn && bb._tune.cur && bb._tune.cur.items.length === 2) || null), 8000);
+  await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._dw.state.fn && bb._tune.cur && bb._tune.cur.items.filter((t) => bb._tuneDirty(t)).length === 2) || null), 8000);
   await fbq(page, '.drawer [data-act="tune-save"]').click();
   await until(() => (fake.autos[uid].triggers[0].for === '00:15:00' && item().duration === '00:20:00') || null, 8000);
-  const st1 = await until(() => el(page, (bb) => (bb._undoStack.length && /Tune 2 parts of Garage/.test(bb._undoStack[bb._undoStack.length - 1].text) && bb._undoStack[bb._undoStack.length - 1].text) || null), 5000).catch(() => null);
+  const st1 = await until(() => el(page, (bb) => (bb._undoStack.length && /Edit 2 parts of Garage/.test(bb._undoStack[bb._undoStack.length - 1].text) && bb._undoStack[bb._undoStack.length - 1].text) || null), 5000).catch(() => null);
   check('0.24.0 ... saved together, as one Undo step', !!st1 && fake.autos[uid].triggers[0].for === '00:15:00' && item().duration === '00:20:00', { st1, a: fake.autos[uid].triggers[0], t: item() });
   await el(page, (bb) => bb._undo());
   await until(() => (fake.autos[uid].triggers[0].for === '00:05:00' && item().duration === '00:05:00') || null, 8000);
@@ -5307,7 +5369,7 @@ test('0.24.0 Tune: More menu, a helper\'s settings, pins and the function\'s Tun
   await el(page, (bb) => { bb._closeDrawer(); bb._store.changed('cfg:'); });
   await fbq(page, '.tools [data-act="fn-tune"]').click();
   await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._dw.state.fn && bb._$.drawer.querySelectorAll('.tune .tfn').length === 2) || null), 8000);
-  const moved = await el(page, (bb, k) => { const i = bb._$.drawer.querySelector(`.tune [data-k="${k}"][data-u="m"]`); return { p: i && i.dataset.p, m: i && i.value, gone: bb._$.drawer.querySelectorAll('.tune .fbrow').length }; }, K);
+  const moved = await el(page, (bb, k) => { const i = bb._$.drawer.querySelector(`.tune [data-k="${k}"][data-u="n"]`); return { p: i && i.dataset.p, m: i && i.value, gone: bb._$.drawer.querySelectorAll('.tune .fbrow').length }; }, K);
   check('0.24.0 a pin follows its step when another is added before it and its value changes', moved.p === JSON.stringify(['triggers', 1, 'for']) && moved.m === '7' && moved.gone === 0, moved);
   check('0.24.0 Tune with helpers, pins and the function\'s panel: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
@@ -5344,8 +5406,8 @@ test('0.23.2 click away closes the drawer; Node-RED\'s page; an unchanged snapsh
   const two = { a, b: await el(page, (bb) => bb._snaps.take('open')) };
   check('0.23.2 an On opening snapshot of an unchanged home isn\'t kept twice, but is marked checked', two.a.stored && !two.b.stored && two.b.snapshot.id === two.a.snapshot.id && two.b.snapshot.checked >= two.a.snapshot.at, two);
   await el(page, (bb) => bb._snapOpen());
-  const rowText = await until(() => el(page, (bb, id) => { const r = bb._$.modal.querySelector(`.snapdlg [data-key="${id}"]`); return (r && r.textContent) || null; }, two.a.snapshot.id), 5000).catch(() => '');
-  check('0.23.2 ... and the Snapshots dialog says it was checked, unchanged', /unchanged when checked/.test(rowText || ''), rowText);
+  const rowText = await until(() => el(page, (bb, id) => { const r = bb._$.page.querySelector(`.snapdlg [data-key="${id}"]`); return (r && r.textContent) || null; }, two.a.snapshot.id), 5000).catch(() => '');
+  check('0.23.2 ... and the Snapshots dialog says it was checked, unchanged', /nothing had changed by/.test(rowText || ''), rowText);
   check('0.23.2 click away, Node-RED, checked: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
@@ -5382,9 +5444,9 @@ test('0.25.0 Home health: check every function, conflicts, helpers nothing uses,
   // (answers and events can come late: the board has heard of everything above before Home health reads it)
   await until(() => el(page, (b) => ['automation.hh_lamp_on', 'automation.hh_night', 'automation.hh_lamp_off', 'automation.hh_yaml', 'input_boolean.hh_forgotten', 'input_boolean.hh_on_dash', 'light.hh_lamp'].every((k) => b._hass.states[k]) && ['automation.hh_lamp_on', 'automation.hh_night', 'automation.hh_lamp_off'].every((k) => b._entMap.has(k)) || null), 20000);
 
-  await fbq(page, '.lfoot [data-act="hh-open"]').click();
-  await fbq(page, '.modal .hhdlg .fbsec[data-key="runs"]').waitFor({ timeout: 20000 });
-  const text = (key) => el(page, (b, k) => { const x = b._$.modal.querySelector(`.fbsec[data-key="${k}"]`); return x ? x.textContent.replace(/\s+/g, ' ') : ''; }, key);
+  await fbq(page, '.lnav [data-act="hh-open"]').click();
+  await fbq(page, '.page .hhdlg .fbsec[data-key="runs"]').waitFor({ state: 'attached', timeout: 20000 });
+  const text = (key) => el(page, (b, k) => { const x = b._$.page.querySelector(`.fbsec[data-key="${k}"]`); return x ? x.textContent.replace(/\s+/g, ' ') : ''; }, key);
   const conf = await text('conf');
   check('0.25.0 Home health: two automations starting from the same motion and pulling the lamp two ways are a conflict', /HH lamp \(light\.hh_lamp\) may be pulled two ways/.test(conf) && /HH lamp on turns it on/.test(conf) && /HH night turns it off/.test(conf) && /HH motion changes to/.test(conf), conf);
   check('0.25.0 ... the usual on and off from different causes isn\'t', !/HH lamp off/.test(conf), conf);
@@ -5399,21 +5461,50 @@ test('0.25.0 Home health: check every function, conflicts, helpers nothing uses,
 
   // check every function: progress, then the function that needs a look
   check('0.25.0 Check every function: offered for the functions with saved checks', /Check 1 function/.test(await text('run')), await text('run'));
-  await fbq(page, '.modal [data-act="hh-run"]').click();
+  await fbq(page, '.page [data-act="hh-run"]').click();
   await until(() => el(page, (b) => (b._hh && b._hh.run && b._hh.run.end) || null), 20000);
   const run = await text('run');
   check('0.25.0 ... the garage needs a look: one check failed', /1 function needs a look/.test(run) && /Garage/.test(run) && /1 check failed/.test(run), run);
   check('0.25.0 ... the run is kept with the Home Assistant version it ran on', await el(page, (b) => !!(b._data.ui.healthRun && b._data.ui.healthRun.ha && b._data.ui.healthRun.failed === 1)));
   check('0.25.0 ... and the failure is on the garage\'s Problems too', await el(page, (b, l) => b._checkProblems(l).some((p) => p.kind === 'c_failed'), garage));
-  await fbq(page, '.modal [data-act="hh-fn"]').click();
+  await fbq(page, '.page [data-act="hh-fn"]').click();
   check('0.25.0 ... its Problems open from there', await until(() => el(page, (b) => (b._dw.state && b._dw.state.mode === 'problems') || null), 5000).catch(() => false));
+
+  // (0.37.0) Home says it too: the garage's card first with its check to look at, and Home health's counts as ways in
+  check('0.37.0 the run keeps how each function did, for its card on Home', await el(page, (b, l) => { const f = (b._data.ui.healthRun.fns || {})[l]; return !!f && f.failed === 1 && f.unsure === 0; }, garage));
+  check('0.37.0 leaving the page for the function ended its look', await el(page, (b) => !b._hh && !b._page));
+  await fbq(page, '.lnav [data-act="go-home"]').click();
+  await until(() => el(page, (b) => (b._page && b._page.page === 'home' && b._$.page.querySelector('.hlook')) || null), 5000);
+  const hm = await el(page, (b) => { const c = b._$.page.querySelector('.hcard'); return { first: c.querySelector('.hcn').textContent, tag: (c.querySelector('.fbtag') || {}).textContent, foot: c.querySelector('.hcf').textContent,
+    look: b._$.page.querySelector('.hlook').textContent.replace(/\s+/g, ' '), tags: [...b._$.page.querySelectorAll('.hlook .hlk')].map((x) => [x.dataset.v, x.textContent]) }; });
+  check('0.37.0 Home: the function whose check failed is first, tagged (a failed check is one of its problems), its checks not called passed', /Garage/.test(hm.first) && hm.tag === '1 problem' && /saved checks?$/.test(hm.foot), hm);
+  check('0.37.0 the last run\'s time is said as a time of this year (it read milliseconds as seconds: the year 58924)', /Last checked/.test(hm.look) && !/\d{5}/.test(hm.look), hm.look);
+  check('0.37.0 Home: Worth a look has Home health\'s counts from the look just made, each a way into its section, and the last run',
+    hm.tags.some(([k, t]) => k === 'conf' && /^\d+ conflicts?$/.test(t)) && /1 function had a check fail/.test(hm.look) && !/counted once Home health has been opened/.test(hm.look), hm);
+  await fbq(page, '.page .hlook .hlk[data-v="runs"]').click();
+  await until(() => el(page, (b) => (b._page && b._page.page === 'health' && b._hh && b._hh.res) || null), 20000);
+  const tab = await el(page, (b) => ({ at: location.pathname, sel: (b._$.page.querySelector('.hhtabs [aria-selected="true"]') || {}).dataset, shown: [...b._$.page.querySelectorAll('.hhpanel:not([hidden])')].map((x) => x.dataset.key),
+    title: b._$.title.textContent.trim(), tabs: b._$.page.querySelectorAll('.hhtabs [role="tab"]').length, pick: !!b._$.page.querySelector('.hhsel') }));
+  check('0.37.0 a count on Home opens Home health on that section: its address, its tab chosen, only its section in sight',
+    tab.at === '/functions/-/health/runs' && tab.sel && tab.sel.v === 'runs' && tab.shown.join() === 'runs' && tab.title === 'Home health' && tab.tabs === 7 && tab.pick, tab);
+  const hist = await page.evaluate(() => history.length);
+  await fbq(page, '.page .hhtabs [data-v="orph"]').click();
+  await until(() => el(page, (b) => (b._page.parts[0] === 'unused') || null), 5000);
+  const tab2 = await el(page, (b) => ({ at: location.pathname, shown: [...b._$.page.querySelectorAll('.hhpanel:not([hidden])')].map((x) => x.dataset.key), kept: !!(b._hh && b._hh.res) }));
+  check('0.37.0 a section\'s address is a word, not the board\'s own short name for it', tab2.at === '/functions/-/health/unused' && !/orph/.test(tab2.at), tab2.at);
+  check('0.37.0 another tab is another address in the same place in history, with the look kept (nothing read again)',
+    tab2.at === '/functions/-/health/unused' && tab2.shown.join() === 'orph' && tab2.kept && (await page.evaluate(() => history.length)) === hist, { tab2, hist });
+  await page.goBack();
+  await until(() => el(page, (b) => (b._page && b._page.page === 'home') || null), 8000);
+  check('0.37.0 Back from Home health is Home, and its look is let go', await el(page, (b) => !b._hh && location.pathname === '/functions'));
+  await openFn(page, /garage/i);
 
   // Home Assistant updated since: the Tools button says so
   check('0.25.0 the Tools button is quiet while the version is the same', await el(page, (b) => !b._$.list.querySelector('[data-act="hh-open"].hhstale')));
   await el(page, (b) => { b._data.ui.healthRun.ha = '2020.1.0'; b._renderList(); });
   check('0.25.0 ... and marked, saying why, once Home Assistant was updated', await el(page, (b) => { const x = b._$.list.querySelector('[data-act="hh-open"].hhstale'); return !!x && /updated/.test(x.textContent + x.title); }));
-  await fbq(page, '.lfoot [data-act="hh-open"]').click();
-  await fbq(page, '.modal .hhdlg .fbsec[data-key="runs"]').waitFor({ timeout: 20000 });
+  await fbq(page, '.lnav [data-act="hh-open"]').click();
+  await fbq(page, '.page .hhdlg .fbsec[data-key="runs"]').waitFor({ state: 'attached', timeout: 20000 });
   check('0.25.0 ... and the dialog says from what to what', /updated from 2020.1.0 to/.test(await text('run')), await text('run'));
   // Cancel stops after the function in hand (the other functions get a check each, so there's more to do)
   await el(page, (b, g) => b._data.functions.filter((l) => l !== g).forEach((l) => b._setChecks(l, [{ id: 'hhmore', name: 'Time passes', at: Date.now(), start: {}, items: [], answers: [], steps: [{ op: 'advance', ms: 1000 }], expect: [] }])), garage);
@@ -5421,11 +5512,15 @@ test('0.25.0 Home health: check every function, conflicts, helpers nothing uses,
   await until(() => el(page, (b) => (b._hh && b._hh.run && b._hh.run.end) || null), 20000);
   check('0.25.0 Cancel stops after the function in hand, and says so', /Cancelled after/.test(await text('run')) && await el(page, (b) => b._data.ui.healthRun.ha === '2020.1.0'), await text('run'));
   // a conflict row's other side is in its ⋮, above the dialog; choosing it opens Home Assistant's editor
-  await fbq(page, '.modal .fbsec[data-key="conf"] [data-act="hh-more"]').click();
+  await fbq(page, '.page .fbsec[data-key="conf"] [data-act="hh-more"]').click();
   await fbq(page, '.menu [data-act="hh-edit"]').click({ timeout: 3000 }).catch(() => {});
   await until(() => el(page, (b) => (b._$.modal.hidden && b._dw.state && b._dw.state.mode === 'frame') || null), 5000);
   const opened = await el(page, (b) => (b._dw.state && b._dw.state.url) || JSON.stringify({ hidden: b._$.modal.hidden, st: b._dw.state, menu: !!b._menuEl }));
   check('0.25.0 a row\'s ⋮ opens above the dialog, and Edit there opens Home Assistant\'s editor for that side', /\/config\/automation\/edit\/hh_night$/.test(String(opened)), opened);
+  // (0.37.0rc3: Home health is a page now, so the rule for a menu opened from a dialog is asked of a dialog)
+  const over = await el(page, (b) => { const m = b._$.modal, was = [m.hidden, m.innerHTML]; m.hidden = false; m.innerHTML = '<div class="dlg"><button class="x">x</button></div>'; b._menu(m.querySelector('.x'), [{ act: 'close', text: 'x' }]);
+    const r = { z: +getComputedStyle(b._menuEl).zIndex, zm: +getComputedStyle(m).zIndex }; b._closeMenu(); m.innerHTML = was[1]; m.hidden = was[0]; return r; });
+  check('0.25.0 a menu opened from inside a dialog is drawn above it', over.z > over.zm, over);
   check('0.25.0 Home health: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
@@ -5513,7 +5608,7 @@ test('0.27.0 Tune\'s Review says what else uses what\'s changed', async ({ brows
   await until(() => el(page, (bb, k) => (bb._model && bb._model.nodes.has(k)) || null, TM), 8000);
   await el(page, (bb, k) => bb._openTune(bb._model.nodes.get(k)), TM);
   await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._$.drawer.querySelector('.tune .tdur')) || null), 8000);
-  await el(page, (bb, k) => { const i = bb._$.drawer.querySelector(`.tune [data-k="${k}"][data-p='["duration"]'][data-u="m"]`); i.focus(); i.value = '10'; i.dispatchEvent(new Event('input', { bubbles: true, composed: true })); }, TM);
+  await el(page, (bb, k) => { const i = bb._$.drawer.querySelector(`.tune [data-k="${k}"][data-p='["duration"]'][data-u="n"]`); i.focus(); i.value = '10'; i.dispatchEvent(new Event('input', { bubbles: true, composed: true })); }, TM);
   await fbq(page, '.drawer [data-act="tune-review"]').click();
   const line = await until(() => el(page, (bb) => { const x = bb._$.drawer.querySelector('.trev .trimp'); return x ? x.textContent.replace(/\s+/g, ' ') : null; }), 8000);
   check('0.27.0 Tune\'s Review: a helper changed, and what else uses it', /Impact timer is also used by Starts the impact timer/.test(String(line)), line);
@@ -5551,9 +5646,46 @@ test('0.26.0 Why? on a box: its changes, and what caused one, back to a person, 
   // the older change: its device did it
   await fbq(page, '.drawer [data-act="cause-pick"][data-i="1"]').click();
   await until(() => el(page, (b) => (b._cz.at === 1 && b._cz.chain) || null), 5000);
+  check('0.37.0 picking another change takes what the last chain lit off the board', await el(page, (b) => !b._lit && b._$.litbar.hidden));
   check('0.26.0 picking an older change explains that one: its own device or integration', /Garage open timer's own device or integration/.test(await text()), await text());
   await fbq(page, '.drawer [data-act="cause-pick"][data-i="0"]').click();
   await until(() => el(page, (b) => (b._cz.at === 0 && b._cz.chain) || null), 5000);
+  // (0.37.0) the chain is a timeline: it opens on the change asked about, the last of its steps in time
+  const stepAt = () => el(page, (b) => ({ step: b._cz.step, pos: b._$.drawer.querySelector('.tlbar .tlpos').textContent.replace(/\s+/g, ' ').trim(), on: [...b._$.drawer.querySelectorAll('.czchain .dbrow.on')].map((x) => x.dataset.i).join(),
+    off: [...b._$.drawer.querySelectorAll('.tlbar button:disabled')].map((x) => x.dataset.act).join(), acts: [...b._$.drawer.querySelectorAll('.czchain .czacts [data-act]')].map((x) => x.dataset.act).join(),
+    lit: b._lit ? [...b._lit.keys].sort().join() : '', now: b._lit ? b._lit.now : '', focus: (b.shadowRoot.activeElement && b.shadowRoot.activeElement.dataset.act) || '' }));
+  const s0 = await stepAt();
+  check('0.37.0 Why? is a timeline: its steps are the timeline\'s rows, the change asked about picked, step 4 of 4', await el(page, (b) => b._$.drawer.querySelectorAll('.czchain .dbrow[data-act="cause-step"]').length === 4 && [...b._$.drawer.querySelectorAll('.czchain .dbrow')].map((x) => x.className.match(/k-(\w+)/)[1]).join() === 'state,run,state,user')
+    && s0.step === 0 && s0.on === '0' && /^Step 4 of 4/.test(s0.pos), s0);
+  check('0.37.0 ... at the newest step there is no stepping forward, and picking it lit nothing by itself', s0.off === 'tl-fwd,tl-last' && s0.lit === '', s0);
+  check('0.37.0 ... a step has no time when the logbook gave it none (the person), and the rest have theirs', await el(page, (b) => [...b._$.drawer.querySelectorAll('.czchain .dbrow .rt')].map((x) => (x.textContent.trim() ? 't' : '-')).join('') === 'ttt-'));
+  // a step back: the run that changed it; the board shows that moment
+  await fbq(page, '.drawer .tlbar [data-act="tl-back"]').click();
+  const s1 = await stepAt();
+  check('0.37.0 Step back goes to what caused it: the run, step 3 of 4, what it can open under it', s1.step === 1 && s1.on === '1' && /^Step 3 of 4/.test(s1.pos) && s1.acts === 'cause-trace,cause-go' && s1.off === '', s1);
+  check('0.37.0 ... the board lights what led to that step, the step itself as now, and nothing after it', s1.lit === 'automation.garage_start_open_timer,cover.garage_door' && s1.now === 'automation.garage_start_open_timer', s1);
+  check('0.37.0 ... said with its number for a screen reader', await el(page, (b) => /Step 3 of 4: Garage: start open timer ran/.test(b._$.drawer.querySelector('.tlbar .tlpos').textContent)));
+  await fbq(page, '.drawer .tlbar [data-act="tl-first"]').click();
+  const s2 = await stepAt();
+  check('0.37.0 First step is where it began: the person, step 1 of 4; nothing of it is a box, so nothing stays lit', s2.step === 3 && /^Step 1 of 4/.test(s2.pos) && s2.off === 'tl-first,tl-back' && s2.lit === '', s2);
+  check('0.37.0 ... the focus stays on the bar, on the button that leads away from that end', s2.focus === 'tl-fwd', s2);
+  await fbq(page, '.drawer .tlbar [data-act="tl-fwd"]').click();
+  const s3 = await stepAt();
+  check('0.37.0 Step forward from there: the door\'s change, lit alone as now', s3.step === 2 && s3.lit === 'cover.garage_door' && s3.now === 'cover.garage_door' && s3.focus === 'tl-fwd', s3);
+  await fbq(page, '.drawer .tlbar [data-act="tl-last"]').click();
+  const s4 = await stepAt();
+  check('0.37.0 Last step: the change asked about, everything that led to it lit', s4.step === 0 && s4.lit === 'automation.garage_start_open_timer,cover.garage_door,timer.garage_open' && s4.now === 'timer.garage_open' && s4.focus === 'tl-back', s4);
+  // a row picked by hand is the same step
+  await fbq(page, '.drawer .czchain [data-act="cause-step"][data-i="1"]').click();
+  const s5 = await stepAt();
+  check('0.37.0 a step picked in the list is the same as stepping to it', s5.step === 1 && /^Step 3 of 4/.test(s5.pos) && s5.now === 'automation.garage_start_open_timer', s5);
+  // in the list view, the rows that led to the moment are marked and the rest fade
+  await el(page, (b) => b._olSet('list'));
+  const marks = await el(page, (b) => { const of = (c) => [...b._$.outline.querySelectorAll('.olrow.' + c)].map((x) => x.dataset.key).sort().join(); return { lit: of('lit'), now: of('now'), unlit: b._$.outline.querySelectorAll('.olrow.unlit').length, all: b._$.outline.querySelectorAll('.olrow').length, cur: [...b._$.outline.querySelectorAll('.olrow[aria-current="step"]')].map((x) => x.dataset.key).join() }; });
+  check('0.37.0 in the list, the rows that led to the moment are marked, the step itself as now, and the rest fade', marks.lit === 'automation.garage_start_open_timer,cover.garage_door' && marks.now === 'automation.garage_start_open_timer' && marks.cur === marks.now && marks.unlit === marks.all - 2 && marks.all > 3, marks);
+  await fbq(page, '.litbar [data-act="lit-clear"]').click();
+  check('0.37.0 ... and cleared, no row is marked or faded', await el(page, (b) => !b._lit && b._$.outline.querySelectorAll('.olrow.lit, .olrow.unlit, .olrow.now, .olrow[aria-current]').length === 0));
+  await el(page, (b) => b._olSet('board'));
   // the run's trace, at that run
   await fbq(page, '.drawer [data-act="cause-trace"]').click();
   const url = await until(() => el(page, (b) => (b._dw.state && b._dw.state.mode === 'frame' && b._dw.state.url) || null), 5000);
@@ -5568,6 +5700,19 @@ test('0.26.0 Why? on a box: its changes, and what caused one, back to a person, 
   await el(page, (b) => b._causePick(0));
   await until(() => el(page, (b) => (b._cz.chain && !b._cz.busy) || null), 5000);
   check('0.26.0 ... a trace no longer kept: the run is still there, said so, from its source', /its trace isn't kept any more/.test(await text()) && await el(page, (b) => b._cz.chain[1] && b._cz.chain[1].key === 'cover.garage_door'), await text());
+  // (0.37.0) on a phone the drawer covers the board: what is lit waits under it, and is there when it closes
+  await el(page, (b) => b._openCause('timer.garage_open'));
+  await until(() => el(page, (b) => (b._cz && !b._cz.logic && b._cz.chain && !b._cz.busy) || null), 8000);
+  await fbq(page, '.drawer .tlbar [data-act="tl-back"]').click();
+  await page.setViewportSize({ width: 412, height: 860 });
+  await until(() => el(page, (b) => b._compact && b._$.litbar.classList.contains('covered')), 5000);
+  const ph = await el(page, (b) => ({ lit: !!b._lit, hidden: b._$.litbar.hidden, shown: b._$.litbar.offsetHeight > 0, steps: b._$.drawer.querySelectorAll('.czchain .dbrow').length }));
+  check('0.37.0 on a phone, where the drawer leaves no board, the bar of what is lit waits under the drawer', ph.lit && !ph.hidden && !ph.shown && ph.steps === 4, ph);
+  await el(page, (b) => b._closeDrawer());
+  const pc = await until(() => el(page, (b) => (b._$.litbar.offsetHeight > 0 ? { h: b._$.litbar.offsetHeight, list: b._olOn(), pad: parseFloat(b._$.outline.style.paddingBottom) || 0, lit: b._$.outline.querySelectorAll('.olrow.lit').length } : null)), 5000).catch(() => null);
+  check('0.37.0 ... the drawer closed, it is there over the list, which leaves room for it under its last row', !!pc && pc.list && pc.pad >= pc.h && pc.lit === 2, pc);
+  await el(page, (b) => b._clearLit());
+  check('0.37.0 ... and cleared, the list takes the room back', await el(page, (b) => b._$.outline.style.paddingBottom === ''));
   check('0.26.0 Why?: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
@@ -5575,7 +5720,7 @@ test('0.26.0 Why? on a box: its changes, and what caused one, back to a person, 
 test('0.26.0 the debugger reads as far back as picked: 15 minutes to 24 hours, kept for next time', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
   await openFn(page, /garage/i);
-  await fbq(page, '.tools [data-act="debug"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="history"]').click();
   await fbq(page, '.drawer .dback [data-act="dbg-back"]').first().waitFor();
   const backAsked = () => { const xs = [...fake.subs.values()].filter((v) => v.msg.type === 'logbook/event_stream'); const x = xs[xs.length - 1]; return x ? Math.round((Date.now() - Date.parse(x.msg.start_time)) / 60000) : null; };
   const on = () => el(page, (b) => (b._$.drawer.querySelector('.dback [aria-checked="true"]') || {}).textContent || '');
@@ -5586,7 +5731,7 @@ test('0.26.0 the debugger reads as far back as picked: 15 minutes to 24 hours, k
   check('0.26.0 ... 24 hours picked: the logbook is read from 24 hours back', (await on()) === '24 hours' && Math.abs(backAsked() - 1440) <= 1, { on: await on(), back: backAsked() });
   check('0.26.0 ... and kept for next time (per person)', await el(page, (b) => b._data.ui.dbgBack === 1440));
   await el(page, (b) => b._closeDrawer());
-  await fbq(page, '.tools [data-act="debug"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="history"]').click();
   await fbq(page, '.drawer .dback [data-act="dbg-back"]').first().waitFor();
   check('0.26.0 ... the debugger opened again reads 24 hours back', (await on()) === '24 hours', await on());
   check('0.26.0 the debugger\'s reach: no errors', page.logs.length === 0, page.logs);
@@ -5599,7 +5744,7 @@ test('0.25.0 the sandbox never shows the board\'s live condition marks, even bef
   const e = await el(page, (b) => { const x = b._model.edges.find((y) => y.conds && y.conds.length); return x && x.id; });
   await el(page, (b, id) => { b._cond = new Map([[id, { ok: true, items: [] }]]); b._drawEdges(); }, e);
   check('0.25.0 outside the sandbox, a live condition mark is drawn', await el(page, (b) => b.shadowRoot.querySelectorAll('g.cres:not(.sbxc)').length > 0));
-  await fbq(page, '.tools [data-act="sandbox"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
   await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
   await until(() => el(page, (b) => b._sbxOn() || null), 8000);
   await el(page, (b, id) => { b._cond = new Map([[id, { ok: true, items: [] }]]); b._drawEdges(); }, e);
@@ -5618,7 +5763,7 @@ test('0.24.0 the box\'s bar: a helper with nothing to change keeps Edit, off wit
   // set up in YAML without a unique ID: no registry entry, no settings to change
   await el(page, (bb, k) => { bb._entMap.delete(k); bb._select(null); bb._select(k); }, hid);
   const off = await barItem(page, 'edit');
-  const why = await el(page, (bb) => { const x = bb._$.nodebar.querySelector('[data-act="edit"]'); return x && x.getAttribute('title'); });
+  const why = await el(page, (bb) => { const x = bb._$.drawer.querySelector('.iacts [data-act="edit"]'); return x && x.getAttribute('title'); });
   check('0.24.0 ... without an ID, Edit stays on its bar, off, and says why', off.count === 1 && off.disabled && /YAML/.test(why || ''), { off, why });
   check('0.24.0 ... and Details is in More', (await barItem(page, 'open')).count === 1);
   check('0.24.0 ... no errors', page.logs.length === 0, page.logs);
@@ -5750,11 +5895,14 @@ test('0.28.0 a function shaped like a real tangle: bundled, laid out both ways w
   for (const dir of ['right', 'down']) {
     const res = {};
     for (const on of [false, true]) {
-      const s = await el(page, (b, [dir, on]) => {
+      // (0.37.0: a function this size is laid out off the page: Auto-arrange is done when its promise is, and the
+      // arrows when their routes are in)
+      const s = await el(page, async (b, [dir, on]) => {
         const L = b._layout(b._model.label);
         if (dir === 'down') L.dir = 'down'; else delete L.dir;
         b._setFlt(b._model.label, 'bundles', on);
-        b._arrange();
+        await b._arrange();
+        await new Promise((r) => { const c = () => (b._routeWant || b._layFlight.size ? setTimeout(c, 10) : r()); c(); });
         return { trays: (b._trays || []).length, drawn: b._ortho.ids.length, all: b._visEdges().length };
       }, [dir, on]);
       s.r = await board(page).evaluate(routeCheck, { min: 16 });
@@ -5773,62 +5921,128 @@ test('0.28.0 a function shaped like a real tangle: bundled, laid out both ways w
   await ctx.close();
 });
 
-// 0.29.0 Quick Tune: one component's Tune opens on its pinned values (else the values worth tuning), the rest folded;
-// Configure pins, orders and names them (shared layout steps, undoable), the function's Tune shows them the same way;
-// one control per value; a click beside the drawer doesn't drop unsaved changes; Runs from the panel
-test('0.29.0 Quick Tune: Configure pins, orders and names values; the folds; click away with unsaved changes; Runs', async ({ browser, fake }) => {
+// 0.37.0 the Tune rework (after a first evening with it on a phone): a component's Tune reads as what it does, with a
+// control in each sentence where a number or a time is, its unit after it, and a pin after each control; a duration is
+// one number and its unit; anything else (a state, a text, the name, the run mode) is added from "not listed"; a step's
+// menu switches it off, explains its template, makes a value a setting; the function's Tune is never empty: what's
+// pinned, then each other part's main values, each with a pin. (0.29.0's Quick Tune: the values worth tuning, the
+// folds and a component's Configure screen are gone; a click beside the drawer still keeps unsaved changes)
+test('0.37.0 Tune: sentences with knobs, units, one-field durations, not listed, a pin on each value, a step\'s menu, and the function\'s Tune never empty', async ({ browser, fake }) => {
   fake.store.mode = 'full';
   const { ctx, page } = await imported(browser);
   const lid = await openFn(page, /garage/i);
-  const K = 'automation.fb_quick', uid = 'fbfb_quick';
+  const K = 'automation.fb_quick', uid = 'fbfb_quick', K2 = 'automation.fb_fan', Y = 'automation.fb_quick_yaml';
+  await fake.setState('sensor.fb_lux', '12', { friendly_name: 'Porch brightness', unit_of_measurement: 'lx' });
   await addPiece(page, fake, K, { alias: 'Porch light: dusk', mode: 'single',
     triggers: [{ trigger: 'state', entity_id: 'binary_sensor.movement_backyard', to: 'on', for: '00:00:10' }],
-    conditions: [{ condition: 'state', entity_id: 'cover.garage_door', state: 'closed' }],
-    actions: [{ action: 'light.turn_on', target: { entity_id: 'light.bed_light' }, data: { brightness_pct: 30 } }, { delay: '00:02:00' }, { action: 'light.turn_off', target: { entity_id: 'light.bed_light' } }] }, [lid]);
+    conditions: [{ condition: 'numeric_state', entity_id: 'sensor.fb_lux', below: 30 }, { condition: 'time', after: '17:30:00', before: '23:30:00' }, { condition: 'template', value_template: '{{ is_state("cover.garage_door", "closed") }}' }],
+    actions: [{ action: 'light.turn_on', target: { entity_id: 'light.bed_light' }, data: { brightness_pct: 30, transition: 2, effect: 'calm' } }, { delay: '00:02:00' }, { action: 'light.turn_off', target: { entity_id: 'light.bed_light' } }] }, [lid]);
+  await addPiece(page, fake, K2, { alias: 'Hall fan', triggers: [{ trigger: 'state', entity_id: 'binary_sensor.movement_backyard', to: 'off', for: '01:01:01' }], actions: [{ delay: 5 }, { delay: 5 }] }, [lid]);
+  fake.entities.set(Y, { entity_id: Y, id: 'fbidquickyaml', platform: 'automation', unique_id: 'quick_yaml_uid', labels: [lid], area_id: null, device_id: null, disabled_by: null, hidden_by: null, name: null, original_name: 'YAML morning', icon: null, categories: {}, config_entry_id: null, has_entity_name: false, entity_category: null, options: {} });
+  fake.autoByEntity[Y] = { id: 'quick_yaml_uid', alias: 'YAML morning', triggers: [{ trigger: 'time', at: '07:00:00' }], actions: [{ delay: 20 }] };
+  await fake.setState(Y, 'on', { friendly_name: 'YAML morning', id: 'quick_yaml_uid', last_triggered: null, mode: 'single', current: 0 });
   await el(page, (bb) => { bb._store.changed('reg'); bb._store.changed('cfg:'); return bb._reload(); });
-  await until(() => el(page, (bb, k) => (bb._model && bb._model.nodes.has(k)) || null, K), 8000);
+  await until(() => el(page, (bb, ks) => (bb._model && ks.every((k) => bb._model.nodes.has(k))) || null, [K, K2, Y]), 8000);
   await el(page, (bb) => { bb._undoStack = []; bb._redoStack = []; bb._renderUndo(); });
-  await editBox(page, K);
-  await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._$.drawer.querySelector('.tune .tvals')) || null), 8000);
   const P = (x) => JSON.stringify(x);
-  const view = () => el(page, (bb) => ({
-    head: (bb._$.drawer.querySelector('.tune .tpinned h4') || {}).textContent,
-    top: [...bb._$.drawer.querySelectorAll('.tune .tpinned .tfld')].map((x) => x.dataset.fp.split('|')[1]),
-    names: [...bb._$.drawer.querySelectorAll('.tune .tpinned .fbl')].map((x) => x.textContent),
-    fps: [...bb._$.drawer.querySelectorAll('.tune [data-fp]')].map((x) => x.dataset.fp),
-  }));
-  const v0 = await view();
-  check('0.29.0 nothing pinned: the values worth tuning, in the order they come', v0.head === 'Values worth tuning' && v0.top.join() === [P(['triggers', 0, 'for']), P(['actions', 0, 'data', 'brightness_pct']), P(['actions', 1, 'delay'])].join(), v0);
+  const lineOf = (p) => el(page, (b, sel) => { const x = b._$.drawer.querySelector(sel); return x ? { text: [...x.querySelector('.tlt').childNodes].map((n) => (n.nodeType === 3 ? n.textContent : '[]')).join(''), knobs: [...x.querySelectorAll('.tk')].map((k) => k.dataset.fp.split('|')[1]), units: [...x.querySelectorAll('.tu')].map((u) => u.textContent), cls: x.className, more: !!x.querySelector('[data-act="tune-step"]') } : null; }, tline(p));
+  const inp = (k, p, extra = '') => `.tune [data-k="${k}"][data-p='${P(p)}']${extra}`;
+  const put = (sel, v, ev = 'input') => el(page, (bb, [s, val, e]) => { const i = bb._$.drawer.querySelector(s); if (!i) return false; i.focus(); i.value = val; i.dispatchEvent(new Event(e, { bubbles: true, composed: true })); return true; }, [sel, v, ev]);
+  const draft = (k) => el(page, (bb, key) => bb._tuneItemOf(key).draft, k);
+  const pins = () => el(page, (bb, l) => (bb._layout(l).pins || []).map((p) => p.k + '|' + p.sig + (p.name ? '=' + p.name : '')), lid);
 
-  // More values: the rest, each once (a value pinned or suggested isn't there again), settings under their heading
-  await fbq(page, '.drawer [data-act="tune-fold"][data-v="more"]').click();
-  const more = await until(() => el(page, (bb) => { const c = bb._$.drawer.querySelector('.tune .tfold[data-key="more"] .tfoldc'); return c && { n: c.querySelectorAll('.tfld').length, heads: [...c.querySelectorAll('h5')].map((h) => h.textContent), all: [...bb._$.drawer.querySelectorAll('.tune [data-fp]')].map((x) => x.dataset.fp), btn: bb._$.drawer.querySelector('[data-act="tune-fold"][data-v="more"]').textContent }; }), 3000);
-  check('0.29.0 More values: the rest of the values, each control once in the panel, the settings under Settings', more.n === 5 && /5 more values/.test(more.btn) && more.heads.join() === 'Settings' && new Set(more.all).size === more.all.length, more);
+  await editBox(page, K);
+  await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._$.drawer.querySelector('.tune .tlines')) || null), 8000);
+  const L = { trig: await lineOf(['triggers', 0]), below: await lineOf(['conditions', 0]), win: await lineOf(['conditions', 1]), tpl: await lineOf(['conditions', 2]), on: await lineOf(['actions', 0]), wait: await lineOf(['actions', 1]), offl: await lineOf(['actions', 2]) };
+  check('0.37.0 each step is a sentence with its values in place: a state that has lasted, a threshold, a window of time, an action with its level and its fade, a wait',
+    L.trig.text === 'Movement Backyard has been on for []' && L.below.text === 'Porch brightness is below []' && L.win.text === 'Between [] and []' && /Bed Light, brightness pct \[\], over \[\]$/.test(L.on.text) && L.wait.text === 'Wait []', L);
+  check('0.37.0 ... units where they are known: the sensor\'s own on a threshold, % on a percentage, s on a fade', L.below.units.join() === 'lx' && L.on.units.join() === '%,s', [L.below.units, L.on.units]);
+  check('0.37.0 ... a step with nothing to tune is a quiet line (a template has its menu, to explain it); a text (the effect) is not offered',
+    /quiet/.test(L.tpl.cls) && L.tpl.more && /quiet/.test(L.offl.cls) && L.on.knobs.join() === [P(['actions', 0, 'data', 'brightness_pct']), P(['actions', 0, 'data', 'transition'])].join(), [L.tpl, L.offl, L.on]);
+  // (the sensor's box comes once the new automation's config has been read: under jitter that is after the panel)
+  await until(() => el(page, (bb) => (bb._model && bb._model.nodes.has('binary_sensor.movement_backyard')) || null), 8000).catch(() => null);
+  const hov = await el(page, (bb, sel) => { const x = bb._$.drawer.querySelector(sel); x.querySelector('.tlt').dispatchEvent(new MouseEvent('mouseover', { bubbles: true, composed: true })); return { hk: x.dataset.hk, hov: bb._hov }; }, tline(['triggers', 0]));
+  check('0.37.0 pointing at a step lights the box it names on the board', hov.hk === 'binary_sensor.movement_backyard' && hov.hov === hov.hk, hov);
+  // (0.37.0rc3) which box a line names is settled when it is pointed at, not when the panel was drawn
+  const hov2 = await el(page, (bb, sel) => { const x = bb._$.drawer.querySelector(sel).querySelector('.tlt'), over = () => x.dispatchEvent(new MouseEvent('mouseover', { bubbles: true, composed: true }));
+    const k = 'binary_sensor.movement_backyard', n = bb._model.nodes.get(k); bb._model.nodes.delete(k); bb._hover(null); over(); const gone = bb._hov; bb._model.nodes.set(k, n); over(); return { gone, back: bb._hov }; }, tline(['triggers', 0]));
+  check('0.37.0 ... by what is on the board when it is pointed at (a box not drawn yet lights once it is)', hov2.gone == null && hov2.back === 'binary_sensor.movement_backyard', hov2);
+  const tm = await stepMenu(page, ['conditions', 2]), wm = await stepMenu(page, ['actions', 1]);
+  // (b9) a step's menu also has what is done to the step itself (edit, pin, move, duplicate, delete): those have their own case
+  const own = (m) => m.filter((x) => !/^tune-st-/.test(x.act)).map((x) => x.act).join();
+  check('0.37.0 a step\'s menu: switch it off, explain its template; a value that Home Assistant can read from a helper can be made a setting',
+    own(tm) === 'tune-on,tune-tpl' && /Explain/.test(tm.find((x) => x.act === 'tune-tpl').text) && own(wm) === 'tune-on,tune-mkset' && /Make .* a setting/.test(wm.find((x) => x.act === 'tune-mkset').text), { tm, wm });
 
-  // Configure: pin the delay and the brightness, then the delay moved down; each a layout step
-  await fbq(page, '.drawer [data-act="tune-cfg"]').click();
-  await until(() => el(page, (bb) => bb._$.drawer.querySelector('.tune.tcfg') || null), 3000);
-  const sigOf = (re) => el(page, (bb, r) => (([...bb._$.drawer.querySelectorAll('.tcfg [data-act="tune-pin"][data-sig]')].find((b) => new RegExp(r).test(b.dataset.sig)) || {}).dataset || {}).sig, re);
-  const dSig = await sigOf('#delay$'), bSig = await sigOf('brightness_pct');
-  await fbq(page, `.drawer .tcfg [data-act="tune-pin"][data-sig="${dSig}"]`).click();
-  await fbq(page, `.drawer .tcfg [data-act="tune-pin"][data-sig="${bSig}"]`).click();
-  const cfg1 = await el(page, (bb) => ({ rows: [...bb._$.drawer.querySelectorAll('.tcfg [data-key^="p|"]')].map((r) => r.dataset.key.slice(2)), up0: bb._$.drawer.querySelector('.tcfg [data-act="tune-up"]').disabled, foc: (bb.shadowRoot.activeElement || {}).dataset }));
-  check('0.29.0 Configure: what\'s pinned, in the order pinned; the first can\'t go up; the focus follows the pin into its new list', cfg1.rows.join() === [dSig, bSig].join() && cfg1.up0 && cfg1.foc && cfg1.foc.sig === bSig && cfg1.foc.act === 'tune-pin', cfg1);
-  await fbq(page, `.drawer .tcfg [data-act="tune-down"][data-sig="${dSig}"]`).click();
-  const cfg2 = await el(page, (bb, l) => ({ rows: [...bb._$.drawer.querySelectorAll('.tcfg [data-key^="p|"]')].map((r) => r.dataset.key.slice(2)), stored: (bb._layout(l).pins || []).map((p) => p.sig), foc: (bb.shadowRoot.activeElement || {}).dataset, step: bb._undoStack[bb._undoStack.length - 1].text, n: bb._undoStack.length }), lid);
-  check('0.29.0 ... moved down: the order kept in the function\'s layout, the focus on its other button (it is last now), one undo step each', cfg2.rows.join() === [bSig, dSig].join() && cfg2.stored.join() === [bSig, dSig].join() && cfg2.foc && cfg2.foc.act === 'tune-up' && cfg2.foc.sig === dSig && cfg2.n === 3 && /Move a pinned value/.test(cfg2.step), cfg2);
-  // a name of its own: shown in place of the value's label, here and in the function's Tune
-  await el(page, (bb, s) => { const i = bb._$.drawer.querySelector(`.tcfg .tpname[data-sig="${s}"]`); i.value = '  Porch stays lit  '; i.dispatchEvent(new Event('change', { bubbles: true, composed: true })); }, dSig);
-  const named = await el(page, (bb, l) => (bb._layout(l).pins || []).map((p) => p.name || ''), lid);
-  check('0.29.0 ... a pinned value named, trimmed, kept with its pin', named.join() === ',Porch stays lit', named);
-  await fbq(page, '.drawer .dhead [data-act="tune-cfg-back"]').click();
-  const v1 = await until(() => el(page, (bb) => bb._$.drawer.querySelector('.tune .tpinned .tfld') && { head: bb._$.drawer.querySelector('.tune .tpinned h4').textContent, top: [...bb._$.drawer.querySelectorAll('.tune .tpinned .tfld')].map((x) => x.dataset.fp.split('|')[1]), names: [...bb._$.drawer.querySelectorAll('.tune .tpinned .fbl')].map((x) => x.textContent), foc: (bb.shadowRoot.activeElement || {}).dataset }), 3000);
-  check('0.29.0 Quick Tune shows the pins in their order with their names; back from Configure, the focus on Configure', v1.head === 'Pinned values' && v1.top.join() === [P(['actions', 0, 'data', 'brightness_pct']), P(['actions', 1, 'delay'])].join() && v1.names[1] === 'Porch stays lit' && v1.foc && v1.foc.act === 'tune-cfg', v1);
-  check('0.29.0 the folds stay as they were left', await el(page, (bb) => bb._$.drawer.querySelector('[data-act="tune-fold"][data-v="more"]').getAttribute('aria-expanded') === 'true'), null);
+  // a time to the minute, written back with its seconds; a duration's unit changed; hours, minutes and seconds only when it needs them
+  const t0 = await el(page, (bb, s) => { const i = bb._$.drawer.querySelector(s); return { v: i.value, step: i.getAttribute('step'), type: i.type }; }, inp(K, ['conditions', 1, 'after']));
+  await put(inp(K, ['conditions', 1, 'after']), '18:00');
+  check('0.37.0 a time of day is set to the minute (unless it has seconds), and written the way it was', t0.type === 'time' && t0.v === '17:30' && t0.step === null && (await draft(K)).conditions[1].after === '18:00:00', t0);
+  await put(inp(K, ['triggers', 0, 'for'], '[data-u="unit"]'), 'm', 'change');
+  const d1 = (await draft(K)).triggers[0].for;
+  await put(inp(K, ['triggers', 0, 'for'], '[data-u="n"]'), '1.5');
+  const d2 = (await draft(K)).triggers[0].for;
+  check('0.37.0 a duration\'s unit changed keeps its number (10 s to 10 min); a part of a unit is written out ("00:01:30")', d1 === '00:10:00' && d2 === '00:01:30', [d1, d2]);
+  await el(page, (bb) => { bb.shadowRoot.activeElement.blur(); bb._tuneDraw(); });
+  const boxes = await el(page, (bb, s) => { const g = bb._$.drawer.querySelector(s); return g ? { one: g.closest('.tdur').classList.contains('tdone'), n: g.value } : null; }, inp(K, ['triggers', 0, 'for'], '[data-u="n"]'));
+  check('0.37.0 ... drawn again, 1 min 30 s is 90 s: still one number', boxes && boxes.one && boxes.n === '90', boxes);
+  await el(page, (bb) => bb._tuneDiscard());
 
-  // click away: with an unsaved change Tune stays and says why; ✕ still closes it (keeping the change)
+  // not listed: what else the automation has, a step's values first then its own settings; picked, it's in its place
+  await fbq(page, '.drawer .tune [data-act="tune-add"]').click();
+  const menu = await el(page, (bb) => ({ title: bb._menuEl.querySelector('.mtitle').textContent, items: [...bb._menuEl.children].slice(1).map((x) => (x.classList.contains('msep') ? '|' : x.textContent)) }));
+  check('0.37.0 Add a value not listed: the states and texts in its steps, said by their step (b10: its name, description and run mode are always under Settings)',
+    menu.title === 'Add a value not listed…' && menu.items.join(';') === 'Movement Backyard turns on: the state it changes to;Turn on Bed Light: effect', menu);
+  await el(page, (bb, p) => bb._menuEl.querySelector(`[data-act="tune-add-val"][data-p='${p}']`).click(), P(['triggers', 0, 'to']));
+  const added = await el(page, (bb, s) => { const i = bb._$.drawer.querySelector(s); return i ? { v: i.value, focus: bb.shadowRoot.activeElement === i, text: i.closest('.tk').classList.contains('ttextk') } : null; }, inp(K, ['triggers', 0, 'to']));
+  const tl2 = await lineOf(['triggers', 0]);
+  check('0.37.0 ... picked, the state is a control in its step, with the focus; the step still reads', added && added.v === 'on' && added.focus && added.text && tl2.knobs.length === 2 && tl2.text === 'Movement Backyard changes to [] for []', { added, tl2 });
+  await put(inp(K, ['triggers', 0, 'to']), 'off');
+  check('0.37.0 ... and it is changed like any other', (await draft(K)).triggers[0].to === 'off', null);
+  await el(page, (bb) => bb._tuneDiscard());
+  const sets = await el(page, (bb) => ({ head: (bb._$.drawer.querySelector('.tune .tsets h4') || {}).textContent, rows: [...bb._$.drawer.querySelectorAll('.tune .tsets .tfld')].map((x) => x.dataset.fp.split('|')[1]), pin: bb._$.drawer.querySelectorAll('.tune .tsets [data-act="tune-pin"]').length, after: !!bb._$.drawer.querySelector('.tune .tgrp ~ .tsets') }));
+  check('0.37.0 (b10) its name, description and run mode are always under Settings, after its steps, each with a pin of its own', sets.head === 'Settings' && sets.rows.join() === '["alias"],["description"],["mode"]' && sets.pin === 3 && sets.after, sets);
+  // the run mode set to queued: how many at once appears (Home Assistant's 10), and written only when it isn't 10
+  await el(page, (bb, k) => { const b = [...bb._$.drawer.querySelectorAll('.tune .tsets [data-act="tune-choice"]')].find((x) => x.dataset.v === 'queued'); b.click(); }, K);
+  const mx = await el(page, (bb, k) => { const i = bb._$.drawer.querySelector(`.tune .tsets [data-p='["max"]']`); return { v: i && i.value, draft: bb._tuneItemOf(k).draft }; }, K);
+  check('0.37.0 (b10) queued or parallel: how many runs at once is there to set, 10 as Home Assistant has it, and no key is written for 10', mx.v === '10' && mx.draft.mode === 'queued' && !('max' in mx.draft), mx);
+  await put(inp(K, ['max']), '3');
+  check('0.37.0 ... another number is written', (await draft(K)).max === 3, await draft(K));
+  await el(page, (bb) => bb._tuneDiscard());
+  // a text added from "not listed" and left unpinned (it isn't listed again next time, below)
+  await fbq(page, '.drawer .tune [data-act="tune-add"]').click();
+  await el(page, (bb, p) => bb._menuEl.querySelector(`[data-act="tune-add-val"][data-p='${p}']`).click(), P(['actions', 0, 'data', 'effect']));
+
+  // a pin on each value: pressed in place, one layout step, the focus kept; a value added and pinned stays shown
+  // (0.37.0rc2) a line has one pin, at its right edge: with one value it pins that value; with more (the trigger's
+  // For and To here) it opens the list of what the line has to pin
+  const pinSel = (k, re) => el(page, (bb, [key, r]) => [...bb._$.drawer.querySelectorAll(`.tune [data-act="tune-pin"][data-k="${key}"]`)].map((b) => b.dataset.sig).concat(...[...bb._$.drawer.querySelectorAll(`.tune [data-act="tune-pins"][data-k="${key}"]`)].map((b) => JSON.parse(b.dataset.s))).find((x) => new RegExp(r).test(x)), [k, re]);
+  const pinClick = async (sig) => {
+    const direct = await el(page, (bb, x) => { const b = [...bb._$.drawer.querySelectorAll('.tune [data-act="tune-pin"]')].find((y) => y.dataset.sig === x); if (b) { b.click(); return true; } [...bb._$.drawer.querySelectorAll('.tune [data-act="tune-pins"]')].find((y) => JSON.parse(y.dataset.s).includes(x)).click(); return false; }, sig);
+    if (!direct) await el(page, (bb, x) => [...bb._menuEl.querySelectorAll('[data-act="tune-st-pin"]')].find((y) => y.dataset.sig === x).click(), sig);
+    return direct;
+  };
+  const dSig = await pinSel(K, '#delay$'), bSig = await pinSel(K, 'brightness_pct$'), toSig = await pinSel(K, '#to$');
+  const direct = [await pinClick(dSig), await pinClick(toSig)];
+  const p1 = await el(page, (bb, [l, s]) => { const x = [...bb._$.drawer.querySelectorAll('.tune [data-act="tune-pins"]')].find((y) => JSON.parse(y.dataset.s).includes(s)); return { on: x.classList.contains('on'), last: x === x.closest('.tline').lastElementChild, menu: x.getAttribute('aria-haspopup'), label: x.getAttribute('aria-label'), focus: bb.shadowRoot.activeElement === x, n: bb._undoStack.length, step: bb._undoStack[bb._undoStack.length - 1].text, stored: (bb._layout(l).pins || []).map((p) => p.sig) }; }, [lid, toSig]);
+  check('0.37.0 a line\'s pin is pressed once something of it is pinned: kept in the function\'s layout, one Undo step each, the focus back on it, named for its step; a line with two values lists them',
+    direct.join() === 'true,false' && p1.on && p1.last && p1.menu === 'menu' && p1.focus && p1.n === 2 && /Pin a step or a value/.test(p1.step) && p1.stored.join() === [dSig, toSig].join() && /Movement Backyard turns on/.test(p1.label), { p1, direct });
+  await el(page, (bb) => { bb._closeDrawer(); bb._tune.extra.clear(); });
+  await editBox(page, K);
+  await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._$.drawer.querySelector('.tune .tlines')) || null), 8000);
+  const again = await el(page, (bb, [a, b]) => ({ to: !!bb._$.drawer.querySelector(a), name: !!bb._$.drawer.querySelector(b), sets: bb._$.drawer.querySelectorAll('.tune .tsets').length }), [inp(K, ['triggers', 0, 'to']), inp(K, ['actions', 0, 'data', 'effect'])]);
+  check('0.37.0 a value added and pinned is shown from then on; one added and not pinned is not listed again next time', again.to && !again.name && again.sets === 1, again);
+  await pinClick(toSig);
+  check('0.37.0 ... pressed again, it is unpinned (and not listed again, unless it was changed)', (await pins()).join() === K + '|' + dSig && !(await el(page, (bb, s) => !!bb._$.drawer.querySelector(s), inp(K, ['triggers', 0, 'to']))), await pins());
+
+  // two steps alike can't be told apart: their pins are off and say why; a long duration keeps its three fields
+  await editBox(page, K2);
+  await until(() => el(page, (bb, k) => (bb._dw.is('tune') && bb._tune.cur && bb._tune.cur.items[0].key === k && bb._$.drawer.querySelector('.tune .tlines')) || null, K2), 8000);
+  const twins = await el(page, (bb) => ({ off: [...bb._$.drawer.querySelectorAll('.tune .tgrp[data-key="actions"] .tpin')].map((x) => x.disabled + ':' + x.getAttribute('aria-label')), three: [...bb._$.drawer.querySelectorAll('.tune .tgrp[data-key="triggers"] .tdur input')].map((x) => x.dataset.u + '=' + x.value).join(), one: !!bb._$.drawer.querySelector('.tune .tgrp[data-key="triggers"] .tdone') }));
+  check('0.37.0 two steps alike can\'t be pinned, and say why; a duration that needs them keeps hours, minutes and seconds', twins.off.length === 2 && twins.off.every((x) => /^true:Two steps here are alike/.test(x)) && twins.three === 'h=1,m=1,s=1' && !twins.one, twins);
+
+  // click away: with an unsaved change Tune stays and says why; with none it closes
   const clickEmpty = async () => { await el(page, (bb) => { bb._view.x += 4000; bb._applyView && bb._applyView(); }); const vp = await fbq(page, '.vp').boundingBox(); await page.mouse.click(vp.x + 12, vp.y + vp.height - 12); };
-  await el(page, (bb) => { const i = bb._$.drawer.querySelector('.tune .tpinned .tnum'); i.focus(); i.value = '55'; i.dispatchEvent(new Event('input', { bubbles: true, composed: true })); });
+  await put(inp(K2, ['triggers', 0, 'for'], '[data-u="m"]'), '5');
   await clickEmpty();
   await page.waitForTimeout(300);
   const held = await el(page, (bb) => ({ open: bb._dw.is('tune'), toast: bb._$.toast.hidden ? '' : bb._$.toast.textContent }));
@@ -5837,30 +6051,144 @@ test('0.29.0 Quick Tune: Configure pins, orders and names values; the folds; cli
   await clickEmpty();
   check('0.29.0 ... with nothing unsaved it closes as any drawer does', await until(() => el(page, (bb) => !bb._dw.state || null), 3000).catch(() => false), null);
 
-  // the function's Tune: the same order and names
+  // the function's Tune: what's pinned, then each other part's main values; a part set up in YAML has none to change
   await fbq(page, '.tools [data-act="fn-tune"]').click();
-  const fnv = await until(() => el(page, (bb, k) => { const s = bb._$.drawer.querySelector(`.tune .tfn[data-key="${k}"]`); return s && [...s.querySelectorAll('.fbl')].map((x) => x.textContent); }, K), 8000);
-  check('0.29.0 the function\'s Tune: the pins in the same order, with their names', fnv.length === 2 && fnv[1] === 'Porch stays lit', fnv);
+  const fnView = () => el(page, (bb) => ({ lead: (bb._$.drawer.querySelector('.tune .tlead') || {}).textContent, sup: [...bb._$.drawer.querySelectorAll('.tune .tsup')].map((x) => x.textContent),
+    secs: [...bb._$.drawer.querySelectorAll('.tune .tfn')].map((s) => ({ key: s.dataset.key, part: s.classList.contains('tpart'), name: s.querySelector('h4').textContent, open: (s.querySelector('[data-act="tune-open"]') || {}).textContent,
+      lines: [...s.querySelectorAll('.tline')].map((x) => [...x.querySelector('.tlt').childNodes].map((n) => (n.nodeType === 3 ? n.textContent : '[]')).join('')), pins: [...s.querySelectorAll('.tpin')].map((x) => (x.disabled ? 'x' : x.getAttribute('aria-pressed') === 'true' ? '1' : '0')).join('') })) }));
+  await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._dw.state.fn && bb._$.drawer.querySelector('.tune .tfn')) || null), 8000);
+  const f1 = await fnView(), s1 = (k) => f1.secs.find((s) => s.key === k);
+  check('0.37.0 the function\'s Tune: Pinned (the part it is in, its value in its sentence, the pin pressed), then From the other parts',
+    f1.sup.join('|') === 'Pinned|From the other parts' && f1.secs.length === 2 && s1(K) && !s1(K).part && s1(K).lines.join('|') === 'Wait []' && s1(K).pins === '1' && s1(K).open === 'All of it' && /What you pinned/.test(f1.lead), f1);
+  check('0.37.0 ... another part\'s main values, each with a pin (two steps alike with none); a part set up in YAML is left to its own Tune',
+    s1('part|' + K2) && s1('part|' + K2).name === 'Hall fan' && s1('part|' + K2).lines.join('|') === 'Wait []|Wait []|Movement Backyard has been off for []' && s1('part|' + K2).pins === 'xx0' && !f1.secs.some((s) => /yaml/i.test(s.key)), f1.secs);
+  // pinned from there: it joins Pinned, the focus with it
+  const fSig = await pinSel(K2, '#for$');
+  await fbq(page, `.drawer .tune [data-act="tune-pin"][data-k="${K2}"][data-sig="${fSig}"]`).click();
+  const f2 = await fnView(), s2 = (k) => f2.secs.find((s) => s.key === k);
+  const foc2 = await el(page, (bb) => { const a = bb.shadowRoot.activeElement; return a && { act: a.dataset.act, sig: a.dataset.sig, pressed: a.getAttribute('aria-pressed') }; });
+  check('0.37.0 a value pinned from the function\'s Tune joins Pinned, under its part, the focus on its pin; with every part pinned the two headings go',
+    f2.sup.length === 0 && f2.secs.length === 2 && s2(K2) && !s2(K2).part && s2(K2).lines.join('|') === 'Movement Backyard has been off for []' && s2(K2).pins === '1' && foc2 && foc2.sig === fSig && foc2.pressed === 'true', { f2, foc2 });
+  // changed here, saved through the same Review and Save
+  await put(inp(K, ['actions', 1, 'delay'], '[data-u="n"]'), '4');
+  await fbq(page, '.drawer [data-act="tune-save"]').click();
+  await until(() => (fake.autos[uid].actions[1].delay === '00:04:00') || null, 8000);
+  check('0.37.0 ... a value changed in the function\'s Tune is saved as ever (written the way it was)', fake.autos[uid].actions[1].delay === '00:04:00' && fake.autos[uid].triggers[0].for === '00:00:10', fake.autos[uid]);
 
-  // Undo: the steps come back one by one (the name, the order, the pins)
-  await el(page, (bb) => bb._undo());
-  await el(page, (bb) => bb._undo());
-  const undone = await el(page, (bb, l) => (bb._layout(l).pins || []).map((p) => p.sig + (p.name ? '=' + p.name : '')), lid);
-  check('0.29.0 Undo takes back the name, then the order', undone.join() === [dSig, bSig].join(), undone);
-
-  // Unpin all: back to the values worth tuning; Runs opens the item's own runs
-  await editBox(page, K);
-  await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._$.drawer.querySelector('.tune .tvals')) || null), 8000);
+  // Arrange (the function's): a name of its own shown over the sentence; Unpin all, and the function's Tune is still not empty
+  await fbq(page, '.drawer [data-act="tune-cfg"]').click();
+  await until(() => el(page, (bb) => bb._$.drawer.querySelector('.tune.tfcfg') || null), 3000);
+  const arr = await el(page, (bb) => ({ title: bb._$.drawer.querySelector('.dtitle').textContent, ph: [...bb._$.drawer.querySelectorAll('.tfcfg .tpname')].map((x) => x.placeholder) }));
+  check('0.37.0 Arrange names each pinned value by its sentence, what it is now marked in it, not by a YAML word', /^Arrange · /.test(arr.title) && arr.ph.join('|') === 'Wait [4 min]|Movement Backyard has been off for [1 h 1 min 1 s]', arr);
+  // Add values: any of a part's values, listed or not, each said by its sentence; pinned without opening the part
+  await el(page, (bb, k) => { const i = bb._$.drawer.querySelector('.tfcfg .tpadd'); i.value = k; i.dispatchEvent(new Event('change', { bubbles: true, composed: true })); }, K);
+  const avail = await until(() => el(page, (bb, k) => { const bs = [...bb._$.drawer.querySelectorAll(`.tfcfg [data-act="tune-pin"][data-k="${k}"]`)].filter((b) => /^Pin$/.test(b.textContent.trim())); return bs.length ? bs.map((b) => b.closest('.fbrow').querySelector('.fbrt').textContent) : null; }, K), 8000);
+  check('0.37.0 Arrange → Add values lists a part\'s values not pinned yet by their sentences, the value marked (two in one step told apart), those not listed too (a state, its name)',
+    avail.includes('Turn on Bed Light, brightness pct [30 %]') && avail.includes('Movement Backyard changes to [on] for 10 s') && avail.includes('Between [17:30] and 23:30') && avail.includes('Between 17:30 and [23:30]') && avail.includes('Name') && !avail.includes('Wait [4 min]'), avail);
+  await fbq(page, `.drawer .tfcfg [data-act="tune-pin"][data-k="${K}"][data-sig="${bSig}"]`).click();
+  await fbq(page, `.drawer .tfcfg [data-act="tune-up"][data-k="${K}"][data-sig="${bSig}"]`).click();
+  const mv = await el(page, (bb, l) => ({ stored: (bb._layout(l).pins || []).map((p) => p.sig), foc: (bb.shadowRoot.activeElement || {}).dataset && { act: bb.shadowRoot.activeElement.dataset.act, sig: bb.shadowRoot.activeElement.dataset.sig }, step: bb._undoStack[bb._undoStack.length - 1].text }), lid);
+  check('0.29.0 (0.37.0) Arrange: a pinned value moved up under its heading: the order kept in the function\'s layout, one Undo step, the focus on its other button (it is first now)',
+    mv.stored.join() === [bSig, fSig, dSig].join() && /Move a pinned value/.test(mv.step) && mv.foc && mv.foc.act === 'tune-down' && mv.foc.sig === bSig, mv);
+  await el(page, (bb, s) => { const i = bb._$.drawer.querySelector(`.tfcfg .tpname[data-sig="${s}"]`); i.value = '  Porch stays lit  '; i.dispatchEvent(new Event('change', { bubbles: true, composed: true })); }, dSig);
+  await fbq(page, '.drawer .dhead [data-act="tune-cfg-back"]').click();
+  const f3 = await el(page, (bb, k) => { const s = bb._$.drawer.querySelector(`.tune .tfn[data-key="${k}"]`); return s && { name: (s.querySelector('.tvh .fbl') || {}).textContent, foc: (bb.shadowRoot.activeElement || {}).dataset && bb.shadowRoot.activeElement.dataset.act }; }, K);
+  check('0.29.0 (0.37.0) a pinned value named in Arrange shows its name over its sentence; back from Arrange, the focus on Arrange', f3 && f3.name === 'Porch stays lit' && f3.foc === 'tune-cfg', f3);
   await fbq(page, '.drawer [data-act="tune-cfg"]').click();
   await fbq(page, '.drawer [data-act="tune-cfg-reset"]').click();
-  const reset = await el(page, (bb, [l, k]) => ({ pins: (bb._layout(l).pins || []).filter((p) => p.k === k).length, none: !!bb._$.drawer.querySelector('.tcfg [data-key="cp"] .muted'), foc: (bb.shadowRoot.activeElement || {}).dataset }), [lid, K]);
-  check('0.29.0 Unpin all: none pinned, said so, the focus kept in the drawer', reset.pins === 0 && reset.none && reset.foc && /tune-cfg-back/.test(reset.foc.act), reset);
   await fbq(page, '.drawer .dhead [data-act="tune-cfg-back"]').click();
-  check('0.29.0 ... and Tune shows the values worth tuning again', (await view()).head === 'Values worth tuning', null);
-  await fbq(page, '.drawer .tnav [data-act="tune-runs"]').click();
-  const runs = await until(() => el(page, (bb) => (bb._dw.is('runs') && bb._dw.state.key) || null), 5000).catch(() => null);
-  check('0.29.0 Runs in the panel lists the automation\'s own runs', runs === K, runs);
-  check('0.29.0 Quick Tune: no errors', page.logs.length === 0, page.logs);
+  const f4 = await fnView(), s4 = (k) => f4.secs.find((s) => s.key === k);
+  check('0.37.0 nothing pinned: the function\'s Tune is each part\'s main values (four at most: what it does, what starts it, a threshold, a time, the rest of a window said in words), and says so',
+    (await pins()).length === 0 && f4.sup.join() === 'Suggested' && /Each part's main values/.test(f4.lead) && f4.secs.length === 2 && f4.secs.every((s) => s.part)
+    && s4('part|' + K).lines.join('|') === 'Wait []|Movement Backyard has been on for []|Porch brightness is below []|Between [] and 23:30' && s4('part|' + K).pins === '0000', f4);
+  // (0.37.0rc2) the suggestions are the board's guess, out of the function's context: they can be hidden, per function
+  const sugBtn = () => el(page, (bb) => { const b = bb._$.drawer.querySelector('.tune [data-act="tune-sug"]'); return b ? { text: b.textContent.trim(), pressed: b.getAttribute('aria-pressed'), focus: bb.shadowRoot.activeElement === b } : null; });
+  const sb0 = await sugBtn();
+  await fbq(page, '.drawer .tune [data-act="tune-sug"]').click();
+  const f5 = await fnView(), sb1 = await sugBtn(), kept = await el(page, (bb, l) => ({ flt: bb._flt(l).tunesug, other: bb._flt('some_other_function').tunesug, find: !!bb._$.drawer.querySelector('.tune .tfindq') }), lid);
+  check('0.37.0 Hide suggestions leaves only what is pinned (here nothing, and it says so), with Find still there; kept for this function only, and Show brings them back',
+    !!sb0 && sb0.text === 'Hide suggestions' && sb0.pressed === 'false' && f5.secs.length === 0 && /Suggestions hidden: values from 2 other parts/.test(f5.sup.join()) && /Nothing is pinned yet.*suggestions are hidden/.test(f5.lead)
+    && sb1.text === 'Show' && sb1.pressed === 'true' && sb1.focus && kept.flt === false && kept.other === true && kept.find, { sb0, sb1, f5, kept });
+  await el(page, (bb) => { bb._closeDrawer(); return bb._openFnTune(); });
+  await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._dw.state.fn && bb._$.drawer.querySelector('.tune [data-act="tune-sug"]')) || null), 8000);
+  const f6 = await fnView();
+  await fbq(page, '.drawer .tune [data-act="tune-sug"]').click();
+  const f7 = await fnView();
+  check('0.37.0 ... still hidden when the panel is opened again, and back with Show', f6.secs.length === 0 && f7.secs.length === 2 && f7.sup.join() === 'Suggested', { f6, f7 });
+  await el(page, (bb) => bb._undo());
+  await el(page, (bb) => bb._undo());
+  check('0.29.0 Undo takes back Unpin all, then the name', (await pins()).join() === [K + '|' + bSig, K2 + '|' + fSig, K + '|' + dSig].join(), await pins());
+
+  // Organize only: values can be tried, a step switched off, nothing made a setting
+  await el(page, (bb) => { bb._fbMode = 'organise'; bb._closeDrawer(); });
+  await editBox(page, K);
+  await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._$.drawer.querySelector('.tune .tlines')) || null), 8000);
+  const om = await stepMenu(page, ['actions', 1]);
+  check('0.37.0 Organize only: a step\'s menu has no Make this a setting', om.filter((x) => !/^tune-st-/.test(x.act)).map((x) => x.act).join() === 'tune-on', om);
+  await el(page, (bb) => { bb._fbMode = 'full'; });
+  check('0.37.0 Tune: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+// 0.37.0 the registry (lib/registry.js): the map of what every part of the board uses of the others is read from the
+// code; the trace says the same from the running board. With it on, a tour of the board's views reports each call
+// from one part into another in order, and every call a part makes is one the map has; turned off, the methods are
+// the board's own again
+test('0.37.0 The registry: the trace reports calls between parts in order, and every call a part makes at run time is in the map', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { USES, PARTS, CORE } = require('../../custom_components/functions_board/frontend/lib/registry.js');
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const K = 'automation.garage_left_open';
+  const plain = await el(page, (b) => b._openTune === b.constructor.prototype._openTune && !!b.constructor.partOf && b.constructor.partOf.get('_openTune'));
+  // Tune opened on a box, traced
+  const one = await el(page, async (b, k) => {
+    const seen = [], own = b.constructor.prototype._openTune;
+    const off = b.constructor.trace((from, to, m) => seen.push(`${from}>${to}.${m}`), b);
+    const wrapped = b.constructor.prototype._openTune !== own;
+    b._select(k);
+    await b._openTune(b._model.nodes.get(k));
+    off();
+    const n = seen.length;
+    b._closeDrawer(); b._select(null);
+    return { seen, n, after: seen.length, wrapped, back: b.constructor.prototype._openTune === own };
+  }, K);
+  const at = (x) => one.seen.indexOf(x);
+  check('0.37.0 the board knows which part each method is in', plain === 'tune', plain);
+  check('0.37.0 the trace reports each call from one part into another, in order: Tune asks the panel where it is, then for its bar, and core for what it knows',
+    at('tune>inspector._inspAt') >= 0 && at('tune>inspector._inspBarHtml') > at('tune>inspector._inspAt') && one.seen.some((x) => /^tune>core\./.test(x)) && one.seen.every((x) => /^[a-z]+>[a-z]+\._\w+$/.test(x) && x.split('>')[0] !== x.split('>')[1].split('.')[0]), one.seen.slice(0, 30));
+  check('0.37.0 ... only while it is on: turned off, nothing more is reported and the methods are the board\'s own again', one.wrapped && one.back && one.after === one.n && one.n > 5, { n: one.n, after: one.after, wrapped: one.wrapped, back: one.back });
+  // a tour with the trace on: a box's tabs, the function's panel, the lenses, Home and its pages
+  let tour = await el(page, async (b, k) => {
+    const seen = new Set(), shown = [], wait = (ms) => new Promise((r) => setTimeout(r, ms));
+    const off = b.constructor.trace((from, to, m) => seen.add(`${from}>${to}.${m}`), b);
+    try {
+      b._select(k); b._inspShow(true); await wait(300);
+      for (const t of ['tune', 'history', 'uses', 'overview']) { const x = b._$.drawer.querySelector(`[data-act="insp-tab"][data-v="${t}"]`); if (x) { x.click(); await wait(350); } }
+      b._closeDrawer(); b._select(null);
+      await b._openFnTune(); await wait(200);
+      b._openProblems(); await wait(200);
+      b._openChecks(); await wait(200);
+      b._closeDrawer();
+      b._olSet('list'); await wait(200); b._olSet('board'); await wait(200);
+      for (const v of ['history', 'versions', 'now']) { b._lensGo(v); await wait(350); }
+      for (const pg of ['health', 'labels', 'snapshots']) { b._showPage({ page: pg, parts: [] }); await wait(pg === 'health' ? 500 : 300); shown.push(b._page && b._page.page === pg && !b._$.page.hidden && !!b._$.page.firstElementChild && b._$.title.textContent.trim()); }
+    } finally { off(); }
+    return { seen: [...seen], shown };
+  }, K);
+  const pages = tour.shown;
+  tour = tour.seen;
+  const offered = (p) => (p === 'core' ? CORE.offers : (PARTS[p] || {}).offers) || [];
+  const fromParts = tour.filter((x) => !x.startsWith('core>'));
+  const unknown = fromParts.filter((x) => { const [from, rest] = x.split('>'), [to, m] = rest.split('.'); return !((USES[from] || {})[to] || []).includes(m) || !offered(to).includes(m); });
+  check('0.37.0 every call a part made into another during a tour of the board is in the map (its use logged, the method offered)', fromParts.length > 60 && new Set(fromParts.map((x) => x.split('>')[0])).size >= 8 && unknown.length === 0, { n: fromParts.length, parts: new Set(fromParts.map((x) => x.split('>')[0])).size, unknown: unknown.slice(0, 10) });
+  // 0.37.0 (b8) each part plugs itself in: its state, its buttons, its pages. Core names none of them
+  const plugged = await el(page, (b) => ({ n: b._plugs().length, parts: b._plugs().every((g) => typeof g.part === 'string'), state: ['_tune', '_probs', '_checkRes', '_watch', '_pick', '_tw', '_monSubs', '_testLog', '_secView', '_dbgSeq'].filter((k) => b[k] === undefined),
+    tables: Object.keys(b._actionTables()).join(), mine: typeof b.plug }));
+  check('0.37.0 each part plugs itself into the board: its state is made when the board starts, and its buttons\' table is under its own name beside core\'s three',
+    plugged.n >= 20 && plugged.parts && plugged.state.length === 0 && /^canvas,drawer,dialogs,/.test(plugged.tables) && /\btune\b/.test(plugged.tables) && /\bfunctions\b/.test(plugged.tables) && plugged.mine === 'undefined', plugged);
+  check('0.37.0 ... and its pages: Home health, Labels and Snapshots are found from their parts, each with its title', pages.length === 3 && pages.every((x) => typeof x === 'string' && x.length > 3) && new Set(pages).size === 3, pages);
+  check('0.37.0 The registry: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
 
@@ -5982,7 +6310,7 @@ test('0.30.0 connectors: off as before; on, long arrows marked at their ends, dr
     return r;
   }, pick);
   check('0.30.0 ... and the chain lit from a box before it follows it too', chain && chain.drawn, chain);
-  await fbq(page, '.nodebar [data-act="node-more"]').click();
+  await moreMenu(page);
   const items = await el(page, (b) => [...b._$.board.querySelectorAll('.menu [data-act="cx-go"]')].map((x) => ({ k: x.dataset.k, t: x.textContent })));
   check('0.30.0 ... More lists where its long arrows go, by name', items.some((x) => x.k === pick.to && /Go to/.test(x.t)), items);
   await fbq(page, `.menu [data-act="cx-go"][data-k="${pick.to}"]`).click();
@@ -6033,7 +6361,7 @@ test('0.30.0 sections: make, add and take out, fold, light, Auto-arrange, unfold
     JSON.stringify(made.members) === JSON.stringify([S[0]]) && /Make a section/.test(made.step) && made.fold && made.open && /1 script/.test(made.tag), made);
   // More on a box: Add to section; the rest added the same way
   await el(page, (b, k) => b._select(k), S[1]);
-  await fbq(page, '.nodebar [data-act="node-more"]').click();
+  await moreMenu(page);
   await fbq(page, '.menu [data-act="sec-add"][data-fid="fsec"]').click();
   await el(page, (b, ks) => ks.forEach((k) => b._secAdd(k, 'fsec')), S.slice(2));
   const added = await el(page, (b) => ({ members: b._layout(b._model.label).frames.find((x) => x.id === 'fsec').section.members, toast: b._$.toast.textContent }));
@@ -6096,7 +6424,7 @@ test('0.30.0 sections: make, add and take out, fold, light, Auto-arrange, unfold
   // a port's More goes to it on the whole board
   const port = await el(page, (b, ks) => [...b._visibleKeys()].find((k) => !ks.includes(k) && !k.includes(':')), S);
   await el(page, (b, k) => b._select(k), port);
-  await fbq(page, '.nodebar [data-act="node-more"]').click();
+  await moreMenu(page);
   await fbq(page, '.menu [data-act="sec-goto"]').click();
   const went = await el(page, () => null).then(() => el(page, (b) => ({ open: b._secViewOn(), sel: b._sel, bar: b._$.secbar.hidden })));
   check('0.30.0 ... a port\'s More shows it on the whole function, selected, with the section closed', !went.open && went.sel === port && went.bar, went);
@@ -6143,7 +6471,7 @@ test('0.31.0 function editor: add values, groups, linked values, presets', async
     await fbq(page, `.drawer .tfcfg [data-act="tune-pin"][data-k="${k}"][data-sig="${sig}"]`).click();
   }
   const pins0 = await dw((bb, l) => bb._layout(l).pins || [], lid);
-  check('0.31.0 Configure → Add values pins values from any part of the function, each a layout step', pins0.length === 2 && pins0[0].k === A && pins0[1].k === B && /Pin a value/.test(await lastStep()), pins0);
+  check('0.31.0 Configure → Add values pins values from any part of the function, each a layout step', pins0.length === 2 && pins0[0].k === A && pins0[1].k === B && /Pin a step or a value/.test(await lastStep()), pins0);
 
   // a group, named, with a value put in it
   await fbq(page, '.drawer [data-act="tune-gadd"]').click();
@@ -6165,7 +6493,7 @@ test('0.31.0 function editor: add values, groups, linked values, presets', async
   await fbq(page, '.drawer [data-act="tune-link-same"]').click();
   const same = await dw((bb, k) => bb._tune.cur.items.find((t) => t.key === k).draft.actions[0].delay, B);
   check('0.31.0 Make them the same: the other place set to the first\'s value, written in its own form', JSON.stringify(same) === '{"minutes":5}', same);
-  await put('.tlink [data-u="m"]', '10');
+  await put('.tlink [data-u="n"]', '10');
   const both = await dw((bb, [a, b]) => ({ a: bb._tune.cur.items.find((t) => t.key === a).draft.triggers[0].for, b: bb._tune.cur.items.find((t) => t.key === b).draft.actions[0].delay, oos: !!bb._$.drawer.querySelector('.tlink.oos') }), [A, B]);
   check('0.31.0 the linked control sets every place, each as it was written ("00:10:00", { minutes: 10 })', both.a === '00:10:00' && JSON.stringify(both.b) === '{"minutes":10}' && !both.oos, both);
 
@@ -6296,9 +6624,9 @@ test('0.34.0 Home health: what can\'t work as written, templates, what reads wha
   fake.dashCfgs = { '': { views: [{ cards: [{ type: 'tile', entity: 'sensor.hg_old_sensor' }, { type: 'tile', entity: 'light.bed_light' }] }] } };
   await until(() => el(page, (b) => (b._hass.states['automation.hg_door'] && b._hass.states['automation.hg_warm'] && b._hass.states['group.hg_lights']) || null), 20000);
 
-  await fbq(page, '.lfoot [data-act="hh-open"]').click();
-  await fbq(page, '.modal .hhdlg .fbsec[data-key="logic"]').waitFor({ timeout: 20000 });
-  const text = (key) => el(page, (b, k) => { const x = b._$.modal.querySelector(`.fbsec[data-key="${k}"]`); return x ? x.textContent.replace(/\s+/g, ' ') : ''; }, key);
+  await fbq(page, '.lnav [data-act="hh-open"]').click();
+  await fbq(page, '.page .hhdlg .fbsec[data-key="logic"]').waitFor({ state: 'attached', timeout: 20000 });
+  const text = (key) => el(page, (b, k) => { const x = b._$.page.querySelector(`.fbsec[data-key="${k}"]`); return x ? x.textContent.replace(/\s+/g, ' ') : ''; }, key);
   const logic = await text('logic');
   check('0.34.0 a state a cover is never in, with the one it likely meant', /HG door waits for Garage Door to be "opened": did you mean "open"\?/.test(logic), logic);
   check('0.34.0 ... an action handed another kind of entity', /input_number\.set_value is handed .*a number entity, so it does nothing there/.test(logic), logic);
@@ -6310,7 +6638,8 @@ test('0.34.0 Home health: what can\'t work as written, templates, what reads wha
   const orph = await text('orph');
   check('0.34.0 a blueprint nothing uses is listed with the helpers nothing uses', /blueprint nothing uses/.test(orph), orph);
   // Explain opens on the template found, its trap there
-  await fbq(page, '.modal .fbsec[data-key="tpl"] [data-act="hh-explain"]').first().click();
+  await el(page, (b) => b._showPage({ page: 'health', parts: ['templates'] }, { replace: true }));
+  await fbq(page, '.page .fbsec[data-key="tpl"] [data-act="hh-explain"]').first().click();
   const ex = await until(() => el(page, (b) => (b._tx && b._tx.traps && b._tx.traps.length && b._tx.traps.map((t) => t.id)) || null), 15000).catch(() => null);
   check('0.34.0 Explain opens on the template, with its trap', !!ex && ex.includes('text_vs_number'), ex);
   check('0.34.0 Home health: no errors', page.logs.length === 0, page.logs);
@@ -6329,8 +6658,8 @@ test('0.35.0 Home health: an attribute an entity hasn\'t had in the recorder\'s 
       { condition: 'state', entity_id: 'light.bed_light', attribute: 'hg_mode', state: 'x' }], actions: [] };
   await fake._automationSaved('hg_attr');
   await until(() => el(page, (b) => b._hass.states['automation.hg_dim'] || null), 20000);
-  await fbq(page, '.lfoot [data-act="hh-open"]').click();
-  const text = () => el(page, (b) => { const x = b._$.modal.querySelector('.fbsec[data-key="logic"]'); return x ? x.textContent.replace(/\s+/g, ' ') : ''; });
+  await fbq(page, '.lnav [data-act="hh-open"]').click();
+  const text = () => el(page, (b) => { const x = b._$.page.querySelector('.fbsec[data-key="logic"]'); return x ? x.textContent.replace(/\s+/g, ' ') : ''; });
   const logic = await until(async () => { const x = await text(); return /HG dim/.test(x) && !/Reading the recorder/.test(x) ? x : null; }, 20000);
   check('0.35.0 an attribute the light hasn\'t had in its history, with the one it likely meant', /HG dim reads Bed Light's "brightnes" attribute, not seen on it in the last \d+ days: did you mean "brightness"\?/.test(logic), logic);
   check('0.35.0 ... one it never had and nothing like it, with what it has had', /"hg_mode" attribute, not seen on it in the last \d+ days of history/.test(logic) && /It has had: brightness, color_mode, [^·]*hg_scene/.test(logic), logic);
@@ -6352,34 +6681,34 @@ test('0.36.0 Labels: alike merged and undone, taken off, unused deleted, a funct
   await ws(page, { type: 'config/area_registry/update', area_id: 'kitchen', labels: [dash] });
   await until(() => el(page, (b, ids) => ids.every((x) => b._labelMap.has(x)) || null, [porch, dash, unused]), 15000);
   await el(page, (b) => b._loadRegistries());
-  await fbq(page, '.lfoot [data-act="lm-open"]').click();
-  const text = (key) => el(page, (b, k) => { const x = b._$.modal.querySelector(`.fbsec[data-key="${k}"]`); return x ? x.textContent.replace(/\s+/g, ' ') : ''; }, key);
+  await fbq(page, '.lnav [data-act="lm-open"]').click();
+  const text = (key) => el(page, (b, k) => { const x = b._$.page.querySelector(`.fbsec[data-key="${k}"]`); return x ? x.textContent.replace(/\s+/g, ' ') : ''; }, key);
   const alike = await until(async () => { const x = await text('alike'); return /hg-porch/.test(x) ? x : null; }, 15000);
   check('0.36.0 labels alike by name, the one with fewer merged into the one with more', /"hg-porch" is alike to "HG Porch"/.test(alike) && /hg-porch: 1 other entity, 1 area · HG Porch: 2 other entities/.test(alike), alike);
   check('0.36.0 a label nothing has is listed', /HG unused/.test(await text('unused')), await text('unused'));
   // merge, from the row
-  await fbq(page, `.modal .fbsec[data-key="alike"] [data-act="lm-merge"][data-lid="${dash}"]`).click();
-  await fbq(page, '.modal [data-act="lm-merge-go"]:not([disabled])').click();
+  await fbq(page, `.page .fbsec[data-key="alike"] [data-act="lm-merge"][data-lid="${dash}"]`).click();
+  await fbq(page, '.page [data-act="lm-merge-go"]:not([disabled])').click();
   await until(() => (!fake.labels.some((l) => l.label_id === dash) && (fake.entities.get('light.bed_light').labels || []).includes(porch)) || null, 15000);
   check('0.36.0 merged: the entity and the area have the label merged into, the old label deleted',
     (fake.entities.get('light.bed_light').labels || []).join() === porch && fake.areas.find((a) => a.area_id === 'kitchen').labels.join() === porch && !fake.labels.some((l) => l.name === 'hg-porch'),
     { ent: fake.entities.get('light.bed_light').labels, area: fake.areas.find((a) => a.area_id === 'kitchen').labels });
-  await until(() => el(page, (b) => { const h = b._$.modal.querySelector('#fbdlgtitle'); return (h && /HG Porch/.test(h.textContent) && /bed_light/.test(b._$.modal.textContent)) || null; }), 10000).catch(() => null);
-  check('0.36.0 ... then the label merged into is open, with what has it now', /HG Porch/.test(await el(page, (b) => { const h = b._$.modal.querySelector('#fbdlgtitle'); return h ? h.textContent : ''; })) && /bed_light/.test(await el(page, (b) => b._$.modal.textContent)), null);
+  await until(() => el(page, (b) => { const h = b._$.page.querySelector('.pgh'); return (h && /HG Porch/.test(h.textContent) && /bed_light/.test(b._$.page.textContent)) || null; }), 10000).catch(() => null);
+  check('0.36.0 ... then the label merged into is open, with what has it now', /HG Porch/.test(await el(page, (b) => { const h = b._$.page.querySelector('.pgh'); return h ? h.textContent : ''; })) && /bed_light/.test(await el(page, (b) => b._$.page.textContent)), null);
   await el(page, (b) => b._undo());
   const back = await until(() => { const l = fake.labels.find((x) => x.name === 'hg-porch'); return l && (fake.entities.get('light.bed_light').labels || []).includes(l.label_id) ? l : null; }, 15000).catch(() => null);
   check('0.36.0 one Undo: the label made again (its id from its name, so often the same), given back to the entity and the area in place of the other',
     !!back && fake.entities.get('light.bed_light').labels.join() === back.label_id && fake.areas.find((a) => a.area_id === 'kitchen').labels.join() === back.label_id, { back, labels: fake.labels.map((l) => l.name) });
   // take a label off
   await el(page, (b, l) => b._lmGo('one', l), porch);
-  await fbq(page, '.modal .lmpick[data-id="light.kitchen_lights"]').check();
-  await fbq(page, '.modal [data-act="lm-off"]:not([disabled])').click();
+  await fbq(page, '.page .lmpick[data-id="light.kitchen_lights"]').check();
+  await fbq(page, '.page [data-act="lm-off"]:not([disabled])').click();
   await until(() => !(fake.entities.get('light.kitchen_lights').labels || []).includes(porch) || null, 15000);
   check('0.36.0 taken off what was ticked only', (fake.entities.get('light.ceiling_lights').labels || []).includes(porch), fake.entities.get('light.ceiling_lights').labels);
   // delete one nothing has
   await el(page, (b) => b._lmGo('list'));
-  await fbq(page, `.modal .fbsec[data-key="unused"] [data-act="lm-del"][data-lid="${unused}"]`).click();
-  await fbq(page, '.modal [data-act="lm-del-go"]:not([disabled])').click();
+  await fbq(page, `.page .fbsec[data-key="unused"] [data-act="lm-del"][data-lid="${unused}"]`).click();
+  await fbq(page, '.page [data-act="lm-del-go"]:not([disabled])').click();
   await until(() => !fake.labels.some((l) => l.label_id === unused) || null, 15000);
   check('0.36.0 a label nothing has, deleted', !fake.labels.some((l) => l.label_id === unused), null);
   // a function's label can't be merged away
@@ -6387,7 +6716,7 @@ test('0.36.0 Labels: alike merged and undone, taken off, unused deleted, a funct
   // (0.36.11) once the board is done with the delete (it draws the list again when it has heard the answer)
   await until(() => el(page, (b, u) => (b._lm && !b._lm.busy && !b._labelMap.has(u)) || null, unused), 10000).catch(() => null);
   await el(page, (b, l) => b._lmGo('merge', l), fl);
-  const off = await until(() => el(page, (b) => { const x = b._$.modal.querySelector('[data-act="lm-merge-go"]'); return (!!x && x.disabled && /function's label/.test(b._$.modal.textContent)) || null; }), 10000).catch(() => false);
+  const off = await until(() => el(page, (b) => { const x = b._$.page.querySelector('[data-act="lm-merge-go"]'); return (!!x && x.disabled && /function's label/.test(b._$.page.textContent)) || null; }), 10000).catch(() => false);
   check('0.36.0 a function\'s label is never merged away', off, null);
   check('0.36.0 Labels: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
@@ -6407,8 +6736,8 @@ test('0.36.1 Labels: what refers to a label, a hidden function, an area on a fun
   // B01: merge refused while an automation targets the label, and it says which
   await el(page, (b) => b._lmOpen());
   await el(page, (b, a) => b._lmGo('merge', a[0]).then(() => { b._lm.into = a[1]; b._lmDraw(); }), [old, neu]);
-  const mtext = await until(async () => { const t = await el(page, (b) => b._$.modal.textContent.replace(/\s+/g, ' ')); return /refer/.test(t) && !/Reading what refers/.test(t) ? t : null; }, 20000);
-  const off = await el(page, (b) => { const x = b._$.modal.querySelector('[data-act="lm-merge-go"]'); return !!x && x.disabled; });
+  const mtext = await until(async () => { const t = await el(page, (b) => b._$.page.textContent.replace(/\s+/g, ' ')); return /refer/.test(t) && !/Reading what refers/.test(t) ? t : null; }, 20000);
+  const off = await el(page, (b) => { const x = b._$.page.querySelector('[data-act="lm-merge-go"]'); return !!x && x.disabled; });
   check('0.36.1 B01 a label an automation refers to: merge refused, the automation named', off && /HG targets/.test(mtext) && /targets it/.test(mtext), mtext);
   const writes = fake.calls ? fake.calls.filter((c) => /label_registry\/delete/.test(c.type || '')).length : 0;
   await el(page, (b) => b._lmMergeGo());
@@ -6416,10 +6745,10 @@ test('0.36.1 Labels: what refers to a label, a hidden function, an area on a fun
   // B02: a hidden function's label (its layout kept) is a function's, not a plain label
   await el(page, (b, l) => { b._data.layouts[l] = { nodes: {} }; }, hid);
   await el(page, (b) => b._lmGo('list'));
-  const tagged = await el(page, (b, l) => { const r = b._$.modal.querySelector(`[data-key="lbl-${l}"]`); return r ? r.textContent : ''; }, hid);
-  const unused = await el(page, (b) => { const x = b._$.modal.querySelector('.fbsec[data-key="unused"]'); return x ? x.textContent : ''; });
+  const tagged = await el(page, (b, l) => { const r = b._$.page.querySelector(`[data-key="lbl-${l}"]`); return r ? r.textContent : ''; }, hid);
+  const unused = await el(page, (b) => { const x = b._$.page.querySelector('.fbsec[data-key="unused"]'); return x ? x.textContent : ''; });
   await el(page, (b, l) => b._lmGo('merge', l), hid);
-  const hidOff = await until(() => el(page, (b) => { const x = b._$.modal.querySelector('[data-act="lm-merge-go"]'); return x && x.disabled && /function's label/.test(b._$.modal.textContent) ? true : null; }), 15000);
+  const hidOff = await until(() => el(page, (b) => { const x = b._$.page.querySelector('[data-act="lm-merge-go"]'); return x && x.disabled && /function's label/.test(b._$.page.textContent) ? true : null; }), 15000);
   check('0.36.1 B02 a hidden function\'s label: tagged, not listed as nothing has it, never merged away', /Hidden function/.test(tagged) && !/HG hidden fn/.test(unused) && hidOff, { tagged, unused });
   // B13: an area isn't given a function's label; an entity picked with it is
   const fl = await el(page, (b) => b._data.functions[0]);
@@ -6476,7 +6805,7 @@ test('0.36.3 Replace: what changed since the scan isn\'t written over, two made 
   await until(() => el(page, (b) => (b._rep && !b._rep.scanning && b._rep.plan) || null), 10000);
   const plan = await el(page, (b) => ({ items: b._rep.plan.items.map((x) => x.id), manual: b._rep.plan.manual.map((x) => [x.id, x.reason]), lay: b._rep.plan.layouts.length }));
   check('0.36.3 (D06) a scene that would set one light two ways is listed to change by hand, not written', plan.manual.some(([id, why]) => id === 'scene.both_lights' && why === 'conflict') && !plan.items.includes('scene.both_lights')
-    && /would become one/.test(await el(page, (b) => b._$.modal.textContent)), plan);
+    && /would become one/.test(await el(page, (b) => b._$.page.textContent)), plan);
   // edited in Home Assistant's editor after the scan (D07)
   fake.autos[cfgId].alias = 'Edited elsewhere';
   page.allowFail = [/./];
@@ -6487,7 +6816,7 @@ test('0.36.3 Replace: what changed since the scan isn\'t written over, two made 
     fake.autos[cfgId].alias === 'Edited elsewhere' && JSON.stringify(fake.autos[cfgId]).includes('light.bed_light'), fake.autos[cfgId]);
   const layAfter = await el(page, (b, l) => JSON.stringify(b._data.layouts[l].nodes), garage);
   check('0.36.3 ... and with it not changed, the function\'s layout still names the bed light', plan.lay > 0 && layAfter === layBefore && layAfter.includes('light.bed_light'), { lay: plan.lay, layBefore, layAfter });
-  const said = await el(page, (b) => ({ open: !b._$.modal.hidden, text: b._$.modal.textContent.replace(/\s+/g, ' '), steps: b._hist ? b._hist.length : null }));
+  const said = await el(page, (b) => ({ open: !!(b._page && b._page.page === 'replace'), text: b._$.page.textContent.replace(/\s+/g, ' '), steps: b._hist ? b._hist.length : null }));
   check('0.36.12 Replace: with one item changed since the scan nothing is changed, the other automation neither, and the dialog stays open saying to scan again',
     !JSON.stringify(fake.autos.fbfb_other_bed).includes('light.ceiling_lights') && said.open && /changed somewhere else since the scan/.test(said.text) && /Scan again/.test(said.text), { other: fake.autos.fbfb_other_bed, said: said.text.slice(-300) });
   check('0.36.3 ... the scene too, untouched', fake.sceneCfgs.both.entities['light.bed_light'].state === 'on');
@@ -6495,7 +6824,7 @@ test('0.36.3 Replace: what changed since the scan isn\'t written over, two made 
   await el(page, (b) => { b._store.changed('cfg:'); return b._repScan(); });
   await until(() => el(page, (b) => (b._rep && !b._rep.scanning && b._rep.plan && !b._rep.err) || null), 10000);
   await fbq(page, '.repdlg [data-act="rep-apply"]').click();
-  await until(() => el(page, (b) => b._$.modal.hidden || null), 10000);
+  await until(() => el(page, (b) => (!b._page || b._page.page !== 'replace') || null), 10000);
   check('0.36.12 ... scanned again, both automations are changed, the edit made elsewhere kept',
     fake.autos[cfgId].alias === 'Edited elsewhere' && !JSON.stringify(fake.autos[cfgId]).includes('light.bed_light') && JSON.stringify(fake.autos.fbfb_other_bed).includes('light.ceiling_lights'), [fake.autos[cfgId], fake.autos.fbfb_other_bed]);
   await el(page, (b) => b._undo());
@@ -6512,7 +6841,7 @@ test('0.36.3 Replace: what changed since the scan isn\'t written over, two made 
   await fbq(page, '.repdlg [data-act="rep-scope"][data-v="home"]').click();
   await until(() => el(page, (b) => (b._rep && !b._rep.scanning && b._rep.plan && b._rep.plan.items.length >= 2) || null), 10000);
   await fbq(page, '.repdlg [data-act="rep-apply"]').click();
-  await until(() => el(page, (b) => b._$.modal.hidden || null), 10000);
+  await until(() => el(page, (b) => (!b._page || b._page.page !== 'replace') || null), 10000);
   await fake.idle(400);
   fake.api = api0;
   const layFail = await el(page, (b, l) => JSON.stringify(b._data.layouts[l].nodes), garage);
@@ -6546,11 +6875,11 @@ test('0.36.4 Home health tells the truth: a check that couldn\'t tell isn\'t a p
   const { ctx, page } = await imported(browser);
   await setMode(page, 'full');
   const garage = await openFn(page, /garage/i);
-  const text = (key) => el(page, (b, k) => { const x = b._$.modal.querySelector(`.fbsec[data-key="${k}"]`); return x ? x.textContent.replace(/\s+/g, ' ') : ''; }, key);
+  const text = (key) => el(page, (b, k) => { const x = b._$.page.querySelector(`.fbsec[data-key="${k}"]`); return x ? x.textContent.replace(/\s+/g, ' ') : ''; }, key);
   const open = async () => {
     await el(page, (b) => { b._closeModal(); b._store.changed('cfg:'); });
-    await fbq(page, '.lfoot [data-act="hh-open"]').click();
-    await fbq(page, '.modal .hhdlg .fbsec[data-key="runs"]').waitFor({ timeout: 20000 });
+    await fbq(page, '.lnav [data-act="hh-open"]').click();
+    await fbq(page, '.page .hhdlg .fbsec[data-key="runs"]').waitFor({ state: 'attached', timeout: 20000 });
   };
   // (B07, D08) a check about an automation that isn't there: it can't tell, so it's never a pass
   await el(page, (b, label) => b._setChecks(label, [
@@ -6559,7 +6888,7 @@ test('0.36.4 Home health tells the truth: a check that couldn\'t tell isn\'t a p
   await fake.setState('input_boolean.hh_forgotten', 'off', { friendly_name: 'HH forgotten' });
   await until(() => el(page, (b) => !!b._hass.states['input_boolean.hh_forgotten'] || null), 10000);
   await open();
-  await fbq(page, '.modal [data-act="hh-run"]').click();
+  await fbq(page, '.page [data-act="hh-run"]').click();
   await until(() => el(page, (b) => (b._hh && b._hh.run && b._hh.run.end) || null), 20000);
   const run = await text('run');
   check('0.36.4 (B07) a function whose check couldn\'t tell needs a look', /1 function needs a look/.test(run) && /1 check couldn.t tell/.test(run), run);
@@ -6614,13 +6943,13 @@ test('0.36.5 Template Studio replaces the template it was pointed at, found by w
   await fbq(page, '.twdlg input[name="tw_state_add"]').fill('open');
   await fbq(page, '.twdlg input[name="tw_state_add"]').press('Enter');
   await el(page, async (b, k) => { const tw = b._tsw; tw.dest = 'automation'; tw.auto = k; tw.as = 'replace'; tw.autoCfg = (await b._twReadAutoCfg(k)).cfg; b._twDraw(); }, autoKey);
-  const opts = await el(page, (b) => [...b._$.modal.querySelectorAll('select[name="tw_place"] option')].map((o) => [o.value, o.textContent]));
+  const opts = await el(page, (b) => [...b._$.page.querySelectorAll('select[name="tw_place"] option')].map((o) => [o.value, o.textContent]));
   const pick = opts.find(([, t]) => /\{\{ 20 \}\}/.test(t));
   await fbq(page, '.twdlg select[name="tw_place"]').selectOption(pick[0]);
   // edited elsewhere after picking: an action put first, so every place moves down one
   fake.autos[cfgId].actions.unshift({ action: 'light.turn_on', target: { entity_id: 'light.kitchen_lights' }, data: { brightness: '{{ 30 }}' } });
   await fbq(page, '.twdlg [data-act="tw-save"]').click();
-  await until(() => el(page, (b) => b._$.modal.hidden || null), 10000);
+  await until(() => el(page, (b) => b._$.page.hidden || null), 10000);
   const acts = fake.autos[cfgId].actions.map((a) => (a.data || {}).brightness).filter(Boolean);
   check('0.36.5 (D22) moved by an edit since, the template picked ({{ 20 }}) is the one replaced; the one now at its old place is untouched',
     acts.includes('{{ 30 }}') && acts.includes('{{ 10 }}') && !acts.includes('{{ 20 }}') && acts.length === 3, acts);
@@ -6638,9 +6967,9 @@ test('0.36.9 Labels: merging into a function\'s label leaves areas out, and the 
   await el(page, (b) => b._loadRegistries());
   await el(page, (b) => b._lmOpen());
   await el(page, (b, a) => b._lmGo('merge', a[0]).then(() => { b._lm.into = a[1]; b._lmDraw(); }), [from, fl]);
-  const said = await until(() => el(page, (b) => { const w = b._$.modal.querySelector('.dwarn'); const go = b._$.modal.querySelector('[data-act="lm-merge-go"]'); return w && go && !go.disabled ? w.textContent.replace(/\s+/g, ' ') : null; }), 20000);
+  const said = await until(() => el(page, (b) => { const w = b._$.page.querySelector('.dwarn'); const go = b._$.page.querySelector('[data-act="lm-merge-go"]'); return w && go && !go.disabled ? w.textContent.replace(/\s+/g, ' ') : null; }), 20000);
   check('0.36.9 (C06) into a function\'s label: the merge is allowed, and says the area with the label is left out', /Kitchen/.test(said) && /left out/.test(said), said);
-  await fbq(page, '.modal [data-act="lm-merge-go"]:not([disabled])').click();
+  await fbq(page, '.page [data-act="lm-merge-go"]:not([disabled])').click();
   await until(() => !fake.labels.some((l) => l.label_id === from) || null, 15000);
   const area = fake.areas.find((a) => a.area_id === 'kitchen').labels || [], ent = fake.entities.get('light.bed_light').labels || [];
   check('0.36.9 (C06) merged: the entity has the function\'s label; the area has neither label; the merged label is deleted',
@@ -6651,6 +6980,533 @@ test('0.36.9 Labels: merging into a function\'s label leaves areas out, and the 
 
 // 0.36.11: one way to change things (lib/change.js). The arrow editor, the notification builder and deleting a function
 // each skipped a step Tune's save has: saving only over what was read, an id nothing has, an undo step for what was done.
+test('0.37.0 the board opens on Home: a card per function, what needs you first; addresses, Back and Forward', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  const garage = await openFn(page, /garage/i);
+  const at = () => page.evaluate(() => location.pathname);
+  check('0.37.0 a function\'s address is still its label under the panel\'s (old links keep working)', (await at()) === '/functions/' + garage, await at());
+  // the panel opened at its own address: Home
+  await page.goto('http://fake.ha/functions');
+  await page.waitForFunction(() => { const b = document.querySelector('functions-board'); return !!(b && b._data && !b._booting); }, null, { timeout: 30000 });
+  await until(() => el(page, (b) => (b._page && b._page.page === 'home') || null), 8000);
+  const home = await el(page, (b) => ({
+    shown: !b._$.page.hidden, title: b._$.title.textContent.trim(), cards: [...b._$.page.querySelectorAll('.hcard')].map((c) => c.querySelector('.hcn').textContent),
+    n: b._data.functions.length, tools: b._$.tools.hidden, inert: b._$.vp.inert && b._$.drawer.inert, model: !!b._model,
+    nav: (b._$.list.querySelector('.lnav [aria-current="page"]') || {}).textContent, cur: b._$.list.querySelectorAll('.fn.cur').length,
+  }));
+  check('0.37.0 opened at the panel\'s own address, the board shows Home: a card per function, its name in the bar, the function\'s toolbar away',
+    home.shown && home.title === 'Home' && home.cards.length === home.n && home.n >= 2 && home.tools, home);
+  check('0.37.0 ... Home is the current place in the column, and no function is marked as open', /Home/.test(home.nav || '') && home.cur === 0, home);
+  check('0.37.0 ... the canvas under the page can\'t be reached, and no function was read to draw one', home.inert && !home.model, home);
+  check('0.37.0 ... the address is the panel\'s own', (await at()) === '/functions', await at());
+  // a light look at the whole home for the card, a moment after Home shows: counted, and said to be the light one
+  const look = await until(() => el(page, (b) => (b._hhSum && b._$.page.querySelector('.hlook .hlnote') && b._$.page.querySelector('.hlook').textContent.replace(/\s+/g, ' ')) || null), 15000).catch(() => null);
+  check('0.37.0 Home looks at the whole home by itself: Worth a look says as of when, and that templates and attributes wait for the page', !!look && /As of/.test(look) && /counted once Home health has been opened/.test(look) && /Open Home health/.test(look), look);
+  check('0.37.0 ... and that look made no page, kept no look of the page\'s own, and read no template (not counted, not asked)', (await el(page, (b) => !b._hh && b._hhSum.full === false && b._hhSum.n.tpl === null)) && !fake.calls.some((c) => c.type === 'functions_board/template_parse'), fake.calls.filter((c) => /template/.test(c.type || '')).length);
+  // what needs you first: a paused function goes ahead of the quiet ones, wearing its tag
+  const last = home.cards[home.cards.length - 1];
+  await el(page, (b, name) => { const lid = b._data.functions.find((l) => b._labelMap.get(l).name === name); const auto = b._ents.find((e) => (e.labels || []).includes(lid) && e.entity_id.startsWith('automation.')).entity_id, isOn = b._isOn.bind(b); b._isOn = (id) => id !== auto && isOn(id); b._data.layouts[lid] = Object.assign({}, b._data.layouts[lid], { paused: [auto] }); b._renderList(); }, last);
+  const first = await el(page, (b) => { const c = b._$.page.querySelector('.hcard'); return { name: c.querySelector('.hcn').textContent, tag: (c.querySelector('.fbtag') || {}).textContent }; });
+  check('0.37.0 a paused function\'s card (the board\'s Pause turned its automation off, and it still is) comes first, tagged Paused', first.name === last && first.tag === 'Paused', { first, last });
+  // a card opens its function, at its address; Back is Home again, Forward the function
+  await fbq(page, `.page .hcard[data-fn="${garage}"]`).click();
+  await until(() => el(page, (b, l) => (!b._page && b._model && b._model.label === l) || null, garage), 10000);
+  const opened = await el(page, (b) => ({ page: b._$.page.hidden, inert: b._$.vp.inert, tools: b._$.tools.hidden, cur: b._$.list.querySelectorAll('.fn.cur').length }));
+  check('0.37.0 a card opens its function: the page gone, the canvas reachable, its address the function\'s', opened.page && !opened.inert && !opened.tools && opened.cur === 1 && (await at()) === '/functions/' + garage, { opened, at: await at() });
+  await page.goBack();
+  await until(() => el(page, (b) => (b._page && b._page.page === 'home' && !b._$.page.hidden) || null), 8000);
+  check('0.37.0 Back from the function is Home', (await at()) === '/functions' && (await el(page, (b) => b._$.page.querySelectorAll('.hcard').length)) === home.n, await at());
+  await page.goForward();
+  await until(() => el(page, (b, l) => (!b._page && b._data.ui.current === l && b._$.page.hidden) || null, garage), 8000);
+  check('0.37.0 ... and Forward the function again', (await at()) === '/functions/' + garage, await at());
+  // Home from the column
+  await fbq(page, '.lnav [data-act="go-home"]').click();
+  await until(() => el(page, (b) => (b._page && b._page.page === 'home') || null), 5000);
+  check('0.37.0 Home in the column goes there, and the address follows', (await at()) === '/functions', await at());
+  // a function hidden from the column while Home shows: Home stays, a card fewer
+  const other = await el(page, (b, l) => b._data.functions.find((x) => x !== l), garage);
+  await el(page, (b, l) => b._hideFunction(l), other);
+  await until(() => el(page, (b, n) => (b._$.page.querySelectorAll('.hcard').length === n - 1) || null, home.n), 8000).catch(() => null);
+  const after = await el(page, (b) => ({ page: b._page && b._page.page, hidden: b._$.page.hidden, cards: b._$.page.querySelectorAll('.hcard').length }));
+  check('0.37.0 a function hidden while Home shows leaves Home showing, a card fewer', after.page === 'home' && !after.hidden && after.cards === home.n - 1, after);
+  await el(page, (b) => b._undo());
+  await until(() => el(page, (b, n) => (b._data.functions.length === n) || null, home.n), 8000).catch(() => null);
+  await fbq(page, '.lnav [data-act="go-home"]').click();
+  await until(() => el(page, (b) => (b._page && b._page.page === 'home') || null), 5000);
+  // an address that names no page: Home, saying so
+  await page.evaluate(() => { history.pushState(null, '', '/functions/-/nowhere'); window.dispatchEvent(new CustomEvent('location-changed', { detail: {} })); });
+  const lost = await toastSaid(page, /no page "nowhere"/);
+  check('0.37.0 an address that names no page of the board\'s is Home, with a word about it, and the address put right', !!lost && (await at()) === '/functions' && (await el(page, (b) => b._page && b._page.page)) === 'home', { lost, at: await at() });
+  // a reload at a function's address opens that function, not Home
+  await page.goto('http://fake.ha/functions/' + garage);
+  await page.waitForFunction(() => { const b = document.querySelector('functions-board'); return !!(b && b._data && !b._booting); }, null, { timeout: 30000 });
+  check('0.37.0 opened at a function\'s address, the board shows that function', (await el(page, (b) => ({ p: !!b._page, cur: b._data.ui.current, hidden: b._$.page.hidden }))).cur === garage && !(await el(page, (b) => !!b._page)), await at());
+  check('0.37.0 nothing unknown asked', fake.unknown.length === 0, fake.unknown);
+  await ctx.close();
+});
+
+test('0.37.0 Labels, Snapshots and Replace are pages: each view an address, Back and Forward, what\'s picked kept, narrow', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  page.allowFail = [/^functions_board\/snapshot_take$/];
+  const garage = await openFn(page, /garage/i);
+  const at = () => page.evaluate(() => location.pathname);
+  const on = (name, n) => until(() => el(page, (b, [nm, k]) => (b._page && b._page.page === nm && (k == null || b._page.parts.length === k)) || null, [name, n == null ? null : n]), 8000).catch(() => null);
+  const mk = async (name) => (await ws(page, { type: 'config/label_registry/create', name })).label_id;
+  const porch = await mk('HG Porch'), dash = await mk('hg-porch');
+  await ws(page, { type: 'config/entity_registry/update', entity_id: 'light.ceiling_lights', labels: [porch] });
+  await ws(page, { type: 'config/entity_registry/update', entity_id: 'light.bed_light', labels: [dash] });
+  await until(() => el(page, (b, ids) => ids.every((x) => b._labelMap.has(x)) || null, [porch, dash]), 15000);
+  await el(page, (b) => b._loadRegistries());
+
+  // Labels: the list, a label, its merge, each an address; no dialog
+  await fbq(page, '.lnav [data-act="lm-open"]').click();
+  await fbq(page, '.page .lmdlg .fbsec[data-key="all"]').waitFor({ timeout: 10000 });
+  const lm = await el(page, (b) => ({ modal: b._$.modal.hidden, title: b._$.title.textContent.trim(), nav: (b._$.list.querySelector('.lnav [aria-current="page"]') || {}).textContent, inert: b._$.vp.inert }));
+  check('0.37.0 Labels opens as a page at its own address, not a dialog: its name in the bar, its place marked in the column',
+    lm.modal && lm.title === 'Labels' && /Labels/.test(lm.nav || '') && lm.inert && (await at()) === '/functions/-/labels', { lm, at: await at() });
+  await el(page, (b, l) => b._lmGo('one', l), dash);
+  await fbq(page, '.page .lmdlg .lmpick').first().waitFor({ timeout: 8000 });
+  check('0.37.0 a label is an address under it, named in a heading on the page', (await at()) === '/functions/-/labels/' + dash && /hg-porch/.test(await fbq(page, '.page .pgh').innerText()), await at());
+  await el(page, (b, l) => { b._lmGo('merge', l); }, dash);
+  await on('labels', 2);
+  check('0.37.0 ... and its merge under that', (await at()) === '/functions/-/labels/' + dash + '/merge', await at());
+  await fbq(page, '.page .dft [data-act="modal-cancel"]').click();
+  await on('labels', 1);
+  check('0.37.0 Cancel in a page\'s foot goes up one view (the label), with nothing closed', (await at()) === '/functions/-/labels/' + dash && (await fbq(page, '.page .lmdlg .lmpick').count()) > 0, await at());
+  await page.goBack();
+  await on('labels', 2);
+  check('0.37.0 Back is the merge again', (await at()) === '/functions/-/labels/' + dash + '/merge' && (await fbq(page, '.page [data-act="lm-merge-go"]').count()) === 1, await at());
+  await page.goBack(); await on('labels', 1);
+  await page.goBack(); await on('labels', 0);
+  check('0.37.0 ... then the label, then the list', (await at()) === '/functions/-/labels' && (await fbq(page, '.page .lmdlg .fbsec[data-key="all"]').count()) === 1, await at());
+  // opened at a merge's address (a reload, a link): the view, with what refers to the label read as from the list
+  await page.goto('http://fake.ha/functions/-/labels/' + dash + '/merge');
+  await page.waitForFunction(() => { const b = document.querySelector('functions-board'); return !!(b && b._data && !b._booting); }, null, { timeout: 30000 });
+  const mrg = await until(() => el(page, (b) => { const go = b._$.page.querySelector('[data-act="lm-merge-go"]'); return (go && b._lm && b._lm.chk && !b._lm.chk.busy && { view: b._lm.view, lid: b._lm.lid }) || null; }), 20000).catch(() => null);
+  check('0.37.0 opened at a merge\'s address, the board shows that merge and has read what refers to the label', !!mrg && mrg.view === 'merge' && mrg.lid === dash, mrg || await el(page, (b) => ({ at: location.pathname, pg: b._page, lm: b._lm && { view: b._lm.view, lid: b._lm.lid, chk: b._lm.chk }, has: [...b._labelMap.keys()], toast: b._$.toast.textContent })));
+  // a label that's gone: the list, saying so, the address put right
+  await page.evaluate(() => { history.pushState(null, '', '/functions/-/labels/not_a_label'); window.dispatchEvent(new CustomEvent('location-changed', { detail: {} })); });
+  const gone = await toastSaid(page, /no label "not_a_label"/);
+  check('0.37.0 a label that isn\'t there is the list of labels, with a word about it and the address put right', !!gone && (await at()) === '/functions/-/labels' && (await el(page, (b) => b._lm && b._lm.view)) === 'list', { gone, at: await at() });
+
+  // Snapshots: the list, and putting one back at its id
+  await openFn(page, /garage/i);
+  await el(page, async (b) => { b._fbMode = 'full'; await b._snaps.take('named', { name: 'Before the change' }); });
+  const sid = fake.snaps[fake.snaps.length - 1].meta.id;
+  await el(page, async (b, aid) => { const cfg = Object.assign({}, await b._api('GET', `config/automation/config/${aid}`), { alias: 'Renamed since' }); await b._w.saveConfig('automation', aid, cfg); }, Object.keys(fake.autos).find((k) => /left open/i.test(fake.autos[k].alias || '')));
+  await fbq(page, '.lnav [data-act="snap-open"]').click();
+  await fbq(page, `.page .snapdlg [data-act="snap-plan"][data-id="${sid}"]`).waitFor({ timeout: 10000 });
+  check('0.37.0 Snapshots opens as a page at its own address', (await el(page, (b) => b._$.modal.hidden && b._$.title.textContent.trim())) === 'Snapshots' && (await at()) === '/functions/-/snapshots', await at());
+  await fbq(page, `.page .snapdlg [data-act="snap-plan"][data-id="${sid}"]`).click();
+  await fbq(page, '.page .snapdlg .snaptick').first().waitFor({ timeout: 10000 }).catch(() => null);
+  check('0.37.0 putting one back is an address under it, the snapshot named in a heading with what would change listed', (await at()) === '/functions/-/snapshots/' + sid && (await fbq(page, '.page .snaptick').count()) > 0 && /Put back/.test(await fbq(page, '.page .pgh').innerText().catch(() => '')), await at());
+  await page.goBack();
+  await fbq(page, '.page .snapdlg .snaplist section.snapgrp').first().waitFor({ timeout: 8000 }).catch(() => null);
+  check('0.37.0 Back is the list of snapshots', (await at()) === '/functions/-/snapshots' && (await fbq(page, '.page .snaptick').count()) === 0 && (await fbq(page, '.page .snapdlg .snaplist section.snapgrp').count()) > 0, await at());
+  await page.goForward();
+  await fbq(page, '.page .snapdlg .snaptick').first().waitFor({ timeout: 10000 }).catch(() => null);
+  check('0.37.0 Forward makes the plan again', (await at()) === '/functions/-/snapshots/' + sid && (await el(page, (b) => !!(b._snr && b._snr.plan && b._snr.plan.length))), await at());
+  // opened at a snapshot's address: its plan, named once the list is read
+  await page.goto('http://fake.ha/functions/-/snapshots/' + sid);
+  await page.waitForFunction(() => { const b = document.querySelector('functions-board'); return !!(b && b._data && !b._booting); }, null, { timeout: 30000 });
+  await fbq(page, '.page .snapdlg .snaptick').first().waitFor({ timeout: 15000 });
+  const named = await until(async () => { const t = await fbq(page, '.page .pgh').innerText(); return /today|yesterday|\d/i.test(t) ? t : null; }, 8000).catch(() => null);
+  check('0.37.0 opened at a snapshot\'s address, the board shows its plan and says which snapshot', !!named, named);
+  await el(page, (b) => { b._fbMode = 'full'; b._snapDraw(); });
+  const histBefore = await page.evaluate(() => history.length);
+  await fbq(page, '.page .snapdlg [data-act="snap-go"]:not([disabled])').click();
+  await until(async () => ((await at()) === '/functions/-/snapshots' && (await fbq(page, '.page .snapdlg .snaplist section.snapgrp').count()) > 0) || null, 15000).catch(() => null);
+  check('0.37.0 put back, the page is the list again (its address in the plan\'s place, so Back isn\'t the plan just carried out)',
+    (await at()) === '/functions/-/snapshots' && (await el(page, (b) => !!(b._snr && b._snr.view === 'list' && b._snr.list))) && /Renamed since/.test(JSON.stringify(fake.autos)) === false
+      && (await page.evaluate(() => history.length)) === histBefore, { at: await at(), histBefore, now: await page.evaluate(() => history.length) });
+
+  // Replace: a page; what's picked is the page's own and stays while it shows
+  await openFn(page, /garage/i);
+  await el(page, (b) => { b._fbMode = 'full'; });
+  await el(page, (b) => b._repOpen({ from: 'cover.garage_door' }));
+  await fbq(page, '.page .repdlg .repbody').waitFor({ timeout: 8000 });
+  const rep = await el(page, (b) => ({ modal: b._$.modal.hidden, title: b._$.title.textContent.trim(), from: b._rep && b._rep.fromEnt, cancel: b._$.page.querySelectorAll('[data-act="modal-cancel"]').length, go: b._$.page.querySelectorAll('.dft [data-act="rep-apply"]').length }));
+  check('0.37.0 Replace opens as a page at its own address with what was asked for picked, one primary in its foot and no Cancel',
+    rep.modal && rep.title === 'Replace entity or device' && rep.from === 'cover.garage_door' && rep.cancel === 0 && rep.go === 1 && (await at()) === '/functions/-/replace', { rep, at: await at() });
+  await el(page, (b) => { b._$.page.querySelector('.repdlg').dataset.same = '1'; b._renderList(); b._aboutModal(); b._closeModal(); });
+  const kept = await el(page, (b) => ({ from: b._rep && b._rep.fromEnt, same: (b._$.page.querySelector('.repdlg') || { dataset: {} }).dataset.same }));
+  check('0.37.0 the column drawn again, and a dialog opened and closed over the page, leave what\'s picked and the page as they are', kept.from === 'cover.garage_door' && kept.same === '1', kept);
+  await fbq(page, '.lnav [data-act="go-home"]').click();
+  await on('home');
+  check('0.37.0 leaving the page lets go of what was picked', (await el(page, (b) => b._rep)) === null);
+  await page.goBack();
+  await fbq(page, '.page .repdlg .repbody').waitFor({ timeout: 8000 });
+  check('0.37.0 ... and Back to its address is Replace with nothing picked', (await at()) === '/functions/-/replace' && (await el(page, (b) => b._rep && b._rep.fromEnt)) === '', await at());
+
+  // narrow: each page fits, its foot's button in sight
+  await page.setViewportSize({ width: 412, height: 844 });
+  const fits = [];
+  for (const [name, open, sel] of [
+    ['labels', (b) => b._lmOpen(), '.page .lmdlg .fbsec'], ['a label', [(b, l) => b._lmGo('one', l), dash], '.page .lmdlg .lmpick'], ['merge', [(b, l) => { b._lmGo('merge', l); }, dash], '.page [data-act="lm-merge-go"]'],
+    ['snapshots', (b) => { b._snapOpen(); }, '.page .snapdlg .snaplist section.snapgrp'], ['replace', (b) => b._repOpen({ from: 'cover.garage_door' }), '.page .repdlg .repbody'],
+  ]) {
+    if (Array.isArray(open)) await el(page, open[0], open[1]); else await el(page, open);
+    await fbq(page, sel).first().waitFor({ timeout: 10000 });
+    await page.waitForTimeout(150);
+    const m = await el(page, (b) => {
+      const pg = b._$.page, r = pg.getBoundingClientRect(), go = pg.querySelector('.dft .fbb-primary');
+      const out = [...pg.querySelectorAll('.fbpage *')].filter((x) => { const q = x.getBoundingClientRect(); return q.width > 0 && (q.right > r.right + 1 || q.left < r.left - 1) && !x.closest('.snaplist,.repbody table,[style*="overflow"]'); }).slice(0, 3).map((x) => x.className || x.tagName);
+      const g = go && go.getBoundingClientRect();
+      return { over: pg.scrollWidth - pg.clientWidth, out, go: !go || (g.bottom <= r.bottom + 1 && g.top >= r.top && g.right <= r.right + 1) };
+    });
+    fits.push(Object.assign({ name }, m));
+  }
+  check('0.37.0 at 412 px every one of these pages fits across, with nothing reaching past its edge', fits.every((f) => f.over <= 1 && !f.out.length), fits);
+  check('0.37.0 ... and a page\'s primary button stays in sight at its foot', fits.every((f) => f.go), fits);
+  // a reload on a page's address opens that page (not Home)
+  await page.goto('http://fake.ha/functions/-/health/runs');
+  await page.waitForFunction(() => { const b = document.querySelector('functions-board'); return !!(b && b._data && !b._booting); }, null, { timeout: 30000 });
+  const re = await el(page, (b) => ({ pg: b._page, at: location.pathname }));
+  check('0.37.0 a reload on a page\'s address opens that page, at that address', re.pg && re.pg.page === 'health' && re.pg.parts.join() === 'runs' && re.at === '/functions/-/health/runs', re);
+  check('0.37.0 nothing unknown asked (pages)', fake.unknown.length === 0, fake.unknown);
+  await ctx.close();
+});
+
+test('0.37.0 Home: Not in any function yet, a function suggested only by wiring, Add to…, and Sort into functions as a page', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  const garage = await openFn(page, /garage/i);
+  const at = () => page.evaluate(() => location.pathname);
+  // a helper of the garage function to wire to, and a helper nothing else uses
+  const piece = await el(page, (b, l) => (b._ents.find((e) => (e.labels || []).includes(l) && /^(timer|input_|counter)/.test(e.entity_id)) || {}).entity_id, garage);
+  await ws(page, { type: 'input_boolean/create', name: 'FB37 quiet mode' });
+  await until(() => page.evaluate(() => !!document.querySelector('home-assistant').hass.states['input_boolean.fb37_quiet_mode']), 10000);
+  const mkAuto = (id, alias, cfg) => api(page, 'POST', `config/automation/config/${id}`, Object.assign({ alias, triggers: [{ trigger: 'time', at: '03:00:00' }], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.kitchen_lights' } }] }, cfg));
+  await mkAuto('fb37wired', 'FB37 follows the garage', { triggers: [{ trigger: 'state', entity_id: piece }], conditions: [{ condition: 'state', entity_id: 'input_boolean.fb37_quiet_mode', state: 'off' }] });
+  await mkAuto('fb37alone', 'FB37 on its own', {});
+  await mkAuto('fb37name', 'Garage: FB37 only the name', {});
+  await until(() => page.evaluate(() => ['automation.fb37_follows_the_garage', 'automation.fb37_on_its_own', 'automation.garage_fb37_only_the_name'].every((k) => document.querySelector('home-assistant').hass.states[k])), 10000);
+  await fbq(page, '.lnav [data-act="go-home"]').click();
+  const rowsNow = () => el(page, (b) => [...b._$.page.querySelectorAll('.hloose .fbrow')].map((r) => ({ id: r.dataset.key, text: r.textContent.replace(/\s+/g, ' '), acts: [...r.querySelectorAll('[data-act]')].map((x) => x.dataset.act + (x.dataset.label ? ':' + x.dataset.label : '')) })));
+  const rows = await until(async () => { const r = await rowsNow(); return r.length >= 3 ? r : null; }, 15000).catch(() => rowsNow());
+  const row = (id) => rows.find((r) => r.id === id) || { text: '', acts: [] };
+  check('0.37.0 Home lists the automations no function has, a moment after it shows', ['automation.fb37_follows_the_garage', 'automation.fb37_on_its_own', 'automation.garage_fb37_only_the_name'].every((k) => rows.some((r) => r.id === k)), rows.map((r) => r.id));
+  const pieceName = await el(page, (b, k) => b._nameOf(k), piece);
+  check('0.37.0 one wired to a piece of a function says which piece and how, offers that function, and comes first',
+    rows[0] && rows[0].id === 'automation.fb37_follows_the_garage' && row('automation.fb37_follows_the_garage').text.includes('Starts from ' + pieceName + ', in Garage') && row('automation.fb37_follows_the_garage').acts.join() === 'home-add-to:' + garage + ',home-add', rows[0]);
+  check('0.37.0 ... and says what goes along with it: the helper only it uses', /with 1 helper or scene only it uses/.test(row('automation.fb37_follows_the_garage').text), row('automation.fb37_follows_the_garage').text);
+  check('0.37.0 one wired to no function is offered none: only Add to…', /Not wired to a piece of any function/.test(row('automation.fb37_on_its_own').text) && row('automation.fb37_on_its_own').acts.join() === 'home-add', row('automation.fb37_on_its_own'));
+  check('0.37.0 a name like a function\'s suggests nothing', /Not wired/.test(row('automation.garage_fb37_only_the_name').text) && row('automation.garage_fb37_only_the_name').acts.join() === 'home-add', row('automation.garage_fb37_only_the_name'));
+  // Add to <the function>: its label on it and on the helper only it uses, one Undo step, in Organize only
+  const mode = await el(page, (b) => b._fbMode), steps0 = await el(page, (b) => b._undoStack.length);
+  await fbq(page, '.hloose .fbrow[data-key="automation.fb37_follows_the_garage"] [data-act="home-add-to"]').click();
+  const said = await toastSaid(page, /Added FB37 follows the garage to Garage/);
+  const lab = async (k) => ((await regEntry(page, k)) || {}).labels || [];
+  check('0.37.0 Add to Garage puts the function\'s label on it and on the helper only it uses, in Organize only, and says so with Undo',
+    mode !== 'full' && (await lab('automation.fb37_follows_the_garage')).includes(garage) && (await lab('input_boolean.fb37_quiet_mode')).includes(garage) && /with 1 helper/.test(said || '') && /Undo/.test(said || ''), { mode, said });
+  check('0.37.0 ... as one step, and its row leaves the list at once', (await el(page, (b) => b._undoStack.length)) === steps0 + 1 && !(await rowsNow()).some((r) => r.id === 'automation.fb37_follows_the_garage'), await rowsNow());
+  await el(page, (b) => b._undo());
+  const back = await until(async () => ((await rowsNow()).some((r) => r.id === 'automation.fb37_follows_the_garage') ? true : null), 15000).catch(() => false);
+  check('0.37.0 Undo takes both labels off, and it is listed again without asking', back && !(await lab('automation.fb37_follows_the_garage')).includes(garage) && !(await lab('input_boolean.fb37_quiet_mode')).includes(garage),
+    { back, a: await lab('automation.fb37_follows_the_garage'), h: await lab('input_boolean.fb37_quiet_mode'), rows: (await rowsNow()).map((r) => r.id), toast: await el(page, (b) => b._$.toast.textContent) });
+  // Add to…: any function, suggestion or not
+  await fbq(page, '.hloose .fbrow[data-key="automation.fb37_on_its_own"] [data-act="home-add"]').click();
+  const menu = await el(page, (b) => [...b.shadowRoot.querySelectorAll('.menu [data-act="home-add-to"]')].map((x) => x.textContent.trim()));
+  const fnNames = await el(page, (b) => b._data.functions.map((l) => b._fnName(l)));
+  check('0.37.0 Add to… lists every function', menu.length === fnNames.length && fnNames.every((n) => menu.includes(n)), { menu, fnNames });
+  const morning = await el(page, (b) => b._data.functions.find((l) => /morning/i.test(b._fnName(l))));
+  await fbq(page, `.menu [data-act="home-add-to"][data-label="${morning}"]`).click();
+  await toastSaid(page, /Added FB37 on its own to Morning/);
+  check('0.37.0 ... and the one picked gets it', (await lab('automation.fb37_on_its_own')).includes(morning), await lab('automation.fb37_on_its_own'));
+  // a new one appears by itself; more than ten are the first ten and Show all
+  const n0 = (await rowsNow()).length, N = n0 + 11;
+  for (let i = 0; i < 11; i++) await mkAuto('fb37more' + i, 'FB37 more ' + String(i).padStart(2, '0'), {});
+  const many = await until(async () => { const n = await el(page, (b) => { const m = b._$.page.querySelector('[data-act="home-loose-all"]'); return m ? { rows: b._$.page.querySelectorAll('.hloose .fbrow').length, more: m.textContent.trim(), head: b._$.page.querySelector('.hloose .hsh').textContent.replace(/\s+/g, ' ') } : null; }); return n && new RegExp('Show all ' + N + '$').test(n.more) ? n : null; }, 20000).catch(() => null);
+  check('0.37.0 automations made since appear without asking; more than ten are the first ten and Show all N', !!many && many.rows === 10 && n0 < 10 && new RegExp(N + ' automations and scripts').test(many.head), { many, n0 });
+  await fbq(page, '.hloose [data-act="home-loose-all"]').click();
+  check('0.37.0 Show all lists them all', (await rowsNow()).length === N, (await rowsNow()).length);
+  // (0.37.0rc3) one made while Home is still reading the others is not lost: Home looks again when that read is done
+  await el(page, (b) => { const scan = b._scanRoles.bind(b); window.__fbGate = new Promise((r) => { window.__fbOpen = r; });
+    b._scanRoles = async (read) => { const out = await scan(read); b._scanRoles = scan; await window.__fbGate; return out; }; b._loose.key = ''; b._loosePrime(); });
+  await mkAuto('fb37late', 'FB37 late one', {});
+  await until(() => el(page, (b) => b._logicIds().includes('automation.fb37_late_one') || null), 10000).catch(() => null);
+  await el(page, () => window.__fbOpen());
+  const late = await until(async () => ((await rowsNow()).length === N + 1 ? true : null), 15000).catch(() => null);
+  check('0.37.0 an automation made while Home was reading the rest is listed once that read is done (Home looks again)', late === true, (await rowsNow()).length);
+  // Sort them into functions: the import manager as a page, its tabs as addresses
+  await fbq(page, '.hloose [data-act="home-sort"]').click();
+  await fbq(page, '.page .mgr .mbody .cand').first().waitFor({ timeout: 20000 });
+  const mg = await el(page, (b) => ({ modal: b._$.modal.hidden, title: b._$.title.textContent.trim(), heads: [...b._$.page.querySelectorAll('.mgr .mgh')].map((h) => h.dataset.k), close: b._$.page.querySelectorAll('.mgr [data-act="modal-cancel"]').length, nav: b._$.list.querySelectorAll('.lnav [data-act="import"]').length }));
+  check('0.37.0 Sort them into functions opens the import manager as a page at its own address, with no Close; the column has it too, as a page', mg.modal && mg.title === 'Sort into functions' && mg.close === 0 && mg.nav === 1 && (await at()) === '/functions/-/sort', { mg, at: await at() });
+  check('0.37.0 its groups are under headings: what\'s on the board apart from the rest', mg.heads.includes('done') && mg.heads.join() === ['wired', 'new', 'done'].filter((k) => mg.heads.includes(k)).join(), mg.heads);
+  const hist = await page.evaluate(() => history.length);
+  await fbq(page, '.page .mgr [data-act="mgr-tab"][data-v="labels"]').click();
+  await until(async () => ((await at()) === '/functions/-/sort/labels') || null, 5000).catch(() => null);
+  check('0.37.0 a tab is an address in the same place in history', (await at()) === '/functions/-/sort/labels' && (await page.evaluate(() => history.length)) === hist && (await el(page, (b) => b._mgr.tab)) === 'labels', await at());
+  // asked for another tab while it shows (as a function's Add menu asks for Pick items): that tab is drawn
+  await el(page, (b, l) => b._openManager('pick', l), garage);
+  check('0.37.0 asked for Pick items while it shows, the page draws that tab', (await at()) === '/functions/-/sort/pick' && (await fbq(page, '.page .mgr .picks').count()) === 1, await at());
+  await page.goBack();
+  await until(async () => ((await at()) === '/functions/-/sort/labels') || null, 5000).catch(() => null);
+  await page.goBack();
+  await until(() => el(page, (b) => (b._page && b._page.page === 'home') || null), 8000).catch(() => null);
+  check('0.37.0 Back from it is Home', (await at()) === '/functions' && (await el(page, (b) => b._page && b._page.page)) === 'home', await at());
+  // Pick items from a function's Add menu: the page's Pick items tab, and adding lands on that function
+  await openFn(page, /garage/i);
+  await fbq(page, '.tools [data-act="add-menu"]').click(); await fbq(page, '.menu [data-act="add-existing"]').click();
+  await until(() => el(page, (b) => b._$.page.querySelectorAll('.picks label.pick').length > 5 || null), 10000);
+  check('0.37.0 Add existing items from a function opens the Pick items tab at its address', (await at()) === '/functions/-/sort/pick' && (await el(page, (b) => b._mgr.target)) === garage, await at());
+  await fbq(page, '.page .picks input[data-pick="automation.fb37_more_00"]').check().catch(() => null);
+  await fbq(page, '.page [data-act="mgr-pick-add"]:not([disabled])').click();
+  await until(() => el(page, (b, l) => (!b._page && b._data.ui.current === l && !!b._model && b._model.nodes.has('automation.fb37_more_00')) || null, garage), 10000).catch(() => null);
+  check('0.37.0 ... and adding goes back to that function\'s board, with the piece on it', (await at()) === '/functions/' + garage && (await lab('automation.fb37_more_00')).includes(garage) && (await el(page, (b) => !!b._model && b._model.nodes.has('automation.fb37_more_00'))), await at());
+  // a narrow board: one row that opens the list; every function's card (b8: the page scrolls, nothing behind a button)
+  await el(page, (b) => { for (let i = 0; i < 3; i++) b._data.functions.push(b._labels.find((l) => !b._data.functions.includes(l.label_id)) ? b._labels.find((l) => !b._data.functions.includes(l.label_id)).label_id : null); b._data.functions = b._data.functions.filter(Boolean); });
+  for (const n of ['FB37 A', 'FB37 B', 'FB37 C']) await ws(page, { type: 'config/label_registry/create', name: n });
+  await until(() => el(page, (b) => b._labels.filter((l) => /^FB37 /.test(l.name)).length === 3 || null), 10000);
+  await el(page, (b) => { b._labels.filter((l) => /^FB37 /.test(l.name)).forEach((l) => { if (!b._data.functions.includes(l.label_id)) b._data.functions.push(l.label_id); }); });
+  await page.setViewportSize({ width: 412, height: 844 });
+  await el(page, (b) => b._showPage({ page: 'home', parts: [] }));
+  const ph = await until(() => el(page, (b) => { const o = b._$.page.querySelector('[data-act="home-loose-open"]'); const pg = b._$.page, last = [...pg.querySelectorAll('.hcard')].pop(); return o ? { cards: pg.querySelectorAll('.hcard').length, more: pg.querySelectorAll('.hsec .hlfoot button, [data-act="home-fns-all"]').length - pg.querySelectorAll('.hloose .hlfoot button').length, rows: pg.querySelectorAll('.hloose .fbrow').length, n: b._data.functions.length, scrolls: pg.scrollHeight > pg.clientHeight + 40, below: last.getBoundingClientRect().top > pg.getBoundingClientRect().bottom } : null; }), 15000).catch(() => null);
+  check('0.37.0 on a narrow board Home shows every function\'s card, with no button to ask for the rest: the page scrolls to them; what no function has is one row that opens the list', !!ph && ph.n > 4 && ph.cards === ph.n && ph.more === 0 && ph.scrolls && ph.below && ph.rows === 0, ph);
+  await fbq(page, '.page [data-act="home-loose-open"]').click();
+  const ph2 = await el(page, (b) => ({ cards: b._$.page.querySelectorAll('.hcard').length, rows: b._$.page.querySelectorAll('.hloose .fbrow').length, over: b._$.page.scrollWidth - b._$.page.clientWidth }));
+  check('0.37.0 ... that list opens in place, and the page still fits across', ph2.cards === ph.n && ph2.rows > 0 && ph2.over <= 1, ph2);
+  check('0.37.0 nothing unknown asked (not in any function)', fake.unknown.length === 0, fake.unknown);
+  await ctx.close();
+});
+
+test('0.37.0 with no functions yet, the import\'s page is over the welcome: Back shows the welcome again', async ({ browser, fake }) => {
+  const s = await session(browser, 'owner');
+  const page = s.page;
+  await fbq(page, '.empty.wel [data-act="import"]').click();
+  await fbq(page, '.page [data-act="mgr-import-one"]').first().waitFor({ timeout: 20000 });
+  const open = await el(page, (b) => ({ pg: b._page && b._page.page, at: location.pathname, inert: b._$.vp.inert }));
+  check('0.37.0 from the welcome, Import opens the Sort into functions page at its address', open.pg === 'sort' && open.at === '/functions/-/sort' && open.inert, open);
+  await page.goBack();
+  await until(() => el(page, (b) => (!b._page) || null), 8000).catch(() => null);
+  const back = await el(page, (b) => ({ pg: b._page, hidden: b._$.page.hidden, wel: !!b.shadowRoot.querySelector('.empty.wel [data-act="import"]'), inert: b._$.vp.inert }));
+  check('0.37.0 Back from it, with no functions, is the welcome again (there is no Home yet)', back.pg === null && back.hidden && back.wel && !back.inert, back);
+  await page.goForward();
+  await until(() => el(page, (b) => (b._page && b._page.page === 'sort') || null), 8000).catch(() => null);
+  await fbq(page, '.page [data-act="mgr-selall"]').click();
+  await fbq(page, '.page [data-act="mgr-import-sel"]').click();
+  await until(() => el(page, (b) => (!b._page && b._model && b._data.functions.length >= 3) || null), 20000).catch(() => null);
+  const done = await el(page, (b) => ({ pg: b._page, fns: b._data.functions.length, cur: b._data.ui.current, at: location.pathname }));
+  check('0.37.0 the first import done, the first function is open at its address', done.pg === null && done.fns >= 3 && done.at === '/functions/' + done.cur, done);
+  check('0.37.0 nothing unknown asked (first import)', fake.unknown.length === 0, fake.unknown);
+  await s.ctx.close();
+});
+
+test('0.37.0 Template Studio is a page: what is being made stays under a dialog and a redraw, its preview goes when it is left', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await setMode(page, 'full');
+  const C = require('../tpl/corpus.json');
+  const garage = await openFn(page, /garage/i);
+  const at = () => page.evaluate(() => location.pathname);
+  await fbq(page, '.lnav [data-act="tw-open"]').click();
+  await fbq(page, '.page .twdlg .twgoal').first().waitFor({ timeout: 8000 });
+  const st = await el(page, (b) => ({ modal: b._$.modal.hidden, title: b._$.title.textContent.trim(), nav: (b._$.list.querySelector('.lnav [aria-current="page"]') || {}).textContent, cancel: b._$.page.querySelectorAll('[data-act="modal-cancel"]').length, save: b._$.page.querySelectorAll('.dft [data-act="tw-save"]').length, fn: b._tsw.fn }));
+  check('0.37.0 Template Studio opens as a page at its own address: its name in the bar, its place marked, one primary in its foot and no Close',
+    st.modal && st.title === 'Template Studio' && /Template Studio/.test(st.nav || '') && st.cancel === 0 && st.save === 1 && (await at()) === '/functions/-/studio', { st, at: await at() });
+  check('0.37.0 ... and what it makes still goes into the function it was opened over', st.fn === garage, st.fn);
+  // something being made (a template of its own, in Custom), with its preview's flow open
+  await fbq(page, '.twdlg [data-act="tw-mode"][data-v="custom"]').click();
+  await fbq(page, '.twdlg textarea[name="tw_cstate"]').fill(C.count_on);
+  await until(() => el(page, (b) => (b._tsw && b._tsw.live && b._twMade()) || null), 10000);
+  await until(() => Object.keys(fake._tplFlows || {}).length > 0 || null, 8000).catch(() => null);
+  await el(page, (b) => { b._tsw.mark = 'mine'; b._$.page.querySelector('.twdlg').dataset.same = '1'; b._renderList(); b._aboutModal(); b._closeModal(); });
+  const kept = await el(page, (b) => ({ mark: b._tsw && b._tsw.mark, mode: b._tsw && b._tsw.mode, same: (b._$.page.querySelector('.twdlg') || { dataset: {} }).dataset.same, flows: 0 }));
+  check('0.37.0 the column drawn again, and a dialog opened and closed over it, leave what is being made and its page as they are',
+    kept.mark === 'mine' && kept.mode === 'custom' && kept.same === '1' && Object.keys(fake._tplFlows || {}).length > 0, { kept, flows: Object.keys(fake._tplFlows || {}) });
+  // Explain is a dialog over it; Back to the builder is the studio as it was
+  await fbq(page, '.twdlg [data-act="tw-explain"]:not([disabled])').click();
+  await fbq(page, '.modal .txdlg [data-act="tx-back"]').waitFor({ timeout: 8000 });
+  check('0.37.0 Explain opens over the studio, which stays as it was under it', (await el(page, (b) => !!b._tx && b._tsw && b._tsw.mark === 'mine' && !!b._$.page.querySelector('.twdlg') && b._page && b._page.page === 'studio')));
+  await fbq(page, '.modal .txdlg [data-act="tx-back"]').click();
+  check('0.37.0 Back to the builder closes Explain: the same studio, nothing made again', (await el(page, (b) => !b._tx && b._$.modal.hidden && b._tsw && b._tsw.mark === 'mine' && b._$.page.querySelector('.twdlg').dataset.same === '1')));
+  // leaving the page gives up the preview and what was being made; Back to its address is an empty studio
+  await fbq(page, '.lnav [data-act="go-home"]').click();
+  await until(() => el(page, (b) => (b._page && b._page.page === 'home') || null), 5000);
+  await until(() => Object.keys(fake._tplFlows || {}).length === 0 || null, 8000).catch(() => null);
+  check('0.37.0 leaving the page gives up its preview\'s flow (rc2: what was being made is kept for coming back to)', (await el(page, (b) => b._tsw)) === null && Object.keys(fake._tplFlows || {}).length === 0, Object.keys(fake._tplFlows || {}));
+  await page.goBack();
+  await fbq(page, '.page .twdlg textarea[name="tw_cstate"]').waitFor({ timeout: 8000 });
+  check('0.37.0 Back to its address is the studio with what was being made (rc2)', (await at()) === '/functions/-/studio' && (await el(page, (b) => b._tsw && b._tsw.mark === 'mine' && b._tsw.customState)) === C.count_on, await at());
+  // the column's Template Studio is the same one while something is kept; Start over (the toast) empties it
+  await fbq(page, '.lnav [data-act="go-home"]').click();
+  await until(() => el(page, (b) => (b._page && b._page.page === 'home') || null), 5000);
+  await fbq(page, '.lnav [data-act="tw-open"]').click();
+  await fbq(page, '.page .twdlg textarea[name="tw_cstate"]').waitFor({ timeout: 8000 });
+  const again = await el(page, (b) => b._tsw && b._tsw.mark);
+  await el(page, (b) => b._twOpen({}));
+  await fbq(page, '.page .twdlg .twgoal').first().waitFor({ timeout: 8000 });
+  check('0.37.0 (rc2) the column opens the one kept; asked for anew, the studio is empty', again === 'mine' && (await el(page, (b) => b._tsw && !b._tsw.goal && !b._tsw.mark && b._twHeld === null)), again);
+  // opened from a function's Recipes: the dialog that asked closes, and Back is that function as it was
+  await openFn(page, /garage/i);
+  await fbq(page, '.tools [data-act="add-menu"]').click(); await fbq(page, '.menu [data-act="recipes"]').click();
+  await fbq(page, '.menu [data-act="rcp-gallery"]').click();
+  await fbq(page, '.modal .rcpcard[data-kind="count"]').click();
+  await fbq(page, '.page .twdlg').waitFor({ timeout: 8000 });
+  check('0.37.0 a goal picked in the Recipes gallery opens the studio\'s page on that goal, the gallery closed', (await el(page, (b) => b._$.modal.hidden && b._tsw.goal === 'count' && b._tsw.fn)) === garage && (await at()) === '/functions/-/studio', await at());
+  await page.goBack();
+  await until(() => el(page, (b, l) => (!b._page && b._data.ui.current === l && !!b._model) || null, garage), 8000).catch(() => null);
+  check('0.37.0 ... and Back is the function it was opened from, its board as it was', (await at()) === '/functions/' + garage && (await el(page, (b) => !b._page && !b._tsw && b._$.page.hidden && !b._$.vp.inert)), await at());
+  // saved: back on the board of the function it went into, the helper on it
+  await el(page, (b, tpl) => b._twOpen({ custom: true, customState: tpl, name: 'FB37 lights on' }), C.count_on);
+  await until(() => fbq(page, '.twdlg [data-act="tw-save"]').isEnabled().then((x) => x || null), 10000).catch(() => null);
+  await fbq(page, '.twdlg [data-act="tw-save"]').click();
+  await until(() => el(page, (b) => (!b._page && !b._tsw) || null), 15000).catch(() => null);
+  const saved = await el(page, (b) => ({ pg: b._page, cur: b._data.ui.current, node: !!(b._model && [...b._model.nodes.keys()].some((k) => /fb37_lights_on/.test(k))) }));
+  check('0.37.0 saved, the studio\'s page is left for the board of the function it went into, the new helper on it', saved.pg === null && saved.cur === garage && (await at()) === '/functions/' + garage, { saved, at: await at() });
+  // a reload on its address; a narrow board
+  await page.goto('http://fake.ha/functions/-/studio');
+  await page.waitForFunction(() => { const b = document.querySelector('functions-board'); return !!(b && b._data && !b._booting); }, null, { timeout: 30000 });
+  await fbq(page, '.page .twdlg .twgoal').first().waitFor({ timeout: 10000 });
+  check('0.37.0 a reload on its address opens the studio', (await el(page, (b) => b._page && b._page.page)) === 'studio' && (await at()) === '/functions/-/studio', await at());
+  await page.setViewportSize({ width: 412, height: 844 });
+  await el(page, (b) => { b._twGoal('yesno'); });
+  await page.waitForTimeout(400);
+  const ph = await el(page, (b) => { const pg = b._$.page, r = pg.getBoundingClientRect(), go = pg.querySelector('.dft [data-act="tw-save"]').getBoundingClientRect(); return { over: pg.scrollWidth - pg.clientWidth, go: go.bottom <= r.bottom + 1 && go.top >= r.top && go.right <= r.right + 1, scrolls: pg.scrollHeight > pg.clientHeight }; });
+  check('0.37.0 at 412 px the studio fits across, the page scrolls, and Save stays in sight at its foot', ph.over <= 1 && ph.go && ph.scrolls, ph);
+  check('0.37.0 nothing unknown asked (studio)', fake.unknown.length === 0, fake.unknown);
+  await ctx.close();
+});
+
+test('0.37.0 Templates not true in a while: a week from the recorder, a month from what the integration kept, each with its dismissal', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  const garage = await openFn(page, /garage/i);
+  const C = require('../tpl/corpus.json');
+  const now = Date.now() / 1000, DAY = 86400;
+  const sensor = async (id, name, state, tpl) => { await fake.setState(id, state, { friendly_name: name }); fake.sources[id] = { entities: [], domains: [], all: false, how: 'template', rule: { kind: 'template', state: tpl } }; };
+  await sensor('binary_sensor.fb37_never', 'FB37 never', 'off', C.count_on);
+  await sensor('binary_sensor.fb37_busy', 'FB37 busy', 'off', C.count_on);
+  await sensor('binary_sensor.fb37_week', 'FB37 week', 'off', C.count_on);
+  await sensor('binary_sensor.fb37_new', 'FB37 new', 'off', C.count_on);
+  await sensor('binary_sensor.fb37_hist', 'FB37 history', 'off', C.count_on);
+  await sensor('binary_sensor.fb37_on_now', 'FB37 on now', 'on', C.count_on);
+  await sensor('binary_sensor.fb37_rec', 'FB37 recorded', 'off', C.count_on);
+  // (two in the registry since long ago, which the integration has only watched for two days)
+  const proto = [...fake.entities.values()].find((e) => e.entity_id.startsWith('input_boolean.')) || [...fake.entities.values()][0];
+  for (const id of ['binary_sensor.fb37_new', 'binary_sensor.fb37_rec']) fake.entities.set(id, Object.assign({}, proto, { entity_id: id, id: 'reg_' + id, unique_id: 'u_' + id, platform: 'template', config_entry_id: null, device_id: null, labels: [], categories: {}, name: null, original_name: id, created_at: now - 400 * DAY, modified_at: now - 400 * DAY }));
+  await fake.push();
+  await el(page, (b) => { b._store.changed('reg'); return b._loadRegistries(); });
+  await until(() => el(page, (b) => (b._entMap.get('binary_sensor.fb37_rec') || {}).created_at || null), 10000);
+  // an automation only a template starts, and a garage automation given a template trigger beside its own
+  fake.autos.fb37_t = { alias: 'FB37 warm', triggers: [{ trigger: 'template', value_template: C.trap_text_vs_number }], actions: [] };
+  await fake._automationSaved('fb37_t');
+  const gid = Object.keys(fake.autos).find((k) => /left open/i.test(fake.autos[k].alias || ''));
+  fake.autos[gid] = Object.assign({}, fake.autos[gid], { triggers: [].concat(fake.autos[gid].triggers || fake.autos[gid].trigger || [], [{ trigger: 'template', value_template: C.trap_text_vs_number }]) });
+  await fake._automationSaved(gid);
+  const gAuto = await el(page, (b, id) => Object.keys(b._hass.states).find((k) => k.startsWith('automation.') && b._hass.states[k].attributes.id === id), gid);
+  await until(() => el(page, (b) => (b._hass.states['automation.fb37_warm'] && b._hass.states['binary_sensor.fb37_on_now']) || null), 15000);
+  // what the integration has kept: watching for 40 days; the recorder's week for the one it has watched two days
+  fake.tplWatch = { since: now - 40 * DAY, dismissed: {},
+    sensors: { 'binary_sensor.fb37_never': { first: now - 40 * DAY, on: null }, 'binary_sensor.fb37_busy': { first: now - 40 * DAY, on: now - 3600 },
+      'binary_sensor.fb37_week': { first: now - 40 * DAY, on: now - 8 * DAY }, 'binary_sensor.fb37_new': { first: now - 2 * DAY, on: null },
+      'binary_sensor.fb37_hist': { first: now - 40 * DAY, on: null }, 'binary_sensor.fb37_on_now': { first: now - 40 * DAY, on: now - 35 * DAY },
+      'binary_sensor.fb37_rec': { first: now - 2 * DAY, on: null } },
+    autos: { 'automation.fb37_warm': { first: now - 40 * DAY, fired: null }, [gAuto]: { first: now - 40 * DAY, fired: null } } };
+  fake.history = (from, to, ids) => Object.fromEntries(ids.map((id) => [id, id === 'binary_sensor.fb37_hist' ? [{ s: 'off', lu: from / 1000 }, { s: 'on', lu: now - 3 * DAY }, { s: 'off', lu: now - 3 * DAY + 60 }]
+    : id === 'binary_sensor.fb37_new' ? [] : [{ s: 'off', lu: from / 1000 }]]));
+
+  // Home's light look counts them by themselves, before the traps are read, and its tag opens the Templates section
+  await el(page, (b) => { b._hhSum = null; b._hhTrueKept = null; return b._showPage({ page: 'home', parts: [] }); });
+  await el(page, (b) => b._hhPrime());
+  const early = (await until(() => el(page, (b) => { const t = b._$.page.querySelector('.hlook [data-act="home-look"][data-v="tpl"]'); return t ? { text: t.textContent, n: b._hhSum.n, kept: b._hhTrueKept ? b._hhTrueKept.list.length : -1 } : null; }), 20000).catch(() => null)) || { text: '', n: {}, kept: -1 };
+  check('0.37.0 Home\'s light look counts the templates not true in a while by themselves: the traps aren\'t read yet, and no number stands for them',
+    early.n.tpl === null && early.n.truth === early.kept && early.kept >= 3 && early.text === early.kept + ' templates not true in a while', JSON.stringify(early));
+
+  await fbq(page, '.lnav [data-act="hh-open"]').click();
+  const sec = () => el(page, (b) => { const x = b._$.page.querySelector('.fbsec[data-key="true"]'); return x ? { text: x.textContent.replace(/\s+/g, ' '), rows: [...x.querySelectorAll(':scope > .fbrow')].map((r) => ({ key: r.dataset.key, text: r.textContent.replace(/\s+/g, ' '), acts: [...r.querySelectorAll('[data-act]')].map((a) => a.textContent.trim()) })), dis: [...x.querySelectorAll('.ttdis .fbrow')].map((r) => r.dataset.key) } : null; });
+  const first = (await until(async () => { const x = await sec(); return x && x.rows.length ? x : null; }, 25000).catch(() => null)) || await sec();
+  const row = (x, id) => x.rows.find((r) => r.key.endsWith(id)) || { text: '', acts: [] };
+  const keys = first.rows.map((r) => r.key.replace(/^tt-/, ''));
+  check('0.37.0 Home health\'s Templates tab lists the templates not true in a while: sensors not on and automations no template has started, the month ones first',
+    keys.length === 5 && keys.slice().sort().join() === ['sensor|binary_sensor.fb37_never', 'sensor|binary_sensor.fb37_week', 'sensor|binary_sensor.fb37_rec', 'trigger|automation.fb37_warm', 'trigger|' + gAuto].sort().join()
+    && keys.slice(0, 2).every((k) => /fb37_warm|fb37_never/.test(k)) && keys.slice(2).every((k) => !/fb37_warm|fb37_never/.test(k)), keys);
+  check('0.37.0 one the integration has watched for two days is judged by the recorder\'s week: a week, on day one', /FB37 recorded hasn't been on in over a week/.test(row(first, 'fb37_rec').text), row(first, 'fb37_rec'));
+  check('0.37.0 ... not one true lately, one on now, nor one the recorder shows was on this week', !keys.some((k) => /fb37_busy|fb37_on_now|fb37_hist/.test(k)), keys);
+  check('0.37.0 ... nor one made long ago that neither the integration nor the recorder has watched for a week (nothing can be said yet)', !keys.some((k) => /fb37_new/.test(k)), keys);
+  check('0.37.0 a row says what and how long, and when it was last true',
+    /FB37 never hasn't been on in over a month/.test(row(first, 'fb37_never').text) && /Not true as far back as Home Assistant has kept/.test(row(first, 'fb37_never').text)
+    && /FB37 week hasn't been on in over a week/.test(row(first, 'fb37_week').text) && /Last true 8 d/.test(row(first, 'fb37_week').text)
+    && /No template trigger has started FB37 warm in over a month/.test(row(first, 'automation.fb37_warm').text), first.rows.map((r) => r.text));
+  check('0.37.0 its Dismiss says what it does: at a week, ask again at a month; at a month, until edited',
+    row(first, 'fb37_week').acts.join('|') === 'Explain|Ask again at a month' && row(first, 'fb37_never').acts.join('|') === 'Explain|Dismiss until edited', [row(first, 'fb37_week').acts, row(first, 'fb37_never').acts]);
+  const tabN = await el(page, (b) => { const t = b._$.page.querySelector('.hhtabs [data-v="tpl"]'); return t ? t.textContent.replace(/\s+/g, ' ') : ''; });
+  // (a wide board shows the tabs alone: the one list to pick from is the narrow board's)
+  const pick = await el(page, (b) => ({ tabs: getComputedStyle(b._$.page.querySelector('.hhtabs')).display, pick: getComputedStyle(b._$.page.querySelector('.hhpick')).display }));
+  check('0.37.0 on a wide board Home health shows its tabs and not the narrow board\'s list to pick from', pick.tabs !== 'none' && pick.pick === 'none', pick);
+  check('0.37.0 ... and the tab counts them with the templates to look at', (await el(page, (b) => b._hh.res.tpl && b._hh.res.truth && (b._hhSum.n.tpl === b._hh.res.tpl.list.length + 5))) === true, tabN);
+  // dismissed at a week: kept by the integration at that level, quiet, and said so
+  await fbq(page, '.page .hhtabs [data-v="tpl"]').click();
+  await fbq(page, '.page .fbsec[data-key="true"] .fbrow[data-key="tt-sensor|binary_sensor.fb37_week"] [data-act="tt-dismiss"]').click();
+  await toastSaid(page, /Dismissed FB37 week until it has been a month/);
+  const d1 = fake.tplWatch.dismissed['sensor|binary_sensor.fb37_week'], s1 = await sec();
+  check('0.37.0 dismissed at a week, it is kept by the integration as a week\'s dismissal, with the template it was for', d1 && d1.level === 'week' && typeof d1.sig === 'string' && d1.sig.length > 3, d1);
+  check('0.37.0 ... and it leaves the list for the dismissed ones, saying until when', !s1.rows.some((r) => /fb37_week/.test(r.key)) && s1.dis.join() === 'tt-sensor|binary_sensor.fb37_week' && /1 dismissed/.test(s1.text) && /Dismissed until it has been a month/.test(s1.text), s1);
+  // dismissed at a month: until its template is edited
+  await fbq(page, '.page .fbsec[data-key="true"] .fbrow[data-key="tt-sensor|binary_sensor.fb37_never"] [data-act="tt-dismiss"]').click();
+  await toastSaid(page, /Dismissed FB37 never until its template is edited/);
+  check('0.37.0 dismissed at a month, it is kept as a month\'s dismissal', (fake.tplWatch.dismissed['sensor|binary_sensor.fb37_never'] || {}).level === 'month' && (await sec()).dis.length === 2, fake.tplWatch.dismissed);
+  // brought back
+  await el(page, (b) => { b._$.page.querySelector('.ttdis').open = true; });
+  await fbq(page, '.page .ttdis .fbrow[data-key="tt-sensor|binary_sensor.fb37_week"] [data-act="tt-back"]').click();
+  await toastSaid(page, /Brought back FB37 week/);
+  check('0.37.0 Bring back lets the dismissal go: listed again', !fake.tplWatch.dismissed['sensor|binary_sensor.fb37_week'] && (await sec()).rows.some((r) => /fb37_week/.test(r.key)), await sec());
+  // its template edited: the month's dismissal no longer stands
+  fake.sources['binary_sensor.fb37_never'].rule.state = C.trap_text_vs_number;
+  await fbq(page, '.lnav [data-act="hh-open"]').click();
+  const again = (await until(async () => { const x = await sec(); return x && x.rows.some((r) => /fb37_never/.test(r.key)) ? x : null; }, 25000).catch(() => null)) || await sec();
+  check('0.37.0 its template edited, one dismissed at a month is listed again', again.rows.some((r) => /fb37_never/.test(r.key)) && !again.dis.some((k) => /fb37_never/.test(k)), again);
+  // Explain on a row: its template, in Explain
+  await fbq(page, '.page .hhtabs [data-v="tpl"]').click();
+  await fbq(page, '.page .fbsec[data-key="true"] .fbrow[data-key="tt-trigger|automation.fb37_warm"] [data-act="tt-explain"]').click();
+  await fbq(page, '.modal .txdlg textarea[name="txtpl"]').waitFor({ timeout: 8000 });
+  check('0.37.0 Explain on a row opens its template', (await el(page, (b) => b._tx && b._tx.text)) === C.trap_text_vs_number);
+  await el(page, (b) => b._closeModal());
+  // another board dismisses one: this page follows
+  fake.tplWatch.dismissed['trigger|automation.fb37_warm'] = { level: 'month', sig: await el(page, (b) => b._hh.res.truth.list.find((x) => x.id === 'automation.fb37_warm').sig), at: now };
+  await fake.notifyStore({ what: 'tplwatch', client: 'another-board' });
+  const theirs = (await until(async () => { const x = await sec(); return x && x.dis.some((k) => /fb37_warm/.test(k)) ? x : null; }, 15000).catch(() => null)) || await sec();
+  check('0.37.0 a dismissal made on another board shows here without asking', theirs.dis.some((k) => /fb37_warm/.test(k)) && !theirs.rows.some((r) => /fb37_warm/.test(r.key)), theirs);
+
+  // in the function's Problems: its own, worth a look, with the same dismissal; not counted as a problem
+  await openFn(page, /garage/i);
+  const before = await el(page, (b, l) => JSON.stringify(b._probCount(l)), garage);
+  await el(page, (b) => b._openProblems());
+  const prob = await until(() => el(page, (b) => { const x = b._$.drawer.querySelector('.ptrue'); return x ? { text: x.textContent.replace(/\s+/g, ' '), rows: [...x.querySelectorAll('.fbrow')].map((r) => r.dataset.key) } : null; }), 15000).catch(() => null);
+  check('0.37.0 the function\'s Problems lists its own templates not true in a while, and only its own', !!prob && prob.rows.join() === 'tt-trigger|' + gAuto && /Not true in a while/.test(prob.text) && /No template trigger has started/.test(prob.text), prob);
+  check('0.37.0 ... worth a look, not a problem: the function\'s count is as it was', (await el(page, (b, l) => JSON.stringify(b._probCount(l)), garage)) === before, before);
+  await fbq(page, '.drawer .ptrue [data-act="tt-dismiss"]').click();
+  await toastSaid(page, /Dismissed .* until/);
+  check('0.37.0 ... dismissed there, it is the same shared dismissal, and it leaves the drawer', ['week', 'month'].includes((fake.tplWatch.dismissed['trigger|' + gAuto] || {}).level) && (await el(page, (b) => !b._$.drawer.querySelector('.ptrue'))), fake.tplWatch.dismissed);
+  // an automation with another trigger too, run this week: the logbook says whether a template started it
+  delete fake.tplWatch.dismissed['trigger|' + gAuto];
+  await fake.setState(gAuto, 'on', Object.assign({}, (await el(page, (b, k) => b._hass.states[k].attributes, gAuto)), { last_triggered: new Date((now - DAY) * 1000).toISOString() }));
+  fake.logbook = [{ when: now - DAY, entity_id: gAuto, domain: 'automation', name: 'x', source: 'state of cover.garage_door' }];
+  // (once the page has the run: under jitter its state comes after the fake's answer, and a look made before it has
+  // no run this week to ask the logbook about)
+  await until(() => el(page, (b, [k, t]) => (Date.parse((b._hass.states[k].attributes || {}).last_triggered || '') === t) || null, [gAuto, (now - DAY) * 1000]), 10000).catch(() => null);
+  await el(page, (b) => { b._hhTrueKept = null; b._hhTruePrime(); });
+  const stillQuiet = await until(() => el(page, (b, k) => (b._hhTrueKept && !b._hhTrueBusy && b._hhTrueKept.list.some((x) => x.id === k)) || null, gAuto), 15000).catch(() => false);
+  check('0.37.0 an automation that ran this week from another trigger still hasn\'t been started by its template: the logbook is asked, and it stays listed', stillQuiet === true && fake.calls.some((c) => c.type === 'logbook/get_events' && (c.msg.entity_ids || []).includes(gAuto)));
+  fake.logbook = [{ when: now - DAY, entity_id: gAuto, domain: 'automation', name: 'x', source: 'sensor.t via template' }];
+  await el(page, (b) => { b._hhTrueKept = null; b._hhTruePrime(); });
+  const fired = await until(() => el(page, (b, k) => (b._hhTrueKept && !b._hhTrueBusy && !b._hhTrueKept.list.some((x) => x.id === k)) || null, gAuto), 15000).catch(() => false);
+  check('0.37.0 ... and one the logbook shows a template started this week isn\'t', fired === true);
+  // an integration not yet restarted after the update has no such command: the part says so, nothing fails
+  fake.tplWatchOff = true;
+  await fbq(page, '.lnav [data-act="hh-open"]').click();
+  const off = await until(async () => { const x = await sec(); return x && /Restart Home Assistant/.test(x.text) ? x.text : null; }, 25000).catch(() => null);
+  check('0.37.0 with an integration from before this (updated, not restarted), the part says to restart, and nothing else fails', !!off && page.logs.length === 0, { off, logs: page.logs });
+  check('0.37.0 nothing unknown asked (not true in a while)', fake.unknown.length === 0, fake.unknown);
+  await ctx.close();
+});
+
+test('0.37.0 with no functions yet there is no Home: the welcome, as before', async ({ browser, fake }) => {
+  const { ctx, page } = await session(browser);
+  const st = await el(page, (b) => ({ page: !!b._page, hidden: b._$.page.hidden, wel: !!b._$.empty.querySelector('.welcome'), nav: !!b._$.list.querySelector('.lnav [data-act="go-home"]') }));
+  check('0.37.0 a board with no functions shows the welcome, not Home, and the column offers no Home', !st.page && st.hidden && st.wel && !st.nav, st);
+  check('0.37.0 nothing unknown asked (no functions)', fake.unknown.length === 0, fake.unknown);
+  await ctx.close();
+});
+
 test('0.36.11 the arrow editor saves only over the config it read; changed elsewhere meanwhile, it says so and saves nothing', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
   await setMode(page, 'full');
@@ -6776,8 +7632,8 @@ test('0.36.11 Make this a setting: the helper made but its entity not found in t
   await el(page, (bb, [l, a, s]) => { bb._layout(l).pins = [{ k: a, sig: s }]; bb._undoStack = []; bb._redoStack = []; bb._renderUndo(); }, [lid, A, sig]);
   const ua = Object.keys(fake.autos).find((k) => fake.autos[k].alias === 'Porch light off');
   await fbq(page, '.tools [data-act="fn-tune"]').click();
-  await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._$.drawer.querySelector('[data-act="tune-mkset"]')) || null), 8000);
-  await fbq(page, '.drawer [data-act="tune-mkset"]').first().click();
+  await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._$.drawer.querySelector('.tune .tline [data-act="tune-step"]')) || null), 8000);
+  await stepAct(page, ['triggers', 0], 'tune-mkset');
   await until(() => el(page, (bb) => bb._$.drawer.querySelector('.tmk')), 5000);
   await el(page, (bb) => { const i = bb._$.drawer.querySelector('.tmkf [data-f="name"]'); i.value = 'Lost setting'; i.dispatchEvent(new Event('input', { bubbles: true, composed: true })); });
   // Home Assistant makes the helper, but its registry entry doesn't show in time
@@ -6852,9 +7708,9 @@ test('0.36.8 Home health with Node-RED switched on: its flows read now, and an o
   await until(() => el(page, (b) => !!b._hass.states['input_boolean.nr_only'] || null), 10000);
   const orphans = async () => {
     await el(page, (b) => { b._closeModal(); });
-    await fbq(page, '.lfoot [data-act="hh-open"]').click();
-    await fbq(page, '.modal .hhdlg .fbsec[data-key="orph"]').waitFor({ timeout: 20000 });
-    return el(page, (b) => b._$.modal.querySelector('.fbsec[data-key="orph"]').textContent.replace(/\s+/g, ' '));
+    await fbq(page, '.lnav [data-act="hh-open"]').click();
+    await fbq(page, '.page .hhdlg .fbsec[data-key="orph"]').waitFor({ state: 'attached', timeout: 20000 });
+    return el(page, (b) => b._$.page.querySelector('.fbsec[data-key="orph"]').textContent.replace(/\s+/g, ' '));
   };
   // Node-RED's own integration isn't set up; the board's switch is on and the app is there, but only an older read is
   // kept (Node-RED not let in just now), from before a flow used the helper
@@ -6917,20 +7773,1915 @@ test('0.36.6 a delete dialog closed while it reads stays closed; Node-RED\'s flo
   }, autoKey);
   await sleep(100);
   await el(page, (b) => { b._closeModal(); });
-  await fbq(page, '.lfoot [data-act="hh-open"]').click();
-  await fbq(page, '.modal .hhdlg').waitFor({ timeout: 10000 });
+  await fbq(page, '.lnav [data-act="hh-open"]').click();
+  await fbq(page, '.page .hhdlg').waitFor({ timeout: 10000 });
   await el(page, () => window.__fbDel);
-  check('0.36.6 (D32) the delete dialog closed while it read isn\'t drawn over the one opened since', await el(page, (b) => !!b._$.modal.querySelector('.hhdlg') && !b._$.modal.querySelector('[data-act="del-go"]')), await el(page, (b) => b._$.modal.textContent.slice(0, 200)));
+  check('0.36.6 (D32) the delete dialog closed while it read isn\'t drawn over the one opened since', await el(page, (b) => !!b._$.page.querySelector('.hhdlg') && !b._$.modal.querySelector('[data-act="del-go"]')), await el(page, (b) => b._$.modal.textContent.slice(0, 200)));
   await el(page, (b) => { b._closeModal(); });
 
   // (D30) Node-RED's integration is set up, but the board hasn't read its flows: no helper is called unused
   await fake.setState('input_boolean.nr_forgotten', 'off', { friendly_name: 'NR forgotten' });
   await until(() => el(page, (b) => !!b._hass.states['input_boolean.nr_forgotten'] || null), 10000);
   await el(page, (b) => { b._hass.config.components = (b._hass.config.components || []).concat(['nodered']); });
-  await fbq(page, '.lfoot [data-act="hh-open"]').click();
-  await fbq(page, '.modal .hhdlg .fbsec[data-key="orph"]').waitFor({ timeout: 20000 });
-  const orph = await el(page, (b) => b._$.modal.querySelector('.fbsec[data-key="orph"]').textContent.replace(/\s+/g, ' '));
+  await fbq(page, '.lnav [data-act="hh-open"]').click();
+  await fbq(page, '.page .hhdlg .fbsec[data-key="orph"]').waitFor({ state: 'attached', timeout: 20000 });
+  const orph = await el(page, (b) => b._$.page.querySelector('.fbsec[data-key="orph"]').textContent.replace(/\s+/g, ' '));
   check('0.36.6 (D30) Node-RED\'s flows not read: no helper is called unused, and it says why', !/NR forgotten/.test(orph) && /Node-RED.s flows/.test(orph), orph);
   check('0.36.6 nothing unknown asked', fake.unknown.length === 0, fake.unknown);
+  await ctx.close();
+});
+
+test('0.37.0 The list: a function as rows under what each piece is to it, the box\'s bar in the row, find, order, the keyboard, and a narrow board opening on it', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  // one of its automations changes a light that isn't there: a problem on that automation
+  const gid = Object.keys(fake.autos).find((k) => /left open/i.test(fake.autos[k].alias || ''));
+  fake.autos[gid] = Object.assign({}, fake.autos[gid], { actions: [].concat(fake.autos[gid].actions || fake.autos[gid].action || [], [{ action: 'light.turn_on', target: { entity_id: 'light.fb38_gone' } }]) });
+  await fake._automationSaved(gid);
+  await until(() => el(page, (b) => (b._model && b._model.nodes.has('light.fb38_gone')) || null), 15000);
+  const view = () => el(page, (b) => ({ ol: b._$.vp.classList.contains('ol'), hidden: b._$.outline.hidden, inert: b._$.world.inert, sw: (b._$.viewsw.querySelector('[aria-checked="true"]') || {}).dataset, kept: b._data.ui.outline || null, rows: b._$.outline.querySelectorAll('.olrow').length }));
+  const v0 = await view();
+  check('0.37.0 a wide board opens on the board, as ever, with the switch saying so', !v0.ol && v0.hidden && !v0.inert && v0.sw && v0.sw.v === 'board' && !v0.kept, v0);
+  await fbq(page, '.viewsw [data-act="ol-view"][data-v="list"]').click();
+  const v1 = await view();
+  const want = await el(page, (b) => [...b._visibleKeys()].filter((k) => !k.startsWith('tool:')).length);
+  check('0.37.0 List shows the function as rows, one for every piece on the board; the board is underneath, out of the keyboard\'s reach; the choice is kept for a wide board',
+    v1.ol && !v1.hidden && v1.inert && v1.sw.v === 'list' && v1.rows === want && want >= 9 && v1.kept && v1.kept.wide === 'list' && !v1.kept.narrow, { v1, want });
+  const secs = await el(page, (b) => [...b._$.outline.querySelectorAll('.olsec')].map((s) => ({ g: s.dataset.key, h: s.querySelector('.olh span').textContent, n: +s.querySelector('.olh .fbn').textContent, rows: [...s.querySelectorAll('.olrow')].map((r) => r.dataset.key) })));
+  const sec = (g) => secs.find((s) => s.g === 'g-' + g) || { rows: [] };
+  check('0.37.0 the headings in reading order, each with its count', secs.map((s) => s.h).join() === 'Inputs,Logic,In the middle,Outputs,Related' && secs.every((s) => s.n === s.rows.length), secs.map((s) => [s.h, s.n]));
+  check('0.37.0 what it only reads is an input; its automations and scripts are the logic; what it changes and reads is in the middle; what it only changes is an output; a related automation is beside it',
+    sec('in').rows.includes('input_boolean.garage_auto_close') && GARAGE.every((k) => sec('logic').rows.includes(k)) && sec('logic').rows.includes('script.close_garage')
+    && sec('mid').rows.includes('timer.garage_open') && sec('mid').rows.includes('cover.garage_door') && sec('out').rows.includes('light.fb38_gone') && sec('related').rows.some((k) => /restart/.test(k)), secs);
+  const same = await el(page, (b) => [...b._$.outline.querySelectorAll('.olrow')].map((r) => { const k = r.dataset.key, box = b._els.get(k), sub = box && box.querySelector('.sub'); return { k, row: r.querySelector('.olsub').textContent, box: sub ? sub.textContent : null, name: r.querySelector('.olname').textContent, bname: box && box.querySelector('.name').textContent, wire: (r.querySelector('.olwire') || {}).textContent || '', conn: b._conn.get(k) || '' }; }));
+  check('0.37.0 a row says what its box says: the same name and the same state line (one model: they can\'t disagree)', same.every((x) => x.name === x.bname && (x.box === null || x.row === x.box)) && same.some((x) => /ran/.test(x.row)), same.filter((x) => x.name !== x.bname || (x.box !== null && x.row !== x.box)));
+  check('0.37.0 ... and what it is wired to, in the words the board speaks', same.every((x) => (x.conn ? x.wire === x.conn + '.' : x.wire === '')) && same.filter((x) => x.wire).length >= 8, same.map((x) => [x.k, x.wire]));
+  const marks = await el(page, (b) => { const r = (k) => b._$.outline.querySelector(`.olrow[data-key="${k}"]`); return { out: [...r('cover.garage_door').querySelectorAll('.oltag')].map((t) => t.textContent), member: [...r('timer.garage_open').querySelectorAll('.oltag')].map((t) => t.textContent),
+    prob: (r(Object.keys(b._hass.states).find((k) => /left_open/.test(k))).querySelector('.olprob') || {}).textContent || '', title: b._probTitle(Object.keys(b._hass.states).find((k) => /left_open/.test(k))).split('\n')[0], warn: r('light.fb38_gone').classList.contains('warn') }; });
+  check('0.37.0 an outside item says it isn\'t in the function; a member doesn\'t', marks.out.includes('Outside') && !marks.member.includes('Outside'), marks);
+  check('0.37.0 a piece with a problem says it in its row, in Problems\' own words, and what isn\'t there is marked', !!marks.prob && marks.prob.trim().startsWith(marks.title) && marks.warn, marks);
+
+  // a row selected is the box selected, and its panel opens beside the list (0.37.0, phase 4: the row has no bar)
+  const A = 'automation.garage_start_open_timer';
+  await fbq(page, `.olrow[data-key="${A}"]`).click();
+  const pick = await until(() => el(page, (b, k) => (b._dw.state && b._$.drawer.querySelector('.iacts') ? { sel: b._sel, pressed: b._$.outline.querySelector(`.olrow[data-key="${k}"]`).getAttribute('aria-pressed'), one: b._$.outline.querySelectorAll('.olrow[aria-pressed="true"]').length,
+    float: !!b.shadowRoot.querySelector('.nodebar'), pad: [...b._$.outline.querySelectorAll('.olrow')].filter((r) => r.style.paddingBottom).length, mode: b._dw.state.mode, key: b._insp.key, title: b._$.drawer.querySelector('.dtitle').textContent,
+    acts: [...b._$.drawer.querySelectorAll('.iacts button[data-act]')].map((x) => x.dataset.act), tabs: [...b._$.drawer.querySelectorAll('.itabs [role="tab"]')].map((x) => x.dataset.v).join(), focusInList: !!b.shadowRoot.activeElement && !!b.shadowRoot.activeElement.closest('.outline') } : null), A), 8000).catch(() => null);
+  check('0.37.0 a row clicked is its box selected: the row pressed (one at a time), and the panel opens on that box with its actions and tabs; no bar in the row',
+    !!pick && pick.sel === A && pick.pressed === 'true' && pick.one === 1 && !pick.float && pick.pad === 0 && pick.mode === 'overview' && pick.key === A && pick.title === 'Garage: start open timer' && pick.acts.includes('open') && pick.acts.includes('node-more') && pick.tabs === 'overview,tune,history,uses', pick);
+  check('0.37.0 ... opened by the selection, the panel leaves the focus on the list', !!pick && pick.focusInList, pick);
+  await barAct(page, 'tune');
+  const tune = await until(() => el(page, (b) => (b._dw.state && b._dw.state.mode === 'tune' ? { right: b._$.outline.style.right, dw: b._$.drawer.offsetWidth, olw: b._$.outline.getBoundingClientRect().width, vp: b._$.vp.clientWidth, sel: b._sel } : null)), 10000).catch(() => null);
+  check('0.37.0 the panel\'s tabs act on that piece (Tune opens on it), and beside the open panel the list keeps to the room left', !!tune && tune.sel === A && parseFloat(tune.right) === tune.dw && Math.abs(tune.olw - (tune.vp - tune.dw)) < 2, tune);
+  await el(page, (b) => b._closeDrawer());
+  const shut = await el(page, (b) => ({ right: b._$.outline.style.right, sel: b._sel }));
+  check('0.37.0 the panel closed, the list has the whole width again, the row still selected', shut.right === '' && shut.sel === A, shut);
+  await fbq(page, '.viewsw [data-act="ol-view"][data-v="board"]').click();
+  const back = await el(page, (b, k) => { const n = b._els.get(k), r = n.getBoundingClientRect(), vp = b._$.vp.getBoundingClientRect(); return { ol: b._$.vp.classList.contains('ol'), inert: b._$.world.inert, sel: n.classList.contains('sel'), seen: r.left >= vp.left && r.right <= vp.right && r.top >= vp.top && r.bottom <= vp.bottom, kept: b._data.ui.outline.wide }; }, A);
+  check('0.37.0 back on the board the same box is selected and in sight, and the board answers the keyboard again', !back.ol && !back.inert && back.sel && back.seen && back.kept === 'board', back);
+  await fbq(page, '.viewsw [data-act="ol-view"][data-v="list"]').click();
+  const again = await el(page, (b, k) => ({ pressed: b._$.outline.querySelector(`.olrow[data-key="${k}"]`).getAttribute('aria-pressed') }), A);
+  check('0.37.0 ... and in the list again its row is', again.pressed === 'true', again);
+  // selected again from there: the panel is the tab last used on that kind of box (Tune)
+  await fbq(page, `.olrow[data-key="${A}"]`).click();
+  await fbq(page, `.olrow[data-key="${A}"]`).click();
+  const re = await until(() => el(page, (b, k) => (b._sel === k && b._dw.state && b._dw.state.mode === 'tune' ? b._insp.key : null), A), 8000).catch(() => null);
+  check('0.37.0 selected again, the panel opens on the tab last used on that kind of box', re === A, re);
+  await fbq(page, `.olrow[data-key="${A}"]`).click();
+  const off = await until(() => el(page, (b) => (!b._dw.state ? { sel: b._sel, pad: [...b._$.outline.querySelectorAll('.olrow')].filter((r) => r.style.paddingBottom).length } : null)), 5000).catch(() => null);
+  check('0.37.0 the selected row clicked again lets go, and its panel closes', !!off && off.sel === null && off.pad === 0, off);
+  await el(page, (b) => { b._insp.last = {}; });
+
+  // the list is no canvas: the wheel scrolls it, a drag moves nothing
+  const v = await el(page, (b) => Object.assign({}, b._view));
+  const rc = await el(page, (b) => { const r = b._$.outline.querySelector('.olbody').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+  await page.mouse.move(rc.x, rc.y); await page.mouse.wheel(0, 240);
+  await page.mouse.down(); await page.mouse.move(rc.x + 90, rc.y + 40, { steps: 4 }); await page.mouse.up();
+  const v2 = await el(page, (b) => Object.assign({ drag: !!b._drag }, b._view));
+  check('0.37.0 the wheel and a drag over the list leave the board\'s zoom and place alone', v2.k === v.k && v2.x === v.x && v2.y === v.y && !v2.drag, { v, v2 });
+
+  // find, and the order
+  await fbq(page, '.outline .olq').fill('TIMER garage');
+  const found = await until(() => el(page, (b) => { const rows = [...b._$.outline.querySelectorAll('.olrow')]; return rows.length < 10 ? { keys: rows.map((r) => r.dataset.key), n: b._$.outline.querySelector('.oln').textContent, focus: b.shadowRoot.activeElement && b.shadowRoot.activeElement.className } : null; }), 5000).catch(() => null);
+  check('0.37.0 Find keeps the rows with every word typed (in a name or an entity ID, case aside), says how many of how many, and the field keeps the focus as the rows change',
+    !!found && found.keys.length >= 3 && found.keys.every((k) => /timer/.test(k)) && new RegExp('^' + found.keys.length + ' of ' + want + '$').test(found.n) && found.focus === 'olq', found);
+  await fbq(page, '.outline .olq').fill('zzz nothing');
+  const none = await until(() => el(page, (b) => (b._$.outline.querySelector('.olnone') ? { text: b._$.outline.querySelector('.olnone').textContent, rows: b._$.outline.querySelectorAll('.olrow').length } : null)), 5000).catch(() => null);
+  check('0.37.0 nothing found says so, with a way back', !!none && none.rows === 0 && /Nothing in this function matches "zzz nothing"/.test(none.text), none);
+  await fbq(page, '.outline [data-act="ol-clear"]').click();
+  const cleared = await el(page, (b) => ({ rows: b._$.outline.querySelectorAll('.olrow').length, q: b._$.outline.querySelector('.olq').value, focus: b.shadowRoot.activeElement && b.shadowRoot.activeElement.className, n: b._$.outline.querySelector('.oln').textContent }));
+  check('0.37.0 Clear brings every row back, with the focus in the field', cleared.rows === want && cleared.q === '' && cleared.focus === 'olq' && cleared.n === want + ' pieces', cleared);
+  await fbq(page, '.outline .olsort').selectOption('name');
+  const byName = await el(page, (b) => ({ heads: b._$.outline.querySelectorAll('.olh').length, names: [...b._$.outline.querySelectorAll('.olname')].map((x) => x.textContent) }));
+  check('0.37.0 By name is one list, A to Z, with no headings', byName.heads === 0 && byName.names.length === want && byName.names.join('|') === byName.names.slice().sort((a, b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })).join('|'), byName);
+  await fbq(page, '.outline .olsort').selectOption('problems');
+  const byProb = await el(page, (b) => [...b._$.outline.querySelectorAll('.olrow')].map((r) => !!r.querySelector('.olprob')));
+  check('0.37.0 Problems first puts the pieces with a problem at the top', byProb[0] === true && byProb.lastIndexOf(true) < byProb.indexOf(false), byProb);
+  await fbq(page, '.outline .olsort').selectOption('role');
+
+  // the keyboard: one row in the tab order, Up and Down move, Space selects, Enter opens as a box's does
+  const keys0 = await el(page, (b) => { const rows = [...b._$.outline.querySelectorAll('.olrow')]; rows[0].focus(); return { tab: rows.filter((r) => r.tabIndex === 0).length, first: rows[0].dataset.key, second: rows[1].dataset.key, last: rows[rows.length - 1].dataset.key }; });
+  await page.keyboard.press('ArrowDown');
+  const k1 = await el(page, (b) => ({ at: b.shadowRoot.activeElement.dataset.key, tab: [...b._$.outline.querySelectorAll('.olrow')].filter((r) => r.tabIndex === 0).map((r) => r.dataset.key), sel: b._sel }));
+  await page.keyboard.press('End');
+  const k2 = await el(page, (b) => b.shadowRoot.activeElement.dataset.key);
+  await page.keyboard.press('Home');
+  const k3 = await el(page, (b) => b.shadowRoot.activeElement.dataset.key);
+  check('0.37.0 one row is in the tab order; Down moves to the next (and it is then the one), End and Home to the last and the first; moving selects nothing',
+    keys0.tab === 1 && k1.at === keys0.second && k1.tab.join() === keys0.second && k1.sel === null && k2 === keys0.last && k3 === keys0.first, { keys0, k1, k2, k3 });
+  await page.keyboard.press(' ');
+  const k4 = await until(() => el(page, (b) => (b._dw.state && b._$.drawer.querySelector('.iacts') ? { sel: b._sel, key: b._insp.key, row: !!b.shadowRoot.activeElement && !!b.shadowRoot.activeElement.closest('.olrow') } : null)), 8000).catch(() => null);
+  check('0.37.0 Space selects the row in focus: its panel opens, and the focus stays on the row', !!k4 && k4.sel === keys0.first && k4.key === keys0.first && k4.row, k4);
+  await page.keyboard.press('Tab');
+  const k5 = await el(page, (b) => { const a = b.shadowRoot.activeElement; return { inPanel: !!(a && a.closest('.drawer')), tag: a && a.tagName }; });
+  check('0.37.0 ... Tab goes from the row into its panel', k5.inPanel, k5);
+  await el(page, (b, k) => b._$.outline.querySelector(`.olrow[data-key="${k}"]`).focus(), A);
+  await page.keyboard.press('Enter');
+  const k6 = await until(() => el(page, (b) => (b._dw.is('tune') && b._tune.cur && b._tune.cur.mode === 'one' ? { key: b._tune.cur.items[0].key, tab: (b._$.drawer.querySelector('.itabs [aria-selected="true"]') || {}).textContent } : null)), 10000).catch(() => null);
+  check('0.37.0 Enter opens the piece as its box\'s does: the board\'s own Edit for an automation (b9; Home Assistant\'s editor is Open in Home Assistant)', !!k6 && k6.key === A && /Edit/.test(k6.tab || ''), k6);
+  await el(page, (b) => b._closeDrawer());
+
+  // a double-click opens too; a click beside the rows lets go; a page has no switch
+  // (0.37.0rc3: with Overview the tab last used on an automation, so it is the double-click that opens Edit and not
+  // the selection opening the panel on the tab it was left on)
+  await el(page, (b, k) => { b._select(null); b._closeDrawer(); b._inspAt(k, 'overview'); b._inspState().key = null; }, A);
+  await fbq(page, `.olrow[data-key="${A}"]`).dblclick();
+  const dbl = await until(() => el(page, (b) => (b._dw.is('tune') && b._tune.cur ? { key: b._tune.cur.items[0].key, sel: b._sel } : null)), 10000).catch(() => null);
+  check('0.37.0 a double-click on a row opens it too, and leaves it selected', !!dbl && dbl.key === A && dbl.sel === A, dbl);
+  await el(page, (b) => b._closeDrawer());
+  await fbq(page, '.outline .oln').click();
+  check('0.37.0 a click beside the rows lets the selection go', (await el(page, (b) => b._sel)) === null);
+  await fbq(page, '.lnav [data-act="go-home"]').click();
+  await until(() => el(page, (b) => (b._page && b._page.page === 'home') || null), 5000);
+  const onHome = await el(page, (b) => ({ sw: b._$.viewsw.hidden, tools: b._$.tools.hidden }));
+  await page.goBack();
+  await until(() => el(page, (b) => (!b._page && b._model) || null), 10000);
+  const offHome = await el(page, (b) => ({ sw: b._$.viewsw.hidden, ol: b._$.vp.classList.contains('ol'), rows: b._$.outline.querySelectorAll('.olrow').length }));
+  check('0.37.0 a page has no Board and List switch (it is the function\'s); back on the function it is there, with the list as it was', onHome.sw && onHome.tools && !offHome.sw && offHome.ol && offHome.rows === want, { onHome, offHome });
+
+  // it follows the states, as the boxes do
+  const before = await el(page, (b) => b._$.outline.querySelector('.olrow[data-key="input_boolean.garage_auto_close"] .olsub').textContent);
+  await fake.setState('input_boolean.garage_auto_close', before.includes('on') ? 'off' : 'on');
+  // (read at the moment the box has it: the row is kept up by the same pass, not by a later redraw)
+  const after = await until(() => el(page, (b, was) => { const box = b._els.get('input_boolean.garage_auto_close').querySelector('.sub').textContent; return box !== was ? { box, t: b._$.outline.querySelector('.olrow[data-key="input_boolean.garage_auto_close"] .olsub').textContent } : null; }, before), 8000).catch(() => null);
+  check('0.37.0 a state that changes is on its row at once, the same as on its box', !!after && after.t === after.box && after.t !== before, { before, after });
+  const pass = await el(page, (b) => {
+    const k = 'timer.garage_open', st = b._hass.states[k], was = b._$.outline.querySelector(`.olrow[data-key="${k}"] .olsub`).textContent;
+    b._hass = Object.assign({}, b._hass, { states: Object.assign({}, b._hass.states, { [k]: Object.assign({}, st, { state: st.state === 'idle' ? 'active' : 'idle' }) }) });
+    b._refreshStates();
+    const r = { was, box: b._els.get(k).querySelector('.sub').textContent, row: b._$.outline.querySelector(`.olrow[data-key="${k}"] .olsub`).textContent };
+    b._hass = Object.assign({}, b._hass, { states: Object.assign({}, b._hass.states, { [k]: st }) });
+    b._refreshStates();
+    return r;
+  });
+  check('0.37.0 ... in the same pass that updates the boxes (not waiting for the board to be drawn again)', pass.row === pass.box && pass.row !== pass.was, pass);
+  check('0.37.0 The list: no errors, nothing unknown asked', page.logs.length === 0 && fake.unknown.length === 0, { logs: page.logs, unknown: fake.unknown });
+
+  // a narrow board opens on the list, and has a choice of its own
+  await page.setViewportSize({ width: 412, height: 844 });
+  await until(() => el(page, (b) => b._compact || null), 5000);
+  const n0 = await view();
+  check('0.37.0 a narrow board opens on the list until told otherwise (the wide board\'s choice is its own)', n0.ol && !n0.hidden && n0.sw.v === 'list' && n0.rows === want && n0.kept.wide === 'list' && !n0.kept.narrow, n0);
+  await fbq(page, '.viewsw [data-act="ol-view"][data-v="board"]').click();
+  const n1 = await view();
+  check('0.37.0 Board on a narrow board is kept for narrow boards only', !n1.ol && n1.kept.narrow === 'board' && n1.kept.wide === 'list', n1);
+  await page.setViewportSize({ width: 1400, height: 900 });
+  await until(() => el(page, (b) => !b._compact || null), 5000);
+  const w1 = await view();
+  check('0.37.0 ... and wide again, the wide board\'s own choice shows', w1.ol && w1.sw.v === 'list', w1);
+  const kept = (await ws(page, { type: 'frontend/get_user_data', key: 'functions_board_ui' }).catch(() => null));
+  check('0.37.0 the choices are the person\'s own, kept with their view of the board', await until(async () => { const d = await ws(page, { type: 'frontend/get_user_data', key: 'functions_board_ui' }).catch(() => null); const o = d && d.value && d.value.ui && d.value.ui.outline; return o && o.wide === 'list' && o.narrow === 'board' ? true : null; }, 8000).catch(() => false), kept);
+  await ctx.close();
+});
+
+test('0.37.0 The timeline: the sandbox\'s log is its rows, colored as before, and the steps of what you did go by its step bar', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
+  await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
+  await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });
+  await until(() => el(page, (b) => (b._sbx && !b._sbx.busy) || null), 15000);
+  await fbq(page, '.drawer .sbent').selectOption('cover.garage_door');
+  await fbq(page, '.drawer .sbval-sel').selectOption('open');
+  await fbq(page, '.drawer [data-act="sbx-set"]').click();
+  await until(() => el(page, (b) => (b._sbx && !b._sbx.busy && b._flow && b._flow.at === b._flow.steps.length - 1) || null), 15000);
+  const rows = await el(page, (b) => [...b._$.drawer.querySelectorAll('.sbtl .dbrow')].map((r) => { const e = b._sbx.eng.log.find((x) => String(x.id) === r.dataset.id); return { kind: e.kind, ok: e.ok, cls: r.className.replace(/\s+/g, ' ').trim(), tag: r.tagName, n: !!r.querySelector('.rt .fsn') }; }));
+  const of = (k) => rows.filter((r) => r.kind === k), has = (r, ...cs) => cs.every((c) => r.cls.split(' ').includes(c));
+  check('0.37.0 the sandbox\'s log is drawn as the timeline\'s rows: a change, what set it off, its checks and its actions', rows.length > 4 && rows.every((r) => has(r, 'dbrow')) && of('state').length > 0 && of('trigger').length > 0 && of('call').length > 0, rows.map((r) => r.kind + ' | ' + r.cls));
+  check('0.37.0 ... each with its kind from the one model, and the sandbox\'s own kind where it says more (a trigger is a run starting)', of('state').every((r) => has(r, 'k-state')) && of('trigger').every((r) => has(r, 'k-run', 'k-trigger')) && of('call').every((r) => has(r, 'k-call') && !has(r, 'k-did')), rows.map((r) => r.cls));
+  check('0.37.0 ... colored as before: a start blue, a check not met red and one met not, a plain change none', of('trigger').every((r) => has(r, 'blue')) && of('cond').every((r) => (r.ok ? !has(r, 'red') : has(r, 'red'))) && of('state').every((r) => !/\b(blue|red|amber|muted)\b/.test(r.cls)), rows.map((r) => r.cls));
+  check('0.37.0 ... the steps of what you did numbered in their rows', rows.filter((r) => r.n).length === await el(page, (b) => b._flow.steps.length) && rows.every((r) => r.tag === 'BUTTON'), rows.filter((r) => r.n).length);
+  // the step bar is the timeline's
+  const bar = () => el(page, (b) => { const f = b._flow, t = b._$.litbar.querySelector('.tlbar'); return { at: f.at, n: f.steps.length, pos: t ? t.querySelector('.tlpos').textContent.replace(/\s+/g, ' ').trim() : null, off: t ? [...t.querySelectorAll('button:disabled')].map((x) => x.dataset.act).join() : null,
+    acts: t ? [...t.querySelectorAll('button')].map((x) => x.dataset.act + ':' + x.dataset.tl).join() : null, on: (b._$.drawer.querySelector('.sbtl .dbrow.on') || { dataset: {} }).dataset.id, cur: String(f.steps[f.at].e.id), focus: (b.shadowRoot.activeElement && b.shadowRoot.activeElement.dataset.act) || '' }; });
+  const b0 = await bar();
+  check('0.37.0 the steps of what you did go by the timeline\'s step bar: first, back, forward, last, at the last step', b0.acts === 'tl-first:flow,tl-back:flow,tl-fwd:flow,tl-last:flow' && b0.n > 2 && new RegExp('^Step ' + b0.n + ' of ' + b0.n).test(b0.pos) && b0.off === 'tl-fwd,tl-last', b0);
+  await fbq(page, '.litbar .tlbar [data-act="tl-back"]').click();
+  const b1 = await bar();
+  check('0.37.0 Step back: one step earlier, its row picked in the log', b1.at === b0.n - 2 && b1.on === b1.cur && b1.off === '' && b1.focus === 'tl-back', b1);
+  await fbq(page, '.litbar .tlbar [data-act="tl-first"]').click();
+  const b2 = await bar();
+  check('0.37.0 First step: the first, where there is no stepping back, the focus on the way forward', b2.at === 0 && /^Step 1 of /.test(b2.pos) && b2.off === 'tl-first,tl-back' && b2.focus === 'tl-fwd' && b2.on === b2.cur, b2);
+  await fbq(page, '.litbar .tlbar [data-act="tl-fwd"]').click();
+  const b3 = await bar();
+  check('0.37.0 Step forward: the second', b3.at === 1 && /^Step 2 of /.test(b3.pos), b3);
+  await fbq(page, '.litbar .tlbar [data-act="tl-last"]').click();
+  const b4 = await bar();
+  check('0.37.0 Last step: the last again', b4.at === b4.n - 1 && b4.off === 'tl-fwd,tl-last' && b4.focus === 'tl-back', b4);
+  check('0.37.0 The sandbox on the timeline: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+test('0.37.0 History: the lenses, one list newest first, its Runs with the earlier stored runs, narrowed to a piece, paused, and stepped back along what led to a row', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const ids = await el(page, (b) => Object.fromEntries(['automation.garage_left_open', 'automation.garage_start_open_timer', 'automation.garage_closed_stop_timer'].map((k) => [k, b._hass.states[k].attributes.id])));
+  const at = (min) => new Date(Date.now() - min * 60000).toISOString();
+  const run = (eid, min, o) => Object.assign({ domain: 'automation', item_id: ids[eid], run_id: 'r' + min, state: 'stopped', script_execution: 'finished', timestamp: { start: at(min), finish: at(min) }, trigger: 'state of cover.garage_door' }, o);
+  fake.traces = [run('automation.garage_start_open_timer', 50, {}), run('automation.garage_left_open', 40, { script_execution: 'error', error: 'Door not reachable' }), run('automation.garage_left_open', 30, { script_execution: 'failed_conditions' }),
+    run('automation.garage_closed_stop_timer', 20, { script_execution: 'timeout' }), run('automation.garage_start_open_timer', 10, { state: 'running', script_execution: null })];
+  page.allowFail = (page.allowFail || []).concat([/trace\/get/]);
+  // the lenses
+  const lens = () => el(page, (b) => ({ words: [...b._$.tools.querySelectorAll('.lens:not([hidden])')].map((x) => x.textContent.trim()).join(), on: [...b._$.tools.querySelectorAll('.lens[aria-pressed="true"]')].map((x) => x.dataset.v).join(), old: b._$.tools.querySelectorAll('[data-act="runs"],[data-act="debug"],[data-act="sandbox"],[data-act="versions"]').length, tune: b._$.tools.querySelectorAll('[data-act="fn-tune"]').length, mode: b._dw.state ? b._dw.state.mode : null }));
+  const l0 = await lens();
+  check('0.37.0 the toolbar has the lenses Now, History, Sandbox and Versions where Runs, Debug, Sandbox and Versions were; Tune stays a button; Now is the one showing', l0.words === 'Now,History,Sandbox,Versions' && l0.on === 'now' && l0.old === 0 && l0.tune === 1 && l0.mode === null, l0);
+  await fbq(page, '.tools [data-act="lens"][data-v="history"]').click();
+  await until(() => el(page, (b) => (b._dw.state && b._dw.state.mode === 'debug' && b._dbg && b._dbg.byId.has('run:r50')) || null), 10000);
+  const l1 = await lens();
+  const head = await el(page, (b) => ({ title: b._$.drawer.querySelector('.dtitle').textContent, live: b._$.drawer.querySelector('.rec .rect').textContent, on: b._$.drawer.querySelector('.rec').classList.contains('on'), pause: b._$.drawer.querySelector('.dpause button').getAttribute('aria-label') }));
+  check('0.37.0 History opens in the drawer and is the lens showing', l1.on === 'history' && l1.mode === 'debug' && /^History · Garage/.test(head.title), { l1, head });
+  check('0.37.0 ... following live, with a Pause', head.live === 'Following live' && head.on && /^Pause/.test(head.pause), head);
+  // one list, newest first; the stored runs from before its reach only among the runs
+  const list = () => el(page, (b) => [...b._$.drawer.querySelectorAll('.dtl .dbrow')].map((x) => ({ id: x.dataset.id || (x.classList.contains('dbold') ? 'OLD' : 'note'), cls: x.className, key: x.dataset.key, t: x.querySelector('.rt').textContent, main: (x.querySelector('.dm b') || x.querySelector('.dm')).textContent, sub: (x.querySelector('.dm span') || {}).textContent || '' })));
+  const tabN = () => el(page, (b) => Object.fromEntries([...b._$.drawer.querySelectorAll('.dflt [role="tab"]')].map((x) => [x.dataset.v, +x.querySelector('.fbn').textContent])));
+  const all = await list(), n0 = await tabN();
+  check('0.37.0 All shows what its reach holds (the last 15 minutes): the run from ten minutes ago, none of the earlier ones', all.filter((r) => /^run:/.test(r.id)).map((r) => r.id).join() === 'run:r10' && n0.all === 1 && n0.run === 5, { all: all.map((r) => r.id), n0 });
+  await fbq(page, '.drawer .dflt [data-act="dbg-flt"][data-v="run"]').click();
+  const runs = await list();
+  check('0.37.0 Runs lists every stored run, newest first, the earlier ones Home Assistant still keeps under a line saying so', runs.map((r) => r.id).join() === 'run:r10,OLD,run:r20,run:r30,run:r40,run:r50' && /Earlier runs Home Assistant still keeps, from before the last 15 min/.test(runs[1].main), runs.map((r) => r.id + ' ' + r.main));
+  const R = Object.fromEntries(runs.map((r) => [r.id, r]));
+  check('0.37.0 a row says what ran and how it ended, then what started it', R['run:r50'].main === 'Garage: start open timer · finished' && /Garage: left open · error: Door not reachable/.test(R['run:r40'].main) && /conditions not met/i.test(R['run:r30'].main + R['run:r30'].sub) && /timed out/.test(R['run:r20'].main) && /running/.test(R['run:r10'].main)
+    && /state of cover\.garage_door/.test(R['run:r50'].sub) && runs.filter((r) => r.id !== 'OLD').every((r) => /\bk-run\b/.test(r.cls) && r.t), runs.map((r) => [r.main, r.sub]));
+  check('0.37.0 its tone is how it ended: still going, timed out, an error, finished', /\bblue\b/.test(R['run:r10'].cls) && /\bamber\b/.test(R['run:r20'].cls) && /\bred\b/.test(R['run:r40'].cls) && !/\b(red|blue|amber|muted)\b/.test(R['run:r50'].cls), runs.map((r) => r.cls));
+  await fbq(page, '.drawer .dtl .dbrow[data-id="run:r50"]').click();
+  const lit = await until(() => el(page, (b) => (b._lit && !b._$.litbar.hidden ? { keys: [...b._lit.keys], on: [...b._$.drawer.querySelectorAll('.dtl .dbrow.on')].map((x) => x.dataset.id), step: b._$.drawer.querySelector('.dstep').hidden ? null : b._$.drawer.querySelector('.dstep .tlpos').textContent.trim(), why: b._$.drawer.querySelectorAll('.dstep [data-act="dbg-why"]').length } : null)), 10000).catch(() => null);
+  check('0.37.0 a click on a run lights it on the board and marks its row; the step bar and Why? come with it', !!lit && lit.keys.includes('automation.garage_start_open_timer') && lit.on.join() === 'run:r50' && /^Step 1 of 1/.test(lit.step) && lit.why === 1, lit);
+  // a box's Runs: History narrowed to that piece
+  await fbq(page, '.drawer .dflt [data-act="dbg-flt"][data-v="all"]').click();
+  // (phase 4: a lens that's on keeps the panel, so the box's own History is asked from the board as it is)
+  await el(page, (b) => { b._closeDrawer(); b._select('automation.garage_left_open'); });
+  await barAct(page, 'runs-item');
+  await until(() => el(page, (b) => (b._dbg && b._dbg.only === 'automation.garage_left_open' && !b._$.drawer.querySelector('.donly').hidden && b._$.drawer.querySelectorAll('.dbrow, .run').length > 0) || null), 10000).catch(() => null);
+  const one = await list(), only = await el(page, (b) => ({ text: b._$.drawer.querySelector('.donly').textContent, hidden: b._$.drawer.querySelector('.donly').hidden, tab: b._dbgFlt }));
+  check('0.37.0 a box\'s Runs is History narrowed to that piece, on its runs', one.filter((r) => /^run:/.test(r.id)).map((r) => r.id).join() === 'run:r30,run:r40' && one.filter((r) => r.key).every((r) => r.key === 'automation.garage_left_open') && !only.hidden && /Only Garage: left open/.test(only.text) && only.tab === 'run', { one: one.map((r) => r.id), only });
+  // another box selected while a box's History shows: History moves to it in place (it isn't closed and opened again)
+  const notes0 = (await list()).filter((r) => r.id === 'note').length;
+  await el(page, (b) => { b._select('automation.garage_start_open_timer'); b._inspShow(); });
+  await until(() => el(page, (b) => (b._dbg && b._dbg.only === 'automation.garage_start_open_timer') || null), 8000);
+  const moved = await list();
+  check('0.37.0 ... another box selected, its History takes the place of the first in the same list, still following', moved.filter((r) => r.id === 'note').length === notes0 && moved.filter((r) => /^run:/.test(r.id)).map((r) => r.id).join() === 'run:r10,run:r50' && await el(page, (b) => b._dbg.rec), moved.map((r) => r.id));
+  await fbq(page, '.drawer .donly [data-act="dbg-all"]').click();
+  const back = await list();
+  check('0.37.0 ... Show the whole function is everything again', back.filter((r) => /^run:/.test(r.id)).length === 5 && await el(page, (b) => b._$.drawer.querySelector('.donly').hidden && !b._dbg.only), back.map((r) => r.id));
+  // rows of every kind, newest first
+  await fbq(page, '.drawer .dflt [data-act="dbg-flt"][data-v="all"]').click();
+  const dbg = await el(page, (b, id) => {
+    const t = Date.now(), rn = (x) => ({ domain: 'automation', item_id: id, run_id: x });
+    b._dbgAdd({ id: 'st:fb37', kind: 'state', t: t - 5000, key: 'cover.garage_door', state: 'open', by: { kind: 'user', text: 'Someone' } });
+    b._dbgAdd({ id: 'run:fb37a', kind: 'run', t: t - 4000, key: 'automation.garage_start_open_timer', src: 'state of cover.garage_door', state: 'stopped', exec: 'finished', run: rn('fb37a') });
+    b._dbgAdd({ id: 'run:fb37b', kind: 'run', t: t - 3000, key: 'automation.garage_left_open', state: 'stopped', exec: 'error', err: 'Door not reachable', run: rn('fb37b') });
+    b._dbgAdd({ id: 'run:fb37c', kind: 'run', t: t - 2500, key: 'automation.garage_left_open', nt: true, run: rn('fb37c') });
+    b._dbgAdd({ id: 'log:fb37', kind: 'log', t: t - 2000, key: 'cover.garage_door', text: 'Garage Door was opened' });
+    b._dbgAdd({ id: 'call:fb37', kind: 'call', t: t - 1000, svc: 'cover.close_cover', ents: ['cover.garage_door'] });
+    b._renderDbg();
+    const rows = [...b._$.drawer.querySelectorAll('.dtl .dbrow')], of = (i) => { const x = rows.find((r) => r.dataset.id === i); return x ? { tag: x.tagName, cls: x.className, act: x.dataset.act, key: x.dataset.key, icon: x.querySelector('ha-icon').getAttribute('icon'), main: x.querySelector('.dm b').textContent, sub: (x.querySelector('.dm span') || {}).textContent || '', t: x.querySelector('.rt').textContent } : null; };
+    return { st: of('st:fb37'), ok: of('run:fb37a'), err: of('run:fb37b'), nt: of('run:fb37c'), log: of('log:fb37'), call: of('call:fb37'), order: rows.map((r) => r.dataset.id).filter((x) => /fb37|r10/.test(x || '')).join() };
+  }, ids['automation.garage_start_open_timer']);
+  check('0.37.0 History\'s rows are the timeline\'s: a change, a run, a logbook line (a change, still marked as the logbook\'s) and a call, each picked by its own id',
+    dbg.st && /\bk-state\b/.test(dbg.st.cls) && dbg.st.act === 'dbg-pick' && dbg.st.key === 'cover.garage_door' && /Garage Door → /.test(dbg.st.main) && /Someone/.test(dbg.st.sub) && !!dbg.st.t
+    && /\bk-run\b/.test(dbg.ok.cls) && /Garage: start open timer · finished/.test(dbg.ok.main) && /\bk-state\b/.test(dbg.log.cls) && /\bk-log\b/.test(dbg.log.cls) && /\bk-call\b/.test(dbg.call.cls) && /cover.close_cover → Garage Door/.test(dbg.call.main), dbg);
+  check('0.37.0 ... a run\'s tone: an error red, one that didn\'t fire grayed, one that finished plain', /\bred\b/.test(dbg.err.cls) && /\bmuted\b/.test(dbg.nt.cls) && !/\b(red|muted|blue|amber)\b/.test(dbg.ok.cls) && !/\b(red|muted|blue|amber)\b/.test(dbg.st.cls), [dbg.err.cls, dbg.nt.cls, dbg.ok.cls]);
+  check('0.37.0 ... newest first', dbg.order === 'call:fb37,log:fb37,run:fb37c,run:fb37b,run:fb37a,st:fb37,run:r10', dbg.order);
+  // a row picked, and a step back along what led to it
+  const stepAt = () => el(page, (b) => { const s = b._$.drawer.querySelector('.dstep'); return { sel: b._dbgSel, chain: b._dbg.chain && b._dbg.chain.join(), pos: s.hidden ? null : s.querySelector('.tlpos').textContent.replace(/\s+/g, ' ').trim(), off: [...s.querySelectorAll('.tlbar button:disabled')].map((x) => x.dataset.act).join(), on: [...b._$.drawer.querySelectorAll('.dtl .dbrow.on')].map((x) => x.dataset.id).join(), lit: b._lit ? [...b._lit.keys].sort().join() : '', now: b._lit ? b._lit.now : '', focus: (b.shadowRoot.activeElement && b.shadowRoot.activeElement.dataset.act) || '' }; });
+  await fbq(page, '.drawer .dtl .dbrow[data-id="run:fb37a"]').click();
+  await until(() => el(page, (b) => (b._lit && b._lit.keys.has('automation.garage_start_open_timer')) || null), 8000).catch(() => null);
+  const s0 = await stepAt();
+  check('0.37.0 a row picked: what led to it is its chain (the door\'s change, then the run), and it is the last step of it', s0.sel === 'run:fb37a' && s0.chain === 'st:fb37,run:fb37a' && /^Step 2 of 2: Garage: start open timer · finished/.test(s0.pos) && s0.off === 'tl-fwd,tl-last' && s0.on === 'run:fb37a', s0);
+  await fbq(page, '.drawer .dstep [data-act="tl-back"]').click();
+  const s1 = await stepAt();
+  check('0.37.0 Step back goes to what led to it, on the same list: the door\'s change, its row picked, that moment lit at once', s1.sel === 'st:fb37' && /^Step 1 of 2: Garage Door → /.test(s1.pos) && s1.on === 'st:fb37' && s1.lit === 'cover.garage_door' && s1.now === 'cover.garage_door' && s1.off === 'tl-first,tl-back' && s1.focus === 'tl-fwd', s1);
+  check('0.37.0 ... the chain stays the one of the row first picked, so there is a way forward again', s1.chain === 'st:fb37,run:fb37a', s1);
+  await fbq(page, '.drawer .dstep [data-act="tl-fwd"]').click();
+  await until(() => el(page, (b) => (b._dbgSel === 'run:fb37a' && b._lit && b._lit.keys.has('automation.garage_start_open_timer')) || null), 8000).catch(() => null);
+  const s2 = await stepAt();
+  check('0.37.0 Step forward comes back to the run, the door and the run lit', s2.sel === 'run:fb37a' && ['automation.garage_start_open_timer', 'cover.garage_door'].every((k) => s2.lit.split(',').includes(k)), s2);
+  await fbq(page, '.litbar [data-act="lit-clear"]').click();
+  check('0.37.0 Clear lets go of the row and its step bar', await el(page, (b) => !b._dbgSel && !b._dbg.chain && b._$.drawer.querySelector('.dstep').hidden && !b._lit));
+  // Pause, and following again
+  await fbq(page, '.drawer .dpause [data-act="dbg-pause"]').click();
+  const p1 = await el(page, (b) => { const n0 = b._dbg.entries.length; b._dbgNote({ kind: 'test', t: Date.now(), text: 'while paused' }); return { rec: b._dbg.rec, live: b._$.drawer.querySelector('.rec .rect').textContent, on: b._$.drawer.querySelector('.rec').classList.contains('on'), btn: b._$.drawer.querySelector('.dpause button').getAttribute('aria-label'), added: b._dbg.entries.length - n0, note: b._dbg.entries[b._dbg.entries.length - 1].text }; });
+  check('0.37.0 Pause: nothing is added while it is paused, and it says so', !p1.rec && p1.live === 'Paused' && !p1.on && /^Follow live again/.test(p1.btn) && p1.added === 0 && p1.note === 'Paused', p1);
+  await el(page, (b) => b._dbgResume());
+  check('0.37.0 ... and a pause is the person\'s: coming back to the page doesn\'t end it', await el(page, (b) => !b._dbg.rec && b._dbg.paused));
+  await fbq(page, '.drawer .dpause [data-act="dbg-pause"]').click();
+  await until(() => el(page, (b) => b._dbg.rec || null), 5000).catch(() => null);
+  const p2 = await el(page, (b) => { const n0 = b._dbg.entries.length; b._dbgNote({ kind: 'test', t: Date.now(), text: 'following' }); b._renderDbg(); return { rec: b._dbg.rec, live: b._$.drawer.querySelector('.rec .rect').textContent, added: b._dbg.entries.length - n0, again: b._dbg.entries.some((e) => e.kind === 'note' && e.text === 'Following again') }; });
+  check('0.37.0 Follow live again: it adds what happens again, and says where it took up', p2.rec && p2.live === 'Following live' && p2.added === 1 && p2.again, p2);
+  // Why? from a row, and back to History as it was
+  await fbq(page, '.drawer .dflt [data-act="dbg-flt"][data-v="state"]').click();
+  await fbq(page, '.drawer .dtl .dbrow[data-id="st:fb37"]').click();
+  await fbq(page, '.drawer .dstep [data-act="dbg-why"]').click();
+  await until(() => el(page, (b) => (b._dw.state && b._dw.state.mode === 'cause' && b._cz && b._cz.list) || null), 8000);
+  const w = await el(page, (b) => ({ key: b._cz.key, back: b._$.drawer.querySelectorAll('.dhead [data-act="cause-back"]').length, lens: [...b._$.tools.querySelectorAll('.lens[aria-pressed="true"]')].map((x) => x.dataset.v).join() }));
+  check('0.37.0 Why? asked of a row opens Why? for that piece, still under the History lens, with a way back', w.key === 'cover.garage_door' && w.back === 1 && w.lens === 'history', w);
+  await fbq(page, '.drawer .dhead [data-act="cause-back"]').click();
+  await until(() => el(page, (b) => (b._dw.state && b._dw.state.mode === 'debug') || null), 8000);
+  // (its rows are drawn once it has caught up: under jitter that is a moment after the lens is back)
+  const asLeft = () => el(page, (b) => ({ tab: b._dbgFlt, only: b._dbg.only || null, kept: b._dbg.byId.has('st:fb37'), row: !!b._$.drawer.querySelector('.dtl .dbrow[data-id="st:fb37"]') }));
+  await until(async () => { const x = await asLeft(); return (x.kept && x.row) || null; }, 6000).catch(() => null);
+  const left = await asLeft();
+  check('0.37.0 ... and back is History as it was left: the same tab, the same rows', left.tab === 'state' && !left.only && left.kept && left.row, left);
+  // the lens showing pressed again, or Now, is the board as it is
+  await fbq(page, '.tools [data-act="lens"][data-v="history"]').click();
+  const l2 = await lens();
+  check('0.37.0 the lens showing, pressed again, goes back to Now', l2.on === 'now' && l2.mode === null, l2);
+  await fbq(page, '.tools [data-act="lens"][data-v="versions"]').click();
+  await until(() => el(page, (b) => (b._dw.state && b._dw.state.mode === 'versions') || null), 8000);
+  const l3 = await lens();
+  await fbq(page, '.tools [data-act="lens"][data-v="now"]').click();
+  const l4 = await lens();
+  check('0.37.0 Versions is a lens too, and Now closes it', l3.on === 'versions' && l4.on === 'now' && l4.mode === null, { l3, l4 });
+  check('0.37.0 History: nothing unknown asked', fake.unknown.length === 0, fake.unknown);
+  await ctx.close();
+});
+
+test('0.37.0 Test buttons belong to the sandbox: under its lens they act there at once; anywhere else they ask first, Try in the sandbox or Run for real', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await setMode(page, 'full');
+  await openFn(page, /garage/i);
+  const key = await el(page, (b) => { b._keepTest({ kind: 'state', target: 'cover.garage_door', state: 'open' }); return [...b._model.nodes.keys()].find((k) => k.startsWith('tool:')); });
+  const tid = key.slice(5);
+  const real = () => fake.calls.filter((c) => c.kind === 'api' && c.method === 'POST' && /^states\/cover\.garage_door/.test(c.path)).length;
+  const press = () => el(page, (b, id) => { b._toolRun(id); }, tid);
+  const dlgOf = () => el(page, (b) => { const m = b._$.modal; if (m.hidden || !m.querySelector('.dlg')) return null; return { title: m.querySelector('#fbdlgtitle').textContent, text: m.textContent.replace(/\s+/g, ' '), primary: [...m.querySelectorAll('.fbb-primary')].map((x) => x.dataset.act + ':' + x.textContent.trim()).join(), acts: [...m.querySelectorAll('footer [data-act]')].map((x) => x.dataset.act + (x.disabled ? ':off' : '')).join(), warn: m.querySelectorAll('.warnbox').length, ok: m.querySelectorAll('.okbox').length }; });
+  // on the board as it is: the button asks first
+  await fbq(page, `.node[data-key="${key}"] [data-act="tool-run"]`).click();
+  const d1 = await until(dlgOf, 5000).catch(() => null);
+  check('0.37.0 a test button pressed outside the sandbox asks first: what it would do, Try in the sandbox as the main button, Run for real beside it, and what each means', !!d1 && /Try it, or run it for real/.test(d1.title) && /Garage Door/.test(d1.text) && d1.primary === 'test-sbx:Try in the sandbox' && d1.acts === 'test-confirm,modal-cancel,test-sbx' && d1.warn === 1 && d1.ok === 1, d1);
+  check('0.37.0 ... and nothing has been done yet', real() === 0 && await el(page, (b) => !b._sbxOn()));
+  // Try in the sandbox
+  await fbq(page, '.modal [data-act="test-sbx"]').click();
+  const sb = await until(() => el(page, (b) => (b._sbxOn() && b._sbx && !b._sbx.busy && b._sbx.eng.log.some((e) => e.kind === 'state' && e.key === 'cover.garage_door' && e.to === 'open') ? { lens: b._lensOf(), door: b._sbx.eng.get('cover.garage_door').state, home: b._hass.states['cover.garage_door'].state, modal: b._$.modal.hidden } : null)), 15000).catch(() => null);
+  check('0.37.0 Try in the sandbox opens the Sandbox lens, without its opening dialog, and does it there: the door opens in the sandbox only', !!sb && sb.lens === 'sandbox' && sb.door === 'open' && sb.home !== 'open' && sb.modal && real() === 0, sb);
+  // under the Sandbox lens: at once, no question
+  const n0 = await el(page, (b) => b._sbx.eng.log.length);
+  await press();
+  const again = await until(() => el(page, (b, n) => (!b._sbx.busy && b._sbx.eng.log.length > n ? { modal: b._$.modal.hidden } : null), n0), 8000).catch(() => null);
+  check('0.37.0 under the Sandbox lens the button acts on the sandbox at once, with no question, and nothing is sent', !!again && again.modal && real() === 0, again);
+  // the dialog that writes a test says the same: with the sandbox open there is one way to run it
+  await el(page, (b) => b._testDialog('cover.garage_door'));
+  const c1 = await until(dlgOf, 5000).catch(() => null);
+  check('0.37.0 Test… with the sandbox open: its one button tries it there, and says nothing is sent', !!c1 && c1.primary === 'test-run:Try in the sandbox' && !/test-run-sbx/.test(c1.acts) && c1.ok === 1 && c1.warn === 0, c1);
+  await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
+  await el(page, (b) => b._closeDrawer());
+  await el(page, (b) => b._testDialog('cover.garage_door'));
+  const c2 = await until(dlgOf, 5000).catch(() => null);
+  check('0.37.0 Test… on the board as it is: Try in the sandbox is the main button, Run for real the other, with what it means', !!c2 && c2.primary === 'test-run-sbx:Try in the sandbox' && /(^|,)test-run(,|$)/.test(c2.acts) && c2.warn === 1 && /Run for real/.test(c2.text), c2);
+  await fbq(page, '.modal [data-act="test-run-sbx"]').click();
+  const sb2 = await until(() => el(page, (b) => (b._sbxOn() && b._sbx && !b._sbx.busy && b._sbx.eng.log.some((e) => e.key === 'cover.garage_door') ? true : null)), 15000).catch(() => null);
+  check('0.37.0 ... and its Try in the sandbox opens the sandbox and runs it there (the door as it is, set again: the sandbox says so)', !!sb2 && real() === 0);
+  await el(page, (b) => b._closeDrawer());
+  // Organize only: no running for real, and the dialog says why; the sandbox is still there
+  await setMode(page, 'organise');
+  check('0.37.0 in Organize only the button on a test box is still on (it can be tried)', await el(page, (b, k) => { b._select(k); b._inspShow(); const x = b._$.drawer.querySelector('.iacts [data-act="tool-run"]'); return !!x && !x.disabled; }, key));
+  await press();
+  const d2 = await until(dlgOf, 5000).catch(() => null);
+  check('0.37.0 in Organize only, Run for real is off and says why; Try in the sandbox is on', !!d2 && d2.acts === 'test-confirm:off,modal-cancel,test-sbx' && /Tests need Full manager/.test(d2.text), d2);
+  await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
+  // Run for real, in Full manager: done, and asked again the next time
+  await setMode(page, 'full');
+  await press();
+  await until(dlgOf, 5000);
+  await fbq(page, '.modal [data-act="test-confirm"]').click();
+  const sent = await until(async () => { if (real() !== 1) return null; const x = await el(page, (b) => ({ home: b._hass.states['cover.garage_door'].state, toast: b._$.toast.textContent, modal: b._$.modal.hidden, sbx: b._sbxOn() })); return /Test sent/.test(x.toast) ? x : null; }, 8000).catch(() => null);
+  check('0.37.0 Run for real does it in Home Assistant, and says so', !!sent && sent.modal && !sent.sbx && /Test sent/.test(sent.toast), sent);
+  await press();
+  const d3 = await until(dlgOf, 5000).catch(() => null);
+  check('0.37.0 ... and the next press asks again: running for real is never one click', !!d3 && d3.primary === 'test-sbx:Try in the sandbox' && real() === 1, d3);
+  await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
+  check('0.37.0 Test buttons: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+test('0.37.0 The panel: a box\'s Tune, History and Uses are tabs of that box, with Overview saying what it does in words', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  page.allowFail = (page.allowFail || []).concat([/trace\/get/]);
+  const K = 'automation.garage_left_open';
+  const id = await el(page, (b, k) => b._hass.states[k].attributes.id, K);
+  fake.traces = [{ domain: 'automation', item_id: id, run_id: 'ov1', state: 'stopped', script_execution: 'finished', timestamp: { start: new Date(Date.now() - 3600000).toISOString() }, trigger: 'event timer.finished' }];
+  await el(page, (b) => b._loadRuns());
+  const tabsOf = () => el(page, (b) => { const t = b._$.drawer.querySelector('.itabs'); return { mode: b._dw.state ? b._dw.state.mode : null, tabs: t ? [...t.querySelectorAll('[role="tab"]')].map((x) => x.dataset.v).join() : null, on: t ? [...t.querySelectorAll('[role="tab"][aria-selected="true"]')].map((x) => x.dataset.v).join() : null, title: (b._$.drawer.querySelector('.dtitle') || {}).textContent, lens: b._lensOf(), key: b._insp && b._insp.key }; });
+  // Tune from the box's bar: the panel has the box's tabs, on Tune
+  await el(page, (b, k) => b._select(k), K);
+  await barAct(page, 'tune');
+  await fbq(page, '.drawer .tune .tlines').first().waitFor({ timeout: 8000 });
+  const t1 = await tabsOf();
+  check('0.37.0 Tune on a box opens in the panel with that box\'s tabs, on Tune: Overview, Tune, History, Uses', t1.mode === 'tune' && t1.tabs === 'overview,tune,history,uses' && t1.on === 'tune' && t1.key === K, t1);
+  // Overview
+  await fbq(page, '.drawer .itabs [data-act="insp-tab"][data-v="overview"]').click();
+  await until(() => el(page, (b) => (b._dw.is('overview') && b._insp.ov && b._insp.ov.cfg) || null), 8000);
+  const t2 = await tabsOf();
+  const ov = await el(page, (b) => { const d = b._$.drawer, kv = Object.fromEntries([...d.querySelectorAll('.ovkv dt')].map((x) => [x.textContent, x.nextElementSibling.textContent.replace(/\s+/g, ' ').trim()])); return { kv, trace: [...d.querySelectorAll('.ovkv [data-act="cause-trace"]')].map((x) => x.dataset.rid).join(), inputs: d.querySelectorAll('.ovw input, .ovw select, .ovw textarea').length }; });
+  check('0.37.0 Overview is a tab of the same box, titled with its name', t2.mode === 'overview' && t2.on === 'overview' && t2.tabs === 'overview,tune,history,uses' && t2.title === 'Garage: left open' && t2.key === K, t2);
+  check('0.37.0 Overview says what it does in words: what starts it, what it checks, what it then does', /timer\.finished/.test(ov.kv['Starts when'] || '') && /Garage Door/.test(ov.kv['Checks'] || '') && !!ov.kv['Then'] && !!ov.kv['Now'], ov.kv);
+  check('0.37.0 ... its last run, with its trace a click away, and what it is wired to on this board', /^Finished · /.test(ov.kv['Last run'] || '') && ov.trace === 'ov1' && /Triggered by/.test(ov.kv['Wired'] || ''), ov);
+  check('0.37.0 ... and it is read only', ov.inputs === 0);
+  // History: the History list narrowed to the box; the lens stays on Now
+  await fbq(page, '.drawer .itabs [data-act="insp-tab"][data-v="history"]').click();
+  await until(() => el(page, (b, k) => (b._dw.is('debug') && b._dbg && b._dbg.only === k && b._$.drawer.querySelector('.itabs')) || null, K), 8000);
+  const t3 = await tabsOf(), h = await el(page, (b) => ({ flt: b._dbgFlt, only: b._dbg.only }));
+  check('0.37.0 History is that box\'s History: the list narrowed to it, on its runs, titled with its name', t3.mode === 'debug' && t3.on === 'history' && h.only === K && h.flt === 'run' && t3.title === 'Garage: left open', { t3, h });
+  check('0.37.0 ... and the toolbar\'s lens stays on Now: the History lens is the whole function\'s', t3.lens === 'now' && await el(page, (b) => [...b._$.tools.querySelectorAll('.lens[aria-pressed="true"]')].map((x) => x.dataset.v).join() === 'now'), t3);
+  await fbq(page, '.drawer .donly [data-act="dbg-all"]').click();
+  const t3b = await tabsOf();
+  check('0.37.0 ... Show the whole function is the History lens: the box\'s tabs go, the title is the function\'s', t3b.tabs === null && /^History · Garage/.test(t3b.title) && t3b.lens === 'history', t3b);
+  await el(page, (b, k) => b._openDebug({ key: k, tab: 'run' }), K);
+  await until(() => el(page, (b) => (b._$.drawer.querySelector('.itabs [data-v="uses"]')) || null), 8000);
+  // Uses
+  await fbq(page, '.drawer .itabs [data-act="insp-tab"][data-v="uses"]').click();
+  await until(() => el(page, (b) => (b._dw.is('impact') && b._$.drawer.querySelector('.itabs')) || null), 8000);
+  const t4 = await tabsOf();
+  check('0.37.0 Uses is Where used, for the same box', t4.mode === 'impact' && t4.on === 'uses' && t4.tabs === 'overview,tune,history,uses' && t4.key === K, t4);
+  // the History lens from there is the whole function again, with no tabs
+  await fbq(page, '.tools [data-act="lens"][data-v="history"]').click();
+  await until(() => el(page, (b) => (b._dw.is('debug') && b._dbg && !b._dbg.only) || null), 8000);
+  const t5 = await tabsOf();
+  check('0.37.0 the History lens is the whole function: no box\'s tabs, its own title', t5.lens === 'history' && t5.tabs === null && /^History · Garage/.test(t5.title), t5);
+  await el(page, (b) => b._closeDrawer());
+  // a box with fewer tabs: an entity has no Tune unless it can be tuned; an event has its Overview only (no row of tabs)
+  await el(page, (b) => b._openImpact('cover.garage_door'));
+  await until(() => el(page, (b) => (b._dw.is('impact') && b._$.drawer.querySelector('.itabs')) || null), 8000);
+  const t6 = await tabsOf();
+  check('0.37.0 a box has the tabs that fit it: the door can\'t be tuned, so it has no Tune', t6.tabs === 'overview,history,uses' && t6.on === 'uses', t6);
+  await fbq(page, '.drawer .itabs [data-act="insp-tab"][data-v="overview"]').click();
+  await until(() => el(page, (b) => b._dw.is('overview') || null), 8000);
+  const ov2 = await el(page, (b) => Object.fromEntries([...b._$.drawer.querySelectorAll('.ovkv dt')].map((x) => [x.textContent, x.nextElementSibling.textContent.replace(/\s+/g, ' ').trim()])));
+  check('0.37.0 an entity\'s Overview: what it is now and what it is wired to, no steps', !!ov2['Now'] && /Outside/.test(ov2['Now']) && !!ov2['Wired'] && !('Then' in ov2) && !('Starts when' in ov2), ov2);
+  await el(page, (b) => b._openOverview('event:timer.finished'));
+  const t7 = await tabsOf();
+  check('0.37.0 an event has its Overview only, so no row of tabs', t7.mode === 'overview' && t7.tabs === null && t7.title === 'timer.finished', t7);
+  // the tab last used is kept by kind of box
+  check('0.37.0 the tab last used is kept by kind of box', await el(page, (b) => b._insp.last.logic === 'uses' && b._insp.last.entity === 'overview' && b._insp.last.other === 'overview'), await el(page, (b) => b._insp.last));
+  check('0.37.0 The panel: no errors, nothing unknown asked', page.logs.length === 0 && fake.unknown.length === 0, { logs: page.logs, unknown: fake.unknown });
+  await ctx.close();
+});
+
+test('0.37.0 The panel follows the selection: a box clicked opens its panel, the selection let go closes it, and a lens, the editor and unsaved Tune keep theirs', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  page.allowFail = (page.allowFail || []).concat([/trace\/get/]);
+  const K = 'automation.garage_left_open', D = 'cover.garage_door';
+  const at = () => el(page, (b) => ({ mode: b._dw.state ? b._dw.state.mode : null, key: b._insp ? b._insp.key : null, sel: b._sel, acts: [...b._$.drawer.querySelectorAll('.iacts button[data-act]')].map((x) => x.dataset.act).join(), float: !!b.shadowRoot.querySelector('.nodebar'),
+    inPanel: !!(b.shadowRoot.activeElement && b.shadowRoot.activeElement.closest('.drawer')), focus: (b.shadowRoot.activeElement && (b.shadowRoot.activeElement.dataset.key || b.shadowRoot.activeElement.dataset.act)) || '' }));
+  const shown = (k) => until(() => el(page, (b, key) => (b._dw.state && b._inspBox() && b._insp.key === key && b._$.drawer.querySelector('.ibar .iacts') ? true : null), k), 8000).catch(() => null);
+  // a click on a box
+  await fbq(page, `.nodes .node[data-key="${K}"]`).click();
+  await shown(K);
+  const a1 = await at();
+  check('0.37.0 a box clicked on the board opens its panel: Overview, its actions at the top, and no bar on the box', a1.mode === 'overview' && a1.key === K && a1.sel === K && /^open,/.test(a1.acts) && /node-more$/.test(a1.acts) && !a1.float, a1);
+  check('0.37.0 ... and the focus stays on the board', !a1.inPanel, a1);
+  const w1 = await el(page, (b) => { const n = b._els.get(b._sel).getBoundingClientRect(), d = b._$.drawer.getBoundingClientRect(), vp = b._$.vp.getBoundingClientRect(); return { dw: Math.round(d.width), vp: Math.round(vp.width), seen: n.right <= d.left + 1 && n.left >= vp.left - 1 }; });
+  check('0.37.0 ... the panel is narrow (the board keeps most of its room), and the box picked stays in sight beside it', w1.dw <= 480 && w1.dw < w1.vp / 2 && w1.seen, w1);
+  // another box: the panel moves to it
+  await el(page, (b, ks) => b._frameKeys(ks), [K, D]);
+  await fbq(page, `.nodes .node[data-key="${D}"]`).click();
+  await shown(D);
+  const a2 = await at();
+  check('0.37.0 another box clicked: the panel is that box\'s', a2.key === D && a2.sel === D && a2.mode === 'overview', a2);
+  // the selection moved without the panel following (something else selected it): the actions aren't shown for the wrong box
+  await el(page, (b, k) => b._select(k), K);
+  const a3 = await at();
+  check('0.37.0 the panel\'s actions are the selected box\'s: a panel still on another box shows none', a3.key === D && a3.sel === K && a3.acts === '', a3);
+  await el(page, (b) => b._inspShow());
+  await shown(K);
+  // the keyboard: Tab from the selected box goes to its actions; an arrow key moves the selection and the panel follows
+  await el(page, (b, k) => { b._rove(k); b._els.get(k).focus(); }, K);
+  await page.keyboard.press('Tab');
+  const t1 = await at();
+  check('0.37.0 Tab from the selected box goes to its actions in the panel', t1.inPanel && t1.focus === 'open', t1);
+  await el(page, (b, k) => b._els.get(k).focus(), K);
+  await page.keyboard.press('ArrowLeft');
+  const to = await el(page, (b) => b._sel);
+  await shown(to);
+  const t2 = await at();
+  check('0.37.0 an arrow key moves the selection, the panel follows it, and the focus stays on the boxes', !!to && to !== K && t2.key === to && !t2.inPanel && t2.focus === to, { to, t2 });
+  // the selection let go
+  await el(page, (b) => b._select(null));
+  await until(() => el(page, (b) => !b._dw.state || null), 5000).catch(() => null);
+  const c1 = await at();
+  check('0.37.0 the selection let go closes its panel', c1.mode === null && c1.sel === null, c1);
+  await el(page, (b) => b._openProblems());
+  await el(page, (b) => { b._select(null); b._inspShow(); });
+  const c2 = await at();
+  check('0.37.0 ... but not the function\'s own (Problems stays)', c2.mode === 'problems', c2);
+  // a box's Tune opened some other way, for a box that isn't the one selected (back from the sandbox, say): a
+  // selection changing behind it neither closes nor moves it
+  await el(page, (b) => { b._closeDrawer(); b._select(null); });
+  await el(page, (b, k) => b._select(k), D);
+  await page.waitForTimeout(300);
+  await el(page, (b, k) => b._openTune(b._model.nodes.get(k)), K);
+  await until(() => el(page, (b) => (b._dw.is('tune') && b._$.drawer.querySelector('.tune .tlines')) || null), 8000);
+  await el(page, (b) => b._select(null));
+  await page.waitForTimeout(400);
+  const o1 = await at();
+  check('0.37.0 a box\'s Tune opened for a box that isn\'t the selection stays when the selection changes behind it', o1.mode === 'tune' && o1.key === K && o1.sel === null, o1);
+  // ... nor one opened a moment after a click on the board's empty space (the wait for the selection to settle goes
+  // by what was open when it changed, not by what has opened since)
+  await el(page, (b) => { b._closeDrawer(); });
+  await el(page, (b, k) => { b._select(null); b._inspFollow(true); b._openTune(b._model.nodes.get(k)); }, K);
+  await page.waitForTimeout(500);
+  const o2 = await at();
+  check('0.37.0 a box\'s Tune opened right after the selection was let go stays', o2.mode === 'tune' && o2.key === K, o2);
+  // selected from Problems (Show): Problems stays; a click on the box itself opens its panel
+  await el(page, (b) => b._closeDrawer());
+  await el(page, (b) => b._openProblems());
+  await el(page, (b, k) => b._select(k), D);
+  await page.waitForTimeout(400);
+  const c3 = await at();
+  check('0.37.0 a box selected from Problems (not by a click on it) leaves Problems open', c3.mode === 'problems' && c3.sel === D, c3);
+  await el(page, (b, ks) => b._frameKeys(ks), [K, D]);
+  await fbq(page, `.nodes .node[data-key="${K}"]`).click();
+  await shown(K);
+  const c4 = await at();
+  check('0.37.0 a box clicked while Problems shows: the panel is the box\'s', c4.key === K && c4.sel === K && /^(overview|tune)$/.test(c4.mode), c4);
+  // a lens keeps the panel
+  await fbq(page, '.tools [data-act="lens"][data-v="history"]').click();
+  await until(() => el(page, (b) => (b._dw.is('debug') && b._dbg) || null), 8000);
+  await el(page, (b, k) => { b._select(k); b._inspShow(); }, D);
+  const l1 = await el(page, (b) => ({ mode: b._dw.state.mode, only: b._dbg.only, lens: b._lensOf() }));
+  check('0.37.0 a lens that\'s on keeps the panel: a box selected under History doesn\'t replace it', l1.mode === 'debug' && !l1.only && l1.lens === 'history', l1);
+  // ... and its actions are a row at the top of the lens (nothing floats over the board any more)
+  const l2 = await el(page, (b) => { const h = b._$.drawer.querySelector('.ibarh'); if (!h) return { none: true }; return { name: (h.querySelector('.nbname') || {}).textContent, acts: [...h.querySelectorAll('.iacts button[data-act]')].map((x) => x.dataset.act).join(), tabs: !!b._$.drawer.querySelector('.itabs') }; });
+  check('0.37.0 ... the box selected under a lens has its actions in a row at the top of the lens, without tabs', l2.name === 'Garage Door' && /^open|^edit/.test(l2.acts) && /node-more$/.test(l2.acts) && !l2.tabs, l2);
+  await el(page, (b) => b._select(null));
+  check('0.37.0 ... the selection let go, the row is empty and the lens stays', await el(page, (b) => { const h = b._$.drawer.querySelector('.ibarh'); return b._dw.is('debug') && !!h && !h.children.length; }));
+  await fbq(page, '.tools [data-act="lens"][data-v="versions"]').click();
+  await fbq(page, '.drawer .vers').waitFor({ timeout: 8000 });
+  await el(page, (b, k) => b._select(k), K);
+  const l3 = await until(() => el(page, (b) => { const h = b._$.drawer.querySelector('.ibarh'); return h && h.querySelector('.iacts') ? { mode: b._dw.state.mode, acts: [...h.querySelectorAll('.iacts button[data-act]')].map((x) => x.dataset.act).join() } : null; }), 5000);
+  check('0.37.0 ... the same under Versions', !!l3 && l3.mode === 'versions' && /^open,/.test(l3.acts), l3);
+  await el(page, (b) => { b._select(null); b._closeDrawer(); });
+  // the Sandbox lens: the box selected has the sandbox's own actions, at the top of the sandbox
+  await el(page, (b) => b._openSandbox());
+  await until(() => el(page, (b) => (b._sbxOn() && b._sbx && !b._sbx.busy) || null), 15000);
+  await el(page, (b, k) => b._select(k), D);
+  const s1 = await until(() => el(page, (b) => { const h = b._$.drawer.querySelector('.ibarh'); return h && h.querySelector('[data-act="sbx-setbox"]') ? { mode: b._dw.state.mode, name: h.querySelector('.nbname').textContent, acts: [...h.querySelectorAll('button[data-act]')].map((x) => x.dataset.act).join(), real: h.querySelectorAll('[data-act="open"], [data-act="edit"], [data-act="node-more"]').length } : null; }), 8000).catch(() => null);
+  check('0.37.0 under the Sandbox lens the box selected has the sandbox\'s actions at the top of the sandbox, not its real ones', !!s1 && s1.mode === 'sandbox' && s1.name === 'Garage Door' && /^sbx-setbox/.test(s1.acts) && s1.real === 0, s1);
+  await el(page, (b) => b._closeDrawer());
+  // Home Assistant's editor is kept; a trace isn't
+  await el(page, (b, k) => { b._select(k); b._inspShow(); }, K);
+  await shown(K);
+  await fbq(page, '.drawer .iacts [data-act="open"]').click();
+  await until(() => el(page, (b) => (b._dw.is('frame') && b._dw.state.edKey) || null), 8000);
+  await el(page, (b, k) => { b._select(k); b._inspShow(); }, D);
+  const e1 = await at();
+  check('0.37.0 Home Assistant\'s editor keeps the panel: another box selected doesn\'t close it', e1.mode === 'frame' && e1.sel === D, e1);
+  await el(page, (b) => b._closeDrawer());
+  // Tune with changes not saved
+  await el(page, (b, k) => { b._select(k); b._inspShow(); }, K);
+  await shown(K);
+  await barAct(page, 'tune');
+  await until(() => el(page, (b) => (b._dw.is('tune') && b._$.drawer.querySelector('.tune .tlines [data-act="tune-step"]')) || null), 8000);
+  await el(page, (b) => b._$.drawer.querySelector('.tune [data-act="tune-step"]').click());
+  await el(page, (b) => b._menuEl.querySelector('[data-act="tune-on"]').click());
+  await until(() => el(page, (b) => b._tuneDirty(b._tune.cur.items[0]) || null), 5000);
+  await el(page, (b, k) => { b._select(k); b._inspShow(); }, D);
+  const u1 = await el(page, (b) => ({ mode: b._dw.state && b._dw.state.mode, key: b._dw.state && b._dw.state.key, toast: b._$.toast.textContent }));
+  check('0.37.0 Tune with changes not saved keeps the panel, and says why', u1.mode === 'tune' && u1.key === K && /not saved|unsaved|Save or discard/i.test(u1.toast), u1);
+  check('0.37.0 The panel follows the selection: no errors, nothing unknown asked', page.logs.length === 0 && fake.unknown.length === 0, { logs: page.logs, unknown: fake.unknown });
+  await ctx.close();
+});
+
+// (0.37.0, the rebuild's fourth phase, step 5) the function's own panel: Tune, Problems and Checks are its tabs
+test('0.37.0 The function\'s panel: Tune, Problems and Checks are tabs of one panel under the function\'s name, the saved checks listed with how each does', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  const garage = await openFn(page, /garage/i);
+  const K = 'automation.garage_left_open';
+  await el(page, (b, label) => b._setChecks(label, [
+    { id: 'fpok', name: 'Door left open starts the timer', at: Date.now(), start: {}, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'active' }] },
+    { id: 'fpbad', name: 'Expects the wrong thing', at: Date.now(), start: {}, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'idle' }] },
+  ]), garage);
+  const at = () => el(page, (b) => { const d = b._$.drawer, t = d.querySelector('.ibar.ifn .itabs'); return { mode: b._dw.state ? b._dw.state.mode : null, title: (d.querySelector('.dtitle') || {}).textContent,
+    tabs: t ? [...t.querySelectorAll('[role="tab"]')].map((x) => x.dataset.v + (x.getAttribute('aria-selected') === 'true' ? '*' : '') + (x.querySelector('.fbn') ? '(' + x.querySelector('.fbn').textContent + ')' : '')).join() : null,
+    wide: !d.classList.contains('ipanel'), acts: d.querySelectorAll('.iacts').length }; });
+  const tab = (v) => fbq(page, `.drawer .ibar.ifn [data-act="insp-tab"][data-v="${v}"]`).click();
+  // the toolbar's Tune: the function's panel on Tune
+  await fbq(page, '.tools [data-act="fn-tune"]').click();
+  await fbq(page, '.drawer .tune .tfnlead').waitFor({ timeout: 8000 });
+  const t1 = await at();
+  check('0.37.0 the toolbar\'s Tune opens the function\'s panel on Tune: the function\'s name, and Tune, Problems, Checks as tabs', t1.mode === 'tune' && t1.title === 'Garage' && /^tune\*,problems/.test(t1.tabs) && /checks\(2\)$/.test(t1.tabs), t1);
+  check('0.37.0 ... at the drawer\'s full width, with no box\'s actions', t1.wide && t1.acts === 0, t1);
+  // Checks: each saved check, how it does on the configs as they are, and what it can do
+  await tab('checks');
+  const rows = () => el(page, (b) => [...b._$.drawer.querySelectorAll('.fchk .ckr')].map((r) => ({ id: r.dataset.key, cls: r.className.replace(/.*(ck-\w+).*/, '$1'), name: r.querySelector('.ckn').textContent, how: r.querySelector('.ckhow').textContent, acts: [...r.querySelectorAll('button[data-act]')].map((x) => x.dataset.act).join() })));
+  const c1 = (await until(async () => { const r = await rows(); return r.length === 2 && r.every((x) => x.cls !== 'ck-none') ? r : null; }, 15000)) || (await rows());
+  const t2 = await at();
+  check('0.37.0 the Checks tab lists the function\'s saved checks, each run on the configs as they are', t2.mode === 'checks' && /checks\*\(2\)$/.test(t2.tabs) && c1.length === 2 && c1[0].cls === 'ck-ok' && c1[1].cls === 'ck-bad', { t2, c1 });
+  check('0.37.0 ... how each did in words (the icon is not the only sign), a failed one with what it expected and found', /^Passes/.test(c1[0].how) && /^Fails on the current configs: .*Garage open timer/.test(c1[1].how), c1);
+  check('0.37.0 ... each with Run and Replay in sight and the rest in its menu', c1.every((x) => x.acts === 'chk-run,chk-replay,chk-more'), c1);
+  // the one that fails is a problem: the Problems tab counts it
+  const t2b = (await until(async () => { const v = await at(); return /problems\(1\)/.test(v.tabs) ? v : null; }, 8000)) || (await at());
+  check('0.37.0 a check that fails is counted on the Problems tab', /problems\(1\)/.test(t2b.tabs), t2b);
+  await fbq(page, '.drawer .fchk [data-act="chk-more"][data-id="fpbad"]').click();
+  const menu = await el(page, (b) => [...b._$.board.querySelectorAll('.menu [data-act]')].map((x) => x.dataset.act).join());
+  check('0.37.0 a check\'s menu has Edit, Share and Delete', menu === 'chk-edit,chk-export,chk-del', menu);
+  await fbq(page, '.menu [data-act="chk-del"]').click();
+  const c2 = (await until(async () => { const r = await rows(); return r.length === 1 ? r : null; }, 5000)) || (await rows());
+  const t3 = (await until(async () => { const v = await at(); return /checks\*\(1\)$/.test(v.tabs) && !/problems\(/.test(v.tabs) ? v : null; }, 8000)) || (await at());
+  check('0.37.0 deleted there, the list and both tabs\' counts follow', c2.length === 1 && c2[0].id === 'ck-fpok' && /checks\*\(1\)$/.test(t3.tabs) && !/problems\(/.test(t3.tabs), { c2, t3 });
+  const btns = await el(page, (b) => [...b._$.drawer.querySelectorAll('.fchead button')].map((x) => x.dataset.act + (x.dataset.v ? ':' + x.dataset.v : '')).join());
+  check('0.37.0 above the list: Run all, Record one in the sandbox, Import', btns === 'chk-run,lens:sandbox,chk-import', btns);
+  // Problems: the same panel, the tab beside it
+  await tab('problems');
+  await fbq(page, '.drawer .probs').waitFor({ timeout: 5000 });
+  const t4 = await at();
+  check('0.37.0 the Problems tab is the function\'s Problems, under the same name and tabs', t4.mode === 'problems' && t4.title === 'Garage' && /problems\*/.test(t4.tabs), t4);
+  await tab('tune');
+  await fbq(page, '.drawer .tune .tfnlead').waitFor({ timeout: 8000 });
+  check('0.37.0 ... and Tune from there is the function\'s Tune again', (await at()).mode === 'tune' && await el(page, (b) => !!b._dw.state.fn));
+  // a version shown on the board has no saved checks of its own: no Checks tab there
+  const vt = await el(page, (b) => { const v = b._ver; b._ver = { id: 'x' }; const t = b._inspFnTabs().join(); b._ver = v; return t; });
+  check('0.37.0 a version shown on the board has Tune and Problems, no Checks tab', vt === 'tune,problems', vt);
+  // a box clicked: the panel is the box's; let go: closed (the function's panel is only there when asked for)
+  await el(page, (b, ks) => b._frameKeys(ks), [K]);
+  await fbq(page, `.nodes .node[data-key="${K}"]`).click();
+  const b1 = await until(() => el(page, (b, k) => (b._insp && b._insp.key === k && b._$.drawer.querySelector('.iacts') && !b._$.drawer.querySelector('.ibar.ifn') ? { mode: b._dw.state.mode, narrow: b._$.drawer.classList.contains('ipanel') } : null), K), 8000).catch(() => null);
+  check('0.37.0 a box clicked while the function\'s panel shows: the panel is the box\'s, narrow', !!b1 && b1.narrow, b1);
+  // with no saved checks, the tab says how to make one
+  await el(page, (b) => { b._select(null); });
+  await el(page, (b, label) => { b._setChecks(label, []); b._openChecks(); }, garage);
+  const none = await el(page, (b) => ({ text: b._$.drawer.querySelector('.fchk').textContent, btns: [...b._$.drawer.querySelectorAll('.fchead button')].map((x) => x.dataset.act).join(), tabs: [...b._$.drawer.querySelectorAll('.ibar.ifn [role="tab"]')].map((x) => x.textContent).join() }));
+  check('0.37.0 with no saved checks the tab says how to make one, and has no Run all or count', /No saved checks yet/.test(none.text) && none.btns === 'lens,chk-import' && none.tabs === 'Edit,Problems,Checks', none);
+  await fbq(page, '.drawer .fchead [data-act="lens"]').click();
+  await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
+  check('0.37.0 Record one in the sandbox opens the Sandbox lens', await until(() => el(page, (b) => (b._lensOf() === 'sandbox') || null), 8000).catch(() => false));
+  check('0.37.0 no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+// (0.37.0, the rebuild's fourth phase, step 7) on a phone the panel is a sheet, two thirds high, over the list or the
+// board: what was tapped stays in sight, its grip goes to the whole screen and back, dragged down it closes
+test('0.37.0 The phone\'s sheet: a row tapped opens the panel two thirds high with the row in sight, the grip for the whole screen, dragged down to close; a lens keeps the whole screen', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  await page.setViewportSize({ width: 412, height: 860 });
+  await openFn(page, /garage/i);
+  await until(() => el(page, (b) => (b._compact && b._olOn()) || null), 8000);
+  const K = 'timer.garage_open', A = 'automation.garage_left_open';
+  const geo = () => el(page, (b) => {
+    const d = b._$.drawer, g = b._$.shgrip, dr = d.getBoundingClientRect(), box = d.parentElement.getBoundingClientRect(), gr = g.getBoundingClientRect();
+    const row = b._$.outline.querySelector('.olrow.sel'), rr = row ? row.getBoundingClientRect() : null, body = b._$.outline.querySelector('.olbody'), br = body ? body.getBoundingClientRect() : null;
+    return { open: !d.hidden && !!b._dw.state, mode: b._dw.state ? b._dw.state.mode : null, sheet: d.classList.contains('sheet'), full: d.classList.contains('full'), part: Math.round(100 * dr.height / box.height), top: Math.round(dr.top),
+      grip: !g.hidden && gr.height >= 24 && gr.width > 300, gtop: Math.round(gr.top), exp: g.getAttribute('aria-expanded'), label: g.getAttribute('aria-label'),
+      row: rr ? [Math.round(rr.top), Math.round(rr.bottom)] : null, body: br ? Math.round(br.top) : null, sel: b._sel, key: b._insp ? b._insp.key : null, foc: b.shadowRoot.activeElement ? (b.shadowRoot.activeElement.dataset.key || b.shadowRoot.activeElement.className) : null };
+  });
+  const settled = async () => { await page.waitForTimeout(450); return geo(); };
+  await fbq(page, `.olrow[data-key="${K}"]`).click();
+  await fbq(page, '.drawer .ibar').waitFor({ timeout: 8000 });
+  const s1 = await settled();
+  check('0.37.0 a row tapped on a phone opens its panel as a sheet, two thirds high, with a grip', s1.open && s1.sheet && !s1.full && s1.part >= 64 && s1.part <= 70 && s1.grip && s1.gtop === s1.top && s1.exp === 'false' && /whole screen/.test(s1.label), s1);
+  check('0.37.0 ... the row tapped is in sight above it, the focus still on the row', s1.row && s1.row[0] >= s1.body - 1 && s1.row[1] <= s1.top && s1.foc === K, s1);
+  // the last row can be scrolled into sight above the sheet
+  const last = await el(page, (b) => { const body = b._$.outline.querySelector('.olbody'), rows = body.querySelectorAll('.olrow'); body.scrollTop = body.scrollHeight; const r = rows[rows.length - 1].getBoundingClientRect(); return { bottom: Math.round(r.bottom), top: Math.round(b._$.drawer.getBoundingClientRect().top) }; });
+  check('0.37.0 ... and the list ends above the sheet: its last row scrolls into sight', last.bottom <= last.top, last);
+  // the grip: the whole screen, and back
+  await fbq(page, '.shgrip').click();
+  const s2 = await settled();
+  check('0.37.0 the grip tapped: the panel takes the whole screen, and says so', s2.sheet && s2.full && s2.part === 100 && s2.exp === 'true' && /smaller/.test(s2.label), s2);
+  await fbq(page, '.shgrip').focus();
+  await page.keyboard.press('Enter');
+  const s3 = await settled();
+  check('0.37.0 ... again (here with Enter): two thirds, the row in sight', s3.sheet && !s3.full && s3.part >= 64 && s3.part <= 70 && s3.row[1] <= s3.top && s3.row[0] >= s3.body - 1, s3);
+  // dragged: up for the whole screen, a little down for two thirds, far down to close
+  const drag = async (dy) => { const g = await geo(); await page.mouse.move(206, g.gtop + 12); await page.mouse.down(); await page.mouse.move(206, g.gtop + 12 + dy / 2, { steps: 4 }); await page.mouse.move(206, g.gtop + 12 + dy, { steps: 4 }); const mid = await geo(); await page.mouse.up(); return mid; };
+  const m1 = await drag(-260);
+  const s4 = await settled();
+  check('0.37.0 the grip dragged up: the sheet follows the finger, and let go high it is the whole screen', m1.part > 85 && s4.full && s4.exp === 'true', { m1, s4 });
+  await drag(240);
+  const s5 = await settled();
+  check('0.37.0 ... dragged part of the way down: two thirds again', s5.sheet && !s5.full && s5.part >= 64 && s5.part <= 70, s5);
+  await drag(420);
+  const s6 = await settled();
+  check('0.37.0 ... dragged far down: the panel closes, the row still selected', !s6.open && !s6.sheet && s6.sel === K && !s6.grip, s6);
+  // another row: the sheet again, on that row
+  await fbq(page, `.olrow[data-key="${K}"]`).click();
+  await el(page, (b, k) => b._$.outline.querySelector(`.olrow[data-key="${k}"]`).scrollIntoView({ block: 'start' }), A);
+  await fbq(page, `.olrow[data-key="${A}"]`).click();
+  await until(() => el(page, (b, k) => (b._insp && b._insp.key === k && b._dw.state) || null, A), 8000);
+  const s7 = await settled();
+  check('0.37.0 another row tapped above the sheet: the panel is that row\'s, still a sheet, the row in sight', s7.open && s7.sheet && !s7.full && s7.key === A && s7.row[1] <= s7.top, s7);
+  // a lens keeps the whole screen (it needs the room), and has no grip
+  await el(page, (b) => b._lensGo('history'));
+  await fbq(page, '.drawer .dtl').waitFor({ timeout: 8000 });
+  const s8 = await settled();
+  check('0.37.0 a lens on a phone keeps the whole screen: no sheet, no grip', s8.open && s8.mode === 'debug' && !s8.sheet && !s8.grip && s8.part === 100, s8);
+  await el(page, (b) => { b._closeDrawer(); b._select(null); });
+  // the function's own panel is a sheet too
+  await el(page, (b) => b._openFnTune());
+  await fbq(page, '.drawer .ibar.ifn').waitFor({ timeout: 8000 });
+  const s9 = await settled();
+  check('0.37.0 the function\'s own panel is a sheet too', s9.open && s9.sheet && !s9.full && s9.grip, s9);
+  await el(page, (b) => b._closeDrawer());
+  // on the board: the box picked is in sight above the sheet
+  await fbq(page, '.viewsw [data-act="ol-view"][data-v="board"]').click();
+  // (the box starts low on the board, where the sheet will lie)
+  await el(page, (b, k) => { const n = b._model.nodes.get(k), v = b._view, r = b._$.vp.getBoundingClientRect(); v.x = r.width / 2 - (n.x + n.w / 2) * v.k; v.y = r.height * 0.75 - (n.y + n.h / 2) * v.k; b._applyView(); }, A);
+  await el(page, (b, k) => { b._select(k); b._inspShow(); }, A);
+  await fbq(page, '.drawer .ibar').waitFor({ timeout: 8000 });
+  await page.waitForTimeout(600);
+  const bx = await el(page, (b, k) => { const n = b._els.get(k).getBoundingClientRect(), d = b._$.drawer.getBoundingClientRect(), vp = b._$.vp.getBoundingClientRect(); return { sheet: b._$.drawer.classList.contains('sheet'), n: [Math.round(n.top), Math.round(n.bottom), Math.round(n.left), Math.round(n.right)], top: Math.round(d.top), vp: [Math.round(vp.top), Math.round(vp.right)] }; }, A);
+  check('0.37.0 on the board of a phone the box picked is in sight above the sheet', bx.sheet && bx.n[0] >= bx.vp[0] && bx.n[1] <= bx.top && bx.n[2] >= 0 && bx.n[3] <= bx.vp[1], bx);
+  // a wide board: beside the board again, never a sheet
+  await page.setViewportSize({ width: 1400, height: 860 });
+  const w = await until(async () => { const g = await geo(); return g.open && !g.sheet ? g : null; }, 5000) || await geo();
+  check('0.37.0 made wide, the panel is beside the board again: no sheet, no grip', w.open && !w.sheet && !w.grip && w.part === 100, w);
+  check('0.37.0 no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+// (0.37.0, the rebuild's fifth phase) a big function's layout and routes are worked out off the page, and every
+// layout and set of routes is kept by what it was worked out from. The test home's functions are small, so the worker
+// is forced on for them here (_offMode 'always'); a usual function never makes one
+test('0.37.0 Off the page: a big function\'s layout and routes come from the worker and are the page\'s own, the board says it is laying out, results are kept, the newest ask wins, and a worker that can\'t start changes nothing', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  const garage = await openFn(page, /garage/i);
+  await onBoard(page);
+  const snap = () => el(page, (b) => ({ pos: [...b._model.nodes.values()].map((n) => [n.key, n.x, n.y]).sort((a, c) => a[0].localeCompare(c[0])), routes: b._ortho ? b._ortho.ids.map((id, i) => [id, b._ortho.routes[i]]).sort((a, c) => a[0].localeCompare(c[0])) : null, paths: b._$.edges.querySelectorAll('path.e').length }));
+  const quiet = () => until(() => el(page, (b) => (!b._routeWant && !b._layFlight.size && !b._$.edges.classList.contains('stale') && b._$.loading.hidden) || null), 15000);
+  // as ever: a usual function is worked out on the page, at once, and no worker is made
+  const usual = await el(page, (b) => ({ worker: !!b._off._w, broken: b._off.broken, mode: b._offMode, kept: [b._lays.size > 0, b._ways.size > 0] }));
+  check('0.37.0 a usual function is laid out on the page as ever: no worker is made', !usual.worker && !usual.broken && usual.mode === 'auto', usual);
+  check('0.37.0 ... and its layout and routes are kept by what they were worked out from', usual.kept[0] && usual.kept[1], usual);
+  const own = await snap();
+  // drawn again with nothing moved: nothing is worked out again
+  const again = await el(page, (b) => { let n = 0; const lr = b._lays.set.bind(b._lays), wr = b._ways.set.bind(b._ways); b._lays.set = (k, v) => { n++; return lr(k, v); }; b._ways.set = (k, v) => { n++; return wr(k, v); }; b._place(); b._render(); b._lays.set = lr; b._ways.set = wr; return n; });
+  check('0.37.0 placed and drawn again with nothing changed, neither is worked out again', again === 0 && JSON.stringify(await snap()) === JSON.stringify(own), again);
+
+  // the worker forced on: the same function opened again with nothing kept
+  const jobs = await el(page, (b) => { b._offMode = 'always'; b._lays.clear(); b._ways.clear(); window.__jobs = []; const run = b._off.run.bind(b._off); b._off.run = (kind, job, o) => { window.__jobs.push(kind); return run(kind, job, o); }; return window.__jobs; });
+  const seen = await el(page, async (b, label) => {
+    // (noted as it happens: the worker answers a small function in a moment)
+    const s = { texts: new Set(), stale: false, boxesKept: 0 };
+    const lw = b._layWait.bind(b);
+    b._layWait = (on) => { lw(on); if (on) { s.texts.add(b._$.loading.hidden ? '' : b._$.loading.textContent); s.boxesKept = b._$.nodes.querySelectorAll('.node').length; } };
+    const mo = new MutationObserver((recs) => { if (recs.some((r) => /\bstale\b/.test(r.oldValue || '')) || b._$.edges.classList.contains('stale')) s.stale = true; });
+    mo.observe(b._$.edges, { attributes: true, attributeFilter: ['class'], attributeOldValue: true });
+    await b._open(label, true);
+    await new Promise((r) => { const c = () => (b._routeWant ? setTimeout(c, 5) : r()); c(); });
+    await new Promise((r) => setTimeout(r, 20));
+    mo.disconnect(); b._layWait = lw;
+    return { texts: [...s.texts], stale: s.stale, boxesKept: s.boxesKept, worker: !!b._off._w, broken: b._off.broken, jobs: window.__jobs.slice() };
+  }, garage);
+  await quiet();
+  const far = await snap();
+  check('0.37.0 opened with the worker: the layout and the routes are asked of it, and it is the board\'s own module', seen.worker && !seen.broken && seen.jobs.includes('lay') && seen.jobs.includes('route'), seen);
+  check('0.37.0 ... the board says it is laying out, and what was on it stays until the new layout is in', seen.texts.some((t) => /Laying out/.test(t)) && seen.boxesKept >= own.pos.length, seen);
+  check('0.37.0 ... the layout it gives is the page\'s own: every box where it was', JSON.stringify(far.pos) === JSON.stringify(own.pos), { far: far.pos.slice(0, 3), own: own.pos.slice(0, 3) });
+  check('0.37.0 ... and so are the arrows: the same routes, all drawn, none left dimmed', JSON.stringify(far.routes) === JSON.stringify(own.routes) && far.paths === own.paths && far.paths > 0, { far: far.paths, own: own.paths });
+  check('0.37.0 ... the old arrows were dimmed while the new routes were on their way', seen.stale, seen);
+
+  // kept: the same function placed and drawn again asks the worker nothing
+  const n1 = await el(page, (b) => { const n = window.__jobs.length; b._place(); b._render(); return [n, window.__jobs.length, !!b._routeWant, b._layWarm()]; });
+  check('0.37.0 placed and drawn again: nothing is asked of the worker, nothing to wait for', n1[0] === n1[1] && !n1[2] && n1[3] === null, n1);
+
+  // Auto-arrange: asked of the worker when its layout isn't kept, its button busy meanwhile, one Undo step
+  await el(page, (b, label) => { const L = b._layout(label); const k = [...b._model.nodes.keys()].find((x) => x.startsWith('automation.')); L.nodes[k] = { x: 900, y: 700 }; b._place(); b._render(); b._lays.clear(); }, garage);
+  await quiet();
+  // (what the board says while it waits is noted as it happens: the worker answers a small function in a moment)
+  const before = await el(page, (b) => { window.__waits = []; const lw = b._layWait.bind(b); b._layWait = (on) => { lw(on); window.__waits.push([on, b._$.loading.hidden, b._$.loading.textContent]); }; return { jobs: window.__jobs.length }; });
+  await fbq(page, '.tools [data-act="layout-menu"]').click();
+  await fbq(page, '.menu [data-act="arr-go"]').click();
+  await until(() => el(page, () => window.__waits.length >= 2 || null), 10000);
+  await quiet();
+  const arr = await snap();
+  const mid = await el(page, () => ({ waits: window.__waits, jobs: window.__jobs.length }));
+  check('0.37.0 Auto-arrange asks the worker for a layout that isn\'t kept, saying so meanwhile', mid.waits.length === 2 && mid.waits[0][0] === true && mid.waits[0][1] === false && /Laying out/.test(mid.waits[0][2]) && mid.waits[1][0] === false && mid.waits[1][1] === true && mid.jobs > before.jobs, mid);
+  check('0.37.0 ... and the boxes end where Auto-arrange puts them', JSON.stringify(arr.pos) === JSON.stringify(own.pos), null);
+  await el(page, (b) => b._undo());
+  await quiet();
+  const und = await el(page, (b, label) => Object.keys(b._layout(label).nodes || {}).length, garage);
+  check('0.37.0 ... as one step: Undo puts the moved box back', und === 1, und);
+  await el(page, (b) => b._redo());
+  await quiet();
+
+  // the newest ask wins: boxes moved twice before any routes are in are drawn once, where they are now
+  const drag = await el(page, async (b) => {
+    const n = [...b._model.nodes.values()].find((x) => x.key.startsWith('automation.')), n0 = window.__jobs.length;
+    let draws = 0; const mo = new MutationObserver(() => { draws++; }); mo.observe(b._$.edges, { childList: true });
+    n.x += 30; b._drawEdges(); const w1 = b._routeWant;
+    n.x += 30; b._drawEdges(); const w2 = b._routeWant;
+    n.x += 30; b._drawEdges(); const w3 = b._routeWant;
+    const stale = b._$.edges.classList.contains('stale');
+    await new Promise((r) => { const c = () => (b._routeWant ? setTimeout(c, 5) : r()); c(); });
+    await new Promise((r) => setTimeout(r, 50));
+    mo.disconnect();
+    // what the page itself works out for the boxes where they are now
+    const far = JSON.stringify(b._ortho.routes);
+    b._offMode = 'never'; b._ways.clear(); b._drawEdges();
+    const same = JSON.stringify(b._ortho.routes) === far;
+    b._offMode = 'always';
+    return { asks: window.__jobs.length - n0, differ: w1 !== w2 && w2 !== w3 && !!w3, stale, draws, same, staleAfter: b._$.edges.classList.contains('stale') };
+  });
+  check('0.37.0 a box moved three times before its routes are in: the arrows dim, and are drawn once, as the page would draw them for where the box is now', drag.differ && drag.asks === 3 && drag.stale && !drag.staleAfter && drag.draws === 1 && drag.same, drag);
+
+  // another function opened: while its routes are on their way, the arrows kept are not the last function's
+  const other = await el(page, async (b, g) => {
+    const l = b._data.functions.find((x) => x !== g);
+    await b._open(l);
+    const r = { pending: !!b._routeWant, ortho: b._ortho === null, paths: b._$.edges.querySelectorAll('path.e').length };
+    await new Promise((res) => { const c = () => (b._routeWant ? setTimeout(c, 5) : res()); c(); });
+    r.after = b._ortho && b._ortho.ids.length; r.drawn = b._$.edges.querySelectorAll('path.e').length;
+    await b._open(g);
+    await new Promise((res) => { const c = () => (b._routeWant ? setTimeout(c, 5) : res()); c(); });
+    return r;
+  }, garage);
+  check('0.37.0 another function opened: until its routes are in, no arrows of the last one are kept or shown; then its own are', other.pending && other.ortho && other.paths === 0 && other.after > 0 && other.drawn === other.after, other);
+  await quiet();
+  // the board taken off the page lets the worker go; back, it makes a new one when asked
+  const off = await el(page, (b) => { const w = b._off._w, host = b.parentNode; host.removeChild(b); const gone = !b._off._w && b._off.idle; host.appendChild(b); return { had: !!w, gone }; });
+  check('0.37.0 the board off the page lets the worker go', off.had && off.gone, off);
+  await page.waitForTimeout(600);
+  await quiet();
+
+  // a worker that can't be made: everything is worked out on the page, as before, and said once
+  const warns = [];
+  page.on('console', (m) => { if (m.type() === 'warning') warns.push(m.text()); });
+  const fall = await el(page, async (b, label) => {
+    b._off.stop(); b._off._make = () => { throw new Error('no workers in this browser'); };
+    b._lays.clear(); b._ways.clear();
+    await b._open(label, true);
+    return { broken: b._off.broken, warm: b._layWarm(), on: b._offOn() };
+  }, garage);
+  await quiet();
+  const here = await snap();
+  check('0.37.0 a worker that can\'t be made: the function is laid out on the page, the same, and it isn\'t tried again', fall.broken && !fall.on && fall.warm === null && JSON.stringify(here.pos) === JSON.stringify(own.pos) && here.paths === own.paths, fall);
+  check('0.37.0 ... said once in the console, not as an error', warns.filter((t) => /layout worker/.test(t)).length === 1, warns);
+  check('0.37.0 no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+// (0.37.0) from the first evening on a phone: the header runs off no edge, a row's words are never squeezed to nothing,
+// the sandbox's saved checks are a tab, pinned parts have an edge, paused means the board's Pause, the import is in
+// the left column
+test('0.37.0 On a phone: Board | List and Undo stay in sight, a row\'s words keep their room, the sandbox\'s checks are a tab, paused is the board\'s own Pause, and Sort into functions is in the column', async ({ browser, fake }) => {
+  // (0.37.0rc3: the sandbox as a person has it on a phone, one thing at a time in two views)
+  const { ctx, page } = await imported(browser, { sbxOne: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  const garage = await openFn(page, /garage/i);
+  await until(() => el(page, (b) => (b._compact && b._olOn()) || null), 8000);
+  // the header, as in the Home Assistant app (its menu button shows) with a long name
+  const hdr = await el(page, (b, l) => {
+    b._$.board.classList.add('m-panel', 'narrow'); b._labelMap.get(l).name = 'Garage door and driveway lights'; b._renderHeader();
+    const w = b._$.board.clientWidth, r = (x) => x.getBoundingClientRect();
+    const out = { w, sw: [Math.round(r(b._$.viewsw).left), Math.round(r(b._$.viewsw).right)], ur: [Math.round(r(b._$.urtop).left), Math.round(r(b._$.urtop).right)], name: Math.round(r(b._$.title.querySelector('.ttl')).width), over: b._$.title.parentElement.scrollWidth - b._$.title.parentElement.clientWidth };
+    b._$.board.classList.remove('m-panel', 'narrow'); b._labelMap.get(l).name = 'Garage'; b._renderHeader();
+    return out;
+  }, garage);
+  check('0.37.0 on a phone, in the app, with a long name: Board | List and Undo, Redo are whole and inside the screen, nothing runs off its edge', hdr.sw[0] >= 0 && hdr.sw[1] <= hdr.w && hdr.ur[0] >= 0 && hdr.ur[1] <= hdr.w && hdr.over <= 0, hdr);
+  check('0.37.0 ... and the name has the line to itself', hdr.name >= 150, hdr);
+  // Home health: a conflict's row (long words, a long button, a menu) keeps its words readable
+  const st = (entity_id, to) => ({ trigger: 'state', entity_id, to });
+  const lamp = (svc) => ({ action: 'light.' + svc, target: { entity_id: 'light.hh_lamp' } });
+  fake.autos.hh_on = { alias: 'Kitchen under-cabinet lights on with motion', triggers: [st('binary_sensor.hh_motion', 'on')], actions: [lamp('turn_on')] };
+  fake.autos.hh_night = { alias: 'Kitchen lights off at night when nobody is up', triggers: [st('binary_sensor.hh_motion', 'on')], actions: [lamp('turn_off')] };
+  for (const id of ['hh_on', 'hh_night']) await fake._automationSaved(id);
+  await fake.setState('light.hh_lamp', 'off', { friendly_name: 'Kitchen under-cabinet lamp' });
+  await fake.setState('binary_sensor.hh_motion', 'off', { friendly_name: 'Kitchen motion sensor' });
+  await until(() => el(page, (b) => ['automation.hh_on', 'automation.hh_night', 'light.hh_lamp'].every((k) => b._hass.states[k]) || null), 15000);
+  await el(page, (b) => b._hhOpen());
+  const row = await until(() => el(page, (b) => { const r = b._$.page.querySelector('.fbsec[data-key="conf"] .fbrow'); if (!r) return null; const m = r.querySelector('.fbrm').getBoundingClientRect(), a = r.querySelector('.fbra').getBoundingClientRect(), bx = r.getBoundingClientRect(); return { words: Math.round(m.width), h: Math.round(bx.height), under: a.top >= m.bottom - 1, inside: a.right <= bx.right + 1 && a.left >= bx.left - 1 }; }), 30000);
+  check('0.37.0 Home health on a phone: a conflict\'s words keep their room, its buttons on a line of their own under them', !!row && row.words >= 200 && row.h < 600 && row.under && row.inside, row);
+  await el(page, (b) => b._open(b._data.ui.current));
+  await fbq(page, '.outline .olrow').first().waitFor({ timeout: 15000 });
+  // the left column has the import again
+  const nav = await el(page, (b) => [...b._$.list.querySelectorAll('.lnav [data-act]')].map((x) => x.dataset.act));
+  check('0.37.0 Sort into functions (the import) is in the left column, after Home', nav.indexOf('import') === nav.indexOf('go-home') + 1 && nav.includes('hh-open'), nav);
+  // the sandbox: saved checks are a tab; Save as a check is beside Undo once something was done
+  await el(page, (b, label) => b._setChecks(label, [{ id: 'phok', name: 'Door left open starts the timer', at: 1, start: {}, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'active' }] }]), garage);
+  await el(page, (b) => b._lensGo('sandbox'));
+  await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
+  await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });
+  await until(() => el(page, (b) => (b._sbx && !b._sbx.busy) || null), 15000);
+  const sb0 = await el(page, (b) => { const d = b._$.drawer, t = d.querySelector('.sbtabs [data-tab="chk"]'), p = d.querySelector('.sbchk'); return { tab: t && t.textContent, pane: !!p && p.getAttribute('role') === 'tabpanel' && p.hidden, pinned: !!d.querySelector('.sbctl ~ .sbchk:not(.dtl)'), save: d.querySelectorAll('.sbrec [data-act="chk-save"]').length, note: d.querySelector('.sbnote') ? 'there' : 'none' }; });
+  check('0.37.0 the sandbox\'s saved checks are a tab with their number, not a block pinned over the timeline', /Checks\s*1/.test(sb0.tab) && sb0.pane && !sb0.pinned, sb0);
+  check('0.37.0 ... nothing to save yet, no Save as a check beside Undo; the sandbox\'s note is behind its i button (0.37.0rc3: on any screen)', sb0.save === 0 && sb0.note === 'none', sb0);
+  await fbq(page, '.drawer .sbent').selectOption('cover.garage_door');
+  await fbq(page, '.drawer .sbval-sel').selectOption('open');
+  await fbq(page, '.drawer [data-act="sbx-set"]').click();
+  await until(() => el(page, (b) => (b._sbx && !b._sbx.busy && b._sbx.rec && b._sbx.rec.steps.length) || null), 15000);
+  const tl = await until(() => el(page, (b) => { const d = b._$.drawer, s = d.querySelector('.sbrec [data-act="chk-save"]'), t = d.querySelector('.sbtl').getBoundingClientRect(), dr = d.getBoundingClientRect(); return s ? { save: !s.disabled, part: Math.round(100 * t.height / dr.height) } : null; }), 8000);
+  check('0.37.0 something done: Save as a check is beside Undo, and the timeline has a good part of the screen', !!tl && tl.save && tl.part >= 30, tl);
+  await fbq(page, '.drawer .sbtabs [data-tab="chk"]').click();
+  const cks = await until(() => el(page, (b) => { const p = b._$.drawer.querySelector('.sbchk'), r = p.querySelector('.ckr'); return r && !r.classList.contains('ck-none') ? { shown: !p.hidden, cls: r.className, words: Math.round(r.querySelector('.fbrm').getBoundingClientRect().width), btns: [...p.querySelectorAll('.fchead button')].map((x) => x.dataset.act + (x.disabled ? '-' : '')).join(), acts: [...r.querySelectorAll('button[data-act]')].map((x) => x.dataset.act).join() } : null; }), 15000);
+  check('0.37.0 the Checks tab lists each check with how it does now, Run and Replay, and Save as a check, Run all and Import above', !!cks && cks.shown && /ck-ok/.test(cks.cls) && cks.btns === 'chk-save,chk-run,chk-import' && cks.acts === 'chk-run,chk-replay,chk-more', cks);
+  check('0.37.0 ... a check\'s words keep their room on a phone: its buttons go under them', !!cks && cks.words >= 220, cks);
+  // what stays put has a solid ground and casts an edge onto what scrolls under it
+  const pin = await el(page, (b) => { const cs = (q) => { const x = b._$.drawer.querySelector(q); return x ? getComputedStyle(x) : null; }; const t = cs('.sbtabs'), h = cs('.dhead'); return { tabs: t && t.boxShadow !== 'none' && t.position === 'relative', head: h && h.boxShadow !== 'none', pane: cs('.sbchk').boxShadow }; });
+  check('0.37.0 the parts that stay put (the head, the tabs) cast an edge onto what scrolls under them; the scrolling part casts none', pin.tabs && pin.head && pin.pane === 'none', pin);
+  await el(page, (b) => b._closeDrawer());
+  // paused: only the board's own Pause, still in effect
+  const pz = await el(page, (b, l) => {
+    const autos = [...b._model.nodes.values()].filter((n) => n.kind === 'member' && n.domain === 'automation').map((n) => n.key), L = b._layout(l), was = L.paused, isOn = b._isOn.bind(b);
+    const tagOf = () => b._homeTagHtml(b._homeCard(l)).replace(/<[^>]+>/g, '');
+    const off = new Set(); b._isOn = (id) => !off.has(id) && isOn(id);
+    const r = {};
+    r.n = autos.filter((id) => b._hass.states[id]).length; r.none = tagOf();
+    off.add(autos[0]); delete L.paused; r.someOff = tagOf();
+    L.paused = autos.slice(0, 2); off.add(autos[1]); r.paused = tagOf();
+    off.delete(autos[1]); r.oneBack = tagOf();
+    delete L.paused; autos.forEach((id) => off.add(id)); r.all = tagOf();
+    b._isOn = isOn; if (was === undefined) delete L.paused; else L.paused = was;
+    return r;
+  }, garage);
+  check('0.37.0 a function with an automation off is not called paused: its card says how many are off; one the board\'s Pause turned off is Paused; one of those on again, it is a count again',
+    pz.n >= 2 && pz.none === '' && pz.someOff === `1 of ${pz.n} automations off` && pz.paused === 'Paused' && pz.oneBack === `1 of ${pz.n} automations off`, pz);
+  check('0.37.0 ... and all of them off (not by the board\'s Pause) is said so, still not as paused', pz.all === `All ${pz.n} automations off`, pz);
+  check('0.37.0 no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+test('0.37.0 How many automations are off: a count beside the function\'s name, which they are, and never "paused"', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  const garage = await el(page, (b) => b._data.ui.current);
+  const autos = await el(page, (b) => [...b._model.nodes.values()].filter((n) => n.kind === 'member' && n.domain === 'automation' && b._hass.states[n.key]).map((n) => n.key));
+  const chip = () => el(page, (b) => { const c = b._$.title.querySelector('.offchip'); return c ? c.textContent.trim() : ''; });
+  check('0.37.0 with every automation on, nothing is said beside the function\'s name', autos.length >= 2 && (await chip()) === '' && (await el(page, (b) => !!b._$.title.querySelector('.offslot'))), autos);
+  await fake.setState(autos[0], 'off');
+  const one = await until(async () => (await chip()) || null, 10000).catch(() => null);
+  check('0.37.0 one turned off (in Home Assistant, not by the board): the count shows beside the name, as it happens', one === `1 of ${autos.length} automations off`, one);
+  const step = await el(page, (b, id) => { const isOn = b._isOn.bind(b), rh = b._renderHeader; let drawn = 0; b._renderHeader = function () { drawn++; return rh.call(this); };
+    const read = () => (b._$.title.querySelector('.offchip') || {}).textContent;
+    b._isOn = (x) => x !== id && isOn(x); b._renderPause(); const two = read();
+    b._isOn = isOn; b._renderPause(); const back = read(); delete b._renderHeader;
+    return { two, back, drawn }; }, autos[1]);
+  check('0.37.0 ... kept in step with the Pause button as states change, without the header being drawn again', step.two === `2 of ${autos.length} automations off` && step.back === one && step.drawn === 0, step);
+  const inVer = await el(page, (b) => { const v = b._ver; b._ver = { label: '-' }; const r = b._offState(); b._ver = v; return r; });
+  check('0.37.0 a version tab says nothing of it (it shows what was saved, not what is on now)', inVer === null, inVer);
+  const pb = await el(page, (b) => ({ text: b._$.pause.textContent.trim(), paused: !!b._layout(b._data.ui.current).paused }));
+  check('0.37.0 ... the toolbar doesn\'t call the function paused: it is partly on, in no arrangement paused or saved', pb.text === 'Partly on' && !pb.paused, pb);
+  await fbq(page, '.title [data-act="off-list"]').click();
+  const menu = await until(() => el(page, (b) => (b._menuEl ? { title: (b._menuEl.querySelector('.mtitle') || {}).textContent, items: [...b._menuEl.querySelectorAll('[data-act="off-pick"]')].map((x) => x.dataset.k), names: [...b._menuEl.querySelectorAll('[data-act="off-pick"]')].map((x) => x.textContent.trim()) } : null)), 5000);
+  check('0.37.0 the count opens a list of which are off, by name', menu.title === 'Turned off' && menu.items.join() === autos[0] && menu.names[0].length > 2 && !/^automation\./.test(menu.names[0]), menu);
+  await el(page, (b) => b._menuEl.querySelector('[data-act="off-pick"]').click());
+  const sel = await until(() => el(page, (b, k) => (b._sel === k && !b._menuEl) || null, autos[0]), 5000).catch(() => null);
+  check('0.37.0 ... and picking one goes to its box', sel === true, sel);
+  await el(page, (b) => { b._showPage({ page: 'home', parts: [] }); });
+  const card = await until(() => el(page, (b, l) => { const c = b._$.page.querySelector(`.hcard[data-fn="${l}"] .fbtag`); return c ? { text: c.textContent, cls: c.className } : null; }, garage), 10000).catch(() => null);
+  check('0.37.0 its Home card says the same count, in neutral (not amber, not Paused)', !!card && card.text === one && /fbtag-neutral/.test(card.cls), card);
+  await el(page, (b, l) => b._open(l), garage);
+  await until(() => el(page, (b) => (!b._page && !!b._model) || null), 10000);
+  for (const id of autos.slice(1)) await fake.setState(id, 'off');
+  const all = await until(async () => { const t = await chip(); return /^All /.test(t) ? t : null; }, 10000).catch(() => null);
+  check('0.37.0 all of them off is said so', all === `All ${autos.length} automations off`, all);
+  for (const id of autos) await fake.setState(id, 'on');
+  const none = await until(async () => ((await chip()) === '' ? true : null), 10000).catch(() => null);
+  check('0.37.0 back on, the count goes', none === true, await chip());
+  check('0.37.0 nothing unknown asked (automations off)', fake.unknown.length === 0, fake.unknown);
+  check('0.37.0 no errors (automations off)', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+// (0.37.0b9) Edit: a step opens as Home Assistant's own editor, in place. Home Assistant's selector is stood in for here
+// (it keeps what it's handed, and the test answers through it); tests/e2e/regress.test.js has the real one.
+test('0.37.0 Edit: a step opens as Home Assistant\'s own editor in place; steps added, moved, duplicated and deleted; a pinned step is a module in the function\'s Edit, found and dragged', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  const lid = await openFn(page, /garage/i);
+  await page.evaluate(() => { if (!customElements.get('ha-selector')) customElements.define('ha-selector', class extends HTMLElement {}); });
+  const K = 'automation.fb_ed', uid = 'fbfb_ed', TPL = '{{ is_state("cover.garage_door", "closed") }}';
+  const CFG = { alias: 'Porch light: evening', mode: 'single',
+    triggers: [{ trigger: 'state', entity_id: 'binary_sensor.movement_backyard', to: 'on' }],
+    conditions: [TPL],
+    actions: [{ action: 'light.turn_on', target: { entity_id: 'light.bed_light' }, data: { brightness_pct: 30 } }, { delay: '00:02:00' }, { action: 'light.turn_off', target: { entity_id: 'light.bed_light' } }] };
+  await addPiece(page, fake, K, CFG, [lid]);
+  await el(page, (bb) => { bb._store.changed('reg'); bb._store.changed('cfg:'); return bb._reload(); });
+  await until(() => el(page, (bb, k) => (bb._model && bb._model.nodes.has(k)) || null, K), 8000);
+  await el(page, (bb) => { bb._undoStack = []; bb._redoStack = []; bb._renderUndo(); });
+  const P = (x) => JSON.stringify(x);
+  const draft = () => el(page, (bb, k) => bb._tuneItemOf(k).draft, K);
+  const foot = () => el(page, (bb) => bb._$.drawer.querySelector('.tfoot').textContent.replace(/\s+/g, ' ').trim());
+  const open = (p) => el(page, (bb, [k, pk]) => { const x = [...bb._$.drawer.querySelectorAll('.tune .tline [data-act="tune-st-open"]')].find((y) => y.dataset.k === k && y.dataset.p === pk); if (x) x.click(); return !!x; }, [K, P(p)]);
+  // the stand-in's box for a step (by its path) or a section's Add (by its key), and an answer given through it
+  const boxOf = (p) => `.tune .selbox[data-step='${K}|${P(p)}|${p[0] === 'triggers' ? 'trigger' : p[0] === 'conditions' ? 'condition' : 'action'}']`;
+  const addOf = (sec, kind) => `.tune .selbox[data-add='${K}|${P([sec])}|${kind}']`;
+  const sel = (q) => el(page, (bb, s) => { const b = bb._$.drawer.querySelector(s), e = b && b.firstElementChild; return e && e.localName === 'ha-selector' ? { kind: Object.keys(e.selector || {})[0], value: e.value === undefined ? null : JSON.parse(JSON.stringify(e.value)), narrow: e.narrow, hass: !!e.hass } : null; }, q);
+  const answer = (q, value, touch = true) => el(page, (bb, [s, v, t]) => { const b = bb._$.drawer.querySelector(s), e = b && b.firstElementChild; if (!e) return false; if (t) e.dispatchEvent(new Event('pointerdown', { bubbles: true, composed: true })); window.__fbAnswer = v; e.dispatchEvent(new CustomEvent('value-changed', { detail: { value: v }, bubbles: true, composed: true })); return true; }, [q, value, touch]);
+
+  await editBox(page, K);
+  await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._$.drawer.querySelector('.tune .taddbox ha-selector')) || null), 6000).catch(() => null);
+  const v0 = await el(page, (bb) => ({ lines: bb._$.drawer.querySelectorAll('.tune .tline').length, ways: [...bb._$.drawer.querySelectorAll('.tune .tline [data-act="tune-st-open"]')].map((x) => x.getAttribute('aria-expanded') + ':' + /^Edit this step: /.test(x.getAttribute('aria-label'))).join(), lead: bb._$.drawer.querySelector('.tleadl').textContent, tab: (bb._$.drawer.querySelector('.itabs [aria-selected="true"]') || {}).textContent.trim() }));
+  check('0.37.0 Edit (was Tune): every step\'s line has a way to open it, named for the step, and the lead says so', v0.lines === 5 && v0.ways === Array(5).fill('false:true').join() && /open a step/.test(v0.lead) && v0.tab === 'Edit', v0);
+  const adds = [await sel(addOf('triggers', 'trigger')), await sel(addOf('conditions', 'condition')), await sel(addOf('actions', 'action'))];
+  check('0.37.0 under each section is Home Assistant\'s own Add: its trigger, condition and action selectors, handed nothing', adds.every(Boolean) && adds.map((a) => a.kind).join() === 'trigger,condition,action' && adds.every((a) => Array.isArray(a.value) && a.value.length === 0 && a.hass), adds);
+
+  // a step opened: Home Assistant's editor for it, handed the step itself, in the line's place
+  await open(['actions', 1]);
+  await until(() => sel(boxOf(['actions', 1])), 5000);
+  const o1 = await el(page, (bb, [s, k, l]) => { const b = bb._$.drawer.querySelector(s), e = b.firstElementChild, t = bb._tuneItemOf(k), a = bb.shadowRoot.activeElement; return { kind: Object.keys(e.selector)[0], own: e.value.length === 1 && e.value[0] !== t.draft.actions[1] && JSON.stringify(e.value[0]) === JSON.stringify(t.draft.actions[1]), line: !!bb._$.drawer.querySelector(l), same: t.draft === t.base, done: a && a.dataset.act === 'tune-st-open' && a.textContent.trim(), exp: a && a.getAttribute('aria-expanded'), lines: bb._$.drawer.querySelectorAll('.tune .tline').length }; }, [boxOf(['actions', 1]), K, tline(['actions', 1])]);
+  check('0.37.0 a step opens as Home Assistant\'s own editor where its line was: its action selector, handed a copy of the step as a list of one (the editor changes what it is handed), the focus on Done', o1.kind === 'action' && o1.own && !o1.line && o1.lines === 4 && o1.done === 'Done' && o1.exp === 'true', o1);
+  check('0.37.0 ... opening changes nothing', o1.same && /Nothing changed yet/.test(await foot()), await foot());
+  await el(page, (bb, s) => { bb._$.drawer.querySelector(s).firstElementChild.value[0].data = {}; }, boxOf(['actions', 1]));
+  check('0.37.0 ... and what the editor does to the step it was handed (Home Assistant\'s adds data: {} to an action in place) never reaches what was read', (await el(page, (bb, k) => { const t = bb._tuneItemOf(k); return t.draft === t.base && !('data' in t.base.actions[1]); }, K)), await draft());
+  await answer(boxOf(['actions', 1]), [{ delay: '00:09:00' }], false);
+  check('0.37.0 what the editor says before anyone has touched it is its own housekeeping: not an edit', (await el(page, (bb, k) => { const t = bb._tuneItemOf(k); return t.draft === t.base; }, K)) && /Nothing changed yet/.test(await foot()), await draft());
+  await answer(boxOf(['actions', 1]), [{ delay: '00:05:00' }]);
+  const e1 = await el(page, (bb, [s, k]) => { const t = bb._tuneItemOf(k), e = bb._$.drawer.querySelector(s).firstElementChild; return { delay: t.draft.actions[1].delay, kept: t.draft.actions[0] === t.base.actions[0] && t.draft.actions[2] === t.base.actions[2] && t.draft.triggers === t.base.triggers, base: t.base.actions[1].delay, shown: e.value[0].delay }; }, [boxOf(['actions', 1]), K]);
+  check('0.37.0 an edit made in it is put in the step\'s place: that step changed, every other the same object, the editor still there with its answer', e1.delay === '00:05:00' && e1.kept && e1.base === '00:02:00' && e1.shown === '00:05:00' && /1 change/.test(await foot()), e1);
+  await page.evaluate(() => { window.__fbAnswer[0].alias = 'changed after answering'; });
+  check('0.37.0 ... the editor going on to change what it answered with doesn\'t change the board\'s unsaved step (it kept a copy)', (await draft()).actions[1].alias === undefined, (await draft()).actions[1]);
+  await fbq(page, '.drawer .tfoot [data-act="tune-review"]').click();
+  const rv1 = await el(page, (bb) => [...bb._$.drawer.querySelectorAll('.trev li:not(.trimp)')].map((x) => x.textContent));
+  check('0.37.0 ... and Review says it', rv1.length === 1 && /5 min/.test(rv1[0]) && /2 min/.test(rv1[0]), rv1);
+  await fbq(page, '.drawer .tfoot [data-act="tune-review"]').click();
+  // an edit that isn't one of the panel's own values (the trigger's To made "is not"): said step by step, never "Another value"
+  await open(['triggers', 0]);
+  await until(() => sel(boxOf(['triggers', 0])), 5000);
+  await answer(boxOf(['triggers', 0]), [{ trigger: 'state', entity_id: 'binary_sensor.movement_backyard', not_to: ['on'] }]);
+  await fbq(page, '.drawer .tfoot [data-act="tune-review"]').click();
+  const rv0 = await el(page, (bb) => [...bb._$.drawer.querySelectorAll('.trev li:not(.trimp)')].map((x) => x.textContent));
+  check('0.37.0 an edit made in the editor that isn\'t one of the panel\'s values is said step by step in Review, not as Another value', rv0.length >= 2 && !rv0.some((x) => /Another value/.test(x)) && rv0.some((x) => /trigger/i.test(x)), rv0);
+  await fbq(page, '.drawer .tfoot [data-act="tune-review"]').click();
+  await answer(boxOf(['triggers', 0]), [CFG.triggers[0]]);
+  check('0.37.0 ... and set back in the editor to what was stored, that step is the stored one again', (await el(page, (bb, k) => { const t = bb._tuneItemOf(k); return t.draft.triggers === t.base.triggers; }, K)) && /1 change/.test(await foot()), await foot());
+  await el(page, (bb, s) => bb._$.drawer.querySelector(s).closest('.tstep').querySelector('[data-act="tune-st-open"]').click(), boxOf(['triggers', 0]));
+  // a template condition written as a bare string, handed back written out: no edit
+  await open(['conditions', 0]);
+  await until(() => sel(boxOf(['conditions', 0])), 5000);
+  await answer(boxOf(['conditions', 0]), [{ condition: 'template', value_template: TPL }]);
+  check('0.37.0 a template condition written as a bare string and handed back written out is no edit', (await draft()).conditions[0] === TPL && /1 change/.test(await foot()), (await draft()).conditions);
+  // Done: its line again, saying what it is now
+  await el(page, (bb, s) => bb._$.drawer.querySelector(s).closest('.tstep').querySelector('[data-act="tune-st-open"]').click(), boxOf(['actions', 1]));
+  const d1 = await el(page, (bb, l) => { const x = bb._$.drawer.querySelector(l), a = bb.shadowRoot.activeElement; return x ? { n: (x.querySelector('[data-u="n"]') || {}).value, focus: !!a && a.dataset.act === 'tune-st-open' && x.contains(a) } : null; }, tline(['actions', 1]));
+  check('0.37.0 Done is its line again, with what it is now, the focus on its way in', !!d1 && d1.n === '5' && d1.focus, d1);
+
+  // Add: what Home Assistant's dialog made goes at the section's end, open
+  await answer(addOf('actions', 'action'), [{ action: 'light.toggle', target: { entity_id: 'light.bed_light' } }]);
+  await until(() => sel(boxOf(['actions', 3])), 4000).catch(() => null);
+  const a1 = { d: await draft(), add: await sel(addOf('actions', 'action')), now: await sel(boxOf(['actions', 3])) };
+  check('0.37.0 a step added through Home Assistant\'s own Add goes at the end of its section, open, and Add is empty again', a1.d.actions.length === 4 && a1.d.actions[3].action === 'light.toggle' && a1.add.value.length === 0 && !!a1.now && a1.now.value[0].action === 'light.toggle', a1);
+  // the step's own menu: move, duplicate, delete
+  await el(page, (bb, s) => bb._$.drawer.querySelector(s).closest('.tstep').querySelector('[data-act="tune-st-open"]').click(), boxOf(['actions', 3]));
+  const m0 = (await stepMenu(page, ['actions', 0])).map((x) => x.act), m3 = (await stepMenu(page, ['actions', 3])).map((x) => x.act), mt = (await stepMenu(page, ['triggers', 0])).map((x) => x.act);
+  check('0.37.0 a step\'s menu: Edit this step first, then move (only the ways it can go), duplicate and delete; its pin is on the line, not in here', m0[0] === 'tune-st-open' && !m0.includes('tune-st-pin') && m0.includes('tune-st-down') && !m0.includes('tune-st-up') && m3.includes('tune-st-up') && !m3.includes('tune-st-down') && !mt.includes('tune-st-up') && !mt.includes('tune-st-down') && m0.slice(-2).join() === 'tune-st-dup,tune-st-del', { m0, m3, mt });
+  await stepAct(page, ['actions', 3], 'tune-st-up');
+  const mv = (await draft()).actions.map((a) => a.action || 'delay');
+  check('0.37.0 Move up changes places with the step before', mv.join() === 'light.turn_on,delay,light.toggle,light.turn_off', mv);
+  await stepAct(page, ['actions', 2], 'tune-st-dup');
+  const dp = await el(page, (bb, k) => { const a = bb._tuneItemOf(k).draft.actions; return { n: a.length, twin: JSON.stringify(a[2]) === JSON.stringify(a[3]) && a[2] !== a[3] }; }, K);
+  check('0.37.0 Duplicate puts a copy of its own straight after it', dp.n === 5 && dp.twin, dp);
+  await stepAct(page, ['actions', 3], 'tune-st-del');
+  await stepAct(page, ['actions', 2], 'tune-st-del');
+  const dl = (await draft()).actions.map((a) => a.action || 'delay');
+  check('0.37.0 Delete takes the step out', dl.join() === 'light.turn_on,delay,light.turn_off', dl);
+  // deleted, or duplicated, inside Home Assistant's editor (its own menu): none back, or two
+  await open(['actions', 2]);
+  await until(() => sel(boxOf(['actions', 2])), 5000);
+  await answer(boxOf(['actions', 2]), [CFG.actions[2], { action: 'light.toggle', target: { entity_id: 'light.bed_light' } }]);
+  await until(async () => ((await draft()).actions.length === 4) || null, 5000);
+  await answer(boxOf(['actions', 2]), []);
+  await until(async () => ((await draft()).actions.length === 3) || null, 5000);
+  const hd = { acts: (await draft()).actions.map((a) => a.action || 'delay'), box: await sel(boxOf(['actions', 2])), lines: await el(page, (bb) => bb._$.drawer.querySelectorAll('.tune .tline').length) };
+  check('0.37.0 two back from the editor (duplicated there) are both put in; none back (deleted there) takes the step out and its editor goes', hd.acts.join() === 'light.turn_on,delay,light.toggle' && hd.box === null && hd.lines === 5, hd);
+  await fbq(page, '.drawer .tfoot [data-act="tune-review"]').click();
+  const rv2 = await el(page, (bb) => [...bb._$.drawer.querySelectorAll('.trev li:not(.trimp)')].map((x) => x.textContent));
+  check('0.37.0 Review says steps added and removed step by step, in the words Versions compares with', rv2.some((x) => /^Added action: /.test(x)) && rv2.some((x) => /^Removed action: /.test(x)) && !rv2.some((x) => /Another value/.test(x)), rv2);
+  // saved through the one way to change things: what the draft is, one Undo step
+  const want = await draft();
+  await fbq(page, '.drawer [data-act="tune-save"]').click();
+  const sv = await until(() => el(page, (bb) => (bb._undoStack.length && !bb._tune.drafts.size && bb._undoStack[bb._undoStack.length - 1].text) || null), 5000).catch(() => null);
+  check('0.37.0 Save writes the draft as it is, the bare template condition as it was read; one Undo step, named Edit', JSON.stringify(fake.autos[uid]) === JSON.stringify(want) && fake.autos[uid].conditions[0] === TPL && /^Edit Porch light: evening/.test(sv || ''), { sv, got: fake.autos[uid] });
+
+  // a step pinned whole: kept by what it is, in the function's layout
+  // (0.37.0rc2) the step's own pin is at the right edge of its open editor's foot, as a line's is at the line's
+  await stepAct(page, ['triggers', 0], 'tune-st-open');
+  await until(() => el(page, (bb, q) => !!bb._$.drawer.querySelector(q) || null, boxOf(['triggers', 0])), 5000);
+  const ft = await el(page, (bb, q) => { const f = bb._$.drawer.querySelector(q).closest('.tstep').querySelector('.tstepft'), b = f.lastElementChild; const r = { pin: b.matches('.tpin[data-act="tune-pin"]'), label: b.getAttribute('aria-label') || '' }; if (r.pin) b.click(); return r; }, boxOf(['triggers', 0]));
+  await until(() => el(page, (bb, l) => ((bb._layout(l).pins || []).length ? true : null), lid), 5000).catch(() => null);
+  await el(page, (bb, q) => { const x = bb._$.drawer.querySelector(q); if (x) x.closest('.tstep').querySelector('[data-act="tune-st-open"]').click(); }, boxOf(['triggers', 0]));
+  const SIG = 'trigger|state|binary_sensor.movement_backyard||||';
+  const pn = await el(page, (bb, [l, q]) => { const b = bb._$.drawer.querySelector(q).lastElementChild; return { pins: (bb._layout(l).pins || []).map((p) => p.k + '|' + p.sig), step: bb._undoStack[bb._undoStack.length - 1].text, on: b.classList.contains('on'), act: b.dataset.act, label: b.getAttribute('aria-label') }; }, [lid, tline(['triggers', 0])]);
+  check('0.37.0 Pin this step keeps the step by what it is (its kind and what it acts on), one layout step; the line\'s pin shows it', ft.pin && /^Pin this step/.test(ft.label) && pn.pins.join() === K + '|' + SIG && /Pin a step or a value/.test(pn.step) && pn.on && (pn.act === 'tune-pins' || /^Unpin this step/.test(pn.label)), { pn, ft });
+  // the function's Edit: the pinned step is a module there, and opens to Home Assistant's editor the same way
+  await el(page, (bb) => { bb._select(null); return bb._openFnTune(); });
+  await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._tune.cur && bb._tune.cur.mode === 'fn' && bb._$.drawer.querySelector('.tune .tmod')) || null), 6000).catch(() => null);
+  const fm = await el(page, (bb) => { const m = bb._$.drawer.querySelector('.tune .tmod'); return !m ? {} : { text: m.querySelector('.tlt').textContent, way: !!m.querySelector('[data-act="tune-st-open"]'), find: !!bb._$.drawer.querySelector('.tune .tfindq'), tab: (bb._$.drawer.querySelector('.itabs [aria-selected="true"]') || {}).textContent.trim() }; });
+  check('0.37.0 the function\'s Edit shows a pinned step as a module: its sentence, with the way to open it; and a Find box', /Movement Backyard/.test(fm.text) && fm.way && fm.find && fm.tab === 'Edit', fm);
+  await el(page, (bb) => bb._$.drawer.querySelector('.tune .tmod [data-act="tune-st-open"]').click());
+  await until(() => sel(boxOf(['triggers', 0])), 5000);
+  // picking another entity there changes what the step is: its pin follows it, and comes back when the changes are discarded
+  await answer(boxOf(['triggers', 0]), [{ trigger: 'state', entity_id: ['cover.garage_door'], to: 'on' }]);
+  const SIG2 = 'trigger|state|cover.garage_door||||';
+  const rk = await el(page, (bb, l) => (bb._layout(l).pins || []).map((p) => p.sig), lid);
+  check('0.37.0 a pinned step changed into something else in the function\'s Edit (another entity picked) keeps its pin: the pin follows it', rk.join() === SIG2 && /\d changes?/.test(await foot()), { rk, foot: await foot() });
+  await el(page, (bb, s) => bb._$.drawer.querySelector(s).closest('.tstep').querySelector('[data-act="tune-st-open"]').click(), boxOf(['triggers', 0]));
+  const still = await el(page, (bb) => { const m = bb._$.drawer.querySelector('.tune .tmod'); return m ? m.querySelector('.tlt').textContent : null; });
+  check('0.37.0 ... so its module is still there, saying what it is now', /Garage Door/.test(still || ''), still);
+  await fbq(page, '.drawer [data-act="tune-discard"]').click();
+  const bk = await el(page, (bb, l) => ({ sigs: (bb._layout(l).pins || []).map((p) => p.sig), text: (bb._$.drawer.querySelector('.tune .tmod .tlt') || {}).textContent }), lid);
+  check('0.37.0 ... and Discard puts the pin back on what the step was', bk.sigs.join() === SIG && /Movement Backyard/.test(bk.text || ''), bk);
+
+  // Find: a step or a value of any part, pinned from the results
+  await el(page, (bb) => { const i = bb._$.drawer.querySelector('.tune .tfindq'); i.focus(); i.value = 'bed light'; i.dispatchEvent(new Event('input', { bubbles: true, composed: true })); });
+  const found = await until(() => el(page, (bb) => { const r = [...bb._$.drawer.querySelectorAll('.tune .tfound .fbrow')]; return r.length ? r.map((x) => ({ text: x.querySelector('.fbrm').textContent.replace(/\s+/g, ' ').trim(), btn: x.querySelector('[data-act="tune-pin"]').textContent.trim(), k: x.querySelector('[data-act="tune-pin"]').dataset.k, sig: x.querySelector('[data-act="tune-pin"]').dataset.sig })) : null; }), 5000).catch(() => null);
+  const hit = (found || []).find((x) => x.k === K && /^action\|light\.turn_on/.test(x.sig) && !x.sig.includes('#'));
+  check('0.37.0 Find lists the function\'s steps and values that match what is typed, each with the part it is in and a Pin', !!hit && /Bed Light/i.test(hit.text) && /Porch light: evening/.test(hit.text) && hit.btn === 'Pin' && found.every((x) => /bed light/i.test(x.text)), found);
+  await el(page, (bb, sig) => [...bb._$.drawer.querySelectorAll('.tune .tfound [data-act="tune-pin"]')].find((x) => x.dataset.sig === sig).click(), hit.sig);
+  const p2 = await until(() => el(page, (bb, l) => { const ps = (bb._layout(l).pins || []).map((p) => p.sig); return ps.length === 2 ? { ps, mods: bb._$.drawer.querySelectorAll('.tune .tmod').length, grips: bb._$.drawer.querySelectorAll('.tune .tpinw .tgrip').length, q: bb._$.drawer.querySelector('.tune .tfindq').value } : null; }, lid), 5000).catch(() => null);
+  check('0.37.0 ... pinned from there it is a module too (what was typed stays), and with two pinned each has a grip', !!p2 && p2.ps.join() === [SIG, hit.sig].join() && p2.mods === 2 && p2.grips === 2 && p2.q === 'bed light', p2);
+  // dragged into order by its grip
+  const g = await el(page, (bb) => [...bb._$.drawer.querySelectorAll('.tune .tpinw')].map((x) => { const r = x.querySelector('.tgrip').getBoundingClientRect(), w = x.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, bottom: w.bottom, top: w.top }; }));
+  await page.mouse.move(g[0].x, g[0].y);
+  await page.mouse.down();
+  await page.mouse.move(g[0].x, g[1].bottom - 3, { steps: 6 });
+  const mark = await el(page, (bb) => [...bb._$.drawer.querySelectorAll('.tune .tpinw')].map((x) => x.className.replace('tpinw', '').trim()).join('|'));
+  await page.mouse.up();
+  const dg = await until(() => el(page, (bb, l) => { const ps = (bb._layout(l).pins || []).map((p) => p.sig); return ps[1] && !ps[1].startsWith('action') ? { ps, step: bb._undoStack[bb._undoStack.length - 1].text } : null; }, lid), 5000).catch(() => null);
+  check('0.37.0 a pinned module is dragged by its grip to where it should go (the place marked as it moves): one layout step', !!dg && dg.ps.join() === [hit.sig, SIG].join() && /Order of pinned/.test(dg.step) && /tdrag\|tdropa/.test(mark), { dg, mark });
+  check('0.37.0 Edit: nothing unknown asked', fake.unknown.length === 0, fake.unknown);
+  check('0.37.0 Edit: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+// (0.37.0b10) Edit, the rest: a step dragged among the steps beside it; a blueprint automation's "What it does" and Take
+// control; a helper's icon; a helper set up through a form in Settings, edited in Home Assistant's own form for it.
+// Home Assistant's selector and form are stood in for (they keep what they're handed, the test answers through them).
+test('0.37.0 Edit, the rest: a step dragged; a blueprint\'s What it does and Take control; a helper\'s icon; a setup-flow helper in Home Assistant\'s own form', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  const lid = await openFn(page, /garage/i);
+  await page.evaluate(() => { for (const n of ['ha-selector', 'ha-form']) if (!customElements.get(n)) customElements.define(n, class extends HTMLElement {}); });
+  const K = 'automation.fb_rest', BP = 'automation.backyard_motion_light', G = 'sensor.fb_warmest';
+  const A = [{ action: 'light.turn_on', target: { entity_id: 'light.bed_light' } }, { delay: '00:02:00' }, { action: 'light.turn_off', target: { entity_id: 'light.bed_light' } }];
+  await addPiece(page, fake, K, { alias: 'Rest', triggers: [{ trigger: 'state', entity_id: 'binary_sensor.movement_backyard', to: 'on' }, { trigger: 'time', at: '07:00:00' }], conditions: [{ condition: 'state', entity_id: 'cover.garage_door', state: 'closed' }], actions: A }, [lid]);
+  fake.entities.get(BP).labels = (fake.entities.get(BP).labels || []).concat(lid);
+  const made = await fake._helper('timer', 'create', { name: 'Rest timer', duration: '00:05:00', restore: false });
+  const TM = 'timer.' + made.id;
+  fake.entities.get(TM).labels = [lid];
+  fake.helperEntries.push({ entry_id: 'fbmm1', domain: 'min_max', title: 'Warmest', options: { entity_ids: ['sensor.kitchen_temp', 'sensor.outside_temperature'], type: 'max', round_digits: 1 } });
+  fake.entities.set(G, Object.assign({}, fake.entities.get(TM), { entity_id: G, unique_id: 'fbmm1', platform: 'min_max', config_entry_id: 'fbmm1', original_name: 'Warmest', labels: [lid], id: 'r_fbmm1' }));
+  await fake.setState(G, '21', { friendly_name: 'Warmest' });
+  const asked = [];
+  fake.bpSubstitute = (m) => { asked.push(m); if (m.input.no_motion_wait === 'bad') throw Object.assign(new Error('Missing input'), { code: 'unknown_error' }); return { substituted_config: { triggers: [{ trigger: 'state', entity_id: m.input.motion_entity, from: 'off', to: 'on' }], actions: [{ action: 'light.turn_on', target: m.input.light_target }, { delay: m.input.no_motion_wait }], mode: 'restart' } }; };
+  await el(page, (bb) => { bb._store.changed('reg'); bb._store.changed('cfg:'); return bb._reload(); });
+  await until(() => el(page, (bb, ks) => (bb._model && ks.every((k) => bb._model.nodes.has(k))) || null, [K, BP, TM, G]), 8000);
+  await el(page, (bb) => { bb._undoStack = []; bb._redoStack = []; bb._renderUndo(); });
+  const P = (x) => JSON.stringify(x);
+  const foot = () => el(page, (bb) => bb._$.drawer.querySelector('.tfoot').textContent.replace(/\s+/g, ' ').trim());
+  const draftOf = (k) => el(page, (bb, key) => bb._tuneItemOf(key).draft, k);
+  const answer = (q, value, touch = true) => el(page, (bb, [s, v, t]) => { const b = bb._$.drawer.querySelector(s), e = b && b.firstElementChild; if (!e) return false; if (t) e.dispatchEvent(new Event('pointerdown', { bubbles: true, composed: true })); e.dispatchEvent(new CustomEvent('value-changed', { detail: { value: v }, bubbles: true, composed: true })); return true; }, [q, value, touch]);
+
+  // ---- a step dragged by its grip among the steps of its list
+  await editBox(page, K);
+  await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._$.drawer.querySelector('.tune .tlines')) || null), 8000);
+  const grips = await el(page, (bb) => [...bb._$.drawer.querySelectorAll('.tune .tline')].map((x) => { const g = x.querySelector('.tsgrip'), r = g && g.getBoundingClientRect(), w = x.getBoundingClientRect(); return { key: x.dataset.key, grip: !!g, x: r ? r.left + r.width / 2 : 0, y: r ? r.top + r.height / 2 : 0, top: w.top, bottom: w.bottom }; }));
+  const ga = grips.filter((g) => /^\["actions"/.test(g.key));
+  check('0.37.0 (b10) a step with others beside it has a grip; one alone in its list (the only condition) has none', ga.length === 3 && ga.every((g) => g.grip) && grips.find((g) => g.key === P(['triggers', 0])).grip && grips.find((g) => g.key === P(['conditions', 0])).grip === false, grips);
+  await page.mouse.move(ga[0].x, ga[0].y);
+  await page.mouse.down();
+  await page.mouse.move(ga[0].x, ga[2].bottom - 3, { steps: 6 });
+  const mark = await el(page, (bb) => [...bb._$.drawer.querySelectorAll('.tune .tline')].map((x) => (x.classList.contains('tdrag') ? 'drag' : x.classList.contains('tdropa') ? 'after' : x.classList.contains('tdropb') ? 'before' : '-')).join());
+  await page.mouse.up();
+  const moved = (await draftOf(K)).actions.map((a) => a.action || 'delay');
+  check('0.37.0 (b10) dragged by its grip to the end of its list (where it will go marked as it moves), the step is there in the unsaved changes; the trigger is no place to drop it', moved.join() === 'delay,light.turn_off,light.turn_on' && mark === '-,-,-,drag,-,after' && /change/.test(await foot()), { moved, mark });
+  // ... and only among the steps of its own list: over a trigger (which has a grip of its own), nothing is marked and nothing moves
+  const g2 = await el(page, (bb) => [...bb._$.drawer.querySelectorAll('.tune .tline')].map((x) => { const g = x.querySelector('.tsgrip'), r = g && g.getBoundingClientRect(), w = x.getBoundingClientRect(); return { key: x.dataset.key, x: r ? r.left + r.width / 2 : 0, y: r ? r.top + r.height / 2 : 0, mid: w.top + w.height / 2 }; }));
+  const from = g2.find((g) => /^\["actions",1\]/.test(g.key)), trig = g2.find((g) => /^\["triggers",0/.test(g.key));
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x, trig.mid, { steps: 6 });
+  const mark2 = await el(page, (bb) => [...bb._$.drawer.querySelectorAll('.tune .tgrp[data-key="triggers"] .tline')].some((t) => t.classList.contains('tdropa') || t.classList.contains('tdropb')));
+  await page.mouse.up();
+  check('0.37.0 (b10) a step is dragged only among the steps of its own list: over the trigger nothing is marked, and let go there nothing moves', !mark2 && (await draftOf(K)).actions.map((x) => x.action || 'delay').join() === moved.join() && (await draftOf(K)).triggers[0].trigger === 'state', { mark2, now: (await draftOf(K)).actions });
+  await el(page, (bb) => bb._tuneDiscard());
+
+  // ---- a blueprint automation: what it does with its inputs, and Take control
+  await editBox(page, BP);
+  const b0 = await until(() => el(page, (bb) => { const s = bb._$.drawer.querySelector('.tune .tbpd'); return s && s.querySelector('.tline') ? { heads: [...s.querySelectorAll('.tbph')].map((x) => x.textContent), lines: [...s.querySelectorAll('.tline .tlt')].map((x) => x.textContent), ctl: s.querySelectorAll('.tline input, .tline select, .tline [data-act="tune-pin"], .tline [data-act="tune-step"], .tline [data-act="tune-st-open"], .tsgrip').length, take: (s.querySelector('[data-act="tune-bp-ask"]') || {}).textContent, lead: bb._$.drawer.querySelector('.tune .tleadl').textContent } : null; }), 8000).catch(() => null);
+  check('0.37.0 (b10) a blueprint automation says What it does under its inputs: the blueprint filled in by Home Assistant, as sentences, nothing in them to change', !!b0 && b0.heads.join() === 'When,Then' && b0.lines.length === 3 && /Wait/.test(b0.lines[2]) && b0.ctl === 0 && /Take control/.test(b0.take) && /Change its inputs/.test(b0.lead) && asked.length === 1, { b0, asked: asked.length });
+  // an input changed: what it does is read again with it
+  const n0 = asked.length;
+  await el(page, (bb, [k, p]) => { const t = bb._tuneItemOf(k); bb._tuneSet(t, bb._tuneFieldOf(t, p), 300); }, [BP, JSON.stringify(['use_blueprint', 'input', 'no_motion_wait'])]);
+  const b1 = await until(() => el(page, (bb) => { const l = [...bb._$.drawer.querySelectorAll('.tune .tbpd .tline .tlt')].map((x) => x.textContent); return /5 min/.test(l[2] || '') ? l : null; }), 6000).catch(() => null);
+  check('0.37.0 (b10) an input changed: What it does is read again with it, a moment after', !!b1 && asked.length === n0 + 1 && asked[asked.length - 1].input.no_motion_wait === 300, { b1, n: asked.length });
+  // Take control: asked first, then the automation saved as what the blueprint makes of its inputs now, its name kept
+  await fbq(page, '.drawer .tune [data-act="tune-bp-ask"]').click();
+  const ask = await el(page, (bb) => { const a = bb._$.drawer.querySelector('.tune .tbpask'); return a ? { text: a.querySelector('.tnote').textContent, go: !!a.querySelector('[data-act="tune-bp-take"]:not([disabled])'), cancel: !!a.querySelector('[data-act="tune-bp-ask"]') } : null; });
+  check('0.37.0 (b10) Take control asks first, saying what it means (no longer tied to the blueprint, unsaved input changes included, Undo puts it back)', !!ask && /no longer tied to the blueprint/.test(ask.text) && /Undo/.test(ask.text) && ask.go && ask.cancel && !!fake.autos['4001'].use_blueprint, ask);
+  await fbq(page, '.drawer .tune [data-act="tune-bp-take"]').click();
+  const tk = await until(() => el(page, (bb) => (bb._undoStack.length && bb._dw.is('tune') && bb._$.drawer.querySelector('.tune .tgrp .tline [data-act="tune-st-open"]') ? { step: bb._undoStack[bb._undoStack.length - 1].text, groups: bb._$.drawer.querySelectorAll('.tune .tgrp').length, bpd: !!bb._$.drawer.querySelector('.tune .tbpd'), toast: bb._$.toast.textContent } : null)), 8000).catch(() => null);
+  const st = fake.autos['4001'];
+  check('0.37.0 (b10) Take control saves what the blueprint made of its inputs (the unsaved one included) as the automation\'s own steps, its id and name kept, the blueprint let go', !!st && !st.use_blueprint && st.id === '4001' && typeof st.alias === 'string' && st.alias.length > 0 && st.actions[1].delay === 300 && st.mode === 'restart' && st.triggers.length === 1, st);
+  check('0.37.0 ... one Undo step named for it, and its Edit opens again with its steps to change', !!tk && /Take control of/.test(tk.step) && tk.groups === 3 && !tk.bpd && /an automation of its own now/.test(tk.toast), tk);
+  await el(page, (bb) => bb._undo());
+  await until(() => (fake.autos['4001'].use_blueprint ? true : null), 6000).catch(() => null);
+  check('0.37.0 ... and Undo puts the blueprint back, with the inputs it had', !!fake.autos['4001'].use_blueprint && fake.autos['4001'].use_blueprint.input.no_motion_wait !== 300 && !fake.autos['4001'].actions, fake.autos['4001']);
+  // a blueprint's input shown with Home Assistant's own picker: handed a copy, and nothing it says before a touch is an edit
+  await el(page, (bb) => bb._closeDrawer());
+  await editBox(page, BP);
+  const bsel = `.tune .selbox[data-bp='${BP}|${JSON.stringify(['use_blueprint', 'input', 'light_target'])}']`;
+  await until(() => el(page, (bb, s) => { const b = bb._$.drawer.querySelector(s); return (b && b.firstElementChild && b.firstElementChild.localName === 'ha-selector') || null; }, bsel), 8000);
+  const own = await el(page, (bb, [s, k]) => { const e = bb._$.drawer.querySelector(s).firstElementChild, t = bb._tuneItemOf(k); return e.value !== t.draft.use_blueprint.input.light_target && JSON.stringify(e.value) === JSON.stringify(t.draft.use_blueprint.input.light_target); }, [bsel, BP]);
+  await answer(bsel, { entity_id: 'light.kitchen_lights' }, false);
+  const quiet = await el(page, (bb, k) => { const t = bb._tuneItemOf(k); return t.draft === t.base; }, BP);
+  await answer(bsel, { entity_id: 'light.kitchen_lights' });
+  check('0.37.0 (b10) a blueprint\'s input in Home Assistant\'s own picker: handed a copy, what the picker says before a touch is no edit, and after one it is', own && quiet && (await draftOf(BP)).use_blueprint.input.light_target.entity_id === 'light.kitchen_lights' && /1 change/.test(await foot()), { own, quiet });
+  await el(page, (bb) => bb._tuneDiscard());
+
+  // ---- a helper's icon, with Home Assistant's own icon picker
+  await el(page, (bb, k) => { bb._closeDrawer(); bb._select(null); const e = bb._els.get(k); e.dispatchEvent(new MouseEvent('dblclick', { bubbles: true, composed: true })); }, TM);
+  const dbl = await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._tune.cur ? { key: bb._tune.cur.items[0].key, sel: bb._sel } : null)), 8000).catch(() => null);
+  check('0.37.0 (b10) a double-click on a helper opens its Edit, as on an automation', !!dbl && dbl.key === TM && dbl.sel === TM, dbl);
+  const hbtn = await el(page, (bb) => { const b = bb._$.drawer.querySelector('.iacts [data-act="edit"]'); return b ? { text: b.textContent.trim(), cls: b.className, title: b.title, aria: b.getAttribute('aria-label') } : null; });
+  check('0.37.0 (b10) a helper with an Edit tab has Home Assistant\'s own dialog as Open in Home Assistant: named so, said in full, not the main button', !!hbtn && hbtn.text === 'Home Assistant' && hbtn.title === 'Open in Home Assistant' && hbtn.aria === 'Open in Home Assistant' && /fbb-ha/.test(hbtn.cls) && !/fbb-primary/.test(hbtn.cls), hbtn);
+  await editBox(page, TM);
+  const isel = `.tune .selbox[data-bp='${TM}|${JSON.stringify(['icon'])}']`;
+  await until(() => el(page, (bb, s) => { const b = bb._$.drawer.querySelector(s); return (b && b.firstElementChild && b.firstElementChild.localName === 'ha-selector') || null; }, isel), 8000);
+  const ic0 = await el(page, (bb, s) => { const b = bb._$.drawer.querySelector(s), e = b.firstElementChild; return { sel: Object.keys(e.selector)[0], label: b.closest('.tfld').querySelector('.fbl').textContent, lead: bb._$.drawer.querySelector('.tune .tleadl').textContent }; }, isel);
+  await answer(isel, 'mdi:timer-sand');
+  await fbq(page, '.drawer [data-act="tune-save"]').click();
+  await until(() => ((fake.helperLists.timer.find((x) => x.id === made.id) || {}).icon === 'mdi:timer-sand' ? true : null), 6000).catch(() => null);
+  check('0.37.0 (b10) a helper has its icon among its settings, with Home Assistant\'s own icon picker; saved with the rest through its own update', ic0.sel === 'icon' && ic0.label === 'Icon' && /as in its Home Assistant dialog/.test(ic0.lead) && fake.helperLists.timer.find((x) => x.id === made.id).icon === 'mdi:timer-sand' && fake.helperLists.timer.find((x) => x.id === made.id).duration === '00:05:00', { ic0, item: fake.helperLists.timer.find((x) => x.id === made.id) });
+  await until(() => el(page, (bb) => (!bb._tuneDirty(bb._tune.cur.items[0])) || null), 5000);
+  await answer(isel, '');
+  check('0.37.0 ... and cleared in the picker it is no icon (never an empty one)', !('icon' in (await draftOf(TM))) && /1 change/.test(await foot()), await draftOf(TM));
+  await el(page, (bb) => bb._tuneDiscard());
+
+  // ---- a helper set up through a form in Settings: Home Assistant's own options form for it
+  const tabs = await el(page, (bb, k) => { bb._select(k); bb._inspShow(); return bb._inspTabsOf(bb._model.nodes.get(k)); }, G);
+  await editBox(page, G);
+  const fsel = `.tune .selbox[data-form='${G}']`;
+  await until(() => el(page, (bb, s) => { const b = bb._$.drawer.querySelector(s); return (b && b.firstElementChild && b.firstElementChild.localName === 'ha-form') || null; }, fsel), 8000);
+  const f0 = await el(page, (bb, [s, k]) => { const e = bb._$.drawer.querySelector(s).firstElementChild, t = bb._tuneItemOf(k); return { names: (e.schema || []).map((x) => x.name), data: JSON.parse(JSON.stringify(e.data)), copy: e.data !== t.draft, label: e.computeLabel({ name: 'round_digits' }), lv: typeof e.localizeValue, lead: bb._$.drawer.querySelector('.tune .tleadl').textContent, try: !!bb._$.drawer.querySelector('[data-act="tune-try"]'), kind: t.kind }; }, [fsel, G]);
+  check('0.37.0 (b10) a helper set up through a form in Settings has an Edit tab: Home Assistant\'s own options form for it, with the form\'s fields and a copy of what they hold', tabs.includes('tune') && f0.kind === 'entry' && f0.names.join() === 'entity_ids,type,round_digits' && f0.data.type === 'max' && f0.data.round_digits === 1 && f0.copy && f0.label === 'Round digits' && f0.lv === 'function' && /own form/.test(f0.lead) && !f0.try, { tabs, f0 });
+  check('0.37.0 ... reading the form opened its options flow and gave it up again: nothing left open', Object.keys(fake._hlpFlows || {}).length === 0 && /Nothing changed yet/.test(await foot()), Object.keys(fake._hlpFlows || {}));
+  await answer(fsel, { entity_ids: ['sensor.kitchen_temp', 'sensor.outside_temperature'], type: 'min', round_digits: 1 }, false);
+  const fq = await el(page, (bb, k) => { const t = bb._tuneItemOf(k); return t.draft === t.base; }, G);
+  await answer(fsel, { entity_ids: ['sensor.kitchen_temp', 'sensor.outside_temperature'], type: 'min', round_digits: 1 });
+  await fbq(page, '.drawer .tfoot [data-act="tune-review"]').click();
+  const frv = await el(page, (bb) => [...bb._$.drawer.querySelectorAll('.trev li:not(.trimp)')].map((x) => x.textContent));
+  check('0.37.0 (b10) what the form says before a touch is no edit; a change made in it is the unsaved change, said in Review', fq && (await draftOf(G)).type === 'min' && frv.length === 1 && /Type/.test(frv[0]) && /max/.test(frv[0]) && /min/.test(frv[0]), { fq, frv });
+  await fbq(page, '.drawer [data-act="tune-save"]').click();
+  const fs = await until(() => el(page, (bb) => (bb._undoStack.length && /Edit Warmest/.test(bb._undoStack[bb._undoStack.length - 1].text) ? bb._undoStack[bb._undoStack.length - 1].text : null)), 8000).catch(() => null);
+  const opt = () => fake.helperEntries.find((e) => e.entry_id === 'fbmm1').options;
+  check('0.37.0 (b10) Save answers the helper\'s own options form with it (through the gateway): one Undo step', !!fs && opt().type === 'min' && opt().round_digits === 1 && opt().entity_ids.length === 2, { fs, opt: opt() });
+  await el(page, (bb) => bb._undo());
+  await until(() => (opt().type === 'max' ? true : null), 6000).catch(() => null);
+  check('0.37.0 ... and Undo answers it with what it had', opt().type === 'max', opt());
+  // the function's own Edit doesn't open every helper's form
+  await el(page, (bb) => { bb._select(null); return bb._openFnTune(); });
+  await until(() => el(page, (bb) => (bb._dw.is('tune') && bb._tune.cur && bb._tune.cur.mode === 'fn') || null), 8000);
+  check('0.37.0 (b10) the function\'s own Edit reads no helper\'s form (that would open its options flow): a setup-flow helper is edited in its own panel', await el(page, (bb, k) => !bb._tune.cur.items.some((t) => t.key === k || t.kind === 'entry'), G), null);
+  check('0.37.0 Edit, the rest: nothing unknown asked', fake.unknown.length === 0, fake.unknown);
+  check('0.37.0 Edit, the rest: no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+test('0.37.0 Template Studio, mended: the template Explain was on is the one replaced; an unsaved template is kept; a new name is saved; what to look at in Custom Jinja', async ({ browser, fake }) => {
+  const C = require('../tpl/corpus.json');
+  const { ctx, page } = await imported(browser);
+  await setMode(page, 'full');
+  const garage = await openFn(page, /garage/i);
+  const autoKey = await el(page, (b) => [...b._model.nodes.keys()].find((k) => k.startsWith('automation.')));
+  const cfgId = fake.states.get(autoKey).attributes.id;
+  fake.autos[cfgId].actions.push({ action: 'persistent_notification.create', data: { message: C.trap_attr_math } });
+  fake.autos[cfgId].actions.push({ action: 'persistent_notification.create', data: { title: C.is_state_list } });
+  delete fake.autoByEntity[autoKey];
+  await el(page, (b) => b._store.changed('cfg:'));
+  page.allowFail = [/render_template|templates are rendered/];
+
+  // ---- Explain on one template of several (as Home health and Edit open it), then Edit as Jinja
+  await el(page, (b, k) => b._txFromBox(k), autoKey);
+  await until(() => el(page, (b) => (b._tx && b._tx.sources.length >= 2) || null), 8000);
+  await el(page, (b, [k, t]) => { const one = b._tx.sources.find((s) => s.template === t); b._txOpen({ key: k, name: b._nameOf(k), sources: [one] }); }, [autoKey, C.is_state_list]);
+  await fbq(page, '.txdlg [data-act="tx-custom"]').click();
+  await fbq(page, '.page .twdlg').waitFor({ timeout: 8000 });
+  await until(() => el(page, (b) => (b._tsw && b._tsw.autoCfg) || null), 8000);
+  const at = await el(page, (b) => { const s = b._$.page.querySelector('select[name="tw_place"]'); return { picked: s && s.selectedIndex >= 0 ? s.options[s.selectedIndex].textContent : '', of: b._tsw.placeOf && b._tsw.placeOf.template, why: b._$.page.querySelector('#fbdlgwhy').textContent }; });
+  check('0.37.0 (rc2) from Explain on one template of several, the studio has that template picked to replace, not the automation\'s first',
+    at.picked.includes("is_state('light.porch'") && at.of === C.is_state_list && at.why === '', at);
+  await fbq(page, '.twdlg textarea[name="tw_cstate"]').fill(C.nested_fn);
+  await until(() => fbq(page, '.twdlg [data-act="tw-save"]').isEnabled().then((x) => x || null), 8000);
+  await fbq(page, '.twdlg [data-act="tw-save"]').click();
+  await until(() => el(page, (b) => b._$.page.hidden || (b._tsw && b._tsw.err) || null), 10000);
+  const acts = fake.autos[cfgId].actions.map((a) => a.data || {});
+  check('0.37.0 (rc2) ... and Save replaces it at once, with nothing to pick again; the other template is as it was',
+    acts.some((d) => d.title === C.nested_fn) && acts.some((d) => d.message === C.trap_attr_math) && !(await el(page, (b) => b._tsw && b._tsw.err)), { acts, err: await el(page, (b) => b._tsw && b._tsw.err) });
+
+  // ---- Custom Jinja: what to look at is set out as in Explain; a label beside its box; a failed save looks like one
+  await openFn(page, /garage/i);
+  await el(page, (b, t) => b._twOpen({ custom: true, customState: t }), C.trap_attr_math);
+  await fbq(page, '.twdlg .txtrap').first().waitFor({ timeout: 8000 });
+  const look = await el(page, (b) => {
+    const p = b._$.page, trap = p.querySelector('.txtrap'), sev = trap.querySelector('.txsev'), lab = p.querySelector('input[name="tw_cyaml"]').closest('label');
+    b._tsw.err = 'Not saved'; b._twDraw();
+    const aval = p.querySelector('.aval');
+    return { border: getComputedStyle(trap).borderTopStyle, sev: getComputedStyle(sev).color, text: getComputedStyle(trap.lastElementChild).color, said: trap.textContent, dir: getComputedStyle(lab).flexDirection, err: getComputedStyle(aval).color, q: getComputedStyle(p.querySelector('.twq')).color };
+  });
+  check('0.37.0 (rc2) Custom Jinja\'s traps are boxed and colored as Explain\'s are (an attribute in a sum is one of them)', look.border === 'solid' && look.sev !== look.text && /gives none while/.test(look.said), look);
+  check('0.37.0 (rc2) a checkbox sits beside its words, and a failed save is in the error color', look.dir === 'row' && look.err !== look.q, look);
+
+  // ---- an unsaved template is kept: across Try in sandbox (with a way back), and across another page
+  await el(page, (b) => b._twOpen({ goal: 'value' }));
+  await el(page, (b) => { b._twSet((s) => { s.src = { by: 'entity', id: 'cover.garage_door' }; s.combine = 'text'; }); b._tsw.name = 'Draft door words'; b._twDraw(); });
+  await until(() => el(page, (b) => !!b._twMade() || null), 5000);
+  const flat = await el(page, (b) => ({ sh: b._$.page.scrollHeight, ch: b._$.page.clientHeight, done: b._$.page.querySelectorAll('.twdone').length }));
+  check('0.37.0 (rc2) the page is as tall as its frame: the marks for answered questions don\'t stretch it', flat.done > 1 && flat.sh <= flat.ch + 1, flat);
+  await fbq(page, '.twdlg [data-act="tw-sandbox"]').click();
+  await until(() => el(page, (b) => (b._sbxOn() && b._sbx.eng) || null), 10000);
+  const inSbx = await el(page, (b) => ({ page: !!b._page, back: !!b._$.drawer.querySelector('.dhead [data-act="tw-back"]'), held: !!b._twHeld }));
+  if (inSbx.back) await fbq(page, '.drawer .dhead [data-act="tw-back"]').click(); else await el(page, (b) => { b._closeDrawer(); b._showPage({ page: 'studio', parts: [] }); });
+  await fbq(page, '.page .twdlg').waitFor({ timeout: 8000 });
+  const backAt = await el(page, (b) => ({ name: b._tsw.name, id: b._tsw.spec && b._tsw.spec.src.id, combine: b._tsw.spec && b._tsw.spec.combine, sbx: b._sbxOn() }));
+  check('0.37.0 (rc2) Try in sandbox keeps the template: the sandbox has a way back, and the studio is as it was left',
+    !inSbx.page && inSbx.back && inSbx.held && backAt.name === 'Draft door words' && backAt.id === 'cover.garage_door' && backAt.combine === 'text' && !backAt.sbx, { inSbx, backAt });
+  await el(page, (b) => b._showPage({ page: 'home', parts: [] }));
+  await el(page, (b) => b._showPage({ page: 'studio', parts: [] }));
+  await fbq(page, '.page .twdlg').waitFor({ timeout: 8000 });
+  const again = await el(page, (b) => ({ name: b._tsw.name, toast: (b._$.toast && b._$.toast.textContent) || '' }));
+  await el(page, (b) => b._twOpen({}));
+  const fresh = await el(page, (b) => ({ spec: b._tsw.spec, held: b._twHeld }));
+  check('0.37.0 (rc2) ... and across another page, with Start over; asked for anew, the studio is empty',
+    again.name === 'Draft door words' && /unsaved template is back/.test(again.toast) && /Start over/.test(again.toast) && fresh.spec === null && fresh.held === null, { again, fresh });
+
+  // ---- a helper's new name is saved with its Update
+  await el(page, (b) => b._twOpen({ goal: 'yesno' }));
+  await fbq(page, '.twdlg [data-act="tw-by"][data-by="entities"]').click();
+  await fbq(page, '.twdlg input[name="tw_eflt"]').fill('cover.garage_door');
+  await fbq(page, '.twdlg [data-act="tw-ent"][data-k="cover.garage_door"]').click();
+  await fbq(page, '.twdlg input[name="tw_state_add"]').fill('open');
+  await fbq(page, '.twdlg input[name="tw_state_add"]').press('Enter');
+  await fbq(page, '.twdlg input[name="tw_name"]').fill('Garage door open');
+  await fbq(page, '.twdlg [data-act="tw-save"]').click();
+  await until(() => el(page, (b) => b._$.page.hidden || null), 15000);
+  const madeId = 'binary_sensor.garage_door_open';
+  await until(() => el(page, (b, k) => (b._model && b._model.nodes.has(k)) || null, madeId), 15000);
+  const held0 = await el(page, (b) => b._twHeld);
+  await el(page, (b, k) => b._twFromHelper({ key: k, name: 'Garage door open' }), madeId);
+  await until(() => el(page, (b) => (b._tsw && b._tsw.key && b._tsw.on) || null), 8000);
+  await fbq(page, '.twdlg input[name="tw_name"]').fill('Garage is open');
+  await until(() => fbq(page, '.twdlg [data-act="tw-save"]').isEnabled().then((x) => x || null), 8000);
+  await fbq(page, '.twdlg [data-act="tw-save"]').click();
+  await until(() => el(page, (b) => b._$.page.hidden || null), 15000);
+  const named = await el(page, async (b, k) => { await b._regNow(); return (b._entMap.get(k) || {}).name; }, madeId);
+  await el(page, (b) => b._undo());
+  await until(() => el(page, async (b, k) => { await b._regNow(); return (b._entMap.get(k) || {}).name !== 'Garage is open' || null; }, madeId), 10000);
+  check('0.37.0 (rc2) a saved studio leaves nothing kept; a helper\'s new name is saved with its Update, and Undo takes it back', held0 === null && named === 'Garage is open', { held0, named });
+  // ---- a template helper's Edit tab leads to the studio
+  await el(page, (b, k) => { b._select(k); return b._openTune(b._model.nodes.get(k)); }, madeId);
+  const link = await until(() => el(page, (b) => { const x = b._$.drawer.querySelector('.tune .ttpl'); return x ? [...x.querySelectorAll('[data-act]')].map((y) => y.dataset.act) : null; }), 10000).catch(() => null);
+  if (link) await fbq(page, '.drawer .tune .ttpl [data-act="tw-from-box"]').click();
+  await until(() => el(page, (b, k) => (b._tsw && b._tsw.key === k && b._page && b._page.page === 'studio') || null, madeId), 10000).catch(() => null);
+  check('0.37.0 (rc2) a template helper\'s Edit tab has the way to Template Studio and to Explain, above Home Assistant\'s own form',
+    JSON.stringify(link) === JSON.stringify(['tw-from-box', 'ts-inspect']) && (await el(page, (b, k) => !!b._tsw && b._tsw.key === k && b._tsw.goal === 'yesno', madeId)), link);
+  await el(page, (b) => { if (b._page) b._pageToBoard(); });
+  check('0.37.0 (rc2) nothing unknown asked', fake.unknown.length === 0, { unknown: fake.unknown });
+  await ctx.close();
+});
+
+test('0.37.0 Template Studio on a phone: the live value stays in sight while the questions scroll', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser, { mobile: true });
+  await setMode(page, 'full');
+  await openFn(page, /garage/i);
+  page.allowFail = [/render_template|templates are rendered|start_preview|template preview/];
+  await el(page, (b) => b._twOpen({ goal: 'count' }));
+  await el(page, (b) => { b._twSet((s) => { s.src = { by: 'domain', domain: 'light' }; }); });
+  await until(() => el(page, (b) => !!b._twMade() || null), 5000);
+  const m = await el(page, async (b) => {
+    const p = b._$.page, now = p.querySelector('.twnowbox');
+    const tall = p.scrollHeight > p.clientHeight + 200;
+    p.scrollTop = 600;
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    const r = now.getBoundingClientRect(), pr = p.getBoundingClientRect();
+    return { tall, top: Math.round(r.top - pr.top), bottom: Math.round(r.bottom - pr.top), scrolled: p.scrollTop, head: getComputedStyle(now.querySelector('.tsphead')).display, h: Math.round(r.height) };
+  });
+  check('0.37.0 (rc2) on a phone the value is pinned to the top of the page as it scrolls, as one slim bar',
+    m.tall && m.scrolled > 300 && m.top >= -1 && m.top <= 2 && m.bottom > 20 && m.head === 'none', m);
+  await ctx.close();
+});
+
+test('0.37.0 Template Studio, wider: Explain beside Custom Jinja with its fixes, the goals in groups, the helper made for a goal, back to the questions, values typed for a run, Home Assistant\'s pickers', async ({ browser, fake }) => {
+  const C = require('../tpl/corpus.json'), PRESETS = require('../tpl/presets.json');
+  const { ctx, page } = await imported(browser);
+  await setMode(page, 'full');
+  await openFn(page, /garage/i);
+  page.allowFail = [/render_template|templates are rendered|start_preview|template preview/];
+
+  // ---- the goals under what they give
+  await el(page, (b) => b._twOpen({}));
+  await fbq(page, '.page .twdlg .twgoal').first().waitFor({ timeout: 8000 });
+  const groups = await el(page, (b) => [...b._$.page.querySelectorAll('.twdlg .twgg')].map((g) => [g.querySelector('.twggh').textContent, g.querySelectorAll('.twgoal').length]));
+  check('0.37.0 (rc2) the fourteen goals are four short lists, by what they give', JSON.stringify(groups) === JSON.stringify([['Yes or no', 4], ['A number', 3], ['Words', 3], ['A time', 4]]), groups);
+
+  // ---- Custom Jinja: what Explain says of it, beside it, with the fix
+  await el(page, (b, t) => b._twOpen({ custom: true, customState: t }), C.trap_attr_math);
+  await fbq(page, '.twdlg .txin [data-act="tw-fix"]').first().waitFor({ timeout: 8000 }).catch(() => null);
+  const side = await el(page, (b) => { const p = b._$.page.querySelector('.twdlg .txin'); if (!p) return {}; return { sum: (p.querySelector('.txsum') || {}).textContent || '', steps: p.querySelectorAll('.txsteps li').length, traps: b._tsw.cx.traps.filter((t) => t.id === 'attr_math').length, twice: !!b._$.page.querySelector('.twdlg .twtplbox .twcode'), left: b._$.page.querySelectorAll('.twdlg .twout .txtrap').length }; });
+  check('0.37.0 (rc2) Custom Jinja has Explain beside it (the sentence, each step, what to look at), not the template written out again',
+    /color_temp attribute of .* divided by 2/.test(side.sum) && side.steps >= 1 && side.traps === 1 && !side.twice && side.left === 0, side);
+  if (side.sum) await fbq(page, '.twdlg .txin [data-act="tw-fix"]').first().click();
+  await until(() => el(page, (b, t) => (b._tsw.customState === t && b._tsw.cx.parsed && b._tsw.cx.parsed.source === t) || null, C.attr_math_fixed), 8000).catch(() => null);
+  const fixed = await el(page, (b) => ({ state: b._tsw.customState, traps: !b._tsw.cx ? -1 : b._tsw.cx.traps.filter((t) => t.id === 'attr_math').length, box: b._$.page.querySelector('.twdlg textarea[name="tw_cstate"]').value }));
+  check('0.37.0 (rc2) ... and a trap\'s fix is made to the template being written, in its box too', fixed.state === C.attr_math_fixed && fixed.traps === 0 && fixed.box === C.attr_math_fixed, fixed);
+
+  // ---- back to the questions: with what was written when they make it; else it stays Jinja, and says so
+  const spec = PRESETS.count_open_label.spec;
+  const text = await el(page, (b, sp) => { b._twOpen({ spec: sp }); return b._twMade().state; }, spec);
+  await el(page, (b, t) => b._twOpen({ custom: true, customState: t }), text);
+  await fbq(page, '.twdlg [data-act="tw-mode"][data-v="guided"]').click();
+  await until(() => el(page, (b) => (b._tsw.mode === 'guided' && !!b._tsw.goal) || null), 8000).catch(() => null);
+  const read = await el(page, (b) => ({ mode: b._tsw.mode, goal: b._tsw.goal, by: b._tsw.spec && b._tsw.spec.src.by, id: b._tsw.spec && b._tsw.spec.src.id }));
+  await el(page, (b, t) => b._twOpen({ custom: true, customState: t }), C.namespace);
+  await fbq(page, '.twdlg [data-act="tw-mode"][data-v="guided"]').click();
+  await until(() => el(page, (b) => /still under Custom Jinja/.test((b._$.toast || {}).textContent || '') || null), 8000).catch(() => null);
+  const stays = await el(page, (b) => ({ mode: b._tsw.mode, kept: b._tsw.customState, toast: (b._$.toast || {}).textContent || '' }));
+  check('0.37.0 (rc2) Guided builder from Custom Jinja reads the template into answers when the questions make it; one they don\'t is kept under Custom Jinja, and says so',
+    read.mode === 'guided' && read.goal === 'count' && read.by === 'label' && read.id === 'windows' && stays.mode === 'guided' && stays.kept === C.namespace && /still under Custom Jinja/.test(stays.toast), { read, stays });
+
+  // ---- Explain: what only a run gives it, typed
+  await el(page, (b) => { if (b._page) b._pageToBoard(); });
+  await el(page, (b, t) => b._txOpen({ template: t }), C.trigger);
+  await fbq(page, '.txdlg .txneed [data-act="tx-vars-type"]').waitFor({ timeout: 8000 });
+  const need0 = await el(page, (b) => ({ needs: b._tx.ex.needs, said: b._$.modal.querySelector('.txneed').textContent, run: !!b._$.modal.querySelector('[data-act="tx-vars-run"]'), probe: JSON.stringify(b._tx.ex.steps).includes('"run":true') }));
+  await fbq(page, '.txdlg .txneed [data-act="tx-vars-type"]').click();
+  await fbq(page, '.txdlg textarea[name="txvars"]').waitFor({ timeout: 5000 });
+  const start = await fbq(page, '.txdlg textarea[name="txvars"]').inputValue();
+  await fbq(page, '.txdlg textarea[name="txvars"]').fill('{ "trigger": { "to_state": { "state": "open" } } }');
+  await until(() => el(page, (b) => (b._tx.vars && b._tx.vars.trigger && !JSON.stringify(b._tx.ex.steps).includes('"run":true')) || null), 8000).catch(() => null);
+  const need1 = await el(page, (b) => ({ vars: b._tx.vars, note: b._$.modal.querySelector('.txneed').textContent, run: JSON.stringify(b._tx.ex.steps).includes('"run":true') }));
+  check('0.37.0 (rc2) Explain says what a template needs from a run (trigger), and takes values typed for it: its steps are then worked out',
+    JSON.stringify(need0.needs) === '["trigger"]' && /It reads trigger/.test(need0.said) && !need0.run && need0.probe && /"to_state"/.test(start)
+    && need1.vars.trigger.to_state.state === 'open' && /Using the values you typed/.test(need1.note) && !need1.run, { need0, start, need1 });
+  await el(page, (b) => b._closeModal());
+
+  // ---- Home Assistant's own pickers once it has them (a stand-in here): nothing it says before it's touched is an answer
+  await page.evaluate(() => { if (!customElements.get('ha-selector')) customElements.define('ha-selector', class extends HTMLElement {}); });
+  await el(page, (b) => b._twOpen({ goal: 'number' }));
+  await el(page, (b) => b._twBy('entities'));
+  await until(() => el(page, (b) => !!b._$.page.querySelector('.twdlg .selbox[data-tw-sel="tw_pick_many"] ha-selector') || null), 8000).catch(() => null);
+  const pk = await el(page, (b) => {
+    const box = b._$.page.querySelector('.twdlg .selbox[data-tw-sel="tw_pick_many"]'), sel = box && box.firstElementChild;
+    if (!sel) return null;
+    const say = (v) => sel.dispatchEvent(new CustomEvent('value-changed', { detail: { value: v }, bubbles: true, composed: true }));
+    say(['sensor.a']);
+    const early = JSON.stringify(b._tsw.spec.src.ids);
+    box.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    const given = ['counter.filter_countdown', 'input_number.garage_minutes'];
+    say(given);
+    given.push('x.mutated');
+    return { selector: sel.selector, early, ids: b._tsw.spec.src.ids, chips: b._$.page.querySelectorAll('.twdlg [data-act="tw-ent"]').length };
+  });
+  await until(() => el(page, (b) => !!b._$.page.querySelector('.twdlg .twbetter') || null), 5000).catch(() => null);
+  const better = await el(page, (b) => { const x = b._$.page.querySelector('.twdlg .twbetter [data-act="tw-better"]'); return x ? x.dataset.v : null; });
+  check('0.37.0 (rc2) entities are picked in Home Assistant\'s picker: what it says before it is touched is no answer, after it is, kept as a copy',
+    !!pk && pk.selector.entity.multiple === true && pk.early === '[]' && JSON.stringify(pk.ids) === JSON.stringify(['counter.filter_countdown', 'input_number.garage_minutes']) && pk.chips === 0, pk);
+  check('0.37.0 (rc2) a number from several sensors: Home Assistant has a helper made for that, said with the way to it', better === 'min_max', better);
+  // Custom Jinja, trigger-based: Home Assistant's own trigger editor, any trigger it has
+  await el(page, (b, t) => b._twOpen({ custom: true, customState: t, customYaml: true }), C.attr_math_fixed);
+  await until(() => el(page, (b) => !!b._$.page.querySelector('.twdlg .selbox[data-tw-sel="tw_trigs"] ha-selector') || null), 8000).catch(() => null);
+  const tr = await el(page, (b) => {
+    const box = b._$.page.querySelector('.twdlg .selbox[data-tw-sel="tw_trigs"]'), sel = box && box.firstElementChild;
+    if (!sel) return null;
+    box.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    sel.dispatchEvent(new CustomEvent('value-changed', { detail: { value: [{ trigger: 'zone', entity_id: 'person.a', zone: 'zone.home', event: 'enter' }] }, bubbles: true, composed: true }));
+    return { selector: sel.selector, made: b._twMade().triggers, yaml: b._twHelper().yaml };
+  });
+  check('0.37.0 (rc2) Custom Jinja, trigger-based: the triggers are Home Assistant\'s own editor\'s, written into the YAML as it gave them',
+    !!tr && !!tr.selector.trigger && tr.made.length === 1 && tr.made[0].trigger === 'zone' && /trigger: zone/.test(tr.yaml) && /zone: zone\.home/.test(tr.yaml), tr);
+  // a switch's action: an entity and its action, or Home Assistant's own action editor for more steps
+  await el(page, (b) => { b._twOpen({ goal: 'above' }); b._twSet((s) => { s.src = { by: 'entity', id: 'counter.filter_countdown' }; }); b._twAct2('kind', { dataset: { v: 'switch' } }); b._twActSet('turn_on', 'id', 'input_boolean.filter_due'); });
+  await fbq(page, '.twdlg [data-act="tw-act-steps"][data-v="turn_on"]').waitFor({ timeout: 8000 });
+  await fbq(page, '.twdlg [data-act="tw-act-steps"][data-v="turn_on"]').click();
+  await until(() => el(page, (b) => !!b._$.page.querySelector('.twdlg .selbox[data-tw-sel="tw_araw_turn_on"] ha-selector') || null), 8000).catch(() => null);
+  const ac = await el(page, (b) => {
+    const box = b._$.page.querySelector('.twdlg .selbox[data-tw-sel="tw_araw_turn_on"]'), sel = box && box.firstElementChild;
+    if (!sel) return null;
+    const first = JSON.parse(JSON.stringify(sel.value || null));
+    box.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    sel.dispatchEvent(new CustomEvent('value-changed', { detail: { value: [...(first || []), { delay: '00:00:05' }] }, bubbles: true, composed: true }));
+    return { selector: sel.selector, first, flow: b._twHelper().flow.turn_on };
+  });
+  check('0.37.0 (rc2) More steps on an action opens Home Assistant\'s action editor on what the entity and its action made; its steps are the helper\'s',
+    !!ac && !!ac.selector.action && Array.isArray(ac.first) && ac.first.length === 1 && /input_boolean\.turn_on/.test(JSON.stringify(ac.first)) && ac.flow.length === 2 && ac.flow[1].delay === '00:00:05', ac);
+  check('0.37.0 (rc2) nothing unknown asked', fake.unknown.length === 0, { unknown: fake.unknown });
+  await ctx.close();
+});
+
+test('0.37.0 Pause and Resume stand on something defined: all on, the board\'s own Pause, or what a saved version says; anything else is partly on', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  const garage = await el(page, (b) => b._data.ui.current);
+  const autos = await el(page, (b) => [...b._model.nodes.values()].filter((n) => n.kind === 'member' && n.domain === 'automation' && b._hass.states[n.key]).map((n) => n.key));
+  const btnNow = () => el(page, (b) => ({ text: b._$.pause.textContent.trim(), menu: b._$.pause.getAttribute('aria-haspopup'), title: b._$.pause.title, paused: b._layout(b._data.ui.current).paused || null }));
+  const says = async (re) => (await until(async () => { const x = await btnNow(); return re.test(x.text) ? x : null; }, 10000).catch(() => null)) || btnNow();
+  const menuNow = async () => { await fbq(page, '[data-act="pause"]').click(); return until(() => el(page, (b) => (b._menuEl ? { title: (b._menuEl.querySelector('.mtitle') || {}).textContent, acts: [...b._menuEl.querySelectorAll('[data-act]')].map((x) => x.dataset.act), words: [...b._menuEl.querySelectorAll('[data-act]')].map((x) => x.textContent.trim()) } : null)), 5000); };
+  const onOff = async () => { const st = await states(page, autos); return autos.map((id) => (st[id] === 'on' ? 1 : 0)).join(''); };
+  const all = await btnNow();
+  check('0.37.0 with every automation on the button is Pause, a plain button', autos.length === 3 && all.text === 'Pause' && !all.menu, { all, autos });
+  await fake.setState(autos[0], 'off');
+  const part = await says(/Partly on/);
+  check('0.37.0 one turned off by hand, with no version saved: the function is partly on, in no defined arrangement, and the button opens the choices', part.text === 'Partly on' && part.menu === 'menu' && /2 of 3 automations are on/.test(part.title) && !part.paused, part);
+  const m1 = await menuNow();
+  check('0.37.0 ... turn on the one that is off, pause the two that are on, or save this as a version (nothing to resume, no version to go by)', m1.title === '2 of 3 automations on' && m1.acts.join() === 'on-all,on-pause,on-save' && m1.words[0] === 'Turn on the one that is off' && m1.words[1] === 'Pause the 2 that are on', m1);
+  // saved as a version: the arrangement is defined
+  await fbq(page, '.menu [data-act="on-save"]').click();
+  await until(() => el(page, (b) => (b._dw.state && b._dw.state.mode === 'versions' && !!b._$.drawer.querySelector('[data-act="ver-new"]')) || null), 10000);
+  await fbq(page, '.drawer [data-act="ver-new"]').first().click();
+  await fbq(page, '.modal input[name="vname"]').fill('Winter');
+  await fbq(page, '.modal [data-act="ver-save"]').click();
+  const saved = await says(/^Pause$/);
+  const kept = (fake.versions[garage] || []).map((v) => autos.map((id) => v.snapshot.items[id] && v.snapshot.items[id].on));
+  const chip = await el(page, (b) => { const c = b._$.title.querySelector('.offchip'); return c ? { text: c.textContent.trim(), title: c.title } : null; });
+  check('0.37.0 a version remembers which automations were on', kept.length === 1 && JSON.stringify(kept[0]) === '[false,true,true]', kept);
+  check('0.37.0 ... and as the version has them, the button is Pause again and the count says "as saved"', saved.text === 'Pause' && !saved.menu && !!chip && chip.text === '1 of 3 automations off, as saved' && /"Winter"/.test(chip.title), { saved, chip });
+  // the board's own Pause, then one turned on by hand
+  const pause = fbq(page, '[data-act="pause"]');
+  await pause.click(); await page.waitForTimeout(250); await pause.click();
+  const res = await says(/^Resume$/);
+  check('0.37.0 Pause turns off the two that were on and remembers them: Resume', res.text === 'Resume' && JSON.stringify((res.paused || []).slice().sort()) === JSON.stringify(autos.slice(1).sort()) && (await onOff()) === '000', res);
+  await fake.setState(autos[1], 'on');
+  await says(/Partly on/);
+  const m2 = await menuNow();
+  check('0.37.0 one of those on again: partly on, with the way back to the version and to what Pause turned off', m2.acts.join() === 'on-all,on-ref,on-back,on-pause,on-save' && m2.words[1] === 'As saved in "Winter": turn on 1' && m2.words[2] === 'Turn back on the one Pause turned off', m2);
+  await fbq(page, '.menu [data-act="on-ref"]').click();
+  const asRef = await says(/^Pause$/);
+  check('0.37.0 ... as saved in the version: only what differs is switched, and the Pause is over', (await onOff()) === '011' && !asRef.paused && asRef.text === 'Pause', { asRef, st: await onOff() });
+  await fbq(page, '[data-act="undo"]').click();
+  const undone = await says(/Partly on/);
+  check('0.37.0 ... one step, which Undo takes back (the Pause remembered again)', (await onOff()) === '010' && Array.isArray(undone.paused) && undone.paused.length === 2, { undone, st: await onOff() });
+  // all off with no Pause is not "paused" either
+  await el(page, (b) => { delete b._liveLayout(b._data.ui.current).paused; b._save(); });
+  await fake.setState(autos[1], 'off');
+  const none = await says(/All off/);
+  check('0.37.0 all off with no Pause to resume says All off, with the choices', none.text === 'All off' && none.menu === 'menu', none);
+  // Make active puts on and off back as the version has it
+  await fake.setState(autos[0], 'on');
+  await says(/Partly on/);
+  const vid = fake.versions[garage][0].id;
+  await setMode(page, 'full');
+  await el(page, (b, id) => { b._verRestore(id); }, vid);
+  const plan = await until(() => el(page, (b) => { const u = b._$.modal.querySelector('.vplan'); return u ? u.textContent : null; }), 10000);
+  check('0.37.0 Make active lists what it turns on and off', /2 are turned on:/.test(plan) && /1 is turned off:/.test(plan), plan);
+  await fbq(page, '.modal [data-act="ver-restore-go"]').click();
+  const made = await until(async () => ((await onOff()) === '011' ? true : null), 10000).catch(() => null);
+  check('0.37.0 ... and does: the automations are on and off as the version has them', made === true && (await says(/^Pause$/)).text === 'Pause', await onOff());
+  check('0.37.0 nothing unknown asked (Pause and versions)', fake.unknown.length === 0, fake.unknown);
+  check('0.37.0 no errors (Pause and versions)', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+// 0.37.0 (an audit of Versions, Snapshots, Labels, Replace and the sandbox on a real home's shapes): what each said
+// too little of, or twice
+test('0.37.0 Versions say how each differs from now, one menu a row; a version\'s tab and sandbox have its automations on and off as saved', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  const garage = await openFn(page, /garage/i);
+  const autos = await el(page, (b) => [...b._model.nodes.values()].filter((n) => n.kind === 'member' && n.domain === 'automation' && b._hass.states[n.key]).map((n) => n.key));
+  await fake.setState(autos[0], 'off');
+  await el(page, (b) => b._openVersions());
+  await fbq(page, '.drawer [data-act="ver-new"]').first().click();
+  await fbq(page, '.modal input[name="vname"]').fill('Winter');
+  await fbq(page, '.modal [data-act="ver-save"]').click();
+  await fbq(page, '.drawer [data-act="ver-open"]').first().waitFor({ timeout: 8000 });
+  const vid = fake.versions[garage][0].id;
+  const rowNow = () => el(page, (b, id) => {
+    const d = b._$.drawer, acts = [...d.querySelectorAll(`.vers [data-id="${id}"][data-act]`)].map((x) => x.dataset.act);
+    const over = d.querySelector('[data-act="ver-over"]'), dn = d.querySelector(`.vdn[data-id="${id}"]`), oo = d.querySelector('.vonoff');
+    return { acts, over: over ? { off: over.disabled, title: over.title } : null, dn: dn ? dn.textContent.trim() : null, onoff: oo ? oo.textContent.replace(/\s+/g, ' ').trim() : null };
+  }, vid);
+  const r0 = await until(async () => { const r = await rowNow(); return r.over ? r : null; }, 8000);
+  check('0.37.0 a version\'s row: Show on the board, Compare, Try in sandbox, Make active and one menu (no pencil, download and bin in a row)', !r0.acts.includes('ver-edit') && !r0.acts.includes('ver-del') && r0.acts.includes('ver-more') && r0.acts.includes('ver-open'), r0.acts);
+  check('0.37.0 with nothing changed since it was saved, Save on the active version is off, and says why', r0.over.off && /nothing has changed/i.test(r0.over.title) && !r0.onoff, r0);
+  await fbq(page, `.drawer [data-act="ver-more"][data-id="${vid}"]`).click();
+  const menu = await until(() => el(page, (b) => (b._menuEl ? [...b._menuEl.querySelectorAll('[data-act]')].map((x) => x.dataset.act) : null)), 4000);
+  check('0.37.0 ... the menu holds Rename or describe, Download for debugging and Delete', menu.join() === 'ver-edit,diag,ver-del', menu);
+  await el(page, (b) => b._closeMenu());
+  // only which automations are on differs from the active version: the row says so, with the way back, and Save is on
+  await el(page, (b) => { window.__drops = 0; const o = b._onRefDrop.bind(b); b._onRefDrop = (l) => { window.__drops++; return o(l); }; });
+  await fake.setState(autos[0], 'on');
+  const r1 = (await until(async () => { const r = await rowNow(); return r.onoff ? r : null; }, 8000).catch(() => null)) || await rowNow();
+  check('0.37.0 only on and off differing from the active version is said on its row, with the way back; Save keeps how they are', /are on differs/.test(r1.onoff || '') && /As this version has them/.test(r1.onoff || '') && r1.over && !r1.over.off, r1);
+  // (the panel drawn again for a switch keeps the version the toolbar's Pause goes by: letting go of it there left the
+  // toolbar's choices without "As saved in" until it was read again, which a slow answer showed)
+  check('0.37.0 ... and following a switch doesn\'t let go of the version the toolbar goes by', (await page.evaluate(() => window.__drops)) === 0, await page.evaluate(() => window.__drops));
+  await el(page, (b) => { delete b._onRefDrop; });
+  await fbq(page, '.drawer .vonoff [data-act="ver-onoff-back"]').click();
+  const back = await until(async () => ((await states(page, autos))[autos[0]] === 'off' ? true : null), 8000).catch(() => null);
+  check('0.37.0 ... and the way back switches only that', back === true, await states(page, autos));
+  // the version's tab: on and off as saved, whatever they are now; its sandbox starts so
+  await fake.setState(autos[0], 'on');
+  await fbq(page, `.drawer [data-act="ver-open"][data-id="${vid}"]`).click();
+  await fbq(page, '.vtabs .vban').waitFor({ timeout: 8000 });
+  const tab = await el(page, (b, k) => ({ st: (b._stOf(k) || {}).state, now: b._hass.states[k].state }), autos[0]);
+  check('0.37.0 a version\'s tab shows an automation off as the version has it, though it is on now', tab.st === 'off' && tab.now === 'on', tab);
+  await el(page, (b) => { b._data.ui.sbxIntro = false; b._openSandbox(); });
+  const sb = await until(() => el(page, (b, k) => (b._sbx && b._sbx.eng ? { st: b._sbx.eng.get(k).state, notes: (b._sbx.opts.notes || []).join(' | ') } : null), autos[0]), 10000);
+  check('0.37.0 ... and its sandbox starts with that automation off, and says which', sb.st === 'off' && /This version has 1 automation off/.test(sb.notes), sb);
+  await el(page, (b) => b._closeDrawer());
+  // a page over the board: the version's tabs are the board's, not the page's
+  await el(page, (b) => b._lmOpen());
+  await fbq(page, '.page').waitFor({ timeout: 5000 });
+  const overPage = await el(page, (b) => getComputedStyle(b._$.vtabs).display);
+  check('0.37.0 a version\'s tabs aren\'t drawn over a page', overPage === 'none', overPage);
+  check('0.37.0 nothing unknown asked (versions rows)', fake.unknown.length === 0, fake.unknown);
+  check('0.37.0 no errors (versions rows)', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+test('0.37.0 Put back bunches rows alike under one tick and says what changed; Replace in one function names what is left outside it; a function\'s label has no merge picker', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  const garage = await openFn(page, /garage/i);
+  // a label there before the snapshot; since it, six pieces given it (alike)
+  const lbl = (await ws(page, { type: 'config/label_registry/create', name: 'Audit since' })).label_id;
+  await until(() => el(page, (b, l) => b._labelMap.has(l) || null, lbl), 10000);
+  fake.snapEntities = true;
+  await el(page, async (b) => { b._fbMode = 'full'; await b._snaps.take('named', { name: 'Before' }); });
+  const id = fake.snaps[fake.snaps.length - 1].meta.id;
+  const six = [...fake.entities.keys()].filter((k) => /^(automation|script|input_boolean|input_number|input_select|timer|counter)\./.test(k) && !(fake.entities.get(k).labels || []).includes(lbl)).slice(0, 6);
+  for (const k of six) await ws(page, { type: 'config/entity_registry/update', entity_id: k, labels: (fake.entities.get(k).labels || []).concat([lbl]) });
+  await el(page, (b) => b._loadRegistries());
+  await el(page, (b) => b._snapOpen());
+  await fbq(page, `.snapdlg [data-act="snap-plan"][data-id="${id}"]`).click();
+  await fbq(page, '.snapdlg .snaptick').first().waitFor({ timeout: 10000 });
+  const grp = await el(page, (b) => { const g = b._$.page.querySelector('.snapdlg .snapgrp'); return g ? { head: g.querySelector('summary').textContent.replace(/\s+/g, ' ').trim(), n: g.querySelectorAll('.fbrow').length, all: g.querySelector('.snapgt').checked, first: g.querySelector('.fbrow .fbrt').textContent, sub: g.querySelector('.fbrow .fbrs').textContent } : null; });
+  check('0.37.0 five or more rows alike are one line, with one tick for them all', !!grp && grp.n === six.length && grp.all && new RegExp(six.length + ' ').test(grp.head), { grp, six });
+  check('0.37.0 ... each names the piece with its id, and says what changed (its labels)', !!grp && /\(.+\..+\)/.test(grp.first) && /its labels/.test(grp.head + grp.sub), grp);
+  await fbq(page, '.snapdlg .snapgrp .snapgt').uncheck();
+  const unt = await el(page, (b) => [...b._$.page.querySelectorAll('.snapdlg .snapgrp .fbrow .snaptick')].filter((x) => x.checked).length);
+  check('0.37.0 ... and the one tick unticks them all', unt === 0, unt);
+  // Replace kept to one function: what uses it outside is named, with the way to the whole home
+  await fake.setState('cover.garage_door_new', 'closed', { friendly_name: 'Garage Door New' });
+  fake.entities.set('cover.garage_door_new', { entity_id: 'cover.garage_door_new', unique_id: 'garage_door_new', platform: 'demo', name: null, original_name: 'Garage Door New', labels: [], categories: {}, area_id: null, device_id: null, disabled_by: null, hidden_by: null, entity_category: null, icon: null, id: 'ent_garage_new', has_entity_name: false, options: {}, config_entry_id: null, translation_key: null, created_at: Date.now() / 1000, modified_at: Date.now() / 1000 });
+  fake.autos.other_auto = { id: 'other_auto', alias: 'Outside Garage Watch', triggers: [{ trigger: 'state', entity_id: 'cover.garage_door', to: 'open' }], conditions: [], actions: [] };
+  await fake._automationSaved('other_auto');
+  await el(page, async (b, l) => { b._store.changed('reg'); b._store.changed('cfg:'); await b._loadRegistries(); await b._open(l, true); }, garage);
+  await el(page, (b) => { b._repOpen({ from: 'cover.garage_door', scope: 'fn' }); b._rep.toEnt = 'cover.garage_door_new'; return b._repScan(); });
+  const out = await until(() => el(page, (b) => { const n = b._$.page.querySelector('.repout'); return n ? { text: n.textContent.replace(/\s+/g, ' ').trim(), scope: b._rep.scope } : null; }), 10000).catch(() => null);
+  check('0.37.0 Replace in one function says what uses it outside, by name, and that it keeps the old one', !!out && out.scope === 'fn' && /Outside Garage Watch/.test(out.text) && /still use the old one/.test(out.text), out);
+  await fbq(page, '.page .repout [data-act="rep-scope-home"]').click();
+  const home = await until(() => el(page, (b) => (b._rep.scope === 'home' && b._rep.plan && !b._rep.scanning ? { n: b._rep.plan.items.length, out: (b._rep.plan.outside || []).length, has: b._rep.plan.items.some((x) => x.id === 'automation.outside_garage_watch'), note: !!b._$.page.querySelector('.repout') } : null)), 10000).catch(() => null);
+  check('0.37.0 ... and "Replace in the whole home instead" takes it in', !!home && home.has && home.out === 0 && !home.note, home);
+  // Labels: a function's label is never merged away, so there is nothing to pick; the way to Home Assistant's page is on the list
+  await el(page, (b) => b._lmOpen());
+  const ha = await until(() => el(page, (b) => !!b._$.page.querySelector('.vnote [data-act="lm-ha"]') || null), 8000).catch(() => false);
+  check('0.37.0 Labels: Home Assistant\'s Labels page is a link at the top of the list', ha === true, ha);
+  await el(page, (b, l) => b._lmGo('merge', l), garage);
+  const pick = await until(() => el(page, (b) => { const x = b._$.page.querySelector('.lminto'); return x ? { off: x.disabled } : null; }), 8000).catch(() => null);
+  check('0.37.0 Labels: a function\'s label has no merge picker to use', !!pick && pick.off, pick);
+  check('0.37.0 nothing unknown asked (put back, replace, labels)', fake.unknown.length === 0, fake.unknown);
+  check('0.37.0 no errors (put back, replace, labels)', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+// 0.37.0 (the sandbox's panel, after an audit): what to do is picked and its row shown with the clock's, the rest waits in
+// the picker; "All controls" is the form as it was (the other sandbox cases run with it, to reach each row)
+test('0.37.0 a phone\'s header is two rows: the name\'s row, and the counts with Board | List, Undo and Redo; the list\'s find row is one line', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser, { mobile: true });
+  const lid = await openFn(page, /garage/i);
+  // two counts beside the name: one automation off, one problem
+  const autos = await el(page, (b) => [...b._model.nodes.values()].filter((n) => n.kind === 'member' && n.domain === 'automation' && b._hass.states[n.key]).map((n) => n.key));
+  await fake.setState(autos[0], 'off', await el(page, (b, k) => b._hass.states[k].attributes, autos[0]));
+  await api(page, 'POST', 'config/automation/config/fbhdr1', { alias: 'Garage: points at a gone thing', triggers: [{ trigger: 'state', entity_id: 'cover.garage_door_old', to: 'open' }], actions: [] });
+  await until(() => page.evaluate(() => !!document.querySelector('home-assistant').hass.states['automation.garage_points_at_a_gone_thing']), 10000);
+  await ws(page, { type: 'config/entity_registry/update', entity_id: 'automation.garage_points_at_a_gone_thing', labels: [lid] });
+  await until(() => el(page, (b) => (!!b._$.title.querySelector('.offchip') && !!b._$.title.querySelector('.pchip')) || null), 15000);
+  const rows = () => el(page, (b) => {
+    const r = b.shadowRoot, bar = r.querySelector('header.bar'), W = b._$.board.clientWidth;
+    const box = (q) => { const x = r.querySelector(q); if (!x) return null; const c = x.getBoundingClientRect(); return c.width ? { mid: Math.round(c.top + c.height / 2), l: Math.round(c.left), r: Math.round(c.right) } : null; };
+    const one = { menu: box('.bar [data-act="togglelist"]'), icon: box('.bar .title>ha-icon'), name: box('.bar .title .tt'), more: box('.bar [data-act="fn-menu"]') };
+    const two = { off: box('.bar .offchip'), prob: box('.bar .pchip'), view: box('.bar .viewsw'), undo: box('.bar .urtop [data-act="undo"]'), redo: box('.bar .urtop [data-act="redo"]') };
+    const mids = (o) => Object.values(o).filter(Boolean).map((x) => x.mid), spread = (o) => Math.max(...mids(o)) - Math.min(...mids(o));
+    const all = Object.values(one).concat(Object.values(two)).filter(Boolean);
+    return { W, one, two, s1: spread(one), s2: spread(two), n1: mids(one).length, n2: mids(two).length, under: Math.min(...mids(two)) - Math.max(...mids(one)), right: Math.max(...all.map((x) => x.r)), left: Math.min(...all.map((x) => x.l)),
+      short: getComputedStyle(r.querySelector('.bar .offchip'), '::after').content, h: Math.round(bar.getBoundingClientRect().height - (r.querySelector('.bar .tools').getBoundingClientRect().height && 0)) };
+  });
+  const hd = await rows();
+  if (process.env.FB_SHOTS) await page.screenshot({ path: '/tmp/hdr-phone.png' });
+  check('0.37.0 on a phone the header\'s first row is the list button, the function\'s icon, its name and its menu, on one line', hd.n1 === 4 && hd.s1 <= 3, hd);
+  check('0.37.0 ... its second the counts at the left and Board | List, Undo and Redo at the right, on one line under it', hd.n2 === 5 && hd.s2 <= 3 && hd.under >= 24 && hd.two.off.r <= hd.two.prob.l && hd.two.prob.r <= hd.two.view.l && hd.two.view.r <= hd.two.undo.l, hd);
+  check('0.37.0 ... nothing off the screen\'s edge, and the count of automations off in fewer words', hd.left >= 0 && hd.right <= hd.W && /1 of \d+ off/.test(hd.short), hd);
+  // the list: Find, the order, how many and the ? on one line
+  await fbq(page, '.viewsw [data-act="ol-view"][data-v="list"]').click();
+  await fbq(page, '.outline .olhead .olq').waitFor({ timeout: 10000 });
+  const oh = await el(page, (b) => {
+    const h = b._$.outline.querySelector('.olhead'), W = b._$.board.clientWidth;
+    const xs = ['.olfind', '.olsort', '.oln', '.dhelp'].map((q) => h.querySelector(q).getBoundingClientRect());
+    const mids = xs.map((c) => Math.round(c.top + c.height / 2));
+    return { W, mids, spread: Math.max(...mids) - Math.min(...mids), right: Math.round(Math.max(...xs.map((c) => c.right))), find: Math.round(xs[0].width), order: xs.every((c, i) => !i || c.left >= xs[i - 1].right) };
+  });
+  if (process.env.FB_SHOTS) await page.screenshot({ path: '/tmp/hdr-phone-list.png' });
+  check('0.37.0 ... and the list\'s Find, its order, how many and the ? are on one line (the ? had a line of its own)', oh.spread <= 3 && oh.order && oh.right <= oh.W && oh.find >= 90, oh);
+  check('0.37.0 no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+test('0.37.0 the sandbox: a tab picked while it is still starting is the one it opens on', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  await el(page, (b) => { b._data.ui.sbxIntro = false; });
+  // the start reads the function's configs: held, as on a slow or a big home
+  let go;
+  const gate = new Promise((r) => { go = r; });
+  fake.gates = { 'functions_board/sources': gate, 'device_automation/trigger/list': gate, 'automation/config': gate, 'script/config': gate };
+  await el(page, (b) => { b._store.changed('cfg:'); b._openSandbox(); });
+  await until(() => el(page, (b) => (b._dw.state && b._dw.state.mode === 'sandbox' && !!b._$.drawer.querySelector('.sbtabs [data-tab="chk"]')) || null), 10000);
+  const early = await el(page, (b) => !b._sbxOn());
+  await fbq(page, '.drawer .sbtabs [data-tab="chk"]').click();
+  fake.gates = null; go();
+  const tab = await until(() => el(page, (b) => (b._sbxOn() && b._sbx.tab) || null), 15000).catch(() => null);
+  await until(() => el(page, (b) => { const p = b._$.drawer.querySelector('.sbchk'); return (p && !p.hidden) || null; }), 5000).catch(() => null);
+  check('0.37.0 a tab picked while the sandbox was still starting is the one it opens on (the click was dropped)', early && tab === 'chk' && (await el(page, (b) => { const d = b._$.drawer, t = d.querySelector('.sbtabs [data-tab="chk"]'); return !d.querySelector('.sbchk').hidden && t.getAttribute('aria-selected') === 'true'; })), { early, tab });
+  // ... and only that start: started again, it opens on the timeline as ever
+  await el(page, (b) => b._sbxReset());
+  check('0.37.0 ... and started again it opens on the timeline', (await until(() => el(page, (b) => (b._sbxOn() && b._sbx.tab) || null), 10000).catch(() => null)) === 'tl');
+  await ctx.close();
+});
+
+test('0.37.0 the sandbox, one thing at a time: a picker and its row, rows in words, variables under the row, the clock\'s distance, a session done again, a number moved over time', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser, { sbxOne: true });
+  const garage = await openFn(page, /garage/i);
+  // a number in the function, for moving over time
+  fake.entities.set('sensor.fb_temp', { entity_id: 'sensor.fb_temp', unique_id: 'fb_temp', platform: 'demo', name: null, original_name: 'Garage temperature', labels: [garage], categories: {}, area_id: null, device_id: null, disabled_by: null, hidden_by: null, entity_category: null, icon: null, id: 'ent_fb_temp', has_entity_name: false, options: {}, config_entry_id: null, translation_key: null, created_at: Date.now() / 1000, modified_at: Date.now() / 1000 });
+  await fake.setState('sensor.fb_temp', '20.0', { friendly_name: 'Garage temperature', unit_of_measurement: '°C' });
+  await el(page, async (b, l) => { b._store.changed('reg'); await b._loadRegistries(); await b._open(l, true); b._data.ui.sbxIntro = false; }, garage);
+  const D = (fn, arg) => el(page, fn, arg);
+  const settle = () => until(() => D((b) => (b._sbx && b._sbx.eng && !b._sbx.busy) || null), 15000);
+  await D((b) => b._openSandbox());
+  await fbq(page, '.drawer .sbctl .sbverb').waitFor({ timeout: 10000 });
+  await settle();
+  const seen = () => D((b) => { const d = b._$.drawer; return { rows: [...d.querySelectorAll('.sbrow')].filter((r) => r.offsetParent).map((r) => r.dataset.row), heads: [...d.querySelectorAll('.sbsech')].filter((r) => r.offsetParent).length, verbs: [...d.querySelectorAll('.sbverb option')].map((o) => o.value), note: !!d.querySelector('.sbnote'), all: d.querySelector('[data-act="sbx-all"]').textContent.trim(), w: Math.round(d.getBoundingClientRect().width), vw: innerWidth }; });
+  const s0 = await seen();
+  check('0.37.0 the sandbox opens on one thing to do: its row and the clock\'s, no headings, the rest in the picker', s0.rows.join() === 'set,clock' && s0.heads === 0 && ['set', 'ramp', 'event', 'run', 'whatif', 'replay', 'jump', 'device', 'home', 'debug'].every((v) => s0.verbs.includes(v)) && !s0.verbs.includes('clock'), s0);
+  check('0.37.0 ... with no standing paragraph over it (it is under the i), and a panel that leaves the board half the room', !s0.note && s0.w <= s0.vw / 2, s0);
+  await fbq(page, '.drawer .sbverb').selectOption('device');
+  const dev = await D((b) => { const d = b._$.drawer, w = d.querySelector('.sbmsw'); const before = w.hidden; const h = d.querySelector('.sbhow'); h.value = 'slow'; h.dispatchEvent(new Event('change', { bubbles: true, composed: true })); return { rows: [...d.querySelectorAll('.sbrow')].filter((r) => r.offsetParent).map((r) => r.dataset.row), before, after: w.hidden }; });
+  check('0.37.0 another thing picked shows its row instead; a device\'s delay is offered only when it answers late', dev.rows.join() === 'clock,device' && dev.before === true && dev.after === false, dev);
+  await fbq(page, '.drawer [data-act="sbx-all"]').click();
+  const sAll = await seen();
+  check('0.37.0 All controls is the whole form, kept as a setting of your own, with the way back', sAll.rows.length > 6 && sAll.heads >= 4 && sAll.verbs.length === 0 && sAll.all === 'One thing at a time' && (await D((b) => b._data.ui.sbxAll)) === true, sAll);
+  await fbq(page, '.drawer [data-act="sbx-all"]').click();
+  await fbq(page, '.drawer .sbverb').waitFor({ timeout: 5000 });
+  // the door opened: rows in words, with the action's id in the small print
+  await fbq(page, '.drawer .sbverb').selectOption('set');
+  await fbq(page, '.drawer .sbent').selectOption('cover.garage_door');
+  await fbq(page, '.drawer .sbval-sel').selectOption('open');
+  await fbq(page, '.drawer [data-act="sbx-set"]').click();
+  await settle();
+  await fbq(page, '.drawer [data-act="sbx-next"]').click();
+  await settle();
+  const rows = await D((b) => [...b._$.drawer.querySelectorAll('.sbtl .dbrow.k-call, .sbtl .dbrow')].filter((r) => /timer\.start|persistent_notification/.test(r.textContent)).map((r) => r.textContent.replace(/\s+/g, ' ').trim()));
+  check('0.37.0 an action\'s row says it in words (its name and what it acts on; what a message would say), with its id beside', rows.some((t) => /Start: Garage open timer/.test(t) && /timer\.start/.test(t)) && rows.some((t) => /Would say: /.test(t) && /persistent_notification\.create/.test(t)), rows);
+  const clk = await D((b) => b._$.drawer.querySelector('.sbclock').textContent);
+  check('0.37.0 the clock says how far it has moved, in sight', /· 15 min ahead$/.test(clk), clk);
+  // a row picked: what started it, in words, under the row; the list stays
+  const n0 = await D((b) => b._$.drawer.querySelectorAll('.sbtl .dbrow').length);
+  await fbq(page, '.drawer .sbtl .dbrow.k-call').first().click();
+  const vp = await until(() => D((b) => { const p = b._$.drawer.querySelector('.sbtl .sbvp'); return p ? { head: p.querySelector('.sbvph b').textContent, open: p.querySelector('.sbvd').open, json: /"to_state"/.test(p.querySelector('.sbvpre').textContent), after: p.previousElementSibling && p.previousElementSibling.classList.contains('dbrow') && p.previousElementSibling.classList.contains('on'), rows: b._$.drawer.querySelectorAll('.sbtl .dbrow').length } : null; }), 5000).catch(() => null);
+  check('0.37.0 a row picked opens what started its run under it, in words, the variables folded; the list is still there', !!vp && vp.head === 'Started by Garage Door: closed → open' && vp.open === false && vp.json && vp.after && vp.rows === n0, vp);
+  // Whole home starts the sandbox again, as it must: what was done is done again on it
+  const steps0 = await D((b) => b._sbx.rec.steps.length);
+  await fbq(page, '.drawer .sbverb').selectOption('home');
+  await fbq(page, '.drawer .sbwhole').check();
+  const redone = await until(() => D((b, n) => (b._sbx && !b._sbx.busy && b._data.ui.sbxWhole && b._sbx.rec.steps.length === n && b._sbx.eng.log.some((e) => e.kind === 'trigger') ? { n: b._sbx.rec.steps.length, toast: b._$.toast.textContent } : null), steps0), 15000).catch(() => null);
+  check('0.37.0 Whole home starts again with what was done done again, and says so', !!redone && redone.n === steps0 && /2 steps done again/.test(redone.toast), { redone, steps0, now: await D((b) => ({ n: b._sbx.rec.steps.length, busy: b._sbx.busy })) });
+  // Start over: the session's steps are kept, to do again when asked
+  await fbq(page, '.drawer [data-act="sbx-reset"]').click();
+  const offer = await until(() => D((b) => { const x = b._$.drawer.querySelector('.sbtl [data-act="sbx-redo"]'); return x && b._sbx && !b._sbx.busy && !b._sbx.rec.steps.length ? x.textContent.trim() : null; }), 15000).catch(() => null);
+  check('0.37.0 Start over keeps the session\'s steps: the empty timeline offers to do them again', /Do the last session's 2 steps again/.test(offer || ''), offer);
+  await fbq(page, '.drawer .sbtl [data-act="sbx-redo"]').click();
+  const again = await until(() => D((b, n) => (b._sbx && !b._sbx.busy && b._sbx.rec.steps.length === n ? true : null), steps0), 15000).catch(() => null);
+  check('0.37.0 ... and does', again === true, await D((b) => b._sbx.rec.steps.length));
+  // a number moved over time: ten steps, the clock on by the time picked
+  await fbq(page, '.drawer .sbverb').selectOption('ramp');
+  const t0 = await D((b) => b._sbx.eng.now);
+  await fbq(page, '.drawer .sbramp').selectOption('sensor.fb_temp');
+  await fbq(page, '.drawer .sbrampto').fill('30');
+  await fbq(page, '.drawer .sbrampms').selectOption('3600000');
+  await fbq(page, '.drawer [data-act="sbx-ramp"]').click();
+  await settle();
+  const ramp = await D((b, t) => ({ st: b._sbx.eng.get('sensor.fb_temp').state, ms: b._sbx.eng.now - t, sets: b._sbx.rec.steps.filter((x) => x.op === 'set' && x.id === 'sensor.fb_temp').map((x) => x.state) }), t0);
+  check('0.37.0 a number is moved to a value over a time, in ten steps, the clock on with it', ramp.st === '30.0' && ramp.ms === 3600000 && ramp.sets.length === 10 && ramp.sets[0] === '21.0' && ramp.sets[4] === '25.0', ramp);
+  // the Set row's list narrowed by typing (the field is there when the list is long)
+  await fbq(page, '.drawer .sbverb').selectOption('set');
+  const found = await D((b) => { const n0 = b._$.drawer.querySelectorAll('.sbent option').length; b._sbxFind('temper'); const s = b._$.drawer.querySelector('.sbent'); const got = [...s.options].map((o) => o.value); b._sbxFind(''); return { n0, got, back: b._$.drawer.querySelectorAll('.sbent option').length }; });
+  check('0.37.0 the list of entities is narrowed by what is typed, and whole again when it is cleared', found.got.join() === 'sensor.fb_temp' && found.back === found.n0 && found.n0 > 1, found);
+  check('0.37.0 nothing unknown asked (the sandbox, one thing at a time)', fake.unknown.length === 0, fake.unknown);
+  check('0.37.0 no errors (the sandbox, one thing at a time)', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+test('0.37.0 the sandbox on a phone: a sheet with the board and its step bar above it, Do and See; a run in History tried again in the sandbox', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser, { sbxOne: true, mobile: true });
+  await openFn(page, /garage/i);
+  await onBoard(page);
+  const D = (fn, arg) => el(page, fn, arg);
+  const settle = () => until(() => D((b) => (b._sbx && b._sbx.eng && !b._sbx.busy) || null), 15000);
+  await D((b) => { b._data.ui.sbxIntro = false; return b._openSandbox(); });
+  await fbq(page, '.drawer .sbctl .sbverb').waitFor({ timeout: 10000 });
+  await settle();
+  const vis = (q) => D((b, sel) => { const x = b._$.drawer.querySelector(sel); return !!x && !!x.offsetParent; }, q);
+  const o = await D((b) => { const d = b._$.drawer, r = d.getBoundingClientRect(), v = b._$.vp.getBoundingClientRect(); return { sheet: d.classList.contains('sheet'), top: Math.round(r.top - v.top), tabs: [...d.querySelectorAll('.sbviews [role="tab"]')].map((x) => x.textContent + ':' + x.getAttribute('aria-selected')) }; });
+  check('0.37.0 on a phone the sandbox is a sheet: the board stays in sight above it', o.sheet && o.top > 150, o);
+  check('0.37.0 ... in two views: Do (the controls) first', o.tabs.join() === 'Do:true,See:false' && (await vis('.sbctl')) && !(await vis('.sbtl')), o);
+  await fbq(page, '.drawer .sbent').selectOption('cover.garage_door');
+  await fbq(page, '.drawer .sbval-sel').selectOption('open');
+  await fbq(page, '.drawer [data-act="sbx-set"]').click();
+  await settle();
+  const see = await until(() => D((b) => { const d = b._$.drawer, lb = b._$.litbar, r = lb.getBoundingClientRect(), dr = d.getBoundingClientRect(); return !lb.hidden && d.querySelector('.sbviews [data-v="see"]').getAttribute('aria-selected') === 'true' ? { tl: !!d.querySelector('.sbtl').offsetParent, ctl: !!d.querySelector('.sbctl').offsetParent, covered: lb.classList.contains('covered'), above: r.bottom <= dr.top + 1, replay: !!lb.querySelector('[data-act="flow-play"]') } : null; }), 10000).catch(() => null);
+  check('0.37.0 something done shows See: what came of it, in place of the controls', !!see && see.tl && !see.ctl, see);
+  check('0.37.0 ... and the bar of its steps sits on the sheet, in reach (Replay, Back to before this)', !!see && !see.covered && see.above && see.replay, see);
+  await fbq(page, '.drawer [data-act="sbx-view"][data-v="do"]').click();
+  check('0.37.0 Do goes back to the controls', (await vis('.sbctl')) && !(await vis('.sbtl')));
+  await D((b) => b._closeDrawer());
+  // a run lit from History: tried again in the sandbox, from the home as it was a minute before it
+  const at = Date.now() - 3 * 3600e3;
+  await D((b, t) => { const k = [...b._model.nodes.keys()].find((x) => x.startsWith('automation.')); b._litBar([], 0, { e: { key: k, run: null }, tr: { timestamp: { start: new Date(t).toISOString() } } }); }, at);
+  const btnThere = await D((b) => { const x = b._$.litbar.querySelector('[data-act="lit-sbx"]'); return x ? x.textContent : null; });
+  check('0.37.0 a run lit from History offers Try again in sandbox', btnThere === 'Try again in sandbox', btnThere);
+  await D((b) => b._$.litbar.querySelector('[data-act="lit-sbx"]').click());
+  const hist = await until(() => D((b) => (b._sbx && !b._sbx.busy && b._sbx.hist ? { kind: b._sbx.hist.kind, from: b._sbx.hist.from, to: b._sbx.hist.to, start: b._sbx.rec.at } : null)), 20000).catch(() => null);
+  check('0.37.0 ... which opens it as the home was a minute before the run, replaying the quarter of an hour after', !!hist && hist.kind === 'at' && hist.from === at - 60000 && hist.to === at + 15 * 60000 && Math.abs(hist.start - hist.from) < 2000, { hist, at });
+  check('0.37.0 nothing unknown asked (the sandbox on a phone)', fake.unknown.length === 0, fake.unknown);
+  check('0.37.0 no errors (the sandbox on a phone)', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+// 0.37.0 (Edit's code read before the release): a save is on its way (the snapshot before a session's first change can
+// take seconds) and a value is changed meanwhile. It was taken for saved though it was never written.
+test('0.37.0 Edit: a value changed while a save is on its way stays unsaved; what was written is what the save had', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  const lid = await openFn(page, /garage/i);
+  const K = 'automation.fb_race';
+  await addPiece(page, fake, K, { alias: 'Race', mode: 'single', triggers: [{ trigger: 'state', entity_id: 'cover.garage_door', to: 'open', for: '00:05:00' }], conditions: [], actions: [{ delay: { seconds: 30 } }] }, [lid]);
+  await el(page, (bb) => { bb._store.changed('cfg:'); return bb._reload(); });
+  await until(() => el(page, (b, k) => (b._model && b._model.nodes.has(k)) || null, K), 8000);
+  await el(page, (b, k) => { b._select(k); b._openTune(b._model.nodes.get(k)); }, K);
+  await until(() => el(page, (b) => (b._dw.is('tune') && b._$.drawer.querySelector('.tune .tlines')) || null), 8000);
+  const inp = (pathArr) => `.tune [data-p='${JSON.stringify(pathArr)}']`;
+  const put = (sel, v) => el(page, (bb, [q, val]) => { const i = bb._$.drawer.querySelector(q); if (!i) return false; i.focus(); i.value = val; i.dispatchEvent(new Event('input', { bubbles: true, composed: true })); return true; }, [sel, v]);
+  await put(inp(['actions', 0, 'delay']), '45');
+  // the save held on its way (in a large home it waits seconds, for the snapshot before a session's first change)
+  let open;
+  fake.saveGate = new Promise((r) => { open = r; });
+  await fbq(page, '.drawer [data-act="tune-save"]').click();
+  await page.waitForTimeout(400);
+  await put(inp(['actions', 0, 'delay']), '50');
+  await page.waitForTimeout(100);
+  open(); fake.saveGate = null;
+  const uid = 'fb' + K.split('.')[1];
+  // (once the save has come back: what the panel holds as saved is no longer what it was; under jitter that is later,
+  // and the import's own undo step is there from the start, so the undo stack says nothing)
+  const now = () => el(page, (b) => ({ draft: b._tune.cur.items[0].draft.actions[0].delay, base: b._tune.cur.items[0].base.actions[0].delay, save: b._$.drawer.querySelector('[data-act="tune-save"]').disabled }));
+  const got = (await until(async () => { const x = await now(); return x.base.seconds !== 30 && !x.save ? x : null; }, 10000).catch(() => null)) || await now();
+  const stored = Object.values(fake.autos).find((a) => a.alias === 'Race');
+  check('0.37.0 the save wrote the value it had when it was pressed', !!stored && JSON.stringify(stored.actions[0].delay) === JSON.stringify({ seconds: 45 }), stored && stored.actions);
+  check('0.37.0 ... and the value changed meanwhile is still a change to save, not taken for saved', !!got && JSON.stringify(got.base) === JSON.stringify({ seconds: 45 }) && JSON.stringify(got.draft) === JSON.stringify({ seconds: 50 }) && got.save === false, { got, uid });
+  check('0.37.0 nothing unknown asked (a save and a change at once)', fake.unknown.length === 0, fake.unknown);
+  check('0.37.0 no errors (a save and a change at once)', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+// 0.37.0 (seen on the oldest Home Assistant the board supports): Custom Jinja's list of functions is the catalogue's,
+// made from the newest Home Assistant, so it offered functions an older one doesn't have
+test('0.37.0 Template Studio: Custom Jinja lists the functions this Home Assistant has, not all the newest has', async ({ browser, fake }) => {
+  fake.tplLacks = ['merge_response', 'floors'];
+  const C = require('../tpl/corpus.json');
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  await el(page, (b, tpl) => b._twOpen({ custom: true, customState: tpl }), C.count_on);
+  const opts = await until(() => el(page, (b) => { const s = b._$.page.querySelector('select[name="tw_snip"]'); const o = s ? [...s.options].map((x) => x.textContent) : []; return b._tsw && b._tsw.env && o.length > 10 ? o : null; }), 10000).catch(() => null);
+  check('0.37.0 Custom Jinja\'s list leaves out what this Home Assistant\'s templates don\'t have, and keeps the rest', !!opts && !opts.includes('merge_response()') && !opts.includes('floors()') && opts.includes('states()') && opts.includes('areas()'), opts && opts.slice(0, 40));
+  check('0.37.0 nothing unknown asked (Custom Jinja\'s list)', fake.unknown.length === 0, fake.unknown);
+  check('0.37.0 no errors (Custom Jinja\'s list)', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+test('0.37.0 a piece the registry shows before it has a state: its config is asked again once the state is there, not kept as "none" for a minute', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  const lid = await openFn(page, /garage/i);
+  const S = 'script.fb_late_state', oid = 'fb_late_state';
+  // in the registry and labelled, its config there to read, but no state yet (as a new one is for a moment)
+  fake.entities.set(S, { entity_id: S, id: 'fbid' + oid, platform: 'script', unique_id: oid, labels: [lid], area_id: null, device_id: null, disabled_by: null, hidden_by: null, name: null, original_name: 'Late script', icon: null, categories: {}, config_entry_id: null, has_entity_name: false, entity_category: null, options: {} });
+  fake.scripts[oid] = { alias: 'Late script', sequence: [{ action: 'light.turn_on', target: { entity_id: 'light.bed_light' } }] };
+  await el(page, (b) => { b._store.changed('reg'); b._store.changed('cfg:'); return b._reload(); });
+  const before = await el(page, (b, k) => b._liveConfig(k), S);
+  check('0.37.0 with no state yet there is no config to read (the piece may be left over, or not loaded)', before === null, before);
+  await fake.setState(S, 'off', { friendly_name: 'Late script', last_triggered: null, mode: 'single', current: 0 });
+  await until(() => page.evaluate((k) => !!document.querySelector('home-assistant').hass.states[k] || null, S), 8000);
+  const after = await el(page, (b, k) => b._liveConfig(k), S);
+  check('0.37.0 ... once it has a state its config is read, though nothing said the configs changed (the "none" was kept a minute)', !!after && after.alias === 'Late script', after);
+  const drawn = await until(() => el(page, (b, k) => (b._model && b._model.nodes.has(k) && b._model.edges.some((e) => e.from === k && e.to === 'light.bed_light')) || null, S), 10000).catch(() => null);
+  check('0.37.0 ... and the board draws what it is wired to, by itself', drawn === true, drawn);
+  check('0.37.0 nothing unknown asked (a late state)', fake.unknown.length === 0, fake.unknown);
+  check('0.37.0 no errors (a late state)', page.logs.length === 0, page.logs);
   await ctx.close();
 });

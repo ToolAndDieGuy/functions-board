@@ -3,7 +3,8 @@
 // model of the board's own. A step or key this doesn't know passes through untouched (the same object), and a value
 // set back to what it was is the original again, so a config with nothing changed saves exactly as it was read.
 // Not here on purpose: adding, moving or deleting steps, and raw YAML. Home Assistant's editor does those.
-import { canon } from './constants.js';
+import { canon, trigFlat } from './constants.js';
+import { T } from './i18n.js';
 import { settingOf } from './setting.js';
 
 export const TUNE_MODES = ['single', 'restart', 'queued', 'parallel'];
@@ -104,6 +105,7 @@ export function durParts(secs) {
 // A step is { path, sec: trigger | condition | action, depth, node, toggle (an object step can be switched off),
 // on, fields: [{ path, kind, key, value, dflt? }], tpls: [{ path, key, template }] }; a heading is { head, depth, n? }
 const TIME_RE = /^\d{1,2}:\d{2}(:\d{2})?$/;
+const DATA_TARGETS = ['entity_id', 'device_id', 'area_id', 'floor_id', 'label_id'];
 // a step's identity for a pin (0.24.0): its id or alias where it has one, else what kind of step it is and what it acts
 // on; never its place in a list or its values, so a pin survives steps added or moved and values changed
 const STEP_KINDS = ['delay', 'wait_template', 'wait_for_trigger', 'if', 'choose', 'repeat', 'parallel', 'sequence', 'event', 'stop', 'variables', 'scene', 'device_id'];
@@ -115,7 +117,7 @@ export function stepIdent(node, sec) {
   if (node.id != null && sec === 'trigger') return 'id=' + node.id;
   if (typeof node.alias === 'string' && node.alias) return 'alias=' + node.alias;
   const kind = node.trigger || node.platform || (sec !== 'action' && node.condition) || node.action || node.service || STEP_KINDS.find((k) => k in node) || (node.condition && 'condition:' + node.condition) || '?';
-  return [sec, kind, ents(node), node.event_type || '', node.topic || '', node.event || '', node.at && typeof node.at === 'string' && !/^\d/.test(node.at) ? node.at : ''].join('|');
+  return [sec, kind, ents(node), node.event_type || '', (sec === 'trigger' ? trigFlat(node) : node).topic || '', node.event || '', node.at && typeof node.at === 'string' && !/^\d/.test(node.at) ? node.at : ''].join('|');
 }
 function step(path, sec, depth, node, psig) {
   const o = isObj(node);
@@ -134,6 +136,12 @@ function add(r, node, key, kind, path = r.path) {
   if (isTpl(v)) { r.tpls.push({ path: p, key, template: v }); return; }
   if (kind === 'duration') { if (durSecs(v) != null) push({ path: p, kind, key, value: v }); return; }
   if (kind === 'number') { if (typeof v === 'number') push({ path: p, kind, key, value: v }); return; }
+  // an action's data: a number, or (0.37.0) a text such as a message or an option; never what it acts on
+  if (kind === 'data') {
+    if (typeof v === 'number') push({ path: p, kind: 'number', key, value: v });
+    else if (typeof v === 'string' && !DATA_TARGETS.includes(key)) push({ path: p, kind: 'text', key, value: v });
+    return;
+  }
   if (kind === 'time') { if (typeof v === 'string' && TIME_RE.test(v)) push({ path: p, kind, key, value: v }); return; }
   // a state value: a word or a number (a list or none, any state, is said, not tuned)
   if (typeof v === 'string') push({ path: p, kind: 'text', key, value: v });
@@ -188,7 +196,7 @@ function acts(c, path, depth, out, psig = '') {
       const d = a.data;
       if (isObj(d)) {
         const n = r.fields.length;
-        Object.keys(d).forEach((k) => add(r, d, k, 'number', p.concat('data')));
+        Object.keys(d).forEach((k) => add(r, d, k, 'data', p.concat('data')));
         // labelled with the service's own field names (Home Assistant's services list)
         r.fields.slice(n).forEach((f) => { f.svc = a.action || a.service; });
       }
@@ -231,7 +239,11 @@ export function tuneSteps(cfg, dom) {
   set.fields.push({ path: ['description'], kind: 'desc', key: 'description', value: typeof cfg.description === 'string' ? cfg.description : '', dflt: '', sig: 'set#description' });
   if (isObj(cfg.use_blueprint)) { out.bp = true; out.settings = set.fields; return out; }
   set.fields.push({ path: ['mode'], kind: 'mode', key: 'mode', value: TUNE_MODES.includes(cfg.mode) ? cfg.mode : 'single', dflt: 'single', sig: 'set#mode' });
+  // how many runs at once: what it has, or (0.37.0) Home Assistant's 10 where the mode takes one and none is written
   if (typeof cfg.max === 'number') set.fields.push({ path: ['max'], kind: 'number', key: 'max', value: cfg.max, sig: 'set#max' });
+  else if (cfg.max === undefined && (cfg.mode === 'queued' || cfg.mode === 'parallel')) set.fields.push({ path: ['max'], kind: 'number', key: 'max', value: 10, dflt: 10, sig: 'set#max' });
+  // a script's icon (0.37.0), with Home Assistant's own icon picker
+  if (dom === 'script' && (cfg.icon === undefined || typeof cfg.icon === 'string')) set.fields.push({ path: ['icon'], kind: 'bp', key: 'icon', value: cfg.icon, selector: { icon: {} }, dflt: '', sig: 'set#icon' });
   out.settings = set.fields;
   if (dom === 'script') {
     const a = []; acts(cfg.sequence, ['sequence'], 0, a);
@@ -304,6 +316,8 @@ export function tuneHelperFields(dom, item) {
     if (kind === 'duration' && v != null && durSecs(v) == null) return;
     out.push({ path: [key], kind, key, value: v, opts, sig: 'h#' + key, dflt: kind === 'bool' ? false : undefined });
   });
+  // its icon (0.37.0), with Home Assistant's own icon picker
+  if (item.icon === undefined || item.icon === null || typeof item.icon === 'string') out.push({ path: ['icon'], kind: 'bp', key: 'icon', value: item.icon || undefined, selector: { icon: {} }, dflt: '', sig: 'h#icon' });
   return out;
 }
 // the state attributes a helper's settings show as (what the sandbox reads)
@@ -424,4 +438,140 @@ export function cleanPins(src) {
   const sets = linkSets(pins);
   pins.forEach((p) => { if (p.link && !sets.has(p.link)) delete p.link; });
   return pins;
+}
+
+// ---- sentences with knobs (0.37.0, the Tune rework): what Tune offers, in what order, with what unit, and a step
+// said as a sentence with a place for each of its values
+
+// What Tune offers without being asked: numbers and times (a duration, a threshold, a time of day, a level), and a
+// setting, which is one of those read from a helper. The rest (the state a trigger waits for, a text, a name, the run
+// mode) is there to be added from "not listed".
+export const tuneOffered = (f) => !!f && ['duration', 'number', 'time', 'setting'].includes(f.kind);
+
+// How likely a value is the one a person came to change, most likely first: how long (a delay, "for", a wait's
+// limit), a threshold, a time of day, a level (brightness, temperature, volume, position, a helper's value), then
+// every other number (a fade, a color temperature, a count).
+export const TUNE_RANKS = ['long', 'threshold', 'clock', 'level', 'other'];
+const LEVEL_RE = /^(brightness|brightness_pct|brightness_step|brightness_step_pct|temperature|target_temp_high|target_temp_low|humidity|volume_level|position|tilt_position|percentage|value|speed|level)$/;
+export function tuneRank(f) {
+  const kind = f.kind === 'setting' ? f.of : f.kind, k = f.key;
+  if (kind === 'duration' && k !== 'transition') return 'long';
+  if (k === 'above' || k === 'below') return 'threshold';
+  if (kind === 'time') return 'clock';
+  if (kind === 'number' && LEVEL_RE.test(k)) return 'level';
+  return 'other';
+}
+// a component's main values: of the steps switched on, what Tune offers, the likeliest first, n at most, each with
+// the step it is in ({ f, r }). Among the times, what it does comes first (how long a light stays on, a wait's
+// limit), then what starts it (a trigger's "for"), then what it checks; otherwise the automation's own order.
+const inActs = (r) => /^(actions?|sequence)$/.test(String(r.path && r.path[0]));
+export function tuneMain(rows, n = 4) {
+  const all = [];
+  (rows || []).forEach((r) => { if (!r.head && r.on !== false) (r.fields || []).forEach((f) => { if (tuneOffered(f)) all.push({ f, r }); }); });
+  const where = (x) => (tuneRank(x.f) !== 'long' ? 0 : inActs(x.r) ? 0 : x.r.sec === 'trigger' ? 1 : 2);
+  return all.map((x, i) => [TUNE_RANKS.indexOf(tuneRank(x.f)), where(x), i, x]).sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]).slice(0, n).map((x) => x[3]);
+}
+
+// The unit said after a value, where it is known: the sensor's own on a threshold (unitOf(entity id), unless the
+// threshold is on an attribute, a template or several things), % on what is a percentage, s on a fade, K on a color
+// temperature.
+export function tuneUnit(f, node, unitOf) {
+  const k = f.key;
+  if (k === 'above' || k === 'below') return node && typeof node.entity_id === 'string' && !node.attribute && !node.value_template ? (unitOf && unitOf(node.entity_id)) || '' : '';
+  if (/_pct$/.test(k) || ['percentage', 'position', 'tilt_position', 'humidity'].includes(k)) return '%';
+  if (k === 'transition') return 's';
+  if (/kelvin$/.test(k)) return 'K';
+  return '';
+}
+
+// A duration as one number and a unit, when it has that form (3 min, 5 s, 90 s, 2 h: most do): { u: h | m | s, n }.
+// One that needs two units (an hour and a second) has none: null, and is shown as hours, minutes and seconds.
+export function durOne(secs) {
+  if (typeof secs !== 'number' || !Number.isFinite(secs) || secs < 0) return null;
+  if (!Number.isInteger(secs)) return secs < 60 ? { u: 's', n: secs } : null;
+  if (secs > 0 && secs % 3600 === 0) return { u: 'h', n: secs / 3600 };
+  if (secs > 0 && secs % 60 === 0) return { u: 'm', n: secs / 60 };
+  return secs < 3600 ? { u: 's', n: secs } : null;
+}
+export const DUR_UNIT = { h: 3600, m: 60, s: 1 };
+
+// A step as a sentence with a place for each value Tune shows in it: text with TUNE_SLOT<i>TUNE_SLOT where
+// r.fields[i]'s control goes ("Porch motion has been off for \u00010\u0001"). shown(f): whether a value is shown
+// (offered, or added from "not listed"). o: { say(r): the step's own sentence, name(entity id), label(f): a value's
+// name in words, text(f): a value that isn't shown, in words }. The steps people tune most have sentences of their
+// own, used when one of their values is shown (the others are said in words: "Between [5:30 PM] and 23:30"); any
+// other is the step's sentence with its values after it, each under its name. A step the person named (an alias)
+// keeps its name.
+export const TUNE_SLOT = '\u0001';
+const one = (v) => (typeof v === 'string' ? v : Array.isArray(v) && v.length === 1 && typeof v[0] === 'string' ? v[0] : null);
+export function tuneLine(r, shown, o) {
+  const node = r.node, fs = r.fields || [], used = new Set();
+  let knobs = 0;
+  // a value's place: its control when it's shown, else its words; null when the step has no such value
+  const val = (key) => {
+    const i = fs.findIndex((f) => f.key === key);
+    if (i < 0) return null;
+    if (!shown(fs[i])) return o.text ? o.text(fs[i]) : String(fs[i].value);
+    used.add(i); knobs++;
+    return TUNE_SLOT + i + TUNE_SLOT;
+  };
+  const has = (key) => fs.some((f) => f.key === key && shown(f));
+  const names = (v) => (Array.isArray(v) ? v : [v]).filter((x) => typeof x === 'string').map(o.name).join(', ');
+  // a sentence of its own only when it holds a control: otherwise the step's own words stand
+  const own = (make) => { const was = new Set(used), n = knobs, s = make(); if (s != null && knobs > n) return s; used.clear(); was.forEach((x) => used.add(x)); knobs = n; return null; };
+  let s = null, forSaid = false;
+  if (isObj(node) && !(r.sec === 'action' && node.alias)) {
+    const cond = r.sec === 'condition' || (r.sec === 'action' && 'condition' in node && !('action' in node));
+    const kind = r.sec === 'trigger' ? (node.trigger || node.platform) : cond ? node.condition : null;
+    if (kind === 'numeric_state' && node.entity_id && !node.attribute) {
+      s = own(() => {
+        const a = val('above'), b = val('below'), name = names(node.entity_id);
+        if (!a && !b) return null;
+        return cond ? (a && b ? T('tl_c_between', { name, a, b }) : a ? T('tl_c_above', { name, a }) : T('tl_c_below', { name, b }))
+          : (a && b ? T('tl_t_between', { name, a, b }) : a ? T('tl_t_above', { name, a }) : T('tl_t_below', { name, b }));
+      });
+    } else if (kind === 'state' && node.entity_id && (has('to') || has('from') || has('state'))) {
+      // a state shown as a value (added from "not listed"): "changes to [on]", "is [on]"
+      const name = names(node.entity_id);
+      s = own(() => {
+        if (cond) { const st = val('state'); return st ? T('tl_c_state', { name, state: st }) : null; }
+        const from = val('from'), to = val('to');
+        return from && to ? T('tl_t_from_to', { name, from, to }) : to ? T('tl_t_to', { name, to }) : from ? T('tl_t_from', { name, from }) : null;
+      });
+    } else if (kind === 'state' && node.entity_id && has('for')) {
+      // "has been off for 3 min", when the state is one word
+      const key = cond ? 'state' : 'to', st = one(node[key]);
+      if (st != null && !(key === 'to' && node.from != null)) { s = T('tl_state_for', { name: names(node.entity_id), state: st, f: val('for') }); forSaid = true; }
+    } else if (kind === 'time' && !cond) {
+      s = own(() => { const at = val('at'); return at ? T('tl_t_at', { at }) : null; });
+    } else if (kind === 'time') {
+      s = own(() => {
+        const a = val('after'), b = val('before'), w = a && b ? T('tl_c_window', { a, b }) : a ? T('tl_c_after', { a }) : b ? T('tl_c_before', { b }) : null;
+        const days = (Array.isArray(node.weekday) ? node.weekday : node.weekday != null ? [node.weekday] : []).filter((d) => typeof d === 'string').join(', ');
+        return w && days ? T('tl_c_days', { s: w, days }) : w;
+      });
+    }
+    if (s == null && r.sec === 'action' && !cond) {
+      if ('delay' in node) s = own(() => { const d = val('delay'); return d ? T('tl_a_delay', { d }) : null; });
+      else if ('wait_for_trigger' in node) {
+        const t = has('timeout') ? val('timeout') : null, n = Array.isArray(node.wait_for_trigger) ? node.wait_for_trigger.length : 1;
+        s = n === 1 ? (t ? T('tl_a_wait_one_max', { t }) : T('tl_a_wait_one')) : (t ? T('tl_a_wait_any_max', { t }) : T('tl_a_wait_any'));
+      } else if ('wait_template' in node) s = own(() => { const t = val('timeout'); return t ? T('tl_a_wait_tpl_max', { t }) : null; });
+      else if (isObj(node.repeat) && 'count' in node.repeat) s = own(() => { const n = val('count'); return n ? T('tl_a_repeat', { n }) : null; });
+    }
+  }
+  if (s == null) s = o.say(r);
+  // "for": how long it must have been so, said with the step (in words when it isn't shown)
+  if (!forSaid && fs.some((f) => f.key === 'for')) s = T('tl_for', { s, f: val('for') });
+  // every other value shown: after the sentence, each under its own name (a fade is "over 2 s")
+  fs.forEach((x, i) => {
+    if (used.has(i) || !shown(x)) return;
+    const v = TUNE_SLOT + i + TUNE_SLOT;
+    s += x.key === 'transition' ? T('tl_over', { v }) : T('tl_more', { label: o.label(x), v });
+  });
+  return s;
+}
+// a line's text and places in order: [{ text } | { i }]
+export function tuneLineParts(line) {
+  return String(line).split(TUNE_SLOT).map((x, i) => (i % 2 ? { i: +x } : { text: x })).filter((x) => 'i' in x || x.text);
 }

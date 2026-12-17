@@ -121,6 +121,8 @@ export function tplExplain(parsed, opts) {
   const src = parsed.source || '';
   const tags = parsed.tags || [];
   const nameOf = typeof o.nameOf === 'function' ? o.nameOf : () => null;
+  // (0.37.0) names given a value for this look (a run's trigger, values typed in): a step that reads only those has a value
+  const have = new Set(o.have || []);
   let count = 0;
   const known = new Map(); // a top-level name set so far → whether its value is known before the template runs
   const ent = (id) => { const n = nameOf(id); return n && n !== id ? `${n} (${id})` : id; };
@@ -217,6 +219,7 @@ export function tplExplain(parsed, opts) {
         if (n.node && n.node.t === 'Getattr' && isClause(n.node)) return n.node.attr === 'first' ? T('tpl_lc_not_first') : T('tpl_lc_not_last');
         if (n.node && n.node.t === 'Call' && n.node.node && n.node.node.t === 'Name' && isClause(n.node)) {
           const a = n.node.args || [], s0 = strArg(a[0]);
+          if (n.node.node.name === 'is_state' && a[1] && (a[1].t === 'List' || a[1].t === 'Tuple') && (a[1].items || []).length) return T('tpl_is_state_none_of', { name: ent(s0), states: a[1].items.map((x) => inline(x, cx)).join(', ') });
           if (n.node.node.name === 'is_state') return T('tpl_is_not_state', { name: ent(s0), state: a[1] ? inline(a[1], cx) : '' });
           if (n.node.node.name === 'has_value') return T('tpl_has_no_value', { name: ent(s0) });
         }
@@ -332,7 +335,11 @@ export function tplExplain(parsed, opts) {
       const s0 = strArg(a[0]);
       switch (fn.name) {
         case 'states': if (s0 && ENTITY_RE.test(s0)) return T('tpl_states', { name: ent(s0) }); break;
-        case 'is_state': if (s0) return T('tpl_is_state', { name: ent(s0), state: a[1] ? inline(a[1], cx) : '' }); break;
+        case 'is_state':
+          // (0.37.0) a list of states: any one of them
+          if (s0 && a[1] && (a[1].t === 'List' || a[1].t === 'Tuple') && (a[1].items || []).length) return T('tpl_is_state_one_of', { name: ent(s0), states: a[1].items.map((x) => inline(x, cx)).join(', ') });
+          if (s0) return T('tpl_is_state', { name: ent(s0), state: a[1] ? inline(a[1], cx) : '' });
+          break;
         case 'state_attr': if (s0 && strArg(a[1])) return T('tpl_state_attr', { attr: strArg(a[1]), name: ent(s0) }); break;
         case 'is_state_attr': if (s0 && strArg(a[1])) return T('tpl_is_state_attr', { attr: strArg(a[1]), name: ent(s0), value: a[2] ? inline(a[2], cx) : '' }); break;
         case 'has_value': if (s0) return T('tpl_has_value', { name: ent(s0) }); break;
@@ -375,7 +382,9 @@ export function tplExplain(parsed, opts) {
         default: break;
       }
       if (TPL_CATALOG.globals[fn.name]) {
-        const args = argsOf(n, cx);
+        // (0.37.0) a function inside another's brackets is said by its name alone: its words would land mid-sentence
+        const args = argsOf(n, Object.assign({}, cx, { inFn: true }));
+        if (cx.inFn) return `${fn.name}(${args})`;
         return args ? T('tpl_fn_of', { fn: fn.name, args, words: tplWord('globals', fn.name) }) : T('tpl_fn', { fn: fn.name, words: tplWord('globals', fn.name) });
       }
       return T('tpl_call', { fn: fn.name, args: argsOf(n, cx) });
@@ -559,6 +568,7 @@ export function tplExplain(parsed, opts) {
     let run = false, unknown = false;
     names.forEach((name) => {
       if (known.has(name)) { if (!known.get(name)) run = true; return; }
+      if (have.has(name)) return;
       if (RUN_VAR[name]) { run = true; return; }
       if (!isGlobal(name)) unknown = true;
     });
@@ -760,7 +770,18 @@ export function tplExplain(parsed, opts) {
   const root = parsed.tree;
   const cx = { top: true, local: false, locals: new Set(), anchor: 0, depth: 0 };
   const steps = (root.body || []).flatMap((n) => stmt(n, cx, 0));
-  return { ok: true, steps, summary: summarize(root, steps), sets: [...known.keys()] };
+  // (0.37.0) what it reads that only a run gives it (trigger, this, value …), and names nothing in it sets (a script's
+  // fields, an automation's variables): Explain asks for those
+  const made = new Set();
+  (function sets(x) {
+    if (!x || typeof x !== 'object') return;
+    if (Array.isArray(x)) { x.forEach(sets); return; }
+    if (x.t === 'Name' && x.ctx !== 'load') made.add(x.name);
+    if (x.t === 'Macro') { made.add(x.name); (x.args || []).forEach((a) => made.add(a.name)); }
+    kids(x).forEach(sets);
+  })(parsed.tree);
+  const needs = [...free(parsed.tree, null)].filter((n) => !made.has(n) && (RUN_VAR[n] || !isGlobal(n)) && !['loop', 'caller', 'varargs', 'kwargs', 'true', 'false', 'none', 'True', 'False', 'None'].includes(n));
+  return { ok: true, steps, summary: summarize(root, steps), sets: [...known.keys()], needs };
 }
 
 // one sentence for the whole template: what it gives

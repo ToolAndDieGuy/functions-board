@@ -28,14 +28,14 @@ test('ui', async ({ browser }) => {
     await page.waitForTimeout(500);
     await page.screenshot({ path: path.join(SHOTS, '10-welcome.png') });
     await fbq(page, '.empty.wel [data-act="import"]').click();
-    await fbq(page, '.modal [data-act="mgr-import-one"]').first().waitFor({ timeout: 15000 });
-    const txt = await fbq(page, '.modal').innerText();
-    const names = await page.locator('functions-board .modal input').evaluateAll((els) => els.map((e) => e.value).join('|'));
+    await fbq(page, '.page [data-act="mgr-import-one"]').first().waitFor({ timeout: 15000 });
+    const txt = await fbq(page, '.page').innerText();
+    const names = await page.locator('functions-board .page input').evaluateAll((els) => els.map((e) => e.value).join('|'));
     check('manager lists the filter group', /Filter/i.test(names) && /2 automations · 1 script · 2 helpers/.test(txt), names + ' / ' + txt.slice(-300));
-    await fbq(page, '.modal [data-act="mgr-import-one"]').first().click();
+    await fbq(page, '.page [data-act="mgr-import-one"]').first().click();
     await until(() => board(page).evaluate((el) => el._mgr && !el._mgr.busy && el._data.functions.length > 0), 10000);
-    await page.waitForTimeout(800);
-    await fbq(page, '.modal [data-act="close"], .modal [data-act="modal-cancel"]').first().click();
+    // (0.37.0: the import is a page; the first import done, it's left for the function imported)
+    await until(() => board(page).evaluate((el) => !el._page && !!el._model), 10000);
     await page.waitForTimeout(800);
     const cls2 = await board(page).evaluate((el) => el.shadowRoot.querySelector('.board').className);
     check('first-run state cleared after import', !/firstrun/.test(cls2), cls2);
@@ -62,6 +62,9 @@ test('ui', async ({ browser }) => {
     await fbq(page, '.toast:not([hidden])').waitFor({ timeout: 20000 }).catch(() => {});
     const toast = await fbq(page, '.toast').innerText().catch(() => '');
     check('migration toast shown', /Moved your functions/.test(toast), toast);
+    // (0.37.0) opened at the panel's own address the board shows Home: open the function, as a person would
+    await fbq(page, '.fns .fn').first().click();
+    await fbq(page, '.nodes .node').first().waitFor({ timeout: 20000 });
     await page.waitForTimeout(1500);
     const shared = await ws(page, { type: 'functions_board/get' });
     const L = shared.data.layouts && shared.data.layouts[label.label_id];
@@ -83,6 +86,8 @@ test('ui', async ({ browser }) => {
     const b = await session(browser, 'owner');
     await a.page.goto(BASE + '/functions');
     await b.page.goto(BASE + '/functions');
+    // (0.37.0) each opens on Home: both open the first function
+    await fbq(a.page, '.fns .fn').first().click(); await fbq(b.page, '.fns .fn').first().click();
     await fbq(a.page, '.nodes .node').first().waitFor({ timeout: 20000 });
     await fbq(b.page, '.nodes .node').first().waitFor({ timeout: 20000 });
     const before = await fbq(b.page, '.notes .note').count();

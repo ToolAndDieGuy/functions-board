@@ -1,7 +1,7 @@
 # Home health
 
-**Home health**, in the list's **Tools**, is what's worth a look across the whole home, where [Problems](problems.md)
-shows one function. None of it is an error by itself, and nothing in it means something is safe to remove.
+**Home health**, in the left column, is what's worth a look across the whole home, where [Problems](problems.md)
+shows one function. [Home](home.md) shows its counts. None of it is an error by itself, and nothing in it means something is safe to remove.
 [All the documentation](README.md).
 
 - [Opening it](#opening-it)
@@ -9,6 +9,7 @@ shows one function. None of it is an error by itself, and nothing in it means so
 - [Conflicts](#conflicts)
 - [What can't work as written](#what-cant-work-as-written)
 - [Templates](#templates)
+- [Templates not true in a while](#templates-not-true-in-a-while)
 - [Reading what's gone](#reading-whats-gone)
 - [Helpers nothing uses](#helpers-nothing-uses)
 - [Configuration](#configuration)
@@ -17,8 +18,10 @@ shows one function. None of it is an error by itself, and nothing in it means so
 
 ## Opening it
 
-**Tools → Home health** opens a dialog in sections. It reads everything once when it opens ("Looking through every
-automation, script, helper, flow and dashboard…") and changes nothing. Each line has:
+**Home health** in the left column opens its page (its address ends `/-/health`). Its sections are tabs, each with its
+count and an address of its own (`/-/health/conflicts`, `/-/health/templates`), so a link or a bookmark can point at
+one; on a phone the tabs are one list. It reads everything once when it opens ("Looking through every automation, script, helper, flow and
+dashboard…") and changes nothing. Pressing **Home health** again while it shows looks again. Each line has:
 
 - **Show** or **Problems**: the item on its function's board, or that function's problems;
 - **Open**, **Edit**, **Settings** or **Runs**: Home Assistant's own page for that item;
@@ -39,7 +42,7 @@ sent to your devices.
   else it found isn't known.
 
 **Do it after Home Assistant updates.** When the board sees that Home Assistant's version has changed since every
-function was last checked, the **Home health** button in Tools gets a dot, and the dialog says "Home Assistant was
+function was last checked, **Home health** in the left column gets a dot, and the page says "Home Assistant was
 updated from 2026.12.1 to 2026.12.2 since every function was last checked."
 
 A function with no saved checks has nothing to check. [Testing](testing.md) explains how to make good ones.
@@ -104,10 +107,46 @@ it never renders. It looks for:
   be looked up);
 - a filtered list counted before it's made a list, a list or mapping changed in place, `states.light.porch.state`
   (an error while the entity isn't loaded), and an entity it names that isn't there.
+- an attribute in a sum or compared with a number (`state_attr('light.porch', 'brightness') / 255`: an error whenever
+  the attribute is none, as a light's brightness is while it's off), and `map('float')` with no default (an error at
+  the first member with no value).
 
 A missing default (`| float` without one) isn't listed here: Template Studio says so where you write one. **Explain**
 on a row opens the template, its trap marked, with the fix Template Studio offers. Reading every template takes a
 moment; the section says so while it reads.
+
+## Templates not true in a while
+
+Under the templates, in the same tab: the templates Home Assistant hasn't seen true lately.
+
+- A **template binary sensor** that hasn't been on.
+- An **automation with a template trigger** that no template trigger has started (one that's turned off is left out).
+
+Each is listed after **a week**, and again after **a month**, with when it was last true ("Last true 8 d ago", or
+"Not true as far back as Home Assistant has kept"). It's an observation, not an error: a smoke alarm's template is
+meant to stay false. So each has a Dismiss, worded by what it does:
+
+- **Ask again at a month** (at a week): it's quiet until it has gone a month without being true.
+- **Dismiss until edited** (at a month): it stays quiet until its template is edited. Then it's listed again.
+
+Dismissals are shared by everyone who uses the board, since whether a template is meant to stay quiet is a fact about
+the home. **N dismissed** opens them, each with **Bring back**. **Explain** opens the template step by step.
+
+Where it comes from:
+
+- **The week** is read from what Home Assistant already keeps: the recorder's history of the sensor (ten days by
+  default), each automation's last run, and the logbook's note of what started a run ("… via template").
+- **The month** needs longer than the recorder keeps, so the integration listens and keeps three things itself: when
+  each template binary sensor last turned on, when each automation was last started by a template trigger, and when
+  it first saw each. So a month is counted from when you installed 0.37.0, not from before it.
+- A template counts only once it has existed for the whole week or month, and only as far back as something has been
+  watching it. One neither the recorder nor the integration has watched for a week isn't listed at all.
+- Template conditions and wait templates are left out: Home Assistant keeps nothing durable about them.
+
+The integration only listens for this; it changes nothing in Home Assistant. What it keeps is entity IDs and times, in
+`.storage/functions_board.tplwatch`. After updating to 0.37.0, this part shows once Home Assistant has been restarted.
+
+A function's own are also in its [Problems](problems.md#templates-not-true-in-a-while) list.
 
 ## Reading what's gone
 

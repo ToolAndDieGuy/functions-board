@@ -13,6 +13,24 @@ export const sectionsPart = {
        time, kept after; nothing on the whole board moves). Auto-arrange there lays them out again; a port's More goes to
        it on the whole board. Owns _secView.
        ====================================================================================================== */
+    // what this part plugs into the board (core's _plugs() says what each piece is for)
+    plug() {
+      return {
+        state: () => { this._secView = null; },
+        // sections (0.30.0)
+        actions: {
+          'sec-make': (el) => { this._secMake(el.dataset.fid); },
+          'sec-unmake': (el) => { this._secUnmake(el.dataset.fid); },
+          'sec-fold': (el) => { this._secFold(el.dataset.fid, true); },
+          'sec-unfold': (el) => { this._secFold(el.dataset.fid, false); },
+          'sec-add': (el) => { this._closeMenu(); if (this._sel) this._secAdd(this._sel, el.dataset.fid); },
+          'sec-out': () => { this._closeMenu(); if (this._sel) this._secOut(this._sel); },
+          'sec-open': (el) => { this._secOpen(el.dataset.fid); },
+          'sec-close': () => { this._secClose(); },
+          'sec-goto': () => { this._closeMenu(); if (this._sel) this._secLeaveTo(this._sel); },
+        },
+      };
+    },
     _secFrames() { const m = this._model; return m ? this._layout(m.label).frames.filter(isSection) : []; },
     _secFoldedIds() {
       const m = this._model, ids = m && this._data.ui.folded && this._data.ui.folded[m.label];

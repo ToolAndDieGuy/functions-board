@@ -1,33 +1,4 @@
-/* ---------- the board's parts (0.10.0) ----------
-   The board's class is in parts: each a block of its methods under a "part:" heading. A part's own state (owns)
-   is used only by its own methods and by its view's action table (table, in _actionTables); any other part asks
-   one of its methods. Everything not owned is the board's shared state (the part called core): what it knows
-   (the store and its maps), the open function and its model, the board's modes (a version tab, the sandbox, a run
-   lit on the board, an arrow being drawn) and the page. _init declares every piece of state and _relang clears
-   it. A static rule holds all this (tests/static.test.js). */
-export const PARTS = {
-  list: { owns: ['_findQ'], table: 'list' },
-  functions: { owns: ['_watch', '_fnIcon', '_fnColor'], table: 'create' },
-  manager: { owns: ['_mgr', '_pick'], table: 'manager' },
-  problems: { owns: ['_probs', '_checkRes', '_probScanning', '_chkEdit', '_probMore'], table: 'problems' },
-  tools: { owns: ['_pendingTest', '_tw', '_monSubs', '_monData', '_monCount', '_monKind', '_testLog', '_testOk', '_msgs', '_impactTok'], table: 'tools' },
-  debug: { owns: ['_dbg', '_dbgSel', '_dbgFlt', '_dbgScrolled', '_dbgSeq'], table: 'debug' },
-  arrows: { owns: ['_arw', '_tt'], table: 'arrows' },
-  sandbox: { owns: [], table: 'sandbox' },
-  builders: { owns: ['_bld'], table: 'builders' },
-  explain: { owns: ['_tx'], table: 'explain' },
-  wizard: { owns: ['_tsw'], table: 'wizard' },
-  versions: { owns: ['_verPending', '_verUrlDone', '_verSnaps', '_verDelPlan', '_verCmp'], table: 'versions' },
-  nodered: { owns: ['_nrCache', '_nrWait'] },
-  diagnostics: { owns: [] },
-  replace: { owns: ['_rep'], table: 'replace' },
-  snaps: { owns: ['_snr'], table: 'snaps' },
-  tune: { owns: ['_tune'], table: 'tune' },
-  health: { owns: ['_hh'], table: 'health' },
-  cause: { owns: ['_cz'], table: 'cause' },
-  sections: { owns: ['_secView'], table: 'sections' },
-  labels: { owns: ['_lm'], table: 'labels' },
-};
+// (the board's parts, what each owns, offers and uses: lib/registry.js, which nothing loads in the browser)
 
 // the board's action tables (one per view) as one map from a data-act name to its handler; a name in two tables
 // is a mistake (the later would silently win), so it throws

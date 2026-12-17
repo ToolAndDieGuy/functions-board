@@ -53,6 +53,17 @@ test('a11y', async ({ browser }) => {
     await audit(page, 'board', found);
     await fbq(page, '.pchip').click(); await fbq(page, '.drawer .probs .prow').first().waitFor({ timeout: 5000 });
     await audit(page, 'problems', found);
+    // (0.37.0) the function's Checks tab: one check that passes and one that fails, then none
+    await el(page, (b) => b._setChecks(b._data.ui.current, [{ id: 'a11ok', name: 'Door left open starts the timer', at: 1, start: {}, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'active' }] },
+      { id: 'a11bad', name: 'Expects the wrong thing', at: 1, start: {}, items: [], answers: [], steps: [{ op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'idle' }] }]));
+    await fbq(page, '.drawer .ibar.ifn [data-act="insp-tab"][data-v="checks"]').click();
+    await until(() => el(page, (b) => { const r = [...b._$.drawer.querySelectorAll('.fchk .ckr')]; return (r.length === 2 && r.every((x) => !x.classList.contains('ck-none'))) || null; }), 15000);
+    await audit(page, 'the function\'s panel, Checks', found);
+    await el(page, (b) => { b._setChecks(b._data.ui.current, []); b._checksDraw(); b._applyCheckProblems(b._data.ui.current); });
+    await page.waitForTimeout(300);
+    await audit(page, 'the function\'s panel, no checks', found);
+    await fbq(page, '.drawer .ibar.ifn [data-act="insp-tab"][data-v="problems"]').click();
+    await fbq(page, '.drawer .probs .prow').first().waitFor({ timeout: 5000 });
     // one dismissed: the header's Dismissed button and the dismissed list
     await fbq(page, '.drawer [data-act="pdis"]').first().click();
     await fbq(page, '.pdchip').waitFor({ timeout: 5000 });
@@ -66,6 +77,31 @@ test('a11y', async ({ browser }) => {
     await fbq(page, '[data-act="legend"]').first().click();
     await el(page, (b) => b._select('cover.garage_door')); await page.waitForTimeout(400);
     await audit(page, 'selected box', found);
+    // (0.37.0) the list: the same function as rows, a row selected with the box's bar in it, a search with nothing found,
+    // and narrow (where it's what a board opens on)
+    await fbq(page, '.viewsw [data-act="ol-view"][data-v="list"]').click(); await page.waitForTimeout(400);
+    await audit(page, 'list, a row selected', found);
+    await el(page, (b) => b._select(null));
+    await fbq(page, '.outline .olsort').selectOption('problems'); await page.waitForTimeout(200);
+    await audit(page, 'list, problems first', found);
+    await fbq(page, '.outline .olq').fill('zzz'); await page.waitForTimeout(300);
+    await audit(page, 'list, nothing found', found);
+    await fbq(page, '.outline [data-act="ol-clear"]').click();
+    await fbq(page, '.outline .olsort').selectOption('role');
+    await page.setViewportSize({ width: 412, height: 860 }); await page.waitForTimeout(500);
+    await el(page, (b) => b._select('cover.garage_door')); await page.waitForTimeout(300);
+    await audit(page, 'list on a narrow board', found);
+    // (0.37.0) the row's panel as a phone's sheet, two thirds high and the whole screen
+    await el(page, (b) => b._inspShow());
+    await fbq(page, '.drawer.sheet .ibar').waitFor({ timeout: 5000 }); await page.waitForTimeout(500);
+    await audit(page, 'the sheet on a narrow board', found);
+    await fbq(page, '.shgrip').click(); await page.waitForTimeout(400);
+    await audit(page, 'the sheet, the whole screen', found);
+    await fbq(page, '.shgrip').click(); await page.waitForTimeout(300);
+    await page.setViewportSize({ width: 1400, height: 860 }); await page.waitForTimeout(500);
+    await el(page, (b) => b._select(null));
+    await until(() => el(page, (b) => !b._dw.state || null), 5000);
+    await fbq(page, '.viewsw [data-act="ol-view"][data-v="board"]').click(); await page.waitForTimeout(300);
     // 0.23.0: selected frame overlay (8 handles + floating toolbar, and Move frame alone active state)
     await el(page, (b) => b._addFrame()); await page.waitForTimeout(300);
     await audit(page, 'selected frame', found);
@@ -99,23 +135,57 @@ test('a11y', async ({ browser }) => {
     await audit(page, 'bundle tray, Keep as frame focused', found);
     await el(page, (b, l) => b._open(l), lid);
     await fbq(page, '.nodes .node[data-key="cover.garage_door"]').waitFor({ timeout: 10000 });
-    for (const act of ['debug', 'runs', 'versions']) {
-      await fbq(page, `[data-act="${act}"]`).first().click();
-      await fbq(page, '.drawer .dhead').waitFor({ timeout: 5000 }); await page.waitForTimeout(1200);
-      await audit(page, act, found);
-      await el(page, (b) => b._closeDrawer());
-    }
-    // 0.24.0 the Tune panel, with a step switched off and a value edited; 0.29.0 both folds open, then Configure
+    // (0.37.0) the lenses. History: rows of every kind, a row picked (its step bar and Why?), one piece's runs with
+    // the earlier ones under their line, paused. Then Versions.
+    await fbq(page, '.tools [data-act="lens"][data-v="history"]').click();
+    await fbq(page, '.drawer .dtl').waitFor({ timeout: 5000 }); await page.waitForTimeout(1200);
+    await el(page, (b) => {
+      const t = Date.now(), rn = (x) => ({ domain: 'automation', item_id: 'x', run_id: x });
+      b._dbgAdd({ id: 'st:a11y', kind: 'state', t: t - 5000, key: 'cover.garage_door', state: 'open', by: { kind: 'user', text: 'Someone' } });
+      b._dbgAdd({ id: 'run:a11y1', kind: 'run', t: t - 4000, key: 'automation.garage_left_open', state: 'stopped', exec: 'error', err: 'Door not reachable', run: rn('a1') });
+      b._dbgAdd({ id: 'run:a11y2', kind: 'run', t: t - 3500, key: 'automation.garage_left_open', nt: true, run: rn('a2') });
+      b._dbgAdd({ id: 'run:a11y3', kind: 'run', t: t - 3000, key: 'automation.garage_left_open', state: 'running', run: rn('a3') });
+      b._dbgAdd({ id: 'run:a11y4', kind: 'run', t: t - 2500, key: 'automation.garage_left_open', state: 'stopped', exec: 'timeout', run: rn('a4') });
+      b._dbgAdd({ id: 'run:a11yold', kind: 'run', t: t - 30 * 3600000, key: 'automation.garage_left_open', state: 'stopped', exec: 'finished', old: true, run: rn('a5') });
+      b._dbgAdd({ id: 'call:a11y', kind: 'call', t: t - 1000, svc: 'cover.close_cover', ents: ['cover.garage_door'] });
+      b._renderDbg();
+    });
+    await audit(page, 'history', found);
+    await fbq(page, '.drawer .dtl .dbrow[data-id="st:a11y"]').click();
+    await fbq(page, '.drawer .dstep .tlbar').waitFor({ timeout: 5000 }); await page.waitForTimeout(900);
+    await audit(page, 'history, a row picked', found);
+    await el(page, (b) => { b._clearLit(); b._openDebug({ key: 'automation.garage_left_open', tab: 'run' }); });
+    await fbq(page, '.drawer .dtl .dbold').waitFor({ timeout: 5000 });
+    await audit(page, 'history, one piece and its runs', found);
+    await fbq(page, '.drawer .dpause [data-act="dbg-pause"]').click(); await page.waitForTimeout(300);
+    await audit(page, 'history, paused', found);
+    await el(page, (b) => b._closeDrawer());
+    // (0.37.0) the panel: a box's Overview, with its row of tabs
+    // (step 4) opened by selecting the box: its actions above the tabs
+    await el(page, (b) => { b._select('automation.garage_left_open'); b._inspShow(); });
+    await fbq(page, '.drawer .iacts').waitFor({ timeout: 5000 });
+    await fbq(page, '.drawer [data-act="insp-tab"][data-v="overview"]').click();
+    await fbq(page, '.drawer .ovw').waitFor({ timeout: 5000 }); await fbq(page, '.drawer .iacts').waitFor({ timeout: 5000 }); await page.waitForTimeout(700);
+    await audit(page, 'the panel, Overview', found);
+    await el(page, (b) => b._select(null));
+    await until(() => el(page, (b) => !b._dw.state || null), 5000);
+    await fbq(page, '.tools [data-act="lens"][data-v="versions"]').click();
+    await fbq(page, '.drawer .dhead').waitFor({ timeout: 5000 }); await page.waitForTimeout(1200);
+    await audit(page, 'versions', found);
+    await el(page, (b) => b._closeDrawer());
+    // 0.24.0 the Tune panel; 0.37.0 as sentences with knobs: every value shown (those not listed added), a step
+    // switched off from its menu, a value pinned
     await el(page, (b) => b._openTune(b._model.nodes.get('automation.garage_left_open')));
-    await fbq(page, '.drawer .tune .tvals').first().waitFor({ timeout: 8000 });
-    await el(page, (b) => { const o = b._tune.open || {}; if (!o.more) b._tuneFold('more'); if (!o.logic) b._tuneFold('logic'); });
-    await fbq(page, '.drawer .tune [data-act="tune-on"]').first().click(); await page.waitForTimeout(300);
-    await audit(page, 'tune', found);
-    await el(page, (b) => b._tuneCfg(true));
-    await el(page, (b) => { b._$.drawer.querySelector('.tcfg [data-act="tune-pin"][data-sig]').click(); });
+    await fbq(page, '.drawer .tune .tlines').first().waitFor({ timeout: 8000 });
+    await el(page, (b) => { const t = b._tune.cur.items[0]; b._tuneModel(t).fields.forEach((x) => b._tuneExtra(t.key).add(JSON.stringify(x.f.path))); b._tuneDraw(); });
+    await el(page, (b) => b._$.drawer.querySelector('.tune [data-act="tune-step"]').click());
+    await el(page, (b) => b._menuEl.querySelector('[data-act="tune-on"]').click());
+    await el(page, (b) => b._$.drawer.querySelector('.tune [data-act="tune-pin"][data-sig]').click());
     await page.waitForTimeout(300);
-    await audit(page, 'tune configure', found);
-    await el(page, (b) => { b._tunePinReset(); b._tuneCfg(false); b._tuneDiscard(); b._closeDrawer(); });
+    await audit(page, 'tune', found);
+    await el(page, (b) => b._$.drawer.querySelector('.tune [data-act="tune-step"]').click());
+    await audit(page, 'tune, a step\'s menu', found);
+    await el(page, (b) => { b._closeMenu(); const t = b._tune.cur.items[0]; b._tuneExtra(t.key).clear(); b._tuneDiscard(); const L = b._layout(b._model.label); delete L.pins; b._closeDrawer(); });
     // 0.31.0 the function's panel: a group, two values linked out of step, a preset, the preset's name field; then its Configure
     await el(page, async (b) => {
       const n = b._model.nodes.get('automation.garage_left_open'), t = await b._tuneItem(n), m = b._tuneModel(t);
@@ -142,17 +212,19 @@ test('a11y', async ({ browser }) => {
     await el(page, (b, l) => b._open(l), ml);
     await until(() => el(page, (b) => (b._model && b._model.nodes.has('automation.morning_lights_and_blinds')) || null), 10000);
     // (in Full manager, as the knob and the live control are; put back after)
-    await el(page, (b) => { b.__mode = b._fbMode; b._fbMode = 'full'; b._tune.open = { more: true }; return b._openTune(b._model.nodes.get('automation.morning_lights_and_blinds')); });
+    await el(page, (b) => { b.__mode = b._fbMode; b._fbMode = 'full'; return b._openTune(b._model.nodes.get('automation.morning_lights_and_blinds')); });
     await fbq(page, '.drawer .tune .tset .tlive').waitFor({ timeout: 8000 });
-    await fbq(page, '.drawer .tune [data-act="tune-mkset"]').first().waitFor({ timeout: 8000 });
     await audit(page, 'tune with a setting', found);
-    await fbq(page, '.drawer .tune [data-act="tune-mkset"]').first().click();
+    // the step's menu that has Make this a setting, then that view
+    const mk = await el(page, (b) => { for (const x of b._$.drawer.querySelectorAll('.tune [data-act="tune-step"]')) { x.click(); if (b._menuEl && b._menuEl.querySelector('[data-act="tune-mkset"]')) return true; b._closeMenu(); } return false; });
+    if (!mk) found.push('tune with a setting: no step offers Make this a setting');
+    else await el(page, (b) => b._menuEl.querySelector('[data-act="tune-mkset"]').click());
     await fbq(page, '.drawer .tmk .tmkf').waitFor({ timeout: 5000 }); await page.waitForTimeout(300);
     await audit(page, 'make this a setting', found);
-    await el(page, (b) => { b._tuneMkBack(); b._tune.open = {}; b._closeDrawer(); b._fbMode = b.__mode; delete b.__mode; });
+    await el(page, (b) => { b._tuneMkBack(); b._closeDrawer(); b._fbMode = b.__mode; delete b.__mode; });
     await el(page, (b, l) => b._open(l), lid);
     await fbq(page, '.nodes .node[data-key="cover.garage_door"]').waitFor({ timeout: 10000 });
-    await fbq(page, '.tools [data-act="sandbox"]').click();
+    await page.evaluate(() => { window.__fbSbxAll = false; }); await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
     await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
     await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });
     await fbq(page, '.drawer .sbent').selectOption('cover.garage_door');
@@ -172,7 +244,7 @@ test('a11y', async ({ browser }) => {
       return { out, dim: root.querySelectorAll('.node.dim').length };
     });
     check(`X2 no words on a box are faded with opacity, the sandbox's faded boxes included (${light ? 'light' : 'dark'})`, faded.dim > 0 && faded.out.length === 0, faded);
-    await fbq(page, '.drawer [data-act="chk-save"]').click(); await fbq(page, '.modal .ckdlg').waitFor();
+    await fbq(page, '.drawer .sbrec [data-act="chk-save"]').click(); await fbq(page, '.modal .ckdlg').waitFor();
     await audit(page, 'save a check', found);
     await fbq(page, '.modal [data-act="modal-cancel"]').first().click(); await el(page, (b) => b._closeDrawer());
     // 0.11.3: the notification builder, with a button
@@ -187,17 +259,40 @@ test('a11y', async ({ browser }) => {
       await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
     }
     // 0.25.0: Home health, with what the test home has (its helpers nothing uses, its configuration)
-    await el(page, (b) => b._hhOpen()); await fbq(page, '.modal .hhdlg .fbsec[data-key="runs"]').waitFor({ timeout: 10000 });
+    // (0.37.0: a page, its sections as tabs; on a tab with rows, and back to the board after)
+    await el(page, (b) => b._hhOpen()); await fbq(page, '.page .hhdlg .fbsec[data-key="runs"]').waitFor({ state: 'attached', timeout: 10000 });
     await audit(page, 'home health', found);
-    await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
+    await fbq(page, '.page .hhtabs [data-v="orph"]').click(); await page.waitForTimeout(300);
+    await audit(page, 'home health, helpers nothing uses', found);
+    // (0.37.0) the Templates tab, with one not true in a while and one dismissed
+    { const now = Date.now() / 1000, f = current.fake;
+      await f.setState('binary_sensor.a11y_quiet', 'off', { friendly_name: 'A11y quiet' }); await f.setState('binary_sensor.a11y_done', 'off', { friendly_name: 'A11y done' });
+      f.tplWatch = { since: now - 40 * 86400, sensors: { 'binary_sensor.a11y_quiet': { first: now - 40 * 86400, on: null }, 'binary_sensor.a11y_done': { first: now - 40 * 86400, on: null } }, autos: {}, dismissed: {} };
+      await el(page, (b) => b._hhOpen('tpl'));
+      await until(() => el(page, (b) => (b._hh && b._hh.res && b._hh.res.truth && b._hh.res.truth.list.length === 2) || null), 20000);
+      await fbq(page, '.page .fbsec[data-key="true"] .fbrow[data-key="tt-sensor|binary_sensor.a11y_done"] [data-act="tt-dismiss"]').click();
+      await until(() => el(page, (b) => b._hh.res.truth.dismissed.length === 1 || null), 8000);
+      await el(page, (b) => { b._$.page.querySelector('.ttdis').open = true; b._$.toast.hidden = true; });
+      await audit(page, 'home health, templates not true in a while', found);
+      f.tplWatch = null; await f.removeState('binary_sensor.a11y_quiet'); await f.removeState('binary_sensor.a11y_done'); }
+    await el(page, (b) => b._pageToBoard());
     // 0.36.0: the label manager: the list, a label's holders (one ticked), merging
-    await el(page, (b) => b._lmOpen()); await fbq(page, '.modal .lmdlg .fbsec[data-key="all"]').waitFor({ timeout: 10000 });
+    await el(page, (b) => b._lmOpen()); await fbq(page, '.page .lmdlg .fbsec[data-key="all"]').waitFor({ timeout: 10000 });
     await audit(page, 'labels', found);
-    await el(page, (b) => b._lmGo('one', b._data.functions[0])); await fbq(page, '.modal .lmdlg .lmpick').first().check();
+    await el(page, (b) => b._lmGo('one', b._data.functions[0])); await fbq(page, '.page .lmdlg .lmpick').first().check();
     await audit(page, 'labels: a label', found);
     await el(page, (b) => b._lmGo('merge', (b._labels.find((x) => !b._data.functions.includes(x.label_id)) || b._labels[0]).label_id));
     await audit(page, 'labels: merge', found);
-    await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
+    // 0.37.0: Snapshots (the list, putting one back) and Replace as pages
+    await el(page, async (b) => { await b._snaps.take('named', { name: 'Before' }); b._snapOpen(); });
+    await fbq(page, '.page .snapdlg [data-act="snap-plan"]').first().waitFor({ timeout: 10000 });
+    await audit(page, 'snapshots', found);
+    await fbq(page, '.page .snapdlg [data-act="snap-plan"]').first().click();
+    await until(() => el(page, (b) => (b._snr && b._snr.view === 'plan' && b._snr.plan) || null), 10000);
+    await audit(page, 'snapshots: put back', found);
+    await el(page, (b) => b._repOpen({ from: 'cover.garage_door' })); await fbq(page, '.page .repdlg .repbody').waitFor({ timeout: 8000 }); await page.waitForTimeout(400);
+    await audit(page, 'replace', found);
+    await el(page, (b) => b._pageToBoard());
     // 0.26.0: Why?, with a chain from a change back to a person, a run among it
     { const now = Date.now() / 1000, fake = current.fake;
       fake.logbook = [
@@ -207,6 +302,12 @@ test('a11y', async ({ browser }) => {
       await el(page, (b) => b._openCause('timer.garage_open'));
       await fbq(page, '.drawer .cause .czchain').waitFor({ timeout: 8000 });
       await audit(page, 'why', found);
+      // (0.37.0) a step back along it: the step's actions under it, what led to it lit, on the board and in the list
+      await fbq(page, '.drawer .tlbar [data-act="tl-back"]').click();
+      await audit(page, 'why, a step back', found);
+      await el(page, (b) => b._olSet('list'));
+      await audit(page, 'the list, a moment lit', found);
+      await el(page, (b) => { b._olSet('board'); b._clearLit(); });
       await el(page, (b) => b._closeDrawer()); }
     // 0.17.0: Template Studio's explainer, with steps and traps (one with a fix)
     await el(page, (b, t) => b._txOpen({ template: t }), require('../tpl/corpus.json').trap_not_a_list);
@@ -215,37 +316,42 @@ test('a11y', async ({ browser }) => {
     await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
     // 0.17.0: Template Studio, goals first: the goal cards, then a goal's questions (chips, rows, radio choices)
     await el(page, (b) => b._twOpen({}));
-    await fbq(page, '.modal .twdlg .twgoal').first().waitFor({ timeout: 8000 });
+    await fbq(page, '.page .twdlg .twgoal').first().waitFor({ timeout: 8000 });
     await audit(page, 'template studio goals', found);
     await el(page, (b) => b._twGoal('words'));
     await el(page, (b) => b._twEnt('cover.garage_door', true));
-    await fbq(page, '.modal .twdlg input[name="tw_wt_0"]').waitFor({ timeout: 8000 });
+    await fbq(page, '.page .twdlg input[name="tw_wt_0"]').waitFor({ timeout: 8000 });
     await audit(page, 'template studio words', found);
     await el(page, (b) => b._twGoal('message'));
-    await fbq(page, '.modal .twdlg input[name="tw_mt_0"]').waitFor({ timeout: 8000 });
+    await fbq(page, '.page .twdlg input[name="tw_mt_0"]').waitFor({ timeout: 8000 });
     await audit(page, 'template studio sentence', found);
-    await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
+    await el(page, (b) => b._pageToBoard());
     await fbq(page, '[data-act="about"]').first().click(); await page.waitForTimeout(500);
     await audit(page, 'about', found);
     await fbq(page, '.modal [data-act="diag"]').click(); await page.waitForTimeout(800);
     await audit(page, 'diagnostics', found);
     await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
-    await fbq(page, '.lfoot [data-act="import"]').click(); await page.waitForTimeout(1500);
+    // (0.37.0) Home: the page over the canvas, the column's navigation with its current place
+    await fbq(page, '.lnav [data-act="go-home"]').click(); await page.waitForTimeout(600);
+    await until(() => el(page, (b) => (b._loose && b._loose.list && !b._loose.busy) || null), 20000).catch(() => null);
+    await audit(page, 'home', found);
+    await fbq(page, '.fns .fn').first().click(); await page.waitForTimeout(1200);
+    await el(page, (b) => b._openManager('detect')); await page.waitForTimeout(1500);
     await audit(page, 'import', found);
-    await fbq(page, '.modal [data-act="modal-cancel"]').first().click().catch(() => {});
+    await el(page, (b) => b._pageToBoard());
     // 0.11.0: a group the import offers to merge with the garage, then merged (what it's made from, Separate)
     const BED = [['fba11ybed1', 'Bedtime: lights out', [{ action: 'light.turn_off', target: { entity_id: 'light.bed_light' } }, { action: 'lock.lock', target: { entity_id: 'lock.front_door' } }, { action: 'automation.turn_on', target: { entity_id: 'automation.garage_left_open' } }]],
       ['fba11ybed2', 'Bedtime: bedside glow', [{ action: 'light.turn_on', target: { entity_id: 'light.ceiling_lights' } }]]];
     for (const [id, alias, actions] of BED) await api(page, 'POST', `config/automation/config/${id}`, { alias, triggers: [{ trigger: 'time', at: '22:30:00' }], actions });
     await until(() => page.evaluate(() => !!document.querySelector('home-assistant').hass.states['automation.bedtime_bedside_glow']), 10000);
-    await fbq(page, '.lfoot [data-act="import"]').click();
-    await fbq(page, '.modal [data-act="mgr-rescan"]').click();
-    await fbq(page, '.modal [data-act="mgr-merge"]').first().waitFor({ timeout: 20000 });
+    await el(page, (b) => b._openManager('detect'));
+    await fbq(page, '.page [data-act="mgr-rescan"]').click();
+    await fbq(page, '.page [data-act="mgr-merge"]').first().waitFor({ timeout: 20000 });
     await audit(page, 'import, a merge offered', found);
-    await fbq(page, '.modal [data-act="mgr-merge"]').first().click();
-    await fbq(page, '.modal .cmade').first().waitFor();
+    await fbq(page, '.page [data-act="mgr-merge"]').first().click();
+    await fbq(page, '.page .cmade').first().waitFor();
     await audit(page, 'import, merged', found);
-    await fbq(page, '.modal [data-act="modal-cancel"]').first().click().catch(() => {});
+    await el(page, (b) => b._pageToBoard());
     page.allowFail.push(/^automation\/config$/);
     for (const [id] of BED) await api(page, 'DELETE', `config/automation/config/${id}`).catch(() => {});
     await api(page, 'DELETE', `config/automation/config/${PID}`).catch(() => {});
@@ -301,13 +407,13 @@ test('a11y', async ({ browser }) => {
   const after = await until(async () => { const f = await focused(page); return f && f.act ? f : null; }, 2000);
   check('K5 Escape closes it and focus goes back to the button that opened it', (await el(page, (b) => b._$.modal.hidden)) && !!after && after.act === 'about', after);
   // a drawer opened from the toolbar: focus back to that button
-  await fbq(page, '[data-act="runs"]').first().focus();
+  await fbq(page, '[data-act="lens"][data-v="history"]').first().focus();
   await page.keyboard.press('Enter');
-  await fbq(page, '.drawer .runs').waitFor({ timeout: 5000 }); await page.waitForTimeout(300);
+  await fbq(page, '.drawer .dtl').waitFor({ timeout: 5000 }); await page.waitForTimeout(300);
   const inRuns = await focused(page);
   await page.keyboard.press('Escape'); await page.waitForTimeout(300);
   const fromRuns = await focused(page);
-  check('K6 a drawer opened from the toolbar takes focus, and Escape gives it back to that button', !!inRuns && inRuns.inDrawer && !!fromRuns && fromRuns.act === 'runs', { inRuns, fromRuns });
+  check('K6 a drawer opened from the toolbar takes focus, and Escape gives it back to that button', !!inRuns && inRuns.inDrawer && !!fromRuns && fromRuns.act === 'lens', { inRuns, fromRuns });
 
   // N: what's read out
   const names = await el(page, (b) => [...b.shadowRoot.querySelectorAll('.nodes .node')].map((n) => ({ label: n.getAttribute('aria-label') || '', name: (n.querySelector('.name') || {}).textContent || '' })));
@@ -327,7 +433,7 @@ test('a11y', async ({ browser }) => {
 
   // M: less motion
   const flowAt = async () => {
-    await fbq(page, '.tools [data-act="sandbox"]').click();
+    await page.evaluate(() => { window.__fbSbxAll = false; }); await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
     await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
     await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });
     await fbq(page, '.drawer .sbent').selectOption('cover.garage_door');

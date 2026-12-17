@@ -60,7 +60,7 @@ Configure**, in **What the board may change**:
 | File pieces under a category when importing | yes | yes |
 | **Pause** and **Resume** a function's automations; **Turn off** a quiet automation | yes | yes |
 | Open Home Assistant's own editors to make and edit automations, scripts and helpers | yes | yes |
-| Save from the board's own tools: Tune, the arrow editor, the notification builder, Template Studio, recipes | no | yes |
+| Save from the board's own tools: Edit, the arrow editor, the notification builder, Template Studio, recipes | no | yes |
 | Delete automations, scripts, helpers, scenes and functions | no | yes |
 | Run tests that change your home for real | no | yes |
 | Make a saved version active, put a snapshot back, Replace an entity or device | no | yes |
@@ -125,10 +125,11 @@ it to.
    in it, with arrows for how they work together: **orange** arrows set something off, **blue** ones change
    something, **aqua** ones run a script, and **grey dashed** ones are checks and reads. Open the **Key** at the
    bottom left to see every mark explained.
-2. **Click a box.** Everything it depends on and everything it sets off lights up, and the rest fades. A bar appears
-   above it with **Edit**, **Tune**, **Runs** and **More**.
-3. **Double-click an automation** (or press **Edit**): Home Assistant's own editor opens beside the board. Save
-   there as you always do; the board follows the change.
+2. **Click a box.** Everything it depends on and everything it sets off lights up, and the rest fades. Its panel opens
+   beside the board, with **Open in Home Assistant**, **Turn off**, **Test** and **More**, and its tabs.
+3. **Double-click an automation**: its **Edit** tab opens, with what it does step by step. Change a value in place,
+   or open a step to change it in Home Assistant's own editor, then **Save**. **Open in Home Assistant** is the whole
+   automation in Home Assistant's editor, beside the board; the board follows what you save there.
 4. **Press Runs** in the toolbar to see every run in the function. Pick one and the arrows it actually used light
    up.
 5. **Open the Sandbox** from the toolbar. Change a state (open a door, turn on a switch), and watch what the function

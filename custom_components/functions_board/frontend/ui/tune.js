@@ -1,5 +1,15 @@
-import { actSummary, applyChanges, btn, canon, condSummary, durLike, durParts, durSecs, errText, esc, fmtDiffDur, helpBtn, HELPER_TUNE, helperAttrs, humanize, linkSets, P, panelBuckets, pathKey, pinIndex, presetMatch, row, section, seg, settingFixed, settingHelper, settingPlan, settingRef, settingSlug, settingValue, T, tag, toggle, toList, trigSummary, TUNE_MODES, tuneBpFields, tuneEdits, tuneGet, tuneHelperFields, tuneKindOf, tuneLike, tuneNorm, tunePut, tuneSame, tuneSet, tuneSteps, tuneToggle, uid } from '../lib/index.js';
+import { actSummary, applyChanges, btn, canon, condSummary, diffConfigs, DUR_UNIT, durLike, durOne, durParts, durSecs, errText, esc, fmtDiffDur, flowValues, helpBtn, HELPER_TUNE, HELPER_PLATFORMS, helperAttrs, humanize, linkSets, P, panelBuckets, pathKey, pinIndex, presetMatch, row, SEC_KIND, section, seg, settingFixed, settingHelper, settingPlan, settingRef, settingSlug, settingValue, STEP_SELECTOR, stepAdd, stepCanMove, stepMove, stepMoveTo, stepPut, stepSame, stepTake, T, tag, toList, trigSummary, TUNE_MODES, tuneBpFields, tuneEdits, tuneGet, tuneHelperFields, tuneKindOf, tuneLike, tuneLine, tuneLineParts, tuneMain, tuneNorm, tuneOffered, tunePut, tuneSame, tuneSet, tuneSteps, tuneToggle, tuneUnit, uid } from '../lib/index.js';
 
+// how many of a part's values the function's Tune shows before any is pinned
+const TUNE_MAIN = 4;
+// how many steps and values the function's Find lists at most
+const FIND_MAX = 12;
+// a step that has others beside it in a list can be dragged among them
+const stepCanDrag = (cfg, path) => stepCanMove(cfg, path, -1) || stepCanMove(cfg, path, 1);
+// a copy of a step (or any plain value) to hand to Home Assistant's own elements
+const copy = (v) => (v && typeof v === 'object' ? JSON.parse(JSON.stringify(v)) : v);
+// the translations Home Assistant's own step editor reads its words from (its pages load them when they open)
+const STEP_WORDS = ['services', 'triggers', 'conditions', 'device_automation', 'selector'];
 // what a Replace can take on (a step naming one of these opens Replace on it)
 const BROKEN = new Set(['e_missing', 'e_notloaded', 'e_disabled', 'e_unavail', 'd_missing', 'd_disabled']);
 // the words a value's field is labelled with (a service's data is labelled with its own key); every key written out, as
@@ -8,7 +18,7 @@ const FIELD_WORDS = {
   for: () => T('tune_f_for'), delay: () => T('tune_f_delay'), timeout: () => T('tune_f_timeout'), above: () => T('tune_f_above'), below: () => T('tune_f_below'),
   to: () => T('tune_f_to'), from: () => T('tune_f_from'), state: () => T('tune_f_state'), at: () => T('tune_f_at'), after: () => T('tune_f_after'),
   before: () => T('tune_f_before'), offset: () => T('tune_f_offset'), count: () => T('tune_f_count'), alias: () => T('tune_f_alias'), description: () => T('tune_f_desc'),
-  mode: () => T('tune_f_mode'), max: () => T('tune_f_max'), value_template: () => T('tune_f_tpl'), wait_template: () => T('tune_f_wait_tpl'),
+  mode: () => T('tune_f_mode'), max: () => T('tune_f_max'), icon: () => T('tune_f_icon'), value_template: () => T('tune_f_tpl'), wait_template: () => T('tune_f_wait_tpl'),
 };
 // a helper's settings, as its Home Assistant dialog names them
 const HELPER_WORDS = {
@@ -27,6 +37,10 @@ const HEADS = {
 const SECS = {
   triggers: [() => T('tune_s_when'), () => T('tune_none_when')], conditions: [() => T('tune_s_if'), () => T('tune_none_if')], actions: [() => T('tune_s_then'), () => T('tune_none_then')],
 };
+// a step's value in the "not listed" menu, said for what it is
+const ADD_WORDS = {
+  to: () => T('tune_addw_to'), from: () => T('tune_addw_from'), state: () => T('tune_addw_state'), offset: () => T('tune_addw_offset'),
+};
 const MODES = {
   single: [() => T('tune_mode_single'), () => T('tune_mode_single_t')], restart: [() => T('tune_mode_restart'), () => T('tune_mode_restart_t')],
   queued: [() => T('tune_mode_queued'), () => T('tune_mode_queued_t')], parallel: [() => T('tune_mode_parallel'), () => T('tune_mode_parallel_t')],
@@ -42,10 +56,14 @@ export const tunePart = {
        passes through untouched; adding, moving or deleting steps is Home Assistant's editor's. Owns _tune (PARTS):
        { cur: what's open ({ mode: one | fn, label, items }), drafts: unsaved changes by entity id (kept while the
        drawer shows something else, until saved or discarded), bps: blueprints read, seq, review: the change list open,
-       cfg: Configure open (one component's pins), open: { more, logic } the folded parts shown (kept between openings) }.
+       cfg: Arrange open (the function's), extra: values added from "not listed" }.
        An item is { key, kind: logic | helper, dom, id, name, base, draft, ro, meta, stale, bp }.
-       0.29.0 (Quick Tune): one component opens on its pinned values (else the values worth tuning, _tuneSuggest), the
-       rest folded under More values and What it does; Configure chooses, orders and names the pins.
+       0.29.0 (Quick Tune) was pinned values first, the rest folded, and a Configure screen per component; 0.37.0 (the
+       Tune rework) replaced it: one component reads as what it does, When / Only if / Then, each step a sentence with a
+       control where each number or time is (lib/tune.js tuneLine, tuneOffered), its unit after it, a pin after each
+       value and the step's own menu (switch it off, Explain, Replace, Make this a setting); anything else is added from
+       "not listed" (S.extra: by component, the paths added, for as long as the page is open). The function's Tune is
+       never empty: what's pinned, then each other part's main values (tuneMain), each with a pin.
        0.31.0 (the function editor): the function's Tune is its control panel. Its pins in groups of the person's own
        (layout.panel.groups; with none, by component), linked values (pins with one link id are one control, said out of
        step when their values differ) and presets (layout.panel.presets: named values, put into the unsaved changes by
@@ -57,20 +75,92 @@ export const tunePart = {
        plan, form, back }); Make it fixed again writes the helper's value back, then offers to delete a helper nothing
        else uses (the board's own Delete, with its Undo).
        ====================================================================================================== */
+    // what this part plugs into the board (core's _plugs() says what each piece is for)
+    plug() {
+      return {
+        state: () => { this._tune = { cur: null, drafts: new Map(), bps: new Map(), extra: new Map(), open: new Map(), seq: 0 }; },
+        // the Tune panel (0.24.0)
+        actions: {
+          'tune-on': (el) => { this._tuneOn(el); },
+          'tune-choice': (el) => { this._tuneChoice(el); },
+          'tune-pin': (el) => { this._tunePin(el); },
+          'tune-open': (el) => { this._tuneReopen(el.dataset.k); },
+          'tune-review': () => { this._tuneReview(); },
+          'fn-tune': (el, { need }) => { if (need()) { if (this._dw.is('tune') && this._dw.state.fn) this._closeDrawer(); else this._openFnTune(); } },
+          'tune-tpl': (el) => { this._tuneExplain(el); },
+          'tune-rep': (el) => { this._closeMenu(); this._repOpen({ from: el.dataset.ref }); },
+          'tune-ha': () => { this._tuneHA(); },
+          'tune-try': () => this._tuneTry(),
+          'tune-discard': () => { this._tuneDiscard(); },
+          'tune-save': () => this._tuneSave(),
+          'tune-back': () => { this._tuneReopen(this._dw.state && this._dw.state.tune); },
+          'tune-cfg': () => { this._tuneCfg(true); },
+          'tune-sug': () => { const c = this._tune.cur; if (c && c.mode === 'fn') { this._setFlt(c.label, 'tunesug', !this._flt(c.label).tunesug); this._tuneDraw(); const b = this._$.drawer.querySelector('[data-act="tune-sug"]'); if (b) b.focus(); } },
+          'tune-cfg-back': () => { this._tuneCfg(false); },
+          'tune-cfg-reset': () => { this._tunePinReset(); },
+          'tune-up': (el) => { this._tunePinMove(el, -1); },
+          'tune-down': (el) => { this._tunePinMove(el, 1); },
+          'tune-step': (el) => { this._tuneStepMenu(el); },
+          'tune-st-open': (el) => { this._tuneStepToggle(el); },
+          'tune-st-pin': (el) => { this._closeMenu(); this._tunePin(el); },
+          'tune-pins': (el) => { this._tunePinsMenu(el); },
+          'tune-bp-ask': (el) => { this._tune.take = this._tune.take === el.dataset.k ? null : el.dataset.k; this._tuneDraw(); },
+          'tune-bp-take': (el) => this._tuneBpTake(el),
+          'tune-st-up': (el) => { this._tuneStepDo(el, 'up'); },
+          'tune-st-down': (el) => { this._tuneStepDo(el, 'down'); },
+          'tune-st-dup': (el) => { this._tuneStepDo(el, 'dup'); },
+          'tune-st-del': (el) => { this._tuneStepDo(el, 'del'); },
+          'tune-add': (el) => { this._tuneAddMenu(el); },
+          'tune-add-val': (el) => { this._tuneAddVal(el); },
+          'tune-link-same': (el) => { this._tuneLinkSame(el); },
+          'tune-unlink': (el) => { this._tuneUnlink(el); },
+          'tune-pre': (el) => { this._tunePresetMenu(el); },
+          'tune-pre-new': () => { this._tunePresetNew(); },
+          'tune-pre-ok': () => { this._tunePresetOk(); },
+          'tune-pre-cancel': () => { this._tunePresetCancel(); },
+          'tune-pre-apply': (el) => { this._tunePresetApply(el.dataset.id); },
+          'tune-pre-update': (el) => { this._tunePresetUpdate(el.dataset.id); },
+          'tune-pre-rename': (el) => { this._tunePresetRename(el.dataset.id); },
+          'tune-pre-del': (el) => { this._tunePresetDel(el.dataset.id); },
+          'tune-gadd': () => { this._tuneGroupAdd(); },
+          'tune-gsec': () => { this._tuneGroupSecs(); },
+          'tune-gup': (el) => { this._tuneGroupMove(el, -1); },
+          'tune-gdown': (el) => { this._tuneGroupMove(el, 1); },
+          'tune-gdel': (el) => { this._tuneGroupDel(el); },
+          'tune-mkset': (el) => { this._tuneMk(el); },
+          'tune-mk-back': () => { this._tuneMkBack(); },
+          'tune-mk-try': () => this._tuneMkTry(),
+          'tune-mk-ok': () => this._tuneMkApply(),
+          'tune-unset': (el) => this._tuneUnset(el),
+        },
+        change: (t) => this._tuneChange(t),
+        input: (t) => this._tuneInput(t),
+        leave: { tune: (st, next) => this._tuneLeave(st, next) },
+      };
+    },
     _tuneState() { return this._tune; },
     _tuneDirty(t) { return !!t && !!t.base && !t.ro && tuneEdits(t.base, t.draft).length > 0; },
     // a box that has something to tune: an automation or script, or a helper made in the UI of a kind with settings
     _canTune(n) {
       if (!n || n.kind === 'nodered' || n.kind === 'tool' || n.key.includes(':')) return false;
       if (n.domain === 'automation' || n.domain === 'script') return true;
-      return !!HELPER_TUNE[n.domain] && this._entMap.has(n.key);
+      return (!!HELPER_TUNE[n.domain] && this._entMap.has(n.key)) || !!this._tuneEntryOf(n);
+    },
+    // (0.37.0b10) a helper set up through a form in Settings (a template, a group, a threshold …): its entry's id. Its
+    // settings are edited in Home Assistant's own options form for it, here
+    _tuneEntryOf(n) {
+      const reg = n && !n.key.includes(':') ? this._entMap.get(n.key) : null;
+      return reg && reg.config_entry_id && HELPER_PLATFORMS.has(reg.platform) && !HELPER_TUNE[n.domain] ? reg.config_entry_id : null;
     },
     // ---- reading what's tuned
     async _tuneHelperRead(dom, id) {
       const list = await this._ws({ type: dom + '/list' }, { optional: 'a helper\'s settings, read to tune them', fallback: null });
       return (list || []).find((x) => String(x.id) === String(id)) || null;
     },
-    _tuneRead(t) { return t.kind === 'helper' ? this._tuneHelperRead(t.dom, t.id) : this._readStoredConfig(t.dom, t.id); },
+    _tuneRead(t) {
+      if (t.kind === 'entry') return this._w.flowRead(t.entry, { optional: 'a helper\'s settings, read again to see if they changed elsewhere', fallback: null }).then((r) => (r ? r.values : null));
+      return t.kind === 'helper' ? this._tuneHelperRead(t.dom, t.id) : this._readStoredConfig(t.dom, t.id);
+    },
     // one component, with its unsaved changes from before if there are any (over what they were made on: changed since,
     // it's stale and can't be saved over the new config)
     async _tuneItem(n) {
@@ -84,6 +174,14 @@ export const tunePart = {
         if (!base && !ro) { base = await this._fetchConfig(n.key); ro = 'yaml'; }
         const meta = base && base.use_blueprint ? await this._tuneBlueprint(dom, base.use_blueprint.path) : null;
         t = { key: n.key, kind: 'logic', dom, id, name: n.name, base, draft: base, ro, meta, stale: false, bp: !!(base && base.use_blueprint) };
+      } else if (this._tuneEntryOf(n)) {
+        // its options form, opened to read it and given up (nothing changes): the form's fields and what they hold
+        const entry = this._tuneEntryOf(n), reg = this._entMap.get(n.key);
+        const f = this._ver ? null : await this._w.flowOpen({ entryId: entry }, { optional: 'a helper whose options form can\'t be opened says so in its panel', fallback: null });
+        if (f) await this._w.flowClose(f);
+        const form = !!f && f.step && f.step.type === 'form' && Array.isArray(f.schema) && f.schema.length > 0;
+        const base = form ? flowValues(f.schema).values : null;
+        t = { key: n.key, kind: 'entry', dom: reg.platform, id: entry, entry, name: n.name, base, draft: base, schema: form ? f.schema : null, step: form ? f.step.step_id : '', ro: null, meta: null, stale: false, bp: false, why: f && !form ? 'pages' : '' };
       } else {
         const reg = this._entMap.get(n.key), id = reg && reg.unique_id;
         let base = id ? await this._tuneHelperRead(dom, id) : null, ro = this._ver ? 'version' : null;
@@ -95,7 +193,7 @@ export const tunePart = {
         }
         t = { key: n.key, kind: 'helper', dom, id, name: n.name, base, draft: base, ro, meta: null, stale: false, bp: false };
       }
-      if (kept && t.base && !t.ro) { t.draft = kept.draft; if (canon(kept.base) !== canon(t.base)) { t.stale = true; t.base = kept.base; } }
+      if (kept && t.base && !t.ro) { t.draft = kept.draft; if (kept.rekeys) t.rekeys = kept.rekeys; if (canon(kept.base) !== canon(t.base)) { t.stale = true; t.base = kept.base; } }
       return t;
     },
     async _tuneBlueprint(dom, path) {
@@ -111,7 +209,8 @@ export const tunePart = {
       this._capture = null;
       const st = this._dw.open('tune', { key: n.key });
       const label = (this._data && this._data.ui.current) || (this._model && this._model.label);
-      this._tuneLoading(n.name);
+      this._inspAt(n.key, 'tune');
+      this._tuneLoading(n.name, n.key);
       const seq = ++S.seq, t = await this._tuneItem(n);
       if (!this._dw.current(st) || seq !== S.seq) return;
       S.cur = { mode: 'one', label, items: [t] };
@@ -122,16 +221,17 @@ export const tunePart = {
       S.keepMk = false;
       this._tuneDraw();
     },
-    // the function's pinned values, from every component they're in
+    // the function's Tune: every part that can be tuned is read (its pinned values, and each other part's main ones)
     async _openFnTune() {
       const S = this._tuneState(), label = this._data.ui.current;
       if (!label || !this._model) return;
       this._closeMenu();
       this._capture = null;
       const st = this._dw.open('tune', { fn: label });
-      this._tuneLoading(T('tune_fn_title', { fnName: this._fnName(label) }));
+      this._tuneLoading(this._fnName(label));
       const seq = ++S.seq;
-      const keys = [...new Set(this._tunePins(label).map((p) => p.k))].filter((k) => this._model.nodes.has(k) && this._canTune(this._model.nodes.get(k)));
+      // (a setup-flow helper's form is opened only in its own Edit: reading it means opening its options flow)
+      const keys = [...this._model.nodes.values()].filter((n) => this._canTune(n) && !this._tuneEntryOf(n)).map((n) => n.key);
       const items = await Promise.all(keys.map((k) => this._tuneItem(this._model.nodes.get(k))));
       if (!this._dw.current(st) || seq !== S.seq) return;
       S.cur = { mode: 'fn', label, items: items.filter((t) => t.base) };
@@ -144,10 +244,11 @@ export const tunePart = {
       S.preset = null;
       this._tuneDraw();
     },
-    _tuneLoading(title) {
+    // key: the one box it is the Tune tab of (none for the function's)
+    _tuneLoading(title, key) {
       const d = this._$.drawer;
       d.hidden = false;
-      this._put(d, `<div class="dhead"><span class="dtitle">${esc(title)}</span>${helpBtn('tune', T('tune_btn'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div><div class="tune"><div class="muted pad">${T('reading_configs')}</div></div>`);
+      this._put(d, `<div class="dhead"><span class="dtitle">${esc(title)}</span>${helpBtn('edit', T('tune_btn'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>${key ? this._inspBarHtml(key, 'tune') : this._inspFnBarHtml('tune')}<div class="tune"><div class="muted pad">${T('reading_configs')}</div></div>`);
       this._fitLitbar();
     },
     // ---- words
@@ -184,27 +285,21 @@ export const tunePart = {
     },
     _tuneWord(key) { return FIELD_WORDS[key] ? FIELD_WORDS[key]() : humanize(key); },
     _tuneLabel(t, f) {
-      if (f.kind === 'bp') return f.name;
+      if (f.kind === 'bp' && f.name) return f.name;
       if (t.kind === 'helper') return HELPER_WORDS[f.key] ? HELPER_WORDS[f.key]() : humanize(f.key);
       const svf = f.svc && this._tuneSvc(f.svc);
       return (svf && svf.field(f.key)) || this._tuneWord(f.key);
     },
-    // an item's steps and values: { st, rows, fields: [{ f, ctx, set, off }] } (ctx: the step's sentence, said under a
-    // value; set: a setting (name, description, mode); off: its step is switched off)
+    // an item's steps and values: { st, rows, fields: [{ f, r, ctx, set, off }] } (r: the step a value is in, none for a
+    // setting, a blueprint's input or a helper's; ctx: that step's sentence; set: a setting (name, description, mode);
+    // off: its step is switched off)
     _tuneModel(t) {
-      if (t.kind === 'helper') return { st: null, rows: [], fields: tuneHelperFields(t.dom, t.draft).map((f) => ({ f, ctx: '', set: f.key === 'name', off: false })) };
-      const st = tuneSteps(t.draft, t.dom), rows = [], fields = st.settings.map((f) => ({ f, ctx: '', set: true, off: false }));
-      st.groups.forEach((g) => g.rows.forEach((r) => { if (r.head) return; rows.push(r); const ctx = this._tuneSentence(r); r.fields.forEach((f) => fields.push({ f, ctx, set: false, off: !r.on })); }));
-      if (st.bp) tuneBpFields(t.draft, t.meta).forEach((f) => fields.push({ f, ctx: '', set: false, off: false }));
+      if (t.kind === 'entry') return { st: null, rows: [], fields: [] };
+      if (t.kind === 'helper') return { st: null, rows: [], fields: tuneHelperFields(t.dom, t.draft).map((f) => ({ f, r: null, ctx: '', set: f.key === 'name', off: false })) };
+      const st = tuneSteps(t.draft, t.dom), rows = [], fields = st.settings.map((f) => ({ f, r: null, ctx: '', set: true, off: false }));
+      st.groups.forEach((g) => g.rows.forEach((r) => { if (r.head) return; rows.push(r); const ctx = this._tuneSentence(r); r.fields.forEach((f) => fields.push({ f, r, ctx, set: false, off: !r.on })); }));
+      if (st.bp) tuneBpFields(t.draft, t.meta).forEach((f) => fields.push({ f, r: null, ctx: '', set: false, off: false }));
       return { st, rows, fields };
-    },
-    // the values worth tuning when nothing's pinned: a blueprint's inputs, a helper's settings (not its name), else
-    // the times, durations and numbers of its steps (switched on), six at most; with none, its steps' first four values
-    _tuneSuggest(t, m) {
-      const vals = m.fields.filter((x) => !x.set && !x.off);
-      if (t.kind === 'helper' || t.bp) return vals.slice(0, 6);
-      const num = vals.filter((x) => ['duration', 'number', 'time', 'setting'].includes(x.f.kind));
-      return (num.length ? num : vals).slice(0, num.length ? 6 : 4);
     },
     _tuneItemOf(k) { const c = this._tune && this._tune.cur; return c ? c.items.find((t) => t.key === k) || null : null; },
     _tuneFieldOf(t, pk) { const m = t && t.base ? this._tuneModel(t) : null; const x = m && m.fields.find(({ f }) => pathKey(f.path) === pk); return x ? x.f : null; },
@@ -240,7 +335,7 @@ export const tunePart = {
       this._tunePinEdit(was ? T('tune_unpin_step') : T('tune_pin_step'), (pins) => {
         const i = pins.findIndex((p) => p.k === k && p.sig === sig);
         if (i >= 0) pins.splice(i, 1); else pins.push({ k, sig });
-      }, { sel: '[data-act="tune-pin"]', is: (b) => b.dataset.k === k && b.dataset.sig === sig });
+      }, { sel: '[data-act="tune-pin"],[data-act="tune-pins"]', is: (b) => b.dataset.k === k && (b.dataset.sig === sig || (!!el.dataset.p && b.dataset.act === 'tune-pins' && b.dataset.p === el.dataset.p)) });
     },
     // up or down among this component's own pins (the function's Tune shows them in this order too); the focus stays on
     // the button pressed, or on the other one when that's off now (at the top or the bottom)
@@ -269,12 +364,8 @@ export const tunePart = {
       }, null);
     },
     _tunePinReset() {
-      const c = this._tune.cur, t = c && c.items[0];
-      if (c && c.mode === 'fn') { this._tunePanelEdit(T('tune_cfg_reset_fn_step', { fnName: this._fnName(c.label) }), (pins) => { pins.length = 0; }, { sel: '[data-act="tune-cfg-back"]', is: () => true }); return; }
-      if (!t) return;
-      this._tunePinEdit(T('tune_cfg_reset_step', { name: t.name }), (pins) => {
-        for (let i = pins.length - 1; i >= 0; i--) if (pins[i].k === t.key) pins.splice(i, 1);
-      }, { sel: '[data-act="tune-cfg-back"]', is: () => true });
+      const c = this._tune.cur;
+      if (c && c.mode === 'fn') this._tunePanelEdit(T('tune_cfg_reset_fn_step', { fnName: this._fnName(c.label) }), (pins) => { pins.length = 0; }, { sel: '[data-act="tune-cfg-back"]', is: () => true });
     },
     _tuneCfg(on) {
       const S = this._tuneState();
@@ -286,29 +377,49 @@ export const tunePart = {
       const to = this._$.drawer.querySelector(on ? '.dhead [data-act="tune-cfg-back"]' : '.tune [data-act="tune-cfg"]');
       if (to) to.focus();
     },
-    _tuneFold(which) {
-      const S = this._tuneState();
-      S.open = Object.assign({}, S.open, { [which]: !(S.open && S.open[which]) });
-      this._tuneDraw();
-    },
-    // Runs (an automation's or script's), History (a helper's): the drawer moves on, unsaved changes kept as on leaving
-    _tuneRuns() {
-      const c = this._tune && this._tune.cur, t = c && c.items[0];
-      if (!t) return;
-      if (t.kind === 'helper') this._moreInfo(t.key, 'history'); else this._openRuns(t.key);
-    },
     // a click on the board beside the drawer: with unsaved changes Tune stays open and says why (✕ still closes it)
+    // Tune is open with changes not saved (said quietly: nothing is shown)
+    _tuneUnsaved() { const c = this._tune && this._tune.cur; return !!c && c.items.some((t) => this._tuneDirty(t)); },
     _tuneHolds() {
-      const c = this._tune && this._tune.cur;
-      if (!c || !c.items.some((t) => this._tuneDirty(t))) return false;
+      if (!this._tuneUnsaved()) return false;
       this._toast(T('tune_hold'));
       const st = this._$.drawer.querySelector('.tfoot [data-act="tune-review"]');
       if (st) st.focus();
       return true;
     },
     // ---- drawing
-    // one component: its pinned values (else the values worth tuning), the rest folded (More values, What it does);
-    // Configure (S.cfg) chooses the pins. The function's Tune: _tuneDrawFn
+    // (0.37.0, the Tune rework) One component reads as what it does: When, Only if and Then, each step a sentence with a
+    // control where each of its values is (_tuneLineHtml), a pin after each, and the step's own menu. Shown without
+    // being asked: numbers and times (lib/tune.js tuneOffered), a blueprint's inputs, a helper's settings; anything
+    // else is added from "not listed" (S.extra) and stays while it's pinned or changed. The function's Tune: _tuneDrawFn
+    _tuneExtra(key) { const S = this._tuneState(); if (!S.extra) S.extra = new Map(); if (!S.extra.has(key)) S.extra.set(key, new Set()); return S.extra.get(key); },
+    _tuneEdited(t, f) { const v = tuneGet(t.draft, f.path), was = tuneGet(t.base, f.path); return canon(v === undefined ? f.dflt : v) !== canon(was === undefined ? f.dflt : was); },
+    // whether a value (a model entry) is shown in its component's Tune
+    _tuneShows(t, label) {
+      const pins = new Set(this._tunePins(label).filter((p) => p.k === t.key).map((p) => p.sig)), extra = this._tuneExtra(t.key);
+      // (0.37.0b10) what has no step of its own is always in view: a blueprint's inputs, a helper's settings, and the
+      // part's own name, description and run mode (those were behind "not listed")
+      return (x) => (x.r ? tuneOffered(x.f) : true) || (!!x.f.sig && pins.has(x.f.sig)) || extra.has(pathKey(x.f.path)) || this._tuneEdited(t, x.f);
+    },
+    _tuneLineO(t) {
+      const low = (s) => { const w = String(s); return w.charAt(0).toLowerCase() + w.slice(1); };
+      return { say: (r) => this._tuneSentence(r), name: (k) => this._boxName(k), label: (f) => low(this._tuneLabel(t, f)), text: (f) => this._tuneValText(t, f) };
+    },
+    // a value in words, as short as it reads: a time to the minute unless it's set to the second
+    _tuneValText(t, f) {
+      const v = tuneGet(t.draft, f.path), s = this._tuneVal(f, v);
+      return f.kind === 'time' ? String(s).replace(/^(\d{1,2}:\d{2}):00$/, '$1') : s;
+    },
+    // a value where it is, in plain words, with what it is now marked: "Porch motion has been off for [3 min]",
+    // "Between 17:30 and [23:30]" (for a list of values to choose from)
+    _tuneSay(t, x) {
+      if (!x.r) return this._tuneLabel(t, x.f);
+      const unit = (f) => { const u = this._tuneUnitOf(f, x.r); return u ? ' ' + u : ''; };
+      return tuneLineParts(tuneLine(x.r, (f) => f === x.f, this._tuneLineO(t))).map((p) => ('text' in p ? p.text : `[${this._tuneValText(t, x.r.fields[p.i])}${unit(x.r.fields[p.i])}]`)).join('');
+    },
+    _tuneUnitOf(f, r) {
+      return tuneUnit(f, r && r.node, (eid) => { const st = this._hass.states[eid]; return (st && st.attributes && st.attributes.unit_of_measurement) || ''; });
+    },
     _tuneDraw() {
       const S = this._tuneState(), c = S.cur, d = this._$.drawer;
       if (!c || !this._dw.is('tune')) return;
@@ -316,39 +427,51 @@ export const tunePart = {
       if (c.mode === 'fn') { this._tuneDrawFn(); return; }
       const t = c.items[0], close = btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') });
       if (!t.base) {
-        this._put(d, `<div class="dhead"><span class="dtitle">${esc(t.name)}</span>${helpBtn('tune', T('tune_btn'))}${close}</div><div class="tune"><p class="tnote">${T('tune_unreadable')}</p>${btn({ act: 'tune-ha', text: T('tune_open_ha'), icon: 'mdi:home-assistant' })}</div>`);
+        this._put(d, `<div class="dhead"><span class="dtitle">${esc(t.name)}</span>${helpBtn('edit', T('tune_btn'))}${close}</div>${this._inspBarHtml(t.key, 'tune')}<div class="tune"><p class="tnote">${t.why === 'pages' ? T('tune_entry_pages') : T('tune_unreadable')}</p>${btn({ act: 'tune-ha', text: T('tune_open_ha'), icon: 'mdi:home-assistant' })}</div>`);
         return;
       }
-      if (S.cfg && !t.ro) { this._tuneDrawCfg(t); return; }
-      const off = !!t.ro, m = this._tuneModel(t), open = S.open || {};
-      const { pinned } = this._tunePinsOf(t, m, c.label);
-      const top = pinned.length ? pinned : this._tuneSuggest(t, m), shown = new Set(top.map((x) => x.f));
-      const rest = m.fields.filter((x) => !shown.has(x.f));
+      const off = !!t.ro, m = this._tuneModel(t), shows = this._tuneShows(t, c.label);
       const hs = this._hass.states[t.key];
       const status = t.ro ? tag(T('tune_st_ro')) : t.dom === 'automation' && hs ? (hs.state === 'off' ? tag(T('tune_st_off')) : tag(T('tune_st_on'), 'green')) : '';
-      const nav = `<div class="tnav">${btn({ act: 'tune-ha', icon: 'mdi:home-assistant', text: T('tune_open_ha') })}${btn({ act: 'tune-runs', icon: 'mdi:history', text: t.kind === 'helper' ? T('tune_history') : T('tune_runs') })}</div>`;
       const secs = [];
-      const cfg = off ? '' : btn({ kind: 'text', act: 'tune-cfg', icon: 'mdi:tune-variant', text: T('tune_cfg'), title: T('tune_cfg_t') });
-      const body = top.length ? (pinned.length || off ? '' : `<p class="tsub">${T('tune_suggest_note')}</p>`) + this._tuneVals(t, top, off) : `<p class="muted">${T('tune_none_vals')}</p>`;
-      secs.push(`<section class="fbsec tpinned" data-key="pinned"><div class="tsech"><h4>${pinned.length ? T('tune_s_pinned') : T('tune_s_suggested')}</h4>${cfg}</div>${body}</section>`);
-      if (rest.length) {
-        const vs = rest.filter((x) => !x.set), ss = rest.filter((x) => x.set);
-        secs.push(this._tuneFoldHtml('more', P('tune_more', rest.length), () => (vs.length ? this._tuneVals(t, vs, off) : '')
-          + (ss.length ? `<h5 class="tsubh">${T('tune_s_settings')}</h5>${this._tuneVals(t, ss, off, true)}` : ''), open.more));
-      }
+      // what it does, step by step, with its values in place
       if (m.st && !m.st.bp) {
-        secs.push(this._tuneFoldHtml('logic', T('tune_logic'), () => {
-          const broken = new Map(((this._model && this._model.problems) || []).filter((p) => BROKEN.has(p.kind)).map((p) => [p.ref, p]));
-          return `<p class="tsub">${T('tune_logic_lead')}</p>` + m.st.groups.map((g) => {
-            const rows = g.rows.map((r) => this._tuneRow(t, r, off, broken)).join('');
-            return `<div class="tgrp" data-key="${esc(g.sec)}"><h5 class="tsubh">${SECS[g.sec][0]()}</h5>${rows || `<p class="muted">${SECS[g.sec][1]()}</p>`}</div>`;
+        const broken = new Map(((this._model && this._model.problems) || []).filter((p) => BROKEN.has(p.kind)).map((p) => [p.ref, p]));
+        const byF = new Map(m.fields.map((x) => [x.f, x])), o = { shown: (f) => shows(byF.get(f)), off, pins: !off, steps: !off, drag: !off, label: c.label, broken };
+        m.st.groups.forEach((g) => {
+          // a step open as Home Assistant's own editor stands for what's inside it too (the editor shows that itself)
+          let under = -1;
+          const rows = g.rows.map((r) => {
+            if (under >= 0) { if (r.depth > under) return ''; under = -1; }
+            if (r.head) return this._tuneHeadHtml(r);
+            if (o.steps && this._tuneOpen(t.key).has(pathKey(r.path))) { under = r.depth; return this._tuneStepHtml(t, r); }
+            return this._tuneLineHtml(t, r, o);
           }).join('');
-        }, open.logic));
+          // Home Assistant's own Add button for this section (its dialog picks the kind of step)
+          const add = off ? '' : `<div class="selbox taddbox" data-key="add|${esc(g.key)}" data-add="${esc(t.key + '|' + pathKey([g.key]) + '|' + SEC_KIND[g.sec])}"></div>`;
+          secs.push(`<section class="fbsec tgrp" data-key="${esc(g.sec)}"><h4>${SECS[g.sec][0]()}</h4>${rows ? `<div class="tlines">${rows}</div>` : `<p class="muted">${SECS[g.sec][1]()}</p>`}${add}</section>`);
+        });
       }
-      this._put(d, `<div class="dhead"><span class="dtitle">${esc(t.name)}</span>${status}${helpBtn('tune', T('tune_btn'))}${close}</div>`
-        + `<div class="tune">${nav}${this._tuneNotes(t)}${secs[0]}${secs.length > 1 ? `<div class="tfolds">${secs.slice(1).join('')}</div>` : ''}</div><footer class="dft tfoot"></footer>`);
+      // values with no step of their own: a blueprint's inputs, a helper's settings; a name, description or run mode added
+      const loose = m.fields.filter((x) => !x.r && shows(x)), own = t.kind === 'helper' ? loose : loose.filter((x) => !x.set), sets = t.kind === 'helper' ? [] : loose.filter((x) => x.set);
+      const list = (xs) => `<div class="tvals">${xs.map((x) => this._tuneField(t, x.f, off, '', '', '', off ? '' : this._tunePinBtn(t, x.f, c.label, this._tuneLabel(t, x.f)))).join('')}</div>`;
+      if (own.length) secs.push(`<section class="fbsec town" data-key="own">${list(own)}</section>`);
+      // (0.37.0) a template helper: the studio and Explain are a step away from its own form
+      const tplEntry = t.kind === 'entry' && (this._entMap.get(t.key) || {}).platform === 'template' && this._sel === t.key;
+      if (t.kind === 'entry') secs.push(`<section class="fbsec tentry" data-key="entry">${tplEntry ? `<div class="twrow ttpl">${btn({ kind: 'text', act: 'tw-from-box', icon: 'mdi:code-braces-box', text: T('tw_open_studio') })}${btn({ kind: 'text', act: 'ts-inspect', icon: 'mdi:text-box-search-outline', text: T('tw_explain') })}</div>` : ''}<div class="selbox tformbox" data-key="form" data-form="${esc(t.key)}"></div></section>`);
+      if (m.st && m.st.bp) secs.push(this._tuneBpHtml(t, off));
+      if (sets.length) secs.push(`<section class="fbsec tsets" data-key="sets"><h4>${T('tune_s_settings')}</h4>${list(sets)}</section>`);
+      const knobs = m.fields.some((x) => shows(x)), hidden = m.fields.some((x) => !shows(x));
+      const lead = off ? '' : `<p class="tsub tleadl">${t.kind === 'entry' ? T('tune_entry_lead') : t.kind === 'helper' ? T('tune_helper_lead') : m.st && m.st.bp ? T('tune_bp_lead') : knobs ? T('tune_lead') : T('tune_none_vals')}</p>`;
+      const add = !off && hidden ? `<div class="tadd">${btn({ kind: 'text', act: 'tune-add', icon: 'mdi:plus', data: { k: t.key }, text: T('tune_add_val'), title: T('tune_add_val_t') })}</div>` : '';
+      // a pin whose value isn't there any more
+      const gone = off ? [] : this._tunePinsOf(t, m, c.label).gone;
+      const lost = gone.length ? `<div class="tcrows tgone">${gone.map((p) => row({ key: 'g|' + p.sig, title: T('tune_pin_gone'), actions: [btn({ kind: 'text', act: 'tune-pin', data: { k: p.k, sig: p.sig }, text: T('tune_unpin') })] })).join('')}</div>` : '';
+      this._put(d, `<div class="dhead"><span class="dtitle">${esc(t.name)}</span>${status}${helpBtn('edit', T('tune_btn'))}${close}</div>`
+        + this._inspBarHtml(t.key, 'tune')
+        + `<div class="tune tone1">${this._tuneNotes(t)}${lead}${secs.join('')}${lost}${add}</div><footer class="dft tfoot"></footer>`);
       this._tuneFoot();
-      if (!off) this._tuneMount();
+      if (!off) { this._tuneMount(); this._tuneDragOn(); }
     },
     // a component's pins, each found again by what it is: { pinned: [{ f, ctx, set, off, name, pin }], gone: [pin] }
     _tunePinsOf(t, m, label) {
@@ -360,37 +483,490 @@ export const tunePart = {
       });
       return { pinned, gone };
     },
-    // a folded part: its button says what's in it, its body is made only when it's open
-    _tuneFoldHtml(k, title, body, on) {
-      const b = btn({ kind: 'text', act: 'tune-fold', cls: 'tfoldb', data: { v: k }, icon: on ? 'mdi:chevron-down' : 'mdi:chevron-right', text: title }).replace('<button ', `<button aria-expanded="${!!on}" `);
-      return `<section class="tfold${on ? ' on' : ''}" data-key="${esc(k)}">${b}${on ? `<div class="tfoldc">${body()}</div>` : ''}</section>`;
+    _tuneHeadHtml(r) { return `<div class="thd d${Math.min(r.depth, 4)}">${r.head === 'option' ? T('tune_h_option', { n: r.n }) : HEADS[r.head]()}</div>`; },
+    // a pin after a value: pressed when it's pinned (one layout step either way); two steps alike can't be told apart
+    _tunePinBtn(t, f, label, what) {
+      if (!f.sig) return btn({ kind: 'icon', icon: 'mdi:pin-off-outline', cls: 'tpin', label: T('tune_cfg_twins'), disabled: true });
+      const on = this._tunePinned(label, t.key, f.sig);
+      return btn({ kind: 'icon', act: 'tune-pin', icon: on ? 'mdi:pin' : 'mdi:pin-outline', cls: 'tpin' + (on ? ' on' : ''), data: { k: t.key, sig: f.sig }, label: T('tune_pin_t', { what }) }).replace('<button ', `<button aria-pressed="${on}" `);
     },
-    // values in a list, each with its label, the step it's in said under it, and its control
-    // (a setting says Settings, unless it's under that heading: noHead)
-    _tuneVals(t, list, off, noHead) {
-      return `<div class="tvals">${list.map((x) => this._tuneField(t, x.f, off || x.off, x.ctx || (x.set && t.kind !== 'helper' && !noHead ? T('tune_s_settings') : ''), x.name)).join('')}</div>`;
+    // a step as a line: its sentence, a control where each value shown is (o.shown(f)), a pin after each (o.pins), what's
+    // wrong with it said, and its menu. o.off: nothing can be changed here
+    _tuneLineHtml(t, r, o) {
+      const off = o.off || !r.on, plain = this._tuneSentence(r);
+      let n = 0;
+      const fs = [];
+      const text = tuneLineParts(tuneLine(r, o.shown, this._tuneLineO(t))).map((p) => {
+        if ('text' in p) return esc(p.text);
+        const f = r.fields[p.i];
+        n++;
+        fs.push(f);
+        return `<span class="tkp">${this._tuneKnob(t, f, r, { off, link: o.link })}</span>`;
+      }).join('');
+      // (0.37.0) one pin a line, always at its right edge
+      const pin = o.pins ? this._tuneLinePin(t, r, o.pin === 'step' ? [] : fs, o.label, plain, o.pin) : '';
+      // (0.37.0rc3: every entity the step names; which of them is a box is settled when the line is pointed at, since
+      // the board may not have drawn them all yet when the panel is)
+      const ents = this._tuneEnts(r.node), hk = ents.join(' ');
+      const bad = o.broken ? ents.filter((k) => o.broken.has(k)) : [];
+      const tags = (r.on ? '' : tag(T('tune_off'), 'neutral')) + (bad.length ? tag(T('tune_missing'), 'red') : '');
+      const more = !o.nomenu && this._tuneStepItems(t, r, o.label, bad).length ? btn({ kind: 'icon', act: 'tune-step', icon: 'mdi:dots-vertical', cls: 'tmore', data: { k: t.key, p: pathKey(r.path) }, label: T('tune_step_more', { step: plain }) }) : '';
+      // (0.37.0) the step opens as Home Assistant's own editor, in place
+      // (0.37.0b10) dragged by its grip among the steps beside it (the menu's Move up and Move down for the keyboard)
+      const grip = o.steps && o.drag && stepCanDrag(t.draft, r.path) ? `<button class="tgrip tsgrip" type="button" tabindex="-1" aria-hidden="true" title="${esc(T('tune_drag_t2'))}"><ha-icon icon="mdi:drag-vertical"></ha-icon></button>` : '';
+      const dg = grip ? ` data-drag="${esc(t.key + '|' + pathKey(r.path.slice(0, -1)))}" data-di="${r.path[r.path.length - 1]}"` : '';
+      const open = o.steps ? btn({ kind: 'icon', act: 'tune-st-open', icon: 'mdi:chevron-right', cls: 'topen', data: { k: t.key, p: pathKey(r.path) }, label: T('tune_step_open', { step: plain }) }).replace('<button ', '<button aria-expanded="false" ') : '';
+      return `<div class="tline d${Math.min(r.depth, 4)}${r.on ? '' : ' off'}${n ? '' : ' quiet'}${open ? ' opens' : ''}${grip ? ' drags' : ''}" data-key="${esc(pathKey(r.path))}"${hk ? ` data-hk="${esc(hk)}"` : ''}${dg}>${grip}${open}<span class="tlt">${text}</span>${tags}${more}${pin}</div>`;
     },
-    // Configure: what's pinned (in order, each with a name of its own if wanted) and what could be
-    _tuneDrawCfg(t) {
-      const c = this._tune.cur, d = this._$.drawer, m = this._tuneModel(t), { pinned, gone } = this._tunePinsOf(t, m, c.label);
-      const mine = new Set(pinned.map((x) => x.f)), avail = m.fields.filter((x) => !mine.has(x.f));
-      const ctx = (x) => esc(x.ctx || (x.set && t.kind !== 'helper' ? T('tune_s_settings') : ''));
-      const rows = pinned.map((x, i) => {
-        const data = { k: t.key, sig: x.pin.sig }, word = this._tuneLabel(t, x.f);
-        const up = btn({ kind: 'icon', act: 'tune-up', icon: 'mdi:arrow-up', data, label: T('tune_up', { what: word }), disabled: i === 0 });
-        const dn = btn({ kind: 'icon', act: 'tune-down', icon: 'mdi:arrow-down', data, label: T('tune_down', { what: word }), disabled: i === pinned.length - 1 });
-        const nm = `<input class="tpname" data-k="${esc(t.key)}" data-sig="${esc(x.pin.sig)}" value="${esc(x.name)}" placeholder="${esc(word)}" aria-label="${esc(T('tune_name_aria', { what: word }))}">`;
-        return row({ key: 'p|' + x.pin.sig, lead: `<span class="tord">${up}${dn}</span>`, title: nm, sub: ctx(x),
-          actions: [btn({ kind: 'icon', act: 'tune-pin', icon: 'mdi:pin-off-outline', data, label: T('tune_unpin_t', { what: word }) })] });
-      }).concat(gone.map((p) => row({ key: 'g|' + p.sig, title: T('tune_pin_gone'), actions: [btn({ kind: 'text', act: 'tune-pin', data: { k: p.k, sig: p.sig }, text: T('tune_unpin') })] })));
-      const free = avail.map((x) => row({ key: 'a|' + pathKey(x.f.path), title: esc(this._tuneLabel(t, x.f)), sub: x.f.sig ? ctx(x) : `${ctx(x)}${x.ctx ? ' · ' : ''}${T('tune_cfg_twins')}`,
-        actions: x.f.sig ? [btn({ kind: 'text', act: 'tune-pin', icon: 'mdi:pin-outline', data: { k: t.key, sig: x.f.sig }, text: T('tune_pin') })] : [] }));
-      const n = pinned.length + gone.length;
-      const secs = section({ key: 'cp', title: T('tune_cfg_pinned', { n }), body: n ? `<div class="tcrows">${rows.join('')}</div>` : `<p class="muted">${T('tune_cfg_none')}</p>` })
-        + section({ key: 'ca', title: T('tune_cfg_avail', { n: avail.length }), body: avail.length ? `<div class="tcrows">${free.join('')}</div>` : `<p class="muted">${T('tune_cfg_all')}</p>` });
-      const reset = n ? `<div class="dftl">${btn({ kind: 'text', act: 'tune-cfg-reset', icon: 'mdi:pin-off-outline', text: T('tune_cfg_reset') })}</div>` : '';
-      this._put(d, `<div class="dhead">${btn({ kind: 'icon', act: 'tune-cfg-back', icon: 'mdi:arrow-left', label: T('tune_cfg_back') })}<span class="dtitle">${esc(T('tune_cfg_title', { name: t.name }))}</span>${helpBtn('tune#configure-choosing-whats-pinned', T('tune_btn'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>`
-        + `<div class="tune tcfg"><p class="tlead">${T('tune_cfg_lead')}</p>${secs}</div><footer class="dft tfoot"><div class="tfrow">${reset}<div class="dftr">${btn({ kind: 'primary', act: 'tune-cfg-back', text: T('tune_done') })}</div></div></footer>`);
+    // (0.37.0) What a line's pin can pin: each value it shows; and the step itself when the line shows no value or
+    // more than one, or the step is pinned already (a step with one value is pinned from its open editor). only:
+    // 'step' (a pinned step's own line), 'values' (a pinned value's)
+    _tunePinTargets(t, r, fs, label, only) {
+      const out = only === 'step' ? [] : fs.filter((f) => f.sig).map((f) => ({ sig: f.sig, what: this._tuneLabel(t, f), on: this._tunePinned(label, t.key, f.sig) }));
+      const can = only !== 'values' && label !== null && !!r.sig && this._tuneStepSigs(t).get(r.sig) === 1 && !out.some((x) => x.sig === r.sig);
+      const on = can && this._tunePinned(label, t.key, r.sig);
+      if (can && (only === 'step' || out.length !== 1 || on)) out.push({ sig: r.sig, step: true, on });
+      return out;
+    },
+    // ... as one button: pressed while anything of the line is pinned; with one thing to pin it pins and unpins it, with
+    // more it opens the list of them; a line that can't be pinned (two steps alike) says why
+    _tuneLinePin(t, r, fs, label, plain, only) {
+      const ts = this._tunePinTargets(t, r, fs, label, only);
+      if (!ts.length) return btn({ kind: 'icon', icon: 'mdi:pin-off-outline', cls: 'tpin', label: T('tune_cfg_twins'), disabled: true });
+      if (ts.length === 1) {
+        const x = ts[0];
+        return btn({ kind: 'icon', act: 'tune-pin', icon: x.on ? 'mdi:pin' : 'mdi:pin-outline', cls: 'tpin' + (x.on ? ' on' : ''), data: { k: t.key, sig: x.sig }, label: x.step ? (x.on ? T('tune_st_unpin_s', { step: plain }) : T('tune_st_pin_s', { step: plain })) : T('tune_pin_t', { what: `${x.what}: ${plain}` }) }).replace('<button ', `<button aria-pressed="${x.on}" `);
+      }
+      const any = ts.some((x) => x.on);
+      return btn({ kind: 'icon', act: 'tune-pins', icon: any ? 'mdi:pin' : 'mdi:pin-outline', cls: 'tpin' + (any ? ' on' : ''), data: { k: t.key, p: pathKey(r.path), s: JSON.stringify(ts.map((x) => x.sig)) }, label: T('tune_pins_t', { step: plain }) }).replace('<button ', '<button aria-haspopup="menu" ');
+    },
+    _tunePinsMenu(el) {
+      const c = this._tune.cur, t = this._tuneItemOf(el.dataset.k), m = t && t.base ? this._tuneModel(t) : null, r = m && m.rows.find((x) => pathKey(x.path) === el.dataset.p);
+      if (!r) return;
+      let sigs = [];
+      try { sigs = JSON.parse(el.dataset.s || '[]'); } catch (e) { sigs = []; }
+      const items = sigs.map((sig) => {
+        const f = r.fields.find((y) => y.sig === sig), on = this._tunePinned(c.label, t.key, sig), what = f ? this._tuneLabel(t, f) : '';
+        return { act: 'tune-st-pin', data: { k: t.key, sig, p: el.dataset.p }, icon: on ? 'mdi:pin' : 'mdi:pin-outline', text: f ? (on ? T('tune_unpin_what', { what }) : T('tune_pin_t', { what })) : on ? T('tune_st_unpin') : T('tune_st_pin') };
+      });
+      this._menu(el, items, this._tuneSentence(r));
+    },
+    // ---- a blueprint automation (0.37.0b10): what it does with its inputs as they are now, as Home Assistant fills the
+    // blueprint in (read only: the steps are the blueprint's), and Take control, which makes it an automation of its own
+    _tuneBpDone(t) {
+      const S = this._tuneState(), bp = t.draft.use_blueprint || {}, key = canon([bp.path, bp.input || {}]);
+      if (!S.bpd) S.bpd = new Map();
+      let d = S.bpd.get(t.key);
+      if (d && d.key === key) return d;
+      d = { key, cfg: null, busy: true };
+      S.bpd.set(t.key, d);
+      this._ws({ type: 'blueprint/substitute', domain: t.dom, path: bp.path, input: bp.input || {} }, { optional: 'a blueprint with an input missing can\'t be filled in yet: its panel says so', fallback: null }).then((r) => {
+        d.busy = false;
+        d.cfg = r && r.substituted_config && typeof r.substituted_config === 'object' ? r.substituted_config : null;
+        if (S.bpd.get(t.key) === d && S.cur && S.cur.items.includes(t) && this._dw.is('tune')) this._tuneDraw();
+      });
+      return d;
+    },
+    _tuneBpHtml(t, off) {
+      const S = this._tuneState(), d = this._tuneBpDone(t);
+      let body;
+      if (d.busy) body = `<p class="muted">${T('tune_bp_reading')}</p>`;
+      else if (!d.cfg) body = `<p class="tnote">${T('tune_bp_cant')}</p>`;
+      else {
+        const tt = { key: t.key, kind: 'logic', dom: t.dom, ro: 'bp', base: d.cfg, draft: d.cfg, name: t.name };
+        body = tuneSteps(d.cfg, t.dom).groups.map((g) => {
+          const rows = g.rows.map((r) => (r.head ? this._tuneHeadHtml(r) : this._tuneLineHtml(tt, r, { shown: () => false, off: true, pins: false, steps: false, nomenu: true, label: null }))).join('');
+          return rows ? `<h5 class="tbph">${SECS[g.sec][0]()}</h5><div class="tlines">${rows}</div>` : '';
+        }).join('');
+      }
+      let take = '';
+      if (!off && d.cfg) {
+        take = S.take === t.key
+          ? `<div class="tbpask" role="group" aria-label="${T('tune_bp_take')}"><p class="tnote">${T('tune_bp_take_t')}</p><div class="tcacts">${btn({ act: 'tune-bp-take', data: { k: t.key }, text: T('tune_bp_take'), disabled: !this._full(), title: this._full() ? '' : T('tune_why_full') })}${btn({ kind: 'text', act: 'tune-bp-ask', data: { k: t.key }, text: T('cancel') })}</div></div>`
+          : `<div class="tcacts">${btn({ kind: 'text', act: 'tune-bp-ask', icon: 'mdi:hand-back-left-outline', data: { k: t.key }, text: T('tune_bp_take_ask') })}</div>`;
+      }
+      return `<section class="fbsec tbpd" data-key="bpd"><h4>${T('tune_bp_does')}</h4><p class="tsub">${T('tune_bp_does_t')}</p>${body}${take}</section>`;
+    },
+    // Take control: the automation saved as what the blueprint makes of its inputs now (unsaved input changes included),
+    // its name and description kept, no longer tied to the blueprint. One step for Undo, only over what was read
+    async _tuneBpTake(el) {
+      const S = this._tuneState(), c = S.cur, t = this._tuneItemOf(el.dataset.k);
+      if (!c || !t || !t.bp || t.ro || !this._full()) return;
+      const d = this._tuneBpDone(t);
+      if (!d.cfg) return;
+      const head = {};
+      ['id', 'alias', 'description'].forEach((k) => { if (t.draft[k] !== undefined) head[k] = t.draft[k]; });
+      const to = Object.assign({}, head, d.cfg, head);
+      let r;
+      try { r = await this._apply([{ dom: t.dom, id: t.id, on: t.base, to, name: t.name }], { label: c.label, text: T('tune_bp_take_step', { name: t.name }) }); } catch (e) { r = { error: e, done: [], stale: [], taken: [] }; }
+      const why = r.error && !r.done.length ? T('tune_save_err', { name: t.name, e: errText(r.error) }) : this._applyWhy(r);
+      if (why) { if (r.stale.length) { t.stale = true; if (S.cur === c) this._tuneDraw(); } this._toast(why); return; }
+      S.take = null; S.drafts.delete(t.key); S.bpd.delete(t.key);
+      this._toast(T('tune_bp_taken', { name: t.name }), [{ text: T('undo'), fn: () => this._undo() }]);
+      this._configChanged();
+      // read again: it is an automation of its own now, with its steps to edit
+      if (S.cur === c && this._dw.is('tune')) { S.cur = null; this._tuneReopen(c.mode === 'fn' ? '@fn' : t.key); }
+    },
+    // ---- a setup-flow helper's settings (0.37.0b10): Home Assistant's own options form for it (ha-form with the flow's
+    // schema), handed a copy of the values and labelled from the integration's own translations
+    async _tuneFormReady(t) {
+      if (!(await this._ensureSelector()) || !customElements.get('ha-form')) return false;
+      const S = this._tuneState(), h = this._hass;
+      if (!S.fwords) S.fwords = new Map();
+      if (!S.fwords.has(t.dom)) S.fwords.set(t.dom, this._ha.quiet((async () => { if (h.loadBackendTranslation) for (const c of ['options', 'config', 'selector']) await h.loadBackendTranslation(c, t.dom); })(), 'the words of a helper\'s own options form: without them its fields are named by their keys', null));
+      await S.fwords.get(t.dom);
+      return true;
+    },
+    _tuneFormMount(box) {
+      const t = this._tuneItemOf(box.dataset.form);
+      if (!t || t.kind !== 'entry' || !t.base) return;
+      const say = (k) => { try { return (this._hass.localize && this._hass.localize(k)) || ''; } catch (e) { return ''; } };
+      const pre = [`component.${t.dom}.options.step.${t.step}`, `component.${t.dom}.config.step.${t.step}`, `component.${t.dom}.config.step.user`];
+      const word = (kind) => (fld, data, o) => {
+        const sec = o && o.path && o.path[0];
+        const keys = fld.type === 'expandable' ? (kind === 'data' ? pre.map((p) => `${p}.sections.${fld.name}.name`) : pre.map((p) => `${p}.sections.${fld.name}.description`))
+          : pre.map((p) => (sec ? `${p}.sections.${sec}.${kind}.${fld.name}` : `${p}.${kind}.${fld.name}`));
+        for (const k of keys) { const w = say(k); if (w) return w; }
+        return kind === 'data' ? humanize(fld.name) : '';
+      };
+      const el = this._tuneSelIn(box, 'form|' + t.key, null, (frm, v) => {
+        const it = this._tuneItemOf(box.dataset.form);
+        if (!it || it.ro || !box._fbTouched) return;
+        const now = copy(v);
+        it.draft = canon(now) === canon(it.base) ? it.base : now;
+        frm._fbGave = canon(it.draft); frm.data = v;
+        this._tuneFoot();
+      }, 'ha-form');
+      el.schema = t.schema; el.computeLabel = word('data'); el.computeHelper = word('data_description'); el.disabled = !!t.ro || !!t.stale;
+      // (a choice's own words: component.<integration>.selector.<key>, as Home Assistant's flow dialog reads them)
+      el.localizeValue = (key) => say(`component.${t.dom}.selector.${key}`);
+      const give = canon(t.draft);
+      if (el._fbGave !== give) { el._fbGave = give; el.data = copy(t.draft); }
+    },
+    // ---- a step as Home Assistant's own editor (0.37.0; lib/steps.js says what is handed over and where its answer goes)
+    _tuneOpen(key) { const S = this._tuneState(); if (!S.open.has(key)) S.open.set(key, new Set()); return S.open.get(key); },
+    // an open step: Home Assistant's row for it (mounted by _tuneMount), and the way back to its line
+    _tuneStepHtml(t, r) {
+      const pk = pathKey(r.path), plain = this._tuneSentence(r);
+      const shut = btn({ kind: 'text', act: 'tune-st-open', cls: 'topen', data: { k: t.key, p: pk }, text: T('tune_step_done'), title: T('tune_step_close', { step: plain }) }).replace('<button ', '<button aria-expanded="true" ');
+      // (0.37.0) the step's pin, where every line's is: at the right edge
+      const label = this._tune.cur && this._tune.cur.label, pin = label !== null ? this._tuneLinePin(t, r, [], label, plain, 'step') : '';
+      return `<div class="tstep d${Math.min(r.depth, 4)}" data-key="s${esc(pk)}"><div class="selbox tstepbox" data-key="b${esc(pk)}" data-step="${esc(t.key + '|' + pk + '|' + r.sec)}"></div><div class="tstepft">${shut}${pin}</div></div>`;
+    },
+    // how many steps of a component have each identity (one: it can be pinned; two alike can't be told apart)
+    _tuneStepSigs(t) { const n = new Map(); this._tuneModel(t).rows.forEach((r) => { if (r.sig) n.set(r.sig, (n.get(r.sig) || 0) + 1); }); return n; },
+    _tuneRowAt(t, path) { const pk = pathKey(path); return this._tuneModel(t).rows.find((r) => pathKey(r.path) === pk) || null; },
+    // A pin is kept by what its step is (its kind and what it acts on), so a step changed into something else in the
+    // editor would lose its pin, and its values' pins. They follow it instead: at once in the layout (no step of its
+    // own), taken back if the changes are discarded, and part of the save's undo step once saved
+    _tuneRekey(t, from, to) {
+      const c = this._tune.cur, L = c && c.label && this._layout(c.label);
+      if (!L || !Array.isArray(L.pins) || from === to) return false;
+      const moved = (sig) => (sig === from || ['#', '>', '/'].some((x) => sig.startsWith(from + x)) ? to + sig.slice(from.length) : sig);
+      let any = false;
+      L.pins.forEach((p) => { if (p.k === t.key && moved(p.sig) !== p.sig) { p.sig = moved(p.sig); any = true; } });
+      if (any) this._save();
+      return any;
+    },
+    _tuneStepToggle(el) {
+      const t = this._tuneItemOf(el.dataset.k), pk = el.dataset.p;
+      this._closeMenu();
+      if (!t || t.ro) return;
+      const open = this._tuneOpen(t.key), was = open.has(pk);
+      if (was) open.delete(pk); else open.add(pk);
+      this._tuneDraw();
+      // the focus goes with the step: to its way back when it opened, to its line's way in when it closed
+      const at = [...this._$.drawer.querySelectorAll('.tune [data-act="tune-st-open"]')].find((b) => b.dataset.k === t.key && b.dataset.p === pk);
+      if (at) at.focus();
+    },
+    // moved, duplicated or deleted from the step's menu: the places of the steps after it change, so open editors and
+    // values added for this visit (both kept by place) are let go
+    _tuneStepDo(el, what) {
+      const t = this._tuneItemOf(el.dataset.k);
+      this._closeMenu();
+      if (!t || t.ro) return;
+      const path = JSON.parse(el.dataset.p), node = tuneGet(t.draft, path);
+      const next = what === 'up' ? stepMove(t.draft, t.base, path, -1) : what === 'down' ? stepMove(t.draft, t.base, path, 1)
+        : what === 'dup' ? stepPut(t.draft, t.base, path, [node, JSON.parse(JSON.stringify(node))]) : stepPut(t.draft, t.base, path, []);
+      if (!next) return;
+      t.draft = next;
+      this._tuneOpen(t.key).clear(); this._tuneExtra(t.key).clear();
+      this._tuneDraw();
+    },
+    // Home Assistant's editor and its words (its fields' labels are in translations its own pages load when opened)
+    async _tuneStepReady() {
+      if (!(await this._ensureSelector())) return false;
+      const S = this._tuneState();
+      if (!S.words) S.words = this._ha.quiet(this._tuneStepWords(), 'the words of Home Assistant\'s own step editor: without them it works, its fields unlabelled', null);
+      await S.words;
+      return true;
+    },
+    async _tuneStepWords() {
+      const h = this._hass;
+      if (h.loadFragmentTranslation) await h.loadFragmentTranslation('config');
+      if (h.loadBackendTranslation) for (const c of STEP_WORDS) await h.loadBackendTranslation(c);
+    },
+    _tuneStepAt(s) { const a = s.indexOf('|'), b = s.lastIndexOf('|'); return { k: s.slice(0, a), path: JSON.parse(s.slice(a + 1, b)), sec: s.slice(b + 1) }; },
+    // a selector in a box, kept while the box stands for the same thing (the drawing keeps a mounted selector)
+    _tuneSelIn(box, what, selector, onValue, name = 'ha-selector') {
+      let el = box.firstElementChild && box.firstElementChild.localName === name && box._fbFor === what ? box.firstElementChild : null;
+      if (!el) {
+        el = document.createElement(name);
+        if (selector) el.selector = selector;
+        el.addEventListener('value-changed', (e) => { e.stopPropagation(); onValue(el, e.detail.value); });
+        // what the editor says before anyone has touched it is its own housekeeping, not an edit
+        if (!box._fbHeard) { box._fbHeard = true; ['pointerdown', 'keydown'].forEach((ev) => box.addEventListener(ev, () => { box._fbTouched = true; }, true)); }
+        box._fbTouched = false; box._fbFor = what;
+        box.innerHTML = ''; box.appendChild(el);
+        el._fbNew = true;
+      }
+      el.hass = this._hass; el.narrow = !!this._compact;
+      return el;
+    },
+    _tuneStepMount(box) {
+      const at = this._tuneStepAt(box.dataset.step), t = this._tuneItemOf(at.k), want = t ? stepTake(t.draft, at.path, at.sec) : [];
+      if (!t || !want.length) return;
+      const el = this._tuneSelIn(box, box.dataset.step, STEP_SELECTOR[at.sec], (sel, list) => this._tuneStepAnswer(box, sel, list));
+      // a copy, never the board's own object: Home Assistant's editor changes what it's handed in place (an action
+      // gets data: {} when its row opens), and what was read must stay as it was read
+      const give = canon(want);
+      if (el._fbGave !== give) { el._fbGave = give; el.value = copy(want); }
+      if (el._fbNew) { el._fbNew = false; this._tuneRowOpen(el); }
+    },
+    _tuneStepAnswer(box, el, list) {
+      const at = this._tuneStepAt(box.dataset.step), t = this._tuneItemOf(at.k), items = Array.isArray(list) ? list : [];
+      if (!t || t.ro || !box._fbTouched || stepSame(t.draft, at.path, items)) return;
+      const was = this._tuneRowAt(t, at.path);
+      // (a copy again: the editor goes on changing the objects it answered with)
+      t.draft = stepPut(t.draft, t.base, at.path, copy(items));
+      // still one step: its editor stays as it is, its pins follow what it has become, and the foot says what changed
+      if (items.length === 1) {
+        const now = this._tuneRowAt(t, at.path);
+        if (was && now && was.sig && now.sig && was.sig !== now.sig && this._tuneStepSigs(t).get(now.sig) === 1 && this._tuneRekey(t, was.sig, now.sig)) (t.rekeys || (t.rekeys = [])).push([was.sig, now.sig]);
+        el._fbGave = canon(stepTake(t.draft, at.path, at.sec)); el.value = items; this._tuneFoot();
+        return;
+      }
+      // deleted there, or more steps now: places have changed
+      const open = this._tuneOpen(t.key);
+      open.clear(); this._tuneExtra(t.key).clear();
+      if (items.length) open.add(pathKey(at.path));
+      this._tuneDraw();
+    },
+    // Home Assistant's own Add button under a section: what its dialog made goes at the section's end, open
+    _tuneAddMount(box) {
+      const at = this._tuneStepAt(box.dataset.add), t = this._tuneItemOf(at.k);
+      if (!t) return;
+      const el = this._tuneSelIn(box, box.dataset.add, STEP_SELECTOR[at.sec], (sel, list) => {
+        const items = Array.isArray(list) ? list : [], it = this._tuneItemOf(at.k);
+        if (!it || it.ro || !items.length) return;
+        it.draft = stepAdd(it.draft, it.base, at.path, copy(items));
+        const now = tuneGet(it.draft, at.path);
+        this._tuneOpen(it.key).add(pathKey(Array.isArray(now) ? at.path.concat(now.length - 1) : at.path));
+        this._tuneDraw();
+      });
+      if (!Array.isArray(el.value) || el.value.length) el.value = [];
+    },
+    // Home Assistant draws a step as a row that opens. The step was opened here already, so its row is opened too.
+    // This is the one place that reaches into Home Assistant's own elements: if they change, the row stays closed
+    // and opens at a click
+    async _tuneRowOpen(el) {
+      const find = (root, n) => { if (!root || n > 8) return null; for (const x of root.children || []) { if (x.localName === 'ha-expansion-panel') return x; const hit = find(x.shadowRoot, n + 1) || find(x, n + 1); if (hit) return hit; } return null; };
+      for (let i = 0; i < 25; i++) {
+        if (!(await this._clock.sleep(120)) || !el.isConnected) return;
+        const p = find(el.shadowRoot, 0);
+        if (!p) continue;
+        p.expanded = true;
+        // closed again by Home Assistant's own arrow: back to the step's line
+        p.addEventListener('expanded-changed', (e) => { if (e.target === p && e.detail && e.detail.expanded === false) this._tuneStepShut(el); });
+        return;
+      }
+    },
+    _tuneStepShut(el) {
+      const box = el.parentElement, at = box && box.dataset.step ? this._tuneStepAt(box.dataset.step) : null;
+      if (!at || !this._tuneOpen(at.k).delete(pathKey(at.path))) return;
+      this._tuneDraw();
+    },
+    // ---- the function's panel: find a step or a value to pin, and drag what's pinned into order (0.37.0)
+    _tuneFindHtml(c, ents, steps) {
+      const S = this._tuneState(), q = String(S.findq || '').trim().toLowerCase();
+      const field = `<div class="tfind"><ha-icon icon="mdi:magnify"></ha-icon><input class="tfindq" type="search" value="${esc(S.findq || '')}" placeholder="${T('tune_find_ph')}" aria-label="${T('tune_find_ph')}"></div>`;
+      if (q.length < 2) return field;
+      const hits = [];
+      const add = (t, sig, text, byName) => { if (hits.length < FIND_MAX + 1 && (text.toLowerCase().includes(q) || (byName && t.name.toLowerCase().includes(q)))) hits.push({ t, sig, text }); };
+      steps.forEach(({ t, r }) => { if (!t.ro) add(t, r.sig, this._tuneSentence(r), true); });
+      ents.forEach(({ t, x }) => { if (!t.ro && x.f.sig) add(t, x.f.sig, this._tuneSay(t, x), false); });
+      const rows = hits.slice(0, FIND_MAX).map((h) => {
+        const on = this._tunePinned(c.label, h.t.key, h.sig);
+        return row({ key: 'f|' + h.t.key + '|' + h.sig, title: esc(h.text), sub: esc(h.t.name), actions: [btn({ kind: 'text', act: 'tune-pin', icon: on ? 'mdi:pin' : 'mdi:pin-outline', data: { k: h.t.key, sig: h.sig }, text: on ? T('tune_unpin') : T('tune_find_pin') })] });
+      });
+      return field + (rows.length ? `<div class="tcrows tfound">${rows.join('')}</div>${hits.length > FIND_MAX ? `<p class="muted">${T('tune_find_more')}</p>` : ''}` : `<p class="muted tfound">${T('tune_find_none')}</p>`);
+    },
+    _tuneGrip(p, what) { return `<button class="tgrip" type="button" data-k="${esc(p.k)}" data-sig="${esc(p.sig)}" aria-label="${esc(T('tune_drag', { what }))}" title="${esc(T('tune_drag_t'))}"><ha-icon icon="mdi:drag-vertical"></ha-icon></button>`; },
+    _tuneDragOn() {
+      this._$.drawer.querySelectorAll('.tune .tgrip').forEach((g) => { if (g._fbDrag) return; g._fbDrag = true; g.addEventListener('pointerdown', (e) => this._tuneDragStart(e, g)); });
+    },
+    _tuneDragStart(e, g) {
+      // what's pinned in the function's panel among itself; a step among the steps of its own list
+      const host = g.closest('[data-pin], [data-drag]'), grp = host && host.dataset.drag;
+      if (e.button || !host) return;
+      e.preventDefault();
+      const all = () => [...this._$.drawer.querySelectorAll(grp ? '.tune [data-drag]' : '.tune [data-pin]')].filter((x) => !grp || x.dataset.drag === grp), clear = () => all().forEach((x) => x.classList.remove('tdropa', 'tdropb'));
+      let over = null, after = false;
+      const move = (ev) => {
+        clear();
+        over = all().find((x) => { const r = x.getBoundingClientRect(); return x !== host && ev.clientY >= r.top && ev.clientY <= r.bottom; }) || null;
+        if (!over) return;
+        const r = over.getBoundingClientRect();
+        after = ev.clientY > r.top + r.height / 2;
+        over.classList.add(after ? 'tdropa' : 'tdropb');
+      };
+      const end = (ev) => {
+        ['pointermove', 'pointerup', 'pointercancel'].forEach((n, i) => g.removeEventListener(n, i ? end : move));
+        host.classList.remove('tdrag'); clear();
+        if (!over || ev.type !== 'pointerup') return;
+        if (grp) this._tuneStepDrop(grp, +host.dataset.di, +over.dataset.di, after);
+        else this._tunePinDrop(host.dataset.pin, over.dataset.pin, after);
+      };
+      try { g.setPointerCapture(e.pointerId); } catch (err) { /* a pointer that's gone: the drag ends at once */ }
+      host.classList.add('tdrag');
+      g.addEventListener('pointermove', move); g.addEventListener('pointerup', end); g.addEventListener('pointercancel', end);
+    },
+    // a step let go before or after another of its list: moved there in the unsaved changes (places change, so open
+    // editors and values added for this visit are let go, as for the menu's Move up and Move down)
+    _tuneStepDrop(grp, from, over, after) {
+      const at = grp.indexOf('|'), t = this._tuneItemOf(grp.slice(0, at)), list = JSON.parse(grp.slice(at + 1));
+      if (!t || t.ro) return;
+      let to = over + (after ? 1 : 0);
+      if (from < to) to--;
+      const next = stepMoveTo(t.draft, t.base, list.concat(from), to);
+      if (!next) return;
+      t.draft = next;
+      this._tuneOpen(t.key).clear(); this._tuneExtra(t.key).clear();
+      this._tuneDraw();
+    },
+    // one pinned thing put before or after another (taking its group): one layout step
+    _tunePinDrop(from, to, after) {
+      const is = (id) => (p) => p.k + '|' + p.sig === id;
+      this._tunePanelEdit(T('tune_order_step'), (pins) => {
+        const i = pins.findIndex(is(from));
+        if (i < 0) return false;
+        const [p] = pins.splice(i, 1), j = pins.findIndex(is(to));
+        if (j < 0) return false;
+        if (pins[j].g) p.g = pins[j].g; else delete p.g;
+        pins.splice(j + (after ? 1 : 0), 0, p);
+        return true;
+      }, { sel: '.tgrip', is: (b) => b.dataset.k + '|' + b.dataset.sig === from });
+    },
+    // what a step's menu holds: the step switched off or on, a template explained, something missing replaced, a value
+    // made a setting (Full manager) or fixed again
+    _tuneStepItems(t, r, label, bad) {
+      const k = t.key, items = [], shows = this._tuneShows(t, label), full = this._full() && !t.ro, sp = { k, p: pathKey(r.path) };
+      if (!t.ro && label !== null) items.push({ act: 'tune-st-open', data: sp, icon: 'mdi:pencil-outline', text: T('tune_step_edit') });
+      if (r.toggle && !t.ro) items.push({ act: 'tune-on', data: { k, p: pathKey(r.path) }, icon: r.on ? 'mdi:toggle-switch-off-outline' : 'mdi:toggle-switch-outline', text: r.on ? T('tune_sw_off') : T('tune_sw_on') });
+      r.tpls.forEach((x) => items.push({ act: 'tune-tpl', data: { k, p: pathKey(x.path) }, icon: 'mdi:code-braces', text: T('tune_explain', { what: this._tuneWord(x.key) }) }));
+      (bad || []).forEach((e) => items.push({ act: 'tune-rep', data: { ref: e }, icon: 'mdi:swap-horizontal-bold', text: T('tune_replace', { name: this._boxName(e) }) }));
+      r.fields.forEach((f) => {
+        const data = { k, p: pathKey(f.path) }, what = this._tuneLabel(t, f);
+        if (f.kind === 'setting') { if (!t.ro) items.push({ act: 'tune-unset', data, icon: 'mdi:knob', text: T('set_unset_what', { what }), disabled: !this._full() }); }
+        else if (full && settingPlan(f) && shows({ f, r })) items.push({ act: 'tune-mkset', data, icon: 'mdi:knob', text: T('mk_btn_t', { what }) });
+      });
+      if (!t.ro && label !== null) {
+        items.push({ sep: true });
+        if (stepCanMove(t.draft, r.path, -1)) items.push({ act: 'tune-st-up', data: sp, icon: 'mdi:arrow-up', text: T('tune_st_up') });
+        if (stepCanMove(t.draft, r.path, 1)) items.push({ act: 'tune-st-down', data: sp, icon: 'mdi:arrow-down', text: T('tune_st_down') });
+        items.push({ act: 'tune-st-dup', data: sp, icon: 'mdi:content-duplicate', text: T('tune_st_dup') }, { act: 'tune-st-del', data: sp, icon: 'mdi:delete-outline', text: T('tune_st_del') });
+      }
+      return items;
+    },
+    _tuneStepMenu(el) {
+      const c = this._tune.cur, t = this._tuneItemOf(el.dataset.k), m = t && t.base ? this._tuneModel(t) : null, r = m && m.rows.find((x) => pathKey(x.path) === el.dataset.p);
+      if (!r) return;
+      const broken = new Set(((this._model && this._model.problems) || []).filter((p) => BROKEN.has(p.kind)).map((p) => p.ref));
+      this._menu(el, this._tuneStepItems(t, r, c.label, this._tuneEnts(r.node).filter((k) => broken.has(k))), this._tuneSentence(r));
+    },
+    // Add a value not listed: what the component has that Tune doesn't offer by itself (the state a trigger waits for,
+    // a message's text, its name, description and run mode), each put where it belongs for this visit; pin it to keep it
+    _tuneAddMenu(el) {
+      const c = this._tune.cur, t = this._tuneItemOf(el.dataset.k), m = t && t.base ? this._tuneModel(t) : null;
+      if (!m) return;
+      const shows = this._tuneShows(t, c.label);
+      const low = (w) => w.charAt(0).toLowerCase() + w.slice(1);
+      const item = (x) => ({ act: 'tune-add-val', data: { k: t.key, p: pathKey(x.f.path) }, text: x.r ? T('tune_add_in', { what: ADD_WORDS[x.f.key] ? ADD_WORDS[x.f.key]() : low(this._tuneLabel(t, x.f)), step: x.ctx }) : this._tuneLabel(t, x.f) });
+      const hid = m.fields.filter((x) => !shows(x)), steps = hid.filter((x) => x.r).map(item), sets = hid.filter((x) => !x.r).map(item);
+      if (hid.length) this._menu(el, steps.concat(steps.length && sets.length ? [{ sep: true }] : [], sets), T('tune_add_val'));
+    },
+    _tuneAddVal(el) {
+      const k = el.dataset.k, p = el.dataset.p;
+      this._closeMenu();
+      this._tuneExtra(k).add(p);
+      this._tuneDraw();
+      const at = [...this._$.drawer.querySelectorAll('.tune [data-fp]')].find((x) => x.dataset.fp === k + '|' + p), i = at && at.querySelector('input, select, textarea');
+      if (i) i.focus();
+    },
+    // a value's control by itself, for its place in a sentence: in the form its value has, its unit after it
+    _tuneKnob(t, f, r, o = {}) {
+      const pk = pathKey(f.path), v = tuneGet(t.draft, f.path), name = this._tuneLabel(t, f), word = esc(r ? `${name}: ${this._tuneSentence(r)}` : name);
+      if (f.kind === 'setting') return this._tuneSetKnob(t, f, word, o);
+      const dis = o.off ? ' disabled' : '', lk = o.link ? ` data-link="${esc(o.link)}"` : '', ed = this._tuneEdited(t, f) ? ' ed' : '';
+      const attrs = `data-k="${esc(t.key)}" data-p="${esc(pk)}"${lk}${dis}`;
+      const wrap = (cls, ctl, extra = '') => `<span class="tk ${cls}${ed}" data-fp="${esc(t.key + '|' + pk)}"${extra}>${ctl}</span>`;
+      if (f.kind === 'duration') { const c = this._tuneDurCtl(v, attrs, name, word); return wrap(c.cls, c.html, ` role="group" aria-label="${word}"`); }
+      if (f.kind === 'number') {
+        const unit = this._tuneUnitOf(f, r);
+        return wrap('tnumk', `<input type="number" step="any" inputmode="decimal" class="tnum" ${attrs} value="${esc(v == null ? '' : v)}" aria-label="${word}">${unit ? `<span class="tu">${esc(unit)}</span>` : ''}`);
+      }
+      if (f.kind === 'time') {
+        // to the minute unless it's set to the second
+        const hm = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(String(v)), sec = !!hm && !!hm[3] && hm[3] !== '00';
+        return wrap('ttimek', `<input type="time"${sec ? ' step="1"' : ''} ${attrs} value="${hm ? esc(`${hm[1].padStart(2, '0')}:${hm[2]}${sec ? ':' + hm[3] : ''}`) : ''}" aria-label="${word}">`);
+      }
+      const s = v == null ? '' : String(v);
+      return wrap('ttextk', `<input class="ttxt" size="${Math.min(22, Math.max(3, s.length + 1))}" ${attrs} value="${esc(s)}" aria-label="${word}">`);
+    },
+    // a duration's control: one number and its unit when it has that form (3 min), else hours, minutes and seconds
+    _tuneDurCtl(v, attrs, name, word) {
+      const secs = durSecs(v) || 0, one = durOne(secs);
+      if (one) {
+        const units = [['s', T('tune_u_s'), T('tune_un_s')], ['m', T('tune_u_min'), T('tune_un_min')], ['h', T('tune_u_h'), T('tune_un_h')]];
+        return { cls: 'tdur tdone', html: `<input type="number" min="0" step="any" inputmode="decimal" class="tdin" data-u="n" ${attrs} value="${one.n}" aria-label="${word}">`
+          + `<select class="tdun" data-u="unit" ${attrs} aria-label="${esc(T('tune_unit_aria', { what: name }))}">${units.map(([u, w, full]) => `<option value="${u}" aria-label="${esc(full)}"${u === one.u ? ' selected' : ''}>${w}</option>`).join('')}</select>` };
+      }
+      const p = durParts(secs);
+      const box = (u, n, w) => `<input type="number" min="0" inputmode="numeric" class="tdin" data-u="${u}" ${attrs} value="${n}" aria-label="${esc(T('tune_dur_aria', { what: name, unit: w }))}"><span class="tu" aria-hidden="true">${w}</span>`;
+      return { cls: 'tdur', html: `<span class="tdc">${box('h', p.h, T('tune_u_h'))}${box('m', p.m, T('tune_u_min'))}${box('s', p.s, T('tune_u_s'))}</span>` };
+    },
+    // a setting in a sentence: the helper's own value, changed live when let go (Full manager), said Live with the
+    // helper's name; Make it fixed again is in the step's menu
+    _tuneSetKnob(t, f, word, o = {}) {
+      const set = f.set, st = this._hass.states[set.eid], a = (st && st.attributes) || {};
+      // (in a version tab it's shown, not changed: the tab is a version, the helper is today's)
+      const can = this._full() && t.ro !== 'version' && !!st && !['unavailable', 'unknown'].includes(st.state);
+      const dis = can ? '' : ' disabled';
+      const data = `data-eid="${esc(set.eid)}" data-k="${esc(t.key)}" data-p="${esc(pathKey(f.path))}"${o.link ? ` data-link="${esc(o.link)}"` : ''}`;
+      let ctl;
+      if (set.dom === 'input_datetime') ctl = `<input type="time" step="1" class="tlive" ${data} value="${esc(st ? st.state : '')}" aria-label="${word}"${dis}>`;
+      else {
+        const lim = ['min', 'max', 'step'].map((k) => (a[k] != null ? ` ${k}="${esc(a[k])}"` : '')).join('');
+        ctl = `<input type="number" class="tlive tnum" ${data}${lim} value="${esc(st && Number.isFinite(+st.state) ? +st.state : '')}" aria-label="${word}"${dis}>${a.unit_of_measurement ? `<span class="tu">${esc(a.unit_of_measurement)}</span>` : ''}`;
+      }
+      const why = !st ? T('set_missing') : t.ro === 'version' ? '' : !can && this._full() ? T('set_unavail') : !this._full() ? T('set_why_full') : '';
+      return `<span class="tk tset" data-fp="${esc(t.key + '|' + pathKey(f.path))}">${ctl}${tag(T('set_live'), 'blue')}<span class="tctx">${esc(T('set_reads', { name: a.friendly_name || set.eid }))}${why ? ' · ' + why : ''}</span></span>`;
+    },
+    // a value in the function's Tune: a step's value as its sentence with that one control, any other as a labelled
+    // field; with the name its pin was given and where it is, when that isn't the heading above it
+    _tuneValHtml(t, x, o) {
+      const pin = t.ro ? '' : this._tunePinBtn(t, x.f, o.label, x.r ? `${this._tuneLabel(t, x.f)}: ${x.ctx}` : this._tuneLabel(t, x.f));
+      if (!x.r) return this._tuneField(t, x.f, !!t.ro || x.off, o.ctx || '', o.name || '', '', pin);
+      const head = o.name || o.ctx ? `<div class="tvh">${o.name ? `<span class="fbl">${esc(o.name)}</span>` : ''}${o.ctx ? `<span class="tctx">${esc(o.ctx)}</span>` : ''}</div>` : '';
+      return `<div class="tvc" data-key="${esc('v|' + t.key + '|' + pathKey(x.f.path))}">${head}${this._tuneLineHtml(t, x.r, { shown: (f) => f === x.f, off: !!t.ro, pins: !t.ro, pin: 'values', label: o.label })}</div>`;
+    },
+    // a component's main values for the function's Tune: a step's numbers and times, the likeliest first (lib/tune.js
+    // tuneMain); a blueprint's first inputs; a timer's duration, a counter's start
+    _tuneMainOf(t, m) {
+      if (t.kind === 'helper') return m.fields.filter((x) => ['duration', 'initial'].includes(x.f.key));
+      if (t.bp) return m.fields.filter((x) => !x.set).slice(0, TUNE_MAIN);
+      const byF = new Map(m.fields.map((x) => [x.f, x]));
+      return tuneMain(m.rows, TUNE_MAIN).map((y) => byF.get(y.f)).filter(Boolean);
     },
     _tuneNotes(t, named) {
       const n = [], who = named ? `${esc(t.name)}: ` : '';
@@ -412,13 +988,30 @@ export const tunePart = {
       return out;
     },
     // a value's place said under it in the function's panel: its component, and its step (or Settings)
+    // ... and the steps that can be pinned whole (0.37.0): key | step identity -> { t, r }
+    _tuneFnSteps(c) {
+      const out = new Map();
+      c.items.forEach((t) => { if (!t.base || t.kind === 'helper') return; const n = this._tuneStepSigs(t); this._tuneModel(t).rows.forEach((r) => { if (r.sig && n.get(r.sig) === 1) out.set(t.key + '|' + r.sig, { t, r }); }); });
+      return out;
+    },
+    // a pinned step in the function's panel: its line (its values in place), or Home Assistant's editor when it's open
+    _tuneModHtml(t, at, o) {
+      // (the step as this reading of the model has it: its values are told apart by which object they are)
+      const m = this._tuneModel(t), r = m.rows.find((x) => pathKey(x.path) === pathKey(at.path)) || at;
+      const open = !t.ro && this._tuneOpen(t.key).has(pathKey(r.path));
+      const byF = new Map(m.fields.map((x) => [x.f, x])), shows = this._tuneShows(t, o.label);
+      const body = open ? this._tuneStepHtml(t, r) : this._tuneLineHtml(t, r, { shown: (f) => shows(byF.get(f)), off: !!t.ro, pins: !t.ro, pin: 'step', steps: !t.ro, label: o.label });
+      const head = o.name || o.ctx ? `<div class="tvh">${o.name ? `<span class="fbl">${esc(o.name)}</span>` : ''}${o.ctx ? `<span class="tctx">${esc(o.ctx)}</span>` : ''}</div>` : '';
+      return `<div class="tvc tmod" data-key="${esc('m|' + t.key + '|' + r.sig)}">${head}${body}</div>`;
+    },
     _tuneFnCtx(t, x) { return `${t.name} · ${x.ctx || (x.set && t.kind !== 'helper' ? T('tune_s_settings') : this._tuneLabel(t, x.f))}`; },
-    // the function's control panel: presets, then its groups (or a heading per component), each value once (a linked set
-    // as one control, where its first pin is)
+    // the function's control panel (0.37.0: never empty): presets and what's pinned, in its groups (or a heading per
+    // component), each value once (a linked set as one control, where its first pin is); then, from each part with
+    // nothing pinned, its main values, each with a pin and the way to the rest
     _tuneDrawFn() {
       const S = this._tuneState(), c = S.cur, d = this._$.drawer, pins = this._tunePins(c.label);
       if (S.cfg) { this._tuneDrawFnCfg(); return; }
-      const byKey = new Map(c.items.map((t) => [t.key, t])), ents = this._tuneFnEntries(c), sets = linkSets(pins), done = new Set();
+      const byKey = new Map(c.items.map((t) => [t.key, t])), ents = this._tuneFnEntries(c), steps = this._tuneFnSteps(c), sets = linkSets(pins), done = new Set();
       const unpin = (p) => btn({ kind: 'text', act: 'tune-pin', data: { k: p.k, sig: p.sig }, text: T('tune_unpin') });
       const buckets = panelBuckets(pins, this._tunePanel(c.label).groups);
       const secs = buckets.map((b) => {
@@ -431,9 +1024,12 @@ export const tunePart = {
             parts.push(h.startsWith('<div class="tlink') ? { v: h } : h);
             return;
           }
-          const e = ents.get(p.k + '|' + p.sig);
+          const e = ents.get(p.k + '|' + p.sig), st = e ? null : steps.get(p.k + '|' + p.sig);
+          const wrap = (html, what) => (pins.length > 1 ? `<div class="tpinw" data-key="${esc('w|' + p.k + '|' + p.sig)}" data-pin="${esc(p.k + '|' + p.sig)}">${this._tuneGrip(p, what)}${html}</div>` : html);
+          if (st) { parts.push({ v: wrap(this._tuneModHtml(st.t, st.r, { label: c.label, name: p.name || '', ctx: b.k ? '' : st.t.name }), p.name || this._tuneSentence(st.r)) }); return; }
           if (!e) { parts.push(row({ key: 'g|' + p.k + '|' + p.sig, title: byKey.has(p.k) ? T('tune_pin_gone') : esc(T('tune_pin_off_board_v', { name: this._boxName(p.k) })), actions: [unpin(p)] })); return; }
-          parts.push({ v: this._tuneField(e.t, e.x.f, !!e.t.ro || e.x.off, b.k ? e.x.ctx || (e.x.set && e.t.kind !== 'helper' ? T('tune_s_settings') : '') : this._tuneFnCtx(e.t, e.x), p.name || '') });
+          const ctx = e.x.r ? (b.k ? '' : e.t.name) : b.k ? (e.x.set && e.t.kind !== 'helper' ? T('tune_s_settings') : '') : this._tuneFnCtx(e.t, e.x);
+          parts.push({ v: wrap(this._tuneValHtml(e.t, e.x, { label: c.label, name: p.name || '', ctx }), p.name || this._tuneSay(e.t, e.x)) });
         });
         // values next to each other share one list
         const html = parts.reduce((o, x) => { if (typeof x === 'string') o.push(x); else if (Array.isArray(o[o.length - 1])) o[o.length - 1].push(x.v); else o.push([x.v]); return o; }, [])
@@ -442,20 +1038,45 @@ export const tunePart = {
         if (b.k && !parts.length) return '';
         if (b.k) {
           const t = byKey.get(b.k);
-          const open = btn({ kind: 'text', act: 'tune-open', data: { k: b.k }, text: T('tune_open_one') });
+          const open = btn({ kind: 'text', act: 'tune-open', data: { k: b.k }, text: T('tune_open_all') });
           return `<section class="fbsec tfn" data-key="${esc(b.k)}"><div class="tsech tfnh"><h4>${esc(t ? t.name : this._boxName(b.k))}</h4>${t ? open : ''}</div>${t ? this._tuneNotes(t) : ''}${html}</section>`;
         }
         const head = b.other ? T('tune_g_other') : esc(b.name || T('tune_g_unnamed'));
         return `<section class="fbsec tfn tgrpd" data-key="${esc('g|' + b.id)}"><div class="tsech"><h4>${head}</h4></div>${html}</section>`;
-      });
+      }).filter(Boolean);
+      // from each part with nothing pinned: its main values (a step's share its line)
+      const mine = new Set(pins.map((p) => p.k));
+      // (0.37.0) ... which are the board's guesses, out of the function's context: they can be hidden (per person, per
+      // function), leaving only what was pinned
+      const sug = this._flt(c.label).tunesug;
+      const restAll = c.items.filter((t) => t.base && !mine.has(t.key) && t.ro !== 'yaml').map((t) => {
+        const main = this._tuneMainOf(t, this._tuneModel(t)), rows = [], seen = new Set();
+        if (!main.length) return '';
+        main.forEach((x) => {
+          if (!x.r) { rows.push(this._tuneField(t, x.f, !!t.ro, '', '', '', t.ro ? '' : this._tunePinBtn(t, x.f, c.label, this._tuneLabel(t, x.f)))); return; }
+          if (seen.has(x.r)) return;
+          seen.add(x.r);
+          const here = new Set(main.filter((y) => y.r === x.r).map((y) => y.f));
+          rows.push(this._tuneLineHtml(t, x.r, { shown: (f) => here.has(f), off: !!t.ro, pins: !t.ro, label: c.label }));
+        });
+        const open = btn({ kind: 'text', act: 'tune-open', data: { k: t.key }, text: T('tune_open_all') });
+        return `<section class="fbsec tfn tpart" data-key="${esc('part|' + t.key)}"><div class="tsech tfnh"><h4>${esc(t.name)}</h4>${open}</div><div class="tvals">${rows.join('')}</div></section>`;
+      }).filter(Boolean);
       // with groups, what can't be saved is said once at the top, by name
-      const notes = buckets.some((b) => b.k) ? '' : c.items.map((t) => this._tuneNotes(t, true)).join('');
+      const notes = buckets.some((b) => b.k) ? '' : c.items.filter((t) => mine.has(t.key)).map((t) => this._tuneNotes(t, true)).join('');
       const cfg = btn({ kind: 'text', act: 'tune-cfg', icon: 'mdi:tune-variant', text: T('tune_cfg'), title: T('tune_fn_cfg_t') });
-      const body = secs.some(Boolean) ? secs.join('') : `<p class="muted">${T('tune_fn_none')}</p>`;
-      this._put(d, `<div class="dhead"><span class="dtitle">${esc(T('tune_fn_title', { fnName: this._fnName(c.label) }))}</span>${helpBtn('tune#the-function-editor', T('tune_btn'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>`
-        + `<div class="tune"><div class="tsech tfnlead"><p class="tlead">${T('tune_fn_lead')}</p>${cfg}</div>${pins.length ? this._tunePresetsHtml(c, ents) : ''}${notes}${body}</div><footer class="dft tfoot"></footer>`);
+      const rest = sug ? restAll : [];
+      const sugBtn = btn({ kind: 'text', act: 'tune-sug', icon: sug ? 'mdi:eye-off-outline' : 'mdi:eye-outline', text: sug ? T('tune_sug_hide') : T('tune_sug_show'), title: T('tune_sug_t') }).replace('<button ', `<button aria-pressed="${!sug}" `);
+      const sugHead = restAll.length ? `<div class="tsech tsugh"><h3 class="tsup">${!sug ? P('tune_sug_hidden', restAll.length) : secs.length ? T('tune_fn_parts') : T('tune_sug_all')}</h3>${sugBtn}</div>` : '';
+      const body = secs.length || restAll.length
+        ? (secs.length && restAll.length ? `<h3 class="tsup">${T('tune_fn_yours')}</h3>` : '') + secs.join('') + sugHead + rest.join('')
+        : `<p class="muted">${T('tune_fn_none')}</p>`;
+      this._put(d, `<div class="dhead"><span class="dtitle">${esc(this._fnName(c.label))}</span>${helpBtn('edit#the-functions-edit', T('tune_btn'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>`
+        + this._inspFnBarHtml('tune')
+        + `<div class="tune"><div class="tsech tfnlead"><p class="tlead">${!sug ? (pins.length ? T('tune_fn_lead_hid') : T('tune_fn_lead_none_hid')) : pins.length ? T('tune_fn_lead') : T('tune_fn_lead_none')}</p>${cfg}</div>${this._tuneFindHtml(c, ents, steps)}${pins.length ? this._tunePresetsHtml(c, ents) : ''}${notes}${body}</div><footer class="dft tfoot"></footer>`);
       this._tuneFoot();
       this._tuneMount();
+      this._tuneDragOn();
       if (S.pname) { const i = d.querySelector('.tprename'); if (i && this.shadowRoot.activeElement !== i) i.focus(); }
     },
     // a linked value: one control (on its first place's value) setting every place, the places listed under it, and Out
@@ -597,7 +1218,7 @@ export const tunePart = {
     // ---- the function's Configure: its groups, then its values (order, name, group, link), then values to add
     _tuneDrawFnCfg() {
       const S = this._tuneState(), c = S.cur, d = this._$.drawer, pins = this._tunePins(c.label), groups = this._tunePanel(c.label).groups || [];
-      const ents = this._tuneFnEntries(c), byKey = new Map(c.items.map((t) => [t.key, t])), sets = linkSets(pins);
+      const ents = this._tuneFnEntries(c), steps = this._tuneFnSteps(c), byKey = new Map(c.items.map((t) => [t.key, t])), sets = linkSets(pins);
       const grows = groups.map((g, i) => {
         const word = g.name || T('tune_g_unnamed');
         const data = { g: g.id };
@@ -615,28 +1236,29 @@ export const tunePart = {
       const vrows = panelBuckets(pins, groups).map((b) => {
         const head = b.k ? esc((byKey.get(b.k) || {}).name || this._boxName(b.k)) : b.other ? T('tune_g_other') : esc(b.name || T('tune_g_unnamed'));
         const rows = b.pins.map((p, i) => {
-          const e = ents.get(p.k + '|' + p.sig), data = { k: p.k, sig: p.sig };
+          // a whole step pinned stands here as a value does (it has no kind to link by)
+          const st = steps.get(p.k + '|' + p.sig), e = ents.get(p.k + '|' + p.sig) || (st ? { t: st.t, x: { r: st.r, f: null, ctx: this._tuneSentence(st.r) } } : null), data = { k: p.k, sig: p.sig };
           if (!e) return row({ key: 'p|' + p.k + '|' + p.sig, title: T('tune_pin_gone'), actions: [btn({ kind: 'text', act: 'tune-pin', data, text: T('tune_unpin') })] });
-          const word = this._tuneLabel(e.t, e.x.f);
+          const word = this._tuneSay(e.t, e.x);
           const up = btn({ kind: 'icon', act: 'tune-up', icon: 'mdi:arrow-up', data, label: T('tune_up', { what: word }), disabled: i === 0 });
           const dn = btn({ kind: 'icon', act: 'tune-down', icon: 'mdi:arrow-down', data, label: T('tune_down', { what: word }), disabled: i === b.pins.length - 1 });
           const nm = `<input class="tpname" data-k="${esc(p.k)}" data-sig="${esc(p.sig)}" value="${esc(p.name || '')}" placeholder="${esc(word)}" aria-label="${esc(T('tune_name_aria', { what: word }))}">`;
           const sel = (cls, label, opts, val) => `<label class="tpsel"><span>${label}</span><select class="${cls}" data-k="${esc(p.k)}" data-sig="${esc(p.sig)}">${opts.map(([v, t]) => `<option value="${esc(v)}"${v === val ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`;
           const gsel = groups.length ? sel('tpgrp', T('tune_g_of'), [['', T('tune_g_other')]].concat(groups.map((g) => [g.id, g.name || T('tune_g_unnamed')])), p.g && groups.some((g) => g.id === p.g) ? p.g : '') : '';
           // linked to: another pinned value of the same kind that can be saved (joining its link, if it has one)
-          const kind = tuneKindOf(e.x.f), mine = p.link && sets.has(p.link) ? sets.get(p.link) : [];
+          const kind = e.x.f ? tuneKindOf(e.x.f) : null, mine = p.link && sets.has(p.link) ? sets.get(p.link) : [];
           let lsel = '';
           if (kind && !e.t.ro) {
             const others = pins.filter((q) => q !== p && !mine.includes(q)).map((q) => ({ q, o: ents.get(q.k + '|' + q.sig) })).filter(({ o }) => o && !o.t.ro && tuneKindOf(o.x.f) === kind);
             const seen = new Set(), opts = [['', T('tune_link_none')]];
-            if (mine.length) opts.push(['@', T('tune_link_with', { what: mine.filter((q) => q !== p).map((q) => { const o = ents.get(q.k + '|' + q.sig); return o ? (q.name || `${o.t.name} · ${this._tuneLabel(o.t, o.x.f)}`) : ''; }).filter(Boolean).join(', ') })]);
+            if (mine.length) opts.push(['@', T('tune_link_with', { what: mine.filter((q) => q !== p).map((q) => { const o = ents.get(q.k + '|' + q.sig); return o ? (q.name || `${o.t.name} · ${this._tuneSay(o.t, o.x)}`) : ''; }).filter(Boolean).join(', ') })]);
             others.forEach(({ q, o }) => {
               if (q.link && sets.has(q.link)) { if (seen.has(q.link)) return; seen.add(q.link); }
-              opts.push([q.k + '|' + q.sig, T('tune_link_to', { what: q.name || `${o.t.name} · ${this._tuneLabel(o.t, o.x.f)}` })]);
+              opts.push([q.k + '|' + q.sig, T('tune_link_to', { what: q.name || `${o.t.name} · ${this._tuneSay(o.t, o.x)}` })]);
             });
             if (opts.length > 1) lsel = sel('tplink', T('tune_link_of'), opts, mine.length ? '@' : '');
           }
-          return row({ key: 'p|' + p.k + '|' + p.sig, lead: `<span class="tord">${up}${dn}</span>`, title: nm, sub: esc(this._tuneFnCtx(e.t, e.x)) + (gsel || lsel ? `<span class="tpsels">${gsel}${lsel}</span>` : ''),
+          return row({ key: 'p|' + p.k + '|' + p.sig, lead: `<span class="tord">${up}${dn}</span>`, title: nm, sub: esc(e.x.r ? (b.k ? '' : e.t.name) : this._tuneFnCtx(e.t, e.x)) + (gsel || lsel ? `<span class="tpsels">${gsel}${lsel}</span>` : ''),
             actions: [btn({ kind: 'icon', act: 'tune-pin', icon: 'mdi:pin-off-outline', data, label: T('tune_unpin_t', { what: word }) })] });
         });
         return `<div class="tcgrp" data-key="${esc('b|' + b.id)}"><h5 class="tsubh">${head}</h5><div class="tcrows">${rows.join('')}</div></div>`;
@@ -652,12 +1274,12 @@ export const tunePart = {
       else if (t) {
         const m = this._tuneModel(t), mine = new Set(pins.filter((p) => p.k === t.key).map((p) => p.sig));
         const avail = m.fields.filter((x) => !x.f.sig || !mine.has(x.f.sig));
-        free = avail.length ? `<div class="tcrows">${avail.map((x) => row({ key: 'a|' + pathKey(x.f.path), title: esc(this._tuneLabel(t, x.f)), sub: esc(x.ctx || (x.set ? T('tune_s_settings') : '')) + (x.f.sig ? '' : ` · ${T('tune_cfg_twins')}`),
+        free = avail.length ? `<div class="tcrows">${avail.map((x) => row({ key: 'a|' + pathKey(x.f.path), title: esc(this._tuneSay(t, x)), sub: esc(x.set ? T('tune_s_settings') : '') + (x.f.sig ? '' : `${x.set ? ' · ' : ''}${T('tune_cfg_twins')}`),
           actions: x.f.sig ? [btn({ kind: 'text', act: 'tune-pin', icon: 'mdi:pin-outline', data: { k: t.key, sig: x.f.sig }, text: T('tune_pin') })] : [] })).join('')}</div>` : `<p class="muted">${T('tune_cfg_all')}</p>`;
       }
       const asec = section({ key: 'ca', title: T('tune_add_h'), body: pick + free });
       const reset = pins.length ? `<div class="dftl">${btn({ kind: 'text', act: 'tune-cfg-reset', icon: 'mdi:pin-off-outline', text: T('tune_cfg_reset') })}</div>` : '';
-      this._put(d, `<div class="dhead">${btn({ kind: 'icon', act: 'tune-cfg-back', icon: 'mdi:arrow-left', label: T('tune_cfg_back') })}<span class="dtitle">${esc(T('tune_cfg_title', { name: this._fnName(c.label) }))}</span>${helpBtn('tune#configure-the-functions-panel', T('tune_cfg'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>`
+      this._put(d, `<div class="dhead">${btn({ kind: 'icon', act: 'tune-cfg-back', icon: 'mdi:arrow-left', label: T('tune_cfg_back') })}<span class="dtitle">${esc(T('tune_cfg_title', { name: this._fnName(c.label) }))}</span>${helpBtn('edit#arrange', T('tune_cfg'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>`
         + `<div class="tune tcfg tfcfg"><p class="tlead">${T('tune_fn_cfg_lead')}</p>${gsec}${vsec}${asec}</div><footer class="dft tfoot"><div class="tfrow">${reset}<div class="dftr">${btn({ kind: 'primary', act: 'tune-cfg-back', text: T('tune_done') })}</div></div></footer>`);
     },
     // a component picked in Add values: read (once), then its values listed
@@ -747,25 +1369,10 @@ export const tunePart = {
     },
     // a step of What it does: switched on or off, in words, with Explain for its templates and Replace for what's gone
     // (its values are in the lists above: one control for each value)
-    _tuneRow(t, r, off, broken) {
-      if (r.head) return `<div class="thd d${Math.min(r.depth, 4)}">${r.head === 'option' ? T('tune_h_option', { n: r.n }) : HEADS[r.head]()}</div>`;
-      const ents = this._tuneEnts(r.node), hk = ents.find((k) => this._model && this._model.nodes.has(k)) || '';
-      const sw = r.toggle ? toggle({ on: r.on, act: 'tune-on', data: { k: t.key, p: pathKey(r.path) }, label: r.on ? T('tune_sw_off') : T('tune_sw_on'), disabled: off }) : '<span class="fbswx"></span>';
-      const bad = ents.filter((k) => broken.has(k));
-      const acts = [
-        ...r.tpls.map((x) => btn({ kind: 'text', act: 'tune-tpl', data: { k: t.key, p: pathKey(x.path) }, icon: 'mdi:code-braces', text: T('tune_explain', { what: this._tuneWord(x.key) }) })),
-        ...bad.map((k) => btn({ kind: 'text', act: 'tune-rep', data: { ref: k }, icon: 'mdi:swap-horizontal-bold', text: T('tune_replace', { name: this._boxName(k) }) })),
-      ];
-      const tags = (r.on ? '' : tag(T('tune_off'), 'neutral')) + (bad.length ? tag(T('tune_missing'), 'red') : '');
-      return `<div class="tstep d${Math.min(r.depth, 4)}${r.on ? '' : ' off'}" data-key="${esc(pathKey(r.path))}"${hk ? ` data-hk="${esc(hk)}"` : ''}>`
-        + `<div class="tsl">${sw}<span class="tst">${esc(this._tuneSentence(r))}</span>${tags}</div>`
-        + (acts.length ? `<div class="tsf">${acts.join('')}</div>` : '')
-        + '</div>';
-    },
     // one value: its label (a pin's own name if it has one) with the step it's in under it, and its control in the form
     // the value has; edited ones are marked
     // (link: a linked value's control, setting every place it's linked to)
-    _tuneField(t, f, off, ctx, alias, link) {
+    _tuneField(t, f, off, ctx, alias, link, pin = '') {
       const pk = pathKey(f.path), v = tuneGet(t.draft, f.path), was = tuneGet(t.base, f.path);
       const ed = canon(v === undefined ? f.dflt : v) !== canon(was === undefined ? f.dflt : was) ? ' ed' : '';
       const dis = off ? ' disabled' : '', name = alias || this._tuneLabel(t, f), word = esc(name), lk = link ? ` data-link="${esc(link)}"` : '';
@@ -774,19 +1381,16 @@ export const tunePart = {
       if (f.kind === 'setting') return this._tuneSetField(t, f, ctx, name, link);
       // Make this a setting (0.32.0): where Home Assistant can read the value from a helper, in Full manager
       const mk = !off && this._full() && settingPlan(f) ? btn({ kind: 'icon', act: 'tune-mkset', icon: 'mdi:knob', cls: 'tmkb', data: { k: t.key, p: pk, link }, label: T('mk_btn_t', { what: name }) }) : '';
-      const fld = (cls, ctl, attrs = '') => `<div class="tfld ${cls}${ed}${mk ? ' tmkh' : ''}"${attrs} ${fp}>${lab}${mk ? `<span class="tctlw">${ctl}${mk}</span>` : ctl}</div>`;
-      if (f.kind === 'duration') {
-        const p = durParts(durSecs(v) || 0);
-        const box = (u, n, w) => `<input type="number" min="0" inputmode="numeric" class="tdin" data-u="${u}" ${attrs} value="${n}" aria-label="${esc(T('tune_dur_aria', { what: name, unit: w }))}"><span class="tu" aria-hidden="true">${w}</span>`;
-        return fld('tdur', `<span class="tdc">${box('h', p.h, T('tune_u_h'))}${box('m', p.m, T('tune_u_min'))}${box('s', p.s, T('tune_u_s'))}</span>`, ` role="group" aria-label="${word}"`);
-      }
+      const tail = mk + pin, labp = pin ? `<span class="tflp">${lab}${pin}</span>` : lab;
+      const fld = (cls, ctl, attrs = '') => `<div class="tfld ${cls}${ed}${mk ? ' tmkh' : ''}"${attrs} ${fp}>${lab}${tail ? `<span class="tctlw">${ctl}${tail}</span>` : ctl}</div>`;
+      if (f.kind === 'duration') { const c = this._tuneDurCtl(v, attrs, name, word); return fld(c.cls, `<span class="tk">${c.html}</span>`, ` role="group" aria-label="${word}"`); }
       if (f.kind === 'mode' || f.kind === 'choice') {
         const opts = f.kind === 'mode' ? TUNE_MODES.map((m) => [m, MODES[m][0](), MODES[m][1]()]) : (f.opts || []).map((o) => [o, CHOICES[o] ? CHOICES[o]() : humanize(o)]);
         const val = v == null ? (f.kind === 'mode' ? 'single' : (f.opts || [])[0]) : v;
         const shown = off ? `<span>${esc((opts.find(([o]) => o === val) || [val, String(val)])[1])}</span>` : seg({ act: 'tune-choice', value: val, label: name, options: opts, data: { k: t.key, p: pk, link } });
-        return `<div class="tfld tmode tw${ed}" ${fp}>${lab}${shown}</div>`;
+        return `<div class="tfld tmode tw${ed}" ${fp}>${labp}${shown}</div>`;
       }
-      if (f.kind === 'bool') return `<div class="tfld tbool${ed}" ${fp}>${lab}<span class="fbfld"><input type="checkbox" ${attrs}${v ? ' checked' : ''} aria-label="${word}"></span></div>`;
+      if (f.kind === 'bool') return fld('tbool', `<span class="fbfld"><input type="checkbox" ${attrs}${v ? ' checked' : ''} aria-label="${word}"></span>`);
       if (f.kind === 'bp') {
         // Home Assistant's own selector once it's loaded (_tuneMount); until then, or without it, a plain field
         const sel = f.selector || {}, k = Object.keys(sel)[0] || 'text';
@@ -796,16 +1400,17 @@ export const tunePart = {
         else if (k === 'select' && sel.select && Array.isArray(sel.select.options)) ctl = `<select ${attrs} aria-label="${word}">${sel.select.options.map((o) => { const ov = typeof o === 'object' ? o.value : o, ol = typeof o === 'object' ? o.label : o; return `<option value="${esc(ov)}"${String(ov) === String(v) ? ' selected' : ''}>${esc(ol)}</option>`; }).join('')}</select>`;
         else if (k === 'text' || f.selector === null) ctl = typeof v === 'object' && v !== null ? `<code class="tval">${esc(JSON.stringify(v))}</code>` : `<input ${attrs} value="${esc(v == null ? '' : v)}" aria-label="${word}">`;
         else ctl = `<code class="tval">${esc(v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : v)}</code>`;
-        return `<div class="tfld tbpf tw${ed}" ${fp}>${lab}<span class="selbox" data-bp="${esc(t.key + '|' + pk)}"${lk}>${ctl}</span>${f.desc ? `<span class="fbh">${esc(f.desc)}</span>` : ''}</div>`;
+        return `<div class="tfld tbpf tw${ed}" ${fp}>${labp}<span class="selbox" data-bp="${esc(t.key + '|' + pk)}"${lk}>${ctl}</span>${f.desc ? `<span class="fbh">${esc(f.desc)}</span>` : ''}</div>`;
       }
       let ctl;
-      if (f.kind === 'number') ctl = `<input type="number" step="any" class="tnum" ${attrs} value="${esc(v == null ? '' : v)}" aria-label="${word}">`;
+      // (what Home Assistant uses where none is written: how many runs at once)
+      if (f.kind === 'number') ctl = `<input type="number" step="any" class="tnum" ${attrs} value="${esc(v == null ? (f.dflt == null ? '' : f.dflt) : v)}" aria-label="${word}">`;
       else if (f.kind === 'time') ctl = `<input type="time" step="1" ${attrs} value="${esc(String(v).replace(/^(\d):/, '0$1:'))}" aria-label="${word}">`;
       else if (f.kind === 'desc') ctl = `<textarea rows="2" ${attrs} placeholder="${T('tune_desc_ph')}" aria-label="${word}">${esc(v || '')}</textarea>`;
       else if (f.kind === 'lines') ctl = `<textarea rows="4" ${attrs} aria-label="${word}">${esc(toList(v).join('\n'))}</textarea>`;
       else ctl = `<input ${attrs} value="${esc(v == null ? '' : v)}" aria-label="${word}">`;
-      const wide = ['desc', 'lines', 'alias', 'text'].includes(f.kind) ? ' tw' : '';
-      return fld(`t${f.kind}${wide}`, `<span class="fbfld">${ctl}</span>`);
+      if (['desc', 'lines', 'alias', 'text'].includes(f.kind)) return `<div class="tfld t${f.kind} tw${ed}" ${fp}>${labp}<span class="fbfld">${ctl}</span></div>`;
+      return fld(`t${f.kind}`, `<span class="fbfld">${ctl}</span>`);
     },
     // ---- settings (0.32.0)
     // a setting: the helper's value, changed live when let go (Full manager), said Live; Make it fixed again beside it
@@ -859,6 +1464,7 @@ export const tunePart = {
     // Make this a setting: what changes, and the helper it makes (its name and, for a number, its range)
     _tuneMk(el) {
       const S = this._tuneState(), c = S.cur, places = this._tunePlaces(el).filter((p) => !p.t.ro && settingPlan(p.f));
+      this._closeMenu();
       if (!c || !places.length) return;
       const p0 = places[0], plan = Object.assign({}, settingPlan(p0.f));
       // a linked set of durations is kept in seconds unless every place is whole minutes
@@ -917,7 +1523,7 @@ export const tunePart = {
       const body = `<p class="tlead">${T('set_lead')}</p>`
         + section({ key: 'mkw', title: T('set_what'), body: `<ul class="tmkl">${lines}</ul><p class="tsub">${esc(mk.plan.direct ? T('set_direct', { eid }) : T('set_tpl', { eid, v: this._tuneVal(places[0] ? places[0].f : { kind: 'number' }, mk.v) }))}</p>` })
         + section({ key: 'mkh', title: T('set_helper_h'), body: `<div class="tmkf">${fld('name', T('tune_hp_name'), 'text', ' maxlength="60"')}${num}${unitNote ? `<p class="tsub">${esc(unitNote)}</p>` : ''}<p class="tsub">${esc(T('set_starts', { v: String(+(+hv).toFixed(6)) + (mk.plan.as === 'min' ? ' min' : mk.plan.as === 's' ? ' s' : '') }))}</p></div>` });
-      this._put(d, `<div class="dhead">${btn({ kind: 'icon', act: 'tune-mk-back', icon: 'mdi:arrow-left', label: T('set_back') })}<span class="dtitle">${T('set_title')}</span>${helpBtn('tune#make-this-a-setting', T('set_title'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>`
+      this._put(d, `<div class="dhead">${btn({ kind: 'icon', act: 'tune-mk-back', icon: 'mdi:arrow-left', label: T('set_back') })}<span class="dtitle">${T('set_title')}</span>${helpBtn('edit#make-this-a-setting', T('set_title'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>`
         + `<div class="tune tmk">${body}</div><footer class="dft tfoot"></footer>`);
       this._tuneMkFoot();
     },
@@ -989,6 +1595,7 @@ export const tunePart = {
     // step. Then, when nothing else uses the helper, its deletion is offered (the board's Delete, with its own Undo)
     async _tuneUnset(el) {
       const S = this._tuneState(), c = S.cur, places = this._tunePlaces(el).filter((p) => p.f.kind === 'setting' && !p.t.ro);
+      this._closeMenu();
       if (!c || !places.length || !this._full()) return;
       const dirty = places.find((p) => this._tuneDirty(p.t) || p.t.stale);
       if (dirty) { this._toast(T('set_why_dirty', { name: dirty.t.name })); return; }
@@ -1037,6 +1644,14 @@ export const tunePart = {
     _tuneChanges(t) {
       if (!this._tuneDirty(t)) return [];
       const m = this._tuneModel(t), out = [], seen = new Set();
+      // (0.37.0) steps added, deleted, moved, or changed in a way that isn't one of the panel's values (Home Assistant's
+      // editor can do all of that): said step by step, in the words Versions compares with
+      if (t.kind === 'entry') return diffConfigs(t.base, t.draft, 'helper', {}).map((x) => x.text);
+      const bySteps = () => {
+        const said = diffConfigs(t.base, t.draft, t.dom, { name: (k) => this._boxName(k) }).map((x) => x.text);
+        return said.length === 1 && said[0] === T('vd_other_changed') ? [T('tune_rv_order')] : said;
+      };
+      let other = false;
       tuneEdits(t.base, t.draft).forEach((p) => {
         if (p[p.length - 1] === 'enabled') {
           const r = m.rows.find((x) => pathKey(x.path) === pathKey(p.slice(0, -1)));
@@ -1045,13 +1660,15 @@ export const tunePart = {
           return;
         }
         const x = m.fields.find(({ f }) => p.length >= f.path.length && f.path.every((k, i) => k === p[i]));
-        if (!x) { if (!seen.has('?')) { seen.add('?'); out.push(T('tune_rv_other')); } return; }
+        if (!x) { other = true; if (!seen.has('?')) { seen.add('?'); out.push(T('tune_rv_other')); } return; }
         const key = pathKey(x.f.path);
         if (seen.has(key)) return;
         seen.add(key);
         const word = this._tuneLabel(t, x.f);
         out.push(T('tune_rv_val', { what: x.ctx ? `${x.ctx} · ${word}` : word, old: this._tuneVal(x.f, tuneGet(t.base, x.f.path)), now: this._tuneVal(x.f, tuneGet(t.draft, x.f.path)) }));
       });
+      // something changed that isn't one of the panel's values (Home Assistant's editor changes anything): step by step
+      if (other && t.kind !== 'helper') return bySteps();
       return out;
     },
     _tuneFoot() {
@@ -1062,7 +1679,7 @@ export const tunePart = {
       const n = changes.length, ro = items.length === 1 && items[0].ro, stale = items.some((t) => t.stale);
       const why = ro === 'yaml' ? T('tune_why_yaml') : ro === 'version' ? T('tune_why_version') : stale ? T('tune_why_stale') : !n ? T('tune_why_none') : !this._full() ? T('tune_why_full') : '';
       const left = [];
-      if (!ro && items.length) left.push(btn({ kind: 'text', act: 'tune-try', icon: 'mdi:flask-outline', text: T('tune_try') }));
+      if (!ro && items.some((t) => t.kind !== 'entry')) left.push(btn({ kind: 'text', act: 'tune-try', icon: 'mdi:flask-outline', text: T('tune_try') }));
       if (n || stale) left.push(btn({ kind: 'text', act: 'tune-discard', text: T('tune_discard') }));
       const open = S.review && n > 0;
       // what else uses what's changed (0.27.0, the uses engine): read once when Review opens, kept a minute
@@ -1089,18 +1706,32 @@ export const tunePart = {
     },
     // Home Assistant's own selectors for a blueprint's inputs, once they're loaded
     _tuneMount() {
-      const c = this._tune.cur;
-      if (!this._$.drawer.querySelector('.selbox[data-bp]')) return;
-      this._ensureSelector().then((ok) => {
-        if (!ok || this._tune.cur !== c || !this._dw.is('tune')) return;
-        this._$.drawer.querySelectorAll('.selbox[data-bp]').forEach((box) => {
-          const at = box.dataset.bp.indexOf('|'), t = this._tuneItemOf(box.dataset.bp.slice(0, at)), f = t && this._tuneFieldOf(t, box.dataset.bp.slice(at + 1));
-          if (!f || !f.selector) return;
-          const el = document.createElement('ha-selector');
-          el.hass = this._hass; el.selector = f.selector; el.label = f.name; el.value = tuneGet(t.draft, f.path);
-          if (el.value === undefined) el.value = f.dflt;
-          el.addEventListener('value-changed', (e) => { e.stopPropagation(); el.value = e.detail.value; this._tuneSet(t, f, e.detail.value, box.dataset.link); });
-          box.innerHTML = ''; box.appendChild(el); box.dataset.mounted = '1';
+      const c = this._tune.cur, d = this._$.drawer, steps = !!d.querySelector('.selbox[data-step], .selbox[data-add]');
+      d.querySelectorAll('.selbox[data-form]').forEach((box) => { const t = this._tuneItemOf(box.dataset.form); if (t) this._tuneFormReady(t).then((ok) => { if (this._tune.cur !== c || !this._dw.is('tune') || !box.isConnected) return; if (ok) this._tuneFormMount(box); else if (!box.firstElementChild) box.innerHTML = `<p class="tnote">${T('tune_step_nosel')}</p>`; }); });
+      if (!steps && !d.querySelector('.selbox[data-bp]')) return;
+      this._tuneStepReady().then((ok) => {
+        if (this._tune.cur !== c || !this._dw.is('tune')) return;
+        // without Home Assistant's editor a step says so, and its line is one click back
+        if (!ok) { d.querySelectorAll('.selbox[data-step]').forEach((box) => { if (!box.firstElementChild) box.innerHTML = `<p class="tnote">${T('tune_step_nosel')}</p>`; }); return; }
+        d.querySelectorAll('.selbox[data-step]').forEach((box) => this._tuneStepMount(box));
+        d.querySelectorAll('.selbox[data-add]').forEach((box) => this._tuneAddMount(box));
+        d.querySelectorAll('.selbox[data-bp]').forEach((box) => {
+          const at = box.dataset.bp.indexOf('|'), find = () => { const t = this._tuneItemOf(box.dataset.bp.slice(0, at)), f = t && this._tuneFieldOf(t, box.dataset.bp.slice(at + 1)); return f && f.selector ? { t, f } : null; };
+          const x = find();
+          if (!x) return;
+          // kept while the box stands for the same input (0.37.0b10), handed a copy, and what it says before anyone has
+          // touched it is its own housekeeping: an input that is a list of actions fills in defaults when it opens
+          const el = this._tuneSelIn(box, 'bp|' + box.dataset.bp + '|' + canon(x.f.selector), x.f.selector, (sel, v) => {
+            const y = find();
+            if (!y || !box._fbTouched) return;
+            const now = v === '' && y.f.key === 'icon' && !y.f.name ? undefined : copy(v);
+            sel._fbGave = canon(now === undefined ? y.f.dflt : now); sel.value = v;
+            this._tuneSet(y.t, y.f, now, box.dataset.link);
+          });
+          el.label = x.f.name || '';
+          const want = tuneGet(x.t.draft, x.f.path), give = canon(want === undefined ? x.f.dflt : want);
+          if (el._fbGave !== give) { el._fbGave = give; el.value = copy(want === undefined ? x.f.dflt : want); }
+          box.dataset.mounted = '1';
         });
       });
     },
@@ -1110,9 +1741,12 @@ export const tunePart = {
       if (!t || t.ro) return;
       t.draft = tunePut(t.draft, t.base, f.path, v, f.dflt);
       this._tuneFoot();
+      // a blueprint's input changed: what it does with them is read again, a moment after the last change
+      if (t.bp && f.kind === 'bp' && f.name !== undefined) this._clock.after('tune-bp', 700, () => { if (this._tune.cur && this._tune.cur.items.includes(t) && this._dw.is('tune')) this._tuneDraw(); });
     },
     // typed into: a value's field
     _tuneInput(el) {
+      if (el.classList && el.classList.contains('tfindq') && el.closest('.tune')) { this._tune.findq = el.value; this._clock.after('tune-find', 150, () => this._tuneDraw()); return true; }
       if (el.closest && el.closest('.tmkf') && el.dataset && el.dataset.f) return this._tuneMkInput(el);
       if (el.classList && el.classList.contains('tlive')) return true;
       if (!el.closest || !el.closest('.tune') || !el.dataset || !el.dataset.p || !el.dataset.k || !this._tune || !this._tune.cur) return false;
@@ -1121,7 +1755,9 @@ export const tunePart = {
       const was = tuneGet(t.base, f.path), set = (v) => this._tuneSet(t, f, v, el.dataset.link);
       if (f.kind === 'duration') {
         const g = el.closest('.tdur'), num = (u) => Math.max(0, +(g.querySelector(`[data-u="${u}"]`).value || 0));
-        set(durLike(num('h') * 3600 + num('m') * 60 + num('s'), was));
+        // one number and its unit (3 min), or hours, minutes and seconds
+        if (g.classList.contains('tdone')) set(durLike(num('n') * (DUR_UNIT[g.querySelector('[data-u="unit"]').value] || 1), was));
+        else set(durLike(num('h') * 3600 + num('m') * 60 + num('s'), was));
       } else if (f.kind === 'number' || (f.kind === 'bp' && el.type === 'number')) {
         if (el.value === '' || !Number.isFinite(+el.value)) return true;
         set(+el.value);
@@ -1154,6 +1790,7 @@ export const tunePart = {
     // a step switched on or off, a choice picked: drawn again
     _tuneOn(el) {
       const t = this._tuneItemOf(el.dataset.k);
+      this._closeMenu();
       if (!t || t.ro) return;
       const p = JSON.parse(el.dataset.p), node = tuneGet(t.draft, p);
       t.draft = tuneToggle(t.draft, t.base, p, !(node && node.enabled !== false));
@@ -1169,6 +1806,8 @@ export const tunePart = {
       const S = this._tuneState(), c = S.cur;
       if (!c) return;
       c.items.forEach((t) => S.drafts.delete(t.key));
+      // pins that followed a step into what it was changed to go back to what it is
+      c.items.forEach((t) => { (t.rekeys || []).slice().reverse().forEach(([a, b]) => this._tuneRekey(t, b, a)); delete t.rekeys; this._tuneOpen(t.key).clear(); });
       // stale: read what's stored now (let go first, so leaving doesn't keep the changes again)
       if (c.items.some((t) => t.stale)) { S.cur = null; this._tuneReopen(c.mode === 'fn' ? '@fn' : c.items[0].key); return; }
       c.items.forEach((t) => { t.draft = t.base; });
@@ -1178,10 +1817,11 @@ export const tunePart = {
     },
     _tuneExplain(el) {
       const t = this._tuneItemOf(el.dataset.k);
+      this._closeMenu();
       if (!t) return;
       const p = JSON.parse(el.dataset.p), tpl = tuneGet(t.draft, p);
       if (typeof tpl !== 'string') return;
-      this._txOpen({ key: t.key, name: t.name, sources: [{ place: this._tuneWord(p[p.length - 1]), template: tpl, limited: false }] });
+      this._txOpen({ key: t.key, name: t.name, sources: [{ place: this._tuneWord(p[p.length - 1]), template: tpl, limited: false, path: p }] });
     },
     // Open in Home Assistant: its editor for an automation or script, its settings for a helper
     _tuneHA() {
@@ -1202,6 +1842,7 @@ export const tunePart = {
       const items = c.items.filter((t) => t.base && !t.ro && (c.mode === 'one' || this._tuneDirty(t)));
       const extras = [];
       for (const t of items) {
+        if (t.kind === 'entry') continue;
         if (t.kind === 'helper') {
           const st = this._hass.states[t.key];
           if (st) extras.push({ id: t.key, state: Object.assign({}, st, { attributes: Object.assign({}, st.attributes, helperAttrs(t.dom, t.draft)) }) });
@@ -1231,13 +1872,20 @@ export const tunePart = {
       // moved, nothing written; a write that fails stops the rest, and what was written is one undo step
       const rec = this._rec();
       const noId = (x) => { const d = Object.assign({}, x); delete d.id; return d; };
-      const writes = items.map((t) => (t.kind === 'helper' ? { helper: t.dom, id: t.id, on: t.base, to: noId(t.draft), name: t.name, t } : { dom: t.dom, id: t.id, on: t.base, to: t.draft, name: t.name, t }));
+      const writes = items.map((t) => Object.assign({ d: t.draft }, t.kind === 'entry' ? { entry: t.entry, on: t.base, to: t.draft, name: t.name, t } : t.kind === 'helper' ? { helper: t.dom, id: t.id, on: t.base, to: noId(t.draft), name: t.name, t } : { dom: t.dom, id: t.id, on: t.base, to: t.draft, name: t.name, t }));
       let err = null, failed = null;
       try {
         const r = await applyChanges(rec, writes);
         r.stale.forEach((w) => { w.t.stale = true; });
         if (r.stale.length && !r.done.length) { if (S.cur === c) this._tuneDraw(); return; }
-        r.done.forEach((w) => { w.t.saved = w.t.draft; });
+        r.done.forEach((w) => {
+          // (0.37.0rc3) what was written, not the draft as it is by now: a value changed while the save was on its way
+          // (the snapshot before a session's first change can take seconds) was taken for saved, and never written
+          w.t.saved = w.d;
+          const keys = w.t.rekeys || [], t = w.t;
+          if (keys.length) rec.note({ undo: async () => { keys.slice().reverse().forEach(([a, b]) => this._tuneRekey(t, b, a)); }, redo: async () => { keys.forEach(([a, b]) => this._tuneRekey(t, a, b)); } });
+          delete t.rekeys;
+        });
         if (r.failed && !r.stale.length) { err = r.error; failed = r.failed.t; }
       } catch (e) { err = e; }
       const done = items.filter((t) => t.saved);
@@ -1260,9 +1908,11 @@ export const tunePart = {
       const S = this._tuneState(), c = S.cur;
       if (!c || (st.key && !(c.mode === 'one' && c.items[0].key === st.key)) || (st.fn && c.mode !== 'fn')) return;
       S.cur = null;
+      // steps open as Home Assistant's editor are closed when the panel shows something else (their changes are kept)
+      S.open.clear();
       const kept = c.items.filter((t) => this._tuneDirty(t) || t.stale);
       c.items.forEach((t) => { if (!kept.includes(t)) S.drafts.delete(t.key); });
-      kept.forEach((t) => S.drafts.set(t.key, { base: t.base, draft: t.draft }));
+      kept.forEach((t) => S.drafts.set(t.key, { base: t.base, draft: t.draft, rekeys: t.rekeys }));
       if (!kept.length) return;
       const back = c.mode === 'fn' ? '@fn' : c.items[0].key;
       const own = next && ((next.mode === 'sandbox' && next.tune === back) || (next.mode === 'tune' && (next.key === back || (next.fn && back === '@fn'))));

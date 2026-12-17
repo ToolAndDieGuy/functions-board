@@ -9,7 +9,8 @@ Every part of the Functions page, from left to right. [All the documentation](RE
 - [A function's header](#a-functions-header)
 - [The toolbar](#the-toolbar)
 - [Selecting a box and following its chain](#selecting-a-box-and-following-its-chain)
-- [The box's bar](#the-boxs-bar)
+- [The panel](#the-panel)
+- [The panel](#the-panel)
 - [The More menu](#the-more-menu)
 - [Clicking an arrow](#clicking-an-arrow)
 - [The Arrows menu](#the-arrows-menu)
@@ -24,15 +25,18 @@ Every part of the Functions page, from left to right. [All the documentation](RE
 
 ## The function list
 
-The column on the left lists your functions. Each row has the function's icon and color, its name, what it holds
+The column on the left starts with [Home](home.md) and the pages for the whole home: [Home health](home-health.md),
+[Sort into functions](import.md) (the import), [Labels](labels.md), [Snapshots](snapshots.md), [Replace entity / device](replace.md) and
+[Template Studio](template-studio.md). Each is a page with its own address, so the browser's Back and Forward work and
+a page can be bookmarked. Under them the column lists your functions; only that part scrolls. Each row has the function's icon and color, its name, what it holds
 ("3 automations · 1 script · 2 helpers") and, when it has any, a red count of its [problems](problems.md). Click a
 row to open the function; the one open is highlighted.
 
 - **+** at the top makes a [new function](getting-started.md#or-start-a-function-by-hand).
 - **⋮** on a row (point at it to see it) opens the function's menu:
   - **Edit name, icon, color**: changes the Home Assistant label behind it (and its description).
-  - **Hide from board**: takes the function off the list. Its label, everything in it and its layout stay; **Import →
-    Labels** brings it back, and Undo does too.
+  - **Hide from board**: takes the function off the list. Its label, everything in it and its layout stay; [Sort into
+    functions](import.md) → **Labels** brings it back, and Undo does too.
   - **Delete function…** (Full manager): deletes the label and the layout; the items stay where they are, without the
     label.
   - **Delete function and its items…** (Full manager): also deletes its automations, scripts and helpers, after
@@ -41,10 +45,8 @@ row to open the function; the one open is highlighted.
 
 At the foot of the list:
 
-- **Tools**: [Template Studio](template-studio.md), [Replace entity / device](replace.md),
-  [Snapshots](snapshots.md), [Home health](home-health.md), the [Import manager](import.md), and **Help and
-  diagnostics** (what the board changes, where its data is kept, links to this documentation, and the
-  [diagnostics file](troubleshooting.md#the-diagnostics-file)).
+- **Help and diagnostics**: what the board changes, where its data is kept, links to this documentation, and the
+  [diagnostics file](troubleshooting.md#the-diagnostics-file).
 - The board's version, and its mode. In Organize only, **Organize only: change** explains the difference and opens
   the integration's options.
 
@@ -75,49 +77,131 @@ Above the board: the function's icon and name, then
 | **Add** | a new automation, script or helper (made in Home Assistant's own editor and added to the function when you save), a template helper from Template Studio, existing automations, scripts and helpers, or something from a recipe ([Building and editing](building.md)) |
 | **Undo**, **Redo** | take back, or do again, what the board did ([Undo and Redo](#undo-and-redo)) |
 | **Layout** | a frame, a note, Auto-arrange, which way the function flows, the Arrows menu, and what the board shows ([Layout](#layout)) |
-| **Runs** | every run of every automation and script in the function, newest first ([Debugging](debugging.md#runs)) |
-| **Tune** | the function's control panel: its pinned values in groups, linked values, presets and settings ([The function editor](tune.md#the-function-editor)) |
-| **Debug** | the debugger: what happens in the function, live, what caused each step, and why something did or didn't run ([Debugging](debugging.md#the-debugger)) |
-| **Sandbox** | try the function on a copy of its states, with its own clock ([The sandbox](sandbox.md)) |
-| **Versions** | save the function as it is, compare, try and make active ([Versions](versions.md)) |
-| **Pause** / **Resume** | turn off every automation in the function that's on now, and stop their runs; Resume turns only those back on |
+| **Now**, **History**, **Sandbox**, **Versions** | the lenses: what the board shows of the function. **Now** is the function as it is. **History** is what ran and what changed, newest first, what caused each step, and why something did or didn't run ([Debugging](debugging.md#history)). **Sandbox** tries the function on a copy of its states, with its own clock ([The sandbox](sandbox.md)). **Versions** saves the function as it is, compares, tries and makes one active ([Versions](versions.md)). Press the lens that's showing again, or **Now**, to go back |
+| **Edit** | the steps and values you pinned (in groups, with linked values and presets), then each other part's main values ([The function's Edit](edit.md#the-functions-edit)) |
+| **Pause** / **Resume** | turn off every automation in the function that's on now, and stop their runs; Resume turns only those back on. It reads **Partly on** or **All off**, and opens the choices, when the automations are in no arrangement you paused or saved ([Pause and Resume](building.md#pause-and-resume)) |
 
 **Pause** is a function-wide off switch, for working on a system without it acting meanwhile. It remembers which
 automations were on, so **Resume** doesn't turn on one you had off on purpose. While the sandbox is open, Pause is off:
 it would change your real automations, and the sandbox is for trying things without that. With Pause on, [Watch
 triggers](debugging.md#watch-triggers) shows what would have fired: a dry run.
 
-The panels the toolbar opens (Runs, Tune, Debug, Sandbox, Versions, and Problems, Where used, Why?) appear in a
-drawer beside the board, one at a time. A click on the board's empty space
-closes it, except the sandbox, the debugger and Home Assistant's editor, which stay open until you close them, so
-nothing is lost; Tune stays open while it has changes not saved.
+When some of the function's automations are off, however they came to be, a gray count beside its name says how
+many (**3 of 10 automations off**). Click it for the list of which; picking one goes to its box. It isn't shown in a
+saved version's tab, which shows what was saved, not what is on now.
+
+What the toolbar opens (the lenses, Edit) appears in [the panel](#the-panel) beside the board, one thing at a time.
+A click on the board's empty space closes it, except the sandbox, History and Home Assistant's editor, which stay
+open until you close them, so nothing is lost; Edit stays open while it has changes not saved.
+
+## Board or List
+
+A function has two views, and the switch between them is beside its name: **Board** (the boxes and arrows) and
+**List**. Both show the same pieces, read from the same place, so they never disagree. The choice is yours alone, and
+kept separately for a wide board, a narrow one and a dashboard card. A wide board opens on Board; **a phone opens on
+List**.
+
+### The list
+
+Every piece the board shows is a row, under what it is to the function:
+
+| Heading | What comes under it |
+|---|---|
+| **Inputs** | what the function only reads: what starts it and what it checks |
+| **Logic** | its automations and scripts |
+| **In the middle** | what it both changes and reads: a timer one automation starts and another waits for |
+| **Outputs** | what it only changes or runs |
+| **Not wired** | in the function, with none of its arrows |
+| **Related** | not in the function: related automations and Node-RED flows that use its pieces |
+
+A row has the piece's name and kind, the state line its box has ("On · ran 5 minutes ago"), what it's wired to in a
+sentence ("Triggered by Garage Door. Changes Garage open timer."), and its first problem in [Problems](problems.md)'
+own words. **Outside** marks a piece the function uses without it carrying the function's label, as most devices are.
+Test buttons and monitors live on the board only. What **Layout → Show** hides on the board is hidden here too.
+
+- **Click a row** to select it. That is the same as selecting its box: [the panel](#the-panel) opens beside the list
+  on that piece, and switching to Board shows that box selected. Click it again, or beside the rows, to let go.
+  Selecting another row moves the panel to it.
+- **Double-click** a row (or press **Enter**) to edit it, as on a box.
+- **Find in this function** keeps the rows with every word you type, in a name, an entity ID or a kind.
+- **Order**: **By what it does** (the headings), **By name**, **Problems first**, or **Newest first** (what ran or
+  changed last).
+- With the keyboard: **Up** and **Down** (and **Home**, **End**) move between rows, **Space** selects, **Tab** then
+  goes into the panel, to the piece's actions.
+- **A moment picked** (a row of [History](debugging.md#history), a step of the sandbox or
+  [Why?](debugging.md#why-is-it-on)) marks the rows that led to it, the newest of them as the step it is at, and fades
+  the rest, as the board lights its boxes. **Clear**, on the bar that names the steps, lets go.
 
 ## Selecting a box and following its chain
 
 **Click a box** (or tab to it and press **Space**) to select it. Everything it depends on and everything it sets off
 lights up; the rest fades, a little more the further away it is. The **Arrows** menu chooses how far it reaches
-([the Arrows menu](#the-arrows-menu)).
+([the Arrows menu](#the-arrows-menu)). [The panel](#the-panel) opens beside the board on the box you selected.
 
 **Point at a box** without clicking to trace its own arrows through the shared lines while the others fade.
 
 **Double-click** a box (or press **Enter** on it) to edit it: Home Assistant's own editor for an automation, script or
 scene, a helper's settings, or the board's own builder for something a builder made.
 
-**Click the board's empty space** (or press **Escape**) to clear the selection.
+**Click the board's empty space** (or press **Escape**) to clear the selection; the box's panel closes with it.
 
-## The box's bar
+In Full manager, a selected automation or script also shows a handle on its right edge (its bottom edge, top to
+bottom): drag it onto another box to [draw an arrow](building.md#drawing-an-arrow).
 
-A selected box gets a bar above it with what you use most:
+## The panel
 
-- **Edit**: Home Assistant's own editor (or a helper's settings), in the drawer beside the board, without leaving it.
-- **Tune**: change its values in place ([Tune](tune.md)). Shown for automations, scripts and UI helpers.
-- **Runs** (an automation or script): its own runs; **History** (anything else): its changes.
-- **More**: everything else that applies to this box ([the More menu](#the-more-menu)).
+Selecting a box opens the panel beside the board, on that box. Everything you can do with the box is there; nothing
+floats over the board. Select another box and the panel moves to it, on the tab you last used for that kind of piece;
+let go of the selection (or press the panel's **✕**) and it closes. The panel is narrow, and the board moves the box
+you picked into sight beside it.
 
-The bar sits above the box and moves with it; on a narrow board it wraps to a second line.
+At the top, under the box's name, are its actions:
 
-In Full manager, an automation or script also shows a handle on its right edge (its bottom edge, top to bottom): drag
-it onto another box to [draw an arrow](building.md#drawing-an-arrow).
+- **Edit**: Home Assistant's own editor (or a helper's settings), in the panel, without leaving the board. For a
+  device, **Device**; for a Node-RED flow, **Open in Node-RED**.
+- **Turn off** / **Turn on** (an automation) and **Test** (Full manager), when the box has them.
+- **⋯ More**: everything else that applies to this box ([the More menu](#the-more-menu)).
+
+With the keyboard, **Tab** from the selected box goes to these actions.
+
+Under them are the box's tabs, so you can go from one to another without going back to the box:
+
+- **Overview**: what the box is and does, in words. For an automation: what starts it, what it checks and what it
+  then does (the first few of each), its last run with its trace a click away, what it's wired to on this board, how
+  many of its values are pinned, and its problems. Read only.
+- **Edit**: what it does, step by step, to change: a value in place, or a step in Home Assistant's own editor
+  ([Edit](edit.md)).
+- **History**: [History](debugging.md#history) on that one piece: its runs, what it changed and what changed it.
+- **Uses**: where it's used, and what a change to it would reach ([Where used](where-used.md)).
+
+A box has the tabs that fit it: one that can't be edited here has no Edit, and an event or a test button has its Overview
+only. While a box's History tab shows, the toolbar's lens stays on **Now**: the History lens is the whole function's.
+
+### The function's own panel
+
+With no box selected, **Edit** in the toolbar and the problems chip in the function's header open the panel on the
+function itself, under its name, with three tabs:
+
+- **Edit**: the function's control panel, the steps and values pinned from all its parts
+  ([the function's Edit](edit.md#the-functions-edit)).
+- **Problems**, with how many there are ([Problems](problems.md)).
+- **Checks**, with how many are saved: each saved check with how it does on the function as it is now, **Run**,
+  **Replay** in the sandbox, and edit, share and delete in its menu ([Saved checks](testing.md#saved-checks)).
+
+It is only there when you ask for it: its **✕** (or a click on the board's empty space) closes it, and clicking a box
+moves the panel to that box. A version shown on the board has no Checks tab.
+
+### What keeps the panel
+
+Some things keep the panel as it is when you select another box, so a click on the board never costs you work:
+
+- **A lens** (History, Sandbox, Versions): the panel is the lens's. The selected box's actions show in a row at the
+  top of the lens, so Edit and **⋯ More** are still a click away; in the Sandbox they are its sandbox actions
+  (**Set in the sandbox**, **Run here**, a breakpoint).
+- **Home Assistant's editor**, open on a piece: it stays until you close it.
+- **Edit with changes not saved**: it stays until you save or discard them.
+- **Problems** and the other panels you opened yourself stay when the board selects a box for you (**Show** on a
+  problem, a search result); clicking a box yourself moves the panel to it.
 
 ## The More menu
 
@@ -128,7 +212,8 @@ Only what applies to the box you selected is listed, in five groups:
      follows the change back through Home Assistant's logbook to what caused it ([Why?](debugging.md#why-is-it-on)).
    - **Traces**: Home Assistant's own trace view of an automation or script (one made in the UI).
    - **Template Studio**: explain its templates step by step ([Explain](template-studio.md#explain-a-template)).
-   - **Where used**: everything in your home that uses it ([Where used](where-used.md)).
+   - **History in Home Assistant**: Home Assistant's own history of its changes (anything but an automation or
+     script, whose runs are the **History** tab).
    - **Go to …** / **Go from …**: with [connectors](big-functions.md#connectors) on, the far end of each long arrow.
    - **Details**: the entity's own dialog or settings, as **Edit** opens for an automation.
 2. **Trying it**
@@ -246,7 +331,7 @@ The board remembers where you were in each function, for you.
 
 **Undo** and **Redo** in the toolbar (or **Ctrl+Z**, **Ctrl+Shift+Z** and **Ctrl+Y**; **⌘** on a Mac) take back and
 redo what the board did in this session: moving boxes and frames, making and deleting functions and items, adding and
-removing pieces, saving from Tune, the arrow editor and the builders, Pause and Resume, Replace, imports, and saves made
+removing pieces, saving from Edit, the arrow editor and the builders, Pause and Resume, Replace, imports, and saves made
 in Home Assistant's editor opened from the board. Point at Undo to see what it will undo.
 
 If what a step changed has been changed somewhere else since (in Home Assistant's editor, on another board), Undo says
@@ -257,13 +342,26 @@ steps are kept until you leave the page. More: [Snapshots and Undo](snapshots.md
 
 On a phone, a tablet or a small dashboard column the board works the same, laid out for the space:
 
-- The function list opens from the list button at the top left and closes when you pick a function.
+- A function opens on its [list](#the-list), which reads better at this width than a graph you have to pan. **Board**,
+  beside the function's name, shows the boxes and arrows.
+- The left column opens from the list button at the top left and closes when you pick a page or a function.
+- The header is two rows. The first is the function's name with its menu. The second has the counts at the left (how
+  many automations are off, in fewer words here: "1 of 4 off"; problems; dismissed) and **Board | List** with **Undo**
+  and **Redo** at the right. With no counts to show, Board | List and Undo, Redo go beside the name when there's room.
+- The list's **Find**, its order, the number of pieces and the **?** are one line. While you type in Find, the order
+  steps aside to give it the room.
+- A row's words always keep their room: where its buttons would squeeze them, the buttons go on a line under the words.
+- Pages stack into one column, with their main button in a bar at the foot.
 - The toolbar is a bar along the bottom.
-- Swipe to move around; pinch to zoom; hold a box for half a second to move it.
-- Drawers and dialogs fill the screen.
+- On the board: swipe to move around; pinch to zoom; hold a box for half a second to move it.
+- **The panel is a sheet.** Tap a row (or a box) and its [panel](#the-panel) comes up from the bottom, two thirds of
+  the screen high, with what you tapped still in sight above it. Tap another row above the sheet and the panel moves to
+  it. The grip at the sheet's top: tap it (or drag it up) for the whole screen, tap again (or drag part of the way
+  down) for two thirds, drag it far down to close. The function's own panel (Edit, Problems, Checks) is a sheet too.
+- The lenses (History, Sandbox, Versions), Home Assistant's editor and dialogs fill the screen.
 - In the Home Assistant app, Home Assistant's editors open full screen, and Back returns to the board.
 
-![The Garage function on a phone, with its toolbar along the bottom](images/phone.png)
+![The Garage function on a phone as a list, a row's panel as a sheet over it, the toolbar along the bottom](images/phone.png)
 
 ## As a dashboard card
 

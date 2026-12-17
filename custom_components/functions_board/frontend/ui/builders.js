@@ -26,6 +26,30 @@ export const buildersPart = {
        recipes (left open or on, motion light), and Template Studio's goals, which the gallery opens in the studio
        (ui/wizard.js). Owns _bld (PARTS): only its own methods use it; the other parts ask its methods.
        ====================================================================================================== */
+    // what this part plugs into the board (core's _plugs() says what each piece is for)
+    plug() {
+      return {
+        state: () => { this._bld = null; },
+        // the builders & 12-Recipes Gallery (0.11.3 / 0.15.0)
+        actions: {
+          'recipes': (el, { need }) => { if (need()) { const at = this._menuAt(el, 'add-menu'); if (this._menuEl && this._menuAnchor === at && at === el) this._closeMenu(); else this._bldMenu(at); } },
+          'rcp-gallery': (el, { need }) => { if (need() && !this._ver) this._rcpGallery(); },
+          'rcp-cat': (el) => { if (this._bld && this._bld.mode === 'gallery') { this._bld.cat = el.dataset.v; this._rcpGalleryShow(); } },
+          'nb-new': (el, { need }) => { if (need() && !this._ver) this._bldNew(); },
+          'nb-add-btn': () => { this._bldButton(true); },
+          'nb-del-btn': (el) => { this._bldButton(false, +el.dataset.i); },
+          'nb-save': () => this._bldSave(),
+          'nb-try': () => { this._bldTry(); },
+          'nb-ha': () => { this._bldHA(); },
+          'ar-new': (el, { need }) => { if (need() && !this._ver) this._arNew(el.dataset.kind); },
+          'ar-save': () => this._arSave(),
+          'ar-try': () => { this._arTry(); },
+          'ar-ha': () => { this._arHA(); },
+        },
+        change: (t) => this._bldChange(t),
+        input: (t) => this._bldInput(t),
+      };
+    },
     // the builder record ({ kind, spec }) for a script, automation, or template helper in the open function
     _bldEntry(key) {
       const label = this._data && this._data.ui.current, L = label && this._data.layouts[label];

@@ -1,4 +1,4 @@
-import { ACTION_KEYS, CLIST_KEYS, COLG, COND_KEYS, COND_TYPES, ENTITY_RE, EXACT_RE, HELPER_DOMAINS, REGID_RE, ROWG, SKIP_KEYS, TPL_RE, getPath, shorten, toList } from './constants.js';
+import { ACTION_KEYS, CLIST_KEYS, COLG, COND_KEYS, COND_TYPES, ENTITY_RE, EXACT_RE, HELPER_DOMAINS, REGID_RE, ROWG, SKIP_KEYS, TPL_RE, getPath, shorten, toList, trigFlat } from './constants.js';
 import { PROTO, SEP, STUB, arrowGeo, orderLanes, orthoAll, orthoSides } from './geometry.js';
 import { P, T } from './i18n.js';
 
@@ -85,7 +85,8 @@ export function analyze(cfg, isScript, known) {
       const p = node.trigger || node.platform, rr = mode === 'trigger' ? 'trigger' : 'condition';
       if (typeof p === 'string') { if (mode === 'trigger') { tf = triggerFilter(node, p); if (trig == null) trig = node; } kind = p; }
       const btn = p === 'event' && typeof node.event_type === 'string' && NOTIFY_EVENTS[node.event_type] && node.event_data ? node.event_data[NOTIFY_EVENTS[node.event_type]] : null;
-      if (p === 'mqtt' && typeof node.topic === 'string' && !TPL_RE.test(node.topic)) add('mqtt:' + node.topic, rr);
+      const mq = p === 'mqtt' ? trigFlat(node) : node;
+      if (p === 'mqtt' && typeof mq.topic === 'string' && !TPL_RE.test(mq.topic)) add('mqtt:' + mq.topic, rr);
       else if (typeof btn === 'string' && !TPL_RE.test(btn)) add('nact:' + btn, rr);  // answers one notification button (9.5)
       else if (p === 'event' && node.event_type) toList(node.event_type).forEach((t) => typeof t === 'string' && !TPL_RE.test(t) && add('event:' + t, rr));
       if (mode === 'trigger') {
@@ -955,7 +956,7 @@ export function refsTo(cfg, isScript, key) {
       const ts = toList(node.event_type);
       if (ts.includes(key.slice(6))) return [{ path, mode: ts.length > 1 ? 'drop' : 'node', field: ['event_type'], kind, item: key.slice(6) }];
     } else if (key.startsWith('svc:') && kind === 'action' && (node.action || node.service) === key.slice(4)) return [{ path, mode: 'node', kind }];
-    else if (key.startsWith('mqtt:') && kind === 'trigger' && (node.trigger || node.platform) === 'mqtt' && node.topic === key.slice(5)) return [{ path, mode: 'node', kind }];
+    else if (key.startsWith('mqtt:') && kind === 'trigger' && (node.trigger || node.platform) === 'mqtt' && trigFlat(node).topic === key.slice(5)) return [{ path, mode: 'node', kind }];
     else if (key.startsWith('nact:') && kind === 'trigger' && node.event_data && Object.values(node.event_data).includes(key.slice(5))) return [{ path, mode: 'node', kind }];
     return found.map(({ o, f, rel }) => ({ path, kind, field: rel, item: id, mode: toList(o[f]).length === 1 && !others(node, [o, f]) ? 'node' : 'drop' }));
   };

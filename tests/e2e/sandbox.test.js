@@ -14,7 +14,7 @@ test('sandbox', async ({ browser }) => {
   await reset(page);
   await importAll(page);
   await page.goto(BASE + '/functions');
-  await fbq(page, '.nodes .node').first().waitFor({ timeout: 20000 });
+  await fbq(page, '.page .hcard, .nodes .node').first().waitFor({ timeout: 20000 });
   await openFn(page, /garage/i);
   const real0 = await page.evaluate((ids) => Object.fromEntries(ids.map((i) => [i, document.querySelector('home-assistant').hass.states[i].state])), [DOOR, TIMER, AUTO]);
   // everything that could change Home Assistant, from here on
@@ -23,14 +23,14 @@ test('sandbox', async ({ browser }) => {
   page.sent.length = 0;
   const changing = () => page.sent.filter((m) => /^(call_service|fire_event|execute_script)$/.test(m.type)).concat(changes);
 
-  await fbq(page, '.tools [data-act="sandbox"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
   // a dialog first, every time: what it's for and what it can't do, to click through
   await fbq(page, '.modal .sbxdlg').waitFor({ timeout: 5000 });
   const intro = await fbq(page, '.modal .sbxdlg').textContent();
   check('opening the sandbox shows what it is for, that nothing reaches your home, and its limits', /rehearsal/.test(intro) && /Nothing here reaches your home/.test(intro) && (await fbq(page, '.modal .sbxl li').count()) === 9 && /doesn't prove/.test(intro), intro.slice(0, 120));
   await fbq(page, '.modal [data-act="modal-cancel"]').first().click();
   check('Cancel: no sandbox', await el(page, (b) => !b._sbx && !b._$.board.classList.contains('sbx')));
-  await fbq(page, '.tools [data-act="sandbox"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
   await fbq(page, '.modal [data-act="sbx-start"]').click();
   await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });
   // don't show it again: ticked, the next opening goes straight in; the i shows it any time, and unticking brings it back
@@ -41,7 +41,7 @@ test('sandbox', async ({ browser }) => {
   await fbq(page, '.modal [data-act="sbx-start"]').click();
   check('... closing it leaves the sandbox open', await el(page, (b) => b._sbxOn()));
   await fbq(page, '.drawer [data-act="close"]').click();
-  await fbq(page, '.tools [data-act="sandbox"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
   await page.waitForTimeout(600);
   check('"don\'t show this again": the sandbox opens straight away', (await fbq(page, '.modal .sbxdlg').count()) === 0 && await el(page, (b) => b._sbxOn()));
   await until(async () => (await ws(page, { type: 'frontend/get_user_data', key: 'functions_board_ui' })).value?.ui?.sbxIntro === false || null, 4000);
@@ -131,7 +131,7 @@ test('sandbox', async ({ browser }) => {
   });
   check('0.7.1 temporary boxes don\'t sit on the board\'s boxes', ghostClear);
   // stepping: back one, a row in the timeline, and the box it's at
-  await fbq(page, '.litbar [data-act="flow-prev"]').click();
+  await fbq(page, '.litbar [data-act="tl-back"]').click();
   const back = await el(page, (b) => { const f = b._flow, on = b._$.drawer.querySelector('.sbtl .dbrow.on'); return { at: f.at, n: f.steps.length, row: on && +on.dataset.id === f.steps[f.at].e.id }; });
   check('0.7.1 ◀ goes back a step, and the timeline follows', back.at === back.n - 2 && back.row, back);
   const trigId = await el(page, (b) => b._flow.steps.find((s) => s.e.kind === 'trigger' && s.e.key === 'automation.garage_left_open').e.id);
@@ -140,7 +140,7 @@ test('sandbox', async ({ browser }) => {
   check('0.7.1 clicking a row in the timeline goes to that step on the board', jumped.cur === trigId && /left open triggered/.test(jumped.bar) && jumped.now === 'automation.garage_left_open', jumped);
   // the view follows the steps: moved far off, going to a step brings its boxes back into view
   await el(page, (b) => { b._view = { k: 1, x: -20000, y: -20000 }; b._applyView(); });
-  await fbq(page, '.litbar [data-act="flow-next"]').click();
+  await fbq(page, '.litbar [data-act="tl-fwd"]').click();
   await page.waitForTimeout(700);
   const seen = await el(page, (b) => {
     const s = b._flow.steps[b._flow.at], k = s.box || s.links[0].b, n = k[0] === '~' ? b._$.flow.querySelector(`.ghost[data-g="${CSS.escape(k)}"]`) : b._els.get(k);
@@ -187,8 +187,9 @@ test('sandbox', async ({ browser }) => {
 
   // the box bar and tests act on the sandbox
   await el(page, (b, k) => b._select(k), DOOR);
-  const bar = await fbq(page, '.nodebar').textContent();
-  check('the box bar offers sandbox actions, not your real ones', /Set in the sandbox/.test(bar) && !(await fbq(page, '.nodebar [data-act="toggle"]').count()), bar);
+  // (0.37.0: under the Sandbox lens the selected box's actions are at the top of the sandbox)
+  const bar = await fbq(page, '.drawer .ibarh').textContent();
+  check('the box selected has the sandbox\'s actions, not your real ones', /Set in the sandbox/.test(bar) && !(await fbq(page, '.drawer .ibarh [data-act="toggle"]').count()) && !(await fbq(page, '.drawer .ibarh [data-act="open"]').count()), bar);
   await el(page, (b, k) => b._doTest({ kind: 'state', target: k, state: 'off' }), AUTO);
   check('a test goes to the sandbox', await el(page, (b, k) => b._sbx.eng.get(k).state === 'off', AUTO));
   await el(page, (b) => b._pause(b._$.pause));
@@ -245,7 +246,7 @@ test('0.11.3 the sandbox: an MQTT entity on the real broker follows its topic, a
   await reset(page);
   await importAll(page);
   await page.goto(BASE + '/functions');
-  await fbq(page, '.nodes .node').first().waitFor({ timeout: 20000 });
+  await fbq(page, '.page .hcard, .nodes .node').first().waitFor({ timeout: 20000 });
   const garage = await openFn(page, /garage/i);
   const api = (m, p, b) => page.evaluate(([m, p, b]) => document.querySelector('home-assistant').hass.callApi(m, p, b), [m, p, b]);
   await api('POST', 'config/automation/config/fbmqtt_says', { alias: 'Garage: say the shed is unlocked', triggers: [{ trigger: 'time', at: '03:00:00' }], actions: [{ action: 'mqtt.publish', data: { topic: TOPIC, payload: 'UNLOCKED' } }] });
@@ -265,7 +266,7 @@ test('0.11.3 the sandbox: an MQTT entity on the real broker follows its topic, a
   const changes = [];
   page.on('request', (r) => { if (r.method() === 'POST' && /\/api\/(states|services|events)\//.test(r.url())) changes.push(r.url()); });
   page.sent.length = 0;
-  await fbq(page, '.tools [data-act="sandbox"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
   await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
   await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });
   const settle = () => until(() => el(page, (b) => (b._sbx && !b._sbx.busy) || null), 10000);
@@ -299,7 +300,7 @@ test('0.13.0 the sandbox: a device\'s own triggers on the Press row, an MQTT one
   await reset(page);
   await importAll(page);
   await page.goto(BASE + '/functions');
-  await fbq(page, '.nodes .node').first().waitFor({ timeout: 20000 });
+  await fbq(page, '.page .hcard, .nodes .node').first().waitFor({ timeout: 20000 });
   const garage = await openFn(page, /garage/i);
   const devs = await ws(page, { type: 'config/device_registry/list' });
   const remote = devs.find((d) => d.name === 'Hall remote').id, keypad = devs.find((d) => d.name === 'Scene keypad').id;
@@ -319,7 +320,7 @@ test('0.13.0 the sandbox: a device\'s own triggers on the Press row, an MQTT one
   const changes = [];
   page.on('request', (r) => { if (r.method() === 'POST' && /\/api\/(states|services|events)\//.test(r.url())) changes.push(r.url()); });
   page.sent.length = 0;
-  await fbq(page, '.tools [data-act="sandbox"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
   await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
   await fbq(page, '.drawer .sbctl .sbpress').waitFor({ timeout: 10000 });
   const settle = () => until(() => el(page, (b) => (b._sbx && !b._sbx.busy) || null), 10000);
@@ -368,7 +369,7 @@ test('0.13.0 the sandbox\'s Z-Wave: what Home Assistant fires when a node really
   await reset(page);
   await importAll(page);
   await page.goto(BASE + '/functions');
-  await fbq(page, '.nodes .node').first().waitFor({ timeout: 20000 });
+  await fbq(page, '.page .hcard, .nodes .node').first().waitFor({ timeout: 20000 });
   const garage = await openFn(page, /garage/i);
   const devs = await ws(page, { type: 'config/device_registry/list' });
   const outlet = devs.find((d) => d.name === 'Garden outlet').id, keypad = devs.find((d) => d.name === 'Scene keypad').id, lock = devs.find((d) => d.name === 'Front door lock').id;
@@ -410,7 +411,7 @@ test('0.13.0 the sandbox\'s Z-Wave: what Home Assistant fires when a node really
   await until(() => el(page, (b, a) => { if (b._model && a.every((k) => b._model.nodes.has(k))) return true; b._store.changed('reg'); b._open(b._data.ui.current, true); return null; }, ents), 20000, 1500);
   // the sandbox: the same reports, from the Z-Wave row's engine; nothing sent from here on
   page.sent.length = 0;
-  await fbq(page, '.tools [data-act="sandbox"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
   await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
   await fbq(page, '.drawer .sbctl .sbzw').waitFor({ timeout: 10000 });
   const run = (dev, id, v) => el(page, async (b, a) => { await b._sbx.eng.userZwave(a.dev, a.id, a.v); }, { dev, id, v });
@@ -441,7 +442,7 @@ test('0.20.1 the sandbox\'s 2026.12 button triggers: what Home Assistant gives a
   await reset(page);
   await importAll(page);
   await page.goto(BASE + '/functions');
-  await fbq(page, '.nodes .node').first().waitFor({ timeout: 20000 });
+  await fbq(page, '.page .hcard, .nodes .node').first().waitFor({ timeout: 20000 });
   const garage = await openFn(page, /garage/i);
   const svc = (d, s, data) => page.evaluate(([d, s, data]) => document.querySelector('home-assistant').hass.callService(d, s, data), [d, s, data]);
   const api = (m, p, b) => page.evaluate(([m, p, b]) => document.querySelector('home-assistant').hass.callApi(m, p, b), [m, p, b]);
@@ -486,7 +487,7 @@ test('0.20.1 the sandbox\'s 2026.12 button triggers: what Home Assistant gives a
     await until(() => el(page, (b, a) => { if (b._model && a.every((k) => b._model.nodes.has(k))) return true; b._store.changed('reg'); b._open(b._data.ui.current, true); return null; }, ents), 20000, 1500);
     // the sandbox: the same presses, nothing sent
     page.sent.length = 0;
-    await fbq(page, '.tools [data-act="sandbox"]').click();
+    await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
     await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
     await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });
     const press = (attrs, ms) => el(page, async (b, a) => { const e = b._sbx.eng, s = e.get(a.k); await e.userSet(a.k, e.iso(), Object.assign({}, s.attributes, a.attrs)); if (a.ms) await e.advance(a.ms); }, { k: BTN, attrs, ms });

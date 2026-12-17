@@ -1,4 +1,4 @@
-import { VERSION, actionMap, applyChanges, labelsGone, ago, analyze, anchor, arrowGeo, BADGES, BoardSync, bothWays, btn, buildUses, bundledGraph, canon, CAPTURE_KEY, clash, cleanCheck, cleanLayout, clearOf, clock, Clock, COLG, conflictProblems, cssColor, DEFS, dialog, dialogFoot, docUrl, Drawer, drawnLong, edgeGeom, EditorWatch, errText, esc, EXACT_RE, extent, fill, findBundles, findConflicts, findFunctions, findProblems, fitInFrame, focusSet, frameKeys, frameMembers, FULL_ONLY_TEST, helpBtn, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HomeSnapshots, HOP, ICONS, impactOf, inside, isSection, isWrite, LANG, layered, lessMotion, Link, longArrows, loopEdges, markProblems, morph, NH, NOTIFY_EVENTS, NW, orthoAll, orthoSides, P, portYs, PROTO, Recorder, regSig, restoreApply, restorePlan, ROLE_RANK, roundPath, ROWG, SAME_ORIGIN, SAVE_RETRY_MAX, SAVE_RETRY_MS, SBX_PRESS, setCurved, setDomains, setLang, shorten, sides, Store, STORE, STYLE, T, TARGET_KEYS, TGT_RE, toList, toLoose, TPL_RE, trayGrid, trayRects, TYPE, uid, VER_HELPERS, VER_OK_ACTS, WARM_MS, Writer, XH, XW } from './lib/index.js';
+import { VERSION, HEALTH_ADDR, actionMap, applyChanges, parseRoute, routePath, labelsGone, ago, analyze, anchor, arrowGeo, BADGES, BoardSync, bothWays, btn, buildUses, bundledGraph, canon, CAPTURE_KEY, clash, cleanCheck, cleanLayout, clearOf, clock, Clock, COLG, conflictProblems, cssColor, DEFS, dialog, dialogFoot, docUrl, Drawer, drawnLong, edgeGeom, EditorWatch, errText, esc, EXACT_RE, extent, fill, findBundles, findConflicts, findFunctions, findProblems, fitInFrame, focusSet, frameKeys, frameMembers, FULL_ONLY_TEST, helpBtn, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HomeSnapshots, HOP, ICONS, impactOf, inside, isSection, isWrite, LANG, lessMotion, Link, longArrows, loopEdges, markProblems, morph, NH, NOTIFY_EVENTS, NW, offWords, onState, snapOn, orthoSides, P, portYs, PROTO, Recorder, regSig, restoreApply, restorePlan, ROLE_RANK, roundPath, ROWG, SAME_ORIGIN, SAVE_RETRY_MAX, SAVE_RETRY_MS, SBX_PRESS, setCurved, setDomains, setLang, shorten, sides, Store, STORE, STYLE, T, TARGET_KEYS, TGT_RE, toList, toLoose, TPL_RE, trayGrid, trayRects, TYPE, uid, VER_HELPERS, VER_OK_ACTS, WARM_MS, Writer, XH, XW, JobCache, Offload, jobKey, layBig, layPack, layRun, layUnpack, routeApply, routeBig, routePack, routeRun } from './lib/index.js';
 
 let REG = null, DESC = null;
 
@@ -20,12 +20,11 @@ export class FunctionsBoard extends HTMLElement {
     _init() {
       this._data = null; this._model = null;
       this._labels = []; this._ents = []; this._devs = [];
-      this._probs = new Map(); this._checkRes = new Map();
       this._entMap = new Map(); this._devMap = new Map(); this._labelMap = new Map(); this._regIdMap = new Map();
       this._view = { x: 40, y: 40, k: 1 };
       this._sel = null; this._focus = null; this._focusEdges = new Set(); this._els = new Map();
       this._drag = null; this._pointers = new Map(); this._live = new Map(); this._prev = new Map();
-      this._capture = null; this._runs = []; this._errKeys = new Set(); this._pick = new Set();
+      this._capture = null; this._runs = []; this._errKeys = new Set();
       this._unsubs = []; this._clock = new Clock(); this._token = 0;
       // every call to Home Assistant (0.10.0): through the link, which orders, times and reports them (the only
       // place the board reaches this._hass's own calls)
@@ -43,14 +42,22 @@ export class FunctionsBoard extends HTMLElement {
       this._snapOK = false; this._snapOpened = false; this._snapState = 'no';
       // the board's own data, kept and shared (0.22.0): every write of it through BoardSync
       this._sync = new BoardSync(this._ha, { key: STORE, client: () => this._client(), wrote: () => this._snaps && this._snaps.heard() });
-      this._snaps = new HomeSnapshots(this._ha, { ok: () => this._snapOK, state: () => this._snapState, probe: () => this._snapProbe(), entities: () => this._ents, loaded: (id) => !!(this._hass && this._hass.states[id]) });
+      this._snaps = new HomeSnapshots(this._ha, { ok: () => this._snapOK, state: () => this._snapState, probe: () => this._snapProbe(), entities: () => this._ents, loaded: (id) => !!(this._hass && this._hass.states[id]),
+        where: () => (this._data && this._data.ui.current && !this._page ? this._fnName(this._data.ui.current) : '') });
       this._w = new Writer(this._ha, { clock: this._clock, can: (level) => level === 'organise' || this._full(), changed: (keys) => keys.forEach((k) => this._store && this._store.changed(k)), onWrite: (phase, what) => this._ew.saved(phase, what), before: (what) => this._beforeWrite(what) });
       // the side drawer (0.24.0, lib/drawer.js): one thing open in it, each mode's leaving in one place; and Home
       // Assistant's editor watched while the board has it open, for Undo (1c, 0.23.0)
-      this._dw = new Drawer({ onError: (e, mode) => console.warn(`Functions Board: leaving the ${mode} drawer failed`, e) })
-        .mode('debug', { leave: () => this._dbgStop() })
-        .mode('sandbox', { leave: () => { this._sbxEnd(); this._testCondsSoon(0); } })
-        .mode('tune', { leave: (st, next) => this._tuneLeave(st, next) })
+      // (0.37.0, the rebuild's fifth phase) a big function's layout and its arrows' routes are worked out off the
+      // page's thread, and every layout and set of routes is kept by what it was worked out from (lib/laywork.js,
+      // lib/offload.js). The worker is the board's own module beside this one; it is given plain data and reaches nothing.
+      this._lays = new JobCache(8); this._ways = new JobCache(6);
+      this._layFlight = new Map(); this._routeWant = null; this._offMode = 'auto';
+      this._off = new Offload({
+        make: () => new Worker(new URL('./lib/layworker.js', import.meta.url), { type: 'module' }),
+        local: (kind, job) => (kind === 'lay' ? layRun(job) : routeRun(job)),
+        onError: (e) => console.warn('Functions Board: the layout worker can\'t be used here; big functions are laid out on the page', (e && e.message) || e),
+      });
+      this._dw = new Drawer({ show: () => { this._lensDraw(); this._inspWidth(); }, onError: (e, mode) => console.warn(`Functions Board: leaving the ${mode} drawer failed`, e) })
         .mode('frame', {
           leave: (st, next) => {
             // the editor watch ends, unless the same item's editor opens again; whatever was saved there shows at once
@@ -76,17 +83,32 @@ export class FunctionsBoard extends HTMLElement {
         subscribeEvents: (cb, type, o) => this._ha.sub({ type: 'subscribe_events', event_type: type }, cb, o),
         onReady: (cb) => this._ha.ready(cb),
       }; this._booting = false;
-      this._watch = new Map(); this._toastActs = [];
+      this._toastActs = [];
       // what the board knows of Home Assistant, each fact with the time it was asked (0.10.0): the registries ('reg'),
       // configs ('cfg:<entity id>'), and the time of the shared board data ('data')
       this._store = new Store((key) => (key === 'reg' ? this._fetchRegistries() : key.startsWith('cfg:') ? this._readConfig(key.slice(4)) : key.startsWith('dtrig:') ? this._readDevTrig(key.slice(6)) : key.startsWith('zw:') ? this._readZw(key.slice(3)) : Promise.reject(new Error('the store has no way to read ' + key))));
       this._undoStack = []; this._redoStack = [];
       this._tgt = new Map(); this._src = new Map();
       // developer tools (Phase 9): simulated states, trigger watches, check results, monitors, the debugger
-      this._sim = new Map(); this._simAt = new Map(); this._tw = new Map(); this._cond = new Map(); this._liveE = new Map();
-      this._monSubs = new Map(); this._monData = new Map(); this._monCount = new Map();
-      this._testLog = []; this._testOk = false; this._bld = null; this._tx = null; this._tsw = null; this._rep = null; this._snr = null; this._tune = { cur: null, drafts: new Map(), bps: new Map(), seq: 0 }; this._dbg = null; this._dbgSeq = 0; this._lit = null; this._navGen = 0; this._selFrame = null; this._frameAlone = false; this._secView = null;
+      this._sim = new Map(); this._simAt = new Map(); this._cond = new Map(); this._liveE = new Map();
+      this._testOk = false; this._lit = null; this._navGen = 0; this._selFrame = null; this._frameAlone = false;
+      // each part's own state, and what ends when the drawer leaves one of its modes
+      this._plugs().forEach((g) => {
+        if (g.state) g.state();
+        Object.entries(g.leave || {}).forEach(([mode, leave]) => this._dw.mode(mode, { leave }));
+      });
     }
+    // Every part's plug (0.37.0), made once for this board. A part's plug() (in its own ui/<part>.js; ui/mix.js
+    // collects them as the parts are mixed in) returns any of:
+    //   state    () => its own state, made when the board starts and again when the language changes
+    //   actions  what its buttons do: a data-act name to its handler (see _actionTables)
+    //   change, input  (t) => a field changed, or was typed into: true when it was this part's
+    //   leave    { mode: (state, next) => … } what ends when the drawer leaves a mode
+    //   pages    { name: { draw, title, left } } its pages (left: what stops when the page is left)
+    // Core asks these and never names a part for them, so a new part is its own file, its line where the parts are
+    // mixed in (functions-board.js) and its entry in the map (lib/registry.js).
+    _plugs() { return this._plugList || (this._plugList = (this.constructor.plugs || []).map(([part, make]) => Object.assign({ part }, make.call(this)))); }
+    _pageOf(name) { const g = this._plugs().find((x) => x.pages && x.pages[name]); return g ? g.pages[name] : null; }
     // the user picked another language (4.9): stop what runs, save what is pending, and build the page again
     // as on a fresh visit. What Home Assistant set and Undo's steps stay; everything else starts over.
     _relang() {
@@ -119,7 +141,7 @@ export class FunctionsBoard extends HTMLElement {
       this._$.modal.classList.toggle('light', light);
       if (hass.user && !hass.user.is_admin) { this._renderNoAdmin(); return; }
       if (!this._data) { if (!this._booting) this._boot(); return; }
-      this._clock.once('states', 1000, () => this._refreshStates());
+      this._clock.once('states', 1000, () => { this._cfgLate(); this._refreshStates(); });
       this._clock.once('probscan', 60000, () => this._scanProblems());
     }
     get hass() { return this._hass; }
@@ -172,6 +194,8 @@ export class FunctionsBoard extends HTMLElement {
       window.removeEventListener('keydown', this._winKeyFn);
       // Home Assistant removes the page when another sidebar entry opens: stop everything that keeps running
       this._unsubscribe(); this._listen(false);
+      // (the worker with them: what it was asked is asked again when the board is back)
+      this._off.stop(); this._layFlight.clear(); this._routeWant = null;
       if (this._ro) this._ro.disconnect();
       window.removeEventListener('pagehide', this._flushNow);
       document.removeEventListener('visibilitychange', this._flushNow);
@@ -262,11 +286,12 @@ export class FunctionsBoard extends HTMLElement {
           if (c.ids.length) this._toast(P('chk_both_changed', c.ids.length, { fnName: this._fnName(c.label) }));
           if (this._clearCheckRes) this._clearCheckRes(c.label);
           if (this._sbx && this._sbx.label === c.label) this._renderChecks();
+          else this._checksDraw();
           continue;
         }
         // another board saved this function's layout since this one read it: its version won
         this._toast(T('was_rearranged_on_another_board', { fnName: this._fnName(c.label) }));
-        if (this._model && this._model.label === c.label) { this._place(); this._render(); }
+        if (this._model && this._model.label === c.label) this._placeSoon(() => { this._place(); this._render(); });
       }
     }
     async _onShared(msg) {
@@ -275,13 +300,15 @@ export class FunctionsBoard extends HTMLElement {
       if (this._storeMode !== 'shared' || !this._data) return;
       if (d.what === 'mode') { this._fbMode = d.mode === 'full' ? 'full' : 'organise'; this._$.board.classList.toggle('full', this._fbMode === 'full'); this._renderHeader(); this._renderNodebar(); return; }
       if (d.client && d.client === this._client()) return;
-      if (d.what !== 'versions' && d.what !== 'nodered') this._snaps.heard();
+      if (d.what !== 'versions' && d.what !== 'nodered' && d.what !== 'tplwatch') this._snaps.heard();
       // another board read Node-RED: one showing older flows takes the new ones (only with Node-RED switched on)
       if (d.what === 'versions') { if (this._dw.state && this._dw.state.mode === 'versions' && d.label === this._data.ui.current) this._renderVersions(); return; }
       if (d.what === 'nodered') {
         this._nrTheirs();
         return;
       }
+      // (0.37.0) another board dismissed a template that hasn't been true, or brought one back
+      if (d.what === 'tplwatch') { this._hhTrueTheirs(); return; }
       if (d.what === 'checks' && this._sync.sepChecks && d.label) {
         try {
           if (await this._sync.takeRemoteChecks(this._data, d.label) && d.label === this._data.ui.current) { this._renderChecks(); this._checksSoon(d.label); }
@@ -403,7 +430,10 @@ export class FunctionsBoard extends HTMLElement {
       <button class="ib hamenu" data-act="hamenu" title="${T('home_assistant_menu')}"><ha-icon icon="mdi:menu"></ha-icon></button>
       <button class="ib" data-act="togglelist" title="${T('show_or_hide_the_list')}"><ha-icon icon="mdi:format-list-bulleted"></ha-icon></button>
       <div class="title"></div>
-      <div class="urtop" role="group" aria-label="${T('undo_redo_group')}"></div>
+      <div class="barx">
+        <div class="viewsw" hidden></div>
+        <div class="urtop" role="group" aria-label="${T('undo_redo_group')}"></div>
+      </div>
       <div class="tools" role="toolbar" aria-label="${T('function_tools')}">
         <button class="addbtn" data-act="add-menu" title="${T('add_menu_t')}" aria-haspopup="menu"><ha-icon icon="mdi:plus"></ha-icon><span>${T('add_menu')}</span></button>
         <span class="sep"></span>
@@ -411,22 +441,25 @@ export class FunctionsBoard extends HTMLElement {
         <button class="ib" data-act="redo" title="${T('redo')}" disabled><ha-icon icon="mdi:redo"></ha-icon><span>${T('redo')}</span></button>
         <button class="sec" data-act="layout-menu" title="${T('layout_menu_t')}" aria-haspopup="menu"><ha-icon icon="mdi:view-dashboard-edit-outline"></ha-icon><span>${T('layout_menu')}</span></button>
         <span class="sep"></span>
-        <button class="sec" data-act="runs" title="${T('every_run_of_every_automation')}"><ha-icon icon="mdi:timeline-clock-outline"></ha-icon><span>${T('runs')}</span></button>
+        <span class="lenses" role="group" aria-label="${T('lens_a')}">
+          <button class="sec lens on" data-act="lens" data-v="now" aria-pressed="true" title="${T('lens_now_t')}"><ha-icon icon="mdi:eye-outline"></ha-icon><span>${T('lens_now')}</span></button>
+          <button class="sec lens" data-act="lens" data-v="history" aria-pressed="false" title="${T('lens_history_t')}"><ha-icon icon="mdi:timeline-clock-outline"></ha-icon><span>${T('lens_history')}</span></button>
+          <button class="sec lens" data-act="lens" data-v="sandbox" aria-pressed="false" title="${T('sbx_button_t')}"><ha-icon icon="mdi:flask-outline"></ha-icon><span>${T('sbx_button')}</span></button>
+          <button class="sec lens vonly" data-act="lens" data-v="versions" aria-pressed="false" title="${T('ver_button_t')}"><ha-icon icon="mdi:history"></ha-icon><span>${T('ver_button')}</span></button>
+        </span>
+        <span class="sep"></span>
         <button class="sec" data-act="fn-tune" title="${T('tune_fn_btn_t')}"><ha-icon icon="mdi:tune-variant"></ha-icon><span>${T('tune_btn')}</span></button>
-        <button class="sec" data-act="debug" title="${T('debugger_what_happens_in_this')}"><ha-icon icon="mdi:bug-outline"></ha-icon><span>${T('debug_2')}</span></button>
-        <button class="sec" data-act="sandbox" title="${T('sbx_button_t')}"><ha-icon icon="mdi:flask-outline"></ha-icon><span>${T('sbx_button')}</span></button>
-        <button class="sec vonly" data-act="versions" title="${T('ver_button_t')}"><ha-icon icon="mdi:history"></ha-icon><span>${T('ver_button')}</span></button>
         <button data-act="pause" class="pause sec" hidden></button>
       </div>
     </header>
     <div class="stage">
     <div class="vp">
       <div class="world"><div class="frames"></div><div class="trays"></div><svg class="edges" aria-hidden="true"></svg><svg class="flowx" aria-hidden="true"></svg><div class="nodes" role="group" aria-label="${T('boxes_arrow_keys_follow_the')}"></div><div class="flow"></div><div class="notes"></div><svg class="links" aria-hidden="true"></svg></div>
+      <div class="outline" data-act="ol-bg" hidden></div>
       <div class="empty" hidden></div>
       <div class="cardhint" hidden><ha-icon icon="mdi:information-outline"></ha-icon><span>${T('this_card_works_best_in')}</span><button data-act="hint-x" title="${T('dismiss')}">&times;</button></div>
       <div class="frameov" hidden></div>
       <div class="framebar" role="toolbar" aria-label="${T('frame_actions')}" hidden></div>
-      <div class="nodebar" role="toolbar" hidden></div>
       <div class="lh" hidden title="${T('drag_onto_another_box_to')}"></div>
       <div class="edgebar" hidden></div>
       <div class="zoom"><button data-act="zoomout" title="${T('zoom_out')}">&minus;</button><button data-act="fit" title="${T('fit_everything')}"><ha-icon icon="mdi:fit-to-screen-outline"></ha-icon></button><button data-act="zoomin" title="${T('zoom_in')}">+</button></div>
@@ -440,6 +473,8 @@ export class FunctionsBoard extends HTMLElement {
       <div class="toast" role="status" aria-live="polite" hidden></div>
     </div>
     <div class="drawer" hidden></div>
+    <button type="button" class="shgrip" data-act="sheet-size" aria-expanded="false" hidden><i></i></button>
+    <div class="page" hidden></div>
     </div>
   </section>
   <div class="modal" hidden></div>
@@ -448,9 +483,9 @@ export class FunctionsBoard extends HTMLElement {
       this._$ = {
         board: q('.board'), list: q('.list'), title: q('.title'), urtop: q('.urtop'), tools: q('.tools'), pause: q('.pause'), vp: q('.vp'),
         world: q('.world'), frames: q('.frames'), trays: q('.trays'), edges: q('.edges'), nodes: q('.nodes'), notes: q('.notes'),
-        empty: q('.empty'), frameov: q('.frameov'), framebar: q('.framebar'), nodebar: q('.nodebar'), legend: q('.legend'), loading: q('.loading'), toast: q('.toast'),
-        drawer: q('.drawer'), modal: q('.modal'), cardhint: q('.cardhint'), litbar: q('.litbar'), ttip: q('.ttip'),
-        edgebar: q('.edgebar'), links: q('.links'), lh: q('.lh'), sbxpill: q('.sbxpill'), flow: q('.flow'), flowx: q('.flowx'), vtabs: q('.vtabs'), secbar: q('.secbar'),
+        empty: q('.empty'), frameov: q('.frameov'), framebar: q('.framebar'), legend: q('.legend'), loading: q('.loading'), toast: q('.toast'),
+        drawer: q('.drawer'), page: q('.page'), stage: q('.stage'), modal: q('.modal'), cardhint: q('.cardhint'), litbar: q('.litbar'), ttip: q('.ttip'),
+        edgebar: q('.edgebar'), links: q('.links'), lh: q('.lh'), sbxpill: q('.sbxpill'), flow: q('.flow'), flowx: q('.flowx'), vtabs: q('.vtabs'), secbar: q('.secbar'), outline: q('.outline'), viewsw: q('.viewsw'), shgrip: q('.shgrip'),
       };
       // the shadow root outlives a rebuild in another language (_relang): it keeps its listeners
       if (!this._rootOn) {
@@ -464,13 +499,15 @@ export class FunctionsBoard extends HTMLElement {
         r.addEventListener('keydown', (e) => this._onKey(e));
       }
       const vp = this._$.vp;
+      // (0.37.0) a phone's panel is a sheet: its grip is dragged up for the whole screen, down to close
+      this._$.shgrip.addEventListener('pointerdown', (e) => this._sheetDown(e));
       vp.addEventListener('pointerdown', (e) => this._onDown(e));
       vp.addEventListener('pointermove', (e) => { if (this._linking && !this._linking.drag) this._linkMove(e); });
       vp.addEventListener('wheel', (e) => this._onWheel(e), { passive: false });
       // holding a finger on a box to move it must not open the phone's own menu; and when the phone says it's a long
       // press (it buzzes then), the box is picked up at that moment, whatever HOLD_MS says (0.13.0)
       vp.addEventListener('contextmenu', (e) => { if (this._drag && this._drag.touch) { e.preventDefault(); this._lift(this._drag); } });
-      this._$.drawer.addEventListener('mouseover', (e) => { const x = e.target.closest('.run, .dbrow, .wrow, .tstep'); this._hover(x ? (x.classList.contains('tstep') ? x.dataset.hk : x.dataset.key) || null : null); });
+      this._$.drawer.addEventListener('mouseover', (e) => { const x = e.target.closest('.run, .dbrow, .wrow, .tline'); this._hover(x ? (x.classList.contains('tline') ? (x.dataset.hk || '').split(' ').find((k) => this._model && this._model.nodes.has(k)) : x.dataset.key) || null : null); });
       // hovering an arrow that comes from a template shows the template's value right now (9.3)
       const ed = this._$.edges;
       ed.addEventListener('pointerover', (e) => { const p = e.target.closest('path.hit'); if (p) this._edgeHover(p.dataset.e, e); });
@@ -512,7 +549,16 @@ export class FunctionsBoard extends HTMLElement {
         const want = this._mode() === 'panel' ? this._routeLabel() : null;
         if (want && !this._data.functions.includes(want)) this._toast(T('there_s_no_function_on_2', { want }));
         const cur = want && this._data.functions.includes(want) ? want : this._data.functions.includes(this._data.ui.current) ? this._data.ui.current : this._data.functions[0];
-        if (cur) await this._open(cur, false, { replace: true });
+        // (0.37.0) the panel opened at its own address, with no function named, opens on Home; an address that names
+        // a function opens it, as before. With no functions yet there is no Home: the welcome is shown.
+        // A page's own address (a reload on it, a link to it) opens that page; one that names no page is Home, saying so.
+        if (this._mode() === 'panel' && !want && this._data.functions.length) {
+          const r = this._routeNow(), known = r.kind === 'page' && !!this._pageDraw(r.page);
+          if (r.kind === 'lost') this._toast(T('page_lost', { what: r.what }));
+          this._renderHeader(); this._setEmpty();
+          this._showPage(known ? { page: r.page, parts: r.parts } : { page: 'home', parts: [] }, { fromRoute: known, replace: true });
+        }
+        else if (cur) await this._open(cur, false, { replace: true });
         else { this._renderHeader(); this._setEmpty(); }
         this._staleCheck();
         this._resumeCapture();
@@ -679,6 +725,9 @@ export class FunctionsBoard extends HTMLElement {
       // asked for a moment earlier, when a box's problems changed, opened it again over the one they'd gone to, so the
       // title's menu deleted the wrong function)
       if (keep && this._data.ui.current && this._data.ui.current !== label) return;
+      // (0.37.0) a function built again while a page shows, with none drawn under it, waits until it's opened
+      if (keep && this._page && !this._model) return;
+      if (!keep && this._page) this._leavePage();
       const navGen = keep ? (this._navGen || 0) : (this._navGen = (this._navGen || 0) + 1);
       if (this._ver && this._ver.label !== label) { this._ver = null; this._$.board.classList.remove('vview'); }
       if (this._sbx && this._sbx.label !== label) this._closeDrawer();
@@ -704,6 +753,10 @@ export class FunctionsBoard extends HTMLElement {
       let model = null;
       const st0 = this._hass.states;
       try { model = await this._buildModel(label); } catch (e) { this._toast(T('could_not_read_this_function', { message: e.message || e })); }
+      // (0.37.0) a big function's layout is worked out off the page before it's shown: the page answers meanwhile,
+      // and what was on the board stays there
+      const warm = model && this._data.ui.current === label && (this._navGen || 0) === navGen ? this._layWarmFor(model) : null;
+      if (warm) { this._layWait(true); await warm; this._layWait(false); }
       this._$.loading.hidden = true;
       if (!model || this._data.ui.current !== label || (this._navGen || 0) !== navGen) return;
       model.probSig = this._probSig(model, st0);
@@ -712,6 +765,7 @@ export class FunctionsBoard extends HTMLElement {
       this._renderHeader();
       this._checksSoon(label);
       if (this._dw.state && this._dw.state.mode === 'problems') this._openProblems(!!this._dw.state.dismissed);
+      else this._inspFnRefresh();
       this._place();
       this._render();
       if (!keep && !this._viewFor(label)) this._fit();
@@ -730,31 +784,101 @@ export class FunctionsBoard extends HTMLElement {
       this._clock.every('conds-tick', 30000, () => { if (document.visibilityState === 'visible' && this.isConnected) this._testConds(); });
       this._dbgFollow(label);
     }
-    _routeLabel() {
-      const m = String((this._route && this._route.path) || '').match(/^\/([^/?#]+)/);
-      return m ? decodeURIComponent(m[1]) : null;
-    }
+    _routeNow() { return parseRoute(this._route && this._route.path); }
+    _routeLabel() { const r = this._routeNow(); return r.kind === 'fn' ? r.label : null; }
     _followRoute() {
-      const want = this._routeLabel();
-      if (!want) { if (this._data.ui.current) this._pushRoute(this._data.ui.current, true); return; }
-      if (want === this._data.ui.current) return;
+      const r = this._routeNow(), want = r.kind === 'fn' ? r.label : null;
+      // (0.37.0) the bare address is Home; a page's address is that page (one this board doesn't draw yet is Home)
+      if (!want) {
+        if (r.kind === 'lost') this._toast(T('page_lost', { what: r.what }));
+        const known = r.kind === 'page' && !!this._pageDraw(r.page), to = known ? { page: r.page, parts: r.parts } : { page: 'home', parts: [] };
+        // with no functions yet there is no Home: the welcome, under whatever page was showing (Sort into functions)
+        if (!this._data.functions.length && !known) { if (this._page) this._leavePage(); else if (this._data.ui.current) this._pushRoute(this._data.ui.current, true); return; }
+        // (the address the board itself just wrote comes back here: the page is showing already)
+        // (an address that named nothing is put right even then)
+        const here = this._page && this._page.page === to.page && JSON.stringify(this._page.parts) === JSON.stringify(to.parts);
+        if (here) { if (!known && r.kind !== 'home') this._pagePush(this._page, true); return; }
+        this._showPage(to, { fromRoute: known || r.kind === 'home', replace: true });
+        return;
+      }
+      if (want === this._data.ui.current && !this._page) return;
       if (this._data.functions.includes(want)) { this._closeDrawer(); this._open(want, false, { fromRoute: true }); }
-      else { this._toast(T('there_s_no_function_on', { want })); this._pushRoute(this._data.ui.current, true); }
+      else { this._toast(T('there_s_no_function_on', { want })); if (this._page) this._pagePush(this._page, true); else this._pushRoute(this._data.ui.current, true); }
     }
-    _pushRoute(label, replace) {
+    _pushPath(tail, replace) {
       // (a board in a page with no address of its own, about:blank, has no route to keep: the browser refuses one)
-      if (this._mode() !== 'panel' || !label || !this.isConnected || location.protocol === 'about:') return;
-      const path = ((this._route && this._route.prefix) || '/functions') + '/' + encodeURIComponent(label);
+      if (this._mode() !== 'panel' || !this.isConnected || location.protocol === 'about:') return;
+      const path = ((this._route && this._route.prefix) || '/functions') + tail;
       if (location.pathname === path) return;
       history[replace ? 'replaceState' : 'pushState'](null, '', path);
       window.dispatchEvent(new CustomEvent('location-changed', { detail: { replace: !!replace } }));
     }
+    _pushRoute(label, replace) { if (label) this._pushPath(routePath({ kind: 'fn', label }), replace); }
+    _pagePush(pg, replace) { this._pushPath(routePath(pg.page === 'home' ? { kind: 'home' } : { kind: 'page', page: pg.page, parts: pg.parts }), replace); }
+
+    /* ---------- pages (0.37.0): Home, and the whole-home tools as they move out of dialogs ---------- */
+    // what draws a page into the page host, by its name; none: the board has no such page (yet)
+    _pageDraw(name) { const pg = this._pageOf(name); return pg ? pg.draw : null; }
+    _pageTitle(name) { const pg = this._pageOf(name); return pg ? pg.title() : null; }
+    // what a page stops when it's left, as closing its dialog did (Home health's running check, after the function in hand)
+    _pageLeft(name) { const pg = this._pageOf(name); if (pg && pg.left) pg.left(); }
+    // a page's work done: to the function it was for (the board under the page as it was, if it's that one), else
+    // the function under the page, else Home
+    async _pageDone(label) {
+      const cur = this._data.ui.current, under = !!(cur && this._model && this._data.functions.includes(cur));
+      if (label && this._data.functions.includes(label) && !(under && label === cur)) { await this._open(label); return; }
+      if (under) { this._pageToBoard(); await this._open(cur, true); return; }
+      this._showPage({ page: 'home', parts: [] });
+    }
+    // a page's Cancel or Close: up one view (a label from its merge, the list from a label), else Home
+    _pageBack() {
+      const pg = this._page;
+      if (!pg) return;
+      if (pg.parts.length) this._showPage({ page: pg.page, parts: pg.parts.slice(0, -1) }); else this._showPage({ page: 'home', parts: [] });
+    }
+    // from a page to the function's board under it, at its address (for an action that happens on the board)
+    _pageToBoard() {
+      if (!this._page) return;
+      this._leavePage();
+      if (this._data.ui.current) this._pushRoute(this._data.ui.current);
+    }
+    // show a page over the function's canvas, which stays as it is underneath (and can't be reached meanwhile)
+    _showPage(pg, opt = {}) {
+      if (!this._pageDraw(pg.page)) return;
+      this._closeMenu();
+      this._closeDrawer();
+      if (this._compact) this._listOpen = false;
+      const was = this._page && this._page.page;
+      if (was && was !== pg.page) this._pageLeft(was);
+      this._page = { page: pg.page, parts: (pg.parts || []).slice() };
+      if (!opt.fromRoute) this._pagePush(this._page, !!opt.replace);
+      this._pageSync(was !== pg.page);
+    }
+    _leavePage() {
+      if (!this._page) return;
+      const was = this._page.page;
+      this._page = null;
+      this._pageLeft(was);
+      this._pageSync();
+    }
+    _pageSync(top) {
+      const on = !!this._page, $ = this._$;
+      $.board.classList.toggle('onpage', on);
+      $.vp.inert = on;
+      $.drawer.inert = on;
+      $.page.hidden = !on;
+      if (on) { if (top) this._put($.page, ''); this._pageDraw(this._page.page)(); if (top) $.page.scrollTop = 0; } else this._put($.page, '');
+      this._renderHeader();
+      this._renderList();
+    }
+    // the page showing drawn again from what's held now (the list was: counts and names may have changed)
+    _pageRefresh() { if (this._page && !this._$.page.hidden) this._pageDraw(this._page.page)(); }
     _centerOn(key) {
       const n = this._model && this._model.nodes.get(key);
       if (!n) return;
       // the middle of the part of the board the drawer leaves visible
       const r = this._$.vp.getBoundingClientRect(), v = this._view;
-      v.x = this._openWidth() / 2 - (n.x + n.w / 2) * v.k; v.y = r.height / 2 - (n.y + n.h / 2) * v.k;
+      v.x = this._openWidth() / 2 - (n.x + n.w / 2) * v.k; v.y = Math.min(r.height, this._openHeight()) / 2 - (n.y + n.h / 2) * v.k;
       this._applyView();
     }
 
@@ -763,8 +887,8 @@ export class FunctionsBoard extends HTMLElement {
       this._$.edges.innerHTML = '';
       this._$.frameov.hidden = true;
       this._$.framebar.hidden = true;
-      this._$.nodebar.hidden = true;
       this._els = new Map();
+      this._olApply(true);
     }
 
     async _fetchConfig(entityId) {
@@ -778,14 +902,26 @@ export class FunctionsBoard extends HTMLElement {
     // that is never taken as current (the store)
     // (0.36.5) if it kept changing while it was read, the newest read is given: these reads are for showing and analysing;
     // what writes reads Home Assistant itself just before (the Recorder, restore, Replace)
+    // (0.37.0rc3) A piece seen in the registry before it had a state is read as having no config (_readConfig), and
+    // the store keeps that answer a minute. Once its state is there the answer is out of date: it is asked again.
+    _cfgSeen(entityId) {
+      if (!this._noState || !this._noState.has(entityId) || !this._hass.states[entityId]) return false;
+      this._noState.delete(entityId);
+      this._store.changed('cfg:' + entityId);
+      return true;
+    }
+    // (from the states' own tick, just before the boxes follow their states: a box that has a state now is built
+    // again there, and reads its config afresh)
+    _cfgLate() { if (this._noState && this._noState.size) [...this._noState].forEach((id) => this._cfgSeen(id)); }
     async _liveConfig(entityId) {
+      this._cfgSeen(entityId);
       try { return await this._store.asOfNow('cfg:' + entityId, 60000); }
       catch (e) { if (e && e.code === 'still_changing') return this._store.get('cfg:' + entityId); throw e; }
     }
     async _readConfig(entityId) {
       // one in the registry that isn't loaded (left over, disabled, its YAML gone) has no config to read: Home
       // Assistant answers not_found, which would be reported as a failure every time (the problems list shows it)
-      if (!this._hass.states[entityId]) return null;
+      if (!this._hass.states[entityId]) { (this._noState || (this._noState = new Set())).add(entityId); return null; }
       const d = entityId.split('.')[0];
       let cfg = null;
       try { const r = await this._ws({ type: d + '/config', entity_id: entityId }, { optional: 'reported below unless it was deleted while it was read' }); cfg = r && r.config ? r.config : null; }
@@ -1142,6 +1278,8 @@ export class FunctionsBoard extends HTMLElement {
       return { trigger: on('trigger'), condition: on('condition'), source: on('source'), action: on('action'), call: on('call'),
         outside: f.outside != null ? !!f.outside : u.outside !== false, suggest: f.suggest != null ? !!f.suggest : u.suggest !== false,
         bundles: f.bundles != null ? !!f.bundles : u.bundles !== false,
+        // 0.37.0: the function's Edit panel suggests each other part's main values (on unless the person hides them)
+        tunesug: f.tunesug !== false,
         // 0.30.0: a lookup table's arrows drawn only for the box selected (off unless the person turns it on)
         lookups: f.lookups != null ? !!f.lookups : u.lookups === true,
         // 0.30.0: long arrows as references at their two ends (off unless the person turns it on)
@@ -1243,7 +1381,8 @@ export class FunctionsBoard extends HTMLElement {
       return r + ':' + String(n.name).toLowerCase();
     }
 
-    _place() {
+    // what _place lays out, read from the model and the layout (nothing changed): also asked ahead of it (_layWarm)
+    _placeIn() {
       setCurved(this._data.ui.curved === true);
       const m = this._model, L = this._layout(m.label), vis = this._visibleKeys();
       // test buttons and monitor boxes (Phase 9) take no part in the layout: adding one moves nothing else
@@ -1257,7 +1396,12 @@ export class FunctionsBoard extends HTMLElement {
       const around = saved.length && fresh.length && saved.every((k) => keep.has(k));
       const V = L.dir === 'down';
       const E2 = into.size ? this._secMerge(E, into) : E, freshS = new Set(fresh.concat(secIds));
-      const lay = (around ? fresh : keys.filter((k) => !into.has(k))).concat(secIds), auto = this._layered(lay, E2.filter((e) => !around || (freshS.has(e.from) && freshS.has(e.to))), V);
+      const lay = (around ? fresh : keys.filter((k) => !into.has(k))).concat(secIds), layE = E2.filter((e) => !around || (freshS.has(e.from) && freshS.has(e.to)));
+      return { m, L, tools, E, keys, into, secIds, P, saved, fresh, keep, around, V, E2, lay, layE };
+    }
+    _place() {
+      const { m, L, tools, E, keys, into, secIds, P, saved, fresh, around, V, lay, layE } = this._placeIn();
+      const auto = this._layered(lay, layE, V);
       let dx = 0, dy = 0;
       if (around) {
         const sz = (k) => m.nodes.get(k), kb = saved.map((k) => [P[k].x, P[k].y, P[k].x + sz(k).w, P[k].y + sz(k).h]);
@@ -1376,6 +1520,8 @@ export class FunctionsBoard extends HTMLElement {
       this._conn = this._connText();
       this._rove(this._sel || (this._roveKey && vis.has(this._roveKey) ? this._roveKey : [...vis][0]));
       this._applyView();
+      // (0.37.0) the same model as a list, when that's the view chosen
+      this._olApply(true);
       this._refreshStates();
       this._applyFocus();
       this._setEmpty();
@@ -1526,9 +1672,11 @@ export class FunctionsBoard extends HTMLElement {
           this._prev.set(k, st.last_changed);
         }
       });
+      // (0.37.0) the list's rows say what the boxes say, in the same pass
+      this._olStates();
       if (this._sel) {
-        const t = this._$.nodebar.querySelector('button[data-act="toggle"]'), st = this._hass.states[this._sel];
-        if (t && st && t.dataset.state !== st.state) this._renderNodebar();
+        // the panel's actions say what the box's state allows (Turn off, Turn on)
+        this._inspBarRefresh();
       }
       this._renderPause();
       // the checks' results follow the states they read (9.3); the debugger lists what the logbook leaves out (9.4)
@@ -1539,6 +1687,21 @@ export class FunctionsBoard extends HTMLElement {
       this._dbgStates();
     }
 
+    // a big function's routes asked of the worker. The newest ask wins: one still waiting its turn gives way to it,
+    // and an answer that isn't the newest's is kept but not drawn
+    _routeAsk(key, job) {
+      if (this._routeWant === key) return;
+      this._routeWant = key;
+      this._$.edges.classList.add('stale');
+      this._ha.soft(this._off.run('route', job, { slot: 'route' }), 'arrows', false).then((res) => {
+        if (res) this._ways.set(key, res);
+        // (it failed there: worked out here from now on, where its error shows as it always did)
+        else if (res === false) this._offMode = 'never';
+        if (this._routeWant !== key) return;
+        this._routeWant = null;
+        if (res !== undefined && this._model && this.isConnected) this._drawEdges();
+      });
+    }
     _drawEdges() {
       const m = this._model;
       if (!m) { this._$.edges.innerHTML = ''; return; }
@@ -1572,7 +1735,22 @@ export class FunctionsBoard extends HTMLElement {
       let dots = [];
       const chev = [];
       if (PR.ortho) {
-        const r = orthoAll(geo, (e, sd) => this._routeFor(e, sd), boxes);
+        // (0.37.0) the routes as a job (lib/laywork.js), kept by what they were worked out from: drawn again with
+        // nothing moved, they aren't worked out again. A big function's are worked out off the page: the arrows
+        // drawn stay, dimmed, until the new ones are in (_routeAsk draws again then)
+        const job = routePack(geo, (e) => this._routeFor(e, ['r', 'l']), boxes), jk = jobKey(job);
+        let kept = this._ways.get(jk);
+        if (!kept && this._routeIsBig(job) && this._offOn()) {
+          // (arrows drawn for another function are not this one's to keep meanwhile)
+          if (this._orthoFor !== m.label) { this._ortho = null; this._$.edges.innerHTML = ''; }
+          this._routeAsk(jk, job);
+          return;
+        }
+        if (!kept) kept = this._ways.set(jk, routeRun(job));
+        this._routeWant = null;
+        this._$.edges.classList.remove('stale');
+        const r = routeApply(geo, kept);
+        this._orthoFor = m.label;
         this._ortho = { ids: geo.map((g) => g.e.id), routes: r.routes, owners: r.owners, hops: r.hops.map((m) => [...m]), boxes: geo.map((g) => [g.e.from, g.e.to]), vert: V };
         geo.forEach((g, i) => { const rp = roundPath(r.routes[i], r.hops[i]); g.gm = { d: rp.d, mx: rp.mid[0], my: rp.mid[1] }; });
         // a bus's dots light with it
@@ -1726,6 +1904,7 @@ export class FunctionsBoard extends HTMLElement {
     }
     _select(key) {
       if (key) this._secReveal(key);
+      const was = this._sel;
       this._sel = key && this._model && this._model.nodes.has(key) ? key : null;
       if (this._selFrame) this._selectFrame(null);
       // a selected box's arrows stay traced through the shared lines they're on (how a touch screen traces them)
@@ -1735,6 +1914,9 @@ export class FunctionsBoard extends HTMLElement {
       this._applyFocus();
       if (this._dw.state && this._dw.state.mode === 'debug') this._renderWhy();
       if (this._sbxOn() && this._sel && !this._sel.includes(':') && this._sbx.eng.get(this._sel)) this._sbxPick(this._sel);
+      // the panel keeps to the selection: a box's panel moves with it and closes when it's let go (a click or a key
+      // on a box also opens it: _inspFollow(true) where those are handled)
+      this._inspFollow(false, was);
     }
     _applyFocus() {
       this._computeFocus();
@@ -1750,6 +1932,7 @@ export class FunctionsBoard extends HTMLElement {
         el.style.opacity = d > 1 ? String(Math.max(0.55, 1 - (d - 1) * 0.12)) : '';
       });
       this._drawEdges();
+      this._olMark();
       this._renderNodebar();
     }
     _hover(key) {
@@ -1768,19 +1951,23 @@ export class FunctionsBoard extends HTMLElement {
       this._clock.after('live', 2600, () => this._drawEdges());
     }
 
+    // (0.37.0, the rebuild's fourth phase) A box has no floating bar: its actions are the panel's (ui/inspector.js).
+    // What is drawn here is only the handle to draw an arrow from; the panel's own row of actions follows the
+    // selection and the states (_inspBarRefresh).
     _renderNodebar() {
-      const bar = this._$.nodebar, m = this._model, n = m && this._sel ? m.nodes.get(this._sel) : null;
-      this._$.lh.hidden = true;
-      if (!n) { bar.hidden = true; return; }
-      const mk = (list) => list.map(([a, i, t, off, data]) => `<button data-act="${a}" ${data || ''} ${off ? `disabled title="${esc(off)}"` : `title="${esc(t)}"`}><ha-icon icon="${i}"></ha-icon><span>${esc(t)}</span></button>`).join('');
+      this._positionNodebar();
+      this._inspBarRefresh();
+    }
+    // A box's own actions, in the order they're used: [act, icon, text, off (why it's off), attributes]. A test
+    // button's and a monitor's are their own; under the Sandbox lens a box has the sandbox's; otherwise Edit (Home
+    // Assistant's own editor or page). Tune, History and Uses are the panel's tabs, and the rest is its More
+    // (_nodeMoreItems).
+    _nodeActs(n) {
       if (n.kind === 'tool') {
         const tid = `data-tid="${esc(n.tool.id)}"`, inj = n.tool.type === 'inject', full = this._full() ? null : FULL_ONLY_TEST;
-        this._put(bar, `<span class="nbname">${esc(n.name)}</span>` + mk(inj
-          ? [['tool-run', 'mdi:play', T('run_2'), full, tid], ['tool-edit', 'mdi:pencil-outline', T('edit_2'), full, tid], ['tool-del', 'mdi:delete-outline', T('remove'), null, tid]]
-          : [['mon-clear', 'mdi:broom', T('clear'), null, tid], ['tool-del', 'mdi:delete-outline', T('remove'), null, tid]]));
-        bar.hidden = false;
-        this._positionNodebar();
-        return;
+        return inj
+          ? [['tool-run', 'mdi:play', T('run_2'), null, tid], ['tool-edit', 'mdi:pencil-outline', T('edit_2'), full, tid], ['tool-del', 'mdi:delete-outline', T('remove'), null, tid]]
+          : [['mon-clear', 'mdi:broom', T('clear'), null, tid], ['tool-del', 'mdi:delete-outline', T('remove'), null, tid]];
       }
       if (this._sbxOn()) {
         const b = [], eng = this._sbx.eng;
@@ -1795,33 +1982,22 @@ export class FunctionsBoard extends HTMLElement {
         }
         if (n.key.startsWith('event:')) b.push(['sbx-firebox', 'mdi:lightning-bolt-outline', T('sbx_fire_here')]);
         if (this._canTest(n)) b.push(['test', 'mdi:flask-outline', T('sbx_test_here')]);
-        this._put(bar, `<span class="nbname">${esc(n.name)}</span>` + mk(b) + `<span class="nbsbx">${T('sbx_bar_note')}</span>`);
-        bar.hidden = false;
-        this._positionNodebar();
-        return;
+        return b;
       }
-      // by how often it's used (0.24.0): Edit (Home Assistant's own editor or page), Tune, Runs or History, then More
-      // with the rest, chosen for what the box is (_nodeMore)
-      const st = this._hass.states[n.key];
       const logic = n.domain === 'automation' || n.domain === 'script';
       const ent = !n.key.includes(':') || n.domain === 'device';
       const acts = [];
       if (n.kind === 'nodered') acts.push(['open', 'mdi:sitemap', T('open_in_node_red')]);
-      else if (logic || n.domain === 'device') acts.push(['open', n.domain === 'device' ? 'mdi:devices' : 'mdi:pencil-outline', n.domain === 'device' ? T('device') : T('edit_2')]);
+      else if (logic || n.domain === 'device') acts.push(['open', n.domain === 'device' ? 'mdi:devices' : 'mdi:open-in-new', n.domain === 'device' ? T('device') : T('open_in_ha_short')]);
       else {
         // a helper or scene with nothing to change (set up in YAML without an ID) keeps Edit, off with the reason
         // (Details is then in More)
         const ed = this._editOf(n);
-        if (ed) acts.push(['edit', 'mdi:pencil-outline', T('edit_2'), ed.off || null]);
+        // (0.37.0b10) a helper with the board's own Edit a tab away: this one opens its settings in Home Assistant
+        if (ed) acts.push(this._canTune(n) && !ed.off ? ['edit', 'mdi:open-in-new', T('open_in_ha_short'), null] : ['edit', 'mdi:pencil-outline', T('edit_2'), ed.off || null]);
         else if (ent) acts.push(['open', 'mdi:information-outline', T('details')]);
       }
-      if (this._canTune(n)) acts.push(['tune', 'mdi:tune-variant', T('tune_btn')]);
-      if (logic && st) acts.push(['runs-item', 'mdi:history', T('runs')]);
-      else if (st && !n.key.includes(':')) acts.push(['history', 'mdi:chart-line', T('history_btn')]);
-      if (this._nodeMoreItems(n).length) acts.push(['node-more', 'mdi:dots-horizontal', T('more_btn')]);
-      this._put(bar, `<span class="nbname">${esc(n.name)}</span>` + mk(acts.map(([a, i, t, off]) => [a, i, t, off || null, a === 'node-more' ? 'aria-haspopup="menu"' : ''])));
-      bar.hidden = false;
-      this._positionNodebar();
+      return acts;
     }
     // the box's More menu: what's used less often, only what applies to this box, in groups: understand it, try it,
     // change it, where it sits on the board, delete it
@@ -1841,6 +2017,8 @@ export class FunctionsBoard extends HTMLElement {
       cx.slice(0, 8).forEach((c) => groups[0].push({ act: 'cx-go', data: { k: c.k }, icon: c.out ? 'mdi:arrow-expand-right' : 'mdi:arrow-collapse-right', text: c.out ? T('cx_go_to', { name: this._boxName(c.k) }) : T('cx_go_from', { name: this._boxName(c.k) }) }));
       if (cx.length > 8) groups[0].push({ icon: 'mdi:dots-horizontal', text: P('cx_more', cx.length - 8), disabled: true });
       if (!logic && n.domain !== 'device' && ent && n.kind !== 'nodered' && this._editOf(n)) groups[0].push({ act: 'open', icon: 'mdi:information-outline', text: T('details') });
+      // (0.37.0) Home Assistant's own history of an entity: the panel's History tab is the board's
+      if (!logic && st && !n.key.includes(':')) groups[0].push({ act: 'history', icon: 'mdi:chart-line', text: T('history_ha') });
       if (this._canTest(n)) groups[1].push({ act: 'test', icon: 'mdi:flask-outline', text: T('test_2'), disabled: !full, title: full ? undefined : FULL_ONLY_TEST });
       if (n.domain === 'automation' && st) groups[1].push(this._watching(n.key) ? { act: 'watch', icon: 'mdi:eye-off-outline', text: T('stop_watching') } : { act: 'watch', icon: 'mdi:eye-outline', text: T('watch_triggers') });
       if (/^(event|nact):/.test(n.key) || (n.key.startsWith('mqtt:') && (this._hass.config.components || []).includes('mqtt'))) groups[1].push({ act: 'monitor', icon: 'mdi:monitor-eye', text: T('monitor') });
@@ -1859,28 +2037,19 @@ export class FunctionsBoard extends HTMLElement {
     _nodeMore(anchor) {
       const n = this._model && this._model.nodes.get(this._sel);
       if (!n) return;
-      const items = this._nodeMoreItems(n);
+      // what the panel doesn't show as a button
+      const items = this._inspActs(n).more;
       if (items.length) this._menu(anchor, items, n.name);
     }
     _positionNodebar() {
-      const bar = this._$.nodebar;
-      if (bar.hidden || !this._model) return;
-      const n = this._model.nodes.get(this._sel);
-      if (!n) return;
-      // the bar sits above the box (translateY(-100%)); keep all of it inside the board, beside an open drawer:
-      // it wraps onto a second line when it doesn't fit. Measure it at the left edge: placed near the right edge,
-      // it would shrink to the room left there and be measured too narrow.
-      const W = this._openWidth();
-      bar.style.maxWidth = Math.max(160, W - 12) + 'px';
-      bar.style.left = '0px';
-      const v = this._view, H = this._$.vp.clientHeight, bw = bar.offsetWidth, bh = bar.offsetHeight;
-      bar.style.left = Math.max(6, Math.min(n.x * v.k + v.x, W - bw - 6)) + 'px';
-      bar.style.top = Math.max(bh + 6, Math.min(n.y * v.k + v.y - 8, H - 6)) + 'px';
-      // the handle to draw an arrow from (7.5), on the box's right edge
-      const lh = this._$.lh, show = this._full() && this._canLink(n);
+      // the handle to draw an arrow from (7.5), on the selected box's right edge (not in the list, which has no arrows)
+      const lh = this._$.lh, n = this._model && this._sel && !this._olOn() ? this._model.nodes.get(this._sel) : null;
+      const show = !!n && this._full() && this._canLink(n);
       lh.hidden = !show;
+      if (!show) return;
       // out by the right edge, or the bottom one top to bottom
-      if (show) { const V = this._vert(); lh.style.left = ((V ? n.x + n.w / 2 : n.x + n.w) * v.k + v.x) + 'px'; lh.style.top = ((V ? n.y + n.h : n.y + n.h / 2) * v.k + v.y) + 'px'; }
+      const v = this._view, V = this._vert();
+      lh.style.left = ((V ? n.x + n.w / 2 : n.x + n.w) * v.k + v.x) + 'px'; lh.style.top = ((V ? n.y + n.h : n.y + n.h / 2) * v.k + v.y) + 'px';
     }
     // Selected frame overlay (0.23.0): only the selected frame's handles and title bar rise above .nodes (in .vp
     // screen space, fixed size at any zoom); the frame body stays in .frames so clicks inside still hit boxes
@@ -2050,13 +2219,18 @@ export class FunctionsBoard extends HTMLElement {
     }
 
     _renderHeader() {
-      const vb = this._$.tools && this._$.tools.querySelector('[data-act="versions"]');
+      const vb = this._$.tools && this._$.tools.querySelector('[data-act="lens"][data-v="versions"]');
       if (vb) vb.hidden = !this._verOK();
       const l = this._labelMap.get(this._data && this._data.ui.current);
       const t = this._$.title;
+      const pt = this._page && this._pageTitle(this._page.page);
+      this._$.urtop.hidden = !!pt;
+      this._$.viewsw.hidden = !!pt || !l;
+      if (pt) { this._put(t, `<ha-icon icon="${esc(pt.icon)}"></ha-icon><div class="tt"><h1 class="ttl">${esc(pt.text)}</h1></div>`); this._$.tools.hidden = true; return; }
       if (!l) { this._put(t, `<span class="muted">${T('functions')}</span>`); this._$.tools.hidden = true; return; }
       this._$.tools.hidden = false;
-      this._put(t, `<ha-icon icon="${esc(l.icon || 'mdi:puzzle-outline')}" style="color:${cssColor(l.color)}"></ha-icon><div class="tt"><div class="ttl">${esc(l.name)}</div>${l.description ? `<div class="desc">${esc(l.description)}</div>` : ''}</div>${this._full() ? '' : `<button class="modechip" data-act="mode-info" title="${T('mode_chip_t')}"><ha-icon icon="mdi:shield-lock-outline"></ha-icon>${T('mode_organise')}</button>`}<button class="ib" data-act="fn-menu" data-label="${esc(l.label_id)}" title="${T('hide_or_delete_this_function')}"><ha-icon icon="mdi:dots-vertical"></ha-icon></button>${this._probChip()}`);
+      this._olSwitch();
+      this._put(t, `<ha-icon icon="${esc(l.icon || 'mdi:puzzle-outline')}" style="color:${cssColor(l.color)}"></ha-icon><div class="tt"><div class="ttl">${esc(l.name)}</div>${l.description ? `<div class="desc">${esc(l.description)}</div>` : ''}</div>${this._full() ? '' : `<button class="modechip" data-act="mode-info" title="${T('mode_chip_t')}"><ha-icon icon="mdi:shield-lock-outline"></ha-icon><span>${T('mode_organise')}</span></button>`}<button class="ib" data-act="fn-menu" data-label="${esc(l.label_id)}" title="${T('hide_or_delete_this_function')}"><ha-icon icon="mdi:dots-vertical"></ha-icon></button><span class="hbrk"></span><span class="hchips">${this._offChip()}${this._probChip()}</span>`);
       this._renderPause();
     }
 
@@ -2069,28 +2243,130 @@ export class FunctionsBoard extends HTMLElement {
       if (!ids.length && !paused) return null;
       return { ids, total: ids.length, on: ids.filter((id) => this._isOn(id)).length, paused };
     }
+    // (0.37.0b8) How many of the open function's automations are off, beside its name, in the words its Home card uses:
+    // a count, never "paused" (that word is the board's own Pause, which the toolbar's button says). Only automations
+    // Home Assistant has a state for; not in a version tab, which shows what was saved, not what is on now.
+    _offState() {
+      const p = this._ver ? null : this._pauseState();
+      if (!p) return null;
+      const ids = p.ids.filter((id) => this._hass.states[id]), off = ids.filter((id) => !this._isOn(id));
+      return off.length ? { n: ids.length, off } : null;
+    }
+    // (0.37.0) where the function's automations stand (lib/home.js onState) against what is defined for them: all on,
+    // the board's own Pause, or the version the function was last saved as or made from (which says which were on)
+    _onNow() {
+      const p = this._ver ? null : this._pauseState();
+      if (!p) return null;
+      const now = {}, label = this._model.label, ref = this._onRef && this._onRef.label === label ? this._onRef : null;
+      p.ids.forEach((id) => { if (this._hass.states[id]) now[id] = this._isOn(id); });
+      return Object.assign(onState(now, p.paused, ref && ref.on), { ids: Object.keys(now), ref, label });
+    }
+    // ... that version, read once it's needed (some are off) and again after a version is saved, made active or deleted
+    async _onRefLoad(label) {
+      if (this._onRefBusy === label) return;
+      this._onRefBusy = label;
+      const ref = { label, id: null, name: '', on: null };
+      try {
+        const { vs, made } = await this._verListAll(label), v = (made && vs.find((x) => x.id === made.id)) || vs[vs.length - 1] || null;
+        if (v) Object.assign(ref, { id: v.id, name: v.name, on: snapOn(await this._verSnapOf(label, v)) });
+      } catch (e) { /* its calls reported their own failure: there is no version to go by */ }
+      this._onRefBusy = null;
+      this._onRef = ref;
+      if (this._model && this._model.label === label) this._renderPause();
+    }
+    _onRefDrop(label) { if (this._onRef && this._onRef.label === label) { this._onRef = null; this._renderPause(); } }
+    _offSig(o, s) { return o ? o.off.length + '/' + o.n + (s && s.state === 'saved' ? '/' + s.ref.id : '') : ''; }
+    _offChip() {
+      const o = this._offState(), s = o && this._onNow(), saved = !!s && s.state === 'saved';
+      const words = o ? offWords(o.off.length, o.n) + (saved ? T('off_as_saved') : '') : '';
+      return `<span class="offslot" data-sig="${esc(this._offSig(o, s))}">${o ? `<button class="offchip" data-act="off-list" aria-haspopup="menu" data-short="${esc(o.off.length >= o.n ? T('off_short_all') : T('off_short', { k: o.off.length, n: o.n }))}" title="${esc(saved ? T('off_chip_saved_t', { name: s.ref.name }) : T('off_chip_t'))}"><ha-icon icon="mdi:power-off"></ha-icon><span>${esc(words)}</span></button>` : ''}</span>`;
+    }
+    // ... kept in step as automations are turned on and off (from _renderPause, which every state change reaches)
+    _renderOff() {
+      const slot = this._$.title.querySelector('.offslot');
+      if (!slot) return;
+      const o = this._offState(), sig = this._offSig(o, o && this._onNow());
+      if (slot.dataset.sig !== sig) slot.outerHTML = this._offChip();
+      // (0.37.0rc3) the Versions panel says whether on and off are as the active version has them: it follows too
+      this._verOnFollow();
+    }
+    // which they are: a menu, each one going to its box
+    _offList(el) {
+      const o = this._offState();
+      if (o) this._menu(el, o.off.map((id) => ({ act: 'off-pick', icon: 'mdi:robot-off-outline', text: this._boxName(id), data: { k: id } })), T('off_menu'));
+    }
+    // The toolbar's button says what can be done from where the automations stand: Pause while they are all on (or as
+    // a saved version has them, with some on); Resume only while the board's own Pause holds, since that is the one
+    // thing Resume can mean; otherwise (some off in no arrangement anyone defined, or all off with no Pause) it says so
+    // and opens the choices.
+    _pauseMode(s) { return s.state === 'paused' ? 'resume' : s.state === 'on' || (s.state === 'saved' && s.on > 0) ? 'pause' : 'menu'; }
     _renderPause() {
-      const b = this._$.pause, p = this._pauseState();
-      if (!p) { b.hidden = true; return; }
+      const b = this._$.pause, s = this._onNow();
+      // which version to go by is read once some are off
+      if (s && s.off && !s.ref) this._onRefLoad(s.label);
+      this._renderOff();
+      if (!s || !s.n) { b.hidden = true; return; }
       b.hidden = false;
       if (b.dataset.confirm) return;
-      // Resume shows while the function is paused, even if someone switched one back on by hand
-      const resume = p.paused ? true : p.on === 0, sig = p.on + '/' + p.total + '/' + (p.paused ? p.paused.length : '-');
+      const mode = this._pauseMode(s), sig = [mode, s.on, s.n, s.back.length, s.state, s.ref ? s.ref.id : ''].join('/');
       if (b.dataset.sig === sig) return;
       b.dataset.sig = sig;
-      b.innerHTML = `<ha-icon icon="${resume ? 'mdi:play-circle-outline' : 'mdi:pause-circle-outline'}"></ha-icon><span>${resume ? T('resume_2') : T('pause')}</span>`;
-      b.title = p.paused ? T('turn_back_on_the_that', { count: P('n_automations', p.paused.length) })
-        : resume ? T('turn_the_in_this_function', { total: P('n_automations', p.total) })
-          : T('turn_off_the_that_are', { on: P('n_automations', p.on) });
+      const icon = mode === 'resume' ? 'mdi:play-circle-outline' : mode === 'pause' ? 'mdi:pause-circle-outline' : s.on ? 'mdi:circle-half-full' : 'mdi:power-off';
+      b.innerHTML = `<ha-icon icon="${icon}"></ha-icon><span>${mode === 'resume' ? T('resume_2') : mode === 'pause' ? T('pause') : s.on ? T('on_partly') : T('on_none')}</span>`;
+      if (mode === 'menu') b.setAttribute('aria-haspopup', 'menu'); else b.removeAttribute('aria-haspopup');
+      b.dataset.mode = mode;
+      b.title = mode === 'resume' ? T('turn_back_on_the_that', { count: P('n_automations', s.back.length) })
+        : mode === 'menu' ? (s.on ? T('on_partly_t', { on: s.on, n: s.n }) : T('on_none_t'))
+          : T('turn_off_the_that_are', { on: P('n_automations', s.on) });
+    }
+    // the choices when the automations are in no defined arrangement: each one a step Undo takes back
+    _onMenu(b, s) {
+      const items = [], to = s.toRef;
+      if (s.off) items.push({ act: 'on-all', icon: 'mdi:play-circle-outline', text: P('on_m_all', s.off) });
+      if (to && (to.on.length || to.off.length)) items.push({ act: 'on-ref', icon: 'mdi:history', text: to.on.length && to.off.length ? T('on_m_ref_both', { name: s.ref.name, on: to.on.length, off: to.off.length }) : to.on.length ? T('on_m_ref_on', { name: s.ref.name, n: to.on.length }) : T('on_m_ref_off', { name: s.ref.name, n: to.off.length }) });
+      if (s.back.length && s.back.length !== s.off) items.push({ act: 'on-back', icon: 'mdi:play-circle-outline', text: P('on_m_back', s.back.length) });
+      if (s.on) items.push({ act: 'on-pause', icon: 'mdi:pause-circle-outline', text: P('on_m_pause', s.on) });
+      if (s.state !== 'saved') items.push({ sep: true }, { act: 'on-save', icon: 'mdi:content-save-outline', text: T('on_m_save') });
+      this._menu(b, items, T('on_menu', { on: s.on, n: s.n }));
+    }
+    async _onDo(what, to) {
+      this._closeMenu();
+      const s = this._onNow(), label = s && s.label;
+      if (!s) return;
+      if (what === 'save') { this._openVersions(); return; }
+      if (this._sbxOn()) { this._toast(T('sbx_no_pause')); return; }
+      const name = this._fnName(label), L0 = this._layout(label), was = Array.isArray(L0.paused) ? L0.paused.slice() : null;
+      const onNow = s.ids.filter((id) => this._isOn(id)), offNow = s.ids.filter((id) => !this._isOn(id));
+      let on = [], off = [], paused = null, text = '', done = '';
+      if (what === 'all') { on = offNow; text = T('on_all_step', { name }); done = T('turned_on', { total: P('n_automations', on.length) }); }
+      else if (what === 'ref' && s.toRef) { on = s.toRef.on; off = s.toRef.off; text = T('on_ref_step', { name, version: s.ref.name }); done = T('on_ref_done', { version: s.ref.name }); }
+      // (0.37.0rc3) as a version named by the Versions panel has them (the active one, whose on and off alone differ)
+      else if (what === 'ver' && to) { on = to.on; off = to.off; text = T('on_ref_step', { name, version: to.name }); done = T('on_ref_done', { version: to.name }); }
+      else if (what === 'back') { on = s.back; text = T('resume', { name }); done = T('resumed_back_on', { count: P('n_automations', on.length) }); }
+      else if (what === 'pause') { off = onNow; paused = [...new Set(s.back.concat(onNow))]; text = T('pause_2', { name }); done = T('paused_off_until_you_resume', { count: P('n_automations', off.length) }); }
+      else return;
+      const set = (v) => { const L = this._liveLayout(label); if (v) L.paused = v; else delete L.paused; this._save(); };
+      try {
+        // (recorded by the gateway: Undo turns back on and off only what this changed)
+        const rec = this._rec();
+        if (on.length) await rec.service('automation', 'turn_on', {}, { entity_id: on });
+        if (off.length) await rec.service('automation', 'turn_off', {}, { entity_id: off });
+        set(paused);
+        this._history(rec.step({ label, text, onUndo: () => set(was), onRedo: () => set(paused) }));
+        this._toast(done);
+      } catch (e) { this._toast(T('failed_3', { message: errText(e) })); }
+      delete this._$.pause.dataset.sig; this._renderPause();
     }
     _pause(b) {
-      const p = this._pauseState(), label = this._data.ui.current;
-      if (!p) return;
+      const s = this._onNow(), label = this._data.ui.current;
+      if (!s) return;
+      const mode = this._pauseMode(s);
+      if (mode === 'menu') { this._onMenu(b, s); return; }
       if (this._sbxOn()) { this._toast(T('sbx_no_pause')); return; }
       const name = this._fnName(label);
       const done = () => { delete b.dataset.sig; this._renderPause(); };
-      if (p.paused) {
-        const ids = p.paused.filter((id) => this._hass.states[id]);
+      if (mode === 'resume') {
+        const ids = s.back;
         this._twoStep(b, T('turn_on_2', { count: P('n_automations', ids.length) }), async () => {
           try {
             // (0.22.0: recorded by the gateway; Undo turns back off only what this turned on)
@@ -2102,8 +2378,8 @@ export class FunctionsBoard extends HTMLElement {
           } catch (e) { this._toast(T('failed_3', { message: errText(e) })); }
           done();
         });
-      } else if (p.on > 0) {
-        const ids = p.ids.filter((id) => this._isOn(id));
+      } else {
+        const ids = s.ids.filter((id) => this._isOn(id));
         this._twoStep(b, T('turn_off_and_stop_runs', { count: P('n_automations', ids.length) }), async () => {
           this._liveLayout(label).paused = ids; this._save();
           try {
@@ -2112,12 +2388,6 @@ export class FunctionsBoard extends HTMLElement {
             this._history(rec.step({ label, text: T('pause_2', { name }), onUndo: () => { delete this._liveLayout(label).paused; this._save(); }, onRedo: () => { this._liveLayout(label).paused = ids; this._save(); } }));
             this._toast(T('paused_off_until_you_resume', { count: P('n_automations', ids.length) }));
           } catch (e) { delete this._liveLayout(label).paused; this._save(); this._toast(T('failed_3', { message: errText(e) })); }
-          done();
-        });
-      } else {
-        // paused before v0.3.1 (no saved list) or switched off by hand: the only choice is all of them
-        this._twoStep(b, T('turn_on_all', { total: P('n_automations', p.total) }), async () => {
-          try { await this._w.service('automation', 'turn_on', {}, { entity_id: p.ids }); this._toast(T('turned_on', { total: P('n_automations', p.total) })); } catch (e) { this._toast(T('failed_3', { message: errText(e) })); }
           done();
         });
       }
@@ -2240,15 +2510,72 @@ export class FunctionsBoard extends HTMLElement {
     // the automatic layout with each bundle laid out as one box (its tray, its boxes in a grid in it), its boxes then
     // put in their places
     _layered(keys, edges, vert) {
+      const c = this._layCall(keys, edges, vert), key = jobKey(c.job);
+      // (0.37.0) kept by what it was worked out from: the same boxes, arrows, sizes and switches are not laid out twice
+      const r = this._lays.get(key) || this._lays.set(key, layRun(c.job));
+      return c.done(layUnpack(r));
+    }
+    // the layout a call comes to, as a job (lib/laywork.js), and what to make of its answer
+    _layCall(keys, edges, vert) {
       const m = this._model, size = (k) => m.nodes.get(k) || this._secSize(k), kind = (k) => (m.nodes.has(k) ? this._kindHead(k) : ''), B = this._bundlesOf(keys, edges);
-      if (!B.length) return layered(keys, edges, size, kind, vert);
+      if (!B.length) return { job: layPack(keys, edges, size, kind, vert), done: (auto) => auto };
       const G = bundledGraph(keys, edges, B), grids = new Map(B.map((b) => [b.id, trayGrid(b.members, size, vert)]));
-      const auto = layered(G.keys, G.edges, (k) => grids.get(k) || size(k), (k) => (grids.has(k) ? '' : kind(k)), vert);
-      B.forEach((b) => {
-        const p = auto.get(b.id), g = grids.get(b.id);
-        if (p) b.members.forEach((k) => { const [gx, gy] = g.at.get(k); auto.set(k, { x: p.x + gx, y: p.y + gy }); });
+      return {
+        job: layPack(G.keys, G.edges, (k) => grids.get(k) || size(k), (k) => (grids.has(k) ? '' : kind(k)), vert),
+        done: (auto) => {
+          B.forEach((b) => {
+            const p = auto.get(b.id), g = grids.get(b.id);
+            if (p) b.members.forEach((k) => { const [gx, gy] = g.at.get(k); auto.set(k, { x: p.x + gx, y: p.y + gy }); });
+          });
+          return auto;
+        },
+      };
+    }
+    // ---- big functions: the layout worked out off the page first (0.37.0)
+    // the worker may be used (it hasn't failed here; a test can say never, or always for a small function too)
+    _offOn() { return !this._off.broken && this._offMode !== 'never'; }
+    _layIsBig(job) { return this._offMode === 'always' || layBig(job); }
+    _routeIsBig(job) { return this._offMode === 'always' || routeBig(job); }
+    // a job's layout asked of the worker, unless it is kept, small, or already on its way: a promise that it's kept
+    // (the page's own call then finds it), or null when there is nothing to wait for
+    _layAhead(job) {
+      const key = jobKey(job);
+      if (this._lays.has(key) || !this._layIsBig(job) || !this._offOn()) return null;
+      if (this._layFlight.has(key)) return this._layFlight.get(key);
+      const p = this._ha.soft(this._off.run('lay', job), 'layout', false).then((r) => {
+        this._layFlight.delete(key);
+        if (r) this._lays.set(key, r);
+        // (it failed there: it is worked out here from now on, where its error shows as it always did)
+        else if (r === false) this._offMode = 'never';
       });
-      return auto;
+      this._layFlight.set(key, p);
+      return p;
+    }
+    // what _place is about to lay out, asked ahead: null when it needs no waiting for
+    _layWarm() {
+      if (!this._model || !this._offOn()) return null;
+      const i = this._placeIn();
+      return this._layAhead(this._layCall(i.lay, i.layE, i.V).job);
+    }
+    // ... for a model about to be shown (the open function's stays on the board meanwhile)
+    _layWarmFor(model) {
+      const was = this._model;
+      this._model = model;
+      try { return this._layWarm(); } finally { this._model = was; }
+    }
+    // place the boxes (then: _place and what follows it) now, or, when a big layout has to be worked out first, once
+    // it is in; the board answers meanwhile. A promise while it waits (its button is busy), so nothing asked twice.
+    _placeSoon(then) {
+      const m = this._model, w = this._layWarm();
+      if (!w) return then();
+      this._layWait(true);
+      return w.then(() => { this._layWait(false); if (this._model === m && this.isConnected) return then(); return undefined; });
+    }
+    _layWait(on) {
+      this._layWaits = Math.max(0, (this._layWaits || 0) + (on ? 1 : -1));
+      const el = this._$.loading, busy = this._layWaits > 0;
+      if (busy) { el.textContent = T('laying_out'); el.hidden = false; }
+      else if (el.textContent !== T('reading_configs')) { el.textContent = T('reading_configs'); el.hidden = true; }
     }
     // the trays as the boxes are now, and the arrows with each tray's members' arrows as one
     _bundleArrows(E) {
@@ -2353,10 +2680,13 @@ export class FunctionsBoard extends HTMLElement {
     _arrange() {
       const label = this._model.label, before = this._snap(label);
       // a section open: its own places laid out again, nothing on the whole board moves
-      if (this._secViewOn()) { this._secViewReset(); this._place(); this._freeze(this._layout(label)); this._render(); this._fit(); this._save(); this._layoutStep(label, before, T('arrange')); return; }
+      // (0.37.0: a big function is laid out off the page first, _placeSoon; its button is busy meanwhile)
+      if (this._secViewOn()) { this._secViewReset(); return this._placeSoon(() => { this._place(); this._freeze(this._layout(label)); this._render(); this._fit(); this._save(); this._layoutStep(label, before, T('arrange')); }); }
       this._arrangeData(label);
-      this._place(); this._render(); this._fit(); this._save();
-      this._layoutStep(label, before, T('arrange'));
+      return this._placeSoon(() => {
+        this._place(); this._render(); this._fit(); this._save();
+        this._layoutStep(label, before, T('arrange'));
+      });
     }
     // Layout: frames and notes, auto-arrange and which way the function flows, what the arrows light up
     _layoutMenu(btn) {
@@ -2396,7 +2726,7 @@ export class FunctionsBoard extends HTMLElement {
       if (this._model) this._setFlt(this._model.label, key, on);
       else { this._data.ui[key] = on; this._save(); }
       if (key === 'suggest') this._open(this._data.ui.current, true);
-      else if (this._model) { this._place(); this._render(); }
+      else if (this._model) this._placeSoon(() => { this._place(); this._render(); });
       // lookups on: the boxes stay where they are until Auto-arrange lays them out without those arrows
       if (key === 'lookups' || key === 'connectors') this._renderLegend();
       if (key === 'connectors' && on && this._model && this._longIds().size) this._toast(T('connectors_on'), [{ text: T('auto_arrange_now'), fn: () => this._arrange() }]);
@@ -2441,9 +2771,11 @@ export class FunctionsBoard extends HTMLElement {
       L.dir = want;
       L.keep = [];
       L.nodes = {};
-      this._place(); this._render(); this._fit(); this._save();
-      this._layoutStep(label, before, want === 'down' ? T('flow_top_to_bottom') : T('flow_left_to_right'));
-      this._toast(kept ? P('flow_switched_kept', kept) : T('flow_switched'), [{ text: T('undo'), fn: () => this._undo() }]);
+      return this._placeSoon(() => {
+        this._place(); this._render(); this._fit(); this._save();
+        this._layoutStep(label, before, want === 'down' ? T('flow_top_to_bottom') : T('flow_left_to_right'));
+        this._toast(kept ? P('flow_switched_kept', kept) : T('flow_switched'), [{ text: T('undo'), fn: () => this._undo() }]);
+      });
     }
 
     // moving a box by hand keeps every other box where it is now too: the function is arranged by hand from then
@@ -2467,6 +2799,8 @@ export class FunctionsBoard extends HTMLElement {
     }
     _onDown(e) {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
+      // the list is no canvas: nothing in it pans, drags or draws an arrow
+      if (e.target.closest('.outline')) return;
       // drawing an arrow (7.5): from the handle by dragging, or by clicking the other box
       if (e.target.closest('.lh') && this._sel) {
         this._pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -2515,7 +2849,7 @@ export class FunctionsBoard extends HTMLElement {
           return;
         }
       }
-      if (e.target.closest('button, select, input, textarea, .nodebar, .framebar, .edgebar, .zoom, .legend, .toast, .litbar, .flow .ghost, .flow .fnum')) return;
+      if (e.target.closest('button, select, input, textarea, .framebar, .edgebar, .zoom, .legend, .toast, .litbar, .flow .ghost, .flow .fnum')) return;
       this._pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
       this._listen(true);
       if (this._pointers.size === 2) {
@@ -2656,12 +2990,12 @@ export class FunctionsBoard extends HTMLElement {
       this._dropHold(d);
       const label = this._model && this._model.label, L = label && this._layout(label);
       if (d.type === 'node') {
-        if (!d.moved) this._select(d.n.key);
+        if (!d.moved) { this._select(d.n.key); this._inspFollow(true); }
         else { this._freeze(L); this._nodesOf(L)[d.n.key] = { x: d.n.x, y: d.n.y }; this._save(); this._drawEdges(); this._layoutStep(label, d.before, T('move', { name: d.n.name })); this._secAsk(d.n); }
       } else if (d.type === 'tray') {
         if (d.moved) { this._freeze(L); const N = this._nodesOf(L); d.items.forEach((it) => { N[it.n.key] = { x: it.n.x, y: it.n.y }; }); this._save(); this._drawEdges(); this._layoutStep(label, d.before, P('move_n_boxes', d.items.length)); }
       } else if (d.type === 'pan') {
-        if (!d.moved) { if (d.borderFrame) this._selectFrame(d.borderFrame); else { this._select(null); this._clickAway(); } } else { this._fitNext = null; this._saveView(); }
+        if (!d.moved) { if (d.borderFrame) this._selectFrame(d.borderFrame); else { this._select(null); this._clickAway(); this._inspFollow(true); } } else { this._fitNext = null; this._saveView(); }
       } else if (d.type === 'frame') {
         if (d.moved) this._frameDragAt = Date.now();
         if (!d.moved) {
@@ -2680,6 +3014,7 @@ export class FunctionsBoard extends HTMLElement {
       } else if ((d.type === 'resize' || d.type === 'note') && d.moved) { this._save(); if (d.type === 'resize') this._positionFrame(); this._layoutStep(label, d.before, d.type === 'resize' ? T('resize_frame') : T('move_note')); }
     }
     _onWheel(e) {
+      if (e.target.closest('.outline')) return;
       e.preventDefault();
       this._zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)));
     }
@@ -2695,7 +3030,6 @@ export class FunctionsBoard extends HTMLElement {
         this._open(el.dataset.fn);
         return;
       }
-      if (el.dataset.run != null) { this._openRun(+el.dataset.run); return; }
       const a = el.dataset.act, label = this._data && this._data.ui.current;
       const need = () => { if (!label) { this._toast(T('create_or_pick_a_function')); return false; } return true; };
       if (a && this._ver && !VER_OK_ACTS.test(a)) { this._toast(T('ver_readonly')); return; }
@@ -2723,172 +3057,24 @@ export class FunctionsBoard extends HTMLElement {
        function's label, need() (false, with a toast, when no function is open) and the click. Static rules: every
        data-act in the source has a handler here, and every handler here is used. */
     _actionTables() {
-      return {
-        // the list of functions and its menus
-        list: {
-          'togglelist': () => {
-            if (this._compact) this._listOpen = !this._listOpen;
-            else if (this._data) { this._data.ui.list = !this._data.ui.list; this._save(); }
-            this._renderList();
-          },
-          'newfn': () => { this._fnModal(null); },
-          'fn-goto': (el) => { this._closeModal(); this._open(el.dataset.label); },
-          'fn-restore': (el) => this._restoreFn(el.dataset.label),
-          'hamenu': () => { this.dispatchEvent(new Event('hass-toggle-menu', { bubbles: true, composed: true })); },
-          'find-x': () => { this._findClear(); },
-          'find-go': (el) => { if (!this._findGo(el.dataset.key)) this._findAdd(el, el.dataset.key); },
-          'find-in': (el) => { this._findGo(el.dataset.key, el.dataset.label); },
-          'find-add': (el) => { this._findAdd(el, el.dataset.key); },
-          'find-to': (el) => this._findTo(el.dataset.key, el.dataset.label),
-          'left-add': (el) => { this._leftAddMenu(el, el.dataset.id); },
-          'left-to': (el) => this._leftTo(el.dataset.id, el.dataset.label),
-          'left-new': (el) => this._leftNew(el.dataset.id),
-          'fn-menu': (el) => { this._fnMenu(el, el.dataset.label); },
-          'fnm-edit': (el) => { this._closeMenu(); this._fnModal(el.dataset.label); },
-          'fnm-hide': (el) => { this._closeMenu(); this._hideFunction(el.dataset.label); },
-          'fnm-del': (el) => { this._closeMenu(); this._deleteFnDialog(el.dataset.label, false); },
-          'fnm-delall': (el) => { this._closeMenu(); this._deleteFnDialog(el.dataset.label, true); },
-        },
-        // making new things for the open function
-        create: {
-          'new-automation': (el, { need }) => { if (need()) this._create('automation'); },
-          'new-script': (el, { need }) => { if (need()) this._create('script'); },
-          'new-helper': (el, { need }) => { if (need()) { const at = this._menuAt(el, 'add-menu'); if (this._menuEl && this._menuAnchor === at && at === el) this._closeMenu(); else this._helperMenu(at); } },
-          'add-menu': (el, { need }) => { if (need()) { if (this._menuEl && this._menuAnchor === el) this._closeMenu(); else this._addMenu(el); } },
-          'layout-menu': (el, { need }) => { if (need() && this._model) { if (this._menuEl && this._menuAnchor === el) this._closeMenu(); else this._layoutMenu(el); } },
-          'mode-info': () => { this._modeModal(); },
-          'mode-go': () => { this._closeModal(); this._goOptions(); },
-          'mk-helper': (el, { need }) => { if (need()) this._create('helper', el.dataset.domain, el.dataset.name); },
-          'mk-scene': (el, { need }) => { if (need()) this._create('scene'); },
-          'mk-more': () => { this._helperMoreMenu(); },
-          'mk-back': () => { this._helperMenu(this._menuAnchor); },
-        },
-        // the builders & 12-Recipes Gallery (0.11.3 / 0.15.0)
-        builders: {
-          'recipes': (el, { need }) => { if (need()) { const at = this._menuAt(el, 'add-menu'); if (this._menuEl && this._menuAnchor === at && at === el) this._closeMenu(); else this._bldMenu(at); } },
-          'rcp-gallery': (el, { need }) => { if (need() && !this._ver) this._rcpGallery(); },
-          'rcp-cat': (el) => { if (this._bld && this._bld.mode === 'gallery') { this._bld.cat = el.dataset.v; this._rcpGalleryShow(); } },
-          'nb-new': (el, { need }) => { if (need() && !this._ver) this._bldNew(); },
-          'nb-add-btn': () => { this._bldButton(true); },
-          'nb-del-btn': (el) => { this._bldButton(false, +el.dataset.i); },
-          'nb-save': () => this._bldSave(),
-          'nb-try': () => { this._bldTry(); },
-          'nb-ha': () => { this._bldHA(); },
-          'ar-new': (el, { need }) => { if (need() && !this._ver) this._arNew(el.dataset.kind); },
-          'ar-save': () => this._arSave(),
-          'ar-try': () => { this._arTry(); },
-          'ar-ha': () => { this._arHA(); },
-        },
-        // Template Studio (0.17.0): Explain
-        explain: {
-          'ts-inspect': () => { if (this._sel) this._txFromBox(this._sel); },
-          'tx-src': (el) => { this._txPick(+el.dataset.v); },
-          'tx-fix': (el) => { this._txFix(+el.dataset.i); },
-          'tx-copy': () => { this._txCopy(); },
-          'tx-hi': (el) => { this._txHi(el.dataset.span); },
-          'tx-back': () => { this._txBack(); },
-          'tx-custom': () => { this._txToCustom(); },
-          'tx-studio': () => { const tx = this._tx; if (tx && tx.key) this._twFromHelper({ key: tx.key, name: tx.name }); },
-        },
-        wizard: {
-          'tw-open': (el) => { if (!this._ver) this._twOpen({ goal: el.dataset.kind || null }); },
-          'tw-mode': (el) => { this._twMode(el.dataset.v); },
-          // 0.20.1: Explain a template you have, from the studio (it left the sidebar's Tools)
-          'tw-explain-any': () => { this._twClosed(); this._txOpen({}); },
-          'tw-ctype': (el) => { this._twAct('ctype', el); },
-          'tw-goal': (el) => { this._twGoal(el.dataset.goal); },
-          'tw-goal-change': () => { if (this._tsw) { this._tsw.goalOpen = true; this._twDraw(); } },
-          'tw-by': (el) => { this._twBy(el.dataset.by); },
-          'tw-ent': (el) => { this._twEnt(el.dataset.k, el.dataset.one === '1'); },
-          'tw-showall': (el) => { this._twAct('showall', el); },
-          'tw-src-tog': (el) => { this._twAct('src-tog', el); },
-          'tw-ex-del': (el) => { this._twAct('ex-del', el); },
-          'tw-state': (el) => { this._twState(el.dataset.st); },
-          'tw-neg': (el) => { this._twAct('neg', el); },
-          'tw-pick': (el) => { this._twAct('pick', el); },
-          'tw-sort': (el) => { this._twAct('sort', el); },
-          'tw-combine': (el) => { this._twCombine(el.dataset.c); },
-          'tw-math': (el) => { this._twAct('math', el); },
-          'tw-swap': (el) => { this._twAct('swap', el); },
-          'tw-missing': (el) => { this._twMissing(el.dataset.m); },
-          'tw-cmp-off': () => { this._twCmpOff(); },
-          'tw-row-add': () => { this._twRowAdd(); },
-          'tw-kind': (el) => { this._twAct2('kind', el); },
-          'tw-act-clear': (el) => { this._twAct2('act-clear', el); },
-          'tw-sun': (el) => { this._twAct2('sun', el); },
-          'tw-rem-to': (el) => { this._twAct2('rem-to', el); },
-          'tw-rem-keep': (el) => { this._twAct2('rem-keep', el); },
-          'tw-rm-mode': (el) => { this._twAct2('rm-mode', el); },
-          'tw-rm-kind': (el) => { this._twAct2('rm-kind', el); },
-          'tw-num': (el) => { this._twAct('num', el); },
-          'tw-unit': (el) => { this._twAct('unit', el); },
-          'tw-dir': (el) => { this._twAct('dir', el); },
-          'tw-out': (el) => { this._twAct('out', el); },
-          'tw-since-any': (el) => { this._twAct('since-any', el); },
-          'tw-since-state': (el) => { this._twAct('since-state', el); },
-          'tw-scale': (el) => { this._twAct('scale', el); },
-          'tw-day': (el) => { this._twAct('day', el); },
-          'tw-month': (el) => { this._twAct('month', el); },
-          'tw-weekend': (el) => { this._twAct('weekend', el); },
-          'tw-op': (el) => { this._twAct('op', el); },
-          'tw-crow-add': (el) => { this._twAct('crow-add', el); },
-          'tw-grp-add': (el) => { this._twAct('grp-add', el); },
-          'tw-crow-del': (el) => { this._twAct('crow-del', el); },
-          'tw-mrow-add': (el) => { this._twAct('mrow-add', el); },
-          'tw-mrow-del': (el) => { this._twAct('mrow-del', el); },
-          'tw-attr-add': (el) => { this._twAct('attr-add', el); },
-          'tw-attr-del': (el) => { this._twAct('attr-del', el); },
-          'tw-trig-add': (el) => { this._twAct('trig-add', el); },
-          'tw-trig-del': (el) => { this._twAct('trig-del', el); },
-          'tw-row-del': (el) => { this._twRowDel(+el.dataset.i); },
-          'tw-wmode': (el) => { this._twWmode(el.dataset.v); },
-          'tw-dest': (el) => { if (this._tsw) { this._tsw.dest = el.dataset.v; this._twDraw(); } },
-          'tw-as': (el) => { if (this._tsw) { this._tsw.as = el.dataset.v; this._twDraw(); } },
-          'tw-explain': () => { this._twExplain(); },
-          'tw-sandbox': () => { this._twSandbox(); },
-          'tw-yaml': () => { this._twYaml(); },
-          'tw-save': () => this._twSave(),
-        },
-        // the import manager
-        manager: {
-          'add-existing': (el, { label }) => { this._openManager('pick', label || '__new'); },
-          'import': () => { this._openManager('detect'); },
-          'mgr-tab': (el) => {
-            const g = this._mgr;
-            g.tab = el.dataset.v;
-            if (g.tab === 'detect' && !g.cands && !g.scanning) this._scanFunctions(); else this._renderManager();
-          },
-          'mgr-left': () => { this._mgr.leftOpen = !this._mgr.leftOpen; this._renderManager(); },
-          'mgr-merge': (el) => { const o = this._mgr.offers[+el.dataset.o]; if (o) this._mgrJoin(o.parts.join(',')); },
-          'mgr-merge-menu': (el) => { this._mgrMergeMenu(el, +el.dataset.ci); },
-          'mgr-to-open': (el) => this._mgrToOpen(+el.dataset.ci),
-          'mgr-merge-to': (el) => { this._closeMenu(); this._mgrJoin(el.dataset.a + ',' + el.dataset.b); },
-          'mgr-split': (el) => { const c = this._mgr.cands[+el.dataset.ci]; if (c) this._mgrJoin(c.key, true); },
-          'mgr-expand': (el) => { const x = this._mgr.expanded, i = +el.dataset.ci; if (x.has(i)) x.delete(i); else x.add(i); this._renderManager(); },
-          'mgr-import-one': (el) => this._mgrImport([+el.dataset.ci]),
-          'mgr-import-sel': () => this._mgrImport([...this._mgr.sel]),
-          'mgr-selall': () => {
-            const g = this._mgr, avail = (g.cands || []).map((c, i) => (c.fn && !c.missing.length ? -1 : i)).filter((i) => i >= 0);
-            g.sel = g.sel.size === avail.length ? new Set() : new Set(avail);
-            this._renderManager();
-          },
-          'mgr-rescan': () => { this._mgr.cands = null; this._scanFunctions(); },
-          'mgr-labels-add': () => this._mgrLabelsAdd(),
-          'mgr-pick-add': () => this._mgrPickAdd(),
-          'mgr-ptype': (el) => { this._mgr.ptype = el.dataset.ptype; this._mgr.pshow = 200; this._renderPicks(); },
-          'mgr-more': () => { this._mgr.pshow = (this._mgr.pshow || 200) + 200; this._renderPicks(); },
-          'mgr-pickall': () => { (this._mgr.pshownKeys || []).forEach((k) => this._pick.add(k)); this._renderPicks(); this._mgrFootRefresh(); },
-        },
+      const tables = {
         // the board: header tools, the boxes, the view
         canvas: {
           'hint-x': () => { this._data.ui.hintOff = true; this._save(); this._applyMode(); },
           'frame': (el, { need }) => { if (need() && this._model) this._addFrame(); },
           'note': (el, { need }) => { if (need() && this._model) this._addNote(); },
           // undoable, so no second click to confirm it
-          'arr-go': () => { this._closeMenu(); if (this._model) this._arrange(); },
+          'arr-go': () => { this._closeMenu(); return this._model ? this._arrange() : undefined; },
           'bdl-frame': (el) => this._bundleFrame(el.dataset.bid),
-          'arr-dir': (el) => { this._closeMenu(); if (this._model) this._setDir(el.dataset.dir); },
+          'arr-dir': (el) => { this._closeMenu(); return this._model ? this._setDir(el.dataset.dir) : undefined; },
           'pause': (el) => { this._pause(el); },
+          'off-list': (el) => { this._offList(el); },
+          'off-pick': (el) => { this._closeMenu(); this._cxGo(el.dataset.k); },
+          'on-all': () => this._onDo('all'),
+          'on-ref': () => this._onDo('ref'),
+          'on-back': () => this._onDo('back'),
+          'on-pause': () => this._onDo('pause'),
+          'on-save': () => { this._onDo('save'); },
           'zoomin': () => { this._zoomCenter(1.2); },
           'zoomout': () => { this._zoomCenter(1 / 1.2); },
           'fit': () => { this._fitPress(); },
@@ -2905,73 +3091,23 @@ export class FunctionsBoard extends HTMLElement {
           'add': (el, { a }) => this._nodeAction(a, el),
           'delete': (el, { a }) => { this._nodeAction(a, el); },
           'node-more': (el) => { this._nodeMore(el); },
-          'tune': () => { const n = this._model && this._model.nodes.get(this._sel); if (n) this._openTune(n); },
-          'runs-item': () => { if (this._sel) this._openRuns(this._sel); },
           'history': () => { if (this._sel) this._moreInfo(this._sel, 'history'); },
           'hl': (el) => { const at = this._menuAt(el, 'layout-menu'); if (this._menuEl && this._menuAnchor === at && at === el) this._closeMenu(); else this._hlMenu(at); },
           'hl-mode': (el) => { this._setHl({ mode: el.dataset.mode }); },
           'hl-depth': (el) => { this._setHl({ depth: +el.dataset.depth, mode: ['chain', 'off'].includes((this._data.ui.hl || {}).mode || 'chain') ? 'both' : this._data.ui.hl.mode }); },
-          'hl-flt': (el) => { if (this._model) { const f = this._flt(this._model.label), k = el.dataset.key; this._setFlt(this._model.label, k, !f[k]); if (k === 'suggest') this._open(this._model.label, true); else { this._place(); this._render(); } this._renderLegend(); this._refreshHl(); } },
+          'hl-flt': (el) => { if (this._model) { const f = this._flt(this._model.label), k = el.dataset.key; this._setFlt(this._model.label, k, !f[k]); if (k === 'suggest') this._open(this._model.label, true); else this._placeSoon(() => { this._place(); this._render(); }); this._renderLegend(); this._refreshHl(); } },
           'frame-alone': () => { this._toggleFrameAlone(); },
           'frame-arrange': (el) => { this._arrangeFrame(el.dataset.fid); },
           'frame-rename': () => { this._renameFrame(); },
           'fdel': (el) => { this._delFrame(el.dataset.fid); },
           'ndel': (el) => { this._delNote(el.dataset.nid); },
           // the routes change with the style, and so does the automatic layout's spacing for them
-          'hl-curved': () => { this._data.ui.curved = this._data.ui.curved !== true; this._save(); this._place(); this._render(); this._refreshHl(); },
+          'hl-curved': () => { this._data.ui.curved = this._data.ui.curved !== true; this._save(); this._placeSoon(() => { this._place(); this._render(); }); this._refreshHl(); },
           'hl-cond': () => { this._data.ui.condres = this._data.ui.condres === false; this._save(); this._testConds(); this._refreshHl(); },
-        },
-        // the arrow editor (7.5)
-        arrows: {
-          'edge': (el, { ev }) => { this._edgeClick(el.dataset.e, ev); },
-          'connect': () => { if (this._sel) this._startLink(this._sel, false); },
-          'arw-remove': () => { this._arrowRemoveDialog(this._selEdge); },
-          'arw-open': () => {
-            const e = this._model && this._model.edges.find((x) => x.id === this._selEdge), ends = e && this._arrowEnds(e), n = ends && this._model.nodes.get(ends.owner);
-            this._clearEdgeSel();
-            if (n) this._openItem(n);
-          },
-          'arw-edit': (el) => { const n = this._model && this._model.nodes.get(el.dataset.key); this._closeModal(); if (n) this._openItem(n); },
-          'arw-save': () => this._arwSave(),
-          'lnk-pick': (el) => { if (this._arw) { this._arw.pick = +el.dataset.i; this._renderLinkDlg(); } },
-          'nr-open': () => { this._closeMenu(); this._openNodeRed(); },
-          'nr-tog': () => { this._closeMenu(); this._nrSet(this._data.ui.nodered !== true); },
-          'cx-go': (el) => { this._closeMenu(); this._cxGo(el.dataset.k); },
-          'show-tog': (el) => { this._closeMenu(); const u = Object.assign({}, this._data.ui, this._model ? this._flt(this._model.label) : {}); this._setShow(el.dataset.tog, !u[el.dataset.tog]); },
-          'lnk-kind': (el) => { if (this._arw) { this._arw.pick = Math.max(0, this._arw.choices.findIndex((c) => c.kind === el.dataset.k)); this._renderLinkDlg(); } },
-        },
-        // the developer tools (Phase 9)
-        tools: {
-          'impact': () => { if (this._sel) this._openImpact(this._sel); },
-          'impact-go': (el) => { this._findGo(el.dataset.key, el.dataset.label); },
-          'impact-ha': (el) => { this._impactOpenHA(el.dataset.key); },
-          'impact-dash': (el) => { this._goTo('/' + el.dataset.path); },
-          'messages': () => { if (this._sel) this._openMessages(this._sel); },
-          'msg-run': (el) => { const x = (this._msgs || [])[+el.dataset.i]; if (x) this._showRun({ kind: 'run', key: x.from, t: x.t, run: x.run }, null); },
-          'test': () => { if (this._sel) this._testDialog(this._sel); },
-          'test-pick': (el) => { if (this._tst) { this._tst.pick = el.dataset.id; this._tst.bad = null; this._renderTestDlg(); } },
-          'test-run': () => this._testRunDlg(false),
-          'test-save': () => this._testRunDlg(true),
-          'test-confirm': () => { const t = this._pendingTest; this._pendingTest = null; this._closeModal(); if (t) this._doTest(t); },
-          'tool-run': (el) => this._toolRun(el.dataset.tid),
-          'tool-edit': (el) => { const t = this._toolById(el.dataset.tid); if (t && t.type === 'inject') this._testDialog(t.test.target, t.id); },
-          'tool-del': (el) => { this._delTool(el.dataset.tid); },
-          'mon-clear': (el) => { this._monData.delete(el.dataset.tid); this._monCount.delete(el.dataset.tid); this._renderMon(el.dataset.tid); },
-          'watch': () => { if (this._sel) this._toggleWatch(this._sel); },
-          'keep': () => { if (this._sel) this._toggleKeep(this._sel); },
-          'monitor': () => { if (this._sel) this._monitorFor(this._sel); },
-          'mon-kind': (el) => {
-            this._monKind = el.dataset.k === 'mqtt' ? 'mqtt' : 'event';
-            this._$.modal.querySelectorAll('[data-act="mon-kind"]').forEach((b) => b.classList.toggle('on', b === el));
-            const l = this._$.modal.querySelector('.mlab'), i = this._$.modal.querySelector('input[name=topic]');
-            if (l) l.textContent = this._monKind === 'mqtt' ? T('mqtt_topic_and_work') : T('event_type');
-            if (i) { i.placeholder = this._monKind === 'mqtt' ? 'zigbee2mqtt/hall_button/action' : 'mobile_app_notification_action'; i.setAttribute('list', this._monKind === 'mqtt' ? '' : 'fbevtypes'); i.focus(); }
-          },
-          'mon-make': () => { this._monitorMake(); },
         },
         // the side drawer
         drawer: {
-          'runs': (el, { need }) => { if (need()) this._openRuns(); },
+          'lens': (el, { need }) => { if (need()) this._lensGo(el.dataset.v); },
           'close': () => { this._closeDrawer(); },
           'newtab': () => {
             if (this._dw.state && this._dw.state.url) {
@@ -2981,270 +3117,13 @@ export class FunctionsBoard extends HTMLElement {
               window.open(this._dw.state.url, '_blank');
             }
           },
-          'refresh': () => { this._openRuns(this._dw.state && this._dw.state.key); },
-          'back': () => { if (this._drawerBack === 'debug') this._openDebug(); else this._openRuns(); },
-        },
-        // the Tune panel (0.24.0)
-        tune: {
-          'tune-on': (el) => { this._tuneOn(el); },
-          'tune-choice': (el) => { this._tuneChoice(el); },
-          'tune-pin': (el) => { this._tunePin(el); },
-          'tune-open': (el) => { this._tuneReopen(el.dataset.k); },
-          'tune-review': () => { this._tuneReview(); },
-          'fn-tune': (el, { need }) => { if (need()) { if (this._dw.is('tune') && this._dw.state.fn) this._closeDrawer(); else this._openFnTune(); } },
-          'tune-tpl': (el) => { this._tuneExplain(el); },
-          'tune-rep': (el) => { this._repOpen({ from: el.dataset.ref }); },
-          'tune-ha': () => { this._tuneHA(); },
-          'tune-try': () => this._tuneTry(),
-          'tune-discard': () => { this._tuneDiscard(); },
-          'tune-save': () => this._tuneSave(),
-          'tune-back': () => { this._tuneReopen(this._dw.state && this._dw.state.tune); },
-          'tune-runs': () => { this._tuneRuns(); },
-          'tune-cfg': () => { this._tuneCfg(true); },
-          'tune-cfg-back': () => { this._tuneCfg(false); },
-          'tune-cfg-reset': () => { this._tunePinReset(); },
-          'tune-up': (el) => { this._tunePinMove(el, -1); },
-          'tune-down': (el) => { this._tunePinMove(el, 1); },
-          'tune-fold': (el) => { this._tuneFold(el.dataset.v); },
-          'tune-link-same': (el) => { this._tuneLinkSame(el); },
-          'tune-unlink': (el) => { this._tuneUnlink(el); },
-          'tune-pre': (el) => { this._tunePresetMenu(el); },
-          'tune-pre-new': () => { this._tunePresetNew(); },
-          'tune-pre-ok': () => { this._tunePresetOk(); },
-          'tune-pre-cancel': () => { this._tunePresetCancel(); },
-          'tune-pre-apply': (el) => { this._tunePresetApply(el.dataset.id); },
-          'tune-pre-update': (el) => { this._tunePresetUpdate(el.dataset.id); },
-          'tune-pre-rename': (el) => { this._tunePresetRename(el.dataset.id); },
-          'tune-pre-del': (el) => { this._tunePresetDel(el.dataset.id); },
-          'tune-gadd': () => { this._tuneGroupAdd(); },
-          'tune-gsec': () => { this._tuneGroupSecs(); },
-          'tune-gup': (el) => { this._tuneGroupMove(el, -1); },
-          'tune-gdown': (el) => { this._tuneGroupMove(el, 1); },
-          'tune-gdel': (el) => { this._tuneGroupDel(el); },
-          'tune-mkset': (el) => { this._tuneMk(el); },
-          'tune-mk-back': () => { this._tuneMkBack(); },
-          'tune-mk-try': () => this._tuneMkTry(),
-          'tune-mk-ok': () => this._tuneMkApply(),
-          'tune-unset': (el) => this._tuneUnset(el),
-        },
-        // problems and saved checks
-        problems: {
-          'chk-save': () => { this._checkSaveDlg(); },
-          'chk-save-go': () => { this._checkSaveGo(); },
-          'chk-run': (el) => { this._runChecks(this._data.ui.current, el.dataset.id ? [el.dataset.id] : null, true); },
-          'chk-replay': (el) => { this._checkReplay(el.dataset.id); },
-          'chk-del': (el) => { this._checkDel(el.dataset.id); },
-          'chk-edit': (el) => { this._checkEditDlg(el.dataset.id); },
-          'chk-edit-go': () => { this._checkEditGo(); },
-          'chk-st-up': (el) => { this._checkEditMove(+el.dataset.i, -1); },
-          'chk-st-down': (el) => { this._checkEditMove(+el.dataset.i, 1); },
-          'chk-st-del': (el) => { this._checkEditDrop('steps', +el.dataset.i); },
-          'chk-x-del': (el) => { this._checkEditDrop('expect', +el.dataset.i); },
-          'chk-x-add': () => { this._checkEditAdd(); },
-          'chk-export': (el) => { this._checkExport(el.dataset.id); },
-          'chk-copy': () => { this._checkCopy(); },
-          'chk-import': () => { this._checkImportDlg(); },
-          'chk-import-go': () => { this._checkImportGo(); },
-          'problems': (el) => { if (this._dw.state && this._dw.state.mode === 'problems' && !this._dw.state.dismissed && !el.closest('.drawer')) this._closeDrawer(); else this._openProblems(); },
-          'pdis-list': (el) => { if (this._dw.state && this._dw.state.mode === 'problems' && this._dw.state.dismissed && !el.closest('.drawer')) this._closeDrawer(); else this._openProblems(true); },
-          'prob-more': (el) => { this._probMoreMenu(el); },
-          'pdis': (el) => { this._probDismiss(el.dataset.k, 'off'); },
-          'pdis-back': (el) => { this._probDismiss(el.dataset.k, 'back'); },
-          'pdis-ever': (el) => { this._probDismiss(el.dataset.k, 'ever'); },
-          'pdis-unever': () => { this._probDismiss(null, 'unever'); },
-          'prob-go': (el) => { const k = el.dataset.key; if (this._model && this._model.nodes.has(k)) { this._select(k); this._centerOn(k); } },
-          'prob-open': (el) => { const n = this._model && this._model.nodes.get(el.dataset.key); if (n) this._openItem(n); },
-          'pquiet-days': (el) => { this._setQuietDays(+el.dataset.v); },
-          'pquiet-off': (el) => this._quietTurnOff(el.dataset.key),
-        },
-        // the debugger and a run followed on the board
-        debug: {
-          'debug': (el, { need }) => { if (need()) { if (this._dw.state && this._dw.state.mode === 'debug') this._closeDrawer(); else this._openDebug(); } },
-          'dbg-mon': () => { this._monitorDlg(); },
-          'dbg-clear': () => { if (this._dbg) { this._dbg.entries = []; this._dbg.byId = new Map(); this._dbg.cleared = Date.now(); this._dbgSel = null; this._renderDbg(); } },
-          'dbg-flt': (el) => { this._dbgFlt = el.dataset.v; this._dbgScrolled = false; this._renderDbg(); },
-          'dbg-back': (el) => { this._dbgSetBack(el.dataset.v); },
-          'dbg-pick': (el) => { this._dbgPick(el.dataset.id); },
-          'why-run': (el) => { this._showRun({ kind: 'run', key: el.dataset.key, t: Date.now(), run: { domain: 'automation', item_id: el.dataset.item, run_id: el.dataset.rid } }, null); },
-          'lit-clear': () => { this._clearLit(); this._dbgSel = null; this._renderDbg(); },
-          'lit-replay': () => { if (this._litSteps) this._lightSteps(this._litSteps, this._litRun); },
-          'flow-go': (el) => { this._flowGo(+el.dataset.i, true); },
-          'flow-prev': () => { if (this._flow) this._flowGo(this._flow.at - 1, true); },
-          'flow-next': () => { if (this._flow) this._flowGo(this._flow.at + 1, true); },
-          'flow-play': () => { this._flowPlay(); },
-          'flow-undo': () => { if (this._flow && this._flow.act && this._sbx) this._sbxRewind(this._flow.act.step0); },
-          'flow-ghost': (el) => { const f = this._flow, i = f ? f.steps.findIndex((x) => x.box === el.dataset.g || x.links.some((l) => l.a === el.dataset.g || l.b === el.dataset.g)) : -1; if (i >= 0) this._flowGo(i, true); },
-          'lit-trace': () => { this._openLitTrace(); },
-        },
-        // versions
-        versions: {
-          'versions': (el, { need }) => { if (need()) { if (this._dw.state && this._dw.state.mode === 'versions') this._closeDrawer(); else this._openVersions(); } },
-          'ver-new': () => { this._verNewDlg(); },
-          'ver-save': () => { this._verSave(); },
-          'ver-over': () => { this._verOverDlg(); },
-          'ver-over-go': () => { this._verOver(); },
-          'ver-open': (el) => { this._verOpenTab(el.dataset.id); },
-          'ver-compare': (el) => { this._verCompareDlg(el.dataset.id); },
-          'ver-sbx': (el) => { this._verOpenTab(el.dataset.id, true); },
-          'ver-sbx-cur': () => { this._verTrySandbox(); },
-          'ver-restore': (el) => { this._verRestore(el.dataset.id); },
-          'ver-restore-go': () => this._verRestoreGo(),
-          'ver-edit': (el) => { this._verEditDlg(el.dataset.id); },
-          'ver-edit-save': () => { this._verEditSave(); },
-          'ver-del': (el) => { this._verDelDlg(el.dataset.id); },
-          'ver-del-go': () => { this._verDel(); },
-          'vtab': (el) => { this._verView(el.dataset.id || null); },
-          'vtab-x': (el) => { this._verCloseTab(el.dataset.id); },
-          'vtab-win': (el) => { window.open(location.pathname + '?version=' + encodeURIComponent(el.dataset.id), '_blank', 'noopener'); },
-        },
-        // the sandbox (Phase 10): the drawer's own buttons work only while it's open
-        sandbox: {
-          'sandbox': (el, { need }) => { if (need()) { if (this._sbxOn()) this._closeDrawer(); else if (this._data.ui.sbxIntro === false) this._openSandbox(); else this._sbxIntro(); } },
-          'sbx-start': () => {
-            // "don't show this again" is yours alone (saved with your display settings); the i in the drawer shows it again
-            const skip = this._$.modal.querySelector('input[name="sbxskip"]'), whole = this._$.modal.querySelector('input[name="sbxwhole"]');
-            if (skip) { if (skip.checked) this._data.ui.sbxIntro = false; else delete this._data.ui.sbxIntro; }
-            // whole home changes what runs: an open sandbox starts again with it
-            const was = !!this._data.ui.sbxWhole;
-            if (whole) { if (whole.checked) this._data.ui.sbxWhole = true; else delete this._data.ui.sbxWhole; }
-            if (skip || whole) this._save();
-            if (this._sbxOn() && was !== !!this._data.ui.sbxWhole) this._ha.soft(this._sbxReset(), 'starting the sandbox again (whole home)', null);
-            this._closeModal();
-            if (!this._sbxOn()) this._openSandbox();
-          },
-          'sbx-about': () => { this._sbxIntro(); },
-          // a section's header folds it away or opens it (0.13.1); what's picked in its fields stays as it was
-          'sbx-sec': (el) => {
-            const k = el.dataset.k, shut = new Set(this._data.ui.sbxShut || []), open = shut.has(k);
-            if (open) shut.delete(k); else shut.add(k);
-            if (shut.size) this._data.ui.sbxShut = [...shut]; else delete this._data.ui.sbxShut;
-            this._save();
-            el.setAttribute('aria-expanded', open ? 'true' : 'false');
-            const b = this._$.drawer.querySelector('#sbsecb-' + k);
-            if (b) b.hidden = !open;
-          },
-          'sbx-set': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-fire': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-run': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-mqtt': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-next': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-press': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-zw': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-ha': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-hook': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-tag': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-cal': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-say': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-advby': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-jump': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-to': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-pick': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-tab': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-stepone': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-continue': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-again': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-undo': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-whatif': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-behave': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-st-set': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-st-reset': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-nact': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-history': () => { if (!this._sbxOn()) return; const s = this._$.drawer.querySelector('.sbhist'); this._ha.soft(this._sbxHistory(s ? s.value : 'night'), 'replaying from history', null); },
-          'sbx-explore': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-ex-stop': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-ex-show': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-cov-run': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-vars-close': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-break': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-setv': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-pdis': (el) => { this._probDismiss(el.dataset.k, 'off'); },
-          'sbx-reset': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-ans': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-setbox': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-runbox': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-firebox': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-        },
-        // replace entity / device (0.20.0)
-        // snapshots (0.22.0)
-        sections: {
-          'sec-make': (el) => { this._secMake(el.dataset.fid); },
-          'sec-unmake': (el) => { this._secUnmake(el.dataset.fid); },
-          'sec-fold': (el) => { this._secFold(el.dataset.fid, true); },
-          'sec-unfold': (el) => { this._secFold(el.dataset.fid, false); },
-          'sec-add': (el) => { this._closeMenu(); if (this._sel) this._secAdd(this._sel, el.dataset.fid); },
-          'sec-out': () => { this._closeMenu(); if (this._sel) this._secOut(this._sel); },
-          'sec-open': (el) => { this._secOpen(el.dataset.fid); },
-          'sec-close': () => { this._secClose(); },
-          'sec-goto': () => { this._closeMenu(); if (this._sel) this._secLeaveTo(this._sel); },
-        },
-        cause: {
-          'cause': () => { this._openCause(this._sel); },
-          'cause-pick': (el) => { this._causePick(+el.dataset.i); },
-          'cause-on': () => { this._causeOn(); },
-          'cause-light': () => { this._causeLight(); },
-          'cause-trace': (el) => { this._causeTrace(el.dataset.key, el.dataset.rid); },
-          'cause-go': (el) => { this._findGo(el.dataset.key, el.dataset.label); },
-        },
-        health: {
-          'hh-open': () => { this._hhOpen(); },
-          'hh-run': () => { this._hhRun(); },
-          'hh-run-stop': () => { this._hhRunStop(); },
-          'hh-edit': (el) => { this._hhEdit(el.dataset.key, false); },
-          'hh-traces': (el) => { this._hhEdit(el.dataset.key, true); },
-          'hh-settings': (el) => { this._hhSettings(el.dataset.key); },
-          'hh-explain': (el) => { this._hhExplain(el.dataset.i); },
-          'hh-dash': (el) => { this._hhDash(el.dataset.path); },
-          'hh-bps': () => { this._hhBlueprints(); },
-          'hh-go': (el) => { this._hhGo(el.dataset.key, el.dataset.label); },
-          'hh-fn': (el) => { this._hhFn(el.dataset.label); },
-          'hh-more': (el) => { this._hhMoreMenu(el); },
-        },
-        labels: {
-          'lm-open': () => { this._lmOpen(); },
-          'lm-one': (el) => { this._lmGo('one', el.dataset.lid); },
-          'lm-back': () => { this._lmGo('list'); },
-          'lm-more': (el) => { this._lmMoreMenu(el); },
-          'lm-merge': (el) => { this._closeMenu(); this._lmGo('merge', el.dataset.lid, el.dataset.into); },
-          'lm-merge-go': () => this._lmMergeGo(),
-          'lm-del': (el) => { this._closeMenu(); this._lmGo('del', el.dataset.lid); },
-          'lm-del-go': () => this._lmDeleteGo(),
-          'lm-off': () => this._lmOff(),
-          'lm-add': () => this._lmAdd(),
-          'lm-fn-make': (el) => { this._closeMenu(); this._lmFnMake(el.dataset.lid); },
-          'lm-fn-open': (el) => { this._closeMenu(); this._lmFnOpen(el.dataset.lid); },
-          'lm-ha': () => { this._closeMenu(); this._lmHa(); },
-        },
-        snaps: {
-          'snap-open': () => { this._snapOpen(); },
-          'snap-take': () => this._snapTake(),
-          'snap-del': (el) => { this._snapDel(el.dataset.id); },
-          'snap-del-no': () => { this._snapDelNo(); },
-          'snap-del-go': () => this._snapDelGo(),
-          'snap-all': (el) => { this._snapAll(el.dataset.grp); },
-          'snap-ret-no': () => { this._snapRetNo(); },
-          'snap-ret-go': () => this._snapRetGo(),
-          'snap-plan': (el) => { this._snapPlan(el.dataset.id); },
-          'snap-yaml': (el) => { this._snapYaml(el.dataset.id); },
-          'snap-back': () => { this._snapBack(); },
-          'snap-go': () => this._snapGo(),
-        },
-        replace: {
-          'rep-open': () => { this._repOpen({}); },
-          'rep-box': () => { if (this._sel) this._repOpen({ from: this._sel }); },
-          'rep-mode': (el) => { this._repAct('mode', el); },
-          'rep-scope': (el) => { this._repAct('scope', el); },
-          'rep-pool': (el) => { this._repAct('pool', el); },
-          'rep-broken': (el) => { this._repAct('broken', el); },
-          'rep-sugg': (el) => { this._repAct('sugg', el); },
-          'rep-manual': (el) => { this._repAct('manual', el); },
-          'rep-apply': () => this._repApply(),
-          'prob-replace': (el) => { this._repOpen({ from: el.dataset.ref }); },
-          'imp-replace': (el) => { this._repOpen({ from: el.dataset.ref }); },
+          'back': () => { this._openDebug({ keep: true }); },
         },
         // dialogs, the toast, undo
         dialogs: {
           'fn-rename': () => { const i = this._$.modal.querySelector('input[name=name]'), c = this._$.modal.querySelector('.clash'); if (c) c.remove(); if (i) { i.focus(); i.select(); } },
-          'modal-cancel': () => { this._closeModal(); },
+          // (0.37.0) in a page's foot it is the way back: there is no dialog to close
+          'modal-cancel': (el) => { if (el.closest('.page')) this._pageBack(); else this._closeModal(); },
           'modal-save': () => this._saveFn(),
           'about': () => { this._aboutModal(); },
           'diag': (el) => { this._diagModal(el.dataset.ver || null); },
@@ -3263,16 +3142,19 @@ export class FunctionsBoard extends HTMLElement {
           },
         },
       };
+      // each part's own table, under the part's name
+      this._plugs().forEach((p) => { if (p.actions) tables[p.part] = p.actions; });
+      return tables;
     }
     // a field changed: each part looks at it in turn, and the first that knows it handles it
     _onChange(e) {
       const t = e.target;
-      if (this._lmChange(t) || this._snapsChange(t) || this._tuneChange(t) || this._diagChange(t) || this._verChange(t) || this._twChange(t) || this._repChange(t) || this._bldChange(t) || this._sbxChange(t) || this._testChange(t) || this._arwChange(t) || this._fnChange(t) || this._mgrChange(t)) return;
+      this._plugs().some((p) => p.change && p.change(t));
     }
     // typed into: the same, for what each part reads as it's typed
     _onInput(e) {
       const t = e.target;
-      if (this._lmInput(t) || this._twInput(t) || this._tuneInput(t) || this._txInput(t) || this._repInput(t) || this._bldInput(t) || this._testChange(t) || this._arwInput(t) || this._mgrInput(t) || this._findInput(t) || this._fnInput(t) || this._noteInput(t)) return;
+      if (!this._plugs().some((p) => p.input && p.input(t))) this._noteInput(t);
     }
     // a note on the board, typed into
     _noteInput(t) {
@@ -3282,6 +3164,8 @@ export class FunctionsBoard extends HTMLElement {
       return true;
     }
     _onDbl(e) {
+      const rowEl = e.target.closest('.olrow');
+      if (rowEl && this._model) { const n = this._model.nodes.get(rowEl.dataset.key); if (n) { if (this._sel !== n.key) this._select(n.key); this._editOrOpen(n); } return; }
       const nodeEl = e.target.closest('.node');
       if (nodeEl && this._model) {
         const n = this._model.nodes.get(nodeEl.dataset.key);
@@ -3345,7 +3229,7 @@ export class FunctionsBoard extends HTMLElement {
         return;
       }
       e._fbDone = true;
-      if (this._model && this._boxKey(e, t)) return;
+      if (this._model && (this._olKeyOn(e, t) || this._boxKey(e, t))) return;
       this._hotkey(e);
     }
     // keys pressed while focus is outside the board (after a click on the canvas, focus is on the page)
@@ -3376,9 +3260,11 @@ export class FunctionsBoard extends HTMLElement {
         else if (this._linking) { this._endLink(); this._$.toast.hidden = true; }
         else if (this._selEdge) this._clearEdgeSel();
         else if (this._lit) this._clearLit();
+        // a box's panel is the selection's: Escape lets the box go, and its panel with it
+        else if (this._sel && this._inspOn()) { this._select(null); this._inspShow(); }
         else if (this._dw.state) this._closeDrawer();
         else if (this._selFrame) this._selectFrame(null);
-        else this._select(null);
+        else { this._select(null); this._inspFollow(true); }
       }
     }
 
@@ -3445,6 +3331,10 @@ export class FunctionsBoard extends HTMLElement {
     }
     // double-click and Enter: edit what can be edited, otherwise open it
     _editOrOpen(n) {
+      // (0.37.0) an automation or a script opens in the board's own Edit (one a builder made, in its builder);
+      // Home Assistant's editor is the panel's Open in Home Assistant
+      // (b10: a helper with settings to edit here, too)
+      if (n.kind !== 'nodered' && n.kind !== 'tool' && !this._bldHas(n.key) && this._canTune(n)) { if (this._sel !== n.key) this._select(n.key); this._openTune(n); return; }
       const ed = n.domain === 'automation' || n.domain === 'script' ? null : this._editOf(n);
       if (ed && !ed.off) this._editItem(n); else this._openItem(n);
     }
@@ -3532,7 +3422,7 @@ export class FunctionsBoard extends HTMLElement {
       const ed = this._watchEditor(url, title, inApp);
       if (inApp) { this._goTo(url, opt.capture); return; }
       if (!opt.capture) this._capture = null;
-      this._dw.open('frame', { url, title, edKey: ed ? ed.key : null });
+      this._dw.open('frame', { url, title, edKey: ed ? ed.key : null, back: !!opt.back });
       const d = this._$.drawer;
       d.hidden = false;
       this._put(d, `<div class="dhead">${opt.back ? `${btn({ kind: 'icon', act: 'back', icon: 'mdi:arrow-left', label: T('back_to_runs') })}` : ''}<span class="dtitle">${esc(title)}</span>${opt.capture && this._capture ? `<span class="dcap" title="${T('anything_you_create_here_gets', { fnName: esc(this._fnName(this._capture.label)) })}">${T('saves_into', { fnName: esc(this._fnName(this._capture.label)) })}</span>` : ''}${btn({ kind: 'icon', act: 'newtab', icon: 'mdi:open-in-new', label: T('open_in_a_new_tab') })}${helpBtn('building#editing-in-home-assistants-editor', T('help_editor'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div><iframe title="${esc(title)}" src="${esc(url)}"></iframe>`);
@@ -3542,7 +3432,6 @@ export class FunctionsBoard extends HTMLElement {
       const d = this._$.drawer;
       this._dw.close();
       d.hidden = true; this._put(d, '');
-      this._drawerBack = null;
       this._endCapture();
       this._hover(null);
       this._nrBack();
@@ -3590,7 +3479,6 @@ export class FunctionsBoard extends HTMLElement {
       this._pulse(k);
       this._clock.after('runs', 2500, async () => {
         await this._loadRuns();
-        if (this._dw.state && this._dw.state.mode === 'runs') this._renderRuns();
       });
     }
     // states worth offering for a simulated change: what the function's triggers wait for first
@@ -3741,7 +3629,7 @@ export class FunctionsBoard extends HTMLElement {
     _showBox(key) {
       const n = this._model && this._model.nodes.get(key);
       if (!n) return;
-      const v = this._view, W = this._openWidth(), H = this._$.vp.clientHeight;
+      const v = this._view, W = this._openWidth(), H = this._openHeight();
       const x = n.x * v.k + v.x, y = n.y * v.k + v.y, w = n.w * v.k, h = n.h * v.k;
       const vr = this._$.vp.getBoundingClientRect(), lr = this._$.legend.getBoundingClientRect();
       const lx = lr.left - vr.left, ly = lr.top - vr.top, under = lr.width && x < lx + lr.width && x + w > lx && y < ly + lr.height && y + h > ly;
@@ -3765,7 +3653,11 @@ export class FunctionsBoard extends HTMLElement {
     }
     // a box's state as the board shows it: the sandbox's while it's open, Home Assistant's otherwise
     _stOf(k) {
-      if (!this._sbxOn()) return this._hass.states[k];
+      if (!this._sbxOn()) {
+        // (0.37.0rc3) on a saved version's tab an automation is on or off as the version has it, not as it is now
+        const st = this._hass.states[k], it = st && this._ver && this._ver.snap && this._ver.snap.items && this._ver.snap.items[k];
+        return it && it.dom === 'automation' && typeof it.on === 'boolean' && (st.state === 'on' || st.state === 'off') ? Object.assign({}, st, { state: it.on ? 'on' : 'off' }) : st;
+      }
       const s = this._sbx.eng.get(k);
       return s ? { entity_id: k, state: String(s.state), attributes: s.attributes || {}, last_changed: s.last_changed, last_updated: s.last_updated, context: {} } : undefined;
     }
@@ -3784,17 +3676,53 @@ export class FunctionsBoard extends HTMLElement {
       });
     }
     _fitK(R) { const a = this._flowArea(); return Math.min((a.W - 2 * a.pad) / Math.max(1, R.x1 - R.x0), (a.H - 2 * a.pad) / Math.max(1, R.y1 - R.y0)); }
+    // ---- the lenses (0.37.0, the rebuild's third phase): what the board is showing of the function. Now: as it is.
+    // History: what ran and what changed (the drawer's debug mode, and Why? and a run's trace opened from it).
+    // Sandbox: what would happen. Versions: what it was. A lens is the drawer's mode, so there is nothing to keep.
+    _lensOf() {
+      const st = this._dw.state, m = st && st.mode;
+      // (History narrowed to one box is that box's History tab, not the lens)
+      return m === 'sandbox' ? 'sandbox' : m === 'versions' ? 'versions' : (m === 'debug' && !this._dbgOnly()) || m === 'cause' || (m === 'frame' && st.back) ? 'history' : 'now';
+    }
+    // a lens pressed: the one showing pressed again, or Now, is back to the board as it is
+    _lensGo(v) {
+      const cur = this._lensOf();
+      if (v === 'now' || v === cur) { if (cur !== 'now') this._closeDrawer(); return; }
+      if (v === 'history') this._openDebug();
+      else if (v === 'sandbox') { if (this._data.ui.sbxIntro === false) this._openSandbox(); else this._sbxIntro(); }
+      else if (v === 'versions') this._openVersions();
+    }
+    _lensDraw() {
+      const t = this._$ && this._$.tools;
+      if (!t) return;
+      const cur = this._lensOf();
+      t.querySelectorAll('.lens').forEach((b) => { const on = b.dataset.v === cur; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+    }
     // the part of the board the drawer leaves visible
     _openWidth() {
       const W = this._$.vp.clientWidth, d = this._$.drawer;
-      return d && !d.hidden && this._dw.state ? Math.max(200, W - d.offsetWidth) : W;
+      // (a phone's sheet lies under the board, not beside it)
+      return d && !d.hidden && this._dw.state && !d.classList.contains('sheet') ? Math.max(200, W - d.offsetWidth) : W;
+    }
+    // the height of the board a phone's sheet leaves in sight
+    _openHeight() {
+      const vp = this._$.vp, H = vp.clientHeight, d = this._$.drawer;
+      if (!d || d.hidden || !this._dw.state || !d.classList.contains('sheet')) return H;
+      return Math.max(80, Math.min(H, d.getBoundingClientRect().top - vp.getBoundingClientRect().top));
     }
     _fitLitbar() {
-      const r = (12 + this._$.vp.clientWidth - this._openWidth()) + 'px', b = this._$.litbar, vt = this._$.vtabs;
+      const r = (12 + this._$.vp.clientWidth - this._openWidth()) + 'px', b = this._$.litbar, vt = this._$.vtabs, d = this._$.drawer;
       if (b && !b.hidden) b.style.right = r;
+      // (0.37.0) a drawer that leaves no board to see (a phone) covers what is lit too: the bar waits under it, and is
+      // there when the drawer closes
+      // (0.37.0rc3: the sandbox's sheet on a phone leaves the board above it, and the bar of its steps sits on the sheet)
+      const over = !!(d && !d.hidden && this._dw.state && this._dw.state.mode === 'sandbox' && d.classList.contains('sheet') && !d.classList.contains('full'));
+      const covered = !over && !!(d && !d.hidden && this._dw.state && this._$.vp.clientWidth - d.offsetWidth < 200);
+      if (b) { b.classList.toggle('covered', covered); const up = over ? d.offsetHeight + 12 + 'px' : ''; if (b.style.bottom !== up) b.style.bottom = up; }
       // the version tabs and their banner keep to the part of the board the drawer leaves free too
-      if (vt) vt.style.right = r;
+      if (vt) { vt.style.right = r; vt.classList.toggle('covered', covered); }
       if (this._selFrame) this._positionFrame();
+      this._olFit();
     }
     // bring boxes into the visible part of the board, zooming out only when they don't fit
     _frameKeys(keys, extra) {
@@ -3929,16 +3857,18 @@ export class FunctionsBoard extends HTMLElement {
       if (dirs[e.key]) {
         e.preventDefault();
         const to = this._navFrom(k, dirs[e.key]);
-        if (to) { this._select(to); this._rove(to); this._showBox(to); const el = this._els.get(to); if (el) el.focus(); }
+        if (to) { this._select(to); this._inspFollow(true); this._rove(to); this._showBox(to); const el = this._els.get(to); if (el) el.focus(); }
         return true;
       }
       if (e.key === 'Enter') { e.preventDefault(); const n = this._model.nodes.get(k); if (n) this._editOrOpen(n); return true; }
       if (e.key === ' ') {
         e.preventDefault();
         this._select(this._sel === k ? null : k);
-        // then Tab reaches the box's actions
+        this._inspFollow(true);
+        // then Tab reaches the box's actions, in the panel
         return true;
       }
+      if (e.key === 'Tab' && !e.shiftKey && k === this._sel && this._inspFocus()) { e.preventDefault(); return true; }
       return false;
     }
 
@@ -4027,8 +3957,8 @@ export class FunctionsBoard extends HTMLElement {
         this._data.ui.current = target;
         if (!target) { this._model = null; this._clearWorld(); this._renderHeader(); this._setEmpty(); }
         else if (!this._model || this._model.label !== target) await this._open(target, false);
-        else { this._renderHeader(); this._place(); this._render(); }
-      } else if (this._model) { this._place(); this._render(); }
+        else { this._renderHeader(); this._placeSoon(() => { this._place(); this._render(); }); }
+      } else if (this._model) this._placeSoon(() => { this._place(); this._render(); });
     }
     // layout steps: moving boxes, Arrange, frames and notes restore the function's previous layout
     _snap(label) { const L = this._layout(label); return JSON.stringify({ nodes: L.nodes, frames: L.frames, notes: L.notes, tools: L.tools || [], keep: L.keep || [], dir: L.dir || 'right', pins: L.pins || [], panel: L.panel || null }); }
@@ -4124,7 +4054,7 @@ export class FunctionsBoard extends HTMLElement {
       }
       return { ids, made };
     }
-    _closeModal() { this._twClosed(); this._txClosed(); this._repClosed(); this._snapClosed(); this._hhClosed(); this._lmClosed(); this._$.modal.hidden = true; this._$.modal.innerHTML = ''; this._editing = null; this._arwDone(); this._tst = null; }
+    _closeModal() { this._txClosed(); this._$.modal.hidden = true; this._$.modal.innerHTML = ''; this._editing = null; this._arwDone(); this._tst = null; }
     // what the board changes in Home Assistant, in this install's mode (also in strings.json and the README)
     _promise() {
       const full = this._full();
@@ -4484,7 +4414,9 @@ export class FunctionsBoard extends HTMLElement {
       }));
       await this._loadRegistries();
       this._renderList();
-      if (this._data.ui.current) this._open(this._data.ui.current); else { this._model = null; this._clearWorld(); this._renderHeader(); this._setEmpty(); }
+      // (0.37.0) deleted from a page (Home's column), the page stays; with no functions left there is no Home
+      if (this._page && this._data.functions.length) { if (this._model && this._model.label === st.label) { this._model = null; this._clearWorld(); } this._pageSync(); }
+      else if (this._data.ui.current) this._open(this._data.ui.current); else { this._leavePage(); this._model = null; this._clearWorld(); this._renderHeader(); this._setEmpty(); }
       this._toast(T('deleted', { name, extra: st.items.length ? T('and', { count: P('n_items', st.items.length) }) : '' }), [{ text: T('undo'), fn: () => this._undo() }]);
     }
     async _runFnDeleteQuiet(label, items, cats) {

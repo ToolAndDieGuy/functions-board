@@ -5,11 +5,11 @@ every page, and [Getting started](getting-started.md) is the place to begin.
 
 ## Where things are
 
-- **The function list** (left): your functions, **Find** for anything in them, **+** for a new function. At its foot,
-  **Tools**: Template Studio, Replace entity / device, Snapshots, Home health, the Import manager, and Help and
-  diagnostics, with the board's mode. [The board](board.md#the-function-list)
+- **The left column**: [Home](home.md) and the pages for the whole home (Home health, Labels, Snapshots, Replace
+  entity / device, Template Studio), then your functions, with **Find** for anything in them and **+** for a new
+  function. At its foot, Help and diagnostics and the board's mode. [The board](board.md#the-function-list)
 - **A function's header**: its name, the mode, the problems and quiet chips, and **⋮** (edit, hide, delete). Then the
-  toolbar: **Add**, **Undo**, **Redo**, **Layout**, **Runs**, **Tune**, **Debug**, **Sandbox**, **Versions**, **Pause**.
+  toolbar: **Add**, **Undo**, **Redo**, **Layout**, the lenses **Now**, **History**, **Sandbox** and **Versions**, **Edit**, **Pause**.
   [The toolbar](board.md#the-toolbar)
 - **On a narrow screen** the list opens from the list button and the toolbar is a bar along the bottom.
   [On a phone](board.md#on-a-phone-or-a-narrow-screen)
@@ -49,11 +49,11 @@ every page, and [Getting started](getting-started.md) is the place to begin.
   it runs, colored by what they do. [Arrows](concepts.md#arrows)
 - **Laid out for you**, left to right or top to bottom, with Auto-arrange, frames, notes and boxes kept in place.
   [Layout](board.md#layout)
-- **Click a box** to light up its chain; its bar has Edit, Tune, Runs and More. [The box's bar](board.md#the-boxs-bar)
+- **Click a box** to light up its chain; the panel beside the board opens on it, with its actions and its Overview, Edit, History and Uses tabs. [The panel](board.md#the-panel)
 - **Live**: states on every box, runs as they happen, failures and unavailable entities flagged.
 - **Build from the board**: new automations, scripts and helpers in Home Assistant's own editors, arrows drawn to add
   triggers, checks and calls, recipes and the notification builder. [Building and editing](building.md)
-- **Find out what happened**: Runs, the debugger, why it did or didn't run, why something is on. [Debugging](debugging.md)
+- **Find out what happened**: History, why it did or didn't run, why something is on. [Debugging](debugging.md)
 - **Try it safely** in the sandbox, keep runs as checks, save versions. [The sandbox](sandbox.md)
 - **Find what's wrong**: problems, quiet automations, Home health, Where used. [Problems](problems.md)
 
@@ -81,19 +81,25 @@ More: [Getting started, a five-minute tour](getting-started.md#a-five-minute-tou
 
 ## Tuning an automation
 
-**Tune** changes a delay, a threshold, a time or a helper's setting in place, shows what else uses it, tries it in the
-sandbox, and saves only what you changed. Pin the values you change most. The toolbar's Tune is the function's
-**control panel**: its values in groups of your own, **linked values** (one control for the same value in several
-places), and **presets** (named sets of values, applied as one step). **Make this a setting** moves a value into a
-helper the automation reads, so it can be changed live from Tune or a dashboard. [Tune](tune.md),
-[The function editor](tune.md#the-function-editor), [Make this a setting](tune.md#make-this-a-setting)
+**Edit** shows an automation as what it does, in sentences, with a control where each delay, threshold, time or level
+is. Change one in place, or open a step: it becomes Home Assistant's own editor for that step, where its sentence was,
+to pick another device, change a condition, or anything else. Add, move (drag), duplicate and delete steps; its name,
+description and run mode are under them. A blueprint automation shows its inputs and what it does with them, and
+**Take control** makes it an automation of its own. A helper set up through a form opens as Home Assistant's own
+options form. See what else
+uses what you changed, try it in the sandbox, and save only what you changed. Pin the values and steps you change
+most. The toolbar's Edit is the function's own: what you pinned (found by typing, dragged into order, in groups of
+your own, with **linked values**, one control for the same value in several places, and **presets**, named sets of
+values applied as one step), then each other part's main values. **Make this a setting** moves a value into a
+helper the automation reads, so it can be changed live from Edit or a dashboard. [Edit](edit.md),
+[The function's Edit](edit.md#the-functions-edit), [Make this a setting](edit.md#make-this-a-setting)
 
 ## Debugging
 
-**Runs** lists every run in the function; **Debug** shows what happens live and what caused each step, and why an
-automation did or didn't run; **Why?** follows a change back to whoever or whatever caused it.
+**History** lists what ran and what changed in the function, newest first, follows along live, and says what caused
+each step and why an automation did or didn't run; **Why?** follows a change back to whoever or whatever caused it.
 
-![The Debug panel answering "Garage: left open: why did or didn't it run?"](images/why.png)
+![History answering "Garage: left open: why did or didn't it run?"](images/why.png)
 
 [Debugging](debugging.md)
 
@@ -187,11 +193,11 @@ Templates from plain questions, any template explained step by step, and recipes
 
 **Import** finds the systems already in your setup. [Import](import.md)
 
-On a phone the board works the same, with the toolbar along the bottom. [On a phone](board.md#on-a-phone-or-a-narrow-screen)
+On a phone a function opens as [a list](board.md#the-list) (its board is one tap away), with the toolbar along the bottom. [On a phone](board.md#on-a-phone-or-a-narrow-screen)
 
 <table>
 <tr>
-<td width="70%" valign="top"><img src="images/import.png" alt="The import manager listing Garage, Furnace filter and Morning"></td>
+<td width="70%" valign="top"><img src="images/import.png" alt="Sort into functions listing Garage, Furnace filter and Morning"></td>
 <td width="30%" valign="top"><img src="images/phone.png" alt="The Garage function on a phone"></td>
 </tr>
 </table>

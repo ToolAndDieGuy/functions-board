@@ -153,6 +153,41 @@ export function tplTraps(parsed, opts) {
       });
     }
 
+    // 3c (0.37.0). an attribute in arithmetic, or compared with a number: state_attr gives none while the entity is
+    // off or hasn't the attribute (a light's brightness), and none stops the template
+    const readsAttr = (x) => !!x && x.t === 'Call' && x.node && x.node.t === 'Name' && x.node.name === 'state_attr' && !defined.has('state_attr');
+    const asNumber = (st) => ({ label: T('tpl_fix_as_number'), edits: [{ from: st.s[1], to: st.s[1], text: ' | float(0)' }] });
+    if (MATH_OPS.has(n.t) && n.left && n.right) {
+      [[n.left, n.right], [n.right, n.left]].forEach(([st, other]) => {
+        if (!readsAttr(st) || !st.s || isConst(other, 'string')) return;
+        add({ id: 'attr_math', sev: 'warn', span: st.s, text: T('tpl_trap_attr_math', { x: text(st) }), fix: asNumber(st) });
+      });
+    }
+    if (n.t === 'Compare' && n.expr) {
+      let left = n.expr;
+      (n.ops || []).forEach((op) => {
+        const right = op.expr;
+        [[left, right], [right, left]].forEach(([st, num]) => {
+          if (!readsAttr(st) || !isNumLit(num) || !st.s || !ORDER_OPS.has(op.op)) return;
+          add({ id: 'attr_math', sev: 'warn', span: st.s, text: T('tpl_trap_attr_math', { x: text(st) }), fix: asNumber(st) });
+        });
+        left = right;
+      });
+    }
+    // 3d (0.37.0). default() after state_attr: default stands in only for what isn't defined, and none is defined
+    if (n.t === 'Filter' && (n.name === 'default' || n.name === 'd') && readsAttr(n.node) && (n.args || []).length === 1 && !(n.kwargs || []).length && n.s && n.args[0].s) {
+      add({ id: 'default_none', sev: 'warn', span: n.s, text: T('tpl_trap_default_none'), fix: { label: T('tpl_fix_default_none'), edits: [{ from: n.args[0].s[1], to: n.args[0].s[1], text: ', true' }] } });
+    }
+    // 3e (0.37.0). map('float') or map('int') with no default: the first member with no value stops the template
+    if (n.t === 'Filter' && n.name === 'map' && (n.args || []).length === 1 && !(n.kwargs || []).length && n.s && n.args[0].s
+      && (strArg(n.args[0]) === 'float' || strArg(n.args[0]) === 'int')) {
+      add({ id: 'map_default', sev: 'warn', span: n.s, text: T('tpl_trap_map_default', { f: strArg(n.args[0]) }), fix: { label: T('tpl_fix_map_default', { f: strArg(n.args[0]) }), edits: [{ from: n.args[0].s[1], to: n.args[0].s[1], text: ', 0' }] } });
+    }
+    // 3f (0.37.0). last_changed and last_updated start again when Home Assistant restarts
+    if (n.t === 'Getattr' && (n.attr === 'last_changed' || n.attr === 'last_updated') && n.s) {
+      add({ id: 'last_changed', sev: 'note', span: n.s, text: T('tpl_trap_last_changed', { a: n.attr }), fix: null });
+    }
+
     // 4. states.light.porch.state: an error while the entity isn't there (at start-up); states('light.porch') isn't
     if (n.t === 'Getattr' && n.s && n.node && n.node.t === 'Getattr' && n.node.node && n.node.node.t === 'Getattr'
       && n.node.node.node && n.node.node.node.t === 'Name' && n.node.node.node.name === 'states') {

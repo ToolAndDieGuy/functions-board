@@ -37,7 +37,7 @@ OTHER = [
     ("sensor.t3", "unavailable", {"friendly_name": "Attic temperature"}),
     ("sensor.t4", "unknown", {}),
     ("sensor.t5", "23", {"friendly_name": "Bath temperature"}),
-    ("light.porch", "on", {"brightness": 180, "color_mode": "brightness"}),
+    ("light.porch", "on", {"brightness": 180, "color_mode": "brightness", "Battery Level": 87, "last-seen": "today", "data": {"air quality": {"pm-25": 4}}}),
     ("light.hall", "off", {}),
 ]
 

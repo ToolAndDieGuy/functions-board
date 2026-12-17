@@ -1,6 +1,28 @@
-style {116869 chars, #8f776f37}
+style {147857 chars, #f123227}
 div.board.m-panel.pc.sbx
   aside.list
+    nav.lnav aria-label="Functions Board"
+      button.lbtn data-act="go-home" title="Every function in this home, and what needs you first"
+        ha-icon icon="mdi:home-outline"
+        span.lbt | Home
+      button.lbtn data-act="import" title="The import: find what belongs together in your home and make functions of it, or add pieces to the functions you have"
+        ha-icon icon="mdi:import"
+        span.lbt | Sort into functions
+      button.lbtn data-act="hh-open" title="What's worth a look across the whole home: checks, conflicts, helpers nothing uses, configuration, runs"
+        ha-icon icon="mdi:heart-pulse"
+        span.lbt | Home health
+      button.lbtn data-act="lm-open" title="Every label and what has it: merge labels alike, add or take off a label, labels nothing has"
+        ha-icon icon="mdi:label-multiple-outline"
+        span.lbt | Labels
+      button.lbtn data-act="snap-open" title="Snapshots of your home, kept before the board changes anything, and putting one back"
+        ha-icon icon="mdi:camera-timer"
+        span.lbt | Snapshots
+      button.lbtn data-act="rep-open" title="Swap every occurrence of an entity ID or replaced device across a function or your whole home."
+        ha-icon icon="mdi:swap-horizontal-bold"
+        span.lbt | Replace entity / device
+      button.lbtn data-act="tw-open" title="Make a template helper by saying what you want to know: how many, whether any or all, which ones, a number from several sensors, or whether one is above a line."
+        ha-icon icon="mdi:code-braces-box"
+        span.lbt | Template Studio
     div.lhead
       span | Functions
       span
@@ -34,23 +56,10 @@ div.board.m-panel.pc.sbx
             span.fnc | 2 automations · 1 script · 2 helpers
         button.fnmore.ib data-act="fn-menu" data-label="morning" title="Edit, hide or delete Morning"
           ha-icon icon="mdi:dots-vertical"
-    div.lfoot aria-label="Tools" role="group"
-      div.lfh | Tools
-      div.ltools
-        button.lbtn data-act="tw-open" title="Make a template helper by saying what you want to know: how many, whether any or all, which ones, a number from several sensors, or whether one is above a line." | Template Studio
-          ha-icon icon="mdi:code-braces-box"
-        button.lbtn data-act="rep-open" title="Swap every occurrence of an entity ID or replaced device across a function or your whole home." | Replace entity / device
-          ha-icon icon="mdi:swap-horizontal-bold"
-        button.lbtn data-act="snap-open" title="Snapshots of your home, kept before the board changes anything, and putting one back" | Snapshots
-          ha-icon icon="mdi:camera-timer"
-        button.lbtn data-act="hh-open" title="What's worth a look across the whole home: checks, conflicts, helpers nothing uses, configuration, runs" | Home health
-          ha-icon icon="mdi:heart-pulse"
-        button.lbtn data-act="lm-open" title="Every label and what has it: merge labels alike, add or take off a label, labels nothing has" | Labels
-          ha-icon icon="mdi:label-multiple-outline"
-        button.lbtn data-act="import" title="Import: find the functions already in your setup, or add labels and items" | Import manager
-          ha-icon icon="mdi:import"
-        button.lbtn data-act="about" title="About, and what the board changes" | Help and diagnostics
-          ha-icon icon="mdi:lifebuoy"
+    div.lfoot
+      button.lbtn data-act="about" title="About, and what the board changes"
+        ha-icon icon="mdi:lifebuoy"
+        span.lbt | Help and diagnostics
       div.ver
         span | Functions board v<version>
         button.lnk data-act="mode-info" | Organize only: change
@@ -65,11 +74,24 @@ div.board.m-panel.pc.sbx
         ha-icon icon="mdi:garage-lock" style="color:var(--indigo-color, indigo)"
         div.tt
           div.ttl | Garage
-        button.modechip data-act="mode-info" title="This board organizes only: it doesn't edit, delete or test. What that means, and how to change it" | Organize only
+        button.modechip data-act="mode-info" title="This board organizes only: it doesn't edit, delete or test. What that means, and how to change it"
           ha-icon icon="mdi:shield-lock-outline"
+          span | Organize only
         button.ib data-act="fn-menu" data-label="garage" title="Hide or delete this function"
           ha-icon icon="mdi:dots-vertical"
-      div.urtop aria-label="Undo and redo" role="group"
+        span.hbrk
+        span.hchips
+          span.offslot data-sig
+      div.barx
+        div.viewsw
+          div.fbseg.olsw aria-label="How this function is shown" role="radiogroup"
+            button.on aria-checked="true" data-act="ol-view" data-v="board" role="radio" title="The function as boxes and arrows" type="button"
+              ha-icon icon="mdi:sitemap-outline"
+              span | Board
+            button aria-checked="false" data-act="ol-view" data-v="list" role="radio" title="The function as a list: every piece with its state, what it's wired to and its problems" type="button"
+              ha-icon icon="mdi:view-list-outline"
+              span | List
+        div.urtop aria-label="Undo and redo" role="group"
       div.tools aria-label="Function tools" role="toolbar"
         button.addbtn aria-haspopup="menu" data-act="add-menu" title="Add an automation, script, helper or template helper, bring in what you have, or build from a recipe"
           ha-icon icon="mdi:plus"
@@ -85,22 +107,24 @@ div.board.m-panel.pc.sbx
           ha-icon icon="mdi:view-dashboard-edit-outline"
           span | Layout
         span.sep
-        button.sec data-act="runs" title="Every run of every automation and script in this function, newest first"
-          ha-icon icon="mdi:timeline-clock-outline"
-          span | Runs
-        button.sec data-act="fn-tune" title="The values pinned in this function, from all its parts, to change and try together"
+        span.lenses aria-label="What the board shows" role="group"
+          button.lens.sec aria-pressed="false" data-act="lens" data-v="now" title="Now: the function as it is, with live states"
+            ha-icon icon="mdi:eye-outline"
+            span | Now
+          button.lens.sec aria-pressed="false" data-act="lens" data-v="history" title="History: what ran and what changed in this function, newest first, what caused each step, and why something did or didn't run"
+            ha-icon icon="mdi:timeline-clock-outline"
+            span | History
+          button.lens.on.sec aria-pressed="true" data-act="lens" data-v="sandbox" title="Sandbox: try the function on a copy of its states. Nothing is sent to your devices."
+            ha-icon icon="mdi:flask-outline"
+            span | Sandbox
+          button.lens.sec.vonly aria-pressed="false" data-act="lens" data-v="versions" title="Versions: save this function as it is, compare, try a saved version in the sandbox, and make one active"
+            ha-icon icon="mdi:history"
+            span | Versions
+        span.sep
+        button.sec data-act="fn-tune" title="This function's pinned steps and values, from all its parts, to change and try together"
           ha-icon icon="mdi:tune-variant"
-          span | Tune
-        button.sec data-act="debug" title="Debugger: what happens in this function, live, what caused each step, and why something did or didn't run"
-          ha-icon icon="mdi:bug-outline"
-          span | Debug
-        button.sec data-act="sandbox" title="Sandbox: try the function on a copy of its states. Nothing is sent to your devices."
-          ha-icon icon="mdi:flask-outline"
-          span | Sandbox
-        button.sec.vonly data-act="versions" title="Versions: save this function as it is, compare, try a saved version in the sandbox, and make one active"
-          ha-icon icon="mdi:history"
-          span | Versions
-        button.pause.sec data-act="pause" data-sig="3/3/-" title="Turn off the 3 automations that are on now and stop their runs; Resume turns only those back on"
+          span | Edit
+        button.pause.sec data-act="pause" data-mode="pause" data-sig="pause/3/3/0/on/" title="Turn off the 3 automations that are on now and stop their runs; Resume turns only those back on"
           ha-icon icon="mdi:pause-circle-outline"
           span | Pause
     div.stage
@@ -201,7 +225,7 @@ div.board.m-panel.pc.sbx
               span.port.pr data-y="27" style="top:27px"
               span.pl.port data-y="45" style="top:45px"
               span.port.pr data-y="45" style="top:45px"
-            div.d-timer.member.node.sbch aria-label="Helper Garage open timer Timer · active ✎3. Changed by Garage: start open timer, Garage: closed, stop timer, Garage: restart timer when reopened. Sets off Garage: left open. Is checked by Garage: restart timer when reopened" aria-pressed="false" data-key="timer.garage_open" role="button" style="left:644px;top:198px;width:240px;height:62px" tabindex="-1" title="Garage open timer — Timer · active"
+            div.d-timer.member.node.sbch aria-label="Helper Garage open timer Timer · active ✎3. Changed by Garage: start open timer, Garage: closed, stop timer, Garage: restart timer when reopened. Triggers Garage: left open. Is checked by Garage: restart timer when reopened" aria-pressed="false" data-key="timer.garage_open" role="button" style="left:644px;top:198px;width:240px;height:62px" tabindex="-1" title="Garage open timer — Timer · active"
               span.tag | Helper
               ha-icon.ic icon="mdi:timer-outline"
               div.txt
@@ -227,7 +251,7 @@ div.board.m-panel.pc.sbx
               span.port.pr data-y="27" style="top:27px"
               span.pl.port data-y="45" style="top:45px"
               span.port.pr data-y="45" style="top:45px"
-            div.d-automation.member.node aria-label="Automation Garage: start open timer On · ran once in the sandbox. Set off by Garage Door. Changes Garage open timer" aria-pressed="false" data-key="automation.garage_start_open_timer" role="button" style="left:304px;top:189px;width:240px;height:62px" tabindex="-1" title="Garage: start open timer — On · ran once in the sandbox"
+            div.d-automation.member.node aria-label="Automation Garage: start open timer On · ran once in the sandbox. Triggered by Garage Door. Changes Garage open timer" aria-pressed="false" data-key="automation.garage_start_open_timer" role="button" style="left:304px;top:189px;width:240px;height:62px" tabindex="-1" title="Garage: start open timer — On · ran once in the sandbox"
               span.tag | Automation
               ha-icon.ic icon="mdi:robot-outline"
               div.txt
@@ -239,7 +263,7 @@ div.board.m-panel.pc.sbx
               span.port.pr data-y="27" style="top:27px"
               span.pl.port data-y="45" style="top:45px"
               span.port.pr data-y="45" style="top:45px"
-            div.d-automation.dim.member.node aria-label="Automation Garage: left open On · not run in the sandbox yet. Set off by timer.finished, Garage open timer. Checks Garage Door, Garage auto-close. Changes persistent_notification.create. Runs Close garage" aria-pressed="false" data-key="automation.garage_left_open" role="button" style="left:1008px;top:77px;width:240px;height:62px" tabindex="-1" title="Garage: left open — On · not run in the sandbox yet"
+            div.d-automation.dim.member.node aria-label="Automation Garage: left open On · not run in the sandbox yet. Triggered by timer.finished, Garage open timer. Checks Garage Door, Garage auto-close. Changes persistent_notification.create. Runs Close garage" aria-pressed="false" data-key="automation.garage_left_open" role="button" style="left:1008px;top:77px;width:240px;height:62px" tabindex="-1" title="Garage: left open — On · not run in the sandbox yet"
               span.tag | Automation
               ha-icon.ic icon="mdi:robot-outline"
               div.txt
@@ -251,7 +275,7 @@ div.board.m-panel.pc.sbx
               span.port.pr data-y="27" style="top:27px"
               span.pl.port data-y="45" style="top:45px"
               span.port.pr data-y="45" style="top:45px"
-            div.d-automation.dim.member.node aria-label="Automation Garage: closed, stop timer On · not run in the sandbox yet. Set off by Garage Door. Changes Garage open timer" aria-pressed="false" data-key="automation.garage_closed_stop_timer" role="button" style="left:304px;top:103px;width:240px;height:62px" tabindex="-1" title="Garage: closed, stop timer — On · not run in the sandbox yet"
+            div.d-automation.dim.member.node aria-label="Automation Garage: closed, stop timer On · not run in the sandbox yet. Triggered by Garage Door. Changes Garage open timer" aria-pressed="false" data-key="automation.garage_closed_stop_timer" role="button" style="left:304px;top:103px;width:240px;height:62px" tabindex="-1" title="Garage: closed, stop timer — On · not run in the sandbox yet"
               span.tag | Automation
               ha-icon.ic icon="mdi:robot-outline"
               div.txt
@@ -263,7 +287,7 @@ div.board.m-panel.pc.sbx
               span.port.pr data-y="27" style="top:27px"
               span.pl.port data-y="45" style="top:45px"
               span.port.pr data-y="45" style="top:45px"
-            div.d-cover.node.outside.sbch aria-label="Cover Garage Door. Outside this function. Changed by Close garage. Sets off Garage: start open timer, Garage: closed, stop timer. Is checked by Garage: left open" aria-pressed="false" data-key="cover.garage_door" data-sbx="open" role="button" style="left:0px;top:81px;width:204px;height:40px" tabindex="-1" title="Garage Door — Cover · open
+            div.d-cover.node.outside.sbch aria-label="Cover Garage Door. Outside this function. Changed by Close garage. Triggers Garage: start open timer, Garage: closed, stop timer. Is checked by Garage: left open" aria-pressed="false" data-key="cover.garage_door" data-sbx="open" role="button" style="left:0px;top:81px;width:204px;height:40px" tabindex="-1" title="Garage Door — Cover · open
 Outside this function"
               span.tag | Cover
               ha-icon.ic icon="mdi:window-shutter"
@@ -289,7 +313,7 @@ Outside this function"
               span.port.pr data-y="16" style="top:16px"
               span.pl.port data-y="28" style="top:28px"
               span.port.pr data-y="28" style="top:28px"
-            div.d-event.dim.node.outside aria-label="Event timer.finished. Outside this function. Sets off Garage: left open" aria-pressed="false" data-key="event:timer.finished" data-sbx role="button" style="left:662px;top:134px;width:204px;height:40px" tabindex="-1" title="timer.finished — Event
+            div.d-event.dim.node.outside aria-label="Event timer.finished. Outside this function. Triggers Garage: left open" aria-pressed="false" data-key="event:timer.finished" data-sbx role="button" style="left:662px;top:134px;width:204px;height:40px" tabindex="-1" title="timer.finished — Event
 Outside this function"
               span.tag | Event
               ha-icon.ic icon="mdi:broadcast"
@@ -328,6 +352,7 @@ Related, not in this function. Select it to add it."
             div.cur.fnum data-act="flow-go" data-i="9" style="left:1008px;top:185px" | 10
           div.notes
           svg.links aria-hidden="true"
+        div.outline data-act="ol-bg" hidden style="right: #;"
         div.empty hidden
           div.welcome
             ha-icon icon="mdi:sitemap-outline"
@@ -353,7 +378,6 @@ Related, not in this function. Select it to add it."
           button data-act="hint-x" title="Dismiss" | ×
         div.frameov hidden
         div.framebar aria-label="Selected frame actions" hidden role="toolbar"
-        div.nodebar hidden role="toolbar"
         div.lh hidden title="Drag onto another box to connect them, or click and then click the other box"
         div.edgebar hidden
         div.zoom
@@ -371,15 +395,22 @@ Related, not in this function. Select it to add it."
           ha-icon icon="mdi:flask-outline"
         div.flowbar.litbar style="right: #;"
           div.fhead
-            button data-act="flow-prev" title="Previous step"
-              ha-icon icon="mdi:chevron-left"
-            button data-act="flow-next" disabled title="Next step"
-              ha-icon icon="mdi:chevron-right"
-            span.fpos | Step 10 of 10
+            div.tlbar aria-label="Steps" data-key="tlbar" role="group"
+              button.fbb.fbb-icon aria-label="First step" data-act="tl-first" data-tl="flow" title="First step" type="button"
+                ha-icon icon="mdi:page-first"
+              button.fbb.fbb-icon aria-label="Step back" data-act="tl-back" data-tl="flow" title="Step back" type="button"
+                ha-icon icon="mdi:chevron-left"
+              span.tlpos role="status" | Step 10 of 10
+                span.srt | : Garage: restart timer when reopened · finished
+              button.fbb.fbb-icon aria-label="Step forward" data-act="tl-fwd" data-tl="flow" disabled title="Step forward" type="button"
+                ha-icon icon="mdi:chevron-right"
+              button.fbb.fbb-icon aria-label="Last step" data-act="tl-last" data-tl="flow" disabled title="Last step" type="button"
+                ha-icon icon="mdi:page-last"
             span.fcur title="Garage: restart timer when reopened · finished" | Garage: restart timer when reopened · finished
-            button data-act="flow-play" | Replay
-            button data-act="flow-undo" title="Undo this and everything after it" | Back to before this
-            button data-act="lit-clear" | Clear
+            span.fbtns
+              button data-act="flow-play" | Replay
+              button data-act="flow-undo" title="Undo this and everything after it" | Back to before this
+              button data-act="lit-clear" | Clear
           div.fsteps
             button.fstep.lstep.on data-act="flow-go" data-i="0" title="Garage Door → open" | Garage Door → open
               i.fsn | 1
@@ -414,7 +445,7 @@ Related, not in this function. Select it to add it."
         div.toast aria-live="polite" hidden role="status"
           span | Imported 3 functions
           button data-act="toast-act" data-i="0" | Undo
-      div.drawer aria-label="Sandbox · Garage" role="complementary"
+      div.drawer.sbxd aria-label="Sandbox · Garage" role="complementary"
         div.dhead
           span.dtitle | Sandbox · Garage
           span.sbclock title="The sandbox clock: <dur> ahead of when it started (America/New_York) · the sun is down" | <day>, <date>, <time>
@@ -426,16 +457,39 @@ Related, not in this function. Select it to add it."
             ha-icon icon="mdi:help-circle-outline"
           button.fbb.fbb-icon aria-label="Close the sandbox: the board shows your home again" data-act="close" title="Close the sandbox: the board shows your home again" type="button"
             ha-icon icon="mdi:close"
+        div.ibarh
         div.dbg.sbx
-          div.sbnote | A copy of this function's states, with its own clock. Only the automations and scripts on this board run. Templates are read by Home Assistant from the sandbox's states. Nothing is sent to your devices.
+          div.sbviews aria-label="The sandbox's two views" role="tablist"
+            button aria-selected="true" data-act="sbx-view" data-v="do" role="tab" tabindex="0" | Do
+            button aria-selected="false" data-act="sbx-view" data-v="see" role="tab" tabindex="-1" | See
           div.sbask
-          div.sbctl
-            section.sbsec aria-labelledby="sbsech-change" data-key="sec-change"
+          div.one.sbctl
+            div.sbverbs data-key="verbs"
+              label.sbvl
+                span | What to do
+                select.sbverb ·value="set"
+                  optgroup label="Change something"
+                    option selected value="set" | Change a state
+                  optgroup label="Send an event"
+                    option value="event" | Send an event
+                  optgroup label="Run and replay"
+                    option value="run" | Run an automation or script
+                    option value="whatif" | What if: a few things at once
+                    option value="replay" | Replay what really happened
+                  optgroup label="Time"
+                    option value="jump" | Jump to a time
+                  optgroup label="Settings"
+                    option value="device" | How a device answers
+                    option value="home" | Include the whole home
+                    option value="edit" | Change a value and try again
+                    option value="debug" | Step through, one action at a time
+              button.fbb.fbb-text aria-pressed="false" data-act="sbx-all" type="button" | All controls
+            section.has.sbsec aria-labelledby="sbsech-change" data-key="sec-change"
               h3.sbsech
                 button aria-controls="sbsecb-change" aria-expanded="true" data-act="sbx-sec" data-k="change" | Change something
                   ha-icon icon="mdi:chevron-down"
               div.sbsecb
-                div.sbrow
+                div.on.sbrow data-row="set"
                   span.sbl | Set
                   select.sbent aria-label="Entity" ·value="cover.garage_door"
                     optgroup label="Read by the automations"
@@ -468,7 +522,7 @@ Related, not in this function. Select it to add it."
                 button aria-controls="sbsecb-events" aria-expanded="true" data-act="sbx-sec" data-k="events" | Send an event
                   ha-icon icon="mdi:chevron-down"
               div.sbsecb
-                div.sbrow
+                div.sbrow data-row="event"
                   span.sbl | Event
                   span.sbf
                     select.sbev-sel.sbsel aria-label="event type" data-f="sbev" ·value="timer.finished"
@@ -488,7 +542,7 @@ Related, not in this function. Select it to add it."
                 button aria-controls="sbsecb-run" aria-expanded="true" data-act="sbx-sec" data-k="run" | Run and replay
                   ha-icon icon="mdi:chevron-down"
               div.sbsecb
-                div.sbrow
+                div.sbrow data-row="run"
                   span.sbl | Run
                   select.sbrun aria-label="Automation or script to run" ·value="script.close_garage"
                     option value="script.close_garage" | Close garage
@@ -506,7 +560,7 @@ Related, not in this function. Select it to add it."
                   label.sbcb | check its conditions
                     input.sbconds checked type="checkbox" ·value="on" ·checked=true
                   button.fbb.fbb-secondary.sbgo data-act="sbx-run" type="button" | Run
-                div.sbrow
+                div.sbrow data-row="whatif"
                   span.sbl | What if
                   select.sbwhat aria-label="What if" ·value="cut"
                     option value="cut" | A power cut: what the automations read goes unavailable
@@ -518,7 +572,7 @@ Related, not in this function. Select it to add it."
                     option value="day" | A day passes
                     option value="week" | A week passes
                   button.fbb.fbb-secondary.sbgo data-act="sbx-whatif" type="button" | Go
-                div.sbrow
+                div.sbrow data-row="replay"
                   span.sbl | Replay
                   select.sbhist aria-label="Which period to replay" ·value="night"
                     option value="night" | Last night (<time> to <time>)
@@ -526,12 +580,12 @@ Related, not in this function. Select it to add it."
                     option value="h12" | The last <dur>
                     option value="h24" | The last <dur>
                   button.fbb.fbb-secondary.sbgo data-act="sbx-history" title="Start again from your home as it was then, give the sandbox the real changes of what this function reads, in order, and compare what it did with what really happened" type="button" | Replay
-            section.sbsec aria-labelledby="sbsech-time" data-key="sec-time"
+            section.has.sbsec aria-labelledby="sbsech-time" data-key="sec-time"
               h3.sbsech
                 button aria-controls="sbsecb-time" aria-expanded="true" data-act="sbx-sec" data-k="time" | Time
                   ha-icon icon="mdi:chevron-down"
               div.sbsecb
-                div.sbrow
+                div.on.sbrow data-row="clock"
                   span.sbl | Clock
                   span.sbf
                     select.sbadv-sel.sbsel aria-label="Advance the clock by" data-f="sbadv" ·value="60000"
@@ -557,7 +611,7 @@ Related, not in this function. Select it to add it."
                     option value="10" | 10×
                     option value="60" | 60×
                     option value="600" | 600×
-                div.sbrow
+                div.sbrow data-row="jump"
                   span.sbl | Jump to
                   span.sbf
                     select.sbjump-sel.sbsel aria-label="Jump to" data-f="sbjump" ·value="<ms>"
@@ -573,7 +627,7 @@ Related, not in this function. Select it to add it."
                 button aria-controls="sbsecb-setup" aria-expanded="true" data-act="sbx-sec" data-k="setup" | Settings
                   ha-icon icon="mdi:chevron-down"
               div.sbsecb
-                div.sbrow
+                div.sbrow data-row="device"
                   span.sbl | Device
                   select.sbdev aria-label="What the automations change" ·value="cover.garage_door"
                     option value="cover.garage_door" | Garage Door
@@ -582,21 +636,26 @@ Related, not in this function. Select it to add it."
                     option value="slow" | Answers slowly
                     option value="fails" | Doesn't answer
                     option value="unavailable" | Goes unavailable
-                  span.sbf
-                    select.sbms-sel.sbsel aria-label="How long it takes" data-f="sbms" ·value="15000"
-                      option value="5000" | after <dur>
-                      option selected value="15000" | after <dur>
-                      option value="30000" | after <dur>
-                      option value="60000" | after <dur>
-                      option value="300000" | after <dur>
-                      option value="other" | Other…
-                    input.sbms aria-label="How long it takes" hidden placeholder="<dur>, <dur>" ·value=""
+                  span.sbmsw hidden
+                    span.sbf
+                      select.sbms-sel.sbsel aria-label="How long it takes" data-f="sbms" ·value="15000"
+                        option value="5000" | after <dur>
+                        option selected value="15000" | after <dur>
+                        option value="30000" | after <dur>
+                        option value="60000" | after <dur>
+                        option value="300000" | after <dur>
+                        option value="other" | Other…
+                      input.sbms aria-label="How long it takes" hidden placeholder="<dur>, <dur>" ·value=""
                   button.fbb.fbb-secondary.sbgo data-act="sbx-behave" type="button" | Apply
-                div.sbrow
+                div.sbrow data-row="home"
                   span.sbl | Home
                   label.sbcb title="Also run the automations outside this function that start from what it reads or changes, and the ones those reach in turn. Turning it on or off starts the sandbox again." | Whole home
                     input.sbwhole type="checkbox" ·value="on" ·checked=false
-                div.sbrow
+                div.sbrow data-row="edit"
+                  span.sbl | Edit
+                  span.muted | Edit changes a value; its Try in sandbox comes back here with it.
+                  button.fbb.fbb-secondary.sbgo data-act="sbx-edit" type="button" | Open Edit
+                div.sbrow data-row="debug"
                   span.sbl | Debug
                   label.sbcb | Step through: pause before every condition and action
                     input.sbstep type="checkbox" ·value="on" ·checked=false
@@ -606,13 +665,8 @@ Related, not in this function. Select it to add it."
             button.chip data-act="sbx-again" data-i="0" data-key="again-Set Garage Door to open" title="Do it again: Set Garage Door to open" | Set Garage Door to open
             button.chip data-act="sbx-undo" title="Back to before the last thing you did" | Undo
               ha-icon icon="mdi:undo"
-          div.sbchk data-sig="0|true|0"
-            div.ckhead
-              span | 0 saved checks
-              button.chip data-act="chk-save" title="Keep what you did in this sandbox, and what came of it, as a check that runs after every change" | Save as a check
-                ha-icon icon="mdi:content-save-check-outline"
-              button.ib data-act="chk-import" title="Import a check someone shared (pasted as text)"
-                ha-icon icon="mdi:import"
+            button.chip.sbsave data-act="chk-save" data-key="save" title="Keep what you did in this sandbox, and what came of it, as a check that runs after every change" | Save as a check
+              ha-icon icon="mdi:content-save-check-outline"
           div.sbdue
             span.muted | Coming up:
             button.sbd data-act="sbx-to" data-at="<ms>" data-key="<ms>|Garage open timer finishes" title="Run the clock to <time>" | Garage open timer finishes · <time>
@@ -621,6 +675,8 @@ Related, not in this function. Select it to add it."
             button aria-selected="false" data-act="sbx-tab" data-tab="st" role="tab" tabindex="-1" | States
             button aria-selected="false" data-act="sbx-tab" data-tab="ex" role="tab" tabindex="-1" | Explore
             button aria-selected="false" data-act="sbx-tab" data-tab="cov" role="tab" tabindex="-1" | Coverage
+            button aria-selected="false" data-act="sbx-tab" data-tab="chk" role="tab" tabindex="-1" | Checks
+              span.fbn hidden
           div.sbhp hidden
           div.dtl.sbtl role="tabpanel"
             div.sbsum data-key="sum-1"
@@ -633,7 +689,7 @@ Related, not in this function. Select it to add it."
               span.dm
                 b | Garage Door → open
                 span | was closed · by you
-            button.blue.dbrow.fin.k-trigger data-act="sbx-pick" data-id="2"
+            button.blue.dbrow.fin.k-run.k-trigger data-act="sbx-pick" data-id="2"
               span.rt | <time>
                 i.fsn | 2
               ha-icon icon="mdi:play-circle-outline"
@@ -645,8 +701,8 @@ Related, not in this function. Select it to add it."
                 i.fsn | 3
               ha-icon icon="mdi:arrow-right-bold-outline"
               span.dm
-                b | timer.start → Garage open timer
-                span | Garage: start open timer
+                b | Start: Garage open timer
+                span | timer.start · Garage: start open timer
             button.dbrow.fin.k-state data-act="sbx-pick" data-id="4"
               span.rt | <time>
                 i.fsn | 4
@@ -660,7 +716,7 @@ Related, not in this function. Select it to add it."
               ha-icon icon="mdi:flag-checkered"
               span.dm
                 b | Garage: start open timer · finished
-            button.blue.dbrow.fin.k-trigger data-act="sbx-pick" data-id="6"
+            button.blue.dbrow.fin.k-run.k-trigger data-act="sbx-pick" data-id="6"
               span.rt | <time>
                 i.fsn | 6
               ha-icon icon="mdi:play-circle-outline"
@@ -678,8 +734,8 @@ Related, not in this function. Select it to add it."
                 i.fsn | 8
               ha-icon icon="mdi:arrow-right-bold-outline"
               span.dm
-                b | timer.start → Garage open timer
-                span | Garage: restart timer when reopened
+                b | Start: Garage open timer
+                span | timer.start · Garage: restart timer when reopened
             button.dbrow.fin.k-state data-act="sbx-pick" data-id="9"
               span.rt | <time>
                 i.fsn | 9
@@ -693,14 +749,22 @@ Related, not in this function. Select it to add it."
               ha-icon icon="mdi:flag-checkered"
               span.dm
                 b | Garage: restart timer when reopened · finished
-          div.sbvp
-            div.sbvph
-              b | Variables at this step
-              span.muted | Garage: restart timer when reopened · finished
-              button.chip data-act="sbx-vars-close" title="Close"
-                ha-icon icon="mdi:close"
-            pre.sbvpre aria-label="Variables at this step" tabindex="0" | { "trigger": { "id": "0", "idx": "0", "platform": "state", "entity_id": "cover.garage_door", "from_state": { "entity_id": "cover.garage_door", "state": "closed", "attributes": { "is_closed": true, "device_class": "garage", "friendly_name": "Garage Door", "supported_features": 3 }, "last_changed": "<iso>", "last_updated": "<iso>" }, "to_state": { "entity_id": "cover.garage_door", "state": "open", "attributes": { "is_closed": false, "device_class": "garage", "friendly_name": "Garage Door", "supported_features": 3 }, "last_changed": "<iso>", "last_updated": "<iso>" } } }
           div.dtl.sbpane.sbst hidden role="tabpanel"
           div.dtl.sbex.sbpane hidden role="tabpanel"
           div.dtl.sbcov.sbpane hidden role="tabpanel"
+          div.dtl.fchk.sbchk.sbpane data-sig="|true|0" hidden role="tabpanel"
+            div.fchead
+              p.fclead | This function's saved checks. Do something in the sandbox, then to keep it and what came of it.
+                b | Save as a check
+              div.fcbtns
+                button.fbb.fbb-text data-act="chk-save" title="Keep what you did in this sandbox, and what came of it, as a check that runs after every change" type="button"
+                  ha-icon icon="mdi:content-save-check-outline"
+                  span | Save as a check
+                button.fbb.fbb-text data-act="chk-import" title="Import a check someone shared (pasted as text)" type="button"
+                  ha-icon icon="mdi:import"
+                  span | Import
+            p.muted.pad | No saved checks yet.
+      button.shgrip aria-expanded="false" aria-label="Make the panel the whole screen" data-act="sheet-size" hidden title="Make the panel the whole screen" type="button"
+        i
+      div.page hidden
   div.modal hidden

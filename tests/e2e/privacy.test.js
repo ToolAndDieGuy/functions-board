@@ -59,7 +59,7 @@ test('privacy', async ({ browser }) => {
   await page.waitForTimeout(1500);
   for (const act of ['legend', 'debug']) { await fbq(page, `[data-act="${act}"]`).first().click().catch(() => {}); await page.waitForTimeout(700); }
   await el(page, (b) => b._closeDrawer());
-  await fbq(page, '.tools [data-act="sandbox"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
   await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
   await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });
   await fbq(page, '.drawer .sbent').selectOption('cover.garage_door');
@@ -69,7 +69,7 @@ test('privacy', async ({ browser }) => {
   await fbq(page, '.drawer [data-act="sbx-fire"]').click();
   await until(() => el(page, (b) => (b._sbx && !b._sbx.busy) || null), 15000);
   await el(page, (b) => b._closeDrawer());
-  await fbq(page, '.tools [data-act="versions"]').click();
+  await fbq(page, '.tools [data-act="lens"][data-v="versions"]').click();
   await fbq(page, '.drawer [data-act="ver-new"]').click();
   await fbq(page, '.modal input[name="vname"]').fill(`${MARK} before winter`);
   await fbq(page, '.modal textarea[name="vdesc"]').fill(NOTE);
@@ -121,8 +121,9 @@ test('privacy', async ({ browser }) => {
   const real = await fetchFile(false);
   check('real names: what was chosen, all there', real.json.about.anonymised === false && real.text.includes(NOTE) && /cover\.garage_door/.test(real.text) && /Bramblewood before winter/.test(real.text), real.name);
   check('the version\'s Download button opens the same dialog with that version ticked', await (async () => {
-    if (!(await el(page, (b) => !!(b._dw.state && b._dw.state.mode === 'versions')))) await fbq(page, '.tools [data-act="versions"]').click();
-    await fbq(page, `.drawer [data-act="diag"][data-ver="${vid}"]`).click();
+    if (!(await el(page, (b) => !!(b._dw.state && b._dw.state.mode === 'versions')))) await fbq(page, '.tools [data-act="lens"][data-v="versions"]').click();
+    await fbq(page, `.drawer [data-act="ver-more"][data-id="${vid}"]`).click();
+    await fbq(page, `.menu [data-act="diag"][data-ver="${vid}"]`).click();
     await fbq(page, '.modal .dlg.diag').waitFor({ timeout: 8000 });
     const r = await el(page, (b, v) => { const c = b._$.modal.querySelector(`input[name="dver"][value="${v}"]`); return !!c && c.checked && !b._$.modal.querySelector('input[name="danon"]').checked && !b._$.modal.querySelector('input[name="dreal"]').checked; }, vid);
     await fbq(page, '.modal [data-act="modal-cancel"]').first().click();

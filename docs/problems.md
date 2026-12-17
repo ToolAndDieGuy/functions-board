@@ -10,13 +10,15 @@ you: the automation just stops doing its job. The board looks for that, and more
 - [Dismissing a problem](#dismissing-a-problem)
 - [Ignoring for good](#ignoring-for-good)
 - [Quiet automations](#quiet-automations)
+- [Templates not true in a while](#templates-not-true-in-a-while)
 - [Repairs in Home Assistant](#repairs-in-home-assistant)
 - [Fixing a problem](#fixing-a-problem)
 
 ## Where problems show
 
 - **In the function list**: a red count beside each function with problems.
-- **In the function's header**: the problems chip ("2 problems"). Click it for the list.
+- **In the function's header**: the problems chip ("2 problems"). Click it for the list, which is the **Problems**
+  tab of [the function's own panel](board.md#the-functions-own-panel), with its count on the tab.
 - **On the board**: an alert icon on each box involved (red or amber), and the arrows involved are marked. Point at the
   icon to read what's wrong.
 - **In Home Assistant's Repairs**, for what's gone ([below](#repairs-in-home-assistant)).
@@ -56,7 +58,7 @@ Problems is about one function. What's worth a look across the whole home is [Ho
 
 ## The problems list
 
-The problems chip opens the list in the drawer, red ones first. Each row says what's wrong and where ("Garage: left
+The problems chip opens the list in the panel beside the board (the function's **Problems** tab), red ones first. Each row says what's wrong and where ("Garage: left
 open · trigger 1"), with:
 
 - **Show**: select the box on the board;
@@ -98,6 +100,14 @@ ran ("Last ran 45 days ago", or "Has never run") and:
 
 Nothing here is broken; it may just not be needed. When an automation last ran is what Home Assistant keeps
 (`last_triggered`), so one that hasn't run since it was made says **Has never run**.
+
+## Templates not true in a while
+
+Under the quiet automations, the problems list shows the function's own templates that Home Assistant hasn't seen true
+in a week or a month: a template binary sensor that hasn't been on, or an automation no template trigger has started.
+Worth a look, never an error, and not counted with the function's problems. Each has **Explain** and the same
+dismissal as in [Home health](home-health.md#templates-not-true-in-a-while), where the whole home's are listed and how
+it's worked out is explained. They're read in the background when the list opens, so they can appear a moment after it.
 
 ## Repairs in Home Assistant
 

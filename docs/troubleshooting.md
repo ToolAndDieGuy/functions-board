@@ -37,7 +37,7 @@ Point at it: the tooltip says why. Usually:
 - **"Full manager only"**: the board is in Organize only. **Settings → Devices & services → Functions Board →
   Configure** changes it ([the two modes](concepts.md#the-two-modes)).
 - **Pause is off while the sandbox is open**: close the sandbox first.
-- **Save is off in Tune**: something changed somewhere else since you opened it ([Tune](tune.md#save)), or nothing has
+- **Save is off in Edit**: something changed somewhere else since you opened it ([Edit](edit.md#save)), or nothing has
   changed.
 - **A dialog's main button is off**: the dialog says what it still needs ("Give it a name first", "Tick at least one").
 - **Read only**: the item is set up in YAML, or you're looking at a saved version's tab.
@@ -67,7 +67,7 @@ If it's still wrong, please [report it](#reporting-a-problem) with the automatio
 - Home Assistant keeps only the last few runs of each automation and script (five by default; `trace: stored_traces:`
   in its YAML keeps more).
 - An automation in YAML without an `id` keeps no runs.
-- The debugger's history comes from the logbook: an entity the recorder leaves out has none. Widen **From the last**
+- History comes from the logbook: an entity the recorder leaves out has none. Widen **From the last**
   for older events.
 
 ## The import grouped things wrongly
@@ -79,7 +79,8 @@ better.
 
 ## A function disappeared
 
-- It was **hidden**: **Tools → Import manager → Labels** brings it back.
+- It was **hidden**: [Sort into functions](import.md) → **Labels** brings it back (from Home, or a function's **Add**
+  menu).
 - Its **label was deleted** in Home Assistant: a function is a label, so it leaves the list. Its layout and saved
   checks are kept for 30 days: make a label with the same name again (in Home Assistant, or by putting back a
   [snapshot](snapshots.md)) and the function comes back with them. After 30 days they go, with its saved versions.
@@ -92,6 +93,10 @@ better.
 - **Show related suggestions** reads every automation to find the related ones: turn it off for a function that doesn't
   need it.
 - Big functions read better with [bundles, lookup tables, connectors and sections](big-functions.md).
+- **"Laying out a big function…"**: a function with over a hundred boxes and arrows is laid out beside the page, so the
+  board keeps answering meanwhile. A very tangled one can take several seconds the first time; after that its layout is
+  kept while the page stays open ([how](big-functions.md#a-big-function-stays-quick)). Bundles, connectors and folded
+  sections make the layout smaller, and so quicker.
 - The board is tested with 1,000 automations; if yours is much slower, please report it with a diagnostics file.
 
 ## The sandbox did something my home wouldn't
@@ -109,9 +114,9 @@ you choose.
 
 ## "… was changed somewhere else since this opened"
 
-A dialog or the Tune panel read an automation, script or helper when it opened, and builds what it saves on that. If
+A dialog or the Edit panel read an automation, script or helper when it opened, and builds what it saves on that. If
 the same thing was changed elsewhere before you pressed Save, saving would undo that change, so nothing is saved.
-Close the dialog and open it again: it then works on what's there now. In the Tune panel, **Discard** and make the
+Close the dialog and open it again: it then works on what's there now. In the Edit panel, **Discard** and make the
 change again.
 
 ## "… deleted, but the function itself could not be"
@@ -124,7 +129,7 @@ the label was deleted. The function is still on the list. **Undo** puts the item
 Before its first change in a session, the board takes a [snapshot](snapshots.md) of everything it can change. On a big
 home that can take a few seconds ("Taking a snapshot of your home before the first change…"); the button stays busy until
 it's done. If the snapshot can't be taken (storage full, an error), the change isn't made, and the board says so: try
-again, or delete old snapshots in **Tools → Snapshots**. If Home Assistant couldn't write the snapshot to its storage
+again, or delete old snapshots on the **Snapshots** page. If Home Assistant couldn't write the snapshot to its storage
 (the disk full or read-only), it says that instead: free some space first.
 
 ## "Could not save the layout"
@@ -159,7 +164,7 @@ be deleted by hand.
 
 ## The diagnostics file
 
-**Tools → Help and diagnostics → Diagnostics…** makes a file to attach to an issue or a forum post. Nothing is sent
+**Help and diagnostics → Diagnostics…** (at the foot of the left column) makes a file to attach to an issue or a forum post. Nothing is sent
 anywhere: it's made by your Home Assistant and saved on this device, and you decide where it goes.
 
 You must choose, every time (nothing is ticked to start):

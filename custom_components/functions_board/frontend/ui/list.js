@@ -5,6 +5,38 @@ export const listPart = {
        part: list: the list of functions: drawing it, its search and its menus Owns _findQ (PARTS): only its own
        methods use them; the other parts ask its methods.
        ====================================================================================================== */
+    // what this part plugs into the board (core's _plugs() says what each piece is for)
+    plug() {
+      return {
+        // the list of functions and its menus
+        actions: {
+          'togglelist': () => {
+            if (this._compact) this._listOpen = !this._listOpen;
+            else if (this._data) { this._data.ui.list = !this._data.ui.list; this._save(); }
+            this._renderList();
+          },
+          'go-home': () => { this._showPage({ page: 'home', parts: [] }); },
+          'newfn': () => { this._fnModal(null); },
+          'fn-goto': (el) => { this._closeModal(); this._open(el.dataset.label); },
+          'fn-restore': (el) => this._restoreFn(el.dataset.label),
+          'hamenu': () => { this.dispatchEvent(new Event('hass-toggle-menu', { bubbles: true, composed: true })); },
+          'find-x': () => { this._findClear(); },
+          'find-go': (el) => { if (!this._findGo(el.dataset.key)) this._findAdd(el, el.dataset.key); },
+          'find-in': (el) => { this._findGo(el.dataset.key, el.dataset.label); },
+          'find-add': (el) => { this._findAdd(el, el.dataset.key); },
+          'find-to': (el) => this._findTo(el.dataset.key, el.dataset.label),
+          'left-add': (el) => { this._leftAddMenu(el, el.dataset.id); },
+          'left-to': (el) => this._leftTo(el.dataset.id, el.dataset.label),
+          'left-new': (el) => this._leftNew(el.dataset.id),
+          'fn-menu': (el) => { this._fnMenu(el, el.dataset.label); },
+          'fnm-edit': (el) => { this._closeMenu(); this._fnModal(el.dataset.label); },
+          'fnm-hide': (el) => { this._closeMenu(); this._hideFunction(el.dataset.label); },
+          'fnm-del': (el) => { this._closeMenu(); this._deleteFnDialog(el.dataset.label, false); },
+          'fnm-delall': (el) => { this._closeMenu(); this._deleteFnDialog(el.dataset.label, true); },
+        },
+        input: (t) => this._findInput(t),
+      };
+    },
     _fnName(label) { const l = this._labelMap.get(label); return l ? l.name : label; },
 
     // the list's search, typed into
@@ -20,10 +52,26 @@ export const listPart = {
         const devs = this._devs.filter((d) => (d.labels || []).includes(lid)).length;
         const unav = mem.some((e) => this._hass.states[e.entity_id] && this._hass.states[e.entity_id].state === 'unavailable');
         const txt = [this._countText(mem.map((e) => e.entity_id)), devs ? P('n_devices', devs) : ''].filter(Boolean).join(' · ');
-        return `<div class="fnrow"><button class="fn ${lid === this._data.ui.current ? 'cur' : ''}" data-fn="${esc(lid)}"><ha-icon icon="${esc(l.icon || 'mdi:puzzle-outline')}" style="color:${cssColor(l.color)}"></ha-icon><span class="fnt"><span class="fnn">${esc(l.name)}</span><span class="fnc">${esc(txt) || 'empty'}</span></span>${this._probCount(lid) ? this._probBadge(this._probCount(lid)) : unav ? `<span class="dot warn" title="${T('something_in_this_function_is')}"></span>` : ''}</button><button class="ib fnmore" data-act="fn-menu" data-label="${esc(lid)}" title="${T('edit_hide_or_delete', { name: esc(l.name) })}"><ha-icon icon="mdi:dots-vertical"></ha-icon></button></div>`;
+        return `<div class="fnrow"><button class="fn ${lid === this._data.ui.current && !this._page ? 'cur' : ''}" data-fn="${esc(lid)}"><ha-icon icon="${esc(l.icon || 'mdi:puzzle-outline')}" style="color:${cssColor(l.color)}"></ha-icon><span class="fnt"><span class="fnn">${esc(l.name)}</span><span class="fnc">${esc(txt) || 'empty'}</span></span>${this._probCount(lid) ? this._probBadge(this._probCount(lid)) : unav ? `<span class="dot warn" title="${T('something_in_this_function_is')}"></span>` : ''}</button><button class="ib fnmore" data-act="fn-menu" data-label="${esc(lid)}" title="${T('edit_hide_or_delete', { name: esc(l.name) })}"><ha-icon icon="mdi:dots-vertical"></ha-icon></button></div>`;
       }).join('');
       const act = this.shadowRoot.activeElement, typing = act && act.classList && act.classList.contains('find'), caret = typing ? act.selectionStart : 0;
-      this._put(this._$.list, `<div class="lhead"><span>${T('functions')}</span><span><button data-act="newfn" title="${T('new_empty_function')}"><ha-icon icon="mdi:plus"></ha-icon></button></span></div><div class="lfind"><ha-icon icon="mdi:magnify"></ha-icon><input class="find" placeholder="${T('find_an_automation_helper_device')}" value="${esc(this._findQ || '')}" aria-label="${T('find_anything')}">${this._findQ ? `<button class="ib" data-act="find-x" title="${T('clear')}"><ha-icon icon="mdi:close"></ha-icon></button>` : ''}</div><div class="fns">${this._findQ ? this._findHTML() : items || `<div class="muted pad">${T('no_functions_yet_press_import')}</div>`}</div><div class="lfoot" role="group" aria-label="${T('tools_h')}"><div class="lfh">${T('tools_h')}</div><div class="ltools"><button class="lbtn" data-act="tw-open" title="${T('tw_menu_t')}"><ha-icon icon="mdi:code-braces-box"></ha-icon>${T('tw_menu_btn')}</button><button class="lbtn" data-act="rep-open" title="${T('rep_menu_t')}"><ha-icon icon="mdi:swap-horizontal-bold"></ha-icon>${T('rep_menu_btn')}</button><button class="lbtn" data-act="snap-open" title="${T('snap_btn_t')}"><ha-icon icon="mdi:camera-timer"></ha-icon>${T('snap_btn')}</button><button class="lbtn${this._hhStale() ? ' hhstale' : ''}" data-act="hh-open" title="${this._hhStale() ? T('hh_btn_stale_t') : T('hh_btn_t')}"><ha-icon icon="mdi:heart-pulse"></ha-icon>${T('hh_btn')}${this._hhStale() ? `<span class="hhdot" aria-hidden="true"></span><span class="srt">${T('hh_btn_stale')}</span>` : ''}</button><button class="lbtn" data-act="lm-open" title="${T('lm_btn_t')}"><ha-icon icon="mdi:label-multiple-outline"></ha-icon>${T('lm_btn')}</button><button class="lbtn" data-act="import" title="${T('import_find_the_functions_already')}"><ha-icon icon="mdi:import"></ha-icon>${T('import_manager')}</button><button class="lbtn" data-act="about" title="${T('about_and_what_the_board')}"><ha-icon icon="mdi:lifebuoy"></ha-icon>${T('help_diag')}</button></div><div class="ver"><span>${T('functions_board_v', { version: VERSION })}</span>${this._full() ? `<span class="modetxt">${T('mode_full')}</span>` : `<button class="lnk" data-act="mode-info">${T('mode_organise')}: ${T('mode_change')}</button>`}</div></div>`);
+      // (0.37.0) the column is navigation: Home and the whole-home tools above, then the functions (the only part that
+      // scrolls), the mode and Help at the foot
+      const stale = this._hhStale(), on = (name) => (this._page && this._page.page === name ? ' cur" aria-current="page' : '');
+      const nv = (act, icon, text, title, extra = '', cls = '') => `<button class="lbtn${cls}" ${act} title="${title}"><ha-icon icon="${icon}"></ha-icon><span class="lbt">${text}</span>${extra}</button>`;
+      this._put(this._$.list, `<nav class="lnav" aria-label="${T('nav_a')}">`
+        + (this._data.functions.length ? nv('data-act="go-home"', 'mdi:home-outline', T('home_title'), T('home_nav_t'), '', on('home')) : '')
+        // (the import, always a click away: it left the column in phase 1 and was then only on Home while something
+        // was unsorted, and in a function's Add menu)
+        + nv('data-act="import"', 'mdi:import', T('sort_title'), T('sort_nav_t'), '', on('sort'))
+        + nv('data-act="hh-open"', 'mdi:heart-pulse', T('hh_btn'), stale ? T('hh_btn_stale_t') : T('hh_btn_t'), stale ? `<span class="hhdot" aria-hidden="true"></span><span class="srt">${T('hh_btn_stale')}</span>` : '', (stale ? ' hhstale' : '') + on('health'))
+        + nv('data-act="lm-open"', 'mdi:label-multiple-outline', T('lm_btn'), T('lm_btn_t'), '', on('labels'))
+        + nv('data-act="snap-open"', 'mdi:camera-timer', T('snap_btn'), T('snap_btn_t'), '', on('snapshots'))
+        + nv('data-act="rep-open"', 'mdi:swap-horizontal-bold', T('rep_menu_btn'), T('rep_menu_t'), '', on('replace'))
+        + nv('data-act="tw-open"', 'mdi:code-braces-box', T('tw_menu_btn'), T('tw_menu_t'), '', on('studio'))
+        + `</nav><div class="lhead"><span>${T('functions')}</span><span><button data-act="newfn" title="${T('new_empty_function')}"><ha-icon icon="mdi:plus"></ha-icon></button></span></div>`
+        + `<div class="lfind"><ha-icon icon="mdi:magnify"></ha-icon><input class="find" placeholder="${T('find_an_automation_helper_device')}" value="${esc(this._findQ || '')}" aria-label="${T('find_anything')}">${this._findQ ? `<button class="ib" data-act="find-x" title="${T('clear')}"><ha-icon icon="mdi:close"></ha-icon></button>` : ''}</div><div class="fns">${this._findQ ? this._findHTML() : items || `<div class="muted pad">${T('no_functions_yet_press_import')}</div>`}</div><div class="lfoot"><button class="lbtn" data-act="about" title="${T('about_and_what_the_board')}"><ha-icon icon="mdi:lifebuoy"></ha-icon><span class="lbt">${T('help_diag')}</span></button><div class="ver"><span>${T('functions_board_v', { version: VERSION })}</span>${this._full() ? `<span class="modetxt">${T('mode_full')}</span>` : `<button class="lnk" data-act="mode-info">${T('mode_organise')}: ${T('mode_change')}</button>`}</div></div>`);
+      this._pageRefresh();
       if (typing) { const f = this._$.list.querySelector('.find'); if (f) { f.focus(); f.setSelectionRange(caret, caret); } }
     },
     // find anything across the whole system, and where it lives (4.4)
@@ -51,7 +99,7 @@ export const listPart = {
       if (!to) return false;
       if (this._compact) this._listOpen = false;
       this._closeDrawer();
-      if (to === this._data.ui.current && this._model && this._model.nodes.has(key)) { this._select(key); this._centerOn(key); this._renderList(); return true; }
+      if (to === this._data.ui.current && this._model && this._model.nodes.has(key)) { this._pageToBoard(); this._select(key); this._inspFollow(true); this._centerOn(key); this._renderList(); return true; }
       this._pendingSelect = key;
       this._open(to);
       return true;

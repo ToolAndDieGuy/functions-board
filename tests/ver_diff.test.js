@@ -93,3 +93,18 @@ check('diffSnapshots detects added, removed, changed items and layout change',
   const t2 = diffConfigs(sunA, sunC, 'automation').map((l) => l.text).join(' | ');
   check('0.16.2 a sun offset as a mapping or seconds reads as a duration', /-45 min/.test(t1) && /-30 min/.test(t1) && /\+15 min/.test(t2) && !/object/.test(t1 + t2), [t1, t2]);
 }
+
+// an MQTT trigger as Home Assistant's editor writes it since 2026.12 (its topic under options) is the same trigger
+{
+  const a = { triggers: [{ trigger: 'mqtt', topic: 'home/gate' }], actions: [] }, b = { triggers: [{ trigger: 'mqtt', options: { topic: 'home/gate' } }, { trigger: 'mqtt', options: { topic: 'home/door' } }], actions: [] };
+  const d = diffConfigs(a, b, 'automation');
+  check('an MQTT trigger rewritten with its topic under options is the same trigger (said as updated, not removed and added), and one added is named by its topic', d.filter((x) => x.kind === 'added').length === 1 && /home\/door/.test(d.find((x) => x.kind === 'added').text) && !d.some((x) => x.kind === 'removed'), d);
+}
+// (0.37.0) which automations are on is part of a version
+{
+  const cfg = { alias: 'Gate', triggers: [], actions: [] };
+  const it = (on) => ({ members: ['automation.gate'], items: { 'automation.gate': Object.assign({ dom: 'automation', id: 'g', name: 'Gate', cfg }, on === undefined ? {} : { on }) } });
+  const off = diffSnapshots(it(true), it(false)), on = diffSnapshots(it(false), it(true));
+  check('0.37.0 an automation on in one version and off in the other is said, by itself (its config the same)', off.items.length === 1 && off.items[0].lines.length === 1 && off.items[0].lines[0].text === 'Turned off' && on.items[0].lines[0].text === 'Turned on', { off, on });
+  check('0.37.0 ... and nothing is said where a version doesn\'t say (one saved before versions kept it)', diffSnapshots(it(undefined), it(false)).items.length === 0 && diffSnapshots(it(true), it(true)).items.length === 0);
+}

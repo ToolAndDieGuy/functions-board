@@ -85,7 +85,8 @@ test('9.2 a helper changes through its own action; the first test asks; each is 
   await select(page, AUTO);
   await barAct(page, 'test');
   await fbq(page, '.modal .tdlg').waitFor({ timeout: 5000 });
-  check('9.2 the second test of the session doesn\'t ask again', (await fbq(page, '.modal .warnbox').count()) === 0);
+  // (0.37.0) the dialog says what running for real means every time, and Try in the sandbox is its main button
+  check('9.2 the second test of the session says the same: Run for real with its warning, Try in the sandbox beside it', (await fbq(page, '.modal .warnbox').count()) === 1 && (await fbq(page, '.modal .fbb-primary[data-act="test-run-sbx"]').count()) === 1 && (await fbq(page, '.modal [data-act="test-run"]').count()) === 1);
   await fbq(page, '.modal [data-act="test-pick"][data-id="off"]').click();
   await fbq(page, '.modal [data-act="test-run"]').click();
   check('9.2 and runs', await until(async () => (await states(page, [AUTO]))[AUTO] === 'off', 5000));
@@ -156,7 +157,11 @@ test('9.2 an event is fired with the data its trigger expects; kept as a button;
   check('9.2 it is stored in the layout, not in Home Assistant', L && L.tools && L.tools.length === 1 && L.tools[0].test.kind === 'event' && L.nodes[tool.key], L && L.tools);
   const r1 = await lastRun(page, '2002');
   await fbq(page, `.node[data-key="${tool.key}"] [data-act="tool-run"]`).click();
-  check('9.2 one click runs it again (no second question this session)', await until(async () => { const r = await lastRun(page, '2002'); return r && r.run_id !== r1.run_id; }, 6000) && (await fbq(page, '.modal .dlg').count()) === 0);
+  // (0.37.0) a test button outside the sandbox asks first, every time: in the sandbox, or for real
+  const asked = await until(async () => ((await fbq(page, '.modal [data-act="test-sbx"]').count()) === 1 && (await fbq(page, '.modal [data-act="test-confirm"]').count()) === 1) || null, 5000).catch(() => null);
+  check('9.2 a click on the button asks first: Try in the sandbox, or Run for real; nothing has run yet', !!asked && (await lastRun(page, '2002')).run_id === r1.run_id);
+  await fbq(page, '.modal [data-act="test-confirm"]').click();
+  check('9.2 Run for real runs it again', await until(async () => { const r = await lastRun(page, '2002'); return r && r.run_id !== r1.run_id; }, 6000) && (await fbq(page, '.modal .dlg').count()) === 0);
   await page.keyboard.press('Control+z');
   await page.waitForTimeout(800);
   check('9.2 undo takes the button away', !(await el(page, (b, k) => b._model.nodes.has(k), tool.key)));
@@ -165,7 +170,7 @@ test('9.2 an event is fired with the data its trigger expects; kept as a button;
   check('9.2 redo puts it back', await el(page, (b, k) => b._model.nodes.has(k), tool.key));
   // editing it
   await select(page, tool.key);
-  await fbq(page, '.nodebar [data-act="tool-del"]').click();
+  await barAct(page, 'tool-del');
   await page.waitForTimeout(1500);
   check('9.2 Remove deletes the button', !((await store(page)).layouts[lid].tools || []).length);
   check('9.2 no errors', page.logs.length === 0, page.logs);
@@ -301,7 +306,7 @@ test('9.3 Watch triggers pulses the trigger arrow while the automation is off; n
 test('9.3 a monitor box lists the latest events of one type', async ({ browser }) => {
   const { ctx, page } = await imported(browser);
   const lid = await openFn(page, /garage/i);
-  await fbq(page, '[data-act="debug"]').click();
+  await fbq(page, '[data-act="lens"][data-v="history"]').click();
   await fbq(page, '.drawer [data-act="dbg-mon"]').click();
   await fbq(page, '.modal input[name="topic"]').fill('fb_test_event');
   await fbq(page, '.modal [data-act="mon-make"]').click();
@@ -333,7 +338,7 @@ test('9.4 the debugger: a change, the run it set off, what that run changed; the
   const { ctx, page } = await imported(browser);
   await rest(page);
   await openFn(page, /garage/i);
-  await fbq(page, '[data-act="debug"]').click();
+  await fbq(page, '[data-act="lens"][data-v="history"]').click();
   check('9.4 the debug panel opens and records', await until(() => el(page, (b) => b._dbg && b._dbg.rec), 5000));
   await svc(page, 'cover', 'open_cover', {}, { entity_id: DOOR });
   const find = (pred) => el(page, (b, src) => { const f = new Function('e', 'return ' + src); const e = b._dbg.entries.slice().reverse().find((x) => f(x)); return e ? { id: e.id, kind: e.kind, key: e.key, by: e.by, src: e.src } : null; }, pred);
@@ -365,7 +370,7 @@ test('9.4 why didn\'t it run: the condition that stopped it, named', async ({ br
   const { ctx, page } = await imported(browser);
   await rest(page);
   await openFn(page, /garage/i);
-  await fbq(page, '[data-act="debug"]').click();
+  await fbq(page, '[data-act="lens"][data-v="history"]').click();
   await until(() => el(page, (b) => b._dbg && b._dbg.rec), 5000);
   await ws(page, { type: 'fire_event', event_type: 'timer.finished', event_data: { entity_id: TIMER } });
   const row = await until(() => el(page, (b, k) => { const e = b._dbg.entries.slice().reverse().find((x) => x.kind === 'run' && x.key === k && x.why); return e ? e.why : null; }, LEFT), 12000);
@@ -377,7 +382,7 @@ test('9.4 why didn\'t it run: the condition that stopped it, named', async ({ br
   await ctx.close();
 });
 
-test('4.5 a run from the Runs list lights its path, with its trace a click away', async ({ browser }) => {
+test('4.5 a run in History lights its path, with its trace a click away', async ({ browser }) => {
   const { ctx, page } = await imported(browser);
   await rest(page);
   await svc(page, 'cover', 'open_cover', {}, { entity_id: DOOR });
@@ -385,21 +390,23 @@ test('4.5 a run from the Runs list lights its path, with its trace a click away'
   await ws(page, { type: 'fire_event', event_type: 'timer.finished', event_data: { entity_id: TIMER } });
   await page.waitForTimeout(1500);
   await openFn(page, /garage/i);
-  await fbq(page, '[data-act="runs"]').click();
-  await fbq(page, '.drawer .run').first().waitFor({ timeout: 8000 });
-  const i = await el(page, (b, k) => b._runs.findIndex((r) => r.key === k && r.script_execution === 'finished'), LEFT);
-  await fbq(page, `.drawer .run[data-run="${i}"]`).click();
-  await until(() => el(page, (b) => !!b._lit), 5000);
-  await page.waitForTimeout(1500);
+  // (0.37.0) the Runs list is History's Runs tab
+  await fbq(page, '[data-act="lens"][data-v="history"]').click();
+  await fbq(page, '.drawer .dflt [data-act="dbg-flt"][data-v="run"]').click();
+  const id = await until(() => el(page, (b, k) => { const e = b._dbg && b._dbg.entries.slice().reverse().find((x) => x.kind === 'run' && x.key === k && x.exec === 'finished'); return e ? e.id : null; }, LEFT), 15000);
+  await fbq(page, `.drawer .dtl .dbrow[data-id="${id}"]`).click();
+  // (0.37.0) History lights what led to the run first (the door, the timer), a box at a time, and the run's own path at
+  // the end of it: wait for the run itself to be reached
+  await until(() => el(page, (b, k) => (b._lit && b._lit.now === k && [...b._lit.edges].some((e) => e.startsWith(k + '>'))) || null, LEFT), 15000).catch(() => null);
   const lit = await el(page, (b) => ({ keys: [...b._lit.keys], edges: [...b._lit.edges] }));
   check('4.5 the trigger arrow it fired on lights', lit.edges.includes('event:timer.finished>' + LEFT) || lit.edges.includes(TIMER + '>' + LEFT), lit);
   check('4.5 and the arrows to what it called', lit.edges.includes(LEFT + '>svc:persistent_notification.create'), lit);
-  check('4.5 the Runs list stays open', await el(page, (b) => b._dw.state && b._dw.state.mode === 'runs'));
+  check('4.5 History stays open, on its runs', await el(page, (b) => b._dw.state && b._dw.state.mode === 'debug' && b._dbgFlt === 'run'));
   check('4.5 the bar shows when and how it ended', /Finished/.test(await fbq(page, '.litbar').textContent()));
   await fbq(page, '.litbar [data-act="lit-trace"]').click();
   check('4.5 Open trace opens Home Assistant\'s trace in the drawer', await until(() => el(page, (b) => b._dw.state && b._dw.state.mode === 'frame' && /\/trace\/2002\?run_id=/.test(b._dw.state.url)), 3000));
   await fbq(page, '.drawer [data-act="back"]').click();
-  check('4.5 Back returns to the Runs list', await until(() => el(page, (b) => b._dw.state && b._dw.state.mode === 'runs'), 3000));
+  check('4.5 Back returns to History as it was', await until(() => el(page, (b) => b._dw.state && b._dw.state.mode === 'debug' && b._dbgFlt === 'run'), 3000));
   await rest(page);
   await svc(page, 'persistent_notification', 'dismiss_all');
   check('4.5 no errors', page.logs.length === 0, page.logs);
@@ -538,7 +545,7 @@ test('2.7 Node-RED flows: off means no request; on, its groups are wired to the 
   page.allowFail.push(/^supervisor\/api$/);  // the test Home Assistant has no apps
   await ws(page, { type: 'frontend/set_user_data', key: 'functions_board_ui', value: null });
   await page.goto(BASE + '/functions');
-  await fbq(page, '.nodes .node').first().waitFor({ timeout: 20000 });
+  await fbq(page, '.page .hcard, .nodes .node').first().waitFor({ timeout: 20000 });
   await openFn(page, /garage/i);
   await page.waitForTimeout(800);
   check('2.7 off by default: nothing is asked of the Supervisor or Node-RED', !page.sent.some((m) => m.type === 'supervisor/api'));
@@ -631,7 +638,7 @@ test('4.8 keyboard and screen readers: boxes are named buttons, arrow keys follo
   await openFn(page, /garage/i);
   check('4.8 one box is in the tab order', (await fbq(page, '.nodes .node[tabindex="0"]').count()) === 1);
   const label = await el(page, (b) => b._els.get('automation.garage_left_open').getAttribute('aria-label'));
-  check('4.8 a box says what it shows (what it is, its name, its state) and what it is wired to', /^Automation Garage: left open On\b/.test(label) && /Runs Close garage/.test(label) && /Set off by/.test(label), label);
+  check('4.8 a box says what it shows (what it is, its name, its state) and what it is wired to', /^Automation Garage: left open On\b/.test(label) && /Runs Close garage/.test(label) && /Triggered by/.test(label), label);
   check('4.8 boxes are buttons', await el(page, (b) => b._els.get('automation.garage_left_open').getAttribute('role') === 'button'));
   await el(page, (b) => { b._centerOn('automation.garage_left_open'); b._els.get('automation.garage_left_open').focus(); });
   await page.keyboard.press('ArrowRight');
@@ -645,7 +652,8 @@ test('4.8 keyboard and screen readers: boxes are named buttons, arrow keys follo
   await page.keyboard.press(' ');
   check('4.8 Space shows or hides its actions', await el(page, (b, k) => b._sel !== k, r2));
   await page.keyboard.press(' ');
-  check('4.8 and again', await el(page, (b, k) => b._sel === k && !b._$.nodebar.hidden, r2));
+  check('4.8 and again (0.37.0: its actions are then in the panel)', await el(page, (b, k) => b._sel === k, r2) && await until(() => el(page, (b, k) => (b._insp && b._insp.key === k && !!b._$.drawer.querySelector('.iacts')) || null, r2), 5000).catch(() => false));
+  await el(page, (b) => { b._select(null); b._inspShow(); });
   // a dialog: focus goes in, stays in, and comes back
   await fbq(page, '.title [data-act="fn-menu"]').focus();
   await fbq(page, '.title [data-act="fn-menu"]').press('Enter');

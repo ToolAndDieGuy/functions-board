@@ -16,19 +16,22 @@ have installed.
 
 ## Using the board
 
-- [The board](board.md): the function list, the toolbar, a box's bar and its **More** menu, following a chain,
+- [Home](home.md): what the board opens on: what's worth a look, a card per function, what no function has yet,
+  and the pages and their addresses.
+- [The board](board.md): the function list, the toolbar, the panel a selected box opens and its **More** menu, following a chain,
   the Key, layout, frames and notes, moving around, the keyboard, phones and the dashboard card.
 - [Big functions](big-functions.md): bundles, lookup tables, connectors and sections, for functions with dozens
   of boxes.
 - [Building and editing](building.md): adding automations, scripts and helpers, editing in Home Assistant's own
   editors, drawing arrows, recipes, the notification builder, Pause, and deleting.
-- [Tune](tune.md): change delays, thresholds, times and helper settings in place, try them in the sandbox,
+- [Edit](edit.md): change a delay or a threshold in place, or open any step in Home Assistant's own editor where
+  it is; add, move and delete steps; pin what you change most to the function's own panel; try it in the sandbox,
   and save only what you changed.
 - [Import](import.md): finding the functions already in your setup.
 
 ## Finding out what happened, and what's wrong
 
-- [Debugging](debugging.md): Runs, the debugger, why an automation did or didn't run, why something is on,
+- [Debugging](debugging.md): History (every run and change, live), why an automation did or didn't run, why something is on,
   traces, Watch triggers, live checks and monitor boxes.
 - [Problems and quiet automations](problems.md): what's missing or can't work in a function, dismissing and
   ignoring, automations that never run, and the Repairs Home Assistant shows.

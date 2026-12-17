@@ -1,6 +1,28 @@
-style {116869 chars, #8f776f37}
-div.board.m-panel.pc
+style {147857 chars, #f123227}
+div.board.m-panel.onpage.pc
   aside.list
+    nav.lnav aria-label="Functions Board"
+      button.lbtn data-act="go-home" title="Every function in this home, and what needs you first"
+        ha-icon icon="mdi:home-outline"
+        span.lbt | Home
+      button.lbtn data-act="import" title="The import: find what belongs together in your home and make functions of it, or add pieces to the functions you have"
+        ha-icon icon="mdi:import"
+        span.lbt | Sort into functions
+      button.lbtn data-act="hh-open" title="What's worth a look across the whole home: checks, conflicts, helpers nothing uses, configuration, runs"
+        ha-icon icon="mdi:heart-pulse"
+        span.lbt | Home health
+      button.cur.lbtn aria-current="page" data-act="lm-open" title="Every label and what has it: merge labels alike, add or take off a label, labels nothing has"
+        ha-icon icon="mdi:label-multiple-outline"
+        span.lbt | Labels
+      button.lbtn data-act="snap-open" title="Snapshots of your home, kept before the board changes anything, and putting one back"
+        ha-icon icon="mdi:camera-timer"
+        span.lbt | Snapshots
+      button.lbtn data-act="rep-open" title="Swap every occurrence of an entity ID or replaced device across a function or your whole home."
+        ha-icon icon="mdi:swap-horizontal-bold"
+        span.lbt | Replace entity / device
+      button.lbtn data-act="tw-open" title="Make a template helper by saying what you want to know: how many, whether any or all, which ones, a number from several sensors, or whether one is above a line."
+        ha-icon icon="mdi:code-braces-box"
+        span.lbt | Template Studio
     div.lhead
       span | Functions
       span
@@ -11,7 +33,7 @@ div.board.m-panel.pc
       input.find aria-label="Find anything" placeholder="Find an automation, helper, device…" value ·value=""
     div.fns
       div.fnrow
-        button.cur.fn data-fn="garage"
+        button.fn data-fn="garage"
           ha-icon icon="mdi:garage-lock" style="color:var(--indigo-color, indigo)"
           span.fnt
             span.fnn | Garage
@@ -34,23 +56,10 @@ div.board.m-panel.pc
             span.fnc | 2 automations · 1 script · 2 helpers
         button.fnmore.ib data-act="fn-menu" data-label="morning" title="Edit, hide or delete Morning"
           ha-icon icon="mdi:dots-vertical"
-    div.lfoot aria-label="Tools" role="group"
-      div.lfh | Tools
-      div.ltools
-        button.lbtn data-act="tw-open" title="Make a template helper by saying what you want to know: how many, whether any or all, which ones, a number from several sensors, or whether one is above a line." | Template Studio
-          ha-icon icon="mdi:code-braces-box"
-        button.lbtn data-act="rep-open" title="Swap every occurrence of an entity ID or replaced device across a function or your whole home." | Replace entity / device
-          ha-icon icon="mdi:swap-horizontal-bold"
-        button.lbtn data-act="snap-open" title="Snapshots of your home, kept before the board changes anything, and putting one back" | Snapshots
-          ha-icon icon="mdi:camera-timer"
-        button.lbtn data-act="hh-open" title="What's worth a look across the whole home: checks, conflicts, helpers nothing uses, configuration, runs" | Home health
-          ha-icon icon="mdi:heart-pulse"
-        button.lbtn data-act="lm-open" title="Every label and what has it: merge labels alike, add or take off a label, labels nothing has" | Labels
-          ha-icon icon="mdi:label-multiple-outline"
-        button.lbtn data-act="import" title="Import: find the functions already in your setup, or add labels and items" | Import manager
-          ha-icon icon="mdi:import"
-        button.lbtn data-act="about" title="About, and what the board changes" | Help and diagnostics
-          ha-icon icon="mdi:lifebuoy"
+    div.lfoot
+      button.lbtn data-act="about" title="About, and what the board changes"
+        ha-icon icon="mdi:lifebuoy"
+        span.lbt | Help and diagnostics
       div.ver
         span | Functions board v<version>
         button.lnk data-act="mode-info" | Organize only: change
@@ -62,15 +71,20 @@ div.board.m-panel.pc
       button.ib data-act="togglelist" title="Show or hide the list of functions"
         ha-icon icon="mdi:format-list-bulleted"
       div.title
-        ha-icon icon="mdi:garage-lock" style="color:var(--indigo-color, indigo)"
+        ha-icon icon="mdi:label-multiple-outline"
         div.tt
-          div.ttl | Garage
-        button.modechip data-act="mode-info" title="This board organizes only: it doesn't edit, delete or test. What that means, and how to change it" | Organize only
-          ha-icon icon="mdi:shield-lock-outline"
-        button.ib data-act="fn-menu" data-label="garage" title="Hide or delete this function"
-          ha-icon icon="mdi:dots-vertical"
-      div.urtop aria-label="Undo and redo" role="group"
-      div.tools aria-label="Function tools" role="toolbar"
+          h1.ttl | Labels
+      div.barx
+        div.viewsw hidden
+          div.fbseg.olsw aria-label="How this function is shown" role="radiogroup"
+            button.on aria-checked="true" data-act="ol-view" data-v="board" role="radio" title="The function as boxes and arrows" type="button"
+              ha-icon icon="mdi:sitemap-outline"
+              span | Board
+            button aria-checked="false" data-act="ol-view" data-v="list" role="radio" title="The function as a list: every piece with its state, what it's wired to and its problems" type="button"
+              ha-icon icon="mdi:view-list-outline"
+              span | List
+        div.urtop aria-label="Undo and redo" hidden role="group"
+      div.tools aria-label="Function tools" hidden role="toolbar"
         button.addbtn aria-haspopup="menu" data-act="add-menu" title="Add an automation, script, helper or template helper, bring in what you have, or build from a recipe"
           ha-icon icon="mdi:plus"
           span | Add
@@ -85,22 +99,24 @@ div.board.m-panel.pc
           ha-icon icon="mdi:view-dashboard-edit-outline"
           span | Layout
         span.sep
-        button.sec data-act="runs" title="Every run of every automation and script in this function, newest first"
-          ha-icon icon="mdi:timeline-clock-outline"
-          span | Runs
-        button.sec data-act="fn-tune" title="The values pinned in this function, from all its parts, to change and try together"
+        span.lenses aria-label="What the board shows" role="group"
+          button.lens.on.sec aria-pressed="true" data-act="lens" data-v="now" title="Now: the function as it is, with live states"
+            ha-icon icon="mdi:eye-outline"
+            span | Now
+          button.lens.sec aria-pressed="false" data-act="lens" data-v="history" title="History: what ran and what changed in this function, newest first, what caused each step, and why something did or didn't run"
+            ha-icon icon="mdi:timeline-clock-outline"
+            span | History
+          button.lens.sec aria-pressed="false" data-act="lens" data-v="sandbox" title="Sandbox: try the function on a copy of its states. Nothing is sent to your devices."
+            ha-icon icon="mdi:flask-outline"
+            span | Sandbox
+          button.lens.sec.vonly aria-pressed="false" data-act="lens" data-v="versions" title="Versions: save this function as it is, compare, try a saved version in the sandbox, and make one active"
+            ha-icon icon="mdi:history"
+            span | Versions
+        span.sep
+        button.sec data-act="fn-tune" title="This function's pinned steps and values, from all its parts, to change and try together"
           ha-icon icon="mdi:tune-variant"
-          span | Tune
-        button.sec data-act="debug" title="Debugger: what happens in this function, live, what caused each step, and why something did or didn't run"
-          ha-icon icon="mdi:bug-outline"
-          span | Debug
-        button.sec data-act="sandbox" title="Sandbox: try the function on a copy of its states. Nothing is sent to your devices."
-          ha-icon icon="mdi:flask-outline"
-          span | Sandbox
-        button.sec.vonly data-act="versions" title="Versions: save this function as it is, compare, try a saved version in the sandbox, and make one active"
-          ha-icon icon="mdi:history"
-          span | Versions
-        button.pause.sec data-act="pause" data-sig="3/3/-" title="Turn off the 3 automations that are on now and stop their runs; Resume turns only those back on"
+          span | Edit
+        button.pause.sec data-act="pause" data-mode="pause" data-sig="pause/3/3/0/on/" title="Turn off the 3 automations that are on now and stop their runs; Resume turns only those back on"
           ha-icon icon="mdi:pause-circle-outline"
           span | Pause
     div.stage
@@ -206,7 +222,7 @@ div.board.m-panel.pc
               span.port.pr data-y="27" style="top:27px"
               span.pl.port data-y="45" style="top:45px"
               span.port.pr data-y="45" style="top:45px"
-            div.d-timer.member.node aria-label="Helper Garage open timer Timer · idle ✎3. Changed by Garage: start open timer, Garage: closed, stop timer, Garage: restart timer when reopened. Sets off Garage: left open. Is checked by Garage: restart timer when reopened" aria-pressed="false" data-key="timer.garage_open" role="button" style="left:644px;top:198px;width:240px;height:62px" tabindex="-1" title="Garage open timer — Timer · idle"
+            div.d-timer.member.node aria-label="Helper Garage open timer Timer · idle ✎3. Changed by Garage: start open timer, Garage: closed, stop timer, Garage: restart timer when reopened. Triggers Garage: left open. Is checked by Garage: restart timer when reopened" aria-pressed="false" data-key="timer.garage_open" role="button" style="left:644px;top:198px;width:240px;height:62px" tabindex="-1" title="Garage open timer — Timer · idle"
               span.tag | Helper
               ha-icon.ic icon="mdi:timer-outline"
               div.txt
@@ -232,7 +248,7 @@ div.board.m-panel.pc
               span.port.pr data-y="27" style="top:27px"
               span.pl.port data-y="45" style="top:45px"
               span.port.pr data-y="45" style="top:45px"
-            div.d-automation.member.node aria-label="Automation Garage: start open timer On · ran never. Set off by Garage Door. Changes Garage open timer" aria-pressed="false" data-key="automation.garage_start_open_timer" role="button" style="left:304px;top:189px;width:240px;height:62px" tabindex="-1" title="Garage: start open timer — On · ran never"
+            div.d-automation.member.node aria-label="Automation Garage: start open timer On · ran never. Triggered by Garage Door. Changes Garage open timer" aria-pressed="false" data-key="automation.garage_start_open_timer" role="button" style="left:304px;top:189px;width:240px;height:62px" tabindex="-1" title="Garage: start open timer — On · ran never"
               span.tag | Automation
               ha-icon.ic icon="mdi:robot-outline"
               div.txt
@@ -244,7 +260,7 @@ div.board.m-panel.pc
               span.port.pr data-y="27" style="top:27px"
               span.pl.port data-y="45" style="top:45px"
               span.port.pr data-y="45" style="top:45px"
-            div.d-automation.member.node aria-label="Automation Garage: left open On · ran never. Set off by timer.finished, Garage open timer. Checks Garage Door, Garage auto-close. Changes persistent_notification.create. Runs Close garage" aria-pressed="false" data-key="automation.garage_left_open" role="button" style="left:1008px;top:77px;width:240px;height:62px" tabindex="-1" title="Garage: left open — On · ran never"
+            div.d-automation.member.node aria-label="Automation Garage: left open On · ran never. Triggered by timer.finished, Garage open timer. Checks Garage Door, Garage auto-close. Changes persistent_notification.create. Runs Close garage" aria-pressed="false" data-key="automation.garage_left_open" role="button" style="left:1008px;top:77px;width:240px;height:62px" tabindex="-1" title="Garage: left open — On · ran never"
               span.tag | Automation
               ha-icon.ic icon="mdi:robot-outline"
               div.txt
@@ -256,7 +272,7 @@ div.board.m-panel.pc
               span.port.pr data-y="27" style="top:27px"
               span.pl.port data-y="45" style="top:45px"
               span.port.pr data-y="45" style="top:45px"
-            div.d-automation.member.node aria-label="Automation Garage: closed, stop timer On · ran never. Set off by Garage Door. Changes Garage open timer" aria-pressed="false" data-key="automation.garage_closed_stop_timer" role="button" style="left:304px;top:103px;width:240px;height:62px" tabindex="-1" title="Garage: closed, stop timer — On · ran never"
+            div.d-automation.member.node aria-label="Automation Garage: closed, stop timer On · ran never. Triggered by Garage Door. Changes Garage open timer" aria-pressed="false" data-key="automation.garage_closed_stop_timer" role="button" style="left:304px;top:103px;width:240px;height:62px" tabindex="-1" title="Garage: closed, stop timer — On · ran never"
               span.tag | Automation
               ha-icon.ic icon="mdi:robot-outline"
               div.txt
@@ -268,7 +284,7 @@ div.board.m-panel.pc
               span.port.pr data-y="27" style="top:27px"
               span.pl.port data-y="45" style="top:45px"
               span.port.pr data-y="45" style="top:45px"
-            div.d-cover.node.outside aria-label="Cover Garage Door. Outside this function. Changed by Close garage. Sets off Garage: start open timer, Garage: closed, stop timer. Is checked by Garage: left open" aria-pressed="false" data-key="cover.garage_door" role="button" style="left:0px;top:81px;width:204px;height:40px" tabindex="-1" title="Garage Door — Cover · closed
+            div.d-cover.node.outside aria-label="Cover Garage Door. Outside this function. Changed by Close garage. Triggers Garage: start open timer, Garage: closed, stop timer. Is checked by Garage: left open" aria-pressed="false" data-key="cover.garage_door" role="button" style="left:0px;top:81px;width:204px;height:40px" tabindex="-1" title="Garage Door — Cover · closed
 Outside this function"
               span.tag | Cover
               ha-icon.ic icon="mdi:window-shutter"
@@ -294,7 +310,7 @@ Outside this function"
               span.port.pr data-y="16" style="top:16px"
               span.pl.port data-y="28" style="top:28px"
               span.port.pr data-y="28" style="top:28px"
-            div.d-event.node.outside aria-label="Event timer.finished. Outside this function. Sets off Garage: left open" aria-pressed="false" data-key="event:timer.finished" role="button" style="left:662px;top:134px;width:204px;height:40px" tabindex="-1" title="timer.finished — Event
+            div.d-event.node.outside aria-label="Event timer.finished. Outside this function. Triggers Garage: left open" aria-pressed="false" data-key="event:timer.finished" role="button" style="left:662px;top:134px;width:204px;height:40px" tabindex="-1" title="timer.finished — Event
 Outside this function"
               span.tag | Event
               ha-icon.ic icon="mdi:broadcast"
@@ -322,6 +338,7 @@ Related, not in this function. Select it to add it."
           div.flow
           div.notes
           svg.links aria-hidden="true"
+        div.outline data-act="ol-bg" hidden
         div.empty hidden
           div.welcome
             ha-icon icon="mdi:sitemap-outline"
@@ -347,7 +364,6 @@ Related, not in this function. Select it to add it."
           button data-act="hint-x" title="Dismiss" | ×
         div.frameov hidden
         div.framebar aria-label="Selected frame actions" hidden role="toolbar"
-        div.nodebar hidden role="toolbar"
         div.lh hidden title="Drag onto another box to connect them, or click and then click the other box"
         div.edgebar hidden
         div.zoom
@@ -368,40 +384,72 @@ Related, not in this function. Select it to add it."
         div.toast aria-live="polite" hidden role="status"
           span | Imported 3 functions
           button data-act="toast-act" data-i="0" | Undo
-      div.drawer aria-label="Debug · Garage" role="complementary"
-        div.dhead
-          span.dtitle | Debug · Garage
-          span.on.rec title="The debugger records while this panel is open" | Recording
-            i
-          button.fbb.fbb-icon aria-label="Add a monitor box: the latest events of one type, or MQTT messages" data-act="dbg-mon" title="Add a monitor box: the latest events of one type, or MQTT messages" type="button"
-            ha-icon icon="mdi:monitor-eye"
-          button.fbb.fbb-icon aria-label="Clear the timeline" data-act="dbg-clear" title="Clear the timeline" type="button"
-            ha-icon icon="mdi:broom"
-          a.dhelp.fbb.fbb-icon aria-label="Help: Debug (opens the documentation in a new tab)" href="https://github.com/ToolAndDieGuy/functions-board/blob/v<version>/docs/debugging.md#the-debugger" title="Help: Debug (opens the documentation in a new tab)"
-            ha-icon icon="mdi:help-circle-outline"
-          button.fbb.fbb-icon aria-label="Close" data-act="close" title="Close" type="button"
-            ha-icon icon="mdi:close"
-        div.dbg
-          div.dback
-            span.dbkl | From the last
-            div.fbseg aria-label="From the last" role="radiogroup"
-              button.on aria-checked="true" data-act="dbg-back" data-v="15" role="radio" type="button" | <dur>
-              button aria-checked="false" data-act="dbg-back" data-v="60" role="radio" type="button" | <dur>
-              button aria-checked="false" data-act="dbg-back" data-v="360" role="radio" type="button" | <dur>
-              button aria-checked="false" data-act="dbg-back" data-v="1440" role="radio" type="button" | <dur>
-          div.dflt
-            div.fbtabs aria-label="Show" role="tablist"
-              button.on aria-selected="true" data-act="dbg-flt" data-v="all" role="tab" type="button" | All
-                span.fbn | 0
-              button aria-selected="false" data-act="dbg-flt" data-v="state" role="tab" type="button" | Changes
-                span.fbn | 0
-              button aria-selected="false" data-act="dbg-flt" data-v="run" role="tab" type="button" | Runs
-                span.fbn | 0
-              button aria-selected="false" data-act="dbg-flt" data-v="call" role="tab" type="button" | Calls
-                span.fbn | 0
-              button aria-selected="false" data-act="dbg-flt" data-v="test" role="tab" type="button" | Tests
-                span.fbn | 0
-          div.dwhy hidden
-          div.dtl
-            div.muted.pad | Nothing yet. Whatever happens to this function's automations, scripts, helpers and devices shows here while this panel is open.
+      div.drawer hidden role="complementary"
+      button.shgrip aria-expanded="false" data-act="sheet-size" hidden type="button"
+        i
+      div.page
+        div.fbpage.lmdlg aria-describedby="fbpglead"
+          header.phd
+            div.phl
+              p.dlead | Every label in your home and what has it, across every kind Home Assistant labels.
+            a.dhelp.fbb.fbb-icon aria-label="Help: this page (opens the documentation in a new tab)" href="https://github.com/ToolAndDieGuy/functions-board/blob/v<version>/docs/labels.md" title="Help: this page (opens the documentation in a new tab)"
+              ha-icon icon="mdi:help-circle-outline"
+          div.dbd
+            div.lmbody
+              p.vnote | Changes here are labels only, and each is one Undo. A label's name, icon and color are kept on Home Assistant's Labels page.
+              p.lmha.vnote
+                button.fbb.fbb-text data-act="lm-ha" type="button"
+                  ha-icon icon="mdi:open-in-new"
+                  span | Home Assistant's Labels page
+              section.fbsec data-key="all"
+                h4 | Every label
+                  span.hhn | 3
+                label.fbfld
+                  span.fbl | Find a label
+                  input.lmq aria-label="Find a label" type="search" value ·value=""
+                div.fbrow.lmrow data-key="lbl-furnace_filter"
+                  span.fbrl
+                    ha-icon icon="mdi:calendar-clock"
+                  span.fbrm
+                    span.fbrt
+                      b | Furnace filter
+                    span.fbrs | 2 automations, 1 script, 2 helpers
+                  span.fbrx
+                    span.fbtag.fbtag-blue | Function
+                  span.fbra
+                    button.fbb.fbb-text data-act="lm-one" data-lid="furnace_filter" type="button"
+                      ha-icon icon="mdi:format-list-bulleted"
+                      span | What has it
+                    button.fbb.fbb-icon aria-label="More for Furnace filter" data-act="lm-more" data-lid="furnace_filter" title="More for Furnace filter" type="button"
+                      ha-icon icon="mdi:dots-vertical"
+                div.fbrow.lmrow data-key="lbl-garage"
+                  span.fbrl
+                    ha-icon icon="mdi:garage-lock"
+                  span.fbrm
+                    span.fbrt
+                      b | Garage
+                    span.fbrs | 3 automations, 1 script, 2 helpers
+                  span.fbrx
+                    span.fbtag.fbtag-blue | Function
+                  span.fbra
+                    button.fbb.fbb-text data-act="lm-one" data-lid="garage" type="button"
+                      ha-icon icon="mdi:format-list-bulleted"
+                      span | What has it
+                    button.fbb.fbb-icon aria-label="More for Garage" data-act="lm-more" data-lid="garage" title="More for Garage" type="button"
+                      ha-icon icon="mdi:dots-vertical"
+                div.fbrow.lmrow data-key="lbl-morning"
+                  span.fbrl
+                    ha-icon icon="mdi:airplane"
+                  span.fbrm
+                    span.fbrt
+                      b | Morning
+                    span.fbrs | 2 automations, 1 script, 2 helpers
+                  span.fbrx
+                    span.fbtag.fbtag-blue | Function
+                  span.fbra
+                    button.fbb.fbb-text data-act="lm-one" data-lid="morning" type="button"
+                      ha-icon icon="mdi:format-list-bulleted"
+                      span | What has it
+                    button.fbb.fbb-icon aria-label="More for Morning" data-act="lm-more" data-lid="morning" title="More for Morning" type="button"
+                      ha-icon icon="mdi:dots-vertical"
   div.modal hidden

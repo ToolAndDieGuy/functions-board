@@ -17,6 +17,8 @@ test('sync', async ({ browser }) => {
   }
   const A = await session(browser, 'owner'), B = await session(browser, 'owner');
   await A.page.goto(BASE + '/functions'); await B.page.goto(BASE + '/functions');
+  // (0.37.0) each opens on Home: both open the first function, as two people would
+  await fbq(A.page, '.fns .fn').first().click(); await fbq(B.page, '.fns .fn').first().click();
   await fbq(A.page, '.nodes .node').first().waitFor({ timeout: 20000 });
   await fbq(B.page, '.nodes .node').first().waitFor({ timeout: 20000 });
   await A.page.waitForTimeout(3000);

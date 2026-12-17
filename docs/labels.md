@@ -12,13 +12,15 @@ Every label in your home and what has it, in one place. [All the documentation](
 
 ## Opening it
 
-**Labels** in the list's Tools. Every label is listed with what has it, counted by kind: automations, scripts,
+**Labels** in the left column opens a page. The list, a label, its merge and its delete each have an address of their
+own (`/-/labels`, `/-/labels/<label>`, `…/merge`, `…/delete`), so the browser's Back goes up a view and a link can
+point at one label. Every label is listed with what has it, counted by kind: automations, scripts,
 scenes, helpers, other entities, devices and areas ("3 automations, 1 helper, 2 devices"). **Find a label** narrows
 the list by name. A function's label is marked **Function**.
 
 Home Assistant's own Labels page (Settings → Areas, labels & zones → Labels) shows one kind at a time; this shows
-them all together. A label's name, icon and color stay Home Assistant's: **More → Home Assistant's Labels page**
-opens it.
+them all together. A label's name, icon and color stay Home Assistant's: **Home Assistant's Labels page**, at the
+top of the list and under each label's **More**, opens it.
 
 ## Labels alike by name
 
@@ -37,7 +39,8 @@ it only when nothing does and nothing has it at that moment.
 
 ## A label's holders
 
-**What has it** on a label opens everything that has it, grouped by kind.
+**What has it** on a label opens everything that has it, grouped by kind. **Every label**, at the top, goes back to
+the list.
 
 - **Take it off**: tick what to take it off, then **Take the label off**.
 - **Add it to more**: pick entities, devices or areas with Home Assistant's own picker, then **Add**. A floor or a

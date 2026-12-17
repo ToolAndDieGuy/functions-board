@@ -1,5 +1,5 @@
 /*!
- * Functions board v0.36.12 for Home Assistant
+ * Functions board v0.37.0 for Home Assistant
  *
  * One page per "function": every automation, script, helper and device that makes one job work,
  * grouped by a Home Assistant label and wired together from their own configs.
@@ -13,7 +13,7 @@
  */
 import { VERSION, STR, T, setLang, morph } from './lib/index.js';
 import { FunctionsBoard } from './board-core.js';
-import { mixParts } from './ui/mix.js';
+import { mixParts, traceParts } from './ui/mix.js';
 import { listPart } from './ui/list.js';
 import { functionsPart } from './ui/functions.js';
 import { managerPart } from './ui/manager.js';
@@ -34,6 +34,10 @@ import { tunePart } from './ui/tune.js';
 import { healthPart } from './ui/health.js';
 import { causePart } from './ui/cause.js';
 import { sectionsPart } from './ui/sections.js';
+import { homePart } from './ui/home.js';
+import { outlinePart } from './ui/outline.js';
+import { timelinePart } from './ui/timeline.js';
+import { inspectorPart } from './ui/inspector.js';
 import { labelsPart } from './ui/labels.js';
 
 const loaded = customElements.get('functions-board');
@@ -65,6 +69,10 @@ if (loaded && !loaded.__fbLoader) {
     ['cause', causePart],
     ['sections', sectionsPart],
     ['labels', labelsPart],
+    ['home', homePart],
+    ['outline', outlinePart],
+    ['timeline', timelinePart],
+    ['inspector', inspectorPart],
   ]);
   FunctionsBoard.VERSION = VERSION;
   // (for the drawing test, tests/board/draw.test.js)
@@ -72,6 +80,9 @@ if (loaded && !loaded.__fbLoader) {
   // the words, so a translation can be tried from the browser console: add a table, e.g.
   // customElements.get('functions-board').STR.de = { ... }, and the page switches at its next update
   FunctionsBoard.STR = STR;
+  // the trace (ui/mix.js): FunctionsBoard.trace((from, to, method) => …, board) reports every call from one part of
+  // the board into another until the function it returns is called; for tests, and for finding out what a click reaches
+  FunctionsBoard.trace = (sink, board) => traceParts(FunctionsBoard, sink, board);
   if (!customElements.get('functions-board')) {
     customElements.define('functions-board', FunctionsBoard);
   } else if (customElements.get('functions-board').__fbLoader) {

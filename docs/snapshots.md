@@ -6,7 +6,7 @@ few steps and snapshots for the rest, anything the board did can be taken back. 
 - [Undo and Redo](#undo-and-redo)
 - [What a snapshot holds](#what-a-snapshot-holds)
 - [When snapshots are taken](#when-snapshots-are-taken)
-- [The Snapshots dialog](#the-snapshots-dialog)
+- [The Snapshots page](#the-snapshots-page)
 - [Taking a named snapshot](#taking-a-named-snapshot)
 - [How many are kept](#how-many-are-kept)
 - [Putting one back](#putting-one-back)
@@ -20,9 +20,9 @@ this session. Point at Undo to see what it will undo ("Undo: Turn off Garage: le
 
 Almost everything the board does is a step:
 
-- moving boxes, frames and notes; Auto-arrange; changing the direction; making and changing sections; pins in Tune;
+- moving boxes, frames and notes; Auto-arrange; changing the direction; making and changing sections; pins in Edit;
 - making, renaming, hiding and deleting functions; adding and removing pieces; an import;
-- saving from Tune, the arrow editor, the notification builder, recipes and Template Studio;
+- saving from Edit, the arrow editor, the notification builder, recipes and Template Studio;
 - Pause, Resume and turning an automation off or on;
 - Replace; making a version active; putting a snapshot back;
 - deleting automations, scripts, scenes and helpers;
@@ -88,14 +88,14 @@ Assistant couldn't write (the disk full or read-only) isn't said to be kept: the
 Snapshots are kept in the integration's shared store. A board set up to keep its data per person takes none; there,
 Undo is the way back.
 
-## The Snapshots dialog
+## The Snapshots page
 
-**Tools → Snapshots** at the foot of the function list. At the top, a box to name one and **Take** it. Then three
+**Snapshots** in the left column opens a page (its address ends `/-/snapshots`, so it can be bookmarked). At the top, a box to name one and **Take** it. Then three
 groups, newest first:
 
 - **Named**: the ones you took ("3 of 25").
-- **Before a change**: each saying what it came before ("Before saving an automation", "Before deleting a helper",
-  "Before turning automations on or off").
+- **Before a change**: each saying what it came before, and the function that was open ("Before saving an automation
+  in Garage", "Before deleting a helper", "Before turning automations on or off").
 - **On opening**.
 
 Each row has its time, its size, **Put back…**, and a delete button, which asks in the row itself ("Delete *Before
@@ -121,13 +121,19 @@ of each. Named snapshots are never pruned.
 
 ## Putting one back
 
-**Put back…** (Full manager) compares the snapshot with how things are now ("Comparing it with how things are now…")
+**What changed since…** on a snapshot (putting back needs Full manager) opens the snapshot at an address of its own (`/-/snapshots/<id>`; **Back** is the list
+again) and compares the snapshot with how things are now ("Comparing it with how things are now…")
 and says, in words:
 
 - what **changed since** (ticked): put back as it was;
 - what's **gone since** (ticked): made again;
 - what was **added since** (not ticked): tick it to delete it;
 - what was labelled or filed under something since: taken off.
+
+Each row names the piece (an entity by its name, with its id) and, for a setting, what changed: its labels, its name,
+its icon, its area, where it is filed. A category says what it files (of automations, of scripts, of helpers), since
+one name can be three categories. Five or more rows alike are one line ("17 pieces' settings · changed since: its
+labels") with one tick for them all; open it to tick them one by one.
 
 Only what's ticked is changed, through Home Assistant's own APIs, and a snapshot of how things are now is taken first,
 so a put-back can be put back too. **Put back N changes** does it, and says how many it put back and what couldn't be.

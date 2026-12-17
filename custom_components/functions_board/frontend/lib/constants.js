@@ -92,6 +92,19 @@ export const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => 
 export const unhtml = (s) => String(s == null ? '' : s).replace(/<[^>]+>/g, '').replace(/&(?:quot|#39|lt|gt|amp);/g, (m) => ({
   '&quot;': '"', '&#39;': "'", '&lt;': '<', '&gt;': '>', '&amp;': '&' })[m]);
 export const toList = (v) => (v == null ? [] : Array.isArray(v) ? v : [v]);
+// An MQTT trigger's own settings, wherever they are written. Home Assistant's editor writes them under options since
+// 2026.12 ({ trigger: 'mqtt', options: { topic, payload, … } }); core takes that and the older flat form
+// ({ trigger: 'mqtt', topic, … }). trigFlat(t) is the trigger read flat: the same object for a flat one or any other
+// trigger, and one flat copy per options-form trigger (the same one each time it's asked for), so everything that reads
+// a trigger's topic reads both forms. Reading only: nothing is written back in another form.
+const FLAT = new WeakMap();
+export function trigFlat(t) {
+  if (!t || typeof t !== 'object' || Array.isArray(t) || (t.trigger || t.platform) !== 'mqtt') return t;
+  const o = t.options;
+  if (!o || typeof o !== 'object' || Array.isArray(o)) return t;
+  if (!FLAT.has(t)) FLAT.set(t, Object.assign({}, o, t));
+  return FLAT.get(t);
+}
 export const uid = () => Math.random().toString(36).slice(2, 10);
 // a label colour goes into a style attribute: only a hex colour or a theme colour name gets through
 export const cssColor = (c) => {

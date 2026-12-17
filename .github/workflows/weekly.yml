@@ -58,7 +58,7 @@ jobs:
           enable-cache: true
           cache-dependency-glob: tests/setup.sh
       - name: System libraries
-        run: sudo apt-get update && sudo apt-get install -y libturbojpeg0 || sudo apt-get install -y libturbojpeg
+        run: (sudo apt-get update || echo "apt-get update failed in part, going on with the lists there are") && (sudo apt-get install -y libturbojpeg0 || sudo apt-get install -y libturbojpeg)
       - name: Set up the newest Home Assistant and Playwright
         run: |
           sh tests/setup.sh && sh tests/setup.sh backend
@@ -125,7 +125,7 @@ jobs:
           enable-cache: true
           cache-dependency-glob: tests/setup.sh
       - name: System libraries
-        run: sudo apt-get update && sudo apt-get install -y libturbojpeg0 || sudo apt-get install -y libturbojpeg
+        run: (sudo apt-get update || echo "apt-get update failed in part, going on with the lists there are") && (sudo apt-get install -y libturbojpeg0 || sudo apt-get install -y libturbojpeg)
       - name: Set up the oldest supported Home Assistant and Playwright
         run: |
           sh tests/setup.sh && sh tests/setup.sh backend
@@ -176,7 +176,7 @@ jobs:
           enable-cache: true
           cache-dependency-glob: tests/setup.sh
       - name: System libraries
-        run: sudo apt-get update && sudo apt-get install -y libturbojpeg0 || sudo apt-get install -y libturbojpeg
+        run: (sudo apt-get update || echo "apt-get update failed in part, going on with the lists there are") && (sudo apt-get install -y libturbojpeg0 || sudo apt-get install -y libturbojpeg)
       - name: Set up (the pinned Home Assistant), Playwright, the backend venv
         run: |
           sh tests/setup.sh all
@@ -213,7 +213,7 @@ jobs:
           enable-cache: true
           cache-dependency-glob: tests/setup.sh
       - name: System libraries
-        run: sudo apt-get update && sudo apt-get install -y libturbojpeg0 || sudo apt-get install -y libturbojpeg
+        run: (sudo apt-get update || echo "apt-get update failed in part, going on with the lists there are") && (sudo apt-get install -y libturbojpeg0 || sudo apt-get install -y libturbojpeg)
       - name: Set up (the pinned Home Assistant), Playwright, the backend venv
         run: |
           sh tests/setup.sh all
@@ -363,7 +363,7 @@ jobs:
           enable-cache: true
           cache-dependency-glob: tests/setup.sh
       - name: System libraries
-        run: sudo apt-get update && sudo apt-get install -y libturbojpeg0 || sudo apt-get install -y libturbojpeg
+        run: (sudo apt-get update || echo "apt-get update failed in part, going on with the lists there are") && (sudo apt-get install -y libturbojpeg0 || sudo apt-get install -y libturbojpeg)
       - name: Set up (the pinned Home Assistant) and Playwright
         run: |
           npm ci --no-audit --no-fund

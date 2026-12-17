@@ -5,6 +5,42 @@ export const problemsPart = {
        part: problems: problems and saved checks: counting, the drawer, dismissing, replaying checks Owns _probs,
        _checkRes, _probScanning, _chkEdit (PARTS): only its own methods use them; the other parts ask its methods.
        ====================================================================================================== */
+    // what this part plugs into the board (core's _plugs() says what each piece is for)
+    plug() {
+      return {
+        state: () => { this._probs = new Map(); this._checkRes = new Map(); },
+        // problems and saved checks
+        actions: {
+          'chk-save': () => { this._checkSaveDlg(); },
+          'chk-save-go': () => { this._checkSaveGo(); },
+          'chk-run': (el) => { this._runChecks(this._data.ui.current, el.dataset.id ? [el.dataset.id] : null, true); },
+          'chk-replay': (el) => { this._checkReplay(el.dataset.id); },
+          'chk-del': (el) => { this._checkDel(el.dataset.id); },
+          'chk-edit': (el) => { this._checkEditDlg(el.dataset.id); },
+          'chk-edit-go': () => { this._checkEditGo(); },
+          'chk-st-up': (el) => { this._checkEditMove(+el.dataset.i, -1); },
+          'chk-st-down': (el) => { this._checkEditMove(+el.dataset.i, 1); },
+          'chk-st-del': (el) => { this._checkEditDrop('steps', +el.dataset.i); },
+          'chk-x-del': (el) => { this._checkEditDrop('expect', +el.dataset.i); },
+          'chk-x-add': () => { this._checkEditAdd(); },
+          'chk-export': (el) => { this._checkExport(el.dataset.id); },
+          'chk-copy': () => { this._checkCopy(); },
+          'chk-import': () => { this._checkImportDlg(); },
+          'chk-import-go': () => { this._checkImportGo(); },
+          'problems': (el) => { if (this._dw.state && this._dw.state.mode === 'problems' && !this._dw.state.dismissed && !el.closest('.drawer')) this._closeDrawer(); else this._openProblems(); },
+          'pdis-list': (el) => { if (this._dw.state && this._dw.state.mode === 'problems' && this._dw.state.dismissed && !el.closest('.drawer')) this._closeDrawer(); else this._openProblems(true); },
+          'prob-more': (el) => { this._probMoreMenu(el); },
+          'pdis': (el) => { this._probDismiss(el.dataset.k, 'off'); },
+          'pdis-back': (el) => { this._probDismiss(el.dataset.k, 'back'); },
+          'pdis-ever': (el) => { this._probDismiss(el.dataset.k, 'ever'); },
+          'pdis-unever': () => { this._probDismiss(null, 'unever'); },
+          'prob-go': (el) => { const k = el.dataset.key; if (this._model && this._model.nodes.has(k)) { this._select(k); this._centerOn(k); } },
+          'prob-open': (el) => { const n = this._model && this._model.nodes.get(el.dataset.key); if (n) this._openItem(n); },
+          'pquiet-days': (el) => { this._setQuietDays(+el.dataset.v); },
+          'pquiet-off': (el) => this._quietTurnOff(el.dataset.key),
+        },
+      };
+    },
     _checkCompact() {
       // narrow board (phone, small dashboard column): the list becomes a drawer over the board, closed by default.
       // A detached or hidden board reports width 0: that says nothing about its size, so keep the mode.
@@ -14,8 +50,14 @@ export const problemsPart = {
       if (c === !!this._compact) { this._barRoom(); return; }
       this._compact = c; this._listOpen = false; this._legendOpen = false;
       this._$.board.classList.toggle('compact', c);
+      // (0.37.0) a narrow board has its own choice of board or list
+      if (this._data) this._olApply();
       this._placeUndo(c);
       this._barRoom();
+      // (0.37.0) a narrow board's panel is a sheet; a wide one's is beside the board
+      this._inspWidth();
+      // what is lit keeps to the board the drawer leaves, at this width too
+      this._clock.frame('litfit', () => this._fitLitbar());
       this._renderList(); this._renderLegend();
       if (this._model && this._data) {
         // the board changed size class (window resized, phone rotated): use that size's own view
@@ -78,22 +120,19 @@ export const problemsPart = {
       return out;
     },
     _renderChecks(soft) {
-      const box = this._$.drawer.querySelector('.sbchk'), g = this._sbx;
+      // (0.37.0) the function's Checks tab lists them too
+      this._checksDraw();
+      // (0.37.0) in the sandbox they are a tab of their own, beside the timeline, with their number on it (Save as a
+      // check is also beside Undo, under what was just done)
+      const d = this._$.drawer, box = d.querySelector('.sbchk'), g = this._sbx;
       if (!box || !g) return;
-      const label = g.label, list = this._ver ? [] : this._checksOf(label), have = this._checkRes.get(label) || {}, res = have.res || new Map();
-      const can = !this._ver && !!g.rec && g.rec.steps.length > 0, sig = [list.length, can, have.at || 0].join('|');
+      const label = g.label, list = this._ver ? [] : this._checksOf(label), have = this._checkRes.get(label) || {};
+      const can = !this._ver && !!g.rec && g.rec.steps.length > 0, sig = [list.map((c) => c.id + c.name).join(), can, have.at || 0].join('|');
+      const tab = d.querySelector('.sbtabs [data-tab="chk"]');
+      if (tab) { tab.hidden = !!this._ver; const n = tab.querySelector('.fbn'); if (n) { n.textContent = list.length || ''; n.hidden = !list.length; } }
       if (soft && box.dataset.sig === sig) return;
       box.dataset.sig = sig;
-      const mark = (c) => {
-        const r = res.get(c.id);
-        if (r) {
-          if (r.unsure) return `<span class="ckst unsure" title="${esc(r.unsure)}">?</span>`;
-          return r.ok ? `<span class="ckst ok" title="${T('chk_passes')}">&#10003;</span>` : `<span class="ckst bad" title="${T('chk_fails')}">&#10005;</span>`;
-        }
-        return `<span class="ckst muted" title="${T('chk_not_run')}">·</span>`;
-      };
-      const ckRow = (c) => `<div class="ckrow" data-id="${esc(c.id)}">${mark(c)}<span class="ckname" title="${esc(c.steps.map((x) => unhtml(this._chkStepText(x))).join(' → '))}">${esc(c.name)}</span><button class="ib" data-act="chk-run" data-id="${esc(c.id)}" title="${T('chk_run_t')}"><ha-icon icon="mdi:play-circle-outline"></ha-icon></button><button class="ib" data-act="chk-replay" data-id="${esc(c.id)}" title="${T('chk_replay_t')}"><ha-icon icon="mdi:movie-open-play-outline"></ha-icon></button><button class="ib" data-act="chk-edit" data-id="${esc(c.id)}" title="${T('chk_edit_t')}"><ha-icon icon="mdi:pencil-outline"></ha-icon></button><button class="ib" data-act="chk-export" data-id="${esc(c.id)}" title="${T('chk_export_t')}"><ha-icon icon="mdi:export-variant"></ha-icon></button><button class="ib" data-act="chk-del" data-id="${esc(c.id)}" title="${T('chk_del_t')}"><ha-icon icon="mdi:delete-outline"></ha-icon></button></div>`;
-      this._put(box, this._ver ? '' : `<div class="ckhead"><span>${P('chk_n', list.length)}</span>${list.length ? `<button class="ib" data-act="chk-run" title="${T('chk_run_all_t')}"><ha-icon icon="mdi:play-box-multiple-outline"></ha-icon></button>` : ''}<button class="chip" data-act="chk-save"${can ? '' : ' disabled'} title="${can ? T('chk_save_t') : T('chk_save_none')}"><ha-icon icon="mdi:content-save-check-outline"></ha-icon>${T('chk_save')}</button><button class="ib" data-act="chk-import" title="${T('chk_import_t')}"><ha-icon icon="mdi:import"></ha-icon></button></div>${list.map(ckRow).join('')}`);
+      this._put(box, this._ver ? '' : this._checksHtml(label, { sandbox: true, can }));
     },
     _checkSaveDlg() {
       const g = this._sbx;
@@ -141,6 +180,8 @@ export const problemsPart = {
     },
     _checksSoon(label) { this._clock.after('checks', 400, () => this._runChecks(label)); },
     _clearCheckRes(label) { this._checkRes.delete(label); },
+    // how each of a function's checks did on the configs as they are (check id → result), for the Checks tab
+    _checkResOf(label) { const h = this._checkRes.get(label); return (h && h.res) || new Map(); },
     _checkCovered(label, k) {
       if (!k.startsWith('c_')) return true;
       const ci = k.indexOf('|check:'), cid = ci > 0 ? k.slice(ci + 7) : '';
@@ -343,6 +384,7 @@ export const problemsPart = {
       this._checkRes.set(label, rec);
       this._applyCheckProblems(label);
       if (this._sbx && this._sbx.label === label) this._renderChecks();
+      else this._checksDraw();
       return sum(rec);
     },
     _checkProblems(label) {
@@ -368,6 +410,8 @@ export const problemsPart = {
       this._noteProblems(label, m.problems);
       this._renderHeader();
       if (this._dw.state && this._dw.state.mode === 'problems') this._openProblems(!!this._dw.state.dismissed);
+      // (0.37.0) the count on the function's Problems tab follows, whichever of its tabs shows
+      else this._inspFnRefresh();
     },
     // a check played in the sandbox, step by step on the board: its states, its clock, its steps, its answers
     async _checkReplay(id) {
@@ -629,10 +673,15 @@ export const problemsPart = {
         : dismissed && !this._ver && qState.hidden.length
           ? `<div class="pquiet"><div class="pqhead"><b><ha-icon icon="mdi:sleep"></ha-icon>${T('pq_head')}</b></div>${qState.hidden.map((q) => qRow(q, true)).join('')}</div>`
           : '';
+      // (0.37.0) its templates that haven't been true in a while (Home health's, read in the background when not known)
+      const trueSec = !dismissed && !this._ver ? this._hhTrueProbHtml(label) : '';
+      if (!dismissed && !this._ver) this._hhTruePrime();
       const emptyMsg = dismissed ? (qState.hidden.length ? '' : `<div class="muted pad">${T('prob_none_dismissed')}</div>`) : `<div class="muted pad">${T('prob_none')}</div>`;
       const home = !dismissed && !this._ver ? `<div class="pother"><button class="lnk" data-act="hh-open"><ha-icon icon="mdi:heart-pulse"></ha-icon>${T('prob_home_health')}</button></div>` : '';
-      this._put(d, `<div class="dhead"><span class="dtitle">${dismissed ? T('prob_dismissed_title', { fnName: esc(this._fnName(label)) }) : T('prob_title', { fnName: esc(this._fnName(label)) })}</span>${helpBtn('problems', T('prob_chip_h'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>`
-        + `<div class="probs"><div class="vnote">${dismissed ? T('prob_dismissed_note') : T('prob_note')}</div>${ps.length ? ps.map(probRow).join('') : emptyMsg}${other ? `<div class="pother">${other}</div>` : ''}${quietSec}${home}</div>`);
+      // (0.37.0) Problems is a tab of the function's own panel, under the function's name
+      this._put(d, `<div class="dhead"><span class="dtitle">${dismissed ? T('prob_dismissed_title', { fnName: esc(this._fnName(label)) }) : esc(this._fnName(label))}</span>${helpBtn('problems', T('prob_chip_h'))}${btn({ kind: 'icon', act: 'close', icon: 'mdi:close', label: T('close') })}</div>`
+        + this._inspFnBarHtml('problems')
+        + `<div class="probs"><div class="vnote">${dismissed ? T('prob_dismissed_note') : T('prob_note')}</div>${ps.length ? ps.map(probRow).join('') : emptyMsg}${other ? `<div class="pother">${other}</div>` : ''}${quietSec}${trueSec}${home}</div>`);
       this._fitLitbar && this._fitLitbar();
     },
 

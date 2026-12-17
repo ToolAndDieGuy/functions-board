@@ -75,6 +75,8 @@ def async_register(hass: HomeAssistant) -> None:
         ws_diagnostics,
         ws_template_parse,
         ws_template_env,
+        ws_template_watch,
+        ws_template_watch_dismiss,
     ):
         websocket_api.async_register_command(hass, handler)
 
@@ -843,3 +845,37 @@ async def ws_snapshot_current(hass: HomeAssistant, connection: websocket_api.Act
     board = _board(hass)
     checks = board.checks.by_label if board.checks else {}
     connection.send_result(msg["id"], {"items": await _snaps(hass).own_items(board.data, checks, set(msg["entity_ids"]))})
+
+
+@websocket_api.websocket_command({vol.Required("type"): "functions_board/template_watch"})
+@websocket_api.require_admin
+@callback
+def ws_template_watch(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """When templates were last true, as far as the integration has listened (tplwatch.py), and what was dismissed."""
+    watch = _board(hass).tplwatch
+    connection.send_result(msg["id"], watch.seen() if watch else {"now": 0, "since": 0, "sensors": {}, "autos": {}, "dismissed": {}})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "functions_board/template_watch_dismiss",
+        vol.Required("key"): vol.All(str, vol.Length(min=1, max=300)),
+        # "week": ask again at a month; "month": until the template is edited; left out: bring it back
+        vol.Optional("level"): vol.In(("week", "month")),
+        vol.Optional("sig", default=""): vol.All(str, vol.Length(max=64)),
+        vol.Optional("client", default=""): CLIENT,
+    }
+)
+@websocket_api.require_admin
+@callback
+def ws_template_watch_dismiss(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """Dismiss a template that hasn't been true in a while, or bring one back. Shared by every board."""
+    board = _board(hass)
+    if not board.tplwatch:
+        connection.send_error(msg["id"], "not_ready", "Not set up")
+        return
+    if why := board.tplwatch.dismiss(msg["key"], msg.get("level"), msg["sig"]):
+        connection.send_error(msg["id"], why, "That can't be dismissed")
+        return
+    board.notify(hass, {"what": "tplwatch", "client": msg["client"]})
+    connection.send_result(msg["id"], {"dismissed": board.tplwatch.data["dismissed"]})

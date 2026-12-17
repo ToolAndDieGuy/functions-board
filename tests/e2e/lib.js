@@ -46,6 +46,8 @@ async function session(browser, who = 'owner', opts = {}) {
     ctx.close = async (...a) => { hooks.open = hooks.open.filter((c) => c !== ctx); await stopTrace(ctx).catch(() => {}); return close(...a); };
   }
   await ctx.addInitScript((a) => { try { if (!localStorage.getItem('hassTokens')) localStorage.setItem('hassTokens', JSON.stringify(a)); } catch (e) {} }, auth(who));
+  // the sandbox's controls all at once, as the tests reach each row (a person's default is one thing at a time)
+  if (!opts.sbxOne) await ctx.addInitScript(() => { window.__fbSbxAll = true; });
   const page = await ctx.newPage();
   page.logs = [];
   page.sent = [];
@@ -155,12 +157,11 @@ async function freshBoard(browser, opts = {}) {
 async function importAll(page) {
   await page.goto(BASE + '/functions');
   await fbq(page, '.empty.wel [data-act="import"]').click();
-  await fbq(page, '.modal [data-act="mgr-import-one"]').first().waitFor({ timeout: 20000 });
-  await fbq(page, '.modal [data-act="mgr-selall"]').click();
-  await fbq(page, '.modal [data-act="mgr-import-sel"]').click();
+  await fbq(page, '.page [data-act="mgr-import-one"]').first().waitFor({ timeout: 20000 });
+  await fbq(page, '.page [data-act="mgr-selall"]').click();
+  await fbq(page, '.page [data-act="mgr-import-sel"]').click();
   await until(async () => (await board(page).evaluate((el) => !(el._mgr && el._mgr.busy) && (el._data.functions || []).length)), 15000);
   await page.waitForTimeout(800);
-  await fbq(page, '.modal [data-act="modal-cancel"]').first().click().catch(() => {});
   await page.waitForTimeout(500);
 }
 
@@ -170,24 +171,40 @@ async function openFn(page, re) {
   const l = labels.find((x) => re.test(x.name));
   if (!l) throw new Error('no label matching ' + re);
   await board(page).evaluate((el, id) => el._open(id), l.label_id);
-  await fbq(page, '.nodes .node').first().waitFor({ timeout: 15000 });
+  // (the boxes are there under the list too, where a narrow board opens on it: 0.37.0)
+  await fbq(page, '.nodes .node').first().waitFor({ state: 'attached', timeout: 15000 });
   await page.waitForTimeout(600);
   return l.label_id;
 }
 
-// 0.24.0: the box's bar keeps Edit, Tune, Runs or History and More; the rest is in More's menu. barAct runs a box's
-// action wherever it is (the bar in the sandbox keeps its own); barItem says if it's offered and if it's off, and
-// closes the menu it opened.
+// (0.37.0, the rebuild's fourth phase) A box's actions are the panel's: its buttons (Edit and the one or two used
+// most), its tabs (Tune, History, Uses) and its More. barAct runs a selected box's action wherever it is; barItem says
+// if it's offered and if it's off, and closes the menu it opened. Both open the panel for the selection first, as the
+// click that selected the box would have (under the Sandbox lens the box's actions are at the top of the sandbox).
+const TAB_OF = { tune: 'tune', 'runs-item': 'history', impact: 'uses' };
+async function panelFor(page) {
+  await board(page).evaluate((b) => b._inspShow());
+  await fbq(page, '.drawer .ibar, .drawer .ibarh').first().waitFor({ state: 'attached', timeout: 8000 });
+}
 async function barAct(page, act) {
-  const here = fbq(page, `.nodebar [data-act="${act}"]`);
+  await panelFor(page);
+  if (TAB_OF[act]) return fbq(page, `.drawer .itabs [data-act="insp-tab"][data-v="${TAB_OF[act]}"]`).first().click();
+  const here = fbq(page, `.drawer .iacts [data-act="${act}"]`);
   if (await here.count()) return here.first().click();
-  await fbq(page, '.nodebar [data-act="node-more"]').click();
+  await fbq(page, '.drawer .iacts [data-act="node-more"]').click();
   await fbq(page, `.menu [data-act="${act}"]`).first().click();
 }
+// a selected box's More menu, opened
+async function moreMenu(page) {
+  await panelFor(page);
+  await fbq(page, '.drawer .iacts [data-act="node-more"]').click();
+}
 async function barItem(page, act) {
-  const here = fbq(page, `.nodebar [data-act="${act}"]`);
+  await panelFor(page);
+  if (TAB_OF[act]) return { count: await fbq(page, `.drawer .itabs [data-act="insp-tab"][data-v="${TAB_OF[act]}"]`).count(), disabled: false };
+  const here = fbq(page, `.drawer .iacts [data-act="${act}"]`);
   if (await here.count()) return { count: await here.count(), disabled: await here.first().isDisabled() };
-  const more = fbq(page, '.nodebar [data-act="node-more"]');
+  const more = fbq(page, '.drawer .iacts [data-act="node-more"]');
   if (!(await more.count())) return { count: 0, disabled: false };
   await more.click();
   const it = fbq(page, `.menu [data-act="${act}"]`), r = { count: await it.count(), disabled: (await it.count()) ? await it.first().isDisabled() : false };
@@ -195,4 +212,4 @@ async function barItem(page, act) {
   return r;
 }
 
-module.exports = { hooks, suiteOf, stopTrace, chromium, BASE, STATE, SHOTS, auth, session, ws, svc, states, ready, fbq, board, barAct, barItem, sleep, until, suite, reset, freshBoard, importAll, openFn };
+module.exports = { hooks, suiteOf, stopTrace, chromium, BASE, STATE, SHOTS, auth, session, ws, svc, states, ready, fbq, board, barAct, barItem, panelFor, moreMenu, sleep, until, suite, reset, freshBoard, importAll, openFn };

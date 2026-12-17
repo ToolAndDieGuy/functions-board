@@ -45,7 +45,7 @@ async function setup(browser) {
   await rest(page);
   await page.goto(BASE + '/functions');
   await fbq(page, '.empty.wel [data-act="import"]').click();
-  await fbq(page, '.modal [data-act="mgr-import-one"]').first().waitFor({ timeout: 20000 });
+  await fbq(page, '.page [data-act="mgr-import-one"]').first().waitFor({ timeout: 20000 });
   const cands = await el(page, (b) => b._mgr.cands.map((c) => ({ name: c.name, icon: c.icon, color: c.color, members: c.members })));
   // the import finds Away mode and Garage as one group (Secure the house calls Close garage); the demo keeps them apart
   const groups = [];
@@ -57,7 +57,7 @@ async function setup(browser) {
   }
   for (const g of groups) await el(page, (b, g) => b._importGroup(g.name, g.icon, g.color, g.ids, false, null), g);
   await page.waitForTimeout(1500);
-  await fbq(page, '.modal [data-act="modal-cancel"]').first().click().catch(() => {});
+  await el(page, (b) => { if (b._page) b._leavePage(); });
   const entries = await ws(page, { type: 'config_entries/get', domain: 'functions_board' });
   const flow = await api(page, 'POST', 'config/config_entries/options/flow', { handler: entries[0].entry_id });
   await api(page, 'POST', 'config/config_entries/options/flow/' + flow.flow_id, { mode: 'full', card: false });
@@ -201,13 +201,15 @@ const caption = (page, text) => page.evaluate((t) => {
     console.log('   test', key, 'k=' + (await el(page, (b) => b._view.k.toFixed(2))));
     await clickNode(key);
     await page.waitForTimeout(500);
-    if (!(await fbq(page, '.nodebar [data-act="node-more"]').first().isVisible())) {
+    // (0.37.0: a box's actions are in its panel, which the click opened)
+    await fbq(page, '.drawer .iacts').first().waitFor({ timeout: 5000 }).catch(() => {});
+    if (!(await fbq(page, '.drawer .iacts [data-act="node-more"]').first().isVisible())) {
       await page.screenshot({ path: path.join(OUT, 'fail.png') });
       console.log('no Test after clicking', key, JSON.stringify(await el(page, (b, k) => ({ sel: b._sel, lit: !!b._lit, at: (() => { const r = b._els.get(k).getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; })() }), key)));
     }
     // (0.24.0: Test is in the box's More menu)
-    await clickSel('.nodebar [data-act="node-more"]', 300);
-    await clickSel('.menu [data-act="test"]', 500);
+    if (await fbq(page, '.drawer .iacts [data-act="test"]').count()) await clickSel('.drawer .iacts [data-act="test"]', 500);
+    else { await clickSel('.drawer .iacts [data-act="node-more"]', 300); await clickSel('.menu [data-act="test"]', 500); }
     await fbq(page, '.modal .tdlg').waitFor({ timeout: 5000 });
     await page.waitForTimeout(500);
     if (opt.pick) { await clickSel(`.modal .tchoice [data-act="test-pick"]:has-text("${opt.pick}")`, 450); await page.waitForTimeout(400); }
@@ -240,7 +242,7 @@ const caption = (page, text) => page.evaluate((t) => {
     mark('start');
     await caption(page, 'New: a <b>Sandbox</b>. Try a function out on a copy of its states.<br>Nothing it does reaches your home.');
     await page.waitForTimeout(3800);
-    await clickSel('.tools [data-act="sandbox"]', 900);
+    await clickSel('.tools [data-act="lens"][data-v="sandbox"]', 900);
     await fbq(page, '.modal .sbxdlg').waitFor({ timeout: 5000 });
     await caption(page, null);
     await page.waitForTimeout(3600);
@@ -341,7 +343,7 @@ const caption = (page, text) => page.evaluate((t) => {
 
   // 5: the debugger looks back over the last 15 minutes: why did the alarm arm?
   await caption(page, '<b>Debug</b> shows what happened and what caused it.');
-  await clickSel('[data-act="debug"]', 800);
+  await clickSel('[data-act="lens"][data-v="history"]', 800);
   await until(() => el(page, (b) => b._dbg && b._dbg.entries && b._dbg.entries.length), 8000);
   await frame(null, 1.0, 40);
   await page.waitForTimeout(2600);

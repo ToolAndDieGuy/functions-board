@@ -1,4 +1,7 @@
-import { P, T, btn, dialog, dialogFoot, errText, esc, homeYaml, restorePlan, restoreApply, restoreStale, row, section } from '../lib/index.js';
+import { P, T, btn, canon, page, dialogFoot, errText, esc, homeYaml, restorePlan, restoreApply, restoreStale, row, section } from '../lib/index.js';
+
+// nothing, an empty list and an empty map are the same setting; a list in any order is the same list
+const norm0 = (v) => (v == null || (Array.isArray(v) && !v.length) || (typeof v === 'object' && !Array.isArray(v) && !Object.keys(v).length) ? null : Array.isArray(v) ? v.slice().sort() : v);
 
 // how many automatic snapshots of a kind to keep: the choices offered (the one set now is added when it's another)
 const SNAP_KEEPS = [1, 2, 3, 5, 10, 15, 20, 30, 50, 100];
@@ -15,12 +18,44 @@ export const snapsPart = {
        Owns _snr (PARTS): { view: 'list' | 'plan', list, policy, usage, busy, err, draft, delId, all, ret, id,
        when, plan }.
        ====================================================================================================== */
-    async _snapOpen() {
-      const r = { view: 'list', list: null, policy: null, usage: null, busy: false, err: '', draft: '', delId: null, all: {}, ret: null };
-      this._snr = r;
+    // what this part plugs into the board (core's _plugs() says what each piece is for)
+    plug() {
+      return {
+        state: () => { this._snr = null; },
+        actions: {
+          'snap-open': () => { this._snapOpen(); },
+          'snap-take': () => this._snapTake(),
+          'snap-del': (el) => { this._snapDel(el.dataset.id); },
+          'snap-del-no': () => { this._snapDelNo(); },
+          'snap-del-go': () => this._snapDelGo(),
+          'snap-all': (el) => { this._snapAll(el.dataset.grp); },
+          'snap-ret-no': () => { this._snapRetNo(); },
+          'snap-ret-go': () => this._snapRetGo(),
+          'snap-plan': (el) => { this._snapPlan(el.dataset.id); },
+          'snap-yaml': (el) => { this._snapYaml(el.dataset.id); },
+          'snap-back': () => { this._snapBack(); },
+          'snap-go': () => this._snapGo(),
+        },
+        change: (t) => this._snapsChange(t),
+        pages: { snapshots: { draw: () => this._snapPage(), title: () => ({ icon: 'mdi:camera-timer', text: T('snap_title') }), left: () => this._snapClosed() } },
+      };
+    },
+    // (0.37.0) Snapshots is a page (/-/snapshots); putting one back is an address under it (/<id>)
+    _snapOpen() { this._showPage({ page: 'snapshots', parts: [] }); return (this._snr && this._snr.loading) || Promise.resolve(); },
+    _snapPage() {
+      const [id] = this._page.parts;
+      let r = this._snr;
+      if (!r) {
+        r = this._snr = { view: 'list', list: null, policy: null, usage: null, busy: false, err: '', draft: '', delId: null, all: {}, ret: null };
+        const load = async () => {
+          try { await this._snapLoad(r); } catch (e) { if (this._snr === r) r.err = errText(e); }
+          if (this._snr === r) this._snapDraw();
+        };
+        r.loading = this._ha.quiet(load(), 'a list that can\'t be read is said on the page', null);
+      }
+      if (id && (r.view !== 'plan' || r.id !== id)) r.planning = this._ha.quiet(this._snapPlanLoad(id), 'a plan that can\'t be made is said on the page', null);
+      else if (!id && r.view === 'plan' && !r.busy) Object.assign(r, { view: 'list', err: '', plan: null });
       this._snapDraw();
-      try { await this._snapLoad(r); } catch (e) { if (this._snr === r) r.err = errText(e); }
-      if (this._snr === r) this._snapDraw();
     },
     async _snapLoad(r) {
       const res = (await this._snaps.list()) || {};
@@ -33,8 +68,7 @@ export const snapsPart = {
     _snapBack() {
       const r = this._snr;
       if (!r || r.busy) return;
-      Object.assign(r, { view: 'list', err: '', plan: null });
-      this._snapDraw();
+      this._showPage({ page: 'snapshots', parts: [] });
     },
     // when: today and yesterday in words, otherwise the date (the year only when it isn't this one)
     _snapWhen(at) {
@@ -82,7 +116,8 @@ export const snapsPart = {
       }
       // (0.24.0) an automatic one looked at again since, with nothing changed: said so (none is kept twice)
       const checked = s.reason !== 'named' && s.checked && s.checked - s.at > 60 ? T('snap_checked', { when: this._snapWhen(s.checked) }) : '';
-      const sub = [s.reason === 'named' ? this._snapWhen(s.at) : s.reason === 'write' ? this._snapCause(s.cause) : '', checked, P('snap_items', s.count || 0)].filter(Boolean).join(' · ');
+      // (0.37.0rc3) ... and where: the function that was open when the change was made
+      const sub = [s.reason === 'named' ? this._snapWhen(s.at) : s.reason === 'write' ? this._snapCause(s.cause) + (s.desc ? ' ' + T('snap_in_fn', { name: s.desc }) : '') : '', checked, P('snap_items', s.count || 0)].filter(Boolean).join(' · ');
       return row({
         key: s.id, title: esc(this._snapLabel(s)), sub: esc(sub),
         actions: [
@@ -115,9 +150,8 @@ export const snapsPart = {
     },
     _snapMB(b) { const x = (b || 0) / 1e6; return x > 0 && x < 0.1 ? T('snap_mb_small') : T('snap_mb', { n: x >= 10 ? Math.round(x) : x.toFixed(1) }); },
     _snapDraw() {
-      const r = this._snr, m = this._$.modal;
-      if (!r) return;
-      m.hidden = false;
+      const r = this._snr, m = this._$.page;
+      if (!r || !this._page || this._page.page !== 'snapshots') return;
       if (r.view === 'plan') { this._snapDrawPlan(); return; }
       const pol = r.policy || {}, u = r.usage;
       let list;
@@ -133,17 +167,14 @@ export const snapsPart = {
       const take = `<div class="snaptake"><label class="srt" for="snapname">${T('snap_name')}</label>`
         + `<input id="snapname" class="snapname" maxlength="100" value="${esc(r.draft || '')}" placeholder="${esc(T('snap_name_ph'))}"${r.busy ? ' disabled' : ''}>`
         + btn({ kind: 'secondary', act: 'snap-take', text: T('snap_take_btn'), icon: 'mdi:camera-plus-outline', disabled: r.busy }) + `</div>`;
-      m.innerHTML = dialog({ help: 'snapshots#the-snapshots-dialog',
-        cls: 'snapdlg', icon: 'mdi:camera-timer', title: T('snap_title'), lead: T('snap_lead'), wide: true,
-        body: (r.err ? `<p class="lgerr" role="alert">${esc(r.err)}</p>` : '') + take + `<div class="snaplist">${list}</div>` + space,
-        foot: dialogFoot({ cancel: 'close' }),
-      });
+      this._put(m, page({ help: 'snapshots#the-snapshots-page', cls: 'snapdlg', lead: T('snap_lead'),
+        body: (r.err ? `<p class="lgerr" role="alert">${esc(r.err)}</p>` : '') + take + `<div class="snaplist">${list}</div>` + space }));
     },
     async _snapTake() {
-      const r = this._snr, inp = this._$.modal.querySelector('.snapname');
+      const r = this._snr, inp = this._$.page.querySelector('.snapname');
       const name = inp ? inp.value.trim() : '';
       if (!r || r.busy) return;
-      if (!name) { r.draft = ''; r.err = T('snap_why_name'); this._snapDraw(); this._$.modal.querySelector('.snapname').focus(); return; }
+      if (!name) { r.draft = ''; r.err = T('snap_why_name'); this._snapDraw(); this._$.page.querySelector('.snapname').focus(); return; }
       r.draft = name; r.busy = true; r.err = '';
       this._snapDraw();
       try {
@@ -163,7 +194,7 @@ export const snapsPart = {
       if (!r || r.busy) return;
       Object.assign(r, { delId: id, ret: null, err: '' });
       this._snapDraw();
-      const go = this._$.modal.querySelector('[data-act="snap-del-go"]');
+      const go = this._$.page.querySelector('[data-act="snap-del-go"]');
       if (go) go.focus();
     },
     _snapDelNo() {
@@ -172,7 +203,7 @@ export const snapsPart = {
       const id = r.delId;
       r.delId = null;
       this._snapDraw();
-      const back = id && this._$.modal.querySelector(`[data-act="snap-del"][data-id="${id}"]`);
+      const back = id && this._$.page.querySelector(`[data-act="snap-del"][data-id="${id}"]`);
       if (back) back.focus();
     },
     async _snapDelGo() {
@@ -203,7 +234,7 @@ export const snapsPart = {
       if (!Number.isInteger(keep) || keep === was) return;
       const drop = Math.max(0, (r.list || []).filter((s) => s.reason === grp).length - keep);
       r.delId = null;
-      if (drop) { r.ret = { grp, keep, was, drop }; this._snapDraw(); const go = this._$.modal.querySelector('[data-act="snap-ret-go"]'); if (go) go.focus(); return; }
+      if (drop) { r.ret = { grp, keep, was, drop }; this._snapDraw(); const go = this._$.page.querySelector('[data-act="snap-ret-go"]'); if (go) go.focus(); return; }
       this._snapKeepSave(grp, keep);
     },
     _snapRetNo() { const r = this._snr; if (!r || r.busy) return; r.ret = null; this._snapDraw(); },
@@ -245,11 +276,15 @@ export const snapsPart = {
       } catch (e) { r.err = errText(e); this._snapDraw(); }
     },
     // ---- putting one back: what changed since, what's gone, what was added since, in words; only what's ticked
-    async _snapPlan(id) {
+    _snapPlan(id) {
+      if (!this._snr) return Promise.resolve();
+      this._showPage({ page: 'snapshots', parts: [id] });
+      return (this._snr && this._snr.planning) || Promise.resolve();
+    },
+    async _snapPlanLoad(id) {
       const r = this._snr;
       if (!r) return;
-      const meta = (r.list || []).find((s) => s.id === id);
-      Object.assign(r, { view: 'plan', id, when: meta ? this._snapWhen(meta.at) : '', plan: null, err: '' });
+      Object.assign(r, { view: 'plan', id, plan: null, err: '' });
       this._snapDraw();
       try {
         // (the registries asked now: what's there now includes what was made since the board last asked)
@@ -262,17 +297,41 @@ export const snapsPart = {
     },
     _snapStepText(s) {
       const kind = { automation: T('snap_k_automation'), script: T('snap_k_script'), scene: T('snap_k_scene'), helper: T('snap_k_helper'), entry: T('snap_k_entry'), entity: T('snap_k_entity'), device: T('snap_k_device'), area: T('snap_k_area'), label: T('snap_k_label'), category: T('snap_k_category') }[s.kind];
-      const name = s.kind === 'board' ? (s.key === 'board:data' ? T('snap_board_data') : T('snap_board_checks')) : `${kind} ${s.name}`;
-      const what = s.how === 'manual' ? (s.why === 'reused_id' ? T('snap_rs_reused') : T('snap_rs_entry_gone')) : s.change === 'added' ? (s.how === 'registry' ? T('snap_rs_labelled') : T('snap_rs_new')) : s.change === 'gone' ? T('snap_rs_gone') : T('snap_rs_changed');
-      return { name, what };
+      // (0.37.0rc3) an entity by its name, with its id; a category with what it files (one name can be three
+      // categories: of automations, of scripts, of helpers)
+      const id = s.key.slice(s.key.indexOf(':') + 1);
+      const scope = s.kind === 'category' ? { automation: T('snap_sc_automation'), script: T('snap_sc_script'), helpers: T('snap_sc_helpers') }[s.key.split(':')[1]] || '' : '';
+      const name = s.kind === 'board' ? (s.key === 'board:data' ? T('snap_board_data') : T('snap_board_checks'))
+        : s.kind === 'entity' ? `${this._boxName(id)} (${id})` : `${kind} ${s.name}${scope ? ' (' + scope + ')' : ''}`;
+      // ... and of a setting that changed, which: its labels, its name, where it is filed
+      const fields = s.change === 'changed' && s.target && s.now && (s.kind === 'entity' || s.kind === 'device' || s.kind === 'area')
+        ? ['labels', 'categories', 'name', 'icon', 'area_id'].filter((k) => (k in s.target || k in s.now) && canon(norm0(s.target[k])) !== canon(norm0(s.now[k]))) : [];
+      const fw = { labels: T('snap_f_labels'), categories: T('snap_f_categories'), name: T('snap_f_name'), icon: T('snap_f_icon'), area_id: T('snap_f_area') };
+      const what = s.how === 'manual' ? (s.why === 'reused_id' ? T('snap_rs_reused') : T('snap_rs_entry_gone')) : s.change === 'added' ? (s.how === 'registry' ? T('snap_rs_labelled') : T('snap_rs_new')) : s.change === 'gone' ? T('snap_rs_gone')
+        : fields.length ? T('snap_rs_changed_f', { what: fields.map((k) => fw[k]).join(', ') }) : T('snap_rs_changed');
+      return { name, what, kind: s.kind };
     },
     _snapDrawPlan() {
-      const r = this._snr, m = this._$.modal, full = this._full();
+      const r = this._snr, m = this._$.page, full = this._full();
       const steps = r.plan || [];
+      // (which snapshot, in words: from the list once it's read, as an address may be opened before it is)
+      const meta = (r.list || []).find((x) => x.id === r.id), when = meta ? this._snapWhen(meta.at) : '';
       const rowOf = (s, i) => {
         const { name, what } = this._snapStepText(s);
         const box = s.how === 'manual' ? '' : `<input type="checkbox" class="snaptick" data-i="${i}"${s.tick ? ' checked' : ''}${full && !r.busy ? '' : ' disabled'}>`;
         return row({ key: s.key, lead: box, title: esc(name), sub: esc(what), label: s.how !== 'manual' });
+      };
+      // (0.37.0rc3) five or more alike (the same kind of thing, the same to say of each) are one line with a tick for
+      // them all, opened to see each: one import was eighteen cards
+      const kp = { automation: T('snap_kp_automation'), script: T('snap_kp_script'), scene: T('snap_kp_scene'), helper: T('snap_kp_helper'), entry: T('snap_kp_helper'), entity: T('snap_kp_entity'), device: T('snap_kp_device'), area: T('snap_kp_area'), label: T('snap_kp_label'), category: T('snap_kp_category') };
+      const bunched = (list) => {
+        const by = new Map();
+        list.forEach((x) => { const t = this._snapStepText(x[0]), k = x[0].how === 'manual' || x[0].kind === 'board' ? 'one|' + x[1] : t.kind + '|' + t.what; if (!by.has(k)) by.set(k, { t, xs: [] }); by.get(k).xs.push(x); });
+        return [...by.entries()].map(([k, b]) => {
+          if (b.xs.length < 5) return b.xs.map(([s, i]) => rowOf(s, i)).join('');
+          const on = b.xs.filter(([s]) => s.tick).length;
+          return `<details class="snapgrp" data-key="grp|${esc(k)}"><summary><input type="checkbox" class="snaptick snapgt" data-is="${b.xs.map(([, i]) => i).join(',')}" aria-label="${esc(T('snap_grp_all', { n: b.xs.length, kind: kp[b.t.kind] }))}"${on === b.xs.length ? ' checked' : ''}${full && !r.busy ? '' : ' disabled'}><span class="fbrm"><span class="fbrt">${esc(T('snap_grp', { n: b.xs.length, kind: kp[b.t.kind] }))}</span><span class="fbrs">${esc(b.t.what)}${on && on < b.xs.length ? ' · ' + esc(T('snap_grp_some', { on })) : ''}</span></span></summary>${b.xs.map(([s, i]) => rowOf(s, i)).join('')}</details>`;
+        }).join('');
       };
       const groups = [
         [T('snap_rs_put'), steps.map((s, i) => [s, i]).filter(([s]) => s.change !== 'added' && s.how !== 'manual')],
@@ -282,27 +341,34 @@ export const snapsPart = {
       const body = (r.err ? `<p class="lgerr">${esc(r.err)}</p>` : '')
         + (r.plan == null && !r.err ? `<p class="muted">${T('snap_rs_loading')}</p>` : '')
         + (r.plan && !steps.length ? `<p class="muted">${T('snap_rs_none')}</p>` : '')
-        + groups.map(([title, list], g) => section({ key: 'g' + g, title, body: list.map(([s, i]) => rowOf(s, i)).join('') })).join('');
+        + groups.map(([title, list], g) => section({ key: 'g' + g, title, body: bunched(list) })).join('');
       const n = steps.filter((s) => s.tick && s.how !== 'manual').length;
       const reason = !full ? T('full_manager_only_switch_it') : r.busy ? T('snap_rs_loading') : !n ? T('snap_rs_why_none') : '';
-      m.innerHTML = dialog({ help: 'snapshots#putting-one-back',
-        cls: 'snapdlg', icon: 'mdi:backup-restore', title: T('snap_rs_title', { when: esc(r.when) }), lead: T('snap_rs_lead'), wide: true, body,
+      this._put(m, page({ help: 'snapshots#putting-one-back', cls: 'snapdlg', lead: T('snap_rs_lead'),
+        title: when ? T('snap_rs_title', { when: esc(when) }) : T('snap_rs_title_none'),
+        back: btn({ kind: 'text', act: 'snap-back', text: T('snap_back'), icon: 'mdi:arrow-left' }), body,
         foot: dialogFoot({
-          left: [
-            btn({ kind: 'text', act: 'snap-back', text: T('snap_back'), icon: 'mdi:arrow-left' }),
-            btn({ kind: 'text', act: 'snap-yaml', text: T('snap_yaml'), icon: 'mdi:file-download-outline', data: { id: r.id } }),
-          ],
+          cancel: false,
+          left: [btn({ kind: 'text', act: 'snap-yaml', text: T('snap_yaml'), icon: 'mdi:file-download-outline', data: { id: r.id } })],
           primary: { act: 'snap-go', text: P('snap_rs_go', n), disabled: !!reason }, reason,
         }),
-      });
+      }));
     },
     _snapsChange(t) {
       if (t.tagName === 'SELECT' && t.dataset && t.dataset.grp && t.closest('.snapdlg')) { this._snapKeep(t.dataset.grp, +t.value); return true; }
       if (!t.classList || !t.classList.contains('snaptick') || !this._snr || !this._snr.plan) return false;
+      // one tick for a bunch of rows alike
+      if (t.classList.contains('snapgt')) {
+        t.dataset.is.split(',').forEach((i) => { const x = this._snr.plan[+i]; if (x && x.how !== 'manual') x.tick = t.checked; });
+        this._snapDrawPlan();
+        const g = [...this._$.page.querySelectorAll('.snapgt')].find((x) => x.dataset.is === t.dataset.is);
+        if (g) g.focus();
+        return true;
+      }
       const s = this._snr.plan[+t.dataset.i];
       if (s) s.tick = t.checked;
       this._snapDrawPlan();
-      const again = this._$.modal.querySelector(`.snaptick[data-i="${t.dataset.i}"]`);
+      const again = this._$.page.querySelector(`.snaptick[data-i="${t.dataset.i}"]`);
       if (again) again.focus();
       return true;
     },
@@ -342,8 +408,8 @@ export const snapsPart = {
       }
       this._store.changed('reg'); this._store.changed('cfg:');
       await this._regNow();
-      // (0.36.6, D32) the dialog is closed only if it's still this one (another opened meanwhile stays open)
-      if (this._snr === r) this._closeModal();
+      // (0.36.6, D32; 0.37.0: a page) back to the list, read again, only if it's still this one showing
+      if (this._snr === r) { this._snr = null; this._showPage({ page: 'snapshots', parts: [] }, { replace: true }); }
       this._renderList();
       const cur = this._data.ui.current;
       if (cur && this._data.functions.includes(cur)) this._open(cur, true);
