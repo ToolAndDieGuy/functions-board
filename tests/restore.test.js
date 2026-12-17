@@ -316,3 +316,15 @@ function pretendWriter(o = {}) {
   check('N08 the label not made: the configs that name it are not saved with a label that isn\'t there, and are said', r8.held.map((h) => h.key).sort().join() === 'automation:automation.labelled,automation:automation.quiet' && !w8.calls.some((c) => c[0] === 'saveConfig'), { held: r8.held, calls: w8.calls.map((c) => c.slice(0, 3)) });
   check('N08 ... and the label is put on nothing (the entity keeps the labels that are there)', !entCall || !(entCall[3].labels || []).includes('garage'), entCall);
 })();
+
+// 0.37.1 (N38): a write is made only over what the plan read. ctx.still(step) says whether it still is.
+(async () => {
+  const auto = (id, alias) => ({ dom: 'automation', entity_id: 'automation.' + id, id, cfg: { id, alias, triggers: [], actions: [] } });
+  const target = { 'automation:automation.a': auto('a', 'A then'), 'automation:automation.b': auto('b', 'B then'), 'automation:automation.new': auto('new', 'Made again') };
+  const now = { 'automation:automation.a': auto('a', 'A now'), 'automation:automation.b': auto('b', 'B now') };
+  const w = pretendWriter(), asked = [];
+  const r = await restoreApply(restorePlan(target, now), w, { still: async (s) => { asked.push(s.key); return s.key !== 'automation:automation.b'; } });
+  const saved = w.calls.filter((c) => c[0] === 'saveConfig').map((c) => c[2]).sort().join();
+  check('N38 a config changed since the plan read it is not written over: the others are, and it is said why', saved === 'a,new' && r.failed.length === 1 && r.failed[0].key === 'automation:automation.b' && r.failed[0].code === 'stale' && r.failed[0].unsure === false, { saved, failed: r.failed });
+  check('N38 ... asked only of what was there to go over (one made again goes over nothing)', asked.sort().join() === 'automation:automation.a,automation:automation.b', asked);
+})();

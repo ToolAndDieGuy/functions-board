@@ -137,6 +137,29 @@ IDs, then the automations and scripts that name them. If anything fails, it says
 function isn't marked as made from that version (it was put back only in part). Undo takes it back, and the version
 saved first is always there.
 
+### Checked twice
+
+Two things are checked around the writes, so that what you reviewed is what happens:
+
+- **When you press Make active**, everything is read again. If anything has changed since the list was drawn up (a
+  config edited, something added to or taken out of the function, an entity ID taken, the version itself saved over),
+  nothing is written: the list is drawn up again, with a line saying so, for you to look over once more. Each config
+  is also written only if what it replaces is still what the list was made on.
+- **Afterwards**, every piece the version meant to put back is looked for and read again. The function is marked as
+  made from the version only if each one came back, is as the version has it, and is in the function.
+
+If Home Assistant can't be read at any of these points (a time limit, the connection lost), it stops and says so
+rather than guess. Saving a version refuses the same way: a version is never saved with a piece missing because a read
+failed.
+
+### When not all of it is made active
+
+If something couldn't be done, the result opens as a list: **Not done** (with what Home Assistant said, or "changed
+since it was reviewed", or "didn't come back"), **Not known** (no answer came), **Held back** (it names something that
+didn't come back under its entity ID) and **Done**. **Copy** copies it as text; **Check again** reads what's there now
+and sorts the list again. The function isn't marked as made from the version. To go back, make the version saved first
+active, or use Undo.
+
 ## Renaming and deleting
 
 - **Rename or describe** (under a row's **⋮**): only the saved version's name and description change.

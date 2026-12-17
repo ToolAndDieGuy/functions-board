@@ -11465,8 +11465,8 @@
  {
   "name": "result: a write with no answer is listed as refused (0.37.1)",
   "file": "custom_components/functions_board/frontend/lib/restore.js",
-  "find": "unsure: isUnsure(e) });",
-  "replace": "unsure: false });",
+  "find": "unsure: isUnsure(e), code:",
+  "replace": "unsure: false, code:",
   "suite": "restore",
   "expect": "result: a row for each thing asked"
  },
@@ -11651,8 +11651,8 @@
  {
   "name": "restore: a label that failed isn't held against what names it (0.37.1, N08)",
   "file": "custom_components/functions_board/frontend/lib/restore.js",
-  "find": "      failed.push({ key: s.key, name: s.name, error: errOf(e), unsure: isUnsure(e) });\n      bad.add(s.key);",
-  "replace": "      failed.push({ key: s.key, name: s.name, error: errOf(e), unsure: isUnsure(e) });",
+  "find": "      failed.push({ key: s.key, name: s.name, error: errOf(e), unsure: isUnsure(e), code: (e && e.code) || null });\n      bad.add(s.key);",
+  "replace": "      failed.push({ key: s.key, name: s.name, error: errOf(e), unsure: isUnsure(e), code: (e && e.code) || null });",
   "suite": "restore",
   "expect": "N08 the label not made"
  },
@@ -11703,7 +11703,7 @@
  {
   "name": "versions: a helper back under a new entity id isn't said afterwards (0.37.1, N49)",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
-  "find": "      (plan.taken || []).forEach((k) => fail(T('ver_taken', { name: name(k), id: k })));\n",
+  "find": "      (plan.taken || []).forEach((k) => fail(T('ver_taken', { name: name(k), id: k }), '', 'held'));\n",
   "replace": "",
   "suite": "board-regress",
   "only": "0.37.1 Make active: a helper whose entity id",
@@ -11726,5 +11726,93 @@
   "suite": "board-regress",
   "only": "0.37.1 Put back: a label back under a new id",
   "expect": "0.37.1 the review lists the label to make again"
+ },
+ {
+  "name": "versions: a read that failed is taken for no config (0.37.1, N02)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "        if (isNotFound(e) || absent.includes(e && e.code)) return null;\n",
+  "replace": "        if (e) return null;\n",
+  "suite": "board-regress",
+  "expect": "0.37.1 a version isn't saved while a member's config can't be read",
+  "only": "0.37.1 Versions: a config that couldn"
+ },
+ {
+  "name": "versions: Go acts on the plan as it was reviewed (0.37.1, N38)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "        if (moved) {\n          if (this._verPending !== p || m.firstElementChild !== box) return;",
+  "replace": "        if (moved && false) {\n          if (this._verPending !== p || m.firstElementChild !== box) return;",
+  "suite": "board-regress",
+  "expect": "0.37.1 changed since the review: nothing is written",
+  "only": "0.37.1 Make active: planned again"
+ },
+ {
+  "name": "versions: a config read for the plan isn't part of what it was made on (0.37.1, N38)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "live: verPrint(liveSnap) + '|' + canon(snapOn(liveSnap) || {}), read: diff.read,",
+  "replace": "live: '', read: null,",
+  "suite": "board-regress",
+  "expect": "0.37.1 an edit since the review to one it would write back anyway",
+  "only": "0.37.1 Make active: planned again"
+ },
+ {
+  "name": "versions: a write goes over whatever is there by then (0.37.1, N38)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "      const res = await restoreApply(steps, this._w, { still });",
+  "replace": "      const res = await restoreApply(steps, this._w, {});",
+  "suite": "board-regress",
+  "expect": "0.37.1 edited after the review and before its write",
+  "only": "0.37.1 Make active: a config edited in the moment"
+ },
+ {
+  "name": "versions: one that never came back doesn't stop it being active (0.37.1, N41)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "        if (!live) { bad.push({ k, why: 'missing' }); continue; }",
+  "replace": "        if (!live) continue;",
+  "suite": "board-regress",
+  "expect": "0.37.1 one the version made again that never came back is listed too",
+  "only": "0.37.1 Make active: a config edited in the moment"
+ },
+ {
+  "name": "versions: one back but not in the function counts as back (0.37.1, N41)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "        if ((snap.members || []).includes(k) && !cur.has(live)) bad.push({ k, why: 'out' });",
+  "replace": "",
+  "suite": "board-regress",
+  "expect": "0.37.1 Check again, once Home Assistant has set it up after all",
+  "only": "0.37.1 Make active: a config edited in the moment"
+ },
+ {
+  "name": "versions: a write taken for something that isn't there is also listed as done (0.37.1)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "          .filter((r) => !(r.state === 'done' && unmet.has(r.vk)));",
+  "replace": ";",
+  "suite": "board-regress",
+  "expect": "0.37.1 ... each thing once",
+  "only": "0.37.1 Make active: a config edited in the moment"
+ },
+ {
+  "name": "versions: made active in part is only a toast (0.37.1)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "      if (failed.length) {\n        // (a write Home Assistant took",
+  "replace": "      if (failed.length < 0) {\n        // (a write Home Assistant took",
+  "suite": "board-regress",
+  "expect": "0.37.1 ... and the result lists it: not done, changed since it was reviewed",
+  "only": "0.37.1 Make active: a config edited in the moment"
+ },
+ {
+  "name": "restore: a write isn't asked whether what it goes over is still there (0.37.1, N38)",
+  "file": "custom_components/functions_board/frontend/lib/restore.js",
+  "find": "      if (ctx.still && s.now && (CONFIGS.has(s.kind) || s.kind === 'helper') && !(await ctx.still(s))) throw",
+  "replace": "      if (false && ctx.still && s.now && (CONFIGS.has(s.kind) || s.kind === 'helper') && !(await ctx.still(s))) throw",
+  "suite": "restore",
+  "expect": "N38 a config changed since the plan read it is not written over"
+ },
+ {
+  "name": "restore: one made again is asked what it goes over (0.37.1, N38)",
+  "file": "custom_components/functions_board/frontend/lib/restore.js",
+  "find": "      if (ctx.still && s.now && (CONFIGS.has(s.kind)",
+  "replace": "      if (ctx.still && (CONFIGS.has(s.kind)",
+  "suite": "restore",
+  "expect": "N38 ... asked only of what was there to go over"
  }
 ]

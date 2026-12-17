@@ -2456,19 +2456,25 @@ test('0.13.2 audit fixes: durations, drawer back/focus, check steps, s_missing, 
     b._ws = async (msg, o) => {
       if (msg && /^(cloud|config\/auth)\//.test(msg.type || '')) { sent.push(msg.type); return null; }
       if (msg && msg.type === 'functions_board/version_active' && msg.version_id === '0'.repeat(32)) return null;
+      // (0.37.1: Go reads the version again and plans again; the rogue one is "stored", so that is got past)
+      if (msg && msg.type === 'functions_board/version_get' && msg.version_id === '0'.repeat(32)) return { id: '0'.repeat(32), name: 'Rogue', snapshot: rogueSnap };
       return origWs(msg, o);
     };
     try {
       const diff = await b._verDiff(label, rogueSnap);
       const plan = await b._verPlan(label, rogueSnap);
       // Even if a caller bypasses _verPlan and passes a rogue item directly to _verRestoreGo, it must never send WS
-      b._verPending = { label, v: { id: '0'.repeat(32), name: 'Rogue', snapshot: rogueSnap }, plan: { write: ['cloud.evil'], recreate: ['config/auth.evil'], rejoin: [], shared: [], added: [] }, devmap: {}, savedAs: null };
+      // (0.37.1: the plan as made, so that planning again at Go finds nothing changed, with the rogue items put in its lists)
+      const rogue = Object.assign(await b._verPlan(label, rogueSnap), { write: ['cloud.evil'], recreate: ['config/auth.evil'] });
+      b._verPending = { label, v: { id: '0'.repeat(32), name: 'Rogue', snapshot: rogueSnap }, plan: rogue, devmap: {}, savedAs: (await b._verResolve(label)).active };
       b._$.modal.innerHTML = '<div class="dlg"><div class="aval"></div><button data-act="ver-restore-go">Go</button></div>';
       await b._verRestoreGo();
       return { sent, planWrite: plan.write.length, planRecreate: plan.recreate.length, diffChanged: diff.changed.size, went: !b._verPending };
     } finally {
       b._ws = origWs; b._fbMode = mode0;
       b._verPending = null;
+      // (0.37.1: what it couldn't do is listed in a dialog now)
+      b._closeModal();
     }
   });
   check('0.13.3 version restore domain allowlist blocks non-allowlisted WS commands in diff, plan, and restore',
@@ -9905,6 +9911,7 @@ test('0.37.1 Make active: an automation renamed since, its old entity id another
   // since: it got a new entity id and was edited; another automation was made under its old entity id
   await ws(page, { type: 'config/entity_registry/update', entity_id: LEFT, new_entity_id: MOVED });
   fake.autos[aid] = Object.assign({}, fake.autos[aid], { alias: 'Edited since' });
+  if (fake.autoByEntity[MOVED]) fake.autoByEntity[MOVED] = Object.assign({}, fake.autoByEntity[MOVED], { alias: 'Edited since' });
   await addPiece(page, fake, LEFT, { alias: 'Another one', triggers: [{ trigger: 'time', at: '03:00:00' }], conditions: [], actions: [{ delay: 1 }] }, [garage]);
   const other = 'fb' + LEFT.split('.')[1];
   await el(page, (b) => { b._store.changed('reg'); b._store.changed('cfg:'); return b._reload(); });
@@ -9956,15 +9963,16 @@ test('0.37.1 Make active: a helper whose entity id is something else\'s now come
   const warn = (await fbq(page, '.modal .vtaken').count()) ? await fbq(page, '.modal .vtaken').innerText() : '';
   check('0.37.1 the review says it up front: it comes back under a new entity id, what names it is left, the version won\'t be marked active', /comes? back under (a )?new/.test(warn) && warn.includes(H) && /left as (it is|they are) now/.test(warn) && /won.t be marked active/.test(warn), warn);
   await fbq(page, '.modal [data-act="ver-restore-go"]').click({ timeout: 5000 }).catch(() => {});
-  await until(() => el(page, (b) => b._$.modal.hidden || null), 20000).catch(() => {});
+  await fbq(page, '.modal .resdlg').waitFor({ timeout: 25000 }).catch(() => {});
   await fake.idle(500);
   const made = [...fake.entities.values()].filter((e) => e.platform === 'input_boolean' && e.entity_id.startsWith(H) && e.entity_id !== H).map((e) => e.entity_id);
   check('0.37.1 the helper is made again, under a new entity id; what has its old id is untouched', made.length === 1 && fake.states.get(H).attributes.friendly_name === 'Another toggle, from YAML' && !fake.entities.has(H), made);
   check('0.37.1 what names the old id is left as it is now (not saved pointing at the other thing)', ids.length >= 1 && ids.every((id) => fake.autos[id].description === 'edited since'), ids.map((id) => fake.autos[id].description));
-  const act = await ws(page, { type: 'functions_board/versions', label: garage });
-  check('0.37.1 ... and the version is not marked active', (act.active || null) !== v.id && !(act.versions || []).some((x) => x.id === v.id && x.active), { active: act.active });
+  check('0.37.1 ... and the version is not marked active', !fake.calls.some((c) => c.kind === 'ws' && c.type === 'functions_board/version_active'), fake.calls.filter((c) => c.type === 'functions_board/version_active'));
   const toast = await el(page, (b) => (b.shadowRoot.querySelector('.toast:not([hidden])') || {}).textContent || '');
   check('0.37.1 ... which is said: what came back under a new entity id, and what was left for it', /came back under a new entity ID/.test(toast) && /left as it is/.test(toast), toast);
+  const res = await el(page, (b) => Object.fromEntries([...b._$.modal.querySelectorAll('.resdlg .fbsec')].map((x) => [x.dataset.key, [...x.querySelectorAll('.fbrow .fbrt')].map((r) => r.textContent)])));
+  check('0.37.1 ... and listed in the result: held back, with what came back done', (res['res-held'] || []).some((t) => /When guests was left as it is/.test(t)) && (res['res-held'] || []).some((t) => /came back under a new entity ID/.test(t)) && (res['res-done'] || []).length >= 1, res);
   check('0.37.1 nothing unknown asked (a helper\'s id taken)', fake.unknown.length === 0, fake.unknown);
   await ctx.close();
 });
@@ -9999,5 +10007,135 @@ test('0.37.1 Put back: a label back under a new id goes into the unchanged autom
   check('0.37.1 the automation names the label\'s new id (it was left naming one that no longer exists), and nothing else of it changed', !!nu && cfg.actions[0].target.label_id === nu.label_id && cfg.description === 'as it was' && cfg.triggers[0].at === '23:00:00', cfg);
   check('0.37.1 nothing unknown asked (a label\'s new id)', fake.unknown.length === 0, fake.unknown);
   check('0.37.1 no errors (a label\'s new id)', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+// ---- 0.37.1 Versions: a read that failed is never "not there" (N02, N03); the plan is made again when Go is pressed
+// and each write goes only over what was reviewed (N38); a version is active only when what it meant to put back
+// is there (N41).
+const verSetup = async (browser, fake) => {
+  const { ctx, page } = await imported(browser);
+  await setMode(page, 'full');
+  const garage = await openFn(page, /garage/i);
+  const LEFT = 'automation.garage_left_open', STOP = 'automation.garage_closed_stop_timer', aid = (k) => fake.states.get(k).attributes.id;
+  const edit = (k, more) => { fake.autos[aid(k)] = Object.assign({}, fake.autos[aid(k)], more); if (fake.autoByEntity[k]) fake.autoByEntity[k] = Object.assign({}, fake.autoByEntity[k], more); };
+  const fresh = () => el(page, (b) => { b._store.changed('reg'); b._store.changed('cfg:'); });
+  const saveVer = async (name) => { const snap = await el(page, (b, l) => b._verSnapshot(l), garage); return ws(page, { type: 'functions_board/version_save', label: garage, name, desc: '', snapshot: snap }); };
+  const resRows = () => el(page, (b) => Object.fromEntries([...b._$.modal.querySelectorAll('.resdlg .fbsec')].map((x) => [x.dataset.key, [...x.querySelectorAll('.fbrow')].map((r) => r.querySelector('.fbrt').textContent + ' | ' + ((r.querySelector('.fbrs') || {}).textContent || ''))])));
+  // (was it marked as what the function is made from: the call Make active ends with, when all of it was done)
+  const active = async () => { const c = fake.calls.filter((x) => x.kind === 'ws' && x.type === 'functions_board/version_active').pop(); return c ? { id: c.msg.version_id } : null; };
+  return { ctx, page, garage, LEFT, STOP, aid, edit, fresh, saveVer, resRows, active };
+};
+
+test('0.37.1 Versions: a config that couldn\'t be read is not "no config": the version isn\'t saved, and a plan isn\'t made on it', async ({ browser, fake }) => {
+  const { ctx, page, garage, LEFT, edit, fresh, saveVer } = await verSetup(browser, fake);
+  page.allowFail = [/automation\/config/];
+  const v = await saveVer('Good');
+  const saves = () => fake.calls.filter((c) => c.kind === 'ws' && c.type === 'functions_board/version_save').length;
+  // (N02) saving while one member's config can't be read
+  fake.faults = [{ how: 'dropped', on: (kind, m) => kind === 'ws' && m.type === 'automation/config' && m.entity_id === LEFT }];
+  await el(page, (b) => b._verNewDlg());
+  await fbq(page, '.modal input[name="vname"]').fill('While a read fails');
+  const n = saves();
+  await fbq(page, '.modal [data-act="ver-save"]').click();
+  const said = await until(() => el(page, (b) => { const x = b._$.modal.querySelector('.aval'); return (x && x.textContent) || null; }), 10000).catch(() => '');
+  check('0.37.1 a version isn\'t saved while a member\'s config can\'t be read (it was saved without that member), and it says why', saves() === n && /couldn.t be read/.test(said) && /Nothing was changed/.test(said), { said, saved: saves() - n });
+  await el(page, (b) => b._closeModal());
+  // (N03) making one active while a live config can't be read: no plan, nothing to press
+  edit(LEFT, { alias: 'Edited since' });
+  await fresh();
+  await el(page, (b, id) => b._verRestore(id), v.id);
+  const text = await until(() => el(page, (b) => { const t = b._$.modal.innerText; return /couldn.t be read|What will change|Make active/.test(t) ? t : null; }), 15000).catch(() => '');
+  check('0.37.1 Make active with a live config unread: no plan is shown (it was planned as "the same already" and marked active), and nothing can be pressed', /couldn.t be read/.test(text) && (await fbq(page, '.modal [data-act="ver-restore-go"]').count()) === 0, text.slice(0, 300));
+  fake.faults = [];
+  check('0.37.1 nothing unknown asked (a read that failed)', fake.unknown.length === 0, fake.unknown);
+  await ctx.close();
+});
+
+test('0.37.1 Make active: planned again when Go is pressed; a change since the review means it is shown again, and nothing is written', async ({ browser, fake }) => {
+  const { ctx, page, LEFT, STOP, aid, edit, fresh, saveVer, resRows, active } = await verSetup(browser, fake);
+  const v = await saveVer('Good');
+  const was = fake.autos[aid(LEFT)].alias, wasStop = fake.autos[aid(STOP)].alias;
+  edit(LEFT, { alias: 'Edited once' });
+  await fresh();
+  await el(page, (b, id) => b._verRestore(id), v.id);
+  await fbq(page, '.modal .vrdlg').waitFor({ timeout: 15000 }).catch(() => {});
+  const posts = () => fake.calls.filter((c) => c.kind === 'api' && c.method === 'POST' && /config\/automation\/config\//.test(c.path)).length;
+  const n = posts(), vs = (await ws(page, { type: 'functions_board/versions', label: (await el(page, (b) => b._data.ui.current)) })).versions.length;
+  const shownAgain = async () => (await until(() => el(page, (b) => { const x = b._$.modal.querySelector('.vrdlg .vmoved'); return x ? b._$.modal.innerText : null; }), 12000).catch(() => '')) || '';
+  // since the review: the one it would write back anyway was edited again (the plan's lists are as they were)
+  edit(LEFT, { alias: 'Edited twice' });
+  await fresh();
+  await fbq(page, '.modal [data-act="ver-restore-go"]').click({ timeout: 5000 }).catch(() => {});
+  const first = await shownAgain();
+  check('0.37.1 an edit since the review to one it would write back anyway: shown again too, nothing written (the same kind of change is still a change)', posts() === n && /drawn up again/.test(first), { posts: posts() - n, first: first.slice(0, 160) });
+  // ... and then another one edited, which was "the same already"
+  await el(page, (b) => { const x = b._$.modal.querySelector('.vrdlg .vmoved'); if (x) x.remove(); });
+  edit(STOP, { alias: 'Also edited, meanwhile' });
+  await fresh();
+  await fbq(page, '.modal [data-act="ver-restore-go"]').click({ timeout: 5000 }).catch(() => {});
+  const moved = await shownAgain();
+  const vs2 = (await ws(page, { type: 'functions_board/versions', label: (await el(page, (b) => b._data.ui.current)) })).versions.length;
+  check('0.37.1 changed since the review: nothing is written (and no copy saved), the review is shown again and says so', posts() === n && vs2 === vs && /drawn up again/.test(moved) && fake.autos[aid(LEFT)].alias === 'Edited twice', { posts: posts() - n, moved: moved.slice(0, 200) });
+  check('0.37.1 ... with what changed meanwhile in it (the other automation is no longer "the same already")', new RegExp(wasStop.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(moved.split('same already')[0] || ''), moved.slice(0, 500));
+  // pressed again, with nothing changed since: it is carried out
+  await fbq(page, '.modal [data-act="ver-restore-go"]').click({ timeout: 5000 }).catch(() => {});
+  await until(() => (fake.autos[aid(LEFT)].alias === was && fake.autos[aid(STOP)].alias === wasStop ? true : null), 20000).catch(() => {});
+  await until(() => el(page, (b) => b._$.modal.hidden || null), 10000).catch(() => {});
+  await until(() => el(page, (b) => (/is active|in part/.test((b.shadowRoot.querySelector('.toast:not([hidden])') || {}).textContent || '') ? true : null)), 15000).catch(() => {});
+  check('0.37.1 ... pressed again: both are as the version has them, and it is active', fake.autos[aid(LEFT)].alias === was && fake.autos[aid(STOP)].alias === wasStop && (await active()) && (await active()).id === v.id, { left: fake.autos[aid(LEFT)].alias, active: await active() });
+  check('0.37.1 nothing unknown asked (planned again)', fake.unknown.length === 0, fake.unknown);
+  check('0.37.1 no errors (planned again)', page.logs.length === 0, page.logs);
+  void resRows;
+  await ctx.close();
+});
+
+test('0.37.1 Make active: a config edited in the moment before it is written is left, said, and the version isn\'t active; one that never comes back the same', async ({ browser, fake }) => {
+  const { ctx, page, garage, LEFT, STOP, aid, edit, fresh, saveVer, resRows, active } = await verSetup(browser, fake);
+  await addPiece(page, fake, 'automation.fb_comes_back', { alias: 'Comes back', triggers: [{ trigger: 'time', at: '05:00:00' }], conditions: [], actions: [] }, [garage]);
+  await el(page, (b) => { b._store.changed('reg'); b._store.changed('cfg:'); return b._reload(); });
+  await fake.idle(300);
+  const v = await saveVer('Good');
+  const was = fake.autos[aid(STOP)].alias;
+  edit(LEFT, { alias: 'Edited once' }); edit(STOP, { alias: 'Edited too' });
+  // one deleted since: the version makes it again. This time Home Assistant takes the config and never sets it up
+  delete fake.autos.fbfb_comes_back; fake.states.delete('automation.fb_comes_back'); fake.entities.delete('automation.fb_comes_back');
+  await fake.push();
+  await el(page, (b) => { b._store.changed('reg'); b._store.changed('cfg:'); return b._reload(); });
+  await fake.idle(300);
+  const setUp = fake._automationSaved.bind(fake);
+  fake._automationSaved = async (id) => (id === 'fbfb_comes_back' ? null : setUp(id));
+  await el(page, (b, id) => b._verRestore(id), v.id);
+  await fbq(page, '.modal .vrdlg').waitFor({ timeout: 15000 }).catch(() => {});
+  // the copy of what's there now is held on its way: the review is done by then, the writes aren't begun
+  let open;
+  fake.gates = { 'functions_board/version_save': new Promise((r) => { open = r; }) };
+  await fbq(page, '.modal [data-act="ver-restore-go"]').click({ timeout: 5000 }).catch(() => {});
+  await until(() => (fake.calls.some((c) => c.kind === 'ws' && c.type === 'functions_board/version_save' && c.msg.auto) ? true : null), 15000).catch(() => {});
+  edit(LEFT, { alias: 'Edited at the last moment' });
+  open(); fake.gates = null;
+  await fbq(page, '.modal .resdlg').waitFor({ timeout: 40000 }).catch(() => {});
+  const rows = await resRows();
+  check('0.37.1 edited after the review and before its write: left as it is, not written over', fake.autos[aid(LEFT)].alias === 'Edited at the last moment', fake.autos[aid(LEFT)].alias);
+  check('0.37.1 ... the rest is done', fake.autos[aid(STOP)].alias === was, fake.autos[aid(STOP)].alias);
+  check('0.37.1 ... and the result lists it: not done, changed since it was reviewed', (rows['res-not'] || []).some((t) => /left open/i.test(t) && /changed since it was reviewed/.test(t)), rows);
+  check('0.37.1 one the version made again that never came back is listed too (it was passed over, and the version marked active)', (rows['res-not'] || []).some((t) => /Comes back/.test(t) && /didn.t come back/.test(t)), rows);
+  const act = await active();
+  check('0.37.1 ... and the version is not active', !act || act.id !== v.id, act);
+  const dlg = await checkDialog(page);
+  check('0.37.1 the result of Make active is on the shared dialog', dlg.length === 0, dlg);
+  // Check again, once Home Assistant has set it up after all
+  check('0.37.1 ... each thing once (the write Home Assistant took isn\'t also listed as done)', !(rows['res-done'] || []).some((t) => /Comes back/.test(t)), rows);
+  fake._automationSaved = setUp;
+  await setUp('fbfb_comes_back');
+  await fbq(page, '.modal [data-act="res-check"]').click({ timeout: 3000 }).catch(() => {});
+  const there = await until(async () => { const x = await resRows(); return (x['res-not'] || []).some((t) => /Comes back/.test(t) && /isn.t in the function/.test(t)) ? x : null; }, 10000).catch(() => null);
+  check('0.37.1 Check again, once Home Assistant has set it up after all: it is there, and said to be not in the function yet', !!there, there || await resRows());
+  const eid = [...fake.entities.values()].find((e) => e.unique_id === 'fbfb_comes_back').entity_id;
+  await ws(page, { type: 'config/entity_registry/update', entity_id: eid, labels: [garage] });
+  await fbq(page, '.modal [data-act="res-check"]').click({ timeout: 3000 }).catch(() => {});
+  const again = await until(async () => { const x = await resRows(); return (x['res-done'] || []).some((t) => /Comes back/.test(t)) ? x : null; }, 10000).catch(() => null);
+  check('0.37.1 ... and in the function: Done; the one left because it had changed is still Not done', !!again && (again['res-not'] || []).some((t) => /left open/i.test(t)) && !(again['res-not'] || []).some((t) => /Comes back/.test(t)), again || await resRows());
+  check('0.37.1 nothing unknown asked (the moment before a write)', fake.unknown.length === 0, fake.unknown);
   await ctx.close();
 });
