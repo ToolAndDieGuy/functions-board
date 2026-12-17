@@ -11136,5 +11136,14 @@
   "suite": "board-regress",
   "only": "0.37.0 Template Studio: Custom Jinja lists",
   "expect": "leaves out what this Home Assistant"
+ },
+ {
+  "name": "versions: the panel following a switch lets go of the toolbar's version (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "      this._renderVersions(true);",
+  "replace": "      this._renderVersions();",
+  "suite": "board-regress",
+  "only": "0.37.0 Versions say",
+  "expect": "following a switch doesn't let go of the version"
  }
 ]

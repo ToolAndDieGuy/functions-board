@@ -9362,9 +9362,14 @@ test('0.37.0 Versions say how each differs from now, one menu a row; a version\'
   check('0.37.0 ... the menu holds Rename or describe, Download for debugging and Delete', menu.join() === 'ver-edit,diag,ver-del', menu);
   await el(page, (b) => b._closeMenu());
   // only which automations are on differs from the active version: the row says so, with the way back, and Save is on
+  await el(page, (b) => { window.__drops = 0; const o = b._onRefDrop.bind(b); b._onRefDrop = (l) => { window.__drops++; return o(l); }; });
   await fake.setState(autos[0], 'on');
   const r1 = (await until(async () => { const r = await rowNow(); return r.onoff ? r : null; }, 8000).catch(() => null)) || await rowNow();
   check('0.37.0 only on and off differing from the active version is said on its row, with the way back; Save keeps how they are', /are on differs/.test(r1.onoff || '') && /As this version has them/.test(r1.onoff || '') && r1.over && !r1.over.off, r1);
+  // (the panel drawn again for a switch keeps the version the toolbar's Pause goes by: letting go of it there left the
+  // toolbar's choices without "As saved in" until it was read again, which a slow answer showed)
+  check('0.37.0 ... and following a switch doesn\'t let go of the version the toolbar goes by', (await page.evaluate(() => window.__drops)) === 0, await page.evaluate(() => window.__drops));
+  await el(page, (b) => { delete b._onRefDrop; });
   await fbq(page, '.drawer .vonoff [data-act="ver-onoff-back"]').click();
   const back = await until(async () => ((await states(page, autos))[autos[0]] === 'off' ? true : null), 8000).catch(() => null);
   check('0.37.0 ... and the way back switches only that', back === true, await states(page, autos));

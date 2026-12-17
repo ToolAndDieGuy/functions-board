@@ -87,7 +87,9 @@ export const versionsPart = {
     _verOnSig() { const s = this._onNow(); return s ? s.ids.filter((id) => this._hass.states[id].state === 'on').sort().join() : ''; },
     _verOnFollow() {
       if (!this._dw.state || this._dw.state.mode !== 'versions' || this._verOnDrawn == null || this._verOnDrawn === this._verOnSig()) return;
-      this._renderVersions();
+      // (drawn again for a switch, not for a change to the versions: the version the toolbar's Pause goes by is the
+      // same one, and letting go of it here left the toolbar without it until it was read again)
+      this._renderVersions(true);
     },
     _verGet(label, id) { return this._ws({ type: 'functions_board/version_get', label, version_id: id }); },
     // a saved config as the board reads it: a blueprint automation or script is filled in by Home Assistant
@@ -153,13 +155,13 @@ export const versionsPart = {
     },
     // the list (0.11.3): the active version pinned at the top, or "unsaved changes" there when what's there now is no
     // saved version, with Save (over the version they came from) and Save as copy; then the rest, newest first
-    async _renderVersions() {
+    async _renderVersions(sameRef) {
       const label = this._data.ui.current, box = this._$.drawer.querySelector('.vlist');
       if (!box || !this._dw.state || this._dw.state.mode !== 'versions') return;
       // what it is drawn with (read before anything is waited for: a switch meanwhile draws it again)
       this._verOnDrawn = this._verOnSig();
       // (0.37.0) the toolbar's Pause goes by the version the function is from: read again after a change here
-      this._onRefDrop(label);
+      if (sameRef !== true) this._onRefDrop(label);
       let r;
       try { r = await this._verResolve(label); } catch (e) { this._put(box, `<div class="lgerr">${esc(errText(e))}</div>`); return; }
       if (!this._dw.state || this._dw.state.mode !== 'versions' || label !== this._data.ui.current) return;
