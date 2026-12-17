@@ -696,9 +696,9 @@ const st = (sb, id) => (sb.get(id) || {}).state;
       { id: 'automation.boot', cfg: { triggers: [{ trigger: 'homeassistant', event: 'start' }], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.porch' } }] } }];
     const c = lib.cleanCheck({ id: 'c1', at: at('20:00'), steps: [{ op: 'press', key: lib.sbxPressKey(btn) }, { op: 'set', id: 'light.lamp', state: null, attrs: { brightness: 10 } }, { op: 'ha', event: 'start' }, { op: 'shell' }],
       expect: [{ k: 'state', id: 'light.desk', state: 'on' }, { k: 'state', id: 'light.porch', state: 'on' }] });
-    check('0.11.1 checks keep a press, an attribute set and Home Assistant starting (and drop what they don\'t know)', !!c && c.steps.map((x) => x.op).join() === 'press,set,ha' && c.steps[1].attrs.brightness === 10 && c.steps[1].state === null, c);
+    check('0.11.1 checks keep a press, an attribute set and Home Assistant starting (and drop what they don\'t know, 0.37.2: marking the check)', !!c && c.steps.map((x) => x.op).join() === 'press,set,ha' && c.steps[1].attrs.brightness === 10 && c.steps[1].state === null && c.cut.join() === 'unknown', c);
     const r = await runCheck(c, { states: { 'light.desk': S('off'), 'light.porch': S('off'), 'light.lamp': S('on', { brightness: 200 }) }, items, tz: TZ, tpl: async () => ({ ok: false, err: 'none' }), name: (x) => x, condText: () => '' });
-    check('0.11.1 ... and replay them: the button, the restart, the attribute', r.ok && r.log.some((e) => e.kind === 'state' && e.key === 'light.lamp'), r.res);
+    check('0.11.1 ... and replay them: the button, the restart, the attribute (0.37.2: all as expected, and unsure for the step it dropped)', r.res.every((x) => x.ok) && !r.ok && /doesn.t know/.test(r.unsure) && r.log.some((e) => e.kind === 'state' && e.key === 'light.lamp'), r);
   }
 
   // ---- 0.11.1 zones: triggers and conditions on a person's state
@@ -1475,3 +1475,68 @@ const st = (sb, id) => (sb.get(id) || {}).state;
   }
 
 })().catch((e) => check('the sandbox tests ran to the end', false, String(e && e.stack || e)));
+
+// ---- 0.37.2: a check is a pass only when it is the whole check, replayed on what it captured
+(async () => {
+  const lib = require('./lib/board-lib');
+  const base = { id: 'n1', at: 1000, start: { 'light.a': { state: 'off' } }, steps: [{ op: 'advance', ms: 0 }], expect: [{ k: 'state', id: 'light.a', state: 'off' }] };
+  // (N13) a value too long to keep is cut, and the cut kept
+  const long = lib.cleanCheck(Object.assign({}, base, { steps: [{ op: 'mqtt', topic: 'a/b', payload: 'x'.repeat(4001) }] }));
+  check('N13 an MQTT payload over 4,000 characters: cut, and the check marked (it passed altered, with no mark)', long.steps[0].payload.length === 4000 && (long.cut || []).join() === 'value', long.cut);
+  const ok = lib.cleanCheck(Object.assign({}, base, { steps: [{ op: 'mqtt', topic: 'a/b', payload: 'x'.repeat(4000) }] }));
+  check('N13 ... at exactly the limit, nothing is marked; a long name is only a name', !ok.cut && !lib.cleanCheck(Object.assign({}, base, { name: 'n'.repeat(500) })).cut, ok.cut);
+  check('N13 ... a state, a topic, an answer and an expectation too', ['state', 'topic', 'answer', 'expect'].every((w) => {
+    const c = w === 'state' ? Object.assign({}, base, { start: { 'light.a': { state: 's'.repeat(256) } } }) : w === 'topic' ? Object.assign({}, base, { steps: [{ op: 'mqtt', topic: 't'.repeat(256), payload: '' }] })
+      : w === 'answer' ? Object.assign({}, base, { answers: [{ key: 'automation.x', text: 'q'.repeat(501), value: true }] }) : Object.assign({}, base, { expect: [{ k: 'state', id: 'light.a', state: 'e'.repeat(256) }] });
+    const x = lib.cleanCheck(c);
+    return x && (x.cut || []).includes('value');
+  }));
+  // (N14) a step or an expectation it doesn't know
+  const future = lib.cleanCheck(Object.assign({}, base, { steps: [{ op: 'future_op' }, { op: 'advance', ms: 10 }], expect: [{ k: 'state', id: 'light.a', state: 'off' }, { k: 'future_k', id: 'light.a' }] }));
+  check('N14 a step and an expectation this board doesn\'t know: left out, and the check marked', future.steps.length === 1 && future.expect.length === 1 && (future.cut || []).join() === 'unknown', future);
+  const bad = lib.cleanCheck(Object.assign({}, base, { steps: [{ op: 'set', id: { not: 'an id' }, state: 'on' }, { op: 'advance', ms: 10 }] }));
+  check('N14 ... a malformed one too', (bad.cut || []).join() === 'unknown', bad);
+  const r = await lib.runCheck(future, { states: { 'light.a': S('off') }, items: [], tz: TZ, tpl: async () => ({ ok: false, err: 'none' }), name: (x) => x, condText: () => '' });
+  check('N14 ... replayed, it is unsure (never a pass), and says why', !r.ok && /doesn.t know/.test(r.unsure), r.unsure);
+  // (N23) an expectation about a state it never captured passes on the live state: unsure now
+  const nocap = lib.cleanCheck({ id: 'n2', at: 1000, start: {}, steps: [{ op: 'advance', ms: 0 }], expect: [{ k: 'state', id: 'light.b', state: 'on' }] });
+  const r2 = await lib.runCheck(nocap, { states: { 'light.b': S('on') }, items: [], tz: TZ, tpl: async () => ({ ok: false, err: 'none' }), name: (x) => x, condText: () => '' });
+  check('N23 a state it never captured, read (here by its expectation): unsure, naming it (it passed on the home as it is now)', r2.res[0].ok && !r2.ok && /light\.b/.test(r2.unsure) && r2.gaps.some((g) => g.why === 'uncaptured'), r2);
+  const cap = lib.cleanCheck({ id: 'n3', at: 1000, start: { 'light.b': { state: 'on' } }, steps: [{ op: 'advance', ms: 0 }], expect: [{ k: 'state', id: 'light.b', state: 'on' }] });
+  const r3 = await lib.runCheck(cap, { states: { 'light.b': S('off') }, items: [], tz: TZ, tpl: async () => ({ ok: false, err: 'none' }), name: (x) => x, condText: () => '' });
+  check('N23 ... captured: from the check\'s own state, a pass', r3.ok, r3);
+  const setIt = lib.cleanCheck({ id: 'n4', at: 1000, start: {}, steps: [{ op: 'set', id: 'light.b', state: 'on' }], expect: [{ k: 'state', id: 'light.b', state: 'on' }] });
+  const r4 = await lib.runCheck(setIt, { states: { 'light.b': S('off') }, items: [], tz: TZ, tpl: async () => ({ ok: false, err: 'none' }), name: (x) => x, condText: () => '' });
+  check('N23 ... set by the check itself, though read before it was: a pass', r4.ok, r4);
+  // (N11) whole states: a set marked whole replaces its attributes
+  const whole = lib.cleanCheck({ id: 'n5', at: 1000, start: { 'light.c': { state: 'on', attributes: { brightness: 9 } } }, steps: [{ op: 'set', id: 'light.c', state: 'off', attrs: {}, whole: true }], expect: [{ k: 'state', id: 'light.c', state: 'off' }] });
+  check('N11 a whole state keeps whole (and its empty attributes) when a check is cleaned', whole.steps[0].whole === true && JSON.stringify(whole.steps[0].attrs) === '{}', whole.steps[0]);
+})();
+
+// ---- 0.37.2: replay from history uses only what the recorder shows, and says what it doesn't
+(async () => {
+  const lib = require('./lib/board-lib');
+  const { sbxHistory, sbxCompare, sbxDoStep } = lib;
+  const from = Date.parse('2026-11-20T23:00:00Z'), to = from + 3600e3, s = (ms) => (from + ms) / 1000, M = 60e3;
+  // (N10) its first row is after the start: it starts unknown, and that row is a change
+  const late = sbxHistory({ 'binary_sensor.door': [{ s: 'on', a: {}, lu: s(5e3) }] }, { inputs: ['binary_sensor.door'], outputs: [], autos: [], from, to });
+  check('N10 first recorded after the start: it starts unknown (not on), and its first row is a change at its time', late.start['binary_sensor.door'].state === 'unknown' && late.known['binary_sensor.door'] === 'late'
+    && JSON.stringify(late.steps.slice(0, 2).map((x) => [x.op, x.ms || x.state])) === JSON.stringify([['advance', 5e3], ['set', 'on']]) && late.n === 1, late);
+  const atStart = sbxHistory({ 'binary_sensor.door': [{ s: 'on', a: {}, lu: s(0) }, { s: 'off', lu: s(M) }] }, { inputs: ['binary_sensor.door'], outputs: [], autos: [], from, to });
+  check('N10 ... a row at the start is the start, not a change', atStart.start['binary_sensor.door'].state === 'on' && atStart.known['binary_sensor.door'] === 'yes' && atStart.n === 1, atStart);
+  const none = sbxHistory({}, { inputs: ['binary_sensor.gone'], outputs: ['light.out'], autos: ['automation.a'], from, to });
+  check('N12 nothing recorded: known as none, an input unknown at the start', none.known['binary_sensor.gone'] === 'none' && none.known['light.out'] === 'none' && none.start['binary_sensor.gone'].state === 'unknown', none);
+  // (N11) a change is the whole state: an attribute that went is gone
+  const attrs = sbxHistory({ 'light.l': [{ s: 'on', a: { brightness: 42 }, lu: s(0) }, { s: 'off', a: {}, lu: s(M) }] }, { inputs: ['light.l'], outputs: [], autos: [], from, to });
+  const eng = new Sandbox({ states: { 'light.l': Object.assign({ last_changed: new Date(from).toISOString() }, attrs.start['light.l']) }, items: [], now: from, tz: 'UTC', tpl: async () => ({ ok: false }), ask: async () => true, name: (x) => x });
+  await eng.start();
+  for (const st of attrs.steps) await sbxDoStep(eng, st);
+  check('N11 replayed, a change to a state with no attributes leaves none (brightness stayed when they were merged)', eng.get('light.l').state === 'off' && !('brightness' in eng.get('light.l').attributes), eng.get('light.l'));
+  // (N12) an output or automation not recorded is never "the same"
+  const cmp = sbxCompare(none, []);
+  check('N12 an output and an automation with no rows: not recorded, not the same (an empty comparison said "the same")', cmp.length === 2 && cmp.every((x) => x.same === null && x.recorded === false), cmp);
+  // a cut replay is compared only as far as it went
+  const many = { 'binary_sensor.m': [{ s: 'off', lu: s(0) }].concat(Array.from({ length: 6 }, (_, i) => ({ s: i % 2 ? 'off' : 'on', lu: s((i + 1) * M) }))), 'light.out': [{ s: 'off', lu: s(0) }, { s: 'on', lu: s(2 * M) }, { s: 'off', lu: s(50 * M) }] };
+  const cut = sbxHistory(many, { inputs: ['binary_sensor.m'], outputs: ['light.out'], autos: [], from, to, max: 3 });
+  check('N12 cut at 3 changes: compared only up to the third (the light going off at 50 minutes, after it, isn\'t expected)', cut.cut && cut.until === from + 3 * M && JSON.stringify(cut.real['light.out'].map((x) => x.s)) === '["on"]', cut);
+})();

@@ -1791,7 +1791,8 @@ test('0.11.2 a saved check replays a helper that follows what it reads', async (
   const res = await el(page, async (b, a) => {
     b._src = new Map();  // as after a config change: the replay asks for the rules itself
     const L = b._layout(a.garage);
-    L.checks = [{ id: 'fbhot1', name: 'Hot when warm', at: Date.now(), start: {}, items: [], steps: [{ op: 'set', id: a.T, state: '26.5' }], answers: [], expect: [{ k: 'state', id: a.HOT, state: 'on' }] }];
+    // (as a check saved from a run has it since 0.37.2: what it starts from captured, the function's pieces and the sun)
+    L.checks = [{ id: 'fbhot1', name: 'Hot when warm', at: Date.now(), start: b._checkStart(b._hass.states, ['sun.sun']), items: [], steps: [{ op: 'set', id: a.T, state: '26.5' }], answers: [], expect: [{ k: 'state', id: a.HOT, state: 'on' }] }];
     await b._runChecks(a.garage, null, true);
     const r = b._checkRes.get(a.garage).res.get('fbhot1');
     return { ok: r.ok, got: r.res.map((x) => x.got) };
@@ -1847,7 +1848,7 @@ test('0.11.2 saved checks: edit one (name, step order and values, what it expect
   const garage = await openFn(page, /garage/i);
   const D = (fn, arg) => el(page, fn, arg);
   await D((b, label) => {
-    b._layout(label).checks = [{ id: 'fbck1', name: 'Door left open', at: Date.now(), start: {}, items: [], answers: [],
+    b._layout(label).checks = [{ id: 'fbck1', name: 'Door left open', at: Date.now(), start: { 'sun.sun': b._hass.states['sun.sun'] }, items: [], answers: [],
       steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }],
       expect: [{ k: 'state', id: 'timer.garage_open', state: 'active' }, { k: 'ran', id: 'automation.garage_start_open_timer' }] }];
   }, garage);
@@ -5442,10 +5443,11 @@ test('0.25.0 Home health: check every function, conflicts, helpers nothing uses,
   fake.autoByEntity['automation.hh_yaml'] = { alias: 'HH from YAML', triggers: [], actions: [] };
   const t = (start, exec, error) => ({ domain: 'automation', item_id: 'hh_off', run_id: start, state: 'stopped', script_execution: exec, timestamp: { start, finish: start }, ...(error ? { error } : {}) });
   fake.traces = [t('2026-12-12T10:00:00Z', 'finished'), t('2026-12-12T11:00:00Z', 'error', 'Light not reachable')];
-  // the garage has two saved checks: one passes, one doesn't
+  // the garage has two saved checks: one passes, one doesn't (each with the sun it reads captured, as a check saved
+  // from a run has since 0.37.2: what it didn't capture makes it unsure)
   await el(page, (b, label) => b._setChecks(label, [
-    { id: 'hhok', name: 'Door left open starts the timer', at: Date.now(), start: {}, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'active' }] },
-    { id: 'hhbad', name: 'Expects the wrong thing', at: Date.now(), start: {}, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'idle' }] },
+    { id: 'hhok', name: 'Door left open starts the timer', at: Date.now(), start: { 'sun.sun': b._hass.states['sun.sun'] }, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'active' }] },
+    { id: 'hhbad', name: 'Expects the wrong thing', at: Date.now(), start: { 'sun.sun': b._hass.states['sun.sun'] }, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'idle' }] },
   ]), garage);
   await el(page, (b) => b._renderList());
   // (answers and events can come late: the board has heard of everything above before Home health reads it)
@@ -8378,8 +8380,8 @@ test('0.37.0 The function\'s panel: Tune, Problems and Checks are tabs of one pa
   const garage = await openFn(page, /garage/i);
   const K = 'automation.garage_left_open';
   await el(page, (b, label) => b._setChecks(label, [
-    { id: 'fpok', name: 'Door left open starts the timer', at: Date.now(), start: {}, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'active' }] },
-    { id: 'fpbad', name: 'Expects the wrong thing', at: Date.now(), start: {}, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'idle' }] },
+    { id: 'fpok', name: 'Door left open starts the timer', at: Date.now(), start: { 'sun.sun': b._hass.states['sun.sun'] }, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'active' }] },
+    { id: 'fpbad', name: 'Expects the wrong thing', at: Date.now(), start: { 'sun.sun': b._hass.states['sun.sun'] }, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'idle' }] },
   ]), garage);
   const at = () => el(page, (b) => { const d = b._$.drawer, t = d.querySelector('.ibar.ifn .itabs'); return { mode: b._dw.state ? b._dw.state.mode : null, title: (d.querySelector('.dtitle') || {}).textContent,
     tabs: t ? [...t.querySelectorAll('[role="tab"]')].map((x) => x.dataset.v + (x.getAttribute('aria-selected') === 'true' ? '*' : '') + (x.querySelector('.fbn') ? '(' + x.querySelector('.fbn').textContent + ')' : '')).join() : null,
@@ -8676,7 +8678,7 @@ test('0.37.0 On a phone: Board | List and Undo stay in sight, a row\'s words kee
   const nav = await el(page, (b) => [...b._$.list.querySelectorAll('.lnav [data-act]')].map((x) => x.dataset.act));
   check('0.37.0 Sort into functions (the import) is in the left column, after Home', nav.indexOf('import') === nav.indexOf('go-home') + 1 && nav.includes('hh-open'), nav);
   // the sandbox: saved checks are a tab; Save as a check is beside Undo once something was done
-  await el(page, (b, label) => b._setChecks(label, [{ id: 'phok', name: 'Door left open starts the timer', at: 1, start: {}, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'active' }] }]), garage);
+  await el(page, (b, label) => b._setChecks(label, [{ id: 'phok', name: 'Door left open starts the timer', at: 1, start: { 'sun.sun': b._hass.states['sun.sun'] }, items: [], answers: [], steps: [{ op: 'advance', ms: 60000 }, { op: 'set', id: 'cover.garage_door', state: 'open' }], expect: [{ k: 'state', id: 'timer.garage_open', state: 'active' }] }]), garage);
   await el(page, (b) => b._lensGo('sandbox'));
   await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
   await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });
@@ -10339,5 +10341,67 @@ test('0.37.2 templates not true in a while: last true is when it went off, an ed
   check('0.37.2 watched two days, and the recorder\'s rows reach back only three: nothing can be said', lv('binary_sensor.fb2_partial') === null, r.list);
   check('0.37.2 a month\'s dismissal, true again since: the new quiet spell is shown again', lv('binary_sensor.fb2_again') === 'week' && !r.dis.includes('binary_sensor.fb2_again'), r);
   check('0.37.2 no errors (templates not true)', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+// ---- 0.37.2: a replay from history says what it went on (N44), what wasn't recorded (N10, N12), and runs each
+// change as the whole state it was (N11, N43)
+test('0.37.2 replay from history: what wasn\'t recorded is said and not compared, a late first row is a change, and it says it\'s an approximation', async ({ browser, fake }) => {
+  const { page, ctx } = await imported(browser);
+  await openFn(page, /garage/i);
+  const iso = (ms) => new Date(ms).toISOString();
+  const H = 3600e3;
+  // the door recorded only from an hour in; the open timer's automation not recorded at all; the closed one as ever
+  fake.history = (from) => ({
+    'cover.garage_door': [{ s: 'open', a: { friendly_name: 'Garage Door' }, lu: (from + H) / 1000 }],
+    'automation.garage_closed_stop_timer': [{ s: 'on', a: { last_triggered: iso(from - 24 * H) }, lu: from / 1000 }],
+    'automation.garage_start_open_timer': [],
+  });
+  await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
+  await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
+  await fbq(page, '.drawer .sbctl .sbhist').waitFor({ timeout: 10000 });
+  const D = (fn, arg) => el(page, fn, arg);
+  await D((b) => { const x = b._$.drawer.querySelector('.sbhist'); x.value = 'h6'; });
+  await fbq(page, '.drawer [data-act="sbx-history"]').click();
+  await until(() => D((b) => (b._sbx && b._sbx.hist && !b._sbx.busy) || null), 20000);
+  const r = await D((b) => ({ start: b._sbx.rec.start['cover.garage_door'], steps: b._sbx.rec.steps.filter((x) => x.op === 'set'), pane: (b._$.drawer.querySelector('.sbhp') || {}).innerText || '', cmp: b._sbx.hist.cmp.map((x) => [x.id, x.same]) }));
+  check('0.37.2 a door first recorded an hour in starts unknown (not open), and its first row is replayed as a change', r.start && r.start.state === 'unknown' && r.steps.some((x) => x.id === 'cover.garage_door' && x.state === 'open' && x.whole === true), r);
+  check('0.37.2 an automation the recorder has nothing on is not known, never "the same"', r.cmp.some(([id, same]) => id === 'automation.garage_start_open_timer' && same === null) && /Not known for .*Garage: start open timer/.test(r.pane), { cmp: r.cmp, pane: r.pane });
+  check('0.37.2 ... and the pane says what was recorded only later, and that it replays on the automations as they are now', /Recorded only from later on: Garage Door/.test(r.pane) && /on your automations as they are now/.test(r.pane) && !/What this function did here is what it did in your home/.test(r.pane), r.pane);
+  await ctx.close();
+});
+
+test('0.37.2 a saved check replayed in the sandbox starts from what it captured, attributes and all, nothing of now', async ({ browser, fake }) => {
+  const { page, ctx } = await imported(browser);
+  const garage = await openFn(page, /garage/i);
+  await fake.setState('cover.garage_door', 'closed', { friendly_name: 'Garage Door', current_position: 0 });
+  // a check captured with the door open and no attributes at all
+  await el(page, (b, l) => b._setChecks(l, [{ id: 'kx', name: 'Captured bare', at: Date.now() - 864e5, start: { 'cover.garage_door': { state: 'open', attributes: {} } }, items: [], steps: [{ op: 'advance', ms: 1000 }], answers: [], expect: [{ k: 'state', id: 'cover.garage_door', state: 'open' }] }]), garage);
+  await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
+  await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
+  await until(() => el(page, (b) => (b._sbxOn() && b._sbx.eng) || null), 10000);
+  const got = await el(page, async (b, l) => { const c = b._checksOf(l)[0]; await b._sbxNew(l, c, b._sbx.extra, b._dw.state); const s = b._sbx.eng.get('cover.garage_door'); return { state: s.state, attrs: s.attributes, changed: s.last_changed }; }, garage);
+  check('0.37.2 replayed from a check: its captured state, with no attributes (the live ones were put in), at the check\'s own time', got.state === 'open' && !('current_position' in got.attrs) && Date.parse(got.changed) < Date.now() - 3600e3, got);
+  // (N23) a run recorded and saved as a check captures what it read that isn't a box (the sun its condition reads), so
+  // replayed later it reads the sun as it was, and isn't unsure for it
+  await el(page, (b) => b._setChecks(b._model.label, []));
+  await el(page, async (b, l) => { await b._sbxNew(l, null, null, b._dw.state); }, garage);
+  const sunWas = await el(page, (b) => b._hass.states['sun.sun'] && b._hass.states['sun.sun'].state);
+  const saved = await el(page, async (b, l) => {
+    const e = b._sbx.eng;
+    await e.advance(60000); b._sbxRec({ op: 'advance', ms: 60000 });
+    await e.userSet('cover.garage_door', 'open'); b._sbxRec({ op: 'set', id: 'cover.garage_door', state: 'open' });
+    await e.settle();
+    b._checkSaveDlg();
+    const box = b._$.modal.querySelector('input[name="ckx"]'); if (box) box.checked = true;
+    b._checkSaveGo();
+    const c = b._checksOf(l)[0];
+    if (!c) return { none: true };
+    await b._runChecks(l, null, true);
+    const r = b._checkRes.get(l), x = r && r.res.get(c.id);
+    return { sun: c.start['sun.sun'] && c.start['sun.sun'].state, read: e.reads.has('sun.sun'), unsure: x && x.unsure };
+  }, garage);
+  check('0.37.2 a check saved from a run captures what it read off the board (the sun), as it was', saved && saved.read && saved.sun === sunWas, saved);
+  check('0.37.2 ... and replayed, it isn\'t unsure for it', saved && !/sun\.sun/.test(saved.unsure || ''), saved);
   await ctx.close();
 });

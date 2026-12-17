@@ -1278,7 +1278,7 @@
  {
   "name": "checks: a press step dropped",
   "file": "custom_components/functions_board/frontend/lib/sandbox.js",
-  "find": "    if (x.op === 'press') return { op: 'press', key: str(x.key, 1000) };\n",
+  "find": "    if (x.op === 'press') return { op: 'press', key: sem(x.key, 1000) };\n",
   "replace": "",
   "suite": "sandbox",
   "expect": "checks keep a press"
@@ -1731,16 +1731,16 @@
  {
   "name": "history: changes after the end are replayed",
   "file": "custom_components/functions_board/frontend/lib/sandbox.js",
-  "find": "  ins.forEach((id) => walk(id, (x, i) => { if (i > 0 && x.t > o.from && x.t <= o.to) changes.push(Object.assign({ id }, x)); }));",
-  "replace": "  ins.forEach((id) => walk(id, (x, i) => { if (i > 0 && x.t > o.from) changes.push(Object.assign({ id }, x)); }));",
+  "find": "  ins.forEach((id) => walk(id, (x, i) => { if ((i > 0 || !at0(x)) && x.t > o.from && x.t <= o.to) changes.push(Object.assign({ id }, x)); }));",
+  "replace": "  ins.forEach((id) => walk(id, (x, i) => { if ((i > 0 || !at0(x)) && x.t > o.from) changes.push(Object.assign({ id }, x)); }));",
   "suite": "sandbox",
   "expect": "none after the end"
  },
  {
   "name": "history: an attribute-only row is a change of an output",
   "file": "custom_components/functions_board/frontend/lib/sandbox.js",
-  "find": "&& x.t <= o.to && (!out.length || out[out.length - 1].s !== x.state)) out.push({ t: x.t, s: x.state }); });",
-  "replace": "&& x.t <= o.to) out.push({ t: x.t, s: x.state }); });",
+  "find": "&& x.t <= until && (!out.length || out[out.length - 1].s !== x.state)) out.push({ t: x.t, s: x.state }); });",
+  "replace": "&& x.t <= until) out.push({ t: x.t, s: x.state }); });",
   "suite": "sandbox",
   "expect": "attribute-only row is no change"
  },
@@ -1772,8 +1772,8 @@
  {
   "name": "board: a replay doesn't ask for the automations' runs",
   "file": "custom_components/functions_board/frontend/ui/sandbox.js",
-  "find": "      try { const [a, b] = await Promise.all([ask(inputs.concat(autos), true), ask(outputs, false)]);",
-  "replace": "      try { const [a, b] = await Promise.all([ask(inputs, true), ask(outputs, false)]);",
+  "find": "      try { const [a, b] = await Promise.all([ask(inputs.concat(autos)), ask(outputs)]);",
+  "replace": "      try { const [a, b] = await Promise.all([ask(inputs), ask(outputs)]);",
   "suite": "board-regress",
   "expect": "asks Home Assistant's history for what the function reads and its automations",
   "only": "0.11.2 the sandbox: replay a period from history"
@@ -6132,7 +6132,7 @@
  {
   "name": "checks: a check cut to the limits replayed as whole (0.36.4, D23)",
   "file": "custom_components/functions_board/frontend/lib/sandbox.js",
-  "find": "  if (c.cut && c.cut.length) gap('cut', { what: c.cut.join(', ') });",
+  "find": "  if (c.cut && c.cut.filter((k) => k !== 'unknown').length) gap('cut', { what: c.cut.filter((k) => k !== 'unknown').join(', ') });",
   "replace": "",
   "suite": "sandbox",
   "expect": "D23 ... and is unsure when replayed"
@@ -12164,5 +12164,146 @@
   "suite": "board-regress",
   "only": "0.37.0 Templates not true in a while",
   "expect": "leaves the list for the dismissed ones"
+ },
+ {
+  "name": "checks: a value too long is cut without a mark (0.37.2, N13)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "const sem = (v, n) => { const t = String(v == null ? '' : v); if (t.length > n) cut.add('value'); return t.slice(0, n); };",
+  "replace": "const sem = (v, n) => String(v == null ? '' : v).slice(0, n);",
+  "suite": "sandbox",
+  "expect": "N13 an MQTT payload over 4,000"
+ },
+ {
+  "name": "checks: a step it doesn't know is dropped without a mark (0.37.2, N14)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "  const unknown = () => { cut.add('unknown'); return null; };",
+  "replace": "  const unknown = () => null;",
+  "suite": "sandbox",
+  "expect": "N14 a step and an expectation this board doesn"
+ },
+ {
+  "name": "checks: a check missing a part it doesn't know can pass (0.37.2, N14)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "  if (c.cut && c.cut.includes('unknown')) gap('unknown');\n",
+  "replace": "",
+  "suite": "sandbox",
+  "expect": "N14 ... replayed, it is unsure"
+ },
+ {
+  "name": "checks: a state never captured is read from the home now (0.37.2, N23)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "  if (unc.length) gap('uncaptured',",
+  "replace": "  if (false) gap('uncaptured',",
+  "suite": "sandbox",
+  "expect": "N23 a state it never captured"
+ },
+ {
+  "name": "checks: a state the check set is said to be uncaptured (0.37.2, N23)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "  const unc = [...uncaptured].filter((id) => !eng.changed.has(id)).sort();",
+  "replace": "  const unc = [...uncaptured].sort();",
+  "suite": "sandbox",
+  "expect": "N23 ... set by the check itself"
+ },
+ {
+  "name": "checks: a whole state is merged (0.37.2, N11)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "null, true, null, whole ? { whole: true } : null); r(); }); });",
+  "replace": "null, true, null, null); r(); }); });",
+  "suite": "sandbox",
+  "expect": "N11 replayed, a change to a state with no attributes"
+ },
+ {
+  "name": "history: the first row is the start whatever its time (0.37.2, N10)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "  const at0 = (x) => x.t <= o.from + 1000;",
+  "replace": "  const at0 = () => true;",
+  "suite": "sandbox",
+  "expect": "N10 first recorded after the start"
+ },
+ {
+  "name": "history: what isn't recorded compares as the same (0.37.2, N12)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "    if (none(id)) { out.push({ id, kind: 'state', real, here: [], same: null, recorded: false, first: null }); return; }\n",
+  "replace": "",
+  "suite": "sandbox",
+  "expect": "N12 an output and an automation with no rows"
+ },
+ {
+  "name": "history: a cut replay is compared over the whole period (0.37.2, N12)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "  const until = cut ? changes[max - 1].t : o.to;",
+  "replace": "  const until = o.to;",
+  "suite": "sandbox",
+  "expect": "N12 cut at 3 changes"
+ },
+ {
+  "name": "Python: a check with no steps or expectations is stored (0.37.2, N27)",
+  "file": "custom_components/functions_board/checks.py",
+  "find": "        if strict and (\n            not steps\n            or not expect\n",
+  "replace": "        if False and (\n            not steps\n            or not expect\n",
+  "suite": "backend",
+  "expect": "test_a_check_is_a_scenario_and_what_should_come_of_it"
+ },
+ {
+  "name": "replace: a check holding both is merged silently (0.37.2, N17)",
+  "file": "custom_components/functions_board/frontend/lib/replace.js",
+  "find": "    if (keys.length) { conflicts.push({ id: c.id, name: c.name, keys }); return c; }",
+  "replace": "",
+  "suite": "replace",
+  "expect": "N17 a check holding both"
+ },
+ {
+  "name": "replace: two expectations made one aren't seen (0.37.2, N17)",
+  "file": "custom_components/functions_board/frontend/lib/replace.js",
+  "find": "      if (was && was.state !== x.state) keys.add(em[x.id] || x.id);",
+  "replace": "",
+  "suite": "replace",
+  "expect": "N17 ... two expectations of one"
+ },
+ {
+  "name": "sandbox: a check's start takes the live attributes when none were captured (0.37.2, N43)",
+  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "find": "states[k] = { entity_id: was.entity_id || k, state: v.state, attributes: v.attributes || {}, last_changed: v.last_changed || when,",
+  "replace": "states[k] = { entity_id: was.entity_id || k, state: v.state, attributes: Object.keys(v.attributes || {}).length ? v.attributes : was.attributes || {}, last_changed: v.last_changed || when,",
+  "suite": "board-regress",
+  "only": "0.37.2 a saved check replayed",
+  "expect": "0.37.2 replayed from a check"
+ },
+ {
+  "name": "sandbox: a replay says nothing of what it went on (0.37.2, N44)",
+  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "find": "        + cover\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.37.2 replay",
+  "expect": "0.37.2 ... and the pane says what was recorded only later"
+ },
+ {
+  "name": "sandbox: not recorded is drawn as the same (0.37.2, N12)",
+  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "find": "const diff = H.cmp.filter((x) => x.same === false)",
+  "replace": "const diff = H.cmp.filter((x) => !x.same)",
+  "suite": "board-regress",
+  "only": "0.37.2 replay",
+  "expect": "0.37.2 ... and the pane says what was recorded only later"
+ },
+ {
+  "name": "0.37.2 N23: a run's reads off the board aren't kept",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "    if (s) this.reads.add(id);\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.37.2 a saved check",
+  "expect": "captures what it read off the board"
+ },
+ {
+  "name": "0.37.2 N23: a saved check captures only the board's boxes",
+  "file": "custom_components/functions_board/frontend/ui/problems.js",
+  "find": "start: Object.assign(this._checkStart(g.eng.real, [...g.eng.reads].filter((k) => !g.rec.items.includes(k))), g.rec.start)",
+  "replace": "start: g.rec.start",
+  "suite": "board-regress",
+  "only": "0.37.2 a saved check",
+  "expect": "captures what it read off the board"
  }
 ]

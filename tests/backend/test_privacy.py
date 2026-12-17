@@ -204,7 +204,7 @@ async def test_anonymised_redacts_numeric_pii_and_codes(hass: HomeAssistant, has
         "checks": [{
             "id": "k_gps", "name": "Location check", "at": 0,
             "start": {"person.bramblewood_sam": {"state": "home", "attributes": {"latitude": 42.9634, "longitude": -85.6681, "gps_accuracy": 15, "battery_level": 88}}},
-            "items": [], "steps": [], "answers": [], "expect": [],
+            "items": [], "steps": [{"op": "next"}], "answers": [], "expect": [{"k": "state", "id": "person.bramblewood_sam", "state": "home"}],
         }],
     })
     assert (await ws.receive_json())["success"]
@@ -254,7 +254,7 @@ async def test_anonymiser_case_insensitive_and_structural_label_safe(hass: HomeA
     await ws.send_json_auto_id({
         "type": "functions_board/set_checks",
         "label": "mode",
-        "checks": [{"id": "c1", "name": "Heater check", "at": 0, "steps": [{"op": "mqtt", "topic": "home/bramblewood/heater"}], "expect": []}],
+        "checks": [{"id": "c1", "name": "Heater check", "at": 0, "steps": [{"op": "mqtt", "topic": "home/bramblewood/heater"}], "expect": [{"k": "ran", "id": "automation.bramblewood_heater"}]}],
     })
     assert (await ws.receive_json())["success"]
     snap = _snapshot(home)

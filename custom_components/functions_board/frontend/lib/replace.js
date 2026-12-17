@@ -236,8 +236,26 @@ export function replaceInChecks(checks, entityMap, deviceMap) {
   const em = cleanEntityMap(entityMap), dm = cleanDeviceMap(deviceMap);
   if (!Object.keys(em).length && !Object.keys(dm).length) return { checks, changed: false };
   let changed = false;
+  // (0.37.2, N17) a check that holds both the old and the new one would be made one with two different starting
+  // states, or two expectations of one entity that differ: it isn't rewritten (the new one's start silently won and
+  // the old one's expectation was moved onto it), and it's said: { id, name, keys }
+  const conflicts = [];
+  const clash = (c) => {
+    const keys = new Set(), start = c.start && typeof c.start === 'object' ? c.start : {};
+    Object.keys(start).forEach((k) => { const nk = em[k]; if (nk && nk !== k && nk in start && JSON.stringify(start[nk]) !== JSON.stringify(start[k])) keys.add(nk); });
+    const exp = new Map();
+    (Array.isArray(c.expect) ? c.expect : []).forEach((x) => {
+      if (!x || typeof x !== 'object' || !x.id) return;
+      const k = (em[x.id] || x.id) + '|' + x.k, was = exp.get(k);
+      if (was && was.state !== x.state) keys.add(em[x.id] || x.id);
+      if (!was) exp.set(k, x);
+    });
+    return [...keys];
+  };
   const next = checks.map((c) => {
     if (!c || typeof c !== 'object') return c;
+    const keys = clash(c);
+    if (keys.length) { conflicts.push({ id: c.id, name: c.name, keys }); return c; }
     const copy = JSON.parse(JSON.stringify(c));
     if (copy.start && typeof copy.start === 'object') {
       const ns = {};
@@ -300,7 +318,7 @@ export function replaceInChecks(checks, entityMap, deviceMap) {
     }
     return copy;
   });
-  return { checks: next, changed };
+  return { checks: next, changed, conflicts };
 }
 
 function normTokens(e) {
