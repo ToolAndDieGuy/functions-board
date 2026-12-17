@@ -1,4 +1,4 @@
-import { AUTO_RECIPE_KINDS, P, T, autoDesc, autoSame, autoSameV015, btn, cleanAutoRecipe, cleanNotify, dialog, dialogFoot, errText, esc, generateAutoRecipe, leftOpenStates, nbDesc, nbSame, notifyPhones, notifyScript, notifyTargets, seg, slugify, toList, applyChanges } from '../lib/index.js';
+import { isIdentity, AUTO_RECIPE_KINDS, P, T, autoDesc, autoSame, autoSameV015, btn, cleanAutoRecipe, cleanNotify, dialog, dialogFoot, errText, esc, generateAutoRecipe, leftOpenStates, nbDesc, nbSame, notifyPhones, notifyScript, notifyTargets, seg, slugify, toList, applyChanges } from '../lib/index.js';
 
 const galleryItems = () => [
   { cat: 'notify', act: 'nb-new', kind: 'notify', icon: 'mdi:bell-ring-outline', title: T('nb_button'), desc: T('rcp_d_notify'), badge: 'script' },
@@ -549,7 +549,7 @@ export const buildersPart = {
     // the automation a recipe just wrote, by its id: its state once Home Assistant has it, else its registry entry; never a
     // guess from its name, which can be another automation's (0.16.2: that one was labelled and taken for the recipe's)
     async _arFind(oid) {
-      const e = await this._w.find((x) => x.platform === 'automation' && String(x.unique_id) === String(oid), 6000);
+      const e = await this._w.find((x) => isIdentity(x, 'automation', 'automation', oid), 6000);
       return e ? e.entity_id : null;
     },
     // an entity id no automation has, for a recipe tried before it's saved (0.16.2: tried under a name that was taken,

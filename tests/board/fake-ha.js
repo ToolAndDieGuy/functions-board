@@ -344,6 +344,18 @@ class FakeHA {
         for (const k of ['labels', 'categories', 'name', 'icon', 'area_id', 'disabled_by', 'hidden_by', 'aliases']) if (k in m) { e[k] = clone(m[k]); changes[k] = true; }
         if (m.categories) e.categories = Object.assign({}, e.categories || {}, m.categories);
         e.modified_at = this._now() / 1000;
+        // (0.37.1) a new entity id, as Home Assistant renames one: refused when something has it
+        if (m.new_entity_id && m.new_entity_id !== e.entity_id) {
+          const old = e.entity_id, nu = m.new_entity_id;
+          if (this.entities.has(nu) || this.states.has(nu)) throw new HAError('invalid_info', 'Entity with this ID is already registered');
+          this.entities.delete(old); e.entity_id = nu; this.entities.set(nu, e);
+          const st = this.states.get(old);
+          if (st) { this.states.delete(old); this.states.set(nu, Object.assign(st, { entity_id: nu })); }
+          if (this.autoByEntity[old]) { this.autoByEntity[nu] = this.autoByEntity[old]; delete this.autoByEntity[old]; }
+          await this.push();
+          await this.emit('entity_registry_updated', { action: 'update', entity_id: nu, old_entity_id: old, changes: Object.assign(changes, { entity_id: old }) });
+          return { entity_entry: e };
+        }
         await this.emit('entity_registry_updated', { action: 'update', entity_id: e.entity_id, changes });
         return { entity_entry: e };
       }

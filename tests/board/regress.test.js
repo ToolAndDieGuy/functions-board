@@ -9893,3 +9893,111 @@ test('0.37.1 an action that throws is reported, and its button comes back on', a
   check('0.37.1 ... which a test sees as an error', page.logs.some((l) => /action fit failed/.test(l)), page.logs);
   await ctx.close();
 });
+
+// ---- 0.37.1 (N01): who a saved item is now goes by its unique id, never by what has its old entity id.
+test('0.37.1 Make active: an automation renamed since, its old entity id another\'s now, is written back where it is; the other one is not written over', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await setMode(page, 'full');
+  const garage = await openFn(page, /garage/i);
+  const snap = await el(page, (b, l) => b._verSnapshot(l), garage);
+  const v = await ws(page, { type: 'functions_board/version_save', label: garage, name: 'Before', desc: '', snapshot: snap });
+  const LEFT = 'automation.garage_left_open', MOVED = 'automation.garage_left_open_was', aid = fake.states.get(LEFT).attributes.id, was = fake.autos[aid].alias;
+  // since: it got a new entity id and was edited; another automation was made under its old entity id
+  await ws(page, { type: 'config/entity_registry/update', entity_id: LEFT, new_entity_id: MOVED });
+  fake.autos[aid] = Object.assign({}, fake.autos[aid], { alias: 'Edited since' });
+  await addPiece(page, fake, LEFT, { alias: 'Another one', triggers: [{ trigger: 'time', at: '03:00:00' }], conditions: [], actions: [{ delay: 1 }] }, [garage]);
+  const other = 'fb' + LEFT.split('.')[1];
+  await el(page, (b) => { b._store.changed('reg'); b._store.changed('cfg:'); return b._reload(); });
+  await fake.idle(400);
+  const who = await el(page, (b, [k, it]) => b._identOf(k, it), [LEFT, snap.items[LEFT]]);
+  check('0.37.1 the saved automation is the one with its unique id, under the entity id it has now', who.state === 'renamed' && who.id === MOVED && who.holder === LEFT, who);
+  await el(page, (b, id) => b._verRestore(id), v.id);
+  await fbq(page, '.modal .vrdlg').waitFor({ timeout: 15000 }).catch(() => {});
+  const sel = fbq(page, `.modal select.vextra[data-k="${LEFT}"]`);
+  check('0.37.1 the one that has its old entity id now is what it is: something added since, with its own choice', (await sel.count()) === 1);
+  await sel.selectOption('leave').catch(() => {});
+  await fbq(page, '.modal [data-act="ver-restore-go"]').click({ timeout: 5000 }).catch(() => {});
+  await until(() => el(page, (b) => b._$.modal.hidden || null), 20000).catch(() => {});
+  await fake.idle(500);
+  check('0.37.1 the other automation is not written over (it was: the saved config went to whatever had the old entity id)', !!fake.autos[other] && fake.autos[other].alias === 'Another one' && fake.autos[other].triggers[0].at === '03:00:00', fake.autos[other]);
+  check('0.37.1 ... and the saved one is put back where it is, under its own id', fake.autos[aid].alias === was && fake.states.has(MOVED) && fake.states.get(MOVED).attributes.id === aid, { alias: fake.autos[aid].alias });
+  check('0.37.1 nothing unknown asked (an old entity id that is another\'s)', fake.unknown.length === 0, fake.unknown);
+  check('0.37.1 no errors (an old entity id that is another\'s)', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+// ---- 0.37.1 (N49): a helper made again whose old entity id is something else's now comes back under a new one, and
+// what names the old id is left as it is rather than saved pointing at the other thing. The version isn't active.
+test('0.37.1 Make active: a helper whose entity id is something else\'s now comes back under a new one; what names it is held, and said', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  page.allowFail = [/config\/entity_registry\/update/];
+  await setMode(page, 'full');
+  const garage = await openFn(page, /garage/i);
+  // a toggle made in the UI, and an automation of the function that checks it
+  const made0 = await ws(page, { type: 'input_boolean/create', name: 'Fb guests' }), H = 'input_boolean.' + made0.id;
+  await ws(page, { type: 'config/entity_registry/update', entity_id: H, labels: [garage] });
+  await addPiece(page, fake, 'automation.fb_when_guests', { alias: 'When guests', triggers: [{ trigger: 'time', at: '08:00:00' }], conditions: [{ condition: 'state', entity_id: H, state: 'on' }], actions: [] }, [garage]);
+  await el(page, (b) => { b._store.changed('reg'); b._store.changed('cfg:'); return b._reload(); });
+  await fake.idle(300);
+  const snap = await el(page, (b, l) => b._verSnapshot(l), garage);
+  const users = Object.keys(snap.items).filter((k) => /^(automation|script)\./.test(k) && JSON.stringify(snap.items[k].cfg).includes(H));
+  check('0.37.1 (a toggle made in the UI, in the version with an automation that names it)', !!(snap.items[H] && snap.items[H].id) && users.join() === 'automation.fb_when_guests', { H, it: snap.items[H], users });
+  const v = await ws(page, { type: 'functions_board/version_save', label: garage, name: 'Before', desc: '', snapshot: snap });
+  // since: the helper was deleted, and something else (set up in YAML: no registry entry) has its entity id; the
+  // automations naming it were edited, so the version would write them back
+  await ws(page, { type: 'input_boolean/delete', input_boolean_id: snap.items[H].id });
+  await fake.setState(H, 'off', { friendly_name: 'Another toggle, from YAML' });
+  const ids = users.filter((k) => k.startsWith('automation.')).map((k) => fake.states.get(k).attributes.id);
+  ids.forEach((id) => { fake.autos[id] = Object.assign({}, fake.autos[id], { description: 'edited since' }); });
+  await el(page, (b) => { b._store.changed('reg'); b._store.changed('cfg:'); return b._reload(); });
+  await fake.idle(400);
+  await el(page, (b, id) => b._verRestore(id), v.id);
+  await fbq(page, '.modal .vrdlg').waitFor({ timeout: 15000 }).catch(() => {});
+  const warn = (await fbq(page, '.modal .vtaken').count()) ? await fbq(page, '.modal .vtaken').innerText() : '';
+  check('0.37.1 the review says it up front: it comes back under a new entity id, what names it is left, the version won\'t be marked active', /comes? back under (a )?new/.test(warn) && warn.includes(H) && /left as (it is|they are) now/.test(warn) && /won.t be marked active/.test(warn), warn);
+  await fbq(page, '.modal [data-act="ver-restore-go"]').click({ timeout: 5000 }).catch(() => {});
+  await until(() => el(page, (b) => b._$.modal.hidden || null), 20000).catch(() => {});
+  await fake.idle(500);
+  const made = [...fake.entities.values()].filter((e) => e.platform === 'input_boolean' && e.entity_id.startsWith(H) && e.entity_id !== H).map((e) => e.entity_id);
+  check('0.37.1 the helper is made again, under a new entity id; what has its old id is untouched', made.length === 1 && fake.states.get(H).attributes.friendly_name === 'Another toggle, from YAML' && !fake.entities.has(H), made);
+  check('0.37.1 what names the old id is left as it is now (not saved pointing at the other thing)', ids.length >= 1 && ids.every((id) => fake.autos[id].description === 'edited since'), ids.map((id) => fake.autos[id].description));
+  const act = await ws(page, { type: 'functions_board/versions', label: garage });
+  check('0.37.1 ... and the version is not marked active', (act.active || null) !== v.id && !(act.versions || []).some((x) => x.id === v.id && x.active), { active: act.active });
+  const toast = await el(page, (b) => (b.shadowRoot.querySelector('.toast:not([hidden])') || {}).textContent || '');
+  check('0.37.1 ... which is said: what came back under a new entity id, and what was left for it', /came back under a new entity ID/.test(toast) && /left as it is/.test(toast), toast);
+  check('0.37.1 nothing unknown asked (a helper\'s id taken)', fake.unknown.length === 0, fake.unknown);
+  await ctx.close();
+});
+
+// ---- 0.37.1 (N07): a label made again under a new id (it had been renamed, so its id isn't its name's) is carried
+// into a config that names it and is otherwise unchanged; the review lists that config up front.
+test('0.37.1 Put back: a label back under a new id goes into the unchanged automation that names it, which the review lists', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await setMode(page, 'full');
+  const garage = await openFn(page, /garage/i);
+  const lab = await ws(page, { type: 'config/label_registry/create', name: 'Fb zone' });
+  await ws(page, { type: 'config/label_registry/update', label_id: lab.label_id, name: 'Workshop' });
+  await addPiece(page, fake, 'automation.fb_zone_off', { alias: 'Zone off', description: 'as it was', triggers: [{ trigger: 'time', at: '23:00:00' }], conditions: [], actions: [{ action: 'light.turn_off', target: { label_id: lab.label_id } }] }, [garage]);
+  await el(page, (b) => { b._store.changed('reg'); b._store.changed('cfg:'); return b._reload(); });
+  await fake.idle(300);
+  await el(page, (b) => b._snaps.take('named', { name: 'With the label' }));
+  const id = fake.snaps[fake.snaps.length - 1].meta.id;
+  await ws(page, { type: 'config/label_registry/delete', label_id: lab.label_id });
+  await el(page, (b) => { b._store.changed('reg'); });
+  await fake.idle(300);
+  await el(page, (b) => b._snapOpen());
+  await fbq(page, `.snapdlg [data-act="snap-plan"][data-id="${id}"]`).click();
+  await fbq(page, '.snapdlg .snaptick').first().waitFor({ timeout: 10000 }).catch(() => {});
+  const rows = await el(page, (b) => [...b._$.page.querySelectorAll('.snapdlg .fbrow')].map((r) => ({ t: r.querySelector('.fbrt').textContent, s: (r.querySelector('.fbrs') || {}).textContent || '', on: !!(r.querySelector('.snaptick') || {}).checked })));
+  const zone = rows.find((r) => /Zone off/.test(r.t)), label = rows.find((r) => /Workshop/.test(r.t));
+  check('0.37.1 the review lists the label to make again, and the automation that names it (not otherwise changed), ticked', !!label && /gone since/.test(label.s) && !!zone && zone.on && /names a label that is made again/.test(zone.s), rows);
+  await fbq(page, '.snapdlg [data-act="snap-go"]').click({ timeout: 5000 }).catch(() => {});
+  const nu = await until(() => (fake.labels.find((l) => l.name === 'Workshop') || null), 10000).catch(() => null);
+  await fake.idle(500);
+  const cfg = fake.autos.fbfb_zone_off;
+  check('0.37.1 (the label is made again, under a new id: its id came from its first name)', !!nu && nu.label_id !== lab.label_id, nu);
+  check('0.37.1 the automation names the label\'s new id (it was left naming one that no longer exists), and nothing else of it changed', !!nu && cfg.actions[0].target.label_id === nu.label_id && cfg.description === 'as it was' && cfg.triggers[0].at === '23:00:00', cfg);
+  check('0.37.1 nothing unknown asked (a label\'s new id)', fake.unknown.length === 0, fake.unknown);
+  check('0.37.1 no errors (a label\'s new id)', page.logs.length === 0, page.logs);
+  await ctx.close();
+});

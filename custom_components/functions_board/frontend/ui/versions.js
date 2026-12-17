@@ -1,4 +1,4 @@
-import { btn, canon, cleanLayout, devIdsIn, dialog, dialogFoot, dialogOpen, diffSnapshots, errText, esc, field, helpBtn, P, restoreApply, restorePlan, snapOn, swapDevs, T, uid, VER_DOMAINS, VER_HELPERS, verLayoutKey, verPrint } from '../lib/index.js';
+import { isIdentity, btn, canon, namesId, cleanLayout, devIdsIn, dialog, dialogFoot, dialogOpen, diffSnapshots, errText, esc, field, helpBtn, P, restoreApply, restorePlan, snapOn, swapDevs, T, uid, VER_DOMAINS, VER_HELPERS, verLayoutKey, verPrint } from '../lib/index.js';
 
 export const versionsPart = {
     /* ======================================================================================================
@@ -80,7 +80,7 @@ export const versionsPart = {
     async _verOnBack(id) {
       const label = this._data.ui.current, v = this._verFind(id);
       if (!v) return;
-      const ref = snapOn(await this._verSnapOf(label, v)) || {}, ids = Object.keys(ref).filter((k) => this._hass.states[k]);
+      const ref = snapOn(await this._verSnapOf(label, v), (k, it) => this._liveOf(k, it)) || {}, ids = Object.keys(ref).filter((k) => this._hass.states[k]);
       const isOn = (k) => this._hass.states[k].state === 'on';
       await this._onDo('ver', { on: ids.filter((k) => ref[k] && !isOn(k)), off: ids.filter((k) => !ref[k] && isOn(k)), name: v.name });
     },
@@ -176,7 +176,7 @@ export const versionsPart = {
       // Save as copy; on the active version's row they stand in for Make active
       // (0.37.0rc3) on the active version there is something to save only when which automations are on differs from
       // what it has (or it is from before versions kept that); otherwise Save is off and says why
-      const refOn = active ? snapOn(await this._verSnapOf(label, active)) : null, nowOn = snapOn(r.now);
+      const refOn = active ? snapOn(await this._verSnapOf(label, active), (k, it) => this._liveOf(k, it)) : null, nowOn = snapOn(r.now);
       const onDiffers = !!active && !!refOn && canon(refOn) !== canon(nowOn || {});
       const canSave = !active || !refOn || onDiffers;
       const saveOver = base ? `<button${canSave ? ' class="primary"' : ' disabled'} data-act="ver-over" title="${esc(canSave ? T('ver_over_t', { name: base.name }) : T('ver_over_same'))}"><ha-icon icon="mdi:content-save-outline"></ha-icon>${T('ver_over_b')}</button>` : '';
@@ -403,24 +403,15 @@ export const versionsPart = {
       await this._open(label, false, { fromRoute: true });
       if (this._dw.state && this._dw.state.mode === 'versions') this._renderVersions();
     },
-    // resolve a snapshot item key to its live entity_id (even if renamed since, matched by unique_id)
-    _verLiveKey(k, it) {
-      if (this._hass.states[k] || this._entMap.has(k)) return k;
-      if (it && it.id && !it.yaml && it.dom) {
-        const e = (this._ents || []).find((x) => x.entity_id.startsWith(it.dom + '.') && x.unique_id === it.id);
-        if (e) return e.entity_id;
-      }
-      return null;
-    },
     // what differs between a version and what's there now: boxes changed since, only in the version, added since
     async _verDiff(label, snap) {
       const cur = new Set(this._verMembers(label)), ver = new Set(snap.members || []), items = snap.items || {}, changed = new Set(), only = new Set(), matchedLive = new Set(), lists = new Map();
       for (const k of new Set([...ver, ...Object.keys(items)])) {
-        const live = this._verLiveKey(k, items[k]);
+        const live = this._liveOf(k, items[k]);
         if (live) matchedLive.add(live);
       }
       for (const k of ver) {
-        const it = items[k], live = this._verLiveKey(k, it);
+        const it = items[k], live = this._liveOf(k, it);
         const inCur = cur.has(k) || !!(live && cur.has(live));
         if (!inCur) only.add(k);
         if (!it || !it.cfg || !live) continue;
@@ -437,7 +428,10 @@ export const versionsPart = {
         }
         if (now && canon(now) !== canon(it.cfg)) changed.add(k);
       }
-      return { changed, only, added: [...cur].filter((k) => !ver.has(k) && !matchedLive.has(k)) };
+      // (0.37.1, N01) what has a version item's old entity id now, but isn't it, is something added since like any
+      // other: it was passed over as "in the version" by its name
+      const other = new Set([...ver].filter((k) => { const w = this._identOf(k, items[k]); return w.state === 'reused' || (w.state === 'renamed' && w.holder === k); }));
+      return { changed, only, added: [...cur].filter((k) => !matchedLive.has(k) && (!ver.has(k) || other.has(k))) };
     },
     _renderVtabs() {
       const el = this._$.vtabs, label = this._data && this._data.ui.current, tabs = (label && this._vtabs && this._vtabs.get(label)) || [];
@@ -474,24 +468,32 @@ export const versionsPart = {
       // just before)
       await this._regNow();
       const diff = await this._verDiff(label, snap), cur = new Set(this._verMembers(label));
-      const plan = { write: [], recreate: [], same: [], yaml: [], rejoin: [], added: [], missing: [] };
+      const plan = { write: [], recreate: [], same: [], yaml: [], rejoin: [], added: [], missing: [], taken: [], held: [] };
       Object.entries(snap.items || {}).forEach(([k, it]) => {
         if (!it || !VER_DOMAINS.has(it.dom)) return;
         if (it.yaml || !it.cfg || (!it.id && (it.dom === 'automation' || it.dom === 'script'))) { plan.yaml.push(k); return; }
-        const live = this._verLiveKey(k, it);
+        const who = this._identOf(k, it), live = this._liveOf(k, it);
+        // (two entities answering to one identity can't be told apart: nothing is written on either)
+        if (who.state === 'ambiguous') throw new Error(T('ver_ambiguous', { name: it.name || k, ids: who.ids.join(', ') }));
+        // (0.37.1, N01, N49) gone, and its entity id is another thing's now: made again, it can't have that id back
+        if (who.state === 'reused') plan.taken.push(k);
         if (!live) plan.recreate.push(k); else if (live !== k || diff.changed.has(k)) plan.write.push(k); else plan.same.push(k);
       });
+      // ... so whatever of the version names that id would, written back, point at the other thing: those are held
+      // (left as they are now), and the version isn't made active in full
+      plan.held = plan.taken.length ? plan.write.concat(plan.recreate).filter((k) => !plan.taken.includes(k) && plan.taken.some((t) => namesId(snap.items[k].cfg, t))) : [];
+      plan.write = plan.write.filter((k) => !plan.held.includes(k)); plan.recreate = plan.recreate.filter((k) => !plan.held.includes(k));
       (snap.members || []).forEach((k) => {
         if (plan.recreate.includes(k)) return;
         if (k.startsWith('device:')) { if (!cur.has(k) && this._devMap.has(k.slice(7))) plan.rejoin.push(k); return; }
-        const live = this._verLiveKey(k, snap.items && snap.items[k]);
+        const live = this._liveOf(k, snap.items && snap.items[k]);
         if (live && (!cur.has(live) || live !== k)) plan.rejoin.push(k);
       });
       // (0.37.0) the automations to turn on or off to be as the version has them (one made again comes back on)
       plan.on = []; plan.off = [];
       Object.entries(snap.items || {}).forEach(([k, it]) => {
-        if (!it || it.dom !== 'automation' || typeof it.on !== 'boolean' || (plan.yaml.includes(k) && !this._verLiveKey(k, it))) return;
-        const live = this._verLiveKey(k, it), st = live && this._hass.states[live];
+        if (!it || it.dom !== 'automation' || typeof it.on !== 'boolean' || (plan.yaml.includes(k) && !this._liveOf(k, it))) return;
+        const live = this._liveOf(k, it), st = live && this._hass.states[live];
         if (!live && !plan.recreate.includes(k)) return;
         const isOn = st ? st.state === 'on' : true;
         if (it.on !== isOn) (it.on ? plan.on : plan.off).push(k);
@@ -575,6 +577,7 @@ export const versionsPart = {
       m.hidden = false;
       m.innerHTML = `${dialogOpen({ help: 'versions#making-a-version-active', cls: 'vrdlg', icon: 'mdi:restore', wide: true, title: `${T('ver_restore_h', { name: esc(v.name) })}` })}<p class="dtext">${T('ver_restore_lead', { fnName: esc(this._fnName(p.label)), when: esc(this._verWhen(v.at)) })}</p>`
         + `<ul class="vplan">${line(plan.write, P('ver_p_write', plan.write.length))}${line(plan.recreate, P('ver_p_recreate', plan.recreate.length))}${line(plan.rejoin, P('ver_p_rejoin', plan.rejoin.length))}${line(plan.on, P('ver_p_on', plan.on.length))}${line(plan.off, P('ver_p_off', plan.off.length))}${line(sameCfg, P('ver_p_same', sameCfg.length))}${line(plan.yaml, P('ver_p_yaml', plan.yaml.length))}${snap.layout ? `<li>${T('ver_p_layout')}</li>` : ''}</ul>`
+        + ((plan.taken || []).length ? `<div class="dwarn vtaken"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${P('ver_p_taken', plan.taken.length, { list: plan.taken.map((k) => `${nm(k)} (${esc(k)})`).join(', ') })}${plan.held.length ? ' ' + P('ver_p_held', plan.held.length, { list: plan.held.map(nm).join(', ') }) : ''} ${T('ver_p_taken_end')}</span></div>` : '')
         + (plan.plainDiff && plan.plainDiff.items.length ? `<h4>${T('ver_restore_changes_h')}</h4>${this._verDiffHtml(plan.plainDiff)}` : '')
         + ((plan.writeShared || []).length ? `<div class="dwarn vwshared"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${T('ver_write_shared', { list: plan.writeShared.map((x) => nm(x.k) + ' (' + esc(x.why) + ')').join(', ') })}</span></div>` : '')
         + (plan.missing.length ? `<h4>${T('ver_dev_h')}</h4><div class="hint">${T('ver_dev_hint')}</div>${devs}` : '')
@@ -625,7 +628,7 @@ export const versionsPart = {
       // has them, a helper there now updated and one gone made again
       const target = {}, now = {}, keyOf = new Map(), hLists = new Map();
       for (const k of plan.write.concat(plan.recreate)) {
-        const it = snap.items[k], cfg = swapDevs(it.cfg, map), live = this._verLiveKey(k, it), liveReg = live && this._entMap.get(live);
+        const it = snap.items[k], cfg = swapDevs(it.cfg, map), live = this._liveOf(k, it), liveReg = live && this._entMap.get(live);
         if (it.dom === 'automation' || it.dom === 'script') {
           const key = it.dom + ':' + (live || k);
           target[key] = { dom: it.dom, entity_id: live || k, id: (liveReg && liveReg.unique_id) || it.id, cfg };
@@ -635,13 +638,18 @@ export const versionsPart = {
           const liveUid = (liveReg && liveReg.unique_id) || it.id;
           const there = !!live && (hLists.get(it.dom) || []).some((x) => x.id === liveUid), hid = String(there ? liveUid : it.id);
           const key = `helper:${it.dom}:${hid}`;
-          target[key] = { dom: it.dom, id: hid, cfg };
+          // (0.37.1) with the entity id it had: made again, it gets that back before any config naming it is saved
+          target[key] = Object.assign({ dom: it.dom, id: hid, cfg }, there ? {} : { entity_id: k });
           if (there) now[key] = { dom: it.dom, id: hid, cfg: null };  // there now: updated, not made again
           keyOf.set(key, k);
         } else fail(name(k) + ': unsupported domain: ' + it.dom);
       }
       const res = await restoreApply(restorePlan(target, now), this._w);
       res.failed.forEach((f) => fail(name(keyOf.get(f.key) || f.key) + ': ' + f.error));
+      // (0.37.1, N49) what was left as it is because what it names didn't come back (or came back under another id)
+      (res.held || []).forEach((h) => fail(T('ver_held', { name: name(keyOf.get(h.key) || h.key), needs: h.needs.map((x) => name(keyOf.get(x) || x)).join(', ') })));
+      (plan.held || []).forEach((k) => fail(T('ver_held', { name: name(k), needs: plan.taken.filter((t) => namesId(snap.items[k].cfg, t)).join(', ') })));
+      (plan.taken || []).forEach((k) => fail(T('ver_taken', { name: name(k), id: k })));
       const newIds = new Map();
       for (const [key, k] of keyOf) {
         const it = snap.items[k], made = res.made[it.dom + ':' + key.slice(key.lastIndexOf(':') + 1)];
@@ -650,7 +658,7 @@ export const versionsPart = {
       // what came back, once Home Assistant has it (0.22.0: the gateway's find, where a fixed pause was)
       for (const k of plan.recreate) {
         const it = snap.items[k], uid = newIds.get(k) || it.id;
-        if (uid) await this._w.find((x) => x.platform === it.dom && String(x.unique_id) === String(uid), 6000);
+        if (uid) await this._w.find((x) => isIdentity(x, it.dom, it.dom, uid), 6000);
       }
       // what was renamed, and what had left the function wear its original id and label again
       const reg = await this._ws({ type: 'config/entity_registry/list' }, { fallback: [] });

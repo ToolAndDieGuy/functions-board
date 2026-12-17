@@ -156,10 +156,21 @@ it, and [Problems](problems.md) says so afterwards. A version's **Make active** 
 A few things to know:
 
 - A helper set up through a form that's gone since can only be made again in Home Assistant (**Settings → Helpers**):
-  it's listed under **Make again in Home Assistant**.
+  it's listed under **Not put back here**.
 - A helper set up through a form that changed since gets its settings back through that same form, as you'd fill it
   in: only what the form asks for, and a setting that was empty is cleared.
-- A label made again gets a new ID, and everything that wore the old one, functions included, wears the new one.
+- What others name comes back first: labels, then helpers (with their entity IDs), then the automations, scripts and
+  scenes that name them. If a label or a helper can't be made again, what names it isn't saved pointing at nothing:
+  it's left as it is and listed under **Held back** in the result.
+- A label made again usually gets its old ID back. If it gets a new one (it had been renamed, so its ID isn't its
+  name's), everything that wore the old one, functions included, wears the new one. An automation that names the
+  label and is otherwise unchanged is listed too ("names a label that is made again"): only that one field gets the
+  new ID, on the automation as it is at that moment.
+- A helper whose old entity ID is something else's by now comes back under a new one, and says so. An automation in
+  the snapshot that names the old ID isn't put back (it would point at the other thing): it's listed under **Not put
+  back here**.
+- Two entities are the same thing only when their kind, their integration and their ID inside it all match. A
+  sensor and a binary sensor of one integration can share an ID; they are never taken for each other.
 - A helper made again gets its old entity ID back.
 - A device's or an area's labels come back, not its name or area: those are Home Assistant's own settings, and one
   renamed or moved since stays so. A device that has lost its last label since is put back to its labels, not

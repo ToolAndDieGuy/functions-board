@@ -1152,6 +1152,39 @@ test('0.20.1 Restoring a version keeps an automation renamed since under its new
   await ctx.close();
 });
 
+// 0.37.1 (N01), on the real one: an automation renamed since, whose old entity id another automation has by now. The
+// saved config goes to the automation it was saved from (by its id), and the other one is not written over.
+test('0.37.1 Restoring a version never writes over another automation that has a saved one\'s old entity ID', async ({ browser }) => {
+  const { ctx, page } = await imported(browser);
+  await setMode(page, 'full');
+  const label = await openFn(page, /garage/i);
+  const OLD = GARAGE[1], NEW = 'automation.garage_left_open_moved';
+  const before = (await ws(page, { type: 'automation/config', entity_id: OLD })).config;
+  const vid = await el(page, async (b, l) => { const snap = await b._verSnapshot(l); const r = await b._ws({ type: 'functions_board/version_save', label: l, name: 'Before', desc: '', snapshot: snap, print: '', client: b._client() }); return r && r.id; }, label);
+  await ws(page, { type: 'config/entity_registry/update', entity_id: OLD, new_entity_id: NEW });
+  await until(() => page.evaluate((k) => !!document.querySelector('home-assistant').hass.states[k] || null, NEW), 10000);
+  await api(page, 'POST', `config/automation/config/${before.id}`, Object.assign({}, before, { alias: 'Moved and edited' }));
+  // another automation, made since, that Home Assistant gives the old entity id (it names entities by their alias)
+  const oid = 'fbother' + Date.now(), other = { alias: before.alias, description: 'another one', triggers: [{ trigger: 'time', at: '03:00:00' }], conditions: [], actions: [{ delay: 1 }] };
+  await api(page, 'POST', `config/automation/config/${oid}`, other);
+  const got = await until(() => page.evaluate(([k, id]) => { const s = document.querySelector('home-assistant').hass.states[k]; return s && s.attributes.id === id ? true : null; }, [OLD, oid]), 10000).catch(() => null);
+  check('0.37.1 (Home Assistant gave the new automation the old entity ID)', got === true);
+  const reg = await regEntry(page, OLD);
+  await ws(page, { type: 'config/entity_registry/update', entity_id: OLD, labels: [...new Set([...((reg && reg.labels) || []), label])] });
+  await el(page, async (b, l) => { b._store.changed('reg'); b._store.changed('cfg:'); await b._loadRegistries(); await b._open(l, true); }, label);
+  const who = await el(page, async (b, [l, id, k]) => { const v = await b._verGet(l, id); return b._identOf(k, v.snapshot.items[k]); }, [label, vid, OLD]);
+  check('0.37.1 the saved automation is found by its id, under the entity ID it has now', who.state === 'renamed' && who.id === NEW && who.holder === OLD, who);
+  await el(page, (b, id) => { b._verRestore(id); return true; }, vid);
+  await fbq(page, '.modal [data-act="ver-restore-go"]').waitFor({ timeout: 15000 }).catch(() => {});
+  await fbq(page, `.modal select.vextra[data-k="${OLD}"]`).selectOption('leave').catch(() => {});
+  await fbq(page, '.modal [data-act="ver-restore-go"]').click({ timeout: 5000 }).catch(() => {});
+  await until(() => el(page, (b) => b._$.modal.hidden || null), 30000).catch(() => {});
+  const mine = await api(page, 'GET', `config/automation/config/${before.id}`), theirs = await api(page, 'GET', `config/automation/config/${oid}`);
+  check('0.37.1 the other automation is as it was: not written over', theirs.description === 'another one' && theirs.triggers[0].at === '03:00:00' && theirs.actions.length === 1, theirs);
+  check('0.37.1 ... and the saved config is back on the automation it was saved from', mine.alias === before.alias && JSON.stringify(mine.triggers) === JSON.stringify(before.triggers), { alias: mine.alias });
+  await ctx.close();
+});
+
 // 0.32.0: Make this a setting on the real Home Assistant. A trigger's for (read through the board's template), a
 // numeric_state condition's above and a time condition's after (each naming its helper) made settings: Home Assistant
 // takes every config as written, and the automation runs on the helpers' values, changed live from Tune

@@ -123,7 +123,17 @@ Before anything is written:
 - **What's shared**: if what it writes back is also in another function or used elsewhere, the dialog warns that it
   changes there too.
 
-Then it writes, through Home Assistant's own config APIs, as its editors do. If anything fails, it says what, and the
+- **Who is who.** A saved automation, script or helper is found by what it is (its ID inside Home Assistant), not by
+  its entity ID. So one whose entity ID you changed since gets its config back where it is now. And if its old entity
+  ID belongs to something else by now, that other thing is never written over: it is listed as added since, like
+  anything else new.
+- **An entity ID that's taken.** If something was deleted since and another thing has its entity ID now, it comes back
+  under a new entity ID. Anything in the version that names the old ID is left as it is now, rather than saved
+  pointing at the other thing. The dialog says so before you start, and the version isn't marked active: sort out
+  the entity IDs in Home Assistant, then make it active again.
+
+Then it writes, through Home Assistant's own config APIs, as its editors do. Helpers come back first, with their entity
+IDs, then the automations and scripts that name them. If anything fails, it says what, and the
 function isn't marked as made from that version (it was put back only in part). Undo takes it back, and the version
 saved first is always there.
 

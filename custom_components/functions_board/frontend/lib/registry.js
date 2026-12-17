@@ -146,7 +146,7 @@ export const PARTS = {
 
 // core: the board's shared state and its kernel (the store, the model, the canvas, the page). What the parts use of it
 export const CORE = {
-  offers: ['_addMenu', '_addMonitor', '_api', '_applyFocus', '_applyView', '_applyWhy', '_arrangeData', '_boxName', '_boxesNow', '_buttonEvent', '_canLabel', '_canLink', '_candOf', '_catGroups', '_categories', '_centerOn', '_checksOf', '_cleanLayouts', '_clearWorld', '_client', '_closeDrawer', '_closeMenu', '_closeModal', '_cluster', '_configChanged', '_countText', '_cxGo', '_describeTest', '_drawEdges', '_editItem', '_editOrOpen', '_ensureSelector', '_expText', '_fetchConfig', '_fieldHTML', '_fillTemplates', '_fit', '_fitK', '_fitLitbar', '_flt', '_fmtState', '_fnCategories', '_fnConflicts', '_fnsOfKey', '_followRules', '_frameKeys', '_freeze', '_full', '_globalRefs', '_goOptions', '_goTo', '_history', '_howDelete', '_impactFor', '_impactHtml', '_impactRead', '_impactWho', '_importGroup', '_isOn', '_itemId', '_keep', '_keepTest', '_known', '_layout', '_layoutMenu', '_layoutStep', '_leavePage', '_lensDraw', '_lensOf', '_linkKey', '_linkKinds', '_liveConfig', '_liveLayout', '_loadRegistries', '_logicIds', '_memRow', '_menu', '_menuAt', '_mkNode', '_mode', '_modeModal', '_moreInfo', '_nameClash', '_nameOf', '_noLabelWhy', '_nodeActs', '_nodeMoreItems', '_onDo', '_onNow', '_onRefDrop', '_open', '_openDrawer', '_openHeight', '_openItem', '_openTraces', '_openWidth', '_ownerCfg', '_pageDone', '_pageRefresh', '_pageSync', '_pageToBoard', '_place', '_placeUndo', '_prefill', '_promise', '_put', '_reachPrep', '_reached', '_readStoredConfig', '_rec', '_refreshStates', '_regNow', '_render', '_renderHeader', '_renderLegend', '_renderNodebar', '_renderRaw', '_resolveTargets', '_runFnDelete', '_runItemDelete', '_save', '_saveTool', '_saveView', '_scopeOf', '_scriptFields', '_select', '_selectFrame', '_setChecks', '_setEmpty', '_setFlt', '_setShow', '_sharedWhy', '_showBox', '_showPage', '_snap', '_stOf', '_stateHints', '_status', '_stepText', '_suggestName', '_syncTools', '_tagOf', '_targetEntities', '_toast', '_undo', '_usesRead', '_valsOf', '_viewFor', '_visEdges', '_visibleKeys', '_ws', '_yamlWarn'],
+  offers: ['_addMenu', '_addMonitor', '_api', '_applyFocus', '_applyView', '_applyWhy', '_arrangeData', '_boxName', '_boxesNow', '_buttonEvent', '_canLabel', '_canLink', '_candOf', '_catGroups', '_categories', '_centerOn', '_checksOf', '_cleanLayouts', '_clearWorld', '_client', '_closeDrawer', '_closeMenu', '_closeModal', '_cluster', '_configChanged', '_countText', '_cxGo', '_describeTest', '_drawEdges', '_editItem', '_editOrOpen', '_ensureSelector', '_expText', '_fetchConfig', '_fieldHTML', '_fillTemplates', '_fit', '_fitK', '_fitLitbar', '_flt', '_fmtState', '_fnCategories', '_fnConflicts', '_fnsOfKey', '_followRules', '_frameKeys', '_freeze', '_full', '_globalRefs', '_goOptions', '_goTo', '_history', '_howDelete', '_identOf', '_impactFor', '_impactHtml', '_impactRead', '_impactWho', '_importGroup', '_isOn', '_itemId', '_keep', '_keepTest', '_known', '_layout', '_layoutMenu', '_layoutStep', '_leavePage', '_lensDraw', '_lensOf', '_linkKey', '_linkKinds', '_liveConfig', '_liveLayout', '_liveOf', '_loadRegistries', '_logicIds', '_memRow', '_menu', '_menuAt', '_mkNode', '_mode', '_modeModal', '_moreInfo', '_nameClash', '_nameOf', '_noLabelWhy', '_nodeActs', '_nodeMoreItems', '_onDo', '_onNow', '_onRefDrop', '_open', '_openDrawer', '_openHeight', '_openItem', '_openTraces', '_openWidth', '_ownerCfg', '_pageDone', '_pageRefresh', '_pageSync', '_pageToBoard', '_place', '_placeUndo', '_prefill', '_promise', '_put', '_reachPrep', '_reached', '_readStoredConfig', '_rec', '_refreshStates', '_regNow', '_render', '_renderHeader', '_renderLegend', '_renderNodebar', '_renderRaw', '_resolveTargets', '_runFnDelete', '_runItemDelete', '_save', '_saveTool', '_saveView', '_scopeOf', '_scriptFields', '_select', '_selectFrame', '_setChecks', '_setEmpty', '_setFlt', '_setShow', '_sharedWhy', '_showBox', '_showPage', '_snap', '_stOf', '_stateHints', '_status', '_stepText', '_suggestName', '_syncTools', '_tagOf', '_targetEntities', '_toast', '_undo', '_usesRead', '_valsOf', '_viewFor', '_visEdges', '_visibleKeys', '_ws', '_yamlWarn'],
 };
 
 // The services core wires up in _init (and _rec): made there and nowhere else, handed what they need, knowing
@@ -350,8 +350,8 @@ export const USES = {
     list: ['_fnName'],
   },
   snaps: {
-    core: ['_boxName', '_cleanLayouts', '_full', '_open', '_put', '_regNow', '_save', '_setChecks', '_showPage',
-      '_toast'],
+    core: ['_api', '_boxName', '_cleanLayouts', '_full', '_open', '_put', '_regNow', '_save', '_setChecks',
+      '_showPage', '_toast'],
     list: ['_renderList'],
   },
   timeline: {
@@ -386,9 +386,9 @@ export const USES = {
   },
   versions: {
     core: ['_api', '_boxName', '_client', '_closeDrawer', '_closeMenu', '_closeModal', '_fitLitbar', '_full',
-      '_globalRefs', '_howDelete', '_impactFor', '_impactRead', '_keep', '_layout', '_loadRegistries', '_menu',
-      '_nameOf', '_onDo', '_onNow', '_onRefDrop', '_open', '_put', '_rec', '_regNow', '_save', '_sharedWhy', '_tagOf',
-      '_toast', '_ws', '_yamlWarn'],
+      '_globalRefs', '_howDelete', '_identOf', '_impactFor', '_impactRead', '_keep', '_layout', '_liveOf',
+      '_loadRegistries', '_menu', '_nameOf', '_onDo', '_onNow', '_onRefDrop', '_open', '_put', '_rec', '_regNow',
+      '_save', '_sharedWhy', '_tagOf', '_toast', '_ws', '_yamlWarn'],
     functions: ['_deleteItems', '_label', '_takeOff'],
     inspector: ['_inspBarRefresh'],
     list: ['_fnName', '_renderList'],
@@ -423,13 +423,14 @@ export const LIBS = {
   'home': ['i18n'],
   'homesnap': ['link', 'writer'],
   'i18n': [],
+  'identity': [],
   'impact': [],
   'index': ['attrs', 'boardsync', 'builders', 'bundles', 'cause', 'change', 'clean', 'clock', 'connectors',
-    'constants', 'draw', 'drawer', 'frames', 'geometry', 'health', 'home', 'homesnap', 'i18n', 'impact', 'inspector',
-    'kit', 'labels', 'laywork', 'link', 'loose', 'offload', 'outline', 'recorder', 'replace', 'restore', 'router',
-    'runtime', 'sandbox', 'sections', 'setting', 'snapshot_yaml', 'states', 'steps', 'store', 'styles', 'timeline',
-    'tpl/blocks', 'tpl/catalog', 'tpl/explain', 'tpl/fields', 'tpl/helper', 'tpl/lint', 'tpl/probe', 'tpl/words',
-    'tpltrue', 'tune', 'uses', 'ver_diff', 'wiring', 'writer'],
+    'constants', 'draw', 'drawer', 'frames', 'geometry', 'health', 'home', 'homesnap', 'i18n', 'identity', 'impact',
+    'inspector', 'kit', 'labels', 'laywork', 'link', 'loose', 'offload', 'outline', 'recorder', 'replace', 'restore',
+    'router', 'runtime', 'sandbox', 'sections', 'setting', 'snapshot_yaml', 'states', 'steps', 'store', 'styles',
+    'timeline', 'tpl/blocks', 'tpl/catalog', 'tpl/explain', 'tpl/fields', 'tpl/helper', 'tpl/lint', 'tpl/probe',
+    'tpl/words', 'tpltrue', 'tune', 'uses', 'ver_diff', 'wiring', 'writer'],
   'inspector': [],
   'kit': ['constants', 'i18n'],
   'labels': ['constants'],
@@ -442,7 +443,7 @@ export const LIBS = {
   'recorder': ['constants', 'link', 'writer'],
   'registry': [],
   'replace': ['constants'],
-  'restore': ['constants', 'link'],
+  'restore': ['constants', 'identity', 'link'],
   'router': [],
   'runtime': [],
   'sandbox': ['builders', 'constants', 'i18n'],

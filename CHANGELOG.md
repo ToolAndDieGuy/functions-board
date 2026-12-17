@@ -16,6 +16,20 @@
   left open across one could, rarely, write over what someone else had saved since. They are kept with what they
   count now.
 - Two saved checks can no longer be stored under one id, and a saved version is checked more closely as it comes in.
+- **Make active could write a saved automation over a different one.** A saved item was looked for by its entity ID
+  first. If you had renamed the automation's entity ID and another automation had that ID since, the saved config was
+  written over the other one. Saved items are now found by what they are (their ID inside Home Assistant); what has
+  the old entity ID is treated as what it is, something added since. Pause's "as the version has them" follows a
+  renamed automation the same way.
+- **An entity ID that's something else's now.** A helper deleted since comes back under a new entity ID when its old
+  one is taken. Automations naming the old ID were saved all the same, pointing at the other thing. They are now left
+  as they are, the review says so before you start, and the version isn't marked active.
+- **Putting a snapshot back, in the right order.** Helpers are made again, and given their entity IDs, before the
+  automations and scripts that name them (it was the other way round). If a label or helper can't be made again, what
+  names it is held back and listed, not saved naming something that isn't there. A label that comes back under a new
+  ID is also carried into automations that name it and are otherwise unchanged.
+- A sensor and a binary sensor of one integration that share an ID are no longer taken for each other when a snapshot
+  is put back.
 - **Whatever the board changed can be undone, also when the work stopped part way.** Undo was recorded once
   everything had gone well. A save whose answer never came, or the second of several writes refused, could leave a
   change made with no Undo for it (seen in Edit's save, Make this a setting, the builders, Replace, Template Studio,
