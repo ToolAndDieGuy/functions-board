@@ -8193,7 +8193,7 @@ test('0.37.0 The panel: a box\'s Tune, History and Uses are tabs of that box, wi
   const ov = await el(page, (b) => { const d = b._$.drawer, kv = Object.fromEntries([...d.querySelectorAll('.ovkv dt')].map((x) => [x.textContent, x.nextElementSibling.textContent.replace(/\s+/g, ' ').trim()])); return { kv, trace: [...d.querySelectorAll('.ovkv [data-act="cause-trace"]')].map((x) => x.dataset.rid).join(), inputs: d.querySelectorAll('.ovw input, .ovw select, .ovw textarea').length }; });
   check('0.37.0 Overview is a tab of the same box, titled with its name', t2.mode === 'overview' && t2.on === 'overview' && t2.tabs === 'overview,tune,history,uses' && t2.title === 'Garage: left open' && t2.key === K, t2);
   check('0.37.0 Overview says what it does in words: what starts it, what it checks, what it then does', /timer\.finished/.test(ov.kv['Starts when'] || '') && /Garage Door/.test(ov.kv['Checks'] || '') && !!ov.kv['Then'] && !!ov.kv['Now'], ov.kv);
-  check('0.37.0 ... its last run, with its trace a click away, and what it is wired to on this board', /^Finished · /.test(ov.kv['Last run'] || '') && ov.trace === 'ov1' && /Set off by/.test(ov.kv['Wired'] || ''), ov);
+  check('0.37.0 ... its last run, with its trace a click away, and what it is wired to on this board', /^Finished · /.test(ov.kv['Last run'] || '') && ov.trace === 'ov1' && /Triggered by/.test(ov.kv['Wired'] || ''), ov);
   check('0.37.0 ... and it is read only', ov.inputs === 0);
   // History: the History list narrowed to the box; the lens stays on Now
   await fbq(page, '.drawer .itabs [data-act="insp-tab"][data-v="history"]').click();

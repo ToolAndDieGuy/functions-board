@@ -115,7 +115,7 @@ Every piece the board shows is a row, under what it is to the function:
 | **Related** | not in the function: related automations and Node-RED flows that use its pieces |
 
 A row has the piece's name and kind, the state line its box has ("On · ran 5 minutes ago"), what it's wired to in a
-sentence ("Set off by Garage Door. Changes Garage open timer."), and its first problem in [Problems](problems.md)'
+sentence ("Triggered by Garage Door. Changes Garage open timer."), and its first problem in [Problems](problems.md)'
 own words. **Outside** marks a piece the function uses without it carrying the function's label, as most devices are.
 Test buttons and monitors live on the board only. What **Layout → Show** hides on the board is hidden here too.
 

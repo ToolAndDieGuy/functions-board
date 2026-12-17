@@ -13,6 +13,8 @@
 - **Replace, kept to one function, says what else uses it outside** that function, with Replace in the whole home
   instead.
 - Labels: Home Assistant's Labels page is a link at the top of the list.
+- A piece's line in the list and on Home reads "Triggered by …" and "Triggers …" (it read "Set off by", which could be taken
+  for what turned it off).
 
 ### Fixed
 - A saved version's tabs stayed on screen over other pages (Labels, Snapshots), and on a phone lay over the Versions
