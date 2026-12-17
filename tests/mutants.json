@@ -11127,5 +11127,14 @@
   "suite": "board-regress",
   "only": "0.37.0 Edit: a value changed while a save",
   "expect": "the value changed meanwhile is still a change to save"
+ },
+ {
+  "name": "Template Studio: Custom Jinja lists every function of the newest Home Assistant (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/wizard.js",
+  "find": "      const has = (f) => !tw.env || !!tw.env.globals[f];",
+  "replace": "      const has = (f) => !tw.env || true;",
+  "suite": "board-regress",
+  "only": "0.37.0 Template Studio: Custom Jinja lists",
+  "expect": "leaves out what this Home Assistant"
  }
 ]

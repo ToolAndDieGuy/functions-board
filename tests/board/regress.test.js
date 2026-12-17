@@ -9576,6 +9576,21 @@ test('0.37.0 Edit: a value changed while a save is on its way stays unsaved; wha
   await ctx.close();
 });
 
+// 0.37.0 (seen on the oldest Home Assistant the board supports): Custom Jinja's list of functions is the catalogue's,
+// made from the newest Home Assistant, so it offered functions an older one doesn't have
+test('0.37.0 Template Studio: Custom Jinja lists the functions this Home Assistant has, not all the newest has', async ({ browser, fake }) => {
+  fake.tplLacks = ['merge_response', 'floors'];
+  const C = require('../tpl/corpus.json');
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  await el(page, (b, tpl) => b._twOpen({ custom: true, customState: tpl }), C.count_on);
+  const opts = await until(() => el(page, (b) => { const s = b._$.page.querySelector('select[name="tw_snip"]'); const o = s ? [...s.options].map((x) => x.textContent) : []; return b._tsw && b._tsw.env && o.length > 10 ? o : null; }), 10000).catch(() => null);
+  check('0.37.0 Custom Jinja\'s list leaves out what this Home Assistant\'s templates don\'t have, and keeps the rest', !!opts && !opts.includes('merge_response()') && !opts.includes('floors()') && opts.includes('states()') && opts.includes('areas()'), opts && opts.slice(0, 40));
+  check('0.37.0 nothing unknown asked (Custom Jinja\'s list)', fake.unknown.length === 0, fake.unknown);
+  check('0.37.0 no errors (Custom Jinja\'s list)', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
 test('0.37.0 a piece the registry shows before it has a state: its config is asked again once the state is there, not kept as "none" for a minute', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
   const lid = await openFn(page, /garage/i);

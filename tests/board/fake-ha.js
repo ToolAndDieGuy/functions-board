@@ -464,7 +464,8 @@ class FakeHA {
       }
       case 'functions_board/template_env': {
         this._admin();
-        const kind = (k) => Object.fromEntries(Object.entries(TPL_CATALOG[k]).map(([n, e]) => [n, { limited: e.limited }]));
+        // (tplLacks: names an older Home Assistant's templates don't have)
+        const kind = (k) => Object.fromEntries(Object.entries(TPL_CATALOG[k]).filter(([n]) => !(this.tplLacks || []).includes(n)).map(([n, e]) => [n, { limited: e.limited }]));
         return { version: this.ha && this.ha.version ? this.ha.version : TPL_HA_VERSION, globals: kind('globals'), filters: kind('filters'), tests: kind('tests') };
       }
       case 'functions_board/nodered': this._admin(); return { kept: clone(this.nodered) };
