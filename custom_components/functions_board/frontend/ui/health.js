@@ -492,9 +492,13 @@ export const healthPart = {
       let got;
       try { got = await this._ws(msg); } catch (e) { this._toast(T('tt_dis_failed', { e: errText(e) })); return; }
       const all = [this._hh && this._hh.res && this._hh.res.truth, this._hhTrueKept].filter((r) => r && !r.off);
+      // (0.37.2) the integration's times are seconds, on its clock: in the browser's milliseconds, as the read does them
+      // (compared with when each was last true, a dismissal in seconds was always before it: none stood)
+      const skew = got && typeof got.now === 'number' ? Date.now() - got.now * 1000 : 0;
+      const dismissed = Object.fromEntries(Object.entries((got && got.dismissed) || {}).map(([k, d]) => [k, Object.assign({}, d, { at: d && d.at ? d.at * 1000 + skew : d && d.at })]));
       [...new Set(all)].forEach((r) => {
         const every = r.list.concat(r.dismissed).map((y) => Object.assign({}, y));
-        Object.assign(r, notTrue(every, (got && got.dismissed) || {}, Date.now()));
+        Object.assign(r, notTrue(every, dismissed, Date.now(), r.gaps));
       });
       this._hhTrueDrawn();
       this._toast(back ? T('tt_back_done', { name: this._nameOf(x.id) }) : x.level === 'month' ? T('tt_dis_month_done', { name: this._nameOf(x.id) }) : T('tt_dis_week_done', { name: this._nameOf(x.id) }),

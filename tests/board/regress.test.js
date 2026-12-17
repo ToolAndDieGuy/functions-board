@@ -7459,8 +7459,9 @@ test('0.37.0 Templates not true in a while: a week from the recorder, a month fr
   // its template edited: the month's dismissal no longer stands
   fake.sources['binary_sensor.fb37_never'].rule.state = C.trap_text_vs_number;
   await fbq(page, '.lnav [data-act="hh-open"]').click();
-  const again = (await until(async () => { const x = await sec(); return x && x.rows.some((r) => /fb37_never/.test(r.key)) ? x : null; }, 25000).catch(() => null)) || await sec();
-  check('0.37.0 its template edited, one dismissed at a month is listed again', again.rows.some((r) => /fb37_never/.test(r.key)) && !again.dis.some((k) => /fb37_never/.test(k)), again);
+  // (0.37.2, N32: an edited template's clock starts again, so it isn't listed until it has been quiet a while anew)
+  const again = (await until(async () => { const x = await sec(); return x && !x.dis.some((k) => /fb37_never/.test(k)) ? x : null; }, 25000).catch(() => null)) || await sec();
+  check('0.37.0 its template edited, the month\'s dismissal no longer stands; and its clock starts again, so it isn\'t listed yet (0.37.2)', !again.dis.some((k) => /fb37_never/.test(k)) && !again.rows.some((r) => /fb37_never/.test(r.key)), again);
   // Explain on a row: its template, in Explain
   await fbq(page, '.page .hhtabs [data-v="tpl"]').click();
   await fbq(page, '.page .fbsec[data-key="true"] .fbrow[data-key="tt-trigger|automation.fb37_warm"] [data-act="tt-explain"]').click();

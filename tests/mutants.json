@@ -12155,5 +12155,14 @@
   "replace": "row = Object.assign({}, x, { level, unwatched: 0 });",
   "suite": "tpltrue",
   "expect": "N15 ... a gap of a day in the month is under a tenth"
+ },
+ {
+  "name": "tpltrue: a dismissal is compared in the integration's seconds (0.37.2)",
+  "file": "custom_components/functions_board/frontend/ui/health.js",
+  "find": "at: d && d.at ? d.at * 1000 + skew : d && d.at",
+  "replace": "at: d && d.at",
+  "suite": "board-regress",
+  "only": "0.37.0 Templates not true in a while",
+  "expect": "leaves the list for the dismissed ones"
  }
 ]
