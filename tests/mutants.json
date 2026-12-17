@@ -773,8 +773,8 @@
  {
   "name": "backend: an automatic version that isn't kept still pushes out older ones",
   "file": "custom_components/functions_board/versions.py",
-  "find": "        vs = list(self.by_label.get(label, []))\n",
-  "replace": "        vs = self.by_label.setdefault(label, [])\n",
+  "find": "            vs = list(was)\n",
+  "replace": "            vs = self.by_label.setdefault(label, [])\n",
   "suite": "backend",
   "expect": "cant_be_kept"
  },
@@ -1948,7 +1948,7 @@
  {
   "name": "versions: Save over doesn't make it active",
   "file": "custom_components/functions_board/websocket.py",
-  "find": "    vs.set_active(msg[\"label\"], msg[\"version_id\"], msg[\"print\"])\n    _board(hass).notify",
+  "find": "    await vs.set_active(msg[\"label\"], msg[\"version_id\"], msg[\"print\"])\n    _board(hass).notify",
   "replace": "    _board(hass).notify",
   "suite": "backend",
   "expect": "test_versions_save_over_and_the_active_one"
@@ -1956,8 +1956,8 @@
  {
   "name": "versions: a backup on the way becomes the active one",
   "file": "custom_components/functions_board/websocket.py",
-  "find": "    if not msg[\"auto\"]:\n        vs.set_active(",
-  "replace": "    if True:\n        vs.set_active(",
+  "find": "    if not msg[\"auto\"]:\n        await vs.set_active(",
+  "replace": "    if True:\n        await vs.set_active(",
   "suite": "backend",
   "expect": "test_versions_save_over_and_the_active_one"
  },
@@ -2479,8 +2479,8 @@
  {
   "name": "versions: deleting last version leaves empty label key",
   "file": "custom_components/functions_board/versions.py",
-  "find": "            if keep:\n                self.by_label[label] = keep\n            else:\n                del self.by_label[label]",
-  "replace": "            self.by_label[label] = keep",
+  "find": "                if keep:\n                    by_label[label] = keep\n                else:\n                    del by_label[label]",
+  "replace": "                by_label[label] = keep",
   "suite": "backend",
   "expect": "test_versions_remove_last_cleans_label_key"
  },
@@ -2496,8 +2496,8 @@
  {
   "name": "versions: backend accepts non-allowlisted domain in snapshot",
   "file": "custom_components/functions_board/versions.py",
-  "find": "        if snapshot_problem(snapshot):\n            return None, \"invalid_format\"\n        size = len(json_bytes(snapshot))\n        if size > MAX_VERSION_BYTES:\n            return None, \"too_large\"\n        vs = list",
-  "replace": "        size = len(json_bytes(snapshot))\n        if size > MAX_VERSION_BYTES:\n            return None, \"too_large\"\n        vs = list",
+  "find": "        if snapshot_problem(snapshot):\n            return None, \"invalid_format\"\n        size = len(json_bytes(snapshot))\n        if size > MAX_VERSION_BYTES:\n            return None, \"too_large\"\n        async with self.store.lock:\n            have = await self.async_ensure_blobs(label)\n            was =",
+  "replace": "        size = len(json_bytes(snapshot))\n        if size > MAX_VERSION_BYTES:\n            return None, \"too_large\"\n        async with self.store.lock:\n            have = await self.async_ensure_blobs(label)\n            was =",
   "suite": "backend",
   "expect": "test_versions_domain_allowlist"
  },
@@ -4315,15 +4315,15 @@
  {
   "name": "snapshots: lowering retention policy does not prune right away (0.23.0)",
   "file": "custom_components/functions_board/snapshots.py",
-  "find": "            drop = self._to_drop(index, blobs, new_sid=None)\n            self._drop(index, blobs, drop)",
-  "replace": "            drop = set()",
+  "find": "            drop = self._to_drop(index, blobs, new_sid=None)\n            if not await self._let_go(index, blobs, drop):",
+  "replace": "            drop = set()\n            if not await self._let_go(index, blobs, drop):",
   "suite": "backend",
   "expect": "test_policy_migration_validation_and_immediate_pruning"
  },
  {
   "name": "snapshots: delete leaves the snapshot in storage (0.23.0)",
   "file": "custom_components/functions_board/snapshots.py",
-  "find": "            self._drop(index, blobs, {sid})\n            self.index.save()\n            self.blobs.save()\n            return True",
+  "find": "            return True if await self._let_go(index, blobs, {sid}) else None",
   "replace": "            return True",
   "suite": "backend",
   "expect": "test_delete_snapshot_and_unused_items"
@@ -6297,8 +6297,8 @@
  {
   "name": "set_checks: a stale revision lands (0.36.5, B06)",
   "file": "custom_components/functions_board/websocket.py",
-  "find": "    current = board.check_revs.get(label, 0)\n    if msg.get(\"rev\") is not None and msg[\"rev\"] != current:",
-  "replace": "    current = board.check_revs.get(label, 0)\n    if False:",
+  "find": "    current = ch.rev(label)\n    if msg.get(\"rev\") is not None and msg[\"rev\"] != current:",
+  "replace": "    current = ch.rev(label)\n    if False:",
   "suite": "backend",
   "expect": "older_read|conflict"
  },
@@ -11181,5 +11181,141 @@
   "suite": "board-regress",
   "only": "0.37.0 the sandbox: a tab picked",
   "expect": "0.37.0 a tab picked while the sandbox was still starting"
+ },
+ {
+  "name": "Python: a version saved over keeps its snapshot's old key, so a list not written names the new contents (0.37.1)",
+  "file": "custom_components/functions_board/versions.py",
+  "find": "new = {**v, \"print\": print_, \"size\": size, \"at\": int(time.time() * 1000), \"by\": by, \"auto\": False, \"p\": uuid.uuid4().hex}",
+  "replace": "new = {**v, \"print\": print_, \"size\": size, \"at\": int(time.time() * 1000), \"by\": by, \"auto\": False, \"p\": _pkey(v)}",
+  "suite": "backend",
+  "expect": "test_saving_over_a_version_that_stops_leaves_the_old_one_whole"
+ },
+ {
+  "name": "Python: a version's list is written before its snapshot (0.37.1)",
+  "file": "custom_components/functions_board/versions.py",
+  "find": "            await self._blob_store(label).save_now({\"snapshots\": snaps})\n            await self.store.save_now(self._index(by_label, active))",
+  "replace": "            await self.store.save_now(self._index(by_label, active))\n            await self._blob_store(label).save_now({\"snapshots\": snaps})",
+  "suite": "backend",
+  "expect": "test_a_version_is_on_the_disk_when_it_is_said_to_be_kept"
+ },
+ {
+  "name": "Python: a version save that failed is taken as so in memory (0.37.1)",
+  "file": "custom_components/functions_board/versions.py",
+  "find": "        except WriteFailed:\n            return False\n        self.by_label, self.active = by_label, active\n        self._blobs[label] = {k: v for k, v in snaps.items() if k not in drop}",
+  "replace": "        except WriteFailed:\n            self.by_label, self.active = by_label, active\n            return False\n        self.by_label, self.active = by_label, active\n        self._blobs[label] = {k: v for k, v in snaps.items() if k not in drop}",
+  "suite": "backend",
+  "expect": "test_a_new_version_that_stops_takes_nothing_with_it"
+ },
+ {
+  "name": "Python: saving versions holds no lock on the list (0.37.1)",
+  "file": "custom_components/functions_board/versions.py",
+  "find": "        async with self.store.lock:\n            have = await self.async_ensure_blobs(label)\n            was = self.by_label.get(label, [])",
+  "replace": "        if True:\n            have = await self.async_ensure_blobs(label)\n            was = self.by_label.get(label, [])",
+  "suite": "backend",
+  "expect": "test_saves_at_once_all_land"
+ },
+ {
+  "name": "Python: a function's last version deleted removes its file from a task of its own (0.37.1)",
+  "file": "custom_components/functions_board/versions.py",
+  "find": "            else:\n                await self._blob_store(label).remove()\n            return True",
+  "replace": "            else:\n                self.hass.async_create_task(self._blob_store(label).remove())\n            return True",
+  "suite": "backend",
+  "expect": "test_deleting_stops_with_nothing_gone_and_the_last_one_makes_way_for_a_new"
+ },
+ {
+  "name": "Python: a version's on/off may be any kind of value (0.37.1)",
+  "file": "custom_components/functions_board/versions.py",
+  "find": "        if \"on\" in item and not isinstance(item[\"on\"], bool):",
+  "replace": "        if \"on\" in item and item[\"on\"] is None:",
+  "suite": "backend",
+  "expect": "test_what_a_version_may_hold"
+ },
+ {
+  "name": "Python: a snapshot no version names stays in the file (0.37.1)",
+  "file": "custom_components/functions_board/versions.py",
+  "find": "        if any(k not in used for k in snaps):",
+  "replace": "        if False and any(k not in used for k in snaps):",
+  "suite": "backend",
+  "expect": "test_versions_from_before_are_read_and_saved_over"
+ },
+ {
+  "name": "Python: a new snapshot lets the ones it pushes out go before it is kept (0.37.1)",
+  "file": "custom_components/functions_board/snapshots.py",
+  "find": "            was = snaps\n            try:\n                await self.blobs.save_now(blobs)",
+  "replace": "            was = snaps\n            self._drop(index, blobs, drop)\n            try:\n                await self.blobs.save_now(blobs)",
+  "suite": "backend",
+  "expect": "test_a_snapshot_that_cant_be_written_takes_none_with_it"
+ },
+ {
+  "name": "Python: a snapshot delete that can't be written still lets its items go (0.37.1)",
+  "file": "custom_components/functions_board/snapshots.py",
+  "find": "            index[\"snapshots\"] = was\n            return False\n        self._drop(index, blobs, drop)",
+  "replace": "            self._drop(index, blobs, drop)\n            return False\n        self._drop(index, blobs, drop)",
+  "suite": "backend",
+  "expect": "test_a_delete_or_a_smaller_keep_that_cant_be_written_lets_nothing_go"
+ },
+ {
+  "name": "Python: the functions list's revision isn't written with the list (0.37.1)",
+  "file": "custom_components/functions_board/__init__.py",
+  "find": "return {**self.data, \"revs\": self.revs, \"fn_rev\": self.fn_rev}",
+  "replace": "return {**self.data, \"revs\": self.revs}",
+  "suite": "backend",
+  "expect": "test_revisions_are_kept_with_what_they_count"
+ },
+ {
+  "name": "Python: the functions list's revision begins again at 0 with a restart (0.37.1)",
+  "file": "custom_components/functions_board/__init__.py",
+  "find": "        fn_rev=fn_rev if isinstance(fn_rev, int) and not isinstance(fn_rev, bool) and fn_rev >= 0 else 0,",
+  "replace": "        fn_rev=0,",
+  "suite": "backend",
+  "expect": "test_revisions_are_kept_with_what_they_count"
+ },
+ {
+  "name": "Python: checks' revisions aren't written with the checks (0.37.1)",
+  "file": "custom_components/functions_board/checks.py",
+  "find": "self.store.save(lambda: {\"functions\": self.by_label, \"revs\": self.revs})",
+  "replace": "self.store.save(lambda: {\"functions\": self.by_label})",
+  "suite": "backend",
+  "expect": "test_revisions_are_kept_with_what_they_count"
+ },
+ {
+  "name": "Python: a function's checks' revision goes with its last check (0.37.1)",
+  "file": "custom_components/functions_board/checks.py",
+  "find": "            self.by_label.pop(label, None)\n            self.revs = {**self.revs, label: self.rev(label) + 1}",
+  "replace": "            self.by_label.pop(label, None)\n            self.revs = {k: v for k, v in self.revs.items() if k != label}",
+  "suite": "backend",
+  "expect": "test_revisions_are_kept_with_what_they_count"
+ },
+ {
+  "name": "Python: the whole store written lets a layout it took away begin again at 0 (0.37.1)",
+  "file": "custom_components/functions_board/websocket.py",
+  "find": "for label in {*board.revs, *layouts}}",
+  "replace": "for label in layouts}",
+  "suite": "backend",
+  "expect": "test_the_whole_store_written_counts_as_everything_saved_again"
+ },
+ {
+  "name": "Python: the whole store written leaves the functions list's revision (0.37.1)",
+  "file": "custom_components/functions_board/websocket.py",
+  "find": "for label in {*board.revs, *layouts}}\n    board.fn_rev += 1",
+  "replace": "for label in {*board.revs, *layouts}}",
+  "suite": "backend",
+  "expect": "test_the_whole_store_written_counts_as_everything_saved_again"
+ },
+ {
+  "name": "Python: two checks with one id are stored (0.37.1)",
+  "file": "custom_components/functions_board/checks.py",
+  "find": "        if cid in seen:\n            return None\n        seen.add(cid)\n        out.append(dict(item))",
+  "replace": "        seen.add(cid)\n        out.append(dict(item))",
+  "suite": "backend",
+  "expect": "test_one_check_an_id"
+ },
+ {
+  "name": "Python: checks kept twice under one id drop the whole function's checks (0.37.1)",
+  "file": "custom_components/functions_board/checks.py",
+  "find": "clean_checks(_dedupe(checks))",
+  "replace": "clean_checks(checks)",
+  "suite": "backend",
+  "expect": "test_one_check_an_id"
  }
 ]

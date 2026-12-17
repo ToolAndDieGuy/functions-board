@@ -197,21 +197,19 @@ class Snapshots:
                 return None, "bad_policy"
             index["policy"] = {"keep_open": ko, "keep_write": kw}
             drop = self._to_drop(index, blobs, new_sid=None)
-            self._drop(index, blobs, drop)
-            self.index.save()
-            self.blobs.save()
+            if not await self._let_go(index, blobs, drop):
+                index["policy"] = cur
+                return None, "not_written"
             return {"policy": dict(index["policy"]), "pruned": len(drop), "usage": self._usage(index, blobs)}, None
 
-    async def delete(self, sid: str) -> bool:
-        """Delete one snapshot (named or automatic) and any items nothing holds anymore."""
+    async def delete(self, sid: str) -> bool | None:
+        """Delete one snapshot (named or automatic) and any items nothing holds anymore. None: it couldn't be
+        written, and the snapshot is still there."""
         async with self.index.lock:
             index, blobs = await self._load()
             if not any(s["id"] == sid for s in index["snapshots"]):
                 return False
-            self._drop(index, blobs, {sid})
-            self.index.save()
-            self.blobs.save()
-            return True
+            return True if await self._let_go(index, blobs, {sid}) else None
 
     async def get(self, sid: str) -> dict[str, Any] | None:
         """One snapshot: its description and every item in it."""
@@ -373,22 +371,46 @@ class Snapshots:
                 # (0.22.2) the new one doesn't fit: only it goes; the snapshots kept stay as they were
                 self._drop(index, blobs, {sid})
                 return None, False, "full"
-            self._drop(index, blobs, drop)
             # (0.36.2, D02) on disk before it's said to be kept: the items first, then the index that names them, so a
             # stop between the two leaves items no snapshot names (let go on the next start), never a snapshot without
             # its items; the write it stands for waits for this
             # (0.36.9, S3) a write that failed (the disk full or read-only) isn't a snapshot kept: it's let go and said, so
             # the write it was to stand for doesn't happen (a stop between the two is _repair's, as before)
+            # (0.37.1, N24) and the snapshots it pushes out go only once it is kept: its items are written beside
+            # every kept one's, then the index without the ones pushed out, and only then are their items let go.
+            # Before, they were let go first: a write that then failed had already taken them (with "keep the last 1",
+            # the only one there was), and the new one wasn't kept either.
+            was = snaps
             try:
                 await self.blobs.save_now(blobs)
+                index["snapshots"] = [s for s in was if s["id"] not in drop]
                 await self.index.save_now(index)
             except WriteFailed as err:
                 _LOGGER.warning("Functions Board: a snapshot couldn't be kept: %s", err)
+                index["snapshots"] = was
                 self._drop(index, blobs, {sid})
+                # (its items, if they reached the disk, are room to give back; nothing kept depends on this write)
                 self.blobs.save()
-                self.index.save()
                 return None, False, "write_failed"
+            if drop:
+                self._drop(index, blobs, drop)
+                self.blobs.save()
             return {k: meta.get(k) for k in META}, True, None
+
+    async def _let_go(self, index: dict[str, Any], blobs: dict[str, Any], drop: set[str]) -> bool:
+        """Snapshots let go on purpose (a delete, a smaller "keep the last"): the index without them first, written
+        now; their items only once that is on the disk. False: it couldn't be written, and they are all still there."""
+        was = index["snapshots"]
+        index["snapshots"] = [s for s in was if s["id"] not in drop]
+        try:
+            await self.index.save_now(index)
+        except WriteFailed as err:
+            _LOGGER.warning("Functions Board: snapshots couldn't be let go: %s", err)
+            index["snapshots"] = was
+            return False
+        self._drop(index, blobs, drop)
+        self.blobs.save()
+        return True
 
     def _to_drop(self, index: dict[str, Any], blobs: dict[str, Any], *, new_sid: str | None = None) -> set[str]:
         """What to let go (nothing is changed here): automatic snapshots past each category's count limit, then while

@@ -36,6 +36,10 @@ sensor") and an optional description of what's different about it.
 
 Save one before you change things. A saved version changes only when you save over it on purpose.
 
+A version is on the disk when the board says it is saved. If Home Assistant couldn't write it (the disk full or
+read-only), the board says so and nothing is kept; a version you were saving over is then still as it was, name,
+contents and all.
+
 ## The active version and unsaved changes
 
 The **active** version is the one the function is right now: its automations, scripts, helpers and layout all the same.

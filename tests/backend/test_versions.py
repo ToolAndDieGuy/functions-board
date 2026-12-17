@@ -1,0 +1,253 @@
+"""Saved versions on the disk (0.37.1): a version is its row in the list and its snapshot, in two files. Whenever a
+save stops (a write that fails, at either file), what a fresh start reads is a whole version: the one from before, or
+the new one, never one's name and fingerprint over the other's contents. Each test stops a save at one place and
+reads the files again with a manager of its own, as a restart would."""
+
+from __future__ import annotations
+
+import asyncio
+
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.storage import Store
+from homeassistant.setup import async_setup_component
+from homeassistant.util.file import WriteError
+import pytest
+
+from custom_components.functions_board import versions as vmod
+
+LIST = "functions_board.versions"
+
+
+def _snap(alias: str) -> dict:
+    return {"members": ["automation.a"], "items": {"automation.a": {"dom": "automation", "id": "1", "cfg": {"alias": alias}, "on": True}}}
+
+
+def _alias(version: dict | None) -> str | None:
+    return version and version["snapshot"]["items"]["automation.a"]["cfg"]["alias"]
+
+
+@pytest.fixture
+def stop_at(monkeypatch):
+    """stop_at("list") / stop_at("snapshots") makes writes of that file fail, as a full disk does; stop_at(None)
+    lets them through again. `seen` is every file written, in order."""
+    real, real_remove, state, seen = Store._async_write_data, Store.async_remove, {"at": None}, []
+
+    async def write(self, data):
+        # (a real disk takes a moment: the test's storage answers at once, and what only shows when two saves cross
+        # would never show)
+        await asyncio.sleep(0)
+        which = "list" if self.key == LIST else "snapshots" if self.key.startswith(LIST + ".") else None
+        if which and state["at"] == which:
+            raise WriteError("No space left on device")
+        seen.append(which or self.key)
+        return await real(self, data)
+
+    async def remove(self):
+        # (and removing a file can take longer than writing one: left to a task of its own, it lands after a write
+        # that was asked for later)
+        for _ in range(3):
+            await asyncio.sleep(0)
+        return await real_remove(self)
+
+    monkeypatch.setattr(Store, "_async_write_data", write)
+    monkeypatch.setattr(Store, "async_remove", remove)
+
+    def set_(at):
+        state["at"] = at
+
+    set_.seen = seen
+    return set_
+
+
+async def _fresh(hass: HomeAssistant) -> vmod.Versions:
+    """What a restart would read."""
+    v = vmod.Versions(hass)
+    await v.async_load()
+    return v
+
+
+async def test_a_version_is_on_the_disk_when_it_is_said_to_be_kept(hass: HomeAssistant, hass_storage, stop_at) -> None:
+    """(N25) Not a second later: both files are written before `add` answers, the snapshot before the list."""
+    vs = vmod.Versions(hass)
+    a, problem = await vs.add("f", "one", "", "u", _snap("A"), print_="pA")
+    assert problem is None and stop_at.seen == ["snapshots", "list"], stop_at.seen
+    row = hass_storage[LIST]["data"]["functions"]["f"][0]
+    assert row["id"] == a["id"] and row["print"] == "pA" and row["p"] != a["id"]
+    assert "p" not in a, "where a snapshot is kept is the store's own business"
+    got = await (await _fresh(hass)).async_get("f", a["id"])
+    assert got["print"] == "pA" and _alias(got) == "A" and "p" not in got
+
+
+@pytest.mark.parametrize("at", ["snapshots", "list"])
+async def test_saving_over_a_version_that_stops_leaves_the_old_one_whole(hass: HomeAssistant, hass_storage, stop_at, at) -> None:
+    """(N25) Stopped before the snapshot is written, or between it and the list: the version is still the old one,
+    name, fingerprint and contents together, here and after a restart. Before 0.37.1 the new snapshot took the old
+    one's place under the version's id, so a list that wasn't written named A over B's contents."""
+    vs = vmod.Versions(hass)
+    a, _ = await vs.add("f", "one", "", "u", _snap("A"), print_="pA")
+    stop_at(at)
+    b, problem = await vs.overwrite("f", a["id"], "u", _snap("B"), "pB")
+    assert b is None and problem == "write_failed"
+    here = await vs.async_get("f", a["id"])
+    assert (here["print"], _alias(here)) == ("pA", "A"), "nothing changed here either: no later write can publish it"
+    stop_at(None)
+    again = await _fresh(hass)
+    got = await again.async_get("f", a["id"])
+    assert (got["print"], _alias(got)) == ("pA", "A"), got
+    # what the stopped save left (B's snapshot, with no row) is let go as the file is read, and A's is all there is
+    assert len(again._blobs["f"]) == 1
+    # ... and a save that then goes through is the new one whole
+    b, problem = await again.overwrite("f", a["id"], "u", _snap("B"), "pB")
+    assert problem is None
+    got = await (await _fresh(hass)).async_get("f", a["id"])
+    assert (got["print"], _alias(got), got["name"]) == ("pB", "B", "one")
+
+
+async def test_saved_over_it_is_the_new_one_and_the_old_snapshot_goes(hass: HomeAssistant, hass_storage, stop_at) -> None:
+    """After the list is written the version is the new one; the old snapshot is room given back, never read."""
+    vs = vmod.Versions(hass)
+    a, _ = await vs.add("f", "one", "", "u", _snap("A"), print_="pA")
+    old_key = hass_storage[LIST]["data"]["functions"]["f"][0]["p"]
+    b, problem = await vs.overwrite("f", a["id"], "u", _snap("B"), "pB")
+    assert problem is None and b["id"] == a["id"] and _alias(b) == "B"
+    new_key = hass_storage[LIST]["data"]["functions"]["f"][0]["p"]
+    assert new_key != old_key and list(vs._blobs["f"]) == [new_key]
+    # stopped right after the list was written (the old snapshot still in the file): a restart reads the new one
+    got = await (await _fresh(hass)).async_get("f", a["id"])
+    assert (got["print"], _alias(got)) == ("pB", "B")
+
+
+async def test_a_new_version_that_stops_takes_nothing_with_it(hass: HomeAssistant, hass_storage, stop_at, monkeypatch) -> None:
+    """Full, an automatic version makes room by pushing the oldest automatic one out. If its own save stops, the
+    one it would have pushed out is still there, with its snapshot, and so is which version is the active one."""
+    monkeypatch.setattr(vmod, "MAX_VERSIONS", 2)
+    vs = vmod.Versions(hass)
+    old, _ = await vs.add("f", "Before restoring", "", "u", _snap("old"), auto=True, print_="p0")
+    await vs.set_active("f", old["id"], "p0")
+    await vs.add("f", "kept", "", "u", _snap("kept"), print_="p1")
+    for at in ("snapshots", "list"):
+        stop_at(at)
+        v, problem = await vs.add("f", "Before restoring", "", "u", _snap("new"), auto=True, print_="p2")
+        assert v is None and problem == "write_failed"
+        assert [x["name"] for x in vs.list("f")] == ["Before restoring", "kept"] and vs.active["f"]["id"] == old["id"]
+        stop_at(None)
+        again = await _fresh(hass)
+        assert _alias(await again.async_get("f", old["id"])) == "old" and again.active["f"] == {"id": old["id"], "print": "p0"}
+    v, problem = await vs.add("f", "Before restoring", "", "u", _snap("new"), auto=True, print_="p2")
+    assert problem is None
+    again = await _fresh(hass)
+    assert [x["name"] for x in again.list("f")] == ["kept", "Before restoring"] and "f" not in again.active
+    assert await again.async_get("f", old["id"]) is None and _alias(await again.async_get("f", v["id"])) == "new"
+
+
+async def test_deleting_stops_with_nothing_gone_and_the_last_one_makes_way_for_a_new(hass: HomeAssistant, hass_storage, stop_at) -> None:
+    """A delete writes the list first: stopped, the version is still there with its snapshot. Deleting a function's
+    last version removes its file under the lock, so a version saved right after isn't taken with it."""
+    vs = vmod.Versions(hass)
+    a, _ = await vs.add("f", "one", "", "u", _snap("A"), print_="pA")
+    stop_at("list")
+    assert await vs.remove("f", a["id"]) is None
+    stop_at(None)
+    assert _alias(await (await _fresh(hass)).async_get("f", a["id"])) == "A"
+    gone, (b, problem) = await asyncio.gather(vs.remove("f", a["id"]), vs.add("f", "two", "", "u", _snap("B"), print_="pB"))
+    assert gone is True and problem is None
+    again = await _fresh(hass)
+    assert [x["name"] for x in again.list("f")] == ["two"] and _alias(await again.async_get("f", b["id"])) == "B"
+    assert await vs.remove("f", "0" * 32) is False and await vs.remove("nobody") is False
+
+
+async def test_saves_at_once_all_land(hass: HomeAssistant, hass_storage, stop_at) -> None:
+    """One lock for the list: versions saved at once, of one function and of others, are all kept, each with its own
+    snapshot (the list is one file for every function)."""
+    vs = vmod.Versions(hass)
+    made = await asyncio.gather(*[vs.add("f" if i % 2 else "g", f"v{i}", "", "u", _snap(f"S{i}"), print_=f"p{i}") for i in range(6)])
+    assert all(problem is None for _, problem in made)
+    again = await _fresh(hass)
+    assert sorted(x["name"] for lab in ("f", "g") for x in again.list(lab)) == [f"v{i}" for i in range(6)]
+    for i, (v, _) in enumerate(made):
+        assert _alias(await again.async_get("f" if i % 2 else "g", v["id"])) == f"S{i}"
+    # a rename or a note of the active one made while a save is in hand isn't lost to it
+    v0 = made[1][0]
+    over, named, noted = await asyncio.gather(vs.overwrite("f", v0["id"], "u", _snap("B"), "pB"), vs.edit("f", v0["id"], "Renamed", None), vs.set_active("f", v0["id"], "pB"))
+    assert over[1] is None and named["name"] == "Renamed" and noted is True
+    await asyncio.sleep(0)
+    got = vs.get("f", v0["id"])
+    assert (got["name"], got["print"], _alias(got)) == ("Renamed", "pB", "B") and vs.active["f"]["id"] == v0["id"]
+
+
+async def test_versions_from_before_are_read_and_saved_over(hass: HomeAssistant, hass_storage, stop_at) -> None:
+    """A version kept before 0.37.1 has no key of its own: its snapshot is under its id. It reads as ever, and
+    saved over it gets a key (stopped, it is still the old one)."""
+    vid = "a" * 32
+    hass_storage[LIST] = {"version": 1, "minor_version": 1, "key": LIST, "data": {
+        "functions": {"f": [{"id": vid, "name": "old", "desc": "", "at": 1, "by": "u", "size": 10, "auto": False, "print": "pA"}]}, "active": {"f": {"id": vid, "print": "pA"}}}}
+    blob = f"{LIST}.{vmod._blob_key('f')}"
+    hass_storage[blob] = {"version": 1, "minor_version": 1, "key": blob, "data": {"snapshots": {vid: _snap("A"), "stray": _snap("nobody's")}}}
+    vs = await _fresh(hass)
+    got = await vs.async_get("f", vid)
+    assert (got["print"], _alias(got)) == ("pA", "A") and vs.active["f"]["id"] == vid
+    assert list(vs._blobs["f"]) == [vid], "a snapshot no version names is let go"
+    stop_at("list")
+    assert (await vs.overwrite("f", vid, "u", _snap("B"), "pB"))[1] == "write_failed"
+    stop_at(None)
+    assert _alias(await (await _fresh(hass)).async_get("f", vid)) == "A"
+    assert (await vs.overwrite("f", vid, "u", _snap("B"), "pB"))[1] is None
+    got = await (await _fresh(hass)).async_get("f", vid)
+    assert (got["print"], _alias(got)) == ("pB", "B")
+
+
+async def test_what_a_version_may_hold(hass: HomeAssistant, hass_ws_client) -> None:
+    """(N26) A version is checked as it comes in: each field of an item is what the board writes there, or absent (a
+    version from before says nothing of which automations were on). A refused save over a version leaves it as it
+    was."""
+    assert await async_setup_component(hass, "http", {})
+    assert await async_setup_component(hass, "functions_board", {})
+    await hass.async_block_till_done()
+    ws = await hass_ws_client(hass)
+
+    async def call(msg):
+        await ws.send_json_auto_id(msg)
+        return await ws.receive_json()
+
+    item = {"dom": "automation", "id": "1", "cfg": {"alias": "A"}}
+    good = await call({"type": "functions_board/version_save", "label": "f", "name": "from before", "snapshot": {"members": ["automation.a"], "items": {"automation.a": item}}, "print": "pA"})
+    assert good["success"], good
+    vid = good["result"]["id"]
+    for bad in ({**item, "on": "false"}, {**item, "cfg": "alias: A"}, {**item, "id": 7}, {**item, "yaml": "yes"}):
+        res = await call({"type": "functions_board/version_save", "label": "f", "name": "n", "snapshot": {"items": {"automation.a": bad}}})
+        assert not res["success"] and res["error"]["code"] == "invalid_format", (bad, res)
+        res = await call({"type": "functions_board/version_overwrite", "label": "f", "version_id": vid, "snapshot": {"items": {"automation.a": bad}}, "print": "pX"})
+        assert not res["success"] and res["error"]["code"] == "invalid_format", (bad, res)
+    res = await call({"type": "functions_board/version_save", "label": "f", "name": "n", "snapshot": {"members": "automation.a", "items": {}}})
+    assert not res["success"] and res["error"]["code"] == "invalid_format"
+    got = (await call({"type": "functions_board/version_get", "label": "f", "version_id": vid}))["result"]
+    assert got["print"] == "pA" and got["snapshot"]["items"]["automation.a"] == item
+    ok = await call({"type": "functions_board/version_save", "label": "f", "name": "now", "snapshot": {"items": {"automation.a": {**item, "on": False, "yaml": False}, "input_boolean.x": {"dom": "input_boolean", "id": None, "yaml": True}}}})
+    assert ok["success"], ok
+
+
+async def test_a_version_that_cant_be_written_is_said_so(hass: HomeAssistant, hass_ws_client, stop_at) -> None:
+    """Over the websocket: a save, a save over and a delete that can't be written answer `write_failed`."""
+    assert await async_setup_component(hass, "http", {})
+    assert await async_setup_component(hass, "functions_board", {})
+    await hass.async_block_till_done()
+    ws = await hass_ws_client(hass)
+
+    async def call(msg):
+        await ws.send_json_auto_id(msg)
+        return await ws.receive_json()
+
+    a = (await call({"type": "functions_board/version_save", "label": "f", "name": "one", "snapshot": _snap("A"), "print": "pA"}))["result"]
+    stop_at("list")
+    for msg in (
+        {"type": "functions_board/version_save", "label": "f", "name": "two", "snapshot": _snap("B"), "print": "pB"},
+        {"type": "functions_board/version_overwrite", "label": "f", "version_id": a["id"], "snapshot": _snap("B"), "print": "pB"},
+        {"type": "functions_board/version_delete", "label": "f", "version_id": a["id"]},
+    ):
+        res = await call(msg)
+        assert not res["success"] and res["error"]["code"] == "write_failed" and "disk" in res["error"]["message"], res
+    stop_at(None)
+    listed = (await call({"type": "functions_board/versions", "label": "f"}))["result"]
+    assert [v["name"] for v in listed["versions"]] == ["one"] and listed["active"] == {"id": a["id"], "print": "pA"}
+    got = (await call({"type": "functions_board/version_get", "label": "f", "version_id": a["id"]}))["result"]
+    assert got["print"] == "pA" and _alias(got) == "A"

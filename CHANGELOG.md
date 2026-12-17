@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- **A snapshot that couldn't be written could take older ones with it.** A new snapshot pushes the oldest out, and
+  did so before it was written. If the disk then refused the write, the new one wasn't kept and the old ones were
+  already gone (with "keep the last 1", the only one there was). The old ones now go only once the new one is on the
+  disk. Deleting a snapshot, or keeping fewer, also says when it couldn't be written.
+- **Saved versions are on the disk before the board says "saved".** They were written a second later. A version
+  saved over an older one could also, if Home Assistant stopped between its two files, come back with the old name
+  and fingerprint over the new contents; it is now always one or the other, whole. A save, a save over or a delete
+  that can't be written says so and changes nothing.
+- **Two people editing after a restart.** The board counts saves of the functions list and of each function's checks
+  so that a board working from an older read is told. Those counts began again at zero with every restart, so a page
+  left open across one could, rarely, write over what someone else had saved since. They are kept with what they
+  count now.
+- Two saved checks can no longer be stored under one id, and a saved version is checked more closely as it comes in.
+
 ## 0.37.0 (2026-12-17)
 
 **The board, rebuilt around how it is used.** Nothing changes in what it does to your home: a function is still a
