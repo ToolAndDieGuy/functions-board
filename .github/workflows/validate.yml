@@ -132,7 +132,7 @@ jobs:
             tests/setup.sh
             scripts/demo_requirements.py
       - name: System libraries
-        run: sudo apt-get update && sudo apt-get install -y libturbojpeg0 || sudo apt-get install -y libturbojpeg
+        run: (sudo apt-get update || echo "apt-get update failed in part, going on with the lists there are") && (sudo apt-get install -y libturbojpeg0 || sudo apt-get install -y libturbojpeg)
       - name: Playwright's Chromium (cached by its version)
         uses: actions/cache@v4
         with:
@@ -186,7 +186,7 @@ jobs:
             tests/setup.sh
             scripts/demo_requirements.py
       - name: System libraries
-        run: sudo apt-get update && sudo apt-get install -y libturbojpeg0 || sudo apt-get install -y libturbojpeg
+        run: (sudo apt-get update || echo "apt-get update failed in part, going on with the lists there are") && (sudo apt-get install -y libturbojpeg0 || sudo apt-get install -y libturbojpeg)
       - name: Playwright's Chromium (cached by its version)
         uses: actions/cache@v4
         with:
