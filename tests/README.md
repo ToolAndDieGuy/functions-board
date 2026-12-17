@@ -86,6 +86,12 @@ parallel (`tests/board.config.js`, one worker per CPU).
   sent ahead of it, so an event reaches the board before or after the answer it goes with, as on a busy Home
   Assistant. Seeded by the seed and the test's name, so a failure runs again exactly. `smoke.test.js` (J1, J2)
   proves the shaking happens; the weekly jitter job runs every board suite under it with a new seed.
+- **Faults** (0.37.1, `fake.faults = [{ how, on(kind, m), times }]`): a call made to go wrong, as the fault table
+  asks of every path that changes Home Assistant. `how` is `'refuse'` (Home Assistant says no: nothing done, `code`
+  and `message`), `'lost'` (done, and no answer comes) or `'dropped'` (never arrives). `on` picks the call (`kind` is
+  `ws`, `api` or `svc`), `times` how many. `fake.faulted` lists what was hit. A case looks at three things apart:
+  what Home Assistant holds, what Undo holds, what was said. `fake.gates = { '<type>': a promise }` holds an answer
+  back instead.
 - A page's clock (`session(browser, 'owner', { clock })`) is the fake's too: the times it gives state changes and
   events keep to the page's clock. `init` runs a test's own script in the page before anything else.
 - `tests/board/helpers.js` has the same API as `tests/e2e/lib.js` (`session`, `importAll`, `openFn`, `suite`,

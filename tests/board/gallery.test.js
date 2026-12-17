@@ -104,6 +104,7 @@ test('the dialogs on the shared pattern pass the dialog checker, wide and on a p
     'Motion light recipe': ['_arNew', 'auto_motion_light'],
     'About': ['_aboutModal'],
     'Diagnostics': ['_diagModal', null],
+    'a result in part': ['_resultOpen', { title: 'Put back, in part', lead: 'From the snapshot of today.', help: 'snapshots#when-not-all-of-it-is-put-back', check: null, rows: [{ key: 'a', name: 'Garage: left open', state: 'not', why: 'Message malformed' }, { key: 'b', name: 'Garage: close at night', state: 'unknown', why: 'no answer came' }, { key: 'c', name: 'Close garage', state: 'done', why: '' }] }],
   };
   for (const w of [1400, 412]) {
     await page.setViewportSize({ width: w, height: w > 500 ? 860 : 844 });

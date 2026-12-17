@@ -314,17 +314,18 @@ export const buildersPart = {
       let r;
       try { r = await applyChanges(rec, [{ dom: 'script', id: oid, on: before, to: cfg, name: b.name }]); } catch (e) { val.textContent = T('nb_not_saved', { e: errText(e) }); goBtn.disabled = false; return; }
       const refused = this._applyWhy(r);
-      if (refused) { val.textContent = refused; goBtn.disabled = r.stale.length > 0; return; }
+      // (0.37.1, N29) refused with something possibly written (no answer came): that is an undo step all the same
+      if (refused) { this._keep(rec, { label, text: b.oid ? T('nb_step_edit', { name: b.name }) : T('nb_step_new', { name: b.name }), onUndo: () => { this._store.changed('cfg:'); } }); val.textContent = refused; goBtn.disabled = r.stale.length > 0; return; }
       setSpec(spec);
       let labelled = null;
       if (!b.oid) labelled = await this._bldLabel(key, label);
       this._closeModal();
       this._bld = null;
-      this._history(rec.step({
+      this._keep(rec, {
         label, text: b.oid ? T('nb_step_edit', { name: b.name }) : T('nb_step_new', { name: b.name }),
         onUndo: () => { this._store.changed('cfg:'); setSpec(had); },
         onRedo: async () => { if (!before) await this._bldLabel(key, label); setSpec(spec); },
-      }));
+      });
       this._toast(b.oid ? T('nb_saved', { name: b.name }) : labelled === false ? T('nb_made_unlabelled', { name: b.name }) : T('nb_made', { name: b.name, fnName: this._fnName(label) }), [{ text: T('undo'), fn: () => this._undo() }]);
     },
     // (0.22.0: once Home Assistant has its registry entry, through the write gateway's find)
@@ -517,7 +518,7 @@ export const buildersPart = {
       try {
         const r = await applyChanges(rec, [{ dom: 'automation', id: oid, on: before, to: Object.assign({ id: oid }, cfg), name: b.name }]);
         const refused = this._applyWhy(r);
-        if (refused) { val.textContent = refused; goBtn.disabled = r.stale.length > 0; return; }
+        if (refused) { this._keep(rec, { label, text: b.oid ? T('nb_step_edit', { name: b.name }) : T('nb_step_new', { name: b.name }), onUndo: () => { this._store.changed('cfg:'); } }); val.textContent = refused; goBtn.disabled = r.stale.length > 0; return; }
         if (!key) {
           key = await this._arFind(oid);
           labelled = key ? await this._bldLabel(key, label) : false;
@@ -538,11 +539,11 @@ export const buildersPart = {
         if (r) LL.builders[finalKey] = r; else delete LL.builders[finalKey];
         this._save();
       };
-      this._history(rec.step({
+      this._keep(rec, {
         label, text: b.oid ? T('nb_step_edit', { name: b.name }) : T('nb_step_new', { name: b.name }),
         onUndo: () => { this._store.changed('cfg:'); setRecipe(had); },
         onRedo: async () => { if (finalKey && !before) await this._bldLabel(finalKey, label); setRecipe({ kind: b.kind, spec }); },
-      }));
+      });
       this._toast(b.oid ? T('nb_saved', { name: b.name }) : labelled === false ? T('nb_made_unlabelled', { name: b.name }) : T('nb_made', { name: b.name, fnName: this._fnName(label) }), [{ text: T('undo'), fn: () => this._undo() }]);
     },
     // the automation a recipe just wrote, by its id: its state once Home Assistant has it, else its registry entry; never a

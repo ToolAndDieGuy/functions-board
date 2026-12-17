@@ -11,7 +11,7 @@ function home() {
     labels: [{ label_id: 'garage', name: 'Garage', icon: null }],
     helpers: { input_boolean: [{ id: 'guest', name: 'Guest' }] },
     states: { 'automation.x': { state: 'on' }, 'automation.y': { state: 'off' } },
-    calls: [],
+    calls: [], later: [], waits: 0,
   };
   const w = {
     saveConfig: async (dom, id, cfg) => {
@@ -47,7 +47,21 @@ function home() {
       return {};
     },
     // (one unavailable stays so)
-    service: async (d, s, data, target) => { h.calls.push(['service', s, [].concat(target.entity_id).join()]); [].concat(target.entity_id).forEach((id) => { if ((h.states[id] || {}).state !== 'unavailable') h.states[id] = { state: s === 'turn_on' ? 'on' : 'off' }; }); },
+    // (0.37.1) h.svc(id, turn): what happens to one automation ('switch' as asked, 'stay', 'later': when the clock is
+    // next waited on); h.svcAnswer: 'ok', 'lost' (no answer comes), 'no' (Home Assistant says no)
+    service: async (d, s, data, target) => {
+      h.calls.push(['service', s, [].concat(target.entity_id).join()]);
+      const to = s === 'turn_on' ? 'on' : 'off';
+      [].concat(target.entity_id).forEach((id) => {
+        if ((h.states[id] || {}).state === 'unavailable') return;
+        const what = h.svc ? h.svc(id, s) : 'switch';
+        if (what === 'switch') h.states[id] = { state: to };
+        if (what === 'later') h.later.push(() => { h.states[id] = { state: to }; });
+      });
+      if (h.svcAnswer === 'lost') throw Object.assign(new Error('no answer in 60 s'), { code: 'timeout' });
+      if (h.svcAnswer === 'no') throw { code: 'service_validation_error', message: 'Not allowed' };
+      if (h.svcAnswer === 'mode') throw Object.assign(new Error('Organize only'), { code: 'not_allowed' });
+    },
     flowRead: async () => (h.flowFails ? null : { values: { state: '{{ 1 }}' } }),
     flowWrite: async (id, body) => { h.calls.push(['flowWrite', id]); return {}; },
   };
@@ -69,7 +83,8 @@ function home() {
       return null;
     },
   };
-  h.rec = () => new Recorder(w, link, { state: (id) => h.states[id] });
+  // (the clock waited on: what was to come later comes)
+  h.rec = () => new Recorder(w, link, { state: (id) => h.states[id], pause: async () => { h.waits++; h.later.splice(0).forEach((f) => f()); } });
   return h;
 }
 
@@ -117,6 +132,61 @@ function home() {
     let refused = null;
     try { await r.service('light', 'turn_on', {}, { entity_id: 'light.a' }); } catch (e) { refused = e.message; }
     check('what it can\'t take back it refuses, before anything is written', /can't take back light\.turn_on/.test(refused || '') && !h.calls.some((c) => c[1] === 'turn_on' && c[2] === 'light.a'), refused);
+  }
+  {
+    // (0.37.1, N30, N40) what's recorded of a group switched is what each did, whatever the answer was
+    const three = () => { const h = home(); h.states = { 'automation.x': { state: 'on' }, 'automation.y': { state: 'on' }, 'automation.z': { state: 'on' } }; return h; };
+    const ids = ['automation.x', 'automation.y', 'automation.z'];
+    const go = async (h) => { const r = h.rec(); let e = null; try { await r.service('automation', 'turn_off', {}, { entity_id: ids }); } catch (x) { e = x; } return { r, e }; };
+    {
+      const h = three(); h.svcAnswer = 'lost';
+      const { r, e } = await go(h);
+      check('0.37.1 automations switched and the answer lost: a step all the same, and said to be unsure', r.steps.length === 1 && !!e && e.code === 'unknown_outcome' && e.switched.length === 3 && r.switches[0].switched.length === 3, e && e.message);
+      h.svcAnswer = 'ok';
+      await r.undo();
+      check('0.37.1 ... its undo turns them back on', ids.every((id) => h.states[id].state === 'on'), h.states);
+    }
+    {
+      const h = three(); h.svcAnswer = 'lost'; h.svc = () => 'stay';
+      const { r, e } = await go(h);
+      check('0.37.1 the answer lost and nothing switched (yet): still a step, unsure, and the state looked at for a while', r.steps.length === 1 && e.code === 'unknown_outcome' && e.switched.length === 0 && h.waits >= 10, { waits: h.waits, e: e && e.message });
+      check('0.37.1 ... which checks as unchanged while nothing has switched, and not once one has', (await r.unchanged('undo')) && ((h.states['automation.x'] = { state: 'off' }), !(await r.unchanged('undo'))), null);
+    }
+    {
+      const h = three(); h.svcAnswer = 'no'; h.svc = () => 'stay';
+      const { r, e } = await go(h);
+      check('0.37.1 Home Assistant said no and nothing switched: the error, no step', r.steps.length === 0 && !!e && e.code === 'service_validation_error', e);
+    }
+    {
+      const h = three(); h.svcAnswer = 'mode'; h.svc = () => 'stay';
+      const { r, e } = await go(h);
+      check('0.37.1 refused before anything was sent: no step, and no waiting', r.steps.length === 0 && e.code === 'not_allowed' && h.waits === 0, { waits: h.waits });
+    }
+    {
+      const h = three(); h.svcAnswer = 'no'; h.svc = (id) => (id === 'automation.x' ? 'switch' : 'stay');
+      const { r, e } = await go(h);
+      check('0.37.1 an error with one of three switched: a step for what did, the error with which', r.steps.length === 1 && e.code === 'service_validation_error' && e.switched.join() === 'automation.x' && e.not.length === 2, e && e.message);
+      h.svcAnswer = 'ok'; h.svc = null;
+      await r.undo();
+      check('0.37.1 ... undone, that one is on again', h.states['automation.x'].state === 'on', h.states);
+    }
+    {
+      const h = three(); h.svc = (id) => (id === 'automation.z' ? 'later' : 'switch');
+      const { r, e } = await go(h);
+      check('0.37.1 a state that comes a moment after the answer is waited for', !e && r.switches[0].switched.length === 3 && r.switches[0].not.length === 0 && h.waits >= 1 && h.waits < 5, { waits: h.waits, sw: r.switches });
+    }
+    {
+      const h = three(); h.svc = (id) => (id === 'automation.z' ? 'stay' : 'switch');
+      const { r, e } = await go(h);
+      check('0.37.1 answered, and one of three never switched: said, with the step recording what is so', !e && r.switches[0].not.join() === 'automation.z' && r.steps[0].after['automation.z'] === 'on' && (await r.unchanged('undo')), r.switches);
+    }
+    {
+      const h = three(), r = h.rec();
+      const p = r.saveConfig('automation', '1', { id: '1', alias: 'After' });
+      const during = r.busy;
+      await p;
+      check('0.37.1 a recorder says while a write is in hand, and when it has been made a step', during === 1 && r.busy === 0 && r.stepped === false && (r.step({ label: 'f', text: 't' }), r.stepped === true), { during });
+    }
   }
   {
     const h = home(), r = h.rec();

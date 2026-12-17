@@ -108,7 +108,7 @@ export const functionsPart = {
       for (const u of live) {
         rec.note({ now: async () => ((await state(u, true)) ? 'on' : 'off'), before: u.add ? 'off' : 'on', after: u.add ? 'on' : 'off', undo: () => this._unlabel(u), redo: () => this._label(u.id, u.label, u.add, !!u.cat) });
       }
-      this._history(rec.step({ label, text }));
+      this._keep(rec, { label, text });
     },
 
     /* ---------- drawer: native editors, traces, runs ---------- */
@@ -225,8 +225,8 @@ export const functionsPart = {
           const before = { name: old.name, icon: old.icon, color: old.color, description: old.description || '' };
           const after = { name, icon, color, description: desc };
           const rec = this._rec();
-          await rec.registry('label', 'update', Object.assign({ label_id: lid }, after));
-          this._history(rec.step({ label: lid, text: T('edit', { name: before.name }) }));
+          // (0.37.1, N29) a step also when the answer never came: the Recorder holds it then
+          try { await rec.registry('label', 'update', Object.assign({ label_id: lid }, after)); } finally { this._keep(rec, { label: lid, text: T('edit', { name: before.name }) }); }
           this._closeModal();
           await this._loadRegistries(); this._renderList(); this._renderHeader();
           return;
@@ -280,7 +280,7 @@ export const functionsPart = {
         undo: async () => { if (!this._data.functions.includes(label)) this._data.functions.splice(Math.max(0, at), 0, label); this._data.ui.current = label; this._save(); },
         redo: async () => this._takeOff(label),
       });
-      this._history(rec.step({ label: null, text: T('hide_2', { name }) }));
+      this._keep(rec, { label: null, text: T('hide_2', { name }) });
       this._renderList();
       if (this._page && this._data.functions.length) { if (this._model && this._model.label === label) { this._model = null; this._clearWorld(); } this._pageSync(); }
       else if (this._data.ui.current) this._open(this._data.ui.current);

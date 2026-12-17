@@ -2587,8 +2587,8 @@
  {
   "name": "problems: Turn off on a quiet automation has no Undo",
   "file": "custom_components/functions_board/frontend/ui/problems.js",
-  "find": ", [{ text: T('undo'), fn: () => this._undo() }]);\n        refresh();",
-  "replace": ");\n        refresh();",
+  "find": "      const undo = kept ? [{ text: T('undo'), fn: () => this._undo() }] : undefined;\n      if (err) this._toast(T('pq_off_err'",
+  "replace": "      const undo = undefined;\n      if (err) this._toast(T('pq_off_err'",
   "suite": "board-regress",
   "only": "0.16.1 Turn off",
   "expect": "its message has Undo"
@@ -4015,7 +4015,7 @@
  {
   "name": "undo: a step written by hand, past the recorder (0.22.0)",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
-  "find": "      this._history(rec.step({ label: lid, text: T('put_back', { fnName: this._fnName(lid) }) }));",
+  "find": "      this._keep(rec, { label: lid, text: T('put_back', { fnName: this._fnName(lid) }) });",
   "replace": "      this._history({ label: lid, text: T('put_back', { fnName: this._fnName(lid) }), undo: async () => this._takeOff(lid), redo: async () => {} });",
   "suite": "static",
   "expect": "every undo step is made by a recorder"
@@ -4041,7 +4041,7 @@
  {
   "name": "busy: a handler's promise doesn't mark its button (0.22.1)",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "      if (r && typeof r.then === 'function') this._busy(el, r);",
+  "find": "      if (r && typeof r.then === 'function') this._busy(el, r, a);",
   "replace": "",
   "suite": "board-regress",
   "only": "0.22.1 the first write",
@@ -4240,8 +4240,8 @@
  {
   "name": "quiet: Turn off isn't an undo step (0.22.2)",
   "file": "custom_components/functions_board/frontend/ui/problems.js",
-  "find": "        this._history(rec.step({ label: this._data.ui.current, text: T('pq_off_step', { name: nm }), onUndo: refresh, onRedo: refresh }));\n",
-  "replace": "",
+  "find": "      const kept = this._keep(rec, { label: this._data.ui.current, text: T('pq_off_step', { name: nm }), onUndo: refresh, onRedo: refresh });",
+  "replace": "      const kept = false;",
   "suite": "board-regress",
   "only": "0.16.1 Turn off on a quiet",
   "expect": "0.22.2 a quiet automation's Turn off is an undo step"
@@ -4773,8 +4773,8 @@
  {
   "name": "tune panel: Save makes no undo step (0.24.0)",
   "file": "custom_components/functions_board/frontend/ui/tune.js",
-  "find": "        this._history(rec.step({ label: c.label, text: named ? T('tune_step_preset', { name: pre.name, fnName: this._fnName(c.label) }) : done.length === 1 ? T('tune_step', { name: done[0].name }) : T('tune_step_fn', { n: done.length, fnName: this._fnName(c.label) }) }));",
-  "replace": "",
+  "find": "        kept = this._keep(rec, { label: c.label, text: named ? T('tune_step_preset'",
+  "replace": "        kept = false && this._keep(rec, { label: c.label, text: named ? T('tune_step_preset'",
   "suite": "board-regress",
   "only": "0.24.0 Tune panel: edit in place",
   "expect": "one undo step, named for it"
@@ -5719,7 +5719,7 @@
  {
   "name": "setting: a live change makes no Undo step (0.32.0)",
   "file": "custom_components/functions_board/frontend/ui/tune.js",
-  "find": "      this._history(rec.step({ label, text: T('set_live_step', { name, v: String(v) }) }));\n",
+  "find": "      this._keep(rec, { label, text: T('set_live_step', { name, v: String(v) }) });\n",
   "replace": "",
   "suite": "board-regress",
   "only": "0.32.0",
@@ -6637,8 +6637,8 @@
  {
   "name": "change: a write that fails doesn't stop the rest (0.36.11)",
   "file": "custom_components/functions_board/frontend/lib/change.js",
-  "find": "      out.failed = w; out.error = e;\n      break;",
-  "replace": "      out.failed = w; out.error = e;",
+  "find": "      out.rest = writes.slice(writes.indexOf(w) + 1);\n      break;",
+  "replace": "      out.rest = writes.slice(writes.indexOf(w) + 1);",
   "suite": "change",
   "expect": "2 a write that fails stops the rest"
  },
@@ -6690,8 +6690,8 @@
  {
   "name": "board: a setting's helper made with no step when its entity isn't found (0.36.11, J07)",
   "file": "custom_components/functions_board/frontend/ui/tune.js",
-  "find": "      if (rec.steps.length) this._history(rec.step({ label: c.label, text: T('set_step', { name }) }));",
-  "replace": "      if (eid) this._history(rec.step({ label: c.label, text: T('set_step', { name }) }));",
+  "find": "      if (rec.steps.length) this._keep(rec, { label: c.label, text: T('set_step', { name }) });",
+  "replace": "      if (eid) this._keep(rec, { label: c.label, text: T('set_step', { name }) });",
   "suite": "board-regress",
   "only": "0\\.36\\.11 Make this",
   "expect": "\\(J07\\) the helper was made"
@@ -6699,8 +6699,8 @@
  {
   "name": "static: a config saved by a view without what it was built on (0.36.11)",
   "file": "custom_components/functions_board/frontend/ui/wizard.js",
-  "find": "        await rec.saveConfig(dom, cfgId, cfg, { on: before });",
-  "replace": "        await rec.saveConfig(dom, cfgId, cfg);",
+  "find": "await rec.saveConfig(dom, cfgId, cfg, { on: before });",
+  "replace": "await rec.saveConfig(dom, cfgId, cfg);",
   "suite": "static",
   "expect": "saved over what it read"
  },
@@ -11317,5 +11317,199 @@
   "replace": "clean_checks(checks)",
   "suite": "backend",
   "expect": "test_one_check_an_id"
+ },
+ {
+  "name": "undo: a change set is kept only when a write is known done (0.37.1, N29)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "kept = this._keep(rec, { label: c.label, text: named ?",
+  "replace": "kept = !!done.length && this._keep(rec, { label: c.label, text: named ?",
+  "suite": "board-regress",
+  "only": "0.37.1 Edit: a save whose answer",
+  "expect": "0.37.1 ... and it is an undo step"
+ },
+ {
+  "name": "undo: the net makes no step of a change set left alone (0.37.1, N29)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "        this._history(rec.lost);\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.37.1 the net",
+  "expect": "0.37.1 left alone, it is made an undo step, and said"
+ },
+ {
+  "name": "undo: a step the net made stays beside its caller's own (0.37.1, N29)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      if (at >= 0) { this._undoStack[at] = step; this._renderUndo(); } else this._history(step);",
+  "replace": "      this._history(step);",
+  "suite": "board-regress",
+  "only": "0.37.1 the net",
+  "expect": "0.37.1 ... and recorded by its caller after all, the caller's step takes its place"
+ },
+ {
+  "name": "on and off: a half done is no step (0.37.1, N30)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      const kept = this._keep(rec, { label, text, onUndo: () => set(was), onRedo: () => set(all ? paused : now) });",
+  "replace": "      const kept = !err && this._keep(rec, { label, text, onUndo: () => set(was), onRedo: () => set(all ? paused : now) });",
+  "suite": "board-regress",
+  "only": "0.37.1 automations switched",
+  "expect": "0.37.1 ... it is an undo step"
+ },
+ {
+  "name": "on and off: a half done is said as done (0.37.1, N40)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      if (all) this._toast(done);\n      else this._toast(this._switchSaid(sw, err), kept",
+  "replace": "      if (all || sw.n) this._toast(done);\n      else this._toast(this._switchSaid(sw, err), kept",
+  "suite": "board-regress",
+  "only": "0.37.1 automations switched",
+  "expect": "0.37.1 ... and said: how many switched, which didn't, with Undo"
+ },
+ {
+  "name": "on and off: every automation switched and no answer is said to be in doubt (0.37.1)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "all = !sw.not.length && (!err || err.code === 'unknown_outcome');",
+  "replace": "all = !sw.not.length && !err;",
+  "suite": "board-regress",
+  "only": "0.37.1 automations switched",
+  "expect": "0.37.1 Pause with its answer lost and every automation off: paused, a step, said as done"
+ },
+ {
+  "name": "change: a write not known to be made is called failed, not unsure (0.37.1, N29)",
+  "file": "custom_components/functions_board/frontend/lib/change.js",
+  "find": " else if (e && e.code === 'unknown_outcome') out.unsure.push(w);",
+  "replace": "",
+  "suite": "change",
+  "expect": "4 an answer that never came, and no read of it after: the one before is done, this one unsure, the rest named and not tried"
+ },
+ {
+  "name": "change: what wasn't tried after a write stopped isn't named (0.37.1, N29)",
+  "file": "custom_components/functions_board/frontend/lib/change.js",
+  "find": "      out.rest = writes.slice(writes.indexOf(w) + 1);\n",
+  "replace": "",
+  "suite": "change",
+  "expect": "4 an answer that never came, and no read of it after: the one before is done, this one unsure, the rest named and not tried"
+ },
+ {
+  "name": "recorder: automations switched with the answer lost are no step (0.37.1, N30)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "    if (err && !unsure(err) && !switched.length) throw err;",
+  "replace": "    if (err) throw err;",
+  "suite": "recorder",
+  "expect": "0.37.1 automations switched and the answer lost: a step all the same, and said to be unsure"
+ },
+ {
+  "name": "recorder: an error with some switched is no step (0.37.1, N30)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "    if (err && !unsure(err) && !switched.length) throw err;",
+  "replace": "    if (err && !unsure(err)) throw err;",
+  "suite": "recorder",
+  "expect": "0.37.1 an error with one of three switched: a step for what did, the error with which"
+ },
+ {
+  "name": "recorder: a refusal by Home Assistant with nothing switched is a step (0.37.1, N30)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "    if (err && !unsure(err) && !switched.length) throw err;",
+  "replace": "    if (err && !unsure(err) && !switched.length && false) throw err;",
+  "suite": "recorder",
+  "expect": "0.37.1 Home Assistant said no and nothing switched: the error, no step"
+ },
+ {
+  "name": "recorder: a state that comes after the answer isn't waited for (0.37.1, N40)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "waited += SWITCH_LOOK_MS) await this.pause(SWITCH_LOOK_MS);",
+  "replace": "waited += SWITCH_WAIT_MS) await null;",
+  "suite": "recorder",
+  "expect": "0.37.1 a state that comes a moment after the answer is waited for"
+ },
+ {
+  "name": "recorder: one of a group that never switched isn't said (0.37.1, N40)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "not = ids.filter((id) => stateOf(id) !== to);\n    this.switches",
+  "replace": "not = [];\n    this.switches",
+  "suite": "recorder",
+  "expect": "0.37.1 answered, and one of three never switched: said, with the step recording what is so"
+ },
+ {
+  "name": "recorder: a refusal before anything was sent is waited on (0.37.1)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "const sent = !err || unsure(err) || !['not_allowed', 'no_snapshot'].includes(err.code);",
+  "replace": "const sent = true;",
+  "suite": "recorder",
+  "expect": "0.37.1 refused before anything was sent: no step, and no waiting"
+ },
+ {
+  "name": "recorder: a write in hand isn't counted (0.37.1, N29)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "this[name] = async (...a) => { this.busy++; try",
+  "replace": "this[name] = async (...a) => { try",
+  "suite": "recorder",
+  "expect": "0.37.1 a recorder says while a write is in hand, and when it has been made a step"
+ },
+ {
+  "name": "sandbox: over the list the pill lies on the list's head (0.37.1)",
+  "file": "custom_components/functions_board/frontend/lib/styles.js",
+  "find": ".vp.ol:has(.sbxpill:not([hidden])) .outline{top:var(--fb-h-dense)}\n",
+  "replace": "",
+  "suite": "board-regress",
+  "expect": "0.37.1 in the sandbox, the list starts under the note",
+  "only": "0.37.1 the sandbox's note over the list"
+ },
+ {
+  "name": "busy: an action that throws is swallowed (0.37.1)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      p.then(end, (e) => { end(); this._ha.report('action', act || '', e); });",
+  "replace": "      p.then(end, end);",
+  "suite": "board-regress",
+  "expect": "0.37.1 an action that throws is reported",
+  "only": "0.37.1 an action that throws"
+ },
+ {
+  "name": "result: a write with no answer is listed as refused (0.37.1)",
+  "file": "custom_components/functions_board/frontend/lib/restore.js",
+  "find": "unsure: isUnsure(e) });",
+  "replace": "unsure: false });",
+  "suite": "restore",
+  "expect": "result: a row for each thing asked"
+ },
+ {
+  "name": "result: read again, what still differs is called done (0.37.1)",
+  "file": "custom_components/functions_board/frontend/lib/restore.js",
+  "find": "state: still.has(r.key) ? (r.state === 'skipped' ? 'skipped' : 'not') : 'done', checked: true",
+  "replace": "state: 'done', checked: true",
+  "suite": "restore",
+  "expect": "result: read again, what was not known is known"
+ },
+ {
+  "name": "result: read again, what was not known stays so (0.37.1)",
+  "file": "custom_components/functions_board/frontend/lib/restore.js",
+  "find": "  return rows.map((r) => (r.state === 'done' ? r : Object.assign",
+  "replace": "  return rows.map((r) => (r.state !== 'not' ? r : Object.assign",
+  "suite": "restore",
+  "expect": "result: read again with nothing made, what was not known is not done"
+ },
+ {
+  "name": "put back: a part not done is a toast again (0.37.1)",
+  "file": "custom_components/functions_board/frontend/ui/snaps.js",
+  "find": "      if (!res.failed.length && !(res.skipped || []).length) { this._toast(said); return; }",
+  "replace": "      if (said) { this._toast(said); return; }",
+  "suite": "board-regress",
+  "expect": "0.37.1 not all put back: a list",
+  "only": "0.37.1 Put back in part"
+ },
+ {
+  "name": "put back: Check again changes nothing it shows (0.37.1)",
+  "file": "custom_components/functions_board/frontend/ui/snaps.js",
+  "find": "        r.rows = rows;\n",
+  "replace": "",
+  "suite": "board-regress",
+  "expect": "0.37.1 Check again reads what is there now",
+  "only": "0.37.1 Put back in part"
+ },
+ {
+  "name": "link: an action's failure carried with its message when anonymised (0.37.1)",
+  "file": "custom_components/functions_board/frontend/lib/link.js",
+  "find": "(anonymise ? { at: new Date(x.at).toISOString(), kind: x.kind,",
+  "replace": "(anonymise && x.kind !== 'action' ? { at: new Date(x.at).toISOString(), kind: x.kind,",
+  "suite": "link",
+  "expect": "an action that threw is carried by its name and code"
  }
 ]

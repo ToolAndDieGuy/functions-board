@@ -7,7 +7,7 @@
 // made, an automation turned on or off, a setup-flow helper's settings or a new one. Anything else (the board's own
 // data, a delete the restore engine takes back) is noted with note(): every undo step on the board is a recorder's.
 import { canon } from './constants.js';
-import { isNotFound } from './link.js';
+import { isNotFound, isUnsure } from './link.js';
 import { errText } from './writer.js';
 
 // lists of names (labels) compared whatever order Home Assistant keeps them in
@@ -16,9 +16,15 @@ const ID_KEY = { entity: 'entity_id', device: 'device_id', area: 'area_id', floo
 
 // (0.36.2) an answer that never came (a time limit, the connection lost, the request not sent): the write may or may
 // not have been made. Home Assistant saying no (an error with its code) is a write not made
-const UNSURE = new Set(['timeout', 'connection_lost', 'not_connected', 3, 1]);
-const unsure = (e) => !!e && (UNSURE.has(e.code) || e instanceof TypeError);
+const unsure = isUnsure;
 const NOTHING = Symbol('not read');
+// the Recorder's writes: while one is in hand the change set isn't finished
+const WRITES = ['saveConfig', 'registry', 'relabel', 'helper', 'service', 'flowWrite', 'flowCreate'];
+// how long an automation's new state is waited for after it was switched, and how often it is looked at
+export const SWITCH_WAIT_MS = 2000, SWITCH_LOOK_MS = 100;
+// how long a change set that holds a write may be left, with none in hand, before the board makes it an undo step
+// itself (core's _recSweep: no write without Undo because its caller never got to recording it)
+export const REC_IDLE_MS = 8000;
 // a label's own settings, as compared and made again
 const LABEL_FIELDS = ['name', 'icon', 'color', 'description'];
 const labelLook = (l) => (l ? Object.fromEntries(LABEL_FIELDS.map((k) => [k, l[k] ?? null])) : 'gone');
@@ -35,7 +41,20 @@ export class Recorder {
     this.w = w;
     this.link = link;
     this.state = opt.state || (() => null);
+    // (0.37.1) a wait inside a write (the board's clock): how the states of automations just switched are given a
+    // moment to arrive. With none, nothing is waited for
+    this.pause = opt.pause || (async () => {});
     this.steps = [];
+    // (0.37.1, N29) what the board needs to know to never lose a step: a write in hand (busy), whether this change
+    // set has been made an undo step (stepped), and what its automations did when they were switched (switches)
+    this.busy = 0;
+    this.stepped = false;
+    this.at = Date.now();
+    this.switches = [];
+    for (const name of WRITES) {
+      const run = this[name].bind(this);
+      this[name] = async (...a) => { this.busy++; try { return await run(...a); } finally { this.busy--; this.at = Date.now(); } };
+    }
     // (0.36.0) a label deleted and made again has a new id: the labels lists this recorder took back or makes again
     // are read through this map (old id → the id it has now)
     this.ids = new Map();
@@ -91,7 +110,7 @@ export class Recorder {
       return (list || []).find((x) => String(x.id) === String(id)) || null;
     });
   }
-  _push(s) { this.steps.push(s); return s.result; }
+  _push(s) { this.steps.push(s); this.at = Date.now(); return s.result; }
   // what's stored now for a write of lib/change.js ({ dom, id } a config; { helper, id } a helper), read strictly;
   // { entry } a setup-flow helper's settings as its options form gives them (null when the form can't be read, which
   // is never what a tool built on)
@@ -240,7 +259,14 @@ export class Recorder {
     }
     throw new Error(`a recorder can't take back ${dom} ${op}`);
   }
-  // an automation turned on or off (one entity id or a list): taken back to what each was
+  // an automation turned on or off (one entity id or a list): taken back to what each was.
+  // (0.37.1, N30, N40) What is recorded is what happened to each, not what was asked: the service's answer says
+  // nothing of which of a group switched, and may not come at all. So each automation's state is looked at after
+  // (given a moment: the state comes as an event of its own), and
+  //  - whatever switched is a step, taken back to what it was, whether the answer came, was lost or was an error;
+  //  - nothing switched and Home Assistant said no: the error, and no step (nothing was changed);
+  //  - nothing switched and no answer came: a step all the same (it may yet switch), and `unknown_outcome`.
+  // this.switches gets { to, switched, not } for the caller to say.
   async service(domain, service, data, target) {
     if (domain !== 'automation' || !['turn_on', 'turn_off'].includes(service)) throw new Error(`a recorder can't take back ${domain}.${service}`);
     const all = [].concat((target && target.entity_id) || (data && data.entity_id) || []);
@@ -249,10 +275,18 @@ export class Recorder {
     // change somewhere else
     const ids = all.filter((id) => ['on', 'off'].includes(stateOf(id)));
     const was = Object.fromEntries(ids.map((id) => [id, stateOf(id)]));
-    const result = await this.w.service(domain, service, data, target);
     const to = service === 'turn_on' ? 'on' : 'off';
     const states = () => Object.fromEntries(ids.map((id) => [id, stateOf(id)]));
-    return this._push({
+    let result, err = null;
+    try { result = await this.w.service(domain, service, data, target); } catch (e) { err = e; }
+    // a refusal before anything was sent (the mode, no snapshot) changed nothing: no need to look
+    const sent = !err || unsure(err) || !['not_allowed', 'no_snapshot'].includes(err.code);
+    for (let waited = 0; sent && waited < SWITCH_WAIT_MS && !ids.every((id) => stateOf(id) === to); waited += SWITCH_LOOK_MS) await this.pause(SWITCH_LOOK_MS);
+    const switched = ids.filter((id) => was[id] !== to && stateOf(id) === to), not = ids.filter((id) => stateOf(id) !== to);
+    this.switches.push({ to, switched, not, error: err });
+    if (err && !unsure(err) && !switched.length) throw err;
+    const after = states();
+    this._push({
       result,
       undo: async () => {
         const on = ids.filter((id) => was[id] === 'on'), off = ids.filter((id) => was[id] === 'off');
@@ -260,8 +294,14 @@ export class Recorder {
         if (off.length) await this.w.service('automation', 'turn_off', {}, { entity_id: off });
       },
       redo: () => this.w.service(domain, service, data, target),
-      now: async () => states(), before: was, after: Object.fromEntries(ids.map((id) => [id, to])),
+      now: async () => states(), before: was, after,
     });
+    if (err) {
+      throw Object.assign(new Error(unsure(err)
+        ? `no answer came (${errText(err)}): ${switched.length} of ${ids.length} switched so far; Undo takes back whatever did`
+        : `${errText(err)}: ${switched.length} of ${ids.length} switched; Undo takes those back`), { code: unsure(err) ? 'unknown_outcome' : err.code, cause: err, switched, not });
+    }
+    return result;
   }
   // opt.on (0.36.12): the form's values the caller built `body` on, checked as saveConfig's is
   async flowWrite(entryId, body, opt = {}) {
@@ -295,7 +335,7 @@ export class Recorder {
   // a change already made some other way (the board's own data, a delete the restore engine takes back): how to read
   // it now, what it was before and after, and how to take it back and make it again
   //   check(dir): instead of now/before/after, a check of its own (true when it's safe to undo or redo)
-  note({ now, before, after, undo, redo, check }) { this.steps.push({ now: now || (async () => after), before, after, undo, redo, check }); }
+  note({ now, before, after, undo, redo, check }) { this.steps.push({ now: now || (async () => after), before, after, undo, redo, check }); this.at = Date.now(); }
   // an undo step written as one (several kinds of change woven together: making or deleting a function, the import),
   // noted whole, with its own check; its label may be a getter (a function made again has a new label id)
   wrap(step) {
@@ -334,6 +374,7 @@ export class Recorder {
   // the undo step the board keeps (with what its own data does on undo and redo, if anything)
   // (label: the function's label, or a property descriptor whose getter gives it)
   step({ label, text, onUndo, onRedo }) {
+    this.stepped = true;
     const st = {
       text,
       // (0.36.2) a step the board may keep in its history after Undo or Redo stopped partway: doing it again carries on

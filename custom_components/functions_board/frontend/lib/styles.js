@@ -796,6 +796,10 @@ svg path.e.prob{stroke:var(--error-color,#db4437);stroke-dasharray:5 4}
 /* 0.37.0rc3: a version's tabs belong to the board: not over a page, and not over a panel that covers the board */
 .board.onpage .vtabs,.vtabs.covered{display:none}
 .vtabs:not([hidden])~.sbxpill{top:58px}
+/* 0.37.1: over the list the pill lay on the list's own head (Find, Sort). There it is a strip of its own above the
+   list, and the list starts under it */
+.vp.ol .sbxpill{top:0;left:0;right:0;z-index:4;box-sizing:border-box;height:var(--fb-h-dense);justify-content:center;border-width:0 0 1px;border-radius:0;white-space:normal;overflow:hidden}
+.vp.ol:has(.sbxpill:not([hidden])) .outline{top:var(--fb-h-dense)}
 .vtabs .vtrow{display:flex;flex-wrap:wrap;gap:var(--fb-s1);align-self:flex-start;padding:var(--fb-s1);border-radius:var(--fb-r2);background:var(--card-background-color);border:1px solid var(--divider-color);box-shadow:var(--fb-e1)}
 .vtabs .vtab{display:inline-flex;align-items:center;gap:var(--fb-s1);border-radius:var(--fb-r1);font-size:var(--fb-t-md);color:var(--secondary-text-color)}
 .vtabs button.vtab,.vtabs .vtab>button:first-child{border:0;background:none;padding:var(--fb-s1) var(--fb-s2);cursor:pointer;color:inherit;display:inline-flex;align-items:center;gap:var(--fb-s1);font-size:var(--fb-t-md)}

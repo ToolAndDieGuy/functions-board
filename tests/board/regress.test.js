@@ -9,6 +9,7 @@ const test = (name, fn) => (only && !only.test(name) ? pwTest.skip(name, () => {
 const { check, done } = suite('board-regress');
 const { routeCheck } = require('../e2e/routecheck');
 const { hopCheck } = require('../e2e/hopcheck');
+const { checkDialog } = require('./dialogcheck');
 const GARAGE = ['automation.garage_start_open_timer', 'automation.garage_left_open', 'automation.garage_closed_stop_timer'];
 
 async function imported(browser, opts) {
@@ -9683,5 +9684,212 @@ test('0.37.0 a piece the registry shows before it has a state: its config is ask
   check('0.37.0 ... and the board draws what it is wired to, by itself', drawn === true, drawn);
   check('0.37.0 nothing unknown asked (a late state)', fake.unknown.length === 0, fake.unknown);
   check('0.37.0 no errors (a late state)', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+// ---- 0.37.1: nothing the board changed is without Undo (an audit, N29, N30, N40). Each case makes one call go wrong
+// in one way (fake.faults) and looks at three things apart: what Home Assistant holds, what Undo holds, what was said.
+const tuneRace = async (browser, fake) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  page.allowFail = [/config\/automation\/config\//, /automation/];
+  const lid = await openFn(page, /garage/i);
+  const K = 'automation.fb_fault';
+  await addPiece(page, fake, K, { alias: 'Fault', mode: 'single', triggers: [{ trigger: 'state', entity_id: 'cover.garage_door', to: 'open' }], conditions: [], actions: [{ delay: { seconds: 30 } }] }, [lid]);
+  await el(page, (bb) => { bb._store.changed('cfg:'); return bb._reload(); });
+  await until(() => el(page, (b, k) => (b._model && b._model.nodes.has(k)) || null, K), 8000);
+  await el(page, (b, k) => { b._select(k); b._openTune(b._model.nodes.get(k)); }, K);
+  await until(() => el(page, (b) => (b._dw.is('tune') && b._$.drawer.querySelector('.tune .tlines')) || null), 8000);
+  const sel = `.tune [data-p='${JSON.stringify(['actions', 0, 'delay'])}']`;
+  await el(page, (bb, q) => { const i = bb._$.drawer.querySelector(q); i.focus(); i.value = '45'; i.dispatchEvent(new Event('input', { bubbles: true, composed: true })); }, sel);
+  const stored = () => { const a = Object.values(fake.autos).find((x) => x.alias === 'Fault'); return a && a.actions[0].delay.seconds; };
+  const steps = () => el(page, (b) => b._undoStack.map((x) => x.text));
+  const toast = () => el(page, (b) => { const t = b.shadowRoot.querySelector('.toast:not([hidden])'); return t ? { text: t.textContent, undo: !!t.querySelector('[data-act="toast-act"]') } : null; });
+  return { ctx, page, K, stored, steps, toast };
+};
+// the save: is it the config's POST; and, once that was hit, the read of it that follows
+const saveFaults = (how) => {
+  let hit = false;
+  return [
+    { how, times: 1, on: (kind, m) => { const is = kind === 'api' && m.method === 'POST' && /config\/automation\/config\//.test(m.path); if (is) hit = true; return is; } },
+    { how: 'dropped', times: 1, on: (kind, m) => hit && kind === 'api' && m.method === 'GET' && /config\/automation\/config\//.test(m.path) },
+  ];
+};
+
+test('0.37.1 Edit: a save whose answer never came, and that can\'t be read back, is an undo step all the same (made or not)', async ({ browser, fake }) => {
+  {
+    const { ctx, page, stored, steps, toast } = await tuneRace(browser, fake);
+    const before = await steps();
+    fake.faults = saveFaults('lost');
+    await fbq(page, '.drawer [data-act="tune-save"]').click();
+    const said = await until(async () => { const t = await toast(); return t && /isn.t known/.test(t.text) ? t : null; }, 10000).catch(() => null);
+    const after = await steps();
+    check('0.37.1 the save was made, its answer lost and its read-back failed: it is said that it isn\'t known, with Undo', !!said && said.undo && stored() === 45, { said, stored: stored() });
+    check('0.37.1 ... and it is an undo step (it had none: the step was kept only for a save known to be done)', after.length === before.length + 1 && /Fault/.test(after[after.length - 1]), { before, after });
+    fake.faults = [];
+    await fbq(page, '.toast:not([hidden]) [data-act="toast-act"]').click({ timeout: 5000 }).catch(() => {});
+    const back = await until(() => (stored() === 30 ? true : null), 8000).catch(() => false);
+    check('0.37.1 ... whose Undo puts back what was there', back === true, stored());
+    check('0.37.1 nothing unknown asked (a save lost)', fake.unknown.length === 0, fake.unknown);
+    await ctx.close();
+  }
+});
+
+test('0.37.1 Edit: a save that never arrived is a step too, and its Undo changes nothing (there is nothing to take back)', async ({ browser, fake }) => {
+  const { ctx, page, stored, steps, toast } = await tuneRace(browser, fake);
+  const before = await steps();
+  fake.faults = saveFaults('dropped');
+  await fbq(page, '.drawer [data-act="tune-save"]').click();
+  const said = await until(async () => { const t = await toast(); return t && /isn.t known/.test(t.text) ? t : null; }, 10000).catch(() => null);
+  const after = await steps();
+  check('0.37.1 the save never arrived and couldn\'t be read back: not known, said so, and a step', !!said && said.undo && stored() === 30 && after.length === before.length + 1, { said, stored: stored(), after });
+  fake.faults = [];
+  const posts = () => fake.calls.filter((c) => c.kind === 'api' && c.method === 'POST' && /config\/automation\/config\//.test(c.path)).length;
+  const n = posts();
+  await el(page, (b) => b._undo());
+  const told = await until(async () => { const t = await toast(); return t && /changed|somewhere else/i.test(t.text) ? t : null; }, 8000).catch(() => null);
+  check('0.37.1 ... Undo finds it as it was before, says so and writes nothing', !!told && posts() === n && stored() === 30 && (await steps()).length === after.length, { told, posts: posts() - n });
+  await ctx.close();
+});
+
+test('0.37.1 automations switched: the first half done and the second refused is a step for what was done, said by name', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  page.allowFail = [/automation/];
+  const lid = await openFn(page, /garage/i);
+  const autos = await el(page, (b) => [...b._model.nodes.values()].filter((n) => n.kind === 'member' && n.domain === 'automation' && b._hass.states[n.key]).map((n) => n.key));
+  const [a, bb] = autos;
+  await fake.setState(a, 'off', await el(page, (b, k) => b._hass.states[k].attributes, a));
+  await holds(page, a, 'off');
+  const before = await el(page, (b) => b._undoStack.length);
+  fake.faults = [{ how: 'refuse', code: 'service_validation_error', message: 'Not now', on: (kind, m) => kind === 'svc' && m.service === 'turn_off' }];
+  await el(page, (b, [on, off]) => b._onDo('ver', { on: [on], off: [off], name: 'Winter' }), [a, bb]);
+  const toast = await el(page, (b) => { const t = b.shadowRoot.querySelector('.toast:not([hidden])'); return t ? { text: t.textContent, undo: !!t.querySelector('[data-act="toast-act"]') } : null; });
+  const st = (k) => el(page, (b, id) => b._hass.states[id].state, k);
+  check('0.37.1 turned on, then the turning off refused: what was turned on is on, the other as it was', (await st(a)) === 'on' && (await st(bb)) === 'on', [await st(a), await st(bb)]);
+  check('0.37.1 ... it is an undo step (it had none: the step was recorded only when both had answered)', (await el(page, (b) => b._undoStack.length)) === before + 1);
+  check('0.37.1 ... and said: how many switched, which didn\'t, with Undo', !!toast && /1 of 2 automations switched/.test(toast.text) && /Not switched: /.test(toast.text) && /Not now/.test(toast.text) && toast.undo, toast);
+  fake.faults = [];
+  await el(page, (b) => b._undo());
+  check('0.37.1 ... Undo turns the first back off', (await until(async () => ((await st(a)) === 'off' ? true : null), 8000).catch(() => false)) === true && (await st(bb)) === 'on', [await st(a), await st(bb)]);
+  // Pause whose answer never comes, the automations switched all the same: paused, with its Undo, and nothing said to be in doubt
+  const n1 = await el(page, (b) => b._undoStack.length);
+  fake.faults = [{ how: 'lost', on: (kind, m) => kind === 'svc' && m.service === 'turn_off', times: 1 }];
+  await el(page, (b) => b._onDo('pause'));
+  const paused = await el(page, (b, l) => ({ list: (b._layout(l).paused || []).length, state: b._onNow().state, steps: b._undoStack.length, toast: (b.shadowRoot.querySelector('.toast:not([hidden])') || {}).textContent || '' }), lid);
+  check('0.37.1 Pause with its answer lost and every automation off: paused, a step, said as done', paused.state === 'paused' && paused.list >= 1 && paused.steps === n1 + 1 && !/may still switch/.test(paused.toast), paused);
+  check('0.37.1 nothing unknown asked (automations switched)', fake.unknown.length === 0, fake.unknown);
+  await ctx.close();
+});
+
+test('0.37.1 the net: a change set that holds a write and is never made a step becomes one by itself', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  const lid = await openFn(page, /garage/i);
+  const K = 'automation.fb_net';
+  await addPiece(page, fake, K, { alias: 'Net', mode: 'single', triggers: [], conditions: [], actions: [{ delay: { seconds: 30 } }] }, [lid]);
+  await el(page, (bb) => { bb._store.changed('cfg:'); return bb._reload(); });
+  const before = await el(page, (b) => b._undoStack.length);
+  // a caller that writes and forgets (or throws on its way to recording)
+  await el(page, async (b) => { const rec = b._rec(); window.__rec = rec; const cur = await b._readStoredConfig('automation', 'fbfb_net'); await rec.saveConfig('automation', 'fbfb_net', Object.assign({}, cur, { alias: 'Net, changed' })); });
+  const stored = () => Object.values(fake.autos).some((x) => x.alias === 'Net, changed');
+  check('0.37.1 (the write was made)', stored());
+  const got = await until(() => el(page, (b, n) => (b._undoStack.length === n + 1 ? b._undoStack[n].text : null), before), 15000).catch(() => null);
+  const toast = await el(page, (b) => { const t = b.shadowRoot.querySelector('.toast:not([hidden])'); return t ? { text: t.textContent, undo: !!t.querySelector('[data-act="toast-act"]') } : null; });
+  check('0.37.1 left alone, it is made an undo step, and said', got === 'Changes that stopped part way' && !!toast && /stopped part way/.test(toast.text) && toast.undo, { got, toast });
+  // its caller, after all, records it: its own step takes that place (not a second one)
+  const named = await el(page, (b, n) => { const kept = b._keep(window.__rec, { label: null, text: 'Mine' }); return { kept, n: b._undoStack.length - n, text: b._undoStack[n].text }; }, before);
+  check('0.37.1 ... and recorded by its caller after all, the caller\'s step takes its place', named.kept === true && named.n === 1 && named.text === 'Mine', named);
+  await el(page, (b) => b._undo());
+  check('0.37.1 ... its Undo puts back what was there', (await until(() => (!stored() ? true : null), 8000).catch(() => false)) === true);
+  check('0.37.1 no errors (the net)', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+// 0.37.1: a put-back that isn't all done ends in a list (not done, not known, done) to read, copy and check again,
+// where a toast named the first three and was gone.
+test('0.37.1 Put back in part: the result is a list, with what is not known said apart, and Check again reads', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  page.allowFail = [/config\/automation\/config\//, /config\/script\/config\//];
+  await openFn(page, /garage/i);
+  await el(page, async (b) => { b._fbMode = 'full'; await b._snaps.take('named', { name: 'Before' }); });
+  const id = fake.snaps[fake.snaps.length - 1].meta.id;
+  const autos = Object.keys(fake.autos).slice(0, 2), sid = Object.keys(fake.scripts)[0];
+  const was = { a: fake.autos[autos[0]].alias, b: fake.autos[autos[1]].alias, s: fake.scripts[sid].alias };
+  await el(page, async (b, [a1, a2, s1]) => {
+    for (const [dom, i] of [['automation', a1], ['automation', a2], ['script', s1]]) await b._w.saveConfig(dom, i, Object.assign({}, await b._api('GET', `config/${dom}/config/${i}`), { alias: 'Changed ' + i }));
+  }, [autos[0], autos[1], sid]);
+  await el(page, (b) => b._snapOpen());
+  await fbq(page, `.snapdlg [data-act="snap-plan"][data-id="${id}"]`).click();
+  await fbq(page, '.snapdlg .snaptick').first().waitFor({ timeout: 10000 });
+  // the first automation's save is refused; the second is made and its answer lost; the script is put back
+  const post = (i) => (kind, m) => kind === 'api' && m.method === 'POST' && m.path === `config/automation/config/${i}`;
+  fake.faults = [{ how: 'refuse', message: 'Message malformed', on: post(autos[0]) }, { how: 'lost', on: post(autos[1]) }];
+  await fbq(page, '.snapdlg [data-act="snap-go"]').click();
+  await fbq(page, '.modal .resdlg').waitFor({ timeout: 15000 }).catch(() => {});
+  const read = () => el(page, (b) => Object.fromEntries([...b._$.modal.querySelectorAll('.resdlg .fbsec')].map((s) => [s.dataset.key, [...s.querySelectorAll('.fbrow')].map((r) => r.querySelector('.fbrt').textContent + ' | ' + ((r.querySelector('.fbrs') || {}).textContent || ''))])));
+  const got = await read();
+  check('0.37.1 not all put back: a list, with what was refused under Not done (and why), what got no answer under Not known, the rest Done',
+    (got['res-not'] || []).length === 1 && /malformed/i.test(got['res-not'][0]) && (got['res-unknown'] || []).length === 1 && (got['res-done'] || []).length === 1, got);
+  check('0.37.1 (what Home Assistant holds: the first as changed, the second and the script put back)', fake.autos[autos[0]].alias !== was.a && fake.autos[autos[1]].alias === was.b && fake.scripts[sid].alias === was.s, [fake.autos[autos[0]].alias, fake.autos[autos[1]].alias]);
+  const dlg = await checkDialog(page);
+  check('0.37.1 the result dialog is on the shared pattern (named, described, its foot on one row)', dlg.length === 0, dlg);
+  // Check again: a read, nothing written; the one not known is found made
+  fake.faults = [];
+  const writes = () => fake.calls.filter((c) => c.kind === 'api' && c.method !== 'GET').length;
+  const n = writes();
+  await fbq(page, '.modal [data-act="res-check"]').click({ timeout: 3000 }).catch(() => {});
+  const after = await until(async () => { const x = await read(); return !(x['res-unknown'] || []).length ? x : null; }, 10000).catch(() => null);
+  check('0.37.1 Check again reads what is there now: the one not known was made (Done), the refused one is still Not done, nothing written',
+    !!after && (after['res-done'] || []).length === 2 && (after['res-not'] || []).length === 1 && after['res-done'].some((t) => /read again/i.test(t)) && writes() === n, { after, wrote: writes() - n });
+  const said = await el(page, (b) => { const v = b._$.modal.querySelector('.resdlg .dval'); return v ? v.textContent : ''; });
+  check('0.37.1 ... and says so', /1 is still not as it should be/.test(said) && /1 more is done/.test(said), said);
+  // Copy: the whole list as text
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write']).catch(() => {});
+  const text = await el(page, (b) => (b._snres ? b._resultText() : ''));
+  check('0.37.1 Copy is the whole list as text, under its headings', /Not done \(1\)/.test(text) && /Done \(2\)/.test(text) && /malformed/i.test(text) && text.split('\n').filter((l) => /^- /.test(l)).length === 3, text);
+  check('0.37.1 nothing unknown asked (the result)', fake.unknown.length === 0, fake.unknown);
+  await ctx.close();
+});
+
+// 0.37.1 (seen on a phone): in the sandbox the amber note lay over the list's head (Find and Sort). Over the list it
+// is a strip above it, and the list starts under it.
+test('0.37.1 the sandbox\'s note over the list is a strip above it, not on its Find row', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser, { mobile: true });
+  await openFn(page, /garage/i);
+  await el(page, (b) => { b._openSandbox(); });
+  await until(() => el(page, (b) => (b._sbxOn() && !b._$.sbxpill.hidden) || null), 10000);
+  await page.waitForTimeout(400);
+  if (process.env.FB_SHOTS) await page.screenshot({ path: '/tmp/sbx-phone.png' });
+  const geo = () => el(page, (b) => {
+    const r = (q) => { const x = b.shadowRoot.querySelector(q); if (!x) return null; const c = x.getBoundingClientRect(); return { top: Math.round(c.top), bottom: Math.round(c.bottom), left: Math.round(c.left), right: Math.round(c.right), w: Math.round(c.width) }; };
+    return { list: b._$.vp.classList.contains('ol'), pill: r('.sbxpill'), head: r('.outline .olhead'), find: r('.outline .olfind'), vp: r('.vp') };
+  });
+  const g = await geo();
+  check('0.37.1 (a phone opens on the list, the sandbox on)', g.list && !!g.pill && !!g.head, g);
+  check('0.37.1 in the sandbox, the list starts under the note (it lay over Find)', !!g.pill && !!g.find && g.pill.bottom <= g.head.top && g.pill.bottom <= g.find.top, g);
+  check('0.37.1 ... which is a strip the width of the list, inside the screen', !!g.pill && g.pill.left === g.vp.left && g.pill.right === g.vp.right && g.pill.right <= 412, g);
+  // on the board it is where it was: a pill at the top left, over the canvas
+  await el(page, (b) => b._olSet && b._olSet('board'));
+  check('0.37.1 nothing unknown asked (the note over the list)', fake.unknown.length === 0, fake.unknown);
+  await ctx.close();
+});
+
+// 0.37.1: an action that throws is reported, not swallowed (its button just came back on, and nothing said so)
+test('0.37.1 an action that throws is reported, and its button comes back on', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const got = await el(page, async (b) => {
+    const acts = b._acts(), was = acts.get('fit');
+    acts.set('fit', () => Promise.reject(Object.assign(new Error('it broke half way'), { code: 'boom' })));
+    const n = b._ha.errors.length, btn = b.shadowRoot.querySelector('[data-act="fit"]');
+    btn.click();
+    await new Promise((r) => setTimeout(r, 50));
+    acts.set('fit', was);
+    const e = b._ha.errors.slice(n);
+    return { e: e.map((x) => [x.kind, x.what, x.code, x.message]), busy: btn.getAttribute('aria-busy'), off: btn.disabled };
+  });
+  check('0.37.1 an action that throws is reported (the console, the Diagnostics file), by its name', got.e.length === 1 && got.e[0].join() === 'action,fit,boom,it broke half way', got);
+  check('0.37.1 ... and its button is on again', got.busy === null && got.off === false, got);
+  check('0.37.1 ... which a test sees as an error', page.logs.some((l) => /action fit failed/.test(l)), page.logs);
   await ctx.close();
 });

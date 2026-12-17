@@ -1,4 +1,4 @@
-import { P, T, btn, canon, page, dialogFoot, errText, esc, homeYaml, restorePlan, restoreApply, restoreStale, row, section } from '../lib/index.js';
+import { P, T, btn, canon, dialog, page, dialogFoot, errText, esc, homeYaml, html, raw, restorePlan, restoreApply, restoreRecheck, restoreResult, restoreStale, row, section, tag } from '../lib/index.js';
 
 // nothing, an empty list and an empty map are the same setting; a list in any order is the same list
 const norm0 = (v) => (v == null || (Array.isArray(v) && !v.length) || (typeof v === 'object' && !Array.isArray(v) && !Object.keys(v).length) ? null : Array.isArray(v) ? v.slice().sort() : v);
@@ -21,7 +21,7 @@ export const snapsPart = {
     // what this part plugs into the board (core's _plugs() says what each piece is for)
     plug() {
       return {
-        state: () => { this._snr = null; },
+        state: () => { this._snr = null; this._snres = null; },
         actions: {
           'snap-open': () => { this._snapOpen(); },
           'snap-take': () => this._snapTake(),
@@ -35,6 +35,8 @@ export const snapsPart = {
           'snap-yaml': (el) => { this._snapYaml(el.dataset.id); },
           'snap-back': () => { this._snapBack(); },
           'snap-go': () => this._snapGo(),
+          'res-copy': () => this._resultCopy(),
+          'res-check': () => this._resultCheck(),
         },
         change: (t) => this._snapsChange(t),
         pages: { snapshots: { draw: () => this._snapPage(), title: () => ({ icon: 'mdi:camera-timer', text: T('snap_title') }), left: () => this._snapClosed() } },
@@ -372,6 +374,59 @@ export const snapsPart = {
       if (again) again.focus();
       return true;
     },
+    // (0.37.1) What a batch came to when not all of it was done: every item under not done, not known, skipped or
+    // done, to read whole, to copy, and to look at again (a read: nothing is written). A toast named the first three
+    // that failed and was gone in seconds. r: { title, lead, help, rows: [{ key, name, state, why, note }], check }
+    // where check() reads what is there now and answers the rows as they stand.
+    _resultOpen(r) {
+      this._snres = Object.assign({ said: '', busy: false }, r);
+      this._$.modal.hidden = false;
+      this._resultDraw();
+    },
+    _resultDraw() {
+      const r = this._snres, m = this._$.modal;
+      if (!r) return;
+      const of = (st) => r.rows.filter((x) => x.state === st);
+      const sec = (st, title, lead, tone) => {
+        const rows = of(st);
+        if (!rows.length) return '';
+        return section({ key: 'res-' + st, title: html`${title} ${raw(tag(String(rows.length), tone))}`,
+          body: (lead ? `<p class="muted">${esc(lead)}</p>` : '') + rows.map((x) => row({ key: x.key, cls: 'resrow', title: html`${x.name}`, sub: html`${[x.why, x.note === 'label_template' ? T('res_note_tpl') : '', x.checked && st === 'done' ? T('res_row_checked') : ''].filter(Boolean).join(' ')}` })).join('') });
+      };
+      m.innerHTML = dialog({ cls: 'resdlg', wide: true, icon: 'mdi:clipboard-list-outline', help: r.help, title: esc(r.title), lead: esc(r.lead),
+        body: sec('not', T('res_not'), '', 'red') + sec('unknown', T('res_unknown'), T('res_unknown_lead'), 'amber') + sec('skipped', T('res_skipped'), T('res_skipped_lead'), 'neutral') + sec('done', T('res_done'), '', 'green')
+          + `<p class="dval" role="status">${esc(r.said)}</p>`,
+        foot: dialogFoot({ cancel: 'close', left: [btn({ kind: 'text', act: 'res-copy', icon: 'mdi:content-copy', text: T('res_copy') })].concat(r.check ? [btn({ kind: 'text', act: 'res-check', icon: 'mdi:refresh', text: T('res_check'), title: T('res_check_tip') })] : []) }) });
+    },
+    _resultText() {
+      const r = this._snres, words = { not: T('res_not'), unknown: T('res_unknown'), skipped: T('res_skipped'), done: T('res_done') };
+      return [r.title, r.lead].concat(['not', 'unknown', 'skipped', 'done'].flatMap((st) => {
+        const rows = r.rows.filter((x) => x.state === st);
+        return rows.length ? ['', `${words[st]} (${rows.length})`].concat(rows.map((x) => `- ${x.name}${x.why ? ': ' + x.why : ''}`)) : [];
+      })).join('\n');
+    },
+    async _resultCopy() {
+      const r = this._snres;
+      if (!r) return;
+      try { await navigator.clipboard.writeText(this._resultText()); r.said = T('res_copied'); } catch (e) { r.said = T('tx_copy_failed'); }
+      if (this._snres === r) this._resultDraw();
+    },
+    // reads what is there now and sorts the rows again: what was not known is then known
+    async _resultCheck() {
+      const r = this._snres;
+      if (!r || !r.check || r.busy) return;
+      r.busy = true;
+      const was = r.rows.filter((x) => x.state !== 'done').length;
+      try {
+        const rows = await r.check(r.rows);
+        if (this._snres !== r) return;
+        r.rows = rows;
+        const left = rows.filter((x) => x.state !== 'done').length;
+        r.said = left ? P('res_checked_left', left) + (was > left ? ' ' + P('res_checked_more', was - left) : '') : T('res_checked_all');
+      } catch (e) { r.said = T('res_check_err', { e: errText(e) }); }
+      r.busy = false;
+      if (this._snres === r) this._resultDraw();
+    },
     async _snapGo() {
       const r = this._snr;
       if (!r || !r.plan || r.busy || !this._full()) return;
@@ -416,8 +471,14 @@ export const snapsPart = {
       const failed = res.failed.map((f) => `${f.name} (${f.error})`).join('; ');
       // (0.36.3, D19/D04) what was skipped, and a template still quoting a label's old id, said too
       const notes = (res.notes || []).map((n) => n.name);
-      this._toast(P('snap_rs_done', res.done.length) + (res.failed.length ? ' ' + P('snap_rs_failed', res.failed.length, { list: failed }) : '')
+      const said = P('snap_rs_done', res.done.length) + (res.failed.length ? ' ' + P('snap_rs_failed', res.failed.length, { list: failed }) : '')
         + (res.skipped && res.skipped.length ? ' ' + P('snap_rs_skipped', res.skipped.length) : '')
-        + (notes.length ? ' ' + P('snap_rs_tpl', notes.length, { list: notes.slice(0, 3).join(', ') }) : ''));
+        + (notes.length ? ' ' + P('snap_rs_tpl', notes.length, { list: notes.slice(0, 3).join(', ') }) : '');
+      // (0.37.1) anything not done, not known or left: all of it in a dialog to read, copy and check again, where
+      // the toast named three and was gone
+      if (!res.failed.length && !(res.skipped || []).length) { this._toast(said); return; }
+      const id = r.id, meta = (r.list || []).find((x) => x.id === id), when = meta ? this._snapWhen(meta.at) : '';
+      this._resultOpen({ title: T('snap_res_title'), lead: T('snap_res_lead', { when }), help: 'snapshots#when-not-all-of-it-is-put-back', rows: restoreResult(steps, res),
+        check: async (rows) => { const [snap, now] = await Promise.all([this._snaps.get(id), this._snaps.current()]); return restoreRecheck(rows, restorePlan(snap.items || {}, now)); } });
     },
 };

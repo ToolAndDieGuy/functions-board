@@ -141,6 +141,9 @@ const make = (o = {}) => { const env = pretendTimers(), ha = pretendHA(), told =
     const anon = JSON.stringify(link.exportErrors(true)), real = JSON.stringify(link.exportErrors(false));
     check('L5 anonymised, the Diagnostics file carries no message, path or service name from a failure', !/someone/.test(anon) && /config\/entity_registry\/get/.test(anon) && /not_found/.test(anon), anon);
     check('L5 with real names, it carries the whole failure', /someones_lamp/.test(real) && /mobile_app_someones_phone/.test(real));
+    link.report('action', 'tune-save', Object.assign(new Error('automation.someones_lights is undefined'), { code: 'TypeError' }));
+    const anon2 = JSON.stringify(link.exportErrors(true));
+    check('L5 (0.37.1) an action that threw is carried by its name and code, never its message', /tune-save/.test(anon2) && /TypeError/.test(anon2) && !/someone/.test(anon2), anon2);
     let c = null;
     link.call('nodered flows', () => Promise.reject(new Error('502'))).catch((e) => { c = e.message; }); await settle();
     check('L5 call(): another call out has its failure reported and thrown', c === '502' && told.some((t) => t.kind === 'call' && t.what === 'nodered flows'), told);

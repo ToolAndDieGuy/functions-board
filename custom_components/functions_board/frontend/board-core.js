@@ -1,4 +1,4 @@
-import { VERSION, HEALTH_ADDR, actionMap, applyChanges, parseRoute, routePath, labelsGone, ago, analyze, anchor, arrowGeo, BADGES, BoardSync, bothWays, btn, buildUses, bundledGraph, canon, CAPTURE_KEY, clash, cleanCheck, cleanLayout, clearOf, clock, Clock, COLG, conflictProblems, cssColor, DEFS, dialog, dialogFoot, docUrl, Drawer, drawnLong, edgeGeom, EditorWatch, errText, esc, EXACT_RE, extent, fill, findBundles, findConflicts, findFunctions, findProblems, fitInFrame, focusSet, frameKeys, frameMembers, FULL_ONLY_TEST, helpBtn, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HomeSnapshots, HOP, ICONS, impactOf, inside, isSection, isWrite, LANG, lessMotion, Link, longArrows, loopEdges, markProblems, morph, NH, NOTIFY_EVENTS, NW, offWords, onState, snapOn, orthoSides, P, portYs, PROTO, Recorder, regSig, restoreApply, restorePlan, ROLE_RANK, roundPath, ROWG, SAME_ORIGIN, SAVE_RETRY_MAX, SAVE_RETRY_MS, SBX_PRESS, setCurved, setDomains, setLang, shorten, sides, Store, STORE, STYLE, T, TARGET_KEYS, TGT_RE, toList, toLoose, TPL_RE, trayGrid, trayRects, TYPE, uid, VER_HELPERS, VER_OK_ACTS, WARM_MS, Writer, XH, XW, JobCache, Offload, jobKey, layBig, layPack, layRun, layUnpack, routeApply, routeBig, routePack, routeRun } from './lib/index.js';
+import { VERSION, HEALTH_ADDR, REC_IDLE_MS, actionMap, applyChanges, parseRoute, routePath, labelsGone, ago, analyze, anchor, arrowGeo, BADGES, BoardSync, bothWays, btn, buildUses, bundledGraph, canon, CAPTURE_KEY, clash, cleanCheck, cleanLayout, clearOf, clock, Clock, COLG, conflictProblems, cssColor, DEFS, dialog, dialogFoot, docUrl, Drawer, drawnLong, edgeGeom, EditorWatch, errText, esc, EXACT_RE, extent, fill, findBundles, findConflicts, findFunctions, findProblems, fitInFrame, focusSet, frameKeys, frameMembers, FULL_ONLY_TEST, helpBtn, HELPER_DOMAINS, HELPER_PLATFORMS, HOLD_MS, HomeSnapshots, HOP, ICONS, impactOf, inside, isSection, isWrite, LANG, lessMotion, Link, longArrows, loopEdges, markProblems, morph, NH, NOTIFY_EVENTS, NW, offWords, onState, snapOn, orthoSides, P, portYs, PROTO, Recorder, regSig, restoreApply, restorePlan, ROLE_RANK, roundPath, ROWG, SAME_ORIGIN, SAVE_RETRY_MAX, SAVE_RETRY_MS, SBX_PRESS, setCurved, setDomains, setLang, shorten, sides, Store, STORE, STYLE, T, TARGET_KEYS, TGT_RE, toList, toLoose, TPL_RE, trayGrid, trayRects, TYPE, uid, VER_HELPERS, VER_OK_ACTS, WARM_MS, Writer, XH, XW, JobCache, Offload, jobKey, layBig, layPack, layRun, layUnpack, routeApply, routeBig, routePack, routeRun } from './lib/index.js';
 
 let REG = null, DESC = null;
 
@@ -73,7 +73,7 @@ export class FunctionsBoard extends HTMLElement {
         record: (r) => {
           const rec = this._rec();
           rec.note({ undo: r.undo, redo: r.redo, check: r.check });
-          this._history(rec.step({ label: r.label, text: T('edit', { name: r.name }) }));
+          this._keep(rec, { label: r.label, text: T('edit', { name: r.name }) });
           const step = this._undoStack[this._undoStack.length - 1];
           return { live: () => this._undoStack.includes(step), top: () => this._undoStack[this._undoStack.length - 1] === step, drop: () => this._historyDrop(step), amend: () => this._historyAmend() };
         },
@@ -88,6 +88,8 @@ export class FunctionsBoard extends HTMLElement {
       // configs ('cfg:<entity id>'), and the time of the shared board data ('data')
       this._store = new Store((key) => (key === 'reg' ? this._fetchRegistries() : key.startsWith('cfg:') ? this._readConfig(key.slice(4)) : key.startsWith('dtrig:') ? this._readDevTrig(key.slice(6)) : key.startsWith('zw:') ? this._readZw(key.slice(3)) : Promise.reject(new Error('the store has no way to read ' + key))));
       this._undoStack = []; this._redoStack = [];
+      // (0.37.1) the change sets made and not yet an undo step (_rec, _keep, _recSweep)
+      this._recs = new Set();
       this._tgt = new Map(); this._src = new Map();
       // developer tools (Phase 9): simulated states, trigger watches, check results, monitors, the debugger
       this._sim = new Map(); this._simAt = new Map(); this._cond = new Map(); this._liveE = new Map();
@@ -215,7 +217,43 @@ export class FunctionsBoard extends HTMLElement {
     _api(method, path, body, o) { this._readOnly({ api: [method, path, body] }); return this._ha.api(method, path, body, o); }
     // (0.22.0: _ws, _api and _svc only ask; a change goes through the write gateway, this._w)
     // a change set for an undo step (0.22.0): every write made through it recorded with what was there before
-    _rec() { return new Recorder(this._w, this._ha, { state: (id) => (this._hass ? this._hass.states[id] : null) }); }
+    // a change set (lib/recorder.js). (0.37.1, N29) Each one made is remembered until it is an undo step (_keep), so
+    // none that holds a write can be dropped on the way: see _recSweep
+    _rec() {
+      const rec = new Recorder(this._w, this._ha, { state: (id) => (this._hass ? this._hass.states[id] : null), pause: (ms) => this._clock.pause(ms) });
+      this._recs.add(rec);
+      this._clock.after('rec-sweep', REC_IDLE_MS + 500, () => this._recSweep());
+      return rec;
+    }
+    // (0.37.1, N29) The one way a change set becomes an undo step: whenever it holds anything, whatever happened after
+    // (a later write that failed, an answer that never came). Call it where the work ends, also when it ends in an
+    // error: `try { … } finally { this._keep(rec, …) }`. False: it held nothing, so there is nothing to undo.
+    // Before, each caller recorded its step once everything had gone well, and a write made before the one that
+    // failed (or the one write whose answer was lost) had no Undo.
+    _keep(rec, def) {
+      this._recs.delete(rec);
+      if (!rec.steps.length) return false;
+      const step = rec.step(def), at = rec.lost ? this._undoStack.indexOf(rec.lost) : -1;
+      // (the net got there first, its caller still at work: the caller's own step, with its words, takes that place)
+      if (at >= 0) { this._undoStack[at] = step; this._renderUndo(); } else this._history(step);
+      rec.lost = null;
+      return true;
+    }
+    // ... and the net under it: a change set that holds a write, has none in hand, has been left for REC_IDLE_MS and
+    // was never made a step is made one here, under plain words, and said. Nothing the board changed is without Undo
+    // because some caller forgot, or threw, on its way to _keep.
+    _recSweep(now = Date.now()) {
+      for (const rec of [...this._recs]) {
+        if (rec.stepped) { this._recs.delete(rec); continue; }
+        if (rec.busy || now - rec.at < REC_IDLE_MS) continue;
+        if (!rec.steps.length) { if (now - rec.at > 10 * REC_IDLE_MS) this._recs.delete(rec); continue; }
+        this._recs.delete(rec);
+        rec.lost = rec.step({ label: this._data.ui.current || null, text: T('undo_unfinished') });
+        this._history(rec.lost);
+        this._toast(T('undo_unfinished_said'), [{ text: T('undo'), fn: () => this._undo() }]);
+      }
+      if (this._recs.size) this._clock.after('rec-sweep', REC_IDLE_MS, () => this._recSweep());
+    }
     _readOnly(call) {
       if (!isWrite(call)) return;
       const e = Object.assign(new Error('a change to Home Assistant made past the write gateway: ' + JSON.stringify(call).slice(0, 120)), { code: 'not_through_gateway' });
@@ -2345,52 +2383,49 @@ export class FunctionsBoard extends HTMLElement {
       else if (what === 'back') { on = s.back; text = T('resume', { name }); done = T('resumed_back_on', { count: P('n_automations', on.length) }); }
       else if (what === 'pause') { off = onNow; paused = [...new Set(s.back.concat(onNow))]; text = T('pause_2', { name }); done = T('paused_off_until_you_resume', { count: P('n_automations', off.length) }); }
       else return;
-      const set = (v) => { const L = this._liveLayout(label); if (v) L.paused = v; else delete L.paused; this._save(); };
+      const set = (v) => { const L = this._liveLayout(label); if (v && v.length) L.paused = v; else delete L.paused; this._save(); };
+      // (recorded by the gateway: Undo turns back on and off only what this changed)
+      // (0.37.1, N30, N40) what is kept and said is what each automation did. The first half done and the second
+      // refused, an answer that never came, one of a group that didn't switch: each is a step with its Undo, and the
+      // list of what Pause turned off is what was in fact turned off. Before, the step was recorded only when both
+      // calls had answered, so a half done had no Undo and the button could say Paused for automations still on.
+      const rec = this._rec();
+      let err = null;
       try {
-        // (recorded by the gateway: Undo turns back on and off only what this changed)
-        const rec = this._rec();
         if (on.length) await rec.service('automation', 'turn_on', {}, { entity_id: on });
         if (off.length) await rec.service('automation', 'turn_off', {}, { entity_id: off });
-        set(paused);
-        this._history(rec.step({ label, text, onUndo: () => set(was), onRedo: () => set(paused) }));
-        this._toast(done);
-      } catch (e) { this._toast(T('failed_3', { message: errText(e) })); }
+      } catch (e) { err = e; }
+      // (all of them switched is all of it done, whether or not the answer came: their states say so)
+      const sw = this._switchDid(rec), all = !sw.not.length && (!err || err.code === 'unknown_outcome');
+      const now = what === 'pause' ? [...new Set(s.back.concat(all ? onNow : sw.off))] : all ? null : (was || []).filter((id) => !this._isOn(id));
+      set(now);
+      const kept = this._keep(rec, { label, text, onUndo: () => set(was), onRedo: () => set(all ? paused : now) });
+      if (all) this._toast(done);
+      else this._toast(this._switchSaid(sw, err), kept ? [{ text: T('undo'), fn: () => this._undo() }] : undefined);
       delete this._$.pause.dataset.sig; this._renderPause();
     }
+    // (0.37.1) what a change set's switching of automations came to: which were turned on, which off, which were
+    // asked and didn't switch (rec.switches, from the Recorder looking at each one's state afterwards)
+    _switchDid(rec) {
+      const on = [], off = [], not = [];
+      rec.switches.forEach((x) => { (x.to === 'on' ? on : off).push(...x.switched); not.push(...x.not); });
+      return { on, off, not: [...new Set(not)], n: on.length + off.length };
+    }
+    // ... in words, when it wasn't all of them
+    _switchSaid(sw, err) {
+      const first = sw.not.slice(0, 3).map((id) => this._nameOf(id)).join(', '), names = sw.not.length > 3 ? T('and_more_2', { names: first, n: sw.not.length - 3 }) : first;
+      const unsure = !!err && err.code === 'unknown_outcome';
+      return [P('on_part', sw.n, { total: sw.n + sw.not.length }), sw.not.length ? T('on_part_not', { names }) : '', unsure ? T('on_part_unsure') : err ? errText(err.cause || err) : ''].filter(Boolean).join(' ');
+    }
     _pause(b) {
-      const s = this._onNow(), label = this._data.ui.current;
+      const s = this._onNow();
       if (!s) return;
       const mode = this._pauseMode(s);
       if (mode === 'menu') { this._onMenu(b, s); return; }
       if (this._sbxOn()) { this._toast(T('sbx_no_pause')); return; }
-      const name = this._fnName(label);
-      const done = () => { delete b.dataset.sig; this._renderPause(); };
-      if (mode === 'resume') {
-        const ids = s.back;
-        this._twoStep(b, T('turn_on_2', { count: P('n_automations', ids.length) }), async () => {
-          try {
-            // (0.22.0: recorded by the gateway; Undo turns back off only what this turned on)
-            const rec = this._rec();
-            if (ids.length) await rec.service('automation', 'turn_on', {}, { entity_id: ids });
-            delete this._liveLayout(label).paused; this._save();
-            this._history(rec.step({ label, text: T('resume', { name }), onUndo: () => { this._liveLayout(label).paused = ids; this._save(); }, onRedo: () => { delete this._liveLayout(label).paused; this._save(); } }));
-            this._toast(T('resumed_back_on', { count: P('n_automations', ids.length) }));
-          } catch (e) { this._toast(T('failed_3', { message: errText(e) })); }
-          done();
-        });
-      } else {
-        const ids = s.ids.filter((id) => this._isOn(id));
-        this._twoStep(b, T('turn_off_and_stop_runs', { count: P('n_automations', ids.length) }), async () => {
-          this._liveLayout(label).paused = ids; this._save();
-          try {
-            const rec = this._rec();
-            await rec.service('automation', 'turn_off', {}, { entity_id: ids });
-            this._history(rec.step({ label, text: T('pause_2', { name }), onUndo: () => { delete this._liveLayout(label).paused; this._save(); }, onRedo: () => { this._liveLayout(label).paused = ids; this._save(); } }));
-            this._toast(T('paused_off_until_you_resume', { count: P('n_automations', ids.length) }));
-          } catch (e) { delete this._liveLayout(label).paused; this._save(); this._toast(T('failed_3', { message: errText(e) })); }
-          done();
-        });
-      }
+      // (0.37.1) both are _onDo's: one way to switch a function's automations, recorded as what each did
+      if (mode === 'resume') this._twoStep(b, T('turn_on_2', { count: P('n_automations', s.back.length) }), () => this._onDo('back'));
+      else this._twoStep(b, T('turn_off_and_stop_runs', { count: P('n_automations', s.ids.filter((id) => this._isOn(id)).length) }), () => this._onDo('pause'));
     }
 
     _renderLegend() {
@@ -3038,17 +3073,19 @@ export class FunctionsBoard extends HTMLElement {
       // a button whose action is still being carried out takes no second click (0.22.1)
       if (el.getAttribute('aria-busy') === 'true') return;
       const r = h ? h(el, { a, label, need, ev }) : null;
-      if (r && typeof r.then === 'function') this._busy(el, r);
+      if (r && typeof r.then === 'function') this._busy(el, r, a);
       // a menu item done is a menu closed (the problems' ⋯ items are the row's own actions, which don't close it)
       if (inMenu && this._menuEl && this._menuEl.contains(el)) this._closeMenu();
     }
     // a handler that returns a promise: its button says it's busy, and is off, until the promise settles
-    _busy(el, p) {
+    // (0.37.1) an action that throws is reported (the Diagnostics file, the console), not swallowed: before, the
+    // button just came back on and nothing anywhere said its work had stopped half way
+    _busy(el, p, act) {
       el.setAttribute('aria-busy', 'true');
       const off = el.tagName === 'BUTTON' && !el.disabled;
       if (off) el.disabled = true;
       const end = () => { el.removeAttribute('aria-busy'); if (off) el.disabled = false; };
-      p.then(end, end);
+      p.then(end, (e) => { end(); this._ha.report('action', act || '', e); });
     }
     _acts() { return this._actMap || (this._actMap = actionMap(this._actionTables())); }
     /* ---------- actions (0.10.0): what every button does, one table per view ----------
@@ -3788,12 +3825,16 @@ export class FunctionsBoard extends HTMLElement {
     // result, with the recorder
     async _apply(writes, step, rec = this._rec()) {
       const r = await applyChanges(rec, writes);
-      if (r.done.length) { this._history(rec.step(step)); this._store.changed('cfg:'); }
+      // (0.37.1, N29) whenever the recorder holds a write, not only when one is known to be done: a write whose
+      // answer never came is recorded there too (unknown_outcome), and was dropped here
+      if (this._keep(rec, step)) this._store.changed('cfg:');
       return Object.assign(r, { rec });
     }
     // what to say when it wasn't all done; null when it was
     _applyWhy(r) {
       const nm = (w) => w.name || w.id;
+      // (0.37.1) not known: said as that, with the way back (its step is in Undo)
+      if (r.unsure && r.unsure.length) return (r.done.length ? P('chg_part', r.done.length, { name: nm(r.failed) }) + ' ' : '') + T('chg_unsure', { name: nm(r.unsure[0]) });
       if (r.taken.length) return T('chg_taken', { name: nm(r.taken[0]), id: r.taken[0].id });
       if (r.stale.length) return (r.done.length ? P('chg_part', r.done.length, { name: nm(r.failed) }) + ' ' : '') + T('chg_stale', { name: r.stale.map(nm).join(', ') });
       if (r.failed) return (r.done.length ? P('chg_part', r.done.length, { name: nm(r.failed) }) + ' ' : '') + T('chg_failed', { name: nm(r.failed), e: errText(r.error) });
@@ -3981,7 +4022,7 @@ export class FunctionsBoard extends HTMLElement {
       // another board may have changed this layout since: ask before overwriting that
       const rec = this._rec();
       rec.note({ now: async () => this._snap(label), before, after, undo: async () => apply(before), redo: async () => apply(after) });
-      this._history(rec.step({ label, text }));
+      this._keep(rec, { label, text });
     }
 
     /* ---------- frames and notes ---------- */
