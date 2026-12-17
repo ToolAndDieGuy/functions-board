@@ -3920,7 +3920,7 @@
   "find": "            if (ok === false) { delete msg.new_entity_id; await w.registry('entity', 'update', msg); }",
   "replace": "",
   "suite": "restore",
-  "expect": "an entity id taken since"
+  "expect": "an automation made again whose entity id was taken meanwhile"
  },
  {
   "name": "homeYaml: scripts left out (0.22.0)",
