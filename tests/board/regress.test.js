@@ -9558,14 +9558,14 @@ test('0.37.0 Edit: a value changed while a save is on its way stays unsaved; wha
   const inp = (pathArr) => `.tune [data-p='${JSON.stringify(pathArr)}']`;
   const put = (sel, v) => el(page, (bb, [q, val]) => { const i = bb._$.drawer.querySelector(q); if (!i) return false; i.focus(); i.value = val; i.dispatchEvent(new Event('input', { bubbles: true, composed: true })); return true; }, [sel, v]);
   await put(inp(['actions', 0, 'delay']), '45');
-  // the save held where a large home holds it: at the snapshot before the first change
+  // the save held on its way (in a large home it waits seconds, for the snapshot before a session's first change)
   let open;
-  fake.snapGate = new Promise((r) => { open = r; });
+  fake.saveGate = new Promise((r) => { open = r; });
   await fbq(page, '.drawer [data-act="tune-save"]').click();
   await page.waitForTimeout(400);
   await put(inp(['actions', 0, 'delay']), '50');
   await page.waitForTimeout(100);
-  open(); fake.snapGate = null;
+  open(); fake.saveGate = null;
   const uid = 'fb' + K.split('.')[1];
   const got = await until(() => el(page, (b) => (b._undoStack.length ? { draft: b._tune.cur.items[0].draft.actions[0].delay, base: b._tune.cur.items[0].base.actions[0].delay, save: b._$.drawer.querySelector('[data-act="tune-save"]').disabled } : null)), 10000).catch(() => null);
   const stored = Object.values(fake.autos).find((a) => a.alias === 'Race');

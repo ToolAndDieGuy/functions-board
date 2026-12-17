@@ -41,6 +41,8 @@
 - **Templates not true in a while: times kept for months could be lost to a slow start.** A template sensor or an
   automation set up in YAML without an ID was let go when Home Assistant looked before it had loaded. It looks once
   Home Assistant has started.
+- Template Studio: Custom Jinja's list of functions is this Home Assistant's own (on the oldest supported one it offered
+  functions that one doesn't have).
 - Template Studio reads back a template with a set's attribute, an attribute among several things, or a path into a
   value (it stayed under Custom Jinja).
 - A saved version's tabs stayed on screen over other pages (Labels, Snapshots), and on a phone lay over the Versions

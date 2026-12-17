@@ -624,7 +624,8 @@ class FakeHA {
     if ((m = p.match(/^config\/automation\/config\/(.+)$/))) {
       const id = decodeURIComponent(m[1]);
       if (method === 'GET') { if (!this.autos[id]) throw new HAError('not_found', 'Resource not found'); return clone(this.autos[id]); }
-      if (method === 'POST') { this.autos[id] = Object.assign({ id }, clone(body)); await this._automationSaved(id); return { result: 'ok' }; }
+      // (a test can hold a save on its way: saveGate, a promise)
+      if (method === 'POST') { if (this.saveGate) await this.saveGate; this.autos[id] = Object.assign({ id }, clone(body)); await this._automationSaved(id); return { result: 'ok' }; }
       if (method === 'DELETE') { if (!this.autos[id]) throw new HAError('not_found', 'Resource not found'); delete this.autos[id]; await this._automationGone(id); return { result: 'ok' }; }
     }
     // a scene made in the editor: what it sets (the sandbox applies it)
