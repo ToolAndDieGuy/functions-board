@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.37.1 (2026-12-17)
+
+**Hardening after an outside audit of 0.37.0.** Nothing new to learn: what was there works as it says, in the cases
+where it didn't. Changes are made to the right thing, recoveries put back what they say they do, Undo is kept whenever
+something may have changed, and what the board tells you (templates not true in a while, a replay from history, a
+saved check, which automations are on, what uses something) says what it couldn't see. Two additions:
+**Replace in part** (Choose places…) and a fresh snapshot before every big change.
 
 ### Fixed
 - **A snapshot that couldn't be written could take older ones with it.** A new snapshot pushes the oldest out, and
