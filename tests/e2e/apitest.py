@@ -269,8 +269,9 @@ async def main():
         await asyncio.sleep(3.5)
         sp = os.path.join(HA_CONFIG, ".storage", "functions_board")
         stored = json.load(open(sp)) if os.path.exists(sp) else {}
-        body = {k: v for k, v in (stored.get("data") or {}).items() if k != "revs"}
-        ok = body == data and stored.get("minor_version") == 2 and "revs" in (stored.get("data") or {})
+        # (0.37.1: the functions list's revision is kept there too, with the list it counts)
+        body = {k: v for k, v in (stored.get("data") or {}).items() if k not in ("revs", "fn_rev")}
+        ok = body == data and stored.get("minor_version") == 2 and "revs" in (stored.get("data") or {}) and isinstance((stored.get("data") or {}).get("fn_rev"), int)
         check("store persisted to .storage/functions_board (version 1.2, with revisions)", ok, json.dumps(stored)[:300])
 
         # ---- non-admin user ----
