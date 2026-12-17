@@ -378,8 +378,11 @@ export const healthPart = {
         if (!got) missed += part.length;
         part.forEach((id) => {
           const rows = (got && got[id]) || [], w = watch.sensors[id], rule = src && src.sources && src.sources[id] && src.sources[id].rule, tpl = rule && typeof rule.state === 'string' ? rule.state : '';
-          const last = Math.max(ms(w.on) || 0, lastOnFrom(rows, now) || 0, states[id].state === 'on' ? now : 0) || null;
-          items.push({ key: 'sensor|' + id, kind: 'sensor', id, created: made(id), first: ms(w.first), last, recorded: rows.length > 0, sig: tplSig(tpl), template: tpl });
+          // (0.37.2, N31) when it went off, not only when it came on; (N45) the recorder's week counts only when its
+          // rows go back to the week's start (include_start_time_state gives a row there when it had the state then)
+          const last = Math.max(ms(w.on) || 0, ms(w.off) || 0, lastOnFrom(rows, now) || 0, states[id].state === 'on' ? now : 0) || null;
+          const covered = rows.length > 0 && (rows[0].lu != null ? rows[0].lu : rows[0].lc) * 1000 <= from + 1000;
+          items.push({ key: 'sensor|' + id, kind: 'sensor', id, created: made(id), first: ms(w.first), reset: ms(w.reset), last, recorded: covered, sig: tpl ? tplSig(tpl) : null, template: tpl, mark: w.sig || null });
         });
       }
       // the automations with a template trigger (one turned off is off on purpose): the listener's time; last_triggered
@@ -391,7 +394,7 @@ export const healthPart = {
         const tt = templateTriggers(x.cfg);
         if (!tt.templates.length) return;
         const w = (watch.autos || {})[x.id] || {}, ran = Date.parse((st.attributes && st.attributes.last_triggered) || '') || null;
-        const it = { key: 'trigger|' + x.id, kind: 'trigger', id: x.id, created: made(x.id), first: ms(w.first), last: Math.max(ms(w.fired) || 0, tt.only && ran ? ran : 0) || null, recorded: true, sig: tplSig(tt.templates), template: tt.templates[0], more: tt.templates.length - 1 };
+        const it = { key: 'trigger|' + x.id, kind: 'trigger', id: x.id, created: made(x.id), first: ms(w.first), reset: ms(w.reset), last: Math.max(ms(w.fired) || 0, tt.only && ran ? ran : 0) || null, recorded: true, sig: tplSig(tt.templates), template: tt.templates[0], more: tt.templates.length - 1, mark: w.sig || null };
         if (!tt.only && ran && ran >= from && !(it.last && it.last >= from)) need.push(it);
         items.push(it);
       });
@@ -406,7 +409,18 @@ export const healthPart = {
           if (t) it.last = Math.max(it.last || 0, t);
         });
       }
-      return this._hhTrueKeep(Object.assign(notTrue(items, watch.dismissed || {}, now), { n: items.length, missed, since: ms(watch.since) }));
+      // (0.37.2, N32) the template marks seen now, to the integration: one edited since it last saw it starts its
+      // clock again (answered now, so it counts at once). A sensor whose template couldn't be read sends none
+      const marks = Object.fromEntries(items.filter((x) => x.sig && x.sig !== x.mark).map((x) => [x.key, x.sig]));
+      if (Object.keys(marks).length) {
+        const r = await this._ws({ type: 'functions_board/template_watch_marks', marks }, { optional: 'an integration from before 0.37.2 keeps no marks: an edited template is judged as before', fallback: null });
+        if (!live()) return null;
+        Object.entries((r && r.reset) || {}).forEach(([k, t]) => { const x = items.find((y) => y.key === k); if (x) x.reset = ms(t); });
+      }
+      // (0.37.2, N15) the stretches nobody was listening; (N16) a dismissal's time on this clock
+      const gaps = (watch.gaps || []).map((g) => [ms(g[0]), ms(g[1])]);
+      const dismissed = Object.fromEntries(Object.entries(watch.dismissed || {}).map(([k, d]) => [k, Object.assign({}, d, { at: ms(d.at) })]));
+      return this._hhTrueKeep(Object.assign(notTrue(items.map((x) => Object.assign(x, { sig: x.sig || '' })), dismissed, now, gaps), { n: items.length, missed, since: ms(watch.since), gaps }));
     },
     _hhTrueKeep(res) { this._hhTrueKept = Object.assign(res, { at: Date.now() }); return res; },
     // for Problems: a function's own, read in the background when nothing recent is kept (every automation's config
@@ -438,7 +452,9 @@ export const healthPart = {
       const acts = [btn({ kind: 'text', act: 'tt-explain', icon: 'mdi:code-braces', text: T('hh_tpl_explain'), data: { k: x.key }, disabled: !x.template })];
       acts.push(dismissed ? btn({ kind: 'text', act: 'tt-back', icon: 'mdi:eye-outline', text: T('tt_bring_back'), data: { k: x.key }, label: T('tt_bring_back_a', { name: nm }) })
         : btn({ kind: 'text', act: 'tt-dismiss', icon: 'mdi:eye-off-outline', text: x.level === 'month' ? T('tt_dis_month') : T('tt_dis_week'), title: x.level === 'month' ? T('tt_dis_month_t') : T('tt_dis_week_t'), data: { k: x.key }, label: T('tt_dis_a', { what: x.level === 'month' ? T('tt_dis_month') : T('tt_dis_week'), name: nm }) }));
-      const sub = [when, dismissed ? (x.until === 'edited' ? T('tt_until_edited') : T('tt_until_month')) : '', where === 'health' ? this._hhWhere(x.id) : ''].filter(Boolean).join(' · ');
+      // (0.37.2, N15) and how much of it nobody was listening (under a tenth, or it wouldn't be listed)
+      const gap = x.unwatched >= 3600000 ? (x.unwatched >= 86400000 ? P('tt_gap_d', Math.round(x.unwatched / 86400000)) : P('tt_gap_h', Math.round(x.unwatched / 3600000))) : '';
+      const sub = [when, gap, dismissed ? (x.until === 'edited' ? T('tt_until_edited') : T('tt_until_month')) : '', where === 'health' ? this._hhWhere(x.id) : ''].filter(Boolean).join(' · ');
       return row({ key: 'tt-' + x.key, cls: where === 'health' ? 'hhrow' : 'pqrow', lead: `<ha-icon icon="${x.kind === 'sensor' ? 'mdi:toggle-switch-off-outline' : 'mdi:sleep'}"></ha-icon>`, title, sub: esc(sub), actions: acts });
     },
     // in Home health's Templates tab, under the traps
@@ -476,9 +492,13 @@ export const healthPart = {
       let got;
       try { got = await this._ws(msg); } catch (e) { this._toast(T('tt_dis_failed', { e: errText(e) })); return; }
       const all = [this._hh && this._hh.res && this._hh.res.truth, this._hhTrueKept].filter((r) => r && !r.off);
+      // (0.37.2) the integration's times are seconds, on its clock: in the browser's milliseconds, as the read does them
+      // (compared with when each was last true, a dismissal in seconds was always before it: none stood)
+      const skew = got && typeof got.now === 'number' ? Date.now() - got.now * 1000 : 0;
+      const dismissed = Object.fromEntries(Object.entries((got && got.dismissed) || {}).map(([k, d]) => [k, Object.assign({}, d, { at: d && d.at ? d.at * 1000 + skew : d && d.at })]));
       [...new Set(all)].forEach((r) => {
         const every = r.list.concat(r.dismissed).map((y) => Object.assign({}, y));
-        Object.assign(r, notTrue(every, (got && got.dismissed) || {}, Date.now()));
+        Object.assign(r, notTrue(every, dismissed, Date.now(), r.gaps));
       });
       this._hhTrueDrawn();
       this._toast(back ? T('tt_back_done', { name: this._nameOf(x.id) }) : x.level === 'month' ? T('tt_dis_month_done', { name: this._nameOf(x.id) }) : T('tt_dis_week_done', { name: this._nameOf(x.id) }),

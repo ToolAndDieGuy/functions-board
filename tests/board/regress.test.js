@@ -7459,8 +7459,9 @@ test('0.37.0 Templates not true in a while: a week from the recorder, a month fr
   // its template edited: the month's dismissal no longer stands
   fake.sources['binary_sensor.fb37_never'].rule.state = C.trap_text_vs_number;
   await fbq(page, '.lnav [data-act="hh-open"]').click();
-  const again = (await until(async () => { const x = await sec(); return x && x.rows.some((r) => /fb37_never/.test(r.key)) ? x : null; }, 25000).catch(() => null)) || await sec();
-  check('0.37.0 its template edited, one dismissed at a month is listed again', again.rows.some((r) => /fb37_never/.test(r.key)) && !again.dis.some((k) => /fb37_never/.test(k)), again);
+  // (0.37.2, N32: an edited template's clock starts again, so it isn't listed until it has been quiet a while anew)
+  const again = (await until(async () => { const x = await sec(); return x && !x.dis.some((k) => /fb37_never/.test(k)) ? x : null; }, 25000).catch(() => null)) || await sec();
+  check('0.37.0 its template edited, the month\'s dismissal no longer stands; and its clock starts again, so it isn\'t listed yet (0.37.2)', !again.dis.some((k) => /fb37_never/.test(k)) && !again.rows.some((r) => /fb37_never/.test(r.key)), again);
   // Explain on a row: its template, in Explain
   await fbq(page, '.page .hhtabs [data-v="tpl"]').click();
   await fbq(page, '.page .fbsec[data-key="true"] .fbrow[data-key="tt-trigger|automation.fb37_warm"] [data-act="tt-explain"]').click();
@@ -10289,5 +10290,54 @@ test('0.37.1 Home health: a helper the integration couldn\'t look into means not
   fake.sourcesUnread = [];
   const r2 = await el(page, async (b) => { const x = await b._usesRead({}); return { complete: x.looked.complete, unread: x.looked.srcUnread }; });
   check('0.37.1 ... and with it read, it is', r2.unread === 0, r2);
+  await ctx.close();
+});
+
+// ---- 0.37.2: templates not true in a while, with what was watched (N15), when a sensor went off (N31), an edited
+// template (N32), the recorder's week only when its rows reach back (N45) and a dismissal's quiet spell (N16)
+test('0.37.2 templates not true in a while: last true is when it went off, an edit starts again, a gap isn\'t watched, a dismissal is for its spell', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const now = Date.now() / 1000, DAY = 86400, TPL = "{{ is_state('input_boolean.fb_x', 'on') }}";
+  const ids = ['binary_sensor.fb2_long_on', 'binary_sensor.fb2_edited', 'binary_sensor.fb2_gap', 'binary_sensor.fb2_partial', 'binary_sensor.fb2_again'];
+  const proto = [...fake.entities.values()].find((e) => e.entity_id.startsWith('input_boolean.')) || [...fake.entities.values()][0];
+  for (const id of ids) {
+    await fake.setState(id, 'off', { friendly_name: id.split('.')[1] });
+    fake.sources[id] = { entities: [], domains: [], all: false, how: 'template', rule: { kind: 'template', state: TPL + id } };
+    fake.entities.set(id, Object.assign({}, proto, { entity_id: id, id: 'reg_' + id, unique_id: 'u_' + id, platform: 'template', config_entry_id: null, device_id: null, labels: [], categories: {}, name: null, original_name: id, created_at: now - 100 * DAY, modified_at: now - 100 * DAY }));
+  }
+  await fake.push();
+  await el(page, (b) => { b._store.changed('reg'); return b._loadRegistries(); });
+  fake.tplWatch = { since: now - 60 * DAY, beat: now, gaps: [[now - 25 * DAY, now - 15 * DAY]], dismissed: {},
+    sensors: {
+      // on from 40 days ago until 8 days ago
+      'binary_sensor.fb2_long_on': { first: now - 60 * DAY, on: now - 40 * DAY, off: now - 8 * DAY },
+      // its template edited (a mark kept that isn't the template's now)
+      'binary_sensor.fb2_edited': { first: now - 60 * DAY, on: null, sig: 'old:1' },
+      // never true; Home Assistant down for 10 of the last 30 days
+      'binary_sensor.fb2_gap': { first: now - 60 * DAY, on: null },
+      // first seen two days ago; the recorder's rows only go back three days
+      'binary_sensor.fb2_partial': { first: now - 2 * DAY, on: null },
+      // dismissed 20 days ago, true again 9 days ago
+      'binary_sensor.fb2_again': { first: now - 60 * DAY, on: now - 9 * DAY - 60, off: now - 9 * DAY },
+    }, autos: {} };
+  fake.tplWatch.dismissed['sensor|binary_sensor.fb2_again'] = { level: 'month', sig: 'x', at: now - 20 * DAY };
+  fake.history = (from, to, list) => Object.fromEntries(list.map((id) => [id, id === 'binary_sensor.fb2_partial' ? [{ s: 'off', lu: now - 3 * DAY }] : [{ s: 'off', lu: from / 1000 }]]));
+  // the dismissal's mark: the one the board makes of its template now
+  await el(page, async (b) => { await b._hhTrueRead([], () => true); });
+  const sent = (fake.marksSent || []).pop() || {};
+  fake.tplWatch.dismissed['sensor|binary_sensor.fb2_again'].sig = sent['sensor|binary_sensor.fb2_again'];
+  const r = await el(page, async (b) => { const x = await b._hhTrueRead([], () => true); return { list: x.list.map((y) => [y.id, y.level, y.unwatched || 0]), dis: x.dismissed.map((y) => y.id) }; });
+  const lv = (id) => (r.list.find((x) => x[0] === id) || [])[1] || null;
+  // (read again with nothing unwatched, so only when it went off can keep it from a month)
+  fake.tplWatch.gaps = [];
+  const r2 = await el(page, async (b) => (await b._hhTrueRead([], () => true)).list.map((y) => [y.id, y.level]));
+  fake.tplWatch.gaps = [[now - 25 * DAY, now - 15 * DAY]];
+  check('0.37.2 on for weeks and off eight days ago: a week, not a month (only when it came on was kept)', (r2.find((x) => x[0] === 'binary_sensor.fb2_long_on') || [])[1] === 'week', r2);
+  check('0.37.2 its template edited since it was last seen: its mark is sent, its clock starts again, and it isn\'t listed', !!sent['sensor|binary_sensor.fb2_edited'] && lv('binary_sensor.fb2_edited') === null && !!fake.tplWatch.sensors['binary_sensor.fb2_edited'].reset, { sent, list: r.list });
+  check('0.37.2 never true but not watched for ten of the thirty days: a week, never a month', lv('binary_sensor.fb2_gap') === 'week', r.list);
+  check('0.37.2 watched two days, and the recorder\'s rows reach back only three: nothing can be said', lv('binary_sensor.fb2_partial') === null, r.list);
+  check('0.37.2 a month\'s dismissal, true again since: the new quiet spell is shown again', lv('binary_sensor.fb2_again') === 'week' && !r.dis.includes('binary_sensor.fb2_again'), r);
+  check('0.37.2 no errors (templates not true)', page.logs.length === 0, page.logs);
   await ctx.close();
 });

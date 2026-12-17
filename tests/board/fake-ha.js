@@ -473,7 +473,21 @@ class FakeHA {
         // (an integration from before 0.37.0, updated and not yet restarted, has no such command)
         if (this.tplWatchOff) throw new HAError('unknown_command', 'Unknown command.');
         const w = this.tplWatch || {};
-        return clone({ now: Date.now() / 1000, since: w.since || Date.now() / 1000, sensors: w.sensors || {}, autos: w.autos || {}, dismissed: w.dismissed || {} });
+        return clone({ now: Date.now() / 1000, since: w.since || Date.now() / 1000, beat: w.beat || Date.now() / 1000, gaps: w.gaps || [], sensors: w.sensors || {}, autos: w.autos || {}, dismissed: w.dismissed || {} });
+      }
+      // (0.37.2) the template marks the board sees: one different from the kept mark starts the item's clock again
+      case 'functions_board/template_watch_marks': {
+        this._admin();
+        if (this.tplWatchOff) throw new HAError('unknown_command', 'Unknown command.');
+        const w = this.tplWatch || (this.tplWatch = {}), now = Date.now() / 1000, reset = {};
+        Object.entries(m.marks || {}).forEach(([key, sig]) => {
+          const [kind, eid] = key.split('|'), rec = ((kind === 'sensor' ? w.sensors : w.autos) || {})[eid];
+          if (!rec || rec.sig === sig) return;
+          if (rec.sig) { rec.reset = now; reset[key] = now; }
+          rec.sig = sig;
+        });
+        (this.marksSent = this.marksSent || []).push(clone(m.marks || {}));
+        return { reset };
       }
       case 'functions_board/template_watch_dismiss': {
         this._admin();

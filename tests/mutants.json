@@ -7185,15 +7185,15 @@
  {
   "name": "tpltrue: one made days ago counted (0.37.0)",
   "file": "custom_components/functions_board/frontend/lib/tpltrue.js",
-  "find": "  if (existed >= TRUE_WEEK && (x.recorded || watched >= TRUE_WEEK) && quiet >= TRUE_WEEK) return 'week';",
-  "replace": "  if ((x.recorded || watched >= TRUE_WEEK) && quiet >= TRUE_WEEK) return 'week';",
+  "find": "  if (existed >= TRUE_WEEK && (x.recorded || watchedFor(TRUE_WEEK)) && quiet >= TRUE_WEEK) return 'week';",
+  "replace": "  if ((x.recorded || watchedFor(TRUE_WEEK)) && quiet >= TRUE_WEEK) return 'week';",
   "suite": "tpltrue",
   "expect": "made three days ago: nothing yet"
  },
  {
   "name": "tpltrue: a month said of what was watched for days (0.37.0)",
   "file": "custom_components/functions_board/frontend/lib/tpltrue.js",
-  "find": "  if (existed >= TRUE_MONTH && watched >= TRUE_MONTH && quiet >= TRUE_MONTH) return 'month';",
+  "find": "  if (existed >= TRUE_MONTH && watchedFor(TRUE_MONTH) && quiet >= TRUE_MONTH) return 'month';",
   "replace": "  if (existed >= TRUE_MONTH && quiet >= TRUE_MONTH) return 'month';",
   "suite": "tpltrue",
   "expect": "... and not a month: nothing kept watch that long"
@@ -7201,7 +7201,7 @@
  {
   "name": "tpltrue: a week said with nothing having watched (0.37.0)",
   "file": "custom_components/functions_board/frontend/lib/tpltrue.js",
-  "find": "(x.recorded || watched >= TRUE_WEEK) && quiet >= TRUE_WEEK",
+  "find": "(x.recorded || watchedFor(TRUE_WEEK)) && quiet >= TRUE_WEEK",
   "replace": "quiet >= TRUE_WEEK",
   "suite": "tpltrue",
   "expect": "old, watched for two days, and the recorder has nothing on it"
@@ -7209,16 +7209,16 @@
  {
   "name": "tpltrue: a week's dismissal still stands at a month (0.37.0)",
   "file": "custom_components/functions_board/frontend/lib/tpltrue.js",
-  "find": "d.level === 'month' ? d.sig === x.sig : level === 'week'",
-  "replace": "d.level === 'month' ? d.sig === x.sig : true",
+  "find": "&& spell && (d.level === 'month' || level === 'week');",
+  "replace": "&& spell && true;",
   "suite": "tpltrue",
   "expect": "... and at a month it is asked again"
  },
  {
   "name": "tpltrue: a month's dismissal outlives an edit (0.37.0)",
   "file": "custom_components/functions_board/frontend/lib/tpltrue.js",
-  "find": "d.level === 'month' ? d.sig === x.sig : level === 'week'",
-  "replace": "d.level === 'month' ? true : level === 'week'",
+  "find": "const stands = d && d.sig === x.sig && spell",
+  "replace": "const stands = d && spell",
   "suite": "tpltrue",
   "expect": "... its template edited, it is listed again"
  },
@@ -7372,8 +7372,8 @@
   "file": "custom_components/functions_board/tplwatch.py",
   "suite": "backend",
   "name": "tplwatch: an entity removed keeps what was kept until the next look (0.37.0)",
-  "find": "if action == \"remove\":",
-  "replace": "if action == \"removed\":",
+  "find": "            if action == \"remove\":\n                changed = kept.pop(eid, None) is not None or changed",
+  "replace": "            if action == \"removed\":\n                changed = kept.pop(eid, None) is not None or changed",
   "expect": "test_one_removed_is_let_go_at_once_and_one_renamed_keeps_its_times"
  },
  {
@@ -11999,5 +11999,170 @@
   "replace": "",
   "suite": "homesnap",
   "expect": "N09 fresh: nothing heard to change since, the newest stands"
+ },
+ {
+  "name": "Python: when a template sensor went off isn't kept (0.37.2, N31)",
+  "file": "custom_components/functions_board/tplwatch.py",
+  "find": "        elif old is not None and old.state == \"on\":\n            kept[eid][\"off\"] = now\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_when_a_sensor_stopped_being_true_is_kept"
+ },
+ {
+  "name": "Python: a sensor on when listening stopped keeps no time it went off (0.37.2, N31)",
+  "file": "custom_components/functions_board/tplwatch.py",
+  "find": "            if rec.get(\"on\") and (rec.get(\"off\") or 0) < rec[\"on\"] and state is not None and state.state != \"on\":\n                rec[\"off\"] = now",
+  "replace": "            if False:\n                rec[\"off\"] = now",
+  "suite": "backend",
+  "expect": "test_when_a_sensor_stopped_being_true_is_kept"
+ },
+ {
+  "name": "Python: a long silence isn't kept as a gap (0.37.2, N15)",
+  "file": "custom_components/functions_board/tplwatch.py",
+  "find": "        if gap and last is not None and now - last > GAP_AFTER:\n            gaps.append([last, now])",
+  "replace": "        if False:\n            gaps.append([last, now])",
+  "suite": "backend",
+  "expect": "test_what_was_not_listened_to_is_a_gap"
+ },
+ {
+  "name": "Python: every restart is a gap (0.37.2, N15)",
+  "file": "custom_components/functions_board/tplwatch.py",
+  "find": "        if gap and last is not None and now - last > GAP_AFTER:",
+  "replace": "        if gap and last is not None:",
+  "suite": "backend",
+  "expect": "test_what_was_not_listened_to_is_a_gap"
+ },
+ {
+  "name": "Python: no heartbeat while listening (0.37.2, N15)",
+  "file": "custom_components/functions_board/tplwatch.py",
+  "find": "        self._unsubs.append(async_track_time_interval(hass, self._beat, timedelta(seconds=BEAT)))\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_what_was_not_listened_to_is_a_gap"
+ },
+ {
+  "name": "Python: the first template mark starts the clock again (0.37.2, N32)",
+  "file": "custom_components/functions_board/tplwatch.py",
+  "find": "            if rec.get(\"sig\"):\n                rec[\"reset\"] = now",
+  "replace": "            if True:\n                rec[\"reset\"] = now",
+  "suite": "backend",
+  "expect": "test_an_edited_template_or_an_automation_on_again"
+ },
+ {
+  "name": "Python: an edited template keeps its clock (0.37.2, N32)",
+  "file": "custom_components/functions_board/tplwatch.py",
+  "find": "            if rec.get(\"sig\"):\n                rec[\"reset\"] = now\n                out[key] = now",
+  "replace": "            if False:\n                rec[\"reset\"] = now\n                out[key] = now",
+  "suite": "backend",
+  "expect": "test_an_edited_template_or_an_automation_on_again"
+ },
+ {
+  "name": "Python: an automation on again keeps its clock (0.37.2, N32)",
+  "file": "custom_components/functions_board/tplwatch.py",
+  "find": "            return eid in self.data[\"autos\"] and old is not None and new is not None and old.state == \"off\" and new.state == \"on\"",
+  "replace": "            return False",
+  "suite": "backend",
+  "expect": "test_an_edited_template_or_an_automation_on_again"
+ },
+ {
+  "name": "Python: a removed entity's dismissal stays (0.37.2, N28)",
+  "file": "custom_components/functions_board/tplwatch.py",
+  "find": "                changed = dis.pop(f\"{kind}|{eid}\", None) is not None or changed",
+  "replace": "                pass",
+  "suite": "backend",
+  "expect": "test_a_dismissal_goes_with_its_entity"
+ },
+ {
+  "name": "Python: a renamed entity's dismissal doesn't move (0.37.2, N28)",
+  "file": "custom_components/functions_board/tplwatch.py",
+  "find": "                dis.setdefault(f\"{kind}|{eid}\", dis.pop(f\"{kind}|{old}\"))",
+  "replace": "                dis.pop(f\"{kind}|{old}\")",
+  "suite": "backend",
+  "expect": "test_a_dismissal_goes_with_its_entity"
+ },
+ {
+  "name": "health: when a sensor went off isn't read (0.37.2, N31)",
+  "file": "custom_components/functions_board/frontend/ui/health.js",
+  "find": "Math.max(ms(w.on) || 0, ms(w.off) || 0, lastOnFrom(rows, now)",
+  "replace": "Math.max(ms(w.on) || 0, lastOnFrom(rows, now)",
+  "suite": "board-regress",
+  "expect": "0.37.2 on for weeks and off eight days ago",
+  "only": "0.37.2 templates"
+ },
+ {
+  "name": "health: any recorder row counts as its week (0.37.2, N45)",
+  "file": "custom_components/functions_board/frontend/ui/health.js",
+  "find": "const covered = rows.length > 0 && (rows[0].lu != null ? rows[0].lu : rows[0].lc) * 1000 <= from + 1000;",
+  "replace": "const covered = rows.length > 0;",
+  "suite": "board-regress",
+  "expect": "0.37.2 watched two days, and the recorder",
+  "only": "0.37.2 templates"
+ },
+ {
+  "name": "health: the template marks aren't sent (0.37.2, N32)",
+  "file": "custom_components/functions_board/frontend/ui/health.js",
+  "find": "      if (Object.keys(marks).length) {\n        const r = await this._ws({ type: 'functions_board/template_watch_marks'",
+  "replace": "      if (false) {\n        const r = await this._ws({ type: 'functions_board/template_watch_marks'",
+  "suite": "board-regress",
+  "expect": "0.37.2 its template edited since it was last seen",
+  "only": "0.37.2 templates"
+ },
+ {
+  "name": "health: the gaps aren't handed on (0.37.2, N15)",
+  "file": "custom_components/functions_board/frontend/ui/health.js",
+  "find": "      const gaps = (watch.gaps || []).map((g) => [ms(g[0]), ms(g[1])]);",
+  "replace": "      const gaps = [];",
+  "suite": "board-regress",
+  "expect": "0.37.2 never true but not watched for ten",
+  "only": "0.37.2 templates"
+ },
+ {
+  "name": "tpltrue: a gap counts as watched (0.37.2, N15)",
+  "file": "custom_components/functions_board/frontend/lib/tpltrue.js",
+  "find": "&& unwatched(gaps, now - w, now) <= w * TRUE_GAP_MAX;",
+  "replace": ";",
+  "suite": "tpltrue",
+  "expect": "N15 ... with Home Assistant down for 5 of the 30 days"
+ },
+ {
+  "name": "tpltrue: an edit doesn't start the clock again (0.37.2, N32)",
+  "file": "custom_components/functions_board/frontend/lib/tpltrue.js",
+  "find": "  const born = x.reset != null ? Math.max(born0, x.reset) : born0, from = x.first != null ? Math.max(x.first, x.reset || 0) : null;",
+  "replace": "  const born = born0, from = x.first;",
+  "suite": "tpltrue",
+  "expect": "N32 edited three days ago"
+ },
+ {
+  "name": "tpltrue: a dismissal outlives its quiet spell (0.37.2, N16)",
+  "file": "custom_components/functions_board/frontend/lib/tpltrue.js",
+  "find": "    const spell = !d || d.at == null || x.last == null || x.last < d.at;",
+  "replace": "    const spell = true;",
+  "suite": "tpltrue",
+  "expect": "N16 ... true again after it was dismissed"
+ },
+ {
+  "name": "tpltrue: a week's dismissal outlives an edit (0.37.2, N16)",
+  "file": "custom_components/functions_board/frontend/lib/tpltrue.js",
+  "find": "const stands = d && d.sig === x.sig && spell && (d.level === 'month' || level === 'week');",
+  "replace": "const stands = d && (d.level === 'month' ? d.sig === x.sig : level === 'week') && spell;",
+  "suite": "tpltrue",
+  "expect": "N16 ... the template edited since: a week"
+ },
+ {
+  "name": "tpltrue: how much wasn't watched isn't said (0.37.2, N15)",
+  "file": "custom_components/functions_board/frontend/lib/tpltrue.js",
+  "find": "row = Object.assign({}, x, { level, unwatched: unwatched(gaps, now - w, now) });",
+  "replace": "row = Object.assign({}, x, { level, unwatched: 0 });",
+  "suite": "tpltrue",
+  "expect": "N15 ... a gap of a day in the month is under a tenth"
+ },
+ {
+  "name": "tpltrue: a dismissal is compared in the integration's seconds (0.37.2)",
+  "file": "custom_components/functions_board/frontend/ui/health.js",
+  "find": "at: d && d.at ? d.at * 1000 + skew : d && d.at",
+  "replace": "at: d && d.at",
+  "suite": "board-regress",
+  "only": "0.37.0 Templates not true in a while",
+  "expect": "leaves the list for the dismissed ones"
  }
 ]

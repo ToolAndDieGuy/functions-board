@@ -8,6 +8,15 @@ in a week" from it on day one; this keeps the same two facts for good, so it can
 - when each automation was last started by a template trigger (the run's `source` ends "via template");
 - when it first saw each, and when it began to keep any of this.
 
+0.37.2 (an audit: N15, N28, N31, N32): also
+- when each sensor stopped being on (`off`): "last true" is that, not when it turned on, so one on for weeks that
+  went off a week ago isn't "not true in a month";
+- a heartbeat (`beat`, every hour) and the stretches nobody was listening (`gaps`: Home Assistant down, or the
+  integration not set up), so a quiet that wasn't watched is never counted as watched;
+- the template's mark the board last saw (`sig`) and when its clock restarted (`reset`): a template edited, or an
+  automation turned back on, starts again rather than inheriting months of quiet;
+- a dismissal goes with its entity: removed, it goes; renamed, it moves.
+
 It only listens. It changes nothing in Home Assistant, reads no automation's config and renders no template; it keeps
 entity IDs and times in `.storage/functions_board.tplwatch` (through `Kept`) and nothing else. What's worth a look is
 worked out by the board (`lib/tpltrue.js`); the dismissals people make there are kept here, shared by every board.
@@ -19,11 +28,13 @@ import re
 import time
 from typing import Any
 
-from homeassistant.const import EVENT_HOMEASSISTANT_STARTED, EVENT_STATE_CHANGED
+from datetime import timedelta
+
+from homeassistant.const import EVENT_HOMEASSISTANT_STARTED, EVENT_HOMEASSISTANT_STOP, EVENT_STATE_CHANGED
 from homeassistant.core import CALLBACK_TYPE, CoreState, Event, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.entity_component import DATA_INSTANCES
-from homeassistant.helpers.event import async_call_later
+from homeassistant.helpers.event import async_call_later, async_track_time_interval
 
 from .storage import Kept
 
@@ -45,11 +56,18 @@ KEY = re.compile(r"^(sensor|trigger)\|[a-z0-9_]+\.[a-z0-9_]+$")
 SAVE_AFTER = 30.0
 # a look at which sensors and automations there are, this long after something changed
 SCAN_AFTER = 10.0
+# (0.37.2, N15) the heartbeat: noted this often while listening; a silence longer than GAP_AFTER is a gap, nobody
+# listening. Gaps older than GAPS_FOR are let go, and at most MAX_GAPS are kept (the oldest go first)
+BEAT = 3600.0
+GAP_AFTER = 2 * BEAT + 300
+GAPS_FOR = 40 * 86400.0
+MAX_GAPS = 200
+SIG = re.compile(r"^[a-z0-9]{1,16}:[a-z0-9]{1,12}$")
 
 
 def _clean(raw: Any, now: float) -> dict[str, Any]:
     """What's stored made sound: times as numbers, known keys only."""
-    out: dict[str, Any] = {"since": now, "sensors": {}, "autos": {}, "dismissed": {}}
+    out: dict[str, Any] = {"since": now, "beat": None, "gaps": [], "sensors": {}, "autos": {}, "dismissed": {}}
     if not isinstance(raw, dict):
         return out
 
@@ -58,13 +76,26 @@ def _clean(raw: Any, now: float) -> dict[str, Any]:
 
     if (since := num(raw.get("since"))) is not None:
         out["since"] = since
+    out["beat"] = num(raw.get("beat"))
+    gaps = raw.get("gaps")
+    if isinstance(gaps, list):
+        for g in gaps[-MAX_GAPS:]:
+            if isinstance(g, list | tuple) and len(g) == 2 and (a := num(g[0])) is not None and (b := num(g[1])) is not None and a < b:
+                out["gaps"].append([a, b])
     for part, last in (("sensors", "on"), ("autos", "fired")):
         items = raw.get(part)
         if not isinstance(items, dict):
             continue
         for eid, rec in list(items.items())[:MAX_WATCHED]:
             if isinstance(eid, str) and isinstance(rec, dict) and (first := num(rec.get("first"))) is not None:
-                out[part][eid] = {"first": first, last: num(rec.get(last))}
+                one: dict[str, Any] = {"first": first, last: num(rec.get(last))}
+                if part == "sensors" and (off := num(rec.get("off"))) is not None:
+                    one["off"] = off
+                if isinstance(rec.get("sig"), str) and SIG.match(rec["sig"]):
+                    one["sig"] = rec["sig"]
+                if (reset := num(rec.get("reset"))) is not None:
+                    one["reset"] = reset
+                out[part][eid] = one
     dismissed = raw.get("dismissed")
     if isinstance(dismissed, dict):
         for key, rec in list(dismissed.items())[:MAX_DISMISSED]:
@@ -80,7 +111,7 @@ class TemplateWatch:
         """Nothing read yet."""
         self.hass = hass
         self.store = Kept(hass, "tplwatch", STORAGE_VERSION)
-        self.data: dict[str, Any] = {"since": time.time(), "sensors": {}, "autos": {}, "dismissed": {}}
+        self.data: dict[str, Any] = {"since": time.time(), "beat": None, "gaps": [], "sensors": {}, "autos": {}, "dismissed": {}}
         self._unsubs: list[CALLBACK_TYPE] = []
         self._start_unsub: CALLBACK_TYPE | None = None
         self._later: CALLBACK_TYPE | None = None
@@ -104,6 +135,10 @@ class TemplateWatch:
         self._unsubs.append(hass.bus.async_listen(EVENT_AUTOMATION_TRIGGERED, self._on_fired))
         self._unsubs.append(hass.bus.async_listen(EVENT_AUTOMATION_RELOADED, self._soon))
         self._unsubs.append(hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, self._on_registry, event_filter=self._registry_matters))
+        # (0.37.2, N15) the heartbeat: a silence since the last one is a stretch nobody was listening
+        self._beat(gap=True)
+        self._unsubs.append(async_track_time_interval(hass, self._beat, timedelta(seconds=BEAT)))
+        self._unsubs.append(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, self._beat))
         if hass.state is CoreState.running:
             self._started = True
             self._soon()
@@ -118,8 +153,22 @@ class TemplateWatch:
             self._start_unsub = hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, _on_started)
 
     @callback
+    def _beat(self, *_: Any, gap: bool = False) -> None:
+        """Note that it is listening now; on starting, a silence since the last note longer than GAP_AFTER is a gap."""
+        now, last = time.time(), self.data.get("beat")
+        gaps = self.data.setdefault("gaps", [])
+        if gap and last is not None and now - last > GAP_AFTER:
+            gaps.append([last, now])
+        gaps[:] = [g for g in gaps if g[1] > now - GAPS_FOR][-MAX_GAPS:]
+        self.data["beat"] = now
+        self._save()
+
+    @callback
     def stop(self) -> None:
-        """Stop listening; what's kept stays."""
+        """Stop listening; what's kept stays (with when it stopped: the time until it starts again is a gap)."""
+        if self._unsubs:
+            self.data["beat"] = time.time()
+            self._save()
         for u in self._unsubs:
             u()
         self._unsubs.clear()
@@ -187,6 +236,13 @@ class TemplateWatch:
             for eid in [e for e in kept if e not in there[part] and reg.async_get(e) is None]:
                 del kept[eid]
                 changed = True
+        # (0.37.2, N31) one that was on when listening stopped and is off now went off some time in between: at the
+        # latest, when listening began again
+        for eid, rec in self.data["sensors"].items():
+            state = hass.states.get(eid)
+            if rec.get("on") and (rec.get("off") or 0) < rec["on"] and state is not None and state.state != "on":
+                rec["off"] = now
+                changed = True
         if changed:
             self._save()
 
@@ -195,13 +251,24 @@ class TemplateWatch:
         """One removed is let go at once (another made under its entity ID a moment later is a new one, with nothing
         kept of the old); one renamed keeps what was kept under its new entity ID. Then a look, as for any change."""
         action, eid, changed = event.data.get("action"), event.data.get("entity_id"), False
+        old = event.data.get("old_entity_id")
         for part in ("sensors", "autos"):
             kept = self.data[part]
             if action == "remove":
                 changed = kept.pop(eid, None) is not None or changed
-            elif action == "update" and (old := event.data.get("old_entity_id")) and old != eid and old in kept:
+            elif action == "update" and old and old != eid and old in kept:
                 kept.setdefault(eid, kept.pop(old))
                 kept.pop(old, None)
+                changed = True
+        # (0.37.2, N28) and its dismissals: removed, they go (another made under the id later starts fresh); renamed,
+        # they move
+        dis = self.data["dismissed"]
+        for kind in ("sensor", "trigger"):
+            if action == "remove":
+                changed = dis.pop(f"{kind}|{eid}", None) is not None or changed
+            elif action == "update" and old and old != eid and f"{kind}|{old}" in dis:
+                dis.setdefault(f"{kind}|{eid}", dis.pop(f"{kind}|{old}"))
+                dis.pop(f"{kind}|{old}", None)
                 changed = True
         if changed:
             self._save()
@@ -217,24 +284,33 @@ class TemplateWatch:
     @callback
     def _state_matters(self, data: Any) -> bool:
         eid = data["entity_id"]
+        old, new = data.get("old_state"), data.get("new_state")
+        # (0.37.2, N32) an automation turned on again after being off: its clock starts again
+        if eid.startswith("automation."):
+            return eid in self.data["autos"] and old is not None and new is not None and old.state == "off" and new.state == "on"
         if not eid.startswith("binary_sensor."):
             return False
-        old, new = data.get("old_state"), data.get("new_state")
-        # one not seen before (it may be a template's), or a watched one turning on
-        return (old is None and new is not None and eid not in self.data["sensors"]) or (
-            eid in self.data["sensors"] and new is not None and new.state == "on" and (old is None or old.state != "on")
-        )
+        was_on, is_on = old is not None and old.state == "on", new is not None and new.state == "on"
+        # one not seen before (it may be a template's), or a watched one turning on, or (0.37.2, N31) going off
+        return (old is None and new is not None and eid not in self.data["sensors"]) or (eid in self.data["sensors"] and was_on != is_on)
 
     @callback
     def _on_state(self, event: Event) -> None:
-        eid, new = event.data["entity_id"], event.data.get("new_state")
-        kept, now = self.data["sensors"], time.time()
+        eid, old, new = event.data["entity_id"], event.data.get("old_state"), event.data.get("new_state")
+        now = time.time()
+        if eid.startswith("automation."):
+            self.data["autos"][eid]["reset"] = now
+            self._save()
+            return
+        kept = self.data["sensors"]
         if eid not in kept:
             if len(kept) >= MAX_WATCHED or not self._is_template(eid):
                 return
             kept[eid] = {"first": now, "on": None}
         if new is not None and new.state == "on":
             kept[eid]["on"] = now
+        elif old is not None and old.state == "on":
+            kept[eid]["off"] = now
         self._save()
 
     @callback
@@ -273,6 +349,26 @@ class TemplateWatch:
             kept[key] = {"level": level, "sig": sig[:64], "at": time.time()}
         self._save()
         return None
+
+    def marks(self, sigs: dict[str, str]) -> dict[str, Any]:
+        """(0.37.2, N32) The template marks the board sees now ({ "sensor|<id>": sig, "trigger|<id>": sig }). One
+        different from the mark kept starts the item's clock again (`reset`); the first mark kept starts nothing (it
+        was the template all along, as far as anyone knows). Returns what changed: { key: reset time }."""
+        now, out = time.time(), {}
+        for key, sig in sigs.items():
+            if not KEY.match(key) or not SIG.match(sig):
+                continue
+            kind, eid = key.split("|", 1)
+            rec = self.data["sensors" if kind == "sensor" else "autos"].get(eid)
+            if rec is None or rec.get("sig") == sig:
+                continue
+            if rec.get("sig"):
+                rec["reset"] = now
+                out[key] = now
+            rec["sig"] = sig
+        if sigs:
+            self._save()
+        return out
 
     def counts(self) -> dict[str, Any]:
         """For the diagnostics file: how many, never which."""
