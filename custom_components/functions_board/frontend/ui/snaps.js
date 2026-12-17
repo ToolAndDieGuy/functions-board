@@ -312,7 +312,9 @@ export const snapsPart = {
       const what = s.how === 'manual' ? (s.why === 'reused_id' ? T('snap_rs_reused') : s.why === 'needs_id' ? T('snap_rs_needs_id', { id: (s.ids || []).join(', ') }) : T('snap_rs_entry_gone'))
         : s.how === 'relabel' ? T('snap_rs_relabel') : s.idTaken ? T('snap_rs_id_taken', { id: s.idTaken }) : s.change === 'added' ? (s.how === 'registry' ? T('snap_rs_labelled') : T('snap_rs_new')) : s.change === 'gone' ? T('snap_rs_gone')
         : fields.length ? T('snap_rs_changed_f', { what: fields.map((k) => fw[k]).join(', ') }) : T('snap_rs_changed');
-      return { name, what, kind: s.kind };
+      // (0.37.1, a review: R5) what it needs put back with it, said where it is ticked
+      const plan = (this._snr && this._snr.plan) || [], needs = s.how === 'manual' ? [] : (s.needs || []).map((k) => plan.find((x) => x.key === k)).filter(Boolean);
+      return { name, what: needs.length ? what + ' ' + T('snap_rs_needs', { list: needs.map((x) => x.name).join(', ') }) : what, kind: s.kind };
     },
     _snapDrawPlan() {
       const r = this._snr, m = this._$.page, full = this._full();
@@ -341,7 +343,7 @@ export const snapsPart = {
         [T('snap_rs_added'), steps.map((s, i) => [s, i]).filter(([s]) => s.change === 'added')],
         [T('snap_rs_manual'), steps.map((s, i) => [s, i]).filter(([s]) => s.how === 'manual')],
       ].filter(([, list]) => list.length);
-      const body = (r.err ? `<p class="lgerr">${esc(r.err)}</p>` : '')
+      const body = (r.err ? `<p class="lgerr">${esc(r.err)}</p>` : '') + (r.note ? `<p class="hint snapdep" role="status">${esc(r.note)}</p>` : '')
         + (r.plan == null && !r.err ? `<p class="muted">${T('snap_rs_loading')}</p>` : '')
         + (r.plan && !steps.length ? `<p class="muted">${T('snap_rs_none')}</p>` : '')
         + groups.map(([title, list], g) => section({ key: 'g' + g, title, body: bunched(list) })).join('');
@@ -362,18 +364,36 @@ export const snapsPart = {
       if (!t.classList || !t.classList.contains('snaptick') || !this._snr || !this._snr.plan) return false;
       // one tick for a bunch of rows alike
       if (t.classList.contains('snapgt')) {
-        t.dataset.is.split(',').forEach((i) => { const x = this._snr.plan[+i]; if (x && x.how !== 'manual') x.tick = t.checked; });
+        const also = [];
+        t.dataset.is.split(',').forEach((i) => { const x = this._snr.plan[+i]; if (x && x.how !== 'manual') { x.tick = t.checked; also.push(...this._snapTickLinked(x, t.checked)); } });
+        this._snapLinkedSaid(also, t.checked);
         this._snapDrawPlan();
         const g = [...this._$.page.querySelectorAll('.snapgt')].find((x) => x.dataset.is === t.dataset.is);
         if (g) g.focus();
         return true;
       }
       const s = this._snr.plan[+t.dataset.i];
-      if (s) s.tick = t.checked;
+      if (s) { s.tick = t.checked; this._snapLinkedSaid(this._snapTickLinked(s, t.checked), t.checked); }
       this._snapDrawPlan();
       const again = this._$.page.querySelector(`.snaptick[data-i="${t.dataset.i}"]`);
       if (again) again.focus();
       return true;
+    },
+    // (0.37.1, a review: R5) a step and what it needs go together: ticked, what it needs is ticked too; unticked, what
+    // needs it is unticked too (it would be held: saved naming what isn't put back). → the steps changed with it
+    _snapTickLinked(s, on) {
+      const plan = this._snr.plan, out = [];
+      const walk = (x) => {
+        if (on) (x.needs || []).forEach((k) => { const p = plan.find((y) => y.key === k); if (p && p.how !== 'manual' && !p.tick) { p.tick = true; out.push(p); walk(p); } });
+        else plan.forEach((d) => { if (d.tick && (d.needs || []).includes(x.key)) { d.tick = false; out.push(d); walk(d); } });
+      };
+      walk(s);
+      return out;
+    },
+    _snapLinkedSaid(also, on) {
+      const names = [...new Set(also.map((x) => this._snapStepText(x).name))];
+      const list = names.slice(0, 4).join(', ') + (names.length > 4 ? T('and_more', { n: names.length - 4 }) : '');
+      this._snr.note = !names.length ? '' : on ? T('snap_rs_dep_on', { list }) : T('snap_rs_dep_off', { list });
     },
     // (0.37.1) What a batch came to when not all of it was done: every item under not done, not known, skipped or
     // done, to read whole, to copy, and to look at again (a read: nothing is written). A toast named the first three
@@ -401,7 +421,7 @@ export const snapsPart = {
     },
     // a row's second line: what Home Assistant said, what it waits for, what to check
     _resultWhy(x, st) {
-      return [x.why, (x.needs || []).length ? T('res_needs', { names: x.needs.join(', ') }) : '', x.note === 'label_template' ? T('res_note_tpl') : x.note === 'id_taken' ? T('res_note_id', { id: x.id, now: x.now }) : '',
+      return [x.why, (x.needs || []).length ? T('res_needs', { names: x.needs.join(', ') }) : '', x.note === 'label_template' ? T('res_note_tpl') : x.note === 'id_taken' ? T('res_note_id', { id: x.id, now: x.now }) : x.note === 'board_taken' ? T('res_note_board', { id: x.id }) : '',
         x.checked && st === 'done' ? T('res_row_checked') : ''].filter(Boolean).join(' ');
     },
     _resultText() {
@@ -462,6 +482,21 @@ export const snapsPart = {
           // (0.37.1) a label's new id goes into a config as that config is now, not as it was when the plan was made
           readConfig: (dom, cid) => this._api('GET', `config/${dom}/config/${encodeURIComponent(cid)}`),
           setBoard: (d) => { this._data.functions = d.functions.slice(); this._data.layouts = this._cleanLayouts(d.layouts); this._save(); },
+          // (0.37.1, a review: R12) a label back under a new id: the board's data and checks keyed by it move to the new
+          // id, as they are now; one the board already has under the new id is left, and said
+          relabelBoard: (map, which) => {
+            const taken = [];
+            if (which === 'data') {
+              const L = this._data.layouts || {};
+              Object.entries(map).forEach(([o, n]) => { if (!L[o]) return; if (L[n]) { taken.push(o); return; } L[n] = L[o]; delete L[o]; });
+              this._data.functions = [...new Set(this._data.functions.map((l) => (taken.includes(l) ? l : map[l] || l)))];
+              this._save();
+            } else {
+              const C = this._data.checks || {};
+              Object.entries(map).forEach(([o, n]) => { if (!(C[o] || []).length) return; if ((C[n] || []).length) { taken.push(o); return; } this._setChecks(n, C[o]); this._setChecks(o, []); });
+            }
+            return { collisions: taken };
+          },
           setChecks: (byLabel) => { new Set([...Object.keys(this._data.checks || {}), ...Object.keys(byLabel)]).forEach((l) => this._setChecks(l, byLabel[l] || [])); },
         });
       } catch (e) {

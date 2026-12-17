@@ -1,4 +1,4 @@
-import { restoreResult, isNotFound, identify, isIdentity, btn, canon, namesId, cleanLayout, devIdsIn, dialog, dialogFoot, dialogOpen, diffSnapshots, errText, esc, field, helpBtn, P, restoreApply, restorePlan, snapOn, swapDevs, T, uid, VER_DOMAINS, VER_HELPERS, verLayoutKey, verPrint } from '../lib/index.js';
+import { restoreResult, isNotFound, identify, isIdentity, platformOf, btn, canon, namesId, cleanLayout, devIdsIn, dialog, dialogFoot, dialogOpen, diffSnapshots, errText, esc, field, helpBtn, P, restoreApply, restorePlan, snapOn, swapDevs, T, uid, VER_DOMAINS, VER_HELPERS, verLayoutKey, verPrint } from '../lib/index.js';
 
 export const versionsPart = {
     /* ======================================================================================================
@@ -25,7 +25,7 @@ export const versionsPart = {
           'ver-edit': (el) => { this._closeMenu(); this._verEditDlg(el.dataset.id); },
           'ver-edit-save': () => { this._verEditSave(); },
           'ver-del': (el) => { this._closeMenu(); this._verDelDlg(el.dataset.id); },
-          'ver-del-go': () => { this._verDel(); },
+          'ver-del-go': () => this._verDel(),
           'vtab': (el) => { this._verView(el.dataset.id || null); },
           'vtab-x': (el) => { this._verCloseTab(el.dataset.id); },
           'vtab-win': (el) => { window.open(location.pathname + '?version=' + encodeURIComponent(el.dataset.id), '_blank', 'noopener'); },
@@ -326,27 +326,42 @@ export const versionsPart = {
       this._verEditing = id; this._verDelPlan = [];
       m.hidden = false;
       m.innerHTML = dialog({ help: 'versions#renaming-and-deleting', icon: 'mdi:delete-outline', title: T('ver_del_h', { name: esc(v.name) }), lead: T('ver_del_text'), body: `<div class="muted">${T('ver_del_checking')}</div>`, foot: dialogFoot({ cancel: 'cancel' }) });
-      let only = [];
+      let only = [], unread = false;
       if (this._full()) {
-        try { only = await this._verOnlyHere(label, id); } catch (e) { only = []; this._toast(T('ver_del_not_checked', { e: errText(e) })); }
+        try { ({ plans: only, unread } = await this._verOnlyHere(label, id)); } catch (e) { only = []; this._toast(T('ver_del_not_checked', { e: errText(e) })); }
       }
       if (this._verEditing !== id || m.hidden) return;
       this._verDelPlan = only;
-      const list = only.length ? `<p class="dtext">${T('ver_del_only')}</p><div class="dlist">${only.map((p, i) => `<label class="drow"><input type="checkbox" data-vdel="${i}"><span class="tag">${esc(this._tagOf(p.id))}</span><span class="mn"><b>${esc(p.name)}</b><small>${esc(p.id)}${p.undo ? '' : T('can_t_be_undone')}</small></span></label>`).join('')}</div>` : '';
+      const list = (unread ? `<p class="hint vdelunread">${T('ver_del_unread')}</p>` : '') + (only.length ? `<p class="dtext">${T('ver_del_only')}</p><div class="dlist">${only.map((p, i) => `<label class="drow"><input type="checkbox" data-vdel="${i}"><span class="tag">${esc(this._tagOf(p.id))}</span><span class="mn"><b>${esc(p.name)}</b><small>${esc(p.id)}${p.undo ? '' : T('can_t_be_undone')}</small></span></label>`).join('')}</div>` : '');
       m.innerHTML = dialog({ help: 'versions#renaming-and-deleting', icon: 'mdi:delete-outline', wide: !!only.length, title: T('ver_del_h', { name: esc(v.name) }), lead: T('ver_del_text'), body: list, foot: dialogFoot({ primary: { act: 'ver-del-go', text: T('delete_3'), kind: 'danger', confirm: true } }) });
     },
     async _verDel() {
       const id = this._verEditing, label = this._data.ui.current, m = this._$.modal;
-      const picks = new Set([...m.querySelectorAll('[data-vdel]:checked')].map((x) => +x.dataset.vdel)), also = (this._verDelPlan || []).filter((p, i) => picks.has(i));
+      const picks = new Set([...m.querySelectorAll('[data-vdel]:checked')].map((x) => +x.dataset.vdel)), asked = (this._verDelPlan || []).filter((p, i) => picks.has(i));
+      // (0.37.1, a review: R2) what was ticked is deleted only after a snapshot of now, and only while it is still, read
+      // again just before, the same thing (by its id), as it was shown, in no function and no other version, and used by
+      // nothing: one that isn't is left, and said. When none of that can be read, only the version is deleted
+      let also = [], left = [], snapSaid = '';
+      if (asked.length && this._full()) {
+        try {
+          snapSaid = await this._snapFresh('version.delete');
+          const { plans } = await this._verOnlyHere(label, id), same = (a, b) => canon([a.ident, a.cfg || a.item || null]) === canon([b.ident, b.cfg || b.item || null]);
+          also = asked.filter((p) => plans.some((q) => q.id === p.id && same(p, q)));
+          left = asked.filter((p) => !also.includes(p));
+        } catch (e) { this._toast(T('ver_del_not_checked', { e: errText(e) })); return; }
+      }
       try { await this._ws({ type: 'functions_board/version_delete', label, version_id: id, client: this._client() }); } catch (e) { this._toast(T('ver_not_saved', { e: errText(e) })); return; }
       this._closeModal();
       this._verDelPlan = [];
       // what only this version had, ticked: deleted from Home Assistant too (Full manager)
-      if (also.length && this._full()) {
+      const said = [];
+      if (also.length) {
         const { done, failed } = await this._deleteItems(also);
         this._store.changed('cfg:');
-        this._toast(failed.length ? T('ver_del_some_failed', { list: failed.join('; ') }) : P('ver_del_deleted', done.length));
+        said.push(failed.length ? T('ver_del_some_failed', { list: failed.join('; ') }) : P('ver_del_deleted', done.length));
       }
+      if (left.length) said.push(T('ver_del_left', { list: left.map((p) => p.name).join(', ') }));
+      if (said.length) this._toast(said.concat(also.length && snapSaid ? [snapSaid] : []).join(' '));
       if (this._vtabs && this._vtabs.has(label)) this._verCloseTab(id);
       this._renderVersions();
     },
@@ -354,26 +369,49 @@ export const versionsPart = {
     // what only this version has (0.11.3): automations, scripts and helpers it holds that are still in Home Assistant,
     // in no function, in no other version of any function, and used by no automation or script; and that the board
     // can delete
+    // (0.37.1, a review: R2) each by who it is (its domain, platform and id), never by what has its saved entity id now
+    // (that was offered for deleting, and deleted); "no other version" by who and by name both; "used by nothing" read
+    // now, dashboards included, from everything: when not everything could be read, nothing is offered (unread).
+    // → { plans: [_howDelete's plan, with ident and what it is now], unread }
     async _verOnlyHere(label, id) {
       const snap = (await this._verGet(label, id)).snapshot || {};
       await this._regNow();
-      const fns = this._data.functions, inFn = (k) => { const e = this._entMap.get(k); return !!(e && (e.labels || []).some((l) => fns.includes(l))); };
-      let ks = Object.keys(snap.items || {}).filter((k) => !snap.items[k].yaml && (this._hass.states[k] || this._entMap.has(k)) && !inFn(k));
-      if (!ks.length) return [];
+      const fns = this._data.functions, who = (k, it) => [it.dom, platformOf(it.dom), String(it.id)].join('|');
+      const cands = [];
+      for (const [k, it] of Object.entries(snap.items || {})) {
+        if (!it || it.yaml || it.id == null || !VER_DOMAINS.has(it.dom)) continue;
+        const w = this._identOf(k, it);
+        if (w.state !== 'same' && w.state !== 'renamed') continue;
+        const e = this._entMap.get(w.id);
+        if (e && (e.labels || []).some((l) => fns.includes(l))) continue;
+        cands.push({ k, it, live: w.id, ident: who(k, it) });
+      }
+      if (!cands.length) return { plans: [], unread: false };
       const others = new Set();
-      for (const f of fns) {
+      for (const f of new Set(fns.concat(Object.keys(this._data.layouts || {})))) {
         const { vs } = await this._verListAll(f);
         for (const x of vs) {
           if (f === label && x.id === id) continue;
           const o = await this._verSnapOf(f, x);
-          Object.keys(o.items || {}).concat(o.members || []).forEach((k) => others.add(k));
+          Object.entries(o.items || {}).forEach(([k2, it2]) => { others.add('name:' + k2); if (it2 && it2.id != null && it2.dom) others.add(who(k2, it2)); });
+          (o.members || []).forEach((k2) => others.add('name:' + k2));
         }
       }
-      const refs = await this._globalRefs();
-      ks = ks.filter((k) => !others.has(k) && !refs.has(k));
+      // (every config read now: the evidence is of this moment, not of the last minute)
+      this._store.changed('cfg:');
+      const read = await this._impactRead(true);
+      if (!read || !(read.looked && read.looked.complete)) return { plans: [], unread: true };
       const plans = [];
-      for (const k of ks) { const p = await this._howDelete(k); if (p && p.can) plans.push(p); }
-      return plans;
+      for (const c of cands) {
+        if (others.has(c.ident) || others.has('name:' + c.k) || others.has('name:' + c.live)) continue;
+        const imp = this._impactFor(read, [c.live], new Set());
+        if (imp.incomplete || (imp.keep || []).length || (imp.ask || []).length) continue;
+        const p = await this._howDelete(c.live);
+        // (what Home Assistant would delete is the thing itself: its registry entry and its config or helper have its id)
+        const uid = p && p.reg ? String(p.reg.unique_id) : null, ok = p && p.can && uid === String(c.it.id) && (p.how === 'config' ? String(p.cid) === uid : p.how === 'collection' ? String(p.item.id) === uid : false);
+        if (ok) plans.push(Object.assign(p, { ident: c.ident }));
+      }
+      return { plans, unread: false };
     },
 
     // ---- tabs: what's there now (active) and saved versions, one shown at a time

@@ -2151,8 +2151,8 @@
  {
   "name": "versions: deleting one offers to delete what a function still has",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
-  "find": "&& (this._hass.states[k] || this._entMap.has(k)) && !inFn(k));",
-  "replace": "&& (this._hass.states[k] || this._entMap.has(k)));",
+  "find": "        if (e && (e.labels || []).some((l) => fns.includes(l))) continue;",
+  "replace": "",
   "suite": "board-regress",
   "only": "0.11.3 versions",
   "expect": "not what a function still has"
@@ -2160,8 +2160,8 @@
  {
   "name": "versions: what only a version has is deleted without a tick",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
-  "find": "also = (this._verDelPlan || []).filter((p, i) => picks.has(i));",
-  "replace": "also = (this._verDelPlan || []);",
+  "find": "asked = (this._verDelPlan || []).filter((p, i) => picks.has(i));",
+  "replace": "asked = (this._verDelPlan || []);",
   "suite": "board-regress",
   "only": "0.11.3 versions",
   "expect": "unticked, nothing more is deleted"
@@ -10928,8 +10928,8 @@
  {
   "name": "snapshots: a bunch's tick ticks nothing (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/snaps.js",
-  "find": "if (x && x.how !== 'manual') x.tick = t.checked; });",
-  "replace": "if (x && x.how === 'manual') x.tick = t.checked; });",
+  "find": "if (x && x.how !== 'manual') { x.tick = t.checked;",
+  "replace": "if (x && x.how === 'manual') { x.tick = t.checked;",
   "suite": "board-regress",
   "only": "0.37.0 Put back bunches",
   "expect": "the one tick unticks them all"
@@ -12657,5 +12657,109 @@
   "suite": "board-regress",
   "only": "neither on nor off now",
   "expect": "unavailable now, off in the version"
+ },
+ {
+  "name": "versions: what only a version has is found by its saved entity id (0.37.1, a review: R2)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "        const w = this._identOf(k, it);\n        if (w.state !== 'same' && w.state !== 'renamed') continue;",
+  "replace": "        const w = { state: this._entMap.has(k) ? 'same' : 'missing', id: k };\n        if (w.state !== 'same' && w.state !== 'renamed') continue;",
+  "suite": "board-regress",
+  "only": "0.37.1 Delete version",
+  "expect": "0.37.1 offered to delete with the version: the automation it saved"
+ },
+ {
+  "name": "versions: what was ticked to delete with a version isn't read again (0.37.1, a review: R2)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "          also = asked.filter((p) => plans.some((q) => q.id === p.id && same(p, q)));",
+  "replace": "          also = asked;",
+  "suite": "board-regress",
+  "only": "0.37.1 Delete version",
+  "expect": "in a function by the time Delete is pressed: left"
+ },
+ {
+  "name": "versions: no snapshot before a version goes with what it had (0.37.1, a review: R2)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "          snapSaid = await this._snapFresh('version.delete');",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.37.1 Delete version",
+  "expect": "a snapshot of now was taken before the version went"
+ },
+ {
+  "name": "versions: what only a version has is offered on what could be read (0.37.1, a review: R2)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "      if (!read || !(read.looked && read.looked.complete)) return { plans: [], unread: true };",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.37.1 Delete version",
+  "expect": "what uses it can't all be read"
+ },
+ {
+  "name": "versions: what only a version has is judged on configs of the last minute (0.37.1, a review: R2)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "      // (every config read now: the evidence is of this moment, not of the last minute)\n      this._store.changed('cfg:');",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.37.1 Delete version",
+  "expect": "what uses it can't all be read"
+ },
+ {
+  "name": "versions: something added since is deleted by its entity id (0.37.1, a review: R2)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "        if (want && !(e && e.platform === want[0] && String(e.unique_id) === String(want[1]))) { fail(this._boxName(k), T('ver_added_moved'), 'not'); continue; }",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "something added since is deleted",
+  "expect": "what has its entity id by then isn't deleted"
+ },
+ {
+  "name": "restore: a step whose prerequisite was left unticked is carried out (0.37.1, a review: R5)",
+  "file": "custom_components/functions_board/frontend/lib/restore.js",
+  "find": "      const miss = (s.needs || []).filter((k) => bad.has(k) || !done.includes(k));",
+  "replace": "      const miss = (s.needs || []).filter((k) => bad.has(k));",
+  "suite": "restore",
+  "expect": "R5 a label left unticked holds the config that names it"
+ },
+ {
+  "name": "restore: the board's data keyed by a label made again doesn't follow it (0.37.1, a review: R12)",
+  "file": "custom_components/functions_board/frontend/lib/restore.js",
+  "find": "    if (s) s.needs = [...new Set((s.needs || []).concat(named.map((l) => lids.get(l))))];",
+  "replace": "    if (s) return;",
+  "suite": "restore",
+  "expect": "R12 ... the label not made: the board's data isn't put back under the old key"
+ },
+ {
+  "name": "restore: the board's data the same now isn't moved to a label's new id (0.37.1, a review: R12)",
+  "file": "custom_components/functions_board/frontend/lib/restore.js",
+  "find": "          const r = ctx.relabelBoard ? await ctx.relabelBoard(map, id) : null;",
+  "replace": "          const r = null;",
+  "suite": "restore",
+  "expect": "R12 ... the label back under a new id: the board's data and checks move to it"
+ },
+ {
+  "name": "restore: read again, what is listed to do by hand is called done (0.37.1, a review: R4)",
+  "file": "custom_components/functions_board/frontend/lib/restore.js",
+  "find": "  const still = new Set(plan.map((s) => s.key));",
+  "replace": "  const still = new Set(plan.filter((s) => s.how !== 'manual').map((s) => s.key));",
+  "suite": "restore",
+  "expect": "R4 read again, a row the plan still lists"
+ },
+ {
+  "name": "snapshots: unticking a step leaves what needs it ticked (0.37.1, a review: R5)",
+  "file": "custom_components/functions_board/frontend/ui/snaps.js",
+  "find": "        else plan.forEach((d) => { if (d.tick && (d.needs || []).includes(x.key)) { d.tick = false; out.push(d); walk(d); } });",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "ticked together",
+  "expect": "the label unticked: the automation that needs it is unticked with it"
+ },
+ {
+  "name": "snapshots: ticking a step leaves what it needs unticked (0.37.1, a review: R5)",
+  "file": "custom_components/functions_board/frontend/ui/snaps.js",
+  "find": "        if (on) (x.needs || []).forEach((k) => { const p = plan.find((y) => y.key === k); if (p && p.how !== 'manual' && !p.tick) { p.tick = true; out.push(p); walk(p); } });",
+  "replace": "        if (on) return;",
+  "suite": "board-regress",
+  "only": "ticked together",
+  "expect": "the automation ticked again: the label it needs is ticked"
  }
 ]

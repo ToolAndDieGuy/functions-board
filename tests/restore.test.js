@@ -342,3 +342,50 @@ function pretendWriter(o = {}) {
   check('N38 a config changed since the plan read it is not written over: the others are, and it is said why', saved === 'a,new' && r.failed.length === 1 && r.failed[0].key === 'automation:automation.b' && r.failed[0].code === 'stale' && r.failed[0].unsure === false, { saved, failed: r.failed });
   check('N38 ... asked only of what was there to go over (one made again goes over nothing)', asked.sort().join() === 'automation:automation.a,automation:automation.b', asked);
 })();
+
+// 0.37.1, a review of the release (R5, R12, R4): what a step needs must be put back, positively, before it is done
+// (a prerequisite left unticked isn't "not failed"); the board's own data keyed by a label made again under a new id
+// follows it; and a row read again is done only when the plan no longer lists it at all.
+(async () => {
+  const auto = (id, cfg) => ({ dom: 'automation', entity_id: 'automation.' + id, id, cfg: Object.assign({ id, alias: id, triggers: [] }, cfg) });
+  const target = { 'label:garage': { name: 'Garage' }, 'automation:automation.uses': auto('uses', { actions: [{ action: 'light.turn_on', target: { label_id: 'garage' } }] }) };
+  const now = { 'automation:automation.uses': auto('uses', { actions: [], description: 'edited' }) };
+  const plan = restorePlan(target, now);
+  const w = pretendWriter();
+  const r = await restoreApply(plan.filter((s) => s.kind !== 'label'), w, {});
+  check('R5 a label left unticked holds the config that names it: not saved naming a label that isn\'t there (it was saved)', !w.calls.some((c) => c[0] === 'saveConfig') && r.held.map((h) => h.key).join() === 'automation:automation.uses' && r.held[0].needs.join() === 'label:garage', { held: r.held, calls: w.calls.map((c) => c.slice(0, 3)) });
+  const w2 = pretendWriter();
+  await restoreApply(plan, w2, {});
+  const saved = w2.calls.find((c) => c[0] === 'saveConfig');
+  check('R5 ... ticked and made: saved, with the label\'s new id', !!saved && saved[3].actions[0].target.label_id === 'garage_2', w2.calls.map((c) => c.slice(0, 3)));
+})();
+(async () => {
+  const data = { functions: ['garage', 'other'], layouts: { garage: { nodes: { a: { x: 1, y: 2 } } }, other: {} } }, checks = { garage: [{ id: 'c1' }] };
+  const target = { 'label:garage': { name: 'Garage' }, 'board:data': data, 'board:checks': checks };
+  const now = { 'board:data': data, 'board:checks': checks };
+  const plan = restorePlan(target, now), by = Object.fromEntries(plan.map((s) => [s.key, s]));
+  check('R12 the board\'s own data, the same now, keyed by a label made again: a step for each that follows the label (it had none)', !!by['board:data'] && by['board:data'].how === 'relabel' && by['board:data'].needs.join() === 'label:garage' && !!by['board:checks'] && by['board:checks'].how === 'relabel', plan.map((s) => [s.key, s.how, s.needs]));
+  const moved = [];
+  const r = await restoreApply(plan, pretendWriter(), { relabelBoard: async (map, which) => { moved.push([which, map]); return { collisions: which === 'checks' ? ['garage'] : [] }; } });
+  check('R12 ... the label back under a new id: the board\'s data and checks move to it', canon(moved.slice().sort()) === canon([['checks', { garage: 'garage_2' }], ['data', { garage: 'garage_2' }]]) && r.done.includes('board:data') && r.done.includes('board:checks'), moved);
+  check('R12 ... one whose new key the board already has is left, and said', r.notes.some((n) => n.key === 'board:checks' && n.why === 'board_taken' && n.id === 'garage'), r.notes);
+  // under its own id: nothing to move
+  const w0 = pretendWriter(), reg0 = w0.registry, moved0 = [];
+  w0.registry = (reg, op, d) => (reg === 'label' && op === 'create' ? (w0.calls.push(['registry', reg, op, d]), Promise.resolve({ label_id: 'garage' })) : reg0(reg, op, d));
+  await restoreApply(restorePlan(target, now), w0, { relabelBoard: async (map, which) => { moved0.push([which, map]); return {}; } });
+  check('R12 ... back under its own id: nothing is moved', moved0.length === 0, moved0);
+  // not made: the board's data (to put back, or to move) is held, never written under the old key
+  const sets = [];
+  const changed = restorePlan(target, { 'board:data': { functions: [], layouts: {} }, 'board:checks': checks });
+  const r8 = await restoreApply(changed, pretendWriter({ fail: (op, a) => op === 'registry' && a[0] === 'label' && a[1] === 'create' }), { setBoard: async (d) => sets.push(d), relabelBoard: async (map, which) => { sets.push([which, map]); return {}; } });
+  check('R12 ... the label not made: the board\'s data isn\'t put back under the old key, and is held', sets.length === 0 && r8.held.map((h) => h.key).sort().join() === 'board:checks,board:data', { sets, held: r8.held });
+})();
+(() => {
+  // a config held (it named a helper not made); read again, the plan lists it to look at by hand: it isn't done
+  const cfgOf = (id, alias, extra) => ({ dom: 'automation', entity_id: 'automation.' + id, id, cfg: Object.assign({ id, alias, triggers: [], actions: [] }, extra) });
+  const rows = [{ key: 'automation:automation.a', name: 'a', kind: 'automation', state: 'held', why: '', needs: ['Guest'] }, { key: 'automation:automation.b', name: 'b', kind: 'automation', state: 'not', why: 'x' }];
+  const plan = [{ key: 'automation:automation.a', kind: 'automation', how: 'manual', why: 'needs_id', tick: false }, { key: 'automation:automation.b', kind: 'automation', how: 'manual', why: 'reused_id', tick: false }];
+  const again = restoreRecheck(rows, plan);
+  check('R4 read again, a row the plan still lists, to look at by hand, isn\'t done (it was called done)', again.every((r) => r.state !== 'done'), again);
+  void cfgOf;
+})();

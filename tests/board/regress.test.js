@@ -10332,6 +10332,134 @@ test('0.37.1 Make active: an automation neither on nor off now (unavailable) is 
   check('0.37.1 unavailable now, off in the version: it is to be turned off (it was taken for off already)', plan.off.includes(LEFT) && !plan.on.includes(LEFT), plan);
   await ctx.close();
 });
+// (an automation of the test's own at an entity id, with an id of its own: what Home Assistant names after an alias)
+const autoAt = async (fake, id, uid, alias, labels = []) => {
+  fake.entities.set(id, { entity_id: id, id: 'fbid' + uid, platform: 'automation', unique_id: uid, labels: labels.slice(), area_id: null, device_id: null, disabled_by: null, hidden_by: null, name: null, original_name: alias, icon: null, categories: {}, config_entry_id: null, has_entity_name: false, entity_category: null, options: {} });
+  fake.autos[uid] = { id: uid, alias, triggers: [{ trigger: 'time', at: '04:00:00' }], conditions: [], actions: [] };
+  await fake.setState(id, 'on', { friendly_name: alias, id: uid, last_triggered: null, mode: 'single', current: 0 });
+};
+test('0.37.1 Delete version: what it offers to delete is what the version saved, by its id; ticked, it is read again after a snapshot and left if it is used now', async ({ browser, fake }) => {
+  const { ctx, page, garage, saveVer } = await verSetup(browser, fake);
+  page.allowFail = [/automation\/config/];
+  const K = 'automation.fb_only_here', K2 = K + '_moved', MINE = 'fbmine', THEIRS = 'fbunrelated';
+  const fresh = () => el(page, (b) => { b._store.changed('reg'); b._store.changed('cfg:'); return b._reload(); });
+  await autoAt(fake, K, MINE, 'Only here', [garage]);
+  await fresh(); await fake.idle(300);
+  const v1 = await saveVer('With it');
+  // since: out of the function and given a new entity id; another automation, in no function or version, has the old one
+  await ws(page, { type: 'config/entity_registry/update', entity_id: K, labels: [] });
+  await ws(page, { type: 'config/entity_registry/update', entity_id: K, new_entity_id: K2 });
+  await autoAt(fake, K, THEIRS, 'Unrelated');
+  await fresh(); await fake.idle(400);
+  const offered = async (id) => {
+    if (!(await el(page, (b) => !!(b._dw.state && b._dw.state.mode === 'versions')))) await fbq(page, '.tools [data-act="lens"][data-v="versions"]').click();
+    await until(() => el(page, async (b, x) => { await b._renderVersions(); return b._verFind(x) ? true : null; }, id), 10000).catch(() => {});
+    await el(page, (b, x) => b._verDelDlg(x), id);
+    await fbq(page, '.modal [data-act="ver-del-go"]').waitFor({ timeout: 10000 }).catch(() => {});
+    await until(() => el(page, (b) => (/Checking/.test(b._$.modal.innerText) ? null : true)), 15000).catch(() => {});
+    return el(page, (b) => ({ ids: (b._verDelPlan || []).map((p) => p.id), text: b._$.modal.innerText }));
+  };
+  const o1 = await offered(v1.id);
+  check('0.37.1 offered to delete with the version: the automation it saved, where it is now; never the one that has its old entity id (that was offered, and deleted)', o1.ids.join() === K2 && /Only here/.test(o1.text) && !/Unrelated/.test(o1.text), o1);
+  // ticked; then, before Delete is pressed, it is put in a function again
+  await fbq(page, '.modal [data-vdel]').check();
+  await ws(page, { type: 'config/entity_registry/update', entity_id: K2, labels: [garage] });
+  await fresh(); await fake.idle(300);
+  const n = fake.calls.length;
+  await fbq(page, '.modal [data-act="ver-del-go"]').click();
+  await until(() => el(page, (b) => b._$.modal.hidden || null), 15000).catch(() => {});
+  const toast = await toastSaid(page, /Left in Home Assistant/).catch(() => '');
+  const calls = fake.calls.slice(n).map((c) => c.type || (c.method + ' ' + c.path));
+  check('0.37.1 ... in a function by the time Delete is pressed: left, and said; the version is deleted (it was deleted with the version)', !!fake.autos[MINE] && !!fake.autos[THEIRS] && /Only here/.test(toast || '') && calls.includes('functions_board/version_delete') && !calls.some((c) => /^DELETE /.test(c)), { calls, toast });
+  check('0.37.1 ... and a snapshot of now was taken before the version went', calls.indexOf('functions_board/snapshot_take') >= 0 && calls.indexOf('functions_board/snapshot_take') < calls.indexOf('functions_board/version_delete'), calls);
+  // again, out of the function: it is deleted, and only it
+  await ws(page, { type: 'config/entity_registry/update', entity_id: K2, labels: [garage] });
+  await fresh(); await fake.idle(300);
+  const v2 = await saveVer('With it again');
+  await ws(page, { type: 'config/entity_registry/update', entity_id: K2, labels: [] });
+  await fresh(); await fake.idle(300);
+  const o2 = await offered(v2.id);
+  await fbq(page, '.modal [data-vdel]').check().catch(() => {});
+  const m = fake.calls.length;
+  await fbq(page, '.modal [data-act="ver-del-go"]').click();
+  await until(() => (!fake.autos[MINE] ? true : null), 10000).catch(() => {});
+  const dels = fake.calls.slice(m).filter((c) => c.kind === 'api' && c.method === 'DELETE').map((c) => c.path);
+  check('0.37.1 ... ticked and still only the version\'s: it is deleted, and nothing else', o2.ids.join() === K2 && !fake.autos[MINE] && !!fake.autos[THEIRS] && dels.join() === `config/automation/config/${MINE}`, { o2, dels });
+  // a version whose items can't all be looked into: nothing is offered
+  await autoAt(fake, K2, MINE, 'Only here', [garage]);
+  await fresh(); await fake.idle(300);
+  const v3 = await saveVer('Third');
+  await ws(page, { type: 'config/entity_registry/update', entity_id: K2, labels: [] });
+  await fresh(); await fake.idle(300);
+  fake.faults = [{ how: 'refuse', on: (kind, x) => kind === 'ws' && x.type === 'automation/config' && x.entity_id === 'automation.garage_start_open_timer' }];
+  const o3 = await offered(v3.id);
+  fake.faults = [];
+  check('0.37.1 ... what uses it can\'t all be read: nothing is offered, and it says why (it was offered on what could be read)', o3.ids.length === 0 && /Not everything that could use/.test(o3.text), o3);
+  await el(page, (b) => b._closeModal());
+  check('0.37.1 nothing unknown asked (deleting a version)', fake.unknown.length === 0, fake.unknown);
+  await ctx.close();
+});
+
+test('0.37.1 Make active: something added since is deleted only while it is still what the review listed', async ({ browser, fake }) => {
+  const { ctx, page, garage, saveVer, resRows } = await verSetup(browser, fake);
+  const X = 'automation.fb_added_since', X2 = X + '_moved', Y = 'automation.fb_added_too';
+  const fresh = () => el(page, (b) => { b._store.changed('reg'); b._store.changed('cfg:'); return b._reload(); });
+  const v = await saveVer('Before');
+  await autoAt(fake, X, 'fbadded', 'Added since', [garage]);
+  await autoAt(fake, Y, 'fbaddedtoo', 'Added too', [garage]);
+  await fresh(); await fake.idle(300);
+  await el(page, (b, id) => b._verRestore(id), v.id);
+  await fbq(page, '.modal .vrdlg').waitFor({ timeout: 15000 }).catch(() => {});
+  await fbq(page, `.modal select.vextra[data-k="${X}"]`).selectOption('delete').catch(() => {});
+  // the copy of what's there now is held on its way (the review checked by then); meanwhile the one listed gets a new
+  // entity id, and another automation is made under its old one
+  let open;
+  fake.gates = { 'functions_board/version_save': new Promise((r) => { open = r; }) };
+  await fbq(page, '.modal [data-act="ver-restore-go"]').click({ timeout: 5000 }).catch(() => {});
+  await until(() => (fake.calls.some((c) => c.kind === 'ws' && c.type === 'functions_board/version_save' && c.msg.auto) ? true : null), 15000).catch(() => {});
+  await ws(page, { type: 'config/entity_registry/update', entity_id: X, new_entity_id: X2 });
+  await autoAt(fake, X, 'fbsomeoneelse', 'Someone else\'s');
+  await ws(page, { type: 'config/entity_registry/update', entity_id: Y, new_entity_id: Y + '_moved' });
+  await autoAt(fake, Y, 'fbsomeoneelse2', 'Someone else\'s too');
+  const n = fake.calls.length;
+  open(); fake.gates = null;
+  await fbq(page, '.modal .resdlg').waitFor({ timeout: 30000 }).catch(() => {});
+  const rows = await resRows();
+  check('0.37.1 what has its entity id by then isn\'t deleted or turned off (it was, by its entity id)', !!fake.autos.fbsomeoneelse && writesNaming(fake, X, n).length === 0 && writesNaming(fake, Y, n).length === 0 && fake.states.get(Y).state === 'on' && !fake.calls.slice(n).some((c) => c.kind === 'api' && c.method === 'DELETE' && c.path.includes('fbsomeoneelse')), writesNaming(fake, X, n).concat(writesNaming(fake, Y, n)).map((c) => c.type || c.service));
+  check('0.37.1 ... and it is said: left, as it isn\'t what was reviewed', (rows['res-not'] || []).some((t) => /Added since/.test(t) && /isn.t what was reviewed/.test(t)), rows);
+  check('0.37.1 nothing unknown asked (added since, moved)', fake.unknown.length === 0, fake.unknown);
+  await ctx.close();
+});
+test('0.37.1 Put back: a step and what it needs are ticked together (one left out would be held)', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await setMode(page, 'full');
+  const garage = await openFn(page, /garage/i);
+  const lab = await ws(page, { type: 'config/label_registry/create', name: 'Fb zone' });
+  await ws(page, { type: 'config/label_registry/update', label_id: lab.label_id, name: 'Workshop' });
+  await addPiece(page, fake, 'automation.fb_zone_off', { alias: 'Zone off', description: 'as it was', triggers: [{ trigger: 'time', at: '23:00:00' }], conditions: [], actions: [{ action: 'light.turn_off', target: { label_id: lab.label_id } }] }, [garage]);
+  await el(page, (b) => { b._store.changed('reg'); b._store.changed('cfg:'); return b._reload(); });
+  await fake.idle(300);
+  await el(page, (b) => b._snaps.take('named', { name: 'With the label' }));
+  const id = fake.snaps[fake.snaps.length - 1].meta.id;
+  await ws(page, { type: 'config/label_registry/delete', label_id: lab.label_id });
+  await el(page, (b) => { b._store.changed('reg'); });
+  await fake.idle(300);
+  await el(page, (b) => b._snapOpen());
+  await fbq(page, `.snapdlg [data-act="snap-plan"][data-id="${id}"]`).click();
+  await fbq(page, '.snapdlg .snaptick').first().waitFor({ timeout: 10000 }).catch(() => {});
+  const idx = await el(page, (b) => { const p = b._snr.plan; return { label: p.findIndex((s) => s.kind === 'label'), zone: p.findIndex((s) => /zone_off/.test(s.key)) }; });
+  const state = () => el(page, (b, i) => ({ label: b._snr.plan[i.label].tick, zone: b._snr.plan[i.zone].tick, note: (b._$.page.querySelector('.snapdlg .snapdep') || {}).textContent || '', sub: ([...b._$.page.querySelectorAll('.snapdlg .fbrow')].find((r) => /Zone off/.test(r.textContent)) || {}).textContent || '' }), idx);
+  const s0 = await state();
+  check('0.37.1 the review says what a step needs put back with it', /needs .*Workshop.* put back with it/.test(s0.sub), s0);
+  await fbq(page, `.snapdlg .snaptick[data-i="${idx.label}"]`).uncheck();
+  const s1 = await state();
+  check('0.37.1 the label unticked: the automation that needs it is unticked with it, and it says so (it stayed ticked, and was saved naming a label that isn\'t there)', !s1.label && !s1.zone && /Unticked with it/.test(s1.note) && /Zone off/.test(s1.note), s1);
+  await fbq(page, `.snapdlg .snaptick[data-i="${idx.zone}"]`).check();
+  const s2 = await state();
+  check('0.37.1 ... the automation ticked again: the label it needs is ticked with it', s2.label && s2.zone && /Ticked with it/.test(s2.note), s2);
+  check('0.37.1 nothing unknown asked (ticked together)', fake.unknown.length === 0, fake.unknown);
+  await ctx.close();
+});
 
 // ---- 0.37.1: Replace, when not everything can be read; and a snapshot of now before it writes (N09)
 const repNew = async (fake) => {
