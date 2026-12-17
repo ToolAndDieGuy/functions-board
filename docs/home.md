@@ -39,7 +39,8 @@ A card for each function: its name and icon, what's in it, when it last ran, how
   with some automations off for your own reasons is not called paused, and once one that Pause turned off is on again
   the tag goes (the toolbar then says **Partly on**, with the way to turn the rest back on).
 - **3 of 10 automations off** (gray): how many of its automations are turned off right now, whoever turned them off.
-  It is a count, not a warning: one may be off for the season, or left off after trying something. All of them off
+  It is a count, not a warning: one may be off for the season, or left off after trying something. An automation
+  that is unavailable (neither on nor off) isn't counted as off: it is said apart (**1 unavailable**). All of them off
   reads **All 10 automations off**. An automation disabled in Home Assistant's own settings isn't counted.
 
 The ones with a red or amber tag come first, in that order, then the rest by newest run; the gray count moves no

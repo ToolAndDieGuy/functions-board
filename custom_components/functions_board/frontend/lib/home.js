@@ -16,20 +16,26 @@ export const HOME_TAGS = ['problem', 'check', 'paused', 'off'];
 // off, as the layout keeps them) and they are all still off. Automations someone has off on purpose are not a pause,
 // and once one the Pause turned off is on again the function is running, whatever the others do: Resume is still
 // offered for those, but the function isn't called paused.
+// (0.37.2, N46) isOn(id): true, false, or null when it is neither on nor off (unavailable, unknown, gone): such a one
+// says nothing either way and is left out.
 export function homePaused(list, isOn) {
-  return Array.isArray(list) && list.length > 0 && list.every((id) => !isOn(id));
+  const known = Array.isArray(list) ? list.filter((id) => isOn(id) != null) : [];
+  return known.length > 0 && known.every((id) => isOn(id) === false);
 }
 
 // How many of a function's automations are off: { n, off }. It is a fact, not a judgment: they may be off on purpose
 // (a seasonal one) or left off by mistake (after trying something), and the card says the count either way. The
 // board's own Pause in effect is said as Paused instead (homePaused), since Resume is what undoes it.
+// (0.37.2, N46) one neither on nor off (isOn null: unavailable, unknown) isn't counted as off: it is left out of n and
+// counted apart, as na.
 export function homeOff(autos, isOn) {
-  const ids = Array.isArray(autos) ? autos : [];
-  return { n: ids.length, off: ids.filter((id) => !isOn(id)).length };
+  const ids = Array.isArray(autos) ? autos : [], known = ids.filter((id) => isOn(id) != null);
+  return { n: known.length, off: known.filter((id) => !isOn(id)).length, na: ids.length - known.length };
 }
-// ... in words: "3 of 10 automations off", "All 10 automations off", "Its automation is off"
-export function offWords(off, n) {
-  return off >= n ? P('home_off_all', n) : T('home_off', { k: off, n });
+// ... in words: "3 of 10 automations off", "All 10 automations off", "Its automation is off"; and "1 unavailable"
+export function offWords(off, n, na) {
+  const words = off > 0 ? (off >= n ? P('home_off_all', n) : T('home_off', { k: off, n })) : '';
+  return [words, na > 0 ? P('home_na', na) : ''].filter(Boolean).join(' · ');
 }
 
 // (0.37.0) Which of a function's automations a saved version says were on: { entity_id: true | false }, or null when
@@ -49,27 +55,31 @@ export function snapOn(snap, liveOf) {
 // (0.37.0) Where a function's automations stand against what is defined for them. A defined arrangement is: all on;
 // the board's own Pause (what it turned off, all still off); or the one a saved version kept.
 // Anything else is "partly": some off, in no arrangement anyone defined, with nothing for Resume to mean.
-//   now: { id: on? } for the automations Home Assistant has a state for
+//   now: { id: on? } for the automations Home Assistant has a state for (null: neither on nor off, as unavailable;
+//     (0.37.2, N46) left out of on and off, and counted as na)
 //   paused: the ids the board's Pause turned off (still remembered), or null
 //   ref: a saved version's { id: on? } (snapOn), or null
-// → { state: 'on' | 'paused' | 'saved' | 'partly', n, on, off,
+// (0.37.2, N04) "saved" needs every automation off to be one the version has, off: one it doesn't know (added since)
+// being off is no arrangement it defined.
+// → { state: 'on' | 'paused' | 'saved' | 'partly', n, on, off, na,
 //     back: the ones Pause turned off that are still off, toRef: { on: [...], off: [...] } to be as the version, or null }
 export function onState(now, paused, ref) {
-  const ids = Object.keys(now || {}), off = ids.filter((k) => !now[k]), on = ids.length - off.length;
-  const back = (Array.isArray(paused) ? paused : []).filter((k) => k in now && !now[k]);
+  const all = Object.keys(now || {}), ids = all.filter((k) => now[k] === true || now[k] === false);
+  const off = ids.filter((k) => !now[k]), on = ids.length - off.length;
+  const back = (Array.isArray(paused) ? paused : []).filter((k) => now && now[k] === false);
   const shared = ref ? ids.filter((k) => k in ref) : [];
   const toRef = shared.length ? { on: shared.filter((k) => ref[k] && !now[k]), off: shared.filter((k) => !ref[k] && now[k]) } : null;
-  const asRef = !!toRef && !toRef.on.length && !toRef.off.length;
+  const asRef = !!toRef && !toRef.on.length && !toRef.off.length && off.every((k) => k in ref);
   // paused as the Home card says it (homePaused): everything Pause turned off is still off
-  const state = !off.length ? 'on' : back.length && back.length === paused.filter((k) => k in now).length ? 'paused' : asRef ? 'saved' : 'partly';
-  return { state, n: ids.length, on, off: off.length, back, toRef };
+  const state = !off.length ? 'on' : back.length && back.length === paused.filter((k) => ids.includes(k)).length ? 'paused' : asRef ? 'saved' : 'partly';
+  return { state, n: ids.length, on, off: off.length, na: all.length - ids.length, back, toRef };
 }
 
 export function homeTag(c) {
   if (c && c.probs && c.probs.e > 0) return 'problem';
   if (c && c.checkBad > 0) return 'check';
   if (c && c.paused) return 'paused';
-  if (c && c.off > 0 && c.autos > 0) return 'off';
+  if (c && ((c.off > 0 && c.autos > 0) || c.na > 0)) return 'off';
   return null;
 }
 

@@ -88,6 +88,16 @@
   isn't stored.
 - **Replace and saved checks.** Replacing a with b in a check that already held both made it one, silently: b's
   starting state won and a's expectation moved onto b. Such a check is now left as it is and listed to record again.
+- **"As saved" only when it is.** An automation added since the version and turned off was counted as the version
+  having it off. It now makes the function **Partly on**.
+- **An unavailable automation isn't counted as off.** It is left out of the count of automations off, said apart
+  ("1 unavailable") beside the function's name and on its Home card, and left alone by Pause, Resume and the choices.
+- **History's chain takes the cause at or before what it led to.** A run logged a fraction of a second after a change
+  could be taken as its cause over the run before it. One logged after is taken only when there is no other, and the
+  step says **probably**. Runs read for a function you had just left no longer land in the next one's History.
+- **Where used says what it couldn't read.** When an automation, a dashboard, what a helper reads or Node-RED's flows
+  couldn't be read, it says which, and doesn't say nothing uses it.
+- **Explain's "Use its last run" says the values are as the run ended**: a variable a step set has its last value.
 
 ### Changed
 - **Putting a snapshot back, or making a version active, in part.** When something can't be done the result is a list

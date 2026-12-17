@@ -7751,8 +7751,8 @@
  {
   "name": "timeline: the debugger takes a run after the change as its cause (0.37.0)",
   "file": "custom_components/functions_board/frontend/lib/timeline.js",
-  "find": "x.kind === 'note' || x.t > before.t + 150) continue;",
-  "replace": "x.kind === 'note') continue;",
+  "find": "      if (x.t > before.t) { if (!after && x.t <= before.t + 150 && pred(x)) after = x; continue; }",
+  "replace": "",
   "suite": "timeline",
   "expect": "of an automation's runs, the latest one before the change"
  },
@@ -8170,8 +8170,8 @@
  {
   "name": "history: a step back forgets the chain it is stepping along (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/debug.js",
-  "find": "g.chain = steps.map((x) => x.id);\n      this._renderDbg();",
-  "replace": "g.chain = [id];\n      this._renderDbg();",
+  "find": "g.chain = steps.map((x) => x.id);\n      g.guess = steps.guess || [];\n      this._renderDbg();",
+  "replace": "g.chain = [id];\n      g.guess = steps.guess || [];\n      this._renderDbg();",
   "suite": "board-regress",
   "only": "0.37.0 History: the lenses",
   "expect": "0.37.0 a row picked: what led to it is its chain"
@@ -9265,7 +9265,7 @@
  {
   "name": "phone: a function with one of its paused automations on again is still called paused (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/home.js",
-  "find": "paused: homePaused(L && L.paused, (id) => this._isOn(id)),",
+  "find": "paused: homePaused(L && L.paused, (id) => this._onOff(id)),",
   "replace": "paused: !!(L && Array.isArray(L.paused)),",
   "suite": "board-regress",
   "expect": "0.37.0 a function with an automation off is not called paused",
@@ -9274,16 +9274,16 @@
  {
   "name": "phone: paused whatever is on again (0.37.0)",
   "file": "custom_components/functions_board/frontend/lib/home.js",
-  "find": "list.length > 0 && list.every((id) => !isOn(id));",
-  "replace": "list.length > 0;",
+  "find": "  return known.length > 0 && known.every((id) => isOn(id) === false);",
+  "replace": "  return known.length > 0;",
   "suite": "home",
   "expect": "once one of those is on again"
  },
  {
   "name": "phone: a Pause that turned nothing off is a pause (0.37.0)",
   "file": "custom_components/functions_board/frontend/lib/home.js",
-  "find": "Array.isArray(list) && list.length > 0 && ",
-  "replace": "Array.isArray(list) && ",
+  "find": "  return known.length > 0 && known.every(",
+  "replace": "  return known.every(",
   "suite": "home",
   "expect": "a Pause that turned nothing off is no pause"
  },
@@ -9836,32 +9836,32 @@
  {
   "name": "off: the automations on are counted as off (0.37.0)",
   "file": "custom_components/functions_board/frontend/lib/home.js",
-  "find": "  return { n: ids.length, off: ids.filter((id) => !isOn(id)).length };",
-  "replace": "  return { n: ids.length, off: ids.filter((id) => isOn(id)).length };",
+  "find": "off: known.filter((id) => !isOn(id)).length, na:",
+  "replace": "off: known.filter((id) => isOn(id)).length, na:",
   "suite": "home",
   "expect": "how many of a function.s automations are off is counted"
  },
  {
   "name": "off: all off is said as a count (0.37.0)",
   "file": "custom_components/functions_board/frontend/lib/home.js",
-  "find": "  return off >= n ? P('home_off_all', n) : T('home_off', { k: off, n });",
-  "replace": "  return T('home_off', { k: off, n });",
+  "find": "(off >= n ? P('home_off_all', n) : T('home_off', { k: off, n }))",
+  "replace": "T('home_off', { k: off, n })",
   "suite": "home",
   "expect": "all of them off is said so"
  },
  {
   "name": "off: the count is said over paused (0.37.0)",
   "file": "custom_components/functions_board/frontend/lib/home.js",
-  "find": "  if (c && c.paused) return 'paused';\n  if (c && c.off > 0 && c.autos > 0) return 'off';",
-  "replace": "  if (c && c.off > 0 && c.autos > 0) return 'off';\n  if (c && c.paused) return 'paused';",
+  "find": "  if (c && c.paused) return 'paused';\n  if (c && ((c.off > 0 && c.autos > 0) || c.na > 0)) return 'off';",
+  "replace": "  if (c && ((c.off > 0 && c.autos > 0) || c.na > 0)) return 'off';\n  if (c && c.paused) return 'paused';",
   "suite": "home",
   "expect": "paused \\(the board.s own Pause, still in effect\\) is said over the count"
  },
  {
   "name": "off: no tag for automations off (0.37.0)",
   "file": "custom_components/functions_board/frontend/lib/home.js",
-  "find": "  if (c && c.off > 0 && c.autos > 0) return 'off';",
-  "replace": "  if (c && c.off > 0 && c.autos > 0) return null;",
+  "find": "  if (c && ((c.off > 0 && c.autos > 0) || c.na > 0)) return 'off';",
+  "replace": "  if (c && ((c.off > 0 && c.autos > 0) || c.na > 0)) return null;",
   "suite": "home",
   "expect": "some automations off is the tag when nothing else is"
  },
@@ -9885,8 +9885,8 @@
  {
   "name": "off: the header counts the automations still on (0.37.0)",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "const ids = p.ids.filter((id) => this._hass.states[id]), off = ids.filter((id) => !this._isOn(id));",
-  "replace": "const ids = p.ids.filter((id) => this._hass.states[id]), off = ids.filter((id) => this._isOn(id));",
+  "find": "const off = known.filter((id) => !this._onOff(id)), na =",
+  "replace": "const off = known.filter((id) => this._onOff(id)), na =",
   "suite": "board-regress",
   "only": "0.37.0 How many automations are off",
   "expect": "one turned off \\(in Home Assistant, not by the board\\)"
@@ -9894,8 +9894,8 @@
  {
   "name": "off: the list of which are off has no heading (0.37.0)",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "data: { k: id } })), T('off_menu'));",
-  "replace": "data: { k: id } })));",
+  "find": "data: { k: id } }))), T('off_menu'));",
+  "replace": "data: { k: id } }))));",
   "suite": "board-regress",
   "only": "0.37.0 How many automations are off",
   "expect": "the count opens a list of which are off"
@@ -9912,8 +9912,8 @@
  {
   "name": "off: the Home card's tag is amber (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/home.js",
-  "find": "      if (t === 'off') return tag(esc(offWords(c.off, c.autos)), 'neutral');",
-  "replace": "      if (t === 'off') return tag(esc(offWords(c.off, c.autos)), 'amber');",
+  "find": "      if (t === 'off') return tag(esc(offWords(c.off, c.autos, c.na)), 'neutral');",
+  "replace": "      if (t === 'off') return tag(esc(offWords(c.off, c.autos, c.na)), 'amber');",
   "suite": "board-regress",
   "only": "0.37.0 How many automations are off",
   "expect": "its Home card says the same count, in neutral"
@@ -9930,8 +9930,8 @@
  {
   "name": "off: a version tab says how many are off (0.37.0)",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "      const p = this._ver ? null : this._pauseState();\n      if (!p) return null;\n      const ids",
-  "replace": "      const p = this._pauseState();\n      if (!p) return null;\n      const ids",
+  "find": "      const p = this._ver ? null : this._pauseState();\n      if (!p) return null;\n      // (0.37.2, N46) one unavailable",
+  "replace": "      const p = this._pauseState();\n      if (!p) return null;\n      // (0.37.2, N46) one unavailable",
   "suite": "board-regress",
   "only": "0.37.0 How many automations are off",
   "expect": "a version tab says nothing of it"
@@ -10716,7 +10716,7 @@
  {
   "name": "pause: paused whenever a Pause is remembered (0.37.0)",
   "file": "custom_components/functions_board/frontend/lib/home.js",
-  "find": "back.length && back.length === paused.filter((k) => k in now).length ? 'paused'",
+  "find": "back.length && back.length === paused.filter((k) => ids.includes(k)).length ? 'paused'",
   "replace": "Array.isArray(paused) && paused.length ? 'paused'",
   "suite": "home",
   "expect": "one turned back on by hand since"
@@ -12305,5 +12305,90 @@
   "suite": "board-regress",
   "only": "0.37.2 a saved check",
   "expect": "captures what it read off the board"
+ },
+ {
+  "name": "home: an off automation the version doesn't have is as saved (0.37.2, N04)",
+  "file": "custom_components/functions_board/frontend/lib/home.js",
+  "find": " && off.every((k) => k in ref);",
+  "replace": ";",
+  "suite": "home",
+  "expect": "N04"
+ },
+ {
+  "name": "home: an unavailable automation is counted as off (0.37.2, N46)",
+  "file": "custom_components/functions_board/frontend/lib/home.js",
+  "find": "ids = all.filter((k) => now[k] === true || now[k] === false);",
+  "replace": "ids = all;",
+  "suite": "home",
+  "expect": "N46"
+ },
+ {
+  "name": "home: the Home card counts an unavailable automation as off (0.37.2, N46)",
+  "file": "custom_components/functions_board/frontend/lib/home.js",
+  "find": "known = ids.filter((id) => isOn(id) != null);",
+  "replace": "known = ids;",
+  "suite": "home",
+  "expect": "N46"
+ },
+ {
+  "name": "home: an unavailable one is still paused (0.37.2, N46)",
+  "file": "custom_components/functions_board/frontend/lib/home.js",
+  "find": "const known = Array.isArray(list) ? list.filter((id) => isOn(id) != null) : [];",
+  "replace": "const known = Array.isArray(list) ? list : [];",
+  "suite": "home",
+  "expect": "N46"
+ },
+ {
+  "name": "off: the header counts an unavailable automation as off (0.37.2, N46)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "known = ids.filter((id) => this._onOff(id) != null);\n",
+  "replace": "known = ids;\n",
+  "suite": "board-regress",
+  "expect": "N46",
+  "only": "0.37.2 on and off"
+ },
+ {
+  "name": "off: Pause takes in an unavailable automation (0.37.2, N46)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "ids: Object.keys(now).filter((k) => now[k] != null), ref, label",
+  "replace": "ids: Object.keys(now), ref, label",
+  "suite": "board-regress",
+  "expect": "N46",
+  "only": "0.37.2 on and off"
+ },
+ {
+  "name": "timeline: a cause a moment after isn't said as a guess (0.37.2, N33)",
+  "file": "custom_components/functions_board/frontend/lib/timeline.js",
+  "find": "    if (after) guess.push(after.id);\n",
+  "replace": "",
+  "suite": "timeline",
+  "expect": "N33"
+ },
+ {
+  "name": "history: a guessed step isn't said as probably (0.37.2, N33)",
+  "file": "custom_components/functions_board/frontend/ui/debug.js",
+  "find": "guess ? T('hist_probably', { what: main }) : main",
+  "replace": "main",
+  "suite": "board-regress",
+  "expect": "N33",
+  "only": "0.37.2 on and off"
+ },
+ {
+  "name": "history: runs read for a function left land in the next one's (0.37.2)",
+  "file": "custom_components/functions_board/frontend/ui/debug.js",
+  "find": "        if (this._dbg !== g || !g.rec) return;\n        const from = g.since - g.back;",
+  "replace": "        const from = g.since - g.back;",
+  "suite": "board-regress",
+  "expect": "for a function left",
+  "only": "0.37.2 on and off"
+ },
+ {
+  "name": "where used: says nothing of what it couldn't read (0.37.2, N51)",
+  "file": "custom_components/functions_board/frontend/ui/tools.js",
+  "find": "const unread = read.looked && !read.looked.complete ?",
+  "replace": "const unread = false ?",
+  "suite": "board-regress",
+  "expect": "more may use it",
+  "only": "0.37.1 Home health: a helper the integration"
  }
 ]

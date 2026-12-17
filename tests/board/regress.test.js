@@ -7014,7 +7014,7 @@ test('0.37.0 the board opens on Home: a card per function, what needs you first;
   check('0.37.0 ... and that look made no page, kept no look of the page\'s own, and read no template (not counted, not asked)', (await el(page, (b) => !b._hh && b._hhSum.full === false && b._hhSum.n.tpl === null)) && !fake.calls.some((c) => c.type === 'functions_board/template_parse'), fake.calls.filter((c) => /template/.test(c.type || '')).length);
   // what needs you first: a paused function goes ahead of the quiet ones, wearing its tag
   const last = home.cards[home.cards.length - 1];
-  await el(page, (b, name) => { const lid = b._data.functions.find((l) => b._labelMap.get(l).name === name); const auto = b._ents.find((e) => (e.labels || []).includes(lid) && e.entity_id.startsWith('automation.')).entity_id, isOn = b._isOn.bind(b); b._isOn = (id) => id !== auto && isOn(id); b._data.layouts[lid] = Object.assign({}, b._data.layouts[lid], { paused: [auto] }); b._renderList(); }, last);
+  await el(page, (b, name) => { const lid = b._data.functions.find((l) => b._labelMap.get(l).name === name); const auto = b._ents.find((e) => (e.labels || []).includes(lid) && e.entity_id.startsWith('automation.')).entity_id, isOn = b._isOn.bind(b), onOff = b._onOff.bind(b); b._isOn = (id) => id !== auto && isOn(id); b._onOff = (id) => (id === auto ? false : onOff(id)); b._data.layouts[lid] = Object.assign({}, b._data.layouts[lid], { paused: [auto] }); b._renderList(); }, last);
   const first = await el(page, (b) => { const c = b._$.page.querySelector('.hcard'); return { name: c.querySelector('.hcn').textContent, tag: (c.querySelector('.fbtag') || {}).textContent }; });
   check('0.37.0 a paused function\'s card (the board\'s Pause turned its automation off, and it still is) comes first, tagged Paused', first.name === last && first.tag === 'Paused', { first, last });
   // a card opens its function, at its address; Back is Home again, Forward the function
@@ -8702,16 +8702,17 @@ test('0.37.0 On a phone: Board | List and Undo stay in sight, a row\'s words kee
   await el(page, (b) => b._closeDrawer());
   // paused: only the board's own Pause, still in effect
   const pz = await el(page, (b, l) => {
-    const autos = [...b._model.nodes.values()].filter((n) => n.kind === 'member' && n.domain === 'automation').map((n) => n.key), L = b._layout(l), was = L.paused, isOn = b._isOn.bind(b);
+    const autos = [...b._model.nodes.values()].filter((n) => n.kind === 'member' && n.domain === 'automation').map((n) => n.key), L = b._layout(l), was = L.paused, isOn = b._isOn.bind(b), onOff = b._onOff.bind(b);
     const tagOf = () => b._homeTagHtml(b._homeCard(l)).replace(/<[^>]+>/g, '');
-    const off = new Set(); b._isOn = (id) => !off.has(id) && isOn(id);
+    // (0.37.2: on, off or neither, _onOff, is what Home and the count go by)
+    const off = new Set(); b._isOn = (id) => !off.has(id) && isOn(id); b._onOff = (id) => (off.has(id) ? false : onOff(id));
     const r = {};
     r.n = autos.filter((id) => b._hass.states[id]).length; r.none = tagOf();
     off.add(autos[0]); delete L.paused; r.someOff = tagOf();
     L.paused = autos.slice(0, 2); off.add(autos[1]); r.paused = tagOf();
     off.delete(autos[1]); r.oneBack = tagOf();
     delete L.paused; autos.forEach((id) => off.add(id)); r.all = tagOf();
-    b._isOn = isOn; if (was === undefined) delete L.paused; else L.paused = was;
+    b._isOn = isOn; delete b._onOff; if (was === undefined) delete L.paused; else L.paused = was;
     return r;
   }, garage);
   check('0.37.0 a function with an automation off is not called paused: its card says how many are off; one the board\'s Pause turned off is Paused; one of those on again, it is a count again',
@@ -8730,10 +8731,10 @@ test('0.37.0 How many automations are off: a count beside the function\'s name, 
   await fake.setState(autos[0], 'off');
   const one = await until(async () => (await chip()) || null, 10000).catch(() => null);
   check('0.37.0 one turned off (in Home Assistant, not by the board): the count shows beside the name, as it happens', one === `1 of ${autos.length} automations off`, one);
-  const step = await el(page, (b, id) => { const isOn = b._isOn.bind(b), rh = b._renderHeader; let drawn = 0; b._renderHeader = function () { drawn++; return rh.call(this); };
+  const step = await el(page, (b, id) => { const isOn = b._isOn.bind(b), onOff = b._onOff.bind(b), rh = b._renderHeader; let drawn = 0; b._renderHeader = function () { drawn++; return rh.call(this); };
     const read = () => (b._$.title.querySelector('.offchip') || {}).textContent;
-    b._isOn = (x) => x !== id && isOn(x); b._renderPause(); const two = read();
-    b._isOn = isOn; b._renderPause(); const back = read(); delete b._renderHeader;
+    b._isOn = (x) => x !== id && isOn(x); b._onOff = (x) => (x === id ? false : onOff(x)); b._renderPause(); const two = read();
+    b._isOn = isOn; delete b._onOff; b._renderPause(); const back = read(); delete b._renderHeader;
     return { two, back, drawn }; }, autos[1]);
   check('0.37.0 ... kept in step with the Pause button as states change, without the header being drawn again', step.two === `2 of ${autos.length} automations off` && step.back === one && step.drawn === 0, step);
   const inVer = await el(page, (b) => { const v = b._ver; b._ver = { label: '-' }; const r = b._offState(); b._ver = v; return r; });
@@ -10289,9 +10290,62 @@ test('0.37.1 Home health: a helper the integration couldn\'t look into means not
   await el(page, (b) => { b._store.changed('reg'); return b._loadRegistries(); });
   const r = await el(page, async (b) => { const x = await b._usesRead({}); return { complete: x.looked.complete, unread: x.looked.srcUnread }; });
   check('0.37.1 a helper the integration couldn\'t look into: the read isn\'t complete (nothing can be called unused on it)', r.complete === false && r.unread === 1, r);
+  // (0.37.2, N51) Where used says what couldn't be read: nothing found isn't "nothing uses it", and found, there may be more
+  const wuSum = () => until(() => el(page, (b) => { const s = b._$.drawer.querySelector('.impact .imp-sum'); const w = b._$.drawer.querySelector('.impact .imp-unread'); return s ? { sum: s.textContent, more: w ? w.textContent : '' } : null; }), 10000);
+  await el(page, (b) => b._openImpact('cover.garage_door'));
+  const wu2 = await wuSum();
+  check('0.37.2 ... and something found: more may use it, said beside what was found', !!wu2 && /may use it too/.test(wu2.more) && /helper reads/.test(wu2.more), wu2);
+  await el(page, (b) => b._closeDrawer());
   fake.sourcesUnread = [];
   const r2 = await el(page, async (b) => { const x = await b._usesRead({}); return { complete: x.looked.complete, unread: x.looked.srcUnread }; });
   check('0.37.1 ... and with it read, it is', r2.unread === 0, r2);
+  await el(page, (b) => b._openImpact('cover.garage_door'));
+  const wu3 = await until(() => el(page, (b) => { const s = b._$.drawer.querySelector('.impact .imp-sum'); return s ? { more: !!b._$.drawer.querySelector('.impact .imp-unread') } : null; }), 10000);
+  check('0.37.2 ... and with everything read, no such line', !!wu3 && !wu3.more, wu3);
+  await ctx.close();
+});
+
+// 0.37.2: an automation that is unavailable is neither on nor off (N46); a step of History's chain found only a moment
+// after what it led to is said as probably (N33); runs read for a function left aren't put in the next one's History
+test('0.37.2 on and off leave an unavailable automation out and say it; History says probably, and keeps to its function', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  page.allowFail = (page.allowFail || []).concat([/trace\/get/]);
+  const garage = await openFn(page, /garage/i);
+  const A = 'automation.garage_left_open', st = await el(page, (b, k) => b._hass.states[k], A);
+  await fake.setState(A, 'unavailable', st.attributes);
+  await until(() => el(page, (b, k) => (b._hass.states[k].state === 'unavailable') || null, A), 5000);
+  const now = await el(page, (b, l) => { b._renderPause(); const o = b._offState(), s = b._onNow(), c = b._homeCard(l); const chip = b._$.title.querySelector('.offchip');
+    return { off: o && o.off.length, na: o && o.na.length, state: s.state, ids: s.ids.length, mode: b._pauseMode(s), chip: chip ? chip.textContent : '', card: { off: c.off, na: c.na, autos: c.autos }, tag: b._homeTagHtml(c) }; }, garage);
+  check('0.37.2 N46 an unavailable automation isn\'t counted as off: the rest on is on, Pause is offered, and Pause leaves it alone', now.off === 0 && now.na === 1 && now.state === 'on' && now.mode === 'pause' && now.ids === now.card.autos, now);
+  check('0.37.2 N46 ... it is said beside the name and on its Home card', /1 unavailable/.test(now.chip) && now.card.na === 1 && now.card.off === 0 && /1 unavailable/.test(now.tag), now);
+  await fake.setState(A, 'on', st.attributes);
+  // History: a change made by an automation whose run was logged a moment after it
+  await fbq(page, '.tools [data-act="lens"][data-v="history"]').click();
+  await until(() => el(page, (b) => (b._dbg && b._dbg.rec && !b._dbg.tracing) || null), 10000);
+  const said = await el(page, (b) => {
+    const t = Date.now() - 60000, K = 'automation.garage_start_open_timer', id = b._hass.states[K].attributes.id;
+    b._dbgAdd({ id: 'st:n33', kind: 'state', t, key: 'timer.garage_open', state: 'active', by: { kind: 'auto', key: K, text: K } });
+    b._dbgAdd({ id: 'run:n33', kind: 'run', t: t + 80, key: K, src: '', state: 'stopped', exec: 'finished', run: { domain: 'automation', item_id: id, run_id: 'n33' } });
+    b._dbgPick('st:n33');
+    const chain = b._dbg.chain.join();
+    b._dbgStep('back');
+    const bar = b._$.drawer.querySelector('.dstep');
+    return { chain, guess: b._dbg.guess, sel: b._dbgSel, bar: bar ? bar.textContent : '' };
+  });
+  check('0.37.2 N33 a run logged a moment after the change it made is its cause only as a guess, and the step says probably', said.chain === 'run:n33,st:n33' && said.sel === 'run:n33' && /probably/.test(said.bar), said);
+  // the runs read for one function, answered after another was opened, stay out of the other's History
+  const ids = await el(page, (b) => b._hass.states['automation.garage_left_open'].attributes.id);
+  fake.traces = [{ domain: 'automation', item_id: ids, run_id: 'late1', state: 'stopped', script_execution: 'finished', timestamp: { start: new Date(Date.now() - 120000).toISOString() }, trigger: 'state of cover.garage_door' }];
+  let open; fake.gates = { 'trace/list': new Promise((r) => { open = r; }) };
+  await el(page, (b) => { b._dbgTraces(); return true; });
+  await openFn(page, /morning/i);
+  await until(() => el(page, (b, g) => (b._dbg && b._dbg.label !== g && b._dbg.rec) || null, garage), 10000);
+  fake.gates = null; open();
+  await until(() => el(page, (b) => (b._dbg && !b._dbg.tracing) || null), 10000);
+  await new Promise((r) => setTimeout(r, 300));
+  const leak = await el(page, (b) => [...b._dbg.byId.values()].filter((e) => e.key && e.key.startsWith('automation.garage')).map((e) => e.id));
+  check('0.37.2 History: runs read for a function left aren\'t put in the next one\'s list', leak.length === 0, leak);
+  check('0.37.2 on and off, History: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
 

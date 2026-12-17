@@ -1551,8 +1551,9 @@ test('0.37.0 Template Studio on the real one: Home Assistant\'s own editor and p
   const x1 = await until(() => el(page, (b) => (b._tx.vars && b._tx.now && !b._tx.now.error ? { now: b._tx.now.result, note: b._tx.varsNote, vals: Object.values(b._tx.values).map((v) => v.text) } : null)), 15000).catch(() => null);
   // (the counter as it is now: an earlier test may have counted it down)
   const to = was === 'on' ? 'off' : 'on', count = Number((await states(page, ['counter.filter_countdown']))['counter.filter_countdown']);
+  // (0.37.2, N48: the note says they are the values as the run ended)
   check('0.37.0 (rc2) real HA: Use its last run gives it that run\'s trigger: the whole template and each step have their values',
-    !!x1 && x1.now === `${to} and ${(count + 1).toFixed(1)}` && /Using the values of its run at/.test(x1.note) && x1.vals.includes(to), { x1, to, count });
+    !!x1 && x1.now === `${to} and ${(count + 1).toFixed(1)}` && /Using the values its run at .+ ended with/.test(x1.note) && x1.vals.includes(to), { x1, to, count });
   await el(page, (b) => b._closeModal());
   await svc(page, 'input_boolean', 'turn_' + was, { entity_id: 'input_boolean.garage_auto_close' });
   check('0.37.0 (rc2) real HA Template Studio: no errors', page.logs.length === 0, page.logs);
