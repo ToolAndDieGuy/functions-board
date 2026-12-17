@@ -2520,6 +2520,7 @@ export const STR = {
     ver_added_moved: 'isn\'t what was reviewed any more (its entity ID is something else\'s now), so it was left',
     ver_verify_switch: 'isn\'t on or off as the version has it',
     ver_no_config: 'its answer had no config in it',
+    ver_reading_back: 'Reading back what was done…',
     snap_rs_manual: 'Not put back here',
     snap_fresh_said: 'A snapshot from {when} holds how things were before: Snapshots → Put back takes all of it back.',
     snap_fresh_note: 'A snapshot of how things are now is taken first, so all of it can be put back from Snapshots.',

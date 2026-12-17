@@ -911,9 +911,9 @@ export const versionsPart = {
       // the board as it was laid out
       if (snap.layout) { this._data.layouts[label] = Object.assign(cleanLayout(JSON.parse(JSON.stringify(snap.layout))) || {}, { view: (this._data.layouts[label] || {}).view || null }); this._save(); }
       // (0.36.6, D32) its dialog is closed only while it's the one open (another opened meanwhile stays)
-      const ours = !m.hidden && m.firstElementChild === box;
+      // (0.37.1) ... once what was done is read back: it says so meanwhile, rather than the board saying nothing
       this._verPending = null;
-      if (ours) this._closeModal();
+      if (!m.hidden && m.firstElementChild === box) val.textContent = T('ver_reading_back');
       this._store.changed('cfg:');
       this._ver = null;
       this._$.board.classList.remove('vview');
@@ -932,6 +932,7 @@ export const versionsPart = {
       const whyOf = (w) => ({ missing: T('ver_verify_missing'), differs: T('ver_verify_differs'), out: T('ver_verify_out'), switch: T('ver_verify_switch') }[w]), unmet = new Set();
       try { (await this._verVerify(label, snap, plain, map, newIds, { settle: true })).bad.forEach((x) => { unmet.add(x.k); if (!rows.some((r) => r.vk === x.k) && !res.failed.some((f) => keyOf.get(f.key) === x.k) && !(res.held || []).some((h) => keyOf.get(h.key) === x.k)) fail(name(x.k), whyOf(x.why), 'not', x.k); }); }
       catch (e) { fail(T('ver_verify_unread', { e: errText(e) })); }
+      if (!m.hidden && m.firstElementChild === box) this._closeModal();
       if (failed.length) errs.push(T('ver_not_active'));
       else {
         try { await this._ws({ type: 'functions_board/version_active', label, version_id: v.id, print: verPrint(await this._verSnapshot(label)), client: this._client() }); }
