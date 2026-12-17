@@ -1,6 +1,24 @@
 # Changelog
 
-## 0.37.0rc3 (2026-12-16)
+## 0.37.0 (2026-12-16)
+
+**The board, rebuilt around how it is used.** Nothing changes in what it does to your home: a function is still a
+label, your automations are still Home Assistant's, and every change still goes through Home Assistant's own APIs with
+Undo and a snapshot. What changes is where everything is. Coming from 0.36:
+
+- **It opens on Home**: a card for each function with what needs you first, what's worth a look across the whole
+  home, and the automations and scripts no function has yet.
+- **The tools are pages** with addresses of their own (Home health, Labels, Snapshots, Replace, Sort into functions,
+  Template Studio), in the left column. The browser's Back works.
+- **A function is a board or a list.** The list is what a phone opens on.
+- **Four lenses in the toolbar: Now, History, Sandbox, Versions.** Runs, Debug and Why? are History, on one timeline.
+- **Selecting a piece opens its panel**: Overview, Edit, History, Uses. The bar that floated on a box is gone.
+- **Edit** (it was Tune) changes values in place and opens any step in Home Assistant's own editor, right there.
+- **The sandbox** asks one thing at a time, and on a phone leaves the board in sight.
+- **Versions remember which automations are on.** Pause, Resume and **Partly on** go by that.
+- **Home health** also finds templates that haven't been true in a week or a month.
+
+Restart Home Assistant after updating. Everything below is the detail, newest first.
 
 ### Added
 - **Sandbox: move a number over time.** A sensor or number goes to a value over 10 minutes to 12 hours, in ten steps
