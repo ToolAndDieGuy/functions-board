@@ -104,6 +104,20 @@ function pretendWriter(o = {}) {
   check('apply: an entity id taken since by another: its settings go back on under the id it has now', r.failed.length === 0 && calls.length === 2 && calls[0].new_entity_id === 'input_boolean.guest_mode' && calls[1].entity_id === 'input_boolean.guest_mode_2' && !('new_entity_id' in calls[1]) && calls[1].name === 'Guests', { r, calls });
   check('apply (0.37.1): ... and it is said: the helper came back under another entity id', r.notes.length === 1 && r.notes[0].why === 'id_taken' && r.notes[0].id === 'input_boolean.guest_mode' && r.notes[0].now === 'input_boolean.guest_mode_2', r.notes);
 })();
+// (0.37.3) an automation made again comes back under the entity id Home Assistant gives it; its own is asked back with
+// its settings, and when that id was taken in the meantime the settings still go back on, under the id it has now
+(async () => {
+  const target = { 'automation:automation.door': { dom: 'automation', entity_id: 'automation.door', id: '3003', cfg: { id: '3003', alias: 'Door' } },
+    'entity:automation.door': { entity_id: 'automation.door', platform: 'automation', unique_id: '3003', name: 'Front door', icon: null, area_id: null, labels: [], categories: {} } };
+  const calls = [];
+  const w = {
+    saveConfig: () => Promise.resolve({}),
+    find: (t) => Promise.resolve([{ entity_id: 'automation.door_2', platform: 'automation', unique_id: '3003' }].find(t) || null),
+    registry: (reg, op, data, o) => { calls.push(Object.assign({}, data)); return data.new_entity_id ? (o && 'fallback' in o ? Promise.resolve(o.fallback) : Promise.reject(new Error('taken'))) : Promise.resolve({}); },
+  };
+  const r = await restoreApply(restorePlan(target, {}), w);
+  check('apply (0.37.3): an automation made again whose entity id was taken meanwhile: its settings go back on under the id it has now', r.failed.length === 0 && calls.length === 2 && calls[0].new_entity_id === 'automation.door' && calls[1].entity_id === 'automation.door_2' && !('new_entity_id' in calls[1]) && calls[1].name === 'Front door', { r, calls });
+})();
 
 // 0.22.2: a scene made in the UI is registered by the 'homeassistant' platform: gone and saved again, its registry
 // settings go back on (they were skipped, as if it were a helper nothing had made again)

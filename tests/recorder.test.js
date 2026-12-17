@@ -308,7 +308,9 @@ function home() {
     await r.service('automation', 'turn_off', {}, { entity_id: ['automation.x', 'automation.z'] });
     const ok = await r.unchanged('undo');
     await r.undo();
-    check('automations turned off: one unavailable isn\'t a change somewhere else, and only the others go back', ok && h.states['automation.x'].state === 'on' && !h.calls.some((c) => c[1] === 'turn_on' && c[2].includes('automation.z')), { ok, calls: h.calls });
+    // (0.37.3) nor one that didn't switch: it was neither on nor off, so it was never asked to be (Pause said it partly)
+    const sw = r.switches[0] || { not: ['?'] };
+    check('automations turned off: one unavailable isn\'t a change somewhere else, and only the others go back', ok && h.states['automation.x'].state === 'on' && !h.calls.some((c) => c[1] === 'turn_on' && c[2].includes('automation.z')) && sw.not.length === 0, { ok, calls: h.calls, sw });
   }
   {
     const h = home(), r = h.rec();
