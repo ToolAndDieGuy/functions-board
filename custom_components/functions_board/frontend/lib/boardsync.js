@@ -19,18 +19,20 @@ export function mergeFunctions(base, mine, now) {
   return out.concat(added.filter((x) => !out.includes(x)));
 }
 // checks by id: added, added; taken out or changed, unless another board changed it meanwhile (then theirs stays, in
-// ids). → { list, ids }
+// ids). (0.37.1, N05) One this board changed that another board deleted meanwhile: the change wins and the check is
+// back (the maintainer's call: "you can always just delete it again"), and it is named in `back` so the person
+// who changed it is told, where it came back without a word. → { list, ids, back }
 export function mergeChecks(base, mine, now) {
   const by = (xs) => new Map(xs.filter((c) => c && typeof c.id === 'string').map((c) => [c.id, c])), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-  const b = by(base), m = by(mine), n = by(now), out = new Map(n), ids = new Set();
+  const b = by(base), m = by(mine), n = by(now), out = new Map(n), ids = new Set(), back = [];
   m.forEach((c, id) => {
     if (!b.has(id)) { if (!out.has(id)) out.set(id, c); return; }
     if (same(c, b.get(id))) return;
-    if (n.has(id) && !same(n.get(id), b.get(id))) ids.add(id); else out.set(id, c);
+    if (n.has(id) && !same(n.get(id), b.get(id))) ids.add(id); else { if (!n.has(id)) back.push(id); out.set(id, c); }
   });
   b.forEach((c, id) => { if (m.has(id)) return; if (n.has(id) && !same(n.get(id), c)) ids.add(id); else out.delete(id); });
   const order = now.map((c) => c.id).filter((id) => out.has(id)).concat([...m.keys()].filter((id) => out.has(id) && !n.has(id)));
-  return { list: order.map((id) => out.get(id)), ids: [...ids].sort() };
+  return { list: order.map((id) => out.get(id)), ids: [...ids].sort(), back: back.sort() };
 }
 const checksOf = (raw) => (Array.isArray(raw) ? raw : []).slice(0, 50).map(cleanCheck).filter(Boolean);
 
@@ -165,7 +167,7 @@ export class BoardSync {
   _job(p, undo) { return p.catch((e) => { undo(); throw e; }); }
   // (0.36.5, B06) the functions list and each function's checks are written with the revision this board read: one
   // saved by another board since is answered with what's stored, and this board's own changes (since what it last had)
-  // are put on that and written again. conflicts: { kind: 'functions' } or { kind: 'checks', label, ids }
+  // are put on that and written again. conflicts: { kind: 'functions' } or { kind: 'checks', label, ids, back }
   async _writeFns(d, fj, was, conflicts) {
     let mine = JSON.parse(fj), r = null, merged = false;
     const base = was != null ? JSON.parse(was) : null;
@@ -195,7 +197,7 @@ export class BoardSync {
   async _writeChecks(d, label, j, was, conflicts) {
     if (j == null) this.last.checks.delete(label); else this.last.checks.set(label, j);
     this.flying.add('c:' + label);
-    let mine = j == null ? [] : JSON.parse(j), r = null, ids = [], merged = false;
+    let mine = j == null ? [] : JSON.parse(j), r = null, ids = [], back = [], merged = false;
     const base = was == null ? [] : JSON.parse(was);
     // (0.36.7, C03) as for the list: the conflict's revision is this board's only once a write has landed
     let rev = this.checkRevs[label] != null || this.checkRevsKnown ? this.checkRevs[label] || 0 : null;
@@ -204,7 +206,7 @@ export class BoardSync {
         r = await this.link.ask(Object.assign({ type: 'functions_board/set_checks', label, checks: mine, client: this.client() }, rev != null ? { rev } : {}));
         if (!(r && r.conflict)) break;
         rev = r.rev;
-        ({ list: mine, ids } = mergeChecks(base, j == null ? [] : JSON.parse(j), checksOf(r.checks)));
+        ({ list: mine, ids, back } = mergeChecks(base, j == null ? [] : JSON.parse(j), checksOf(r.checks)));
         merged = true;
       }
       if (r && r.conflict) throw Object.assign(new Error('the checks kept changing on another board'), { code: 'still_changing' });
@@ -219,8 +221,8 @@ export class BoardSync {
       d.checks = d.checks || {};
       const now = d.checks[label] && d.checks[label].length ? JSON.stringify(d.checks[label]) : null;
       if (now === j) { if (mine.length) d.checks[label] = mine; else delete d.checks[label]; }
-      conflicts.push({ kind: 'checks', label, ids });
-    }
+      conflicts.push({ kind: 'checks', label, ids, back });
+    } else if (merged && back.length) conflicts.push({ kind: 'checks', label, ids, back });  // (what was stored is this board's own list: only the word)
   }
   async _writeLayout(d, label, j, was, conflicts) {
     if (j == null) this.last.layouts.delete(label); else this.last.layouts.set(label, j);

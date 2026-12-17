@@ -10139,3 +10139,155 @@ test('0.37.1 Make active: a config edited in the moment before it is written is 
   check('0.37.1 nothing unknown asked (the moment before a write)', fake.unknown.length === 0, fake.unknown);
   await ctx.close();
 });
+
+// ---- 0.37.1: Replace, when not everything can be read; and a snapshot of now before it writes (N09)
+const repNew = async (fake) => {
+  await fake.setState('cover.garage_door_new', 'closed', { friendly_name: 'Garage Door New' });
+  fake.entities.set('cover.garage_door_new', { entity_id: 'cover.garage_door_new', unique_id: 'garage_door_new', platform: 'demo', name: null, original_name: 'Garage Door New', labels: [], categories: {}, area_id: null, device_id: null, disabled_by: null, hidden_by: null, entity_category: null, icon: null, id: 'ent_garage_new', has_entity_name: false, options: {}, config_entry_id: null, translation_key: null, created_at: Date.now() / 1000, modified_at: Date.now() / 1000 });
+};
+test('0.37.1 Replace: what couldn\'t be read is listed by hand as that, never passed over or called YAML; every helper is asked about, past 500', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  page.allowFail = [/config\/automation\/config/, /automation\/config/, /functions_board\/sources/];
+  await setMode(page, 'full');
+  await repNew(fake);
+  // 600 YAML template helpers, the last of which reads the garage door; and one the integration couldn't look into
+  for (let i = 0; i < 600; i++) {
+    const id = 'sensor.fb_tpl_' + i;
+    fake.entities.set(id, { entity_id: id, unique_id: 'tpl' + i, platform: 'template', name: null, original_name: 'Tpl ' + i, labels: [], categories: {}, area_id: null, device_id: null, disabled_by: null, hidden_by: null, entity_category: null, icon: null, id: 'fbtpl' + i, has_entity_name: false, options: {}, config_entry_id: null, translation_key: null });
+    fake.states.set(id, { entity_id: id, state: '1', attributes: { friendly_name: 'Tpl ' + i }, last_changed: new Date().toISOString(), last_updated: new Date().toISOString(), context: { id: 'c' + i } });
+  }
+  fake.sources['sensor.fb_tpl_599'] = { entities: ['cover.garage_door'], domains: [], all: false, how: 'template' };
+  fake.sourcesUnread = ['sensor.fb_tpl_7'];
+  await fake.push();
+  await el(page, (b) => { b._store.changed('reg'); return b._loadRegistries(); });
+  // one automation that names the door can't be read (its stored config, after the scan has its live one)
+  const LEFT = 'automation.garage_left_open', aid = fake.states.get(LEFT).attributes.id;
+  fake.faults = [{ how: 'dropped', on: (kind, m) => kind === 'api' && m.method === 'GET' && m.path === `config/automation/config/${aid}` }];
+  await el(page, (b) => b._repOpen({ from: 'cover.garage_door', scope: 'home' }));
+  await fbq(page, '.page .repdlg').waitFor({ timeout: 5000 });
+  await el(page, (b) => { b._repPick('rep_to_ent', 'cover.garage_door_new'); });
+  await repScanned(page);
+  const plan = await el(page, (b) => ({ items: b._rep.plan.items.map((x) => x.id), manual: b._rep.plan.manual.map((x) => [x.id, x.reason]) }));
+  const why = (id) => (plan.manual.find((x) => x[0] === id) || [])[1];
+  check('0.37.1 an automation whose stored config couldn\'t be read: listed by hand as not read (it was "defined in YAML")', why(LEFT) === 'unread' && !plan.items.includes(LEFT), plan);
+  check('0.37.1 a helper past the first 500 that reads it is found (only the first 500 were asked)', why('sensor.fb_tpl_599') === 'yaml', plan.manual.filter((x) => /fb_tpl/.test(x[0])));
+  check('0.37.1 a helper the integration couldn\'t look into is listed as not read', why('sensor.fb_tpl_7') === 'unread', plan.manual.filter((x) => /fb_tpl/.test(x[0])));
+  const text = await el(page, (b) => b._$.page.querySelector('.repdlg').innerText);
+  check('0.37.1 ... said in words', /couldn.t be read just now/.test(text), text.slice(0, 400));
+  fake.faults = [];
+  check('0.37.1 nothing unknown asked (Replace, not all read)', fake.unknown.length === 0, fake.unknown);
+  await ctx.close();
+});
+
+test('0.37.1 a snapshot of now before Replace, Make active and deleting a function with its items, said with its time', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await setMode(page, 'full');
+  const garage = await openFn(page, /garage/i);
+  await repNew(fake);
+  await fake.push();
+  await el(page, (b) => { b._store.changed('reg'); return b._loadRegistries(); });
+  const takes = () => fake.calls.filter((c) => c.kind === 'ws' && c.type === 'functions_board/snapshot_take').map((c) => c.msg.what || c.msg.reason);
+  const toast = () => el(page, (b) => (b.shadowRoot.querySelector('.toast:not([hidden])') || {}).textContent || '');
+  // an edit first: the session's first snapshot is taken for it
+  await el(page, async (b) => { const r = b._rec(); const id = b._hass.states['automation.garage_left_open'].attributes.id; const c = await b._api('GET', `config/automation/config/${id}`); await r.saveConfig('automation', id, Object.assign({}, c, { description: 'first edit' }), { on: c }); b._keep(r, { label: null, text: 'first edit' }); });
+  await fake.idle(300);
+  const n0 = takes().length;
+  // Replace: its review says one is taken; Replace takes one of now (the edit since is in it), and says when
+  await el(page, (b) => b._repOpen({ from: 'cover.garage_door', scope: 'fn' }));
+  await fbq(page, '.page .repdlg').waitFor({ timeout: 5000 });
+  await el(page, (b) => { b._repPick('rep_to_ent', 'cover.garage_door_new'); });
+  await repScanned(page);
+  const note = await el(page, (b) => !!b._$.page.querySelector('.repdlg .snapfirst'));
+  await fbq(page, '.repdlg [data-act="rep-apply"]').click();
+  await until(() => el(page, (b) => (!b._page || b._page.page !== 'replace') || null), 10000).catch(() => {});
+  const t1 = await toast();
+  check('0.37.1 Replace: the review says a snapshot is taken first; one of now is taken (the session\'s first no longer stood for it), and the message says when', note && takes().length === n0 + 1 && takes().pop() === 'replace' && /A snapshot from .+ holds how things were/.test(t1), { takes: takes(), t1 });
+  // Make active right after: what Replace wrote was heard, so another
+  await fake.idle(300);
+  const snap = await el(page, (b, l) => b._verSnapshot(l), garage);
+  const v = await ws(page, { type: 'functions_board/version_save', label: garage, name: 'Now', desc: '', snapshot: snap });
+  await el(page, async (b) => { const r = b._rec(); const id = b._hass.states['automation.garage_left_open'].attributes.id; const c = await b._api('GET', `config/automation/config/${id}`); await r.saveConfig('automation', id, Object.assign({}, c, { description: 'second edit' }), { on: c }); b._keep(r, { label: null, text: 'second edit' }); });
+  await fake.idle(300);
+  const n1 = takes().length;
+  await el(page, (b, id) => b._verRestore(id), v.id);
+  await fbq(page, '.modal .vrdlg').waitFor({ timeout: 15000 }).catch(() => {});
+  const note2 = await el(page, (b) => !!b._$.modal.querySelector('.vrdlg .snapfirst'));
+  await fbq(page, '.modal [data-act="ver-restore-go"]').click({ timeout: 5000 }).catch(() => {});
+  await until(() => el(page, (b) => b._$.modal.hidden || null), 20000).catch(() => {});
+  const t2 = await toast();
+  check('0.37.1 Make active: said in its dialog, a snapshot of now taken, and its time in the message', note2 && takes().slice(n1).includes('version.restore') && /A snapshot from/.test(t2), { takes: takes().slice(n1), t2 });
+  // deleting the function with its items
+  const n2 = takes().length;
+  await el(page, (b, l) => b._deleteFnDialog(l, true), garage);
+  await fbq(page, '.modal [data-act="del-go"]').waitFor({ timeout: 10000 });
+  const note3 = await el(page, (b) => !!b._$.modal.querySelector('.snapfirst'));
+  await el(page, (b) => b._deleteGo());
+  await until(() => el(page, (b, l) => (!b._data.functions.includes(l) ? true : null), garage), 15000).catch(() => {});
+  const t3 = await toast();
+  check('0.37.1 deleting a function with its items: said in its dialog, a snapshot of now taken first, and its time in the message', note3 && takes().slice(n2).includes('function.delete') && /A snapshot from/.test(t3), { takes: takes().slice(n2), t3 });
+  check('0.37.1 nothing unknown asked (recovery points)', fake.unknown.length === 0, fake.unknown);
+  check('0.37.1 no errors (recovery points)', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+test('0.37.1 no snapshot of now can be taken: Replace changes nothing, and says why', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  page.allowFail = [/snapshot/];
+  await setMode(page, 'full');
+  await openFn(page, /garage/i);
+  await repNew(fake);
+  await fake.push();
+  await el(page, (b) => { b._store.changed('reg'); return b._loadRegistries(); });
+  await el(page, (b) => b._repOpen({ from: 'cover.garage_door', scope: 'fn' }));
+  await fbq(page, '.page .repdlg').waitFor({ timeout: 5000 });
+  await el(page, (b) => { b._repPick('rep_to_ent', 'cover.garage_door_new'); });
+  await repScanned(page);
+  fake.faults = [{ how: 'refuse', message: 'the store is full', on: (kind, m) => kind === 'ws' && m.type === 'functions_board/snapshot_take' }];
+  const posts = () => fake.calls.filter((c) => c.kind === 'api' && c.method === 'POST').length, n = posts();
+  await fbq(page, '.repdlg [data-act="rep-apply"]').click();
+  const err = await until(() => el(page, (b) => (b._rep && b._rep.err) || null), 10000).catch(() => '');
+  check('0.37.1 no snapshot could be taken: nothing written, and it says so', posts() === n && /snapshot/.test(err || ''), { err, wrote: posts() - n });
+  fake.faults = [];
+  await ctx.close();
+});
+
+test('0.37.1 templates not true in a while: what more than 500 template sensors read is asked 500 at a time, all of it', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  const now = Date.now(), DAY = 86400000, sensors = {};
+  for (let i = 0; i < 620; i++) {
+    const id = 'binary_sensor.fb_many_' + i;
+    sensors[id] = { first: now - 40 * DAY, on: null };
+    fake.states.set(id, { entity_id: id, state: 'off', attributes: { friendly_name: 'Many ' + i }, last_changed: new Date().toISOString(), last_updated: new Date().toISOString(), context: { id: 'm' + i } });
+    fake.entities.set(id, { entity_id: id, unique_id: 'many' + i, platform: 'template', name: null, original_name: 'Many ' + i, labels: [], categories: {}, area_id: null, device_id: null, disabled_by: null, hidden_by: null, entity_category: null, icon: null, id: 'fbmany' + i, has_entity_name: false, options: {}, config_entry_id: null, translation_key: null, created_at: (now - 40 * DAY) / 1000, modified_at: (now - 40 * DAY) / 1000 });
+  }
+  fake.sources['binary_sensor.fb_many_610'] = { entities: [], domains: [], all: false, how: 'template', rule: { kind: 'template', state: '{{ false }}' } };
+  fake.tplWatch = { since: now - 40 * DAY, dismissed: {}, sensors, autos: {} };
+  fake.history = (from, to, ids) => Object.fromEntries(ids.map((id) => [id, [{ s: 'off', lu: from / 1000 }]]));
+  await fake.push();
+  await el(page, (b) => { b._store.changed('reg'); return b._loadRegistries(); });
+  const n = fake.calls.length;
+  const got = await el(page, async (b) => { const r = await b._hhTrueRead([], () => true); return r ? { n: r.list.length, sig: (r.list.find((x) => x.id === 'binary_sensor.fb_many_610') || {}).template || null } : null; });
+  const asks = fake.calls.slice(n).filter((c) => c.kind === 'ws' && c.type === 'functions_board/sources').map((c) => c.msg.entity_ids.length);
+  check('0.37.1 asked 500 at a time (one call of 620 was refused by the integration, and no sensor\'s template was read)', asks.length === 2 && asks.every((x) => x <= 500) && asks.reduce((a, b) => a + b, 0) === 620, asks);
+  check('0.37.1 ... and the template of one past the first 500 is read', !!got && got.sig === '{{ false }}', got);
+  check('0.37.1 no errors (many template sensors)', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+// 0.37.1 (N51): a helper the integration couldn't look into isn't called unused, and Home health says so
+test('0.37.1 Home health: a helper the integration couldn\'t look into means nothing is called unused, and it says what', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const T = 'sensor.fb_tpl_moved';
+  fake.entities.set(T, { entity_id: T, unique_id: 'moved1', platform: 'template', name: null, original_name: 'Moved', labels: [], categories: {}, area_id: null, device_id: null, disabled_by: null, hidden_by: null, entity_category: null, icon: null, id: 'fbmoved', has_entity_name: false, options: {}, config_entry_id: null, translation_key: null });
+  fake.states.set(T, { entity_id: T, state: '1', attributes: { friendly_name: 'Moved' }, last_changed: new Date().toISOString(), last_updated: new Date().toISOString(), context: { id: 'mv' } });
+  fake.sourcesUnread = [T];
+  await fake.push();
+  await el(page, (b) => { b._store.changed('reg'); return b._loadRegistries(); });
+  const r = await el(page, async (b) => { const x = await b._usesRead({}); return { complete: x.looked.complete, unread: x.looked.srcUnread }; });
+  check('0.37.1 a helper the integration couldn\'t look into: the read isn\'t complete (nothing can be called unused on it)', r.complete === false && r.unread === 1, r);
+  fake.sourcesUnread = [];
+  const r2 = await el(page, async (b) => { const x = await b._usesRead({}); return { complete: x.looked.complete, unread: x.looked.srcUnread }; });
+  check('0.37.1 ... and with it read, it is', r2.unread === 0, r2);
+  await ctx.close();
+});

@@ -153,6 +153,37 @@ const writes = (st) => st.calls.filter((c) => /set/.test(c));
     await sync.write(d);
     check('B06 ... and what it took in isn\'t written again', st.calls.length === n, st.calls.slice(n));
   }
+  // 0.37.1 (N05) an edit against a delete, each way round. Edited here and deleted there: the edit wins, the check
+  // is back, and it is named so the person who edited is told. Deleted here and edited there: theirs stays (as before).
+  {
+    const { mergeChecks } = require('./lib/board-lib');
+    const c = (id, name) => ({ id, name });
+    const a = mergeChecks([c('x', 'A'), c('y', 'Y')], [c('x', 'B'), c('y', 'Y')], [c('y', 'Y')]);
+    check('N05 changed here, deleted on another board: the change is kept (the check is back), and named', a.list.map((k) => k.id + ':' + k.name).sort().join() === 'x:B,y:Y' && a.back.join() === 'x' && a.ids.length === 0, a);
+    const b = mergeChecks([c('x', 'A')], [], [c('x', 'B')]);
+    check('N05 deleted here, changed on another board: theirs stays, and is named as theirs', b.list.length === 1 && b.list[0].name === 'B' && b.ids.join() === 'x' && b.back.length === 0, b);
+    const dd = mergeChecks([c('x', 'A')], [], []);
+    check('N05 deleted on both: gone, nothing to say', dd.list.length === 0 && dd.ids.length === 0 && dd.back.length === 0, dd);
+    const un = mergeChecks([c('x', 'A')], [c('x', 'A')], []);
+    check('N05 not changed here, deleted there: it stays deleted', un.list.length === 0 && un.back.length === 0, un);
+    // through the sync: the conflict carries it, also when what is stored in the end is this board's own list
+    const { st, sync } = pretend();
+    const loaded = await sync.load(), d = loaded.data;
+    sync.markSaved(d);
+    const chk = (id, name) => ({ id, name: name || 'C ' + id, at: 1, start: {}, items: [], steps: [{ op: 'next' }], answers: [], expect: [{ k: 'ran', id: 'automation.x' }] });
+    d.checks = { garage: [chk('k1'), chk('k2')] };
+    await sync.write(d);
+    st.checks.garage = [chk('k2')]; st.checkRevs.garage++;  // another board deleted k1
+    d.checks.garage = [chk('k1', 'Edited here'), chk('k2')];
+    const out = await sync.write(d);
+    const told = out.find((x) => x.kind === 'checks');
+    check('N05 through the sync: the edit is stored, and the board is told which check came back', st.checks.garage.some((k) => k.id === 'k1' && k.name === 'Edited here') && !!told && told.back.join() === 'k1' && told.ids.length === 0, { stored: st.checks.garage.map((k) => k.id + ':' + k.name), out });
+    // ... also when what ends up stored is exactly this board's own list (nothing to take in, only the word)
+    st.checks.garage = [chk('k2')]; st.checkRevs.garage++;  // deleted there again
+    d.checks.garage = [chk('k2'), chk('k1', 'Edited again')];
+    const out2 = await sync.write(d), told2 = out2.find((x) => x.kind === 'checks');
+    check('N05 ... also when what is stored in the end is this board\'s own list', st.checks.garage.map((k) => k.id).join() === 'k2,k1' && !!told2 && told2.back.join() === 'k1', { stored: st.checks.garage.map((k) => k.id), out2 });
+  }
 
   // ---- 0.36.7 (C02, C03): a save that fails, and a conflict whose merged write fails
   {

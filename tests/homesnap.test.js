@@ -9,6 +9,7 @@ function pretend(o = {}) {
   const answer = (kind, a) => {
     if (kind === 'ws') {
       const m = a[0];
+      if (o.ws) { const own = o.ws(m); if (own !== undefined) return own; }
       if (m.type === 'automation/config') return m.entity_id === 'automation.yaml_one' ? null : { config: { id: '1001', alias: 'Garage left open' } };
       if (m.type === 'script/config') return { config: { alias: 'Morning', sequence: [] } };
       if (m.type === 'input_boolean/list') return [{ id: 'guest_mode', name: 'Guest mode' }];
@@ -21,6 +22,9 @@ function pretend(o = {}) {
     }
     if (kind === 'api') {
       if (o.failApi && o.failApi(a[1])) throw Object.assign(new Error('no answer in 60 s'), { code: 'timeout' });
+      // (0.37.1) a test's own answer for a path (undefined: the usual one)
+      const own = o.api ? o.api(a[1]) : undefined;
+      if (own !== undefined) return own;
       if (a[1].startsWith('config/scene/config/')) return { id: 'evening', name: 'Evening', entities: {} };
       if (a[1] === 'config/automation/config/1001') return { id: '1001', alias: 'Garage left open' };
       if (a[1] === 'config/script/config/morning') return { alias: 'Morning', sequence: [] };
@@ -44,9 +48,9 @@ function pretend(o = {}) {
     { entity_id: 'scene.evening', platform: 'homeassistant', unique_id: 'evening' },
     { entity_id: 'light.kitchen', platform: 'hue' },
     { entity_id: 'script.left_over', platform: 'script', unique_id: 'left_over' },
-  ].concat(Array.from({ length: o.many || 0 }, (_, i) => ({ entity_id: 'automation.a' + i, platform: 'automation', unique_id: 'a' + i })));
+  ].concat(o.extra || []).concat(Array.from({ length: o.many || 0 }, (_, i) => ({ entity_id: 'automation.a' + i, platform: 'automation', unique_id: 'a' + i })));
   const clock = { t: 1000 };
-  return { calls, live, clock, snaps: new HomeSnapshots(link, Object.assign({ ok: () => o.ok !== false, entities: () => ents, loaded: (id) => id !== 'script.left_over', now: () => clock.t }, o.state ? { state: o.state, probe: o.probe } : {})) };
+  return { calls, live, clock, snaps: new HomeSnapshots(link, Object.assign({ ok: () => o.ok !== false, entities: () => ents, loaded: (id) => id !== 'script.left_over' && !(o.notLoaded || []).includes(id), now: () => clock.t }, o.state ? { state: o.state, probe: o.probe } : {})) };
 }
 const refused = async (p) => { try { await p; return null; } catch (e) { return e; } };
 
@@ -206,6 +210,77 @@ const refused = async (p) => { try { await p; return null; } catch (e) { return 
       e && e.code === 'no_snapshot' && e.cause && e.cause.code === 'incomplete' && !sent.includes('functions_board/snapshot_take'), { e: e && e.message, sent });
     const e2 = await refused(snaps.take('named', { name: 'x' }));
     check('D01 ... a named one too', e2 && e2.code === 'incomplete', e2 && e2.message);
+  }
+  // ---- 0.37.1 (N47): the edges of reading a whole home
+  {
+    // one switched off in Home Assistant's registry: no state, its config in the file all the same
+    const off = { entity_id: 'automation.switched_off', platform: 'automation', unique_id: 'off1', disabled_by: 'user' };
+    const { snaps } = pretend({ extra: [off], notLoaded: ['automation.switched_off'], api: (p) => (p === 'config/automation/config/off1' ? { id: 'off1', alias: 'Switched off' } : undefined) });
+    const items = await snaps.gather();
+    check('N47 an automation switched off in the registry (no state) is read too: its config is in the file, and a put-back may write it', !!items['automation:automation.switched_off'] && items['automation:automation.switched_off'].cfg.alias === 'Switched off' && !items['script:script.left_over'], Object.keys(items));
+  }
+  {
+    // an answer that isn't the shape asked for is a read that failed, not "there, with nothing in it"
+    const a = pretend({ api: (p) => (p === 'config/automation/config/1001' ? ['not', 'a', 'config'] : undefined) });
+    await a.snaps.gather();
+    const e = await refused(a.snaps.take('named', { name: 'x' }));
+    check('N47 a config that comes back as something else than a config: a read that failed (named, and no snapshot is taken on it)', a.snaps.missed.join() === 'automation.garage_left_open' && e && e.code === 'incomplete', { missed: a.snaps.missed, e: e && e.code });
+    const b = pretend({ ws: (m) => (m.type === 'timer/list' ? { not: 'a list' } : undefined) });
+    await b.snaps.gather();
+    check('N47 a helper list that isn\'t a list: the same', b.snaps.missed.join() === 'timer helpers', b.snaps.missed);
+    const c = pretend({ ws: (m) => (m.type === 'timer/list' ? [{ id: 't1', name: 'T' }, { name: 'no id' }] : undefined) });
+    const items = await c.snaps.gather();
+    check('N47 ... nor one with a helper that has no id (it was left out without a word, and the rest kept)', c.snaps.missed.join() === 'timer helpers' && !items['helper:timer:t1'], { missed: c.snaps.missed, keys: Object.keys(items).filter((k) => k.startsWith('helper:timer')) });
+  }
+  {
+    // two reads at once: what one missed isn't the other's
+    let bad = 0;
+    for (let i = 0; i < 20; i++) {
+      let n = 0;
+      const { snaps } = pretend({ slow: i % 2 === 0, failApi: (p) => p === 'config/automation/config/1001' && (n++ === 0 || n === 3) });
+      // the first asks for it twice (the read, then again) and misses both times only when its calls are the 1st and 3rd
+      const [x, y] = await Promise.all([snaps.current().then(() => 'ok', (e) => e.code), snaps.current().then(() => 'ok', (e) => e.code)]);
+      if (!['ok', 'incomplete'].includes(x) || !['ok', 'incomplete'].includes(y)) bad++;
+      if (x === 'ok' && y === 'ok' && n < 4) bad++;
+    }
+    check('N47 two reads of what is there now, at once: each answers for what it read itself', bad === 0, bad);
+  }
+  {
+    // a change heard while it is being read: read once more, so the snapshot isn't half of each
+    let alias = 'Before the edit', reads = 0, s2 = null;
+    const made = pretend({ api: (p) => { if (p !== 'config/automation/config/1001') return undefined; const v = { id: '1001', alias }; if (reads++ === 0) { alias = 'After the edit'; s2.heard(); } return v; } });
+    s2 = made.snaps;
+    await s2.take('named', { name: 'x' });
+    const part = made.calls.filter((c) => c.kind === 'ws' && c.a[0].type === 'functions_board/snapshot_part').map((c) => c.a[0].items).reduce((a, b) => Object.assign(a, b), {});
+    check('N47 a change heard while a snapshot is read: it is read once more, and holds what is there after', reads === 2 && part['automation:automation.garage_left_open'].cfg.alias === 'After the edit', { reads, alias: (part['automation:automation.garage_left_open'] || {}).cfg });
+    reads = 0; alias = 'Quiet';
+    const quiet = pretend({ api: (p) => (p === 'config/automation/config/1001' ? (reads++, { id: '1001', alias }) : undefined) });
+    await quiet.snaps.take('named', { name: 'y' });
+    check('N47 ... and with nothing heard, it is read once', reads === 1, reads);
+  }
+  // ---- 0.37.1 (N09): a recovery point before a big batch
+  {
+    const { snaps, calls } = pretend({ state: () => 'yes' });
+    const takes = () => calls.filter((c) => c.kind === 'ws' && c.a[0].type === 'functions_board/snapshot_take').length;
+    const a = await snaps.fresh('replace');
+    check('N09 fresh: with none taken, one is taken now (and when)', takes() === 1 && a && a.kept === false && a.at === 1000, { a, takes: takes() });
+    const b = await snaps.fresh('replace');
+    check('N09 fresh: nothing heard to change since, the newest stands (however young)', takes() === 1 && b.kept === true && b.at === 1000, b);
+    snaps.heard();
+    const c = await snaps.fresh('version.restore');
+    check('N09 fresh: anything heard since, another is taken, however young the last (the session\'s first no longer stands for it)', takes() === 2 && c.kept === false, { c, takes: takes() });
+    const last = calls.filter((x) => x.kind === 'ws' && x.a[0].type === 'functions_board/snapshot_take').pop().a[0];
+    check('N09 ... with its cause', last.reason === 'write' && last.what === 'version.restore', last);
+  }
+  {
+    const none = pretend({ state: () => 'no' });
+    check('N09 fresh: where no snapshots are kept, none (and the batch goes on)', (await none.snaps.fresh('replace')) === null);
+    const bad = pretend({ state: () => 'yes', failApi: (p) => p === 'config/automation/config/1001' });
+    const e = await refused(bad.snaps.fresh('replace'));
+    check('N09 fresh: one that can\'t be taken refuses the batch (no_snapshot)', e && e.code === 'no_snapshot', e && e.message);
+    const unk = pretend({ state: () => 'unknown', probe: async () => 'unknown' });
+    const e2 = await refused(unk.snaps.fresh('replace'));
+    check('N09 fresh: not known whether one can be kept: refused', e2 && e2.code === 'no_snapshot', e2 && e2.message);
   }
   {
     // (0.36.2, D31) not known whether snapshots can be kept: asked again before the write; still not known, refused

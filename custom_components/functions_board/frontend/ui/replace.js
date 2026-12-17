@@ -1,4 +1,4 @@
-import { EXACT_RE, P, REGID_RE, T, analyze, applyChanges, btn, canon, page, dialogFoot, errText, esc, field, ghostDeviceRefs, replaceInChecks, replaceInConfig, replaceInLayout, replaceInText, row, section, seg, suggestDeviceMapping, suggestReplacements, tag } from '../lib/index.js';
+import { isNotFound, EXACT_RE, P, REGID_RE, T, analyze, applyChanges, btn, canon, page, dialogFoot, errText, esc, field, ghostDeviceRefs, replaceInChecks, replaceInConfig, replaceInLayout, replaceInText, row, section, seg, suggestDeviceMapping, suggestReplacements, tag } from '../lib/index.js';
 
 // 0.20.1: helpers set up in Settings whose options name entities (read and written through their options flow)
 const REP_HELPERS = new Set(['template', 'group', 'min_max', 'threshold', 'derivative', 'utility_meter', 'integration', 'statistics', 'switch_as_x', 'trend', 'filter', 'history_stats', 'mold_indicator', 'generic_thermostat', 'generic_hygrostat']);
@@ -491,12 +491,13 @@ export const replacePart = {
         + `<label class="chk"><input type="checkbox" name="rep_unlabel_old"${r.unlabelOld ? ' checked' : ''}${r.includeLabels ? '' : ' disabled'}><span>${T('rep_opt_unlabel')}</span></label>` : '';
       const manual = p.manual.map((it) => row({
         key: 'rm-' + it.id, cls: 'repman', title: esc(it.name),
-        sub: esc(`${it.id}${it.hits ? ' · ' + P('rep_hits_n', it.hits) : ''} · ${{ nodered: T('rep_man_nr'), dashboard: T('rep_man_dash'), setting: T('rep_man_setting'), conflict: T('rep_man_conflict', { key: (it.conflicts || []).join(', ') }) }[it.reason] || T('rep_man_yaml')}`),
+        sub: esc(`${it.id}${it.hits ? ' · ' + P('rep_hits_n', it.hits) : ''} · ${{ nodered: T('rep_man_nr'), dashboard: T('rep_man_dash'), unread: T('rep_man_unread'), setting: T('rep_man_setting'), conflict: T('rep_man_conflict', { key: (it.conflicts || []).join(', ') }) }[it.reason] || T('rep_man_yaml')}`),
         meta: tag(esc(kindLbl(it.kind))),
       })).join('');
       const out = p.outside || [];
       const outNote = out.length ? `<div class="dwarn repout" role="note"><ha-icon icon="mdi:alert-outline"></ha-icon><div><p>${esc(P('rep_outside', out.length, { fn: this._fnName(r.fn), list: out.slice(0, 4).map((id) => this._nameOf(id)).join(', ') + (out.length > 4 ? ', …' : '') }))}</p>${btn({ kind: 'text', act: 'rep-scope-home', text: T('rep_outside_go') })}</div></div>` : '';
       return `<div class="repprev">${pair}<p class="repsum">${esc(P('rep_sum_auto', autoN + boardN))}${p.manual.length ? ' · ' + esc(P('rep_sum_manual', p.manual.length)) : ''}</p>${outNote}`
+        + this._snapFreshNote()
         + (items ? `<div class="repsec"><div class="replab">${T('rep_sec_auto')}</div><p class="vnote">${T('rep_text_note')}</p>${items}</div>` : '')
         + (boardNotes.length || labelOpts ? `<div class="repsec"><div class="replab">${T('rep_sec_board')}</div>${boardNotes.length ? `<p class="hint">${esc(boardNotes.join(' · '))}</p>` : ''}${labelOpts}</div>` : '')
         + (manual ? `<div class="repsec"><div class="replab">${T('rep_sec_manual')}</div><p class="hint">${T('rep_manual_note')}</p>${manual}</div>` : '')
@@ -537,18 +538,23 @@ export const replacePart = {
         if (!live()) return;
 
         const items = [], manual = [];
+        // (0.37.1) a read that failed is said as that, never taken for "doesn't use it" or "set up in YAML": what
+        // couldn't be looked at may use what is being replaced, and is listed to look at by hand
+        const strict = (run) => run({ optional: 'told apart here: not there, or not read' }).then((v) => ({ v }), (e) => (isNotFound(e) || (e && e.code === 'config_not_found') ? { v: null } : { failed: true }));
+        const unread = (kind, id, name) => manual.push({ kind, id, name: name || this._nameOf(id), hits: 0, places: [], reason: 'unread' });
         for (let i = 0; i < logicIds.length; i++) {
           const id = logicIds[i], cfg = cfgs[i];
-          if (!cfg) continue;
+          // (one that is loaded always has a config to read: none means the read failed)
+          if (!cfg) { if (this._hass.states[id]) unread(id.startsWith('script.') ? 'script' : 'automation', id); continue; }
           const res = replaceInConfig(cfg, cfgEntityMap, deviceMap, cfgOpts);
           if (!res.changed) continue;
           const dom = id.startsWith('script.') ? 'script' : 'automation';
           const ent = this._entMap.get(id);
           const cfgId = dom === 'script' ? ((ent && ent.unique_id) || id.slice(7)) : cfg.id;
-          const probe = cfgId
-            ? await this._api('GET', `config/${dom}/config/${encodeURIComponent(cfgId)}`, undefined, { optional: 'checking whether this item is stored in the UI or in YAML', fallback: null })
-            : null;
+          const got = cfgId ? await strict((o) => this._api('GET', `config/${dom}/config/${encodeURIComponent(cfgId)}`, undefined, o)) : { v: null };
           if (!live()) return;
+          if (got.failed) { unread(dom, id); continue; }
+          const probe = got.v;
           if (probe && typeof probe === 'object') {
             const pRes = replaceInConfig(probe, cfgEntityMap, deviceMap, cfgOpts);
             // (0.36.3, D06) two keys made one with different values: not written, listed to change by hand
@@ -584,11 +590,21 @@ export const replacePart = {
         // their options flow, 0.20.1 for all but template), YAML ones flagged by what they read
         const hlpEnts = this._ents.filter((e) => REP_HELPERS.has(e.platform) && (r.scope === 'home' || (r.fn && (e.labels || []).includes(r.fn))));
         if (hlpEnts.length && (Object.keys(cfgEntityMap).length || Object.keys(deviceMap).length)) {
-          const srcRes = this._storeMode === 'shared'
-            ? await this._ws({ type: 'functions_board/sources', entity_ids: hlpEnts.map((e) => e.entity_id).slice(0, 500), include_templates: true }, { optional: 'reading helper sources for replacement preview', fallback: null })
-            : null;
-          if (!live()) return;
-          const sources = (srcRes && srcRes.sources) || {}, seenEntry = new Set();
+          // (0.37.1) every helper's sources, 500 at a time (the command's limit): only the first 500 were asked, so
+          // a helper past them that read the old entity was missed. One the integration couldn't look into, or in a
+          // part that couldn't be read, is listed to look at by hand
+          const sources = {}, notRead = new Set(), seenEntry = new Set();
+          if (this._storeMode === 'shared') {
+            const all = hlpEnts.map((e) => e.entity_id);
+            for (let i = 0; i < all.length; i += 500) {
+              const part = all.slice(i, i + 500);
+              const res = await this._ws({ type: 'functions_board/sources', entity_ids: part, include_templates: true }, { optional: 'a part that can\'t be read is listed by hand', fallback: null });
+              if (!live()) return;
+              if (!res || !res.sources || typeof res.sources !== 'object') { part.forEach((x) => notRead.add(x)); continue; }
+              Object.assign(sources, res.sources);
+              (Array.isArray(res.unread) ? res.unread : []).forEach((x) => notRead.add(x));
+            }
+          }
           for (const ent of hlpEnts) {
             const id = ent.entity_id, info = sources[id], tpls = info && info.templates, isTpl = ent.platform === 'template';
             const probe = tpls ? replaceInConfig(tpls, cfgEntityMap, deviceMap, cfgOpts) : null;
@@ -609,10 +625,10 @@ export const replacePart = {
               } else if ((probe && probe.changed) || reads.length) {
                 // read from a setting its options don't offer (Home Assistant only lets it be set up anew)
                 manual.push({ kind, id, name: this._nameOf(id), hits: probe && probe.changed ? probe.entityHits + probe.deviceHits : reads.length, places: probe && probe.changed ? probe.places : [], reason: opts ? 'setting' : 'yaml' });
-              }
+              } else if (!opts) unread(kind, id);  // (its settings couldn't be read: whether it uses this isn't known)
             } else if ((probe && probe.changed) || reads.length) {
               manual.push({ kind, id, name: this._nameOf(id), hits: probe && probe.changed ? probe.entityHits + probe.deviceHits : reads.length, places: probe && probe.changed ? probe.places : [], reason: 'yaml' });
-            }
+            } else if (notRead.has(id)) unread(kind, id);
           }
         }
 
@@ -634,8 +650,10 @@ export const replacePart = {
         if (!live()) return;
         const devIds = Object.keys(deviceMap);
         for (const d of [{ url_path: null, title: T('rep_dash_default') }].concat(Array.isArray(dashes) ? dashes : [])) {
-          const cfg = await this._ws({ type: 'lovelace/config', url_path: d.url_path }, { optional: 'a dashboard Home Assistant makes by itself has no config to read', fallback: null });
+          const dg = await strict((o) => this._ws({ type: 'lovelace/config', url_path: d.url_path }, o));
           if (!live()) return;
+          if (dg.failed) { unread('dashboard', 'dash:' + (d.url_path || 'default'), d.title || d.url_path || T('rep_dash_default')); continue; }
+          const cfg = dg.v;
           if (!cfg || typeof cfg !== 'object') continue;
           const txt = JSON.stringify(cfg), n = replaceInText(txt, entityMap).count + devIds.reduce((t, x) => t + txt.split(x).length - 1, 0);
           if (n) manual.push({ kind: 'dashboard', id: 'dash:' + (d.url_path || 'default'), name: d.title || d.url_path || T('rep_dash_default'), hits: n, places: [], reason: 'dashboard' });
@@ -698,6 +716,9 @@ export const replacePart = {
       this._repDraw();
       // (0.22.2) a batch that can't start changes nothing: no layouts or checks rewritten after every write failed
       try { await this._w.ready('replace'); } catch (e) { r.busy = false; r.err = errText(e); this._repDraw(); return; }
+      // (0.37.1, N09) a snapshot of now, before anything is written
+      let snapSaid = '';
+      try { snapSaid = await this._snapFresh('replace'); } catch (e) { r.busy = false; r.err = errText(e); this._repDraw(); return; }
 
       // every write recorded for one undo step (0.22.0): Undo checks nothing was changed elsewhere since
       const rec = this._rec();
@@ -803,8 +824,9 @@ export const replacePart = {
       if (this._data.ui.current) await this._open(this._data.ui.current, true);
       this._clock.once('probscan', 200, () => this._scanProblems());
 
-      const undoBtn = total ? [{ text: T('undo'), fn: () => this._undo() }] : [];
-      if (errs.length) this._toast(P('rep_done_errs', errs.length, { total, list: errs.slice(0, 2).join('; ') }), undoBtn);
-      else this._toast(P('rep_done_ok', total), undoBtn);
+      // (0.37.1) Undo also when the only write's answer never came: it is a step all the same
+      const undoBtn = total || rec.steps.length ? [{ text: T('undo'), fn: () => this._undo() }] : [];
+      if (errs.length) this._toast([P('rep_done_errs', errs.length, { total, list: errs.slice(0, 2).join('; ') }), snapSaid].filter(Boolean).join(' '), undoBtn);
+      else this._toast([P('rep_done_ok', total), snapSaid].filter(Boolean).join(' '), undoBtn);
     },
 };

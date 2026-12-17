@@ -323,14 +323,12 @@ async def ws_sources(
     msg: dict[str, Any],
 ) -> None:
     """What each derived helper reads: template entities and helpers set up in the UI."""
-    connection.send_result(
-        msg["id"],
-        {
-            "sources": await async_sources(
-                hass, msg["entity_ids"], include_templates=bool(msg.get("include_templates"))
-            )
-        },
+    # (0.37.1, N51) with the entities that couldn't be looked into, so "nothing found" isn't taken for "reads nothing"
+    unread: set[str] = set()
+    sources = await async_sources(
+        hass, msg["entity_ids"], include_templates=bool(msg.get("include_templates")), unread=unread
     )
+    connection.send_result(msg["id"], {"sources": sources, "unread": sorted(unread)})
 
 
 @websocket_api.websocket_command(

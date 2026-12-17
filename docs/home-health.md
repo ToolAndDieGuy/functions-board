@@ -162,7 +162,8 @@ the helpers that read others, groups and scenes, 1 dashboard").
 
 If anything that could use a helper couldn't be read (an automation's config, what helpers read, a dashboard, or
 Node-RED's flows when they weren't read just now: Node-RED's integration is set up and the board's Node-RED is off, or
-it's on and the flows couldn't be read, or only an older read is kept), no helper is listed: it says what couldn't be read instead. Open Home health again to try again. Deleting something (its dialog's
+it's on and the flows couldn't be read, or only an older read is kept; or helpers whose inner workings this Home Assistant keeps
+somewhere the board doesn't know, after an update moved them), no helper is listed: it says what couldn't be read instead. Open Home health again to try again. Deleting something (its dialog's
 **What uses it**) says the same, and keeps what it can't be sure about.
 
 You may still use one by hand, or another integration may, so it never says one is safe to remove. Before deleting

@@ -350,7 +350,7 @@ export const functionsPart = {
       m.innerHTML = dialog({ help: 'where-used#before-you-delete',
         icon: 'mdi:delete-outline', wide: true, title: T('delete_2', { name: esc(name) }),
         body: `<p class="dtext">${T('deletes_the_label')} <b>${esc(name)}</b>${T('home_assistant_removes_it_from', { n: esc(P('n_items', ents.length + devs.length)), extra: withItems ? '' : T('the_items_themselves_stay_where') })}</p><p class="dtext">${T('deletes_the_board_s_layout', { extra: box ? ', ' + P('n_frames', box) : '', extra2: notes ? ', ' + P('n_notes', notes) : '' })}</p>${withItems ? `<p class="dtext">${T('deletes_these_from_home_assistant')}</p>${items}` : ''}${catLine}<p class="dtext">${withItems && plan.some((p) => p.can && !p.undo) ? T('undo_brings_back_the_function') : T('undo_brings_it_all_back')}</p>`,
-        foot: dialogFoot({ primary: { act: 'del-go', text: withItems ? T('delete_function_and_items') : T('delete_function'), kind: 'danger', confirm: true } }),
+        foot: (withItems && plan.length ? this._snapFreshNote() : '') + dialogFoot({ primary: { act: 'del-go', text: withItems ? T('delete_function_and_items') : T('delete_function'), kind: 'danger', confirm: true } }),
       });
     },
     async _deleteGo() {
@@ -362,6 +362,10 @@ export const functionsPart = {
         const picks = new Set([...m.querySelectorAll('[data-delpick]:checked')].map((x) => +x.dataset.delpick));
         d.plan = d.plan.filter((p, i) => p.can && picks.has(i));
         d.dropCats = !!(m.querySelector('[data-delcats]') && m.querySelector('[data-delcats]').checked);
+      }
+      // (0.37.1, N09) deleting a function with its items: a snapshot of now first; none, nothing is deleted
+      if (d.kind === 'function' && d.withItems && d.plan.length) {
+        try { d.snapSaid = await this._snapFresh('function.delete'); } catch (e) { this._pendingDelete = null; this._toast(T('could_not_delete_2', { message: errText(e) })); this._closeModal(); return; }
       }
       this._pendingDelete = null;
       try {

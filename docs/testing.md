@@ -78,6 +78,10 @@ names the entities it uses and the states it starts from: share it only where th
 Checks are kept by the integration (`.storage/functions_board.checks`), shared between administrators, and are part
 of [versions](versions.md) and [snapshots](snapshots.md).
 
+**Two people at once.** If you and another administrator change the same check at once, theirs is kept and you're told.
+If you change a check that someone else deleted meanwhile, your change is kept, so the check comes back, and you're
+told: delete it again if it should go.
+
 ## Writing good checks
 
 - **One behavior per check.** "Closes after 15 minutes" and "doesn't close while auto-close is off" are two checks.

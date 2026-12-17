@@ -146,7 +146,7 @@ export const PARTS = {
 
 // core: the board's shared state and its kernel (the store, the model, the canvas, the page). What the parts use of it
 export const CORE = {
-  offers: ['_addMenu', '_addMonitor', '_api', '_applyFocus', '_applyView', '_applyWhy', '_arrangeData', '_boxName', '_boxesNow', '_buttonEvent', '_canLabel', '_canLink', '_candOf', '_catGroups', '_categories', '_centerOn', '_checksOf', '_cleanLayouts', '_clearWorld', '_client', '_closeDrawer', '_closeMenu', '_closeModal', '_cluster', '_configChanged', '_countText', '_cxGo', '_describeTest', '_drawEdges', '_editItem', '_editOrOpen', '_ensureSelector', '_expText', '_fetchConfig', '_fieldHTML', '_fillTemplates', '_fit', '_fitK', '_fitLitbar', '_flt', '_fmtState', '_fnCategories', '_fnConflicts', '_fnsOfKey', '_followRules', '_frameKeys', '_freeze', '_full', '_globalRefs', '_goOptions', '_goTo', '_history', '_howDelete', '_identOf', '_impactFor', '_impactHtml', '_impactRead', '_impactWho', '_importGroup', '_isOn', '_itemId', '_keep', '_keepTest', '_known', '_layout', '_layoutMenu', '_layoutStep', '_leavePage', '_lensDraw', '_lensOf', '_linkKey', '_linkKinds', '_liveConfig', '_liveLayout', '_liveOf', '_loadRegistries', '_logicIds', '_memRow', '_menu', '_menuAt', '_mkNode', '_mode', '_modeModal', '_moreInfo', '_nameClash', '_nameOf', '_noLabelWhy', '_nodeActs', '_nodeMoreItems', '_onDo', '_onNow', '_onRefDrop', '_open', '_openDrawer', '_openHeight', '_openItem', '_openTraces', '_openWidth', '_ownerCfg', '_pageDone', '_pageRefresh', '_pageSync', '_pageToBoard', '_place', '_placeUndo', '_prefill', '_promise', '_put', '_reachPrep', '_reached', '_readStoredConfig', '_rec', '_refreshStates', '_regNow', '_render', '_renderHeader', '_renderLegend', '_renderNodebar', '_renderRaw', '_resolveTargets', '_runFnDelete', '_runItemDelete', '_save', '_saveTool', '_saveView', '_scopeOf', '_scriptFields', '_select', '_selectFrame', '_setChecks', '_setEmpty', '_setFlt', '_setShow', '_sharedWhy', '_showBox', '_showPage', '_snap', '_stOf', '_stateHints', '_status', '_stepText', '_suggestName', '_syncTools', '_tagOf', '_targetEntities', '_toast', '_undo', '_usesRead', '_valsOf', '_viewFor', '_visEdges', '_visibleKeys', '_ws', '_yamlWarn'],
+  offers: ['_addMenu', '_addMonitor', '_api', '_applyFocus', '_applyView', '_applyWhy', '_arrangeData', '_boxName', '_boxesNow', '_buttonEvent', '_canLabel', '_canLink', '_candOf', '_catGroups', '_categories', '_centerOn', '_checksOf', '_cleanLayouts', '_clearWorld', '_client', '_closeDrawer', '_closeMenu', '_closeModal', '_cluster', '_configChanged', '_countText', '_cxGo', '_describeTest', '_drawEdges', '_editItem', '_editOrOpen', '_ensureSelector', '_expText', '_fetchConfig', '_fieldHTML', '_fillTemplates', '_fit', '_fitK', '_fitLitbar', '_flt', '_fmtState', '_fnCategories', '_fnConflicts', '_fnsOfKey', '_followRules', '_frameKeys', '_freeze', '_full', '_globalRefs', '_goOptions', '_goTo', '_history', '_howDelete', '_identOf', '_impactFor', '_impactHtml', '_impactRead', '_impactWho', '_importGroup', '_isOn', '_itemId', '_keep', '_keepTest', '_known', '_layout', '_layoutMenu', '_layoutStep', '_leavePage', '_lensDraw', '_lensOf', '_linkKey', '_linkKinds', '_liveConfig', '_liveLayout', '_liveOf', '_loadRegistries', '_logicIds', '_memRow', '_menu', '_menuAt', '_mkNode', '_mode', '_modeModal', '_moreInfo', '_nameClash', '_nameOf', '_noLabelWhy', '_nodeActs', '_nodeMoreItems', '_onDo', '_onNow', '_onRefDrop', '_open', '_openDrawer', '_openHeight', '_openItem', '_openTraces', '_openWidth', '_ownerCfg', '_pageDone', '_pageRefresh', '_pageSync', '_pageToBoard', '_place', '_placeUndo', '_prefill', '_promise', '_put', '_reachPrep', '_reached', '_readStoredConfig', '_rec', '_refreshStates', '_regNow', '_render', '_renderHeader', '_renderLegend', '_renderNodebar', '_renderRaw', '_resolveTargets', '_runFnDelete', '_runItemDelete', '_save', '_saveTool', '_saveView', '_scopeOf', '_scriptFields', '_select', '_selectFrame', '_setChecks', '_setEmpty', '_setFlt', '_setShow', '_sharedWhy', '_showBox', '_showPage', '_snap', '_snapFresh', '_snapFreshNote', '_stOf', '_stateHints', '_status', '_stepText', '_suggestName', '_syncTools', '_tagOf', '_targetEntities', '_toast', '_undo', '_usesRead', '_valsOf', '_viewFor', '_visEdges', '_visibleKeys', '_ws', '_yamlWarn'],
 };
 
 // The services core wires up in _init (and _rec): made there and nowhere else, handed what they need, knowing
@@ -242,8 +242,8 @@ export const USES = {
       '_fnCategories', '_full', '_goOptions', '_history', '_howDelete', '_impactFor', '_impactHtml', '_impactRead',
       '_impactWho', '_keep', '_layout', '_layoutMenu', '_leavePage', '_loadRegistries', '_menu', '_menuAt', '_mode',
       '_modeModal', '_nameClash', '_noLabelWhy', '_open', '_openDrawer', '_pageSync', '_rec', '_renderHeader',
-      '_runFnDelete', '_runItemDelete', '_save', '_scopeOf', '_setEmpty', '_sharedWhy', '_tagOf', '_toast', '_undo',
-      '_ws'],
+      '_runFnDelete', '_runItemDelete', '_save', '_scopeOf', '_setEmpty', '_sharedWhy', '_snapFresh',
+      '_snapFreshNote', '_tagOf', '_toast', '_undo', '_ws'],
     list: ['_fnName', '_renderList'],
   },
   health: {
@@ -277,7 +277,8 @@ export const USES = {
   },
   labels: {
     core: ['_boxName', '_closeMenu', '_closeModal', '_ensureSelector', '_goTo', '_keep', '_loadRegistries', '_menu',
-      '_nameOf', '_open', '_put', '_rec', '_save', '_showPage', '_toast', '_undo', '_usesRead', '_ws'],
+      '_nameOf', '_open', '_put', '_rec', '_save', '_showPage', '_snapFresh', '_snapFreshNote', '_toast', '_undo',
+      '_usesRead', '_ws'],
     functions: ['_takeOff'],
     list: ['_renderList'],
   },
@@ -325,7 +326,7 @@ export const USES = {
   replace: {
     core: ['_api', '_checksOf', '_closeMenu', '_ensureSelector', '_fetchConfig', '_full', '_keep', '_known',
       '_liveLayout', '_loadRegistries', '_logicIds', '_nameOf', '_open', '_pageToBoard', '_put', '_rec', '_save',
-      '_setChecks', '_showPage', '_toast', '_undo', '_ws'],
+      '_setChecks', '_showPage', '_snapFresh', '_snapFreshNote', '_toast', '_undo', '_ws'],
     functions: ['_label'],
     list: ['_fnName'],
     nodered: ['_nrState'],
@@ -388,7 +389,7 @@ export const USES = {
     core: ['_api', '_boxName', '_client', '_closeDrawer', '_closeMenu', '_closeModal', '_fitLitbar', '_full',
       '_globalRefs', '_howDelete', '_identOf', '_impactFor', '_impactRead', '_keep', '_layout', '_liveOf',
       '_loadRegistries', '_menu', '_nameOf', '_onDo', '_onNow', '_onRefDrop', '_open', '_put', '_rec', '_regNow',
-      '_save', '_sharedWhy', '_tagOf', '_toast', '_ws', '_yamlWarn'],
+      '_save', '_sharedWhy', '_snapFresh', '_snapFreshNote', '_tagOf', '_toast', '_ws', '_yamlWarn'],
     functions: ['_deleteItems', '_label', '_takeOff'],
     inspector: ['_inspBarRefresh'],
     list: ['_fnName', '_renderList'],
