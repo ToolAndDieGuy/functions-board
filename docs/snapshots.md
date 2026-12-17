@@ -94,8 +94,8 @@ Undo is the way back.
 groups, newest first:
 
 - **Named**: the ones you took ("3 of 25").
-- **Before a change**: each saying what it came before ("Before saving an automation", "Before deleting a helper",
-  "Before turning automations on or off").
+- **Before a change**: each saying what it came before, and the function that was open ("Before saving an automation
+  in Garage", "Before deleting a helper", "Before turning automations on or off").
 - **On opening**.
 
 Each row has its time, its size, **Put back…**, and a delete button, which asks in the row itself ("Delete *Before

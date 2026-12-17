@@ -1872,14 +1872,16 @@ export const tunePart = {
       // moved, nothing written; a write that fails stops the rest, and what was written is one undo step
       const rec = this._rec();
       const noId = (x) => { const d = Object.assign({}, x); delete d.id; return d; };
-      const writes = items.map((t) => (t.kind === 'entry' ? { entry: t.entry, on: t.base, to: t.draft, name: t.name, t } : t.kind === 'helper' ? { helper: t.dom, id: t.id, on: t.base, to: noId(t.draft), name: t.name, t } : { dom: t.dom, id: t.id, on: t.base, to: t.draft, name: t.name, t }));
+      const writes = items.map((t) => Object.assign({ d: t.draft }, t.kind === 'entry' ? { entry: t.entry, on: t.base, to: t.draft, name: t.name, t } : t.kind === 'helper' ? { helper: t.dom, id: t.id, on: t.base, to: noId(t.draft), name: t.name, t } : { dom: t.dom, id: t.id, on: t.base, to: t.draft, name: t.name, t }));
       let err = null, failed = null;
       try {
         const r = await applyChanges(rec, writes);
         r.stale.forEach((w) => { w.t.stale = true; });
         if (r.stale.length && !r.done.length) { if (S.cur === c) this._tuneDraw(); return; }
         r.done.forEach((w) => {
-          w.t.saved = w.t.draft;
+          // (0.37.0rc3) what was written, not the draft as it is by now: a value changed while the save was on its way
+          // (the snapshot before a session's first change can take seconds) was taken for saved, and never written
+          w.t.saved = w.d;
           const keys = w.t.rekeys || [], t = w.t;
           if (keys.length) rec.note({ undo: async () => { keys.slice().reverse().forEach(([a, b]) => this._tuneRekey(t, b, a)); }, redo: async () => { keys.forEach(([a, b]) => this._tuneRekey(t, a, b)); } });
           delete t.rekeys;

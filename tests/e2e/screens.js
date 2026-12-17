@@ -77,7 +77,8 @@ const drawerWidth = (page, w) => el(page, (b, w) => { b._$.drawer.style.width = 
 (async () => {
   fs.mkdirSync(OUT, { recursive: true });
   const browser = await chromium.launch();
-  const { ctx, page } = await session(browser, 'owner', { viewport: { width: W, height: H }, scale: 2 });
+  // (the sandbox as a person has it: one thing at a time)
+  const { ctx, page } = await session(browser, 'owner', { viewport: { width: W, height: H }, scale: 2, sbxOne: true });
   // on a failure, what the page showed: a screenshot and its text, next to the pictures
   failPage = page;
   page.allowFail = [/^trace\/get$/, /^automation\/config$/];
@@ -165,6 +166,13 @@ const drawerWidth = (page, w) => el(page, (b, w) => { b._$.drawer.style.width = 
   await frame(page, [START, CLOSED, TIMER, LEFT, CLOSE, AUTO], 1.3);
   await page.waitForTimeout(600);
   await shot(page, 'focus', await rect(page, '.main'));
+  // (0.37.0) Edit: the automation's steps as sentences, its values fields in place, a pin on every line
+  if (!only || only.test('edit')) {
+    await el(page, (b) => b._inspGo('tune'));
+    await fbq(page, '.drawer .tune .tlines').first().waitFor({ timeout: 8000 });
+    await page.waitForTimeout(700);
+    await shot(page, 'edit', await rect(page, '.main'));
+  }
   await el(page, (b) => { b._closeDrawer(); });
 
   // the Arrows menu: how far a selection lights, which arrows show, the live checks

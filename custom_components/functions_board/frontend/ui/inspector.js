@@ -207,7 +207,10 @@ export const inspectorPart = {
       d.classList.toggle('ipanel', box);
       // (step 7) on a narrow board a box's panel and the function's are a sheet over the list or the board, two
       // thirds high, so what was tapped stays in sight; a lens and Home Assistant's editor keep the whole screen
-      const sheet = !!this._compact && (box || (open && this._inspFn()));
+      // (0.37.0rc3) the sandbox too: the board it plays on, and the bar of its steps, stay in sight above it
+      const sbx = open && this._dw.state.mode === 'sandbox';
+      d.classList.toggle('sbxd', sbx);
+      const sheet = !!this._compact && (box || sbx || (open && this._inspFn()));
       if (!sheet) S.full = false;
       const was = d.classList.contains('sheet');
       d.classList.toggle('sheet', sheet);

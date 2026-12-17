@@ -2271,7 +2271,7 @@ test('0.13.1 the sandbox\'s controls in sections under headers, each folded away
   let s = await secs();
   check('0.13.1 five sections, each under its header', s.map((x) => x.head).join('|') === 'Change something|Send an event|Run and replay|Time|Settings', s);
   const rows = Object.fromEntries(s.map((x) => [x.k, x.rows.join(',')]));
-  check('0.13.1 ... each holding its own rows', rows.change === 'Set' && rows.events === 'Event' && rows.run === 'Run,What if,Replay' && rows.time === 'Clock,Jump to' && rows.setup === 'Device,Home,Debug', rows);
+  check('0.13.1 ... each holding its own rows', rows.change === 'Set' && rows.events === 'Event' && rows.run === 'Run,What if,Replay' && rows.time === 'Clock,Jump to' && rows.setup === 'Device,Home,Edit,Debug', rows);
   check('0.13.1 ... all open at first', s.every((x) => x.open === 'true' && !x.hidden), s);
   const runs = await el(page, (b) => [...b._$.drawer.querySelector('.sbrun').options].map((o) => o.value));
   await fbq(page, '.drawer .sbrun').selectOption(runs[runs.length - 1]);
@@ -9429,6 +9429,150 @@ test('0.37.0 Put back bunches rows alike under one tick and says what changed; R
   check('0.37.0 Labels: a function\'s label has no merge picker to use', !!pick && pick.off, pick);
   check('0.37.0 nothing unknown asked (put back, replace, labels)', fake.unknown.length === 0, fake.unknown);
   check('0.37.0 no errors (put back, replace, labels)', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+// 0.37.0 (the sandbox's panel, after an audit): what to do is picked and its row shown with the clock's, the rest waits in
+// the picker; "All controls" is the form as it was (the other sandbox cases run with it, to reach each row)
+test('0.37.0 the sandbox, one thing at a time: a picker and its row, rows in words, variables under the row, the clock\'s distance, a session done again, a number moved over time', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser, { sbxOne: true });
+  const garage = await openFn(page, /garage/i);
+  // a number in the function, for moving over time
+  fake.entities.set('sensor.fb_temp', { entity_id: 'sensor.fb_temp', unique_id: 'fb_temp', platform: 'demo', name: null, original_name: 'Garage temperature', labels: [garage], categories: {}, area_id: null, device_id: null, disabled_by: null, hidden_by: null, entity_category: null, icon: null, id: 'ent_fb_temp', has_entity_name: false, options: {}, config_entry_id: null, translation_key: null, created_at: Date.now() / 1000, modified_at: Date.now() / 1000 });
+  await fake.setState('sensor.fb_temp', '20.0', { friendly_name: 'Garage temperature', unit_of_measurement: '°C' });
+  await el(page, async (b, l) => { b._store.changed('reg'); await b._loadRegistries(); await b._open(l, true); b._data.ui.sbxIntro = false; }, garage);
+  const D = (fn, arg) => el(page, fn, arg);
+  const settle = () => until(() => D((b) => (b._sbx && b._sbx.eng && !b._sbx.busy) || null), 15000);
+  await D((b) => b._openSandbox());
+  await fbq(page, '.drawer .sbctl .sbverb').waitFor({ timeout: 10000 });
+  await settle();
+  const seen = () => D((b) => { const d = b._$.drawer; return { rows: [...d.querySelectorAll('.sbrow')].filter((r) => r.offsetParent).map((r) => r.dataset.row), heads: [...d.querySelectorAll('.sbsech')].filter((r) => r.offsetParent).length, verbs: [...d.querySelectorAll('.sbverb option')].map((o) => o.value), note: !!d.querySelector('.sbnote'), all: d.querySelector('[data-act="sbx-all"]').textContent.trim(), w: Math.round(d.getBoundingClientRect().width), vw: innerWidth }; });
+  const s0 = await seen();
+  check('0.37.0 the sandbox opens on one thing to do: its row and the clock\'s, no headings, the rest in the picker', s0.rows.join() === 'set,clock' && s0.heads === 0 && ['set', 'ramp', 'event', 'run', 'whatif', 'replay', 'jump', 'device', 'home', 'debug'].every((v) => s0.verbs.includes(v)) && !s0.verbs.includes('clock'), s0);
+  check('0.37.0 ... with no standing paragraph over it (it is under the i), and a panel that leaves the board half the room', !s0.note && s0.w <= s0.vw / 2, s0);
+  await fbq(page, '.drawer .sbverb').selectOption('device');
+  const dev = await D((b) => { const d = b._$.drawer, w = d.querySelector('.sbmsw'); const before = w.hidden; const h = d.querySelector('.sbhow'); h.value = 'slow'; h.dispatchEvent(new Event('change', { bubbles: true, composed: true })); return { rows: [...d.querySelectorAll('.sbrow')].filter((r) => r.offsetParent).map((r) => r.dataset.row), before, after: w.hidden }; });
+  check('0.37.0 another thing picked shows its row instead; a device\'s delay is offered only when it answers late', dev.rows.join() === 'clock,device' && dev.before === true && dev.after === false, dev);
+  await fbq(page, '.drawer [data-act="sbx-all"]').click();
+  const sAll = await seen();
+  check('0.37.0 All controls is the whole form, kept as a setting of your own, with the way back', sAll.rows.length > 6 && sAll.heads >= 4 && sAll.verbs.length === 0 && sAll.all === 'One thing at a time' && (await D((b) => b._data.ui.sbxAll)) === true, sAll);
+  await fbq(page, '.drawer [data-act="sbx-all"]').click();
+  await fbq(page, '.drawer .sbverb').waitFor({ timeout: 5000 });
+  // the door opened: rows in words, with the action's id in the small print
+  await fbq(page, '.drawer .sbverb').selectOption('set');
+  await fbq(page, '.drawer .sbent').selectOption('cover.garage_door');
+  await fbq(page, '.drawer .sbval-sel').selectOption('open');
+  await fbq(page, '.drawer [data-act="sbx-set"]').click();
+  await settle();
+  await fbq(page, '.drawer [data-act="sbx-next"]').click();
+  await settle();
+  const rows = await D((b) => [...b._$.drawer.querySelectorAll('.sbtl .dbrow.k-call, .sbtl .dbrow')].filter((r) => /timer\.start|persistent_notification/.test(r.textContent)).map((r) => r.textContent.replace(/\s+/g, ' ').trim()));
+  check('0.37.0 an action\'s row says it in words (its name and what it acts on; what a message would say), with its id beside', rows.some((t) => /Start: Garage open timer/.test(t) && /timer\.start/.test(t)) && rows.some((t) => /Would say: /.test(t) && /persistent_notification\.create/.test(t)), rows);
+  const clk = await D((b) => b._$.drawer.querySelector('.sbclock').textContent);
+  check('0.37.0 the clock says how far it has moved, in sight', /· 15 min ahead$/.test(clk), clk);
+  // a row picked: what started it, in words, under the row; the list stays
+  const n0 = await D((b) => b._$.drawer.querySelectorAll('.sbtl .dbrow').length);
+  await fbq(page, '.drawer .sbtl .dbrow.k-call').first().click();
+  const vp = await until(() => D((b) => { const p = b._$.drawer.querySelector('.sbtl .sbvp'); return p ? { head: p.querySelector('.sbvph b').textContent, open: p.querySelector('.sbvd').open, json: /"to_state"/.test(p.querySelector('.sbvpre').textContent), after: p.previousElementSibling && p.previousElementSibling.classList.contains('dbrow') && p.previousElementSibling.classList.contains('on'), rows: b._$.drawer.querySelectorAll('.sbtl .dbrow').length } : null; }), 5000).catch(() => null);
+  check('0.37.0 a row picked opens what started its run under it, in words, the variables folded; the list is still there', !!vp && vp.head === 'Started by Garage Door: closed → open' && vp.open === false && vp.json && vp.after && vp.rows === n0, vp);
+  // Whole home starts the sandbox again, as it must: what was done is done again on it
+  const steps0 = await D((b) => b._sbx.rec.steps.length);
+  await fbq(page, '.drawer .sbverb').selectOption('home');
+  await fbq(page, '.drawer .sbwhole').check();
+  const redone = await until(() => D((b, n) => (b._sbx && !b._sbx.busy && b._data.ui.sbxWhole && b._sbx.rec.steps.length === n && b._sbx.eng.log.some((e) => e.kind === 'trigger') ? { n: b._sbx.rec.steps.length, toast: b._$.toast.textContent } : null), steps0), 15000).catch(() => null);
+  check('0.37.0 Whole home starts again with what was done done again, and says so', !!redone && redone.n === steps0 && /2 steps done again/.test(redone.toast), { redone, steps0, now: await D((b) => ({ n: b._sbx.rec.steps.length, busy: b._sbx.busy })) });
+  // Start over: the session's steps are kept, to do again when asked
+  await fbq(page, '.drawer [data-act="sbx-reset"]').click();
+  const offer = await until(() => D((b) => { const x = b._$.drawer.querySelector('.sbtl [data-act="sbx-redo"]'); return x && b._sbx && !b._sbx.busy && !b._sbx.rec.steps.length ? x.textContent.trim() : null; }), 15000).catch(() => null);
+  check('0.37.0 Start over keeps the session\'s steps: the empty timeline offers to do them again', /Do the last session's 2 steps again/.test(offer || ''), offer);
+  await fbq(page, '.drawer .sbtl [data-act="sbx-redo"]').click();
+  const again = await until(() => D((b, n) => (b._sbx && !b._sbx.busy && b._sbx.rec.steps.length === n ? true : null), steps0), 15000).catch(() => null);
+  check('0.37.0 ... and does', again === true, await D((b) => b._sbx.rec.steps.length));
+  // a number moved over time: ten steps, the clock on by the time picked
+  await fbq(page, '.drawer .sbverb').selectOption('ramp');
+  const t0 = await D((b) => b._sbx.eng.now);
+  await fbq(page, '.drawer .sbramp').selectOption('sensor.fb_temp');
+  await fbq(page, '.drawer .sbrampto').fill('30');
+  await fbq(page, '.drawer .sbrampms').selectOption('3600000');
+  await fbq(page, '.drawer [data-act="sbx-ramp"]').click();
+  await settle();
+  const ramp = await D((b, t) => ({ st: b._sbx.eng.get('sensor.fb_temp').state, ms: b._sbx.eng.now - t, sets: b._sbx.rec.steps.filter((x) => x.op === 'set' && x.id === 'sensor.fb_temp').map((x) => x.state) }), t0);
+  check('0.37.0 a number is moved to a value over a time, in ten steps, the clock on with it', ramp.st === '30.0' && ramp.ms === 3600000 && ramp.sets.length === 10 && ramp.sets[0] === '21.0' && ramp.sets[4] === '25.0', ramp);
+  // the Set row's list narrowed by typing (the field is there when the list is long)
+  await fbq(page, '.drawer .sbverb').selectOption('set');
+  const found = await D((b) => { const n0 = b._$.drawer.querySelectorAll('.sbent option').length; b._sbxFind('temper'); const s = b._$.drawer.querySelector('.sbent'); const got = [...s.options].map((o) => o.value); b._sbxFind(''); return { n0, got, back: b._$.drawer.querySelectorAll('.sbent option').length }; });
+  check('0.37.0 the list of entities is narrowed by what is typed, and whole again when it is cleared', found.got.join() === 'sensor.fb_temp' && found.back === found.n0 && found.n0 > 1, found);
+  check('0.37.0 nothing unknown asked (the sandbox, one thing at a time)', fake.unknown.length === 0, fake.unknown);
+  check('0.37.0 no errors (the sandbox, one thing at a time)', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+test('0.37.0 the sandbox on a phone: a sheet with the board and its step bar above it, Do and See; a run in History tried again in the sandbox', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser, { sbxOne: true, mobile: true });
+  await openFn(page, /garage/i);
+  await onBoard(page);
+  const D = (fn, arg) => el(page, fn, arg);
+  const settle = () => until(() => D((b) => (b._sbx && b._sbx.eng && !b._sbx.busy) || null), 15000);
+  await D((b) => { b._data.ui.sbxIntro = false; return b._openSandbox(); });
+  await fbq(page, '.drawer .sbctl .sbverb').waitFor({ timeout: 10000 });
+  await settle();
+  const vis = (q) => D((b, sel) => { const x = b._$.drawer.querySelector(sel); return !!x && !!x.offsetParent; }, q);
+  const o = await D((b) => { const d = b._$.drawer, r = d.getBoundingClientRect(), v = b._$.vp.getBoundingClientRect(); return { sheet: d.classList.contains('sheet'), top: Math.round(r.top - v.top), tabs: [...d.querySelectorAll('.sbviews [role="tab"]')].map((x) => x.textContent + ':' + x.getAttribute('aria-selected')) }; });
+  check('0.37.0 on a phone the sandbox is a sheet: the board stays in sight above it', o.sheet && o.top > 150, o);
+  check('0.37.0 ... in two views: Do (the controls) first', o.tabs.join() === 'Do:true,See:false' && (await vis('.sbctl')) && !(await vis('.sbtl')), o);
+  await fbq(page, '.drawer .sbent').selectOption('cover.garage_door');
+  await fbq(page, '.drawer .sbval-sel').selectOption('open');
+  await fbq(page, '.drawer [data-act="sbx-set"]').click();
+  await settle();
+  const see = await until(() => D((b) => { const d = b._$.drawer, lb = b._$.litbar, r = lb.getBoundingClientRect(), dr = d.getBoundingClientRect(); return !lb.hidden && d.querySelector('.sbviews [data-v="see"]').getAttribute('aria-selected') === 'true' ? { tl: !!d.querySelector('.sbtl').offsetParent, ctl: !!d.querySelector('.sbctl').offsetParent, covered: lb.classList.contains('covered'), above: r.bottom <= dr.top + 1, replay: !!lb.querySelector('[data-act="flow-play"]') } : null; }), 10000).catch(() => null);
+  check('0.37.0 something done shows See: what came of it, in place of the controls', !!see && see.tl && !see.ctl, see);
+  check('0.37.0 ... and the bar of its steps sits on the sheet, in reach (Replay, Back to before this)', !!see && !see.covered && see.above && see.replay, see);
+  await fbq(page, '.drawer [data-act="sbx-view"][data-v="do"]').click();
+  check('0.37.0 Do goes back to the controls', (await vis('.sbctl')) && !(await vis('.sbtl')));
+  await D((b) => b._closeDrawer());
+  // a run lit from History: tried again in the sandbox, from the home as it was a minute before it
+  const at = Date.now() - 3 * 3600e3;
+  await D((b, t) => { const k = [...b._model.nodes.keys()].find((x) => x.startsWith('automation.')); b._litBar([], 0, { e: { key: k, run: null }, tr: { timestamp: { start: new Date(t).toISOString() } } }); }, at);
+  const btnThere = await D((b) => { const x = b._$.litbar.querySelector('[data-act="lit-sbx"]'); return x ? x.textContent : null; });
+  check('0.37.0 a run lit from History offers Try again in sandbox', btnThere === 'Try again in sandbox', btnThere);
+  await D((b) => b._$.litbar.querySelector('[data-act="lit-sbx"]').click());
+  const hist = await until(() => D((b) => (b._sbx && !b._sbx.busy && b._sbx.hist ? { kind: b._sbx.hist.kind, from: b._sbx.hist.from, to: b._sbx.hist.to, start: b._sbx.rec.at } : null)), 20000).catch(() => null);
+  check('0.37.0 ... which opens it as the home was a minute before the run, replaying the quarter of an hour after', !!hist && hist.kind === 'at' && hist.from === at - 60000 && hist.to === at + 15 * 60000 && Math.abs(hist.start - hist.from) < 2000, { hist, at });
+  check('0.37.0 nothing unknown asked (the sandbox on a phone)', fake.unknown.length === 0, fake.unknown);
+  check('0.37.0 no errors (the sandbox on a phone)', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+// 0.37.0 (Edit's code read before the release): a save is on its way (the snapshot before a session's first change can
+// take seconds) and a value is changed meanwhile. It was taken for saved though it was never written.
+test('0.37.0 Edit: a value changed while a save is on its way stays unsaved; what was written is what the save had', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  const lid = await openFn(page, /garage/i);
+  const K = 'automation.fb_race';
+  await addPiece(page, fake, K, { alias: 'Race', mode: 'single', triggers: [{ trigger: 'state', entity_id: 'cover.garage_door', to: 'open', for: '00:05:00' }], conditions: [], actions: [{ delay: { seconds: 30 } }] }, [lid]);
+  await el(page, (bb) => { bb._store.changed('cfg:'); return bb._reload(); });
+  await until(() => el(page, (b, k) => (b._model && b._model.nodes.has(k)) || null, K), 8000);
+  await el(page, (b, k) => { b._select(k); b._openTune(b._model.nodes.get(k)); }, K);
+  await until(() => el(page, (b) => (b._dw.is('tune') && b._$.drawer.querySelector('.tune .tlines')) || null), 8000);
+  const inp = (pathArr) => `.tune [data-p='${JSON.stringify(pathArr)}']`;
+  const put = (sel, v) => el(page, (bb, [q, val]) => { const i = bb._$.drawer.querySelector(q); if (!i) return false; i.focus(); i.value = val; i.dispatchEvent(new Event('input', { bubbles: true, composed: true })); return true; }, [sel, v]);
+  await put(inp(['actions', 0, 'delay']), '45');
+  // the save held where a large home holds it: at the snapshot before the first change
+  let open;
+  fake.snapGate = new Promise((r) => { open = r; });
+  await fbq(page, '.drawer [data-act="tune-save"]').click();
+  await page.waitForTimeout(400);
+  await put(inp(['actions', 0, 'delay']), '50');
+  await page.waitForTimeout(100);
+  open(); fake.snapGate = null;
+  const uid = 'fb' + K.split('.')[1];
+  const got = await until(() => el(page, (b) => (b._undoStack.length ? { draft: b._tune.cur.items[0].draft.actions[0].delay, base: b._tune.cur.items[0].base.actions[0].delay, save: b._$.drawer.querySelector('[data-act="tune-save"]').disabled } : null)), 10000).catch(() => null);
+  const stored = Object.values(fake.autos).find((a) => a.alias === 'Race');
+  check('0.37.0 the save wrote the value it had when it was pressed', !!stored && JSON.stringify(stored.actions[0].delay) === JSON.stringify({ seconds: 45 }), stored && stored.actions);
+  check('0.37.0 ... and the value changed meanwhile is still a change to save, not taken for saved', !!got && JSON.stringify(got.base) === JSON.stringify({ seconds: 45 }) && JSON.stringify(got.draft) === JSON.stringify({ seconds: 50 }) && got.save === false, { got, uid });
+  check('0.37.0 nothing unknown asked (a save and a change at once)', fake.unknown.length === 0, fake.unknown);
+  check('0.37.0 no errors (a save and a change at once)', page.logs.length === 0, page.logs);
   await ctx.close();
 });
 

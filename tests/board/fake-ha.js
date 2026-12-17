@@ -161,6 +161,9 @@ class FakeHA {
     });
     // the page's clock starts at that time and runs on; the fake's own times (state changes, events) keep to it
     if (opts.clock) { await page.clock.install({ time: opts.clock }); this.shift = new Date(opts.clock).getTime() - Date.now(); }
+    // the sandbox's controls all at once, as the tests reach each row (a person's default is one thing at a time:
+    // sbxOne asks for that)
+    if (!opts.sbxOne) await page.addInitScript(() => { window.__fbSbxAll = true; });
     if (opts.init) await page.addInitScript(opts.init);
     await page.addInitScript(PAGE_SIDE);
     await page.goto('http://fake.ha/functions' + (opts.route || ''));

@@ -1,4 +1,4 @@
-style {142904 chars, #458fa6b4}
+style {146127 chars, #19af13f1}
 div.board.m-panel.pc.tracing
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -237,7 +237,7 @@ div.board.m-panel.pc.tracing
               span.port.pr data-y="27" style="top:27px"
               span.pl.port data-y="45" style="top:45px"
               span.port.pr data-y="45" style="top:45px"
-            div.d-timer.member.node aria-label="Helper Garage open timer Timer · idle ✎3. Changed by Garage: start open timer, Garage: closed, stop timer, Garage: restart timer when reopened. Sets off Garage: left open. Is checked by Garage: restart timer when reopened" aria-pressed="false" data-key="timer.garage_open" role="button" style="left:644px;top:198px;width:240px;height:62px" tabindex="-1" title="Garage open timer — Timer · idle"
+            div.d-timer.member.node aria-label="Helper Garage open timer Timer · idle ✎3. Changed by Garage: start open timer, Garage: closed, stop timer, Garage: restart timer when reopened. Triggers Garage: left open. Is checked by Garage: restart timer when reopened" aria-pressed="false" data-key="timer.garage_open" role="button" style="left:644px;top:198px;width:240px;height:62px" tabindex="-1" title="Garage open timer — Timer · idle"
               span.tag | Helper
               ha-icon.ic icon="mdi:timer-outline"
               div.txt
@@ -263,7 +263,7 @@ div.board.m-panel.pc.tracing
               span.port.pr data-y="27" style="top:27px"
               span.pl.port data-y="45" style="top:45px"
               span.port.pr data-y="45" style="top:45px"
-            div.d-automation.member.node aria-label="Automation Garage: start open timer On · ran never. Set off by Garage Door. Changes Garage open timer" aria-pressed="false" data-key="automation.garage_start_open_timer" role="button" style="left: 304px; top: 189px; width: 240px; height: 62px; opacity: 0.88;" tabindex="-1" title="Garage: start open timer — On · ran never"
+            div.d-automation.member.node aria-label="Automation Garage: start open timer On · ran never. Triggered by Garage Door. Changes Garage open timer" aria-pressed="false" data-key="automation.garage_start_open_timer" role="button" style="left: 304px; top: 189px; width: 240px; height: 62px; opacity: 0.88;" tabindex="-1" title="Garage: start open timer — On · ran never"
               span.tag | Automation
               ha-icon.ic icon="mdi:robot-outline"
               div.txt
@@ -275,7 +275,7 @@ div.board.m-panel.pc.tracing
               span.port.pr data-y="27" style="top:27px"
               span.pl.port data-y="45" style="top:45px"
               span.port.pr data-y="45" style="top:45px"
-            div.d-automation.member.node.sel aria-label="Automation Garage: left open On · ran never. Set off by timer.finished, Garage open timer. Checks Garage Door, Garage auto-close. Changes persistent_notification.create. Runs Close garage" aria-pressed="false" data-key="automation.garage_left_open" role="button" style="left:1008px;top:77px;width:240px;height:62px" tabindex="-1" title="Garage: left open — On · ran never"
+            div.d-automation.member.node.sel aria-label="Automation Garage: left open On · ran never. Triggered by timer.finished, Garage open timer. Checks Garage Door, Garage auto-close. Changes persistent_notification.create. Runs Close garage" aria-pressed="false" data-key="automation.garage_left_open" role="button" style="left:1008px;top:77px;width:240px;height:62px" tabindex="-1" title="Garage: left open — On · ran never"
               span.tag | Automation
               ha-icon.ic icon="mdi:robot-outline"
               div.txt
@@ -287,7 +287,7 @@ div.board.m-panel.pc.tracing
               span.port.pr data-y="27" style="top:27px"
               span.pl.port data-y="45" style="top:45px"
               span.port.pr data-y="45" style="top:45px"
-            div.d-automation.member.node aria-label="Automation Garage: closed, stop timer On · ran never. Set off by Garage Door. Changes Garage open timer" aria-pressed="false" data-key="automation.garage_closed_stop_timer" role="button" style="left: 304px; top: 103px; width: 240px; height: 62px; opacity: 0.88;" tabindex="-1" title="Garage: closed, stop timer — On · ran never"
+            div.d-automation.member.node aria-label="Automation Garage: closed, stop timer On · ran never. Triggered by Garage Door. Changes Garage open timer" aria-pressed="false" data-key="automation.garage_closed_stop_timer" role="button" style="left: 304px; top: 103px; width: 240px; height: 62px; opacity: 0.88;" tabindex="-1" title="Garage: closed, stop timer — On · ran never"
               span.tag | Automation
               ha-icon.ic icon="mdi:robot-outline"
               div.txt
@@ -299,7 +299,7 @@ div.board.m-panel.pc.tracing
               span.port.pr data-y="27" style="top:27px"
               span.pl.port data-y="45" style="top:45px"
               span.port.pr data-y="45" style="top:45px"
-            div.d-cover.node.outside aria-label="Cover Garage Door. Outside this function. Changed by Close garage. Sets off Garage: start open timer, Garage: closed, stop timer. Is checked by Garage: left open" aria-pressed="false" data-key="cover.garage_door" role="button" style="left:0px;top:81px;width:204px;height:40px" tabindex="-1" title="Garage Door — Cover · closed
+            div.d-cover.node.outside aria-label="Cover Garage Door. Outside this function. Changed by Close garage. Triggers Garage: start open timer, Garage: closed, stop timer. Is checked by Garage: left open" aria-pressed="false" data-key="cover.garage_door" role="button" style="left:0px;top:81px;width:204px;height:40px" tabindex="-1" title="Garage Door — Cover · closed
 Outside this function"
               span.tag | Cover
               ha-icon.ic icon="mdi:window-shutter"
@@ -325,7 +325,7 @@ Outside this function"
               span.port.pr data-y="16" style="top:16px"
               span.pl.port data-y="28" style="top:28px"
               span.port.pr data-y="28" style="top:28px"
-            div.d-event.node.outside aria-label="Event timer.finished. Outside this function. Sets off Garage: left open" aria-pressed="false" data-key="event:timer.finished" role="button" style="left:662px;top:134px;width:204px;height:40px" tabindex="-1" title="timer.finished — Event
+            div.d-event.node.outside aria-label="Event timer.finished. Outside this function. Triggers Garage: left open" aria-pressed="false" data-key="event:timer.finished" role="button" style="left:662px;top:134px;width:204px;height:40px" tabindex="-1" title="timer.finished — Event
 Outside this function"
               span.tag | Event
               ha-icon.ic icon="mdi:broadcast"
@@ -393,7 +393,7 @@ Related, not in this function. Select it to add it."
                     span.oltags
                       span.olout.oltag title="Used by this function without being in it: it doesn't have the function's label" | Outside
                       span.oltag | Event
-                    span.olwire | Sets off Garage: left open.
+                    span.olwire | Triggers Garage: left open.
             section.olsec aria-label="Logic" data-key="g-logic"
               h3.olh
                 span | Logic
@@ -417,7 +417,7 @@ Related, not in this function. Select it to add it."
                       span.olsub | On · ran never
                     span.oltags
                       span.oltag | Automation
-                    span.olwire | Set off by Garage Door. Changes Garage open timer.
+                    span.olwire | Triggered by Garage Door. Changes Garage open timer.
                 li.olli data-key="automation.garage_left_open"
                   div.k-member.olrow.sel aria-pressed="true" data-act="ol-row" data-key="automation.garage_left_open" role="button" tabindex="0"
                     ha-icon.ic icon="mdi:robot-outline"
@@ -426,7 +426,7 @@ Related, not in this function. Select it to add it."
                       span.olsub | On · ran never
                     span.oltags
                       span.oltag | Automation
-                    span.olwire | Set off by timer.finished, Garage open timer. Checks Garage Door, Garage auto-close. Changes persistent_notification.create. Runs Close garage.
+                    span.olwire | Triggered by timer.finished, Garage open timer. Checks Garage Door, Garage auto-close. Changes persistent_notification.create. Runs Close garage.
                 li.olli data-key="automation.garage_start_open_timer"
                   div.k-member.olrow aria-pressed="false" data-act="ol-row" data-key="automation.garage_start_open_timer" role="button" tabindex="-1"
                     ha-icon.ic icon="mdi:robot-outline"
@@ -435,7 +435,7 @@ Related, not in this function. Select it to add it."
                       span.olsub | On · ran never
                     span.oltags
                       span.oltag | Automation
-                    span.olwire | Set off by Garage Door. Changes Garage open timer.
+                    span.olwire | Triggered by Garage Door. Changes Garage open timer.
             section.olsec aria-label="In the middle" data-key="g-mid"
               h3.olh
                 span | In the middle
@@ -451,7 +451,7 @@ Related, not in this function. Select it to add it."
                     span.oltags
                       span.olout.oltag title="Used by this function without being in it: it doesn't have the function's label" | Outside
                       span.oltag | Cover
-                    span.olwire | Changed by Close garage. Sets off Garage: start open timer, Garage: closed, stop timer. Is checked by Garage: left open.
+                    span.olwire | Changed by Close garage. Triggers Garage: start open timer, Garage: closed, stop timer. Is checked by Garage: left open.
                 li.olli data-key="timer.garage_open"
                   div.k-member.olrow aria-pressed="false" data-act="ol-row" data-key="timer.garage_open" role="button" tabindex="-1"
                     ha-icon.ic icon="mdi:timer-outline"
@@ -460,7 +460,7 @@ Related, not in this function. Select it to add it."
                       span.olsub | Timer · idle
                     span.oltags
                       span.oltag | Helper
-                    span.olwire | Changed by Garage: start open timer, Garage: closed, stop timer, Garage: restart timer when reopened. Sets off Garage: left open. Is checked by Garage: restart timer when reopened.
+                    span.olwire | Changed by Garage: start open timer, Garage: closed, stop timer, Garage: restart timer when reopened. Triggers Garage: left open. Is checked by Garage: restart timer when reopened.
             section.olsec aria-label="Outputs" data-key="g-out"
               h3.olh
                 span | Outputs
@@ -578,7 +578,7 @@ Related, not in this function. Select it to add it."
               span.ovl | persistent_notification.create
               span.ovl | an if, then
             dt | Wired
-            dd | Set off by timer.finished, Garage open timer. Checks Garage Door, Garage auto-close. Changes persistent_notification.create. Runs Close garage.
+            dd | Triggered by timer.finished, Garage open timer. Checks Garage Door, Garage auto-close. Changes persistent_notification.create. Runs Close garage.
       button.shgrip aria-expanded="false" aria-label="Make the panel the whole screen" data-act="sheet-size" hidden title="Make the panel the whole screen" type="button"
         i
       div.page hidden

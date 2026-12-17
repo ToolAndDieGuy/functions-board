@@ -224,7 +224,7 @@ test('a11y', async ({ browser }) => {
     await el(page, (b) => { b._tuneMkBack(); b._closeDrawer(); b._fbMode = b.__mode; delete b.__mode; });
     await el(page, (b, l) => b._open(l), lid);
     await fbq(page, '.nodes .node[data-key="cover.garage_door"]').waitFor({ timeout: 10000 });
-    await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
+    await page.evaluate(() => { window.__fbSbxAll = false; }); await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
     await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
     await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });
     await fbq(page, '.drawer .sbent').selectOption('cover.garage_door');
@@ -433,7 +433,7 @@ test('a11y', async ({ browser }) => {
 
   // M: less motion
   const flowAt = async () => {
-    await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
+    await page.evaluate(() => { window.__fbSbxAll = false; }); await fbq(page, '.tools [data-act="lens"][data-v="sandbox"]').click();
     await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
     await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });
     await fbq(page, '.drawer .sbent').selectOption('cover.garage_door');

@@ -53,6 +53,8 @@ was). Press a lens to open it; press it again, or **Now**, to go back to the boa
   showing each moment on the board at once. **Why? Follow it further back** opens [Why?](#why-is-it-on) for that
   row, which follows it across functions and as far back as the logbook goes.
 - **Open trace**, on the bar under the board, opens Home Assistant's own trace of the run picked.
+- **Try again in sandbox**, beside it, opens the [sandbox](sandbox.md#run-and-replay) as your home was a minute before
+  that run, and replays what really changed in the quarter of an hour after: the run again, where nothing is sent.
 - **Clear the timeline** (the broom) starts it empty.
 - **Add a monitor box** (the monitor icon) puts a [monitor box](#monitor-boxes) on the board.
 

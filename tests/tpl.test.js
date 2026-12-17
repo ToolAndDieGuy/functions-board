@@ -146,8 +146,8 @@ const { tplCompile, tplCleanSpec, tplDecompile } = lib;
 }
 {
   // (a trigger-based helper is YAML: it isn't read back from a helper's templates)
-  // (a set's attribute, an attribute among several things and a path into one aren't read back from the template: such a
-  // helper opens again from the answers the board kept for it; `reads: false` in the presets)
+  // (0.37.0rc3: a set's attribute, an attribute among several things and a path into one are read back too; a preset
+  // with `reads: false` would be one that isn't)
   const back = Object.entries(PRESETS).filter(([, p]) => !p.yaml && p.reads !== false).map(([k, p]) => {
     const got = tplDecompile(PARSED['block_' + k], PARSED['block_' + k + '_avail'] || null);
     return [k, JSON.stringify(got) === JSON.stringify(tplCompile(p.spec).spec), got];

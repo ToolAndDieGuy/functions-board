@@ -46,6 +46,8 @@ async function session(browser, who = 'owner', opts = {}) {
     ctx.close = async (...a) => { hooks.open = hooks.open.filter((c) => c !== ctx); await stopTrace(ctx).catch(() => {}); return close(...a); };
   }
   await ctx.addInitScript((a) => { try { if (!localStorage.getItem('hassTokens')) localStorage.setItem('hassTokens', JSON.stringify(a)); } catch (e) {} }, auth(who));
+  // the sandbox's controls all at once, as the tests reach each row (a person's default is one thing at a time)
+  if (!opts.sbxOne) await ctx.addInitScript(() => { window.__fbSbxAll = true; });
   const page = await ctx.newPage();
   page.logs = [];
   page.sent = [];

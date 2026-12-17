@@ -4613,8 +4613,8 @@
  {
   "name": "snapshots dialog: internal codes shown (0.23.1)",
   "file": "custom_components/functions_board/frontend/ui/snaps.js",
-  "find": "s.reason === 'write' ? this._snapCause(s.cause) : ''",
-  "replace": "s.reason === 'write' ? s.cause : ''",
+  "find": "s.reason === 'write' ? this._snapCause(s.cause) + (s.desc",
+  "replace": "s.reason === 'write' ? s.cause + (s.desc",
   "suite": "board-regress",
   "only": "0.23.0 Snapshots",
   "expect": "0.23.1 Before a change rows say what they came before in words"
@@ -8793,8 +8793,8 @@
  {
   "name": "sheet: the function's panel isn't one (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/inspector.js",
-  "find": "(box || (open && this._inspFn()));",
-  "replace": "box;",
+  "find": "(box || sbx || (open && this._inspFn()));",
+  "replace": "(box || sbx);",
   "suite": "board-regress",
   "only": "0.37.0 The phone's sheet",
   "expect": "0.37.0 the function's own panel is a sheet too"
@@ -8802,7 +8802,7 @@
  {
   "name": "sheet: a lens is one too (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/inspector.js",
-  "find": "const sheet = !!this._compact && (box || (open && this._inspFn()));",
+  "find": "const sheet = !!this._compact && (box || sbx || (open && this._inspFn()));",
   "replace": "const sheet = !!this._compact && open;",
   "suite": "board-regress",
   "only": "0.37.0 The phone's sheet",
@@ -10433,8 +10433,8 @@
  {
   "name": "rest: a setup-flow helper is saved as a config (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/tune.js",
-  "find": "(t.kind === 'entry' ? { entry: t.entry, on: t.base, to: t.draft, name: t.name, t } : t.kind === 'helper' ?",
-  "replace": "(t.kind === 'never' ? { entry: t.entry, on: t.base, to: t.draft, name: t.name, t } : t.kind === 'helper' ?",
+  "find": "t.kind === 'entry' ? { entry: t.entry, on: t.base, to: t.draft, name: t.name, t } : t.kind === 'helper' ?",
+  "replace": "t.kind === 'never' ? { entry: t.entry, on: t.base, to: t.draft, name: t.name, t } : t.kind === 'helper' ?",
   "suite": "board-regress",
   "only": "0.37.0 Edit, the rest",
   "expect": "Save answers the helper.s own options form"
@@ -10951,5 +10951,181 @@
   "suite": "board-regress",
   "only": "0.37.0 Put back bunches",
   "expect": "no merge picker"
+ },
+ {
+  "name": "sandbox: every row shown though one thing at a time is asked (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/styles.js",
+  "find": ".sbctl.one .sbsech,.sbctl.one .sbrow:not(.on),.sbctl.one .sbsec:not(.has){display:none}",
+  "replace": ".sbctl.one .sbsech,.sbctl.one .sbsec:not(.has){display:none}",
+  "suite": "board-regress",
+  "only": "0.37.0 the sandbox, one thing at a time",
+  "expect": "the sandbox opens on one thing to do"
+ },
+ {
+  "name": "sandbox: the row picked isn't the one shown (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "find": "r.classList.toggle('on', r.dataset.row === g.verb || r.dataset.row === 'clock'));",
+  "replace": "r.classList.toggle('on', r.dataset.row === 'set' || r.dataset.row === 'clock'));",
+  "suite": "board-regress",
+  "only": "0.37.0 the sandbox, one thing at a time",
+  "expect": "another thing picked shows its row instead"
+ },
+ {
+  "name": "sandbox: a device's delay offered whatever its answer (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "find": "if (h && w) w.hidden = h.value !== 'slow'; },",
+  "replace": "if (h && w) w.hidden = false; },",
+  "suite": "board-regress",
+  "only": "0.37.0 the sandbox, one thing at a time",
+  "expect": "another thing picked shows its row instead"
+ },
+ {
+  "name": "sandbox: All controls not kept as a setting (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "find": "if (this._sbxAllOn()) delete this._data.ui.sbxAll; else this._data.ui.sbxAll = true; this._save();",
+  "replace": "if (this._sbxAllOn()) delete this._data.ui.sbxAll; else this._data.ui.sbxAlls = true; this._save();",
+  "suite": "board-regress",
+  "only": "0.37.0 the sandbox, one thing at a time",
+  "expect": "All controls is the whole form"
+ },
+ {
+  "name": "sandbox: an action's row is its id (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "find": "const main = e.msg && said ? T('sbx_would_say', { text: said }) : sv ? sv + (who ? ': ' + who : '') : `${e.svc}${who ? ' → ' + who : ''}`;",
+  "replace": "const main = `${e.svc}${who ? ' → ' + who : ''}`;",
+  "suite": "board-regress",
+  "only": "0.37.0 the sandbox, one thing at a time",
+  "expect": "an action's row says it in words"
+ },
+ {
+  "name": "sandbox: the clock's distance only in its tip (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "find": "+ (off > 999 ? ' · ' + T('sbx_ahead', { d: far }) : '');",
+  "replace": "+ '';",
+  "suite": "board-regress",
+  "only": "0.37.0 the sandbox, one thing at a time",
+  "expect": "the clock says how far it has moved"
+ },
+ {
+  "name": "sandbox: a row's variables shown for a row nobody picked, or not at all (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "find": "(g.sel === e.id && g.selYou && e.vars ? this._sbxVarsHtml(e) : '');",
+  "replace": "'';",
+  "suite": "board-regress",
+  "only": "0.37.0 the sandbox, one thing at a time",
+  "expect": "a row picked opens what started its run under it"
+ },
+ {
+  "name": "sandbox: Whole home throws the session away (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "find": "this._ha.soft(this._sbxReset({ again: true }), 'starting the sandbox again (whole home)', null); return true; }",
+  "replace": "this._ha.soft(this._sbxReset(), 'starting the sandbox again (whole home)', null); return true; }",
+  "suite": "board-regress",
+  "only": "0.37.0 the sandbox, one thing at a time",
+  "expect": "Whole home starts again with what was done done again"
+ },
+ {
+  "name": "sandbox: Start over forgets the session's steps (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "find": "      const label = this._sbx.label, was = this._sbx.rec ? { steps: this._sbx.rec.steps.slice(), answers: this._sbx.rec.answers.slice() } : null;\n      this._sbxKeep();",
+  "replace": "      const label = this._sbx.label, was = this._sbx.rec ? { steps: this._sbx.rec.steps.slice(), answers: this._sbx.rec.answers.slice() } : null;",
+  "suite": "board-regress",
+  "only": "0.37.0 the sandbox, one thing at a time",
+  "expect": "Start over keeps the session's steps"
+ },
+ {
+  "name": "sandbox: a number moved in one jump (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "find": "const N = 10, dec =",
+  "replace": "const N = 1, dec =",
+  "suite": "board-regress",
+  "only": "0.37.0 the sandbox, one thing at a time",
+  "expect": "a number is moved to a value over a time"
+ },
+ {
+  "name": "sandbox: the find field narrows nothing (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "find": "hit = (k) => !want || k.toLowerCase().includes(want) || this._boxName(k).toLowerCase().includes(want);",
+  "replace": "hit = (k) => true || want;",
+  "suite": "board-regress",
+  "only": "0.37.0 the sandbox, one thing at a time",
+  "expect": "the list of entities is narrowed by what is typed"
+ },
+ {
+  "name": "sandbox: on a phone it takes the whole screen (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/inspector.js",
+  "find": "const sheet = !!this._compact && (box || sbx || (open && this._inspFn()));",
+  "replace": "const sheet = !!this._compact && (box || (open && this._inspFn()));",
+  "suite": "board-regress",
+  "only": "0.37.0 the sandbox on a phone",
+  "expect": "on a phone the sandbox is a sheet"
+ },
+ {
+  "name": "sandbox: on a phone, what was done isn't shown (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "find": "{ (g.acts = g.acts || []).push(act); g.view = 'see'; }",
+  "replace": "{ (g.acts = g.acts || []).push(act); }",
+  "suite": "board-regress",
+  "only": "0.37.0 the sandbox on a phone",
+  "expect": "something done shows See"
+ },
+ {
+  "name": "sandbox: on a phone the bar of its steps is under the sheet (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "const covered = !over && !!(d && !d.hidden",
+  "replace": "const covered = !!(d && !d.hidden",
+  "suite": "board-regress",
+  "only": "0.37.0 the sandbox on a phone",
+  "expect": "the bar of its steps sits on the sheet"
+ },
+ {
+  "name": "sandbox: a run tried again starts from now (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "find": "await this._sbxHistory('at', { from: t - 60e3, to: Math.min(Date.now(), t + 15 * 60e3) });",
+  "replace": "await this._sbxHistory('h6');",
+  "suite": "board-regress",
+  "only": "0.37.0 the sandbox on a phone",
+  "expect": "as the home was a minute before the run"
+ },
+ {
+  "name": "Python: a look at what there is while Home Assistant is starting (0.37.0)",
+  "file": "custom_components/functions_board/tplwatch.py",
+  "find": "        if not self._started:\n            return\n        if self._later:",
+  "replace": "        if self._later:",
+  "suite": "backend",
+  "expect": "test_nothing_is_let_go_while_home_assistant_is_starting"
+ },
+ {
+  "name": "blocks: a set's attribute not read back from a template (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/tpl/blocks.js",
+  "find": "    return { attr: f.args[0].slice(11), field: f.args[0], rest: rest.slice(1) };",
+  "replace": "    return { field: 'state', rest };",
+  "suite": "tpl",
+  "expect": "every preset is read back"
+ },
+ {
+  "name": "blocks: a path into a value not read back from a template (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/tpl/blocks.js",
+  "find": "  if (pre.length < 2 || !entOf(pre[0].node)) return null;",
+  "replace": "  if (pre.length < 99 || !entOf(pre[0].node)) return null;",
+  "suite": "tpl",
+  "expect": "every preset is read back"
+ },
+ {
+  "name": "blocks: an attribute among several things not read back from a template (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/tpl/blocks.js",
+  "find": "if (c.node.name === 'is_state_attr' && a.length === 3",
+  "replace": "if (c.node.name === 'is_state_attrs' && a.length === 3",
+  "suite": "tpl",
+  "expect": "every preset is read back"
+ },
+ {
+  "name": "Edit: a value changed during a save taken for saved (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "          w.t.saved = w.d;",
+  "replace": "          w.t.saved = w.t.draft;",
+  "suite": "board-regress",
+  "only": "0.37.0 Edit: a value changed while a save",
+  "expect": "the value changed meanwhile is still a change to save"
  }
 ]

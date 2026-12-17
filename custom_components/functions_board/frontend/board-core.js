@@ -42,7 +42,8 @@ export class FunctionsBoard extends HTMLElement {
       this._snapOK = false; this._snapOpened = false; this._snapState = 'no';
       // the board's own data, kept and shared (0.22.0): every write of it through BoardSync
       this._sync = new BoardSync(this._ha, { key: STORE, client: () => this._client(), wrote: () => this._snaps && this._snaps.heard() });
-      this._snaps = new HomeSnapshots(this._ha, { ok: () => this._snapOK, state: () => this._snapState, probe: () => this._snapProbe(), entities: () => this._ents, loaded: (id) => !!(this._hass && this._hass.states[id]) });
+      this._snaps = new HomeSnapshots(this._ha, { ok: () => this._snapOK, state: () => this._snapState, probe: () => this._snapProbe(), entities: () => this._ents, loaded: (id) => !!(this._hass && this._hass.states[id]),
+        where: () => (this._data && this._data.ui.current && !this._page ? this._fnName(this._data.ui.current) : '') });
       this._w = new Writer(this._ha, { clock: this._clock, can: (level) => level === 'organise' || this._full(), changed: (keys) => keys.forEach((k) => this._store && this._store.changed(k)), onWrite: (phase, what) => this._ew.saved(phase, what), before: (what) => this._beforeWrite(what) });
       // the side drawer (0.24.0, lib/drawer.js): one thing open in it, each mode's leaving in one place; and Home
       // Assistant's editor watched while the board has it open, for Undo (1c, 0.23.0)
@@ -3714,8 +3715,10 @@ export class FunctionsBoard extends HTMLElement {
       if (b && !b.hidden) b.style.right = r;
       // (0.37.0) a drawer that leaves no board to see (a phone) covers what is lit too: the bar waits under it, and is
       // there when the drawer closes
-      const covered = !!(d && !d.hidden && this._dw.state && this._$.vp.clientWidth - d.offsetWidth < 200);
-      if (b) b.classList.toggle('covered', covered);
+      // (0.37.0rc3: the sandbox's sheet on a phone leaves the board above it, and the bar of its steps sits on the sheet)
+      const over = !!(d && !d.hidden && this._dw.state && this._dw.state.mode === 'sandbox' && d.classList.contains('sheet') && !d.classList.contains('full'));
+      const covered = !over && !!(d && !d.hidden && this._dw.state && this._$.vp.clientWidth - d.offsetWidth < 200);
+      if (b) { b.classList.toggle('covered', covered); const up = over ? d.offsetHeight + 12 + 'px' : ''; if (b.style.bottom !== up) b.style.bottom = up; }
       // the version tabs and their banner keep to the part of the board the drawer leaves free too
       if (vt) { vt.style.right = r; vt.classList.toggle('covered', covered); }
       if (this._selFrame) this._positionFrame();
