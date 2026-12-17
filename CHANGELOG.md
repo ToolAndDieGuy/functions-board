@@ -69,6 +69,13 @@
 - **A check you changed while another administrator deleted it** came back without a word. Your change still wins,
   and now you're told.
 
+- **Templates not true in a while, judged on what was watched.** A sensor on for weeks that went off a week ago was
+  said to be "not true in a month" (only when it came on was kept). A template edited yesterday inherited months of
+  quiet, and so did an automation turned back on. Time when Home Assistant was off or the integration wasn't set up
+  counted as watched. A recorder that only had the last few days counted as a week. A dismissal outlived an edit or a
+  new quiet spell, and stayed behind when its entity was removed. Each of these is fixed, and a row says how much of
+  its window wasn't watched.
+
 ### Changed
 - **Putting a snapshot back, or making a version active, in part.** When something can't be done the result is a list
   you can read, copy and check again, under Not done, Not known (no answer came), Held back, Left as they are and

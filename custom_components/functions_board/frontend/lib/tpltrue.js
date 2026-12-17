@@ -40,29 +40,45 @@ export function lastOnFrom(rows, now) {
   return last;
 }
 
-// item: { key, created, first, last, recorded } (times in ms, null when not known).
+// (0.37.2, N15) how much of [from, to] fell in a gap nobody was listening ([[a, b]] in ms, Home Assistant down or the
+// integration not set up)
+export function unwatched(gaps, from, to) {
+  return (gaps || []).reduce((sum, g) => sum + Math.max(0, Math.min(to, g[1]) - Math.max(from, g[0])), 0);
+}
+// a window counts as watched when at most this much of it wasn't
+export const TRUE_GAP_MAX = 0.1;
+
+// item: { key, created, first, last, recorded, reset } (times in ms, null when not known); gaps: [[a, b]] in ms.
 // 'month' | 'week' | null. It counts only once it has existed for the whole window, and only as far back as
 // something has been keeping watch: the integration since it first saw it, or (for a week) the recorder.
-export function notTrueLevel(x, now) {
-  const born = x.created != null ? x.created : x.first;
-  if (born == null) return null;
-  const existed = now - born, watched = x.first != null ? now - x.first : 0, quiet = x.last == null ? Infinity : now - x.last;
-  if (existed >= TRUE_MONTH && watched >= TRUE_MONTH && quiet >= TRUE_MONTH) return 'month';
-  if (existed >= TRUE_WEEK && (x.recorded || watched >= TRUE_WEEK) && quiet >= TRUE_WEEK) return 'week';
+// (0.37.2) Its clock starts again when its template was edited or its automation turned back on (reset, N32); and
+// a window in which nobody was listening for more than a tenth of it isn't watched (N15): no claim is made on it.
+export function notTrueLevel(x, now, gaps) {
+  const born0 = x.created != null ? x.created : x.first;
+  if (born0 == null) return null;
+  const born = x.reset != null ? Math.max(born0, x.reset) : born0, from = x.first != null ? Math.max(x.first, x.reset || 0) : null;
+  const existed = now - born, quiet = x.last == null ? Infinity : now - x.last;
+  const watchedFor = (w) => from != null && now - from >= w && unwatched(gaps, now - w, now) <= w * TRUE_GAP_MAX;
+  if (existed >= TRUE_MONTH && watchedFor(TRUE_MONTH) && quiet >= TRUE_MONTH) return 'month';
+  if (existed >= TRUE_WEEK && (x.recorded || watchedFor(TRUE_WEEK)) && quiet >= TRUE_WEEK) return 'week';
   return null;
 }
 
-// items, and what was dismissed ({ key: { level, sig } }): what to show, what is dismissed (with why it still is),
+// items, and what was dismissed ({ key: { level, sig, at } }): what to show, what is dismissed (with why it still is),
 // and the dismissals that no longer stand for anything (its template edited, or true again since).
 // Dismissed at a week: quiet until it has been a month. Dismissed at a month: quiet until its template is edited.
-export function notTrue(items, dismissed, now) {
+// (0.37.2, N16) Either stands only for the template as it was (the same mark) and for that quiet spell: true again
+// since it was dismissed, a new quiet spell is shown again. A row says how much of its window wasn't watched.
+export function notTrue(items, dismissed, now, gaps) {
   const list = [], hid = [], keys = new Set();
   (items || []).forEach((x) => {
     keys.add(x.key);
-    const level = notTrueLevel(x, now);
+    const level = notTrueLevel(x, now, gaps);
     if (!level) return;
-    const d = (dismissed || {})[x.key], row = Object.assign({}, x, { level });
-    const stands = d && (d.level === 'month' ? d.sig === x.sig : level === 'week');
+    const w = level === 'month' ? TRUE_MONTH : TRUE_WEEK;
+    const d = (dismissed || {})[x.key], row = Object.assign({}, x, { level, unwatched: unwatched(gaps, now - w, now) });
+    const spell = !d || d.at == null || x.last == null || x.last < d.at;
+    const stands = d && d.sig === x.sig && spell && (d.level === 'month' || level === 'week');
     if (stands) hid.push(Object.assign(row, { until: d.level === 'month' ? 'edited' : 'month' }));
     else list.push(row);
   });

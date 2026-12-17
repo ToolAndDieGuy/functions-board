@@ -77,6 +77,7 @@ def async_register(hass: HomeAssistant) -> None:
         ws_template_env,
         ws_template_watch,
         ws_template_watch_dismiss,
+        ws_template_watch_marks,
     ):
         websocket_api.async_register_command(hass, handler)
 
@@ -864,6 +865,23 @@ def ws_template_watch(hass: HomeAssistant, connection: websocket_api.ActiveConne
     """When templates were last true, as far as the integration has listened (tplwatch.py), and what was dismissed."""
     watch = _board(hass).tplwatch
     connection.send_result(msg["id"], watch.seen() if watch else {"now": 0, "since": 0, "sensors": {}, "autos": {}, "dismissed": {}})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "functions_board/template_watch_marks",
+        vol.Required("marks"): vol.All({str: vol.All(str, vol.Length(max=32))}, vol.Length(max=10000)),
+    }
+)
+@websocket_api.require_admin
+@callback
+def ws_template_watch_marks(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    """(0.37.2, N32) The template marks the board sees now: an edited one starts its clock again."""
+    watch = _board(hass).tplwatch
+    if not watch:
+        connection.send_error(msg["id"], "not_ready", "Not set up")
+        return
+    connection.send_result(msg["id"], {"reset": watch.marks(msg["marks"])})
 
 
 @websocket_api.websocket_command(

@@ -3700,6 +3700,8 @@ export const STR = {
     tt_trigger_week: 'No template trigger has started <b>{name}</b> in over a week',
     tt_trigger_month: 'No template trigger has started <b>{name}</b> in over a month',
     tt_last: 'Last true {t}',
+    tt_gap_h: { one: 'not watched for {n} hour of it', other: 'not watched for {n} hours of it' },
+    tt_gap_d: { one: 'not watched for {n} day of it', other: 'not watched for {n} days of it' },
     tt_never: 'Not true as far back as Home Assistant has kept',
     tt_until_month: 'Dismissed until it has been a month',
     tt_until_edited: 'Dismissed until its template is edited',

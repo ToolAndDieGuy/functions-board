@@ -129,6 +129,10 @@ meant to stay false. So each has a Dismiss, worded by what it does:
 - **Ask again at a month** (at a week): it's quiet until it has gone a month without being true.
 - **Dismiss until edited** (at a month): it stays quiet until its template is edited. Then it's listed again.
 
+Either is for that template and that quiet spell: if the template is edited, or it's true again and then goes quiet
+again, it's listed again. A dismissal goes with its entity: if the entity is renamed it moves, and if it's removed it
+goes.
+
 Dismissals are shared by everyone who uses the board, since whether a template is meant to stay quiet is a fact about
 the home. **N dismissed** opens them, each with **Bring back**. **Explain** opens the template step by step.
 
@@ -136,9 +140,18 @@ Where it comes from:
 
 - **The week** is read from what Home Assistant already keeps: the recorder's history of the sensor (ten days by
   default), each automation's last run, and the logbook's note of what started a run ("… via template").
-- **The month** needs longer than the recorder keeps, so the integration listens and keeps three things itself: when
-  each template binary sensor last turned on, when each automation was last started by a template trigger, and when
-  it first saw each. So a month is counted from when you installed 0.37.0, not from before it.
+- **The month** needs longer than the recorder keeps, so the integration listens and keeps things itself: when each
+  template binary sensor last turned on and when it went off again ("last true" is when it stopped being true), when
+  each automation was last started by a template trigger, and when it first saw each. So a month is counted from
+  when you installed 0.37.0, not from before it.
+- **What nobody was listening to.** The integration notes once an hour that it's listening. A silence of more than two
+  hours (Home Assistant was off, or the integration wasn't set up) is a gap. A week or a month with more than a tenth
+  of it in gaps isn't counted as watched, so nothing is said about it from what the integration kept; a row says how
+  much of its window wasn't watched ("not watched for 2 days of it").
+- **An edited template starts again.** When the board sees that a template changed since it last looked (or an
+  automation was turned on again after being off), its week and month start again from then.
+- The recorder's week counts only when the recorder has the sensor from the week's start. If it only has the last few
+  days (it was set up recently, or the sensor is excluded), it doesn't count.
 - A template counts only once it has existed for the whole week or month, and only as far back as something has been
   watching it. One neither the recorder nor the integration has watched for a week isn't listed at all.
 - Template conditions and wait templates are left out: Home Assistant keeps nothing durable about them.

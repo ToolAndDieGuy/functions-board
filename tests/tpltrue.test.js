@@ -1,5 +1,5 @@
 // Templates not true in a while (0.37.0, lib/tpltrue.js): the windows, what counts as watched, the two dismissals.
-const { notTrue, notTrueLevel, templateTriggers, lastOnFrom, tplSig, TRUE_WEEK, TRUE_MONTH } = require('./lib/board-lib');
+const { notTrue, notTrueLevel, unwatched, templateTriggers, lastOnFrom, tplSig, TRUE_WEEK, TRUE_MONTH } = require('./lib/board-lib');
 const { check } = require('./lib/check');
 
 const DAY = 86400000, NOW = 1000 * DAY;
@@ -54,3 +54,32 @@ check('the windows are a week and a month', TRUE_WEEK === 7 * DAY && TRUE_MONTH 
   check('never on in the period, or no rows: null', lastOnFrom([{ s: 'off', lu: S - 600 }, { s: 'unavailable', lu: S - 5 }], NOW) === null && lastOnFrom([], NOW) === null && lastOnFrom(null, NOW) === null);
 }
 check('a template\'s mark changes with its text, and not with the same text', tplSig('{{ a }}') === tplSig(['{{ a }}']) && tplSig('{{ a }}') !== tplSig('{{ b }}') && tplSig(['a', 'b']) !== tplSig(['ab']) && tplSig(null) === tplSig(''));
+
+// ---- 0.37.2: what was watched, what was edited, which quiet spell a dismissal was for
+{
+  // (N15) gaps nobody was listening
+  const g = (a, b) => [NOW - a * DAY, NOW - b * DAY];
+  check('N15 unwatched: how much of a window fell in the gaps', unwatched([g(10, 8), g(40, 35)], NOW - 30 * DAY, NOW) === 2 * DAY && unwatched([], NOW - 30 * DAY, NOW) === 0);
+  const x = it({ last: null, recorded: false });
+  check('N15 never true and watched all month: a month', notTrueLevel(x, NOW, []) === 'month');
+  check('N15 ... with Home Assistant down for 5 of the 30 days, no month (it wasn\'t watched); the last week, watched, still is one', notTrueLevel(x, NOW, [g(20, 15)]) === 'week');
+  check('N15 ... a gap of a day in the month is under a tenth: a month, and the row says how much', notTrueLevel(x, NOW, [g(20, 19)]) === 'month' && notTrue([x], {}, NOW, [g(20, 19)]).list[0].unwatched === DAY);
+  check('N15 ... two days unwatched in the week, and nothing from the recorder: no week', notTrueLevel(it({ first: NOW - 8 * DAY, recorded: false }), NOW, [g(3, 1)]) === null && notTrueLevel(it({ first: NOW - 8 * DAY, recorded: false }), NOW, []) === 'week');
+}
+{
+  // (N32) the clock starts again when the template was edited, or the automation turned on again
+  check('N32 edited three days ago, quiet for months: nothing yet', notTrueLevel(it({ reset: NOW - 3 * DAY }), NOW, []) === null);
+  check('N32 ... edited ten days ago: a week (the recorder\'s week is of the template as it is now), not a month', notTrueLevel(it({ reset: NOW - 10 * DAY }), NOW, []) === 'week');
+  check('N32 ... edited forty days ago: a month', notTrueLevel(it({ reset: NOW - 40 * DAY }), NOW, []) === 'month');
+}
+{
+  // (N16) a dismissal stands only for the template as it was and that quiet spell
+  const a = it({ key: 'sensor|binary_sensor.a', last: NOW - 9 * DAY });
+  const w = (o) => notTrue([Object.assign({}, a, o)], { [a.key]: Object.assign({ level: 'week', sig: 's1', at: NOW - 2 * DAY }, o && o.d) }, NOW, []);
+  check('N16 dismissed at a week, the same template and spell: it stands', w().dismissed.length === 1 && w().list.length === 0);
+  check('N16 ... the template edited since: a week\'s dismissal goes too (it stood for any template)', w({ sig: 's2' }).list.length === 1 && w({ sig: 's2' }).dismissed.length === 0);
+  const again = notTrue([Object.assign({}, a, { last: NOW - 9 * DAY })], { [a.key]: { level: 'month', sig: 's1', at: NOW - 20 * DAY } }, NOW, []);
+  check('N16 ... true again after it was dismissed, a new quiet spell is shown again (a month\'s dismissal too)', again.list.length === 1 && again.dismissed.length === 0, again);
+  const old = notTrue([Object.assign({}, a, { last: NOW - 9 * DAY })], { [a.key]: { level: 'week', sig: 's1' } }, NOW, []);
+  check('N16 ... one kept before dismissals had a time stands as before', old.dismissed.length === 1);
+}
