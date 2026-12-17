@@ -8632,7 +8632,8 @@ test('0.37.0 Off the page: a big function\'s layout and routes come from the wor
 // the sandbox's saved checks are a tab, pinned parts have an edge, paused means the board's Pause, the import is in
 // the left column
 test('0.37.0 On a phone: Board | List and Undo stay in sight, a row\'s words keep their room, the sandbox\'s checks are a tab, paused is the board\'s own Pause, and Sort into functions is in the column', async ({ browser, fake }) => {
-  const { ctx, page } = await imported(browser);
+  // (0.37.0rc3: the sandbox as a person has it on a phone, one thing at a time in two views)
+  const { ctx, page } = await imported(browser, { sbxOne: true });
   await page.setViewportSize({ width: 390, height: 844 });
   const garage = await openFn(page, /garage/i);
   await until(() => el(page, (b) => (b._compact && b._olOn()) || null), 8000);
@@ -8669,9 +8670,9 @@ test('0.37.0 On a phone: Board | List and Undo stay in sight, a row\'s words kee
   await fbq(page, '.modal [data-act="sbx-start"]').click({ timeout: 3000 }).catch(() => {});
   await fbq(page, '.drawer .sbctl .sbent').waitFor({ timeout: 10000 });
   await until(() => el(page, (b) => (b._sbx && !b._sbx.busy) || null), 15000);
-  const sb0 = await el(page, (b) => { const d = b._$.drawer, t = d.querySelector('.sbtabs [data-tab="chk"]'), p = d.querySelector('.sbchk'); return { tab: t && t.textContent, pane: !!p && p.getAttribute('role') === 'tabpanel' && p.hidden, pinned: !!d.querySelector('.sbctl ~ .sbchk:not(.dtl)'), save: d.querySelectorAll('.sbrec [data-act="chk-save"]').length, note: getComputedStyle(d.querySelector('.sbnote')).display }; });
+  const sb0 = await el(page, (b) => { const d = b._$.drawer, t = d.querySelector('.sbtabs [data-tab="chk"]'), p = d.querySelector('.sbchk'); return { tab: t && t.textContent, pane: !!p && p.getAttribute('role') === 'tabpanel' && p.hidden, pinned: !!d.querySelector('.sbctl ~ .sbchk:not(.dtl)'), save: d.querySelectorAll('.sbrec [data-act="chk-save"]').length, note: d.querySelector('.sbnote') ? 'there' : 'none' }; });
   check('0.37.0 the sandbox\'s saved checks are a tab with their number, not a block pinned over the timeline', /Checks\s*1/.test(sb0.tab) && sb0.pane && !sb0.pinned, sb0);
-  check('0.37.0 ... nothing to save yet, no Save as a check beside Undo; on a phone the sandbox\'s note is behind its i button', sb0.save === 0 && sb0.note === 'none', sb0);
+  check('0.37.0 ... nothing to save yet, no Save as a check beside Undo; the sandbox\'s note is behind its i button (0.37.0rc3: on any screen)', sb0.save === 0 && sb0.note === 'none', sb0);
   await fbq(page, '.drawer .sbent').selectOption('cover.garage_door');
   await fbq(page, '.drawer .sbval-sel').selectOption('open');
   await fbq(page, '.drawer [data-act="sbx-set"]').click();
