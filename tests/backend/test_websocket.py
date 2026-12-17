@@ -282,14 +282,14 @@ async def test_a_version_that_cant_be_kept_takes_nothing_with_it(hass: HomeAssis
     store = vmod.Versions(hass)
     monkeypatch.setattr(vmod, "MAX_VERSIONS", 3)
     for i in range(3):
-        v, problem = store.add("f", f"v{i}", "", "", {"i": i, "pad": "x" * 100}, auto=i == 0)
+        v, problem = await store.add("f", f"v{i}", "", "", {"i": i, "pad": "x" * 100}, auto=i == 0)
         assert v is not None and problem is None
     monkeypatch.setattr(vmod, "MAX_VERSIONS_BYTES", store._total() + 50)
-    v, problem = store.add("f", "Before restoring", "", "", {"pad": "y" * 400}, auto=True)
+    v, problem = await store.add("f", "Before restoring", "", "", {"pad": "y" * 400}, auto=True)
     assert v is None and problem == "full"
     assert [x["name"] for x in store.list("f")] == ["v0", "v1", "v2"]
     # one that fits once the oldest automatic one has gone is kept, and that one goes
-    v, problem = store.add("f", "Before restoring", "", "", {"pad": "y" * 100}, auto=True)
+    v, problem = await store.add("f", "Before restoring", "", "", {"pad": "y" * 100}, auto=True)
     assert problem is None and [x["name"] for x in store.list("f")] == ["v1", "v2", "Before restoring"]
 
 
@@ -298,10 +298,10 @@ async def test_versions_remove_last_cleans_label_key(hass: HomeAssistant) -> Non
     from custom_components.functions_board import versions as vmod
 
     store = vmod.Versions(hass)
-    v, problem = store.add("only_one", "v1", "", "", {"items": {}})
+    v, problem = await store.add("only_one", "v1", "", "", {"items": {}})
     assert v is not None and problem is None
     assert store.counts()["functions"] == 1
-    assert store.remove("only_one", v["id"]) is True
+    assert await store.remove("only_one", v["id"]) is True
     assert "only_one" not in store.by_label
     assert store.counts()["functions"] == 0
 
@@ -376,7 +376,7 @@ async def test_versions_split_metadata_and_lazy_blobs(hass: HomeAssistant, hass_
     await fresh.async_load()
     assert fresh.list("garage")[0]["name"] == "Legacy"
     assert "garage" not in fresh._blobs
-    assert fresh.edit("garage", vid, "Renamed", None) is not None
+    assert await fresh.edit("garage", vid, "Renamed", None) is not None
     assert "garage" not in fresh._blobs
     got = await fresh.async_get("garage", vid)
     assert got is not None and got["snapshot"] == legacy_snap
@@ -436,7 +436,7 @@ async def test_versions_two_saves_at_once_keep_both(hass: HomeAssistant, hass_st
 
     async def save(name: str) -> str:
         await store.async_ensure_blobs("f")
-        v, problem = store.add("f", name, "", "", {"items": {}, "n": name})
+        v, problem = await store.add("f", name, "", "", {"items": {}, "n": name})
         assert problem is None, problem
         return v["id"]
 
@@ -472,3 +472,91 @@ async def test_a_board_writing_from_an_older_read_is_told(hass: HomeAssistant, h
     assert got["conflict"] and got["rev"] == 1 and [x["id"] for x in got["checks"]] == ["k1"]
     assert (await call(b, type="functions_board/checks", label="garage"))["rev"] == 1
     assert (await call(b, type="functions_board/checks"))["revs"] == {"garage": 1}
+
+
+async def test_revisions_are_kept_with_what_they_count(hass: HomeAssistant, hass_ws_client, hass_storage, freezer) -> None:
+    """(0.37.1, N42) The functions list's revision is in the board's store with the list, and each function's checks'
+    revision in the checks' store with the checks: written together, read back together. Kept only in memory they
+    began again at 0 with every restart, and a board from before the restart whose count happened to equal the new
+    one wrote over what another had saved since."""
+    from pytest_homeassistant.common import async_fire_time_changed  # noqa: PLC0415
+
+    from custom_components.functions_board.checks import Checks  # noqa: PLC0415
+    from custom_components.functions_board.const import STORAGE_KEY  # noqa: PLC0415
+
+    c = lambda cid: {"id": cid, "name": "C", "at": 1, "steps": [{"op": "next"}], "expect": [{"k": "ran", "id": "automation.x"}]}  # noqa: E731
+    # a home that was restarted: what it reads is what was counted before
+    hass_storage[STORAGE_KEY] = {"version": 1, "minor_version": 2, "key": STORAGE_KEY, "data": {"functions": ["garage"], "layouts": {}, "revs": {}, "fn_rev": 5}}
+    hass_storage[f"{STORAGE_KEY}.checks"] = {"version": 1, "minor_version": 1, "key": f"{STORAGE_KEY}.checks", "data": {"functions": {"garage": [c("k1")]}, "revs": {"garage": 3, "porch": 2}}}
+    await _ready(hass)
+    ws = await hass_ws_client(hass)
+
+    async def call(**m):
+        await ws.send_json_auto_id(m)
+        res = await ws.receive_json()
+        assert res["success"], res
+        return res["result"]
+
+    got = await call(type="functions_board/get")
+    assert got["fn_rev"] == 5 and "fn_rev" not in got["data"], got
+    assert (await call(type="functions_board/checks"))["revs"] == {"garage": 3, "porch": 2}
+    # a board from before the restart, whose counts were 1: told, where a count begun again at 0 and saved once would
+    # have let it through
+    assert (await call(type="functions_board/set_functions", functions=["x"], rev=1))["conflict"]
+    assert (await call(type="functions_board/set_checks", label="garage", checks=[], rev=1))["conflict"]
+    # a function whose last check went (porch, at 2) keeps its count: a board that last saw it at 0 is still told
+    assert (await call(type="functions_board/set_checks", label="porch", checks=[c("k9")], rev=0))["conflict"]
+    assert await call(type="functions_board/set_checks", label="garage", checks=[], rev=3) == {"rev": 4}
+    assert (await call(type="functions_board/checks"))["revs"]["garage"] == 4
+    assert (await call(type="functions_board/set_checks", label="garage", checks=[c("k2")], rev=0))["conflict"]
+    assert await call(type="functions_board/set_functions", functions=["garage", "porch"], rev=5) == {"rev": 6}
+    # ... and each is written in the file of what it counts
+    freezer.tick(5)
+    async_fire_time_changed(hass)
+    await hass.async_block_till_done()
+    assert hass_storage[STORAGE_KEY]["data"]["fn_rev"] == 6 and hass_storage[STORAGE_KEY]["data"]["functions"] == ["garage", "porch"]
+    kept = hass_storage[f"{STORAGE_KEY}.checks"]["data"]
+    assert kept["revs"] == {"garage": 4, "porch": 2} and "garage" not in kept["functions"]
+    again = Checks(hass)
+    await again.async_load()
+    assert again.rev("garage") == 4 and again.get("garage") == []
+
+
+async def test_the_whole_store_written_counts_as_everything_saved_again(hass: HomeAssistant, hass_ws_client) -> None:
+    """(0.37.1, N42) `functions_board/set` (the move from the dashboard card's own data) replaces the list and every
+    layout: the list's revision goes up, and a layout it took away keeps its count, so a board that read before it is
+    told whichever of them it writes."""
+    await _ready(hass)
+    ws = await hass_ws_client(hass)
+
+    async def call(**m):
+        await ws.send_json_auto_id(m)
+        res = await ws.receive_json()
+        assert res["success"], res
+        return res["result"]
+
+    assert await call(type="functions_board/set_functions", functions=["garage"], rev=0) == {"rev": 1}
+    assert await call(type="functions_board/set_layout", label="garage", layout={"nodes": {}}, rev=0) == {"rev": 1}
+    assert await call(type="functions_board/set_layout", label="porch", layout={"nodes": {}}, rev=0) == {"rev": 1}
+    await call(type="functions_board/set", data={"functions": ["garage"], "layouts": {"garage": {"nodes": {}}}, "fn_rev": 99})
+    got = await call(type="functions_board/get")
+    assert got["fn_rev"] == 2 and got["revs"] == {"garage": 2, "porch": 2} and "fn_rev" not in got["data"], got
+    assert (await call(type="functions_board/set_functions", functions=["x"], rev=1))["conflict"]
+    assert (await call(type="functions_board/set_layout", label="porch", layout={"nodes": {}}, rev=0))["conflict"]
+
+
+async def test_one_check_an_id(hass: HomeAssistant, hass_ws_client, hass_storage) -> None:
+    """(0.37.1, N27) Two checks with one id aren't stored; of two kept so before, the first is the one read."""
+    from custom_components.functions_board.const import STORAGE_KEY  # noqa: PLC0415
+
+    c = lambda cid, name: {"id": cid, "name": name, "at": 1, "steps": [{"op": "next"}], "expect": [{"k": "ran", "id": "automation.x"}]}  # noqa: E731
+    hass_storage[f"{STORAGE_KEY}.checks"] = {"version": 1, "minor_version": 1, "key": f"{STORAGE_KEY}.checks", "data": {"functions": {"garage": [c("k1", "first"), c("k1", "second"), c("k2", "other")]}}}
+    await _ready(hass)
+    ws = await hass_ws_client(hass)
+    await ws.send_json_auto_id({"type": "functions_board/checks", "label": "garage"})
+    assert [x["name"] for x in (await ws.receive_json())["result"]["checks"]] == ["first", "other"]
+    await ws.send_json_auto_id({"type": "functions_board/set_checks", "label": "garage", "checks": [c("k1", "a"), c("k1", "b")]})
+    res = await ws.receive_json()
+    assert not res["success"] and res["error"]["code"] == "invalid_format", res
+    await ws.send_json_auto_id({"type": "functions_board/checks", "label": "garage"})
+    assert [x["name"] for x in (await ws.receive_json())["result"]["checks"]] == ["first", "other"]

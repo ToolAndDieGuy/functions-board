@@ -27,6 +27,7 @@ def clean_checks(raw: Any) -> list[dict[str, Any]] | None:
     if not isinstance(raw, list) or len(raw) > MAX_CHECKS_PER_FN:
         return None
     out: list[dict[str, Any]] = []
+    seen: set[str] = set()
     for item in raw:
         if not isinstance(item, dict):
             return None
@@ -40,17 +41,43 @@ def clean_checks(raw: Any) -> list[dict[str, Any]] | None:
             return None
         if not isinstance(steps, list) or not isinstance(expect, list):
             return None
+        # (0.37.1, N27) one check an id: two with one id are one row to the board and two to the list, so which
+        # of them a later edit or delete reaches isn't said
+        if cid in seen:
+            return None
+        seen.add(cid)
         out.append(dict(item))
     return out
 
 
+def _dedupe(raw: Any) -> Any:
+    """What's stored, read: of two checks kept under one id before 0.37.1, the first stays (the one the board showed)."""
+    if not isinstance(raw, list):
+        return raw
+    seen: set[Any] = set()
+    out = []
+    for item in raw:
+        cid = item.get("id") if isinstance(item, dict) else None
+        if isinstance(cid, str) and cid in seen:
+            continue
+        seen.add(cid)
+        out.append(item)
+    return out
+
+
 class Checks:
-    """Saved sandbox checks per function label: {label: [check, ...]}."""
+    """Saved sandbox checks per function label: {label: [check, ...]}.
+
+    revs (0.37.1, N42): how many times each function's checks were saved, kept in the same file as the checks, so the
+    two are read back together after a restart and a board writing from an older read is always told. A function's
+    count stays when its last check goes: starting again at 0 would make an old board's count current again.
+    """
 
     def __init__(self, hass: HomeAssistant) -> None:
         """Nothing loaded yet."""
         self.store = Kept(hass, "checks", STORAGE_VERSION)
         self.by_label: dict[str, list[dict[str, Any]]] = {}
+        self.revs: dict[str, int] = {}
 
     async def async_load(self) -> None:
         """Read the store; anything malformed is dropped."""
@@ -58,12 +85,18 @@ class Checks:
         out: dict[str, list[dict[str, Any]]] = {}
         if isinstance(raw, dict) and isinstance(raw.get("functions"), dict):
             for label, checks in raw["functions"].items():
-                if isinstance(label, str) and label and (cleaned := clean_checks(checks)) is not None and cleaned:
+                if isinstance(label, str) and label and (cleaned := clean_checks(_dedupe(checks))) is not None and cleaned:
                     out[label] = cleaned
         self.by_label = out
+        revs = raw.get("revs") if isinstance(raw, dict) else None
+        self.revs = {k: v for k, v in (revs if isinstance(revs, dict) else {}).items() if isinstance(k, str) and isinstance(v, int) and not isinstance(v, bool) and v >= 0}
 
     def _save(self) -> None:
-        self.store.save(lambda: {"functions": self.by_label})
+        self.store.save(lambda: {"functions": self.by_label, "revs": self.revs})
+
+    def rev(self, label: str) -> int:
+        """How many times this function's checks have been saved."""
+        return self.revs.get(label, 0)
 
     def _total(self) -> int:
         return sum(len(json_bytes(v)) for v in self.by_label.values())
@@ -78,9 +111,9 @@ class Checks:
         if cleaned is None:
             return "invalid_format"
         if not cleaned:
-            if label in self.by_label:
-                del self.by_label[label]
-                self._save()
+            self.by_label.pop(label, None)
+            self.revs = {**self.revs, label: self.rev(label) + 1}
+            self._save()
             return None
         try:
             size = len(json_bytes(cleaned))
@@ -92,6 +125,7 @@ class Checks:
         if self._total() - old_size + size > MAX_CHECKS_BYTES:
             return "full"
         self.by_label[label] = cleaned
+        self.revs = {**self.revs, label: self.rev(label) + 1}
         self._save()
         return None
 

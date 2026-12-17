@@ -99,16 +99,18 @@ class BoardData:
     checks: Checks | None = None
     # (0.37.0) when templates were last true: template binary sensors turning on, automations started by a template trigger
     tplwatch: TemplateWatch | None = None
-    # (0.36.5) saves of the functions list and of each function's checks, so a board writing from an older read is told
-    # and puts its changes on what's stored (kept in memory: after a restart a board's older count only means it merges)
+    # (0.36.5) saves of the functions list, so a board writing from an older read is told and puts its changes on
+    # what's stored. (0.37.1, N42) kept in the store with the list it counts ("fn_rev"), as each layout's is with its
+    # layout: in memory only, it started again at 0 with every restart, and a board from before the restart whose old
+    # count happened to equal the new one wrote over what another had saved since. A function's checks keep theirs
+    # with the checks (checks.py).
     fn_rev: int = 0
-    check_revs: dict[str, int] = field(default_factory=dict)
     # (0.36.9, S1) the integration's version this run serves, so a page left open from before an update can tell
     version: str | None = None
 
     def stored(self) -> dict[str, Any]:
         """The store's contents."""
-        return {**self.data, "revs": self.revs}
+        return {**self.data, "revs": self.revs, "fn_rev": self.fn_rev}
 
     def save(self) -> None:
         """Write to disk shortly, batching quick changes."""
@@ -129,9 +131,11 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     if not isinstance(raw, dict):
         raw = {}
     revs = raw.pop("revs", None)
+    fn_rev = raw.pop("fn_rev", 0)
     hass.data[DATA_KEY] = BoardData(
         store=store,
         data=raw,
+        fn_rev=fn_rev if isinstance(fn_rev, int) and not isinstance(fn_rev, bool) and fn_rev >= 0 else 0,
         revs={
             k: v
             for k, v in (revs if isinstance(revs, dict) else {}).items()
