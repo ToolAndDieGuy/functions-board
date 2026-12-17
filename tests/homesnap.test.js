@@ -5,7 +5,7 @@ const { check } = require('./lib/check');
 
 // a Home Assistant with two automations (one from YAML, without a stored config), a script, a UI scene, a helper list
 function pretend(o = {}) {
-  const calls = [];
+  const calls = [], kept = [];
   const answer = (kind, a) => {
     if (kind === 'ws') {
       const m = a[0];
@@ -16,8 +16,10 @@ function pretend(o = {}) {
       if (/\/list$/.test(m.type)) return null;
       if (m.type === 'functions_board/snapshot_part') { if (o.failPart) throw Object.assign(new Error('the store is full'), { code: 'too_large' }); return { token: m.token || 'T1' }; }
       if (m.type === 'functions_board/snapshot_take' && o.failTake && o.failTake(m)) throw Object.assign(new Error('no room'), { code: 'too_large' });
-      if (m.type === 'functions_board/snapshot_take') return { snapshot: { id: 's1', reason: m.reason, cause: m.what || '' }, stored: true };
-      if (m.type === 'functions_board/snapshot_delete') return { deleted: m.snapshot_id };
+      if (m.type === 'functions_board/snapshot_take') { const id = 's' + (kept.length + 1); kept.push(id); return { snapshot: { id, reason: m.reason, cause: m.what || '' }, stored: true }; }
+      if (m.type === 'functions_board/snapshot_delete') { if (kept.includes(m.snapshot_id)) kept.splice(kept.indexOf(m.snapshot_id), 1); return { deleted: m.snapshot_id }; }
+      // (what is kept: the ids taken and not deleted; a test may make the list unreadable)
+      if (m.type === 'functions_board/snapshots') { if (o.failList && o.failList()) throw Object.assign(new Error('no answer in 60 s'), { code: 'timeout' }); return { snapshots: kept.map((id) => ({ id })) }; }
       if (m.type === 'functions_board/snapshot_settings') return { policy: { keep_open: m.keep_open || 5, keep_write: m.keep_write || 20 }, pruned: 0 };
     }
     if (kind === 'api') {
@@ -50,7 +52,7 @@ function pretend(o = {}) {
     { entity_id: 'script.left_over', platform: 'script', unique_id: 'left_over' },
   ].concat(o.extra || []).concat(Array.from({ length: o.many || 0 }, (_, i) => ({ entity_id: 'automation.a' + i, platform: 'automation', unique_id: 'a' + i })));
   const clock = { t: 1000 };
-  return { calls, live, clock, snaps: new HomeSnapshots(link, Object.assign({ ok: () => o.ok !== false, entities: () => ents, loaded: (id) => id !== 'script.left_over' && !(o.notLoaded || []).includes(id), now: () => clock.t }, o.state ? { state: o.state, probe: o.probe } : {})) };
+  return { calls, live, clock, kept, snaps: new HomeSnapshots(link, Object.assign({ ok: () => o.ok !== false, entities: () => ents, loaded: (id) => id !== 'script.left_over' && !(o.notLoaded || []).includes(id), now: () => clock.t }, o.state ? { state: o.state, probe: o.probe } : {})) };
 }
 const refused = async (p) => { try { await p; return null; } catch (e) { return e; } };
 
@@ -271,6 +273,24 @@ const refused = async (p) => { try { await p; return null; } catch (e) { return 
     check('N09 fresh: anything heard since, another is taken, however young the last (the session\'s first no longer stands for it)', takes() === 2 && c.kept === false, { c, takes: takes() });
     const last = calls.filter((x) => x.kind === 'ws' && x.a[0].type === 'functions_board/snapshot_take').pop().a[0];
     check('N09 ... with its cause', last.reason === 'write' && last.what === 'version.restore', last);
+  }
+  // ---- 0.37.1, a review of the release (R8): the newest stands only while it is still kept
+  {
+    let failList = false;
+    const { snaps, calls, kept } = pretend({ state: () => 'yes', failList: () => failList });
+    const takes = () => calls.filter((c) => c.kind === 'ws' && c.a[0].type === 'functions_board/snapshot_take').length;
+    await snaps.fresh('replace');
+    await snaps.delete(kept[kept.length - 1]);
+    const a = await snaps.fresh('replace');
+    check('R8 fresh: the newest deleted here, another is taken (it stood: kept, with none there)', takes() === 2 && a.kept === false, { a, takes: takes() });
+    kept.splice(0, kept.length);
+    const b = await snaps.fresh('replace');
+    check('R8 fresh: deleted on another board (or let go to make room), another is taken', takes() === 3 && b.kept === false, { b, takes: takes() });
+    const c = await snaps.fresh('replace');
+    check('R8 fresh: still kept, nothing heard since: it stands, and nothing more is taken', takes() === 3 && c.kept === true, { c, takes: takes() });
+    failList = true;
+    const d = await snaps.fresh('replace');
+    check('R8 fresh: whether it is still kept can\'t be read: another is taken', takes() === 4 && d.kept === false, { d, takes: takes() });
   }
   {
     const none = pretend({ state: () => 'no' });

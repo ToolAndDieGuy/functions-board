@@ -4347,8 +4347,8 @@
  {
   "name": "homesnap: delete omits snapshot_id (0.23.0)",
   "file": "custom_components/functions_board/frontend/lib/homesnap.js",
-  "find": "  delete(id) { return this.link.ask({ type: 'functions_board/snapshot_delete', snapshot_id: id }); }",
-  "replace": "  delete(id) { return this.link.ask({ type: 'functions_board/snapshot_delete' }); }",
+  "find": "    return this.link.ask({ type: 'functions_board/snapshot_delete', snapshot_id: id });",
+  "replace": "    return this.link.ask({ type: 'functions_board/snapshot_delete' });",
   "suite": "homesnap",
   "expect": "0.23.0 delete: sends functions_board/snapshot_delete with snapshot_id"
  },
@@ -11987,15 +11987,15 @@
  {
   "name": "homesnap: a recovery point stands though something changed since (0.37.1, N09)",
   "file": "custom_components/functions_board/frontend/lib/homesnap.js",
-  "find": "    if (this.lastAt && this.lastAt.gen === this._gen) return { at: this.lastAt.at, kept: true };",
-  "replace": "    if (this.lastAt) return { at: this.lastAt.at, kept: true };",
+  "find": "    if (this.lastAt && this.lastAt.gen === this._gen && this.lastAt.id && await this._kept(this.lastAt.id)) return { at: this.lastAt.at, kept: true };",
+  "replace": "    if (this.lastAt && this.lastAt.id && await this._kept(this.lastAt.id)) return { at: this.lastAt.at, kept: true };",
   "suite": "homesnap",
   "expect": "N09 fresh: anything heard since, another is taken"
  },
  {
   "name": "homesnap: a recovery point is always taken again (0.37.1, N09)",
   "file": "custom_components/functions_board/frontend/lib/homesnap.js",
-  "find": "    if (this.lastAt && this.lastAt.gen === this._gen) return { at: this.lastAt.at, kept: true };",
+  "find": "    if (this.lastAt && this.lastAt.gen === this._gen && this.lastAt.id && await this._kept(this.lastAt.id)) return { at: this.lastAt.at, kept: true };",
   "replace": "",
   "suite": "homesnap",
   "expect": "N09 fresh: nothing heard to change since, the newest stands"
@@ -12200,8 +12200,8 @@
  {
   "name": "checks: a state the check set is said to be uncaptured (0.37.2, N23)",
   "file": "custom_components/functions_board/frontend/lib/sandbox.js",
-  "find": "  const unc = [...uncaptured].filter((id) => !eng.changed.has(id)).sort();",
-  "replace": "  const unc = [...uncaptured].sort();",
+  "find": "  const unc = [...new Set([...uncaptured].filter((id) => !eng.changed.has(id)).concat([...condFirst]))].sort();",
+  "replace": "  const unc = [...new Set([...uncaptured].concat([...condFirst]))].sort();",
   "suite": "sandbox",
   "expect": "N23 ... set by the check itself"
  },
@@ -12536,8 +12536,8 @@
  {
   "name": "replace: a choice of places isn't written (0.37.3)",
   "file": "custom_components/functions_board/frontend/ui/replace.js",
-  "find": "      return only ? replaceInConfig(it.before, p.maps.em, p.maps.dm, Object.assign({}, p.maps.opts, { only })).config : it.after;",
-  "replace": "      return it.after;",
+  "find": "      if (!only) return { config: it.after, conflicts: [] };",
+  "replace": "      return { config: it.after, conflicts: [] };",
   "suite": "board-regress",
   "only": "0.37.3 Replace",
   "expect": "Replace in part: the place chosen has the new one"
@@ -12761,5 +12761,64 @@
   "suite": "board-regress",
   "only": "ticked together",
   "expect": "the automation ticked again: the label it needs is ticked"
+ },
+ {
+  "name": "homesnap: a recovery point deleted still stands (0.37.1, a review: R8)",
+  "file": "custom_components/functions_board/frontend/lib/homesnap.js",
+  "find": "    if (this.lastAt && this.lastAt.id === id) this.lastAt = null;",
+  "replace": "",
+  "suite": "homesnap",
+  "expect": "R8 fresh: the newest deleted here, another is taken"
+ },
+ {
+  "name": "homesnap: a recovery point stands without looking whether it is kept (0.37.1, a review: R8)",
+  "file": "custom_components/functions_board/frontend/lib/homesnap.js",
+  "find": "    if (this.lastAt && this.lastAt.gen === this._gen && this.lastAt.id && await this._kept(this.lastAt.id)) return { at: this.lastAt.at, kept: true };",
+  "replace": "    if (this.lastAt && this.lastAt.gen === this._gen) return { at: this.lastAt.at, kept: true };",
+  "suite": "homesnap",
+  "expect": "R8 fresh: deleted on another board"
+ },
+ {
+  "name": "homesnap: whether a recovery point is kept, unread, is taken for yes (0.37.1, a review: R8)",
+  "file": "custom_components/functions_board/frontend/lib/homesnap.js",
+  "find": "    try { const r = await this.list(); return !!(r && Array.isArray(r.snapshots) && r.snapshots.some((m) => m && m.id === id)); } catch (e) { return false; }",
+  "replace": "    try { const r = await this.list(); return !!(r && Array.isArray(r.snapshots) && r.snapshots.some((m) => m && m.id === id)); } catch (e) { return true; }",
+  "suite": "homesnap",
+  "expect": "R8 fresh: whether it is still kept can't be read"
+ },
+ {
+  "name": "replace: a choice of places that makes two keys one is taken (0.37.1, a review: R9)",
+  "file": "custom_components/functions_board/frontend/ui/replace.js",
+  "find": "      const clash = this._repClashSaid();\n      if (clash) {\n        r.skip = was.skip; p.only = was.only;",
+  "replace": "      const clash = '';\n      if (clash) {\n        r.skip = was.skip; p.only = was.only;",
+  "suite": "board-regress",
+  "only": "would make two entries one",
+  "expect": "a choice of places that makes two entries one isn't taken"
+ },
+ {
+  "name": "replace: Apply doesn't work the places chosen out again (0.37.1, a review: R9)",
+  "file": "custom_components/functions_board/frontend/ui/replace.js",
+  "find": "      const clash = this._repClashSaid();\n      if (clash) { r.err = clash; this._repDraw(); return; }",
+  "replace": "      const clash = '';\n      if (clash) { r.err = clash; this._repDraw(); return; }",
+  "suite": "board-regress",
+  "only": "would make two entries one",
+  "expect": "Apply works the choice out again"
+ },
+ {
+  "name": "checks: a condition's read made before the check set it counts as the check's (0.37.1, a review: R10)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "  const unc = [...new Set([...uncaptured].filter((id) => !eng.changed.has(id)).concat([...condFirst]))].sort();",
+  "replace": "  const unc = [...new Set([...uncaptured].filter((id) => !eng.changed.has(id)))].sort();",
+  "suite": "sandbox",
+  "expect": "R10 a state a condition read before the check set it"
+ },
+ {
+  "name": "tune: the pins written with a save are those of the draft as it is by then (0.37.1, a review: R11)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "          const keys = w.rk, t = w.t, k = t.key;",
+  "replace": "          const keys = w.t.rekeys || [], t = w.t, k = t.key;",
+  "suite": "board-regress",
+  "only": "changed again while its save is on its way",
+  "expect": "saved while changed again: the first change is written"
  }
 ]

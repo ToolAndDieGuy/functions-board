@@ -3024,6 +3024,7 @@ export const STR = {
     rep_pl_title: 'Choose where to replace it',
     rep_pl_lead: 'Every place {from} is used. Each place ticked is changed; one left unticked keeps {from}.',
     rep_pl_count: '{k} of {n} places ticked',
+    rep_pl_clash: 'These places would make two entries one, with different values, so nothing was changed. Tick both or neither: {list}.',
     rep_pl_all: 'Tick all',
     rep_pl_none: 'Tick none',
     rep_pl_done: 'Done',

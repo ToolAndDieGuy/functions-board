@@ -10860,6 +10860,91 @@ test('0.37.3 Edit: pins follow a changed step only once it is saved, presets and
   await ctx.close();
 });
 
+// 0.37.1, a review of the release (R11): a step changed again while its save is on its way. What is written is the
+// first change, with the pins that follow it; the second stays the draft's, with its own pins, till it is saved.
+test('0.37.1 Edit: a step changed again while its save is on its way: the pins written follow the first change only; the second stays to save', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  const lid = await openFn(page, /garage/i);
+  await page.evaluate(() => { if (!customElements.get('ha-selector')) customElements.define('ha-selector', class extends HTMLElement {}); });
+  const K = 'automation.fb_pins2', P = (x) => JSON.stringify(x);
+  const A = 'trigger|state|binary_sensor.movement_backyard||||', B = 'trigger|state|cover.garage_door||||', C = 'trigger|state|light.bed_light||||';
+  await addPiece(page, fake, K, { alias: 'Pins in flight', mode: 'single', triggers: [{ trigger: 'state', entity_id: 'binary_sensor.movement_backyard', to: 'on' }], conditions: [], actions: [{ action: 'light.turn_on', target: { entity_id: 'light.bed_light' } }] }, [lid]);
+  await el(page, (bb, [l, k, a]) => { bb._layout(l).pins = [{ k, sig: a }]; }, [lid, K, A]);
+  await el(page, (bb) => { bb._store.changed('reg'); bb._store.changed('cfg:'); return bb._reload(); });
+  await until(() => el(page, (bb, k) => (bb._model && bb._model.nodes.has(k)) || null, K), 8000);
+  await el(page, (bb) => { bb._undoStack = []; bb._redoStack = []; bb._renderUndo(); });
+  const stored = () => el(page, (bb, [l, k]) => (bb._layout(l).pins || []).filter((p) => p.k === k).map((p) => p.sig).join(), [lid, K]);
+  const shown = () => el(page, (bb, [l, k]) => bb._tunePins(l).filter((p) => p.k === k).map((p) => p.sig).join(), [lid, K]);
+  await editBox(page, K);
+  await until(() => el(page, (bb, k) => (bb._dw.is('tune') && bb._tuneItemOf(k) && bb._tuneItemOf(k).base) || null, K), 8000);
+  await stepAct(page, ['triggers', 0], 'tune-st-open');
+  const box = `.tune .selbox[data-step='${K}|${P(['triggers', 0])}|trigger']`;
+  await until(() => el(page, (bb, q) => !!(bb._$.drawer.querySelector(q) && bb._$.drawer.querySelector(q).firstElementChild) || null, box), 5000);
+  const say = (v) => el(page, (bb, [q, x]) => { const b = bb._$.drawer.querySelector(q), e = b && b.firstElementChild; if (!e) return false; e.dispatchEvent(new Event('pointerdown', { bubbles: true, composed: true })); e.dispatchEvent(new CustomEvent('value-changed', { detail: { value: x }, bubbles: true, composed: true })); return true; }, [box, v]);
+  const draft = () => el(page, (bb, k) => JSON.stringify(bb._tuneItemOf(k).draft.triggers), K);
+  await say([{ trigger: 'state', entity_id: ['cover.garage_door'], to: 'on' }]);
+  await until(async () => (/cover\.garage_door/.test(await draft())) || null, 5000);
+  // the save held on its way; meanwhile the step is changed again
+  let open;
+  fake.saveGate = new Promise((r) => { open = r; });
+  await fbq(page, '.drawer [data-act="tune-save"]').click();
+  await until(() => (fake.calls.some((c) => c.kind === 'api' && c.method === 'POST' && /config\/automation\/config\/fbfb_pins2/.test(c.path)) ? true : null), 10000).catch(() => {});
+  await say([{ trigger: 'state', entity_id: ['light.bed_light'], to: 'on' }]);
+  await until(async () => (/light\.bed_light/.test(await draft())) || null, 5000);
+  open(); fake.saveGate = null;
+  await until(() => el(page, (bb) => (bb._undoStack.length ? true : null)), 8000).catch(() => null);
+  await fake.idle(300);
+  const s1 = { cfg: fake.autos.fbfb_pins2.triggers[0].entity_id, stored: await stored(), shown: await shown(), rekeys: await el(page, (bb, k) => bb._tuneItemOf(k).rekeys || null, K) };
+  check('0.37.1 saved while changed again: the first change is written, and the pins written follow it only (they were taken to the second, never written)', /cover\.garage_door/.test(JSON.stringify(s1.cfg)) && s1.stored === B, s1);
+  check('0.37.1 ... the second is still to save, its pins shown following it', s1.shown === C && JSON.stringify(s1.rekeys) === JSON.stringify([[B, C]]) && /light\.bed_light/.test(await draft()), s1);
+  await fbq(page, '.drawer [data-act="tune-discard"]').click({ timeout: 3000 }).catch(() => {});
+  const s2 = { stored: await stored(), shown: await shown() };
+  check('0.37.1 ... Discard: back to what was saved, pins and all', s2.stored === B && s2.shown === B && /cover\.garage_door/.test(await draft()), s2);
+  await el(page, (bb) => bb._undo());
+  const s3 = await until(async () => { const x = await stored(); return x === A ? x : null; }, 6000).catch(() => stored());
+  check('0.37.1 ... Undo: the pins back as they were before the save', s3 === A, s3);
+  check('0.37.1 nothing unknown asked (pins in flight)', fake.unknown.length === 0, fake.unknown);
+  await ctx.close();
+});
+
+// 0.37.1, a review of the release (R9): some places only can make two keys one that every place didn't (a scene's two
+// entities, one renamed to the other, their values no longer alike). Such a choice isn't taken, and nothing is written.
+test('0.37.1 Replace: places chosen that would make two entries one are refused, in the dialog and before any write', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  const lid = await openFn(page, /garage/i);
+  await fake.notifyStore({ what: 'mode', mode: 'full', client: '' });
+  await until(() => el(page, (b) => b._full() || null), 5000);
+  const K = 'automation.fb_rp2', UID = 'fbfb_rp2';
+  await repNew(fake);
+  await addPiece(page, fake, K, { alias: 'Scene told', mode: 'single', triggers: [{ trigger: 'time', at: '06:00:00' }], conditions: [],
+    actions: [{ action: 'scene.apply', data: { entities: { 'cover.garage_door': { state: 'open', note: 'cover.garage_door' }, 'cover.garage_door_new': { state: 'open', note: 'cover.garage_door_new' } } } }] }, [lid]);
+  await el(page, (bb) => { bb._store.changed('reg'); bb._store.changed('cfg:'); return bb._reload(); });
+  await until(() => el(page, (bb, k) => (bb._model && bb._model.nodes.has(k)) || null, K), 8000);
+  await el(page, (b) => b._repOpen({}));
+  await fbq(page, '.page .repdlg').waitFor({ timeout: 5000 });
+  await el(page, (b) => { b._repPick('rep_from_ent', 'cover.garage_door'); b._repPick('rep_to_ent', 'cover.garage_door_new'); });
+  await repScanned(page);
+  const listed = await el(page, (b, k) => !!b._rep.plan.items.find((it) => it.id === k), K);
+  check('0.37.1 (every place: the two entries come out alike, so it is one to change)', listed, await el(page, (b) => b._rep.plan.manual.map((x) => [x.id, x.reason])));
+  await fbq(page, '.page [data-act="rep-places"]').click();
+  await fbq(page, '.modal .repplaces').waitFor({ timeout: 5000 });
+  // the key renamed, its note left naming the old one
+  await el(page, (b, k) => { [...b._$.modal.querySelectorAll(`input[name="rep_place"][data-id="${k}"]`)].filter((i) => /"note"/.test(i.dataset.at) && /garage_door"/.test(i.dataset.at)).forEach((i) => i.click()); }, K);
+  await fbq(page, '.modal [data-act="rep-pl-done"]').click();
+  const st = await el(page, (b) => ({ open: !b._$.modal.hidden, said: (b._$.modal.querySelector('.repplaces .dval') || {}).textContent || '', only: b._rep.plan.only.size }));
+  check('0.37.1 a choice of places that makes two entries one isn\'t taken: the dialog stays and says which (it was taken, and the write lost one)', st.open && st.only === 0 && /two entries one/.test(st.said) && /Scene told/.test(st.said) && /cover\.garage_door_new/.test(st.said), st);
+  await fbq(page, '.modal .dft [data-act="modal-cancel"]').click();
+  // a choice handed over some other way: Replace works it out again before writing, and writes nothing
+  await el(page, (b, k) => { const it = b._rep.plan.items.find((x) => x.id === k); b._rep.plan.only.set(k, new Set(it.hits.filter((h) => !(h.path.includes('note') && h.path.includes('cover.garage_door'))).map((h) => h.at))); }, K);
+  const n = fake.calls.length, before = JSON.stringify(fake.autos[UID]);
+  await fbq(page, '.page [data-act="rep-apply"]').click({ timeout: 5000 }).catch(() => {});
+  const err = await until(() => el(page, (b) => (b._rep && b._rep.err) || null), 8000).catch(() => '');
+  check('0.37.1 ... and Apply works the choice out again: two entries made one, nothing is written', /two entries one/.test(err || '') && JSON.stringify(fake.autos[UID]) === before && !fake.calls.slice(n).some((c) => (c.kind === 'api' && c.method !== 'GET') || c.type === 'functions_board/snapshot_take'), { err, calls: fake.calls.slice(n).map((c) => c.type || c.method + ' ' + c.path) });
+  check('0.37.1 nothing unknown asked (two entries made one)', fake.unknown.length === 0, fake.unknown);
+  await ctx.close();
+});
+
 // 0.37.3: Replace in part. Every place is changed by default; Choose places… lists each place an item uses the old
 // one, to leave some naming it. In part, the board's layouts and checks keep the old one, and its label stays
 test('0.37.3 Replace: Choose places lists every place, a place left out keeps the old one, and in part the board keeps it too', async ({ browser, fake }) => {
