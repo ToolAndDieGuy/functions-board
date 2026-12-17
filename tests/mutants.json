@@ -5916,8 +5916,8 @@
  {
   "name": "labels ui: a function's label offered for merging away (0.36.1)",
   "file": "custom_components/functions_board/frontend/ui/labels.js",
-  "find": "      if (u.fn || (c && c.lid === u.label_id && c.versions)) return T('lm_fn_no_merge');",
-  "replace": "      if (c && c.lid === u.label_id && c.versions) return T('lm_fn_no_merge');",
+  "find": "      return !!(u.fn || (c && c.lid === u.label_id && c.versions));",
+  "replace": "      return !!(c && c.lid === u.label_id && c.versions);",
   "suite": "board-regress",
   "only": "0.36",
   "expect": "never merged away"
@@ -7949,8 +7949,8 @@
  {
   "name": "lit: a drawer covering the whole board doesn't cover the bar of what is lit (0.37.0)",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "this._$.vp.clientWidth - d.offsetWidth < 200));",
-  "replace": "this._$.vp.clientWidth - d.offsetWidth < 0));",
+  "find": "this._$.vp.clientWidth - d.offsetWidth < 200);",
+  "replace": "this._$.vp.clientWidth - d.offsetWidth < 0);",
   "suite": "board-regress",
   "only": "0.26.0 Why",
   "expect": "0.37.0 on a phone, where the drawer leaves no board"
@@ -9290,7 +9290,7 @@
  {
   "name": "phone: the header runs off the screen's edge (0.37.0)",
   "file": "custom_components/functions_board/frontend/lib/styles.js",
-  "find": ".board.compact .barx{display:flex;align-items:center;gap:var(--fb-s2);flex:none;margin-left:auto}\n.board.compact .bar .title{min-width:0;flex:1 1 150px}",
+  "find": ".board.compact .barx{display:flex;align-items:center;gap:var(--fb-s2);flex:none;margin-left:auto}\n.board.compact .bar .title{min-width:0;flex:1 1 150px;flex-wrap:wrap;row-gap:var(--fb-s1)}",
   "replace": ".board.compact .barx{display:flex;align-items:center;gap:var(--fb-s2);flex:none;margin-left:auto}\n.board.compact .bar{flex-wrap:nowrap}",
   "suite": "board-regress",
   "only": "0.37.0 On a phone",
@@ -10852,5 +10852,104 @@
   "suite": "board-regress",
   "only": "0.37.0 Home: Not in any function yet",
   "expect": "made while Home was reading the rest is listed"
+ },
+ {
+  "name": "versions: Save on the active version always on, nothing changed or not (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "      const canSave = !active || !refOn || onDiffers;",
+  "replace": "      const canSave = true;",
+  "suite": "board-regress",
+  "only": "0.37.0 Versions say",
+  "expect": "Save on the active version is off"
+ },
+ {
+  "name": "versions: the open panel doesn't follow a switch (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "this._verOnDrawn == null || this._verOnDrawn === this._verOnSig()) return;",
+  "replace": "this._verOnDrawn !== false) return;",
+  "suite": "board-regress",
+  "only": "0.37.0 Versions say",
+  "expect": "only on and off differing from the active version"
+ },
+ {
+  "name": "versions: the way back switches nothing off (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "off: ids.filter((k) => !ref[k] && isOn(k)), name: v.name });",
+  "replace": "off: [], name: v.name });",
+  "suite": "board-regress",
+  "only": "0.37.0 Versions say",
+  "expect": "the way back switches only that"
+ },
+ {
+  "name": "versions: a version's tab shows on and off as now (0.37.0)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "? Object.assign({}, st, { state: it.on ? 'on' : 'off' }) : st;",
+  "replace": "? st : st;",
+  "suite": "board-regress",
+  "only": "0.37.0 Versions say",
+  "expect": "a version's tab shows an automation off"
+ },
+ {
+  "name": "sandbox: a version's sandbox starts with automations on and off as now (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "find": "        if ((states[k].state === 'on') !== it.on) states[k] = Object.assign({}, states[k], { state: it.on ? 'on' : 'off' });",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.37.0 Versions say",
+  "expect": "its sandbox starts with that automation off"
+ },
+ {
+  "name": "versions: tabs drawn over a page (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/styles.js",
+  "find": ".board.onpage .vtabs,.vtabs.covered{display:none}",
+  "replace": ".vtabs.covered{display:none}",
+  "suite": "board-regress",
+  "only": "0.37.0 Versions say",
+  "expect": "tabs aren't drawn over a page"
+ },
+ {
+  "name": "versions: Show on the board leaves the panel over the board on a phone (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "      else if (this._$.vtabs && this._$.vtabs.classList.contains('covered')) this._closeDrawer();",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.18.3 phone",
+  "expect": "Show on the board closes the Versions panel"
+ },
+ {
+  "name": "snapshots: rows alike never bunched (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/snaps.js",
+  "find": "          if (b.xs.length < 5) return",
+  "replace": "          if (b.xs.length < 500) return",
+  "suite": "board-regress",
+  "only": "0.37.0 Put back bunches",
+  "expect": "five or more rows alike are one line"
+ },
+ {
+  "name": "snapshots: a bunch's tick ticks nothing (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/snaps.js",
+  "find": "if (x && x.how !== 'manual') x.tick = t.checked; });",
+  "replace": "if (x && x.how === 'manual') x.tick = t.checked; });",
+  "suite": "board-regress",
+  "only": "0.37.0 Put back bunches",
+  "expect": "the one tick unticks them all"
+ },
+ {
+  "name": "replace: in one function, what uses it outside goes unsaid (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/replace.js",
+  "find": "        if (r.scope === 'fn' && r.fn) {\n          const inScope",
+  "replace": "        if (false) {\n          const inScope",
+  "suite": "board-regress",
+  "only": "0.37.0 Put back bunches",
+  "expect": "says what uses it outside"
+ },
+ {
+  "name": "labels: a function's label keeps its merge picker (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/labels.js",
+  "find": "<select class=\"lminto\"${this._lmIsFn(u) ? ' disabled' : ''}>",
+  "replace": "<select class=\"lminto\">",
+  "suite": "board-regress",
+  "only": "0.37.0 Put back bunches",
+  "expect": "no merge picker"
  }
 ]

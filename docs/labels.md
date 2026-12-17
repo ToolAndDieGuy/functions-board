@@ -19,8 +19,8 @@ scenes, helpers, other entities, devices and areas ("3 automations, 1 helper, 2 
 the list by name. A function's label is marked **Function**.
 
 Home Assistant's own Labels page (Settings → Areas, labels & zones → Labels) shows one kind at a time; this shows
-them all together. A label's name, icon and color stay Home Assistant's: **More → Home Assistant's Labels page**
-opens it.
+them all together. A label's name, icon and color stay Home Assistant's: **Home Assistant's Labels page**, at the
+top of the list and under each label's **More**, opens it.
 
 ## Labels alike by name
 

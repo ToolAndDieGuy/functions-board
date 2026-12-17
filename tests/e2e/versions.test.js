@@ -198,11 +198,14 @@ test('versions', async ({ browser }) => {
   check('0.9.1 an automation deleted since the version was saved is made again by restoring it', !!made && made.alias === original.alias, made);
 
   // rename and delete
-  await fbq(page, `.drawer [data-act="ver-edit"][data-id="${dv.id}"]`).click();
+  // (0.37.0rc3) rename, download and delete are under the row's menu
+  await fbq(page, `.drawer [data-act="ver-more"][data-id="${dv.id}"]`).click();
+  await fbq(page, '.menu [data-act="ver-edit"]').click();
   await fbq(page, '.modal input[name="vname"]').fill('Old opener');
   await fbq(page, '.modal [data-act="ver-edit-save"]').click();
   await until(async () => (await vlist(page)).some((x) => x.name === 'Old opener') || null, 8000);
-  await fbq(page, `.drawer [data-act="ver-del"][data-id="${dv.id}"]`).click();
+  await fbq(page, `.drawer [data-act="ver-more"][data-id="${dv.id}"]`).click();
+  await fbq(page, '.menu [data-act="ver-del"]').click();
   await fbq(page, '.modal [data-act="ver-del-go"]').click();
   await until(async () => !(await vlist(page)).some((x) => x.id === dv.id) || null, 8000);
   check('a version can be renamed and deleted', true);

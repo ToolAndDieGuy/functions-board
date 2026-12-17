@@ -2286,6 +2286,8 @@ export class FunctionsBoard extends HTMLElement {
       if (!slot) return;
       const o = this._offState(), sig = this._offSig(o, o && this._onNow());
       if (slot.dataset.sig !== sig) slot.outerHTML = this._offChip();
+      // (0.37.0rc3) the Versions panel says whether on and off are as the active version has them: it follows too
+      this._verOnFollow();
     }
     // which they are: a menu, each one going to its box
     _offList(el) {
@@ -2326,7 +2328,7 @@ export class FunctionsBoard extends HTMLElement {
       if (s.state !== 'saved') items.push({ sep: true }, { act: 'on-save', icon: 'mdi:content-save-outline', text: T('on_m_save') });
       this._menu(b, items, T('on_menu', { on: s.on, n: s.n }));
     }
-    async _onDo(what) {
+    async _onDo(what, to) {
       this._closeMenu();
       const s = this._onNow(), label = s && s.label;
       if (!s) return;
@@ -2337,6 +2339,8 @@ export class FunctionsBoard extends HTMLElement {
       let on = [], off = [], paused = null, text = '', done = '';
       if (what === 'all') { on = offNow; text = T('on_all_step', { name }); done = T('turned_on', { total: P('n_automations', on.length) }); }
       else if (what === 'ref' && s.toRef) { on = s.toRef.on; off = s.toRef.off; text = T('on_ref_step', { name, version: s.ref.name }); done = T('on_ref_done', { version: s.ref.name }); }
+      // (0.37.0rc3) as a version named by the Versions panel has them (the active one, whose on and off alone differ)
+      else if (what === 'ver' && to) { on = to.on; off = to.off; text = T('on_ref_step', { name, version: to.name }); done = T('on_ref_done', { version: to.name }); }
       else if (what === 'back') { on = s.back; text = T('resume', { name }); done = T('resumed_back_on', { count: P('n_automations', on.length) }); }
       else if (what === 'pause') { off = onNow; paused = [...new Set(s.back.concat(onNow))]; text = T('pause_2', { name }); done = T('paused_off_until_you_resume', { count: P('n_automations', off.length) }); }
       else return;
@@ -3648,7 +3652,11 @@ export class FunctionsBoard extends HTMLElement {
     }
     // a box's state as the board shows it: the sandbox's while it's open, Home Assistant's otherwise
     _stOf(k) {
-      if (!this._sbxOn()) return this._hass.states[k];
+      if (!this._sbxOn()) {
+        // (0.37.0rc3) on a saved version's tab an automation is on or off as the version has it, not as it is now
+        const st = this._hass.states[k], it = st && this._ver && this._ver.snap && this._ver.snap.items && this._ver.snap.items[k];
+        return it && it.dom === 'automation' && typeof it.on === 'boolean' && (st.state === 'on' || st.state === 'off') ? Object.assign({}, st, { state: it.on ? 'on' : 'off' }) : st;
+      }
       const s = this._sbx.eng.get(k);
       return s ? { entity_id: k, state: String(s.state), attributes: s.attributes || {}, last_changed: s.last_changed, last_updated: s.last_updated, context: {} } : undefined;
     }
@@ -3706,9 +3714,10 @@ export class FunctionsBoard extends HTMLElement {
       if (b && !b.hidden) b.style.right = r;
       // (0.37.0) a drawer that leaves no board to see (a phone) covers what is lit too: the bar waits under it, and is
       // there when the drawer closes
-      if (b) b.classList.toggle('covered', !!(d && !d.hidden && this._dw.state && this._$.vp.clientWidth - d.offsetWidth < 200));
+      const covered = !!(d && !d.hidden && this._dw.state && this._$.vp.clientWidth - d.offsetWidth < 200);
+      if (b) b.classList.toggle('covered', covered);
       // the version tabs and their banner keep to the part of the board the drawer leaves free too
-      if (vt) vt.style.right = r;
+      if (vt) { vt.style.right = r; vt.classList.toggle('covered', covered); }
       if (this._selFrame) this._positionFrame();
       this._olFit();
     }

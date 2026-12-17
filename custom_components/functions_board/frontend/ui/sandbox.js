@@ -144,6 +144,13 @@ export const sandboxPart = {
         if (x.cfg && !states[x.id]) states[x.id] = { entity_id: x.id, state: 'off', attributes: { friendly_name: x.cfg.alias || x.id, mode: x.cfg.mode || 'single' }, last_changed: new Date(now).toISOString(), last_updated: new Date(now).toISOString(), context: {} };
         if (x.state) states[x.id] = x.state;
       });
+      // (0.37.0rc3) a saved version's sandbox starts with its automations on and off as the version has them
+      const verOff = [];
+      if (this._ver && !check) Object.entries((this._ver.snap && this._ver.snap.items) || {}).forEach(([k, it]) => {
+        if (!it || it.dom !== 'automation' || typeof it.on !== 'boolean' || !states[k] || !(states[k].state === 'on' || states[k].state === 'off')) return;
+        if ((states[k].state === 'on') !== it.on) states[k] = Object.assign({}, states[k], { state: it.on ? 'on' : 'off' });
+        if (!it.on) verOff.push(k);
+      });
       if (check) Object.entries(check.start).forEach(([k, v]) => { states[k] = Object.assign({}, states[k] || {}, { state: v.state, attributes: Object.keys(v.attributes || {}).length ? v.attributes : (states[k] || {}).attributes || {} }); });
       g.rec = { at: now, start: this._checkStart(states), items: ids.slice(), steps: [], answers: [] };
       const resolve = (ref) => {
@@ -161,7 +168,8 @@ export const sandboxPart = {
       // and the values of its Z-Wave devices (0.13.0)
       const zw = await this._zwFor(this._zwDevIds(cfgs, this._sbxDevIds(cfgs)));
       if (!dw || this._dw.state !== dw || dw.mode !== 'sandbox') return;
-      const wholeNote = outside.size ? [P('sbx_whole_n', outside.size, { list: [...outside].map((k) => this._boxName(k)).join(', ') })] : [];
+      const wholeNote = (outside.size ? [P('sbx_whole_n', outside.size, { list: [...outside].map((k) => this._boxName(k)).join(', ') })] : [])
+        .concat(verOff.length ? [P('sbx_ver_off', verOff.length, { list: verOff.map((k) => this._boxName(k)).join(', ') })] : []);
       g.opts = {
         states, items: ids.map((id, i) => ({ id, cfg: cfgs[i], outside: outside.has(id) })), now, tz: this._hass.config && this._hass.config.time_zone, haVersion: this._hass.config && this._hass.config.version, notes: wholeNote,
         tpl: (t, v, e, o) => this._sbxTpl(t, v, e, o), ask: (q) => this._sbxAsk(q), resolve, fetch: (id) => this._fetchConfig(id),
@@ -1463,7 +1471,7 @@ export const sandboxPart = {
       const rows = list.map((k) => {
         const here = eng.get(k), real = eng.real[k], ch = changed(k);
         const diff = attrs(here).filter(([a, v]) => !real || val((real.attributes || {})[a]) !== val(v));
-        return `<details class="sbsr${ch ? ' ch' : ''}" data-key="${esc(k)}"><summary><span class="sbsn">${esc(nm(k))}</span><span class="sbsv">${esc(here.state)}</span>${ch ? `<span class="sbsw">${esc(T('sbx_st_was', { s: real ? real.state : '—' }))}</span>` : ''}</summary>`
+        return `<details class="sbsr${ch ? ' ch' : ''}" data-key="${esc(k)}"><summary><span class="sbsn">${esc(nm(k))}</span><span class="sbsv">${esc(here.state)}</span>${ch ? `<span class="sbsw">${esc(real && String(real.state) === String(here.state) ? (diff.length ? P('sbx_st_attrs', diff.length) : '') : T('sbx_st_was', { s: real ? real.state : '—' }))}</span>` : ''}</summary>`
           + `<div class="sbsd"><code>${esc(k)}</code><button class="chip" data-act="sbx-st-set" data-k="${esc(k)}">${T('sbx_st_set')}</button>${ch ? `<button class="chip" data-act="sbx-st-reset" data-k="${esc(k)}">${T('sbx_st_reset')}</button>` : ''}</div>`
           + `<table class="sbsa"><tbody>${attrs(here).map(([a, v]) => `<tr${diff.some(([x]) => x === a) && ch ? ' class="ch"' : ''}><th>${esc(a)}</th><td>${esc(shorten(val(v), 120))}</td></tr>`).join('')}</tbody></table></details>`;
       });

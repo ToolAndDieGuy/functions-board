@@ -121,7 +121,7 @@ of each. Named snapshots are never pruned.
 
 ## Putting one back
 
-**Put back…** (Full manager) opens the snapshot at an address of its own (`/-/snapshots/<id>`; **Back** is the list
+**What changed since…** on a snapshot (putting back needs Full manager) opens the snapshot at an address of its own (`/-/snapshots/<id>`; **Back** is the list
 again) and compares the snapshot with how things are now ("Comparing it with how things are now…")
 and says, in words:
 
@@ -129,6 +129,11 @@ and says, in words:
 - what's **gone since** (ticked): made again;
 - what was **added since** (not ticked): tick it to delete it;
 - what was labelled or filed under something since: taken off.
+
+Each row names the piece (an entity by its name, with its id) and, for a setting, what changed: its labels, its name,
+its icon, its area, where it is filed. A category says what it files (of automations, of scripts, of helpers), since
+one name can be three categories. Five or more rows alike are one line ("17 pieces' settings · changed since: its
+labels") with one tick for them all; open it to tick them one by one.
 
 Only what's ticked is changed, through Home Assistant's own APIs, and a snapshot of how things are now is taken first,
 so a put-back can be put back too. **Put back N changes** does it, and says how many it put back and what couldn't be.

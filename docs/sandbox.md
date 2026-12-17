@@ -198,7 +198,8 @@ as it was before the step you're on) and **Clear**. Clicking a row in the drawer
 - every trigger, condition (with why it passed or failed), action, change, message and call;
 - click a line to see a run's variables at that point (`trigger`, `repeat`, `wait`, responses).
 
-**States** lists every entity with its state and attributes, the changed ones first ("was off"). Each is editable in
+**States** lists every entity with its state and attributes, the changed ones first ("was off", or "2 attributes
+changed" when the state is the same). Each is editable in
 place (**Set…**), and **Put back** returns it to your home's value.
 
 **Explore** tries everything you could do here, each on its own from the same start: every value Set offers, every
@@ -280,8 +281,9 @@ one it would make. A change that sets off more than 2,000 steps is stopped as a 
 - **Devices answer at once**, unless the Device row says otherwise. Values don't change by themselves: a temperature
   stays where it is until you set it. Helpers worked out from something else (a derivative, a utility meter,
   statistics) stay as they are unless you set them.
-- **Some calls change nothing here**: scenes, device actions and services the sandbox doesn't know are listed as calls
-  it would make, without their effect.
+- **Some calls change nothing here**: device actions and services the sandbox doesn't know are listed as calls
+  it would make, without their effect. A scene made in Home Assistant's editor does set what it holds; one set up in
+  YAML is listed as a call.
 - **Templates that read locations** (`closest()`, `distance()`) read your real home, and are marked *partly real*.
 - **Time only moves when you move it.** Everything else happens at once, so races between automations that depend on
   real timing won't show.

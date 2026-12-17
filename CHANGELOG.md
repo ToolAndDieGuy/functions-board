@@ -2,7 +2,25 @@
 
 ## Unreleased
 
+### Changed
+- **Versions: a row is one line.** Show on the board, Compare, Try in sandbox and Make active; rename, download and
+  delete are under ⋮. Each row says how it differs from now. Save on the active version is off until something has
+  changed, and the row says when only which automations are on differs, with the way back.
+- **A saved version's tab and its sandbox show automations on and off as the version has them**, not as they are now.
+- **Snapshots: Put back is shorter and says more.** Rows alike are one line with one tick (one import was eighteen
+  cards). A row names the piece and what changed (its labels, its name, where it is filed), and a category says what
+  it files. The button that opens it reads "What changed since…".
+- **Replace, kept to one function, says what else uses it outside** that function, with Replace in the whole home
+  instead.
+- Labels: Home Assistant's Labels page is a link at the top of the list.
+
 ### Fixed
+- A saved version's tabs stayed on screen over other pages (Labels, Snapshots), and on a phone lay over the Versions
+  panel.
+- On a phone the count of automations off ran off the edge of the header.
+- Make active listed an automation that is only switched on or off as "the same already" too.
+- The sandbox's States tab said "idle · was idle" for a piece whose attributes changed; it says how many did.
+- Merging a function's label away is refused; its picker is off now too.
 - **The keyboard's focus was lost when Edit opened from a box** (Enter, or a double-click) and the automation's config
   had to be read first, which is the usual case. The focus now stays on the panel's title, so Tab goes on from there.
 - **A new automation or script could be read as having no config for up to a minute**, when the board saw it in Home

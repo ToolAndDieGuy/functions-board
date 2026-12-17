@@ -3156,7 +3156,10 @@ test('0.18.3 phone Pause confirm stays visible; saved version allows Layout (Arr
   await fbq(page, '.modal [data-act="ver-save"]').click();
   await fbq(page, '.drawer [data-act="ver-open"]').first().waitFor({ timeout: 8000 });
   await fbq(page, '.drawer [data-act="ver-open"]').first().click();
-  await fbq(page, '.vtabs .vban').waitFor({ timeout: 8000 });
+  // (0.37.0rc3) on a phone the panel covers the board: "Show on the board" closes it, so the board asked for is shown
+  const shown = await until(() => el(page, (b) => (b._ver && !b._dw.state && getComputedStyle(b._$.vtabs).display !== 'none' && !!b._$.vtabs.querySelector('.vban')) || null), 8000).catch(() => null);
+  check('0.37.0 on a phone, Show on the board closes the Versions panel: the version\'s board and its banner are what\'s shown', shown === true, await el(page, (b) => ({ ver: !!b._ver, dw: b._dw.state && b._dw.state.mode, vt: getComputedStyle(b._$.vtabs).display })));
+  if (!shown) await el(page, (b) => b._closeDrawer());
   await fbq(page, '.tools [data-act="layout-menu"]').click();
   await fbq(page, '.menu [data-act="hl"]').waitFor({ timeout: 2000 }).catch(() => {});
   const layItems = await el(page, (b) => b._menuEl ? [...b._menuEl.querySelectorAll('[data-act]')].map((x) => x.dataset.act) : []);
@@ -5404,7 +5407,7 @@ test('0.23.2 click away closes the drawer; Node-RED\'s page; an unchanged snapsh
   check('0.23.2 an On opening snapshot of an unchanged home isn\'t kept twice, but is marked checked', two.a.stored && !two.b.stored && two.b.snapshot.id === two.a.snapshot.id && two.b.snapshot.checked >= two.a.snapshot.at, two);
   await el(page, (bb) => bb._snapOpen());
   const rowText = await until(() => el(page, (bb, id) => { const r = bb._$.page.querySelector(`.snapdlg [data-key="${id}"]`); return (r && r.textContent) || null; }, two.a.snapshot.id), 5000).catch(() => '');
-  check('0.23.2 ... and the Snapshots dialog says it was checked, unchanged', /unchanged when checked/.test(rowText || ''), rowText);
+  check('0.23.2 ... and the Snapshots dialog says it was checked, unchanged', /nothing had changed by/.test(rowText || ''), rowText);
   check('0.23.2 click away, Node-RED, checked: no errors', page.logs.length === 0, page.logs);
   await ctx.close();
 });
@@ -9329,6 +9332,103 @@ test('0.37.0 Pause and Resume stand on something defined: all on, the board\'s o
   check('0.37.0 ... and does: the automations are on and off as the version has them', made === true && (await says(/^Pause$/)).text === 'Pause', await onOff());
   check('0.37.0 nothing unknown asked (Pause and versions)', fake.unknown.length === 0, fake.unknown);
   check('0.37.0 no errors (Pause and versions)', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+// 0.37.0 (an audit of Versions, Snapshots, Labels, Replace and the sandbox on a real home's shapes): what each said
+// too little of, or twice
+test('0.37.0 Versions say how each differs from now, one menu a row; a version\'s tab and sandbox have its automations on and off as saved', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  const garage = await openFn(page, /garage/i);
+  const autos = await el(page, (b) => [...b._model.nodes.values()].filter((n) => n.kind === 'member' && n.domain === 'automation' && b._hass.states[n.key]).map((n) => n.key));
+  await fake.setState(autos[0], 'off');
+  await el(page, (b) => b._openVersions());
+  await fbq(page, '.drawer [data-act="ver-new"]').first().click();
+  await fbq(page, '.modal input[name="vname"]').fill('Winter');
+  await fbq(page, '.modal [data-act="ver-save"]').click();
+  await fbq(page, '.drawer [data-act="ver-open"]').first().waitFor({ timeout: 8000 });
+  const vid = fake.versions[garage][0].id;
+  const rowNow = () => el(page, (b, id) => {
+    const d = b._$.drawer, acts = [...d.querySelectorAll(`.vers [data-id="${id}"][data-act]`)].map((x) => x.dataset.act);
+    const over = d.querySelector('[data-act="ver-over"]'), dn = d.querySelector(`.vdn[data-id="${id}"]`), oo = d.querySelector('.vonoff');
+    return { acts, over: over ? { off: over.disabled, title: over.title } : null, dn: dn ? dn.textContent.trim() : null, onoff: oo ? oo.textContent.replace(/\s+/g, ' ').trim() : null };
+  }, vid);
+  const r0 = await until(async () => { const r = await rowNow(); return r.over ? r : null; }, 8000);
+  check('0.37.0 a version\'s row: Show on the board, Compare, Try in sandbox, Make active and one menu (no pencil, download and bin in a row)', !r0.acts.includes('ver-edit') && !r0.acts.includes('ver-del') && r0.acts.includes('ver-more') && r0.acts.includes('ver-open'), r0.acts);
+  check('0.37.0 with nothing changed since it was saved, Save on the active version is off, and says why', r0.over.off && /nothing has changed/i.test(r0.over.title) && !r0.onoff, r0);
+  await fbq(page, `.drawer [data-act="ver-more"][data-id="${vid}"]`).click();
+  const menu = await until(() => el(page, (b) => (b._menuEl ? [...b._menuEl.querySelectorAll('[data-act]')].map((x) => x.dataset.act) : null)), 4000);
+  check('0.37.0 ... the menu holds Rename or describe, Download for debugging and Delete', menu.join() === 'ver-edit,diag,ver-del', menu);
+  await el(page, (b) => b._closeMenu());
+  // only which automations are on differs from the active version: the row says so, with the way back, and Save is on
+  await fake.setState(autos[0], 'on');
+  const r1 = (await until(async () => { const r = await rowNow(); return r.onoff ? r : null; }, 8000).catch(() => null)) || await rowNow();
+  check('0.37.0 only on and off differing from the active version is said on its row, with the way back; Save keeps how they are', /are on differs/.test(r1.onoff || '') && /As this version has them/.test(r1.onoff || '') && r1.over && !r1.over.off, r1);
+  await fbq(page, '.drawer .vonoff [data-act="ver-onoff-back"]').click();
+  const back = await until(async () => ((await states(page, autos))[autos[0]] === 'off' ? true : null), 8000).catch(() => null);
+  check('0.37.0 ... and the way back switches only that', back === true, await states(page, autos));
+  // the version's tab: on and off as saved, whatever they are now; its sandbox starts so
+  await fake.setState(autos[0], 'on');
+  await fbq(page, `.drawer [data-act="ver-open"][data-id="${vid}"]`).click();
+  await fbq(page, '.vtabs .vban').waitFor({ timeout: 8000 });
+  const tab = await el(page, (b, k) => ({ st: (b._stOf(k) || {}).state, now: b._hass.states[k].state }), autos[0]);
+  check('0.37.0 a version\'s tab shows an automation off as the version has it, though it is on now', tab.st === 'off' && tab.now === 'on', tab);
+  await el(page, (b) => { b._data.ui.sbxIntro = false; b._openSandbox(); });
+  const sb = await until(() => el(page, (b, k) => (b._sbx && b._sbx.eng ? { st: b._sbx.eng.get(k).state, notes: (b._sbx.opts.notes || []).join(' | ') } : null), autos[0]), 10000);
+  check('0.37.0 ... and its sandbox starts with that automation off, and says which', sb.st === 'off' && /This version has 1 automation off/.test(sb.notes), sb);
+  await el(page, (b) => b._closeDrawer());
+  // a page over the board: the version's tabs are the board's, not the page's
+  await el(page, (b) => b._lmOpen());
+  await fbq(page, '.page').waitFor({ timeout: 5000 });
+  const overPage = await el(page, (b) => getComputedStyle(b._$.vtabs).display);
+  check('0.37.0 a version\'s tabs aren\'t drawn over a page', overPage === 'none', overPage);
+  check('0.37.0 nothing unknown asked (versions rows)', fake.unknown.length === 0, fake.unknown);
+  check('0.37.0 no errors (versions rows)', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+test('0.37.0 Put back bunches rows alike under one tick and says what changed; Replace in one function names what is left outside it; a function\'s label has no merge picker', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  const garage = await openFn(page, /garage/i);
+  // a label there before the snapshot; since it, six pieces given it (alike)
+  const lbl = (await ws(page, { type: 'config/label_registry/create', name: 'Audit since' })).label_id;
+  await until(() => el(page, (b, l) => b._labelMap.has(l) || null, lbl), 10000);
+  fake.snapEntities = true;
+  await el(page, async (b) => { b._fbMode = 'full'; await b._snaps.take('named', { name: 'Before' }); });
+  const id = fake.snaps[fake.snaps.length - 1].meta.id;
+  const six = [...fake.entities.keys()].filter((k) => /^(automation|script|input_boolean|input_number|input_select|timer|counter)\./.test(k) && !(fake.entities.get(k).labels || []).includes(lbl)).slice(0, 6);
+  for (const k of six) await ws(page, { type: 'config/entity_registry/update', entity_id: k, labels: (fake.entities.get(k).labels || []).concat([lbl]) });
+  await el(page, (b) => b._loadRegistries());
+  await el(page, (b) => b._snapOpen());
+  await fbq(page, `.snapdlg [data-act="snap-plan"][data-id="${id}"]`).click();
+  await fbq(page, '.snapdlg .snaptick').first().waitFor({ timeout: 10000 });
+  const grp = await el(page, (b) => { const g = b._$.page.querySelector('.snapdlg .snapgrp'); return g ? { head: g.querySelector('summary').textContent.replace(/\s+/g, ' ').trim(), n: g.querySelectorAll('.fbrow').length, all: g.querySelector('.snapgt').checked, first: g.querySelector('.fbrow .fbrt').textContent, sub: g.querySelector('.fbrow .fbrs').textContent } : null; });
+  check('0.37.0 five or more rows alike are one line, with one tick for them all', !!grp && grp.n === six.length && grp.all && new RegExp(six.length + ' ').test(grp.head), { grp, six });
+  check('0.37.0 ... each names the piece with its id, and says what changed (its labels)', !!grp && /\(.+\..+\)/.test(grp.first) && /its labels/.test(grp.head + grp.sub), grp);
+  await fbq(page, '.snapdlg .snapgrp .snapgt').uncheck();
+  const unt = await el(page, (b) => [...b._$.page.querySelectorAll('.snapdlg .snapgrp .fbrow .snaptick')].filter((x) => x.checked).length);
+  check('0.37.0 ... and the one tick unticks them all', unt === 0, unt);
+  // Replace kept to one function: what uses it outside is named, with the way to the whole home
+  await fake.setState('cover.garage_door_new', 'closed', { friendly_name: 'Garage Door New' });
+  fake.entities.set('cover.garage_door_new', { entity_id: 'cover.garage_door_new', unique_id: 'garage_door_new', platform: 'demo', name: null, original_name: 'Garage Door New', labels: [], categories: {}, area_id: null, device_id: null, disabled_by: null, hidden_by: null, entity_category: null, icon: null, id: 'ent_garage_new', has_entity_name: false, options: {}, config_entry_id: null, translation_key: null, created_at: Date.now() / 1000, modified_at: Date.now() / 1000 });
+  fake.autos.other_auto = { id: 'other_auto', alias: 'Outside Garage Watch', triggers: [{ trigger: 'state', entity_id: 'cover.garage_door', to: 'open' }], conditions: [], actions: [] };
+  await fake._automationSaved('other_auto');
+  await el(page, async (b, l) => { b._store.changed('reg'); b._store.changed('cfg:'); await b._loadRegistries(); await b._open(l, true); }, garage);
+  await el(page, (b) => { b._repOpen({ from: 'cover.garage_door', scope: 'fn' }); b._rep.toEnt = 'cover.garage_door_new'; return b._repScan(); });
+  const out = await until(() => el(page, (b) => { const n = b._$.page.querySelector('.repout'); return n ? { text: n.textContent.replace(/\s+/g, ' ').trim(), scope: b._rep.scope } : null; }), 10000).catch(() => null);
+  check('0.37.0 Replace in one function says what uses it outside, by name, and that it keeps the old one', !!out && out.scope === 'fn' && /Outside Garage Watch/.test(out.text) && /still use the old one/.test(out.text), out);
+  await fbq(page, '.page .repout [data-act="rep-scope-home"]').click();
+  const home = await until(() => el(page, (b) => (b._rep.scope === 'home' && b._rep.plan && !b._rep.scanning ? { n: b._rep.plan.items.length, out: (b._rep.plan.outside || []).length, has: b._rep.plan.items.some((x) => x.id === 'automation.outside_garage_watch'), note: !!b._$.page.querySelector('.repout') } : null)), 10000).catch(() => null);
+  check('0.37.0 ... and "Replace in the whole home instead" takes it in', !!home && home.has && home.out === 0 && !home.note, home);
+  // Labels: a function's label is never merged away, so there is nothing to pick; the way to Home Assistant's page is on the list
+  await el(page, (b) => b._lmOpen());
+  const ha = await until(() => el(page, (b) => !!b._$.page.querySelector('.vnote [data-act="lm-ha"]') || null), 8000).catch(() => false);
+  check('0.37.0 Labels: Home Assistant\'s Labels page is a link at the top of the list', ha === true, ha);
+  await el(page, (b, l) => b._lmGo('merge', l), garage);
+  const pick = await until(() => el(page, (b) => { const x = b._$.page.querySelector('.lminto'); return x ? { off: x.disabled } : null; }), 8000).catch(() => null);
+  check('0.37.0 Labels: a function\'s label has no merge picker to use', !!pick && pick.off, pick);
+  check('0.37.0 nothing unknown asked (put back, replace, labels)', fake.unknown.length === 0, fake.unknown);
+  check('0.37.0 no errors (put back, replace, labels)', page.logs.length === 0, page.logs);
   await ctx.close();
 });
 

@@ -208,7 +208,10 @@ button{font:inherit;color:inherit}
    chip). Before, the line ran off the screen's right edge */
 .barx{display:contents}
 .board.compact .barx{display:flex;align-items:center;gap:var(--fb-s2);flex:none;margin-left:auto}
-.board.compact .bar .title{min-width:0;flex:1 1 150px}
+.board.compact .bar .title{min-width:0;flex:1 1 150px;flex-wrap:wrap;row-gap:var(--fb-s1)}
+/* 0.37.0rc3: the counts beside the name go under it on a narrow board; they ran off its edge */
+.board.compact .bar .title .offchip,.board.compact .bar .title .pchip{max-width:100%;min-width:0}
+.board.compact .bar .title .offchip span{overflow:hidden;text-overflow:ellipsis}
 .lfoot select{width:100%;padding:var(--fb-s2);border-radius:var(--fb-r1);border:1px solid var(--divider-color);background:var(--card-background-color);color:inherit;font:inherit;font-size:var(--fb-t-md)}
 .ver{font-size:var(--fb-t-xs);color:var(--secondary-text-color)}
 .main{position:relative;flex:1;display:flex;flex-direction:column;min-width:0;container-type:inline-size}
@@ -766,6 +769,8 @@ svg path.e.prob{stroke:var(--error-color,#db4437);stroke-dasharray:5 4}
 .sbctl .sbf select,.sbctl .sbf input{flex:1 1 auto;min-width:0;max-width:100%}
 .vtabs{position:absolute;left:12px;right:12px;top:10px;z-index:8;display:flex;flex-direction:column;gap:var(--fb-s2);pointer-events:none}
 .vtabs>*{pointer-events:auto}
+/* 0.37.0rc3: a version's tabs belong to the board: not over a page, and not over a panel that covers the board */
+.board.onpage .vtabs,.vtabs.covered{display:none}
 .vtabs:not([hidden])~.sbxpill{top:58px}
 .vtabs .vtrow{display:flex;flex-wrap:wrap;gap:var(--fb-s1);align-self:flex-start;padding:var(--fb-s1);border-radius:var(--fb-r2);background:var(--card-background-color);border:1px solid var(--divider-color);box-shadow:var(--fb-e1)}
 .vtabs .vtab{display:inline-flex;align-items:center;gap:var(--fb-s1);border-radius:var(--fb-r1);font-size:var(--fb-t-md);color:var(--secondary-text-color)}
@@ -794,6 +799,10 @@ svg path.e.prob{stroke:var(--error-color,#db4437);stroke-dasharray:5 4}
 .vers .vauto{font-size:var(--fb-t-xs);padding:0 var(--fb-s2);border-radius:var(--fb-r1);border:1px solid var(--divider-color);color:var(--secondary-text-color)}
 .vers .vdesc{margin-top:var(--fb-s1);white-space:pre-wrap}
 .vers .vm{margin-top:2px;font-size:var(--fb-t-sm);color:var(--secondary-text-color)}
+.vers .vdn{font-size:var(--fb-t-sm);color:var(--secondary-text-color)}
+.vers .vdn:empty{display:none}
+.vers .vonoff{display:flex;align-items:center;flex-wrap:wrap;gap:var(--fb-s1) var(--fb-s2);margin-top:var(--fb-s1);font-size:var(--fb-t-sm);color:var(--fb-amber-ink)}
+.vers .vonoff ha-icon{--mdc-icon-size:16px}
 .vers .vb{display:flex;flex-wrap:wrap;gap:var(--fb-s2);margin-top:var(--fb-s2)}
 .vers .vb button{border:1px solid var(--divider-color);background:none;border-radius:var(--fb-r1);padding:var(--fb-s1) var(--fb-s2);cursor:pointer;display:inline-flex;align-items:center;gap:var(--fb-s1);font-size:var(--fb-t-sm);color:var(--primary-text-color)}
 .vers .vb button.ib{padding:var(--fb-s1) var(--fb-s2)}
@@ -1408,4 +1417,9 @@ button:focus-visible,.chip:focus-visible,.mi:focus-visible{outline:2px solid var
 .board.compact .repdlg .repmaprow{flex-wrap:wrap}
 .board.compact .repdlg .repmaprow .fbrx{flex-basis:100%}
 /* 0.23.0: Snapshots dialog: three groups, Delete, Retention settings */
+.snapdlg .snapgrp{border:1px solid var(--divider-color);border-radius:var(--fb-r2)}
+.snapdlg .snapgrp>summary{display:flex;align-items:center;gap:var(--fb-s3);padding:var(--fb-s3) var(--fb-s4);cursor:pointer;list-style:none}
+.snapdlg .snapgrp>summary::after{content:'';margin-left:auto;width:8px;height:8px;border-right:2px solid var(--secondary-text-color);border-bottom:2px solid var(--secondary-text-color);transform:rotate(45deg)}
+.snapdlg .snapgrp[open]>summary::after{transform:rotate(-135deg)}
+.snapdlg .snapgrp>.fbrow{border-radius:0;border-width:1px 0 0}
 .snapdlg .snaptake{display:flex;gap:var(--fb-s2);align-items:stretch}.snapdlg .snaptake input{flex:1;min-width:0}.snapdlg .snaplist{display:flex;flex-direction:column;gap:var(--fb-s5)}.snapdlg .snaphead{display:flex;align-items:center;justify-content:space-between;gap:var(--fb-s3);min-height:var(--fb-h-dense)}.snapdlg .snapside{color:var(--secondary-text-color);font-size:var(--fb-t-md)}.snapdlg .snapkeep{display:inline-flex;flex-direction:row;align-items:center;gap:var(--fb-s2);color:var(--secondary-text-color);font-size:var(--fb-t-md)}.snapdlg .snapkeep select{padding:var(--fb-s1) var(--fb-s2);font-size:var(--fb-t-md)}.snapdlg .snapask{display:flex;align-items:center;flex-wrap:wrap;gap:var(--fb-s2);padding:var(--fb-s2) var(--fb-s3);border:1px solid var(--fb-amber);border-radius:var(--fb-r1);background:color-mix(in srgb,var(--fb-amber) 10%,transparent);color:var(--fb-amber-ink)}.snapdlg .snapask span{flex:1;min-width:12em}.snapdlg .snapask .fbb{flex:none;min-height:var(--fb-h-dense);padding:0 var(--fb-s3)}.snapdlg .fbrow.snapdel{border-color:var(--fb-red);background:color-mix(in srgb,var(--fb-red) 8%,transparent)}.snapdlg .fbrow.snapdel .fbrt{color:var(--fb-red-ink)}.snapdlg .fbrow .fbra .fbb:not(.fbb-icon){min-height:var(--fb-h-dense);padding:0 var(--fb-s3)}.snapdlg .snapgrp>.fbb{align-self:flex-start}.snapdlg .snapspace{margin:0;font-size:var(--fb-t-sm)}.board.compact .snapdlg .fbrow{flex-wrap:wrap}.board.compact .snapdlg .fbrow .fbra{flex-basis:100%;justify-content:flex-end}`;
