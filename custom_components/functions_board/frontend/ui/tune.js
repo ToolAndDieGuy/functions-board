@@ -1912,7 +1912,9 @@ export const tunePart = {
       // moved, nothing written; a write that fails stops the rest, and what was written is one undo step
       const rec = this._rec();
       const noId = (x) => { const d = Object.assign({}, x); delete d.id; return d; };
-      const writes = items.map((t) => Object.assign({ d: t.draft }, t.kind === 'entry' ? { entry: t.entry, on: t.base, to: t.draft, name: t.name, t } : t.kind === 'helper' ? { helper: t.dom, id: t.id, on: t.base, to: noId(t.draft), name: t.name, t } : { dom: t.dom, id: t.id, on: t.base, to: t.draft, name: t.name, t }));
+      // (0.37.1, a review: R11) with each config the pins that follow it as they are now: an edit made while the save is
+      // on its way (and its pins) is the draft's still, written with the next save
+      const writes = items.map((t) => Object.assign({ d: t.draft, rk: (t.rekeys || []).slice() }, t.kind === 'entry' ? { entry: t.entry, on: t.base, to: t.draft, name: t.name, t } : t.kind === 'helper' ? { helper: t.dom, id: t.id, on: t.base, to: noId(t.draft), name: t.name, t } : { dom: t.dom, id: t.id, on: t.base, to: t.draft, name: t.name, t }));
       let err = null, failed = null, kept = false;
       try {
         const r = await applyChanges(rec, writes);
@@ -1923,9 +1925,10 @@ export const tunePart = {
           // (the snapshot before a session's first change can take seconds) was taken for saved, and never written
           w.t.saved = w.d;
           // (0.37.3, N39) the pins that follow a changed step, written now with it, in every function pinning it
-          const keys = w.t.rekeys || [], t = w.t, k = t.key;
+          const keys = w.rk, t = w.t, k = t.key;
           if (keys.length && this._tuneRekey(k, keys).length) rec.note({ undo: async () => { this._tuneRekey(k, keys, { back: true }); }, redo: async () => { this._tuneRekey(k, keys); } });
-          delete t.rekeys;
+          const rest = (t.rekeys || []).slice(keys.length);
+          if (rest.length) t.rekeys = rest; else delete t.rekeys;
         });
         if (r.failed && !r.stale.length) { err = r.error; failed = r.failed.t; }
       } catch (e) { err = e; }

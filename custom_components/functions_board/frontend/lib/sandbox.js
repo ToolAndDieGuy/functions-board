@@ -2947,10 +2947,11 @@ export async function runCheck(c, o) {
   // (0.37.2, N23) what it reads that it didn't capture: such a state is this home's now, not the check's, so a pass on
   // it says nothing of the check. What the run itself changed was set by the check, and counts as captured
   const captured = new Set(Object.keys(c.start)), uncaptured = new Set(), get0 = eng.get.bind(eng);
+  const mine = (id) => captured.has(id) || eng.items.has(id) || c.items.includes(id) || !eng.real[id];
   eng.get = (id) => {
     const x = get0(id);
     // (the automations and scripts it runs are its own: their being on is the run's, not a reading of the home)
-    if (x && !captured.has(id) && !eng.changed.has(id) && !eng.items.has(id) && !c.items.includes(id) && eng.real[id]) uncaptured.add(id);
+    if (x && !eng.changed.has(id) && !mine(id)) uncaptured.add(id);
     return x;
   };
   await eng.start();
@@ -2976,8 +2977,14 @@ export async function runCheck(c, o) {
     return { ok: !r.includes('finished'), got };
   });
   // (read last: the expectations read too)
-  // (what the run changed at any point was the check's to set, though it was read before it changed)
-  const unc = [...uncaptured].filter((id) => !eng.changed.has(id)).sort();
+  // (what the run changed at any point was the check's to set, though it was read before it changed: the engine reads
+  // what it is about to set, as it sets it)
+  // (0.37.1, a review: R10) ... but not a condition's read made before the check set it: that read the home as it is
+  // now, and decided the run, whatever the check set afterwards. The log says what each condition read, and when
+  const setAt = new Map(), condFirst = new Set();
+  eng.log.forEach((e, i) => { if (e.kind === 'state' && !setAt.has(e.key)) setAt.set(e.key, i); });
+  eng.log.forEach((e, i) => { if (e.kind === 'cond') (e.ents || []).forEach((id) => { if (!mine(id) && !(setAt.has(id) && setAt.get(id) < i)) condFirst.add(id); }); });
+  const unc = [...new Set([...uncaptured].filter((id) => !eng.changed.has(id)).concat([...condFirst]))].sort();
   if (unc.length) gap('uncaptured', { what: unc.slice(0, 4).join(', ') + (unc.length > 4 ? ', …' : ''), ids: unc });
   if (!unsure && gaps.length) {
     const g = gaps[0], name = g.id ? (o.name ? o.name(g.id) : g.id) : '';

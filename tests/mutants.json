@@ -2151,8 +2151,8 @@
  {
   "name": "versions: deleting one offers to delete what a function still has",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
-  "find": "&& (this._hass.states[k] || this._entMap.has(k)) && !inFn(k));",
-  "replace": "&& (this._hass.states[k] || this._entMap.has(k)));",
+  "find": "        if (e && (e.labels || []).some((l) => fns.includes(l))) continue;",
+  "replace": "",
   "suite": "board-regress",
   "only": "0.11.3 versions",
   "expect": "not what a function still has"
@@ -2160,8 +2160,8 @@
  {
   "name": "versions: what only a version has is deleted without a tick",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
-  "find": "also = (this._verDelPlan || []).filter((p, i) => picks.has(i));",
-  "replace": "also = (this._verDelPlan || []);",
+  "find": "asked = (this._verDelPlan || []).filter((p, i) => picks.has(i));",
+  "replace": "asked = (this._verDelPlan || []);",
   "suite": "board-regress",
   "only": "0.11.3 versions",
   "expect": "unticked, nothing more is deleted"
@@ -3496,8 +3496,8 @@
  {
   "name": "versions: restore renames an entity renamed since back to its old ID (0.20.1)",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
-  "find": " && id !== k && plan.recreate.includes(k)) {",
-  "replace": " && id !== k) {",
+  "find": " && id !== k && plan.recreate.includes(k) && !plan.taken.includes(k) && !has(k)) {",
+  "replace": " && id !== k && !has(k)) {",
   "suite": "e2e-regress",
   "only": "0.20.1 Restoring",
   "expect": "still in the function"
@@ -4347,8 +4347,8 @@
  {
   "name": "homesnap: delete omits snapshot_id (0.23.0)",
   "file": "custom_components/functions_board/frontend/lib/homesnap.js",
-  "find": "  delete(id) { return this.link.ask({ type: 'functions_board/snapshot_delete', snapshot_id: id }); }",
-  "replace": "  delete(id) { return this.link.ask({ type: 'functions_board/snapshot_delete' }); }",
+  "find": "    return this.link.ask({ type: 'functions_board/snapshot_delete', snapshot_id: id });",
+  "replace": "    return this.link.ask({ type: 'functions_board/snapshot_delete' });",
   "suite": "homesnap",
   "expect": "0.23.0 delete: sends functions_board/snapshot_delete with snapshot_id"
  },
@@ -10928,8 +10928,8 @@
  {
   "name": "snapshots: a bunch's tick ticks nothing (0.37.0)",
   "file": "custom_components/functions_board/frontend/ui/snaps.js",
-  "find": "if (x && x.how !== 'manual') x.tick = t.checked; });",
-  "replace": "if (x && x.how === 'manual') x.tick = t.checked; });",
+  "find": "if (x && x.how !== 'manual') { x.tick = t.checked;",
+  "replace": "if (x && x.how === 'manual') { x.tick = t.checked;",
   "suite": "board-regress",
   "only": "0.37.0 Put back bunches",
   "expect": "the one tick unticks them all"
@@ -11685,8 +11685,8 @@
  {
   "name": "versions: what names an id that is another's isn't known when the plan is made (0.37.1, N49)",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
-  "find": "      plan.held = plan.taken.length ? plan.write.concat(plan.recreate).filter(",
-  "replace": "      plan.held = plan.taken.length < 0 ? plan.write.concat(plan.recreate).filter(",
+  "find": "          if (names.length) plan.holds[k] = names;",
+  "replace": "          if (names.length < 0) plan.holds[k] = names;",
   "suite": "board-regress",
   "only": "0.37.1 Make active: a helper whose entity id",
   "expect": "0.37.1 the review says it up front"
@@ -11694,8 +11694,8 @@
  {
   "name": "versions: an id that is another's isn't said in the review (0.37.1, N49)",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
-  "find": "        + ((plan.taken || []).length ? `<div class=\"dwarn vtaken\">",
-  "replace": "        + ((plan.taken || []).length < 0 ? `<div class=\"dwarn vtaken\">",
+  "find": "        + ((plan.taken || []).length || (plan.held || []).length ? ",
+  "replace": "        + ((plan.taken || []).length < 0 ? ",
   "suite": "board-regress",
   "only": "0.37.1 Make active: a helper whose entity id",
   "expect": "0.37.1 the review says it up front"
@@ -11712,8 +11712,8 @@
  {
   "name": "versions: what was held isn't said afterwards (0.37.1, N49)",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
-  "find": "      (plan.held || []).forEach((k) => fail(T('ver_held',",
-  "replace": "      [].forEach((k) => fail(T('ver_held',",
+  "find": "      (plan.held || []).forEach((k) => { const needs",
+  "replace": "      [].forEach((k) => { const needs",
   "suite": "board-regress",
   "only": "0.37.1 Make active: a helper whose entity id",
   "expect": "0.37.1 ... which is said"
@@ -11775,7 +11775,7 @@
  {
   "name": "versions: one back but not in the function counts as back (0.37.1, N41)",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
-  "find": "        if ((snap.members || []).includes(k) && !cur.has(live)) bad.push({ k, why: 'out' });",
+  "find": "          if ((snap.members || []).includes(k) && !cur.has(live)) { bad.push({ k, why: 'out' }); continue; }",
   "replace": "",
   "suite": "board-regress",
   "expect": "0.37.1 Check again, once Home Assistant has set it up after all",
@@ -11987,15 +11987,15 @@
  {
   "name": "homesnap: a recovery point stands though something changed since (0.37.1, N09)",
   "file": "custom_components/functions_board/frontend/lib/homesnap.js",
-  "find": "    if (this.lastAt && this.lastAt.gen === this._gen) return { at: this.lastAt.at, kept: true };",
-  "replace": "    if (this.lastAt) return { at: this.lastAt.at, kept: true };",
+  "find": "    if (this.lastAt && this.lastAt.gen === this._gen && this.lastAt.id && await this._kept(this.lastAt.id)) return { at: this.lastAt.at, kept: true };",
+  "replace": "    if (this.lastAt && this.lastAt.id && await this._kept(this.lastAt.id)) return { at: this.lastAt.at, kept: true };",
   "suite": "homesnap",
   "expect": "N09 fresh: anything heard since, another is taken"
  },
  {
   "name": "homesnap: a recovery point is always taken again (0.37.1, N09)",
   "file": "custom_components/functions_board/frontend/lib/homesnap.js",
-  "find": "    if (this.lastAt && this.lastAt.gen === this._gen) return { at: this.lastAt.at, kept: true };",
+  "find": "    if (this.lastAt && this.lastAt.gen === this._gen && this.lastAt.id && await this._kept(this.lastAt.id)) return { at: this.lastAt.at, kept: true };",
   "replace": "",
   "suite": "homesnap",
   "expect": "N09 fresh: nothing heard to change since, the newest stands"
@@ -12200,8 +12200,8 @@
  {
   "name": "checks: a state the check set is said to be uncaptured (0.37.2, N23)",
   "file": "custom_components/functions_board/frontend/lib/sandbox.js",
-  "find": "  const unc = [...uncaptured].filter((id) => !eng.changed.has(id)).sort();",
-  "replace": "  const unc = [...uncaptured].sort();",
+  "find": "  const unc = [...new Set([...uncaptured].filter((id) => !eng.changed.has(id)).concat([...condFirst]))].sort();",
+  "replace": "  const unc = [...new Set([...uncaptured].concat([...condFirst]))].sort();",
   "suite": "sandbox",
   "expect": "N23 ... set by the check itself"
  },
@@ -12536,8 +12536,8 @@
  {
   "name": "replace: a choice of places isn't written (0.37.3)",
   "file": "custom_components/functions_board/frontend/ui/replace.js",
-  "find": "      return only ? replaceInConfig(it.before, p.maps.em, p.maps.dm, Object.assign({}, p.maps.opts, { only })).config : it.after;",
-  "replace": "      return it.after;",
+  "find": "      if (!only) return { config: it.after, conflicts: [] };",
+  "replace": "      return { config: it.after, conflicts: [] };",
   "suite": "board-regress",
   "only": "0.37.3 Replace",
   "expect": "Replace in part: the place chosen has the new one"
@@ -12576,5 +12576,241 @@
   "suite": "board-regress",
   "only": "0.37.2 on and off",
   "expect": "N04 as the version has them, with an automation new since"
+ },
+ {
+  "name": "versions: Make active finds an item by its saved entity id first (0.37.1, a review: R1)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "      const idNow = (k) => {",
+  "replace": "      const idNow = (k) => { if (!newIds.has(k) && reg && reg.some((x) => x.entity_id === k)) return k;",
+  "suite": "board-regress",
+  "only": "is labelled and turned on where it is",
+  "expect": "0.37.1 the automation that has the old entity id now is asked nothing"
+ },
+ {
+  "name": "versions: an item with another entity id now holds nothing that names its old one (0.37.1, a review: R3)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "      const gone = plan.taken.concat(Object.keys(plan.moved));",
+  "replace": "      const gone = plan.taken.concat([]);",
+  "suite": "board-regress",
+  "only": "a helper with another entity id now",
+  "expect": "what names the helper's old entity id isn't written back"
+ },
+ {
+  "name": "versions: what couldn't be put back doesn't bar what names it (0.37.1, a review: R4)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "        if (!why.has(k)) return false;",
+  "replace": "        if (!why.has(k) || 1) return false;",
+  "suite": "board-regress",
+  "only": "a helper that can't be made again",
+  "expect": "an automation naming a helper that couldn't be made again isn't written"
+ },
+ {
+  "name": "versions: Check again calls done what it didn't read (0.37.1, a review: R4)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "              if (r.state === 'done' || r.state === 'held' || !r.vk || r.why === T('ver_stale_item')) return r;",
+  "replace": "              if (r.state === 'done' || !r.vk || r.why === T('ver_stale_item')) return r; if (!bad.has(r.vk)) return Object.assign({}, r, { state: 'done', why: '', checked: true });",
+  "suite": "board-regress",
+  "only": "a helper that can't be made again",
+  "expect": "Check again twice: nothing written, and what was held is still held"
+ },
+ {
+  "name": "versions: Go plans again from the version the review was of (0.37.1, a review: R6)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "        const vNow = await this._verGet(label, v.id), fresh = await this._verPlan(label, vNow.snapshot);",
+  "replace": "        const vNow = await this._verGet(label, v.id), fresh = await this._verPlan(label, snap);",
+  "suite": "board-regress",
+  "only": "the version saved over since the review",
+  "expect": "saved over with only its on and off changed"
+ },
+ {
+  "name": "versions: a config read back isn't compared (0.37.1, a review: R7)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "          if (!asSaved(now, swapDevs(it.cfg, map || {}))) { bad.push({ k, why: 'differs' }); continue; }",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "a config Home Assistant answers for",
+  "expect": "a config answered for and not kept"
+ },
+ {
+  "name": "versions: on and off aren't read back (0.37.1, a review: R7)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "            if (!st || st.state !== (it.on ? 'on' : 'off')) { bad.push({ k, why: 'switch' }); continue; }",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "a config Home Assistant answers for",
+  "expect": "a turn on answered for and not done"
+ },
+ {
+  "name": "versions: what isn't so yet isn't read again (0.37.1, a review: R7)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "      for (let i = 0; i < (o.settle ? 4 : 1); i++) {",
+  "replace": "      for (let i = 0; i < 1; i++) {",
+  "suite": "board-regress",
+  "only": "a config Home Assistant answers for",
+  "expect": "turned on a moment later: read again, and active"
+ },
+ {
+  "name": "versions: an automation not on or off now is taken for off (0.37.1, a review: N04)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "        const isOn = !live ? true : st && (st.state === 'on' || st.state === 'off') ? st.state === 'on' : null;",
+  "replace": "        const isOn = st ? st.state === 'on' : true;",
+  "suite": "board-regress",
+  "only": "neither on nor off now",
+  "expect": "unavailable now, off in the version"
+ },
+ {
+  "name": "versions: what only a version has is found by its saved entity id (0.37.1, a review: R2)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "        const w = this._identOf(k, it);\n        if (w.state !== 'same' && w.state !== 'renamed') continue;",
+  "replace": "        const w = { state: this._entMap.has(k) ? 'same' : 'missing', id: k };\n        if (w.state !== 'same' && w.state !== 'renamed') continue;",
+  "suite": "board-regress",
+  "only": "0.37.1 Delete version",
+  "expect": "0.37.1 offered to delete with the version: the automation it saved"
+ },
+ {
+  "name": "versions: what was ticked to delete with a version isn't read again (0.37.1, a review: R2)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "          also = asked.filter((p) => plans.some((q) => q.id === p.id && same(p, q)));",
+  "replace": "          also = asked;",
+  "suite": "board-regress",
+  "only": "0.37.1 Delete version",
+  "expect": "in a function by the time Delete is pressed: left"
+ },
+ {
+  "name": "versions: no snapshot before a version goes with what it had (0.37.1, a review: R2)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "          snapSaid = await this._snapFresh('version.delete');",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.37.1 Delete version",
+  "expect": "a snapshot of now was taken before the version went"
+ },
+ {
+  "name": "versions: what only a version has is offered on what could be read (0.37.1, a review: R2)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "      if (!read || !(read.looked && read.looked.complete)) return { plans: [], unread: true };",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.37.1 Delete version",
+  "expect": "what uses it can't all be read"
+ },
+ {
+  "name": "versions: what only a version has is judged on configs of the last minute (0.37.1, a review: R2)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "      // (every config read now: the evidence is of this moment, not of the last minute)\n      this._store.changed('cfg:');",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.37.1 Delete version",
+  "expect": "what uses it can't all be read"
+ },
+ {
+  "name": "versions: something added since is deleted by its entity id (0.37.1, a review: R2)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "        if (want && !(e && e.platform === want[0] && String(e.unique_id) === String(want[1]))) { fail(this._boxName(k), T('ver_added_moved'), 'not'); continue; }",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "something added since is deleted",
+  "expect": "what has its entity id by then isn't deleted"
+ },
+ {
+  "name": "restore: a step whose prerequisite was left unticked is carried out (0.37.1, a review: R5)",
+  "file": "custom_components/functions_board/frontend/lib/restore.js",
+  "find": "      const miss = (s.needs || []).filter((k) => bad.has(k) || !done.includes(k));",
+  "replace": "      const miss = (s.needs || []).filter((k) => bad.has(k));",
+  "suite": "restore",
+  "expect": "R5 a label left unticked holds the config that names it"
+ },
+ {
+  "name": "restore: the board's data keyed by a label made again doesn't follow it (0.37.1, a review: R12)",
+  "file": "custom_components/functions_board/frontend/lib/restore.js",
+  "find": "    if (s) s.needs = [...new Set((s.needs || []).concat(named.map((l) => lids.get(l))))];",
+  "replace": "    if (s) return;",
+  "suite": "restore",
+  "expect": "R12 ... the label not made: the board's data isn't put back under the old key"
+ },
+ {
+  "name": "restore: the board's data the same now isn't moved to a label's new id (0.37.1, a review: R12)",
+  "file": "custom_components/functions_board/frontend/lib/restore.js",
+  "find": "          const r = ctx.relabelBoard ? await ctx.relabelBoard(map, id) : null;",
+  "replace": "          const r = null;",
+  "suite": "restore",
+  "expect": "R12 ... the label back under a new id: the board's data and checks move to it"
+ },
+ {
+  "name": "restore: read again, what is listed to do by hand is called done (0.37.1, a review: R4)",
+  "file": "custom_components/functions_board/frontend/lib/restore.js",
+  "find": "  const still = new Set(plan.map((s) => s.key));",
+  "replace": "  const still = new Set(plan.filter((s) => s.how !== 'manual').map((s) => s.key));",
+  "suite": "restore",
+  "expect": "R4 read again, a row the plan still lists"
+ },
+ {
+  "name": "snapshots: unticking a step leaves what needs it ticked (0.37.1, a review: R5)",
+  "file": "custom_components/functions_board/frontend/ui/snaps.js",
+  "find": "        else plan.forEach((d) => { if (d.tick && (d.needs || []).includes(x.key)) { d.tick = false; out.push(d); walk(d); } });",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "ticked together",
+  "expect": "the label unticked: the automation that needs it is unticked with it"
+ },
+ {
+  "name": "snapshots: ticking a step leaves what it needs unticked (0.37.1, a review: R5)",
+  "file": "custom_components/functions_board/frontend/ui/snaps.js",
+  "find": "        if (on) (x.needs || []).forEach((k) => { const p = plan.find((y) => y.key === k); if (p && p.how !== 'manual' && !p.tick) { p.tick = true; out.push(p); walk(p); } });",
+  "replace": "        if (on) return;",
+  "suite": "board-regress",
+  "only": "ticked together",
+  "expect": "the automation ticked again: the label it needs is ticked"
+ },
+ {
+  "name": "homesnap: a recovery point stands without looking whether it is kept (0.37.1, a review: R8)",
+  "file": "custom_components/functions_board/frontend/lib/homesnap.js",
+  "find": "    if (this.lastAt && this.lastAt.gen === this._gen && this.lastAt.id && await this._kept(this.lastAt.id)) return { at: this.lastAt.at, kept: true };",
+  "replace": "    if (this.lastAt && this.lastAt.gen === this._gen) return { at: this.lastAt.at, kept: true };",
+  "suite": "homesnap",
+  "expect": "R8 fresh: deleted on another board"
+ },
+ {
+  "name": "homesnap: whether a recovery point is kept, unread, is taken for yes (0.37.1, a review: R8)",
+  "file": "custom_components/functions_board/frontend/lib/homesnap.js",
+  "find": "    try { const r = await this.list(); return !!(r && Array.isArray(r.snapshots) && r.snapshots.some((m) => m && m.id === id)); } catch (e) { return false; }",
+  "replace": "    try { const r = await this.list(); return !!(r && Array.isArray(r.snapshots) && r.snapshots.some((m) => m && m.id === id)); } catch (e) { return true; }",
+  "suite": "homesnap",
+  "expect": "R8 fresh: whether it is still kept can't be read"
+ },
+ {
+  "name": "replace: a choice of places that makes two keys one is taken (0.37.1, a review: R9)",
+  "file": "custom_components/functions_board/frontend/ui/replace.js",
+  "find": "      const clash = this._repClashSaid();\n      if (clash) {\n        r.skip = was.skip; p.only = was.only;",
+  "replace": "      const clash = '';\n      if (clash) {\n        r.skip = was.skip; p.only = was.only;",
+  "suite": "board-regress",
+  "only": "would make two entries one",
+  "expect": "a choice of places that makes two entries one isn't taken"
+ },
+ {
+  "name": "replace: Apply doesn't work the places chosen out again (0.37.1, a review: R9)",
+  "file": "custom_components/functions_board/frontend/ui/replace.js",
+  "find": "      const clash = this._repClashSaid();\n      if (clash) { r.err = clash; this._repDraw(); return; }",
+  "replace": "      const clash = '';\n      if (clash) { r.err = clash; this._repDraw(); return; }",
+  "suite": "board-regress",
+  "only": "would make two entries one",
+  "expect": "Apply works the choice out again"
+ },
+ {
+  "name": "checks: a condition's read made before the check set it counts as the check's (0.37.1, a review: R10)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "  const unc = [...new Set([...uncaptured].filter((id) => !eng.changed.has(id)).concat([...condFirst]))].sort();",
+  "replace": "  const unc = [...new Set([...uncaptured].filter((id) => !eng.changed.has(id)))].sort();",
+  "suite": "sandbox",
+  "expect": "R10 a state a condition read before the check set it"
+ },
+ {
+  "name": "tune: the pins written with a save are those of the draft as it is by then (0.37.1, a review: R11)",
+  "file": "custom_components/functions_board/frontend/ui/tune.js",
+  "find": "          const keys = w.rk, t = w.t, k = t.key;",
+  "replace": "          const keys = w.t.rekeys || [], t = w.t, k = t.key;",
+  "suite": "board-regress",
+  "only": "changed again while its save is on its way",
+  "expect": "saved while changed again: the first change is written"
  }
 ]

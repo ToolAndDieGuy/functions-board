@@ -181,9 +181,15 @@ export class HomeSnapshots {
     if (st === 'unknown' && this.probe) st = await this.probe();
     if (st === 'no') return null;
     if (st !== 'yes') throw Object.assign(new Error('whether a snapshot can be taken couldn\'t be read from Home Assistant, so nothing was changed'), { code: 'no_snapshot' });
-    if (this.lastAt && this.lastAt.gen === this._gen) return { at: this.lastAt.at, kept: true };
+    // (0.37.1, a review: R8) ... and only while it is still kept: deleted here or on another board, or let go to make
+    // room, it stands for nothing; whether it is can't be read, another is taken
+    if (this.lastAt && this.lastAt.gen === this._gen && this.lastAt.id && await this._kept(this.lastAt.id)) return { at: this.lastAt.at, kept: true };
     try { await this.takeNow(cause); } catch (e) { throw Object.assign(new Error('a snapshot could not be taken before changing anything: ' + errText(e)), { code: 'no_snapshot', cause: e }); }
     return { at: this.lastAt.at, kept: false };
+  }
+
+  async _kept(id) {
+    try { const r = await this.list(); return !!(r && Array.isArray(r.snapshots) && r.snapshots.some((m) => m && m.id === id)); } catch (e) { return false; }
   }
 
   // ---- something in Home Assistant changed (a registry, a config saved or reloaded, or the board heard nothing for a
@@ -261,7 +267,11 @@ export class HomeSnapshots {
   // ---- what's kept (read, delete, retention policy)
   list() { return this.link.ask({ type: 'functions_board/snapshots' }); }
   get(id) { return this.link.ask({ type: 'functions_board/snapshot_get', snapshot_id: id }); }
-  delete(id) { return this.link.ask({ type: 'functions_board/snapshot_delete', snapshot_id: id }); }
+  delete(id) {
+    // (0.37.1, a review: R8) the newest this board took, deleted, no longer stands for a batch
+    if (this.lastAt && this.lastAt.id === id) this.lastAt = null;
+    return this.link.ask({ type: 'functions_board/snapshot_delete', snapshot_id: id });
+  }
   settings(policy) {
     const msg = { type: 'functions_board/snapshot_settings' };
     if (policy && policy.keep_open != null) msg.keep_open = policy.keep_open;

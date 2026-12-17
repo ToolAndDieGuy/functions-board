@@ -84,6 +84,11 @@ whole list. **Done** takes your choice into the list ("2 of 3 places" beside an 
 An item with every place unticked is left out, as if you had unticked it in the list; ticking it there again ticks all
 its places.
 
+Some choices would make two entries one: a scene's two entities, the old one and the new, each with its own settings,
+where renaming one and not its settings leaves both under one name with different values. **Done** refuses such a
+choice and says which item and entity; tick both places or neither. **Replace** works the choice out again before
+anything is done, and refuses it the same way.
+
 When the replacement is in part (a place or an item left out), the old one is still in use, so the board's layouts and
 saved checks keep it, and **Take the old one's label off** doesn't apply: the old one stays in its functions.
 

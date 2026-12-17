@@ -484,9 +484,22 @@ export const replacePart = {
       return !!p && (p.items.some((x) => r.skip.has(x.id)) || p.only.size > 0);
     },
     // an item's new config for the places chosen (all of them: the one the scan made)
-    _repAfter(it) {
+    _repAfter(it) { return this._repAfterRes(it).config; },
+    // (0.37.1, a review: R9) ... with what the choice makes of it: some places only can make two keys one (a scene's
+    // two entities, one renamed to the other, their values no longer alike), which every place didn't. → { config,
+    // conflicts: [key] }
+    _repAfterRes(it) {
       const p = this._rep.plan, only = p.only.get(it.id);
-      return only ? replaceInConfig(it.before, p.maps.em, p.maps.dm, Object.assign({}, p.maps.opts, { only })).config : it.after;
+      if (!only) return { config: it.after, conflicts: [] };
+      const res = replaceInConfig(it.before, p.maps.em, p.maps.dm, Object.assign({}, p.maps.opts, { only }));
+      return { config: res.config, conflicts: [...new Set((res.conflicts || []).map((c) => c.key))] };
+    },
+    // the items whose places chosen make two keys one: their names and the keys, in words; '' when there are none
+    _repClashSaid() {
+      const r = this._rep, p = r && r.plan;
+      if (!p) return '';
+      const bad = p.items.filter((it) => !r.skip.has(it.id)).map((it) => [it, this._repAfterRes(it).conflicts]).filter(([, c]) => c.length);
+      return bad.length ? T('rep_pl_clash', { list: bad.map(([it, c]) => `${it.name} (${c.join(', ')})`).join('; ') }) : '';
     },
 
     _repPlanHtml() {
@@ -582,11 +595,20 @@ export const replacePart = {
     _repPlacesDone() {
       const r = this._rep, p = r && r.plan;
       if (!p || !r.pick) return;
+      const was = { skip: new Set(r.skip), only: new Map(p.only) };
       p.items.forEach((it) => {
         const got = r.pick.get(it.id) || new Set(), n = (it.hits || []).length;
         // none: the item is left out; all: the default (every place); some: in part
         if (!got.size) { r.skip.add(it.id); p.only.delete(it.id); } else { r.skip.delete(it.id); if (got.size >= n) p.only.delete(it.id); else p.only.set(it.id, got); }
       });
+      // (0.37.1, a review: R9) a choice that makes two keys one isn't taken: the dialog stays, and says which
+      const clash = this._repClashSaid();
+      if (clash) {
+        r.skip = was.skip; p.only = was.only;
+        const v = this._$.modal.querySelector('.repplaces .dval');
+        if (v) v.textContent = clash;
+        return;
+      }
       r.pick = null;
       this._closeModal();
       this._repDraw();
@@ -804,6 +826,10 @@ export const replacePart = {
       const chosen = p.items.filter((x) => !r.skip.has(x.id));
       const doLabels = r.includeLabels ? p.labels.filter((x) => x.addNew || (r.unlabelOld && x.delOld)) : [];
       if (!chosen.length && !p.layouts.length && !p.checks.length && !doLabels.length) return;
+      // (0.37.1, a review: R9) worked out again for the places chosen: one that makes two keys one stops it all, before
+      // anything is done
+      const clash = this._repClashSaid();
+      if (clash) { r.err = clash; this._repDraw(); return; }
 
       r.busy = true;
       r.err = '';

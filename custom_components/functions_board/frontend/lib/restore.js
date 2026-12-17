@@ -155,6 +155,19 @@ function depend(steps, target, now) {
     if (taken.length) Object.assign(s, { how: 'manual', why: 'needs_id', tick: false, ids: taken.map((h) => h.idTaken) });
   });
   if (!labelMake.length) return;
+  // (0.37.1, a review: R12) the board's own data keyed by a label being made again (its functions, layouts, checks):
+  // a step that puts it back needs the label (so it is never written under the old key), and where there is none
+  // (it is the same now), one that moves what is there now to the label's new id, if it gets one
+  ['board:data', 'board:checks'].forEach((key) => {
+    const t = target[key], cur = now[key] || t;
+    if (!t) return;
+    const keysOf = (d) => (key === 'board:data' ? (d.functions || []).concat(Object.keys(d.layouts || {})) : Object.keys(d || {}));
+    const named = [...new Set(keysOf(t).concat(keysOf(cur || {})))].filter((l) => lids.has(l));
+    if (!named.length) return;
+    const s = steps.find((x) => x.key === key);
+    if (s) s.needs = [...new Set((s.needs || []).concat(named.map((l) => lids.get(l))))];
+    else steps.push({ key, kind: 'board', change: 'label', how: 'relabel', name: restoreName(key, t), tick: true, target: t, now: now[key], needs: named.map((l) => lids.get(l)), labelIds: named });
+  });
   const planned = new Set(steps.map((s) => s.key));
   Object.keys(now).filter((k) => CONFIGS.has(kindOf(k)) && !planned.has(k)).forEach((key) => {
     const named = labelsNamed(now[key] && now[key].cfg).filter((l) => lids.has(l));
@@ -177,11 +190,21 @@ export async function restoreApply(steps, w, ctx = {}) {
       if (s.how === 'manual') continue;
       // (0.37.1, N08, N49) what it needs wasn't put back (it failed, or came back under another entity id): this one
       // is left as it is and said, rather than saved naming a label that isn't there or an id that is another's
-      const miss = (s.needs || []).filter((k) => bad.has(k));
+      // (0.37.1, a review: R5) put back, positively: one left unticked (or not handed over at all) isn't "not failed"
+      const miss = (s.needs || []).filter((k) => bad.has(k) || !done.includes(k));
       if (miss.length) { held.push({ key: s.key, name: s.name, needs: miss }); continue; }
       if (s.how === 'relabel') {
         // only where the label came back under another id, only that field, on what is there now
         if (!s.labelIds.some((l) => labels[l] && labels[l] !== l)) { done.push(s.key); continue; }
+        // (0.37.1, a review: R12) the board's own data: what is there now moves to the new id; a key the board has
+        // already under the new id is left as it is, and said
+        if (s.kind === 'board') {
+          const map = Object.fromEntries(s.labelIds.filter((l) => labels[l] && labels[l] !== l).map((l) => [l, labels[l]]));
+          const r = ctx.relabelBoard ? await ctx.relabelBoard(map, id) : null;
+          if (r && (r.collisions || []).length) notes.push({ key: s.key, name: s.name, why: 'board_taken', id: r.collisions.join(', ') });
+          done.push(s.key);
+          continue;
+        }
         const cur = ctx.readConfig ? await ctx.readConfig(s.kind, n.id) : n.cfg;
         const { cfg, tpl } = relabelConfig(cur, labels);
         if (tpl.length) notes.push({ key: s.key, name: s.name, why: 'label_template', labels: tpl });
@@ -314,8 +337,9 @@ export function restoreResult(steps, res) {
 // ... looked at again, by reading only: `plan` is the same target planned against what is there now, so a row whose
 // key it no longer lists is as it should be (done, `checked`), and one it lists is not (an unknown one is now known:
 // not done). Rows already done are left as they are.
+// (0.37.1, a review: R4) one it lists to look at by hand is not done either: it still differs
 export function restoreRecheck(rows, plan) {
-  const still = new Set(plan.filter((s) => s.how !== 'manual').map((s) => s.key));
+  const still = new Set(plan.map((s) => s.key));
   return rows.map((r) => (r.state === 'done' ? r : Object.assign({}, r, { state: still.has(r.key) ? (r.state === 'skipped' || r.state === 'held' ? r.state : 'not') : 'done', checked: true })));
 }
 

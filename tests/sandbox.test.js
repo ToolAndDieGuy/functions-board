@@ -1508,6 +1508,11 @@ const st = (sb, id) => (sb.get(id) || {}).state;
   const setIt = lib.cleanCheck({ id: 'n4', at: 1000, start: {}, steps: [{ op: 'set', id: 'light.b', state: 'on' }], expect: [{ k: 'state', id: 'light.b', state: 'on' }] });
   const r4 = await lib.runCheck(setIt, { states: { 'light.b': S('off') }, items: [], tz: TZ, tpl: async () => ({ ok: false, err: 'none' }), name: (x) => x, condText: () => '' });
   check('N23 ... set by the check itself, though read before it was: a pass', r4.ok, r4);
+  // (0.37.1, a review: R10) read by a condition before the check set it: the live state decided it, whichever it is
+  const r10 = { id: 'n10', at: 1000, start: { 'switch.s': { state: 'off' } }, steps: [{ op: 'set', id: 'switch.s', state: 'on' }, { op: 'set', id: 'light.a', state: 'off' }], expect: [{ k: 'ran', id: 'automation.r10' }] };
+  const o10 = (live) => ({ states: { 'switch.s': S('off'), 'light.a': S(live) }, items: [{ id: 'automation.r10', cfg: { triggers: [{ trigger: 'state', entity_id: 'switch.s', to: 'on' }], conditions: [{ condition: 'state', entity_id: 'light.a', state: 'on' }], actions: [] } }], tz: TZ, tpl: async () => ({ ok: false, err: 'none' }), name: (x) => x, condText: () => '' });
+  const r10on = await lib.runCheck(lib.cleanCheck(r10), o10('on')), r10off = await lib.runCheck(lib.cleanCheck(r10), o10('off'));
+  check('R10 a state a condition read before the check set it: unsure, the home on or off (it passed, with the light on now)', !r10on.ok && !r10off.ok && [r10on, r10off].every((r) => r.gaps.some((g) => g.why === 'uncaptured' && g.ids.includes('light.a'))), { on: [r10on.ok, r10on.gaps], off: [r10off.ok, r10off.gaps] });
   // (N11) whole states: a set marked whole replaces its attributes
   const whole = lib.cleanCheck({ id: 'n5', at: 1000, start: { 'light.c': { state: 'on', attributes: { brightness: 9 } } }, steps: [{ op: 'set', id: 'light.c', state: 'off', attrs: {}, whole: true }], expect: [{ k: 'state', id: 'light.c', state: 'off' }] });
   check('N11 a whole state keeps whole (and its empty attributes) when a check is cleaned', whole.steps[0].whole === true && JSON.stringify(whole.steps[0].attrs) === '{}', whole.steps[0]);
