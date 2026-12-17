@@ -7480,6 +7480,9 @@ test('0.37.0 Templates not true in a while: a week from the recorder, a month fr
   delete fake.tplWatch.dismissed['trigger|' + gAuto];
   await fake.setState(gAuto, 'on', Object.assign({}, (await el(page, (b, k) => b._hass.states[k].attributes, gAuto)), { last_triggered: new Date((now - DAY) * 1000).toISOString() }));
   fake.logbook = [{ when: now - DAY, entity_id: gAuto, domain: 'automation', name: 'x', source: 'state of cover.garage_door' }];
+  // (once the page has the run: under jitter its state comes after the fake's answer, and a look made before it has
+  // no run this week to ask the logbook about)
+  await until(() => el(page, (b, [k, t]) => (Date.parse((b._hass.states[k].attributes || {}).last_triggered || '') === t) || null, [gAuto, (now - DAY) * 1000]), 10000).catch(() => null);
   await el(page, (b) => { b._hhTrueKept = null; b._hhTruePrime(); });
   const stillQuiet = await until(() => el(page, (b, k) => (b._hhTrueKept && !b._hhTrueBusy && b._hhTrueKept.list.some((x) => x.id === k)) || null, gAuto), 15000).catch(() => false);
   check('0.37.0 an automation that ran this week from another trigger still hasn\'t been started by its template: the logbook is asked, and it stays listed', stillQuiet === true && fake.calls.some((c) => c.type === 'logbook/get_events' && (c.msg.entity_ids || []).includes(gAuto)));
