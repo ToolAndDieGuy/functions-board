@@ -30,6 +30,17 @@
   ID is also carried into automations that name it and are otherwise unchanged.
 - A sensor and a binary sensor of one integration that share an ID are no longer taken for each other when a snapshot
   is put back.
+- **A version is never saved, or made active, on a read that failed.** If Home Assistant didn't answer for one
+  automation while a version was being saved, the version was saved without it. If it didn't answer while Make active
+  was being drawn up, that automation was taken for "the same already", left alone, and the version marked active.
+  Both now stop and say that Home Assistant couldn't be read.
+- **Make active does what you reviewed, or asks again.** The list was drawn up when the dialog opened and carried out
+  whenever you pressed the button. Everything is now read again at that moment: if anything changed in between, the
+  list is drawn up again for another look and nothing is written. Each config is also written only over what the list
+  was made on.
+- **A version is marked active only when what it meant to put back is there.** Something Home Assistant accepted but
+  never set up was passed over quietly. Each piece is now looked for afterwards; if one is missing or not in the
+  function, the version isn't marked active and the result says which.
 - **Whatever the board changed can be undone, also when the work stopped part way.** Undo was recorded once
   everything had gone well. A save whose answer never came, or the second of several writes refused, could leave a
   change made with no Undo for it (seen in Edit's save, Make this a setting, the builders, Replace, Template Studio,
@@ -46,9 +57,9 @@
   Diagnostics file (anonymised, as the rest) and the browser's console.
 
 ### Changed
-- **Putting a snapshot back, in part.** When something can't be put back the result is a list you can read, copy and
-  check again, under Not done, Not known (no answer came), Left as they are and Done. It was a message naming the
-  first three, gone in a few seconds.
+- **Putting a snapshot back, or making a version active, in part.** When something can't be done the result is a list
+  you can read, copy and check again, under Not done, Not known (no answer came), Held back, Left as they are and
+  Done. It was a message naming the first three, gone in a few seconds.
 
 ## 0.37.0 (2026-12-17)
 

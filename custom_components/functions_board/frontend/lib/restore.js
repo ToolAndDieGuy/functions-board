@@ -189,6 +189,8 @@ export async function restoreApply(steps, w, ctx = {}) {
         done.push(s.key);
         continue;
       }
+      // (0.37.1, N38) ctx.still(step): is what this goes over still what the plan read? No: it isn't written
+      if (ctx.still && s.now && (CONFIGS.has(s.kind) || s.kind === 'helper') && !(await ctx.still(s))) throw Object.assign(new Error('changed since it was reviewed'), { code: 'stale' });
       if (s.kind === 'label') {
         const fields = { name: t.name, icon: t.icon || null, color: t.color || null, description: t.description || null };
         if (s.how === 'make') labels[id] = (await w.registry('label', 'create', fields)).label_id;
@@ -289,7 +291,7 @@ export async function restoreApply(steps, w, ctx = {}) {
       // (0.22.2) no snapshot, or not allowed in this mode: the rest would fail the same way; nothing more is changed
       if (e && FATAL.has(e.code)) throw e;
       // (0.37.1) no answer is not a no: the write may have been made (unsure), and is said apart
-      failed.push({ key: s.key, name: s.name, error: errOf(e), unsure: isUnsure(e) });
+      failed.push({ key: s.key, name: s.name, error: errOf(e), unsure: isUnsure(e), code: (e && e.code) || null });
       bad.add(s.key);
       if (s.kind === 'label' && s.how === 'make') dead.add(s.key.slice(6));
     }

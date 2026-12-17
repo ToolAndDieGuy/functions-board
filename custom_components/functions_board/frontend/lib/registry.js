@@ -98,7 +98,7 @@ export const PARTS = {
   },
   snaps: {
     owns: ['_snr', '_snres'],
-    offers: ['_snapWhen'],
+    offers: ['_resultOpen', '_snapWhen'],
   },
   tune: {
     owns: ['_tune'],
@@ -393,6 +393,7 @@ export const USES = {
     inspector: ['_inspBarRefresh'],
     list: ['_fnName', '_renderList'],
     sandbox: ['_clearLit', '_openSandbox', '_sbxIntro', '_sbxOn'],
+    snaps: ['_resultOpen'],
   },
   wizard: {
     builders: ['_bldEntry', '_bldLabel'],
