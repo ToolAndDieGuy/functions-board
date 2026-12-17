@@ -345,8 +345,11 @@ On a phone, a tablet or a small dashboard column the board works the same, laid 
 - A function opens on its [list](#the-list), which reads better at this width than a graph you have to pan. **Board**,
   beside the function's name, shows the boxes and arrows.
 - The left column opens from the list button at the top left and closes when you pick a page or a function.
-- **Board | List** and **Undo**, **Redo** sit beside the function's name when there's room, and on a line of their own
-  under it when there isn't (in the Home Assistant app, or with a long name), so none of them runs off the screen.
+- The header is two rows. The first is the function's name with its menu. The second has the counts at the left (how
+  many automations are off, in fewer words here: "1 of 4 off"; problems; dismissed) and **Board | List** with **Undo**
+  and **Redo** at the right. With no counts to show, Board | List and Undo, Redo go beside the name when there's room.
+- The list's **Find**, its order, the number of pieces and the **?** are one line. While you type in Find, the order
+  steps aside to give it the room.
 - A row's words always keep their room: where its buttons would squeeze them, the buttons go on a line under the words.
 - Pages stack into one column, with their main button in a bar at the foot.
 - The toolbar is a bar along the bottom.

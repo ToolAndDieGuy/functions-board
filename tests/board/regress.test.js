@@ -9443,6 +9443,68 @@ test('0.37.0 Put back bunches rows alike under one tick and says what changed; R
 
 // 0.37.0 (the sandbox's panel, after an audit): what to do is picked and its row shown with the clock's, the rest waits in
 // the picker; "All controls" is the form as it was (the other sandbox cases run with it, to reach each row)
+test('0.37.0 a phone\'s header is two rows: the name\'s row, and the counts with Board | List, Undo and Redo; the list\'s find row is one line', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser, { mobile: true });
+  const lid = await openFn(page, /garage/i);
+  // two counts beside the name: one automation off, one problem
+  const autos = await el(page, (b) => [...b._model.nodes.values()].filter((n) => n.kind === 'member' && n.domain === 'automation' && b._hass.states[n.key]).map((n) => n.key));
+  await fake.setState(autos[0], 'off', await el(page, (b, k) => b._hass.states[k].attributes, autos[0]));
+  await api(page, 'POST', 'config/automation/config/fbhdr1', { alias: 'Garage: points at a gone thing', triggers: [{ trigger: 'state', entity_id: 'cover.garage_door_old', to: 'open' }], actions: [] });
+  await until(() => page.evaluate(() => !!document.querySelector('home-assistant').hass.states['automation.garage_points_at_a_gone_thing']), 10000);
+  await ws(page, { type: 'config/entity_registry/update', entity_id: 'automation.garage_points_at_a_gone_thing', labels: [lid] });
+  await until(() => el(page, (b) => (!!b._$.title.querySelector('.offchip') && !!b._$.title.querySelector('.pchip')) || null), 15000);
+  const rows = () => el(page, (b) => {
+    const r = b.shadowRoot, bar = r.querySelector('header.bar'), W = b._$.board.clientWidth;
+    const box = (q) => { const x = r.querySelector(q); if (!x) return null; const c = x.getBoundingClientRect(); return c.width ? { mid: Math.round(c.top + c.height / 2), l: Math.round(c.left), r: Math.round(c.right) } : null; };
+    const one = { menu: box('.bar [data-act="togglelist"]'), icon: box('.bar .title>ha-icon'), name: box('.bar .title .tt'), more: box('.bar [data-act="fn-menu"]') };
+    const two = { off: box('.bar .offchip'), prob: box('.bar .pchip'), view: box('.bar .viewsw'), undo: box('.bar .urtop [data-act="undo"]'), redo: box('.bar .urtop [data-act="redo"]') };
+    const mids = (o) => Object.values(o).filter(Boolean).map((x) => x.mid), spread = (o) => Math.max(...mids(o)) - Math.min(...mids(o));
+    const all = Object.values(one).concat(Object.values(two)).filter(Boolean);
+    return { W, one, two, s1: spread(one), s2: spread(two), n1: mids(one).length, n2: mids(two).length, under: Math.min(...mids(two)) - Math.max(...mids(one)), right: Math.max(...all.map((x) => x.r)), left: Math.min(...all.map((x) => x.l)),
+      short: getComputedStyle(r.querySelector('.bar .offchip'), '::after').content, h: Math.round(bar.getBoundingClientRect().height - (r.querySelector('.bar .tools').getBoundingClientRect().height && 0)) };
+  });
+  const hd = await rows();
+  if (process.env.FB_SHOTS) await page.screenshot({ path: '/tmp/hdr-phone.png' });
+  check('0.37.0 on a phone the header\'s first row is the list button, the function\'s icon, its name and its menu, on one line', hd.n1 === 4 && hd.s1 <= 3, hd);
+  check('0.37.0 ... its second the counts at the left and Board | List, Undo and Redo at the right, on one line under it', hd.n2 === 5 && hd.s2 <= 3 && hd.under >= 24 && hd.two.off.r <= hd.two.prob.l && hd.two.prob.r <= hd.two.view.l && hd.two.view.r <= hd.two.undo.l, hd);
+  check('0.37.0 ... nothing off the screen\'s edge, and the count of automations off in fewer words', hd.left >= 0 && hd.right <= hd.W && /1 of \d+ off/.test(hd.short), hd);
+  // the list: Find, the order, how many and the ? on one line
+  await fbq(page, '.viewsw [data-act="ol-view"][data-v="list"]').click();
+  await fbq(page, '.outline .olhead .olq').waitFor({ timeout: 10000 });
+  const oh = await el(page, (b) => {
+    const h = b._$.outline.querySelector('.olhead'), W = b._$.board.clientWidth;
+    const xs = ['.olfind', '.olsort', '.oln', '.dhelp'].map((q) => h.querySelector(q).getBoundingClientRect());
+    const mids = xs.map((c) => Math.round(c.top + c.height / 2));
+    return { W, mids, spread: Math.max(...mids) - Math.min(...mids), right: Math.round(Math.max(...xs.map((c) => c.right))), find: Math.round(xs[0].width), order: xs.every((c, i) => !i || c.left >= xs[i - 1].right) };
+  });
+  if (process.env.FB_SHOTS) await page.screenshot({ path: '/tmp/hdr-phone-list.png' });
+  check('0.37.0 ... and the list\'s Find, its order, how many and the ? are on one line (the ? had a line of its own)', oh.spread <= 3 && oh.order && oh.right <= oh.W && oh.find >= 90, oh);
+  check('0.37.0 no errors', page.logs.length === 0, page.logs);
+  await ctx.close();
+});
+
+test('0.37.0 the sandbox: a tab picked while it is still starting is the one it opens on', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  await el(page, (b) => { b._data.ui.sbxIntro = false; });
+  // the start reads the function's configs: held, as on a slow or a big home
+  let go;
+  const gate = new Promise((r) => { go = r; });
+  fake.gates = { 'functions_board/sources': gate, 'device_automation/trigger/list': gate, 'automation/config': gate, 'script/config': gate };
+  await el(page, (b) => { b._store.changed('cfg:'); b._openSandbox(); });
+  await until(() => el(page, (b) => (b._dw.state && b._dw.state.mode === 'sandbox' && !!b._$.drawer.querySelector('.sbtabs [data-tab="chk"]')) || null), 10000);
+  const early = await el(page, (b) => !b._sbxOn());
+  await fbq(page, '.drawer .sbtabs [data-tab="chk"]').click();
+  fake.gates = null; go();
+  const tab = await until(() => el(page, (b) => (b._sbxOn() && b._sbx.tab) || null), 15000).catch(() => null);
+  await until(() => el(page, (b) => { const p = b._$.drawer.querySelector('.sbchk'); return (p && !p.hidden) || null; }), 5000).catch(() => null);
+  check('0.37.0 a tab picked while the sandbox was still starting is the one it opens on (the click was dropped)', early && tab === 'chk' && (await el(page, (b) => { const d = b._$.drawer, t = d.querySelector('.sbtabs [data-tab="chk"]'); return !d.querySelector('.sbchk').hidden && t.getAttribute('aria-selected') === 'true'; })), { early, tab });
+  // ... and only that start: started again, it opens on the timeline as ever
+  await el(page, (b) => b._sbxReset());
+  check('0.37.0 ... and started again it opens on the timeline', (await until(() => el(page, (b) => (b._sbxOn() && b._sbx.tab) || null), 10000).catch(() => null)) === 'tl');
+  await ctx.close();
+});
+
 test('0.37.0 the sandbox, one thing at a time: a picker and its row, rows in words, variables under the row, the clock\'s distance, a session done again, a number moved over time', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser, { sbxOne: true });
   const garage = await openFn(page, /garage/i);

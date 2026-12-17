@@ -2230,7 +2230,7 @@ export class FunctionsBoard extends HTMLElement {
       if (!l) { this._put(t, `<span class="muted">${T('functions')}</span>`); this._$.tools.hidden = true; return; }
       this._$.tools.hidden = false;
       this._olSwitch();
-      this._put(t, `<ha-icon icon="${esc(l.icon || 'mdi:puzzle-outline')}" style="color:${cssColor(l.color)}"></ha-icon><div class="tt"><div class="ttl">${esc(l.name)}</div>${l.description ? `<div class="desc">${esc(l.description)}</div>` : ''}</div>${this._full() ? '' : `<button class="modechip" data-act="mode-info" title="${T('mode_chip_t')}"><ha-icon icon="mdi:shield-lock-outline"></ha-icon><span>${T('mode_organise')}</span></button>`}<button class="ib" data-act="fn-menu" data-label="${esc(l.label_id)}" title="${T('hide_or_delete_this_function')}"><ha-icon icon="mdi:dots-vertical"></ha-icon></button>${this._offChip()}${this._probChip()}`);
+      this._put(t, `<ha-icon icon="${esc(l.icon || 'mdi:puzzle-outline')}" style="color:${cssColor(l.color)}"></ha-icon><div class="tt"><div class="ttl">${esc(l.name)}</div>${l.description ? `<div class="desc">${esc(l.description)}</div>` : ''}</div>${this._full() ? '' : `<button class="modechip" data-act="mode-info" title="${T('mode_chip_t')}"><ha-icon icon="mdi:shield-lock-outline"></ha-icon><span>${T('mode_organise')}</span></button>`}<button class="ib" data-act="fn-menu" data-label="${esc(l.label_id)}" title="${T('hide_or_delete_this_function')}"><ha-icon icon="mdi:dots-vertical"></ha-icon></button><span class="hbrk"></span><span class="hchips">${this._offChip()}${this._probChip()}</span>`);
       this._renderPause();
     }
 
@@ -2279,7 +2279,7 @@ export class FunctionsBoard extends HTMLElement {
     _offChip() {
       const o = this._offState(), s = o && this._onNow(), saved = !!s && s.state === 'saved';
       const words = o ? offWords(o.off.length, o.n) + (saved ? T('off_as_saved') : '') : '';
-      return `<span class="offslot" data-sig="${esc(this._offSig(o, s))}">${o ? `<button class="offchip" data-act="off-list" aria-haspopup="menu" title="${esc(saved ? T('off_chip_saved_t', { name: s.ref.name }) : T('off_chip_t'))}"><ha-icon icon="mdi:power-off"></ha-icon><span>${esc(words)}</span></button>` : ''}</span>`;
+      return `<span class="offslot" data-sig="${esc(this._offSig(o, s))}">${o ? `<button class="offchip" data-act="off-list" aria-haspopup="menu" data-short="${esc(o.off.length >= o.n ? T('off_short_all') : T('off_short', { k: o.off.length, n: o.n }))}" title="${esc(saved ? T('off_chip_saved_t', { name: s.ref.name }) : T('off_chip_t'))}"><ha-icon icon="mdi:power-off"></ha-icon><span>${esc(words)}</span></button>` : ''}</span>`;
     }
     // ... kept in step as automations are turned on and off (from _renderPause, which every state change reaches)
     _renderOff() {

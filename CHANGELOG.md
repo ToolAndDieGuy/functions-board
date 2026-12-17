@@ -125,6 +125,10 @@ Restart Home Assistant after updating. Everything below is the detail, newest fi
   shows the whole form as before, and is remembered. The panel is narrower, so the board beside it is larger.
 - **The sandbox on a phone** is a sheet with the board and the bar of its steps in sight above it, in two views: Do
   and See. Replay, Back to before this and the lit path could not be reached on a phone before.
+- **A phone's header is two clean rows**: the function's name and its menu, then the counts at the left with
+  Board | List, Undo and Redo at the right. Before, the counts wrapped under the name and the buttons beside it sat
+  between its two lines, at four different heights. The count of automations off is shorter there ("1 of 4 off"), and
+  the list's Find, its order and the ? are one line (the ? had a line of its own).
 - Sandbox: a row picked opens what started its run under the row, in words ("Started by Garage Door: closed → open"),
   with the variables folded; it opened over the list. An action's row reads in words, with its id in small print.
 - Sandbox: the clock says how far it has moved. The explaining paragraph is under the ⓘ only. A device's delay is
@@ -287,6 +291,8 @@ Restart Home Assistant after updating. Everything below is the detail, newest fi
   in the left column's foot and in its tooltip), to make room for the new switch.
 
 ### Fixed
+- **Sandbox: a tab picked while it was still starting did nothing.** On a large or slow home the start takes a moment,
+  and the tabs looked dead for that long. The tab picked then is the one it opens on.
 - **Edit: a value changed while a save was on its way was taken for saved**, though it was never written (the snapshot
   before a session's first change can take seconds in a large home). It stays a change to save.
 - **Templates not true in a while: times kept for months could be lost to a slow start.** A template sensor or an

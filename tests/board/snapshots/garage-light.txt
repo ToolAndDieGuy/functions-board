@@ -1,4 +1,4 @@
-style {146127 chars, #19af13f1}
+style {147857 chars, #f123227}
 div.board.light.m-panel.pc
   aside.list
     nav.lnav aria-label="Functions Board"
@@ -79,7 +79,9 @@ div.board.light.m-panel.pc
           span | Organize only
         button.ib data-act="fn-menu" data-label="garage" title="Hide or delete this function"
           ha-icon icon="mdi:dots-vertical"
-        span.offslot data-sig
+        span.hbrk
+        span.hchips
+          span.offslot data-sig
       div.barx
         div.viewsw
           div.fbseg.olsw aria-label="How this function is shown" role="radiogroup"

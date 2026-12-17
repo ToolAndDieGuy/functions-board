@@ -50,7 +50,9 @@ export const sandboxPart = {
           'sbx-jump': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
           'sbx-to': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
           'sbx-pick': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
-          'sbx-tab': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
+          // (0.37.0) a tab picked while the sandbox is still reading what it starts from is the one it opens on: before,
+          // the click was dropped, and the tabs looked dead for as long as the start took
+          'sbx-tab': (el, { a }) => { const st = this._dw.state; if (this._sbxOn()) this._sbxBox(a, el); else if (st && st.mode === 'sandbox') st.tab0 = el.dataset.tab; },
           'sbx-stepone': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
           'sbx-continue': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
           'sbx-again': (el, { a }) => { if (this._sbxOn()) this._sbxBox(a, el); },
@@ -187,7 +189,8 @@ export const sandboxPart = {
         derived, devMqtt: dt.mqtt, pressMore: (t) => this._pressMore(t), zwave: zw, devOf: (e) => this._devOfEnt(e),
       };
       g.eng = new Sandbox(g.opts);
-      g.tab = 'tl';
+      g.tab = (dw && dw.tab0) || 'tl';
+      if (dw) delete dw.tab0;
       this._sbx = g;
       await g.eng.start();
     },

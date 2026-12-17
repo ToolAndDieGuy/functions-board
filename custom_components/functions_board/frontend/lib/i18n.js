@@ -1373,6 +1373,8 @@ export const STR = {
     home_probs: { one: '{n} problem', other: '{n} problems' },
     home_paused: 'Paused',
     home_off: '{k} of {n} automations off',
+    off_short: '{k} of {n} off',
+    off_short_all: 'All off',
     home_off_all: { one: 'Its automation is off', other: 'All {n} automations off' },
     off_chip_t: 'Which of this function\'s automations are turned off',
     off_menu: 'Turned off',

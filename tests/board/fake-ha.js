@@ -245,7 +245,8 @@ class FakeHA {
     }
     if (kind === 'view') return this.view(this.dark.get(page) !== false);
     if (kind === 'unsub') { this.subs.delete(`${this.pageIds.get(page)}:${m.sid}`); return null; }
-    if (kind === 'ws') { this.calls.push({ kind: 'ws', type: m.type, msg: m }); return this.ws(m); }
+    // (a test can hold the answer to one kind of call: gates = { '<type>': a promise }, as a slow Home Assistant would)
+    if (kind === 'ws') { this.calls.push({ kind: 'ws', type: m.type, msg: m }); const g = this.gates && this.gates[m.type]; return g ? Promise.resolve(g).then(() => this.ws(m)) : this.ws(m); }
     if (kind === 'api') { this.calls.push({ kind: 'api', method: m.method, path: m.path, body: m.body }); return this.api(m.method, m.path, m.body); }
     if (kind === 'svc') { this.calls.push({ kind: 'svc', domain: m.domain, service: m.service, data: m.data, target: m.target }); return this.service(m.domain, m.service, m.data, m.target); }
     throw new HAError('unknown_command', 'fake: ' + kind);

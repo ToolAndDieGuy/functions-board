@@ -57,7 +57,13 @@ for (const name of want) {
 }
 // the board layer exited with an error while no board suite reports a failure of its own: it crashed part way (a
 // suite not on run.sh's list failed, or Playwright did); with only quarantined failures, an error exit is expected
-if (layer.n && layer.code && !layer.failed && !layer.held) { bad++; const l = `board layer     FAILED: exited ${layer.code}, with every check of its ${layer.n} suites passed`; console.log(l); md.push(`| board layer | ${l.replace(/^board layer\s+/, '')} |`); }
+if (layer.n && layer.code && !layer.failed && !layer.held) { bad++; const l = `board layer     FAILED: exited ${layer.code}, with every check of its ${layer.n} suites passed`; console.log(l); md.push(`| board layer | ${l.replace(/^board layer\s+/, '')} |`);
+  // ... so say which tests Playwright itself lists as failed (a test that threw where no check failed: a click that
+  // timed out), from the layer's own log: the job's output is all there is when its files can't be fetched
+  let log = ''; try { log = fs.readFileSync(path.join(dir, 'board.log'), 'utf8'); } catch (e) { /* no log: nothing to add */ }
+  const lost = [...new Set(log.split('\n').filter((x) => /^\s+(✘|\d+\) )/.test(x)).map((x) => x.trim().replace(/^(✘\s+\d+|\d+\))\s+/, '').replace(/\s*(─+|\(\d[\d.]*(ms|s|m)\))\s*$/, '')))].slice(0, 20);
+  lost.forEach((x) => { console.log('    Playwright lists as failed: ' + x.slice(0, 240)); md.push(`| | Playwright lists as failed: ${x.slice(0, 240).replace(/\|/g, '/')} |`); });
+}
 if (strict) {
   const old = Date.now() - 30 * 86400000;
   for (const q of quarantine) {

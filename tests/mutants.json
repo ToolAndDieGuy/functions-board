@@ -9288,13 +9288,13 @@
   "expect": "a Pause that turned nothing off is no pause"
  },
  {
-  "name": "phone: the header runs off the screen's edge (0.37.0)",
+  "name": "phone: the header is squeezed onto one line (0.37.0)",
   "file": "custom_components/functions_board/frontend/lib/styles.js",
-  "find": ".board.compact .barx{display:flex;align-items:center;gap:var(--fb-s2);flex:none;margin-left:auto}\n.board.compact .bar .title{min-width:0;flex:1 1 150px;flex-wrap:wrap;row-gap:var(--fb-s1)}",
-  "replace": ".board.compact .barx{display:flex;align-items:center;gap:var(--fb-s2);flex:none;margin-left:auto}\n.board.compact .bar{flex-wrap:nowrap}",
+  "find": ".board.compact .bar .title{display:contents}",
+  "replace": ".board.compact .bar .title{display:contents}\n.board.compact .bar{flex-wrap:nowrap}",
   "suite": "board-regress",
   "only": "0.37.0 On a phone",
-  "expect": "0.37.0 on a phone, in the app, with a long name"
+  "expect": "0.37.0 ... and the name has the line to itself"
  },
  {
   "name": "tune rework: a text is offered without being asked (0.37.0)",
@@ -11145,5 +11145,41 @@
   "suite": "board-regress",
   "only": "0.37.0 Versions say",
   "expect": "following a switch doesn't let go of the version"
+ },
+ {
+  "name": "phone: the header's counts go back beside the name, at a height of their own (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/styles.js",
+  "find": ".board.compact .bar:has(.hchips button) .hbrk{display:block;flex:0 0 100%;height:0}",
+  "replace": ".board.compact .bar:has(.hchips button) .hbrk{display:none}",
+  "suite": "board-regress",
+  "only": "0.37.0 a phone.s header is two rows",
+  "expect": "0.37.0 ... its second the counts at the left"
+ },
+ {
+  "name": "phone: the count of automations off keeps all its words in the header (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/styles.js",
+  "find": ".board.compact .bar .hchips .offchip::after{content:attr(data-short);",
+  "replace": ".board.compact .bar .hchips .offchip::after{content:none;",
+  "suite": "board-regress",
+  "only": "0.37.0 a phone.s header is two rows",
+  "expect": "0.37.0 ... nothing off the screen's edge"
+ },
+ {
+  "name": "phone: the list's find box keeps its width, and the ? drops to a line of its own (0.37.0)",
+  "file": "custom_components/functions_board/frontend/lib/styles.js",
+  "find": ".board.compact .olfind{flex:1 1 90px;min-width:90px}\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "0.37.0 a phone.s header is two rows",
+  "expect": "0.37.0 ... and the list's Find"
+ },
+ {
+  "name": "sandbox: a tab picked while it starts is dropped (0.37.0)",
+  "file": "custom_components/functions_board/frontend/ui/sandbox.js",
+  "find": "g.tab = (dw && dw.tab0) || 'tl';",
+  "replace": "g.tab = 'tl';",
+  "suite": "board-regress",
+  "only": "0.37.0 the sandbox: a tab picked",
+  "expect": "0.37.0 a tab picked while the sandbox was still starting"
  }
 ]

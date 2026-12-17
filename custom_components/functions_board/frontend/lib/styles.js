@@ -140,6 +140,13 @@ button{font:inherit;color:inherit}
 .olrow .olprob.p-warn,.olrow .olprob.p-warning,.olrow .olprob.p-info{color:var(--fb-amber-ink)}
 .olnone{padding:var(--fb-s5) 0;line-height:1.6}
 .board.compact .olhead{padding:var(--fb-s2) var(--fb-s3)}
+/* 0.37.0: ... and one line on a narrow board: the find box gives way (its hint cut with an ellipsis), so the ? no
+   longer drops to a line of its own */
+.board.compact .olhead{gap:var(--fb-s2)}
+.board.compact .olfind{flex:1 1 90px;min-width:90px}
+.board.compact .olfind input{text-overflow:ellipsis}
+/* ... and while it is typed in, the order steps aside for it */
+.board.compact .olhead:has(.olq:focus) .olsortl{display:none}
 .board.compact .olbody{padding:var(--fb-s1) var(--fb-s3) var(--fb-s5)}
 .board.compact .olrow{grid-template-columns:auto minmax(0,1fr)}
 .board.compact .olrow .oltags{grid-column:2;justify-content:flex-start}
@@ -208,10 +215,26 @@ button{font:inherit;color:inherit}
    chip). Before, the line ran off the screen's right edge */
 .barx{display:contents}
 .board.compact .barx{display:flex;align-items:center;gap:var(--fb-s2);flex:none;margin-left:auto}
-.board.compact .bar .title{min-width:0;flex:1 1 150px;flex-wrap:wrap;row-gap:var(--fb-s1)}
-/* 0.37.0rc3: the counts beside the name go under it on a narrow board; they ran off its edge */
-.board.compact .bar .title .offchip,.board.compact .bar .title .pchip{max-width:100%;min-width:0}
-.board.compact .bar .title .offchip span{overflow:hidden;text-overflow:ellipsis}
+/* 0.37.0: a narrow board's header is two rows, each on one line: the menu, the list, the name and its menu; under
+   them the counts at the left and Board | List with Undo and Redo at the right. (Before, the counts wrapped inside the
+   name's own box and the buttons beside it sat between its two lines: four heights in all.) The name's box gives its
+   pieces to the bar; with counts .hbrk ends the first row; a third or fourth count wraps under the first while the
+   right side stays; with no counts the right side goes beside the name when there is room, under it when not. */
+.hbrk{display:none}
+.hchips{display:contents}
+.board.compact .bar{row-gap:0}
+.board.compact .bar .title{display:contents}
+.board.compact .bar .title .tt{flex:1 1 150px;width:auto;min-width:0}
+.board.compact .bar .title .desc{max-width:none}
+.board.compact .bar:has(.hchips button) .hbrk{display:block;flex:0 0 100%;height:0}
+.board.compact .bar .hchips{display:flex;flex-wrap:wrap;align-items:center;gap:var(--fb-s1) var(--fb-s2);flex:1 1 0;min-width:0;margin-top:var(--fb-s1)}
+.board.compact .bar .hchips:not(:has(button)){display:none}
+.board.compact .bar .hchips .offslot{display:contents}
+.board.compact .bar .hchips button{margin-left:0;padding-left:var(--fb-s2);padding-right:var(--fb-s2);max-width:100%;min-width:0}
+/* ... and the count of automations off in fewer words there ("1 of 4 off": the button's data-short) */
+.board.compact .bar .hchips .offchip span{display:none}
+.board.compact .bar .hchips .offchip::after{content:attr(data-short);overflow:hidden;text-overflow:ellipsis}
+.board.compact .bar:has(.hchips button) .barx{align-self:flex-start;margin-top:var(--fb-s1)}
 .lfoot select{width:100%;padding:var(--fb-s2);border-radius:var(--fb-r1);border:1px solid var(--divider-color);background:var(--card-background-color);color:inherit;font:inherit;font-size:var(--fb-t-md)}
 .ver{font-size:var(--fb-t-xs);color:var(--secondary-text-color)}
 .main{position:relative;flex:1;display:flex;flex-direction:column;min-width:0;container-type:inline-size}
