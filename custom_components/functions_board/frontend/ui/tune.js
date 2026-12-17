@@ -1451,7 +1451,7 @@ export const tunePart = {
       try { await set(v); } catch (e) { this._toast(T('set_live_err', { name, e: errText(e) })); el.value = String(was); return; }
       const rec = this._rec();
       rec.note({ now: async () => { const s2 = this._hass.states[eid]; return s2 ? (dom === 'input_datetime' ? s2.state : +s2.state) : null; }, before: was, after: v, undo: () => set(was), redo: () => set(v) });
-      this._history(rec.step({ label, text: T('set_live_step', { name, v: String(v) }) }));
+      this._keep(rec, { label, text: T('set_live_step', { name, v: String(v) }) });
       this._toast(T('set_live_done', { name, v: String(v) + (st.attributes.unit_of_measurement ? ' ' + st.attributes.unit_of_measurement : '') }), [{ text: T('undo'), fn: () => this._undo() }]);
     },
     // the places a Make this a setting or Make it fixed again acts on: one value, or every place of a linked set
@@ -1584,7 +1584,7 @@ export const tunePart = {
       } catch (e) { err = e; }
       // (0.36.11, J07) whenever anything was written, the helper alone included: its entity not found in time left it
       // there with no step to take it back
-      if (rec.steps.length) this._history(rec.step({ label: c.label, text: T('set_step', { name }) }));
+      if (rec.steps.length) this._keep(rec, { label: c.label, text: T('set_step', { name }) });
       S.mk = null;
       if (S.cur === c && this._dw.is('tune')) this._tuneDraw();
       if (err) this._toast(T('set_err', { name, e: errText(err) }), rec.steps.length ? [{ text: T('undo'), fn: () => this._undo() }] : []);
@@ -1619,7 +1619,8 @@ export const tunePart = {
           done++;
         }
       } catch (e) { err = e; }
-      if (done) this._history(rec.step({ label: c.label, text: T('set_unset_step', { name: hname }) }));
+      // (0.37.1, N29) whenever anything was, or may have been, written
+      this._keep(rec, { label: c.label, text: T('set_unset_step', { name: hname }) });
       this._tuneDraw();
       this._configChanged();
       if (err) { this._toast(T('set_err', { name: hname, e: errText(err) })); return; }
@@ -1873,7 +1874,7 @@ export const tunePart = {
       const rec = this._rec();
       const noId = (x) => { const d = Object.assign({}, x); delete d.id; return d; };
       const writes = items.map((t) => Object.assign({ d: t.draft }, t.kind === 'entry' ? { entry: t.entry, on: t.base, to: t.draft, name: t.name, t } : t.kind === 'helper' ? { helper: t.dom, id: t.id, on: t.base, to: noId(t.draft), name: t.name, t } : { dom: t.dom, id: t.id, on: t.base, to: t.draft, name: t.name, t }));
-      let err = null, failed = null;
+      let err = null, failed = null, kept = false;
       try {
         const r = await applyChanges(rec, writes);
         r.stale.forEach((w) => { w.t.stale = true; });
@@ -1889,17 +1890,19 @@ export const tunePart = {
         if (r.failed && !r.stale.length) { err = r.error; failed = r.failed.t; }
       } catch (e) { err = e; }
       const done = items.filter((t) => t.saved);
-      if (done.length) {
+      {
         // a preset applied and still matching what's saved: the step is named for it
-        const pre = c.mode === 'fn' && S.preset && (this._tunePanel(c.label).presets || []).find((p) => p.id === S.preset);
+        const pre = done.length && c.mode === 'fn' && S.preset && (this._tunePanel(c.label).presets || []).find((p) => p.id === S.preset);
         const named = pre && presetMatch(pre, this._tuneValueOf(this._tuneFnEntries(c)));
-        this._history(rec.step({ label: c.label, text: named ? T('tune_step_preset', { name: pre.name, fnName: this._fnName(c.label) }) : done.length === 1 ? T('tune_step', { name: done[0].name }) : T('tune_step_fn', { n: done.length, fnName: this._fnName(c.label) }) }));
+        // (0.37.1, N29) a step whenever the recorder holds a write: one whose answer never came is in it (it may have
+        // been made) though nothing here is known to be saved. It was dropped while only `done` was looked at
+        kept = this._keep(rec, { label: c.label, text: named ? T('tune_step_preset', { name: pre.name, fnName: this._fnName(c.label) }) : done.length === 1 ? T('tune_step', { name: done[0].name }) : done.length ? T('tune_step_fn', { n: done.length, fnName: this._fnName(c.label) }) : T('tune_step', { name: failed ? failed.name : this._fnName(c.label) }) });
         done.forEach((t) => { t.base = t.saved; delete t.saved; S.drafts.delete(t.key); });
       }
       S.review = false;
       S.preset = null;
       if (S.cur === c && this._dw.is('tune')) this._tuneDraw();
-      if (err) this._toast(T('tune_save_err', { name: failed ? failed.name : '', e: errText(err) }));
+      if (err) this._toast(T('tune_save_err', { name: failed ? failed.name : '', e: errText(err) }), kept ? [{ text: T('undo'), fn: () => this._undo() }] : undefined);
       else this._toast(done.length === 1 ? T('tune_saved', { name: done[0].name }) : T('tune_saved_fn', { n: done.length }), [{ text: T('undo'), fn: () => this._undo() }]);
       this._configChanged();
     },

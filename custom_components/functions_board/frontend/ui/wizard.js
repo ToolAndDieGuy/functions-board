@@ -1944,11 +1944,13 @@ export const wizardPart = {
       const helper = this._twHelper();
       const name = helper.flow.name, domain = helper.domain, wanted = helper.flow;
       const label = tw.fn || null;
+      // (0.37.1, N29) made before the work, so whatever it wrote before something stopped it is still an undo step
+      const rec = this._rec();
       try {
         let entityId = tw.key, entryId = tw.entryId;
         // (0.22.0: through the write gateway's flow driver, which gives the form up when it isn't saved)
         // an edit is recorded for Undo (0.22.0), with the spec the layout kept for it before
-        const rec = this._rec(), prevSpec = entryId && label && entityId ? ((this._layout(label).builders || {})[entityId] || null) : null;
+        const prevSpec = entryId && label && entityId ? ((this._layout(label).builders || {})[entityId] || null) : null;
         if (entryId) {
           // (0.36.12) over the settings it opened on: changed since (Home Assistant's own dialog, another board),
           // nothing is saved over them
@@ -1978,7 +1980,7 @@ export const wizardPart = {
           // (0.22.0: recorded; Redo makes it again from the same answers, labels it and keeps its spec again)
           let madeId = entityId;
           const setSpec = (eid, sp) => { if (!label || !eid) return; const LL = this._layout(label); LL.builders = Object.assign({}, LL.builders || {}); if (sp) LL.builders[eid] = sp; else delete LL.builders[eid]; this._save(); };
-          this._history(rec.step({
+          this._keep(rec, {
             label, text: T('ts_step_new', { name }),
             onUndo: () => { setSpec(madeId, null); this._store.changed('reg'); },
             onRedo: async () => {
@@ -1988,14 +1990,15 @@ export const wizardPart = {
               if (made.spec) setSpec(madeId, { kind: 'blocks', spec: made.spec });
               this._store.changed('reg');
             },
-          }));
+          });
         } else {
           const setSpec = (sp) => { if (!label || !entityId) return; const LL = this._layout(label); LL.builders = Object.assign({}, LL.builders || {}); if (sp) LL.builders[entityId] = sp; else delete LL.builders[entityId]; this._save(); };
           const nowSpec = made.spec ? { kind: 'blocks', spec: made.spec } : prevSpec;
-          this._history(rec.step({ label, text: T('ts_step_edit', { name }), onUndo: () => { setSpec(prevSpec); this._store.changed('reg'); }, onRedo: () => { setSpec(nowSpec); this._store.changed('reg'); } }));
+          this._keep(rec, { label, text: T('ts_step_edit', { name }), onUndo: () => { setSpec(prevSpec); this._store.changed('reg'); }, onRedo: () => { setSpec(nowSpec); this._store.changed('reg'); } });
         }
         this._toast(madeEntry ? T('ts_created', { name, fnName: label ? this._fnName(label) : '' }) : T('ts_updated', { name }), [{ text: T('undo'), fn: () => this._undo() }]);
       } catch (e) {
+        this._keep(rec, { label, text: tw.entryId ? T('ts_step_edit', { name }) : T('ts_step_new', { name }), onUndo: () => { this._store.changed('reg'); }, onRedo: () => { this._store.changed('reg'); } });
         tw.busy = false;
         tw.err = e && e.code === 'stale' ? T('chg_stale', { name: this._twHelper().flow.name }) : T('ts_not_saved', { e: errText(e) });
         if (m.querySelector('.twdlg')) this._twDraw();
@@ -2047,11 +2050,10 @@ export const wizardPart = {
           where.was = found.template;
         }
         const cfg = tplPut(before, where, made.state, as === 'variable' || as === 'replace' ? null : name, isScript);
-        const rec = this._rec();
-        await rec.saveConfig(dom, cfgId, cfg, { on: before });
+        const rec = this._rec(), autoName = this._nameOf(key);
+        // (0.37.1, N29) a step also when the save's answer never came
+        try { await rec.saveConfig(dom, cfgId, cfg, { on: before }); } finally { this._keep(rec, { label, text: T('tw_step_auto', { name: autoName }), onUndo: () => { this._store.changed('cfg:'); }, onRedo: () => { this._store.changed('cfg:'); } }); }
         this._store.changed('cfg:');
-        const autoName = this._nameOf(key);
-        this._history(rec.step({ label, text: T('tw_step_auto', { name: autoName }), onUndo: () => { this._store.changed('cfg:'); }, onRedo: () => { this._store.changed('cfg:'); } }));
         tw.saved = true;
         this._pageDone(label);
         const said = { condition: T('tw_added_condition', { name: autoName }), trigger: T('tw_added_trigger', { name: autoName }), wait: T('tw_added_wait', { name: autoName }), variable: T('tw_added_variable', { name: autoName, v: where.name }), replace: T('tw_added_replace', { name: autoName }) }[as];

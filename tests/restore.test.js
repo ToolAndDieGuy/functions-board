@@ -1,6 +1,6 @@
 // The restore engine (0.22.0, lib/restore.js): a snapshot against what's there now, planned in steps a person can
 // check, carried out through the write gateway. Run: node --test tests/restore.test.js
-const { restorePlan, restoreApply, canon, entryAnswers } = require('./lib/board-lib');
+const { restorePlan, restoreApply, restoreResult, restoreRecheck, canon, entryAnswers } = require('./lib/board-lib');
 const { check } = require('./lib/check');
 
 const A = (alias, id = '1001') => ({ dom: 'automation', entity_id: 'automation.garage_left_open', id, cfg: { id, alias } });
@@ -214,4 +214,25 @@ function pretendWriter(o = {}) {
   const r = await restoreApply(plan, w);
   const saved = w.calls.find((c) => c[0] === 'saveConfig');
   check('apply: a config kept with problems (an entity and an action that don\'t exist) is ticked and put back exactly as kept', plan.length === 1 && plan[0].tick && r.failed.length === 0 && !!saved && JSON.stringify(saved[3]) === JSON.stringify(cfg), { plan, r, calls: w.calls });
+})();
+
+// 0.37.1: what a restore came to, a row for each thing asked: done, not done (refused), not known (no answer came),
+// and the rows sorted again from a read of what is there now.
+(async () => {
+  const cfgOf = (id, alias) => ({ dom: 'automation', entity_id: 'automation.' + id, id, cfg: { id, alias, triggers: [], actions: [] } });
+  const target = { 'automation:automation.a': cfgOf('a', 'A then'), 'automation:automation.b': cfgOf('b', 'B then'), 'automation:automation.c': cfgOf('c', 'C then') };
+  const now = { 'automation:automation.a': cfgOf('a', 'A now'), 'automation:automation.b': cfgOf('b', 'B now'), 'automation:automation.c': cfgOf('c', 'C now') };
+  const plan = restorePlan(target, now);
+  const w = pretendWriter();
+  const save = w.saveConfig;
+  w.saveConfig = (dom, id, cfg) => (id === 'b' ? Promise.reject(Object.assign(new Error('Message malformed'), { code: 'invalid_format' })) : id === 'c' ? Promise.reject(Object.assign(new Error('no answer'), { code: 'timeout' })) : save(dom, id, cfg));
+  const res = await restoreApply(plan, w);
+  const rows = restoreResult(plan, res), by = Object.fromEntries(rows.map((r) => [r.key.split('.')[1], r]));
+  check('result: a row for each thing asked: done, not done with what Home Assistant said, and not known when no answer came', rows.length === 3 && by.a.state === 'done' && by.b.state === 'not' && /malformed/.test(by.b.why) && by.c.state === 'unknown', rows);
+  // read again: c was in fact made, b still isn't
+  const again = restoreRecheck(rows, restorePlan(target, Object.assign({}, now, { 'automation:automation.a': target['automation:automation.a'], 'automation:automation.c': target['automation:automation.c'] })));
+  const by2 = Object.fromEntries(again.map((r) => [r.key.split('.')[1], r]));
+  check('result: read again, what was not known is known (made: done), and what still differs is not done', by2.c.state === 'done' && by2.c.checked === true && by2.b.state === 'not' && by2.a.state === 'done' && !by2.a.checked, again);
+  const none = restoreRecheck(rows, restorePlan(target, now));
+  check('result: read again with nothing made, what was not known is not done', none.find((r) => /\.c$/.test(r.key)).state === 'not' && none.find((r) => /\.a$/.test(r.key)).state === 'done', none);
 })();

@@ -16,6 +16,25 @@
   left open across one could, rarely, write over what someone else had saved since. They are kept with what they
   count now.
 - Two saved checks can no longer be stored under one id, and a saved version is checked more closely as it comes in.
+- **Whatever the board changed can be undone, also when the work stopped part way.** Undo was recorded once
+  everything had gone well. A save whose answer never came, or the second of several writes refused, could leave a
+  change made with no Undo for it (seen in Edit's save, Make this a setting, the builders, Replace, Template Studio,
+  renaming a function and turning off a quiet automation). The step is now kept for whatever was changed, the message
+  says what wasn't, and Undo is beside it.
+- **Pause, Resume and "as the version has them" say what each automation did.** If Home Assistant refused half way,
+  or one automation of a group didn't switch, the board could say Paused for automations still on, and the half that
+  was done had no Undo. It now looks at each automation afterwards, says how many switched and which didn't, and Undo
+  takes back exactly those that did.
+
+- **In the sandbox, the amber "nothing here changes your home" note no longer lies over the list's Find row.** Over
+  the list it is a strip of its own above it (seen on a phone).
+- A button whose action stopped with an error just came back on, and nothing recorded it. It is now in the
+  Diagnostics file (anonymised, as the rest) and the browser's console.
+
+### Changed
+- **Putting a snapshot back, in part.** When something can't be put back the result is a list you can read, copy and
+  check again, under Not done, Not known (no answer came), Left as they are and Done. It was a message naming the
+  first three, gone in a few seconds.
 
 ## 0.37.0 (2026-12-17)
 

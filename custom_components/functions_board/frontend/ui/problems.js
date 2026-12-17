@@ -534,21 +534,21 @@ export const problemsPart = {
       if (this._dw.state && this._dw.state.mode === 'problems') this._openProblems(!!this._dw.state.dismissed);
     },
     async _quietTurnOff(key) {
-      const nm = this._nameOf(key);
-      try {
-        const rec = this._rec();
-        await rec.service('automation', 'turn_off', {}, { entity_id: key });
-        // Undo puts it back as it was (0.16.1; 0.22.0: recorded by the gateway; 0.22.2: an undo step, checked first)
-        const refresh = () => this._clock.after('quiet-refresh', 400, () => {
-          this._renderHeader();
-          if (this._dw.state && this._dw.state.mode === 'problems') this._openProblems(!!this._dw.state.dismissed);
-        });
-        this._history(rec.step({ label: this._data.ui.current, text: T('pq_off_step', { name: nm }), onUndo: refresh, onRedo: refresh }));
-        this._toast(T('pq_off_done', { name: nm }), [{ text: T('undo'), fn: () => this._undo() }]);
-        refresh();
-      } catch (e) {
-        this._toast(T('pq_off_err', { name: nm, e: errText(e) }));
-      }
+      const nm = this._nameOf(key), rec = this._rec();
+      // Undo puts it back as it was (0.16.1; 0.22.0: recorded by the gateway; 0.22.2: an undo step, checked first)
+      const refresh = () => this._clock.after('quiet-refresh', 400, () => {
+        this._renderHeader();
+        if (this._dw.state && this._dw.state.mode === 'problems') this._openProblems(!!this._dw.state.dismissed);
+      });
+      let err = null;
+      try { await rec.service('automation', 'turn_off', {}, { entity_id: key }); } catch (e) { err = e; }
+      // (0.37.1, N29, N30) a step whenever it was, or may have been, turned off: also when no answer came
+      const kept = this._keep(rec, { label: this._data.ui.current, text: T('pq_off_step', { name: nm }), onUndo: refresh, onRedo: refresh });
+      const undo = kept ? [{ text: T('undo'), fn: () => this._undo() }] : undefined;
+      if (err) this._toast(T('pq_off_err', { name: nm, e: errText(err) }), undo);
+      else if (this._isOn(key)) this._toast(T('pq_off_not', { name: nm }), undo);
+      else this._toast(T('pq_off_done', { name: nm }), undo);
+      refresh();
     },
     _probChip() {
       const label = this._data && this._data.ui.current;

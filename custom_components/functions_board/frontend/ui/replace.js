@@ -760,7 +760,8 @@ export const replacePart = {
       if (doneLayouts.length || doneChecks.length) this._save();
 
       const total = doneItems.length + doneLabels.length + doneLayouts.length + doneChecks.length;
-      if (total) {
+      // (0.37.1, N29) or whenever the recorder holds a write that isn't known to be done (its answer never came)
+      if (total || rec.steps.length) {
         const curLabel = r.fn || (this._data.ui && this._data.ui.current) || null;
         const desc = r.mode === 'device' ? T('rep_step_dev') : T('rep_step_ent', { from: r.fromEnt, to: r.toEnt });
         const refresh = async () => {
@@ -773,7 +774,7 @@ export const replacePart = {
           if (this._data.ui.current) await this._open(this._data.ui.current, true);
           this._clock.once('probscan', 200, () => this._scanProblems());
         };
-        this._history(rec.step({
+        this._keep(rec, {
           label: curLabel,
           text: desc,
           onUndo: async () => {
@@ -788,7 +789,7 @@ export const replacePart = {
             if (doneLayouts.length || doneChecks.length) this._save();
             await refresh();
           },
-        }));
+        });
       }
 
       // (0.37.0) done: to the function's board it was opened over (where the replaced pieces show), else Home

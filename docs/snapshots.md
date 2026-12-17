@@ -47,6 +47,15 @@ taken back stay so, and pressing **Undo** again carries on with the rest. Redo w
 been made anyway. The board reads what's there: made, it's an ordinary step you can undo; not made, nothing is
 recorded; if even that can't be read, it says it doesn't know, and keeps the step so Undo can put back what was there.
 
+**Whatever was changed can be undone.** A step is kept for everything the board changed, also when the work stopped
+part way: the second of three saves refused, an answer that never came, a browser tab left in the middle. What was
+done is in the step; the message says what wasn't, with **Undo** beside it. Should a tool lose track of its own
+changes altogether, the board makes the step itself after a few seconds ("Changes that stopped part way").
+
+**Automations turned on and off** are recorded by what each one did, not by what was asked. If one of a group didn't
+switch, or Home Assistant refused half way, the message says how many switched and names the ones that didn't, and
+Undo takes back exactly those that did. **Paused** is said only for automations that are in fact off.
+
 The last 50 steps are kept until you leave the page. For anything older, use a snapshot.
 
 ## What a snapshot holds
@@ -163,6 +172,20 @@ A few things to know:
   isn't rewritten; the result says which to fix.
 - Just before putting back, what's there now is read again. If something changed since you reviewed it, nothing is
   changed: the list is updated to how things are now, for you to look over again.
+
+### When not all of it is put back
+
+If anything couldn't be put back, the result opens as a list rather than a message that's gone in a few seconds. Every
+change you ticked is under one heading:
+
+- **Not done**: Home Assistant refused it, with what it said.
+- **Not known**: no answer came (a time limit, the connection lost), so it may have been made or not.
+- **Left as they are**: settings with nothing to go on, because what they belong to wasn't put back.
+- **Done**.
+
+**Copy** copies the whole list as text. **Check again** reads what's there now and sorts the list again: a change that
+turns out to be made moves to Done, and one that was not known becomes done or not done. It only reads; to try again,
+open the snapshot and put it back once more (only what still differs is listed).
 
 ## Downloading as YAML
 

@@ -370,8 +370,16 @@ check('A4 MQTT: the board listens; a message is published only by the person\'s 
 // 0.22.0: every undo step is a recorder's (class Recorder): made by rec.step() or a compound one by wrap()
 {
   const steps = [];
-  for (const f of boardFiles) for (const m of f.text.matchAll(/this\._history\(([^\n]{0,40})/g)) if (!/^(\w+\.step\(|this\._rec\(\)\.wrap\()/.test(m[1])) steps.push(f.rel + ' ' + m[1]);
+  // (0.37.1, N29) ... and a recorder's own step reaches history in one place, _keep (with the net under it,
+  // _recSweep): whenever the recorder holds anything, whatever happened after. No view records `rec.step(…)` itself,
+  // where it was once done only after everything had gone well
+  for (const f of boardFiles) for (const m of f.text.matchAll(/this\._history\(([^\n]{0,40})/g)) if (!/^(this\._rec\(\)\.wrap\(|step\);|rec\.lost\);)/.test(m[1]) || (!/^this\._rec\(\)\.wrap\(/.test(m[1]) && f.rel !== 'board-core.js')) steps.push(f.rel + ' ' + m[1]);
   check('every undo step is made by a recorder', steps.length === 0, steps);
+  const keepSrc = (coreSrc.match(/\n    _keep\(rec, def\) \{[\s\S]*?\n    \}\n/) || [''])[0], sweepSrc = (coreSrc.match(/\n    _recSweep\(now = Date\.now\(\)\) \{[\s\S]*?\n    \}\n/) || [''])[0];
+  const outside = coreSrc.replace(keepSrc, '').replace(sweepSrc, '');
+  check('a recorder\'s step is kept in one place (_keep), with the net under it (_recSweep)',
+    /if \(!rec\.steps\.length\) return false;/.test(keepSrc) && /this\._history\(step\)/.test(keepSrc) && /this\._history\(rec\.lost\)/.test(sweepSrc) && !/this\._history\((step|rec\.lost)\)/.test(outside)
+    && /this\._recs\.add\(rec\)/.test(coreSrc) && !boardFiles.some((f) => /\brec\.step\(/.test(f.rel === 'board-core.js' ? outside : f.text)), [keepSrc.length, sweepSrc.length]);
 }
 
 // 0.22.0: the board's own data (functions, layouts, saved checks, the per-person view) is written only through

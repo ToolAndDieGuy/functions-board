@@ -10,6 +10,7 @@
 // the person to make in Home Assistant.
 
 import { canon } from './constants.js';
+import { isUnsure } from './link.js';
 
 const KINDS = ['label', 'category', 'automation', 'script', 'scene', 'helper', 'entry', 'entity', 'device', 'area', 'board'];
 const CONFIGS = new Set(['automation', 'script', 'scene']);
@@ -203,10 +204,31 @@ export async function restoreApply(steps, w, ctx = {}) {
     } catch (e) {
       // (0.22.2) no snapshot, or not allowed in this mode: the rest would fail the same way; nothing more is changed
       if (e && FATAL.has(e.code)) throw e;
-      failed.push({ key: s.key, name: s.name, error: errOf(e) });
+      // (0.37.1) no answer is not a no: the write may have been made (unsure), and is said apart
+      failed.push({ key: s.key, name: s.name, error: errOf(e), unsure: isUnsure(e) });
     }
   }
   return { done, failed, skipped, made, notes };
+}
+
+// (0.37.1) What a restore came to, a row for each thing it was asked to do: `done`; `not` (Home Assistant said why);
+// `unknown` (no answer came, so it may have been made); `skipped` (nothing there to put its settings on). For the
+// result dialog, where a toast named the first three that failed.
+export function restoreResult(steps, res) {
+  const failed = new Map((res.failed || []).map((f) => [f.key, f])), done = new Set(res.done || []), skipped = new Set(res.skipped || []);
+  const notes = new Map((res.notes || []).map((n) => [n.key, n.why]));
+  return steps.filter((s) => s.tick && s.how !== 'manual').map((s) => {
+    const f = failed.get(s.key);
+    const state = f ? (f.unsure ? 'unknown' : 'not') : skipped.has(s.key) ? 'skipped' : done.has(s.key) ? 'done' : 'not';
+    return { key: s.key, name: s.name, kind: s.kind, state, why: f ? f.error : '', note: notes.get(s.key) || '' };
+  });
+}
+// ... looked at again, by reading only: `plan` is the same target planned against what is there now, so a row whose
+// key it no longer lists is as it should be (done, `checked`), and one it lists is not (an unknown one is now known:
+// not done). Rows already done are left as they are.
+export function restoreRecheck(rows, plan) {
+  const still = new Set(plan.filter((s) => s.how !== 'manual').map((s) => s.key));
+  return rows.map((r) => (r.state === 'done' ? r : Object.assign({}, r, { state: still.has(r.key) ? (r.state === 'skipped' ? 'skipped' : 'not') : 'done', checked: true })));
 }
 
 // (0.36.8, C01) a setup-flow helper's stored options as answers to its options form: only the fields the form has (a

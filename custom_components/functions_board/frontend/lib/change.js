@@ -27,7 +27,9 @@ async function readAll(rec, writes) {
 }
 
 export async function applyChanges(rec, writes) {
-  const out = { done: [], stale: [], taken: [], failed: null, error: null };
+  // (0.37.1, N29) unsure: a write whose answer never came, recorded by the Recorder all the same (it may have been
+  // made); rest: what wasn't tried after the one that stopped it
+  const out = { done: [], stale: [], taken: [], unsure: [], rest: [], failed: null, error: null };
   const now = await readAll(rec, writes);
   writes.forEach((w, i) => { if (changeMoved(w, now[i])) (w.on == null ? out.taken : out.stale).push(w); });
   if (out.stale.length || out.taken.length) return out;
@@ -39,8 +41,9 @@ export async function applyChanges(rec, writes) {
       out.done.push(w);
     } catch (e) {
       // changed in the moment between the two reads: as stale as before it, but something may be written already
-      if (e && e.code === 'stale') out.stale.push(w); else if (e && e.code === 'taken') out.taken.push(w);
+      if (e && e.code === 'stale') out.stale.push(w); else if (e && e.code === 'taken') out.taken.push(w); else if (e && e.code === 'unknown_outcome') out.unsure.push(w);
       out.failed = w; out.error = e;
+      out.rest = writes.slice(writes.indexOf(w) + 1);
       break;
     }
   }

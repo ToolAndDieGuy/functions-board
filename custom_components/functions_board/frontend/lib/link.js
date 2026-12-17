@@ -38,6 +38,10 @@ export function stableJson(v) {
 export function linkErr(code, message) { const e = new Error(message); e.code = code; return e; }
 // (0.23.1) Home Assistant's answer that something isn't there: a REST 404 ({ status_code }) or a websocket
 // not_found. Only this means "absent"; any other failure (a time limit, a 500, no connection) means "not known"
+// (0.37.1) an error that says nothing of whether the call was carried out: no answer within the time limit, or the
+// connection lost on the way. The change may have been made.
+const UNSURE = new Set(['timeout', 'connection_lost', 'not_connected', 3, 1]);
+export function isUnsure(e) { return !!e && (UNSURE.has(e.code) || e instanceof TypeError); }
 export function isNotFound(e) {
   if (!e) return false;
   if (e.status_code === 404 || e.code === 'not_found') return true;
@@ -134,8 +138,9 @@ export class Link {
   // a task of the board's own whose failure is expected: why says why (the static rule asks for it)
   quiet(p, why, fallback) { return Promise.resolve(p).catch(() => fallback); }
   // what the Diagnostics file carries: anonymised, only the kind of call, the message type and the error code
+  // (0.37.1: and, for a button's action that threw, the action's name: the board's own word, never a home's)
   // (a message or a path can name things in a home)
   exportErrors(anonymise) {
-    return this.errors.map((x) => (anonymise ? { at: new Date(x.at).toISOString(), kind: x.kind, type: x.kind === 'ws' || x.kind === 'sub' ? x.what : undefined, code: x.code } : Object.assign({}, x, { at: new Date(x.at).toISOString() })));
+    return this.errors.map((x) => (anonymise ? { at: new Date(x.at).toISOString(), kind: x.kind, type: x.kind === 'ws' || x.kind === 'sub' || x.kind === 'action' ? x.what : undefined, code: x.code } : Object.assign({}, x, { at: new Date(x.at).toISOString() })));
   }
 }
