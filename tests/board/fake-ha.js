@@ -249,6 +249,7 @@ class FakeHA {
     //   'refuse': Home Assistant says no (nothing is done; `code`, `message`)
     //   'lost': it is done, and no answer comes (the board hears its time limit)
     //   'dropped': it never arrives: not done, no answer
+    //   'ignored': it answers as done, and nothing is done (a Home Assistant that took it and didn't keep it)
     // times: how many calls it applies to (all, when not given); faulted: what was hit, in order
     if (kind === 'ws' || kind === 'api' || kind === 'svc') {
       const f = (this.faults || []).find((x) => (x.times == null || x.times > 0) && x.on(kind, m));
@@ -256,6 +257,7 @@ class FakeHA {
         if (f.times != null) f.times--;
         (this.faulted || (this.faulted = [])).push({ kind, how: f.how, what: kind === 'ws' ? m.type : kind === 'api' ? `${m.method} ${m.path}` : `${m.domain}.${m.service}` });
         if (f.how === 'refuse') throw new HAError(f.code || 'invalid_format', f.message || 'Home Assistant said no');
+        if (f.how === 'ignored') { this.calls.push(kind === 'ws' ? { kind, type: m.type, msg: m } : kind === 'api' ? { kind, method: m.method, path: m.path, body: m.body } : { kind, domain: m.domain, service: m.service, data: m.data, target: m.target }); return kind === 'api' ? { result: 'ok' } : null; }
         if (f.how === 'lost') {
           this.calls.push(kind === 'ws' ? { kind, type: m.type, msg: m } : kind === 'api' ? { kind, method: m.method, path: m.path, body: m.body } : { kind, domain: m.domain, service: m.service, data: m.data, target: m.target });
           try { await (kind === 'ws' ? this.ws(m) : kind === 'api' ? this.api(m.method, m.path, m.body) : this.service(m.domain, m.service, m.data, m.target)); } catch (e) { /* what it answered is what's lost */ }

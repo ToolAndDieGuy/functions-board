@@ -1,4 +1,4 @@
-import { restoreResult, isNotFound, isIdentity, btn, canon, namesId, cleanLayout, devIdsIn, dialog, dialogFoot, dialogOpen, diffSnapshots, errText, esc, field, helpBtn, P, restoreApply, restorePlan, snapOn, swapDevs, T, uid, VER_DOMAINS, VER_HELPERS, verLayoutKey, verPrint } from '../lib/index.js';
+import { restoreResult, isNotFound, identify, isIdentity, btn, canon, namesId, cleanLayout, devIdsIn, dialog, dialogFoot, dialogOpen, diffSnapshots, errText, esc, field, helpBtn, P, restoreApply, restorePlan, snapOn, swapDevs, T, uid, VER_DOMAINS, VER_HELPERS, verLayoutKey, verPrint } from '../lib/index.js';
 
 export const versionsPart = {
     /* ======================================================================================================
@@ -119,7 +119,14 @@ export const versionsPart = {
       }
     },
     // a member's config as Home Assistant holds it (null: it has none), and a helper domain's list ([]: not set up)
-    async _verLiveCfg(dom, entityId) { const r = await this._verAsk((o) => this._ws({ type: dom + '/config', entity_id: entityId }, o)); return (r && r.config) || null; },
+    // (0.37.1, a review: N02) an answer with no config in it isn't "no config": it wasn't read (a version saved on it
+    // left the member out, and a plan took it for gone)
+    async _verLiveCfg(dom, entityId) {
+      const r = await this._verAsk((o) => this._ws({ type: dom + '/config', entity_id: entityId }, o));
+      if (r == null) return null;
+      if (!r.config || typeof r.config !== 'object') throw Object.assign(new Error(T('ver_unread', { e: T('ver_no_config') })), { code: 'unreadable' });
+      return r.config;
+    },
     async _verHelpers(dom, lists) {
       if (!lists.has(dom)) lists.set(dom, (await this._verAsk((o) => this._ws({ type: dom + '/list' }, o), ['unknown_command'])) || []);
       return lists.get(dom);
@@ -483,7 +490,7 @@ export const versionsPart = {
       // just before)
       await this._regNow();
       const diff = await this._verDiff(label, snap), cur = new Set(this._verMembers(label));
-      const plan = { write: [], recreate: [], same: [], yaml: [], rejoin: [], added: [], missing: [], taken: [], held: [] };
+      const plan = { write: [], recreate: [], same: [], yaml: [], rejoin: [], added: [], missing: [], taken: [], held: [], moved: {}, holds: {} };
       Object.entries(snap.items || {}).forEach(([k, it]) => {
         if (!it || !VER_DOMAINS.has(it.dom)) return;
         if (it.yaml || !it.cfg || (!it.id && (it.dom === 'automation' || it.dom === 'script'))) { plan.yaml.push(k); return; }
@@ -492,12 +499,10 @@ export const versionsPart = {
         if (who.state === 'ambiguous') throw new Error(T('ver_ambiguous', { name: it.name || k, ids: who.ids.join(', ') }));
         // (0.37.1, N01, N49) gone, and its entity id is another thing's now: made again, it can't have that id back
         if (who.state === 'reused') plan.taken.push(k);
+        // (0.37.1, a review: R3) renamed since: its saved entity id names another thing now, or nothing
+        if (who.state === 'renamed') plan.moved[k] = who.id;
         if (!live) plan.recreate.push(k); else if (live !== k || diff.changed.has(k)) plan.write.push(k); else plan.same.push(k);
       });
-      // ... so whatever of the version names that id would, written back, point at the other thing: those are held
-      // (left as they are now), and the version isn't made active in full
-      plan.held = plan.taken.length ? plan.write.concat(plan.recreate).filter((k) => !plan.taken.includes(k) && plan.taken.some((t) => namesId(snap.items[k].cfg, t))) : [];
-      plan.write = plan.write.filter((k) => !plan.held.includes(k)); plan.recreate = plan.recreate.filter((k) => !plan.held.includes(k));
       (snap.members || []).forEach((k) => {
         if (plan.recreate.includes(k)) return;
         if (k.startsWith('device:')) { if (!cur.has(k) && this._devMap.has(k.slice(7))) plan.rejoin.push(k); return; }
@@ -505,14 +510,29 @@ export const versionsPart = {
         if (live && (!cur.has(live) || live !== k)) plan.rejoin.push(k);
       });
       // (0.37.0) the automations to turn on or off to be as the version has them (one made again comes back on)
+      // (0.37.1, a review: N04, N46) one whose state isn't on or off now (unavailable, or not there yet) is asked to be
+      // as the version has it: it isn't taken for off (or, with no state, for on)
       plan.on = []; plan.off = [];
       Object.entries(snap.items || {}).forEach(([k, it]) => {
         if (!it || it.dom !== 'automation' || typeof it.on !== 'boolean' || (plan.yaml.includes(k) && !this._liveOf(k, it))) return;
         const live = this._liveOf(k, it), st = live && this._hass.states[live];
         if (!live && !plan.recreate.includes(k)) return;
-        const isOn = st ? st.state === 'on' : true;
+        const isOn = !live ? true : st && (st.state === 'on' || st.state === 'off') ? st.state === 'on' : null;
         if (it.on !== isOn) (it.on ? plan.on : plan.off).push(k);
       });
+      // (0.37.1, N49; a review: R3, R4) an entity id the version names that isn't the saved item's any more (taken by
+      // another thing since, or the item has another one now): whatever of the version names it would, put back,
+      // point at the other thing or at nothing. Those are held: left as they are now (not written, not put in the
+      // function, not turned on or off), and the version isn't made active in full
+      const gone = plan.taken.concat(Object.keys(plan.moved));
+      if (gone.length) {
+        new Set(plan.write.concat(plan.recreate, plan.rejoin, plan.on, plan.off)).forEach((k) => {
+          const it = snap.items && snap.items[k], names = it && it.cfg ? gone.filter((t) => t !== k && namesId(it.cfg, t)) : [];
+          if (names.length) plan.holds[k] = names;
+        });
+      }
+      plan.held = Object.keys(plan.holds).sort();
+      ['write', 'recreate', 'rejoin', 'on', 'off'].forEach((f) => { plan[f] = plan[f].filter((k) => !plan.holds[k]); });
       plan.added = diff.added;
       plan.missing = Object.keys(snap.devices || {}).filter((d) => !this._devMap.has(d));
       // what's shared (0.11.0): an automation, script or helper added since that's also in another function, or that
@@ -525,6 +545,9 @@ export const versionsPart = {
       // (0.37.1) said in the dialog: what the sharing was judged on, and whether all of it could be read
       plan.unread = !!(read && read.looked && !read.looked.complete);
       plan.added = plan.added.filter((k) => !plan.shared.some((x) => x.k === k));
+      // (0.37.1, a review: R2) who each thing added since is: what is deleted or turned off is that thing, never
+      // whatever has its entity id by the time it is done
+      plan.addedWho = Object.fromEntries(plan.added.map((k) => { const e = this._entMap.get(k); return [k, e ? [e.platform, e.unique_id == null ? null : String(e.unique_id)] : null]; }));
       // and what restore writes back that's also in another function or used elsewhere: it changes there too (a warning)
       plan.writeShared = plan.write.map((k) => ({ k, why: this._sharedWhy({ id: k }, label, mine, impOf(k), true) })).filter((x) => x.why);
       const liveSnap = await this._verSnapshot(label);
@@ -534,10 +557,12 @@ export const versionsPart = {
       // pressed, anything here that differs means the review is shown again and nothing is written.
       plan.read = diff.read;
       plan.sig = canon({
-        ver: verPrint(snap) + '|' + canon(snapOn(snap) || {}), live: verPrint(liveSnap) + '|' + canon(snapOn(liveSnap) || {}), read: diff.read,
+        // (0.37.1, a review: R6) the version as a whole: its configs, its on and off, the ids it was saved with, its
+        // layout. A version saved over since (even only which automations are on) is planned again from what it is now
+        ver: canon(snap), live: verPrint(liveSnap) + '|' + canon(snapOn(liveSnap) || {}), read: diff.read,
         who: Object.fromEntries(Object.keys(snap.items || {}).sort().map((k) => { const w = this._identOf(k, snap.items[k]); return [k, [w.state, w.id, w.holder]]; })),
-        lists: ['write', 'recreate', 'same', 'yaml', 'rejoin', 'added', 'missing', 'taken', 'held', 'on', 'off'].map((f) => (plan[f] || []).slice().sort()),
-        shared: plan.shared.map((x) => [x.k, x.why]), writeShared: plan.writeShared.map((x) => [x.k, x.why]),
+        lists: ['write', 'recreate', 'same', 'yaml', 'rejoin', 'added', 'missing', 'taken', 'held', 'on', 'off'].map((f) => (plan[f] || []).slice().sort()), moved: plan.moved, holds: plan.holds,
+        shared: plan.shared.map((x) => [x.k, x.why]), addedWho: plan.addedWho, writeShared: plan.writeShared.map((x) => [x.k, x.why]),
       });
       return plan;
     },
@@ -599,12 +624,17 @@ export const versionsPart = {
           : `<option value="leave" selected>${T('ver_added_leave_other')}</option><option value="delete">${T('ver_added_delete')}</option>`;
         return `<div class="vaddrow"><span class="tag">${esc(this._tagOf(k))}</span><span class="vaddnm" title="${esc(rawName)}">${esc(rawName)}</span><select class="vextra" data-k="${esc(k)}" aria-label="${esc(T('ver_added_pick', { name: rawName }))}">${opts}</select></div>`;
       }).join('');
+      // (0.37.1, a review: R3) what has another entity id now than the version has, named by something held for it
+      const movedNamed = Object.keys(plan.moved || {}).filter((k) => (plan.held || []).some((h) => ((plan.holds || {})[h] || []).includes(k)));
       // (0.37.0rc3) what is only turned on or off is listed as that, not also as the same already
       const sameCfg = plan.same.filter((k) => !(plan.on || []).includes(k) && !(plan.off || []).includes(k));
       m.hidden = false;
       m.innerHTML = `${dialogOpen({ help: 'versions#making-a-version-active', cls: 'vrdlg', icon: 'mdi:restore', wide: true, title: `${T('ver_restore_h', { name: esc(v.name) })}` })}<p class="dtext">${T('ver_restore_lead', { fnName: esc(this._fnName(p.label)), when: esc(this._verWhen(v.at)) })}</p>${p.moved ? `<div class="dwarn vmoved" role="alert"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${T('ver_replanned')}</span></div>` : ''}`
         + `<ul class="vplan">${line(plan.write, P('ver_p_write', plan.write.length))}${line(plan.recreate, P('ver_p_recreate', plan.recreate.length))}${line(plan.rejoin, P('ver_p_rejoin', plan.rejoin.length))}${line(plan.on, P('ver_p_on', plan.on.length))}${line(plan.off, P('ver_p_off', plan.off.length))}${line(sameCfg, P('ver_p_same', sameCfg.length))}${line(plan.yaml, P('ver_p_yaml', plan.yaml.length))}${snap.layout ? `<li>${T('ver_p_layout')}</li>` : ''}</ul>`
-        + ((plan.taken || []).length ? `<div class="dwarn vtaken"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${P('ver_p_taken', plan.taken.length, { list: plan.taken.map((k) => `${nm(k)} (${esc(k)})`).join(', ') })}${plan.held.length ? ' ' + P('ver_p_held', plan.held.length, { list: plan.held.map(nm).join(', ') }) : ''} ${T('ver_p_taken_end')}</span></div>` : '')
+        + ((plan.taken || []).length || (plan.held || []).length ? `<div class="dwarn vtaken"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${[
+          plan.taken.length ? P('ver_p_taken', plan.taken.length, { list: plan.taken.map((k) => `${nm(k)} (${esc(k)})`).join(', ') }) : '',
+          movedNamed.length ? P('ver_p_moved', movedNamed.length, { list: movedNamed.map((k) => `${nm(k)} (${esc(k)} → ${esc(plan.moved[k])})`).join(', ') }) : '',
+          plan.held.length ? P('ver_p_held', plan.held.length, { list: plan.held.map(nm).join(', ') }) : '', T('ver_p_taken_end')].filter(Boolean).join(' ')}</span></div>` : '')
         + (plan.plainDiff && plan.plainDiff.items.length ? `<h4>${T('ver_restore_changes_h')}</h4>${this._verDiffHtml(plan.plainDiff)}` : '')
         + ((plan.writeShared || []).length ? `<div class="dwarn vwshared"><ha-icon icon="mdi:alert-outline"></ha-icon><span>${T('ver_write_shared', { list: plan.writeShared.map((x) => nm(x.k) + ' (' + esc(x.why) + ')').join(', ') })}</span></div>` : '')
         + (plan.missing.length ? `<h4>${T('ver_dev_h')}</h4><div class="hint">${T('ver_dev_hint')}</div>${devs}` : '')
@@ -650,13 +680,15 @@ export const versionsPart = {
       // edited, something joined or left, an entity id taken, the version itself saved over, the version that
       // "what's there now" was said to be saved as gone), the review is shown again and nothing is written.
       try {
-        const [fresh, vNow] = await Promise.all([this._verPlan(label, snap), this._verGet(label, v.id)]);
+        // (0.37.1, a review: R6) the version as it is now first, and planned from that: one saved over since (only which
+        // automations are on, or its layout) would be put back as it is now, which isn't what the review showed
+        const vNow = await this._verGet(label, v.id), fresh = await this._verPlan(label, vNow.snapshot);
         // (what's there now, as a saved version: the one the review named, still)
         const act = (await this._verResolve(label)).active, savedNow = act && act.id !== v.id ? act : null;
-        const moved = fresh.sig !== plan.sig || verPrint(vNow.snapshot) !== verPrint(snap) || (p.savedAs ? p.savedAs.id : null) !== (savedNow ? savedNow.id : null);
+        const moved = fresh.sig !== plan.sig || (p.savedAs ? p.savedAs.id : null) !== (savedNow ? savedNow.id : null);
         if (moved) {
           if (this._verPending !== p || m.firstElementChild !== box) return;
-          Object.assign(p, { v: vNow, plan: verPrint(vNow.snapshot) === verPrint(snap) ? fresh : await this._verPlan(label, vNow.snapshot), savedAs: savedNow, moved: true });
+          Object.assign(p, { v: vNow, plan: fresh, savedAs: savedNow, moved: true });
           this._verRestoreDlg();
           return;
         }
@@ -711,7 +743,7 @@ export const versionsPart = {
       res.failed.forEach((f) => { const msg = name(keyOf.get(f.key) || f.key) + ': ' + (f.code === 'stale' ? T('ver_stale_item') : f.error); errs.push(msg); failed.push(msg); });
       // (0.37.1, N49) what was left as it is because what it names didn't come back (or came back under another id)
       (res.held || []).forEach((h) => { const msg = T('ver_held', { name: name(keyOf.get(h.key) || h.key), needs: h.needs.map((x) => name(keyOf.get(x) || x)).join(', ') }); errs.push(msg); failed.push(msg); });
-      (plan.held || []).forEach((k) => fail(T('ver_held', { name: name(k), needs: plan.taken.filter((t) => namesId(snap.items[k].cfg, t)).join(', ') }), '', 'held', k));
+      (plan.held || []).forEach((k) => { const needs = (plan.holds[k] || []).join(', '); fail(plan.taken.some((t) => (plan.holds[k] || []).includes(t)) ? T('ver_held', { name: name(k), needs }) : T('ver_held_moved', { name: name(k), needs }), '', 'held', k); });
       (plan.taken || []).forEach((k) => fail(T('ver_taken', { name: name(k), id: k }), '', 'held'));
       const newIds = new Map();
       for (const [key, k] of keyOf) {
@@ -723,26 +755,53 @@ export const versionsPart = {
         const it = snap.items[k], uid = newIds.get(k) || it.id;
         if (uid) await this._w.find((x) => isIdentity(x, it.dom, it.dom, uid), 6000);
       }
-      // what was renamed, and what had left the function wear its original id and label again
-      const reg = await this._ws({ type: 'config/entity_registry/list' }, { fallback: [] });
-      const findLive = (k) => {
-        const it = snap.items && snap.items[k];
-        if (!newIds.has(k) && reg.some((x) => x.entity_id === k)) return k;
-        if (!it) return reg.some((x) => x.entity_id === k) ? k : (k.startsWith('device:') ? k : null);
-        const uid = newIds.get(k) || it.id;
-        const e = uid ? reg.find((x) => x.entity_id.startsWith(it.dom + '.') && x.unique_id === uid) : null;
-        return e ? e.entity_id : (reg.some((x) => x.entity_id === k) ? k : null);
+      // (0.37.1, a review: R1) who each of the version's items is now, read fresh: by its identity only (one made
+      // again, by the id it was made under), never by what has its saved entity id. Not found: nothing is done to it
+      let reg = null;
+      try { reg = await this._verAsk((o) => this._ws({ type: 'config/entity_registry/list' }, o)); } catch (e) { fail(T('ver_verify_unread', { e: errText(e) })); }
+      const has = (id) => !!(reg && reg.some((x) => x.entity_id === id));
+      const idNow = (k) => {
+        if (k.startsWith('device:')) return this._devMap.has(k.slice(7)) ? k : null;
+        if (!reg) return null;
+        const it = snap.items && snap.items[k], uid = newIds.get(k);
+        const r = identify({ key: k, dom: it && it.dom, id: uid || (it && it.id), yaml: !uid && !!(it && it.yaml) }, reg, has);
+        return r.state === 'same' || r.state === 'renamed' || r.state === 'byname' ? r.id : null;
+      };
+      // (0.37.1, a review: R4) what each item came to. Only what was put back (or needed nothing written) is put in
+      // the function and turned on or off: one held, refused, changed since the review or with no answer is left as
+      // it is now, and so is whatever of the version names it (it would run against what wasn't put back)
+      const doneK = new Set(res.done.map((key) => keyOf.get(key)).filter(Boolean)), why = new Map();
+      res.failed.forEach((f) => { const k = keyOf.get(f.key); if (k) why.set(k, ''); });
+      (res.held || []).forEach((h) => { const k = keyOf.get(h.key); if (k) why.set(k, ''); });
+      (plan.held || []).forEach((k) => why.set(k, ''));
+      // (a write the engine had to make and didn't; one it had nothing to write for is as the version has it already)
+      steps.forEach((st) => { const k = keyOf.get(st.key); if (k && (st.how === 'manual' || (st.tick && !doneK.has(k))) && !why.has(k)) why.set(k, ''); });
+      for (let grew = true; grew;) {
+        grew = false;
+        for (const [k, it] of Object.entries(snap.items || {})) {
+          if (why.has(k) || !it || !it.cfg) continue;
+          const on = [...why.keys()].filter((b) => b !== k && namesId(it.cfg, b));
+          if (on.length) { why.set(k, on.map(name).join(', ')); grew = true; }
+        }
+      }
+      // ... said once for each that had something to do (a row of its own when nothing else said it)
+      const barred = (k) => {
+        if (!why.has(k)) return false;
+        if (why.get(k) && !rows.some((r) => r.vk === k)) fail(T('ver_effects_held', { name: name(k), needs: why.get(k) }), '', 'held', k);
+        return true;
       };
       const needSync = [...new Set(plan.rejoin.concat(plan.recreate, plan.write.filter((k) => (snap.members || []).includes(k))))];
       for (const k of needSync) {
-        let id = k.startsWith('device:') ? k : findLive(k);
+        if (barred(k)) continue;
+        let id = idNow(k);
+        if (!id) { if (!rows.some((r) => r.vk === k)) fail(name(k), T('ver_verify_missing'), 'not', k); continue; }
         // (0.20.1: only a recreated item gets its old entity ID back: one renamed in Home Assistant since keeps its new
-        // ID, which other automations and dashboards may use by now)
-        if (id && !k.startsWith('device:') && id !== k && plan.recreate.includes(k)) {
+        // ID, which other automations and dashboards may use by now) (0.37.1: and only while nothing else has it)
+        if (!k.startsWith('device:') && id !== k && plan.recreate.includes(k) && !plan.taken.includes(k) && !has(k)) {
           const renamed = await this._w.registry('entity', 'update', { entity_id: id, new_entity_id: k }, { optional: 'Home Assistant refuses an entity id already taken', fallback: false });
           if (renamed !== false) id = k;
         }
-        if (id && (plan.rejoin.includes(k) || plan.recreate.includes(k) || id !== k || !((reg.find((x) => x.entity_id === id) || {}).labels || []).includes(label))) {
+        if (plan.rejoin.includes(k) || plan.recreate.includes(k) || id !== k || !(((reg || []).find((x) => x.entity_id === id) || {}).labels || []).includes(label)) {
           try { await this._label(id, label, true, false); } catch (e) { fail(name(k), errText(e), 'not', k); }
         }
       }
@@ -751,15 +810,20 @@ export const versionsPart = {
         try { await this._label(x.k, label, false, false); } catch (e) { fail(this._boxName(x.k), errText(e)); }
       }
       // what was added since: per-item choice (turn off, remove from function leaving on/as is, or delete)
+      // (0.37.1, a review: R2) done only to the thing the review listed: what has its entity id now is read again,
+      // and one that isn't it (renamed, deleted, another made under its id) is left alone and said
       for (const k of plan.added) {
         const dom = k.split('.')[0];
         const act = choices.get(k) || (dom === 'automation' ? 'off' : 'leave');
+        const want = (plan.addedWho || {})[k], e = reg && reg.find((x) => x.entity_id === k);
+        if (want && !(e && e.platform === want[0] && String(e.unique_id) === String(want[1]))) { fail(this._boxName(k), T('ver_added_moved'), 'not'); continue; }
         try {
           if (dom === 'automation') {
             if (act === 'leave') {
               await this._label(k, label, false, false);
             } else if (act === 'delete') {
               const r = await this._ws({ type: 'automation/config', entity_id: k }, { optional: 'an automation or script without an id has no stored config', fallback: null }), aid = r && r.config && r.config.id;
+              if (want && aid != null && String(aid) !== String(want[1])) throw new Error(T('ver_added_moved'));
               if (aid && (await this._api('GET', `config/automation/config/${encodeURIComponent(aid)}`, undefined, { optional: 'one set up in YAML has no stored config to read', fallback: null }))) await this._w.deleteConfig('automation', aid);
               else {
                 // set up in YAML: Home Assistant can't delete it, so it's turned off, and the toast says so
@@ -771,7 +835,7 @@ export const versionsPart = {
             }
           } else if (dom === 'script') {
             if (act === 'delete') {
-              const e = this._entMap.get(k), sid = (e && e.unique_id) || k.slice(7);
+              const sid = (e && e.unique_id) || k.slice(7);
               // set up in YAML (a package): Home Assistant can't delete it, so it's left as it is, and the toast says so
               // (0.16.2: the delete was sent anyway and failed with Home Assistant's own words)
               if (await this._api('GET', `config/script/config/${encodeURIComponent(sid)}`, undefined, { optional: 'one set up in YAML has no stored config to read', fallback: null })) await this._w.deleteConfig('script', sid);
@@ -783,18 +847,26 @@ export const versionsPart = {
             if (act === 'delete') {
               // only a helper made in the UI can be deleted; one set up in YAML is left as it is, and the toast says so
               // (0.16.2: nothing happened and nothing was said)
-              const e = this._entMap.get(k), made = e && e.unique_id ? await this._ws({ type: dom + '/list' }, { optional: 'a helper domain not set up has no list of helpers', fallback: [] }) : [];
+              const made = e && e.unique_id ? await this._ws({ type: dom + '/list' }, { optional: 'a helper domain not set up has no list of helpers', fallback: [] }) : [];
               if (e && e.unique_id && (made || []).some((x) => x.id === e.unique_id)) await this._w.helper(dom, 'delete', { [dom + '_id']: e.unique_id });
               else errs.push(T('ver_added_yaml_kept', { name: this._boxName(k) }));
             } else {
               await this._label(k, label, false, false);
             }
           } else await this._label(k, label, false, false);
-        } catch (e) { fail(this._boxName(k), errText(e)); }
+        } catch (e2) { fail(this._boxName(k), errText(e2)); }
       }
-      // (0.37.0) on and off as the version has them
-      for (const [ks, svc] of [[plan.on || [], 'turn_on'], [plan.off || [], 'turn_off']]) {
-        const ids = ks.map(findLive).filter(Boolean);
+      // (0.37.0) on and off as the version has them (0.37.1, a review: R1, R4: each by who it is now, and only what was
+      // put back)
+      const switched = { on: new Set(), off: new Set() };
+      for (const [ks, svc, set] of [[plan.on || [], 'turn_on', switched.on], [plan.off || [], 'turn_off', switched.off]]) {
+        const ids = [];
+        for (const k of ks) {
+          if (barred(k)) continue;
+          const id = idNow(k);
+          if (!id) { if (!rows.some((r) => r.vk === k)) fail(name(k), T('ver_verify_missing'), 'not', k); continue; }
+          ids.push(id); set.add(k);
+        }
         if (!ids.length) continue;
         try { await this._w.service('automation', svc, { entity_id: ids }); } catch (e) { fail(T('ver_onoff_fail', { e: errText(e) })); }
       }
@@ -816,9 +888,11 @@ export const versionsPart = {
       // and it isn't marked as if it were (what was left on purpose, set up in YAML, doesn't count against it)
       // (0.37.1, N41) and is the function what the version is, now? Each item it meant to put back is looked for by
       // who it is and read again; one that never came back, or isn't as the version has it, means it isn't active
-      const plain = { yaml: plan.yaml, held: plan.held || [], wrote: new Set(res.done.map((key) => keyOf.get(key)).filter(Boolean)) };
-      const whyOf = (w) => ({ missing: T('ver_verify_missing'), differs: T('ver_verify_differs'), out: T('ver_verify_out') }[w]), unmet = new Set();
-      try { (await this._verVerify(label, snap, plain, map, newIds)).forEach((x) => { if (!rows.some((r) => r.vk === x.k) && !res.failed.some((f) => keyOf.get(f.key) === x.k) && !(res.held || []).some((h) => keyOf.get(h.key) === x.k)) { unmet.add(x.k); fail(name(x.k), whyOf(x.why), 'not', x.k); } }); }
+      // (0.37.1, a review: R7) every config is read back and compared, the ones just written too, and every automation's
+      // on or off; what was left on purpose (set up in YAML, held) isn't asked about
+      const plain = { yaml: plan.yaml, held: plan.held || [] };
+      const whyOf = (w) => ({ missing: T('ver_verify_missing'), differs: T('ver_verify_differs'), out: T('ver_verify_out'), switch: T('ver_verify_switch') }[w]), unmet = new Set();
+      try { (await this._verVerify(label, snap, plain, map, newIds, { settle: true })).bad.forEach((x) => { unmet.add(x.k); if (!rows.some((r) => r.vk === x.k) && !res.failed.some((f) => keyOf.get(f.key) === x.k) && !(res.held || []).some((h) => keyOf.get(h.key) === x.k)) fail(name(x.k), whyOf(x.why), 'not', x.k); }); }
       catch (e) { fail(T('ver_verify_unread', { e: errText(e) })); }
       if (failed.length) errs.push(T('ver_not_active'));
       else {
@@ -836,34 +910,56 @@ export const versionsPart = {
         this._resultOpen({ title: T('ver_res_title', { name: v.name }), lead: [back && back.id ? T('ver_res_lead_back', { back: back.name || '' }) : T('ver_res_lead'), snapSaid].filter(Boolean).join(' '), help: 'versions#when-not-all-of-it-is-made-active', rows: rows.concat(mine),
           check: async (rs) => {
             await this._loadRegistries();
-            const bad = new Map((await this._verVerify(label, snap, plain, map, newIds)).map((x) => [x.k, x.why]));
+            const vr = await this._verVerify(label, snap, plain, map, newIds), bad = new Map(vr.bad.map((x) => [x.k, x.why]));
             // (what it wasn't written over because it had changed stays not done: it is there, and isn't the version's)
-            return rs.map((r) => (r.state === 'done' || !r.vk || r.why === T('ver_stale_item') ? r : Object.assign({}, r, bad.has(r.vk) ? { state: r.state === 'held' ? 'held' : 'not', why: r.state === 'held' ? r.why : whyOf(bad.get(r.vk)), checked: true } : { state: 'done', why: '', checked: true })));
+            // (0.37.1, a review: R4) a row is done only when what it is about was read back as the version has it: one
+            // held stays held, and one not looked at (nothing read for it) stays as it was
+            return rs.map((r) => {
+              if (r.state === 'done' || r.state === 'held' || !r.vk || r.why === T('ver_stale_item')) return r;
+              if (bad.has(r.vk)) return Object.assign({}, r, { state: 'not', why: whyOf(bad.get(r.vk)), checked: true });
+              return vr.ok.has(r.vk) ? Object.assign({}, r, { state: 'done', why: '', checked: true }) : r;
+            });
           } });
       }
       if (this._dw.state && this._dw.state.mode === 'versions') this._renderVersions();
     },
     // (0.37.1, N41) Is the function what the version is, now? Every item the version meant to put back is looked for
     // by who it is (strictly): 'missing' never came back, 'out' isn't in the function, 'differs' isn't as the
-    // version has it. What the review said would be left (set up in YAML, held) isn't asked about. A config this
-    // run wrote (plan.wrote) and Home Assistant accepted isn't compared again: Home Assistant may hand it back with a
-    // field of its own, which is no difference (0.11.3); one it didn't write must still be as the version has it.
-    async _verVerify(label, snap, plan, map, newIds) {
-      const bad = [], lists = new Map(), cur = new Set(this._verMembers(label)), skip = new Set((plan.yaml || []).concat(plan.held || []));
-      for (const [k, it] of Object.entries(snap.items || {})) {
-        if (!it || !VER_DOMAINS.has(it.dom) || skip.has(k) || !it.cfg || it.yaml) continue;
-        const uid = (newIds && newIds.get(k)) || it.id;
-        const e = (this._ents || []).find((x) => isIdentity(x, it.dom, it.dom, uid)), live = e ? e.entity_id : null;
-        if (!live) { bad.push({ k, why: 'missing' }); continue; }
-        if (!(plan.wrote && plan.wrote.has(k))) {
+    // version has it, 'switch' isn't on or off as the version has it. What the review said would be left (set up in
+    // YAML, held) isn't asked about. → { bad: [{ k, why }], ok: Set (each read back as the version has it) }
+    // (0.37.1, a review: R7) a config this run wrote is compared too (it wasn't: Home Assistant answering a save is no
+    // proof that it is there as written): each field the version has must be so (a different alias, trigger, target
+    // or condition is a difference); a field Home Assistant keeps besides is no difference (0.11.3), nor its own id
+    // (the key it is saved under). With
+    // `settle`, what isn't so yet is read again a few times, a second apart: a state follows a service call a moment
+    // later, and the registry an automation made again
+    async _verVerify(label, snap, plan, map, newIds, o = {}) {
+      const skip = new Set((plan.yaml || []).concat(plan.held || []));
+      const asSaved = (now, want) => !!now && typeof now === 'object' && Object.keys(want || {}).every((f) => f === 'id' || canon(now[f]) === canon(want[f]));
+      let res = null;
+      for (let i = 0; i < (o.settle ? 4 : 1); i++) {
+        if (i) { await this._clock.pause(1000); await this._regNow(); }
+        const bad = [], ok = new Set(), lists = new Map(), cur = new Set(this._verMembers(label));
+        for (const [k, it] of Object.entries(snap.items || {})) {
+          if (!it || !VER_DOMAINS.has(it.dom) || skip.has(k) || !it.cfg || it.yaml) continue;
+          const uid = (newIds && newIds.get(k)) || it.id;
+          const e = (this._ents || []).find((x) => isIdentity(x, it.dom, it.dom, uid)), live = e ? e.entity_id : null;
+          if (!live) { bad.push({ k, why: 'missing' }); continue; }
           let now = null;
           if (it.dom === 'automation' || it.dom === 'script') now = await this._verLiveCfg(it.dom, live);
           else { const x = (await this._verHelpers(it.dom, lists)).find((y) => String(y.id) === String(uid)); if (x) { now = Object.assign({}, x); delete now.id; } }
-          if (!now || canon(now) !== canon(swapDevs(it.cfg, map || {}))) { bad.push({ k, why: 'differs' }); continue; }
+          if (!asSaved(now, swapDevs(it.cfg, map || {}))) { bad.push({ k, why: 'differs' }); continue; }
+          if ((snap.members || []).includes(k) && !cur.has(live)) { bad.push({ k, why: 'out' }); continue; }
+          if (it.dom === 'automation' && typeof it.on === 'boolean') {
+            const st = this._hass.states[live];
+            if (!st || st.state !== (it.on ? 'on' : 'off')) { bad.push({ k, why: 'switch' }); continue; }
+          }
+          ok.add(k);
         }
-        if ((snap.members || []).includes(k) && !cur.has(live)) bad.push({ k, why: 'out' });
+        res = { bad, ok };
+        if (!bad.length) break;
       }
-      return bad;
+      return res;
     },
     _restoreFn(lid) {
       if (!this._data.functions.includes(lid)) this._data.functions.push(lid);

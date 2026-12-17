@@ -3496,8 +3496,8 @@
  {
   "name": "versions: restore renames an entity renamed since back to its old ID (0.20.1)",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
-  "find": " && id !== k && plan.recreate.includes(k)) {",
-  "replace": " && id !== k) {",
+  "find": " && id !== k && plan.recreate.includes(k) && !plan.taken.includes(k) && !has(k)) {",
+  "replace": " && id !== k && !has(k)) {",
   "suite": "e2e-regress",
   "only": "0.20.1 Restoring",
   "expect": "still in the function"
@@ -11685,8 +11685,8 @@
  {
   "name": "versions: what names an id that is another's isn't known when the plan is made (0.37.1, N49)",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
-  "find": "      plan.held = plan.taken.length ? plan.write.concat(plan.recreate).filter(",
-  "replace": "      plan.held = plan.taken.length < 0 ? plan.write.concat(plan.recreate).filter(",
+  "find": "          if (names.length) plan.holds[k] = names;",
+  "replace": "          if (names.length < 0) plan.holds[k] = names;",
   "suite": "board-regress",
   "only": "0.37.1 Make active: a helper whose entity id",
   "expect": "0.37.1 the review says it up front"
@@ -11694,8 +11694,8 @@
  {
   "name": "versions: an id that is another's isn't said in the review (0.37.1, N49)",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
-  "find": "        + ((plan.taken || []).length ? `<div class=\"dwarn vtaken\">",
-  "replace": "        + ((plan.taken || []).length < 0 ? `<div class=\"dwarn vtaken\">",
+  "find": "        + ((plan.taken || []).length || (plan.held || []).length ? ",
+  "replace": "        + ((plan.taken || []).length < 0 ? ",
   "suite": "board-regress",
   "only": "0.37.1 Make active: a helper whose entity id",
   "expect": "0.37.1 the review says it up front"
@@ -11712,8 +11712,8 @@
  {
   "name": "versions: what was held isn't said afterwards (0.37.1, N49)",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
-  "find": "      (plan.held || []).forEach((k) => fail(T('ver_held',",
-  "replace": "      [].forEach((k) => fail(T('ver_held',",
+  "find": "      (plan.held || []).forEach((k) => { const needs",
+  "replace": "      [].forEach((k) => { const needs",
   "suite": "board-regress",
   "only": "0.37.1 Make active: a helper whose entity id",
   "expect": "0.37.1 ... which is said"
@@ -11775,7 +11775,7 @@
  {
   "name": "versions: one back but not in the function counts as back (0.37.1, N41)",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
-  "find": "        if ((snap.members || []).includes(k) && !cur.has(live)) bad.push({ k, why: 'out' });",
+  "find": "          if ((snap.members || []).includes(k) && !cur.has(live)) { bad.push({ k, why: 'out' }); continue; }",
   "replace": "",
   "suite": "board-regress",
   "expect": "0.37.1 Check again, once Home Assistant has set it up after all",
@@ -12576,5 +12576,86 @@
   "suite": "board-regress",
   "only": "0.37.2 on and off",
   "expect": "N04 as the version has them, with an automation new since"
+ },
+ {
+  "name": "versions: Make active finds an item by its saved entity id first (0.37.1, a review: R1)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "      const idNow = (k) => {",
+  "replace": "      const idNow = (k) => { if (!newIds.has(k) && reg && reg.some((x) => x.entity_id === k)) return k;",
+  "suite": "board-regress",
+  "only": "is labelled and turned on where it is",
+  "expect": "0.37.1 the automation that has the old entity id now is asked nothing"
+ },
+ {
+  "name": "versions: an item with another entity id now holds nothing that names its old one (0.37.1, a review: R3)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "      const gone = plan.taken.concat(Object.keys(plan.moved));",
+  "replace": "      const gone = plan.taken.concat([]);",
+  "suite": "board-regress",
+  "only": "a helper with another entity id now",
+  "expect": "what names the helper's old entity id isn't written back"
+ },
+ {
+  "name": "versions: what couldn't be put back doesn't bar what names it (0.37.1, a review: R4)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "        if (!why.has(k)) return false;",
+  "replace": "        if (!why.has(k) || 1) return false;",
+  "suite": "board-regress",
+  "only": "a helper that can't be made again",
+  "expect": "an automation naming a helper that couldn't be made again isn't written"
+ },
+ {
+  "name": "versions: Check again calls done what it didn't read (0.37.1, a review: R4)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "              if (r.state === 'done' || r.state === 'held' || !r.vk || r.why === T('ver_stale_item')) return r;",
+  "replace": "              if (r.state === 'done' || !r.vk || r.why === T('ver_stale_item')) return r; if (!bad.has(r.vk)) return Object.assign({}, r, { state: 'done', why: '', checked: true });",
+  "suite": "board-regress",
+  "only": "a helper that can't be made again",
+  "expect": "Check again twice: nothing written, and what was held is still held"
+ },
+ {
+  "name": "versions: Go plans again from the version the review was of (0.37.1, a review: R6)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "        const vNow = await this._verGet(label, v.id), fresh = await this._verPlan(label, vNow.snapshot);",
+  "replace": "        const vNow = await this._verGet(label, v.id), fresh = await this._verPlan(label, snap);",
+  "suite": "board-regress",
+  "only": "the version saved over since the review",
+  "expect": "saved over with only its on and off changed"
+ },
+ {
+  "name": "versions: a config read back isn't compared (0.37.1, a review: R7)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "          if (!asSaved(now, swapDevs(it.cfg, map || {}))) { bad.push({ k, why: 'differs' }); continue; }",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "a config Home Assistant answers for",
+  "expect": "a config answered for and not kept"
+ },
+ {
+  "name": "versions: on and off aren't read back (0.37.1, a review: R7)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "            if (!st || st.state !== (it.on ? 'on' : 'off')) { bad.push({ k, why: 'switch' }); continue; }",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "a config Home Assistant answers for",
+  "expect": "a turn on answered for and not done"
+ },
+ {
+  "name": "versions: what isn't so yet isn't read again (0.37.1, a review: R7)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "      for (let i = 0; i < (o.settle ? 4 : 1); i++) {",
+  "replace": "      for (let i = 0; i < 1; i++) {",
+  "suite": "board-regress",
+  "only": "a config Home Assistant answers for",
+  "expect": "turned on a moment later: read again, and active"
+ },
+ {
+  "name": "versions: an automation not on or off now is taken for off (0.37.1, a review: N04)",
+  "file": "custom_components/functions_board/frontend/ui/versions.js",
+  "find": "        const isOn = !live ? true : st && (st.state === 'on' || st.state === 'off') ? st.state === 'on' : null;",
+  "replace": "        const isOn = st ? st.state === 'on' : true;",
+  "suite": "board-regress",
+  "only": "neither on nor off now",
+  "expect": "unavailable now, off in the version"
  }
 ]
