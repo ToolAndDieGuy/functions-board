@@ -404,7 +404,7 @@ async def test_checks_store_and_layout_migration(hass: HomeAssistant, hass_ws_cl
     # Saving new checks works and notifies subscribers; malformed checks are rejected
     await ws.send_json_auto_id({"type": "functions_board/set_checks", "label": "garage", "checks": [{"id": "bad id!", "name": "x", "steps": [], "expect": []}]})
     assert (await ws.receive_json())["error"]["code"] == "invalid_format"
-    new_chk = {"id": "k2", "name": "Fresh check", "at": 1, "steps": [], "expect": []}
+    new_chk = {"id": "k2", "name": "Fresh check", "at": 1, "steps": [{"op": "next"}], "expect": [{"k": "ran", "id": "automation.x"}]}
     await ws.send_json_auto_id({"type": "functions_board/set_checks", "label": "garage", "checks": [new_chk]})
     assert (await ws.receive_json())["success"]
     await ws.send_json_auto_id({"type": "functions_board/checks", "label": "garage"})
@@ -561,3 +561,17 @@ async def test_one_check_an_id(hass: HomeAssistant, hass_ws_client, hass_storage
     assert not res["success"] and res["error"]["code"] == "invalid_format", res
     await ws.send_json_auto_id({"type": "functions_board/checks", "label": "garage"})
     assert [x["name"] for x in (await ws.receive_json())["result"]["checks"]] == ["first", "other"]
+
+
+async def test_a_check_is_a_scenario_and_what_should_come_of_it(hass: HomeAssistant, hass_ws_client) -> None:
+    """(0.37.2, N27) A check with no steps, or no expectations, or a step or expectation that doesn't say what it is,
+    isn't stored: the board drops such a check, so it was stored and never shown."""
+    await _ready(hass)
+    ws = await hass_ws_client(hass)
+    good = {"id": "k1", "name": "ok", "at": 1, "steps": [{"op": "next"}], "expect": [{"k": "ran", "id": "automation.x"}]}
+    for bad in ({"steps": []}, {"expect": []}, {"steps": [{"no": "op"}]}, {"steps": ["next"]}, {"expect": [{"id": "automation.x"}]}):
+        await ws.send_json_auto_id({"type": "functions_board/set_checks", "label": "garage", "checks": [{**good, **bad}]})
+        res = await ws.receive_json()
+        assert not res["success"] and res["error"]["code"] == "invalid_format", (bad, res)
+    await ws.send_json_auto_id({"type": "functions_board/set_checks", "label": "garage", "checks": [good]})
+    assert (await ws.receive_json())["success"]

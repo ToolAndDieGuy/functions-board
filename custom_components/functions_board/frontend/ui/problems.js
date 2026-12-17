@@ -75,10 +75,11 @@ export const problemsPart = {
     /* ---------- saved checks (0.9.0): keep a sandbox run with what should come of it; replayed on the current
        configs after every change, a failing one is a problem ---------- */
     // the states a check starts from: the function's own entities and what they point at (big attributes left out)
-    _checkStart(states) {
+    // (0.37.2, N23) ids: these too (what the run read that isn't on the board: the sun a sun condition reads)
+    _checkStart(states, ids) {
       const out = {}, m = this._model;
       if (!m) return out;
-      [...m.nodes.keys()].filter((k) => EXACT_RE.test(k) && states[k]).forEach((k) => {
+      [...m.nodes.keys(), ...(ids || [])].filter((k) => EXACT_RE.test(k) && states[k] && !out[k]).forEach((k) => {
         const a = {};
         Object.entries(states[k].attributes || {}).forEach(([n, v]) => { try { if (JSON.stringify(v).length <= 400) a[n] = v; } catch (e) { /* not kept */ } });
         out[k] = { state: String(states[k].state), attributes: a };
@@ -156,7 +157,7 @@ export const problemsPart = {
       if (!g || !d) return;
       const expect = [...m.querySelectorAll('input[name="ckx"]:checked')].map((x) => d.sug[+x.value].x);
       if (!expect.length) { m.querySelector('.dval').textContent = T('chk_pick_one'); return; }
-      const c = cleanCheck({ id: uid(), name: m.querySelector('input[name="ckname"]').value.trim() || T('chk_default'), at: g.rec.at, start: g.rec.start, items: g.rec.items, steps: g.rec.steps, answers: g.rec.answers, expect });
+      const c = cleanCheck({ id: uid(), name: m.querySelector('input[name="ckname"]').value.trim() || T('chk_default'), at: g.rec.at, start: Object.assign(this._checkStart(g.eng.real, [...g.eng.reads].filter((k) => !g.rec.items.includes(k))), g.rec.start), items: g.rec.items, steps: g.rec.steps, answers: g.rec.answers, expect });
       if (!c) { m.querySelector('.dval').textContent = T('chk_cant'); return; }
       // (0.36.4, D23) over what a check may hold: not saved cut short, said
       if (c.cut) { m.querySelector('.dval').textContent = T('chk_too_big', { what: c.cut.join(', ') }); return; }

@@ -204,7 +204,8 @@ const { check } = require('./lib/check');
   const rck = replaceInChecks([
     {
       id: 'c2', name: 'Press & data',
-      start: { 'sensor.old': { state: '1', attributes: { entity_id: ['light.old'] } }, 'sensor.new': { state: '2', attributes: {} } },
+      // (0.37.2, N17: a start holding both with different states is a conflict now; the same state is one start)
+      start: { 'sensor.old': { state: '2', attributes: {} }, 'sensor.new': { state: '2', attributes: {} } },
       items: ['automation.old', 'automation.new'],
       steps: [
         { op: 'press', key: JSON.stringify({ device_id: 'd1', domain: 'zha', type: 'press' }) },
@@ -214,7 +215,7 @@ const { check } = require('./lib/check');
       expect: [],
     },
   ], { 'sensor.old': 'sensor.new', 'light.old': 'light.new', 'automation.old': 'automation.new' }, { d1: 'd2' });
-  check('replaceInChecks updates press JSON key, event data, run vars, and deduplicates items/start',
+  check('replaceInChecks updates press JSON key, event data, run vars, and deduplicates items/start (the same start)',
     rck.changed
     && JSON.parse(rck.checks[0].steps[0].key).device_id === 'd2'
     && rck.checks[0].steps[1].data.entity_id === 'light.new'
@@ -268,4 +269,19 @@ const { check } = require('./lib/check');
   const o = rl(l, { 'light.a': 'light.c' }, {});
   ck('D05 pins: what they name and the identity of the step they pin follow the replacement', o.changed && o.layout.pins[1].k === 'light.c' && o.layout.pins[0].sig === 'action|light.turn_on|light.c#data.brightness' && o.layout.pins[0].k === 'automation.x', o.layout.pins);
   ck('D05 presets and sections (members and their own places) too', o.layout.panel.presets[0].vals[0].k === 'light.c' && o.layout.frames[0].section.members.join() === 'light.c,light.b' && 'light.c' in o.layout.frames[0].section.view.nodes, o.layout);
+}
+
+// 0.37.2 (N17): a check that already holds the new one isn't made one with two starting states or expectations
+{
+  const c = { id: 'k1', name: 'Both lights', start: { 'light.a': { state: 'on' }, 'light.b': { state: 'off' } }, items: [], steps: [{ op: 'set', id: 'light.a', state: 'off' }], expect: [{ k: 'state', id: 'light.a', state: 'off' }, { k: 'state', id: 'light.b', state: 'off' }] };
+  const r = replaceInChecks([c], { 'light.a': 'light.b' }, {});
+  check('N17 a check holding both, with different starting states: left as it is, and named (b\'s start silently won)', r.checks[0] === c && r.conflicts.length === 1 && r.conflicts[0].id === 'k1' && r.conflicts[0].keys.join() === 'light.b' && !r.changed, r);
+  const e = { id: 'k2', name: 'Expects', start: {}, items: [], steps: [], expect: [{ k: 'state', id: 'light.a', state: 'on' }, { k: 'state', id: 'light.b', state: 'off' }] };
+  const r2 = replaceInChecks([e], { 'light.a': 'light.b' }, {});
+  check('N17 ... two expectations of one that would differ: the same', r2.conflicts.length === 1 && r2.checks[0] === e, r2);
+  const ok = { id: 'k3', name: 'Only old', start: { 'light.a': { state: 'on' } }, items: [], steps: [], expect: [{ k: 'state', id: 'light.a', state: 'on' }] };
+  const r3 = replaceInChecks([ok], { 'light.a': 'light.b' }, {});
+  check('N17 ... one holding only the old: rewritten, no conflict', r3.conflicts.length === 0 && r3.changed && 'light.b' in r3.checks[0].start && r3.checks[0].expect[0].id === 'light.b', r3);
+  const same = { id: 'k4', name: 'Both the same', start: { 'light.a': { state: 'on' }, 'light.b': { state: 'on' } }, items: [], steps: [], expect: [] };
+  check('N17 ... both with the same starting state: no conflict', replaceInChecks([same], { 'light.a': 'light.b' }, {}).conflicts.length === 0);
 }

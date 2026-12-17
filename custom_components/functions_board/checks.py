@@ -22,8 +22,10 @@ STORAGE_VERSION = 1
 CHECK_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
 
-def clean_checks(raw: Any) -> list[dict[str, Any]] | None:
-    """Validate a function's saved checks list, or return None if malformed."""
+def clean_checks(raw: Any, strict: bool = False) -> list[dict[str, Any]] | None:
+    """Validate a function's saved checks list, or return None if malformed.
+
+    strict (0.37.2, N27): what is written now is held to what a check is (what was kept before is read as it was)."""
     if not isinstance(raw, list) or len(raw) > MAX_CHECKS_PER_FN:
         return None
     out: list[dict[str, Any]] = []
@@ -39,7 +41,16 @@ def clean_checks(raw: Any) -> list[dict[str, Any]] | None:
             return None
         if not isinstance(name, str) or not name or len(name) > 160:
             return None
+        # (0.37.2, N27) a check is a scenario and what should come of it: none of either is no check (the board's own
+        # cleaning drops one, so it was stored and never shown); each step and expectation names what it is
         if not isinstance(steps, list) or not isinstance(expect, list):
+            return None
+        if strict and (
+            not steps
+            or not expect
+            or not all(isinstance(x, dict) and isinstance(x.get("op"), str) for x in steps)
+            or not all(isinstance(x, dict) and isinstance(x.get("k"), str) for x in expect)
+        ):
             return None
         # (0.37.1, N27) one check an id: two with one id are one row to the board and two to the list, so which
         # of them a later edit or delete reaches isn't said
@@ -105,9 +116,9 @@ class Checks:
         """One function's saved checks."""
         return list(self.by_label.get(label, []))
 
-    def set(self, label: str, checks: list[dict[str, Any]]) -> str | None:
+    def set(self, label: str, checks: list[dict[str, Any]], strict: bool = True) -> str | None:
         """Replace one function's saved checks; returns error code or None."""
-        cleaned = clean_checks(checks)
+        cleaned = clean_checks(checks, strict)
         if cleaned is None:
             return "invalid_format"
         if not cleaned:
@@ -142,5 +153,5 @@ class Checks:
             if label not in self.by_label and isinstance(raw, list) and raw:
                 cleaned = clean_checks(raw)
                 if cleaned:
-                    self.set(label, cleaned)
+                    self.set(label, cleaned, strict=False)
         return changed

@@ -76,6 +76,19 @@
   new quiet spell, and stayed behind when its entity was removed. Each of these is fixed, and a row says how much of
   its window wasn't watched.
 
+- **A replay from history uses only what the recorder shows.** Something first recorded after the start was made
+  its starting state (an invented one), and its first change was dropped. An attribute that went away stayed. What
+  the recorder had nothing on was reported as "the same". A saved check replayed in the sandbox took today's
+  attributes where it had captured none. Each is fixed; the result says what wasn't recorded and that the replay is
+  an approximation on your automations as they are now.
+- **A saved check never passes on what it didn't hold.** A check that read a state it hadn't captured passed on your
+  home's state now; one with a step or expectation this board doesn't know, or a value too long to keep, ran as if it
+  were whole. Each is now unsure, and says why. A check saved from a run now also captures what the run read off the
+  board (the sun a sun condition looks at), so it replays that as it was. A check with no steps or no expectations
+  isn't stored.
+- **Replace and saved checks.** Replacing a with b in a check that already held both made it one, silently: b's
+  starting state won and a's expectation moved onto b. Such a check is now left as it is and listed to record again.
+
 ### Changed
 - **Putting a snapshot back, or making a version active, in part.** When something can't be done the result is a list
   you can read, copy and check again, under Not done, Not known (no answer came), Held back, Left as they are and

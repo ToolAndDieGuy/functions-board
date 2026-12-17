@@ -164,8 +164,20 @@ clock. Then it compares what it did with what really happened:
 - or, for what differs: "*Garage: left open* ran 2× in your home and 1× here. The first that differs: …", and states
   that ended differently.
 
-A replay needs the recorder and history integrations (Home Assistant has them by default). Up to 2,000 changes are
-replayed. A replay can be saved as a check like anything else.
+A replay is an approximation, and says so: it replays the changes Home Assistant recorded, on your automations as
+they are now (not as they were then), and some events and attributes may be missing. It uses only what the recorder
+shows:
+
+- Something the recorder has from the start is the state it starts in. Something recorded only from later on starts
+  **unknown**, and its first recorded state is replayed as a change at its time. The result lists these ("Recorded only
+  from later on").
+- Each change is the whole state as it was recorded: an attribute that went away is gone here too.
+- Something the recorder has nothing on is **not known**: it isn't compared, and the result says so rather than "the
+  same".
+- If more than 2,000 changes are replayed, what it did is compared only up to where the replay stopped.
+
+A replay needs the recorder and history integrations (Home Assistant has them by default). It looks at up to 300 of
+what the function reads and changes. A replay can be saved as a check like anything else.
 
 **From a run in History**: a run picked in [History](debugging.md) has **Try again in sandbox** on its bar. It opens
 the sandbox as your home was a minute before that run and replays what really changed in the quarter of an hour after.

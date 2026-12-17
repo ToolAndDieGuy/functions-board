@@ -474,7 +474,7 @@ export const replacePart = {
       const labelN = r.includeLabels ? p.labels.filter((x) => x.addNew || (r.unlabelOld && x.delOld)).length : 0;
       const autoN = p.items.length, boardN = p.layouts.length + p.checks.length + labelN;
       if (!autoN && !boardN && !p.manual.length && !p.labels.length) return `<p class="muted">${T('rep_none_found')}</p>`;
-      const kindLbl = (k) => ({ automation: T('automation'), script: T('script'), scene: T('rep_k_scene'), template_helper: T('rep_k_tpl'), helper: T('rep_k_helper'), dashboard: T('rep_k_dash'), nodered: T('node_red') }[k] || k);
+      const kindLbl = (k) => ({ automation: T('automation'), script: T('script'), scene: T('rep_k_scene'), template_helper: T('rep_k_tpl'), helper: T('rep_k_helper'), dashboard: T('rep_k_dash'), nodered: T('node_red'), check: T('rep_k_check') }[k] || k);
       const pair = r.mode === 'entity' ? `<p class="reppair"><code>${esc(r.fromEnt)}</code> <ha-icon icon="mdi:arrow-right"></ha-icon> <code>${esc(r.toEnt)}</code></p>` : '';
       const items = p.items.map((it) => row({
         key: 'ri-' + it.id, label: true,
@@ -491,7 +491,7 @@ export const replacePart = {
         + `<label class="chk"><input type="checkbox" name="rep_unlabel_old"${r.unlabelOld ? ' checked' : ''}${r.includeLabels ? '' : ' disabled'}><span>${T('rep_opt_unlabel')}</span></label>` : '';
       const manual = p.manual.map((it) => row({
         key: 'rm-' + it.id, cls: 'repman', title: esc(it.name),
-        sub: esc(`${it.id}${it.hits ? ' · ' + P('rep_hits_n', it.hits) : ''} · ${{ nodered: T('rep_man_nr'), dashboard: T('rep_man_dash'), unread: T('rep_man_unread'), setting: T('rep_man_setting'), conflict: T('rep_man_conflict', { key: (it.conflicts || []).join(', ') }) }[it.reason] || T('rep_man_yaml')}`),
+        sub: esc(`${it.id}${it.hits ? ' · ' + P('rep_hits_n', it.hits) : ''} · ${{ nodered: T('rep_man_nr'), dashboard: T('rep_man_dash'), unread: T('rep_man_unread'), check_clash: T('rep_man_check', { key: (it.conflicts || []).join(', ') }), setting: T('rep_man_setting'), conflict: T('rep_man_conflict', { key: (it.conflicts || []).join(', ') }) }[it.reason] || T('rep_man_yaml')}`),
         meta: tag(esc(kindLbl(it.kind))),
       })).join('');
       const out = p.outside || [];
@@ -670,6 +670,8 @@ export const replacePart = {
           const chkBefore = this._checksOf(lid);
           const chkRes = replaceInChecks(chkBefore, entityMap, deviceMap);
           if (chkRes.changed) checks.push({ label: lid, before: JSON.parse(JSON.stringify(chkBefore)), after: chkRes.checks });
+          // (0.37.2, N17) a check that holds both: left as it is, to record again (listed by hand)
+          (chkRes.conflicts || []).forEach((x) => manual.push({ kind: 'check', id: 'chk:' + lid + ':' + x.id, name: x.name || x.id, hits: 0, places: [], reason: 'check_clash', conflicts: x.keys }));
 
           pairKeys.forEach(([oldKey, newKey]) => {
             const hasOld = oldKey.startsWith('device:')

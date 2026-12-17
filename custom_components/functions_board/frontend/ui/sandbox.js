@@ -161,7 +161,12 @@ export const sandboxPart = {
         if ((states[k].state === 'on') !== it.on) states[k] = Object.assign({}, states[k], { state: it.on ? 'on' : 'off' });
         if (!it.on) verOff.push(k);
       });
-      if (check) Object.entries(check.start).forEach(([k, v]) => { states[k] = Object.assign({}, states[k] || {}, { state: v.state, attributes: Object.keys(v.attributes || {}).length ? v.attributes : (states[k] || {}).attributes || {} }); });
+      // (0.37.2, N43) as captured: attributes and all (none captured: none, as a saved check is replayed), at the
+      // check's own time; nothing of the home now is mixed in (its attributes, its times, its context)
+      if (check) {
+        const when = new Date(check.at || now).toISOString();
+        Object.entries(check.start).forEach(([k, v]) => { const was = states[k] || {}; states[k] = { entity_id: was.entity_id || k, state: v.state, attributes: v.attributes || {}, last_changed: v.last_changed || when, last_updated: v.last_updated || v.last_changed || when }; });
+      }
       g.rec = { at: now, start: this._checkStart(states), items: ids.slice(), steps: [], answers: [] };
       const resolve = (ref) => {
         if (ref.startsWith('device:')) return this._ents.filter((e) => e.device_id === ref.slice(7)).map((e) => e.entity_id);
@@ -443,12 +448,13 @@ export const sandboxPart = {
       const have = (k) => !!this._hass.states[k] && !/^(automation|script)\./.test(k);
       const inputs = [...reads].filter(have).slice(0, 300), outputs = [...writes].filter((k) => have(k) && !reads.has(k)).slice(0, 300);
       const autos = g.opts.items.filter((x) => x.id.startsWith('automation.') && !x.outside).map((x) => x.id);
-      const ask = (ids, attrs) => (ids.length ? this._ws({ type: 'history/history_during_period', start_time: new Date(from).toISOString(), end_time: new Date(to).toISOString(), entity_ids: ids,
-        include_start_time_state: true, significant_changes_only: false, minimal_response: false, no_attributes: !attrs }) : Promise.resolve({}));
+      // (0.37.2, N11, N43) with their attributes, outputs too: what the replay starts from is the state as it was
+      const ask = (ids) => (ids.length ? this._ws({ type: 'history/history_during_period', start_time: new Date(from).toISOString(), end_time: new Date(to).toISOString(), entity_ids: ids,
+        include_start_time_state: true, significant_changes_only: false, minimal_response: false, no_attributes: false }) : Promise.resolve({}));
       g.busy = true;
       this._renderSbx();
       let hist;
-      try { const [a, b] = await Promise.all([ask(inputs.concat(autos), true), ask(outputs, false)]); hist = Object.assign({}, a, b); }
+      try { const [a, b] = await Promise.all([ask(inputs.concat(autos)), ask(outputs)]); hist = Object.assign({}, a, b); }
       catch (e) { g.busy = false; this._renderSbx(); this._toast(T('sbx_hist_none')); return; }
       g.busy = false;
       if (this._sbx !== g) return;
@@ -461,7 +467,7 @@ export const sandboxPart = {
       this._renderSbxCtl();
       await this._sbxDo(async (e) => { for (const st of h.steps) { this._sbxRec(st); await sbxDoStep(e, st); } }, true);
       if (this._sbx !== g2) return;
-      g2.hist = { kind, from, to, n: h.n, cut: h.cut, inputs: inputs.length, cmp: sbxCompare(h, g2.eng.log) };
+      g2.hist = { kind, from, to, n: h.n, cut: h.cut, until: h.until, inputs: inputs.length, known: h.known, capped: [...reads].filter(have).length > 300 || [...writes].filter((k) => have(k) && !reads.has(k)).length > 300, cmp: sbxCompare(h, g2.eng.log) };
       g2.tab = 'tl';
       this._renderSbxCtl();
       this._renderSbx();
@@ -471,14 +477,20 @@ export const sandboxPart = {
       const g = this._sbx, H = g && g.hist;
       if (!H) return '';
       const t = (ms) => esc(this._sbxWhen(ms, true)), nm = (k) => esc(this._boxName(k));
-      const diff = H.cmp.filter((x) => !x.same), same = H.cmp.filter((x) => x.same && (x.real.length || x.here.length));
+      const diff = H.cmp.filter((x) => x.same === false), same = H.cmp.filter((x) => x.same && (x.real.length || x.here.length)), unrec = H.cmp.filter((x) => x.same === null);
+      // (0.37.2, N44, N10, N12) what it went on: what wasn't recorded, what was recorded only from later on, and that
+      // it ran on the automations as they are now
+      const known = H.known || {}, late = Object.keys(known).filter((k) => known[k] === 'late'), gone = Object.keys(known).filter((k) => known[k] === 'none');
+      const names = (ks) => ks.slice(0, 4).map(nm).join(', ') + (ks.length > 4 ? ', …' : '');
+      const cover = [T('sbx_hist_approx'), gone.length ? P('sbx_hist_unrec', gone.length, { list: names(gone) }) : '', late.length ? P('sbx_hist_late', late.length, { list: names(late) }) : '', H.capped ? T('sbx_hist_capped') : ''].filter(Boolean).map((x) => `<p class="muted">${x}</p>`).join('');
       const row = (x) => {
         const f = x.first;
         if (x.kind === 'runs') return `<li class="bad">${T('sbx_hist_runs_diff', { name: nm(x.id), real: f.real ? t(f.real.t) : T('sbx_hist_never'), here: f.here ? t(f.here.t) : T('sbx_hist_never'), nr: x.real.length, nh: x.here.length })}</li>`;
         return `<li class="bad">${T('sbx_hist_state_diff', { name: nm(x.id), real: f.real ? esc(this._fmtState(x.id, f.real.s)) + ' ' + t(f.real.t) : T('sbx_hist_nothing'), here: f.here ? esc(this._fmtState(x.id, f.here.s)) + ' ' + t(f.here.t) : T('sbx_hist_nothing') })}</li>`;
       };
       return `<div class="sbhistp" role="status"><b>${P('sbx_hist_done', H.n, { from: t(H.from), to: t(H.to) })}</b>${H.cut ? ` <span class="warn">${T('sbx_hist_cut')}</span>` : ''}`
-        + (H.cmp.length ? (diff.length ? `<ul>${diff.map(row).join('')}</ul>` : `<p>${T('sbx_hist_same')}</p>`) + (same.length ? `<p class="muted">${T('sbx_hist_same_list', { list: same.map((x) => nm(x.id)).join(', ') })}</p>` : '') : `<p class="muted">${T('sbx_hist_nothing_to')}</p>`)
+        + cover
+        + (H.cmp.length ? (diff.length ? `<ul>${diff.map(row).join('')}</ul>` : unrec.length ? '' : `<p>${T('sbx_hist_same')}</p>`) + (unrec.length ? `<p class="warn">${P('sbx_hist_unrec_cmp', unrec.length, { list: names(unrec.map((x) => x.id)) })}</p>` : '') + (same.length ? `<p class="muted">${T('sbx_hist_same_list', { list: same.map((x) => nm(x.id)).join(', ') })}</p>` : '') : `<p class="muted">${T('sbx_hist_nothing_to')}</p>`)
         + '</div>';
     },
     // o.again: what was done is done again on the new one (another set of automations, the same steps)

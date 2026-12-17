@@ -50,14 +50,20 @@ where it went differently.
 - an automation has a step, a device action or a trigger the sandbox doesn't follow (a "doesn't run" about one whose
   trigger it can't follow can't be told);
 - it's about an automation or script that isn't there any more (deleted, or it couldn't be read);
-- the sandbox stopped it at its step limit (it may loop).
+- the sandbox stopped it at its step limit (it may loop);
+- it reads something it didn't capture: its state then is your home's now, not the check's (record it again to capture
+  it). What the check itself sets counts as captured. A check saved from a run captures the function's pieces and
+  anything else the run read (the sun a sun condition looks at), so this is mostly an older check's;
+- it has a step or an expectation this board doesn't know (made by a newer board, or damaged): that part is left out,
+  so it isn't the whole check;
+- a value it acts on or expects (a state, an MQTT topic or payload, an answer) was too long to keep and was cut.
 
 The problem says which. A check replays the states it captured, attributes included, as they were then: an attribute an
 entity has today doesn't creep into an old check.
 
 **Limits.** A check holds at most 100 steps, 100 expectations, 50 answers, 300 starting states and 300 pieces, and
 values of 4,000 characters. One that's bigger isn't saved cut short: the board says what's over, so you can make it
-shorter.
+shorter. A check with no steps or no expectations isn't stored at all.
 
 **Managing checks.** The function's own panel has a **Checks** tab, beside Edit and Problems
 ([the function's panel](board.md#the-functions-own-panel)): open it with **Edit** in the toolbar or the problems chip,
