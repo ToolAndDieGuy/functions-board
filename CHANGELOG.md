@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.37.0 (2026-12-16)
+## 0.37.0 (2026-12-17)
 
 **The board, rebuilt around how it is used.** Nothing changes in what it does to your home: a function is still a
 label, your automations are still Home Assistant's, and every change still goes through Home Assistant's own APIs with
