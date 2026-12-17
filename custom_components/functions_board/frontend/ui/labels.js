@@ -180,7 +180,7 @@ export const labelsPart = {
         more: btn({ kind: 'icon', act: 'lm-more', icon: 'mdi:dots-vertical', data: { lid: u.label_id }, label: T('lm_more_a', { name: u.name }) }),
       })).join('');
       // (0.37.0rc3) with the way to that page, which was only in each label's menu
-      return `<p class="vnote">${T('lm_note')} ${btn({ kind: 'text', act: 'lm-ha', icon: 'mdi:open-in-new', text: T('lm_ha') })}</p>`
+      return `<p class="vnote">${T('lm_note')}</p><p class="vnote lmha">${btn({ kind: 'text', act: 'lm-ha', icon: 'mdi:open-in-new', text: T('lm_ha') })}</p>`
         + (alikeRows ? section({ key: 'alike', title: `${T('lm_alike_title')} <span class="hhn">${nAlike}</span>`, body: `<p class="vnote">${T('lm_alike_note')}</p>` + alikeRows }) : '')
         + (unusedRows ? section({ key: 'unused', title: `${T('lm_unused_title')} <span class="hhn">${unused.length}</span>`, body: `<p class="vnote">${T('lm_unused_note')}</p>` + unusedRows }) : '')
         + section({ key: 'all', title: `${T('lm_all_title')} <span class="hhn">${use.length}</span>`, body: find + (allRows || `<p class="muted hhnone">${use.length ? T('lm_find_none') : T('lm_none')}</p>`) });

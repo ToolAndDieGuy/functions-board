@@ -9568,7 +9568,10 @@ test('0.37.0 Edit: a value changed while a save is on its way stays unsaved; wha
   await page.waitForTimeout(100);
   open(); fake.saveGate = null;
   const uid = 'fb' + K.split('.')[1];
-  const got = await until(() => el(page, (b) => (b._undoStack.length ? { draft: b._tune.cur.items[0].draft.actions[0].delay, base: b._tune.cur.items[0].base.actions[0].delay, save: b._$.drawer.querySelector('[data-act="tune-save"]').disabled } : null)), 10000).catch(() => null);
+  // (once the save has come back: what the panel holds as saved is no longer what it was; under jitter that is later,
+  // and the import's own undo step is there from the start, so the undo stack says nothing)
+  const now = () => el(page, (b) => ({ draft: b._tune.cur.items[0].draft.actions[0].delay, base: b._tune.cur.items[0].base.actions[0].delay, save: b._$.drawer.querySelector('[data-act="tune-save"]').disabled }));
+  const got = (await until(async () => { const x = await now(); return x.base.seconds !== 30 && !x.save ? x : null; }, 10000).catch(() => null)) || await now();
   const stored = Object.values(fake.autos).find((a) => a.alias === 'Race');
   check('0.37.0 the save wrote the value it had when it was pressed', !!stored && JSON.stringify(stored.actions[0].delay) === JSON.stringify({ seconds: 45 }), stored && stored.actions);
   check('0.37.0 ... and the value changed meanwhile is still a change to save, not taken for saved', !!got && JSON.stringify(got.base) === JSON.stringify({ seconds: 45 }) && JSON.stringify(got.draft) === JSON.stringify({ seconds: 50 }) && got.save === false, { got, uid });

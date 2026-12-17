@@ -397,6 +397,7 @@ Related, not in this function. Select it to add it."
           div.dbd
             div.lmbody
               p.vnote | Changes here are labels only, and each is one Undo. A label's name, icon and color are kept on Home Assistant's Labels page.
+              p.lmha.vnote
                 button.fbb.fbb-text data-act="lm-ha" type="button"
                   ha-icon icon="mdi:open-in-new"
                   span | Home Assistant's Labels page
