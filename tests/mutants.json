@@ -952,7 +952,7 @@
   "replace": "const imp = null, why = null;",
   "suite": "board-regress",
   "only": "never deletes",
-  "expect": "every shared piece is still there"
+  "expect": "0.11.0 a piece also in another function stays, and says why"
  },
  {
   "name": "restore: what's shared is turned off or deleted with the rest",
@@ -4154,7 +4154,7 @@
   "replace": "      const navBefore = this._navGen || 0, gen",
   "suite": "board-regress",
   "only": "0.22.2 two Undos",
-  "expect": "0.22.2 a second Undo while one runs does nothing"
+  "expect": "0.22.2 a second Undo while the first is writing does nothing"
  },
  {
   "name": "undo: a step refused for no snapshot is dropped (0.22.2)",
@@ -12192,8 +12192,8 @@
  {
   "name": "checks: a state never captured is read from the home now (0.37.2, N23)",
   "file": "custom_components/functions_board/frontend/lib/sandbox.js",
-  "find": "  if (unc.length) gap('uncaptured',",
-  "replace": "  if (false) gap('uncaptured',",
+  "find": "  if (unc.length) gap('uncaptured', { what: unc.slice(0, 4).join(', ') + (unc.length > 4 ? ', …' : ''), ids: unc });\n  // (every one read before the run changed it: whether it was set later or not, what it was may have decided the run)\n  return { asked: unsure, gaps, res, log: eng.log, eng, touched: [...uncaptured].sort() };",
+  "replace": "  if (false) gap('uncaptured', { what: unc.slice(0, 4).join(', ') + (unc.length > 4 ? ', …' : ''), ids: unc });\n  // (every one read before the run changed it: whether it was set later or not, what it was may have decided the run)\n  return { asked: unsure, gaps, res, log: eng.log, eng, touched: [] };",
   "suite": "sandbox",
   "expect": "N23 a state it never captured"
  },
@@ -12802,7 +12802,7 @@
   "find": "  const unc = [...new Set([...uncaptured].filter((id) => !eng.changed.has(id)).concat([...condFirst]))].sort();",
   "replace": "  const unc = [...new Set([...uncaptured].filter((id) => !eng.changed.has(id)))].sort();",
   "suite": "sandbox",
-  "expect": "R10 a state a condition read before the check set it"
+  "expect": "R10 \\.\\.\\. a number the second run doesn't move across the line"
  },
  {
   "name": "tune: the pins written with a save are those of the draft as it is by then (0.37.1, a review: R11)",

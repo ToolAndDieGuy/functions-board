@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.37.1 (2026-12-17)
+## 0.37.1 (2026-12-18)
 
 **Hardening after an outside audit of 0.37.0.** Nothing new to learn: what was there works as it says, in the cases
 where it didn't. Changes are made to the right thing, recoveries put back what they say they do, Undo is kept whenever
