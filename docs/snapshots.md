@@ -37,7 +37,9 @@ sections).
 changed since (in Home Assistant's editor, on another board, by another person), Undo says so ("changed since,
 somewhere else") and offers **Undo anyway**, rather than silently writing over that change. If it can't read something
 (the connection dropped, a time limit), it refuses rather than guess, says it couldn't tell, and offers **Undo anyway**
-the same way: a read that failed is never taken to mean "not there".
+the same way: a read that failed is never taken to mean "not there". **Undo anyway** is for that step only: if another
+change was made since the message came up, it does nothing and says so; press **Undo** again to start from what is
+the last change now.
 
 **When an Undo stops partway.** A step that made several changes is taken back one change at a time. If Home Assistant
 refuses one, the board says how far it got ("stopped after 1 of 3") and keeps the step in Undo: the changes already
@@ -46,6 +48,8 @@ taken back stay so, and pressing **Undo** again carries on with the rest. Redo w
 **When Home Assistant doesn't answer.** A change whose answer never comes (a time limit, the connection lost) may have
 been made anyway. The board reads what's there: made, it's an ordinary step you can undo; not made, nothing is
 recorded; if even that can't be read, it says it doesn't know, and keeps the step so Undo can put back what was there.
+If what's read is neither what was there nor what was asked (someone else changed it at that moment), the step is kept
+too, and Undo asks before putting anything over that change.
 
 **Whatever was changed can be undone.** A step is kept for everything the board changed, also when the work stopped
 part way: the second of three saves refused, an answer that never came, a browser tab left in the middle. What was
@@ -219,6 +223,11 @@ A few things to know:
   isn't rewritten; the result says which to fix.
 - Just before putting back, what's there now is read again. If something changed since you reviewed it, nothing is
   changed: the list is updated to how things are now, for you to look over again.
+- While it puts back, each automation, script or scene is read again just before it is written. One changed meanwhile
+  by someone else is left, and so is one that was gone when you reviewed and has been made again since (the same ID):
+  it is listed under **Not done** as made again by someone else. If it can't be read, nothing is written to it.
+- Afterwards what was written is read back. An automation given a label's new ID is compared with what was written,
+  so it isn't reported as not put back.
 
 **What was renamed since is never mistaken for something else.** An item of the snapshot that is under another
 entity ID now (renamed, while its old ID is another thing's, or moved along a chain of renames) is listed to look at,

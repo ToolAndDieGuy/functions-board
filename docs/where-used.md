@@ -61,7 +61,8 @@ the message says to open Delete again to see it as it is now. Automations and sc
 and a helper whose user couldn't be deleted stays.
 
 Every delete is an Undo step, and before the session's first change the board keeps a [snapshot](snapshots.md) that has
-everything it removes. Devices are never deleted.
+everything it removes. Devices are never deleted. If Undo makes an item again but Home Assistant refuses its labels,
+categories, name or area, Undo says what is missing and stays; **Undo** again puts back only those.
 
 ## When Edit and Versions ask
 

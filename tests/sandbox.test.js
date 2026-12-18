@@ -1614,6 +1614,17 @@ const st = (sb, id) => (sb.get(id) || {}).state;
   const h3 = sbxHistory({ [id]: [{ s: 'on', lu: 100, a: { last_triggered: null } }, { s: 'on', lu: 111, a: { last_triggered: new Date(110000).toISOString() } }, { s: 'on', lu: 112, a: { last_triggered: new Date(110000).toISOString() } }] }, { inputs: [], outputs: [], autos: [id], from: 100000, to: 120000 });
   check('0.37.1 a third review (26): a late first row\'s run in the period counts (an empty replay was "the same"); agreeing on a late one is "recorded part way", not the same; a run seen twice is one',
     h.runs[id].length === 1 && cmp.same === false && cmp2.same === null && cmp2.recorded === 'partly' && h3.runs[id].length === 1, { runs: h.runs[id], cmp, cmp2, h3: h3.runs[id] });
+  // (0.37.1, a fourth review: 26) inside the first second: a run is told by its own time, never taken for the start
+  const iso = (ms) => new Date(ms).toISOString();
+  const runAt = (ms) => sbxHistory({ [id]: [{ s: 'on', lu: ms / 1000, a: { last_triggered: iso(ms) } }] }, { inputs: [], outputs: [], autos: [id], from: 100000, to: 120000 });
+  const firsts = [100000, 100001, 100500, 101000, 101001].map((ms) => [ms, runAt(ms).runs[id].length, sbxCompare(runAt(ms), []).find((r) => r.id === id).same]);
+  const dup = sbxHistory({ [id]: [{ s: 'on', lu: 100.5, a: { last_triggered: iso(100500) } }, { s: 'on', lu: 100.6, a: { last_triggered: iso(100500) } }] }, { inputs: [], outputs: [], autos: [id], from: 100000, to: 120000 });
+  check('0.37.1 a fourth review (26): a run at the start is the one before; at +1 ms, +0.5 s, +1 s and +1.001 s it is a run of the period, and an empty replay differs (at +0.5 s it was dropped, "the same")', firsts[0][1] === 0 && firsts.slice(1).every(([, n, same]) => n === 1 && same === false) && dup.runs[id].length === 1, { firsts, dup: dup.runs[id] });
+  // an input first seen half a second in: a change, from not known (it was the start, with a last_changed ahead of it,
+  // and no change)
+  const inAt = (ms) => sbxHistory({ 'input_boolean.x': [{ s: 'on', lu: ms / 1000 }] }, { inputs: ['input_boolean.x'], outputs: [], autos: [], from: 100000, to: 120000 });
+  const i0 = inAt(100000), i5 = inAt(100500);
+  check('0.37.1 a fourth review (26): ... an input first seen at +0.5 s is a change from not known; at the start it is the start', i0.start['input_boolean.x'].state === 'on' && i0.known['input_boolean.x'] === 'yes' && !i0.steps.some((s) => s.op === 'set') && i5.start['input_boolean.x'].state === 'unknown' && i5.known['input_boolean.x'] === 'late' && i5.steps.some((s) => s.op === 'set' && s.id === 'input_boolean.x' && s.state === 'on'), { i0: i0.start, i5: { start: i5.start, steps: i5.steps } });
   // (27) an output with no rows starts unknown, not as it is today
   const h4 = sbxHistory({}, { inputs: [], outputs: ['light.out'], autos: [], from: 100000, to: 120000 });
   check('0.37.1 a third review (27): an output the recorder has nothing on starts unknown in the replay (it kept how it is today)', h4.start['light.out'] && h4.start['light.out'].state === 'unknown', h4.start);

@@ -3065,8 +3065,10 @@ export function sbxHistory(hist, o) {
   // each row's state with the attributes as they stand (a row without "a" keeps the last; "a": {} is none)
   const walk = (id, each) => { let A = {}; rows(id).forEach((r, i) => { if (r.a && typeof r.a === 'object') A = r.a; each({ t: histT(r), lc: r.lc != null ? r.lc * 1000 : histT(r), state: String(r.s), attributes: Object.assign({}, A) }, i); }); };
   const ins = new Set(o.inputs || []), outs = new Set(o.outputs || []);
-  // the start: a row at or before it (a second's slack: Home Assistant writes the start's row at the start)
-  const at0 = (x) => x.t <= o.from + 1000;
+  // the start: a row at or before it (Home Assistant writes the start's row at the start; a millisecond's slack for
+  // its time in seconds). (0.37.1, a fourth review: 26) A row later than that, even within the first second, is a
+  // change of the period, and the start isn't known (a second's slack took a change at +0.5 s for the start)
+  const at0 = (x) => x.t <= o.from + 1;
   [...ins, ...(o.outputs || []), ...(o.autos || [])].forEach((id) => {
     const r = rows(id);
     known[id] = !r.length ? 'none' : at0({ t: histT(r[0]) }) ? 'yes' : 'late';
@@ -3090,7 +3092,9 @@ export function sbxHistory(hist, o) {
     let last = null;
     // (0.37.1, a third review: 26) the first row is the run before the period only when it is at its start: a later first
     // row whose last run falls inside the period is a run of the period (it was taken as the start, and the run lost)
-    walk(id, (x, i) => { const lt = x.attributes.last_triggered; if (i === 0 && at0(x)) { last = lt; return; } if (lt && lt !== last) { const t = Date.parse(lt); if (t > o.from && t <= until) out.push({ t }); } last = lt; });
+    // (0.37.1, a fourth review: 26) told by the run's own time: a last_triggered inside the period is a run of it,
+    // whichever row carries it; one before it is the run before; the same time again is the same run
+    walk(id, (x) => { const lt = x.attributes.last_triggered; if (lt && lt !== last) { const t = Date.parse(lt); if (t > o.from && t <= until) out.push({ t }); } last = lt; });
     runs[id] = out;
   });
   let tAt = o.from;

@@ -199,6 +199,26 @@ saved check, which automations are on, what uses something) says what it couldn'
 - **Releasing by hand from `main`** now needs Validate to have passed on that commit, as from a branch.
 - **Template Studio** could give a new helper's label and spec to an older sensor of the same name when Home Assistant
   registered the new one late. It now waits for the entity the new helper's own setup made, and says so.
+- **Undo anyway** acts only on the step it was offered for. If another change was made while Undo was checking, or after
+  the message came up, it now does nothing and says so. Before, it undid whatever was the last change by then,
+  without checking that one.
+- **Putting a snapshot back no longer writes over an automation, script or scene someone made again meanwhile.** One
+  that was gone when you reviewed is made again only if it is still gone. If it can't tell, nothing is written.
+- **A helper's settings whose save got no answer**, read back as neither what was there nor what was asked (someone
+  else's change), no longer lets Undo put the old settings over theirs: Undo asks first.
+- **Undo of a delete that couldn't put back the labels** (or categories, name, area) no longer says "Undone". It says
+  what is missing, and Undo again puts back only those, without making the automation a second time.
+- **Putting a snapshot back with a label made again under a new ID** no longer reports the automations that name it
+  as not put back: it reads them back against what it wrote.
+- **Save over a version**: if the disk refuses the copy an older version of Functions Board reads, the save is undone
+  and says it wasn't saved. If even that is refused, it says so and asks you to restart before going back to an older
+  board. Coming back from 0.37.0 after that, the version opens with its own contents.
+- **Checks kept in a layout from before 0.14** are no longer dropped when the function already has checks of its own
+  (a backup put back): the ones not there yet are added, once.
+- **A saved check whose trigger depends on a state it didn't capture** (a "from", a number crossing a line, a state set
+  to what it may be already) is unsure, whatever that state is now. Trying one other value missed most of them.
+- **A replay from history** no longer takes a run or a change within the first second for how things were at the
+  start: it is replayed as a change, and the start is not known.
 
 ### Changed
 - **Putting a snapshot back, or making a version active, in part.** When something can't be done the result is a list
