@@ -4150,8 +4150,8 @@
  {
   "name": "undo: busy only after the step's check (0.22.2)",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "      this._undoBusy = true; this._renderUndo();\n      const navBefore = this._navGen || 0, gen",
-  "replace": "      const navBefore = this._navGen || 0, gen",
+  "find": "      this._undoBusy = true; this._renderUndo();\n      if (anyway) this._confirmStep = true;",
+  "replace": "      if (anyway) this._confirmStep = true;",
   "suite": "board-regress",
   "only": "0.22.2 two Undos",
   "expect": "0.22.2 a second Undo while the first is writing does nothing"
@@ -11802,18 +11802,10 @@
  {
   "name": "restore: a write isn't asked whether what it goes over is still there (0.37.1, N38)",
   "file": "custom_components/functions_board/frontend/lib/restore.js",
-  "find": "      if (ctx.still && s.now && (CONFIGS.has(s.kind) || s.kind === 'helper') && !(await ctx.still(s))) throw",
-  "replace": "      if (false && ctx.still && s.now && (CONFIGS.has(s.kind) || s.kind === 'helper') && !(await ctx.still(s))) throw",
+  "find": "      if (ctx.still && over && !(await ctx.still(s))) throw",
+  "replace": "      if (false && ctx.still && over && !(await ctx.still(s))) throw",
   "suite": "restore",
   "expect": "N38 a config changed since the plan read it is not written over"
- },
- {
-  "name": "restore: one made again is asked what it goes over (0.37.1, N38)",
-  "file": "custom_components/functions_board/frontend/lib/restore.js",
-  "find": "      if (ctx.still && s.now && (CONFIGS.has(s.kind)",
-  "replace": "      if (ctx.still && (CONFIGS.has(s.kind)",
-  "suite": "restore",
-  "expect": "N38 ... asked only of what was there to go over"
  },
  {
   "name": "homesnap: one switched off in the registry isn't read (0.37.1, N47)",
@@ -13081,8 +13073,8 @@
  {
   "name": "recorder: setup-flow settings written with the answer lost leave no step (0.37.1, a third review: 14)",
   "file": "custom_components/functions_board/frontend/lib/recorder.js",
-  "find": "      if (!unsure(e)) throw e;\n      let now = NOTHING;\n      try { now = await values(); }",
-  "replace": "      throw e;\n      let now = NOTHING;\n      try { now = await values(); }",
+  "find": "      if (!unsure(e)) throw e;\n      // answers never built",
+  "replace": "      throw e;\n      // answers never built",
   "suite": "recorder",
   "expect": "settings written but the answer lost: a step"
  },
