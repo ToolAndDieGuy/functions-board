@@ -263,7 +263,10 @@ export async function restoreApply(steps, w, ctx = {}) {
         continue;
       }
       // (0.37.1, N38) ctx.still(step): is what this goes over still what the plan read? No: it isn't written
-      if (ctx.still && s.now && (CONFIGS.has(s.kind) || s.kind === 'helper') && !(await ctx.still(s))) throw Object.assign(new Error('changed since it was reviewed'), { code: 'stale' });
+      // (0.37.1, a fourth review: 03) and one the plan found gone is made again only where it is gone still: made again
+      // since by someone else (the same id), it is left, and what needs it is held (it was saved over theirs)
+      const over = s.now ? (CONFIGS.has(s.kind) || s.kind === 'helper') : (CONFIGS.has(s.kind) && s.how !== 'delete');
+      if (ctx.still && over && !(await ctx.still(s))) throw s.now ? Object.assign(new Error('changed since it was reviewed'), { code: 'stale' }) : Object.assign(new Error('made again by someone else since it was reviewed, so it was left'), { code: 'taken' });
       if (s.kind === 'label') {
         const fields = { name: t.name, icon: t.icon || null, color: t.color || null, description: t.description || null };
         if (s.how === 'make') labels[id] = (await w.registry('label', 'create', fields)).label_id;

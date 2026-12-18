@@ -4012,13 +4012,17 @@ export class FunctionsBoard extends HTMLElement {
     }
     async _undo() { await this._step(this._undoStack, this._redoStack, 'undo'); }
     async _redo() { await this._step(this._redoStack, this._undoStack, 'redo'); }
-    async _step(from, to, dir) {
+    async _step(from, to, dir, anyway) {
       if (this._undoBusy) return;
       const st = from[from.length - 1];
       if (!st) return;
+      // (0.37.1, a fourth review: 12) Undo anyway goes with the step it was offered for, as history was then: another
+      // step on top, or one added since, and it does nothing (it took whatever was on top, unchecked)
+      if (anyway && (st !== anyway.st || (this._histGen || 0) !== anyway.gen)) { this._toast(T('undo_moved_on', { text: anyway.st.text })); return; }
       // busy from the first await (0.22.2): a second Undo while the step's check reads Home Assistant took the same
       // step again and dropped the one under it
       this._undoBusy = true; this._renderUndo();
+      if (anyway) this._confirmStep = true;
       const navBefore = this._navGen || 0, gen = this._histGen || 0;
       // (0.37.1, a third review: 12) still the step on top, with nothing new in history since it was picked
       const current = () => from[from.length - 1] === st && (this._histGen || 0) === gen;
@@ -4028,9 +4032,11 @@ export class FunctionsBoard extends HTMLElement {
           // ahead on a guess could put back something over a change made elsewhere
           let ok = true, why = null;
           try { ok = await st.check(dir); } catch (e) { ok = false; why = e; }
+          // (0.37.1, a fourth review: 12) a step that gave way while its check ran offers nothing to do anyway
+          if (!ok && !current()) { this._toast(T('undo_moved_on', { text: st.text })); return; }
           if (!ok) {
             const msg = why ? T('undo_cant_check', { text: st.text, message: errText(why) }) : T('changed_since_somewhere_else', { text: st.text });
-            this._toast(msg, [{ text: dir === 'undo' ? T('undo_anyway') : T('redo_anyway'), fn: () => { this._confirmStep = true; this._step(from, to, dir).finally(() => { this._confirmStep = false; }); } }]);
+            this._toast(msg, [{ text: dir === 'undo' ? T('undo_anyway') : T('redo_anyway'), fn: () => this._step(from, to, dir, { st, gen }) }]);
             return;
           }
         }
@@ -4049,7 +4055,7 @@ export class FunctionsBoard extends HTMLElement {
           if (e && e.partial && e.partial.done) this._toast(T('undo_partial', { dir: dir === 'undo' ? T('undo') : T('redo'), text: st.text, done: e.partial.done, n: e.partial.n, message: errText(e) }));
           else this._toast(T('could_not', { dir, text: st.text, message: errText(e) }) + (st.resumable ? ' ' + T('undo_again') : ''));
         }
-      } finally { this._undoBusy = false; this._renderUndo(); }
+      } finally { this._undoBusy = false; if (anyway) this._confirmStep = false; this._renderUndo(); }
       this._renderList();
       // show the function the step changed (or what remains), unless the user navigated elsewhere while it ran
       if ((this._navGen || 0) === navBefore) {

@@ -13455,5 +13455,92 @@
   "replace": "          if [ \"${{ github.event_name }}\" = \"workflow_dispatch\" ] && [ \"${{ github.ref }}\" != \"refs/heads/main\" ]; then\n            passed=",
   "suite": "static",
   "expect": "release.yml: by hand"
+ },
+ {
+  "name": "undo: Undo anyway does whatever step is on top (0.37.1, a fourth review: 12)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      if (anyway && (st !== anyway.st || (this._histGen || 0) !== anyway.gen)) { this._toast(T('undo_moved_on', { text: anyway.st.text })); return; }",
+  "replace": "      if (false) { this._toast(T('undo_moved_on', { text: anyway.st.text })); return; }",
+  "suite": "board-regress",
+  "only": "a fourth review: Undo anyway",
+  "expect": "0.37.1 a fourth review \\(12\\): undo: a button offered before a step was added does nothing"
+ },
+ {
+  "name": "undo: a step that gave way offers Undo anyway (0.37.1, a fourth review: 12)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "          if (!ok && !current()) { this._toast(T('undo_moved_on', { text: st.text })); return; }",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "a fourth review: Undo anyway",
+  "expect": "0.37.1 a fourth review \\(12\\): undo: a step that gave way while its check ran offers no"
+ },
+ {
+  "name": "undo: Undo anyway checks again and does nothing (0.37.1, a fourth review: 12)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "fn: () => this._step(from, to, dir, { st, gen }) }",
+  "replace": "fn: () => this._step(from, to, dir) }",
+  "suite": "board-regress",
+  "only": "a fourth review: Undo anyway",
+  "expect": "0.37.1 a fourth review \\(12\\): undo: with nothing added"
+ },
+ {
+  "name": "recorder: a lost answer's step stands for the value found (0.37.1, a fourth review: 14)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "      step.after = asked;\n      this._push(step);",
+  "replace": "      step.after = got || asked;\n      this._push(step);",
+  "suite": "recorder",
+  "expect": "0.37.1 a fourth review \\(14\\): the answer lost and another editor's value read back: not known, and Undo's check refuses$"
+ },
+ {
+  "name": "recorder: answers never built count as sent (0.37.1, a fourth review: 14)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "      if (sent === undefined) throw e;\n",
+  "replace": "",
+  "suite": "recorder",
+  "expect": "0.37.1 a fourth review \\(14\\): the form never opened"
+ },
+ {
+  "name": "recorder: a form's answers aren't kept as sent (0.37.1, a fourth review: 14)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "    const send = typeof body === 'function' ? (schema) => (sent = body(schema)) : body;",
+  "replace": "    const send = body;",
+  "suite": "recorder",
+  "expect": "0.37.1 a fourth review \\(14\\): the answer lost and another editor's value read back: not known, and Undo's check refuses \\(answers built from the form\\)"
+ },
+ {
+  "name": "restore: one found gone is made again without looking (0.37.1, a fourth review: 03)",
+  "file": "custom_components/functions_board/frontend/lib/restore.js",
+  "find": "      const over = s.now ? (CONFIGS.has(s.kind) || s.kind === 'helper') : (CONFIGS.has(s.kind) && s.how !== 'delete');",
+  "replace": "      const over = s.now ? (CONFIGS.has(s.kind) || s.kind === 'helper') : false;",
+  "suite": "board-regress",
+  "only": "a fourth review: putting a snapshot back",
+  "expect": "0.37.1 a fourth review \\(03\\): one made again by another person while it ran is kept"
+ },
+ {
+  "name": "restore: a config there now counts as still gone (0.37.1, a fourth review: 03)",
+  "file": "custom_components/functions_board/frontend/ui/snaps.js",
+  "find": "          await this._api('GET', `config/${st.kind}/config/${encodeURIComponent(t.id)}`, undefined, { optional: 'looked for just before making it again; not there is the answer hoped for' });\n          return false;",
+  "replace": "          await this._api('GET', `config/${st.kind}/config/${encodeURIComponent(t.id)}`, undefined, { optional: 'looked for just before making it again; not there is the answer hoped for' });\n          return true;",
+  "suite": "board-regress",
+  "only": "a fourth review: putting a snapshot back",
+  "expect": "0.37.1 a fourth review \\(03\\): one made again by another person while it ran is kept"
+ },
+ {
+  "name": "restore: a look that fails counts as still gone (0.37.1, a fourth review: 03)",
+  "file": "custom_components/functions_board/frontend/ui/snaps.js",
+  "find": "        } catch (e) { if (!isNotFound(e)) throw e; }\n        const reg = await this._ws({ type: 'config/entity_registry/list' });",
+  "replace": "        } catch (e) { }\n        const reg = await this._ws({ type: 'config/entity_registry/list' });",
+  "suite": "board-regress",
+  "only": "a fourth review: putting a snapshot back",
+  "expect": "0.37.1 a fourth review \\(03\\): a look for it that fails makes nothing"
+ },
+ {
+  "name": "restore: the registry isn't looked at for one found gone (0.37.1, a fourth review: 03)",
+  "file": "custom_components/functions_board/frontend/ui/snaps.js",
+  "find": "        return !sameIdentity(reg, st.kind, platformOf(st.kind), String(t.id)).length;",
+  "replace": "        return true;",
+  "suite": "board-regress",
+  "only": "a fourth review: putting a snapshot back",
+  "expect": "0.37.1 a fourth review \\(03\\): \\.\\.\\. no config yet but an entity made from its id"
  }
 ]

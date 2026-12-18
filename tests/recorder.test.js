@@ -350,6 +350,36 @@ function home() {
     let said = 'none';
     try { await r.flowWrite('e1', { a: 5 }); } catch (e) { said = e.code; }
     check('0.37.1 a third review: the answer lost and the read after failing: a step, and not known (said)', said === 'unknown_outcome' && r.steps.length === 1, { said, steps: r.steps.length });
+    // (0.37.1, a fourth review: 14) read back now, the write landed: Undo's check holds, and Undo puts back what was there
+    h.fails = false;
+    const ok = await r.unchanged('undo');
+    check('0.37.1 a fourth review (14): the answer lost, the read failing, then read as asked: Undo may go ahead', ok === true, { ok, values: h.values });
+  }
+  // (0.37.1, a fourth review: 14) the answer lost while another editor saved a third value: not the request, so
+  // automatic Undo is refused (it put 1 back over the other editor's 3)
+  for (const fn of [false, true]) {
+    const h = { values: { a: 1, b: 2 } };
+    let calls = 0;
+    const w = {
+      flowRead: async () => ({ values: Object.assign({}, h.values) }),
+      flowWrite: async (id, body) => { const v = typeof body === 'function' ? body([{ name: 'a' }, { name: 'b' }]) : body; if (++calls === 1) { h.values = { a: 3, b: 2 }; throw Object.assign(new Error('time out'), { code: 'timeout' }); } Object.assign(h.values, v); return {}; },
+    };
+    const r = new Recorder(w, {});
+    let said = 'none';
+    try { await r.flowWrite('e1', fn ? () => ({ a: 2 }) : { a: 2 }); } catch (e) { said = e.code; }
+    const ok = await r.unchanged('undo');
+    const how = fn ? ' (answers built from the form)' : '';
+    check('0.37.1 a fourth review (14): the answer lost and another editor\'s value read back: not known, and Undo\'s check refuses' + how, said === 'unknown_outcome' && r.steps.length === 1 && ok === false && h.values.a === 3, { said, ok, values: h.values, after: r.steps[0] && r.steps[0].after });
+    // the request as it was: the step stands for 2
+    check('0.37.1 a fourth review (14): ... the step stands for what was asked, never for what was found' + how, !!r.steps[0] && r.steps[0].after.a === 2 && r.steps[0].after.b === 2, r.steps[0] && r.steps[0].after);
+  }
+  {
+    // answers never built (the form didn't open): nothing was sent, no step
+    let reads = 0;
+    const r = new Recorder({ flowRead: async () => { if (++reads > 1) throw new Error('no answer'); return { values: { a: 1 } }; }, flowWrite: async () => { throw Object.assign(new Error('time out'), { code: 'timeout' }); } }, {});
+    let said = 'none';
+    try { await r.flowWrite('e1', () => ({ a: 2 })); } catch (e) { said = e.code; }
+    check('0.37.1 a fourth review (14): the form never opened (no answers built), the read after failing too: the error, no step', said === 'timeout' && r.steps.length === 0, { said, steps: r.steps.length });
   }
 })();
 
