@@ -11373,6 +11373,94 @@ test('0.37.1 a fourth review: an Undo that made a deleted item again but not its
   check('0.37.1 a fourth review (11): ... Undo again puts back its labels, made once in all (it was made a second time), and goes to Redo', ((fake.entities.get(K) || {}).labels || []).includes(garage) && posts() === 1 && /Delete/.test(st2.redo[st2.redo.length - 1] || ''), { posts: posts(), st2, labels: (fake.entities.get(K) || {}).labels });
   await ctx.close();
 });
+// (0.37.1, a fifth review: 11) a delete's Undo that made the automation again but not its labels: what Undo made is
+// read at once, and Undo again and Redo compare with that, never with what is there by then. (A) its config edited
+// between the two Undos: Undo asks; with Undo anyway the labels go back, and ordinary Redo asks too (it deleted the
+// other editor's config). (B) its name and icon set by someone else: kept (they were cleared). (C) its entry found too
+// late to put the labels on: not "Undone", and Undo again puts them back, made once in all
+test('0.37.1 a fifth review: Undo again after a delete made again keeps what others changed between, and Redo never deletes it', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  const garage = await openFn(page, /garage/i);
+  page.allowFail = [/automation\/config/, /invalid_format/, /entity_registry/];
+  const K = 'automation.garage_left_open', CID = '2002';
+  const orig = fake.api.bind(fake), cfg0 = JSON.parse(JSON.stringify(fake.autos[CID]));
+  const del = async () => {
+    await el(page, (b, k) => { b._store.changed('reg'); b._store.changed('cfg:'); return b._reload(); }, K);
+    await fake.idle(200);
+    await el(page, (b, k) => b._deleteItemDialog(k), K);
+    await fbq(page, '.modal [data-act="del-go"]').waitFor({ timeout: 10000 });
+    await fbq(page, '.modal [data-act="del-go"]').click();
+    await until(() => (!fake.autos[CID] ? true : null), 10000);
+    await stepNamed(page, /Delete/);
+  };
+  const stacks = () => el(page, (b) => ({ undo: b._undoStack.map((x) => x.text), redo: b._redoStack.map((x) => x.text) }));
+  const posts = (n) => fake.calls.slice(n).filter((c) => c.kind === 'api' && c.method === 'POST' && c.path === 'config/automation/config/' + CID).length;
+  const dels = (n) => fake.calls.slice(n).filter((c) => c.kind === 'api' && c.method === 'DELETE' && c.path === 'config/automation/config/' + CID).length;
+  const labels = () => ((fake.entities.get(K) || {}).labels || []);
+  const refuseOnce = () => { fake.faults = [{ how: 'refuse', on: (k, m) => k === 'ws' && m.type === 'config/entity_registry/update', times: 1, code: 'invalid_format', message: 'Not now' }]; };
+  const anyway = () => el(page, async (b) => { const a = (b._toastActs || []).find((x) => /anyway/i.test(x.text)); if (a) await a.fn(); return !!a; });
+  const toast = () => el(page, (b) => b._$.toast.textContent);
+
+  // (A) its config edited between the two Undos
+  await del();
+  let n = fake.calls.length;
+  refuseOnce();
+  await el(page, (b) => b._undo());
+  await toastSaid(page, /weren't put back/);
+  fake.faults = [];
+  await orig('POST', 'config/automation/config/' + CID, Object.assign({}, fake.autos[CID], { alias: 'New configuration by other editor' }));
+  await fake.idle(200);
+  await el(page, (b) => b._undo());
+  const askedA = await toastSaid(page, /changed since|somewhere else/);
+  check('0.37.1 a fifth review (11A): its config edited between the two Undos: Undo asks, and puts nothing back', !!askedA && !labels().includes(garage) && (await stacks()).redo.length === 0, { askedA, labels: labels() });
+  const tookA = await anyway();
+  await until(() => (labels().includes(garage) ? true : null), 10000).catch(() => {});
+  await until(() => el(page, (b) => b._redoStack.length || null), 10000).catch(() => {});
+  check('0.37.1 a fifth review (11A): ... Undo anyway puts back the labels, and the other editor\'s config stays (Undo made it once)', tookA && labels().includes(garage) && fake.autos[CID] && fake.autos[CID].alias === 'New configuration by other editor' && posts(n) === 1, { labels: labels(), alias: fake.autos[CID] && fake.autos[CID].alias, posts: posts(n) });
+  await el(page, (b) => b._redo());
+  const askedRedo = await toastSaid(page, /changed since|somewhere else|edited/);
+  check('0.37.1 a fifth review (11A): ... ordinary Redo asks and deletes nothing (it deleted the other editor\'s config)', !!askedRedo && dels(n) === 0 && !!fake.autos[CID], { askedRedo, dels: dels(n) });
+  await el(page, (b) => { b._undoStack = []; b._redoStack = []; });
+  await orig('POST', 'config/automation/config/' + CID, cfg0);
+  await fake.idle(200);
+
+  // (B) its name and icon set by someone else between the two Undos
+  await del();
+  n = fake.calls.length;
+  refuseOnce();
+  await el(page, (b) => b._undo());
+  await toastSaid(page, /weren't put back/);
+  fake.faults = [];
+  await ws(page, { type: 'config/entity_registry/update', entity_id: K, name: 'Other editor', icon: 'mdi:alarm' });
+  await fake.idle(200);
+  await el(page, (b) => b._undo());
+  const askedB = await toastSaid(page, /changed since|somewhere else/);
+  const tookB = await anyway();
+  await until(() => (labels().includes(garage) ? true : null), 10000).catch(() => {});
+  const eB = fake.entities.get(K) || {};
+  check('0.37.1 a fifth review (11B): its name and icon set by someone else: Undo asks, and Undo anyway puts the labels back and keeps their name and icon (it cleared them)', !!askedB && tookB && labels().includes(garage) && eB.name === 'Other editor' && eB.icon === 'mdi:alarm' && posts(n) === 1, { askedB, name: eB.name, icon: eB.icon, labels: labels(), posts: posts(n) });
+  await el(page, (b) => { b._undoStack = []; b._redoStack = []; });
+  await ws(page, { type: 'config/entity_registry/update', entity_id: K, name: null, icon: null });
+
+  // (C) its entry found too late to put the labels on (the gateway's look ran out of time)
+  await del();
+  n = fake.calls.length;
+  await el(page, (b) => { const f = b._w.find.bind(b._w); let once = true; b._w.find = async (...a) => { if (once) { once = false; return null; } return f(...a); }; });
+  await el(page, (b) => b._undo());
+  const lateC = await toastSaid(page, /registered|Not put back/);
+  const stC = await stacks();
+  check('0.37.1 a fifth review (11C): found too late for its labels: not "Undone" (it said so, and went to Redo), and it stays to undo again', !!lateC && !labels().includes(garage) && /Delete/.test(stC.undo[stC.undo.length - 1] || '') && !stC.redo.length, { lateC, stC, labels: labels() });
+  await el(page, (b) => b._undo());
+  await until(() => (labels().includes(garage) ? true : null), 10000).catch(() => {});
+  await until(() => el(page, (b) => b._redoStack.length || null), 10000).catch(() => {});
+  check('0.37.1 a fifth review (11C): ... Undo again puts the labels back, made once in all, and goes to Redo', labels().includes(garage) && posts(n) === 1 && (await stacks()).redo.length === 1, { labels: labels(), posts: posts(n), st: await stacks() });
+  // the control: nothing changed between, so ordinary Redo deletes it, once
+  await el(page, (b) => b._redo());
+  await until(() => (!fake.autos[CID] ? true : null), 10000).catch(() => {});
+  check('0.37.1 a fifth review (11C): ... and with nothing changed since, ordinary Redo deletes it again', !fake.autos[CID] && dels(n) === 1, { dels: dels(n), toast: await toast() });
+  await ctx.close();
+});
 test('0.37.1 a third review: a history step whose check is still being read gives way to a step added meanwhile', async ({ browser, fake }) => {
   const { ctx, page } = await imported(browser);
   await openFn(page, /garage/i);
