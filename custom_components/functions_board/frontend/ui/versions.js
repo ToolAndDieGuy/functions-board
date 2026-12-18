@@ -874,19 +874,21 @@ export const versionsPart = {
       }
       let readNow = null;
       // what was added since: per-item choice (turn off, remove from function leaving on/as is, or delete)
-      // (0.37.1, a review: R2) done only to the thing the review listed: what has its entity id now is read again,
-      // and one that isn't it (renamed, deleted, another made under its id) is left alone and said
+      // (0.37.1, a review: R2) done only to the thing the review listed: what has its entity id now is read again just
+      // before (`_verExtraStill`), and one that isn't it (renamed, deleted, another made under its id) is left alone
+      // and said; what's done next acts on that read
       for (const k of plan.added) {
         const dom = k.split('.')[0];
         const act = choices.get(k) || (dom === 'automation' ? 'off' : 'leave');
-        const want = (plan.addedWho || {})[k], e = reg && reg.find((x) => x.entity_id === k);
-        if (want && !(e && e.platform === want[0] && String(e.unique_id) === String(want[1]))) { fail(this._boxName(k), T('ver_added_moved'), 'not'); continue; }
+        const want = (plan.addedWho || {})[k], seen = {};
+        let e = reg && reg.find((x) => x.entity_id === k);
         try {
           // (0.37.1, a second review: B2) read again just before: still the thing reviewed, with its labels and its
           // config as reviewed, and (to be turned off or deleted) still used by nothing outside the function; a read
           // that fails is not known, and nothing is done to it
-          const why2 = await this._verExtraStill(k, (plan.extra || {})[k]);
+          const why2 = await this._verExtraStill(k, (plan.extra || {})[k], true, seen);
           if (why2) { fail(this._boxName(k), why2, 'not'); continue; }
+          if ('e' in seen) e = seen.e;
           if (act !== 'leave') {
             if (!readNow) readNow = await this._impactRead(false);
             const mineNow = this._verMembers(label), shared = this._sharedWhy({ id: k }, label, mineNow, this._impactFor(readNow, [k], new Set(mineNow)));
@@ -1029,9 +1031,11 @@ export const versionsPart = {
     },
     // ... and whether it still is, read now, just before something is done to it: '' when it is, else why it is left
     // (another thing under its entity id, in another function or taken out of this one since, edited since)
-    async _verExtraStill(k, want, cfgToo = true) {
+    // (`seen.e`: the entry read, the one what's done next acts on)
+    async _verExtraStill(k, want, cfgToo = true, seen = {}) {
       if (!want) return '';
       const e = await this._verAsk((o) => this._ws({ type: 'config/entity_registry/get', entity_id: k }, o));
+      seen.e = e;
       if (want.who && !(e && e.platform === want.who[0] && String(e.unique_id) === String(want.who[1]))) return T('ver_added_moved');
       if (canon(e ? [...(e.labels || [])].sort() : []) !== canon(want.labels)) return T('ver_added_relabelled');
       if (cfgToo && want.cfg !== undefined && (await this._verExtra(k, e)).cfg !== want.cfg) return T('ver_added_edited');

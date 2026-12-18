@@ -11646,7 +11646,7 @@
   "find": "(list || []).filter((l) => !dead.has(l)).map((l) => labels[l] || l);",
   "replace": "(list || []).map((l) => labels[l] || l);",
   "suite": "restore",
-  "expect": "N08 ... and the label is put on nothing"
+  "expect": "N08 ... and a step without its dependencies still gets no label that wasn't made"
  },
  {
   "name": "restore: an id taken when a helper is given it back isn't held against what names it (0.37.1, N49)",
@@ -12704,13 +12704,13 @@
   "expect": "what uses it can't all be read"
  },
  {
-  "name": "versions: something added since is deleted by its entity id (0.37.1, a review: R2)",
+  "name": "versions: something added since is taken for the reviewed one whatever has its entity id (0.37.1, a review: R2)",
   "file": "custom_components/functions_board/frontend/ui/versions.js",
-  "find": "        if (want && !(e && e.platform === want[0] && String(e.unique_id) === String(want[1]))) { fail(this._boxName(k), T('ver_added_moved'), 'not'); continue; }",
+  "find": "      if (want.who && !(e && e.platform === want.who[0] && String(e.unique_id) === String(want.who[1]))) return T('ver_added_moved');",
   "replace": "",
   "suite": "board-regress",
   "only": "something added since is deleted",
-  "expect": "what has its entity id by then isn't deleted"
+  "expect": "... and it is said: left, as it isn't what was reviewed"
  },
  {
   "name": "restore: a step whose prerequisite was left unticked is carried out (0.37.1, a review: R5)",

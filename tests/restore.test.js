@@ -329,6 +329,12 @@ function pretendWriter(o = {}) {
   const entCall = w8.calls.find((c) => c[0] === 'registry' && c[1] === 'entity');
   check('N08 the label not made: the configs that name it are not saved with a label that isn\'t there, and are said', r8.held.map((h) => h.key).sort().join() === 'automation:automation.labelled,automation:automation.quiet' && !w8.calls.some((c) => c[0] === 'saveConfig'), { held: r8.held, calls: w8.calls.map((c) => c.slice(0, 3)) });
   check('N08 ... and the label is put on nothing (the entity keeps the labels that are there)', !entCall || !(entCall[3].labels || []).includes('garage'), entCall);
+  // a step handed over without its dependencies worked out still gets no label that wasn't made
+  const bare = restorePlan(target, now).map((s) => { const c = Object.assign({}, s); delete c.labelNeeds; return c; });
+  const w8b = pretendWriter({ fail: (op, a) => op === 'registry' && a[0] === 'label' && a[1] === 'create' });
+  await restoreApply(bare, w8b, { readConfig: async () => same.cfg });
+  const entBare = w8b.calls.find((c) => c[0] === 'registry' && c[1] === 'entity');
+  check('N08 ... and a step without its dependencies still gets no label that wasn\'t made', !entBare || !(entBare[3].labels || []).includes('garage'), entBare);
 })();
 
 // 0.37.1 (N38): a write is made only over what the plan read. ctx.still(step) says whether it still is.
