@@ -1512,6 +1512,12 @@ const st = (sb, id) => (sb.get(id) || {}).state;
   const r10 = { id: 'n10', at: 1000, start: { 'switch.s': { state: 'off' } }, steps: [{ op: 'set', id: 'switch.s', state: 'on' }, { op: 'set', id: 'light.a', state: 'off' }], expect: [{ k: 'ran', id: 'automation.r10' }] };
   const o10 = (live) => ({ states: { 'switch.s': S('off'), 'light.a': S(live) }, items: [{ id: 'automation.r10', cfg: { triggers: [{ trigger: 'state', entity_id: 'switch.s', to: 'on' }], conditions: [{ condition: 'state', entity_id: 'light.a', state: 'on' }], actions: [] } }], tz: TZ, tpl: async () => ({ ok: false, err: 'none' }), name: (x) => x, condText: () => '' });
   const r10on = await lib.runCheck(lib.cleanCheck(r10), o10('on')), r10off = await lib.runCheck(lib.cleanCheck(r10), o10('off'));
+  // (0.37.1, a third review) a value the second run's turn doesn't move across the line (7 then 8, above 5): the
+  // condition's own read before the check set it still makes it unsure, where running it again shows nothing
+  const r10n = { id: 'n10n', at: 1000, start: { 'switch.s': { state: 'off' } }, steps: [{ op: 'set', id: 'switch.s', state: 'on' }, { op: 'set', id: 'sensor.t', state: '3' }], expect: [{ k: 'ran', id: 'automation.r10n' }] };
+  const o10n = { states: { 'switch.s': S('off'), 'sensor.t': S('7') }, items: [{ id: 'automation.r10n', cfg: { triggers: [{ trigger: 'state', entity_id: 'switch.s', to: 'on' }], conditions: [{ condition: 'numeric_state', entity_id: 'sensor.t', above: 5 }], actions: [] } }], tz: TZ, tpl: async () => ({ ok: false, err: 'none' }), name: (x) => x, condText: () => '' };
+  const r10n1 = await lib.runCheck(lib.cleanCheck(r10n), o10n);
+  check('R10 ... a number the second run doesn\'t move across the line: still unsure, by the condition\'s read before the check set it', !r10n1.ok && r10n1.gaps.some((g) => g.why === 'uncaptured' && (g.ids || []).includes('sensor.t')), r10n1.gaps);
   check('R10 a state a condition read before the check set it: unsure, the home on or off (it passed, with the light on now)', !r10on.ok && !r10off.ok && [r10on, r10off].every((r) => r.gaps.some((g) => g.why === 'uncaptured' && g.ids.includes('light.a'))), { on: [r10on.ok, r10on.gaps], off: [r10off.ok, r10off.gaps] });
   // (N11) whole states: a set marked whole replaces its attributes
   const whole = lib.cleanCheck({ id: 'n5', at: 1000, start: { 'light.c': { state: 'on', attributes: { brightness: 9 } } }, steps: [{ op: 'set', id: 'light.c', state: 'off', attrs: {}, whole: true }], expect: [{ k: 'state', id: 'light.c', state: 'off' }] });

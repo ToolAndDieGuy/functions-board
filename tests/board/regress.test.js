@@ -4482,8 +4482,20 @@ test('0.22.2 two Undos at once take back two steps, each once', async ({ browser
     await Promise.all([b._undo(), b._undo()]);
     const afterBoth = { undo: b._undoStack.map((x) => x.text), redo: b._redoStack.map((x) => x.text) };
     await b._undo();
-    return { log, afterBoth, undo: b._undoStack.map((x) => x.text), redo: b._redoStack.map((x) => x.text) };
+    const afterA = { undo: b._undoStack.map((x) => x.text), redo: b._redoStack.map((x) => x.text) };
+    // (0.37.1) the second Undo after the first's check, while its write runs: the step on top is then another one,
+    // so only Undo being busy keeps it from starting
+    const wlog = [];
+    const slow = (name) => ({ text: name, label: b._data.ui.current, undo: async () => { wlog.push('undo ' + name); await new Promise((ok) => setTimeout(ok, 200)); }, redo: async () => {} });
+    b._undoStack = [slow('C'), slow('D')]; b._redoStack = [];
+    const first = b._undo();
+    await new Promise((ok) => setTimeout(ok, 50));
+    await Promise.all([first, b._undo()]);
+    const writing = { log: wlog, undo: b._undoStack.map((x) => x.text), redo: b._redoStack.map((x) => x.text) };
+    b._undoStack = []; b._redoStack = [];
+    return { log, afterBoth, writing, ...afterA };
   });
+  check('0.22.2 a second Undo while the first is writing does nothing: D undone, C still there', r.writing && r.writing.log.join() === 'undo D' && r.writing.undo.join() === 'C' && r.writing.redo.join() === 'D', r);
   check('0.22.2 a second Undo while one runs does nothing: B undone once, A still there', r.afterBoth.undo.join() === 'A' && r.afterBoth.redo.join() === 'B', r);
   check('0.22.2 ... and the next Undo takes A back', r.log.join() === 'undo B,undo A' && r.undo.length === 0 && r.redo.join() === 'B,A', r);
   check('0.22.2 two Undos: no errors', page.logs.length === 0, page.logs);
