@@ -11458,3 +11458,98 @@ test('0.37.1 a third review: a new template helper registered late never gives i
   check('0.37.1 a third review (18): ... once registered, the new one gets them, and the older one still has none', got === true && !old2.includes(garage), { NEW, got, old2 });
   await ctx.close();
 });
+
+// ---- 0.37.1, a third review of the release: writes and their results
+test('0.37.1 a third review: a lost answer to turning some on still turns the rest off, and success is every one as asked', async ({ browser, fake }) => {
+  fake.store.mode = 'full';
+  const { ctx, page } = await imported(browser);
+  await openFn(page, /garage/i);
+  const A = 'automation.garage_left_open', B = 'automation.garage_closed_stop_timer';
+  const svc = (s) => (k, m) => k === 'svc' && m.domain === 'automation' && m.service === s;
+  const run = async (how) => {
+    await fake.setState(A, 'off'); await fake.setState(B, 'on');
+    await holds(page, A, 'off'); await holds(page, B, 'on');
+    fake.faults = [{ how, on: svc('turn_on'), times: 1 }];
+    const n = fake.calls.length;
+    await el(page, (b, [a, bb]) => b._onDo('ver', { on: [a], off: [bb], name: 'Example' }), [A, B]);
+    const toast = await el(page, (b) => (b._$.toast.hidden ? '' : b._$.toast.textContent));
+    return { offSent: fake.calls.slice(n).some((c) => c.kind === 'svc' && c.service === 'turn_off'), a: fake.states.get(A).state, b: fake.states.get(B).state, toast };
+  };
+  const lost = await run('lost');
+  check('0.37.1 a third review (06): turning A on answered nothing (it was done): B is still turned off, and both as asked is said as done (only A was sent, both left on, and it said done)', lost.offSent && lost.a === 'on' && lost.b === 'off' && /Example/.test(lost.toast) && !/didn't|not/i.test(lost.toast), lost);
+  const dropped = await run('dropped');
+  check('0.37.1 a third review (06): ... turning A on never arrived: B is turned off all the same, and A not on is said (not "done")', dropped.offSent && dropped.a === 'off' && dropped.b === 'off' && !/^On and off as in/.test(dropped.toast) && /Garage: left open/.test(dropped.toast), dropped);
+  await ctx.close();
+});
+test('0.37.1 a third review: Replace of only the board\'s own layout is a step of its own, and its Undo is that step', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  const lid = await openFn(page, /garage/i);
+  await fake.notifyStore({ what: 'mode', mode: 'full', client: '' });
+  await until(() => el(page, (b) => b._full() || null), 5000);
+  await repNew(fake);
+  const ran = [];
+  await page.exposeFunction('__fbRan', (x) => { ran.push(x); });
+  await el(page, (b, l) => {
+    b._history({ label: null, text: 'Unrelated', undo: async () => { window.__fbRan('undo unrelated'); }, redo: async () => {} });
+    const L = b._layout(l); L.keep = (L.keep || []).concat(['sensor.fb_lost_name']); b._save();
+  }, lid);
+  await el(page, (b) => b._repOpen({}));
+  await fbq(page, '.page .repdlg').waitFor({ timeout: 5000 });
+  await el(page, (b) => { b._repPick('rep_from_ent', 'sensor.fb_lost_name'); b._repPick('rep_to_ent', 'cover.garage_door_new'); });
+  await repScanned(page);
+  await fbq(page, '.page [data-act="rep-apply"]').click({ timeout: 5000 }).catch(() => {});
+  await until(() => el(page, (b, l) => ((b._layout(l).keep || []).includes('cover.garage_door_new') ? true : null), lid), 15000).catch(() => {});
+  const st = await el(page, (b) => ({ top: (b._undoStack[b._undoStack.length - 1] || {}).text, n: b._undoStack.length, btn: !!(b._$.toast.querySelector('button')) }));
+  check('0.37.1 a third review (02): Replace of only a layout is a step of its own on top (none was kept)', /Replace/.test(st.top || '') && st.btn, st);
+  await el(page, (b) => { const x = b._$.toast.querySelector('button'); if (x) x.click(); });
+  const back = await until(() => el(page, (b, l) => (!(b._layout(l).keep || []).includes('cover.garage_door_new') ? (b._layout(l).keep || []) : null), lid), 10000).catch(() => null);
+  const left = await el(page, (b) => b._undoStack.map((s) => s.text));
+  check('0.37.1 a third review (02): ... the message\'s Undo takes back the Replace, and the unrelated change is untouched (it was undone instead)', !!back && back.includes('sensor.fb_lost_name') && !ran.includes('undo unrelated') && left[left.length - 1] === 'Unrelated', { back, ran, left });
+  // a message's Undo bound to a step no longer on top does nothing, and says so
+  const r2 = await el(page, async (b) => { const step = b._undoStack[b._undoStack.length - 1]; b._history({ label: null, text: 'Newer', undo: async () => { window.__fbRan('undo newer'); }, redo: async () => {} }); await b._undoThis(step); return { stack: b._undoStack.map((s) => s.text), toast: b._$.toast.textContent }; });
+  check('0.37.1 a third review (02): ... a message\'s Undo for a step that isn\'t the last change undoes nothing, and says so', r2.stack.slice(-2).join() === 'Unrelated,Newer' && !ran.length && /isn't the last change/.test(r2.toast), r2);
+  await ctx.close();
+});
+test('0.37.1 a third review: putting a snapshot back leaves what another person edits while it runs, and reads back what it wrote', async ({ browser, fake }) => {
+  const { ctx, page } = await imported(browser);
+  page.allowFail = [/config\/automation\/config\//];
+  await openFn(page, /garage/i);
+  await el(page, async (b) => { b._fbMode = 'full'; await b._snaps.take('named', { name: 'Before' }); });
+  const id = fake.snaps[fake.snaps.length - 1].meta.id;
+  const autos = ['2003', '2002'];
+  const was = autos.map((i) => fake.autos[i].alias);
+  await el(page, async (b, ids) => { for (const i of ids) await b._w.saveConfig('automation', i, Object.assign({}, await b._api('GET', `config/automation/config/${i}`), { alias: 'Changed ' + i })); }, autos);
+  const open = async () => {
+    await el(page, (b) => b._snapOpen());
+    await fbq(page, `.snapdlg [data-act="snap-plan"][data-id="${id}"]`).click();
+    await fbq(page, '.snapdlg .snaptick').first().waitFor({ timeout: 10000 });
+  };
+  await open();
+  // (03) after the first config is written, another person edits the second
+  const orig = fake.api.bind(fake);
+  let first = null;
+  fake.api = async (method, p, body) => {
+    const r = await orig(method, p, body);
+    const hit = /^config\/automation\/config\/(2002|2003)$/.exec(p);
+    if (method === 'POST' && hit && !first) { first = hit[1]; const other = autos.find((x) => x !== first); fake.autos[other] = Object.assign({}, fake.autos[other], { alias: 'Other editor' }); }
+    return r;
+  };
+  const n = fake.calls.length;
+  await fbq(page, '.snapdlg [data-act="snap-go"]').click();
+  await fbq(page, '.modal .resdlg').waitFor({ timeout: 15000 }).catch(() => {});
+  fake.api = orig;
+  const other = autos.find((x) => x !== first);
+  const posts = (i) => fake.calls.slice(n).filter((c) => c.kind === 'api' && c.method === 'POST' && c.path === 'config/automation/config/' + i).length;
+  const rows = await el(page, (b) => Object.fromEntries([...b._$.modal.querySelectorAll('.resdlg .fbsec')].map((s) => [s.dataset.key, [...s.querySelectorAll('.fbrow')].map((r) => r.textContent.replace(/\s+/g, ' '))])));
+  check('0.37.1 a third review (03): the other person\'s edit made while it ran is kept (it was put back over), one written, and it is said', !!first && fake.autos[other].alias === 'Other editor' && posts(other) === 0 && posts(first) === 1 && fake.autos[first].alias === was[autos.indexOf(first)] && (rows['res-not'] || []).some((t) => /changed since/.test(t)), { first, rows, other: fake.autos[other].alias });
+  await el(page, (b) => b._closeModal());
+  // (19) Home Assistant takes a write and doesn't keep it: not said as done
+  await el(page, async (b, ids) => { for (const i of ids) await b._w.saveConfig('automation', i, Object.assign({}, await b._api('GET', `config/automation/config/${i}`), { alias: 'Changed again ' + i })); }, autos);
+  await open();
+  fake.faults = [{ how: 'ignored', on: (k, m) => k === 'api' && m.method === 'POST' && m.path === 'config/automation/config/2002' }];
+  await fbq(page, '.snapdlg [data-act="snap-go"]').click();
+  await fbq(page, '.modal .resdlg').waitFor({ timeout: 20000 }).catch(() => {});
+  const rows2 = await el(page, (b) => Object.fromEntries([...b._$.modal.querySelectorAll('.resdlg .fbsec')].map((s) => [s.dataset.key, [...s.querySelectorAll('.fbrow')].map((r) => r.textContent.replace(/\s+/g, ' '))])));
+  check('0.37.1 a third review (19): a write Home Assistant answered and didn\'t keep is not done when read back (it said "Put back 1 change")', (rows2['res-not'] || rows2['res-unknown'] || []).some((t) => /isn't as the snapshot has it/.test(t)) && /Changed again/.test(fake.autos['2002'].alias), rows2);
+  await ctx.close();
+});

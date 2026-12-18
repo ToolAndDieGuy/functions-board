@@ -913,6 +913,7 @@ export const replacePart = {
       if (doneLayouts.length || doneChecks.length) this._save();
 
       const total = doneItems.length + doneLabels.length + doneLayouts.length + doneChecks.length;
+      let step = null;
       // (0.37.1, N29) or whenever the recorder holds a write that isn't known to be done (its answer never came)
       if (total || rec.steps.length) {
         const curLabel = r.fn || (this._data.ui && this._data.ui.current) || null;
@@ -927,7 +928,10 @@ export const replacePart = {
           if (this._data.ui.current) await this._open(this._data.ui.current, true);
           this._clock.once('probscan', 200, () => this._scanProblems());
         };
-        this._keep(rec, {
+        // (0.37.1, a third review: 02) only the board's own layouts or checks changed: still a step of its own (none was
+        // kept, and the message's Undo undid the change before it)
+        if (!rec.steps.length) rec.note({ undo: async () => {}, redo: async () => {}, check: async () => true });
+        step = this._keep(rec, {
           label: curLabel,
           text: desc,
           // (0.37.1, a second review: B4) taken back (and made again) only where it is still as this left it: what another
@@ -959,7 +963,7 @@ export const replacePart = {
       this._clock.once('probscan', 200, () => this._scanProblems());
 
       // (0.37.1) Undo also when the only write's answer never came: it is a step all the same
-      const undoBtn = total || rec.steps.length ? [{ text: T('undo'), fn: () => this._undo() }] : [];
+      const undoBtn = step ? [{ text: T('undo'), fn: () => this._undoThis(step) }] : [];
       if (errs.length) this._toast([P('rep_done_errs', errs.length, { total, list: errs.slice(0, 2).join('; ') }), snapSaid].filter(Boolean).join(' '), undoBtn);
       else this._toast([P('rep_done_ok', total), snapSaid].filter(Boolean).join(' '), undoBtn);
     },

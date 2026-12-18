@@ -11366,8 +11366,8 @@
  {
   "name": "on and off: every automation switched and no answer is said to be in doubt (0.37.1)",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "all = !sw.not.length && (!err || err.code === 'unknown_outcome');",
-  "replace": "all = !sw.not.length && !err;",
+  "find": "const all = !miss.length && !unsent.length && (!err || err.code === 'unknown_outcome');",
+  "replace": "const all = !miss.length && !unsent.length && !err;",
   "suite": "board-regress",
   "only": "0.37.1 automations switched",
   "expect": "0.37.1 Pause with its answer lost and every automation off: paused, a step, said as done"
@@ -13190,5 +13190,59 @@
   "replace": "        return []",
   "suite": "backend",
   "expect": "every_label_with_a_saved_version"
+ },
+ {
+  "name": "on and off: a lost answer to the first half skips the second (0.37.1, a third review: 06)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "        if (err && ['no_snapshot', 'not_allowed'].includes(err.code)) { unsent.push(...ids); return; }",
+  "replace": "        if (err) { unsent.push(...ids); return; }",
+  "suite": "board-regress",
+  "only": "a third review: a lost answer",
+  "expect": "\\(06\\): turning A on answered nothing"
+ },
+ {
+  "name": "on and off: done is told from the calls made, not from all that was asked (0.37.1, a third review: 06)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      const miss = on.filter((id) => stateOf(id) === 'off').concat(off.filter((id) => stateOf(id) === 'on'));",
+  "replace": "      const miss = [];",
+  "suite": "board-regress",
+  "only": "a third review: a lost answer",
+  "expect": "\\(06\\): ... turning A on never arrived"
+ },
+ {
+  "name": "replace: only the board's own layout changed is no step (0.37.1, a third review: 02)",
+  "file": "custom_components/functions_board/frontend/ui/replace.js",
+  "find": "        if (!rec.steps.length) rec.note({ undo: async () => {}, redo: async () => {}, check: async () => true });\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "a third review: Replace of only",
+  "expect": "\\(02\\): Replace of only a layout"
+ },
+ {
+  "name": "undo: a message's Undo undoes whatever is last (0.37.1, a third review: 02)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      if (step && this._undoStack[this._undoStack.length - 1] === step) return this._undo();",
+  "replace": "      return this._undo();",
+  "suite": "board-regress",
+  "only": "a third review: Replace of only",
+  "expect": "\\(02\\): ... a message's Undo for a step that isn't"
+ },
+ {
+  "name": "snapshots: putting back writes over an edit made while it runs (0.37.1, a third review: 03)",
+  "file": "custom_components/functions_board/frontend/ui/snaps.js",
+  "find": "          still: (st) => this._snapStill(st),\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "a third review: putting a snapshot",
+  "expect": "\\(03\\)"
+ },
+ {
+  "name": "snapshots: what was put back isn't read back (0.37.1, a third review: 19)",
+  "file": "custom_components/functions_board/frontend/ui/snaps.js",
+  "find": "      await this._snapReadBack(steps, res);\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "a third review: putting a snapshot",
+  "expect": "\\(19\\)"
  }
 ]

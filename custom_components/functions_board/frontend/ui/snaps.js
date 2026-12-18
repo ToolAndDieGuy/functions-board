@@ -454,6 +454,52 @@ export const snapsPart = {
       r.busy = false;
       if (this._snres === r) this._resultDraw();
     },
+    // (0.37.1, a third review: 03) is what this step writes over still what the batch read when it began? An
+    // automation's, script's or scene's config by its id; a helper as its list has it. A read that fails throws
+    // (not known is not "unchanged")
+    async _snapStill(st) {
+      const n = st.now;
+      if (!n) return true;
+      if (st.kind === 'helper') {
+        const list = await this._ws({ type: n.dom + '/list' });
+        const x = (list || []).find((y) => String(y.id) === String(n.id)), cur = x ? Object.assign({}, x) : null;
+        if (cur) delete cur.id;
+        return canon(cur) === canon(n.cfg);
+      }
+      const cur = await this._api('GET', `config/${st.kind}/config/${encodeURIComponent(n.id)}`, undefined, { optional: 'compared just before writing; a failure leaves it' });
+      return canon(cur) === canon(n.cfg);
+    },
+    // (0.37.1, a third review: 19) the configs and helpers this put back, read back as they are now: one that isn't
+    // as the snapshot has it after a few looks (a write Home Assistant took and didn't keep, or one changed since) is
+    // moved from done to failed, saying so; one that can't be read is said as not known
+    async _snapReadBack(steps, res) {
+      const want = steps.filter((s) => res.done.includes(s.key) && s.target && s.target.cfg != null && ((s.kind === 'helper' && s.how !== 'delete') || (['automation', 'script', 'scene'].includes(s.kind) && s.how === 'save')));
+      const read = async (s) => {
+        if (s.kind === 'helper') {
+          const hid = (res.made || {})[s.target.dom + ':' + s.target.id] || s.target.id;
+          const x = ((await this._ws({ type: s.target.dom + '/list' })) || []).find((y) => String(y.id) === String(hid)), cur = x ? Object.assign({}, x) : null;
+          if (cur) delete cur.id;
+          return cur;
+        }
+        const id = (s.now && s.now.id) || s.target.id;
+        return this._api('GET', `config/${s.kind}/config/${encodeURIComponent(id)}`, undefined, { optional: 'read back after it was put back' });
+      };
+      let left = want;
+      for (let i = 0; i < 3 && left.length; i++) {
+        if (i) await this._clock.pause(1000);
+        const next = [];
+        for (const s of left) {
+          let ok = false;
+          try { ok = canon(await read(s)) === canon(s.target.cfg); } catch (e) { s.readBack = errText(e); }
+          if (!ok) next.push(s);
+        }
+        left = next;
+      }
+      left.forEach((s) => {
+        res.done.splice(res.done.indexOf(s.key), 1);
+        res.failed.push({ key: s.key, name: s.name, error: s.readBack ? T('snap_rb_unread', { e: s.readBack }) : T('snap_rb_differs'), unsure: !!s.readBack, code: 'read_back' });
+      });
+    },
     async _snapGo() {
       const r = this._snr;
       if (!r || !r.plan || r.busy || !this._full()) return;
@@ -480,6 +526,9 @@ export const snapsPart = {
           return;
         }
         res = await restoreApply(steps, this._w, {
+          // (0.37.1, a third review: 03) each config or helper is read again just before it is written: changed since
+          // the batch began (another person's edit while it runs), it is left and said, and what needs it is held
+          still: (st) => this._snapStill(st),
           // (0.37.1) a label's new id goes into a config as that config is now, not as it was when the plan was made
           readConfig: (dom, cid) => this._api('GET', `config/${dom}/config/${encodeURIComponent(cid)}`),
           setBoard: (d) => { this._data.functions = d.functions.slice(); this._data.layouts = this._cleanLayouts(d.layouts); this._save(); },
@@ -505,6 +554,11 @@ export const snapsPart = {
         if (this._snr !== r) { this._toast(T('snap_rs_err', { e: errText(e) })); return; }
         r.busy = false; r.err = errText(e); this._snapDrawPlan(); return;
       }
+      // (0.37.1, a third review: 19) Home Assistant answering a write is no proof it is there as written: each config
+      // and helper put back is read back (a few times, a second apart) and one that isn't as the snapshot has it is
+      // not done, and said. The board's own data is written before anything is said done
+      await this._snapReadBack(steps, res);
+      this._flushSave();
       this._store.changed('reg'); this._store.changed('cfg:');
       await this._regNow();
       // (0.36.6, D32; 0.37.0: a page) back to the list, read again, only if it's still this one showing
