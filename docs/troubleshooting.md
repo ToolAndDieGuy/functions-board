@@ -110,7 +110,8 @@ helps. Each difference found becomes a test of its own.
 
 What that step changed has been changed since, in Home Assistant's editor, on another board, or by another person.
 **Undo anyway** writes the step's "before" over that change; leaving it keeps what's there now. Nothing is written until
-you choose.
+you choose, and if another change has been made since the message came up, **Undo anyway** does nothing (it was for
+that step only).
 
 ## "… was changed somewhere else since this opened"
 

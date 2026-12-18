@@ -192,6 +192,15 @@ class Versions:
         # before it could clear up: let go here, as the file is first read (a save in hand has read it already)
         used = {_pkey(v) for v in self.by_label.get(label, [])}
         if any(k not in used for k in snaps):
+            # (0.37.1, a fourth review: 05) one a save over left that the list still describes (its row has this save's
+            # time, but no key of its own: an older integration rewrote the list before it was settled) is the
+            # version's snapshot, put under its id, never let go as unused (the older snapshot under the id was let
+            # go in its place, and the version opened with contents that weren't what its fingerprint says)
+            for k in [k for k in snaps if k not in used]:
+                vid, sep, at = k.rpartition("@")
+                row = self._meta(label, vid) if sep else None
+                if row is not None and not row.get("p") and str(row.get("at")) == at:
+                    snaps[vid] = snaps[k]
             snaps = {k: v for k, v in snaps.items() if k in used}
             self._blobs[label] = snaps
             self._save_blobs(label)
@@ -326,39 +335,64 @@ class Versions:
                 return None, "full"
             # (its time moves on with every save over, even two in one millisecond: what a later Save over is checked by)
             at = max(int(time.time() * 1000), int(v["at"]) + 1 if isinstance(v.get("at"), int) and not isinstance(v.get("at"), bool) else 0)
-            new = {**v, "print": print_, "size": size, "at": at, "by": by, "auto": False, "p": uuid.uuid4().hex}
+            # (0.37.1, a fourth review: 05) its key says which version and which save it is ("<id>@<at>"): found with no
+            # row pointing at it (an older integration rewrote the list before it was settled), it is told apart from
+            # one a later save left behind
+            new = {**v, "print": print_, "size": size, "at": at, "by": by, "auto": False, "p": f"{vid}@{at}"}
             if desc is not None:
                 new["desc"] = desc
             vs = [new if x["id"] == vid else x for x in self.by_label[label]]
             act = {**self.active, label: {"id": vid, "print": print_}} if active else dict(self.active)
             # (the snapshot it replaces stays until the new one is settled under the version's id)
+            was_by, was_act, was_blobs = self.by_label, self.active, dict(have)
             if not await self._commit(label, {**have, new["p"]: snapshot}, {**self.by_label, label: vs}, act, {_pkey(v)} - {vid}):
                 return None, "write_failed"
-            await self._settle(label, vid)
-            return {**meta(new), "snapshot": snapshot}, None
+            if await self._settle(label, vid):
+                return {**meta(new), "snapshot": snapshot}, None
+            # (0.37.1, a fourth review: 05) the copy under its id couldn't be written: 0.37.0 would read the version's
+            # earlier snapshot under the new fingerprint. The list goes back to the version as it was (its snapshot
+            # under its id is still that one), and the save is said not to be made
+            try:
+                await self.store.save_now(self._index(was_by, was_act))
+            except WriteFailed:
+                # neither could be written: the new one stands here, settled when the integration next starts, and
+                # it is said that it isn't yet where an older version of the integration reads it
+                return {**meta(new), "snapshot": snapshot, "pending": True}, None
+            self.by_label, self.active = was_by, was_act
+            self._blobs[label] = was_blobs
+            self._save_blobs(label)
+            return None, "write_failed"
 
-    async def _settle(self, label: str, vid: str) -> None:
+    async def _settle(self, label: str, vid: str) -> bool:
         """(0.37.1, a third review: 05) A version whose snapshot is under a key of its own (a save over, just written)
         has it put back under its id, where every version of the integration looks: the snapshot first, beside the one
         the list points at, then the list without its own key, and only then is that key let go. Stopped at any step,
         the list points at a whole version, and 0.37.0 reads the one under the id. Not written now, it is settled
-        when the integration next starts."""
+        when the integration next starts.
+
+        True: the snapshot is under the version's id (all 0.37.0 needs), or there was nothing to settle. False: it
+        couldn't be written there (a fourth review: 05)."""
         v = self._meta(label, vid)
         snaps = self._blobs.get(label) or {}
         p = v and v.get("p")
         if not v or not p or p == vid or p not in snaps:
-            return
+            return True
         try:
             await self._blob_store(label).save_now({"snapshots": {**snaps, vid: snaps[p]}})
-            self._blobs[label] = {**snaps, vid: snaps[p]}
-            row = {k: x for k, x in v.items() if k != "p"}
-            by_label = {**self.by_label, label: [row if x["id"] == vid else x for x in self.by_label[label]]}
-            await self.store.save_now(self._index(by_label))
-            self.by_label = by_label
         except WriteFailed:
-            return
+            return False
+        self._blobs[label] = {**snaps, vid: snaps[p]}
+        row = {k: x for k, x in v.items() if k != "p"}
+        by_label = {**self.by_label, label: [row if x["id"] == vid else x for x in self.by_label[label]]}
+        try:
+            await self.store.save_now(self._index(by_label))
+        except WriteFailed:
+            # (the list still points at its own key, which holds the same: settled at the next start)
+            return True
+        self.by_label = by_label
         self._blobs[label] = {k: x for k, x in self._blobs[label].items() if k != p}
         self._save_blobs(label)
+        return True
 
     async def set_active(self, label: str, vid: str | None, print_: str = "") -> bool:
         """Note which version the function was last made from (None: none). Under the list's lock (0.37.1): a save

@@ -91,6 +91,8 @@ told: delete it again if it should go.
 
 **Checks kept by an older board.** Checks first kept inside a function's layout (before 0.14) are moved to their own
 file only once they are written there; two that shared an ID are both kept (the second with a number after its ID).
+A function that has checks in their own file already (a backup put back) gets the layout's ones that aren't there yet,
+each once; moving them again adds nothing.
 A saved check that isn't a check any more (damaged, or written by hand) is set aside, and the others of its function
 stay; it never stops the integration starting.
 

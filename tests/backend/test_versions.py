@@ -30,15 +30,19 @@ def _alias(version: dict | None) -> str | None:
 def stop_at(monkeypatch):
     """stop_at("list") / stop_at("snapshots") makes writes of that file fail, as a full disk does; stop_at(None)
     lets them through again. `seen` is every file written, in order."""
-    real, real_remove, state, seen = Store._async_write_data, Store.async_remove, {"at": None}, []
+    real, real_remove, state, seen = Store._async_write_data, Store.async_remove, {"at": None, "after": 0}, []
 
     async def write(self, data):
         # (a real disk takes a moment: the test's storage answers at once, and what only shows when two saves cross
         # would never show)
         await asyncio.sleep(0)
         which = "list" if self.key == LIST else "snapshots" if self.key.startswith(LIST + ".") else None
-        if which and state["at"] == which:
-            raise WriteError("No space left on device")
+        if which and which in str(state["at"]).split("+"):
+            # (after: that many writes of those files go through first)
+            if state["after"] > 0:
+                state["after"] -= 1
+            else:
+                raise WriteError("No space left on device")
         seen.append(which or self.key)
         return await real(self, data)
 
@@ -52,8 +56,8 @@ def stop_at(monkeypatch):
     monkeypatch.setattr(Store, "_async_write_data", write)
     monkeypatch.setattr(Store, "async_remove", remove)
 
-    def set_(at):
-        state["at"] = at
+    def set_(at, after=0):
+        state["at"], state["after"] = at, after
 
     set_.seen = seen
     return set_
@@ -301,7 +305,7 @@ async def test_a_version_0370_rewrote_still_opens(hass: HomeAssistant, hass_stor
     real = vs._settle
 
     async def stopped(label, vid):
-        return None
+        return True
 
     vs._settle = stopped
     assert (await vs.overwrite("f", a["id"], "u", _snap("A2"), "pA2"))[1] is None
@@ -312,6 +316,65 @@ async def test_a_version_0370_rewrote_still_opens(hass: HomeAssistant, hass_stor
     assert _alias(got) == "A2" and "p" not in next(x for x in hass_storage[LIST]["data"]["functions"]["f"] if x["id"] == a["id"])
     await _as_0370(hass, hass_storage)
     assert _alias(await (await _fresh(hass)).async_get("f", a["id"])) == "A2"
+
+
+def _on_disk(hass_storage, label: str, vid: str) -> tuple[str | None, str | None]:
+    """What 0.37.0 reads of a version: its row's fingerprint, and the snapshot under its id."""
+    row = next((x for x in hass_storage[LIST]["data"]["functions"].get(label, []) if x["id"] == vid), None)
+    blobs = next((v["data"]["snapshots"] for k, v in hass_storage.items() if k.startswith(LIST + ".")), {})
+    snap = blobs.get(vid)
+    return row and row["print"], snap and snap["items"]["automation.a"]["cfg"]["alias"]
+
+
+async def test_saving_over_whose_copy_under_its_id_fails_is_not_saved(hass: HomeAssistant, hass_storage, stop_at) -> None:
+    """(0.37.1, a fourth review: 05) The list and the new snapshot written, then the copy under the version's id
+    refused: the save is said not to be made, and the list is put back, so what any version of the integration reads
+    is the version as it was (0.37.0 read the new fingerprint over the earlier snapshot, and after a rename there it
+    kept the earlier snapshot for good)."""
+    vs = vmod.Versions(hass)
+    a, _ = await vs.add("f", "one", "", "u", _snap("A"), print_="pA")
+    # the first write of the function's file (the new snapshot beside the old) goes through; the copy is refused
+    stop_at("snapshots", after=1)
+    b, problem = await vs.overwrite("f", a["id"], "u", _snap("B"), "pB")
+    stop_at(None)
+    assert b is None and problem == "write_failed", (b, problem)
+    assert _on_disk(hass_storage, "f", a["id"]) == ("pA", "A"), "as 0.37.0 reads it: the version as it was, whole"
+    here = await vs.async_get("f", a["id"])
+    assert (here["print"], _alias(here)) == ("pA", "A")
+    got = await (await _fresh(hass)).async_get("f", a["id"])
+    assert (got["print"], _alias(got)) == ("pA", "A")
+
+
+async def test_saving_over_whose_copy_and_undoing_both_fail_is_pending_and_kept(hass: HomeAssistant, hass_storage, stop_at) -> None:
+    """(0.37.1, a fourth review: 05) The copy refused and the list refused too: the new version stands, said as
+    pending; read and renamed by 0.37.0 (which keeps no key of its own), then read here again, the version opens with
+    the snapshot its fingerprint describes (the newer one was let go as unused, and the older one kept)."""
+    vs = vmod.Versions(hass)
+    a, _ = await vs.add("f", "one", "", "u", _snap("A"), print_="pA")
+    stop_at("snapshots+list", after=2)
+    b, problem = await vs.overwrite("f", a["id"], "u", _snap("B"), "pB")
+    stop_at(None)
+    assert problem is None and b.get("pending") is True and _alias(b) == "B", (b, problem)
+    await _as_0370(hass, hass_storage, rename="renamed in 0.37.0")
+    again = await _fresh(hass)
+    got = await again.async_get("f", a["id"])
+    assert (got["print"], _alias(got), got["name"]) == ("pB", "B", "renamed in 0.37.0"), got
+    # once only, and put under its id: read again, it is the same, and its own key is gone
+    again2 = await _fresh(hass)
+    got = await again2.async_get("f", a["id"])
+    assert _alias(got) == "B" and set(again2._blobs["f"]) == {a["id"]}, again2._blobs["f"].keys()
+    # a key a later save over (0.37.0's) left behind is not taken for the version's: that save's time is the row's
+    vs3 = await _fresh(hass)
+    stop_at("snapshots+list", after=2)
+    c, problem = await vs3.overwrite("f", a["id"], "u", _snap("C"), "pC")
+    stop_at(None)
+    assert c.get("pending") is True
+    rows = hass_storage[LIST]["data"]["functions"]["f"]
+    hass_storage[LIST]["data"]["functions"]["f"] = [{k: x.get(k) for k in vmod.META} | ({"print": "pD", "at": x["at"] + 5} if x["id"] == a["id"] else {}) for x in rows]
+    blobs = next(k for k in hass_storage if k.startswith(LIST + "."))
+    hass_storage[blobs]["data"]["snapshots"][a["id"]] = _snap("D")
+    got = await (await _fresh(hass)).async_get("f", a["id"])
+    assert (got["print"], _alias(got)) == ("pD", "D"), got
 
 
 async def test_both_kinds_of_row_are_kept(hass: HomeAssistant, hass_storage) -> None:

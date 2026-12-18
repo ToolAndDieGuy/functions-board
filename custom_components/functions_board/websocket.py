@@ -597,7 +597,8 @@ async def ws_version_overwrite(hass: HomeAssistant, connection: websocket_api.Ac
         connection.send_error(msg["id"], problem or "failed", text.get(problem or "", "Not saved"))
         return
     _board(hass).notify(hass, {"what": "versions", "label": msg["label"], "client": msg.get("client", "")})
-    connection.send_result(msg["id"], version_meta(v))
+    # (0.37.1, a fourth review: 05) saved, but not yet where an older version of the integration reads it
+    connection.send_result(msg["id"], {**version_meta(v), **({"pending": True} if v.get("pending") else {})})
 
 
 @websocket_api.websocket_command(

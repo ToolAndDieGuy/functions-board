@@ -7,6 +7,7 @@ budget and avoids re-serialising every check whenever boxes are moved on the whi
 
 from __future__ import annotations
 
+import json
 import re
 from typing import Any
 
@@ -84,6 +85,30 @@ def _sort_out(raw: Any) -> tuple[list[dict[str, Any]], list[Any]]:
         seen.add(cid)
         good.append(dict(item) if cid == item["id"] else {**item, "id": cid})
     return good[:MAX_CHECKS_PER_FN], bad + good[MAX_CHECKS_PER_FN:]
+
+
+def _body(check: Any) -> str:
+    """A check as written, without its id: two the same are the same check."""
+    return json.dumps({k: v for k, v in check.items() if k != "id"} if isinstance(check, dict) else check, sort_keys=True, default=str)
+
+
+def _new_checks(have: list[dict[str, Any]], incoming: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """(0.37.1, a fourth review: 10) Of `incoming`, the checks not here yet: one the same as one here (under any id: a
+    move that stopped and is made again gave it a number) is here already; another one under an id that is taken gets
+    the id with a number after it."""
+    known, ids, out = {_body(c) for c in have}, {c["id"] for c in have}, []
+    for c in incoming:
+        b = _body(c)
+        if b in known:
+            continue
+        cid, n = c["id"], 2
+        while cid in ids:
+            cid = f"{c['id'][:60]}-{n}"
+            n += 1
+        ids.add(cid)
+        known.add(b)
+        out.append(c if cid == c["id"] else {**c, "id": cid})
+    return out
 
 
 class Checks:
@@ -180,30 +205,36 @@ class Checks:
         if not isinstance(layouts, dict):
             return False
         moved: list[str] = []
+        changed: set[str] = set()
         by_label = dict(self.by_label)
         invalid = {k: list(v) for k, v in self.invalid.items()}
         for label, layout in layouts.items():
             if not isinstance(label, str) or not label or not isinstance(layout, dict) or "checks" not in layout:
                 continue
-            if label in by_label:
-                moved.append(label)
-                continue
             good, odd = _sort_out(layout.get("checks"))
-            if good:
+            # (0.37.1, a fourth review: 10) a function with checks here already (a backup put back, a move that stopped):
+            # the layout's are compared with them, and the ones not here are added (they were all dropped, as if the
+            # same). Too many or too big together: all left in the layout
+            have = by_label.get(label, [])
+            add = _new_checks(have, good)
+            if add:
+                merged = [*have, *add]
                 try:
-                    size = len(json_bytes(good))
+                    size = len(json_bytes(merged))
                 except (TypeError, ValueError, RecursionError):
                     continue
-                total = sum(len(json_bytes(v)) for v in by_label.values())
-                if size > MAX_CHECKS_FN_BYTES or total + size > MAX_CHECKS_BYTES:
+                total = sum(len(json_bytes(v)) for k, v in by_label.items() if k != label)
+                if len(merged) > MAX_CHECKS_PER_FN or size > MAX_CHECKS_FN_BYTES or total + size > MAX_CHECKS_BYTES:
                     continue
-                by_label[label] = good
+                by_label[label] = merged
+                changed.add(label)
             if odd:
-                invalid[label] = [*invalid.get(label, []), *odd]
+                seen = {_body(x) for x in invalid.get(label, [])}
+                invalid[label] = [*invalid.get(label, []), *[x for x in odd if _body(x) not in seen]]
             moved.append(label)
         if not moved:
             return False
-        revs = {**self.revs, **{label: self.rev(label) + 1 for label in moved if label in by_label and label not in self.by_label}}
+        revs = {**self.revs, **{label: self.rev(label) + 1 for label in changed}}
         data: dict[str, Any] = {"functions": by_label, "revs": revs}
         if invalid:
             data["invalid"] = invalid

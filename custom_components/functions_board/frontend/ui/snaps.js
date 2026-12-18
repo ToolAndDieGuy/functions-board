@@ -1,4 +1,4 @@
-import { P, T, btn, canon, dialog, page, dialogFoot, errText, esc, homeYaml, html, raw, restorePlan, restoreApply, restoreRecheck, restoreResult, restoreStale, row, section, tag } from '../lib/index.js';
+import { P, T, btn, canon, dialog, page, dialogFoot, errText, esc, homeYaml, html, isNotFound, platformOf, raw, restorePlan, sameIdentity, restoreApply, restoreRecheck, restoreResult, restoreStale, row, section, tag } from '../lib/index.js';
 
 // nothing, an empty list and an empty map are the same setting; a list in any order is the same list
 const norm0 = (v) => (v == null || (Array.isArray(v) && !v.length) || (typeof v === 'object' && !Array.isArray(v) && !Object.keys(v).length) ? null : Array.isArray(v) ? v.slice().sort() : v);
@@ -459,7 +459,18 @@ export const snapsPart = {
     // (not known is not "unchanged")
     async _snapStill(st) {
       const n = st.now;
-      if (!n) return true;
+      // (0.37.1, a fourth review: 03) gone when the plan was made: still gone? Home Assistant saying there's no config
+      // under its id, and no entity in the registry made from one; a read that fails throws (not known is not "gone")
+      if (!n) {
+        const t = st.target || {};
+        if (!['automation', 'script', 'scene'].includes(st.kind) || t.id == null) return true;
+        try {
+          await this._api('GET', `config/${st.kind}/config/${encodeURIComponent(t.id)}`, undefined, { optional: 'looked for just before making it again; not there is the answer hoped for' });
+          return false;
+        } catch (e) { if (!isNotFound(e)) throw e; }
+        const reg = await this._ws({ type: 'config/entity_registry/list' });
+        return !sameIdentity(reg, st.kind, platformOf(st.kind), String(t.id)).length;
+      }
       if (st.kind === 'helper') {
         const list = await this._ws({ type: n.dom + '/list' });
         const x = (list || []).find((y) => String(y.id) === String(n.id)), cur = x ? Object.assign({}, x) : null;
@@ -490,7 +501,10 @@ export const snapsPart = {
         const next = [];
         for (const s of left) {
           let ok = false;
-          try { ok = canon(await read(s)) === canon(s.target.cfg); } catch (e) { s.readBack = errText(e); }
+          // (0.37.1, a fourth review: 19) compared with what was written (a label made again under a new id named by
+          // it), not the snapshot's copy (a config rightly given the new id was said not to have been put back)
+          const want = (res.wrote || {})[s.key] !== undefined ? res.wrote[s.key] : s.target.cfg;
+          try { ok = canon(await read(s)) === canon(want); } catch (e) { s.readBack = errText(e); }
           if (!ok) next.push(s);
         }
         left = next;

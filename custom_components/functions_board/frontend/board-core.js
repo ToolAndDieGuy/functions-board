@@ -4012,13 +4012,17 @@ export class FunctionsBoard extends HTMLElement {
     }
     async _undo() { await this._step(this._undoStack, this._redoStack, 'undo'); }
     async _redo() { await this._step(this._redoStack, this._undoStack, 'redo'); }
-    async _step(from, to, dir) {
+    async _step(from, to, dir, anyway) {
       if (this._undoBusy) return;
       const st = from[from.length - 1];
       if (!st) return;
+      // (0.37.1, a fourth review: 12) Undo anyway goes with the step it was offered for, as history was then: another
+      // step on top, or one added since, and it does nothing (it took whatever was on top, unchecked)
+      if (anyway && (st !== anyway.st || (this._histGen || 0) !== anyway.gen)) { this._toast(T('undo_moved_on', { text: anyway.st.text })); return; }
       // busy from the first await (0.22.2): a second Undo while the step's check reads Home Assistant took the same
       // step again and dropped the one under it
       this._undoBusy = true; this._renderUndo();
+      if (anyway) this._confirmStep = true;
       const navBefore = this._navGen || 0, gen = this._histGen || 0;
       // (0.37.1, a third review: 12) still the step on top, with nothing new in history since it was picked
       const current = () => from[from.length - 1] === st && (this._histGen || 0) === gen;
@@ -4028,9 +4032,11 @@ export class FunctionsBoard extends HTMLElement {
           // ahead on a guess could put back something over a change made elsewhere
           let ok = true, why = null;
           try { ok = await st.check(dir); } catch (e) { ok = false; why = e; }
+          // (0.37.1, a fourth review: 12) a step that gave way while its check ran offers nothing to do anyway
+          if (!ok && !current()) { this._toast(T('undo_moved_on', { text: st.text })); return; }
           if (!ok) {
             const msg = why ? T('undo_cant_check', { text: st.text, message: errText(why) }) : T('changed_since_somewhere_else', { text: st.text });
-            this._toast(msg, [{ text: dir === 'undo' ? T('undo_anyway') : T('redo_anyway'), fn: () => { this._confirmStep = true; this._step(from, to, dir).finally(() => { this._confirmStep = false; }); } }]);
+            this._toast(msg, [{ text: dir === 'undo' ? T('undo_anyway') : T('redo_anyway'), fn: () => this._step(from, to, dir, { st, gen }) }]);
             return;
           }
         }
@@ -4049,7 +4055,7 @@ export class FunctionsBoard extends HTMLElement {
           if (e && e.partial && e.partial.done) this._toast(T('undo_partial', { dir: dir === 'undo' ? T('undo') : T('redo'), text: st.text, done: e.partial.done, n: e.partial.n, message: errText(e) }));
           else this._toast(T('could_not', { dir, text: st.text, message: errText(e) }) + (st.resumable ? ' ' + T('undo_again') : ''));
         }
-      } finally { this._undoBusy = false; this._renderUndo(); }
+      } finally { this._undoBusy = false; if (anyway) this._confirmStep = false; this._renderUndo(); }
       this._renderList();
       // show the function the step changed (or what remains), unless the user navigated elsewhere while it ran
       if ((this._navGen || 0) === navBefore) {
@@ -4429,9 +4435,14 @@ export class FunctionsBoard extends HTMLElement {
     // put deleted items back, with their registry settings (name, icon, labels, area, categories, entity id): through
     // the restore engine (0.22.0), as a snapshot is put back. Returns the items put back.
     async _restoreItems(done) {
-      const target = {}, keyOf = new Map();
+      const target = {}, keyOf = new Map(), back = [];
+      // (0.37.1, a fourth review: 11) made again already, only its settings (labels, categories, name, area) left: only
+      // those are put back (it was made again a second time)
+      for (const p of done.filter((x) => x.undo && x.cfgBack)) {
+        try { await this._delRegBack(p); delete p.notBack; delete p.cfgBack; back.push(p); } catch (e) { p.notBack = T('del_reg_not_back', { e: errText(e) }); }
+      }
       for (const p of done) {
-        if (!p.undo) continue;
+        if (!p.undo || p.cfgBack || back.includes(p)) continue;
         let key = null;
         if (p.how === 'config') { key = p.dom + ':' + p.id; target[key] = { dom: p.dom, entity_id: p.id, id: p.cid, cfg: p.cfg }; }
         else if (p.how === 'collection' && VER_HELPERS.has(p.dom)) {
@@ -4444,8 +4455,7 @@ export class FunctionsBoard extends HTMLElement {
         // (0.22.2: a scene made in the UI is registered by the 'homeassistant' platform)
         target['entity:' + p.id] = { entity_id: p.id, platform: r.platform || (p.dom === 'scene' ? 'homeassistant' : p.dom), unique_id: p.how === 'config' ? p.cid : String(p.item.id), name: r.name || null, icon: r.icon || null, area_id: r.area_id || null, labels: r.labels || [], categories: r.categories || {} };
       }
-      const res = await restoreApply(restorePlan(target, {}), this._w);
-      const back = [];
+      const res = keyOf.size ? await restoreApply(restorePlan(target, {}), this._w) : { done: [], failed: [], made: {} };
       for (const [p, key] of keyOf) {
         if (!res.done.includes(key)) {
           // (0.37.1, a third review: 11) why it didn't come back, for the message
@@ -4455,6 +4465,10 @@ export class FunctionsBoard extends HTMLElement {
         }
         // a helper made again has a new id: deleting it again (Redo) deletes that one
         if (p.how === 'collection' && res.made[p.dom + ':' + p.item.id]) p.item = Object.assign({}, p.item, { id: res.made[p.dom + ':' + p.item.id] });
+        // (0.37.1, a fourth review: 11) made again, its settings refused: not back yet, and said (it said "Undone" with
+        // its labels gone); Undo again puts back only those
+        const ef = (res.failed || []).find((x) => x.key === 'entity:' + p.id);
+        if (ef) { p.cfgBack = true; p.notBack = T('del_reg_not_back', { e: ef.error }); continue; }
         delete p.notBack;
         back.push(p);
       }
@@ -4468,6 +4482,19 @@ export class FunctionsBoard extends HTMLElement {
     // (0.37.1, a third review: 11) Undo of a delete, as far as it goes: each item knows whether it is back (p.isBack),
     // so Undo again carries on with the rest, and Redo deletes only what is back. Anything not put back is an error,
     // saying what and why, and the step stays to be undone again (it said "Undone" with nothing back)
+    // (0.37.1, a fourth review: 11) a deleted item made again whose settings weren't put back: they go back on it,
+    // found by who it is (one thing with its identity, or nothing is written)
+    async _delRegBack(p) {
+      const r = p.reg || {}, uid = p.how === 'config' ? p.cid : String(p.item.id);
+      const mine = sameIdentity((await this._ws({ type: 'config/entity_registry/list' })) || [], p.dom, r.platform || platformOf(p.dom), uid);
+      if (mine.length !== 1) throw new Error(T('del_not_back'));
+      const msg = { entity_id: mine[0].entity_id, name: r.name || null, icon: r.icon || null, area_id: r.area_id || null, labels: r.labels || [], categories: r.categories || {} };
+      if (mine[0].entity_id !== p.id) {
+        const ok = await this._w.registry('entity', 'update', Object.assign({ new_entity_id: p.id }, msg), { optional: 'Home Assistant refuses an entity id already taken', fallback: false });
+        if (ok !== false) return;
+      }
+      await this._w.registry('entity', 'update', msg);
+    }
     async _undoDelete(items) {
       const todo = items.filter((p) => p.undo && !p.isBack);
       const back = await this._restoreItems(todo);
@@ -4486,6 +4513,8 @@ export class FunctionsBoard extends HTMLElement {
     async _delCheck(items, dir) {
       for (const p of items) {
         if (dir === 'undo' && p.undo && !p.isBack) {
+          // (made again by this step already: only its settings are left to put back)
+          if (p.cfgBack) continue;
           if ((await this._delNow(p)).now) return false;
           if (this._hass.states[p.id] && (await this._ws({ type: 'config/entity_registry/get', entity_id: p.id }, { optional: 'deleted: this is the step that deleted it', fallback: null }))) return false;
         }

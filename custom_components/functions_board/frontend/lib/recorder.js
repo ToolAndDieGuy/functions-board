@@ -319,19 +319,31 @@ export class Recorder {
       redo: () => this.w.flowWrite(entryId, body),
       now: values, before: was.values, after: undefined,
     };
+    // (0.37.1, a fourth review: 14) the answers as they were sent, a form's built from its schema too
+    let sent = typeof body === 'function' ? undefined : body;
+    const send = typeof body === 'function' ? (schema) => (sent = body(schema)) : body;
     let result;
-    try { result = await this.w.flowWrite(entryId, body); } catch (e) {
+    try { result = await this.w.flowWrite(entryId, send); } catch (e) {
       // (0.37.1, a third review: 14) no answer came: the settings may have been written anyway. Read again: as they
       // were, the error stands (nothing changed); anything else is a step, so Undo can put back what was there; as
       // asked (every field written reads back so), it's done; otherwise not known, and said
       if (!unsure(e)) throw e;
+      // answers never built were never sent (the form didn't open): nothing changed
+      if (sent === undefined) throw e;
       let now = NOTHING;
       try { now = await values(); } catch (x) { now = NOTHING; }
-      if (now !== NOTHING && now && canon(now) === canon(was.values)) throw e;
-      const asked = typeof body === 'function' ? null : Object.assign({}, was.values, body);
-      step.after = now !== NOTHING && now ? now : asked;
+      const got = now !== NOTHING && now ? now : null;
+      if (got && canon(got) === canon(was.values)) throw e;
+      // (an options form takes no name: the gateway leaves it out)
+      const keys = Object.keys(sent || {}).filter((k) => k !== 'name' || k in was.values);
+      const asked = Object.assign({}, was.values);
+      for (const k of keys) asked[k] = sent[k];
+      if (got && keys.every((k) => canon(got[k]) === canon(sent[k]))) { step.after = got; this._push(step); return undefined; }
+      // (0.37.1, a fourth review: 14) read back as neither: another editor's value, or none. The step stands for what
+      // was asked, never for what was found, so Undo's check finds it isn't there and asks (it took the other
+      // editor's value back)
+      step.after = asked;
       this._push(step);
-      if (asked && now !== NOTHING && now && Object.keys(body).every((k) => canon(now[k]) === canon(body[k]))) return undefined;
       throw Object.assign(new Error(`Home Assistant didn't answer (${errText(e)}), so whether the settings were saved isn't known. Undo puts back what was there, if they were.`), { code: 'unknown_outcome', cause: e });
     }
     step.result = result;

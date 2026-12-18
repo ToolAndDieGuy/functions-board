@@ -2992,6 +2992,21 @@ async function runOnce(c, o, live) {
     if (x && !eng.changed.has(id) && !mine(id)) uncaptured.add(id);
     return x;
   };
+  // (0.37.1, a fourth review: 25) the first change of something it didn't capture that a trigger listens to: whether
+  // that trigger fires hangs on what it was before, the home's now (a "from", a number crossing a line, the same
+  // state set again), whatever the change. Turning it the other way once can't show that (18 and 19 both miss a
+  // "from 20"), so such a check is unsure. Something set that no trigger listens to is the check's own: a pass
+  const prevDep = new Set(), first = new Set(), onState0 = eng._onState.bind(eng);
+  const names = (t, id) => {
+    const p = eng._plat(t);
+    if (p === 'template') return eng._reads(t.value_template, id);
+    return toList(t.entity_id).includes(id) || !!(t.target && toList(t.target.entity_id).includes(id)) || (p === 'time' && toList(t.at).some((a) => (typeof a === 'object' && a ? a.entity_id : a) === id));
+  };
+  const listened = (id) => [...eng.items.values()].some((it) => it.kind === 'automation' && eng._on(it) && eng._trigs(it).some((t) => t.enabled !== false && names(t, id)));
+  eng._onState = async (id, old, nu, lid) => {
+    if (!first.has(id)) { first.add(id); if (!mine(id) && listened(id)) prevDep.add(id); }
+    return onState0(id, old, nu, lid);
+  };
   await eng.start();
   for (const s of c.steps) await sbxDoStep(eng, s);
   await eng.settle();
@@ -3022,7 +3037,7 @@ async function runOnce(c, o, live) {
   const setAt = new Map(), condFirst = new Set();
   eng.log.forEach((e, i) => { if (e.kind === 'state' && !setAt.has(e.key)) setAt.set(e.key, i); });
   eng.log.forEach((e, i) => { if (e.kind === 'cond') (e.ents || []).forEach((id) => { if (!mine(id) && !(setAt.has(id) && setAt.get(id) < i)) condFirst.add(id); }); });
-  const unc = [...new Set([...uncaptured].filter((id) => !eng.changed.has(id)).concat([...condFirst]))].sort();
+  const unc = [...new Set([...uncaptured].filter((id) => !eng.changed.has(id)).concat([...condFirst], [...prevDep]))].sort();
   if (unc.length) gap('uncaptured', { what: unc.slice(0, 4).join(', ') + (unc.length > 4 ? ', …' : ''), ids: unc });
   // (every one read before the run changed it: whether it was set later or not, what it was may have decided the run)
   return { asked: unsure, gaps, res, log: eng.log, eng, touched: [...uncaptured].sort() };
@@ -3050,8 +3065,10 @@ export function sbxHistory(hist, o) {
   // each row's state with the attributes as they stand (a row without "a" keeps the last; "a": {} is none)
   const walk = (id, each) => { let A = {}; rows(id).forEach((r, i) => { if (r.a && typeof r.a === 'object') A = r.a; each({ t: histT(r), lc: r.lc != null ? r.lc * 1000 : histT(r), state: String(r.s), attributes: Object.assign({}, A) }, i); }); };
   const ins = new Set(o.inputs || []), outs = new Set(o.outputs || []);
-  // the start: a row at or before it (a second's slack: Home Assistant writes the start's row at the start)
-  const at0 = (x) => x.t <= o.from + 1000;
+  // the start: a row at or before it (Home Assistant writes the start's row at the start; a millisecond's slack for
+  // its time in seconds). (0.37.1, a fourth review: 26) A row later than that, even within the first second, is a
+  // change of the period, and the start isn't known (a second's slack took a change at +0.5 s for the start)
+  const at0 = (x) => x.t <= o.from + 1;
   [...ins, ...(o.outputs || []), ...(o.autos || [])].forEach((id) => {
     const r = rows(id);
     known[id] = !r.length ? 'none' : at0({ t: histT(r[0]) }) ? 'yes' : 'late';
@@ -3075,7 +3092,9 @@ export function sbxHistory(hist, o) {
     let last = null;
     // (0.37.1, a third review: 26) the first row is the run before the period only when it is at its start: a later first
     // row whose last run falls inside the period is a run of the period (it was taken as the start, and the run lost)
-    walk(id, (x, i) => { const lt = x.attributes.last_triggered; if (i === 0 && at0(x)) { last = lt; return; } if (lt && lt !== last) { const t = Date.parse(lt); if (t > o.from && t <= until) out.push({ t }); } last = lt; });
+    // (0.37.1, a fourth review: 26) told by the run's own time: a last_triggered inside the period is a run of it,
+    // whichever row carries it; one before it is the run before; the same time again is the same run
+    walk(id, (x) => { const lt = x.attributes.last_triggered; if (lt && lt !== last) { const t = Date.parse(lt); if (t > o.from && t <= until) out.push({ t }); } last = lt; });
     runs[id] = out;
   });
   let tAt = o.from;

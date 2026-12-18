@@ -346,7 +346,14 @@ function pretendWriter(o = {}) {
   const r = await restoreApply(restorePlan(target, now), w, { still: async (s) => { asked.push(s.key); return s.key !== 'automation:automation.b'; } });
   const saved = w.calls.filter((c) => c[0] === 'saveConfig').map((c) => c[2]).sort().join();
   check('N38 a config changed since the plan read it is not written over: the others are, and it is said why', saved === 'a,new' && r.failed.length === 1 && r.failed[0].key === 'automation:automation.b' && r.failed[0].code === 'stale' && r.failed[0].unsure === false, { saved, failed: r.failed });
-  check('N38 ... asked only of what was there to go over (one made again goes over nothing)', asked.sort().join() === 'automation:automation.a,automation:automation.b', asked);
+  // (0.37.1, a fourth review: 03) one made again is asked too: whether it is gone still
+  check('N38 ... asked of each config it writes, one made again too (whether it is gone still)', asked.sort().join() === 'automation:automation.a,automation:automation.b,automation:automation.new', asked);
+  {
+    const w2 = pretendWriter();
+    const r2 = await restoreApply(restorePlan(target, now), w2, { still: async (s) => s.key !== 'automation:automation.new' });
+    const saved2 = w2.calls.filter((c) => c[0] === 'saveConfig').map((c) => c[2]).sort().join();
+    check('0.37.1 a fourth review (03): one made again by someone else meanwhile is not saved over: taken, and the others are', saved2 === 'a,b' && r2.failed.length === 1 && r2.failed[0].key === 'automation:automation.new' && r2.failed[0].code === 'taken', { saved2, failed: r2.failed });
+  }
 })();
 
 // 0.37.1, a review of the release (R5, R12, R4): what a step needs must be put back, positively, before it is done

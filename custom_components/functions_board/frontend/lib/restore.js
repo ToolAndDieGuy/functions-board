@@ -227,9 +227,10 @@ function depend(steps, target, now, o = {}) {
 
 // ---- carrying it out. w: the write gateway; ctx: { setBoard(data), setChecks(byLabel) } for the board's own data.
 // Returns { done: [key], failed: [{ key, name, error }], skipped: [key] (an entity's settings with nothing to put
-// them on), made: { '<domain>:<old id>': new id } (helpers made again) }; one step failing doesn't stop the others.
+// them on), made: { '<domain>:<old id>': new id } (helpers made again), wrote: { key: config as saved } }; one step
+// failing doesn't stop the others.
 export async function restoreApply(steps, w, ctx = {}) {
-  const done = [], failed = [], skipped = [], labels = {}, cats = {}, made = {}, notes = [], held = [], bad = new Set(), dead = new Set(), moved = new Map(), taken = new Set();
+  const done = [], failed = [], skipped = [], labels = {}, cats = {}, made = {}, notes = [], held = [], bad = new Set(), dead = new Set(), moved = new Map(), taken = new Set(), wrote = {};
   // (0.37.1, N08) a label that couldn't be made again isn't put on anything
   const mapLabels = (list) => (list || []).filter((l) => !dead.has(l)).map((l) => labels[l] || l);
   const mapCats = (c) => Object.fromEntries(Object.entries(c || {}).map(([s, id]) => [s, cats[s + ':' + id] || id]));
@@ -263,7 +264,10 @@ export async function restoreApply(steps, w, ctx = {}) {
         continue;
       }
       // (0.37.1, N38) ctx.still(step): is what this goes over still what the plan read? No: it isn't written
-      if (ctx.still && s.now && (CONFIGS.has(s.kind) || s.kind === 'helper') && !(await ctx.still(s))) throw Object.assign(new Error('changed since it was reviewed'), { code: 'stale' });
+      // (0.37.1, a fourth review: 03) and one the plan found gone is made again only where it is gone still: made again
+      // since by someone else (the same id), it is left, and what needs it is held (it was saved over theirs)
+      const over = s.now ? (CONFIGS.has(s.kind) || s.kind === 'helper') : (CONFIGS.has(s.kind) && s.how !== 'delete');
+      if (ctx.still && over && !(await ctx.still(s))) throw s.now ? Object.assign(new Error('changed since it was reviewed'), { code: 'stale' }) : Object.assign(new Error('made again by someone else since it was reviewed, so it was left'), { code: 'taken' });
       if (s.kind === 'label') {
         const fields = { name: t.name, icon: t.icon || null, color: t.color || null, description: t.description || null };
         if (s.how === 'make') labels[id] = (await w.registry('label', 'create', fields)).label_id;
@@ -284,6 +288,8 @@ export async function restoreApply(steps, w, ctx = {}) {
           const { cfg, tpl } = relabelConfig(it.cfg, labels);
           if (tpl.length) notes.push({ key: s.key, name: s.name, why: 'label_template', labels: tpl });
           await w.saveConfig(s.kind, it.id, cfg);
+          // (0.37.1, a fourth review: 19) what was written, a label's new id in it: what reading it back compares with
+          wrote[s.key] = cfg;
         }
       } else if (s.kind === 'helper') {
         const [dom, hid] = [id.slice(0, id.indexOf(':')), id.slice(id.indexOf(':') + 1)];
@@ -384,7 +390,7 @@ export async function restoreApply(steps, w, ctx = {}) {
       if (s.kind === 'label' && s.how === 'make') dead.add(s.key.slice(6));
     }
   }
-  return { done, failed, skipped, made, notes, held };
+  return { done, failed, skipped, made, notes, held, wrote };
 }
 
 // (0.37.1) What a restore came to, a row for each thing it was asked to do: `done`; `not` (Home Assistant said why);

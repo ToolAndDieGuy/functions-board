@@ -264,15 +264,19 @@ export const versionsPart = {
       if (!v) return;
       const val = m.querySelector('.aval'), goBtn = m.querySelector('[data-act="ver-over-go"]'), desc = (m.querySelector('textarea[name="vdesc"]').value || '').trim();
       goBtn.disabled = true;
+      let saved = null;
       try {
         const snap = await this._verSnapshot(label);
         // (0.37.1, a third review: 23, 24) at the version as this board saw it (saved over by someone else since, it is
         // refused, never written over theirs), with its description, in one change
         const dlg = m.firstElementChild, seen = dlg && dlg.dataset.vid === v.id && dlg.dataset.seenAt ? Number(dlg.dataset.seenAt) : null;
-        await this._ws(Object.assign({ type: 'functions_board/version_overwrite', label, version_id: v.id, snapshot: snap, print: verPrint(snap), client: this._client() }, seen != null ? { expect_at: seen } : {}, desc !== (v.desc || '') ? { desc } : {}));
+        saved = await this._ws(Object.assign({ type: 'functions_board/version_overwrite', label, version_id: v.id, snapshot: snap, print: verPrint(snap), client: this._client() }, seen != null ? { expect_at: seen } : {}, desc !== (v.desc || '') ? { desc } : {}));
       } catch (e) { val.textContent = e && e.code === 'stale' ? T('ver_over_stale', { name: v.name }) : T('ver_not_saved', { e: errText(e) }); goBtn.disabled = false; return; }
       this._closeModal();
-      this._toast(T('ver_saved', { name: v.name }));
+      // (0.37.1, a fourth review: 05) saved, but the disk refused the copy an older version of the integration reads:
+      // said, so nobody goes back to one before Home Assistant has started again
+      if (saved && saved.pending) this._toast(T('ver_saved_pending', { name: v.name }), [{ text: T('dismiss'), fn: () => {} }], 'verpending');
+      else this._toast(T('ver_saved', { name: v.name }));
       this._renderVersions();
     },
     _verNewDlg() {

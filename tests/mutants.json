@@ -4150,8 +4150,8 @@
  {
   "name": "undo: busy only after the step's check (0.22.2)",
   "file": "custom_components/functions_board/frontend/board-core.js",
-  "find": "      this._undoBusy = true; this._renderUndo();\n      const navBefore = this._navGen || 0, gen",
-  "replace": "      const navBefore = this._navGen || 0, gen",
+  "find": "      this._undoBusy = true; this._renderUndo();\n      if (anyway) this._confirmStep = true;",
+  "replace": "      if (anyway) this._confirmStep = true;",
   "suite": "board-regress",
   "only": "0.22.2 two Undos",
   "expect": "0.22.2 a second Undo while the first is writing does nothing"
@@ -11185,7 +11185,7 @@
  {
   "name": "Python: a version saved over keeps its snapshot's old key, so a list not written names the new contents (0.37.1)",
   "file": "custom_components/functions_board/versions.py",
-  "find": "new = {**v, \"print\": print_, \"size\": size, \"at\": at, \"by\": by, \"auto\": False, \"p\": uuid.uuid4().hex}",
+  "find": "new = {**v, \"print\": print_, \"size\": size, \"at\": at, \"by\": by, \"auto\": False, \"p\": f\"{vid}@{at}\"}",
   "replace": "new = {**v, \"print\": print_, \"size\": size, \"at\": at, \"by\": by, \"auto\": False, \"p\": _pkey(v)}",
   "suite": "backend",
   "expect": "test_saving_over_a_version_that_stops_leaves_the_old_one_whole"
@@ -11802,18 +11802,10 @@
  {
   "name": "restore: a write isn't asked whether what it goes over is still there (0.37.1, N38)",
   "file": "custom_components/functions_board/frontend/lib/restore.js",
-  "find": "      if (ctx.still && s.now && (CONFIGS.has(s.kind) || s.kind === 'helper') && !(await ctx.still(s))) throw",
-  "replace": "      if (false && ctx.still && s.now && (CONFIGS.has(s.kind) || s.kind === 'helper') && !(await ctx.still(s))) throw",
+  "find": "      if (ctx.still && over && !(await ctx.still(s))) throw",
+  "replace": "      if (false && ctx.still && over && !(await ctx.still(s))) throw",
   "suite": "restore",
   "expect": "N38 a config changed since the plan read it is not written over"
- },
- {
-  "name": "restore: one made again is asked what it goes over (0.37.1, N38)",
-  "file": "custom_components/functions_board/frontend/lib/restore.js",
-  "find": "      if (ctx.still && s.now && (CONFIGS.has(s.kind)",
-  "replace": "      if (ctx.still && (CONFIGS.has(s.kind)",
-  "suite": "restore",
-  "expect": "N38 ... asked only of what was there to go over"
  },
  {
   "name": "homesnap: one switched off in the registry isn't read (0.37.1, N47)",
@@ -12200,8 +12192,8 @@
  {
   "name": "checks: a state the check set is said to be uncaptured (0.37.2, N23)",
   "file": "custom_components/functions_board/frontend/lib/sandbox.js",
-  "find": "  const unc = [...new Set([...uncaptured].filter((id) => !eng.changed.has(id)).concat([...condFirst]))].sort();",
-  "replace": "  const unc = [...new Set([...uncaptured].concat([...condFirst]))].sort();",
+  "find": "  const unc = [...new Set([...uncaptured].filter((id) => !eng.changed.has(id)).concat([...condFirst], [...prevDep]))].sort();",
+  "replace": "  const unc = [...new Set([...uncaptured].concat([...condFirst], [...prevDep]))].sort();",
   "suite": "sandbox",
   "expect": "N23 ... set by the check itself"
  },
@@ -12216,7 +12208,7 @@
  {
   "name": "history: the first row is the start whatever its time (0.37.2, N10)",
   "file": "custom_components/functions_board/frontend/lib/sandbox.js",
-  "find": "  const at0 = (x) => x.t <= o.from + 1000;",
+  "find": "  const at0 = (x) => x.t <= o.from + 1;",
   "replace": "  const at0 = () => true;",
   "suite": "sandbox",
   "expect": "N10 first recorded after the start"
@@ -12799,8 +12791,8 @@
  {
   "name": "checks: a condition's read made before the check set it counts as the check's (0.37.1, a review: R10)",
   "file": "custom_components/functions_board/frontend/lib/sandbox.js",
-  "find": "  const unc = [...new Set([...uncaptured].filter((id) => !eng.changed.has(id)).concat([...condFirst]))].sort();",
-  "replace": "  const unc = [...new Set([...uncaptured].filter((id) => !eng.changed.has(id)))].sort();",
+  "find": "  const unc = [...new Set([...uncaptured].filter((id) => !eng.changed.has(id)).concat([...condFirst], [...prevDep]))].sort();",
+  "replace": "  const unc = [...new Set([...uncaptured].filter((id) => !eng.changed.has(id)).concat([...prevDep]))].sort();",
   "suite": "sandbox",
   "expect": "R10 \\.\\.\\. a number the second run doesn't move across the line"
  },
@@ -13081,8 +13073,8 @@
  {
   "name": "recorder: setup-flow settings written with the answer lost leave no step (0.37.1, a third review: 14)",
   "file": "custom_components/functions_board/frontend/lib/recorder.js",
-  "find": "      if (!unsure(e)) throw e;\n      let now = NOTHING;\n      try { now = await values(); }",
-  "replace": "      throw e;\n      let now = NOTHING;\n      try { now = await values(); }",
+  "find": "      if (!unsure(e)) throw e;\n      // answers never built",
+  "replace": "      throw e;\n      // answers never built",
   "suite": "recorder",
   "expect": "settings written but the answer lost: a step"
  },
@@ -13385,8 +13377,8 @@
  {
   "name": "replay: a late first row is taken as the start, its run lost (0.37.1, a third review: 26)",
   "file": "custom_components/functions_board/frontend/lib/sandbox.js",
-  "find": "if (i === 0 && at0(x)) { last = lt; return; }",
-  "replace": "if (i === 0) { last = lt; return; }",
+  "find": "    walk(id, (x) => { const lt = x.attributes.last_triggered; if (lt && lt !== last) {",
+  "replace": "    walk(id, (x, i) => { const lt = x.attributes.last_triggered; if (i === 0) { last = lt; return; } if (lt && lt !== last) {",
   "suite": "sandbox",
   "expect": "\\(26\\)"
  },
@@ -13455,5 +13447,233 @@
   "replace": "          if [ \"${{ github.event_name }}\" = \"workflow_dispatch\" ] && [ \"${{ github.ref }}\" != \"refs/heads/main\" ]; then\n            passed=",
   "suite": "static",
   "expect": "release.yml: by hand"
+ },
+ {
+  "name": "undo: Undo anyway does whatever step is on top (0.37.1, a fourth review: 12)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      if (anyway && (st !== anyway.st || (this._histGen || 0) !== anyway.gen)) { this._toast(T('undo_moved_on', { text: anyway.st.text })); return; }",
+  "replace": "      if (false) { this._toast(T('undo_moved_on', { text: anyway.st.text })); return; }",
+  "suite": "board-regress",
+  "only": "a fourth review: Undo anyway",
+  "expect": "0.37.1 a fourth review \\(12\\): undo: a button offered before a step was added does nothing"
+ },
+ {
+  "name": "undo: a step that gave way offers Undo anyway (0.37.1, a fourth review: 12)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "          if (!ok && !current()) { this._toast(T('undo_moved_on', { text: st.text })); return; }",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "a fourth review: Undo anyway",
+  "expect": "0.37.1 a fourth review \\(12\\): undo: a step that gave way while its check ran offers no"
+ },
+ {
+  "name": "undo: Undo anyway checks again and does nothing (0.37.1, a fourth review: 12)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "fn: () => this._step(from, to, dir, { st, gen }) }",
+  "replace": "fn: () => this._step(from, to, dir) }",
+  "suite": "board-regress",
+  "only": "a fourth review: Undo anyway",
+  "expect": "0.37.1 a fourth review \\(12\\): undo: with nothing added"
+ },
+ {
+  "name": "recorder: a lost answer's step stands for the value found (0.37.1, a fourth review: 14)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "      step.after = asked;\n      this._push(step);",
+  "replace": "      step.after = got || asked;\n      this._push(step);",
+  "suite": "recorder",
+  "expect": "0.37.1 a fourth review \\(14\\): the answer lost and another editor's value read back: not known, and Undo's check refuses$"
+ },
+ {
+  "name": "recorder: answers never built count as sent (0.37.1, a fourth review: 14)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "      if (sent === undefined) throw e;\n",
+  "replace": "",
+  "suite": "recorder",
+  "expect": "0.37.1 a fourth review \\(14\\): the form never opened"
+ },
+ {
+  "name": "recorder: a form's answers aren't kept as sent (0.37.1, a fourth review: 14)",
+  "file": "custom_components/functions_board/frontend/lib/recorder.js",
+  "find": "    const send = typeof body === 'function' ? (schema) => (sent = body(schema)) : body;",
+  "replace": "    const send = body;",
+  "suite": "recorder",
+  "expect": "0.37.1 a fourth review \\(14\\): the answer lost and another editor's value read back: not known, and Undo's check refuses \\(answers built from the form\\)"
+ },
+ {
+  "name": "restore: one found gone is made again without looking (0.37.1, a fourth review: 03)",
+  "file": "custom_components/functions_board/frontend/lib/restore.js",
+  "find": "      const over = s.now ? (CONFIGS.has(s.kind) || s.kind === 'helper') : (CONFIGS.has(s.kind) && s.how !== 'delete');",
+  "replace": "      const over = s.now ? (CONFIGS.has(s.kind) || s.kind === 'helper') : false;",
+  "suite": "board-regress",
+  "only": "a fourth review: putting a snapshot back",
+  "expect": "0.37.1 a fourth review \\(03\\): one made again by another person while it ran is kept"
+ },
+ {
+  "name": "restore: a config there now counts as still gone (0.37.1, a fourth review: 03)",
+  "file": "custom_components/functions_board/frontend/ui/snaps.js",
+  "find": "          await this._api('GET', `config/${st.kind}/config/${encodeURIComponent(t.id)}`, undefined, { optional: 'looked for just before making it again; not there is the answer hoped for' });\n          return false;",
+  "replace": "          await this._api('GET', `config/${st.kind}/config/${encodeURIComponent(t.id)}`, undefined, { optional: 'looked for just before making it again; not there is the answer hoped for' });\n          return true;",
+  "suite": "board-regress",
+  "only": "a fourth review: putting a snapshot back",
+  "expect": "0.37.1 a fourth review \\(03\\): one made again by another person while it ran is kept"
+ },
+ {
+  "name": "restore: a look that fails counts as still gone (0.37.1, a fourth review: 03)",
+  "file": "custom_components/functions_board/frontend/ui/snaps.js",
+  "find": "        } catch (e) { if (!isNotFound(e)) throw e; }\n        const reg = await this._ws({ type: 'config/entity_registry/list' });",
+  "replace": "        } catch (e) { }\n        const reg = await this._ws({ type: 'config/entity_registry/list' });",
+  "suite": "board-regress",
+  "only": "a fourth review: putting a snapshot back",
+  "expect": "0.37.1 a fourth review \\(03\\): a look for it that fails makes nothing"
+ },
+ {
+  "name": "restore: the registry isn't looked at for one found gone (0.37.1, a fourth review: 03)",
+  "file": "custom_components/functions_board/frontend/ui/snaps.js",
+  "find": "        return !sameIdentity(reg, st.kind, platformOf(st.kind), String(t.id)).length;",
+  "replace": "        return true;",
+  "suite": "board-regress",
+  "only": "a fourth review: putting a snapshot back",
+  "expect": "0.37.1 a fourth review \\(03\\): \\.\\.\\. no config yet but an entity made from its id"
+ },
+ {
+  "name": "undo delete: made again with its settings refused counts as back (0.37.1, a fourth review: 11)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "        if (ef) { p.cfgBack = true; p.notBack = T('del_reg_not_back', { e: ef.error }); continue; }\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "a fourth review: an Undo that made",
+  "expect": "0.37.1 a fourth review \\(11\\): made again with its labels refused"
+ },
+ {
+  "name": "undo delete: Undo again doesn't put back only the settings (0.37.1, a fourth review: 11)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "      for (const p of done.filter((x) => x.undo && x.cfgBack)) {",
+  "replace": "      for (const p of []) {",
+  "suite": "board-regress",
+  "only": "a fourth review: an Undo that made",
+  "expect": "0.37.1 a fourth review \\(11\\): \\.\\.\\. Undo again puts back its labels"
+ },
+ {
+  "name": "undo delete: the check refuses one this step made again (0.37.1, a fourth review: 11)",
+  "file": "custom_components/functions_board/frontend/board-core.js",
+  "find": "          if (p.cfgBack) continue;\n",
+  "replace": "",
+  "suite": "board-regress",
+  "only": "a fourth review: an Undo that made",
+  "expect": "0.37.1 a fourth review \\(11\\): \\.\\.\\. Undo again puts back its labels"
+ },
+ {
+  "name": "restore read back: compared with the snapshot's copy (0.37.1, a fourth review: 19)",
+  "file": "custom_components/functions_board/frontend/ui/snaps.js",
+  "find": "          const want = (res.wrote || {})[s.key] !== undefined ? res.wrote[s.key] : s.target.cfg;",
+  "replace": "          const want = s.target.cfg;",
+  "suite": "board-regress",
+  "only": "a fourth review: putting a snapshot back reads back",
+  "expect": "0.37.1 a fourth review \\(19\\): a config written with a label's new id reads back as put back"
+ },
+ {
+  "name": "restore: what was written is kept before its labels are mapped (0.37.1, a fourth review: 19)",
+  "file": "custom_components/functions_board/frontend/lib/restore.js",
+  "find": "          wrote[s.key] = cfg;",
+  "replace": "          wrote[s.key] = it.cfg;",
+  "suite": "board-regress",
+  "only": "a fourth review: putting a snapshot back reads back",
+  "expect": "0.37.1 a fourth review \\(19\\): a config written with a label's new id reads back as put back"
+ },
+ {
+  "name": "versions: a save over whose copy under its id failed is said saved (0.37.1, a fourth review: 05)",
+  "file": "custom_components/functions_board/versions.py",
+  "find": "            if await self._settle(label, vid):\n                return {**meta(new), \"snapshot\": snapshot}, None",
+  "replace": "            if True:\n                await self._settle(label, vid)\n                return {**meta(new), \"snapshot\": snapshot}, None",
+  "suite": "backend",
+  "expect": "test_saving_over_whose_copy_under_its_id_fails_is_not_saved"
+ },
+ {
+  "name": "versions: the list isn't put back when the copy fails (0.37.1, a fourth review: 05)",
+  "file": "custom_components/functions_board/versions.py",
+  "find": "            self.by_label, self.active = was_by, was_act\n            self._blobs[label] = was_blobs",
+  "replace": "            self._blobs[label] = was_blobs",
+  "suite": "backend",
+  "expect": "test_saving_over_whose_copy_under_its_id_fails_is_not_saved"
+ },
+ {
+  "name": "versions: a snapshot the list still describes is let go as unused (0.37.1, a fourth review: 05)",
+  "file": "custom_components/functions_board/versions.py",
+  "find": "                if row is not None and not row.get(\"p\") and str(row.get(\"at\")) == at:\n                    snaps[vid] = snaps[k]",
+  "replace": "                if False:\n                    snaps[vid] = snaps[k]",
+  "suite": "backend",
+  "expect": "test_saving_over_whose_copy_and_undoing_both_fail_is_pending_and_kept"
+ },
+ {
+  "name": "versions: a later save's leftover is taken for the version's (0.37.1, a fourth review: 05)",
+  "file": "custom_components/functions_board/versions.py",
+  "find": "                if row is not None and not row.get(\"p\") and str(row.get(\"at\")) == at:",
+  "replace": "                if row is not None and not row.get(\"p\"):",
+  "suite": "backend",
+  "expect": "test_saving_over_whose_copy_and_undoing_both_fail_is_pending_and_kept"
+ },
+ {
+  "name": "checks: a function's layout checks dropped when it has some here (0.37.1, a fourth review: 10)",
+  "file": "custom_components/functions_board/checks.py",
+  "find": "            add = _new_checks(have, good)",
+  "replace": "            add = [] if label in by_label else _new_checks(have, good)",
+  "suite": "backend",
+  "expect": "test_checks_moved_into_a_function_that_has_some\\[distinct\\]"
+ },
+ {
+  "name": "checks: the same check moved twice is kept twice (0.37.1, a fourth review: 10)",
+  "file": "custom_components/functions_board/checks.py",
+  "find": "        if b in known:\n            continue\n",
+  "replace": "",
+  "suite": "backend",
+  "expect": "test_checks_moved_into_a_function_that_has_some\\[identical\\]"
+ },
+ {
+  "name": "checks: too many together still moved (0.37.1, a fourth review: 10)",
+  "file": "custom_components/functions_board/checks.py",
+  "find": "                if len(merged) > MAX_CHECKS_PER_FN or size",
+  "replace": "                if size",
+  "suite": "backend",
+  "expect": "test_checks_moved_into_a_function_that_has_some\\[over\\]"
+ },
+ {
+  "name": "checks: a trigger's previous value on a state not captured is the check's (0.37.1, a fourth review: 25)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "    if (!first.has(id)) { first.add(id); if (!mine(id) && listened(id)) prevDep.add(id); }",
+  "replace": "    if (!first.has(id)) { first.add(id); if (false) prevDep.add(id); }",
+  "suite": "sandbox",
+  "expect": "0.37.1 a fourth review \\(25\\): a trigger's .{1,6}from.{1,6} on a state it never captured"
+ },
+ {
+  "name": "checks: a captured state's previous value counts as the home's (0.37.1, a fourth review: 25)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "    if (!first.has(id)) { first.add(id); if (!mine(id) && listened(id)) prevDep.add(id); }",
+  "replace": "    if (!first.has(id)) { first.add(id); if (listened(id)) prevDep.add(id); }",
+  "suite": "sandbox",
+  "expect": "0.37.1 a fourth review \\(25\\): \\.\\.\\. captured, a pass"
+ },
+ {
+  "name": "checks: a state nothing listens to counts as decided by its previous value (0.37.1, a fourth review: 25)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "  const listened = (id) => [...eng.items.values()].some(",
+  "replace": "  const listened = (id) => true || [...eng.items.values()].some(",
+  "suite": "sandbox",
+  "expect": "0.37.1 a fourth review \\(25\\): \\.\\.\\. captured, a pass; set with no trigger listening"
+ },
+ {
+  "name": "replay: a change in the first second taken for the start (0.37.1, a fourth review: 26)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "  const at0 = (x) => x.t <= o.from + 1;",
+  "replace": "  const at0 = (x) => x.t <= o.from + 1000;",
+  "suite": "sandbox",
+  "expect": "0.37.1 a fourth review \\(26\\): \\.\\.\\. an input first seen at \\+0.5 s"
+ },
+ {
+  "name": "replay: a run in the first second taken for the one before (0.37.1, a fourth review: 26)",
+  "file": "custom_components/functions_board/frontend/lib/sandbox.js",
+  "find": "    walk(id, (x) => { const lt = x.attributes.last_triggered; if (lt && lt !== last) {",
+  "replace": "    walk(id, (x, i) => { const lt = x.attributes.last_triggered; if (i === 0 && x.t <= o.from + 1000) { last = lt; return; } if (lt && lt !== last) {",
+  "suite": "sandbox",
+  "expect": "0.37.1 a fourth review \\(26\\): a run at the start is the one before"
  }
 ]

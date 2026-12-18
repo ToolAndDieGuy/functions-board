@@ -64,7 +64,11 @@ yours as a copy. A Save writes the version, its description and "the function is
 disk before it says saved; a rename or a new description is on the disk before it is shown too.
 
 **Going back to an older board.** Versions saved by this release are kept where 0.37.0 also looks for them, so going
-back to it, renaming a version there and coming back loses nothing.
+back to it, renaming a version there and coming back loses nothing. A Save writes the new version in two steps; if the
+disk refuses the second, the Save is undone and says it wasn't saved. Only if the disk then refuses that too does it
+say "Saved, but the disk refused part of the write": the version is kept, and is put in the place 0.37.0 reads when
+Home Assistant next starts. Until that restart, 0.37.0 would open that version with its earlier contents, so restart
+before going back to an older board.
 
 ## Opening a version
 
